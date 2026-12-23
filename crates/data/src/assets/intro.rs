@@ -1,7 +1,7 @@
 pub use render::Palette;
 use render::sprite::{SpriteColourRow, SpriteFigure};
-use rooms::intro_rooms::state::CollisionGrid;
 pub use rooms::intro_rooms::state::GridSize;
+use rooms::intro_rooms::state::{CollisionGrid, RoomStart};
 use types::room_cell::{Mark, RoomCell};
 
 use crate::level::cell;
@@ -26,6 +26,14 @@ impl IntroRoom {
             && self.cells.len().is_multiple_of(columns)
             && self.cells.len() <= columns.saturating_mul(usize::from(self.size.rows))
             && self.cells.len() <= BACKED_CELLS
+    }
+
+    fn validate(&self, start: RoomStart) -> Result<(), super::InvalidContent> {
+        if self.fits_grid() && self.content().is_some() {
+            Ok(())
+        } else {
+            Err(super::InvalidContent::IntroRoom(start))
+        }
     }
 
     #[must_use]
@@ -58,18 +66,8 @@ pub struct RoomCells {
 
 impl RoomCells {
     pub(crate) fn validate(&self) -> Result<(), super::InvalidContent> {
-        use rooms::intro_rooms::state::RoomStart;
-
-        if let Some((start, _)) = [
-            (RoomStart::Fight, &self.fight),
-            (RoomStart::Discovery, &self.discovery),
-        ]
-        .into_iter()
-        .find(|(_, room)| !room.fits_grid() || room.content().is_none())
-        {
-            return Err(super::InvalidContent::IntroRoom(start));
-        }
-        Ok(())
+        self.fight.validate(RoomStart::Fight)?;
+        self.discovery.validate(RoomStart::Discovery)
     }
 }
 

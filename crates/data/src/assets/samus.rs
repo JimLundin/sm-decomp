@@ -9,7 +9,7 @@ use crate::spritemap::{SpriteAttributes, Spritemap};
 use core::num::NonZeroU16;
 use player::appearance::Figure;
 use player::pose::Pose;
-use std::collections::{HashMap, hash_map::Entry};
+use std::collections::HashMap;
 use types::{Radius, weapons::FiringDirection};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -32,7 +32,30 @@ pub struct MovementPoses {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct PoseIndex(HashMap<Pose, (usize, usize)>);
+struct PoseIndex {
+    by_pose: HashMap<Pose, PoseOccurrences>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PoseOccurrences {
+    first: usize,
+    count: usize,
+}
+
+impl PoseOccurrences {
+    fn observe(
+        &mut self,
+        entries: &[PoseContent],
+        entry: &PoseContent,
+        limit: usize,
+    ) -> Result<(), PoseContentFault> {
+        if entries.get(self.first) != Some(entry) || self.count >= limit {
+            return Err(PoseContentFault::Conflicting(entry.pose));
+        }
+        self.count = self.count.strict_add(1);
+        Ok(())
+    }
+}
 
 impl PoseContent {
     pub fn validate(entries: &[Self]) -> Result<(), PoseContentFault> {
@@ -42,31 +65,19 @@ impl PoseContent {
 
 impl PoseIndex {
     fn new(entries: &[PoseContent]) -> Result<Self, PoseContentFault> {
-        let mut index = Self(HashMap::with_capacity(entries.len()));
+        let mut index = Self {
+            by_pose: HashMap::with_capacity(entries.len()),
+        };
         let sprites = map::sprite_counts();
         for (position, entry) in entries.iter().enumerate() {
             let limit = sprites.get(&entry.pose).copied().unwrap_or(1);
-            index.add(entries, (position, entry), limit)?;
+            let previous = index.by_pose.entry(entry.pose).or_insert(PoseOccurrences {
+                first: position,
+                count: 0,
+            });
+            previous.observe(entries, entry, limit)?;
         }
         Ok(index)
-    }
-
-    fn add(
-        &mut self,
-        entries: &[PoseContent],
-        (position, entry): (usize, &PoseContent),
-        limit: usize,
-    ) -> Result<(), PoseContentFault> {
-        let Entry::Occupied(mut previous) = self.0.entry(entry.pose) else {
-            let _ = self.0.insert(entry.pose, (position, 1));
-            return Ok(());
-        };
-        let (first, count) = previous.get_mut();
-        if entries.get(*first) != Some(entry) || *count >= limit {
-            return Err(PoseContentFault::Conflicting(entry.pose));
-        }
-        *count = count.strict_add(1);
-        Ok(())
     }
 
     fn require_cartridge_poses(&self) -> Result<(), PoseContentFault> {
@@ -80,10 +91,10 @@ impl PoseIndex {
     }
 
     fn position(&self, pose: Pose) -> Option<usize> {
-        self.0
+        self.by_pose
             .get(&pose)
-            .or_else(|| self.0.get(&map::shown_as(pose)))
-            .map(|&(position, _)| position)
+            .or_else(|| self.by_pose.get(&map::shown_as(pose)))
+            .map(|entry| entry.first)
     }
 }
 

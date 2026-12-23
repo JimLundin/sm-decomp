@@ -9,14 +9,20 @@ pub const BLACK_ROW: RowColours = RowColours([Colour::BLACK; ROW_COLOURS]);
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 #[serde(from = "Vec<ColourWords>", into = "Vec<ColourWords>")]
-pub struct PaletteSet(Vec<(RowColours, u16)>);
+pub struct PaletteSet(Vec<PaletteRowBits>);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PaletteRowBits {
+    colours: RowColours,
+    high_bits: u16,
+}
 
 type ColourWords = [u16; ROW_COLOURS];
 const HIGH_BIT: u16 = 0x8000;
 
 impl PaletteSet {
     pub fn rows(&self) -> impl ExactSizeIterator<Item = &RowColours> {
-        self.0.iter().map(|(row, _)| row)
+        self.0.iter().map(|row| &row.colours)
     }
 
     pub fn words(&self) -> impl Iterator<Item = ColourWords> {
@@ -26,7 +32,14 @@ impl PaletteSet {
 
 impl From<Vec<RowColours>> for PaletteSet {
     fn from(rows: Vec<RowColours>) -> Self {
-        Self(rows.into_iter().map(|row| (row, 0)).collect())
+        Self(
+            rows.into_iter()
+                .map(|colours| PaletteRowBits {
+                    colours,
+                    high_bits: 0,
+                })
+                .collect(),
+        )
     }
 }
 
@@ -36,21 +49,25 @@ impl From<Vec<ColourWords>> for PaletteSet {
     }
 }
 
-fn palette_words((row, high_bits): &(RowColours, u16)) -> ColourWords {
-    let mut words = row.0.map(Colour::bits);
+fn palette_words(row: &PaletteRowBits) -> ColourWords {
+    let RowColours(colours) = row.colours;
+    let mut words = colours.map(Colour::bits);
     for (slot, word) in words.iter_mut().enumerate() {
-        *word |= ((high_bits >> slot) & 1) << HIGH_BIT.trailing_zeros();
+        *word |= ((row.high_bits >> slot) & 1) << HIGH_BIT.trailing_zeros();
     }
     words
 }
 
-fn palette_row(row: ColourWords) -> (RowColours, u16) {
+fn palette_row(row: ColourWords) -> PaletteRowBits {
     let mut high_bits = 0;
     for (slot, word) in row.iter().enumerate() {
         high_bits |= ((word & HIGH_BIT) >> HIGH_BIT.trailing_zeros()) << slot;
     }
     let colours = row.map(|word| Colour::from_channels([word, word >> 5, word >> 10]));
-    (RowColours(colours), high_bits)
+    PaletteRowBits {
+        colours: RowColours(colours),
+        high_bits,
+    }
 }
 
 impl From<PaletteSet> for Vec<ColourWords> {
@@ -159,13 +176,13 @@ impl Cell {
         palette: PaletteRow,
         priority: BackgroundPriority,
     ) -> Self {
-        let (flip_x, flip_y) = crate::level::cell::flips(look.flip);
+        let flipped = crate::level::cell::flips(look.flip);
         Self {
             tile: TileRef(look.picture.index()),
             palette,
             priority,
-            flip_x,
-            flip_y,
+            flip_x: flipped.x,
+            flip_y: flipped.y,
         }
     }
 
@@ -173,7 +190,7 @@ impl Cell {
     pub fn look(self) -> Option<types::Look> {
         Some(types::Look {
             picture: types::Picture::new(self.tile.0)?,
-            flip: crate::level::cell::flip((self.flip_x, self.flip_y)),
+            flip: crate::level::cell::flip(self.flip_x, self.flip_y),
         })
     }
 }

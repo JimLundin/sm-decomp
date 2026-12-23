@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use player::appearance::{
-    BodyHalf, BodyLook, Clip, ElevatorArt, Figure, MountedFrame, Paces, StandingLook,
+    BodyHalf, BodyLook, BodyPiece, Clip, ElevatorArt, Figure, MountedFrame, Paces, StandingLook,
     StandingPoseArt, StandingStepArt, Step, StepPicture,
 };
 
@@ -62,14 +62,17 @@ fn picture_fits(picture: &StepPicture) -> bool {
         .iter()
         .chain(&picture.lower)
         .flatten()
-        .all(|piece| {
-            sprite_style_fits(piece.style.tile, piece.style.palette, piece.style.priority)
-        });
+        .all(body_piece_fits);
     pieces_fit
         && picture
             .chest
             .into_iter()
             .all(|chest| sprite_style_fits(chest.tile, chest.palette, chest.priority))
+}
+
+const fn body_piece_fits(piece: &BodyPiece) -> bool {
+    let style = piece.style;
+    sprite_style_fits(style.tile, style.palette, style.priority)
 }
 
 const fn sprite_style_fits(tile: u16, palette: u8, priority: u8) -> bool {
@@ -204,9 +207,7 @@ impl Standing {
         look: StandingLook,
         half: &BodyHalf<StandingStripId>,
     ) -> Result<(), InvalidContent> {
-        if !half.pieces.iter().all(|piece| {
-            sprite_style_fits(piece.style.tile, piece.style.palette, piece.style.priority)
-        }) {
+        if !half.pieces.iter().all(body_piece_fits) {
             return Err(InvalidContent::StandingLook(look));
         }
         if let Some(strip) = std::iter::once(half.first_strip)

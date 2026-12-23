@@ -1,6 +1,6 @@
 use crate::spritemap::Spritemap;
 use render::sprite::{SpriteColourRow, SpriteFigure};
-use scenes::discovery::scene::{DiscoveryScene, SpriteRef};
+use scenes::discovery::scene::{DiscoveryScene, DrawingRef, PaletteRef, SpriteRef};
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::sync::Arc;
@@ -34,24 +34,27 @@ impl Scene {
 
     fn prepare_sprite(
         &self,
-        sprite: SpriteRef,
+        SpriteRef {
+            drawing: DrawingRef(drawing),
+            palette: PaletteRef(palette),
+        }: SpriteRef,
         figures: &mut BTreeMap<u16, Arc<SpriteFigure>>,
     ) -> Result<(), &'static str> {
-        if u8::try_from(sprite.palette.0)
+        if u8::try_from(palette)
             .ok()
             .and_then(SpriteColourRow::new)
             .is_none()
         {
             return Err("discovery picture");
         }
-        if let Entry::Vacant(drawing) = figures.entry(sprite.drawing.0) {
+        if let Entry::Vacant(slot) = figures.entry(drawing) {
             let figure = self
                 .art
-                .get(usize::from(sprite.drawing.0))
+                .get(usize::from(drawing))
                 .and_then(Spritemap::wrapping_figure)
                 .filter(|figure| !figure.pieces().is_empty())
                 .ok_or("discovery picture")?;
-            let _ = drawing.insert(Arc::new(figure));
+            let _ = slot.insert(Arc::new(figure));
         }
         Ok(())
     }

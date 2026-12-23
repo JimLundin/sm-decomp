@@ -96,11 +96,12 @@ const fn expand(mut rows: &[Rows]) -> [Entry; 168] {
             }
             (Rows::Mirrored(entry), [next, mirror, rest @ ..]) => {
                 *next = *entry;
-                let mut other = *entry;
-                other.id = PoseId(entry.id.0.wrapping_add(1));
+                let PoseId(id) = entry.id;
                 assert!(!matches!(entry.key.facing, Facing::Screen));
-                other.key.facing = entry.key.facing.back();
-                *mirror = other;
+                *mirror = Entry {
+                    id: PoseId(id.wrapping_add(1)),
+                    ..entry.facing(entry.key.facing.back())
+                };
                 rest
             }
             (_, rest) => {

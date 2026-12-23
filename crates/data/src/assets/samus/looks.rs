@@ -65,8 +65,13 @@ pub enum Fault {
     ChangedHold(NamedStep),
 }
 
+struct ResolvedStep {
+    look: BodyLook,
+    hold: Hold,
+}
+
 impl NamedStep {
-    fn resolve(&self, clips: &Clips) -> Result<(BodyLook, Hold), Fault> {
+    fn resolve(&self, clips: &Clips) -> Result<ResolvedStep, Fault> {
         let figure = FIGURES
             .id(&self.figure)
             .ok_or_else(|| Fault::UnknownFigure(self.figure.clone()))?;
@@ -85,7 +90,7 @@ impl NamedStep {
         {
             return Err(Fault::MissingPicture(self.clone()));
         }
-        Ok((look, hold))
+        Ok(ResolvedStep { look, hold })
     }
 }
 
@@ -108,14 +113,14 @@ impl Pictures {
     }
 
     fn insert(&mut self, clips: &Clips, change: &Replacement) -> Result<(), Fault> {
-        let (target, hold) = change.target.resolve(clips)?;
+        let ResolvedStep { look: target, hold } = change.target.resolve(clips)?;
         if hold.get() != change.hold {
             return Err(Fault::ChangedHold(change.target.clone()));
         }
         if self.0.contains_key(&target) {
             return Err(Fault::Duplicate(change.target.clone()));
         }
-        let (picture, _) = change.picture.resolve(clips)?;
+        let picture = change.picture.resolve(clips)?.look;
         let _ = self.0.insert(target, picture);
         Ok(())
     }

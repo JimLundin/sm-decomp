@@ -195,7 +195,7 @@ impl RoomGraphics {
 }
 
 fn validate_overlays(looks: &Looks, ceres: &Ceres) -> Result<(), InvalidContent> {
-    for step in &looks.overlay_program.rows().0 {
+    for step in looks.overlay_program.rows().steps() {
         if let types::program::Step::Show { shows, .. } = step
             && !ceres
                 .graphics
