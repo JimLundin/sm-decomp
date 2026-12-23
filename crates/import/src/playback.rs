@@ -36,27 +36,36 @@ fn timeline(
     stop: Stop,
 ) -> Result<Vec<PadHold>, Refused> {
     let mut holds = Vec::with_capacity(usize::from(entries));
+
     for entry in 0..entries {
         let at = Place {
             bank: 0x91,
             offset: start.wrapping_add(entry.wrapping_mul(6)),
         };
-        let bytes = read.array(at)?;
-        let [d0, d1, h0, h1, p0, p1] = bytes;
-        let turns = NonZeroU16::new(u16::from_le_bytes([d0, d1]))
-            .filter(|turns| turns.get() < 0x8000)
-            .ok_or_else(|| read.refused(Why::Range))?;
-        let sample = sample(u16::from_le_bytes([h0, h1]), u16::from_le_bytes([p0, p1]))
-            .ok_or_else(|| read.refused(Why::Layout))?;
-        if stop == Stop::WalkingLeft
-            && entry == entries.saturating_sub(1)
-            && sample.held != PadSample::walking_left().held
-        {
-            return Err(read.refused(Why::Layout));
-        }
-        holds.push(PadHold { turns, sample });
+        let stop_at_entry = if stop == Stop::WalkingLeft && entry == entries.saturating_sub(1) {
+            Stop::WalkingLeft
+        } else {
+            Stop::AnyInput
+        };
+        holds.push(read_hold(read, at, stop_at_entry)?);
     }
+
     Ok(holds)
+}
+
+fn read_hold(read: Reader, at: Place, stop: Stop) -> Result<PadHold, Refused> {
+    let bytes = read.array(at)?;
+    let [d0, d1, h0, h1, p0, p1] = bytes;
+    let turns = NonZeroU16::new(u16::from_le_bytes([d0, d1]))
+        .filter(|turns| turns.get() < 0x8000)
+        .ok_or_else(|| read.refused(Why::Range))?;
+    let sample = sample(u16::from_le_bytes([h0, h1]), u16::from_le_bytes([p0, p1]))
+        .ok_or_else(|| read.refused(Why::Layout))?;
+    if stop == Stop::WalkingLeft && sample.held != PadSample::walking_left().held {
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok(PadHold { turns, sample })
+    }
 }
 
 fn sample(held: u16, pressed: u16) -> Option<PadSample> {
