@@ -369,7 +369,10 @@ fn assert_dispatch(way_out: WayOut, recipient: OpeningRecipient) {
         prior_state.clone(),
         ordinary(OpeningRecipient::Outside(wrong), one()),
     );
-    let (retired_state, retired_report) = held_then_retired(prior_state, recipient);
+    let Retirement {
+        state: retired_state,
+        report: retired_report,
+    } = held_then_retired(prior_state, recipient);
     assert_eq!(retired_report.active, recipient.mode());
     assert!(matches!(
         retired_report.events.as_slice(),
@@ -391,28 +394,31 @@ fn assert_dispatch_events(
     let admissions: Vec<_> = report.events.iter().filter_map(admission).collect();
     assert_eq!(
         admissions,
-        vec![(
-            recipient.mode(),
-            WorkOpportunity {
+        vec![&flow::modes::HandOn {
+            owner: recipient.mode(),
+            opportunity: WorkOpportunity {
                 admission: Admission::ReportCut,
-                first_work
-            }
-        )]
+                first_work,
+            },
+            entry: (),
+        }]
     );
 }
 
-fn admission(event: &OpeningEvent) -> Option<(Mode, WorkOpportunity)> {
+fn admission(event: &OpeningEvent) -> Option<&flow::modes::HandOn<()>> {
     if let OpeningEvent::Admitted(entry) = event {
-        Some((entry.owner, entry.opportunity))
+        Some(entry)
     } else {
         None
     }
 }
 
-fn held_then_retired(
-    mut state: OpeningMusicState,
-    recipient: OpeningRecipient,
-) -> (OpeningMusicState, OpeningCutReport) {
+struct Retirement {
+    state: OpeningMusicState,
+    report: OpeningCutReport,
+}
+
+fn held_then_retired(mut state: OpeningMusicState, recipient: OpeningRecipient) -> Retirement {
     let before = state.clone();
     let held = play(
         &mut state,
@@ -424,7 +430,10 @@ fn held_then_retired(
     assert_eq!(held.events, Vec::new());
     assert_eq!(state, before);
     let retired = play(&mut state, ordinary(recipient, one()), unexpected_work).unwrap();
-    (state, retired)
+    Retirement {
+        state,
+        report: retired,
+    }
 }
 
 fn assert_receiver_following_cut(mut state: OpeningMusicState, recipient: OpeningRecipient) {
@@ -554,8 +563,10 @@ fn final_intro_publication_before_its_end_keeps_the_outgoing_owner() {
     assert_eq!(state.pending_end(), Some(ModeEnd::IntroFinished));
     state = restore_music(&state);
     intro = restore(&intro);
-    let (mut retired_state, retired_report) =
-        held_then_retired(state, OpeningRecipient::Intro(intro.publication()));
+    let Retirement {
+        state: mut retired_state,
+        report: retired_report,
+    } = held_then_retired(state, OpeningRecipient::Intro(intro.publication()));
     assert_eq!(retired_report.active, Mode::FlightToCeres);
     assert!(matches!(
         retired_report.events.as_slice(),
@@ -723,13 +734,14 @@ fn final_flight_admits_arrival_on_the_following_cut() {
     assert_eq!(flight_report.active, Mode::Arrival);
     assert_eq!(
         flight_report.events.iter().find_map(admission),
-        Some((
-            Mode::Arrival,
-            WorkOpportunity {
+        Some(&flow::modes::HandOn {
+            owner: Mode::Arrival,
+            opportunity: WorkOpportunity {
                 admission: Admission::FollowingCut,
                 first_work: FirstWork::FollowingCut,
-            }
-        ))
+            },
+            entry: (),
+        })
     );
     assert_eq!(flight_report.events.len(), 1);
 }
