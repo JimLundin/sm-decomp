@@ -114,7 +114,11 @@ fn room() -> passage::Room {
 }
 
 pub(super) fn state(doors: Vec<CeresDoor>) -> State {
-    let her = fixtures::samus().position;
+    let movement = fixtures::samus();
+    let view = ViewPosition(Pair {
+        x: Wrapping(0),
+        y: Wrapping(0),
+    });
     State {
         blackout: None,
         sender: sound::SenderCheckpoint::new(sound::OfferCurrent::ENABLED),
@@ -123,23 +127,14 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         samus: player::State {
             last_draw_jump: player::movement::JumpButton::Up,
             travelled: player::movement::TravelledDistances::default(),
-            movement: fixtures::samus(),
+            movement,
             appearance: player::appearance::Appearance::initialized(
                 types::WholeEnergy::new(99).unwrap(),
             ),
             figure: figure(),
         },
-        camera: ::camera::Camera::initialise(
-            ViewPosition(Pair {
-                x: Wrapping(0),
-                y: Wrapping(0),
-            }),
-            RememberedPosition(her),
-        ),
-        exposure: ::camera::ExposureState::filled(ViewPosition(Pair {
-            x: Wrapping(0),
-            y: Wrapping(0),
-        })),
+        camera: ::camera::Camera::initialise(view, RememberedPosition(movement.position)),
+        exposure: ::camera::ExposureState::filled(view),
         passage: passage::State {
             doors: Doors::Play,
             station: types::StationId(0),
@@ -634,13 +629,18 @@ fn completing_passage() -> Passing {
     }
 }
 
+fn falling() -> State {
+    let mut start = state(Vec::new());
+    start.samus.movement.vertical.speed = Wrapping(0x1_4000);
+    start
+}
+
 #[test]
 fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
     let mut clock = clock();
     let mut room_video = super::room_video::RoomVideo::default();
     let mut progress = Progress::default();
-    let mut state = state(Vec::new());
-    state.samus.movement.vertical.speed = Wrapping(0x1_4000);
+    let mut state = falling();
     let content = content();
     let input = inputs(types::Buttons::default());
     for _ in 0..2 {
@@ -862,7 +862,7 @@ fn room_restore_binds_the_camera_and_screen_extent_to_the_admitted_room() {
         let saved = admission
             .save((state, &video, None, clock(), &progress))
             .unwrap();
-        admission.restore(&saved).map(|snapshot| snapshot.0)
+        admission.restore(&saved).map(|(restored, ..)| restored)
     };
     let screens = &mut room.passage.room.blocks.screens;
     screens.kinds[1] = types::ScreenKind::Open;
@@ -908,8 +908,7 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
         file.restart.destination = save_files::Destination::CeresArrival;
         cartridge.state.active = Some(types::file_select::Slot::First);
         cartridge.state.run = Some(file);
-        let mut room = state(Vec::new());
-        room.samus.movement.vertical.speed = Wrapping(0x1_4000);
+        let room = falling();
         entry
             .admit((
                 room,
@@ -988,8 +987,7 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
         played: Some(Arc::new(rules())),
         ..WorldRules::default()
     };
-    let mut room = state(Vec::new());
-    room.samus.movement.vertical.speed = Wrapping(0x1_4000);
+    let room = falling();
     let mut live = Production::admit_scene_state(
         crate::State {
             mode: Some(crate::ModeState::Played(Box::new(room))),
