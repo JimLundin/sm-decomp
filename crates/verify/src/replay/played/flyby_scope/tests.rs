@@ -27,8 +27,9 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
         )
         .unwrap();
         assert!(history.turns_changed > 0);
-        let settled = run.view().unwrap().state.clone();
-        let settled_drawing = ridley::flyby::published(&run.view().unwrap().video.video).unwrap();
+        let settled_room = run.view().unwrap();
+        let settled = settled_room.state.clone();
+        let settled_drawing = ridley::flyby::published(&settled_room.video.video).unwrap();
         assert_eq!(
             settled.station.actors.last_ridley().unwrap().phase,
             actors::bosses::ridley::phase::RidleyPhase::Getaway(GetawayState::WarningReady)
@@ -107,9 +108,14 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
     }
 }
 
+struct FlybyPicture {
+    tile: Observation,
+    turn: Observation,
+}
+
 #[derive(Default)]
 struct HeldFlyby {
-    previous: Option<(Observation, Observation)>,
+    previous: Option<FlybyPicture>,
     turns_changed: usize,
 }
 
@@ -123,16 +129,19 @@ impl HeldFlyby {
                 .clone()
         };
         let turn = find("ridley.flyby.turn");
-        if let Some((previous_tile, previous_turn)) = &self.previous {
-            assert!(held.contains(previous_tile));
-            assert!(held.contains(previous_turn));
+        if let Some(previous) = &self.previous {
+            assert!(held.contains(&previous.tile));
+            assert!(held.contains(&previous.turn));
             self.turns_changed = self
                 .turns_changed
-                .saturating_add(usize::from(*previous_turn != turn));
+                .saturating_add(usize::from(previous.turn != turn));
         }
         assert!(held.contains(&ridley::flyby::SoundOffer::Quiet.observation()?));
         assert!(held.contains(&ridley::flyby::PushOffer::Unchanged.observation()?));
-        self.previous = Some((find("ridley.flyby.tiles.0"), turn));
+        self.previous = Some(FlybyPicture {
+            tile: find("ridley.flyby.tiles.0"),
+            turn,
+        });
         Ok(())
     }
 }
