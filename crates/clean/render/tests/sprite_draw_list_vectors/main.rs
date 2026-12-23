@@ -146,15 +146,16 @@ struct WriteExpectations {
     refused: Vec<usize>,
 }
 
-#[derive(Clone, Copy)]
 enum RequestExpectation {
     MissingLayer,
     OutsideWindow,
-    Admitted {
-        written: u16,
-        capped: u16,
-        refused: u16,
-    },
+    Admitted(AuthoredPieceCounts),
+}
+
+struct AuthoredPieceCounts {
+    written: u16,
+    capped: u16,
+    refused: u16,
 }
 
 #[derive(Clone, Copy)]
@@ -432,14 +433,14 @@ fn check_survivors(vector: &FrameVector, frame: &SpriteFrame) {
 }
 
 impl RequestExpectation {
-    const EMPTY: Self = Self::Admitted {
+    const EMPTY: Self = Self::Admitted(AuthoredPieceCounts {
         written: 0,
         capped: 0,
         refused: 0,
-    };
+    });
 
     fn reject(&mut self, index: usize, status: Self) -> Result<(), OutcomeFault> {
-        if !matches!(self, Self::Admitted { .. }) {
+        if !matches!(self, Self::Admitted(_)) {
             return Err(OutcomeFault::ConflictingRequest(index));
         }
         *self = status;
@@ -452,11 +453,11 @@ impl RequestExpectation {
         kind: PieceExpectation,
         count: u16,
     ) -> Result<(), OutcomeFault> {
-        let Self::Admitted {
+        let Self::Admitted(AuthoredPieceCounts {
             written,
             capped,
             refused,
-        } = self
+        }) = self
         else {
             return Err(OutcomeFault::ConflictingRequest(index));
         };
@@ -476,17 +477,31 @@ impl RequestExpectation {
         index: usize,
         request: &SpriteDrawRequest<'_>,
     ) -> Result<SpriteRequestOutcome, OutcomeFault> {
-        let (written, capped, refused) = match self {
-            Self::MissingLayer => return Ok(SpriteRequestOutcome::MissingLayer),
-            Self::OutsideWindow => return Ok(SpriteRequestOutcome::OutsideWindow),
-            Self::Admitted {
-                written,
-                capped,
-                refused,
-            } => (written, capped, refused),
-        };
-        let authored = u16::try_from(request.figure.pieces().len()).unwrap();
-        let refused_count = if request.placing == Placing::Wrapping && refused != 0 {
+        match self {
+            Self::MissingLayer => Ok(SpriteRequestOutcome::MissingLayer),
+            Self::OutsideWindow => Ok(SpriteRequestOutcome::OutsideWindow),
+            Self::Admitted(writes) => writes.outcome(
+                index,
+                u16::try_from(request.figure.pieces().len()).unwrap(),
+                request.placing,
+            ),
+        }
+    }
+}
+
+impl AuthoredPieceCounts {
+    fn outcome(
+        self,
+        index: usize,
+        authored: u16,
+        placing: Placing,
+    ) -> Result<SpriteRequestOutcome, OutcomeFault> {
+        let Self {
+            written,
+            capped,
+            refused,
+        } = self;
+        let refused_count = if placing == Placing::Wrapping && refused != 0 {
             authored
         } else {
             refused
@@ -506,7 +521,7 @@ impl WriteExpectations {
         writes: &[WriteRow],
         requests: &[SpriteDrawRequest<'_>],
     ) -> Result<Vec<SpriteRequestOutcome>, OutcomeFault> {
-        let mut entries = vec![RequestExpectation::EMPTY; requests.len()];
+        let mut entries = Vec::from_iter((0..requests.len()).map(|_| RequestExpectation::EMPTY));
         let missing = self
             .missing_layers
             .iter()
