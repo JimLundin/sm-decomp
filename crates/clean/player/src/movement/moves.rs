@@ -4,6 +4,7 @@ use crate::movement::getaway::{Getaway, displacement};
 use crate::movement::knockback::Push;
 use crate::movement::refused::Asked;
 use crate::movement::rows::{Doing, Footing, Met, Moves, SIDES, Situation};
+use crate::movement::rules::MovementRules;
 use crate::movement::run::{Dashing, RunButtonDash, Stride};
 use crate::movement::samus::{Samus, Seat, WallTest};
 use crate::movement::tick::MovementTurn;
@@ -158,7 +159,7 @@ impl Samus {
         t: &mut MovementTurn<W>,
     ) -> Asked<Option<Stop>, W> {
         let moves = self.motion(s);
-        made.run_button_dash = self.run.dash_for_moves(moves, t);
+        made.run_button_dash = self.run.dash_for_moves(moves, t.frame, t.rules);
         let stride = self.run.stride(moves, (self.pose.facing, self.vertical), t);
         let speed = self.run.speed + self.run.dash;
         let walk = Walking {
@@ -207,7 +208,7 @@ impl Samus {
         match motion.moves {
             Moves::Pushed(push) => {
                 let by = match push {
-                    Push::Down => self.pull(motion.pull_speed, t),
+                    Push::Down => self.pull(motion.pull_speed, t.rules),
                     Push::Up => self.vertical.speed,
                 };
                 let stop = self.vertical_step(by, travelled, t)?;
@@ -230,12 +231,7 @@ impl Samus {
         }
     }
 
-    fn thrown_clear(
-        &mut self,
-        push: Push,
-        stop: Option<Stop>,
-        rules: &crate::movement::rules::MovementRules,
-    ) {
+    fn thrown_clear(&mut self, push: Push, stop: Option<Stop>, rules: &MovementRules) {
         if push == Push::Up {
             self.vertical.grow(rules);
         } else if stop.is_some() {
@@ -252,7 +248,7 @@ impl Samus {
     ) -> Asked<Met, W> {
         self.run.way = Side::of(self.pose.facing);
         let pull_speed = self.getaway_release_speed.unwrap_or(amount);
-        let by = self.pull(pull_speed, t);
+        let by = self.pull(pull_speed, t.rules);
         Ok(if self.vertical_step(by, travelled, t)?.is_some() {
             Met::Floor
         } else {
@@ -260,11 +256,11 @@ impl Samus {
         })
     }
 
-    fn pull(&self, amount: Fixed, t: &MovementTurn<impl World>) -> Fixed {
+    fn pull(&self, amount: Fixed, rules: &MovementRules) -> Fixed {
         if self.seat == Seat::Seated {
-            t.rules.ground_pull
+            rules.ground_pull
         } else {
-            amount + t.rules.ground_pull
+            amount + rules.ground_pull
         }
     }
 
@@ -360,7 +356,7 @@ impl Samus {
         }
         let course = self.vertical.course(footing);
         let by = match course {
-            Course::Pulled => self.pull(motion.pull_speed, t),
+            Course::Pulled => self.pull(motion.pull_speed, t.rules),
             Course::BallMovesByIt | Course::InTheAir => self.vertical.speed,
         };
         let moved = self.move_up_or_down(by, t)?;

@@ -1,6 +1,6 @@
 use crate::movement::rows::{Drift, FORWARD, Moves, SIDES, seen};
 use crate::movement::rules::{Gait, Limits, MovementRules};
-use crate::movement::tick::MovementTurn;
+use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::vertical::{Contact, Vertical};
 use types::button::RUN;
 use types::{Buttons, Facing, Fixed, Parts, Side, World, ZERO, part_below};
@@ -129,12 +129,13 @@ impl Run {
     pub(crate) fn dash_for_moves(
         &mut self,
         moves: Moves,
-        t: &MovementTurn<impl World>,
+        frame: &MovementFrame,
+        rules: &MovementRules,
     ) -> RunButtonDash {
         match moves {
-            Moves::Build(run) if running_with_run_held(run.gait, t.frame.pad) => {
+            Moves::Build(run) if running_with_run_held(run.gait, frame.pad) => {
                 self.dashing = Dashing::On;
-                self.grow_dash(t.rules.dash_cap.of(t.frame.items.switched_on()), t.rules);
+                self.grow_dash(rules.dash_cap.of(frame.items.switched_on()), rules);
                 return RunButtonDash::Gained;
             }
             Moves::Build(..) | Moves::Leap => self.lose_dash(),
@@ -170,7 +171,7 @@ impl Run {
                 Stride::SpeedAndDash
             }
             Moves::DropsInPlace => Stride::Nothing,
-            Moves::Leap => self.leap(t),
+            Moves::Leap => self.leap(t.frame.pad, t.rules),
         }
     }
 
@@ -182,9 +183,9 @@ impl Run {
         }
     }
 
-    fn leap(&mut self, t: &MovementTurn<impl World>) -> Stride {
-        if t.frame.pad.any(SIDES) {
-            let _ = self.gain(t.rules.leap, t.rules);
+    fn leap(&mut self, pad: Buttons, rules: &MovementRules) -> Stride {
+        if pad.any(SIDES) {
+            let _ = self.gain(rules.leap, rules);
             Stride::SpeedAndDash
         } else {
             self.speed = ZERO;
@@ -217,20 +218,15 @@ impl Run {
         let topped = self.gain(r.limits(gait), r);
         self.way = ahead;
         match drift {
-            Drift::Spin => return self.spin_drift(topped, facing, t),
+            Drift::Spin => return self.spin_drift(topped, facing, pad),
             Drift::WallJump => self.carry = Carry::CarriesOn,
             Drift::Ground | Drift::Air | Drift::BallAir => {}
         }
         Stride::SpeedAndDash
     }
 
-    const fn spin_drift(
-        &mut self,
-        topped: SpeedGain,
-        facing: Facing,
-        t: &MovementTurn<impl World>,
-    ) -> Stride {
-        if matches!(topped, SpeedGain::Capped) || seen(t.frame.pad, facing).any(FORWARD) {
+    const fn spin_drift(&mut self, topped: SpeedGain, facing: Facing, pad: Buttons) -> Stride {
+        if matches!(topped, SpeedGain::Capped) || seen(pad, facing).any(FORWARD) {
             self.way = Side::of(facing);
             self.carry = Carry::CarriesOn;
             Stride::SpeedAndDash
@@ -257,7 +253,7 @@ impl Run {
         }
         self.speed = ZERO;
         if drift == Drift::Spin {
-            return self.spin_drift(SpeedGain::WithinLimit, facing, t);
+            return self.spin_drift(SpeedGain::WithinLimit, facing, t.frame.pad);
         }
         self.carry = Carry::FollowsPad;
         Stride::SpeedAndDash

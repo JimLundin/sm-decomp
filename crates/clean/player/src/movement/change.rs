@@ -91,7 +91,7 @@ impl Samus {
         {
             Some(Contact::Hop)
         } else {
-            self.vertical.contact(met, situation.footing, t)
+            self.vertical.contact(met, situation.footing, t.rules)
         }
     }
 
@@ -345,7 +345,7 @@ impl Samus {
     pub(crate) fn apply(&mut self, effect: Effect, start: &Self, t: &MovementTurn<impl World>) {
         let pose = self.pose;
         match effect {
-            Effect::Rise => self.vertical.jump(self.run.dash, t),
+            Effect::Rise => self.vertical.jump(self.run.dash, &t.frame.items, t.rules),
             Effect::LiftIfUnaimed if start.pose.aim == Aim::Forward => {
                 self.position.y -= t.rules.crouch_lift;
             }
