@@ -1,8 +1,7 @@
 use crate::exact::vram_map::{VideoLayout, ZebesTarget, place};
 use crate::state::video::{
     BgMode, ColourMath, ColourMathLayers, ColourMathSelect, ColourWrite, DisplaySettings as Setini,
-    Layer, Layers, Mode7Select, Mosaic, ObjectSelect, Registers, Scroll, TileBases, TilemapBase,
-    Video, Windows,
+    Layer, Layers, Mode7Select, Mosaic, Registers, Scroll, TileBases, TilemapBase, Video, Windows,
 };
 use render::light::ScreenLight;
 use rooms::landing_load::{
@@ -63,8 +62,8 @@ pub(crate) const fn prepare_back_scroll(video: &mut Video, pixels: Pair<Px>) {
 const MODE_BITS: u8 = 0x07;
 const BG3_FRONT: u8 = 0x08;
 const TILE_SIZES: u8 = 0xF0;
-const OBJECT_SIZE_AT: u32 = 5;
-const OBJECT_BASES: u8 = 0x1F;
+const STATION_TILEMAP: TilemapBase = TilemapBase(0x5c);
+const STATION_TILE_BASES: TileBases = TileBases(6);
 const MOSAIC_SIZE_AT: u32 = 4;
 const INTERLACE: u8 = 0x01;
 
@@ -149,12 +148,9 @@ pub fn write(registers: &mut Registers, settings: &DisplaySettings) -> Option<()
             Scanning::Interlaced => INTERLACE,
             Scanning::Noninterlaced => 0,
         }),
-        ..*registers
+        ..registers.gameplay_tile_layout(size)
     };
     super::light::write(registers, settings.brightness);
-    registers.set_gameplay_tile_layout();
-    registers.objects =
-        ObjectSelect((registers.objects.0 & OBJECT_BASES) | size.wrapping_shl(OBJECT_SIZE_AT));
     Some(())
 }
 
@@ -202,22 +198,32 @@ pub(crate) fn landing(view: LandingView) -> DisplaySettings {
 }
 
 pub(crate) fn write_flight(registers: &mut Registers, report: &FlightReport) {
-    let (mode, tilemap, tiles) = match report.view {
-        FlightView::GunshipPlane => (BgMode::AFFINE, TilemapBase(0), TileBases(0)),
-        FlightView::StationTiles => (BgMode(1), TilemapBase(0x5c), TileBases(6)),
-    };
-    registers.mode = mode;
-    registers.mode7.select = match report.view.plane_overflow() {
+    let overflow = match report.view.plane_overflow() {
         PlaneOverflow::Transparent => Mode7Select(0x80),
         PlaneOverflow::Cleared => Mode7Select(0),
     };
-    if let Some(bg1) = registers.tilemaps.first_mut() {
-        *bg1 = tilemap;
-    }
-    if let Some(bg12) = registers.tile_bases.first_mut() {
-        *bg12 = tiles;
-    }
-    registers.main_screen = [Layer::Bg1, Layer::Objects].into_iter().collect();
+    let background = match report.view {
+        FlightView::GunshipPlane => BackgroundRegisters {
+            mode: BgMode::AFFINE,
+            tilemap: TilemapBase(0),
+            tiles: TileBases(0),
+            overflow,
+        },
+        FlightView::StationTiles => BackgroundRegisters {
+            mode: BgMode(1),
+            tilemap: STATION_TILEMAP,
+            tiles: STATION_TILE_BASES,
+            overflow,
+        },
+    };
+    let [_, second, third, fourth] = registers.tilemaps;
+    let [_, back_bases] = registers.tile_bases;
+    *registers = Registers {
+        tilemaps: [background.tilemap, second, third, fourth],
+        tile_bases: [background.tiles, back_bases],
+        main_screen: Layers::from_iter([Layer::Bg1, Layer::Objects]),
+        ..background.apply(*registers)
+    };
     super::light::write(registers, report.brightness);
     super::plane::write(registers, report.plane, report.origin);
 }
@@ -232,11 +238,24 @@ pub(crate) fn setup_flight(video: &mut crate::state::video::Video) {
     video.committed.mode7 = video.batch.registers.mode7;
 }
 
-struct ZebesBackground {
+struct BackgroundRegisters {
     mode: BgMode,
     tilemap: TilemapBase,
     tiles: TileBases,
     overflow: Mode7Select,
+}
+
+impl BackgroundRegisters {
+    const fn apply(&self, registers: Registers) -> Registers {
+        Registers {
+            mode: self.mode,
+            mode7: crate::state::video::Mode7 {
+                select: self.overflow,
+                ..registers.mode7
+            },
+            ..registers
+        }
+    }
 }
 
 pub(crate) fn select_zebes(registers: &mut Registers, view: ZebesView) {
@@ -246,47 +265,53 @@ pub(crate) fn select_zebes(registers: &mut Registers, view: ZebesView) {
                 .0
                 .to_be_bytes();
             let [tiles, _] = (place(VideoLayout::Zebes(ZebesTarget::Tiles)).0 >> 12).to_le_bytes();
-            ZebesBackground {
+            BackgroundRegisters {
                 mode: BgMode(1),
                 tilemap: TilemapBase(map),
                 tiles: TileBases(tiles),
                 overflow: Mode7Select(0),
             }
         }
-        ZebesView::ShipAndSprites | ZebesView::SpritesOnly => ZebesBackground {
+        ZebesView::ShipAndSprites | ZebesView::SpritesOnly => BackgroundRegisters {
             mode: BgMode::AFFINE,
             tilemap: TilemapBase(0),
             tiles: TileBases(0),
             overflow: Mode7Select(0x80),
         },
     };
-    registers.mode = background.mode;
-    registers.mode7.select = background.overflow;
-    registers.tilemaps = [
-        background.tilemap,
-        TilemapBase(0),
-        TilemapBase(0),
-        TilemapBase(0),
-    ];
-    registers.tile_bases = [background.tiles, TileBases(0)];
-    registers.main_screen = if view == ZebesView::SpritesOnly {
-        Layers::from_iter([Layer::Objects])
-    } else {
-        Layers::from_iter([Layer::Bg1, Layer::Objects])
+    *registers = Registers {
+        tilemaps: [
+            background.tilemap,
+            TilemapBase(0),
+            TilemapBase(0),
+            TilemapBase(0),
+        ],
+        tile_bases: [background.tiles, TileBases(0)],
+        main_screen: if view == ZebesView::SpritesOnly {
+            Layers::from_iter([Layer::Objects])
+        } else {
+            Layers::from_iter([Layer::Bg1, Layer::Objects])
+        },
+        sub_screen: Layers::default(),
+        ..background.apply(*registers)
     };
-    registers.sub_screen = Layers::default();
 }
 
 pub(crate) fn blackout_sprites_only(video: &mut Video) {
-    let registers = &mut video.batch.registers;
-    registers.mode = BgMode(1 | BG3_FRONT);
-    registers.main_screen = Layers::default();
-    registers.main_screen.insert(Layer::Objects);
-    registers.sub_screen = Layers::default();
-    registers.main_window_mask = Layers::default();
-    registers.sub_window_mask = Layers::default();
-    registers.colour_math.layers = ColourMathLayers::default();
-    registers.colour_math.select = ColourMathSelect::default();
+    let previous = video.batch.registers;
+    video.batch.registers = Registers {
+        mode: BgMode(1 | BG3_FRONT),
+        main_screen: Layers::from_iter([Layer::Objects]),
+        sub_screen: Layers::default(),
+        main_window_mask: Layers::default(),
+        sub_window_mask: Layers::default(),
+        colour_math: ColourMath {
+            layers: ColourMathLayers::default(),
+            select: ColourMathSelect::default(),
+            ..previous.colour_math
+        },
+        ..previous
+    };
 }
 
 pub(crate) fn write_zebes(registers: &mut Registers, picture: &ZebesPublication) {
@@ -304,9 +329,12 @@ pub(crate) fn write_zebes(registers: &mut Registers, picture: &ZebesPublication)
 }
 
 pub(crate) fn setup_zebes(registers: &mut Registers, fixed_colour: &mut [ColourWrite; 3]) {
-    registers.windows = Windows::default();
-    registers.colour_math = ColourMath::default();
-    registers.sub_window_mask = Layers::default();
+    *registers = Registers {
+        windows: Windows::default(),
+        colour_math: ColourMath::default(),
+        sub_window_mask: Layers::default(),
+        ..*registers
+    };
     *fixed_colour = [ColourWrite(0x20), ColourWrite(0x40), ColourWrite(0x80)];
 }
 

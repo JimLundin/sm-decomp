@@ -182,17 +182,25 @@ impl Registers {
     }
 
     pub(crate) const fn set_gameplay_tile_layout(&mut self) {
-        self.objects = ObjectSelect(3);
-        self.tilemaps = [
-            TilemapBase(0x51),
-            TilemapBase(0x49),
-            TilemapBase(0x5a),
-            TilemapBase(0),
-        ];
-        self.tile_bases = [TileBases(0), TileBases(4)];
+        *self = self.gameplay_tile_layout(0);
+    }
+
+    pub(crate) const fn gameplay_tile_layout(self, object_size: u8) -> Self {
+        Self {
+            objects: ObjectSelect(3 | object_size.wrapping_shl(OBJECT_SIZE_AT)),
+            tilemaps: [
+                TilemapBase(0x51),
+                TilemapBase(0x49),
+                TilemapBase(0x5a),
+                TilemapBase(0),
+            ],
+            tile_bases: [TileBases(0), TileBases(4)],
+            ..self
+        }
     }
 }
 
+const OBJECT_SIZE_AT: u32 = 5;
 pub const BACKGROUNDS: usize = 4;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]

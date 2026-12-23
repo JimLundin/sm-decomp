@@ -3,11 +3,14 @@ use render::light::{Level, ScreenLight};
 use rooms::doors::PassagePublication;
 
 pub const fn write(registers: &mut Registers, light: ScreenLight) {
-    registers.forced_blank = match light {
-        ScreenLight::Blank(_) => ForcedBlank::Active,
-        ScreenLight::Lit(_) => ForcedBlank::Inactive,
+    *registers = Registers {
+        forced_blank: match light {
+            ScreenLight::Blank(_) => ForcedBlank::Active,
+            ScreenLight::Lit(_) => ForcedBlank::Inactive,
+        },
+        brightness: Brightness(light.level().get()),
+        ..*registers
     };
-    registers.brightness = Brightness(light.level().get());
 }
 
 pub(crate) const fn publish(video: &mut Video, light: ScreenLight) {

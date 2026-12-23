@@ -47,9 +47,14 @@ pub(crate) struct FlybyBatch {
 
 impl FlybyBatch {
     const fn prepare_registers(&self, registers: &mut Registers) {
-        registers.mode = self.mode;
-        registers.mode7 = self.mode7;
-        registers.scroll[0] = self.scroll;
+        let plane = plane::PlaneRegisters {
+            mode7: self.mode7,
+            scroll: self.scroll,
+        };
+        *registers = plane.in_registers(Registers {
+            mode: self.mode,
+            ..*registers
+        });
     }
 }
 
@@ -82,9 +87,7 @@ pub(crate) fn prepare_flyby(
     }
     let transform = view.transform();
     let [a, b, c, d] = transform.matrix.map(i16::try_from);
-    let mut registers = Registers::default();
-    plane::write(
-        &mut registers,
+    let plane = plane::prepare(
         PlaneTransform {
             matrix: PlaneMatrix {
                 a: a.ok()?,
@@ -95,6 +98,7 @@ pub(crate) fn prepare_flyby(
             scroll: transform.scroll,
         },
         transform.pivot,
+        select,
     );
     let mut staged = pending
         .take()
@@ -104,11 +108,8 @@ pub(crate) fn prepare_flyby(
     let batch = FlybyBatch {
         patches: staged,
         mode,
-        mode7: Mode7 {
-            select,
-            ..registers.mode7
-        },
-        scroll: registers.scroll[0],
+        mode7: plane.mode7,
+        scroll: plane.scroll,
     };
     batch.prepare_registers(&mut video.batch.registers);
     *pending = Some(batch);
@@ -142,12 +143,18 @@ pub(crate) fn publish_flyby(video: &mut Video, pending: &mut Option<FlybyBatch>)
             ..video.published.mode7
         }
     };
-    video.committed.mode = batch.mode;
-    video.committed.mode7 = physical;
-    video.committed.scroll[0] = batch.scroll.latched();
-    video.published.mode = BgMode::TILED;
-    video.published.mode7 = physical;
-    video.published.scroll[0] = video.committed.scroll[0];
+    let displayed = plane::PlaneRegisters {
+        mode7: physical,
+        scroll: batch.scroll.latched(),
+    };
+    video.committed = displayed.in_registers(Registers {
+        mode: batch.mode,
+        ..video.committed
+    });
+    video.published = displayed.in_registers(Registers {
+        mode: BgMode::TILED,
+        ..video.published
+    });
     *pending = None;
     Some(())
 }

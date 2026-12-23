@@ -3,6 +3,7 @@
 
 
 [runtime_callers]
+"crates/game/src/exact/encode/plane.rs" = ["write"]
 "crates/game/src/exact/encode/light.rs" = ["publish", "held_or_published", "encode_live_blackout"]
 "crates/game/src/production/played/health.rs" = ["health_frame", "energy_the_hit_leaves"]
 "crates/game/src/production/played/frame.rs" = ["after"]
@@ -733,8 +734,8 @@ case = "any-power-on/0-567"
 name = "played-light-level-one-low"
 responsibility = "played"
 file = "crates/game/src/exact/encode/light.rs"
-before = "registers.brightness = Brightness(light.level().get());"
-after = "registers.brightness = Brightness(light.level().get().saturating_sub(1));"
+before = "        brightness: Brightness(light.level().get()),"
+after = "        brightness: Brightness(light.level().get().saturating_sub(1)),"
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -2870,8 +2871,8 @@ case = "chain-any-0011-DF45/239-2124"
 name = "encode-affine-centre-moves"
 responsibility = "played"
 file = "crates/game/src/exact/encode/plane.rs"
-before = "    registers.mode7.centre = [origin.x, origin.y];"
-after = "    registers.mode7.centre = [origin.x ^ 1, origin.y];"
+before = "            centre: [origin.x, origin.y],"
+after = "            centre: [origin.x ^ 1, origin.y],"
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
@@ -2997,8 +2998,8 @@ name = "encode-blackout-sprite-view-hides-objects"
 rule = "screens-blackout/DepartureHandoff"
 responsibility = "blackout"
 file = "crates/game/src/exact/encode/display.rs"
-before = "    registers.main_screen = Layers::default();\n    registers.main_screen.insert(Layer::Objects);"
-after = "    registers.main_screen = Layers::default();"
+before = "        mode: BgMode(1 | BG3_FRONT),\n        main_screen: Layers::from_iter([Layer::Objects]),"
+after = "        mode: BgMode(1 | BG3_FRONT),\n        main_screen: Layers::default(),"
 case = "blackout/elevator-through-dispatch"
 
 [[fault]]

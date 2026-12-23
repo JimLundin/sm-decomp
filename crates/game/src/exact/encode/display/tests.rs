@@ -1,5 +1,5 @@
 use super::*;
-use crate::state::video::ForcedBlank;
+use crate::state::video::{ForcedBlank, ObjectSelect};
 use render::light::Level;
 const BRIGHTNESS_BITS: u8 = 0x0F;
 const MOSAIC_LAYERS: u8 = 0x0F;
@@ -12,9 +12,7 @@ fn model_layers(layers: Layers) -> Option<Set<ModelLayer>> {
 }
 
 fn read(registers: &Registers) -> Option<DisplaySettings> {
-    let &object_sizes = OBJECT_SIZES.get(usize::from(
-        registers.objects.0.wrapping_shr(OBJECT_SIZE_AT),
-    ))?;
+    let &object_sizes = OBJECT_SIZES.get(usize::from(registers.objects.0.wrapping_shr(5)))?;
     let tiles = match registers.mode.0 & TILE_SIZES {
         0 => TileSize::Small,
         TILE_SIZES => TileSize::Large,
