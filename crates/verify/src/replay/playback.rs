@@ -382,7 +382,12 @@ impl NativeTimelines {
             _ => NativePublication::Quiet,
         };
         let publication = transition.publication(phase, last, before)?;
-        let semantics = state_fields(phase, progress, last)?;
+        let semantics = PlaybackState {
+            phase,
+            progress,
+            last,
+        }
+        .fields()?;
         let outputs = publication.fields()?;
         let semantic_count = semantics.len();
         let output_count = outputs.len();
@@ -398,17 +403,36 @@ impl NativeTimelines {
     }
 }
 
-fn state_fields(
+struct PlaybackState {
     phase: Phase,
     progress: Option<i64>,
     last: Pad,
-) -> Result<Vec<Observation>, Outcome> {
-    Ok(Vec::from([
-        Observation::encoded("playback.phase", &phase)?,
-        Observation::encoded("playback.progress", &progress)?,
-        Observation::quantity("playback.last.held", last.held),
-        Observation::quantity("playback.last.fresh", last.fresh),
-    ]))
+}
+
+impl PlaybackState {
+    fn actual(phase: Phase, place: Option<TimelinePlace>) -> Self {
+        match place {
+            Some(TimelinePlace { progress, last }) => Self {
+                phase,
+                progress: Some(i64::from(progress.0)),
+                last: Pad::actual(last),
+            },
+            None => Self {
+                phase,
+                progress: None,
+                last: Pad::NEUTRAL,
+            },
+        }
+    }
+
+    fn fields(self) -> Result<Vec<Observation>, Outcome> {
+        Ok(Vec::from([
+            Observation::encoded("playback.phase", &self.phase)?,
+            Observation::encoded("playback.progress", &self.progress)?,
+            Observation::quantity("playback.last.held", self.last.held),
+            Observation::quantity("playback.last.fresh", self.last.fresh),
+        ]))
+    }
 }
 
 enum NativePublication {
@@ -534,17 +558,9 @@ pub(crate) fn actual(
         ScenePhase::BattleLocked => (Phase::Locked, None),
         ScenePhase::Released => (Phase::Released, None),
     };
-    let (progress, last) = place_fields(place);
-    let mut fields = state_fields(current, progress, last)?;
+    let mut fields = PlaybackState::actual(current, place).fields()?;
     fields.extend(Publication::actual(report).fields()?);
     Ok(fields)
-}
-
-fn place_fields(place: Option<TimelinePlace>) -> (Option<i64>, Pad) {
-    let Some(TimelinePlace { progress, last }) = place else {
-        return (None, Pad::NEUTRAL);
-    };
-    (Some(i64::from(progress.0)), Pad::actual(last))
 }
 
 pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outcome> {
