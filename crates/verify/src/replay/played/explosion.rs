@@ -267,29 +267,24 @@ fn check_carried(production: &Production, current: &FrameRecord, cut: u64) -> Re
 }
 
 fn departure_work(output: &ProductionOutputs) -> Option<ModelWork> {
-    if let Some(EscapeOutput::Blackout(blackout)) = output.escape() {
-        Some(ModelWork::Blackout {
+    Some(match output.escape()? {
+        EscapeOutput::Blackout(blackout) => ModelWork::Blackout {
             vram_transfers_published: blackout.regular_publication.len(),
             requests: blackout.requests.len(),
-        })
-    } else if let Some(EscapeOutput::Explosion(explosion)) = output.escape() {
-        Some(ModelWork::Station {
+        },
+        EscapeOutput::Explosion(explosion) => ModelWork::Station {
             page_transfers: explosion.pages.len(),
             events: explosion.scene.events.len(),
-        })
-    } else if let Some(EscapeOutput::Zebes(zebes)) = output.escape() {
-        Some(ModelWork::FlightToZebes {
+        },
+        EscapeOutput::Zebes(zebes) => ModelWork::FlightToZebes {
             sprites_drawn: zebes.scene.picture.sprites.len(),
             page_publication: match zebes.scene.requests.pages {
                 Some(_) => PagePublication::Published,
                 None => PagePublication::NotPublished,
             },
-        })
-    } else if matches!(output.escape(), Some(EscapeOutput::LandingSite)) {
-        Some(ModelWork::LandingLoad)
-    } else {
-        None
-    }
+        },
+        EscapeOutput::LandingSite => ModelWork::LandingLoad,
+    })
 }
 
 fn checks_shaft_cut(checkpoints: Checkpoints, input: &Input) -> bool {
@@ -333,29 +328,29 @@ impl StationWitness {
             current,
             cut,
         } = observed;
-        if let Some(EscapeOutput::Blackout(blackout)) = output.escape() {
-            shaft::check(production, blackout, observed)
-        } else if let Some(EscapeOutput::Explosion(explosion)) = output.escape() {
-            let assets = match &production.content().scene {
-                Some(SceneContent::Escape(escape)) => &escape.departure,
-                Some(SceneContent::Departure(assets)) => assets,
-                _ => return Err(data_failure(Some(cut), "departure content")),
-            };
-            compared(
-                cut,
-                &self.observed.read(previous, current)?.fields,
-                &explosion::actual(production, Some(explosion), &assets.station)?,
-            )
-        } else if let Some(EscapeOutput::Zebes(zebes)) = output.escape() {
-            compared(
+        match output.escape() {
+            Some(EscapeOutput::Blackout(blackout)) => shaft::check(production, blackout, observed),
+            Some(EscapeOutput::Explosion(explosion)) => {
+                let assets = match &production.content().scene {
+                    Some(SceneContent::Escape(escape)) => &escape.departure,
+                    Some(SceneContent::Departure(assets)) => assets,
+                    _ => return Err(data_failure(Some(cut), "departure content")),
+                };
+                compared(
+                    cut,
+                    &self.observed.read(previous, current)?.fields,
+                    &explosion::actual(production, Some(explosion), &assets.station)?,
+                )
+            }
+            Some(EscapeOutput::Zebes(zebes)) => compared(
                 cut,
                 &zebes::expected(previous, current)?.fields,
                 &zebes::actual(production, zebes)?,
-            )
-        } else if matches!(output.escape(), Some(EscapeOutput::LandingSite)) {
-            crate::replay::departure::check_receiving(production, observed)
-        } else {
-            Err(data_failure(Some(cut), "departure output scope"))
+            ),
+            Some(EscapeOutput::LandingSite) => {
+                crate::replay::departure::check_receiving(production, observed)
+            }
+            None => Err(data_failure(Some(cut), "departure output scope")),
         }
     }
 }
