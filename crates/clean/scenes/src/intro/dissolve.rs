@@ -93,18 +93,53 @@ const fn order(dissolve: Dissolve) -> [Move; 2] {
     }
 }
 
-pub(crate) fn dissolve_begins(
-    state: &mut IntroState,
-    content: &IntroContent,
-    black: &[u8],
-    report: &mut IntroReport,
-) {
-    state.colours = FadingColours(EnumMap::from_array(content.full.0.map(at_full)));
-    for &index in black {
-        state.colours.colour_mut(index).levels = FadingColour::STILL_BLACK.levels;
+impl IntroState {
+    pub(crate) fn dissolve_begins(
+        &mut self,
+        content: &IntroContent,
+        black: &[u8],
+        report: &mut IntroReport,
+    ) {
+        self.colours = FadingColours(EnumMap::from_array(content.full.0.map(at_full)));
+        for &index in black {
+            self.colours.colour_mut(index).levels = FadingColour::STILL_BLACK.levels;
+        }
+        report.colours = Some(shown(&self.colours));
+        self.dissolve = DISSOLVE_FROM;
     }
-    report.colours = Some(shown(&state.colours));
-    state.dissolve = DISSOLVE_FROM;
+
+    pub(crate) fn dissolve_frame(
+        &mut self,
+        crossing: Crossing,
+        content: &IntroContent,
+        report: &mut IntroReport,
+    ) {
+        let count = self.dissolve;
+        self.dissolve = count.wrapping_sub(1);
+        if count == ENCOUNTER_CLOSES_FROM
+            && let Some(request) = crossing.closes_encounter()
+        {
+            report.events.push(request);
+        }
+        if !on_beat(count) {
+            return;
+        }
+        let dissolve = crossing.sets();
+        let sets = &content.sets[dissolve];
+        for way in order(dissolve) {
+            let members = match way {
+                Move::Dim => &sets.dims,
+                Move::Brighten => &sets.brightens,
+            };
+            self.colours.move_members(members, way);
+        }
+        let mut colours = shown(&self.colours);
+        if count == 0 {
+            self.stage = crossing.settles_on();
+            dissolve_ends(crossing, content, &mut report.events, &mut colours);
+        }
+        report.colours = Some(colours);
+    }
 }
 
 #[must_use]
@@ -112,61 +147,41 @@ pub(crate) const fn on_beat(count: u16) -> bool {
     count.wrapping_rem(BEAT) == 0
 }
 
-pub(crate) fn dissolve_frame(
-    state: &mut IntroState,
-    crossing: Crossing,
-    content: &IntroContent,
-    report: &mut IntroReport,
-) {
-    let count = state.dissolve;
-    state.dissolve = count.wrapping_sub(1);
-    if count == ENCOUNTER_CLOSES_FROM
-        && let Some(request) = crossing.closes_encounter()
-    {
-        report.events.push(request);
-    }
-    if !on_beat(count) {
-        return;
-    }
-    let dissolve = crossing.sets();
-    let sets = &content.sets[dissolve];
-    for way in order(dissolve) {
-        let members = match way {
-            Move::Dim => &sets.dims,
-            Move::Brighten => &sets.brightens,
-        };
-        move_colours(&mut state.colours, members, way);
-    }
-    let mut colours = shown(&state.colours);
-    if count == 0 {
-        state.stage = crossing.settles_on();
-        dissolve_ends(crossing, &mut report.events);
-        if matches!(crossing, Crossing::OutOfDelivery | Crossing::ToText) {
-            caret_colours_shown(content, &mut colours);
+impl FadingColours {
+    fn move_members(&mut self, members: &[u8], way: Move) {
+        for &index in members {
+            self.colour_mut(index).move_levels(way);
         }
     }
-    report.colours = Some(colours);
 }
 
-fn move_colours(colours: &mut FadingColours, members: &[u8], way: Move) {
-    for &index in members {
-        let colour = colours.colour_mut(index);
-        *colour = moved(*colour, way);
+impl FadingColour {
+    const fn move_levels(&mut self, way: Move) {
+        let [red, green, blue] = self.levels;
+        let [red_step, green_step, blue_step] = self.steps;
+        self.levels = [
+            way.level(red, red_step),
+            way.level(green, green_step),
+            way.level(blue, blue_step),
+        ];
     }
 }
 
-fn moved(colour: FadingColour, way: Move) -> FadingColour {
-    let mut levels = colour.levels;
-    for (level, step) in levels.iter_mut().zip(colour.steps) {
-        *level = match way {
-            Move::Dim => level.wrapping_sub(step),
-            Move::Brighten => level.wrapping_add(step).wrapping_rem(BRIGHTEN_SPAN),
-        };
+impl Move {
+    const fn level(self, level: u16, step: u16) -> u16 {
+        match self {
+            Self::Dim => level.wrapping_sub(step),
+            Self::Brighten => level.wrapping_add(step).wrapping_rem(BRIGHTEN_SPAN),
+        }
     }
-    FadingColour { levels, ..colour }
 }
 
-fn dissolve_ends(crossing: Crossing, events: &mut Vec<IntroEvent>) {
+fn dissolve_ends(
+    crossing: Crossing,
+    content: &IntroContent,
+    events: &mut Vec<IntroEvent>,
+    colours: &mut Palette,
+) {
     match crossing {
         Crossing::IntoFight => events.extend([
             IntroEvent::TextCleared,
@@ -183,6 +198,9 @@ fn dissolve_ends(crossing: Crossing, events: &mut Vec<IntroEvent>) {
         | Crossing::ToText => {
             events.push(IntroEvent::Layout(PictureLayout::PlainText));
         }
+    }
+    if matches!(crossing, Crossing::OutOfDelivery | Crossing::ToText) {
+        caret_colours_shown(content, colours);
     }
 }
 

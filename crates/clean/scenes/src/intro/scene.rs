@@ -16,18 +16,18 @@ impl IntroState {
         self.glows = Glows::none();
         self.click = ClickTurn::Off;
     }
-}
 
-pub(crate) fn return_cued(
-    state: &mut IntroState,
-    shows: IntroStage,
-    pending: IntroStage,
-    report: &mut IntroReport,
-) {
-    if state.stage == shows {
-        state.stage = pending;
-        report
-            .events
-            .push(IntroEvent::TextUpdates(TextTiles::Paused));
+    pub(crate) fn return_cued(
+        &mut self,
+        shows: IntroStage,
+        pending: IntroStage,
+        report: &mut IntroReport,
+    ) {
+        if self.stage == shows {
+            self.stage = pending;
+            report
+                .events
+                .push(IntroEvent::TextUpdates(TextTiles::Paused));
+        }
     }
 }

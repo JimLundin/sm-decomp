@@ -5,7 +5,6 @@ use crate::intro::content::IntroContent;
 use crate::intro::dissolve::Crossing;
 use crate::intro::passage::{ReturnPage, text_gives_way, text_returns};
 use crate::intro::report::{DiscoveryRequest, IntroEvent, IntroReport, ScenePicture};
-use crate::intro::scene::return_cued;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DiscoveryReply {
@@ -34,12 +33,7 @@ pub(crate) fn discovery_signals(
     report: &mut IntroReport,
 ) {
     if reply == DiscoveryReply::ReadyForPageThree {
-        return_cued(
-            state,
-            IntroStage::Discovery,
-            IntroStage::PageThreePending,
-            report,
-        );
+        state.return_cued(IntroStage::Discovery, IntroStage::PageThreePending, report);
     }
 }
 

@@ -13,14 +13,12 @@ use crate::intro::delivery::page_four_begins;
 use crate::intro::discovery::{
     DiscoveryReply, discovery_begins, discovery_signals, page_three_begins,
 };
-use crate::intro::dissolve::{Crossing, dissolve_frame};
+use crate::intro::dissolve::Crossing;
 use crate::intro::fade::light_fades;
 use crate::intro::flashback::{
     FightReply, battle_begins, fight_signals, hide_asked_in, page_two_begins,
 };
-use crate::intro::pages::{
-    letter_is_typed, letters_glow, page_five_begins, press_turns_the_page, take_signal,
-};
+use crate::intro::pages::letters_glow;
 use crate::intro::report::{
     DiscoveryRequest, FlashbackRequest, IntroEvent, IntroReport, ShownPicture,
 };
@@ -272,31 +270,31 @@ impl FrameAwaitingReply<'_> {
             (IntroStage::PageOneBrightens, _) => state.page_one_brightens(),
             (IntroStage::PageOneWaits, AdvancePress::Any) => battle_begins(state, content, report),
             (IntroStage::IntoFight, _) => {
-                dissolve_frame(state, Crossing::IntoFight, content, report);
+                state.dissolve_frame(Crossing::IntoFight, content, report);
             }
             (IntroStage::PageTwoPending, _) => page_two_begins(state, content, report),
             (IntroStage::OutOfFight, _) => {
-                dissolve_frame(state, Crossing::OutOfFight, content, report);
+                state.dissolve_frame(Crossing::OutOfFight, content, report);
             }
             (IntroStage::PageTwoWaits, AdvancePress::Any) => {
                 discovery_begins(state, content, report);
             }
             (IntroStage::IntoDiscovery, _) => {
-                dissolve_frame(state, Crossing::IntoDiscovery, content, report);
+                state.dissolve_frame(Crossing::IntoDiscovery, content, report);
             }
             (IntroStage::PageThreePending, _) => page_three_begins(state, content, report),
             (IntroStage::OutOfDiscovery, _) => {
-                dissolve_frame(state, Crossing::OutOfDiscovery, content, report);
+                state.dissolve_frame(Crossing::OutOfDiscovery, content, report);
             }
             (IntroStage::PageThreeWaits, AdvancePress::Any) => {
                 state.begin_baby_scene(crate::intro::state::BabyScript::Delivery, content, report);
             }
             (IntroStage::IntoDelivery, _) => {
-                dissolve_frame(state, Crossing::IntoDelivery, content, report);
+                state.dissolve_frame(Crossing::IntoDelivery, content, report);
             }
             (IntroStage::PageFourPending, _) => page_four_begins(state, content, report),
             (IntroStage::OutOfDelivery, _) => {
-                dissolve_frame(state, Crossing::OutOfDelivery, content, report);
+                state.dissolve_frame(Crossing::OutOfDelivery, content, report);
             }
             (IntroStage::PageFourWaits, AdvancePress::Any) => {
                 state.begin_baby_scene(
@@ -306,14 +304,14 @@ impl FrameAwaitingReply<'_> {
                 );
             }
             (IntroStage::ToScene, _) => {
-                dissolve_frame(state, Crossing::ToScene, content, report);
+                state.dissolve_frame(Crossing::ToScene, content, report);
             }
             (IntroStage::ToText, _) => {
-                dissolve_frame(state, Crossing::ToText, content, report);
+                state.dissolve_frame(Crossing::ToText, content, report);
             }
-            (IntroStage::ToPageFive, _) => page_five_begins(state, content, report),
+            (IntroStage::ToPageFive, _) => state.page_five_begins(content, report),
             (IntroStage::WaitingForPress, AdvancePress::Any) => {
-                press_turns_the_page(state, content, report);
+                state.press_turns_the_page(content, report);
             }
             (IntroStage::FadingOut, _) => fade_out(state, settings, report),
             (
@@ -357,7 +355,7 @@ fn take_picture_events(
     let mut latest_letter = None;
     for event in events {
         match event {
-            program::Event::Signal(signal) => take_signal(state, *signal, rules, report),
+            program::Event::Signal(signal) => state.take_signal(*signal, rules, report),
             program::Event::Show {
                 step,
                 shows: Shows::Text(typed),
@@ -428,7 +426,7 @@ fn page_frame(
     state.page = ran.after.map(|cursor| ScriptPlace { cursor, ..page });
     if let Some(TypedStep { step, letter }) = take_picture_events(state, ran.handed, rules, report)
     {
-        letter_is_typed(state, letter, script.step(step.next()), report);
+        state.letter_is_typed(letter, script.step(step.next()), report);
     }
 }
 

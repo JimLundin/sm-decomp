@@ -4,7 +4,7 @@ use crate::intro::state::{IntroState, PageScript};
 use types::{Pair, Px};
 
 use crate::intro::content::IntroContent;
-use crate::intro::dissolve::{Crossing, dissolve_begins};
+use crate::intro::dissolve::Crossing;
 use crate::intro::report::{IntroEvent, IntroReport, PictureLayout, TextTiles};
 
 const CARET_OFFSCREEN: Pair<Px> = Pair {
@@ -26,7 +26,7 @@ pub(crate) fn text_gives_way(
         .events
         .push(IntroEvent::Layout(PictureLayout::SplitBlend));
     let black = &content.sets[crossing.sets()].brightens;
-    dissolve_begins(state, content, black, report);
+    state.dissolve_begins(content, black, report);
 }
 
 #[derive(Clone, Copy)]
@@ -54,5 +54,5 @@ pub(crate) fn text_returns(
         IntroEvent::TextUpdates(TextTiles::Resumed),
     ]);
     let black = &content.sets[crossing.sets()].brightens;
-    dissolve_begins(state, content, black, report);
+    state.dissolve_begins(content, black, report);
 }
