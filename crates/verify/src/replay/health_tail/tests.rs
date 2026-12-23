@@ -105,8 +105,12 @@ struct Gauge {
     owner: ::hud::HudState,
     pictures: ::hud::HudPictures,
     map: ::hud::HerMap,
-    inputs: [::hud::FrameInputs; 2],
-    expected: Vec<Expected>,
+    steps: [GaugeStep; 2],
+}
+
+struct GaugeStep {
+    input: ::hud::FrameInputs,
+    expected: Expected,
 }
 
 impl Gauge {
@@ -131,16 +135,22 @@ impl Gauge {
             },
         )
         .unwrap();
-        let [mut hit, mut quiet] = input.try_into().unwrap();
+        let [hit_operands, quiet_operands] = input.try_into().unwrap();
         let health = decode(&seed.wram, Some(ORIGIN)).unwrap();
         let rules = HealthRules::REFERENCE;
         let after_hit = health.play_frame(impact(&native), &rules).state;
-        hit.energy = after_hit.energy.whole;
-        quiet.energy = after_hit
-            .play_frame(Impact::Absent, &rules)
-            .state
-            .energy
-            .whole;
+        let hit = ::hud::FrameInputs {
+            energy: after_hit.energy.whole,
+            ..hit_operands
+        };
+        let quiet = ::hud::FrameInputs {
+            energy: after_hit
+                .play_frame(Impact::Absent, &rules)
+                .state
+                .energy
+                .whole,
+            ..quiet_operands
+        };
         let expected = super::observations::load(
             &file(
                 "ceres-health-tail-v1/expected.toml",
@@ -150,12 +160,21 @@ impl Gauge {
             &window,
         )
         .unwrap();
+        let [hit_expected, quiet_expected] = expected.try_into().ok().unwrap();
         Self {
             owner: hud::decode_state(&seed.wram).unwrap(),
             pictures: game::content::hud_pictures(assets.screens.hud),
             map,
-            inputs: [hit, quiet],
-            expected,
+            steps: [
+                GaugeStep {
+                    input: hit,
+                    expected: hit_expected,
+                },
+                GaugeStep {
+                    input: quiet,
+                    expected: quiet_expected,
+                },
+            ],
         }
     }
 
@@ -183,18 +202,28 @@ fn dormant_off_map_operands_leave_gauge_and_map_unchanged() {
     let mut original = gauge.owner.clone();
     let mut perturbed = original.clone();
     assert_eq!(original.mini_map, ::hud::MiniMapPower::Off);
-    for (input, expected) in gauge.inputs.iter().zip(&gauge.expected) {
-        gauge.step(&mut original, input);
-        let mut different = *input;
-        different.mini_map.position = types::Pair {
-            x: u16::MAX,
-            y: u16::MAX,
-        };
-        different.mini_map.room.cell = types::Pair { x: 55, y: 22 };
-        different.mini_map.room.blocks = types::Pair { x: 1, y: 1 };
-        different.mini_map.map_collected = match different.mini_map.map_collected {
-            ::hud::AreaMap::Collected => ::hud::AreaMap::Uncollected,
-            ::hud::AreaMap::Uncollected => ::hud::AreaMap::Collected,
+    for step in &gauge.steps {
+        let input = step.input;
+        let expected = &step.expected;
+        gauge.step(&mut original, &input);
+        let mini_map = input.mini_map;
+        let different = ::hud::FrameInputs {
+            mini_map: ::hud::MiniMapInputs {
+                position: types::Pair {
+                    x: u16::MAX,
+                    y: u16::MAX,
+                },
+                room: ::hud::Room {
+                    cell: types::Pair { x: 55, y: 22 },
+                    blocks: types::Pair { x: 1, y: 1 },
+                },
+                map_collected: match mini_map.map_collected {
+                    ::hud::AreaMap::Collected => ::hud::AreaMap::Uncollected,
+                    ::hud::AreaMap::Uncollected => ::hud::AreaMap::Collected,
+                },
+                ..mini_map
+            },
+            ..input
         };
         gauge.step(&mut perturbed, &different);
         assert_eq!(perturbed, original);
@@ -208,11 +237,11 @@ fn equal_energy_does_not_refresh_stale_gauge_words() {
     let gauge = Gauge::load();
     let mut current = gauge.owner.clone();
     let mut stale = current.clone();
-    let [hit, quiet] = gauge.inputs;
+    let [GaugeStep { input: hit, .. }, GaugeStep { input: quiet, .. }] = &gauge.steps;
     let stale_words = gauge_words(&stale).unwrap();
-    gauge.step(&mut current, &hit);
+    gauge.step(&mut current, hit);
     assert_ne!(gauge_words(&current).unwrap(), stale_words);
     stale.shown.energy = current.shown.energy;
-    gauge.step(&mut stale, &quiet);
+    gauge.step(&mut stale, quiet);
     assert_eq!(gauge_words(&stale).unwrap(), stale_words);
 }
