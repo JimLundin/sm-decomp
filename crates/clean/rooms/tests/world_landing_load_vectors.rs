@@ -286,6 +286,7 @@ fn layer_names(set: types::Set<Layer>) -> Vec<String> {
 }
 
 fn settings(record: &DisplayRecord) -> DisplaySettings {
+    let [small, large] = record.object_sizes;
     DisplaySettings {
         brightness: record.light,
         mode: BackgroundMode(record.mode),
@@ -295,10 +296,7 @@ fn settings(record: &DisplayRecord) -> DisplaySettings {
             "Large" => TileSize::Large,
             other => panic!("unknown tile size {other}"),
         },
-        object_sizes: ObjectSizes {
-            small: record.object_sizes[0],
-            large: record.object_sizes[1],
-        },
+        object_sizes: ObjectSizes { small, large },
         primary: layers(&record.primary),
         secondary: layers(&record.secondary),
         windows: record.windows,
@@ -331,43 +329,51 @@ fn record_of(settings: &DisplaySettings) -> DisplayRecord {
 }
 
 fn starting_display(record: Option<&DisplayRecord>) -> DisplaySettings {
-    let Some(recorded) = record else {
-        return settings(&base_display());
-    };
-    settings(recorded)
-}
-
-fn base_display() -> DisplayRecord {
-    DisplayRecord {
-        light: ScreenLight::BLACK,
-        mode: 7,
-        bg3: Bg3Placement::Usual,
-        tiles: "Large".to_owned(),
-        object_sizes: [16, 32],
-        primary: Vec::from(["BG1".to_owned(), "Objects".to_owned()]),
-        secondary: Vec::from(["BG1".to_owned()]),
-        windows: WindowMask::Applied,
-        blending: ColourBlending::On,
-        scanning: Scanning::Interlaced,
-        mosaic: (3, Vec::from(["BG1".to_owned()])),
+    match record {
+        Some(recorded) => settings(recorded),
+        None => DisplaySettings {
+            brightness: ScreenLight::BLACK,
+            mode: BackgroundMode(7),
+            bg3: Bg3Placement::Usual,
+            tiles: TileSize::Large,
+            object_sizes: ObjectSizes {
+                small: 16,
+                large: 32,
+            },
+            primary: types::set_of([Layer::Bg1, Layer::Objects]),
+            secondary: types::set_of([Layer::Bg1]),
+            windows: WindowMask::Applied,
+            blending: ColourBlending::On,
+            scanning: Scanning::Interlaced,
+            mosaic: Mosaic {
+                size: MosaicSize::new(3).unwrap(),
+                layers: types::set_of([Layer::Bg1]),
+            },
+        },
     }
 }
 
 fn loading_display(view: LandingView) -> DisplaySettings {
     match view {
-        LandingView::Loading => settings(&DisplayRecord {
-            light: ScreenLight::BLACK,
-            mode: 1,
+        LandingView::Loading => DisplaySettings {
+            brightness: ScreenLight::BLACK,
+            mode: BackgroundMode(1),
             bg3: Bg3Placement::Front,
-            tiles: "Small".to_owned(),
-            object_sizes: [8, 16],
-            primary: ["BG1", "BG2", "BG3", "Objects"].map(str::to_owned).to_vec(),
-            secondary: Vec::new(),
+            tiles: TileSize::Small,
+            object_sizes: ObjectSizes {
+                small: 8,
+                large: 16,
+            },
+            primary: types::set_of([Layer::Bg1, Layer::Bg2, Layer::Bg3, Layer::Objects]),
+            secondary: types::Set::default(),
             windows: WindowMask::Clear,
             blending: ColourBlending::Off,
             scanning: Scanning::Noninterlaced,
-            mosaic: (0, Vec::new()),
-        }),
+            mosaic: Mosaic {
+                size: MosaicSize::new(0).unwrap(),
+                layers: types::Set::default(),
+            },
+        },
     }
 }
 
@@ -535,11 +541,17 @@ impl Run {
 }
 
 fn upload_record(upload: Upload) -> UploadRecord {
+    let Upload {
+        content,
+        destination,
+        length: Bytes(length),
+        accepted: Bytes(accepted),
+    } = upload;
     UploadRecord {
-        content: format!("{:?}", upload.content),
-        destination: format!("{:?}", upload.destination),
-        length: upload.length.0,
-        accepted: upload.accepted.0,
+        content: format!("{content:?}"),
+        destination: format!("{destination:?}"),
+        length,
+        accepted,
     }
 }
 
