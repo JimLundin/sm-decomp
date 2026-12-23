@@ -75,10 +75,10 @@ fn looks<const N: usize>(
                 Place::new(BANK, pointer),
                 writes.saturating_mul(DESCRIPTOR_BYTES),
             )?;
-            if read.bytes(end, 1)? != [0] {
-                return Err(read.refused(Why::Layout));
+            match read.bytes(end, 1)? {
+                [0] => Ok(patches),
+                _ => Err(read.refused(Why::Layout)),
             }
-            Ok(patches)
         })
         .collect::<Result<Vec<_>, _>>()?
         .try_into()
