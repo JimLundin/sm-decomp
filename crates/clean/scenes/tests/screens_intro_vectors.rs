@@ -630,6 +630,45 @@ fn check_output(failures: &mut Failures, output: &Output, report: &IntroReport) 
     check_flashback(failures, output, report);
 }
 
+impl Encounter {
+    const fn request(self) -> FlashbackRequest {
+        match self {
+            Self::Start => FlashbackRequest::StartZebesFight,
+            Self::End => FlashbackRequest::HideFightSamusAndShots,
+        }
+    }
+}
+
+impl Picture {
+    const fn layout(self) -> PictureLayout {
+        match self {
+            Self::Blend => PictureLayout::SplitBlend,
+            Self::Fight => PictureLayout::PlainFight,
+            Self::Scene => PictureLayout::PlainScene,
+            Self::Text => PictureLayout::PlainText,
+        }
+    }
+}
+
+impl DiscoveryAsked {
+    const fn request(self) -> DiscoveryRequest {
+        match self {
+            Self::Start => DiscoveryRequest::StartDiscovery,
+            Self::Finish => DiscoveryRequest::FinishDiscovery,
+        }
+    }
+}
+
+impl Selected {
+    const fn picture(self) -> ScenePicture {
+        match self {
+            Self::Discovery => ScenePicture::Discovery,
+            Self::Delivery => ScenePicture::Delivery,
+            Self::Examination => ScenePicture::Examination,
+        }
+    }
+}
+
 fn check_flashback(failures: &mut Failures, output: &Output, report: &IntroReport) {
     let requests: Vec<FlashbackRequest> = report
         .events
@@ -642,13 +681,15 @@ fn check_flashback(failures: &mut Failures, output: &Output, report: &IntroRepor
             }
         })
         .collect();
-    let expected = output.encounter.map(|encounter| {
-        Vec::from([match encounter {
-            Encounter::Start => FlashbackRequest::StartZebesFight,
-            Encounter::End => FlashbackRequest::HideFightSamusAndShots,
-        }])
-    });
-    failures.check("encounter", expected.as_ref(), &requests);
+    failures.check(
+        "encounter",
+        output
+            .encounter
+            .map(Encounter::request)
+            .as_ref()
+            .map(core::slice::from_ref),
+        requests.as_slice(),
+    );
     let layouts: Vec<PictureLayout> = report
         .events
         .iter()
@@ -660,37 +701,32 @@ fn check_flashback(failures: &mut Failures, output: &Output, report: &IntroRepor
             }
         })
         .collect();
-    let expected_picture = output.picture.map(|picture| {
-        Vec::from([match picture {
-            Picture::Blend => PictureLayout::SplitBlend,
-            Picture::Fight => PictureLayout::PlainFight,
-            Picture::Scene => PictureLayout::PlainScene,
-            Picture::Text => PictureLayout::PlainText,
-        }])
-    });
-    failures.check("picture", expected_picture.as_ref(), &layouts);
-    let expected_discovery = output.discovery.map(|asked| {
-        Vec::from([match asked {
-            DiscoveryAsked::Start => DiscoveryRequest::StartDiscovery,
-            DiscoveryAsked::Finish => DiscoveryRequest::FinishDiscovery,
-        }])
-    });
+    failures.check(
+        "picture",
+        output
+            .picture
+            .map(Picture::layout)
+            .as_ref()
+            .map(core::slice::from_ref),
+        layouts.as_slice(),
+    );
     failures.check(
         "discovery",
-        expected_discovery.as_ref(),
-        &discovery_requests(report),
+        output
+            .discovery
+            .map(DiscoveryAsked::request)
+            .as_ref()
+            .map(core::slice::from_ref),
+        discovery_requests(report).as_slice(),
     );
-    let expected_selection = output.scene_selected.map(|selected| {
-        Vec::from([match selected {
-            Selected::Discovery => ScenePicture::Discovery,
-            Selected::Delivery => ScenePicture::Delivery,
-            Selected::Examination => ScenePicture::Examination,
-        }])
-    });
     failures.check(
         "scene selected",
-        expected_selection.as_ref(),
-        &selections(report),
+        output
+            .scene_selected
+            .map(Selected::picture)
+            .as_ref()
+            .map(core::slice::from_ref),
+        selections(report).as_slice(),
     );
     let lights = if happened(report, IntroEvent::FlashingLightsBegin) {
         Some(FightLights::Begin)
