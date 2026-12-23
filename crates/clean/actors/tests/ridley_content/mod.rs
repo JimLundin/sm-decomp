@@ -3,7 +3,7 @@ use actors::bosses::ridley::getaway::GetawayContent;
 use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
 use enum_map::enum_map;
 use render::{Colour, SeenColours};
-use types::{Pair, Picture, Px};
+use types::{Pair, Px};
 
 use super::ridley_fixture::{baby_program, pictures};
 
@@ -33,8 +33,8 @@ pub(crate) fn basic_content(
                 rest: Vec::new(),
             },
             body_shades: [[Colour::BLACK; 15]; 9],
-            baby_looks: enum_map! { _ => Picture::new(0).unwrap() },
-            wing_looks: enum_map! { _ => Picture::new(0).unwrap() },
+            baby_looks: enum_map::EnumMap::default(),
+            wing_looks: enum_map::EnumMap::default(),
         },
     }
 }
