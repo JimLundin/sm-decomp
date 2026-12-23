@@ -302,6 +302,47 @@ struct TurnOffer<'a, F> {
     start: &'a FrameStart,
     doors: DoorRules<'a>,
     address: F,
+    status: TurnStatus,
+    frame: ActorsFrame,
+    free: usize,
+}
+
+enum TurnStatus {
+    Offering,
+    Refused,
+}
+
+impl<F: FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTurn>>
+    TurnOffer<'_, F>
+{
+    fn visit(&mut self, at: Slot, actor: &mut StationActor) -> Option<[StationActor; 2]> {
+        match self.status {
+            TurnStatus::Refused => None,
+            TurnStatus::Offering => match self.answer(at, actor) {
+                Some(turn) => self.frame.fold(turn, self.start.presence, &mut self.free),
+                None => {
+                    self.status = TurnStatus::Refused;
+                    None
+                }
+            },
+        }
+    }
+
+    fn answer(&mut self, at: Slot, actor: &mut StationActor) -> Option<ActorTurn> {
+        let StationActor::Room(RoomActor::Door(door)) = actor else {
+            return (self.address)(at, actor, self.frame.random, self.frame.hit);
+        };
+        let inputs = self.frame.door_inputs(self.start);
+        let run = door.run(&inputs, self.doors.rules, self.doors.program)?;
+        *door = run.door;
+        Some(ActorTurn::new(
+            at,
+            ActorAction::Door {
+                run,
+                shake_frames_left: inputs.shake_frames_left,
+            },
+        ))
+    }
 }
 
 impl ActorsFrame {
@@ -364,30 +405,6 @@ impl ActorsFrame {
             },
             ridley: self.progress.ridley,
         }
-    }
-
-    fn offer(
-        &self,
-        at: Slot,
-        actor: &mut StationActor,
-        offer: &mut TurnOffer<
-            '_,
-            impl FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTurn>,
-        >,
-    ) -> Option<ActorTurn> {
-        let StationActor::Room(RoomActor::Door(door)) = actor else {
-            return (offer.address)(at, actor, self.random, self.hit);
-        };
-        let inputs = self.door_inputs(offer.start);
-        let run = door.run(&inputs, offer.doors.rules, offer.doors.program)?;
-        *door = run.door;
-        Some(ActorTurn::new(
-            at,
-            ActorAction::Door {
-                run,
-                shake_frames_left: inputs.shake_frames_left,
-            },
-        ))
     }
 
     fn place_walls(
@@ -729,38 +746,35 @@ impl StationActors {
     ) -> Option<StationTurn> {
         let mut candidate = self.clone();
         candidate.warning_takes_his_place();
-        let mut free = candidate.slots.free();
-        let mut frame = ActorsFrame {
-            turns: Vec::new(),
-            shake: None,
-            hit: None,
-            blocking: self.blocking(door_rules.rules, door_rules.program),
-            goal: None,
-            flyby: None,
-            progress: start.progress,
-            random: start.random,
-        };
-        let mut complete = Some(());
+        let free = candidate.slots.free();
         let mut offer = TurnOffer {
+            frame: ActorsFrame {
+                turns: Vec::new(),
+                shake: None,
+                hit: None,
+                blocking: self.blocking(door_rules.rules, door_rules.program),
+                goal: None,
+                flyby: None,
+                progress: start.progress,
+                random: start.random,
+            },
             start,
             doors: door_rules,
             address: &mut turn_actor,
+            status: TurnStatus::Offering,
+            free,
         };
-        candidate.slots.take_turns(|at, mut actor| {
-            let turn = complete.and_then(|()| frame.offer(at, &mut actor, &mut offer));
-            complete = turn.as_ref().map(|_| ());
-            let arrivals =
-                turn.and_then(|arrival_turn| frame.fold(arrival_turn, start.presence, &mut free));
-            Turned {
-                stays: Some(actor),
-                arrivals: arrivals.into_iter().flatten(),
-            }
+        candidate.slots.take_turns(|at, mut actor| Turned {
+            arrivals: offer.visit(at, &mut actor).into_iter().flatten(),
+            stays: Some(actor),
         });
-        complete?;
-        Some(StationTurn {
-            actors: candidate,
-            frame,
-        })
+        match offer.status {
+            TurnStatus::Refused => None,
+            TurnStatus::Offering => Some(StationTurn {
+                actors: candidate,
+                frame: offer.frame,
+            }),
+        }
     }
 
     pub fn leave(&mut self) {
