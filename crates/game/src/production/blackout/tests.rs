@@ -34,13 +34,51 @@ pub(in crate::production) fn supplies() -> Supplies {
     }
 }
 
-fn pending() -> (State, Video, Cartridge, Clock, Content) {
+struct Pending {
+    state: State,
+    video: Video,
+    cartridge: Cartridge,
+    clock: Clock,
+    content: Content,
+}
+
+fn pending() -> Pending {
     let format = Format::test_format();
     let files = SaveFilesState {
         active: Some(types::file_select::Slot::Second),
         ..save_files::power_on(&format, &BatteryImage::zeroed())
     };
-    let owners = Owners {
+    Pending {
+        state: State {
+            owners: pending_owners(&format),
+            platform: None,
+            hud: None,
+        },
+        video: Video::default(),
+        cartridge: Cartridge::from_saved_state(files),
+        clock: Clock {
+            count: ::hud::FrameCount(7),
+            finished_frames: 19,
+            random: shared_random::RandomSequence {
+                number: shared_random::RandomNumber(17),
+            },
+        },
+        content: Content {
+            format,
+            standing: None,
+            hud: None,
+            ordinary: Some(ordinary()),
+            scoped_supplies: Some(supplies()),
+            figures: Figures {
+                frame: data::spritemap::Spritemap::default(),
+                digits: Default::default(),
+            },
+        },
+    }
+}
+
+fn pending_owners(format: &Format) -> Owners {
+    Owners {
         scene: BlackoutState {
             phase: BlackoutPhase::AwaitBlank,
             light: ScreenLight::BLACK,
@@ -75,39 +113,18 @@ fn pending() -> (State, Video, Cartridge, Clock, Content) {
             warning: player::health::Warning::Off,
             protection: player::health::ProtectionFrames::ZERO,
         },
-    };
-    (
-        State {
-            owners,
-            platform: None,
-            hud: None,
-        },
-        Video::default(),
-        Cartridge::from_saved_state(files),
-        Clock {
-            count: ::hud::FrameCount(7),
-            finished_frames: 19,
-            random: shared_random::RandomSequence {
-                number: shared_random::RandomNumber(17),
-            },
-        },
-        Content {
-            format,
-            standing: None,
-            hud: None,
-            ordinary: Some(ordinary()),
-            scoped_supplies: Some(supplies()),
-            figures: Figures {
-                frame: data::spritemap::Spritemap::default(),
-                digits: Default::default(),
-            },
-        },
-    )
+    }
 }
 
 #[test]
 fn a_restored_save_publishes_the_room_before_dispatching_once() {
-    let (mut state, mut video, mut cartridge, mut clock, content) = pending();
+    let Pending {
+        mut state,
+        mut video,
+        mut cartridge,
+        mut clock,
+        content,
+    } = pending();
     state.owners.run.profile.energy.count = 42;
     state.owners.health.energy.whole = types::WholeEnergy::new(24).unwrap();
     let new = Cut {
@@ -205,9 +222,38 @@ fn lit_room(state: State, phase: BlackoutPhase) -> State {
     }
 }
 
+const RESTORED_CUTS: [Cut; 4] = [
+    Cut {
+        work: Work::VerticalEnded,
+        publication: Publication::Held,
+        standing: None,
+    },
+    Cut {
+        work: Work::SaveCompleted,
+        publication: Publication::Held,
+        standing: None,
+    },
+    Cut {
+        work: Work::Interrupted,
+        publication: Publication::Publishes,
+        standing: None,
+    },
+    Cut {
+        work: Work::Fresh(ElevatorArrival::Continuing),
+        publication: Publication::Held,
+        standing: None,
+    },
+];
+
 #[test]
 fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
-    let (mut state, mut video, mut cartridge, mut clock, content) = pending();
+    let Pending {
+        mut state,
+        mut video,
+        mut cartridge,
+        mut clock,
+        content,
+    } = pending();
     let blank = state.owners.scene.clone();
     for phase in [
         BlackoutPhase::Shaft,
@@ -220,22 +266,9 @@ fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
     }
     state.owners.scene = blank;
     assert_restores(&state.owners);
-    for (work, publication) in [
-        (Work::VerticalEnded, Publication::Held),
-        (Work::SaveCompleted, Publication::Held),
-        (Work::Interrupted, Publication::Publishes),
-        (Work::Fresh(ElevatorArrival::Continuing), Publication::Held),
-    ] {
+    for cut in RESTORED_CUTS {
         let _ = state
-            .advance(
-                (&mut video, &mut cartridge, &mut clock),
-                Cut {
-                    work,
-                    publication,
-                    standing: None,
-                },
-                &content,
-            )
+            .advance((&mut video, &mut cartridge, &mut clock), cut, &content)
             .unwrap();
         assert_eq!(state.validate((Some(&video), &cartridge), &content), Ok(()));
         assert_restores(&state.owners);
@@ -251,7 +284,10 @@ fn assert_restores(owners: &crate::production::blackout::Owners) {
 
 #[test]
 fn stored_shaft_and_fade_tags_restore_distinct_room_phases() {
-    let (pending_state, _, _, _, _) = pending();
+    let Pending {
+        state: pending_state,
+        ..
+    } = pending();
     let state = lit_room(pending_state, BlackoutPhase::Shaft);
     let mut wire = canonical::try_to_bytes(&state.owners).unwrap().into_vec();
     for (stored_tag, phase) in [(0, BlackoutPhase::Shaft), (2, BlackoutPhase::Fade)] {
@@ -264,7 +300,13 @@ fn stored_shaft_and_fade_tags_restore_distinct_room_phases() {
 
 #[test]
 fn an_unpublished_departure_cannot_be_admitted_as_finished() {
-    let (mut state, video, cartridge, _, content) = pending();
+    let Pending {
+        mut state,
+        video,
+        cartridge,
+        content,
+        ..
+    } = pending();
     state.owners.scene.pass = WorkPass::Finished;
     assert_eq!(
         state.validate((Some(&video), &cartridge), &content),
@@ -360,19 +402,38 @@ fn standing_frame() -> StandingFrame {
     }
 }
 
+fn pending_standing() -> Pending {
+    let Pending {
+        state: unlit,
+        video,
+        cartridge,
+        clock,
+        content,
+    } = pending();
+    let state = lit_room(unlit, BlackoutPhase::Hold(WaitPasses::new(37).unwrap()));
+    Pending {
+        state,
+        video,
+        cartridge,
+        clock,
+        content: Content {
+            standing: Some(standing_art()),
+            ..content
+        },
+    }
+}
+
 #[test]
 fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     use crate::state::video::OamEntry;
 
-    let (pending_state, mut video, mut cartridge, mut clock, base_content) = pending();
-    let mut state = lit_room(
-        pending_state,
-        BlackoutPhase::Hold(WaitPasses::new(37).unwrap()),
-    );
-    let content = Content {
-        standing: Some(standing_art()),
-        ..base_content
-    };
+    let Pending {
+        mut state,
+        mut video,
+        mut cartridge,
+        mut clock,
+        content,
+    } = pending_standing();
     video.memory.vram.as_mut_slice()[0x6100] = 0x55;
     video.batch.oam.low[2] = OamEntry {
         x: 11,
@@ -471,15 +532,13 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
     use player::appearance::Step;
     use player::pose::{Aim, Pose};
 
-    let (pending_state, mut video, mut cartridge, mut clock, base_content) = pending();
-    let mut state = lit_room(
-        pending_state,
-        BlackoutPhase::Hold(WaitPasses::new(37).unwrap()),
-    );
-    let content = Content {
-        standing: Some(standing_art()),
-        ..base_content
-    };
+    let Pending {
+        mut state,
+        mut video,
+        mut cartridge,
+        mut clock,
+        content,
+    } = pending_standing();
     let before = state.clone();
     let prior_video = video.clone();
     let prior_cartridge = cartridge.clone();
