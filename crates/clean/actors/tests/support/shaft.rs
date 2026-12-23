@@ -599,7 +599,7 @@ struct MountedVentInput {
     remaining: Option<u8>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 enum MountedVentPhase {
     Placed,
     Puffing,
@@ -626,33 +626,47 @@ fn identity_view(pivot: Pair<Px>) -> ShaftView {
     }
 }
 
+struct OfferedVent {
+    mount: Pair<Px>,
+    camera: Pair<Px>,
+    phase: MountedVentPhase,
+    remaining: u8,
+}
+
 impl MountedVentInput {
+    fn offered(&self) -> Option<OfferedVent> {
+        match (
+            self.offer,
+            self.mount,
+            self.camera,
+            self.phase,
+            self.remaining,
+        ) {
+            (VentOffer::Withheld, None, None, None, None) => None,
+            (VentOffer::Offered, Some(mount), Some(camera), Some(phase), Some(remaining)) => {
+                Some(OfferedVent {
+                    mount: point(mount),
+                    camera: point(camera),
+                    phase,
+                    remaining,
+                })
+            }
+            _ => {
+                panic!("only an offered turn specifies a mount, camera, phase and remaining count")
+            }
+        }
+    }
+
     fn run(&self) -> MountedVentAfter {
-        let (mount, camera, phase, remaining) =
-            (self.mount, self.camera, &self.phase, self.remaining);
-        let (active_mount, current_camera, active_phase, active_remaining) =
-            match (self.offer, mount, camera, phase, remaining) {
-                (VentOffer::Withheld, None, None, None, None) => {
-                    return MountedVentAfter::default();
-                }
-                (
-                    VentOffer::Offered,
-                    Some(offered_mount),
-                    Some(offered_camera),
-                    Some(offered_phase),
-                    Some(offered_remaining),
-                ) => (
-                    point(offered_mount),
-                    point(offered_camera),
-                    offered_phase,
-                    offered_remaining,
-                ),
-                _ => {
-                    panic!(
-                        "only an offered turn specifies a mount, camera, phase and remaining count"
-                    )
-                }
-            };
+        let Some(OfferedVent {
+            mount: active_mount,
+            camera: current_camera,
+            phase: active_phase,
+            remaining: active_remaining,
+        }) = self.offered()
+        else {
+            return MountedVentAfter::default();
+        };
         let content = vent_content();
         let phase_name = match active_phase {
             MountedVentPhase::Placed => {
