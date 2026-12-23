@@ -7,7 +7,7 @@ use super::{
     rows::{ReportSeed, Rows, SeededCuts},
     word,
 };
-use crate::replay::compare::{CompareFault, Observation, compare};
+use crate::replay::compare::{CompareFault, Observation, ObservationLanes, compare};
 use crate::replay::music_request;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source::{self, WramWord};
@@ -586,6 +586,19 @@ impl Run {
             });
         }
         let work = work_counts(scene_report.as_ref());
+        self.compare_fields(observed, previous_function, scene_report)?;
+        let save_work = self.check_handoff(prior_stage, observed)?;
+        Ok(FlightWork { work, save_work })
+    }
+
+    fn compare_fields(
+        &mut self,
+        observed: crate::replay::departure::ReceivingCut<'_>,
+        previous_function: u16,
+        scene_report: Option<FlightReport>,
+    ) -> Result<(), Outcome> {
+        let crate::replay::departure::ReceivingCut { current, cut, .. } = observed;
+        let at = |outcome| super::at(cut, outcome);
         let journey = self.owners()?.journey.stage;
         let recorded_flight = word(&current.wram, source::GAME_STATE).map_err(at)? == FLIGHT
             && stage_of(previous_function).is_some();
@@ -601,7 +614,7 @@ impl Run {
             None
         };
         let native = crate::ppu::registers(&current.ppu);
-        let (mut expected, mut actual) = match journey {
+        let mut lanes = match journey {
             flight::Stage::Flight(state) => self
                 .compared(
                     &state,
@@ -612,7 +625,10 @@ impl Run {
                     },
                 )
                 .map_err(at)?,
-            flight::Stage::Arrival(_) => (Vec::new(), Vec::new()),
+            flight::Stage::Arrival(_) => ObservationLanes {
+                expected: Vec::new(),
+                actual: Vec::new(),
+            },
         };
         let video = self.video()?;
         if let flight::Stage::Flight(state) = journey
@@ -620,23 +636,24 @@ impl Run {
         {
             let mut light = Registers::default();
             game::exact::light::write(&mut light, state.brightness);
-            expected.push(cinematic::light(&native));
-            actual.push(cinematic::light(&light));
+            lanes.expected.push(cinematic::light(&native));
+            lanes.actual.push(cinematic::light(&light));
         } else {
-            cinematic::observe((&mut expected, &mut actual), current, &native, video)
-                .map_err(at)?;
+            cinematic::observe(&mut lanes, current, &native, video).map_err(at)?;
         }
-        expected.extend(frame::expected(&current.wram).map_err(at)?);
-        actual.extend(frame::actual(self.clock()?));
+        lanes
+            .expected
+            .extend(frame::expected(&current.wram).map_err(at)?);
+        lanes.actual.extend(frame::actual(self.clock()?));
         if !recorded_flight || super::finished(current) {
-            expected.push(frame::random_observation(
+            lanes.expected.push(frame::random_observation(
                 frame::random(&current.wram).map_err(at)?,
             ));
-            actual.push(frame::random_observation(self.clock()?.random));
+            lanes
+                .actual
+                .push(frame::random_observation(self.clock()?.random));
         }
-        flight_compared(&expected, &actual, cut)?;
-        let save_work = self.check_handoff(prior_stage, observed)?;
-        Ok(FlightWork { work, save_work })
+        flight_compared(&lanes.expected, &lanes.actual, cut)
     }
 
     fn check_handoff(
@@ -677,7 +694,7 @@ impl Run {
         state: &State,
         report: Option<FlightReport>,
         native: &NativeFlight<'_>,
-    ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
         let crate::replay::departure::ReceivingCut {
             previous, current, ..
         } = native.observed;
@@ -695,16 +712,20 @@ impl Run {
             self.label_steps = self.label_steps.saturating_add(1);
         }
         let recorded = native.fields(self.label_steps)?;
-        let (mut expected, mut actual) = if let Some(scene_report) = &self.report {
-            (
-                recorded.observations()?,
-                played(state, scene_report, typed, self.content()?.scene())?.observations()?,
-            )
+        let ObservationLanes {
+            mut expected,
+            mut actual,
+        } = if let Some(scene_report) = &self.report {
+            ObservationLanes {
+                expected: recorded.observations()?,
+                actual: played(state, scene_report, typed, self.content()?.scene())?
+                    .observations()?,
+            }
         } else {
-            (
-                recorded.brightness()?,
-                Fields::brightness_of(state).brightness()?,
-            )
+            ObservationLanes {
+                expected: recorded.brightness()?,
+                actual: Fields::brightness_of(state).brightness()?,
+            }
         };
         let effects = super::screens::Queues::read(previous)?
             .added(current, super::screens::SoundQueues::Common)?;
@@ -715,7 +736,7 @@ impl Run {
             crate::replay::music_request::queued_since(&previous.wram, &current.wram)?,
         ));
         actual.push(music_observation(music));
-        Ok((expected, actual))
+        Ok(ObservationLanes { expected, actual })
     }
 }
 

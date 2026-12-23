@@ -8,7 +8,7 @@ use super::{
     rows::{ReportSeed, Rows},
     word,
 };
-use crate::replay::compare::Observation;
+use crate::replay::compare::{Observation, ObservationLanes};
 use crate::replay::music_request;
 use crate::replay::readers::ExpectedCut;
 use crate::replay::{data_failure, result::Outcome};
@@ -245,7 +245,7 @@ impl Scenes {
         &mut self,
         current: &FrameRecord,
         state: &intro::State,
-    ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
         if !finished(current) || state.intro.stage == IntroStage::Begins {
             return not_begun(current, state);
         }
@@ -261,14 +261,14 @@ impl Scenes {
             state: &state.intro,
             colours: &state.colours,
         })?;
-        Ok((expected, actual))
+        Ok(ObservationLanes { expected, actual })
     }
 }
 
 fn not_begun(
     current: &FrameRecord,
     state: &intro::State,
-) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
     let mut expected = brightness(brightness_of(&current.wram)?)?;
     let mut actual = brightness(state.intro.brightness)?;
     if finished(current) {
@@ -282,7 +282,7 @@ fn not_begun(
             &Some(state.intro.stage),
         )?);
     }
-    Ok((expected, actual))
+    Ok(ObservationLanes { expected, actual })
 }
 
 const fn script_stage(function: u16) -> Option<IntroStage> {
@@ -469,7 +469,7 @@ fn through(
             .as_mut()
             .map(|pages| advance_last_pages(&mut pages.frame, &current))
             .transpose()?;
-        if let Some((expected, actual)) = fields
+        if let Some(ObservationLanes { expected, actual }) = fields
             && let Err(outcome) = crate::replay::compared(cut, &expected, &actual)
         {
             return Ok(ReplayStop::refused(held, outcome));
@@ -529,7 +529,7 @@ struct LastPages {
 fn advance_last_pages(
     frame: &mut game::production::played::frame::State,
     current: &FrameRecord,
-) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
     use rooms::doors::PassageWork;
     let work = if finished(current) {
         PassageWork::Ready
@@ -545,7 +545,7 @@ fn advance_last_pages(
         )?));
         actual.push(super::frame::random_observation(frame.random));
     }
-    Ok((expected, actual))
+    Ok(ObservationLanes { expected, actual })
 }
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -680,7 +680,10 @@ impl Run {
         let playback = self.intro(cut)?;
         let music = playback.opening.music();
         music_request::compare(input.current, cut, music, &music.reply())?;
-        let (mut actual, outputs) = actual(part, &playback.scene, intro_report.as_deref())?;
+        let IntroObservations {
+            semantics: mut actual,
+            outputs,
+        } = actual(part, &playback.scene, intro_report.as_deref())?;
         actual.extend(outputs);
         crate::replay::compared(cut, &expected.fields, &actual)
     }
@@ -717,15 +720,20 @@ fn frame_input(
     ))
 }
 
+struct IntroObservations {
+    semantics: Vec<Observation>,
+    outputs: Vec<Observation>,
+}
+
 fn actual(
     part: Part,
     state: &intro::State,
     report: Option<&Frame>,
-) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+) -> Result<IntroObservations, Outcome> {
     let Some(observed) = report else {
         let semantics = brightness(state.intro.brightness)?;
         let outputs = lag_observations(part)?;
-        return Ok((semantics, outputs));
+        return Ok(IntroObservations { semantics, outputs });
     };
     let semantics = observations(&View {
         part,
@@ -770,7 +778,10 @@ fn actual(
             ]);
         }
     }
-    Ok((semantics, observations))
+    Ok(IntroObservations {
+        semantics,
+        outputs: observations,
+    })
 }
 
 fn event_observation(events: &[IntroEvent]) -> Result<Observation, Outcome> {
@@ -962,12 +973,12 @@ impl Reading {
         current: &FrameRecord,
         content: &IntroContent,
     ) -> Result<ExpectedCut, Outcome> {
-        let (semantics, outputs) = if finished(current) {
+        let IntroObservations { semantics, outputs } = if finished(current) {
             self.expected_finished(began, current, content)?
         } else {
             let semantics = brightness(brightness_of(&current.wram)?)?;
             let outputs = lag_observations(self.part)?;
-            (semantics, outputs)
+            IntroObservations { semantics, outputs }
         };
         Ok(ExpectedCut {
             fields: semantics.iter().chain(&outputs).cloned().collect(),
@@ -983,7 +994,7 @@ impl Reading {
         began: &FrameRecord,
         current: &FrameRecord,
         content: &IntroContent,
-    ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    ) -> Result<IntroObservations, Outcome> {
         let prior = self.previous_flashback;
         let state = self.state(&current.wram)?;
         let colours = shown(&current.wram)?;
@@ -1002,7 +1013,7 @@ impl Reading {
         if self.part == Part::Flashback {
             outputs.extend(flashback_outputs(prior, &state, &colours, began)?);
         }
-        Ok((semantics, outputs))
+        Ok(IntroObservations { semantics, outputs })
     }
 
     fn state(&mut self, wram: &[u8]) -> Result<IntroState, Outcome> {

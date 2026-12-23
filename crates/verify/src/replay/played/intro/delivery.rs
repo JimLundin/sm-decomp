@@ -360,7 +360,10 @@ pub(crate) fn run(
                 report: output.as_deref(),
                 admission,
             };
-            let (mut expected, mut actual) = project(&mut reading, input, produced)
+            let Presented {
+                mut expected,
+                mut actual,
+            } = project(&mut reading, input, produced)
                 .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
             super::indexed::expect_music(&mut expected, current)
                 .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
@@ -453,6 +456,11 @@ fn frame_fault(fault: intro::Fault) -> Outcome {
     }
 }
 
+struct Presented {
+    expected: ExpectedCut,
+    actual: Vec<Observation>,
+}
+
 struct Projection<'a> {
     state: &'a intro::State,
     report: Option<&'a IntroReport>,
@@ -467,12 +475,12 @@ fn project(
         report,
         admission,
     }: Projection<'_>,
-) -> Result<(ExpectedCut, Vec<Observation>), Outcome> {
+) -> Result<Presented, Outcome> {
     if admission != Admission::Opening && !finished(current) {
-        return Ok((
-            expected_cut(brightness(brightness_of(&current.wram)?)?, Vec::new()),
-            brightness(actual.intro.brightness)?,
-        ));
+        return Ok(Presented {
+            expected: expected_cut(brightness(brightness_of(&current.wram)?)?, Vec::new()),
+            actual: brightness(actual.intro.brightness)?,
+        });
     }
     let prior = reading
         .previous_flashback
@@ -531,7 +539,10 @@ fn project(
         ));
     }
     actual_fields.extend(actual_outputs);
-    Ok((expected_cut(semantics, expected_outputs), actual_fields))
+    Ok(Presented {
+        expected: expected_cut(semantics, expected_outputs),
+        actual: actual_fields,
+    })
 }
 
 fn expected_cut(semantics: Vec<Observation>, outputs: Vec<Observation>) -> ExpectedCut {

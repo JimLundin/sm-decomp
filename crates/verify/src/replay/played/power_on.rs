@@ -452,7 +452,7 @@ impl Run {
         observed: ObservedCut<'_>,
         checkpoint: Option<u64>,
     ) -> Result<TurnResult, Outcome> {
-        let (record, cut) = (observed.record, observed.cut);
+        let ObservedCut { record, cut, .. } = observed;
         let before = self.state()?.clone();
         let upload =
             if matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log) {
@@ -783,16 +783,16 @@ impl Run {
         use game::production::played::intro_rooms as rooms;
         use scenes::intro::state::FightVisibility;
 
-        let (record, cut) = (observed.record, observed.cut);
+        let ObservedCut { record, cut, .. } = observed;
         let mut pairs = screens::Pairs::default();
         self.compare_intro_random(observed, intro_frame.counts, &mut pairs)?;
         let picture = super::intro::delivery::selected_picture(&record.wram)?;
-        let (expected, actual) = self
+        let scene_observations = self
             .scenes
             .compared(record, &intro_frame.intro.scene)
             .map_err(|outcome| super::at(cut, outcome))?;
-        pairs.expected.extend(expected);
-        pairs.actual.extend(actual);
+        pairs.expected.extend(scene_observations.expected);
+        pairs.actual.extend(scene_observations.actual);
         if matches!(cut, 2_388..=2_394 | 2_425..=2_427) {
             super::intro::suit_tint(record, &intro_frame.intro.scene.colours)
                 .map_err(|outcome| super::at(cut, outcome))?;

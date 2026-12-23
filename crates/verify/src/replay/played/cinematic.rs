@@ -3,7 +3,7 @@ mod visibility;
 
 use crate::replay::plane::{PlaneEdge, PublishedTransform};
 
-use crate::replay::compare::Observation;
+use crate::replay::compare::{Observation, ObservationLanes};
 use game::state::video::{Layer, Registers, SCROLL_BITS};
 
 const OBJECT_LAYER: u32 = 0x10;
@@ -31,19 +31,23 @@ pub(in crate::replay) fn departure(
     cut: u64,
 ) -> Result<(), super::Outcome> {
     let native = crate::ppu::registers(&record.ppu);
-    let (mut expected, mut actual) = (Vec::new(), Vec::new());
-    observe((&mut expected, &mut actual), record, &native, video)?;
-    crate::replay::compared(cut, &expected, &actual)?;
+    let mut lanes = ObservationLanes {
+        expected: Vec::new(),
+        actual: Vec::new(),
+    };
+    observe(&mut lanes, record, &native, video)?;
+    crate::replay::compared(cut, &lanes.expected, &lanes.actual)?;
     art::check((record, &native), video, cut)
 }
 
 pub(super) fn observe(
-    (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
+    lanes: &mut ObservationLanes<Vec<Observation>>,
     record: &oracle_record::FrameRecord,
     native: &Registers,
     video: &game::state::video::Video,
 ) -> Result<(), super::Outcome> {
-    plane((expected, actual), native, &video.committed)?;
+    plane(lanes, native, &video.committed)?;
+    let ObservationLanes { expected, actual } = lanes;
     if lit(native) && native.main_screen.contains(Layer::Objects) {
         let field = |picture: SpritePicture| Observation {
             field: "cinematic.sprites".into(),
@@ -59,10 +63,11 @@ pub(super) fn observe(
 }
 
 fn plane(
-    (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
+    lanes: &mut ObservationLanes<Vec<Observation>>,
     native: &Registers,
     committed: &Registers,
 ) -> Result<(), super::Outcome> {
+    let ObservationLanes { expected, actual } = lanes;
     expected.push(light(native));
     actual.push(light(committed));
     if !lit(native) {

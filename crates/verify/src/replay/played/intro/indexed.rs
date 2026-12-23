@@ -31,7 +31,10 @@ pub(crate) fn actual(
     let Some(ModeState::Intro(IntroState::Script(state))) = production.world().mode.as_ref() else {
         return Err(data_failure(None, "intro owned scope"));
     };
-    let (mut fields, outputs) = super::actual(Part::Flashback, &state.scene, report)?;
+    let super::IntroObservations {
+        semantics: mut fields,
+        outputs,
+    } = super::actual(Part::Flashback, &state.scene, report)?;
     fields.extend(outputs);
     fields.push(music(state.opening.music())?);
     Ok(fields)
@@ -46,7 +49,7 @@ pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outco
         state: &state.scene.intro,
         colours: &state.scene.colours,
     })?;
-    fields.extend(super::actual(Part::Flashback, &state.scene, None)?.1);
+    fields.extend(super::actual(Part::Flashback, &state.scene, None)?.outputs);
     fields.push(music(state.opening.music())?);
     Ok(fields)
 }

@@ -1,4 +1,4 @@
-use crate::replay::compare::{CompareFault, Observation, compare};
+use crate::replay::compare::{CompareFault, Observation, ObservationLanes, compare};
 use game::state::video::{BgMode, Brightness, Layer, Layers, Mode7, Mode7Select, Registers};
 use oracle_record::PpuRegisters;
 
@@ -35,24 +35,25 @@ fn fixture() -> (PpuRegisters, Registers) {
 fn observations(
     record: &PpuRegisters,
     committed: &Registers,
-) -> (Vec<Observation>, Vec<Observation>) {
-    let (mut expected, mut actual) = (Vec::new(), Vec::new());
-    super::plane(
-        (&mut expected, &mut actual),
-        &crate::ppu::registers(record),
-        committed,
-    )
-    .unwrap();
-    (expected, actual)
+) -> ObservationLanes<Vec<Observation>> {
+    let mut lanes = ObservationLanes {
+        expected: Vec::new(),
+        actual: Vec::new(),
+    };
+    super::plane(&mut lanes, &crate::ppu::registers(record), committed).unwrap();
+    lanes
 }
 
 #[test]
 fn the_first_visible_affine_step_reaches_the_screen() {
     let (record, mut committed) = fixture();
-    let (expected, actual) = observations(&record, &committed);
+    let ObservationLanes { expected, actual } = observations(&record, &committed);
     assert_eq!(compare(&expected, &actual), Ok(()));
     committed.mode7.matrix[0] ^= 1;
-    let (original, committed_view) = observations(&record, &committed);
+    let ObservationLanes {
+        expected: original,
+        actual: committed_view,
+    } = observations(&record, &committed);
     assert_eq!(
         compare(&original, &committed_view),
         Err(CompareFault::Difference("cinematic.plane.transform".into()))
@@ -66,11 +67,14 @@ fn lit_objects_keep_their_selection_when_the_plane_is_disabled() {
     committed.main_screen = std::iter::once(Layer::Objects).collect();
     committed.mode = BgMode::TILED;
     committed.mode7 = Mode7::default();
-    let (expected, actual) = observations(&record, &committed);
+    let ObservationLanes { expected, actual } = observations(&record, &committed);
     assert_eq!(compare(&expected, &actual), Ok(()));
 
     committed.main_screen = main_screen();
-    let (changed_expected, changed_actual) = observations(&record, &committed);
+    let ObservationLanes {
+        expected: changed_expected,
+        actual: changed_actual,
+    } = observations(&record, &committed);
     assert_eq!(
         compare(&changed_expected, &changed_actual),
         Err(CompareFault::Difference("cinematic.plane.main".into()))
@@ -81,14 +85,17 @@ fn lit_objects_keep_their_selection_when_the_plane_is_disabled() {
 fn only_the_oracle_can_exclude_the_plane_from_comparison() {
     let (record, mut committed) = fixture();
     committed.mode = BgMode::TILED;
-    let (expected, actual) = observations(&record, &committed);
+    let ObservationLanes { expected, actual } = observations(&record, &committed);
     assert_eq!(
         compare(&expected, &actual),
         Err(CompareFault::Difference("cinematic.plane.layout".into()))
     );
     committed.mode = BgMode::AFFINE;
     committed.main_screen = Layers::default();
-    let (final_expected, final_actual) = observations(&record, &committed);
+    let ObservationLanes {
+        expected: final_expected,
+        actual: final_actual,
+    } = observations(&record, &committed);
     assert_eq!(
         compare(&final_expected, &final_actual),
         Err(CompareFault::Difference("cinematic.plane.main".into()))
@@ -101,7 +108,7 @@ fn black_by_dimming_and_black_by_blanking_agree() {
     record.inidisp = 0x8f;
     live.brightness = Brightness(0);
     live.mode = BgMode::TILED;
-    let (expected, actual) = observations(&record, &live);
+    let ObservationLanes { expected, actual } = observations(&record, &live);
     assert_eq!(compare(&expected, &actual), Ok(()));
 }
 
@@ -112,10 +119,13 @@ fn a_page_wrap_keeps_the_flat_reveal_but_a_wider_tile_moves_it() {
     live.mode = BgMode(1);
     live.scroll[0].x = 256;
     live.scroll[0].y = 256;
-    let (expected, actual) = observations(&record, &live);
+    let ObservationLanes { expected, actual } = observations(&record, &live);
     assert_eq!(compare(&expected, &actual), Ok(()));
     live.mode.0 |= 0x10;
-    let (live_expected, live_actual) = observations(&record, &live);
+    let ObservationLanes {
+        expected: live_expected,
+        actual: live_actual,
+    } = observations(&record, &live);
     assert_eq!(
         compare(&live_expected, &live_actual),
         Err(CompareFault::Difference("cinematic.plane.tile-side".into()))

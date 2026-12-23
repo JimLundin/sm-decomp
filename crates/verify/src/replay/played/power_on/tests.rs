@@ -639,7 +639,8 @@ fn checked_discovery_room<'a>(
     let super::front_end::Screen::Intro(intro) = &screens.screen else {
         panic!("discovery intro at {cut}");
     };
-    let (expected, actual) = scenes.compared(current, &intro.scene).unwrap();
+    let crate::replay::compare::ObservationLanes { expected, actual } =
+        scenes.compared(current, &intro.scene).unwrap();
     super::differs(&expected, &actual, cut).unwrap();
     let previous_visibility = intro_rooms::fight_visibility(&previous.wram).unwrap();
     let finished = observed.finished();
