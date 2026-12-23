@@ -17,10 +17,10 @@ fn charge_keeps_one_beam_palette_and_only_its_visible_colours() {
     expected.0[render::SEEN_COLOURS - 1] = Colour::from_channels([3, 4, 5]);
     for supplied in [wave, wave_and_charge] {
         let palettes = SamusPalettes {
-            beams: vec![BeamPalette {
+            beams: Vec::from([BeamPalette {
                 beams: supplied,
                 palette: row,
-            }],
+            }]),
             ..SamusPalettes::default()
         };
         let her = her_colours(&palettes, &Actors::default()).unwrap();

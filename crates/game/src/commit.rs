@@ -1,7 +1,7 @@
 use crate::exact::art::planar_words;
 use crate::exact::vram_map::{SAMUS_BOTTOM, SAMUS_TOP, StripTargets};
 use crate::state::video::{
-    Mode7, Scroll, StandingStrips, VRAM_WORDS, Video, VramTransfer, VramWord,
+    ColourMath, Mode7, Registers, Scroll, StandingStrips, VRAM_WORDS, Video, VramTransfer, VramWord,
 };
 use data::assets::samus::{TileStrip, TileUpload, TilesId, body::Standing};
 
@@ -78,10 +78,16 @@ impl Video {
                 ..self.committed.mode7
             }
         };
-        let mut committed = mirrors;
-        committed.scroll = mirrors.scroll.map(Scroll::latched);
-        committed.colour_math.fixed = fixed;
-        committed.mode7 = mode7;
+        let colour_math = mirrors.colour_math;
+        let committed = Registers {
+            scroll: mirrors.scroll.map(Scroll::latched),
+            colour_math: ColourMath {
+                fixed,
+                ..colour_math
+            },
+            mode7,
+            ..mirrors
+        };
         self.committed = committed;
         self.published = committed;
     }

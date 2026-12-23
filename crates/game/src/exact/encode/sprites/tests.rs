@@ -157,7 +157,7 @@ fn one_piece((x, y): (i16, i8), look: SpriteLook) -> render::sprite::SpriteFigur
         offset: PieceOffset::new(x, y).unwrap(),
         look,
     };
-    SpriteFigure::new(vec![piece], Vec::new()).unwrap()
+    SpriteFigure::new(Vec::from([piece]), Vec::new()).unwrap()
 }
 
 #[test]
@@ -283,7 +283,7 @@ fn lone_placed_writes_preserve_the_low_entry_without_size_or_column_settings() {
             flip: Flip::Down,
         },
     };
-    let lone_figure = SpriteFigure::new(vec![large], Vec::new()).unwrap();
+    let lone_figure = SpriteFigure::new(Vec::from([large]), Vec::new()).unwrap();
     let lone = SpriteDrawRequest {
         layer: SpriteLayer::SceneObjects,
         rank: SpriteRank::of::<1>(),
@@ -557,7 +557,7 @@ fn samus_keeps_the_completed_group_when_the_next_draw_exhausts_the_reach() {
 
     let draw = |placing| BodyDraw {
         placing,
-        pieces: vec![ScreenPiece {
+        pieces: Vec::from([ScreenPiece {
             position: Pair { x: 300, y: 26 },
             style: ObjectStyle {
                 tile: 11,
@@ -566,7 +566,7 @@ fn samus_keeps_the_completed_group_when_the_next_draw_exhausts_the_reach() {
                 priority: 0,
                 flip: types::Flip::None,
             },
-        }],
+        }]),
     };
     let mut state = batch(135);
     let mut expected = state.oam;

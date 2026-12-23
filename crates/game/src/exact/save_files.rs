@@ -222,8 +222,8 @@ impl Format {
             completed: CompletionMark([1; MARK_BYTES]),
             incomplete: CompletionMark([2; MARK_BYTES]),
             projection: [
-                vec![47, 12, 47],
-                vec![33],
+                Vec::from([47, 12, 47]),
+                Vec::from([33]),
                 Vec::new(),
                 Vec::new(),
                 Vec::new(),
