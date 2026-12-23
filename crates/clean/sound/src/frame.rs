@@ -2,11 +2,11 @@ use crate::admission::Admission;
 use crate::audio::{Content, CueId, EffectVoiceId, ResidentMusicReply, SoundGroup, State};
 use crate::effect_bank::EffectRefusal;
 use crate::effects::{AdmittedGroup, EffectTurnError};
+use crate::music;
 use crate::music::AdmittedSong;
 use crate::refusal::Inadmissible;
 use crate::sender::SenderCheckpoint;
 use crate::sender::{EffectOfferResult, EffectService, EffectServiceResult, EffectWork};
-use crate::{effects, music};
 use enum_map::EnumMap;
 use std::collections::BTreeSet;
 use types::{bounded::Bounded, bounded_quantity};
@@ -246,19 +246,15 @@ fn effect_turn<'a>(state: &mut LiveState<'a>, content: &'a Content) -> Result<()
     for group in SoundGroup::IN_TURN_ORDER {
         let occupied = occupied_beyond(state, group);
         let audio = &mut state.groups[group];
-        effects::turn(
-            audio,
-            &content.effects,
-            &occupied,
-            &mut state.song.mix.echo_voices,
-        )
-        .map_err(|error| match error {
-            EffectTurnError::PartMismatch(cue) => AudioFrameError::PartMismatch { group, cue },
-            EffectTurnError::MissingClip(cue) => AudioFrameError::MissingClip { group, cue },
-            EffectTurnError::InsufficientVoices(cue) => {
-                AudioFrameError::InsufficientVoices { group, cue }
-            }
-        })?;
+        audio
+            .turn(&content.effects, &occupied, &mut state.song.mix.echo_voices)
+            .map_err(|error| match error {
+                EffectTurnError::PartMismatch(cue) => AudioFrameError::PartMismatch { group, cue },
+                EffectTurnError::MissingClip(cue) => AudioFrameError::MissingClip { group, cue },
+                EffectTurnError::InsufficientVoices(cue) => {
+                    AudioFrameError::InsufficientVoices { group, cue }
+                }
+            })?;
         audio.reply = audio.handled;
         audio.staged = state.sender.request_lines[group];
     }

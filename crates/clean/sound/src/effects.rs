@@ -118,6 +118,40 @@ impl<'a> AdmittedGroup<'a> {
                 .collect();
         }
     }
+
+    pub(crate) fn turn(
+        &mut self,
+        clips: &'a BTreeMap<CueId, EffectClip>,
+        occupied: &BTreeSet<EffectVoiceId>,
+        echo_voices: &mut BTreeSet<VoiceId>,
+    ) -> Result<(), EffectTurnError> {
+        let changed = self.staged != self.handled;
+        self.handled = self.staged;
+        if let Request::Cue(cue) = self.staged
+            && changed
+            && !self.protected()
+        {
+            let clip = clips.get(&cue).ok_or(EffectTurnError::MissingClip(cue))?;
+            self.prepare(cue, clip);
+            return Ok(());
+        }
+        if let Current::Prepared { cue, clip } = self.current {
+            let states = allocate(clip.parts.len(), occupied, echo_voices)
+                .ok_or(EffectTurnError::InsufficientVoices(cue))?;
+            let mut history = core::mem::take(&mut self.dormant).into_iter();
+            let parts =
+                pair(states, clip, &mut history).ok_or(EffectTurnError::PartMismatch(cue))?;
+            self.dormant = history.collect();
+            self.current = Current::Active { cue, parts };
+        }
+        let Current::Active { parts, .. } = &mut self.current else {
+            return Ok(());
+        };
+        for part in parts {
+            advance_part(&mut part.state, &mut part.release, part.graph);
+        }
+        Ok(())
+    }
 }
 
 impl From<AdmittedGroup<'_>> for GroupState {
@@ -170,37 +204,6 @@ fn pair<'a>(
     Some(parts)
 }
 
-pub(crate) fn turn<'a>(
-    group: &mut AdmittedGroup<'a>,
-    clips: &'a BTreeMap<CueId, EffectClip>,
-    occupied: &BTreeSet<EffectVoiceId>,
-    echo_voices: &mut BTreeSet<VoiceId>,
-) -> Result<(), EffectTurnError> {
-    let changed = group.staged != group.handled;
-    group.handled = group.staged;
-    if let Request::Cue(cue) = group.staged
-        && changed
-        && !group.protected()
-    {
-        let clip = clips.get(&cue).ok_or(EffectTurnError::MissingClip(cue))?;
-        group.prepare(cue, clip);
-        return Ok(());
-    }
-    if let Current::Prepared { cue, clip } = group.current {
-        let states = allocate(clip.parts.len(), occupied, echo_voices)
-            .ok_or(EffectTurnError::InsufficientVoices(cue))?;
-        let mut history = core::mem::take(&mut group.dormant).into_iter();
-        let parts = pair(states, clip, &mut history).ok_or(EffectTurnError::PartMismatch(cue))?;
-        group.dormant = history.collect();
-        group.current = Current::Active { cue, parts };
-    }
-    if let Current::Active { parts, .. } = &mut group.current {
-        for part in parts {
-            advance_part(&mut part.state, &mut part.release, part.graph);
-        }
-    }
-    Ok(())
-}
 fn allocate(
     count: usize,
     occupied: &BTreeSet<EffectVoiceId>,

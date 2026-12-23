@@ -25,35 +25,37 @@ fn drift(pose: &mut PlanePose, shift_x: i32) {
     pose.scroll.y += SHIFT_Y;
 }
 
-pub(crate) fn rightward(state: &mut ZebesState) {
-    let zoom = state.pose.zoom;
-    drift(&mut state.pose, SHIFT_X_APPROACHING);
-    if zoom.get() < BANK_ZOOM {
-        state.pose.zoom = zoom.shifted(RIGHTWARD_ZOOM_STEP);
-    } else {
-        state.stage = ZebesStage::Banking;
+impl ZebesState {
+    pub(crate) fn fly_rightward(&mut self) {
+        let zoom = self.pose.zoom;
+        drift(&mut self.pose, SHIFT_X_APPROACHING);
+        if zoom.get() < BANK_ZOOM {
+            self.pose.zoom = zoom.shifted(RIGHTWARD_ZOOM_STEP);
+        } else {
+            self.stage = ZebesStage::Banking;
+        }
     }
-}
 
-pub(crate) fn banking(state: &mut ZebesState) {
-    drift(&mut state.pose, SHIFT_X_APPROACHING);
-    if state.pose.whole_pixels().x < LEFT_BOUND {
-        state.stage = ZebesStage::Leftward;
-        return;
+    pub(crate) fn bank(&mut self) {
+        drift(&mut self.pose, SHIFT_X_APPROACHING);
+        if self.pose.whole_pixels().x < LEFT_BOUND {
+            self.stage = ZebesStage::Leftward;
+            return;
+        }
+        self.pose.zoom = self.pose.zoom.shifted(BANKING_ZOOM_STEP);
+        if self.pose.angle != BANKED_ANGLE {
+            self.pose.angle = self.pose.angle.turned(-1);
+        }
     }
-    state.pose.zoom = state.pose.zoom.shifted(BANKING_ZOOM_STEP);
-    if state.pose.angle != BANKED_ANGLE {
-        state.pose.angle = state.pose.angle.turned(-1);
-    }
-}
 
-pub(crate) fn leftward(state: &mut ZebesState, rules: Rules) {
-    let zoom = state.pose.zoom;
-    drift(&mut state.pose, SHIFT_X_RECEDING);
-    if zoom.get() < VANISH_ZOOM {
-        state.pose.zoom = zoom.shifted(LEFTWARD_ZOOM_STEP);
-    } else {
-        state.view = CinematicView::SpritesOnly;
-        state.stage = hold::hold_begins(rules);
+    pub(crate) fn fly_leftward(&mut self, rules: Rules) {
+        let zoom = self.pose.zoom;
+        drift(&mut self.pose, SHIFT_X_RECEDING);
+        if zoom.get() < VANISH_ZOOM {
+            self.pose.zoom = zoom.shifted(LEFTWARD_ZOOM_STEP);
+        } else {
+            self.view = CinematicView::SpritesOnly;
+            self.stage = hold::hold_begins(rules);
+        }
     }
 }
