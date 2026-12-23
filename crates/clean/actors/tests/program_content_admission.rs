@@ -16,7 +16,7 @@ use actors::vent::puff::VentFacing;
 use enum_map::EnumMap;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use types::program::{Frames, Step, StepIndex};
+use types::program::{Frames, Program, Step, StepIndex};
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Stored<T> {
@@ -72,11 +72,10 @@ fn reading_ridley_pictures_rebuilds_the_lift_show_and_checks_each_program() {
     round_trip(ridley_fixture::pictures());
     let roar = || ridley_fixture::rows(PictureProgramKind::Roar);
     let takeoff = || ridley_fixture::rows(PictureProgramKind::Takeoff);
-    let mut missing_lift = takeoff();
-    missing_lift
-        .0
-        .retain(|row| !matches!(row, Step::Signal(PictureSignal::Lift(_))));
-    for (offered_roar, offered_takeoff) in [(takeoff(), takeoff()), (roar(), missing_lift)] {
+    let Program(mut missing_lift) = takeoff();
+    missing_lift.retain(|row| !matches!(row, Step::Signal(PictureSignal::Lift(_))));
+    for (offered_roar, offered_takeoff) in [(takeoff(), takeoff()), (roar(), Program(missing_lift))]
+    {
         rejected::<RidleyPictures>(
             Pictures {
                 roar_picture: PictureRows { rows: offered_roar },
@@ -115,9 +114,9 @@ fn reading_a_pad_requires_ordered_shows_and_a_return() {
     let custom = PadProgram::new((second.0, Frames::of::<7>()), [first, second]);
     round_trip(custom.clone());
 
-    let mut rows = custom.rows().clone();
-    rows.0.insert(1, Step::Goto(StepIndex(0)));
-    rejected::<PadProgram>(rows, "invalid pad program");
+    let Program(mut rows) = custom.rows().clone();
+    rows.insert(1, Step::Goto(StepIndex(0)));
+    rejected::<PadProgram>(Program(rows), "invalid pad program");
     let mut custom_rows = custom.rows().clone();
     *custom_rows.steps_mut().last_mut().unwrap() = Step::Goto(StepIndex(1));
     rejected::<PadProgram>(custom_rows, "invalid pad program");
@@ -128,12 +127,12 @@ fn reading_an_overlay_requires_one_show_and_its_return() {
     let overlay = OverlayProgram::new(FigureId(101), Frames::of::<3>());
     round_trip(overlay.clone());
 
-    let mut rows = overlay.rows().clone();
-    rows.0.insert(0, rows.steps()[0].clone());
-    rejected::<OverlayProgram>(rows, "invalid overlay program");
-    let mut overlay_rows = overlay.rows().clone();
-    let _ = overlay_rows.0.pop();
-    rejected::<OverlayProgram>(overlay_rows, "invalid overlay program");
+    let Program(mut rows) = overlay.rows().clone();
+    rows.insert(0, rows[0].clone());
+    rejected::<OverlayProgram>(Program(rows), "invalid overlay program");
+    let Program(mut overlay_rows) = overlay.rows().clone();
+    let _ = overlay_rows.pop();
+    rejected::<OverlayProgram>(Program(overlay_rows), "invalid overlay program");
 }
 
 #[test]
@@ -141,9 +140,9 @@ fn reading_a_vent_requires_authored_puffs_followed_by_rest_and_return() {
     let content = vent_fixture::vent_content();
     round_trip(content.clone());
 
-    let mut rows = content.programs.for_facing(VentFacing::Down).rows().clone();
-    let _ = rows.0.remove(0);
-    rejected::<VentProgram>(rows, "invalid vent program");
+    let Program(mut rows) = content.programs.for_facing(VentFacing::Down).rows().clone();
+    let _ = rows.remove(0);
+    rejected::<VentProgram>(Program(rows), "invalid vent program");
 
     let mut up_rows = content.programs.for_facing(VentFacing::Up).rows().clone();
     let authored_hold = up_rows

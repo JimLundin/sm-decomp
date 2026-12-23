@@ -522,7 +522,7 @@ impl BabyEdit {
             } => {
                 let index = named_show(routine.figure(Some(step)).unwrap(), &rows);
                 rename_show(
-                    &mut rows.steps_mut()[index.0],
+                    rows.step_mut(index).unwrap(),
                     routine.figure(Some(name)).unwrap(),
                 );
                 admitted
@@ -537,8 +537,12 @@ impl BabyEdit {
 }
 
 fn parity_choice(rows: &mut Program<BabyFamily>) -> &mut BabyChoice {
-    let index = NamedRow::Choice.index(rows);
-    let Step::Family(choice) = &mut rows.steps_mut()[index.0] else {
+    let row = rows
+        .steps_mut()
+        .iter_mut()
+        .find(|row| matches!(row, Step::Family(_)))
+        .unwrap();
+    let Step::Family(choice) = row else {
         panic!("the row is the parity choice")
     };
     choice

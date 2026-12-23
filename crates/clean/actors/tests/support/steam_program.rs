@@ -627,7 +627,7 @@ enum OtherRow {
 
 impl SavedRow {
     fn index(self, program: &VentProgram) -> StepIndex {
-        let rows = &program.rows().0;
+        let rows = program.rows().steps();
         let index = match self {
             Self::Visible(row) => return visible_index(program, row),
             Self::Other(OtherRow::Rest) => rows

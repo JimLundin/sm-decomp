@@ -456,7 +456,7 @@ impl Snapshot {
         let [x, y] = self.fraction;
         let [speed_x, speed_y] = self.speed;
         let step = BabyFigure::Fidget(0).step(&content.baby_program).unwrap();
-        let Step::Show { hold, .. } = content.baby_program.rows().steps()[step.0] else {
+        let Some(&Step::Show { hold, .. }) = content.baby_program.rows().step(step) else {
             panic!("the fixture starts on the first fidget show");
         };
         CeresRidley {
