@@ -77,21 +77,45 @@ pub(super) enum LagComparison {
     Positions,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct SeedPaths {
+    pub table: PathBuf,
+    pub directory: PathBuf,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct MovieWatch {
+    pub from: usize,
+    pub every: usize,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct MovieTrace {
+    pub frames: std::ops::RangeInclusive<usize>,
+    pub pcs: Vec<u32>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct LadderCut {
+    pub every: u64,
+    pub directory: PathBuf,
+}
+
 pub(super) struct MovieRequest {
     pub rom: PathBuf,
     pub inputs: PathBuf,
     pub frames: Option<usize>,
-    pub seeds: Option<(PathBuf, PathBuf)>,
+    pub seeds: Option<SeedPaths>,
     pub streams: Option<Streams>,
     pub seed_report: SeedReport,
     pub lag_log: Option<PathBuf>,
-    pub watch: Option<(usize, usize)>,
-    pub trace: Option<(usize, usize, Vec<u32>)>,
+    pub watch: Option<MovieWatch>,
+    pub trace: Option<MovieTrace>,
     pub lag_comparison: LagComparison,
-    pub native: Vec<(PathBuf, PathBuf)>,
+    pub native: Vec<SeedPaths>,
     pub capture: Capture,
     pub start: MovieStart,
-    pub cutting: Option<(u64, PathBuf)>,
+    pub cutting: Option<LadderCut>,
     pub from_ladder: Option<PathBuf>,
 }
 pub(super) struct CorpusRequest {
@@ -121,10 +145,10 @@ fn number<T: std::str::FromStr>(options: &mut Options<'_>, usage: &str) -> Resul
         .map_err(|_| RequestError::Invalid(usage.to_owned()))
 }
 
-fn paths(options: &mut Options<'_>, usage: &str) -> Result<(PathBuf, PathBuf), RequestError> {
-    let first = required(options, usage)?;
-    let second = required(options, usage)?;
-    Ok((first.into(), second.into()))
+fn seed_paths(options: &mut Options<'_>, usage: &str) -> Result<SeedPaths, RequestError> {
+    let table = required(options, usage)?.into();
+    let directory = required(options, usage)?.into();
+    Ok(SeedPaths { table, directory })
 }
 
 fn movie_start(options: &mut Options<'_>) -> Result<MovieStart, RequestError> {
@@ -133,7 +157,7 @@ fn movie_start(options: &mut Options<'_>) -> Result<MovieStart, RequestError> {
     Ok(MovieStart::Saved { state, frame })
 }
 
-fn ladder_cut(options: &mut Options<'_>) -> Result<(u64, PathBuf), RequestError> {
+fn ladder_cut(options: &mut Options<'_>) -> Result<LadderCut, RequestError> {
     let every = number(options, "--ladder N DIR")?;
     let directory = required(options, "--ladder N DIR")?.into();
     if every == 0 {
@@ -141,18 +165,21 @@ fn ladder_cut(options: &mut Options<'_>) -> Result<(u64, PathBuf), RequestError>
             "--ladder N DIR: N is at least 1".to_owned(),
         ));
     }
-    Ok((every, directory))
+    Ok(LadderCut { every, directory })
 }
 
-fn trace_cut(options: &mut Options<'_>) -> Result<(usize, usize, Vec<u32>), RequestError> {
+fn trace_cut(options: &mut Options<'_>) -> Result<MovieTrace, RequestError> {
     const USAGE: &str = "--trace FROM TO PC,...";
     let from = number(options, USAGE)?;
     let to = number(options, USAGE)?;
     let pcs = required(options, USAGE)?
         .split(',')
         .map(|pc| hex_pc(pc).ok_or_else(|| RequestError::Invalid(format!("--trace: {pc}"))))
-        .collect::<Result<_, _>>()?;
-    Ok((from, to, pcs))
+        .collect::<Result<Vec<u32>, RequestError>>()?;
+    Ok(MovieTrace {
+        frames: from..=to,
+        pcs,
+    })
 }
 
 impl MovieRequest {
@@ -192,10 +219,10 @@ impl MovieRequest {
     fn option(&mut self, option: &str, options: &mut Options<'_>) -> Result<(), RequestError> {
         match option {
             "--frames" => self.frames = Some(number(options, "--frames N")?),
-            "--seeds" => self.seeds = Some(paths(options, "--seeds TABLE DIR")?),
+            "--seeds" => self.seeds = Some(seed_paths(options, "--seeds TABLE DIR")?),
             "--native-seeds" => self
                 .native
-                .push(paths(options, "--native-seeds TABLE DIR")?),
+                .push(seed_paths(options, "--native-seeds TABLE DIR")?),
             "--from" if !matches!(self.start, MovieStart::InitialMovie(_)) => {
                 self.start = movie_start(options)?;
             }
@@ -217,7 +244,10 @@ impl MovieRequest {
             "--positions-only" => self.lag_comparison = LagComparison::Positions,
             "--watch" => {
                 const USAGE: &str = "--watch FROM EVERY";
-                self.watch = Some((number(options, USAGE)?, number(options, USAGE)?));
+                self.watch = Some(MovieWatch {
+                    from: number(options, USAGE)?,
+                    every: number(options, USAGE)?,
+                });
             }
             "--trace" => self.trace = Some(trace_cut(options)?),
             "--lag-log" => self.lag_log = Some(required(options, "--lag-log LOG")?.into()),

@@ -48,7 +48,12 @@ fn differing(left: &[u8], right: &[u8]) -> usize {
 struct PendingSave {
     state: PathBuf,
     seeds: Vec<PathBuf>,
-    rung: Option<(u64, Vec<u8>)>,
+    rung: Option<PendingRung>,
+}
+
+struct PendingRung {
+    frame: u64,
+    record: Vec<u8>,
 }
 
 struct Cutting {
@@ -57,27 +62,42 @@ struct Cutting {
 }
 
 impl Cutting {
-    const fn rung_after(&self, step: u64, frames: u64) -> bool {
-        (step.strict_add(1)).is_multiple_of(self.every) && step.strict_add(1) < frames
+    const fn rung_after(&self, step: MovieStep) -> bool {
+        step.number.strict_add(1).is_multiple_of(self.every)
+            && step.number.strict_add(1) < step.frames
     }
 }
 
-struct SaveTargets<'a> {
-    seeds: &'a [(Vec<RoomSeed>, PathBuf)],
-    ladder: Option<&'a mut Cutting>,
+struct NativeSeeds {
+    seeds: Vec<RoomSeed>,
+    directory: PathBuf,
 }
 
-fn save_after_step(
-    lsnes: &Lsnes,
-    targets: SaveTargets<'_>,
-    (step, frames): (u64, u64),
-    (requested, pending): (Option<PathBuf>, &mut Option<PendingSave>),
-) -> Result<(), String> {
-    let SaveTargets {
-        seeds: lists,
-        ladder: mut cutting,
-    } = targets;
-    if let Some(save) = pending.take() {
+impl NativeSeeds {
+    fn seeds_after(&self, step: MovieStep) -> impl Iterator<Item = &RoomSeed> {
+        self.seeds
+            .iter()
+            .filter(move |seed| seed.movie_frame == step.number.strict_add(1))
+    }
+}
+
+#[derive(Clone, Copy)]
+struct MovieStep {
+    number: u64,
+    frames: u64,
+}
+
+struct MovieSaves {
+    native: Vec<NativeSeeds>,
+    cutting: Option<Cutting>,
+    pending: Option<PendingSave>,
+}
+
+impl MovieSaves {
+    fn finish_pending(&mut self, step: u64) -> Result<(), String> {
+        let Some(save) = self.pending.take() else {
+            return Ok(());
+        };
         for target in save.seeds {
             let _ = std::fs::copy(&save.state, &target)
                 .map_err(|error| format!("{}: {error}", save.state.display()))?;
@@ -86,20 +106,29 @@ fn save_after_step(
                 target.display()
             ))?;
         }
-        if let (Some((frame, record)), Some(plan)) = (save.rung, cutting.as_deref_mut()) {
+        if let (Some(PendingRung { frame, record }), Some(plan)) = (save.rung, &mut self.cutting) {
             plan.ladder.add(frame, &record, &save.state)?;
             line(format_args!(
                 "rung {}",
                 plan.ladder.state_path(frame).display()
             ))?;
         }
+        Ok(())
     }
-    let mut seeds = Vec::new();
-    for (list, directory) in lists {
-        for seed in list
+
+    fn after_step(
+        &mut self,
+        lsnes: &Lsnes,
+        step: MovieStep,
+        requested: Option<PathBuf>,
+    ) -> Result<(), String> {
+        self.finish_pending(step.number)?;
+        let mut seeds = Vec::new();
+        let due = self
+            .native
             .iter()
-            .filter(|seed| seed.movie_frame == step.strict_add(1))
-        {
+            .flat_map(|list| list.seeds_after(step).map(|seed| (seed, &list.directory)));
+        for (seed, directory) in due {
             std::fs::write(
                 directory.join(format!("{:04}.record", seed.room_index)),
                 lsnes.raw(),
@@ -107,25 +136,26 @@ fn save_after_step(
             .map_err(|error| error.to_string())?;
             seeds.push(directory.join(format!("{:04}.lss", seed.room_index)));
         }
+        let rung = self
+            .cutting
+            .as_ref()
+            .filter(|plan| plan.rung_after(step))
+            .map(|_| PendingRung {
+                frame: step.number.strict_add(1),
+                record: lsnes.raw().to_vec(),
+            });
+        if let Some(state) = requested {
+            self.pending = Some(PendingSave { state, seeds, rung });
+        }
+        Ok(())
     }
-    let rung = cutting
-        .filter(|plan| plan.rung_after(step, frames))
-        .map(|_| (step.strict_add(1), lsnes.raw().to_vec()));
-    if let Some(state) = requested {
-        *pending = Some(PendingSave { state, seeds, rung });
-    }
-    Ok(())
-}
 
-fn save_due(
-    lists: &[(Vec<RoomSeed>, PathBuf)],
-    cutting: Option<&Cutting>,
-    (step, frames): (u64, u64),
-) -> bool {
-    lists.iter().any(|(list, _)| {
-        list.iter()
-            .any(|seed| seed.movie_frame == step.strict_add(1))
-    }) || matches!(cutting, Some(plan) if plan.rung_after(step, frames))
+    fn due(&self, step: MovieStep) -> bool {
+        self.native
+            .iter()
+            .any(|list| list.seeds_after(step).next().is_some())
+            || matches!(&self.cutting, Some(plan) if plan.rung_after(step))
+    }
 }
 
 fn show_lag(mismatches: &mut usize, detail: &str) -> Result<(), String> {
@@ -213,14 +243,14 @@ impl MovieTiming {
         {
             show_lag(&mut self.lag_mismatches, &detail)?;
         }
-        if let Some((from, to, _)) = &request.trace
-            && (*from..=*to).contains(&frame)
+        if let Some(trace) = &request.trace
+            && trace.frames.contains(&frame)
         {
             show_trace(frame, sample)?;
         }
-        if let Some((from, every)) = request.watch
-            && frame >= from
-            && frame.is_multiple_of(every)
+        if let Some(watch) = &request.watch
+            && frame >= watch.from
+            && frame.is_multiple_of(watch.every)
         {
             let w = |address| word(&sample.wram, address);
             line(format_args!(
@@ -252,21 +282,36 @@ impl MovieTiming {
     }
 }
 
+struct MovieResume {
+    start: Start,
+    first: usize,
+}
+
 fn movie_start(
     start: &requests::MovieStart,
     from_ladder: Option<&Path>,
     inputs: &Path,
-    native_seeds: &[(Vec<RoomSeed>, PathBuf)],
-) -> Result<(Start, usize), requests::RequestError> {
-    let (mut initial, mut first) = match start {
-        requests::MovieStart::PowerOn => (Start::PowerOn, 0),
-        requests::MovieStart::InitialMovie(movie) => (Start::InitialMovie(read_file(movie)?), 0),
-        requests::MovieStart::Saved { state, frame } => (Start::State(read_file(state)?), *frame),
+    native_seeds: &[NativeSeeds],
+) -> Result<MovieResume, requests::RequestError> {
+    let mut resume = match start {
+        requests::MovieStart::PowerOn => MovieResume {
+            start: Start::PowerOn,
+            first: 0,
+        },
+        requests::MovieStart::InitialMovie(movie) => MovieResume {
+            start: Start::InitialMovie(read_file(movie)?),
+            first: 0,
+        },
+        requests::MovieStart::Saved { state, frame } => MovieResume {
+            start: Start::State(read_file(state)?),
+            first: *frame,
+        },
     };
     if let Some(directory) = from_ladder {
         let Some(target) = native_seeds
             .iter()
-            .flat_map(|(list, _)| list.iter().map(|seed| seed.movie_frame.saturating_sub(1)))
+            .flat_map(|list| &list.seeds)
+            .map(|seed| seed.movie_frame.saturating_sub(1))
             .min()
         else {
             return Err(requests::RequestError::Compatibility);
@@ -275,8 +320,8 @@ fn movie_start(
         match ladder.nearest(target) {
             Some(rung) => {
                 let path = ladder.resume_path(rung)?;
-                initial = Start::State(read_file(&path)?);
-                first = usize::try_from(rung).map_err(|_| "rung past the movie")?;
+                resume.start = Start::State(read_file(&path)?);
+                resume.first = usize::try_from(rung).map_err(|_| "rung past the movie")?;
                 line(format_args!(
                     "from rung {} for step {target}",
                     path.display()
@@ -287,7 +332,25 @@ fn movie_start(
             ))?,
         }
     }
-    Ok((initial, first))
+    Ok(resume)
+}
+
+fn open_movie(
+    request: &requests::MovieRequest,
+    image: &[u8],
+    initial: Start,
+) -> Result<Lsnes, String> {
+    let mut oracle = match &request.trace {
+        Some(trace) => Lsnes::open_measuring(image, initial, &trace.pcs, 0x099c),
+        None => Lsnes::open(image, initial),
+    }
+    .map_err(|error| error.to_string())?;
+    if let Some(selection) = request.streams {
+        oracle
+            .record_streams(selection)
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(oracle)
 }
 
 fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
@@ -299,52 +362,53 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
     let mut observer = request
         .seeds
         .as_ref()
-        .map(|(table, directory)| {
-            room_seeds(table, directory).map(|list| {
-                movie_report::SeedObserver::new(list, directory.clone(), request.seed_report)
+        .map(|paths| {
+            room_seeds(&paths.table, &paths.directory).map(|list| {
+                movie_report::SeedObserver::new(list, paths.directory.clone(), request.seed_report)
             })
         })
         .transpose()?;
-    let native_seeds: Vec<_> = request
+    let native_seeds = request
         .native
         .iter()
-        .map(|(table, directory)| {
-            room_seeds(table, directory).map(|list| (list, directory.clone()))
+        .map(|paths| {
+            Ok(NativeSeeds {
+                seeds: room_seeds(&paths.table, &paths.directory)?,
+                directory: paths.directory.clone(),
+            })
         })
-        .collect::<Result<_, _>>()?;
-    let (initial, first) = movie_start(
+        .collect::<Result<Vec<NativeSeeds>, String>>()?;
+    let MovieResume {
+        start: initial,
+        first,
+    } = movie_start(
         &request.start,
         request.from_ladder.as_deref(),
         inputs,
         &native_seeds,
     )?;
-    let mut ladder_plan = request
+    let cutting = request
         .cutting
         .as_ref()
-        .map(|(every, directory)| {
-            crate::ladder::Ladder::open(directory, inputs).map(|ladder| Cutting {
+        .map(|cut| {
+            crate::ladder::Ladder::open(&cut.directory, inputs).map(|ladder| Cutting {
                 ladder,
-                every: *every,
+                every: cut.every,
             })
         })
         .transpose()?;
+    let mut saves = MovieSaves {
+        native: native_seeds,
+        cutting,
+        pending: None,
+    };
     let end = requested_frames.min(pads.len());
     let expected_lag = request
         .lag_log
         .as_ref()
         .map(|path| read_lag_log(path, first..end))
         .transpose()?;
-    let mut oracle = match &request.trace {
-        Some((_, _, pcs)) => Lsnes::open_measuring(&image, initial, pcs, 0x099c),
-        None => Lsnes::open(&image, initial),
-    }
-    .map_err(|error| error.to_string())?;
-    let mut pending_save: Option<PendingSave> = None;
-    if let Some(selection) = request.streams {
-        oracle
-            .record_streams(selection)
-            .map_err(|error| error.to_string())?;
-    }
+    let mut oracle = open_movie(&request, &image, initial)?;
     let mut timing = MovieTiming {
         expected_lag,
         ..MovieTiming::default()
@@ -352,33 +416,29 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
     let started = Instant::now();
     let run = u64::try_from(end).map_err(|_| "movie length exceeds u64")?;
     for (frame, &pad) in pads.iter().enumerate().take(requested_frames).skip(first) {
-        let step = u64::try_from(frame).map_err(|_| "movie frame exceeds u64")?;
-        let mut requested = None;
-        let save = save_due(&native_seeds, ladder_plan.as_ref(), (step, run));
+        let step = MovieStep {
+            number: u64::try_from(frame).map_err(|_| "movie frame exceeds u64")?,
+            frames: run,
+        };
+        let save = saves.due(step);
         oracle.capture = if save { Capture::Full } else { request.capture };
-        if save {
-            requested = Some(oracle.request_save().map_err(|error| error.to_string())?);
-        }
+        let requested = if save {
+            Some(oracle.request_save().map_err(|error| error.to_string())?)
+        } else {
+            None
+        };
         if let Some(&next) = pads.get(frame.strict_add(1)) {
             oracle.preview(next);
         }
         let record: &FrameRecord = oracle.step(pad).map_err(|error| error.to_string())?;
         let captured = record.clone();
         let sample = &captured;
-        if !native_seeds.is_empty() || ladder_plan.is_some() {
-            save_after_step(
-                &oracle,
-                SaveTargets {
-                    seeds: &native_seeds,
-                    ladder: ladder_plan.as_mut(),
-                },
-                (step, run),
-                (requested, &mut pending_save),
-            )?;
+        if !saves.native.is_empty() || saves.cutting.is_some() {
+            saves.after_step(&oracle, step, requested)?;
         }
         timing.report(frame, sample, &request)?;
         if let Some(watcher) = &mut observer {
-            watcher.observe(step.strict_add(1), sample)?;
+            watcher.observe(step.number.strict_add(1), sample)?;
         }
     }
     timing.summary(started.elapsed(), first..requested_frames)?;
@@ -426,8 +486,8 @@ fn derive_seed(arguments: &[String]) -> Result<(), String> {
     let plain = step(&original)?;
     let derived = step(&NativeSeed::read(destination)?)?;
     for word in &seed.words {
-        let (kept, report) = seed_write_report(*word, &plain, &derived);
-        line(format_args!("{report}"))?;
+        let kept = SeedWrite::compare(*word, &plain, &derived);
+        line(format_args!("{}", kept.report(*word)))?;
         if kept == SeedWrite::Lost {
             return Err(format!("${:05X} did not keep its write", word.offset));
         }
@@ -446,18 +506,27 @@ enum SeedWrite {
     Lost,
 }
 
-fn seed_write_report(
-    word: crate::lsnes::WramWord,
-    plain: &[u8],
-    derived: &[u8],
-) -> (SeedWrite, String) {
-    let (before, after) = (word.read(plain), word.read(derived));
-    let (kept, status) = if after == word.value || after != before {
-        (SeedWrite::Kept, "kept at load")
-    } else {
-        (SeedWrite::Lost, "LOST")
-    };
-    (kept, format!("${:05X}: {status}", word.offset))
+impl SeedWrite {
+    fn compare(word: crate::lsnes::WramWord, plain: &[u8], derived: &[u8]) -> Self {
+        let before = word.read(plain);
+        let after = word.read(derived);
+        if after == word.value || after != before {
+            Self::Kept
+        } else {
+            Self::Lost
+        }
+    }
+
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Kept => "kept at load",
+            Self::Lost => "LOST",
+        }
+    }
+
+    fn report(self, word: crate::lsnes::WramWord) -> String {
+        format!("${:05X}: {}", word.offset, self.label())
+    }
 }
 
 pub fn main(arguments: &[String]) -> i32 {

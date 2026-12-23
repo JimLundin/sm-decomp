@@ -1,6 +1,9 @@
 use super::lag_log::{self, FrameInput, LagFrame};
-use super::requests::{CorpusRequest, LagComparison, MovieRequest, RequestError, SeedReport};
-use super::{RoomSeed, movie, save_due};
+use super::requests::{
+    CorpusRequest, LadderCut, LagComparison, MovieRequest, MovieTrace, MovieWatch, RequestError,
+    SeedPaths, SeedReport,
+};
+use super::{MovieSaves, MovieStep, NativeSeeds, RoomSeed, movie};
 use crate::record::room_seeds::Room;
 use std::path::{Path, PathBuf};
 
@@ -78,12 +81,21 @@ fn movie_options_parse_without_opening_paths() {
             frame: 40
         }
     );
-    assert_eq!(request.watch, Some((10, 5)));
+    assert_eq!(request.watch, Some(MovieWatch { from: 10, every: 5 }));
     assert_eq!(
         request.trace,
-        Some((20, 25, Vec::from([0x80_8000, 0x81_8001])))
+        Some(MovieTrace {
+            frames: 20..=25,
+            pcs: Vec::from([0x80_8000, 0x81_8001]),
+        })
     );
-    assert_eq!(request.cutting, Some((30, PathBuf::from("ladder"))));
+    assert_eq!(
+        request.cutting,
+        Some(LadderCut {
+            every: 30,
+            directory: PathBuf::from("ladder"),
+        })
+    );
     assert_eq!(request.native.len(), 1);
     assert_eq!(request.capture, crate::lsnes::Capture::Registers);
     assert_eq!(request.lag_comparison, LagComparison::Positions);
@@ -132,7 +144,10 @@ fn movie_repeated_options_keep_last_values_and_accumulate_native_lists() {
     );
     assert_eq!(
         request.seeds,
-        Some((PathBuf::from("two.toml"), PathBuf::from("two")))
+        Some(SeedPaths {
+            table: PathBuf::from("two.toml"),
+            directory: PathBuf::from("two"),
+        })
     );
     assert_eq!(request.native.len(), 2);
     assert_eq!(request.streams, Some(crate::Streams::PpuAndApuLog));
@@ -161,7 +176,10 @@ fn superseded_missing_input_is_replaced_by_the_effective_input() -> Result<(), S
         "used".to_owned(),
     ];
     let request = MovieRequest::parse(&values).unwrap();
-    let (table, destination) = request.seeds.unwrap();
+    let SeedPaths {
+        table,
+        directory: destination,
+    } = request.seeds.unwrap();
     assert_eq!(table, effective);
     assert_eq!(destination, PathBuf::from("used"));
     if missing.exists() {
@@ -463,10 +481,22 @@ fn a_lag_log_covers_the_requested_movie_frames() {
 
 #[test]
 fn native_save_uses_absolute_movie_step_when_resumed() {
-    let lists = Vec::from([(Vec::from([room_seed(1, 1, 41)]), PathBuf::from("native"))]);
+    let saves = MovieSaves {
+        native: Vec::from([NativeSeeds {
+            seeds: Vec::from([room_seed(1, 1, 41)]),
+            directory: PathBuf::from("native"),
+        }]),
+        cutting: None,
+        pending: None,
+    };
     let due: Vec<u64> = [40, 0, 41]
         .into_iter()
-        .filter(|&step| save_due(&lists, None, (step, 100)))
+        .filter(|&number| {
+            saves.due(MovieStep {
+                number,
+                frames: 100,
+            })
+        })
         .collect();
     assert_eq!(due, [40]);
 }
@@ -524,7 +554,7 @@ fn movie_lag_log_and_positions_only_report_the_compared_fields() -> Result<(), S
 
 #[test]
 fn movie_seed_comparisons_report_room_status_and_optional_range_locations() -> Result<(), String> {
-    use super::movie_report::{SeedFrame, SeedRoom, seed_comparison};
+    use super::movie_report::{SeedComparison, SeedFrame, SeedRoom, seed_comparison};
     use std::collections::VecDeque;
 
     let seed = room_seed(17, 0xadbe, 10);
@@ -545,7 +575,7 @@ fn movie_seed_comparisons_report_room_status_and_optional_range_locations() -> R
         }
         let request = MovieRequest::parse(&command).unwrap();
         let _ = request.seeds.ok_or("movie options lost the seed input")?;
-        let (matched, report) = seed_comparison(
+        let SeedComparison { room, report } = seed_comparison(
             &seed,
             SeedFrame {
                 frame: 14,
@@ -555,7 +585,7 @@ fn movie_seed_comparisons_report_room_status_and_optional_range_locations() -> R
             request.seed_report,
         )
         .unwrap();
-        assert_eq!(matched, SeedRoom::Different);
+        assert_eq!(room, SeedRoom::Different);
         let seed_line = report
             .lines()
             .find(|line| line.starts_with("seed"))
@@ -603,7 +633,7 @@ fn contains_text(text: &str, expected: &str) -> Result<(), String> {
 
 #[test]
 fn derived_seed_write_comparison_reports_offset_and_status_without_words() -> Result<(), String> {
-    use super::{SeedWrite, seed_write_report};
+    use super::SeedWrite;
     use crate::lsnes::WramWord;
 
     let word = WramWord {
@@ -616,7 +646,8 @@ fn derived_seed_write_comparison_reports_offset_and_status_without_words() -> Re
         ([0, 0, 0x6a, 0xd2], SeedWrite::Kept),
         (plain, SeedWrite::Lost),
     ] {
-        let (kept, report) = seed_write_report(word, &plain, &derived);
+        let kept = SeedWrite::compare(word, &plain, &derived);
+        let report = kept.report(word);
         assert_eq!(kept, expected);
         contains_text(&report, "$00002")?;
         assert_eq!(report.contains("LOST"), expected == SeedWrite::Lost);

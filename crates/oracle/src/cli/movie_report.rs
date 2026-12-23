@@ -140,9 +140,9 @@ fn captured_seed(
     let Ok(capture) = crate::seed::capture_wram(directory, seed.room_index) else {
         return Ok(None);
     };
-    let (matched, report) = seed_comparison(seed, observed, &capture, report_style)?;
-    super::output(format_args!("{report}"))?;
-    Ok(Some(matched))
+    let comparison = seed_comparison(seed, observed, &capture, report_style)?;
+    super::output(format_args!("{}", comparison.report))?;
+    Ok(Some(comparison.room))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,38 +151,51 @@ pub(super) enum SeedRoom {
     Different,
 }
 
+pub(super) struct SeedComparison {
+    pub room: SeedRoom,
+    pub report: String,
+}
+
+impl SeedRoom {
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Same => "match",
+            Self::Different => "DIFFERS",
+        }
+    }
+}
+
 pub(super) fn seed_comparison(
     seed: &RoomSeed,
     SeedFrame { frame, history }: SeedFrame<'_>,
     capture: &[u8],
     report_style: SeedReport,
-) -> Result<(SeedRoom, String), String> {
+) -> Result<SeedComparison, String> {
     let counts: Vec<usize> = history
         .iter()
         .map(|wram| differing(wram, capture))
         .collect();
-    let (best, offset) = counts
+    let (offset, best) = counts
         .iter()
         .copied()
         .enumerate()
-        .map(|(age, count)| (count, age))
-        .min()
+        .min_by_key(|&(_, count)| count)
         .ok_or("no frames for seed comparison")?;
     let age = history.len().strict_sub(offset);
     let at = i128::from(frame)
         .strict_sub(i128::try_from(age).map_err(|error| error.to_string())?)
         .strict_sub(i128::from(seed.movie_frame));
     let wram = history.get(offset).ok_or("missing seed frame")?;
-    let (matched, room) = if u32::from(word(wram, 0x079b)?) == seed.room.0 {
-        (SeedRoom::Same, "match")
+    let room = if u32::from(word(wram, 0x079b)?) == seed.room.0 {
+        SeedRoom::Same
     } else {
-        (SeedRoom::Different, "DIFFERS")
+        SeedRoom::Different
     };
     let mut report = String::new();
     if report_style == SeedReport::Ranges {
         let _ = writeln!(report, "  differing per frame, oldest first: {counts:?}");
         let ranges = ranges(wram, capture);
-        for &(start, end, count) in ranges.iter().take(60) {
+        for &DifferenceRange { start, end, count } in ranges.iter().take(60) {
             let _ = writeln!(report, "  {start:05X}-{end:05X} {count} bytes");
         }
         let _ = writeln!(report, "  {} ranges", ranges.len());
@@ -190,13 +203,21 @@ pub(super) fn seed_comparison(
     let _ = writeln!(
         report,
         "seed {:4} frame {:6}: room {}; WRAM bytes differing {best} at frame offset {at:+}",
-        seed.room_index, seed.movie_frame, room
+        seed.room_index,
+        seed.movie_frame,
+        room.label()
     );
-    Ok((matched, report))
+    Ok(SeedComparison { room, report })
 }
 
-fn ranges(left: &[u8], right: &[u8]) -> Vec<(usize, usize, usize)> {
-    let mut ranges: Vec<(usize, usize, usize)> = Vec::new();
+struct DifferenceRange {
+    start: usize,
+    end: usize,
+    count: usize,
+}
+
+fn ranges(left: &[u8], right: &[u8]) -> Vec<DifferenceRange> {
+    let mut ranges: Vec<DifferenceRange> = Vec::new();
     for (address, _) in left
         .iter()
         .zip(right)
@@ -204,11 +225,15 @@ fn ranges(left: &[u8], right: &[u8]) -> Vec<(usize, usize, usize)> {
         .filter(|(_, (a, b))| a != b)
     {
         match ranges.last_mut() {
-            Some((_, end, count)) if address.abs_diff(*end) < 16 => {
-                *end = address;
-                *count = count.strict_add(1);
+            Some(range) if address.abs_diff(range.end) < 16 => {
+                range.end = address;
+                range.count = range.count.strict_add(1);
             }
-            _ => ranges.push((address, address, 1)),
+            _ => ranges.push(DifferenceRange {
+                start: address,
+                end: address,
+                count: 1,
+            }),
         }
     }
     ranges
