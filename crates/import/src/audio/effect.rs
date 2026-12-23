@@ -139,20 +139,22 @@ fn clip(
 
     let mut end = head;
     let mut parts = Vec::new();
-    for (root, limit) in roots
-        .iter()
-        .copied()
-        .zip(roots.iter().copied().skip(1).chain([payload.end()]))
-    {
+    let mut pending = roots.iter().copied().peekable();
+    let payload_end = payload.end();
+    while let Some(root) = pending.next() {
+        let limit = match pending.peek() {
+            Some(&next) => next,
+            None => payload_end,
+        };
         if root != end {
             return Err(cue_fault());
         }
-        let reader = Reader {
+        let mut reader = Reader {
             region: payload.slice(root..limit)?,
             at: root,
         };
-        let (result, next) = part(reader, resources)?;
-        end = next;
+        let result = part(&mut reader, resources)?;
+        end = reader.at;
         parts.push(result);
     }
     if used.iter().any(|old| list < old.end && old.start < end) {
@@ -163,9 +165,9 @@ fn clip(
 }
 
 fn part(
-    mut reader: Reader<'_>,
+    reader: &mut Reader<'_>,
     resources: &mut Resources<'_, '_>,
-) -> Result<(EffectPartContent, usize), Refused> {
+) -> Result<EffectPartContent, Refused> {
     let mut spans = Vec::new();
     let mut loop_point = None;
     let mut motion: Option<PitchMotion> = None;
@@ -185,7 +187,7 @@ fn part(
                 });
             }
             0..=0xf4 => {
-                spans.push(span(&mut reader, resources, opcode, motion.clone())?);
+                spans.push(span(reader, resources, opcode, motion.clone())?);
             }
             _ => return Err(effect_fault()),
         }
@@ -193,7 +195,7 @@ fn part(
     if spans.is_empty() || matches!(loop_start, Some(index) if index >= spans.len()) {
         Err(effect_fault())
     } else {
-        Ok((EffectPartContent { spans, loop_start }, reader.at))
+        Ok(EffectPartContent { spans, loop_start })
     }
 }
 
