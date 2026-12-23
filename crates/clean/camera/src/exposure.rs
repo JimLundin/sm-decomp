@@ -57,28 +57,20 @@ impl ExposureState {
 
     fn moved(&mut self, service_view: Position) -> Option<LevelLines> {
         let entered = block_of(service_view);
+        let serviced = self.serviced;
         let lines: Vec<LevelLine> = LINE_ORDER
             .iter()
-            .filter_map(|&axis| self.crossed(axis, entered))
+            .filter_map(|&axis| crossed(axis, serviced, entered))
             .collect();
         if lines.is_empty() {
             None
         } else {
+            self.serviced = entered;
             Some(LevelLines {
                 service_view,
                 lines,
             })
         }
-    }
-
-    fn crossed(&mut self, axis: LineAxis, entered: RoomBlock) -> Option<LevelLine> {
-        let was = axis.along(self.serviced);
-        let now = axis.along(entered);
-        if was == now {
-            return None;
-        }
-        self.serviced = axis.moved_along(self.serviced, |_| now);
-        Some(line(axis, entered, travel(axis, now.wrapping_sub(was))))
     }
 
     fn set_off(&mut self, service_view: Position, travel: HorizontalTravel) -> LevelLines {
@@ -87,6 +79,16 @@ impl ExposureState {
             service_view,
             lines: vec![line(LineAxis::Column, self.serviced, travel.heading())],
         }
+    }
+}
+
+fn crossed(axis: LineAxis, serviced: RoomBlock, entered: RoomBlock) -> Option<LevelLine> {
+    let was = axis.along(serviced);
+    let now = axis.along(entered);
+    if was == now {
+        None
+    } else {
+        Some(line(axis, entered, travel(axis, now.wrapping_sub(was))))
     }
 }
 
