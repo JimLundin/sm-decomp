@@ -215,10 +215,10 @@ fn line_looks(
 }
 
 fn oriented(tile: Tile, look: BlockLook) -> BlockLook {
-    let [mut tl, mut tr, mut bl, mut br] = look.cells().map(|mut cell| {
-        cell.flip_x = cell.flip_x.combined(tile.x_flip);
-        cell.flip_y = cell.flip_y.combined(tile.y_flip);
-        cell
+    let [mut tl, mut tr, mut bl, mut br] = look.cells().map(|cell| data::assets::art::Cell {
+        flip_x: cell.flip_x.combined(tile.x_flip),
+        flip_y: cell.flip_y.combined(tile.y_flip),
+        ..cell
     });
     if tile.x_flip.reversed() {
         core::mem::swap(&mut tl, &mut tr);
