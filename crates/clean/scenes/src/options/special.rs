@@ -1,4 +1,5 @@
 use crate::options::stage::{DissolveCursor, OptionsStage, SpecialItem};
+use crate::options::state::OptionsState;
 use types::options::Settings;
 
 use crate::menu::MenuAction;
@@ -7,29 +8,55 @@ use crate::options::dissolve;
 use sound::{CueId, EffectOffer};
 use types::Set;
 
-pub(crate) fn special_settings(
+pub(crate) fn choose(
+    state: OptionsState,
     cursor: SpecialItem,
     actions: Set<MenuAction>,
-    settings: &mut Settings,
     sounds: &mut Vec<EffectOffer>,
-) -> OptionsStage {
+) -> OptionsState {
     let moved = cursor::special(cursor, actions, sounds);
     let switches = actions.contains(MenuAction::Choose) || actions.contains(MenuAction::Sideways);
+    let displayed = OptionsStage::Special(moved);
     if !actions.contains(MenuAction::Back) && !switches {
-        return OptionsStage::Special(moved);
+        return OptionsState {
+            stage: displayed,
+            ..state
+        };
     }
     sounds.push(EffectOffer::usual(CueId::MenuSelected));
     if actions.contains(MenuAction::Back) {
-        return back_to_options();
+        return back_to_options(state);
     }
-    match moved {
-        SpecialItem::WeaponReset => settings.weapon_reset = settings.weapon_reset.switched(),
-        SpecialItem::Moonwalk => settings.moonwalk = settings.moonwalk.switched(),
-        SpecialItem::End => return back_to_options(),
-    }
-    OptionsStage::Special(moved)
+    selected(state, moved)
 }
 
-const fn back_to_options() -> OptionsStage {
-    dissolve::start(DissolveCursor::StartGame)
+const fn selected(state: OptionsState, moved: SpecialItem) -> OptionsState {
+    let displayed = OptionsStage::Special(moved);
+    let settings = state.settings;
+    match moved {
+        SpecialItem::WeaponReset => OptionsState {
+            stage: displayed,
+            settings: Settings {
+                weapon_reset: settings.weapon_reset.switched(),
+                ..settings
+            },
+            ..state
+        },
+        SpecialItem::Moonwalk => OptionsState {
+            stage: displayed,
+            settings: Settings {
+                moonwalk: settings.moonwalk.switched(),
+                ..settings
+            },
+            ..state
+        },
+        SpecialItem::End => back_to_options(state),
+    }
+}
+
+const fn back_to_options(state: OptionsState) -> OptionsState {
+    OptionsState {
+        stage: dissolve::start(DissolveCursor::StartGame),
+        ..state
+    }
 }

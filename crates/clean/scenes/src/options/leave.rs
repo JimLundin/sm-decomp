@@ -1,17 +1,19 @@
 use crate::options::stage::{OptionsStage, WayOut};
-use render::light::{Progress, ScreenLight};
+use crate::options::state::OptionsState;
+use render::light::Progress;
 use types::options::FileBegins;
 
 use crate::options::fade;
 
-pub(crate) const fn darken(
-    screen: &mut ScreenLight,
-    stage: OptionsStage,
-    way_out: WayOut,
-) -> OptionsStage {
-    match fade::frame(screen, fade::DARKENS) {
-        Progress::Going => stage,
-        Progress::Done => OptionsStage::HandedOn(way_out),
+pub(crate) const fn darken(state: OptionsState, way_out: WayOut) -> OptionsState {
+    let faded = fade::frame(state.screen, fade::DARKENS);
+    OptionsState {
+        screen: faded.light,
+        stage: match faded.progress {
+            Progress::Going => state.stage,
+            Progress::Done => OptionsStage::HandedOn(way_out),
+        },
+        ..state
     }
 }
 

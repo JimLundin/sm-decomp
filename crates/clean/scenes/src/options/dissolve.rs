@@ -1,7 +1,8 @@
 use crate::options::stage::{
     BlockSize, DissolveCursor, Dissolving, OptionsItem, OptionsStage, SpecialItem, WayOut,
 };
-use render::light::{Progress, ScreenLight};
+use crate::options::state::OptionsState;
+use render::light::Progress;
 
 use crate::options::fade;
 
@@ -12,24 +13,34 @@ pub(crate) const fn start(cursor: DissolveCursor) -> OptionsStage {
     })
 }
 
-pub(crate) const fn darken(screen: &mut ScreenLight, dissolving: Dissolving) -> OptionsStage {
+pub(crate) const fn darken(state: OptionsState, dissolving: Dissolving) -> OptionsState {
     let grown = Dissolving {
         blocks: dissolving.blocks.grown(),
         ..dissolving
     };
-    match fade::frame(screen, fade::DARKENS) {
-        Progress::Going => OptionsStage::DissolvingOut(grown),
-        Progress::Done => OptionsStage::DissolvingIn(grown),
+    let faded = fade::frame(state.screen, fade::DARKENS);
+    OptionsState {
+        screen: faded.light,
+        stage: match faded.progress {
+            Progress::Going => OptionsStage::DissolvingOut(grown),
+            Progress::Done => OptionsStage::DissolvingIn(grown),
+        },
+        ..state
     }
 }
 
-pub(crate) const fn brighten(screen: &mut ScreenLight, dissolving: Dissolving) -> OptionsStage {
-    match fade::frame(screen, fade::BRIGHTENS) {
-        Progress::Going => OptionsStage::DissolvingIn(Dissolving {
-            blocks: dissolving.blocks.shrunk(),
-            ..dissolving
-        }),
-        Progress::Done => arrival(dissolving.cursor),
+pub(crate) const fn brighten(state: OptionsState, dissolving: Dissolving) -> OptionsState {
+    let faded = fade::frame(state.screen, fade::BRIGHTENS);
+    OptionsState {
+        screen: faded.light,
+        stage: match faded.progress {
+            Progress::Going => OptionsStage::DissolvingIn(Dissolving {
+                blocks: dissolving.blocks.shrunk(),
+                ..dissolving
+            }),
+            Progress::Done => arrival(dissolving.cursor),
+        },
+        ..state
     }
 }
 

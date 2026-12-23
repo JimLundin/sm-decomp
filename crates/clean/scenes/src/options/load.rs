@@ -1,5 +1,5 @@
 use crate::options::stage::{LoadStep, OptionsItem, OptionsStage};
-use render::light::{Progress, ScreenLight};
+use render::light::Progress;
 
 use crate::options::fade;
 use crate::options::state::OptionsState;
@@ -27,9 +27,14 @@ pub const fn end_load_work(state: &mut OptionsState) -> LoadWorkEnd {
     }
 }
 
-pub(crate) const fn brighten(screen: &mut ScreenLight, cursor: OptionsItem) -> OptionsStage {
-    match fade::frame(screen, fade::BRIGHTENS) {
-        Progress::Going => OptionsStage::Brightening(cursor),
-        Progress::Done => OptionsStage::Choosing(cursor),
+pub(crate) const fn brighten(state: OptionsState, cursor: OptionsItem) -> OptionsState {
+    let faded = fade::frame(state.screen, fade::BRIGHTENS);
+    OptionsState {
+        screen: faded.light,
+        stage: match faded.progress {
+            Progress::Going => OptionsStage::Brightening(cursor),
+            Progress::Done => OptionsStage::Choosing(cursor),
+        },
+        ..state
     }
 }

@@ -25,11 +25,13 @@ pub const fn begin(
     let FileStart::Starts(settings) = file else {
         return MenuBegins::NoWayToStart;
     };
-    let mut state = OptionsState::begin(settings);
-    state.stage = match frame_end {
-        FrameEnd::NoneFinished => state.stage,
+    let stage = match frame_end {
+        FrameEnd::NoneFinished => OptionsState::FIRST_STAGE,
         FrameEnd::OneFinished(_) => load::load(LoadStep::First),
         FrameEnd::TwoFinished(_) => load::load(LoadStep::Second),
     };
-    MenuBegins::Begun(state)
+    MenuBegins::Begun(OptionsState {
+        stage,
+        ..OptionsState::begin(settings)
+    })
 }

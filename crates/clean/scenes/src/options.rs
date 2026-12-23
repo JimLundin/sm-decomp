@@ -36,7 +36,7 @@ pub fn step(
     for &pressed in menu::finished_frames(&frame_end) {
         in_menu(played.stage)?;
         let actions = menu::actions(pressed);
-        played.stage = finished_frame(&mut played, actions, begins, &mut sounds);
+        played = finished_frame(played, actions, begins, &mut sounds);
     }
     *state = played;
     Ok(sounds)
@@ -50,29 +50,32 @@ const fn in_menu(stage: OptionsStage) -> Result<(), NextPiece> {
 }
 
 fn finished_frame(
-    state: &mut OptionsState,
+    state: OptionsState,
     actions: Set<MenuAction>,
     begins: FileBegins,
     sounds: &mut Vec<EffectOffer>,
-) -> OptionsStage {
-    let OptionsState {
-        stage,
-        screen,
-        settings,
-    } = state;
-    match *stage {
-        OptionsStage::Loading(load_step) => load::load(load_step),
-        OptionsStage::Brightening(cursor) => load::brighten(screen, cursor),
-        OptionsStage::Choosing(_) => choosing::choose(state, actions, begins, sounds),
-        OptionsStage::Special(cursor) => {
-            special::special_settings(cursor, actions, settings, sounds)
+) -> OptionsState {
+    match state.stage {
+        OptionsStage::Loading(load_step) => OptionsState {
+            stage: load::load(load_step),
+            ..state
+        },
+        OptionsStage::Brightening(cursor) => load::brighten(state, cursor),
+        OptionsStage::Choosing(cursor) => {
+            let frame = choosing::Choice {
+                cursor,
+                actions,
+                begins,
+            };
+            choosing::choose(state, frame, sounds)
         }
-        OptionsStage::DissolvingOut(dissolving) => dissolve::darken(screen, dissolving),
-        OptionsStage::DissolvingIn(dissolving) => dissolve::brighten(screen, dissolving),
+        OptionsStage::Special(cursor) => special::choose(state, cursor, actions, sounds),
+        OptionsStage::DissolvingOut(dissolving) => dissolve::darken(state, dissolving),
+        OptionsStage::DissolvingIn(dissolving) => dissolve::brighten(state, dissolving),
         OptionsStage::Leaving { begins: first, .. } => {
-            leave::darken(screen, *stage, leave::into_game(first))
+            leave::darken(state, leave::into_game(first))
         }
-        OptionsStage::Returning(_) => leave::darken(screen, *stage, WayOut::FileSelectAgain),
-        OptionsStage::HandedOn(way_out) => OptionsStage::HandedOn(way_out),
+        OptionsStage::Returning(_) => leave::darken(state, WayOut::FileSelectAgain),
+        OptionsStage::HandedOn(_) => state,
     }
 }
