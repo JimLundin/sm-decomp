@@ -10,6 +10,13 @@ use data::assets::actors::EnemyTileSource;
 use data::assets::art::{TILE_SIDE, Tile, TileRef};
 use data::assets::landing_site::{BACKGROUND_TILES, Fills, OBJECT_TILES};
 
+fn sprites_with_first(first: Tile) -> TileSheet {
+    let mut sprites = Vec::with_capacity(OBJECT_TILES);
+    sprites.push(first);
+    sprites.resize(OBJECT_TILES, Tile::default());
+    TileSheet(sprites)
+}
+
 fn restore(room: RoomVideo) -> RoomVideo {
     let bytes = canonical::try_to_bytes(&room).unwrap();
     drop(room);
@@ -18,17 +25,25 @@ fn restore(room: RoomVideo) -> RoomVideo {
 
 #[test]
 fn restored_arrival_publishes_the_sprite_sheet_once() {
-    let mut graphics = StandardGraphics {
+    let first_sprite = Tile([
+        [1, 2, 0, 0, 0, 0, 0, 0],
+        [2, 1, 0, 0, 0, 0, 0, 0],
+        [0; TILE_SIDE],
+        [0; TILE_SIDE],
+        [0; TILE_SIDE],
+        [0; TILE_SIDE],
+        [0; TILE_SIDE],
+        [0; TILE_SIDE],
+    ]);
+    let graphics = StandardGraphics {
         background: TileSheet(vec![Tile([[1; TILE_SIDE]; TILE_SIDE]); BACKGROUND_TILES]),
-        sprites: TileSheet(vec![Tile::default(); OBJECT_TILES]),
+        sprites: sprites_with_first(first_sprite),
         fills: Fills {
             top_band: types::Picture::default(),
             first_blank: types::Picture::default(),
             second_blank: types::Picture::default(),
         },
     };
-    graphics.sprites.0[0].0[0] = [1, 2, 0, 0, 0, 0, 0, 0];
-    graphics.sprites.0[0].0[1] = [2, 1, 0, 0, 0, 0, 0, 0];
     let mut room = RoomVideo::default();
     room.video.memory.vram.as_mut_slice()[0x4800] = 0x4567;
     let start = index(Room(RoomTarget::SpritePage));
