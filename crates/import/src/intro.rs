@@ -285,6 +285,33 @@ enum List {
     Sprite,
 }
 
+struct Instruction {
+    list: List,
+    opcode: u16,
+}
+
+struct DecodedStep {
+    step: Option<Step<IntroPictures>>,
+    bytes: usize,
+}
+
+impl DecodedStep {
+    const fn skip(bytes: usize) -> Self {
+        Self { step: None, bytes }
+    }
+
+    const fn signal(signal: Signal) -> Self {
+        Self::emit(Step::Signal(signal), 2)
+    }
+
+    const fn emit(step: Step<IntroPictures>, bytes: usize) -> Self {
+        Self {
+            step: Some(step),
+            bytes,
+        }
+    }
+}
+
 fn script(read: Reader<'_>, start: Place, list: List) -> Result<ImportedList, Refused> {
     let mut steps = Vec::new();
     let mut after = Vec::new();
@@ -292,7 +319,7 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<ImportedList, Re
     let mut here = start;
     while steps.len() < MAX_STEPS {
         let first = read.word(here)?;
-        let (step, length) = if first & INSTRUCTION == 0 {
+        let DecodedStep { step, bytes } = if first & INSTRUCTION == 0 {
             let hold = Frames::new(first).ok_or_else(|| read.refused(Why::Range))?;
             let length = match list {
                 List::Text => 6,
@@ -304,9 +331,16 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<ImportedList, Re
             };
             let step = Step::Show { shows, hold };
             after.push((read.advance(here, length)?.offset, StepIndex(steps.len())));
-            (Some(step), length)
+            DecodedStep::emit(step, length)
         } else {
-            control.step(read, here, (list, first))?
+            control.step(
+                read,
+                here,
+                Instruction {
+                    list,
+                    opcode: first,
+                },
+            )?
         };
         let ends = matches!(step, Some(Step::End | Step::Goto(_)));
         if let Some(Step::Goto(to)) = step
@@ -331,7 +365,7 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<ImportedList, Re
         if ends {
             break;
         }
-        here = read.advance(here, length)?;
+        here = read.advance(here, bytes)?;
     }
     Err(read.refused(Why::Layout))
 }
@@ -373,29 +407,29 @@ impl ScriptControl {
         &mut self,
         read: Reader<'_>,
         here: Place,
-        (list, first): (List, u16),
-    ) -> Result<(Option<Step<IntroPictures>>, usize), Refused> {
-        let decoded = match (list, first) {
+        Instruction { list, opcode }: Instruction,
+    ) -> Result<DecodedStep, Refused> {
+        let decoded = match (list, opcode) {
             (
                 List::Text,
                 PAGE_ONE_BEGINS | PAGE_TWO_BEGINS | PAGE_THREE_BEGINS | PAGE_FOUR_BEGINS
                 | JAPANESE_PAGE_FIVE | JAPANESE_PAGE_SIX,
-            ) => (None, 2),
-            (List::Text, PAGE_THREE_ENDS) => (Some(Step::Signal(Signal::WaitForDelivery)), 2),
-            (List::Text, PAGE_FOUR_ENDS) => (Some(Step::Signal(Signal::WaitForExamination)), 2),
-            (List::Text, PAGE_TWO_ENDS) => (Some(Step::Signal(Signal::WaitForDiscovery)), 2),
-            (List::Text, PAGE_ONE_ENDS) => (Some(Step::Signal(Signal::WaitForPressThenFight)), 2),
-            (List::Text, CARET_TO_BLINK) => (Some(Step::Signal(Signal::CaretBlinks)), 2),
-            (List::Text, WAIT_FOR_PRESS) => (Some(Step::Signal(Signal::WaitForPress)), 2),
-            (List::Text, FINISH) => (Some(Step::Signal(Signal::Finish)), 2),
-            (List::Text, DELETE) => (Some(Step::End), 2),
+            ) => DecodedStep::skip(2),
+            (List::Text, PAGE_THREE_ENDS) => DecodedStep::signal(Signal::WaitForDelivery),
+            (List::Text, PAGE_FOUR_ENDS) => DecodedStep::signal(Signal::WaitForExamination),
+            (List::Text, PAGE_TWO_ENDS) => DecodedStep::signal(Signal::WaitForDiscovery),
+            (List::Text, PAGE_ONE_ENDS) => DecodedStep::signal(Signal::WaitForPressThenFight),
+            (List::Text, CARET_TO_BLINK) => DecodedStep::signal(Signal::CaretBlinks),
+            (List::Text, WAIT_FOR_PRESS) => DecodedStep::signal(Signal::WaitForPress),
+            (List::Text, FINISH) => DecodedStep::signal(Signal::Finish),
+            (List::Text, DELETE) => DecodedStep::emit(Step::End, 2),
             (List::Text, TEXT_GO_TO) | (List::Sprite, SPRITE_GO_TO) => {
                 let to = self.index_of(read, read.word(read.advance(here, 2)?)?)?;
-                (Some(Step::Goto(to)), 4)
+                DecodedStep::emit(Step::Goto(to), 4)
             }
             (List::Sprite, SET_COUNT) => {
                 self.set_count(read, here)?;
-                (None, 4)
+                DecodedStep::skip(4)
             }
             (List::Sprite, COUNT_DOWN_AND_GO_TO) => {
                 let target = read.word(read.advance(here, 2)?)?;
@@ -404,10 +438,10 @@ impl ScriptControl {
                     _ => return Err(read.refused(Why::Layout)),
                 };
                 let from = self.index_of(read, target)?;
-                (Some(Step::Repeat { from, times }), 4)
+                DecodedStep::emit(Step::Repeat { from, times }, 4)
             }
-            (List::Sprite, START_PAGE_FOUR) => (Some(Step::Signal(Signal::PageFour)), 2),
-            (List::Sprite, START_PAGE_FIVE) => (Some(Step::Signal(Signal::PageFive)), 2),
+            (List::Sprite, START_PAGE_FOUR) => DecodedStep::signal(Signal::PageFour),
+            (List::Sprite, START_PAGE_FIVE) => DecodedStep::signal(Signal::PageFive),
             _ => return Err(read.refused(Why::Unknown)),
         };
         Ok(decoded)
