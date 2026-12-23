@@ -31,10 +31,10 @@ fn fresh_particle(frame: &Frame<'_>) -> Result<Option<ParticleSpawn>, Outcome> {
             continue;
         }
         let kind = match word(frame.current, PROJECTILE_CLIP.saturating_add(slot))? {
-            0xe1ea | 0xe1ee => RumbleParticle::Smoke,
-            0xe138 | 0xe13c => RumbleParticle::SmallExplosion,
-            _ => return Err(data_failure(Some(frame.cut), "shaft burst clip")),
-        };
+            0xe1ea | 0xe1ee => Ok(RumbleParticle::Smoke),
+            0xe138 | 0xe13c => Ok(RumbleParticle::SmallExplosion),
+            _ => Err(data_failure(Some(frame.cut), "shaft burst clip")),
+        }?;
         let centre = Pair {
             x: Wrapping(word(frame.current, PROJECTILE_X.saturating_add(slot))?),
             y: Wrapping(word(frame.current, PROJECTILE_Y.saturating_add(slot))?),
@@ -77,8 +77,9 @@ fn burst(
     after: Overlay,
 ) -> Result<Option<RumbleBurst>, Outcome> {
     let visit = super::Visit::observed(before, after);
+
     let spawn = match (visit, fresh_particle(frame)?) {
-        (super::Visit::Burst | super::Visit::FinalBurst, Some(spawn)) => spawn,
+        (super::Visit::Burst | super::Visit::FinalBurst, Some(spawn)) => Ok(Some(spawn)),
         (super::Visit::FinalBurst, None)
             if matches!(
                 before,
@@ -88,14 +89,14 @@ fn burst(
                 })
             ) =>
         {
-            culled_particle(frame)?
+            culled_particle(frame).map(Some)
         }
-        (super::Visit::None, None) => return Ok(None),
-        _ => return Err(data_failure(Some(frame.cut), "shaft burst spawn cut")),
-    };
-    Ok(Some(RumbleBurst {
-        particle: spawn.kind,
-        centre: spawn.centre,
+        (super::Visit::None, None) => Ok(None),
+        _ => Err(data_failure(Some(frame.cut), "shaft burst spawn cut")),
+    }?;
+    Ok(spawn.map(|particle| RumbleBurst {
+        particle: particle.kind,
+        centre: particle.centre,
         sound: sound::EffectOffer::usual(sound::CueId::ShaftExplosion),
     }))
 }
