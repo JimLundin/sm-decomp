@@ -107,9 +107,13 @@ impl Admission {
                 self.admits_event(event) && is_placed(track, phrase, event, next)
             })
     }
+    fn has_timbre(self, crate::audio::TimbreId(id): crate::audio::TimbreId) -> bool {
+        usize::from(id) < self.timbres
+    }
+
     fn admits_event(self, event: &MusicEvent) -> bool {
         match *event {
-            MusicEvent::Timbre(timbre) => usize::from(timbre.0) < self.timbres,
+            MusicEvent::Timbre(timbre) => self.has_timbre(timbre),
             MusicEvent::EchoMix { left, right, .. } => {
                 left <= MOST_ECHO_LEVEL && right <= MOST_ECHO_LEVEL
             }
@@ -145,7 +149,7 @@ impl Admission {
         !part.spans.is_empty()
             && !matches!(part.loop_start, Some(start) if start >= part.spans.len())
             && part.spans.iter().all(|span| {
-                usize::from(span.timbre.0) < self.timbres
+                self.has_timbre(span.timbre)
                     && !matches!(&span.motion, Some(motion)
                         if motion.target.get() <= span.pitch.get())
             })
@@ -190,7 +194,7 @@ impl Admission {
         }
     }
     fn check_track(self, track: &TrackState, graph: &TrackContent) -> Result<(), Inadmissible> {
-        if usize::from(track.timbre.0) >= self.timbres || !is_positioned(&track.position, graph) {
+        if !self.has_timbre(track.timbre) || !is_positioned(&track.position, graph) {
             Err(Inadmissible::SavedSong)
         } else {
             Ok(())
