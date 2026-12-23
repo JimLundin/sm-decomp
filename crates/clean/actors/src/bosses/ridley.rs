@@ -389,13 +389,13 @@ impl CeresRidley {
         finished: GameFrames,
         content: &flyby::FlybyContent,
     ) -> RidleyRun {
-        let Some((next_state, effects)) = flyby::step(state, finished, content) else {
+        let Some(flyby::FlybyStep { next, effects }) = flyby::step(state, finished, content) else {
             return RidleyRun::handoff(self);
         };
         RidleyRun {
             getaway: Some(effects),
             ..RidleyRun::handoff(Self {
-                phase: RidleyPhase::Getaway(next_state),
+                phase: RidleyPhase::Getaway(next),
                 ..self
             })
         }
@@ -521,7 +521,12 @@ impl CeresRidley {
     }
 
     fn flight_rule(&self, phase: FlightPhase, fight: Fight, random: u16) -> Ruled {
-        let (position, speed, hover_runs) = (self.position, self.speed, self.hover_runs);
+        let &Self {
+            position,
+            speed,
+            hover_runs,
+            ..
+        } = self;
         match phase {
             FlightPhase::TakingOff => Ruled::FliesOn(Steered::flying(phase, STILL, hover_runs)),
             FlightPhase::Rising => Ruled::FliesOn(rising(position.y, speed, hover_runs)),

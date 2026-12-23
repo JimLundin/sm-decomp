@@ -147,11 +147,16 @@ pub struct GetawayEffects {
     pub view: GetawayView,
 }
 
+pub(super) struct FlybyStep {
+    pub(super) next: GetawayState,
+    pub(super) effects: GetawayEffects,
+}
+
 pub(super) fn step(
     state: GetawayState,
     finished: GameFrames,
     content: &FlybyContent,
-) -> Option<(GetawayState, GetawayEffects)> {
+) -> Option<FlybyStep> {
     let (shown, scroll, turn, beats, frame) = match state {
         GetawayState::GetawayReady(beats) => (
             0,
@@ -169,32 +174,33 @@ pub(super) fn step(
         ),
         GetawayState::WarningReady => return None,
     };
-    let first = shown == 0;
-    let passing = shown == BEFORE_PASS;
-    let (getaway_stage, sound) = if first {
-        (
-            Some(Stage::Getaway),
-            Some(EffectOffer::usual(CueId::RidleyGetaway)),
-        )
-    } else {
-        (None, None)
-    };
-    let (push, quake) = if passing {
-        (Some(OutOfTheWay), Some(PASS_QUAKE))
-    } else {
-        (None, None)
-    };
-    let mut effects = GetawayEffects {
-        stage: getaway_stage,
-        sound,
-        push,
-        quake,
+    let quiet = GetawayEffects {
+        stage: None,
+        sound: None,
+        push: None,
+        quake: None,
         view: GetawayView::Room,
     };
-    let Some(current_frame) = frame else {
-        return Some((GetawayState::WarningReady, effects));
+    let effects = match shown {
+        0 => GetawayEffects {
+            stage: Some(Stage::Getaway),
+            sound: Some(EffectOffer::usual(CueId::RidleyGetaway)),
+            ..quiet
+        },
+        BEFORE_PASS => GetawayEffects {
+            push: Some(OutOfTheWay),
+            quake: Some(PASS_QUAKE),
+            ..quiet
+        },
+        _ => quiet,
     };
-    let progress = FlybyProgress {
+    let Some(current_frame) = frame else {
+        return Some(FlybyStep {
+            next: GetawayState::WarningReady,
+            effects,
+        });
+    };
+    let mut progress = FlybyProgress {
         shown: num::NonZeroUsize::MIN.saturating_add(shown),
         scroll: Pair {
             x: scroll.x.wrapping_add(current_frame.shift.x),
@@ -203,17 +209,19 @@ pub(super) fn step(
         turn: FlybyTurn(turn.0.wrapping_add(TURN_STEP)),
         beats,
     };
-    let (next_state, view) = picture(progress, current_frame.zoom, finished, content);
-    effects.view = view;
-    Some((next_state, effects))
+    let view = picture(&mut progress, current_frame.zoom, finished, content);
+    Some(FlybyStep {
+        next: GetawayState::FlyingPast(progress),
+        effects: GetawayEffects { view, ..effects },
+    })
 }
 
 fn picture(
-    mut progress: FlybyProgress,
+    progress: &mut FlybyProgress,
     zoom: FlybyZoom,
     GameFrames(finished): GameFrames,
     content: &FlybyContent,
-) -> (GetawayState, GetawayView) {
+) -> GetawayView {
     let baby_look = if finished.is_multiple_of(BABY_PERIOD) {
         progress.beats.baby = next_baby(progress.beats.baby);
         Some(content.baby_picture(progress.beats.baby))
@@ -228,7 +236,7 @@ fn picture(
     };
     let shade = usize::from(zoom.units() / SCALE);
     let [first_shade, ..] = &content.body_shades;
-    let view = GetawayView::Flyby {
+    GetawayView::Flyby {
         transform: FlybyTransform {
             scroll: progress.scroll,
             pivot: PIVOT,
@@ -242,8 +250,7 @@ fn picture(
             .unwrap_or(*first_shade),
         baby_look,
         wing_look,
-    };
-    (GetawayState::FlyingPast(progress), view)
+    }
 }
 
 const fn next_baby(beat: FlybyBabyBeat) -> FlybyBabyBeat {
