@@ -106,25 +106,23 @@ struct After {
     offers: Vec<(CueId, EffectOccasion)>,
 }
 
+struct StationEffectObservation {
+    turn: PopulationFrame,
+    offers: Vec<EffectOffer>,
+}
+
 impl StationEffectVector {
     pub(crate) fn check(&self, content: &RidleyContent, doors: &DoorProgram) -> Result<(), String> {
-        let turn = self.run(&self.restored(content, doors), content, doors);
+        let observed = self.run(&self.restored(content, doors), content, doors);
         let mut checks = Checks {
             id: "Actor",
             failures: Vec::new(),
         };
-        let owner_offers = turn
-            .sound_offers
-            .turns
-            .iter()
-            .chain(&turn.sound_offers.picture)
-            .chain(&turn.sound_offers.late_room)
-            .copied()
-            .collect::<Vec<EffectOffer>>();
-        self.after
-            .check((&turn, &owner_offers), (content, doors), &mut checks);
+        self.after.check_offers(&observed, &mut checks);
+        self.after.check_head(&observed.turn, content, &mut checks);
+        self.after.check_doors(&observed.turn, doors, &mut checks);
         checks.failures.extend(check_offers(
-            &owner_offers,
+            &observed.offers,
             &self.reports,
             (&self.before_queues, &self.after_queues),
         ));
@@ -192,7 +190,7 @@ impl StationEffectVector {
         actors: &StationActors,
         content: &RidleyContent,
         doors: &DoorProgram,
-    ) -> PopulationFrame {
+    ) -> StationEffectObservation {
         let start = FrameStart {
             her: point(self.her.unwrap_or_default()),
             presence: HerPresence::InTheRoom,
@@ -222,7 +220,7 @@ impl StationEffectVector {
                 },
             )
         });
-        take_population_turn(
+        let turn = take_population_turn(
             (actors, &SupplementaryActors::empty()),
             (&start, PopulationScope::Room),
             TurnInputs {
@@ -241,28 +239,38 @@ impl StationEffectVector {
             },
             &rules,
         )
-        .unwrap()
+        .unwrap();
+        let offers = turn
+            .sound_offers
+            .turns
+            .iter()
+            .chain(&turn.sound_offers.picture)
+            .chain(&turn.sound_offers.late_room)
+            .copied()
+            .collect();
+        StationEffectObservation { turn, offers }
     }
 }
 
 impl After {
-    fn check(
-        &self,
-        (turn, produced): (&PopulationFrame, &[EffectOffer]),
-        (content, doors): (&RidleyContent, &DoorProgram),
-        checks: &mut Checks<'_>,
-    ) {
+    fn check_offers(&self, observed: &StationEffectObservation, checks: &mut Checks<'_>) {
         let offers: Vec<EffectOffer> = self
             .offers
             .iter()
             .map(|&(cue, occasion)| EffectOffer::new(cue, occasion))
             .collect();
-        checks.compare("offers", &offers.as_slice(), &produced);
+        checks.compare("offers", &offers.as_slice(), &observed.offers.as_slice());
+    }
+
+    fn check_head(&self, turn: &PopulationFrame, content: &RidleyContent, checks: &mut Checks) {
         if let Some(ridley) = turn.actors.ridley() {
             self.check_ridley(ridley, content, checks);
         } else {
             assert!(self.show.is_none() && self.baby.is_none() && self.swish.is_none());
         }
+    }
+
+    fn check_doors(&self, turn: &PopulationFrame, doors: &DoorProgram, checks: &mut Checks) {
         let expected_doors: Vec<_> = self
             .doors
             .iter()
