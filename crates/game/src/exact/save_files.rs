@@ -171,21 +171,20 @@ impl BootProgress {
     pub fn image(self, mut initial: BatteryImage) -> BatteryImage {
         let words = initial.as_mut_slice().as_chunks_mut::<2>().0;
         match self {
-            Self::Clearing(first) => clear_words(words.iter_mut().skip(usize::from(first))),
+            Self::Clearing(first) => words
+                .get_mut(usize::from(first)..)
+                .unwrap_or_default()
+                .fill([0; 2]),
             Self::Testing(first) => test_words(words, usize::from(first)),
             Self::Restoring(first) => restore_words(words, usize::from(first)),
             Self::ClearingFiles(count) => {
                 let max = ::save_files::PAYLOAD_WORDS * 3;
-                clear_words(words.iter_mut().skip(8).take(usize::from(count).min(max)));
+                let rest = words.get_mut(8..).unwrap_or_default();
+                let len = usize::from(count).min(max).min(rest.len());
+                rest.get_mut(..len).unwrap_or_default().fill([0; 2]);
             }
         }
         initial
-    }
-}
-
-fn clear_words<'a>(words: impl Iterator<Item = &'a mut [u8; 2]>) {
-    for word in words {
-        *word = [0; 2];
     }
 }
 

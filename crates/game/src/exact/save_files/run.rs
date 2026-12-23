@@ -315,19 +315,21 @@ pub fn gear_words(gear: &Gear) -> [u16; 2] {
     gear_pair(gear)
 }
 
+fn copy_prefix(destination: &mut [u16], source: &[u16]) {
+    for (out, &word) in destination.iter_mut().zip(source) {
+        *out = word;
+    }
+}
+
 fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unencodable> {
     let (directions, controls) = binding_words(profile)?;
-    for (out, &value) in raw.iter_mut().zip(&profile.retained.0) {
-        *out = value;
-    }
+    copy_prefix(raw, &profile.retained.0);
     for (offset, gear) in [(0, profile.in_use), (1, profile.owned)] {
         let [items, beams] = gear_pair(&gear);
         write(raw, offset, items);
         write(raw, offset.wrapping_add(2), beams);
     }
-    for (out, value) in raw.iter_mut().skip(4).zip(directions) {
-        *out = value;
-    }
+    copy_prefix(raw.get_mut(4..).unwrap_or_default(), &directions);
     let reserve_mode = match profile.reserve_mode {
         Stored::Unrecognized(value) => word(value),
         Stored::Known(ReserveMode::NoTank) => 0,
@@ -336,9 +338,7 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
     };
     write(raw, RESERVE_MODE, reserve_mode);
     write(raw, SPARE_SUPPLY, profile.spare_supply_word);
-    for (slot, value) in raw.iter_mut().skip(8).zip(controls) {
-        *slot = value;
-    }
+    copy_prefix(raw.get_mut(8..).unwrap_or_default(), &controls);
     let mut supply = |current, maximum, values: Stock| {
         write(raw, current, values.count);
         write(raw, maximum, values.capacity);
