@@ -21,7 +21,8 @@ pub struct QuakePhase(pub u16);
 impl QuakePhase {
     #[must_use]
     pub const fn advanced(self) -> Self {
-        Self(self.0.wrapping_add(1))
+        let Self(phase) = self;
+        Self(phase.wrapping_add(1))
     }
 }
 
@@ -88,7 +89,10 @@ pub enum Outcome {
 
 pub const fn start_or_stop(state: &mut State, order: ShakeOrder) {
     state.shake = match order {
-        ShakeOrder::Start { kind, frames } => match num::NonZeroU16::new(frames.0) {
+        ShakeOrder::Start {
+            kind,
+            frames: QuakeDuration(frames),
+        } => match num::NonZeroU16::new(frames) {
             Some(remaining) => Some(Shake { kind, remaining }),
             None => None,
         },
@@ -114,10 +118,12 @@ pub fn step(state: &mut State, opportunity: Opportunity, time: Time) -> Outcome 
 
 fn update(state: &mut State, time: Time) -> Effects {
     let effects = effects(felt_shake(*state, time));
-    state.phase = state.phase.advanced();
-    if let (Time::Running, Some(shake)) = (time, state.shake) {
-        state.shake = counted_down(shake);
-    }
+    let phase = state.phase.advanced();
+    let shake = match time {
+        Time::Running => state.shake.and_then(counted_down),
+        Time::Held => state.shake,
+    };
+    *state = State { phase, shake };
     effects
 }
 
