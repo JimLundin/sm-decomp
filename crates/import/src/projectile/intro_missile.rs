@@ -19,13 +19,16 @@ pub fn import_intro_missile(rom: Lorom<'_>) -> Result<IntroMissile, Refused> {
         .map_err(|_| read.refused(Why::Range))?;
     let mut pool = Pools::new(read);
     let flight_reader = read.record("intro missile flight");
-    let (flight, _, _) =
-        pool.read_clip(flight_reader, LEFT_FLIGHT, |_, _| Ok(TrailAppearanceId(0)))?;
+    let flight = pool
+        .read_clip(flight_reader, LEFT_FLIGHT, |_, _| Ok(TrailAppearanceId(0)))?
+        .clip;
     if !matches!(flight.end, ClipEnding::RepeatFrom(_)) {
         return Err(flight_reader.refused(Why::Layout));
     }
     let impact_reader = flight_reader.record("intro missile impact");
-    let (impact, _, _) = pool.read_clip(impact_reader, IMPACT, |_, _| Ok(TrailAppearanceId(0)))?;
+    let impact = pool
+        .read_clip(impact_reader, IMPACT, |_, _| Ok(TrailAppearanceId(0)))?
+        .clip;
     if impact.end != ClipEnding::Remove {
         return Err(impact_reader.refused(Why::Layout));
     }

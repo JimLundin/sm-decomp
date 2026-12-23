@@ -181,6 +181,12 @@ fn offsets(read: Reader<'_>, x: u16, y: u16) -> Result<EnumMap<FiringDirection, 
     })
 }
 
+struct ImportedClip {
+    clip: Clip,
+    frame_addresses: Vec<u16>,
+    end_address: u16,
+}
+
 struct Pools<'a> {
     sheet: SheetBuilder<'a>,
     places: Places,
@@ -254,10 +260,14 @@ impl<'a> Pools<'a> {
     }
 
     fn clip(&mut self, read: Reader<'_>, start: u16, id: ClipId) -> Result<Clip, Refused> {
-        let (clip, frames, end) =
+        let imported =
             self.read_clip(read, start, |pool, selector| pool.trail(read, id, selector))?;
-        self.places.clips.push(ClipPlaces { id, frames, end });
-        Ok(clip)
+        self.places.clips.push(ClipPlaces {
+            id,
+            frames: imported.frame_addresses,
+            end: imported.end_address,
+        });
+        Ok(imported.clip)
     }
 
     fn read_clip(
@@ -265,7 +275,7 @@ impl<'a> Pools<'a> {
         read: Reader<'_>,
         start: u16,
         mut trail: impl FnMut(&mut Self, u16) -> Result<TrailAppearanceId, Refused>,
-    ) -> Result<(Clip, Vec<u16>, u16), Refused> {
+    ) -> Result<ImportedClip, Refused> {
         let mut list = FrameList::new(read, Place::new(SHOTS, start), 4, SHOTS);
         let mut frames = Vec::new();
         let mut starts = Vec::new();
@@ -297,7 +307,11 @@ impl<'a> Pools<'a> {
         if frames.is_empty() {
             Err(read.refused(Why::Layout))
         } else {
-            Ok((Clip { frames, end }, starts, list.place().offset))
+            Ok(ImportedClip {
+                clip: Clip { frames, end },
+                frame_addresses: starts,
+                end_address: list.place().offset,
+            })
         }
     }
 }
