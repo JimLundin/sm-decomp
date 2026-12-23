@@ -170,10 +170,10 @@ struct Art<'a> {
 }
 
 fn ink(palette: &[u16], row: usize, index: u8) -> Result<Option<render::Colour>, Outcome> {
-    if index == 0 {
-        return Ok(None);
+    match index {
+        0 => Ok(None),
+        ink => palette_colour(palette, row.strict_add(usize::from(ink))).map(Some),
     }
-    palette_colour(palette, row.strict_add(usize::from(index))).map(Some)
 }
 
 fn palette_colour(palette: &[u16], slot: usize) -> Result<render::Colour, Outcome> {
