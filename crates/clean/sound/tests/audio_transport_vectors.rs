@@ -408,16 +408,22 @@ struct IntroChoices {
     ramp_target: u8,
 }
 fn intro_choices(graph: &TrackContent) -> IntroChoices {
-    let mut result = IntroChoices::default();
-    for event in &graph.phrases[0] {
-        match event {
-            MusicEvent::Timing { duration, .. } => result.duration = duration.0.get(),
-            MusicEvent::Ramp { turns, target } => {
-                result.ramp_length = turns.get();
-                result.ramp_target = *target;
-            }
-            MusicEvent::Tone(_) | MusicEvent::Sustain => break,
-            MusicEvent::Loudness(_)
+    graph.phrases[0]
+        .iter()
+        .take_while(|event| !matches!(event, MusicEvent::Tone(_) | MusicEvent::Sustain))
+        .fold(IntroChoices::default(), |choices, event| match event {
+            MusicEvent::Timing { duration, .. } => IntroChoices {
+                duration: duration.0.get(),
+                ..choices
+            },
+            MusicEvent::Ramp { turns, target } => IntroChoices {
+                ramp_length: turns.get(),
+                ramp_target: *target,
+                ..choices
+            },
+            MusicEvent::Tone(_)
+            | MusicEvent::Sustain
+            | MusicEvent::Loudness(_)
             | MusicEvent::MasterLoudness(_)
             | MusicEvent::Timbre(_)
             | MusicEvent::Offset(_)
@@ -425,10 +431,8 @@ fn intro_choices(graph: &TrackContent) -> IntroChoices {
             | MusicEvent::EchoMix { .. }
             | MusicEvent::EchoSpace { .. }
             | MusicEvent::Repeat { .. }
-            | MusicEvent::Complete => {}
-        }
-    }
-    result
+            | MusicEvent::Complete => choices,
+        })
 }
 fn check_control(row: &ControlRow, song: &SongState) {
     let id = &row.id;
