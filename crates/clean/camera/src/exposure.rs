@@ -72,7 +72,8 @@ impl ExposureState {
     }
 
     fn crossed(&mut self, axis: LineAxis, entered: RoomBlock) -> Option<LevelLine> {
-        let (was, now) = (axis.along(self.serviced), axis.along(entered));
+        let was = axis.along(self.serviced);
+        let now = axis.along(entered);
         if was == now {
             return None;
         }

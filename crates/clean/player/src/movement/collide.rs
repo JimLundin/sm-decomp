@@ -113,7 +113,8 @@ impl Bounds {
     }
 
     pub const fn axis(self, heading: Heading, dist: Fixed, probe: Probe) -> Axis {
-        let ((from, across), (ra, rc)) = (self.at.along(heading), self.r.along(heading));
+        let (from, across) = self.at.along(heading);
+        let (ra, rc) = self.r.along(heading);
         let way = if matches!(probe, Probe::Walk | Probe::Move) {
             Way::Move(heading)
         } else {
@@ -324,7 +325,8 @@ impl<W: World> MovementTurn<'_, W> {
     }
 
     pub fn inside(&self, b: Bounds) -> Asked<Vec<InsideTouch>, W> {
-        let (x, y) = (b.at.x.pixel(), b.at.y.pixel());
+        let x = b.at.x.pixel();
+        let y = b.at.y.pixel();
         let (top, bottom) = extent(y, b.r.y);
         let [top_row, centre_row, bottom_row] = [top, y, bottom].map(cell);
         let points = [
