@@ -364,7 +364,7 @@ impl SenderCheckpoint {
     }
 
     pub(crate) fn service(&mut self, opportunity: EffectService) -> EffectServiceResult {
-        let mut writes = EnumMap::from_fn(|_| None);
+        let mut writes = EnumMap::default();
         for group in SoundGroup::IN_TURN_ORDER {
             writes[group] = self.service_group(group, opportunity);
         }

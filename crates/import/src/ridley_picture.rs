@@ -30,8 +30,8 @@ const BABIES: [(BabyLook, u16); 3] = [
 pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let read = Reader::new(rom, "Ceres Ridley art");
     let mut contacts = ContactFamily::default();
-    let mut bodies = EnumMap::from_fn(|_| Vec::new());
-    let mut right = EnumMap::from_fn(|_| Vec::new());
+    let mut bodies = EnumMap::default();
+    let mut right = EnumMap::default();
     for (look, left, other) in BODIES {
         bodies[look] = extended(read, Place::new(BANK, left), 4, &mut contacts)?;
         right[look] = extended(read, Place::new(BANK, other), 4, &mut contacts)?;

@@ -17,7 +17,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Layout, Refused> {
     let projection_reader = read.record("packed map projection");
     let counts = projection_reader.array::<MAP_AREAS>(Place::new(0x81, 0x8131))?;
     let pointers = projection_reader.word_array::<MAP_AREAS>(Place::new(0x81, 0x82d6))?;
-    let mut projection = std::array::from_fn(|_| Vec::new());
+    let mut projection: [Vec<u8>; MAP_AREAS] = Default::default();
     for ((list, count), pointer) in projection.iter_mut().zip(counts).zip(pointers) {
         *list = projection_reader
             .bytes(Place::new(0x81, pointer), usize::from(count))?
