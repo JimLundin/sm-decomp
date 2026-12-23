@@ -16,10 +16,10 @@ pub(crate) fn load(path: &Path) -> Result<Content, Outcome> {
 }
 
 pub(crate) fn from_rom(rom: &Rom) -> Result<Content, Outcome> {
-    if let Some(file) = std::env::var_os("SM_CONTENT") {
-        return installed(Path::new(&file));
+    match std::env::var_os("SM_CONTENT") {
+        Some(file) => installed(Path::new(&file)),
+        None => with_places(rom).map(|bundle| bundle.assets),
     }
-    with_places(rom).map(|bundle| bundle.assets)
 }
 
 pub(crate) struct ContentWithPlaces {
@@ -34,16 +34,17 @@ pub(crate) fn with_places(rom: &Rom) -> Result<ContentWithPlaces, Outcome> {
         return Ok(ContentWithPlaces { assets, places });
     };
     let loaded = installed(Path::new(&file))?;
-    if loaded != assets {
-        return Err(data_failure(
+    if loaded == assets {
+        Ok(ContentWithPlaces {
+            assets: loaded,
+            places,
+        })
+    } else {
+        Err(data_failure(
             None,
             "installed content disagrees with the cartridge",
-        ));
+        ))
     }
-    Ok(ContentWithPlaces {
-        assets: loaded,
-        places,
-    })
 }
 
 fn installed(file: &Path) -> Result<Content, Outcome> {
