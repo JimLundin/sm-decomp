@@ -70,7 +70,11 @@ fn music_reply(identity: &str, original_byte: u8) -> ResidentMusicReply {
         original_byte,
     }
 }
-fn idle_group(parts: usize) -> GroupState {
+fn idle_group(group: SoundGroup) -> GroupState {
+    let parts = match group {
+        SoundGroup::Contact => 2,
+        SoundGroup::Action | SoundGroup::Ambient => 1,
+    };
     GroupState {
         history: Vec::from_iter(std::iter::repeat_n(ReleaseMemory::Inactive, parts)),
         handled: Request::Absent,
@@ -82,11 +86,7 @@ fn idle_group(parts: usize) -> GroupState {
 fn fresh_state(song: SongState) -> State {
     State {
         sender: SenderCheckpoint::new(OfferCurrent::ENABLED),
-        groups: enum_map::enum_map! {
-            SoundGroup::Action => idle_group(1),
-            SoundGroup::Ambient => idle_group(1),
-            SoundGroup::Contact => idle_group(2),
-        },
+        groups: enum_map::EnumMap::from_fn(idle_group),
         song,
         music_reply: music_reply("invented earlier music reply", 0),
         resident_music_reply: music_reply("invented resident arrangement", 0),

@@ -622,54 +622,45 @@ fn admission_refuses_live_parts_off_their_clip_or_voices() {
 }
 #[test]
 fn an_offer_is_permitted_only_with_sound_on_outside_demo_and_explosion() {
-    let current = |sounds, demo, power_bomb| {
-        OfferCurrent {
-            sounds,
+    for demo in [DemoPlayback::Inactive, DemoPlayback::Active] {
+        for power_bomb in [ExplosionSuppression::Inactive, ExplosionSuppression::Active] {
+            let disabled = OfferCurrent {
+                sounds: Sounds::Disabled,
+                demo,
+                power_bomb,
+            };
+            assert_eq!(disabled.permission(), OfferPermission::Disabled);
+        }
+    }
+    for (demo, power_bomb, expected) in [
+        (
+            DemoPlayback::Active,
+            ExplosionSuppression::Active,
+            OfferPermission::Demo,
+        ),
+        (
+            DemoPlayback::Active,
+            ExplosionSuppression::Inactive,
+            OfferPermission::Demo,
+        ),
+        (
+            DemoPlayback::Inactive,
+            ExplosionSuppression::Active,
+            OfferPermission::Explosion,
+        ),
+        (
+            DemoPlayback::Inactive,
+            ExplosionSuppression::Inactive,
+            OfferPermission::Enabled,
+        ),
+    ] {
+        let current = OfferCurrent {
+            sounds: Sounds::Enabled,
             demo,
             power_bomb,
-        }
-        .permission()
-    };
-    for demo in [DemoPlayback::Inactive, DemoPlayback::Active] {
-        for blast in [ExplosionSuppression::Inactive, ExplosionSuppression::Active] {
-            assert_eq!(
-                current(Sounds::Disabled, demo, blast),
-                OfferPermission::Disabled
-            );
-        }
-        assert_eq!(
-            current(
-                Sounds::Enabled,
-                DemoPlayback::Active,
-                ExplosionSuppression::Active
-            ),
-            OfferPermission::Demo
-        );
+        };
+        assert_eq!(current.permission(), expected);
     }
-    assert_eq!(
-        current(
-            Sounds::Enabled,
-            DemoPlayback::Active,
-            ExplosionSuppression::Inactive
-        ),
-        OfferPermission::Demo
-    );
-    assert_eq!(
-        current(
-            Sounds::Enabled,
-            DemoPlayback::Inactive,
-            ExplosionSuppression::Active
-        ),
-        OfferPermission::Explosion
-    );
-    assert_eq!(
-        current(
-            Sounds::Enabled,
-            DemoPlayback::Inactive,
-            ExplosionSuppression::Inactive
-        ),
-        OfferPermission::Enabled
-    );
 }
 #[test]
 fn a_touchdown_request_is_the_landing_cue_with_six_allowed() {
