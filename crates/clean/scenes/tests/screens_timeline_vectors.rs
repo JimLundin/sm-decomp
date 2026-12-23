@@ -466,7 +466,7 @@ fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> Timeli
         },
         TimelineContinuation::NextOpportunity,
     );
-    let rows: &[_] = match program {
+    let rows: &[TimelineRow<()>] = match program {
         Program::PressControl => &[
             TimelineRow::Wait {
                 condition: TimelineWait::Press {
