@@ -477,7 +477,7 @@ fn announced_size(
             None if line == "R" => "",
             None => continue,
         };
-        return dec_uint::<_, _, ()>
+        return dec_uint::<_, usize, ()>
             .parse(size)
             .map_err(|_| Cause::Record(format!("announced {line}")));
     }

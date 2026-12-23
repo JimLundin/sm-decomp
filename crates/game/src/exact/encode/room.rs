@@ -120,7 +120,7 @@ pub(crate) fn platform(video: &mut Video, start: VramWord, tiles: [PlatformTile;
         .vram
         .as_mut_slice()
         .get_mut(usize::from(start.0)..)
-        .and_then(<[_]>::first_chunk_mut::<4>)?;
+        .and_then(<[u16]>::first_chunk_mut::<4>)?;
     for (word, PlatformTile(tile)) in words.iter_mut().zip(tiles) {
         *word = (*word & 0xff00) | u16::from(tile);
     }
