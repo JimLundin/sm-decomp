@@ -77,16 +77,37 @@ pub struct DoorsRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PlacementRow {
-    key: u16,
+    key: DoorPlace,
     version: String,
     footprint: Vec<At>,
     exit: ExitRow,
 }
 
+impl PlacementRow {
+    fn declaration(&self) -> DoorExit {
+        DoorExit {
+            key: self.key,
+            exit: self.exit.exit(),
+        }
+    }
+
+    fn expected_contact(&self, check: Option<&ContactRow>) -> DoorContact {
+        let place = self.key;
+        match check.map(|row| row.exit) {
+            Some(Some(exit)) => DoorContact::Passage { place, exit },
+            authored => match (authored, self.exit.exit()) {
+                (None, DoorLeads::ToAnotherRoom(exit)) => DoorContact::Passage { place, exit },
+                (_, DoorLeads::Nowhere) => DoorContact::NoPassage(place),
+                (Some(_), DoorLeads::ToAnotherRoom(_)) => DoorContact::NotDoor,
+            },
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum ExitRow {
-    Passage(u16),
+    Passage(DoorwayId),
     NoPassage(NoPassage),
 }
 
@@ -97,8 +118,8 @@ enum NoPassage {
 
 impl ExitRow {
     const fn exit(&self) -> DoorLeads {
-        match *self {
-            Self::Passage(exit) => DoorLeads::ToAnotherRoom(DoorwayId(exit)),
+        match self {
+            &Self::Passage(exit) => DoorLeads::ToAnotherRoom(exit),
             Self::NoPassage(NoPassage::NoPassage) => DoorLeads::Nowhere,
         }
     }
@@ -127,11 +148,11 @@ enum ContactBlock {
     Solid,
 }
 
-impl From<ContactBlock> for Block {
-    fn from(block: ContactBlock) -> Self {
-        match block {
-            ContactBlock::Air => Self::Air,
-            ContactBlock::Solid => Self::Solid,
+impl ContactBlock {
+    const fn expected(self) -> Block {
+        match self {
+            Self::Air => Block::Air,
+            Self::Solid => Block::Solid,
         }
     }
 }
@@ -187,8 +208,8 @@ struct DoorStage {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RedirectRow {
-    key: u16,
-    exit: u16,
+    key: DoorPlace,
+    exit: DoorwayId,
 }
 
 #[derive(Deserialize)]
@@ -261,7 +282,8 @@ pub(crate) fn world<'a>(cells: &'a RoomCells, content: &'a RoomContent) -> RoomW
 
 fn live_block(cells: &RoomCells, content: &RoomContent, at: At) -> Result<Block, MotionRefusal> {
     let room = world(cells, content);
-    room.span(Span::one(GridCell::try_from(at.pair()).unwrap()))().map(|met| met.block)
+    room.inside_sample(GridCell::try_from(at.pair()).unwrap())
+        .map(|met| met.block)
 }
 
 #[derive(Serialize, Deserialize)]
@@ -288,10 +310,7 @@ impl DoorsRow {
     }
 
     fn content(&self) -> RoomContent {
-        let exits = self.placements().map(|row| DoorExit {
-            key: DoorPlace(row.key),
-            exit: row.exit.exit(),
-        });
+        let exits = self.placements().map(PlacementRow::declaration);
         RoomContent {
             doors: DoorExits::new(exits).unwrap(),
             ..RoomContent::default()
@@ -300,12 +319,9 @@ impl DoorsRow {
 
     fn prepare(&self) -> RoomCells {
         let mut cells = empty(self.size);
-        let footprints = self.placements().flat_map(|row| {
-            row.footprint
-                .iter()
-                .copied()
-                .map(|at| (DoorPlace(row.key), at.pair()))
-        });
+        let footprints = self
+            .placements()
+            .flat_map(|row| row.footprint.iter().copied().map(|at| (row.key, at.pair())));
         cells.place_doors(footprints).unwrap();
         cells
     }
@@ -315,20 +331,9 @@ impl DoorsRow {
     }
 
     fn expected_contact(&self, at: At, answer: Option<&ContactRow>) -> DoorContact {
-        let Some(door) = self.placement_at(at) else {
-            return DoorContact::NotDoor;
-        };
-        let place = DoorPlace(door.key);
-        if let Some(response) = answer {
-            return match response.exit {
-                Some(exit) => DoorContact::Passage { place, exit },
-                None if door.exit.exit() == DoorLeads::Nowhere => DoorContact::NoPassage(place),
-                None => DoorContact::NotDoor,
-            };
-        }
-        match door.exit.exit() {
-            DoorLeads::ToAnotherRoom(exit) => DoorContact::Passage { place, exit },
-            DoorLeads::Nowhere => DoorContact::NoPassage(place),
+        match self.placement_at(at) {
+            Some(door) => door.expected_contact(answer),
+            None => DoorContact::NotDoor,
         }
     }
 
@@ -342,7 +347,7 @@ impl DoorsRow {
             differ(
                 &format!("collision {at:?}"),
                 &live_block(live.cells, live.content, at),
-                &Ok(block.into()),
+                &Ok(block.expected()),
                 out,
             );
         }
@@ -361,7 +366,7 @@ impl DoorsRow {
 
     fn check_unlisted(&self, cells: &RoomCells, content: &RoomContent) {
         let door = self.placements().next().unwrap();
-        let key = DoorPlace(door.key);
+        let key = door.key;
         let &first = door
             .footprint
             .first()
@@ -428,7 +433,7 @@ impl DoorsRow {
         }
     }
 
-    fn reached(&self, live: &impl World<Reason = MotionRefusal>, approach: &ApproachRow) -> Reach {
+    fn reached(&self, live: &RoomWorld, approach: &ApproachRow) -> Reach {
         let span = self.leading_edge(approach);
         let mut answer = live.span(span);
         let mut reach = Reach {
@@ -489,13 +494,13 @@ struct SavedDoorRoom {
 
 impl RedirectRow {
     fn exits(&self, doors: &DoorExits) -> DoorExits {
-        let key = DoorPlace(self.key);
+        let key = self.key;
         let mut exits: Vec<DoorExit> = doors.iter().cloned().collect();
         let door = exits
             .iter_mut()
             .find(|row| row.key == key)
             .expect("redirected door");
-        door.exit = DoorLeads::ToAnotherRoom(DoorwayId(self.exit));
+        door.exit = DoorLeads::ToAnotherRoom(self.exit);
         DoorExits::new(exits).unwrap()
     }
 }
@@ -564,57 +569,74 @@ impl<'r> DoorRun<'r> {
         observe: &mut impl FnMut(&[DoorContact], &TransitionRow),
     ) -> Vec<String> {
         let mut out = Vec::new();
-        let answer_at = |at| self.expected.iter().find(|check| check.at == at);
         for row in transitions {
-            let approach = self
-                .row
-                .approaches
-                .iter()
-                .find(|a| a.name == row.approach)
-                .unwrap();
-            let reach = self.row.reached(live, approach);
-            let footprint: Vec<_> = reach
-                .cells
-                .iter()
-                .copied()
-                .map(VectorPoint::from)
-                .filter(|&at| self.row.placement_at(at).is_some())
-                .collect();
-            differ(
-                &format!("{} reached footprint", row.approach),
-                &footprint,
-                &row.reached,
-                &mut out,
-            );
-            let blocked = row
-                .reached
-                .iter()
-                .copied()
-                .filter_map(answer_at)
-                .any(|answer| matches!(answer.block, ContactBlock::Solid));
-            differ(
-                &format!("{} blocked", row.approach),
-                &(reach.end == ApproachEnd::Blocked),
-                &blocked,
-                &mut out,
-            );
-            let contacts = live.door_contacts(reach.cells.iter().copied()).unwrap();
-            let expected_contacts: Vec<DoorContact> = reach
-                .cells
-                .iter()
-                .copied()
-                .map(VectorPoint::from)
-                .map(|at| self.row.expected_contact(at, answer_at(at)))
-                .collect();
-            differ(
-                &format!("{} ordered contacts", row.approach),
-                &contacts,
-                &expected_contacts,
-                &mut out,
-            );
-            observe(&contacts, row);
+            let actual = self.check_approach(live, row, &mut out);
+            observe(&actual, row);
         }
         out
+    }
+
+    fn check_approach(
+        &self,
+        live: &RoomWorld,
+        row: &TransitionRow,
+        out: &mut Vec<String>,
+    ) -> Vec<DoorContact> {
+        let approach = self
+            .row
+            .approaches
+            .iter()
+            .find(|candidate| candidate.name == row.approach)
+            .unwrap();
+        let reach = self.row.reached(live, approach);
+        self.check_reach(&reach, row, out);
+        let actual = live.door_contacts(reach.cells.iter().copied()).unwrap();
+        let expected: Vec<DoorContact> = reach
+            .cells
+            .iter()
+            .copied()
+            .map(VectorPoint::from)
+            .map(|at| self.row.expected_contact(at, self.answer_at(at)))
+            .collect();
+        differ(
+            &format!("{} ordered contacts", row.approach),
+            &actual,
+            &expected,
+            out,
+        );
+        actual
+    }
+
+    fn answer_at(&self, at: At) -> Option<&ContactRow> {
+        self.expected.iter().find(|check| check.at == at)
+    }
+
+    fn check_reach(&self, reach: &Reach, row: &TransitionRow, out: &mut Vec<String>) {
+        let footprint: Vec<At> = reach
+            .cells
+            .iter()
+            .copied()
+            .map(VectorPoint::from)
+            .filter(|&at| self.row.placement_at(at).is_some())
+            .collect();
+        differ(
+            &format!("{} reached footprint", row.approach),
+            &footprint,
+            &row.reached,
+            out,
+        );
+        let blocked = row
+            .reached
+            .iter()
+            .copied()
+            .filter_map(|at| self.answer_at(at))
+            .any(|answer| matches!(answer.block, ContactBlock::Solid));
+        differ(
+            &format!("{} blocked", row.approach),
+            &(reach.end == ApproachEnd::Blocked),
+            &blocked,
+            out,
+        );
     }
 
     fn reopened(&self, stage: &DoorStage, fresh: RoomCells) -> SavedDoorRoom {
@@ -707,31 +729,33 @@ enum TerrainRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TerrainSquare {
-    key: u16,
+    key: ShapeNumber,
     square: [types::Quarter; 4],
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TerrainSurface {
-    key: u16,
+    key: ShapeNumber,
     depths: [u8; 16],
     factor: u16,
 }
 
 impl TerrainRow {
     fn shape(&self) -> (ShapeNumber, tilemap::SlopeShape) {
-        let (key, row) = match self {
-            Self::Square(row) => (row.key, SlopeRow::Square(SquareRow { square: row.square })),
+        match self {
+            Self::Square(row) => (
+                row.key,
+                slope_shape(&SlopeRow::Square(SquareRow { square: row.square })),
+            ),
             Self::Surface(row) => (
                 row.key,
-                SlopeRow::Surface(SurfaceRow {
+                slope_shape(&SlopeRow::Surface(SurfaceRow {
                     depths: row.depths,
                     factor: row.factor,
-                }),
+                })),
             ),
-        };
-        (ShapeNumber(key), slope_shape(&row))
+        }
     }
 }
 
@@ -739,7 +763,7 @@ impl TerrainRow {
 #[serde(deny_unknown_fields)]
 struct TerrainCell {
     at: At,
-    shape: u16,
+    shape: ShapeNumber,
     flip: types::Flip,
 }
 
@@ -837,37 +861,38 @@ impl TerrainRoomRow {
                 .iter()
                 .map(|row| PackedSlope {
                     at: row.at.pair(),
-                    shape: ShapeNumber(row.shape),
+                    shape: row.shape,
                     flip: row.flip,
                     flag: RoomMarkFlag::Clear,
                 })
                 .collect(),
         );
         match shapes.place_packed(&mut cells, &slopes) {
-            Ok(()) => (),
-            Err(SlopeRefusal::MissingShape(shape)) => return Err(shape),
+            Ok(()) => Ok(cells),
+            Err(SlopeRefusal::MissingShape(shape)) => Err(shape),
             Err(SlopeRefusal::Outside(at)) => panic!("terrain fixture outside room: {at:?}"),
         }
-        Ok(cells)
     }
 
     fn check(&self) -> Vec<String> {
         let room = self.prepare();
-        let checks = match &self.outcome {
-            TerrainExpectation::Loaded(checks) => checks,
+        match &self.outcome {
+            TerrainExpectation::Loaded(checks) => self.check_loaded(room.unwrap(), checks),
             TerrainExpectation::Refused(load) => {
                 assert_eq!(room.unwrap_err(), MissingShape(load.missing_shape));
-                return Vec::new();
+                Vec::new()
             }
-        };
-        let loaded = room.unwrap();
+        }
+    }
+
+    fn check_loaded(&self, loaded: RoomCells, checks: &LoadedTerrainChecks) -> Vec<String> {
         let content = RoomContent::default();
         let mut out = Vec::new();
-        for GeometryCheck { at, meets } in &checks.geometry {
+        for check in &checks.geometry {
             differ(
-                &format!("geometry {at:?}"),
-                &live_block(&loaded, &content, *at),
-                &met(meets),
+                &format!("geometry {:?}", check.at),
+                &live_block(&loaded, &content, check.at),
+                &met(&check.meets),
                 &mut out,
             );
         }
@@ -918,66 +943,87 @@ fn check_stages(
 }
 impl TerrainStage {
     fn apply(&self, room: &mut RoomCells) -> At {
-        let Some(row) = &self.replace else {
-            return self.at.unwrap();
-        };
-        let [a, b, c, d] = row.stepped;
-        let target = room.get_mut(row.at.pair()).unwrap();
-        let Mark::Slope(mark) = target.mark else {
-            panic!("expected terrain")
+        match &self.replace {
+            Some(replacement) => replacement.apply(room),
+            None => self.at.unwrap(),
+        }
+    }
+}
+
+impl ReplaceTerrain {
+    fn apply(&self, room: &mut RoomCells) -> At {
+        let [upper_left, upper_right, lower_left, lower_right] = self.stepped;
+        let target = room.get_mut(self.at.pair()).unwrap();
+        let mark = match target.mark {
+            Mark::Slope(mark) => mark,
+            Mark::Number(_) | Mark::Door(_) | Mark::Reach(_) | Mark::Reacting(_) => {
+                panic!("expected terrain")
+            }
         };
         target.mark = Mark::Slope(SlopeMark {
-            geometry: TerrainGeometry::Quarters([[a, b], [c, d]]),
+            geometry: TerrainGeometry::Quarters([
+                [upper_left, upper_right],
+                [lower_left, lower_right],
+            ]),
             ..mark
         });
-        row.at
+        self.at
     }
 }
 
 impl ProbeRow {
     fn check(&self, room: &RoomCells, content: &RoomContent) {
-        let Ok(Block::Slope(surface)) = live_block(room, content, self.at) else {
-            panic!("expected surface")
+        let surface = match live_block(room, content, self.at) {
+            Ok(Block::Slope(surface)) => surface,
+            _ => panic!("expected surface"),
         };
-        let [x, y] = self.before.position;
         assert_eq!(self.jump_pressed, JumpPress::Absent);
         assert_eq!(self.pose.body, Body::Upright);
         match &self.pose.action {
-            TerrainAction::Turning => {
-                assert_eq!(self.pose.turn, Some(Turn::Ground));
-                assert_eq!(self.pose.facing, types::Facing::Right);
-                assert_eq!(
-                    self.pad,
-                    [PadButton::Run, PadButton::Right, PadButton::AimDown]
-                );
-                assert_eq!(self.pressed, [PadButton::AimDown]);
-                assert_eq!(surface.faces, types::SlopeFaces::Floor);
-                let speed = self.after.speed_x.unwrap();
-                let scaled =
-                    num::Wrapping(speed.0.checked_mul(u32::from(surface.factor.0)).unwrap() / 256);
-                assert_eq!(x + scaled, self.after.x);
-            }
-            TerrainAction::Spinning => {
-                const CELL_PIXELS: u16 = 16;
-                assert_eq!(self.pose.facing, types::Facing::Left);
-                assert_eq!(self.pad, [PadButton::Left, PadButton::Jump]);
-                assert_eq!(self.pressed, []);
-                assert_eq!(surface.faces, types::SlopeFaces::Ceiling);
-                let moved = x + self.before.speed_x.unwrap();
-                assert_eq!(moved, self.after.x);
-                let column = usize::from(moved.pixel().0 % CELL_PIXELS);
-                let depth = surface.depth[column].0;
-                let top = (y.pixel() - num::Wrapping(self.pose.radius.y)).0 % CELL_PIXELS;
-                let ceiling = CELL_PIXELS.saturating_sub(depth);
-                let correction = ceiling.saturating_sub(top);
-                assert_eq!(y + types::px(num::Wrapping(correction)), self.after.y);
-                assert_eq!(self.before.speed_y.unwrap(), ZERO);
-                assert!(!self.after.speed_y.unwrap().negative());
-            }
+            TerrainAction::Turning => self.check_turning(&surface),
+            TerrainAction::Spinning => self.check_spinning(&surface),
             other @ (TerrainAction::Falling | TerrainAction::Landing) => {
                 panic!("unexpected probe pose {other:?}")
             }
         }
+    }
+
+    fn check_turning(&self, surface: &types::Slope) {
+        let [x, _] = self.before.position;
+        assert_eq!(self.pose.turn, Some(Turn::Ground));
+        assert_eq!(self.pose.facing, types::Facing::Right);
+        assert_eq!(
+            self.pad,
+            [PadButton::Run, PadButton::Right, PadButton::AimDown]
+        );
+        assert_eq!(self.pressed, [PadButton::AimDown]);
+        assert_eq!(surface.faces, types::SlopeFaces::Floor);
+        let speed = self.after.speed_x.unwrap();
+        let num::Wrapping(speed_units) = speed;
+        let types::SlopeFactor(factor) = surface.factor;
+        let scaled = num::Wrapping(speed_units.checked_mul(u32::from(factor)).unwrap() / 256);
+        assert_eq!(x + scaled, self.after.x);
+    }
+
+    fn check_spinning(&self, surface: &types::Slope) {
+        const CELL_PIXELS: u16 = 16;
+        let [x, y] = self.before.position;
+        assert_eq!(self.pose.facing, types::Facing::Left);
+        assert_eq!(self.pad, [PadButton::Left, PadButton::Jump]);
+        assert_eq!(self.pressed, []);
+        assert_eq!(surface.faces, types::SlopeFaces::Ceiling);
+        let moved = x + self.before.speed_x.unwrap();
+        assert_eq!(moved, self.after.x);
+        let num::Wrapping(moved_pixel) = moved.pixel();
+        let column = usize::from(moved_pixel % CELL_PIXELS);
+        let num::Wrapping(depth) = surface.depth[column];
+        let num::Wrapping(top_pixel) = y.pixel() - num::Wrapping(self.pose.radius.y);
+        let top = top_pixel % CELL_PIXELS;
+        let ceiling = CELL_PIXELS.saturating_sub(depth);
+        let correction = ceiling.saturating_sub(top);
+        assert_eq!(y + types::px(num::Wrapping(correction)), self.after.y);
+        assert_eq!(self.before.speed_y.unwrap(), ZERO);
+        assert!(!self.after.speed_y.unwrap().negative());
     }
 }
 
@@ -995,14 +1041,19 @@ impl TerrainMove {
             x: x.pixel(),
             y: foot.pixel(),
         });
-        let terrain = world(room, content).span(Span::one(first))().map(|met| met.block);
-        let Ok(Block::Stepped(quarters)) = terrain else {
-            panic!("expected stepped terrain")
+        let terrain = world(room, content)
+            .inside_sample(first)
+            .map(|met| met.block);
+        let quarters = match terrain {
+            Ok(Block::Stepped(quarters)) => quarters,
+            _ => panic!("expected stepped terrain"),
         };
-        let column = usize::from(x.pixel().0 % 16 / 8);
-        let row = usize::from(foot.pixel().0 % 16 / 8);
+        let num::Wrapping(x_pixel) = x.pixel();
+        let num::Wrapping(foot_pixel) = foot.pixel();
+        let column = usize::from(x_pixel % 16 / 8);
+        let row = usize::from(foot_pixel % 16 / 8);
         assert_eq!(quarters[row][column], types::Quarter::Solid);
-        let surface = foot.pixel().0 & !7;
+        let surface = foot_pixel & !7;
         let landing = fixed(
             num::Wrapping(surface) - num::Wrapping(self.pose.radius.y),
             u16::MAX,
