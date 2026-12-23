@@ -65,7 +65,7 @@ const LOCAL: [(MusicSet, MusicTrack, u16); 9] = [
 
 #[must_use]
 pub fn bank() -> Option<MusicBank> {
-    let mut rows: Vec<_> = SHARED
+    let mut rows: Vec<MusicBankRow> = SHARED
         .into_iter()
         .map(|(track, _)| MusicBankRow::Shared(track))
         .collect();

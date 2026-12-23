@@ -4,8 +4,8 @@ use scenes::discovery::scene::{DiscoveryScene, SpriteRef};
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::sync::Arc;
-use types::program::Step;
 use types::program::clip::Clip;
+use types::program::{Program, Step};
 
 pub type Scene = super::Scene<DiscoveryScene, Vec<Spritemap>>;
 
@@ -18,7 +18,7 @@ impl Scene {
         let content = &self.scene;
         let shows = [&content.shell.hatch, &content.baby, &content.splash]
             .into_iter()
-            .flat_map(|clip| &clip.0)
+            .flat_map(Program::steps)
             .filter_map(picture);
         let sprites = [content.shell.closed, content.shell.spent]
             .into_iter()

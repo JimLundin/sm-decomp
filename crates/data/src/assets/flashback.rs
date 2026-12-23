@@ -25,7 +25,7 @@ fn require_pictures<T: Row>(
     image: fn(&T) -> Option<ClipImage>,
     missing: fn(ClipImage) -> InvalidContent,
 ) -> Result<(), InvalidContent> {
-    for step in &clip.0 {
+    for step in clip.steps() {
         if let Step::Show { shows, .. } = step
             && let Some(index) = image(shows)
             && picture(sheet, index).is_none()

@@ -106,7 +106,7 @@ fn start_rows_round_trip_in_their_original_order() {
 #[test]
 fn the_places_into_a_room_are_every_place_naming_it() {
     let starts = Starts::new(places(), vec![LANDING, STATION]).unwrap();
-    let numbers: Vec<_> = starts
+    let numbers: Vec<u16> = starts
         .entering(CERES_ELEVATOR_ROOM)
         .map(|place| place.key.number)
         .collect();
