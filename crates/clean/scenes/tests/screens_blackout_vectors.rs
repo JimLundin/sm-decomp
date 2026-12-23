@@ -742,6 +742,7 @@ fn observed_name(request: &Request) -> Option<Event> {
 }
 
 fn check_vector(vector: &Vector) {
+    assert!(!vector.source.is_empty(), "{}: source", vector.id);
     let run = run(vector);
     let state = &run.state;
     let requests = run.requests.as_slice();
@@ -888,9 +889,6 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    let _ = vector_file::for_each_case(&vectors, |vector| {
-        assert!(!vector.source.is_empty(), "{}: source", vector.id);
-        check_vector(vector);
-    })
-    .expect("the vector suite contains cases");
+    let _ = vector_file::for_each_case(&vectors, check_vector)
+        .expect("the vector suite contains cases");
 }

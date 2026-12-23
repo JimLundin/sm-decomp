@@ -483,6 +483,17 @@ fn refusal(bank: &MusicBank, probe: &OfferProbe) -> String {
 }
 
 fn run(vector: &Vector) {
+    assert_eq!(
+        vector.source,
+        Evidence::Constructed,
+        "{}: source",
+        vector.id
+    );
+    assert!(
+        !vector.entries.is_empty(),
+        "{}: cite at least one spec entry",
+        vector.id
+    );
     let bank = bank(vector.bank.as_deref());
     if let Some(wanted) = &vector.bank_refused {
         assert_eq!(&bank.expect_err("bank is refused"), wanted, "{}", vector.id);
@@ -551,19 +562,5 @@ fn run(vector: &Vector) {
 #[test]
 fn every_vector_passes() {
     let file: VectorFile = vector_file::load("audio-music-request").expect("the vector file reads");
-    let _ = vector_file::for_each_case(&file.vector, |vector| {
-        assert_eq!(
-            vector.source,
-            Evidence::Constructed,
-            "{}: source",
-            vector.id
-        );
-        assert!(
-            !vector.entries.is_empty(),
-            "{}: cite at least one spec entry",
-            vector.id
-        );
-        run(vector);
-    })
-    .expect("the vector suite contains cases");
+    let _ = vector_file::for_each_case(&file.vector, run).expect("the vector suite contains cases");
 }

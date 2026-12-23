@@ -669,6 +669,7 @@ fn check_surroundings(id: &str, after: &After, run: &Run) {
 }
 
 fn run_vector(vector: &Vector) {
+    vector_file::check_source(&vector.id, &vector.source).expect("the case source is recognized");
     let mut run = Run::from_base(&vector.before);
     run.apply(&vector.before);
     let Expected::Observed(after) = &vector.after else {
@@ -699,12 +700,7 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    let _ = vector_file::for_each_case(&vectors, |vector| {
-        vector_file::check_source(&vector.id, &vector.source)
-            .expect("the case source is recognized");
-        run_vector(vector);
-    })
-    .expect("every vector case passes");
+    let _ = vector_file::for_each_case(&vectors, run_vector).expect("every vector case passes");
 }
 
 #[test]
