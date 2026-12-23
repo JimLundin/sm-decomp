@@ -224,22 +224,33 @@ pub(crate) fn advance_failure(
     }
 }
 
+struct PadMask {
+    bit: u16,
+    button: Buttons,
+}
+
+impl PadMask {
+    const fn new(bit: u16, button: Buttons) -> Self {
+        Self { bit, button }
+    }
+}
+
 pub(crate) fn pad(value: u16) -> Buttons {
     use types::button as B;
     [
-        (0x8000, B::RUN),
-        (0x0080, B::JUMP),
-        (0x0040, B::SHOOT),
-        (0x0200, B::LEFT),
-        (0x0100, B::RIGHT),
-        (0x0800, B::UP),
-        (0x0400, B::DOWN),
-        (0x0010, B::AIM_UP),
-        (0x0020, B::AIM_DOWN),
+        PadMask::new(0x8000, B::RUN),
+        PadMask::new(0x0080, B::JUMP),
+        PadMask::new(0x0040, B::SHOOT),
+        PadMask::new(0x0200, B::LEFT),
+        PadMask::new(0x0100, B::RIGHT),
+        PadMask::new(0x0800, B::UP),
+        PadMask::new(0x0400, B::DOWN),
+        PadMask::new(0x0010, B::AIM_UP),
+        PadMask::new(0x0020, B::AIM_DOWN),
     ]
     .into_iter()
-    .filter(|(bit, _)| value & bit != 0)
-    .fold(Buttons::default(), |out, (_, button)| out.union(button))
+    .filter(|mask| value & mask.bit != 0)
+    .fold(Buttons::default(), |out, mask| out.union(mask.button))
 }
 
 pub(crate) fn items(value: u16) -> Set<Item> {
