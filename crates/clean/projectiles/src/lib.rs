@@ -632,13 +632,15 @@ impl<'a, W: World> UpdatePass<'a, W> {
     }
 
     fn run(self, state: &mut State, release: Release<'_>) -> ContactResult<Vec<Event>, W> {
-        self.transact(state, |pass, current_state| {
+        use CannonClock::{Running, Stopped};
+
+        self.transact(state, |pass, next| {
             let input = pass.input;
-            update_spacing(&mut current_state.cooldown, input.mode, input.clock);
-            match input.mode {
-                UpdateMode::CannonAndShots if !input.clock.running() => Ok(()),
-                UpdateMode::CannonAndShots => pass.fire_and_move(current_state, release),
-                UpdateMode::ShotsOnly => pass.update_slots(current_state),
+            update_spacing(&mut next.cooldown, input.mode, input.clock);
+            match (input.mode, input.clock) {
+                (UpdateMode::ShotsOnly, _) => pass.update_slots(next),
+                (UpdateMode::CannonAndShots, Running) => pass.fire_and_move(next, release),
+                (UpdateMode::CannonAndShots, Stopped) => Ok(()),
             }
         })
     }
@@ -723,11 +725,12 @@ impl<'a, W: World> UpdatePass<'a, W> {
         let ShotState::Flying { body, .. } = projectile else {
             return Ok(());
         };
-        let aims = body.heading.axes();
+        if axis.component(body.heading.axes()) == 0 {
+            return Ok(());
+        }
         match axis {
-            Axis::Horizontal if aims.x != 0 => body.position.x.move_by(body.speed.x),
-            Axis::Vertical if aims.y != 0 => body.position.y.move_by(body.speed.y),
-            Axis::Horizontal | Axis::Vertical => return Ok(()),
+            Axis::Horizontal => body.position.x.move_by(body.speed.x),
+            Axis::Vertical => body.position.y.move_by(body.speed.y),
         }
         if let Some(contact) = body.contact(slot, axis, self.input.room)
             && contact_response(&contact, self.world)? == ContactResponse::Blocks

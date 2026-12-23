@@ -31,6 +31,20 @@ struct Overrides {
     acceleration: Option<i16>,
     trail_interval: Option<u16>,
 }
+impl Overrides {
+    fn rules(&self) -> Rules {
+        Rules {
+            acceleration: match self.acceleration {
+                Some(acceleration) => BeamSpeed(acceleration),
+                None => Rules::REFERENCE.acceleration,
+            },
+            trail_interval: match self.trail_interval {
+                Some(interval) => WrappingTimer(interval),
+                None => Rules::REFERENCE.trail_interval,
+            },
+        }
+    }
+}
 #[derive(Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 enum Operation {
@@ -883,9 +897,7 @@ fn validate_content(content: &PowerBeam) -> Result<(), String> {
         if clip.frames.is_empty() {
             return Err("empty clip".into());
         }
-        if let ClipEnding::RepeatFrom(index) = clip.ending
-            && index.index() >= clip.frames.len()
-        {
+        if !clip.ending.fits(clip.frames.len()) {
             return Err("invalid repeat".into());
         }
     }
@@ -1180,9 +1192,14 @@ fn intro_input(r: &IntroInputRecord, mode: UpdateMode) -> UpdateInput {
             y: r.y.unwrap_or(SAMUS_Y),
         }),
     };
-    let mut inheritance = Inheritance::stationary();
-    inheritance.left.whole = drift.wrapping_shr(BYTE);
-    inheritance.camera_vertical_fraction = PixelFraction((drift & BYTE_MASK).wrapping_shl(BYTE));
+    let inheritance = Inheritance {
+        left: MovementDistance {
+            whole: drift.wrapping_shr(BYTE),
+            fraction: PixelFraction(0),
+        },
+        camera_vertical_fraction: PixelFraction((drift & BYTE_MASK).wrapping_shl(BYTE)),
+        ..Inheritance::stationary()
+    };
     UpdateInput {
         mode,
         clock: CannonClock::Running,
@@ -1364,9 +1381,13 @@ fn batch_rows(p: IntroPictures) -> Vec<(PictureId, u16, u16)> {
         .collect()
 }
 fn body(r: &BodyRecord) -> Result<ShotBody, String> {
-    let mut body = ShotBody {
+    let position = match r.centre {
+        Some(centre) => axes(centre.map(|v| FixedPosition::from_parts(v, PixelFraction(0)))),
+        None => axes(r.position.unwrap_or(TEST_POSITION).map(FixedPosition)),
+    };
+    Ok(ShotBody {
         kind: ShotKind::Beam,
-        position: axes(r.position.unwrap_or(TEST_POSITION).map(FixedPosition)),
+        position,
         heading: r.heading.unwrap_or(FiringDirection::Right),
         speed: axes(
             r.speed
@@ -1382,11 +1403,7 @@ fn body(r: &BodyRecord) -> Result<ShotBody, String> {
         remaining_hold: WrappingTimer(r.remaining.unwrap_or(1)),
         picture: r.picture,
         trail_appearance: r.appearance,
-    };
-    if let Some(centre) = r.centre {
-        body.position = axes(centre.map(|v| FixedPosition::from_parts(v, PixelFraction(0))));
-    }
-    Ok(body)
+    })
 }
 fn shot(r: &ShotRecord) -> Result<ShotState, String> {
     if r.phase == ShotPhase::Free {
@@ -1432,14 +1449,25 @@ fn state(r: &StateRecord) -> Result<State, String> {
 fn empty_state() -> State {
     State::newly_created()
 }
-fn flying_alone(body: ShotBody) -> State {
-    let mut s = empty_state();
-    s.count = ShotCount(1);
-    s.slots[ShotSlot::Slot0] = ShotState::Flying {
-        body,
-        consumed: ShotConsumption::Available,
+fn slot_zero_state(cooldown: ShotCooldown, count: ShotCount, shot: ShotState) -> State {
+    let mut state = State {
+        cooldown,
+        count,
+        ..empty_state()
     };
-    s
+    state.slots[ShotSlot::Slot0] = shot;
+    state
+}
+
+fn flying_alone(body: ShotBody) -> State {
+    slot_zero_state(
+        ShotCooldown(0),
+        ShotCount(1),
+        ShotState::Flying {
+            body,
+            consumed: ShotConsumption::Available,
+        },
+    )
 }
 fn creation(r: &CreatedBefore) -> Result<CreatedAfter, String> {
     let missile = missile_content();
@@ -1456,10 +1484,7 @@ fn creation(r: &CreatedBefore) -> Result<CreatedAfter, String> {
     })
 }
 fn validate_state(s: &State, content: &PowerBeam) -> Result<(), String> {
-    for shot in s.slots.values() {
-        let Some(body) = shot.body() else {
-            continue;
-        };
+    for body in s.slots.values().filter_map(ShotState::body) {
         let clip = content.clips.get(&body.clip).ok_or("missing body clip")?;
         if body.next_frame.index() > clip.frames.len() {
             return Err("invalid restored next frame".into());
@@ -1877,8 +1902,11 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
         count: ShotCount(r.count),
         ..empty_state()
     };
-    let mut content = invented_content(radius(r.radius));
-    content.damage = Damage::try_from(r.damage).map_err(|error| error.to_string())?;
+    let template = invented_content(radius(r.radius));
+    let content = PowerBeam {
+        damage: Damage::try_from(r.damage).map_err(|error| error.to_string())?,
+        ..template
+    };
     for (i, d) in r.damages.into_iter().enumerate() {
         if d != 0 {
             state.slots[slot(i)?] = ShotState::Flying {
@@ -2327,16 +2355,16 @@ fn draw_view(r: &DrawBefore, s: &State) -> Result<DrawView, String> {
     match &r.view {
         Drawing::Normal(origin) => Ok(DrawView::Normal(ScreenOrigin(axes(*origin)))),
         Drawing::Rotating(transformed) => {
-            let mut centres = EnumMap::from_fn(|_| ScreenCentre(axes([0, 0])));
-            for (&slot, &centre) in transformed {
-                centres[slot] = ScreenCentre(axes(centre));
-            }
             if s.slots
                 .iter()
                 .any(|(slot, shot)| shot.body().is_some() && !transformed.contains_key(&slot))
             {
                 return Err("missing transformed centre".into());
             }
+            let centres = EnumMap::from_fn(|slot| match transformed.get(&slot) {
+                Some(&centre) => ScreenCentre(axes(centre)),
+                None => ScreenCentre(Pair { x: 0, y: 0 }),
+            });
             Ok(DrawView::Rotating(centres))
         }
     }
@@ -2406,13 +2434,18 @@ impl Operation {
         Ok(None)
     }
 }
+struct ScenarioCheckpoint {
+    step: u16,
+    state: StateRecord,
+}
+
 #[test]
 fn supplied_vectors() -> Result<(), String> {
     let suite: Suite =
         toml::from_str(&vector_file::read("weapons-projectiles")?).map_err(|e| e.to_string())?;
     assert_eq!(suite.vector.len(), SUPPLIED_CASES);
     let mut failures = Vec::new();
-    let mut scenarios = BTreeMap::<String, (u16, StateRecord)>::new();
+    let mut scenarios = BTreeMap::<String, ScenarioCheckpoint>::new();
     for case in &suite.vector {
         if let Source::Recorded { row, cut } = Source::read(&case.source)?
             && !matches!(case.operation, Operation::Created { .. })
@@ -2422,26 +2455,15 @@ fn supplied_vectors() -> Result<(), String> {
                 case.id
             ));
         }
-        let mut rules = Rules::REFERENCE;
-        if let Some(Overrides {
-            acceleration: Some(a),
-            ..
-        }) = &case.rules
-        {
-            rules.acceleration = BeamSpeed(*a);
-        }
-        if let Some(Overrides {
-            trail_interval: Some(t),
-            ..
-        }) = &case.rules
-        {
-            rules.trail_interval = WrappingTimer(*t);
-        }
+        let rules = match &case.rules {
+            Some(overrides) => overrides.rules(),
+            None => Rules::REFERENCE,
+        };
         let linked_state = if let (Some(scenario), Some(step)) = (&case.scenario, case.step)
-            && let Some((last_step, last_state)) = scenarios.get(scenario)
+            && let Some(last) = scenarios.get(scenario)
         {
-            assert_eq!(step, last_step.wrapping_add(1));
-            Some(last_state)
+            assert_eq!(step, last.step.wrapping_add(1));
+            Some(&last.state)
         } else {
             None
         };
@@ -2455,8 +2477,8 @@ fn supplied_vectors() -> Result<(), String> {
             (None, _) => {}
         }
         match (case.operation.check(rules), &case.scenario, case.step) {
-            (Ok(Some(s)), Some(scenario), Some(step)) => {
-                let _ = scenarios.insert(scenario.clone(), (step, s));
+            (Ok(Some(state)), Some(scenario), Some(step)) => {
+                let _ = scenarios.insert(scenario.clone(), ScenarioCheckpoint { step, state });
             }
             (Ok(_), _, _) => {}
             (Err(e), _, _) => {
@@ -2816,7 +2838,6 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
         trail_interval: Rules::REFERENCE.trail_interval,
     };
     let mut world = ScriptedWorld::new(Vec::new());
-    let mut expected = s.clone();
     let events = BeamTurn::new(&i, &c, rules, &mut world)
         .update(&mut s)
         .unwrap();
@@ -2825,11 +2846,8 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
         remaining_hold: WrappingTimer(1),
         ..initial
     };
-    expected.slots[ShotSlot::Slot0] = ShotState::Flying {
-        body: expected_body.clone(),
-        consumed: ShotConsumption::Available,
-    };
-    assert_eq!(s, expected);
+    let after_trail = flying_alone(expected_body.clone());
+    assert_eq!(s, after_trail);
     assert_eq!(
         events,
         vec![Event::Trail {
@@ -2841,11 +2859,15 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
     );
     assert_eq!(world.visits, vec![]);
     s.consume(ShotSlot::Slot0);
-    expected.slots[ShotSlot::Slot0] = ShotState::Flying {
-        body: expected_body,
-        consumed: ShotConsumption::Consumed,
-    };
-    assert_eq!(s, expected);
+    let after_consumption = slot_zero_state(
+        ShotCooldown(0),
+        ShotCount(1),
+        ShotState::Flying {
+            body: expected_body,
+            consumed: ShotConsumption::Consumed,
+        },
+    );
+    assert_eq!(s, after_consumption);
     assert_eq!(
         pictures(&s, FlickerPhase::Odd, &DrawView::Normal(i.camera)),
         PictureIntents {
@@ -2860,12 +2882,15 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
     let initial_events = BeamTurn::new(&i, &c, rules, &mut world)
         .update(&mut s)
         .unwrap();
-    expected.count = ShotCount(0);
-    expected.slots[ShotSlot::Slot0] = ShotState::Free {
-        trail: WrappingTimer(INITIAL_TRAIL),
-        retained_fraction: axes([PixelFraction(0), PixelFraction(0)]),
-    };
-    assert_eq!(s, expected);
+    let after_removal = slot_zero_state(
+        ShotCooldown(0),
+        ShotCount(0),
+        ShotState::Free {
+            trail: WrappingTimer(INITIAL_TRAIL),
+            retained_fraction: axes([PixelFraction(0), PixelFraction(0)]),
+        },
+    );
+    assert_eq!(s, after_removal);
     assert_eq!(initial_events, vec![]);
     assert_eq!(world.visits, vec![]);
     assert_eq!(
@@ -2890,11 +2915,6 @@ fn ordinary_failed_preparation_and_existing_impact() -> Result<(), String> {
         },
         ..InputRecord::default()
     });
-    let mut s = State {
-        cooldown: ShotCooldown(RESTORED_COOLDOWN),
-        count: ShotCount(1),
-        ..empty_state()
-    };
     let initial = body(&BodyRecord {
         clip: Some(IMPACT),
         remaining: Some(2),
@@ -2904,16 +2924,22 @@ fn ordinary_failed_preparation_and_existing_impact() -> Result<(), String> {
         trail: Some(1),
         ..BodyRecord::default()
     })?;
-    s.slots[ShotSlot::Slot0] = ShotState::Impact {
-        body: initial.clone(),
-    };
-    let mut expected = s.clone();
-    expected.cooldown = ShotCooldown(1);
+    let mut s = slot_zero_state(
+        ShotCooldown(RESTORED_COOLDOWN),
+        ShotCount(1),
+        ShotState::Impact {
+            body: initial.clone(),
+        },
+    );
     let retained = ShotBody {
         remaining_hold: WrappingTimer(1),
         ..initial
     };
-    expected.slots[ShotSlot::Slot0] = ShotState::Impact { body: retained };
+    let expected = slot_zero_state(
+        ShotCooldown(1),
+        ShotCount(1),
+        ShotState::Impact { body: retained },
+    );
     let mut world = ScriptedWorld::new(Vec::new());
     let events = BeamTurn::new(
         &i,
@@ -2959,11 +2985,42 @@ fn cooldown_readiness_uses_the_low_byte_after_signed_run_down() {
 #[test]
 fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
     const SIGNED_NONPOSITIVE: u16 = 32768;
-    for (mode, clock) in [
-        (UpdateMode::CannonAndShots, CannonClock::Running),
-        (UpdateMode::CannonAndShots, CannonClock::Stopped),
-        (UpdateMode::ShotsOnly, CannonClock::Running),
-        (UpdateMode::ShotsOnly, CannonClock::Stopped),
+    struct CountdownCase {
+        mode: UpdateMode,
+        clock: CannonClock,
+        expected_cooldown: ShotCooldown,
+        expected_timer: WrappingTimer,
+    }
+    for CountdownCase {
+        mode,
+        clock,
+        expected_cooldown,
+        expected_timer,
+    } in [
+        CountdownCase {
+            mode: UpdateMode::CannonAndShots,
+            clock: CannonClock::Running,
+            expected_cooldown: ShotCooldown(0),
+            expected_timer: WrappingTimer(u16::MAX),
+        },
+        CountdownCase {
+            mode: UpdateMode::CannonAndShots,
+            clock: CannonClock::Stopped,
+            expected_cooldown: ShotCooldown(FROZEN_HOLD),
+            expected_timer: WrappingTimer(0),
+        },
+        CountdownCase {
+            mode: UpdateMode::ShotsOnly,
+            clock: CannonClock::Running,
+            expected_cooldown: ShotCooldown(SIGNED_NONPOSITIVE),
+            expected_timer: WrappingTimer(u16::MAX),
+        },
+        CountdownCase {
+            mode: UpdateMode::ShotsOnly,
+            clock: CannonClock::Stopped,
+            expected_cooldown: ShotCooldown(SIGNED_NONPOSITIVE),
+            expected_timer: WrappingTimer(u16::MAX),
+        },
     ] {
         let body = body(&BodyRecord {
             remaining: Some(0),
@@ -2973,15 +3030,14 @@ fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
             appearance: Some(DOTS),
             ..BodyRecord::default()
         })?;
-        let mut s = State {
-            cooldown: ShotCooldown(SIGNED_NONPOSITIVE),
-            count: ShotCount(1),
-            ..empty_state()
-        };
-        s.slots[ShotSlot::Slot0] = ShotState::Flying {
-            body,
-            consumed: ShotConsumption::Available,
-        };
+        let mut s = slot_zero_state(
+            ShotCooldown(SIGNED_NONPOSITIVE),
+            ShotCount(1),
+            ShotState::Flying {
+                body: body.clone(),
+                consumed: ShotConsumption::Available,
+            },
+        );
         let i = UpdateInput {
             mode,
             clock,
@@ -2990,16 +3046,18 @@ fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
                 ..InputRecord::default()
             })
         };
-        let mut expected = s.clone();
-        let active = mode == UpdateMode::ShotsOnly || clock.running();
-        let spaced_cooldown = ShotCooldown(if clock.running() { 0 } else { FROZEN_HOLD });
-        if mode == UpdateMode::CannonAndShots {
-            expected.cooldown = spaced_cooldown;
-        }
-        if active && let Some(b) = expected.slots[ShotSlot::Slot0].body_mut() {
-            b.trail = WrappingTimer(u16::MAX);
-            b.remaining_hold = WrappingTimer(u16::MAX);
-        }
+        let expected = slot_zero_state(
+            expected_cooldown,
+            ShotCount(1),
+            ShotState::Flying {
+                body: ShotBody {
+                    trail: expected_timer,
+                    remaining_hold: expected_timer,
+                    ..body
+                },
+                consumed: ShotConsumption::Available,
+            },
+        );
         let mut world = ScriptedWorld::new(Vec::new());
         let events = BeamTurn::new(
             &i,
@@ -3044,19 +3102,19 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
         acceleration: BeamSpeed(0),
         trail_interval: WrappingTimer(0),
     };
-    let mut expected = s.clone();
-    let b = expected.slots[ShotSlot::Slot0]
-        .body_mut()
-        .ok_or("missing expected body")?;
-    b.trail = WrappingTimer(0);
-    b.remaining_hold = WrappingTimer(0);
-    b.next_frame = ClipFrame::at(1);
-    b.picture = Some(SPARK);
+    let expected_body = ShotBody {
+        trail: WrappingTimer(0),
+        remaining_hold: WrappingTimer(0),
+        next_frame: ClipFrame::at(1),
+        picture: Some(SPARK),
+        ..initial
+    };
+    let after_zero_hold = flying_alone(expected_body.clone());
     let mut world = ScriptedWorld::new(Vec::new());
     let events = BeamTurn::new(&i, &c, rules, &mut world)
         .update(&mut s)
         .unwrap();
-    assert_eq!(s, expected);
+    assert_eq!(s, after_zero_hold);
     assert_eq!(
         events,
         vec![Event::Trail {
@@ -3067,15 +3125,15 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
         }]
     );
     assert_eq!(world.visits, vec![]);
-    let expected_body = expected.slots[ShotSlot::Slot0]
-        .body_mut()
-        .ok_or("missing expected body")?;
-    expected_body.trail = WrappingTimer(u16::MAX);
-    expected_body.remaining_hold = WrappingTimer(u16::MAX);
+    let after_wrap = flying_alone(ShotBody {
+        trail: WrappingTimer(u16::MAX),
+        remaining_hold: WrappingTimer(u16::MAX),
+        ..expected_body
+    });
     let next_events = BeamTurn::new(&i, &c, rules, &mut world)
         .update(&mut s)
         .unwrap();
-    assert_eq!(s, expected);
+    assert_eq!(s, after_wrap);
     assert_eq!(next_events, vec![]);
     assert_eq!(world.visits, vec![]);
     Ok(())
