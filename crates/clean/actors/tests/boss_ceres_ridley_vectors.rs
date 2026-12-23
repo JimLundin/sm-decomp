@@ -16,7 +16,9 @@ use crate::support::figure_vectors::{
 };
 use crate::support::picture::PictureVector;
 use crate::support::population::PopulationVector;
-use crate::support::ridley_baby_program::{BabyProgramVector, BabyRoutineName, SavedBaby};
+use crate::support::ridley_baby_program::{
+    BabyProgramVector, BabyRoutineName, BabyRoutinePosition, SavedBaby,
+};
 use crate::support::ridley_picture_program::{
     PictureProgramVector, ROAR_SETTLED, RidleyPhaseName, ShowRow,
 };
@@ -1367,7 +1369,8 @@ fn stand_in_content() -> ContentRow {
 
 fn baby_after(baby: Baby, program: &BabyProgram) -> BabyAfter {
     let show = baby.showing(program);
-    let (routine, step) = BabyRoutineName::from_figure(show.map(|shown| shown.figure));
+    let BabyRoutinePosition { routine, step } =
+        BabyRoutinePosition::from_figure(show.map(|shown| shown.figure));
     BabyAfter {
         routine,
         step,

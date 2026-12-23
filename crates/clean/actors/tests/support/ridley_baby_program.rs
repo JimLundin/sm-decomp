@@ -32,6 +32,11 @@ pub(crate) enum BabyRoutineName {
     Glow,
 }
 
+pub(crate) struct BabyRoutinePosition {
+    pub(crate) routine: BabyRoutineName,
+    pub(crate) step: Option<usize>,
+}
+
 impl BabyRoutineName {
     pub(crate) fn figure(self, step: Option<usize>) -> Option<BabyFigure> {
         match self {
@@ -43,12 +48,23 @@ impl BabyRoutineName {
             Self::Glow => Some(BabyFigure::Glow(step.unwrap())),
         }
     }
+}
 
-    pub(crate) const fn from_figure(figure: Option<BabyFigure>) -> (Self, Option<usize>) {
+impl BabyRoutinePosition {
+    pub(crate) const fn from_figure(figure: Option<BabyFigure>) -> Self {
         match figure {
-            None => (Self::New, None),
-            Some(BabyFigure::Fidget(step)) => (Self::Fidget, Some(step)),
-            Some(BabyFigure::Glow(step)) => (Self::Glow, Some(step)),
+            None => Self {
+                routine: BabyRoutineName::New,
+                step: None,
+            },
+            Some(BabyFigure::Fidget(step)) => Self {
+                routine: BabyRoutineName::Fidget,
+                step: Some(step),
+            },
+            Some(BabyFigure::Glow(step)) => Self {
+                routine: BabyRoutineName::Glow,
+                step: Some(step),
+            },
         }
     }
 }
@@ -198,12 +214,12 @@ impl BabyAfter {
         let baby = ridley.baby;
         let program = &content.baby_program;
         let show = baby.showing(program);
-        let (routine, step) = BabyRoutineName::from_figure(show.map(|shown| shown.figure));
-        let cry = run
-            .into_iter()
-            .filter_map(|turn_result| turn_result.baby_cry);
+        let BabyRoutinePosition { routine, step } =
+            BabyRoutinePosition::from_figure(show.map(|shown| shown.figure));
         let colours = run.and_then(|turn_result| turn_result.colours);
-        let events = cry
+        let events = run
+            .into_iter()
+            .filter_map(|turn_result| turn_result.baby_cry)
             .map(|offer| {
                 let result = super::effects::resolve(offer, CueId::CeresBabyCry);
                 assert_eq!(
@@ -653,19 +669,20 @@ impl BabyProgramVector {
             BabyCase::Invalid(invalid) => return check_invalid(invalid, &content),
             BabyCase::Content(edits) => return check_content_edits(edits),
         };
-        let mut ridley = CeresRidley {
+        let with_baby = CeresRidley {
             baby: before.admitted(&content.baby_program),
             ..placed()
         };
-        if let Some(active_boss) = boss {
-            ridley = active_boss.actor(ridley);
-        }
+        let initial = match boss {
+            Some(active) => active.actor(with_baby),
+            None => with_baby,
+        };
+        let mut ridley = initial;
         let turn_content = RidleySetup {
             content: &content,
             rules,
             door_program: doors,
         };
-        let initial = ridley;
         let mut turns = Vec::new();
         for (index, turn) in steps.iter().enumerate() {
             let cut = index.saturating_add(1);
