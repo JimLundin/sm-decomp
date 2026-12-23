@@ -262,9 +262,10 @@ fn drawn(
 ) -> Result<Vec<Observation>, Outcome> {
     let mut fields = Vec::new();
     let scene = &state.model.scene;
-    let mut pose = Vec::from([u16::from(scene.pose.angle.0), scene.pose.zoom.get()]);
-    pose.extend(fixed_pair(scene.pose.scroll.x));
-    pose.extend(fixed_pair(scene.pose.scroll.y));
+    let pose = [u16::from(scene.pose.angle.0), scene.pose.zoom.get()]
+        .into_iter()
+        .chain(fixed_pair(scene.pose.scroll.x))
+        .chain(fixed_pair(scene.pose.scroll.y));
     fields.push(words("pose", pose));
     let fade = if matches!(
         scene.stage,

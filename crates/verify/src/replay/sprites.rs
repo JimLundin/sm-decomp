@@ -417,15 +417,15 @@ impl SpriteTile {
         let palette = cgram
             .get(self.colour..self.colour.wrapping_add(render::ROW_COLOURS))
             .ok_or_else(|| data_failure(None, "sprite colours"))?;
-        let mut colours = used.to_le_bytes().to_vec();
-        colours.extend(words(
-            palette
-                .iter()
-                .enumerate()
-                .filter(|&(index, _)| used & (1 << index) != 0)
-                .map(|(_, &rgb)| rgb & 0x7fff),
-        ));
-        Ok(colours)
+        Ok(words(
+            std::iter::once(used).chain(
+                palette
+                    .iter()
+                    .enumerate()
+                    .filter(|&(index, _)| used & (1 << index) != 0)
+                    .map(|(_, &rgb)| rgb & 0x7fff),
+            ),
+        ))
     }
 }
 
