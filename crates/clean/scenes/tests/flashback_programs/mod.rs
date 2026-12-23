@@ -156,29 +156,6 @@ struct Cut {
     drawings: Vec<FightDrawing>,
 }
 
-fn run<'a>(
-    mut state: EncounterState,
-    steps: impl Iterator<Item = &'a Opportunity>,
-    content: &EncounterContent,
-    id: &str,
-) -> Vec<Cut> {
-    steps
-        .enumerate()
-        .map(|(index, step)| {
-            let before = state.clone();
-            let effects = run_step(&mut state, Rules::REFERENCE, &step.inputs, content);
-            let cut = Cut {
-                drawings: pictures(&state, content),
-                state: state.clone(),
-                effects,
-            };
-            let label = format!("{id} cut {index}");
-            step.check(&cut, &before, &label);
-            cut
-        })
-        .collect()
-}
-
 impl Cut {
     fn brain(&self) -> Option<BrainShow> {
         let brain = self.state.brain?;
@@ -220,19 +197,14 @@ impl Cut {
         let drawing = self.drawings.iter().find(
             |drawing| matches!(drawing.art, Art::FlashbackBurst { place: at, .. } if at == place),
         );
-        let Some(visible) = drawing else {
-            return Some((
-                burst_step_of(burst.clip),
-                burst.clip.hold,
-                BurstImage::Blank(EmptyPicture::Blank),
-            ));
+        let image = match drawing {
+            Some(visible) => {
+                assert_eq!(visible.at, burst.at);
+                BurstImage::Drawing(visible.image)
+            }
+            None => BurstImage::Blank(EmptyPicture::Blank),
         };
-        assert_eq!(visible.at, burst.at);
-        Some((
-            burst_step_of(burst.clip),
-            burst.clip.hold,
-            BurstImage::Drawing(visible.image),
-        ))
+        Some((burst_step_of(burst.clip), burst.clip.hold, image))
     }
 }
 
@@ -277,9 +249,29 @@ impl Opportunity {
 }
 
 impl ProgramTrace {
+    fn run(&self, mut state: EncounterState, content: &EncounterContent, after: usize) -> Vec<Cut> {
+        self.steps
+            .iter()
+            .skip(after)
+            .enumerate()
+            .map(|(index, step)| {
+                let before = state.clone();
+                let effects = run_step(&mut state, Rules::REFERENCE, &step.inputs, content);
+                let cut = Cut {
+                    drawings: pictures(&state, content),
+                    state: state.clone(),
+                    effects,
+                };
+                let label = format!("{} cut {index}", self.id);
+                step.check(&cut, &before, &label);
+                cut
+            })
+            .collect()
+    }
+
     fn check(&self, content: &EncounterContent) {
         assert_eq!(self.source, "constructed", "{}", self.id);
-        let cuts = run(state_of(&self.before), self.steps.iter(), content, &self.id);
+        let cuts = self.run(state_of(&self.before), content, 0);
         let after = self.restore_after.saturating_add(1);
         let (prefix, suffix) = cuts
             .split_at_checked(after)
@@ -291,12 +283,7 @@ impl ProgramTrace {
             toml::from_str(&saved).expect("the encounter state restores");
         assert_eq!(&restored, checkpoint, "{} saved state", self.id);
         assert!(admits(&restored, content), "{} admits checkpoint", self.id);
-        let restored_cuts = run(
-            restored,
-            self.steps.iter().skip(prefix.len()),
-            content,
-            &self.id,
-        );
+        let restored_cuts = self.run(restored, content, prefix.len());
         assert_eq!(restored_cuts, suffix, "{} restored suffix", self.id);
     }
 }
