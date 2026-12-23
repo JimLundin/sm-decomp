@@ -4,7 +4,7 @@ use oracle_record::FrameRecord;
 use session::progress::{
     DoorId, Inventory, LocationId, MapStatus, Progress, Report, ZebetiteCount,
 };
-use types::supplies::{Ammo, ReserveMode, Stock};
+use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
 use types::{Area, Beam, BossKind, Event, Item, Membership, Set, StationId, WholeEnergy};
 
 const PLANET_AWAKE_SETTER: u32 = 0x84_BE0B;
@@ -73,30 +73,6 @@ const AREAS: [Area; 7] = [
     Area::Tourian,
     Area::Ceres,
 ];
-struct AmmunitionWords {
-    ammo: Ammo,
-    count: usize,
-    capacity: usize,
-}
-
-const AMMUNITION: [AmmunitionWords; 3] = [
-    AmmunitionWords {
-        ammo: Ammo::Missiles,
-        count: 0x09C6,
-        capacity: 0x09C8,
-    },
-    AmmunitionWords {
-        ammo: Ammo::SuperMissiles,
-        count: 0x09CA,
-        capacity: 0x09CC,
-    },
-    AmmunitionWords {
-        ammo: Ammo::PowerBombs,
-        count: 0x09CE,
-        capacity: 0x09D0,
-    },
-];
-
 fn byte(wram: &[u8], at: usize) -> Result<u8, Outcome> {
     wram.get(at)
         .copied()
@@ -127,37 +103,62 @@ fn flags<E: enum_map::Enum + Copy>(value: u16, table: &[Flag<E>]) -> Result<Set<
     Ok(result)
 }
 
-fn decode_inventory(wram: &[u8], inventory: &mut Inventory) -> Result<(), Outcome> {
-    inventory.items = flags(word(wram, 0x09A4)?, &ITEMS)?;
-    inventory.items_switched_on = flags(word(wram, 0x09A2)?, &ITEMS)?;
-    inventory.beams = flags(word(wram, 0x09A8)?, &BEAMS)?;
-    inventory.beams_switched_on = flags(word(wram, 0x09A6)?, &BEAMS)?;
+fn decode_inventory(wram: &[u8]) -> Result<Inventory, Outcome> {
+    let items = flags(word(wram, 0x09A4)?, &ITEMS)?;
+    let items_switched_on = flags(word(wram, 0x09A2)?, &ITEMS)?;
+    let beams = flags(word(wram, 0x09A8)?, &BEAMS)?;
+    let beams_switched_on = flags(word(wram, 0x09A6)?, &BEAMS)?;
     let whole = |at| {
         WholeEnergy::new(word(wram, at)?)
             .ok_or_else(|| data_failure(None, "progress energy capacity or reserve"))
     };
-    let supplies = &mut inventory.supplies;
-    supplies.energy_capacity = whole(0x09C4)?;
-    supplies.reserve.energy = whole(0x09D6)?;
-    supplies.reserve.capacity = whole(0x09D4)?;
-    supplies.reserve.mode = match word(wram, 0x09C0)? {
-        0 => ReserveMode::NoTank,
-        1 => ReserveMode::Automatic,
-        2 => ReserveMode::Manual,
-        _ => return Err(data_failure(None, "progress reserve mode")),
+    let energy_capacity = whole(0x09C4)?;
+    let reserve = Reserve {
+        energy: whole(0x09D6)?,
+        capacity: whole(0x09D4)?,
+        mode: match word(wram, 0x09C0)? {
+            0 => ReserveMode::NoTank,
+            1 => ReserveMode::Automatic,
+            2 => ReserveMode::Manual,
+            _ => return Err(data_failure(None, "progress reserve mode")),
+        },
     };
-    for words in AMMUNITION {
-        supplies.ammunition[words.ammo] = Stock {
-            count: word(wram, words.count)?,
-            capacity: word(wram, words.capacity)?,
-        };
-    }
-    Ok(())
+    Ok(Inventory {
+        items,
+        items_switched_on,
+        beams,
+        beams_switched_on,
+        supplies: Supplies {
+            energy_capacity,
+            reserve,
+            ammunition: decode_ammunition(wram)?,
+        },
+    })
+}
+
+fn decode_ammunition(wram: &[u8]) -> Result<enum_map::EnumMap<Ammo, Stock>, Outcome> {
+    let stock = |count, capacity| -> Result<Stock, Outcome> {
+        Ok(Stock {
+            count: word(wram, count)?,
+            capacity: word(wram, capacity)?,
+        })
+    };
+    let missiles = stock(0x09C6, 0x09C8)?;
+    let super_missiles = stock(0x09CA, 0x09CC)?;
+    let power_bombs = stock(0x09CE, 0x09D0)?;
+    Ok(enum_map::EnumMap::from_fn(|kind| match kind {
+        Ammo::Missiles => missiles,
+        Ammo::SuperMissiles => super_missiles,
+        Ammo::PowerBombs => power_bombs,
+    }))
 }
 
 pub(crate) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
-    let mut progress = Progress::default();
-    decode_inventory(wram, &mut progress.inventory)?;
+    let initial = Progress::default();
+    let mut progress = Progress {
+        inventory: decode_inventory(wram)?,
+        ..initial
+    };
     for (index, event, _) in EVENTS {
         if bit(wram, 0xD820, index)? != 0 {
             progress.events.insert(event);
