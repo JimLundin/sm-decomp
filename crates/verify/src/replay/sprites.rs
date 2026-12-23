@@ -29,10 +29,9 @@ pub(crate) fn oam_low(bytes: &[u8]) -> Option<[OamEntry; OAM_SPRITES]> {
 
 pub(crate) fn packed_oam(raw: &[u8], slots: core::ops::Range<usize>) -> Option<Vec<u8>> {
     let (low, high) = raw.split_at_checked(512)?;
-    let entries = low
+    let (entries, _) = low
         .get(slots.start.wrapping_mul(4)..slots.end.wrapping_mul(4))?
-        .as_chunks::<4>()
-        .0;
+        .as_chunks::<4>();
     entries
         .iter()
         .zip(slots)
@@ -450,9 +449,8 @@ impl SpritePicture {
         let low = drawn
             .get_mut(..OAM_SPRITES.strict_mul(4))
             .ok_or_else(|| data_failure(None, "prepared sprite entries"))?;
-        let (_, unwritten) = low
-            .as_chunks_mut::<4>()
-            .0
+        let (chunks, _) = low.as_chunks_mut::<4>();
+        let (_, unwritten) = chunks
             .split_at_mut_checked(count)
             .ok_or_else(|| data_failure(None, "prepared sprite count"))?;
         for entry in unwritten {

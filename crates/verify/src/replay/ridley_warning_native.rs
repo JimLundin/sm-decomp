@@ -130,7 +130,8 @@ pub(crate) fn transfers(rom: import::rom::Lorom<'_>) -> Option<Vec<std::ops::Ran
         let table = rom
             .read(RomAddress::new(0xa6, start), count.checked_mul(7)?)
             .ok()?;
-        for row in table.as_chunks::<7>().0 {
+        let (chunks, _) = table.as_chunks::<7>();
+        for row in chunks {
             transfers.push(transfer_span(*row)?);
         }
     }

@@ -28,7 +28,8 @@ fn colour_selection_follows_displayed_pixels_and_object_rows() {
         apu_log: Vec::new(),
         hits: Vec::new(),
     };
-    for entry in native.oam[..512].as_chunks_mut::<4>().0 {
+    let (chunks, _) = native.oam[..512].as_chunks_mut::<4>();
+    for entry in chunks {
         entry[1] = 240;
     }
     native.vram[0] = 0b0100_0000_1000_0000;

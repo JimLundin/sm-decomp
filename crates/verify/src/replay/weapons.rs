@@ -222,9 +222,8 @@ pub(crate) fn terrain(wram: &[u8]) -> Result<QuietBeamWorld, Outcome> {
     let block_types = bts
         .get(..count)
         .ok_or_else(|| data_failure(None, "weapons terrain BTS"))?;
-    let cells = level_words
-        .as_chunks::<2>()
-        .0
+    let (chunks, _) = level_words.as_chunks::<2>();
+    let cells = chunks
         .iter()
         .zip(block_types)
         .map(|(bytes, block_type)| {

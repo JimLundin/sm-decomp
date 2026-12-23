@@ -145,9 +145,8 @@ impl Expectations {
         if explore_hex.len() != 512 {
             return Err(data_failure(Some(cut), "early Map explored extent"));
         }
-        let explored = explore_hex
-            .as_chunks::<2>()
-            .0
+        let (chunks, _) = explore_hex.as_chunks::<2>();
+        let explored = chunks
             .iter()
             .map(|digits| {
                 let hex = core::str::from_utf8(digits).ok()?;
@@ -236,9 +235,8 @@ fn map_actual(
 ) -> Result<Vec<Observation>, Outcome> {
     let grid =
         super::hud::tilemap(hud).map_err(|_| data_failure(Some(cut), "early Map tile encoding"))?;
-    let window = grid
-        .as_chunks::<64>()
-        .0
+    let (chunks, _) = grid.as_chunks::<64>();
+    let window = chunks
         .iter()
         .flat_map(|row| row.iter().skip(52).take(10).copied())
         .collect();

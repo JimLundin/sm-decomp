@@ -98,10 +98,8 @@ pub(crate) fn parts(fields: Vec<Observation>) -> Vec<Observation> {
             parts.push(field);
             continue;
         }
-        let (window, bar): (Vec<_>, Vec<_>) = field
-            .bytes
-            .as_chunks::<2>()
-            .0
+        let (chunks, _) = field.bytes.as_chunks::<2>();
+        let (window, bar): (Vec<_>, Vec<_>) = chunks
             .iter()
             .enumerate()
             .partition(|(cell, _)| MAP_WINDOW.contains(&(cell % HUD_COLUMNS)));

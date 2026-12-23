@@ -97,7 +97,7 @@ fn write_arrival_sheet(source: &mut [u8], first: TileRef, sheet: &TileSheet) -> 
     }
     let start = usize::from(first.0).checked_mul(TILE_BYTES)?;
     let end = start.checked_add(sheet.as_slice().len().checked_mul(TILE_BYTES)?)?;
-    let words = source.get_mut(start..end)?.as_chunks_mut::<WORD_BYTES>().0;
+    let (words, _) = source.get_mut(start..end)?.as_chunks_mut::<WORD_BYTES>();
     for (word, encoded) in words.iter_mut().zip(planar_words(sheet)) {
         *word = encoded.to_le_bytes();
     }

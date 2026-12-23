@@ -110,7 +110,8 @@ impl SaveRam {
             .chain(self.unused.0)
             .chain(self.mirror.words());
         let mut bytes = [0; SAVE_RAM_BYTES];
-        for (pair, word) in bytes.as_chunks_mut::<2>().0.iter_mut().zip(words) {
+        let (pairs, _) = bytes.as_chunks_mut::<2>();
+        for (pair, word) in pairs.iter_mut().zip(words) {
             *pair = word.to_le_bytes();
         }
         bytes

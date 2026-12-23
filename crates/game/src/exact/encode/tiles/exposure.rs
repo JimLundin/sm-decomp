@@ -135,11 +135,9 @@ impl Upload<'_> {
         };
         *self.wrapped = wrapped;
         let [first, second] = &mut self.halves;
-        let cells = first
-            .as_chunks_mut::<2>()
-            .0
-            .iter_mut()
-            .zip(second.as_chunks_mut::<2>().0);
+        let (first_cells, _) = first.as_chunks_mut::<2>();
+        let (second_cells, _) = second.as_chunks_mut::<2>();
+        let cells = first_cells.iter_mut().zip(second_cells);
         for (look, (left_cell, right_cell)) in looks.into_iter().zip(cells) {
             let [tl, tr, bl, br] = look.cells();
             [*left_cell, *right_cell] = match self.line {

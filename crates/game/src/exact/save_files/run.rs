@@ -653,7 +653,8 @@ impl Format {
         {
             *out = value;
         }
-        for (out, &pair) in words.iter_mut().zip(bytes.as_chunks::<2>().0) {
+        let (pairs, _) = bytes.as_chunks::<2>();
+        for (out, &pair) in words.iter_mut().zip(pairs) {
             *out = u16::from_le_bytes(pair);
         }
         payload
@@ -662,13 +663,8 @@ impl Format {
 
 #[must_use]
 pub fn profile_from_bytes(bytes: &[u8; PROFILE * 2]) -> PlayerProfile {
-    let words: Vec<_> = bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .copied()
-        .map(u16::from_le_bytes)
-        .collect();
+    let (pairs, _) = bytes.as_chunks::<2>();
+    let words: Vec<_> = pairs.iter().copied().map(u16::from_le_bytes).collect();
     decode_profile(&words)
 }
 
@@ -681,7 +677,8 @@ pub fn profile_bytes(profile: &PlayerProfile) -> Result<[u8; PROFILE * 2], Unenc
     let mut words = [0; PROFILE];
     encode_profile(profile, &mut words)?;
     let mut bytes = [0; PROFILE * 2];
-    for (out, word) in bytes.as_chunks_mut::<2>().0.iter_mut().zip(words) {
+    let (pairs, _) = bytes.as_chunks_mut::<2>();
+    for (out, word) in pairs.iter_mut().zip(words) {
         *out = word.to_le_bytes();
     }
     Ok(bytes)

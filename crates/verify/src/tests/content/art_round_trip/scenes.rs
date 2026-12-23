@@ -192,9 +192,8 @@ fn descriptors(
         pointer.wrapping_add(2),
         usize::from(count).saturating_mul(5),
     );
-    let expected: Vec<_> = source
-        .as_chunks::<5>()
-        .0
+    let (chunks, _) = source.as_chunks::<5>();
+    let expected: Vec<_> = chunks
         .iter()
         .flat_map(|&[x, x_size, y, tile, attributes]| {
             [x, y, tile, attributes, (x_size & 1) | ((x_size >> 6) & 2)]

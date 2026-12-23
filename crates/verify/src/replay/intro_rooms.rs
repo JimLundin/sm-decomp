@@ -15,7 +15,7 @@ use data::assets::samus::map;
 use data::level::{Block, cell};
 use data::pose::PoseId;
 use game::production::{
-    Production, Rules, SceneContent, Selection as Systems, System,
+    Production, Rules, SceneContent, System,
     played::{front_end::Actors, intro_rooms as rooms},
 };
 
@@ -101,7 +101,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let seeded = rooms::Scoped::seed(actor, backed_grid(previous)?, clock);
     let production = Production::admit_world(
         seeded,
-        Systems::from_fn(|system| system == System::Scene),
+        types::set_of([System::Scene]),
         production_content,
         Rules::default(),
     )
@@ -237,9 +237,8 @@ fn recorded_grid(wram: &[u8]) -> Result<(GridSize, impl Iterator<Item = (u16, u8
         .ok()
         .and_then(|marks| marks.get(..BACKED_CELLS))
         .ok_or_else(|| data_failure(None, "cell mark mirror"))?;
-    let cells = words
-        .as_chunks::<2>()
-        .0
+    let (chunks, _) = words.as_chunks::<2>();
+    let cells = chunks
         .iter()
         .zip(marks)
         .map(|(&word, &mark)| (u16::from_le_bytes(word), mark));

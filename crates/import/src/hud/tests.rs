@@ -8,7 +8,8 @@ fn blank_image() -> Vec<u8> {
 
 fn put(image: &mut [u8], address: RomAddress, words: &[u16]) {
     let offset = Lorom::new(image).file_offset(address).unwrap();
-    for (bytes, word) in image[offset..].as_chunks_mut::<2>().0.iter_mut().zip(words) {
+    let (chunks, _) = image[offset..].as_chunks_mut::<2>();
+    for (bytes, word) in chunks.iter_mut().zip(words) {
         *bytes = word.to_le_bytes();
     }
 }

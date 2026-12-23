@@ -416,11 +416,10 @@ pub(crate) fn picture(oam: Option<&(DiscoveryOrder, Vec<u8>)>) -> Result<Observa
 }
 
 fn native_oam(r: &FrameRecord) -> Option<(DiscoveryOrder, Vec<u8>)> {
-    let low = crate::source::OAM_LOW_TABLE
+    let (low, _) = crate::source::OAM_LOW_TABLE
         .read(&r.wram)
         .ok()?
-        .as_chunks::<4>()
-        .0;
+        .as_chunks::<4>();
     visible(
         low.iter().copied(),
         crate::source::OAM_HIGH_TABLE.read(&r.wram).ok()?,

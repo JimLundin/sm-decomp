@@ -187,13 +187,8 @@ fn native_art(strips: NativeStrips, rom: Lorom<'_>) -> Result<StripArt, Outcome>
         let bytes = rom
             .read(address, usize::from(strip.words) * 2)
             .map_err(|_| bad())?;
-        let words: Vec<_> = bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .copied()
-            .map(u16::from_le_bytes)
-            .collect();
+        let (chunks, _) = bytes.as_chunks::<2>();
+        let words: Vec<_> = chunks.iter().copied().map(u16::from_le_bytes).collect();
         let (tiles, rest) = words.as_chunks::<TILE_WORDS>();
         if !rest.is_empty() {
             return Err(bad());

@@ -25,7 +25,8 @@ fn restored_ribs_queue_publishes_two_complete_strips() {
     );
     for (span, low_planes) in strips.into_iter().zip([0x00ff, 0xff00]) {
         let mut words = [0; 32];
-        for tile in words.as_chunks_mut::<16>().0 {
+        let (chunks, _) = words.as_chunks_mut::<16>();
+        for tile in chunks {
             tile[..8].fill(low_planes);
         }
         assert_eq!(&restored.memory.vram.as_slice()[span], &words);

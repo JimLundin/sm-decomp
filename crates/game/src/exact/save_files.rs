@@ -69,12 +69,11 @@ impl SaveFormat for Format {
         });
         let mut retained = RetainedBytes::zeroed();
         let mut mark = [0; MARK_BYTES];
-        for (dst, word) in retained
-            .as_mut_slice()
-            .as_chunks_mut::<2>()
-            .0
+        let (retained_pairs, _) = retained.as_mut_slice().as_chunks_mut::<2>();
+        let (mark_pairs, _) = mark.as_chunks_mut::<2>();
+        for (dst, word) in retained_pairs
             .iter_mut()
-            .chain(mark.as_chunks_mut::<2>().0)
+            .chain(mark_pairs)
             .zip(ram.unused.0)
         {
             *dst = word.to_le_bytes();
@@ -109,14 +108,11 @@ impl SaveFormat for Format {
         let primary = slots.map(|slot| check(slot.primary));
         let mirror = slots.map(|slot| check(slot.mirror));
         let mut unused = Unused::default();
-        let words = cartridge
-            .retained
-            .bytes
-            .as_slice()
-            .as_chunks::<2>()
-            .0
+        let (retained_pairs, _) = cartridge.retained.bytes.as_slice().as_chunks::<2>();
+        let (mark_pairs, _) = cartridge.mark.0.as_chunks::<2>();
+        let words = retained_pairs
             .iter()
-            .chain(cartridge.mark.0.as_chunks::<2>().0)
+            .chain(mark_pairs)
             .map(|bytes| u16::from_le_bytes(*bytes))
             .chain([
                 cartridge.selection.slot_word,
@@ -169,7 +165,7 @@ const IMAGE_WORDS: u16 = {
 impl BootProgress {
     #[must_use]
     pub fn image(self, mut initial: BatteryImage) -> BatteryImage {
-        let words = initial.as_mut_slice().as_chunks_mut::<2>().0;
+        let (words, _) = initial.as_mut_slice().as_chunks_mut::<2>();
         match self {
             Self::Clearing(first) => words
                 .get_mut(usize::from(first)..)

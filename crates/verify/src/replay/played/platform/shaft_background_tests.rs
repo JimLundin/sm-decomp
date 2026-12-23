@@ -82,13 +82,8 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         }
         if cut == 227 {
             let prepared = source::BG_TILEMAP_BUFFER.read(&current.wram).unwrap();
-            let words: Vec<_> = prepared
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .copied()
-                .map(u16::from_le_bytes)
-                .collect();
+            let (chunks, _) = prepared.as_chunks::<2>();
+            let words: Vec<_> = chunks.iter().copied().map(u16::from_le_bytes).collect();
             let split = words.iter().position(|&word| word == 0x0338).unwrap();
             assert_eq!(split, 477);
             assert!(words.iter().take(split).all(|&word| word == 0x184e));
@@ -105,12 +100,8 @@ fn exact_background_layout(
 ) {
     if cut >= trace.effects_from && !trace.interrupted_shadow.contains(&cut) {
         let shadow = source::BG_TILEMAP_BUFFER.read(&record.wram).unwrap();
-        let words = shadow
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .copied()
-            .map(u16::from_le_bytes);
+        let (chunks, _) = shadow.as_chunks::<2>();
+        let words = chunks.iter().copied().map(u16::from_le_bytes);
         let value = state.shadow_word().unwrap();
         assert!(
             words.into_iter().all(|word| word == value),

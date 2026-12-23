@@ -5,7 +5,8 @@ use data::room::Area;
 use types::NamedStart;
 
 fn put(image: &mut [u8], at: usize, words: &[u16]) {
-    for (slot, word) in image[at..].as_chunks_mut::<2>().0.iter_mut().zip(words) {
+    let (chunks, _) = image[at..].as_chunks_mut::<2>();
+    for (slot, word) in chunks.iter_mut().zip(words) {
         slot.copy_from_slice(&word.to_le_bytes());
     }
 }

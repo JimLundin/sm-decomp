@@ -96,7 +96,8 @@ fn picture(field: &str, bytes: &[u8], looks: &[SpriteAttributes; 4]) -> Option<O
     }
     let words = looks.map(SpriteAttributes::word);
     let mut pieces = Vec::new();
-    for (slot, &entry) in low.as_chunks::<4>().0.iter().enumerate() {
+    let (chunks, _) = low.as_chunks::<4>();
+    for (slot, &entry) in chunks.iter().enumerate() {
         let [_, y, tile, attributes] = entry;
         if y != HIDDEN_Y && words.contains(&u16::from_le_bytes([tile, attributes])) {
             pieces.push(u8::try_from(slot).ok()?);
