@@ -194,28 +194,29 @@ impl PictureEdit {
     fn check(&self) {
         let mut roar = ridley_fixture::rows(PictureProgramKind::Roar);
         let mut takeoff = ridley_fixture::rows(PictureProgramKind::Takeoff);
-        let rows = match self.program {
+        let program = match self.program {
             PictureProgramKind::Roar => &mut roar,
             PictureProgramKind::Takeoff => &mut takeoff,
         };
+        let Program(rows) = program;
         if let Some(remove) = self.remove {
-            let index = remove.signal_index(rows);
-            let _ = rows.0.remove(index.0);
+            let StepIndex(index) = remove.signal_index(rows);
+            let _ = rows.remove(index);
         }
         if let Some(add) = self.add {
-            let before = step_index(self.program, self.before.unwrap(), rows);
+            let StepIndex(before) = step_index(self.program, self.before.unwrap(), rows);
             let signal = match add {
                 PictureEvent::Cue => PictureSignal::Roar,
                 PictureEvent::Hop => PictureSignal::Hop(Pair { x: 2, y: -3 }),
                 PictureEvent::Lift => PictureSignal::Lift(-320),
             };
-            rows.0.insert(before.0, Step::Signal(signal));
+            rows.insert(before, Step::Signal(signal));
         }
         if let Some(from) = self.move_hop_from {
-            self.move_hop(rows, from);
+            self.move_hop(program, from);
         }
         if let Some(row) = self.row {
-            self.change_presence(rows, row);
+            self.change_presence(program.steps_mut(), row);
         }
         assert_eq!(
             RidleyPictures::new(roar, takeoff).is_some(),
@@ -226,7 +227,7 @@ impl PictureEdit {
 
     fn move_hop(&self, rows: &mut Program<PictureFamily>, from: RowName) {
         let entrance = |program: &Program<PictureFamily>, row| {
-            let show = step_index(self.program, row, program);
+            let show = step_index(self.program, row, program.steps());
             let index = show.0.checked_sub(1).unwrap();
             assert!(matches!(
                 program.0[index],
@@ -240,9 +241,9 @@ impl PictureEdit {
         rows.0.insert(to, hop);
     }
 
-    fn change_presence(&self, rows: &mut Program<PictureFamily>, row: RowName) {
-        let index = step_index(self.program, row, rows);
-        let Step::Show { shows, .. } = &mut rows.steps_mut()[index.0] else {
+    fn change_presence(&self, rows: &mut [Step<PictureFamily>], row: RowName) {
+        let StepIndex(index) = step_index(self.program, row, rows);
+        let Step::Show { shows, .. } = &mut rows[index] else {
             panic!("the edit names a held show");
         };
         shows.roaring = self.presence.unwrap();
@@ -250,7 +251,7 @@ impl PictureEdit {
 }
 
 impl PictureEvent {
-    fn signal_index(self, rows: &Program<PictureFamily>) -> StepIndex {
+    fn signal_index(self, rows: &[Step<PictureFamily>]) -> StepIndex {
         step_matching(rows, |step| {
             matches!(
                 (self, step),
@@ -267,8 +268,8 @@ fn roar_cue_must_enter_opening() {
     let kind = PictureProgramKind::Roar;
     let mut roar = ridley_fixture::rows(kind);
     let takeoff = ridley_fixture::rows(PictureProgramKind::Takeoff);
-    let opening = step_index(kind, RowName::Opening, &roar);
-    let Step::Show { shows, hold } = &mut roar.steps_mut()[opening.0] else {
+    let StepIndex(opening) = step_index(kind, RowName::Opening, roar.steps());
+    let Step::Show { shows, hold } = &mut roar.steps_mut()[opening] else {
         panic!("Opening names a timed show");
     };
     shows.look = RidleyLook::Wide;
@@ -278,14 +279,16 @@ fn roar_cue_must_enter_opening() {
     let Step::Show {
         shows: opening_shows,
         ..
-    } = &mut roar.steps_mut()[opening.0]
+    } = &mut roar.steps_mut()[opening]
     else {
         panic!("Opening names a show");
     };
     opening_shows.roaring = RoarPresence::Quiet;
-    let cue = roar.0.remove(PictureEvent::Cue.signal_index(&roar).0);
-    let wide = step_index(kind, RowName::Wide, &roar);
-    roar.0.insert(wide.0, cue);
+    let Program(rows) = &mut roar;
+    let StepIndex(cue_at) = PictureEvent::Cue.signal_index(rows);
+    let cue = rows.remove(cue_at);
+    let StepIndex(wide) = step_index(kind, RowName::Wide, rows);
+    rows.insert(wide, cue);
 
     assert!(RidleyPictures::new(roar, takeoff).is_none());
 }
@@ -342,9 +345,9 @@ pub(super) fn phase(name: RidleyPhaseName, wait: Option<u8>) -> RidleyPhase {
     phase
 }
 
-fn step_index(kind: PictureProgramKind, row: RowName, rows: &Program<PictureFamily>) -> StepIndex {
+fn step_index(kind: PictureProgramKind, row: RowName, rows: &[Step<PictureFamily>]) -> StepIndex {
     let ordinal = match (kind, row) {
-        (_, RowName::BeyondEnd) => return StepIndex(rows.steps().len()),
+        (_, RowName::BeyondEnd) => return StepIndex(rows.len()),
         (PictureProgramKind::Roar, RowName::Cue) => {
             return step_matching(rows, |step| {
                 matches!(step, Step::Signal(PictureSignal::Roar))
@@ -368,8 +371,7 @@ fn step_index(kind: PictureProgramKind, row: RowName, rows: &Program<PictureFami
         _ => panic!("{row:?} is not in {kind:?}"),
     };
     StepIndex(
-        rows.steps()
-            .iter()
+        rows.iter()
             .enumerate()
             .filter(|(_, step)| matches!(step, Step::Show { .. }))
             .nth(ordinal)
@@ -379,16 +381,16 @@ fn step_index(kind: PictureProgramKind, row: RowName, rows: &Program<PictureFami
 }
 
 fn step_matching(
-    rows: &Program<PictureFamily>,
+    rows: &[Step<PictureFamily>],
     predicate: impl FnMut(&Step<PictureFamily>) -> bool,
 ) -> StepIndex {
-    StepIndex(rows.steps().iter().position(predicate).unwrap())
+    StepIndex(rows.iter().position(predicate).unwrap())
 }
 
 impl ShowRow {
     pub(crate) fn picture(&self, content: &RidleyContent) -> RidleyPicture {
         let rows = content.picture_program(self.program).rows();
-        let index = step_index(self.program, self.row, rows);
+        let index = step_index(self.program, self.row, rows.steps());
         let progress = match self.hold {
             Some(hold) => PictureProgress::Timed(Cursor {
                 at: At::On(index),
@@ -417,7 +419,7 @@ fn settled_at(rows: &Program<PictureFamily>, index: StepIndex) -> PictureProgres
 
 impl AuthoredRow {
     fn edit(&self, rows: &mut Program<PictureFamily>) {
-        let StepIndex(index) = step_index(self.program, self.row, rows);
+        let StepIndex(index) = step_index(self.program, self.row, rows.steps());
         let Step::Show { shows, hold } = &mut rows.steps_mut()[index] else {
             panic!("an authored row names a show")
         };
@@ -692,7 +694,7 @@ impl InvalidRow {
         }
         let program = self.program.unwrap();
         let rows = content.picture_program(program).rows();
-        let index = step_index(program, self.row.unwrap(), rows);
+        let index = step_index(program, self.row.unwrap(), rows.steps());
         let progress = match self.form {
             SavedForm::Timed => match self.timed(index) {
                 Some(progress) => progress,
