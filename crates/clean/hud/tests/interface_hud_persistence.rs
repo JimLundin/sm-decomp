@@ -247,7 +247,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
     assert_ne!(control.countdown, begun(), "the countdown ran");
     let mut another_switch = control.clone();
     let next = another_switch.frame_of_play(content, &inputs).unwrap();
-    assert_switch_click_admission([&outputs.events, &next.events]);
+    assert_click_admission([&outputs.events, &next.events]);
     inputs.frame = FrameCount(0);
     inputs.controls.select = SelectButton::NotPressed;
     inputs.mini_map.room.cell = at(63, 30);
@@ -259,7 +259,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
     assert_eq!(*reloaded, control);
 }
 
-fn assert_switch_click_admission(turns: [&[HudEvent]; 2]) {
+fn assert_click_admission(turns: [&[HudEvent]; 2]) {
     let offers = turns.map(|events| {
         assert!(matches!(
             events,

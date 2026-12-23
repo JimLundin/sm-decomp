@@ -56,9 +56,9 @@ impl Alternation {
     }
 }
 
-const REFERENCE_ONE_SHOT_FLASH_FRAMES: u8 = 16;
+const FLASH_PHASE_FRAMES: u8 = 16;
 
-const REFERENCE_HER_BLINK_FRAMES: u8 = 8;
+const SAMUS_BLINK_FRAMES: u8 = 8;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rules {
@@ -72,10 +72,10 @@ impl Rules {
     pub fn reference() -> Self {
         Self {
             one_shot_flash: Alternation {
-                frames_each_way: REFERENCE_ONE_SHOT_FLASH_FRAMES,
+                frames_each_way: FLASH_PHASE_FRAMES,
             },
             her_blink: Alternation {
-                frames_each_way: REFERENCE_HER_BLINK_FRAMES,
+                frames_each_way: SAMUS_BLINK_FRAMES,
             },
             boss_screens: EnumMap::from_fn(|boss| reference_screens(boss).to_vec()),
         }

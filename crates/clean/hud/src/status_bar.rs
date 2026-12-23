@@ -21,7 +21,7 @@ use crate::tile::{
 const ENERGY_PER_TANK: u16 = 100;
 const DECIMAL: u16 = 10;
 
-const fn allows_click(context: ClickContext) -> bool {
+const fn is_click_allowed(context: ClickContext) -> bool {
     match context {
         ClickContext::Action(Action::Spinning | Action::WallJumping)
         | ClickContext::Grapple
@@ -63,7 +63,7 @@ impl HudState {
         }
         let highlight_moved = self.highlight(pictures);
         self.one_shot_flash(rules, pictures, inputs.frame);
-        if highlight_moved && allows_click(inputs.click_context) {
+        if highlight_moved && is_click_allowed(inputs.click_context) {
             Some(HudEvent::Click(EffectOffer::usual(CueId::ItemSwitchClick)))
         } else {
             None
