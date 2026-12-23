@@ -2344,6 +2344,10 @@ fn state_fields(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
     fields
 }
 
+fn debug_value<T: core::fmt::Debug + Copy>(value: T) -> String {
+    format!("{value:?}")
+}
+
 fn her_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
     let falling = if samus.vertical.speed == ZERO
         && matches!(samus.vertical.phase, Phase::Falling | Phase::GroundFalling)
@@ -2353,11 +2357,10 @@ fn her_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
         VerticalFall::Steady
     };
     let motion = MotionName::of(&samus.run, Side::of(samus.pose.facing));
-    let debug = |v: &dyn core::fmt::Debug| format!("{v:?}");
     Vec::from([
         part("position.x", e.x, samus.position.x, show),
         part("position.y", e.y, samus.position.y, show),
-        part("pose", e.pose, samus.pose, |p| debug(&p)),
+        part("pose", e.pose, samus.pose, debug_value),
         part("speed_x", e.speed_x, speed_x(samus), Signed::show),
         part("dash", e.dash, samus.run.dash, show),
         part(
@@ -2369,15 +2372,14 @@ fn her_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
         part("bounces", e.bounces, bounces(samus.vertical.bounces), |n| {
             n.to_string()
         }),
-        part("dashing", e.dashing, samus.run.dashing, |d| debug(&d)),
-        part("falling", e.falling, falling, |f| debug(&f)),
-        part("motion", e.motion, motion, |m| debug(&m)),
-        part("seated", e.seated, samus.seat, |seat| debug(&seat)),
+        part("dashing", e.dashing, samus.run.dashing, debug_value),
+        part("falling", e.falling, falling, debug_value),
+        part("motion", e.motion, motion, debug_value),
+        part("seated", e.seated, samus.seat, debug_value),
     ])
 }
 
 fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
-    let debug = |v: &dyn core::fmt::Debug| format!("{v:?}");
     let k = samus.knockback;
     Vec::from([
         part("jump_held", e.jump_held, samus.jump_held.frames.0, |n| {
@@ -2387,7 +2389,7 @@ fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
             "landed_or_ended",
             e.landed_or_ended,
             samus.jump_held.before,
-            |previous| debug(&previous),
+            debug_value,
         ),
         part(
             "knockback.time",
@@ -2399,19 +2401,19 @@ fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
             "knockback.side",
             e.knockback_side.map(SideName::model),
             k.side,
-            |s| debug(&s),
+            debug_value,
         ),
         part(
             "knockback.push",
             e.knockback_push.map(PushName::model),
             k.push,
-            |p| debug(&p),
+            debug_value,
         ),
         part(
             "getaway",
             e.getaway.map(GetawaySide::model),
             samus.getaway,
-            |g| debug(&g),
+            debug_value,
         ),
         part(
             "release_speed",
@@ -2423,20 +2425,26 @@ fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
             "choices.latest",
             e.latest_choice,
             samus.choices.latest,
-            |p| debug(&p),
+            debug_value,
         ),
         part(
             "choices.before",
             e.choice_before.map(EarlierChoice::pose),
             samus.choices.before,
-            |p| debug(&p),
+            debug_value,
         ),
     ])
 }
 
+fn cell_text([x, y]: [u16; 2]) -> String {
+    format!("[{x}, {y}]")
+}
+
+fn touch_text(touch: &TouchTable) -> String {
+    format!("{} {:?}", cell_text(touch.cell), touch.way)
+}
+
 fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
-    let cell = |[x, y]: &[u16; 2]| format!("[{x}, {y}]");
-    let touch = |t: &TouchTable| format!("{} {:?}", cell(&t.cell), t.way);
     let moved_to = outcome.position_after_moves;
     Vec::from([
         Compared::new(
@@ -2463,7 +2471,7 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
         ),
         Compared::new(
             "reached",
-            after.reached.as_ref().map(|r| listed(r, touch)),
+            after.reached.as_ref().map(|r| listed(r, touch_text)),
             listed(&outcome.reached_touches().collect::<Vec<Touch>>(), |t| {
                 show_touch(*t)
             }),
@@ -2473,7 +2481,7 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
             after
                 .inside
                 .as_ref()
-                .map(|i| listed(i, |visit| cell(&visit.cell))),
+                .map(|i| listed(i, |visit| cell_text(visit.cell))),
             listed(&outcome.inside_cells().collect::<Vec<_>>(), |c| {
                 show_cell(*c)
             }),
