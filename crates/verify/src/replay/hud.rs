@@ -362,6 +362,45 @@ pub(crate) fn room_from_words([x, y]: [u16; 2], [width, height]: [u16; 2]) -> Ro
     }
 }
 
+enum Counter {
+    Energy,
+    Missiles,
+    Supers,
+    Bombs,
+}
+
+impl Counter {
+    const ALL: [Self; 4] = [Self::Energy, Self::Missiles, Self::Supers, Self::Bombs];
+
+    const fn address(&self) -> usize {
+        match self {
+            Self::Energy => 0x0a06,
+            Self::Missiles => 0x0a08,
+            Self::Supers => 0x0a0a,
+            Self::Bombs => 0x0a0c,
+        }
+    }
+
+    fn shown(&self, state: &Shown) -> u16 {
+        match self {
+            Self::Energy => state.energy,
+            Self::Missiles => state.ammo[Ammo::Missiles],
+            Self::Supers => state.ammo[Ammo::SuperMissiles],
+            Self::Bombs => state.ammo[Ammo::PowerBombs],
+        }
+    }
+
+    fn observed(&self, value: u16) -> Observation {
+        let field = match self {
+            Self::Energy => "hud.energy",
+            Self::Missiles => "hud.missiles",
+            Self::Supers => "hud.supers",
+            Self::Bombs => "hud.bombs",
+        };
+        Observation::quantity(field, i64::from(value))
+    }
+}
+
 pub(crate) fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     let mut fields = Vec::from([
         Observation {
@@ -379,23 +418,11 @@ pub(crate) fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
                 .to_vec(),
         },
     ]);
-    let counters = [
-        ("energy", 0x0a06),
-        ("missiles", 0x0a08),
-        ("supers", 0x0a0a),
-        ("bombs", 0x0a0c),
-    ];
-    fields.extend(
-        counters
-            .into_iter()
-            .map(|(name, at)| {
-                Ok(Observation::quantity(
-                    format!("hud.{name}"),
-                    i64::from(word(wram, at)?),
-                ))
-            })
-            .collect::<Result<Vec<_>, Outcome>>()?,
-    );
+    let counters: Result<Vec<Observation>, Outcome> = Counter::ALL
+        .into_iter()
+        .map(|counter| word(wram, counter.address()).map(|value| counter.observed(value)))
+        .collect();
+    fields.extend(counters?);
     fields.extend(selection_fields(
         item(word(wram, 0x0a0e)?)?,
         item(word(wram, 0x09d2)?)?,
@@ -455,13 +482,7 @@ pub(crate) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome
             bytes: explored_bitmap(state),
         },
     ];
-    let stock = [
-        ("energy", state.shown.energy),
-        ("missiles", state.shown.ammo[Ammo::Missiles]),
-        ("supers", state.shown.ammo[Ammo::SuperMissiles]),
-        ("bombs", state.shown.ammo[Ammo::PowerBombs]),
-    ]
-    .map(|(name, value)| Observation::quantity(format!("hud.{name}"), i64::from(value)));
+    let stock = Counter::ALL.map(|counter| counter.observed(counter.shown(&state.shown)));
     let selection = selection_fields(
         state.shown.highlighted,
         state.selection.item(),
