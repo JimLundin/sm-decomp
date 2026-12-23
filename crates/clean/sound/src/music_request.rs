@@ -691,9 +691,10 @@ impl MusicRequestCheckpoint {
             return Err(MusicCheckpointError::FullWaitingBeforeService);
         }
         if matches!(self.active, Some(ActiveMusicChange::LoadingSet)) && self.set.is_none() {
-            return Err(MusicCheckpointError::LoadingWithoutCurrentSet);
+            Err(MusicCheckpointError::LoadingWithoutCurrentSet)
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 }
 

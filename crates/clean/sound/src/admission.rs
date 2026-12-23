@@ -190,9 +190,10 @@ impl Admission {
     }
     fn check_track(self, track: &TrackState, graph: &TrackContent) -> Result<(), Inadmissible> {
         if usize::from(track.timbre.0) >= self.timbres || !is_positioned(&track.position, graph) {
-            return Err(Inadmissible::SavedSong);
+            Err(Inadmissible::SavedSong)
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 
     fn admits_mix(self, mix: &SongMix) -> bool {

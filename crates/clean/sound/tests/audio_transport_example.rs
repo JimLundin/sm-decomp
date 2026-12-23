@@ -3,7 +3,16 @@ mod offer_bank;
 
 use offer_bank::{opening_bank, opening_rows};
 use sound::frame::{AudioPlayback, EffectCadence, FrameCadence, TurnCount};
-use sound::*;
+use sound::{
+    Admission, Articulation, Content, CueAllowance, CueId, CueQueue, DemoPlayback, EchoWrites,
+    EffectBank, EffectClip, EffectDisposition, EffectOccasion, EffectOffer, EffectOfferResult,
+    EffectPartContent, EffectPitch, EffectSender, EffectSpan, EffectTurns, EffectVoiceId,
+    EffectWork, ExplosionSuppression, GroupState, Inadmissible, LivePart, Loudness, MusicEvent,
+    MusicTurns, MusicalPitch, OfferCurrent, OfferPermission, PartState, PitchMotion, PitchOffset,
+    Playback, QueueOverfull, ReleaseHistory, ReleaseMemory, Request, ResidentMusicReply,
+    SenderCheckpoint, SenderProgress, SenderWork, SongMix, SongState, SoundGroup, Sounds,
+    SoundsWaiting, State, TimbreId, TrackContent, TrackPosition, TrackState,
+};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::num::NonZeroU8;
 
@@ -244,10 +253,11 @@ fn restore_refuses_an_overfull_queue() {
     assert_eq!(audio, restored);
 }
 
-fn restore_pitch<T>(original: &T) -> T
-where
+fn restore_pitch<
     T: serde::Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug,
-{
+>(
+    original: &T,
+) -> T {
     let saved = save(original);
     let restored: T = restore(&saved);
     assert_eq!(&restored, original);
