@@ -75,23 +75,45 @@ fn checkpoint_refuses_unknown_projectile_identifiers() {
     }
 }
 
+fn checkpoint_shot_slot(slot: beam::ShotSlot) -> beam::ShotState {
+    use beam::ShotSlot::{Slot0, Slot1, Slot2, Slot3, Slot4};
+
+    match slot {
+        Slot0 => beam::ShotState::Flying {
+            body: shot(),
+            consumed: beam::ShotConsumption::Available,
+        },
+        Slot1 | Slot2 | Slot3 | Slot4 => beam::ShotState::Free {
+            trail: beam::WrappingTimer(0),
+            retained_fraction: Pair {
+                x: beam::PixelFraction(0),
+                y: beam::PixelFraction(0),
+            },
+        },
+    }
+}
+
+fn checkpoint_exhaust_position(index: usize) -> beam::ExhaustSlot {
+    match index {
+        0 => beam::ExhaustSlot::Puff(beam::ExhaustPuff {
+            position: Pair { x: 7, y: 8 },
+            appearance: beam::TrailAppearanceId::CinematicMissileExhaust,
+            picture: Some(beam::PictureId(0)),
+            next_frame: beam::ClipFrame::new(1, 2).unwrap(),
+            remaining_hold: beam::WrappingTimer(3),
+        }),
+        _ => beam::ExhaustSlot::Free,
+    }
+}
+
 #[test]
 fn world_checkpoint_restores_occupied_shot_and_exhaust_slots() {
-    let mut state = beam::State {
+    let state = beam::State {
+        cooldown: beam::ShotCooldown(0),
         count: beam::ShotCount(1),
-        ..beam::State::newly_created()
+        slots: enum_map::EnumMap::from_fn(checkpoint_shot_slot),
+        exhaust: core::array::from_fn(checkpoint_exhaust_position),
     };
-    state.slots[beam::ShotSlot::Slot0] = beam::ShotState::Flying {
-        body: shot(),
-        consumed: beam::ShotConsumption::Available,
-    };
-    state.exhaust[0] = beam::ExhaustSlot::Puff(beam::ExhaustPuff {
-        position: Pair { x: 7, y: 8 },
-        appearance: beam::TrailAppearanceId::CinematicMissileExhaust,
-        picture: Some(beam::PictureId(0)),
-        next_frame: beam::ClipFrame::new(1, 2).unwrap(),
-        remaining_hold: beam::WrappingTimer(3),
-    });
     let world = crate::State {
         projectiles: Some(Box::new(state)),
         ..crate::State::default()
