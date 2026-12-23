@@ -6,8 +6,7 @@ use crate::block_program::Reaction;
 use crate::cells::RoomCells;
 use serde::{Deserialize, Serialize};
 use types::room_cell::{
-    CellKind, DoorPlace, Mark, ReactionName, RoomCell, RoomMarkFlag, ShapeNumber, SlopeMark,
-    TerrainGeometry,
+    CellKind, DoorPlace, Mark, ReactionName, RoomMarkFlag, ShapeNumber, SlopeMark, TerrainGeometry,
 };
 use types::{Cell, DoorwayId, Flip, Quarter, Slope, SlopeFaces, SlopeFactor, bounded_quantity};
 
@@ -142,7 +141,7 @@ impl SlopeShapes {
                 let mark = self
                     .resolve(slope.shape, slope.flip, slope.flag)
                     .map_err(SlopeRefusal::MissingShape)?;
-                Ok((slope.at, mark))
+                Ok(PlacedSlope { at: slope.at, mark })
             })
             .collect::<Result<Vec<_>, SlopeRefusal>>()?;
         stamp_all(cells, marks);
@@ -163,16 +162,23 @@ impl SlopeShapes {
     }
 }
 
-fn stamp(cell: &mut RoomCell, mark: SlopeMark) {
-    cell.kind = CellKind::Slope;
-    cell.mark = Mark::Slope(mark);
+struct PlacedSlope {
+    at: Cell,
+    mark: SlopeMark,
 }
 
-fn stamp_all(cells: &mut RoomCells, marks: Vec<(Cell, SlopeMark)>) {
-    for (at, mark) in marks {
-        if let Some(cell) = cells.get_mut(at) {
-            stamp(cell, mark);
+impl PlacedSlope {
+    fn stamp(self, cells: &mut RoomCells) {
+        if let Some(cell) = cells.get_mut(self.at) {
+            cell.kind = CellKind::Slope;
+            cell.mark = Mark::Slope(self.mark);
         }
+    }
+}
+
+fn stamp_all(cells: &mut RoomCells, marks: Vec<PlacedSlope>) {
+    for slope in marks {
+        slope.stamp(cells);
     }
 }
 
