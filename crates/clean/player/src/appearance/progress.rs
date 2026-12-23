@@ -96,7 +96,7 @@ impl TryFrom<Cursor> for ClipProgress {
     type Error = InvalidClipProgress;
 
     fn try_from(cursor: Cursor) -> Result<Self, Self::Error> {
-        if position(cursor).0 > usize::from(u8::MAX)
+        if position(cursor) > StepIndex(usize::from(u8::MAX))
             || cursor.hold.get() > u16::from(u8::MAX)
             || cursor.counter.is_some()
             || matches!(cursor.at, At::Before(_)) && cursor.hold != ProgramFrames::ONE

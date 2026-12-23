@@ -215,7 +215,7 @@ fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
         };
         sequence = sequence.accept(signal, following)?;
         if !matches!(
-            timed.get(following.0),
+            rows.step(following),
             Some(Step::Show {
                 hold: PictureHold::Timed(_),
                 ..
