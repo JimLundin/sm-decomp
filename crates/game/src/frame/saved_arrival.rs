@@ -27,7 +27,7 @@ pub struct Started {
 impl Production {
     pub(super) fn start_saved_arrival<'a>(
         &mut self,
-        mut input: Borrowed<'a>,
+        input: Borrowed<'a>,
         cut: FirstCut<'a>,
     ) -> Result<Bus, ProductionFault> {
         let mut candidate = self.state.clone();
@@ -113,16 +113,13 @@ impl Production {
         };
         systems::validate(&candidate, self.selection, &content, &rules).map_err(|_| wrong)?;
         let identity = Identity::new(&content, &rules).map_err(|_| wrong)?;
-        input.scene = Some(SceneFrame::Played(cut.frame.into()));
-        let mut bus = systems::FrameWork::systems(&mut candidate, &content, &rules)
-            .advance(self.selection, input)?;
-        let Some(SceneOutputs::Played(room)) = bus.scene.take() else {
-            return Err(wrong);
+        let played_input = Borrowed {
+            scene: Some(SceneFrame::Played(cut.frame.into())),
+            ..input
         };
-        bus.scene = Some(SceneOutputs::SavedArrival(Box::new(Started {
-            station,
-            room,
-        })));
+        let bus = systems::FrameWork::systems(&mut candidate, &content, &rules)
+            .advance(self.selection, played_input)?
+            .for_saved_arrival(station)?;
         self.state = candidate;
         self.journey = None;
         self.context = Arc::new(Context {
@@ -131,6 +128,19 @@ impl Production {
             identity,
         });
         Ok(bus)
+    }
+}
+
+impl Bus {
+    fn for_saved_arrival(mut self, station: SavedArrivalStation) -> Result<Self, ProductionFault> {
+        let Some(SceneOutputs::Played(room)) = self.scene.take() else {
+            return Err(ProductionFault::WrongScope);
+        };
+        self.scene = Some(SceneOutputs::SavedArrival(Box::new(Started {
+            station,
+            room,
+        })));
+        Ok(self)
     }
 }
 
