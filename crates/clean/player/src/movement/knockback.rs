@@ -49,7 +49,7 @@ impl Knockback {
         self.push.is_none() && self.time_left != PushFrames::NONE
     }
 
-    pub(crate) fn ends(self) -> bool {
+    pub(crate) fn is_push_expired(self) -> bool {
         self.push.is_some() && self.time_left == PushFrames::NONE
     }
 

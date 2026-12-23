@@ -269,7 +269,7 @@ impl Samus {
         selection: Selection,
         frame: &MovementFrame,
     ) -> HitSelection {
-        if start.knockback.ends() {
+        if start.knockback.is_push_expired() {
             return HitSelection {
                 selection: Selection::only(start.pose),
                 push_started: PushStart::NoPush,
@@ -303,7 +303,7 @@ impl Samus {
         if push_started == PushStart::Started {
             self.vertical.recoil(rules);
         }
-        if start.knockback.ends() {
+        if start.knockback.is_push_expired() {
             self.knockback.push = None;
             self.vertical.handed_back();
         }
