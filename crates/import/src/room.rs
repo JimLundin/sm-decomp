@@ -309,11 +309,7 @@ fn read_room(rom: Lorom<'_>, key: RoomKey) -> Result<Room, Refused> {
         return Err(Refused::new("states", Why::Range));
     }
     let default = state(rom, reader.at, size).map_err(|error| error.in_record("default state"))?;
-    let states = conditional
-        .iter()
-        .map(|entry| &entry.state)
-        .chain(core::iter::once(&default));
-    let door_entries = door_list(rom, doors, states)?;
+    let door_entries = door_list(rom, doors, &conditional, &default)?;
     Ok(Room {
         key,
         index,
@@ -328,12 +324,16 @@ fn read_room(rom: Lorom<'_>, key: RoomKey) -> Result<Room, Refused> {
     })
 }
 
-fn door_list<'a>(
+fn door_list(
     rom: Lorom<'_>,
     at: RomAddress,
-    states: impl Iterator<Item = &'a RoomState>,
+    conditional: &[ConditionalState],
+    default: &RoomState,
 ) -> Result<DoorList, Refused> {
-    let named = states
+    let named = conditional
+        .iter()
+        .map(|entry| &entry.state)
+        .chain(core::iter::once(default))
         .flat_map(|state| &state.layers.layer1)
         .filter_map(|block| {
             if let BlockKind::Door(index) = block.kind {
