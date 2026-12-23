@@ -27,6 +27,51 @@ struct Clip {
     rest: Vec<Frame>,
 }
 
+struct ShellHatch {
+    clip: Clip,
+    release_at: u16,
+}
+
+struct Fragment {
+    anchor: RoomPoint,
+    flight: Flight,
+}
+
+struct DropSource {
+    drift: u16,
+    track_start: u16,
+    steps: u16,
+}
+
+const DROP_TRACKS: [DropSource; 4] = [
+    DropSource {
+        drift: 0xab35,
+        track_start: 0xac41,
+        steps: 69,
+    },
+    DropSource {
+        drift: 0xab39,
+        track_start: 0xab49,
+        steps: 62,
+    },
+    DropSource {
+        drift: 0xab3d,
+        track_start: 0xac41,
+        steps: 69,
+    },
+    DropSource {
+        drift: 0xab41,
+        track_start: 0xab49,
+        steps: 62,
+    },
+];
+
+struct AdmittedFlight {
+    sprite: SpriteRef,
+    drift: Offset,
+    track: Track,
+}
+
 struct Flight {
     picture: DrawingRef,
     drift: Offset,
@@ -46,14 +91,14 @@ impl Flight {
         }
     }
 
-    fn checked(
-        self,
-        palette: PaletteRef,
-        read: Reader<'_>,
-    ) -> Result<(SpriteRef, Offset, Track), Refused> {
+    fn checked(self, palette: PaletteRef, read: Reader<'_>) -> Result<AdmittedFlight, Refused> {
         let track = Track::new(self.path)
             .ok_or_else(|| read.record("discovery motion").refused(Why::Range))?;
-        Ok((sprite(self.picture, palette), self.drift, track))
+        Ok(AdmittedFlight {
+            sprite: sprite(self.picture, palette),
+            drift: self.drift,
+            track,
+        })
     }
 }
 
@@ -116,7 +161,7 @@ impl<'a> SceneReader<'a> {
         Ok(clip)
     }
 
-    fn hatch(&mut self) -> Result<(Clip, u16), Refused> {
+    fn hatch(&mut self) -> Result<ShellHatch, Refused> {
         let first = self.frame(0xcb3b)?;
         if self.value(0xcb3f)? != 0x94d6
             || self.value(0xcb53)? != 0x94c3
@@ -151,7 +196,10 @@ impl<'a> SceneReader<'a> {
                 .record("discovery release outside hatch")
                 .refused(Why::Range))
         } else {
-            Ok((hatch, release))
+            Ok(ShellHatch {
+                clip: hatch,
+                release_at: release,
+            })
         }
     }
 
@@ -159,7 +207,7 @@ impl<'a> SceneReader<'a> {
         addresses.step_by(4).map(|at| self.frame(at)).collect()
     }
 
-    fn fragments(&mut self) -> Result<Vec<(RoomPoint, Flight)>, Refused> {
+    fn fragments(&mut self) -> Result<Vec<Fragment>, Refused> {
         let scatter_origin = self.point(0xa966, 0xa970)?;
         let mut fragments = Vec::new();
         for i in 0..6_u16 {
@@ -178,26 +226,27 @@ impl<'a> SceneReader<'a> {
                 path: self.path(0xaa02, 38)?,
             };
             check_flight(self.read, anchor, &flight)?;
-            fragments.push((anchor, flight));
+            fragments.push(Fragment { anchor, flight });
         }
         Ok(fragments)
     }
 
     fn droplets(&mut self, home: RoomPoint) -> Result<Vec<Flight>, Refused> {
-        let mut drops = Vec::new();
-        for (i, (at, steps)) in
-            (0..4_u16).zip([(0xac41, 69), (0xab49, 62), (0xac41, 69), (0xab49, 62)])
-        {
-            let flight = Flight {
-                picture: self.picture(0xcd6b)?,
-                drift: self.offset(0xab35_u16.wrapping_add(i.wrapping_mul(4)))?,
-                path: self.path(at, steps)?,
-            };
-            flight.check_descent(self.read)?;
-            check_flight(self.read, home, &flight)?;
-            drops.push(flight);
-        }
-        Ok(drops)
+        DROP_TRACKS
+            .iter()
+            .map(|source| self.droplet(home, source))
+            .collect()
+    }
+
+    fn droplet(&mut self, home: RoomPoint, source: &DropSource) -> Result<Flight, Refused> {
+        let flight = Flight {
+            picture: self.picture(0xcd6b)?,
+            drift: self.offset(source.drift)?,
+            path: self.path(source.track_start, source.steps)?,
+        };
+        flight.check_descent(self.read)?;
+        check_flight(self.read, home, &flight)?;
+        Ok(flight)
     }
 
     fn offset(&self, at: u16) -> Result<Offset, Refused> {
@@ -212,6 +261,15 @@ impl<'a> SceneReader<'a> {
         (0..steps)
             .map(|i| self.offset(at.wrapping_add(i.wrapping_mul(4))))
             .collect()
+    }
+
+    fn palette(&self) -> Result<PaletteRef, Refused> {
+        let palette = self.value(0xa976)? >> 9;
+        if palette > 7 {
+            Err(self.read.record("discovery palette").refused(Why::Range))
+        } else {
+            Ok(PaletteRef(palette))
+        }
     }
 
     fn point(&self, x: u16, y: u16) -> Result<RoomPoint, Refused> {
@@ -272,57 +330,45 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
             .record("discovery egg and baby home")
             .refused(Why::Layout));
     }
-    let (hatch, release_at) = scene_reader.hatch()?;
+    let hatch = scene_reader.hatch()?;
     let closed = scene_reader.picture(0xcb35)?;
     let spent = scene_reader.picture(0xcb99)?;
     let pulse = scene_reader.clip(0xcc2b, 4)?;
     let splash = scene_reader.clip(0xcd71, 4)?;
     let fragments = scene_reader.fragments()?;
     let drops = scene_reader.droplets(home)?;
-    let palette = u8::try_from(scene_reader.value(0xa976)? >> 9).map_err(|_| {
-        scene_reader
-            .read
-            .record("discovery palette")
-            .refused(Why::Range)
-    })?;
-    if palette > 7 {
-        return Err(scene_reader
-            .read
-            .record("discovery palette")
-            .refused(Why::Range));
-    }
+    let palette_ref = scene_reader.palette()?;
     let [hatch_sound, cry_sound] = crate::audio::discovery_offers(rom)?;
-    let palette_ref = PaletteRef(u16::from(palette));
     let content = DiscoveryScene {
         home,
         shell: ShellPictures {
             closed: sprite(closed, palette_ref),
-            hatch: hatch.program(palette_ref, Step::End),
+            hatch: hatch.clip.program(palette_ref, Step::End),
             spent: sprite(spent, palette_ref),
-            scatter_at: release_at,
-            release_at,
+            scatter_at: hatch.release_at,
+            release_at: hatch.release_at,
         },
         baby: pulse.program(palette_ref, Step::Goto(StepIndex(0))),
         fragments: fragments
             .into_iter()
-            .map(|(anchor, flight)| {
-                let (sprite, drift, track) = flight.checked(palette_ref, scene_reader.read)?;
+            .map(|Fragment { anchor, flight }| {
+                let admitted = flight.checked(palette_ref, scene_reader.read)?;
                 Ok(FragmentContent {
                     anchor,
-                    sprite,
-                    drift,
-                    track,
+                    sprite: admitted.sprite,
+                    drift: admitted.drift,
+                    track: admitted.track,
                 })
             })
             .collect::<Result<Vec<FragmentContent>, Refused>>()?,
         droplets: drops
             .into_iter()
             .map(|flight| {
-                let (sprite, drift, track) = flight.checked(palette_ref, scene_reader.read)?;
+                let admitted = flight.checked(palette_ref, scene_reader.read)?;
                 Ok(DropletContent {
-                    sprite,
-                    drift,
-                    track,
+                    sprite: admitted.sprite,
+                    drift: admitted.drift,
+                    track: admitted.track,
                 })
             })
             .collect::<Result<Vec<DropletContent>, Refused>>()?,
