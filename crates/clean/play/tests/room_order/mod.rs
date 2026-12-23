@@ -234,7 +234,13 @@ impl AppearanceContent for Clips {
     }
 }
 
-fn motion(row: &RoomOrderVector, energy: WholeEnergy) -> (State, Floor, PlayerFrame) {
+struct PlayerFixture {
+    state: State,
+    floor: Floor,
+    inputs: PlayerFrame,
+}
+
+fn motion(row: &RoomOrderVector, energy: WholeEnergy) -> PlayerFixture {
     let (mut state, held, pressed) = if row.drew_end_of_spin == super::PlayerPicture::EndOfSpin {
         (
             falling_spinner(energy),
@@ -287,7 +293,11 @@ fn motion(row: &RoomOrderVector, energy: WholeEnergy) -> (State, Floor, PlayerFr
         hit: None,
         energy,
     };
-    (state, floor, inputs)
+    PlayerFixture {
+        state,
+        floor,
+        inputs,
+    }
 }
 
 fn hud_events(select: SelectButton, energy: WholeEnergy) -> Vec<hud::HudEvent> {
@@ -395,13 +405,19 @@ fn ordinary(
         99
     })
     .unwrap();
-    let (state, floor, inputs) = motion(row, energy);
+    let PlayerFixture {
+        state,
+        floor,
+        inputs,
+    } = motion(row, energy);
     let clips = Clips::new(row.boost.as_ref());
-    let mut appearance_rules = AppearanceRules::VANILLA;
-    if let Some(boost) = &row.boost {
-        appearance_rules.laps_per_stage =
-            EnumMap::from_array(boost.laps.map(|value| Laps::new(value).unwrap()));
-    }
+    let appearance_rules = match &row.boost {
+        Some(boost) => AppearanceRules {
+            laps_per_stage: EnumMap::from_array(boost.laps.map(|value| Laps::new(value).unwrap())),
+            ..AppearanceRules::VANILLA
+        },
+        None => AppearanceRules::VANILLA,
+    };
     let player = Motion {
         state: &state,
         floor: &floor,

@@ -383,7 +383,12 @@ fn consumes(index: u8) -> Option<ShotSlot> {
 
 type ShotResult = Result<ShotWorkReport<ContactReceipt, Drawing>, Refused>;
 
-fn run_shot(contacts: &[u8], draw: Option<()>, refusal: Option<Refused>) -> (Owner, ShotResult) {
+struct ShotRun {
+    owner: Owner,
+    result: ShotResult,
+}
+
+fn run_shot(contacts: &[u8], draw: Option<()>, refusal: Option<Refused>) -> ShotRun {
     let mut owner = Owner {
         refusal,
         visits: Vec::new(),
@@ -397,7 +402,7 @@ fn run_shot(contacts: &[u8], draw: Option<()>, refusal: Option<Refused>) -> (Own
         draw,
     };
     let result = work.run(&mut owner);
-    (owner, result)
+    ShotRun { owner, result }
 }
 
 #[test]
@@ -414,7 +419,7 @@ fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
         } else {
             None
         };
-        let (owner, result) = run_shot(&row.contacts, draw, row.refusal);
+        let ShotRun { owner, result } = run_shot(&row.contacts, draw, row.refusal);
         assert_eq!(owner.visits, row.visits, "{id}: visits");
         assert_eq!(result.as_ref().err().copied(), row.refusal, "{id}: refusal");
         let Ok(report) = result else { continue };
@@ -441,7 +446,7 @@ fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
 
 #[test]
 fn a_refused_draw_reaches_the_caller_after_the_contacts() {
-    let (owner, result) = run_shot(&[1, 0], Some(()), Some(Refused::Draw));
+    let ShotRun { owner, result } = run_shot(&[1, 0], Some(()), Some(Refused::Draw));
     assert_eq!(owner.visits, ["Update", "Contact1", "Contact0", "Draw"]);
     assert_eq!(owner.consumed, [ShotSlot::Slot0]);
     assert_eq!(result.err(), Some(Refused::Draw));
