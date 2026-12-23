@@ -90,7 +90,12 @@ fn standing_pack() -> Pack {
     }
 }
 
-fn installed_appearance(rom: &std::path::Path) -> (AppearanceContent, Pack) {
+struct AppearanceInstallation {
+    unmodified: AppearanceContent,
+    pack: Pack,
+}
+
+fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
     let cartridge = cartridge::open(rom).unwrap();
     let assets = cartridge::from_rom(&cartridge).unwrap();
     let dir = tempfile::tempdir().unwrap();
@@ -162,7 +167,10 @@ fn installed_appearance(rom: &std::path::Path) -> (AppearanceContent, Pack) {
             control.replacements[0].target.clone()
         )))
     );
-    (plain_content.appearance.clone(), pack)
+    AppearanceInstallation {
+        unmodified: plain_content.appearance.clone(),
+        pack,
+    }
 }
 
 fn reject_pack_edits(run: &mut Production, pack: &Pack) {
@@ -201,7 +209,10 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
     assert!(initial.animation.progress.time_left() > Frames::LAST);
     let base = content.model.get(figure).unwrap();
     let original = base.frame(step).unwrap();
-    let (loaded, pack) = installed_appearance(&sources.rom);
+    let AppearanceInstallation {
+        unmodified: loaded,
+        pack,
+    } = installed_appearance(&sources.rom);
     assert!(loaded.eq(&content.model));
     assert_eq!(figure, FIGURES.id("samus.standing.right").unwrap());
     assert_eq!(step, Step::FIRST);
