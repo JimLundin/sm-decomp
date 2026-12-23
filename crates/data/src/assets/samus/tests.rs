@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    Chest, Figure, MovementPoses, PoseArt, PoseContent, PoseContentFault, PoseId, SamusAssets,
+    SpriteSheet, TileSheet, TileStrip, TileUpload, Unkeyed, map, palettes,
+};
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite, Turn};
 use types::Facing;
 

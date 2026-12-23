@@ -45,9 +45,10 @@ impl ResidentAudio {
                 .any(|instrument| self.samples.get(usize::from(instrument.sample.0)).is_none())
             || self.samples.iter().any(unfit_sample)
         {
-            return Err(Unfit::Resources);
+            Err(Unfit::Resources)
+        } else {
+            check_aliases(&self.content, &self.aliases)
         }
-        check_aliases(&self.content, &self.aliases)
     }
 }
 

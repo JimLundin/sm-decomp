@@ -46,8 +46,9 @@ impl Art {
             || self.sprite_tiles.as_slice().len() != SCENE_SHEET_TILES
             || !self.sprite_tiles.fits_4bpp()
         {
-            return Err(super::InvalidContent::StationTiles);
+            Err(super::InvalidContent::StationTiles)
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 }

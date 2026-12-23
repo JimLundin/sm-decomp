@@ -31,9 +31,10 @@ impl Art {
         if self.zebes_tiles.as_slice().len() != super::explosion::SCENE_SHEET_TILES
             || !self.zebes_tiles.fits_4bpp()
         {
-            return Err(super::InvalidContent::ZebesTiles);
+            Err(super::InvalidContent::ZebesTiles)
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 }
 

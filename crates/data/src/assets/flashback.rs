@@ -22,8 +22,8 @@ pub fn picture(art: &[Spritemap], image: ClipImage) -> Option<&Spritemap> {
 fn require_pictures<T: Row>(
     clip: &Program<Clip<T>>,
     sheet: &[Spritemap],
-    image: fn(&T) -> Option<ClipImage>,
-    missing: fn(ClipImage) -> InvalidContent,
+    image: impl Fn(&T) -> Option<ClipImage>,
+    missing: impl FnOnce(ClipImage) -> InvalidContent,
 ) -> Result<(), InvalidContent> {
     for step in clip.steps() {
         if let Step::Show { shows, .. } = step

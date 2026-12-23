@@ -30,8 +30,9 @@ impl Graphics {
             return Err(super::InvalidContent::StandardBackground);
         }
         if self.sprites.as_slice().len() != OBJECT_TILES || !self.sprites.fits_4bpp() {
-            return Err(super::InvalidContent::StandardSprites);
+            Err(super::InvalidContent::StandardSprites)
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 }

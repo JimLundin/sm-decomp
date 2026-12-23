@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    BRINSTAR, BlockLook, BlockSource, CERES, CERES_ESCAPE, SHARED_BLOCKS, SharedElements, Tileset,
+    Tilesets,
+};
 use crate::assets::art::{Cell, PaletteRow, TileRef};
 
 fn look(source: u16, block: u16) -> BlockLook {

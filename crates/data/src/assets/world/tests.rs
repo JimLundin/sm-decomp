@@ -1,4 +1,9 @@
-use super::*;
+use super::{
+    Area, Arrival, Back, Block, BlockKind, Condition, Conditional, Door, DoorCellPlacement,
+    DoorRule, Doorway, Heading, Inconsistent, ItemLighting, MapPlace, Pair, PlacedDoor,
+    PlmPopulation, Room, RoomId, RoomMarkFlag, RoomSetup, ScreenCoordinate, Screens, Scrollers,
+    TilesetId, Version, World, doorways, rooms,
+};
 
 fn room(id: RoomId) -> Room {
     let version = || Version {

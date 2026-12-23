@@ -183,9 +183,10 @@ impl PowerBeam {
                     .is_none()
             })
         {
-            return Err(Invalid::ClipLink(id));
+            Err(Invalid::ClipLink(id))
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 }
 

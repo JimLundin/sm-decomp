@@ -159,9 +159,10 @@ impl Room {
     #[must_use]
     pub fn version(&self, place: usize) -> Option<&Version> {
         if place == self.conditional.len() {
-            return Some(&self.default);
+            Some(&self.default)
+        } else {
+            self.conditional.get(place).map(|entry| &entry.version)
         }
-        self.conditional.get(place).map(|entry| &entry.version)
     }
 
     fn enemy_tile_sources(&self) -> impl Iterator<Item = EnemyTileSource> {
