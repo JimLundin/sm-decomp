@@ -18,7 +18,6 @@ impl State {
             scenes::arrival::a_new_game_begins(brightness, colours.target.clone(), &content.start);
         Self::start_at(
             StartRoom {
-                content,
                 palettes: Palettes {
                     current: colours.current,
                     target: handed_on.goal.clone(),
@@ -28,31 +27,32 @@ impl State {
                 arrival: arrival_state,
                 start: handed_on,
                 destination: types::NamedStart::StationStart,
-                progress: &session::progress::Progress::default(),
                 play_time: arrival.play_time,
+                quake: arrival.quake,
+                staging: arrival.enemy_staging,
             },
             clock,
-            arrival.quake,
-            arrival.enemy_staging,
+            content,
+            &session::progress::Progress::default(),
         )
     }
 
     fn start_at(
-        initial: StartRoom<'_>,
+        initial: StartRoom,
         clock: &mut frame::State,
-        quake: effects::quake::State,
-        staging: Option<super::room_video::EnemyStaging>,
+        content: &super::Content,
+        progress: &session::progress::Progress,
     ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
         let StartRoom {
-            content,
             palettes,
             hud,
             energy,
             arrival,
             start,
             destination,
-            progress,
             play_time,
+            quake,
+            staging,
         } = initial;
         let rooms = &content.rooms;
         let turn = rooms::loader::LoadTurn {
@@ -121,16 +121,16 @@ impl State {
     }
 }
 
-struct StartRoom<'a> {
-    content: &'a super::Content,
+struct StartRoom {
     palettes: Palettes,
     hud: hud::HudState,
     energy: types::WholeEnergy,
     arrival: scenes::arrival::state::ArrivalState,
     start: scenes::arrival::NewGameStart,
     destination: types::NamedStart,
-    progress: &'a session::progress::Progress,
     play_time: types::PlayTime,
+    quake: effects::quake::State,
+    staging: Option<super::room_video::EnemyStaging>,
 }
 
 fn whole(place: Pair<types::Px>) -> Pair<types::Fixed> {
@@ -162,7 +162,6 @@ impl State {
     ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
         Self::start_at(
             StartRoom {
-                content,
                 palettes: Palettes {
                     current,
                     target: entry.start.goal.clone(),
@@ -172,12 +171,13 @@ impl State {
                 arrival: entry.state,
                 start: entry.start,
                 destination: entry.station.destination,
-                progress,
                 play_time: entry.run.run.profile.play_time,
+                quake: super::quake::AT_ARRIVAL,
+                staging,
             },
             clock,
-            super::quake::AT_ARRIVAL,
-            staging,
+            content,
+            progress,
         )
     }
 }
