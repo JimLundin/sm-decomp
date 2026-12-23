@@ -5,7 +5,7 @@ use data::assets::shaft::PlatformTile;
 use game::exact::save_files::Format;
 use game::production::blackout::{Owners, Platform, State};
 use game::production::played::front_end::Cartridge;
-use game::state::video::{CgramWord, Oam, Video, Vram, VramWord};
+use game::state::video::{CgramWord, Oam, Video, Vram, VramStep, VramTransfer, VramWord};
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use render::light::{Level, ScreenLight};
@@ -187,9 +187,8 @@ pub(crate) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
     })
 }
 
-fn uploads(record: &FrameRecord) -> Result<Vec<game::state::video::VramTransfer>, Outcome> {
+fn uploads(record: &FrameRecord) -> Result<Vec<VramTransfer>, Outcome> {
     use crate::source::{VRAM_WRITE_QUEUE, VRAM_WRITE_QUEUE_TAIL};
-    use game::state::video::{VramStep, VramTransfer};
     let bad = || data_failure(Some(record.index), "pending regular room transfer");
     let ram = &record.wram;
     let length = VRAM_WRITE_QUEUE_TAIL.read(ram).map_err(|_| bad())?;
@@ -199,37 +198,36 @@ fn uploads(record: &FrameRecord) -> Result<Vec<game::state::video::VramTransfer>
         .get(..usize::from(length))
         .ok_or_else(bad)?
         .as_chunks::<7>();
-    if !partial.is_empty() {
+    let [] = partial else {
         return Err(bad());
-    }
+    };
     queue
         .iter()
-        .map(|&[ll, lh, sl, sh, bank, dl, dh]| {
-            let word_count = u16::from_le_bytes([ll, lh]);
-            let offset = u16::from_le_bytes([sl, sh]);
-            let source = usize::from(bank.checked_sub(0x7e).filter(|n| *n < 2).ok_or_else(bad)?)
-                << 16
-                | usize::from(offset);
-            let raw = ram
-                .get(source..)
-                .and_then(|data| data.get(..usize::from(word_count)))
-                .ok_or_else(bad)?;
-            let (pairs, remainder) = raw.as_chunks::<2>();
-            if !remainder.is_empty() {
-                return Err(bad());
-            }
-            let destination = u16::from_le_bytes([dl, dh]);
-            Ok(VramTransfer {
-                to: VramWord(destination & 0x7fff),
-                step: if destination & 0x8000 == 0 {
-                    VramStep::Row
-                } else {
-                    VramStep::Column
-                },
-                words: pairs.iter().copied().map(u16::from_le_bytes).collect(),
-            })
-        })
+        .map(|entry| transfer(ram, *entry).ok_or_else(bad))
         .collect()
+}
+
+fn transfer(ram: &[u8], [ll, lh, sl, sh, bank, dl, dh]: [u8; 7]) -> Option<VramTransfer> {
+    let bytes = usize::from(u16::from_le_bytes([ll, lh]));
+    let in_bank = usize::from(u16::from_le_bytes([sl, sh]));
+    let source = match bank {
+        0x7e => in_bank,
+        0x7f => (1 << 16) | in_bank,
+        _ => return None,
+    };
+    let (pairs, []) = ram.get(source..)?.get(..bytes)?.as_chunks::<2>() else {
+        return None;
+    };
+    let destination = u16::from_le_bytes([dl, dh]);
+    Some(VramTransfer {
+        to: VramWord(destination & 0x7fff),
+        step: if destination & 0x8000 == 0 {
+            VramStep::Row
+        } else {
+            VramStep::Column
+        },
+        words: pairs.iter().copied().map(u16::from_le_bytes).collect(),
+    })
 }
 
 fn display(r: &FrameRecord) -> Result<Box<Video>, Outcome> {
