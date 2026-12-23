@@ -2166,23 +2166,39 @@ fn flyby_beats(row: &GetawayRow) -> FlybyBeats {
     }
 }
 
+impl GetawayRow {
+    const fn at(phase: GetawayPhaseRow) -> Self {
+        Self {
+            phase,
+            shown: None,
+            position: None,
+            turn: None,
+            baby: None,
+            wings: None,
+        }
+    }
+
+    fn with_beats(self, beats: FlybyBeats) -> Self {
+        Self {
+            baby: BABY_BEATS.iter().position(|&beat| beat == beats.baby),
+            wings: Some(beats.wings.into_usize()),
+            ..self
+        }
+    }
+}
+
 fn getaway_row(state: GetawayState) -> GetawayRow {
-    let (phase, progress, beats) = match state {
-        GetawayState::GetawayReady(beats) => (GetawayPhaseRow::GetawayReady, None, Some(beats)),
-        GetawayState::FlyingPast(progress) => (
-            GetawayPhaseRow::FlyingPast,
-            Some(progress),
-            Some(progress.beats),
-        ),
-        GetawayState::WarningReady => (GetawayPhaseRow::WarningReady, None, None),
-    };
-    GetawayRow {
-        phase,
-        shown: progress.map(|p| p.shown.get()),
-        position: progress.map(|p| [p.scroll.x, p.scroll.y]),
-        turn: progress.map(|p| p.turn.0),
-        baby: beats.and_then(|b| BABY_BEATS.iter().position(|&beat| beat == b.baby)),
-        wings: beats.map(|b| b.wings.into_usize()),
+    match state {
+        GetawayState::GetawayReady(beats) => {
+            GetawayRow::at(GetawayPhaseRow::GetawayReady).with_beats(beats)
+        }
+        GetawayState::FlyingPast(progress) => GetawayRow {
+            shown: Some(progress.shown.get()),
+            position: Some([progress.scroll.x, progress.scroll.y]),
+            turn: Some(progress.turn.0),
+            ..GetawayRow::at(GetawayPhaseRow::FlyingPast).with_beats(progress.beats)
+        },
+        GetawayState::WarningReady => GetawayRow::at(GetawayPhaseRow::WarningReady),
     }
 }
 

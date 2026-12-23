@@ -448,32 +448,37 @@ impl AuthoredRow {
 
 impl Snapshot {
     fn actor(&self, content: &RidleyContent) -> CeresRidley {
-        let mut ridley = placed();
-        ridley.phase = phase(self.phase, self.wait);
-        ridley.picture = self.show.as_ref().map(|show| show.picture(content));
-        ridley.position = point(self.position);
+        let initial = placed();
+        let phase = phase(self.phase, self.wait);
+        let picture = self.show.as_ref().map(|show| show.picture(content));
+        let position = point(self.position);
         let [x, y] = self.fraction;
-        ridley.fraction = Pair { x, y };
         let [speed_x, speed_y] = self.speed;
-        ridley.speed = Pair {
-            x: Wrapping(speed_x),
-            y: Wrapping(speed_y),
-        };
         let step = BabyFigure::Fidget(0).step(&content.baby_program).unwrap();
         let Step::Show { hold, .. } = content.baby_program.rows().steps()[step.0] else {
             panic!("the fixture starts on the first fidget show");
         };
-        ridley.baby = Baby {
-            cursor: Some(Cursor {
-                at: At::On(step),
-                hold,
-                counter: None,
-            }),
-            position: Some(point(self.baby_held)),
-        };
-        ridley
-            .restore(content)
-            .expect("an admitted starting checkpoint")
+        CeresRidley {
+            phase,
+            picture,
+            position,
+            fraction: Pair { x, y },
+            speed: Pair {
+                x: Wrapping(speed_x),
+                y: Wrapping(speed_y),
+            },
+            baby: Baby {
+                cursor: Some(Cursor {
+                    at: At::On(step),
+                    hold,
+                    counter: None,
+                }),
+                position: Some(point(self.baby_held)),
+            },
+            ..initial
+        }
+        .restore(content)
+        .expect("an admitted starting checkpoint")
     }
 
     fn check(
@@ -829,9 +834,10 @@ pub(crate) fn check_look_ownership(mut content: RidleyContent) {
     shows.look = RidleyLook::TakeOff2;
     content.pictures =
         RidleyPictures::new(ridley_fixture::rows(PictureProgramKind::Roar), rows).unwrap();
-
-    let mut ridley = placed();
-    ridley.phase = RidleyPhase::InFlight(FlightPhase::Rising);
+    let rising = CeresRidley {
+        phase: RidleyPhase::InFlight(FlightPhase::Rising),
+        ..placed()
+    };
     for (progress, authored) in [
         (
             ShowRow {
@@ -845,7 +851,10 @@ pub(crate) fn check_look_ownership(mut content: RidleyContent) {
         ),
         (PictureProgress::Settled, RidleyLook::TakeOff2),
     ] {
-        ridley.picture = Some(RidleyPicture { program, progress });
+        let ridley = CeresRidley {
+            picture: Some(RidleyPicture { program, progress }),
+            ..rising
+        };
         let restored = round_trip(ridley, &content).unwrap();
         assert_eq!(restored.look, None);
         assert_eq!(restored.look(&content), Some(authored));
@@ -862,21 +871,27 @@ pub(crate) fn check_look_ownership(mut content: RidleyContent) {
         assert!(round_trip(conflicting, &content).is_none());
     }
 
-    ridley.look = Some(RidleyLook::Wide);
-    ridley.picture = Some(RidleyPicture {
-        program,
-        progress: PictureProgress::Timed(Cursor {
-            at: At::On(StepIndex(
-                content.picture_program(program).rows().steps().len(),
-            )),
-            hold: Frames::ONE,
-            counter: None,
+    let past_end = CeresRidley {
+        look: Some(RidleyLook::Wide),
+        picture: Some(RidleyPicture {
+            program,
+            progress: PictureProgress::Timed(Cursor {
+                at: At::On(StepIndex(
+                    content.picture_program(program).rows().steps().len(),
+                )),
+                hold: Frames::ONE,
+                counter: None,
+            }),
         }),
-    });
-    assert!(round_trip(ridley, &content).is_none());
-    assert_eq!(ridley.look(&content), None);
-    assert_eq!(ridley.drawing(&content).ridley, None);
+        ..rising
+    };
+    assert!(round_trip(past_end, &content).is_none());
+    assert_eq!(past_end.look(&content), None);
+    assert_eq!(past_end.drawing(&content).ridley, None);
 
-    ridley.picture = None;
-    assert!(round_trip(ridley, &content).is_none());
+    let without_picture = CeresRidley {
+        picture: None,
+        ..past_end
+    };
+    assert!(round_trip(without_picture, &content).is_none());
 }
