@@ -1,7 +1,4 @@
-use std::{
-    collections::VecDeque,
-    path::{Path, PathBuf},
-};
+use std::{collections::VecDeque, path::PathBuf};
 
 use game::production::{
     Bus, Content, MovementInputs, Production, ProductionOutputs, Rules, System,
@@ -61,28 +58,12 @@ struct Fixture<T> {
     window: Vec<T>,
 }
 
-#[derive(Clone, Copy)]
-struct Selection<'a> {
-    row: &'a str,
-    cut: u64,
-}
-
-impl<T: serde::de::DeserializeOwned> Fixture<T> {
-    fn window(
-        path: &Path,
-        file: &FixtureFile,
-        selected: Selection<'_>,
-        at: impl Fn(&T) -> u64,
-    ) -> Result<T, Outcome> {
-        let Selection { row, cut } = selected;
-        let fixture: Self = file.read(path)?;
-        if fixture.schema != 1 || fixture.row != row {
+impl<T> Fixture<T> {
+    fn window(self, row: &str, cut: u64, at: impl Fn(&T) -> u64) -> Result<T, Outcome> {
+        if self.schema != 1 || self.row != row {
             return Err(data_failure(None, "touchdown fixture origin"));
         }
-        let mut windows = fixture
-            .window
-            .into_iter()
-            .filter(|window| at(window) == cut);
+        let mut windows = self.window.into_iter().filter(|window| at(window) == cut);
         match (windows.next(), windows.next()) {
             (Some(window), None) => Ok(window),
             _ => Err(data_failure(Some(cut), "touchdown fixture window")),
@@ -112,12 +93,6 @@ struct Borrowed {
     contact_seed_progress: SenderProgress,
     contact_seed_master_ticks: u64,
     current_solid_actors: [SolidActor; 2],
-}
-
-impl Borrowed {
-    fn read(path: &Path, file: &FixtureFile, selected: Selection<'_>) -> Result<Self, Outcome> {
-        Fixture::<Self>::window(path, file, selected, |window| window.cut)
-    }
 }
 
 #[derive(Deserialize)]
@@ -234,15 +209,8 @@ impl Expected {
         if cut != self.cut {
             return Err(data_failure(Some(cut), "touchdown comparison schedule"));
         }
-        let captured = Fixture::<observations::Captured>::window(
-            &self.path,
-            &self.observations,
-            Selection {
-                row: &self.sender.row,
-                cut,
-            },
-            |window| window.cut,
-        )?;
+        let fixture: Fixture<observations::Captured> = self.observations.read(&self.path)?;
+        let captured = fixture.window(&self.sender.row, cut, |window| window.cut)?;
         let fifo = sender_offer::contact_fifo(&self.path, &self.sender, self.source_id, cut)?;
         captured.compare_with(&fifo)
     }
@@ -263,11 +231,8 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     if sender.row != case.row {
         return Err(data_failure(Some(cut), "touchdown sender origin"));
     }
-    let selection = Selection {
-        row: &case.row,
-        cut,
-    };
-    let observed = Borrowed::read(&sources.native, &files.inputs, selection)?;
+    let fixture: Fixture<Borrowed> = files.inputs.read(&sources.native)?;
+    let observed = fixture.window(&case.row, cut, |window| window.cut)?;
     let content = super::ordinary::Content::load(&sources.rom)?;
     let samus = movement::seed(wram)?;
     let preceding = movement::input(wram, samus.pose, &content)?;
