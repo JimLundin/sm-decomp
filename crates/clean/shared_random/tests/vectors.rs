@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::convert::identity;
 
 use serde::Deserialize;
 use shared_random::{
@@ -56,11 +55,17 @@ struct PowerOn {
     continues: Option<String>,
 }
 
+#[derive(Clone, Copy)]
+enum PowerOnTransition {
+    Reset,
+    Wait,
+}
+
 impl PowerOn {
     fn check_transition(
         self,
         completed: &mut BTreeMap<String, RandomSequence>,
-        transition: impl FnOnce(RandomSequence) -> RandomSequence,
+        transition: PowerOnTransition,
     ) -> Result<(), Box<dyn std::error::Error>> {
         let id = &self.id;
         assert!(!self.entries.is_empty(), "{id} has no entries");
@@ -70,7 +75,10 @@ impl PowerOn {
         };
         let sequence = toml::from_str(&toml::to_string(&initial)?)?;
         assert_eq!(sequence, self.before, "{id}: before");
-        let next_sequence = transition(sequence);
+        let next_sequence = match transition {
+            PowerOnTransition::Reset => power_on_random_reset(),
+            PowerOnTransition::Wait => sequence,
+        };
         assert_eq!(next_sequence, self.after, "{id}: after");
         assert!(
             completed.insert(self.id, next_sequence).is_none(),
@@ -123,10 +131,10 @@ fn supplied_draws() -> Result<(), Box<dyn std::error::Error>> {
     let mut completed = BTreeMap::<String, RandomSequence>::new();
     let vectors = all_vectors()?;
     for vector in vectors.power_on_reset {
-        vector.check_transition(&mut completed, |_| power_on_random_reset())?;
+        vector.check_transition(&mut completed, PowerOnTransition::Reset)?;
     }
     for vector in vectors.power_on_wait {
-        vector.check_transition(&mut completed, identity)?;
+        vector.check_transition(&mut completed, PowerOnTransition::Wait)?;
     }
     for vector in vectors.vector {
         let initial = match &vector.continues {
