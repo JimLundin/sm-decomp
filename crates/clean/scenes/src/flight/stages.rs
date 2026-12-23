@@ -192,11 +192,14 @@ impl State {
         rules: Rules,
     ) -> Option<TypedLetter> {
         let ran = clip::run(cursor, label);
-        if let Some(after) = ran.after {
-            self.stage = FlightStage::Label(after);
-        } else {
-            self.stage = FlightStage::FadingOut;
-            self.fade_count = rules.rhythm;
+        match ran.after {
+            Some(after) => {
+                self.stage = FlightStage::Label(after);
+            }
+            None => {
+                self.stage = FlightStage::FadingOut;
+                self.fade_count = rules.rhythm;
+            }
         }
         ran.handed.iter().find_map(|event| match event {
             program::Event::Show {

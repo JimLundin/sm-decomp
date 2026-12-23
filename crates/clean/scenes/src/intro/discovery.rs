@@ -58,9 +58,10 @@ pub fn discovery_picture_clear(
         crate::intro::report::PictureLayout::PlainText,
     ));
     if returned && plain_text {
-        return Some(DiscoveryPictureClear);
+        Some(DiscoveryPictureClear)
+    } else {
+        None
     }
-    None
 }
 
 pub(crate) fn page_three_begins(

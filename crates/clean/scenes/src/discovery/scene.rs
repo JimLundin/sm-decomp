@@ -42,9 +42,10 @@ impl Track {
     pub fn at(&self, step: u16) -> Option<Offset> {
         let index = usize::from(step);
         if index == self.leading.len() {
-            return Some(self.last);
+            Some(self.last)
+        } else {
+            self.leading.get(index).copied()
         }
-        self.leading.get(index).copied()
     }
 
     #[must_use]
@@ -129,9 +130,10 @@ impl DiscoveryScene {
             .iter()
             .any(|part| !part.track.repeats_descent())
         {
-            return Err("discovery droplet descent");
+            Err("discovery droplet descent")
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 }
 

@@ -690,7 +690,7 @@ fn check_shown(failures: &mut Failures, expected: Option<PictureRecord>, shown: 
     failures.check("shown fade", wanted.fade.map(Some), &actual.fade);
 }
 
-fn count(events: &[Event], matches: fn(&Event) -> bool) -> usize {
+fn count(events: &[Event], matches: impl Fn(&Event) -> bool) -> usize {
     events.iter().filter(|event| matches(event)).count()
 }
 

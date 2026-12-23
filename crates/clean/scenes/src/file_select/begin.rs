@@ -21,9 +21,10 @@ impl FileSelectState {
     #[must_use]
     pub const fn after_title(title: TitleState) -> Option<Self> {
         if matches!(title.stage, TitleStage::FileSelectBegins) {
-            return Some(Self::begin(title.screen));
+            Some(Self::begin(title.screen))
+        } else {
+            None
         }
-        None
     }
 }
 

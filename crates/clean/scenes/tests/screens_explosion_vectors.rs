@@ -1653,7 +1653,7 @@ fn a_fresh_or_restored_empty_station_needs_no_tracks_to_validate_or_observe() {
     let saved = restored(&restored_station);
     assert_eq!(saved.validate_bursts(None), Ok(()));
     let expected = CarriedRow {
-        finished: finished.0,
+        finished: finished.completed(),
         ..STAND_IN_CARRIES
     };
     assert_eq!(

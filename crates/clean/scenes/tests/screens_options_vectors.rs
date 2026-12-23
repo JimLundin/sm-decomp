@@ -251,13 +251,14 @@ fn reported_begins(input: &Input) -> FileBegins {
 
 fn file_start(input: &Input) -> FileStart {
     if input.start == Some(StartRequest::NoWay) {
-        return FileStart::NoWay;
+        FileStart::NoWay
+    } else {
+        FileStart::Starts(Settings {
+            language: input.language,
+            weapon_reset: input.weapon_reset,
+            moonwalk: input.moonwalk,
+        })
     }
-    FileStart::Starts(Settings {
-        language: input.language,
-        weapon_reset: input.weapon_reset,
-        moonwalk: input.moonwalk,
-    })
 }
 
 fn file_select_stage(name: &str) -> FileSelectStage {

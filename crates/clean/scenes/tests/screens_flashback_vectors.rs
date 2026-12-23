@@ -328,13 +328,14 @@ fn step_of(cursor: Cursor) -> usize {
 
 fn burst_cursor(step: i8, beats: u16) -> Cursor {
     if step == -1 {
-        return Cursor {
+        Cursor {
             at: At::Before(StepIndex(0)),
             hold: hold(beats),
             counter: None,
-        };
+        }
+    } else {
+        cursor(usize::try_from(step).expect("a burst step from -1"), beats)
     }
-    cursor(usize::try_from(step).expect("a burst step from -1"), beats)
 }
 
 fn burst_step_of(cursor: Cursor) -> i8 {

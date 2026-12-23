@@ -44,7 +44,7 @@ pub fn pictures(state: &EncounterState, content: &EncounterContent) -> Vec<Fight
         let drawing = FightDrawing {
             art: Art::FlashbackBurst { place, size },
             at: current.at,
-            image: (*content.burst(size).showing(current.clip)?)?,
+            image: (content.burst(size).showing(current.clip).copied()?)?,
             palette: BURST_PALETTE,
         };
         Some((current.rank, drawing))

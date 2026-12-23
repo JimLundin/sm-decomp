@@ -149,9 +149,10 @@ impl<T, const MOST: usize> Cohort<T, MOST> {
     #[must_use]
     pub fn new(pieces: Vec<T>) -> Option<Self> {
         if pieces.len() > MOST {
-            return None;
+            None
+        } else {
+            Some(Self(pieces))
         }
-        Some(Self(pieces))
     }
 
     #[must_use]

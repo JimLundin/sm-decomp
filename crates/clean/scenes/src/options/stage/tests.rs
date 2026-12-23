@@ -1,4 +1,4 @@
-use super::*;
+use super::{BlockSize, Deserialize};
 
 fn load(number: u8) -> Option<BlockSize> {
     BlockSize::deserialize(

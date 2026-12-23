@@ -74,6 +74,11 @@ impl FinishedPasses {
     pub const fn counted_on(self, completed: CompletedFrames) -> Self {
         Self(self.0.wrapping_add(completed.get()))
     }
+
+    #[must_use]
+    pub const fn completed(self) -> u16 {
+        self.0
+    }
 }
 
 bounded_quantity! {

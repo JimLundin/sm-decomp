@@ -293,18 +293,17 @@ impl<Picture> CutRun<'_, Picture> {
             self.install(state, started, room);
         }
         let needed = final_turn_room(&frame.stage_step).or_else(|| state.scene.stage.room());
-        state.work = if let Some(requirement) = needed {
-            IntroWork::AwaitingRoom {
+        state.work = match needed {
+            Some(requirement) => IntroWork::AwaitingRoom {
                 room: requirement,
                 frame: Box::new(frame),
                 sample,
-            }
-        } else {
-            IntroWork::AwaitingSceneEnd {
+            },
+            None => IntroWork::AwaitingSceneEnd {
                 kind,
                 frame: Box::new(frame),
                 sample,
-            }
+            },
         };
     }
 

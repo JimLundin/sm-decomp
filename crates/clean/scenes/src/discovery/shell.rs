@@ -32,11 +32,12 @@ fn flown(
         y: fragment.place.y.moved(fall),
     };
     if place.y.whole() >= floor_y {
-        return None;
+        None
+    } else {
+        Some(FlyingFragment {
+            place,
+            steps: fragment.steps.saturating_add(1),
+            ..fragment
+        })
     }
-    Some(FlyingFragment {
-        place,
-        steps: fragment.steps.saturating_add(1),
-        ..fragment
-    })
 }
