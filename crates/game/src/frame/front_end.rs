@@ -84,12 +84,14 @@ impl State {
             OpeningCutFailure::Opening(reason) => opening_fault(reason, recipient, end.work),
         })?;
         let ceres_flight = music.events.iter().find_map(flight_handoff);
-        if retiring_options || matches!(recipient, OpeningRecipient::Options(_)) {
-            output.draws = finished(end.work);
-        }
+        let draws = if retiring_options || matches!(recipient, OpeningRecipient::Options(_)) {
+            finished(end.work)
+        } else {
+            output.draws
+        };
         if let Self::Screens(screens) = self {
             screens.opening = opening;
-            *clock = Some(output.next_clock(end.work)?);
+            *clock = Some(output.next_clock(end.work, draws)?);
         }
         Ok(FrameReport {
             intro_picture: output.intro_picture,
@@ -125,10 +127,7 @@ impl State {
                 let report = scenes::title::end_frame(*state, rules.title, frame)
                     .map_err(|_| Fault::TitleLeft)?;
                 *state = report.state;
-                output.draws = output.draws.wrapping_add(finished(*frame));
-                output
-                    .sounds
-                    .extend(report.music.iter().cloned().map(Sound::Music));
+                output.title_drawn(frame, &report.music);
                 Ok(OpeningWorkReport::Title(report))
             }
             (screen, OpeningSceneWork::FileSelect(pressed)) => screen.select(
@@ -156,9 +155,7 @@ impl State {
                 BootProgress::Running
             }
             Outcome::TitleBegins { screen, frames } => {
-                let sequence = shared_random::power_on_random_reset();
-                output.clock = Some(FrameClock::opening(frames.0, sequence));
-                *self = Self::Screens(Screens::settled(screen));
+                *self = Self::Screens(output.start_title(screen, frames));
                 BootProgress::Settled
             }
         }
@@ -178,9 +175,24 @@ impl State {
 }
 
 impl ScreenOutput {
-    fn next_clock(&self, work: FrameEnd) -> Result<FrameClock, Fault> {
+    const fn start_title(
+        &mut self,
+        screen: render::light::ScreenLight,
+        scenes::boot::FinishedFrames(frames): scenes::boot::FinishedFrames,
+    ) -> Screens {
+        let sequence = shared_random::power_on_random_reset();
+        self.clock = Some(FrameClock::opening(frames, sequence));
+        Screens::settled(screen)
+    }
+
+    fn title_drawn(&mut self, &frame: &FrameEnd, music: &[sound::MusicRequest]) {
+        self.draws = self.draws.wrapping_add(finished(frame));
+        self.sounds.extend(music.iter().cloned().map(Sound::Music));
+    }
+
+    fn next_clock(&self, work: FrameEnd, draws: u16) -> Result<FrameClock, Fault> {
         let current = self.clock.ok_or(Fault::CheckpointContent)?;
-        Ok(current.after_opening(finished(work), self.draws))
+        Ok(current.after_opening(finished(work), draws))
     }
 }
 
