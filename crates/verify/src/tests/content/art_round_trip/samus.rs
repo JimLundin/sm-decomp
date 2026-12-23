@@ -1,51 +1,61 @@
-use super::{Check, Kind, span, words};
+use super::{Check, span, words};
 use std::collections::BTreeSet;
 
 use data::assets::{Content, samus::TilesId};
-use data::dma::StandingStripSources;
+use data::dma::{GraphicsRef, StandingStripSources};
 use game::exact::art::planar_4bpp;
 use game::state::video::Video;
 use import::rom::Lorom;
 
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
 struct Span {
-    bank: u8,
-    address: u16,
+    address: GraphicsRef,
     bytes: usize,
 }
 
 impl Span {
     fn expected(self, image: Lorom<'_>) -> &[u8] {
-        span(image, self.bank, self.address, self.bytes)
+        span(image, self.address.bank, self.address.offset, self.bytes)
     }
 }
 
-fn definition(rom: Lorom<'_>, pointer: u16) -> (Span, Option<Span>) {
-    let &[lo, hi, bank, first_lo, first_hi, second_lo, second_hi] =
-        span(rom, 0x92, pointer, 7).first_chunk().unwrap();
-    let address = u16::from_le_bytes([lo, hi]);
-    let first = u16::from_le_bytes([first_lo, first_hi]);
-    let second = u16::from_le_bytes([second_lo, second_hi]);
-    (
-        Span {
-            bank,
-            address,
-            bytes: if first == 0 {
-                0x1_0000
-            } else {
-                usize::from(first)
+struct TileSource {
+    first: Span,
+    second: Option<Span>,
+}
+
+impl TileSource {
+    fn read(rom: Lorom<'_>, pointer: u16) -> Self {
+        let &[lo, hi, bank, first_lo, first_hi, second_lo, second_hi] =
+            span(rom, 0x92, pointer, 7).first_chunk().unwrap();
+        let address = u16::from_le_bytes([lo, hi]);
+        let first = u16::from_le_bytes([first_lo, first_hi]);
+        let second = u16::from_le_bytes([second_lo, second_hi]);
+        Self {
+            first: Span {
+                address: GraphicsRef {
+                    bank,
+                    offset: address,
+                },
+                bytes: if first == 0 {
+                    0x1_0000
+                } else {
+                    usize::from(first)
+                },
             },
-        },
-        if second == 0 {
-            None
-        } else {
-            Some(Span {
-                bank,
-                address: address.wrapping_add(first),
-                bytes: usize::from(second),
-            })
-        },
-    )
+            second: if second == 0 {
+                None
+            } else {
+                Some(Span {
+                    address: GraphicsRef {
+                        bank,
+                        offset: address.wrapping_add(first),
+                    },
+                    bytes: usize::from(second),
+                })
+            },
+        }
+    }
 }
 
 fn named_poses(check: &mut Check, rom: Lorom<'_>, content: &Content) {
@@ -84,10 +94,10 @@ fn named_frame(check: &mut Check, rom: Lorom<'_>, content: &Content, (name, star
             continue;
         };
         let descriptor = pose_word(rom, table, list).strict_add(u16::from(index).strict_mul(7));
-        let (first, second) = definition(rom, descriptor);
+        let TileSource { first, second } = TileSource::read(rom, descriptor);
         let actual = &body.uploads[usize::from(id.0)];
-        check.bytes(
-            (Kind::Planar4, &label),
+        check.planar_4.bytes(
+            &label,
             planar_4bpp(actual.first.tiles()),
             first.expected(rom),
         );
@@ -97,11 +107,9 @@ fn named_frame(check: &mut Check, rom: Lorom<'_>, content: &Content, (name, star
             "{label} continuation"
         );
         if let Some((strip, source)) = actual.second.as_ref().zip(second) {
-            check.bytes(
-                (Kind::Planar4, &label),
-                planar_4bpp(strip.tiles()),
-                source.expected(rom),
-            );
+            check
+                .planar_4
+                .bytes(&label, planar_4bpp(strip.tiles()), source.expected(rom));
         }
     }
 }
@@ -125,16 +133,16 @@ pub(super) fn compare(
         .zip(&places.samus_sources[..])
         .enumerate()
     {
-        let (first, second) = definition(rom, pointer);
+        let TileSource { first, second } = TileSource::read(rom, pointer);
         assert!(
-            (source.bank, source.offset) == (first.bank, first.address),
+            *source == first.address,
             "{} Samus ordinary source {id}",
             check.path,
         );
         video.batch.samus_tiles.top = Some(TilesId(u16::try_from(id).unwrap()));
         video.transfer_samus_tiles(uploads).unwrap();
-        check.bytes(
-            (Kind::Planar4, &format!("Samus ordinary first {id}")),
+        check.planar_4.bytes(
+            &format!("Samus ordinary first {id}"),
             uploaded(&video, 0x6000, first, upload.first.tiles().as_slice().len()),
             first.expected(rom),
         );
@@ -146,8 +154,8 @@ pub(super) fn compare(
         );
         let _ = observed_spans.insert(first);
         if let Some((strip, second_source)) = upload.second.as_ref().zip(second) {
-            check.bytes(
-                (Kind::Planar4, &format!("Samus ordinary second {id}")),
+            check.planar_4.bytes(
+                &format!("Samus ordinary second {id}"),
                 uploaded(
                     &video,
                     0x6100,
@@ -185,8 +193,7 @@ fn standing(
     for (id, strip) in uploads {
         let entry = sources.get(id).expect("Samus standing source");
         let source = Span {
-            bank: entry.from.bank,
-            address: entry.from.offset,
+            address: entry.from,
             bytes: usize::from(entry.words).saturating_mul(2),
         };
         assert!(
@@ -195,8 +202,8 @@ fn standing(
             check.path,
             id.0
         );
-        check.bytes(
-            (Kind::Planar4, &format!("Samus standing {}", id.0)),
+        check.planar_4.bytes(
+            &format!("Samus standing {}", id.0),
             planar_4bpp(strip.tiles()),
             source.expected(rom),
         );
@@ -224,11 +231,9 @@ fn palettes(check: &mut Check, rom: Lorom<'_>, content: &Content) {
         ("Samus hurt", 0xa380, art.hurt),
         ("Samus cinematic grey", 0xa3a0, art.cinematic_grey),
     ] {
-        check.bytes(
-            (Kind::Palette, name),
-            row_bytes(row),
-            span(rom, 0x9b, source, 32),
-        );
+        check
+            .palette
+            .bytes(name, row_bytes(row), span(rom, 0x9b, source, 32));
     }
 
     assert_eq!(
@@ -240,8 +245,8 @@ fn palettes(check: &mut Check, rom: Lorom<'_>, content: &Content) {
     for (id, palette) in (0..12_u16).zip(&art.beams) {
         let source = 0xc3c9_u16.wrapping_add(id.wrapping_mul(2));
         let pointer = u16::from_le_bytes(*span(rom, 0x90, source, 2).first_chunk().unwrap());
-        check.bytes(
-            (Kind::Palette, &format!("Samus beam {id}")),
+        check.palette.bytes(
+            &format!("Samus beam {id}"),
             row_bytes(palette.palette),
             span(rom, 0x90, pointer, 32),
         );

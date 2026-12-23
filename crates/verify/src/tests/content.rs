@@ -24,14 +24,21 @@ fn the_pinned_cartridge_supplies_the_required_content() {
 
     use game::content::LoadFault;
     use game::production::Production;
-    type Envelope = ([u8; 8], [u8; 32], [u8; 32], u32, Vec<u8>);
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct Envelope {
+        magic: [u8; 8],
+        rom: [u8; 32],
+        schema: [u8; 32],
+        importer: u32,
+        payload: Vec<u8>,
+    }
 
     let (content, _) = import::content(&player_rom()).unwrap();
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("base.sm-content");
     let mut envelope: Envelope = canonical::from_bytes(&encode(&content).unwrap()).unwrap();
     let mut installed = |trial: &data::assets::Content| {
-        envelope.4 = canonical::try_to_bytes(trial).unwrap().into_vec();
+        envelope.payload = canonical::try_to_bytes(trial).unwrap().into_vec();
         std::fs::write(
             &path,
             canonical::try_to_bytes(&envelope).unwrap().as_slice(),

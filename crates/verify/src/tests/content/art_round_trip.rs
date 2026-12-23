@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, io::Write as _};
+use std::{fmt, io::Write as _};
 
 use data::assets::Content;
 use data::cache;
@@ -7,7 +7,7 @@ use import::rom::{Lorom, RomAddress};
 mod samus;
 mod scenes;
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug)]
 enum Kind {
     Planar2,
     Planar4,
@@ -18,28 +18,51 @@ enum Kind {
     SpriteDescriptor,
 }
 
-impl Kind {
-    const ALL: [Self; 7] = [
-        Self::Planar2,
-        Self::Planar4,
-        Self::TilemapWord,
-        Self::AffineMap,
-        Self::AffinePixels,
-        Self::Palette,
-        Self::SpriteDescriptor,
-    ];
+#[derive(Clone, Copy)]
+enum Origin {
+    DirectImport,
+    CacheDecode,
+}
+
+impl fmt::Display for Origin {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::DirectImport => "direct import",
+            Self::CacheDecode => "cache decode",
+        })
+    }
 }
 
 struct Check {
-    path: &'static str,
-    compared: BTreeMap<Kind, usize>,
+    path: Origin,
+    planar_2: KindCheck,
+    planar_4: KindCheck,
+    tilemap_word: KindCheck,
+    affine_map: KindCheck,
+    affine_pixels: KindCheck,
+    palette: KindCheck,
+    sprite_descriptor: KindCheck,
 }
 
-impl Check {
-    fn bytes(&mut self, (kind, name): (Kind, &str), mut actual: Vec<u8>, expected: &[u8]) {
+struct KindCheck {
+    path: Origin,
+    kind: Kind,
+    compared: Option<usize>,
+}
+
+impl KindCheck {
+    const fn new(path: Origin, kind: Kind) -> Self {
+        Self {
+            path,
+            kind,
+            compared: None,
+        }
+    }
+
+    fn bytes(&mut self, name: &str, mut actual: Vec<u8>, expected: &[u8]) {
         let different_at =
             |candidate: &[u8]| candidate.iter().zip(expected).position(|(a, b)| a != b);
-        let path = self.path;
+        let Self { path, kind, .. } = self;
         assert_eq!(
             actual.len(),
             expected.len(),
@@ -51,7 +74,7 @@ impl Check {
             "{path} {kind:?} {name} byte offset"
         );
 
-        let count = self.compared.entry(kind).or_default();
+        let count = self.compared.get_or_insert(0);
         if *count == 0 {
             *actual.first_mut().expect("nonempty art fault control") ^= 1;
             assert_eq!(
@@ -79,15 +102,30 @@ fn exact_art_matches_rom_after_import_and_cache_decode() {
     let rom = super::player_rom();
     let (imported, places) = import::content(&rom).unwrap();
 
-    let compare = |path: &'static str, content: &Content| {
+    let compare = |path: Origin, content: &Content| {
         let mut check = Check {
             path,
-            compared: BTreeMap::new(),
+            planar_2: KindCheck::new(path, Kind::Planar2),
+            planar_4: KindCheck::new(path, Kind::Planar4),
+            tilemap_word: KindCheck::new(path, Kind::TilemapWord),
+            affine_map: KindCheck::new(path, Kind::AffineMap),
+            affine_pixels: KindCheck::new(path, Kind::AffinePixels),
+            palette: KindCheck::new(path, Kind::Palette),
+            sprite_descriptor: KindCheck::new(path, Kind::SpriteDescriptor),
         };
         scenes::compare(&mut check, rom.lorom(), content);
         samus::compare(&mut check, rom.lorom(), content, &places);
-        for kind in Kind::ALL {
-            let bytes = check.compared.get(&kind).expect("unwitnessed art kind");
+        for kind_check in [
+            check.planar_2,
+            check.planar_4,
+            check.tilemap_word,
+            check.affine_map,
+            check.affine_pixels,
+            check.palette,
+            check.sprite_descriptor,
+        ] {
+            let kind = kind_check.kind;
+            let bytes = kind_check.compared.expect("unwitnessed art kind");
             writeln!(
                 std::io::stdout().lock(),
                 "{path} {kind:?} {bytes} bytes, fault caught at byte 0"
@@ -95,8 +133,8 @@ fn exact_art_matches_rom_after_import_and_cache_decode() {
             .unwrap();
         }
     };
-    compare("direct import", &imported);
+    compare(Origin::DirectImport, &imported);
     let encoded = cache::encode(&imported).unwrap();
     let decoded = cache::decode(&encoded).unwrap();
-    compare("cache decode", &decoded);
+    compare(Origin::CacheDecode, &decoded);
 }
