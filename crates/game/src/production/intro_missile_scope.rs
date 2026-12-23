@@ -87,13 +87,7 @@ pub(super) fn advance(
     content: &intro_missiles::Content,
     rules: projectiles::Rules,
 ) -> Result<Output, ProductionFault> {
-    let mut output = Output {
-        turn: None,
-        impact: None,
-        point_contacts: 0,
-        sprites: None,
-    };
-    if let Some(turn) = input.turn {
+    let output = if let Some(turn) = input.turn {
         let mut terrain = Terrain {
             grid: turn.world,
             point_contacts: 0,
@@ -113,16 +107,27 @@ pub(super) fn advance(
                 },
             )
             .map_err(ProductionFault::Weapons)?;
-        output.impact = (turn.contact)(&result.candidates);
-        if let Some(slot) = output.impact
+        let impact = (turn.contact)(&result.candidates);
+        if let Some(slot) = impact
             && !intro_missiles::hit(weapons, slot, content)
         {
             return Err(ProductionFault::Weapons(Fault::Applicability));
         }
-        output.point_contacts = terrain.point_contacts;
-        output.turn = Some(result);
-    }
-    output.sprites = match input.presentation {
+        Output {
+            turn: Some(result),
+            impact,
+            point_contacts: terrain.point_contacts,
+            sprites: None,
+        }
+    } else {
+        Output {
+            turn: None,
+            impact: None,
+            point_contacts: 0,
+            sprites: None,
+        }
+    };
+    let sprites = match input.presentation {
         Presentation::Hold => None,
         Presentation::Prepare(view) => {
             state.pending = Some(prepare(weapons, view, content)?);
@@ -140,7 +145,7 @@ pub(super) fn advance(
             Unsupported::MissingIntroMissilePicture,
         ))?),
     };
-    Ok(output)
+    Ok(Output { sprites, ..output })
 }
 
 fn prepare(
