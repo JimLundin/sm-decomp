@@ -127,32 +127,34 @@ impl<T> WarningPictureUpdates<'_, T> {
     }
 
     pub(crate) fn copy_colours(&mut self, foreground: WarningForeground) {
-        let pairs = [
-            (WarningPalette::HeadingText, foreground.palette_zero),
-            (WarningPalette::English, foreground.palette_one),
-        ];
-        for (palette, pair) in pairs {
-            self.write_colours(palette, COPIED_SLOTS, [pair.slot_one, pair.slot_three]);
-        }
+        self.copy_palette(WarningPalette::HeadingText, foreground.palette_zero);
+        self.copy_palette(WarningPalette::English, foreground.palette_one);
+    }
+
+    fn copy_palette(&mut self, palette: WarningPalette, pair: WarningColourPair) {
+        let [first, third] = COPIED_SLOTS;
+        self.colours.extend([
+            WarningColourWrite {
+                palette,
+                slot: first,
+                colour: pair.slot_one,
+            },
+            WarningColourWrite {
+                palette,
+                slot: third,
+                colour: pair.slot_three,
+            },
+        ]);
     }
 
     pub(crate) fn glow_colours(&mut self, colours: [Colour; 3]) {
-        self.write_colours(WarningPalette::HeadingText, GLOW_SLOTS, colours);
-    }
-
-    fn write_colours<const N: usize>(
-        &mut self,
-        palette: WarningPalette,
-        slots: [u8; N],
-        colours: [Colour; N],
-    ) {
         self.colours
             .extend(
-                slots
+                GLOW_SLOTS
                     .into_iter()
                     .zip(colours)
                     .map(|(slot, colour)| WarningColourWrite {
-                        palette,
+                        palette: WarningPalette::HeadingText,
                         slot,
                         colour,
                     }),
