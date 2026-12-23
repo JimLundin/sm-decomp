@@ -105,6 +105,13 @@ impl Receipt {
         count(&mut self.counts.pending_boundaries, 1)
     }
 
+    fn pending_capture(&mut self, production: &Production) -> Result<(), Outcome> {
+        match pending_write(production) {
+            SaveWrite::Pending => self.pending(),
+            SaveWrite::Settled => Ok(()),
+        }
+    }
+
     pub(crate) fn resumed(&mut self) -> Result<(), Outcome> {
         count(&mut self.counts.pending_restorations, 1)
     }
@@ -203,14 +210,8 @@ pub(super) fn run_schedule(
         };
         result.record(&expected, &null, *cut)?;
         if policy == Checkpoints::Required {
-            checkpoints.record(
-                CheckpointPosition {
-                    production: &production,
-                    actual: &actual,
-                    cut: *cut,
-                },
-                result,
-            )?;
+            result.pending_capture(&production)?;
+            checkpoints.record(&production, &actual, *cut)?;
         }
     }
     verify_checkpoints(
@@ -241,29 +242,20 @@ struct CheckpointCapture {
     limit: usize,
 }
 
-#[derive(Clone, Copy)]
-struct CheckpointPosition<'a> {
-    production: &'a Production,
-    actual: &'a ActualReader,
-    cut: u64,
-}
-
 impl CheckpointCapture {
     fn record(
         &mut self,
-        position: CheckpointPosition<'_>,
-        result: &mut Receipt,
+        production: &Production,
+        actual: &ActualReader,
+        cut: u64,
     ) -> Result<(), Outcome> {
-        if pending_write(position.production) == SaveWrite::Pending {
-            result.pending()?;
-        }
         if self.saved.len() >= self.limit {
             return Ok(());
         }
         let checkpoint = if let Some(origin) = self.origin.take() {
             origin
         } else {
-            capture_checkpoint(position.production, position.actual, position.cut)?
+            capture_checkpoint(production, actual, cut)?
         };
         self.saved.push(checkpoint);
         Ok(())
