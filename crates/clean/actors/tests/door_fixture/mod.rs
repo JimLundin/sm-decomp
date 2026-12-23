@@ -9,11 +9,23 @@ use types::Side;
 use types::program::{Frames, Program, Step, StepIndex};
 
 pub(crate) fn reference() -> DoorProgram {
-    let (entries, rows) = reference_rows();
-    DoorProgram::new(entries, rows).expect("the reference door program is valid")
+    reference_rows()
+        .admit()
+        .expect("the reference door program is valid")
 }
 
-pub(crate) fn reference_rows() -> (EnumMap<DoorVariant, StepIndex>, Program<DoorFamily>) {
+pub(crate) struct FixtureRows {
+    pub entries: EnumMap<DoorVariant, StepIndex>,
+    pub rows: Program<DoorFamily>,
+}
+
+impl FixtureRows {
+    pub(crate) fn admit(self) -> Option<DoorProgram> {
+        DoorProgram::new(self.entries, self.rows)
+    }
+}
+
+pub(crate) fn reference_rows() -> FixtureRows {
     let mut rows = Vec::new();
     let left = ordinary(&mut rows, DoorVariant::DoorLeft);
     let right = ordinary(&mut rows, DoorVariant::DoorRight);
@@ -29,7 +41,10 @@ pub(crate) fn reference_rows() -> (EnumMap<DoorVariant, StepIndex>, Program<Door
         DoorVariant::WallLeft => wall_left,
         DoorVariant::WallRight => wall_right,
     };
-    (entries, Program(rows))
+    FixtureRows {
+        entries,
+        rows: Program(rows),
+    }
 }
 
 const POLL: DoorHold = DoorHold::Poll(Frames::of::<2>());
@@ -51,14 +66,20 @@ fn ordinary(rows: &mut Vec<Step<DoorFamily>>, variant: DoorVariant) -> StepIndex
     let at = |offset| StepIndex(start.checked_add(offset).unwrap());
     let facing = variant.facing();
     let show = |phase, look, hold| visible(variant, phase, look, hold);
-    let open_look = if facing == Side::Left { Closed } else { Open };
-    rows.extend([
+    let passable = |phase, look, figure_side| {
         show_row(
             variant,
-            Phase::Starting,
-            (Closed, Side::Right),
-            (POLL, PASSABLE),
-        ),
+            phase,
+            Figure {
+                look,
+                facing: figure_side,
+            },
+            HIDDEN_PASSABLE.held_for(POLL),
+        )
+    };
+    let open_look = if facing == Side::Left { Closed } else { Open };
+    rows.extend([
+        passable(Phase::Starting, Closed, Side::Right),
         choice(SamusNear, at(OPEN), at(CLOSED)),
         show(Phase::Closed, Closed, POLL),
         choice(SamusNear, at(OPENING_CUE), at(CLOSED)),
@@ -67,7 +88,7 @@ fn ordinary(rows: &mut Vec<Step<DoorFamily>>, variant: DoorVariant) -> StepIndex
         show(Phase::Opening(Quarter::Second), Ajar2, SLIDE),
         show(Phase::Opening(Quarter::Third), Ajar3, SLIDE),
         show(Phase::Opening(Quarter::Fourth), Open, SLIDE),
-        show_row(variant, Phase::Open, (open_look, facing), (POLL, PASSABLE)),
+        passable(Phase::Open, open_look, facing),
         choice(SamusNear, at(OPEN), at(CLOSING)),
         show(Phase::Closing(Quarter::First), Open, SLIDE),
         show(Phase::Closing(Quarter::Second), Ajar3, SLIDE),
@@ -85,11 +106,15 @@ fn shaft(rows: &mut Vec<Step<DoorFamily>>, left: StepIndex) -> StepIndex {
         show_row(
             variant,
             Phase::Wall,
-            (FigureLook::Closed, Side::Left),
-            (
-                ONE,
-                (Visibility::Hidden, Solidity::Solid, RidleyDraw::Separate),
-            ),
+            Figure {
+                look: FigureLook::Closed,
+                facing: Side::Left,
+            },
+            Appearance {
+                visibility: Visibility::Hidden,
+                ..SHOWN_SOLID
+            }
+            .held_for(ONE),
         ),
     );
     rows.push(Step::Goto(barrier));
@@ -105,8 +130,11 @@ fn ridley(rows: &mut Vec<Step<DoorFamily>>, closed: StepIndex) -> StepIndex {
         show_row(
             variant,
             Phase::Lingering,
-            (Open, Side::Right),
-            (TWO, PASSABLE),
+            Figure {
+                look: Open,
+                facing: Side::Right,
+            },
+            HIDDEN_PASSABLE.held_for(TWO),
         ),
         visible(variant, Phase::Slamming(Quarter::First), Open, SLAM),
         visible(variant, Phase::Slamming(Quarter::Second), Ajar3, SLAM),
@@ -115,11 +143,11 @@ fn ridley(rows: &mut Vec<Step<DoorFamily>>, closed: StepIndex) -> StepIndex {
         show_row(
             variant,
             Phase::Slammed,
-            (Closed, Side::Right),
-            (
-                ONE,
-                (Visibility::Shown, Solidity::Solid, RidleyDraw::WithRidley),
-            ),
+            Figure {
+                look: Closed,
+                facing: Side::Right,
+            },
+            SHOWN_WITH_RIDLEY.held_for(ONE),
         ),
     ]);
     let locked = push(
@@ -127,11 +155,15 @@ fn ridley(rows: &mut Vec<Step<DoorFamily>>, closed: StepIndex) -> StepIndex {
         show_row(
             variant,
             Phase::Locked,
-            (Closed, Side::Right),
-            (
-                TWO,
-                (Visibility::Hidden, Solidity::Solid, RidleyDraw::WithRidley),
-            ),
+            Figure {
+                look: Closed,
+                facing: Side::Right,
+            },
+            Appearance {
+                visibility: Visibility::Hidden,
+                ..SHOWN_WITH_RIDLEY
+            }
+            .held_for(TWO),
         ),
     );
     rows.push(choice(DoorCondition::RidleyDefeated, closed, locked));
@@ -139,7 +171,7 @@ fn ridley(rows: &mut Vec<Step<DoorFamily>>, closed: StepIndex) -> StepIndex {
 }
 
 fn wall(rows: &mut Vec<Step<DoorFamily>>, variant: DoorVariant) -> StepIndex {
-    let figure = (FigureLook::Side, variant.facing());
+    let facing = variant.facing();
     let standing = StepIndex(rows.len());
     let unseen = StepIndex(standing.0.checked_add(2).unwrap());
     let visibility = StepIndex(standing.0.checked_add(4).unwrap());
@@ -147,22 +179,66 @@ fn wall(rows: &mut Vec<Step<DoorFamily>>, variant: DoorVariant) -> StepIndex {
         show_row(
             variant,
             Phase::Standing,
-            figure,
-            (
-                ONE,
-                (Visibility::Shown, Solidity::Passable, RidleyDraw::Separate),
-            ),
+            Figure {
+                look: FigureLook::Side,
+                facing,
+            },
+            Appearance {
+                visibility: Visibility::Shown,
+                ..HIDDEN_PASSABLE
+            }
+            .held_for(ONE),
         ),
         Step::Goto(visibility),
-        show_row(variant, Phase::Unseen, figure, (ONE, PASSABLE)),
+        show_row(
+            variant,
+            Phase::Unseen,
+            Figure {
+                look: FigureLook::Side,
+                facing,
+            },
+            HIDDEN_PASSABLE.held_for(ONE),
+        ),
         Step::Goto(visibility),
         choice(DoorCondition::Getaway, standing, unseen),
     ]);
     push(rows, Step::Goto(visibility))
 }
 
-const PASSABLE: (Visibility, Solidity, RidleyDraw) =
-    (Visibility::Hidden, Solidity::Passable, RidleyDraw::Separate);
+struct Appearance {
+    visibility: Visibility,
+    solidity: Solidity,
+    ridley_draw: RidleyDraw,
+}
+
+struct HeldAppearance {
+    appearance: Appearance,
+    hold: DoorHold,
+}
+
+impl Appearance {
+    const fn held_for(self, hold: DoorHold) -> HeldAppearance {
+        HeldAppearance {
+            appearance: self,
+            hold,
+        }
+    }
+}
+
+const HIDDEN_PASSABLE: Appearance = Appearance {
+    visibility: Visibility::Hidden,
+    solidity: Solidity::Passable,
+    ridley_draw: RidleyDraw::Separate,
+};
+const SHOWN_SOLID: Appearance = Appearance {
+    visibility: Visibility::Shown,
+    solidity: Solidity::Solid,
+    ridley_draw: RidleyDraw::Separate,
+};
+const SHOWN_WITH_RIDLEY: Appearance = Appearance {
+    ridley_draw: RidleyDraw::WithRidley,
+    ..SHOWN_SOLID
+};
 
 fn visible(
     variant: DoorVariant,
@@ -173,30 +249,30 @@ fn visible(
     show_row(
         variant,
         phase,
-        (look, variant.facing()),
-        (
-            hold,
-            (Visibility::Shown, Solidity::Solid, RidleyDraw::Separate),
-        ),
+        Figure {
+            look,
+            facing: variant.facing(),
+        },
+        SHOWN_SOLID.held_for(hold),
     )
 }
 
 fn show_row(
     variant: DoorVariant,
     phase: Phase,
-    (look, facing): (FigureLook, Side),
-    (hold, (visibility, solidity, ridley_draw)): (DoorHold, (Visibility, Solidity, RidleyDraw)),
+    figure: Figure,
+    HeldAppearance { appearance, hold }: HeldAppearance,
 ) -> Step<DoorFamily> {
     Step::Show {
         shows: DoorShow::new(
             variant,
             Presentation {
                 phase,
-                figure: Some(Figure { look, facing }),
-                visibility,
-                solidity,
+                figure: Some(figure),
+                visibility: appearance.visibility,
+                solidity: appearance.solidity,
             },
-            ridley_draw,
+            appearance.ridley_draw,
         )
         .expect("an admissible presentation"),
         hold,

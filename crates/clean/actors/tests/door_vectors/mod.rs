@@ -6,18 +6,18 @@ use actors::door::figure::{Figure, FigureLook};
 use actors::door::phase::{Phase, Quarter};
 use actors::door::{
     CeresDoor, DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorKind, DoorProgram, DoorShow,
-    DoorVariant, OpeningSound, RidleyDraw, Run,
+    DoorVariant, OpeningSound, Presentation, RidleyDraw, Run,
 };
 use actors::population::inputs::Inputs;
 use actors::population::roster::{FrameStart, HerPresence, StationProgress};
 use collision::DoorContact;
-use enum_map::EnumMap;
 use render::budget::Rules as BudgetRules;
 use render::sprite::{SpriteFrameOrder, frame};
 use serde::{Deserialize, Deserializer};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::{Hitbox, Pair, Px, Radius, Side};
 
+use crate::door_fixture::{FixtureRows, reference_rows};
 use crate::{
     Admission, After, DoorRow, PhaseName, PhaseRow, RoomActor, Rules, RulesRow, Source, Stage,
     StationActor, StationActors, after, door_variant, phase, point, position, rules, wait,
@@ -159,16 +159,12 @@ struct Target {
 }
 
 impl Target {
-    fn index(
-        self,
-        entries: &EnumMap<DoorVariant, StepIndex>,
-        rows: &Program<DoorFamily>,
-    ) -> StepIndex {
+    fn index(self, fixture: &FixtureRows) -> StepIndex {
         let phase = phase(self.phase, self.step);
         if phase == Phase::Placed {
-            return entries[self.variant];
+            return fixture.entries[self.variant];
         }
-        row_index(rows, phase, |variant| variant == self.variant).unwrap()
+        fixture.show_index(self.variant, phase)
     }
 }
 
@@ -219,15 +215,15 @@ enum DoorEdit {
 
 impl DoorEdit {
     fn check(&self) {
-        let (entries, mut rows) = crate::door_fixture::reference_rows();
+        let mut fixture = reference_rows();
         let admitted = match *self {
             Self::EntryJump {
                 variant,
                 target,
                 admitted,
             } => {
-                let to = target.index(&entries, &rows);
-                rows.0[entries[variant].0] = Step::Goto(to);
+                let to = target.index(&fixture);
+                fixture.rows.0[fixture.entries[variant].0] = Step::Goto(to);
                 admitted
             }
             Self::NearSuccessor {
@@ -236,21 +232,15 @@ impl DoorEdit {
                 target,
                 admitted,
             } => {
-                let show = row_index(&rows, phase(name, None), |other| other == variant).unwrap();
-                let to = target.index(&entries, &rows);
-                let choice = door_choice(&mut rows.0[show.next().0]);
+                let show = fixture.show_index(variant, phase(name, None));
+                let to = target.index(&fixture);
+                let choice = door_choice(&mut fixture.rows.0[show.next().0]);
                 assert_eq!(choice.when, DoorCondition::SamusNear);
                 choice.then = to;
                 admitted
             }
             Self::NearEntryLoop { variant, admitted } => {
-                let at = entries[variant];
-                let starting = target_of_jump(&rows.steps()[at.0]);
-                rows.0[at.0] = Step::Family(DoorChoice {
-                    when: DoorCondition::SamusNear,
-                    then: at,
-                    otherwise: starting,
-                });
+                fixture.loop_at_entry(variant);
                 admitted
             }
             Self::StageDetour {
@@ -259,19 +249,7 @@ impl DoorEdit {
                 second,
                 admitted,
             } => {
-                let at = entries[variant];
-                let starting = target_of_jump(&rows.steps()[at.0]);
-                let detour = StepIndex(rows.steps().len());
-                rows.0.push(Step::Family(DoorChoice {
-                    when: second,
-                    then: starting,
-                    otherwise: at,
-                }));
-                rows.0[at.0] = Step::Family(DoorChoice {
-                    when: first,
-                    then: detour,
-                    otherwise: starting,
-                });
+                fixture.detour_at_entry(variant, first, second);
                 admitted
             }
             Self::RidleyDraw {
@@ -280,8 +258,8 @@ impl DoorEdit {
                 ridley_draw,
                 admitted,
             } => {
-                let show = row_index(&rows, phase(name, None), |other| other == variant).unwrap();
-                check_ridley_draw(&rows.steps()[show.0], ridley_draw, admitted);
+                let show = fixture.show_index(variant, phase(name, None));
+                check_ridley_draw(&fixture.rows.steps()[show.0], ridley_draw, admitted);
                 return;
             }
             Self::HoldRole {
@@ -291,8 +269,8 @@ impl DoorEdit {
                 role,
                 admitted,
             } => {
-                let show = row_index(&rows, phase(name, step), |other| other == variant).unwrap();
-                role.edit(&mut rows.0[show.0]);
+                let show = fixture.show_index(variant, phase(name, step));
+                role.edit(&mut fixture.rows.0[show.0]);
                 admitted
             }
             Self::OpeningSignals {
@@ -301,34 +279,77 @@ impl DoorEdit {
                 count,
                 admitted,
             } => {
-                let show = row_index(&rows, phase(name, None), |other| other == variant).unwrap();
-                replace_opening_signals(&mut rows, show, count);
+                let show = fixture.show_index(variant, phase(name, None));
+                fixture.replace_opening_signals(show, count);
                 admitted
             }
         };
         assert_eq!(
-            DoorProgram::new(entries, rows).is_some(),
+            fixture.admit().is_some(),
             admitted == Admission::Admitted,
             "{self:?}"
         );
     }
 }
 
-fn replace_opening_signals(rows: &mut Program<DoorFamily>, show: StepIndex, count: usize) {
-    let choice = *door_choice(&mut rows.0[show.next().0]);
-    let first_cue = choice.then;
-    assert!(matches!(rows.0[first_cue.0], Step::Signal(OpeningSound)));
-    let opening = first_cue.next();
-    assert!(matches!(rows.0[opening.0], Step::Show { shows, .. }
-        if shows.presentation().phase == Phase::Opening(Quarter::First)));
-    let entrance = StepIndex(rows.steps().len());
-    rows.0
-        .extend(std::iter::repeat_n(Step::Signal(OpeningSound), count));
-    rows.0.push(Step::Goto(opening));
-    rows.0[show.next().0] = Step::Family(DoorChoice {
-        then: entrance,
-        ..choice
-    });
+impl FixtureRows {
+    fn show_index(&self, variant: DoorVariant, phase: Phase) -> StepIndex {
+        row_index(&self.rows, phase, |other| other == variant).unwrap()
+    }
+
+    fn loop_at_entry(&mut self, variant: DoorVariant) {
+        let at = self.entries[variant];
+        let starting = target_of_jump(&self.rows.steps()[at.0]);
+        self.rows.0[at.0] = Step::Family(DoorChoice {
+            when: DoorCondition::SamusNear,
+            then: at,
+            otherwise: starting,
+        });
+    }
+
+    fn detour_at_entry(
+        &mut self,
+        variant: DoorVariant,
+        first: DoorCondition,
+        second: DoorCondition,
+    ) {
+        let at = self.entries[variant];
+        let starting = target_of_jump(&self.rows.steps()[at.0]);
+        let detour = StepIndex(self.rows.steps().len());
+        self.rows.0.push(Step::Family(DoorChoice {
+            when: second,
+            then: starting,
+            otherwise: at,
+        }));
+        self.rows.0[at.0] = Step::Family(DoorChoice {
+            when: first,
+            then: detour,
+            otherwise: starting,
+        });
+    }
+
+    fn replace_opening_signals(&mut self, show: StepIndex, count: usize) {
+        let choice = *door_choice(&mut self.rows.0[show.next().0]);
+        let first_cue = choice.then;
+        assert!(matches!(
+            self.rows.steps()[first_cue.0],
+            Step::Signal(OpeningSound)
+        ));
+        let opening = first_cue.next();
+        assert!(
+            matches!(self.rows.steps()[opening.0], Step::Show { shows, .. }
+            if shows.presentation().phase == Phase::Opening(Quarter::First))
+        );
+        let entrance = StepIndex(self.rows.steps().len());
+        self.rows
+            .0
+            .extend(std::iter::repeat_n(Step::Signal(OpeningSound), count));
+        self.rows.0.push(Step::Goto(opening));
+        self.rows.0[show.next().0] = Step::Family(DoorChoice {
+            then: entrance,
+            ..choice
+        });
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -541,6 +562,12 @@ enum RowName {
     BeyondEnd,
 }
 
+#[derive(Clone, Copy)]
+struct TurnContent<'a> {
+    rules: &'a Rules,
+    program: &'a DoorProgram,
+}
+
 impl DoorProgramVector {
     pub(crate) fn check(&self) {
         if let Some(edits) = &self.content_admission {
@@ -549,19 +576,23 @@ impl DoorProgramVector {
             return;
         }
         let door = self.door.as_ref().unwrap();
-        let (entries, mut rows) = crate::door_fixture::reference_rows();
+        let mut fixture = reference_rows();
         let variant = door_variant(door.kind, door.facing);
         if let Some(authored) = &self.authored_show {
-            authored.change(&mut rows, variant);
+            authored.change(&mut fixture, variant);
         }
-        let program = DoorProgram::new(entries, rows).unwrap();
+        let program = fixture.admit().unwrap();
         if let Some(rejections) = &self.invalid {
             self.check_rejections(door, rejections, &program);
             return;
         }
+        self.check_presentations(door, &program, variant);
+    }
+
+    fn check_presentations(&self, door: &DoorRow, program: &DoorProgram, variant: DoorVariant) {
         let before = self.before.as_ref().unwrap();
         let restored_door = restored(
-            &program,
+            program,
             variant,
             position(door.position),
             (phase(before.phase, before.step), wait(before.wait)),
@@ -571,19 +602,27 @@ impl DoorProgramVector {
         if let Some(radius) = self.radius {
             rules.door_radii[restored_door.kind()] = point(radius);
         }
-        let states = self.check_turns(roster(restored_door), steps, (&rules, &program));
+        let content = TurnContent {
+            rules: &rules,
+            program,
+        };
+        let states = self.check_turns(roster(restored_door), steps, content);
         if let Some(art) = &self.borrowed_art {
             let (_, visited) = states.split_first().unwrap();
-            art.check_presentations(visited, &program);
+            art.check_presentations(visited, program);
         }
+        self.check_resumes(steps, &states, content);
+    }
+
+    fn check_resumes(&self, steps: &[Opportunity], states: &[CeresDoor], content: TurnContent<'_>) {
         for &point in self.restore_after.as_ref().unwrap() {
             let remaining = steps.get(point..).expect("restore turn within the program");
             let expected = states.get(point..).expect("recorded door state suffix");
             let saved = expected
                 .first()
                 .expect("the suffix starts at the saved turn");
-            let restored = round_trip(*saved, &program);
-            let resumed = self.check_turns(restored, remaining, (&rules, &program));
+            let restored = round_trip(*saved, content.program);
+            let resumed = self.check_turns(restored, remaining, content);
             assert_eq!(resumed, expected, "{}: resume at {point}", self.id);
         }
     }
@@ -604,14 +643,14 @@ impl DoorProgramVector {
         &self,
         mut actors: StationActors,
         steps: &[Opportunity],
-        (rules, program): (&Rules, &DoorProgram),
+        content: TurnContent<'_>,
     ) -> Vec<CeresDoor> {
         let mut door = *actors.doors().next().unwrap();
         let mut states = vec![door];
         let default_her = self.her.unwrap();
-        let contact_rules = self.radius.map(|_| rules);
+        let contact_rules = self.radius.map(|_| content.rules);
         for step in steps {
-            let turn = step.receipt(&mut actors, default_her, (rules, program));
+            let turn = step.receipt(&mut actors, default_her, content);
             assert_eq!(
                 turn.door.variant, door.variant,
                 "{}: door variant at {:?}",
@@ -623,7 +662,7 @@ impl DoorProgramVector {
                 self.id, door.cursor
             );
             door = turn.door;
-            let actual = observe(&turn, contact_rules, program);
+            let actual = observe(&turn, contact_rules, content.program);
             assert_eq!(actual, step.after, "{}: {:?}", self.id, door.cursor);
             states.push(door);
         }
@@ -636,7 +675,7 @@ impl Opportunity {
         &self,
         actors: &mut StationActors,
         default_her: [Px; 2],
-        rules: (&Rules, &DoorProgram),
+        content: TurnContent<'_>,
     ) -> Run {
         if self.advance == Some(Participation::Skipped) {
             return Run {
@@ -647,7 +686,7 @@ impl Opportunity {
         }
         let start = self.start(default_her);
         let (next, frame) = actors
-            .take_turns_with(&start, rules, |_, _, _| None)
+            .take_turns_with(&start, (content.rules, content.program), |_, _, _| None)
             .unwrap();
         let [turn]: [Run; 1] = frame.door_runs().try_into().unwrap();
         *actors = next;
@@ -679,9 +718,10 @@ fn observe(turn: &Run, contact_rules: Option<&Rules>, program: &DoorProgram) -> 
 }
 
 impl AuthoredShow {
-    fn change(&self, rows: &mut Program<DoorFamily>, variant: DoorVariant) {
+    fn change(&self, fixture: &mut FixtureRows, variant: DoorVariant) {
         let phase = phase(self.phase, None);
-        let (shows, hold) = rows
+        let (shows, hold) = fixture
+            .rows
             .0
             .iter_mut()
             .find_map(|row| match row {
@@ -699,8 +739,10 @@ impl AuthoredShow {
                 | Step::End => None,
             })
             .expect("the authored change names a show in the program");
-        let mut presentation = shows.presentation();
-        presentation.figure = Some(self.figure);
+        let presentation = Presentation {
+            figure: Some(self.figure),
+            ..shows.presentation()
+        };
         *shows = DoorShow::new(
             variant,
             presentation,
@@ -800,25 +842,27 @@ fn round_trip(door: CeresDoor, program: &DoorProgram) -> StationActors {
 
 #[test]
 fn a_reachable_placement_loop_fails_content_admission() {
-    let (entries, mut rows) = crate::door_fixture::reference_rows();
-    let stuck = entries[DoorVariant::DoorRight];
-    rows.0[stuck.0] = Step::Goto(stuck);
-    assert!(DoorProgram::new(entries, rows).is_none());
+    let mut fixture = reference_rows();
+    let variant = DoorVariant::DoorRight;
+    let entry = fixture.entries[variant];
+    fixture.rows.0[entry.0] = Step::Goto(entry);
+    assert!(fixture.admit().is_none());
 }
 
 #[test]
 fn placement_can_enter_its_first_show_directly() {
     let reference = crate::door_fixture::reference();
-    let (mut entries, rows) = crate::door_fixture::reference_rows();
+    let mut fixture = reference_rows();
     let first_shows = [
         (DoorVariant::DoorLeft, Phase::Starting),
         (DoorVariant::DoorRight, Phase::Starting),
         (DoorVariant::RidleyDoor, Phase::Lingering),
     ];
     for (variant, phase) in first_shows {
-        entries[variant] = show_index(&reference, phase, |assigned| assigned == variant).unwrap();
+        fixture.entries[variant] =
+            show_index(&reference, phase, |assigned| assigned == variant).unwrap();
     }
-    let program = DoorProgram::new(entries, rows).unwrap();
+    let program = fixture.admit().unwrap();
     let her = point([320, 144]);
     let inputs = Inputs {
         her,
@@ -865,10 +909,11 @@ fn a_direct_placement_requires_its_variant_and_first_phase() {
         ),
     ];
     for (placed, assigned, phase) in cases {
-        let (mut entries, rows) = crate::door_fixture::reference_rows();
-        entries[placed] = show_index(&reference, phase, |variant| variant == assigned).unwrap();
+        let mut fixture = reference_rows();
+        fixture.entries[placed] =
+            show_index(&reference, phase, |variant| variant == assigned).unwrap();
         assert!(
-            DoorProgram::new(entries, rows).is_none(),
+            fixture.admit().is_none(),
             "{placed:?} before {phase:?} for {assigned:?}"
         );
     }
