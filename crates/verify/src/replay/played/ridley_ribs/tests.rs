@@ -91,8 +91,8 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
             assert_eq!(timing, (Beat::Wide, 20), "ribs clock at fight cut {cut}");
         }
         let native = receipts(&record).unwrap();
+        let expected = exact_strip_observations(clock, &record.vram);
         if let Some(previous) = &held {
-            let expected = exact_strip_observations(clock, &record.vram);
             null_cuts = null_cuts.saturating_add(usize::from(&expected == previous));
             null_fields = null_fields.saturating_add(
                 expected[..2]
@@ -102,7 +102,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
                     .count(),
             );
         }
-        held = Some(exact_strip_observations(clock, &record.vram));
+        held = Some(expected);
         if !native.is_empty() {
             assert_eq!(
                 native.len(),
