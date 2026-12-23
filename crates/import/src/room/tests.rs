@@ -305,15 +305,15 @@ fn source_word(rom: Lorom<'_>, address: RomAddress) -> u16 {
 }
 
 fn conditions(image: Lorom<'_>, pointer: u16) -> Result<(RomAddress, Vec<Condition>), Refused> {
+    let read = Reader::new(image, "test room header");
     let mut reader = Cursor {
-        read: Reader::new(image, "test room header"),
         at: RomAddress::new(ROOM_BANK, pointer),
     };
-    let _: [u8; 9] = reader.take()?;
-    let doors = reader.pointer(ROOM_BANK)?;
+    let _: [u8; 9] = reader.take(read)?;
+    let doors = reader.pointer(read, ROOM_BANK)?;
     let mut conditions = Vec::new();
-    while let Some(condition) = condition(&mut reader)? {
-        let _state = reader.pointer(ROOM_BANK)?;
+    while let Some(condition) = condition(&mut reader, read)? {
+        let _state = reader.pointer(read, ROOM_BANK)?;
         conditions.push(condition);
     }
     Ok((doors, conditions))

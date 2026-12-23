@@ -257,31 +257,28 @@ impl Rooms {
     }
 }
 
-struct Cursor<'a> {
-    read: Reader<'a>,
+struct Cursor {
     at: RomAddress,
 }
 
-impl Cursor<'_> {
-    fn take<const N: usize>(&mut self) -> Result<[u8; N], Refused> {
-        let bytes = self.read.array(self.at)?;
-        self.at = self.read.advance(self.at, N)?;
+impl Cursor {
+    fn take<const N: usize>(&mut self, read: Reader<'_>) -> Result<[u8; N], Refused> {
+        let bytes = read.array(self.at)?;
+        self.at = read.advance(self.at, N)?;
         Ok(bytes)
     }
 
-    fn byte(&mut self) -> Result<u8, Refused> {
-        let [byte] = self.take()?;
+    fn byte(&mut self, read: Reader<'_>) -> Result<u8, Refused> {
+        let [byte] = self.take(read)?;
         Ok(byte)
     }
 
-    fn next_word(&mut self) -> Result<u16, Refused> {
-        let word = self.read.word(self.at)?;
-        self.at = self.read.advance(self.at, 2)?;
-        Ok(word)
+    fn next_word(&mut self, read: Reader<'_>) -> Result<u16, Refused> {
+        self.take(read).map(u16::from_le_bytes)
     }
 
-    fn pointer(&mut self, bank: u8) -> Result<RomAddress, Refused> {
-        Ok(RomAddress::new(bank, self.next_word()?))
+    fn pointer(&mut self, read: Reader<'_>, bank: u8) -> Result<RomAddress, Refused> {
+        Ok(RomAddress::new(bank, self.next_word(read)?))
     }
 }
 
@@ -291,15 +288,16 @@ pub fn decode(rom: Lorom<'_>, key: RoomKey) -> Result<Room, Refused> {
 
 fn read_room(rom: Lorom<'_>, key: RoomKey) -> Result<Room, Refused> {
     let read = Reader::new(rom, "header");
-    let mut reader = Cursor { read, at: key.0 };
-    let [index, area, x, y, width, height, up, down, cre] = reader.take()?;
+    let RoomKey(header_at) = key;
+    let mut reader = Cursor { at: header_at };
+    let [index, area, x, y, width, height, up, down, cre] = reader.take(read)?;
     let size = Screens { width, height };
     let region = Area::try_from(area).map_err(|_| read.refused(Why::Unknown))?;
-    let doors = reader.pointer(ROOM_BANK)?;
+    let doors = reader.pointer(read, ROOM_BANK)?;
     let mut conditional = Vec::new();
-    reader.read = read.record("state condition");
-    while let Some(condition) = condition(&mut reader)? {
-        let at = reader.pointer(ROOM_BANK)?;
+    let condition_reader = read.record("state condition");
+    while let Some(condition) = condition(&mut reader, condition_reader)? {
+        let at = reader.pointer(condition_reader, ROOM_BANK)?;
         let state = state(rom, at, size).map_err(|error| {
             error.in_record(&format!("conditional state {}", conditional.len()))
         })?;
@@ -345,18 +343,14 @@ fn door_list(
         .max();
     let count = named.into_iter().map(|last| last.saturating_add(1)).sum();
     let read = Reader::new(rom, "door list");
-    let mut list = Cursor { read, at };
+    let mut list = Cursor { at };
     let doors = (0..count)
         .map(|_| {
-            let header = list.pointer(DOOR_BANK)?;
+            let header = list.pointer(read, DOOR_BANK)?;
             if header.offset < BANK_ROM {
                 return Ok(Door::HeaderInRam(header.offset));
             }
-            let destination = Cursor {
-                read: read.record("door destination"),
-                at: header,
-            }
-            .next_word()?;
+            let destination = Cursor { at: header }.next_word(read.record("door destination"))?;
             Ok(Door::leading_to(destination))
         })
         .collect::<Result<Vec<Door>, Refused>>()?;
@@ -381,28 +375,28 @@ fn level(rom: Lorom<'_>, at: RomAddress) -> Result<DecodedLevel, Refused> {
     })
 }
 
-fn condition(reader: &mut Cursor<'_>) -> Result<Option<Condition>, Refused> {
-    let condition = match reader.next_word()? {
+fn condition(reader: &mut Cursor, read: Reader<'_>) -> Result<Option<Condition>, Refused> {
+    let condition = match reader.next_word(read)? {
         0xe5e6 => return Ok(None),
-        0xe5eb => Condition::Door(reader.pointer(DOOR_BANK)?),
+        0xe5eb => Condition::Door(reader.pointer(read, DOOR_BANK)?),
         0xe5ff => Condition::MainAreaBossDead,
         0xe612 => {
-            let number = reader.byte()?;
-            Condition::Event(event(number).ok_or_else(|| reader.read.refused(Why::Unknown))?)
+            let number = reader.byte(read)?;
+            Condition::Event(event(number).ok_or_else(|| read.refused(Why::Unknown))?)
         }
-        0xe629 => Condition::BossDead(BossBits(reader.byte()?)),
+        0xe629 => Condition::BossDead(BossBits(reader.byte(read)?)),
         0xe640 => Condition::MorphBall,
         0xe652 => Condition::MorphBallAndMissiles,
         0xe669 => Condition::PowerBombs,
         0xe678 => Condition::SpeedBooster,
-        _ => return Err(reader.read.refused(Why::Unknown)),
+        _ => return Err(read.refused(Why::Unknown)),
     };
     Ok(Some(condition))
 }
 
 fn state(rom: Lorom<'_>, at: RomAddress, size: Screens) -> Result<RoomState, Refused> {
     let read = Reader::new(rom, "state header");
-    let mut reader = Cursor { read, at };
+    let mut reader = Cursor { at };
     let [
         level_low,
         level_high,
@@ -410,17 +404,17 @@ fn state(rom: Lorom<'_>, at: RomAddress, size: Screens) -> Result<RoomState, Ref
         tileset,
         music_data,
         music_track,
-    ] = reader.take()?;
-    let fx = reader.pointer(FX_BANK)?;
-    let enemy_population = reader.pointer(ENEMY_POPULATION_BANK)?;
-    let enemy_set = reader.pointer(ENEMY_SET_BANK)?;
-    let layer2_scroll = reader.take()?;
-    let scroll = reader.pointer(ROOM_BANK)?;
-    let special_xray_blocks = reader.pointer(ROOM_BANK)?;
-    let main_code = reader.pointer(ROOM_BANK)?;
-    let plm_population = reader.pointer(ROOM_BANK)?;
-    let library_background = reader.pointer(ROOM_BANK)?;
-    let setup_code = reader.pointer(ROOM_BANK)?;
+    ] = reader.take(read)?;
+    let fx = reader.pointer(read, FX_BANK)?;
+    let enemy_population = reader.pointer(read, ENEMY_POPULATION_BANK)?;
+    let enemy_set = reader.pointer(read, ENEMY_SET_BANK)?;
+    let layer2_scroll = reader.take(read)?;
+    let scroll = reader.pointer(read, ROOM_BANK)?;
+    let special_xray_blocks = reader.pointer(read, ROOM_BANK)?;
+    let main_code = reader.pointer(read, ROOM_BANK)?;
+    let plm_population = reader.pointer(read, ROOM_BANK)?;
+    let library_background = reader.pointer(read, ROOM_BANK)?;
+    let setup_code = reader.pointer(read, ROOM_BANK)?;
     let level_at = crate::rom::address_from_long([level_low, level_high, level_bank]);
     let DecodedPopulation { plms, scroll_lists } = population(rom, plm_population)?;
     let DecodedLevel {
