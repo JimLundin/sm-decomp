@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use std::iter::repeat_n;
 
 use player::State;
-use player::movement::Phase;
+use player::appearance::Figure;
+use player::movement::{Phase, Samus, Vertical};
 use player::pose::{Action, Pose};
 use tilemap::{DoorExits, RoomCells, RoomContent, RoomWorld};
 use types::room_cell::{CellKind, Mark, RoomCell};
@@ -26,12 +27,28 @@ fn falling([x, y]: [u16; 2], action: Action, fall_fraction: u16, energy: WholeEn
         x: types::fixed(Wrapping(x), u16::MAX),
         y: types::fixed(Wrapping(y), u16::MAX),
     };
-    let mut state = State::appears(centre, Facing::Right, energy);
-    state.figure.pose.action = action;
-    state.movement.pose = state.figure.pose;
-    state.movement.vertical.phase = Phase::Falling;
-    state.movement.vertical.speed = types::fixed(Wrapping(3), fall_fraction);
-    state
+    let state = State::appears(centre, Facing::Right, energy);
+    let movement = state.movement;
+    let figure = state.figure;
+    let resting = figure.pose;
+    let vertical = movement.vertical;
+    let pose = Pose { action, ..resting };
+    State {
+        figure: Figure {
+            pose,
+            sprite: figure.sprite,
+        },
+        movement: Samus {
+            pose,
+            vertical: Vertical {
+                phase: Phase::Falling,
+                speed: types::fixed(Wrapping(3), fall_fraction),
+                ..vertical
+            },
+            ..movement
+        },
+        ..state
+    }
 }
 
 pub(crate) struct Floor {

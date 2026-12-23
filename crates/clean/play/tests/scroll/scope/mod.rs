@@ -14,10 +14,10 @@ use types::{
 use vector_file::NonEmpty;
 
 use super::{
-    BodySize, Candidate, Carried, CheckpointName, Contact, FixtureName, Installed, PlacementRow,
-    PlayerVisit, Receivers, ScreenGrid, Vector as ScrollVector, check_contacts, complete,
-    movement_report, no_reactions, player_inputs, position, reserved_places, screen_index,
-    start_running, vector, xy,
+    BodySize, Candidate, Carried, CheckpointName, Contact, FixtureName, InitialRoom, Installed,
+    PlacementRow, PlayerVisit, Receivers, ScreenGrid, Vector as ScrollVector, check_contacts,
+    complete, movement_report, no_reactions, player_inputs, position, reserved_places,
+    screen_index, start_running, vector, xy,
 };
 
 #[derive(Deserialize)]
@@ -310,14 +310,15 @@ impl Expect {
 
 fn check_player(label: &str, default: &FixtureName, case: &PlayerCase) {
     let fixture = vector(&case.fixture.as_ref().unwrap_or(default).0);
-    let super::InitialRoom {
+    let initial = fixture.start();
+    let InitialRoom {
         installed,
         mut carried,
         body,
-    } = fixture.start();
-    if let Some(waiting) = &case.restore {
-        carried = waiting_checkpoint(&fixture, carried, (&installed, &body), waiting);
-    }
+    } = match &case.restore {
+        Some(waiting) => waiting_checkpoint(&fixture, initial, waiting),
+        None => initial,
+    };
     if let Some(pose) = case.pose {
         assert_eq!(pose, Action::Running, "{label}");
         start_running(&mut carried);
@@ -381,23 +382,31 @@ fn assert_player_refusal(
 
 fn waiting_checkpoint(
     fixture: &ScrollVector,
-    carried: Carried,
-    (installed, body): (&Installed, &BodySize),
+    room: InitialRoom,
     name: &CheckpointName,
-) -> Carried {
+) -> InitialRoom {
+    let InitialRoom {
+        installed,
+        carried,
+        body,
+    } = room;
     let cut = fixture.cut.first();
     assert_eq!(cut.save.as_ref(), Some(name));
     let inputs = cut
         .player
         .inputs(&carried)
         .expect("waiting begins with a player visit");
-    let moved = report(&carried, body, Some(&inputs)).unwrap();
-    let mut receivers = Receivers::new(installed, carried.camera, cut.blocks);
+    let moved = report(&carried, &body, Some(&inputs)).unwrap();
+    let mut receivers = Receivers::new(&installed, carried.camera, cut.blocks);
     let waiting = visit(&mut receivers, carried, moved, &name.0);
     let restored = Origin::Restored.carry(waiting);
     restored.blocks.admit_scroll(&no_reactions()).unwrap();
     assert_eq!(reserved_places(&restored), 1);
-    restored
+    InitialRoom {
+        installed,
+        carried: restored,
+        body,
+    }
 }
 
 fn check_geometry(label: &str, default: &FixtureName, case: &GeometryCase) {
@@ -481,39 +490,43 @@ fn check_stand_in_answer(label: &str, carried: &Carried, from: [u16; 2], target:
     );
 }
 
+struct UnmountedScroll {
+    fixture: ScrollVector,
+    placement: PlacementRow,
+}
+
 fn check_places(label: &str, default: &FixtureName, case: &PlacesCase) {
     let mut fixture = vector(&default.0);
     let placement = fixture.room.scroll.take().unwrap();
+    let unmounted = UnmountedScroll { fixture, placement };
     for &origin in &case.origins {
-        check_places_origin(
-            &format!("{label} {origin:?}"),
-            &fixture,
-            case,
-            (origin, &placement),
-        );
+        check_places_origin(&format!("{label} {origin:?}"), &unmounted, case, origin);
     }
 }
 
 fn check_places_origin(
     label: &str,
-    fixture: &ScrollVector,
+    unmounted: &UnmountedScroll,
     case: &PlacesCase,
-    (origin, placement): (Origin, &PlacementRow),
+    origin: Origin,
 ) {
-    let super::InitialRoom {
-        mut installed,
+    let InitialRoom {
+        installed: base_installation,
         mut carried,
         body,
-    } = fixture.start();
+    } = unmounted.fixture.start();
+    let placement = &unmounted.placement;
     install_scroll_places(&mut carried, case, placement);
-    let change = tilemap::ScreenChange {
-        screen: xy(placement.screen),
-        becomes: placement.becomes,
+    let installed = Installed {
+        scroll: Some(super::InstalledScroll {
+            cell: xy(placement.cell),
+            change: tilemap::ScreenChange {
+                screen: xy(placement.screen),
+                becomes: placement.becomes,
+            },
+        }),
+        ..base_installation
     };
-    installed.scroll = Some(super::InstalledScroll {
-        cell: xy(placement.cell),
-        change,
-    });
     let restored_state = origin.carry(carried);
     let admitted = restored_state.blocks.admit_scroll(&no_reactions());
     if case.expect.result != ResultKind::Visits {

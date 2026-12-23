@@ -106,27 +106,26 @@ fn at([x, y]: [u16; 2]) -> Position {
 }
 
 fn carried_player(place: [u16; 2]) -> Samus {
-    let mut carried = Samus::appears(at(place), Facing::Left).samus;
-    carried.choices = Choices {
-        latest: Pose {
-            aim: Aim::Up,
-            ..carried.pose
-        },
-        before: Some(carried.pose),
-    };
-    carried
+    player_with_history(at(place), Facing::Left, Aim::Up)
 }
 
 fn completed_player(place: [u16; 2]) -> Samus {
-    let mut completed = Samus::appears(at(place), Facing::Right).samus;
-    completed.choices = Choices {
-        latest: Pose {
-            aim: Aim::Down,
-            ..completed.pose
+    player_with_history(at(place), Facing::Right, Aim::Down)
+}
+
+fn player_with_history(place: Position, facing: Facing, prior_aim: Aim) -> Samus {
+    let player = Samus::appears(place, facing).samus;
+    let pose = player.pose;
+    Samus {
+        choices: Choices {
+            latest: Pose {
+                aim: prior_aim,
+                ..pose
+            },
+            before: Some(pose),
         },
-        before: Some(completed.pose),
-    };
-    completed
+        ..player
+    }
 }
 
 struct Exchange {
