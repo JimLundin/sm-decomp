@@ -808,14 +808,14 @@ fn ordinary_held_offers(
 ) -> RoomSoundReport {
     RoomSound::new(sender)
         .finish(
+            None,
+            &[],
             OrdinarySoundOffers {
-                player: None,
                 warning: None,
                 held_drawing: admission.held_drawing(player),
-                hud: &[],
                 late_population: None,
+                service: NO_SERVICE,
             },
-            NO_SERVICE,
         )
         .unwrap()
 }

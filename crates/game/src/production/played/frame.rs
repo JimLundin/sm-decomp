@@ -349,14 +349,14 @@ pub(super) fn ordinary_effects(
 ) -> Result<play::RoomSoundReport, Fault> {
     sound
         .finish(
+            Some(her),
+            &hud.events,
             play::OrdinarySoundOffers {
-                player: Some(her),
                 warning,
                 held_drawing: None,
-                hud: &hud.events,
                 late_population: None,
+                service: admitted.audio.service,
             },
-            admitted.audio.service,
         )
         .map_err(Fault::Sound)
 }

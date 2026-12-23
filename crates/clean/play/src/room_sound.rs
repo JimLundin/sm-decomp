@@ -44,28 +44,25 @@ pub struct RoomSoundReport {
     pub writes: EffectServiceResult,
 }
 
-#[derive(Clone, Copy)]
-pub struct OrdinarySoundOffers<'a> {
-    pub player: Option<&'a PlayerReport>,
+pub struct OrdinarySoundOffers {
     pub warning: Option<EffectOffer>,
     pub held_drawing: Option<EffectOffer>,
-    pub hud: &'a [HudEvent],
-    pub late_population: Option<&'a PopulationSoundOffers>,
+    pub late_population: Option<PopulationSoundOffers>,
+    pub service: RoomSoundService,
 }
 
-impl OrdinarySoundOffers<'_> {
-    const fn player_sounds(&self) -> PlayerSoundOffers {
-        let Some(player) = self.player else {
-            return PlayerSoundOffers::NONE;
+impl OrdinarySoundOffers {
+    fn before_actor_picture(
+        player: Option<&PlayerReport>,
+        warning: Option<EffectOffer>,
+        held_drawing: Option<EffectOffer>,
+    ) -> impl Iterator<Item = EffectOffer> + '_ {
+        let sounds = match player {
+            Some(report) => report.sound_offers,
+            None => PlayerSoundOffers::NONE,
         };
-        player.sound_offers
-    }
-
-    fn before_actor_picture(&self) -> impl Iterator<Item = EffectOffer> + '_ {
-        let sounds = self.player_sounds();
-        let touchdown = self
-            .player
-            .and_then(|player| player.outcome.as_ref())
+        let touchdown = player
+            .and_then(|report| report.outcome.as_ref())
             .into_iter()
             .flat_map(|motion| motion.touchdown_requests.iter().copied());
         sounds
@@ -73,25 +70,19 @@ impl OrdinarySoundOffers<'_> {
             .into_iter()
             .chain(touchdown)
             .chain(sounds.palette)
-            .chain(self.warning)
-            .chain(sounds.drawing.or(self.held_drawing))
+            .chain(warning)
+            .chain(sounds.drawing.or(held_drawing))
     }
 
-    fn hud_clicks(&self) -> impl Iterator<Item = EffectOffer> + '_ {
-        self.hud.iter().filter_map(|event| match *event {
-            HudEvent::Click(offer) => Some(offer),
-            HudEvent::Switched { .. } => None,
-        })
-    }
-
-    fn late_population_offers(&self) -> impl Iterator<Item = EffectOffer> + '_ {
-        self.late_population.into_iter().flat_map(|sounds| {
+    fn late_population_offers(
+        population: Option<PopulationSoundOffers>,
+    ) -> impl Iterator<Item = EffectOffer> {
+        population.into_iter().flat_map(|sounds| {
             sounds
                 .turns
-                .iter()
-                .chain(&sounds.picture)
-                .chain(&sounds.late_room)
-                .copied()
+                .into_iter()
+                .chain(sounds.picture)
+                .chain(sounds.late_room)
         })
     }
 }
@@ -129,19 +120,25 @@ impl RoomSound {
 
     pub fn finish(
         mut self,
-        offers: OrdinarySoundOffers<'_>,
-        service: RoomSoundService,
+        player: Option<&PlayerReport>,
+        hud: &[HudEvent],
+        offers: OrdinarySoundOffers,
     ) -> Result<RoomSoundReport, EffectRefusal> {
+        let hud_clicks = hud.iter().filter_map(|event| match *event {
+            HudEvent::Click(offer) => Some(offer),
+            HudEvent::Switched { .. } => None,
+        });
         offer_all(
             &mut self.sender,
-            offers
-                .before_actor_picture()
+            OrdinarySoundOffers::before_actor_picture(player, offers.warning, offers.held_drawing)
                 .chain(self.picture)
-                .chain(offers.hud_clicks())
+                .chain(hud_clicks)
                 .chain(self.late_room)
-                .chain(offers.late_population_offers()),
+                .chain(OrdinarySoundOffers::late_population_offers(
+                    offers.late_population,
+                )),
         )?;
-        service_room(self.sender, service)
+        service_room(self.sender, offers.service)
     }
 }
 

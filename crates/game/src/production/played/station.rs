@@ -658,14 +658,14 @@ impl super::State {
         enemies.shake_ridley(offsets.actor_shake);
         let effects = play::RoomSound::new(self.effect_sender(content)?)
             .finish(
+                None,
+                &[],
                 play::OrdinarySoundOffers {
-                    player: None,
                     warning: None,
                     held_drawing: None,
-                    hud: &[],
-                    late_population: Some(&population.sounds),
+                    late_population: Some(population.sounds),
+                    service: passing.admitted.audio.service,
                 },
-                passing.admitted.audio.service,
             )
             .map_err(Fault::Sound)?;
         self.sender = effects.sender.into_state();

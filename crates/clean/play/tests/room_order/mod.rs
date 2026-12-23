@@ -470,14 +470,14 @@ fn ordinary(
         SelectButton::NotPressed
     };
     sound.finish(
+        report.as_ref(),
+        &hud_events(select, energy),
         OrdinarySoundOffers {
-            player: report.as_ref(),
             warning,
             held_drawing: None,
-            hud: &hud_events(select, energy),
-            late_population: Some(&late),
+            late_population: Some(late),
+            service: row.service,
         },
-        row.service,
     )
 }
 
