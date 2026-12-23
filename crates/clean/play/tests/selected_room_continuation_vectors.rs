@@ -6,8 +6,8 @@ use hud::{
     MapCellSet, MiniMapWake, NewArea, OutOfPlayInputs, PassageDraws, Selection,
 };
 use play::{
-    OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PassageRoom, PassageSamples, ordinary_doors,
-    ordinary_samples, passage_samples,
+    OrdinaryDoors, OrdinaryRoom, PassageRoom, PassageSamples, ordinary_doors, ordinary_samples,
+    passage_samples,
 };
 use player::movement::Samus;
 use player::pose::Aim;
@@ -457,7 +457,7 @@ fn run_ordinary(player: PlayerTurn, refuses: Option<Visit>) -> OrdinaryRun {
     let mut room = OrdinaryReceivers::new(player, refuses);
     let samples = ordinary_samples(&mut room, Candidate::unsampled());
     let sample_visits = room.visits();
-    let outcome = samples.and_then(|ordinary: OrdinarySamples<OrdinaryReceivers>| {
+    let outcome = samples.and_then(|ordinary| {
         assert_eq!(
             ordinary.hud_outputs(),
             &hud_outputs(),

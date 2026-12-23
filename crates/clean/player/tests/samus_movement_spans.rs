@@ -2,7 +2,7 @@
 
 use core::num::Wrapping;
 use player::movement::{MovementFrame, MovementRules, Outcome, Refused, Samus, Unmoved};
-use player::pose::{Pose, Sprite};
+use player::pose::Sprite;
 use types::{
     Block, Buttons, Cell, Facing, GridCell, Hitbox, Pair, Parity, Position, Radius, Set, Span,
     SpanCell, SpanLength, Way, World,
@@ -67,7 +67,7 @@ fn first_step(room: &SolidRoom) -> Result<Outcome, Unmoved<Overread>> {
         x: Wrapping(0),
         y: Wrapping(21),
     };
-    let mut body = |_: Pose| narrow;
+    let mut body = |_| narrow;
     let frame = MovementFrame {
         view_left: Wrapping(0),
         getaway_slowdown: player::movement::GetawaySlowdown::NONE,

@@ -36,16 +36,17 @@ fn the_doors_read_the_countdown_started_by_the_hud() {
     use actors::population::stage::Stage;
     use rooms::doors::{Activity, Door, Doors, ItemVisibility, Passage};
 
-    let played = state(Vec::new());
-    let offers_clock = |mut room: State| {
+    fn has_timer_activity(mut room: State) -> bool {
         room.passage.doors = Doors::Passing(Passage::through(Door {
             doorway: types::DoorwayId(0),
             items_dark: ItemVisibility::Visible,
         }));
         let turn = play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
         turn.doors.runs.contains(Activity::Timer)
-    };
-    assert!(!offers_clock(played.clone()));
+    }
+
+    let played = state(Vec::new());
+    assert!(!has_timer_activity(played.clone()));
     let mut after = post_move(&played, &played.samus.movement);
     after.countdown_start = StartTime::new(1, 0);
     let (hud, _) = played
@@ -55,7 +56,7 @@ fn the_doors_read_the_countdown_started_by_the_hud() {
             (&content(), &rules()),
         )
         .unwrap();
-    assert!(offers_clock(State { hud, ..played }));
+    assert!(has_timer_activity(State { hud, ..played }));
 }
 
 #[test]

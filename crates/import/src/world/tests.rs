@@ -448,7 +448,7 @@ fn shaft(escape: world::VentMount, ways_in: &[(DoorwayId, DoorRule)]) -> World {
         }]),
         default: vented(world::VentMount::Facing(world::VentFacing::Up)),
     };
-    let doorway = |&(id, rule): &(DoorwayId, DoorRule)| Doorway {
+    let doorway = |&(id, rule)| Doorway {
         id,
         room: CERES_ELEVATOR_ROOM,
         arrival: Arrival {

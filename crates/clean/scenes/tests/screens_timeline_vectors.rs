@@ -552,6 +552,11 @@ fn opportunities(vector: &Vector, fixture: &mut Fixture) -> Vec<MusicRequest> {
 
 #[test]
 fn an_unfinished_phase_can_reach_the_exit_but_the_exit_needs_finished_work() {
+    fn finish_preparation(cue: TitleStage, _: &mut TimelineLight) -> TimelinePhaseProgress {
+        assert_eq!(cue, TitleStage::Preparing);
+        TimelinePhaseProgress::Done
+    }
+
     let rows = [
         TimelineRow::Phase {
             when: TimelineWork::EveryCut,
@@ -570,23 +575,19 @@ fn an_unfinished_phase_can_reach_the_exit_but_the_exit_needs_finished_work() {
         position: timeline::before(StepIndex(0)),
         display: TimelineLight::unpaced(ScreenLight::BLACK),
     };
-    let phase = |cue, _: &mut TimelineLight| {
-        assert_eq!(cue, TitleStage::Preparing);
-        TimelinePhaseProgress::Done
-    };
-    let report = timeline::advance(&rows, state, opportunity, phase);
+    let report = timeline::advance(&rows, state, opportunity, finish_preparation);
     let expected_exit = timeline::before(StepIndex(1));
     assert_eq!(report.position, TimelinePosition::At(expected_exit));
     state.position = expected_exit;
     opportunity.work = CutEnd::Finished;
-    let next_report = timeline::advance(&rows, state, opportunity, phase);
+    let next_report = timeline::advance(&rows, state, opportunity, finish_preparation);
     assert_eq!(
         next_report.position,
         TimelinePosition::HandOn(TitleStage::FileSelectBegins)
     );
 
     state.position = timeline::before(StepIndex(2));
-    let final_report = timeline::advance(&rows, state, opportunity, phase);
+    let final_report = timeline::advance(&rows, state, opportunity, finish_preparation);
     assert_eq!(final_report.position, TimelinePosition::Exhausted);
     assert_eq!(final_report.music, []);
 }

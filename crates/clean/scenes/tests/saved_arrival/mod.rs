@@ -320,7 +320,7 @@ fn base_profile(stored: Settings) -> PlayerProfile {
         reserves: NO_STOCK,
         reserve_mode: Stored::Known(ReserveMode::NoTank),
         spare_supply_word: 0,
-        ammunition: EnumMap::from_fn(|_: Ammo| NO_STOCK),
+        ammunition: EnumMap::from_fn(|_| NO_STOCK),
         weapon: Stored::Known(Some(SELECTED_WEAPON)),
         play_time: NO_PLAY_TIME,
         placement_disabled: 0,

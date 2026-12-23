@@ -65,11 +65,11 @@ fn looks<const N: usize>(
     writes: usize,
 ) -> Result<[Vec<MapPatch>; N], Refused> {
     (0..N)
-        .map(|look: usize| {
+        .map(|look| {
             let pointer =
                 read.word(read.advance(Place::new(BANK, table), look.saturating_mul(2))?)?;
             let patches = (0..writes)
-                .map(|index: usize| tiles(read, pointer, index.saturating_mul(DESCRIPTOR_BYTES)))
+                .map(|index| tiles(read, pointer, index.saturating_mul(DESCRIPTOR_BYTES)))
                 .collect::<Result<Vec<_>, _>>()?;
             let end = read.advance(
                 Place::new(BANK, pointer),

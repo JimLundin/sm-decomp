@@ -24,7 +24,7 @@ use sound::{CueId, EffectOffer, MusicHeard, MusicReply, MusicRequest, MusicWaiti
 use types::options::Settings;
 use types::program::{Frames, Program};
 use types::save_files::{Binding, Control, default_controls};
-use types::supplies::{Ammo, Stock};
+use types::supplies::Stock;
 use types::{ControllerButton, Pair, Parity, Set};
 
 const LONG_HOLD: u16 = 100;
@@ -1069,7 +1069,7 @@ fn profile(entry: &EntryPart) -> PlayerProfile {
         reserves: Stock::EMPTY,
         reserve_mode: Stored::Known(types::supplies::ReserveMode::NoTank),
         spare_supply_word: 0,
-        ammunition: EnumMap::from_fn(|_: Ammo| Stock::EMPTY),
+        ammunition: EnumMap::from_fn(|_| Stock::EMPTY),
         weapon: Stored::Known(None),
         play_time: NO_PLAY_TIME,
         placement_disabled: 0,

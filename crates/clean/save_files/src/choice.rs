@@ -9,7 +9,7 @@ use types::ControllerButton;
 use types::file_select::Slot;
 use types::options::{FileBegins, Settings};
 use types::save_files::{Binding, default_controls};
-use types::supplies::{Ammo, ReserveMode, Stock};
+use types::supplies::{ReserveMode, Stock};
 
 use crate::files::{Refusal, SaveFiles};
 use crate::format::SaveFormat;
@@ -77,7 +77,7 @@ fn fresh_profile(working: &PlayerProfile) -> PlayerProfile {
         reserves: Stock::EMPTY,
         reserve_mode: Stored::Known(ReserveMode::NoTank),
         spare_supply_word: FRESH_SPARE_SUPPLY_WORD,
-        ammunition: EnumMap::from_fn(|_: Ammo| Stock::EMPTY),
+        ammunition: EnumMap::from_fn(|_| Stock::EMPTY),
         weapon: Stored::Known(None),
         play_time: NO_PLAY_TIME,
         placement_disabled: FRESH_STARTUP_VALUE,

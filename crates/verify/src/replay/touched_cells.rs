@@ -166,7 +166,7 @@ pub(crate) fn expected(
 pub(crate) fn difference(field: &str, expected: &[u8], actual: &[u8]) -> Option<String> {
     match field {
         REACHED => first_difference(expected, actual, reached_difference),
-        INSIDE => first_difference(expected, actual, |left: &Xy<u16>, right| {
+        INSIDE => first_difference(expected, actual, |left, right| {
             axis(left, right).map(String::from)
         }),
         _ => None,

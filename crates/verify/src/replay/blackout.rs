@@ -261,7 +261,7 @@ fn digits(r: &[u8]) -> Result<u32, Outcome> {
     let decimal = |at| {
         r.get(at)
             .copied()
-            .map(|n: u8| {
+            .map(|n| {
                 u32::from(n >> 4)
                     .saturating_mul(10)
                     .saturating_add(u32::from(n & 15))

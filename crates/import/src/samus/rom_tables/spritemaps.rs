@@ -51,11 +51,11 @@ pub(in crate::samus) fn load(rom: Lorom<'_>) -> Result<SamusSpritemaps, Refused>
         transition: read
             .record("Samus transition offsets")
             .array(TRANSITION_OFFSETS)?
-            .map(|byte: u8| i8::from_le_bytes([byte])),
+            .map(|byte| i8::from_le_bytes([byte])),
         drained: read
             .record("Samus drained offsets")
             .array(DRAINED_OFFSETS)?
-            .map(|byte: u8| i8::from_le_bytes([byte])),
+            .map(|byte| i8::from_le_bytes([byte])),
     };
     Ok(SamusSpritemaps::new(
         PoseHalves { top, bottom },
