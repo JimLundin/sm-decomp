@@ -103,7 +103,7 @@ impl TryFrom<RidleyPictureRows> for RidleyPictures {
 impl RidleyPictures {
     #[must_use]
     pub fn new(roar: Program<PictureFamily>, takeoff: Program<PictureFamily>) -> Option<Self> {
-        if !admits_roar(&roar) {
+        if !is_roar_sequence(&roar) {
             return None;
         }
         let lift_show = lift_show(&takeoff)?;
@@ -128,7 +128,7 @@ impl RidleyPictures {
     }
 }
 
-fn admits_roar(rows: &Program<PictureFamily>) -> bool {
+fn is_roar_sequence(rows: &Program<PictureFamily>) -> bool {
     matches!(
         rows.steps(),
         [
@@ -140,13 +140,13 @@ fn admits_roar(rows: &Program<PictureFamily>) -> bool {
                 hold: PictureHold::Settled,
                 shows: RidleyPictureShow { roaring: RoarPresence::Quiet, .. },
             },
-        ] if timed_voice(waiting, RoarPresence::Quiet)
-            && timed_voice(opening, RoarPresence::Voiced)
-            && later.iter().all(|row| timed_voice(row, RoarPresence::Voiced))
+        ] if is_timed_voice(waiting, RoarPresence::Quiet)
+            && is_timed_voice(opening, RoarPresence::Voiced)
+            && later.iter().all(|row| is_timed_voice(row, RoarPresence::Voiced))
     )
 }
 
-fn timed_voice(row: &Step<PictureFamily>, presence: RoarPresence) -> bool {
+fn is_timed_voice(row: &Step<PictureFamily>, presence: RoarPresence) -> bool {
     matches!(row, Step::Show { shows, hold: PictureHold::Timed(_) } if shows.roaring == presence)
 }
 
@@ -246,7 +246,7 @@ struct HeldShow {
 }
 
 impl RidleyPictureProgram {
-    pub(super) fn before_lift(&self, progress: PictureProgress) -> bool {
+    pub(super) fn is_before_lift(&self, progress: PictureProgress) -> bool {
         match (progress, self.lift_show) {
             (
                 PictureProgress::Timed(Cursor {

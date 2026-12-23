@@ -269,7 +269,7 @@ impl CeresRidley {
         }
         let program = content.picture_program(picture.program);
         if picture.program == PictureProgramKind::Takeoff
-            && program.before_lift(picture.progress)
+            && program.is_before_lift(picture.progress)
                 != (self.phase == RidleyPhase::InFlight(FlightPhase::TakingOff))
         {
             None
