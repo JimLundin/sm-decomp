@@ -1,4 +1,4 @@
-use super::{Outcome, Packet, Path, PathBuf, load};
+use super::{Admission, Outcome, Path, PathBuf, load, projection};
 use crate::replay::{
     Sources, admission, compare,
     index::{Index, Start},
@@ -32,11 +32,11 @@ fn native_case(packet: &Path) -> crate::replay::index::Case {
 fn native_projection_comes_from_the_case_alone() {
     let mut case = native_case(Path::new("input"));
     assert!(case.validate().is_ok());
-    let projection = case.expectations.projection.take().unwrap();
-    assert!(Packet::for_case(&case).is_none());
-    case.expectations.projection = Some(projection);
+    let declared = case.expectations.projection.take().unwrap();
+    assert!(projection(&case).is_none());
+    case.expectations.projection = Some(declared);
     case.expectations.projection.as_mut().unwrap().member = "../inputs/world.bin".to_owned();
-    assert!(Packet::for_case(&case).is_none());
+    assert!(projection(&case).is_none());
 }
 
 fn retained(actual: &ActualReader) -> Option<&player::movement::Outcome> {
@@ -206,7 +206,9 @@ fn native_search_corrupt_inputs_refuse_before_execution() {
 fn native_search_actual_query_refusal_retains_complete_state_and_output() {
     let (packet, rom) = source();
     let case = native_case(&packet);
-    let (mut inputs, _) = load(
+    let Admission {
+        input: mut inputs, ..
+    } = load(
         &case,
         &Sources {
             rom,

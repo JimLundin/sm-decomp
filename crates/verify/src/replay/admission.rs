@@ -179,7 +179,10 @@ pub(crate) fn admit_movement(
 
 fn movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     if case.inputs == InputProvider::NativeSearchInputs {
-        let (inputs, expected) = super::native_search::load(case, sources)?;
+        let super::native_search::Admission {
+            input: inputs,
+            expected,
+        } = super::native_search::load(case, sources)?;
         let production = admit_movement(inputs.seed, inputs.content.movement.clone())
             .map_err(|_| data_failure(None, "native search production admission"))?;
         return Ok(AdmittedCase {
