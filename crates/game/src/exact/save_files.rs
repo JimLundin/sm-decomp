@@ -29,6 +29,16 @@ const fn check(pair: CheckPair) -> Check {
     }
 }
 
+fn slot_record(file: &SaveFile, primary: Check, mirror: Check) -> SlotRecord {
+    let mut payload = EncodedRun::zeroed();
+    payload.as_mut_slice().copy_from_slice(&file.0);
+    SlotRecord {
+        payload,
+        primary: pair(primary),
+        mirror: pair(mirror),
+    }
+}
+
 impl SaveFormat for Format {
     fn completed_mark(&self) -> CompletionMark {
         self.0.completed
@@ -53,19 +63,10 @@ impl SaveFormat for Format {
         let [a, b, c] = ram.files;
         let [pa, pb, pc] = ram.checks.files;
         let [ma, mb, mc] = ram.mirror.files;
-        let slots = EnumMap::from_fn(|slot| {
-            let (file, primary, mirror) = match slot {
-                First => (a, pa, ma),
-                Second => (b, pb, mb),
-                Third => (c, pc, mc),
-            };
-            let mut payload = EncodedRun::zeroed();
-            payload.as_mut_slice().copy_from_slice(&file.0);
-            SlotRecord {
-                payload,
-                primary: pair(primary),
-                mirror: pair(mirror),
-            }
+        let slots = EnumMap::from_fn(|slot| match slot {
+            First => slot_record(&a, pa, ma),
+            Second => slot_record(&b, pb, mb),
+            Third => slot_record(&c, pc, mc),
         });
         let mut retained = RetainedBytes::zeroed();
         let mut mark = [0; MARK_BYTES];

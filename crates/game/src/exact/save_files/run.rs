@@ -22,39 +22,61 @@ const PROGRESS_BYTES: usize = 244;
 const PROGRESS: std::ops::Range<usize> = 96..96 + PROGRESS_BYTES;
 const MAP: std::ops::Range<usize> = 348..348 + PACKED_BYTES;
 const TAIL: usize = MAP.end;
-const AREAS: [Area; 7] = [
+const MAP_AREAS: [Area; data::save_files::MAP_AREAS] = [
     Area::Crateria,
     Area::Brinstar,
     Area::Norfair,
     Area::WreckedShip,
     Area::Maridia,
     Area::Tourian,
-    Area::Ceres,
 ];
-const ITEMS: [(u16, Item); 11] = [
-    (1, Item::VariaSuit),
-    (2, Item::SpringBall),
-    (4, Item::MorphBall),
-    (8, Item::ScrewAttack),
-    (0x20, Item::GravitySuit),
-    (0x100, Item::HiJumpBoots),
-    (0x200, Item::SpaceJump),
-    (0x1000, Item::Bombs),
-    (0x2000, Item::SpeedBooster),
-    (0x4000, Item::GrappleBeam),
-    (0x8000, Item::XRayScope),
+const AREAS: [Area; 7] = {
+    let [crateria, brinstar, norfair, wrecked_ship, maridia, tourian] = MAP_AREAS;
+    [
+        crateria,
+        brinstar,
+        norfair,
+        wrecked_ship,
+        maridia,
+        tourian,
+        Area::Ceres,
+    ]
+};
+struct FlagWord<K> {
+    mask: u16,
+    key: K,
+}
+
+impl<K> FlagWord<K> {
+    const fn new(mask: u16, key: K) -> Self {
+        Self { mask, key }
+    }
+}
+
+const ITEMS: [FlagWord<Item>; 11] = [
+    FlagWord::new(1, Item::VariaSuit),
+    FlagWord::new(2, Item::SpringBall),
+    FlagWord::new(4, Item::MorphBall),
+    FlagWord::new(8, Item::ScrewAttack),
+    FlagWord::new(0x20, Item::GravitySuit),
+    FlagWord::new(0x100, Item::HiJumpBoots),
+    FlagWord::new(0x200, Item::SpaceJump),
+    FlagWord::new(0x1000, Item::Bombs),
+    FlagWord::new(0x2000, Item::SpeedBooster),
+    FlagWord::new(0x4000, Item::GrappleBeam),
+    FlagWord::new(0x8000, Item::XRayScope),
 ];
-const BEAMS: [(u16, Beam); 5] = [
-    (1, Beam::Wave),
-    (2, Beam::Ice),
-    (4, Beam::Spazer),
-    (8, Beam::Plasma),
-    (0x1000, Beam::Charge),
+const BEAMS: [FlagWord<Beam>; 5] = [
+    FlagWord::new(1, Beam::Wave),
+    FlagWord::new(2, Beam::Ice),
+    FlagWord::new(4, Beam::Spazer),
+    FlagWord::new(8, Beam::Plasma),
+    FlagWord::new(0x1000, Beam::Charge),
 ];
-const BOSSES: [(u16, BossKind); 3] = [
-    (1, BossKind::MainBoss),
-    (2, BossKind::MiniBoss),
-    (4, BossKind::Torizo),
+const BOSSES: [FlagWord<BossKind>; 3] = [
+    FlagWord::new(1, BossKind::MainBoss),
+    FlagWord::new(2, BossKind::MiniBoss),
+    FlagWord::new(4, BossKind::Torizo),
 ];
 const WEAPONS: [Option<Selectable>; 6] = [
     None,
@@ -104,26 +126,26 @@ fn word(value: OpaqueValue) -> u16 {
     }
 }
 
-fn bits<K: Enum + Copy>(raw: u16, table: &[(u16, K)]) -> Set<K> {
+fn bits<K: Enum + Copy>(raw: u16, table: &[FlagWord<K>]) -> Set<K> {
     let mut set = Set::default();
-    for &(mask, key) in table {
-        if raw & mask != 0 {
-            set.insert(key);
+    for flag in table {
+        if raw & flag.mask != 0 {
+            set.insert(flag.key);
         } else {
-            set.remove(key);
+            set.remove(flag.key);
         }
     }
     set
 }
 
-fn overlay<K: Enum + Copy>(raw: u16, table: &[(u16, K)], set: &Set<K>) -> u16 {
-    table.iter().fold(raw, |bits, &(mask, key)| {
-        (bits & !mask) | if set.contains(key) { mask } else { 0 }
+fn overlay<K: Enum + Copy>(raw: u16, table: &[FlagWord<K>], set: &Set<K>) -> u16 {
+    table.iter().fold(raw, |bits, flag| {
+        (bits & !flag.mask) | if set.contains(flag.key) { flag.mask } else { 0 }
     })
 }
 
-fn unnamed_mask<K>(table: &[(u16, K)]) -> u16 {
-    !table.iter().fold(0, |named, &(mask, _)| named | mask)
+fn unnamed_mask<K>(table: &[FlagWord<K>]) -> u16 {
+    !table.iter().fold(0, |named, flag| named | flag.mask)
 }
 
 fn present_bits(mask: u16) -> impl Iterator<Item = u32> {
@@ -325,19 +347,23 @@ pub fn gear_words(gear: &Gear) -> [u16; 2] {
 }
 
 fn copy_prefix(destination: &mut [u16], source: &[u16]) {
-    for (out, &word) in destination.iter_mut().zip(source) {
-        *out = word;
+    let count = destination.len().min(source.len());
+    if let (Some(out), Some(words)) = (destination.get_mut(..count), source.get(..count)) {
+        out.copy_from_slice(words);
     }
+}
+
+fn write_gear(raw: &mut [u16], offset: usize, gear: &Gear) {
+    let [items, beams] = gear_pair(gear);
+    write(raw, offset, items);
+    write(raw, offset.wrapping_add(2), beams);
 }
 
 fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unencodable> {
     let bindings = binding_words(profile)?;
     copy_prefix(raw, profile.retained.words());
-    for (offset, gear) in [(0, profile.in_use), (1, profile.owned)] {
-        let [items, beams] = gear_pair(&gear);
-        write(raw, offset, items);
-        write(raw, offset.wrapping_add(2), beams);
-    }
+    write_gear(raw, 0, &profile.in_use);
+    write_gear(raw, 1, &profile.owned);
     copy_prefix(raw.get_mut(4..).unwrap_or_default(), &bindings.directions);
     let reserve_mode = match profile.reserve_mode {
         Stored::Unrecognized(value) => word(value),
@@ -374,35 +400,39 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
 fn encode_play_settings(profile: &PlayerProfile, raw: &mut [u16]) {
     let clock = profile.play_time;
     let old = play_time(raw);
-    for (index, value, prev) in [
-        (28, clock.frames.get(), old.frames.get()),
-        (29, clock.seconds.get(), old.seconds.get()),
-        (30, clock.minutes.get(), old.minutes.get()),
-        (31, clock.hours.get(), old.hours.get()),
-    ] {
-        if value != prev {
-            write(raw, index, u16::from(value));
-        }
-    }
+    write_clock(raw, 28, clock.frames.get(), old.frames.get());
+    write_clock(raw, 29, clock.seconds.get(), old.seconds.get());
+    write_clock(raw, 30, clock.minutes.get(), old.minutes.get());
+    write_clock(raw, 31, clock.hours.get(), old.hours.get());
+
     let language = match profile.settings.language {
         Language::English => 0,
         Language::Japanese => 1,
     };
-    let special_word = |setting| match setting {
-        SpecialSetting::Off => 0,
-        SpecialSetting::On => 1,
-    };
-    for (index, value) in [
-        (32, language),
-        (33, special_word(profile.settings.moonwalk)),
-        (36, special_word(profile.settings.weapon_reset)),
-    ] {
-        if (value != 0) != (read(raw, index) != 0) {
-            write(raw, index, value);
-        }
-    }
+    write_switch(raw, 32, language);
+    write_switch(raw, 33, special_word(profile.settings.moonwalk));
+    write_switch(raw, 36, special_word(profile.settings.weapon_reset));
     write(raw, 34, profile.placement_disabled);
     write(raw, 35, profile.startup_word);
+}
+
+fn write_clock(raw: &mut [u16], index: usize, value: u8, previous: u8) {
+    if previous != value {
+        write(raw, index, u16::from(value));
+    }
+}
+
+const fn special_word(setting: SpecialSetting) -> u16 {
+    match setting {
+        SpecialSetting::Off => 0,
+        SpecialSetting::On => 1,
+    }
+}
+
+fn write_switch(raw: &mut [u16], index: usize, value: u16) {
+    if (value != 0) != (read(raw, index) != 0) {
+        write(raw, index, value);
+    }
 }
 
 fn window<T>(raw: &[T], range: std::ops::Range<usize>) -> &[T] {
@@ -582,7 +612,7 @@ impl Format {
         let mut maps = blank_maps();
         let map = window(&bytes, MAP);
         let mut packed = map.iter().copied();
-        for (area, indices) in AREAS.into_iter().zip(&self.0.projection) {
+        for (area, indices) in MAP_AREAS.into_iter().zip(&self.0.projection) {
             unpack_map(maps[area].as_mut_slice(), indices, &mut packed);
         }
         RunSnapshot {
@@ -650,7 +680,7 @@ impl Format {
             .chain(std::iter::repeat(0))
             .map(|value| value.to_le_bytes()[0]);
         let mut packed = bytes.get_mut(MAP).unwrap_or_default().iter_mut();
-        for (current_area, indices) in AREAS.into_iter().zip(&self.0.projection) {
+        for (current_area, indices) in MAP_AREAS.into_iter().zip(&self.0.projection) {
             pack_map(
                 run.maps[current_area].as_slice(),
                 indices,
