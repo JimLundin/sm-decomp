@@ -44,17 +44,18 @@ fn listed(
     listed: &Listed,
     movie: &str,
 ) -> Result<Vec<Run>, String> {
-    if listed.movie != movie {
-        return Err(format!(
+    if listed.movie == movie {
+        listed
+            .run
+            .iter()
+            .map(|listing| checked(lock, seeds, movie, listing))
+            .collect()
+    } else {
+        Err(format!(
             "{PLAYED}: the runs play {}, not the milestone's {movie}",
             listed.movie
-        ));
+        ))
     }
-    listed
-        .run
-        .iter()
-        .map(|listing| checked(lock, seeds, movie, listing))
-        .collect()
 }
 
 fn reach(lock: &Lock, seeds: &mut Seeds, row: &Row, wanted: u64) -> Result<u64, String> {
@@ -108,10 +109,11 @@ fn checked(lock: &Lock, seeds: &mut Seeds, movie: &str, listing: &Listing) -> Re
             crate::replay::failure_text(&run.frames())
         )));
     }
-    if listing.origin != run.origin {
-        return Err(wrong(format!("origin is {:?}", run.origin)));
+    if listing.origin == run.origin {
+        Ok(run)
+    } else {
+        Err(wrong(format!("origin is {:?}", run.origin)))
     }
-    Ok(run)
 }
 
 #[cfg(test)]
