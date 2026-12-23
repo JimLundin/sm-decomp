@@ -22,7 +22,12 @@ fn source_look(rom: Lorom<'_>, at: u16) -> types::Look {
     data::level::cell::look(data::level::Tile::from_word(word)).unwrap()
 }
 
-fn native_show_looks(rom: Lorom<'_>) -> Vec<(usize, types::Look)> {
+struct NativeShow {
+    turn: usize,
+    look: types::Look,
+}
+
+fn native_show_looks(rom: Lorom<'_>) -> Vec<NativeShow> {
     let mut at = source_word(rom, CRUMBLE_HEADER + 2).checked_add(3).unwrap();
     let mut turn = 4_usize;
     let mut shows = Vec::new();
@@ -31,7 +36,10 @@ fn native_show_looks(rom: Lorom<'_>) -> Vec<(usize, types::Look)> {
         assert!((1..=32767).contains(&hold));
         let pattern = source_word(rom, at.checked_add(2).unwrap());
         assert!(source_word(rom, pattern) == 1, "expected a one-cell draw");
-        shows.push((turn, source_look(rom, pattern.checked_add(2).unwrap())));
+        shows.push(NativeShow {
+            turn,
+            look: source_look(rom, pattern.checked_add(2).unwrap()),
+        });
         turn = turn.checked_add(usize::from(hold)).unwrap();
         at = at.checked_add(4).unwrap();
     }
@@ -108,8 +116,8 @@ fn native_block_import_runs_to_retirement() {
                 },
             )
             .unwrap();
-        if let Some((_, shown)) = shows.iter().find(|(cut, _)| *cut == turn) {
-            look = *shown;
+        if let Some(show) = shows.iter().find(|show| show.turn == turn) {
+            look = show.look;
             kind = CellKind::Air;
             one_cell_draw(&report, look);
         } else if turn == 50 {
@@ -139,7 +147,7 @@ fn native_block_import_runs_to_retirement() {
     }
 }
 
-fn assert_place(place: &Place, turn: usize, shows: &[(usize, types::Look)]) {
+fn assert_place(place: &Place, turn: usize, shows: &[NativeShow]) {
     if turn == 51 {
         assert_eq!(*place, Place::Free);
         return;
@@ -149,7 +157,7 @@ fn assert_place(place: &Place, turn: usize, shows: &[(usize, types::Look)]) {
     };
     let next = shows
         .iter()
-        .map(|(cut, _)| *cut)
+        .map(|show| show.turn)
         .chain([50, 51])
         .find(|cut| *cut > turn)
         .unwrap();
