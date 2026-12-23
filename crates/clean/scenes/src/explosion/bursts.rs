@@ -221,12 +221,10 @@ pub(crate) fn validate(
         if !seen.insert(burst.id) {
             return Err(ExplosionRefusal::DuplicateBurstId(burst.id));
         }
-        let Some(available) = tracks else {
-            return Err(ExplosionRefusal::InvalidBurstCursor(burst.id));
-        };
-        if !available[burst.id.group].admits(burst.cursor) {
-            return Err(ExplosionRefusal::InvalidBurstCursor(burst.id));
-        }
+
+        let _ = tracks
+            .filter(|available| available[burst.id.group].admits(burst.cursor))
+            .ok_or(ExplosionRefusal::InvalidBurstCursor(burst.id))?;
     }
     Ok(())
 }
