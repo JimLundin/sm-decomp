@@ -207,26 +207,7 @@ fn check_departure_page(
     cut: u64,
 ) {
     let (expected, controls): (&[Observation], &[PageChange]) = match cut {
-        STATION_SETUP => (
-            &source.station,
-            &[
-                PageChange {
-                    word: 0,
-                    mask: 1,
-                    field: "explosion.map",
-                },
-                PageChange {
-                    word: 0,
-                    mask: 0x0100,
-                    field: "explosion.plane-tiles",
-                },
-                PageChange {
-                    word: 0x6000,
-                    mask: 1,
-                    field: "explosion.sprite-tiles",
-                },
-            ],
-        ),
+        STATION_SETUP => (&source.station, STATION_SETUP_CHANGES),
         STATION_FLASH => {
             let vram = departure.video().unwrap().memory.vram.as_slice();
             assert!(
@@ -236,42 +217,9 @@ fn check_departure_page(
                     .eq(source.station[1].bytes.iter().copied()),
                 "the flash keeps the original affine pixels"
             );
-            (
-                &source.flash,
-                &[
-                    PageChange {
-                        word: 0,
-                        mask: 1,
-                        field: "explosion.ship-front",
-                    },
-                    PageChange {
-                        word: 0x300,
-                        mask: 1,
-                        field: "explosion.empty-lower",
-                    },
-                ],
-            )
+            (&source.flash, STATION_FLASH_CHANGES)
         }
-        ZEBES_SETUP => (
-            &source.zebes,
-            &[
-                PageChange {
-                    word: 0,
-                    mask: 1,
-                    field: "zebes.pages.ship",
-                },
-                PageChange {
-                    word: 0x5c00,
-                    mask: 0x4000,
-                    field: "zebes.pages.flat",
-                },
-                PageChange {
-                    word: 0x6000,
-                    mask: 1,
-                    field: "zebes.pages.tiles",
-                },
-            ],
-        ),
+        ZEBES_SETUP => (&source.zebes, ZEBES_SETUP_CHANGES),
         _ => return,
     };
     let project = |played: &Production| match output.escape() {
@@ -282,12 +230,24 @@ fn check_departure_page(
         _ => panic!("departure art cut {cut}"),
     };
     compared(cut, expected, &project(departure)).unwrap();
-    PageControls {
-        cut,
-        expected,
-        controls,
+    for change in controls {
+        let field = change.field;
+        let changed = change.applied(departure, cut);
+        let actual = project(&changed);
+        assert_eq!(
+            compared(cut, expected, &actual),
+            Err(Outcome::Difference {
+                cut,
+                field: field.into()
+            }),
+        );
+        let other: Vec<_> = expected
+            .iter()
+            .filter(|sample| sample.field != field)
+            .cloned()
+            .collect();
+        compared(cut, &other, &actual).unwrap();
     }
-    .detect_changes(departure, project);
 }
 
 fn standalone_pages(rom: &std::path::Path, rows: &mut super::super::Rows<'_>) -> Production {
@@ -351,43 +311,54 @@ impl PageChange {
     }
 }
 
-struct PageControls<'a> {
-    cut: u64,
-    expected: &'a [Observation],
-    controls: &'a [PageChange],
-}
+const STATION_SETUP_CHANGES: &[PageChange] = &[
+    PageChange {
+        word: 0,
+        mask: 1,
+        field: "explosion.map",
+    },
+    PageChange {
+        word: 0,
+        mask: 0x0100,
+        field: "explosion.plane-tiles",
+    },
+    PageChange {
+        word: 0x6000,
+        mask: 1,
+        field: "explosion.sprite-tiles",
+    },
+];
 
-impl PageControls<'_> {
-    fn detect_changes(
-        &self,
-        production: &Production,
-        project: impl Fn(&Production) -> Vec<Observation>,
-    ) {
-        let &Self {
-            cut,
-            expected,
-            controls,
-        } = self;
-        for change in controls {
-            let field = change.field;
-            let changed = change.applied(production, cut);
-            let actual = project(&changed);
-            assert_eq!(
-                compared(cut, expected, &actual),
-                Err(Outcome::Difference {
-                    cut,
-                    field: field.into()
-                }),
-            );
-            let other: Vec<_> = expected
-                .iter()
-                .filter(|sample| sample.field != field)
-                .cloned()
-                .collect();
-            compared(cut, &other, &actual).unwrap();
-        }
-    }
-}
+const STATION_FLASH_CHANGES: &[PageChange] = &[
+    PageChange {
+        word: 0,
+        mask: 1,
+        field: "explosion.ship-front",
+    },
+    PageChange {
+        word: 0x300,
+        mask: 1,
+        field: "explosion.empty-lower",
+    },
+];
+
+const ZEBES_SETUP_CHANGES: &[PageChange] = &[
+    PageChange {
+        word: 0,
+        mask: 1,
+        field: "zebes.pages.ship",
+    },
+    PageChange {
+        word: 0x5c00,
+        mask: 0x4000,
+        field: "zebes.pages.flat",
+    },
+    PageChange {
+        word: 0x6000,
+        mask: 1,
+        field: "zebes.pages.tiles",
+    },
+];
 
 fn words(values: &[u16]) -> Vec<u8> {
     values.iter().copied().flat_map(u16::to_le_bytes).collect()
