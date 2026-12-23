@@ -298,18 +298,32 @@ impl IntroPermission {
             CutPermissions,
             Offer::{Offered, Withheld},
         };
-        let (new_work, room_advance, publication) = match self {
-            Self::Hold => (Withheld, Withheld, Withheld),
-            Self::Begin => (Offered, Withheld, Withheld),
-            Self::BeginAndRoom => (Offered, Offered, Withheld),
-            Self::RoomAndPublish => (Withheld, Offered, Offered),
-            Self::Publish => (Withheld, Withheld, Offered),
-        };
-        CutPermissions {
+        const HOLD: CutPermissions = CutPermissions {
             scene_work_end: Withheld,
-            new_work,
-            room_advance,
-            publication,
+            new_work: Withheld,
+            room_advance: Withheld,
+            publication: Withheld,
+        };
+        match self {
+            Self::Hold => HOLD,
+            Self::Begin => CutPermissions {
+                new_work: Offered,
+                ..HOLD
+            },
+            Self::BeginAndRoom => CutPermissions {
+                new_work: Offered,
+                room_advance: Offered,
+                ..HOLD
+            },
+            Self::RoomAndPublish => CutPermissions {
+                room_advance: Offered,
+                publication: Offered,
+                ..HOLD
+            },
+            Self::Publish => CutPermissions {
+                publication: Offered,
+                ..HOLD
+            },
         }
     }
 }
