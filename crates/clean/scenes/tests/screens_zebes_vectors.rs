@@ -184,41 +184,64 @@ fn state(before: &Snapshot) -> ZebesState {
     }
 }
 
-fn stage_fields(stage: ZebesStage) -> (Stage, u8, u8, u16, u16) {
+struct StageFields {
+    stage: Stage,
+    beat: u8,
+    fade: u8,
+    age: u16,
+    hold: u16,
+}
+
+impl StageFields {
+    const fn of(stage: Stage) -> Self {
+        Self {
+            stage,
+            beat: 0,
+            fade: 0,
+            age: 0,
+            hold: 0,
+        }
+    }
+}
+
+fn stage_fields(stage: ZebesStage) -> StageFields {
     match stage {
-        ZebesStage::Revealing { fade, beat } => (
-            Stage::Revealing,
-            beat.get(),
-            u8::try_from(fade.get()).unwrap(),
-            0,
-            0,
-        ),
-        ZebesStage::Caption { age } => (Stage::Caption, 0, 0, age.0, 0),
-        ZebesStage::Still { hold } => (Stage::Still, 0, 0, 0, hold.get()),
-        ZebesStage::Pending => (Stage::Pending, 0, 0, 0, 0),
-        ZebesStage::Rightward => (Stage::Rightward, 0, 0, 0, 0),
-        ZebesStage::Banking => (Stage::Banking, 0, 0, 0, 0),
-        ZebesStage::Leftward => (Stage::Leftward, 0, 0, 0, 0),
-        ZebesStage::Sliding => (Stage::Sliding, 0, 0, 0, 0),
-        ZebesStage::Leaving => (Stage::Leaving, 0, 0, 0, 0),
-        ZebesStage::Complete => (Stage::Complete, 0, 0, 0, 0),
+        ZebesStage::Revealing { fade, beat } => StageFields {
+            beat: beat.get(),
+            fade: u8::try_from(fade.get()).unwrap(),
+            ..StageFields::of(Stage::Revealing)
+        },
+        ZebesStage::Caption { age } => StageFields {
+            age: age.0,
+            ..StageFields::of(Stage::Caption)
+        },
+        ZebesStage::Still { hold } => StageFields {
+            hold: hold.get(),
+            ..StageFields::of(Stage::Still)
+        },
+        ZebesStage::Pending => StageFields::of(Stage::Pending),
+        ZebesStage::Rightward => StageFields::of(Stage::Rightward),
+        ZebesStage::Banking => StageFields::of(Stage::Banking),
+        ZebesStage::Leftward => StageFields::of(Stage::Leftward),
+        ZebesStage::Sliding => StageFields::of(Stage::Sliding),
+        ZebesStage::Leaving => StageFields::of(Stage::Leaving),
+        ZebesStage::Complete => StageFields::of(Stage::Complete),
     }
 }
 
 fn check_state(id: &str, after: &Snapshot, actual: &ZebesState) {
-    let (stage_name, beat, fade, age, hold) = stage_fields(actual.stage);
-    assert_eq!(stage_name, after.stage, "{id}: stage");
-    let counters = [
-        (after.beat.map(u16::from), u16::from(beat), "beat"),
-        (after.fade.map(u16::from), u16::from(fade), "fade"),
-        (after.age, age, "age"),
-        (after.hold, hold, "hold"),
-    ];
-    for (expected, got, field) in counters {
-        if let Some(wanted) = expected {
-            assert_eq!(got, wanted, "{id}: {field}");
-        }
-    }
+    let StageFields {
+        stage,
+        beat,
+        fade,
+        age,
+        hold,
+    } = stage_fields(actual.stage);
+    assert_eq!(stage, after.stage, "{id}: stage");
+    check_counter(id, "beat", after.beat.map(u16::from), u16::from(beat));
+    check_counter(id, "fade", after.fade.map(u16::from), u16::from(fade));
+    check_counter(id, "age", after.age, age);
+    check_counter(id, "hold", after.hold, hold);
     if let Some(expected) = after.view {
         assert_eq!(actual.view, expected, "{id}: view");
     }
@@ -233,6 +256,12 @@ fn check_state(id: &str, after: &Snapshot, actual: &ZebesState) {
     }
     if let Some(expected) = &after.pictures {
         assert_eq!(actual.pictures, expected.0, "{id}: pictures");
+    }
+}
+
+fn check_counter(id: &str, field: &str, expected: Option<u16>, got: u16) {
+    if let Some(wanted) = expected {
+        assert_eq!(got, wanted, "{id}: {field}");
     }
 }
 
@@ -445,7 +474,7 @@ fn fly(subtitles: SubtitleChoice, rules: Rules) -> Vec<Turn> {
             FrameAdvance::Finished { rules, subtitles },
         );
         turns.push(Turn {
-            stage: stage_fields(state.stage).0,
+            stage: stage_fields(state.stage).stage,
             report,
         });
         if turns
