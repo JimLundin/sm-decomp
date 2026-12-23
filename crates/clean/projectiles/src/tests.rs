@@ -3366,29 +3366,27 @@ fn cinematic_turn(
         point_response: r.point_response.unwrap_or(ContactResponse::Passes),
         ..ScriptedWorld::default()
     };
-    let mut cooldown_after_spacing = None;
-    let update = match route {
-        WeaponsRoute::Complete => {
-            IntroFightTurn::new(&input, &content, Rules::REFERENCE, &mut world)
-                .update(&mut state, supply)
-                .unwrap()
-        }
+    let spaced = match route {
+        WeaponsRoute::Complete => None,
         WeaponsRoute::Discovery { spacings } => {
-            let mut turn = SpacedWeaponsTurn {
+            let skipped = SpacedWeaponsTurn {
                 prior_cooldown: state.cooldown,
             };
-            for _ in 0..spacings {
-                turn = space_discovery_release(&mut state);
-            }
-            cooldown_after_spacing = Some(state.cooldown);
-            turn.continue_release(
-                IntroFightTurn::new(&input, &content, Rules::REFERENCE, &mut world),
-                &mut state,
-                supply,
+            Some(
+                (0..spacings)
+                    .map(|_| space_discovery_release(&mut state))
+                    .last()
+                    .unwrap_or(skipped),
             )
-            .unwrap()
         }
     };
+    let cooldown_after_spacing = spaced.as_ref().map(|_| state.cooldown);
+    let turn = IntroFightTurn::new(&input, &content, Rules::REFERENCE, &mut world);
+    let update = match spaced {
+        None => turn.update(&mut state, supply),
+        Some(prepared) => prepared.continue_release(turn, &mut state, supply),
+    }
+    .unwrap();
     assert_eq!(state, roundtrip(&state)?, "complete State serde roundtrip");
     let observed = intro_outcome(&state, &update, &world, &content.missile).with_ammo(supply.ammo);
     Ok(RouteOutcome {
