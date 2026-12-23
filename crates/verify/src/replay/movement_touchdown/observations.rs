@@ -107,23 +107,7 @@ impl Captured {
         self,
         fifo: &sender_offer::ContactFifo,
     ) -> Result<ExpectedCut, Outcome> {
-        if self.selected_action != SelectedAction::Landing
-            || self.touchdown_graphics != TouchdownGraphics::Published
-            || self.group != SoundGroup::Contact
-            || fifo.ingress_prefetch != self.observed.contact_ingress.master_ticks
-            || self.observed.contact_ingress.master_ticks
-                >= self.observed.graphics_opportunity.master_ticks
-            || self.observed.graphics_opportunity.master_ticks
-                >= self.observed.clear_graphics_slots.master_ticks
-            || self.observed.clear_graphics_slots.master_ticks
-                >= self.observed.graphics_complete.master_ticks
-            || self.observed.graphics_complete.master_ticks
-                >= self.observed.clear_vertical_motion.master_ticks
-            || self.observed.clear_vertical_motion.master_ticks >= self.contact_service_master_ticks
-            || fifo.service_master_ticks != self.contact_service_master_ticks
-            || fifo.queue != self.contact_service_queue
-            || fifo.progress != self.contact_service_progress
-        {
+        if !self.has_ordered_contact(fifo) {
             return Err(data_failure(
                 Some(self.cut),
                 "touchdown independent consumer bracket",
@@ -154,6 +138,25 @@ impl Captured {
             output_count: 2,
             replies: 0,
         })
+    }
+
+    fn has_ordered_contact(&self, fifo: &sender_offer::ContactFifo) -> bool {
+        self.selected_action == SelectedAction::Landing
+            && self.touchdown_graphics == TouchdownGraphics::Published
+            && self.group == SoundGroup::Contact
+            && fifo.ingress_prefetch == self.observed.contact_ingress.master_ticks
+            && self.observed.contact_ingress.master_ticks
+                < self.observed.graphics_opportunity.master_ticks
+            && self.observed.graphics_opportunity.master_ticks
+                < self.observed.clear_graphics_slots.master_ticks
+            && self.observed.clear_graphics_slots.master_ticks
+                < self.observed.graphics_complete.master_ticks
+            && self.observed.graphics_complete.master_ticks
+                < self.observed.clear_vertical_motion.master_ticks
+            && self.observed.clear_vertical_motion.master_ticks < self.contact_service_master_ticks
+            && fifo.service_master_ticks == self.contact_service_master_ticks
+            && fifo.queue == self.contact_service_queue
+            && fifo.progress == self.contact_service_progress
     }
 
     fn fields(&self, fifo: &sender_offer::ContactFifo) -> Result<Vec<Observation>, Outcome> {
