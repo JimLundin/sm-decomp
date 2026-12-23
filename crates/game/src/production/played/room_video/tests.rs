@@ -11,10 +11,11 @@ use data::assets::art::{TILE_SIDE, Tile, TileRef};
 use data::assets::landing_site::{BACKGROUND_TILES, Fills, OBJECT_TILES};
 
 fn sprites_with_first(first: Tile) -> TileSheet {
-    let mut sprites = Vec::with_capacity(OBJECT_TILES);
-    sprites.push(first);
-    sprites.resize(OBJECT_TILES, Tile::default());
-    TileSheet(sprites)
+    TileSheet(
+        std::iter::once(first)
+            .chain(std::iter::repeat_n(Tile::default(), OBJECT_TILES - 1))
+            .collect(),
+    )
 }
 
 const fn top_row_tile(pixels: [u8; TILE_SIDE]) -> Tile {
@@ -59,12 +60,16 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
     let start = index(Room(RoomTarget::SpritePage));
     room.video.memory.vram.as_mut_slice()[start] = 0xbeef;
     let mut invalid = graphics.clone();
-    invalid.background.0[1].0[2][3] = 4;
+    let TileSheet(background) = &mut invalid.background;
+    let Tile(pixels) = &mut background[1];
+    pixels[2][3] = 4;
     let before = room.clone();
     assert!(room.standard_graphics(&invalid).is_none());
     assert_eq!(room, before);
     invalid = graphics.clone();
-    invalid.sprites.0.last_mut().unwrap().0[7][7] = 16;
+    let TileSheet(sprites) = &mut invalid.sprites;
+    let Tile([.., bottom_row]) = sprites.last_mut().unwrap();
+    bottom_row[7] = 16;
     assert!(room.standard_graphics(&invalid).is_none());
     assert_eq!(room, before);
     room.standard_graphics(&graphics).unwrap();
@@ -187,26 +192,30 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
         first_sprite_tile: TileRef(192),
         source,
     }]));
-    room.picture = BackgroundPicture {
+    let back_scroll = Scroll { x: 5, y: 6 };
+    let picture = BackgroundPicture {
         alignment: render::level_lines::FrontAlignment(Scroll { x: 1, y: 2 }.pixels()),
         anchor: Some(render::level_lines::ShaftAnchor(
             Scroll { x: 3, y: 4 }.pixels(),
         )),
-        prepared: Scroll { x: 5, y: 6 }.pixels(),
+        prepared: back_scroll.pixels(),
     };
-    let picture = room.picture;
-    room.video.batch.registers.scroll[1] = Scroll { x: 5, y: 6 };
-    room.pending_platform = Some(Platform {
-        start: platform,
-        tiles: [7, 8, 9, 10].map(data::assets::shaft::PlatformTile),
-    });
-    room.video.memory.vram.as_mut_slice()[usize::from(platform.0)..][..4]
+    room.video.batch.registers.scroll[1] = back_scroll;
+    let mut staged = RoomVideo {
+        picture,
+        pending_platform: Some(Platform {
+            start: platform,
+            tiles: [7, 8, 9, 10].map(data::assets::shaft::PlatformTile),
+        }),
+        ..room
+    };
+    staged.video.memory.vram.as_mut_slice()[usize::from(platform.0)..][..4]
         .copy_from_slice(&[0x1400, 0x3901, 0x9a02, 0xe403]);
-    room.begin_ordinary_sprites();
-    room.video.batch.oam.low[0].x = 12;
-    room.video.memory.vram.as_mut_slice()[shadow.clone()].fill(0);
+    staged.begin_ordinary_sprites();
+    staged.video.batch.oam.low[0].x = 12;
+    staged.video.memory.vram.as_mut_slice()[shadow.clone()].fill(0);
 
-    let mut restored_room = restore(room);
+    let mut restored_room = restore(staged);
     assert_eq!(restored_room.picture, picture);
     assert_eq!(restored_room.shaft_bg2_shadow().unwrap()[0], 0x00ff);
     assert_eq!(restored_room.video.memory.vram.as_slice()[shadow.start], 0);
