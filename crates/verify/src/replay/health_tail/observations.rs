@@ -92,8 +92,9 @@ impl Expected {
         previous_shown: u16,
     ) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
         let expected = self.project()?;
-        let actual = project(&Cut {
-            health: &Maintenance::new(state.health, WarningSound::observed(health.warning_sound)?),
+        let maintenance =
+            Maintenance::new(state.health, WarningSound::observed(health.warning_sound)?);
+        let actual = maintenance.project(&Cut {
             protection: state.health.protection.get(),
             protection_drawn: health.protection_drawn.get(),
             drawn_energy: state.samus.appearance.drawn_energy.get(),
@@ -109,8 +110,7 @@ impl Expected {
     }
 
     fn project(&self) -> Result<Vec<Observation>, Outcome> {
-        project(&Cut {
-            health: &self.after_maintenance,
+        self.after_maintenance.project(&Cut {
             protection: self.protection_after_late_tick,
             protection_drawn: self.protection_after_impact,
             drawn_energy: self.previous_energy_after,
@@ -121,8 +121,7 @@ impl Expected {
     }
 }
 
-struct Cut<'a> {
-    health: &'a Maintenance,
+struct Cut {
     protection: u8,
     protection_drawn: u8,
     drawn_energy: u16,
@@ -131,30 +130,28 @@ struct Cut<'a> {
     gauge_words: [u16; GAUGE_WORDS],
 }
 
-fn project(cut: &Cut<'_>) -> Result<Vec<Observation>, Outcome> {
-    let health = cut.health;
-    let fields = [
-        Observation::quantity("health.protection", i64::from(cut.protection)),
-        Observation::quantity("health.energy.whole", i64::from(health.energy_whole)),
-        Observation::quantity("health.energy.fraction", i64::from(health.energy_fraction)),
-        Observation::quantity("health.pending.whole", i64::from(health.pending_whole)),
-        Observation::quantity(
-            "health.pending.fraction",
-            i64::from(health.pending_fraction),
-        ),
-        Observation::encoded("health.warning", &health.warning)?,
-        Observation::quantity("appearance.drawing.energy", i64::from(cut.drawn_energy)),
-        Observation::quantity("hud.gauge.shown", i64::from(cut.shown_energy)),
-        Observation::encoded("hud.gauge.redrawn", &cut.gauge)?,
-        Observation::encoded("health.warning.request", &health.warning_sound)?,
-        Observation::quantity("health.protection_drawn", i64::from(cut.protection_drawn)),
-    ];
-    Ok(fields
-        .into_iter()
-        .chain(cut.gauge_words.iter().enumerate().map(|(index, word)| {
-            Observation::quantity(format!("hud.gauge.word.{index}"), i64::from(*word))
-        }))
-        .collect())
+impl Maintenance {
+    fn project(&self, cut: &Cut) -> Result<Vec<Observation>, Outcome> {
+        let fields = [
+            Observation::quantity("health.protection", i64::from(cut.protection)),
+            Observation::quantity("health.energy.whole", i64::from(self.energy_whole)),
+            Observation::quantity("health.energy.fraction", i64::from(self.energy_fraction)),
+            Observation::quantity("health.pending.whole", i64::from(self.pending_whole)),
+            Observation::quantity("health.pending.fraction", i64::from(self.pending_fraction)),
+            Observation::encoded("health.warning", &self.warning)?,
+            Observation::quantity("appearance.drawing.energy", i64::from(cut.drawn_energy)),
+            Observation::quantity("hud.gauge.shown", i64::from(cut.shown_energy)),
+            Observation::encoded("hud.gauge.redrawn", &cut.gauge)?,
+            Observation::encoded("health.warning.request", &self.warning_sound)?,
+            Observation::quantity("health.protection_drawn", i64::from(cut.protection_drawn)),
+        ];
+        Ok(fields
+            .into_iter()
+            .chain(cut.gauge_words.iter().enumerate().map(|(index, word)| {
+                Observation::quantity(format!("hud.gauge.word.{index}"), i64::from(*word))
+            }))
+            .collect())
+    }
 }
 
 #[cfg(test)]
