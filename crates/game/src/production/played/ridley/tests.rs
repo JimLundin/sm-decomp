@@ -1,7 +1,7 @@
 use super::run;
-use crate::production::played::Fault;
 use crate::production::played::station::ActorFault;
 use crate::production::played::tests::{content, rules};
+use crate::production::played::{Content, Fault};
 use actors::bosses::ridley::CeresRidley;
 use actors::bosses::ridley::phase::{Attack, FlightPhase, RidleyPhase};
 use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
@@ -19,7 +19,7 @@ fn colour(bits: u16) -> Colour {
     Colour::new(bits).unwrap()
 }
 
-fn waking() -> RidleyContent {
+fn waking(base: RidleyContent) -> RidleyContent {
     RidleyContent {
         eye_steps: FadeSets::new(vec![
             EyeColours([colour(0x101), colour(0x102), colour(0x103)]),
@@ -27,7 +27,7 @@ fn waking() -> RidleyContent {
         ])
         .unwrap(),
         body_sets: FadeSets::new(vec![body(0x300), body(0x400)]).unwrap(),
-        ..content().ridley
+        ..base
     }
 }
 
@@ -64,13 +64,21 @@ fn far() -> Her {
     })
 }
 
+struct RidleyObservation {
+    phase: RidleyPhase,
+    hit: Option<Hit>,
+}
+
 fn ran_by(
     phase: RidleyPhase,
     her: &Her,
     palette: &mut Palettes,
-) -> Result<(RidleyPhase, Option<Hit>), Fault> {
-    let mut content = content();
-    content.ridley = waking();
+) -> Result<RidleyObservation, Fault> {
+    let base = content();
+    let content = Content {
+        ridley: waking(base.ridley),
+        ..base
+    };
     let random = RandomSequence {
         number: RandomNumber(1),
     };
@@ -94,12 +102,15 @@ fn ran_by(
         for (_, colours) in run.colour_runs(&content.ridley, content.ceres_colours.owners) {
             super::show(&colours, &content, palette)?;
         }
-        Ok((run.ridley.phase, run.hit))
+        Ok(RidleyObservation {
+            phase: run.ridley.phase,
+            hit: run.hit,
+        })
     })
 }
 
 fn ran(phase: RidleyPhase, palette: &mut Palettes) -> Result<RidleyPhase, Fault> {
-    ran_by(phase, &far(), palette).map(|(next_phase, _)| next_phase)
+    ran_by(phase, &far(), palette).map(|observation| observation.phase)
 }
 
 fn unlit() -> Palettes {
@@ -153,7 +164,7 @@ fn the_run_he_turns_tangible_hits_her_at_his_tails_tip() {
         x: tip.x - Wrapping(1),
         ..tip
     };
-    let (phase, hit) = ran_by(turning, &her(left_of_it), &mut unlit()).unwrap();
+    let RidleyObservation { phase, hit } = ran_by(turning, &her(left_of_it), &mut unlit()).unwrap();
     assert!(phase.tangible());
     assert_eq!(
         hit,
@@ -162,7 +173,7 @@ fn the_run_he_turns_tangible_hits_her_at_his_tails_tip() {
             push: PushFrames::new(5).unwrap(),
         })
     );
-    assert_eq!(ran_by(turning, &far(), &mut unlit()).unwrap().1, None);
+    assert_eq!(ran_by(turning, &far(), &mut unlit()).unwrap().hit, None);
 }
 
 #[test]
