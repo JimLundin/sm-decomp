@@ -22,14 +22,18 @@ pub enum Outcome {
     },
 }
 
-pub(super) fn at(current: u64, mut outcome: Outcome) -> Outcome {
-    match &mut outcome {
-        Outcome::Unsupported { cut, .. } | Outcome::DataFailure { cut, .. } => {
-            *cut = cut.or(Some(current));
-        }
-        Outcome::Pass | Outcome::Difference { .. } | Outcome::CheckpointFailure { .. } => {}
+pub(super) fn at(current: u64, outcome: Outcome) -> Outcome {
+    match outcome {
+        Outcome::Unsupported { cut, dependency } => Outcome::Unsupported {
+            cut: cut.or(Some(current)),
+            dependency,
+        },
+        Outcome::DataFailure { cut, source } => Outcome::DataFailure {
+            cut: cut.or(Some(current)),
+            source,
+        },
+        Outcome::Pass | Outcome::Difference { .. } | Outcome::CheckpointFailure { .. } => outcome,
     }
-    outcome
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
