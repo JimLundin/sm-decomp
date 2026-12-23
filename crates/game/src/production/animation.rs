@@ -85,9 +85,9 @@ pub(super) fn play(
     state: &mut Appearance,
     content: &AppearanceContent,
     rules: &AppearanceRules,
-    frame: (&AppearanceFrame, sound::SoundsWaiting),
+    (frame, waiting): (&AppearanceFrame, sound::SoundsWaiting),
 ) -> Result<FrameOutputs, AppearanceRefusal> {
-    let observed = (frame.0, BoostSound::Observed(frame.1));
+    let observed = (frame, BoostSound::Observed(waiting));
     let (after, outputs) = player::appearance::update(*state, observed, content, rules)?;
     *state = after;
     Ok(outputs)

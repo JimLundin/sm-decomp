@@ -62,7 +62,7 @@ responsibility = "appearance"
 file = "crates/game/src/production/animation.rs"
 before = "let (after, outputs) = player::appearance::update(*state, observed, content, rules)"
 after = '''let (first, _) = player::appearance::update(*state, observed, content, rules)?;
-    let (after, outputs) = player::appearance::update(first, (frame.0, BoostSound::Observed(frame.1)), content, rules)'''
+    let (after, outputs) = player::appearance::update(first, (frame, BoostSound::Observed(waiting)), content, rules)'''
 case = "appearance/standing-clip"
 
 [[fault]]
