@@ -285,9 +285,9 @@ impl Turn<'_, '_> {
         };
         let cell = self.running.cell;
         let whole_look = self.reaction.whole_look;
-        let written = self.room.write(cell, |written| {
-            cells::regrow(written, kind, whole_look);
-        });
+        let written = self
+            .room
+            .write(cell, |written| cells::regrow(written, kind, whole_look));
         if let Some(look) = written {
             self.room.draw(&[Line {
                 first: cell,
