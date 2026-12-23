@@ -1,4 +1,4 @@
-use super::audio::Content as AudioContent;
+use super::audio;
 use super::{
     AdvanceInput, Borrowed, MovementAudioWork, MovementFrame, MovementInputs, ProductionFault,
     Unsupported,
@@ -51,7 +51,7 @@ pub struct Publications {
 pub(super) fn publish(
     (samus, previous): (&player::movement::Samus, &mut Figure),
     movement: &player::movement::Outcome,
-    (audio, content): (&mut sound::State, &AudioContent),
+    (audio, content): (&mut sound::State, &audio::Content),
     input: Input<'_>,
 ) -> Result<Publications, ProductionFault> {
     let figure = Figure {
@@ -76,7 +76,7 @@ pub(super) fn publish(
 
 struct TouchdownPublications<'a> {
     audio: &'a mut sound::State,
-    content: &'a AudioContent,
+    content: &'a audio::Content,
     input: Input<'a>,
     publications: Publications,
 }

@@ -4,7 +4,7 @@ use crate::state::video::{NmiBatch, Oam};
 use crate::weapons_projectiles_bridge::{
     Fault, PowerContent, draw_pictures, projectile_clip, screen_point,
 };
-use data::assets::projectile as asset;
+use data::assets::projectile;
 use hud::{Ammo, Selectable, Selection};
 use projectiles as w1;
 use render::sprite::SpriteLayer;
@@ -13,7 +13,7 @@ use types::supplies::Stock;
 
 #[derive(serde::Serialize, Clone, Debug)]
 pub struct Content {
-    art: asset::IntroMissile,
+    art: projectile::IntroMissile,
     power: PowerContent,
     #[serde(skip)]
     model: w1::WeaponContent,
@@ -28,7 +28,7 @@ impl PartialEq for Content {
 impl Eq for Content {}
 
 impl Content {
-    pub fn new(art: asset::IntroMissile, power: PowerContent) -> Result<Self, Fault> {
+    pub fn new(art: projectile::IntroMissile, power: PowerContent) -> Result<Self, Fault> {
         let w1::ClipEnding::RepeatFrom(_) = art.flight.end else {
             return Err(Fault::Content);
         };

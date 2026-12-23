@@ -14,7 +14,7 @@ use actors::shaft::look::AlternatingLook;
 use data::assets::actors::{DoorEnemyTiles, EnemySheets, EnemyTilePatch};
 use data::assets::art::TileSheet;
 use data::assets::landing_site::Graphics as StandardGraphics;
-use data::assets::ridley_flyby::Art as FlybyArt;
+use data::assets::ridley_flyby;
 use data::assets::shaft::Shaft;
 use render::level_lines::{BackScroll, BackgroundPicture};
 use rooms::doors::PassagePublication;
@@ -115,7 +115,7 @@ impl RoomVideo {
     pub(super) fn prepare_flyby(
         &mut self,
         view: GetawayView,
-        art: Option<&FlybyArt>,
+        art: Option<&ridley_flyby::Art>,
     ) -> Result<(), Fault> {
         ridley::prepare_flyby(&mut self.video, &mut self.flyby, view, art).ok_or_else(flyby_fault)
     }
