@@ -339,7 +339,7 @@ pub(crate) fn actual(
         .ok_or_else(|| data_failure(None, "flight actual clock"))?;
     let owned = &state.scene;
     let picture = &output.scene.picture;
-    let (phase, counter) = counter_of(owned.stage);
+    let FlightStage { phase, counter } = flight_stage(owned.stage);
     let [x_whole, x_fraction] = fixed_words(owned.pose.scroll.x);
     let [y_whole, y_fraction] = fixed_words(owned.pose.scroll.y);
     let mut fields = Vec::from([
@@ -404,12 +404,26 @@ pub(crate) fn actual(
     Ok(fields)
 }
 
-fn counter_of(stage: ZebesStage) -> (Stage, Counter) {
+struct FlightStage {
+    phase: Stage,
+    counter: Counter,
+}
+
+impl FlightStage {
+    const fn idle(phase: Stage) -> Self {
+        Self {
+            phase,
+            counter: Counter::Idle,
+        }
+    }
+}
+
+fn flight_stage(stage: ZebesStage) -> FlightStage {
     match stage {
-        ZebesStage::Pending => (Stage::Pending, Counter::Idle),
-        ZebesStage::Revealing { fade, beat } => (
-            Stage::Revealing,
-            Counter::Reveal {
+        ZebesStage::Pending => FlightStage::idle(Stage::Pending),
+        ZebesStage::Revealing { fade, beat } => FlightStage {
+            phase: Stage::Revealing,
+            counter: Counter::Reveal {
                 wait: if fade == FadeCount::ONE {
                     RevealWait::Wait(fade.get())
                 } else {
@@ -417,15 +431,21 @@ fn counter_of(stage: ZebesStage) -> (Stage, Counter) {
                 },
                 beat: u16::from(beat.get()),
             },
-        ),
-        ZebesStage::Caption { age } => (Stage::Caption, Counter::CaptionAge(age.0)),
-        ZebesStage::Rightward => (Stage::Rightward, Counter::Idle),
-        ZebesStage::Banking => (Stage::Banking, Counter::Idle),
-        ZebesStage::Leftward => (Stage::Leftward, Counter::Idle),
-        ZebesStage::Still { hold } => (Stage::Still, Counter::StillHold(hold.get())),
-        ZebesStage::Sliding => (Stage::Sliding, Counter::Idle),
-        ZebesStage::Leaving => (Stage::Leaving, Counter::Idle),
-        ZebesStage::Complete => (Stage::Complete, Counter::Idle),
+        },
+        ZebesStage::Caption { age } => FlightStage {
+            phase: Stage::Caption,
+            counter: Counter::CaptionAge(age.0),
+        },
+        ZebesStage::Rightward => FlightStage::idle(Stage::Rightward),
+        ZebesStage::Banking => FlightStage::idle(Stage::Banking),
+        ZebesStage::Leftward => FlightStage::idle(Stage::Leftward),
+        ZebesStage::Still { hold } => FlightStage {
+            phase: Stage::Still,
+            counter: Counter::StillHold(hold.get()),
+        },
+        ZebesStage::Sliding => FlightStage::idle(Stage::Sliding),
+        ZebesStage::Leaving => FlightStage::idle(Stage::Leaving),
+        ZebesStage::Complete => FlightStage::idle(Stage::Complete),
     }
 }
 
