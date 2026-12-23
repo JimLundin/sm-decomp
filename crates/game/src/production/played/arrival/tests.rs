@@ -10,6 +10,16 @@ use types::Parts;
 
 const DARK: ScreenLight = ScreenLight::BLACK;
 
+fn arrival_clock() -> super::super::frame::State {
+    let start = clock();
+    super::super::frame::State {
+        random: shared_random::RandomSequence {
+            number: shared_random::RandomNumber(0x1234),
+        },
+        ..start
+    }
+}
+
 fn preparing() -> crate::production::played::State {
     let mut start = state(Vec::new());
     start.arrival = State {
@@ -17,6 +27,15 @@ fn preparing() -> crate::production::played::State {
         preparation: Begun::Not,
     };
     start
+}
+
+fn with_readiness(start: Readiness) -> Passing {
+    let usual = passing();
+    let admitted = usual.admitted;
+    Passing {
+        admitted: Admitted { start, ..admitted },
+        ..usual
+    }
 }
 
 fn frame(
@@ -64,8 +83,7 @@ fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finis
     let mut dark = preparing();
     let mut room_video = RoomVideo::default();
     let mut progress = Progress::default();
-    let mut clock = clock();
-    clock.random.number = shared_random::RandomNumber(0x1234);
+    let mut clock = arrival_clock();
     let before = dark.clone();
     let initial_random = clock.random;
     frame(
@@ -110,13 +128,11 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     let mut state = preparing();
     let mut room_video = RoomVideo::default();
     let progress = Progress::default();
-    let mut clock = clock();
-    clock.random.number = shared_random::RandomNumber(0x1234);
+    let mut clock = arrival_clock();
     let mut content = content();
     state.health.energy.whole = types::WholeEnergy::new(81).unwrap();
     let rules = rules();
-    let mut passing = passing();
-    passing.admitted.start = Readiness::FinalMusicWait;
+    let mut passing = with_readiness(Readiness::FinalMusicWait);
     assert!(
         state
             .prepare(
@@ -213,12 +229,10 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     let mut arriving = preparing();
     let mut room_video = RoomVideo::default();
     let mut progress = Progress::default();
-    let mut clock = clock();
-    clock.random.number = shared_random::RandomNumber(0x1234);
+    let mut clock = arrival_clock();
     arriving.palette.target.0 = [render::Colour::new(0x7fff).unwrap(); render::PALETTE_SLOTS];
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
-    let mut passing = passing();
-    passing.admitted.start = Readiness::Ready;
+    let passing = with_readiness(Readiness::Ready);
     let _ = arriving
         .step(
             (&mut room_video, &mut clock, &mut progress),
@@ -292,11 +306,9 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     let mut arriving = preparing();
     let mut room_video = RoomVideo::default();
     let mut progress = Progress::default();
-    let mut clock = clock();
-    clock.random.number = shared_random::RandomNumber(0x1234);
+    let mut clock = arrival_clock();
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
-    let mut passing = passing();
-    passing.admitted.start = Readiness::Ready;
+    let mut passing = with_readiness(Readiness::Ready);
     let mut step = |state: &mut crate::production::played::State, crossing: &Passing| {
         state.step(
             (&mut room_video, &mut clock, &mut progress),

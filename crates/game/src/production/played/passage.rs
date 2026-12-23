@@ -340,7 +340,7 @@ impl super::State {
             return Err(Fault::FamiliesDrawAtSeed);
         }
         let mut enemies = super::station::Enemies::none(self.quake);
-        let (taken, palette, _) =
+        let InstalledPassage { taken, palette, .. } =
             self.passage
                 .install(ready, room_video, (content, super::RoomDisplay::Encode))?;
         self.quake = self.passage_quake(
@@ -374,9 +374,13 @@ impl super::State {
         let Some(current) = ready else {
             return Ok(None);
         };
-        let (taken, colours, sequence) =
-            self.passage
-                .install(current, room_video, (content, display))?;
+        let InstalledPassage {
+            taken,
+            palette: colours,
+            random: sequence,
+        } = self
+            .passage
+            .install(current, room_video, (content, display))?;
         *palette = colours;
         *random = sequence;
         Ok(Some(taken))
@@ -421,6 +425,12 @@ impl super::State {
     }
 }
 
+struct InstalledPassage {
+    taken: Taken,
+    palette: Palettes,
+    random: shared_random::RandomSequence,
+}
+
 struct PassageArrival {
     loaded: LoadedRoom,
     enemy_tiles: Vec<data::assets::actors::DoorEnemyTiles>,
@@ -432,7 +442,7 @@ impl State {
         ready: PassageArrival,
         room_video: &mut RoomVideo,
         (content, display): (&Content, super::RoomDisplay),
-    ) -> Result<(Taken, Palettes, shared_random::RandomSequence), Fault> {
+    ) -> Result<InstalledPassage, Fault> {
         let loaded = ready.loaded;
         let placed = loaded.placing;
         let shaft = placed
@@ -453,7 +463,11 @@ impl State {
             shaft,
             uploads: loaded.arrival.tileset,
         };
-        Ok((taken, loaded.arrival.palettes, loaded.arrival.random))
+        Ok(InstalledPassage {
+            taken,
+            palette: loaded.arrival.palettes,
+            random: loaded.arrival.random,
+        })
     }
 }
 

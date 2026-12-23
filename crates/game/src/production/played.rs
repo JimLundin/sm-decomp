@@ -412,13 +412,13 @@ impl State {
         turn: Frame<'_>,
         (content, rules, sinks): (&Content, &Rules, PictureSinks),
     ) -> Result<Outputs, Fault> {
-        let inputs = turn.inputs;
         let Passing { timing, admitted } = turn.passing;
-        let Suit::Power = inputs.items.suit() else {
+        let Suit::Power = turn.inputs.items.suit() else {
             return Err(Fault::Suit);
         };
-        let (candidates, sound) =
-            self.play_actors_and_samus((turn, *clock, progress), (content, rules))?;
+        let mut sound = play::RoomSound::new(self.effect_sender(content)?);
+        let candidates =
+            self.play_actors_and_samus((turn, *clock, progress), (content, rules), &mut sound)?;
         let PreparedCandidate {
             candidate,
             random,
@@ -473,8 +473,8 @@ impl State {
 
         self.prepare_play_tiles(room_video, uploads, (content, &camera, shaken.front, sinks));
 
-        let samus = selected.movement;
-        self.samus.played(samus, &her, JumpButton::of(inputs.held));
+        let jump = JumpButton::of(turn.inputs.held);
+        self.samus.played(selected.movement, &her, jump);
         self.station.pad_and_cover = selected.pad_and_cover;
         self.camera = camera;
         self.passage.doors = door_state;
@@ -639,8 +639,8 @@ impl State {
             progress,
         ): (Frame<'_>, frame::State, &Progress),
         (content, rules): (&Content, &Rules),
-    ) -> Result<(OrdinaryCandidates, play::RoomSound), Fault> {
-        let mut sound = play::RoomSound::new(self.effect_sender(content)?);
+        sound: &mut play::RoomSound,
+    ) -> Result<OrdinaryCandidates, Fault> {
         let admission = play::RoomPlayerAdmission {
             lock: self.elevator_lock().room_lock(),
             pad: self.station.pad_and_cover.pad_hold(),
@@ -668,21 +668,18 @@ impl State {
                     random: clock.drawn(passing.timing),
                     palette: self.palette.clone(),
                 },
-                &mut sound,
+                sound,
             )?;
         let enemies = station::Enemies::from_turn(turn.population, self.quake);
         let player =
             samus::RoomTurn::from_admission(turn.player, &self.samus, admission, passing.timing);
         let health = self.health_frame(turn.encounter.hit, rules);
-        Ok((
-            OrdinaryCandidates {
-                player,
-                enemies,
-                health,
-                inputs: turn.inputs,
-            },
-            sound,
-        ))
+        Ok(OrdinaryCandidates {
+            player,
+            enemies,
+            health,
+            inputs: turn.inputs,
+        })
     }
 
     fn late_shaft_turn(

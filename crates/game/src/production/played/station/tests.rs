@@ -119,7 +119,9 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
     shaft.locked = ElevatorAtStart::Locked;
     room.station.escape_shaft = Some(shaft);
     let position = room.samus.movement.position;
-    let (candidate, _) = room
+    let data = content();
+    let mut sound = ::play::RoomSound::new(room.effect_sender(&data).unwrap());
+    let candidate = room
         .play_actors_and_samus(
             (
                 Frame {
@@ -130,7 +132,8 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
                 clock(),
                 &Progress::default(),
             ),
-            (&content(), &rules()),
+            (&data, &rules()),
+            &mut sound,
         )
         .unwrap();
     assert_eq!(candidate.player.report.samus.position, position);
