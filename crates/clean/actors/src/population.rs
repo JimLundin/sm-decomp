@@ -78,12 +78,14 @@ pub struct PopulationFrame {
 pub fn take_population_turn(
     (actors, supplementary): (&StationActors, &SupplementaryActors),
     (start, scope): (&FrameStart, PopulationScope),
-    mut inputs: TurnInputs<'_>,
+    inputs: TurnInputs<'_>,
     rules: &Rules,
 ) -> Option<PopulationFrame> {
-    if start.presence == HerPresence::InPassage {
-        inputs.contact = None;
-    }
+    let turns = ActorTurns {
+        inputs,
+        rules,
+        presence: start.presence,
+    };
     let StationTurn {
         actors: updated_actors,
         frame: station,
@@ -91,32 +93,13 @@ pub fn take_population_turn(
         start,
         DoorRules {
             rules,
-            program: inputs.door_program,
+            program: turns.inputs.door_program,
         },
-        |at, actor, _, hit| {
-            if hit.is_some() {
-                inputs.contact = None;
-            }
-            actor_turn(at, actor, &inputs, rules)
-        },
+        |at, actor, _, hit| turns.answer(at, actor, hit),
     )?;
     let overlay = station.overlay();
     let mut blocking = station.blocking.clone();
-    let mut sound_offers = PopulationSoundOffers {
-        turns: station.sounds().collect(),
-        ..PopulationSoundOffers::default()
-    };
-    for turn in &station.turns {
-        if let ActorAction::Ridley {
-            picture_sound,
-            late_room_sound,
-            ..
-        } = turn.action
-        {
-            sound_offers.picture.extend(picture_sound);
-            sound_offers.late_room.extend(late_room_sound);
-        }
-    }
+    let mut sound_offers = collect_sound_offers(&station);
     let selected = match scope {
         PopulationScope::Room => {
             let turn = supplementary.turn(start.presence);
@@ -136,30 +119,58 @@ pub fn take_population_turn(
     })
 }
 
-fn actor_turn(
-    at: Slot,
-    actor: &mut StationActor,
-    inputs: &TurnInputs<'_>,
-    rules: &Rules,
-) -> Option<ActorTurn> {
-    match actor {
-        StationActor::Head(head) => head_turn(at, head, inputs, rules),
-        StationActor::Room(RoomActor::Door(_)) => None,
-        StationActor::Room(RoomActor::Vent(vent)) => {
-            let touch = vent.run(
-                inputs.camera,
-                inputs.contact.as_ref(),
-                (inputs.vent_content, rules),
-            );
-            Some(vent_turn(at, VentTurn::Unmounted { touch }))
+fn collect_sound_offers(station: &ActorsFrame) -> PopulationSoundOffers {
+    let mut offers = PopulationSoundOffers {
+        turns: station.sounds().collect(),
+        ..PopulationSoundOffers::default()
+    };
+    for turn in &station.turns {
+        if let ActorAction::Ridley {
+            picture_sound,
+            late_room_sound,
+            ..
+        } = turn.action
+        {
+            offers.picture.extend(picture_sound);
+            offers.late_room.extend(late_room_sound);
         }
-        StationActor::Room(RoomActor::MountedVent(mounted)) => {
-            let participation = mounted.run(
-                (inputs.camera, inputs.view?),
-                inputs.contact.as_ref(),
-                (inputs.vent_content, rules),
-            );
-            Some(vent_turn(at, VentTurn::Mounted(participation)))
+    }
+    offers
+}
+
+struct ActorTurns<'a> {
+    inputs: TurnInputs<'a>,
+    rules: &'a Rules,
+    presence: HerPresence,
+}
+
+impl ActorTurns<'_> {
+    fn answer(
+        &self,
+        at: Slot,
+        actor: &mut StationActor,
+        hit: Option<FrameHit>,
+    ) -> Option<ActorTurn> {
+        let inputs = &self.inputs;
+        let contact = match (self.presence, hit) {
+            (HerPresence::InTheRoom, None) => inputs.contact.as_ref(),
+            (HerPresence::InPassage, _) | (HerPresence::InTheRoom, Some(_)) => None,
+        };
+        match actor {
+            StationActor::Head(head) => head_turn(at, head, inputs, self.rules),
+            StationActor::Room(RoomActor::Door(_)) => None,
+            StationActor::Room(RoomActor::Vent(vent)) => {
+                let touch = vent.run(inputs.camera, contact, (inputs.vent_content, self.rules));
+                Some(vent_turn(at, VentTurn::Unmounted { touch }))
+            }
+            StationActor::Room(RoomActor::MountedVent(mounted)) => {
+                let participation = mounted.run(
+                    (inputs.camera, inputs.view?),
+                    contact,
+                    (inputs.vent_content, self.rules),
+                );
+                Some(vent_turn(at, VentTurn::Mounted(participation)))
+            }
         }
     }
 }
