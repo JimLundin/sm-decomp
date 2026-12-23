@@ -150,9 +150,9 @@ impl Production {
 
     pub fn advance(&mut self, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
         let station;
-        let mut borrowed = input.borrowed;
+        let borrowed = input.borrowed;
         let phase = self.journey.as_ref().map(|run| &run.file);
-        match (borrowed.scene, phase) {
+        let active_input = match (borrowed.scene, phase) {
             (Some(SceneFrame::SavedArrival(cut)), None) => {
                 return self.start_saved_arrival(borrowed, cut);
             }
@@ -164,15 +164,18 @@ impl Production {
                     .and_then(front_end::Cartridge::started)
                     .ok_or(ProductionFault::WrongScope)?;
                 station = self.station_turn(pad, &file.profile.controls)?;
-                borrowed.scene = Some(SceneFrame::Played(super::RoomCut {
-                    frame: played::Frame {
-                        inputs: &station.inputs,
-                        hud: &station.hud,
-                        passing,
-                    },
-                    language: Some(file.profile.settings.language),
-                    pictures: played::PictureSinks::ENCODE,
-                }));
+                super::Borrowed {
+                    scene: Some(SceneFrame::Played(super::RoomCut {
+                        frame: played::Frame {
+                            inputs: &station.inputs,
+                            hud: &station.hud,
+                            passing,
+                        },
+                        language: Some(file.profile.settings.language),
+                        pictures: played::PictureSinks::ENCODE,
+                    })),
+                    ..borrowed
+                }
             }
             (Some(SceneFrame::Station { .. } | SceneFrame::SavedArrival(_)), _) => {
                 return Err(ProductionFault::WrongScope);
@@ -180,12 +183,12 @@ impl Production {
             (_, Some(_)) if matches!(self.state.mode, Some(crate::ModeState::Played(_))) => {
                 return Err(ProductionFault::WrongScope);
             }
-            _ => {}
-        }
+            _ => borrowed,
+        };
         let mut candidate = self.clone();
         let Context { content, rules, .. } = self.context.as_ref();
         let mut bus = systems::FrameWork::systems(&mut candidate.state, content, rules)
-            .advance(self.selection, borrowed)?;
+            .advance(self.selection, active_input)?;
         candidate.finish_scene(&mut bus)?;
         *self = candidate;
         Ok(bus)
