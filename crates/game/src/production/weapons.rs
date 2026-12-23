@@ -113,19 +113,22 @@ impl QuietBeamWorld {
         &self,
         centre: types::Pair<u16>,
     ) -> Result<beam::ContactResponse, ProductionFault> {
-        self.response(centre.y / BLOCK_PIXELS, centre.x / BLOCK_PIXELS)
+        self.response(types::Pair {
+            x: centre.x / BLOCK_PIXELS,
+            y: centre.y / BLOCK_PIXELS,
+        })
     }
 
-    fn response(&self, row: u16, column: u16) -> Result<beam::ContactResponse, ProductionFault> {
-        if row >= self.height || column >= self.width {
+    fn response(&self, cell: types::Pair<u16>) -> Result<beam::ContactResponse, ProductionFault> {
+        if cell.y >= self.height || cell.x >= self.width {
             return Err(unsupported(Unsupported::BeamContinuation));
         }
-        let cell = usize::from(row)
+        let block = usize::from(cell.y)
             .checked_mul(usize::from(self.width))
-            .and_then(|start| start.checked_add(usize::from(column)))
+            .and_then(|start| start.checked_add(usize::from(cell.x)))
             .and_then(|index| self.cells.get(index))
             .ok_or_else(|| unsupported(Unsupported::BeamContinuation))?;
-        match cell {
+        match block {
             data::level::BlockKind::Air(_) => Ok(beam::ContactResponse::Passes),
             data::level::BlockKind::Solid(_) => Ok(beam::ContactResponse::Blocks),
             data::level::BlockKind::Slope(_)
@@ -228,11 +231,17 @@ impl beam::World for &QuietBeamWorld {
             .filter(|_| ordinal < contact.cell_count)
             .ok_or_else(|| unsupported(Unsupported::BeamContinuation))?;
         let along = contact.leading_boundary / BLOCK_PIXELS;
-        let (row, column) = match contact.axis {
-            beam::Axis::Horizontal => (perpendicular, along),
-            beam::Axis::Vertical => (along, perpendicular),
+        let cell = match contact.axis {
+            beam::Axis::Horizontal => types::Pair {
+                x: along,
+                y: perpendicular,
+            },
+            beam::Axis::Vertical => types::Pair {
+                x: perpendicular,
+                y: along,
+            },
         };
-        self.response(row, column)
+        self.response(cell)
     }
 }
 
