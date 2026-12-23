@@ -1,6 +1,7 @@
 use super::{clock, native, sign, *};
 use crate::replay::compared;
-use crate::replay::played::{Stop, rows::Playback, seed_controller, tests::RoomFixture};
+use crate::replay::played::ReplayStop;
+use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -10,7 +11,7 @@ fn warning_sign_samples_the_ink_and_its_published_colours() -> Result<(), Outcom
     let controller = seed_controller(&ready)?;
     assert_eq!(
         run.through(&mut rows, Playback::new(ready, controller, 1271..=1284))?,
-        (14, Stop::End)
+        ReplayStop::expected_end(14)
     );
 
     let heading = rows.record(1284)?;
@@ -49,7 +50,7 @@ fn warning_sign_samples_the_ink_and_its_published_colours() -> Result<(), Outcom
             &mut rows,
             Playback::new(heading, heading_controller, 1285..=1413)
         )?,
-        (129, Stop::End)
+        ReplayStop::expected_end(129)
     );
     Ok(())
 }
@@ -63,7 +64,7 @@ fn warning_clock_checks_visible_art_and_the_held_publication() -> Result<(), Out
     let carried = ready.vram[0x7ef0..0x7f00].to_vec();
     assert_eq!(
         run.through(&mut rows, Playback::new(ready, controller, 1271..=1603))?,
-        (333, Stop::End)
+        ReplayStop::expected_end(333)
     );
     let exposure = rows.record(1603)?;
     check_short_sheet(run.view()?.video, &exposure, &carried)?;
@@ -73,7 +74,7 @@ fn warning_clock_checks_visible_art_and_the_held_publication() -> Result<(), Out
             &mut rows,
             Playback::new(exposure, exposure_controller, 1604..=1610)
         )?,
-        (7, Stop::End)
+        ReplayStop::expected_end(7)
     );
     let before = rows.record(1610)?;
     let pending = run.view()?.video.clock_picture.published.clone();

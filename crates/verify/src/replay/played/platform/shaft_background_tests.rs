@@ -1,5 +1,6 @@
 use super::*;
 use crate::lock::Lock;
+use crate::replay::played::ReplayStop;
 use crate::replay::sprites::TILE_WORDS;
 use data::assets::art::Cell;
 use game::state::video::Video;
@@ -123,7 +124,7 @@ fn exact_background_layout(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
-    use crate::replay::played::{Stop, rows::Playback, seed_controller, tests::RoomFixture};
+    use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
 
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("chain-any-0010-DF8D", 0)?;
@@ -131,7 +132,7 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
     let cut = 228;
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=cut))?,
-        (cut, Stop::End)
+        ReplayStop::expected_end(cut)
     );
     let state = run.view()?.state.room_tiles;
     let mut room = run.view()?.video.clone();
@@ -191,7 +192,7 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn carried_shaft_backdrop_reads_the_published_map_and_bank() -> Result<(), Outcome> {
-    use crate::replay::played::{Stop, rows::Playback, seed_controller, tests::RoomFixture};
+    use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
 
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
@@ -199,7 +200,7 @@ fn carried_shaft_backdrop_reads_the_published_map_and_bank() -> Result<(), Outco
     let cut = 4706;
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=cut))?,
-        (cut, Stop::End)
+        ReplayStop::expected_end(cut)
     );
     assert_eq!(rows.place(cut)?, ("chain-any-0010-DF8D".to_owned(), 228));
     let room = run.view()?.video;

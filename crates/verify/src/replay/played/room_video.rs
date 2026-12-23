@@ -1,4 +1,6 @@
 #[cfg(test)]
+use crate::replay::played::ReplayStop;
+#[cfg(test)]
 use crate::replay::played::rows::Playback;
 
 mod picture;
@@ -9,7 +11,7 @@ use game::production::played::room_video::StandardObjects;
 pub(crate) use witnesses::{Lane, Picture, RoomVideoWitnesses};
 
 #[cfg(test)]
-use super::{Stop, open_rows, read_lock, seed_controller, tests::sources};
+use super::{open_rows, read_lock, seed_controller, tests::sources};
 use game::production::played::{
     arrival::Readiness,
     room_video::{EnemyStaging, RoomVideo},
@@ -77,7 +79,7 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
         let controller = seed_controller(&prior)?;
         assert_eq!(
             run.through(&mut rows, Playback::new(prior, controller, first..=cut))?,
-            (cut.saturating_sub(first).saturating_add(1), Stop::End)
+            ReplayStop::expected_end(cut.saturating_sub(first).saturating_add(1))
         );
         prior = rows.record(cut)?;
         assert!(
@@ -90,7 +92,7 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
     let controller = seed_controller(&prior)?;
     assert_eq!(
         run.through(&mut rows, Playback::new(prior, controller, 192..=222))?,
-        (31, Stop::End)
+        ReplayStop::expected_end(31)
     );
     Ok(())
 }
@@ -109,7 +111,7 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
     let controller = seed_controller(&seed)?;
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=CUT - 1))?,
-        (CUT - 1, Stop::End),
+        ReplayStop::expected_end(CUT - 1),
     );
     let previous = rows.record(CUT - 1)?;
     let current = rows.record(CUT)?;
@@ -401,7 +403,7 @@ fn arrival_produces_standard_background_before_hud() {
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=1))
             .unwrap(),
-        (1, Stop::End)
+        ReplayStop::expected_end(1)
     );
     assert!(run.view().unwrap().video.standard_bg3().is_none());
     let prior = rows.record(1).unwrap();
@@ -409,7 +411,7 @@ fn arrival_produces_standard_background_before_hud() {
     assert_eq!(
         run.through(&mut rows, Playback::new(prior, prior_controller, 2..=2))
             .unwrap(),
-        (1, Stop::End)
+        ReplayStop::expected_end(1)
     );
     let written = run.view().unwrap().video.standard_bg3().unwrap().to_vec();
     let sampled = rows.record(2).unwrap();
@@ -425,7 +427,7 @@ fn arrival_produces_standard_background_before_hud() {
             Playback::new(sampled, sampled_controller, 3..=85)
         )
         .unwrap(),
-        (83, Stop::End)
+        ReplayStop::expected_end(83)
     );
     let active_video = run.view().unwrap().video;
     assert_eq!(
@@ -447,7 +449,7 @@ fn arrival_produces_standard_background_before_hud() {
             Playback::new(retained, retained_controller, 86..=222)
         )
         .unwrap(),
-        (137, Stop::End)
+        ReplayStop::expected_end(137)
     );
     let background_matches = run.view().unwrap().video.standard_bg3() == Some(written.as_slice());
     assert!(background_matches, "standard BG3 retained");
@@ -461,7 +463,7 @@ fn return_hall_publishes_the_complete_shaft_sheet() -> Result<(), Outcome> {
     let controller = seed_controller(&seed)?;
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=220))?,
-        (220, Stop::End)
+        ReplayStop::expected_end(220)
     );
     let start = rows.record(220)?;
     let start_controller = seed_controller(&start)?;
@@ -499,7 +501,7 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
     let controller = seed_controller(&seed)?;
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=169))?,
-        (169, Stop::End)
+        ReplayStop::expected_end(169)
     );
     let mut previous = rows.record(169)?;
     let mut previous_controller = seed_controller(&previous)?;
@@ -635,7 +637,7 @@ fn arrival_stages_enemy_tiles_before_publication() {
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=105))
             .unwrap(),
-        (105, Stop::End)
+        ReplayStop::expected_end(105)
     );
     assert!(run.view().unwrap().video.staged_enemy_tiles().is_none());
 
@@ -644,7 +646,7 @@ fn arrival_stages_enemy_tiles_before_publication() {
     assert_eq!(
         run.through(&mut rows, Playback::new(prior, prior_controller, 106..=106))
             .unwrap(),
-        (1, Stop::End)
+        ReplayStop::expected_end(1)
     );
     assert!(run.view().unwrap().video.staged_enemy_tiles().is_some());
     let before_turn = rows.record(106).unwrap();
@@ -655,7 +657,7 @@ fn arrival_stages_enemy_tiles_before_publication() {
             Playback::new(before_turn, turn_controller, 107..=183)
         )
         .unwrap(),
-        (77, Stop::End)
+        ReplayStop::expected_end(77)
     );
     assert_eq!(
         run.view()
@@ -858,7 +860,7 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=238))
             .unwrap(),
-        (238, Stop::End)
+        ReplayStop::expected_end(238)
     );
     let prior = rows.record(238).unwrap();
     let initial_controller = seed_controller(&prior).unwrap();
@@ -869,7 +871,7 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
             Playback::new(prior, initial_controller, 239..=239)
         )
         .unwrap(),
-        (1, Stop::End)
+        ReplayStop::expected_end(1)
     );
     let held = run.view().unwrap().video.video.memory == before;
     assert!(held, "the interrupted cut holds physical video");
@@ -910,7 +912,7 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
             Playback::new(interrupted.clone(), interrupted_controller, 240..=240)
         )
         .unwrap(),
-        (1, Stop::End)
+        ReplayStop::expected_end(1)
     );
     assert_eq!(
         restored
@@ -919,7 +921,7 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
                 Playback::new(interrupted, interrupted_controller, 240..=240)
             )
             .unwrap(),
-        (1, Stop::End)
+        ReplayStop::expected_end(1)
     );
     let video = &run.view().unwrap().video.video;
     let mut finished = pending;
@@ -953,7 +955,7 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
             compare_published_passage_prefix(current.view().unwrap().video, &passage, cut)
         },
     );
-    assert_eq!(reached.unwrap(), (200, Stop::End));
+    assert_eq!(reached.unwrap(), ReplayStop::expected_end(200));
 }
 
 #[cfg(test)]
@@ -1064,7 +1066,7 @@ fn fresh_arrival_produces_retained_bg1() {
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=end))
             .unwrap(),
-        (end, Stop::End)
+        ReplayStop::expected_end(end)
     );
     let actual = &run.view().unwrap().video.video.memory.vram.as_slice()[0x5000..0x5800];
     let native = rows.record(end).unwrap();
@@ -1081,7 +1083,7 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=origin))
             .unwrap(),
-        (origin, Stop::End)
+        ReplayStop::expected_end(origin)
     );
 
     let page = 0x5000..0x5800;
@@ -1099,7 +1101,7 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
                 Playback::new(previous, prior_controller, cut..=cut)
             )
             .unwrap(),
-            (1, Stop::End)
+            ReplayStop::expected_end(1)
         );
         let expected = &current.vram[page.clone()];
         let actual = &run.view().unwrap().video.video.memory.vram.as_slice()[page.clone()];
@@ -1138,7 +1140,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=177))
             .unwrap(),
-        (177, Stop::End)
+        ReplayStop::expected_end(177)
     );
     let before = run
         .view()
@@ -1163,7 +1165,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
             Playback::new(prior, initial_controller, 178..=178)
         )
         .unwrap(),
-        (1, Stop::End)
+        ReplayStop::expected_end(1)
     );
     let published = &run.view().unwrap().video.video;
     let same = published.memory.vram.as_slice()[..0x6d00] == before[..0x6d00];
@@ -1186,7 +1188,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
             Playback::new(current, current_controller, 179..=181)
         )
         .unwrap(),
-        (3, Stop::End)
+        ReplayStop::expected_end(3)
     );
     let native = rows.record(181).unwrap();
     let vram = run.view().unwrap().video.video.memory.vram.as_slice();
@@ -1204,7 +1206,7 @@ fn warning_object_upload_restores_the_live_video() {
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1271..=1271))
             .unwrap(),
-        (1, Stop::End)
+        ReplayStop::expected_end(1)
     );
     let previous = rows.record(1271).unwrap();
     let published = &run.view().unwrap().video.video;
@@ -1223,7 +1225,7 @@ fn warning_object_upload_restores_the_live_video() {
                     Playback::new(previous.clone(), previous_controller, 1272..=1277)
                 )
                 .unwrap(),
-            (6, Stop::End)
+            ReplayStop::expected_end(6)
         );
     }
     let matches_run = restored.view().unwrap().video == run.view().unwrap().video;

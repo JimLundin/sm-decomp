@@ -1,7 +1,8 @@
 use crate::replay::played::rows::Playback;
+use crate::replay::played::{ReplayStop, Stop};
 
 use super::{
-    Report, Stop, arrival, frame,
+    Report, arrival, frame,
     lag_schedule::ModelWork,
     rows::{ReportSeed, Rows, SeededCuts},
     word,
@@ -156,7 +157,7 @@ pub(crate) fn play(
     (row, start, end): (&str, u64, u64),
 ) -> Result<Report, Outcome> {
     let next = seeded(seed)?;
-    let (held, stop) = through(
+    let ReplayStop { held, stop } = through(
         next,
         rows,
         rom,
@@ -252,7 +253,7 @@ fn admit(
     })
 }
 
-pub(crate) fn through(
+pub(super) fn through(
     continuation: Continuation,
     rows: &mut Rows<'_>,
     rom: &Path,
@@ -260,7 +261,7 @@ pub(crate) fn through(
         seed: previous,
         cuts,
     }: SeededCuts,
-) -> Result<(u64, Stop), Outcome> {
+) -> Result<ReplayStop, Outcome> {
     let content = super::ordinary::Content::load(rom)?;
     let AdmittedFlight { run, controller } = admit(
         continuation,
@@ -284,7 +285,7 @@ pub(super) fn fly(
         mut controller,
         cuts,
     }: Playback,
-) -> Result<(u64, Stop), Outcome> {
+) -> Result<ReplayStop, Outcome> {
     let entry_cut = cuts.start().saturating_sub(1);
     run.restore(entry_cut)?;
     #[cfg(test)]
@@ -319,7 +320,7 @@ pub(super) fn fly(
         let FlightWork { work, save_work } =
             match run.step(input, observed, rows.checkpoint_before(cut)) {
                 Ok(result) => result,
-                Err(outcome) => return Ok((held, Stop::At(super::at(cut, outcome)))),
+                Err(outcome) => return Ok(ReplayStop::refused(held, super::at(cut, outcome))),
             };
         rows.lag_work(cut, &current, work);
         #[cfg(test)]
@@ -347,7 +348,7 @@ pub(super) fn fly(
         if matches!(run.owners()?.journey.stage, flight::Stage::Arrival(_)) {
             #[cfg(test)]
             report_restores(entry_cut, cut, pending_arrival);
-            let (more, stop) = new_game(
+            let ReplayStop { held: more, stop } = new_game(
                 ArrivalTurn {
                     flight: run,
                     current: &current,
@@ -357,14 +358,20 @@ pub(super) fn fly(
                 content,
                 cut..=end,
             )?;
-            return Ok((held.saturating_add(more), stop));
+            return Ok(ReplayStop {
+                held: held.saturating_add(more),
+                stop,
+            });
         }
         held = held.saturating_add(1);
         previous = current;
     }
     #[cfg(test)]
     report_restores(entry_cut, end, pending_arrival);
-    Ok((held, Stop::End))
+    Ok(ReplayStop {
+        held,
+        stop: Stop::End,
+    })
 }
 
 #[cfg(test)]
@@ -390,7 +397,7 @@ fn new_game(
     rows: &mut Rows<'_>,
     content: &super::ordinary::Content,
     cuts: core::ops::RangeInclusive<u64>,
-) -> Result<(u64, Stop), Outcome> {
+) -> Result<ReplayStop, Outcome> {
     let (cut, end) = (*cuts.start(), *cuts.end());
     let witnesses = rows.witnesses()?;
     let incoming = match flight.arrival {
@@ -405,17 +412,23 @@ fn new_game(
     let built = arrival::expected(&current.wram, arrival::CountObservation::Omitted)
         .and_then(|expected| flight_compared(&expected, &arrival::actual(arrival), cut));
     if let Err(outcome) = built {
-        return Ok((0, Stop::At(super::at(cut, outcome))));
+        return Ok(ReplayStop::refused(0, super::at(cut, outcome)));
     }
     if cut == end {
-        return Ok((1, Stop::End));
+        return Ok(ReplayStop {
+            held: 1,
+            stop: Stop::End,
+        });
     }
     play.production = play.decode_room(cut)?;
-    let (more, stop) = play.through(
+    let ReplayStop { held: more, stop } = play.through(
         rows,
         Playback::new(current.clone(), controller, cut.saturating_add(1)..=end),
     )?;
-    Ok((more.saturating_add(1), stop))
+    Ok(ReplayStop {
+        held: more.saturating_add(1),
+        stop,
+    })
 }
 
 pub(super) fn advance_failure(fault: AdvanceFault, cut: u64) -> Outcome {

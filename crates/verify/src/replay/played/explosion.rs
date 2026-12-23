@@ -1,4 +1,5 @@
 use super::lag_schedule::{ModelWork, PagePublication};
+use crate::replay::played::ReplayStop;
 use game::production::escape_departure::Output as EscapeOutput;
 use game::production::{SceneContent, SceneFrame};
 pub(crate) mod carry;
@@ -30,7 +31,7 @@ pub(crate) fn play(
 ) -> Result<Report, Outcome> {
     let (held, stop, seed_held) = if shaft::starts(&previous)?.is_some() {
         let (shaft, assets) = shaft::seed(path, &previous)?;
-        let (held, stop) = through_shaft(
+        let ReplayStop { held, stop } = through_shaft(
             (shaft, assets),
             rows,
             SeededCuts {
@@ -41,7 +42,7 @@ pub(crate) fn play(
         (held, stop, SHAFT_SEED)
     } else {
         let mut production = admit_seed(path, &previous)?;
-        let (held, stop) = through(
+        let ReplayStop { held, stop } = through(
             &mut production,
             rows,
             DepartureRun {
@@ -73,11 +74,11 @@ const STATION_EXTRA: &str = "extra completion during station setup";
 const MUSIC_REPLY: &str = "post-service music queue reply";
 const SPRITE_LOAD: &str = "Landing Site sprite load progress";
 
-pub(crate) fn through_shaft(
+pub(super) fn through_shaft(
     (shaft, assets): (game::State, game::production::escape_departure::Content),
     rows: &mut Rows<'_>,
     window: SeededCuts,
-) -> Result<(u64, Stop), Outcome> {
+) -> Result<ReplayStop, Outcome> {
     let mut production = shaft::admit_owned(shaft, assets, window.cuts.start().saturating_sub(1))?;
     through(
         &mut production,
@@ -121,7 +122,7 @@ pub(super) fn through(
     production: &mut Production,
     rows: &mut Rows<'_>,
     run: DepartureRun,
-) -> Result<(u64, Stop), Outcome> {
+) -> Result<ReplayStop, Outcome> {
     let SeededCuts {
         seed: mut previous,
         cuts,
@@ -166,20 +167,21 @@ pub(super) fn through(
         }
         if let Some(mut saved) = restored {
             let replayed = saved.advance(SceneFrame::Departure(&input).into());
+            let failure = || Outcome::CheckpointFailure { cut };
             match (replayed == direct, saved == *production) {
                 (true, true) => rows.checked_checkpoint(cut.saturating_sub(1))?,
-                _ => return Ok((held, Stop::At(Outcome::CheckpointFailure { cut }))),
+                _ => return Ok(ReplayStop::refused(held, failure())),
             }
         }
         let output = match direct {
             Ok(output) => output,
             Err(ProductionFault::Unsupported(Unsupported::Departure(Fault::LandingSiteStart))) => {
-                return Ok((
+                return Ok(ReplayStop::refused(
                     held,
-                    Stop::At(Outcome::Unsupported {
+                    Outcome::Unsupported {
                         cut: Some(cut),
                         dependency: "Landing Site room entry and player placement".into(),
-                    }),
+                    },
                 ));
             }
             Err(fault) => {
@@ -197,7 +199,7 @@ pub(super) fn through(
         let checked = station.check_outputs((production, &output), observed);
         let verified = checked.and_then(|()| check_carried(production, &current, cut));
         if let Err(why) = verified {
-            return Ok((held, Stop::At(why)));
+            return Ok(ReplayStop::refused(held, why));
         }
         if let Some(work) = departure_work(&output) {
             rows.lag_work(cut, &current, work);
@@ -205,7 +207,10 @@ pub(super) fn through(
         held = held.saturating_add(1);
         previous = current;
     }
-    Ok((held, Stop::End))
+    Ok(ReplayStop {
+        held,
+        stop: Stop::End,
+    })
 }
 
 fn departure_input(

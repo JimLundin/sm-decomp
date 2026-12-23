@@ -1,5 +1,6 @@
 use super::*;
-use crate::replay::played::{Stop, rows::Playback, seed_controller, tests::RoomFixture};
+use crate::replay::played::ReplayStop;
+use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -14,7 +15,7 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
     let controller = seed_controller(&seed)?;
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=CUT - 1))?,
-        (CUT - 1, Stop::End)
+        ReplayStop::expected_end(CUT - 1)
     );
     let previous = rows.record(CUT - 1)?;
     let current = rows.record(CUT)?;

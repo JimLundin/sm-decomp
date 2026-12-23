@@ -128,6 +128,29 @@ pub enum Stop {
     At(Outcome),
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct ReplayStop {
+    held: u64,
+    stop: Stop,
+}
+
+impl ReplayStop {
+    const fn refused(held: u64, outcome: Outcome) -> Self {
+        Self {
+            held,
+            stop: Stop::At(outcome),
+        }
+    }
+
+    #[cfg(test)]
+    const fn expected_end(held: u64) -> Self {
+        Self {
+            held,
+            stop: Stop::End,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Report {
     pub row: String,
@@ -315,7 +338,7 @@ fn play_ordinary(
             }
         }
     };
-    let (held, stop) = run.through_observing(
+    let ReplayStop { held, stop } = run.through_observing(
         rows,
         rows::Playback::new(seed, controller, start.saturating_add(1)..=end),
         |record, cut| {
@@ -621,7 +644,7 @@ fn through_with<'a>(
         cuts,
     }: rows::Playback,
     mut check: CutCheck<'_, 'a>,
-) -> Result<(u64, Stop), Outcome> {
+) -> Result<ReplayStop, Outcome> {
     let mut held: u64 = 0;
     let &end = cuts.end();
     for cut in cuts {
@@ -636,7 +659,7 @@ fn through_with<'a>(
         };
         let (fields, room_progress) = match run.compared_turn(rows, &turn, &mut check) {
             Ok(compared) => compared,
-            Err(outcome) => return Ok((held, Stop::At(at(cut, outcome)))),
+            Err(outcome) => return Ok(ReplayStop::refused(held, at(cut, outcome))),
         };
         check.compared(run, cut, fields)?;
         rows.checked_checkpoint(cut.saturating_sub(1))?;
@@ -656,7 +679,10 @@ fn through_with<'a>(
         controller = controller.read(&current);
         previous = current;
     }
-    Ok((held, Stop::End))
+    Ok(ReplayStop {
+        held,
+        stop: Stop::End,
+    })
 }
 
 impl<'a> Run<'a> {
@@ -838,7 +864,7 @@ impl<'a> Run<'a> {
         &mut self,
         rows: &mut rows::Rows<'_>,
         playback: rows::Playback,
-    ) -> Result<(u64, Stop), Outcome> {
+    ) -> Result<ReplayStop, Outcome> {
         through_with(self, rows, playback, CutCheck::None)
     }
 
@@ -847,7 +873,7 @@ impl<'a> Run<'a> {
         rows: &mut rows::Rows<'_>,
         playback: rows::Playback,
         mut observe: impl FnMut(&FrameRecord, u64) -> Result<(), Outcome>,
-    ) -> Result<(u64, Stop), Outcome> {
+    ) -> Result<ReplayStop, Outcome> {
         through_with(self, rows, playback, CutCheck::Recorded(&mut observe))
     }
 
@@ -856,7 +882,7 @@ impl<'a> Run<'a> {
         rows: &mut rows::Rows<'_>,
         playback: rows::Playback,
         mut matched: impl FnMut(&Self, u64, Vec<Observation>) -> Result<(), Outcome>,
-    ) -> Result<(u64, Stop), Outcome> {
+    ) -> Result<ReplayStop, Outcome> {
         through_with(self, rows, playback, CutCheck::Compared(&mut matched))
     }
 
@@ -928,7 +954,7 @@ impl<'a> Run<'a> {
         rows: &mut rows::Rows<'_>,
         window: rows::SeededCuts,
         held: u64,
-    ) -> Result<(u64, Stop), Outcome> {
+    ) -> Result<ReplayStop, Outcome> {
         let &next = window.cuts.start();
         #[cfg(test)]
         let carried = if rows.proving_checkpoints() {
@@ -938,16 +964,16 @@ impl<'a> Run<'a> {
             None
         };
         if self.production.blackout().is_none() {
-            return Ok((
+            return Ok(ReplayStop::refused(
                 held,
-                Stop::At(Outcome::Unsupported {
+                Outcome::Unsupported {
                     cut: Some(next),
                     dependency: "live shaft departure needs the selected cartridge".into(),
-                }),
+                },
             ));
         }
         self.production = self.decode_room(next)?;
-        let (more, stop) = explosion::through(
+        let ReplayStop { held: more, stop } = explosion::through(
             &mut self.production,
             rows,
             explosion::DepartureRun {
@@ -957,7 +983,10 @@ impl<'a> Run<'a> {
                 carried,
             },
         )?;
-        Ok((held.saturating_add(more), stop))
+        Ok(ReplayStop {
+            held: held.saturating_add(more),
+            stop,
+        })
     }
 
     fn compare_cartridge(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {

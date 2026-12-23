@@ -1,3 +1,4 @@
+use crate::replay::played::ReplayStop;
 use crate::replay::played::rows::Playback;
 
 const LAST_FIGHT_CUT: u64 = 1614;
@@ -13,7 +14,7 @@ const STRIP_BYTES: u16 = 64;
 use game::exact::encode::ridley::queue_ribs;
 use import::rom::Rom;
 
-use super::super::{Run, Stop, ordinary, seed_controller};
+use super::super::{Run, ordinary, seed_controller};
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -28,7 +29,7 @@ fn production_ribs_advance_all_thirty_reveals() {
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let mut reveals = 0_usize;
     let mut previous = Observation::encoded(BEAT_FIELD, &Beat::Closed).unwrap();
-    let (held, stop) = run
+    let ReplayStop { held, stop } = run
         .witness_through(
             &mut rows,
             Playback::new(seed, controller, 1..=LAST_FIGHT_CUT),
@@ -45,7 +46,10 @@ fn production_ribs_advance_all_thirty_reveals() {
             },
         )
         .unwrap();
-    assert_eq!((held, stop), (LAST_FIGHT_CUT, Stop::End));
+    assert_eq!(
+        ReplayStop { held, stop },
+        ReplayStop::expected_end(LAST_FIGHT_CUT)
+    );
     assert_eq!(reveals, 30);
     tests::diagnostic(format_args!(
         "{held} fight cuts with {reveals} production ribs reveals"

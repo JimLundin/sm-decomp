@@ -1,7 +1,6 @@
 use super::*;
-use crate::replay::played::{
-    Stop, rows::Playback, rows::Turn, seed_controller, tests::RoomFixture,
-};
+use crate::replay::played::ReplayStop;
+use crate::replay::played::{rows::Playback, rows::Turn, seed_controller, tests::RoomFixture};
 use crate::replay::sprites::TILE_WORDS;
 use data::assets::art::Cell;
 
@@ -22,7 +21,7 @@ fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
     let cut = 194;
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=cut))?,
-        (cut, Stop::End)
+        ReplayStop::expected_end(cut)
     );
     let sample = rows.record(cut)?;
     let mut video = (*run.view()?.video.video).clone();
@@ -74,7 +73,7 @@ fn shaft_affine_picture_reads_only_the_sampled_texels() -> Result<(), Outcome> {
     let cut = 239;
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=cut))?,
-        (cut, Stop::End)
+        ReplayStop::expected_end(cut)
     );
     let mut sample = rows.record(cut)?;
     let mut video = (*run.view()?.video.video).clone();
@@ -111,7 +110,7 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
     let cut = 240;
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=cut - 1))?,
-        (cut - 1, Stop::End)
+        ReplayStop::expected_end(cut - 1)
     );
     let previous = rows.record(cut - 1)?;
     let current = rows.record(cut)?;
@@ -189,7 +188,7 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
     let cut = 340;
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1..=cut - 1))?,
-        (cut - 1, Stop::End)
+        ReplayStop::expected_end(cut - 1)
     );
     let previous = rows.record(cut - 1)?;
     let current = rows.record(cut)?;
@@ -239,7 +238,7 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
             &mut rows,
             Playback::new(current, next_controller, cut + 1..=dormant - 1)
         )?,
-        (dormant - cut - 1, Stop::End)
+        ReplayStop::expected_end(dormant - cut - 1)
     );
     let before_dormant = rows.record(dormant - 1)?;
     let dormant_record = rows.record(dormant)?;
@@ -268,7 +267,7 @@ fn first_light_shows_the_ready_common_sprite_colour() -> Result<(), Outcome> {
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
     let controller = seed_controller(&seed)?;
-    let (held, stop) = run.witness_through(
+    let ReplayStop { held, stop } = run.witness_through(
         &mut rows,
         Playback::new(seed, controller, 1..=194),
         |current, cut, _| {
@@ -278,7 +277,7 @@ fn first_light_shows_the_ready_common_sprite_colour() -> Result<(), Outcome> {
             Ok(())
         },
     )?;
-    assert_eq!((held, stop), (194, Stop::End));
+    assert_eq!(ReplayStop { held, stop }, ReplayStop::expected_end(194));
     let sample = rows.record(194)?;
     let native = crate::ppu::registers(&sample.ppu);
     assert!(lit(&native));

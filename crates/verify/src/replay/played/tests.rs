@@ -1,3 +1,4 @@
+use crate::replay::played::ReplayStop;
 mod samus_look;
 pub(super) use samus_look::check_receivers;
 
@@ -248,7 +249,7 @@ fn retreat_continues_from_observed_checkpoints() {
 }
 
 fn restore_stopped_station(sources: &super::Sources, row: &str) {
-    use super::{Run, Stop, ceres_doors, movement, ordinary, station};
+    use super::{Run, ceres_doors, movement, ordinary, station};
 
     let lock = super::read_lock(sources).unwrap();
     let mut rows = super::open_rows(sources, &lock, row).unwrap();
@@ -261,7 +262,7 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
     assert_eq!(
         run.through(&mut rows, Playback::new(coast, controller, 1157..=1157))
             .unwrap(),
-        (1, Stop::End)
+        ReplayStop::expected_end(1)
     );
     let carried = run.view().unwrap().state.clone();
     let boxes = movement::enemy_roster(&stopped.wram).unwrap();
@@ -284,17 +285,17 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
             Playback::new(stopped, stopped_controller, 1158..=1261)
         )
         .unwrap(),
-        (104, Stop::End)
+        ReplayStop::expected_end(104)
     );
     let flying = rows.record(1261).unwrap();
     let flying_controller = super::seed_controller(&flying).unwrap();
-    let (held, stop) = run
+    let ReplayStop { held, stop } = run
         .through(
             &mut rows,
             Playback::new(flying, flying_controller, 1262..=1270),
         )
         .unwrap();
-    assert_eq!((held, stop), (9, Stop::End));
+    assert_eq!(ReplayStop { held, stop }, ReplayStop::expected_end(9));
     diagnostic(format_args!(
         "RETREAT row={row} restored station at 1157 through its handoff"
     ));
@@ -333,7 +334,7 @@ fn check_escape_clock(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn warning_defeat_is_carried_by_production() {
-    use super::{Run, Stop, ordinary};
+    use super::{Run, ordinary};
     use types::{Area, BossKind};
 
     let sources = sources();
@@ -352,7 +353,7 @@ fn warning_defeat_is_carried_by_production() {
                 Playback::new(origin, controller, 1271..=ready_cut)
             )
             .unwrap(),
-            (ready_cut - 1270, Stop::End),
+            ReplayStop::expected_end(ready_cut - 1270),
         );
         let ready = rows.record(ready_cut).unwrap();
         let active = rows.record(COUNTDOWN_START_CUT).unwrap();
@@ -399,7 +400,7 @@ fn warning_defeat_is_carried_by_production() {
                 },
             )
             .unwrap();
-        assert_eq!(result, (end - ready_cut, Stop::End), "{row}");
+        assert_eq!(result, ReplayStop::expected_end(end - ready_cut), "{row}");
         assert!(
             crate::replay::progress::decode(&next.wram)
                 .unwrap()

@@ -1,3 +1,4 @@
+use crate::replay::played::ReplayStop;
 pub(crate) mod delivery;
 pub(crate) mod indexed;
 
@@ -375,7 +376,7 @@ pub(crate) fn play(
         Ok(run) => run,
         Err(outcome) => return Ok(rows.report(report_seed, 0, Stop::At(outcome))),
     };
-    let (held, stop) = through(
+    let ReplayStop { held, stop } = through(
         run,
         rows,
         rom,
@@ -418,7 +419,7 @@ fn through(
         cuts,
         mut controller,
     }: Playback,
-) -> Result<(u64, Stop), Outcome> {
+) -> Result<ReplayStop, Outcome> {
     let witnesses = rows.witnesses()?;
     let timing = witnesses.front_end()?;
     let part = run.reading.part;
@@ -444,12 +445,12 @@ fn through(
         if last_pages.is_some()
             && super::flight::start(&previous.wram)? == super::flight::Start::Begins
         {
-            return Ok((
+            return Ok(ReplayStop::refused(
                 held,
-                Stop::At(Outcome::Difference {
+                Outcome::Difference {
                     cut,
                     field: "flight.active".into(),
-                }),
+                },
             ));
         }
         admit_intro(rows, run.reading.part, &current);
@@ -461,7 +462,7 @@ fn through(
         };
         let (row, local) = rows.place(cut)?;
         if let Err(outcome) = run.step(input, cut, timing.load(&row, local)) {
-            return Ok((held, Stop::At(super::at(cut, outcome))));
+            return Ok(ReplayStop::refused(held, super::at(cut, outcome)));
         }
         controller = controller.read(&current);
         let fields = last_pages
@@ -471,7 +472,7 @@ fn through(
         if let Some((expected, actual)) = fields
             && let Err(outcome) = crate::replay::compared(cut, &expected, &actual)
         {
-            return Ok((held, Stop::At(outcome)));
+            return Ok(ReplayStop::refused(held, outcome));
         }
         if cut < end
             && let Some(LastPages {
@@ -492,7 +493,7 @@ fn through(
                 input: last_input,
             };
             let next = checkpoint.continue_flight(journey, cut)?;
-            let (more, stop) = super::flight::through(
+            let ReplayStop { held: more, stop } = super::flight::through(
                 next,
                 rows,
                 rom,
@@ -501,7 +502,10 @@ fn through(
                     cuts: cut.saturating_add(1)..=end,
                 },
             )?;
-            return Ok((held.saturating_add(1).saturating_add(more), stop));
+            return Ok(ReplayStop {
+                held: held.saturating_add(1).saturating_add(more),
+                stop,
+            });
         }
         held = held.saturating_add(1);
         if finished(&current) {
@@ -509,7 +513,10 @@ fn through(
         }
         previous = current;
     }
-    Ok((held, Stop::End))
+    Ok(ReplayStop {
+        held,
+        stop: Stop::End,
+    })
 }
 
 struct LastPages {

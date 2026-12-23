@@ -10,6 +10,7 @@ use super::{
 use crate::replay::compare::{CompareFault, Observation, compare};
 use crate::replay::flashback::expected as encounter_picture;
 use crate::replay::light::ObservedLight;
+use crate::replay::played::ReplayStop;
 use crate::replay::{data_failure, result::Outcome, unencodable};
 use crate::source;
 use crate::source::{NUM_DEMO_SETS, SAMUS_PROFILE};
@@ -165,7 +166,7 @@ pub(crate) fn play(
         if cut == end {
             return Ok(rows.report(report_seed, held, Stop::End));
         }
-        let (more, stop) = super::flight::fly(
+        let ReplayStop { held: more, stop } = super::flight::fly(
             running,
             rows,
             &run.content,

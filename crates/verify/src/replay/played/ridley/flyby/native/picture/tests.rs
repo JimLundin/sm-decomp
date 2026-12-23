@@ -1,6 +1,7 @@
 use super::{super::display, super::plane, super::published, *};
 use crate::replay::compared;
-use crate::replay::played::{Stop, rows::Playback, seed_controller, tests::RoomFixture};
+use crate::replay::played::ReplayStop;
+use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
 use game::state::video::{BgMode, Video};
 
 #[test]
@@ -11,7 +12,7 @@ fn flyby_compares_the_shown_plane_tiles_and_body_colours() -> Result<(), Outcome
     let controller = seed_controller(&seed)?;
     assert_eq!(
         run.through(&mut rows, Playback::new(seed, controller, 1157..=1158))?,
-        (2, Stop::End)
+        ReplayStop::expected_end(2)
     );
     let first = rows.record(1158)?;
     let live = &run.view()?.video.video;
@@ -64,7 +65,7 @@ fn flyby_compares_the_shown_plane_tiles_and_body_colours() -> Result<(), Outcome
             &mut rows,
             Playback::new(first, initial_controller, 1159..=1270)
         )?,
-        (112, Stop::End)
+        ReplayStop::expected_end(112)
     );
     let last = rows.record(1270)?;
     let (_, last_picture, last_expected) = native(&last)?;

@@ -1,3 +1,4 @@
+use crate::replay::played::ReplayStop;
 mod pages;
 
 use crate::replay::played::rows::Playback;
@@ -5,7 +6,7 @@ use crate::replay::played::rows::Playback;
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn shaft_bg2_scroll_reaches_the_station_and_flight() {
-    use super::super::{Run, Stop, open_rows, ordinary, read_lock, seed_controller};
+    use super::super::{Run, open_rows, ordinary, read_lock, seed_controller};
 
     let sources = super::super::tests::sources();
     let lock = read_lock(&sources).unwrap();
@@ -19,7 +20,7 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     assert_eq!(
         room.through(&mut rows, Playback::new(start, controller, 1..=518))
             .unwrap(),
-        (518, Stop::End)
+        ReplayStop::expected_end(518)
     );
     assert_eq!(
         rows.place(518).unwrap(),
@@ -47,7 +48,7 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
             },
         )
         .unwrap(),
-        (1885, Stop::End)
+        ReplayStop::expected_end(1885)
     );
     let mut flight = open_rows(&sources, &lock, "chain-any-0011-DF45").unwrap();
     let flight_seed = flight.record(1004).unwrap();
@@ -66,7 +67,7 @@ fn owned_shaft_uses_the_existing_movie_coordinates() {
     );
     let previous = rows.record(13_311).unwrap();
     let (shaft, assets) = super::shaft::seed(&sources.rom, &previous).unwrap();
-    let (held, stop) = super::through_shaft(
+    let ReplayStop { held, stop } = super::through_shaft(
         (shaft, assets),
         &mut rows,
         super::SeededCuts {

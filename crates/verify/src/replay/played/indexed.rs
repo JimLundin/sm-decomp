@@ -338,7 +338,7 @@ fn tail(
         },
     );
 
-    match played?.1 {
+    match played?.stop {
         Stop::End => Ok(()),
         Stop::At(outcome) => Err(outcome),
     }

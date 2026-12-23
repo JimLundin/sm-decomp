@@ -1,6 +1,8 @@
+#[cfg(test)]
+use crate::replay::played::ReplayStop;
 use crate::replay::played::rows::Playback;
 
-use super::{Run, Stop, open_rows, ordinary, read_lock, seed_controller};
+use super::{Run, open_rows, ordinary, read_lock, seed_controller};
 use crate::replay::landing_site;
 use game::state::video::Oam;
 
@@ -65,7 +67,7 @@ fn ridley_body_and_door_take_the_native_slots() {
             || DOOR.iter().any(|&(door_cut, _, _)| door_cut == cut)
     };
     let mut pictures = Vec::new();
-    let (held, stop) = run
+    let ReplayStop { held, stop } = run
         .witness_through(
             &mut rows,
             Playback::new(seed, controller, 1..=LAST),
@@ -82,7 +84,7 @@ fn ridley_body_and_door_take_the_native_slots() {
             },
         )
         .unwrap();
-    assert_eq!((held, stop), (LAST, Stop::End));
+    assert_eq!(ReplayStop { held, stop }, ReplayStop::expected_end(LAST));
     let slots = BODY
         .iter()
         .map(|&(cut, first, count)| SlotSpan {

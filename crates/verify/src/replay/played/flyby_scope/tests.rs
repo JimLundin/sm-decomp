@@ -1,6 +1,7 @@
+use crate::replay::played::ReplayStop;
 use crate::replay::played::rows::Playback;
 
-use super::{Observation, Outcome, Run, Stop, frame, ridley, seed_controller};
+use super::{Observation, Outcome, Run, frame, ridley, seed_controller};
 use crate::replay::ordinary;
 use actors::bosses::ridley::getaway::progress::GetawayState;
 
@@ -77,7 +78,7 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
                 Playback::new(checkpoint, controller, 1157..=1270)
             )
             .unwrap(),
-            (114, Stop::End),
+            ReplayStop::expected_end(114),
             "{row} live flyby"
         );
         let passed = rows.record(1270).unwrap();
@@ -91,7 +92,7 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
                         Playback::new(passed.clone(), resumed_controller, 1271..=1271)
                     )
                     .unwrap(),
-                (1, Stop::End),
+                ReplayStop::expected_end(1),
                 "{row} first warning turn"
             );
         }

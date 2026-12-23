@@ -3,6 +3,7 @@ use super::{
     rows::{Playback, Rows, SeededCuts, Turn},
     seed_controller,
 };
+use crate::replay::played::ReplayStop;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use game::production::{SceneFrame, SceneOutputs};
 use oracle_record::FrameRecord;
@@ -81,7 +82,7 @@ impl Run<'_> {
             return Ok(previous);
         }
         let controller = seed_controller(&previous)?;
-        let (held, stop) = self.through(
+        let ReplayStop { held, stop } = self.through(
             rows,
             Playback::new(previous, controller, start.saturating_add(1)..=ready),
         )?;
