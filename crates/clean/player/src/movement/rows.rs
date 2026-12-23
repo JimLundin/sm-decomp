@@ -396,7 +396,7 @@ pub(crate) const UP_AIM: &[Aiming] = &[Aiming {
     when: &[],
     aim: Aim::Up,
 }];
-pub(crate) const AIM_UP_ELSE_DOWN: &[Aiming] = &[
+pub(crate) const DIAGONAL_AIM: &[Aiming] = &[
     Aiming {
         when: &[Test::Held(button::AIM_UP)],
         aim: Aim::UpForward,

@@ -1,6 +1,6 @@
 use crate::movement::rows::BuildSpeed;
 use crate::movement::rows::{
-    AIM, AIM_UP_ELSE_DOWN, Aiming, BACK, Beat, Class, Doing, Drift, Effect, Entering, FORWARD,
+    AIM, Aiming, BACK, Beat, Class, DIAGONAL_AIM, Doing, Drift, Effect, Entering, FORWARD,
     FORWARD_AIM, Footing, KEEP_POSE, LOWERS_NOTHING, Moves, NO_CHANGE, Next, NextFacing, Row,
     RowId, Situation, TO_CROUCHING, TO_FALLING, TO_JUMPING, TO_MOONWALKING, TO_MORPHING,
     TO_RUNNING, TO_SPINNING, TO_STILL, TO_TAKING_OFF, TO_TURNING, Test, UDA, UP_AIM, UP_DOWN,
@@ -436,7 +436,7 @@ static STANDING: Situation = Situation {
             id: RowId::ForwardAndAnAimButtonHeld,
             needs: &[Test::Held(FORWARD), Test::Held(AIM)],
             next: Next {
-                aim: AIM_UP_ELSE_DOWN,
+                aim: DIAGONAL_AIM,
                 ..TO_RUNNING
             },
             beats: &[RowId::ForwardWithUpOrDownHeld],
@@ -486,7 +486,7 @@ static STANDING: Situation = Situation {
             id: RowId::AimUpOrAimDownHeld,
             needs: &[Test::Held(AIM)],
             next: Next {
-                aim: AIM_UP_ELSE_DOWN,
+                aim: DIAGONAL_AIM,
                 ..TO_STILL
             },
             ..NO_CHANGE
@@ -546,7 +546,7 @@ static RUNNING: Situation = Situation {
             id: RowId::ForwardAndAnAimButtonHeld,
             needs: &[Test::Held(FORWARD), Test::Held(AIM)],
             next: Next {
-                aim: AIM_UP_ELSE_DOWN,
+                aim: DIAGONAL_AIM,
                 ..TO_RUNNING
             },
             beats: &[RowId::ForwardWithUpOrDownHeld, RowId::ForwardAndShootHeld],
@@ -586,7 +586,7 @@ static RUNNING: Situation = Situation {
             id: RowId::AimUpOrAimDownHeld,
             needs: &[Test::Held(AIM)],
             next: Next {
-                aim: AIM_UP_ELSE_DOWN,
+                aim: DIAGONAL_AIM,
                 ..TO_STILL
             },
             ..NO_CHANGE
@@ -1015,7 +1015,7 @@ static CROUCHED: Situation = Situation {
             needs: &[Test::Held(AIM)],
             next: Next {
                 body: Some(Body::Crouched),
-                aim: AIM_UP_ELSE_DOWN,
+                aim: DIAGONAL_AIM,
                 ..TO_STILL
             },
             ..NO_CHANGE
@@ -1416,7 +1416,7 @@ static WALL_JUMPING: Situation = Situation {
             id: RowId::AimUpOrAimDownHeld,
             needs: &[Test::Held(AIM)],
             next: Next {
-                aim: AIM_UP_ELSE_DOWN,
+                aim: DIAGONAL_AIM,
                 ..TO_JUMPING
             },
             beats: &[RowId::ShootHeld, RowId::JumpHeld],
@@ -1513,7 +1513,7 @@ static AGAINST_WALL: Situation = Situation {
             id: RowId::AimUpOrAimDownHeld,
             needs: &[Test::Held(AIM)],
             next: Next {
-                aim: AIM_UP_ELSE_DOWN,
+                aim: DIAGONAL_AIM,
                 ..TO_STILL
             },
             beats: &[RowId::ForwardHeld, RowId::BackHeld],
