@@ -212,8 +212,8 @@ impl ActorTurn {
 
     #[must_use]
     pub const fn drew(&self) -> Option<u16> {
-        if let ActorAction::Overlay { drew, .. } = &self.action {
-            *drew
+        if let ActorAction::Overlay { drew, .. } = self.action {
+            drew
         } else {
             None
         }
@@ -221,8 +221,8 @@ impl ActorTurn {
 
     #[must_use]
     pub const fn stage(&self) -> Option<Stage> {
-        match &self.action {
-            ActorAction::Ridley { stage, .. } => *stage,
+        match self.action {
+            ActorAction::Ridley { stage, .. } => stage,
             ActorAction::Warning {
                 defeat: Some(_), ..
             } => Some(Stage::Escape),
@@ -235,8 +235,8 @@ impl ActorTurn {
 
     #[must_use]
     pub const fn placed(&self) -> Option<PlacedWalls> {
-        if let ActorAction::Ridley { placed, .. } = &self.action {
-            *placed
+        if let ActorAction::Ridley { placed, .. } = self.action {
+            placed
         } else {
             None
         }
@@ -244,8 +244,8 @@ impl ActorTurn {
 
     #[must_use]
     pub const fn vent(&self) -> Option<VentTurn> {
-        if let ActorAction::Vent(turn) = &self.action {
-            Some(*turn)
+        if let ActorAction::Vent(turn) = self.action {
+            Some(turn)
         } else {
             None
         }
