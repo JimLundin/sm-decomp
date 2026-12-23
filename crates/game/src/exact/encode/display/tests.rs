@@ -11,8 +11,16 @@ fn model_layers(layers: Layers) -> Option<Set<ModelLayer>> {
     Some(Set::from_fn(|model| layers.contains(register_layer(model))))
 }
 
+const fn tile_size(mode: u8) -> Option<TileSize> {
+    match mode & TILE_SIZES {
+        0 => Some(TileSize::Small),
+        TILE_SIZES => Some(TileSize::Large),
+        _ => None,
+    }
+}
+
 fn read(registers: &Registers) -> Option<DisplaySettings> {
-    let Registers {
+    let &Registers {
         objects: ObjectSelect(objects),
         mode: BgMode(mode),
         mosaic: Mosaic(mosaic),
@@ -21,11 +29,7 @@ fn read(registers: &Registers) -> Option<DisplaySettings> {
         ..
     } = registers;
     let &object_sizes = OBJECT_SIZES.get(usize::from(objects.wrapping_shr(5)))?;
-    let tiles = match mode & TILE_SIZES {
-        0 => TileSize::Small,
-        TILE_SIZES => TileSize::Large,
-        _ => return None,
-    };
+    let tiles = tile_size(mode)?;
     let mosaic_layers = Layers {
         bits: u32::from(mosaic & MOSAIC_LAYERS),
         members: std::marker::PhantomData,
