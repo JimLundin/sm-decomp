@@ -185,9 +185,10 @@ fn read_known_maps<'de, D: Deserializer<'de>>(
 ) -> Result<BTreeMap<Area, MapStatus>, D::Error> {
     let maps = BTreeMap::<Area, MapStatus>::deserialize(reader)?;
     if maps.values().any(|status| !status.is_known()) {
-        return Err(serde::de::Error::custom("omit unmapped areas from maps"));
+        Err(serde::de::Error::custom("omit unmapped areas from maps"))
+    } else {
+        Ok(maps)
     }
-    Ok(maps)
 }
 
 fn per_member<K: Enum + Copy, T, V: Default>(
