@@ -101,20 +101,20 @@ fn opening(row: &RoomOrderVector) -> SenderCheckpoint {
 
 struct ActorOffers {
     sounds: PopulationSoundOffers,
-    drawing: Option<()>,
+    drawing: super::ActorPicture,
 }
 
 impl PopulationTurn for ActorOffers {
     type Inputs = ();
     type Candidate = ();
-    type Deferred = Option<()>;
+    type Deferred = super::ActorPicture;
     type Refusal = Infallible;
 
     fn turn(
         self,
         _: PopulationOffer,
         (): &mut (),
-    ) -> Result<PopulationReceipt<(), Option<()>>, Self::Refusal> {
+    ) -> Result<PopulationReceipt<Self::Candidate, Self::Deferred>, Self::Refusal> {
         Ok(PopulationReceipt {
             owner: OwnerCandidate {
                 candidate: (),
@@ -393,14 +393,6 @@ fn hud_events(select: SelectButton, energy: WholeEnergy) -> Vec<hud::HudEvent> {
     .events
 }
 
-fn actor_drawing(row: &RoomOrderVector) -> Option<()> {
-    if row.discard_picture == super::ActorPicture::Discarded {
-        None
-    } else {
-        Some(())
-    }
-}
-
 fn ordinary(
     row: &RoomOrderVector,
     sender: &EffectSender,
@@ -442,7 +434,7 @@ fn ordinary(
         ..PopulationSoundOffers::default()
     };
     let mut sound = RoomSound::new(sender.clone());
-    let drawing = actor_drawing(row);
+    let drawing = row.discard_picture;
     let cut = RunningCut {
         population: ScheduledTurn::Admitted(ActorOffers {
             sounds: actors,
