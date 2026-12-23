@@ -194,14 +194,24 @@ fn sequence(field: &str, values: impl IntoIterator<Item = i64>) -> Observation {
     }
 }
 
-fn state(owner: &Production) -> Result<(&Samus, Figure, &sound::State), Outcome> {
-    let missing = || data_failure(None, "touchdown projection scope");
-    let world = owner.world();
-    Ok((
-        world.movement.as_ref().ok_or_else(missing)?,
-        world.figure.ok_or_else(missing)?,
-        world.audio.as_deref().ok_or_else(missing)?,
-    ))
+struct StateFields {
+    shown_figure: Figure,
+    fields: Vec<Observation>,
+}
+
+impl StateFields {
+    fn read(owner: &Production) -> Result<Self, Outcome> {
+        let missing = || data_failure(None, "touchdown projection scope");
+        let world = owner.world();
+        let samus = world.movement.as_ref().ok_or_else(missing)?;
+        let shown_figure = world.figure.ok_or_else(missing)?;
+        let audio = world.audio.as_deref().ok_or_else(missing)?;
+        let fields = state_fields(samus, audio)?;
+        Ok(Self {
+            shown_figure,
+            fields,
+        })
+    }
 }
 
 fn figure_publication(figure: Figure, shown: Figure) -> FigurePublication {
@@ -213,8 +223,10 @@ fn figure_publication(figure: Figure, shown: Figure) -> FigurePublication {
 }
 
 pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observation>, Outcome> {
-    let (samus, shown_figure, audio) = state(owner)?;
-    let mut fields = state_fields(samus, audio)?;
+    let StateFields {
+        shown_figure,
+        mut fields,
+    } = StateFields::read(owner)?;
     let movement = &outputs.movement;
     fields.push(sequence(
         CLIP,
@@ -237,16 +249,31 @@ pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observ
         speed: i64::from(response.speed.0.0),
     });
     fields.push(Observation::encoded(RESPONSE, &response)?);
-    let (mut offers, mut graphics_calls) = (Vec::new(), Vec::new());
-    for (index, publication) in outputs.publications.ordered.iter().enumerate() {
+    let calls = published_calls(&outputs.publications.ordered, shown_figure);
+    fields.push(Observation::encoded(OFFER, &calls.offers)?);
+    fields.push(Observation::encoded(GRAPHICS, &calls.graphics)?);
+    Ok(fields)
+}
+
+struct PublishedCalls {
+    graphics: Vec<GraphicsPublication>,
+    offers: Vec<ContactPublication>,
+}
+
+fn published_calls(publications: &[Publication], shown_figure: Figure) -> PublishedCalls {
+    let mut calls = PublishedCalls {
+        offers: Vec::new(),
+        graphics: Vec::new(),
+    };
+    for (index, publication) in publications.iter().enumerate() {
         match *publication {
-            Publication::Effect(report) => offers.push(ContactPublication {
+            Publication::Effect(report) => calls.offers.push(ContactPublication {
                 index,
                 cue: report.cue,
                 allowance: report.allowance,
             }),
             Publication::Graphics(player::appearance::LandingAtmosphereCleared(figure)) => {
-                graphics_calls.push(GraphicsPublication {
+                calls.graphics.push(GraphicsPublication {
                     index,
                     figure: figure_publication(figure, shown_figure),
                     placement: GraphicsPlacement::ClearAtmosphericSlots2And3,
@@ -254,14 +281,11 @@ pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observ
             }
         }
     }
-    fields.push(Observation::encoded(OFFER, &offers)?);
-    fields.push(Observation::encoded(GRAPHICS, &graphics_calls)?);
-    Ok(fields)
+    calls
 }
 
 pub(crate) fn initial(owner: &Production) -> Result<Vec<Observation>, Outcome> {
-    let (samus, _, audio) = state(owner)?;
-    let mut fields = state_fields(samus, audio)?;
+    let StateFields { mut fields, .. } = StateFields::read(owner)?;
     fields.extend([
         sequence(CLIP, []),
         sequence(FIT, []),
