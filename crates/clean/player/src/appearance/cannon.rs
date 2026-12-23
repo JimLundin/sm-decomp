@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use types::item_controls::{ItemControlOutcome, ItemSwitchEligibility};
+use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemSwitchEligibility};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 enum Remaining {
@@ -42,19 +42,24 @@ impl CannonDelay {
     }
 
     pub(crate) fn after(self, controls: ItemControlOutcome) -> Self {
-        let answer = match controls {
-            ItemControlOutcome::Skipped => return self,
-            ItemControlOutcome::Ran(answer) => answer,
-        };
-        if answer.eligibility == ItemSwitchEligibility::CannotSwitch {
-            return self;
+        match controls {
+            ItemControlOutcome::Skipped
+            | ItemControlOutcome::Ran(ItemControlAnswer {
+                eligibility: ItemSwitchEligibility::CannotSwitch,
+                ..
+            }) => self,
+            ItemControlOutcome::Ran(answer) => self.after_selection(answer),
         }
-        if answer.before != answer.after {
-            return Self(Remaining::One);
+    }
+
+    fn after_selection(self, answer: ItemControlAnswer) -> Self {
+        if answer.before == answer.after {
+            Self(match self.0 {
+                Remaining::Ready | Remaining::One => Remaining::Ready,
+                Remaining::Two => Remaining::One,
+            })
+        } else {
+            Self(Remaining::One)
         }
-        Self(match self.0 {
-            Remaining::Ready | Remaining::One => Remaining::Ready,
-            Remaining::Two => Remaining::One,
-        })
     }
 }
