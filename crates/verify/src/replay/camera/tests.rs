@@ -1,4 +1,4 @@
-use super::{Content, Observation, Outcome, expected, initial, seed, validate_step};
+use super::{Observation, Outcome, expected, initial, seed, validate_step};
 use crate::replay::compare::{CompareFault, compare};
 use crate::replay::tests::write_word;
 
@@ -14,7 +14,7 @@ fn seed_keeps_distinct_view_and_remembered_fractions() {
     ] {
         write_word(&mut wram, at, value);
     }
-    let camera = seed(&wram, &Content).unwrap();
+    let camera = seed(&wram).unwrap();
     assert_eq!(initial(&camera), expected(&wram).unwrap());
     write_word(&mut wram, 0x0913, 29);
     let observed = expected(&wram).unwrap();

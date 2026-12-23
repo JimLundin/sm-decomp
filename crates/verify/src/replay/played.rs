@@ -830,7 +830,7 @@ impl<'a> Run<'a> {
             play_time: play_time::read(&seed.wram)?,
             room_tiles: played::ShaftBackground::Pending,
             samus: samus::seed(&seed.wram, &content.appearance)?,
-            camera: camera::seed(&seed.wram, &camera::Content)?,
+            camera: camera::seed(&seed.wram)?,
             exposure: seed::room_exposure(&seed.wram)?,
             passage: played::passage::State {
                 doors: match pending {

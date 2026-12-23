@@ -12,8 +12,6 @@ use camera::{
 use core::num::Wrapping;
 use types::{Facing, Pair, Parts, ScreenKind, fixed};
 
-pub(crate) struct Content;
-
 const VERTICAL_FRACTION: u16 = 0x0da8;
 
 fn word(wram: &[u8], offset: u16) -> Result<u16, Outcome> {
@@ -95,7 +93,7 @@ fn outputs(wram: &[u8]) -> Result<MotionOutputs, Outcome> {
     })
 }
 
-pub(crate) fn seed(wram: &[u8], _content: &Content) -> Result<Camera, Outcome> {
+pub(crate) fn seed(wram: &[u8]) -> Result<Camera, Outcome> {
     Ok(Camera::restore(
         ViewPosition(position(wram, VIEW_X, VIEW_Y)?),
         RememberedPosition(position(wram, SEEN_X, SEEN_Y)?),
@@ -157,7 +155,7 @@ fn screens(wram: &[u8]) -> Result<&[u8], Outcome> {
         .map_err(|_| data_failure(None, "camera scroll run"))
 }
 
-pub(crate) fn input(prior: &[u8], _content: &Content) -> Result<OwnedInput, Outcome> {
+pub(crate) fn input(prior: &[u8]) -> Result<OwnedInput, Outcome> {
     let facing = match word(prior, 0x0a1e)?.to_le_bytes()[0] {
         0 => Facing::Screen,
         4 => Facing::Left,

@@ -118,7 +118,7 @@ impl Expectations {
             ));
         }
         let (state, playing) = appearance::running_animation(&record.wram, &content.appearance)?;
-        let camera = camera::seed(&record.wram, &camera::Content)?;
+        let camera = camera::seed(&record.wram)?;
         let carry = carry(CompletedOwners {
             movement: &movement,
             appearance: state,

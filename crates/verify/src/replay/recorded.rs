@@ -318,7 +318,7 @@ fn recipe(
         }
         [Responsibility::Camera] => {
             let world = game::State {
-                camera: Some(camera::seed(wram, &camera::Content)?),
+                camera: Some(camera::seed(wram)?),
                 ..game::State::default()
             };
             (
@@ -509,7 +509,7 @@ impl Inputs {
             Context::Camera => {
                 let (prior, current) = self.frames.pair(cut)?;
                 camera::validate_step(&prior.wram, &current.wram)?;
-                let input = camera::input(&prior.wram, &camera::Content)?;
+                let input = camera::input(&prior.wram)?;
                 production.advance(FrameInput {
                     borrowed: Borrowed {
                         camera: Some(&input.frame()),

@@ -21,7 +21,7 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
         game::production::Rules::default(),
     )
     .unwrap();
-    let camera = camera::seed(&prior.wram, &camera::Content)?;
+    let camera = camera::seed(&prior.wram)?;
     let view = Mode7 {
         centre: [
             word(&prior.wram, 0x80)?.cast_signed(),
