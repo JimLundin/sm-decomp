@@ -399,10 +399,21 @@ fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
         y: types::fixed(Wrapping(139), u16::MAX),
     };
     let running = upright(Action::Running);
-    let mut state = player::State::appears(centre, Facing::Right, energy());
-    state.figure = running;
-    state.movement.pose = running.pose;
-    state.movement.run.speed = types::fixed(Wrapping(2), 0xc000);
+    let base = player::State::appears(centre, Facing::Right, energy());
+    let movement = base.movement;
+    let run = movement.run;
+    let state = player::State {
+        figure: running,
+        movement: player::movement::Samus {
+            pose: running.pose,
+            run: player::movement::Run {
+                speed: types::fixed(Wrapping(2), 0xc000),
+                ..run
+            },
+            ..movement
+        },
+        ..base
+    };
     let frame = player::PlayerFrame {
         held: types::button::RIGHT.union(types::button::JUMP),
         pressed: types::button::JUMP,
@@ -557,8 +568,10 @@ fn contact_suppressor_combinations_keep_graphics() {
         set_of([Cinematic, Boss, SpecialColourTime]),
     ] {
         let running = upright(Action::Running);
-        let mut given = inputs(running, running);
-        given.activities = activities;
+        let given = Inputs {
+            activities,
+            ..inputs(running, running)
+        };
         let before = appearance(on_contact(BoostStage::Stage3, LapsLeft::WithoutBooster));
         let (_, outputs) = play(before, &frame(given, [FramePart::Movement]));
         let contact = outputs.contact.expect("expected a graphical contact");

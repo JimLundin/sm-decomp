@@ -55,7 +55,7 @@ const fn place(action: Action) -> usize {
 
 #[must_use]
 pub fn every_pose() -> Vec<Pose> {
-    let mut poses = Vec::from([Pose {
+    let seed = Vec::from([Pose {
         body: Body::Upright,
         action: Action::Still,
         facing: Facing::Left,
@@ -72,12 +72,15 @@ pub fn every_pose() -> Vec<Pose> {
         Aim::Down,
     ];
     let facings = [Facing::Left, Facing::Right, Facing::Screen];
-    poses = spread(poses, bodies, |p, body| Pose { body, ..p });
-    poses = spread(poses, ACTIONS, |p, action| Pose { action, ..p });
-    poses = spread(poses, aims, |p, aim| Pose { aim, ..p });
-    poses = spread(poses, facings, |p, facing| Pose { facing, ..p });
-    poses = spread(poses, [Gun::Drawn, Gun::Stowed], |p, gun| Pose { gun, ..p });
-    spread(poses, [Legs::Striding, Legs::Together], |p, legs| Pose {
+    let with_bodies = spread(seed, bodies, |p, body| Pose { body, ..p });
+    let actions = spread(with_bodies, ACTIONS, |p, action| Pose { action, ..p });
+    let aiming = spread(actions, aims, |p, aim| Pose { aim, ..p });
+    let facing = spread(aiming, facings, |p, facing| Pose { facing, ..p });
+    let armed = spread(facing, [Gun::Drawn, Gun::Stowed], |p, gun| Pose {
+        gun,
+        ..p
+    });
+    spread(armed, [Legs::Striding, Legs::Together], |p, legs| Pose {
         legs,
         ..p
     })
