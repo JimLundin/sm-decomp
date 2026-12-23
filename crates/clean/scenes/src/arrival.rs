@@ -64,12 +64,15 @@ impl ArrivalScene<'_> {
         } else {
             status_bar::MusicPause::Waiting
         };
-        let status_bar_up = status_bar::advance_wait(&mut state.status_bar, pause).map(|()| {
-            state.count = self.rules.rhythm;
-            StatusBarUp {
-                goal: her_block::with_her_block(goal, &self.start.own),
+        let status_bar_up = match status_bar::advance_wait(&mut state.status_bar, pause) {
+            status_bar::StatusBarPublication::NoPublication => None,
+            status_bar::StatusBarPublication::PublishStatusBar => {
+                state.count = self.rules.rhythm;
+                Some(StatusBarUp {
+                    goal: her_block::with_her_block(goal, &self.start.own),
+                })
             }
-        });
+        };
         if !news.contains(LoadingNews::StartReady) {
             return (status_bar_up, None);
         }

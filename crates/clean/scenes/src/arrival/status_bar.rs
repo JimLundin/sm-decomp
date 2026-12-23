@@ -12,20 +12,32 @@ pub(crate) enum MusicPause {
     Begins,
 }
 
-pub(crate) fn advance_wait(wait: &mut StatusBarWait, pause: MusicPause) -> Option<()> {
-    match *wait {
-        StatusBarWait::NotBegun if pause == MusicPause::Begins => {
+pub(crate) enum StatusBarPublication {
+    NoPublication,
+    PublishStatusBar,
+}
+
+pub(crate) const fn advance_wait(
+    wait: &mut StatusBarWait,
+    pause: MusicPause,
+) -> StatusBarPublication {
+    match (*wait, pause) {
+        (StatusBarWait::NotBegun, MusicPause::Begins) => {
             *wait = StatusBarWait::Pausing(PauseFrames::FIRST);
-            None
+            StatusBarPublication::NoPublication
         }
-        StatusBarWait::Pausing(frames) => {
-            if let Some(next) = frames.one_more() {
+        (StatusBarWait::Pausing(frames), _) => match frames.one_more() {
+            Some(next) => {
                 *wait = StatusBarWait::Pausing(next);
-                return None;
+                StatusBarPublication::NoPublication
             }
-            *wait = StatusBarWait::Up;
-            Some(())
+            None => {
+                *wait = StatusBarWait::Up;
+                StatusBarPublication::PublishStatusBar
+            }
+        },
+        (StatusBarWait::NotBegun, MusicPause::Waiting) | (StatusBarWait::Up, _) => {
+            StatusBarPublication::NoPublication
         }
-        StatusBarWait::NotBegun | StatusBarWait::Up => None,
     }
 }
