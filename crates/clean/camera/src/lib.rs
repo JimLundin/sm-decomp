@@ -16,7 +16,7 @@ pub use room::{Heights, Room, RoomError};
 pub use rules::{Leads, Rules};
 pub use view::ViewPosition;
 
-use axis::{Line, ViewLine};
+use axis::ViewLine;
 use core::num;
 use follow::{aim, distance};
 use types::{Fixed, Pair, Parts, Position, Px, fixed};
@@ -141,13 +141,15 @@ impl Camera {
             y: seen_y,
         };
         let aim = aim(rules, frame, lead, reading);
-        let across = ViewLine::across(self.position);
-        let x = Line::new(frame, rules, seen, across).follow(aim.x);
-        let down = ViewLine::down(Pair {
-            x,
-            y: self.position.y,
-        });
-        let y = Line::new(frame, rules, seen, down).follow(aim.y);
+        let x = ViewLine::across(self.position, aim.x).follow(frame, rules, seen);
+        let y = ViewLine::down(
+            Pair {
+                x,
+                y: self.position.y,
+            },
+            aim.y,
+        )
+        .follow(frame, rules, seen);
         Self {
             position: Pair { x, y },
             vertical_fraction: VerticalFraction(distance(her.y, seen_y).sub()),
