@@ -152,34 +152,12 @@ pub(crate) fn room_content(assets: &data::assets::Content) -> Result<rooms::Cont
 pub(crate) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms::Actor, Outcome> {
     let observed = ActorView::read(wram)?;
     let samus = super::played::samus::seed(wram, content)?;
-    let mut shots = beam::State::reset(enum_map::EnumMap::from_fn(|_| Pair {
-        x: beam::PixelFraction(0),
-        y: beam::PixelFraction(0),
-    }));
-    shots.cooldown = beam::ShotCooldown(observed.cooldown);
-    shots.count = beam::ShotCount(observed.shots);
-    for (index, slot) in shots.slots.values_mut().enumerate() {
-        let w = |at: usize| {
-            raw_word(
-                wram,
-                at.saturating_add(index.saturating_mul(2)),
-                "intro room prior shot slot",
-            )
-        };
-        if w(0x0c40)? != 0 {
-            return Err(Outcome::Unsupported {
-                cut: None,
-                dependency: "intro room active prior shot".into(),
-            });
-        }
-        *slot = beam::ShotState::Free {
-            trail: beam::WrappingTimer(w(0x0c90)?),
-            retained_fraction: Pair {
-                x: beam::PixelFraction(w(0x0b8c)?),
-                y: beam::PixelFraction(w(0x0ba0)?),
-            },
-        };
-    }
+    let shots = beam::State {
+        cooldown: beam::ShotCooldown(observed.cooldown),
+        count: beam::ShotCount(observed.shots),
+        slots: enum_map::EnumMap::try_from_fn(|slot| recorded_free_shot(wram, slot))?,
+        exhaust: std::array::from_fn(|_| beam::ExhaustSlot::Free),
+    };
     Ok(rooms::Actor {
         samus,
         health: health_tail::decode(wram, None)?,
@@ -202,6 +180,31 @@ pub(crate) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms:
             previous_centre: observed.previous,
         },
     })
+}
+
+fn recorded_free_shot(wram: &[u8], slot: beam::ShotSlot) -> Result<beam::ShotState, Outcome> {
+    let index = enum_map::Enum::into_usize(slot);
+    let w = |at: usize| {
+        raw_word(
+            wram,
+            at.saturating_add(index.saturating_mul(2)),
+            "intro room prior shot slot",
+        )
+    };
+    if w(0x0c40)? != 0 {
+        Err(Outcome::Unsupported {
+            cut: None,
+            dependency: "intro room active prior shot".into(),
+        })
+    } else {
+        Ok(beam::ShotState::Free {
+            trail: beam::WrappingTimer(w(0x0c90)?),
+            retained_fraction: Pair {
+                x: beam::PixelFraction(w(0x0b8c)?),
+                y: beam::PixelFraction(w(0x0ba0)?),
+            },
+        })
+    }
 }
 
 fn word(wram: &[u8], at: WramWord) -> Result<u16, Outcome> {
