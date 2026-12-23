@@ -32,7 +32,27 @@ use types::{Flip, Pair, Px};
 
 use crate::{Entry, Source};
 
-type Picture = (u16, i16, i16);
+type PictureCells = (u16, i16, i16);
+
+struct Picture {
+    figure: FigureId,
+    place: Pair<i16>,
+}
+
+impl Picture {
+    const fn from_cells((figure, x, y): PictureCells) -> Self {
+        Self {
+            figure: FigureId(figure),
+            place: Pair { x, y },
+        }
+    }
+
+    const fn cells(self) -> PictureCells {
+        let FigureId(figure) = self.figure;
+        let Pair { x, y } = self.place;
+        (figure, x, y)
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 enum ClockRefresh {
@@ -64,8 +84,8 @@ pub(crate) struct Vector {
     effects: Vec<OccupiedSlot>,
     #[serde(default)]
     bursts: Vec<Arrival>,
-    overlay: Option<Picture>,
-    samus: Option<Picture>,
+    overlay: Option<PictureCells>,
+    samus: Option<PictureCells>,
     after: After,
 }
 
@@ -74,7 +94,7 @@ pub(crate) struct Vector {
 struct After {
     actor: Option<Clock>,
     effects: Option<Vec<OccupiedSlot>>,
-    draw: Option<Vec<Picture>>,
+    draw: Option<Vec<PictureCells>>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -257,7 +277,7 @@ struct Clips {
 }
 
 impl Clips {
-    const fn mounts(&self, kind: BurstKind) -> bool {
+    const fn has_clip(&self, kind: BurstKind) -> bool {
         match kind {
             BurstKind::Smoke => !self.smoke.is_empty(),
             BurstKind::SmallExplosion => !self.small_explosion.is_empty(),
@@ -266,12 +286,9 @@ impl Clips {
 }
 
 fn mounted_slots(pool: &EffectSlots, mounted: &Clips) -> EffectSlots {
-    let mut places = *pool.places();
-    for slot in &mut places {
-        if matches!(slot, Some(effect) if !mounted.mounts(effect.burst.kind)) {
-            *slot = None;
-        }
-    }
+    let places = pool
+        .places()
+        .map(|slot| slot.filter(|effect| mounted.has_clip(effect.burst.kind)));
     EffectSlots::from(places)
 }
 
@@ -290,7 +307,11 @@ const fn displacement([dx, dy]: [i16; 2]) -> Displacement {
 }
 
 const fn picture(request: FigureRequest) -> Picture {
-    (request.figure.0, request.origin.x, request.origin.y)
+    let ScreenPoint { x, y } = request.origin;
+    Picture {
+        figure: request.figure,
+        place: Pair { x, y },
+    }
 }
 
 const fn sprite_contribution(request: FigureRequest) -> ShaftContribution<Picture> {
@@ -400,19 +421,28 @@ impl Vector {
 }
 
 impl VentRow {
-    fn turn(&self, index: usize, clock: ActorClock, content: &mut VentContent) -> MountedVisit {
+    fn playing_vent(&self, index: usize, content: &mut VentContent) -> Vent {
         let anchor = pixels(self.mount.unwrap_or_default());
-        let mut vent = Vent::place(VentFacing::Left, anchor, 0);
+        let facing = VentFacing::Left;
         let hold = Frames::of::<2>();
-        let program = content.programs.for_facing(vent.facing);
+        let program = content.programs.for_facing(facing);
         let cursor = match self.figure {
             Some(id) => {
-                content.figures.puffs[vent.facing][index] = test_puff(id);
+                content.figures.puffs[facing][index] = test_puff(id);
                 program.puff_cursor(index.saturating_add(1), hold)
             }
             None => program.rest_cursor(hold),
         };
-        vent.phase = VentPhase::Playing(cursor.unwrap());
+        Vent {
+            facing,
+            position: anchor,
+            phase: VentPhase::Playing(cursor.unwrap()),
+        }
+    }
+
+    fn turn(&self, index: usize, clock: ActorClock, content: &mut VentContent) -> MountedVisit {
+        let vent = self.playing_vent(index, content);
+        let anchor = vent.position;
         let mut mounted = MountedVent {
             clock,
             ..MountedVent::new(vent)
@@ -432,9 +462,11 @@ impl VentRow {
         let participation = mounted.run((camera, view), None, (content, &Rules::default()));
         assert_eq!(participation.participation(), self.participation);
         let [x, y] = self.offset.unwrap_or_default().map(i32::from);
-        mounted.offset = VentDrawOffset(Pair { x, y });
         MountedVisit {
-            mounted,
+            mounted: MountedVent {
+                offset: VentDrawOffset(Pair { x, y }),
+                ..mounted
+            },
             turn: VentTurn::Mounted(participation),
         }
     }
@@ -485,7 +517,10 @@ fn resolve_vents(
             let figure = request.figure.pieces()[0].look.picture.get();
             ShaftContribution::Sprite {
                 order: ShaftPictureOrder::Vent(at),
-                draw: (figure, request.place.x, request.place.y),
+                draw: Picture {
+                    figure: FigureId(figure),
+                    place: request.place,
+                },
             }
         })
         .collect()
@@ -515,11 +550,11 @@ fn actor_requests(vector: &Vector) -> Vec<ShaftContribution<Picture>> {
 fn check_picture(vector: &Vector, mut requests: Vec<ShaftContribution<Picture>>) {
     requests.extend(vector.overlay.map(|draw| ShaftContribution::Sprite {
         order: ShaftPictureOrder::Overlay,
-        draw,
+        draw: Picture::from_cells(draw),
     }));
     let body = vector.samus.map(|draw| ShaftContribution::Sprite {
         order: ShaftPictureOrder::Body(BodyChoice::Ordinary),
-        draw,
+        draw: Picture::from_cells(draw),
     });
     let opportunity = ShaftPictureOpportunity::for_turn(
         ShaftRoute::Play(ShaftRoomWork::Continued),
@@ -539,7 +574,7 @@ fn check_picture(vector: &Vector, mut requests: Vec<ShaftContribution<Picture>>)
         .into_iter()
         .map(|row| match row {
             ShaftContribution::Sprite { draw, .. } | ShaftContribution::HorizontalDust(draw) => {
-                draw
+                draw.cells()
             }
         })
         .collect();
