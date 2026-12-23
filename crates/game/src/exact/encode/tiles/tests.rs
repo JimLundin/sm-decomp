@@ -12,9 +12,11 @@ fn prepared_cells_preserve_words_without_flips() {
 
 #[test]
 fn explored_cells_round_trip_through_squares() {
-    let mut explored = MapCells::default();
-    explored.0[0] = 1;
-    explored.0[3] = 1 << 63 | 1 << 5;
+    let explored = MapCells(core::array::from_fn(|row| match row {
+        0 => 1,
+        3 => 1 << 63 | 1 << 5,
+        _ => 0,
+    }));
     assert_eq!(map_cells(&map_squares(&explored)), Some(explored));
 }
 
