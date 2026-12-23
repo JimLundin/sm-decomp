@@ -17,10 +17,14 @@ fn sprites_with_first(first: Tile) -> TileSheet {
     TileSheet(sprites)
 }
 
-fn sparse_tile(row: usize, pixels: [u8; TILE_SIDE]) -> Tile {
-    let Tile(mut rows) = Tile::default();
-    rows[row] = pixels;
-    Tile(rows)
+const fn top_row_tile(pixels: [u8; TILE_SIDE]) -> Tile {
+    let blank = [0; TILE_SIDE];
+    Tile([pixels, blank, blank, blank, blank, blank, blank, blank])
+}
+
+const fn bottom_row_tile(pixels: [u8; TILE_SIDE]) -> Tile {
+    let blank = [0; TILE_SIDE];
+    Tile([blank, blank, blank, blank, blank, blank, blank, pixels])
 }
 
 fn restore(room: RoomVideo) -> RoomVideo {
@@ -94,8 +98,8 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
 
 #[test]
 fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
-    let first = sparse_tile(0, [1, 2, 3, 0, 1, 2, 3, 0]);
-    let last = sparse_tile(7, [4, 8, 12, 0, 4, 8, 12, 0]);
+    let first = top_row_tile([1, 2, 3, 0, 1, 2, 3, 0]);
+    let last = bottom_row_tile([4, 8, 12, 0, 4, 8, 12, 0]);
     let common = EnemyTileSource::Common;
     let doors = EnemyTileSource::Species(data::assets::actors::CERES_DOOR);
     let sheets = EnemySheets::from([
@@ -176,7 +180,7 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
         super::super::RoomDisplay::Encode,
     )
     .unwrap();
-    let tile = sparse_tile(0, [1, 2, 4, 8, 3, 12, 0, 0]);
+    let tile = top_row_tile([1, 2, 4, 8, 3, 12, 0, 0]);
     let source = EnemyTileSource::Species(data::assets::actors::CERES_DOOR);
     let sheets = EnemySheets::from([(source, TileSheet(::std::vec::Vec::from([tile])))]);
     room.room_loaded(::std::vec::Vec::from([DoorEnemyTiles {
