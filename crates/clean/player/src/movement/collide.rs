@@ -49,7 +49,7 @@ pub struct Moved {
     pub accepted: TravelDistance,
 }
 
-const fn grows(h: Heading) -> bool {
+const fn is_positive_heading(h: Heading) -> bool {
     matches!(h, Heading::Right | Heading::Down)
 }
 
@@ -65,7 +65,7 @@ const fn cell(p: Px) -> u16 {
     p.0 >> CELL_BITS
 }
 
-const fn below_zero(p: Px) -> bool {
+const fn is_negative_pixel(p: Px) -> bool {
     p.0.cast_signed() < 0
 }
 
@@ -83,7 +83,7 @@ fn extent(p: Px, r: Px) -> Extent {
 
 fn edge(p: Px, r: Px, h: Heading) -> Px {
     let Extent { first, last } = extent(p, r);
-    if grows(h) { last } else { first }
+    if is_positive_heading(h) { last } else { first }
 }
 
 fn past(s: Slope, h: Heading, at: Pair<Px>) -> Option<Px> {
@@ -91,7 +91,7 @@ fn past(s: Slope, h: Heading, at: Pair<Px>) -> Option<Px> {
     let row = (if floor { at.y } else { !at.y }) & IN_CELL;
     let depth = s.depth.get(usize::from((at.x & IN_CELL).0));
     let past = row + ONE - depth.copied().unwrap_or(FAR_PAST);
-    if !below_zero(past) && floor == (h == Heading::Down) {
+    if !is_negative_pixel(past) && floor == (h == Heading::Down) {
         Some(past)
     } else {
         None
@@ -99,7 +99,7 @@ fn past(s: Slope, h: Heading, at: Pair<Px>) -> Option<Px> {
 }
 
 fn onward(h: Heading) -> Px {
-    if grows(h) { ONE } else { -ONE }
+    if is_positive_heading(h) { ONE } else { -ONE }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -144,7 +144,7 @@ impl Bounds {
 
 impl Axis {
     fn signed_travel(&self, distance: Fixed) -> TravelDistance {
-        TravelDistance(if grows(self.heading) {
+        TravelDistance(if is_positive_heading(self.heading) {
             distance
         } else {
             -distance
@@ -152,7 +152,7 @@ impl Axis {
     }
 
     fn to(&self) -> Fixed {
-        if grows(self.heading) {
+        if is_positive_heading(self.heading) {
             self.from + self.dist
         } else {
             self.from - self.dist
@@ -171,7 +171,7 @@ impl Axis {
     }
 
     fn put(&self, by: Px, sub: u16, stop: Option<Stop>) -> Moved {
-        let gone = if below_zero(by) { NONE } else { by };
+        let gone = if is_negative_pixel(by) { NONE } else { by };
         let moved = if self.way == Way::Look { NONE } else { gone };
         let along = fixed(self.from.pixel() + moved * onward(self.heading), sub);
         Moved {
@@ -184,7 +184,7 @@ impl Axis {
 
     fn flush(&self, within: Px, stop: Stop) -> Moved {
         let lead = self.lead();
-        let (pixel, sub) = if grows(self.heading) {
+        let (pixel, sub) = if is_positive_heading(self.heading) {
             ((lead & !within) - self.ra, FLUSH)
         } else {
             ((lead | within) + ONE + self.ra, 0)
@@ -196,7 +196,7 @@ impl Axis {
         let (ea, _) = e.centre.along(self.heading);
         let (era, _) = e.radius.along(self.heading);
         let gap = self.ahead(ea) - era - self.ra;
-        let push = if grows(self.heading) {
+        let push = if is_positive_heading(self.heading) {
             self.from.sub() | self.dist.sub()
         } else {
             self.to().sub()
@@ -206,7 +206,7 @@ impl Axis {
             centre: Pair::from_along(self.heading, reach, self.across.pixel()),
             radius: Pair::from_along(self.heading, self.ra, self.rc),
         };
-        if !wrapped_radii_overlap(body, e) || below_zero(gap) {
+        if !wrapped_radii_overlap(body, e) || is_negative_pixel(gap) {
             return None;
         }
         let mut moved = self.put(gap, self.from.sub(), Some(Stop::Enemy));
@@ -385,7 +385,7 @@ impl<W: World> MovementTurn<'_, W> {
         if a.probe != Probe::Walk || slope.faces != SlopeFaces::Floor {
             return;
         }
-        let cut = if grows(a.heading) {
+        let cut = if is_positive_heading(a.heading) {
             a.dist.to_8_8()
         } else {
             -(-a.dist).to_8_8()
@@ -490,7 +490,7 @@ impl<W: World> MovementTurn<'_, W> {
         self.go(axis)
     }
 
-    pub(crate) fn up_or_down(&mut self, axis: Axis) -> Asked<Moved, W> {
+    pub(crate) fn probe_vertical(&mut self, axis: Axis) -> Asked<Moved, W> {
         let long = self.rules.long_look;
         if axis.probe != Probe::Blocks || axis.dist < long {
             return self.go(axis);

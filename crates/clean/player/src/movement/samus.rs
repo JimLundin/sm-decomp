@@ -42,7 +42,7 @@ impl Choices {
         resolved
     }
 
-    pub(crate) fn carried_on(self, pose: Pose) -> bool {
+    pub(crate) fn is_continuing_spin(self, pose: Pose) -> bool {
         pose.action == Action::Spinning
             && matches!(self.before, Some(older) if older.action.spins())
     }

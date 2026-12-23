@@ -115,7 +115,7 @@ impl Samus {
             accepted,
             fitting: fitted,
         } = self.fit_choice(stepped, t)?;
-        let fitted_contact = contact.filter(|_| fitted.takes_the_change());
+        let fitted_contact = contact.filter(|_| fitted.has_accepted_pose());
         self.pose = accepted.pose;
         let picked = if chosen.chooses_anew(start.pose) {
             Some(self.pose)
@@ -127,7 +127,7 @@ impl Samus {
         if let Some(lower) = accepted.lower {
             self.lower(lower, t)?;
         }
-        let placed = if fitted.moved() || accepted.lower.is_some() {
+        let placed = if fitted.has_shifted() || accepted.lower.is_some() {
             Some(self.position.y.with_sub(start.position.y.sub()))
         } else {
             None
@@ -215,7 +215,7 @@ impl Samus {
 
     fn lower<W: World>(&mut self, lower: Lowers, t: &mut MovementTurn<W>) -> Asked<(), W> {
         let (from, by) = (self.bounds(t), t.rules.lowers(lower));
-        let looked = t.up_or_down(from.vertical(by, Probe::Blocks))?;
+        let looked = t.probe_vertical(from.vertical(by, Probe::Blocks))?;
         self.take_result(&looked);
         self.position.y += px(looked.gone);
         Ok(())
@@ -247,7 +247,7 @@ impl Samus {
 
     fn apply_effects(&mut self, moves: &MovesMade, accepted: Choice, t: &MovementTurn<impl World>) {
         let (start, after_moves) = (&moves.start, &moves.left);
-        if accepted.effects.iter().any(|e| e.lets_go()) {
+        if accepted.effects.iter().any(|e| e.should_end_dash()) {
             self.run.dashing = Dashing::Off;
         }
         if matches!(start.getaway, Getaway::Travelling(_)) && after_moves.getaway == Getaway::Idle {
@@ -334,7 +334,7 @@ pub(crate) fn transition_firing_aim(
 }
 
 impl Effect {
-    pub(crate) const fn lets_go(self) -> bool {
+    pub(crate) const fn should_end_dash(self) -> bool {
         matches!(
             self,
             Self::EndSkid | Self::AsRunning | Self::LoseDash | Self::Halt | Self::LeapLetGo
@@ -360,7 +360,7 @@ impl Samus {
             Effect::Halt => self.run.halt(),
             Effect::Moonfall => self.vertical.enter_spin_from_a_turn(self.run.dash, t),
             Effect::Launch => self.run.launch(pose.facing),
-            Effect::ComesToTheGround => self.vertical.come_to_the_ground(),
+            Effect::ComesToTheGround => self.vertical.settle_on_ground(),
             Effect::EndsTheBounce => self.vertical.end_bounce(),
             Effect::AlongHerFacing => self.run.way = Side::of(pose.facing),
             Effect::LeapLetGo => self.run.follow_the_pad(),

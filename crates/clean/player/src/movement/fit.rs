@@ -27,7 +27,7 @@ pub(crate) enum Fitted {
 
 impl Fitted {
     #[must_use]
-    pub(crate) fn moved(self) -> bool {
+    pub(crate) fn has_shifted(self) -> bool {
         match self {
             Self::Pushed => true,
             Self::Crouched { rise } => rise != Wrapping(0),
@@ -36,7 +36,7 @@ impl Fitted {
     }
 
     #[must_use]
-    pub(crate) const fn takes_the_change(self) -> bool {
+    pub(crate) const fn has_accepted_pose(self) -> bool {
         matches!(self, Self::Taken | Self::Pushed)
     }
 }
@@ -122,7 +122,7 @@ impl Samus {
     }
 
     fn look<W: World>(&mut self, axis: Axis, t: &mut MovementTurn<W>) -> Asked<Option<Px>, W> {
-        let looked = t.up_or_down(axis)?;
+        let looked = t.probe_vertical(axis)?;
         self.take_result(&looked);
         Ok(looked.stop.map(|_| looked.gone))
     }

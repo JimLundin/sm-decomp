@@ -216,7 +216,7 @@ impl Samus {
                 Ok(VerticalContact::NONE)
             }
             Moves::DropsInPlace => Ok(VerticalContact {
-                met: Some(self.drop_after_the_push(motion.pull_speed, travelled, t)?),
+                met: Some(self.drop_after_push(motion.pull_speed, travelled, t)?),
                 floor_stop: None,
             }),
             Moves::Leap => {
@@ -240,7 +240,7 @@ impl Samus {
         }
     }
 
-    fn drop_after_the_push<W: World>(
+    fn drop_after_push<W: World>(
         &mut self,
         amount: Fixed,
         travelled: &mut DirectionalTravels,
@@ -270,7 +270,7 @@ impl Samus {
         travelled: &mut DirectionalTravels,
         t: &mut MovementTurn<W>,
     ) -> Asked<Option<Stop>, W> {
-        let moved = self.move_up_or_down(by, t)?;
+        let moved = self.move_vertical(by, t)?;
         travelled[vertical_heading(by)] = moved.accepted;
         self.take_result(&moved);
         Ok(moved.stop)
@@ -321,7 +321,7 @@ impl Samus {
 
     fn near_wall<W: World>(&mut self, t: &mut MovementTurn<W>) -> Asked<WallTest, W> {
         let (pad, frame) = (t.frame.pad, t.frame);
-        if !self.choices.carried_on(self.pose) || !pad.any(SIDES) {
+        if !self.choices.is_continuing_spin(self.pose) || !pad.any(SIDES) {
             return Ok(WallTest::Neither);
         }
         let heading = if pad.any(LEFT) {
@@ -359,7 +359,7 @@ impl Samus {
             Course::Pulled => self.pull(motion.pull_speed, t.rules),
             Course::BallMovesByIt | Course::InTheAir => self.vertical.speed,
         };
-        let moved = self.move_up_or_down(by, t)?;
+        let moved = self.move_vertical(by, t)?;
         let stays =
             course == Course::Pulled && footing == Footing::ChangingShape && moved.stop.is_none();
         if stays {
@@ -379,9 +379,9 @@ impl Samus {
         })
     }
 
-    fn move_up_or_down<W: World>(&mut self, by: Fixed, t: &mut MovementTurn<W>) -> Asked<Moved, W> {
+    fn move_vertical<W: World>(&mut self, by: Fixed, t: &mut MovementTurn<W>) -> Asked<Moved, W> {
         let from = self.bounds(t);
-        let moved = t.up_or_down(from.vertical(by, Probe::Move))?;
+        let moved = t.probe_vertical(from.vertical(by, Probe::Move))?;
         if by != ZERO && moved.stop != Some(Stop::Enemy) {
             self.seat = Seat::Unseated;
         }

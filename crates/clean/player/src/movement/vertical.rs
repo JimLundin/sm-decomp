@@ -168,7 +168,7 @@ impl Vertical {
         }
     }
 
-    pub(crate) const fn come_to_the_ground(&mut self) {
+    pub(crate) const fn settle_on_ground(&mut self) {
         if !self.on_ground() {
             self.phase = Phase::Ground;
         }
