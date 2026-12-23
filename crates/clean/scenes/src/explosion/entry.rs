@@ -48,16 +48,17 @@ impl<Health, Sprites> HandOn<Health, Sprites> {
         self,
         places: num::NonZeroU8,
     ) -> Result<StationState<Health, Sprites>, Box<AdmissionRefused<Health, Sprites>>> {
-        if self.destination != ADMITTED_DESTINATION {
-            return Err(Box::new(AdmissionRefused {
+        if self.destination == ADMITTED_DESTINATION {
+            Ok(StationState {
+                scene: ExplosionState::begun(),
+                carried: self,
+                places: ColourEffectsState::all_free(places),
+            })
+        } else {
+            Err(Box::new(AdmissionRefused {
                 hand_on: self,
                 places,
-            }));
+            }))
         }
-        Ok(StationState {
-            scene: ExplosionState::begun(),
-            carried: self,
-            places: ColourEffectsState::all_free(places),
-        })
     }
 }
