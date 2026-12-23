@@ -53,7 +53,7 @@ pub(crate) fn starting_item(save: &impl SaveMemory) -> MenuItem {
 
 #[must_use]
 pub(crate) fn offer(save: &impl SaveMemory) -> CopyAndClear {
-    if save.files().count().0 == 0 {
+    if save.files().is_empty() {
         CopyAndClear::NotOffered
     } else {
         CopyAndClear::Offered
