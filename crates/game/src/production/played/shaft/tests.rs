@@ -13,26 +13,26 @@ use core::num::Wrapping;
 use rooms::doors::{FadeTime, PassagePublication};
 use types::{Pair, Parts};
 
-fn on_the_pad(wait: u16) -> PadAndCover {
+fn on_the_pad(wait: actors::shaft::pad::wait::PadWait) -> PadAndCover {
     let her = fixtures::samus().position;
-    let mut placed = PadAndCover::arrival(
+    let rules = actors::population::rules::Rules {
+        pad_wait: wait,
+        ..actors::population::rules::Rules::default()
+    };
+    PadAndCover::arrival(
         Pair {
             x: her.x.pixel(),
             y: her.y.pixel(),
         },
-        &actors::population::rules::Rules::default(),
+        &rules,
     )
-    .pad_and_cover;
-    if let Some(pad) = placed.pad.as_mut() {
-        pad.wait = actors::shaft::pad::wait::PadWait::new(wait).unwrap();
-    }
-    placed
+    .pad_and_cover
 }
 
 #[test]
 fn while_the_pad_holds_her_her_moves_and_animation_dont_run_and_it_sets_her_height() {
     let mut held = state(Vec::new());
-    held.station.pad_and_cover = on_the_pad(1);
+    held.station.pad_and_cover = on_the_pad(actors::shaft::pad::wait::PadWait::new(1).unwrap());
     held.samus.movement.position.y = types::fixed(Wrapping(71), 0);
     let before = held.clone();
     let outputs = play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
@@ -108,8 +108,10 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
         &mut shaft.station.actors,
         &actors::population::roster::HeadActor::Lights,
     );
-    let mut clock = crate::production::played::tests::clock();
-    clock.finished_frames = 24;
+    let mut clock = crate::production::played::frame::State {
+        finished_frames: 24,
+        ..crate::production::played::tests::clock()
+    };
     let outputs = play_with(
         (&mut shaft, &mut clock),
         &content,
@@ -232,9 +234,16 @@ fn advance_shaft(
     publishes: PassagePublication,
 ) -> Result<Outputs, Fault> {
     let (room, video, _, time, progress) = snapshot;
-    let mut passage = passing();
-    passage.timing.work_begun = session::modes::WorkStart::Continues;
-    passage.timing.publishes = publishes;
+    let ready = passing();
+    let timing = ready.timing;
+    let passage = crate::production::played::passage::Passing {
+        timing: crate::production::played::passage::Timing {
+            work_begun: session::modes::WorkStart::Continues,
+            publishes,
+            ..timing
+        },
+        ..ready
+    };
     room.step(
         (video, time, progress),
         Frame {
