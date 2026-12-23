@@ -56,27 +56,43 @@ pub(crate) fn reveal(
     beat: QuarterBeat,
 ) {
     let faded = fade(state.light, count, GUNSHIP_APPEARS);
-    state.light = faded.light;
     let on_beat = beat == QuarterBeat::ON_BEAT;
-    if on_beat {
-        state.mosaic = state.mosaic.finer();
-    }
-    if on_beat && state.light == ScreenLight::FULL && state.mosaic == MosaicWidth::SINGLE_PIXEL {
-        planet_appears(state, scene);
+    let mosaic = if on_beat {
+        state.mosaic.finer()
     } else {
-        state.stage = ZebesStage::Revealing {
-            fade: faded.count,
-            beat: beat.next(),
-        };
-    }
+        state.mosaic
+    };
+    let revealing = ZebesState {
+        light: faded.light,
+        mosaic,
+        ..*state
+    };
+    *state = if on_beat && faded.light == ScreenLight::FULL && mosaic == MosaicWidth::SINGLE_PIXEL {
+        planet_appears(revealing, scene)
+    } else {
+        ZebesState {
+            stage: ZebesStage::Revealing {
+                fade: faded.count,
+                beat: beat.next(),
+            },
+            ..revealing
+        }
+    };
 }
 
-fn planet_appears(state: &mut ZebesState, scene: &ZebesScene) {
-    state.view = CinematicView::ShipAndSprites;
-    state.pictures[ZebesPicture::Planet] = Some(PictureMotion::placed(scene.planet.planet.anchor));
-    for (field, placed) in &scene.planet.star_fields {
-        state.pictures[ZebesPicture::Stars(field)] = Some(PictureMotion::placed(placed.anchor));
+fn planet_appears(state: ZebesState, scene: &ZebesScene) -> ZebesState {
+    let pictures = PlacedPictures::from_fn(|kind| match kind {
+        ZebesPicture::Planet => Some(PictureMotion::placed(scene.planet.planet.anchor)),
+        ZebesPicture::Stars(field) => Some(PictureMotion::placed(
+            scene.planet.star_fields[field].anchor,
+        )),
+        ZebesPicture::English | ZebesPicture::Japanese => state.pictures[kind],
+    });
+    ZebesState {
+        view: CinematicView::ShipAndSprites,
+        pictures,
+        pose: PLANET_VIEW_POSE,
+        stage: ZebesStage::Caption { age: CaptionAge(0) },
+        ..state
     }
-    state.pose = PLANET_VIEW_POSE;
-    state.stage = ZebesStage::Caption { age: CaptionAge(0) };
 }

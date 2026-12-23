@@ -326,24 +326,34 @@ fn fade_out(state: &mut IntroState, rules: Rules, report: &mut IntroReport) {
     }
 }
 
+struct TypedStep {
+    step: StepIndex,
+    letter: Letter,
+}
+
 fn take_picture_events(
     state: &mut IntroState,
     events: Vec<program::Event<'_, IntroPictures>>,
     rules: Rules,
     report: &mut IntroReport,
-) -> Option<(StepIndex, Letter)> {
-    let mut letter = None;
+) -> Option<TypedStep> {
+    let mut latest_letter = None;
     for event in events {
         match event {
             program::Event::Signal(signal) => take_signal(state, *signal, rules, report),
             program::Event::Show {
                 step,
                 shows: Shows::Text(typed),
-            } => letter = Some((step, *typed)),
+            } => {
+                latest_letter = Some(TypedStep {
+                    step,
+                    letter: *typed,
+                });
+            }
             program::Event::Show { .. } | program::Event::Spawn(_) => {}
         }
     }
-    letter
+    latest_letter
 }
 
 fn baby_frame(
@@ -355,18 +365,17 @@ fn baby_frame(
     baby_leaves(state);
     baby_rises(state);
     baby_crosses_the_picture(state);
-    let Some(baby) = state.baby else {
-        return;
-    };
-    let ran = walk(baby.script.cursor, &content.baby[baby.script.script]);
-    state.baby = ran.after.map(|cursor| Baby {
-        script: ScriptPlace {
-            cursor,
-            ..baby.script
-        },
-        ..baby
-    });
-    let _ = take_picture_events(state, ran.handed, rules, report);
+    if let Some(baby) = state.baby {
+        let ran = walk(baby.script.cursor, &content.baby[baby.script.script]);
+        state.baby = ran.after.map(|cursor| Baby {
+            script: ScriptPlace {
+                cursor,
+                ..baby.script
+            },
+            ..baby
+        });
+        let _ = take_picture_events(state, ran.handed, rules, report);
+    }
 }
 
 fn caret_frame(
@@ -375,18 +384,17 @@ fn caret_frame(
     rules: Rules,
     report: &mut IntroReport,
 ) {
-    let Some(caret) = state.caret else {
-        return;
-    };
-    let ran = walk(caret.script.cursor, &content.caret[caret.script.script]);
-    state.caret = ran.after.map(|cursor| Caret {
-        script: ScriptPlace {
-            cursor,
-            ..caret.script
-        },
-        ..caret
-    });
-    let _ = take_picture_events(state, ran.handed, rules, report);
+    if let Some(caret) = state.caret {
+        let ran = walk(caret.script.cursor, &content.caret[caret.script.script]);
+        state.caret = ran.after.map(|cursor| Caret {
+            script: ScriptPlace {
+                cursor,
+                ..caret.script
+            },
+            ..caret
+        });
+        let _ = take_picture_events(state, ran.handed, rules, report);
+    }
 }
 
 fn page_frame(
@@ -401,7 +409,8 @@ fn page_frame(
     let script = &content.pages[page.script];
     let ran = walk(page.cursor, script);
     state.page = ran.after.map(|cursor| ScriptPlace { cursor, ..page });
-    if let Some((step, letter)) = take_picture_events(state, ran.handed, rules, report) {
+    if let Some(TypedStep { step, letter }) = take_picture_events(state, ran.handed, rules, report)
+    {
         letter_is_typed(state, letter, script.step(step.next()), report);
     }
 }
@@ -412,12 +421,11 @@ fn eyes_frame(
     rules: Rules,
     report: &mut IntroReport,
 ) {
-    let Some(eyes) = state.eyes else {
-        return;
-    };
-    let ran = walk(eyes.cursor, &content.eyes[eyes.script]);
-    state.eyes = ran.after.map(|cursor| ScriptPlace { cursor, ..eyes });
-    let _ = take_picture_events(state, ran.handed, rules, report);
+    if let Some(eyes) = state.eyes {
+        let ran = walk(eyes.cursor, &content.eyes[eyes.script]);
+        state.eyes = ran.after.map(|cursor| ScriptPlace { cursor, ..eyes });
+        let _ = take_picture_events(state, ran.handed, rules, report);
+    }
 }
 
 fn show_pictures(state: &IntroState, content: &IntroContent, report: &mut IntroReport) {

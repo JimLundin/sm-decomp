@@ -283,16 +283,11 @@ impl<Picture> CutRun<'_, Picture> {
             Delivered::NOTHING,
             Delivered::before_scene_end(&frame.stage_step, kind),
         );
-        if let Some(started) = frame
-            .stage_step
-            .events
-            .iter()
-            .copied()
-            .find_map(room_started)
-        {
+        if let Some(started) = find_room_transition(&frame.stage_step, RoomTransition::Install) {
             self.install(state, started, room);
         }
-        let needed = final_turn_room(&frame.stage_step).or_else(|| state.scene.stage.room());
+        let needed = find_room_transition(&frame.stage_step, RoomTransition::FinalTurn)
+            .or_else(|| state.scene.stage.room());
         state.work = match needed {
             Some(requirement) => IntroWork::AwaitingRoom {
                 room: requirement,
@@ -441,17 +436,20 @@ fn shown_room<Picture>(
         samus,
         shots,
     } = drawn;
-    let (shown_samus, shown_shots) = match (room, visible) {
-        (IntroRoom::Fight, FightVisibility::Hidden) => (None, None),
+    match (room, visible) {
+        (IntroRoom::Fight, FightVisibility::Hidden) => RoomPicture {
+            encounter,
+            samus: None,
+            shots: None,
+        },
         (IntroRoom::Fight, FightVisibility::InFront)
         | (IntroRoom::Discovery, FightVisibility::InFront | FightVisibility::Hidden) => {
-            (Some(samus), Some(shots))
+            RoomPicture {
+                encounter,
+                samus: Some(samus),
+                shots: Some(shots),
+            }
         }
-    };
-    RoomPicture {
-        encounter,
-        samus: shown_samus,
-        shots: shown_shots,
     }
 }
 
@@ -499,39 +497,54 @@ impl Delivered {
     }
 }
 
-fn final_turn_room(stage_step: &IntroReport) -> Option<IntroRoom> {
-    stage_step.events.iter().copied().find_map(room_finished)
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RoomTransition {
+    Install,
+    FinalTurn,
 }
 
-const fn room_finished(event: IntroEvent) -> Option<IntroRoom> {
-    match event {
-        IntroEvent::Flashback(FlashbackRequest::HideFightSamusAndShots) => Some(IntroRoom::Fight),
-        IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery) => Some(IntroRoom::Discovery),
-        IntroEvent::Flashback(FlashbackRequest::StartZebesFight)
-        | IntroEvent::Discovery(DiscoveryRequest::StartDiscovery)
-        | IntroEvent::TextCleared
-        | IntroEvent::Effect(_)
-        | IntroEvent::EquipmentSet(_)
-        | IntroEvent::PictureSelected(_)
-        | IntroEvent::FlashingLightsBegin
-        | IntroEvent::Layout(_)
-        | IntroEvent::TextUpdates(_) => None,
-    }
+fn find_room_transition(report: &IntroReport, transition: RoomTransition) -> Option<IntroRoom> {
+    report
+        .events
+        .iter()
+        .copied()
+        .filter_map(RoomMove::from_event)
+        .find(|movement| movement.transition == transition)
+        .map(|movement| movement.room)
 }
 
-const fn room_started(event: IntroEvent) -> Option<IntroRoom> {
-    match event {
-        IntroEvent::Flashback(FlashbackRequest::StartZebesFight) => Some(IntroRoom::Fight),
-        IntroEvent::Discovery(DiscoveryRequest::StartDiscovery) => Some(IntroRoom::Discovery),
-        IntroEvent::Flashback(FlashbackRequest::HideFightSamusAndShots)
-        | IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery)
-        | IntroEvent::TextCleared
-        | IntroEvent::Effect(_)
-        | IntroEvent::EquipmentSet(_)
-        | IntroEvent::PictureSelected(_)
-        | IntroEvent::FlashingLightsBegin
-        | IntroEvent::Layout(_)
-        | IntroEvent::TextUpdates(_) => None,
+struct RoomMove {
+    room: IntroRoom,
+    transition: RoomTransition,
+}
+
+impl RoomMove {
+    const fn from_event(event: IntroEvent) -> Option<Self> {
+        match event {
+            IntroEvent::Flashback(FlashbackRequest::StartZebesFight) => Some(Self {
+                room: IntroRoom::Fight,
+                transition: RoomTransition::Install,
+            }),
+            IntroEvent::Flashback(FlashbackRequest::HideFightSamusAndShots) => Some(Self {
+                room: IntroRoom::Fight,
+                transition: RoomTransition::FinalTurn,
+            }),
+            IntroEvent::Discovery(DiscoveryRequest::StartDiscovery) => Some(Self {
+                room: IntroRoom::Discovery,
+                transition: RoomTransition::Install,
+            }),
+            IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery) => Some(Self {
+                room: IntroRoom::Discovery,
+                transition: RoomTransition::FinalTurn,
+            }),
+            IntroEvent::TextCleared
+            | IntroEvent::Effect(_)
+            | IntroEvent::EquipmentSet(_)
+            | IntroEvent::PictureSelected(_)
+            | IntroEvent::FlashingLightsBegin
+            | IntroEvent::Layout(_)
+            | IntroEvent::TextUpdates(_) => None,
+        }
     }
 }
 
