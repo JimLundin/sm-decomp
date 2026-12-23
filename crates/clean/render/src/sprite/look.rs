@@ -1,11 +1,10 @@
 use serde::{Deserialize, Serialize};
-use types::bounded::Bounded;
+use types::bounded::{Bounded, Carry};
 use types::{Flip, bounded_quantity};
 
 const LAST_PICTURE: u16 = 511;
 const LAST_COLOUR_ROW: u16 = 7;
 const LAST_PRIORITY: u16 = 3;
-const ART_PICTURES: u16 = 512;
 
 bounded_quantity! {
     pub struct SpritePicture(Bounded<u16, 0, LAST_PICTURE>) as u16;
@@ -83,33 +82,40 @@ impl SpriteLook {
     }
 
     const fn on_art_base(self, art_base: SpriteArtBase) -> Self {
-        let reach = self.picture.get().strict_add(art_base.get());
+        let SpritePicture(picture) = self.picture;
+        let SpriteArtBase(base) = art_base;
+        let sum = picture.add_with_overflow(base);
         let moved = Self {
-            picture: SpritePicture(Bounded::clamped(reach % ART_PICTURES)),
+            picture: SpritePicture(sum.value),
             ..self
         };
-        if reach >= ART_PICTURES {
-            moved.carried()
-        } else {
-            moved
+        match sum.carry {
+            Carry::Clear => moved,
+            Carry::Set => moved.carried(),
         }
     }
 
     const fn carried(self) -> Self {
-        if let Some(colour_row) = SpriteColourRow::new(self.colour_row.get().strict_add(1)) {
-            return Self { colour_row, ..self };
-        }
-        let look = Self {
-            colour_row: SpriteColourRow::FIRST,
-            ..self
-        };
-        if let Some(priority) = SpritePriority::new(look.priority.get().strict_add(1)) {
-            return Self { priority, ..look };
-        }
-        Self {
-            priority: SpritePriority::BEHIND_ALL,
-            flip: next_flip(look.flip),
-            ..look
+        let SpriteColourRow(row) = self.colour_row;
+        let SpritePriority(layer) = self.priority;
+        match row.successor() {
+            Some(colour) => Self {
+                colour_row: SpriteColourRow(colour),
+                ..self
+            },
+            None => match layer.successor() {
+                Some(priority) => Self {
+                    colour_row: SpriteColourRow::FIRST,
+                    priority: SpritePriority(priority),
+                    ..self
+                },
+                None => Self {
+                    colour_row: SpriteColourRow::FIRST,
+                    priority: SpritePriority::BEHIND_ALL,
+                    flip: next_flip(self.flip),
+                    ..self
+                },
+            },
         }
     }
 }
