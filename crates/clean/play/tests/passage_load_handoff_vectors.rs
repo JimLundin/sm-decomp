@@ -87,14 +87,14 @@ struct LoadedRoom(&'static str);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct LoaderFault;
 
-fn sentinel_music() -> Vec<MusicRequest> {
-    vec![MusicRequest::usual(MusicChange::Track(MusicTrack::new(
+fn sentinel_music() -> [MusicRequest; 1] {
+    [MusicRequest::usual(MusicChange::Track(MusicTrack::new(
         Cow::Borrowed("sentinel"),
     )))]
 }
 
-fn earlier_music() -> Vec<MusicRequest> {
-    vec![MusicRequest::usual(MusicChange::Set(MusicSet::new(
+fn earlier_music() -> [MusicRequest; 1] {
+    [MusicRequest::usual(MusicChange::Set(MusicSet::new(
         Cow::Borrowed("earlier"),
     )))]
 }
@@ -111,7 +111,7 @@ impl Loader<'_> {
         let replied = |target| {
             Some(RoomLoadCompletion {
                 doorway: target,
-                placement_music: sentinel_music(),
+                placement_music: Vec::from(sentinel_music()),
                 pending_draws: self.offered_draws.expect("the completion's pending draws"),
             })
         };
@@ -160,7 +160,7 @@ fn building(doorway: DoorwayId, pending_draws: u16) -> Doors {
         }),
         slide_frames: 0,
         contents: ContentsProgress::Population,
-        pending_music: earlier_music(),
+        pending_music: Vec::from(earlier_music()),
         pending_draws,
     })
 }
