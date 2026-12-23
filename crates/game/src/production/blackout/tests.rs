@@ -188,11 +188,21 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
     );
 }
 
-fn lit_room(state: &mut State, phase: BlackoutPhase) {
-    let scene = &mut state.owners.scene;
-    scene.phase = phase;
-    scene.light = ScreenLight::FULL;
-    scene.pass = WorkPass::Finished;
+fn lit_room(state: State, phase: BlackoutPhase) -> State {
+    let owners = state.owners;
+    let scene = owners.scene;
+    State {
+        owners: Owners {
+            scene: BlackoutState {
+                phase,
+                light: ScreenLight::FULL,
+                pass: WorkPass::Finished,
+                ..scene
+            },
+            ..owners
+        },
+        ..state
+    }
 }
 
 #[test]
@@ -204,7 +214,7 @@ fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
         BlackoutPhase::Hold(WaitPasses::new(37).unwrap()),
         BlackoutPhase::Fade,
     ] {
-        lit_room(&mut state, phase);
+        state = lit_room(state, phase);
         assert_eq!(state.validate((Some(&video), &cartridge), &content), Ok(()));
         assert_restores(&state.owners);
     }
@@ -241,8 +251,8 @@ fn assert_restores(owners: &crate::production::blackout::Owners) {
 
 #[test]
 fn stored_shaft_and_fade_tags_restore_distinct_room_phases() {
-    let (mut state, _, _, _, _) = pending();
-    lit_room(&mut state, BlackoutPhase::Shaft);
+    let (pending_state, _, _, _, _) = pending();
+    let state = lit_room(pending_state, BlackoutPhase::Shaft);
     let mut wire = canonical::try_to_bytes(&state.owners).unwrap().into_vec();
     for (stored_tag, phase) in [(0, BlackoutPhase::Shaft), (2, BlackoutPhase::Fade)] {
         wire[0] = stored_tag;
@@ -354,12 +364,15 @@ fn standing_frame() -> StandingFrame {
 fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     use crate::state::video::OamEntry;
 
-    let (mut state, mut video, mut cartridge, mut clock, mut content) = pending();
-    lit_room(
-        &mut state,
+    let (pending_state, mut video, mut cartridge, mut clock, base_content) = pending();
+    let mut state = lit_room(
+        pending_state,
         BlackoutPhase::Hold(WaitPasses::new(37).unwrap()),
     );
-    content.standing = Some(standing_art());
+    let content = Content {
+        standing: Some(standing_art()),
+        ..base_content
+    };
     video.memory.vram.as_mut_slice()[0x6100] = 0x55;
     video.batch.oam.low[2] = OamEntry {
         x: 11,
@@ -458,12 +471,15 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
     use player::appearance::Step;
     use player::pose::{Aim, Pose};
 
-    let (mut state, mut video, mut cartridge, mut clock, mut content) = pending();
-    lit_room(
-        &mut state,
+    let (pending_state, mut video, mut cartridge, mut clock, base_content) = pending();
+    let mut state = lit_room(
+        pending_state,
         BlackoutPhase::Hold(WaitPasses::new(37).unwrap()),
     );
-    content.standing = Some(standing_art());
+    let content = Content {
+        standing: Some(standing_art()),
+        ..base_content
+    };
     let before = state.clone();
     let prior_video = video.clone();
     let prior_cartridge = cartridge.clone();
