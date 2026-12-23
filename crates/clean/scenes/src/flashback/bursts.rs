@@ -1,5 +1,5 @@
 use core::num;
-use types::program::clip::{self as picture_clip, START};
+use types::program::clip::START;
 use types::program::{At, Cursor, Frames};
 
 use enum_map::EnumMap;
@@ -91,7 +91,7 @@ pub(crate) fn admits(place: BurstPlace, cursor: Cursor, content: &EncounterConte
         At::Before(_) => {
             cursor.at == START.at && cursor.counter.is_none() && cursor.hold <= start.delay
         }
-        At::On(_) => picture_clip::admits(cursor, content.burst(start.size)),
+        At::On(_) => types::program::clip::admits(cursor, content.burst(start.size)),
     }
 }
 

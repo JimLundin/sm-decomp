@@ -3,7 +3,7 @@ use super::{
     AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
     Rules, SavedProduction, SceneContent, played, systems,
 };
-use crate::production::blackout::{LiveRoom, ReadyForBlank, RoomCut as ReachCut, StandingFrame};
+use crate::production::blackout::{self, LiveRoom, ReadyForBlank, StandingFrame};
 use crate::production::played::station::ActorFault;
 use data::assets::samus::looks;
 use played::front_end;
@@ -390,7 +390,7 @@ pub(super) fn advance_room(
         output.cartridge_work = Some(receipt.map_err(cartridge_fault).map_err(played_fault)?);
     }
     let publication = timing.publishes;
-    let reach = ReachCut {
+    let reach = blackout::RoomCut {
         finished_before_work: FinishedPasses(before.finished_frames),
         status_bar_before_work: StatusBarFrames(before.count.0),
         publication,

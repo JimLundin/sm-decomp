@@ -6,7 +6,7 @@ use crate::state::video::{
 };
 use actors::bosses::ridley::fight::RibLook;
 use actors::bosses::ridley::flyby::GetawayView;
-use data::assets::ridley_flyby::{Art as FlybyArt, MapPatch};
+use data::assets::ridley_flyby::{self, MapPatch};
 use data::assets::ridley_ribs::Art;
 use render::plane::{PlaneMatrix, PlaneTransform};
 
@@ -62,7 +62,7 @@ pub(crate) fn prepare_flyby(
     video: &mut Video,
     pending: &mut Option<FlybyBatch>,
     view: GetawayView,
-    art: Option<&FlybyArt>,
+    art: Option<&ridley_flyby::Art>,
 ) -> Option<()> {
     let mut patches = Vec::new();
     let (mode, select) = match view {

@@ -6,9 +6,8 @@ use data::map::MapCells;
 pub use data::room::Area;
 use enum_map::EnumMap;
 use rooms::landing_load::{
-    Acceptance, Bytes, Colours, Display, Drain, ExploredMap as ModelMap, LandingContent,
-    LandingLoadState, MAP_CELLS, MapAvailability, Opening, PreparedMap, RoomEntrance, Rules,
-    Selection,
+    Acceptance, Bytes, Colours, Display, Drain, LandingContent, LandingLoadState, MAP_CELLS,
+    MapAvailability, Opening, PreparedMap, RoomEntrance, Rules, Selection,
 };
 use shared_random::RandomSequence;
 use types::NamedStart;
@@ -311,12 +310,12 @@ fn pending(
     })
 }
 
-fn stored(crateria: &ExploredMap) -> EnumMap<types::Area, ModelMap> {
+fn stored(crateria: &ExploredMap) -> EnumMap<types::Area, rooms::landing_load::ExploredMap> {
     EnumMap::from_fn(|area| {
         if area == types::Area::Crateria {
             explored(crateria)
         } else {
-            ModelMap {
+            rooms::landing_load::ExploredMap {
                 explored: BTreeSet::new(),
                 available: rooms::landing_load::MapAvailability::Unmapped,
             }
@@ -324,8 +323,8 @@ fn stored(crateria: &ExploredMap) -> EnumMap<types::Area, ModelMap> {
     })
 }
 
-fn explored(map: &ExploredMap) -> ModelMap {
-    ModelMap {
+fn explored(map: &ExploredMap) -> rooms::landing_load::ExploredMap {
+    rooms::landing_load::ExploredMap {
         explored: tiles::map_squares(&map.cells),
         available: map.available,
     }

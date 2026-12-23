@@ -355,7 +355,7 @@ impl<'a> DoorList<'a> {
 }
 
 fn figure_key(read: Reader<'_>, pointer: u16) -> Result<Option<Figure>, Refused> {
-    use FigureLook::{Ajar1, Ajar2, Ajar3, Closed, Open, Side as SideWall};
+    use FigureLook::{Ajar1, Ajar2, Ajar3, Closed, Open};
     let (facing, look) = match pointer {
         0x804d if read.word(Place::new(0xa0, pointer))? == 0 => return Ok(None),
         0x804d => return Err(read.refused(Why::Layout)),
@@ -364,13 +364,13 @@ fn figure_key(read: Reader<'_>, pointer: u16) -> Result<Option<Figure>, Refused>
         0xf9b3 => (Side::Left, Ajar2),
         0xf9d3 => (Side::Left, Ajar3),
         0xf9f3 => (Side::Left, Open),
-        0xface => (Side::Left, SideWall),
+        0xface => (Side::Left, FigureLook::Side),
         0xfa13 => (Side::Right, Closed),
         0xfa3d => (Side::Right, Ajar1),
         0xfa67 => (Side::Right, Ajar2),
         0xfa87 => (Side::Right, Ajar3),
         0xfaa7 => (Side::Right, Open),
-        0xfb2f => (Side::Right, SideWall),
+        0xfb2f => (Side::Right, FigureLook::Side),
         _ => return Err(read.refused(Why::Unknown)),
     };
     let place = Place::new(BANK, pointer);

@@ -1,4 +1,4 @@
-use crate::lock::{Row, Sha256, Start as LockStart};
+use crate::lock::{self, Row, Sha256};
 use crate::lsnes::{Capture, Lsnes, NativeSeed};
 use crate::record::{Cut, FrameRecord, NmiKind, Pad};
 use crate::{OracleError, Start, Streams};
@@ -89,7 +89,7 @@ impl Sources {
             .into());
         }
         let seed = match &row.start {
-            LockStart::Seed { capture, index } => Some(NativeSeed::read_pinned(
+            lock::Start::Seed { capture, index } => Some(NativeSeed::read_pinned(
                 &bundle
                     .join("seeds")
                     .join(capture)
@@ -98,8 +98,8 @@ impl Sources {
                     .ok_or_else(|| "native seed has no pin".to_owned())?,
                 row.seed_words,
             )?),
-            LockStart::PowerOn if row.seed_record.is_none() && row.seed_words.is_none() => None,
-            LockStart::PowerOn => return Err("power-on row has a seed pin".to_owned().into()),
+            lock::Start::PowerOn if row.seed_record.is_none() && row.seed_words.is_none() => None,
+            lock::Start::PowerOn => return Err("power-on row has a seed pin".to_owned().into()),
         };
         Ok(Self { pads, seed })
     }

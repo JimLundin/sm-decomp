@@ -4,7 +4,7 @@ use data::blocks::{
 };
 use enum_map::EnumMap;
 use tilemap::block_program::{
-    Becomes, Blocks, Direction, OwnStep, PatternCell, PatternLine, Reaction as Rows, content_frames,
+    Becomes, Blocks, Direction, OwnStep, PatternCell, PatternLine, content_frames,
 };
 use types::program::{Frames, Program, Step};
 use types::room_cell::{Inside, ReactsTo, StandInWay};
@@ -588,7 +588,7 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
         scripts[Script::Broken] = broken.program;
         scripts[Script::Revealed] = revealed.program;
         scripts[Script::Touched] = touched.program;
-        let rows = Rows {
+        let rows = tilemap::block_program::Reaction {
             family: entry.setup.family,
             whole_look,
             first_wait: first_wait(read, entry.setup.first_wait)?,

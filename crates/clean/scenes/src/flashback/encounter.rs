@@ -1,6 +1,6 @@
 use enum_map::EnumMap;
 use types::Parity;
-use types::program::clip::{self as picture_clip, Clip, START};
+use types::program::clip::{Clip, START};
 use types::program::{At, Cursor, Program, Row};
 
 use crate::clip;
@@ -43,7 +43,7 @@ pub fn admits(state: &EncounterState, content: &EncounterContent) -> bool {
 }
 
 fn admits_show<T: Row>(cursor: Cursor, program: &Program<Clip<T>>) -> bool {
-    matches!(cursor.at, At::On(_)) && picture_clip::admits(cursor, program)
+    matches!(cursor.at, At::On(_)) && types::program::clip::admits(cursor, program)
 }
 
 pub const fn admit_start(state: &mut EncounterState, background_y: RoomBackgroundY) {

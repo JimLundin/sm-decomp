@@ -6,7 +6,6 @@ use actors::colour::PaletteOwners;
 use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
 use data::assets::Rooms;
 use data::assets::actors::{Actors, FLYBY_TILE_ROW, GETAWAY_WALLS_TILE_ROW, SpriteRow};
-use data::assets::intro::RoomCells as IntroRooms;
 use data::assets::samus::palettes::SamusPalettes;
 use data::assets::world::{self, Door};
 use data::level::slope::{Shape, Slopes};
@@ -157,7 +156,9 @@ pub fn ceres_colours(actors: &Actors) -> Result<PopulationColourSets, ContentFau
     })
 }
 
-pub fn flashback_rooms(intro: &IntroRooms) -> Result<FlashbackRooms, ContentFault> {
+pub fn flashback_rooms(
+    intro: &data::assets::intro::RoomCells,
+) -> Result<FlashbackRooms, ContentFault> {
     Ok(FlashbackRooms {
         fight: intro.fight.content().ok_or(ContentFault::FlashbackRoom)?,
         discovery: intro

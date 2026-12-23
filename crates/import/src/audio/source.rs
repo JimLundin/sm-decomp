@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use crate::reader::{Reader as RomReader, Refused, Why};
+use crate::reader::{Refused, Why};
 use crate::rom::RomAddress;
 use data::assets::audio::{Envelope, Instrument, SampleId, SampleSource, TimbreId};
 use sha2::{Digest as _, Sha256};
@@ -59,7 +59,10 @@ impl Reader<'_> {
 pub(super) struct Upload<'rom>(Vec<Region<'rom>>);
 
 impl<'rom> Upload<'rom> {
-    pub(super) fn read(read: RomReader<'rom>, pointer: RomAddress) -> Result<Self, Refused> {
+    pub(super) fn read(
+        read: crate::reader::Reader<'rom>,
+        pointer: RomAddress,
+    ) -> Result<Self, Refused> {
         let address = crate::rom::address_from_long(read.array(pointer)?);
         Self::parse(read.tail(address)?).map_err(|_| read.refused(Why::Layout))
     }

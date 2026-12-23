@@ -1,6 +1,4 @@
 use super::Progress;
-use super::State as PlayedState;
-use super::hud as played_hud;
 use super::passage::Timing;
 use super::{
     Content, Fault, Frame, Outputs, PictureSinks, RoomVideo, Rules, passage, quake, ridley, samus,
@@ -145,7 +143,7 @@ pub(super) struct OrdinaryCandidate {
 }
 
 pub(super) struct OrdinaryReceivers<'a, 'input> {
-    pub state: &'a mut PlayedState,
+    pub state: &'a mut super::State,
     pub turn: Frame<'input>,
     pub clock: State,
     pub progress: &'a Progress,
@@ -258,7 +256,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
             (self.clock, self.progress),
             (
                 self.turn.hud,
-                played_hud::PostMoveHud {
+                super::hud::PostMoveHud {
                     pose: candidate.movement.pose,
                     position_before_pose_fit: candidate.player.early_map_position,
                     energy: candidate.health.state.energy.whole,
@@ -302,7 +300,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
     ) -> Result<Exports, Fault> {
         let work = super::Work {
             passing: self.turn.passing,
-            timer: played_hud::countdown_begun(hud),
+            timer: super::hud::countdown_begun(hud),
             content: self.content,
             rules: self.rules,
         };
@@ -314,7 +312,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
 }
 
 pub(super) struct PassageReceivers<'a> {
-    pub state: &'a PlayedState,
+    pub state: &'a super::State,
     pub visit: play::JumpHistoryVisit,
     pub pad_program: &'a actors::shaft::pad::PadProgram,
     pub held: JumpButton,
@@ -336,7 +334,7 @@ impl play::PassageRoom for PassageReceivers<'_> {
     }
 
     fn hud(&mut self, report: &Report) -> Self::Hud {
-        played_hud::out_of_play(report)
+        super::hud::out_of_play(report)
     }
 }
 
@@ -363,7 +361,7 @@ pub(super) fn ordinary_effects(
         .map_err(Fault::Sound)
 }
 
-impl PlayedState {
+impl super::State {
     pub(super) fn effect_sender(&self, content: &Content) -> Result<EffectSender, Fault> {
         EffectSender::restore(&content.effect_bank, self.sender.clone()).map_err(Fault::Sound)
     }
