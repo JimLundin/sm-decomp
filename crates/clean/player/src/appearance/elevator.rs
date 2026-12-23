@@ -33,10 +33,11 @@ impl StandingLook {
     #[must_use]
     pub fn from_pose(pose: Pose, step: Step) -> Option<Self> {
         let side = Side::of(pose.facing);
-        if pose != Self::pose(side) {
-            return None;
+        if pose == Self::pose(side) {
+            Some(Self { side, step })
+        } else {
+            None
         }
-        Some(Self { side, step })
     }
 }
 
@@ -90,12 +91,13 @@ impl ElevatorProjection {
         let projected = self
             .carried_view
             .project(widen(self.centre), widen(self.pivot));
+        let ArtDisplacement(vertical_offset) = displacement;
         ScreenPoint(Pair {
             x: projected.x.wrapping_sub(i64::from(self.camera_origin.x)),
             y: projected
                 .y
                 .wrapping_sub(i64::from(self.camera_origin.y))
-                .wrapping_add(i64::from(displacement.0)),
+                .wrapping_add(i64::from(vertical_offset)),
         })
     }
 }
@@ -103,11 +105,11 @@ impl ElevatorProjection {
 pub type BodyPlacement = BodyObject<ScreenPoint>;
 
 impl BodyPiece {
-    fn place(self, origin: ScreenPoint) -> BodyPlacement {
+    fn place(self, ScreenPoint(origin): ScreenPoint) -> BodyPlacement {
         BodyPlacement {
             position: ScreenPoint(Pair {
-                x: origin.0.x.wrapping_add(i64::from(self.position.x)),
-                y: origin.0.y.wrapping_add(i64::from(self.position.y)),
+                x: origin.x.wrapping_add(i64::from(self.position.x)),
+                y: origin.y.wrapping_add(i64::from(self.position.y)),
             }),
             style: self.style,
         }
