@@ -73,7 +73,12 @@ fn prepare_mounted_vents(
 ) -> Result<(), Outcome> {
     video.batch.sprites = SlotsUsed(PREFIX_SLOTS);
     video.batch.clear_high_oam();
-    for (facing, figure, origin) in observed_draws(previous, current)? {
+    for ObservedPuff {
+        facing,
+        figure,
+        origin,
+    } in observed_draws(previous, current)?
+    {
         use render::sprite::{
             SpriteActorDepth, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest,
             SpriteLayer,
@@ -95,10 +100,23 @@ fn prepare_mounted_vents(
     Ok(())
 }
 
+struct ObservedPuff {
+    facing: VentFacing,
+    figure: PuffFigure,
+    origin: Pair<i16>,
+}
+
+impl ObservedPuff {
+    fn is_in_view(&self) -> bool {
+        let Pair { x, y } = self.origin;
+        (-128..384).contains(&x) && (-128..384).contains(&y)
+    }
+}
+
 fn observed_draws(
     previous: &FrameRecord,
     current: &FrameRecord,
-) -> Result<Vec<(VentFacing, PuffFigure, Pair<i16>)>, Outcome> {
+) -> Result<Vec<ObservedPuff>, Outcome> {
     let bad = || data_failure(Some(current.index), "mounted vent draw inputs");
     let read = |frame: &FrameRecord, slot, field: SlotField| {
         ENEMY_DATA
@@ -139,8 +157,13 @@ fn observed_draws(
             .wrapping_sub(camera.y)
             .wrapping_add(word(&current.wram, offset.wrapping_add(2))?)
             .cast_signed();
-        if (-128..384).contains(&x) && (-128..384).contains(&y) {
-            draws.push((vent.facing, figure, Pair { x, y }));
+        let puff = ObservedPuff {
+            facing: vent.facing,
+            figure,
+            origin: Pair { x, y },
+        };
+        if puff.is_in_view() {
+            draws.push(puff);
         }
     }
     Ok(draws)
@@ -166,7 +189,7 @@ fn compare_range(
         ),
         (
             "mounted-vent.published-oam",
-            &record.oam[..],
+            record.oam.as_ref(),
             &video.memory.oam,
         ),
     ] {
@@ -199,10 +222,11 @@ pub(crate) fn live_end(
     art: &actors::vent::figures::VentFigures,
 ) -> Result<usize, Outcome> {
     let observed = observed_draws(previous, current)?;
-    let written = observed
-        .into_iter()
-        .fold(usize::from(PREFIX_SLOTS), |total, (facing, figure, _)| {
+    let written = observed.into_iter().fold(
+        usize::from(PREFIX_SLOTS),
+        |total, ObservedPuff { facing, figure, .. }| {
             total.saturating_add(art.puff(facing, figure).pieces().len())
-        });
+        },
+    );
     Ok(written)
 }
