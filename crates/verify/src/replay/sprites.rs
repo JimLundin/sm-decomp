@@ -57,15 +57,44 @@ const TILES_PER_LINE: usize = 34;
 const OBJECT_BANK: usize = 0x2000;
 const OBJECT_NAME_GAP: usize = 0x1000;
 pub(super) const CGRAM_OBJECT_FIRST: usize = 128;
-const OBJECT_SIZES: [[(u8, u8); 2]; 8] = [
-    [(8, 8), (16, 16)],
-    [(8, 8), (32, 32)],
-    [(8, 8), (64, 64)],
-    [(16, 16), (32, 32)],
-    [(16, 16), (64, 64)],
-    [(32, 32), (64, 64)],
-    [(16, 32), (32, 64)],
-    [(16, 32), (32, 32)],
+struct ObjectSize {
+    width: u8,
+    height: u8,
+}
+
+impl ObjectSize {
+    const fn square(side: u8) -> Self {
+        Self {
+            width: side,
+            height: side,
+        }
+    }
+}
+
+const OBJECT_SIZES: [[ObjectSize; 2]; 8] = [
+    [ObjectSize::square(8), ObjectSize::square(16)],
+    [ObjectSize::square(8), ObjectSize::square(32)],
+    [ObjectSize::square(8), ObjectSize::square(64)],
+    [ObjectSize::square(16), ObjectSize::square(32)],
+    [ObjectSize::square(16), ObjectSize::square(64)],
+    [ObjectSize::square(32), ObjectSize::square(64)],
+    [
+        ObjectSize {
+            width: 16,
+            height: 32,
+        },
+        ObjectSize {
+            width: 32,
+            height: 64,
+        },
+    ],
+    [
+        ObjectSize {
+            width: 16,
+            height: 32,
+        },
+        ObjectSize::square(32),
+    ],
 ];
 
 #[derive(Clone, Copy)]
@@ -117,7 +146,7 @@ impl Sprite {
         rows: SpriteRows,
     ) -> Option<Self> {
         let x = i16::from(low_x).wrapping_sub(i16::from(high & 1).wrapping_mul(SCREEN_WIDTH));
-        let &(width, height) = OBJECT_SIZES
+        let &ObjectSize { width, height } = OBJECT_SIZES
             .get(usize::from(objects >> 5))?
             .get(usize::from(high >> 1))?;
         Some(Self {
