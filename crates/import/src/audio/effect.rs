@@ -17,15 +17,26 @@ struct ClipSource {
     parts: usize,
 }
 
-const OPENING_CLIPS: [(CueId, usize); 8] = [
-    (CueId::Footstep, 1),
-    (CueId::PlainSpin, 1),
-    (CueId::SpinEnded, 1),
-    (CueId::Land, 2),
-    (CueId::Beam, 1),
-    (CueId::SamusSilence, 1),
-    (CueId::BackgroundSilence, 1),
-    (CueId::Door, 2),
+struct OpeningClip {
+    cue: CueId,
+    parts: usize,
+}
+
+impl OpeningClip {
+    const fn new(cue: CueId, parts: usize) -> Self {
+        Self { cue, parts }
+    }
+}
+
+const OPENING_CLIPS: [OpeningClip; 8] = [
+    OpeningClip::new(CueId::Footstep, 1),
+    OpeningClip::new(CueId::PlainSpin, 1),
+    OpeningClip::new(CueId::SpinEnded, 1),
+    OpeningClip::new(CueId::Land, 2),
+    OpeningClip::new(CueId::Beam, 1),
+    OpeningClip::new(CueId::SamusSilence, 1),
+    OpeningClip::new(CueId::BackgroundSilence, 1),
+    OpeningClip::new(CueId::Door, 2),
 ];
 
 struct Library {
@@ -59,7 +70,7 @@ pub(super) fn decode(
     let mut aliases = CueAliases::new();
     let mut used = Vec::new();
     let mut ports = BTreeSet::new();
-    for (cue, parts) in OPENING_CLIPS {
+    for OpeningClip { cue, parts } in OPENING_CLIPS {
         let name = cue_name(cue);
         let in_cue = |error: Refused| error.in_record(&format!("sound cue {name}"));
         let alias = native_alias(cue);
