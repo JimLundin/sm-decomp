@@ -17,6 +17,12 @@ pub struct CgramWord(pub u16);
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct VramWord(pub u16);
 
+impl VramWord {
+    pub(crate) const fn wrapping_offset(self, words: u16) -> Self {
+        Self(self.0.wrapping_add(words))
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct OamEntry {
     pub x: u8,

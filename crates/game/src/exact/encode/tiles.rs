@@ -102,7 +102,7 @@ const ROW_WORDS: u16 = 32;
 
 pub(crate) fn queue_overlay(batch: &mut NmiBatch, row: u16, cells: &[Cell]) {
     let base = place(Room(RoomTarget::OverlayMap));
-    let to = VramWord(base.0.wrapping_add(row.wrapping_mul(ROW_WORDS)));
+    let to = base.wrapping_offset(row.wrapping_mul(ROW_WORDS));
     batch.vram.push(VramTransfer {
         to,
         step: VramStep::Row,

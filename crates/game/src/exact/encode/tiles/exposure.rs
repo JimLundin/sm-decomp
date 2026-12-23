@@ -34,7 +34,7 @@ struct Screens {
 impl Tilemap {
     const fn screens(self, column: u16) -> Screens {
         let left = self.base;
-        let right = VramWord(self.base.0.wrapping_add(SCREEN_WORDS));
+        let right = self.base.wrapping_offset(SCREEN_WORDS);
         if column & SCREEN_BLOCKS == 0 {
             Screens {
                 current: left,
@@ -51,12 +51,9 @@ impl Tilemap {
     const fn at(screen: VramWord, row: u16, column: u16) -> VramWord {
         let local_row = row % SCREEN_BLOCKS;
         let local_column = column % SCREEN_BLOCKS;
-        VramWord(
-            screen
-                .0
-                .wrapping_add(local_row.wrapping_mul(BLOCK_ROW_WORDS))
-                .wrapping_add(local_column.wrapping_mul(2)),
-        )
+        screen
+            .wrapping_offset(local_row.wrapping_mul(BLOCK_ROW_WORDS))
+            .wrapping_offset(local_column.wrapping_mul(2))
     }
 }
 
@@ -176,7 +173,7 @@ impl Upload<'_> {
     fn part(&self, vram: &mut [u16], skip: u16, part: TilemapPart) {
         let words = |bytes: u16| usize::from(bytes / WORD_BYTES);
         let (step, second_half) = match self.line {
-            LineAxis::Column => (VramStep::Column, VramWord(part.to.0.wrapping_add(1))),
+            LineAxis::Column => (VramStep::Column, part.to.wrapping_offset(1)),
             LineAxis::Row => (VramStep::Row, VramWord(part.to.0 | ROW_HALF_OFFSET)),
         };
         for (half, to) in self.halves.iter().zip([part.to, second_half]) {
