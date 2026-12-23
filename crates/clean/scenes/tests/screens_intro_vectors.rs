@@ -938,9 +938,9 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
         let (interrupted_report, turn) = split.interrupt();
         check_vector(&mut failures, vector, &split_state, &interrupted_report);
         let saved = save(split_state.clone(), &turn);
-        let restored = load(&saved);
-        failures.check("restored state", Some(&split_state), &restored.0);
-        failures.check("restored turn", Some(&turn), &restored.1);
+        let (restored_state, restored_turn) = &load(&saved);
+        failures.check("restored state", Some(&split_state), restored_state);
+        failures.check("restored turn", Some(&turn), restored_turn);
         let cut = Checkpoint {
             saved,
             scene,
