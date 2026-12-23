@@ -4,7 +4,9 @@ use crate::flashback::brain::BRAIN_ORIGIN;
 use crate::flashback::bursts;
 use crate::flashback::content::{BurstSize, EncounterContent};
 use crate::flashback::palette::{BOSS_PALETTE, ImagePalette};
-use crate::flashback::state::{BurstPlace, ClipImage, DrawRank, EncounterState, RingPath};
+use crate::flashback::state::{
+    Brain, BurstPlace, ClipImage, DrawRank, EncounterState, FlashbackBurst, Ring, RingPath,
+};
 
 const BURST_PALETTE: ImagePalette = ImagePalette(5);
 
@@ -23,45 +25,72 @@ pub struct FightDrawing {
     pub palette: ImagePalette,
 }
 
-#[must_use]
-pub fn pictures(state: &EncounterState, content: &EncounterContent) -> Vec<FightDrawing> {
-    let rings = state.rings.iter().filter_map(|(path, ring)| {
-        let current = (*ring)?;
+struct RankedDrawing {
+    rank: DrawRank,
+    drawing: FightDrawing,
+}
+
+impl Ring {
+    fn drawing(self, path: RingPath, content: &EncounterContent) -> Option<RankedDrawing> {
         let drawing = FightDrawing {
             art: Art::Ring(path),
             at: Pair {
-                x: current.position.x.pixel(),
-                y: current.position.y.pixel(),
+                x: self.position.x.pixel(),
+                y: self.position.y.pixel(),
             },
-            image: content.ring.showing(current.clip)?.image,
+            image: content.ring.showing(self.clip)?.image,
             palette: BOSS_PALETTE,
         };
-        Some((current.rank, drawing))
-    });
-    let bursts = state.bursts.iter().filter_map(|(place, burst)| {
-        let current = (*burst)?;
+        Some(RankedDrawing {
+            rank: self.rank,
+            drawing,
+        })
+    }
+}
+
+impl FlashbackBurst {
+    fn drawing(self, place: BurstPlace, content: &EncounterContent) -> Option<RankedDrawing> {
         let size = bursts::size(place);
         let drawing = FightDrawing {
             art: Art::FlashbackBurst { place, size },
-            at: current.at,
-            image: (content.burst(size).showing(current.clip).copied()?)?,
+            at: self.at,
+            image: content.burst(size).showing(self.clip).copied().flatten()?,
             palette: BURST_PALETTE,
         };
-        Some((current.rank, drawing))
-    });
-    let mut ranked: Vec<(DrawRank, FightDrawing)> = rings.chain(bursts).collect();
-    ranked.sort_by_key(|&(rank, _)| rank);
-    let brain = state.brain.and_then(|brain| {
+        Some(RankedDrawing {
+            rank: self.rank,
+            drawing,
+        })
+    }
+}
+
+impl Brain {
+    fn drawing(self, content: &EncounterContent) -> Option<FightDrawing> {
         Some(FightDrawing {
             art: Art::MotherBrain,
             at: BRAIN_ORIGIN,
-            image: content.brain.showing(brain.breath).copied()?,
+            image: content.brain.showing(self.breath).copied()?,
             palette: BOSS_PALETTE,
         })
-    });
+    }
+}
+
+#[must_use]
+pub fn pictures(state: &EncounterState, content: &EncounterContent) -> Vec<FightDrawing> {
+    let rings = state
+        .rings
+        .iter()
+        .filter_map(|(path, slot)| slot.and_then(|ring| ring.drawing(path, content)));
+    let bursts = state
+        .bursts
+        .iter()
+        .filter_map(|(place, slot)| slot.and_then(|burst| burst.drawing(place, content)));
+    let mut ranked: Vec<RankedDrawing> = rings.chain(bursts).collect();
+    ranked.sort_by_key(|row| row.rank);
+    let brain = state.brain.and_then(|brain| brain.drawing(content));
     ranked
         .into_iter()
-        .map(|(_, drawing)| drawing)
+        .map(|row| row.drawing)
         .chain(brain)
         .collect()
 }

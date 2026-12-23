@@ -134,6 +134,11 @@ enum RingFate {
     MeetsSamus,
 }
 
+struct RingArrival {
+    path: RingPath,
+    ring: Ring,
+}
+
 pub(crate) fn advance(
     state: &mut EncounterState,
     phase_at_start: Option<BrainPhase>,
@@ -142,16 +147,13 @@ pub(crate) fn advance(
 ) -> Option<RingKnockback> {
     let arrivals = arrivals(state, ring_clip);
     let knockback = sweep(&mut state.rings, ring_clip, phase_at_start, play.samus_x);
-    for (path, ring) in arrivals {
+    for RingArrival { path, ring } in arrivals {
         state.rings[path] = Some(ring);
     }
     knockback
 }
 
-fn arrivals(
-    state: &mut EncounterState,
-    ring_clip: &Program<Clip<RingLook>>,
-) -> Vec<(RingPath, Ring)> {
+fn arrivals(state: &mut EncounterState, ring_clip: &Program<Clip<RingLook>>) -> Vec<RingArrival> {
     let Some(schedule) = state.next_pair else {
         return Vec::new();
     };
@@ -162,7 +164,10 @@ fn arrivals(
     let mut taken = ranks::taken(state);
     let arrivals = pair_paths(schedule.pair)
         .into_iter()
-        .map(|path| (path, spawned(path, ring_clip, ranks::claim(&mut taken))))
+        .map(|path| RingArrival {
+            path,
+            ring: spawned(path, ring_clip, ranks::claim(&mut taken)),
+        })
         .collect();
     state.next_pair = after(schedule.pair);
     arrivals
@@ -232,19 +237,22 @@ fn fate(path: RingPath, ring: Ring, ring_clip: &Program<Clip<RingLook>>, samus_x
         x: ring.position.x + start.travel.x,
         y: ring.position.y + start.travel.y,
     };
-    let stays_in_play = match start.end {
+    let moving = RingFate::Moving(Ring { position, ..ring });
+    match start.end {
         RingEnd::MeetsSamus => {
             if reaches(position.x.pixel(), samus_x) {
-                return RingFate::MeetsSamus;
+                RingFate::MeetsSamus
+            } else {
+                moving
             }
-            true
         }
-        RingEnd::LeavesRows => RING_ROWS.contains(&position.y.pixel().0),
-    };
-    if stays_in_play {
-        RingFate::Moving(Ring { position, ..ring })
-    } else {
-        RingFate::Leaves
+        RingEnd::LeavesRows => {
+            if RING_ROWS.contains(&position.y.pixel().0) {
+                moving
+            } else {
+                RingFate::Leaves
+            }
+        }
     }
 }
 
