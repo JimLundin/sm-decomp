@@ -1,4 +1,6 @@
-use super::*;
+use super::{
+    DrawComparison, Lane, OAM_SPRITES, Outcome, PictureVideos, RoomVideo, SpritePicture, Turn,
+};
 use crate::replay::played::ReplayStop;
 use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
 
