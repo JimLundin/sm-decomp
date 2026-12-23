@@ -255,22 +255,23 @@ fn phase(id: &str, record: &StateRecord) -> ScenePhase {
     }
 }
 
+impl HoldRecord {
+    fn hold(&self, id: &str) -> PadHold {
+        let Ok(turns) = self.turns.try_into() else {
+            panic!("{id}: a hold lasts at least one turn");
+        };
+        PadHold {
+            turns,
+            sample: PadSample {
+                held: set(&self.held),
+                pressed: set(&self.pressed),
+            },
+        }
+    }
+}
+
 fn timeline(id: &str, holds: &[HoldRecord]) -> Vec<PadHold> {
-    holds
-        .iter()
-        .map(|hold| {
-            let Ok(turns) = hold.turns.try_into() else {
-                panic!("{id}: a hold lasts at least one turn");
-            };
-            PadHold {
-                turns,
-                sample: PadSample {
-                    held: set(&hold.held),
-                    pressed: set(&hold.pressed),
-                },
-            }
-        })
-        .collect()
+    holds.iter().map(|hold| hold.hold(id)).collect()
 }
 
 fn scene_pad(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> ScenePad {
