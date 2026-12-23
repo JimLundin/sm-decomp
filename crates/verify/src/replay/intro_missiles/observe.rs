@@ -63,8 +63,8 @@ pub(crate) fn weapon_state(
     (ammo, selection, protection): (Stock, Selection, u16),
 ) -> Result<Vec<Observation>, Outcome> {
     let arming = match selection {
-        Selection::Item(item) if item == ITEM => Arming::Missile,
-        Selection::OneShot(item) if item == ITEM => Arming::OneShotMissile,
+        Selection::Item(ITEM) => Arming::Missile,
+        Selection::OneShot(ITEM) => Arming::OneShotMissile,
         Selection::OneShot(_) => Arming::OneShotOther,
         Selection::None | Selection::Item(_) => Arming::NoMissile,
     };

@@ -29,7 +29,8 @@ pub(crate) fn handoff(
     let after = word(&current.wram, source::GAME_STATE)?;
     Ok(match (before, after) {
         (FADING_IN, next) if PLAYING.contains(&next) => Some(Mode::Rooms),
-        (prior, LOCKED) if prior != LOCKED => Some(Mode::Blackout),
+        (LOCKED, LOCKED) => None,
+        (_, LOCKED) => Some(Mode::Blackout),
         _ => None,
     })
 }

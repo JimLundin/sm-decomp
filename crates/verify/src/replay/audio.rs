@@ -105,7 +105,7 @@ impl<'de> Deserialize<'de> for Instant {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let fraction = Fraction::deserialize(deserializer)?;
         match (fraction.numerator.value(), fraction.denominator.value()) {
-            (Some(numerator), Some(denominator)) if denominator > 0 => Ok(Self {
+            (Some(numerator), Some(denominator @ 1..)) => Ok(Self {
                 numerator,
                 denominator,
             }),
