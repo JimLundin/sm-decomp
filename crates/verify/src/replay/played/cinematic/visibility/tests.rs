@@ -1,4 +1,4 @@
-use super::*;
+use super::{Windows, window};
 
 #[test]
 fn an_inverted_or_combined_window_only_masks_its_selected_pixels() {

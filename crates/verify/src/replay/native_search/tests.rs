@@ -1,4 +1,4 @@
-use super::*;
+use super::{Outcome, Packet, Path, PathBuf, load};
 use crate::replay::{
     Sources, admission, compare,
     index::{Index, Start},
