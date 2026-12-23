@@ -321,14 +321,12 @@ fn place(read: Reader<'_>, [x, y]: [u16; 2]) -> Result<WholePlace, Refused> {
 
 fn drift(read: Reader<'_>, offset: u16) -> Result<Drift, Refused> {
     let place = Place::new(CODE, offset);
-    let code = read.bytes(place, 2)?;
+    let code = read.array::<2>(place)?;
     let step = i32::from(read.word(read.advance(place, 2)?)?);
-    if code == ADD {
-        Ok(Drift(step))
-    } else if code == SUBTRACT {
-        Ok(Drift(step.saturating_neg()))
-    } else {
-        Err(read.refused(Why::Unknown))
+    match code {
+        ADD => Ok(Drift(step)),
+        SUBTRACT => Ok(Drift(step.saturating_neg())),
+        _ => Err(read.refused(Why::Unknown)),
     }
 }
 

@@ -79,10 +79,9 @@ fn read_clip<T: Row>(
         if at.offset >= span.end {
             return Err(bad());
         }
-        let motion = if moving.is_some() {
-            RingMotion::Moving
-        } else {
-            RingMotion::Forming
+        let motion = match moving {
+            Some(_) => RingMotion::Moving,
+            None => RingMotion::Forming,
         };
         match list.entry()? {
             Entry::Frame(frame) => {
