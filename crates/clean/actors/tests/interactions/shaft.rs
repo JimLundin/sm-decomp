@@ -293,6 +293,13 @@ const fn picture(request: FigureRequest) -> Picture {
     (request.figure.0, request.origin.x, request.origin.y)
 }
 
+const fn sprite_contribution(request: FigureRequest) -> ShaftContribution<Picture> {
+    ShaftContribution::Sprite {
+        order: request.order,
+        draw: picture(request),
+    }
+}
+
 const fn pixels([x, y]: [u16; 2]) -> Pair<Px> {
     Pair {
         x: Wrapping(x),
@@ -300,8 +307,23 @@ const fn pixels([x, y]: [u16; 2]) -> Pair<Px> {
     }
 }
 
+struct OverlayVisitObservation {
+    clock: ActorClock,
+    request: Option<FigureRequest>,
+}
+
+struct VentVisits {
+    vent_clock: ActorClock,
+    pictures: Vec<ShaftContribution<Picture>>,
+}
+
+struct MountedVisit {
+    mounted: MountedVent,
+    turn: VentTurn,
+}
+
 impl Vector {
-    fn overlay_request(&self, actor: &OverlayActor) -> (ActorClock, Option<FigureRequest>) {
+    fn overlay_request(&self, actor: &OverlayActor) -> OverlayVisitObservation {
         let participation = actor.participation;
         let mut clock = self.actor.map(ActorClock::from).unwrap_or_default();
         clock.advance(participation);
@@ -320,10 +342,10 @@ impl Vector {
         if self.refresh == ClockRefresh::Refresh {
             clock.refresh(participation);
         }
-        (clock, request)
+        OverlayVisitObservation { clock, request }
     }
 
-    fn vent_requests(&self) -> (ActorClock, Vec<(ShaftPictureOrder, Picture)>) {
+    fn vent_requests(&self) -> VentVisits {
         let incoming = self.actor.map(ActorClock::from).unwrap_or_default();
         let mut vents: Vec<&VentRow> = self.vents.iter().collect();
         vents.sort_by_key(|vent| vent.position);
@@ -334,13 +356,13 @@ impl Vector {
         let mut turns = Vec::new();
         for (index, row) in vents.into_iter().enumerate() {
             let at = station_slot(row.position).unwrap();
-            let (mounted, vent) = row.turn(index, incoming, &mut content);
+            let MountedVisit { mounted, turn } = row.turn(index, incoming, &mut content);
             roster.resize(
                 at.index(),
                 StationActor::Room(RoomActor::Vent(mounted.vent)),
             );
             roster.push(StationActor::Room(RoomActor::MountedVent(mounted)));
-            turns.push(ActorTurn::new(at, ActorAction::Vent(vent)));
+            turns.push(ActorTurn::new(at, ActorAction::Vent(turn)));
         }
         let mut actors = StationActors::new(roster).unwrap();
         let refresh = if self.refresh == ClockRefresh::Refresh {
@@ -348,7 +370,7 @@ impl Vector {
         } else {
             ActorShake::Unasked
         };
-        let requests = self
+        let pictures = self
             .draw_view
             .map(|draw| {
                 resolve_vents(
@@ -363,22 +385,22 @@ impl Vector {
                 )
             })
             .unwrap_or_default();
-        let Some(first) = self.vents.first() else {
-            return (incoming, requests);
+        let vent_clock = match self.vents.first() {
+            Some(first) => {
+                let at = station_slot(first.position).unwrap();
+                actors.mounted_vent_mut(at).unwrap().clock
+            }
+            None => incoming,
         };
-        let at = station_slot(first.position).unwrap();
-        let clock = actors.mounted_vent_mut(at).unwrap().clock;
-        (clock, requests)
+        VentVisits {
+            vent_clock,
+            pictures,
+        }
     }
 }
 
 impl VentRow {
-    fn turn(
-        &self,
-        index: usize,
-        clock: ActorClock,
-        content: &mut VentContent,
-    ) -> (MountedVent, VentTurn) {
+    fn turn(&self, index: usize, clock: ActorClock, content: &mut VentContent) -> MountedVisit {
         let anchor = pixels(self.mount.unwrap_or_default());
         let mut vent = Vent::place(VentFacing::Left, anchor, 0);
         let hold = Frames::of::<2>();
@@ -411,7 +433,10 @@ impl VentRow {
         assert_eq!(participation.participation(), self.participation);
         let [x, y] = self.offset.unwrap_or_default().map(i32::from);
         mounted.offset = VentDrawOffset(Pair { x, y });
-        (mounted, VentTurn::Mounted(participation))
+        MountedVisit {
+            mounted,
+            turn: VentTurn::Mounted(participation),
+        }
     }
 }
 
@@ -437,7 +462,7 @@ fn resolve_vents(
     turns: &[ActorTurn],
     views: ShaftDrawViews,
     content: &VentContent,
-) -> Vec<(ShaftPictureOrder, Picture)> {
+) -> Vec<ShaftContribution<Picture>> {
     let overlay = OverlayTurn {
         figure: None,
         lights: None,
@@ -458,19 +483,22 @@ fn resolve_vents(
         .into_iter()
         .map(|(at, request)| {
             let figure = request.figure.pieces()[0].look.picture.get();
-            (
-                ShaftPictureOrder::Vent(at),
-                (figure, request.place.x, request.place.y),
-            )
+            ShaftContribution::Sprite {
+                order: ShaftPictureOrder::Vent(at),
+                draw: (figure, request.place.x, request.place.y),
+            }
         })
         .collect()
 }
 
-fn actor_requests(vector: &Vector) -> Vec<(ShaftPictureOrder, Picture)> {
-    let (vent_clock, mut requests) = vector.vent_requests();
+fn actor_requests(vector: &Vector) -> Vec<ShaftContribution<Picture>> {
+    let VentVisits {
+        vent_clock,
+        mut pictures,
+    } = vector.vent_requests();
     let overlay_clock = vector.overlay_actor.as_ref().map(|actor| {
-        let (clock, request) = vector.overlay_request(actor);
-        requests.extend(request.map(|pending| (pending.order, picture(pending))));
+        let OverlayVisitObservation { clock, request } = vector.overlay_request(actor);
+        pictures.extend(request.map(sprite_contribution));
         clock
     });
     if let Some(expected) = vector.after.actor {
@@ -481,16 +509,14 @@ fn actor_requests(vector: &Vector) -> Vec<(ShaftPictureOrder, Picture)> {
             vector.id
         );
     }
-    requests
+    pictures
 }
 
-fn check_picture(vector: &Vector, mut requests: Vec<(ShaftPictureOrder, Picture)>) {
-    if let Some(draw) = vector.overlay {
-        requests.push((ShaftPictureOrder::Overlay, draw));
-    }
-    let contributions = requests
-        .into_iter()
-        .map(|(order, draw)| ShaftContribution::<Picture>::Sprite { order, draw });
+fn check_picture(vector: &Vector, mut requests: Vec<ShaftContribution<Picture>>) {
+    requests.extend(vector.overlay.map(|draw| ShaftContribution::Sprite {
+        order: ShaftPictureOrder::Overlay,
+        draw,
+    }));
     let body = vector.samus.map(|draw| ShaftContribution::Sprite {
         order: ShaftPictureOrder::Body(BodyChoice::Ordinary),
         draw,
@@ -500,7 +526,7 @@ fn check_picture(vector: &Vector, mut requests: Vec<(ShaftPictureOrder, Picture)
         OverlayVisit::Visited,
         ElevatorAtStart::Unlocked,
     );
-    let composed = opportunity.compose(contributions.chain(body));
+    let composed = opportunity.compose(requests.into_iter().chain(body));
     assert!(
         matches!(composed, ShaftPicture::Prepare(_)),
         "{} expected a preparation",
@@ -589,7 +615,7 @@ pub(crate) fn run(vector: &Vector) {
                 displacement(vector.effect_shake.unwrap_or_default()),
                 &clips,
             )
-            .map(|request| (request.order, picture(request))),
+            .map(sprite_contribution),
         );
     }
     check_picture(vector, requests);
