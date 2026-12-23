@@ -258,63 +258,77 @@ impl FrameAwaitingReply<'_> {
             report,
         } = self;
         let settings = *rules;
-        match state.stage {
-            IntroStage::Begins => state.intro_begins(report),
-            IntroStage::OpeningLoads => state.opening_loads(music),
-            IntroStage::OpeningBrightens => state.opening_brightens(),
-            IntroStage::OpeningPause => state.opening_pause(report),
-            IntroStage::FirstTune => state.first_tune(report),
-            IntroStage::SecondTuneLoads => state.second_tune_loads(music),
-            IntroStage::SecondTune => state.second_tune(),
-            IntroStage::OpeningDarkens => state.opening_darkens(),
-            IntroStage::PageOneMadeReady => state.page_one_is_made_ready(content, report),
-            IntroStage::PageOneLoads => state.page_one_loads(music),
-            IntroStage::PageOneBrightens => state.page_one_brightens(),
-            IntroStage::PageOneWaits if pressed.pressed() => battle_begins(state, content, report),
-            IntroStage::IntoFight => dissolve_frame(state, Crossing::IntoFight, content, report),
-            IntroStage::PageTwoPending => page_two_begins(state, content, report),
-            IntroStage::OutOfFight => dissolve_frame(state, Crossing::OutOfFight, content, report),
-            IntroStage::PageTwoWaits if pressed.pressed() => {
+        match (state.stage, pressed) {
+            (IntroStage::Begins, _) => state.intro_begins(report),
+            (IntroStage::OpeningLoads, _) => state.opening_loads(music),
+            (IntroStage::OpeningBrightens, _) => state.opening_brightens(),
+            (IntroStage::OpeningPause, _) => state.opening_pause(report),
+            (IntroStage::FirstTune, _) => state.first_tune(report),
+            (IntroStage::SecondTuneLoads, _) => state.second_tune_loads(music),
+            (IntroStage::SecondTune, _) => state.second_tune(),
+            (IntroStage::OpeningDarkens, _) => state.opening_darkens(),
+            (IntroStage::PageOneMadeReady, _) => state.page_one_is_made_ready(content, report),
+            (IntroStage::PageOneLoads, _) => state.page_one_loads(music),
+            (IntroStage::PageOneBrightens, _) => state.page_one_brightens(),
+            (IntroStage::PageOneWaits, AdvancePress::Any) => battle_begins(state, content, report),
+            (IntroStage::IntoFight, _) => {
+                dissolve_frame(state, Crossing::IntoFight, content, report);
+            }
+            (IntroStage::PageTwoPending, _) => page_two_begins(state, content, report),
+            (IntroStage::OutOfFight, _) => {
+                dissolve_frame(state, Crossing::OutOfFight, content, report);
+            }
+            (IntroStage::PageTwoWaits, AdvancePress::Any) => {
                 discovery_begins(state, content, report);
             }
-            IntroStage::IntoDiscovery => {
+            (IntroStage::IntoDiscovery, _) => {
                 dissolve_frame(state, Crossing::IntoDiscovery, content, report);
             }
-            IntroStage::PageThreePending => page_three_begins(state, content, report),
-            IntroStage::OutOfDiscovery => {
+            (IntroStage::PageThreePending, _) => page_three_begins(state, content, report),
+            (IntroStage::OutOfDiscovery, _) => {
                 dissolve_frame(state, Crossing::OutOfDiscovery, content, report);
             }
-            IntroStage::PageThreeWaits if pressed.pressed() => {
+            (IntroStage::PageThreeWaits, AdvancePress::Any) => {
                 delivery_begins(state, content, report);
             }
-            IntroStage::IntoDelivery => {
+            (IntroStage::IntoDelivery, _) => {
                 dissolve_frame(state, Crossing::IntoDelivery, content, report);
             }
-            IntroStage::PageFourPending => page_four_begins(state, content, report),
-            IntroStage::OutOfDelivery => {
+            (IntroStage::PageFourPending, _) => page_four_begins(state, content, report),
+            (IntroStage::OutOfDelivery, _) => {
                 dissolve_frame(state, Crossing::OutOfDelivery, content, report);
             }
-            IntroStage::PageFourWaits if pressed.pressed() => {
+            (IntroStage::PageFourWaits, AdvancePress::Any) => {
                 examination_begins(state, content, report);
             }
-            IntroStage::ToScene => dissolve_frame(state, Crossing::ToScene, content, report),
-            IntroStage::ToText => dissolve_frame(state, Crossing::ToText, content, report),
-            IntroStage::ToPageFive => page_five_begins(state, content, report),
-            IntroStage::WaitingForPress if pressed.pressed() => {
+            (IntroStage::ToScene, _) => {
+                dissolve_frame(state, Crossing::ToScene, content, report);
+            }
+            (IntroStage::ToText, _) => {
+                dissolve_frame(state, Crossing::ToText, content, report);
+            }
+            (IntroStage::ToPageFive, _) => page_five_begins(state, content, report),
+            (IntroStage::WaitingForPress, AdvancePress::Any) => {
                 press_turns_the_page(state, content, report);
             }
-            IntroStage::FadingOut => fade_out(state, settings, report),
-            IntroStage::PageOneWaits
-            | IntroStage::PageTwoWaits
-            | IntroStage::PageThreeWaits
-            | IntroStage::PageFourWaits
-            | IntroStage::WaitingForPress
-            | IntroStage::Fight
-            | IntroStage::Discovery
-            | IntroStage::Delivery
-            | IntroStage::Scene
-            | IntroStage::Text
-            | IntroStage::Done => {}
+            (IntroStage::FadingOut, _) => fade_out(state, settings, report),
+            (
+                IntroStage::PageOneWaits
+                | IntroStage::PageTwoWaits
+                | IntroStage::PageThreeWaits
+                | IntroStage::PageFourWaits
+                | IntroStage::WaitingForPress,
+                AdvancePress::None,
+            )
+            | (
+                IntroStage::Fight
+                | IntroStage::Discovery
+                | IntroStage::Delivery
+                | IntroStage::Scene
+                | IntroStage::Text
+                | IntroStage::Done,
+                _,
+            ) => {}
         }
     }
 }
