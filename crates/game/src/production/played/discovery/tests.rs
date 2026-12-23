@@ -17,27 +17,40 @@ use types::Pair;
 use types::program::clip::show;
 use types::program::{Frames, Program, Step, StepIndex};
 
+const SPRITE: SpriteRef = SpriteRef {
+    drawing: DrawingRef(0),
+    palette: PaletteRef(1),
+};
+
+fn shell() -> ShellPictures {
+    ShellPictures {
+        closed: SPRITE,
+        hatch: hatch_program(),
+        spent: SPRITE,
+        scatter_at: 0,
+        release_at: 1,
+    }
+}
+
+fn hatch_program() -> scenes::discovery::scene::PictureShow {
+    Program(vec![show(SPRITE, Frames::of::<5>()), Step::End])
+}
+
 fn scene() -> Scene {
-    let sprite = SpriteRef {
-        drawing: DrawingRef(0),
-        palette: PaletteRef(1),
-    };
+    scene_with_shell(shell())
+}
+
+fn scene_with_shell(shell: ShellPictures) -> Scene {
+    let sprite = SPRITE;
     let home = Pair {
         x: Coord(0),
         y: Coord(0),
     };
-    let shows = Program(vec![show(sprite, Frames::of::<5>()), Step::End]);
     let track = Track::new(::std::vec::Vec::from([Offset(65_536)])).unwrap();
     Scene {
         scene: DiscoveryScene {
             home,
-            shell: ShellPictures {
-                closed: sprite,
-                hatch: shows.clone(),
-                spent: sprite,
-                scatter_at: 0,
-                release_at: 1,
-            },
+            shell,
             baby: Program(vec![show(sprite, Frames::ONE), Step::Goto(StepIndex(0))]),
             fragments: vec![
                 FragmentContent {
@@ -56,7 +69,7 @@ fn scene() -> Scene {
                 };
                 MOST_DROPLETS
             ],
-            splash: shows,
+            splash: hatch_program(),
             hatch_sound: EffectOffer::usual(CueId::DiscoveryHatch),
             cry_sound: EffectOffer::usual(CueId::DiscoveryCry),
         },
@@ -112,12 +125,17 @@ fn discovery_checks_cast_size_hatch_markers_and_droplet_descent() {
     surplus.scene.fragments.push(fragment);
     assert_eq!(Discovery::new(surplus), Err("discovery fragment count"));
 
-    let mut at_limit = scene();
-    at_limit.scene.shell.scatter_at = 4;
-    at_limit.scene.shell.release_at = 4;
+    let mut at_limit = scene_with_shell(ShellPictures {
+        scatter_at: 4,
+        release_at: 4,
+        ..shell()
+    });
     assert!(Discovery::new(at_limit.clone()).is_ok());
-    let mut late_scatter = at_limit.clone();
-    late_scatter.scene.shell.scatter_at = 5;
+    let late_scatter = scene_with_shell(ShellPictures {
+        scatter_at: 5,
+        release_at: 4,
+        ..shell()
+    });
     assert_eq!(Discovery::new(late_scatter), Err("discovery hatch marker"));
     at_limit.scene.shell.release_at = 5;
     assert_eq!(Discovery::new(at_limit), Err("discovery hatch marker"));
@@ -198,17 +216,20 @@ fn discovery_fragment_finishes_at_the_largest_finite_track_length() {
 
 #[test]
 fn discovery_fires_saturated_hatch_marker_once() {
-    let mut art = scene();
-    let shell = &mut art.scene.shell;
-    shell.scatter_at = u16::MAX;
-    shell.hatch = Program(vec![
-        show(shell.closed, Frames::of::<{ u16::MAX }>()),
-        show(shell.closed, Frames::of::<4>()),
-        Step::End,
-    ]);
+    let saturated = ShellPictures {
+        closed: SPRITE,
+        hatch: Program(vec![
+            show(SPRITE, Frames::of::<{ u16::MAX }>()),
+            show(SPRITE, Frames::of::<4>()),
+            Step::End,
+        ]),
+        spent: SPRITE,
+        scatter_at: u16::MAX,
+        release_at: 1,
+    };
     let age = u16::MAX - 1;
-    let show = scenes::clip::at_age(&shell.hatch, age).unwrap();
-    let discovery = Discovery::new(art).unwrap();
+    let show = scenes::clip::at_age(&saturated.hatch, age).unwrap();
+    let discovery = Discovery::new(scene_with_shell(saturated)).unwrap();
     let mut state = DiscoveryState {
         order: DiscoveryOrder::SceneFirst,
         egg: Egg::Hatching { age, show },
