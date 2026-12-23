@@ -21,13 +21,13 @@ const BODY: [SlotSpan; 12] = [
     SlotSpan::body(1028, 17..43),
     SlotSpan::body(1083, 14..26),
 ];
-const DOOR: [(u64, usize, usize); 6] = [
-    (7, 5, 5),
-    (682, 59, 59),
-    (702, 58, 58),
-    (1262, 42, 0),
-    (1263, 39, 0),
-    (1264, 41, 0),
+const DOOR: [SlotSpan; 6] = [
+    SlotSpan::door(7, 5, 5),
+    SlotSpan::door(682, 59, 59),
+    SlotSpan::door(702, 58, 58),
+    SlotSpan::door(1262, 42, 0),
+    SlotSpan::door(1263, 39, 0),
+    SlotSpan::door(1264, 41, 0),
 ];
 const DOOR_PIECES: usize = 8;
 const LAST: u64 = 1264;
@@ -52,6 +52,16 @@ struct SlotSpan {
 }
 
 impl SlotSpan {
+    const fn door(cut: u64, native_first: usize, played_first: usize) -> Self {
+        Self {
+            cut,
+            native_first,
+            played_first,
+            count: DOOR_PIECES,
+            part: PicturePart::Door,
+        }
+    }
+
     const fn body(cut: u64, slots: core::ops::Range<usize>) -> Self {
         Self {
             cut,
@@ -74,10 +84,8 @@ fn ridley_body_and_door_take_the_native_slots() {
     let seed = rows.record(0).unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
-    let wanted = |cut| {
-        BODY.iter().any(|span| span.cut == cut)
-            || DOOR.iter().any(|&(door_cut, _, _)| door_cut == cut)
-    };
+    let wanted =
+        |cut| BODY.iter().any(|span| span.cut == cut) || DOOR.iter().any(|span| span.cut == cut);
     let mut pictures = Vec::new();
     let ReplayStop { held, stop } = run
         .witness_through(
@@ -97,17 +105,7 @@ fn ridley_body_and_door_take_the_native_slots() {
         )
         .unwrap();
     assert_eq!(ReplayStop { held, stop }, ReplayStop::expected_end(LAST));
-    let slots =
-        BODY.into_iter().chain(
-            DOOR.iter()
-                .map(|&(cut, native_first, played_first)| SlotSpan {
-                    cut,
-                    native_first,
-                    played_first,
-                    count: DOOR_PIECES,
-                    part: PicturePart::Door,
-                }),
-        );
+    let slots = BODY.iter().chain(&DOOR);
     let mut wrong = Vec::new();
     for span in slots {
         let record = rows.record(span.cut).unwrap();
@@ -123,24 +121,19 @@ fn ridley_body_and_door_take_the_native_slots() {
 }
 
 fn slot_differences(
-    span: SlotSpan,
+    span: &SlotSpan,
     image: &[u8],
     picture: &CapturedPicture,
     native: &Oam,
 ) -> Vec<String> {
-    let SlotSpan {
-        cut,
-        native_first,
-        played_first,
-        count,
-        part,
-    } = span;
-    let label = match part {
+    let label = match span.part {
         PicturePart::Body => "body",
         PicturePart::Door => "door",
     };
     let mut wrong = Vec::new();
-    for (slot, our) in (native_first..native_first.strict_add(count)).zip(played_first..) {
+    let cut = span.cut;
+    let native_slots = span.native_first..span.native_first.strict_add(span.count);
+    for (slot, our) in native_slots.zip(span.played_first..) {
         if !prepared_matches(image, &picture.prepared, slot, our) {
             wrong.push(format!("{label} prepared cut {cut} slot {slot}"));
         }
