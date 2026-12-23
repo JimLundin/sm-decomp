@@ -54,7 +54,10 @@ fn flyby_content(
     Ok(FlybyContent {
         path: FlybyPath {
             first: frame(first)?,
-            rest: rest.iter().map(frame).collect::<Result<_, _>>()?,
+            rest: rest
+                .iter()
+                .map(frame)
+                .collect::<Result<Vec<FlybyFrame>, ColourFault>>()?,
         },
         body_shades: art.body,
         baby_looks: enum_map::enum_map! {

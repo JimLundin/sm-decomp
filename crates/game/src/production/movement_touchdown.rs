@@ -86,7 +86,7 @@ impl play::TouchdownReceivers for TouchdownPublications<'_> {
 
     fn contact(&mut self, offers: &[EffectOffer]) -> Result<(), Self::Refusal> {
         let input = self.input;
-        let work: Vec<_> = offers
+        let work: Vec<EffectWork> = offers
             .iter()
             .map(|&offer| EffectWork::SampledOffer {
                 offer,

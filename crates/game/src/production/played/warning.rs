@@ -200,7 +200,7 @@ fn publish(
                 tiles: TileSheet(patch.tiles.to_vec()),
             })
         })
-        .collect::<Option<_>>()
+        .collect::<Option<Vec<SheetPatch>>>()
         .ok_or_else(bad)?;
     let text = effects
         .picture
@@ -216,7 +216,7 @@ fn publish(
                 })
             })
         })
-        .collect::<Option<_>>()
+        .collect::<Option<Vec<Letter>>>()
         .ok_or_else(bad)?;
     Ok(Output {
         state,

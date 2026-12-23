@@ -21,7 +21,7 @@ fn explored_cells_round_trip_through_squares() {
 #[test]
 fn hud_rows_publish_together_in_order() {
     let mut batch = NmiBatch::default();
-    let cells: Vec<_> = (0..96).map(Cell::from_tilemap_word).collect();
+    let cells: Vec<Cell> = (0..96).map(Cell::from_tilemap_word).collect();
     queue_overlay(&mut batch, 1, &cells);
     let upload = VramTransfer {
         to: VramWord(0x5820),

@@ -232,7 +232,7 @@ fn ordinary_world(bottom: data::level::BlockKind) -> QuietBeamWorld {
             136 => bottom,
             _ => BlockKind::default(),
         })
-        .collect::<Vec<_>>();
+        .collect::<Vec<BlockKind>>();
     QuietBeamWorld::new(16, 16, &cells).unwrap()
 }
 

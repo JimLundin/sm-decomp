@@ -130,7 +130,7 @@ pub struct SavedProduction {
 }
 
 impl SavedProduction {
-    pub(super) fn for_scene(
+    pub(crate) fn for_scene(
         world: &State,
         identity: Identity,
     ) -> Result<Self, canonical::EncodeError> {

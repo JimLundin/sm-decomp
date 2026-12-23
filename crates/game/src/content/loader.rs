@@ -52,7 +52,7 @@ pub fn loader_content(
         .world
         .rooms()
         .map(|room| Ok((room.id, room_plan(room, rooms, &slope_shapes)?)))
-        .collect::<Result<BTreeMap<_, _>, ContentFault>>()?;
+        .collect::<Result<BTreeMap<rooms::loader::RoomId, RoomPlan>, ContentFault>>()?;
     let mut named_starts = EnumMap::default();
     for place in rooms.starts.places() {
         let Some((room, plan)) = place
@@ -122,7 +122,7 @@ pub fn owner_sets() -> Result<OwnerSets, ContentFault> {
         actors_by_number: (0..SpriteRow::ROWS)
             .map(|row| SpriteSet::new(row).map(ActorSet::Sprite))
             .chain(extra.into_array())
-            .collect::<Option<_>>()
+            .collect::<Option<Vec<ActorSet>>>()
             .ok_or(ContentFault::SpriteRow)?,
     })
 }
@@ -273,7 +273,7 @@ fn room_plan(
                 plan: version(place, &conditional.version)?,
             })
         })
-        .collect::<Result<_, ContentFault>>()?;
+        .collect::<Result<Vec<ConditionalVersion>, ContentFault>>()?;
     Ok(RoomPlan {
         area,
         map_place: map_place(room),
@@ -306,7 +306,7 @@ fn version_plan(
         tileset: version.tileset,
         patches: (0..version.starting_enemy_tiles.len())
             .map(|patch| u16::try_from(patch).map(TilePatchId))
-            .collect::<Result<_, _>>()
+            .collect::<Result<Vec<TilePatchId>, std::num::TryFromIntError>>()
             .map_err(|_| ContentFault::Geometry)?,
         species: version
             .enemies
@@ -398,7 +398,7 @@ pub fn cells(
                 .room_cell(*block, area, resolved_slope(block.kind, slopes)?)
                 .map_err(ContentFault::Cell)
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<types::room_cell::RoomCell>, ContentFault>>()?;
     RoomCells::new(
         u8::try_from(width).map_err(|_| ContentFault::Geometry)?,
         cells,
@@ -467,7 +467,7 @@ pub fn slope_shapes(slopes: &Slopes) -> Result<SlopeShapes, ContentFault> {
                     .map(SurfaceDepth::new)
                     .map(|depth| depth.ok_or(ContentFault::Slope))
                     .into_iter()
-                    .collect::<Result<Vec<_>, _>>()?
+                    .collect::<Result<Vec<SurfaceDepth>, ContentFault>>()?
                     .try_into()
                     .map_err(|_| ContentFault::Slope)?,
                 factor: types::SlopeFactor(surface.factor),

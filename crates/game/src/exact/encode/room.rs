@@ -67,7 +67,7 @@ pub(crate) fn tileset(
     sheet: &TileSheet,
     (shaft_shadow, display): (&mut Option<Box<[u16]>>, super::display::RoomDisplay),
 ) -> Option<()> {
-    let source: Vec<_> = planar_words(sheet).collect();
+    let source: Vec<u16> = planar_words(sheet).collect();
     let start = index(Room(RoomTarget::Tileset));
     let vram = video
         .memory

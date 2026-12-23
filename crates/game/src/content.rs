@@ -227,7 +227,7 @@ fn opening(
     let upper_row: hud::UpperRow = upper
         .into_iter()
         .map(tile)
-        .collect::<Option<Vec<_>>>()
+        .collect::<Option<Vec<Tile>>>()
         .and_then(|row| row.try_into().ok())
         .ok_or(ImportFault::Hud)?;
     let [first, ..] = upper_row;
