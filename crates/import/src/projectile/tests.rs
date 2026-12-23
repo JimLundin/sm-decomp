@@ -36,6 +36,30 @@ fn put_word(image: &mut [u8], bank: u8, address: u16, value: u16) {
     put(image, bank, address, &value.to_le_bytes());
 }
 
+struct MuzzleWord {
+    base: u16,
+    offset: i16,
+}
+
+const MUZZLE_WORDS: [MuzzleWord; 4] = [
+    MuzzleWord {
+        base: 0xc204,
+        offset: -23,
+    },
+    MuzzleWord {
+        base: 0xc218,
+        offset: 31,
+    },
+    MuzzleWord {
+        base: 0xc22c,
+        offset: -41,
+    },
+    MuzzleWord {
+        base: 0xc240,
+        offset: 57,
+    },
+];
+
 fn fixture() -> Vec<u8> {
     let mut image = vec![0; Rom::SIZE];
     put_word(&mut image, 0x90, 0xb5bb, 0x9000);
@@ -92,12 +116,12 @@ fn fixture() -> Vec<u8> {
             advance(0x9200, position.checked_mul(4).unwrap()).unwrap(),
             &[u8::try_from(position).unwrap(), 0x80, 0x7f, 0xff],
         );
-        for (base, value) in [(0xc204, -23_i16), (0xc218, 31), (0xc22c, -41), (0xc240, 57)] {
+        for MuzzleWord { base, offset } in MUZZLE_WORDS {
             put(
                 &mut image,
                 0x90,
                 advance(base, position.checked_mul(2).unwrap()).unwrap(),
-                &value
+                &offset
                     .wrapping_add(i16::try_from(position).unwrap())
                     .to_le_bytes(),
             );
