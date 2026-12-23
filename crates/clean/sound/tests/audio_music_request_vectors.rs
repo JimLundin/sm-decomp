@@ -98,13 +98,13 @@ struct ActiveRow {
     loading: Option<Loading>,
 }
 
-impl TryFrom<ActiveRow> for ActiveMusicChange {
-    type Error = &'static str;
-
-    fn try_from(row: ActiveRow) -> Result<Self, Self::Error> {
-        match (row.change, row.remaining, row.loading) {
-            (Some(change), Some(remaining), None) => Ok(Self::Counting { change, remaining }),
-            (None, None, Some(Loading::LoadingSet)) => Ok(Self::LoadingSet),
+impl ActiveRow {
+    fn checkpoint(self) -> Result<ActiveMusicChange, &'static str> {
+        match (self.change, self.remaining, self.loading) {
+            (Some(change), Some(remaining), None) => {
+                Ok(ActiveMusicChange::Counting { change, remaining })
+            }
+            (None, None, Some(Loading::LoadingSet)) => Ok(ActiveMusicChange::LoadingSet),
             (None, Some(_), None) => Err("CountdownWithoutChange"),
             _ => Err("InvalidActiveProgress"),
         }
@@ -116,11 +116,7 @@ impl StateRow {
         Ok(MusicRequestCheckpoint {
             waiting: self.waiting.clone(),
             left_behind: MusicQueueSize::new(self.left_behind).ok_or("Capacity")?,
-            active: self
-                .active
-                .clone()
-                .map(ActiveMusicChange::try_from)
-                .transpose()?,
+            active: self.active.clone().map(ActiveRow::checkpoint).transpose()?,
             set: self.set.clone(),
             track: heard(self.track.as_ref()),
             hold: self.hold,
@@ -137,17 +133,15 @@ struct BankRow {
     place: Option<u16>,
 }
 
-impl TryFrom<&BankRow> for MusicBankRow {
-    type Error = &'static str;
-
-    fn try_from(row: &BankRow) -> Result<Self, Self::Error> {
-        match (&row.set, &row.track, &row.shared, row.place) {
-            (Some(set), track, None, Some(place)) => Ok(Self::Local {
+impl BankRow {
+    fn music_row(&self) -> Result<MusicBankRow, &'static str> {
+        match (&self.set, &self.track, &self.shared, self.place) {
+            (Some(set), track, None, Some(place)) => Ok(MusicBankRow::Local {
                 set: set.clone(),
                 track: track.clone(),
                 place: MusicPlace::new(place).ok_or("PlaceOutsideRange")?,
             }),
-            (None, None, Some(shared), None) => Ok(Self::Shared(shared.clone())),
+            (None, None, Some(shared), None) => Ok(MusicBankRow::Shared(shared.clone())),
             _ => Err("InvalidBankRow"),
         }
     }
@@ -161,7 +155,7 @@ fn bank(rows: Option<&[BankRow]>) -> Result<MusicBank, String> {
     let bank_rows = match rows {
         Some(provided) => provided
             .iter()
-            .map(MusicBankRow::try_from)
+            .map(BankRow::music_row)
             .collect::<Result<Vec<_>, _>>()?,
         None => ["one", "two", "three", "four"]
             .map(|name| MusicBankRow::Shared(MusicTrack::new(Cow::Borrowed(name))))

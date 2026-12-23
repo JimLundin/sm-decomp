@@ -68,20 +68,18 @@ struct Snapshot {
     peak: Option<HazePeak>,
 }
 
-impl TryFrom<Snapshot> for HazeState {
-    type Error = &'static str;
-
-    fn try_from(snapshot: Snapshot) -> Result<Self, Self::Error> {
-        let fade = match (snapshot.fade, snapshot.peak) {
+impl Snapshot {
+    const fn restore(self) -> Result<HazeState, &'static str> {
+        let fade = match (self.fade, self.peak) {
             (FadeName::Brightening, Some(peak)) => HazeFade::Brightening(peak),
             (FadeName::Steady, None) => HazeFade::Steady,
             (FadeName::Brightening, None) => return Err("brightening requires a peak"),
             (FadeName::Steady, Some(_)) => return Err("steady must not carry a peak"),
         };
-        Ok(Self {
-            colour: snapshot.colour,
+        Ok(HazeState {
+            colour: self.colour,
             fade,
-            bands: snapshot.bands,
+            bands: self.bands,
         })
     }
 }
@@ -142,8 +140,8 @@ fn run_vector(
         output,
         continues,
     } = vector;
-    let prior = HazeState::try_from(before)?;
-    let expected = HazeState::try_from(after)?;
+    let prior = before.restore()?;
+    let expected = after.restore()?;
     let step = ordinary_opportunity(prior);
     assert_eq!(step.state, expected, "{id} ({source:?}): after");
     output.check(step.display, &id);

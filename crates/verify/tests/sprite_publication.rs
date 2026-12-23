@@ -177,7 +177,7 @@ fn append(batch: &mut NmiBatch, groups: &[Group], resets: &[[usize; 1]]) -> Resu
 }
 
 impl Piece {
-    fn repeated(&self) -> impl Iterator<Item = SpritePiece> {
+    fn repeated(&self) -> std::iter::RepeatN<SpritePiece> {
         let item = piece(self.x, self.y.cast_unsigned(), self.picture, 0);
         std::iter::repeat_n(item, self.count.unwrap_or(1))
     }

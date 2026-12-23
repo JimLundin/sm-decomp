@@ -254,7 +254,7 @@ const DOOR_ENTRY: ActorFamily = ActorFamily::Door(Side::Left);
 const OVERLAY_ENTRY: ActorFamily = ActorFamily::ShaftOverlay;
 const VENT_ENTRY: ActorFamily = ActorFamily::Vent(VentMount::Facing(VentFacing::Down));
 
-fn doors(count: usize) -> impl Iterator<Item = ActorFamily> {
+fn doors(count: usize) -> std::iter::RepeatN<ActorFamily> {
     std::iter::repeat_n(DOOR_ENTRY, count)
 }
 
