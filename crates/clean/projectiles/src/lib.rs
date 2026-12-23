@@ -74,14 +74,31 @@ impl FixedPosition {
         Self((u32::from(integer) << PIXEL_BITS) | u32::from(fraction.0))
     }
     pub fn move_by(&mut self, speed: BeamSpeed) {
-        let distance = i32::from(speed.0) << BYTE_BITS;
+        let distance = speed.position_delta();
         self.0 = self.0.wrapping_add_signed(distance);
+    }
+    fn without_fraction(self) -> Self {
+        Self::from_parts(self.integer(), PixelFraction(0))
     }
     fn shift_integer(&mut self, amount: i16) {
         self.0 = self.0.wrapping_add_signed(i32::from(amount) << PIXEL_BITS);
     }
 }
+impl PixelFraction {
+    const fn high_byte(self) -> u8 {
+        let [_, high] = self.0.to_le_bytes();
+        high
+    }
+}
 impl BeamSpeed {
+    fn position_delta(self) -> i32 {
+        i32::from(self.0) << BYTE_BITS
+    }
+
+    const fn is_negative(self) -> bool {
+        self.0.is_negative()
+    }
+
     const fn accelerated(self, acceleration: Self, axis: i16) -> Self {
         Self(self.0.wrapping_add(acceleration.0.wrapping_mul(axis)))
     }
@@ -105,8 +122,7 @@ impl MovementDistance {
     }
 
     const fn inherited_word(self, fraction: PixelFraction) -> u16 {
-        let [_, high_fraction] = fraction.0.to_le_bytes();
-        u16::from_le_bytes([high_fraction, self.low_pixels()])
+        u16::from_le_bytes([fraction.high_byte(), self.low_pixels()])
     }
 }
 impl ShotBody {
@@ -142,9 +158,18 @@ pub fn cannon_origin(input: &CannonInput) -> Option<(FiringDirection, SamusCentr
 }
 impl SamusCentre {
     const fn cannon_at(self, offset: Offset, lift: u64) -> Self {
-        let mut centre = offset.applied_to(self.0);
-        centre.y = centre.y.wrapping_sub(pixel_word(lift.to_le_bytes()));
-        Self(centre)
+        let centre = offset.applied_to(self.0);
+        Self(Pair {
+            x: centre.x,
+            y: centre.y.wrapping_sub(pixel_word(lift.to_le_bytes())),
+        })
+    }
+
+    fn with_fractions(self, fraction: Pair<PixelFraction>) -> Pair<FixedPosition> {
+        Pair {
+            x: FixedPosition::from_parts(self.0.x, fraction.x),
+            y: FixedPosition::from_parts(self.0.y, fraction.y),
+        }
     }
 }
 impl Offset {
@@ -238,10 +263,7 @@ fn prepared_body(
     let clip = content.flying_clips[heading];
     ShotBody {
         kind: ShotKind::Beam,
-        position: Pair {
-            x: FixedPosition::from_parts(centre.0.x, fractions.x),
-            y: FixedPosition::from_parts(centre.0.y, fractions.y),
-        },
+        position: centre.with_fractions(fractions),
         heading,
         speed: Pair {
             x: BeamSpeed(0),
@@ -285,9 +307,7 @@ fn first_zero_damage_slot(state: &State) -> Option<ShotSlot> {
         .map(|(slot, _)| slot)
 }
 pub const fn accelerate(body: &mut ShotBody, rules: Rules) {
-    let axes = body.heading.axes();
-    body.speed.x = body.speed.x.accelerated(rules.acceleration, axes.x);
-    body.speed.y = body.speed.y.accelerated(rules.acceleration, axes.y);
+    body.accelerate(rules.acceleration);
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EdgeGeometry {
@@ -297,18 +317,19 @@ pub struct EdgeGeometry {
 }
 impl EdgeGeometry {
     fn from_motion(centre: Pair<u16>, radius: Pair<Radius>, speed: BeamSpeed, axis: Axis) -> Self {
-        let (along, perpendicular, r, across) = match axis {
-            Axis::Horizontal => (centre.x, centre.y, radius.x, radius.y),
-            Axis::Vertical => (centre.y, centre.x, radius.y, radius.x),
-        };
-        let leading = if speed.0.is_negative() {
-            along.wrapping_sub(u16::from(r.0))
+        let along = axis.component(centre);
+        let perpendicular = axis.perpendicular();
+        let cross_centre = perpendicular.component(centre);
+        let radius_along = axis.component(radius);
+        let radius_across = perpendicular.component(radius);
+        let leading = if speed.is_negative() {
+            radius_along.near_edge(along)
         } else {
-            r.far_edge(along)
+            radius_along.far_edge(along)
         };
-        let start = perpendicular.wrapping_sub(u16::from(across.0));
-        let span_minus_one = across
-            .far_edge(perpendicular)
+        let start = radius_across.near_edge(cross_centre);
+        let span_minus_one = radius_across
+            .far_edge(cross_centre)
             .wrapping_sub(start & CELL_MASK)
             >> CELL_BITS;
         Self {
@@ -323,7 +344,26 @@ impl EdgeGeometry {
         self.span_minus_one < MAX_SPAN && within_room_screens(self.leading, screens)
     }
 }
+impl Axis {
+    fn component<T>(self, pair: Pair<T>) -> T {
+        match self {
+            Self::Horizontal => pair.x,
+            Self::Vertical => pair.y,
+        }
+    }
+
+    const fn perpendicular(self) -> Self {
+        match self {
+            Self::Horizontal => Self::Vertical,
+            Self::Vertical => Self::Horizontal,
+        }
+    }
+}
 impl Radius {
+    fn near_edge(self, centre: u16) -> u16 {
+        centre.wrapping_sub(u16::from(self.0))
+    }
+
     fn far_edge(self, centre: u16) -> u16 {
         centre.wrapping_add_signed(i16::from(self.0).saturating_sub(1))
     }
@@ -344,12 +384,8 @@ pub fn edge_geometry(
 impl ShotBody {
     fn contact(&self, slot: ShotSlot, axis: Axis, room: RoomScreens) -> Option<Contact> {
         let centre = self.centre();
-        let (speed, screens) = match axis {
-            Axis::Horizontal => (self.speed.x, room.0.x),
-            Axis::Vertical => (self.speed.y, room.0.y),
-        };
-        let edge = edge_geometry(centre, self.radius, speed, axis);
-        if !edge.requested(screens) {
+        let edge = edge_geometry(centre, self.radius, axis.component(self.speed), axis);
+        if !edge.requested(axis.component(room.0)) {
             return None;
         }
         Some(Contact {
@@ -394,13 +430,8 @@ pub fn burst(
     let ShotState::Flying { body, .. } = projectile else {
         return;
     };
-    let axes = body.heading.axes();
-    body.position.x.shift_integer(body.radius.x.along(axes.x));
-    body.position.y.shift_integer(body.radius.y.along(axes.y));
-    body.damage = IMPACT_DAMAGE;
-    body.clip = impact_clip;
-    body.next_frame = ClipFrame::at(0);
-    body.remaining_hold = WrappingTimer(1);
+    body.shift_to_impact();
+    body.start_impact(impact_clip);
     *projectile = ShotState::Impact { body: body.clone() };
     events.push(Event::ImpactSound {
         slot,
@@ -408,16 +439,9 @@ pub fn burst(
     });
 }
 pub fn update_trail(body: &mut ShotBody, slot: ShotSlot, rules: Rules, events: &mut Vec<Event>) {
-    if !body.trail.tick_to_zero() {
-        return;
+    if let Some(event) = body.beam_trail(slot, rules.trail_interval) {
+        events.push(event);
     }
-    body.trail = rules.trail_interval;
-    events.push(Event::Trail {
-        slot,
-        position: body.position,
-        picture: body.picture,
-        appearance: body.trail_appearance,
-    });
 }
 #[must_use]
 pub fn within_lifetime_view(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
@@ -442,31 +466,136 @@ pub fn remove_shot(shot: &mut ShotState, count: &mut ShotCount) {
 }
 #[must_use]
 pub fn update_clip(body: &mut ShotBody, clips: &ClipLibrary) -> bool {
-    if !body.remaining_hold.tick_to_zero() {
-        return false;
+    matches!(body.advance_clip(clips), ClipProgress::Remove)
+}
+
+enum ClipProgress {
+    Continue,
+    Remove,
+}
+
+impl ShotBody {
+    const fn accelerate(&mut self, acceleration: BeamSpeed) {
+        let axes = self.heading.axes();
+        self.speed = Pair {
+            x: self.speed.x.accelerated(acceleration, axes.x),
+            y: self.speed.y.accelerated(acceleration, axes.y),
+        };
     }
-    let Some(clip) = clips.get(&body.clip) else {
-        return false;
-    };
-    let index = if body.next_frame.index() < clip.frames.len() {
-        body.next_frame
-    } else {
-        match clip.ending {
-            ClipEnding::Remove => return true,
-            ClipEnding::RepeatFrom(frame) => frame,
+
+    fn shift_to_impact(&mut self) {
+        let axes = self.heading.axes();
+        self.position.x.shift_integer(self.radius.x.along(axes.x));
+        self.position.y.shift_integer(self.radius.y.along(axes.y));
+    }
+
+    const fn start_impact(&mut self, clip: ClipId) {
+        self.damage = IMPACT_DAMAGE;
+        self.clip = clip;
+        self.next_frame = ClipFrame::at(0);
+        self.remaining_hold = WrappingTimer(1);
+    }
+
+    const fn beam_trail(&mut self, slot: ShotSlot, interval: WrappingTimer) -> Option<Event> {
+        if !self.trail.tick_to_zero() {
+            return None;
         }
-    };
-    let Some(frame) = clip.frames.get(index.index()) else {
-        return false;
-    };
-    body.picture = Some(frame.picture);
-    body.radius = frame.radius;
-    if let Some(appearance) = frame.trail_appearance {
-        body.trail_appearance = Some(appearance);
+        self.trail = interval;
+        Some(Event::Trail {
+            slot,
+            position: self.position,
+            picture: self.picture,
+            appearance: self.trail_appearance,
+        })
     }
-    body.remaining_hold = WrappingTimer(frame.hold.get());
-    body.next_frame = index.following();
-    false
+
+    fn advance_clip(&mut self, clips: &ClipLibrary) -> ClipProgress {
+        if !self.remaining_hold.tick_to_zero() {
+            return ClipProgress::Continue;
+        }
+        let Some(clip) = clips.get(&self.clip) else {
+            return ClipProgress::Continue;
+        };
+        let index = if self.next_frame.index() < clip.frames.len() {
+            self.next_frame
+        } else {
+            match clip.ending {
+                ClipEnding::Remove => return ClipProgress::Remove,
+                ClipEnding::RepeatFrom(frame) => frame,
+            }
+        };
+        let Some(frame) = clip.frames.get(index.index()) else {
+            return ClipProgress::Continue;
+        };
+        self.picture = Some(frame.picture);
+        self.radius = frame.radius;
+        if let Some(appearance) = frame.trail_appearance {
+            self.trail_appearance = Some(appearance);
+        }
+        self.remaining_hold = WrappingTimer(frame.hold.get());
+        self.next_frame = index.following();
+        ClipProgress::Continue
+    }
+
+    fn aim_muzzle_probe(&mut self) {
+        self.speed = Pair {
+            x: BeamSpeed(if self.heading == FiringDirection::Left {
+                -1
+            } else {
+                0
+            }),
+            y: BeamSpeed(0),
+        };
+    }
+
+    fn start_beam_flight(&mut self, inheritance: Inheritance) {
+        self.position = Pair {
+            x: self.position.x.without_fraction(),
+            y: self.position.y.without_fraction(),
+        };
+        self.speed = inherited_motion(self.heading, inheritance);
+    }
+
+    fn travel_missile(&mut self, movement: Inheritance) {
+        self.speed = if self.kind == ShotKind::Missile(MissileLaunch::Pending) {
+            self.kind = ShotKind::Missile(MissileLaunch::Launched);
+            Pair {
+                x: BeamSpeed(-MISSILE_LAUNCH_BASE).with_inheritance(
+                    movement
+                        .left
+                        .inherited_word(movement.camera_vertical_fraction),
+                ),
+                y: BeamSpeed(0),
+            }
+        } else {
+            Pair {
+                x: self.speed.x.accelerated(BeamSpeed(LEFT_SPEED_GAIN), -1),
+                y: self.speed.y,
+            }
+        };
+        self.position.x.move_by(self.speed.x);
+    }
+
+    fn missile_exhaust(
+        &mut self,
+        slot: ShotSlot,
+        exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
+        missile: &MissileContent,
+    ) -> Option<Event> {
+        if !self.trail.tick_to_zero() {
+            return None;
+        }
+        self.trail = WrappingTimer(EXHAUST_INTERVAL);
+        let centre = self.centre();
+        if let Some(appearance) = self.trail_appearance {
+            place_puff(exhaust, centre, appearance, missile);
+        }
+        Some(Event::PuffRequest {
+            slot,
+            centre,
+            appearance: self.trail_appearance,
+        })
+    }
 }
 struct UpdatePass<'a, W> {
     input: &'a UpdateInput,
@@ -566,7 +695,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
         }
         let projectile = &mut state.slots[slot];
         if let Some(body) = projectile.body_mut()
-            && update_clip(body, clips)
+            && matches!(body.advance_clip(clips), ClipProgress::Remove)
         {
             remove_shot(projectile, &mut state.count);
         }
@@ -615,21 +744,10 @@ impl<'a, W: World> UpdatePass<'a, W> {
         let ShotState::Flying { body, .. } = projectile else {
             return Ok(());
         };
-        body.speed = Pair {
-            x: BeamSpeed(if body.heading == FiringDirection::Left {
-                -1
-            } else {
-                0
-            }),
-            y: BeamSpeed(0),
-        };
+        body.aim_muzzle_probe();
         self.move_beam(projectile, slot)?;
         if let ShotState::Flying { body: flying, .. } = projectile {
-            flying.position.x =
-                FixedPosition::from_parts(flying.position.x.integer(), PixelFraction(0));
-            flying.position.y =
-                FixedPosition::from_parts(flying.position.y.integer(), PixelFraction(0));
-            flying.speed = inherited_motion(flying.heading, self.input.inheritance);
+            flying.start_beam_flight(self.input.inheritance);
         }
         Ok(())
     }
@@ -640,7 +758,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
             return Ok(());
         };
         self.events
-            .extend(missile_exhaust(body, slot, &mut state.exhaust, missile));
+            .extend(body.missile_exhaust(slot, &mut state.exhaust, missile));
         missile_travel(body, self.input.inheritance);
         let centre = body.centre();
         if !within_room_screens(centre.x, self.input.room.0.x) {
@@ -722,10 +840,10 @@ fn missile_body(
 ) -> ShotBody {
     ShotBody {
         kind: ShotKind::Missile(MissileLaunch::Pending),
-        position: Pair {
-            x: FixedPosition::from_parts(origin.0.x, PixelFraction(0)),
-            y: FixedPosition::from_parts(origin.0.y, PixelFraction(0)),
-        },
+        position: origin.with_fractions(Pair {
+            x: PixelFraction(0),
+            y: PixelFraction(0),
+        }),
         heading,
         speed: Pair {
             x: BeamSpeed(0),
@@ -742,18 +860,7 @@ fn missile_body(
     }
 }
 pub fn missile_travel(body: &mut ShotBody, movement: Inheritance) {
-    body.speed.x = if body.kind == ShotKind::Missile(MissileLaunch::Pending) {
-        body.kind = ShotKind::Missile(MissileLaunch::Launched);
-        body.speed.y = BeamSpeed(0);
-        BeamSpeed(-MISSILE_LAUNCH_BASE).with_inheritance(
-            movement
-                .left
-                .inherited_word(movement.camera_vertical_fraction),
-        )
-    } else {
-        body.speed.x.accelerated(BeamSpeed(LEFT_SPEED_GAIN), -1)
-    };
-    body.position.x.move_by(body.speed.x);
+    body.travel_missile(movement);
 }
 const fn within_room_screens(pixel: u16, screens: u16) -> bool {
     types::below(pixel >> BYTE_BITS, screens)
@@ -769,10 +876,7 @@ pub fn missile_burst(
     if body.kind == ShotKind::Beam {
         return false;
     }
-    body.damage = IMPACT_DAMAGE;
-    body.clip = impact_clip;
-    body.next_frame = ClipFrame::at(0);
-    body.remaining_hold = WrappingTimer(1);
+    body.start_impact(impact_clip);
     *shot = ShotState::Impact { body: body.clone() };
     cooldown.cap_after_missile_burst();
     true
@@ -783,26 +887,6 @@ pub fn encounter_hit(state: &mut State, slot: ShotSlot, missile: &MissileContent
         &mut state.cooldown,
         missile.impact_clip,
     )
-}
-fn missile_exhaust(
-    body: &mut ShotBody,
-    slot: ShotSlot,
-    exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
-    missile: &MissileContent,
-) -> Option<Event> {
-    if !body.trail.tick_to_zero() {
-        return None;
-    }
-    body.trail = WrappingTimer(EXHAUST_INTERVAL);
-    let centre = body.centre();
-    if let Some(appearance) = body.trail_appearance {
-        place_puff(exhaust, centre, appearance, missile);
-    }
-    Some(Event::PuffRequest {
-        slot,
-        centre,
-        appearance: body.trail_appearance,
-    })
 }
 fn place_puff(
     exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
@@ -990,7 +1074,7 @@ fn flying_missile_picture(
     }
     let picture = body.picture?;
     let screen = view.relative_centre(body.centre());
-    if screen.0.y >= SCREEN_HEIGHT {
+    if !screen.is_within_height() {
         return None;
     }
     Some(PictureIntent {
@@ -1008,13 +1092,13 @@ fn visit_puff(
     let ExhaustSlot::Puff(puff) = exhaust else {
         return None;
     };
-    if age_puff(puff, missile) {
+    if matches!(puff.advance_clip(missile), ClipProgress::Remove) {
         *exhaust = ExhaustSlot::Free;
         return None;
     }
     let picture = puff.picture?;
     let screen = view.relative_centre(puff.position);
-    if screen.0.x >= SCREEN_WIDTH || screen.0.y >= SCREEN_HEIGHT {
+    if !screen.is_within_screen() {
         return None;
     }
     Some(ExhaustIntent {
@@ -1023,21 +1107,23 @@ fn visit_puff(
         screen,
     })
 }
-fn age_puff(puff: &mut ExhaustPuff, missile: &MissileContent) -> bool {
-    if !puff.remaining_hold.tick_to_zero() {
-        return false;
+impl ExhaustPuff {
+    fn advance_clip(&mut self, missile: &MissileContent) -> ClipProgress {
+        if !self.remaining_hold.tick_to_zero() {
+            return ClipProgress::Continue;
+        }
+        let Some(frame) = missile
+            .exhaust
+            .get(&self.appearance)
+            .and_then(|appearance| appearance.frames.get(self.next_frame.index()))
+        else {
+            return ClipProgress::Remove;
+        };
+        self.picture = Some(frame.picture);
+        self.remaining_hold = WrappingTimer(frame.hold.get());
+        self.next_frame = self.next_frame.following();
+        ClipProgress::Continue
     }
-    let Some(frame) = missile
-        .exhaust
-        .get(&puff.appearance)
-        .and_then(|appearance| appearance.frames.get(puff.next_frame.index()))
-    else {
-        return true;
-    };
-    puff.picture = Some(frame.picture);
-    puff.remaining_hold = WrappingTimer(frame.hold.get());
-    puff.next_frame = puff.next_frame.following();
-    false
 }
 impl ScreenOrigin {
     const fn relative_centre(self, centre: Pair<u16>) -> ScreenCentre {
@@ -1048,6 +1134,14 @@ impl ScreenOrigin {
     }
 }
 impl ScreenCentre {
+    const fn is_within_height(self) -> bool {
+        self.0.y < SCREEN_HEIGHT
+    }
+
+    const fn is_within_screen(self) -> bool {
+        self.0.x < SCREEN_WIDTH && self.is_within_height()
+    }
+
     fn within_lifetime_view(self) -> bool {
         let view = VIEW_LOW..VIEW_HIGH;
         view.contains(&self.0.x.cast_signed()) && view.contains(&self.0.y.cast_signed())
@@ -1092,7 +1186,7 @@ fn picture_for(
         DrawView::Normal(origin) => origin.relative_centre(body.centre()),
         DrawView::Rotating(centres) => centres[slot],
     };
-    if screen.0.y >= SCREEN_HEIGHT {
+    if !screen.is_within_height() {
         return None;
     }
     if impact && matches!(view, DrawView::Normal(_)) && !screen.within_impact_width() {
