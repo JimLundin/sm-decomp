@@ -1,12 +1,20 @@
 use super::write;
-use crate::state::video::{BgMode, Scroll, Video};
+use crate::state::video::{BgMode, NmiBatch, Registers, Scroll, Video};
 use render::plane::{PlaneMatrix, PlaneTransform};
 use types::Pair;
 
 #[test]
 fn a_signed_plane_reaches_the_display_registers() {
-    let mut video = Video::default();
-    video.batch.registers.mode = BgMode::AFFINE;
+    let mut video = Video {
+        batch: NmiBatch {
+            registers: Registers {
+                mode: BgMode::AFFINE,
+                ..Registers::default()
+            },
+            ..NmiBatch::default()
+        },
+        ..Video::default()
+    };
     write(
         &mut video.batch.registers,
         PlaneTransform {
