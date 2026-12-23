@@ -138,11 +138,12 @@ impl OpeningMusicState {
             Continuation::Open => active.is_opening() && active != Mode::PowerOn,
             Continuation::Ready => true,
         };
-        if !valid_owner {
-            return Err(OpeningCutRefusal::InvalidContinuation);
+        if valid_owner {
+            bank.validate_state(&self.music)
+                .map_err(|_| OpeningCutRefusal::InvalidContinuation)
+        } else {
+            Err(OpeningCutRefusal::InvalidContinuation)
         }
-        bank.validate_state(&self.music)
-            .map_err(|_| OpeningCutRefusal::InvalidContinuation)
     }
 
     fn validate_continuation(&self) -> Result<(), OpeningCutRefusal> {
