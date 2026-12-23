@@ -7,8 +7,6 @@ use scenes::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use types::NamedStart;
 
-type Health = player::health::State;
-
 #[derive(Serialize, Deserialize)]
 struct Colours<Palette, Effects> {
     palette: Palette,
@@ -19,14 +17,14 @@ struct Colours<Palette, Effects> {
 struct StoredStation<Scene, Sprites, Palette, Effects> {
     scene: Scene,
     destination: NamedStart,
-    health: Health,
+    health: player::health::State,
     subtitles: SubtitleChoice,
     oam: Sprites,
     colours: Colours<Palette, Effects>,
 }
 
 pub(crate) fn serialize<S: Serializer>(
-    state: &StationState<Health, Oam>,
+    state: &StationState<player::health::State, Oam>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     let carried = &state.carried;
@@ -46,7 +44,7 @@ pub(crate) fn serialize<S: Serializer>(
 
 pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
     deserializer: D,
-) -> Result<StationState<Health, Oam>, D::Error> {
+) -> Result<StationState<player::health::State, Oam>, D::Error> {
     let StoredStation {
         scene,
         destination,
