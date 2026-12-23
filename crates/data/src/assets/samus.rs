@@ -81,13 +81,13 @@ impl PoseIndex {
     }
 
     fn require_cartridge_poses(&self) -> Result<(), PoseContentFault> {
-        if let Some(entry) = map::MAP
+        match map::MAP
             .iter()
             .find(|entry| self.position(entry.key).is_none())
         {
-            return Err(PoseContentFault::Missing(entry.key));
+            Some(entry) => Err(PoseContentFault::Missing(entry.key)),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     fn position(&self, pose: Pose) -> Option<usize> {
