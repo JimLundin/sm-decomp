@@ -35,19 +35,18 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Vec<LagFrame>, String> {
         .strip_prefix(MAGIC.as_slice())
         .ok_or("not an lsnes lag log")?;
     let (version, frames_bytes) = body.split_first_chunk::<2>().ok_or("no version")?;
-    if u16::from_le_bytes(*version) != VERSION {
+    let recorded_version = u16::from_le_bytes(*version);
+    if recorded_version != VERSION {
         return Err(format!(
-            "lag log version {}, this oracle reads {VERSION}",
-            u16::from_le_bytes(*version)
+            "lag log version {recorded_version}, this oracle reads {VERSION}"
         ));
     }
     let (records, rest) = frames_bytes.as_chunks::<RECORD>();
-    if !rest.is_empty() {
-        return Err(format!("{} bytes after the last whole record", rest.len()));
-    }
-    if records.is_empty() {
-        return Err("no frames".to_owned());
-    }
+    match (rest, records) {
+        ([], [_, ..]) => Ok(()),
+        ([], []) => Err("no frames".to_owned()),
+        ([_, ..], _) => Err(format!("{} bytes after the last whole record", rest.len())),
+    }?;
     records
         .iter()
         .zip(1u32..)
@@ -80,10 +79,10 @@ fn decode(record: &[u8; RECORD], expected: u32) -> Result<LagFrame, String> {
         return Err(format!("record {expected}: not movie frame {expected}"));
     }
     let input = match &[l0, l1] {
-        b"RD" => FrameInput::Read,
-        b"LG" => FrameInput::Unread,
-        _ => return Err(format!("record {expected}: unknown input tag")),
-    };
+        b"RD" => Ok(FrameInput::Read),
+        b"LG" => Ok(FrameInput::Unread),
+        _ => Err(format!("record {expected}: unknown input tag")),
+    }?;
     Ok(LagFrame {
         frame_counter: u16::from_le_bytes([c0, c1]),
         nmi_counter: u16::from_le_bytes([n0, n1]),
