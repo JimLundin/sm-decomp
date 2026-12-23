@@ -1,6 +1,6 @@
 use super::{data_failure, result::Outcome};
 use data::level::AxisFlip;
-use game::state::video::{OAM_SPRITES, Oam, OamEntry, ObjectSelect, Registers};
+use game::state::video::{DisplaySettings, OAM_SPRITES, Oam, OamEntry, ObjectSelect, Registers};
 
 fn words(values: impl IntoIterator<Item = u16>) -> Vec<u8> {
     values.into_iter().flat_map(u16::to_le_bytes).collect()
@@ -469,19 +469,22 @@ impl SpritePicture {
         field: SpriteRows,
     ) -> Result<Self, Outcome> {
         const OVERSCAN: u8 = 4;
-        let rows = if display.settings.0 & OVERSCAN == 0 {
+        let DisplaySettings(settings) = display.settings;
+        let ObjectSelect(objects) = display.objects;
+        let rows = if settings & OVERSCAN == 0 {
             SCREEN_ROWS
         } else {
             OVERSCAN_ROWS
         };
-        Self::with_rows(oam, display.objects.0, rows, field)
+        Self::with_rows(oam, objects, rows, field)
     }
 
     fn with_rows(oam: &[u8], objects: u8, rows: u8, field: SpriteRows) -> Result<Self, Outcome> {
         let bad = || data_failure(None, "object picture entries");
         let packed = packed_oam(oam, 0..OAM_SPRITES).ok_or_else(bad)?;
+        let (entries, _) = packed.as_chunks::<5>();
         let mut sprites = Vec::new();
-        for (slot, &entry) in packed.as_chunks::<5>().0.iter().enumerate() {
+        for (slot, &entry) in entries.iter().enumerate() {
             let sprite = Sprite::read(slot, entry, objects, field).ok_or_else(bad)?;
             sprites.push(sprite);
         }
@@ -532,8 +535,9 @@ impl SpritePicture {
     ) -> Result<Vec<SpriteInk>, Outcome> {
         let mut seen = std::collections::BTreeSet::new();
         let mut pixels = Vec::new();
+        let ObjectSelect(selected_bank) = banks;
         let pairs = self.sprites.iter().flat_map(|sprite| {
-            let selected = sprite.tiles(banks.0);
+            let selected = sprite.tiles(selected_bank);
             sprite
                 .tiles(self.objects)
                 .zip(selected)
@@ -601,30 +605,35 @@ fn a_later_sprite_reappears_when_the_earlier_pieces_leave_the_scanline() -> Resu
 #[test]
 fn clipping_keeps_the_left_and_top_edges_and_respects_overscan() -> Result<(), Outcome> {
     use game::state::video::OamEntry;
-    let mut oam = Oam::default();
-    for sprite in &mut oam.low {
-        sprite.y = 240;
-    }
-    oam.low[0] = OamEntry {
+    let hidden = OamEntry {
+        y: 240,
+        ..OamEntry::default()
+    };
+    let wrapped = OamEntry {
         x: 248,
         y: 250,
         tile: 2,
         attributes: 4,
     };
-    oam.low[1] = OamEntry {
-        x: 250,
-        ..oam.low[0]
-    };
-    oam.low[2] = OamEntry {
+    let at_bottom = OamEntry {
         x: 0,
         y: 223,
         tile: 3,
         attributes: 0,
     };
-    oam.low[3] = OamEntry {
-        y: 224,
-        ..oam.low[2]
+    let mut oam = Oam {
+        low: [hidden; OAM_SPRITES],
+        ..Oam::default()
     };
+    oam.low.first_chunk_mut::<4>().unwrap().copy_from_slice(&[
+        wrapped,
+        OamEntry { x: 250, ..wrapped },
+        at_bottom,
+        OamEntry {
+            y: 224,
+            ..at_bottom
+        },
+    ]);
     oam.high[0] = 0b0000_0101;
 
     let shown = |memory: &Oam| SpritePicture::read(&oam_bytes(memory), 0);
