@@ -162,10 +162,24 @@ struct Events {
     locked: ElevatorLock,
 }
 
+struct MountedOffset {
+    slot: u16,
+    offset: types::Pair<i32>,
+}
+
+impl MountedOffset {
+    const fn bytes(self) -> [u8; 10] {
+        let [low, high] = self.slot.to_le_bytes();
+        let [x0, x1, x2, x3] = self.offset.x.to_le_bytes();
+        let [y0, y1, y2, y3] = self.offset.y.to_le_bytes();
+        [low, high, x0, x1, x2, x3, y0, y1, y2, y3]
+    }
+}
+
 fn fields(
     overlay: Overlay,
     rotation: Rotation,
-    mount_offsets: impl IntoIterator<Item = (u16, i32, i32)>,
+    mount_offsets: impl IntoIterator<Item = MountedOffset>,
     events: Events,
 ) -> Result<Vec<Observation>, Outcome> {
     let part = |name: &str, bytes: Vec<u8>| Observation {
@@ -174,12 +188,7 @@ fn fields(
     };
     let offsets = mount_offsets
         .into_iter()
-        .flat_map(|(slot, x, y)| {
-            slot.to_le_bytes()
-                .into_iter()
-                .chain(x.to_le_bytes())
-                .chain(y.to_le_bytes())
-        })
+        .flat_map(MountedOffset::bytes)
         .collect();
     Ok(Vec::from([
         Observation::encoded(PLACED, &events.placement)?,
@@ -199,11 +208,13 @@ pub(crate) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
     let mut offsets = Vec::new();
     for slot in super::steam::slots(&current.wram)? {
         let at = 0x7010_usize.saturating_add(64_usize.saturating_mul(usize::from(slot)));
-        offsets.push((
+        offsets.push(MountedOffset {
             slot,
-            i32::from(word(current, at)?.cast_signed()),
-            i32::from(word(current, at.saturating_add(2))?.cast_signed()),
-        ));
+            offset: types::Pair {
+                x: i32::from(word(current, at)?.cast_signed()),
+                y: i32::from(word(current, at.saturating_add(2))?.cast_signed()),
+            },
+        });
     }
     let after = overlay(current)?;
     let placed =
@@ -271,9 +282,10 @@ pub(crate) fn actual(
             hold: rotation.hold,
             matrix: rotation.view.matrix,
         },
-        actors
-            .mounted_vents()
-            .map(|(slot, vent)| (u16::from(slot.ordinal()), vent.offset.0.x, vent.offset.0.y)),
+        actors.mounted_vents().map(|(slot, vent)| MountedOffset {
+            slot: u16::from(slot.ordinal()),
+            offset: vent.offset.0,
+        }),
         Events {
             placement: if matches!(outputs, Some(out) if out.station.shaft_overlay_placement.is_some())
             {
