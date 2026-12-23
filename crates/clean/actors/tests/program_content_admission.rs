@@ -42,7 +42,7 @@ fn reading_a_baby_program_checks_its_continuations() {
     round_trip(ridley_fixture::baby_program());
     let mut rows = ridley_fixture::baby_rows();
     let choice = rows
-        .0
+        .steps_mut()
         .iter_mut()
         .find_map(|row| {
             if let Step::Family(choice) = row {
@@ -100,7 +100,7 @@ fn reading_a_door_program_checks_the_opening_cue() {
     let reference = door_fixture::reference();
     let entries = EnumMap::from_fn(|variant| reference.entry(variant));
     let mut rows = reference.rows().clone();
-    for (index, row) in rows.0.iter_mut().enumerate() {
+    for (index, row) in rows.steps_mut().iter_mut().enumerate() {
         if matches!(row, Step::Signal(_)) {
             *row = Step::Goto(StepIndex(index).next());
         }
@@ -119,7 +119,7 @@ fn reading_a_pad_requires_ordered_shows_and_a_return() {
     rows.0.insert(1, Step::Goto(StepIndex(0)));
     rejected::<PadProgram>(rows, "invalid pad program");
     let mut custom_rows = custom.rows().clone();
-    *custom_rows.0.last_mut().unwrap() = Step::Goto(StepIndex(1));
+    *custom_rows.steps_mut().last_mut().unwrap() = Step::Goto(StepIndex(1));
     rejected::<PadProgram>(custom_rows, "invalid pad program");
 }
 
@@ -147,7 +147,7 @@ fn reading_a_vent_requires_authored_puffs_followed_by_rest_and_return() {
 
     let mut up_rows = content.programs.for_facing(VentFacing::Up).rows().clone();
     let authored_hold = up_rows
-        .0
+        .steps_mut()
         .iter_mut()
         .find_map(|row| {
             if let Step::Show { hold, .. } = row {
@@ -161,6 +161,6 @@ fn reading_a_vent_requires_authored_puffs_followed_by_rest_and_return() {
     rejected::<VentProgram>(up_rows, "invalid vent program");
 
     let mut left_rows = content.programs.for_facing(VentFacing::Left).rows().clone();
-    *left_rows.0.last_mut().unwrap() = Step::Goto(StepIndex(1));
+    *left_rows.steps_mut().last_mut().unwrap() = Step::Goto(StepIndex(1));
     rejected::<VentProgram>(left_rows, "invalid vent program");
 }

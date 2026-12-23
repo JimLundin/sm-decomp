@@ -723,7 +723,7 @@ impl AuthoredShow {
         let phase = phase(self.phase, None);
         let (shows, hold) = fixture
             .rows
-            .0
+            .steps_mut()
             .iter_mut()
             .find_map(|row| match row {
                 Step::Show { shows, hold }

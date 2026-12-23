@@ -123,7 +123,7 @@ fn accepts_saved_art_and_english_progress_within_the_current_content() {
 #[test]
 fn accepts_an_armed_subtitle_only_at_its_start_with_an_admitted_delay() {
     let english = english();
-    let subtitle = WarningSubtitle::new(Frames::of::<3>(), vec![LETTER]);
+    let subtitle = WarningSubtitle::new(Frames::of::<3>(), Vec::from([LETTER]));
     let with_subtitle = content(&english, Some(&subtitle));
     let wait = |text| WarningPhase::SubtitleWait {
         subtitle: text,
@@ -169,7 +169,7 @@ fn accepts_an_armed_subtitle_only_at_its_start_with_an_admitted_delay() {
 #[test]
 fn accepts_saved_early_end_rest_only_with_a_subtitle_and_within_the_terminal_rest() {
     let english = english();
-    let subtitle = WarningSubtitle::new(Frames::of::<5>(), vec![LETTER]);
+    let subtitle = WarningSubtitle::new(Frames::of::<5>(), Vec::from([LETTER]));
     let with_subtitle = content(&english, Some(&subtitle));
     let without_subtitle = content(&english, None);
     let rest = |left| {
@@ -212,7 +212,7 @@ fn english_admission_requires_shows_followed_by_one_end() {
     let show = || clip::show(WarningEnglishCell::Blank(LETTER.cell), Frames::ONE);
     for steps in [
         Vec::new(),
-        vec![Step::End],
+        Vec::from([Step::End]),
         vec![show()],
         vec![show(), Step::End, show()],
         vec![show(), Step::End, Step::End],
@@ -263,8 +263,8 @@ fn warning_content_serialization_includes_program_timing() {
         toml::to_string(&changed).unwrap()
     );
 
-    let subtitle = WarningSubtitle::new(Frames::of::<3>(), vec![LETTER]);
-    let changed_subtitle = WarningSubtitle::new(Frames::ONE, vec![LETTER]);
+    let subtitle = WarningSubtitle::new(Frames::of::<3>(), Vec::from([LETTER]));
+    let changed_subtitle = WarningSubtitle::new(Frames::ONE, Vec::from([LETTER]));
     assert_ne!(
         toml::to_string(&subtitle).unwrap(),
         toml::to_string(&changed_subtitle).unwrap()
@@ -280,7 +280,7 @@ fn reading_a_subtitle_requires_one_single_run_show() {
     }
 
     let delay = Frames::of::<3>();
-    for cells in [vec![LETTER], Vec::new()] {
+    for cells in [Vec::from([LETTER]), Vec::new()] {
         let subtitle = WarningSubtitle::new(delay, cells);
         let stored = toml::to_string(&subtitle).unwrap();
         assert_eq!(

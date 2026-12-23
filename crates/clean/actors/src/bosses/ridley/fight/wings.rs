@@ -55,8 +55,9 @@ impl FightWings {
 
     #[must_use]
     pub fn pace(speed: Pair<num::Wrapping<i16>>) -> u8 {
-        let (x, y) = (speed.x.0, speed.y.0);
-        if (x, y) == (0, 0) || (x, y) == (i16::MIN, i16::MIN) {
+        let x = speed.x.0;
+        let y = speed.y.0;
+        if x == y && matches!(x, 0 | i16::MIN) {
             return 0;
         }
         let magnitude = x.unsigned_abs().max(y.unsigned_abs());

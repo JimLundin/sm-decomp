@@ -829,7 +829,7 @@ pub(crate) fn check_look_ownership(mut content: RidleyContent) {
     let Some(Step::Show {
         shows,
         hold: PictureHold::Settled,
-    }) = rows.0.last_mut()
+    }) = rows.steps_mut().last_mut()
     else {
         panic!("the takeoff ends with a settled show");
     };

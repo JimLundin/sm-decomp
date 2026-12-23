@@ -21,7 +21,7 @@ use super::population::PALETTE_OWNERS;
 use super::ridley_baby_program::SavedBaby;
 use super::ridley_picture_program::{RidleyPhaseName, ShowRow, phase as ridley_phase};
 use crate::{
-    HeadActor, PhaseRow, RoomActor, Rules, Source, Stage, StationActor, StationActors, compare,
+    Checks, HeadActor, PhaseRow, RoomActor, Rules, Source, Stage, StationActor, StationActors,
     door_variant, door_vectors, frame, phase, point, swing_pace, vent_fixture, wait,
 };
 
@@ -109,7 +109,10 @@ struct After {
 impl StationEffectVector {
     pub(crate) fn check(&self, content: &RidleyContent, doors: &DoorProgram) -> Result<(), String> {
         let turn = self.run(&self.restored(content, doors), content, doors);
-        let mut differences = Vec::new();
+        let mut checks = Checks {
+            id: "Actor",
+            failures: Vec::new(),
+        };
         let owner_offers = turn
             .sound_offers
             .turns
@@ -119,13 +122,13 @@ impl StationEffectVector {
             .copied()
             .collect::<Vec<EffectOffer>>();
         self.after
-            .check((&turn, &owner_offers), (content, doors), &mut differences);
-        differences.extend(check_offers(
+            .check((&turn, &owner_offers), (content, doors), &mut checks);
+        checks.failures.extend(check_offers(
             &owner_offers,
             &self.reports,
             (&self.before_queues, &self.after_queues),
         ));
-        vector_file::case_result(&self.id, &differences)
+        vector_file::case_result(&self.id, &checks.failures)
     }
 
     fn restored(&self, content: &RidleyContent, doors: &DoorProgram) -> StationActors {
@@ -245,21 +248,16 @@ impl After {
         &self,
         (turn, produced): (&PopulationFrame, &[EffectOffer]),
         (content, doors): (&RidleyContent, &DoorProgram),
-        differences: &mut Vec<String>,
+        checks: &mut Checks<'_>,
     ) {
         let offers: Vec<EffectOffer> = self
             .offers
             .iter()
             .map(|&(cue, occasion)| EffectOffer::new(cue, occasion))
             .collect();
-        compare(
-            differences,
-            ("Actor", "offers"),
-            &offers.as_slice(),
-            &produced,
-        );
+        checks.compare("offers", &offers.as_slice(), &produced);
         if let Some(ridley) = turn.actors.ridley() {
-            self.check_ridley(ridley, content, differences);
+            self.check_ridley(ridley, content, checks);
         } else {
             assert!(self.show.is_none() && self.baby.is_none() && self.swish.is_none());
         }
@@ -273,12 +271,7 @@ impl After {
             .doors()
             .map(|door| (door.presentation(doors).unwrap().phase, door.cursor.hold))
             .collect();
-        compare(
-            differences,
-            ("Actor", "held doors"),
-            &expected_doors,
-            &actual_doors,
-        );
+        checks.compare("held doors", &expected_doors, &actual_doors);
         let offered_by = turn
             .station
             .turns
@@ -291,37 +284,16 @@ impl After {
             })
             .flat_map(|receipt| std::iter::repeat_n(receipt.at.ordinal(), receipt.sounds().len()))
             .collect();
-        compare(
-            differences,
-            ("Actor", "door offer slots"),
-            &self.by_slot,
-            &offered_by,
-        );
+        checks.compare("door offer slots", &self.by_slot, &offered_by);
     }
 
-    fn check_ridley(
-        &self,
-        ridley: &CeresRidley,
-        content: &RidleyContent,
-        differences: &mut Vec<String>,
-    ) {
+    fn check_ridley(&self, ridley: &CeresRidley, content: &RidleyContent, checks: &mut Checks<'_>) {
         let picture = self.show.as_ref().map(|show| show.picture(content));
-        compare(
-            differences,
-            ("Actor", "held Ridley picture"),
-            &picture,
-            &ridley.picture,
-        );
+        checks.compare("held Ridley picture", &picture, &ridley.picture);
         let baby = self.baby.as_ref().unwrap().admitted(&content.baby_program);
-        compare(
-            differences,
-            ("Actor", "held baby picture"),
-            &baby.cursor,
-            &ridley.baby.cursor,
-        );
-        compare(
-            differences,
-            ("Actor", "swish count"),
+        checks.compare("held baby picture", &baby.cursor, &ridley.baby.cursor);
+        checks.compare(
+            "swish count",
             &self.swish,
             &ridley.flight_tail.map(|tail| tail.swish),
         );

@@ -261,12 +261,12 @@ fn doors(count: usize) -> std::iter::RepeatN<ActorFamily> {
 #[test]
 fn the_family_refuses_an_unadmitted_population() {
     let refused = [
-        ("late head", vec![DOOR_ENTRY, OVERLAY_ENTRY]),
-        ("late Ridley", vec![VENT_ENTRY, ActorFamily::Ridley]),
-        ("duplicate head", vec![OVERLAY_ENTRY, OVERLAY_ENTRY]),
+        ("late head", Vec::from([DOOR_ENTRY, OVERLAY_ENTRY])),
+        ("late Ridley", Vec::from([VENT_ENTRY, ActorFamily::Ridley])),
+        ("duplicate head", Vec::from([OVERLAY_ENTRY, OVERLAY_ENTRY])),
         (
             "Ridley and overlay",
-            vec![ActorFamily::Ridley, OVERLAY_ENTRY],
+            Vec::from([ActorFamily::Ridley, OVERLAY_ENTRY]),
         ),
         (
             "mounted vent in a calm shaft",
@@ -513,7 +513,7 @@ fn wall_arrival_and_the_next_warning_turn_agree_through_restore() {
             );
         }
         let mut restored = restore(&live);
-        let last = *live.ridley().unwrap();
+        let &last = live.ridley().unwrap();
         let expected = advance(&mut live, &start());
         assert_eq!(live.warning(), Some(WarningState::ready()));
         assert_eq!(live.last_ridley(), Some(&last));
@@ -725,7 +725,7 @@ fn saved_cases() -> [SavedRoster; 5] {
                 state: WarningState::ready(),
                 last: ready,
             }),
-            rest: vec![door],
+            rest: Vec::from([door]),
         },
         SavedRoster {
             head: Some(overlay()),

@@ -309,7 +309,7 @@ impl OverlayProgramVector {
         for (index, row) in steps.iter().enumerate() {
             let (turn, draws) = step(row, &mut actors, programs, anchor);
             let current = actors.as_ref().unwrap();
-            let overlay = *current.overlay().unwrap();
+            let &overlay = current.overlay().unwrap();
             assert_eq!(
                 overlay,
                 row.saved(anchor).unwrap(),
@@ -440,7 +440,7 @@ fn check_placed_door(
     anchor: Pair<Px>,
 ) {
     let (_, doors) = programs;
-    let placed = *actors.doors().next().unwrap();
+    let &placed = actors.doors().next().unwrap();
     let rules = Rules::default();
     assert_eq!(placed.presentation(doors).unwrap().phase, Phase::Placed);
     assert_eq!(
@@ -449,7 +449,7 @@ fn check_placed_door(
     );
     let mut initial_actors = actors.clone();
     let _ = turn(row, &mut initial_actors, programs, anchor);
-    let door = *initial_actors.doors().next().unwrap();
+    let &door = initial_actors.doors().next().unwrap();
     let show = door.presentation(doors).unwrap();
     match row.placed_door.unwrap() {
         DoorName::LeftDoor => {

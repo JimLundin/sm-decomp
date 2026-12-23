@@ -85,18 +85,16 @@ pub(crate) fn check_offers(
         .collect();
     let receipts = sender.apply(&work).unwrap();
     let expected = reports.iter().map(ReportRow::receipt).collect();
-    let mut differences = Vec::new();
-    crate::compare(
-        &mut differences,
-        ("Sound", "receipts"),
-        &expected,
-        &receipts,
-    );
+    let mut checks = crate::Checks {
+        id: "Sound",
+        failures: Vec::new(),
+    };
+    checks.compare("receipts", &expected, &receipts);
     for group in SoundGroup::IN_TURN_ORDER {
         let expected_group = after.get(&group).cloned().unwrap_or_default();
         let actual = &sender.state().senders[group].queue;
         let field = format!("{group:?} queue");
-        crate::compare(&mut differences, ("Sound", &field), &expected_group, actual);
+        checks.compare(&field, &expected_group, actual);
     }
-    differences
+    checks.failures
 }
