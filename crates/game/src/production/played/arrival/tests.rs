@@ -2,6 +2,7 @@ use super::{Begun, Readiness, State};
 use crate::production::played::passage::{Admitted, Passing, Timing};
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::tests::{clock, content, hud_frame, inputs, passing, rules, state};
+use crate::production::played::{Content, Fault, Frame, Outputs};
 use core::num::Wrapping;
 use render::light::{Level, ScreenLight};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
@@ -21,12 +22,14 @@ fn arrival_clock() -> super::super::frame::State {
 }
 
 fn preparing() -> crate::production::played::State {
-    let mut start = state(Vec::new());
-    start.arrival = State {
-        arrival: ArrivalState::new_game(DARK),
-        preparation: Begun::Not,
-    };
-    start
+    let start = state(Vec::new());
+    crate::production::played::State {
+        arrival: State {
+            arrival: ArrivalState::new_game(DARK),
+            preparation: Begun::Not,
+        },
+        ..start
+    }
 }
 
 fn with_readiness(start: Readiness) -> Passing {
@@ -38,86 +41,97 @@ fn with_readiness(start: Readiness) -> Passing {
     }
 }
 
-fn frame(
-    state: &mut crate::production::played::State,
-    owners: (
-        &mut RoomVideo,
-        &mut super::super::frame::State,
-        &mut Progress,
-    ),
-    (work_begun, work_done): (super::super::passage::WorkStart, rooms::doors::PassageWork),
-    start: Readiness,
-) {
-    let passing = Passing {
-        timing: Timing {
-            work_begun,
-            work_done,
-            publishes: if work_done == rooms::doors::PassageWork::Ready {
-                rooms::doors::PassagePublication::Publishes
-            } else {
-                rooms::doors::PassagePublication::Held
-            },
-            shaft_slide_latch: rooms::doors::PassagePublication::Held,
-        },
-        admitted: Admitted {
-            blocks: tilemap::Run::Runs,
-            start,
-            ..passing().admitted
-        },
-    };
-    let _ = state
-        .step(
-            owners,
-            crate::production::played::Frame {
-                inputs: &inputs(types::Buttons::default()),
-                passing: &passing,
-                hud: &hud_frame(),
-            },
-            (&content(), &rules()),
+struct ArrivalCut {
+    clock: super::super::frame::State,
+    progress: Progress,
+    room_video: RoomVideo,
+}
+
+impl ArrivalCut {
+    fn new() -> Self {
+        Self {
+            room_video: RoomVideo::default(),
+            progress: Progress::default(),
+            clock: arrival_clock(),
+        }
+    }
+
+    fn step(
+        &mut self,
+        state: &mut crate::production::played::State,
+        frame: Frame<'_>,
+        content: &Content,
+    ) -> Result<Outputs, Fault> {
+        state.step(
+            (&mut self.room_video, &mut self.clock, &mut self.progress),
+            frame,
+            (content, &rules()),
         )
-        .unwrap();
+    }
+
+    fn frame(
+        &mut self,
+        state: &mut crate::production::played::State,
+        work_begun: super::super::passage::WorkStart,
+        work_done: rooms::doors::PassageWork,
+    ) {
+        let passing = Passing {
+            timing: Timing {
+                work_begun,
+                work_done,
+                publishes: if work_done == rooms::doors::PassageWork::Ready {
+                    rooms::doors::PassagePublication::Publishes
+                } else {
+                    rooms::doors::PassagePublication::Held
+                },
+                shaft_slide_latch: rooms::doors::PassagePublication::Held,
+            },
+            admitted: Admitted {
+                blocks: tilemap::Run::Runs,
+                start: Readiness::NotYet,
+                ..passing().admitted
+            },
+        };
+        let _ = self
+            .step(
+                state,
+                Frame {
+                    inputs: &inputs(types::Buttons::default()),
+                    passing: &passing,
+                    hud: &hud_frame(),
+                },
+                &content(),
+            )
+            .unwrap();
+    }
 }
 
 #[test]
 fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finished_frames() {
     let mut dark = preparing();
-    let mut room_video = RoomVideo::default();
-    let mut progress = Progress::default();
-    let mut clock = arrival_clock();
+    let mut cut = ArrivalCut::new();
     let before = dark.clone();
-    let initial_random = clock.random;
-    frame(
+    let initial_random = cut.clock.random;
+    cut.frame(
         &mut dark,
-        (&mut room_video, &mut clock, &mut progress),
-        (
-            session::modes::WorkStart::Continues,
-            rooms::doors::PassageWork::Ready,
-        ),
-        Readiness::NotYet,
+        session::modes::WorkStart::Continues,
+        rooms::doors::PassageWork::Ready,
     );
-    assert_eq!(clock.random, initial_random);
-    frame(
+    assert_eq!(cut.clock.random, initial_random);
+    cut.frame(
         &mut dark,
-        (&mut room_video, &mut clock, &mut progress),
-        (
-            session::modes::WorkStart::Began,
-            rooms::doors::PassageWork::Pending,
-        ),
-        Readiness::NotYet,
+        session::modes::WorkStart::Began,
+        rooms::doors::PassageWork::Pending,
     );
-    let drawn = clock.random;
+    let drawn = cut.clock.random;
     assert_ne!(drawn, initial_random);
-    frame(
+    cut.frame(
         &mut dark,
-        (&mut room_video, &mut clock, &mut progress),
-        (
-            session::modes::WorkStart::Began,
-            rooms::doors::PassageWork::Ready,
-        ),
-        Readiness::NotYet,
+        session::modes::WorkStart::Began,
+        rooms::doors::PassageWork::Ready,
     );
-    assert_eq!(clock.random, drawn);
-    assert_eq!(clock.finished_frames, 2);
+    assert_eq!(cut.clock.random, drawn);
+    assert_eq!(cut.clock.finished_frames, 2);
     assert_eq!(dark.arrival.arrival, before.arrival.arrival);
     assert_eq!(dark.samus, before.samus);
     assert_eq!(dark.palette, before.palette);
@@ -227,21 +241,19 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
         render::SeenColours([render::Colour::new(0x0123).unwrap(); render::SEEN_COLOURS]);
     content.loader = plans.prepare();
     let mut arriving = preparing();
-    let mut room_video = RoomVideo::default();
-    let mut progress = Progress::default();
-    let mut clock = arrival_clock();
+    let mut cut = ArrivalCut::new();
     arriving.palette.target.0 = [render::Colour::new(0x7fff).unwrap(); render::PALETTE_SLOTS];
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
     let passing = with_readiness(Readiness::Ready);
-    let _ = arriving
+    let _ = cut
         .step(
-            (&mut room_video, &mut clock, &mut progress),
-            crate::production::played::Frame {
+            &mut arriving,
+            Frame {
                 inputs: &inputs(types::Buttons::default()),
                 passing: &passing,
                 hud: &hud_frame(),
             },
-            (&content, &rules()),
+            &content,
         )
         .unwrap();
     let her = arriving.samus.movement.position;
@@ -271,14 +283,10 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::FadingIn);
     assert_eq!(arriving.arrival.arrival.brightness, DARK);
     for _ in 0..29 {
-        frame(
+        cut.frame(
             &mut arriving,
-            (&mut room_video, &mut clock, &mut progress),
-            (
-                session::modes::WorkStart::Began,
-                rooms::doors::PassageWork::Ready,
-            ),
-            Readiness::NotYet,
+            session::modes::WorkStart::Began,
+            rooms::doors::PassageWork::Ready,
         );
     }
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::FadingIn);
@@ -286,14 +294,10 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
         arriving.arrival.arrival.brightness.level(),
         Level::new(14).unwrap()
     );
-    frame(
+    cut.frame(
         &mut arriving,
-        (&mut room_video, &mut clock, &mut progress),
-        (
-            session::modes::WorkStart::Began,
-            rooms::doors::PassageWork::Ready,
-        ),
-        Readiness::NotYet,
+        session::modes::WorkStart::Began,
+        rooms::doors::PassageWork::Ready,
     );
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::Playing);
     assert_eq!(arriving.arrival.arrival.brightness, ScreenLight::FULL);
@@ -304,20 +308,18 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     let mut content = content();
     content.movement = crate::production::MovementContent::unread();
     let mut arriving = preparing();
-    let mut room_video = RoomVideo::default();
-    let mut progress = Progress::default();
-    let mut clock = arrival_clock();
+    let mut cut = ArrivalCut::new();
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
     let mut passing = with_readiness(Readiness::Ready);
     let mut step = |state: &mut crate::production::played::State, crossing: &Passing| {
-        state.step(
-            (&mut room_video, &mut clock, &mut progress),
-            crate::production::played::Frame {
+        cut.step(
+            state,
+            Frame {
                 inputs: &inputs(types::Buttons::default()),
                 passing: crossing,
                 hud: &hud_frame(),
             },
-            (&content, &rules()),
+            &content,
         )
     };
     let _ = step(&mut arriving, &passing).unwrap();
