@@ -13,11 +13,15 @@ const SETS: u8 = 0xb4;
 
 #[test]
 fn every_registered_species_has_one_place_in_id_order() {
-    let ids: Vec<data::id::SpeciesId> = PLACES.iter().map(|&(id, _)| id).collect();
+    let ids: Vec<data::id::SpeciesId> = PLACES.iter().map(|entry| entry.id).collect();
     let registered: Vec<data::id::SpeciesId> = SPECIES.ids().collect();
     assert_eq!(ids, registered);
-    for (place, &(_, pointer)) in PLACES.iter().enumerate() {
-        assert!(PLACES[..place].iter().all(|&(_, other)| other != pointer));
+    for (place, entry) in PLACES.iter().enumerate() {
+        assert!(
+            PLACES[..place]
+                .iter()
+                .all(|other| other.pointer != entry.pointer)
+        );
     }
 }
 

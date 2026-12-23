@@ -19,17 +19,28 @@ use data::spritemap::Spritemap;
 use std::collections::btree_map::Entry;
 use std::num::Wrapping;
 
-const PLACES: [(SpeciesId, u16); 10] = [
-    (MORPH_BALL_EYE, 0xe6bf),
-    (ELEVATOR, 0xd73f),
-    (BLUE_BRINSTAR_FACE_BLOCK, 0xea7f),
-    (SUPER_SIDEHOPPER, 0xd9bf),
-    (CERES_DOOR, CERES_DOOR_PLACE),
-    (CERES_RIDLEY, CERES_RIDLEY_PLACE),
-    (SIDEHOPPER, 0xd93f),
-    (GEEGA, 0xf253),
-    (ZOOMER, 0xdcff),
-    (ROACH, 0xd87f),
+struct SpeciesPlace {
+    id: SpeciesId,
+    pointer: u16,
+}
+
+impl SpeciesPlace {
+    const fn new(id: SpeciesId, pointer: u16) -> Self {
+        Self { id, pointer }
+    }
+}
+
+const PLACES: [SpeciesPlace; 10] = [
+    SpeciesPlace::new(MORPH_BALL_EYE, 0xe6bf),
+    SpeciesPlace::new(ELEVATOR, 0xd73f),
+    SpeciesPlace::new(BLUE_BRINSTAR_FACE_BLOCK, 0xea7f),
+    SpeciesPlace::new(SUPER_SIDEHOPPER, 0xd9bf),
+    SpeciesPlace::new(CERES_DOOR, CERES_DOOR_PLACE),
+    SpeciesPlace::new(CERES_RIDLEY, CERES_RIDLEY_PLACE),
+    SpeciesPlace::new(SIDEHOPPER, 0xd93f),
+    SpeciesPlace::new(GEEGA, 0xf253),
+    SpeciesPlace::new(ZOOMER, 0xdcff),
+    SpeciesPlace::new(ROACH, 0xd87f),
 ];
 
 const CERES_DOOR_PLACE: u16 = 0xe23f;
@@ -91,7 +102,7 @@ pub(crate) fn drawing_depths(
 pub fn import(rom: Lorom<'_>) -> Result<Actors, Refused> {
     let species = PLACES
         .iter()
-        .map(|&(id, pointer)| {
+        .map(|&SpeciesPlace { id, pointer }| {
             let name = format!("species {} palette", id.0);
             let read = Reader::new(rom, &name);
             let header = RomAddress::new(SPECIES_BANK, pointer);
@@ -203,8 +214,8 @@ pub fn room_population(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<PopulationE
 fn species_id(key: SpeciesKey) -> Option<SpeciesId> {
     PLACES
         .iter()
-        .find(|(_, pointer)| SpeciesKey(*pointer) == key)
-        .map(|&(id, _)| id)
+        .find(|entry| SpeciesKey(entry.pointer) == key)
+        .map(|entry| entry.id)
 }
 
 fn vent_mount(parameter: u16) -> Result<VentMount, Refused> {
