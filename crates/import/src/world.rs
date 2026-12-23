@@ -430,24 +430,25 @@ fn version(
 }
 
 pub fn check_mounted_vents(world: &World, starts: &Starts) -> Result<(), Refused> {
-    let turns = |door: DoorwayId| matches!(world.doorway(door), Some(doorway) if doorway.rule == DoorRule::ToCeresElevatorShaft);
-    for room in world.rooms().filter(|room| holds_mounted_vents(room)) {
-        let refused = || room_refusal(room.id, "mounted vent entry", Why::Layout);
-        if world
-            .doorways()
-            .any(|doorway| doorway.room == room.id && !turns(doorway.id))
-        {
-            return Err(refused());
-        }
-        if key(room.id).is_none()
-            || !starts
-                .entering(room.id)
-                .all(|place| matches!(place.doorway, Some(door) if turns(door)))
-        {
-            return Err(refused());
-        }
+    let invalid = world
+        .rooms()
+        .filter(|room| holds_mounted_vents(room))
+        .find(|room| has_invalid_entry(world, starts, room.id));
+    match invalid {
+        Some(room) => Err(room_refusal(room.id, "mounted vent entry", Why::Layout)),
+        None => Ok(()),
     }
-    Ok(())
+}
+
+fn has_invalid_entry(world: &World, starts: &Starts, room: RoomId) -> bool {
+    let turns = |door: DoorwayId| matches!(world.doorway(door), Some(doorway) if doorway.rule == DoorRule::ToCeresElevatorShaft);
+    world
+        .doorways()
+        .any(|doorway| doorway.room == room && !turns(doorway.id))
+        || key(room).is_none()
+        || !starts
+            .entering(room)
+            .all(|place| matches!(place.doorway, Some(door) if turns(door)))
 }
 
 fn holds_mounted_vents(room: &Room) -> bool {
