@@ -169,12 +169,6 @@ pub fn import(rom: Lorom<'_>, ids: &[RoomId]) -> Result<World, Refused> {
     .map_err(|error| Refused::new(&format!("world {error:?}"), Why::Layout))
 }
 
-fn door_header(rom: Lorom<'_>, list: &room::DoorList, place: usize) -> Option<RomAddress> {
-    let at = list.at.advance(place.checked_mul(2)?)?;
-    let read = Reader::new(rom, "door header");
-    Some(RomAddress::new(DOOR_BANK, read.word(at).ok()?))
-}
-
 fn door_rule(read: Reader<'_>, at: RomAddress) -> Result<DoorRule, Refused> {
     let pointer = read.word(read.advance(at, 10)?)?;
     match pointer {
@@ -218,61 +212,90 @@ fn arrival(read: Reader<'_>, at: RomAddress) -> Result<Arrival, Refused> {
     })
 }
 
+struct NativeDoor {
+    from: RoomId,
+    list: RomAddress,
+    place: usize,
+}
+
+impl NativeDoor {
+    fn read(self, rom: Lorom<'_>, key: RoomKey) -> Result<Doorway, Refused> {
+        let Self { from, list, place } = self;
+        let missing_destination =
+            || room_refusal(from, &format!("door {place} destination"), Why::Unknown);
+        let destination = id(key).ok_or_else(missing_destination)?;
+        let missing_doorway = || room_refusal(from, &format!("door {place} doorway"), Why::Unknown);
+        let pointer_at = place
+            .checked_mul(2)
+            .and_then(|offset| list.advance(offset))
+            .ok_or_else(missing_doorway)?;
+        let pointer = Reader::new(rom, "door header")
+            .word(pointer_at)
+            .ok()
+            .ok_or_else(missing_doorway)?;
+        let at = RomAddress::new(DOOR_BANK, pointer);
+        let doorway = doorway(at).ok_or_else(missing_doorway)?;
+        let arrival = arrival(
+            Reader::new(rom, &format!("doorway {} arrival", doorway.0)),
+            at,
+        )?;
+        let rule = door_rule(Reader::new(rom, &format!("doorway {} rule", doorway.0)), at)?;
+        Ok(Doorway {
+            id: doorway,
+            room: destination,
+            arrival,
+            rule,
+        })
+    }
+}
+
+impl ImportedWorld {
+    fn door(
+        &mut self,
+        rom: Lorom<'_>,
+        native: NativeDoor,
+        door: room::Door,
+    ) -> Result<world::PlacedDoor, Refused> {
+        let exit = match door {
+            room::Door::ToRoom(key) => {
+                let doorway = native.read(rom, key)?;
+                let id = doorway.id;
+                let _ = self.doorways.insert(id, doorway);
+                Ok(world::Door::To(id))
+            }
+            room::Door::Nowhere => Ok(world::Door::Nowhere),
+            room::Door::HeaderInRam(_) => {
+                let NativeDoor { from, place, .. } = native;
+                Err(room_refusal(
+                    from,
+                    &format!("door {place} header"),
+                    Why::Layout,
+                ))
+            }
+        }?;
+        Ok(world::PlacedDoor {
+            exit,
+            footprint: Vec::new(),
+        })
+    }
+}
+
 fn from_decoded(
     rom: Lorom<'_>,
-    id: RoomId,
+    from: RoomId,
     decoded: room::Room,
     imported: &mut ImportedWorld,
 ) -> Result<Room, Refused> {
+    let list = decoded.doors.at;
     let mut doors = decoded
         .doors
         .doors
         .iter()
         .enumerate()
-        .map(|(place, &door)| {
-            let exit = match door {
-                room::Door::ToRoom(key) => {
-                    let missing_destination =
-                        || room_refusal(id, &format!("door {place} destination"), Why::Unknown);
-                    let destination = self::id(key).ok_or_else(missing_destination)?;
-                    let missing_doorway =
-                        || room_refusal(id, &format!("door {place} doorway"), Why::Unknown);
-                    let at = door_header(rom, &decoded.doors, place).ok_or_else(missing_doorway)?;
-                    let doorway = doorway(at).ok_or_else(missing_doorway)?;
-                    let arrival = arrival(
-                        Reader::new(rom, &format!("doorway {} arrival", doorway.0)),
-                        at,
-                    )?;
-                    let rule =
-                        door_rule(Reader::new(rom, &format!("doorway {} rule", doorway.0)), at)?;
-                    let _ = imported.doorways.insert(
-                        doorway,
-                        Doorway {
-                            id: doorway,
-                            room: destination,
-                            arrival,
-                            rule,
-                        },
-                    );
-                    world::Door::To(doorway)
-                }
-                room::Door::Nowhere => world::Door::Nowhere,
-                room::Door::HeaderInRam(_) => {
-                    return Err(room_refusal(
-                        id,
-                        &format!("door {place} header"),
-                        Why::Layout,
-                    ));
-                }
-            };
-            Ok(world::PlacedDoor {
-                exit,
-                footprint: Vec::new(),
-            })
-        })
+        .map(|(place, &door)| imported.door(rom, NativeDoor { from, list, place }, door))
         .collect::<Result<Vec<world::PlacedDoor>, Refused>>()?;
     let source = VersionSource {
-        room: id,
+        room: from,
         size: decoded.size,
     };
     let mut conditional = decoded
@@ -280,7 +303,7 @@ fn from_decoded(
         .into_iter()
         .map(|entry| {
             Ok(Conditional {
-                condition: condition(id, entry.condition)?,
+                condition: condition(from, entry.condition)?,
                 version: version(rom, source, entry.state, &mut imported.enemy_sheets)?,
             })
         })
@@ -294,10 +317,10 @@ fn from_decoded(
         .enumerate()
     {
         door_footprints(&mut version.level, &mut doors, width, place)
-            .ok_or_else(|| room_refusal(id, "door footprint", Why::Layout))?;
+            .ok_or_else(|| room_refusal(from, "door footprint", Why::Layout))?;
     }
     Ok(Room {
-        id,
+        id: from,
         place: MapPlace {
             area: decoded.area,
             x: decoded.map_position.x,
@@ -372,12 +395,30 @@ struct VersionSource {
     size: Screens,
 }
 
+impl VersionSource {
+    fn validate_shape(self, state: &RoomState) -> Result<(), Refused> {
+        let Self { room, size } = self;
+        if state.layers.layer1.len() == size.blocks() {
+            Ok(())
+        } else {
+            Err(room_refusal(room, "level size", Why::Layout))
+        }?;
+        let screens = usize::from(size.width).wrapping_mul(usize::from(size.height));
+        if state.scroll_areas.len() >= screens {
+            Ok(())
+        } else {
+            Err(room_refusal(room, "scroll size", Why::Layout))
+        }
+    }
+}
+
 fn version(
     image: Lorom<'_>,
-    VersionSource { room, size }: VersionSource,
+    source: VersionSource,
     state: RoomState,
     enemy_sheets: &mut EnemySheets,
 ) -> Result<Version, Refused> {
+    let room = source.room;
     let index = TilesetIndex(state.tileset);
     let tileset = TILESETS
         .iter()
@@ -388,12 +429,7 @@ fn version(
         Some(_) => Back::Level,
         None => Back::Background,
     };
-    if state.layers.layer1.len() != size.blocks() {
-        return Err(room_refusal(room, "level size", Why::Layout));
-    }
-    if state.scroll_areas.len() < usize::from(size.width).wrapping_mul(usize::from(size.height)) {
-        return Err(room_refusal(room, "scroll size", Why::Layout));
-    }
+    source.validate_shape(&state)?;
     let in_room = |error: Refused| error.in_record(&format!("room {}", room.0));
     let setup = match (state.setup_code.bank, state.setup_code.offset) {
         (ROOM_BANK, 0x91bc | 0x91d5) => Ok(RoomSetup::Nothing),
