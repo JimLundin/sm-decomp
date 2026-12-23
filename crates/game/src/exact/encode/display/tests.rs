@@ -1,5 +1,5 @@
 use super::*;
-use crate::state::video::{ForcedBlank, ObjectSelect};
+use crate::state::video::{ForcedBlank, Mode7, ObjectSelect};
 use render::light::Level;
 const BRIGHTNESS_BITS: u8 = 0x0F;
 const MOSAIC_LAYERS: u8 = 0x0F;
@@ -74,14 +74,17 @@ fn landing_loading_encodes_the_same_profile_for_both_register_sets() {
         objects: ObjectSelect(0xA0),
         mode: BgMode::AFFINE,
         mosaic: Mosaic(0x31),
+        mode7: Mode7 {
+            select: Mode7Select(0x80),
+            ..Mode7::default()
+        },
         ..Registers::default()
     };
-    live.mode7.select = Mode7Select(0x80);
     let mut next = Registers {
         settings: Setini(1),
+        main_screen: core::iter::once(Layer::Bg4).collect(),
         ..Registers::default()
     };
-    next.main_screen.insert(Layer::Bg4);
     let [live_before, next_before] = [live, next];
 
     let snapshot = write_landing(&mut live, &mut next, LandingView::Loading).unwrap();
