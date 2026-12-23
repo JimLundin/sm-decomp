@@ -44,14 +44,22 @@ fn a_constructed_sender_uses_the_authored_group_for_its_bank() {
         .iter()
         .find(|case| case.id.as_str() == "sender-offer/ordered-pair")
         .unwrap();
-    let mut alternate = case.clone();
-    let super::Start::ConstructedSenderOffer { control } = &mut alternate.start else {
+    let candidate = case.clone();
+    let super::Start::ConstructedSenderOffer { control } = candidate.start else {
         panic!()
     };
     let mut invalid = control.clone();
     invalid.cues.clear();
     assert!(!invalid.has_cues());
-    control.group = sound::SoundGroup::Action;
+    let alternate = super::Case {
+        start: super::Start::ConstructedSenderOffer {
+            control: super::SenderOfferControl {
+                group: sound::SoundGroup::Action,
+                ..control
+            },
+        },
+        ..candidate
+    };
     assert!(alternate.validate().is_ok());
     assert!(crate::replay::run(&alternate, &crate::replay::Sources::default()).passed());
 }
@@ -69,15 +77,18 @@ fn native_packets_remain_attached_to_cases_extracted_from_the_index() {
         ..toml::from_str(&toml::to_string(sender).unwrap()).unwrap()
     };
     assert!(standalone.native_packet.is_some() && standalone.validate().is_ok());
-    let mut constructed = index
+    let constructed = index
         .cases
         .iter()
         .find(|case| matches!(case.start, super::Start::ConstructedSenderOffer { .. }))
         .unwrap()
         .clone();
     assert!(constructed.native_packet.is_none());
-    constructed.native_packet = standalone.native_packet;
-    assert!(constructed.validate().is_err());
+    let with_packet = super::Case {
+        native_packet: standalone.native_packet,
+        ..constructed
+    };
+    assert!(with_packet.validate().is_err());
 
     let mut document: super::IndexDocument = toml::from_str(INDEX).unwrap();
     let packets = document.native_packet.as_mut().unwrap();
