@@ -77,12 +77,25 @@ fn the_pinned_cartridge_supplies_the_required_content() {
     let (content, _) = import::content(&player_rom()).unwrap();
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("base.sm-content");
-    let mut envelope: Envelope = canonical::from_bytes(&encode(&content).unwrap()).unwrap();
-    let mut installed = |trial: &data::assets::Content| {
-        envelope.payload = canonical::try_to_bytes(trial).unwrap().into_vec();
+    let Envelope {
+        magic,
+        rom,
+        schema,
+        importer,
+        payload,
+    } = canonical::from_bytes(&encode(&content).unwrap()).unwrap();
+    drop(payload);
+    let installed = |trial: &data::assets::Content| {
+        let candidate = Envelope {
+            magic,
+            rom,
+            schema,
+            importer,
+            payload: canonical::try_to_bytes(trial).unwrap().into_vec(),
+        };
         std::fs::write(
             &path,
-            canonical::try_to_bytes(&envelope).unwrap().as_slice(),
+            canonical::try_to_bytes(&candidate).unwrap().as_slice(),
         )
         .unwrap();
         Production::load(&path, None).err()
@@ -94,7 +107,7 @@ fn the_pinned_cartridge_supplies_the_required_content() {
         installed(&changed),
         Some(LoadFault::Base(Fault::Fingerprint))
     );
-    let mut reject = |missing: MissingArt, expected| {
+    let reject = |missing: MissingArt, expected| {
         let mut trial = content.clone();
         missing.remove(&mut trial);
         assert_eq!(encode(&trial), Err(Fault::Content(expected)));
