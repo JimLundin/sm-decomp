@@ -49,7 +49,7 @@ fn sample() -> FrameRecord {
     }
 }
 
-fn same(a: &FrameRecord, b: &FrameRecord) -> bool {
+fn is_equal(a: &FrameRecord, b: &FrameRecord) -> bool {
     (
         a.index,
         a.video_frame,
@@ -74,7 +74,7 @@ fn a_record_decodes_to_itself() {
     let record = sample();
     let mut bytes = Vec::new();
     encode(&record, &mut bytes).expect("sample record encodes");
-    assert!(same(&decode(&bytes).expect("record decodes"), &record));
+    assert!(is_equal(&decode(&bytes).expect("record decodes"), &record));
 }
 
 #[test]
