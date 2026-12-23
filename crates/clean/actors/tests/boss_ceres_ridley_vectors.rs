@@ -684,9 +684,12 @@ fn door_variant(kind: DoorKind, facing: Side) -> DoorVariant {
 fn door(row: &DoorRow, before: &PhaseRow) -> CeresDoor {
     door_vectors::restored(
         &door_fixture::reference(),
-        door_variant(row.kind, row.facing),
-        position(row.position),
-        (phase(before.phase, before.step), wait(before.wait)),
+        door_vectors::DoorRestore {
+            variant: door_variant(row.kind, row.facing),
+            position: position(row.position),
+            phase: phase(before.phase, before.step),
+            hold: wait(before.wait),
+        },
     )
 }
 
@@ -2959,9 +2962,7 @@ impl FightPictureVector {
         };
         let door = door_vectors::restored(
             program,
-            DoorVariant::RidleyDoor,
-            point([0, 0]),
-            (phase, Frames::ONE),
+            door_vectors::DoorRestore::one_frame(DoorVariant::RidleyDoor, point([0, 0]), phase),
         );
         let order = ridley.picture_order();
         let actual = PictureOrderRow {

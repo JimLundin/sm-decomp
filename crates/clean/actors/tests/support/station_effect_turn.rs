@@ -83,12 +83,12 @@ impl DoorRow {
     fn restored(&self, program: &DoorProgram) -> CeresDoor {
         door_vectors::restored(
             program,
-            door_variant(self.kind, self.facing),
-            point(self.position),
-            (
-                phase(self.before.phase, self.before.step),
-                wait(self.before.wait),
-            ),
+            door_vectors::DoorRestore {
+                variant: door_variant(self.kind, self.facing),
+                position: point(self.position),
+                phase: phase(self.before.phase, self.before.step),
+                hold: wait(self.before.wait),
+            },
         )
     }
 }

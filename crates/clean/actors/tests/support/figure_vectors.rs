@@ -377,9 +377,11 @@ impl DoorVector {
         let program = &crate::door_fixture::reference();
         let door = crate::door_vectors::restored(
             program,
-            DoorVariant::DoorRight,
-            crate::point(self.at),
-            (Phase::Closed, Frames::ONE),
+            crate::door_vectors::DoorRestore::one_frame(
+                DoorVariant::DoorRight,
+                crate::point(self.at),
+                Phase::Closed,
+            ),
         );
         let reference = Rules::default();
         let mut adjusted = reference;
