@@ -78,14 +78,24 @@ impl ProtectionFrames {
     }
 }
 
+struct WarningChange {
+    warning: Warning,
+    sound: Option<EffectOffer>,
+}
+
 impl Warning {
-    const fn judged(self, whole: WholeEnergy, rules: HealthRules) -> (Self, Option<EffectOffer>) {
-        let low = whole.get() <= rules.warning_threshold.get();
-        match (self, low) {
-            (Self::Off, true) => (Self::On, Some(EffectOffer::usual(CueId::LowEnergyWarning))),
-            (Self::On, false) => (Self::Off, Some(EffectOffer::usual(CueId::ContactSilence))),
-            (Self::Off, false) | (Self::On, true) => (self, None),
-        }
+    const fn judged(self, whole: WholeEnergy, threshold: WholeEnergy) -> WarningChange {
+        let warning = if whole.get() <= threshold.get() {
+            Self::On
+        } else {
+            Self::Off
+        };
+        let sound = match (self, warning) {
+            (Self::Off, Self::On) => Some(EffectOffer::usual(CueId::LowEnergyWarning)),
+            (Self::On, Self::Off) => Some(EffectOffer::usual(CueId::ContactSilence)),
+            (Self::Off, Self::Off) | (Self::On, Self::On) => None,
+        };
+        WarningChange { warning, sound }
     }
 }
 
@@ -115,6 +125,11 @@ impl HealthRules {
     };
 }
 
+struct HitResult {
+    energy: EnergyAmount,
+    protection: ProtectionFrames,
+}
+
 impl State {
     #[must_use]
     pub const fn start_of_play(energy: WholeEnergy) -> Self {
@@ -131,9 +146,14 @@ impl State {
 
     #[must_use]
     pub const fn play_frame(self, impact: Impact, rules: &HealthRules) -> PlayedFrame {
-        let (energy, protection_drawn) = self.hit(impact);
+        let HitResult {
+            energy,
+            protection: protection_drawn,
+        } = self.hit(impact);
         let remaining = energy.reduced_by(self.pending_loss);
-        let (warning, warning_sound) = self.warning.judged(remaining.whole, *rules);
+        let WarningChange { warning, sound } = self
+            .warning
+            .judged(remaining.whole, rules.warning_threshold);
         PlayedFrame {
             state: Self {
                 energy: remaining,
@@ -141,14 +161,14 @@ impl State {
                 warning,
                 protection: protection_drawn.spent_one(),
             },
-            warning_sound,
+            warning_sound: sound,
             protection_drawn,
         }
     }
 
     #[must_use]
     pub const fn energy_after_hit(self, impact: Impact) -> WholeEnergy {
-        self.hit(impact).0.whole
+        self.hit(impact).energy.whole
     }
 
     #[must_use]
@@ -167,12 +187,16 @@ impl State {
         Self { protection, ..self }
     }
 
-    const fn hit(self, impact: Impact) -> (EnergyAmount, ProtectionFrames) {
+    const fn hit(self, impact: Impact) -> HitResult {
         match impact {
-            Impact::EligibleHit { worth } if !self.protection.is_positive() => {
-                (self.energy.less_whole(worth), ProtectionFrames::HIT_GRANT)
-            }
-            Impact::EligibleHit { .. } | Impact::Absent => (self.energy, self.protection),
+            Impact::EligibleHit { worth } if !self.protection.is_positive() => HitResult {
+                energy: self.energy.less_whole(worth),
+                protection: ProtectionFrames::HIT_GRANT,
+            },
+            Impact::EligibleHit { .. } | Impact::Absent => HitResult {
+                energy: self.energy,
+                protection: self.protection,
+            },
         }
     }
 }

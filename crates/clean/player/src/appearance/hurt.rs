@@ -25,7 +25,21 @@ const HURT_SOUND_COUNT: u8 = 2;
 
 const SPIN_AGAIN_COUNT: u8 = 40;
 
-pub(crate) type Pulse = (HurtCount, Option<RowColours>, Option<EffectOffer>);
+pub(crate) struct Pulse {
+    pub(crate) count: HurtCount,
+    pub(crate) row: Option<RowColours>,
+    pub(crate) sound: Option<EffectOffer>,
+}
+
+impl Pulse {
+    pub(crate) const fn held(count: HurtCount) -> Self {
+        Self {
+            count,
+            row: None,
+            sound: None,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pulsed;
@@ -48,7 +62,7 @@ pub(crate) fn pulse(
     colours: &PulseColours,
 ) -> Result<Pulse, Unrecognized> {
     if !count.pulsing() {
-        return Ok((count, None, None));
+        return Ok(Pulse::held(count));
     }
     let cinematic = inputs.activities.contains(Activity::Cinematic);
     let row = match tint(count) {
@@ -67,7 +81,11 @@ pub(crate) fn pulse(
     } else {
         spin_again(next, observed.grapple, inputs)?
     };
-    Ok((next, row, sound))
+    Ok(Pulse {
+        count: next,
+        row,
+        sound,
+    })
 }
 
 #[must_use]

@@ -172,9 +172,8 @@ pub fn update(
     };
     let (colours, dry_colours) =
         ordinary_dry_colours(initialized.colours, frame.palette, inputs, hurt_count);
-    let ((remaining_hurt, her_colours, hurt_sound), hurt_colours) =
-        palette_pulse(hurt_count, frame.palette, inputs, content);
-    sounds.palette = hurt_sound;
+    let (pulsed, hurt_colours) = palette_pulse(hurt_count, frame.palette, inputs, content);
+    sounds.palette = pulsed.sound;
     let passage_entry = if parts.contains(FramePart::PassageEntry) {
         at_the_door(inputs.figure_after, inputs.shoot_held, inputs.charge)
     } else {
@@ -182,9 +181,9 @@ pub fn update(
     };
     let (next_hurt, drawn_energy) = if parts.contains(FramePart::Drawing) {
         sounds.drawing = spin_end(initialized.kept_action, inputs.figure_after.pose.action);
-        drawn(remaining_hurt, initialized.drawn_energy, inputs.energy)
+        drawn(pulsed.count, initialized.drawn_energy, inputs.energy)
     } else {
-        (remaining_hurt, initialized.drawn_energy)
+        (pulsed.count, initialized.drawn_energy)
     };
     let after = Appearance {
         animation,
@@ -197,7 +196,7 @@ pub fn update(
     let outputs = FrameOutputs {
         contact,
         dry_colours,
-        her_colours,
+        her_colours: pulsed.row,
         hurt_colours,
         sounds,
         passage_entry,
@@ -211,7 +210,7 @@ fn palette_pulse(
     inputs: &Inputs,
     content: &impl AppearanceContent,
 ) -> (Pulse, Option<PulseOutcome>) {
-    let held = (count, None, None);
+    let held = Pulse::held(count);
     let PaletteOpportunity::Observed(observed) = opportunity else {
         return (held, None);
     };
