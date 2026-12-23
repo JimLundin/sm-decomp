@@ -362,6 +362,10 @@ impl Axis {
     }
 }
 impl Radius {
+    pub(crate) fn pixels(self) -> types::Px {
+        core::num::Wrapping(u16::from(self.0))
+    }
+
     fn near_edge(self, centre: u16) -> u16 {
         centre.wrapping_sub(u16::from(self.0))
     }
@@ -383,11 +387,17 @@ pub fn edge_geometry(
 ) -> EdgeGeometry {
     EdgeGeometry::from_motion(centre, radius, speed, axis)
 }
+impl RoomScreens {
+    fn along(self, axis: Axis) -> u16 {
+        axis.component(self.0)
+    }
+}
+
 impl ShotBody {
     fn contact(&self, slot: ShotSlot, axis: Axis, room: RoomScreens) -> Option<Contact> {
         let centre = self.centre();
         let edge = edge_geometry(centre, self.radius, axis.component(self.speed), axis);
-        if edge.requested(axis.component(room.0)) {
+        if edge.requested(room.along(axis)) {
             Some(Contact {
                 slot,
                 heading: self.heading,
@@ -765,7 +775,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
             .extend(body.missile_exhaust(slot, &mut state.exhaust, missile));
         missile_travel(body, self.input.inheritance);
         let centre = body.centre();
-        if !within_room_screens(centre.x, self.input.room.0.x) {
+        if !within_room_screens(centre.x, self.input.room.along(Axis::Horizontal)) {
             return Ok(());
         }
         let response =

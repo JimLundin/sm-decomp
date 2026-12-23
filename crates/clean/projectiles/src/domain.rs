@@ -389,13 +389,16 @@ impl ShotState {
             Self::Impact { .. } => collision::ContactShot::Impact,
             Self::Flying { body, consumed } => collision::ContactShot::Power {
                 figure: types::Hitbox {
-                    centre: Pair {
-                        x: num::Wrapping(body.position.x.integer()),
-                        y: num::Wrapping(body.position.y.integer()),
+                    centre: {
+                        let Pair { x, y } = body.centre();
+                        Pair {
+                            x: num::Wrapping(x),
+                            y: num::Wrapping(y),
+                        }
                     },
                     radius: Pair {
-                        x: num::Wrapping(u16::from(body.radius.x.0)),
-                        y: num::Wrapping(u16::from(body.radius.y.0)),
+                        x: body.radius.x.pixels(),
+                        y: body.radius.y.pixels(),
                     },
                 },
                 consumed: *consumed,
