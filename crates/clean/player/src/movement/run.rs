@@ -43,7 +43,7 @@ enum SpeedGain {
     Capped,
 }
 
-pub(crate) fn running_with_run_held(gait: Gait, pad: Buttons) -> bool {
+pub(crate) fn can_build_dash(gait: Gait, pad: Buttons) -> bool {
     gait == Gait::Running && pad.any(RUN)
 }
 
@@ -133,7 +133,7 @@ impl Run {
         rules: &MovementRules,
     ) -> RunButtonDash {
         match moves {
-            Moves::Build(run) if running_with_run_held(run.gait, frame.pad) => {
+            Moves::Build(run) if can_build_dash(run.gait, frame.pad) => {
                 self.dashing = Dashing::On;
                 self.grow_dash(rules.dash_cap.of(frame.items.switched_on()), rules);
                 return RunButtonDash::Gained;
