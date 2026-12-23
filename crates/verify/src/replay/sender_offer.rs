@@ -326,11 +326,16 @@ struct NativeCut {
     scope: ReplayCut,
 }
 
+struct OfferBracket {
+    offer: NativeOffer,
+    fifo: Fifo,
+}
+
 fn native_records(
     path: &Path,
     packet: &SenderPacket,
     selected: NativeCut,
-) -> Result<(NativeOffer, Fifo), Outcome> {
+) -> Result<OfferBracket, Outcome> {
     let NativeCut {
         source_id,
         cut,
@@ -376,6 +381,7 @@ fn native_records(
         .zip(fifos)
         .nth(source_id)
         .filter(|(offer, _)| offer.cut == cut)
+        .map(|(offer, fifo)| OfferBracket { offer, fifo })
         .ok_or_else(|| data_failure(Some(cut), "sender offer source identity"))
 }
 
@@ -385,7 +391,7 @@ fn native(
     source_id: usize,
     cut: u64,
 ) -> Result<Window, Outcome> {
-    let (offer, fifo) = native_records(
+    let OfferBracket { offer, fifo } = native_records(
         path,
         packet,
         NativeCut {
@@ -471,7 +477,7 @@ pub(crate) fn contact_fifo(
     source_id: usize,
     cut: u64,
 ) -> Result<ContactFifo, Outcome> {
-    let (offer, fifo) = native_records(
+    let OfferBracket { offer, fifo } = native_records(
         path,
         packet,
         NativeCut {
@@ -608,7 +614,7 @@ impl ObservedOffer {
             allowance: issued.allowance,
             permission: issued.permission,
         };
-        (issued.queue, issued.occasion, observed) == (group, EffectOccasion::Usual, self)
+        issued.queue == group && issued.occasion == EffectOccasion::Usual && observed == self
     }
 }
 
