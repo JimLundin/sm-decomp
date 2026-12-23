@@ -471,7 +471,7 @@ pub(crate) fn run(
         cell: Pair { x: 11, y: 6 },
         glyph: look(0),
     }];
-    let subtitle: Vec<_> = [(12, 20), (12, 21), (11, 22), (11, 23)]
+    let subtitle: Vec<PositionedGlyph> = [(12, 20), (12, 21), (11, 22), (11, 23)]
         .into_iter()
         .flat_map(|(width, y)| {
             (10..10u16.saturating_add(width)).map(move |x| PositionedGlyph {

@@ -317,7 +317,7 @@ impl OverlayProgramVector {
             );
             row.check_figure(overlay.figure(&program));
             row.check_turn(turn, draws);
-            let doors: Vec<_> = current.doors().map(|door| door.variant).collect();
+            let doors: Vec<DoorVariant> = current.doors().map(|door| door.variant).collect();
             assert_eq!(
                 doors,
                 row.door
@@ -520,7 +520,7 @@ fn turn(
         &Rules::default(),
     )
     .unwrap();
-    let drawn: Vec<_> = frame
+    let drawn: Vec<u16> = frame
         .station
         .turns
         .iter()

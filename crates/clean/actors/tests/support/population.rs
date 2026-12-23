@@ -356,7 +356,7 @@ impl PopulationVector {
                     .actors
                     .occupied()
                     .map(|(_, actor)| placed_row(actor, &placement, &self.id))
-                    .collect::<Vec<_>>(),
+                    .collect::<Vec<PlacedRow>>(),
                 placement.station.stage,
                 reply.draws,
                 actor_names(&placement.actors),
@@ -391,7 +391,8 @@ impl PopulationVector {
         }
         differ("held", format!("{:?}", after.held), format!("{held:?}"));
         if let Some(rows) = &after.reply {
-            let expected: Vec<_> = rows.iter().map(|row| expected_run(row, &sets)).collect();
+            let expected: Vec<ColourRun> =
+                rows.iter().map(|row| expected_run(row, &sets)).collect();
             differ("reply", format!("{expected:?}"), format!("{colours:?}"));
         }
         failures

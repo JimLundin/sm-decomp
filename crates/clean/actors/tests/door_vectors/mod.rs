@@ -466,7 +466,7 @@ impl BorrowedArt {
     }
 
     fn check(&self, door: CeresDoor, program: &DoorProgram) {
-        let names: Vec<_> = self
+        let names: Vec<&str> = self
             .door
             .iter()
             .chain(&self.ajar)

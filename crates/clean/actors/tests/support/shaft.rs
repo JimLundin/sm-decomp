@@ -376,7 +376,7 @@ impl RotationRow {
 
 impl RotationVector {
     pub(crate) fn check(&self) {
-        let samples: Vec<_> = self
+        let samples: Vec<TiltSample> = self
             .track
             .iter()
             .map(|row| TiltSample {

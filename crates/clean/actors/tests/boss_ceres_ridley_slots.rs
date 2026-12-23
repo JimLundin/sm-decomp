@@ -291,7 +291,10 @@ fn the_family_refuses_an_unadmitted_population() {
 #[test]
 fn the_family_admits_a_full_dense_population() {
     let admitted = [
-        ("headless", doors(STATION_SLOTS).collect::<Vec<_>>()),
+        (
+            "headless",
+            doors(STATION_SLOTS).collect::<Vec<ActorFamily>>(),
+        ),
         (
             "headed",
             std::iter::once(OVERLAY_ENTRY)

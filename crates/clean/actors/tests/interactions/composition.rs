@@ -153,7 +153,7 @@ impl Vector {
                 ShaftPicture::Hold => &[][..],
                 ShaftPicture::Prepare(rows) => rows.as_slice(),
             };
-            let order: Vec<_> = rows
+            let order: Vec<&str> = rows
                 .iter()
                 .map(|row| match row {
                     ShaftContribution::Sprite { draw, .. }

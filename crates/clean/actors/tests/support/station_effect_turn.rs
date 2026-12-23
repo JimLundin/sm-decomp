@@ -116,7 +116,7 @@ impl StationEffectVector {
             .chain(&turn.sound_offers.picture)
             .chain(&turn.sound_offers.late_room)
             .copied()
-            .collect::<Vec<_>>();
+            .collect::<Vec<EffectOffer>>();
         self.after
             .check((&turn, &owner_offers), (content, doors), &mut differences);
         differences.extend(check_offers(
@@ -246,7 +246,7 @@ impl After {
         (content, doors): (&RidleyContent, &DoorProgram),
         differences: &mut Vec<String>,
     ) {
-        let offers: Vec<_> = self
+        let offers: Vec<EffectOffer> = self
             .offers
             .iter()
             .map(|&(cue, occasion)| EffectOffer::new(cue, occasion))

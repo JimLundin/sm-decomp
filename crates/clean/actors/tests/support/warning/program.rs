@@ -149,7 +149,7 @@ impl ProgramVector {
             "{} admitted English program",
             self.id
         );
-        let subtitle_cells: Vec<_> = self
+        let subtitle_cells: Vec<PositionedGlyph> = self
             .subtitle_list
             .iter()
             .map(|row| named_glyph(row, &mut names))
@@ -283,21 +283,21 @@ impl ProgramVector {
 
     fn check_offers(&self, effects: &[WarningEffectsRow]) {
         let cuts = || effects.iter().enumerate();
-        let glyphs: Vec<_> = cuts()
+        let glyphs: Vec<GlyphOnCut> = cuts()
             .filter_map(|(cut, at_cut)| {
                 let GlyphRow(x, y, name) = at_cut.glyph.as_ref()?;
                 Some(GlyphOnCut(cut, *x, *y, name.clone()))
             })
             .collect();
-        let strokes: Vec<_> = cuts()
+        let strokes: Vec<usize> = cuts()
             .filter(|(_, at_cut)| at_cut.stroke.is_some())
             .map(|(cut, _)| cut)
             .collect();
-        let subtitles: Vec<_> = cuts()
+        let subtitles: Vec<usize> = cuts()
             .filter(|(_, at_cut)| at_cut.subtitle.is_some())
             .map(|(cut, _)| cut)
             .collect();
-        let starts: Vec<_> = cuts()
+        let starts: Vec<usize> = cuts()
             .filter(|(_, at_cut)| at_cut.countdown.is_some())
             .map(|(cut, _)| cut)
             .collect();

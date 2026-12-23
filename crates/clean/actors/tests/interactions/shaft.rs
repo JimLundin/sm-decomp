@@ -320,7 +320,7 @@ impl Vector {
 
     fn vent_requests(&self) -> (ActorClock, Vec<(ShaftPictureOrder, Picture)>) {
         let incoming = self.actor.map(ActorClock::from).unwrap_or_default();
-        let mut vents: Vec<_> = self.vents.iter().collect();
+        let mut vents: Vec<&VentRow> = self.vents.iter().collect();
         vents.sort_by_key(|vent| vent.position);
         let mut content = crate::vent_fixture::vent_content();
         let mut roster = vec![StationActor::Head(Box::new(HeadActor::Overlay(

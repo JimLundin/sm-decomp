@@ -614,7 +614,7 @@ impl PartDrawVector {
                 result.writes.iter().map(drawn_point).collect::<Vec<_>>(),
                 self.points
             );
-            let destinations: Vec<_> = result
+            let destinations: Vec<Destination> = result
                 .writes
                 .iter()
                 .map(|piece| Destination::from(piece.placement))

@@ -84,7 +84,7 @@ fn sprite_figure(rows: &[PieceRow], names: &[&str]) -> SpriteFigure {
 }
 
 pub(crate) fn signed_figure(rows: &[(i16, i8, String)], names: &[&str]) -> SpriteFigure {
-    let look_index: Vec<_> = rows
+    let look_index: Vec<PieceRow> = rows
         .iter()
         .map(|(x, y, name)| PieceRow::Plain(x.rem_euclid(512).cast_unsigned(), *y, name.clone()))
         .collect();
@@ -462,7 +462,10 @@ impl PictureVector {
         if let Some(flyby) = run.flyby_colours(PALETTE_OWNERS) {
             actual.push((RidleyColours::FlybyBody, flyby));
         }
-        let mut actual_sets = actual.iter().map(|(set, _)| *set).collect::<Vec<_>>();
+        let mut actual_sets = actual
+            .iter()
+            .map(|(set, _)| *set)
+            .collect::<Vec<RidleyColours>>();
         actual_sets.dedup();
         assert_eq!(actual_sets, shown);
         let expected: Vec<(RidleyColours, ColourRun)> = self
@@ -496,7 +499,7 @@ impl PictureVector {
                 self.id
             );
         }
-        let mut names: Vec<_> = self
+        let mut names: Vec<&str> = self
             .figures
             .values()
             .flatten()
