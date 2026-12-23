@@ -194,7 +194,7 @@ struct Vector {
 }
 
 #[derive(Deserialize, Default)]
-#[serde(deny_unknown_fields, default)]
+#[serde(deny_unknown_fields)]
 struct RulesTable {
     breathing_threshold: Option<u16>,
     restart_frames: Option<u8>,

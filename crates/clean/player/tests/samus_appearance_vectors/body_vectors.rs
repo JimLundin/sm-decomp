@@ -118,8 +118,8 @@ impl Art {
 
 #[derive(Default)]
 pub(crate) struct ArtContent {
-    pub(super) frames: Vec<(BodyLook, MountedFrame)>,
-    pub(super) half_heights: Vec<(Figure, u16)>,
+    pub(crate) frames: Vec<(BodyLook, MountedFrame)>,
+    pub(crate) half_heights: Vec<(Figure, u16)>,
 }
 
 fn body_only(picture: StepPicture) -> MountedFrame {
@@ -165,7 +165,7 @@ pub(crate) struct BodyPictureVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     look: Look,
     centre: [u16; 2],
     camera: [u16; 2],
@@ -247,7 +247,7 @@ pub(crate) struct PushVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     start: PushFrames,
     hit: Option<PushFrames>,
     at_draw: PushFrames,
@@ -274,7 +274,7 @@ pub(crate) struct PassageVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     protection: ProtectionFrames,
     push: PushFrames,
     parity: Parity,

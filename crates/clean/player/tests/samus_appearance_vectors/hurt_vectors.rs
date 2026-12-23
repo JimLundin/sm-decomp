@@ -34,7 +34,7 @@ pub(crate) struct HurtVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     parts: Vec<HurtPart>,
     before: Before,
     energy_fell: super::EnergyChange,
@@ -107,7 +107,7 @@ pub(crate) struct DrawnEnergyVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     parts: Vec<HurtPart>,
     before: Drawn,
     energy: u16,
@@ -296,7 +296,7 @@ fn hurt_count(frames: u8) -> HurtCount {
 
 fn check_sounds(vector: &HurtVector, outputs: &FrameOutputs) {
     let id = &vector.id;
-    let expected: Vec<_> = vector
+    let expected: Vec<EffectOffer> = vector
         .after
         .sounds
         .iter()
@@ -327,7 +327,7 @@ fn check_sounds(vector: &HurtVector, outputs: &FrameOutputs) {
         )])
         .unwrap();
         let mut sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
-        let actual: Vec<_> = outputs
+        let actual: Vec<u8> = outputs
             .offers()
             .map(|offer| sender.offer(offer).unwrap().allowance.cues())
             .collect();

@@ -73,7 +73,7 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
     check_staged(
         &bank,
         before,
-        &outputs.offers().collect::<Vec<_>>(),
+        &outputs.offers().collect::<Vec<EffectOffer>>(),
         (&expected_after, &reports),
     );
 }
@@ -125,7 +125,7 @@ fn effect_bank(boost_queue: SoundGroup) -> EffectBank {
 }
 
 fn queue(cues: impl IntoIterator<Item = CueId>) -> CueQueue {
-    CueQueue::try_from(cues.into_iter().collect::<VecDeque<_>>()).unwrap()
+    CueQueue::try_from(cues.into_iter().collect::<VecDeque<CueId>>()).unwrap()
 }
 
 fn running_clip(steps: NonEmpty<program::Step<AppearanceProgram>>, contacts: Vec<u8>) -> ClipTable {
@@ -289,7 +289,7 @@ fn check_staged(
         reservations: BTreeSet::new(),
     };
     let mut audio = AudioPlayback::restore(&content, admission, state, None).unwrap();
-    let work: Vec<_> = offers.iter().copied().map(EffectWork::Offer).collect();
+    let work: Vec<EffectWork> = offers.iter().copied().map(EffectWork::Offer).collect();
     let frame = audio
         .play(
             &work,

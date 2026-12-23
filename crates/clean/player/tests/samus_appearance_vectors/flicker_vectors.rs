@@ -17,7 +17,7 @@ pub(crate) struct FlickerVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     protection_while_drawn: ProtectionFrames,
     push_time: PushFrames,
     timed_special_colour: TimedSpecialColour,

@@ -2237,7 +2237,7 @@ fn show_touch(touch: Touch) -> String {
 }
 
 fn listed<T>(items: &[T], show: impl Fn(&T) -> String) -> String {
-    items.iter().map(show).collect::<Vec<_>>().join("; ")
+    items.iter().map(show).collect::<Vec<String>>().join("; ")
 }
 
 fn show(f: Fixed) -> String {
@@ -2452,7 +2452,7 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
         Compared::new(
             "reached",
             after.reached.as_ref().map(|r| listed(r, touch)),
-            listed(&outcome.reached_touches().collect::<Vec<_>>(), |t| {
+            listed(&outcome.reached_touches().collect::<Vec<Touch>>(), |t| {
                 show_touch(*t)
             }),
         ),
@@ -2770,7 +2770,7 @@ fn every_rules_key_is_applied() {
     let all = RULES_KEYS
         .iter()
         .map(|(key, value, _)| format!("{key} = {value}"))
-        .collect::<Vec<_>>()
+        .collect::<Vec<String>>()
         .join("\n");
     assert_eq!(read(&all), game, "the game's values");
     for (key, _, other) in RULES_KEYS {
@@ -4837,8 +4837,8 @@ mod spin_end_offers {
 
     fn assert_admission(offers: &[EffectOffer], waiting: u8, expected: &[Admission]) {
         let bank = EffectBank::new(SPIN_ROWS).unwrap();
-        let initial =
-            std::iter::repeat_n(CueId::PlainSpin, usize::from(waiting)).collect::<VecDeque<_>>();
+        let initial = std::iter::repeat_n(CueId::PlainSpin, usize::from(waiting))
+            .collect::<VecDeque<CueId>>();
         let mut seed = SenderCheckpoint::new(OfferCurrent::ENABLED);
         seed.senders[SoundGroup::Action].queue = CueQueue::try_from(initial).unwrap();
         let mut sender = EffectSender::restore(&bank, seed.clone()).unwrap();
@@ -4875,7 +4875,7 @@ mod spin_end_offers {
                 .iter()
                 .copied()
                 .chain(joined)
-                .collect::<VecDeque<_>>();
+                .collect::<VecDeque<CueId>>();
             assert_eq!(sender.queue.cues(), &expected_queue);
         }
     }
@@ -4928,7 +4928,7 @@ mod spin_end_offers {
             &AppearanceRules::VANILLA,
         )
         .unwrap();
-        outputs.offers().collect::<Vec<_>>()
+        outputs.offers().collect::<Vec<EffectOffer>>()
     }
 
     struct DrawingContent {

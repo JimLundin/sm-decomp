@@ -39,7 +39,7 @@ pub(crate) struct ArrivalVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     moves: Option<Moves>,
     half_heights: Vec<(Figure, u16)>,
     arrival: Arrival,
@@ -113,7 +113,7 @@ pub(crate) struct AtmosphereVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     touchdown: player::appearance::TouchdownGraphics,
     air: AirName,
     figure: Figure,

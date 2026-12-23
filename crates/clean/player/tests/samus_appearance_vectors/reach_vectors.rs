@@ -36,7 +36,7 @@ pub(crate) struct RecoilVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     figure: player::appearance::Figure,
     figure_after: player::appearance::Figure,
     before: RecoilState,
@@ -137,7 +137,7 @@ pub(crate) struct ReachVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     figure: player::appearance::Figure,
     before: Playing,
     reach: Option<Reach>,
@@ -199,7 +199,7 @@ pub(crate) struct PlacementVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     placement: Placement,
     placed: Option<player::appearance::Figure>,
     figure: player::appearance::Figure,
@@ -282,7 +282,7 @@ pub(crate) struct DashVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     dashing_after_moves: player::appearance::DashDuringMoves,
     began: player::appearance::DashStart,
     lost: player::appearance::DashEnd,

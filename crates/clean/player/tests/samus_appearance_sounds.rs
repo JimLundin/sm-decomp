@@ -24,7 +24,7 @@ fn every_subset_of_player_sounds_is_emitted_in_order() {
             palette: take(3),
             drawing: take(4),
         };
-        let expected: Vec<_> = offers
+        let expected: Vec<EffectOffer> = offers
             .into_iter()
             .enumerate()
             .filter(|&(index, _)| selected(index))

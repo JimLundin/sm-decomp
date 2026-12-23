@@ -19,7 +19,7 @@ pub(crate) struct ElevatorVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     #[serde(flatten)]
     case: Case,
 }

@@ -68,7 +68,7 @@ struct Cut {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ProgramLookVector {
+pub(crate) struct ProgramLookVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -89,7 +89,7 @@ impl<'a> Labels<'a> {
     fn from_art(art: impl Iterator<Item = &'a Art>) -> Self {
         let distinct = art
             .flat_map(|drawing| [drawing.body.as_str(), drawing.tiles.as_str()])
-            .collect::<BTreeSet<_>>();
+            .collect::<BTreeSet<&str>>();
         Self(distinct.into_iter().collect())
     }
 

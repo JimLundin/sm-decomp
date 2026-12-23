@@ -19,7 +19,7 @@ pub(crate) struct CannonHistory {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     initial_delay: u8,
     #[serde(default)]
     preserve_other_appearance: Preservation,

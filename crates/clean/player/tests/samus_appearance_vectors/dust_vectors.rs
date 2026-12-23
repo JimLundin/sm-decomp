@@ -17,7 +17,7 @@ pub(crate) struct DustVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
-    pub(super) _entries: Vec<String>,
+    pub(crate) _entries: Vec<String>,
     before: Puff,
     inputs: DrawInputs,
     after: Puff,

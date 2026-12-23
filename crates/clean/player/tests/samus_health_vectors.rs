@@ -252,7 +252,7 @@ fn verify(vector: &Vector, start: State) -> Result<State, Box<dyn std::error::Er
 #[test]
 fn samus_health_vectors() -> TestResult {
     let data = vectors()?;
-    let modelled: Vec<_> = data.iter().filter(|v| v.evidence_kind.is_none()).collect();
+    let modelled: Vec<&Vector> = data.iter().filter(|v| v.evidence_kind.is_none()).collect();
     assert_eq!(modelled.len() + 3, data.len());
     assert_eq!(modelled.len(), 46);
     assert_eq!(
@@ -264,7 +264,7 @@ fn samus_health_vectors() -> TestResult {
     );
     assert_eq!(modelled.iter().filter(|v| v.refill.is_some()).count(), 4);
     assert_eq!(modelled.iter().filter(|v| v.start.is_some()).count(), 6);
-    let recorded: Vec<_> = modelled
+    let recorded: Vec<&str> = modelled
         .iter()
         .filter(|v| v.source == Source::Recorded)
         .map(|v| v.id.as_str())
@@ -324,7 +324,7 @@ fn samus_health_vectors() -> TestResult {
 #[test]
 fn integration_admission_metadata_is_not_model_coverage() -> TestResult {
     let data = vectors()?;
-    let neighbors: Vec<_> = data.iter().filter(|v| v.evidence_kind.is_some()).collect();
+    let neighbors: Vec<&Vector> = data.iter().filter(|v| v.evidence_kind.is_some()).collect();
     assert_eq!(neighbors.len(), 3);
     for vector in neighbors {
         assert_eq!(
