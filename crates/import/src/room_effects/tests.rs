@@ -27,8 +27,8 @@ fn finite_clip_preserves_pictures_and_rejects_extra_control() {
     let clip_start = Lorom::new(&image).file_offset(SMOKE).unwrap();
     let map_start = Lorom::new(&image).file_offset(map).unwrap();
     image[map_start] = 1;
-    let mut bytes = [5, 0, 0, 0x80, 0, 0];
-    bytes[4..].copy_from_slice(&DELETE.to_le_bytes());
+    let [delete_lo, delete_hi] = DELETE.to_le_bytes();
+    let bytes = [5, 0, 0, 0x80, delete_lo, delete_hi];
     image[clip_start..clip_start + bytes.len()].copy_from_slice(&bytes);
     let read = Reader::new(Lorom::new(&image), "test smoke");
     let [frame] = finite_clip(read, SMOKE, &mut SheetBuilder::new(read)).unwrap();
