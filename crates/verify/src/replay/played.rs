@@ -1375,7 +1375,10 @@ impl<'a> Run<'a> {
             actual.push(publication.observation()?);
         }
         if let PictureScope::Fight(cursor) = self.picture_scope {
-            let (native, model) = fight_picture::observations(
+            let ObservationLanes {
+                expected: native,
+                actual: model,
+            } = fight_picture::observations(
                 frame.current,
                 cursor,
                 &live.video.video,
@@ -1670,7 +1673,10 @@ impl<'a> Run<'a> {
         if !Self::retiring_return(live.state) {
             expected.extend(ridley::retreat::expected(current)?);
             ridley::retreat::colours(current, &live.video.video, (expected, actual))?;
-            let (native, produced) = ridley::flyby::observations(
+            let ObservationLanes {
+                expected: native,
+                actual: produced,
+            } = ridley::flyby::observations(
                 (previous, current),
                 (
                     live.state,
@@ -1798,7 +1804,10 @@ impl<'a> Run<'a> {
         );
         if live.state.station.actors.warning().is_some() && finished(frame.current) && warning_turn
         {
-            let (warning_expected, warning_actual) = self.warning_picture.checked(
+            let ObservationLanes {
+                expected: warning_expected,
+                actual: warning_actual,
+            } = self.warning_picture.checked(
                 frame,
                 (live.state, &live.video.video, live.progress),
                 outputs,

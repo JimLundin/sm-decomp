@@ -4,7 +4,11 @@ use super::{
     seed_controller,
 };
 use crate::replay::played::ReplayStop;
-use crate::replay::{compare::Observation, data_failure, result::Outcome};
+use crate::replay::{
+    compare::{Observation, ObservationLanes},
+    data_failure,
+    result::Outcome,
+};
 use game::production::{SceneFrame, SceneOutputs};
 use oracle_record::FrameRecord;
 use rooms::doors::{PassagePublication, PassageSounds, PassageWork};
@@ -142,7 +146,10 @@ impl Run<'_> {
             return Err(Outcome::CheckpointFailure { cut });
         };
         let live = super::room(&self.production)?;
-        let (mut expected, mut actual) = ridley::flyby::observations(
+        let ObservationLanes {
+            mut expected,
+            mut actual,
+        } = ridley::flyby::observations(
             (previous, current),
             (live.state, &live.video.video, Some(effects.picture)),
         )?;

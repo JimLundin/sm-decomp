@@ -71,7 +71,7 @@ impl Picture {
         frame: &Frame<'_>,
         (room, video, progress): (&played::State, &game::state::video::Video, &Progress),
         outputs: &played::Outputs,
-    ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
         let &Frame {
             previous,
             current,
@@ -109,7 +109,10 @@ impl Picture {
         self.last_sign.clone_from(&sign.actual);
         fields.extend(sign.expected);
         actual.extend(sign.actual);
-        Ok((fields, actual))
+        Ok(ObservationLanes {
+            expected: fields,
+            actual,
+        })
     }
 
     fn produced(

@@ -1,7 +1,11 @@
 mod native;
 
 use super::super::played;
-use crate::replay::{compare::Observation, data_failure, result::Outcome};
+use crate::replay::{
+    compare::{Observation, ObservationLanes},
+    data_failure,
+    result::Outcome,
+};
 use actors::bosses::ridley::flyby::{GetawayEffects, GetawayView};
 use actors::bosses::ridley::getaway::progress::GetawayState;
 use actors::bosses::ridley::phase::RidleyPhase;
@@ -27,11 +31,14 @@ pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome
 pub(crate) fn observations(
     (previous, current): (&FrameRecord, &FrameRecord),
     (room, video, effects): (&played::State, &Video, Option<GetawayEffects>),
-) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
     let Some(state @ (native::State::Flying { .. } | native::State::Warning)) =
         native::state(current)?
     else {
-        return Ok((Vec::new(), Vec::new()));
+        return Ok(ObservationLanes {
+            expected: Vec::new(),
+            actual: Vec::new(),
+        });
     };
     let native::Expected {
         picture,
@@ -41,7 +48,7 @@ pub(crate) fn observations(
         .map(|active| actual(room, video, active, &picture))
         .transpose()?
         .unwrap_or_default();
-    Ok((expected, actual))
+    Ok(ObservationLanes { expected, actual })
 }
 
 fn actual(

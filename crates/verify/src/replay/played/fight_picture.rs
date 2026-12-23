@@ -5,7 +5,11 @@ use oracle_record::FrameRecord;
 
 use crate::replay::index::PlayedWindow;
 use crate::replay::sprites::{SpritePicture, oam_bytes};
-use crate::replay::{compare::Observation, data_failure, result::Outcome};
+use crate::replay::{
+    compare::{Observation, ObservationLanes},
+    data_failure,
+    result::Outcome,
+};
 
 const DOOR_CURSOR: &str = "ridley.ordinary.door-cursor";
 pub(crate) const PREPARED: &str = "ridley.ordinary.prepared-draws";
@@ -59,20 +63,20 @@ pub(crate) fn observations(
     expected_cursor: u8,
     video: &Video,
     door: Option<&Range<usize>>,
-) -> Result<([Observation; 3], [Observation; 3]), Outcome> {
+) -> Result<ObservationLanes<[Observation; 3]>, Outcome> {
     let prepared = record
         .wram
         .get(SHADOW)
         .ok_or_else(|| data_failure(Some(record.index), PREPARED))?;
     let observed_cursor = door.filter(|span| span.len() == 8).map(|span| span.start);
-    Ok((
-        [
+    Ok(ObservationLanes {
+        expected: [
             Observation::encoded(DOOR_CURSOR, &Some(usize::from(expected_cursor)))?,
             picture(PREPARED, prepared, record.ppu.obsel)?,
             picture(PUBLISHED, &record.oam, record.ppu.obsel)?,
         ],
-        produced(video, observed_cursor)?,
-    ))
+        actual: produced(video, observed_cursor)?,
+    })
 }
 
 fn restored<'a>(run: &super::Run<'a>, cut: u64) -> Result<super::Run<'a>, Outcome> {
