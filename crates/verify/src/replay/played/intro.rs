@@ -149,15 +149,24 @@ pub(crate) fn waiting_room(
 const LANGUAGE: WramWord = wram("JAPANESE_TEXT", 0x09e2);
 const TO_SCENE_COUNT: WramWord = wram("CINEMATIC_FUNCTION_TIMER", 0x1a49);
 const TO_TEXT_COUNT: WramWord = wram("INTRO_CROSS_FADE_TIMER", 0x1a4b);
-const LEVELS: [WramWord; 3] = [
-    wram("INTRO_RED_LEVELS", 0x2400),
-    wram("INTRO_GREEN_LEVELS", 0x2600),
-    wram("INTRO_BLUE_LEVELS", 0x2800),
-];
-const STEPS: [WramWord; 3] = [
-    wram("INTRO_RED_STEPS", 0x2a00),
-    wram("INTRO_GREEN_STEPS", 0x2c00),
-    wram("INTRO_BLUE_STEPS", 0x2e00),
+struct FadeChannel {
+    level: WramWord,
+    step: WramWord,
+}
+
+const FADE_CHANNELS: [FadeChannel; 3] = [
+    FadeChannel {
+        level: wram("INTRO_RED_LEVELS", 0x2400),
+        step: wram("INTRO_RED_STEPS", 0x2a00),
+    },
+    FadeChannel {
+        level: wram("INTRO_GREEN_LEVELS", 0x2600),
+        step: wram("INTRO_GREEN_STEPS", 0x2c00),
+    },
+    FadeChannel {
+        level: wram("INTRO_BLUE_LEVELS", 0x2800),
+        step: wram("INTRO_BLUE_STEPS", 0x2e00),
+    },
 ];
 const SHOWN_COLOURS: WramWord = wram("PALETTE_BUFFER", 0xc000);
 const BOSS_FLASH_TIMER: WramWord = wram("ZEBES_BOSS_FLASH_TIMER", 0x1add);
@@ -1186,14 +1195,14 @@ fn colours(wram: &[u8]) -> Result<FadingColours, Outcome> {
     for (slot, colour) in &mut colours.0 {
         let index = u16::from(slot);
         let mut fading = FadingColour::STILL_BLACK;
-        for ((level, step), (levels, steps)) in fading
+        for ((level, step), channel) in fading
             .levels
             .iter_mut()
             .zip(&mut fading.steps)
-            .zip(LEVELS.iter().zip(STEPS))
+            .zip(FADE_CHANNELS)
         {
-            *level = table(wram, *levels, index)?;
-            *step = table(wram, steps, index)?;
+            *level = table(wram, channel.level, index)?;
+            *step = table(wram, channel.step, index)?;
         }
         *colour = fading;
     }

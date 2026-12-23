@@ -168,13 +168,25 @@ fn check_departure_page(
     (departure, output): (&Production, &game::production::ProductionOutputs),
     cut: u64,
 ) {
-    let (expected, controls): (&[Observation], &[(usize, u16, &str)]) = match cut {
+    let (expected, controls): (&[Observation], &[PageChange]) = match cut {
         STATION_SETUP => (
             &source.station,
             &[
-                (0, 1, "explosion.map"),
-                (0, 0x0100, "explosion.plane-tiles"),
-                (0x6000, 1, "explosion.sprite-tiles"),
+                PageChange {
+                    word: 0,
+                    mask: 1,
+                    field: "explosion.map",
+                },
+                PageChange {
+                    word: 0,
+                    mask: 0x0100,
+                    field: "explosion.plane-tiles",
+                },
+                PageChange {
+                    word: 0x6000,
+                    mask: 1,
+                    field: "explosion.sprite-tiles",
+                },
             ],
         ),
         STATION_FLASH => {
@@ -189,17 +201,37 @@ fn check_departure_page(
             (
                 &source.flash,
                 &[
-                    (0, 1, "explosion.ship-front"),
-                    (0x300, 1, "explosion.empty-lower"),
+                    PageChange {
+                        word: 0,
+                        mask: 1,
+                        field: "explosion.ship-front",
+                    },
+                    PageChange {
+                        word: 0x300,
+                        mask: 1,
+                        field: "explosion.empty-lower",
+                    },
                 ],
             )
         }
         ZEBES_SETUP => (
             &source.zebes,
             &[
-                (0, 1, "zebes.pages.ship"),
-                (0x5c00, 0x4000, "zebes.pages.flat"),
-                (0x6000, 1, "zebes.pages.tiles"),
+                PageChange {
+                    word: 0,
+                    mask: 1,
+                    field: "zebes.pages.ship",
+                },
+                PageChange {
+                    word: 0x5c00,
+                    mask: 0x4000,
+                    field: "zebes.pages.flat",
+                },
+                PageChange {
+                    word: 0x6000,
+                    mask: 1,
+                    field: "zebes.pages.tiles",
+                },
             ],
         ),
         _ => return,
@@ -212,7 +244,12 @@ fn check_departure_page(
         _ => panic!("departure art cut {cut}"),
     };
     compared(cut, expected, &project(departure)).unwrap();
-    detects_written_byte_changes(departure, (cut, expected), controls, project);
+    PageControls {
+        cut,
+        expected,
+        controls,
+    }
+    .detect_changes(departure, project);
 }
 
 fn standalone_pages(rom: &std::path::Path, rows: &mut super::super::Rows<'_>) -> Production {
@@ -250,40 +287,67 @@ fn replayed_cut(
     output
 }
 
-fn detects_written_byte_changes(
-    production: &Production,
-    (cut, expected): (u64, &[Observation]),
-    controls: &[(usize, u16, &str)],
-    project: impl Fn(&Production) -> Vec<Observation>,
-) {
-    use game::production::Rules;
+struct PageChange {
+    word: usize,
+    mask: u16,
+    field: &'static str,
+}
 
-    for &(at, mask, field) in controls {
+impl PageChange {
+    fn applied(&self, production: &Production, cut: u64) -> Production {
+        let &Self { word, mask, field } = self;
         let mut world = production.world().clone();
         let Some(game::VideoState::Platform(video)) = world.video.as_mut() else {
             panic!("departure video at cut {cut}");
         };
-        video.memory.vram.as_mut_slice()[at] ^= mask;
-        let changed = Production::admit_scene_state(
+        let Some(cell) = video.memory.vram.as_mut_slice().get_mut(word) else {
+            panic!("departure control {field} at cut {cut}: VRAM word {word:#x}");
+        };
+        *cell ^= mask;
+        Production::admit_scene_state(
             world,
             production.content().scene.clone().unwrap(),
-            Rules::default(),
+            game::production::Rules::default(),
         )
-        .unwrap();
-        let actual = project(&changed);
-        assert_eq!(
-            compared(cut, expected, &actual),
-            Err(Outcome::Difference {
-                cut,
-                field: field.into()
-            }),
-        );
-        let other: Vec<_> = expected
-            .iter()
-            .filter(|sample| sample.field != field)
-            .cloned()
-            .collect();
-        compared(cut, &other, &actual).unwrap();
+        .unwrap()
+    }
+}
+
+struct PageControls<'a> {
+    cut: u64,
+    expected: &'a [Observation],
+    controls: &'a [PageChange],
+}
+
+impl PageControls<'_> {
+    fn detect_changes(
+        &self,
+        production: &Production,
+        project: impl Fn(&Production) -> Vec<Observation>,
+    ) {
+        let &Self {
+            cut,
+            expected,
+            controls,
+        } = self;
+        for change in controls {
+            let field = change.field;
+            let changed = change.applied(production, cut);
+            let actual = project(&changed);
+            assert_eq!(
+                compared(cut, expected, &actual),
+                Err(Outcome::Difference {
+                    cut,
+                    field: field.into()
+                }),
+            );
+            let other: Vec<_> = expected
+                .iter()
+                .filter(|sample| sample.field != field)
+                .cloned()
+                .collect();
+            compared(cut, &other, &actual).unwrap();
+        }
     }
 }
 
