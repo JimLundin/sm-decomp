@@ -92,7 +92,11 @@ fn point([x, y]: [u16; 2]) -> Pair<Px> {
 }
 
 fn coordinates(p: Pair<Px>) -> [u16; 2] {
-    [p.x.0, p.y.0]
+    let Pair {
+        x: Wrapping(x),
+        y: Wrapping(y),
+    } = p;
+    [x, y]
 }
 
 fn restore<T: Serialize + DeserializeOwned>(state: &T) -> T {
@@ -530,10 +534,13 @@ struct ProjectionInput {
 impl ProjectionVector {
     pub(crate) fn check(&self) {
         let anchor = point(self.input.anchor);
-        let mut vent = MountedVent::new(Vent::place(VentFacing::Left, anchor, 0));
-        assert_eq!(vent.offset, VentDrawOffset::ZERO);
+        let fresh = MountedVent::new(Vent::place(VentFacing::Left, anchor, 0));
+        assert_eq!(fresh.offset, VentDrawOffset::ZERO);
         let [x, y] = self.before;
-        vent.offset = restore(&VentDrawOffset(Pair { x, y }));
+        let mut vent = MountedVent {
+            offset: restore(&VentDrawOffset(Pair { x, y })),
+            ..fresh
+        };
         let ProjectionInput {
             diagonal,
             cross,
@@ -557,10 +564,10 @@ impl ProjectionVector {
             MountedVentParticipation::Skipped
         };
         assert_eq!(participation, expected, "{}: participation", self.id);
-        let Pair {
+        let VentDrawOffset(Pair {
             x: offset_x,
             y: offset_y,
-        } = vent.offset.0;
+        }) = vent.offset;
         assert_eq!(
             [offset_x, offset_y],
             self.after,
