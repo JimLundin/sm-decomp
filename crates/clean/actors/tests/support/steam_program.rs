@@ -472,10 +472,14 @@ impl Room {
             shake_frames_left: 0,
             random: self.random.0,
         };
-        let mut rules = Rules::default();
-        if let Some(rest) = row.steam_rest {
-            rules.steam_rest = rest;
-        }
+        let reference = Rules::default();
+        let rules = Rules {
+            steam_rest: match row.steam_rest {
+                Some(rest) => rest,
+                None => reference.steam_rest,
+            },
+            ..reference
+        };
         let inputs = TurnInputs {
             ridley: None,
             ridley_content: &ridley_content(&stand_in_content()),
