@@ -61,14 +61,15 @@ impl TimeLeft {
 
     #[must_use]
     pub fn new(minutes: u8, seconds: u8, hundredths: u8) -> Option<Self> {
-        if seconds > MOST_SECONDS || hundredths > MOST_HUNDREDTHS {
-            return None;
+        if seconds <= MOST_SECONDS && hundredths <= MOST_HUNDREDTHS {
+            let total = u32::from(minutes)
+                .saturating_mul(HUNDREDTHS_PER_MINUTE)
+                .saturating_add(u32::from(seconds).saturating_mul(HUNDREDTHS_PER_SECOND))
+                .saturating_add(u32::from(hundredths));
+            Self::in_hundredths(total)
+        } else {
+            None
         }
-        let total = u32::from(minutes)
-            .saturating_mul(HUNDREDTHS_PER_MINUTE)
-            .saturating_add(u32::from(seconds).saturating_mul(HUNDREDTHS_PER_SECOND))
-            .saturating_add(u32::from(hundredths));
-        Self::in_hundredths(total)
     }
 
     #[must_use]
