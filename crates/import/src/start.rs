@@ -8,16 +8,66 @@ use types::NamedStart;
 
 const AREAS: RomAddress = RomAddress::new(0x80, 0xc4b5);
 const LIST_BANK: u8 = 0x80;
-const LISTED: [Area; 8] = [
-    Area::Crateria,
-    Area::Brinstar,
-    Area::Norfair,
-    Area::WreckedShip,
-    Area::Maridia,
-    Area::Tourian,
-    Area::Ceres,
-    Area::Debug,
-];
+struct StationList {
+    area: Area,
+    first: u16,
+}
+
+impl StationList {
+    const fn new(area: Area, first: u16) -> Self {
+        Self { area, first }
+    }
+}
+
+struct StationLists {
+    areas: [StationList; 7],
+    debug: u16,
+}
+
+impl StationLists {
+    fn read(read: Reader<'_>) -> Result<Self, Refused> {
+        let [
+            crateria,
+            brinstar,
+            norfair,
+            wrecked_ship,
+            maridia,
+            tourian,
+            ceres,
+            debug,
+        ] = read.word_array(AREAS)?;
+        Ok(Self {
+            areas: [
+                StationList::new(Area::Crateria, crateria),
+                StationList::new(Area::Brinstar, brinstar),
+                StationList::new(Area::Norfair, norfair),
+                StationList::new(Area::WreckedShip, wrecked_ship),
+                StationList::new(Area::Maridia, maridia),
+                StationList::new(Area::Tourian, tourian),
+                StationList::new(Area::Ceres, ceres),
+            ],
+            debug,
+        })
+    }
+
+    fn count(&self, first: u16, read: Reader<'_>) -> Result<u16, Refused> {
+        let end = self
+            .areas
+            .iter()
+            .map(|list| list.first)
+            .chain([self.debug])
+            .filter(|&other| other > first)
+            .min()
+            .ok_or_else(|| read.refused(Why::Layout))?;
+        let span = end.wrapping_sub(first);
+        if span % ENTRY == 0 {
+            Ok(span / ENTRY)
+        } else {
+            Err(read.refused(Why::Layout))
+        }
+    }
+}
+
 const ENTRY: u16 = 14;
 const HER_ROW: RomAddress = RomAddress::new(0x9a, 0x8180);
 const MIDDLE: u16 = 0x80;
@@ -43,25 +93,12 @@ pub fn import(rom: Lorom<'_>) -> Result<NewGame, Refused> {
 
 pub fn starts(rom: Lorom<'_>) -> Result<Starts, Refused> {
     let read = Reader::new(rom, "load station lists");
-    let lists: [u16; LISTED.len()] = read.word_array(AREAS)?;
+    let lists = StationLists::read(read)?;
     let mut places = Vec::new();
-    for (&area, &first) in LISTED.iter().zip(&lists) {
-        if area == Area::Debug {
-            continue;
-        }
-        let end = lists
-            .iter()
-            .copied()
-            .filter(|&other| other > first)
-            .min()
-            .ok_or_else(|| read.refused(Why::Layout))?;
-        let span = end.wrapping_sub(first);
-        if span % ENTRY != 0 {
-            return Err(read.refused(Why::Layout));
-        }
-        let area_places = (0..span / ENTRY)
+    for &StationList { area, first } in &lists.areas {
+        let area_places = (0..lists.count(first, read)?)
             .map(|number| place(read, StartKey { area, number }, first))
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<StartPlace>, Refused>>()?;
         places.extend(area_places);
     }
     Starts::new(places, NAMED.to_vec()).map_err(|_| read.refused(Why::Unknown))
