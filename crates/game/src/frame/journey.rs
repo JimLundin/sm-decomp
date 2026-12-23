@@ -42,15 +42,9 @@ impl Journey {
     fn context(&self) -> Result<Arc<Context>, AdmissionFault> {
         Ok(match &self.file {
             File::Opening => Arc::clone(&self.opening),
-            File::Flight => {
-                let (content, rules) = self.opening.for_flight(Arc::clone(&self.cartridge.flight));
-                let identity = super::Identity::new(&content, &rules)?;
-                Arc::new(Context {
-                    content,
-                    rules,
-                    identity,
-                })
-            }
+            File::Flight => self
+                .opening
+                .restore_flight_context(Arc::clone(&self.cartridge.flight))?,
             File::Station => Arc::new(self.cartridge.rooms.context()),
             File::Escape(escape) => Arc::clone(escape),
         })

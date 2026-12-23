@@ -285,8 +285,26 @@ pub const fn save_work(before: flight::Stage, after: flight::Stage) -> ::save_fi
     }
 }
 
+struct FlightScope {
+    content: Content,
+    rules: ProductionRules,
+}
+
 impl super::Context {
-    pub(super) fn for_flight(&self, flight: Arc<CheckpointContent>) -> (Content, ProductionRules) {
+    pub(super) fn restore_flight_context(
+        &self,
+        flight: Arc<CheckpointContent>,
+    ) -> Result<Arc<Self>, AdmissionFault> {
+        let FlightScope { content, rules } = self.for_flight(flight);
+        let identity = super::Identity::new(&content, &rules)?;
+        Ok(Arc::new(Self {
+            content,
+            rules,
+            identity,
+        }))
+    }
+
+    fn for_flight(&self, flight: Arc<CheckpointContent>) -> FlightScope {
         let rules = ProductionRules {
             front_end: None,
             ceres_flight: Some(flight.rules()),
@@ -296,7 +314,7 @@ impl super::Context {
             scene: Some(SceneContent::CeresFlight(flight)),
             ..self.content.clone()
         };
-        (content, rules)
+        FlightScope { content, rules }
     }
 }
 
@@ -334,7 +352,7 @@ impl Production {
             .profile
             .controls = controls;
         world.mode = Some(crate::ModeState::CeresFlight(Box::new(continuation)));
-        let (content, rules) = self.context.for_flight(flight);
+        let FlightScope { content, rules } = self.context.for_flight(flight);
         *self = Self::admit((world, self.selection), content, rules)?;
         Ok(())
     }
