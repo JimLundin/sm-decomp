@@ -135,20 +135,17 @@ enum Stage {
 
 impl CountdownAge {
     pub const BEGUN: Self = Self(Bounded::LOWEST);
-    const SLIDING: Self = Self(Bounded::HIGHEST);
-
     #[must_use]
     pub const fn frames(self) -> u8 {
         self.get()
     }
 
     const fn stage(self) -> Stage {
-        if self.get() < STILL_FRAMES {
-            Stage::Waiting
-        } else if self.get() < Self::SLIDING.get() {
-            Stage::InTheMiddle
-        } else {
-            Stage::Sliding
+        const SLIDING_FRAME: u8 = CountdownAge(Bounded::HIGHEST).get();
+        match self.get() {
+            ..STILL_FRAMES => Stage::Waiting,
+            STILL_FRAMES..SLIDING_FRAME => Stage::InTheMiddle,
+            SLIDING_FRAME.. => Stage::Sliding,
         }
     }
 

@@ -31,9 +31,8 @@ impl<T: Copy, const COLUMNS: usize, const ROWS: usize> Grid<T, COLUMNS, ROWS> {
     }
 
     pub fn set(&mut self, place: Place, value: T) {
-        if let Some((x, y)) = index(place)
-            && let Some(cell) = self.rows.get_mut(y).and_then(|row| row.get_mut(x))
-        {
+        let destination = index(place).and_then(|(x, y)| self.rows.get_mut(y)?.get_mut(x));
+        if let Some(cell) = destination {
             *cell = value;
         }
     }
