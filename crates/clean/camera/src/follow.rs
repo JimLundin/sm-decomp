@@ -43,7 +43,7 @@ impl Going {
         }
     }
 
-    const fn beyond(self, reached: Px, aim: Px) -> bool {
+    const fn is_past_aim(self, reached: Px, aim: Px) -> bool {
         match self {
             Self::Back => before(reached, aim),
             Self::Forward => before(aim, reached),
@@ -91,7 +91,7 @@ pub(crate) fn chase(camera: Fixed, aim: Px, speed: Fixed) -> Option<Move> {
     let going = Going::towards(camera.pixel(), aim)?;
     let moved = going.by(camera, speed);
     let reached = moved.pixel();
-    let stopped = if going.beyond(reached, aim) {
+    let stopped = if going.is_past_aim(reached, aim) {
         px(aim)
     } else {
         moved

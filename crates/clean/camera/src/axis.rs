@@ -141,7 +141,7 @@ impl<'a> Line<'a> {
         }
     }
 
-    const fn past_floor(&self, c: Px, floor: Px) -> bool {
+    const fn can_use_floor(&self, c: Px, floor: Px) -> bool {
         match self.view.axis {
             Axis::Across => true,
             Axis::Down => exceeds(c, floor),
@@ -165,7 +165,7 @@ impl<'a> Line<'a> {
         p - self.whole - self.rules.push
     }
 
-    fn next_closed(&self, p: Px) -> bool {
+    fn is_next_closed(&self, p: Px) -> bool {
         self.screen(p + SCREEN) == ScreenKind::Closed
     }
 
@@ -222,7 +222,7 @@ impl<'a> Line<'a> {
         let next = next_edge(c);
         if !exceeds(next, eased) {
             next
-        } else if self.next_closed(eased) {
+        } else if self.is_next_closed(eased) {
             edge(eased)
         } else {
             eased
@@ -239,7 +239,7 @@ impl<'a> Line<'a> {
 
     fn back_floor(&self, c: Px, looked: Px, margin: Px) -> Option<Px> {
         let floor = edge(c) + margin;
-        if self.next_closed(looked) && self.past_floor(c, floor) {
+        if self.is_next_closed(looked) && self.can_use_floor(c, floor) {
             Some(floor)
         } else {
             None
