@@ -44,15 +44,15 @@ impl DoorCell {
         (cell, contact): (Cell, DoorContact),
         mut dark_beyond: impl FnMut(DoorwayId) -> Result<ItemVisibility, E>,
     ) -> Result<Option<Self>, E> {
-        let leads = match contact {
-            DoorContact::Passage { exit, .. } => Leads::Doorway {
+        let relation = match contact {
+            DoorContact::Passage { exit, .. } => Some(Leads::Doorway {
                 doorway: exit,
                 items_dark: dark_beyond(exit)?,
-            },
-            DoorContact::NoPassage(_) => Leads::Nowhere,
-            DoorContact::NotDoor => return Ok(None),
+            }),
+            DoorContact::NoPassage(_) => Some(Leads::Nowhere),
+            DoorContact::NotDoor => None,
         };
-        Ok(Some(Self { cell, leads }))
+        Ok(relation.map(|leads| Self { cell, leads }))
     }
 }
 
