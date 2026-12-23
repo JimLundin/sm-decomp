@@ -760,7 +760,25 @@ impl Stepped {
     }
 }
 
-fn progress_differences(vector: &Vector, expected: &Doors, stepped: &Stepped) -> Vec<String> {
+struct Differences {
+    messages: Vec<String>,
+}
+
+impl Differences {
+    fn check(&mut self, field: &str, expected: &str, actual: &str) {
+        if expected != actual {
+            self.messages
+                .push(format!("{field}: expected {expected}, got {actual}"));
+        }
+    }
+}
+
+fn progress_differences(
+    vector: &Vector,
+    expected: &Doors,
+    stepped: &Stepped,
+    found: &mut Differences,
+) {
     let after = &vector.after;
     assert!(
         after.unknown.0.is_empty(),
@@ -772,44 +790,38 @@ fn progress_differences(vector: &Vector, expected: &Doors, stepped: &Stepped) ->
         vector.complete_load.is_some(),
         "completed_load answers complete_load"
     );
-    let mut found = Vec::new();
-    let (expected_progress, actual) = (progress_of(expected), progress_of(stepped.exports.doors()));
-    let mut check = |field: &str, wanted: String, observed: String| {
-        if wanted != observed {
-            found.push(format!("{field}: expected {wanted}, got {observed}"));
-        }
-    };
+    let expected_progress = progress_of(expected);
+    let actual = progress_of(stepped.exports.doors());
     if after.passage.contents.is_some() {
-        check(
+        found.check(
             "contents",
-            format!("{:?}", expected_progress.map(|(held, _)| held)),
-            format!("{:?}", actual.map(|(held, _)| held)),
+            &format!("{:?}", expected_progress.map(|(held, _)| held)),
+            &format!("{:?}", actual.map(|(held, _)| held)),
         );
     }
     if after.passage.pending_music.is_some() {
-        check(
+        found.check(
             "pending_music",
-            format!("{:?}", expected_progress.map(|(_, pending)| pending)),
-            format!("{:?}", actual.map(|(_, pending)| pending)),
+            &format!("{:?}", expected_progress.map(|(_, pending)| pending)),
+            &format!("{:?}", actual.map(|(_, pending)| pending)),
         );
     }
     if after.completed_load.is_some() {
-        check(
+        found.check(
             "completed_load",
-            format!("{:?}", after.completed_load),
-            format!("{:?}", stepped.completed_load),
+            &format!("{:?}", after.completed_load),
+            &format!("{:?}", stepped.completed_load),
         );
     }
-    found
 }
 
-fn check_colours(vector: &Vector, scene: &Scene, check: &mut impl FnMut(&str, String, String)) {
+fn check_colours(vector: &Vector, scene: &Scene, found: &mut Differences) {
     for (i, colour) in vector.colours.iter().enumerate() {
         let record = &colour.after;
-        check(
+        found.check(
             &format!("colour {i}"),
-            format!("{:04X} {:04X}", record.now.bits(), record.goal.bits()),
-            format!(
+            &format!("{:04X} {:04X}", record.now.bits(), record.goal.bits()),
+            &format!(
                 "{:04X} {:04X}",
                 scene.palettes.current.0[i].bits(),
                 scene.palettes.target.0[i].bits()
@@ -822,88 +834,86 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
     let after = &vector.after;
     let exports = &stepped.exports;
     let expected_doors = doors(&after.passage);
-    let mut found = progress_differences(vector, &expected_doors, stepped);
-    let mut check = |field: &str, expected: String, actual: String| {
-        if expected != actual {
-            found.push(format!("{field}: expected {expected}, got {actual}"));
-        }
+    let mut found = Differences {
+        messages: Vec::new(),
     };
+    progress_differences(vector, &expected_doors, stepped, &mut found);
     let scene = &exports.scene;
     let report = &exports.report;
-    check(
+    found.check(
         "phase",
-        format!("{:?}", record_of(&expected_doors)),
-        format!("{:?}", record_of(exports.doors())),
+        &format!("{:?}", record_of(&expected_doors)),
+        &format!("{:?}", record_of(exports.doors())),
     );
     for (name, expected, actual) in [
         ("her", after.her, scene.her),
         ("camera", after.camera, scene.camera),
     ] {
-        check(
+        found.check(
             name,
-            format!("{} {}", ps_text(expected.x), ps_text(expected.y)),
-            format!("{} {}", ps_text(actual.x), ps_text(actual.y)),
+            &format!("{} {}", ps_text(expected.x), ps_text(expected.y)),
+            &format!("{} {}", ps_text(actual.x), ps_text(actual.y)),
         );
     }
-    check(
+    found.check(
         "seen",
-        format!("{:?}", after.seen),
-        format!("{:?}", scene.seen),
+        &format!("{:?}", after.seen),
+        &format!("{:?}", scene.seen),
     );
-    check_colours(vector, scene, &mut check);
-    check(
+    check_colours(vector, scene, &mut found);
+    found.check(
         "runs",
-        format!("{:?}", runs(&after.runs)),
-        format!("{:?}", report.runs),
+        &format!("{:?}", runs(&after.runs)),
+        &format!("{:?}", report.runs),
     );
-    check(
+    found.check(
         "load",
-        format!("{:?}", after.load.map(DoorwayId)),
-        format!("{:?}", report.load),
+        &format!("{:?}", after.load.map(DoorwayId)),
+        &format!("{:?}", report.load),
     );
-    check(
+    found.check(
         "lines_end",
-        format!(
+        &format!(
             "{:?}",
             after.lines_end.unwrap_or(PassageLineEffects::Continue)
         ),
-        format!("{:?}", report.lines_end),
+        &format!("{:?}", report.lines_end),
     );
-    check(
+    found.check(
         "music",
-        format!("{:?}", after.music),
-        format!("{:?}", report.music),
+        &format!("{:?}", after.music),
+        &format!("{:?}", report.music),
     );
-    check(
+    found.check(
         "sounds",
-        format!("{:?}", sounds(&after.sounds)),
-        format!("{:?}", (report.sound_offer, report.sound_permission)),
+        &format!("{:?}", sounds(&after.sounds)),
+        &format!("{:?}", (report.sound_offer, report.sound_permission)),
     );
-    check(
+    found.check(
         "her_sounds",
-        format!("{:?}", her_sound(&after.her_sounds)),
-        format!("{:?}", report.her_sound),
+        &format!("{:?}", her_sound(&after.her_sounds)),
+        &format!("{:?}", report.her_sound),
     );
-    check(
+    found.check(
         "finished",
-        format!("{:?}", finishing(after)),
-        format!("{:?}", report.finishing),
+        &format!("{:?}", finishing(after)),
+        &format!("{:?}", report.finishing),
     );
-    check(
+    found.check(
         "minimap_on",
-        format!(
+        &format!(
             "{:?}",
             after.minimap_on.unwrap_or(PassageMiniMap::Unchanged)
         ),
-        format!("{:?}", report.minimap_on),
+        &format!("{:?}", report.minimap_on),
     );
     let passing = report.passing == rooms::doors::DoorActivity::Passing;
-    check(
+    found.check(
         "passing",
-        (!matches!(doors_before, Doors::Play)).to_string(),
-        passing.to_string(),
+        &(!matches!(doors_before, Doors::Play)).to_string(),
+        &passing.to_string(),
     );
-    found
+    found.messages
 }
 
 fn vector_file() -> VectorFile {
