@@ -46,3 +46,55 @@ pub struct PlayTime {
     pub seconds: PlaySeconds,
     pub frames: PlayFrames,
 }
+
+impl PlayTime {
+    #[must_use]
+    pub const fn next_frame(self) -> Self {
+        let PlayFrames(frames) = self.frames;
+        match frames.successor() {
+            Some(next) => Self {
+                frames: PlayFrames(next),
+                ..self
+            },
+            None => self.start_next_second(),
+        }
+    }
+
+    const fn start_next_second(self) -> Self {
+        let PlaySeconds(seconds) = self.seconds;
+        match seconds.successor() {
+            Some(next) => Self {
+                frames: PlayFrames::ZERO,
+                seconds: PlaySeconds(next),
+                ..self
+            },
+            None => self.start_next_minute(),
+        }
+    }
+
+    const fn start_next_minute(self) -> Self {
+        let PlayMinutes(minutes) = self.minutes;
+        match minutes.successor() {
+            Some(next) => Self {
+                frames: PlayFrames::ZERO,
+                seconds: PlaySeconds::ZERO,
+                minutes: PlayMinutes(next),
+                ..self
+            },
+            None => self.start_next_hour(),
+        }
+    }
+
+    const fn start_next_hour(self) -> Self {
+        let PlayHours(hours) = self.hours;
+        match hours.successor() {
+            Some(next) => Self {
+                frames: PlayFrames::ZERO,
+                seconds: PlaySeconds::ZERO,
+                minutes: PlayMinutes::ZERO,
+                hours: PlayHours(next),
+            },
+            None => self,
+        }
+    }
+}

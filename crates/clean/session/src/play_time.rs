@@ -29,32 +29,7 @@ impl Clock {
     }
 
     pub const fn advance(&mut self, _opportunity: QualifiedOpportunity) -> PlayTime {
-        let time = self.time;
-        self.time = if let Some(frames) = PlayFrames::new(time.frames.get().wrapping_add(1)) {
-            PlayTime { frames, ..time }
-        } else if let Some(seconds) = PlaySeconds::new(time.seconds.get().wrapping_add(1)) {
-            PlayTime {
-                frames: PlayFrames::ZERO,
-                seconds,
-                ..time
-            }
-        } else if let Some(minutes) = PlayMinutes::new(time.minutes.get().wrapping_add(1)) {
-            PlayTime {
-                frames: PlayFrames::ZERO,
-                seconds: PlaySeconds::ZERO,
-                minutes,
-                ..time
-            }
-        } else if let Some(hours) = PlayHours::new(time.hours.get().wrapping_add(1)) {
-            PlayTime {
-                frames: PlayFrames::ZERO,
-                seconds: PlaySeconds::ZERO,
-                minutes: PlayMinutes::ZERO,
-                hours,
-            }
-        } else {
-            time
-        };
+        self.time = self.time.next_frame();
         self.time
     }
 }
