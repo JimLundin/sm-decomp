@@ -11,10 +11,11 @@ const USAGE: &str = "cache-check LOCK [BUNDLE CACHE ROW [[--carry-watches] WATCH
 
 fn require_pin(path: &Path, expected: Sha256) -> Result<(), String> {
     let bytes = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
-    if Sha256::of(&bytes) != expected {
-        return Err(format!("{}: does not match the lock", path.display()));
+    if Sha256::of(&bytes) == expected {
+        Ok(())
+    } else {
+        Err(format!("{}: does not match the lock", path.display()))
     }
-    Ok(())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -54,11 +55,13 @@ fn run(args: &[String]) -> Result<String, String> {
         return Err(USAGE.to_owned());
     };
     let (requested, report) = match options {
-        [] => ("", WatchReport::Frames),
-        [list] => (list.as_str(), WatchReport::Frames),
-        [option, list] if option == "--carry-watches" => (list.as_str(), WatchReport::Addresses),
-        _ => return Err(USAGE.to_owned()),
-    };
+        [] => Ok(("", WatchReport::Frames)),
+        [list] => Ok((list.as_str(), WatchReport::Frames)),
+        [option, list] if option == "--carry-watches" => {
+            Ok((list.as_str(), WatchReport::Addresses))
+        }
+        _ => Err(USAGE.to_owned()),
+    }?;
     let lock = Lock::read(Path::new(lock_path))?;
     let row = lock
         .row(&RowId(id.clone()))
@@ -111,11 +114,13 @@ fn run(args: &[String]) -> Result<String, String> {
     for record in cache.records() {
         let _ = record.map_err(invalid)?;
     }
-    if report == WatchReport::Addresses {
-        let addresses: Vec<String> = captured.iter().map(|pc| format!("{pc:06x}")).collect();
-        return Ok(format!("{}\n", addresses.join(",")));
+    match report {
+        WatchReport::Addresses => {
+            let addresses: Vec<String> = captured.iter().map(|pc| format!("{pc:06x}")).collect();
+            Ok(format!("{}\n", addresses.join(",")))
+        }
+        WatchReport::Frames => Ok(format!("{}\n", row.frames.0)),
     }
-    Ok(format!("{}\n", row.frames.0))
 }
 
 fn main() -> ExitCode {

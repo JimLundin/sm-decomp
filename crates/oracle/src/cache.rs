@@ -5,6 +5,13 @@ use std::fmt::Write as _;
 use std::io::{BufWriter, Write as _};
 use std::path::{Path, PathBuf};
 
+fn remove_stale_file(path: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        result => result,
+    }
+}
+
 fn write_hits(hits: &mut String, frame: u64, record: &FrameRecord) {
     for hit in &record.hits {
         let _ = writeln!(
@@ -33,10 +40,7 @@ impl Writer {
     pub fn create(root: &Path, id: &str) -> std::io::Result<Self> {
         let directory = root.join(id);
         std::fs::create_dir_all(&directory)?;
-        match std::fs::remove_file(directory.join("lean.txt")) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
-            Ok(()) | Err(_) => {}
-        }
+        remove_stale_file(&directory.join("lean.txt"))?;
         let records = BufWriter::new(std::fs::File::create(directory.join("lean.bin"))?);
         Ok(Self {
             directory,
@@ -112,10 +116,7 @@ impl Writer {
         let hits_path = self.directory.join("hits.txt");
         match &self.hits {
             Some(hits) => std::fs::write(&hits_path, hits)?,
-            None => match std::fs::remove_file(&hits_path) {
-                Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
-                Ok(()) | Err(_) => {}
-            },
+            None => remove_stale_file(&hits_path)?,
         }
         std::fs::write(self.directory.join("lean.txt"), text)?;
         Ok(self.offset)
