@@ -126,9 +126,9 @@ fn defeat_flag(area: Area, kind: BossKind) -> usize {
 fn bosses_word(bosses: &EnumMap<Area, Set<BossKind>>) -> u16 {
     bosses
         .iter()
-        .flat_map(|(area, kinds)| kinds.members().map(move |kind| (area, kind)))
-        .filter(|&(area, kind)| defeat_flag(area, kind) < WORD_BITS)
-        .fold(0, |word, (area, kind)| word | 1 << defeat_flag(area, kind))
+        .flat_map(|(area, kinds)| kinds.members().map(move |kind| defeat_flag(area, kind)))
+        .filter(|&flag| flag < WORD_BITS)
+        .fold(0, |word, flag| word | 1 << flag)
 }
 
 fn word_bosses(word: u16) -> EnumMap<Area, Set<BossKind>> {
