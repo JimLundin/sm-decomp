@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    BTreeSet, EffectVoiceId, MusicEvent, ONE_EFFECT_TURN, ONE_MUSIC_TURN, SongFixture, VoiceId,
+    content, effect_fixture, effect_state, play, song, vectors,
+};
 #[test]
 fn every_echo_subset_leaves_effect_ownership_alone() {
     let root = vectors();

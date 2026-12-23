@@ -1,4 +1,6 @@
-use super::*;
+use super::{
+    Deserialize, FiringDirection, Pair, SavedBody, Serialize, archived_clip_name, beam, clip_id,
+};
 
 #[derive(Serialize, Deserialize)]
 struct Body(#[serde(with = "SavedBody")] beam::ShotBody);
