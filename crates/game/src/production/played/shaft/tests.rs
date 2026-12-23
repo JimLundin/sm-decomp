@@ -99,11 +99,10 @@ fn restoring_the_escape_requires_the_overlay_and_its_shaft_together() {
 #[test]
 fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finished_frames() {
     let mut content = content();
-    let mut beacon = data::assets::actors::BeaconColours::default();
-    for (step, set) in beacon.sets.iter_mut().enumerate() {
-        *set = [data::assets::art::Colour::new(u16::try_from(step).unwrap() + 1).unwrap(); 6];
-    }
-    content.rooms.actors.beacon = beacon;
+    content.rooms.actors.beacon = data::assets::actors::BeaconColours {
+        sets: [1, 2, 3, 4, 5, 6, 7, 8]
+            .map(|level| [data::assets::art::Colour::new(level).unwrap(); 6]),
+    };
     let mut shaft = state(Vec::new());
     crate::production::played::tests::set_station_head(
         &mut shaft.station.actors,
