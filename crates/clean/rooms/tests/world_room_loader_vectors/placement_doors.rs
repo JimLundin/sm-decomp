@@ -10,16 +10,16 @@ type Row = Step<DoorFamily>;
 
 pub(crate) fn program() -> DoorProgram {
     let mut rows = Vec::new();
-    let [left, _] = ordinary(&mut rows, DoorVariant::DoorLeft);
-    let [right, right_closed] = ordinary(&mut rows, DoorVariant::DoorRight);
-    let shaft = shaft(&mut rows, left);
-    let ridley = ridley(&mut rows, right_closed);
+    let left = ordinary(&mut rows, DoorVariant::DoorLeft);
+    let right = ordinary(&mut rows, DoorVariant::DoorRight);
+    let shaft = shaft(&mut rows, left.entry);
+    let ridley = ridley(&mut rows, right.closed);
     let wall_left = wall(&mut rows, DoorVariant::WallLeft);
     let wall_right = wall(&mut rows, DoorVariant::WallRight);
     DoorProgram::new(
         enum_map! {
-            DoorVariant::DoorLeft => left,
-            DoorVariant::DoorRight => right,
+            DoorVariant::DoorLeft => left.entry,
+            DoorVariant::DoorRight => right.entry,
             DoorVariant::ShaftDoor => shaft,
             DoorVariant::RidleyDoor => ridley,
             DoorVariant::WallLeft => wall_left,
@@ -47,38 +47,42 @@ const QUARTERS: [Quarter; 4] = [
     Quarter::Fourth,
 ];
 
-fn ordinary(rows: &mut Vec<Row>, variant: DoorVariant) -> [StepIndex; 2] {
+struct OrdinaryDoorEntries {
+    entry: StepIndex,
+    closed: StepIndex,
+}
+
+fn ordinary(rows: &mut Vec<Row>, variant: DoorVariant) -> OrdinaryDoorEntries {
     let show = |phase| invisible(variant, phase, DoorHold::Poll(Frames::ONE));
     let slide = |phase| invisible(variant, phase, DoorHold::Slide(Frames::ONE));
-    let [start, _, closed, ..] = append(rows, |at| {
-        let closed = at[2];
-        let cue = at[4];
-        let open = at[9];
-        let closing = at[11];
-        let [opening_1, opening_2, opening_3, opening_4] =
-            QUARTERS.map(|quarter| slide(Phase::Opening(quarter)));
-        let [closing_1, closing_2, closing_3, closing_4] =
-            QUARTERS.map(|quarter| slide(Phase::Closing(quarter)));
-        [
-            show(Phase::Starting),
-            choice(DoorCondition::SamusNear, open, closed),
-            show(Phase::Closed),
-            choice(DoorCondition::SamusNear, cue, closed),
-            Step::Signal(OpeningSound),
-            opening_1,
-            opening_2,
-            opening_3,
-            opening_4,
-            show(Phase::Open),
-            choice(DoorCondition::SamusNear, open, closing),
-            closing_1,
-            closing_2,
-            closing_3,
-            closing_4,
-            Step::Goto(closed),
-        ]
-    });
-    [start, closed]
+    let [entry, _, closed, ..] = append::<16>(
+        rows,
+        |[_, _, closed, _, cue, _, _, _, _, open, _, closing, ..]| {
+            let [opening_1, opening_2, opening_3, opening_4] =
+                QUARTERS.map(|quarter| slide(Phase::Opening(quarter)));
+            let [closing_1, closing_2, closing_3, closing_4] =
+                QUARTERS.map(|quarter| slide(Phase::Closing(quarter)));
+            [
+                show(Phase::Starting),
+                choice(DoorCondition::SamusNear, open, closed),
+                show(Phase::Closed),
+                choice(DoorCondition::SamusNear, cue, closed),
+                Step::Signal(OpeningSound),
+                opening_1,
+                opening_2,
+                opening_3,
+                opening_4,
+                show(Phase::Open),
+                choice(DoorCondition::SamusNear, open, closing),
+                closing_1,
+                closing_2,
+                closing_3,
+                closing_4,
+                Step::Goto(closed),
+            ]
+        },
+    );
+    OrdinaryDoorEntries { entry, closed }
 }
 
 fn shaft(rows: &mut Vec<Row>, ordinary_left: StepIndex) -> StepIndex {
