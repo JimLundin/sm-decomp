@@ -62,7 +62,7 @@ struct Cutting {
 }
 
 impl Cutting {
-    const fn rung_after(&self, step: MovieStep) -> bool {
+    const fn is_rung_due(&self, step: MovieStep) -> bool {
         step.number.strict_add(1).is_multiple_of(self.every)
             && step.number.strict_add(1) < step.frames
     }
@@ -139,7 +139,7 @@ impl MovieSaves {
         let rung = self
             .cutting
             .as_ref()
-            .filter(|plan| plan.rung_after(step))
+            .filter(|plan| plan.is_rung_due(step))
             .map(|_| PendingRung {
                 frame: step.number.strict_add(1),
                 record: lsnes.raw().to_vec(),
@@ -154,7 +154,7 @@ impl MovieSaves {
         self.native
             .iter()
             .any(|list| list.seeds_after(step).next().is_some())
-            || matches!(&self.cutting, Some(plan) if plan.rung_after(step))
+            || matches!(&self.cutting, Some(plan) if plan.is_rung_due(step))
     }
 }
 
