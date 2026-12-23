@@ -82,10 +82,17 @@ pub enum OptionsStage {
 impl OptionsStage {
     #[must_use]
     pub const fn way_out(self) -> Option<WayOut> {
-        if let Self::HandedOn(way_out) = self {
-            return Some(way_out);
+        match self {
+            Self::HandedOn(way_out) => Some(way_out),
+            Self::Loading(_)
+            | Self::Brightening(_)
+            | Self::Choosing(_)
+            | Self::Special(_)
+            | Self::DissolvingOut(_)
+            | Self::DissolvingIn(_)
+            | Self::Leaving { .. }
+            | Self::Returning(_) => None,
         }
-        None
     }
 }
 
