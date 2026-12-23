@@ -888,7 +888,7 @@ fn check_draw_list(output: &OutputRow, report: &FlightReport, id: &str) {
     let mut capped_counts = Vec::new();
     let mut outside = Vec::new();
     for (index, outcome) in frame.outcomes.iter().enumerate() {
-        let (written, capped) = match outcome {
+        match outcome {
             SpriteRequestOutcome::Admitted {
                 written,
                 capped,
@@ -901,16 +901,16 @@ fn check_draw_list(output: &OutputRow, report: &FlightReport, id: &str) {
                     Pieces(0),
                     "{id}: capped draws always fit their budget"
                 );
-                (written.0, capped.0)
+                written_counts.push(written.0);
+                capped_counts.push(capped.0);
             }
             SpriteRequestOutcome::OutsideWindow => {
                 outside.push(index);
-                (0, 0)
+                written_counts.push(0);
+                capped_counts.push(0);
             }
             SpriteRequestOutcome::MissingLayer => panic!("{id}: flight offers its own layer"),
-        };
-        written_counts.push(written);
-        capped_counts.push(capped);
+        }
     }
     if let Some(wanted) = &output.written {
         assert_eq!(wanted, &written_counts, "{id}: written counts");
