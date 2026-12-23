@@ -1978,7 +1978,8 @@ fn imported_timing_uses_frames_with_the_content_bound() {
         Err(ContentRefusal::FirstWait(too_long))
     );
     reaction.first_wait = longest;
-    let program::Step::Show { hold, .. } = &mut reaction.scripts[Script::Broken].0[1] else {
+    let program::Step::Show { hold, .. } = &mut reaction.scripts[Script::Broken].steps_mut()[1]
+    else {
         panic!("expected the show after the leading sound");
     };
     *hold = too_long;
@@ -1990,7 +1991,8 @@ fn imported_timing_uses_frames_with_the_content_bound() {
             hold: too_long
         }),
     );
-    let program::Step::Show { hold: duration, .. } = &mut reaction.scripts[Script::Broken].0[1]
+    let program::Step::Show { hold: duration, .. } =
+        &mut reaction.scripts[Script::Broken].steps_mut()[1]
     else {
         panic!("expected the show after the leading sound");
     };

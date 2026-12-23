@@ -38,7 +38,7 @@ fn a_run_reaches_the_rows_that_continue_it_and_counts_its_cuts_on_through_them()
     let ids: Vec<_> = chain
         .reached
         .iter()
-        .map(|entry| (entry.first, entry.row.id.0.as_str()))
+        .map(|entry| (entry.first, entry.row.id.as_str()))
         .collect();
     assert_eq!(
         ids,

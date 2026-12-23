@@ -35,7 +35,7 @@ fn a_tile_takes_each_pixel_from_a_bit_of_each_of_four_planes() {
     bytes[1] = 0x40;
     bytes[30] = 0x01;
     bytes[31] = 0x01;
-    let tile = sheet(&bytes, Depth::Four).unwrap().0[0];
+    let tile = sheet(&bytes, Depth::Four).unwrap().as_slice()[0];
     assert_eq!(tile.0[0][..2], [1, 2]);
     assert_eq!(tile.0[7][7], 12);
     let lit = tile.0.iter().flatten().filter(|&&pixel| pixel != 0).count();

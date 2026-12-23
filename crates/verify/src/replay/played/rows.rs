@@ -346,7 +346,7 @@ impl<'a> Rows<'a> {
             .reached
             .get(place)
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-        Ok((reached.row.id.0.clone(), own))
+        Ok((reached.row.id.as_str().to_owned(), own))
     }
 
     pub(crate) fn joined(

@@ -225,7 +225,7 @@ impl DoorEdit {
                 admitted,
             } => {
                 let to = target.index(&fixture);
-                fixture.rows.0[fixture.entries[variant].0] = Step::Goto(to);
+                fixture.rows.steps_mut()[fixture.entries[variant].0] = Step::Goto(to);
                 admitted
             }
             Self::NearSuccessor {
@@ -236,7 +236,7 @@ impl DoorEdit {
             } => {
                 let show = fixture.show_index(variant, phase(name, None));
                 let to = target.index(&fixture);
-                let choice = door_choice(&mut fixture.rows.0[show.next().0]);
+                let choice = door_choice(&mut fixture.rows.steps_mut()[show.next().0]);
                 assert_eq!(choice.when, DoorCondition::SamusNear);
                 choice.then = to;
                 admitted
@@ -272,7 +272,7 @@ impl DoorEdit {
                 admitted,
             } => {
                 let show = fixture.show_index(variant, phase(name, step));
-                role.edit(&mut fixture.rows.0[show.0]);
+                role.edit(&mut fixture.rows.steps_mut()[show.0]);
                 admitted
             }
             Self::OpeningSignals {
@@ -302,7 +302,7 @@ impl FixtureRows {
     fn loop_at_entry(&mut self, variant: DoorVariant) {
         let at = self.entries[variant];
         let starting = target_of_jump(&self.rows.steps()[at.0]);
-        self.rows.0[at.0] = Step::Family(DoorChoice {
+        self.rows.steps_mut()[at.0] = Step::Family(DoorChoice {
             when: DoorCondition::SamusNear,
             then: at,
             otherwise: starting,
@@ -323,7 +323,7 @@ impl FixtureRows {
             then: starting,
             otherwise: at,
         }));
-        self.rows.0[at.0] = Step::Family(DoorChoice {
+        self.rows.steps_mut()[at.0] = Step::Family(DoorChoice {
             when: first,
             then: detour,
             otherwise: starting,
@@ -331,7 +331,7 @@ impl FixtureRows {
     }
 
     fn replace_opening_signals(&mut self, show: StepIndex, count: usize) {
-        let choice = *door_choice(&mut self.rows.0[show.next().0]);
+        let choice = *door_choice(&mut self.rows.steps_mut()[show.next().0]);
         let first_cue = choice.then;
         assert!(matches!(
             self.rows.steps()[first_cue.0],
@@ -347,7 +347,7 @@ impl FixtureRows {
             .0
             .extend(std::iter::repeat_n(Step::Signal(OpeningSound), count));
         self.rows.0.push(Step::Goto(opening));
-        self.rows.0[show.next().0] = Step::Family(DoorChoice {
+        self.rows.steps_mut()[show.next().0] = Step::Family(DoorChoice {
             then: entrance,
             ..choice
         });
@@ -847,7 +847,7 @@ fn a_reachable_placement_loop_fails_content_admission() {
     let mut fixture = reference_rows();
     let variant = DoorVariant::DoorRight;
     let entry = fixture.entries[variant];
-    fixture.rows.0[entry.0] = Step::Goto(entry);
+    fixture.rows.steps_mut()[entry.0] = Step::Goto(entry);
     assert!(fixture.admit().is_none());
 }
 

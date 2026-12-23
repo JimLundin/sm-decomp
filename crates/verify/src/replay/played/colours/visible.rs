@@ -110,12 +110,11 @@ fn held_room_colours_compare_light_from_fetched_slots() -> Result<(), Outcome> {
         check(&original)?;
         let seen = shown(&record)?;
         let mut changed = original;
-        let spare = seen
+        let (spare, _) = seen
             .iter()
             .enumerate()
             .find(|&(slot, sample)| *sample == Sample::Unused && slot > 128 && slot % 16 != 0)
-            .unwrap()
-            .0;
+            .unwrap();
         changed[spare].0 ^= 1;
         check(&changed)?;
         let Some((slot, _)) = seen

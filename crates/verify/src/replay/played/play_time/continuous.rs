@@ -109,7 +109,7 @@ fn check(end: End) {
     let sources = tests::sources();
     let lock = read_lock(&sources).unwrap();
     let bounds = bind_rows(&fixture.row, &sources, &lock);
-    let first = bounds[fixture.row[0].id.as_str()].0;
+    let (first, _) = bounds[fixture.row[0].id.as_str()];
     let carry = fixture
         .case
         .iter()
@@ -165,7 +165,7 @@ fn check(end: End) {
         .iter()
         .flat_map(|case| case.spans.iter().map(move |span| (&case.id, span)));
     for (id, span) in spans {
-        let row_start = bounds[span.row.as_str()].0;
+        let (row_start, _) = bounds[span.row.as_str()];
         let first_cut = row_start.checked_add(span.cuts[0]).unwrap();
         if first_cut > last {
             continue;

@@ -1041,7 +1041,7 @@ fn vortex_spends_its_hold_outside_the_view() {
     let first = vortex_show(VortexLook::First);
     let second = vortex_show(VortexLook::Second);
     let hold = Frames::new(2).unwrap();
-    defaults.vortex.0[first.0] = Step::Show {
+    defaults.vortex.steps_mut()[first.0] = Step::Show {
         shows: VortexLook::First,
         hold,
     };

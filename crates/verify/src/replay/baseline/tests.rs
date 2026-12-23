@@ -6,7 +6,7 @@ use crate::replay::{
 
 fn fixture() -> (IndexSnapshot, Baseline, CaseResult) {
     let text = crate::replay::REPLAY_INDEX_TEXT;
-    let second_case = text.match_indices("[[case]]").nth(1).unwrap().0;
+    let (second_case, _) = text.match_indices("[[case]]").nth(1).unwrap();
     let snapshot = IndexSnapshot::parse(text.get(..second_case).unwrap()).unwrap();
     let case = snapshot.index().cases.first().unwrap();
     let hash = "0".repeat(64);

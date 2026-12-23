@@ -21,22 +21,20 @@ fn flyby_compares_the_shown_plane_tiles_and_body_colours() -> Result<(), Outcome
     check(live)?;
 
     let mut spare = live.clone();
-    let spare_slot = FLYBY_COLOURS
+    let (spare_slot, _) = FLYBY_COLOURS
         .zip(picture.colours)
         .find(|&(_, shown)| shown == Sample::Unused)
-        .unwrap()
-        .0;
+        .unwrap();
     spare.memory.cgram[spare_slot].0 ^= 1;
     spare.committed.mode7.select.0 ^= 0x04;
     spare.batch.registers.mode7.matrix = [0; 4];
     check(&spare)?;
 
     let mut visible = live.clone();
-    let shown_slot = FLYBY_COLOURS
+    let (shown_slot, _) = FLYBY_COLOURS
         .zip(picture.colours)
         .find(|&(_, shown)| shown == Sample::Fetched)
-        .unwrap()
-        .0;
+        .unwrap();
     visible.memory.cgram[shown_slot].0 ^= 1;
     assert_eq!(
         check(&visible),

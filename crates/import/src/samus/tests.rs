@@ -126,7 +126,7 @@ fn check_upload(tables: &Tables, body: &SamusAssets, id: TileDefinitionId, tiles
         let (chunks, remainder) = native.as_chunks::<32>();
         assert_eq!(remainder.len(), 0);
         let mut packed = chunks.iter();
-        for tile in &strip.tiles().0 {
+        for tile in strip.tiles().as_slice() {
             check_pixels(tile, packed.next().expect("source tile"), id);
         }
         assert!(packed.next().is_none());

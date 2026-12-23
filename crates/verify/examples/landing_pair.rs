@@ -75,12 +75,12 @@ struct Source {
 impl Source {
     fn new(row: &Row, expected_cut: u64) -> Self {
         Self {
-            row: row.id.0.clone(),
+            row: row.id.as_str().to_owned(),
             start: row.start.to_string(),
             seed_record_sha256: row.seed_record.map(|pin| pin.to_string()),
             seed_words_sha256: row.seed_words.map(|pin| pin.to_string()),
             pads_sha256: row.pads.to_string(),
-            frames: row.frames.0,
+            frames: row.frames.count(),
             expected_cut,
             lsnes_sha256: None,
             recorded_server_sha256: None,
