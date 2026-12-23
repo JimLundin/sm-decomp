@@ -333,15 +333,36 @@ enum RecordedValue<T, Raw> {
     Unrecognized(Raw),
 }
 
-fn map_bytes(
-    maps: [(&MapCells, RecordedValue<MapAvailability, u8>); 2],
+fn append_map(
+    mut bytes: Vec<u8>,
+    cells: &MapCells,
+    availability: &RecordedValue<MapAvailability, u8>,
 ) -> Result<Vec<u8>, Outcome> {
-    let mut bytes = Vec::new();
-    for (cells, available) in maps {
-        bytes.extend(cells.to_bitmap());
-        bytes.extend(encode("landing.map", &available)?);
-    }
+    bytes.extend(cells.to_bitmap());
+    bytes.extend(encode("landing.map", availability)?);
     Ok(bytes)
+}
+
+fn played_map_bytes(maps: &AreaMaps) -> Result<Vec<u8>, Outcome> {
+    let active = append_map(
+        Vec::new(),
+        &maps.active.cells,
+        &RecordedValue::Known(maps.active.available),
+    )?;
+    append_map(
+        active,
+        &maps.crateria.cells,
+        &RecordedValue::Known(maps.crateria.available),
+    )
+}
+
+fn recorded_map_bytes(arrival: &FrameRecord) -> Result<Vec<u8>, Outcome> {
+    let active = map_cells(arrival, 0x07f7)?;
+    let active_availability = map_availability(arrival, 0x0789)?;
+    let crateria = map_cells(arrival, 0xcd52)?;
+    let crateria_availability = map_availability(arrival, 0xd908)?;
+    let bytes = append_map(Vec::new(), &active, &active_availability)?;
+    append_map(bytes, &crateria, &crateria_availability)
 }
 
 fn map_availability(
@@ -371,6 +392,12 @@ impl ObservedEntrance {
 }
 
 #[derive(serde::Serialize)]
+struct RecordedRoom {
+    placement: Placement,
+    entry_door: Option<types::DoorwayId>,
+}
+
+#[derive(serde::Serialize)]
 struct CarriedReading {
     flow: RecordedValue<Flow, [u16; 2]>,
     finished_frames: u16,
@@ -378,7 +405,7 @@ struct CarriedReading {
     capacity: u16,
     area: RecordedValue<Area, u16>,
     entrance: ObservedEntrance,
-    room: (Placement, Option<types::DoorwayId>),
+    room: RecordedRoom,
 }
 
 impl CarriedReading {
@@ -412,7 +439,13 @@ impl CarriedReading {
             capacity,
             area: area_index,
             entrance: ObservedEntrance::recorded(entrance),
-            room: placement(record)?,
+            room: {
+                let (placement, entry_door) = placement(record)?;
+                RecordedRoom {
+                    placement,
+                    entry_door,
+                }
+            },
         })
     }
 }
@@ -465,22 +498,13 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
                 capacity: progress.inventory.supplies.energy_capacity.get(),
                 area: RecordedValue::Known(loader.area()),
                 entrance,
-                room: (run.placement, run.entry_door),
+                room: RecordedRoom {
+                    placement: run.placement,
+                    entry_door: run.entry_door,
+                },
             },
         )?,
-        values(
-            "landing.map",
-            map_bytes([
-                (
-                    &maps.active.cells,
-                    RecordedValue::Known(maps.active.available),
-                ),
-                (
-                    &maps.crateria.cells,
-                    RecordedValue::Known(maps.crateria.available),
-                ),
-            ])?,
-        ),
+        values("landing.map", played_map_bytes(&maps)?),
         upload(loader.phase())?,
         light(&video.committed),
         packed(
@@ -539,19 +563,7 @@ fn expected(arrival: &FrameRecord, accepted: Bytes) -> Result<ExpectedCut, Outco
     let state = Vec::from([
         Observation::quantity("landing.random", i64::from(word(arrival, 0x05e5)?)),
         Observation::unframed("landing.carried", &CarriedReading::recorded(arrival)?)?,
-        values(
-            "landing.map",
-            map_bytes([
-                (
-                    &map_cells(arrival, 0x07f7)?,
-                    map_availability(arrival, 0x0789)?,
-                ),
-                (
-                    &map_cells(arrival, 0xcd52)?,
-                    map_availability(arrival, 0xd908)?,
-                ),
-            ])?,
-        ),
+        values("landing.map", recorded_map_bytes(arrival)?),
         observed_work(accepted)?,
     ]);
     Ok(payload(
