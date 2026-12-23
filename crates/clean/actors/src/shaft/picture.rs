@@ -245,19 +245,15 @@ impl ShaftPictureOpportunity {
         overlay: OverlayVisit,
         elevator_at_start: ElevatorAtStart,
     ) -> Self {
-        if matches!(overlay, OverlayVisit::Skipped)
-            || matches!(route, ShaftRoute::Play(ShaftRoomWork::Held))
-        {
-            return Self::Hold;
+        match (overlay, route) {
+            (OverlayVisit::Skipped, _) | (_, ShaftRoute::Play(ShaftRoomWork::Held)) => Self::Hold,
+            (OverlayVisit::Visited, ShaftRoute::Play(ShaftRoomWork::Continued)) => {
+                Self::Prepare(ShaftPreparation::Ordinary(shaft_body(elevator_at_start)))
+            }
+            (OverlayVisit::Visited, ShaftRoute::Passage) => {
+                Self::Prepare(ShaftPreparation::Passage(shaft_body(elevator_at_start)))
+            }
         }
-        let body = match elevator_at_start {
-            ElevatorAtStart::Unlocked => BodyChoice::Ordinary,
-            ElevatorAtStart::Locked => BodyChoice::Standing,
-        };
-        Self::Prepare(match route {
-            ShaftRoute::Play(_) => ShaftPreparation::Ordinary(body),
-            ShaftRoute::Passage => ShaftPreparation::Passage(body),
-        })
     }
 
     #[must_use]
@@ -269,6 +265,13 @@ impl ShaftPictureOpportunity {
             return ShaftPicture::Hold;
         };
         ShaftPicture::Prepare(preparation.compose(contributions))
+    }
+}
+
+const fn shaft_body(elevator: ElevatorAtStart) -> BodyChoice {
+    match elevator {
+        ElevatorAtStart::Unlocked => BodyChoice::Ordinary,
+        ElevatorAtStart::Locked => BodyChoice::Standing,
     }
 }
 
