@@ -13,6 +13,7 @@ use crate::replay::{
     runner,
     sprites::{SpritePicture, oam_bytes},
 };
+use core::ops::Range;
 use game::production::played::{room_video::RoomVideo, station};
 use game::state::video::{OAM_SPRITES, Oam, Registers, Video};
 use oracle_record::FrameRecord;
@@ -84,7 +85,7 @@ impl DrawComparison {
         &self,
         cut: u64,
         field: &str,
-        slots: Span,
+        slots: Range<usize>,
     ) -> Result<PictureRead<Observation>, Outcome> {
         let expected = selected_draws(&self.native, slots.clone())?;
         let actual = selected_draws(&self.produced, slots.clone())?;
@@ -109,7 +110,7 @@ fn recorded_shadow(record: &FrameRecord, cut: u64) -> Result<&[u8], Outcome> {
         .ok_or_else(|| data_failure(Some(cut), "shaft prepared sprites"))
 }
 
-fn selected_draws(picture: &SpritePicture, slots: Span) -> Result<Vec<u8>, Outcome> {
+fn selected_draws(picture: &SpritePicture, slots: Range<usize>) -> Result<Vec<u8>, Outcome> {
     let placements = picture.placements(slots.clone());
     let length = u16::try_from(placements.len())
         .map_err(|_| data_failure(None, "shaft object drawing length"))?;
@@ -138,20 +139,20 @@ fn physical_sprites(video: &Video, display: &Registers) -> Result<SpritePicture,
 enum ElevatorCut {
     Ordinary,
     Locked,
-    LockedAndSuspended,
+    Suspended,
 }
 
-struct Selection<'a> {
-    writer: Option<&'a Picture>,
+struct Selection {
+    writer: Option<Picture>,
     prepared_prefix: u8,
     overlay_pieces: u8,
     locked_prefix: usize,
     elevator: ElevatorCut,
 }
 
-impl<'a> Selection<'a> {
+impl Selection {
     fn at(
-        witnesses: &'a crate::replay::played::witnesses::Witnesses,
+        witnesses: &crate::replay::played::witnesses::Witnesses,
         turn: &Turn<'_>,
     ) -> Result<Self, Outcome> {
         let &Turn {
@@ -172,12 +173,12 @@ impl<'a> Selection<'a> {
         {
             ElevatorCut::Ordinary
         } else if crate::replay::blackout::final_room_overrun(previous, current) {
-            ElevatorCut::LockedAndSuspended
+            ElevatorCut::Suspended
         } else {
             ElevatorCut::Locked
         };
         Ok(Self {
-            writer: writers.picture(place),
+            writer: writers.picture(place).copied(),
             prepared_prefix: shaft.prepared_prefix,
             overlay_pieces: writers.overlay_pieces,
             locked_prefix: usize::from(shaft.locked_prefix),
@@ -189,20 +190,20 @@ impl<'a> Selection<'a> {
 fn picture(
     videos: PictureVideos<'_>,
     turn: &Turn<'_>,
-    selected: &Selection<'_>,
+    selected: &Selection,
     retained: usize,
 ) -> Result<PictureRead<Vec<Observation>>, Outcome> {
     let &Turn { current, cut, .. } = turn;
     let video = &videos.produced.video;
-    let pending = |name: &str, slots: Span| {
+    let pending = |name: &str, slots: Range<usize>| {
         DrawComparison::at(videos, turn, Lane::Prepared)?.compare(cut, name, slots)
     };
-    let published = |name: &str, slots: Span| {
+    let published = |name: &str, slots: Range<usize>| {
         DrawComparison::at(videos, turn, Lane::Published)?.compare(cut, name, slots)
     };
     let prefix = usize::from(selected.prepared_prefix);
-    let observations = match selected.writer {
-        Some(Picture::Prepare) => {
+    let observations = match (selected.writer, selected.elevator) {
+        (Some(Picture::Prepare), _) => {
             held!(
                 cut,
                 "shaft-picture.pending-cursor",
@@ -211,7 +212,7 @@ fn picture(
             )?;
             Vec::from([pending("shaft-picture.prepared-prefix", 0..prefix)?])
         }
-        Some(Picture::Publish) => {
+        (Some(Picture::Publish), _) => {
             held!(
                 cut,
                 "shaft-picture.consumed-cursor",
@@ -219,29 +220,25 @@ fn picture(
             )?;
             Vec::from([published("shaft-picture.published-prefix", 0..prefix)?])
         }
-        Some(Picture::FirstEffect { lane, slot }) => {
-            let first = usize::from(*slot);
+        (Some(Picture::FirstEffect { lane, slot }), _) => {
+            let first = usize::from(slot);
             let span = first..first.saturating_add(1);
             Vec::from([match lane {
                 Lane::Prepared => pending("shaft-picture.pending-first-effect", span)?,
                 Lane::Published => published("shaft-picture.published-first-effect", span)?,
             }])
         }
-        Some(Picture::Overlay { slot }) => {
-            let first = usize::from(*slot);
+        (Some(Picture::Overlay { slot }), _) => {
+            let first = usize::from(slot);
             Vec::from([pending(
                 "shaft-picture.overlay-after-effects",
                 first..first.saturating_add(usize::from(selected.overlay_pieces)),
             )?])
         }
-        None if matches!(
-            selected.elevator,
-            ElevatorCut::Locked | ElevatorCut::LockedAndSuspended
-        ) =>
-        {
+        (None, ElevatorCut::Locked | ElevatorCut::Suspended) => {
             let observations =
                 locked_picture(selected.locked_prefix, retained, pending, published)?;
-            if selected.elevator == ElevatorCut::LockedAndSuspended {
+            if selected.elevator == ElevatorCut::Suspended {
                 held!(
                     cut,
                     "shaft-picture.suspended-cursor",
@@ -250,7 +247,7 @@ fn picture(
             }
             observations
         }
-        _ => Vec::new(),
+        (None, ElevatorCut::Ordinary) => Vec::new(),
     };
     let (native, held) = observations
         .into_iter()
@@ -263,13 +260,12 @@ struct PictureRead<T> {
     native: T,
     held: T,
 }
-type Span = core::ops::Range<usize>;
 
 fn locked_picture(
     prefix: usize,
     retained: usize,
-    pending: impl Fn(&str, Span) -> Result<PictureRead<Observation>, Outcome>,
-    published: impl Fn(&str, Span) -> Result<PictureRead<Observation>, Outcome>,
+    pending: impl Fn(&str, Range<usize>) -> Result<PictureRead<Observation>, Outcome>,
+    published: impl Fn(&str, Range<usize>) -> Result<PictureRead<Observation>, Outcome>,
 ) -> Result<Vec<PictureRead<Observation>>, Outcome> {
     let mut observations = Vec::from([
         pending("shaft-picture.pending-locked-prefix", 0..prefix)?,
@@ -339,7 +335,7 @@ fn check_hall_publication(
     }: HeldHall<'_>,
     after: &Run<'_>,
     turn: &Turn<'_>,
-    writer: Option<&Picture>,
+    writer: Option<Picture>,
 ) -> Result<(), Outcome> {
     let &Turn {
         current: record,
@@ -475,7 +471,7 @@ pub(crate) fn run(
         )?;
         if matches!(
             selected.elevator,
-            ElevatorCut::Locked | ElevatorCut::LockedAndSuspended
+            ElevatorCut::Locked | ElevatorCut::Suspended
         ) {
             let art = &run.played.content().vent_content.figures;
             retained = retained.max(super::super::steam::mounted_picture::live_end(
