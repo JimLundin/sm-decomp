@@ -8,6 +8,7 @@ description = "The shared-random model, built from its behaviour spec"
 
 [dependencies]
 serde = { workspace = true, features = ["derive"] }
+types = { path = "../types" }
 
 [dev-dependencies]
 toml.workspace = true

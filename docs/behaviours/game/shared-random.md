@@ -1,6 +1,6 @@
 # Shared random sequence
 
-Mechanisms: none
+Mechanisms: types::bounded
 
 Power-on sets the shared sequence. Each completed draw advances it and
 returns the new number. [Vectors](../../../scenarios/vectors/shared-random.toml).

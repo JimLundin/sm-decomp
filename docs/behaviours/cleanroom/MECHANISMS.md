@@ -42,6 +42,12 @@ A checked step down returns one less within the range
 and no value at the minimum, and a checked step up one more and no value at the maximum. Each quantity keeps its own type and its own rules for what
 happens there.
 
+Adding two words in a range from zero through `MAX` gives a value in that range
+and a carry. The carry is set when the sum exceeds `MAX`. In that case the value
+counts from zero again after `MAX`. For a full word, 65,535 plus one gives zero
+and sets the carry. [A shared random draw](../game/shared-random.md#advancerandom)
+uses the carry from its first sum in its final addition.
+
 For a saved quantity, the canonical codec writes its scalar as one byte or a little-endian
 word. Loading checks the same bounds as construction. Positive word counts use
 `NonZeroU16`, which lets `Option` use zero for absence in memory.
@@ -106,7 +112,7 @@ bounded_end_steps! {
 
 | Mechanism | What it holds | How a spec states its rows | Specs that use it |
 | --- | --- | --- | --- |
-| `types::bounded` | a number within a fixed inclusive range | the units, bounds and rule at a limit, as in [checked ranges](#checked-ranges) | world-blocks, screen-light, screens-arrival, screens-options, boss-ceres-ridley, samus-health, audio-music-request |
+| `types::bounded` | a number within a fixed inclusive range | the units, bounds and rule at a limit, as in [checked ranges](#checked-ranges) | world-blocks, screen-light, screens-arrival, screens-options, boss-ceres-ridley, samus-health, audio-music-request, shared-random |
 | `render::light` | the screen's light, blank or lit at a level from 0 to 15, a fade's count, and one rule that fades the light by a row | a fade row: which way, how many levels a step, its pace and count convention, how it ends | screens-boot, screens-timeline, screen-light, screens-title, screens-file-select, screens-options, screens-arrival, screens-flight, world-landing-load, screens-intro, screens-explosion, screens-zebes, screens-blackout |
 | `render::cinematic` | `CinematicView`, the visible layers of a cinematic picture | mosaic page, ship and sprites, or sprites only | screens-departure, screens-zebes |
 | `render::colour_effects` | runs of colours stepped through timed samples, and the places that hold the running ones | a colour effect: its colours, each sample's hold, what happens at its end | screens-departure, screens-explosion, screens-zebes, world-palette-effects |
