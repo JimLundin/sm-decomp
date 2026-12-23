@@ -59,14 +59,14 @@ pub(crate) const fn next_stage(stage: BoostStage) -> BoostStage {
     }
 }
 
-const BOOSTING_LAP_STAGE_MANY_WAITING: BoostStage = BoostStage::Stage3;
+const FALLBACK_BOOST_STAGE: BoostStage = BoostStage::Stage3;
 
 #[must_use]
 pub(crate) fn boosting_lap_stage(waiting: SoundsWaiting) -> BoostStage {
     BoostStage::ALL
         .get(usize::from(waiting.get()))
         .copied()
-        .unwrap_or(BOOSTING_LAP_STAGE_MANY_WAITING)
+        .unwrap_or(FALLBACK_BOOST_STAGE)
 }
 
 #[must_use]
