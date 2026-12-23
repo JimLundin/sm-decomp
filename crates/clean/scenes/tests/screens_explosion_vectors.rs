@@ -1950,10 +1950,11 @@ fn burst_repeat(from: usize, times: u16) -> program::Step<clip::Clip<BurstShow>>
 
 type BurstProgram = program::Program<clip::Clip<BurstShow>>;
 
-fn invalid_burst_programs() -> impl IntoIterator<Item = (&'static str, BurstProgram)> {
+#[test]
+fn burst_track_rejects_malformed_construction_and_readback() {
     let show = || clip::show(BurstShow::Blank, program::Frames::ONE);
     let repeat = || burst_repeat(0, 2);
-    [
+    for (case, rows) in [
         ("no rows", ::std::vec::Vec::new()),
         ("no shows", ::std::vec::Vec::from([program::Step::End])),
         ("empty repeat", vec![repeat(), program::Step::End]),
@@ -1984,24 +1985,22 @@ fn invalid_burst_programs() -> impl IntoIterator<Item = (&'static str, BurstProg
             "repeat from another show",
             vec![show(), show(), burst_repeat(1, 2), program::Step::End],
         ),
-    ]
-    .map(|(case, rows)| (case, program::Program(rows)))
+    ] {
+        assert_burst_refused(case, program::Program(rows));
+    }
 }
 
-#[test]
-fn burst_track_rejects_malformed_construction_and_readback() {
-    for (case, program) in invalid_burst_programs() {
-        assert!(
-            BurstTrack::new(program.clone(), colours("Bursts")).is_err(),
-            "{case}"
-        );
-        let encoded = toml::to_string(&SavedBurstTrack {
-            program,
-            palette: colours("Bursts"),
-        })
-        .unwrap();
-        assert!(toml::from_str::<BurstTrack>(&encoded).is_err(), "{case}");
-    }
+fn assert_burst_refused(case: &str, program: BurstProgram) {
+    assert!(
+        BurstTrack::new(program.clone(), colours("Bursts")).is_err(),
+        "{case}"
+    );
+    let encoded = toml::to_string(&SavedBurstTrack {
+        program,
+        palette: colours("Bursts"),
+    })
+    .unwrap();
+    assert!(toml::from_str::<BurstTrack>(&encoded).is_err(), "{case}");
 }
 
 #[test]
