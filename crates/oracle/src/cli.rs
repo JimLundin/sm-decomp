@@ -706,7 +706,7 @@ fn read_corpus_lock(path: &Path) -> Result<crate::lock::Lock, String> {
                 .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
     };
     for row in &lock.rows {
-        if !name(&row.id.0)
+        if !name(row.id.as_str())
             || matches!(&row.start, crate::lock::Start::Seed { capture, .. } if !name(capture))
         {
             return Err(format!("{}: invalid row or seed name", path.display()));
@@ -849,7 +849,7 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
     let image = read_file(&rom)?;
     let manifest = read_corpus_lock(&lock)?;
     for id in &only {
-        if !manifest.rows.iter().any(|row| row.id.0 == *id) {
+        if !manifest.rows.iter().any(|row| row.id.as_str() == *id) {
             return Err(format!("{id}: no such row in the lock").into());
         }
     }
@@ -876,7 +876,7 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
         .map(|(_, row)| row)
         .take(limit);
     for row in entries {
-        let id = &row.id.0;
+        let id = row.id.as_str();
         let sources = match crate::corpus::Sources::read(&bundle, row) {
             Ok(sources) => sources,
             Err(error) => {

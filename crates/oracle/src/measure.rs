@@ -96,7 +96,7 @@ impl Measurements {
     }
 
     fn decompression(&mut self, index: usize, hit: &Hit) {
-        let (pc, beam) = (hit.pc, hit.beam);
+        let &Hit { pc, beam, .. } = hit;
         if DECOMPRESSION_ENTRIES.contains(&pc) {
             let [low, high, bank, _] = hit.peek;
             let source = u32::from_le_bytes([low, high, bank, 0]);

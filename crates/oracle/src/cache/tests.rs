@@ -17,7 +17,7 @@ fn the_writer_and_reader_agree_on_lean_v3_keys_deltas_and_pins() {
     };
     let lsnes = Sha256::of(b"synthetic recorder");
     let path = sandbox.path();
-    let mut writer = Writer::create(path, &row.id.0)
+    let mut writer = Writer::create(path, row.id.as_str())
         .unwrap()
         .watching(&[0x80_9000]);
     let mut record = crate::record::lsnes::blank();
@@ -38,7 +38,7 @@ fn the_writer_and_reader_agree_on_lean_v3_keys_deltas_and_pins() {
     });
     writer.push(&record).unwrap();
     let length = writer.finish(&row, lsnes).unwrap();
-    let root = path.join(&row.id.0);
+    let root = path.join(row.id.as_str());
     let index = std::fs::read_to_string(root.join("lean.txt")).unwrap();
     assert_eq!(
         index.lines().next(),
