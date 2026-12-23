@@ -111,7 +111,7 @@ fn at(x: u16, y: u16) -> Position {
     }
 }
 
-const EXPORTED_AT: (u16, u16) = (0xEC, 0x194);
+const EXPORTED_AT: Pair<u16> = Pair { x: 0xEC, y: 0x194 };
 
 fn door_exports() -> Exports {
     let inputs = quiet_passage_inputs(
@@ -120,10 +120,10 @@ fn door_exports() -> Exports {
         ContentsProgress::Population,
     );
     let scene = Scene {
-        her: at(EXPORTED_AT.0, EXPORTED_AT.1),
+        her: at(EXPORTED_AT.x, EXPORTED_AT.y),
         seen: Pair {
-            x: Wrapping(EXPORTED_AT.0),
-            y: Wrapping(EXPORTED_AT.1),
+            x: Wrapping(EXPORTED_AT.x),
+            y: Wrapping(EXPORTED_AT.y),
         },
         camera: at(0, 0x100),
         palettes: dark_palettes(),
@@ -652,7 +652,7 @@ fn energy() -> WholeEnergy {
 fn check_passage(row: &PassageVector) {
     let id = &row.id;
     let exports = door_exports();
-    let exported = at(EXPORTED_AT.0, EXPORTED_AT.1);
+    let exported = at(EXPORTED_AT.x, EXPORTED_AT.y);
     let carried = player::State::appears(at(0x10, 0x20), Facing::Left, energy());
     assert_ne!(
         carried.movement.position, exported,
