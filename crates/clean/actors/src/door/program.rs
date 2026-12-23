@@ -321,11 +321,7 @@ impl DoorProgram {
             ..position
         };
         entrance_inputs([position, far]).all(|inputs| {
-            let mut turn = DoorTurn {
-                position,
-                inputs: &inputs,
-                rules: &rules,
-            };
+            let mut turn = DoorTurn::new(position, inputs, &rules);
             let expected = turn.expected_entrance(variant.kind(), phase);
             let ran = program::run(cursor, self.rows(), &mut turn);
             let show = ran
@@ -394,10 +390,17 @@ fn entrance_inputs(her_positions: [Pair<Px>; 2]) -> impl Iterator<Item = Inputs>
         })
 }
 
-pub(super) struct DoorTurn<'a> {
-    pub position: Pair<Px>,
-    pub inputs: &'a Inputs,
-    pub rules: &'a Rules,
+pub(super) struct DoorTurn {
+    position: Pair<Px>,
+    inputs: Inputs,
+    timing: DoorTiming,
+}
+
+struct DoorTiming {
+    reach: u16,
+    poll: Option<Frames>,
+    slide: Option<Frames>,
+    slam: Option<Frames>,
 }
 
 struct DoorEntrance {
@@ -405,7 +408,20 @@ struct DoorEntrance {
     cue: Option<OpeningSound>,
 }
 
-impl DoorTurn<'_> {
+impl DoorTurn {
+    pub(crate) const fn new(position: Pair<Px>, inputs: Inputs, rules: &Rules) -> Self {
+        Self {
+            position,
+            inputs,
+            timing: DoorTiming {
+                reach: rules.reach,
+                poll: rules.poll,
+                slide: rules.hold,
+                slam: rules.slam,
+            },
+        }
+    }
+
     fn expected_entrance(&self, kind: DoorKind, phase: Phase) -> DoorEntrance {
         let near = self.passes(DoorCondition::SamusNear);
         let cue = if phase == Phase::Closed && near {
@@ -458,7 +474,7 @@ impl DoorTurn<'_> {
 
     fn passes(&self, condition: DoorCondition) -> bool {
         match condition {
-            DoorCondition::SamusNear => self.inputs.she_is_near(self.position, self.rules.reach),
+            DoorCondition::SamusNear => self.inputs.she_is_near(self.position, self.timing.reach),
             DoorCondition::RidleyHasFled => self.inputs.stage.ridley_has_fled(),
             DoorCondition::RidleyDefeated => self.inputs.ridley == RidleyOutcome::Defeated,
             DoorCondition::Getaway => self.inputs.stage == Stage::Getaway,
@@ -466,13 +482,13 @@ impl DoorTurn<'_> {
     }
 }
 
-impl program::Owner<DoorFamily> for DoorTurn<'_> {
+impl program::Owner<DoorFamily> for DoorTurn {
     fn frames(&self, hold: &DoorHold) -> Frames {
         match *hold {
             DoorHold::Fixed(frames) => frames,
-            DoorHold::Poll(frames) => self.rules.poll.unwrap_or(frames),
-            DoorHold::Slide(frames) => self.rules.hold.unwrap_or(frames),
-            DoorHold::Slam(frames) => self.rules.slam.unwrap_or(frames),
+            DoorHold::Poll(frames) => self.timing.poll.unwrap_or(frames),
+            DoorHold::Slide(frames) => self.timing.slide.unwrap_or(frames),
+            DoorHold::Slam(frames) => self.timing.slam.unwrap_or(frames),
         }
     }
 
