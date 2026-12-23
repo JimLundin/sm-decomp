@@ -47,7 +47,7 @@ impl RoomCells {
                 let _ = self.get(at).ok_or(DoorRefusal::Outside(at))?;
                 Ok((door, at))
             })
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<_>, DoorRefusal>>()?;
         for (door, at) in placements {
             let cell = self.get_mut(at).ok_or(DoorRefusal::Outside(at))?;
             stamp_door(cell, door);

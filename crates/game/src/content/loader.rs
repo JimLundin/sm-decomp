@@ -475,7 +475,7 @@ pub fn slope_shapes(slopes: &Slopes) -> Result<SlopeShapes, ContentFault> {
         };
         Ok((ShapeNumber(count), resolved))
     });
-    Ok(SlopeShapes(shapes.collect::<Result<_, _>>()?))
+    Ok(SlopeShapes(shapes.collect::<Result<_, ContentFault>>()?))
 }
 
 pub fn resolved_slope(
