@@ -3445,21 +3445,26 @@ struct ActorRow {
 
 impl ActorRow {
     fn occupant(&self, id: &str) -> StationActor {
-        let mut actor = match (&self.door, &self.before) {
+        match (&self.door, &self.before) {
             (Some(model), Some(before)) => {
                 assert_eq!(self.actor, ActorName::Door);
                 StationActor::Room(RoomActor::Door(door(model, before)))
             }
-            (None, None) => named_actor(self.actor),
+            (None, None) => match self.actor {
+                ActorName::Ridley => {
+                    let ridley = match self.warning_ready {
+                        Some(WarningHandoff::Ready) => returned_ridley(),
+                        None => placed_ridley(),
+                    };
+                    StationActor::Head(Box::new(HeadActor::Ridley(ridley)))
+                }
+                name @ (ActorName::Overlay
+                | ActorName::Warning
+                | ActorName::Vent
+                | ActorName::Door) => named_actor(name),
+            },
             _ => panic!("{id}: a door states its door and its before"),
-        };
-        if let StationActor::Head(head) = &mut actor
-            && let HeadActor::Ridley(ridley) = head.as_mut()
-            && self.warning_ready == Some(WarningHandoff::Ready)
-        {
-            ridley.phase = RidleyPhase::Getaway(GetawayState::WarningReady);
         }
-        actor
     }
 }
 
@@ -3701,23 +3706,27 @@ fn placed_walls() -> PlacedWalls {
     }
 }
 
+struct InjectedTurn {
+    action: ActorAction,
+    hit: Option<FrameHit>,
+}
+
 fn vector_turn(
     at: Slot,
     actor: &StationActor,
     row: &OwnTurnRow,
     drew: impl FnOnce() -> u16,
 ) -> ActorTurn {
-    let mut hit = None;
-    let action = match actor {
+    let InjectedTurn { action, hit } = match actor {
         StationActor::Head(head) => match head.as_ref() {
             HeadActor::Ridley(_) => {
                 assert!(row.escape.is_none() && row.burst.is_none());
-                hit = row.hit.as_ref().map(|contact| FrameHit {
+                let hit = row.hit.as_ref().map(|contact| FrameHit {
                     hit: touch(contact),
                     worth: actors::bosses::ridley::tail::TAIL_DAMAGE,
                     by: at,
                 });
-                ActorAction::Ridley {
+                let action = ActorAction::Ridley {
                     shake: row.shake.map(shake_start),
                     stage: row.stage,
                     placed: match row.walls {
@@ -3728,7 +3737,8 @@ fn vector_turn(
                     sounds: Vec::new(),
                     picture_sound: None,
                     late_room_sound: None,
-                }
+                };
+                InjectedTurn { action, hit }
             }
             HeadActor::Warning { .. } => {
                 assert!(
@@ -3737,13 +3747,14 @@ fn vector_turn(
                         .flatten()
                         .all(|&name| name == ShownName::Glow)
                 );
-                ActorAction::Warning {
+                let action = ActorAction::Warning {
                     defeat: match row.escape {
                         Some(EscapeStart::Starts) => Some(CeresDefeat::MainBoss),
                         Some(EscapeStart::Unchanged) | None => None,
                     },
                     sound: None,
-                }
+                };
+                InjectedTurn { action, hit: None }
             }
             HeadActor::Lights | HeadActor::Overlay(_) => {
                 assert!(
@@ -3752,7 +3763,7 @@ fn vector_turn(
                         .flatten()
                         .all(|&name| name == ShownName::Beacon)
                 );
-                ActorAction::Overlay {
+                let action = ActorAction::Overlay {
                     turn: OverlayTurn {
                         figure: None,
                         lights: None,
@@ -3763,17 +3774,21 @@ fn vector_turn(
                         Some(RumbleBurstOffer::Bursts) => Some(drew()),
                         Some(RumbleBurstOffer::Quiet) | None => None,
                     },
-                }
+                };
+                InjectedTurn { action, hit: None }
             }
         },
         StationActor::Room(RoomActor::Vent(_)) => {
             let touch = row.hit.as_ref().map(touch);
-            hit = touch.map(|touch_hit| FrameHit {
+            let hit = touch.map(|touch_hit| FrameHit {
                 hit: touch_hit,
                 worth: 0,
                 by: at,
             });
-            ActorAction::Vent(VentTurn::Unmounted { touch })
+            InjectedTurn {
+                action: ActorAction::Vent(VentTurn::Unmounted { touch }),
+                hit,
+            }
         }
         StationActor::Room(RoomActor::Door(_) | RoomActor::MountedVent(_)) => {
             panic!("{at:?} does not take an injected turn")
@@ -3799,23 +3814,28 @@ fn any_door() -> RoomActor {
     )
 }
 
+fn placed_ridley() -> CeresRidley {
+    CeresRidley::place(RidleyOutcome::Undefeated)
+        .expect("Ridley is undefeated")
+        .ridley
+}
+
+fn returned_ridley() -> CeresRidley {
+    CeresRidley {
+        phase: RidleyPhase::Getaway(GetawayState::WarningReady),
+        ..placed_ridley()
+    }
+}
+
 fn named_actor(name: ActorName) -> StationActor {
-    let ridley = || {
-        CeresRidley::place(RidleyOutcome::Undefeated)
-            .expect("Ridley is undefeated")
-            .ridley
-    };
     let head = match name {
         ActorName::Overlay => {
             HeadActor::Overlay(place_shaft_overlay(Stage::Escape, point([0, 0])).overlay)
         }
-        ActorName::Ridley => HeadActor::Ridley(ridley()),
+        ActorName::Ridley => HeadActor::Ridley(placed_ridley()),
         ActorName::Warning => HeadActor::Warning {
             state: WarningState::ready(),
-            last: CeresRidley {
-                phase: RidleyPhase::Getaway(GetawayState::WarningReady),
-                ..ridley()
-            },
+            last: returned_ridley(),
         },
         ActorName::Vent => {
             return StationActor::Room(RoomActor::Vent(Vent::place(
