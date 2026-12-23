@@ -137,6 +137,11 @@ const fn ammo(kind: Ammo) -> StockWords {
     }
 }
 
+const fn low_byte(word: u16) -> u8 {
+    let [byte, _] = word.to_le_bytes();
+    byte
+}
+
 fn word(value: OpaqueValue) -> u16 {
     match value {
         OpaqueValue::Byte(byte) => u16::from(byte),
@@ -523,15 +528,24 @@ fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
         .collect();
     let mut bosses = EnumMap::default();
     let mut maps_collected = Set::default();
-    let mut stations = Vec::new();
-    let mut elevators = Vec::new();
+    let mut stations = [0; AREAS.len()];
+    let mut elevators = [0; AREAS.len()];
     for (index, area) in AREAS.into_iter().enumerate() {
         bosses[area] = bits(u16::from(read(raw, 8_usize.wrapping_add(index))), &BOSSES);
         if read(raw, 232_usize.wrapping_add(index)) != 0 {
             maps_collected.insert(area);
         }
-        stations.push(read(raw, 216_usize.wrapping_add(index.wrapping_mul(2))));
-        elevators.push(read(raw, 217_usize.wrapping_add(index.wrapping_mul(2))));
+        let offset = index.wrapping_mul(2);
+        write(
+            &mut stations,
+            index,
+            read(raw, 216_usize.wrapping_add(offset)),
+        );
+        write(
+            &mut elevators,
+            index,
+            read(raw, 217_usize.wrapping_add(offset)),
+        );
     }
     Progress {
         events,
@@ -549,7 +563,7 @@ fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
 
 fn encode_progress(progress: &Progress, raw: &mut [u8]) {
     for (out, &value) in raw.iter_mut().zip(progress.pass_through.words()) {
-        *out = value.to_le_bytes()[0];
+        *out = low_byte(value);
     }
     for (number, event) in data::room::EVENTS {
         write_progress_event(progress, raw, number, event);
@@ -561,7 +575,11 @@ fn encode_progress(progress: &Progress, raw: &mut [u8]) {
         write(
             raw,
             boss,
-            overlay(u16::from(read(raw, boss)), &BOSSES, &progress.bosses[area]).to_le_bytes()[0],
+            low_byte(overlay(
+                u16::from(read(raw, boss)),
+                &BOSSES,
+                &progress.bosses[area],
+            )),
         );
         write_collected_map(progress, raw, index, area);
         let slot = index.wrapping_mul(2);
@@ -719,7 +737,7 @@ impl Format {
             .skip(PROGRESS.len())
             .copied()
             .chain(std::iter::repeat(0))
-            .map(|value| value.to_le_bytes()[0]);
+            .map(low_byte);
         let mut packed = bytes.get_mut(MAP).unwrap_or_default().iter_mut();
         for (current_area, indices) in MAP_AREAS.into_iter().zip(&self.0.projection) {
             pack_map(
