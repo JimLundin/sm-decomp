@@ -10,13 +10,13 @@ pub struct RoomMusic {
 }
 
 impl RoomMusic {
-    pub(crate) fn set_requests(&self, current: &MusicReply) -> Vec<MusicRequest> {
+    pub(crate) fn set_requests(&self, current: &MusicReply) -> Option<[MusicRequest; 2]> {
         match &self.set {
-            Some(set) if current.set.as_ref() != Some(set) => vec![
+            Some(set) if current.set.as_ref() != Some(set) => Some([
                 MusicRequest::stop(),
                 MusicRequest::usual(MusicChange::Set(set.clone())),
-            ],
-            Some(_) | None => Vec::new(),
+            ]),
+            Some(_) | None => None,
         }
     }
 

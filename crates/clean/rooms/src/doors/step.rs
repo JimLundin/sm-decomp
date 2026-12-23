@@ -137,14 +137,16 @@ impl Passage {
         report: &mut Report,
         inputs: &Inputs,
     ) {
-        match opportunity {
-            ContentsOpportunity::RoomSet => report
-                .music
-                .extend(inputs.room_music.set_requests(inputs.music_reply)),
+        let requests = match opportunity {
+            ContentsOpportunity::RoomSet => inputs.room_music.set_requests(inputs.music_reply),
             ContentsOpportunity::Population => {
                 report.music.append(&mut self.pending_music);
                 report.population_draws = std::mem::take(&mut self.pending_draws);
+                None
             }
+        };
+        if let Some(set_requests) = requests {
+            report.music.extend(set_requests);
         }
     }
 
