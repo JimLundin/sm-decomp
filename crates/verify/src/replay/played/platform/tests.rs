@@ -2,14 +2,15 @@ use super::Controller;
 use oracle_record::{Cut, FrameRecord, Nmi, NmiKind, Pad, PadPoll};
 
 fn polled_pad(value: u16) -> FrameRecord {
-    let mut record = oracle_record::lsnes::blank();
-    record.pad = Pad(value);
-    record.cut = Cut::NmiReturn(Nmi {
-        kind: NmiKind::Requested,
-        interrupted_pc: 0,
-        pad_poll: PadPoll::Read,
-    });
-    record
+    FrameRecord {
+        pad: Pad(value),
+        cut: Cut::NmiReturn(Nmi {
+            kind: NmiKind::Requested,
+            interrupted_pc: 0,
+            pad_poll: PadPoll::Read,
+        }),
+        ..oracle_record::lsnes::blank()
+    }
 }
 
 #[test]
@@ -35,11 +36,14 @@ fn a_button_held_through_the_seed_is_not_pressed_on_the_first_cut() {
 #[test]
 fn a_lag_nmi_keeps_the_previous_read() {
     let read = Controller::default().read(&polled_pad(0x0080));
-    let mut lagged = polled_pad(0x0100);
-    lagged.cut = Cut::NmiReturn(Nmi {
-        kind: NmiKind::Overrun,
-        interrupted_pc: 0,
-        pad_poll: PadPoll::Skipped,
-    });
+    let lagged = FrameRecord {
+        pad: Pad(0x0100),
+        cut: Cut::NmiReturn(Nmi {
+            kind: NmiKind::Overrun,
+            interrupted_pc: 0,
+            pad_poll: PadPoll::Skipped,
+        }),
+        ..oracle_record::lsnes::blank()
+    };
     assert_eq!(read.read(&lagged), read);
 }
