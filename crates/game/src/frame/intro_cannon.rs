@@ -1,7 +1,8 @@
 use super::super::{intro::Fault, intro_missiles as missiles, intro_rooms};
-use player::movement::{Direction, DirectionalTravels};
+use player::movement::{Direction, DirectionalTravels, TravelDistance};
 use player::pose::Action;
 use projectiles as w1;
+use std::num::Wrapping;
 use types::save_files::Binding;
 use types::supplies::Stock;
 use types::weapons::FiringDirection;
@@ -61,13 +62,7 @@ impl Cannon {
     ) -> Result<PreparedInput, Fault> {
         let body = &actor.samus.movement;
         let muzzle = |pose| content.muzzle_for(pose).map_err(Fault::IntroWeapon);
-        let distance = |direction: Direction| {
-            let (whole, fraction) = self.travels[direction].0.words();
-            w1::MovementDistance {
-                whole,
-                fraction: w1::PixelFraction(fraction),
-            }
-        };
+
         Ok(PreparedInput {
             update: w1::UpdateInput {
                 mode: fire.mode,
@@ -84,18 +79,9 @@ impl Cannon {
                         w1::MuzzleMotion::Stationary
                     },
                     pending_aim: self.pending,
-                    centre: w1::SamusCentre(types::Pair {
-                        x: body.position.x.pixel().0,
-                        y: body.position.y.pixel().0,
-                    }),
+                    centre: centre(body.position),
                 },
-                inheritance: w1::Inheritance {
-                    left: distance(Direction::Left),
-                    right: distance(Direction::Right),
-                    up: distance(Direction::Up),
-                    down: distance(Direction::Down),
-                    camera_vertical_fraction: w1::PixelFraction(0),
-                },
+                inheritance: self.inheritance(),
                 camera: VIEW,
                 room: w1::RoomScreens(types::Pair { x: 0, y: 0 }),
             },
@@ -105,6 +91,17 @@ impl Cannon {
                 w1::MissileRelease::Held
             },
         })
+    }
+
+    fn inheritance(&self) -> w1::Inheritance {
+        let travel = |direction| distance(self.travels[direction]);
+        w1::Inheritance {
+            left: travel(Direction::Left),
+            right: travel(Direction::Right),
+            up: travel(Direction::Up),
+            down: travel(Direction::Down),
+            camera_vertical_fraction: w1::PixelFraction(0),
+        }
     }
 
     pub(super) fn publish(
@@ -147,6 +144,20 @@ impl Cannon {
 
     pub(super) const fn drawn(&mut self, movie: Set<ControllerButton>) {
         self.previous_movie = movie;
+    }
+}
+
+fn centre(position: types::Position) -> w1::SamusCentre {
+    let Wrapping(x) = position.x.pixel();
+    let Wrapping(y) = position.y.pixel();
+    w1::SamusCentre(types::Pair { x, y })
+}
+
+fn distance(TravelDistance(travel): TravelDistance) -> w1::MovementDistance {
+    let (whole, fraction) = travel.words();
+    w1::MovementDistance {
+        whole,
+        fraction: w1::PixelFraction(fraction),
     }
 }
 
