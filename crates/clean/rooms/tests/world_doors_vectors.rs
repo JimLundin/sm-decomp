@@ -1203,16 +1203,17 @@ fn contents_differences(step: &ContentsStep, exports: &Exports) -> Vec<String> {
     if held != Some(step.after) {
         found.push(format!("held: expected {:?}, got {held:?}", step.after));
     }
-    let set_requests = if step.set_music == ExpectedSetMusic::Asked {
-        vec![
+    let declared_requests = if step.set_music == ExpectedSetMusic::Asked {
+        Some([
             MusicRequest::stop(),
             MusicRequest::usual(MusicChange::Set(MusicSet::new(Cow::Borrowed(
                 CONTENTS_ROOM_SET,
             )))),
-        ]
+        ])
     } else {
-        Vec::new()
+        None
     };
+    let set_requests = declared_requests.as_slice().as_flattened();
     if exports.report.music != set_requests {
         found.push(format!(
             "music: expected {set_requests:?}, got {:?}",
@@ -1340,8 +1341,8 @@ fn pending_of(exports: &Exports) -> Option<(ContentsProgress, &[MusicRequest])> 
     progress_of(exports.doors())
 }
 
-fn fight_placement_music() -> Vec<MusicRequest> {
-    vec![
+fn fight_placement_music() -> [MusicRequest; 2] {
+    [
         MusicRequest::stop(),
         MusicRequest {
             change: MusicChange::Track(MusicTrack::new(Cow::Borrowed("Fight"))),
@@ -1478,7 +1479,7 @@ fn an_explicit_failed_load_leaves_the_staged_passage_unchanged() {
 fn a_reply_updates_only_the_passage_that_asked() {
     let mut untouched = asked_load_step();
     let mut exports = asked_load_step();
-    let requests = fight_placement_music();
+    let requests = Vec::from(fight_placement_music());
     assert_eq!(complete(&mut exports, &requests), Ok(()));
     untouched.room_load().unwrap().failed();
     let (untouched_doors, untouched_scene, untouched_report) = untouched.into_parts().unwrap();
