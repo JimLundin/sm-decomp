@@ -59,27 +59,39 @@ fn selected_capture_must_match_before_the_record_changes() {
     assert_eq!(record.video_frame, 1);
 }
 
+struct StreamPacket {
+    selection: Option<Streams>,
+    packet: Vec<u8>,
+}
+
 #[test]
 fn selected_streams_use_the_tags_even_when_observations_are_empty() {
     let packets = [
-        (None, header().to_vec()),
-        (Some(Streams::Ppu), streams(b'P', &[])),
-        (Some(Streams::PpuAndApuLog), streams(b'A', &[0; 4])),
+        StreamPacket {
+            selection: None,
+            packet: header().to_vec(),
+        },
+        StreamPacket {
+            selection: Some(Streams::Ppu),
+            packet: streams(b'P', &[]),
+        },
+        StreamPacket {
+            selection: Some(Streams::PpuAndApuLog),
+            packet: streams(b'A', &[0; 4]),
+        },
     ];
-    for (actual, packet) in &packets {
-        check_stream_choices(&packets, *actual, packet);
+    for sample in &packets {
+        check_stream_choices(&packets, sample);
     }
 }
 
-fn check_stream_choices(
-    packets: &[(Option<Streams>, Vec<u8>)],
-    actual: Option<Streams>,
-    packet: &[u8],
-) {
+fn check_stream_choices(packets: &[StreamPacket], sample: &StreamPacket) {
+    let actual = sample.selection;
+    let packet = sample.packet.as_slice();
     let mut record = blank();
     let mismatches = packets
         .iter()
-        .map(|(expected, _)| *expected)
+        .map(|choice| choice.selection)
         .filter(|expected| *expected != actual);
     for expected in mismatches {
         record.ppu.inidisp = 0x55;
