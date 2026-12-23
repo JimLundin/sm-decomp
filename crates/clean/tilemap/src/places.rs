@@ -308,7 +308,7 @@ impl Turn<'_, '_> {
             self.room.draw(&[Line {
                 first: cell,
                 direction: Direction::Across,
-                looks: vec![look],
+                looks: ::std::vec::Vec::from([look]),
             }]);
         }
     }
