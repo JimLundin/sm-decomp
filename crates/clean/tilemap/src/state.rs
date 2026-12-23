@@ -42,35 +42,29 @@ impl State {
     }
 
     fn place(&mut self, placement: &Placement) {
-        let (cell, kind, occupant) = match placement {
+        match placement {
             Placement::OtherPart => {
                 let _ = self.places.take(Place::OtherPart);
-                return;
             }
-            Placement::Scroll { cell, changes } => (
-                *cell,
-                SCROLL_AIR,
-                Place::Scroll(ScrollReaction {
-                    cell: *cell,
-                    changes: changes.clone(),
-                    touched: Touched::No,
-                }),
-            ),
-            Placement::StandIn { cell, way, .. } => (*cell, CellKind::StandIn(*way), Place::Free),
-        };
-        if !self.places.take(occupant) {
-            return;
+            Placement::Scroll { cell, changes } => self.mount_scroll(*cell, changes),
+            Placement::StandIn { cell, way, reach } => self.mount_stand_in(*cell, *way, *reach),
         }
-        if let Some(placed) = self.cells.get_mut(cell) {
-            placed.mark = match placement {
-                Placement::StandIn { reach, .. } => Mark::Reach(*reach),
-                Placement::Scroll { .. } | Placement::OtherPart => Mark::Reacting(ReactingMark {
-                    number: room_number(&placed.mark),
-                    means: MarkMeaning::Scroll,
-                    inside: Inside::HoldsNoPlace,
-                }),
-            };
-            placed.kind = kind;
+    }
+
+    fn mount_scroll(&mut self, cell: Cell, changes: &[crate::inputs::ScreenChange]) {
+        let occupant = Place::Scroll(ScrollReaction {
+            cell,
+            changes: changes.to_vec(),
+            touched: Touched::No,
+        });
+        if self.places.take(occupant) {
+            self.cells.place_scroll(cell);
+        }
+    }
+
+    fn mount_stand_in(&mut self, cell: Cell, way: types::room_cell::StandInWay, reach: i8) {
+        if self.places.take(Place::Free) {
+            self.cells.place_stand_in(cell, way, reach);
         }
     }
 
@@ -409,6 +403,24 @@ fn answer_request(
 }
 
 impl RoomCells {
+    fn place_scroll(&mut self, cell: Cell) {
+        if let Some(tile) = self.get_mut(cell) {
+            tile.mark = Mark::Reacting(ReactingMark {
+                number: room_number(&tile.mark),
+                means: MarkMeaning::Scroll,
+                inside: Inside::HoldsNoPlace,
+            });
+            tile.kind = SCROLL_AIR;
+        }
+    }
+
+    fn place_stand_in(&mut self, cell: Cell, way: types::room_cell::StandInWay, reach: i8) {
+        if let Some(tile) = self.get_mut(cell) {
+            tile.mark = Mark::Reach(reach);
+            tile.kind = CellKind::StandIn(way);
+        }
+    }
+
     fn hold_placements(&self, placements: &[Placement]) -> Result<(), Refused> {
         for cell in placements.iter().filter_map(Placement::cell) {
             let _ = self.get(cell).ok_or(Refused::OutsideTheRoom(cell))?;
