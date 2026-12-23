@@ -163,12 +163,13 @@ impl InputCut {
             .map(|actor| actor.slot)
             .eq(slots.iter().copied())
         {
-            return Ok(());
+            Ok(())
+        } else {
+            Err(data_failure(
+                Some(self.cut),
+                "incomplete watched door roster",
+            ))
         }
-        Err(data_failure(
-            Some(self.cut),
-            "incomplete watched door roster",
-        ))
     }
 
     pub(crate) fn ordinary(

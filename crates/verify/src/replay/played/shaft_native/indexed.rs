@@ -527,12 +527,13 @@ pub(crate) fn run(
         Ok(())
     })?;
     if result.counts.publications != 1 || result.counts.outputs == 0 {
-        return Err(data_failure(
+        Err(data_failure(
             Some(case.end.cut_inclusive),
             "shaft picture publication witness",
-        ));
+        ))
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 #[cfg(test)]

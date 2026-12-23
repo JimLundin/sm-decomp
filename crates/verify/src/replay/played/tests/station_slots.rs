@@ -164,12 +164,13 @@ fn check_shutter(run: &Run<'_>, output: &Outputs, cut: u64) -> Result<(), Outcom
     if added.occupants().count() != usize::from(cut >= 146)
         || added.blocking().len() != usize::from((146..=320).contains(&cut))
     {
-        return Err(Outcome::Difference {
+        Err(Outcome::Difference {
             cut,
             field: "ceres.shutter.blocking".into(),
-        });
+        })
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(), Outcome> {
