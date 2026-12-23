@@ -101,21 +101,14 @@ impl PlayingIntro {
             scenes::intro::state::IntroRoom::Discovery,
         ));
         let report = IntroOpeningReport::from_events(&events, work.timing.publication());
-        output.draws = 0;
-        let mut published = None;
-        for event in events {
-            self.receive_event(event, output, &mut published)?;
-        }
+        let mut published = output.receive_intro_events(self, events, published_stage)?;
         if discovery_installed && matches!(work.timing.work, IntroWork::AwaitingRoom { .. }) {
             self.scene.intro = work.timing.scene.clone();
         }
         if !matches!(work.timing.work, IntroWork::AtRest) {
             self.pending = Some(work);
         }
-        output.intro_picture = published.as_ref().map(|_| IntroPicturePublication);
-        output.discovery = self
-            .discovery_picture(published_stage, published.as_mut(), context)
-            .map_err(Fault::Intro)?;
+        output.publish_intro(self, &mut published, context.content)?;
         Ok(report)
     }
 
@@ -123,7 +116,7 @@ impl PlayingIntro {
         &mut self,
         published_stage: scenes::intro::state::IntroStage,
         report: Option<&mut IntroReport>,
-        context: &Session<'_>,
+        content: &Content,
     ) -> Result<Option<crate::production::played::discovery::Publication>, intro::Fault> {
         use crate::production::played::discovery;
         let Some(room) = &mut self.actors.discovery else {
@@ -141,7 +134,7 @@ impl PlayingIntro {
         {
             return Ok(None);
         }
-        let art = actors_content(context.content)?
+        let art = actors_content(content)?
             .discovery
             .as_ref()
             .ok_or(intro::Fault::DiscoveryRoom)?;
@@ -174,7 +167,7 @@ impl PlayingIntro {
     ) -> Result<(), Fault> {
         let sounds = &mut output.sounds;
         match event {
-            IntroCutEvent::DrawAsked => output.draws = output.draws.saturating_add(1),
+            IntroCutEvent::DrawAsked => output.intro_draw(),
             IntroCutEvent::Music(music) => sounds.push(Sound::Music(music)),
             IntroCutEvent::Scene(IntroEvent::EquipmentSet(equipment)) => {
                 self.actors.equip(equipment).map_err(Fault::Intro)?;
@@ -220,6 +213,47 @@ impl PlayingIntro {
                 .unwrap_or_default();
             battle.encounter_draw = current.encounter.encounter;
         }
+    }
+}
+
+struct IntroPublication {
+    previous: scenes::intro::state::IntroStage,
+    report: Option<IntroReport>,
+}
+
+impl ScreenOutput {
+    fn receive_intro_events(
+        &mut self,
+        intro: &mut PlayingIntro,
+        events: Vec<IntroCutEvent<Picture>>,
+        previous: scenes::intro::state::IntroStage,
+    ) -> Result<IntroPublication, Fault> {
+        self.draws = 0;
+        let mut published = None;
+        for event in events {
+            intro.receive_event(event, self, &mut published)?;
+        }
+        Ok(IntroPublication {
+            previous,
+            report: published,
+        })
+    }
+
+    fn publish_intro(
+        &mut self,
+        intro: &mut PlayingIntro,
+        publication: &mut IntroPublication,
+        content: &Content,
+    ) -> Result<(), Fault> {
+        self.intro_picture = publication.report.as_ref().map(|_| IntroPicturePublication);
+        self.discovery = intro
+            .discovery_picture(publication.previous, publication.report.as_mut(), content)
+            .map_err(Fault::Intro)?;
+        Ok(())
+    }
+
+    const fn intro_draw(&mut self) {
+        self.draws = self.draws.saturating_add(1);
     }
 }
 
