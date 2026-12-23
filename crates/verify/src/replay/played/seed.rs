@@ -32,13 +32,14 @@ impl Battery {
     ) -> Result<(), Outcome> {
         let output = save_files::advance(&mut self.state, &self.format, save_files::Input::Hold)
             .map_err(|_| data_failure(Some(cut), "played cartridge hold"))?;
-        if output.image.as_slice() != record.sram.as_ref() {
-            return Err(Outcome::Difference {
+        if output.image.as_slice() == record.sram.as_ref() {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
                 cut,
                 field: "save-files.battery".into(),
-            });
+            })
         }
-        Ok(())
     }
 }
 
@@ -220,16 +221,14 @@ pub(super) fn room(
         seeded_inside_contents: inside_contents.map(|inside| inside.passage.door.doorway),
         hud: super::hud::held(seed)?,
         ceres: match word(seed, source::CERES_STATUS)? {
-            0 => actors::population::stage::Stage::Calm,
-            1 => actors::population::stage::Stage::Getaway,
-            2 => actors::population::stage::Stage::Escape,
-            _ => {
-                return Err(Outcome::Unsupported {
-                    cut: None,
-                    dependency: "played seed in the Ceres escape".into(),
-                });
-            }
-        },
+            0 => Ok(actors::population::stage::Stage::Calm),
+            1 => Ok(actors::population::stage::Stage::Getaway),
+            2 => Ok(actors::population::stage::Stage::Escape),
+            _ => Err(Outcome::Unsupported {
+                cut: None,
+                dependency: "played seed in the Ceres escape".into(),
+            }),
+        }?,
     };
     Ok(RecordedRoom {
         held,
