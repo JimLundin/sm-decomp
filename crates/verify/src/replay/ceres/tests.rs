@@ -5,15 +5,11 @@ use actors::door::{RidleyDraw, Solidity, Visibility};
 
 fn captured_door() -> Vec<u8> {
     let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x20000));
-    for (at, value) in [
-        (0x0F78, 0xE23F),
-        (0x0F92, 0xF57C),
-        (0x0F94, 2),
-        (0x0F8E, 0xFAA7),
-        (0x0F86, 0x8500),
-    ] {
-        write_word(&mut wram, at, value);
-    }
+    write_word(&mut wram, 0x0F78, 0xE23F);
+    write_word(&mut wram, 0x0F92, 0xF57C);
+    write_word(&mut wram, 0x0F94, 2);
+    write_word(&mut wram, 0x0F8E, 0xFAA7);
+    write_word(&mut wram, 0x0F86, 0x8500);
     wram
 }
 
