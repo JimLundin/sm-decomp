@@ -5,7 +5,6 @@ use sound::{MusicAdmission, MusicChange, MusicReply, MusicRequest, MusicSet, Mus
 
 use crate::intro::fade::{SLOW_BRIGHTENS, SLOW_DARKENS, light_fades};
 use crate::intro::report::{IntroEvent, IntroReport, LENT_EQUIPMENT};
-use crate::intro::scene::clear_scene;
 
 const COUNT_AS_THE_INTRO_BEGINS: u16 = 3;
 const AS_THE_INTRO_BEGINS: FadeCount = FadeCount::constant::<COUNT_AS_THE_INTRO_BEGINS>();
@@ -28,7 +27,7 @@ const SECOND_TUNE: [MusicRequest; 2] = MusicRequest::set_then_track(
 impl IntroState {
     pub(crate) fn intro_begins(&mut self, report: &mut IntroReport) {
         self.stage = IntroStage::OpeningLoads;
-        clear_scene(self);
+        self.clear_scene();
         self.wait = StageWait::ZERO;
         self.brightness = ScreenLight::BLACK;
         self.fade = AS_THE_INTRO_BEGINS;

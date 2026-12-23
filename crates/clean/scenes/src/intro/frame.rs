@@ -14,11 +14,10 @@ use crate::intro::discovery::{
     DiscoveryReply, discovery_begins, discovery_signals, page_three_begins,
 };
 use crate::intro::dissolve::{Crossing, dissolve_frame};
-use crate::intro::fade::{intro_ends, light_fades};
+use crate::intro::fade::light_fades;
 use crate::intro::flashback::{
     FightReply, battle_begins, fight_signals, hide_asked_in, page_two_begins,
 };
-use crate::intro::page_one::{page_one_brightens, page_one_is_made_ready, page_one_loads};
 use crate::intro::pages::{
     letter_is_typed, letters_glow, page_five_begins, press_turns_the_page, take_signal,
 };
@@ -268,9 +267,9 @@ impl FrameAwaitingReply<'_> {
             IntroStage::SecondTuneLoads => state.second_tune_loads(music),
             IntroStage::SecondTune => state.second_tune(),
             IntroStage::OpeningDarkens => state.opening_darkens(),
-            IntroStage::PageOneMadeReady => page_one_is_made_ready(state, content, report),
-            IntroStage::PageOneLoads => page_one_loads(state, music),
-            IntroStage::PageOneBrightens => page_one_brightens(state),
+            IntroStage::PageOneMadeReady => state.page_one_is_made_ready(content, report),
+            IntroStage::PageOneLoads => state.page_one_loads(music),
+            IntroStage::PageOneBrightens => state.page_one_brightens(),
             IntroStage::PageOneWaits if pressed.pressed() => battle_begins(state, content, report),
             IntroStage::IntoFight => dissolve_frame(state, Crossing::IntoFight, content, report),
             IntroStage::PageTwoPending => page_two_begins(state, content, report),
@@ -322,7 +321,7 @@ impl FrameAwaitingReply<'_> {
 
 fn fade_out(state: &mut IntroState, rules: Rules, report: &mut IntroReport) {
     if light_fades(state, rules.picture_darkens()) == Progress::Done {
-        intro_ends(state, report);
+        state.intro_ends(report);
     }
 }
 

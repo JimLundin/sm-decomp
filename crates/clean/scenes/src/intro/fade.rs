@@ -3,7 +3,6 @@ use crate::intro::state::{IntroStage, IntroState};
 use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, Way};
 
 use crate::intro::report::{IntroEvent, IntroReport, RETURNED_EQUIPMENT};
-use crate::intro::scene::clear_scene;
 
 const SLOW_PACE: u16 = 2;
 
@@ -27,10 +26,12 @@ pub(crate) const fn light_fades(state: &mut IntroState, row: FadeRow) -> Progres
     fades(&mut state.brightness, &mut state.fade, row)
 }
 
-pub(crate) fn intro_ends(state: &mut IntroState, report: &mut IntroReport) {
-    state.stage = IntroStage::Done;
-    clear_scene(state);
-    report
-        .events
-        .push(IntroEvent::EquipmentSet(RETURNED_EQUIPMENT));
+impl IntroState {
+    pub(crate) fn intro_ends(&mut self, report: &mut IntroReport) {
+        self.stage = IntroStage::Done;
+        self.clear_scene();
+        report
+            .events
+            .push(IntroEvent::EquipmentSet(RETURNED_EQUIPMENT));
+    }
 }

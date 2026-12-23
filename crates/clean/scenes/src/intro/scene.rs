@@ -4,16 +4,18 @@ use crate::intro::report::{IntroEvent, IntroReport, TextTiles};
 
 pub(crate) const SETTLED_PICTURE_HEIGHT: i16 = 8;
 
-pub(crate) fn clear_scene(state: &mut IntroState) {
-    state.dissolve = 0;
-    state.pan = Pan::AT_REST;
-    state.height = 0;
-    state.baby = None;
-    state.page = None;
-    state.eyes = None;
-    state.caret = None;
-    state.glows = Glows::none();
-    state.click = ClickTurn::Off;
+impl IntroState {
+    pub(crate) fn clear_scene(&mut self) {
+        self.dissolve = 0;
+        self.pan = Pan::AT_REST;
+        self.height = 0;
+        self.baby = None;
+        self.page = None;
+        self.eyes = None;
+        self.caret = None;
+        self.glows = Glows::none();
+        self.click = ClickTurn::Off;
+    }
 }
 
 pub(crate) fn return_cued(

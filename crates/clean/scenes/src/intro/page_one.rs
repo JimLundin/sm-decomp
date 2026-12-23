@@ -16,32 +16,34 @@ const PAGE_ONE_IS_MADE_READY: [MusicRequest; 2] = MusicRequest::set_then_track(
     MusicAdmission::KeepAtSeven,
 );
 
-pub(crate) fn page_one_is_made_ready(
-    state: &mut IntroState,
-    content: &IntroContent,
-    report: &mut IntroReport,
-) {
-    state.stage = IntroStage::PageOneLoads;
-    report.events.push(IntroEvent::TextCleared);
-    state.page = None;
-    state.dissolve = DISSOLVE_FROM;
-    state.height = SETTLED_PICTURE_HEIGHT;
-    state.eyes = Some(ScriptPlace::start(EyesScript::Blinking));
-    state.caret_at_home(content);
-    report.music.push(MusicRequest::stop());
-    report.music.extend(PAGE_ONE_IS_MADE_READY);
-}
-
-pub(crate) const fn page_one_loads(state: &mut IntroState, music: &MusicReply) {
-    if !music.waiting.is_waiting() {
-        state.stage = IntroStage::PageOneBrightens;
-        state.fade = SLOW_BRIGHTENS.begins();
-        state.place_page(PageScript::One);
+impl IntroState {
+    pub(crate) fn page_one_is_made_ready(
+        &mut self,
+        content: &IntroContent,
+        report: &mut IntroReport,
+    ) {
+        self.stage = IntroStage::PageOneLoads;
+        report.events.push(IntroEvent::TextCleared);
+        self.page = None;
+        self.dissolve = DISSOLVE_FROM;
+        self.height = SETTLED_PICTURE_HEIGHT;
+        self.eyes = Some(ScriptPlace::start(EyesScript::Blinking));
+        self.caret_at_home(content);
+        report.music.push(MusicRequest::stop());
+        report.music.extend(PAGE_ONE_IS_MADE_READY);
     }
-}
 
-pub(crate) fn page_one_brightens(state: &mut IntroState) {
-    if light_fades(state, SLOW_BRIGHTENS) == Progress::Done {
-        state.stage = IntroStage::Text;
+    pub(crate) const fn page_one_loads(&mut self, music: &MusicReply) {
+        if !music.waiting.is_waiting() {
+            self.stage = IntroStage::PageOneBrightens;
+            self.fade = SLOW_BRIGHTENS.begins();
+            self.place_page(PageScript::One);
+        }
+    }
+
+    pub(crate) fn page_one_brightens(&mut self) {
+        if light_fades(self, SLOW_BRIGHTENS) == Progress::Done {
+            self.stage = IntroStage::Text;
+        }
     }
 }
