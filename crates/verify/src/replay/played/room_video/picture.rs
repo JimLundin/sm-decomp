@@ -4,8 +4,11 @@ use crate::replay::played::cinematic::lit;
 use crate::replay::sprites::{SpriteInk, SpritePicture, SpriteTile, oam_bytes, read_tile};
 use crate::replay::{compare::encode, data_failure, shaft_entry::small_tiled_room};
 use data::assets::art::{BackgroundPriority, TILE_SIDE};
-use game::state::video::{BgMode, Layer, OAM_SPRITES, ObjectSelect, Registers, Video};
+use game::state::video::{
+    BgMode, CgramWord, Layer, Mode7Select, OAM_SPRITES, ObjectSelect, Registers, Video,
+};
 use oracle_record::FrameRecord;
+use render::budget::SlotsUsed;
 use std::collections::BTreeMap;
 
 const SHAFT_HUD_LINES: usize = 31;
@@ -26,6 +29,12 @@ pub(super) struct ShaftDraw {
     pub(super) slots: core::ops::Range<usize>,
 }
 
+struct ObjectSource<O, C> {
+    oam: O,
+    cgram: C,
+    count: Option<usize>,
+}
+
 impl ShaftDraw {
     pub(super) fn compare(
         &self,
@@ -39,19 +48,23 @@ impl ShaftDraw {
         let native_shadow;
         let (native, produced) = match self.lane {
             Lane::Published => (
-                (record.oam.as_ref(), record.cgram.as_ref(), None),
-                (
-                    &video.memory.oam,
-                    video.memory.cgram.map(|word| word.0),
-                    None,
-                ),
+                ObjectSource {
+                    oam: record.oam.as_ref(),
+                    cgram: record.cgram.as_ref(),
+                    count: None,
+                },
+                ObjectSource {
+                    oam: &video.memory.oam,
+                    cgram: video.memory.cgram.map(|CgramWord(word)| word),
+                    count: None,
+                },
             ),
             Lane::Prepared => {
-                native_shadow = crate::source::PALETTE_BUFFER
+                let (palette, _) = crate::source::PALETTE_BUFFER
                     .read(&record.wram)
                     .map_err(|_| data_failure(Some(frame.cut), "shaft prepared colours"))?
-                    .as_chunks::<2>()
-                    .0
+                    .as_chunks::<2>();
+                native_shadow = palette
                     .iter()
                     .copied()
                     .map(u16::from_le_bytes)
@@ -60,35 +73,36 @@ impl ShaftDraw {
                     .wram
                     .get(crate::replay::ridley_warning_native::SHADOW_OAM)
                     .ok_or_else(|| data_failure(Some(frame.cut), "shaft prepared draw"))?;
+                let SlotsUsed(produced_count) = video.batch.sprites;
                 (
-                    (
-                        shadow,
-                        native_shadow.as_slice(),
-                        Some(prepared_sprite_count(record)?),
-                    ),
-                    (
-                        &video.batch.oam,
-                        video.batch.cgram.map(|word| word.0),
-                        Some(usize::from(video.batch.sprites.0)),
-                    ),
+                    ObjectSource {
+                        oam: shadow,
+                        cgram: native_shadow.as_slice(),
+                        count: Some(prepared_sprite_count(record)?),
+                    },
+                    ObjectSource {
+                        oam: &video.batch.oam,
+                        cgram: video.batch.cgram.map(|CgramWord(word)| word),
+                        count: Some(usize::from(produced_count)),
+                    },
                 )
             }
         };
         let before = Art {
             vram: &record.vram,
-            cgram: native.1,
+            cgram: native.cgram,
         };
         let after = Art {
             vram: video.memory.vram.as_slice(),
-            cgram: &produced.1,
+            cgram: &produced.cgram,
         };
         ComparedField {
             cut: frame.cut,
             field: self.field,
         }
         .record_bytes(
-            self.drawing(&view, (native.0, native.2), before)?,
-            self.drawing(&view, (&oam_bytes(produced.0), produced.2), after)?,
+            self.drawing(&view, (native.oam, native.count), before)?,
+            self.drawing(&view, (&oam_bytes(produced.oam), produced.count), after)?,
             fields,
         )
     }
@@ -185,7 +199,7 @@ pub(super) fn compare_arrival_hud(
     if !lit(&view) || !view.sub_screen.contains(Layer::Bg3) {
         return Ok(());
     }
-    let colours = video.memory.cgram.map(|word| word.0);
+    let colours = video.memory.cgram.map(|CgramWord(word)| word);
     let native = Art {
         vram: &record.vram,
         cgram: &record.cgram,
@@ -226,7 +240,7 @@ pub(super) fn compare_shaft_backdrop(
         return Ok(());
     }
     let origin = picture_origin(&view).ok_or_else(|| data_failure(Some(cut), "hall shaft view"))?;
-    let colours = video.memory.cgram.map(|word| word.0);
+    let colours = video.memory.cgram.map(|CgramWord(word)| word);
     let native = Art {
         vram: &record.vram,
         cgram: &record.cgram,
@@ -240,7 +254,8 @@ pub(super) fn compare_shaft_backdrop(
 
 fn picture_origin(view: &Registers) -> Option<[usize; 2]> {
     let [scroll, ..] = view.scroll;
-    if view.mode7.matrix != [256, 0, 0, 256] || view.mode7.select.0 & 0x83 != 0 {
+    let Mode7Select(select) = view.mode7.select;
+    if view.mode7.matrix != [256, 0, 0, 256] || select & 0x83 != 0 {
         return None;
     }
     Some([usize::from(scroll.x), usize::from(scroll.y)])
@@ -332,15 +347,21 @@ pub(super) fn compare_borrowed_draw_art(
     Ok(())
 }
 
+#[derive(Default)]
+struct ComparedInk {
+    native: Option<SpriteInk>,
+    played: Option<SpriteInk>,
+}
+
 fn compare_banked_art(
     record: &FrameRecord,
     video: &Video,
     (view, draws): (&Registers, &SpritePicture),
     (sheets, banks, cut): (Sheets<'_>, ObjectSelect, u64),
 ) -> Result<(), Outcome> {
-    let mut shown = BTreeMap::<_, (Option<SpriteInk>, Option<SpriteInk>)>::new();
+    let mut shown = BTreeMap::<_, ComparedInk>::new();
     for ink in draws.ink(&record.vram)? {
-        shown.entry([ink.x, ink.y]).or_default().0 = Some(ink);
+        shown.entry([ink.x, ink.y]).or_default().native = Some(ink);
     }
     let produced = draws.ink_from(banks, |native, actual| {
         if sheet_field(sheets, native).is_some() {
@@ -350,7 +371,7 @@ fn compare_banked_art(
         }
     })?;
     for ink in produced {
-        shown.entry([ink.x, ink.y]).or_default().1 = Some(ink);
+        shown.entry([ink.x, ink.y]).or_default().played = Some(ink);
     }
     let plane = |index, layer| {
         if view.main_screen.contains(layer) {
@@ -360,13 +381,12 @@ fn compare_banked_art(
     };
     let front = plane(0, Layer::Bg1)?;
     let back = plane(1, Layer::Bg2)?;
-    let art = (record.vram.as_ref(), record.cgram.as_ref());
-    for ([x, y], (native, actual)) in shown {
+    for ([x, y], ComparedInk { native, played }) in shown {
         let Some(field) = native
             .as_ref()
             .and_then(|ink| sheet_field(sheets, ink.address))
             .or_else(|| {
-                actual
+                played
                     .as_ref()
                     .and_then(|ink| sheet_field(sheets, ink.address))
             })
@@ -376,7 +396,7 @@ fn compare_banked_art(
         let point = [usize::from(x), usize::from(y).strict_add(1)];
         let sample = |layer: Option<TiledLayer>| {
             layer
-                .map(|tiled| tiled.pixel(point, art))
+                .map(|tiled| tiled.pixel(point, (&record.vram, &record.cgram)))
                 .transpose()
                 .map(Option::flatten)
         };
@@ -388,8 +408,8 @@ fn compare_banked_art(
             ) => background,
             (foreground, _) => foreground,
         };
-        let colour = |ink| tiled_object_colour(art.1, background, ink);
-        if colour(native)? != colour(actual)? {
+        let colour = |ink| tiled_object_colour(&record.cgram, background, ink);
+        if colour(native)? != colour(played)? {
             return Err(Outcome::Difference {
                 cut,
                 field: field.into(),
