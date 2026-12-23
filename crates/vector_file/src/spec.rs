@@ -104,28 +104,20 @@ impl CitationPlace {
     }
 }
 
-impl Citations<'_> {
-    fn read_value<'de, A: MapAccess<'de>>(
-        &mut self,
-        key: &str,
-        table: &mut A,
-    ) -> Result<(), A::Error> {
-        match (&self.place, key) {
-            (CitationPlace::ArrayItem, "entries") => {
-                self.names.extend(table.next_value::<Vec<String>>()?);
+enum CitationField {
+    Entries,
+    Nested(CitationPlace),
+}
+
+impl CitationPlace {
+    fn field(self, key: &str) -> CitationField {
+        match (self, key) {
+            (Self::ArrayItem, "entries") => CitationField::Entries,
+            (Self::Value, "entries") | (Self::OutsideCitations, _) => {
+                CitationField::Nested(Self::OutsideCitations)
             }
-            (CitationPlace::Value, "entries") | (CitationPlace::OutsideCitations, _) => {
-                table.next_value_seed(Citations {
-                    names: self.names,
-                    place: CitationPlace::OutsideCitations,
-                })?;
-            }
-            (_, _) => table.next_value_seed(Citations {
-                names: self.names,
-                place: CitationPlace::Value,
-            })?,
+            _ => CitationField::Nested(Self::Value),
         }
-        Ok(())
     }
 }
 
@@ -155,9 +147,15 @@ impl<'de> Visitor<'de> for Citations<'_> {
         Ok(())
     }
 
-    fn visit_map<A: MapAccess<'de>>(mut self, mut table: A) -> Result<(), A::Error> {
+    fn visit_map<A: MapAccess<'de>>(self, mut table: A) -> Result<(), A::Error> {
         while let Some(key) = table.next_key::<String>()? {
-            self.read_value(&key, &mut table)?;
+            match self.place.field(&key) {
+                CitationField::Entries => self.names.extend(table.next_value::<Vec<String>>()?),
+                CitationField::Nested(place) => table.next_value_seed(Citations {
+                    names: self.names,
+                    place,
+                })?,
+            }
         }
         Ok(())
     }
