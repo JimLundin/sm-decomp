@@ -193,7 +193,12 @@ fn button_word(binding: Binding) -> Result<u16, Unencodable> {
     }
 }
 
-fn binding_words(profile: &PlayerProfile) -> Result<([u16; 4], [u16; 7]), Unencodable> {
+struct BindingWords {
+    directions: [u16; 4],
+    controls: [u16; 7],
+}
+
+fn binding_words(profile: &PlayerProfile) -> Result<BindingWords, Unencodable> {
     let directions = encode_bindings(
         profile
             .directions
@@ -201,7 +206,10 @@ fn binding_words(profile: &PlayerProfile) -> Result<([u16; 4], [u16; 7]), Unenco
             .map(|(way, &key)| (direction(way), key)),
         4,
     )?;
-    Ok((directions, control_words(&profile.controls)?))
+    Ok(BindingWords {
+        directions,
+        controls: control_words(&profile.controls)?,
+    })
 }
 
 pub fn writable(profile: &PlayerProfile) -> Result<(), Unencodable> {
@@ -323,14 +331,14 @@ fn copy_prefix(destination: &mut [u16], source: &[u16]) {
 }
 
 fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unencodable> {
-    let (directions, controls) = binding_words(profile)?;
+    let bindings = binding_words(profile)?;
     copy_prefix(raw, &profile.retained.0);
     for (offset, gear) in [(0, profile.in_use), (1, profile.owned)] {
         let [items, beams] = gear_pair(&gear);
         write(raw, offset, items);
         write(raw, offset.wrapping_add(2), beams);
     }
-    copy_prefix(raw.get_mut(4..).unwrap_or_default(), &directions);
+    copy_prefix(raw.get_mut(4..).unwrap_or_default(), &bindings.directions);
     let reserve_mode = match profile.reserve_mode {
         Stored::Unrecognized(value) => word(value),
         Stored::Known(ReserveMode::NoTank) => 0,
@@ -339,7 +347,7 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
     };
     write(raw, RESERVE_MODE, reserve_mode);
     write(raw, SPARE_SUPPLY, profile.spare_supply_word);
-    copy_prefix(raw.get_mut(8..).unwrap_or_default(), &controls);
+    copy_prefix(raw.get_mut(8..).unwrap_or_default(), &bindings.controls);
     let mut supply = |current, maximum, values: Stock| {
         write(raw, current, values.count);
         write(raw, maximum, values.capacity);
