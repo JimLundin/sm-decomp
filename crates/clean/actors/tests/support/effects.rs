@@ -69,7 +69,8 @@ impl ReportRow {
 pub(crate) fn check_offers(
     offers: &[EffectOffer],
     reports: &[ReportRow],
-    (before, after): (&Queues, &Queues),
+    before: &Queues,
+    after: &Queues,
 ) -> Vec<String> {
     let bank = EffectBank::new(ROWS).unwrap();
     let mut checkpoint = SenderCheckpoint::new(OfferCurrent::ENABLED);

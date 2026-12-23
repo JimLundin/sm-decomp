@@ -124,7 +124,8 @@ impl StationEffectVector {
         checks.failures.extend(check_offers(
             &observed.offers,
             &self.reports,
-            (&self.before_queues, &self.after_queues),
+            &self.before_queues,
+            &self.after_queues,
         ));
         vector_file::case_result(&self.id, &checks.failures)
     }
@@ -136,10 +137,10 @@ impl StationEffectVector {
             "{}: the turn starts from a restored roster",
             self.id
         );
-        let boss = self.ridley.as_ref().map(|row| {
-            let ridley = self.ridley(row, content);
-            StationActor::Head(Box::new(HeadActor::Ridley(ridley)))
-        });
+        let boss = self
+            .ridley
+            .as_ref()
+            .map(|row| StationActor::Head(Box::new(HeadActor::Ridley(self.ridley(row, content)))));
         assert_eq!(self.ridley.is_some(), self.baby.is_some(), "{}", self.id);
         assert!(self.tail.is_none() || self.ridley.is_some(), "{}", self.id);
         let doors_in_room = self
