@@ -1,40 +1,65 @@
 use core::num;
+use std::collections::BTreeSet;
 
+use enum_map::enum_map;
 use session::progress::{
-    Ammo, DoorId, LocationId, MapStatus, Progress, Report, ReserveMode, Rules, WholeEnergy,
-    ZebetiteCount,
+    Ammo, DoorId, Inventory, LocationId, MapStatus, Progress, Remembered, Report, Reserve,
+    ReserveMode, Rules, Stock, Supplies, WholeEnergy, ZebetiteCount,
 };
-use types::{Area, Beam, BossKind, Event, Item, StationId};
+use types::{Area, Beam, BossKind, Event, Item, Set, StationId, set_of};
 
 const SAVED_RESERVE_ENERGY: WholeEnergy = WholeEnergy::new(60).unwrap();
 const SAVED_RESERVE_CAPACITY: WholeEnergy = WholeEnergy::new(100).unwrap();
 
 fn populated_progress() -> Progress {
-    let mut progress = Progress::default();
-    let inventory = &mut progress.inventory;
-    inventory.items.insert(Item::Bombs);
-    inventory.items.insert(Item::MorphBall);
-    inventory.items_switched_on.insert(Item::Bombs);
-    inventory.beams.insert(Beam::Ice);
-    inventory.beams_switched_on.insert(Beam::Plasma);
-    inventory.supplies.energy_capacity = WholeEnergy::MAX;
-    inventory.supplies.reserve.energy = SAVED_RESERVE_ENERGY;
-    inventory.supplies.reserve.capacity = SAVED_RESERVE_CAPACITY;
-    inventory.supplies.reserve.mode = ReserveMode::Manual;
-    inventory.supplies.ammunition[Ammo::Missiles].count = 7;
-    inventory.supplies.ammunition[Ammo::Missiles].capacity = 3;
-    inventory.supplies.ammunition[Ammo::SuperMissiles].capacity = u16::MAX;
-    inventory.supplies.ammunition[Ammo::PowerBombs].count = u16::MAX;
-    progress.events.insert(Event::TourianOpen);
-    progress.zebetites = ZebetiteCount::ALL;
-    progress.defeated[Area::Ceres].insert(BossKind::MainBoss);
-    progress.emptied.0.extend([LocationId(15), LocationId(3)]);
-    progress.opened.0.extend([DoorId(9), DoorId(4)]);
-    progress.maps[Area::Tourian] = MapStatus::OnArrival;
-    progress.maps[Area::Norfair] = MapStatus::Downloaded;
-    progress.stations[Area::Crateria].extend([StationId(3), StationId(0)]);
-    progress.items_placed = num::Wrapping(u16::MAX);
-    progress
+    Progress {
+        inventory: Inventory {
+            items: set_of([Item::Bombs, Item::MorphBall]),
+            items_switched_on: set_of([Item::Bombs]),
+            beams: set_of([Beam::Ice]),
+            beams_switched_on: set_of([Beam::Plasma]),
+            supplies: Supplies {
+                energy_capacity: WholeEnergy::MAX,
+                reserve: Reserve {
+                    energy: SAVED_RESERVE_ENERGY,
+                    capacity: SAVED_RESERVE_CAPACITY,
+                    mode: ReserveMode::Manual,
+                },
+                ammunition: enum_map! {
+                    Ammo::Missiles => Stock {
+                        count: 7,
+                        capacity: 3,
+                    },
+                    Ammo::SuperMissiles => Stock {
+                        count: 0,
+                        capacity: u16::MAX,
+                    },
+                    Ammo::PowerBombs => Stock {
+                        count: u16::MAX,
+                        capacity: 0,
+                    },
+                },
+            },
+        },
+        events: set_of([Event::TourianOpen]),
+        zebetites: ZebetiteCount::ALL,
+        defeated: enum_map! {
+            Area::Ceres => set_of([BossKind::MainBoss]),
+            _ => Set::default(),
+        },
+        emptied: Remembered([LocationId(15), LocationId(3)].into()),
+        opened: Remembered([DoorId(9), DoorId(4)].into()),
+        maps: enum_map! {
+            Area::Tourian => MapStatus::OnArrival,
+            Area::Norfair => MapStatus::Downloaded,
+            _ => MapStatus::default(),
+        },
+        stations: enum_map! {
+            Area::Crateria => [StationId(3), StationId(0)].into(),
+            _ => BTreeSet::new(),
+        },
+        items_placed: num::Wrapping(u16::MAX),
+    }
 }
 
 #[test]
