@@ -9,8 +9,10 @@ use render::{Colour, Palette, light::ScreenLight};
 use std::sync::Arc;
 
 const BEAM: usize = 225;
-const UNFILLED: [usize; 2] = [145, 177];
-const SAMPLES: [usize; 4] = [BEAM, UNFILLED[0], UNFILLED[1], 1];
+const FIRST_UNFILLED: usize = 145;
+const SECOND_UNFILLED: usize = 177;
+const UNFILLED: [usize; 2] = [FIRST_UNFILLED, SECOND_UNFILLED];
+const SAMPLES: [usize; 4] = [BEAM, FIRST_UNFILLED, SECOND_UNFILLED, 1];
 
 fn colour(value: u16) -> Colour {
     Colour::new(value).unwrap()
@@ -25,7 +27,7 @@ fn picture(video: &game::state::video::Video) -> [Colour; 4] {
 }
 
 fn prepare(rooms: &RoomAdmission, loaded: Colour) -> RoomAdmission {
-    let mut content = rooms.content().clone();
+    let content = rooms.content().clone();
     let mut plans = content.loader.into_plans();
     for tileset in plans.tilesets.values_mut() {
         tileset.colours.0[0].0[1] = loaded;
@@ -33,8 +35,14 @@ fn prepare(rooms: &RoomAdmission, loaded: Colour) -> RoomAdmission {
     for colours in plans.her.beams.colours_mut() {
         colours.0[0] = colour(21);
     }
-    content.loader = plans.prepare();
-    RoomAdmission::new(content, rooms.rules().clone()).unwrap()
+    RoomAdmission::new(
+        game::production::played::Content {
+            loader: plans.prepare(),
+            ..content
+        },
+        rooms.rules().clone(),
+    )
+    .unwrap()
 }
 
 fn arrival_seed(seed: Continuation, goal: RoomGoal) -> Continuation {
@@ -158,6 +166,11 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
     Ok(())
 }
 
+struct ArrivalPictures {
+    held: [Colour; 4],
+    ready: [Colour; 4],
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Outcome> {
@@ -171,11 +184,11 @@ fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Ou
     );
     let scoped = |first| {
         let mut palette = Palette([colour(16); render::PALETTE_SLOTS]);
-        palette.0[UNFILLED[0]] = colour(first);
-        palette.0[UNFILLED[1]] = colour(11);
+        palette.0[FIRST_UNFILLED] = colour(first);
+        palette.0[SECOND_UNFILLED] = colour(11);
         RoomGoal::Seeded(Box::new(palette))
     };
-    for (goal, outgoing, loaded, retained) in [
+    for (goal, outgoing, loaded, [left, right]) in [
         (RoomGoal::Fresh, 3, 7, [0, 0]),
         (scoped(9), 3, 7, [9, 11]),
         (scoped(9), 4, 7, [9, 11]),
@@ -201,7 +214,7 @@ fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Ou
         run.played.after_flight(&mut run.production).unwrap();
         assert!(run.production.station().is_none());
         let held = [colour(outgoing); 4];
-        let ready = [21, retained[0], retained[1], loaded].map(colour);
+        let ready = [21, left, right, loaded].map(colour);
         let initial = run.view()?;
         assert_eq!(picture(&initial.video.video), held);
         assert_eq!(initial.state.palette.current.0[BEAM], colour(21));
@@ -209,7 +222,12 @@ fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Ou
             SAMPLES.map(|slot| initial.state.palette.target.0[slot]),
             ready
         );
-        check_room_picture(&mut run, &mut rows, previous, (held, ready))?;
+        check_room_picture(
+            &mut run,
+            &mut rows,
+            previous,
+            ArrivalPictures { held, ready },
+        )?;
     }
     Ok(())
 }
@@ -218,7 +236,7 @@ fn check_room_picture(
     run: &mut played::Run<'_>,
     rows: &mut played::rows::Rows<'_>,
     previous: oracle_record::FrameRecord,
-    (held, ready): ([Colour; 4], [Colour; 4]),
+    ArrivalPictures { held, ready }: ArrivalPictures,
 ) -> Result<(), Outcome> {
     let controller = played::seed_controller(&previous)?;
     rows.replay(
