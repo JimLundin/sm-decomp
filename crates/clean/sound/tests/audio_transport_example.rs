@@ -72,38 +72,91 @@ fn invented_effects() -> BTreeMap<CueId, EffectClip> {
         (CueId::Door, door),
     ])
 }
-fn invented_track_graph() -> TrackContent {
-    TrackContent {
-        phrases: Vec::from([
-            Vec::from([
-                MusicEvent::Timing {
-                    duration: MusicTurns(positive(4)),
-                    articulation: Some(Articulation {
-                        ratio: 128,
-                        strength: 64,
-                    }),
-                },
-                MusicEvent::Tone(mp(24)),
+enum RootPhrase {
+    Standard,
+    WithoutNote,
+    WithoutEnd,
+    MissingRepeatTarget,
+}
+
+impl RootPhrase {
+    fn events(self) -> Vec<MusicEvent> {
+        let timing = MusicEvent::Timing {
+            duration: MusicTurns(positive(4)),
+            articulation: Some(Articulation {
+                ratio: 128,
+                strength: 64,
+            }),
+        };
+        let tone = MusicEvent::Tone(mp(24));
+        let repeat = MusicEvent::Repeat {
+            phrase: 1,
+            count: positive(2),
+        };
+        match self {
+            Self::Standard => Vec::from([timing, tone, repeat, MusicEvent::Complete]),
+            Self::WithoutNote => Vec::from([timing, repeat, MusicEvent::Complete]),
+            Self::WithoutEnd => Vec::from([timing, tone, repeat]),
+            Self::MissingRepeatTarget => Vec::from([
+                timing,
+                tone,
                 MusicEvent::Repeat {
-                    phrase: 1,
+                    phrase: 2,
                     count: positive(2),
                 },
                 MusicEvent::Complete,
             ]),
-            Vec::from([
-                MusicEvent::Ramp {
-                    turns: positive(3),
-                    target: 10,
-                },
-                MusicEvent::Sustain,
-                MusicEvent::Complete,
-            ]),
-        ]),
+        }
     }
 }
+
+enum RepeatedPhrase {
+    Standard,
+    WithoutSustain,
+    WithPrelude(MusicEvent),
+    ReplacingRamp(MusicEvent),
+}
+
+impl RepeatedPhrase {
+    fn events(self) -> Vec<MusicEvent> {
+        let ramp = MusicEvent::Ramp {
+            turns: positive(3),
+            target: 10,
+        };
+        let sustain = MusicEvent::Sustain;
+        match self {
+            Self::Standard => Vec::from([ramp, sustain, MusicEvent::Complete]),
+            Self::WithoutSustain => Vec::from([ramp, MusicEvent::Complete]),
+            Self::WithPrelude(before) => Vec::from([before, ramp, sustain, MusicEvent::Complete]),
+            Self::ReplacingRamp(event) => Vec::from([event, sustain, MusicEvent::Complete]),
+        }
+    }
+}
+
+enum PrimaryGraph {
+    Empty,
+    Root(RootPhrase),
+    Repeat(RepeatedPhrase),
+}
+
+impl PrimaryGraph {
+    fn track(self) -> TrackContent {
+        let phrases = match self {
+            Self::Empty => Vec::new(),
+            Self::Root(root) => Vec::from([root.events(), RepeatedPhrase::Standard.events()]),
+            Self::Repeat(repeated) => Vec::from([RootPhrase::Standard.events(), repeated.events()]),
+        };
+        TrackContent { phrases }
+    }
+}
+
 fn invented_content() -> Content {
+    invented_content_with(PrimaryGraph::Root(RootPhrase::Standard))
+}
+
+fn invented_content_with(primary: PrimaryGraph) -> Content {
     let effects = invented_effects();
-    let track = invented_track_graph();
+    let track = PrimaryGraph::Root(RootPhrase::Standard).track();
     let mut rows = opening_rows();
     let spin = rows
         .iter_mut()
@@ -111,10 +164,11 @@ fn invented_content() -> Content {
         .expect("plain spin is admitted");
     spin.allowance = 3;
     let effect_bank = EffectBank::new(rows).expect("admitted invented content");
+    let first = primary.track();
     Content {
         effect_bank,
         effects,
-        tracks: Vec::from([track.clone(), track]),
+        tracks: Vec::from([first, track]),
     }
 }
 fn invented_song() -> SongState {
@@ -398,45 +452,44 @@ fn the_invented_content_and_state_are_admitted() {
 }
 #[test]
 fn admission_refuses_a_song_graph_outside_its_shape() {
-    let refused = |change: fn(&mut TrackContent)| {
-        refusal(|_, content| change(&mut content.tracks[0])) == Err(Inadmissible::SongGraph)
-    };
-    assert!(refused(|track| track.phrases.clear()));
-    assert!(refused(|track| drop(track.phrases[0].remove(1))));
-    assert!(refused(|track| track.phrases[0].truncate(3)));
-    assert!(refused(|track| drop(track.phrases[1].remove(1))));
-    assert!(refused(|track| track.phrases[0][2] = MusicEvent::Repeat {
-        phrase: 2,
-        count: positive(2)
-    }));
-    assert!(refused(|track| track.phrases[1].insert(
-        0,
-        MusicEvent::Repeat {
+    for (index, graph) in [
+        PrimaryGraph::Empty,
+        PrimaryGraph::Root(RootPhrase::WithoutNote),
+        PrimaryGraph::Root(RootPhrase::WithoutEnd),
+        PrimaryGraph::Repeat(RepeatedPhrase::WithoutSustain),
+        PrimaryGraph::Root(RootPhrase::MissingRepeatTarget),
+        PrimaryGraph::Repeat(RepeatedPhrase::WithPrelude(MusicEvent::Repeat {
             phrase: 1,
-            count: positive(2)
-        }
-    )));
-    assert!(refused(|track| track.phrases[1].insert(
-        0,
-        MusicEvent::Timing {
+            count: positive(2),
+        })),
+        PrimaryGraph::Repeat(RepeatedPhrase::WithPrelude(MusicEvent::Timing {
             duration: MusicTurns(positive(4)),
-            articulation: None
-        }
-    )));
-    assert!(refused(
-        |track| track.phrases[1][0] = MusicEvent::Timbre(TimbreId(1))
-    ));
-    assert!(refused(|track| track.phrases[1][0] = MusicEvent::EchoMix {
-        voices: BTreeSet::new(),
-        left: 128,
-        right: 0
-    }));
-    assert!(refused(|track| track.phrases[1][0] =
-        MusicEvent::EchoSpace {
+            articulation: None,
+        })),
+        PrimaryGraph::Repeat(RepeatedPhrase::ReplacingRamp(MusicEvent::Timbre(TimbreId(
+            1,
+        )))),
+        PrimaryGraph::Repeat(RepeatedPhrase::ReplacingRamp(MusicEvent::EchoMix {
+            voices: BTreeSet::new(),
+            left: 128,
+            right: 0,
+        })),
+        PrimaryGraph::Repeat(RepeatedPhrase::ReplacingRamp(MusicEvent::EchoSpace {
             delay: 3,
             feedback: 0,
-            filter: 0
-        }));
+            filter: 0,
+        })),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let audio = new_audio();
+        let content = invented_content_with(graph);
+        assert!(
+            INVENTED.state(&audio, &content, None) == Err(Inadmissible::SongGraph),
+            "graph fixture {index}"
+        );
+    }
 }
 #[test]
 fn admission_refuses_effect_content_beyond_its_group_or_timbres() {
