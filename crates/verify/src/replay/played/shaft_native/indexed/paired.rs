@@ -5,7 +5,7 @@ use crate::replay::{
     played::{Run, rows::Turn, seed_controller, tests},
     result::Outcome,
 };
-use game::production::{Production, RoomCut, SceneFrame, SceneOutputs, played};
+use game::production::{Production, RoomCut, RoomOutput, SceneFrame, SceneOutputs, played};
 use game::state::video::Scroll;
 use rooms::doors::Doors;
 use session::progress::Progress;
@@ -128,7 +128,10 @@ impl Witness {
         let before_scroll = prior.video.video.batch.registers.scroll[0];
         let prior_palette = prior.video.video.batch.cgram;
         let prior_published_oam = prior.video.video.memory.oam;
-        let (right_output, blackout) = self.advance_production(cut, frame, language)?;
+        let RoomOutput {
+            room: right_output,
+            blackout,
+        } = self.advance_production(cut, frame, language)?;
         let right = room(&self.right)?;
         if blackout != expected_blackout || right.state.blackout != left.blackout {
             return Err(data_failure(Some(cut), "paired live Blackout fact"));
@@ -194,13 +197,7 @@ impl Witness {
         cut: u64,
         frame: played::Frame<'_>,
         language: types::options::Language,
-    ) -> Result<
-        (
-            played::Outputs,
-            Option<game::production::blackout::ReadyForBlank>,
-        ),
-        Outcome,
-    > {
+    ) -> Result<RoomOutput, Outcome> {
         let failure = || Outcome::CheckpointFailure { cut };
         let output = self
             .right
@@ -222,7 +219,7 @@ impl Witness {
         let Some(SceneOutputs::Played(played)) = output.scene else {
             return Err(failure());
         };
-        Ok((played.room, played.blackout))
+        Ok(*played)
     }
 }
 
