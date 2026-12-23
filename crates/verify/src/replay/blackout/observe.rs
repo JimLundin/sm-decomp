@@ -470,18 +470,36 @@ enum HudUpdate {
     Published,
 }
 
-struct ShaftPicture<'a> {
-    live: &'a SpritePicture,
-    prepared: Option<SpritePicture>,
-    vram: &'a [u16],
-    cgram: &'a [u16],
+enum HudTransfers {
+    None,
+    Pending,
+    Published,
+    Both,
 }
 
-impl ShaftPicture<'_> {
+impl HudTransfers {
+    const fn updates(&self) -> &[HudUpdate] {
+        match self {
+            Self::None => &[],
+            Self::Pending => &[HudUpdate::Pending],
+            Self::Published => &[HudUpdate::Published],
+            Self::Both => &[HudUpdate::Pending, HudUpdate::Published],
+        }
+    }
+}
+
+struct ShaftPicture {
+    prepared: Option<SpritePicture>,
+    platform: PlatformUpdate,
+    hud: HudTransfers,
+}
+
+impl ShaftPicture {
     fn fields(
         &self,
-        platform: PlatformUpdate,
-        hud: &[HudUpdate],
+        live: &SpritePicture,
+        vram: &[u16],
+        cgram: &[u16],
     ) -> Result<Vec<Observation>, Outcome> {
         let objects = game::state::video::OAM_SPRITES;
         let prepared = self
@@ -490,22 +508,18 @@ impl ShaftPicture<'_> {
             .flat_map(|picture| picture.placements(0..objects))
             .collect();
         Ok(Vec::from([
-            field(
-                "standing",
-                self.live.drawing(TIMER_END..BODY_END, self.vram)?,
-            ),
-            field("overlay", self.live.drawing(BODY_END..objects, self.vram)?),
+            field("standing", live.drawing(TIMER_END..BODY_END, vram)?),
+            field("overlay", live.drawing(BODY_END..objects, vram)?),
             field(
                 "room-sprite-colours",
-                self.live
-                    .colours(TIMER_END..objects, self.vram, self.cgram)?,
+                live.colours(TIMER_END..objects, vram, cgram)?,
             ),
-            field("platform-tiles", platform_tiles(self.vram)?),
-            Observation::encoded("blackout.platform-pending", &platform)?,
-            field("hud-grid", hud_grid(self.vram)?),
-            Observation::encoded("blackout.hud-transfer", hud)?,
-            beacon(self.cgram)?,
-            backdrop(self.cgram)?,
+            field("platform-tiles", platform_tiles(vram)?),
+            Observation::encoded("blackout.platform-pending", &self.platform)?,
+            field("hud-grid", hud_grid(vram)?),
+            Observation::encoded("blackout.hud-transfer", self.hud.updates())?,
+            beacon(cgram)?,
+            backdrop(cgram)?,
             field("prepared-room-sprites", prepared),
         ]))
     }
@@ -526,35 +540,34 @@ fn actual_picture(
         None
     };
     ShaftPicture {
-        live,
         prepared,
-        vram: video.memory.vram.as_slice(),
-        cgram,
-    }
-    .fields(
-        match state.platform {
+        platform: match state.platform {
             Some(_) => PlatformUpdate::Pending,
             None => PlatformUpdate::Held,
         },
-        &hud_transfer(video, out),
-    )
+        hud: hud_transfer(video, out),
+    }
+    .fields(live, video.memory.vram.as_slice(), cgram)
 }
 
-fn hud_transfer(video: &game::state::video::Video, out: &Output) -> Vec<HudUpdate> {
+fn hud_transfer(video: &game::state::video::Video, out: &Output) -> HudTransfers {
     use game::state::video::VramStep;
     let is_hud = |transfer: &game::state::video::VramTransfer| {
         usize::from(transfer.to.0) == HUD_GRID.start
             && transfer.step == VramStep::Row
             && transfer.words.len() == HUD_GRID.len()
     };
-    let mut updates = Vec::new();
-    if video.batch.vram.iter().any(is_hud) {
-        updates.push(HudUpdate::Pending);
+    let pending = video.batch.vram.iter().find(|transfer| is_hud(transfer));
+    let published = out
+        .regular_publication
+        .iter()
+        .find(|transfer| is_hud(transfer));
+    match (pending, published) {
+        (None, None) => HudTransfers::None,
+        (Some(_), None) => HudTransfers::Pending,
+        (None, Some(_)) => HudTransfers::Published,
+        (Some(_), Some(_)) => HudTransfers::Both,
     }
-    if out.regular_publication.iter().any(is_hud) {
-        updates.push(HudUpdate::Published);
-    }
-    updates
 }
 
 fn expected_picture(
@@ -567,28 +580,24 @@ fn expected_picture(
     } else {
         None
     };
-    let hud: &[HudUpdate] = if word(&record.wram, 0x330)? != 0 {
-        &[HudUpdate::Pending]
+    let hud = if word(&record.wram, 0x330)? != 0 {
+        HudTransfers::Pending
     } else if let Some(before) = prior
         && word(&before.wram, 0x330)? != 0
     {
-        &[HudUpdate::Published]
+        HudTransfers::Published
     } else {
-        &[]
+        HudTransfers::None
     };
     ShaftPicture {
-        live,
         prepared,
-        vram: &record.vram,
-        cgram: &record.cgram,
-    }
-    .fields(
-        match word(&record.wram, 0x334)? {
+        platform: match word(&record.wram, 0x334)? {
             0 => PlatformUpdate::Held,
             _ => PlatformUpdate::Pending,
         },
         hud,
-    )
+    }
+    .fields(live, &record.vram, &record.cgram)
 }
 
 fn stop_delay(request: &sound::MusicRequest) -> Result<u8, Outcome> {
@@ -629,39 +638,41 @@ struct RequestReading {
     dispatch: Option<Dispatch>,
 }
 
-fn requests(out: &Output, capacity: u16) -> Result<Observation, Outcome> {
+fn observed_request(offered: &Request) -> Result<ObservedRequest, Outcome> {
     use ObservedRequest as Observed;
 
-    let mut requests = Vec::new();
-    for r in &out.requests {
-        let observed = match r {
-            Request::RoomPass(pass) => match pass.work {
-                RoomWork::Ordinary => Observed::OrdinaryRoomPass,
-                RoomWork::Locked(_) => Observed::LockedRoomPass,
-            },
-            Request::StandAndLock => Observed::StandAndLock,
-            Request::DisableShaftInterrupts => Observed::DisableShaftInterrupts,
-            Request::PrepareSpriteOnly => Observed::PrepareSpriteOnly,
-            Request::CaptureEscapeSave(_) => Observed::CaptureEscapeSave,
-            Request::Music(request) => Observed::MusicStop(stop_delay(request)?),
-            Request::Effect(offer) => match (offer.cue, offer.occasion) {
-                (sound::CueId::SamusSilence, sound::EffectOccasion::Usual) => {
-                    Observed::SamusSilence
-                }
-                (sound::CueId::BackgroundSilence, sound::EffectOccasion::Usual) => {
-                    Observed::BackgroundSilence
-                }
-                (sound::CueId::ContactSilence, sound::EffectOccasion::Blackout) => {
-                    Observed::ContactSilence
-                }
-                _ => return Err(data_failure(None, "unexpected blackout effect")),
-            },
-            Request::FinishSaveWrite => Observed::FinishSaveWrite,
-            Request::PrepareStationExplosion(_) => Observed::PrepareStationExplosion,
-            Request::DispatchExplosion(_) => Observed::DispatchExplosion,
-        };
-        requests.push(observed);
-    }
+    Ok(match offered {
+        Request::RoomPass(pass) => match pass.work {
+            RoomWork::Ordinary => Observed::OrdinaryRoomPass,
+            RoomWork::Locked(_) => Observed::LockedRoomPass,
+        },
+        Request::StandAndLock => Observed::StandAndLock,
+        Request::DisableShaftInterrupts => Observed::DisableShaftInterrupts,
+        Request::PrepareSpriteOnly => Observed::PrepareSpriteOnly,
+        Request::CaptureEscapeSave(_) => Observed::CaptureEscapeSave,
+        Request::Music(request) => Observed::MusicStop(stop_delay(request)?),
+        Request::Effect(offer) => match (offer.cue, offer.occasion) {
+            (sound::CueId::SamusSilence, sound::EffectOccasion::Usual) => Observed::SamusSilence,
+            (sound::CueId::BackgroundSilence, sound::EffectOccasion::Usual) => {
+                Observed::BackgroundSilence
+            }
+            (sound::CueId::ContactSilence, sound::EffectOccasion::Blackout) => {
+                Observed::ContactSilence
+            }
+            _ => return Err(data_failure(None, "unexpected blackout effect")),
+        },
+        Request::FinishSaveWrite => Observed::FinishSaveWrite,
+        Request::PrepareStationExplosion(_) => Observed::PrepareStationExplosion,
+        Request::DispatchExplosion(_) => Observed::DispatchExplosion,
+    })
+}
+
+fn requests(out: &Output, capacity: u16) -> Result<Observation, Outcome> {
+    let requests = out
+        .requests
+        .iter()
+        .map(observed_request)
+        .collect::<Result<Vec<ObservedRequest>, Outcome>>()?;
     let dispatch = out.dispatch.as_ref().map(|dispatch| Dispatch {
         finished_frames: dispatch.run.finished.completed(),
         energy: dispatch.health.energy.whole.get(),
