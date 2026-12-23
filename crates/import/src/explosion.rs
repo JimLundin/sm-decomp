@@ -111,11 +111,8 @@ fn track(
             hold: Frames::new(u16::from(hold.get())).ok_or_else(|| read.refused(Why::Range))?,
         });
         if steps.len() > 128 {
-            break;
+            return Err(read.refused(Why::Range));
         }
-    }
-    if steps.len() > 128 {
-        return Err(read.refused(Why::Range));
     }
     let mut location = frames.place();
     if repeats
