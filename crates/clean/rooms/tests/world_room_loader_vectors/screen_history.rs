@@ -8,12 +8,12 @@ use types::{Facing, InsidePoint, Parts, Position, px};
 use super::{
     Area, BTreeMap, Beam, CellKind, CellPictures, DISCOVERY_PICTURE, Deserialize, DoorRule,
     DoorwayId, DoorwayPlan, Entrance, FIGHT_PICTURE, FIRST_RANDOM, FlashbackLoad,
-    FlashbackLoadProgress, FlashbackRooms, HazeColour, LoadPhase, LoadTurn, LoaderContent, Look,
-    Mark, Pair, Palettes, Phase, Picture, Place, Placement, PopulationReply, Progress,
-    RandomNumber, RandomSequence, RoomCell, RoomCells, RoomContent, RoomEntry, RoomId, RoomLoad,
-    RoomLoadRequest, RoomPlan, RoomStart, RoomView, SHAFT_ENTRY_VIEW, ScreenKind, ScreensAtStart,
-    ScreensSize, Set, StartPlace, VersionPlan, ViewPosition, Wrapping, calm, cell, faulty, heights,
-    old_palette, owner_sets, owners, plans, set_of,
+    FlashbackLoadProgress, FlashbackRooms, HazeColour, Inventory, LoadPhase, LoadTurn,
+    LoaderContent, LoaderPlans, Look, Mark, Pair, Palettes, Phase, Picture, Place, Placement,
+    PopulationReply, Progress, RandomNumber, RandomSequence, RoomCell, RoomCells, RoomContent,
+    RoomEntry, RoomId, RoomLoad, RoomLoadRequest, RoomPlan, RoomStart, RoomView, SHAFT_ENTRY_VIEW,
+    ScreenKind, ScreensAtStart, ScreensSize, Set, StartPlace, VersionPlan, ViewPosition, Wrapping,
+    calm, cell, faulty, heights, old_palette, owner_sets, owners, plans, set_of,
 };
 
 #[derive(Deserialize)]
@@ -210,8 +210,8 @@ fn layout(screens: &ScreenRun, placement: Option<&ScrollPlacement>) -> LoaderCon
         population: Vec::new(),
         ..calm(CellPictures::CalmCells)
     };
-    let mut plans = plans();
-    plans.rooms = BTreeMap::from([(
+    let base = plans();
+    let rooms = BTreeMap::from([(
         HISTORY_ROOM,
         RoomPlan {
             size: Pair {
@@ -223,7 +223,7 @@ fn layout(screens: &ScreenRun, placement: Option<&ScrollPlacement>) -> LoaderCon
             ..faulty(usual)
         },
     )]);
-    plans.doorways = BTreeMap::from([(
+    let doorways = BTreeMap::from([(
         HISTORY_DOORWAY,
         DoorwayPlan {
             room: HISTORY_ROOM,
@@ -231,7 +231,12 @@ fn layout(screens: &ScreenRun, placement: Option<&ScrollPlacement>) -> LoaderCon
             items_dark: rooms::doors::ItemVisibility::Visible,
         },
     )]);
-    plans.prepare()
+    LoaderPlans {
+        rooms,
+        doorways,
+        ..base
+    }
+    .prepare()
 }
 
 impl Continuation {
@@ -274,8 +279,13 @@ impl Continuation {
             }
         };
         let plan = layout(screens, placement);
-        let mut run = Progress::default();
-        run.inventory.beams_switched_on = set_of([Beam::Wave]);
+        let run = Progress {
+            inventory: Inventory {
+                beams_switched_on: set_of([Beam::Wave]),
+                ..Inventory::default()
+            },
+            ..Progress::default()
+        };
         let turn = LoadTurn {
             load,
             content: &plan,

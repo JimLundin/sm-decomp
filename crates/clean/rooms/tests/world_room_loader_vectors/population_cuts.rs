@@ -236,7 +236,7 @@ impl LivePassage {
         }
         .opening(input.work_begins);
         let (next_doors, next_scene, report) =
-            step((doors, scene), (input.ready, input.contents, &music), rules)
+            step(doors, scene, (input.ready, input.contents, &music), rules)
                 .into_parts()
                 .unwrap();
         assert_eq!(report.load, None, "{id}: only Building asks for a load");
@@ -278,7 +278,8 @@ impl LivePassage {
 }
 
 fn step(
-    checkpoint: (Doors, Scene),
+    doors: Doors,
+    scene: Scene,
     (ready, contents, room_music): (PassageWork, ContentsProgress, &RoomMusic),
     rules: &Rules,
 ) -> Exports {
@@ -304,7 +305,6 @@ fn step(
         contents,
         escape: EscapeContext::NoEscape,
     };
-    let (doors, scene) = checkpoint;
     doors.step(scene, &input, rules)
 }
 
@@ -340,8 +340,7 @@ impl NamedFieldRestore {
             ..arriving(doorway("IntoShaft"), Heading::Right)
         };
         let mut live = LivePassage::new(Doors::Passing(passage), self.random);
-        let saved = toml::to_string(&live.checkpoint).unwrap();
-        live.checkpoint = toml::from_str(&saved).unwrap();
+        live.restore();
         assert_eq!(live.passage().pending_draws, 0);
         assert_eq!(live.passage().contents, self.contents);
         assert_eq!(live.checkpoint.random.number, self.random);
@@ -409,8 +408,10 @@ impl Load {
     ) -> LivePassage {
         assert_eq!(before.kind, KindName::Passage, "{id}: a passage load");
         let requested = doorway(before.doorway.as_deref().unwrap());
-        let mut passage = arriving(requested, self.way);
-        passage.phase = Phase::BUILDING;
+        let passage = Passage {
+            phase: Phase::BUILDING,
+            ..arriving(requested, self.way)
+        };
         let live = LivePassage::new(
             Doors::Passing(passage),
             self.carried.unwrap_or(RandomNumber(FIRST_RANDOM)),
@@ -423,7 +424,8 @@ impl Load {
         .opening(self.work_begins.unwrap_or(WorkStart::Continues));
         let palettes = live.scene.palettes.clone();
         let mut exports = step(
-            (live.checkpoint.doors, live.scene),
+            live.checkpoint.doors,
+            live.scene,
             (self.ready, ContentsProgress::BeforeSet, &live.music),
             rules,
         );
@@ -441,8 +443,14 @@ impl Load {
             self.work_starts,
             "{id}: work starts from Building to Population"
         );
-        let (built, placed, family_seed) =
-            load_room(exports.room_load(), (content, before), (&palettes, opening));
+        let LoadedRoom {
+            built,
+            population:
+                PlacedPopulation {
+                    placed,
+                    family_seed,
+                },
+        } = load_room(exports.room_load(), content, before, (&palettes, opening));
         let arrival = built.arrival;
         let completion = arrival.completion.as_ref().unwrap();
         assert_eq!(
@@ -462,8 +470,11 @@ impl Load {
             family_seed, self.population_seed,
             "{id}: seed supplied to Actors"
         );
-        let (doors, mut scene, _) = exports.into_parts().unwrap();
-        scene.palettes = arrival.palettes;
+        let (doors, held_scene, _) = exports.into_parts().unwrap();
+        let scene = Scene {
+            palettes: arrival.palettes,
+            ..held_scene
+        };
         let installed = LivePassage {
             checkpoint: Checkpoint {
                 doors,
@@ -487,11 +498,22 @@ impl Load {
     }
 }
 
+struct PlacedPopulation {
+    placed: PopulationPlacement,
+    family_seed: RandomNumber,
+}
+
+struct LoadedRoom {
+    built: RoomEntry,
+    population: PlacedPopulation,
+}
+
 fn load_room(
     ask: Option<PendingRoomLoad<'_>>,
-    (content, before): (&LoaderContent, &Before),
-    (palettes, opening): (&render::Palettes, RandomSequence),
-) -> (RoomEntry, PopulationPlacement, RandomNumber) {
+    content: &LoaderContent,
+    before: &Before,
+    carried: (&render::Palettes, RandomSequence),
+) -> LoadedRoom {
     let run = run_of(before);
     let ridley = CeresDefeat::MainBoss.outcome(&run.defeated);
     let station = StationProgress {
@@ -510,7 +532,7 @@ fn load_room(
             run: &run,
         };
         let resolved = turn.resolve(
-            (palettes, opening),
+            carried,
             rooms::ceres_setup::haze_colour(ridley),
             |population| {
                 let (placed, reply) = answer_population(
@@ -519,14 +541,18 @@ fn load_room(
                     &colour_sets(),
                     &placement_doors::program(),
                 )?;
-                Some(((placed, population.random), reply))
+                let placement = PlacedPopulation {
+                    placed,
+                    family_seed: population.random,
+                };
+                Some((placement, reply))
             },
         )?;
-        let (parts, (placed, family_seed)) = resolved.expect("a passage installs a whole room");
+        let (parts, population) = resolved.expect("a passage installs a whole room");
         let built = RoomEntry::build(parts, Some(&held.blocks.screens), held.view);
         Ok::<_, rooms::RoomLoadRefusal>(LoadedPassageRoom {
             completion: built.arrival.completion.clone(),
-            output: (built, placed, family_seed),
+            output: LoadedRoom { built, population },
         })
     })
     .unwrap()

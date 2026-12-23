@@ -15,7 +15,6 @@ use actors::vent::puff::VentFacing;
 use actors::{ActorFamily, ColourRun, Population, PopulationEntry, PopulationReply, Species};
 use camera::{Heights, ViewPosition};
 use effects::haze::HazeColour;
-use enum_map::EnumMap;
 use play::{Belonging, RoomEntry};
 use render::{
     ActorOwner, ActorSet, Colour, ColourOwner, OwnerSets, PALETTE_SLOTS, Palette, Palettes,
@@ -35,7 +34,7 @@ use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit}
 use rooms::shaft_entry::view::{HUD_LINES, SHAFT_ENTRY_VIEW};
 use rooms::{RoomLoadRefusal, RoomLoadRequest};
 use serde::Deserialize;
-use session::progress::{Condition, Progress, Version};
+use session::progress::{Condition, Inventory, Progress, Version};
 use shared_random::{RandomNumber, RandomSequence};
 use sound::{MusicHeard, MusicPlace, MusicRequest, MusicSet, MusicTrack, MusicTrackSelection};
 use tilemap::{
@@ -499,10 +498,11 @@ fn shown_by(palette: &Palette, owner: ColourOwner) -> Vec<Colour> {
     probe
         .lay(&owner_sets(), owner, &[Colour::BLACK; PALETTE_SLOTS])
         .unwrap();
-    palette
-        .0
+    let Palette(colours) = palette;
+    let Palette(probe_colours) = probe;
+    colours
         .iter()
-        .zip(probe.0)
+        .zip(probe_colours)
         .filter(|&(_, probed)| probed == Colour::BLACK)
         .map(|(&colour, _)| colour)
         .collect()
@@ -515,7 +515,8 @@ fn layered(owner: ColourOwner, layers: &[String]) -> Vec<Colour> {
         let laid = if GLOWS.contains(&name.as_str()) {
             glow(name)
         } else {
-            colours(name).0.to_vec()
+            let SeenColours(seen) = colours(name);
+            seen.to_vec()
         };
         palette.lay(&sets, owner, &laid).unwrap();
     }
@@ -674,10 +675,12 @@ fn family_reply_fixture(
     palettes: &mut Palettes,
     reply_set: FamilyReplySet,
 ) -> ColourRun {
-    let (current, _) = palettes.current.0.as_chunks_mut::<ROW_COLOURS>();
+    let Palette(current_colours) = &mut palettes.current;
+    let (current, _) = current_colours.as_chunks_mut::<ROW_COLOURS>();
     current[FAMILY_TILE_ROW] = fixture_colours(11_000);
     current[FAMILY_SPRITE_ROW] = fixture_colours(12_000);
-    let (target, _) = palettes.target.0.as_chunks_mut::<ROW_COLOURS>();
+    let Palette(target_colours) = &mut palettes.target;
+    let (target, _) = target_colours.as_chunks_mut::<ROW_COLOURS>();
     target[FAMILY_TILE_ROW] = fixture_colours(13_000);
     target[FAMILY_SPRITE_ROW] = fixture_colours(13_100);
 
@@ -765,22 +768,24 @@ const fn cell([x, y]: [u16; 2]) -> Cell {
     Pair { x, y }
 }
 
-fn species_rows(list: &[(&str, &str)]) -> Vec<SpeciesRow> {
-    list.iter()
-        .map(|&(name, owner_name)| SpeciesRow {
-            species: species(name),
-            owner: owner(owner_name),
-        })
-        .collect()
+fn species_row(name: &str, owner_name: &str) -> SpeciesRow {
+    SpeciesRow {
+        species: species(name),
+        owner: owner(owner_name),
+    }
+}
+
+fn population_entry(name: FamilyName, place: usize) -> PopulationEntry {
+    PopulationEntry {
+        family: name.into(),
+        place: actor_place(place),
+    }
 }
 
 fn population(names: &[FamilyName]) -> Vec<PopulationEntry> {
     names
         .iter()
-        .map(|&name| PopulationEntry {
-            family: name.into(),
-            place: actor_place(0),
-        })
+        .map(|&name| population_entry(name, 0))
         .collect()
 }
 
@@ -807,7 +812,7 @@ fn calm(cells_name: CellPictures) -> VersionPlan {
         placements: Vec::new(),
         tileset: STEEL,
         patches: Vec::new(),
-        species: species_rows(&[("Drone", "DroneOwner")]),
+        species: Vec::from([species_row("Drone", "DroneOwner")]),
         population: population(&[FamilyName::Drone]),
         setup: VersionSetup::Nothing,
         haze: HazePlacement::None,
@@ -847,13 +852,13 @@ fn escape_screens() -> [ScreenKind; SCREEN_COUNT] {
 }
 
 fn escape() -> VersionPlan {
-    let mut population = population(&[
-        FamilyName::Vent,
-        FamilyName::Vent,
-        FamilyName::Drone,
-        FamilyName::Lamp,
+    let population = Vec::from([
+        population_entry(FamilyName::Vent, 0),
+        population_entry(FamilyName::Vent, 1),
+        population_entry(FamilyName::Drone, 0),
+        population_entry(FamilyName::Lamp, 0),
     ]);
-    population[1].place = actor_place(1);
+
     VersionPlan {
         screens: ScreensAtStart::Table(escape_screens()),
         placements: Vec::from([
@@ -868,10 +873,10 @@ fn escape() -> VersionPlan {
             },
         ]),
         tileset: RUST,
-        species: species_rows(&[
-            ("Drone", "DroneOwner"),
-            ("Vent", "VentOwner"),
-            ("Lamp", "LampOwner"),
+        species: Vec::from([
+            species_row("Drone", "DroneOwner"),
+            species_row("Vent", "VentOwner"),
+            species_row("Lamp", "LampOwner"),
         ]),
         population,
         setup: VersionSetup::Shaft {
@@ -885,10 +890,10 @@ fn escape() -> VersionPlan {
 
 fn mixed() -> VersionPlan {
     VersionPlan {
-        species: species_rows(&[
-            ("Vent", "VentOwner"),
-            ("Hatch", "HatchOwner"),
-            ("Drone", "MixedDroneOwner"),
+        species: Vec::from([
+            species_row("Vent", "VentOwner"),
+            species_row("Hatch", "HatchOwner"),
+            species_row("Drone", "MixedDroneOwner"),
         ]),
         population: population(&[FamilyName::Vent, FamilyName::Hatch, FamilyName::Drone]),
         ..calm(CellPictures::CalmCells)
@@ -971,10 +976,13 @@ const SLOPE_CELL: [u16; 2] = [2, 3];
 const KNOWN_SHAPE: u16 = 1;
 const UNKNOWN_SHAPE: u16 = 31;
 
-fn with_cells(cells: &mut RoomCells, at: [u16; 2], mark: Mark) {
-    let placed = cells.get_mut(cell(at)).unwrap();
-    placed.kind = CellKind::Door;
-    placed.mark = mark;
+struct MarkedDoor {
+    at: Cell,
+    mark: Mark,
+}
+
+fn marked_door(at: [u16; 2], mark: Mark) -> MarkedDoor {
+    MarkedDoor { at: cell(at), mark }
 }
 
 fn door_mark(place: u16) -> Mark {
@@ -984,16 +992,22 @@ fn door_mark(place: u16) -> Mark {
     })
 }
 
-fn door_cells(marks: &[([u16; 2], Mark)], exits: Vec<DoorExit>) -> VersionPlan {
-    let mut plan = calm(CellPictures::CalmCells);
-    for (at, mark) in marks {
-        with_cells(&mut plan.cells, *at, mark.clone());
+fn door_cells<const N: usize>(marks: [MarkedDoor; N], exits: Vec<DoorExit>) -> VersionPlan {
+    let plan = calm(CellPictures::CalmCells);
+    let mut cells = plan.cells;
+    for MarkedDoor { at, mark } in marks {
+        let placed = cells.get_mut(at).unwrap();
+        placed.kind = CellKind::Door;
+        placed.mark = mark;
     }
-    plan.blocks = RoomContent {
-        reactions: BTreeMap::new(),
-        doors: DoorExits::new(exits).unwrap(),
-    };
-    plan
+    VersionPlan {
+        blocks: RoomContent {
+            reactions: BTreeMap::new(),
+            doors: DoorExits::new(exits).unwrap(),
+        },
+        cells,
+        ..plan
+    }
 }
 
 fn exit_nowhere() -> Vec<DoorExit> {
@@ -1020,26 +1034,44 @@ fn stand_in(at: [u16; 2]) -> Vec<Placement> {
     }])
 }
 
-fn door_faults() -> Vec<(&'static str, RoomPlan)> {
+struct NamedRoomPlan {
+    name: &'static str,
+    plan: RoomPlan,
+}
+
+fn named_room(name: &'static str, plan: RoomPlan) -> NamedRoomPlan {
+    NamedRoomPlan { name, plan }
+}
+
+fn door_faults() -> Vec<NamedRoomPlan> {
     Vec::from([
-        (
+        named_room(
             "MarklessDoor",
-            faulty(door_cells(&[(DOOR_CELL, Mark::Number(0))], Vec::new())),
+            faulty(door_cells(
+                [marked_door(DOOR_CELL, Mark::Number(0))],
+                Vec::new(),
+            )),
         ),
-        (
+        named_room(
             "UnlistedDoor",
-            faulty(door_cells(&[(DOOR_CELL, door_mark(2))], Vec::new())),
+            faulty(door_cells(
+                [marked_door(DOOR_CELL, door_mark(2))],
+                Vec::new(),
+            )),
         ),
-        (
+        named_room(
             "ExitNowhere",
-            faulty(door_cells(&[(DOOR_CELL, door_mark(0))], exit_nowhere())),
+            faulty(door_cells(
+                [marked_door(DOOR_CELL, door_mark(0))],
+                exit_nowhere(),
+            )),
         ),
-        (
+        named_room(
             "MixedDoors",
             faulty(door_cells(
-                &[
-                    (DOOR_CELL, door_mark(0)),
-                    (LATER_DOOR_CELL, Mark::Number(0)),
+                [
+                    marked_door(DOOR_CELL, door_mark(0)),
+                    marked_door(LATER_DOOR_CELL, Mark::Number(0)),
                 ],
                 exit_nowhere(),
             )),
@@ -1047,23 +1079,23 @@ fn door_faults() -> Vec<(&'static str, RoomPlan)> {
     ])
 }
 
-fn slope_faults() -> Vec<(&'static str, RoomPlan)> {
+fn slope_faults() -> Vec<NamedRoomPlan> {
     Vec::from([
-        (
+        named_room(
             "BadSlope",
             faulty(VersionPlan {
                 slopes: slope(SLOPE_CELL, UNKNOWN_SHAPE),
                 ..calm(CellPictures::CalmCells)
             }),
         ),
-        (
+        named_room(
             "FarSlope",
             faulty(VersionPlan {
                 slopes: slope(OUTSIDE, KNOWN_SHAPE),
                 ..calm(CellPictures::CalmCells)
             }),
         ),
-        (
+        named_room(
             "FarBoth",
             faulty(VersionPlan {
                 placements: stand_in(OUTSIDE),
@@ -1071,7 +1103,7 @@ fn slope_faults() -> Vec<(&'static str, RoomPlan)> {
                 ..calm(CellPictures::CalmCells)
             }),
         ),
-        (
+        named_room(
             "Flat",
             RoomPlan {
                 size: Pair { x: 0, y: 1 },
@@ -1081,25 +1113,25 @@ fn slope_faults() -> Vec<(&'static str, RoomPlan)> {
                 })
             },
         ),
-        (
+        named_room(
             "BadAnswer",
             faulty(VersionPlan {
-                species: species_rows(&[("Wisp", "WispOwner")]),
+                species: Vec::from([species_row("Wisp", "WispOwner")]),
                 population: population(&[FamilyName::Wisp]),
                 ..calm(CellPictures::CalmCells)
             }),
         ),
-        (
+        named_room(
             "BadOwner",
             faulty(VersionPlan {
-                species: species_rows(&[("Drone", STRAY_OWNER)]),
+                species: Vec::from([species_row("Drone", STRAY_OWNER)]),
                 ..calm(CellPictures::CalmCells)
             }),
         ),
-        (
+        named_room(
             "BadGlow",
             faulty(VersionPlan {
-                species: species_rows(&[("Flare", "FlareOwner")]),
+                species: Vec::from([species_row("Flare", "FlareOwner")]),
                 population: population(&[FamilyName::Flare]),
                 ..calm(CellPictures::CalmCells)
             }),
@@ -1107,38 +1139,38 @@ fn slope_faults() -> Vec<(&'static str, RoomPlan)> {
     ])
 }
 
-fn bad_rooms() -> Vec<(&'static str, RoomPlan)> {
+fn bad_rooms() -> Vec<NamedRoomPlan> {
     let vast_screens = Vec::from_iter(std::iter::repeat_n(ScreenKind::Open, 56));
     Vec::from([
-        (
+        named_room(
             "BadTiles",
             faulty(VersionPlan {
                 tileset: GLASS,
                 ..calm(CellPictures::CalmCells)
             }),
         ),
-        (
+        named_room(
             "BadSpecies",
             faulty(VersionPlan {
-                species: species_rows(&[("Ghost", "GhostOwner")]),
+                species: Vec::from([species_row("Ghost", "GhostOwner")]),
                 ..calm(CellPictures::CalmCells)
             }),
         ),
-        (
+        named_room(
             "BadScreens",
             faulty(VersionPlan {
                 screens: ScreensAtStart::Preset(Vec::from([ScreenKind::Open])),
                 ..calm(CellPictures::CalmCells)
             }),
         ),
-        (
+        named_room(
             "BadPlace",
             faulty(VersionPlan {
                 placements: stand_in(OUTSIDE),
                 ..calm(CellPictures::CalmCells)
             }),
         ),
-        (
+        named_room(
             "BadExit",
             faulty(VersionPlan {
                 blocks: RoomContent {
@@ -1152,7 +1184,7 @@ fn bad_rooms() -> Vec<(&'static str, RoomPlan)> {
                 ..calm(CellPictures::CalmCells)
             }),
         ),
-        (
+        named_room(
             "Vast",
             RoomPlan {
                 size: Pair { x: 8, y: 7 },
@@ -1162,17 +1194,17 @@ fn bad_rooms() -> Vec<(&'static str, RoomPlan)> {
                 })
             },
         ),
-        (
+        named_room(
             "BadPart",
             faulty(VersionPlan {
                 placements: Vec::from([Placement::OtherPart]),
                 ..calm(CellPictures::CalmCells)
             }),
         ),
-        (
+        named_room(
             "BadFamily",
             faulty(VersionPlan {
-                species: species_rows(&[("Crawler", "CrawlerOwner")]),
+                species: Vec::from([species_row("Crawler", "CrawlerOwner")]),
                 population: population(&[FamilyName::Crawler]),
                 ..calm(CellPictures::CalmCells)
             }),
@@ -1219,17 +1251,19 @@ fn plans() -> LoaderPlans {
             .into_iter()
             .chain(door_faults())
             .chain(slope_faults())
-            .map(|(name, plan)| (room_id(name), plan)),
+            .map(|row| (room_id(row.name), row.plan)),
     );
-    let mut named_starts = EnumMap::default();
-    named_starts[NamedStart::LandingSite] = Some(NamedPlace {
-        room: room_id("Hall"),
-        place: StartPlace(1),
-    });
-    named_starts[NamedStart::StationStart] = Some(NamedPlace {
-        room: room_id("Hall"),
-        place: StartPlace(2),
-    });
+    let named_starts = enum_map::enum_map! {
+            NamedStart::LandingSite => Some(NamedPlace {
+                room: room_id("Hall"),
+                place: StartPlace(1),
+            }),
+            NamedStart::StationStart => Some(NamedPlace {
+                room: room_id("Hall"),
+                place: StartPlace(2),
+            }),
+            _ => None,
+    };
     LoaderPlans {
         rooms,
         doorways: BTreeMap::from([
@@ -1345,9 +1379,9 @@ struct Owners {
 }
 
 fn owners() -> Owners {
-    let mut places = Places::default();
-    places.0[0] = Place::OtherPart;
-    places.0[1] = Place::OtherPart;
+    let Places(mut slots) = Places::default();
+    slots[..2].fill(Place::OtherPart);
+    let places = Places(slots);
     Owners {
         blocks: tilemap::State {
             cells: cells(CellPictures::Old),
@@ -1396,20 +1430,23 @@ fn beams_of(beams: Option<&[Beam]>) -> Set<Beam> {
 }
 
 fn run_of(before: &Before) -> Progress {
-    let mut run = Progress::default();
-    run.inventory.beams_switched_on = beams_of(before.beams.as_deref());
-    for item in before.suit.iter().flatten() {
-        run.inventory.items_switched_on.insert(*item);
+    let inventory = Inventory {
+        beams_switched_on: beams_of(before.beams.as_deref()),
+        items_switched_on: members(before.suit.iter().flatten().copied()),
+        items: members(before.items.iter().flatten().copied()),
+        ..Inventory::default()
+    };
+    let defeated = enum_map::enum_map! {
+        Area::Ceres => members(before.defeated.iter().flatten().map(|boss| match boss {
+            DefeatedBoss::CeresRidley => BossKind::MainBoss,
+        })),
+        _ => Set::default(),
+    };
+    Progress {
+        inventory,
+        defeated,
+        ..Progress::default()
     }
-    for item in before.items.iter().flatten() {
-        run.inventory.items.insert(*item);
-    }
-    for boss in before.defeated.iter().flatten() {
-        match boss {
-            DefeatedBoss::CeresRidley => run.defeated[Area::Ceres] = set_of([BossKind::MainBoss]),
-        }
-    }
-    run
 }
 
 #[derive(Default)]
@@ -1512,23 +1549,25 @@ fn families_answer(population: &Population, music: Vec<MusicRequest>) -> Option<
 
 fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
     let before = &vector.before;
-    let mut outcome = Outcome {
-        owners: owners(),
-        seen: Seen::default(),
-    };
+    let mut owners = owners();
     if before.kind == KindName::Flashback {
         let mut load = FlashbackLoad::new(before.flashback.unwrap());
-        let owners = &mut outcome.owners;
-        owners.intro_grid = load
+        let intro_grid = load
             .turn(&content.flashbacks, &mut owners.intro_her)
             .expect("a flashback opens its grid");
         assert_eq!(load.done, FlashbackLoadProgress::Placed);
-        return outcome;
+        return Outcome {
+            owners: Owners {
+                intro_grid,
+                ..owners
+            },
+            seen: Seen::default(),
+        };
     }
     let mut sets = owner_sets();
     let family_reply = before
         .family_reply_set
-        .map(|set| family_reply_fixture(&mut sets, &mut outcome.owners.palettes, set));
+        .map(|set| family_reply_fixture(&mut sets, &mut owners.palettes, set));
     let run = run_of(before);
     let turn = LoadTurn {
         load: load_of(before),
@@ -1538,7 +1577,6 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
     };
     let music = before.family_placement_requests.clone().unwrap_or_default();
     let haze_colour = rooms::ceres_setup::haze_colour(CeresDefeat::MainBoss.outcome(&run.defeated));
-    let owners = &mut outcome.owners;
     let resolved = turn.resolve((&owners.palettes, owners.random), haze_colour, |population| {
         if let Some(reply) = family_reply {
             assert!(
@@ -1555,31 +1593,44 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
         families_answer(population, music).map(|reply| ((), reply))
     });
     match resolved {
-        Ok(None) => {}
+        Ok(None) => Outcome {
+            owners,
+            seen: Seen::default(),
+        },
         Ok(Some((parts, ()))) => {
             let built = RoomEntry::build(parts, Some(&owners.blocks.screens), owners.view);
-            owners.blocks = built.blocks;
-            owners.music = built.music;
-            owners.view = built.view;
-            owners.camera = built.camera;
-            owners.map = built.map;
-            owners.area = built.area;
-            owners.palettes = built.arrival.palettes;
-            owners.random = built.arrival.random;
-            outcome.seen = Seen {
-                refused: None,
-                destination: Some(built.arrival.destination),
-                let_go: built.let_go,
-                setup: built.setup,
-                cap_behind_her: built.cap_behind_her,
-                haze: built.arrival.haze,
-                population: Some(built.arrival.population),
-                completion: built.arrival.completion,
-            };
+            Outcome {
+                owners: Owners {
+                    blocks: built.blocks,
+                    music: built.music,
+                    view: built.view,
+                    camera: built.camera,
+                    map: built.map,
+                    area: built.area,
+                    palettes: built.arrival.palettes,
+                    random: built.arrival.random,
+                    ..owners
+                },
+                seen: Seen {
+                    refused: None,
+                    destination: Some(built.arrival.destination),
+                    let_go: built.let_go,
+                    setup: built.setup,
+                    cap_behind_her: built.cap_behind_her,
+                    haze: built.arrival.haze,
+                    population: Some(built.arrival.population),
+                    completion: built.arrival.completion,
+                },
+            }
         }
-        Err(refusal) => outcome.seen.refused = Some(refusal),
+        Err(refusal) => Outcome {
+            owners,
+            seen: Seen {
+                refused: Some(refusal),
+                ..Seen::default()
+            },
+        },
     }
-    outcome
 }
 
 const ALL_PARTS: [LoadPart; 10] = [
@@ -1656,7 +1707,8 @@ fn screens_expected(record: &ScreensRecord) -> Screens {
 
 fn placements_now(outcome: &Outcome) -> Vec<(PlacementKind, [u16; 2])> {
     let blocks = &outcome.owners.blocks;
-    let scrolls = blocks.places.0.iter().rev().filter_map(|place| {
+    let Places(places) = &blocks.places;
+    let scrolls = places.iter().rev().filter_map(|place| {
         let Place::Scroll(scroll) = place else {
             return None;
         };
@@ -1687,7 +1739,9 @@ fn check_palette(
     let owners = match expected {
         ColoursRecord::Listed(owners) => owners,
         ColoursRecord::Named(Prior::Old) => {
-            found.check(&format!("{name} every set"), &old_palette().0, &palette.0);
+            let Palette(held) = palette;
+            let Palette(old) = old_palette();
+            found.check(&format!("{name} every set"), &old, held);
             return;
         }
     };
@@ -2008,7 +2062,8 @@ fn check_palette_rows(rows: &PaletteRows, palettes: &Palettes, found: &mut Found
 }
 
 fn palette_row(palette: &Palette, row: usize) -> &[Colour; ROW_COLOURS] {
-    let (rows, _) = palette.0.as_chunks::<ROW_COLOURS>();
+    let Palette(colours) = palette;
+    let (rows, _) = colours.as_chunks::<ROW_COLOURS>();
     rows.get(row).expect("a family palette row")
 }
 
@@ -2141,7 +2196,8 @@ fn a_start_waits_for_its_preface_before_checking_its_request() {
 fn owners_sharing_a_set_show_the_colours_laid_last() {
     let sets = owner_sets();
     let mut palette = old_palette();
-    let (vent, hatch) = (owner("VentOwner"), owner("HatchOwner"));
+    let vent = owner("VentOwner");
+    let hatch = owner("HatchOwner");
     palette.lay(&sets, vent, &colours("VentColours").0).unwrap();
     palette
         .lay(&sets, hatch, &colours("HatchColours").0)
