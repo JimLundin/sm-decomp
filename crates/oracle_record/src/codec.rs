@@ -53,9 +53,9 @@ fn encode_into(record: &FrameRecord, out: &mut Vec<u8>) -> Result<(), CodecError
     match record.cut {
         Cut::NmiReturn(nmi) => {
             w.u8(0);
-            w.u8(nmi.kind.tag());
+            w.u8(nmi.kind.tag().byte);
             w.u32(nmi.interrupted_pc);
-            w.u8(nmi.pad_poll.tag());
+            w.u8(nmi.pad_poll.tag().byte);
         }
         Cut::VblankWithoutNmi => w.u8(1),
         Cut::NmiStillRunning { interrupted_pc } => {
@@ -65,7 +65,7 @@ fn encode_into(record: &FrameRecord, out: &mut Vec<u8>) -> Result<(), CodecError
     }
     w.u32(record.joypad_reads);
     w.option(record.wait_entry, Writer::beam);
-    w.u8(record.scan.tag());
+    w.u8(record.scan.tag().byte);
     w.cpu(&record.cpu);
     w.seq8(&record.wram, "wram")?;
     w.seq16(&record.vram, "vram")?;
@@ -75,7 +75,7 @@ fn encode_into(record: &FrameRecord, out: &mut Vec<u8>) -> Result<(), CodecError
     w.ppu(&record.ppu);
     w.len(record.apu_log.len(), "apu_log")?;
     for access in &record.apu_log {
-        w.u8(access.kind.tag());
+        w.u8(access.kind.tag().byte);
         w.u8(access.port);
         w.u8(access.value);
     }
@@ -244,7 +244,7 @@ impl Writer<'_> {
             self.u16(word);
         }
         self.bytes(&[k, db, p]);
-        self.u8(mode.tag());
+        self.u8(mode.tag().byte);
     }
 
     fn ppu(&mut self, ppu: &PpuRegisters) {
@@ -320,7 +320,7 @@ impl Reader<'_> {
     pub(crate) fn tag<T: Copy>(
         &mut self,
         field: &'static str,
-        variants: &[(u8, T)],
+        variants: &[crate::Tagged<T>],
     ) -> Result<T, CodecError> {
         let tag = self.u8(field)?;
         crate::tagged(tag, variants).ok_or(CodecError::BadTag { field, tag })

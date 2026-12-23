@@ -1,7 +1,7 @@
 use crate::codec::{CodecError, Reader};
 use crate::{
     ApuAccess, ApuAccessKind, Beam, CpuRegisters, Cut, FrameRecord, Nmi, NmiKind, Pad, PadPoll,
-    PpuRegisters, ScanHeight,
+    PpuRegisters, ScanHeight, Tagged,
 };
 use core::fmt;
 
@@ -296,7 +296,7 @@ impl FrameRecord {
     }
 }
 
-fn raw_tag<T: Copy>(field: &'static str, tag: u8, variants: &[(u8, T)]) -> Result<T, RawError> {
+fn raw_tag<T: Copy>(field: &'static str, tag: u8, variants: &[Tagged<T>]) -> Result<T, RawError> {
     crate::tagged(tag, variants).ok_or(RawError::Tag { field, tag })
 }
 

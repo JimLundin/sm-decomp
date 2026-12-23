@@ -24,16 +24,14 @@ pub enum NmiKind {
 }
 
 impl NmiKind {
-    const TAGS: [(u8, Self); 2] = [
-        (Self::Requested.tag(), Self::Requested),
-        (Self::Overrun.tag(), Self::Overrun),
-    ];
+    const TAGS: [Tagged<Self>; 2] = [Self::Requested.tag(), Self::Overrun.tag()];
 
-    const fn tag(self) -> u8 {
-        match self {
+    const fn tag(self) -> Tagged<Self> {
+        let byte = match self {
             Self::Requested => b'Q',
             Self::Overrun => b'O',
-        }
+        };
+        Tagged { byte, value: self }
     }
 }
 
@@ -44,16 +42,14 @@ pub enum PadPoll {
 }
 
 impl PadPoll {
-    const TAGS: [(u8, Self); 2] = [
-        (Self::Skipped.tag(), Self::Skipped),
-        (Self::Read.tag(), Self::Read),
-    ];
+    const TAGS: [Tagged<Self>; 2] = [Self::Skipped.tag(), Self::Read.tag()];
 
-    const fn tag(self) -> u8 {
-        match self {
+    const fn tag(self) -> Tagged<Self> {
+        let byte = match self {
             Self::Skipped => b'S',
             Self::Read => b'R',
-        }
+        };
+        Tagged { byte, value: self }
     }
 }
 
@@ -92,16 +88,14 @@ pub enum CpuMode {
 }
 
 impl CpuMode {
-    const TAGS: [(u8, Self); 2] = [
-        (Self::Native.tag(), Self::Native),
-        (Self::Emulation.tag(), Self::Emulation),
-    ];
+    const TAGS: [Tagged<Self>; 2] = [Self::Native.tag(), Self::Emulation.tag()];
 
-    const fn tag(self) -> u8 {
-        match self {
+    const fn tag(self) -> Tagged<Self> {
+        let byte = match self {
             Self::Native => b'N',
             Self::Emulation => b'E',
-        }
+        };
+        Tagged { byte, value: self }
     }
 }
 
@@ -155,16 +149,14 @@ pub enum ApuAccessKind {
 }
 
 impl ApuAccessKind {
-    const TAGS: [(u8, Self); 2] = [
-        (Self::CpuWrite.tag(), Self::CpuWrite),
-        (Self::CpuRead.tag(), Self::CpuRead),
-    ];
+    const TAGS: [Tagged<Self>; 2] = [Self::CpuWrite.tag(), Self::CpuRead.tag()];
 
-    const fn tag(self) -> u8 {
-        match self {
+    const fn tag(self) -> Tagged<Self> {
+        let byte = match self {
             Self::CpuWrite => b'W',
             Self::CpuRead => b'R',
-        }
+        };
+        Tagged { byte, value: self }
     }
 }
 
@@ -175,16 +167,14 @@ pub enum ScanHeight {
 }
 
 impl ScanHeight {
-    const TAGS: [(u8, Self); 2] = [
-        (Self::Standard.tag(), Self::Standard),
-        (Self::Overscan.tag(), Self::Overscan),
-    ];
+    const TAGS: [Tagged<Self>; 2] = [Self::Standard.tag(), Self::Overscan.tag()];
 
-    const fn tag(self) -> u8 {
-        match self {
+    const fn tag(self) -> Tagged<Self> {
+        let byte = match self {
             Self::Standard => b'S',
             Self::Overscan => b'O',
-        }
+        };
+        Tagged { byte, value: self }
     }
 }
 
@@ -239,9 +229,14 @@ impl FrameRecord {
     }
 }
 
-fn tagged<T: Copy>(tag: u8, variants: &[(u8, T)]) -> Option<T> {
+pub(crate) struct Tagged<T> {
+    byte: u8,
+    value: T,
+}
+
+fn tagged<T: Copy>(tag: u8, variants: &[Tagged<T>]) -> Option<T> {
     variants
         .iter()
-        .find(|(code, _)| *code == tag)
-        .map(|&(_, value)| value)
+        .find(|variant| variant.byte == tag)
+        .map(|variant| variant.value)
 }

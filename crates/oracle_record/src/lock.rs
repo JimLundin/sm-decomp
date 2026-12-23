@@ -57,14 +57,11 @@ impl core::str::FromStr for Sha256 {
             .map(hex_digit)
             .collect::<Option<_>>()
             .ok_or(ErrorKind::BadSha256)?;
-        if digits.len() != 64 {
+        let (chunks, []) = digits.as_chunks::<2>() else {
             return Err(ErrorKind::BadSha256);
-        }
-        let mut bytes = [0; 32];
-        for (byte, [high, low]) in bytes.iter_mut().zip(digits.as_chunks::<2>().0) {
-            *byte = high.wrapping_shl(4) | low;
-        }
-        Ok(Self(bytes))
+        };
+        let pairs: &[[u8; 2]; 32] = chunks.try_into().map_err(|_| ErrorKind::BadSha256)?;
+        Ok(Self(pairs.map(|[high, low]| high.wrapping_shl(4) | low)))
     }
 }
 
