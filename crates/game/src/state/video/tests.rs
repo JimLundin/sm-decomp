@@ -1,27 +1,34 @@
 use super::{CGRAM_COLOURS, CgramWord, Oam, VRAM_WORDS, VideoMemory, Vram};
 use serde::Serialize;
 
-fn memory_bytes(words: &[u16]) -> canonical::CheckpointBytes {
-    #[derive(Serialize)]
-    struct Memory<'a> {
-        vram: &'a [u16],
-        #[serde(with = "serde_big_array::BigArray")]
-        cgram: [CgramWord; CGRAM_COLOURS],
-        oam: Oam,
+#[derive(Serialize)]
+struct Memory {
+    vram: Vec<u16>,
+    #[serde(with = "serde_big_array::BigArray")]
+    cgram: [CgramWord; CGRAM_COLOURS],
+    oam: Oam,
+}
+
+impl Memory {
+    fn with_words(vram: Vec<u16>) -> Self {
+        Self {
+            vram,
+            cgram: [CgramWord::default(); CGRAM_COLOURS],
+            oam: Oam::default(),
+        }
     }
 
-    canonical::try_to_bytes(&Memory {
-        vram: words,
-        cgram: [CgramWord::default(); CGRAM_COLOURS],
-        oam: Oam::default(),
-    })
-    .unwrap()
+    fn bytes(&self) -> canonical::CheckpointBytes {
+        canonical::try_to_bytes(self).unwrap()
+    }
 }
 
 #[test]
 fn short_vram_is_rejected() {
-    let words = vec![0; VRAM_WORDS - 1];
-    let bytes = memory_bytes(&words);
+    let source = vec![0; VRAM_WORDS - 1];
+    let input = Memory::with_words(source);
+    let bytes = input.bytes();
+    let words = input.vram;
     assert!(matches!(
         canonical::from_bytes::<VideoMemory>(&bytes),
         Err(canonical::DecodeError::Refused)
@@ -31,8 +38,10 @@ fn short_vram_is_rejected() {
 
 #[test]
 fn oversized_vram_is_rejected() {
-    let words = vec![0; VRAM_WORDS + 1];
-    let bytes = memory_bytes(&words);
+    let source = vec![0; VRAM_WORDS + 1];
+    let input = Memory::with_words(source);
+    let bytes = input.bytes();
+    let words = input.vram;
     assert!(matches!(
         canonical::from_bytes::<VideoMemory>(&bytes),
         Err(canonical::DecodeError::Refused)
@@ -42,9 +51,10 @@ fn oversized_vram_is_rejected() {
 
 #[test]
 fn exact_vram_keeps_its_checkpoint_layout() {
-    let mut words = vec![0; VRAM_WORDS];
-    words[VRAM_WORDS - 1] = 7;
-    let bytes = memory_bytes(&words);
+    let source = std::iter::repeat_n(0, VRAM_WORDS - 1).chain([7]).collect();
+    let input = Memory::with_words(source);
+    let bytes = input.bytes();
+    let words = input.vram;
     let memory = canonical::from_bytes::<VideoMemory>(&bytes).unwrap();
     assert_eq!(memory.vram.as_slice().last(), Some(&7));
     assert_eq!(canonical::try_to_bytes(&memory).unwrap(), bytes);
