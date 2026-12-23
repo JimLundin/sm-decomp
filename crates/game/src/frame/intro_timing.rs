@@ -27,6 +27,12 @@ struct Picture {
     weapons: crate::production::played::intro_missiles::WeaponDraws,
 }
 
+#[derive(Default)]
+struct FightDraws {
+    encounter: crate::intent::SpriteDraw,
+    weapons: crate::production::played::intro_missiles::WeaponDraws,
+}
+
 impl PlayingIntro {
     pub(in crate::production) fn publication(&self) -> scenes::intro::Publication {
         let Some(work) = &self.pending else {
@@ -268,11 +274,10 @@ impl Receiver<'_> {
                 | IntroEvent::TextUpdates(_) => None,
             },
         ));
-        let presentation = self
-            .actors
-            .battle
-            .as_ref()
-            .map(|battle| (battle.encounter_draw.clone(), battle.weapon_draws.clone()));
+        let presentation = self.actors.battle.as_ref().map(|battle| FightDraws {
+            encounter: battle.encounter_draw.clone(),
+            weapons: battle.weapon_draws.clone(),
+        });
         let fight = self.actors.fight_turn(
             FightWork {
                 participation,
@@ -299,12 +304,15 @@ impl Receiver<'_> {
             }
             None => None,
         };
-        let (encounter_draw, weapon_draws) = match (&mut self.actors.battle, presentation) {
-            (Some(battle), Some((encounter_before, weapons_before))) => (
-                std::mem::replace(&mut battle.encounter_draw, encounter_before),
-                std::mem::replace(&mut battle.weapon_draws, weapons_before),
-            ),
-            _ => Default::default(),
+        let FightDraws {
+            encounter: encounter_draw,
+            weapons: weapon_draws,
+        } = match (&mut self.actors.battle, presentation) {
+            (Some(battle), Some(before)) => FightDraws {
+                encounter: std::mem::replace(&mut battle.encounter_draw, before.encounter),
+                weapons: std::mem::replace(&mut battle.weapon_draws, before.weapons),
+            },
+            _ => FightDraws::default(),
         };
         Ok(scenes::intro::IntroRoomTurned {
             replies: EncounterReplies {
