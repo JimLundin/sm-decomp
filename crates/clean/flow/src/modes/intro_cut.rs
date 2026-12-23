@@ -76,13 +76,15 @@ fn permissions(
         | (CutEnd::Unfinished, OpeningWorkTiming::MayEnd) => Offer::Offered,
         (CutEnd::Unfinished, OpeningWorkTiming::AtFrameEnd) => Offer::Withheld,
     };
-    let mut permissions = match (timing, end.completion) {
+    let permissions = match (timing, end.completion) {
         (IntroCutTiming::Ordinary, CutEnd::Finished) => CutPermissions::ALL,
         (IntroCutTiming::Ordinary, CutEnd::Unfinished) => CutPermissions::NONE,
         (IntroCutTiming::Exceptional(declared), _) => declaration(declared)?,
     };
-    permissions.scene_work_end = scene_work_end;
-    Ok(permissions)
+    Ok(CutPermissions {
+        scene_work_end,
+        ..permissions
+    })
 }
 
 fn declaration(declared: &[CutPermissions]) -> Result<CutPermissions, UnsupportedCutCoverage> {
