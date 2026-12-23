@@ -246,6 +246,15 @@ pub(super) fn compare(
     if frame.witnesses.front_end()?.hud_visible(frame.place) {
         compare_arrival_hud(&room.video, frame.current, frame.cut)?;
     }
+    compare_standard_art(room, frame, trace)?;
+    compare_arrival(room, frame, Fields { expected, actual })
+}
+
+fn compare_standard_art(
+    room: &RoomVideo,
+    frame: &super::Frame,
+    trace: &RoomVideoWitnesses,
+) -> Result<(), Outcome> {
     if room.standard_objects() == Some(StandardObjects::Published) {
         if trace.calm_sprites.contains(frame.place) {
             compare_borrowed_draw_art(
@@ -263,7 +272,7 @@ pub(super) fn compare(
             )?;
         }
     }
-    compare_arrival(room, frame, Fields { expected, actual })
+    Ok(())
 }
 
 pub(crate) fn compare_shaft_bg2_scroll(
@@ -721,40 +730,7 @@ fn compare_shaft_picture(
         ..
     } = frame;
     if let Some(&picture) = trace.picture(place) {
-        let (lane, slot, pieces, field) = match picture {
-            Picture::Prepare => (
-                Lane::Prepared,
-                0,
-                trace.overlay_pieces,
-                "room-video.shaft-overlay-prepared",
-            ),
-            Picture::Publish => (
-                Lane::Published,
-                0,
-                trace.overlay_pieces,
-                "room-video.shaft-overlay-published",
-            ),
-            Picture::FirstEffect { lane, slot } => {
-                (lane, slot, 1, "room-video.shaft-effects-first")
-            }
-            Picture::Overlay { slot } => (
-                Lane::Prepared,
-                slot,
-                trace.overlay_pieces,
-                "room-video.shaft-overlay-after-effects",
-            ),
-        };
-        let start = usize::from(slot);
-        let draw = ShaftDraw {
-            field,
-            lane,
-            slots: start..start.saturating_add(usize::from(pieces)),
-            kind: if matches!(picture, Picture::FirstEffect { .. }) {
-                ShaftSprite::Effect
-            } else {
-                ShaftSprite::Overlay
-            },
-        };
+        let draw = shaft_draw(picture, trace.overlay_pieces);
         draw.compare(room, frame, Fields { expected, actual })?;
         if matches!(picture, Picture::Prepare | Picture::Publish) {
             platform_publication(cut, picture, room, Fields { expected, actual })?;
@@ -773,6 +749,41 @@ fn compare_shaft_picture(
     }
 
     Ok(())
+}
+
+fn shaft_draw(picture: Picture, overlay_pieces: u8) -> ShaftDraw {
+    let (lane, slot, pieces, field) = match picture {
+        Picture::Prepare => (
+            Lane::Prepared,
+            0,
+            overlay_pieces,
+            "room-video.shaft-overlay-prepared",
+        ),
+        Picture::Publish => (
+            Lane::Published,
+            0,
+            overlay_pieces,
+            "room-video.shaft-overlay-published",
+        ),
+        Picture::FirstEffect { lane, slot } => (lane, slot, 1, "room-video.shaft-effects-first"),
+        Picture::Overlay { slot } => (
+            Lane::Prepared,
+            slot,
+            overlay_pieces,
+            "room-video.shaft-overlay-after-effects",
+        ),
+    };
+    let start = usize::from(slot);
+    ShaftDraw {
+        field,
+        lane,
+        slots: start..start.saturating_add(usize::from(pieces)),
+        kind: if matches!(picture, Picture::FirstEffect { .. }) {
+            ShaftSprite::Effect
+        } else {
+            ShaftSprite::Overlay
+        },
+    }
 }
 
 fn platform_publication(
