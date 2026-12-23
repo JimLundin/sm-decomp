@@ -168,14 +168,15 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         state.advance((&mut invalid, &mut cartridge, &mut clock), new, &content),
         Err(Fault::Picture)
     );
-    video.memory.cgram.last_mut().unwrap().0 = 0x4210;
+    let grey = render::Colour::from_channels([16; 3]);
+    video.memory.cgram.last_mut().unwrap().0 = grey.bits();
     video.batch.cgram.last_mut().unwrap().0 = 0x1234;
     let dispatch = state
         .advance((&mut video, &mut cartridge, &mut clock), new, &content)
         .unwrap()
         .dispatch
         .unwrap();
-    assert_eq!(dispatch.colours.0.last().unwrap().bits(), 0x4210);
+    assert_eq!(dispatch.colours.0.last(), Some(&grey));
     assert!(
         state
             .advance((&mut video, &mut cartridge, &mut clock), new, &content)
