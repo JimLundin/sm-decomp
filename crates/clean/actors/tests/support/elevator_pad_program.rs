@@ -332,18 +332,23 @@ fn show_index(row: usize) -> StepIndex {
 impl ElevatorPadProgramVector {
     pub(crate) fn check(&self) {
         let program = self.program();
-        match (
-            &self.before,
-            &self.steps,
-            &self.restore_after,
-            &self.invalid,
-        ) {
-            (Some(before), Some(steps), Some(restores), None) => {
+        match self {
+            Self {
+                before: Some(before),
+                steps: Some(steps),
+                restore_after: Some(restores),
+                invalid: None,
+                ..
+            } => {
                 self.check_playback(before, (steps, restores), &program);
             }
-            (None, None, None, Some(invalid)) => {
-                self.check_invalid(invalid, &program);
-            }
+            Self {
+                before: None,
+                steps: None,
+                restore_after: None,
+                invalid: Some(invalid),
+                ..
+            } => self.check_invalid(invalid, &program),
             _ => panic!("{} names either playback or invalid restores", self.id),
         }
     }
