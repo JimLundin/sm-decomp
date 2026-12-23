@@ -17,19 +17,24 @@ pub(crate) fn advance(
     rules: &Rules,
     samus_x: i32,
 ) -> EggTurn {
-    let was_saturated = matches!(*egg, Egg::Hatching { age: u16::MAX, .. });
-    let hatched = match *egg {
+    match *egg {
         Egg::Waiting if samus_x < rules.approach_x => {
-            clip::begun(&shell.hatch).map(|show| Egg::Hatching { age: 0, show })
+            let next = clip::begun(&shell.hatch).map(|show| Egg::Hatching { age: 0, show });
+            publish_hatch(egg, next)
         }
-        Egg::Absent | Egg::Waiting | Egg::Spent => return EggTurn::Unchanged,
+        Egg::Absent | Egg::Waiting | Egg::Spent => EggTurn::Unchanged,
         Egg::Hatching { age, show } => {
-            clip::stepped(show, &shell.hatch).map(|next| Egg::Hatching {
+            let next = clip::stepped(show, &shell.hatch).map(|next| Egg::Hatching {
                 age: age.saturating_add(1),
                 show: next,
-            })
+            });
+            publish_hatch(egg, next)
         }
-    };
+    }
+}
+
+fn publish_hatch(egg: &mut Egg, hatched: Option<Egg>) -> EggTurn {
+    let was_saturated = matches!(*egg, Egg::Hatching { age: u16::MAX, .. });
     *egg = hatched.unwrap_or(Egg::Spent);
     match *egg {
         Egg::Hatching { .. } if was_saturated => EggTurn::Unchanged,
