@@ -62,17 +62,21 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
 }
 
 fn rules(overrides: &RuleOverrides) -> Rules {
-    let mut rules = Rules::REFERENCE;
-    if let Some(k) = overrides.fast_step {
-        rules.fast_step = Levels::new(k).unwrap();
+    let reference = Rules::REFERENCE;
+    Rules {
+        fast_step: match overrides.fast_step {
+            Some(step) => Levels::new(step).unwrap(),
+            None => reference.fast_step,
+        },
+        demo_wait: match overrides.demo_wait {
+            Some(wait) => DemoWait::new(wait).unwrap(),
+            None => reference.demo_wait,
+        },
+        leave_pace: match overrides.leave_pace {
+            Some(pace) => LeavePace::new(pace).unwrap(),
+            None => reference.leave_pace,
+        },
     }
-    if let Some(w) = overrides.demo_wait {
-        rules.demo_wait = DemoWait::new(w).unwrap();
-    }
-    if let Some(p) = overrides.leave_pace {
-        rules.leave_pace = LeavePace::new(p).unwrap();
-    }
-    rules
 }
 
 fn screen((light, level): &(String, u8)) -> ScreenLight {
