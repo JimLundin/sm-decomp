@@ -347,11 +347,10 @@ impl NativeTimelines {
             ));
         }
         let last = Pad::retained(after)?;
-        let mut publication = Publication::EMPTY;
-        match (prior, phase, progress) {
-            (Phase::Off, Phase::Battle, Some(0)) => publication.start = Some(Handoff::StartBattle),
+        let transition = match (prior, phase, progress) {
+            (Phase::Off, Phase::Battle, Some(0)) => NativePublication::Start(Handoff::StartBattle),
             (Phase::Locked, Phase::Approach, Some(0)) => {
-                publication.start = Some(Handoff::StartDiscovery);
+                NativePublication::Start(Handoff::StartDiscovery)
             }
             (Phase::Battle, Phase::Locked, _) => {
                 require_pose(
@@ -359,8 +358,10 @@ impl NativeTimelines {
                     2,
                     "native terminal standing-left pose",
                 )?;
-                publication.finish = Some(Handoff::StandLeft);
-                publication.authority = Some(Authority::Controlled);
+                NativePublication::Finish {
+                    handoff: Handoff::StandLeft,
+                    authority: Authority::Controlled,
+                }
             }
             (Phase::Watch, Phase::Released, _) => {
                 require_pose(
@@ -368,24 +369,19 @@ impl NativeTimelines {
                     word(before, 0x0a1c)?,
                     "native release pose continuity",
                 )?;
-                publication.finish = Some(Handoff::Release);
-                publication.authority = Some(Authority::Releasing);
+                NativePublication::Finish {
+                    handoff: Handoff::Release,
+                    authority: Authority::Releasing,
+                }
             }
-            _ if pose_updated => {
-                publication.authority = Some(match phase {
-                    Phase::Battle | Phase::Approach | Phase::Watch => Authority::Controlled,
-                    Phase::Locked => Authority::BattleLocked,
-                    Phase::Off | Phase::Released => Authority::Outside,
-                });
-            }
-            _ => {}
-        }
-        if publication.finish.is_some()
-            || (publication.authority == Some(Authority::Controlled) && phase.active())
-        {
-            publication.current = Some(last);
-            publication.previous = Some(Pad::retained(before)?);
-        }
+            _ if pose_updated => NativePublication::Pose(match phase {
+                Phase::Battle | Phase::Approach | Phase::Watch => Authority::Controlled,
+                Phase::Locked => Authority::BattleLocked,
+                Phase::Off | Phase::Released => Authority::Outside,
+            }),
+            _ => NativePublication::Quiet,
+        };
+        let publication = transition.publication(phase, last, before)?;
         let semantics = state_fields(phase, progress, last)?;
         let outputs = publication.fields()?;
         let semantic_count = semantics.len();
@@ -415,10 +411,58 @@ fn state_fields(
     ]))
 }
 
+enum NativePublication {
+    Start(Handoff),
+    Finish {
+        handoff: Handoff,
+        authority: Authority,
+    },
+    Pose(Authority),
+    Quiet,
+}
+
+impl NativePublication {
+    fn publication(self, phase: Phase, last: Pad, before: &[u8]) -> Result<Publication, Outcome> {
+        let input = || {
+            Ok(PublicationInput {
+                current: last,
+                previous: Pad::retained(before)?,
+            })
+        };
+        Ok(match self {
+            Self::Start(start) => Publication {
+                start: Some(start),
+                ..Publication::EMPTY
+            },
+            Self::Finish { handoff, authority } => Publication {
+                finish: Some(handoff),
+                authority: Some(authority),
+                input: Some(input()?),
+                ..Publication::EMPTY
+            },
+            Self::Pose(authority) => Publication {
+                authority: Some(authority),
+                input: if authority == Authority::Controlled && phase.active() {
+                    Some(input()?)
+                } else {
+                    None
+                },
+                ..Publication::EMPTY
+            },
+            Self::Quiet => Publication::EMPTY,
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
+struct PublicationInput {
+    current: Pad,
+    previous: Pad,
+}
+
 struct Publication {
     start: Option<Handoff>,
-    current: Option<Pad>,
-    previous: Option<Pad>,
+    input: Option<PublicationInput>,
     finish: Option<Handoff>,
     authority: Option<Authority>,
 }
@@ -426,38 +470,47 @@ struct Publication {
 impl Publication {
     const EMPTY: Self = Self {
         start: None,
-        current: None,
-        previous: None,
+        input: None,
         finish: None,
         authority: None,
     };
 
     fn actual(report: CutReport) -> Self {
-        let mut publication = Self {
-            start: report.start,
-            ..Self::EMPTY
-        };
         let Some(turn) = report.actor else {
-            return publication;
+            return Self {
+                start: report.start,
+                ..Self::EMPTY
+            };
         };
-        publication.finish = turn.handoff;
-        publication.authority = Some(turn.authority);
-        if let Some(pad) = turn.pad {
-            publication.current = Some(Pad::actual(pad.current));
-            publication.previous = Some(Pad::actual(pad.previous));
+        Self {
+            start: report.start,
+            input: turn.pad.map(|pad| PublicationInput {
+                current: Pad::actual(pad.current),
+                previous: Pad::actual(pad.previous),
+            }),
+            finish: turn.handoff,
+            authority: Some(turn.authority),
         }
-        publication
     }
 
     fn fields(&self) -> Result<[Observation; 7], Outcome> {
         Ok([
             Observation::encoded("playback.start", &self.start)?,
-            Observation::encoded("playback.current.held", &self.current.map(|pad| pad.held))?,
-            Observation::encoded("playback.current.fresh", &self.current.map(|pad| pad.fresh))?,
-            Observation::encoded("playback.previous.held", &self.previous.map(|pad| pad.held))?,
+            Observation::encoded(
+                "playback.current.held",
+                &self.input.map(|input| input.current.held),
+            )?,
+            Observation::encoded(
+                "playback.current.fresh",
+                &self.input.map(|input| input.current.fresh),
+            )?,
+            Observation::encoded(
+                "playback.previous.held",
+                &self.input.map(|input| input.previous.held),
+            )?,
             Observation::encoded(
                 "playback.previous.fresh",
-                &self.previous.map(|pad| pad.fresh),
+                &self.input.map(|input| input.previous.fresh),
             )?,
             Observation::encoded("playback.finish", &self.finish)?,
             Observation::encoded("playback.authority", &self.authority)?,
