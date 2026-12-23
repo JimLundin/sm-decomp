@@ -344,18 +344,18 @@ impl Countdown {
     ) -> Result<CountdownAnswer, UnsupportedFrame> {
         let expiry = match (frame_runs(inputs, moved_by)?, inputs.start) {
             (CountdownRuns::PresentationOnly, Some(_)) => {
-                return Err(UnsupportedFrame::StartWhileOnlyShown);
+                Err(UnsupportedFrame::StartWhileOnlyShown)
             }
-            (CountdownRuns::PresentationOnly, None) => CountdownExpiry::NoExpiry,
+            (CountdownRuns::PresentationOnly, None) => Ok(CountdownExpiry::NoExpiry),
             (CountdownRuns::MaintainCountdown, Some(start)) => {
                 *self = Self::Begun(BegunCountdown::begun_at(start));
-                CountdownExpiry::NoExpiry
+                Ok(CountdownExpiry::NoExpiry)
             }
-            (CountdownRuns::MaintainCountdown, None) => match self {
+            (CountdownRuns::MaintainCountdown, None) => Ok(match self {
                 Self::Dormant => CountdownExpiry::NoExpiry,
                 Self::Begun(countdown) => countdown.run(inputs.finished),
-            },
-        };
+            }),
+        }?;
         Ok(CountdownAnswer {
             expiry,
             picture: self.picture(),
