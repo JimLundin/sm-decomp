@@ -288,7 +288,7 @@ impl RoomRow {
             blocks
                 .start_placements(&[Placement::Scroll {
                     cell,
-                    changes: vec![change],
+                    changes: ::std::vec::Vec::from([change]),
                 }])
                 .unwrap();
             InstalledScroll { cell, change }
@@ -357,7 +357,7 @@ struct Clips {
 impl Clips {
     fn still() -> Self {
         let hold = Hold::new(8).unwrap();
-        let pace = || Pace(vec![hold]);
+        let pace = || Pace(::std::vec::Vec::from([hold]));
         let black = RowColours([Colour::BLACK; 16]);
         Self {
             drawn: Clip::new(
@@ -805,7 +805,10 @@ fn a_floor_fit_look_reaches_the_scroll_owner_after_the_move() {
     let room = RoomRow {
         screens: ScreenGrid {
             size: ScreensSize::new(1, 2).unwrap(),
-            preset: ScreensAtStart::Preset(vec![ScreenKind::Open, ScreenKind::Closed]),
+            preset: ScreensAtStart::Preset(::std::vec::Vec::from([
+                ScreenKind::Open,
+                ScreenKind::Closed,
+            ])),
         },
         heights: [106, 150],
         scroll: Some(PlacementRow {
