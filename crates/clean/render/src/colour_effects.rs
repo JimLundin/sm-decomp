@@ -120,13 +120,11 @@ const fn check_show(step: &Step<Clip<Vec<Colour>>>, available: usize) -> Result<
     let Step::Show { shows: colours, .. } = step else {
         return Err(BrokenContent::NonShowRow);
     };
-    if colours.is_empty() {
-        return Err(BrokenContent::NoColours);
-    }
-    if colours.len() > available {
-        Err(BrokenContent::PastTheLastColour)
-    } else {
-        Ok(())
+
+    match colours.len() {
+        0 => Err(BrokenContent::NoColours),
+        width if width > available => Err(BrokenContent::PastTheLastColour),
+        _ => Ok(()),
     }
 }
 
