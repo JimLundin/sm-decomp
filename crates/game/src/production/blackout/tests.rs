@@ -97,7 +97,7 @@ fn pending() -> (State, Video, Cartridge, Clock, Content) {
             scoped_supplies: Some(supplies()),
             figures: Figures {
                 frame: data::spritemap::Spritemap::default(),
-                digits: std::array::from_fn(|_| data::spritemap::Spritemap::default()),
+                digits: Default::default(),
             },
         },
     )
