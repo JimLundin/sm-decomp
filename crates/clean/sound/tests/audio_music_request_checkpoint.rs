@@ -20,7 +20,7 @@ fn waiting(count: usize) -> VecDeque<WaitingMusicChange> {
 }
 
 fn title_bank() -> MusicBank {
-    MusicBank::new(vec![MusicSet::TITLE], Vec::new()).unwrap()
+    MusicBank::new(Vec::from([MusicSet::TITLE]), Vec::new()).unwrap()
 }
 
 fn refuses(checkpoint: MusicRequestCheckpoint, reason: MusicCheckpointError) {
@@ -174,7 +174,7 @@ fn the_bank_checks_named_and_shared_choices_and_accepts_an_unlabelled_place() {
     );
     let shared = MusicTrack::new(Cow::Borrowed("chime"));
     let bank = MusicBank::new(
-        vec![MusicSet::TITLE],
+        Vec::from([MusicSet::TITLE]),
         vec![row, MusicBankRow::Shared(shared.clone())],
     )
     .unwrap();
@@ -272,7 +272,7 @@ fn the_bank_rejects_repeated_declarations() {
 
 fn local_track_bank(name: &MusicTrack) -> MusicBank {
     MusicBank::new(
-        vec![MusicSet::TITLE],
+        Vec::from([MusicSet::TITLE]),
         vec![MusicBankRow::Local {
             set: MusicSet::TITLE,
             place: MusicPlace::new(1).unwrap(),
@@ -286,7 +286,7 @@ fn local_track_bank(name: &MusicTrack) -> MusicBank {
 fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore() {
     let name = MusicTrack::new(Cow::Borrowed("foreign"));
     let sender = MusicBank::new(
-        vec![MusicSet::TITLE, MusicSet::CERES],
+        Vec::from([MusicSet::TITLE, MusicSet::CERES]),
         vec![MusicBankRow::Shared(name.clone())],
     )
     .unwrap();
@@ -390,7 +390,7 @@ fn a_pair_admits_each_request_at_its_own_queue_position() {
         MusicAdmission::KeepAtSeven,
     );
     let bank = MusicBank::new(
-        vec![MusicSet::TITLE],
+        Vec::from([MusicSet::TITLE]),
         vec![MusicBankRow::Local {
             set: MusicSet::TITLE,
             place: MusicPlace::new(1).unwrap(),
