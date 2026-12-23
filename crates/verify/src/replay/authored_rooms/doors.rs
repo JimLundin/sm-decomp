@@ -220,14 +220,21 @@ impl DoorCase {
         let mut exits = Vec::new();
         for (i, a) in self.arrivals.iter().enumerate() {
             let id = RoomId(u16::try_from(i).unwrap());
-            let mut target = source.clone();
-            target.id = id;
-            target.conditional.clear();
-            target.doors.clear();
-            targets.push(target);
-            let mut door = super::doorway(DoorwayId(a.doorway), id, a.way);
-            door.arrival.spawn = Some(position(a.position));
-            exits.push(door);
+            targets.push(world::Room {
+                id,
+                conditional: Vec::new(),
+                doors: Vec::new(),
+                default: source.default.clone(),
+                ..source
+            });
+            let door = super::doorway(DoorwayId(a.doorway), id, a.way);
+            exits.push(world::Doorway {
+                arrival: world::Arrival {
+                    spawn: Some(position(a.position)),
+                    ..door.arrival
+                },
+                ..door
+            });
         }
         super::install(&mut rooms, source, targets, exits);
         rooms
@@ -442,18 +449,28 @@ impl Approach {
     }
 
     fn samus(&self, motion: &Motion) -> player::movement::Samus {
-        let mut samus =
-            player::movement::Samus::appears(position(self.position), motion.facing).samus;
-        samus.pose.body = self.body;
-        samus.pose.action = self.action;
-        samus.choices = player::movement::Choices::starting_in(samus.pose);
-        samus.run.way = if motion.speed_x.negative() {
+        let start = player::movement::Samus::appears(position(self.position), motion.facing).samus;
+        let pose = player::pose::Pose {
+            body: self.body,
+            action: self.action,
+            ..start.pose
+        };
+        let choices = player::movement::Choices::starting_in(pose);
+        let way = if motion.speed_x.negative() {
             types::Side::Left
         } else {
             types::Side::Right
         };
-        samus.run.speed = motion.speed_x.size();
-        samus
+        player::movement::Samus {
+            pose,
+            choices,
+            run: player::movement::Run {
+                way,
+                speed: motion.speed_x.size(),
+                ..start.run
+            },
+            ..start
+        }
     }
 
     fn support(&self) -> types::Hitbox {
