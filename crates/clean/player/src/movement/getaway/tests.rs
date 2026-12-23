@@ -2,11 +2,11 @@ use super::{GetawaySlowdown, Side, displacement, num};
 
 #[test]
 fn signed_clamp_keeps_the_fractional_word() {
-    let minus_sixteen_and_a_quarter = num::Wrapping(0xFFEF_C000);
+    let negative_fractional_carry = num::Wrapping(0xFFEF_C000);
     let by = displacement(
         types::ZERO,
         Side::Left,
-        minus_sixteen_and_a_quarter,
+        negative_fractional_carry,
         num::Wrapping(15),
     );
     assert_eq!(by, num::Wrapping(0xFFF1_C000));
