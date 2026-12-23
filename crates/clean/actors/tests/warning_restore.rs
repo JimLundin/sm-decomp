@@ -256,8 +256,10 @@ fn english_admission_checks_the_plane_position_for_letters_and_blanks() {
 #[test]
 fn warning_content_serialization_includes_program_timing() {
     let english = english();
-    let mut changed = english.clone();
-    changed.terminal_rest = WarningTerminalRest::new(0).unwrap();
+    let changed = WarningEnglishProgram {
+        cells: english.cells.clone(),
+        terminal_rest: WarningTerminalRest::new(0).unwrap(),
+    };
     assert_ne!(
         toml::to_string(&english).unwrap(),
         toml::to_string(&changed).unwrap()
