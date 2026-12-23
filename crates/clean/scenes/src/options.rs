@@ -43,10 +43,10 @@ pub fn step(
 }
 
 const fn in_menu(stage: OptionsStage) -> Result<(), NextPiece> {
-    if let Some(way_out) = stage.way_out() {
-        return Err(NextPiece(way_out));
+    match stage.way_out() {
+        Some(way_out) => Err(NextPiece(way_out)),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 fn finished_frame(
