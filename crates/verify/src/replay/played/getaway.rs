@@ -33,10 +33,13 @@ fn input(wram: &[u8], content: &ordinary::Content) -> Result<Opportunity, Outcom
     if borrowed.in_cinematic() || borrowed.riding_elevator() {
         return Err(data_failure(None, "scoped dry room movement"));
     }
-    let mut inputs = ordinary::HeldTurn::seed(wram, borrowed.items)?.at_seed(wram)?;
-    inputs.held = borrowed.held;
-    inputs.pressed = borrowed.pressed;
-    inputs.parity = borrowed.parity;
+    let seed = ordinary::HeldTurn::seed(wram, borrowed.items)?.at_seed(wram)?;
+    let inputs = Inputs {
+        held: borrowed.held,
+        pressed: borrowed.pressed,
+        parity: borrowed.parity,
+        ..seed
+    };
     let flying = field(wram, "Ridley flyby mode", 0x0fa8)? == 0xaa4f;
     let picture_cursor = field(wram, "Ridley flyby picture cursor", 0x8026)?;
     let slowdown = u8::try_from(field(wram, "Samus horizontal slowdown", 0x0a66)?)
