@@ -71,13 +71,11 @@ pub struct SpriteWindow {
 
 impl SpriteWindow {
     pub(super) fn keeps(self, place: Pair<i16>) -> bool {
-        if !self.rows.holds(place.y) {
-            return false;
-        }
-        let Some(columns) = self.columns else {
-            return true;
-        };
-        columns.holds(place.x)
+        self.rows.holds(place.y)
+            && match self.columns {
+                Some(columns) => columns.holds(place.x),
+                None => true,
+            }
     }
 }
 

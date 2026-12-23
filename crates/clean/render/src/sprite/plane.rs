@@ -100,17 +100,17 @@ fn projected_row(y: i16, dy: i16, visible: &RangeInclusive<i16>) -> Option<u8> {
 }
 
 fn parks(column: u16, y: i16, dy: i16) -> SpriteDecodedPlace {
-    let Some(row) = projected_row(y, dy, &ROWS_SHOWN) else {
-        return SpriteDecodedPlace::Parked;
-    };
-    SpriteDecodedPlace::point(column, row)
+    match projected_row(y, dy, &ROWS_SHOWN) {
+        Some(row) => SpriteDecodedPlace::point(column, row),
+        None => SpriteDecodedPlace::Parked,
+    }
 }
 
 fn sinks(column: u16, y: i16, dy_and_carry: i16) -> SpriteDecodedPlace {
-    let Some(row) = projected_row(y, dy_and_carry, &PLANE_ROWS) else {
-        return SpriteDecodedPlace::Sunk { column };
-    };
-    SpriteDecodedPlace::point(column, row)
+    match projected_row(y, dy_and_carry, &PLANE_ROWS) {
+        Some(row) => SpriteDecodedPlace::point(column, row),
+        None => SpriteDecodedPlace::Sunk { column },
+    }
 }
 
 const fn carry_from(size: SpriteSize) -> u32 {

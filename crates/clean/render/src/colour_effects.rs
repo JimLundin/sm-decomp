@@ -63,9 +63,10 @@ impl ColourEffect {
         first_colour: u8,
         program: Program<Clip<Vec<Colour>>>,
     ) -> Result<Self, BrokenContent> {
-        let Some((ending, shows)) = program.steps().split_last() else {
-            return Err(BrokenContent::NoSamples);
-        };
+        let (ending, shows) = program
+            .steps()
+            .split_last()
+            .ok_or(BrokenContent::NoSamples)?;
         if !matches!(ending, Step::End | Step::Goto(StepIndex(0))) {
             return Err(BrokenContent::InvalidEnding);
         }
@@ -108,11 +109,12 @@ impl ColourEffect {
         let Some(Step::Show { shows, .. }) = self.0.program.step_mut(show) else {
             return Err(ColourReplacementRefusal::MissingShow);
         };
-        if shows.len() != colours.len() {
-            return Err(ColourReplacementRefusal::WrongWidth);
+        if shows.len() == colours.len() {
+            shows.copy_from_slice(colours);
+            Ok(())
+        } else {
+            Err(ColourReplacementRefusal::WrongWidth)
         }
-        shows.copy_from_slice(colours);
-        Ok(())
     }
 }
 
