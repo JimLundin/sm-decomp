@@ -192,28 +192,47 @@ fn flying_shot_retains_the_saved_consumption_tags() {
 }
 
 fn input() -> beam::UpdateInput {
+    update(
+        types::weapons::UpdateMode::ShotsOnly,
+        cannon(beam::MuzzleAim::Forbidden),
+    )
+}
+
+fn update(mode: types::weapons::UpdateMode, cannon: beam::CannonInput) -> beam::UpdateInput {
     beam::UpdateInput {
-        mode: types::weapons::UpdateMode::ShotsOnly,
+        mode,
         clock: beam::CannonClock::Running,
-        cannon: beam::CannonInput {
-            shoot: beam::ShootButton::Up,
-            new_press: beam::ShootPress::None,
-            previous_new_press: beam::ShootPress::None,
-            muzzle: beam::Muzzle {
-                aim: beam::MuzzleAim::Forbidden,
-                lift: 0,
-                stationary: enum_map::EnumMap::from_fn(|_| beam::Offset { x: 0, y: 0 }),
-                moving: enum_map::EnumMap::from_fn(|_| beam::Offset { x: 0, y: 0 }),
-            },
-            previous_muzzle: beam::MuzzleAim::Forbidden,
-            muzzle_motion: beam::MuzzleMotion::Stationary,
-            pending_aim: None,
-            centre: beam::SamusCentre(types::Pair { x: 128, y: 128 }),
-        },
+        cannon,
         inheritance: beam::Inheritance::stationary(),
         camera: beam::ScreenOrigin(types::Pair { x: 0, y: 0 }),
         room: beam::RoomScreens(types::Pair { x: 1, y: 1 }),
     }
+}
+
+fn cannon(aim: beam::MuzzleAim) -> beam::CannonInput {
+    beam::CannonInput {
+        shoot: beam::ShootButton::Up,
+        new_press: beam::ShootPress::None,
+        previous_new_press: beam::ShootPress::None,
+        muzzle: beam::Muzzle {
+            aim,
+            lift: 0,
+            stationary: enum_map::EnumMap::from_fn(|_| beam::Offset { x: 0, y: 0 }),
+            moving: enum_map::EnumMap::from_fn(|_| beam::Offset { x: 0, y: 0 }),
+        },
+        previous_muzzle: beam::MuzzleAim::Forbidden,
+        muzzle_motion: beam::MuzzleMotion::Stationary,
+        pending_aim: None,
+        centre: centre(128),
+    }
+}
+
+const fn centre(x: u16) -> beam::SamusCentre {
+    beam::SamusCentre(types::Pair { x, y: 128 })
+}
+
+fn firing(cannon: beam::CannonInput) -> beam::UpdateInput {
+    update(types::weapons::UpdateMode::CannonAndShots, cannon)
 }
 
 fn world() -> QuietBeamWorld {
@@ -285,11 +304,12 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
 fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
     use data::level::{BlockKind, Bts};
 
-    let mut input = input();
-    input.mode = types::weapons::UpdateMode::CannonAndShots;
-    input.cannon.shoot = beam::ShootButton::Held;
-    input.cannon.pending_aim = Some(FiringDirection::Right);
-    input.cannon.centre.0.x = 160;
+    let input = firing(beam::CannonInput {
+        shoot: beam::ShootButton::Held,
+        pending_aim: Some(FiringDirection::Right),
+        centre: centre(160),
+        ..cannon(beam::MuzzleAim::Forbidden)
+    });
     let contacts = [opportunity(0, door(132))];
     let advance = |production: &mut Production, world: &QuietBeamWorld| {
         production.advance(
@@ -419,11 +439,11 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
         rules.clone(),
     )
     .unwrap();
-    let mut input = input();
-    input.mode = types::weapons::UpdateMode::CannonAndShots;
-    input.cannon.shoot = beam::ShootButton::Held;
-    input.cannon.new_press = beam::ShootPress::New;
-    input.cannon.muzzle.aim = beam::MuzzleAim::Aimed(FiringDirection::Left);
+    let input = firing(beam::CannonInput {
+        shoot: beam::ShootButton::Held,
+        new_press: beam::ShootPress::New,
+        ..cannon(beam::MuzzleAim::Aimed(FiringDirection::Left))
+    });
     let mut cells = [BlockKind::default(); 256];
     cells[8 * 16 + 7] = BlockKind::SpecialAir(Bts(0));
     let refused_world = QuietBeamWorld::new(16, 16, &cells).unwrap();
@@ -690,35 +710,39 @@ fn post_update_continuation_failure_discards_movement_and_trail_publication() {
 fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
     let ProjectileFixture { mut production, .. } = admit(state(128, 2));
     let world = world();
-    let mut input = input();
-    input.room.0.x = 2;
+    let input = beam::UpdateInput {
+        room: beam::RoomScreens(types::Pair { x: 2, y: 1 }),
+        ..input()
+    };
     let saved = production.save().unwrap();
-    assert_eq!(
-        production.advance(
+    let advance = |run: &mut Production, given: &beam::UpdateInput| {
+        run.advance(
             Opportunity {
-                input: &input,
+                input: given,
                 world: &world,
-                contacts: &[]
+                contacts: &[],
             }
-            .into()
-        ),
+            .into(),
+        )
+    };
+    assert_eq!(
+        advance(&mut production, &input),
         Err(ProductionFault::Unsupported(Unsupported::BeamWorld))
     );
     assert_eq!(production.save().unwrap(), saved);
-    input.room.0.x = 1;
-    input.mode = types::weapons::UpdateMode::CannonAndShots;
-    input.cannon.shoot = beam::ShootButton::Held;
-    input.cannon.muzzle.aim = beam::MuzzleAim::Aimed(FiringDirection::Right);
-    input.cannon.centre.0.x = 255;
+    let base_cannon = input.cannon;
+    let base_muzzle = base_cannon.muzzle;
+    let outside = firing(beam::CannonInput {
+        shoot: beam::ShootButton::Held,
+        muzzle: beam::Muzzle {
+            aim: beam::MuzzleAim::Aimed(FiringDirection::Right),
+            ..base_muzzle
+        },
+        centre: centre(255),
+        ..base_cannon
+    });
     assert_eq!(
-        production.advance(
-            Opportunity {
-                input: &input,
-                world: &world,
-                contacts: &[]
-            }
-            .into()
-        ),
+        advance(&mut production, &outside),
         Err(ProductionFault::Unsupported(Unsupported::BeamContinuation))
     );
     assert_eq!(production.save().unwrap(), saved);
