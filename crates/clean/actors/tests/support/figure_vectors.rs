@@ -1,5 +1,5 @@
 use actors::bosses::ridley::Drawn;
-use actors::bosses::ridley::art::{BodyPart, PictureFigure};
+use actors::bosses::ridley::art::{BodyPart, PictureFigure, RidleyArt, WingFigures};
 use actors::bosses::ridley::baby::BabyLook;
 use actors::bosses::ridley::fight::WingBeat;
 use actors::bosses::ridley::fight::picture::{
@@ -43,10 +43,15 @@ fn admitted_picture_keys_select_their_authored_figures() {
         let point = ContactBoxOffsets::new(x, 0, x, 0).unwrap();
         SpriteFigure::new(Vec::new(), ::std::vec::Vec::from([point])).unwrap()
     };
-    let mut art = empty_art();
-    art.tips = core::array::from_fn(point_figure);
-    art.wings.left = core::array::from_fn(point_figure);
-    art.wings.right = core::array::from_fn(point_figure);
+    let blank = empty_art();
+    let art = RidleyArt {
+        tips: core::array::from_fn(point_figure),
+        wings: WingFigures {
+            left: core::array::from_fn(point_figure),
+            right: core::array::from_fn(point_figure),
+        },
+        ..blank
+    };
     for (index, authored) in art.tips.iter().enumerate() {
         let look = TailTipLook::new(u8::try_from(index).unwrap()).unwrap();
         assert!(core::ptr::eq(
