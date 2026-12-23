@@ -132,16 +132,19 @@ fn missing_frame(frame: Frame, expected: Frame) -> Result<(), String> {
     }
 }
 
-#[test]
-fn a_mismatched_delta_blocks_the_next_record_in_a_seek_or_walk() -> Result<(), String> {
-    check_mismatched_delta(|entry, next| {
-        entry.offset = next.offset;
-        entry.length = next.length;
-    })?;
-    check_mismatched_delta(|entry, _| entry.cut = CutKind::NmiStillRunning)
+#[derive(Clone, Copy)]
+enum DeltaFault {
+    OtherRecordLocation,
+    WrongCut,
 }
 
-fn check_mismatched_delta(corrupt: impl FnOnce(&mut Entry, &Entry)) -> Result<(), String> {
+#[test]
+fn a_mismatched_delta_blocks_the_next_record_in_a_seek_or_walk() -> Result<(), String> {
+    check_mismatched_delta(DeltaFault::OtherRecordLocation)?;
+    check_mismatched_delta(DeltaFault::WrongCut)
+}
+
+fn check_mismatched_delta(fault: DeltaFault) -> Result<(), String> {
     let bad = Frame(1);
     let next = Frame(2);
     let key = u64::try_from(lean::KEY_INTERVAL).expect("key interval");
@@ -153,7 +156,13 @@ fn check_mismatched_delta(corrupt: impl FnOnce(&mut Entry, &Entry)) -> Result<()
     let [_, entry, following, ..] = cache.entries.as_mut_slice() else {
         return Err("two consecutive deltas".to_owned());
     };
-    corrupt(entry, following);
+    match fault {
+        DeltaFault::OtherRecordLocation => {
+            entry.offset = following.offset;
+            entry.length = following.length;
+        }
+        DeltaFault::WrongCut => entry.cut = CutKind::NmiStillRunning,
+    }
     let sought = cache.record(next);
     let walked: Vec<_> = cache.records().take(3).collect();
     let past_broken = cache
