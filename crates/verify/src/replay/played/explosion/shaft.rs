@@ -59,7 +59,7 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
     )?;
     video.batch.fixed_colour =
         crate::replay::landing_site::queued_colour(record)?.map(game::state::video::ColourWrite);
-    setup_scroll(&mut video.batch.registers.scroll, record)?;
+    video.batch.registers.scroll = scroll_mirrors(record)?;
     let carry::RecordedRoom { placement, shadow } = carry::room(record)?;
     let shaft = Shaft {
         blackout,
@@ -127,13 +127,21 @@ pub(crate) fn admit_owned(
     })
 }
 
-fn setup_scroll(scroll: &mut [Scroll; 4], record: &FrameRecord) -> Result<(), Outcome> {
+fn scroll_mirrors(record: &FrameRecord) -> Result<[Scroll; 4], Outcome> {
     const MIRRORS: [[usize; 2]; 4] = [[0xb1, 0xb3], [0xb5, 0xb7], [0xb9, 0xbb], [0xbd, 0xbf]];
-    for (layer, [x, y]) in scroll.iter_mut().zip(MIRRORS) {
-        layer.x = explosion::word(record, x)?;
-        layer.y = explosion::word(record, y)?;
+    fn read(record: &FrameRecord, [x, y]: [usize; 2]) -> Result<Scroll, Outcome> {
+        Ok(Scroll {
+            x: explosion::word(record, x)?,
+            y: explosion::word(record, y)?,
+        })
     }
-    Ok(())
+    let [bg1, bg2, bg3, bg4] = MIRRORS;
+    Ok([
+        read(record, bg1)?,
+        read(record, bg2)?,
+        read(record, bg3)?,
+        read(record, bg4)?,
+    ])
 }
 
 pub(crate) fn check(
