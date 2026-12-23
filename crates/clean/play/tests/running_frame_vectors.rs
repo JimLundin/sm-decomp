@@ -4,11 +4,11 @@ use core::num::Wrapping;
 use enum_map::EnumMap;
 use play::{EarlyMiniMap, Player, PlayerTurn, RunningFrame};
 use player::appearance::{
-    AppearanceContent, AppearanceProgram, AppearanceRules, BoostSound, BoostStage, Charge, Clip,
-    ClipMarks, ClipProgress, Control, Figure, Frames, Hold, Laps, LapsLeft, Liquid, Pace, Paces,
-    PulseColours, PulseObservations, Reading, Step,
+    Animation, AppearanceContent, AppearanceProgram, AppearanceRules, BoostSound, BoostStage,
+    Charge, Clip, ClipMarks, ClipProgress, Control, Figure, Frames, Hold, Laps, LapsLeft, Liquid,
+    Pace, Paces, PulseColours, PulseObservations, Reading, Step,
 };
-use player::movement::{Dashing, FloorResponse, FloorResponseKind, GetawaySlowdown, MovementRules};
+use player::movement::{FloorResponse, FloorResponseKind, GetawaySlowdown, MovementRules};
 use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite};
 use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
 use render::{Colour, RowColours};
@@ -22,7 +22,7 @@ use types::item_controls::ItemControlOutcome;
 use types::{Buttons, Facing, Item, Pair, Position, Set, VerticalSpeed, WholeEnergy, ZERO, set_of};
 
 mod sound_motion;
-use sound_motion::{Floor, falling_runner, falling_spinner};
+use sound_motion::{Floor, falling_runner, falling_spinner, with_boost};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -703,11 +703,14 @@ fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
 
     let floor = Floor::new(Some(10));
     let world = floor.world();
-    let mut state = falling_runner(energy());
-    state.movement.run.dashing = Dashing::On;
-    state.appearance.animation.stage = BoostStage::Stage3;
-    state.appearance.animation.laps_left = LapsLeft::WithBooster(Laps::ONE);
-    state.appearance.animation.progress = ClipProgress::new(contact, Frames::LAST);
+    let state = with_boost(
+        &falling_runner(energy()),
+        Animation {
+            stage: BoostStage::Stage3,
+            laps_left: LapsLeft::WithBooster(Laps::ONE),
+            progress: ClipProgress::new(contact, Frames::LAST),
+        },
+    );
     let frame = || RunningFrame {
         player: player(&state, &world, clips.content(&floor, &rules)),
         map: EarlyMiniMap::Absent,

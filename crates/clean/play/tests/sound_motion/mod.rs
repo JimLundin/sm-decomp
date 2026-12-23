@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use std::iter::repeat_n;
 
 use player::State;
-use player::appearance::Figure;
-use player::movement::{Phase, Samus, Vertical};
+use player::appearance::{Animation, Appearance, Figure};
+use player::movement::{Dashing, Phase, Run, Samus, Vertical};
 use player::pose::{Action, Pose};
 use tilemap::{DoorExits, RoomCells, RoomContent, RoomWorld};
 use types::room_cell::{CellKind, Mark, RoomCell};
@@ -20,6 +20,28 @@ pub(crate) fn falling_runner(energy: WholeEnergy) -> State {
 
 pub(crate) fn falling_spinner(energy: WholeEnergy) -> State {
     falling([40, 180], Action::Spinning, SPINNER_FALL_FRACTION, energy)
+}
+
+pub(crate) fn with_boost(state: &State, animation: Animation) -> State {
+    let movement = state.movement;
+    let run = movement.run;
+    let appearance = state.appearance;
+    State {
+        movement: Samus {
+            run: Run {
+                dashing: Dashing::On,
+                ..run
+            },
+            ..movement
+        },
+        appearance: Appearance {
+            animation,
+            ..appearance
+        },
+        last_draw_jump: state.last_draw_jump,
+        travelled: state.travelled,
+        figure: state.figure,
+    }
 }
 
 fn falling([x, y]: [u16; 2], action: Action, fall_fraction: u16, energy: WholeEnergy) -> State {

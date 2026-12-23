@@ -14,12 +14,12 @@ use play::{
     PopulationTurn, RoomSound, RoomSoundReport, Running, RunningCut, RunningFrame, ScheduledTurn,
 };
 use player::appearance::{
-    AppearanceContent, AppearanceProgram, AppearanceRules, BoostSound, BoostStage, ButtonHold,
-    Charge, Clip, ClipMarks, ClipProgress, Control, Figure, Frames, Hold, HurtCount, Laps,
-    LapsLeft, Liquid, Pace, Paces, PulseColours, PulseObservations, Reading, Step,
+    Animation, Appearance, AppearanceContent, AppearanceProgram, AppearanceRules, BoostSound,
+    BoostStage, ButtonHold, Charge, Clip, ClipMarks, ClipProgress, Control, Figure, Frames, Hold,
+    HurtCount, Laps, LapsLeft, Liquid, Pace, Paces, PulseColours, PulseObservations, Reading, Step,
 };
 use player::health::{self, HealthRules, Impact};
-use player::movement::{Dashing, GetawaySlowdown, MovementRules};
+use player::movement::{GetawaySlowdown, MovementRules};
 use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
 use render::{Colour, RowColours};
 use rooms::doors::{Doors, PassageSounds, PassageWork};
@@ -247,7 +247,7 @@ struct PlayerFixture {
 
 fn motion(row: &RoomOrderVector, energy: WholeEnergy) -> PlayerFixture {
     let spin = row.drew_end_of_spin == super::PlayerPicture::EndOfSpin;
-    let mut state = if spin {
+    let initial = if spin {
         falling_spinner(energy)
     } else if row.boost.is_some() || row.touchdown.is_some() {
         falling_runner(energy)
@@ -261,17 +261,30 @@ fn motion(row: &RoomOrderVector, energy: WholeEnergy) -> PlayerFixture {
     };
     let floor = Floor::new(row.touchdown.map(|_| 10));
     let boosting = row.boost.is_some();
-    if boosting {
-        state.movement.run.dashing = Dashing::On;
-        state.appearance.animation = player::appearance::Animation {
-            stage: BoostStage::Stage3,
-            laps_left: LapsLeft::WithBooster(Laps::ONE),
-            progress: ClipProgress::new(Step(1), Frames::LAST),
-        };
-    }
-    if row.hurt_palette == super::HurtPalette::Active {
-        state.appearance.hurt_count = HurtCount::new(2).unwrap();
-    }
+    let moving = if boosting {
+        super::sound_motion::with_boost(
+            &initial,
+            Animation {
+                stage: BoostStage::Stage3,
+                laps_left: LapsLeft::WithBooster(Laps::ONE),
+                progress: ClipProgress::new(Step(1), Frames::LAST),
+            },
+        )
+    } else {
+        initial
+    };
+    let appearance = moving.appearance;
+    let state = State {
+        appearance: Appearance {
+            hurt_count: if row.hurt_palette == super::HurtPalette::Active {
+                HurtCount::new(2).unwrap()
+            } else {
+                appearance.hurt_count
+            },
+            ..appearance
+        },
+        ..moving
+    };
     let inputs = PlayerFrame {
         held: if boosting {
             Buttons(types::button::RIGHT.0 | types::button::RUN.0)
