@@ -473,16 +473,7 @@ fn validate_scene(
         ) => script
             .validate(bank)
             .map_err(|_| AdmissionFault::WrongScope),
-        (Some(ModeState::Escape(state)), Some(escape)) => validate_escape(
-            state,
-            (
-                world.video.as_ref().and_then(VideoState::platform),
-                world.progress.as_ref(),
-                world.cartridge.as_deref(),
-                world.frame_clock.as_ref(),
-            ),
-            escape,
-        ),
+        (Some(ModeState::Escape(state)), Some(escape)) => validate_escape(state, world, escape),
         (Some(ModeState::Played(state)), Some(SceneContent::Played(played)))
             if rules.played.is_some()
                 && world.frame_clock.is_some()
@@ -531,16 +522,22 @@ fn validate_scene(
     }
 }
 
-type SceneOwners<'a> = (
-    Option<&'a mut ModeState>,
-    Option<&'a mut VideoState>,
-    Option<&'a mut front_end::Cartridge>,
-    Option<&'a mut Option<played::frame::State>>,
-    Option<&'a mut Progress>,
-);
+struct SceneOwners<'a> {
+    state: Option<&'a mut ModeState>,
+    video: Option<&'a mut VideoState>,
+    cartridge: Option<&'a mut front_end::Cartridge>,
+    clock: Option<&'a mut Option<played::frame::State>>,
+    progress: Option<&'a mut Progress>,
+}
 
 fn advance_video_mode(
-    (state, video, cartridge, clock, progress): SceneOwners<'_>,
+    SceneOwners {
+        state,
+        video,
+        cartridge,
+        clock,
+        progress,
+    }: SceneOwners<'_>,
     admitted: Option<(&SceneContent, &Rules)>,
     input: SceneFrame<'_>,
 ) -> Result<SceneOutputs, ProductionFault> {
@@ -647,14 +644,13 @@ fn advance_video_mode(
 
 fn validate_escape(
     state: &Escape,
-    (video, progress, cartridge, clock): (
-        Option<&Video>,
-        Option<&Progress>,
-        Option<&front_end::Cartridge>,
-        Option<&played::frame::State>,
-    ),
+    world: &State,
     content: &SceneContent,
 ) -> Result<(), AdmissionFault> {
+    let video = world.video.as_ref().and_then(VideoState::platform);
+    let progress = world.progress.as_ref();
+    let cartridge = world.cartridge.as_deref();
+    let clock = world.frame_clock.as_ref();
     match (state, content) {
         (Escape::Shaft(_) | Escape::Cinematics(_), SceneContent::Escape(scenes))
             if progress.is_some() && clock.is_some() =>
@@ -1033,13 +1029,13 @@ impl<'a> FrameWork<'a> {
                 .map(|report| SceneOutputs::Intro(report.map(Box::new)))
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
             (state, content, scene_input) => advance_video_mode(
-                (
+                SceneOwners {
                     state,
-                    self.video.as_deref_mut(),
-                    self.cartridge.as_deref_mut(),
-                    self.clock.as_deref_mut(),
-                    self.progress.as_mut().map(|(progress, _)| &mut **progress),
-                ),
+                    video: self.video.as_deref_mut(),
+                    cartridge: self.cartridge.as_deref_mut(),
+                    clock: self.clock.as_deref_mut(),
+                    progress: self.progress.as_mut().map(|(progress, _)| &mut **progress),
+                },
                 content,
                 scene_input,
             ),

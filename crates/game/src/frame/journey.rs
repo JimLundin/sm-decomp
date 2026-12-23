@@ -1,6 +1,6 @@
 use super::{
     AdmissionFault, Bus, Context, FrameInput, Production, ProductionFault, RoomAdmission,
-    SavedProduction, SceneFrame, SceneOutputs,
+    SavedProduction, SceneFrame, SceneOutputs, StationTurn,
     played::{self, front_end},
     systems,
 };
@@ -150,7 +150,7 @@ impl Production {
     }
 
     pub fn advance(&mut self, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
-        let (inputs, hud);
+        let station;
         let mut borrowed = input.borrowed;
         let phase = self.journey.as_ref().map(|run| &run.file);
         match (borrowed.scene, phase) {
@@ -164,11 +164,11 @@ impl Production {
                     .as_deref()
                     .and_then(front_end::Cartridge::started)
                     .ok_or(ProductionFault::WrongScope)?;
-                (inputs, hud) = self.station_turn(pad, &file.profile.controls)?;
+                station = self.station_turn(pad, &file.profile.controls)?;
                 borrowed.scene = Some(SceneFrame::Played(super::RoomCut {
                     frame: played::Frame {
-                        inputs: &inputs,
-                        hud: &hud,
+                        inputs: &station.inputs,
+                        hud: &station.hud,
                         passing,
                     },
                     language: Some(file.profile.settings.language),
@@ -239,7 +239,7 @@ impl Production {
         &self,
         pad: player::controls::ControllerSample,
         controls: &ControlBindings,
-    ) -> Result<(super::played::Inputs, super::played::HudFrame), ProductionFault> {
+    ) -> Result<StationTurn, ProductionFault> {
         use super::played::{CameraFrame, HudFrame};
         use hud::CountdownRuns;
         let wrong = ProductionFault::WrongScope;
@@ -270,14 +270,14 @@ impl Production {
             },
         };
         let (stock_at_start, map_collected) = HudFrame::supplies(progress, room.passage.room.area);
-        Ok((
+        Ok(StationTurn {
             inputs,
-            HudFrame {
+            hud: HudFrame {
                 buttons,
                 stock_at_start,
                 map_collected,
                 countdown: CountdownRuns::MaintainCountdown,
             },
-        ))
+        })
     }
 }

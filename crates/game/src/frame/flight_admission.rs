@@ -61,13 +61,18 @@ impl Continuation<flow::modes::SavedOpeningMusicState> {
     }
 }
 
+struct IntroHandoff {
+    continuation: Continuation,
+    controls: types::save_files::ControlBindings,
+}
+
 impl Continuation {
     #[must_use]
     fn after_intro(
         front: &front_end::State,
         handoff: &flow::modes::HandOn<()>,
         cartridge: &front_end::Cartridge,
-    ) -> Option<(Self, types::save_files::ControlBindings)> {
+    ) -> Option<IntroHandoff> {
         if handoff.owner != front_end::Mode::FlightToCeres {
             return None;
         }
@@ -91,15 +96,15 @@ impl Continuation {
             enemy_staging: Some(*enemy_staging),
             quake: super::played::quake::AT_ARRIVAL,
         };
-        Some((
-            Self {
+        Some(IntroHandoff {
+            continuation: Self {
                 journey,
                 arrival,
                 goal: RoomGoal::Fresh,
                 opening: opening.clone(),
             },
-            *intro.actors.buttons(),
-        ))
+            controls: *intro.actors.buttons(),
+        })
     }
 }
 
@@ -307,7 +312,10 @@ impl Production {
         if opening.format != flight.format || opening.scenes.music != flight.bank {
             return Err(AdmissionFault::WrongScope);
         }
-        let (owners, buttons) = Continuation::after_intro(
+        let IntroHandoff {
+            continuation,
+            controls,
+        } = Continuation::after_intro(
             self.front_end().ok_or(AdmissionFault::WrongScope)?,
             handoff,
             self.state
@@ -323,8 +331,8 @@ impl Production {
             .and_then(|cartridge| cartridge.state.run.as_mut())
             .ok_or(AdmissionFault::WrongScope)?
             .profile
-            .controls = buttons;
-        world.mode = Some(crate::ModeState::CeresFlight(Box::new(owners)));
+            .controls = controls;
+        world.mode = Some(crate::ModeState::CeresFlight(Box::new(continuation)));
         let (content, rules) = self.context.for_flight(flight);
         *self = Self::admit((world, self.selection), content, rules)?;
         Ok(())
