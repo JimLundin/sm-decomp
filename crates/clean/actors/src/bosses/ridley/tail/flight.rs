@@ -257,7 +257,7 @@ impl FlightTail {
             pace: self.pace,
             mark: self.mark,
             parent: place_at_rest(aim.origin),
-            previous: None,
+            joint: TailJoint::Root,
             passed_way: None,
         };
         for (segment, limits) in self.segments.iter_mut().zip(LIMITS) {
@@ -294,13 +294,24 @@ impl FlightTail {
     }
 }
 
+enum TailJoint {
+    Root,
+    Segment { swing: TailSwing, angle: TailAngle },
+}
+
+enum SegmentMotion {
+    Waiting,
+    Swinging,
+    Passes(SwingWay),
+}
+
 struct TailWalk {
     phase: RidleyPhase,
     curl: TailCurl,
     pace: SwingPace,
     mark: Option<TailMark>,
     parent: Pair<Px>,
-    previous: Option<TailSegment>,
+    joint: TailJoint,
     passed_way: Option<SwingWay>,
 }
 
@@ -311,42 +322,53 @@ impl TailWalk {
             segment.way = way;
         }
         if self.phase != RidleyPhase::GETAWAY_START
-            && (segment.swing == TailSwing::Holding
-                || (segment.ready(self.curl, self.pace, &mut self.passed_way)
-                    && segment.swing(self.pace, self.mark, self.previous)))
+            && (segment.swing == TailSwing::Holding || self.advance_swing(segment))
         {
-            segment.bend(self.previous);
+            segment.bend(&self.joint);
         }
         segment.link(self.parent);
-        if self.previous.is_some() {
+        if matches!(self.joint, TailJoint::Segment { .. }) {
             segment.resize(limits);
         }
         self.parent = segment.place;
-        self.previous = Some(*segment);
+        self.joint = TailJoint::Segment {
+            swing: segment.swing,
+            angle: segment.angle,
+        };
+    }
+
+    fn advance_swing(&mut self, segment: &mut TailSegment) -> bool {
+        match segment.motion(self.curl, self.pace) {
+            SegmentMotion::Waiting => false,
+            SegmentMotion::Swinging => segment.swing(self.pace, self.mark, &self.joint),
+            SegmentMotion::Passes(way) => {
+                self.passed_way = Some(way);
+                segment.swing(self.pace, self.mark, &self.joint)
+            }
+        }
     }
 }
 
 impl TailSegment {
-    fn ready(
-        &mut self,
-        curl: TailCurl,
-        pace: SwingPace,
-        passed_way: &mut Option<SwingWay>,
-    ) -> bool {
-        let SwingLag::Counting(count) = self.lag else {
-            return true;
-        };
+    fn motion(&mut self, curl: TailCurl, pace: SwingPace) -> SegmentMotion {
+        match self.lag {
+            SwingLag::Passed => SegmentMotion::Swinging,
+            SwingLag::Counting(count) => self.count_lag(count, curl, pace),
+        }
+    }
+
+    fn count_lag(&mut self, count: LagCount, curl: TailCurl, pace: SwingPace) -> SegmentMotion {
         if count.get() < curl.get() {
             let next = LagCount::new(count.get().saturating_add(pace.units()));
             self.lag = SwingLag::Counting(next.unwrap_or(LagCount(Bounded::HIGHEST)));
-            return false;
+            SegmentMotion::Waiting
+        } else {
+            self.lag = SwingLag::Passed;
+            SegmentMotion::Passes(self.way)
         }
-        self.lag = SwingLag::Passed;
-        *passed_way = Some(self.way);
-        true
     }
 
-    fn swing(&mut self, pace: SwingPace, mark: Option<TailMark>, preceding: Option<Self>) -> bool {
+    fn swing(&mut self, pace: SwingPace, mark: Option<TailMark>, joint: &TailJoint) -> bool {
         let units = i16::from(pace.units());
         if self.way == SwingWay::Back {
             let next = self.angle.shifted(units);
@@ -367,7 +389,13 @@ impl TailSegment {
         }
         self.way = SwingWay::Back;
         if mark.is_some()
-            && !matches!(preceding, Some(parent) if parent.swing == TailSwing::Swinging)
+            && !matches!(
+                joint,
+                TailJoint::Segment {
+                    swing: TailSwing::Swinging,
+                    ..
+                }
+            )
         {
             self.angle = limit;
             self.swing = TailSwing::Holding;
@@ -381,18 +409,20 @@ impl TailSegment {
     const fn swing_back(&mut self, next: TailAngle) {
         if next.offset_from(BACK_LIMIT) < 0 {
             self.angle = next;
-            return;
+        } else {
+            self.way = SwingWay::Ahead;
+            self.angle = BACK_LIMIT;
         }
-        self.way = SwingWay::Ahead;
-        self.angle = BACK_LIMIT;
     }
 
-    fn bend(&mut self, preceding: Option<Self>) {
-        let mut angle = self.angle;
-        if let Some(parent) = preceding {
-            let TailAngle(parent_angle) = parent.angle;
-            angle = angle.shifted(parent_angle.cast_signed());
-        }
+    fn bend(&mut self, joint: &TailJoint) {
+        let angle = match joint {
+            TailJoint::Root => self.angle,
+            TailJoint::Segment {
+                angle: TailAngle(parent_angle),
+                ..
+            } => self.angle.shifted(parent_angle.cast_signed()),
+        };
         self.offset = Pair {
             x: projected(angle, self.length),
             y: projected(angle.shifted(QUARTER_TURN.cast_signed()), self.length),
