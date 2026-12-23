@@ -388,11 +388,10 @@ impl SenderCheckpoint {
         bank: &EffectBank,
         work: &[EffectWork],
     ) -> Result<Vec<EffectOfferResult>, EffectRefusal> {
-        let mut reports = Vec::new();
-        for &step in work {
-            reports.extend(self.apply_effect(bank, step)?);
-        }
-        Ok(reports)
+        work.iter()
+            .copied()
+            .filter_map(|step| self.apply_effect(bank, step).transpose())
+            .collect()
     }
 
     fn apply_effect(
@@ -400,18 +399,29 @@ impl SenderCheckpoint {
         bank: &EffectBank,
         step: EffectWork,
     ) -> Result<Option<EffectOfferResult>, EffectRefusal> {
-        match step {
-            EffectWork::Offer(offer) => return self.offer(bank, offer, self.current).map(Some),
-            EffectWork::SampledOffer { offer, current } => {
-                return self
-                    .offer(bank, offer, self.current.sampled(current))
-                    .map(Some);
+        let current = self.current;
+        self.current = match step {
+            EffectWork::Offer(offer) => return self.offer(bank, offer, current).map(Some),
+            EffectWork::SampledOffer {
+                offer,
+                current: sample,
+            } => {
+                return self.offer(bank, offer, current.sampled(sample)).map(Some);
             }
-            EffectWork::Hold => self.current.sounds = Sounds::Disabled,
-            EffectWork::Release => self.current.sounds = Sounds::Enabled,
-            EffectWork::Demo(demo) => self.current.demo = demo,
-            EffectWork::Explosion(explosion) => self.current.power_bomb = explosion,
-        }
+            EffectWork::Hold => OfferCurrent {
+                sounds: Sounds::Disabled,
+                ..current
+            },
+            EffectWork::Release => OfferCurrent {
+                sounds: Sounds::Enabled,
+                ..current
+            },
+            EffectWork::Demo(demo) => OfferCurrent { demo, ..current },
+            EffectWork::Explosion(power_bomb) => OfferCurrent {
+                power_bomb,
+                ..current
+            },
+        };
         Ok(None)
     }
 }
