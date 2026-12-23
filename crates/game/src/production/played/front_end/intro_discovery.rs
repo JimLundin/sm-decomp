@@ -1,4 +1,4 @@
-use super::super::{discovery, intro::Fault, intro_missiles, intro_rooms as rooms};
+use super::super::{discovery, intro::Fault, intro_missiles, intro_rooms};
 use super::{ActorsContent, intro_actor::TurnOwners, intro_cannon::RecordedFire};
 use crate::production::playback::{self, Playback};
 use player::movement::UnknownPose;
@@ -46,10 +46,13 @@ impl DiscoveryRoom {
         pad.accepts_phase(self.playback.phase())
     }
 
-    pub(super) fn start(room: &mut rooms::State, content: &ActorsContent) -> Result<Self, Fault> {
+    pub(super) fn start(
+        room: &mut intro_rooms::State,
+        content: &ActorsContent,
+    ) -> Result<Self, Fault> {
         let art = content.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
         room.start(
-            rooms::Start::Discovery,
+            intro_rooms::Start::Discovery,
             &content.room.rooms,
             &content.room.appearance,
         )
@@ -83,9 +86,9 @@ impl DiscoveryRoom {
 
     pub(super) fn turn(
         &mut self,
-        (room, owners): (&mut rooms::State, &mut TurnOwners<'_>),
+        (room, owners): (&mut intro_rooms::State, &mut TurnOwners<'_>),
         frame: Frame,
-        (motion, content): (&rooms::Motion<'_>, &ActorsContent),
+        (motion, content): (&intro_rooms::Motion<'_>, &ActorsContent),
     ) -> Result<DiscoveryTurn, Fault> {
         let art = content.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
         let mut sounds = Vec::new();
@@ -117,9 +120,9 @@ impl DiscoveryRoom {
 
 fn advance_room(
     playback: &mut Playback,
-    (room, owners): (&mut rooms::State, &mut TurnOwners<'_>),
+    (room, owners): (&mut intro_rooms::State, &mut TurnOwners<'_>),
     frame: Frame,
-    (motion, content): (&rooms::Motion<'_>, &ActorsContent),
+    (motion, content): (&intro_rooms::Motion<'_>, &ActorsContent),
 ) -> Result<Vec<sound::EffectOffer>, Fault> {
     let phase = playback.phase();
     let turn = playback.turn(
@@ -128,7 +131,7 @@ fn advance_room(
         playback::CrossfadeCount(frame.dissolve),
     );
     let sample = turn.pad.ok_or(Fault::IntroControls)?;
-    let pad = rooms::DemoPad {
+    let pad = intro_rooms::DemoPad {
         held: playback::buttons(sample.current.held),
         pressed: playback::buttons(sample.current.pressed),
     };
@@ -161,7 +164,7 @@ fn advance_room(
             let room_turn = room
                 .actor_turn(
                     (pad, frame.parity),
-                    rooms::RoomMotion {
+                    intro_rooms::RoomMotion {
                         content: &content.room.rooms,
                         motion,
                     },
@@ -178,10 +181,10 @@ fn advance_room(
 }
 
 fn release(
-    (before, owners): (&rooms::Actor, &mut TurnOwners<'_>),
-    (phase, pad, previous): (ScenePhase, rooms::DemoPad, projectiles::ShootPress),
-    (motion, content): (&rooms::Motion<'_>, &ActorsContent),
-) -> Result<rooms::Actor, Fault> {
+    (before, owners): (&intro_rooms::Actor, &mut TurnOwners<'_>),
+    (phase, pad, previous): (ScenePhase, intro_rooms::DemoPad, projectiles::ShootPress),
+    (motion, content): (&intro_rooms::Motion<'_>, &ActorsContent),
+) -> Result<intro_rooms::Actor, Fault> {
     let mut actor = before.clone();
     let control = actor
         .enter_turn(phase, motion.movement)
@@ -191,7 +194,7 @@ fn release(
         .movement
         .hold_ordinary_proposal(pad.held, pad.pressed, motion.items)
         .map_err(|UnknownPose(pose)| {
-            Fault::IntroRoom(rooms::Fault::Samus(super::super::Fault::Player(
+            Fault::IntroRoom(intro_rooms::Fault::Samus(super::super::Fault::Player(
                 player::Unplayed::Pose(pose),
             )))
         })?;

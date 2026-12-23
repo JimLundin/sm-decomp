@@ -6,7 +6,6 @@ use crate::weapons_projectiles_bridge::{
 };
 use data::assets::projectile;
 use hud::{Ammo, Selectable, Selection};
-use projectiles as w1;
 use render::sprite::SpriteLayer;
 use std::collections::BTreeMap;
 use types::supplies::Stock;
@@ -16,7 +15,7 @@ pub struct Content {
     art: projectile::IntroMissile,
     power: PowerContent,
     #[serde(skip)]
-    model: w1::WeaponContent,
+    model: projectiles::WeaponContent,
 }
 
 impl PartialEq for Content {
@@ -29,27 +28,29 @@ impl Eq for Content {}
 
 impl Content {
     pub fn new(art: projectile::IntroMissile, power: PowerContent) -> Result<Self, Fault> {
-        let w1::ClipEnding::RepeatFrom(_) = art.flight.end else {
+        let projectiles::ClipEnding::RepeatFrom(_) = art.flight.end else {
             return Err(Fault::Content);
         };
-        if art.impact.end != w1::ClipEnding::Remove || art.exhaust.is_empty() {
+        if art.impact.end != projectiles::ClipEnding::Remove || art.exhaust.is_empty() {
             return Err(Fault::Content);
         }
-        let flight_clip = w1::ClipId::CinematicMissileFlight;
-        let impact_clip = w1::ClipId::CinematicMissileImpact;
-        let exhaust_id = w1::TrailAppearanceId::CinematicMissileExhaust;
+        let flight_clip = projectiles::ClipId::CinematicMissileFlight;
+        let impact_clip = projectiles::ClipId::CinematicMissileImpact;
+        let exhaust_id = projectiles::TrailAppearanceId::CinematicMissileExhaust;
         let exhaust = art
             .exhaust
             .iter()
             .enumerate()
             .map(|(index, frame)| {
-                Ok(w1::ExhaustFrame {
+                Ok(projectiles::ExhaustFrame {
                     hold: frame.hold,
-                    picture: w1::PictureId(u16::try_from(index).map_err(|_| Fault::Picture)?),
+                    picture: projectiles::PictureId(
+                        u16::try_from(index).map_err(|_| Fault::Picture)?,
+                    ),
                 })
             })
             .collect::<Result<_, Fault>>()?;
-        let missile = w1::MissileContent {
+        let missile = projectiles::MissileContent {
             damage: art.damage,
             clips: BTreeMap::from([
                 (
@@ -65,8 +66,8 @@ impl Content {
             impact_clip,
             exhaust: BTreeMap::from([(
                 exhaust_id,
-                w1::ExhaustAppearance {
-                    offset: w1::Offset {
+                projectiles::ExhaustAppearance {
+                    offset: projectiles::Offset {
                         x: i64::from(art.exhaust_offset.x),
                         y: i64::from(art.exhaust_offset.y),
                     },
@@ -74,14 +75,14 @@ impl Content {
                 },
             )]),
         };
-        let model = w1::WeaponContent {
+        let model = projectiles::WeaponContent {
             beam: power.model().clone(),
             missile,
         };
         Ok(Self { art, power, model })
     }
 
-    pub fn muzzle_for(&self, pose: player::pose::Pose) -> Result<w1::Muzzle, Fault> {
+    pub fn muzzle_for(&self, pose: player::pose::Pose) -> Result<projectiles::Muzzle, Fault> {
         self.power.muzzle_for(pose)
     }
 }
@@ -95,34 +96,34 @@ pub struct Owners<'a> {
 pub const ITEM: Selectable = Selectable::Ammo(Ammo::Missiles);
 
 pub struct Prepared {
-    state: w1::State,
-    output: w1::IntroFightUpdate,
+    state: projectiles::State,
+    output: projectiles::IntroFightUpdate,
 }
 
 pub(super) struct SpacedRelease {
-    state: w1::State,
-    turn: w1::SpacedWeaponsTurn,
+    state: projectiles::State,
+    turn: projectiles::SpacedWeaponsTurn,
 }
 
 impl SpacedRelease {
-    pub(super) fn begin(state: &w1::State) -> Self {
+    pub(super) fn begin(state: &projectiles::State) -> Self {
         let mut updated = state.clone();
-        let turn = w1::space_discovery_release(&mut updated);
+        let turn = projectiles::space_discovery_release(&mut updated);
         Self {
             state: updated,
             turn,
         }
     }
 
-    pub(super) fn prepare<W: w1::World>(
+    pub(super) fn prepare<W: projectiles::World>(
         mut self,
-        turn: w1::IntroFightTurn<'_, W>,
-        supply: w1::MissileSupply,
+        turn: projectiles::IntroFightTurn<'_, W>,
+        supply: projectiles::MissileSupply,
     ) -> Result<Prepared, W::Refusal> {
         let output = self
             .turn
             .continue_release(turn, &mut self.state, supply)
-            .map_err(w1::ContactRefusal::into_reason)?;
+            .map_err(projectiles::ContactRefusal::into_reason)?;
         Ok(Prepared {
             state: self.state,
             output,
@@ -134,9 +135,9 @@ impl SpacedRelease {
 pub const fn missile_supply(
     stock: Stock,
     selection: Selection,
-    release: w1::MissileRelease,
-) -> w1::MissileSupply {
-    w1::MissileSupply {
+    release: projectiles::MissileRelease,
+) -> projectiles::MissileSupply {
+    projectiles::MissileSupply {
         release,
         selection: selection.missile_selection(),
         ammo: stock.count,
@@ -144,25 +145,25 @@ pub const fn missile_supply(
 }
 
 impl Content {
-    pub const fn turn<'a, W: w1::World>(
+    pub const fn turn<'a, W: projectiles::World>(
         &'a self,
-        input: &'a w1::UpdateInput,
-        rules: w1::Rules,
+        input: &'a projectiles::UpdateInput,
+        rules: projectiles::Rules,
         world: &'a mut W,
-    ) -> w1::IntroFightTurn<'a, W> {
-        w1::IntroFightTurn::new(input, &self.model, rules, world)
+    ) -> projectiles::IntroFightTurn<'a, W> {
+        projectiles::IntroFightTurn::new(input, &self.model, rules, world)
     }
 }
 
-pub fn prepare<W: w1::World>(
-    turn: w1::IntroFightTurn<'_, W>,
-    state: &w1::State,
-    supply: w1::MissileSupply,
+pub fn prepare<W: projectiles::World>(
+    turn: projectiles::IntroFightTurn<'_, W>,
+    state: &projectiles::State,
+    supply: projectiles::MissileSupply,
 ) -> Result<Prepared, W::Refusal> {
     let mut next_state = state.clone();
     let output = turn
         .update(&mut next_state, supply)
-        .map_err(w1::ContactRefusal::into_reason)?;
+        .map_err(projectiles::ContactRefusal::into_reason)?;
     Ok(Prepared {
         state: next_state,
         output,
@@ -172,9 +173,9 @@ pub fn prepare<W: w1::World>(
 impl Prepared {
     pub fn commit(
         self,
-        state: &mut w1::State,
+        state: &mut projectiles::State,
         owners: &mut Owners<'_>,
-    ) -> Result<w1::IntroFightUpdate, Fault> {
+    ) -> Result<projectiles::IntroFightUpdate, Fault> {
         let mut stock = *owners.stock;
         let mut selection = *owners.selection;
         let mut protection = *owners.protection;
@@ -190,67 +191,69 @@ impl Prepared {
 }
 
 fn apply_supply(
-    report: &w1::Event,
+    report: &projectiles::Event,
     stock: &mut Stock,
     selection: &mut Selection,
     protection: &mut u16,
 ) -> Result<(), Fault> {
     match report {
-        w1::Event::MissileDebit => *stock = stock.spent_one().ok_or(Fault::Applicability)?,
-        w1::Event::ClearSelection => *selection = Selection::None,
-        w1::Event::Protection(hold) => *protection = hold.0,
-        w1::Event::PendingAimConsumed
-        | w1::Event::PuffRequest { .. }
-        | w1::Event::Trail { .. }
-        | w1::Event::FireSound { .. }
-        | w1::Event::ImpactSound { .. } => {}
+        projectiles::Event::MissileDebit => {
+            *stock = stock.spent_one().ok_or(Fault::Applicability)?;
+        }
+        projectiles::Event::ClearSelection => *selection = Selection::None,
+        projectiles::Event::Protection(hold) => *protection = hold.0,
+        projectiles::Event::PendingAimConsumed
+        | projectiles::Event::PuffRequest { .. }
+        | projectiles::Event::Trail { .. }
+        | projectiles::Event::FireSound { .. }
+        | projectiles::Event::ImpactSound { .. } => {}
     }
     Ok(())
 }
 
-pub fn hit(state: &mut w1::State, slot: w1::ShotSlot, content: &Content) -> bool {
-    w1::encounter_hit(state, slot, &content.model.missile)
+pub fn hit(state: &mut projectiles::State, slot: projectiles::ShotSlot, content: &Content) -> bool {
+    projectiles::encounter_hit(state, slot, &content.model.missile)
 }
 
 #[must_use]
-pub const fn slot_id(slot: w1::ShotSlot) -> u8 {
+pub const fn slot_id(slot: projectiles::ShotSlot) -> u8 {
     match slot {
-        w1::ShotSlot::Slot0 => 0,
-        w1::ShotSlot::Slot1 => 1,
-        w1::ShotSlot::Slot2 => 2,
-        w1::ShotSlot::Slot3 => 3,
-        w1::ShotSlot::Slot4 => 4,
+        projectiles::ShotSlot::Slot0 => 0,
+        projectiles::ShotSlot::Slot1 => 1,
+        projectiles::ShotSlot::Slot2 => 2,
+        projectiles::ShotSlot::Slot3 => 3,
+        projectiles::ShotSlot::Slot4 => 4,
     }
 }
 
 #[must_use]
-pub const fn slot_from_id(slot: u8) -> Option<w1::ShotSlot> {
+pub const fn slot_from_id(slot: u8) -> Option<projectiles::ShotSlot> {
     match slot {
-        0 => Some(w1::ShotSlot::Slot0),
-        1 => Some(w1::ShotSlot::Slot1),
-        2 => Some(w1::ShotSlot::Slot2),
-        3 => Some(w1::ShotSlot::Slot3),
-        4 => Some(w1::ShotSlot::Slot4),
+        0 => Some(projectiles::ShotSlot::Slot0),
+        1 => Some(projectiles::ShotSlot::Slot1),
+        2 => Some(projectiles::ShotSlot::Slot2),
+        3 => Some(projectiles::ShotSlot::Slot3),
+        4 => Some(projectiles::ShotSlot::Slot4),
         _ => None,
     }
 }
 
-pub type WeaponDraws = [SpriteDraw; w1::INTRO_PRESENTATIONS];
+pub type WeaponDraws = [SpriteDraw; projectiles::INTRO_PRESENTATIONS];
 
 pub fn draw_twice(
-    state: &mut w1::State,
-    view: w1::ScreenOrigin,
+    state: &mut projectiles::State,
+    view: projectiles::ScreenOrigin,
     content: &Content,
 ) -> Result<WeaponDraws, Fault> {
     let mut next = state.clone();
-    let presentation = w1::intro_presentation(&mut next, view, &content.model.missile);
+    let presentation = projectiles::intro_presentation(&mut next, view, &content.model.missile);
     let first = draw(presentation.first, content)?;
     let second = draw(presentation.second, content)?;
     *state = next;
     Ok([first, second])
 }
 
-fn draw(pictures: w1::IntroPictures, content: &Content) -> Result<SpriteDraw, Fault> {
+fn draw(pictures: projectiles::IntroPictures, content: &Content) -> Result<SpriteDraw, Fault> {
     let mut draw = draw_pictures(&content.art.sheet, &pictures.missiles)?;
     for puff in pictures.exhaust {
         let index = usize::from(puff.picture.0);

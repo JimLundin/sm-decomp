@@ -1,7 +1,6 @@
 use super::{ProductionFault, Unsupported, played::intro_missiles, weapons::QuietBeamWorld};
 use crate::{state::video::Oam, weapons_projectiles_bridge::Fault};
 use hud::Selection;
-use projectiles as w1;
 use serde::{Deserialize, Serialize};
 use types::supplies::Stock;
 
@@ -16,18 +15,18 @@ pub struct State {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Presentation {
     Hold,
-    Prepare(w1::ScreenOrigin),
-    DrawAndPublish(w1::ScreenOrigin),
+    Prepare(projectiles::ScreenOrigin),
+    DrawAndPublish(projectiles::ScreenOrigin),
     Publish,
     Hidden,
 }
 
 #[derive(Clone, Copy)]
 pub struct Turn<'a> {
-    pub update: &'a w1::UpdateInput,
-    pub release: w1::MissileRelease,
+    pub update: &'a projectiles::UpdateInput,
+    pub release: projectiles::MissileRelease,
     pub world: &'a QuietBeamWorld,
-    pub contact: &'a dyn Fn(&[w1::MissileCandidate]) -> Option<w1::ShotSlot>,
+    pub contact: &'a dyn Fn(&[projectiles::MissileCandidate]) -> Option<projectiles::ShotSlot>,
 }
 
 impl std::fmt::Debug for Turn<'_> {
@@ -48,8 +47,8 @@ pub struct Input<'a> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output {
-    pub turn: Option<w1::IntroFightUpdate>,
-    pub impact: Option<w1::ShotSlot>,
+    pub turn: Option<projectiles::IntroFightUpdate>,
+    pub impact: Option<projectiles::ShotSlot>,
     pub point_contacts: usize,
     pub sprites: Option<Oam>,
 }
@@ -60,22 +59,22 @@ struct Terrain<'a> {
     point_contacts: usize,
 }
 
-impl w1::World for Terrain<'_> {
+impl projectiles::World for Terrain<'_> {
     type Refusal = ProductionFault;
 
     fn contact_cell(
         &mut self,
-        _: &w1::Contact,
+        _: &projectiles::Contact,
         _: u16,
-    ) -> Result<w1::ContactResponse, ProductionFault> {
+    ) -> Result<projectiles::ContactResponse, ProductionFault> {
         Err(ProductionFault::Unsupported(Unsupported::BeamContinuation))
     }
 
     fn contact_point(
         &mut self,
-        _: w1::ShotSlot,
+        _: projectiles::ShotSlot,
         centre: types::Pair<u16>,
-    ) -> Result<w1::ContactResponse, ProductionFault> {
+    ) -> Result<projectiles::ContactResponse, ProductionFault> {
         let response = self.grid.missile_point(centre)?;
         self.point_contacts = self.point_contacts.saturating_add(1);
         Ok(response)
@@ -86,7 +85,7 @@ pub(super) fn advance(
     (weapons, state): (&mut projectiles::State, &mut State),
     input: Input<'_>,
     content: &intro_missiles::Content,
-    rules: w1::Rules,
+    rules: projectiles::Rules,
 ) -> Result<Output, ProductionFault> {
     let mut output = Output {
         turn: None,
@@ -146,7 +145,7 @@ pub(super) fn advance(
 
 fn prepare(
     weapons: &mut projectiles::State,
-    view: w1::ScreenOrigin,
+    view: projectiles::ScreenOrigin,
     content: &intro_missiles::Content,
 ) -> Result<Oam, ProductionFault> {
     let visits =

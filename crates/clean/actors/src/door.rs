@@ -6,7 +6,7 @@ mod program;
 use collision::DoorContact;
 use serde::{Deserialize, Serialize};
 use sound::{CueId, EffectOffer};
-use types::program::{self as steps, At, Cursor, Frames};
+use types::program::{At, Cursor, Frames};
 use types::{Hitbox, Pair, Px, Side};
 
 use crate::door::figure::Figure;
@@ -108,7 +108,7 @@ impl CeresDoor {
         if !program.admits(self.variant, self.cursor) {
             return None;
         }
-        let ran = steps::run(
+        let ran = types::program::run(
             self.cursor,
             program.rows(),
             &mut DoorTurn {
@@ -124,8 +124,10 @@ impl CeresDoor {
             .handed
             .iter()
             .filter_map(|event| match event {
-                steps::Event::Signal(OpeningSound) => Some(EffectOffer::usual(CueId::Door)),
-                steps::Event::Show { .. } | steps::Event::Spawn(_) => None,
+                types::program::Event::Signal(OpeningSound) => {
+                    Some(EffectOffer::usual(CueId::Door))
+                }
+                types::program::Event::Show { .. } | types::program::Event::Spawn(_) => None,
             })
             .collect();
         Some(Run {
