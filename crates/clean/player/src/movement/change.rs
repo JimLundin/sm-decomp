@@ -41,6 +41,11 @@ impl Selection {
     }
 }
 
+struct FittedChoice {
+    accepted: Choice,
+    fitting: Fitted,
+}
+
 impl Samus {
     pub(crate) fn choose_pose(
         &self,
@@ -105,7 +110,10 @@ impl Samus {
         } else {
             chosen
         };
-        let (accepted, fitted) = self.fit_choice(stepped, t)?;
+        let FittedChoice {
+            accepted,
+            fitting: fitted,
+        } = self.fit_choice(stepped, t)?;
         let fitted_contact = contact.filter(|_| fitted.takes_the_change());
         self.pose = accepted.pose;
         let picked = if chosen.chooses_anew(start.pose) {
@@ -176,12 +184,15 @@ impl Samus {
         &mut self,
         chosen: Choice,
         t: &mut MovementTurn<W>,
-    ) -> Asked<(Choice, Fitted), W> {
+    ) -> Asked<FittedChoice, W> {
         if chosen.handed_over == AnimationHandover::HandedOver
             || chosen.pose == self.pose
             || chosen.pose.facing == Facing::Screen
         {
-            return Ok((chosen, Fitted::Taken));
+            return Ok(FittedChoice {
+                accepted: chosen,
+                fitting: Fitted::Taken,
+            });
         }
         let fitted = if chosen.pose.action == Action::Morphing
             && !t.frame.items.switched_on().contains(Item::MorphBall)
@@ -195,7 +206,10 @@ impl Samus {
             Fitted::Refused => Choice::instead(self.pose),
             Fitted::Crouched { .. } => Choice::instead(crouched(self.pose.facing)),
         };
-        Ok((accepted, fitted))
+        Ok(FittedChoice {
+            accepted,
+            fitting: fitted,
+        })
     }
 
     fn lower<W: World>(&mut self, lower: Lowers, t: &mut MovementTurn<W>) -> Asked<(), W> {

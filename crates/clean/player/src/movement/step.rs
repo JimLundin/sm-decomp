@@ -12,7 +12,7 @@ use crate::movement::run::{Dashing, RunButtonDash};
 use crate::movement::samus::{Outcome, Samus, StandingAnimation, sprite};
 use crate::movement::situation::classify;
 use crate::movement::tick::{MovementFrame, MovementTurn};
-use crate::movement::touchdown::{TouchdownContact, opportunities};
+use crate::movement::touchdown::{TouchdownContact, TouchdownOpportunities, opportunities};
 use crate::movement::vertical::Contact;
 use crate::pose::{Action, Pose};
 use core::num;
@@ -26,6 +26,42 @@ fn getaway_choice(had: Pose, candidate: Option<Choice>) -> Choice {
         Some(choice) if choice.pose.action != Action::Leaping => choice,
         _ => Choice::instead(had),
     }
+}
+
+fn dash_report(before: Dashing, made: &MovesMade, after: Dashing) -> DashReport {
+    let dashed = before == Dashing::On || made.run_button_dash == RunButtonDash::Gained;
+    DashReport {
+        dashing_after_moves: match made.left.run.dashing {
+            Dashing::On => DashDuringMoves::On,
+            Dashing::Off => DashDuringMoves::Off,
+        },
+        began: if before == Dashing::Off && made.run_button_dash == RunButtonDash::Gained {
+            DashStart::Began
+        } else {
+            DashStart::Kept
+        },
+        lost: if dashed && after == Dashing::Off {
+            DashEnd::Lost
+        } else {
+            DashEnd::Kept
+        },
+    }
+}
+
+struct MovementSelection {
+    made: MovesMade,
+    selection: Selection,
+}
+
+struct MovementReaction {
+    change: PoseChange,
+    push_started: PushStart,
+    deferred_motion: DeferredMotion,
+}
+
+struct HitSelection {
+    selection: Selection,
+    push_started: PushStart,
 }
 
 pub struct MovementMoves<'a, W> {
@@ -65,23 +101,23 @@ impl Samus {
         let bounds = self.bounds(&mut tick);
         let inside = tick.inside(bounds)?;
         let mut her = *self;
-        let (made, selection) = match self.getaway {
+        let MovementSelection { made, selection } = match self.getaway {
             Getaway::Idle => {
                 let situation = classify(self.pose)?;
                 let made = her.make_moves(situation, &mut tick)?;
                 let selection = her.choose_pose(situation, &made, &tick);
-                (made, selection)
+                MovementSelection { made, selection }
             }
-            Getaway::Pending => (
-                MovesMade::still(her),
-                Selection::only(recoiling(self.pose.facing)),
-            ),
+            Getaway::Pending => MovementSelection {
+                made: MovesMade::still(her),
+                selection: Selection::only(recoiling(self.pose.facing)),
+            },
             Getaway::Travelling(side) => {
                 let situation = classify(self.pose)?;
                 let made = her.getaway_moves(side, &mut tick)?;
                 let mut selection = her.choose_pose(situation, &made, &tick);
                 selection.choice = getaway_choice(self.pose, Some(selection.choice));
-                (made, selection)
+                MovementSelection { made, selection }
             }
         };
         Ok(MovementMoves {
@@ -118,27 +154,35 @@ impl Samus {
             inside,
         } = moves;
         let frame = tick.frame;
-        let (change, push_started, deferred_motion) = match start.getaway {
+        let MovementReaction {
+            change,
+            push_started,
+            deferred_motion,
+        } = match start.getaway {
             Getaway::Idle => {
                 her.knockback.take(hit);
-                let (next_selection, push_started) = her.meet_the_hit(&start, selection, frame);
-                let change = her.take_pose(&made, next_selection, &mut tick)?;
-                her.after_the_change(&start, push_started, tick.rules);
+                let hit_selection = her.meet_the_hit(&start, selection, frame);
+                let change = her.take_pose(&made, hit_selection.selection, &mut tick)?;
+                her.after_the_change(&start, hit_selection.push_started, tick.rules);
                 her.getaway_release_speed = None;
-                (change, push_started, DeferredMotion::Keep)
+                MovementReaction {
+                    change,
+                    push_started: hit_selection.push_started,
+                    deferred_motion: DeferredMotion::Keep,
+                }
             }
-            Getaway::Pending => (
-                her.start_getaway(selection.choice.pose, &mut tick),
-                PushStart::NoPush,
-                DeferredMotion::Clear,
-            ),
+            Getaway::Pending => MovementReaction {
+                change: her.start_getaway(selection.choice.pose, &mut tick),
+                push_started: PushStart::NoPush,
+                deferred_motion: DeferredMotion::Clear,
+            },
             Getaway::Travelling(_) => {
                 let change = her.take_pose(&made, selection, &mut tick)?;
-                (
+                MovementReaction {
                     change,
-                    PushStart::NoPush,
-                    DeferredMotion::DiscardBackwardLeap,
-                )
+                    push_started: PushStart::NoPush,
+                    deferred_motion: DeferredMotion::DiscardBackwardLeap,
+                }
             }
         };
         let left = FrameBefore::left_behind(made.met, change.handed_over, start.pose, her.pose);
@@ -150,10 +194,10 @@ impl Samus {
         } else {
             TouchdownContact::Other
         };
-        let (touchdown_requests, touchdown_graphics) =
-            opportunities(change.floor_response, contact, start.pose.action, frame);
-        let dashed =
-            start.run.dashing == Dashing::On || made.run_button_dash == RunButtonDash::Gained;
+        let TouchdownOpportunities {
+            requests: touchdown_requests,
+            graphics: touchdown_graphics,
+        } = opportunities(change.floor_response, contact, start.pose.action, frame);
         Ok(Outcome {
             pose_change: change.pose,
             deferred_motion,
@@ -176,24 +220,7 @@ impl Samus {
             placed: change.placed,
             position_after_moves: made.left.position,
             rising: self.vertical.ascent(),
-            dash: DashReport {
-                dashing_after_moves: match made.left.run.dashing {
-                    Dashing::On => DashDuringMoves::On,
-                    Dashing::Off => DashDuringMoves::Off,
-                },
-                began: if start.run.dashing == Dashing::Off
-                    && made.run_button_dash == RunButtonDash::Gained
-                {
-                    DashStart::Began
-                } else {
-                    DashStart::Kept
-                },
-                lost: if dashed && self.run.dashing == Dashing::Off {
-                    DashEnd::Lost
-                } else {
-                    DashEnd::Kept
-                },
-            },
+            dash: dash_report(start.run.dashing, &made, self.run.dashing),
             handed_over: change.handed_over,
             heading_down: made.left.vertical.drawing_heading(),
             vertical_speed_after_moves: made
@@ -241,13 +268,19 @@ impl Samus {
         start: &Self,
         selection: Selection,
         frame: &MovementFrame,
-    ) -> (Selection, PushStart) {
+    ) -> HitSelection {
         if start.knockback.ends() {
-            return (Selection::only(start.pose), PushStart::NoPush);
+            return HitSelection {
+                selection: Selection::only(start.pose),
+                push_started: PushStart::NoPush,
+            };
         }
         let recoil = Recoil::of(start.pose);
         if !self.knockback.due() || recoil == Recoil::Waits {
-            return (selection, PushStart::NoPush);
+            return HitSelection {
+                selection,
+                push_started: PushStart::NoPush,
+            };
         }
         let forward = seen(frame.pad, start.pose.facing).any(FORWARD);
         self.knockback.push = Some(if recoil == Recoil::Recoils && forward {
@@ -260,7 +293,10 @@ impl Samus {
         } else {
             selection
         };
-        (taken, PushStart::Started)
+        HitSelection {
+            selection: taken,
+            push_started: PushStart::Started,
+        }
     }
 
     fn after_the_change(&mut self, start: &Self, push_started: PushStart, rules: &MovementRules) {

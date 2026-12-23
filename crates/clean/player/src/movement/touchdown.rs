@@ -6,7 +6,7 @@ use sound::{CueId, EffectOccasion, EffectOffer};
 use types::{Parts, VerticalSpeed};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum TouchdownContact {
+pub(super) enum TouchdownContact {
     WallKick,
     Other,
 }
@@ -30,17 +30,22 @@ pub struct FloorResponse {
 
 const HARD_SPEED: u16 = 5;
 
-pub(crate) fn opportunities(
+pub(super) struct TouchdownOpportunities {
+    pub(super) requests: Vec<EffectOffer>,
+    pub(super) graphics: TouchdownGraphics,
+}
+
+pub(super) fn opportunities(
     response: Option<FloorResponse>,
     contact: TouchdownContact,
     prior_action: Action,
     frame: &MovementFrame,
-) -> (Vec<EffectOffer>, TouchdownGraphics) {
+) -> TouchdownOpportunities {
     if contact == TouchdownContact::WallKick {
-        return (
-            vec![EffectOffer::usual(CueId::Land)],
-            TouchdownGraphics::Held,
-        );
+        return TouchdownOpportunities {
+            requests: Vec::from([EffectOffer::usual(CueId::Land)]),
+            graphics: TouchdownGraphics::Held,
+        };
     }
     let Some(accepted) = response.filter(|r| {
         matches!(
@@ -51,7 +56,10 @@ pub(crate) fn opportunities(
                 | FloorResponseKind::Rebound(_)
         )
     }) else {
-        return (Vec::new(), TouchdownGraphics::Held);
+        return TouchdownOpportunities {
+            requests: Vec::new(),
+            graphics: TouchdownGraphics::Held,
+        };
     };
     let speed = accepted.speed.0;
     let cue = if speed.pixel().0 >= HARD_SPEED {
@@ -67,7 +75,10 @@ pub(crate) fn opportunities(
         TouchdownGraphics::Held
     };
     if frame.cinematic == MovementCinematic::Active {
-        return (Vec::new(), graphics);
+        return TouchdownOpportunities {
+            requests: Vec::new(),
+            graphics,
+        };
     }
     let mut requests = Vec::new();
     if prior_action.spins() {
@@ -81,5 +92,5 @@ pub(crate) fn opportunities(
         requests.push(offer);
     }
     requests.extend(cue.map(EffectOffer::usual));
-    (requests, graphics)
+    TouchdownOpportunities { requests, graphics }
 }

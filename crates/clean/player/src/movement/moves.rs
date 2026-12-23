@@ -53,6 +53,18 @@ struct VerticalMove {
     pull_speed: Fixed,
 }
 
+struct VerticalContact {
+    met: Option<Met>,
+    floor_stop: Option<FloorResponse>,
+}
+
+impl VerticalContact {
+    const NONE: Self = Self {
+        met: None,
+        floor_stop: None,
+    };
+}
+
 impl Samus {
     pub(crate) fn getaway_moves<W: World>(
         &mut self,
@@ -171,7 +183,7 @@ impl Samus {
         if made.wall_test == WallTest::Kicked {
             made.met = Some(Met::WallKick);
         } else if s.doing != Doing::TakingOff {
-            let (met, floor_stop) = self.vertical_move(
+            let VerticalContact { met, floor_stop } = self.vertical_move(
                 VerticalMove {
                     footing: s.footing,
                     moves,
@@ -191,7 +203,7 @@ impl Samus {
         motion: VerticalMove,
         travelled: &mut DirectionalTravels,
         t: &mut MovementTurn<W>,
-    ) -> Asked<(Option<Met>, Option<FloorResponse>), W> {
+    ) -> Asked<VerticalContact, W> {
         match motion.moves {
             Moves::Pushed(push) => {
                 let by = match push {
@@ -200,12 +212,12 @@ impl Samus {
                 };
                 let stop = self.vertical_step(by, travelled, t)?;
                 self.thrown_clear(push, stop, t.rules);
-                Ok((None, None))
+                Ok(VerticalContact::NONE)
             }
-            Moves::DropsInPlace => Ok((
-                Some(self.drop_after_the_push(motion.pull_speed, travelled, t)?),
-                None,
-            )),
+            Moves::DropsInPlace => Ok(VerticalContact {
+                met: Some(self.drop_after_the_push(motion.pull_speed, travelled, t)?),
+                floor_stop: None,
+            }),
             Moves::Leap => {
                 self.vertical.leap();
                 self.move_vertically(motion, travelled, t)
@@ -336,7 +348,7 @@ impl Samus {
         motion: VerticalMove,
         travelled: &mut DirectionalTravels,
         t: &mut MovementTurn<W>,
-    ) -> Asked<(Option<Met>, Option<FloorResponse>), W> {
+    ) -> Asked<VerticalContact, W> {
         let footing = motion.footing;
         if self.getaway_release_speed.is_some()
             && self.pose.body == Body::Upright
@@ -344,7 +356,7 @@ impl Samus {
             && self.vertical.on_ground()
             && !self.vertical.has_motion()
         {
-            return Ok((None, None));
+            return Ok(VerticalContact::NONE);
         }
         let course = self.vertical.course(footing);
         let by = match course {
@@ -356,7 +368,7 @@ impl Samus {
             course == Course::Pulled && footing == Footing::ChangingShape && moved.stop.is_none();
         if stays {
             travelled[vertical_heading(by)] = TravelDistance::ZERO;
-            return Ok((None, None));
+            return Ok(VerticalContact::NONE);
         }
         travelled[vertical_heading(by)] = moved.accepted;
         self.take_result(&moved);
@@ -365,7 +377,10 @@ impl Samus {
             self.vertical.grow(t.rules);
         }
         let floor_stop = self.vertical.floor_stop(course, travel, footing);
-        Ok((self.vertical.end_move(course, travel, footing), floor_stop))
+        Ok(VerticalContact {
+            met: self.vertical.end_move(course, travel, footing),
+            floor_stop,
+        })
     }
 
     fn ride_down<W: World>(
