@@ -1,3 +1,4 @@
+use super::AppearanceVectors;
 use super::Presence;
 use player::appearance::{
     Appearance, AppearanceProgram, AppearanceRules, Clip, ClipMarks, ClipProgress, Control, Dash,
@@ -98,7 +99,7 @@ const fn appearance_with_progress(state: Appearance, progress: ClipProgress) -> 
 
 #[test]
 fn recoil_restart_vectors() {
-    let (file, library) = read_file();
+    let AppearanceVectors { file, library } = read_file();
     for vector in &file.recoil_restart {
         vector.run(&library);
     }
@@ -150,7 +151,7 @@ pub(crate) struct ReachVector {
 
 #[test]
 fn elevator_reach_vectors() {
-    let (file, library) = read_file();
+    let AppearanceVectors { file, library } = read_file();
     for vector in &file.elevator_reach {
         let reach = vector.reach.as_ref().map(|reach| ElevatorReach {
             side: reach.side,
@@ -265,7 +266,7 @@ impl PlacementVector {
 
 #[test]
 fn intro_placement_vectors() {
-    let (file, library) = read_file();
+    let AppearanceVectors { file, library } = read_file();
     assert!(
         !file.intro_placement.is_empty(),
         "expected intro placements in the file"
@@ -291,7 +292,7 @@ pub(crate) struct DashVector {
 
 #[test]
 fn dash_from_moves_vectors() {
-    let (file, _) = read_file();
+    let AppearanceVectors { file, .. } = read_file();
     for vector in &file.dash_from_moves {
         let report = DashReport {
             dashing_after_moves: vector.dashing_after_moves,

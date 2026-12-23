@@ -1,3 +1,4 @@
+use super::AppearanceVectors;
 use super::{
     ClipTable, Library, VectorContent, VectorInputs, animation, clip, frame, hold, read_file,
     stage_laps, untouched,
@@ -26,7 +27,7 @@ const BOOSTING: EffectOffer = EffectOffer::usual(CueId::Boosting);
 
 #[test]
 fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
-    let (file, library) = read_file();
+    let AppearanceVectors { file, library } = read_file();
     let clip = running_clip(file.clips.get("run").unwrap().steps.clone(), Vec::from([4]));
     let bank = effect_bank(SoundGroup::Ambient);
     let mut before = SenderCheckpoint::new(OfferCurrent::ENABLED);
@@ -80,7 +81,7 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
 
 #[test]
 fn five_waiting_uses_stage_three_pace_and_joins_the_boost() {
-    let (_, library) = read_file();
+    let AppearanceVectors { library, .. } = read_file();
     let rows = [4, 4, 3, 2, 4].map(|frames| AppearanceProgram::show(hold(frames), None));
     let mut steps = Vec::from(rows);
     steps.push(program::Step::Family(Control::Again(Step::FIRST)));

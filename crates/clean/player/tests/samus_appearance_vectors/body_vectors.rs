@@ -1,3 +1,4 @@
+use super::AppearanceVectors;
 use super::{BodyLookup, Drawn};
 use core::num;
 
@@ -234,7 +235,7 @@ impl BodyPictureVector {
 
 #[test]
 fn body_picture_vectors() {
-    let (file, _) = read_file();
+    let AppearanceVectors { file, .. } = read_file();
     for vector in &file.body_picture {
         vector.run();
     }
@@ -255,7 +256,7 @@ pub(crate) struct PushVector {
 
 #[test]
 fn push_at_the_draw_vectors() {
-    let (file, _) = read_file();
+    let AppearanceVectors { file, .. } = read_file();
     for vector in &file.push_at_draw {
         assert_eq!(
             push_at_the_draw(vector.start, vector.hit),
@@ -284,7 +285,7 @@ pub(crate) struct PassageVector {
 
 #[test]
 fn passage_body_vectors() {
-    let (file, _) = read_file();
+    let AppearanceVectors { file, .. } = read_file();
     let look = Look(super::upright(player::pose::Action::Running), 1).look();
     let piece = Piece(-8, -16, 1, 0, Size::Large, 2, Flip::None);
     let content = ArtContent {

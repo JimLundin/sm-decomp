@@ -1,3 +1,4 @@
+use super::AppearanceVectors;
 use sound::CueId;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -472,7 +473,7 @@ impl MountedLooks<'_> {
 
 #[test]
 fn body_and_tile_looks_follow_uninterrupted_and_restored_progress() {
-    let (file, library) = read_file();
+    let AppearanceVectors { file, library } = read_file();
     let cuts: usize = file
         .program_look
         .iter()
@@ -556,7 +557,7 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
     };
     use types::program::{Program, Step as Row};
 
-    let (_, library) = read_file();
+    let AppearanceVectors { library, .. } = read_file();
     let terminal = Step(u8::MAX);
     let picture = StepPicture {
         displacement: ArtDisplacement(0),
@@ -660,7 +661,7 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
     };
     use types::program::{Program, Step as Row};
 
-    let (_, library) = read_file();
+    let AppearanceVectors { library, .. } = read_file();
     let base_art = Art {
         body: "base body".to_owned(),
         tiles: "base tiles".to_owned(),

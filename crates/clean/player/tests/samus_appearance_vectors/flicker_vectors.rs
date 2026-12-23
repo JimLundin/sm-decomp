@@ -1,3 +1,4 @@
+use super::AppearanceVectors;
 use player::appearance::{OrdinaryBodyDraw, TimedSpecialColour};
 use player::health::ProtectionFrames;
 use serde::Deserialize;
@@ -27,7 +28,7 @@ pub(crate) struct FlickerVector {
 
 #[test]
 fn protection_flicker_vectors() {
-    let (file, _) = read_file();
+    let AppearanceVectors { file, .. } = read_file();
     for vector in &file.protection_flicker {
         let drawing = OrdinaryBodyDraw {
             protection_while_drawn: vector.protection_while_drawn,

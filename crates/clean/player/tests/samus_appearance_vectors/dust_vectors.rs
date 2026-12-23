@@ -1,3 +1,4 @@
+use super::AppearanceVectors;
 use super::CheckpointRestore;
 use core::num;
 
@@ -182,7 +183,7 @@ impl DustVector {
 
 #[test]
 fn wall_jump_dust_vectors() {
-    let (file, _) = read_file();
+    let AppearanceVectors { file, .. } = read_file();
     for vector in &file.wall_jump_dust {
         vector.run();
     }
@@ -191,7 +192,7 @@ fn wall_jump_dust_vectors() {
 
 #[test]
 fn a_frame_keeps_the_puff_until_drawing_or_initialization() {
-    let (file, library) = read_file();
+    let AppearanceVectors { file, library } = read_file();
     let case = file.appearance_work.first();
     let before = Appearance {
         dust: Some(Dust {

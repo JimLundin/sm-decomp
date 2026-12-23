@@ -1,3 +1,4 @@
+use super::AppearanceVectors;
 use super::{DrawingPass, Presence, Submission};
 use std::collections::BTreeMap;
 
@@ -440,7 +441,7 @@ struct RecordedCut {
 
 #[test]
 fn elevator_body_vectors() {
-    let (file, _) = read_file();
+    let AppearanceVectors { file, .. } = read_file();
     let art = art(file
         .elevator_body
         .iter()

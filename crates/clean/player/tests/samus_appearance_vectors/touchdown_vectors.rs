@@ -1,3 +1,4 @@
+use super::AppearanceVectors;
 use player::appearance::{
     Air, AppearanceMoves, DustArrival, DustClip, DustDrawing, LandingAtmosphereCleared,
     UnsupportedAir,
@@ -93,7 +94,7 @@ impl ArrivalVector {
 
 #[test]
 fn dust_arrival_vectors() {
-    let (file, _) = read_file();
+    let AppearanceVectors { file, .. } = read_file();
     for vector in &file.dust_arrival {
         vector.run();
     }
@@ -128,7 +129,7 @@ enum AirName {
 
 #[test]
 fn touchdown_atmosphere_vectors() {
-    let (file, _) = read_file();
+    let AppearanceVectors { file, .. } = read_file();
     for vector in &file.touchdown_atmosphere {
         let moves = AppearanceMoves::Moved {
             pose_change: None,

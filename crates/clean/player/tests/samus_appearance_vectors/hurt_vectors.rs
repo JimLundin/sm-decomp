@@ -1,3 +1,4 @@
+use super::AppearanceVectors;
 use enum_map::EnumMap;
 use player::appearance::{
     Appearance, AppearanceFrame, AppearanceRules, Figure, FrameOutputs, FramePart, GrappleActivity,
@@ -458,7 +459,7 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
 
 #[test]
 fn every_hurt_colours_frame_passes() {
-    let (file, library) = read_file();
+    let AppearanceVectors { file, library } = read_file();
     assert!(
         !file.hurt_colours.is_empty(),
         "expected hurt colours frames in the file"
@@ -472,7 +473,7 @@ fn every_hurt_colours_frame_passes() {
 
 #[test]
 fn every_drawn_energy_frame_passes() {
-    let (file, library) = read_file();
+    let AppearanceVectors { file, library } = read_file();
     assert!(
         !file.drawn_energy.is_empty(),
         "expected frames of the energy her drawing keeps in the file"

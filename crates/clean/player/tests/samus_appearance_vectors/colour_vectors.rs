@@ -1,3 +1,4 @@
+use super::AppearanceVectors;
 use std::collections::BTreeMap;
 
 use player::appearance::{
@@ -401,7 +402,7 @@ fn run_history(vectors: &ColourVectors, history: &History, library: &Library) {
 
 #[test]
 fn every_ordinary_palette_history() {
-    let (file, library) = read_file();
+    let AppearanceVectors { file, library } = read_file();
     let vectors = &file.ordinary_dry_colours;
     for history in &vectors.history {
         assert_ne!(history.source, "", "{}: expected a source", history.id);
@@ -412,7 +413,7 @@ fn every_ordinary_palette_history() {
 
 #[test]
 fn every_refusal_boundary_leaves_everything() {
-    let (file, library) = read_file();
+    let AppearanceVectors { file, library } = read_file();
     let vectors = &file.ordinary_dry_colours;
     assert!(
         !vectors.boundary.is_empty(),
@@ -477,7 +478,7 @@ fn palettes_restore_only_whole_and_representable() {
         Palette::try_from(vec![Colour::BLACK; PALETTE_SLOTS + 1]).is_err(),
         "expected 257 colours refused"
     );
-    let (file, _) = read_file();
+    let AppearanceVectors { file, .. } = read_file();
     let vectors = &file.ordinary_dry_colours;
     let kept = start(vectors, vectors.history.first(), HurtCount::NONE);
     let text = toml::to_string(&kept).expect("expected the State and palettes to save");

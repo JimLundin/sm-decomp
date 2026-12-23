@@ -1,3 +1,4 @@
+use super::AppearanceVectors;
 use super::{CannonReadiness, Preservation};
 use player::appearance::{
     Appearance, AppearanceFrame, AppearanceRules, CannonDelay, FramePart, HurtCount,
@@ -317,7 +318,7 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
 
 #[test]
 fn every_cannon_history() {
-    let (file, library) = read_file();
+    let AppearanceVectors { file, library } = read_file();
     for history in &file.cannon_readiness {
         assert_ne!(history.source, "", "{}: expected a source", history.id);
         run_history(history, &file, &library);

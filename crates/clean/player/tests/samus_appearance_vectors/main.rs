@@ -720,7 +720,12 @@ impl Library {
     }
 }
 
-fn read_file() -> (VectorFile, Library) {
+struct AppearanceVectors {
+    file: VectorFile,
+    library: Library,
+}
+
+fn read_file() -> AppearanceVectors {
     let file: VectorFile = vector_file::load("samus-appearance").expect("the vector file reads");
     let clips = file
         .clips
@@ -736,7 +741,7 @@ fn read_file() -> (VectorFile, Library) {
         paces,
         pulse_colours: hurt_vectors::invented_pulse_colours(),
     };
-    (file, library)
+    AppearanceVectors { file, library }
 }
 
 const PARAMETERS: [&str; 5] = [
@@ -879,7 +884,7 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
 
 #[test]
 fn every_vector_passes() {
-    let (file, library) = read_file();
+    let AppearanceVectors { file, library } = read_file();
     let count = vector_file::check_cases(file.vector.iter().map(|vector| run(vector, &library)))
         .expect("every vector case passes");
     assert_eq!(count, file.vector.len());
@@ -887,7 +892,7 @@ fn every_vector_passes() {
 
 #[test]
 fn every_adjusted_vector_exercises_parameters() {
-    let (file, _) = read_file();
+    let AppearanceVectors { file, .. } = read_file();
     let fixed: Vec<String> = file
         .vector
         .iter()
@@ -908,7 +913,7 @@ fn every_adjusted_vector_exercises_parameters() {
 
 #[test]
 fn a_figure_with_no_clip_is_given_back() {
-    let (_, library) = read_file();
+    let AppearanceVectors { library, .. } = read_file();
     let given = VectorInputs {
         pose: upright(Action::Still),
         pose_after: Some(upright(Action::TakingOff)),
@@ -1017,7 +1022,7 @@ fn run_opportunity(vector: &OpportunityVector, library: &Library) {
 
 #[test]
 fn every_sound_opportunity_passes() {
-    let (file, library) = read_file();
+    let AppearanceVectors { file, library } = read_file();
     let count = vector_file::for_each_case(&file.opportunity, |vector| {
         assert!(
             vector.after.sounds.is_empty(),
@@ -1090,7 +1095,7 @@ fn run_work(work: &AppearanceWork, library: &Library) {
 
 #[test]
 fn her_state_at_initialization_is_the_files() {
-    let (file, _) = read_file();
+    let AppearanceVectors { file, .. } = read_file();
     let given = &file.initialization;
     let DustAtInitialization::None = given.dust;
     for energy in [
@@ -1124,7 +1129,7 @@ fn her_state_at_initialization_is_the_files() {
 
 #[test]
 fn every_combined_frame_passes() {
-    let (file, library) = read_file();
+    let AppearanceVectors { file, library } = read_file();
     let count = vector_file::for_each_case(&file.appearance_work, |work| run_work(work, &library))
         .expect("the vector suite contains cases");
     assert_eq!(count, file.appearance_work.len());
