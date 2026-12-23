@@ -311,9 +311,9 @@ struct CommandHeader {
 
 fn next_command(next: &mut impl FnMut() -> Option<u8>) -> Option<CommandHeader> {
     let header = next()?;
-    match header >> 5 {
-        7 if header == 0xff => None,
-        7 => {
+    match header {
+        0xff => None,
+        0xe0..=0xfe => {
             let low = next()?;
             let length = (usize::from(header & 3) << 8) | usize::from(low);
             Some(CommandHeader {
@@ -321,8 +321,8 @@ fn next_command(next: &mut impl FnMut() -> Option<u8>) -> Option<CommandHeader> 
                 output_bytes: length.strict_add(1),
             })
         }
-        opcode => Some(CommandHeader {
-            opcode,
+        _ => Some(CommandHeader {
+            opcode: header >> 5,
             output_bytes: usize::from(header & 0x1f).strict_add(1),
         }),
     }

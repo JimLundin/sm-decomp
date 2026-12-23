@@ -134,13 +134,16 @@ fn check_lua_capture(capture: Capture, streams: Option<Streams>) {
             ));
         }
     }
-    if streams.is_some() {
-        assert_eq!(record.ppu.inidisp, 11);
-        assert_eq!(record.ppu.bgmode, 3);
-        assert_eq!(record.ppu.setini, 0x40);
-        assert_eq!(record.ppu.dma[7][10], 0x9A);
-    } else {
-        assert_eq!(record.ppu, crate::PpuRegisters::default());
+    match streams {
+        Some(_) => {
+            assert_eq!(record.ppu.inidisp, 11);
+            assert_eq!(record.ppu.bgmode, 3);
+            assert_eq!(record.ppu.setini, 0x40);
+            assert_eq!(record.ppu.dma[7][10], 0x9A);
+        }
+        None => {
+            assert_eq!(record.ppu, crate::PpuRegisters::default());
+        }
     }
     if streams == Some(Streams::PpuAndApuLog) {
         assert_eq!(
