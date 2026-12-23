@@ -1965,8 +1965,8 @@ name = "played-file-choice-waits-for-finished-cut"
 rule = "save-files/ChoiceRecorded"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/cartridge.rs"
-before = "        } else if reports_at_its_end(self) {"
-after = "        } else if false {"
+before = '''        if reports_at_its_end(self) {'''
+after = '''        if false {'''
 case = "any-power-on/0-432"
 
 [[fault]]

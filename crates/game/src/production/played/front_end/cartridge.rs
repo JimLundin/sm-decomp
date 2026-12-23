@@ -275,19 +275,10 @@ impl State {
             content: frame.content,
         };
         let mut report = next.step_report((&mut next_clock, frame.end), &session, &answers)?;
-        let ran = if !cut.is_unfinished() {
-            after_screen(self, &next)
-        } else if reports_at_its_end(self) {
-            let mut ahead = self.clone();
-            let ending = FrameInput {
-                work: scenes::menu::FrameEnd::OneFinished(frame.in_flight),
-                ..frame.end
-            };
-            let mut ahead_clock = *clock;
-            let _ = ahead.step_report((&mut ahead_clock, ending), &session, &answers)?;
-            after_screen(self, &ahead)
+        let ran = if cut.is_unfinished() {
+            self.work_after_unfinished(*clock, frame, &answers)?
         } else {
-            None
+            after_screen(self, &next)
         };
         if let Some(work) = ran {
             let receipt = save.frame_end_report(format, work, cut)?;
@@ -298,5 +289,29 @@ impl State {
         *clock = next_clock;
         *cartridge = save;
         Ok(report)
+    }
+
+    fn work_after_unfinished(
+        &self,
+        clock: Option<FrameClock>,
+        frame: &CartridgeFrame<'_>,
+        answers: &LiveAnswers<'_>,
+    ) -> Result<Option<FrameOfWork>, Fault> {
+        if reports_at_its_end(self) {
+            let mut ahead = self.clone();
+            let ending = FrameInput {
+                work: scenes::menu::FrameEnd::OneFinished(frame.in_flight),
+                ..frame.end
+            };
+            let mut ahead_clock = clock;
+            let session = Session {
+                rules: frame.rules,
+                content: frame.content,
+            };
+            let _ = ahead.step_report((&mut ahead_clock, ending), &session, answers)?;
+            Ok(after_screen(self, &ahead))
+        } else {
+            Ok(None)
+        }
     }
 }
