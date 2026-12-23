@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    AxisFlip, Block, BlockKind, BombableBts, Bts, DoorMark, DoorPlace, Offset, PlmChoice,
+    RoomMarkFlag, ScrollArea, Slope, Tile, TileNumber, cell,
+};
 
 #[test]
 fn every_block_word_and_bts_goes_back_out_exact() {

@@ -1,4 +1,4 @@
-use super::*;
+use super::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry, sprite};
 use types::Flip;
 
 #[test]

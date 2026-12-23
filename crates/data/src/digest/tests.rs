@@ -1,4 +1,4 @@
-use super::*;
+use super::{Digest, Hasher};
 
 #[test]
 fn the_digest_is_the_one_the_fingerprints_were_taken_with() {

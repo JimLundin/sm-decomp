@@ -1,4 +1,4 @@
-use super::*;
+use super::{COLUMNS, Quarter, Shape, Slopes, Square, Surface};
 
 #[test]
 fn authored_catalog_can_place_a_step_after_32_surfaces() {

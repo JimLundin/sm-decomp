@@ -1,4 +1,4 @@
-use super::*;
+use super::{Area, BlockKind, Inside, Mark, OtherMetAs, Reactions, Tables, past_table};
 
 #[test]
 fn a_cell_past_its_tables_is_refused_by_its_kind() {

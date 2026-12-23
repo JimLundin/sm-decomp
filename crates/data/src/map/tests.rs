@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    Area, AreaMap, AreaMapFault, AreaMaps, MAP_BIT_BYTES, MAP_PICTURE_COLUMNS, MAP_ROWS,
+    MAPPED_AREAS, MapCells, PAGE_BYTES, PAGE_COLUMNS, ROW_BYTES,
+};
 
 #[test]
 fn a_cell_set_round_trips_the_bitmap() {

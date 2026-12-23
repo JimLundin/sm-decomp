@@ -72,11 +72,12 @@ impl AreaMap {
     pub fn picture(&self, x: usize, y: usize) -> Option<types::Look> {
         let columns = usize::from(MAP_PICTURE_COLUMNS);
         if x >= columns || y >= usize::from(MAP_ROWS) {
-            return None;
+            None
+        } else {
+            self.pictures
+                .get(y.wrapping_mul(columns).wrapping_add(x))
+                .copied()
         }
-        self.pictures
-            .get(y.wrapping_mul(columns).wrapping_add(x))
-            .copied()
     }
 }
 
