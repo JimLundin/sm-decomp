@@ -465,28 +465,36 @@ fn shaft_support_follows_stage_overlay_and_mounted_vents() {
     }
 }
 
+struct RefusedRoster {
+    proposed: Vec<StationActor>,
+    refusal: RosterRefused,
+}
+
 #[test]
 fn an_unadmitted_roster_is_refused_by_name() {
     let cases = [
-        (
-            vec![ordinary_door(), head(&HeadActor::Ridley(ridley()))],
-            RosterRefused::LateHead,
-        ),
-        (
-            vec![head(&HeadActor::Ridley(ridley())), head(&overlay())],
-            RosterRefused::SecondHead,
-        ),
-        (roster(None, STATION_SLOTS + 1), RosterRefused::OverCapacity),
-        (
-            vec![StationActor::Room(RoomActor::MountedVent(MOUNTED))],
-            RosterRefused::MountedVentWithoutOverlay,
-        ),
-        (
-            roster(Some(head(&HeadActor::Ridley(ridley()))), STATION_SLOTS),
-            RosterRefused::OverCapacity,
-        ),
+        RefusedRoster {
+            proposed: vec![ordinary_door(), head(&HeadActor::Ridley(ridley()))],
+            refusal: RosterRefused::LateHead,
+        },
+        RefusedRoster {
+            proposed: vec![head(&HeadActor::Ridley(ridley())), head(&overlay())],
+            refusal: RosterRefused::SecondHead,
+        },
+        RefusedRoster {
+            proposed: roster(None, STATION_SLOTS + 1),
+            refusal: RosterRefused::OverCapacity,
+        },
+        RefusedRoster {
+            proposed: vec![StationActor::Room(RoomActor::MountedVent(MOUNTED))],
+            refusal: RosterRefused::MountedVentWithoutOverlay,
+        },
+        RefusedRoster {
+            proposed: roster(Some(head(&HeadActor::Ridley(ridley()))), STATION_SLOTS),
+            refusal: RosterRefused::OverCapacity,
+        },
     ];
-    for (proposed, refusal) in cases {
+    for RefusedRoster { proposed, refusal } in cases {
         assert_eq!(StationActors::new(proposed), Err(refusal));
     }
 }
@@ -1032,6 +1040,40 @@ fn shaking_vent(vent: MountedVent, shake: u16) -> StationActor {
     }))
 }
 
+struct VentClockExpectation {
+    clock_frame: u8,
+    count: u16,
+    without_refresh: u16,
+    with_refresh: u16,
+}
+
+const VENT_CLOCKS: [VentClockExpectation; 4] = [
+    VentClockExpectation {
+        clock_frame: 2,
+        count: 0,
+        without_refresh: 1,
+        with_refresh: 1,
+    },
+    VentClockExpectation {
+        clock_frame: 4,
+        count: 1,
+        without_refresh: 1,
+        with_refresh: 2,
+    },
+    VentClockExpectation {
+        clock_frame: 5,
+        count: 1,
+        without_refresh: 0,
+        with_refresh: 2,
+    },
+    VentClockExpectation {
+        clock_frame: 6,
+        count: 1,
+        without_refresh: 1,
+        with_refresh: 2,
+    },
+];
+
 #[test]
 fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
     let content = vent_fixture::vent_content();
@@ -1099,16 +1141,7 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
         assert!(ActorPictures::resolve(&mut frame.actors, overlay, &invalid, drawing).is_none());
         assert_eq!(frame.actors, actors);
     }
-    for (refresh, expected_clocks) in [
-        (
-            ActorShake::Unasked,
-            [(2, 0, 1), (4, 1, 1), (5, 1, 0), (6, 1, 1)],
-        ),
-        (
-            ActorShake::Asked,
-            [(2, 0, 1), (4, 1, 2), (5, 1, 2), (6, 1, 2)],
-        ),
-    ] {
+    for refresh in [ActorShake::Unasked, ActorShake::Asked] {
         let mut placed_actors = actors.clone();
         let pictures = ActorPictures::resolve(
             &mut placed_actors,
@@ -1121,7 +1154,17 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
             panic!("one visible mounted vent");
         };
         assert_eq!((*at, picture.place.x), (slot(4), 201));
-        for (clock_frame, count, shake) in expected_clocks {
+        for VentClockExpectation {
+            clock_frame,
+            count,
+            without_refresh,
+            with_refresh,
+        } in VENT_CLOCKS
+        {
+            let shake = match refresh {
+                ActorShake::Unasked => without_refresh,
+                ActorShake::Asked => with_refresh,
+            };
             let clock = placed_actors
                 .mounted_vent_mut(slot(clock_frame))
                 .unwrap()
