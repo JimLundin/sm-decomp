@@ -293,12 +293,19 @@ fn verify_checkpoints(
 ) -> Result<(), Outcome> {
     let mut joined = JoinedCheckpoints::new();
     for (index, saved) in checkpoints.iter().enumerate() {
-        let suffix = CheckpointSuffix {
-            index,
-            checkpoints,
-            stop,
+        let write = match joined.remove(&index) {
+            Some(write) => write,
+            None => continue_checkpoint(
+                proof,
+                &mut joined,
+                CheckpointSuffix {
+                    index,
+                    checkpoints,
+                    stop,
+                },
+                saved,
+            )?,
         };
-        let write = checkpoint_write(proof, &mut joined, suffix, saved)?;
         credit_restoration(result, write)?;
     }
     Ok(())
@@ -309,18 +316,6 @@ struct CheckpointSuffix<'a> {
     index: usize,
     checkpoints: &'a [CutCheckpoint],
     stop: Option<&'a UnsupportedBoundary>,
-}
-
-fn checkpoint_write(
-    proof: &mut CheckpointProof<'_, '_>,
-    joined: &mut JoinedCheckpoints,
-    suffix: CheckpointSuffix<'_>,
-    saved: &CutCheckpoint,
-) -> Result<SaveWrite, Outcome> {
-    if let Some(write) = joined.remove(&suffix.index) {
-        return Ok(write);
-    }
-    continue_checkpoint(proof, joined, suffix, saved)
 }
 
 struct Restored {
@@ -384,17 +379,13 @@ fn compared_restoration(
     cut: u64,
     boundary_failure: Option<&Outcome>,
 ) -> Result<(), Outcome> {
-    let resumed = proof
+    let _ = proof
         .reader
-        .execute(&mut restored.production, &mut restored.actual, cut);
-    match boundary_failure {
-        Some(failed) => {
-            let _ = resumed.map_err(|_| failed.clone())?;
-        }
-        None => {
-            let _ = resumed?;
-        }
-    }
+        .execute(&mut restored.production, &mut restored.actual, cut)
+        .map_err(|failure| match boundary_failure {
+            Some(boundary) => boundary.clone(),
+            None => failure,
+        })?;
     Ok(())
 }
 
