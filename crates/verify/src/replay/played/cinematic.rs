@@ -18,7 +18,7 @@ const EXTRA_AFFINE_BACKGROUND: u8 = 0x40;
 const WIDE_BG1: u8 = 0x10;
 const FLIPS: u8 = 0b11;
 const SCREEN_OVERFLOW: u8 = 0x80;
-const FILL_FROM_TILE_ZERO: u8 = 0x40;
+const TILE_ZERO_FILL: u8 = 0x40;
 
 use crate::replay::sprites::{SpritePicture, oam_bytes};
 
@@ -153,10 +153,12 @@ fn background(registers: &Registers) -> [Observation; 3] {
 fn affine(registers: &Registers) -> Result<[Observation; 2], super::Outcome> {
     let plane = registers.mode7;
     let select = plane.select.0;
-    let mut effective = select & (FLIPS | SCREEN_OVERFLOW);
-    if select & SCREEN_OVERFLOW != 0 {
-        effective |= select & FILL_FROM_TILE_ZERO;
-    }
+    let mask = if select & SCREEN_OVERFLOW == 0 {
+        FLIPS
+    } else {
+        FLIPS | SCREEN_OVERFLOW | TILE_ZERO_FILL
+    };
+    let effective = select & mask;
     let transform = PublishedTransform::from_plane(plane, PlaneEdge::read(plane));
     Ok([
         Observation::unframed("cinematic.plane.transform", &transform)?,

@@ -25,15 +25,15 @@ pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(),
     }
     let palette = video.memory.cgram.map(|CgramWord(rgb)| rgb);
     let oam = oam_bytes(&video.memory.oam);
-    let fields = |view: &Registers| {
-        let DisplaySettings(settings) = view.settings;
-        if settings & INTERLACED_OBJECTS == 0 {
-            [SpriteRows::All, SpriteRows::All]
+    let recorded_scan = SpriteScan::read(native.settings);
+    let produced_scan = SpriteScan::read(shown.settings);
+    let passes =
+        if recorded_scan == SpriteScan::Progressive && produced_scan == SpriteScan::Progressive {
+            1
         } else {
-            [SpriteRows::Even, SpriteRows::Odd]
-        }
-    };
-    for (original, produced) in fields(&native).into_iter().zip(fields(shown)) {
+            2
+        };
+    for parity in [SpriteRows::Even, SpriteRows::Odd].into_iter().take(passes) {
         let expected = picture(
             &native,
             &record.oam,
@@ -41,7 +41,7 @@ pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(),
                 vram: &record.vram,
                 palette: &record.cgram,
             },
-            original,
+            recorded_scan.rows(parity),
         )?;
         let actual = picture(
             shown,
@@ -50,7 +50,7 @@ pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(),
                 vram: video.memory.vram.as_slice(),
                 palette: &palette,
             },
-            produced,
+            produced_scan.rows(parity),
         )?;
         if expected != actual {
             return Err(Outcome::Difference {
@@ -58,11 +58,31 @@ pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(),
                 field: "cinematic.visibility".into(),
             });
         }
-        if matches!((original, produced), (SpriteRows::All, SpriteRows::All)) {
-            break;
-        }
     }
     Ok(())
+}
+
+#[derive(PartialEq, Eq)]
+enum SpriteScan {
+    Progressive,
+    Interlaced,
+}
+
+impl SpriteScan {
+    const fn read(DisplaySettings(settings): DisplaySettings) -> Self {
+        if settings & INTERLACED_OBJECTS == 0 {
+            Self::Progressive
+        } else {
+            Self::Interlaced
+        }
+    }
+
+    const fn rows(&self, parity: SpriteRows) -> SpriteRows {
+        match self {
+            Self::Progressive => SpriteRows::All,
+            Self::Interlaced => parity,
+        }
+    }
 }
 
 fn plain(view: &Registers) -> bool {
