@@ -705,31 +705,120 @@ fn recorded_shape(
     )
 }
 
+#[derive(Clone, Copy)]
+enum StationProgress {
+    InShaft,
+    AtStation,
+    Dispatched,
+}
+
+impl StationProgress {
+    fn read(last: &[u8], now: &[u8]) -> Result<Self, Outcome> {
+        if word(now, 0x1f51)? == 0 {
+            Ok(Self::InShaft)
+        } else if word(last, 0x1f51)? != 0
+            && word(now, 0x5b6)? == word(last, 0x5b6)?.wrapping_add(1)
+        {
+            Ok(Self::Dispatched)
+        } else {
+            Ok(Self::AtStation)
+        }
+    }
+
+    const fn scene(self) -> SceneStage {
+        match self {
+            Self::InShaft => SceneStage::Saving,
+            Self::AtStation => SceneStage::Explosion,
+            Self::Dispatched => SceneStage::Dispatched,
+        }
+    }
+}
+
+struct FlowChange {
+    previous: u16,
+    current: u16,
+}
+
+impl FlowChange {
+    fn shaft_requests(self) -> Vec<ObservedRequest> {
+        if self.current == 34 && self.previous == 33 {
+            Vec::from([
+                ObservedRequest::DisableShaftInterrupts,
+                ObservedRequest::PrepareSpriteOnly,
+                ObservedRequest::CaptureEscapeSave,
+            ])
+        } else if self.previous == 8 && self.current == 32 {
+            Vec::from([
+                ObservedRequest::OrdinaryRoomPass,
+                ObservedRequest::StandAndLock,
+            ])
+        } else if matches!(self.previous, 32 | 33) {
+            Vec::from([ObservedRequest::LockedRoomPass])
+        } else {
+            Vec::new()
+        }
+    }
+}
+
+fn recorded_requests(
+    station: StationProgress,
+    prior: &FrameRecord,
+    current: &FrameRecord,
+    flow: FlowChange,
+) -> Result<RequestReading, Outcome> {
+    let last = &prior.wram;
+    let now = &current.wram;
+    match station {
+        StationProgress::Dispatched => dispatch_request(last),
+        StationProgress::AtStation => Ok(RequestReading {
+            requests: explosion_requests(last, now, current.index)?,
+            dispatch: None,
+        }),
+        StationProgress::InShaft => Ok(RequestReading {
+            requests: flow.shaft_requests(),
+            dispatch: None,
+        }),
+    }
+}
+
+fn dispatch_request(last: &[u8]) -> Result<RequestReading, Outcome> {
+    let subtitles = if word(last, 0x9e2)? == 0 {
+        SubtitleChoice::EnglishOnly
+    } else {
+        SubtitleChoice::WithJapanese
+    };
+    Ok(RequestReading {
+        requests: Vec::from([ObservedRequest::DispatchExplosion]),
+        dispatch: Some(Dispatch {
+            finished_frames: word(last, 0x5b6)?,
+            energy: word(last, 0x9c2)?,
+            capacity: word(last, 0x9c4)?,
+            subtitles,
+        }),
+    })
+}
+
 pub(crate) fn expected(
     prior: &FrameRecord,
     current: &FrameRecord,
     entry: super::Entry,
 ) -> Result<ExpectedCut, Outcome> {
-    use ObservedRequest as Observed;
-
     let last = &prior.wram;
     let now = &current.wram;
     let previous_flow = word(last, 0x998)?;
     let flow = word(now, 0x998)?;
-    let station = word(now, 0x1f51)? != 0;
-    let dispatched = station
-        && word(last, 0x1f51)? != 0
-        && word(now, 0x5b6)? == word(last, 0x5b6)?.wrapping_add(1);
-    let boundary = if dispatched { prior } else { current };
+    let station = StationProgress::read(last, now)?;
+    let boundary = match station {
+        StationProgress::Dispatched => prior,
+        StationProgress::InShaft | StationProgress::AtStation => current,
+    };
     let ram = &boundary.wram;
-    let phase = match (flow, station, dispatched) {
-        (8, _, _) => SceneStage::Shaft,
-        (32, _, _) => SceneStage::Hold,
-        (33, _, _) if super::byte(now, 0x51)? & 128 == 0 => SceneStage::Fade,
-        (33, _, _) => SceneStage::AwaitBlank,
-        (34, false, _) => SceneStage::Saving,
-        (34, true, false) => SceneStage::Explosion,
-        (34, true, true) => SceneStage::Dispatched,
+    let phase = match flow {
+        8 => SceneStage::Shaft,
+        32 => SceneStage::Hold,
+        33 if super::byte(now, 0x51)? & 128 == 0 => SceneStage::Fade,
+        33 => SceneStage::AwaitBlank,
+        34 => station.scene(),
         _ => return Err(data_failure(Some(current.index), "escape phase")),
     };
     let shape = recorded_shape(boundary, phase, PassStage::recorded(current.cut))?;
@@ -744,42 +833,15 @@ pub(crate) fn expected(
     ]);
     let live = SpritePicture::read(&boundary.oam, boundary.ppu.obsel)?;
     let drawing = live.drawing(0..TIMER_END, &boundary.vram)?;
-    let reading = if dispatched {
-        let subtitles = if word(last, 0x9e2)? == 0 {
-            SubtitleChoice::EnglishOnly
-        } else {
-            SubtitleChoice::WithJapanese
-        };
-        RequestReading {
-            requests: Vec::from([Observed::DispatchExplosion]),
-            dispatch: Some(Dispatch {
-                finished_frames: word(last, 0x5b6)?,
-                energy: word(last, 0x9c2)?,
-                capacity: word(last, 0x9c4)?,
-                subtitles,
-            }),
-        }
-    } else {
-        let requests = if station {
-            explosion_requests(last, now, current.index)?
-        } else if flow == 34 && previous_flow == 33 {
-            Vec::from([
-                Observed::DisableShaftInterrupts,
-                Observed::PrepareSpriteOnly,
-                Observed::CaptureEscapeSave,
-            ])
-        } else if previous_flow == 8 && flow == 32 {
-            Vec::from([Observed::OrdinaryRoomPass, Observed::StandAndLock])
-        } else if matches!(previous_flow, 32 | 33) {
-            Vec::from([Observed::LockedRoomPass])
-        } else {
-            Vec::new()
-        };
-        RequestReading {
-            requests,
-            dispatch: None,
-        }
-    };
+    let reading = recorded_requests(
+        station,
+        prior,
+        current,
+        FlowChange {
+            previous: previous_flow,
+            current: flow,
+        },
+    )?;
     let mut fields = Vec::from([
         field("scene", shape),
         field("room", room),
@@ -798,7 +860,10 @@ pub(crate) fn expected(
         ),
     ]);
     if entry == super::Entry::Suspended {
-        let preceding_work = if dispatched { None } else { Some(prior) };
+        let preceding_work = match station {
+            StationProgress::Dispatched => None,
+            StationProgress::InShaft | StationProgress::AtStation => Some(prior),
+        };
         fields.extend(expected_picture(preceding_work, boundary, &live)?);
     }
     Ok(ExpectedCut {
