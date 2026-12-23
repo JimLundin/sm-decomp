@@ -404,47 +404,44 @@ impl ExpectedReader {
         match self {
             Self::RecordedCuts(expected) => expected.at(cut).cloned(),
             Self::MovementTouchdown(expected) => expected.read(cut),
-            Self::SenderOffer(fields) => Ok(ExpectedCut {
-                fields: fields.clone(),
-                semantics: fields.clone(),
-                semantic_count: fields.len(),
-                output_count: 0,
-                replies: 0,
-            }),
-            Self::NativeSearch(expected) => {
-                let fields = expected.read(cut)?;
-                Ok(ExpectedCut {
-                    semantics: fields.clone(),
-                    semantic_count: fields.len(),
-                    output_count: 0,
-                    replies: 0,
-                    fields,
-                })
-            }
+            Self::SenderOffer(fields) => Ok(semantic_only(fields.clone())),
+            Self::NativeSearch(expected) => expected.read(cut).map(semantic_only),
             Self::Recorded(reader) => reader.read(cut),
-            Self::Audio(tape) => {
-                let capture = tape
-                    .cuts
-                    .iter()
-                    .find(|(number, _)| *number == cut)
-                    .map(|(_, expected)| expected)
-                    .ok_or_else(|| data_failure(Some(cut), "missing native expected cut"))?;
-                Ok(ExpectedCut {
-                    fields: capture.fields.clone(),
-                    semantics: capture
-                        .fields
-                        .iter()
-                        .take(capture.semantic_count)
-                        .cloned()
-                        .collect(),
-                    semantic_count: capture.semantic_count,
-                    output_count: capture.replies.saturating_add(3),
-                    replies: capture.replies,
-                })
-            }
+            Self::Audio(tape) => read_audio_cut(tape, cut),
             Self::Movement(expected) => expected.read(cut),
         }
     }
+}
+
+fn semantic_only(fields: Vec<Observation>) -> ExpectedCut {
+    ExpectedCut {
+        semantic_count: fields.len(),
+        semantics: fields.clone(),
+        fields,
+        output_count: 0,
+        replies: 0,
+    }
+}
+
+fn read_audio_cut(tape: &audio::ExpectedTape, cut: u64) -> Result<ExpectedCut, Outcome> {
+    let capture = tape
+        .cuts
+        .iter()
+        .find(|(number, _)| *number == cut)
+        .map(|(_, expected)| expected)
+        .ok_or_else(|| data_failure(Some(cut), "missing native expected cut"))?;
+    Ok(ExpectedCut {
+        fields: capture.fields.clone(),
+        semantics: capture
+            .fields
+            .iter()
+            .take(capture.semantic_count)
+            .cloned()
+            .collect(),
+        semantic_count: capture.semantic_count,
+        output_count: capture.replies.saturating_add(3),
+        replies: capture.replies,
+    })
 }
 
 #[test]
