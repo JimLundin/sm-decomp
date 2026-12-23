@@ -66,18 +66,6 @@ pub struct FrameOfPlay<'a> {
 impl FrameOfPlay<'_> {
     #[must_use]
     pub fn door_gone_through(&self) -> Option<Door> {
-        let (doorway, dark_there) = self.last_doorway_reached()?;
-        Some(Door {
-            doorway,
-            items_dark: if self.here_dark.is_dark() || dark_there.is_dark() {
-                ItemVisibility::Dark
-            } else {
-                ItemVisibility::Visible
-            },
-        })
-    }
-
-    fn last_doorway_reached(&self) -> Option<(DoorwayId, ItemVisibility)> {
         self.reached
             .iter()
             .rev()
@@ -85,7 +73,14 @@ impl FrameOfPlay<'_> {
                 Leads::Doorway {
                     doorway,
                     items_dark,
-                } => Some((doorway, items_dark)),
+                } => Some(Door {
+                    doorway,
+                    items_dark: if self.here_dark.is_dark() || items_dark.is_dark() {
+                        ItemVisibility::Dark
+                    } else {
+                        ItemVisibility::Visible
+                    },
+                }),
                 Leads::Nowhere => None,
             })
     }

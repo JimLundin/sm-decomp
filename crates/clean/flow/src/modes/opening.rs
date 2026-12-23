@@ -211,7 +211,10 @@ impl<E> CutRun<'_, E> {
             return Ok(());
         }
         let request = self.scene_work(cut, frame, intro);
-        let result = self.advance_scene(request.as_ref())?;
+        let result = match request.as_ref() {
+            Some(pending) => self.advance_scene(pending)?,
+            None => WorkResult::Open,
+        };
         if matches!(cut.frames, FrameEnd::TwoFinished(_))
             && matches!(&result, WorkResult::WayOut(_) | WorkResult::Dispatch(_))
         {
@@ -278,11 +281,8 @@ impl<E> CutRun<'_, E> {
 
     fn advance_scene(
         &mut self,
-        request: Option<&OpeningSceneWork>,
+        pending: &OpeningSceneWork,
     ) -> Result<WorkResult, OpeningCutFailure<E>> {
-        let Some(pending) = request else {
-            return Ok(WorkResult::Open);
-        };
         let report = self.ask(pending)?;
         match (pending, report) {
             (OpeningSceneWork::Title(frame), OpeningWorkReport::Title(title_report)) => {
@@ -304,13 +304,7 @@ impl<E> CutRun<'_, E> {
                 Ok(load_work(ended))
             }
             (OpeningSceneWork::Intro { .. }, OpeningWorkReport::Intro(intro_report)) => {
-                let end = intro_report.checked_end()?;
-                self.deliver(intro_report.sample, intro_report.offers)?;
-                match intro_report.completed {
-                    IntroCompletion::Completed => Ok(complete_work(end)),
-                    IntroCompletion::Pending if end.is_none() => Ok(WorkResult::Open),
-                    IntroCompletion::Pending => Err(OpeningCutRefusal::WrongReport.into()),
-                }
+                self.receive_intro(intro_report)
             }
             (
                 OpeningSceneWork::Flight(_),
@@ -319,16 +313,35 @@ impl<E> CutRun<'_, E> {
                     sample,
                     offers,
                 },
-            ) => {
-                self.deliver(sample, offers)?;
-                let end = match completion {
-                    Completion::Flying => None,
-                    Completion::Arrived => Some(ModeEnd::CeresFlightFinished),
-                };
-                Ok(complete_work(end))
-            }
+            ) => self.receive_flight(completion, sample, offers),
             _ => Err(OpeningCutRefusal::WrongReport.into()),
         }
+    }
+
+    fn receive_intro(
+        &mut self,
+        report: IntroOpeningReport,
+    ) -> Result<WorkResult, OpeningCutFailure<E>> {
+        let end = report.checked_end()?;
+        self.deliver(report.sample, report.offers)?;
+        match (report.completed, end) {
+            (IntroCompletion::Completed, _) => Ok(complete_work(end)),
+            (IntroCompletion::Pending, None) => Ok(WorkResult::Open),
+            (IntroCompletion::Pending, Some(_)) => Err(OpeningCutRefusal::WrongReport.into()),
+        }
+    }
+
+    fn receive_flight(
+        &mut self,
+        completion: Completion,
+        sample: Option<MusicReply>,
+        offers: Vec<MusicRequest>,
+    ) -> Result<WorkResult, OpeningCutFailure<E>> {
+        self.deliver(sample, offers)?;
+        Ok(match completion {
+            Completion::Flying => WorkResult::Ended,
+            Completion::Arrived => WorkResult::WayOut(Some(ModeEnd::CeresFlightFinished)),
+        })
     }
 
     fn continue_finished_work(

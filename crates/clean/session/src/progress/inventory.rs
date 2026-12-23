@@ -55,11 +55,14 @@ impl Inventory {
             Pickup::Item(item) => {
                 self.items.insert(item);
                 self.items_switched_on.insert(item);
+                None
             }
-            Pickup::Beam(beam) => self.take_beam(beam, &switches_off[beam]),
-            Pickup::Tank { supply, amount } => return self.take_tank(supply, amount),
+            Pickup::Beam(beam) => {
+                self.take_beam(beam, &switches_off[beam]);
+                None
+            }
+            Pickup::Tank { supply, amount } => self.take_tank(supply, amount),
         }
-        None
     }
 
     fn take_beam(&mut self, beam: Beam, switched_off: &[Beam]) {
@@ -75,16 +78,19 @@ impl Inventory {
         match supply {
             Supply::Energy => {
                 supplies.energy_capacity = grow_capacity(supplies.energy_capacity, amount);
-                return Some(supplies.energy_capacity);
+                Some(supplies.energy_capacity)
             }
-            Supply::Reserve => take_reserve_tank(&mut supplies.reserve, amount),
+            Supply::Reserve => {
+                take_reserve_tank(&mut supplies.reserve, amount);
+                None
+            }
             Supply::Ammo(ammo) => {
                 let stock = &mut supplies.ammunition[ammo];
                 stock.capacity = stock.capacity.wrapping_add(amount);
                 stock.count = stock.count.wrapping_add(amount);
+                None
             }
         }
-        None
     }
 }
 
