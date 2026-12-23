@@ -117,6 +117,15 @@ enum Operation {
 }
 
 impl Operation {
+    fn check_before(self, actual: &OwnerInputs, expected: &mut OwnerInputs, id: &str) {
+        let operation = self;
+        assert_eq!(
+            actual, expected,
+            "{id}: {operation:?} read the local inputs"
+        );
+        self.apply(expected);
+    }
+
     fn apply(self, inputs: &mut OwnerInputs) {
         match self {
             Self::Actors => {
@@ -199,11 +208,11 @@ impl Received {
         }
     }
 
-    fn operation(&self) -> Option<(Operation, &OwnerInputs)> {
+    fn check_owner_inputs(&self, expected: &mut OwnerInputs, id: &str) {
         match self {
-            Self::Population { inputs, .. } => Some((Operation::Actors, inputs)),
-            Self::Export { inputs, .. } => Some((Operation::Export, inputs)),
-            Self::Staged(_) | Self::Player(_) => None,
+            Self::Population { inputs, .. } => Operation::Actors.check_before(inputs, expected, id),
+            Self::Export { inputs, .. } => Operation::Export.check_before(inputs, expected, id),
+            Self::Staged(_) | Self::Player(_) => {}
         }
     }
 
@@ -433,12 +442,8 @@ fn offers(log: &[Received]) -> Vec<PopulationOffer> {
 fn assert_transcript(id: &str, log: &[Received], trace: &[String]) {
     assert_eq!(traced(log), trace, "{id}: trace");
     let mut expected = carried();
-    for (operation, inputs) in log.iter().filter_map(Received::operation) {
-        assert_eq!(
-            inputs, &expected,
-            "{id}: {operation:?} read the local inputs"
-        );
-        operation.apply(&mut expected);
+    for entry in log {
+        entry.check_owner_inputs(&mut expected, id);
     }
     let offered: Vec<PopulationOpportunity> =
         offers(log).iter().map(|offer| offer.opportunity).collect();
