@@ -141,15 +141,26 @@ fn program_o() -> Program<Letters> {
     Program(Vec::from([show('A', 3), own(), repeat(0, 2), show('B', 2)]))
 }
 
-fn case(
+struct ExpectedRun<const N: usize> {
+    after: Option<Cursor>,
+    handed: [Handed; N],
+    owner_calls: u32,
+}
+
+fn case<const N: usize>(
     program: &Program<Letters>,
     cursor: Cursor,
     mut owner: Answering,
-    (after, expected, carried_out): (Option<Cursor>, &[Handed], u32),
+    ExpectedRun {
+        after,
+        handed: expected_events,
+        owner_calls: carried_out,
+    }: ExpectedRun<N>,
 ) {
     let ran = run(cursor, program, &mut owner);
     assert_eq!(ran.after, after, "the cursor after");
     let given: Vec<Handed> = ran.handed.iter().map(handed).collect();
+    let expected = expected_events.as_slice();
     assert_eq!(given, expected, "what was handed out");
     assert_eq!(owner.carried_out, carried_out, "times own was carried out");
 }
@@ -160,7 +171,11 @@ fn pr_go_on() {
         &Program(Vec::from([show('A', 2), goto(0)])),
         on(0, 1, Some(1)),
         any(),
-        (Some(on(0, 2, Some(1))), &[Handed::Show('A', 0)], 0),
+        ExpectedRun {
+            after: Some(on(0, 2, Some(1))),
+            handed: [Handed::Show('A', 0)],
+            owner_calls: 0,
+        },
     );
 }
 
@@ -170,7 +185,11 @@ fn pr_go_on_past_end() {
         &Program(Vec::from([show('A', 1), goto(5)])),
         on(0, 1, None),
         any(),
-        (None, &[], 0),
+        ExpectedRun {
+            after: None,
+            handed: [],
+            owner_calls: 0,
+        },
     );
 }
 
@@ -180,7 +199,11 @@ fn pr_past_last() {
         &Program(Vec::from([show('A', 1)])),
         on(0, 1, None),
         any(),
-        (None, &[], 0),
+        ExpectedRun {
+            after: None,
+            handed: [],
+            owner_calls: 0,
+        },
     );
 }
 
@@ -190,7 +213,11 @@ fn pr_never_holds() {
         &Program(Vec::from([show('A', 1), goto(2), goto(1)])),
         on(0, 1, None),
         any(),
-        (None, &[], 0),
+        ExpectedRun {
+            after: None,
+            handed: [],
+            owner_calls: 0,
+        },
     );
 }
 
@@ -200,11 +227,11 @@ fn pr_repeat_starts() {
         &program_r(),
         on(0, 1, None),
         any(),
-        (
-            Some(on(0, 1, Some(2))),
-            &[Handed::Signal('s'), Handed::Show('A', 0)],
-            0,
-        ),
+        ExpectedRun {
+            after: Some(on(0, 1, Some(2))),
+            handed: [Handed::Signal('s'), Handed::Show('A', 0)],
+            owner_calls: 0,
+        },
     );
 }
 
@@ -214,11 +241,11 @@ fn pr_repeat_again() {
         &program_r(),
         on(0, 1, Some(2)),
         any(),
-        (
-            Some(on(0, 1, Some(1))),
-            &[Handed::Signal('s'), Handed::Show('A', 0)],
-            0,
-        ),
+        ExpectedRun {
+            after: Some(on(0, 1, Some(1))),
+            handed: [Handed::Signal('s'), Handed::Show('A', 0)],
+            owner_calls: 0,
+        },
     );
 }
 
@@ -228,11 +255,11 @@ fn pr_repeat_last() {
         &program_r(),
         on(0, 1, Some(1)),
         any(),
-        (
-            Some(on(3, 4, None)),
-            &[Handed::Signal('s'), Handed::Show('B', 3)],
-            0,
-        ),
+        ExpectedRun {
+            after: Some(on(3, 4, None)),
+            handed: [Handed::Signal('s'), Handed::Show('B', 3)],
+            owner_calls: 0,
+        },
     );
 }
 
@@ -242,7 +269,11 @@ fn pr_repeat_once() {
         &Program(Vec::from([show('A', 1), repeat(0, 1), show('B', 4)])),
         on(0, 1, None),
         any(),
-        (Some(on(2, 4, None)), &[Handed::Show('B', 2)], 0),
+        ExpectedRun {
+            after: Some(on(2, 4, None)),
+            handed: [Handed::Show('B', 2)],
+            owner_calls: 0,
+        },
     );
 }
 
@@ -252,7 +283,11 @@ fn pr_repeat_no_hold() {
         &Program(Vec::from([show('A', 1), repeat(1, 65_535), show('B', 2)])),
         on(0, 1, None),
         any(),
-        (Some(on(2, 2, None)), &[Handed::Show('B', 2)], 0),
+        ExpectedRun {
+            after: Some(on(2, 2, None)),
+            handed: [Handed::Show('B', 2)],
+            owner_calls: 0,
+        },
     );
 }
 
@@ -262,11 +297,11 @@ fn pr_spawn() {
         &Program(Vec::from([show('A', 1), spawn(), show('B', 2)])),
         on(0, 1, None),
         any(),
-        (
-            Some(on(2, 2, None)),
-            &[Handed::Spawn('x'), Handed::Show('B', 2)],
-            0,
-        ),
+        ExpectedRun {
+            after: Some(on(2, 2, None)),
+            handed: [Handed::Spawn('x'), Handed::Show('B', 2)],
+            owner_calls: 0,
+        },
     );
 }
 
@@ -276,7 +311,11 @@ fn pr_own_next() {
         &program_o(),
         on(0, 1, Some(1)),
         answering(Flow::Next),
-        (Some(on(3, 2, None)), &[Handed::Show('B', 3)], 1),
+        ExpectedRun {
+            after: Some(on(3, 2, None)),
+            handed: [Handed::Show('B', 3)],
+            owner_calls: 1,
+        },
     );
 }
 
@@ -292,7 +331,11 @@ fn pr_own_next_opportunity_and_resumes() {
         &program,
         deferred.after.expect("the next opportunity"),
         any(),
-        (Some(on(3, 2, None)), &[Handed::Show('B', 3)], 0),
+        ExpectedRun {
+            after: Some(on(3, 2, None)),
+            handed: [Handed::Show('B', 3)],
+            owner_calls: 0,
+        },
     );
 }
 
@@ -302,7 +345,11 @@ fn pr_own_goto() {
         &program_o(),
         on(0, 1, None),
         answering(Flow::Goto(StepIndex(3))),
-        (Some(on(3, 2, None)), &[Handed::Show('B', 3)], 1),
+        ExpectedRun {
+            after: Some(on(3, 2, None)),
+            handed: [Handed::Show('B', 3)],
+            owner_calls: 1,
+        },
     );
 }
 
@@ -312,7 +359,11 @@ fn pr_own_hold() {
         &program_o(),
         on(0, 1, Some(1)),
         answers(Some(Flow::Hold(frames(5))), Holds::Twice),
-        (Some(on(1, 5, Some(1))), &[], 1),
+        ExpectedRun {
+            after: Some(on(1, 5, Some(1))),
+            handed: [],
+            owner_calls: 1,
+        },
     );
 }
 
@@ -322,7 +373,11 @@ fn pr_own_hold_counts() {
         &program_o(),
         on(1, 5, Some(1)),
         any(),
-        (Some(on(1, 4, Some(1))), &[], 0),
+        ExpectedRun {
+            after: Some(on(1, 4, Some(1))),
+            handed: [],
+            owner_calls: 0,
+        },
     );
 }
 
@@ -332,7 +387,11 @@ fn pr_own_stay() {
         &program_o(),
         on(0, 1, Some(1)),
         answering(Flow::Stay),
-        (Some(before(1, 1, Some(1))), &[], 1),
+        ExpectedRun {
+            after: Some(before(1, 1, Some(1))),
+            handed: [],
+            owner_calls: 1,
+        },
     );
 }
 
@@ -342,7 +401,11 @@ fn pr_own_stay_again() {
         &program_o(),
         before(1, 1, Some(1)),
         answering(Flow::Next),
-        (Some(on(3, 2, None)), &[Handed::Show('B', 3)], 1),
+        ExpectedRun {
+            after: Some(on(3, 2, None)),
+            handed: [Handed::Show('B', 3)],
+            owner_calls: 1,
+        },
     );
 }
 
@@ -352,7 +415,11 @@ fn pr_own_end() {
         &program_o(),
         on(0, 1, Some(1)),
         answering(Flow::End),
-        (None, &[], 1),
+        ExpectedRun {
+            after: None,
+            handed: [],
+            owner_calls: 1,
+        },
     );
 }
 
@@ -362,7 +429,11 @@ fn pr_hold_by_owner() {
         &Program(Vec::from([show('A', 1), show('B', 3)])),
         on(0, 1, None),
         answers(None, Holds::Twice),
-        (Some(on(1, 6, None)), &[Handed::Show('B', 1)], 0),
+        ExpectedRun {
+            after: Some(on(1, 6, None)),
+            handed: [Handed::Show('B', 1)],
+            owner_calls: 0,
+        },
     );
 }
 
@@ -372,7 +443,11 @@ fn pr_before_counts() {
         &Program(Vec::from([signal(), show('A', 2)])),
         before(1, 3, None),
         any(),
-        (Some(before(1, 2, None)), &[], 0),
+        ExpectedRun {
+            after: Some(before(1, 2, None)),
+            handed: [],
+            owner_calls: 0,
+        },
     );
 }
 
