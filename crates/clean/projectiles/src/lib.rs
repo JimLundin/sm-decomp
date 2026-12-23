@@ -146,9 +146,9 @@ pub fn cannon_origin(input: &CannonInput) -> Option<(FiringDirection, SamusCentr
     let heading = match (input.pending_aim, input.muzzle.aim, input.previous_muzzle) {
         (Some(heading), _, _)
         | (None, MuzzleAim::Aimed(heading), _)
-        | (None, MuzzleAim::PreviousAim, MuzzleAim::Aimed(heading)) => heading,
-        (None, MuzzleAim::Forbidden | MuzzleAim::PreviousAim, _) => return None,
-    };
+        | (None, MuzzleAim::PreviousAim, MuzzleAim::Aimed(heading)) => Some(heading),
+        (None, MuzzleAim::Forbidden | MuzzleAim::PreviousAim, _) => None,
+    }?;
     let offset = if input.muzzle_motion == MuzzleMotion::Moving {
         input.muzzle.moving[heading]
     } else {
