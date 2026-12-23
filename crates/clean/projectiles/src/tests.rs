@@ -2461,9 +2461,32 @@ impl Operation {
         Ok(None)
     }
 }
+
 struct ScenarioCheckpoint {
     step: u16,
     state: StateRecord,
+}
+
+impl Case {
+    fn check_source(&self) -> Result<(), String> {
+        if let Source::Recorded { row, cut } = Source::read(&self.source)?
+            && !matches!(self.operation, Operation::Created { .. })
+        {
+            return Err(format!(
+                "{}: recorded source {row}:{cut} outside the created vectors",
+                self.id
+            ));
+        }
+        Ok(())
+    }
+
+    fn check_predecessor(&self, state: &StateRecord) -> Result<(), String> {
+        if let Operation::Update { before, .. } = &self.operation {
+            same(&before.state, state, &format!("{}: linked state", self.id))
+        } else {
+            Err(format!("{}: missing linked state", self.id))
+        }
+    }
 }
 
 #[test]
@@ -2474,34 +2497,16 @@ fn supplied_vectors() -> Result<(), String> {
     let mut failures = Vec::new();
     let mut scenarios = BTreeMap::<&str, ScenarioCheckpoint>::new();
     for case in &suite.vector {
-        if let Source::Recorded { row, cut } = Source::read(&case.source)?
-            && !matches!(case.operation, Operation::Created { .. })
-        {
-            return Err(format!(
-                "{}: recorded source {row}:{cut} outside the created vectors",
-                case.id
-            ));
-        }
+        case.check_source()?;
         let rules = match &case.rules {
             Some(overrides) => overrides.rules(),
             None => Rules::REFERENCE,
         };
-        let linked_state = if let (Some(scenario), Some(step)) = (&case.scenario, case.step)
+        if let (Some(scenario), Some(step)) = (&case.scenario, case.step)
             && let Some(last) = scenarios.get(scenario.as_str())
         {
             assert_eq!(step, last.step.wrapping_add(1));
-            Some(&last.state)
-        } else {
-            None
-        };
-        match (linked_state, &case.operation) {
-            (Some(last_state), Operation::Update { before, .. }) => same(
-                &before.state,
-                last_state,
-                &format!("{}: linked state", case.id),
-            )?,
-            (Some(_), _) => return Err(format!("{}: missing linked state", case.id)),
-            (None, _) => {}
+            case.check_predecessor(&last.state)?;
         }
         match (case.operation.check(rules), &case.scenario, case.step) {
             (Ok(Some(state)), Some(scenario), Some(step)) => {
@@ -3255,29 +3260,31 @@ fn beam_only_update_holds_a_missile() -> Result<(), String> {
     Ok(())
 }
 
-fn suite_case(id: &str) -> Result<Operation, String> {
+fn suite_case(id: &str) -> Result<Case, String> {
     let suite: Suite =
         toml::from_str(&vector_file::read("weapons-projectiles")?).map_err(|e| e.to_string())?;
     suite
         .vector
         .into_iter()
         .find(|case| case.id == id)
-        .map(|case| case.operation)
         .ok_or_else(|| format!("{id}: no such vector"))
 }
-fn cinematic_vector(id: &str) -> Result<(IntroUpdateBefore, IntroUpdateAfter), String> {
-    if let Operation::CinematicMissileUpdate { before, after } = suite_case(id)? {
-        Ok((*before, *after))
-    } else {
-        Err(format!("{id}: not a cinematic missile update"))
-    }
+struct CinematicVector {
+    id: String,
+    before: IntroUpdateBefore,
+    after: IntroUpdateAfter,
 }
-fn spacing_vector(id: &str) -> Result<(SpacingBefore, SpacingAfter), String> {
-    if let Operation::Spacing { before, after } = suite_case(id)? {
-        Ok((before, after))
-    } else {
-        Err(format!("{id}: not a spacing vector"))
-    }
+
+fn cinematic_vector(requested: &str) -> Result<CinematicVector, String> {
+    let Case { id, operation, .. } = suite_case(requested)?;
+    let Operation::CinematicMissileUpdate { before, after } = operation else {
+        return Err(format!("{id}: not a cinematic missile update"));
+    };
+    Ok(CinematicVector {
+        id,
+        before: *before,
+        after: *after,
+    })
 }
 #[derive(Clone, Copy, Debug)]
 enum WeaponsRoute {
@@ -3358,21 +3365,22 @@ struct ComparedRoutes {
     discovery: RouteOutcome,
 }
 
-fn both_routes(
-    r: &IntroUpdateBefore,
-    after: &IntroUpdateAfter,
-    case: &str,
-) -> Result<ComparedRoutes, String> {
-    let supply = intro_supply(r);
-    let complete = cinematic_turn(r, WeaponsRoute::Complete, supply)?;
-    let discovery = cinematic_turn(r, DISCOVERY, supply)?;
-    after.check(&complete.observed, &format!("{case} complete"))?;
-    after.check(&discovery.observed, &format!("{case} discovery"))?;
-    assert_same_turn(&complete, &discovery, case);
-    Ok(ComparedRoutes {
-        complete,
-        discovery,
-    })
+impl CinematicVector {
+    fn compare_routes(&self) -> Result<ComparedRoutes, String> {
+        let id = self.id.as_str();
+        let supply = intro_supply(&self.before);
+        let complete = cinematic_turn(&self.before, WeaponsRoute::Complete, supply)?;
+        let discovery = cinematic_turn(&self.before, DISCOVERY, supply)?;
+        self.after
+            .check(&complete.observed, &format!("{id} complete"))?;
+        self.after
+            .check(&discovery.observed, &format!("{id} discovery"))?;
+        assert_same_turn(&complete, &discovery, id);
+        Ok(ComparedRoutes {
+            complete,
+            discovery,
+        })
+    }
 }
 fn idle_cannon(cooldown: u16) -> IntroUpdateBefore {
     IntroUpdateBefore {
@@ -3392,28 +3400,41 @@ fn idle_cannon(cooldown: u16) -> IntroUpdateBefore {
 
 #[test]
 fn discovery_release_spaces_once_like_the_complete_turn() -> Result<(), String> {
-    let (spacing_before, spacing_after) = spacing_vector("W-cool-positive")?;
+    let Case {
+        id: spacing_id,
+        operation,
+        ..
+    } = suite_case("W-cool-positive")?;
+    let Operation::Spacing {
+        before: spacing_before,
+        after: spacing_after,
+    } = operation
+    else {
+        return Err(format!("{spacing_id}: not a spacing vector"));
+    };
     assert_eq!(spacing_before.clock, CannonClock::Running);
     spacing_after.check(
         &spacing(&spacing_before, Rules::REFERENCE),
         "ordinary update",
     )?;
     let cooled = spacing_after.cooldown.ok_or("W-cool-positive: cooldown")?;
-    let idle = idle_cannon(spacing_before.cooldown);
-    let idle_after = IntroUpdateAfter {
-        cooldown: Some(cooled),
-        ..IntroUpdateAfter::default()
+    let idle = CinematicVector {
+        id: spacing_id,
+        before: idle_cannon(spacing_before.cooldown),
+        after: IntroUpdateAfter {
+            cooldown: Some(cooled),
+            ..IntroUpdateAfter::default()
+        },
     };
-    let (cooling, cooling_after) = cinematic_vector("W-missile-cooling")?;
-    assert_eq!(cooling.state.cooldown, Some(spacing_before.cooldown));
-    for (case, r, after) in [
-        ("W-cool-positive", &idle, &idle_after),
-        ("W-missile-cooling", &cooling, &cooling_after),
-    ] {
+    let cooling = cinematic_vector("W-missile-cooling")?;
+    assert_eq!(cooling.before.state.cooldown, Some(spacing_before.cooldown));
+    for vector in [&idle, &cooling] {
+        let case = vector.id.as_str();
+        let r = &vector.before;
         let ComparedRoutes {
             complete,
             discovery,
-        } = both_routes(r, after, case)?;
+        } = vector.compare_routes()?;
         assert_eq!(
             complete.state.cooldown,
             ShotCooldown(cooled),
@@ -3449,9 +3470,9 @@ fn discovery_release_spaces_once_like_the_complete_turn() -> Result<(), String> 
         );
     }
     let twice = cinematic_turn(
-        &idle,
+        &idle.before,
         WeaponsRoute::Discovery { spacings: 2 },
-        intro_supply(&idle),
+        intro_supply(&idle.before),
     )?;
     assert_eq!(
         twice.state.cooldown,
@@ -3464,8 +3485,7 @@ fn discovery_release_spaces_once_like_the_complete_turn() -> Result<(), String> 
 #[test]
 fn discovery_release_fires_like_the_complete_turn() -> Result<(), String> {
     for case in ["W-missile-press", "W-missile-unselected"] {
-        let (r, after) = cinematic_vector(case)?;
-        let _ = both_routes(&r, &after, case)?;
+        let _ = cinematic_vector(case)?.compare_routes()?;
     }
     Ok(())
 }
@@ -3473,7 +3493,7 @@ fn discovery_release_fires_like_the_complete_turn() -> Result<(), String> {
 #[test]
 fn discovery_release_fires_with_the_selection_item_controls_leave() -> Result<(), String> {
     for case in ["W-missile-unselected", "W-missile-press"] {
-        let (r, _) = cinematic_vector(case)?;
+        let CinematicVector { before: r, .. } = cinematic_vector(case)?;
         let at_spacing = intro_supply(&r);
         let left_by_controls = MissileSupply {
             selection: if at_spacing.selection == MissileSelection::Unselected {
@@ -3508,17 +3528,16 @@ fn discovery_release_fires_with_the_selection_item_controls_leave() -> Result<()
 
 #[test]
 fn discovery_release_moves_shots_like_the_complete_turn() -> Result<(), String> {
-    let case = "W-missile-candidate-order";
-    let (r, after) = cinematic_vector(case)?;
+    let vector = cinematic_vector("W-missile-candidate-order")?;
     assert_eq!(
-        r.state.shots.as_ref().map(Vec::len),
+        vector.before.state.shots.as_ref().map(Vec::len),
         Some(2),
         "two existing shots"
     );
     let ComparedRoutes {
         complete,
         discovery,
-    } = both_routes(&r, &after, case)?;
+    } = vector.compare_routes()?;
     let expected = Vec::from([
         PointContact {
             slot: ShotSlot::Slot4,
