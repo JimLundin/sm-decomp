@@ -276,7 +276,7 @@ fn check_queues(bank: &EffectBank, vector: &Vector, offers: Vec<EffectOffer>) {
             .get(&group)
             .map(Vec::as_slice)
             .unwrap_or_default();
-        let queued: Vec<_> = sender.state().senders[group]
+        let queued: Vec<CueId> = sender.state().senders[group]
             .queue
             .cues()
             .iter()
@@ -335,7 +335,7 @@ fn check_vector(scene: &Scene, bank: &EffectBank, vector: &Vector) {
         "{}: fragments placed",
         vector.id
     );
-    let expected: Vec<_> = after
+    let expected: Vec<EffectOffer> = after
         .offered
         .iter()
         .copied()

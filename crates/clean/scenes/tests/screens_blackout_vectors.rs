@@ -763,7 +763,7 @@ fn check_vector(vector: &Vector) {
         | BlackoutPhase::Fade
         | BlackoutPhase::AwaitBlank => None,
     };
-    let events: Vec<_> = requests.iter().filter_map(request_name).collect();
+    let events: Vec<Event> = requests.iter().filter_map(request_name).collect();
     let room_work = events
         .iter()
         .filter(|event| **event == Event::ContinueRoom)
@@ -846,7 +846,7 @@ fn check_pictures(id: &str, after: &Snapshot, state: &BlackoutState, colours: &P
 }
 
 fn check_exchange(id: &str, after: &Snapshot, run: &Run) {
-    let observed: Vec<_> = run.requests.iter().filter_map(observed_name).collect();
+    let observed: Vec<Event> = run.requests.iter().filter_map(observed_name).collect();
     check(
         id,
         "observed_requests",

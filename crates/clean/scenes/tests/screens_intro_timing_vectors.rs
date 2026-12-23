@@ -876,7 +876,7 @@ fn check_calls(failures: &mut Failures, expect: &Expect, events: &[Event], calls
             .iter()
             .filter(|name| matches!(name.as_str(), "install" | "turn"))
             .cloned()
-            .collect::<Vec<_>>()
+            .collect::<Vec<String>>()
     });
     failures.check("room call order", stated, &names);
     let installs: Vec<&str> = calls

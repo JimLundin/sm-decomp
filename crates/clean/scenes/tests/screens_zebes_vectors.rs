@@ -359,7 +359,7 @@ fn published_pictures_follow_compositing_order() {
             .sprites
             .into_iter()
             .map(|sprite| sprite.picture)
-            .collect::<Vec<_>>()
+            .collect::<Vec<SpritePictureRef>>()
     };
     assert_eq!(drawn(&scene), expected);
     scene.caption.japanese = None;
@@ -503,7 +503,7 @@ fn a_flight_is_seen_in_order_with_one_handoff_on_its_last_cut() {
         Stage::Leaving,
         Stage::Complete,
     ];
-    let mut stages: Vec<_> = turns.iter().map(|turn| turn.stage).collect();
+    let mut stages: Vec<Stage> = turns.iter().map(|turn| turn.stage).collect();
     stages.dedup();
     assert_eq!(stages, order);
     let handoffs: Vec<usize> = turns

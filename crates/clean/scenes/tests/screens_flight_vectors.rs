@@ -879,7 +879,7 @@ fn drawn_difference(
 fn check_draw_list(output: &OutputRow, report: &FlightReport, id: &str) {
     let frame = &report.sprite_frame;
     if let Some(wanted) = &output.admitted {
-        let admitted: Vec<_> = report
+        let admitted: Vec<AdmittedRow> = report
             .sprites
             .iter()
             .map(|sprite| {

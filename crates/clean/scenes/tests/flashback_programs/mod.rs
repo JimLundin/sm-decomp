@@ -20,7 +20,7 @@ use super::{
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct PicturePrograms {
+pub(crate) struct PicturePrograms {
     brain: Vec<(ClipImage, Frames)>,
     ring: Vec<(ClipImage, Frames, RingMotion)>,
     first_moving: usize,
@@ -89,7 +89,7 @@ impl PicturePrograms {
     }
 }
 
-pub(super) fn reference_content() -> EncounterContent {
+pub(crate) fn reference_content() -> EncounterContent {
     let breath = [1, 2, 3, 2].map(|image| (ClipImage(image), hold(16)));
     let form = [1, 2, 3].map(|image| (ClipImage(image), hold(10), RingMotion::Forming));
     let move_ring = [2, 1, 2, 3].map(|image| (ClipImage(image), hold(10), RingMotion::Moving));
@@ -115,7 +115,7 @@ type BurstShow = (i8, Frames, BurstImage);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ProgramTrace {
+pub(crate) struct ProgramTrace {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -362,7 +362,7 @@ fn active_brain_and_rings_require_shows_within_their_holds() {
     let content = vectors().picture_programs.content();
     let mut state = EncounterState::before_encounter(RoomBackgroundY(0));
     assert!(admits(&state, &content));
-    let admitted_brain: Vec<_> = [cursor(0, 2), cursor(0, 3), cursor(2, 1), START]
+    let admitted_brain: Vec<Cursor> = [cursor(0, 2), cursor(0, 3), cursor(2, 1), START]
         .into_iter()
         .filter(|&breath| {
             state.brain = Some(Brain {
@@ -378,7 +378,7 @@ fn active_brain_and_rings_require_shows_within_their_holds() {
     assert_eq!(admitted_brain, [cursor(0, 2)], "brain cursors");
 
     state.brain = None;
-    let admitted_ring: Vec<_> = [cursor(1, 3), cursor(1, 4), cursor(4, 1), START]
+    let admitted_ring: Vec<Cursor> = [cursor(1, 3), cursor(1, 4), cursor(4, 1), START]
         .into_iter()
         .filter(|&clip| {
             state.rings[RingPath::FirstToward] = Some(Ring {

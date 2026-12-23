@@ -789,7 +789,7 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
         match request
             .iter()
             .map(String::as_str)
-            .collect::<Vec<_>>()
+            .collect::<Vec<&str>>()
             .as_slice()
         {
             ["stop"] => SceneEvent::StopColourEffects,

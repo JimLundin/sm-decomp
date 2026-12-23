@@ -423,7 +423,8 @@ impl Vector {
         if let Some(fade_count) = sample.fade_count {
             assert_eq!(out.display.fade_count, fade_count, "{}", self.id);
         }
-        let wanted_music: Vec<_> = sample.offered.iter().map(|track| track.request()).collect();
+        let wanted_music: Vec<MusicRequest> =
+            sample.offered.iter().map(|track| track.request()).collect();
         assert_eq!(music, wanted_music, "{}", self.id);
         let hand_on = match out.position {
             WalkPosition::Exit(Exit::Title) => Some(HandOn::Title),

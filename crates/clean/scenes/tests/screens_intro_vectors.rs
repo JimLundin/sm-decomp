@@ -853,7 +853,7 @@ fn intro_colours_cover_each_byte_index_and_serialize_in_array_order() {
     }
 
     let mut colours = FadingColours::still_black();
-    let ordered: Vec<_> = (0..=u8::MAX)
+    let ordered: Vec<FadingColour> = (0..=u8::MAX)
         .map(|index| {
             let colour = FadingColour {
                 levels: [u16::from(index); 3],
