@@ -126,28 +126,37 @@ const RISE: Px = num::Wrapping(1);
 const HALF_SPRITE: Px = num::Wrapping(4);
 
 impl Dust {
-    fn spawn(mut centre: RoomPoint, facing: Side, half_height: u16, clip: DustClip) -> Self {
+    fn spawn(centre: RoomPoint, facing: Side, half_height: u16, clip: DustClip) -> Self {
         let offset = match facing {
             Side::Left => WALL_OFFSET,
             Side::Right => -WALL_OFFSET,
         };
-        centre.x += offset;
-        centre.y += num::Wrapping(half_height) - ABOVE_FEET;
         Self {
-            centre,
+            centre: RoomPoint {
+                x: centre.x + offset,
+                y: centre.y + (num::Wrapping(half_height) - ABOVE_FEET),
+            },
             look: DustLook::First,
             visits_left: clip.visits(DustLook::First),
         }
     }
 
-    fn spend_visit(mut self, clip: DustClip) -> Option<Self> {
-        if let Some(left) = num::NonZeroU16::new(self.visits_left.get() - 1) {
-            self.visits_left = left;
-        } else {
-            self.look = self.look.next()?;
-            self.visits_left = clip.visits(self.look);
-        }
-        Some(self)
+    fn spend_visit(self, clip: DustClip) -> Option<Self> {
+        let next = match num::NonZeroU16::new(self.visits_left.get() - 1) {
+            Some(visits_left) => Self {
+                visits_left,
+                ..self
+            },
+            None => {
+                let look = self.look.next()?;
+                Self {
+                    look,
+                    visits_left: clip.visits(look),
+                    ..self
+                }
+            }
+        };
+        Some(next)
     }
 
     pub(crate) fn visit(
@@ -155,7 +164,7 @@ impl Dust {
         arrival: DustArrival,
         clip: DustClip,
     ) -> Option<Self> {
-        let mut dust = match arrival {
+        let dust = match arrival {
             DustArrival::None => before.and_then(|dust| dust.spend_visit(clip)),
             DustArrival::DryTouchdown => None,
             DustArrival::WallJump {
@@ -164,8 +173,11 @@ impl Dust {
                 half_height,
             } => Some(Self::spawn(centre, facing, half_height, clip)),
         }?;
-        dust.centre.y -= RISE;
-        Some(dust)
+        let centre = RoomPoint {
+            x: dust.centre.x,
+            y: dust.centre.y - RISE,
+        };
+        Some(Self { centre, ..dust })
     }
 
     pub(crate) fn placement(self, view: RoomPoint) -> DustPlacement {
