@@ -166,9 +166,9 @@ fn movement_uses_the_pose_entry_before_its_display_alias() {
     };
     let display = at(alias, 20);
     let exact = at(pose, 21);
-    let both = MovementPoses::new(vec![display, exact]).unwrap();
+    let both = MovementPoses::new(Vec::from([display, exact])).unwrap();
     assert_eq!(both.get(pose), Some(&exact));
-    let only_alias = MovementPoses::new(vec![display]).unwrap();
+    let only_alias = MovementPoses::new(Vec::from([display])).unwrap();
     assert_eq!(only_alias.get(pose), Some(&display));
 }
 
