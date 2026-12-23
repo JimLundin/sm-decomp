@@ -56,32 +56,28 @@ fn the_shared_plane_obeys_its_spec() -> Result<(), String> {
 impl TransformCase {
     fn check(&self) -> Result<(), String> {
         let (angle, zoom, x, y) = self.pose;
-        let plane_zoom =
+        let checked_zoom =
             PlaneZoom::new(zoom).ok_or_else(|| format!("{} invalid pose zoom", self.id))?;
-        let (matrix, scroll) = transformed(angle, plane_zoom, x, y);
+        let fixed = |bits: i32| -> Fixed { Wrapping(bits.cast_unsigned()) };
+        let actual = transform(PlanePose {
+            angle: PlaneAngle(angle),
+            zoom: checked_zoom,
+            scroll: Pair {
+                x: fixed(x),
+                y: fixed(y),
+            },
+        });
+        let PlaneMatrix { a, b, c, d } = actual.matrix;
+        let Pair {
+            x: horizontal,
+            y: vertical,
+        } = actual.scroll;
+        let matrix = [a, b, c, d];
+        let scroll = [horizontal, vertical];
         assert!(matrix == self.matrix, "{} matrix", self.id);
         assert!(scroll == self.scroll, "{} scroll", self.id);
         Ok(())
     }
-}
-
-fn transformed(angle: u8, zoom: PlaneZoom, x: i32, y: i32) -> ([i16; 4], [i16; 2]) {
-    let fixed = |bits: i32| -> Fixed { Wrapping(bits.cast_unsigned()) };
-    let output = transform(PlanePose {
-        angle: PlaneAngle(angle),
-        zoom,
-        scroll: Pair {
-            x: fixed(x),
-            y: fixed(y),
-        },
-    });
-    let PlaneMatrix {
-        a: m7a,
-        b: m7b,
-        c: m7c,
-        d: m7d,
-    } = output.matrix;
-    ([m7a, m7b, m7c, m7d], [output.scroll.x, output.scroll.y])
 }
 
 impl ZoomCase {
