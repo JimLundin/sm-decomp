@@ -142,16 +142,34 @@ const fn pad_bits(b: Buttons) -> u16 {
     b.0 & PAD.0 | sides
 }
 
-fn named(tests: &[Test]) -> (u16, u16) {
+#[derive(Clone, Copy, Default)]
+struct PadProbe {
+    held: Buttons,
+    pressed: Buttons,
+}
+
+impl PadProbe {
+    const fn union(self, other: Self) -> Self {
+        Self {
+            held: self.held.union(other.held),
+            pressed: self.pressed.union(other.pressed),
+        }
+    }
+}
+
+fn named(tests: &[Test]) -> PadProbe {
     tests
         .iter()
-        .fold((0, 0), |(held, pressed), test| match *test {
-            Test::Held(b) => (held | pad_bits(b), pressed),
-            Test::Pressed(b) => (held, pressed | pad_bits(b)),
-            Test::Not(inner) => {
-                let (h, p) = named(core::slice::from_ref(inner));
-                (held | h, pressed | p)
-            }
+        .map(|test| match *test {
+            Test::Held(b) => PadProbe {
+                held: Buttons(pad_bits(b)),
+                ..PadProbe::default()
+            },
+            Test::Pressed(b) => PadProbe {
+                pressed: Buttons(pad_bits(b)),
+                ..PadProbe::default()
+            },
+            Test::Not(inner) => named(core::slice::from_ref(inner)),
             Test::Aimed(_)
             | Test::Gun(_)
             | Test::Faces(_)
@@ -161,26 +179,33 @@ fn named(tests: &[Test]) -> (u16, u16) {
             | Test::Airborne
             | Test::With(_)
             | Test::Moving
-            | Test::Met(_) => (held, pressed),
+            | Test::Met(_) => PadProbe::default(),
         })
+        .fold(PadProbe::default(), PadProbe::union)
 }
 
 fn subsets(of: u16) -> impl Iterator<Item = u16> {
     (0..=of).filter(move |b| b & !of == 0)
 }
 
-fn pads(s: &Situation) -> Vec<(Buttons, Buttons)> {
+fn pads(s: &Situation) -> Vec<PadProbe> {
     let tests = s.rows.iter().chain([&s.last]).flat_map(|r| {
         let conditions = r.beats_unless.iter().flat_map(|c| c.unless.iter().copied());
         core::iter::once(r.needs).chain(conditions)
     });
-    let (held, pressed) = tests
-        .map(named)
-        .fold((0, 0), |(h, p), (th, tp)| (h | th, p | tp));
+    let PadProbe {
+        held: Buttons(held),
+        pressed: Buttons(pressed),
+    } = tests.map(named).fold(PadProbe::default(), PadProbe::union);
     let up_down = UP.0 | DOWN.0;
     subsets(held | pressed)
         .filter(|h| h & up_down != up_down)
-        .flat_map(|h| subsets(pressed & h).map(move |p| (Buttons(h), Buttons(p))))
+        .flat_map(|h| {
+            subsets(pressed & h).map(move |p| PadProbe {
+                held: Buttons(h),
+                pressed: Buttons(p),
+            })
+        })
         .collect()
 }
 
@@ -328,8 +353,11 @@ fn ties(s: &'static Situation) -> Vec<Tie> {
     let moments: Vec<Moment> = moments()
         .into_iter()
         .flat_map(|m| {
-            pads.iter()
-                .map(move |&(pad, pressed)| Moment { pad, pressed, ..m })
+            pads.iter().map(move |&PadProbe { held, pressed }| Moment {
+                pad: held,
+                pressed,
+                ..m
+            })
         })
         .collect();
     poses(s)
