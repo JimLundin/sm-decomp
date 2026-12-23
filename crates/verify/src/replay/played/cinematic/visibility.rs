@@ -6,7 +6,10 @@ use crate::replay::{
     sprites::{SpriteInk, SpriteRows},
 };
 use data::assets::art::BackgroundPriority;
-use game::state::video::{Layers, Video, Windows};
+use game::state::video::{
+    CgramWord, ColourMath, ColourMathLayers, ColourMathSelect, DisplaySettings, Layers, Video,
+    WindowSettings, Windows,
+};
 use oracle_record::FrameRecord;
 use render::Colour;
 
@@ -20,10 +23,11 @@ pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(),
     if !lit(&native) || (plain(&native) && plain(shown)) {
         return Ok(());
     }
-    let palette = video.memory.cgram.map(|colour| colour.0);
+    let palette = video.memory.cgram.map(|CgramWord(rgb)| rgb);
     let oam = oam_bytes(&video.memory.oam);
     let fields = |view: &Registers| {
-        if view.settings.0 & INTERLACED_OBJECTS == 0 {
+        let DisplaySettings(settings) = view.settings;
+        if settings & INTERLACED_OBJECTS == 0 {
             [SpriteRows::All, SpriteRows::All]
         } else {
             [SpriteRows::Even, SpriteRows::Odd]
@@ -56,20 +60,22 @@ pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(),
 }
 
 fn plain(view: &Registers) -> bool {
-    let math = view.colour_math;
-    view.settings.0 & (INTERLEAVE | INTERLACED_OBJECTS) == 0
+    let DisplaySettings(settings) = view.settings;
+    let ColourMathSelect(select) = view.colour_math.select;
+    let ColourMathLayers(layers) = view.colour_math.layers;
+    settings & (INTERLEAVE | INTERLACED_OBJECTS) == 0
         && view.main_window_mask.is_empty()
-        && math.select.0 & 0xc0 == 0
-        && math.layers.0 & 0x31 == 0
+        && select & 0xc0 == 0
+        && layers & 0x31 == 0
         && (!view.mode.is_mode7()
             || !view.main_screen.contains(Layer::Bg1)
-            || (math.select.0 & 1 == 0 && art::mosaic(view).get() == 1))
+            || (select & 1 == 0 && art::mosaic(view).get() == 1))
 }
 
 fn picture(
     view: &Registers,
     oam: &[u8],
-    (vram, colours): (&[u16], &[u16]),
+    (vram, cgram): (&[u16], &[u16]),
     rows: SpriteRows,
 ) -> Result<Vec<[Colour; 2]>, Outcome> {
     let mut sprites = vec![[None; WIDTH]; HEIGHT];
@@ -91,10 +97,16 @@ fn picture(
             let point = [art::sample_origin(x, step), row];
             let plane = background(view, (tiled, &affine), point, vram)?;
             let layers = Picture { plane, object };
-            output.push(layers.colours(view, x.to_le_bytes()[0], colours)?);
+            output.push(layers.colours(view, x.to_le_bytes()[0], cgram)?);
         }
     }
     Ok(output)
+}
+
+#[derive(Clone, Copy)]
+struct BackgroundInk {
+    priority: u8,
+    slot: usize,
 }
 
 fn background(
@@ -102,29 +114,29 @@ fn background(
     (tiled, affine): (TiledLayer, &art::PlaneRow),
     [x, y]: [usize; 2],
     page: &[u16],
-) -> Result<Option<(u8, usize)>, Outcome> {
+) -> Result<Option<BackgroundInk>, Outcome> {
     if !view.mode.is_mode7() {
-        return Ok(tiled.sample([x, y], page)?.map(|(priority, slot)| {
-            (
-                match priority {
+        return Ok(tiled
+            .sample([x, y], page)?
+            .map(|(priority, slot)| BackgroundInk {
+                priority: match priority {
                     BackgroundPriority::Behind => 2,
                     BackgroundPriority::Front => 3,
                 },
                 slot,
-            )
-        }));
+            }));
     }
     let Some(point) = affine.point(x) else {
         return Ok(None);
     };
     match art::affine_index(page, point)? {
         0 => Ok(None),
-        ink => Ok(Some((1, ink))),
+        slot => Ok(Some(BackgroundInk { priority: 1, slot })),
     }
 }
 
 struct Picture {
-    plane: Option<(u8, usize)>,
+    plane: Option<BackgroundInk>,
     object: Option<SpriteInk>,
 }
 
@@ -137,12 +149,14 @@ struct Pixel {
 impl Picture {
     fn colours(&self, view: &Registers, x: u8, palette: &[u16]) -> Result<[Colour; 2], Outcome> {
         let w = view.windows;
-        let [bg, _, sprites] = w.select;
+        let [WindowSettings(bg), _, WindowSettings(sprites)] = w.select;
+        let WindowSettings(background_logic) = w.background_logic;
+        let WindowSettings(object_logic) = w.object_logic;
         let mut hidden = Layers::default();
-        if window(w, x, bg.0, w.background_logic.0) {
+        if window(w, x, bg, background_logic) {
             hidden.insert(Layer::Bg1);
         }
-        if window(w, x, sprites.0, w.object_logic.0) {
+        if window(w, x, sprites, object_logic) {
             hidden.insert(Layer::Objects);
         }
         let get = |layers: Layers, mask: Layers| {
@@ -158,7 +172,8 @@ impl Picture {
         let main = get(view.main_screen, view.main_window_mask)?;
         let sub = get(view.sub_screen, view.sub_window_mask)?;
         let shown = colour(view, main, sub, x);
-        Ok(if view.settings.0 & INTERLEAVE == 0 {
+        let DisplaySettings(settings) = view.settings;
+        Ok(if settings & INTERLEAVE == 0 {
             [shown; 2]
         } else {
             [sub.colour, shown]
@@ -166,19 +181,37 @@ impl Picture {
     }
 }
 
+struct Ink {
+    blend: u8,
+    slot: usize,
+}
+
 fn pixel(
     view: &Registers,
     palette: &[u16],
-    plane: Option<(u8, usize)>,
+    plane: Option<BackgroundInk>,
     object: Option<SpriteInk>,
 ) -> Result<Pixel, Outcome> {
-    let (blend, slot) = match (plane, object) {
-        (Some((priority, slot)), Some(ink)) if ink.priority < priority => (1, slot),
-        (_, Some(ink)) => (if ink.slot < 192 { 0 } else { 0x10 }, ink.slot),
-        (Some((_, slot)), None) => (1, slot),
-        (None, None) => (BACKDROP, 0),
+    let Ink { blend, slot } = match (plane, object) {
+        (Some(background), Some(ink)) if ink.priority < background.priority => Ink {
+            blend: 1,
+            slot: background.slot,
+        },
+        (_, Some(ink)) => Ink {
+            blend: if ink.slot < 192 { 0 } else { 0x10 },
+            slot: ink.slot,
+        },
+        (Some(background), None) => Ink {
+            blend: 1,
+            slot: background.slot,
+        },
+        (None, None) => Ink {
+            blend: BACKDROP,
+            slot: 0,
+        },
     };
-    let colour = if blend == 1 && view.mode.is_mode7() && view.colour_math.select.0 & 1 != 0 {
+    let ColourMathSelect(select) = view.colour_math.select;
+    let colour = if blend == 1 && view.mode.is_mode7() && select & 1 != 0 {
         let ink = u16::try_from(slot).map_err(|_| data_failure(None, "Zebes direct colour"))?;
         Colour::from_channels([(ink & 7) << 2, (ink & 0x38) >> 1, (ink & 0xc0) >> 3])
     } else {
@@ -192,38 +225,35 @@ fn pixel(
 
 fn colour(view: &Registers, main: Pixel, sub: Pixel, column: u8) -> Colour {
     let windows = view.windows;
-    let [_, _, selection] = windows.select;
+    let [_, _, WindowSettings(selection)] = windows.select;
+    let WindowSettings(object_logic) = windows.object_logic;
     let applies = |rule: u8| match rule & 3 {
         0 => false,
-        1 | 2 => {
-            window(
-                windows,
-                column,
-                selection.0 >> 4,
-                windows.object_logic.0 >> 2,
-            ) == (rule & 3 == 2)
-        }
+        1 | 2 => window(windows, column, selection >> 4, object_logic >> 2) == (rule & 3 == 2),
         _ => true,
     };
-    let blend = view.colour_math;
-    let base = if applies(blend.select.0 >> 6) {
+    let ColourMath {
+        select: ColourMathSelect(select),
+        layers: ColourMathLayers(layers),
+        fixed,
+    } = view.colour_math;
+    let base = if applies(select >> 6) {
         Colour::BLACK
     } else {
         main.colour
     };
-    if blend.layers.0 & main.blend == 0 || applies(blend.select.0 >> 4) {
+    if layers & main.blend == 0 || applies(select >> 4) {
         return base;
     }
-    let fixed = blend.fixed;
-    let use_sub = blend.select.0 & 2 != 0;
+    let use_sub = select & 2 != 0;
     let operand = if use_sub && sub.blend != BACKDROP {
         sub.colour.channels()
     } else {
         [fixed.red, fixed.green, fixed.blue].map(u16::from)
     };
-    let shift = u32::from(blend.layers.0 & 0x40 != 0 && (!use_sub || sub.blend != BACKDROP));
+    let shift = u32::from(layers & 0x40 != 0 && (!use_sub || sub.blend != BACKDROP));
     let channel = |a: u16, b: u16| {
-        let combined = if blend.layers.0 & 0x80 == 0 {
+        let combined = if layers & 0x80 == 0 {
             a.saturating_add(b)
         } else {
             a.saturating_sub(b)

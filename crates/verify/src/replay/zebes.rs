@@ -31,34 +31,56 @@ const LANDING_SITE: u16 = 0x22;
 const CERES_START: u16 = 0x1f;
 const SUBTITLES: usize = 0x09e2;
 
-const PICTURES: [(ZebesPicture, usize, u16, &str); 7] = [
-    (ZebesPicture::Planet, 30, 0x9558, "motion.Planet"),
-    (
-        ZebesPicture::Stars(StarField::First),
-        28,
-        0x975e,
-        "motion.Stars(First)",
-    ),
-    (
-        ZebesPicture::Stars(StarField::Second),
-        26,
-        0x979c,
-        "motion.Stars(Second)",
-    ),
-    (
-        ZebesPicture::Stars(StarField::Third),
-        24,
-        0x97bc,
-        "motion.Stars(Third)",
-    ),
-    (
-        ZebesPicture::Stars(StarField::Fourth),
-        22,
-        0x97d2,
-        "motion.Stars(Fourth)",
-    ),
-    (ZebesPicture::English, 20, 0x9654, "motion.English"),
-    (ZebesPicture::Japanese, 18, 0x968d, "motion.Japanese"),
+struct MotionObservation {
+    picture: ZebesPicture,
+    offset: usize,
+    native_picture: u16,
+    field: &'static str,
+}
+
+const PICTURES: &[MotionObservation; 7] = &[
+    MotionObservation {
+        picture: ZebesPicture::Planet,
+        offset: 30,
+        native_picture: 0x9558,
+        field: "motion.Planet",
+    },
+    MotionObservation {
+        picture: ZebesPicture::Stars(StarField::First),
+        offset: 28,
+        native_picture: 0x975e,
+        field: "motion.Stars(First)",
+    },
+    MotionObservation {
+        picture: ZebesPicture::Stars(StarField::Second),
+        offset: 26,
+        native_picture: 0x979c,
+        field: "motion.Stars(Second)",
+    },
+    MotionObservation {
+        picture: ZebesPicture::Stars(StarField::Third),
+        offset: 24,
+        native_picture: 0x97bc,
+        field: "motion.Stars(Third)",
+    },
+    MotionObservation {
+        picture: ZebesPicture::Stars(StarField::Fourth),
+        offset: 22,
+        native_picture: 0x97d2,
+        field: "motion.Stars(Fourth)",
+    },
+    MotionObservation {
+        picture: ZebesPicture::English,
+        offset: 20,
+        native_picture: 0x9654,
+        field: "motion.English",
+    },
+    MotionObservation {
+        picture: ZebesPicture::Japanese,
+        offset: 18,
+        native_picture: 0x968d,
+        field: "motion.Japanese",
+    },
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -349,8 +371,13 @@ pub(crate) fn actual(
         )?,
         Observation::encoded("zebes.destination", &state.flow.destination())?,
     ]);
-    for (which, _, _, field) in PICTURES {
-        let at = owned.pictures[which].map(|motion| {
+    for &MotionObservation {
+        picture: kind,
+        field,
+        ..
+    } in PICTURES
+    {
+        let at = owned.pictures[kind].map(|motion| {
             let [position_x, fraction_x] = fixed_words(motion.position.x);
             let [position_y, fraction_y] = fixed_words(motion.position.y);
             [
@@ -542,13 +569,20 @@ fn expected_picture(current: &FrameRecord, stage: Stage) -> Result<Vec<Observati
             words_at(current, [0x198d, 0x198f, 0x1993, 0x1991, 0x1997, 0x1995])?,
         ),
     ]);
-    for (_, slot, picture, field) in PICTURES {
-        let word = w(0x1a5dusize.saturating_add(slot))?;
+    for &MotionObservation {
+        offset,
+        native_picture,
+        field,
+        ..
+    } in PICTURES
+    {
+        let word = w(0x1a5dusize.saturating_add(offset))?;
         let at = match word {
             0 => None,
-            _ if word == picture => Some(words_at(
+            _ if word == native_picture => Some(words_at(
                 current,
-                [0x1a7dusize, 0x1add, 0x1a9d, 0x1afd, 0x1b7d].map(|base| base.saturating_add(slot)),
+                [0x1a7dusize, 0x1add, 0x1a9d, 0x1afd, 0x1b7d]
+                    .map(|base| base.saturating_add(offset)),
             )?),
             _ => {
                 return Err(data_failure(
