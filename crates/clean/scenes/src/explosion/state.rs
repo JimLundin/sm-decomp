@@ -179,7 +179,7 @@ impl BurstTrack {
         program: program::Program<Clip<BurstShow>>,
         palette: PictureColours,
     ) -> Result<Self, &'static str> {
-        let (shows, _) = burst_pass(program.steps()).ok_or(INVALID_BURST_TRACK)?;
+        let BurstPass { shows, .. } = burst_pass(program.steps()).ok_or(INVALID_BURST_TRACK)?;
         if shows.is_empty()
             || shows
                 .iter()
@@ -212,11 +212,17 @@ impl BurstTrack {
         let Some(counter) = cursor.counter else {
             return true;
         };
-        matches!(burst_pass(self.program.steps()), Some((_, Some(passes))) if counter < passes)
+        matches!(
+            burst_pass(self.program.steps()),
+            Some(BurstPass { repeat: Some(passes), .. }) if counter < passes
+        )
     }
 }
 
-type BurstPass<'a> = (&'a [program::Step<Clip<BurstShow>>], Option<program::Times>);
+struct BurstPass<'a> {
+    shows: &'a [program::Step<Clip<BurstShow>>],
+    repeat: Option<program::Times>,
+}
 
 fn burst_pass(rows: &[program::Step<Clip<BurstShow>>]) -> Option<BurstPass<'_>> {
     let [pass @ .., program::Step::End] = rows else {
@@ -226,10 +232,16 @@ fn burst_pass(rows: &[program::Step<Clip<BurstShow>>]) -> Option<BurstPass<'_>> 
         [shows @ .., program::Step::Repeat { from, times }]
             if clip::START.at == program::At::Before(*from) =>
         {
-            Some((shows, Some(*times)))
+            Some(BurstPass {
+                shows,
+                repeat: Some(*times),
+            })
         }
         [.., program::Step::Repeat { .. }] => None,
-        shows => Some((shows, None)),
+        shows => Some(BurstPass {
+            shows,
+            repeat: None,
+        }),
     }
 }
 
