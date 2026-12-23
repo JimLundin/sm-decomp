@@ -1,7 +1,7 @@
 use types::room_cell::{
     CellKind, Mark, ReactingBody, ReactingKind, ReactingMark, ReactsTo, RoomCell, StandInWay,
 };
-use types::{Flip, Look, Picture};
+use types::{Flip, Look, Pair, Picture};
 
 use super::{AxisFlip, Block, BlockKind, Slope, Tile, TileNumber, door_bts};
 
@@ -56,7 +56,7 @@ fn nybble(kind: CellKind) -> u8 {
 pub fn look(tile: Tile) -> Option<Look> {
     Some(Look {
         picture: Picture::new(tile.number.0)?,
-        flip: flip((tile.x_flip, tile.y_flip)),
+        flip: flip(tile.x_flip, tile.y_flip),
     })
 }
 
@@ -107,11 +107,11 @@ pub fn word(kind: CellKind, look: Look) -> u16 {
 
 #[must_use]
 pub const fn tile(look: Look) -> Tile {
-    let (x_flip, y_flip) = flips(look.flip);
+    let flipped = flips(look.flip);
     Tile {
         number: TileNumber(look.picture.index()),
-        x_flip,
-        y_flip,
+        x_flip: flipped.x,
+        y_flip: flipped.y,
     }
 }
 
@@ -128,9 +128,9 @@ pub fn packed_mark(mark: &Mark, source: Option<Slope>) -> Option<u8> {
     }
 }
 
-pub(crate) const fn flip(axes: (AxisFlip, AxisFlip)) -> Flip {
+pub(crate) const fn flip(x: AxisFlip, y: AxisFlip) -> Flip {
     use AxisFlip::{Normal, Reversed};
-    match axes {
+    match (x, y) {
         (Normal, Normal) => Flip::None,
         (Reversed, Normal) => Flip::Across,
         (Normal, Reversed) => Flip::Down,
@@ -138,12 +138,14 @@ pub(crate) const fn flip(axes: (AxisFlip, AxisFlip)) -> Flip {
     }
 }
 
-pub(crate) const fn flips(flip: Flip) -> (AxisFlip, AxisFlip) {
-    use AxisFlip::{Normal, Reversed};
-    match flip {
-        Flip::None => (Normal, Normal),
-        Flip::Across => (Reversed, Normal),
-        Flip::Down => (Normal, Reversed),
-        Flip::Both => (Reversed, Reversed),
-    }
+pub(crate) const fn flips(flip: Flip) -> Pair<AxisFlip> {
+    let x = match flip {
+        Flip::None | Flip::Down => AxisFlip::Normal,
+        Flip::Across | Flip::Both => AxisFlip::Reversed,
+    };
+    let y = match flip {
+        Flip::None | Flip::Across => AxisFlip::Normal,
+        Flip::Down | Flip::Both => AxisFlip::Reversed,
+    };
+    Pair { x, y }
 }

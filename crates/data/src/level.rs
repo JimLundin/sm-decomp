@@ -102,18 +102,18 @@ impl Slope {
 
     #[must_use]
     pub const fn packed(shape: u16, flip: types::Flip, bit5: RoomMarkFlag) -> Self {
-        let (x_flip, y_flip) = cell::flips(flip);
+        let flipped = cell::flips(flip);
         Self {
             shape,
             bit5,
-            x_flip,
-            y_flip,
+            x_flip: flipped.x,
+            y_flip: flipped.y,
         }
     }
 
     #[must_use]
     pub const fn flip(self) -> types::Flip {
-        cell::flip((self.x_flip, self.y_flip))
+        cell::flip(self.x_flip, self.y_flip)
     }
 
     fn cartridge_bts(self) -> Option<u8> {

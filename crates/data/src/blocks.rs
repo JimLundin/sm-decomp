@@ -3,7 +3,7 @@ pub use tilemap::{Family, Script};
 use types::room_cell::Inside;
 pub use types::{Flip, Look, MetAs, Pair, Picture};
 
-use crate::level::{BlockKind, BombableBts, PlmChoice};
+use crate::level::{BlockKind, BombableBts, Bts, PlmChoice};
 use crate::room::Area;
 
 const AREA_TABLE: u8 = 0x80;
@@ -79,19 +79,6 @@ mod table_rows {
     }
 }
 
-const fn row(area: Area) -> usize {
-    match area {
-        Area::Crateria => 0,
-        Area::Brinstar => 1,
-        Area::Norfair => 2,
-        Area::WreckedShip => 3,
-        Area::Maridia => 4,
-        Area::Tourian => 5,
-        Area::Ceres => 6,
-        Area::Debug => 7,
-    }
-}
-
 fn past_table(kind: u8, bts: u8) -> bool {
     let pointers = (0x50..0x80).contains(&bts);
     match kind {
@@ -105,7 +92,8 @@ fn past_table(kind: u8, bts: u8) -> bool {
 }
 
 fn by_area<T: Copy>(tables: &[[T; 256]], area: Area, bts: u8) -> Option<T> {
-    tables.get(row(area))?.get(usize::from(bts)).copied()
+    let row = usize::from(u8::from(area));
+    tables.get(row)?.get(usize::from(bts)).copied()
 }
 
 impl Reactions {
@@ -209,9 +197,9 @@ impl Reactions {
     }
 
     fn inside(&self, kind: BlockKind, area: Area) -> Inside {
-        if let BlockKind::SpecialAir(raw) = kind
-            && raw.0 & AREA_TABLE != 0
-            && let Some(inside) = by_area(&self.tables.inside, area, raw.0)
+        if let BlockKind::SpecialAir(Bts(raw)) = kind
+            && raw & AREA_TABLE != 0
+            && let Some(inside) = by_area(&self.tables.inside, area, raw)
         {
             return inside;
         }

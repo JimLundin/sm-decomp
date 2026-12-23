@@ -22,18 +22,23 @@ const ROW_BYTES: usize = 4;
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MapCells(pub [u64; 32]);
 
-const fn bitmap_slot(byte: usize) -> (usize, usize) {
+struct BitmapSlot {
+    row: usize,
+    column: usize,
+}
+
+const fn bitmap_slot(byte: usize) -> BitmapSlot {
     let row = byte % PAGE_BYTES / ROW_BYTES;
     let column = (byte / PAGE_BYTES)
         .wrapping_mul(ROW_BYTES)
         .wrapping_add(byte % ROW_BYTES);
-    (row, column)
+    BitmapSlot { row, column }
 }
 
 fn bitmap_rows(bitmap: &[u8; MAP_BIT_BYTES]) -> [[u8; 8]; 32] {
     let mut rows = [[0; 8]; 32];
     for (index, &byte) in bitmap.iter().enumerate() {
-        let (row, column) = bitmap_slot(index);
+        let BitmapSlot { row, column } = bitmap_slot(index);
         if let Some(slot) = rows.get_mut(row).and_then(|word| word.get_mut(column)) {
             *slot = byte.reverse_bits();
         }
@@ -50,7 +55,7 @@ impl MapCells {
     #[must_use]
     pub fn to_bitmap(&self) -> [u8; MAP_BIT_BYTES] {
         core::array::from_fn(|index| {
-            let (row, column) = bitmap_slot(index);
+            let BitmapSlot { row, column } = bitmap_slot(index);
             self.0
                 .get(row)
                 .and_then(|word| word.to_le_bytes().get(column).copied())
