@@ -6,6 +6,7 @@ use crate::pitch::EffectPitch;
 use crate::refusal::Inadmissible;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU8;
+use types::bounded::{Bounded, Carry};
 #[derive(Clone, Copy, Default)]
 pub(crate) struct OccupiedVoices {
     bits: u8,
@@ -334,9 +335,15 @@ impl LivePart {
         let Some(slide) = &self.motion else {
             return;
         };
-        let sum = u16::from(self.fraction).saturating_add(u16::from(slide.speed.get()));
-        let [fraction, semitones] = sum.to_le_bytes();
+        let before = Bounded::<u16, 0, 255>::from_byte(self.fraction);
+        let speed = Bounded::from_byte(slide.speed.get());
+        let sum = before.add_with_overflow(speed);
+        let [fraction, _] = sum.value.get().to_le_bytes();
         self.fraction = fraction;
+        let semitones = match sum.carry {
+            Carry::Clear => 0,
+            Carry::Set => 1,
+        };
         self.pitch = self.pitch.carry(semitones);
         if self.pitch.get() >= slide.target.get() {
             self.motion = None;
