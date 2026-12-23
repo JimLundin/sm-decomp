@@ -26,11 +26,17 @@ pub(crate) fn word(wram: &[u8], address: usize) -> Result<u16, String> {
 const DOOR_STATES: [u16; 3] = [0x09, 0x0a, 0x0b];
 
 #[derive(Clone, Copy, Debug)]
+struct BeamMoment {
+    frame: usize,
+    line: u16,
+}
+
+#[derive(Clone, Copy, Debug)]
 struct Decompression {
     entry: u32,
     source: u32,
-    start: (usize, u16),
-    end: Option<(usize, u16)>,
+    start: BeamMoment,
+    end: Option<BeamMoment>,
 }
 
 #[derive(Clone, Debug)]
@@ -104,14 +110,20 @@ impl Measurements {
             self.decompressions.push(Decompression {
                 entry: pc,
                 source,
-                start: (index, beam.v),
+                start: BeamMoment {
+                    frame: index,
+                    line: beam.v,
+                },
                 end: None,
             });
         } else if DECOMPRESSION_RETURNS.contains(&pc)
             && let Some(open) = self.open_decompression.take()
             && let Some(call) = self.decompressions.get_mut(open)
         {
-            call.end = Some((index, beam.v));
+            call.end = Some(BeamMoment {
+                frame: index,
+                line: beam.v,
+            });
         }
     }
 
@@ -146,8 +158,8 @@ impl Measurements {
                 text,
                 "  - decompression ${:06X} at frame {} line {}: source ${:06X}, {output} bytes out, commands {}; {duration}",
                 call.entry,
-                call.start.0,
-                call.start.1,
+                call.start.frame,
+                call.start.line,
                 call.source,
                 mix.join(" ")
             );
@@ -179,16 +191,25 @@ impl Measurements {
     }
 }
 
-fn consecutive_frames(frames: &[Frame], include: impl Fn(&Frame) -> bool) -> Vec<(usize, usize)> {
-    let mut spans: Vec<(usize, usize)> = Vec::new();
+#[derive(Clone, Copy)]
+struct FrameRun {
+    first: usize,
+    last: usize,
+}
+
+fn consecutive_frames(frames: &[Frame], include: impl Fn(&Frame) -> bool) -> Vec<FrameRun> {
+    let mut spans: Vec<FrameRun> = Vec::new();
     for (index, _) in frames
         .iter()
         .enumerate()
         .filter(|(_, frame)| include(frame))
     {
         match spans.last_mut() {
-            Some((_, end)) if end.checked_add(1) == Some(index) => *end = index,
-            _ => spans.push((index, index)),
+            Some(run) if run.last.checked_add(1) == Some(index) => run.last = index,
+            _ => spans.push(FrameRun {
+                first: index,
+                last: index,
+            }),
         }
     }
     spans
@@ -208,7 +229,7 @@ fn span(frames: &[Frame], first: usize, last: usize) -> Option<Span<'_>> {
     })
 }
 
-fn busy_report(text: &mut String, frames: &[Frame], (first, last): (usize, usize)) {
+fn busy_report(text: &mut String, frames: &[Frame], FrameRun { first, last }: FrameRun) {
     let Some(Span {
         before,
         during,
@@ -240,7 +261,7 @@ fn busy_report(text: &mut String, frames: &[Frame], (first, last): (usize, usize
     );
 }
 
-fn door_report(text: &mut String, frames: &[Frame], (first, last): (usize, usize)) {
+fn door_report(text: &mut String, frames: &[Frame], FrameRun { first, last }: FrameRun) {
     let Some(Span {
         before,
         during,
@@ -264,27 +285,38 @@ fn door_report(text: &mut String, frames: &[Frame], (first, last): (usize, usize
 }
 
 fn decompression_duration(call: &Decompression) -> String {
-    let Some((frame, line)) = call.end else {
+    let Some(BeamMoment { frame, line }) = call.end else {
         return "unfinished".to_owned();
     };
     let lines = frame
-        .strict_sub(call.start.0)
+        .strict_sub(call.start.frame)
         .strict_mul(262)
         .strict_add(usize::from(line))
-        .saturating_sub(usize::from(call.start.1));
+        .saturating_sub(usize::from(call.start.line));
     format!("{lines} lines")
 }
 
-fn next_command(next: &mut impl FnMut() -> Option<u8>) -> Option<(u8, usize)> {
+struct CommandHeader {
+    opcode: u8,
+    output_bytes: usize,
+}
+
+fn next_command(next: &mut impl FnMut() -> Option<u8>) -> Option<CommandHeader> {
     let header = next()?;
     match header >> 5 {
         7 if header == 0xff => None,
         7 => {
             let low = next()?;
             let length = (usize::from(header & 3) << 8) | usize::from(low);
-            Some(((header >> 2) & 7, length.strict_add(1)))
+            Some(CommandHeader {
+                opcode: (header >> 2) & 7,
+                output_bytes: length.strict_add(1),
+            })
         }
-        command => Some((command, usize::from(header & 0x1f).strict_add(1))),
+        opcode => Some(CommandHeader {
+            opcode,
+            output_bytes: usize::from(header & 0x1f).strict_add(1),
+        }),
     }
 }
 
@@ -303,13 +335,17 @@ pub fn decompressed_size(rom: &[u8], source: u32) -> (usize, [usize; 8]) {
     };
     let mut output = 0_usize;
     let mut commands = [0_usize; 8];
-    while let Some((command, length)) = next_command(&mut next) {
-        if let Some(count) = commands.get_mut(usize::from(command)) {
+    while let Some(CommandHeader {
+        opcode,
+        output_bytes,
+    }) = next_command(&mut next)
+    {
+        if let Some(count) = commands.get_mut(usize::from(opcode)) {
             *count = count.strict_add(1);
         }
-        output = output.strict_add(length);
-        let parameters = match command {
-            0 => length,
+        output = output.strict_add(output_bytes);
+        let parameters = match opcode {
+            0 => output_bytes,
             2 | 4 | 5 => 2,
             _ => 1,
         };

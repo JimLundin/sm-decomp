@@ -5,6 +5,10 @@ use crate::{FrameRecord, PadPoll};
 use std::path::PathBuf;
 use std::{collections::VecDeque, fmt::Write};
 
+const fn word_difference(name: &str, actual: u16, expected: u16) -> Option<&str> {
+    if actual == expected { None } else { Some(name) }
+}
+
 pub(super) fn lag_difference(
     frame: usize,
     record: &FrameRecord,
@@ -17,33 +21,30 @@ pub(super) fn lag_difference(
         Some(PadPoll::Skipped) | None => FrameInput::Unread,
     };
     let positions = [
-        ("game state", w(0x0998)?, row.game_state),
-        ("room", w(0x079b)?, row.room),
-        ("Samus X", w(0x0af6)?, row.x),
-        ("Samus Y", w(0x0afa)?, row.y),
+        word_difference("game state", w(0x0998)?, row.game_state),
+        word_difference("room", w(0x079b)?, row.room),
+        word_difference("Samus X", w(0x0af6)?, row.x),
+        word_difference("Samus Y", w(0x0afa)?, row.y),
     ];
     let timing = [
-        ("frame counter", w(0x05b6)?, row.frame_counter),
-        ("NMI counter", w(0x05b8)?, row.nmi_counter),
+        word_difference("frame counter", w(0x05b6)?, row.frame_counter),
+        word_difference("NMI counter", w(0x05b8)?, row.nmi_counter),
     ];
-    let (checks, lag) = match comparison {
-        LagComparison::Full => {
-            let lag = if input == row.input {
-                None
-            } else {
-                Some("lag flag")
-            };
-            (timing.as_slice(), lag)
-        }
-        LagComparison::Positions => (&[][..], None),
+    let checks = match comparison {
+        LagComparison::Full => timing.as_slice(),
+        LagComparison::Positions => &[],
     };
-    let changed_word =
-        |&(name, actual, expected)| if actual == expected { None } else { Some(name) };
+    let lag = if comparison == LagComparison::Full && input != row.input {
+        Some("lag flag")
+    } else {
+        None
+    };
     let differences: Vec<&str> = checks
         .iter()
-        .filter_map(changed_word)
+        .copied()
+        .flatten()
         .chain(lag)
-        .chain(positions.iter().filter_map(changed_word))
+        .chain(positions.iter().copied().flatten())
         .collect();
     if differences.is_empty() {
         return Ok(None);
