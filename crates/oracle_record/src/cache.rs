@@ -219,25 +219,37 @@ fn parse_hits(path: &Path, text: &str) -> Result<Hits, CacheError> {
     let mut hits: BTreeMap<u64, Vec<Hit>> = BTreeMap::new();
     for (number, line) in lines.filter(|(_, line)| !line.starts_with('#')) {
         let bad = || malformed(number.saturating_add(1));
-        let fields: Vec<&str> = line.split(' ').collect();
-        let [frame, pc, v, h, peek] = fields[..] else {
-            return Err(bad());
-        };
-        let hit = Hit {
-            pc: u32::from_str_radix(pc, 16).map_err(|_| bad())?,
-            beam: Beam {
-                v: v.parse().map_err(|_| bad())?,
-                h: h.parse().map_err(|_| bad())?,
-            },
-            peek: u32::from_str_radix(peek, 16)
-                .map_err(|_| bad())?
-                .to_le_bytes(),
-        };
-        hits.entry(frame.parse().map_err(|_| bad())?)
-            .or_default()
-            .push(hit);
+        let HitRow { frame, hit } = HitRow::parse(line).ok_or_else(bad)?;
+        hits.entry(frame).or_default().push(hit);
     }
     Ok(Hits { watched, hits })
+}
+
+struct HitRow {
+    frame: u64,
+    hit: Hit,
+}
+
+impl HitRow {
+    fn parse(line: &str) -> Option<Self> {
+        let mut fields = line.split(' ');
+        let columns = core::array::from_fn(|_| fields.next());
+        let [Some(frame), Some(pc), Some(v), Some(h), Some(peek), None] = columns else {
+            return None;
+        };
+        let hit = Hit {
+            pc: u32::from_str_radix(pc, 16).ok()?,
+            beam: Beam {
+                v: v.parse().ok()?,
+                h: h.parse().ok()?,
+            },
+            peek: u32::from_str_radix(peek, 16).ok()?.to_le_bytes(),
+        };
+        Some(Self {
+            frame: frame.parse().ok()?,
+            hit,
+        })
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
