@@ -9,7 +9,11 @@ fn matching_vent_art_preserves_the_show_number_and_full_hold() {
                 x: Wrapping(4),
                 y: Wrapping(7),
             },
-            picture: Picture::Puff(row, PuffFigure::new(1).unwrap(), Frames::new(hold).unwrap()),
+            picture: Picture::Puff {
+                row,
+                figure: PuffFigure::new(1).unwrap(),
+                hold: Frames::new(hold).unwrap(),
+            },
         };
         state(std::iter::once(Ok(puff))).unwrap()
     };

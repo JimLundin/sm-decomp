@@ -67,7 +67,11 @@ enum Place {
 enum Picture {
     Placed(FirstPuffWait),
     Waiting(FirstPuffWait),
-    Puff(usize, PuffFigure, Frames),
+    Puff {
+        row: usize,
+        figure: PuffFigure,
+        hold: Frames,
+    },
     Rest(Frames),
 }
 
@@ -80,7 +84,7 @@ struct Reading {
 
 impl Reading {
     const fn puff(&self) -> Option<PuffFigure> {
-        if let Picture::Puff(_, figure, _) = self.picture {
+        if let Picture::Puff { figure, .. } = self.picture {
             Some(figure)
         } else {
             None
@@ -93,7 +97,7 @@ impl Reading {
         let phase = match self.picture {
             Picture::Placed(wait) => VentPhase::Placed(wait),
             Picture::Waiting(wait) => VentPhase::AwaitingFirstPuff(wait),
-            Picture::Puff(row, _, hold) => {
+            Picture::Puff { row, hold, .. } => {
                 VentPhase::Playing(program.puff_cursor(row, hold).ok_or_else(invalid)?)
             }
             Picture::Rest(hold) => {
@@ -187,15 +191,15 @@ fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
         Some(0x12) if figure == first_figure => Picture::Rest(hold()?),
         Some(offset @ 0x18..=0x30) if offset.is_multiple_of(4) => {
             let row = usize::from(offset.wrapping_sub(0x14) / 4);
-            Picture::Puff(
+            Picture::Puff {
                 row,
-                puff_figure(figure, first_figure).ok_or_else(bad)?,
-                hold()?,
-            )
+                figure: puff_figure(figure, first_figure).ok_or_else(bad)?,
+                hold: hold()?,
+            }
         }
         _ => return Err(bad()),
     };
-    let visible = matches!(picture, Picture::Placed(_) | Picture::Puff(..));
+    let visible = matches!(picture, Picture::Placed(_) | Picture::Puff { .. });
     if (read(source::ENEMY_PROPERTIES)? & 0x0500 == 0) != visible {
         return Err(bad());
     }
@@ -239,7 +243,7 @@ pub(crate) fn station(
                 .picture(cursor)
                 .ok_or_else(|| data_failure(None, "invalid steam cursor"))?
             {
-                VentPicture::Puff { row, figure, hold } => Picture::Puff(row, figure, hold),
+                VentPicture::Puff { row, figure, hold } => Picture::Puff { row, figure, hold },
                 VentPicture::Rest { hold } => Picture::Rest(hold),
             },
         };
