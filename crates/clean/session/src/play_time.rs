@@ -29,23 +29,32 @@ impl Clock {
     }
 
     pub const fn advance(&mut self, _opportunity: QualifiedOpportunity) -> PlayTime {
-        let mut next = self.time;
-        if let Some(frames) = PlayFrames::new(next.frames.get().wrapping_add(1)) {
-            next.frames = frames;
-        } else if let Some(seconds) = PlaySeconds::new(next.seconds.get().wrapping_add(1)) {
-            next.frames = PlayFrames::ZERO;
-            next.seconds = seconds;
-        } else if let Some(minutes) = PlayMinutes::new(next.minutes.get().wrapping_add(1)) {
-            next.frames = PlayFrames::ZERO;
-            next.seconds = PlaySeconds::ZERO;
-            next.minutes = minutes;
-        } else if let Some(hours) = PlayHours::new(next.hours.get().wrapping_add(1)) {
-            next.frames = PlayFrames::ZERO;
-            next.seconds = PlaySeconds::ZERO;
-            next.minutes = PlayMinutes::ZERO;
-            next.hours = hours;
-        }
-        self.time = next;
+        let time = self.time;
+        self.time = if let Some(frames) = PlayFrames::new(time.frames.get().wrapping_add(1)) {
+            PlayTime { frames, ..time }
+        } else if let Some(seconds) = PlaySeconds::new(time.seconds.get().wrapping_add(1)) {
+            PlayTime {
+                frames: PlayFrames::ZERO,
+                seconds,
+                ..time
+            }
+        } else if let Some(minutes) = PlayMinutes::new(time.minutes.get().wrapping_add(1)) {
+            PlayTime {
+                frames: PlayFrames::ZERO,
+                seconds: PlaySeconds::ZERO,
+                minutes,
+                ..time
+            }
+        } else if let Some(hours) = PlayHours::new(time.hours.get().wrapping_add(1)) {
+            PlayTime {
+                frames: PlayFrames::ZERO,
+                seconds: PlaySeconds::ZERO,
+                minutes: PlayMinutes::ZERO,
+                hours,
+            }
+        } else {
+            time
+        };
         self.time
     }
 }
