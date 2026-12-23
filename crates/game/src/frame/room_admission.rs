@@ -273,7 +273,7 @@ impl Production {
 
         systems::check_scope(self.selection, systems::scene_selection())
             .map_err(|_| ShaftAdmissionFault::Scope)?;
-        let mut world = self.state.clone();
+        let mut world = self.state.as_ref().clone();
         let Some(ModeState::Played(mut room)) = world.mode.take() else {
             return Err(ShaftAdmissionFault::Scope);
         };
@@ -322,8 +322,11 @@ impl Production {
             entry_door,
             landing: played::landing_site::State::new(area, maps, shadows),
         };
-        world.mode = Some(ModeState::Escape(Box::new(Escape::Shaft(Box::new(shaft)))));
-        world.video = Some(live_video.into());
+        let admitted = crate::State {
+            mode: Some(ModeState::Escape(Box::new(Escape::Shaft(Box::new(shaft))))),
+            video: Some(live_video.into()),
+            ..world
+        };
         let loaded_content = Content {
             scene: Some(SceneContent::Escape(Box::new(content))),
             ..self.context.content.clone()
@@ -332,7 +335,7 @@ impl Production {
             played: None,
             ..self.context.rules.clone()
         };
-        *self = Self::admit_world(*world, self.selection, loaded_content, production_rules)
+        *self = Self::admit_world(admitted, self.selection, loaded_content, production_rules)
             .map_err(ShaftAdmissionFault::Admission)?;
         Ok(())
     }
