@@ -26,23 +26,86 @@ impl Image {
     }
 }
 
+struct LoadWord {
+    instruction: u16,
+    value: u16,
+}
+
+struct DriftInstructions {
+    advance: u16,
+    mask: u16,
+}
+
+const LOAD_WORDS: [LoadWord; 12] = [
+    LoadWord {
+        instruction: 0xbd82,
+        value: (-7_i16).cast_unsigned(),
+    },
+    LoadWord {
+        instruction: 0xbd8a,
+        value: 39,
+    },
+    LoadWord {
+        instruction: 0xbd92,
+        value: 0xfff0,
+    },
+    LoadWord {
+        instruction: 0xbd98,
+        value: 0x0010,
+    },
+    LoadWord {
+        instruction: 0xbd9e,
+        value: 0x0040,
+    },
+    LoadWord {
+        instruction: 0xbda4,
+        value: 0x0300,
+    },
+    LoadWord {
+        instruction: 0xbe83,
+        value: 0xff00,
+    },
+    LoadWord {
+        instruction: 0xbe89,
+        value: 0x0020,
+    },
+    LoadWord {
+        instruction: 0xbe8f,
+        value: 0x0030,
+    },
+    LoadWord {
+        instruction: 0xbe29,
+        value: 0x0001,
+    },
+    LoadWord {
+        instruction: 0xbe2f,
+        value: 0x0002,
+    },
+    LoadWord {
+        instruction: 0xbe35,
+        value: 0x0080,
+    },
+];
+
+const DRIFT_INSTRUCTIONS: [DriftInstructions; 3] = [
+    DriftInstructions {
+        advance: 0xbf38,
+        mask: 0xbf45,
+    },
+    DriftInstructions {
+        advance: 0xbf62,
+        mask: 0xbf6f,
+    },
+    DriftInstructions {
+        advance: 0xbf8c,
+        mask: 0xbf99,
+    },
+];
+
 fn scene() -> Image {
     let mut image = Image::new();
-    for (offset, value) in [
-        (0xbd82, (-7_i16).cast_unsigned()),
-        (0xbd8a, 39),
-        (0xbd92, 0xfff0),
-        (0xbd98, 0x0010),
-        (0xbd9e, 0x0040),
-        (0xbda4, 0x0300),
-        (0xbe83, 0xff00),
-        (0xbe89, 0x0020),
-        (0xbe8f, 0x0030),
-        (0xbe29, 0x0001),
-        (0xbe2f, 0x0002),
-        (0xbe35, 0x0080),
-    ] {
-        image.load(offset, value);
+    for LoadWord { instruction, value } in LOAD_WORDS {
+        image.load(instruction, value);
     }
     for offset in [0xbf22, 0xbf28, 0xbf4c, 0xbf52, 0xbf76, 0xbf7c] {
         image.load(offset, 0x0011);
@@ -50,8 +113,8 @@ fn scene() -> Image {
     for offset in [0xbfb3, 0xbfb9, 0xbea2, 0xbea8] {
         image.load(offset, 0x0022);
     }
-    for (drift, mask) in [(0xbf38, 0xbf45), (0xbf62, 0xbf6f), (0xbf8c, 0xbf99)] {
-        image.put(0x8b, drift, &[0x18, 0x69, 0x00, 0x01]);
+    for DriftInstructions { advance, mask } in DRIFT_INSTRUCTIONS {
+        image.put(0x8b, advance, &[0x18, 0x69, 0x00, 0x01]);
         image.put(0x8b, mask, &[0x29, 0xff, 0x01]);
     }
     image.put(0x8b, 0xbfc9, &[0x38, 0xe9, 0x00, 0x02]);
