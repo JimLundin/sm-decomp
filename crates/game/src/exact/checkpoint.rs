@@ -11,25 +11,28 @@ pub(crate) fn restore_seed(
     let world = canonical::from_bytes::<Box<State<SavedOpeningMusicState>>>(state)
         .map_err(AdmissionFault::Checkpoint)?;
     let mut restored_world = restore_music(*world, content)?;
-    if selection.contains(System::Scene)
-        && let Some(SceneContent::IntroRooms(intro_content)) = &content.scene
-        && let Some(ModeState::Intro(IntroState::Rooms(rooms_state))) = &mut restored_world.mode
-    {
-        let movement = restored_world
-            .movement
-            .as_ref()
-            .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
-        rooms_state
-            .restore_movement(movement, intro_content)
-            .map_err(AdmissionFault::IntroRooms)?;
-    }
-    if selection.contains(System::Scene)
-        && let Some(SceneContent::FrontEnd(front_end_content)) = &content.scene
-        && let Some(ModeState::FrontEnd(front_end_state)) = &mut restored_world.mode
-    {
-        front_end_state
-            .reattach(front_end_content)
-            .map_err(AdmissionFault::FrontEnd)?;
+    if selection.contains(System::Scene) {
+        match (&content.scene, &mut restored_world.mode) {
+            (
+                Some(SceneContent::IntroRooms(intro_content)),
+                Some(ModeState::Intro(IntroState::Rooms(rooms_state))),
+            ) => {
+                let movement = restored_world
+                    .movement
+                    .as_ref()
+                    .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
+                rooms_state
+                    .restore_movement(movement, intro_content)
+                    .map_err(AdmissionFault::IntroRooms)?;
+            }
+            (
+                Some(SceneContent::FrontEnd(front_end_content)),
+                Some(ModeState::FrontEnd(front_end_state)),
+            ) => front_end_state
+                .reattach(front_end_content)
+                .map_err(AdmissionFault::FrontEnd)?,
+            _ => {}
+        }
     }
     Ok(Box::new(restored_world))
 }
