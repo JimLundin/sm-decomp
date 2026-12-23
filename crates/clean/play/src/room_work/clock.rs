@@ -31,11 +31,15 @@ pub struct RoomCounts {
 impl RoomCounts {
     #[must_use]
     pub const fn after(self, finishing: Finishing) -> Self {
-        let finished = FinishedFrames(self.finished.0.wrapping_add(1));
+        let Self {
+            frame: FrameCount(frame),
+            finished: FinishedFrames(previously_finished),
+        } = self;
+        let finished = FinishedFrames(previously_finished.wrapping_add(1));
         match finishing {
             Finishing::Overrun => self,
             Finishing::Finished => Self {
-                frame: FrameCount(self.frame.0.wrapping_add(1)),
+                frame: FrameCount(frame.wrapping_add(1)),
                 finished,
             },
             Finishing::Restarts(_) => Self {
