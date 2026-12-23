@@ -72,39 +72,49 @@ fn item(bytes: &[u8]) -> Option<DelayItem> {
     if byte & 0x80 == 0 {
         return Some(DelayItem::Delay(byte));
     }
-    let pose = |index: usize| operands.get(index).map(|&pose| PoseId(u16::from(pose)));
-    let items = || {
-        Some(ItemBits(u16::from_le_bytes([
-            operands.first().copied()?,
-            operands.get(1).copied()?,
-        ])))
-    };
+    let pose = |value| PoseId(u16::from(value));
     let instruction = match byte & 0x0F {
         6 => Instruction::LoopIfHealthy,
         7 => Instruction::DrainedFalling,
-        8 => Instruction::AutoJumpTransition(pose(0)?),
-        9 => Instruction::ByItemsAndSpeed {
-            items: items()?,
-            without: BySpeed {
-                still: pose(2)?,
-                moving: pose(3)?,
-            },
-            with: BySpeed {
-                still: pose(4)?,
-                moving: pose(5)?,
-            },
-        },
-        0x0A => Instruction::BySpeed(BySpeed {
-            still: pose(0)?,
-            moving: pose(1)?,
-        }),
+        8 => Instruction::AutoJumpTransition(pose(operands.first().copied()?)),
+        9 => {
+            let &[
+                low,
+                high,
+                still_without,
+                moving_without,
+                still_with,
+                moving_with,
+            ] = operands.first_chunk()?;
+            Instruction::ByItemsAndSpeed {
+                items: ItemBits(u16::from_le_bytes([low, high])),
+                without: BySpeed {
+                    still: pose(still_without),
+                    moving: pose(moving_without),
+                },
+                with: BySpeed {
+                    still: pose(still_with),
+                    moving: pose(moving_with),
+                },
+            }
+        }
+        0x0A => {
+            let &[still, moving] = operands.first_chunk()?;
+            Instruction::BySpeed(BySpeed {
+                still: pose(still),
+                moving: pose(moving),
+            })
+        }
         0x0B => Instruction::WallJump,
-        0x0C => Instruction::ByItems {
-            items: items()?,
-            without: pose(2)?,
-            with: pose(3)?,
-        },
-        0x0D => Instruction::Transition(pose(0)?),
+        0x0C => {
+            let &[low, high, without, with] = operands.first_chunk()?;
+            Instruction::ByItems {
+                items: ItemBits(u16::from_le_bytes([low, high])),
+                without: pose(without),
+                with: pose(with),
+            }
+        }
+        0x0D => Instruction::Transition(pose(operands.first().copied()?)),
         0x0E => Instruction::GoBack(operands.first().copied()?),
         0x0F => Instruction::Loop,
         _ => Instruction::NoOp(byte),
