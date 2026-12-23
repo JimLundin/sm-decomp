@@ -192,7 +192,8 @@ fn music_waiting(wram: &[u8]) -> Result<sound::MusicWaiting, Outcome> {
         .and_then(|queue| queue.as_chunks::<2>().0.get(..MUSIC_ENTRIES))
         .ok_or_else(bad)?
         .iter()
-        .map(|word| u16::from_le_bytes(*word))
+        .copied()
+        .map(u16::from_le_bytes)
         .collect::<Vec<u16>>();
     if word(wram, MUSIC_TIMER)? == 1 {
         let start = usize::from(word(wram, MUSIC_QUEUE_START)? / 2) % MUSIC_ENTRIES;
