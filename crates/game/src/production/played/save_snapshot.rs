@@ -30,29 +30,8 @@ pub fn capture(
     location: (Area, StationId),
 ) -> Option<Capture> {
     let inventory = &progress.inventory;
-    let supplies = &inventory.supplies;
     let run = RunSnapshot {
-        profile: PlayerProfile {
-            owned: Gear {
-                items: inventory.items,
-                beams: inventory.beams,
-                unnamed: selected.profile.owned.unnamed,
-            },
-            in_use: equipped(inventory, selected.profile.in_use.unnamed),
-            energy: Stock {
-                count: room.health.energy.whole.get(),
-                capacity: supplies.energy_capacity.get(),
-            },
-            reserves: Stock {
-                count: supplies.reserve.energy.get(),
-                capacity: supplies.reserve.capacity.get(),
-            },
-            reserve_mode: Stored::Known(supplies.reserve.mode),
-            ammunition: supplies.ammunition,
-            weapon: Stored::Known(room.hud.selection.item()),
-            play_time: room.play_time,
-            ..selected.profile.clone()
-        },
+        profile: captured_profile(&selected.profile, room, inventory),
         progress: Progress {
             events: progress.events,
             bosses: progress.defeated,
@@ -76,6 +55,35 @@ pub fn capture(
         live_map: ExploredCells::new(live_map)?,
         location,
     })
+}
+
+fn captured_profile(
+    selected: &PlayerProfile,
+    room: &super::State,
+    inventory: &session::progress::Inventory,
+) -> PlayerProfile {
+    let supplies = &inventory.supplies;
+    PlayerProfile {
+        owned: Gear {
+            items: inventory.items,
+            beams: inventory.beams,
+            unnamed: selected.owned.unnamed,
+        },
+        in_use: equipped(inventory, selected.in_use.unnamed),
+        energy: Stock {
+            count: room.health.energy.whole.get(),
+            capacity: supplies.energy_capacity.get(),
+        },
+        reserves: Stock {
+            count: supplies.reserve.energy.get(),
+            capacity: supplies.reserve.capacity.get(),
+        },
+        reserve_mode: Stored::Known(supplies.reserve.mode),
+        ammunition: supplies.ammunition,
+        weapon: Stored::Known(room.hud.selection.item()),
+        play_time: room.play_time,
+        ..selected.clone()
+    }
 }
 
 pub(super) fn explored(hud: &HudState) -> MapCells {
