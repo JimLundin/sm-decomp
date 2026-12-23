@@ -187,7 +187,7 @@ fn offer_vector(row: &OfferRow) {
 }
 struct MusicTurn {
     before: SongState,
-    graphs: Vec<TrackContent>,
+    content: Content,
     state: State,
 }
 fn music_turn(
@@ -200,16 +200,12 @@ fn music_turn(
     if let Some(held) = reserved {
         state.reservations.clone_from(held);
     }
-    play(
-        &mut state,
-        &content(BTreeMap::new(), graphs.clone()),
-        &[],
-        ONE_MUSIC_TURN,
-    );
+    let content = content(BTreeMap::new(), graphs);
+    play(&mut state, &content, &[], ONE_MUSIC_TURN);
     assert_eq!(state.music_reply, state.resident_music_reply);
     MusicTurn {
         before,
-        graphs,
+        content,
         state,
     }
 }
@@ -235,7 +231,7 @@ fn progress_vector(row: &ProgressRow, fixture_mix: &SongMix) {
     assert_eq!(before.articulation, row.ratio, "{id} ratio");
     check_choices(
         id,
-        &turn.graphs[0],
+        &turn.content.tracks[0],
         &Choices {
             duration: Some(row.duration),
             ratio: Some(row.ratio),
@@ -279,7 +275,7 @@ fn ramp_vector(row: &RampRow, fixture_mix: &SongMix) {
     assert_eq!(before.loudness.0, row.volume, "{id} volume");
     check_choices(
         id,
-        &turn.graphs[0],
+        &turn.content.tracks[0],
         &Choices {
             target: Some(row.target),
             length: Some(row.length),
@@ -298,7 +294,9 @@ fn ramp_vector(row: &RampRow, fixture_mix: &SongMix) {
 fn restart_vector(row: &RestartRow, fixture_mix: &SongMix) {
     let id = &row.id;
     let turn = music_turn(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix), None);
-    let (first, second) = (&turn.before.tracks[0], &turn.before.tracks[1]);
+    let Some([first, second]) = turn.before.tracks.first_chunk() else {
+        panic!("{id}: expected two saved tracks");
+    };
     assert_eq!(row.root_completed, 0, "{id}");
     assert_eq!(second.note.0.get(), row.other_note_remaining, "{id}");
     assert_eq!(repeats(second), row.other_repeat_remaining, "{id}");
@@ -306,17 +304,19 @@ fn restart_vector(row: &RestartRow, fixture_mix: &SongMix) {
     assert_eq!(turn.before.mix.master.0, row.master_loudness, "{id}");
     assert_eq!(first.loudness.0, row.first_volume, "{id}");
     assert_eq!(second.loudness.0, row.second_volume, "{id}");
-    let (duration, ramp_length, ramp_target) = intro_choices(&turn.graphs[0]);
-    assert_eq!(duration, row.intro_first_duration, "{id}");
-    assert_eq!(ramp_length, row.intro_first_ramp_length, "{id}");
-    assert_eq!(ramp_target, row.intro_first_ramp_target, "{id}");
+    let intro = intro_choices(&turn.content.tracks[0]);
+    assert_eq!(intro.duration, row.intro_first_duration, "{id}");
+    assert_eq!(intro.ramp_length, row.intro_first_ramp_length, "{id}");
+    assert_eq!(intro.ramp_target, row.intro_first_ramp_target, "{id}");
     assert_eq!(
-        intro_choices(&turn.graphs[1]).0,
+        intro_choices(&turn.content.tracks[1]).duration,
         row.intro_second_duration,
         "{id}"
     );
     let song = &turn.state.song;
-    let (first_track, second_track) = (&song.tracks[0], &song.tracks[1]);
+    let Some([first_track, second_track]) = song.tracks.first_chunk() else {
+        panic!("{id}: expected two played tracks");
+    };
     assert_eq!(first_track.note.0.get(), row.after_first_note, "{id}");
     assert_eq!(second_track.note.0.get(), row.after_second_note, "{id}");
     assert_eq!(first_track.loudness.0, row.after_first_volume, "{id}");
@@ -373,7 +373,7 @@ fn control_vector(row: &ControlRow, fixture_mix: &SongMix) {
     }
     check_choices(
         id,
-        &turn.graphs[0],
+        &turn.content.tracks[0],
         &Choices {
             duration: row.duration,
             ratio: row.ratio,
@@ -393,14 +393,20 @@ fn control_vector(row: &ControlRow, fixture_mix: &SongMix) {
         assert_eq!(&turn.state.reservations, reserved, "{id}");
     }
 }
-fn intro_choices(graph: &TrackContent) -> (u8, u8, u8) {
-    let mut result = (0, 0, 0);
+#[derive(Default)]
+struct IntroChoices {
+    duration: u8,
+    ramp_length: u8,
+    ramp_target: u8,
+}
+fn intro_choices(graph: &TrackContent) -> IntroChoices {
+    let mut result = IntroChoices::default();
     for event in &graph.phrases[0] {
         match event {
-            MusicEvent::Timing { duration, .. } => result.0 = duration.0.get(),
+            MusicEvent::Timing { duration, .. } => result.duration = duration.0.get(),
             MusicEvent::Ramp { turns, target } => {
-                result.1 = turns.get();
-                result.2 = *target;
+                result.ramp_length = turns.get();
+                result.ramp_target = *target;
             }
             MusicEvent::Tone(_) | MusicEvent::Sustain => break,
             MusicEvent::Loudness(_)

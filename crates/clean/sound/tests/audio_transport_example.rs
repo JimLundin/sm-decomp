@@ -23,7 +23,7 @@ const fn mp(value: u8) -> MusicalPitch {
 const fn ep(value: u8) -> EffectPitch {
     EffectPitch::new(value).expect("admitted effect pitch")
 }
-fn invented_content() -> Content {
+fn invented_effects() -> BTreeMap<CueId, EffectClip> {
     let ordinary = EffectClip {
         parts: Vec::from([EffectPartContent {
             spans: Vec::from([EffectSpan {
@@ -52,7 +52,7 @@ fn invented_content() -> Content {
             2,
         )),
     };
-    let effects = BTreeMap::from([
+    BTreeMap::from([
         (CueId::Footstep, ordinary.clone()),
         (CueId::PlainSpin, ordinary.clone()),
         (CueId::SpinEnded, ordinary.clone()),
@@ -61,8 +61,10 @@ fn invented_content() -> Content {
         (CueId::SamusSilence, ordinary.clone()),
         (CueId::BackgroundSilence, ordinary),
         (CueId::Door, door),
-    ]);
-    let track = TrackContent {
+    ])
+}
+fn invented_track_graph() -> TrackContent {
+    TrackContent {
         phrases: Vec::from([
             Vec::from([
                 MusicEvent::Timing {
@@ -88,7 +90,11 @@ fn invented_content() -> Content {
                 MusicEvent::Complete,
             ]),
         ]),
-    };
+    }
+}
+fn invented_content() -> Content {
+    let effects = invented_effects();
+    let track = invented_track_graph();
     let mut rows = opening_rows();
     let spin = rows
         .iter_mut()
@@ -349,7 +355,8 @@ const INVENTED: Admission = Admission {
     echo_delay: 2,
 };
 fn refusal(change: impl FnOnce(&mut State, &mut Content)) -> Result<(), Inadmissible> {
-    let (mut audio, mut content) = (new_audio(), invented_content());
+    let mut audio = new_audio();
+    let mut content = invented_content();
     change(&mut audio, &mut content);
     INVENTED.state(&audio, &content, None)
 }
@@ -723,7 +730,8 @@ fn a_rumble_on_release_still_observes_the_hold() {
 
 #[test]
 fn admission_refuses_a_saved_reply_identity_other_than_the_resident_one() {
-    let (audio, content) = (new_audio(), invented_content());
+    let audio = new_audio();
+    let content = invented_content();
     let resident = audio.resident_music_reply.clone();
     assert_eq!(INVENTED.state(&audio, &content, Some(&resident)), Ok(()));
     let other = ResidentMusicReply {
@@ -833,22 +841,26 @@ fn the_playback_boundary_refuses_a_contact_request_on_action() {
     let content = invented_content();
     let group = SoundGroup::Action;
     let contact = Request::Cue(CueId::Footstep);
-    let mut state = new_audio();
-    state.groups[group].staged = contact;
+    let baseline = new_audio();
+
+    let mut staged = baseline.clone();
+    staged.groups[group].staged = contact;
     assert_eq!(
-        AudioPlayback::restore(&content, INVENTED, state.clone(), None).unwrap_err(),
+        AudioPlayback::restore(&content, INVENTED, staged, None).unwrap_err(),
         Inadmissible::RequestFamily
     );
-    state.groups[group].staged = Request::Absent;
-    state.groups[group].handled = contact;
+
+    let mut handled = baseline.clone();
+    handled.groups[group].handled = contact;
     assert_eq!(
-        AudioPlayback::restore(&content, INVENTED, state.clone(), None).unwrap_err(),
+        AudioPlayback::restore(&content, INVENTED, handled, None).unwrap_err(),
         Inadmissible::RequestFamily
     );
-    state.groups[group].handled = Request::Absent;
-    state.groups[group].reply = contact;
+
+    let mut reply = baseline;
+    reply.groups[group].reply = contact;
     assert_eq!(
-        AudioPlayback::restore(&content, INVENTED, state, None).unwrap_err(),
+        AudioPlayback::restore(&content, INVENTED, reply, None).unwrap_err(),
         Inadmissible::RequestFamily
     );
 }
