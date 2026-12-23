@@ -35,6 +35,41 @@ pub(super) struct TouchdownOpportunities {
     pub(super) graphics: TouchdownGraphics,
 }
 
+fn touchdown_sounds(prior_action: Action, sprite: Sprite, cue: Option<CueId>) -> Vec<EffectOffer> {
+    let mut requests = Vec::new();
+    if prior_action.spins() {
+        let offer = if prior_action == Action::Spinning && sprite == Sprite::ScrewAttack {
+            EffectOffer::usual(CueId::ScrewAttackEnded)
+        } else {
+            EffectOffer::new(CueId::SpinEnded, EffectOccasion::Touchdown)
+        };
+        requests.push(offer);
+    }
+    requests.extend(cue.map(EffectOffer::usual));
+    requests
+}
+
+const fn is_touchdown_response(kind: FloorResponseKind) -> bool {
+    matches!(
+        kind,
+        FloorResponseKind::UprightTouchdown
+            | FloorResponseKind::BallSettles
+            | FloorResponseKind::SpringHop
+            | FloorResponseKind::Rebound(_)
+    )
+}
+
+fn touchdown_cue(speed: VerticalSpeed) -> Option<CueId> {
+    let parts = speed.0;
+    if parts.pixel().0 >= HARD_SPEED {
+        Some(CueId::HardLand)
+    } else if parts.sub() != 0 {
+        Some(CueId::Land)
+    } else {
+        None
+    }
+}
+
 pub(super) fn opportunities(
     response: Option<FloorResponse>,
     contact: TouchdownContact,
@@ -47,28 +82,13 @@ pub(super) fn opportunities(
             graphics: TouchdownGraphics::Held,
         };
     }
-    let Some(accepted) = response.filter(|r| {
-        matches!(
-            r.kind,
-            FloorResponseKind::UprightTouchdown
-                | FloorResponseKind::BallSettles
-                | FloorResponseKind::SpringHop
-                | FloorResponseKind::Rebound(_)
-        )
-    }) else {
+    let Some(accepted) = response.filter(|candidate| is_touchdown_response(candidate.kind)) else {
         return TouchdownOpportunities {
             requests: Vec::new(),
             graphics: TouchdownGraphics::Held,
         };
     };
-    let speed = accepted.speed.0;
-    let cue = if speed.pixel().0 >= HARD_SPEED {
-        Some(CueId::HardLand)
-    } else if speed.sub() != 0 {
-        Some(CueId::Land)
-    } else {
-        None
-    };
+    let cue = touchdown_cue(accepted.speed);
     let graphics = if cue.is_some() {
         TouchdownGraphics::Published
     } else {
@@ -80,17 +100,6 @@ pub(super) fn opportunities(
             graphics,
         };
     }
-    let mut requests = Vec::new();
-    if prior_action.spins() {
-        let offer = if prior_action == Action::Spinning
-            && frame.sprite_before_movement == Sprite::ScrewAttack
-        {
-            EffectOffer::usual(CueId::ScrewAttackEnded)
-        } else {
-            EffectOffer::new(CueId::SpinEnded, EffectOccasion::Touchdown)
-        };
-        requests.push(offer);
-    }
-    requests.extend(cue.map(EffectOffer::usual));
+    let requests = touchdown_sounds(prior_action, frame.sprite_before_movement, cue);
     TouchdownOpportunities { requests, graphics }
 }
