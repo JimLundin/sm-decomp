@@ -5,6 +5,7 @@ use super::HIDDEN_Y;
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, Oam, OamEntry};
 use render::budget::{Placing as Budget, SlotsUsed};
+use render::piece::PieceOffset;
 use render::sprite::{SpriteArtBase, SpriteLook};
 
 fn batch(sprites: u16) -> NmiBatch {
@@ -148,15 +149,9 @@ fn an_empty_frame_hides_every_entry_and_clears_the_high_table() {
     assert_eq!(empty.oam.high, [0; _]);
 }
 
-fn one_piece((x, y): (i16, i8), look: SpriteLook) -> render::sprite::SpriteFigure {
-    use render::{
-        piece::PieceOffset,
-        sprite::{SpriteFigure, SpritePiece},
-    };
-    let piece = SpritePiece {
-        offset: PieceOffset::new(x, y).unwrap(),
-        look,
-    };
+fn one_piece(look: SpriteLook, offset: PieceOffset) -> render::sprite::SpriteFigure {
+    use render::sprite::{SpriteFigure, SpritePiece};
+    let piece = SpritePiece { offset, look };
     SpriteFigure::new(Vec::from([piece]), Vec::new()).unwrap()
 }
 
@@ -169,7 +164,6 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
         SpriteRank, SpriteSize as Size, frame,
     };
     let figure = one_piece(
-        (4, -2),
         SpriteLook {
             size: Size::Large,
             picture: SpritePicture::new(0x121).unwrap(),
@@ -177,6 +171,7 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
             priority: SpritePriority::new(2).unwrap(),
             flip: types::Flip::Down,
         },
+        PieceOffset::new(4, -2).unwrap(),
     );
     let request = SpriteDrawRequest {
         layer: SpriteLayer::SceneObjects,
@@ -358,7 +353,6 @@ fn owner_writes_are_atomic_and_keep_the_carried_table() {
     };
 
     let figure = one_piece(
-        (0, 0),
         SpriteLook {
             size: SpriteSize::Large,
             picture: SpritePicture::new(13).unwrap(),
@@ -366,6 +360,7 @@ fn owner_writes_are_atomic_and_keep_the_carried_table() {
             priority: SpritePriority::BEHIND_ALL,
             flip: Flip::None,
         },
+        PieceOffset::new(0, 0).unwrap(),
     );
     let ordinary = SpriteDrawRequest::unclipped(
         SpriteLayer::SceneObjects,
