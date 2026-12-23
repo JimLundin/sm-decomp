@@ -526,16 +526,14 @@ enum WorkResult {
 }
 
 const fn title_work(end: CutEnd, stage: TitleStage) -> WorkResult {
-    if matches!(end, CutEnd::Unfinished) {
-        return WorkResult::Open;
+    match (end, stage.way_out()) {
+        (CutEnd::Unfinished, _) => WorkResult::Open,
+        (CutEnd::Finished, Some(TitleStage::FileSelectBegins)) => {
+            WorkResult::WayOut(Some(ModeEnd::FileSelectReady))
+        }
+        (CutEnd::Finished, Some(_)) => WorkResult::WayOut(None),
+        (CutEnd::Finished, None) => WorkResult::Ended,
     }
-    if matches!(stage, TitleStage::FileSelectBegins) {
-        return WorkResult::WayOut(Some(ModeEnd::FileSelectReady));
-    }
-    if stage.way_out().is_some() {
-        return WorkResult::WayOut(None);
-    }
-    WorkResult::Ended
 }
 
 const fn unscheduled(recipient: OpeningRecipient) -> bool {
