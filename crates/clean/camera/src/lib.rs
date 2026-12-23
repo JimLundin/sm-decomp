@@ -128,21 +128,32 @@ impl Camera {
 
     #[must_use]
     pub fn step(self, rules: &Rules, frame: &Frame) -> Self {
-        let mut camera = self.change_lead(frame.lead);
+        let lead = frame.lead.applied(self.lead);
         let her = frame.samus.position;
         let motion = frame.samus.motion;
-        let reading = motion.reading(camera.last_read);
-        if let Some(placed) = motion.placed() {
-            camera.seen.y = fixed(num::Wrapping(placed.0), camera.seen.y.sub());
+        let reading = motion.reading(self.last_read);
+        let seen_y = match motion.placed() {
+            Some(placed) => fixed(num::Wrapping(placed.0), self.seen.y.sub()),
+            None => self.seen.y,
+        };
+        let seen = Pair {
+            x: self.seen.x,
+            y: seen_y,
+        };
+        let aim = aim(rules, frame, lead, reading);
+        let across = ViewLine::across(self.position);
+        let x = Line::new(frame, rules, seen, across).follow(aim.x);
+        let down = ViewLine::down(Pair {
+            x,
+            y: self.position.y,
+        });
+        let y = Line::new(frame, rules, seen, down).follow(aim.y);
+        Self {
+            position: Pair { x, y },
+            vertical_fraction: VerticalFraction(distance(her.y, seen_y).sub()),
+            seen: her,
+            lead,
+            last_read: reading,
         }
-        let aim = aim(rules, frame, camera.lead, reading);
-        let across = ViewLine::across(camera.position);
-        camera.position.x = Line::new(frame, rules, camera.seen, across).follow(aim.x);
-        let down = ViewLine::down(camera.position);
-        camera.position.y = Line::new(frame, rules, camera.seen, down).follow(aim.y);
-        camera.vertical_fraction = VerticalFraction(distance(her.y, camera.seen.y).sub());
-        camera.seen = her;
-        camera.last_read = reading;
-        camera
     }
 }
