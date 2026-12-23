@@ -56,9 +56,9 @@ impl Zebes {
             !matches!(matches.next(), Some((_, art)) if !art.entries.is_empty())
                 || matches.next().is_some()
         };
-        if let Some(placed) = required.find(missing) {
-            return Err(super::InvalidContent::ZebesPicture(placed.picture));
+        match required.find(missing) {
+            Some(placed) => Err(super::InvalidContent::ZebesPicture(placed.picture)),
+            None => Ok(()),
         }
-        Ok(())
     }
 }
