@@ -635,17 +635,24 @@ fn runs(names: &[RunName]) -> Set<Activity> {
     set
 }
 
-fn sounds(names: &[SoundName]) -> (Option<EffectOffer>, Option<PassageSoundPermission>) {
-    let mut offer = None;
-    let mut permission = None;
-    for &name in names {
-        match name {
-            SoundName::Held => permission = Some(PassageSoundPermission::Hold),
-            SoundName::LetThrough => permission = Some(PassageSoundPermission::Release),
-            SoundName::Silence => offer = Some(EffectOffer::usual(CueId::BackgroundSilence)),
-        }
+struct SoundExpectations {
+    offer: Option<EffectOffer>,
+    permission: Option<PassageSoundPermission>,
+}
+
+impl SoundExpectations {
+    fn of(names: &[SoundName]) -> Self {
+        let offer = names.iter().find_map(|name| match name {
+            SoundName::Silence => Some(EffectOffer::usual(CueId::BackgroundSilence)),
+            SoundName::Held | SoundName::LetThrough => None,
+        });
+        let permission = names.iter().rev().find_map(|name| match name {
+            SoundName::Held => Some(PassageSoundPermission::Hold),
+            SoundName::LetThrough => Some(PassageSoundPermission::Release),
+            SoundName::Silence => None,
+        });
+        Self { offer, permission }
     }
-    (offer, permission)
 }
 
 fn her_sound(names: &[HerSoundName]) -> Option<HerSound> {
@@ -884,9 +891,10 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
         &format!("{:?}", after.music),
         &format!("{:?}", report.music),
     );
+    let expected_sound = SoundExpectations::of(&after.sounds);
     found.check(
         "sounds",
-        &format!("{:?}", sounds(&after.sounds)),
+        &format!("{:?}", (expected_sound.offer, expected_sound.permission)),
         &format!("{:?}", (report.sound_offer, report.sound_permission)),
     );
     found.check(
