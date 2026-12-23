@@ -68,6 +68,7 @@ impl SaveFormat for Format {
             Second => slot_record(&b, pb, mb),
             Third => slot_record(&c, pc, mc),
         });
+        let Unused([retained_and_mark @ .., slot_word, check_word]) = ram.unused;
         let mut retained = RetainedBytes::zeroed();
         let mut mark = [0; MARK_BYTES];
         let (retained_pairs, _) = retained.as_mut_slice().as_chunks_mut::<2>();
@@ -75,11 +76,10 @@ impl SaveFormat for Format {
         for (dst, word) in retained_pairs
             .iter_mut()
             .chain(mark_pairs)
-            .zip(ram.unused.0)
+            .zip(retained_and_mark)
         {
             *dst = word.to_le_bytes();
         }
-        let [slot_word, check_word] = ram.unused.0.last_chunk::<2>().copied().unwrap_or_default();
         Cartridge {
             slots,
             selection: RememberedSelection {
