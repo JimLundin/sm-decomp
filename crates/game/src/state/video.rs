@@ -143,11 +143,13 @@ impl Scroll {
         }
     }
 
-    pub(crate) const fn from_pixels(pixels: types::Pair<types::Px>) -> Self {
-        Self {
-            x: pixels.x.0,
-            y: pixels.y.0,
-        }
+    pub(crate) const fn from_pixels(
+        types::Pair {
+            x: core::num::Wrapping(x),
+            y: core::num::Wrapping(y),
+        }: types::Pair<types::Px>,
+    ) -> Self {
+        Self { x, y }
     }
 
     pub(crate) const fn latched(self) -> Self {
@@ -468,8 +470,8 @@ fn restore_sprite_cursor<'de, D: serde::Deserializer<'de>>(
     reader: D,
 ) -> Result<render::budget::SlotsUsed, D::Error> {
     use render::budget::{Rules, SlotsUsed};
-    let stored = SlotsUsed::deserialize(reader)?;
-    SlotsUsed::restore(Rules::REFERENCE, stored.0)
+    let SlotsUsed(stored) = SlotsUsed::deserialize(reader)?;
+    SlotsUsed::restore(Rules::REFERENCE, stored)
         .map_err(|_| serde::de::Error::custom("sprite cursor beyond the physical table's reach"))
 }
 
