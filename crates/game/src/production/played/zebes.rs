@@ -233,13 +233,13 @@ fn append_picture(
         .and_then(SpriteColourRow::new)
         .ok_or(Fault::Sprite)?;
     let pieces = map.entries.iter().map(|entry| {
-        let mut piece = entry.wrapping_piece()?;
+        let piece = entry.wrapping_piece()?;
         let point = intent.piece_position(piece.offset);
-        piece.offset = PieceOffset::new(
+        let offset = PieceOffset::new(
             wrapping_column(point.x),
             point.y.to_le_bytes()[0].cast_signed(),
         )?;
-        Some(piece)
+        Some(render::sprite::SpritePiece { offset, ..piece })
     });
     let figure = SpriteFigure::new(
         pieces.collect::<Option<_>>().ok_or(Fault::Sprite)?,
