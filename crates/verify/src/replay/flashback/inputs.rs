@@ -112,9 +112,14 @@ pub(crate) struct ActorTurn<'a> {
     pub current: &'a FrameRecord,
 }
 
+struct RecordedCut {
+    input: Input,
+    reached: Option<Reached>,
+}
+
 pub(crate) struct Inputs {
     background_y: RoomBackgroundY,
-    tape: CutTape<(Input, Option<Reached>)>,
+    tape: CutTape<RecordedCut>,
 }
 
 impl Inputs {
@@ -166,13 +171,15 @@ impl Inputs {
             }),
             CutEnd::Unfinished => None,
         };
-        self.tape.push((Input { work, camera }, reached));
+        self.tape.push(RecordedCut {
+            input: Input { work, camera },
+            reached,
+        });
         Ok(())
     }
 
     pub(super) fn reached_colours(&self, cut: u64) -> Result<Option<Reached>, Outcome> {
-        let (_, reached) = self.tape.at(cut)?;
-        Ok(*reached)
+        Ok(self.tape.at(cut)?.reached)
     }
 
     pub(crate) fn advance(
@@ -180,7 +187,7 @@ impl Inputs {
         production: &mut Production,
         cut: u64,
     ) -> Result<ProductionOutputs, Outcome> {
-        let (input, _) = self.tape.at(cut)?;
+        let input = &self.tape.at(cut)?.input;
         let phase = match &input.work {
             Work::Start(y) => Phase::Start(*y),
             Work::Held => Phase::Held,
@@ -211,6 +218,11 @@ fn centre(record: &FrameRecord, slot: usize) -> u32 {
         | u32::from(word(record, SHOT_SUB_X.saturating_add(slot)))
 }
 
+struct MissileMotion {
+    x: u32,
+    velocity: i32,
+}
+
 fn missiles(
     previous: &FrameRecord,
     current: &FrameRecord,
@@ -238,14 +250,14 @@ fn missiles(
     for id in (0..5_u8).rev() {
         let slot = usize::from(id).saturating_mul(2);
         let candidate = if born == Some(id) {
-            Some((
-                u32::from(word(previous, SAMUS_X).wrapping_sub(11)) << 16,
-                -256_i32,
-            ))
+            Some(MissileMotion {
+                x: u32::from(word(previous, SAMUS_X).wrapping_sub(11)) << 16,
+                velocity: -256,
+            })
         } else {
             earlier_missile(previous, slot, cut)?
         };
-        let Some((x, velocity)) = candidate else {
+        let Some(MissileMotion { x, velocity }) = candidate else {
             continue;
         };
         let next_x = x.wrapping_add_signed(velocity << 8);
@@ -266,7 +278,7 @@ fn earlier_missile(
     record: &FrameRecord,
     slot: usize,
     cut: u64,
-) -> Result<Option<(u32, i32)>, Outcome> {
+) -> Result<Option<MissileMotion>, Outcome> {
     if word(record, SHOT_TYPE.saturating_add(slot)) & SHOT_KIND != MISSILE {
         return Ok(None);
     }
@@ -277,8 +289,8 @@ fn earlier_missile(
         ));
     }
     let velocity = word(record, SHOT_VELOCITY.saturating_add(slot)).cast_signed();
-    Ok(Some((
-        centre(record, slot),
-        i32::from(velocity).wrapping_sub(80),
-    )))
+    Ok(Some(MissileMotion {
+        x: centre(record, slot),
+        velocity: i32::from(velocity).wrapping_sub(80),
+    }))
 }
