@@ -63,10 +63,10 @@ impl TryFrom<String> for Room {
 
 fn check_indices(seeds: &[RoomSeed]) -> Result<(), String> {
     let mut indices = BTreeSet::new();
-    if let Some(seed) = seeds.iter().find(|seed| !indices.insert(seed.room_index)) {
-        return Err(format!("seed {} given twice", seed.room_index));
+    match seeds.iter().find(|seed| !indices.insert(seed.room_index)) {
+        Some(seed) => Err(format!("seed {} given twice", seed.room_index)),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 fn read<T>(path: &Path, parse: impl FnOnce(&str) -> Result<T, String>) -> Result<T, String> {
