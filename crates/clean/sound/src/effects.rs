@@ -6,6 +6,34 @@ use crate::pitch::EffectPitch;
 use crate::refusal::Inadmissible;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU8;
+#[derive(Clone, Copy, Default)]
+pub(crate) struct OccupiedVoices {
+    bits: u8,
+}
+
+impl OccupiedVoices {
+    pub(crate) const fn adding(self, voice: EffectVoiceId) -> Self {
+        Self {
+            bits: self.bits | voice_bit(voice),
+        }
+    }
+
+    const fn has(self, voice: EffectVoiceId) -> bool {
+        self.bits & voice_bit(voice) != 0
+    }
+}
+
+const fn voice_bit(voice: EffectVoiceId) -> u8 {
+    match voice {
+        EffectVoiceId::V7 => 0b10_0000,
+        EffectVoiceId::V6 => 0b01_0000,
+        EffectVoiceId::V5 => 0b00_1000,
+        EffectVoiceId::V4 => 0b00_0100,
+        EffectVoiceId::V3 => 0b00_0010,
+        EffectVoiceId::V2 => 0b00_0001,
+    }
+}
+
 const POOL: [EffectVoiceId; 6] = [
     EffectVoiceId::V7,
     EffectVoiceId::V6,
@@ -122,7 +150,7 @@ impl<'a> AdmittedGroup<'a> {
     pub(crate) fn turn(
         &mut self,
         clips: &'a BTreeMap<CueId, EffectClip>,
-        occupied: &BTreeSet<EffectVoiceId>,
+        occupied: OccupiedVoices,
         echo_voices: &mut BTreeSet<VoiceId>,
     ) -> Result<(), EffectTurnError> {
         let changed = self.staged != self.handled;
@@ -152,7 +180,7 @@ impl<'a> AdmittedGroup<'a> {
 
     fn activate(
         &mut self,
-        occupied: &BTreeSet<EffectVoiceId>,
+        occupied: OccupiedVoices,
         echo_voices: &mut BTreeSet<VoiceId>,
     ) -> Result<(), EffectTurnError> {
         if let Current::Prepared { cue, clip } = self.current {
@@ -221,12 +249,12 @@ fn pair<'a>(
 
 fn allocate(
     count: usize,
-    occupied: &BTreeSet<EffectVoiceId>,
+    occupied: OccupiedVoices,
     echo_voices: &mut BTreeSet<VoiceId>,
 ) -> Option<Vec<PartState>> {
     let voices: Vec<_> = POOL
         .into_iter()
-        .filter(|voice| !occupied.contains(voice))
+        .filter(|&voice| !occupied.has(voice))
         .take(count)
         .collect();
     if voices.len() != count {

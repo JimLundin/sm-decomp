@@ -1,7 +1,7 @@
 use crate::admission::Admission;
 use crate::audio::{Content, CueId, EffectVoiceId, ResidentMusicReply, SoundGroup, State};
 use crate::effect_bank::EffectRefusal;
-use crate::effects::{AdmittedGroup, EffectTurnError};
+use crate::effects::{AdmittedGroup, EffectTurnError, OccupiedVoices};
 use crate::music;
 use crate::music::AdmittedSong;
 use crate::refusal::Inadmissible;
@@ -264,18 +264,22 @@ impl<'a> LiveState<'a> {
             let occupied = self.occupied_beyond(group);
             let audio = &mut self.groups[group];
             audio
-                .turn(&content.effects, &occupied, &mut self.song.mix.echo_voices)
+                .turn(&content.effects, occupied, &mut self.song.mix.echo_voices)
                 .map_err(|error| AudioFrameError::from_turn(group, error))?;
             audio.publish(self.sender.request_lines[group]);
         }
         Ok(())
     }
-    fn occupied_beyond(&self, group: SoundGroup) -> BTreeSet<EffectVoiceId> {
+    fn occupied_beyond(&self, group: SoundGroup) -> OccupiedVoices {
         let others = self
             .groups
             .iter()
             .filter(|(other, _)| *other != group)
             .flat_map(|(_, audio)| audio.owned_voices());
-        self.reservations.iter().copied().chain(others).collect()
+        self.reservations
+            .iter()
+            .copied()
+            .chain(others)
+            .fold(OccupiedVoices::default(), OccupiedVoices::adding)
     }
 }
