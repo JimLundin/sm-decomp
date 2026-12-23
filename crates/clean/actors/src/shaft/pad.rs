@@ -5,7 +5,7 @@ use core::num::Wrapping;
 use serde::Deserialize;
 use types::program::clip::{self, Clip};
 use types::program::{Cursor, Frames, Program, Step, StepIndex};
-use types::{Fixed, Pair, Parts, Px};
+use types::{Fixed, Pair, Parts, Px, is_pixel_below};
 
 use crate::population::rules::Rules;
 use crate::shaft::look::AlternatingLook;
@@ -95,7 +95,7 @@ impl Pad {
                 her_y,
             };
         }
-        if !above_floor(her_y, floor) {
+        if !is_pixel_below(her_y, floor) {
             return PadRun {
                 pad: None,
                 her_y: floor,
@@ -131,10 +131,6 @@ impl Pad {
             position: self.position,
         })
     }
-}
-
-const fn above_floor(her_y: Px, floor: Px) -> bool {
-    her_y.0.wrapping_sub(floor.0).cast_signed() < 0
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

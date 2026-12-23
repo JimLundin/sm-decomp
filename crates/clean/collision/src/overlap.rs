@@ -1,12 +1,8 @@
-use types::{Hitbox, Px, part_below};
-
-const fn distance(a: Px, b: Px) -> u16 {
-    a.0.wrapping_sub(b.0).cast_signed().unsigned_abs()
-}
+use types::{Hitbox, Px, is_pixel_below, pixel_distance};
 
 const fn axis_overlap(a: Px, b: Px, a_radius: Px, b_radius: Px) -> bool {
     let (sum, overflowed) = a_radius.0.overflowing_add(b_radius.0);
-    overflowed || distance(a, b) < sum
+    overflowed || pixel_distance(a, b) < sum
 }
 
 #[must_use]
@@ -16,7 +12,7 @@ pub const fn radii_overlap(a: Hitbox, b: Hitbox) -> bool {
 }
 
 const fn wrapped_axis_overlap(a: Px, b: Px, a_radius: Px, b_radius: Px) -> bool {
-    distance(a, b) < a_radius.0.wrapping_add(b_radius.0)
+    pixel_distance(a, b) < a_radius.0.wrapping_add(b_radius.0)
 }
 
 #[must_use]
@@ -36,8 +32,8 @@ pub struct ContactEdges {
 #[must_use]
 pub fn edges_touch(edges: ContactEdges, body: Hitbox) -> bool {
     let Hitbox { centre, radius, .. } = body;
-    part_below(edges.left.0, (centre.x + radius.x).0)
-        && !part_below(edges.right.0, (centre.x - radius.x).0)
-        && part_below(edges.top.0, (centre.y + radius.y).0)
-        && !part_below(edges.bottom.0, (centre.y - radius.y).0)
+    is_pixel_below(edges.left, centre.x + radius.x)
+        && !is_pixel_below(edges.right, centre.x - radius.x)
+        && is_pixel_below(edges.top, centre.y + radius.y)
+        && !is_pixel_below(edges.bottom, centre.y - radius.y)
 }

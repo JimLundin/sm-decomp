@@ -1,4 +1,4 @@
-use types::{Pair, Px};
+use types::{Pair, Px, pixel_distance};
 
 use crate::bosses::ridley::phase::{FlightPhase, RidleyPhase};
 
@@ -31,7 +31,7 @@ impl TailAim {
         }
         let arc = if self.random % TURN >= CHANCE_FROM {
             CHANCE_ARC
-        } else if (her.x - self.origin.x).0.cast_signed().unsigned_abs() < REACH {
+        } else if pixel_distance(her.x, self.origin.x) < REACH {
             FORWARD_ARC
         } else {
             return None;

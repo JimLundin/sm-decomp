@@ -86,6 +86,16 @@ pub const fn part_below(a: u16, b: u16) -> bool {
 }
 
 #[must_use]
+pub const fn is_pixel_below(a: Px, b: Px) -> bool {
+    part_below(a.0, b.0)
+}
+
+#[must_use]
+pub const fn pixel_distance(a: Px, b: Px) -> u16 {
+    a.0.wrapping_sub(b.0).cast_signed().unsigned_abs()
+}
+
+#[must_use]
 pub const fn below(a: u16, b: u16) -> bool {
     part_below(a, b)
 }

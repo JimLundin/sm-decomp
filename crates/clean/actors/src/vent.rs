@@ -10,7 +10,7 @@ use types::bounded::Bounded;
 use types::bounded_quantity;
 use types::ceres_shaft::ShaftView;
 use types::program::Cursor;
-use types::{Hit, Pair, PushFrames, Px, Side, part_below};
+use types::{Hit, Pair, PushFrames, Px, Side, is_pixel_below};
 
 use crate::clock::{ActorClock, Participation};
 use crate::population::contact::{Her, placed_edges};
@@ -138,10 +138,10 @@ impl Vent {
     #[must_use]
     pub fn in_view(self, camera: Pair<Px>) -> bool {
         let Pair { x, y } = self.position;
-        !part_below((x + WINDOW_LEFT).0, camera.x.0)
-            && !part_below((camera.x + WINDOW_RIGHT).0, x.0)
-            && !part_below((y + WINDOW_TOP).0, camera.y.0)
-            && !part_below((camera.y + WINDOW_BOTTOM).0, y.0)
+        !is_pixel_below(x + WINDOW_LEFT, camera.x)
+            && !is_pixel_below(camera.x + WINDOW_RIGHT, x)
+            && !is_pixel_below(y + WINDOW_TOP, camera.y)
+            && !is_pixel_below(camera.y + WINDOW_BOTTOM, y)
     }
 
     #[must_use]
@@ -180,7 +180,7 @@ impl Vent {
         {
             return None;
         }
-        let right = !part_below(her.position.x.0, self.position.x.0);
+        let right = !is_pixel_below(her.position.x, self.position.x);
         Some(Hit {
             side: if right { Side::Right } else { Side::Left },
             push: PUSH,

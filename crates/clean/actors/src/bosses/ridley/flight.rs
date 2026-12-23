@@ -2,7 +2,7 @@ use core::num::Wrapping;
 
 use types::bounded::Bounded;
 use types::bounded_quantity;
-use types::{Pair, Px};
+use types::{Pair, Px, is_pixel_below, pixel_distance};
 
 use crate::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPhase};
 use crate::population::stage::{Shake, ShakeLayers, ShakeMotion, ShakeStart};
@@ -168,9 +168,9 @@ pub(super) fn hover(
     Steered::flying(FlightPhase::Hovering, pulled_speed, remaining_hovers)
 }
 
-fn near_his_point(position: Pair<Px>) -> bool {
-    let near = |at: Px, point: Px| (at - point).0.cast_signed().unsigned_abs() <= NEAR_HIS_POINT;
-    near(position.x, HIS_POINT.x) && near(position.y, HIS_POINT.y)
+const fn near_his_point(position: Pair<Px>) -> bool {
+    pixel_distance(position.x, HIS_POINT.x) <= NEAR_HIS_POINT
+        && pixel_distance(position.y, HIS_POINT.y) <= NEAR_HIS_POINT
 }
 
 const fn attack(random: u16) -> Attack {
@@ -297,7 +297,7 @@ fn pulled(p: Px, q: Px, v: Speed, divisor: u16) -> Speed {
 }
 
 pub(super) const fn short_of(at: Px, edge: Px) -> bool {
-    at.0.wrapping_sub(edge.0).cast_signed() < 0
+    is_pixel_below(at, edge)
 }
 
 struct AxisMove {
