@@ -111,8 +111,13 @@ const WAVES: [Wave; 3] = [
     },
 ];
 
+struct ScheduledBurst {
+    id: BurstId,
+    placement: Placement,
+}
+
 impl Wave {
-    fn due_at(&self, age: PictureAge) -> Vec<(BurstId, Placement)> {
+    fn due_at(&self, age: PictureAge) -> Vec<ScheduledBurst> {
         let indexed = self.placements.iter().copied().enumerate();
         let launch = match self.cadence {
             Cadence::Together => None,
@@ -134,7 +139,7 @@ impl Wave {
                     group: self.group,
                     occurrence,
                 };
-                Some((id, placement))
+                Some(ScheduledBurst { id, placement })
             })
             .collect()
     }
@@ -148,8 +153,8 @@ pub(crate) const fn screen_anchor(pivot: Pair<i16>, scroll: Pair<i16>) -> Pair<F
     }
 }
 
-fn launch(bursts: &mut Vec<Burst>, id: BurstId, placement: Placement, anchor: Pair<Fixed>) {
-    bursts.push(Burst {
+fn launched(id: BurstId, placement: Placement, anchor: Pair<Fixed>) -> Burst {
+    Burst {
         id,
         cursor: program::Cursor {
             hold: placement.first_picture_delay,
@@ -159,7 +164,7 @@ fn launch(bursts: &mut Vec<Burst>, id: BurstId, placement: Placement, anchor: Pa
             x: anchor.x + placement.offset.x,
             y: anchor.y + placement.offset.y,
         },
-    });
+    }
 }
 
 pub(crate) fn launch_final(bursts: &mut Vec<Burst>, center: Pair<Fixed>) {
@@ -167,14 +172,14 @@ pub(crate) fn launch_final(bursts: &mut Vec<Burst>, center: Pair<Fixed>) {
         group: BurstGroup::Final,
         occurrence: num::NonZeroU8::MIN,
     };
-    launch(bursts, id, FINAL_BURST, center);
+    bursts.push(launched(id, FINAL_BURST, center));
 }
 
 pub(crate) fn launch_scheduled(state: &mut ExplosionState, pivot: Pair<i16>) {
     let anchor = screen_anchor(pivot, state.pose.whole_pixels());
     for wave in &WAVES {
-        for (id, placement) in wave.due_at(state.age) {
-            launch(&mut state.bursts, id, placement, anchor);
+        for ScheduledBurst { id, placement } in wave.due_at(state.age) {
+            state.bursts.push(launched(id, placement, anchor));
         }
     }
 }

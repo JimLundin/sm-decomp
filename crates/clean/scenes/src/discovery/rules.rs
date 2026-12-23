@@ -48,9 +48,14 @@ impl Rules {
     };
 }
 
+pub(super) struct ChaseStep {
+    pub place: Coord,
+    pub speed: Speed,
+}
+
 impl Chase {
     #[must_use]
-    pub(crate) fn toward(self, target: i32, place: Coord, speed: Speed) -> (Coord, Speed) {
+    pub(super) fn toward(self, target: i32, place: Coord, speed: Speed) -> ChaseStep {
         let directed_speed = if target >= place.whole() {
             Speed(speed.0.saturating_add(self.rate.0).min(self.limit.0))
         } else {
@@ -61,6 +66,9 @@ impl Chase {
                     .max(self.limit.0.saturating_neg()),
             )
         };
-        (place.moved(directed_speed.per_frame()), directed_speed)
+        ChaseStep {
+            place: place.moved(directed_speed.per_frame()),
+            speed: directed_speed,
+        }
     }
 }

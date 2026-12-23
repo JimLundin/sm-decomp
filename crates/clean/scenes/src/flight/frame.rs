@@ -7,7 +7,7 @@ use render::sprite::SpriteFrame;
 use sound::{MusicReply, MusicRequest};
 
 use crate::fade_rhythm::Rules;
-use crate::flight::drawing::{DrawnSprite, drawn};
+use crate::flight::drawing::{DrawnSprite, FlightPicture, drawn};
 use crate::flight::sprites::{advance_vortex, drift, rush};
 use crate::flight::stages::StageEvents;
 
@@ -100,7 +100,10 @@ impl Flight {
             rush(&mut state.sprites, &mut state.pose.scroll);
         }
         drift(&mut state.sprites);
-        let (sprites, sprite_frame) = drawn(&state.sprites, &self.scene, self.sprite_budget);
+        let FlightPicture {
+            sprites,
+            sprite_frame,
+        } = drawn(&state.sprites, &self.scene, self.sprite_budget);
         FlightReport {
             plane: transform(state.pose),
             view: FlightView::for_stage(state.stage),

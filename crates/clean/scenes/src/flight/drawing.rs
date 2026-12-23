@@ -41,38 +41,31 @@ pub struct DrawnSprite {
     pub request: SpriteRequestIndex,
 }
 
-pub(crate) fn drawn(
+pub(super) struct FlightPicture {
+    pub sprites: Vec<DrawnSprite>,
+    pub sprite_frame: SpriteFrame,
+}
+
+pub(super) fn drawn(
     sprites: &FlightSprites,
     scene: &Scene,
     sprite_budget: budget::Rules,
-) -> (Vec<DrawnSprite>, SpriteFrame) {
+) -> FlightPicture {
     let mut requests = Vec::new();
     let mut sprites_drawn = Vec::new();
     for (index, kind) in DRAW_ORDER.into_iter().enumerate() {
         let Some(rank) = u8::try_from(index).ok().and_then(SpriteRank::new) else {
             break;
         };
-        let Some((appearance, place)) = placed(sprites, &scene.vortex, kind) else {
-            continue;
-        };
-        let request = SpriteDrawRequest {
-            rank,
-            colours: SpriteColours::Replaced(colour_row(scene.colours, appearance)),
-            clip: SpriteClip::Parks,
-            window: Some(CINEMATIC_SPRITE_WINDOW),
-            ..SpriteDrawRequest::unclipped(
-                SpriteLayer::SceneObjects,
-                look(&scene.looks, appearance),
-                whole_pixels(place),
-                Placing::Capped,
-            )
-        };
-        sprites_drawn.push(DrawnSprite {
-            appearance,
-            place: request.place,
-            request: SpriteRequestIndex(requests.len()),
-        });
-        requests.push(request);
+        if let Some(SpriteOffer { appearance, place }) = offered(sprites, &scene.vortex, kind) {
+            let request = request(scene, appearance, whole_pixels(place), rank);
+            sprites_drawn.push(DrawnSprite {
+                appearance,
+                place: request.place,
+                request: SpriteRequestIndex(requests.len()),
+            });
+            requests.push(request);
+        }
     }
     let sprite_frame = frame(
         sprite_budget,
@@ -85,25 +78,58 @@ pub(crate) fn drawn(
             Some(SpriteRequestOutcome::Admitted { .. })
         )
     });
-    (sprites_drawn, sprite_frame)
+    FlightPicture {
+        sprites: sprites_drawn,
+        sprite_frame,
+    }
 }
 
-fn placed(
+struct SpriteOffer {
+    appearance: Appearance,
+    place: Place,
+}
+
+fn request(
+    scene: &Scene,
+    appearance: Appearance,
+    at: WholePlace,
+    rank: SpriteRank,
+) -> SpriteDrawRequest<'_> {
+    SpriteDrawRequest {
+        rank,
+        colours: SpriteColours::Replaced(colour_row(scene.colours, appearance)),
+        clip: SpriteClip::Parks,
+        window: Some(CINEMATIC_SPRITE_WINDOW),
+        ..SpriteDrawRequest::unclipped(
+            SpriteLayer::SceneObjects,
+            look(&scene.looks, appearance),
+            at,
+            Placing::Capped,
+        )
+    }
+}
+
+fn offered(
     sprites: &FlightSprites,
     program: &VortexProgram,
     kind: FlightSprite,
-) -> Option<(Appearance, Place)> {
+) -> Option<SpriteOffer> {
     match kind {
-        FlightSprite::RushingStars => sprites
-            .rushing_stars
-            .map(|stars| (Appearance::RushingStars, stars.place)),
-        FlightSprite::Drifting(drifter) => {
-            sprites.drifting[drifter].map(|sprite| (Appearance::Drifting(drifter), sprite.place))
-        }
+        FlightSprite::RushingStars => sprites.rushing_stars.map(|stars| SpriteOffer {
+            appearance: Appearance::RushingStars,
+            place: stars.place,
+        }),
+        FlightSprite::Drifting(drifter) => sprites.drifting[drifter].map(|sprite| SpriteOffer {
+            appearance: Appearance::Drifting(drifter),
+            place: sprite.place,
+        }),
         FlightSprite::Vortex => {
             let vortex = sprites.vortex?;
             let &look = program.showing(vortex.cursor?)?;
-            Some((Appearance::Vortex(look), vortex.motion.place))
+            Some(SpriteOffer {
+                appearance: Appearance::Vortex(look),
+                place: vortex.motion.place,
+            })
         }
     }
 }

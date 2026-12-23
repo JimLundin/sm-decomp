@@ -3,7 +3,7 @@ use crate::discovery::state::{
 };
 use types::Pair;
 
-use crate::discovery::rules::Rules;
+use crate::discovery::rules::{ChaseStep, Rules};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BabyCall {
@@ -56,11 +56,11 @@ fn rise(baby: &mut Hatchling, samus_y: i32, rules: &Rules) -> BabyCall {
         BabyCall::Silent
     };
     let target = samus_y.saturating_sub(rules.rise_height);
-    let (y, next_vertical) = rules.rise.toward(target, baby.place.y, vertical);
-    baby.place.y = y;
-    baby.motion = if next_vertical.negative() {
+    let step = rules.rise.toward(target, baby.place.y, vertical);
+    baby.place.y = step.place;
+    baby.motion = if step.speed.negative() {
         BabyMotion::Rising {
-            vertical: next_vertical,
+            vertical: step.speed,
             slime: if sheds { Slime::Shed } else { slime },
         }
     } else {
@@ -96,8 +96,14 @@ fn follow(
         return BabyCall::Silent;
     };
     let goal_height = samus.y.saturating_sub(rules.follow_height);
-    let (x, vx) = rules.follow.x.toward(samus.x, baby.place.x, velocity.x);
-    let (y, vy) = rules.follow.y.toward(goal_height, baby.place.y, velocity.y);
+    let ChaseStep {
+        place: x,
+        speed: vx,
+    } = rules.follow.x.toward(samus.x, baby.place.x, velocity.x);
+    let ChaseStep {
+        place: y,
+        speed: vy,
+    } = rules.follow.y.toward(goal_height, baby.place.y, velocity.y);
     baby.place = Pair { x, y };
     *order = if vx.negative() {
         DiscoveryOrder::SceneFirst
