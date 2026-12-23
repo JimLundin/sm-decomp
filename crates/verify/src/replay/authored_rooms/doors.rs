@@ -1,6 +1,6 @@
 mod live;
 
-use super::movement::{self, Pad};
+use super::movement::{self, MovementTurn, Pad};
 use core::num::Wrapping;
 use data::assets::{Rooms, world};
 use game::production::{played::passage, room_loading, world::MovementWorld};
@@ -288,7 +288,7 @@ impl DoorCase {
             .iter()
             .find(|a| a.name == expected.approach)
             .unwrap();
-        let (samus, reached) = approach.travel(&super::geometry(live), &self.motion);
+        let MovementTurn { samus, reached } = approach.travel(&super::geometry(live), &self.motion);
         let contacts: Vec<&Touch> = reached
             .iter()
             .filter(|touch| {
@@ -428,11 +428,7 @@ impl DoorCase {
 }
 
 impl Approach {
-    fn travel(
-        &self,
-        world: &MovementWorld,
-        motion: &Motion,
-    ) -> (player::movement::Samus, Vec<Touch>) {
+    fn travel(&self, world: &MovementWorld, motion: &Motion) -> MovementTurn {
         let samus = self.samus(motion);
         let [x, y] = self.radius.map(Wrapping);
         let mut grounded = world.clone();

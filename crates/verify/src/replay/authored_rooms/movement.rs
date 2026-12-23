@@ -44,14 +44,25 @@ fn buttons(buttons: &[Button]) -> Buttons {
 }
 
 #[derive(Clone, Copy)]
+pub(crate) struct NextPose {
+    pub pose: Pose,
+    pub radius: Radius,
+}
+
+#[derive(Clone, Copy)]
 pub(crate) struct PoseChange {
     pub radius: Radius,
-    pub next: Option<(Pose, Radius)>,
+    pub next: Option<NextPose>,
+}
+
+pub(crate) struct MovementTurn {
+    pub samus: Samus,
+    pub reached: Vec<Touch>,
 }
 
 fn next_radius(pose: Pose, change: PoseChange) -> Radius {
     match change.next {
-        Some((next, radius)) if next == pose => radius,
+        Some(next) if next.pose == pose => next.radius,
         Some(_) | None => change.radius,
     }
 }
@@ -61,14 +72,14 @@ pub(crate) fn advance(
     change: PoseChange,
     pad: &Pad,
     world: &MovementWorld,
-) -> (Samus, Vec<Touch>) {
+) -> MovementTurn {
     let next = change.next;
     let mut known = std::collections::HashSet::new();
     let poses = data::assets::samus::map::MAP
         .iter()
         .map(|entry| entry.key)
         .chain([samus.pose])
-        .chain(next.map(|(pose, _)| pose))
+        .chain(next.map(|candidate| candidate.pose))
         .filter(|&pose| known.insert(pose))
         .map(|pose| PoseContent {
             pose,
@@ -101,5 +112,8 @@ pub(crate) fn advance(
         .unwrap();
     let outcome = bus.movement.expect("movement output");
     let movement = owner.world().movement.expect("movement owner");
-    (movement, outcome.reached_touches().collect())
+    MovementTurn {
+        samus: movement,
+        reached: outcome.reached_touches().collect(),
+    }
 }

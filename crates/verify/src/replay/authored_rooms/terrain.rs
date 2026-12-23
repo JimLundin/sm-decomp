@@ -20,7 +20,7 @@ use tilemap::{SlopeShape, SlopeShapes};
 use types::room_cell::{RoomMarkFlag, ShapeNumber};
 use vector_file::NonEmpty;
 
-use super::movement::{Pad, PoseChange, advance};
+use super::movement::{MovementTurn, NextPose, Pad, PoseChange, advance};
 
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
@@ -220,27 +220,54 @@ fn position([x, y]: [Fixed; 2]) -> Position {
     Position { x, y }
 }
 
-fn movement(frame: &Movement, world: &MovementWorld) -> Samus {
-    let mut samus = Samus::appears(position(frame.before.position), frame.pose.facing).samus;
-    samus.pose = frame.pose.pose(samus.pose);
-    samus.choices = Choices::starting_in(samus.pose);
-    if let Some(speed) = frame.before.speed_x {
-        samus.run.speed = speed.size();
-        samus.run.way = if speed.negative() {
-            Side::Left
+fn authored_samus(frame: &Movement) -> Samus {
+    let start = Samus::appears(position(frame.before.position), frame.pose.facing).samus;
+    let Samus {
+        run: starting_run,
+        vertical: starting_vertical,
+        ..
+    } = start;
+    let pose = frame.pose.pose(start.pose);
+    let choices = Choices::starting_in(pose);
+    let run = match frame.before.speed_x {
+        Some(speed) => player::movement::Run {
+            speed: speed.size(),
+            way: if speed.negative() {
+                Side::Left
+            } else {
+                Side::Right
+            },
+            ..starting_run
+        },
+        None => starting_run,
+    };
+    let vertical = player::movement::Vertical {
+        speed: frame.before.speed_y.unwrap_or(ZERO),
+        phase: if matches!(pose.action, Action::Falling | Action::Spinning) {
+            Phase::Falling
         } else {
-            Side::Right
-        };
+            starting_vertical.phase
+        },
+        ..starting_vertical
+    };
+    Samus {
+        pose,
+        choices,
+        run,
+        vertical,
+        ..start
     }
-    samus.vertical.speed = frame.before.speed_y.unwrap_or(ZERO);
-    if matches!(samus.pose.action, Action::Falling | Action::Spinning) {
-        samus.vertical.phase = Phase::Falling;
-    }
-    let next = frame
-        .next_pose
-        .as_ref()
-        .map(|pose| (pose.pose(samus.pose), pose.radius()));
-    let (advanced, _) = advance(
+}
+
+fn movement(frame: &Movement, world: &MovementWorld) -> Samus {
+    let samus = authored_samus(frame);
+    let next = frame.next_pose.as_ref().map(|pose| NextPose {
+        pose: pose.pose(samus.pose),
+        radius: pose.radius(),
+    });
+    let MovementTurn {
+        samus: advanced, ..
+    } = advance(
         samus,
         PoseChange {
             radius: frame.pose.radius(),
@@ -249,7 +276,7 @@ fn movement(frame: &Movement, world: &MovementWorld) -> Samus {
         &frame.pad,
         world,
     );
-    if let Some((pose, _)) = next {
+    if let Some(NextPose { pose, .. }) = next {
         assert_eq!(advanced.pose, pose);
     }
     assert_movement(&advanced, &frame.after);
