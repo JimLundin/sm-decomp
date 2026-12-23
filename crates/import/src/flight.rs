@@ -2,8 +2,8 @@ use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::flight::{
     Drift, Drifter, Keystroke, LabelPlace, LabelProgram, PlaneAngle, PlaneZoom, RushSpeed, Scene,
-    SceneSetup, SceneTurn, SpriteColourRow, SpriteColourRows, SpriteFigure, SpriteLooks,
-    SpritePlacement, SpriteWrap, TypedLetter, VortexLook, VortexProgram, WholePlace,
+    SceneSetup, SceneTurn, SpriteColourRow, SpriteColourRows, SpriteLooks, SpritePlacement,
+    SpriteWrap, TypedLetter, VortexLook, VortexProgram, WholePlace,
 };
 use data::spritemap::Spritemap;
 use enum_map::EnumMap;
@@ -173,14 +173,8 @@ impl SpritePictures {
 
 fn looks(read: Reader<'_>, pictures: &SpritePictures) -> Result<SpriteLooks, Refused> {
     let look = |map: &Spritemap| map.figure().ok_or_else(|| read.refused(Why::Layout));
-    let mut drifting = EnumMap::from_fn(|_| SpriteFigure::EMPTY);
-    for (kind, to) in &mut drifting {
-        *to = look(&pictures.drifting(kind).map)?;
-    }
-    let mut vortex = EnumMap::from_fn(|_| SpriteFigure::EMPTY);
-    for (shown, to) in &mut vortex {
-        *to = look(pictures.vortex_look(shown))?;
-    }
+    let drifting = EnumMap::try_from_fn(|kind| look(&pictures.drifting(kind).map))?;
+    let vortex = EnumMap::try_from_fn(|shown| look(pictures.vortex_look(shown)))?;
     Ok(SpriteLooks {
         rushing_stars: look(&pictures.rushing.map)?,
         drifting,
