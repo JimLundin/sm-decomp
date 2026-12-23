@@ -410,18 +410,30 @@ struct PlaybackState {
 }
 
 impl PlaybackState {
-    fn actual(phase: Phase, place: Option<TimelinePlace>) -> Self {
-        match place {
-            Some(TimelinePlace { progress, last }) => Self {
-                phase,
-                progress: Some(i64::from(progress.0)),
-                last: Pad::actual(last),
-            },
-            None => Self {
-                phase,
-                progress: None,
-                last: Pad::NEUTRAL,
-            },
+    fn actual(phase: ScenePhase) -> Self {
+        match phase {
+            ScenePhase::Battle(place) => Self::playing(Phase::Battle, place),
+            ScenePhase::Approach(place) => Self::playing(Phase::Approach, place),
+            ScenePhase::Watch(place) => Self::playing(Phase::Watch, place),
+            ScenePhase::Off => Self::inactive(Phase::Off),
+            ScenePhase::BattleLocked => Self::inactive(Phase::Locked),
+            ScenePhase::Released => Self::inactive(Phase::Released),
+        }
+    }
+
+    fn playing(phase: Phase, TimelinePlace { progress, last }: TimelinePlace) -> Self {
+        Self {
+            phase,
+            progress: Some(i64::from(progress.0)),
+            last: Pad::actual(last),
+        }
+    }
+
+    const fn inactive(phase: Phase) -> Self {
+        Self {
+            phase,
+            progress: None,
+            last: Pad::NEUTRAL,
         }
     }
 
@@ -550,15 +562,7 @@ pub(crate) fn actual(
     else {
         return Err(data_failure(None, "playback owned scope"));
     };
-    let (current, place) = match *phase {
-        ScenePhase::Off => (Phase::Off, None),
-        ScenePhase::Battle(place) => (Phase::Battle, Some(place)),
-        ScenePhase::Approach(place) => (Phase::Approach, Some(place)),
-        ScenePhase::Watch(place) => (Phase::Watch, Some(place)),
-        ScenePhase::BattleLocked => (Phase::Locked, None),
-        ScenePhase::Released => (Phase::Released, None),
-    };
-    let mut fields = PlaybackState::actual(current, place).fields()?;
+    let mut fields = PlaybackState::actual(*phase).fields()?;
     fields.extend(Publication::actual(report).fields()?);
     Ok(fields)
 }
