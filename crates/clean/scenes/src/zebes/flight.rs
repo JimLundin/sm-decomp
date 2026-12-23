@@ -3,7 +3,7 @@ use crate::zebes::content::{SubtitleChoice, ZebesScene};
 use crate::hold::Rules;
 use crate::zebes::report::{self, Requests, ZebesPublication, ZebesReport};
 use crate::zebes::state::{ZebesStage, ZebesState};
-use crate::zebes::{caption, handoff, hold, reveal, slide};
+use crate::zebes::{hold, reveal, slide};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameAdvance<'a> {
@@ -40,13 +40,13 @@ fn finish_frame(
     match state.stage {
         ZebesStage::Pending => return reveal::begin_reveal(state, scene),
         ZebesStage::Revealing { fade, beat } => reveal::reveal(state, scene, fade, beat),
-        ZebesStage::Caption { age } => return caption::name_planet(state, scene, subtitles, age),
+        ZebesStage::Caption { age } => return state.name_planet(scene, subtitles, age),
         ZebesStage::Rightward => state.fly_rightward(),
         ZebesStage::Banking => state.bank(),
         ZebesStage::Leftward => state.fly_leftward(rules),
         ZebesStage::Still { hold } => state.stage = hold::hold(hold),
         ZebesStage::Sliding => slide::slide(state, scene),
-        ZebesStage::Leaving => return handoff::leave(state),
+        ZebesStage::Leaving => return state.leave(),
         ZebesStage::Complete => {}
     }
     Requests::NONE

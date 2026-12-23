@@ -35,48 +35,48 @@ const fn cue_at(age: u16, holds: CaptionHolds) -> CaptionCue {
     }
 }
 
-#[must_use]
-pub(crate) fn name_planet(
-    state: &mut ZebesState,
-    scene: &ZebesScene,
-    subtitles: SubtitleChoice,
-    age: CaptionAge,
-) -> Requests {
-    let caption = scene.caption;
-    let next_age = age.0.saturating_add(1);
-    state.stage = ZebesStage::Caption {
-        age: CaptionAge(next_age),
-    };
-    match cue_at(next_age, caption.holds) {
-        CaptionCue::EnglishAppears => {
-            show(state, ZebesPicture::English, caption.english.anchor);
-            Requests::colour_effect(ColourEffectRequest::CaptionBrightens(caption.brightening))
-        }
-        CaptionCue::SubtitleAppears => {
-            if let (SubtitleChoice::WithJapanese, Some(japanese)) = (subtitles, caption.japanese) {
-                show(state, ZebesPicture::Japanese, japanese.anchor);
+impl ZebesState {
+    #[must_use]
+    pub(crate) fn name_planet(
+        &mut self,
+        scene: &ZebesScene,
+        subtitles: SubtitleChoice,
+        age: CaptionAge,
+    ) -> Requests {
+        let caption = scene.caption;
+        let next_age = age.0.saturating_add(1);
+        self.stage = ZebesStage::Caption {
+            age: CaptionAge(next_age),
+        };
+        match (cue_at(next_age, caption.holds), subtitles, caption.japanese) {
+            (CaptionCue::EnglishAppears, _, _) => {
+                self.show(ZebesPicture::English, caption.english.anchor);
+                Requests::colour_effect(ColourEffectRequest::CaptionBrightens(caption.brightening))
             }
-            Requests::NONE
+            (CaptionCue::SubtitleAppears, SubtitleChoice::WithJapanese, Some(japanese)) => {
+                self.show(ZebesPicture::Japanese, japanese.anchor);
+                Requests::NONE
+            }
+            (CaptionCue::CaptionDims, _, _) => {
+                self.pictures[ZebesPicture::Japanese] = None;
+                Requests::colour_effect(ColourEffectRequest::CaptionDims(caption.dimming))
+            }
+            (CaptionCue::CaptionEnds, _, _) => {
+                self.resume_flight();
+                Requests::NONE
+            }
+            (CaptionCue::Holds | CaptionCue::SubtitleAppears, _, _) => Requests::NONE,
         }
-        CaptionCue::CaptionDims => {
-            state.pictures[ZebesPicture::Japanese] = None;
-            Requests::colour_effect(ColourEffectRequest::CaptionDims(caption.dimming))
-        }
-        CaptionCue::CaptionEnds => {
-            flight_resumes(state);
-            Requests::NONE
-        }
-        CaptionCue::Holds => Requests::NONE,
     }
-}
 
-fn show(state: &mut ZebesState, which: ZebesPicture, anchor: PixelPoint) {
-    state.pictures[which] = Some(PictureMotion::placed(anchor));
-}
+    fn show(&mut self, which: ZebesPicture, anchor: PixelPoint) {
+        self.pictures[which] = Some(PictureMotion::placed(anchor));
+    }
 
-fn flight_resumes(state: &mut ZebesState) {
-    state.pictures[ZebesPicture::English] = None;
-    state.pictures[ZebesPicture::Japanese] = None;
-    state.pose = FLIGHT_START_POSE;
-    state.stage = ZebesStage::Rightward;
+    fn resume_flight(&mut self) {
+        self.pictures[ZebesPicture::English] = None;
+        self.pictures[ZebesPicture::Japanese] = None;
+        self.pose = FLIGHT_START_POSE;
+        self.stage = ZebesStage::Rightward;
+    }
 }
