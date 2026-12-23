@@ -81,10 +81,14 @@ const INTO_FALLING_TILE: Doorway = Doorway {
 fn destination_lighting_is_independent_of_source_and_import_order() {
     for source_policy in [ItemLighting::Lit, ItemLighting::Dark] {
         for destination_policy in [ItemLighting::Lit, ItemLighting::Dark] {
-            let mut source = room(rooms::CERES_ELEVATOR_ROOM);
-            source.item_lighting = source_policy;
-            let mut destination = room(rooms::FALLING_TILE_ROOM);
-            destination.item_lighting = destination_policy;
+            let source = Room {
+                item_lighting: source_policy,
+                ..room(rooms::CERES_ELEVATOR_ROOM)
+            };
+            let destination = Room {
+                item_lighting: destination_policy,
+                ..room(rooms::FALLING_TILE_ROOM)
+            };
             assert_destination_lighting(&source, &destination);
         }
     }
