@@ -1,5 +1,7 @@
-use crate::arrival::state::{PauseFrames, StatusBarWait};
+use crate::arrival::state::{ArrivalState, PauseFrames, StatusBarWait};
 use render::Palette;
+
+use crate::fade_rhythm::Rules;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusBarUp {
@@ -12,32 +14,42 @@ pub(crate) enum MusicPause {
     Begins,
 }
 
-pub(crate) enum StatusBarPublication {
-    NoPublication,
-    PublishStatusBar,
+pub(crate) enum StatusBarTurn {
+    Unpublished(StatusBarWait),
+    Published,
 }
 
-pub(crate) const fn advance_wait(
-    wait: &mut StatusBarWait,
-    pause: MusicPause,
-) -> StatusBarPublication {
-    match (*wait, pause) {
-        (StatusBarWait::NotBegun, MusicPause::Begins) => {
-            *wait = StatusBarWait::Pausing(PauseFrames::FIRST);
-            StatusBarPublication::NoPublication
-        }
-        (StatusBarWait::Pausing(frames), _) => match frames.one_more() {
-            Some(next) => {
-                *wait = StatusBarWait::Pausing(next);
-                StatusBarPublication::NoPublication
+impl StatusBarWait {
+    const fn after_pause(self, pause: MusicPause) -> StatusBarTurn {
+        match (self, pause) {
+            (Self::NotBegun, MusicPause::Begins) => {
+                StatusBarTurn::Unpublished(Self::Pausing(PauseFrames::FIRST))
             }
-            None => {
-                *wait = StatusBarWait::Up;
-                StatusBarPublication::PublishStatusBar
+            (Self::Pausing(frames), _) => match frames.one_more() {
+                Some(next) => StatusBarTurn::Unpublished(Self::Pausing(next)),
+                None => StatusBarTurn::Published,
+            },
+            (Self::NotBegun, MusicPause::Waiting) | (Self::Up, _) => {
+                StatusBarTurn::Unpublished(self)
             }
-        },
-        (StatusBarWait::NotBegun, MusicPause::Waiting) | (StatusBarWait::Up, _) => {
-            StatusBarPublication::NoPublication
         }
+    }
+}
+
+impl ArrivalState {
+    pub(crate) const fn advance_status_bar(
+        &mut self,
+        pause: MusicPause,
+        rules: Rules,
+    ) -> StatusBarTurn {
+        let turn = self.status_bar.after_pause(pause);
+        match turn {
+            StatusBarTurn::Unpublished(wait) => self.status_bar = wait,
+            StatusBarTurn::Published => {
+                self.status_bar = StatusBarWait::Up;
+                self.count = rules.rhythm;
+            }
+        }
+        turn
     }
 }

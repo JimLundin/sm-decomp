@@ -19,6 +19,7 @@ pub use start::{LoadingNews, Start};
 pub use status_bar::StatusBarUp;
 
 use crate::arrival::state::{ArrivalStage, ArrivalState};
+use crate::arrival::status_bar::{MusicPause, StatusBarTurn};
 use render::{OwnerSets, Palette, SeenColours};
 use types::Set;
 
@@ -30,6 +31,18 @@ pub struct ArrivalScene<'a> {
     pub rules: Rules,
 }
 
+struct ArrivalPublications {
+    status_bar_up: Option<StatusBarUp>,
+    arrival: Option<Arrival>,
+}
+
+impl ArrivalPublications {
+    const NONE: Self = Self {
+        status_bar_up: None,
+        arrival: None,
+    };
+}
+
 impl ArrivalScene<'_> {
     pub fn step(
         self,
@@ -37,13 +50,16 @@ impl ArrivalScene<'_> {
         news: Set<LoadingNews>,
         goal: &Palette,
     ) -> ArrivalReport {
-        let (status_bar_up, arrival) = match state.stage {
+        let ArrivalPublications {
+            status_bar_up,
+            arrival,
+        } = match state.stage {
             ArrivalStage::Preparing => self.preparing_frame(state, news, goal),
             ArrivalStage::FadingIn => {
-                fade::fade_in_frame(state, self.rules);
-                (None, None)
+                state.fade_in_frame(self.rules);
+                ArrivalPublications::NONE
             }
-            ArrivalStage::Playing => (None, None),
+            ArrivalStage::Playing => ArrivalPublications::NONE,
         };
         ArrivalReport {
             status_bar_up,
@@ -58,31 +74,40 @@ impl ArrivalScene<'_> {
         state: &mut ArrivalState,
         news: Set<LoadingNews>,
         goal: &Palette,
-    ) -> (Option<StatusBarUp>, Option<Arrival>) {
+    ) -> ArrivalPublications {
         let pause = if news.contains(LoadingNews::MusicPauseBegins) {
-            status_bar::MusicPause::Begins
+            MusicPause::Begins
         } else {
-            status_bar::MusicPause::Waiting
+            MusicPause::Waiting
         };
-        let status_bar_up = match status_bar::advance_wait(&mut state.status_bar, pause) {
-            status_bar::StatusBarPublication::NoPublication => None,
-            status_bar::StatusBarPublication::PublishStatusBar => {
-                state.count = self.rules.rhythm;
-                Some(StatusBarUp {
-                    goal: her_block::with_her_block(goal, &self.start.own),
-                })
-            }
+        let status_bar_up = match state.advance_status_bar(pause, self.rules) {
+            StatusBarTurn::Unpublished(_) => None,
+            StatusBarTurn::Published => Some(StatusBarUp {
+                goal: her_block::with_her_block(goal, &self.start.own),
+            }),
         };
-        if !news.contains(LoadingNews::StartReady) {
-            return (status_bar_up, None);
+        let arrival = if news.contains(LoadingNews::StartReady) {
+            let goal_now = match &status_bar_up {
+                Some(up) => &up.goal,
+                None => goal,
+            };
+            state.begin_fade_in(self.rules);
+            Some(arrive::at_the_top(
+                self.start, self.suit, goal_now, self.sets,
+            ))
+        } else {
+            None
+        };
+        ArrivalPublications {
+            status_bar_up,
+            arrival,
         }
-        let goal_now = match &status_bar_up {
-            Some(up) => &up.goal,
-            None => goal,
-        };
-        state.stage = ArrivalStage::FadingIn;
-        state.count = self.rules.rhythm;
-        let arrival = arrive::at_the_top(self.start, self.suit, goal_now, self.sets);
-        (status_bar_up, Some(arrival))
+    }
+}
+
+impl ArrivalState {
+    const fn begin_fade_in(&mut self, rules: Rules) {
+        self.stage = ArrivalStage::FadingIn;
+        self.count = rules.rhythm;
     }
 }
