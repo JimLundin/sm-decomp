@@ -212,10 +212,11 @@ fn pair<'a>(
             release: history.next()?,
         });
     }
-    if graphs.next().is_some() {
-        return None;
+
+    match graphs.next() {
+        Some(_) => None,
+        None => Some(parts),
     }
-    Some(parts)
 }
 
 fn allocate(
