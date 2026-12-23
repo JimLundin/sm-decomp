@@ -45,6 +45,20 @@ struct Display {
     ridley_draw: RidleyDraw,
 }
 
+struct DoorPresentation {
+    phase: Phase,
+    display: Display,
+}
+
+impl Display {
+    const fn at(self, phase: Phase) -> DoorPresentation {
+        DoorPresentation {
+            phase,
+            display: self,
+        }
+    }
+}
+
 struct DoorFrame {
     figure: Option<Figure>,
     frames: Frames,
@@ -148,16 +162,17 @@ impl<'a> DoorList<'a> {
 
     fn show(
         &mut self,
-        (variant, phase): (DoorVariant, Phase),
-        Display {
-            visibility,
-            solidity,
-            ridley_draw,
-        }: Display,
+        variant: DoorVariant,
+        DoorPresentation { phase, display }: DoorPresentation,
         hold: impl FnOnce(Frames) -> DoorHold,
     ) -> Result<(), Refused> {
         let _ = self.mark();
         let DoorFrame { figure, frames } = self.frame()?;
+        let Display {
+            visibility,
+            solidity,
+            ridley_draw,
+        } = display;
         self.rows.push(Row::Typed(Step::Show {
             shows: DoorShow::new(
                 variant,
@@ -198,11 +213,11 @@ impl<'a> DoorList<'a> {
 
     fn ordinary(&mut self, variant: DoorVariant) -> Result<(), Refused> {
         self.source.expect_words([PASSABLE, HIDE])?;
-        self.show((variant, Phase::Starting), HIDDEN_OPEN, DoorHold::Poll)?;
+        self.show(variant, HIDDEN_OPEN.at(Phase::Starting), DoorHold::Poll)?;
         let start_far = self.branch(IF_FAR, DoorCondition::SamusNear)?;
 
         let open = self.offset();
-        self.show((variant, Phase::Open), HIDDEN_OPEN, DoorHold::Poll)?;
+        self.show(variant, HIDDEN_OPEN.at(Phase::Open), DoorHold::Poll)?;
         let open_far = self.branch(IF_FAR, DoorCondition::SamusNear)?;
         let stay_open = self.jump()?;
 
@@ -210,23 +225,23 @@ impl<'a> DoorList<'a> {
         self.source.expect_words([SOLID, VISIBLE])?;
         for quarter in QUARTERS {
             self.show(
-                (variant, Phase::Closing(quarter)),
-                SHOWN_SOLID,
+                variant,
+                SHOWN_SOLID.at(Phase::Closing(quarter)),
                 DoorHold::Slide,
             )?;
         }
         let closing_done = self.mark();
         self.source.expect_words([SOLID, VISIBLE])?;
         let closed = self.offset();
-        self.show((variant, Phase::Closed), SHOWN_SOLID, DoorHold::Poll)?;
+        self.show(variant, SHOWN_SOLID.at(Phase::Closed), DoorHold::Poll)?;
         let closed_far = self.branch(IF_FAR, DoorCondition::SamusNear)?;
 
         self.source.expect_words([SOUND])?;
         self.rows.push(Row::Typed(Step::Signal(OpeningSound)));
         for quarter in QUARTERS {
             self.show(
-                (variant, Phase::Opening(quarter)),
-                SHOWN_SOLID,
+                variant,
+                SHOWN_SOLID.at(Phase::Opening(quarter)),
                 DoorHold::Slide,
             )?;
         }
@@ -241,32 +256,34 @@ impl<'a> DoorList<'a> {
     fn ridley(&mut self) -> Result<(), Refused> {
         let variant = DoorVariant::RidleyDoor;
         self.source.expect_words([PASSABLE, HIDE])?;
-        self.show((variant, Phase::Lingering), HIDDEN_OPEN, DoorHold::Fixed)?;
+        self.show(variant, HIDDEN_OPEN.at(Phase::Lingering), DoorHold::Fixed)?;
         self.source.expect_words([SOLID, VISIBLE])?;
         for quarter in QUARTERS {
             self.show(
-                (variant, Phase::Slamming(quarter)),
-                SHOWN_SOLID,
+                variant,
+                SHOWN_SOLID.at(Phase::Slamming(quarter)),
                 DoorHold::Slam,
             )?;
         }
         self.source.expect_words([BORROW])?;
         self.show(
-            (variant, Phase::Slammed),
+            variant,
             Display {
                 ridley_draw: RidleyDraw::WithRidley,
                 ..SHOWN_SOLID
-            },
+            }
+            .at(Phase::Slammed),
             DoorHold::Fixed,
         )?;
         self.source.expect_words([HIDE])?;
         let locked = self.offset();
         self.show(
-            (variant, Phase::Locked),
+            variant,
             Display {
                 ridley_draw: RidleyDraw::WithRidley,
                 ..HIDDEN_SOLID
-            },
+            }
+            .at(Phase::Locked),
             DoorHold::Fixed,
         )?;
         let lock_again = self.branch(IF_ALIVE, DoorCondition::RidleyDefeated)?;
@@ -280,8 +297,8 @@ impl<'a> DoorList<'a> {
         self.source.expect_words([SOLID, HIDE])?;
         let barrier = self.offset();
         self.show(
-            (DoorVariant::ShaftDoor, Phase::Wall),
-            HIDDEN_SOLID,
+            DoorVariant::ShaftDoor,
+            HIDDEN_SOLID.at(Phase::Wall),
             DoorHold::Fixed,
         )?;
         let hold = self.jump()?;
@@ -354,23 +371,27 @@ impl<'a> DoorList<'a> {
     }
 }
 
+const fn facing(facing: Side, look: FigureLook) -> Figure {
+    Figure { facing, look }
+}
+
 fn figure_key(read: Reader<'_>, pointer: u16) -> Result<Option<Figure>, Refused> {
     use FigureLook::{Ajar1, Ajar2, Ajar3, Closed, Open};
-    let (facing, look) = match pointer {
+    let figure = match pointer {
         0x804d if read.word(Place::new(0xa0, pointer))? == 0 => return Ok(None),
         0x804d => return Err(read.refused(Why::Layout)),
-        LEFT_CLOSED_FIGURE => (Side::Left, Closed),
-        0xf989 => (Side::Left, Ajar1),
-        0xf9b3 => (Side::Left, Ajar2),
-        0xf9d3 => (Side::Left, Ajar3),
-        0xf9f3 => (Side::Left, Open),
-        0xface => (Side::Left, FigureLook::Side),
-        0xfa13 => (Side::Right, Closed),
-        0xfa3d => (Side::Right, Ajar1),
-        0xfa67 => (Side::Right, Ajar2),
-        0xfa87 => (Side::Right, Ajar3),
-        0xfaa7 => (Side::Right, Open),
-        0xfb2f => (Side::Right, FigureLook::Side),
+        LEFT_CLOSED_FIGURE => facing(Side::Left, Closed),
+        0xf989 => facing(Side::Left, Ajar1),
+        0xf9b3 => facing(Side::Left, Ajar2),
+        0xf9d3 => facing(Side::Left, Ajar3),
+        0xf9f3 => facing(Side::Left, Open),
+        0xface => facing(Side::Left, FigureLook::Side),
+        0xfa13 => facing(Side::Right, Closed),
+        0xfa3d => facing(Side::Right, Ajar1),
+        0xfa67 => facing(Side::Right, Ajar2),
+        0xfa87 => facing(Side::Right, Ajar3),
+        0xfaa7 => facing(Side::Right, Open),
+        0xfb2f => facing(Side::Right, FigureLook::Side),
         _ => return Err(read.refused(Why::Unknown)),
     };
     let place = Place::new(BANK, pointer);
@@ -382,7 +403,7 @@ fn figure_key(read: Reader<'_>, pointer: u16) -> Result<Option<Figure>, Refused>
         read.advance(place, 2)?,
         count.saturating_mul(crate::spritemap::ENTRY_BYTES),
     )?;
-    Ok(Some(Figure { facing, look }))
+    Ok(Some(figure))
 }
 
 #[cfg(test)]
