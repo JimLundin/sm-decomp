@@ -137,10 +137,7 @@ fn an_end_cursor_can_finish_a_clip_but_cannot_be_its_repeat_target() {
 }
 
 fn state(x: u16, radius: u8) -> beam::State {
-    let mut state = beam::State::reset(enum_map::EnumMap::from_fn(|_| types::Pair {
-        x: beam::PixelFraction(0),
-        y: beam::PixelFraction(0),
-    }));
+    let mut state = beam::State::newly_created();
     state.count = beam::ShotCount(1);
     state.slots[beam::ShotSlot::Slot0] = beam::ShotState::Flying {
         consumed: beam::ShotConsumption::Available,
@@ -246,7 +243,7 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
     ] {
         let world = ordinary_world(bottom);
         let input = input();
-        let (mut production, _, _) = admit(state(128, 2));
+        let ProjectileFixture { mut production, .. } = admit(state(128, 2));
         let bus = production
             .advance(
                 Opportunity {
@@ -318,7 +315,11 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
         let refused_world = QuietBeamWorld::new(16, 16, &refused).unwrap();
         let mut initial = state(128, 2);
         initial.cooldown = beam::ShotCooldown(1);
-        let (mut production, content, rules) = admit(initial);
+        let ProjectileFixture {
+            mut production,
+            content,
+            rules,
+        } = admit(initial);
         let before = production.state().clone();
         let saved = production.save().unwrap();
         assert_eq!(
@@ -471,14 +472,20 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     assert_eq!(held.pending, None);
 }
 
-fn admit(state: beam::State) -> (Production, ProductionContent, ProductionRules) {
+struct ProjectileFixture {
+    production: Production,
+    content: ProductionContent,
+    rules: ProductionRules,
+}
+
+fn admit(state: beam::State) -> ProjectileFixture {
     let content = Content {
         projectiles: Some(ProjectileContent::Ordinary(Box::new(content()))),
         ..Content::default()
     };
     let rules = ProductionRules::default();
-    (
-        Production::admit(
+    ProjectileFixture {
+        production: Production::admit(
             (
                 Box::new(State {
                     projectiles: Some(Box::new(state)),
@@ -492,7 +499,7 @@ fn admit(state: beam::State) -> (Production, ProductionContent, ProductionRules)
         .unwrap(),
         content,
         rules,
-    )
+    }
 }
 
 fn opportunity(occurrence: usize, door: collision::DoorContact) -> DoorOpportunity {
@@ -526,7 +533,11 @@ fn door(x: u16) -> collision::DoorContact {
 
 #[test]
 fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
-    let (mut production, content, rules) = admit(state(128, 2));
+    let ProjectileFixture {
+        mut production,
+        content,
+        rules,
+    } = admit(state(128, 2));
     let input = input();
     let world = world();
     let contacts = [
@@ -638,7 +649,7 @@ fn callback_suppressed_outside_and_oversized_spans_refuse_before_any_publication
             )
             .requested(1)
         );
-        let (mut production, _, _) = admit(state(x, radius));
+        let ProjectileFixture { mut production, .. } = admit(state(x, radius));
         let saved = production.save().unwrap();
         assert_eq!(
             production.advance(
@@ -657,7 +668,7 @@ fn callback_suppressed_outside_and_oversized_spans_refuse_before_any_publication
 
 #[test]
 fn post_update_continuation_failure_discards_movement_and_trail_publication() {
-    let (mut production, _, _) = admit(state(244, 2));
+    let ProjectileFixture { mut production, .. } = admit(state(244, 2));
     let input = input();
     let world = world();
     let saved = production.save().unwrap();
@@ -677,7 +688,7 @@ fn post_update_continuation_failure_discards_movement_and_trail_publication() {
 
 #[test]
 fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
-    let (mut production, _, _) = admit(state(128, 2));
+    let ProjectileFixture { mut production, .. } = admit(state(128, 2));
     let world = world();
     let mut input = input();
     input.room.0.x = 2;
@@ -719,7 +730,7 @@ fn wrapping_flying_picture_refuses_the_entire_opportunity() {
     use crate::state::video::NmiBatch;
     use render::budget::SlotsUsed;
 
-    let (mut production, _, _) = admit(state(128, 2));
+    let ProjectileFixture { mut production, .. } = admit(state(128, 2));
     let previous = production.save().unwrap();
     let batch = NmiBatch {
         sprites: SlotsUsed(127),

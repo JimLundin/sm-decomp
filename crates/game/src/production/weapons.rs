@@ -66,6 +66,27 @@ pub struct QuietBeamWorld {
     cells: Vec<data::level::BlockKind>,
 }
 
+struct ClearanceAxis {
+    centre: u16,
+    radius: beam::Radius,
+    speed: beam::BeamSpeed,
+    blocks: u16,
+}
+
+impl ClearanceAxis {
+    fn is_clear(&self, acceleration: beam::BeamSpeed) -> bool {
+        let travel = u32::from(self.speed.0.unsigned_abs())
+            .saturating_add(u32::from(acceleration.0.unsigned_abs()))
+            .min(u32::from(i16::MIN.unsigned_abs()))
+            .div_ceil(SPEED_UNITS_PER_PIXEL);
+        let margin = u32::from(self.radius.0)
+            .saturating_add(travel)
+            .saturating_add(1);
+        let end = u32::from(self.blocks).saturating_mul(u32::from(BLOCK_PIXELS));
+        (margin..end.saturating_sub(margin)).contains(&u32::from(self.centre))
+    }
+}
+
 impl QuietBeamWorld {
     pub fn new(
         width: u16,
@@ -144,23 +165,20 @@ impl QuietBeamWorld {
             return Err(unsupported(Unsupported::BeamSpan));
         }
         let axes = [
-            (centre.x, radius.x, speed.x, self.width),
-            (centre.y, radius.y, speed.y, self.height),
+            ClearanceAxis {
+                centre: centre.x,
+                radius: radius.x,
+                speed: speed.x,
+                blocks: self.width,
+            },
+            ClearanceAxis {
+                centre: centre.y,
+                radius: radius.y,
+                speed: speed.y,
+                blocks: self.height,
+            },
         ];
-        let fits = axes
-            .into_iter()
-            .all(|(position, axis_radius, axis_speed, blocks)| {
-                let travel = u32::from(axis_speed.0.unsigned_abs())
-                    .saturating_add(u32::from(acceleration.0.unsigned_abs()))
-                    .min(u32::from(i16::MIN.unsigned_abs()))
-                    .div_ceil(SPEED_UNITS_PER_PIXEL);
-                let margin = u32::from(axis_radius.0)
-                    .saturating_add(travel)
-                    .saturating_add(1);
-                let end = u32::from(blocks).saturating_mul(u32::from(BLOCK_PIXELS));
-                (margin..end.saturating_sub(margin)).contains(&u32::from(position))
-            });
-        if !fits {
+        if !axes.iter().all(|axis| axis.is_clear(acceleration)) {
             return Err(unsupported(Unsupported::BeamContinuation));
         }
         Ok(())
