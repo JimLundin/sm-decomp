@@ -230,10 +230,21 @@ impl Phase {
     }
 }
 
+struct NativeHold {
+    next_pointer: u16,
+    elapsed_before: u32,
+    duration: u16,
+}
+
+struct NativeTail {
+    pointer: u16,
+    elapsed: u32,
+}
+
 struct NativeTimeline {
     start: u16,
-    holds: Vec<(u16, u32, u16)>,
-    tail: Option<(u16, u32)>,
+    holds: Vec<NativeHold>,
+    tail: Option<NativeTail>,
 }
 
 impl NativeTimeline {
@@ -248,13 +259,20 @@ impl NativeTimeline {
                 0,
             )?;
             pointer = pointer.wrapping_add(6);
-            holds.push((pointer, total, duration));
+            holds.push(NativeHold {
+                next_pointer: pointer,
+                elapsed_before: total,
+                duration,
+            });
             total = total.saturating_add(u32::from(duration));
         }
         Ok(Self {
             start,
             holds,
-            tail: tail.map(|address| (address, total)),
+            tail: tail.map(|address| NativeTail {
+                pointer: address,
+                elapsed: total,
+            }),
         })
     }
 
@@ -264,18 +282,18 @@ impl NativeTimeline {
         if pointer == self.start && remaining == 1 {
             return Ok(0);
         }
-        if let Some((tail, total)) = self.tail
-            && pointer == tail
+        if let Some(tail) = &self.tail
+            && pointer == tail.pointer
             && remaining == 1
         {
-            return Ok(i64::from(total));
+            return Ok(i64::from(tail.elapsed));
         }
         self.holds
             .iter()
-            .find(|&&(after, _, duration)| after == pointer && (1..=duration).contains(&remaining))
-            .map(|&(_, first, duration)| {
-                i64::from(first)
-                    .saturating_add(i64::from(duration.saturating_sub(remaining)))
+            .find(|hold| hold.next_pointer == pointer && (1..=hold.duration).contains(&remaining))
+            .map(|hold| {
+                i64::from(hold.elapsed_before)
+                    .saturating_add(i64::from(hold.duration.saturating_sub(remaining)))
                     .saturating_add(1)
             })
             .ok_or_else(|| data_failure(None, "native playback progress"))
