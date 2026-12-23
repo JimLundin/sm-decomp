@@ -1,8 +1,8 @@
+use serde::{Deserialize, Serialize};
 use types::room_cell::{
     CellKind, Inside, Mark, MarkMeaning, OtherMetAs, ReactingBody, ReactingKind, ReactingMark,
     ReactsTo, RoomCell,
 };
-use types::serde::{Deserialize, Serialize};
 use types::{Cell, InsidePoint, MetAs, Set};
 
 use crate::cells::RoomCells;
@@ -17,7 +17,6 @@ use crate::rules::{HoldUntilRun, ReactionContact, Rules};
 use crate::screens::{Screens, ScreensAtStart, ScreensSize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub struct State {
     pub cells: RoomCells,
     pub places: Places,

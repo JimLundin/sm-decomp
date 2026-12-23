@@ -1,6 +1,6 @@
 use enum_map::Enum;
+use serde::{Deserialize, Serialize};
 use types::room_cell::StandInWay;
-use types::serde::{Deserialize, Serialize};
 use types::{Cell, InsidePoint, InsideTouch, ReachedTouch, Screen, ScreenKind, Way};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
@@ -14,7 +14,6 @@ pub enum HitBy {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Deserialize)]
-#[serde(crate = "types::serde")]
 pub enum Motion {
     Dashing,
     Shinesparking,
@@ -53,14 +52,12 @@ pub enum Meeting {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(crate = "types::serde")]
 pub enum Run {
     Runs,
     Paused,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub enum Placement {
     Scroll {
         cell: Cell,
@@ -85,7 +82,6 @@ impl Placement {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub struct ScreenChange {
     pub screen: Screen,
     pub becomes: ScreenKind,

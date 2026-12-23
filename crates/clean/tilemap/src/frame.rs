@@ -1,4 +1,4 @@
-use types::serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize};
 use types::{Cell, Set};
 
 use crate::cells::RoomCells;
@@ -16,7 +16,6 @@ pub struct Frame<'a> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub enum Refused {
     OutsideTheRoom(Cell),
     DrawAtPlaceNotHeld(PlaceNumber),

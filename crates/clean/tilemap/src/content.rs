@@ -4,29 +4,26 @@ use core::num;
 
 use crate::block_program::Reaction;
 use crate::cells::RoomCells;
+use serde::{Deserialize, Serialize};
 use types::room_cell::{
     CellKind, DoorPlace, Mark, ReactionName, RoomCell, RoomMarkFlag, ShapeNumber, SlopeMark,
     TerrainGeometry,
 };
-use types::serde::{Deserialize, Serialize};
 use types::{Cell, DoorwayId, Flip, Quarter, Slope, SlopeFaces, SlopeFactor, bounded_quantity};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub struct RoomContent {
     pub reactions: BTreeMap<ReactionName, Reaction>,
     pub doors: DoorExits,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub enum DoorLeads {
     ToAnotherRoom(DoorwayId),
     Nowhere,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub struct DoorExit {
     pub key: DoorPlace,
     pub exit: DoorLeads,
@@ -36,7 +33,7 @@ pub struct DoorExit {
 pub struct DuplicateDoor(pub DoorPlace);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-#[serde(crate = "types::serde", transparent)]
+#[serde(transparent)]
 pub struct DoorExits {
     rows: Vec<DoorExit>,
     #[serde(skip)]
@@ -75,23 +72,18 @@ impl DoorExits {
 }
 
 impl<'de> Deserialize<'de> for DoorExits {
-    fn deserialize<D: types::serde::Deserializer<'de>>(reader: D) -> Result<Self, D::Error> {
+    fn deserialize<D: serde::Deserializer<'de>>(reader: D) -> Result<Self, D::Error> {
         let rows = Vec::<DoorExit>::deserialize(reader)?;
         Self::new(rows).map_err(|DuplicateDoor(place)| {
-            types::serde::de::Error::custom(format_args!(
-                "duplicate door declaration for {}",
-                place.0
-            ))
+            serde::de::Error::custom(format_args!("duplicate door declaration for {}", place.0))
         })
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub struct SlopeShapes(pub BTreeMap<ShapeNumber, SlopeShape>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub enum SlopeShape {
     Square([[Quarter; 2]; 2]),
     Surface {
@@ -117,18 +109,15 @@ impl RoomContent {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub struct MissingShape(pub ShapeNumber);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub enum SlopeRefusal {
     MissingShape(MissingShape),
     Outside(Cell),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub struct PackedSlope {
     pub at: Cell,
     pub shape: ShapeNumber,
@@ -137,7 +126,6 @@ pub struct PackedSlope {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub struct PackedSlopes(pub Vec<PackedSlope>);
 
 impl SlopeShapes {

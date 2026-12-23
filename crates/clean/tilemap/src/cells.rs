@@ -1,21 +1,21 @@
 use core::num::{NonZeroU8, NonZeroUsize};
 
 use crate::block_program::{Becomes, PatternCell};
+use serde::{Deserialize, Serialize};
 use types::room_cell::{CellKind, ReactingBody, ReactingKind, RoomCell};
-use types::serde::{Deserialize, Serialize};
 use types::{Cell, Look, Pair, Picture};
 
 const MOST_CELLS: usize = 12_800;
 
 #[derive(Deserialize)]
-#[serde(crate = "types::serde", rename = "RoomCells")]
+#[serde(rename = "RoomCells")]
 struct SavedRoomCells {
     width: u8,
     cells: Vec<RoomCell>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde", try_from = "SavedRoomCells")]
+#[serde(try_from = "SavedRoomCells")]
 pub struct RoomCells {
     width: NonZeroU8,
     cells: Vec<RoomCell>,

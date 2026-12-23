@@ -1,17 +1,17 @@
-use types::serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize};
 use types::{Screen, ScreenKind};
 
 pub const SCREEN_COUNT: usize = 50;
 
 #[derive(Deserialize)]
-#[serde(crate = "types::serde", rename = "ScreensSize")]
+#[serde(rename = "ScreensSize")]
 struct SavedScreensSize {
     across: u8,
     down: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde", try_from = "SavedScreensSize")]
+#[serde(try_from = "SavedScreensSize")]
 pub struct ScreensSize {
     across: u8,
     down: u8,
@@ -53,18 +53,14 @@ impl TryFrom<SavedScreensSize> for ScreensSize {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(crate = "types::serde", rename = "Screens")]
+#[serde(rename = "Screens")]
 struct SavedScreens {
     size: ScreensSize,
     kinds: Vec<ScreenKind>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    crate = "types::serde",
-    into = "SavedScreens",
-    try_from = "SavedScreens"
-)]
+#[serde(into = "SavedScreens", try_from = "SavedScreens")]
 pub struct Screens {
     pub size: ScreensSize,
     pub kinds: [ScreenKind; SCREEN_COUNT],
@@ -93,18 +89,14 @@ impl TryFrom<SavedScreens> for Screens {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(crate = "types::serde", rename = "ScreensAtStart")]
+#[serde(rename = "ScreensAtStart")]
 enum SavedScreensAtStart {
     Table(Vec<ScreenKind>),
     Preset(Vec<ScreenKind>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    crate = "types::serde",
-    into = "SavedScreensAtStart",
-    try_from = "SavedScreensAtStart"
-)]
+#[serde(into = "SavedScreensAtStart", try_from = "SavedScreensAtStart")]
 pub enum ScreensAtStart {
     Table([ScreenKind; SCREEN_COUNT]),
     Preset(Vec<ScreenKind>),

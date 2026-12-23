@@ -87,7 +87,7 @@ impl Reaction {
     }
 
     fn pattern_cell_mut(&mut self, slot: LookSlot) -> Option<&mut PatternCell> {
-        let Step::Show { shows, .. } = self.scripts[slot.script].0.get_mut(slot.step.0)? else {
+        let Step::Show { shows, .. } = self.scripts[slot.script].step_mut(slot.step)? else {
             return None;
         };
         shows.get_mut(slot.line)?.cells.get_mut(slot.cell)

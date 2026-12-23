@@ -1,8 +1,8 @@
 use crate::block_program::{Blocks, Direction, OwnStep, PatternLine, Reaction, Script};
+use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::program::{self, At, Cursor, Flow, Frames, Owner, StepIndex};
 use types::room_cell::{ReactingKind, ReactionName, RoomCell};
-use types::serde::{Deserialize, Serialize};
 use types::{Cell, Look};
 
 use crate::cells::{self, RoomCells, offset};
@@ -24,7 +24,7 @@ type PlaceRange = Bounded<u8, 0, 39>;
 pub const PLACE_COUNT: usize = PlaceRange::COUNT;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(crate = "types::serde", transparent)]
+#[serde(transparent)]
 pub struct PlaceNumber(PlaceRange);
 
 impl PlaceNumber {
@@ -66,7 +66,7 @@ impl OtherParts {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde", into = "Vec<Place>", try_from = "Vec<Place>")]
+#[serde(into = "Vec<Place>", try_from = "Vec<Place>")]
 pub struct Places(pub [Place; PLACE_COUNT]);
 
 impl Places {
@@ -106,7 +106,6 @@ impl TryFrom<Vec<Place>> for Places {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub enum Place {
     Free,
     Running(Running),
@@ -116,7 +115,6 @@ pub enum Place {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub struct Running {
     pub reaction: ReactionName,
     pub script: Script,
@@ -126,7 +124,6 @@ pub struct Running {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub struct ScrollReaction {
     pub cell: Cell,
     pub changes: Vec<ScreenChange>,
@@ -134,7 +131,6 @@ pub struct ScrollReaction {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub enum Touched {
     No,
     Yes,
