@@ -1885,6 +1885,8 @@ struct Step {
     animation_ends: Option<ClipEnd>,
     spin_turned_far: player::appearance::SpinTurn,
     hit: Option<Hit>,
+    starting_heading: Option<types::weapons::FiringDirection>,
+    ending_heading: Option<types::weapons::FiringDirection>,
 }
 
 fn step_of(f: &FrameTable) -> Step {
@@ -1901,6 +1903,8 @@ fn step_of(f: &FrameTable) -> Step {
         animation_ends: f.animation_ends.map(EndName::model),
         spin_turned_far: f.spin_turned_far,
         hit: f.hit.map(HitTable::model),
+        starting_heading: f.previous_cannon_heading,
+        ending_heading: f.cannon_heading,
     }
 }
 
@@ -1950,18 +1954,12 @@ fn given_heading(
     p: Pose,
     step: Step,
     end: Option<SizedPose>,
-    content: &FrameTable,
 ) -> Option<types::weapons::FiringDirection> {
     if p == step.body.pose {
-        content.previous_cannon_heading
+        step.starting_heading
     } else {
-        end.filter(|e| e.pose == p).and(content.cannon_heading)
+        end.filter(|e| e.pose == p).and(step.ending_heading)
     }
-}
-
-struct PreparedFrame<'a> {
-    content: &'a FrameTable,
-    step: Step,
 }
 
 fn run(vector: &Vector) -> Vec<String> {
@@ -1973,25 +1971,22 @@ fn run(vector: &Vector) -> Vec<String> {
         .lead_in
         .iter()
         .chain([&checked])
-        .map(|content| PreparedFrame {
-            content,
-            step: step_of(content),
-        })
+        .map(step_of)
         .collect();
-    let mut samus = start(&vector.before, frames[0].step.body.pose);
+    let mut samus = start(&vector.before, frames[0].body.pose);
     let last_next = vector.next_pose.as_ref().map(PoseTable::sized);
     let after_pose = vector.after.pose.as_ref().map(PoseTable::sized);
-    let mut known: Vec<SizedPose> = frames.iter().map(|frame| frame.step.body).collect();
+    let mut known: Vec<SizedPose> = frames.iter().map(|frame| frame.body).collect();
     known.extend(last_next);
     known.extend(ending(vector));
     let mut parity = first_parity(vector.frame.model(), frames.len());
     let mut misses = Vec::new();
     let mut outcome = None;
     let mut steps = frames.into_iter().enumerate().peekable();
-    while let Some((n, PreparedFrame { content, step })) = steps.next() {
+    while let Some((n, step)) = steps.next() {
         let last = steps.peek().is_none();
         let end = match steps.peek() {
-            Some((_, next)) => Some(next.step.body),
+            Some((_, next)) => Some(next.body),
             None => last_next,
         };
         let mut ungiven = Vec::new();
@@ -2003,7 +1998,7 @@ fn run(vector: &Vector) -> Vec<String> {
                 &mut ungiven,
             )
         };
-        let cannon_heading = |p: Pose| given_heading(p, step, end, content);
+        let cannon_heading = |p: Pose| given_heading(p, step, end);
         let frame = MovementFrame {
             parity,
             cannon_heading: &cannon_heading,
