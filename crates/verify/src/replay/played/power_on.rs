@@ -858,10 +858,8 @@ impl Run {
         let discovery = self
             .discovery_observations
             .compared(
-                crate::replay::discovery::NativeCut {
-                    previous: observed.previous,
-                    current: record,
-                },
+                observed.previous,
+                record,
                 (
                     intro_frame
                         .intro
@@ -871,7 +869,6 @@ impl Run {
                         .map(front_end::DiscoveryRoom::encounter),
                     content.discovery.as_ref(),
                 ),
-                observed.ending,
             )
             .map_err(|outcome| super::at(cut, outcome))?;
         pairs.expected.extend(discovery.expected);

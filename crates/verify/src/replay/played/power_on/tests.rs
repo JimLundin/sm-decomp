@@ -958,19 +958,16 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             checked_discovery_room(observed, *cuts.start(), run.state().unwrap(), &mut scenes);
         witness
             .check(
-                discovery::NativeCut {
-                    previous: &previous,
-                    current: &current,
-                },
+                &previous,
+                &current,
                 discovery::WitnessFrame {
                     state: discovery.encounter(),
                     scene: art,
                     bank: &run.effects,
-                    publication: report.discovery.as_ref(),
+                    report: &report,
                     caret_figure: &caret_figure,
                     cut,
                 },
-                &report.sounds,
             )
             .unwrap();
         recorded_interruptions += usize::from(!discovery::completed(&previous, &current));

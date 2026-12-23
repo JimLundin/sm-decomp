@@ -204,12 +204,6 @@ fn admit_cuts(
     })
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct NativeCut<'a> {
-    pub previous: &'a FrameRecord,
-    pub current: &'a FrameRecord,
-}
-
 fn room_in_front(record: &FrameRecord) -> Result<Option<Start>, Outcome> {
     if word(record, 0x1a57) == 0 {
         return Ok(None);
@@ -230,11 +224,10 @@ pub(crate) struct Played(observations::Native);
 impl Played {
     pub(crate) fn compared(
         &mut self,
-        records: NativeCut<'_>,
+        previous: &FrameRecord,
+        current: &FrameRecord,
         encounter: (Option<&DiscoveryState>, Option<&Discovery>),
-        end: CutEnd,
     ) -> Result<super::compare::ObservationLanes<Vec<Observation>>, Outcome> {
-        let NativeCut { previous, current } = records;
         if room_in_front(previous)? != Some(Start::Discovery)
             && room_in_front(current)? != Some(Start::Discovery)
         {
@@ -248,7 +241,7 @@ impl Played {
             .compared_state(previous, current)
             .ok_or_else(|| data_failure(None, "played discovery native observations"))?
             .fields()?;
-        if matches!(end, CutEnd::Unfinished) {
+        if !super::played::platform::finished(current) {
             return Ok(super::compare::ObservationLanes {
                 expected: Vec::new(),
                 actual: Vec::new(),
@@ -312,7 +305,7 @@ fn actual_fields(
             DiscoveryReply::Playing,
             actors::clock::Participation::Skipped,
         )?);
-        fields.push(observations::picture(None)?);
+        fields.push(observations::drawn_picture(None)?);
         return Ok(fields);
     };
     fields.extend(observations::effects(
@@ -320,8 +313,7 @@ fn actual_fields(
         publication.reply,
         publication.room,
     )?);
-    let drawing = observations::draw(publication)?;
-    fields.push(observations::picture(drawing.as_ref())?);
+    fields.push(observations::drawn_picture(Some(publication))?);
     Ok(fields)
 }
 
@@ -331,7 +323,7 @@ pub(crate) struct WitnessFrame<'a> {
     pub state: &'a DiscoveryState,
     pub scene: &'a Discovery,
     pub bank: &'a sound::EffectBank,
-    pub publication: Option<&'a Publication>,
+    pub report: &'a game::production::played::front_end::FrameReport,
     pub caret_figure: &'a render::sprite::SpriteFigure,
     pub cut: u64,
 }
@@ -344,32 +336,33 @@ pub(crate) struct PlayedWitness(observations::Native);
 impl PlayedWitness {
     pub(crate) fn check(
         &mut self,
-        records: NativeCut<'_>,
+        previous: &FrameRecord,
+        current: &FrameRecord,
         frame: WitnessFrame<'_>,
-        sound: &[game::production::played::front_end::Sound],
     ) -> Result<(), Outcome> {
         let WitnessFrame {
             state,
             scene,
             bank,
-            publication,
+            report,
             caret_figure,
             cut,
         } = frame;
+        let publication = report.discovery.as_ref();
         let expected_offers = publication
             .into_iter()
             .flat_map(|moment| moment.sounds.iter().copied());
-        let sent = sound.iter().filter_map(discovery_offer);
+        let sent = report.sounds.iter().filter_map(discovery_offer);
         assert!(sent.eq(expected_offers), "discovery sent sounds at {cut}");
         let expected = self
             .0
-            .at(records.previous, records.current)
+            .at(previous, current)
             .transpose()?
             .ok_or_else(|| data_failure(Some(cut), "native discovery cut"))?;
         let actual = actual_fields(state, scene, publication, bank)?;
         super::compared(cut, &expected.fields, &actual)?;
         if let Some(picture) = publication {
-            observations::check_caret(cut, records.current, picture, caret_figure)?;
+            observations::check_caret(cut, current, picture, caret_figure)?;
         }
         Ok(())
     }

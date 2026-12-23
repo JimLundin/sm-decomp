@@ -103,7 +103,7 @@ impl Native {
         } else {
             Some(hatchling(r, self.slime)?)
         };
-        let [fragments, droplets] = particles(r)?;
+        let particles = particles(r)?;
         let order = match word(r, 0x1a57) {
             0 => DiscoveryOrder::Hidden,
             1 => DiscoveryOrder::SceneFirst,
@@ -113,8 +113,7 @@ impl Native {
         Some(Snapshot {
             egg,
             baby,
-            fragments,
-            droplets,
+            particles,
             order,
         })
     }
@@ -192,7 +191,12 @@ fn speed(record: &FrameRecord, at: usize) -> Option<Speed> {
     }
 }
 
-fn particles(r: &FrameRecord) -> Option<[Vec<Particle>; 2]> {
+struct Particles {
+    fragments: Vec<Particle>,
+    droplets: Vec<Particle>,
+}
+
+fn particles(r: &FrameRecord) -> Option<Particles> {
     let mut fragments = Vec::new();
     let mut drops = Vec::new();
     for slot in 0_usize..13 {
@@ -221,7 +225,10 @@ fn particles(r: &FrameRecord) -> Option<[Vec<Particle>; 2]> {
     }
     fragments.sort_by_key(|part| part.identity);
     drops.sort_by_key(|part| part.identity);
-    Some([fragments, drops])
+    Some(Particles {
+        fragments,
+        droplets: drops,
+    })
 }
 
 fn position(r: &FrameRecord, slot: usize) -> RoomPoint {
@@ -298,8 +305,7 @@ fn collect_queue_sounds(
 pub(super) struct Snapshot {
     egg: EggStage,
     baby: Option<Baby>,
-    fragments: Vec<Particle>,
-    droplets: Vec<Particle>,
+    particles: Particles,
     order: DiscoveryOrder,
 }
 
@@ -317,8 +323,8 @@ impl Snapshot {
             Observation::encoded("discovery.egg", &self.egg)?,
             Observation::encoded("discovery.baby", &baby)?,
             Observation::encoded("discovery.pulse", &pulse)?,
-            Observation::encoded("discovery.fragments", &self.fragments)?,
-            Observation::encoded("discovery.droplets", &self.droplets)?,
+            Observation::encoded("discovery.fragments", &self.particles.fragments)?,
+            Observation::encoded("discovery.droplets", &self.particles.droplets)?,
             Observation::encoded("discovery.order", &self.order)?,
         ]))
     }
@@ -370,8 +376,10 @@ pub(crate) fn state(owner: &DiscoveryState, scene: Option<&DiscoveryScene>) -> O
     Some(Snapshot {
         egg,
         baby,
-        fragments,
-        droplets,
+        particles: Particles {
+            fragments,
+            droplets,
+        },
         order: owner.order,
     })
 }
@@ -414,11 +422,17 @@ pub(crate) fn effects(
     ])
 }
 
-pub(crate) fn picture(oam: Option<&(DiscoveryOrder, Vec<u8>)>) -> Result<Observation, Outcome> {
-    Observation::encoded("discovery.oam", &oam)
+struct OamPicture {
+    order: DiscoveryOrder,
+    entries: Vec<u8>,
 }
 
-fn native_oam(r: &FrameRecord) -> Option<(DiscoveryOrder, Vec<u8>)> {
+fn picture(oam: Option<&OamPicture>) -> Result<Observation, Outcome> {
+    let wire = oam.map(|picture| (&picture.order, &picture.entries));
+    Observation::encoded("discovery.oam", &wire)
+}
+
+fn native_oam(r: &FrameRecord) -> Option<OamPicture> {
     let (low, _) = crate::source::OAM_LOW_TABLE
         .read(&r.wram)
         .ok()?
@@ -429,15 +443,45 @@ fn native_oam(r: &FrameRecord) -> Option<(DiscoveryOrder, Vec<u8>)> {
     )
 }
 
-fn visible(
-    entries: impl Iterator<Item = [u8; 4]>,
-    high: &[u8],
-) -> Option<(DiscoveryOrder, Vec<u8>)> {
+enum SpriteGroups {
+    Empty,
+    Scene,
+    Room,
+    SceneFirst,
+    RoomFirst,
+    Interleaved,
+}
+
+impl SpriteGroups {
+    const fn scene(self) -> Self {
+        match self {
+            Self::Empty | Self::Scene => Self::Scene,
+            Self::Room | Self::RoomFirst => Self::RoomFirst,
+            Self::SceneFirst | Self::Interleaved => Self::Interleaved,
+        }
+    }
+
+    const fn room(self) -> Self {
+        match self {
+            Self::Empty | Self::Room => Self::Room,
+            Self::Scene | Self::SceneFirst => Self::SceneFirst,
+            Self::RoomFirst | Self::Interleaved => Self::Interleaved,
+        }
+    }
+
+    const fn order(self) -> Option<DiscoveryOrder> {
+        match self {
+            Self::Empty => Some(DiscoveryOrder::Hidden),
+            Self::SceneFirst => Some(DiscoveryOrder::SceneFirst),
+            Self::RoomFirst => Some(DiscoveryOrder::SamusFirst),
+            Self::Scene | Self::Room | Self::Interleaved => None,
+        }
+    }
+}
+
+fn visible(entries: impl Iterator<Item = [u8; 4]>, high: &[u8]) -> Option<OamPicture> {
     let mut pieces = Vec::new();
-    let mut last_scene = None;
-    let mut first_scene = None;
-    let mut first_room = None;
-    let mut last_room = None;
+    let mut groups = SpriteGroups::Empty;
     for (i, sprite) in entries.enumerate() {
         let [_, y, _, attr] = sprite;
         if matches!(y, 224 | 240) {
@@ -448,39 +492,39 @@ fn visible(
                 pieces.extend(sprite);
                 let upper = high.get(i / 4)? >> ((i % 4).checked_mul(2)?);
                 pieces.push(upper & 3);
-                let _ = first_scene.get_or_insert(i);
-                last_scene = Some(i);
+                groups = groups.scene();
             }
             6 => {}
-            _ => {
-                let _ = first_room.get_or_insert(i);
-                last_room = Some(i);
-            }
+            _ => groups = groups.room(),
         }
     }
-    let order = match (first_scene, last_scene, first_room, last_room) {
-        (None, None, None, None) => DiscoveryOrder::Hidden,
-        (Some(_), Some(scene), Some(room), Some(_)) if scene < room => DiscoveryOrder::SceneFirst,
-        (Some(scene), Some(_), Some(_), Some(room)) if room < scene => DiscoveryOrder::SamusFirst,
-        _ => return None,
-    };
-    Some((order, pieces))
+    let order = groups.order()?;
+    Some(OamPicture {
+        order,
+        entries: pieces,
+    })
 }
 
-pub(crate) fn draw(
-    output: &super::Publication,
-) -> Result<Option<(DiscoveryOrder, Vec<u8>)>, super::Outcome> {
-    let Some(batch) = composed(output, None)? else {
-        return Ok(None);
+pub(crate) fn drawn_picture(output: Option<&super::Publication>) -> Result<Observation, Outcome> {
+    let composed_batch = output
+        .map(|publication| composed(publication, None))
+        .transpose()?
+        .flatten();
+    let drawing = match composed_batch {
+        Some(batch) => {
+            let entries = batch
+                .oam
+                .low
+                .iter()
+                .map(|e| [e.x, e.y, e.tile, e.attributes]);
+            Some(
+                visible(entries, &batch.oam.high)
+                    .ok_or_else(|| super::data_failure(None, "discovery sprite groups"))?,
+            )
+        }
+        None => None,
     };
-    let entries = batch
-        .oam
-        .low
-        .iter()
-        .map(|e| [e.x, e.y, e.tile, e.attributes]);
-    visible(entries, &batch.oam.high)
-        .map(Some)
-        .ok_or_else(|| super::data_failure(None, "discovery sprite groups"))
+    picture(drawing.as_ref())
 }
 
 fn composed(
