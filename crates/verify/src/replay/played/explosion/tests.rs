@@ -151,7 +151,10 @@ fn check_current_dispatch_owners(
     input: &game::production::played::departure::Input,
     cut: u64,
 ) -> Result<(), super::Outcome> {
-    use game::production::played::departure::Scene;
+    use game::production::played::{
+        departure::{Input, Scene},
+        explosion::Cut,
+    };
     use game::production::{SceneContent, SceneFrame};
 
     let mut world = shaft.world().clone();
@@ -164,18 +167,36 @@ fn check_current_dispatch_owners(
     let colour = &mut video.memory.cgram[slot].0;
     *colour ^= 1;
     let expected = *colour;
-    let mut clock = world.frame_clock.unwrap();
-    clock.finished_frames ^= 256;
-    clock.random.number.0 ^= 1;
-    world.frame_clock = Some(clock);
-    if let game::production::played::departure::Input::Shaft {
-        station: game::production::played::explosion::Cut::Finished { frames, .. },
-        ..
-    } = input
-    {
-        clock.finished_frames = clock.finished_frames.wrapping_add(u16::from(*frames));
-    }
-    let _ = shared_random::advance_random(&mut clock.random);
+    let original = world.frame_clock.unwrap();
+    let admitted_clock = game::production::played::frame::State {
+        finished_frames: original.finished_frames ^ 256,
+        random: shared_random::RandomSequence {
+            number: shared_random::RandomNumber(original.random.number.0 ^ 1),
+        },
+        ..original
+    };
+    world.frame_clock = Some(admitted_clock);
+    let extra_frames = match input {
+        Input::Shaft {
+            station: Cut::Finished { frames, .. },
+            ..
+        } => *frames,
+        Input::Shaft {
+            station: Cut::Unfinished,
+            ..
+        }
+        | Input::Scene(_)
+        | Input::Loader(_) => 0,
+    };
+    let mut random = admitted_clock.random;
+    let _ = shared_random::advance_random(&mut random);
+    let clock = game::production::played::frame::State {
+        finished_frames: admitted_clock
+            .finished_frames
+            .wrapping_add(u16::from(extra_frames)),
+        random,
+        ..admitted_clock
+    };
     let cartridge = world.cartridge.as_mut().unwrap();
     cartridge.state.cartridge.mark.0[0] ^= 1;
     let saved_cartridge = cartridge.clone();
