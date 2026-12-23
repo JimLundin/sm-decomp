@@ -497,18 +497,20 @@ pub(crate) fn fields(
         hud: view.hud,
         room: view.mode(),
     };
-    let mut fields = Vec::from(view_fields(
+    let fields = view_fields(
         (modes, view.room.split, view.room.affine),
         view.transform(),
         &Aperture::read(aperture),
-    )?);
-    fields.extend([
-        Observation::unframed("shaft-entry.rotation", &view.rotation)?,
-        part("cells", live_grid(state, cells, slopes)?),
-        Observation::unframed("shaft-entry.placement", &state.placement)?,
-        haze_field(state.haze)?,
-    ]);
-    Ok(fields)
+    )?;
+    Ok(fields
+        .into_iter()
+        .chain([
+            Observation::unframed("shaft-entry.rotation", &view.rotation)?,
+            part("cells", live_grid(state, cells, slopes)?),
+            Observation::unframed("shaft-entry.placement", &state.placement)?,
+            haze_field(state.haze)?,
+        ])
+        .collect())
 }
 
 pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
@@ -518,20 +520,18 @@ pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
         room: view.room,
     };
     let aperture = Aperture::read(&crate::ppu::registers(&record.ppu));
-    let mut fields = Vec::from(view_fields(
-        (modes, view.split, view.affine),
-        view.transform,
-        &aperture,
-    )?);
+    let fields = view_fields((modes, view.split, view.affine), view.transform, &aperture)?;
     let state = observed_state(record, view)?;
     let (width, cells) = recorded_cells(record)?;
-    fields.extend([
-        Observation::unframed("shaft-entry.rotation", &state.view.rotation)?,
-        part("cells", grid(width, cells)),
-        Observation::unframed("shaft-entry.placement", &state.placement)?,
-        haze_field(state.haze)?,
-    ]);
-    Ok(fields)
+    Ok(fields
+        .into_iter()
+        .chain([
+            Observation::unframed("shaft-entry.rotation", &state.view.rotation)?,
+            part("cells", grid(width, cells)),
+            Observation::unframed("shaft-entry.placement", &state.placement)?,
+            haze_field(state.haze)?,
+        ])
+        .collect())
 }
 
 #[cfg(test)]
