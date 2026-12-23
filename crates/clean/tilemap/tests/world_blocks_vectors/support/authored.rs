@@ -1,4 +1,5 @@
 use core::num;
+use core::ops::ControlFlow;
 
 use crate::{
     MetRow, SlopeRow, SquareRow, SurfaceRow, VectorPoint, differ, met, plain, slope_shape,
@@ -436,31 +437,34 @@ impl DoorsRow {
     fn reached(&self, live: &RoomWorld, approach: &ApproachRow) -> Reach {
         let span = self.leading_edge(approach);
         let mut answer = live.span(span);
-        let mut reach = Reach {
-            cells: Vec::new(),
-            end: ApproachEnd::Clear,
-        };
-        let mut offsets = 0..span.length.get();
-        while reach.end == ApproachEnd::Clear
-            && let Some(offset) = offsets.next()
-        {
-            reach.cells.push(Cell {
+        let visit = |reached: Vec<Cell>, offset| {
+            let mut cells = reached;
+            cells.push(Cell {
                 x: span.first.x(),
                 y: span.first.y().checked_add(offset).unwrap(),
             });
-            reach.end = match answer()
+            match answer()
                 .expect("an approach within the authored room")
                 .block
             {
-                Block::Air => ApproachEnd::Clear,
-                Block::Solid => ApproachEnd::Blocked,
+                Block::Air => ControlFlow::Continue(cells),
+                Block::Solid => ControlFlow::Break(cells),
                 other @ (Block::Answered
                 | Block::Slope(_)
                 | Block::Stepped(_)
                 | Block::StandsFor(_)) => panic!("door approach met {other:?}"),
-            };
+            }
+        };
+        match (0..span.length.get()).try_fold(Vec::new(), visit) {
+            ControlFlow::Continue(cells) => Reach {
+                cells,
+                end: ApproachEnd::Clear,
+            },
+            ControlFlow::Break(cells) => Reach {
+                cells,
+                end: ApproachEnd::Blocked,
+            },
         }
-        reach
     }
 
     pub(crate) fn check_contacts(
@@ -493,14 +497,17 @@ struct SavedDoorRoom {
 }
 
 impl RedirectRow {
-    fn exits(&self, doors: &DoorExits) -> DoorExits {
+    fn exits(&self, content: &RoomContent) -> DoorExits {
         let key = self.key;
-        let mut exits: Vec<DoorExit> = doors.iter().cloned().collect();
-        let door = exits
-            .iter_mut()
-            .find(|row| row.key == key)
-            .expect("redirected door");
-        door.exit = DoorLeads::ToAnotherRoom(self.exit);
+        let _ = content.door(key).expect("redirected door");
+        let exits = content.doors.iter().map(|row| DoorExit {
+            key: row.key,
+            exit: if row.key == key {
+                DoorLeads::ToAnotherRoom(self.exit)
+            } else {
+                row.exit
+            },
+        });
         DoorExits::new(exits).unwrap()
     }
 }
@@ -523,7 +530,7 @@ impl<'r> DoorRun<'r> {
         out: &mut Vec<String>,
     ) {
         if let Some(redirect) = &stage.redirect {
-            self.content.doors = redirect.exits(&self.content.doors);
+            self.content.doors = redirect.exits(&self.content);
         }
         if let Some(at) = stage.seal {
             let target = self.edited.get_mut(at.pair()).unwrap();
