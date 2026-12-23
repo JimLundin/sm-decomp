@@ -126,13 +126,14 @@ fn check_draw(the_draw: Draw, drawn: Drawn, runs: &[Run], unshown: u16) -> Resul
             "{the_draw:?}: placed {placed:?}, expected {placements:?}"
         ));
     }
-    if drawn.unshown != Pieces(unshown) {
-        return Err(format!(
+    if drawn.unshown == Pieces(unshown) {
+        Ok(())
+    } else {
+        Err(format!(
             "{the_draw:?}: unshown {:?}, expected {unshown}",
             drawn.unshown
-        ));
+        ))
     }
-    Ok(())
 }
 
 fn run_finish(rules: Rules, used: &mut SlotsUsed, hidden: &HiddenRow) -> Result<(), String> {
