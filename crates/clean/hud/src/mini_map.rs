@@ -15,13 +15,13 @@ use crate::tile::{BLINK, CHARTED, EXPLORED, Tile};
 const SCREEN_PX: u16 = 256;
 const BLOCK_PX: u16 = 16;
 const MAP_COLUMNS: i32 = 64;
-const LAST_OF_FIRST_COLUMNS: i32 = 1;
-const FIRST_OF_LAST_COLUMNS: i32 = 62;
+const LEFT_SEAM_END: i32 = 1;
+const RIGHT_SEAM_START: i32 = 62;
 const PICTURE_NUMBER_MODULUS: u16 = 512;
 
 const HERE: Place = at(0, 0);
-const ALONG_AND_UP: Place = at(32, -1);
-const BACK_AND_DOWN: Place = at(-32, 1);
+const WRAP_FROM_LEFT: Place = at(32, -1);
+const WRAP_FROM_RIGHT: Place = at(-32, 1);
 const ABOVE: Place = at(0, -1);
 
 #[derive(Clone, Copy)]
@@ -45,19 +45,19 @@ const DIRECT: Reading = Reading {
 };
 
 const FIRST_COLUMNS_SHIFT: Reading = Reading {
-    state: ALONG_AND_UP,
-    picture: ALONG_AND_UP,
+    state: WRAP_FROM_LEFT,
+    picture: WRAP_FROM_LEFT,
 };
 
 const LAST_COLUMNS_SHIFT: Reading = Reading {
-    state: BACK_AND_DOWN,
+    state: WRAP_FROM_RIGHT,
     picture: HERE,
 };
 
 const fn reading(column: i32) -> Reading {
-    if column <= LAST_OF_FIRST_COLUMNS {
+    if column <= LEFT_SEAM_END {
         FIRST_COLUMNS_SHIFT
-    } else if column >= FIRST_OF_LAST_COLUMNS {
+    } else if column >= RIGHT_SEAM_START {
         LAST_COLUMNS_SHIFT
     } else {
         DIRECT
@@ -151,12 +151,12 @@ impl HudState {
         if inputs.mother_brain_falls == MotherBrainFall::Falls {
             self.boss_blanks_the_map(content.look, Boss::MotherBrain, mini_map.room.cell);
         }
-        if self.mini_map_updates(mini_map) {
+        if self.can_explore(mini_map) {
             self.explore_mini_map(content, mini_map, inputs.frame);
         }
     }
 
-    fn mini_map_updates(&self, inputs: &MiniMapInputs) -> bool {
+    fn can_explore(&self, inputs: &MiniMapInputs) -> bool {
         let blocks = inputs.room.blocks;
         inputs.runs == MiniMapTurn::Runs
             && self.mini_map == MiniMapPower::On
