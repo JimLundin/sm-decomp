@@ -100,9 +100,8 @@ impl Admission {
     fn admits_phrase(self, track: &TrackContent, phrase: usize, events: &[MusicEvent]) -> bool {
         (phrase == 0 || events.iter().any(sounds))
             && matches!(events.last(), Some(MusicEvent::Complete))
-            && events.iter().enumerate().all(|(cursor, event)| {
-                let next = events.get(cursor.saturating_add(1));
-                self.admits_event(event) && is_placed(track, phrase, event, next)
+            && events.array_windows().all(|[event, next]| {
+                self.admits_event(event) && is_placed(track, phrase, event, Some(next))
             })
     }
     fn has_timbre(self, crate::audio::TimbreId(id): crate::audio::TimbreId) -> bool {
