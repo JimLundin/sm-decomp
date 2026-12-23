@@ -632,17 +632,19 @@ impl<'a, W: World> UpdatePass<'a, W> {
     }
 
     fn run(self, state: &mut State, release: Release<'_>) -> ContactResult<Vec<Event>, W> {
-        use CannonClock::{Running, Stopped};
+        self.transact(state, |pass, next| pass.tick(next, release))
+    }
 
-        self.transact(state, |pass, next| {
-            let input = pass.input;
-            update_spacing(&mut next.cooldown, input.mode, input.clock);
-            match (input.mode, input.clock) {
-                (UpdateMode::ShotsOnly, _) => pass.update_slots(next),
-                (UpdateMode::CannonAndShots, Running) => pass.fire_and_move(next, release),
-                (UpdateMode::CannonAndShots, Stopped) => Ok(()),
+    fn tick(&mut self, state: &mut State, release: Release<'_>) -> ContactResult<(), W> {
+        let input = self.input;
+        update_spacing(&mut state.cooldown, input.mode, input.clock);
+        match (input.mode, input.clock) {
+            (UpdateMode::ShotsOnly, _) => self.update_slots(state),
+            (UpdateMode::CannonAndShots, CannonClock::Running) => {
+                self.fire_and_move(state, release)
             }
-        })
+            (UpdateMode::CannonAndShots, CannonClock::Stopped) => Ok(()),
+        }
     }
 
     fn fire_and_move(&mut self, state: &mut State, release: Release<'_>) -> ContactResult<(), W> {
