@@ -75,16 +75,15 @@ fn the_overlay_program_imports_the_alternate_figure_and_checks_the_loop() {
     let at = RomAddress::new(DOOR_BANK, OVERLAY_LIST);
     let show = at.advance(2).unwrap();
     let [_, (alternate, alternate_map, _)] = OVERLAY_FIGURES;
-    let mut words = [0xf68b, 7, alternate_map, 0x80ed, show.offset];
-    write_test_words(&mut image, at, &words);
+    let words = |loop_target| [0xf68b, 7, alternate_map, 0x80ed, loop_target];
+    write_test_words(&mut image, at, &words(show.offset));
     let program = overlay_program(Lorom::new(&image)).unwrap();
     assert!(matches!(
         program.rows().0.first(),
         Some(Step::Show { shows, hold }) if *shows == alternate && *hold == Frames::of::<7>()
     ));
 
-    words[4] = show.advance(2).unwrap().offset;
-    write_test_words(&mut image, at, &words);
+    write_test_words(&mut image, at, &words(show.advance(2).unwrap().offset));
     assert_eq!(
         overlay_program(Lorom::new(&image)).unwrap_err().why,
         Why::Layout
@@ -99,15 +98,14 @@ fn the_pad_rows_accept_authored_holds_and_reject_a_control_as_a_hold() {
     for offset in [first_map, second_map] {
         write_test_words(&mut image, RomAddress::new(PAD_ART_BANK, offset), &[4]);
     }
-    let mut words = [11, first_map, 13, first_map, 0x81ab, PAD_LIST];
-    write_test_words(&mut image, at, &words);
+    let words = |alternate_hold| [11, first_map, alternate_hold, first_map, 0x81ab, PAD_LIST];
+    write_test_words(&mut image, at, &words(13));
     let program = pad_program(Lorom::new(&image)).unwrap();
     assert!(matches!(
         program.rows().0.get(1),
         Some(Step::Show { shows, hold }) if *shows == first && *hold == Frames::of::<13>()
     ));
 
-    words[2] = 0x8000;
-    write_test_words(&mut image, at, &words);
+    write_test_words(&mut image, at, &words(0x8000));
     assert_eq!(pad_program(Lorom::new(&image)).unwrap_err().why, Why::Range);
 }
