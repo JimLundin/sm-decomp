@@ -129,7 +129,7 @@ impl Measurements {
 
     fn report_decompressions(&self, text: &mut String, rom: &[u8]) {
         for call in &self.decompressions {
-            let (output, commands) = decompressed_size(rom, call.source);
+            let DecompressedSize { output, commands } = inspect_commands(rom, call.source);
             let mix: Vec<String> = commands
                 .iter()
                 .enumerate()
@@ -309,12 +309,12 @@ struct CommandHeader {
     output_bytes: usize,
 }
 
-fn next_command(next: &mut impl FnMut() -> Option<u8>) -> Option<CommandHeader> {
-    let header = next()?;
+fn next_command(rom: &[u8], address: &mut CommandAddress) -> Option<CommandHeader> {
+    let header = address.read(rom)?;
     match header {
         0xff => None,
         0xe0..=0xfe => {
-            let low = next()?;
+            let low = address.read(rom)?;
             let length = (usize::from(header & 3) << 8) | usize::from(low);
             Some(CommandHeader {
                 opcode: (header >> 2) & 7,
@@ -328,38 +328,58 @@ fn next_command(next: &mut impl FnMut() -> Option<u8>) -> Option<CommandHeader> 
     }
 }
 
-pub fn decompressed_size(rom: &[u8], source: u32) -> (usize, [usize; 8]) {
-    let mut address = source;
-    let mut next = || {
+struct CommandAddress {
+    address: u32,
+}
+
+impl CommandAddress {
+    fn read(&mut self, rom: &[u8]) -> Option<u8> {
+        let address = self.address;
         let bank = (address >> 16) & 0x7f;
         const { assert!(usize::BITS >= 22) };
         let offset = usize::try_from((bank << 15) | (address & 0x7fff)).ok()?;
-        address = if address & 0xffff == 0xffff {
+        self.address = if address & 0xffff == 0xffff {
             (address & 0xff_0000).strict_add(0x1_0000) | 0x8000
         } else {
             address.checked_add(1)?
         };
         rom.get(offset).copied()
-    };
-    let mut output = 0_usize;
-    let mut commands = [0_usize; 8];
-    while let Some(CommandHeader {
-        opcode,
-        output_bytes,
-    }) = next_command(&mut next)
-    {
-        if let Some(count) = commands.get_mut(usize::from(opcode)) {
+    }
+}
+
+#[derive(Default)]
+struct DecompressedSize {
+    output: usize,
+    commands: [usize; 8],
+}
+
+impl DecompressedSize {
+    fn record(&mut self, command: &CommandHeader) {
+        if let Some(count) = self.commands.get_mut(usize::from(command.opcode)) {
             *count = count.strict_add(1);
         }
-        output = output.strict_add(output_bytes);
-        let parameters = match opcode {
-            0 => output_bytes,
+        self.output = self.output.strict_add(command.output_bytes);
+    }
+}
+
+pub fn decompressed_size(rom: &[u8], source: u32) -> (usize, [usize; 8]) {
+    let DecompressedSize { output, commands } = inspect_commands(rom, source);
+    (output, commands)
+}
+
+fn inspect_commands(rom: &[u8], source: u32) -> DecompressedSize {
+    let mut address = CommandAddress { address: source };
+    let mut observed = DecompressedSize::default();
+    while let Some(command) = next_command(rom, &mut address) {
+        let parameters = match command.opcode {
+            0 => command.output_bytes,
             2 | 4 | 5 => 2,
             _ => 1,
         };
+        observed.record(&command);
         for _ in 0..parameters {
-            let _ = next();
+            let _ = address.read(rom);
         }
     }
-    (output, commands)
+    observed
 }
