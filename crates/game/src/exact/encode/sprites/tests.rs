@@ -3,24 +3,24 @@ use types::{Flip, Pair};
 
 use super::HIDDEN_Y;
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
-use crate::state::video::{NmiBatch, OamEntry};
+use crate::state::video::{NmiBatch, Oam, OamEntry};
 use render::budget::{Placing as Budget, SlotsUsed};
 use render::sprite::{SpriteArtBase, SpriteLook};
 
 fn batch(sprites: u16) -> NmiBatch {
-    let mut batch = NmiBatch::default();
-    for (index, entry) in batch.oam.low.iter_mut().enumerate() {
-        let tile = u8::try_from(index).unwrap();
-        *entry = OamEntry {
-            x: 1,
-            y: 2,
-            tile,
-            attributes: 3,
-        };
+    NmiBatch {
+        oam: Oam {
+            low: core::array::from_fn(|index| OamEntry {
+                x: 1,
+                y: 2,
+                tile: u8::try_from(index).unwrap(),
+                attributes: 3,
+            }),
+            high: [0xFF; _],
+        },
+        sprites: SlotsUsed(sprites),
+        ..NmiBatch::default()
     }
-    batch.oam.high = [0xFF; _];
-    batch.sprites = SlotsUsed(sprites);
-    batch
 }
 
 fn look(tile: u16, palette: u8, priority: u8) -> SpriteAttributes {

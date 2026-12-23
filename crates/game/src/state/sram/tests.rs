@@ -1,11 +1,11 @@
 use super::{Check, SAVE_FILE_WORDS, SAVE_RAM_BYTES, SaveRam, UNUSED_WORDS};
 
 fn image() -> [u8; SAVE_RAM_BYTES] {
-    let mut bytes = [0; SAVE_RAM_BYTES];
-    for (byte, index) in bytes.iter_mut().zip(0_u32..) {
-        *byte = (index.wrapping_mul(7) ^ (index >> 8)).to_le_bytes()[0];
-    }
-    bytes
+    core::array::from_fn(|offset| {
+        let index = u32::try_from(offset).unwrap();
+        let [low, ..] = (index.wrapping_mul(7) ^ (index >> 8)).to_le_bytes();
+        low
+    })
 }
 
 #[test]
