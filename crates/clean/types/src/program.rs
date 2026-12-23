@@ -289,6 +289,14 @@ impl<F: Family> Program<F> {
             | Step::End => None,
         }
     }
+
+    pub fn step_mut(&mut self, StepIndex(index): StepIndex) -> Option<&mut Step<F>> {
+        self.0.get_mut(index)
+    }
+
+    pub const fn steps_mut(&mut self) -> &mut [Step<F>] {
+        self.0.as_mut_slice()
+    }
 }
 
 #[cfg(test)]
