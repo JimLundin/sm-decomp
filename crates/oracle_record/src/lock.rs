@@ -10,6 +10,13 @@ pub const FORMAT: u64 = 2;
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RowId(pub String);
 
+impl RowId {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
+}
+
 impl fmt::Display for RowId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
@@ -323,7 +330,7 @@ impl Lock {
             let offset = error.span().map(|span| span.start).unwrap_or_default();
             lock_error(text, offset, ErrorKind::InvalidToml)
         })?;
-        let format = *document.format.get_ref();
+        let &format = document.format.get_ref();
         if format != FORMAT {
             return Err(lock_error(
                 text,

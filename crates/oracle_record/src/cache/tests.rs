@@ -42,7 +42,7 @@ fn lean_tier(root: &Path, row: &Row, frames: u64) -> std::io::Result<()> {
     let mut memories = lean::Memories::default();
     let mut index = format!(
         "{LEAN_HEAD}\nrow {}\nseed_record -\nseed_words -\npads {SHA}\nframes {frames}\nlsnes {LSNES}\nserver {SERVER}\n# frame offset length cut\n",
-        row.id.0
+        row.id.as_str()
     );
     for number in 0..frames {
         let offset = records.len();
@@ -412,7 +412,7 @@ fn a_missing_header_value_names_its_own_line() -> Result<(), String> {
 fn unreadable_index_bytes_name_their_line() -> Result<(), String> {
     let row = row(2).unwrap();
     let root = std::env::temp_dir().join(format!("cache-index-bytes-{}", std::process::id()));
-    let directory = root.join(&row.id.0);
+    let directory = root.join(row.id.as_str());
     std::fs::create_dir_all(&directory).unwrap();
     let text = index("2");
     let broken = [text.as_bytes(), b"2 22 3 \xff\n"].concat();
@@ -428,7 +428,7 @@ fn a_short_read_during_a_seek_names_the_first_unreadable_record() {
     let root = std::env::temp_dir().join(format!("cache-short-read-{}", std::process::id()));
     lean_tier(&root, &row, row.frames.count()).unwrap();
     let mut cache = Cache::open(&root, &row).unwrap();
-    let path = root.join(&row.id.0).join(FILES.1);
+    let path = root.join(row.id.as_str()).join(FILES.1);
     let bytes = std::fs::read(&path).unwrap();
     let first_end = cache.entries.first().unwrap().length;
     std::fs::write(&path, bytes.get(..first_end).unwrap()).unwrap();

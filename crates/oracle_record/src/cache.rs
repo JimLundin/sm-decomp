@@ -428,7 +428,7 @@ fn parse_index(path: &Path, text: &str) -> Result<Index, CacheError> {
 
 impl Cache {
     pub fn open(root: &Path, row: &Row) -> Result<Self, CacheError> {
-        let directory = root.join(&row.id.0);
+        let directory = root.join(row.id.as_str());
         let (index_name, records_name) = FILES;
         let Index { header, entries } = read_index(&directory.join(index_name))?;
         header.validate(row, entries.len())?;
