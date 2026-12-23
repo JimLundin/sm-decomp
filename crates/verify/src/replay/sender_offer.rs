@@ -644,34 +644,52 @@ pub(crate) fn observations(
     ]))
 }
 
+const fn opening_number(cue: CueId) -> Option<u8> {
+    match cue {
+        CueId::ContactSilence => Some(0x01),
+        CueId::MenuCursor => Some(0x37),
+        CueId::FileChosen => Some(0x2A),
+        CueId::MenuSelected => Some(0x38),
+        CueId::Footstep => Some(0x06),
+        CueId::Boosting => Some(0x03),
+        CueId::PlainSpin => Some(0x31),
+        CueId::SpaceJump => Some(0x3e),
+        CueId::ScrewAttack => Some(0x33),
+        CueId::SpinEnded => Some(0x32),
+        CueId::SamusSilence => Some(0x02),
+        CueId::Hurt => Some(0x35),
+        CueId::DiscoveryHatch => Some(0x0b),
+        CueId::DiscoveryCry => Some(0x23),
+        CueId::IntroClick => Some(0x0D),
+        CueId::Land
+        | CueId::Beam
+        | CueId::BackgroundSilence
+        | CueId::Door
+        | CueId::ShaftExplosion
+        | CueId::ScrewAttackEnded
+        | CueId::HardLand
+        | CueId::LowEnergyWarning
+        | CueId::BeamImpact
+        | CueId::ItemSwitchClick
+        | CueId::RidleyRoar
+        | CueId::CeresBabyCry
+        | CueId::TailSwish
+        | CueId::RidleyGetaway
+        | CueId::WarningStroke
+        | CueId::BlockCrumbles
+        | CueId::BlockBreaksOnContact => None,
+    }
+}
+
 pub(crate) fn opening(
     bank: &EffectBank,
     offer: EffectOffer,
 ) -> Result<(SoundGroup, u8, sound::CueAllowance), Outcome> {
-    const NUMBERS: &[(CueId, u8)] = &[
-        (CueId::ContactSilence, 0x01),
-        (CueId::MenuCursor, 0x37),
-        (CueId::FileChosen, 0x2A),
-        (CueId::MenuSelected, 0x38),
-        (CueId::Footstep, 0x06),
-        (CueId::Boosting, 0x03),
-        (CueId::PlainSpin, 0x31),
-        (CueId::SpaceJump, 0x3e),
-        (CueId::ScrewAttack, 0x33),
-        (CueId::SpinEnded, 0x32),
-        (CueId::SamusSilence, 0x02),
-        (CueId::Hurt, 0x35),
-        (CueId::DiscoveryHatch, 0x0b),
-        (CueId::DiscoveryCry, 0x23),
-        (CueId::IntroClick, 0x0D),
-    ];
     let (group, allowance) = bank
         .resolve(offer)
         .map_err(|_| data_failure(None, "opening effect bank"))?;
-    let &(_, byte) = NUMBERS
-        .iter()
-        .find(|(cue, _)| *cue == offer.cue)
-        .ok_or_else(|| data_failure(None, "unobserved opening cue"))?;
+    let byte =
+        opening_number(offer.cue).ok_or_else(|| data_failure(None, "unobserved opening cue"))?;
     Ok((group, byte, allowance))
 }
 
