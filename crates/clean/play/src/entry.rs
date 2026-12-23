@@ -57,7 +57,7 @@ impl RoomEntry {
     pub fn build(
         parts: RoomParts<'_>,
         preceding_screens: Option<&Screens>,
-        mut view: RoomView,
+        initial_view: RoomView,
     ) -> Self {
         let RoomParts {
             room,
@@ -73,15 +73,20 @@ impl RoomEntry {
             Belonging::Projectiles,
             Belonging::Shots,
         ]);
-        if arrival.completion.is_none() {
-            view = split_ended(view);
-            let_go.insert(Belonging::LineEffects);
-        }
-        view = affine_off(view);
+        let split_view = match arrival.completion {
+            Some(_) => initial_view,
+            None => {
+                let ended = split_ended(initial_view);
+                let_go.insert(Belonging::LineEffects);
+                ended
+            }
+        };
+        let affine_view = affine_off(split_view);
         let mut blocks = geometry.start_blocks(preceding_screens);
-        if let Some(rule) = door {
-            view = after_door_setup(view, rule);
-        }
+        let view = match door {
+            Some(rule) => after_door_setup(affine_view, rule),
+            None => affine_view,
+        };
         let setup = match plan.setup {
             VersionSetup::Nothing => None,
             VersionSetup::Shaft { version, door_top } => {
