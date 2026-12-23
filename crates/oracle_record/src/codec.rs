@@ -125,28 +125,8 @@ pub fn decode(bytes: &[u8]) -> Result<FrameRecord, CodecError> {
     let oam = r.seq8("oam")?;
     let sram = r.seq8("sram")?;
     let ppu = r.ppu()?;
-    let apu_log = r.list("apu_log", |access| {
-        let kind = access.tag("apu kind", &ApuAccessKind::TAGS)?;
-        let port = access.u8("apu port")?;
-        if port > 3 {
-            return Err(CodecError::BadTag {
-                field: "apu port",
-                tag: port,
-            });
-        }
-        Ok(ApuAccess {
-            kind,
-            port,
-            value: access.u8("apu value")?,
-        })
-    })?;
-    let hits = r.list("hits", |hit| {
-        Ok(Hit {
-            pc: hit.u32("hit pc")?,
-            beam: hit.beam()?,
-            peek: hit.array("hit peek")?,
-        })
-    })?;
+    let apu_log = r.list("apu_log", Reader::apu_access)?;
+    let hits = r.list("hits", Reader::hit)?;
     if r.rest.is_empty() {
         Ok(FrameRecord {
             index,
@@ -387,6 +367,30 @@ impl Reader<'_> {
             1 => read(self).map(Some),
             tag => Err(CodecError::BadTag { field, tag }),
         }
+    }
+
+    fn apu_access(&mut self) -> Result<ApuAccess, CodecError> {
+        let kind = self.tag("apu kind", &ApuAccessKind::TAGS)?;
+        let port = self.u8("apu port")?;
+        if port > 3 {
+            return Err(CodecError::BadTag {
+                field: "apu port",
+                tag: port,
+            });
+        }
+        Ok(ApuAccess {
+            kind,
+            port,
+            value: self.u8("apu value")?,
+        })
+    }
+
+    fn hit(&mut self) -> Result<Hit, CodecError> {
+        Ok(Hit {
+            pc: self.u32("hit pc")?,
+            beam: self.beam()?,
+            peek: self.array("hit peek")?,
+        })
     }
 
     pub(crate) fn beam(&mut self) -> Result<Beam, CodecError> {
