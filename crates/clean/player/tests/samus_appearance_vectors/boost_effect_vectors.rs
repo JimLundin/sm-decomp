@@ -166,7 +166,7 @@ fn boost(
         set_of([FramePart::Movement]),
     );
     let content = VectorContent {
-        clips: vec![(frame.inputs.figure, &fixture)],
+        clips: Vec::from([super::clip_for(frame.inputs.figure, &fixture)]),
         library: &updated_library,
     };
     let before = Appearance {

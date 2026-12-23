@@ -60,8 +60,8 @@ impl RecoilVector {
         let clip = held_clip(self.hold);
         let content = VectorContent {
             clips: Vec::from([
-                (frame.inputs.figure, &clip),
-                (frame.inputs.figure_after, &clip),
+                super::clip_for(frame.inputs.figure, &clip),
+                super::clip_for(frame.inputs.figure_after, &clip),
             ]),
             library,
         };
@@ -163,7 +163,7 @@ fn elevator_reach_vectors() {
         });
         let standing = held_clip(vector.hold);
         let clips = reach
-            .map(|extension| (extension.figure(), &standing))
+            .map(|extension| super::clip_for(extension.figure(), &standing))
             .into_iter()
             .collect();
         let content = VectorContent {
@@ -236,7 +236,7 @@ impl PlacementVector {
         let placement = self.placement();
         let standing = held_clip(self.hold);
         let clips = placement
-            .map(|placed_figure| (placed_figure.figure, &standing))
+            .map(|placed_figure| super::clip_for(placed_figure.figure, &standing))
             .into_iter()
             .collect();
         let content = VectorContent { clips, library };

@@ -239,14 +239,14 @@ impl ProgramLookVector {
             base: VectorContent {
                 clips: mounted_clips
                     .iter()
-                    .map(|clip| (clip.figure, &clip.original))
+                    .map(|clip| super::clip_for(clip.figure, &clip.original))
                     .collect(),
                 library,
             },
             alternate: VectorContent {
                 clips: mounted_clips
                     .iter()
-                    .map(|clip| (clip.figure, &clip.replacement))
+                    .map(|clip| super::clip_for(clip.figure, &clip.replacement))
                     .collect(),
                 library,
             },
@@ -591,7 +591,7 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
     let frame = frame(&given, types::set_of([FramePart::Movement]));
     let figure = frame.inputs.figure;
     let content = VectorContent {
-        clips: vec![(figure, &clip)],
+        clips: Vec::from([super::clip_for(figure, &clip)]),
         library: &library,
     };
     let look = BodyLook {
@@ -698,11 +698,11 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
     let figure = frame.inputs.figure;
     let looks = MountedLooks {
         base: VectorContent {
-            clips: vec![(figure, &base)],
+            clips: Vec::from([super::clip_for(figure, &base)]),
             library: &library,
         },
         alternate: VectorContent {
-            clips: vec![(figure, &alternate)],
+            clips: Vec::from([super::clip_for(figure, &alternate)]),
             library: &library,
         },
         labels,

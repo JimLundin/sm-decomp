@@ -264,20 +264,27 @@ struct NamedMemory {
 
 impl NamedMemory {
     fn over(self, base: Appearance) -> Appearance {
-        let mut state = base;
-        if let Some(frames) = self.cannon_delay {
-            state.cannon = cannon_delay(frames);
+        Appearance {
+            cannon: match self.cannon_delay {
+                Some(frames) => cannon_delay(frames),
+                None => base.cannon,
+            },
+            colours: ColourSequences {
+                visor_delay: match self.visor_delay {
+                    Some(delay) => VisorDelay::new(delay),
+                    None => base.colours.visor_delay,
+                },
+                visor_step: match self.visor_step {
+                    Some(step) => VisorStep::new(step),
+                    None => base.colours.visor_step,
+                },
+                charge_glow_position: match self.charge_glow_position {
+                    Some(position) => ChargeGlowPosition::new(position),
+                    None => base.colours.charge_glow_position,
+                },
+            },
+            ..base
         }
-        if let Some(delay) = self.visor_delay {
-            state.colours.visor_delay = VisorDelay::new(delay);
-        }
-        if let Some(step) = self.visor_step {
-            state.colours.visor_step = VisorStep::new(step);
-        }
-        if let Some(position) = self.charge_glow_position {
-            state.colours.charge_glow_position = ChargeGlowPosition::new(position);
-        }
-        state
     }
 }
 
@@ -477,28 +484,31 @@ fn slowdown(frames: u8) -> ClipSlowdown {
 
 fn rules(given: &RulesTable) -> AppearanceRules {
     let game = AppearanceRules::VANILLA;
-    let mut rules = AppearanceRules {
+    AppearanceRules {
         breathing_threshold: given
             .breathing_threshold
             .unwrap_or(game.breathing_threshold),
-        ..game
-    };
-    if let Some(frames) = given.restart_frames {
-        rules.restart_frames = shown(frames);
+        restart_frames: match given.restart_frames {
+            Some(frames) => shown(frames),
+            None => game.restart_frames,
+        },
+        fast_fall_speed: match given.fast_fall_speed {
+            Some([whole, sub]) => fixed(Wrapping(whole), sub),
+            None => game.fast_fall_speed,
+        },
+        fast_fall_frames: match given.fast_fall_frames {
+            Some(frames) => shown(frames),
+            None => game.fast_fall_frames,
+        },
+        rising_frames: match given.rising_frames {
+            Some(frames) => shown(frames),
+            None => game.rising_frames,
+        },
+        laps_per_stage: match given.laps_per_stage {
+            Some(laps) => EnumMap::from_array(laps.map(stage_laps)),
+            None => game.laps_per_stage,
+        },
     }
-    if let Some([whole, sub]) = given.fast_fall_speed {
-        rules.fast_fall_speed = fixed(Wrapping(whole), sub);
-    }
-    if let Some(frames) = given.fast_fall_frames {
-        rules.fast_fall_frames = shown(frames);
-    }
-    if let Some(frames) = given.rising_frames {
-        rules.rising_frames = shown(frames);
-    }
-    if let Some(laps) = given.laps_per_stage {
-        rules.laps_per_stage = EnumMap::from_array(laps.map(stage_laps));
-    }
-    rules
 }
 
 fn stage_laps(count: u8) -> Laps {
@@ -596,14 +606,14 @@ fn after_state(given: &After, before: Appearance) -> Appearance {
         visor_step: given.visor_step,
         charge_glow_position: given.charge_glow_position,
     };
-    let mut state = Appearance {
+    memory.over(Appearance {
         animation: animation(given.step, given.left, given.stage, given.laps),
+        kept_action: match given.kept {
+            Some(kept) => kept,
+            None => before.kept_action,
+        },
         ..before
-    };
-    if let Some(kept) = given.kept {
-        state.kept_action = kept;
-    }
-    memory.over(state)
+    })
 }
 
 fn frame(given: &VectorInputs, mut parts: Set<FramePart>) -> AppearanceFrame {
@@ -657,8 +667,17 @@ fn play(
     play_observing(state, (frame, SoundsWaiting::NONE), content, rules)
 }
 
+struct FigureClip<'a> {
+    figure: Figure,
+    clip: &'a Clip,
+}
+
+const fn clip_for(figure: Figure, clip: &Clip) -> FigureClip<'_> {
+    FigureClip { figure, clip }
+}
+
 struct VectorContent<'a> {
-    clips: Vec<(Figure, &'a Clip)>,
+    clips: Vec<FigureClip<'a>>,
     library: &'a Library,
 }
 
@@ -666,8 +685,8 @@ impl AppearanceContent for VectorContent<'_> {
     fn clip(&self, figure: &Figure) -> Option<&Clip> {
         self.clips
             .iter()
-            .find(|(given, _)| given == figure)
-            .map(|&(_, clip)| clip)
+            .find(|row| &row.figure == figure)
+            .map(|row| row.clip)
     }
 
     fn paces(&self) -> &Paces {
@@ -793,7 +812,7 @@ fn moving_content<'a>(id: &str, given: &VectorInputs, library: &'a Library) -> V
         (inputs.figure_after, clip_after),
     ]
     .into_iter()
-    .filter_map(|(figure, name)| Some((figure, library.clip(name?))))
+    .filter_map(|(figure, name)| Some(clip_for(figure, library.clip(name?))))
     .collect();
     VectorContent { clips, library }
 }
@@ -917,7 +936,7 @@ fn a_figure_with_no_clip_is_given_back() {
         "expected the read-ahead's figure missing"
     );
     let only_start = VectorContent {
-        clips: Vec::from([(frame.inputs.figure, library.clip("stand"))]),
+        clips: Vec::from([clip_for(frame.inputs.figure, library.clip("stand"))]),
         library: &library,
     };
     assert_eq!(
