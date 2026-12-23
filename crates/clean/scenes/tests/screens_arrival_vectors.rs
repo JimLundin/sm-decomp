@@ -186,7 +186,7 @@ struct StartOutRow {
     goal: GoalAfter,
 }
 
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 enum Others {
     Goal,
@@ -325,7 +325,7 @@ fn colour_mismatches(row: &OutputRow, report: &ArrivalReport, goal: &Palette) ->
         return Vec::from(["colours: expected, but she didn't arrive".to_owned()]);
     };
     let mut expected = goal.clone();
-    assert!(row.others == Some(Others::Goal), "others must be \"goal\"");
+    assert_eq!(row.others, Some(Others::Goal), "others must be \"goal\"");
     for listed in now {
         expected.0[listed.index] = listed.now;
     }

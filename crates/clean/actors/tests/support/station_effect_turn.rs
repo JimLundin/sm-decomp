@@ -128,8 +128,9 @@ impl StationEffectVector {
     }
 
     fn restored(&self, content: &RidleyContent, doors: &DoorProgram) -> StationActors {
-        assert!(
-            self.restore == CheckpointUse::Restore,
+        assert_eq!(
+            self.restore,
+            CheckpointUse::Restore,
             "{}: the turn starts from a restored roster",
             self.id
         );

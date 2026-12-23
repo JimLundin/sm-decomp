@@ -821,8 +821,9 @@ fn asked(outputs: &FrameOutputs) -> Vec<CueId> {
 
 fn run(vector: &Vector, library: &Library) -> Result<(), String> {
     let given = &vector.inputs;
-    assert!(
-        given.prepared == Preparation::Waiting,
+    assert_eq!(
+        given.prepared,
+        Preparation::Waiting,
         "{}: expected a vector to have her moves alone",
         vector.id
     );

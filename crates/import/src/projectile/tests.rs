@@ -124,53 +124,58 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
         "invented field equality"
     );
     assert_eq!(power.impact.frames.len(), 2, "invented field equality");
-    assert!(
-        power.impact.end == ClipEnding::Remove,
+    assert_eq!(
+        power.impact.end,
+        ClipEnding::Remove,
         "invented field equality"
     );
     for (index, heading) in FLIGHT_HEADINGS.iter().copied().enumerate() {
         assert_eq!(imported.places.clips[index].id, ClipId::Flight(heading));
         let clip = &power.flight[heading];
         assert_eq!(clip.frames[0].hold.get(), 0, "invented field equality");
-        assert!(
-            clip.frames[0].radius
-                == Pair {
-                    x: Radius(u8::try_from(index).unwrap()),
-                    y: Radius(255)
-                },
+        assert_eq!(
+            clip.frames[0].radius,
+            Pair {
+                x: Radius(u8::try_from(index).unwrap()),
+                y: Radius(255)
+            },
             "heading radius"
         );
-        assert!(
-            clip.end == ClipEnding::RepeatFrom(ClipFrame::new(0, 1).unwrap()),
+        assert_eq!(
+            clip.end,
+            ClipEnding::RepeatFrom(ClipFrame::new(0, 1).unwrap()),
             "invented field equality"
         );
         let appearance = power.trails[usize::from(clip.frames[0].trail_appearance.0)];
-        assert!(
-            appearance
-                == TrailAppearance::PowerBeam(TrailOffsets {
-                    left: Offset {
-                        x: i16::try_from(index).unwrap() - 4,
-                        y: -132
-                    },
-                    right: Offset { x: 123, y: -5 },
-                }),
+        assert_eq!(
+            appearance,
+            TrailAppearance::PowerBeam(TrailOffsets {
+                left: Offset {
+                    x: i16::try_from(index).unwrap() - 4,
+                    y: -132
+                },
+                right: Offset { x: 123, y: -5 },
+            }),
             "invented field equality"
         );
         let picture = power.sheet.sprite(clip.frames[0].picture).unwrap();
         assert_eq!(picture.entries[0].x, -7, "invented field equality");
         assert_eq!(picture.entries[0].y, 254, "invented field equality");
         for muzzle in &imported.content.muzzles {
-            assert!(
-                muzzle.aim == MuzzleAim::PreviousAim,
+            assert_eq!(
+                muzzle.aim,
+                MuzzleAim::PreviousAim,
                 "invented field equality"
             );
             assert_eq!(muzzle.lift, 240, "invented field equality");
-            assert!(
-                muzzle.stationary[heading].x == -23 + i16::try_from(index).unwrap(),
+            assert_eq!(
+                muzzle.stationary[heading].x,
+                -23 + i16::try_from(index).unwrap(),
                 "invented field equality"
             );
-            assert!(
-                muzzle.moving[heading].y == 57 + i16::try_from(index).unwrap(),
+            assert_eq!(
+                muzzle.moving[heading].y,
+                57 + i16::try_from(index).unwrap(),
                 "invented field equality"
             );
         }
@@ -289,21 +294,25 @@ fn truncated_flight_clip_is_refused_as_outside_rom() {
 #[test]
 fn every_heading_and_aim_descriptor_is_named() {
     for (code, heading) in FLIGHT_HEADINGS.iter().copied().enumerate() {
-        assert!(
-            muzzle_aim(u8::try_from(code).unwrap()) == Ok(MuzzleAim::Aimed(heading)),
+        assert_eq!(
+            muzzle_aim(u8::try_from(code).unwrap()),
+            Ok(MuzzleAim::Aimed(heading)),
             "invented field equality"
         );
     }
-    assert!(
-        muzzle_aim(0x10) == Ok(MuzzleAim::PreviousAim),
+    assert_eq!(
+        muzzle_aim(0x10),
+        Ok(MuzzleAim::PreviousAim),
         "invented field equality"
     );
-    assert!(
-        muzzle_aim(0xff) == Ok(MuzzleAim::Forbidden),
+    assert_eq!(
+        muzzle_aim(0xff),
+        Ok(MuzzleAim::Forbidden),
         "invented field equality"
     );
-    assert!(
-        muzzle_aim(0x0a) == Err(Refused::new("power beam muzzle aim", Why::Unknown)),
+    assert_eq!(
+        muzzle_aim(0x0a),
+        Err(Refused::new("power beam muzzle aim", Why::Unknown)),
         "invented field equality"
     );
 }
@@ -313,34 +322,39 @@ fn owned_content_validation_checks_references_and_complete_pose_coverage() {
     let mut content = import(Lorom::new(&fixture())).unwrap().content;
     content.power.flight[FiringDirection::Right].end =
         ClipEnding::RepeatFrom(ClipFrame::new(1, 1).unwrap());
-    assert!(
-        validate(&content) == Err(Refused::new("power beam flight Right", Why::Unknown)),
+    assert_eq!(
+        validate(&content),
+        Err(Refused::new("power beam flight Right", Why::Unknown)),
         "invented field equality"
     );
     content.power.flight[FiringDirection::Right].end =
         ClipEnding::RepeatFrom(ClipFrame::new(0, 1).unwrap());
     content.power.flight[FiringDirection::Right].frames[0].picture = SpriteId(u16::MAX);
-    assert!(
-        validate(&content) == Err(Refused::new("power beam flight Right", Why::Unknown)),
+    assert_eq!(
+        validate(&content),
+        Err(Refused::new("power beam flight Right", Why::Unknown)),
         "invented field equality"
     );
     content.power.flight[FiringDirection::Right].frames[0].picture = SpriteId(0);
     content.power.flight[FiringDirection::Right].frames[0].trail_appearance =
         TrailAppearanceId(u16::MAX);
-    assert!(
-        validate(&content) == Err(Refused::new("power beam flight Right", Why::Unknown)),
+    assert_eq!(
+        validate(&content),
+        Err(Refused::new("power beam flight Right", Why::Unknown)),
         "invented field equality"
     );
     content.power.flight[FiringDirection::Right].frames[0].trail_appearance = TrailAppearanceId(0);
     content.muzzles.push(content.muzzles[0].clone());
-    assert!(
-        validate(&content) == Err(Refused::new("power beam muzzle", Why::Layout)),
+    assert_eq!(
+        validate(&content),
+        Err(Refused::new("power beam muzzle", Why::Layout)),
         "invented field equality"
     );
     let _ = content.muzzles.pop();
     let _ = content.muzzles.pop();
-    assert!(
-        validate(&content) == Err(Refused::new("power beam muzzle", Why::Unknown)),
+    assert_eq!(
+        validate(&content),
+        Err(Refused::new("power beam muzzle", Why::Unknown)),
         "invented field equality"
     );
 }
