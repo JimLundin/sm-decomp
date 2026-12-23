@@ -51,12 +51,11 @@ impl BurstImage {
 }
 
 fn looping<T: Row>(
-    rows: impl IntoIterator<Item = (T, Frames)>,
+    rows: impl IntoIterator<Item = Step<Clip<T>>>,
     loops_to: usize,
 ) -> Program<Clip<T>> {
     Program(
         rows.into_iter()
-            .map(|(image, frames)| show(image, frames))
             .chain([Step::Goto(StepIndex(loops_to))])
             .collect(),
     )
@@ -66,23 +65,28 @@ impl PicturePrograms {
     fn content(self) -> EncounterContent {
         EncounterContent {
             normal_palette: normal_palette(),
-            brain: looping(self.brain, 0),
+            brain: looping(
+                self.brain
+                    .into_iter()
+                    .map(|(image, frames)| show(image, frames)),
+                0,
+            ),
             ring: looping(
                 self.ring
                     .into_iter()
-                    .map(|(image, hold, motion)| (RingLook { image, motion }, hold)),
+                    .map(|(image, hold, motion)| show(RingLook { image, motion }, hold)),
                 self.first_moving,
             ),
             small_burst: looping(
                 self.small
                     .into_iter()
-                    .map(|(image, frames)| (image.image(), frames)),
+                    .map(|(image, frames)| show(image.image(), frames)),
                 0,
             ),
             large_burst: looping(
                 self.large
                     .into_iter()
-                    .map(|(image, frames)| (image.image(), frames)),
+                    .map(|(image, frames)| show(image.image(), frames)),
                 0,
             ),
         }
@@ -90,23 +94,36 @@ impl PicturePrograms {
 }
 
 pub(crate) fn reference_content() -> EncounterContent {
-    let breath = [1, 2, 3, 2].map(|image| (ClipImage(image), hold(16)));
-    let form = [1, 2, 3].map(|image| (ClipImage(image), hold(10), RingMotion::Forming));
-    let move_ring = [2, 1, 2, 3].map(|image| (ClipImage(image), hold(10), RingMotion::Moving));
+    let breath = [1, 2, 3, 2].map(|image| show(ClipImage(image), hold(16)));
+    let form = [1, 2, 3].map(|image| RingLook {
+        image: ClipImage(image),
+        motion: RingMotion::Forming,
+    });
+    let move_ring = [2, 1, 2, 3].map(|image| RingLook {
+        image: ClipImage(image),
+        motion: RingMotion::Moving,
+    });
+    let first_moving = form.len();
     let burst = |frames| {
-        (1..=6)
-            .map(move |image| (BurstImage::Drawing(ClipImage(image)), hold(frames)))
-            .chain([(BurstImage::Blank(EmptyPicture::Blank), hold(16))])
-            .collect()
+        looping(
+            (1..=6)
+                .map(move |image| show(Some(ClipImage(image)), hold(frames)))
+                .chain([show(None, hold(16))]),
+            0,
+        )
     };
-    PicturePrograms {
-        brain: breath.into(),
-        ring: form.into_iter().chain(move_ring).collect(),
-        first_moving: form.len(),
-        small: burst(3),
-        large: burst(6),
+    EncounterContent {
+        normal_palette: normal_palette(),
+        brain: looping(breath, 0),
+        ring: looping(
+            form.into_iter()
+                .chain(move_ring)
+                .map(|look| show(look, hold(10))),
+            first_moving,
+        ),
+        small_burst: burst(3),
+        large_burst: burst(6),
     }
-    .content()
 }
 
 type BrainShow = (usize, Frames, ClipImage);
@@ -385,6 +402,12 @@ fn active_brain_and_rings_require_shows_within_their_holds() {
     assert_eq!(admitted_ring, [cursor(1, 3)], "ring cursors");
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct BurstAdmissionCase {
+    place: BurstPlace,
+    clip: Cursor,
+}
+
 #[test]
 fn burst_cursors_use_their_places_delay_and_program() {
     let content = vectors().picture_programs.content();
@@ -393,32 +416,59 @@ fn burst_cursors_use_their_places_delay_and_program() {
         ..START
     };
     let admitted: Vec<_> = [
-        (BurstPlace::Low, waiting(8)),
-        (BurstPlace::Near, waiting(8)),
-        (BurstPlace::Low, waiting(9)),
-        (BurstPlace::Low, cursor(0, 2)),
-        (BurstPlace::Low, cursor(0, 3)),
-        (BurstPlace::Centre, cursor(0, 3)),
-        (BurstPlace::Centre, cursor(1, 2)),
-        (BurstPlace::Centre, cursor(1, 3)),
-        (BurstPlace::Centre, cursor(2, 1)),
-        (
-            BurstPlace::Low,
-            Cursor {
+        BurstAdmissionCase {
+            place: BurstPlace::Low,
+            clip: waiting(8),
+        },
+        BurstAdmissionCase {
+            place: BurstPlace::Near,
+            clip: waiting(8),
+        },
+        BurstAdmissionCase {
+            place: BurstPlace::Low,
+            clip: waiting(9),
+        },
+        BurstAdmissionCase {
+            place: BurstPlace::Low,
+            clip: cursor(0, 2),
+        },
+        BurstAdmissionCase {
+            place: BurstPlace::Low,
+            clip: cursor(0, 3),
+        },
+        BurstAdmissionCase {
+            place: BurstPlace::Centre,
+            clip: cursor(0, 3),
+        },
+        BurstAdmissionCase {
+            place: BurstPlace::Centre,
+            clip: cursor(1, 2),
+        },
+        BurstAdmissionCase {
+            place: BurstPlace::Centre,
+            clip: cursor(1, 3),
+        },
+        BurstAdmissionCase {
+            place: BurstPlace::Centre,
+            clip: cursor(2, 1),
+        },
+        BurstAdmissionCase {
+            place: BurstPlace::Low,
+            clip: Cursor {
                 at: At::Before(StepIndex(1)),
                 ..START
             },
-        ),
-        (
-            BurstPlace::Low,
-            Cursor {
+        },
+        BurstAdmissionCase {
+            place: BurstPlace::Low,
+            clip: Cursor {
                 counter: Times::new(1),
                 ..START
             },
-        ),
+        },
     ]
     .into_iter()
-    .filter(|&(place, clip)| {
+    .filter(|&BurstAdmissionCase { place, clip }| {
         let mut state = EncounterState::before_encounter(RoomBackgroundY(0));
         state.bursts[place] = Some(FlashbackBurst {
             at: Pair {
@@ -434,10 +484,22 @@ fn burst_cursors_use_their_places_delay_and_program() {
     assert_eq!(
         admitted,
         [
-            (BurstPlace::Low, waiting(8)),
-            (BurstPlace::Low, cursor(0, 2)),
-            (BurstPlace::Centre, cursor(0, 3)),
-            (BurstPlace::Centre, cursor(1, 2)),
+            BurstAdmissionCase {
+                place: BurstPlace::Low,
+                clip: waiting(8)
+            },
+            BurstAdmissionCase {
+                place: BurstPlace::Low,
+                clip: cursor(0, 2)
+            },
+            BurstAdmissionCase {
+                place: BurstPlace::Centre,
+                clip: cursor(0, 3)
+            },
+            BurstAdmissionCase {
+                place: BurstPlace::Centre,
+                clip: cursor(1, 2)
+            },
         ]
     );
 }
