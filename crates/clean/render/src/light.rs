@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use types::bounded::{Bounded, Holds};
+use types::bounded::Bounded;
 use types::{bounded_end_steps, bounded_quantity};
 
 const FULL_LEVEL: u16 = 15;
@@ -63,10 +63,7 @@ impl FadeCount {
     const LEFT_BELOW_ZERO: Self = Self(Bounded::constant::<BELOW_ZERO>());
 
     #[must_use]
-    pub const fn constant<const FRAMES: u16>() -> Self
-    where
-        u16: Holds<FRAMES>,
-    {
+    pub const fn constant<const FRAMES: u16>() -> Self {
         Self(Bounded::constant::<FRAMES>())
     }
 

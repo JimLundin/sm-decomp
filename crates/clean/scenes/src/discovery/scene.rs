@@ -97,20 +97,20 @@ pub struct DiscoveryScene {
     pub cry_sound: EffectOffer,
 }
 
-fn distinct_ids<const MOST: usize>(mut ids: impl Iterator<Item = PieceId>, count: usize) -> bool {
+fn has_valid_ids(mut ids: impl Iterator<Item = PieceId>, limit: usize) -> bool {
     let mut seen = BTreeSet::new();
-    ids.all(|PieceId(id)| usize::from(id) < count.min(MOST) && seen.insert(id))
+    ids.all(|PieceId(id)| usize::from(id) < limit && seen.insert(id))
 }
 
 impl DiscoveryScene {
     #[must_use]
     pub fn accepts_state(&self, state: &DiscoveryState) -> bool {
-        distinct_ids::<MOST_FRAGMENTS>(
+        has_valid_ids(
             state.fragments.as_slice().iter().map(|part| part.identity),
-            self.fragments.len(),
-        ) && distinct_ids::<MOST_DROPLETS>(
+            self.fragments.len().min(MOST_FRAGMENTS),
+        ) && has_valid_ids(
             state.droplets.as_slice().iter().map(|part| part.identity),
-            self.droplets.len(),
+            self.droplets.len().min(MOST_DROPLETS),
         )
     }
 

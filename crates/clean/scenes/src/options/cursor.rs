@@ -5,11 +5,11 @@ use types::Set;
 use crate::menu::{self, CursorStep, MenuAction};
 
 pub(crate) trait CursorRing: Copy + PartialEq + 'static {
-    const TOP_TO_BOTTOM: &'static [Self];
+    const TOP_TO_BOTTOM: &[Self];
 }
 
 impl CursorRing for OptionsItem {
-    const TOP_TO_BOTTOM: &'static [Self] = &[
+    const TOP_TO_BOTTOM: &[Self] = &[
         Self::StartGame,
         Self::EnglishText,
         Self::JapaneseText,
@@ -19,7 +19,7 @@ impl CursorRing for OptionsItem {
 }
 
 impl CursorRing for SpecialItem {
-    const TOP_TO_BOTTOM: &'static [Self] = &[Self::WeaponReset, Self::Moonwalk, Self::End];
+    const TOP_TO_BOTTOM: &[Self] = &[Self::WeaponReset, Self::Moonwalk, Self::End];
 }
 
 pub(crate) fn moved<I: CursorRing>(

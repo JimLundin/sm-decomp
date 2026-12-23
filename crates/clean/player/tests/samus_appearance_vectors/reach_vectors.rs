@@ -67,7 +67,10 @@ impl RecoilVector {
         };
         let state = |recoil: &RecoilState| Appearance {
             kept_action: recoil.kept,
-            ..untouched().with_progress(ClipProgress::new(Step(recoil.step), Frames(recoil.left)))
+            ..appearance_with_progress(
+                untouched(),
+                ClipProgress::new(Step(recoil.step), Frames(recoil.left)),
+            )
         };
         let (after, outputs) = play(
             state(&self.before),
@@ -86,16 +89,10 @@ impl RecoilVector {
     }
 }
 
-trait WithProgress {
-    fn with_progress(self, progress: ClipProgress) -> Self;
-}
-
-impl WithProgress for Appearance {
-    fn with_progress(self, progress: ClipProgress) -> Self {
-        Self {
-            animation: self.animation.with_progress(progress),
-            ..self
-        }
+const fn appearance_with_progress(state: Appearance, progress: ClipProgress) -> Appearance {
+    Appearance {
+        animation: state.animation.with_progress(progress),
+        ..state
     }
 }
 
@@ -173,7 +170,7 @@ fn elevator_reach_vectors() {
             clips,
             library: &library,
         };
-        let before = untouched().with_progress(vector.before.progress());
+        let before = appearance_with_progress(untouched(), vector.before.progress());
         let mut state = before;
         let drawn = state
             .reach_elevator(reach, vector.figure, &content)
@@ -182,7 +179,7 @@ fn elevator_reach_vectors() {
         assert_eq!(drawn, vector.figure_after, "{id} ({source}): her figure");
         assert_eq!(
             state,
-            before.with_progress(vector.after.progress()),
+            appearance_with_progress(before, vector.after.progress()),
             "{id} ({source}): her State"
         );
     }
@@ -243,7 +240,7 @@ impl PlacementVector {
             .into_iter()
             .collect();
         let content = VectorContent { clips, library };
-        let before = untouched().with_progress(self.before.progress());
+        let before = appearance_with_progress(untouched(), self.before.progress());
         let mut state = before;
         let was = self.figure;
         let drawn = state
@@ -260,7 +257,7 @@ impl PlacementVector {
         );
         assert_eq!(
             state,
-            before.with_progress(self.after.progress()),
+            appearance_with_progress(before, self.after.progress()),
             "{id} ({source}): her State"
         );
     }
