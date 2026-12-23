@@ -4,7 +4,7 @@ use super::{
     played::{self, front_end},
     systems,
 };
-use crate::content::{ImportFault, LoadFault, NewGameContent};
+use crate::content::{ImportFault, LoadFault, NewGameContent, PowerOnContent};
 use data::assets::samus::looks;
 use std::path::Path;
 use std::sync::Arc;
@@ -132,15 +132,20 @@ impl Production {
         assets: &data::assets::Content,
         rules: front_end::Rules,
     ) -> Result<Self, LoadFault> {
-        let (opening, cartridge) = NewGameContent::load(assets).map_err(LoadFault::Content)?;
-        let mut run = Self::power_on(&super::save_files::fresh_battery(), opening, rules)
+        let PowerOnContent {
+            opening,
+            continuation,
+        } = PowerOnContent::load(assets).map_err(LoadFault::Content)?;
+        let run = Self::power_on(&super::save_files::fresh_battery(), opening, rules)
             .map_err(|fault| LoadFault::Content(ImportFault::Admission(fault)))?;
-        run.journey = Some(Journey {
-            opening: Arc::clone(&run.context),
-            cartridge,
-            file: File::Opening,
-        });
-        Ok(run)
+        Ok(Self {
+            journey: Some(Journey {
+                opening: Arc::clone(&run.context),
+                cartridge: continuation,
+                file: File::Opening,
+            }),
+            ..run
+        })
     }
 
     #[must_use]

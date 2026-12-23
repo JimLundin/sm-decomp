@@ -11,10 +11,13 @@ pub(crate) struct NewGameContent {
     pub departure: Arc<departure::Content>,
 }
 
-impl NewGameContent {
-    pub(crate) fn load(
-        assets: &Content,
-    ) -> Result<(Arc<front_end::CheckpointContent>, Self), ImportFault> {
+pub(crate) struct PowerOnContent {
+    pub opening: Arc<front_end::CheckpointContent>,
+    pub continuation: NewGameContent,
+}
+
+impl PowerOnContent {
+    pub(crate) fn load(assets: &Content) -> Result<Self, ImportFault> {
         let rooms = RoomAdmission::from_cartridge(assets, RoomIntake::STATION)?;
         let music = Arc::new(data::assets::music::bank().ok_or(ImportFault::Music)?);
         let format = &rooms.content().cartridge_format;
@@ -27,14 +30,14 @@ impl NewGameContent {
             },
         });
         let flight = flight_admission::CheckpointContent::from_cartridge(assets, music);
-        Ok((
+        Ok(Self {
             opening,
-            Self {
+            continuation: NewGameContent {
                 flight,
                 rooms,
                 departure: Arc::new(departure::Content::from_cartridge(assets)),
             },
-        ))
+        })
     }
 }
 

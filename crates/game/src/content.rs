@@ -8,7 +8,7 @@ use types::{Area, Pair, options::Language};
 
 pub mod loader;
 mod power_on;
-pub(crate) use power_on::NewGameContent;
+pub(crate) use power_on::{NewGameContent, PowerOnContent};
 
 #[derive(Clone, Copy)]
 pub struct RoomIntake {
