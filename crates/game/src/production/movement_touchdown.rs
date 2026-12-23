@@ -66,7 +66,11 @@ pub(super) fn publish(
     let mut visits = TouchdownPublications {
         audio,
         content,
-        input,
+        input: TouchdownOutputInput {
+            suppression: input.suppression,
+            cadence: input.audio,
+            graphics_area: input.graphics_area,
+        },
         publications: Publications::default(),
     };
     publication.publish(&mut visits)?;
@@ -74,10 +78,17 @@ pub(super) fn publish(
     Ok(visits.publications)
 }
 
+#[derive(Clone, Copy)]
+struct TouchdownOutputInput {
+    suppression: OfferCurrent,
+    cadence: FrameCadence,
+    graphics_area: Air,
+}
+
 struct TouchdownPublications<'a> {
     audio: &'a mut sound::State,
     content: &'a audio::Content,
-    input: Input<'a>,
+    input: TouchdownOutputInput,
     publications: Publications,
 }
 
@@ -93,7 +104,7 @@ impl play::TouchdownReceivers for TouchdownPublications<'_> {
                 current: input.suppression,
             })
             .collect();
-        let report = super::audio::play(self.audio, self.content, &work, input.audio)?;
+        let report = super::audio::play(self.audio, self.content, &work, input.cadence)?;
         self.publications.service = report.service;
         self.publications
             .ordered
