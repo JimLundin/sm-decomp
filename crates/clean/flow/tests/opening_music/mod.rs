@@ -605,10 +605,11 @@ impl Work {
         if let Some(progress) = self.frame {
             assert_eq!(frame.cut().is_unfinished(), progress == FrameOfWork::GoesOn);
         }
-        if let Some(light) = &self.light {
-            scene.title.screen = light.value();
-        }
-        scene.title.stage = match (self.end, self.way_out) {
+        let screen = match &self.light {
+            Some(light) => light.value(),
+            None => scene.title.screen,
+        };
+        let stage = match (self.end, self.way_out) {
             (Some(ModeEnd::FileSelectReady), None)
             | (_, Some(WayOut::Title(TitleStage::FileSelectBegins))) => {
                 TitleStage::FileSelectBegins
@@ -618,8 +619,10 @@ impl Work {
             (None, None) => TitleStage::Loading,
             _ => panic!("Title owns its way out"),
         };
+        let title = TitleState { stage, screen };
+        scene.title = title;
         OpeningWorkReport::Title(TitleReport {
-            state: scene.title,
+            state: title,
             music: self.offers.clone(),
         })
     }
