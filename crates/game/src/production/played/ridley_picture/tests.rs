@@ -50,7 +50,7 @@ fn without_ridley_only_her_picture_is_written() {
     let room = state(Vec::new());
     let samus = [player::appearance::BodyDraw {
         placing: render::budget::Placing::Lone,
-        pieces: vec![player::appearance::BodyObject {
+        pieces: Vec::from([player::appearance::BodyObject {
             position: Pair { x: 0, y: 0 },
             style: player::appearance::ObjectStyle {
                 tile: 0,
@@ -59,7 +59,7 @@ fn without_ridley_only_her_picture_is_written() {
                 priority: 0,
                 flip: types::Flip::None,
             },
-        }],
+        }]),
     }];
     let mut enemies = Enemies::none(room.quake);
     let spans = room

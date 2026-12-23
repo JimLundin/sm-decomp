@@ -35,14 +35,14 @@ fn admission(width: u8) -> RoomAdmission {
     version.screens = if width == 2 {
         version.placements.push(Placement::Scroll {
             cell: Pair { x: 7, y: 23 },
-            changes: vec![ScreenChange {
+            changes: Vec::from([ScreenChange {
                 screen: Pair { x: 0, y: 1 },
                 becomes: Open,
-            }],
+            }]),
         });
-        ScreensAtStart::Preset(vec![Open, Short, Closed, Short])
+        ScreensAtStart::Preset(Vec::from([Open, Short, Closed, Short]))
     } else {
-        ScreensAtStart::Preset(vec![Open, Open])
+        ScreensAtStart::Preset(Vec::from([Open, Open]))
     };
     content.loader = plans.prepare();
     RoomAdmission::new(content, rules()).unwrap()

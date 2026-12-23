@@ -275,7 +275,7 @@ fn standing_art() -> data::assets::samus::body::Standing {
         for pixel in tile.0[0].iter_mut().rev().take(count) {
             *pixel = 1;
         }
-        TileStrip::new(TileSheet(vec![tile])).unwrap()
+        TileStrip::new(TileSheet(Vec::from([tile]))).unwrap()
     };
     let piece = BodyPiece {
         position: Pair { x: -3, y: -4 },
@@ -293,12 +293,12 @@ fn standing_art() -> data::assets::samus::body::Standing {
             Step(0),
             StandingStepArt {
                 upper: BodyHalf {
-                    pieces: vec![piece],
+                    pieces: Vec::from([piece]),
                     first_strip: StandingStripId(0),
                     second_strip: None,
                 },
                 lower: BodyHalf {
-                    pieces: vec![piece],
+                    pieces: Vec::from([piece]),
                     first_strip: StandingStripId(1),
                     second_strip: Some(StandingStripId(2)),
                 },

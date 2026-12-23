@@ -32,14 +32,14 @@ fn scene() -> Scene {
             sprites: enum_map::EnumMap::default(),
             vortex: None,
         },
-        label: Program(vec![
+        label: Program(Vec::from([
             Step::Show {
                 shows: Keystroke::Pause,
                 hold: Frames::ONE,
             },
             Step::End,
-        ]),
-        vortex: Program(vec![Step::End]),
+        ])),
+        vortex: Program(Vec::from([Step::End])),
         looks: SpriteLooks {
             rushing_stars: SpriteFigure::EMPTY,
             drifting: enum_map::EnumMap::from_fn(|_| SpriteFigure::EMPTY),

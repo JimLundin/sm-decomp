@@ -26,7 +26,7 @@ fn assets() -> asset::Content {
                 ..clip
             },
             damage: beam::Damage::try_from(8).unwrap(),
-            trails: vec![asset::TrailAppearance::Inactive],
+            trails: Vec::from([asset::TrailAppearance::Inactive]),
             trail_presentation: asset::TrailPresentation::EndsImmediately,
         },
         muzzles: Vec::new(),
@@ -174,7 +174,7 @@ fn flying_shot_retains_the_saved_consumption_tags() {
 
     let state = state(128, 2);
     let body = state.slots[beam::ShotSlot::Slot0].body().unwrap();
-    let mut saved = vec![1];
+    let mut saved = Vec::from([1]);
     saved.extend_from_slice(canonical::try_to_bytes(body).unwrap().as_slice());
     for (tag, consumed) in [
         (0, ShotConsumption::Available),

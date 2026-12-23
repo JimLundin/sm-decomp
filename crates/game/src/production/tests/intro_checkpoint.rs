@@ -72,7 +72,7 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
     };
     *intro_bank = Arc::new(
         MusicBank::new(
-            vec![MusicSet::CERES],
+            Vec::from([MusicSet::CERES]),
             vec![MusicBankRow::Local {
                 set: MusicSet::CERES,
                 place: MusicPlace::new(1).unwrap(),

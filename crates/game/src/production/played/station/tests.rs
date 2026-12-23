@@ -153,7 +153,7 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
         1,
         far_door().position,
     );
-    let mut room = state(vec![door]);
+    let mut room = state(Vec::from([door]));
     room.station.stage = Stage::Escape;
     crate::production::played::tests::set_station_head(
         &mut room.station.actors,

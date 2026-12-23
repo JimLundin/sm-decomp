@@ -48,7 +48,7 @@ fn the_clock_encodes_signed_offsets_and_replaces_the_colour_row() {
     use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
     let figures = Figures {
         frame: Spritemap {
-            entries: vec![SpritemapEntry {
+            entries: Vec::from([SpritemapEntry {
                 x: 511,
                 y: 255,
                 size: SpriteSize::Large,
@@ -58,7 +58,7 @@ fn the_clock_encodes_signed_offsets_and_replaces_the_colour_row() {
                     priority: 7,
                     flip: types::Flip::Both,
                 },
-            }],
+            }]),
         },
         digits: Default::default(),
     };
@@ -87,8 +87,8 @@ fn only_a_kept_clock_skips_art_checks_and_refusals_preserve_both_pictures() {
     };
     art.digits[9] = pieces(65_536);
     let mut clock = ClockPicture {
-        prepared: vec![[1; 5]],
-        published: vec![[2; 5]],
+        prepared: Vec::from([[1; 5]]),
+        published: Vec::from([[2; 5]]),
     };
     let before = clock.clone();
     assert_eq!(clock.prepare(&art, CountdownPicture::Absent), None);

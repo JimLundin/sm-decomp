@@ -18,7 +18,7 @@ fn playback_admission_checks_the_saved_phase_against_its_content() {
     };
     let content = SceneContent::Playback(
         ScenePad {
-            battle: vec![hold],
+            battle: Vec::from([hold]),
             approach: vec![hold; 2],
             watch: vec![hold; 3],
         }
@@ -62,9 +62,9 @@ fn playback_refuses_invalid_timelines_after_asset_decode() {
         sample: walk,
     };
     let valid = ScenePad {
-        battle: vec![hold],
-        approach: vec![hold],
-        watch: vec![hold],
+        battle: Vec::from([hold]),
+        approach: Vec::from([hold]),
+        watch: Vec::from([hold]),
     };
     let mut pressed_without_hold = hold;
     pressed_without_hold.sample.pressed.insert(PadAction::Fire);
@@ -75,21 +75,21 @@ fn playback_refuses_invalid_timelines_after_asset_decode() {
     for (pad, fault) in [
         (
             ScenePad {
-                battle: vec![pressed_without_hold],
+                battle: Vec::from([pressed_without_hold]),
                 ..valid.clone()
             },
             TimelineFault::PressWithoutHold,
         ),
         (
             ScenePad {
-                approach: vec![hold, pressed_without_hold, hold],
+                approach: Vec::from([hold, pressed_without_hold, hold]),
                 ..valid.clone()
             },
             TimelineFault::PressWithoutHold,
         ),
         (
             ScenePad {
-                watch: vec![pressed_without_hold],
+                watch: Vec::from([pressed_without_hold]),
                 ..valid.clone()
             },
             TimelineFault::PressWithoutHold,
