@@ -77,8 +77,10 @@ fn checkpoint_refuses_unknown_projectile_identifiers() {
 
 #[test]
 fn world_checkpoint_restores_occupied_shot_and_exhaust_slots() {
-    let mut state = beam::State::newly_created();
-    state.count = beam::ShotCount(1);
+    let mut state = beam::State {
+        count: beam::ShotCount(1),
+        ..beam::State::newly_created()
+    };
     state.slots[beam::ShotSlot::Slot0] = beam::ShotState::Flying {
         body: shot(),
         consumed: beam::ShotConsumption::Available,

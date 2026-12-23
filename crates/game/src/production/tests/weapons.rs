@@ -137,8 +137,10 @@ fn an_end_cursor_can_finish_a_clip_but_cannot_be_its_repeat_target() {
 }
 
 fn state(x: u16, radius: u8) -> beam::State {
-    let mut state = beam::State::newly_created();
-    state.count = beam::ShotCount(1);
+    let mut state = beam::State {
+        count: beam::ShotCount(1),
+        ..beam::State::newly_created()
+    };
     state.slots[beam::ShotSlot::Slot0] = beam::ShotState::Flying {
         consumed: beam::ShotConsumption::Available,
         body: beam::ShotBody {
@@ -333,8 +335,10 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
         let mut refused = cells;
         refused[refused_cell] = BlockKind::SpecialAir(Bts(0));
         let refused_world = QuietBeamWorld::new(16, 16, &refused).unwrap();
-        let mut initial = state(128, 2);
-        initial.cooldown = beam::ShotCooldown(1);
+        let initial = beam::State {
+            cooldown: beam::ShotCooldown(1),
+            ..state(128, 2)
+        };
         let ProjectileFixture {
             mut production,
             content,
