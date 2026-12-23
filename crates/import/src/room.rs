@@ -193,9 +193,10 @@ impl Room {
     pub fn state(&self, index: StateIndex) -> Option<&RoomState> {
         let position = usize::from(index.0);
         if position == self.conditional.len() {
-            return Some(&self.default);
+            Some(&self.default)
+        } else {
+            self.conditional.get(position).map(|entry| &entry.state)
         }
-        self.conditional.get(position).map(|entry| &entry.state)
     }
 
     pub fn states(&self) -> impl Iterator<Item = (StateIndex, &RoomState)> + '_ {
