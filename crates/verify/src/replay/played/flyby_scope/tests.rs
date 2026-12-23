@@ -150,7 +150,8 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let expected_origin = run.prepare_flyby_origin(&mut rows, seed, 1157).unwrap();
     let initial = &expected_origin.vram;
-    let mut shown_looks = [0; 2];
+    let mut shown_baby = 0;
+    let mut shown_wings = 0;
     rows.replay(
         Playback::new(
             expected_origin.clone(),
@@ -168,21 +169,22 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
                 let bytes = turn.current.wram[address..address + 2].try_into().unwrap();
                 usize::from(u16::from_le_bytes(bytes))
             };
-            let looks = [[0, 1, 2, 1][native_beat(0x802c)], native_beat(0x802e)];
+            let baby_look = [0, 1, 2, 1][native_beat(0x802c)];
+            let wing_look = native_beat(0x802e);
             let live = run.view()?.video.video.memory.vram.as_slice();
             if finished.is_multiple_of(4) {
-                shown_looks[0] |= 1 << looks[0];
-                compare_patches(&baby[looks[0]], live, initial, turn.cut);
+                shown_baby |= 1 << baby_look;
+                compare_patches(&baby[baby_look], live, initial, turn.cut);
             }
             if finished.is_multiple_of(8) {
-                shown_looks[1] |= 1 << looks[1];
-                compare_patches(&wings[looks[1]], live, initial, turn.cut);
+                shown_wings |= 1 << wing_look;
+                compare_patches(&wings[wing_look], live, initial, turn.cut);
             }
             Ok(())
         },
     )
     .unwrap();
-    assert_eq!(shown_looks, [0b111, 0b11]);
+    assert_eq!([shown_baby, shown_wings], [0b111, 0b11]);
 }
 
 fn compare_patches(patches: &[(usize, &[u8])], live: &[u16], initial: &[u16], cut: u64) {

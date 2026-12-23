@@ -70,11 +70,12 @@ fn equal_art_does_not_hide_a_different_pad_row_or_hold() {
         observed,
         expected(&wram, ElevatorAtStart::Unlocked).unwrap()
     );
+    let [observed_pad, observed_cover] = observed;
     for (address, value) in [(HOLD, 1), (INSTRUCTION, 0xa291)] {
         let mut changed = wram.clone();
         write(&mut changed, address, value);
-        let other = expected(&changed, ElevatorAtStart::Unlocked).unwrap();
-        assert_ne!(observed[0], other[0]);
-        assert_eq!(observed[1], other[1]);
+        let [other_pad, other_cover] = expected(&changed, ElevatorAtStart::Unlocked).unwrap();
+        assert_ne!(observed_pad, other_pad);
+        assert_eq!(observed_cover, other_cover);
     }
 }
