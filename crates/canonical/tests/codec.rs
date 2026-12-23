@@ -233,7 +233,13 @@ struct Lift {
     riders: Vec<u16>,
     waiting: Option<Call>,
     lights: [Lamp; 3],
-    load: (i8, u32),
+    load: Load,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+struct Load {
+    correction: i8,
+    weight: u32,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -297,7 +303,10 @@ fn busy() -> Lift {
             urgent: Urgency::Fire,
         }),
         lights: [Lamp::Lit, Lamp::Dark, Lamp::Lit],
-        load: (-2, 0x0102_0304),
+        load: Load {
+            correction: -2,
+            weight: 0x0102_0304,
+        },
     }
 }
 
