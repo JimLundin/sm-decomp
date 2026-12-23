@@ -152,8 +152,11 @@ fn service(opportunity: EffectService) -> Passing {
     cut
 }
 
-fn replies() -> EnumMap<SoundGroup, Request> {
-    EnumMap::from_fn(|_| Request::Absent)
+fn replies(ambient: Request) -> EnumMap<SoundGroup, Request> {
+    EnumMap::from_fn(|group| match group {
+        SoundGroup::Ambient => ambient,
+        SoundGroup::Action | SoundGroup::Contact => Request::Absent,
+    })
 }
 
 #[test]
@@ -246,7 +249,7 @@ fn room_service_uses_replies_only_at_an_admitted_opportunity() {
         let mut delivered = initial;
         let sent = advance(
             &mut delivered,
-            &service(EffectService::Ordinary(replies())),
+            &service(EffectService::Ordinary(replies(Request::Absent))),
             RoomDisplay::Encode,
         )
         .unwrap();
@@ -283,8 +286,7 @@ fn refused_service_discards_the_whole_room_turn_and_allows_retry() {
         let mut game = begin(room());
         let mut control = game.clone();
         let saved = game.save().unwrap();
-        let mut wrong = replies();
-        wrong[SoundGroup::Ambient] = Request::Cue(CueId::Door);
+        let wrong = replies(Request::Cue(CueId::Door));
         let failed = advance(
             &mut game,
             &service(EffectService::Ordinary(wrong)),
@@ -296,7 +298,7 @@ fn refused_service_discards_the_whole_room_turn_and_allows_retry() {
         );
         assert_eq!(game.save().unwrap(), saved);
         assert_eq!(game, control);
-        let valid = service(EffectService::Ordinary(replies()));
+        let valid = service(EffectService::Ordinary(replies(Request::Absent)));
         let retried = advance(&mut game, &valid, RoomDisplay::Encode).unwrap();
         let direct = advance(&mut control, &valid, RoomDisplay::Encode).unwrap();
         assert_eq!(retried, direct);
