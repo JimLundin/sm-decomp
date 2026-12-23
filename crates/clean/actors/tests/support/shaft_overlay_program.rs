@@ -246,7 +246,9 @@ impl OverlayRow {
         })
     }
 
-    fn check_turn(&self, turn: Option<OverlayTurn>, draws: usize) {
+    fn check_turn(&self, observation: Option<TurnObservation>) {
+        let turn = observation.as_ref().map(|observed| observed.turn);
+        let draws = observation.map(|observed| observed.draws).unwrap_or(0);
         let lights = turn.and_then(|current| current.lights);
         assert_eq!(
             lights
@@ -291,6 +293,12 @@ impl OverlayRow {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct TurnObservation {
+    turn: OverlayTurn,
+    draws: usize,
+}
+
 struct OverlayTrace {
     door_program: DoorProgram,
     program: OverlayProgram,
@@ -321,7 +329,7 @@ impl OverlayProgramVector {
             saved
         });
         for (index, row) in steps.iter().enumerate() {
-            let (turn, draws) = step(row, &mut actors, &trace);
+            let observation = step(row, &mut actors, &trace);
             let current = actors.as_ref().unwrap();
             let &overlay = current.overlay().unwrap();
             assert_eq!(
@@ -331,7 +339,7 @@ impl OverlayProgramVector {
                 self.id
             );
             row.check_figure(overlay.figure(&trace.program));
-            row.check_turn(turn, draws);
+            row.check_turn(observation);
             let doors: Vec<DoorVariant> = current.doors().map(|door| door.variant).collect();
             assert_eq!(
                 doors,
@@ -370,15 +378,15 @@ fn step(
     row: &OverlayRow,
     actors: &mut Option<StationActors>,
     trace: &OverlayTrace,
-) -> (Option<OverlayTurn>, usize) {
+) -> Option<TurnObservation> {
     match row.op.unwrap() {
         Operation::Place => {
             let placed = place(row, trace);
             assert!(round_trip(&placed).overlay_admitted(&trace.program));
             *actors = Some(placed);
-            (None, 0)
+            None
         }
-        Operation::Hold => (None, 0),
+        Operation::Hold => None,
         Operation::Turn => {
             let live = actors.as_mut().unwrap();
             let mut restored = round_trip(live);
@@ -387,7 +395,7 @@ fn step(
             let replay = turn(row, &mut restored, trace);
             assert_eq!(actual, replay);
             assert_eq!(*live, restored);
-            (Some(actual.0), actual.1)
+            Some(actual)
         }
     }
 }
@@ -487,11 +495,7 @@ fn progress(row: &OverlayRow) -> StationProgress {
     }
 }
 
-fn turn(
-    row: &OverlayRow,
-    actors: &mut StationActors,
-    trace: &OverlayTrace,
-) -> (OverlayTurn, usize) {
+fn turn(row: &OverlayRow, actors: &mut StationActors, trace: &OverlayTrace) -> TurnObservation {
     let anchor = trace.anchor;
     let program = &trace.program;
     let progress = progress(row);
@@ -576,7 +580,10 @@ fn turn(
             assert_eq!(request.order, ShaftPictureOrder::Overlay);
         }
     }
-    (offer, drawn.len())
+    TurnObservation {
+        turn: offer,
+        draws: drawn.len(),
+    }
 }
 
 #[test]

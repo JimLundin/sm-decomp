@@ -194,6 +194,11 @@ struct OverlayOutput {
     start_rotation: RotationRequest,
 }
 
+struct OverlayObservation {
+    overlay: ShaftOverlay,
+    output: OverlayOutput,
+}
+
 impl OverlayVector {
     fn stage(&self) -> Stage {
         self.input.stage.unwrap_or(Stage::Escape)
@@ -201,7 +206,10 @@ impl OverlayVector {
 
     pub(crate) fn check(&self) {
         let anchor = point(self.input.anchor);
-        let (overlay, actual) = if self.input.operation == OverlayOperation::Place {
+        let OverlayObservation {
+            overlay,
+            output: actual,
+        } = if self.input.operation == OverlayOperation::Place {
             self.place(anchor)
         } else {
             self.turn(anchor)
@@ -226,14 +234,14 @@ impl OverlayVector {
         assert_eq!(actual, self.output, "{}: overlay outputs", self.id);
     }
 
-    fn place(&self, anchor: Pair<Px>) -> (ShaftOverlay, OverlayOutput) {
+    fn place(&self, anchor: Pair<Px>) -> OverlayObservation {
         assert!(self.before.is_none());
         let placed = place_shaft_overlay(self.stage(), anchor);
         assert_eq!(placed.door_colours.over, DoorOwner::Doors);
         let actors::shaft::overlay::OverlaySpriteUpload = placed.upload;
-        (
-            placed.overlay,
-            OverlayOutput {
+        OverlayObservation {
+            overlay: placed.overlay,
+            output: OverlayOutput {
                 upload: OverlayUpload::Upload,
                 door_colours: Some(match placed.door_colours.colours {
                     ColourSet::Calm => DoorColoursRow::Calm,
@@ -241,10 +249,10 @@ impl OverlayVector {
                 }),
                 ..OverlayOutput::default()
             },
-        )
+        }
     }
 
-    fn turn(&self, anchor: Pair<Px>) -> (ShaftOverlay, OverlayOutput) {
+    fn turn(&self, anchor: Pair<Px>) -> OverlayObservation {
         let phase = self.before.as_ref().unwrap().phase();
         let picture = match phase {
             ShaftOverlayPhase::Hidden => None,
@@ -277,9 +285,9 @@ impl OverlayVector {
         if let Some(figure) = turn.figure {
             assert_eq!(figure.anchor, anchor, "{}: figure anchor", self.id);
         }
-        (
+        OverlayObservation {
             overlay,
-            OverlayOutput {
+            output: OverlayOutput {
                 figure: if turn.figure.is_some() {
                     OverlayFigure::Drawn
                 } else {
@@ -313,7 +321,7 @@ impl OverlayVector {
                 },
                 ..OverlayOutput::default()
             },
-        )
+        }
     }
 }
 
