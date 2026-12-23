@@ -329,15 +329,26 @@ impl Call {
     }
 }
 
+struct RoomSound {
+    offer: EffectOffer,
+    name: String,
+}
+
+#[derive(Debug)]
+struct HeardStageStep {
+    dissolve: u16,
+    events: Vec<IntroEvent>,
+}
+
 struct Room {
-    sounds: Vec<(EffectOffer, String)>,
+    sounds: Vec<RoomSound>,
     art: EncounterArt,
     answer: Installation,
     installed: Option<IntroRoom>,
     calls: Vec<Call>,
     untimely: Vec<Call>,
     turns: Installation,
-    heard: Vec<(u16, Vec<IntroEvent>)>,
+    heard: Vec<HeardStageStep>,
 }
 
 const fn turned_room(turn: IntroRoomTurn) -> IntroRoom {
@@ -369,14 +380,16 @@ impl IntroRoomPlay for Room {
         if self.installed != Some(turned_room(turn)) {
             self.untimely.push(call);
         }
-        self.heard
-            .push((context.scene.dissolve, context.report.events.clone()));
+        self.heard.push(HeardStageStep {
+            dissolve: context.scene.dissolve,
+            events: context.report.events.clone(),
+        });
         if self.turns == Installation::Refused {
             return Err(turned_room(turn));
         }
         Ok(IntroRoomTurned {
             replies: EncounterReplies::QUIET,
-            sounds: self.sounds.iter().map(|(sound, _)| *sound).collect(),
+            sounds: self.sounds.iter().map(|sound| sound.offer).collect(),
             picture: RoomContributions {
                 encounter: Drawn::Encounter(self.art),
                 samus: Drawn::Samus,
@@ -386,7 +399,7 @@ impl IntroRoomPlay for Room {
     }
 }
 
-fn room_sounds(names: &[String]) -> Vec<(EffectOffer, String)> {
+fn room_sounds(names: &[String]) -> Vec<RoomSound> {
     names
         .iter()
         .map(|name| {
@@ -395,7 +408,10 @@ fn room_sounds(names: &[String]) -> Vec<(EffectOffer, String)> {
                 "encounter" => CueId::ScrewAttackEnded,
                 other => panic!("unknown room offer {other}"),
             };
-            (EffectOffer::usual(cue), name.clone())
+            RoomSound {
+                offer: EffectOffer::usual(cue),
+                name: name.clone(),
+            }
         })
         .collect()
 }
@@ -712,12 +728,12 @@ fn sound_name(event: &Event, room: &Room) -> Option<String> {
             Some("click".to_owned())
         }
         IntroCutEvent::RoomSound(sound) => {
-            let (_, name) = room
+            let named = room
                 .sounds
                 .iter()
-                .find(|(named, _)| named == sound)
+                .find(|named| named.offer == *sound)
                 .expect("the room supplied this offer");
-            Some(name.clone())
+            Some(named.name.clone())
         }
         IntroCutEvent::Sampled { .. }
         | IntroCutEvent::DrawAsked
@@ -1149,7 +1165,12 @@ fn bare_cut(offer: CutOffers) -> CutPart {
     }
 }
 
-fn fight_start_on_one_cut(answer: Installation) -> (CutTaken, Vec<String>) {
+struct FightStart {
+    taken: CutTaken,
+    failures: Vec<String>,
+}
+
+fn fight_start_on_one_cut(answer: Installation) -> FightStart {
     let vectors = timing_vectors();
     let start = vectors
         .iter()
@@ -1172,12 +1193,15 @@ fn fight_start_on_one_cut(answer: Installation) -> (CutTaken, Vec<String>) {
         answer,
         &mut failures,
     );
-    (taken.remove(0), failures.found)
+    FightStart {
+        taken: taken.remove(0),
+        failures: failures.found,
+    }
 }
 
 #[test]
 fn an_accepted_installation_precedes_the_turn_on_one_cut() {
-    let (taken, failures) = fight_start_on_one_cut(Installation::Accepted);
+    let FightStart { taken, failures } = fight_start_on_one_cut(Installation::Accepted);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert_eq!(
         taken.calls,
@@ -1216,7 +1240,7 @@ fn the_fight_starts_from_the_current_picture_height() {
 
 #[test]
 fn a_refused_installation_takes_no_turn_on_one_cut() {
-    let (taken, failures) = fight_start_on_one_cut(Installation::Refused);
+    let FightStart { taken, failures } = fight_start_on_one_cut(Installation::Refused);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert_eq!(
         taken.calls,
@@ -1257,10 +1281,20 @@ fn a_mixed_case_is_refused() {
     assert!(mixed.timing_vector[0].case().is_err());
 }
 
-fn fight_turn_on_one_cut(turns: Installation) -> (Timing, Room, Vec<Event>) {
+struct FightTurn {
+    state: Timing,
+    room: Room,
+    events: Vec<Event>,
+}
+
+fn fight_turn_on_one_cut(turns: Installation) -> FightTurn {
     let (mut state, mut room) = whole_fight(turns);
     let events = take_whole_fight_cut(&mut state, &mut room);
-    (state, room, events)
+    FightTurn {
+        state,
+        room,
+        events,
+    }
 }
 
 fn whole_fight(turns: Installation) -> (Timing, Room) {
@@ -1303,8 +1337,14 @@ fn take_whole_fight_cut(state: &mut Timing, room: &mut Room) -> Vec<Event> {
 
 #[test]
 fn the_room_turn_hears_its_stage_step() {
-    let (state, room, _) = fight_turn_on_one_cut(Installation::Accepted);
-    let [(dissolve, requests)] = room.heard.as_slice() else {
+    let FightTurn { state, room, .. } = fight_turn_on_one_cut(Installation::Accepted);
+    let [
+        HeardStageStep {
+            dissolve,
+            events: requests,
+        },
+    ] = room.heard.as_slice()
+    else {
         panic!("one turn was taken: {:?}", room.heard);
     };
     assert_eq!(*dissolve, state.scene.dissolve);
@@ -1318,7 +1358,11 @@ fn the_room_turn_hears_its_stage_step() {
 
 #[test]
 fn a_refused_turn_keeps_the_frame_waiting() {
-    let (state, room, events) = fight_turn_on_one_cut(Installation::Refused);
+    let FightTurn {
+        state,
+        room,
+        events,
+    } = fight_turn_on_one_cut(Installation::Refused);
     assert!(events.contains(&IntroCutEvent::RoomRefused(IntroRoom::Fight)));
     assert!(!events.iter().any(|event| matches!(
         event,
@@ -1333,5 +1377,5 @@ fn a_refused_turn_keeps_the_frame_waiting() {
         panic!("the frame still waits for its room");
     };
     assert_eq!(*needed, IntroRoom::Fight);
-    assert_eq!(room.heard[0].1, frame.stage_step.events);
+    assert_eq!(room.heard[0].events, frame.stage_step.events);
 }

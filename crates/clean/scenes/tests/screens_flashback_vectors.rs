@@ -249,12 +249,11 @@ fn by_name<K: Copy>(names: &[(&str, K)], name: &str) -> K {
 }
 
 fn name_of<K: Copy + PartialEq>(names: &[(&'static str, K)], key: K) -> String {
-    names
+    let &(name, _) = names
         .iter()
         .find(|(_, known)| *known == key)
-        .expect("every key is named")
-        .0
-        .to_owned()
+        .expect("every key is named");
+    name.to_owned()
 }
 
 fn hold(beats: u16) -> Frames {

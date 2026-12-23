@@ -455,21 +455,32 @@ const fn baby_phase(baby: Option<&Hatchling>) -> &'static str {
     }
 }
 
-const fn speeds(motion: BabyMotion) -> (i8, i8) {
+const fn speeds(motion: BabyMotion) -> Pair<i8> {
     match motion {
-        BabyMotion::Inside | BabyMotion::Hovering { .. } => (0, 0),
-        BabyMotion::Rising { vertical, .. } => (0, vertical.0),
-        BabyMotion::Following { velocity, .. } => (velocity.x.0, velocity.y.0),
+        BabyMotion::Inside | BabyMotion::Hovering { .. } => Pair { x: 0, y: 0 },
+        BabyMotion::Rising { vertical, .. } => Pair {
+            x: 0,
+            y: vertical.0,
+        },
+        BabyMotion::Following { velocity, .. } => Pair {
+            x: velocity.x.0,
+            y: velocity.y.0,
+        },
     }
+}
+
+struct CutObservation<'a> {
+    report: &'a DiscoveryReport<RoomFigure>,
+    drawings: &'a [DiscoveryDrawing],
 }
 
 fn observe(
     state: &DiscoveryState,
-    observed: (&DiscoveryReport<RoomFigure>, &[DiscoveryDrawing]),
+    observed: &CutObservation<'_>,
     scene: &DiscoveryScene,
     names: &Names,
 ) -> Fields {
-    let (report, drawings) = observed;
+    let CutObservation { report, drawings } = observed;
     let motion = state.baby.map(|baby| baby.motion);
     let fragments = state.fragments.as_slice().iter().map(|fragment| Piece {
         bit: fragment.identity.0,
@@ -511,8 +522,8 @@ fn observe(
         baby: Some(picture_of(drawings, Figure::Baby, names)),
         x: state.baby.map(|baby| in_eighths(baby.place.x)),
         y: state.baby.map(|baby| in_eighths(baby.place.y)),
-        vx: motion.map(|movement| speeds(movement).0),
-        vy: motion.map(|movement| speeds(movement).1),
+        vx: motion.map(|movement| speeds(movement).x),
+        vy: motion.map(|movement| speeds(movement).y),
         hover: motion.map(|movement| match movement {
             BabyMotion::Hovering { left } => left,
             BabyMotion::Inside | BabyMotion::Rising { .. } | BabyMotion::Following { .. } => 0,
@@ -558,18 +569,24 @@ fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
     found
 }
 
-fn inputs(inputs: &Inputs) -> (Pair<i32>, Option<DiscoveryRequest>, CutEnd) {
-    let centre = inputs.centre.unwrap_or(DEFAULT_CENTRE);
-    let request = inputs.request;
-    let cut = inputs.work.unwrap_or(CutEnd::Finished);
-    (
-        Pair {
-            x: centre[0],
-            y: centre[1],
-        },
-        request,
-        cut,
-    )
+struct CutInputs {
+    centre: Pair<i32>,
+    cut: Cut,
+}
+
+impl Inputs {
+    fn for_cut(&self) -> CutInputs {
+        let centre = self.centre.unwrap_or(DEFAULT_CENTRE);
+        let request = self.request;
+        let end = self.work.unwrap_or(CutEnd::Finished);
+        CutInputs {
+            centre: Pair {
+                x: centre[0],
+                y: centre[1],
+            },
+            cut: Cut { request, end },
+        }
+    }
 }
 
 fn quiet<F>() -> DiscoveryReport<F> {
@@ -614,19 +631,27 @@ fn play_cut(
     state: &mut DiscoveryState,
     names: &Names,
 ) -> Fields {
-    let (centre, request, cut) = inputs(&vector.inputs);
+    let CutInputs { centre, cut } = vector.inputs.for_cut();
     let mut room = SampleRoom {
         centre,
         work: Vec::new(),
     };
-    let report = encounter
-        .step(state, &mut room, Cut { request, end: cut })
-        .unwrap();
+    let report = encounter.step(state, &mut room, cut).unwrap();
     let drawings = encounter.drawings(state);
-    let mut fields = observe(state, (&report, &drawings), &encounter.scene, names);
-    fields.picture = Some(picture_observation(&report.picture, &drawings));
-    fields.room_work = Some(room.work);
-    fields
+    let fields = observe(
+        state,
+        &CutObservation {
+            report: &report,
+            drawings: &drawings,
+        },
+        &encounter.scene,
+        names,
+    );
+    Fields {
+        picture: Some(picture_observation(&report.picture, &drawings)),
+        room_work: Some(room.work),
+        ..fields
+    }
 }
 
 fn run_constructed(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec<String> {
@@ -703,7 +728,10 @@ fn run_recorded(
     }
     let mut observed = observe(
         &reloaded,
-        (&quiet(), &encounter.drawings(&reloaded)),
+        &CutObservation {
+            report: &quiet(),
+            drawings: &encounter.drawings(&reloaded),
+        },
         &encounter.scene,
         names,
     );
@@ -783,18 +811,13 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
         .unwrap();
     let mut state = restore(&vector.before, &encounter.scene);
     let before = state.clone();
-    let (centre, request, cut) = inputs(&vector.inputs);
+    let CutInputs { centre, cut } = vector.inputs.for_cut();
     let mut room = SampleRoom {
         centre,
         work: Vec::new(),
     };
 
-    assert_eq!(
-        encounter
-            .step(&mut state, &mut room, Cut { request, end: cut })
-            .unwrap(),
-        quiet()
-    );
+    assert_eq!(encounter.step(&mut state, &mut room, cut).unwrap(), quiet());
     assert_eq!(state, before);
     assert_eq!(room.work, []);
 
