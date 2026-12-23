@@ -46,13 +46,15 @@ fn assert_room_palette(
     video: &game::state::video::Video,
     current: &oracle_record::FrameRecord,
 ) {
+    use game::state::video::CgramWord;
+
     let physical_matches = video
         .memory
         .cgram
         .iter()
         .zip(current.cgram.iter())
         .enumerate()
-        .all(|(slot, (actual, &expected))| !colours::shown(slot) || actual.0 == expected);
+        .all(|(slot, (actual, &expected))| !colours::shown(slot) || actual == &CgramWord(expected));
     let prepared_matches = video
         .batch
         .cgram
@@ -60,7 +62,7 @@ fn assert_room_palette(
         .zip(current.wram[0xc000..0xc200].as_chunks::<2>().0)
         .enumerate()
         .all(|(slot, (actual, expected))| {
-            !colours::shown(slot) || actual.0 == u16::from_le_bytes(*expected)
+            !colours::shown(slot) || actual == &CgramWord(u16::from_le_bytes(*expected))
         });
     assert!(physical_matches, "physical CGRAM at cut {cut}");
     assert!(prepared_matches, "prepared CGRAM at cut {cut}");
