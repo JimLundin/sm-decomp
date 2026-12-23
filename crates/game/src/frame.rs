@@ -523,28 +523,17 @@ fn validate_scene(
     }
 }
 
-struct SceneOwners<'a> {
-    state: Option<&'a mut ModeState>,
-    video: Option<&'a mut VideoState>,
-    cartridge: Option<&'a mut front_end::Cartridge>,
-    clock: &'a mut Option<played::frame::State>,
-    progress: Option<&'a mut Progress>,
-}
-
 fn advance_video_mode(
-    SceneOwners {
-        state,
-        video,
-        cartridge,
-        clock,
-        progress,
-    }: SceneOwners<'_>,
+    world: &mut crate::State,
     scene: Option<&SceneContent>,
     rules: &Rules,
     input: SceneFrame<'_>,
 ) -> Result<SceneOutputs, ProductionFault> {
+    let video = world.video.as_mut();
+    let cartridge = world.cartridge.as_deref_mut();
+    let clock = &mut world.frame_clock;
     let missing = ProductionFault::WrongScope;
-    match (state, scene, input) {
+    match (world.mode.as_mut(), scene, input) {
         (
             Some(ModeState::FrontEnd(front_end)),
             Some(SceneContent::FrontEnd(content)),
@@ -580,19 +569,6 @@ fn advance_video_mode(
             )
             .map(|report| SceneOutputs::CeresFlight(Box::new(report)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault))),
-        (Some(ModeState::Escape(escape)), Some(content), frame) => advance_escape(
-            escape,
-            (
-                video.and_then(VideoState::platform_mut),
-                progress.as_deref(),
-                cartridge,
-                clock.as_mut(),
-                content,
-            ),
-            rules,
-            frame,
-        )
-        .map(SceneOutputs::Escape),
         (
             Some(ModeState::Played(played)),
             Some(SceneContent::Played(content)),
@@ -603,7 +579,7 @@ fn advance_video_mode(
                 video.and_then(VideoState::room_mut).ok_or(missing)?,
                 cartridge,
                 clock.as_mut().ok_or(missing)?,
-                progress.ok_or(missing)?,
+                world.progress.as_mut().ok_or(missing)?,
             ),
             cut,
             (content, rules.played.as_deref().ok_or(missing)?),
@@ -618,7 +594,7 @@ fn advance_video_mode(
                 (
                     video.and_then(VideoState::room_mut).ok_or(missing)?,
                     clock.as_mut().ok_or(missing)?,
-                    progress.ok_or(missing)?,
+                    world.progress.as_mut().ok_or(missing)?,
                 ),
                 passing,
                 (content, rules.played.as_deref().ok_or(missing)?),
@@ -1014,18 +990,22 @@ impl<'a> FrameWork<'a> {
                 .advance((content, rules.intro), bank, cut)
                 .map(|report| SceneOutputs::Intro(report.map(Box::new)))
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
-            (state, content, scene_input) => advance_video_mode(
-                SceneOwners {
-                    state,
-                    video: self.world.video.as_mut(),
-                    cartridge: self.world.cartridge.as_deref_mut(),
-                    clock: &mut self.world.frame_clock,
-                    progress: self.world.progress.as_mut(),
-                },
-                content,
+            (Some(ModeState::Escape(escape)), Some(content), frame) => advance_escape(
+                escape,
+                (
+                    self.world.video.as_mut().and_then(VideoState::platform_mut),
+                    self.world.progress.as_ref(),
+                    self.world.cartridge.as_deref_mut(),
+                    self.world.frame_clock.as_mut(),
+                    content,
+                ),
                 rules,
-                scene_input,
-            ),
+                frame,
+            )
+            .map(SceneOutputs::Escape),
+            (_, content, scene_input) => {
+                advance_video_mode(self.world, content, rules, scene_input)
+            }
         }
     }
 
