@@ -69,6 +69,26 @@ impl OtherParts {
 #[serde(crate = "types::serde", into = "Vec<Place>", try_from = "Vec<Place>")]
 pub struct Places(pub [Place; PLACE_COUNT]);
 
+impl Places {
+    pub fn iter(&self) -> core::slice::Iter<'_, Place> {
+        self.0.iter()
+    }
+
+    #[must_use]
+    pub(crate) fn at(&self, place: PlaceNumber) -> Option<&Place> {
+        self.0.get(place.get())
+    }
+}
+
+impl<'a> IntoIterator for &'a Places {
+    type Item = &'a Place;
+    type IntoIter = core::slice::Iter<'a, Place>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
 impl From<Places> for Vec<Place> {
     fn from(places: Places) -> Self {
         places.0.into()

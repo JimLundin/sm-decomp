@@ -119,9 +119,10 @@ pub enum MotionRefusal {
 
 pub const fn admit_scroll_inside(cell: GridCell) -> Result<(), MotionRefusal> {
     if cell.x() >= ROWS_COUNTED || cell.y() >= ROWS_COUNTED {
-        return Err(MotionRefusal::OutsideInsidePoint(cell));
+        Err(MotionRefusal::OutsideInsidePoint(cell))
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 pub struct RoomWorld<'a> {

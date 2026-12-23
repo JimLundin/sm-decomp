@@ -1876,7 +1876,7 @@ fn check(rules: &Rules, reactions: &Reactions, vector: &Vector) -> Vec<String> {
     } = after(reactions, vector);
     let mut out = Vec::new();
     differ_cells(&state.cells, &expected.cells, &mut out);
-    for (number, (got, want)) in state.places.0.iter().zip(&expected.places.0).enumerate() {
+    for (number, (got, want)) in state.places.iter().zip(&expected.places.0).enumerate() {
         differ(&format!("place {number}"), got, want, &mut out);
     }
     differ("screens", &state.screens, &expected.screens, &mut out);

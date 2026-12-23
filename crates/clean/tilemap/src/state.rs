@@ -238,7 +238,6 @@ impl State {
     fn unsupported_scroll_cell(&self, at: Cell, cell: &RoomCell) -> Option<ScrollUnsupported> {
         let mounted = self
             .places
-            .0
             .iter()
             .any(|place| matches!(place, Place::Scroll(scroll) if scroll.cell == at));
         if is_scroll(cell) && mounted {
@@ -249,7 +248,7 @@ impl State {
     }
 
     fn unsupported_scroll_place(&self) -> Option<ScrollUnsupported> {
-        let unsupported = self.places.0.iter().position(|place| match place {
+        let unsupported = self.places.iter().position(|place| match place {
             Place::Free | Place::HeldUntilRun => false,
             Place::Scroll(scroll) => {
                 !matches!(self.cells.get(scroll.cell), Some(cell) if is_scroll(cell))
@@ -264,7 +263,7 @@ fn admit_scroll_places(places: &Places) -> Result<(), ScrollUnsupported> {
     let mut mounted = Vec::new();
     let mut pending = 0_usize;
     let mut reserved = 0_usize;
-    for place in &places.0 {
+    for place in places {
         if *place == Place::HeldUntilRun {
             reserved = reserved.saturating_add(1);
         }

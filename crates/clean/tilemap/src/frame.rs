@@ -40,7 +40,7 @@ impl Frame<'_> {
         draws.iter().enumerate().find_map(|(order, draw)| {
             let mut earlier = draws.iter().take(order);
             let twice = earlier.any(|other| other.place == draw.place);
-            let held = places.0.get(draw.place.get()) == Some(&Place::OtherPart);
+            let held = places.at(draw.place) == Some(&Place::OtherPart);
             match (twice, held) {
                 (true, _) => Some(Refused::TwoDrawsAtPlace(draw.place)),
                 (false, false) => Some(Refused::DrawAtPlaceNotHeld(draw.place)),

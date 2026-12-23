@@ -93,13 +93,14 @@ impl View {
             .copied()
             .collect();
         if looks.is_empty() {
-            return None;
+            None
+        } else {
+            Some(Line {
+                first: line.direction.advance(line.first, before)?,
+                direction: line.direction,
+                looks,
+            })
         }
-        Some(Line {
-            first: line.direction.advance(line.first, before)?,
-            direction: line.direction,
-            looks,
-        })
     }
 }
 
