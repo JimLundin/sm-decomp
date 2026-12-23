@@ -1,9 +1,10 @@
-use super::super::seeded;
+use super::super::{Continuation, seeded};
 use crate::replay::{played, result::Outcome};
-use game::production::flight_admission::CheckpointContent;
 use game::production::flight_admission::RoomGoal;
+use game::production::flight_admission::{self, CheckpointContent};
 use game::production::played::flight::Stage;
 use game::production::{Production, ProductionRules, RoomAdmission, SceneContent};
+use game::state::video::{NmiBatch, Video, VideoMemory};
 use render::{Colour, Palette, light::ScreenLight};
 use std::sync::Arc;
 
@@ -36,19 +37,36 @@ fn prepare(rooms: &RoomAdmission, loaded: Colour) -> RoomAdmission {
     RoomAdmission::new(content, rooms.rules().clone()).unwrap()
 }
 
+fn arrival_seed(seed: Continuation, goal: RoomGoal) -> Continuation {
+    let owners = seed.owners;
+    let mut journey = owners.journey;
+    journey.stage = Stage::Arrival(ScreenLight::FULL);
+    Continuation {
+        owners: flight_admission::Continuation {
+            journey,
+            goal,
+            ..owners
+        },
+        ..seed
+    }
+}
+
 fn enter(
     seed: &oracle_record::FrameRecord,
     assets: &Arc<CheckpointContent>,
     goal: RoomGoal,
     outgoing: Colour,
 ) -> Result<Production, Outcome> {
-    let mut start = seeded(seed)?;
-    start.owners.goal = goal;
-    start.owners.journey.stage = Stage::Arrival(ScreenLight::FULL);
-    let mut video = game::state::video::Video::default();
-    video.batch.cgram =
-        game::exact::encode::colours::palette(&Palette([outgoing; render::PALETTE_SLOTS]));
-    video.memory.cgram = video.batch.cgram;
+    let start = arrival_seed(seeded(seed)?, goal);
+    let initial = Video::default();
+    let pending = initial.batch;
+    let memory = initial.memory;
+    let cgram = game::exact::encode::colours::palette(&Palette([outgoing; render::PALETTE_SLOTS]));
+    let mut video = Video {
+        batch: NmiBatch { cgram, ..pending },
+        memory: VideoMemory { cgram, ..memory },
+        ..initial
+    };
     game::exact::light::write(&mut video.batch.registers, ScreenLight::FULL);
     video.commit_registers();
     let world = game::State {
@@ -166,9 +184,7 @@ fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Ou
     ] {
         let (mut run, mut rows, previous) = fixture.start("any-ceres-arrival", 0)?;
         run.played = prepare(&run.played, colour(loaded));
-        let mut start = seeded(&flight)?;
-        start.owners.goal = goal.clone();
-        start.owners.journey.stage = Stage::Arrival(ScreenLight::FULL);
+        let start = arrival_seed(seeded(&flight)?, goal.clone());
         let mut seeded =
             Production::seed_flight(start.owners, start.frame, assets.clone()).unwrap();
         run.played.after_flight(&mut seeded).unwrap();

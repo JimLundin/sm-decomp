@@ -104,7 +104,15 @@ fn check_departure_art(played: &Production, record: &oracle_record::FrameRecord,
 }
 
 fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cut: u64) {
+    use game::state::video::{
+        BgMode, ColourMath, ColourMathLayers, ColourMathSelect, DisplaySettings, Layer, Mosaic,
+        Registers, WindowSettings, Windows,
+    };
+
     let video = played.video().unwrap();
+    let published = video.committed;
+    let colour_math = published.colour_math;
+    let windows = published.windows;
     let mut changed = video.clone();
     let check = |trial: &game::state::video::Video| {
         crate::replay::played::cinematic::zebes(record, trial, cut)
@@ -115,17 +123,27 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
             field: field.into(),
         })
     };
-    changed.committed.settings.0 ^= 2;
+    changed.committed = Registers {
+        settings: DisplaySettings(published.settings.0 ^ 2),
+        ..published
+    };
     if cut == 1016 {
         check(&changed).unwrap();
     } else {
         assert_eq!(check(&changed), difference("cinematic.visibility"));
     }
-    changed.committed = video.committed;
-    changed.committed.colour_math.select = game::state::video::ColourMathSelect(0xc0);
+    changed.committed = Registers {
+        colour_math: ColourMath {
+            select: ColourMathSelect(0xc0),
+            ..colour_math
+        },
+        ..published
+    };
     assert_eq!(check(&changed), difference("cinematic.visibility"));
-    changed.committed = video.committed;
-    changed.committed.mode.0 ^= 0x10;
+    changed.committed = Registers {
+        mode: BgMode(published.mode.0 ^ 0x10),
+        ..published
+    };
     if cut == 1016 {
         assert_eq!(check(&changed), difference("cinematic.plane.tile-side"));
     } else {
@@ -137,28 +155,47 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
         } else {
             Ok(())
         };
-        changed.committed = video.committed;
-        changed.committed.mosaic = game::state::video::Mosaic(0x71);
+        changed.committed = Registers {
+            mosaic: Mosaic(0x71),
+            ..published
+        };
         assert_eq!(check(&changed), wanted);
-        changed.committed = video.committed;
-        changed.committed.colour_math.select.0 |= 1;
+        changed.committed = Registers {
+            colour_math: ColourMath {
+                select: ColourMathSelect(published.colour_math.select.0 | 1),
+                ..colour_math
+            },
+            ..published
+        };
         assert_eq!(check(&changed), wanted);
     }
     if cut == 1985 {
-        changed.committed = video.committed;
-        changed.committed.settings.0 ^= 8;
+        changed.committed = Registers {
+            settings: DisplaySettings(published.settings.0 ^ 8),
+            ..published
+        };
         assert_eq!(check(&changed), difference("cinematic.visibility"));
-        changed.committed = video.committed;
-        changed
-            .committed
-            .main_window_mask
-            .insert(game::state::video::Layer::Objects);
-        changed.committed.windows.select[2] = game::state::video::WindowSettings(2);
-        changed.committed.windows.edges = [0, 0, 0, 0];
+        let mut main_window_mask = published.main_window_mask;
+        main_window_mask.insert(Layer::Objects);
+        let [first, second, _] = published.windows.select;
+        changed.committed = Registers {
+            main_window_mask,
+            windows: Windows {
+                select: [first, second, WindowSettings(2)],
+                edges: [0, 0, 0, 0],
+                ..windows
+            },
+            ..published
+        };
         check(&changed).unwrap();
-        changed.committed = video.committed;
-        changed.committed.colour_math.select = game::state::video::ColourMathSelect(2);
-        changed.committed.colour_math.layers = game::state::video::ColourMathLayers(0x60);
+        changed.committed = Registers {
+            colour_math: ColourMath {
+                select: ColourMathSelect(2),
+                layers: ColourMathLayers(0x60),
+                ..colour_math
+            },
+            ..published
+        };
         check(&changed).unwrap();
     }
 }

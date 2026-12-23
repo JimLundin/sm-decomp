@@ -2,7 +2,7 @@ use crate::replay::departure::ReceivingCut;
 use crate::replay::played;
 use crate::replay::result::Outcome;
 use game::production::{flight_admission, played::flight};
-use oracle_record::FrameRecord;
+use oracle_record::{FrameRecord, PpuRegisters};
 
 use super::super::{AdmittedFlight, Run, admit, seeded};
 
@@ -101,11 +101,16 @@ fn rejects(result: Result<(), Outcome>, cut: u64, field: &str) {
 }
 
 fn change_dark_registers(record: &mut FrameRecord) {
-    record.ppu.inidisp ^= 0x0f;
-    record.ppu.bgmode ^= 3;
-    record.ppu.screens[0] = 0;
-    record.ppu.m7 = [0; 6];
-    record.ppu.m7sel ^= 0xc3;
+    let previous = record.ppu;
+    let [_, sub, main_window, sub_window] = previous.screens;
+    record.ppu = PpuRegisters {
+        inidisp: record.ppu.inidisp ^ 0x0f,
+        bgmode: record.ppu.bgmode ^ 3,
+        screens: [0, sub, main_window, sub_window],
+        m7: [0; 6],
+        m7sel: record.ppu.m7sel ^ 0xc3,
+        ..previous
+    };
     record.oam = Box::default();
 }
 
@@ -206,9 +211,14 @@ fn check_draws(trial: &Trial<'_>, current: &FrameRecord) {
 fn check_station(trial: &Trial<'_>) {
     assert_eq!(
         trial(&|record| {
-            record.ppu.m7 = [0; 6];
-            record.ppu.m7sel ^= 0xc3;
-            record.ppu.bg_scroll[3] = [123, 123];
+            let previous = record.ppu;
+            let [bg1, bg2, bg3, _] = previous.bg_scroll;
+            record.ppu = PpuRegisters {
+                m7: [0; 6],
+                m7sel: record.ppu.m7sel ^ 0xc3,
+                bg_scroll: [bg1, bg2, bg3, [123, 123]],
+                ..previous
+            };
         }),
         Ok(())
     );
