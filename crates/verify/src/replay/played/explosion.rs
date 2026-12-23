@@ -93,17 +93,20 @@ pub(super) fn through_shaft(
 }
 
 fn admit_departure(rows: &mut Rows<'_>, input: &Input) {
-    let station = match input {
-        Input::Loader(Work::Open(_)) => return rows.admit(&[SPRITE_LOAD], &[]),
-        Input::Loader(_) => return,
+    match input {
+        Input::Loader(Work::Open(_)) => rows.admit(&[SPRITE_LOAD], &[]),
+        Input::Loader(Work::Hold | Work::Transfer(_) | Work::Drain) => {}
         Input::Shaft { station, .. } => {
             rows.admit(&[SHAFT], &[]);
-            station
+            admit_station(rows, station);
         }
-        Input::Scene(station) => station,
-    };
+        Input::Scene(station) => admit_station(rows, station),
+    }
+}
+
+fn admit_station(rows: &mut Rows<'_>, work: &game::production::played::explosion::Cut) {
     rows.admit(&[STATION_WORK], MASKED);
-    if let game::production::played::explosion::Cut::Finished { frames, .. } = station {
+    if let game::production::played::explosion::Cut::Finished { frames, .. } = work {
         rows.admit(&[MUSIC_REPLY], &[]);
         if *frames > 1 {
             rows.admit(&[STATION_EXTRA], &[]);
@@ -306,10 +309,11 @@ fn shaft_checkpoint(production: &Production, cut: u64) -> Result<Production, Out
     let fail = || Outcome::CheckpointFailure { cut };
     let saved = production.save().map_err(|_| fail())?;
     let restored = production.restore_from(&saved).map_err(|_| fail())?;
-    if restored != *production {
-        return Err(Outcome::CheckpointFailure { cut });
+    if restored == *production {
+        Ok(restored)
+    } else {
+        Err(fail())
     }
-    Ok(restored)
 }
 
 #[derive(Default)]
