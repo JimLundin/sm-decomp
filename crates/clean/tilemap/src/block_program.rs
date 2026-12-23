@@ -67,11 +67,12 @@ impl Reaction {
         let mut seen = EnumMap::<Script, BTreeSet<_>>::default();
         for LookReplacement { slot, look } in replacements {
             let first_use = seen[slot.script].insert((slot.step, slot.line, slot.cell));
-            match (self.pattern_cell_mut(slot), first_use) {
-                (None, _) => return Err(ContentRefusal::MissingSlot(slot)),
-                (Some(_), false) => return Err(ContentRefusal::DuplicateSlot(slot)),
-                (Some(cell), true) => cell.look = look,
-            }
+            let cell = match (self.pattern_cell_mut(slot), first_use) {
+                (None, _) => Err(ContentRefusal::MissingSlot(slot)),
+                (Some(_), false) => Err(ContentRefusal::DuplicateSlot(slot)),
+                (Some(cell), true) => Ok(cell),
+            }?;
+            cell.look = look;
         }
         Ok(self)
     }
