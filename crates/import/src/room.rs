@@ -223,7 +223,7 @@ impl Rooms {
             .iter()
             .map(|(key, id)| {
                 let decoded = decode(rom, key)?;
-                record(&mut addresses, id, &decoded);
+                addresses.record_room(id, &decoded);
                 Ok(decoded)
             })
             .collect::<Result<Vec<Room>, Refused>>()?;
@@ -239,30 +239,6 @@ impl Rooms {
     pub fn get(&self, id: RoomId) -> Option<&Room> {
         self.rooms.get(usize::from(id.0))
     }
-}
-
-fn record(addresses: &mut AddressMap, id: RoomId, room: &Room) {
-    let room_parts = [
-        (Location::RoomHeader(id), room.key.0),
-        (Location::DoorList(id), room.doors.at),
-    ];
-    addresses.extend(
-        room_parts
-            .into_iter()
-            .chain(room.states().flat_map(|(index, state)| {
-                [
-                    (StatePart::Header, state.at),
-                    (StatePart::LevelData, state.level.at),
-                    (StatePart::Fx, state.fx),
-                    (StatePart::EnemyPopulation, state.enemy_population),
-                    (StatePart::EnemySet, state.enemy_set),
-                    (StatePart::Scroll, state.scroll),
-                    (StatePart::PlmPopulation, state.plm_population),
-                    (StatePart::LibraryBackground, state.library_background),
-                ]
-                .map(|(part, address)| (Location::State(id, index, part), address))
-            })),
-    );
 }
 
 struct Cursor<'a> {
