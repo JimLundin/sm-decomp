@@ -88,18 +88,22 @@ pub(crate) fn pulse(
     })
 }
 
+pub(crate) struct AppearanceDraw {
+    pub(crate) hurt_count: HurtCount,
+    pub(crate) energy: WholeEnergy,
+}
+
 #[must_use]
-pub(crate) fn drawn(
-    count: HurtCount,
-    kept: WholeEnergy,
-    energy: WholeEnergy,
-) -> (HurtCount, WholeEnergy) {
+pub(crate) fn drawn(count: HurtCount, kept: WholeEnergy, energy: WholeEnergy) -> AppearanceDraw {
     let next_count = if energy < kept && !count.pulsing() {
         HurtCount::STRUCK
     } else {
         count
     };
-    (next_count, energy)
+    AppearanceDraw {
+        hurt_count: next_count,
+        energy,
+    }
 }
 
 fn tint(count: HurtCount) -> Option<PulseTint> {

@@ -1,23 +1,23 @@
 use enum_map::Enum;
 use render::RowColours;
 use sound::{EffectOffer, EffectRefusal};
+use types::Set;
 use types::item_controls::ItemControlOutcome;
-use types::{Set, WholeEnergy};
 
 use crate::appearance::colours::{
     DryColourOutcome, HurtCount, PaletteObservations, PaletteOpportunity, PulseObservations,
     Reading, ordinary_dry_colours,
 };
-use crate::appearance::hurt::{Pulse, PulseOutcome, Pulsed, drawn, pulse, pushed};
+use crate::appearance::hurt::{AppearanceDraw, Pulse, PulseOutcome, Pulsed, drawn, pulse, pushed};
 use crate::appearance::inputs::{AppearanceContent, Inputs, MissingClip, MoveEvent, clip_of};
 use crate::appearance::moves::{
     fast_fall, recoil_restart, rising_hold, standing_restart, wall_jump_ready,
 };
-use crate::appearance::play::ClipPlay;
+use crate::appearance::play::{ClipPlay, PlayedClip};
 use crate::appearance::rules::AppearanceRules;
 use crate::appearance::run::{BoostSound, dash_began, dash_lost};
 use crate::appearance::sounds::{
-    GraphicalContact, at_the_door, foot_contact, spin_end, spin_start,
+    FootContact, GraphicalContact, at_the_door, foot_contact, spin_end, spin_start,
 };
 use crate::appearance::starting::start;
 use crate::appearance::state::{Animation, Appearance};
@@ -160,7 +160,10 @@ fn finish_appearance<C: AppearanceContent>(
     let mut sounds = motion.sounds;
     let (colours, dry_colours) =
         ordinary_dry_colours(prepared.colours, frame.palette, inputs, hurt_count);
-    let (pulsed, hurt_colours) = palette_pulse(hurt_count, frame.palette, inputs, content);
+    let PalettePulse {
+        pulse: pulsed,
+        outcome: hurt_colours,
+    } = palette_pulse(hurt_count, frame.palette, inputs, content);
     sounds.palette = pulsed.sound;
     let passage_entry = if parts.contains(FramePart::PassageEntry) {
         at_the_door(inputs.figure_after, inputs.shoot_held, inputs.charge)
@@ -186,11 +189,6 @@ fn finish_appearance<C: AppearanceContent>(
     (after, outputs)
 }
 
-struct AppearanceDraw {
-    hurt_count: HurtCount,
-    energy: WholeEnergy,
-}
-
 fn post_movement_draw(
     state: &Appearance,
     frame: &AppearanceFrame,
@@ -199,8 +197,7 @@ fn post_movement_draw(
 ) -> AppearanceDraw {
     if frame.parts.contains(FramePart::Drawing) {
         sounds.drawing = spin_end(state.kept_action, frame.inputs.figure_after.pose.action);
-        let (hurt_count, energy) = drawn(count, state.drawn_energy, frame.inputs.energy);
-        AppearanceDraw { hurt_count, energy }
+        drawn(count, state.drawn_energy, frame.inputs.energy)
     } else {
         AppearanceDraw {
             hurt_count: count,
@@ -254,19 +251,33 @@ fn appearance_motion<C: AppearanceContent>(
     Ok(motion)
 }
 
+struct PalettePulse {
+    pulse: Pulse,
+    outcome: Option<PulseOutcome>,
+}
+
 fn palette_pulse(
     count: HurtCount,
     opportunity: PaletteOpportunity,
     inputs: &Inputs,
     content: &impl AppearanceContent,
-) -> (Pulse, Option<PulseOutcome>) {
+) -> PalettePulse {
     let held = Pulse::held(count);
     let PaletteOpportunity::Observed(observed) = opportunity else {
-        return (held, None);
+        return PalettePulse {
+            pulse: held,
+            outcome: None,
+        };
     };
     match pulse(count, observed.pulse, inputs, content.pulse_colours()) {
-        Ok(pulsed) => (pulsed, Some(Ok(Pulsed))),
-        Err(unrecognized) => (held, Some(Err(unrecognized))),
+        Ok(pulsed) => PalettePulse {
+            pulse: pulsed,
+            outcome: Some(Ok(Pulsed)),
+        },
+        Err(unrecognized) => PalettePulse {
+            pulse: held,
+            outcome: Some(Err(unrecognized)),
+        },
     }
 }
 
@@ -284,7 +295,7 @@ fn move_her(
 ) -> Result<MovedAppearance, AppearanceRefusal> {
     let clip_at_start = clip_of(content, inputs.figure)?;
     let clip_after = clip_of(content, inputs.figure_after)?;
-    let (contact, footstep) = foot_contact(at_start, inputs, clip_at_start);
+    let FootContact { contact, footstep } = foot_contact(at_start, inputs, clip_at_start);
     if let Some(offer) = footstep {
         let _ = sound.at_offer(offer).map_err(AppearanceRefusal::Sound)?;
     }
@@ -300,16 +311,17 @@ fn move_her(
         paces: content.paces(),
         rules,
     };
-    let (played, next_sound) =
+    let played =
         play_her_clip(starting_progress, &playing, sound).map_err(AppearanceRefusal::Sound)?;
     let spin = spin_start(inputs);
-    let started = played.with_progress(start(played.progress, from, inputs, clip_after));
+    let animation = played.animation;
+    let started = animation.with_progress(start(animation.progress, from, inputs, clip_after));
     Ok(MovedAppearance {
         animation: dash_lost(started, inputs),
         contact,
         sounds: PlayerSoundOffers {
             stride: footstep,
-            clip: next_sound,
+            clip: played.sound,
             selected_figure: spin,
             ..PlayerSoundOffers::NONE
         },
@@ -320,7 +332,7 @@ fn play_her_clip(
     animation: Animation,
     playing: &ClipPlay<'_>,
     sound: &mut BoostSound<'_>,
-) -> Result<(Animation, Option<EffectOffer>), EffectRefusal> {
+) -> Result<PlayedClip, EffectRefusal> {
     let &ClipPlay {
         inputs,
         clip,

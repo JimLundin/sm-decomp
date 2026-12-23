@@ -21,12 +21,13 @@ pub struct GraphicalContact {
     pub progress: ClipProgress,
 }
 
+pub(crate) struct FootContact {
+    pub(crate) contact: Option<GraphicalContact>,
+    pub(crate) footstep: Option<EffectOffer>,
+}
+
 #[must_use]
-pub(crate) fn foot_contact(
-    at_start: Animation,
-    inputs: &Inputs,
-    clip: &Clip,
-) -> (Option<GraphicalContact>, Option<EffectOffer>) {
+pub(crate) fn foot_contact(at_start: Animation, inputs: &Inputs, clip: &Clip) -> FootContact {
     let figure = inputs.figure;
     let progress = at_start.progress;
     let contact = if figure.pose.action == Action::Running
@@ -44,7 +45,10 @@ pub(crate) fn foot_contact(
     } else {
         None
     };
-    (contact, sound)
+    FootContact {
+        contact,
+        footstep: sound,
+    }
 }
 
 #[must_use]

@@ -17,12 +17,17 @@ pub(crate) struct ClipPlay<'a> {
     pub rules: &'a AppearanceRules,
 }
 
+pub(crate) struct PlayedClip {
+    pub(crate) animation: Animation,
+    pub(crate) sound: Option<EffectOffer>,
+}
+
 impl ClipPlay<'_> {
     pub(crate) fn play(
         &self,
         animation: Animation,
         sound: &mut BoostSound<'_>,
-    ) -> Result<(Animation, Option<EffectOffer>), EffectRefusal> {
+    ) -> Result<PlayedClip, EffectRefusal> {
         let mut turn = ClipTurn {
             playing: self,
             offers: sound,
@@ -47,7 +52,10 @@ impl ClipPlay<'_> {
             (Some(remaining), _) => remaining,
             (None, _) => animation.progress,
         };
-        Ok((turn.animation.with_progress(progress), turn.sound))
+        Ok(PlayedClip {
+            animation: turn.animation.with_progress(progress),
+            sound: turn.sound,
+        })
     }
 }
 
