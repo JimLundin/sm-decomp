@@ -200,10 +200,13 @@ fn motion(name: &str, speed: Option<i8>) -> BabyMotion {
 
 impl Before {
     fn restore(&self, scene: &DiscoveryScene) -> DiscoveryState {
-        let mut place = scene.home;
-        if let Some(y) = self.baby_y {
-            place.y = whole(y);
-        }
+        let place = Pair {
+            x: scene.home.x,
+            y: match self.baby_y {
+                Some(y) => whole(y),
+                None => scene.home.y,
+            },
+        };
         DiscoveryState {
             egg: Egg::Hatching {
                 age: self.hatch_age,
@@ -286,6 +289,16 @@ fn check_queues(bank: &EffectBank, vector: &Vector, offers: Vec<EffectOffer>) {
     }
 }
 
+impl After {
+    fn check_hatch(&self, egg: Egg, hatch: &PictureShow, id: &str) {
+        let Egg::Hatching { age, show } = egg else {
+            panic!("{id}: expected a hatching egg");
+        };
+        assert_eq!(age, self.hatch_age, "{id}: hatch age");
+        assert_eq!(clip::age(show, hatch), Some(age), "{id}: hatch cursor");
+    }
+}
+
 fn check_vector(scene: &Scene, bank: &EffectBank, vector: &Vector) {
     let encounter = scene.encounter(&vector.rules);
     let mut state = vector.before.restore(&encounter.scene);
@@ -302,17 +315,8 @@ fn check_vector(scene: &Scene, bank: &EffectBank, vector: &Vector) {
             },
         )
         .unwrap();
-    let Egg::Hatching { age, show } = state.egg else {
-        panic!("{}: expected a hatching egg", vector.id);
-    };
     let after = &vector.after;
-    assert_eq!(age, after.hatch_age, "{}: hatch age", vector.id);
-    assert_eq!(
-        clip::age(show, &encounter.scene.shell.hatch),
-        Some(age),
-        "{}: hatch cursor",
-        vector.id
-    );
+    after.check_hatch(state.egg, &encounter.scene.shell.hatch, &vector.id);
     assert_eq!(
         shown_hatch(&report.picture),
         after.shown.map(HatchPicture::sprite),
