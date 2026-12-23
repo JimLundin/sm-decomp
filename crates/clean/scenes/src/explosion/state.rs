@@ -179,7 +179,7 @@ impl BurstTrack {
         program: program::Program<Clip<BurstShow>>,
         palette: PictureColours,
     ) -> Result<Self, &'static str> {
-        let (shows, _) = burst_pass(&program.0).ok_or(INVALID_BURST_TRACK)?;
+        let (shows, _) = burst_pass(program.steps()).ok_or(INVALID_BURST_TRACK)?;
         if shows.is_empty()
             || shows
                 .iter()
@@ -211,7 +211,7 @@ impl BurstTrack {
         let Some(counter) = cursor.counter else {
             return true;
         };
-        matches!(burst_pass(&self.program.0), Some((_, Some(passes))) if counter < passes)
+        matches!(burst_pass(self.program.steps()), Some((_, Some(passes))) if counter < passes)
     }
 }
 
