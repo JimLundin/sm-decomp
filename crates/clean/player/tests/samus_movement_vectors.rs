@@ -2086,13 +2086,7 @@ fn mismatches(
     }
     fields
         .into_iter()
-        .filter_map(|comparison| {
-            let mismatch = comparison.expected.filter(|e| *e != comparison.actual)?;
-            Some(format!(
-                "{name}: {} expected {mismatch}, actual {}",
-                comparison.field, comparison.actual
-            ))
-        })
+        .filter_map(|comparison| comparison.mismatch(Some(name)))
         .collect()
 }
 
@@ -2308,6 +2302,17 @@ impl Compared {
             expected,
             actual,
         }
+    }
+
+    fn mismatch(self, case: Option<&str>) -> Option<String> {
+        let mismatch = self.expected.filter(|expected| expected != &self.actual)?;
+        Some(match case {
+            Some(label) => format!(
+                "{label}: {} expected {mismatch}, actual {}",
+                self.field, self.actual
+            ),
+            None => format!("{} expected {mismatch}, actual {}", self.field, self.actual),
+        })
     }
 }
 
@@ -4467,13 +4472,7 @@ impl EarlierChoice {
 fn failing(id: &str, source: &str, fields: Vec<Compared>) -> Option<String> {
     let differ: Vec<String> = fields
         .into_iter()
-        .filter_map(|comparison| {
-            let mismatch = comparison.expected.filter(|e| *e != comparison.actual)?;
-            Some(format!(
-                "{} expected {mismatch}, actual {}",
-                comparison.field, comparison.actual
-            ))
-        })
+        .filter_map(|comparison| comparison.mismatch(None))
         .collect();
     if differ.is_empty() {
         None
