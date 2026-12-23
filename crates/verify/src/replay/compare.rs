@@ -121,21 +121,21 @@ pub(crate) fn compare(
             .or_insert(Some(observed));
     }
     for observed in expected {
-        if !seen.insert(&observed.field) {
-            return Err(CompareFault::DuplicateField(observed.field.clone()));
-        }
-        match indexed.get(observed.field.as_str()) {
-            None => return Err(CompareFault::MissingActual(observed.field.clone())),
-            Some(None) => return Err(CompareFault::DuplicateField(observed.field.clone())),
-            Some(Some(value)) if value.bytes == observed.bytes => {}
+        let field = &observed.field;
+        if seen.insert(field) {
+            Ok(())
+        } else {
+            Err(CompareFault::DuplicateField(field.clone()))
+        }?;
+        match indexed.get(field.as_str()) {
+            None => Err(CompareFault::MissingActual(field.clone())),
+            Some(None) => Err(CompareFault::DuplicateField(field.clone())),
+            Some(Some(value)) if value.bytes == observed.bytes => Ok(()),
             Some(Some(value)) => {
                 let suffix = difference_suffix(observed, value);
-                return Err(CompareFault::Difference(format!(
-                    "{}{suffix}",
-                    observed.field
-                )));
+                Err(CompareFault::Difference(format!("{field}{suffix}")))
             }
-        }
+        }?;
     }
     Ok(())
 }
