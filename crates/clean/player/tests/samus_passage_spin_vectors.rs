@@ -163,7 +163,7 @@ fn check(case: &Case, authored: &AuthoredClip) {
         content.clip.admits(figure, content.paces()),
         "{id}: structurally valid clip"
     );
-    let mut state = player::State::appears(
+    let base = player::State::appears(
         types::Pair {
             x: types::ZERO,
             y: types::ZERO,
@@ -171,10 +171,22 @@ fn check(case: &Case, authored: &AuthoredClip) {
         figure.pose.facing,
         WholeEnergy::ZERO,
     );
-    state.figure = figure;
-    state.movement.pose = figure.pose;
-    state.appearance = Appearance::initialized(WholeEnergy::ZERO);
-    state.appearance.animation.progress = ClipProgress::new(case.step, case.hold);
+    let movement = base.movement;
+    let appearance = Appearance::initialized(WholeEnergy::ZERO);
+    let state = player::State {
+        figure,
+        movement: player::movement::Samus {
+            pose: figure.pose,
+            ..movement
+        },
+        appearance: Appearance {
+            animation: appearance
+                .animation
+                .with_progress(ClipProgress::new(case.step, case.hold)),
+            ..appearance
+        },
+        ..base
+    };
     let before = state.clone();
     let equipped = match case.equipped {
         Spin::Plain => Set::default(),
