@@ -105,7 +105,9 @@ pub struct Species {
     pub palette: Option<RowColours>,
 }
 
-pub type DoorShades = [Colour; ROW_COLOURS - 1];
+const VISIBLE_ROW_COLOURS: usize = ROW_COLOURS - 1;
+
+pub type DoorShades = [Colour; VISIBLE_ROW_COLOURS];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CeresDoorColours {
@@ -116,8 +118,8 @@ pub struct CeresDoorColours {
 impl Default for CeresDoorColours {
     fn default() -> Self {
         Self {
-            calm: [Colour::BLACK; ROW_COLOURS - 1],
-            escape: [Colour::BLACK; ROW_COLOURS - 1],
+            calm: [Colour::BLACK; VISIBLE_ROW_COLOURS],
+            escape: [Colour::BLACK; VISIBLE_ROW_COLOURS],
         }
     }
 }
@@ -143,7 +145,7 @@ impl BeaconColours {
     pub const FIRST: usize = 41;
 }
 
-pub type BabyShades = [Colour; ROW_COLOURS - 1];
+pub type BabyShades = [Colour; VISIBLE_ROW_COLOURS];
 
 pub type EyeShades = [Colour; 3];
 
@@ -167,10 +169,10 @@ impl Default for CeresRidleyColours {
         Self {
             door: BLACK_ROW,
             baby: BLACK_ROW,
-            rest: [Colour::BLACK; ROW_COLOURS - 1],
-            glow1: [Colour::BLACK; ROW_COLOURS - 1],
-            glow2: [Colour::BLACK; ROW_COLOURS - 1],
-            glow3: [Colour::BLACK; ROW_COLOURS - 1],
+            rest: [Colour::BLACK; VISIBLE_ROW_COLOURS],
+            glow1: [Colour::BLACK; VISIBLE_ROW_COLOURS],
+            glow2: [Colour::BLACK; VISIBLE_ROW_COLOURS],
+            glow3: [Colour::BLACK; VISIBLE_ROW_COLOURS],
             eye_steps: Vec::new(),
             body_sets: Vec::new(),
             getaway: Getaway::default(),

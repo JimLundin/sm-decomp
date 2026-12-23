@@ -32,7 +32,8 @@ fn stable_names_resolve_to_unique_dense_keys() {
 #[test]
 #[should_panic(expected = "too many registry names")]
 fn a_registry_refuses_names_past_the_id_range() {
-    static NAMES: [&str; CAPACITY + 1] = ["name"; CAPACITY + 1];
+    const TOO_MANY_NAMES: usize = CAPACITY + 1;
+    static NAMES: [&str; TOO_MANY_NAMES] = ["name"; TOO_MANY_NAMES];
     let _ = Registry::new(&NAMES, std::convert::identity);
 }
 
