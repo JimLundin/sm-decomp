@@ -110,6 +110,11 @@ impl<R> From<Refused<R>> for Unplayed<R> {
     }
 }
 
+struct Moved {
+    samus: Samus,
+    outcome: Outcome,
+}
+
 impl State {
     #[must_use]
     pub fn appears(place: Position, facing: Facing, energy: WholeEnergy) -> Self {
@@ -172,7 +177,7 @@ impl State {
         content: PlayerContent<'_, P, A>,
     ) -> Result<PlayerReport, Unplayed<W::Reason>> {
         let start = self.figure;
-        let (samus, outcome) = self.moved(inputs, world, &content)?;
+        let Moved { samus, outcome } = self.moved(inputs, world, &content)?;
         let push_at_draw = crate::appearance::push_at_the_draw(
             self.movement.knockback.time_left,
             inputs.hit.map(|hit| hit.push),
@@ -209,7 +214,7 @@ impl State {
         inputs: &PlayerFrame,
         world: &W,
         content: &PlayerContent<'_, P, A>,
-    ) -> Result<(Samus, Outcome), Unplayed<W::Reason>> {
+    ) -> Result<Moved, Unplayed<W::Reason>> {
         let start = self.figure;
         let ahead = crate::appearance::Ahead::of(&self.appearance, start, content.appearance)?;
         let mut samus = self.movement;
@@ -256,7 +261,7 @@ impl State {
         if let Some(pose) = missing_body {
             return Err(Unplayed::Body(pose));
         }
-        Ok((samus, outcome))
+        Ok(Moved { samus, outcome })
     }
 }
 
