@@ -231,41 +231,41 @@ pub(crate) fn state(record: &FrameRecord) -> Result<Cut, Outcome> {
 }
 
 pub(crate) fn music(before: &FrameRecord, after: &FrameRecord) -> Result<Option<u16>, Outcome> {
-    let mut at = usize::from(word(&before.wram, MUSIC_TAIL)?);
+    let first = usize::from(word(&before.wram, MUSIC_TAIL)?);
     let tail = usize::from(word(&after.wram, MUSIC_TAIL)?);
-    if [at, tail]
+    if [first, tail]
         .into_iter()
         .any(|cursor| cursor >= 16 || !cursor.is_multiple_of(2))
     {
         return Err(data_failure(None, "native warning music cursor"));
     }
+    let length = tail.wrapping_sub(first) % 16;
     let mut delay = None;
-    while at != tail {
-        let position = at;
-        at = at.wrapping_add(2) % 16;
-        if word(&after.wram, MUSIC_IDS.wrapping_add(position))? != 7 {
-            continue;
+    for offset in (0..length).step_by(2) {
+        let position = first.wrapping_add(offset) % 16;
+        if word(&after.wram, MUSIC_IDS.wrapping_add(position))? == 7 {
+            delay = Some(match delay {
+                Some(_) => Err(data_failure(None, "native warning music duplicate")),
+                None => word(&after.wram, MUSIC_DELAYS.wrapping_add(position)),
+            }?);
         }
-        if delay.is_some() {
-            return Err(data_failure(None, "native warning music duplicate"));
-        }
-        delay = Some(word(&after.wram, MUSIC_DELAYS.wrapping_add(position))?);
     }
     Ok(delay)
 }
 
 pub(crate) fn strokes(before: &FrameRecord, after: &FrameRecord) -> Result<u8, Outcome> {
-    let mut at = usize::from(byte(&before.wram, STROKE_TAIL)?);
+    let first = usize::from(byte(&before.wram, STROKE_TAIL)?);
     let tail = usize::from(byte(&after.wram, STROKE_TAIL)?);
-    if at >= 16 || tail >= 16 {
+    if first >= 16 || tail >= 16 {
         return Err(data_failure(None, "native warning stroke cursor"));
     }
+    let length = tail.wrapping_sub(first) % 16;
     let mut count = 0u8;
-    while at != tail {
+    for offset in 0..length {
+        let at = first.wrapping_add(offset) % 16;
         if byte(&after.wram, STROKE_IDS.wrapping_add(at))? == 0x45 {
             count = count.saturating_add(1);
         }
-        at = at.wrapping_add(1) % 16;
     }
     Ok(count)
 }
