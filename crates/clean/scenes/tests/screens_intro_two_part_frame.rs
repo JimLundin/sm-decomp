@@ -28,33 +28,39 @@ const NONE_WAITS: MusicReply = MusicReply {
 const DISSOLVE_FROM: u16 = 127;
 
 fn scene() -> IntroContent {
-    let mut pages = EnumMap::from_fn(|_| Program(Vec::new()));
-    pages[PageScript::Two] = Program(Vec::from([
-        Step::Show {
+    let pages = EnumMap::from_fn(|page| match page {
+        PageScript::Two => Program(Vec::from([
+            Step::Show {
+                shows: Shows::Nothing,
+                hold: Frames::ONE,
+            },
+            Step::Show {
+                shows: Shows::Text(Letter {
+                    glyph: 'A',
+                    at: TextPlace { column: 2, row: 3 },
+                }),
+                hold: Frames::new(4).unwrap(),
+            },
+            Step::End,
+        ])),
+        PageScript::Three => Program(Vec::from([Step::Show {
             shows: Shows::Nothing,
             hold: Frames::ONE,
-        },
-        Step::Show {
-            shows: Shows::Text(Letter {
-                glyph: 'A',
-                at: TextPlace { column: 2, row: 3 },
-            }),
-            hold: Frames::new(4).unwrap(),
-        },
-        Step::End,
-    ]));
-    pages[PageScript::Three] = Program(Vec::from([Step::Show {
-        shows: Shows::Nothing,
-        hold: Frames::ONE,
-    }]));
-    let mut caret = EnumMap::from_fn(|_| Program(Vec::new()));
-    caret[CaretScript::Steady] = Program(Vec::from([
-        Step::Show {
-            shows: Shows::Nothing,
-            hold: Frames::new(5).unwrap(),
-        },
-        Step::Goto(StepIndex(0)),
-    ]));
+        }])),
+        PageScript::One | PageScript::Four | PageScript::Five | PageScript::Six => {
+            Program(Vec::new())
+        }
+    });
+    let caret = EnumMap::from_fn(|script| match script {
+        CaretScript::Steady => Program(Vec::from([
+            Step::Show {
+                shows: Shows::Nothing,
+                hold: Frames::new(5).unwrap(),
+            },
+            Step::Goto(StepIndex(0)),
+        ])),
+        CaretScript::Blinking => Program(Vec::new()),
+    });
     IntroContent {
         pages,
         eyes: EnumMap::from_fn(|_| Program(Vec::new())),
