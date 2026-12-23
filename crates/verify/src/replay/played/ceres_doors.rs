@@ -22,14 +22,15 @@ pub(crate) fn seed(
     }
     let first_door = slots.iter().map(|slot| slot.index()).min();
     if matches!(first_door, Some(door) if roster.iter().any(|&held| held > door)) {
-        return Err(refuse(
+        Err(refuse(
             "played seed holds an actor box in a slot after a Ceres door's",
-        ));
+        ))
+    } else {
+        slots
+            .into_iter()
+            .map(|slot| ceres::seed(seed, slot, program))
+            .collect()
     }
-    slots
-        .into_iter()
-        .map(|slot| ceres::seed(seed, slot, program))
-        .collect()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -80,26 +81,27 @@ pub(super) fn seed_with_roster(
         .into_iter()
         .map(|slot| ceres::seed(seed, slot, program))
         .collect::<Result<Vec<_>, _>>()?;
-    if owns_roster
+    let active_roster = if owns_roster {
+        Roster::CeresDoors
+    } else {
+        Roster::HeldBoxes
+    };
+    if active_roster == Roster::CeresDoors
         && return_fetch.is_none()
         && !doors
             .iter()
             .filter_map(|door| door.blocking(rules, program))
             .eq(native_boxes.iter().copied())
     {
-        return Err(refuse(
+        Err(refuse(
             "played seed Ceres door boxes differ from the roster",
-        ));
-    }
-    let active_roster = if owns_roster {
-        Roster::CeresDoors
+        ))
     } else {
-        Roster::HeldBoxes
-    };
-    Ok(SeededDoors {
-        doors,
-        roster: active_roster,
-    })
+        Ok(SeededDoors {
+            doors,
+            roster: active_roster,
+        })
+    }
 }
 
 pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
