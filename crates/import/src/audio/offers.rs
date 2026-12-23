@@ -7,6 +7,7 @@ use data::assets::audio::{
     SoundGroup,
 };
 use std::collections::BTreeMap;
+use std::num::NonZeroU8;
 
 use enum_map::EnumMap;
 use sources::cue_source;
@@ -38,24 +39,45 @@ enum Load {
     IndexedPowerBeam,
 }
 
-type CueIndex = BTreeMap<(SoundGroup, u8), CueId>;
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct NativeCue {
+    group: SoundGroup,
+    byte: NonZeroU8,
+}
 
-fn index_cues(cues: &EnumMap<CueId, CueSource>) -> Option<CueIndex> {
-    let mut aliases = BTreeMap::new();
-    for (cue, entry) in cues {
-        let CueAlias { group, byte } = entry.alias;
-        if byte == 0 || aliases.insert((group, byte), cue).is_some() {
+impl NativeCue {
+    fn from_alias(alias: CueAlias) -> Option<Self> {
+        Some(Self {
+            group: alias.group,
+            byte: NonZeroU8::new(alias.byte)?,
+        })
+    }
+}
+
+struct CueIndex {
+    cues: BTreeMap<NativeCue, CueId>,
+}
+
+fn index_cues(sources: &EnumMap<CueId, CueSource>) -> Option<CueIndex> {
+    let mut cues = BTreeMap::new();
+    for (cue, entry) in sources {
+        let key = NativeCue::from_alias(entry.alias)?;
+        if cues.insert(key, cue).is_some() {
             return None;
         }
     }
-    Some(aliases)
+    Some(CueIndex { cues })
+}
+
+impl CueIndex {
+    fn cue(&self, alias: CueAlias) -> Option<CueId> {
+        self.cues.get(&NativeCue::from_alias(alias)?).copied()
+    }
 }
 
 #[must_use]
 pub fn cue_for_native(group: SoundGroup, byte: u8) -> Option<CueId> {
-    index_cues(&EnumMap::from_fn(cue_source))?
-        .get(&(group, byte))
-        .copied()
+    index_cues(&EnumMap::from_fn(cue_source))?.cue(CueAlias { group, byte })
 }
 
 pub(super) const fn native_alias(cue: CueId) -> CueAlias {
