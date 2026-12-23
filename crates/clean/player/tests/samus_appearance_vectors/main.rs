@@ -205,9 +205,10 @@ struct RulesTable {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields, default)]
+#[serde(deny_unknown_fields)]
 struct AheadTable {
     end: Option<ClipEnd>,
+    #[serde(default)]
     turned_far: player::appearance::SpinTurn,
 }
 

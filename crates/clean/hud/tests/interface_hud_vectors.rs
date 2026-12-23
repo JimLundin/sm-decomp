@@ -419,12 +419,17 @@ mod shape {
     }
 
     #[derive(Deserialize, Default)]
-    #[serde(deny_unknown_fields, default)]
+    #[serde(deny_unknown_fields)]
     pub(crate) struct ShownIn {
+        #[serde(default)]
         pub energy: u16,
+        #[serde(default)]
         pub missiles: u16,
+        #[serde(default)]
         pub super_missiles: u16,
+        #[serde(default)]
         pub power_bombs: u16,
+        #[serde(default)]
         pub selection: ItemName,
     }
 
