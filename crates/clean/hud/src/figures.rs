@@ -123,14 +123,41 @@ impl Shows {
 
 pub const FIGURES: usize = 7;
 
-const ROW: [(Shows, i16); FIGURES] = [
-    (Shows::Word, 0),
-    (Shows::Tens(TimePart::Minutes), -28),
-    (Shows::Units(TimePart::Minutes), -20),
-    (Shows::Tens(TimePart::Seconds), -4),
-    (Shows::Units(TimePart::Seconds), 4),
-    (Shows::Tens(TimePart::Hundredths), 20),
-    (Shows::Units(TimePart::Hundredths), 28),
+#[derive(Clone, Copy)]
+struct GlyphPlacement {
+    shows: Shows,
+    across: i16,
+}
+
+const ROW: [GlyphPlacement; FIGURES] = [
+    GlyphPlacement {
+        shows: Shows::Word,
+        across: 0,
+    },
+    GlyphPlacement {
+        shows: Shows::Tens(TimePart::Minutes),
+        across: -28,
+    },
+    GlyphPlacement {
+        shows: Shows::Units(TimePart::Minutes),
+        across: -20,
+    },
+    GlyphPlacement {
+        shows: Shows::Tens(TimePart::Seconds),
+        across: -4,
+    },
+    GlyphPlacement {
+        shows: Shows::Units(TimePart::Seconds),
+        across: 4,
+    },
+    GlyphPlacement {
+        shows: Shows::Tens(TimePart::Hundredths),
+        across: 20,
+    },
+    GlyphPlacement {
+        shows: Shows::Units(TimePart::Hundredths),
+        across: 28,
+    },
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -162,7 +189,7 @@ fn laid_out(place: PicturePlace, time: TimeLeft, pieces: &FigurePieces) -> Count
 
 pub(crate) fn placed_figures(place: PicturePlace, time: TimeLeft) -> [PlacedFigure; FIGURES] {
     let Pair { x, y } = place.pixels();
-    ROW.map(|(shows, across)| PlacedFigure {
+    ROW.map(|GlyphPlacement { shows, across }| PlacedFigure {
         figure: shows.figure(time),
         at: Pair {
             x: x.saturating_add_signed(across),
