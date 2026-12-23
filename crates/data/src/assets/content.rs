@@ -215,6 +215,27 @@ impl Rooms {
     fn validate(&self) -> Result<(), InvalidContent> {
         self.world.validate().map_err(InvalidContent::World)?;
         self.starts.validate()?;
+        self.validate_start_places()?;
+        if !self.reactions.links_resolve() {
+            return Err(InvalidContent::Reaction);
+        }
+        self.validate_asset_registries()?;
+        for doorway in self.world.doorways() {
+            validate_doorway(doorway)?;
+        }
+        if let Some(id) = world::rooms::LOADED
+            .into_iter()
+            .find(|&id| self.world.room(id).is_none())
+        {
+            return Err(InvalidContent::Room(id));
+        }
+        for room in self.world.rooms() {
+            self.validate_room(room)?;
+        }
+        Ok(())
+    }
+
+    fn validate_start_places(&self) -> Result<(), InvalidContent> {
         if !matches!(self.starts.station_start().and_then(|place| place.room), Some(room) if self.world.room(room).is_some())
         {
             return Err(InvalidContent::NamedStart(types::NamedStart::StationStart));
@@ -225,9 +246,10 @@ impl Rooms {
         }) {
             return Err(InvalidContent::Start(place.key));
         }
-        if !self.reactions.links_resolve() {
-            return Err(InvalidContent::Reaction);
-        }
+        Ok(())
+    }
+
+    fn validate_asset_registries(&self) -> Result<(), InvalidContent> {
         if let Some(id) = tilesets::TILESETS
             .ids()
             .find(|&id| !matches!(self.tilesets.get(id), Some(tileset) if tileset.id == id))
@@ -245,18 +267,6 @@ impl Rooms {
         }
         if let Some(extra) = self.actors.species.get(actors::SPECIES.names().len()) {
             return Err(InvalidContent::Species(extra.id));
-        }
-        for doorway in self.world.doorways() {
-            validate_doorway(doorway)?;
-        }
-        if let Some(id) = world::rooms::LOADED
-            .into_iter()
-            .find(|&id| self.world.room(id).is_none())
-        {
-            return Err(InvalidContent::Room(id));
-        }
-        for room in self.world.rooms() {
-            self.validate_room(room)?;
         }
         Ok(())
     }
