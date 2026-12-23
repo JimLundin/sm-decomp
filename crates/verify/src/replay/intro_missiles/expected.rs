@@ -20,9 +20,14 @@ const EXHAUST_START: u16 = 0xb5a1;
 const SPRITES: u8 = 0x93;
 
 #[derive(Clone)]
+struct ShotPicture {
+    pointer: u16,
+    map: Spritemap,
+}
+
+#[derive(Clone)]
 pub(crate) struct Expected {
-    shot_pictures: Vec<u16>,
-    shot_maps: Vec<Spritemap>,
+    shot_pictures: Vec<ShotPicture>,
     puff_pictures: Vec<u16>,
     missile_oam_attributes: Vec<u16>,
 }
@@ -30,14 +35,7 @@ pub(crate) struct Expected {
 impl Expected {
     pub(crate) fn load(rom: Lorom<'_>) -> Result<Self, Outcome> {
         let flight = rom_word(rom, SPRITES, FLIGHT.wrapping_add(2))?;
-        let shot_pictures = impact_pictures(rom, flight)?;
-        let shot_maps = shot_pictures
-            .iter()
-            .map(|&pointer| {
-                import::spritemap::load(rom, RomAddress::new(SPRITES, pointer))
-                    .map_err(|_| data_failure(None, "independent impact picture source"))
-            })
-            .collect::<Result<_, _>>()?;
+        let shot_pictures = shot_pictures(rom, flight)?;
         let puff_pictures = (0..4_u16)
             .map(|frame| {
                 rom_word(
@@ -64,7 +62,6 @@ impl Expected {
         );
         Ok(Self {
             shot_pictures,
-            shot_maps,
             puff_pictures,
             missile_oam_attributes,
         })
@@ -179,7 +176,13 @@ impl Expected {
             .filter(|distance| distance.is_multiple_of(8))
             .ok_or_else(bad)?
             / 8;
-        let art = slot_index(&self.shot_pictures, w(0x0cb8)?).ok_or_else(bad)?;
+        let pointer = w(0x0cb8)?;
+        let art = self
+            .shot_pictures
+            .iter()
+            .position(|picture| picture.pointer == pointer)
+            .and_then(|index| u16::try_from(index).ok())
+            .ok_or_else(bad)?;
         if w(0x0c04)? != 7 || w(0x0c7c)? != 0x0100 {
             return Err(bad());
         }
@@ -270,9 +273,12 @@ impl Expected {
             return Ok(());
         }
         let picture = w(0x0cb8)?;
-        let map = slot_index(&self.shot_pictures, picture)
-            .and_then(|index| self.shot_maps.get(usize::from(index)))
-            .ok_or_else(|| data_failure(Some(frame.index), "live missile impact picture"))?;
+        let map = &self
+            .shot_pictures
+            .iter()
+            .find(|entry| entry.pointer == picture)
+            .ok_or_else(|| data_failure(Some(frame.index), "live missile impact picture"))?
+            .map;
         let [camera_x, camera_y] = camera;
         let x = w(0x0b64)?.wrapping_sub(camera_x);
         let y = w(0x0b78)?.wrapping_sub(camera_y);
@@ -310,7 +316,7 @@ fn drawn_sprites(draws: &[game::intent::SpriteDraw; 2]) -> Result<Vec<OamPiece>,
     Ok(super::observe::actual_oam(&oam))
 }
 
-fn impact_pictures(rom: Lorom<'_>, flight: u16) -> Result<Vec<u16>, Outcome> {
+fn shot_pictures(rom: Lorom<'_>, flight: u16) -> Result<Vec<ShotPicture>, Outcome> {
     let mut pictures = Vec::from([flight]);
     for number in 0..6_u16 {
         let address = IMPACT.wrapping_add(number.wrapping_mul(8)).wrapping_add(2);
@@ -319,7 +325,14 @@ fn impact_pictures(rom: Lorom<'_>, flight: u16) -> Result<Vec<u16>, Outcome> {
             pictures.push(picture);
         }
     }
-    Ok(pictures)
+    pictures
+        .into_iter()
+        .map(|pointer| {
+            let map = import::spritemap::load(rom, RomAddress::new(SPRITES, pointer))
+                .map_err(|_| data_failure(None, "independent impact picture source"))?;
+            Ok(ShotPicture { pointer, map })
+        })
+        .collect()
 }
 
 fn slot_index(values: &[u16], value: u16) -> Option<u16> {
