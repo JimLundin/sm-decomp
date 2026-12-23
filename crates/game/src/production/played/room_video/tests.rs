@@ -80,13 +80,13 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
     let common = EnemyTileSource::Common;
     let doors = EnemyTileSource::Species(data::assets::actors::CERES_DOOR);
     let sheets = EnemySheets::from([
-        (common, TileSheet(vec![first])),
-        (doors, TileSheet(vec![last])),
+        (common, TileSheet(::std::vec::Vec::from([first]))),
+        (doors, TileSheet(::std::vec::Vec::from([last]))),
     ]);
     let mut room = RoomVideo::default();
     room.offer_enemy_tiles(
         Some(EnemyStaging::Cleared),
-        vec![
+        ::std::vec::Vec::from([
             EnemyTilePatch {
                 first_sheet_tile: TileRef(0),
                 source: common,
@@ -95,7 +95,7 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
                 first_sheet_tile: TileRef(319),
                 source: doors,
             },
-        ],
+        ]),
     );
     let mut restored_room = restore(room);
     assert!(restored_room.staged_enemy_tiles().is_none());
@@ -160,11 +160,11 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     let mut tile = Tile::default();
     tile.0[0] = [1, 2, 4, 8, 3, 12, 0, 0];
     let source = EnemyTileSource::Species(data::assets::actors::CERES_DOOR);
-    let sheets = EnemySheets::from([(source, TileSheet(vec![tile]))]);
-    room.room_loaded(vec![DoorEnemyTiles {
+    let sheets = EnemySheets::from([(source, TileSheet(::std::vec::Vec::from([tile])))]);
+    room.room_loaded(::std::vec::Vec::from([DoorEnemyTiles {
         first_sprite_tile: TileRef(192),
         source,
-    }]);
+    }]));
     room.picture = BackgroundPicture {
         alignment: render::level_lines::FrontAlignment(Scroll { x: 1, y: 2 }.pixels()),
         anchor: Some(render::level_lines::ShaftAnchor(

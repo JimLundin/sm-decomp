@@ -44,10 +44,10 @@ fn pending() -> (State, Video, Cartridge, Clock, Content) {
             light: ScreenLight::BLACK,
             published: BlackoutPicture {
                 light: ScreenLight::FULL,
-                timer_sprites: vec![TimerSprite(29)],
+                timer_sprites: ::std::vec::Vec::from([TimerSprite(29)]),
             },
             pass: WorkPass::Prepared(PreparedPicture {
-                timer_sprites: vec![TimerSprite(31)],
+                timer_sprites: ::std::vec::Vec::from([TimerSprite(31)]),
             }),
             timer: BlackoutTimer {
                 time: TimerCentiseconds(0),

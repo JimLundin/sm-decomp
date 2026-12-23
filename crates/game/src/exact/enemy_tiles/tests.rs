@@ -15,15 +15,15 @@ fn sheets() -> EnemySheets {
     let mut doors = Tile::default();
     doors.0[7] = [4, 8, 12, 0, 4, 8, 12, 0];
     EnemySheets::from([
-        (COMMON, TileSheet(vec![common])),
-        (DOORS, TileSheet(vec![doors])),
+        (COMMON, TileSheet(::std::vec::Vec::from([common]))),
+        (DOORS, TileSheet(::std::vec::Vec::from([doors]))),
     ])
 }
 
 #[test]
 fn rejects_invalid_arrival_preparation_atomically() {
     let patches = |first_sheet_tile| {
-        EnemyUploads::Waiting(vec![
+        EnemyUploads::Waiting(::std::vec::Vec::from([
             EnemyTilePatch {
                 first_sheet_tile: TileRef(0),
                 source: COMMON,
@@ -32,7 +32,7 @@ fn rejects_invalid_arrival_preparation_atomically() {
                 first_sheet_tile,
                 source: DOORS,
             },
-        ])
+        ]))
     };
     let mut sheets = sheets();
     let mut uploads = patches(TileRef(320));

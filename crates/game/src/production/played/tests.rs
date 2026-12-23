@@ -250,7 +250,7 @@ pub(super) fn world() -> data::assets::world::World {
     let version = Version {
         music: data::assets::music::room_music(0, 0).unwrap(),
         level: vec![data::level::Block::default(); 256],
-        scrolls: vec![data::level::ScrollArea::Green],
+        scrolls: ::std::vec::Vec::from([data::level::ScrollArea::Green]),
         tileset: rooms::loader::TilesetId(0),
         back: Back::Level,
         plms: data::plm::PlmPopulation {
@@ -294,7 +294,7 @@ pub(super) fn world() -> data::assets::world::World {
         },
         rule: DoorRule::Nothing,
     };
-    World::new(vec![room], vec![back]).unwrap()
+    World::new(vec![room], ::std::vec::Vec::from([back])).unwrap()
 }
 
 fn loader(rooms: &Rooms) -> rooms::loader::LoaderContent {
@@ -1060,8 +1060,8 @@ fn the_played_checkpoint_restores_the_room_video_clock() {
 
     let mut video = super::room_video::RoomVideo::default();
     video.clock_picture = super::clock_picture::ClockPicture {
-        prepared: vec![[1, 2, 3, 4, 0]],
-        published: vec![[5, 6, 7, 8, 1]],
+        prepared: ::std::vec::Vec::from([[1, 2, 3, 4, 0]]),
+        published: ::std::vec::Vec::from([[5, 6, 7, 8, 1]]),
     };
     let world = crate::State {
         mode: Some(ModeState::Played(Box::new(state(Vec::new())))),

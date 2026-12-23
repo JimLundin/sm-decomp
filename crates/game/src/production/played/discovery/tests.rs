@@ -27,7 +27,7 @@ fn scene() -> Scene {
         y: Coord(0),
     };
     let shows = Program(vec![show(sprite, Frames::of::<5>()), Step::End]);
-    let track = Track::new(vec![Offset(65_536)]).unwrap();
+    let track = Track::new(::std::vec::Vec::from([Offset(65_536)])).unwrap();
     Scene {
         scene: DiscoveryScene {
             home,
@@ -125,7 +125,7 @@ fn discovery_checks_cast_size_hatch_markers_and_droplet_descent() {
     for last in [Offset(0), Offset(-1)] {
         let mut art = scene();
         art.scene.droplets.first_mut().unwrap().track =
-            Track::new(vec![Offset(65_536), last]).unwrap();
+            Track::new(::std::vec::Vec::from([Offset(65_536), last])).unwrap();
         assert_eq!(Discovery::new(art), Err("discovery droplet descent"));
     }
 }
@@ -285,7 +285,7 @@ fn discovery_cohort_encoding_accepts_non_clone_elements() {
     #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     struct Element(u8);
 
-    let elements = vec![Element(2), Element(1)];
+    let elements = ::std::vec::Vec::from([Element(2), Element(1)]);
     let checkpoint = canonical::try_to_bytes(&elements).unwrap();
     let identity = canonical::try_identity_bytes(&elements).unwrap();
     let cohort = Cohort::<_, 2>::new(elements).unwrap();
