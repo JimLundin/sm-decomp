@@ -104,15 +104,18 @@ const fn projectable_cell(touch: types::Touch) -> bool {
 #[derive(Clone)]
 enum Context {
     Weapons(Arc<weapons::Content>),
-    DoorInputs(Arc<weapons::Content>, Arc<CutTape<weapons::Input>>),
-    ShotInputs(
-        Arc<weapons::Content>,
-        Arc<CutTape<super::shot_drawing::InputCut>>,
-    ),
-    ShotExpected(
-        Arc<weapons::Content>,
-        Arc<CutTape<super::shot_drawing::ExpectedCut>>,
-    ),
+    DoorInputs {
+        content: Arc<weapons::Content>,
+        tape: Arc<CutTape<weapons::Input>>,
+    },
+    ShotInputs {
+        content: Arc<weapons::Content>,
+        tape: Arc<CutTape<super::shot_drawing::InputCut>>,
+    },
+    ShotExpected {
+        content: Arc<weapons::Content>,
+        tape: Arc<CutTape<super::shot_drawing::ExpectedCut>>,
+    },
     Camera,
     Appearance(Arc<appearance::Content>),
     Progress,
@@ -215,9 +218,9 @@ fn weapons_recipe(
     let (source, actual) = if case.inputs == InputProvider::ScopedShotDrawingInputs {
         let fixtures = case.fixture_pair()?;
         (
-            Context::ShotInputs(
+            Context::ShotInputs {
                 content,
-                Arc::new(super::shot_drawing::InputCut::load(
+                tape: Arc::new(super::shot_drawing::InputCut::load(
                     case,
                     &sources.native,
                     &fixtures.inputs,
@@ -225,7 +228,7 @@ fn weapons_recipe(
                         .door_slots()
                         .ok_or_else(|| data_failure(None, "shot door roster"))?,
                 )?),
-            ),
+            },
             Actual::ShotDrawing,
         )
     } else {
@@ -244,7 +247,10 @@ fn weapons_recipe(
             })
             .collect::<Result<_, _>>()?;
         (
-            Context::DoorInputs(content, Arc::new(CutTape::new(first, visits))),
+            Context::DoorInputs {
+                content,
+                tape: Arc::new(CutTape::new(first, visits)),
+            },
             Actual::Weapons,
         )
     };
@@ -433,16 +439,22 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
                 last: None,
             },
             recipe: match recipe {
-                Context::DoorInputs(door_content, _) => Context::Weapons(door_content),
-                Context::ShotInputs(shot_content, _) => Context::ShotExpected(
-                    shot_content,
-                    Arc::new(super::shot_drawing::ExpectedCut::load(
+                Context::DoorInputs {
+                    content: door_content,
+                    ..
+                } => Context::Weapons(door_content),
+                Context::ShotInputs {
+                    content: shot_content,
+                    ..
+                } => Context::ShotExpected {
+                    content: shot_content,
+                    tape: Arc::new(super::shot_drawing::ExpectedCut::load(
                         case,
                         &sources.native,
                         &case.fixture_pair()?.expected,
                     )?),
-                ),
-                expected_recipe @ (Context::ShotExpected(..)
+                },
+                expected_recipe @ (Context::ShotExpected { .. }
                 | Context::Weapons(_)
                 | Context::Camera
                 | Context::Appearance(_)
@@ -475,10 +487,10 @@ impl Inputs {
         production: &mut Production,
         cut: u64,
     ) -> Result<ProductionOutputs, Outcome> {
-        if let Context::DoorInputs(_, tape) = &self.recipe {
-            let input = tape.at(cut)?;
-            return production
-                .advance(
+        let outputs = match &self.recipe {
+            Context::DoorInputs { tape, .. } => {
+                let input = tape.at(cut)?;
+                production.advance(
                     game::production::weapons::Opportunity {
                         input: &input.update,
                         world: &input.world,
@@ -486,16 +498,14 @@ impl Inputs {
                     }
                     .into(),
                 )
-                .map_err(|fault| production_failure(cut, fault));
-        }
-        let outputs = match &self.recipe {
-            Context::Weapons(_) | Context::ShotExpected(..) | Context::DoorInputs(..) => {
+            }
+            Context::Weapons(_) | Context::ShotExpected { .. } => {
                 return Err(data_failure(
                     Some(cut),
                     "expected reader cannot advance production",
                 ));
             }
-            Context::ShotInputs(content, tape) => {
+            Context::ShotInputs { content, tape } => {
                 let prior = preceding(&mut self.frames.cache, cut)?;
                 return tape.at(cut)?.advance(&prior.wram, content, production);
             }
@@ -548,13 +558,13 @@ impl Expected {
     pub(crate) fn read(&mut self, cut: u64) -> Result<ExpectedCut, Outcome> {
         let mut current = || record(&mut self.frames.cache, cut);
         let fields = match &self.recipe {
-            Context::DoorInputs(..) | Context::ShotInputs(..) => {
+            Context::DoorInputs { .. } | Context::ShotInputs { .. } => {
                 return Err(data_failure(
                     Some(cut),
                     "input reader cannot read expectations",
                 ));
             }
-            Context::ShotExpected(content, tape) => {
+            Context::ShotExpected { content, tape } => {
                 super::shot_drawing::ExpectedCut::read(tape, &current()?.wram, content, cut)?
             }
             Context::Weapons(content) => weapons::expected(&current()?.wram, content)?,
