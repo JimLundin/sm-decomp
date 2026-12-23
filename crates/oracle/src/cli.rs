@@ -575,9 +575,9 @@ fn ladder_check(arguments: &[String]) -> Result<i32, String> {
     let pads = crate::inputs::read(Path::new(inputs))?;
     let ladder = crate::ladder::Ladder::open(Path::new(directory), Path::new(inputs))?;
     let frames: Vec<u64> = ladder.frames().collect();
-    let (mut equal, mut different) = (0u32, 0u32);
-    for pair in frames.windows(2) {
-        let &[from, to] = pair else { continue };
+    let mut equal = 0u32;
+    let mut different = 0u32;
+    for &[from, to] in frames.array_windows() {
         if !rungs.contains(&from) {
             continue;
         }
@@ -718,29 +718,56 @@ fn read_corpus_lock(path: &Path) -> Result<crate::lock::Lock, String> {
     Ok(lock)
 }
 
-fn report_change(
-    (id, frame): (&str, u64),
-    address: usize,
-    previous: Option<u16>,
-    value: u16,
-) -> Result<(), String> {
-    if previous != Some(value) {
-        line(format_args!(
-            "  {id} frame {frame}: ${address:04x}={value:#06x}"
-        ))?;
-    }
-    Ok(())
-}
-
 struct WatchedWord {
     address: usize,
     previous: Option<u16>,
 }
 
+impl WatchedWord {
+    fn observe(&mut self, id: &str, frame: u64, wram: &[u8]) -> Result<(), String> {
+        let Self { address, previous } = self;
+        let value = word(wram, *address)?;
+        if previous.replace(value) != Some(value) {
+            line(format_args!(
+                "  {id} frame {frame}: ${address:04x}={value:#06x}"
+            ))?;
+        }
+        Ok(())
+    }
+}
+
+struct CorpusRecording {
+    root: PathBuf,
+    emulator: crate::lock::Sha256,
+}
+
+impl CorpusRecording {
+    fn prepare(root: PathBuf) -> Result<Self, String> {
+        let emulator = crate::lsnes::executable_sha256()
+            .map_err(|error| format!("the lsnes executable: {error}"))?;
+        Ok(Self { root, emulator })
+    }
+
+    fn start(&self, id: &str, addresses: &[u32]) -> Result<RowRecording, String> {
+        let writer = crate::cache::Writer::create(&self.root, id)
+            .map_err(|error| format!("{}: {error}", self.root.display()))?
+            .watching(addresses);
+        Ok(RowRecording {
+            writer,
+            emulator: self.emulator,
+        })
+    }
+}
+
+struct RowRecording {
+    writer: crate::cache::Writer,
+    emulator: crate::lock::Sha256,
+}
+
 struct CorpusWatch {
     frame: u64,
     words: Vec<WatchedWord>,
-    cached: Option<crate::cache::Writer>,
+    cached: Option<RowRecording>,
 }
 
 impl CorpusWatch {
@@ -750,7 +777,7 @@ impl CorpusWatch {
             words,
             cached,
         } = self;
-        if let Some(writer) = cached {
+        if let Some(RowRecording { writer, .. }) = cached {
             writer
                 .push(record)
                 .map_err(|error| format!("{id}: cache: {error}"))?;
@@ -761,9 +788,8 @@ impl CorpusWatch {
                 hit.pc, hit.beam.v, hit.beam.h
             ))?;
         }
-        for WatchedWord { address, previous } in words {
-            let value = word(&record.wram, *address)?;
-            report_change((id, *frame), *address, previous.replace(value), value)?;
+        for watched in words {
+            watched.observe(id, *frame, &record.wram)?;
         }
         *frame = frame.strict_add(1);
         Ok(())
@@ -857,15 +883,9 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
             return Err(format!("{id}: no such row in the lock").into());
         }
     }
-    let lsnes = cache
-        .as_ref()
-        .map(|_| {
-            crate::lsnes::executable_sha256()
-                .map_err(|error| format!("the lsnes executable: {error}"))
-        })
-        .transpose()?;
+    let recording = cache.map(CorpusRecording::prepare).transpose()?;
     let observing = crate::corpus::Observe {
-        streams: cache.as_ref().map(|_| Streams::PpuAndApuLog),
+        streams: recording.as_ref().map(|_| Streams::PpuAndApuLog),
         watch: &watched_pcs,
         capture,
         ..Default::default()
@@ -888,13 +908,9 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
                 continue;
             }
         };
-        let cached = cache
-            .as_deref()
-            .map(|root| {
-                crate::cache::Writer::create(root, id)
-                    .map(|writer| writer.watching(&watched_pcs))
-                    .map_err(|error| format!("{}: {error}", root.display()))
-            })
+        let cached = recording
+            .as_ref()
+            .map(|plan| plan.start(id, &watched_pcs))
             .transpose()?;
         let mut watch = CorpusWatch {
             frame: 0,
@@ -917,7 +933,7 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
                 continue;
             }
         };
-        if let (Some(writer), Some(emulator)) = (watch.cached, lsnes) {
+        if let Some(RowRecording { writer, emulator }) = watch.cached {
             let bytes = writer
                 .finish(row, emulator)
                 .map_err(|error| format!("{id}: cache: {error}"))?;
