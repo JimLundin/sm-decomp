@@ -373,8 +373,8 @@ impl FigureRow {
                 contact_boxes: &[row.bounds],
             };
             let decoded_figure = decode::<SpriteFigure>(&encoded).ok();
-            let expected =
-                built.map(|offsets| SpriteFigure::new(pieces.clone(), vec![offsets]).unwrap());
+            let expected = built
+                .map(|offsets| SpriteFigure::new(pieces.clone(), Vec::from([offsets])).unwrap());
             assert_eq!(decoded_figure, expected, "{id}: nested {:?}", row.bounds);
             boxes.extend(built);
         }
@@ -524,16 +524,16 @@ fn every_figure_content_vector_passes() {
 
 #[test]
 fn checked_bounds_decode_from_positional_serde_inputs() {
-    let span = |bounds: [i16; 2]| {
-        SpriteSpan::deserialize(SeqDeserializer::<_, Error>::new(bounds.into_iter()))
+    let span = |bounds: [i16; 2]| -> Result<SpriteSpan, Error> {
+        SpriteSpan::deserialize(SeqDeserializer::new(bounds.into_iter()))
     };
     assert_eq!(
         span([-32768, 32767]).unwrap(),
         SpriteSpan::new(-32768, 32767).unwrap()
     );
     assert!(span([4, 3]).is_err());
-    let contact_box = |bounds: [i16; 4]| {
-        ContactBoxOffsets::deserialize(SeqDeserializer::<_, Error>::new(bounds.into_iter()))
+    let contact_box = |bounds: [i16; 4]| -> Result<ContactBoxOffsets, Error> {
+        ContactBoxOffsets::deserialize(SeqDeserializer::new(bounds.into_iter()))
     };
     assert_eq!(
         contact_box([3, 4, 3, 4]).unwrap(),
@@ -591,7 +591,7 @@ fn a_maximum_figure_keeps_exact_piece_counts() {
     let piece = plain_piece();
     let maximum = usize::from(u16::MAX);
     let geometry = ContactBoxOffsets::new(0, 0, 0, 0).unwrap();
-    let mut figure = SpriteFigure::new(vec![piece; maximum], vec![geometry]).unwrap();
+    let mut figure = SpriteFigure::new(vec![piece; maximum], Vec::from([geometry])).unwrap();
     let oversized = vec![piece; maximum.strict_add(1)];
     assert!(SpriteFigure::new(oversized.clone(), Vec::new()).is_none());
     assert!(figure.replace_pieces(oversized).is_err());

@@ -105,7 +105,7 @@ impl ColourEffect {
         show: StepIndex,
         colours: &[Colour],
     ) -> Result<(), ColourReplacementRefusal> {
-        let Some(Step::Show { shows, .. }) = self.0.program.0.get_mut(show.0) else {
+        let Some(Step::Show { shows, .. }) = self.0.program.step_mut(show) else {
             return Err(ColourReplacementRefusal::MissingShow);
         };
         if shows.len() != colours.len() {

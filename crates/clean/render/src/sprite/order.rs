@@ -44,7 +44,7 @@ pub struct SpriteFrameOrder(Vec<SpriteLayer>);
 impl SpriteFrameOrder {
     #[must_use]
     pub fn only(layer: SpriteLayer) -> Self {
-        Self(vec![layer])
+        Self(Vec::from([layer]))
     }
 
     #[must_use]

@@ -85,7 +85,12 @@ fn program_admission_cases_at_construction_and_load() {
             repeated_shows(65_536),
             Err(TooManySamples),
         ),
-        ("C-program-no-shows", 0, vec![Step::End], Err(NoSamples)),
+        (
+            "C-program-no-shows",
+            0,
+            Vec::from([Step::End]),
+            Err(NoSamples),
+        ),
         (
             "a clip cannot repeat with a count",
             0,
