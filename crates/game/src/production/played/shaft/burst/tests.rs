@@ -24,23 +24,24 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
         kind: BurstKind::Smoke,
         centre: RoomPoint { x: 20, y: 30 },
     };
+    let mut places = core::array::from_fn(|index| match index {
+        17 => Some(ActiveEffect {
+            burst,
+            cursor: clip::START,
+        }),
+        2 => Some(ActiveEffect {
+            burst,
+            cursor: Cursor {
+                at: At::On(StepIndex(3)),
+                ..clip::START
+            },
+        }),
+        _ => None,
+    });
     let mut saved = ShaftEffects {
+        slots: places.into(),
         art: Some(art.fingerprint),
-        ..ShaftEffects::default()
     };
-    let mut places = *saved.slots.places();
-    places[17] = Some(ActiveEffect {
-        burst,
-        cursor: clip::START,
-    });
-    places[2] = Some(ActiveEffect {
-        burst,
-        cursor: Cursor {
-            at: At::On(StepIndex(3)),
-            ..clip::START
-        },
-    });
-    saved.slots = places.into();
     let restored: ShaftEffects =
         canonical::from_bytes(&canonical::try_to_bytes(&saved).unwrap()).unwrap();
     assert_eq!(restored, saved);
