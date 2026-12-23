@@ -454,6 +454,25 @@ impl Default for NmiBatch {
     }
 }
 
+impl NmiBatch {
+    pub(crate) fn shaft_sprite_scratch(&self) -> Self {
+        Self {
+            oam: Oam {
+                low: self.oam.low,
+                high: [0; OAM_HIGH_BYTES],
+            },
+            standing_strips: self.standing_strips,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) const fn install_shaft_sprites(&mut self, drawn: &Self) {
+        self.oam = drawn.oam;
+        self.sprites = drawn.sprites;
+        self.standing_strips = drawn.standing_strips;
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum NmiRequest {
     #[default]

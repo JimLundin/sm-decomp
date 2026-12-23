@@ -132,9 +132,7 @@ impl RoomVideo {
         content: &Content,
     ) -> Result<(), Fault> {
         let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
-        let mut batch = self.video.batch.clone();
-        batch.restart_sprites();
-        batch.clear_high_oam();
+        let mut batch = self.video.batch.shaft_sprite_scratch();
         shaft_picture::encode(&mut batch, draws, content)?;
         self.pending_platform = platform.map(|look| {
             let [first, second] = art.platform;
@@ -146,7 +144,7 @@ impl RoomVideo {
                 },
             }
         });
-        self.video.batch = batch;
+        self.video.batch.install_shaft_sprites(&batch);
         self.sprite_pending = Sprites::Pending;
         Ok(())
     }
