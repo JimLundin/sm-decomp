@@ -152,7 +152,7 @@ impl HudState {
             self.boss_blanks_the_map(content.look, Boss::MotherBrain, mini_map.room.cell);
         }
         if self.mini_map_updates(mini_map) {
-            self.explore_and_draw_mini_map(content, mini_map, inputs.frame);
+            self.explore_mini_map(content, mini_map, inputs.frame);
         }
     }
 
@@ -164,7 +164,7 @@ impl HudState {
             && inputs.position.y / BLOCK_PX < blocks.y
     }
 
-    fn explore_and_draw_mini_map(
+    fn explore_mini_map(
         &mut self,
         content: HudContent<'_>,
         inputs: &MiniMapInputs,

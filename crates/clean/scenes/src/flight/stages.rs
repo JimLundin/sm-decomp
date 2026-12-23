@@ -170,17 +170,13 @@ impl State {
         self.pose.scroll.x -= PLANE_DRIFT_LEFT;
         let zoom = self.pose.zoom;
         let Some(band) = AWAY_BANDS.iter().find(|band| zoom.get() < band.below) else {
-            return self.station_comes_into_view(&scene.label, rules);
+            return self.start_station_label(&scene.label, rules);
         };
         self.pose.zoom = zoom.shifted(band.step);
         None
     }
 
-    fn station_comes_into_view(
-        &mut self,
-        label: &LabelProgram,
-        rules: Rules,
-    ) -> Option<TypedLetter> {
+    fn start_station_label(&mut self, label: &LabelProgram, rules: Rules) -> Option<TypedLetter> {
         self.pose = PLANE_AT_REST;
         self.type_label(clip::START, label, rules)
     }

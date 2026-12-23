@@ -41,7 +41,7 @@ pub fn step(rules: Rules, state: PowerOnState, frame: PowerOnFrame) -> Outcome {
             music: None,
             signal,
         },
-        |_, display| quiet_until_the_logo(display, frame.work),
+        |_, display| await_logo(display, frame.work),
     );
     let screen = report.display.light;
     match report.position {
@@ -84,7 +84,7 @@ const fn rows(rules: Rules) -> [TimelineRow<BootWork>; 6] {
     ]
 }
 
-const fn quiet_until_the_logo(display: &mut TimelineLight, work: CutEnd) -> TimelinePhaseProgress {
+const fn await_logo(display: &mut TimelineLight, work: CutEnd) -> TimelinePhaseProgress {
     match work {
         CutEnd::Unfinished => {
             display.light = ScreenLight::Blank(Level::FULL);

@@ -148,7 +148,7 @@ impl FadeRow {
         }
     }
 
-    const fn short_of_the_end(self, level: Level) -> Option<Level> {
+    const fn step_interior(self, level: Level) -> Option<Level> {
         let stepped = match self.way {
             Way::Brighten => level.get().saturating_add(self.step.get()),
             Way::Darken => level.get().saturating_sub(self.step.get()),
@@ -208,7 +208,7 @@ impl FadeRow {
         if level.get() == self.end_light().level().get() {
             return self.at_the_end(light, count);
         }
-        match self.short_of_the_end(level) {
+        match self.step_interior(level) {
             Some(brightness) => Fading {
                 light: ScreenLight::Lit(brightness),
                 count: self.pace.restart,
