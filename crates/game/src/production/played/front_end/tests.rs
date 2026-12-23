@@ -771,35 +771,41 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     panic!("Options did not report the saved Arrival");
 }
 
-fn options_with_run(
-    menu: scenes::options::OptionsState,
-) -> (State, super::Cartridge, crate::exact::save_files::Format) {
-    use ::save_files::{BatteryImage, EncodedRun};
-    use save_files::SaveFormat;
-    let format = crate::exact::save_files::Format::test_format();
-    let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
-    cartridge.state.run = Some(format.decode(&EncodedRun::zeroed()));
-    let state = in_options(menu);
-    (state, cartridge, format)
+struct OptionsRun {
+    format: crate::exact::save_files::Format,
+    cartridge: super::Cartridge,
+    state: State,
+    clock: Option<FrameClock>,
 }
 
-fn play_with_cartridge(
-    state: &mut State,
-    (cartridge, clock): (&mut super::Cartridge, &mut Option<FrameClock>),
-    format: &crate::exact::save_files::Format,
-    pressed: Set<ControllerButton>,
-) -> Result<Vec<Sound>, Fault> {
-    state.step_with_cartridge(
-        (cartridge, clock),
-        format,
-        &super::CartridgeFrame {
-            end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
-            in_flight: pressed,
-            rules: &Rules::REFERENCE,
-            content: &content(),
-            intro: flow::modes::IntroCutTiming::Ordinary,
-        },
-    )
+impl OptionsRun {
+    fn new(clock: Option<FrameClock>, menu: scenes::options::OptionsState) -> Self {
+        use ::save_files::{BatteryImage, EncodedRun};
+        use save_files::SaveFormat;
+        let format = crate::exact::save_files::Format::test_format();
+        let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
+        cartridge.state.run = Some(format.decode(&EncodedRun::zeroed()));
+        Self {
+            state: in_options(menu),
+            cartridge,
+            format,
+            clock,
+        }
+    }
+
+    fn play(&mut self, pressed: Set<ControllerButton>) -> Result<Vec<Sound>, Fault> {
+        self.state.step_with_cartridge(
+            (&mut self.cartridge, &mut self.clock),
+            &self.format,
+            &super::CartridgeFrame {
+                end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
+                in_flight: pressed,
+                rules: &Rules::REFERENCE,
+                content: &content(),
+                intro: flow::modes::IntroCutTiming::Ordinary,
+            },
+        )
+    }
 }
 
 #[test]
@@ -807,15 +813,17 @@ fn the_started_run_takes_a_setting_the_options_frame_switched() {
     use scenes::options::OptionsState;
     use scenes::options::{OptionsItem, OptionsStage};
     use types::options::Language;
-    let mut clock = Some(fixture_clock());
-    let (mut state, mut cartridge, format) = options_with_run(OptionsState {
-        stage: OptionsStage::Choosing(OptionsItem::JapaneseText),
-        screen: ScreenLight::Lit(Level::new(15).unwrap()),
-        settings: Settings::default(),
-    });
+    let mut run = OptionsRun::new(
+        Some(fixture_clock()),
+        OptionsState {
+            stage: OptionsStage::Choosing(OptionsItem::JapaneseText),
+            screen: ScreenLight::Lit(Level::new(15).unwrap()),
+            settings: Settings::default(),
+        },
+    );
     let a = set_of([ControllerButton::A]);
-    let _ = play_with_cartridge(&mut state, (&mut cartridge, &mut clock), &format, a).unwrap();
-    let settings = cartridge.started().unwrap().profile.settings;
+    let _ = run.play(a).unwrap();
+    let settings = run.cartridge.started().unwrap().profile.settings;
     assert_eq!(settings.language, Language::Japanese);
 }
 
@@ -827,26 +835,22 @@ fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
         moonwalk: SpecialSetting::On,
         ..Settings::default()
     };
-    let mut clock = Some(fixture_clock());
-    let (mut state, mut cartridge, format) = options_with_run(OptionsState {
-        stage: OptionsStage::HandedOn(WayOut::IntroBegins),
-        ..OptionsState::begin(moonwalk)
-    });
-    let _ = play_with_cartridge(
-        &mut state,
-        (&mut cartridge, &mut clock),
-        &format,
-        Set::default(),
-    )
-    .unwrap();
+    let mut run = OptionsRun::new(
+        Some(fixture_clock()),
+        OptionsState {
+            stage: OptionsStage::HandedOn(WayOut::IntroBegins),
+            ..OptionsState::begin(moonwalk)
+        },
+    );
+    let _ = run.play(Set::default()).unwrap();
     assert!(matches!(
-        &state,
+        &run.state,
         State::Screens(Screens {
             screen: Screen::Intro(_),
             ..
         })
     ));
-    assert_eq!(cartridge.started().unwrap().profile.settings, moonwalk);
+    assert_eq!(run.cartridge.started().unwrap().profile.settings, moonwalk);
 }
 
 #[test]
