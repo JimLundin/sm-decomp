@@ -16,12 +16,13 @@ pub(crate) struct Run {
 impl Run {
     pub(crate) fn frames(&self) -> Option<(u64, u64)> {
         if self.held == 0 {
-            return None;
+            None
+        } else {
+            Some((
+                self.seed.saturating_add(1),
+                self.seed.saturating_add(self.held),
+            ))
         }
-        Some((
-            self.seed.saturating_add(1),
-            self.seed.saturating_add(self.held),
-        ))
     }
 }
 
@@ -57,12 +58,12 @@ fn listed(
 }
 
 fn reach(lock: &Lock, seeds: &mut Seeds, row: &Row, wanted: u64) -> Result<u64, String> {
-    let mut cuts = row.frames.0;
+    let mut cuts = row.frames.count();
     let mut last = row;
     while cuts <= wanted
         && let Some(next) = seeds.following(lock, last)?
     {
-        cuts = cuts.saturating_add(next.frames.0);
+        cuts = cuts.saturating_add(next.frames.count());
         last = next;
     }
     Ok(cuts)

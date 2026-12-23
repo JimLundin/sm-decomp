@@ -55,9 +55,10 @@ pub(super) fn selection(command: u16) -> Result<MusicSelection, Outcome> {
 fn cursor(wram: &[u8], at: usize) -> Result<usize, Outcome> {
     let bytes = usize::from(word(wram, at)?);
     if !bytes.is_multiple_of(2) || bytes / 2 >= CAPACITY {
-        return Err(data_failure(None, "music queue cursor"));
+        Err(data_failure(None, "music queue cursor"))
+    } else {
+        Ok(bytes / 2)
     }
-    Ok(bytes / 2)
 }
 
 fn queued(wram: &[u8], slot: usize) -> Result<[u16; 2], Outcome> {
@@ -80,9 +81,10 @@ pub(crate) fn room_words(request: &MusicRequest) -> Result<[u16; 2], Outcome> {
     if request.change == MusicChange::Silence
         && request.admission == sound::MusicAdmission::KeepAtSeven
     {
-        return Ok([0x80, request.delay.get()]);
+        Ok([0x80, request.delay.get()])
+    } else {
+        words(request)
     }
-    words(request)
 }
 
 #[derive(Clone, Copy)]

@@ -74,11 +74,12 @@ pub(crate) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
     let pose_at = |field| -> Result<Option<Pose>, Outcome> {
         let id = word(wram, field)?;
         if id == u16::MAX {
-            return Ok(None);
+            Ok(None)
+        } else {
+            map::key_of(PoseId(id))
+                .map(Some)
+                .ok_or_else(|| unsupported("movement seed remembered pose"))
         }
-        map::key_of(PoseId(id))
-            .map(Some)
-            .ok_or_else(|| unsupported("movement seed remembered pose"))
     };
     let choices = Choices {
         latest: pose_at(source::SAMUS_PREV_POSE)?.unwrap_or(pose),
@@ -217,9 +218,10 @@ pub(crate) fn advance_failure(
 ) -> Outcome {
     use game::production::{ProductionFault, Unsupported};
     if fault == ProductionFault::Unsupported(Unsupported::PoseContent(initial_pose)) {
-        return data_failure(Some(cut), missing_seed);
+        data_failure(Some(cut), missing_seed)
+    } else {
+        super::production_failure(cut, fault)
     }
-    super::production_failure(cut, fault)
 }
 
 pub(crate) fn pad(value: u16) -> Buttons {

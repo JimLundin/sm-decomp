@@ -224,9 +224,10 @@ impl<'a> ObservedCut<'a> {
             return Ok(Window::ExtraTitle);
         }
         if matches!(previous, Mode::Title | Mode::FileSelect | Mode::Options) {
-            return Ok(Window::Menu(previous));
+            Ok(Window::Menu(previous))
+        } else {
+            Err(data_failure(Some(self.cut), "opening music owner"))
         }
-        Err(data_failure(Some(self.cut), "opening music owner"))
     }
 
     const fn finished(self) -> bool {
@@ -281,12 +282,13 @@ impl CartridgeWitness {
         (record, cut): (&FrameRecord, u64),
     ) -> Result<(), Outcome> {
         if cartridge.state.active != self.selected || cartridge.started() != Some(&self.started) {
-            return Err(Outcome::Difference {
+            Err(Outcome::Difference {
                 cut,
                 field: "save-files.selected-file".into(),
-            });
+            })
+        } else {
+            compare_battery(cartridge, format, record, cut)
         }
-        compare_battery(cartridge, format, record, cut)
     }
 }
 

@@ -81,9 +81,10 @@ fn figure<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome
             )
         })
     {
-        return Err(unsupported("appearance standing clip movement marks"));
+        Err(unsupported("appearance standing clip movement marks"))
+    } else {
+        Ok(imported)
     }
-    Ok(imported)
 }
 
 pub(crate) fn validate_step(prior: &[u8], current: &[u8]) -> Result<(), Outcome> {
@@ -248,9 +249,10 @@ fn running(figure: player::appearance::Figure) -> Result<(), Outcome> {
             types::Facing::Left | types::Facing::Right
         )
     {
-        return Err(unsupported("running side-facing figure"));
+        Err(unsupported("running side-facing figure"))
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 fn drawn<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome> {

@@ -209,9 +209,10 @@ fn checkpoint_matches(
     (output, publication): (&player::movement::Outcome, &player::movement::Outcome),
 ) -> Result<(), Outcome> {
     if restored != live || output != publication {
-        return Err(Outcome::CheckpointFailure { cut });
+        Err(Outcome::CheckpointFailure { cut })
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 pub(crate) fn run(

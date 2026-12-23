@@ -144,9 +144,10 @@ fn compare_checkpoint(
     (restored, live): (&super::played::State, &super::played::State),
 ) -> Result<(), Outcome> {
     if rerun != fields || restored != live {
-        return Err(Outcome::CheckpointFailure { cut });
+        Err(Outcome::CheckpointFailure { cut })
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 fn record_picture(
@@ -162,9 +163,10 @@ fn record_picture(
         _ => None,
     });
     if observed.semantic_count != 1 || observed.output_count != 2 {
-        return Err(data_failure(Some(cut), "ordinary fight picture comparison"));
+        Err(data_failure(Some(cut), "ordinary fight picture comparison"))
+    } else {
+        receipt.record(&observed, held, cut)
     }
-    receipt.record(&observed, held, cut)
 }
 
 #[test]

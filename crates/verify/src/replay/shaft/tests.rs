@@ -1,4 +1,8 @@
-use super::*;
+use super::{
+    AlternatingLook, COVER, ElevatorAtStart, FIRST_LOOK, Frames, HELD_HANDLER, HOLD, ID,
+    INSTRUCTION, PAD, PadProgram, PadWait, SAMUS_NEW_STATE_HANDLER, SECOND_LOOK, SPRITEMAP, TIMER,
+    Wrapping, X, Y, actual, expected, pad_and_cover,
+};
 
 fn write(wram: &mut [u8], at: u16, value: u16) {
     let index = usize::from(at);

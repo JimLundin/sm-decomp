@@ -331,9 +331,10 @@ fn play_ordinary(
 fn seed_controller(seed: &FrameRecord) -> Result<Controller, Outcome> {
     let controller = Controller::seeded(&seed.wram)?;
     if polled(seed) && seed.pad.0 != controller.held {
-        return Err(data_failure(None, "played pad alignment"));
+        Err(data_failure(None, "played pad alignment"))
+    } else {
+        Ok(controller)
     }
-    Ok(controller)
 }
 
 #[derive(Clone, Copy)]
@@ -889,9 +890,10 @@ impl<'a> Run<'a> {
             .map_err(|_| failure())?;
         restored.compare_cartridge(turn.current, turn.cut)?;
         if replayed != *direct || !rows::Turn::same_room(&restored, self) {
-            return Err(failure());
+            Err(failure())
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 
     fn finish_shaft(

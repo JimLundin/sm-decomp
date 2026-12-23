@@ -663,7 +663,7 @@ fn requests(out: &Output, capacity: u16) -> Result<Observation, Outcome> {
         requests.push(observed);
     }
     let dispatch = out.dispatch.as_ref().map(|dispatch| Dispatch {
-        finished_frames: dispatch.run.finished.0,
+        finished_frames: dispatch.run.finished.completed(),
         energy: dispatch.health.energy.whole.get(),
         capacity,
         subtitles: dispatch.run.subtitles,

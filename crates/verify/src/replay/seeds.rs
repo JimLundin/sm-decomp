@@ -56,7 +56,7 @@ impl<'a> Seeds<'a> {
         row: &Row,
     ) -> Result<Option<&'l Row>, String> {
         let played = row_movie(row);
-        let next = self.first_frame(row)?.saturating_add(row.frames.0);
+        let next = self.first_frame(row)?.saturating_add(row.frames.count());
         let mut following = lock
             .rows
             .iter()

@@ -40,9 +40,9 @@ fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
     let pattern =
         |tile: usize| hud.tile_address(data::assets::art::TileRef(u16::try_from(tile).unwrap()));
     let mut map = video.clone();
-    map.committed.tilemaps[2].0 = 0;
+    map.committed.tilemaps[2] = game::state::video::TilemapBase(0);
     let mut bank = video.clone();
-    bank.committed.tile_bases[1].0 = 0;
+    bank.committed.tile_bases[1] = game::state::video::TileBases(0);
     for wrong in [&map, &bank] {
         assert_eq!(
             compare_arrival_hud(wrong, &sample, cut),

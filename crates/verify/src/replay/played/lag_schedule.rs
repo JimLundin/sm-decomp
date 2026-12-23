@@ -70,15 +70,14 @@ impl Phase {
                 | Mode::LandingLoad => Err(data_failure(Some(frame), "recorded lag phase")),
             };
         }
-        let phase = match super::word(&record.wram, source::GAME_STATE)? {
-            0x1f => Self::Arrival,
-            0x0b => Self::Passage,
-            0x21 => Self::Station,
-            0x22 => Self::FlightToZebes,
-            0x06 => Self::LandingLoad,
-            _ => return Err(data_failure(Some(frame), "recorded lag phase")),
-        };
-        Ok(phase)
+        match super::word(&record.wram, source::GAME_STATE)? {
+            0x1f => Ok(Self::Arrival),
+            0x0b => Ok(Self::Passage),
+            0x21 => Ok(Self::Station),
+            0x22 => Ok(Self::FlightToZebes),
+            0x06 => Ok(Self::LandingLoad),
+            _ => Err(data_failure(Some(frame), "recorded lag phase")),
+        }
     }
 }
 
@@ -186,9 +185,10 @@ impl Schedule {
                 .iter()
                 .any(|&frame| schedule.wait(frame).is_some())
         {
-            return Err(data_failure(None, "lag schedule coverage"));
+            Err(data_failure(None, "lag schedule coverage"))
+        } else {
+            Ok(schedule)
         }
-        Ok(schedule)
     }
 
     pub fn to_toml(&self) -> Result<String, Outcome> {
@@ -217,20 +217,19 @@ impl Schedule {
     }
 
     pub(super) fn cut(&self, frame: u64, observed: Cut) -> Result<Cut, Outcome> {
-        let cut = match (observed, self.wait(frame)) {
-            (Cut::NmiReturn(nmi), None) => Cut::NmiReturn(Nmi {
+        match (observed, self.wait(frame)) {
+            (Cut::NmiReturn(nmi), None) => Ok(Cut::NmiReturn(Nmi {
                 kind: NmiKind::Requested,
                 ..nmi
-            }),
-            (Cut::NmiReturn(nmi), Some(Wait::Overrun)) => Cut::NmiReturn(Nmi {
+            })),
+            (Cut::NmiReturn(nmi), Some(Wait::Overrun)) => Ok(Cut::NmiReturn(Nmi {
                 kind: NmiKind::Overrun,
                 ..nmi
-            }),
+            })),
             (cut @ Cut::VblankWithoutNmi, Some(Wait::VblankWithoutNmi))
-            | (cut @ Cut::NmiStillRunning { .. }, Some(Wait::NmiStillRunning)) => cut,
-            _ => return Err(data_failure(Some(frame), "lag schedule NMI boundary")),
-        };
-        Ok(cut)
+            | (cut @ Cut::NmiStillRunning { .. }, Some(Wait::NmiStillRunning)) => Ok(cut),
+            _ => Err(data_failure(Some(frame), "lag schedule NMI boundary")),
+        }
     }
 
     #[must_use]

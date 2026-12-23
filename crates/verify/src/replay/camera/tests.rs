@@ -1,4 +1,4 @@
-use super::*;
+use super::{Content, Observation, Outcome, expected, initial, seed, validate_step};
 use crate::replay::compare::{CompareFault, compare};
 use crate::replay::tests::write_word;
 

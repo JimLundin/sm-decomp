@@ -63,7 +63,7 @@ pub(super) fn compare(
     window: Window,
     events: &[OpeningEvent],
 ) -> Result<(), Outcome> {
-    use OpeningEvent::{Admitted, Effects, LoadReturned, Service, Work};
+    use OpeningEvent::{Admitted, Effects, LoadReturned, Offer, Sample, Service, Work};
     let ReceivingCut {
         previous,
         current,
@@ -106,10 +106,7 @@ pub(super) fn compare(
         if !matches!(observed_events.next(), Some(Work(Mode::Title))) {
             return Err(difference(cut, "music.work"));
         }
-        while matches!(
-            observed_events.clone().next(),
-            Some(OpeningEvent::Offer { .. })
-        ) {
+        while matches!(observed_events.clone().next(), Some(Offer { .. })) {
             let _ = observed_events.next();
         }
         if observed_events.next() != Some(&Effects(effects(hold))) {
@@ -157,12 +154,11 @@ pub(super) fn compare(
     {
         return Err(difference(cut, "music.work"));
     }
-    if observed_events
-        .any(|event| !matches!(event, OpeningEvent::Sample(..) | OpeningEvent::Offer { .. }))
-    {
-        return Err(difference(cut, "music.order"));
+    if observed_events.all(|event| matches!(event, Sample(..) | Offer { .. })) {
+        Ok(())
+    } else {
+        Err(difference(cut, "music.order"))
     }
-    Ok(())
 }
 
 const fn effects(hold: u16) -> MusicEffects {

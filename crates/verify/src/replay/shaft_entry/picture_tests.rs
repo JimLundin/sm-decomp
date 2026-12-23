@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    AffineView, Aperture, BgMode, FrameRecord, HUD_LINES, Layer, Mode7, Mode7Select, Outcome,
+    PictureModes, Registers, ScreenLines, ViewSplit, affine_publication, view_fields,
+};
 use crate::replay::compare::{CompareFault, compare};
 use game::state::video::Brightness;
 use oracle_record::{

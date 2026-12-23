@@ -37,9 +37,10 @@ impl Segment {
     fn qualify_cut(&self, rows: &mut Rows<'_>, cut: u64, local: u64) -> Result<(), Outcome> {
         let (row, frame) = rows.place(cut)?;
         if row != self.row || frame != local {
-            return Err(data_failure(Some(cut), "intro segment movie coordinates"));
+            Err(data_failure(Some(cut), "intro segment movie coordinates"))
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 }
 
@@ -157,9 +158,10 @@ impl RecordCut {
             .ok_or_else(|| data_failure(Some(first.cut), "intro handoff successor"))?;
         let (row, frame) = rows.place(successor)?;
         if row != first.row || frame != first.cut {
-            return Err(data_failure(Some(first.cut), "intro handoff predecessor"));
+            Err(data_failure(Some(first.cut), "intro handoff predecessor"))
+        } else {
+            Ok((rows, handoff))
         }
-        Ok((rows, handoff))
     }
 }
 
@@ -215,7 +217,8 @@ fn require_consecutive(
     if current.wram.len() != 0x2_0000
         || previous.video_frame.checked_add(1) != Some(current.video_frame)
     {
-        return Err(data_failure(Some(cut), "intro consecutive movie records"));
+        Err(data_failure(Some(cut), "intro consecutive movie records"))
+    } else {
+        Ok(())
     }
-    Ok(())
 }

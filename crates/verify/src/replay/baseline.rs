@@ -95,9 +95,10 @@ impl Baseline {
             return Err(BaselineFault::MissingCase(case.id.clone()));
         }
         if floors.is_empty() {
-            return Err(BaselineFault::Empty);
+            Err(BaselineFault::Empty)
+        } else {
+            Ok(ValidatedBaseline { floors })
         }
-        Ok(ValidatedBaseline { floors })
     }
 
     pub fn check(

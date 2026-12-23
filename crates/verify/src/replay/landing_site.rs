@@ -41,11 +41,12 @@ pub(crate) fn placement(
 pub(crate) fn entry_door(record: &FrameRecord) -> Result<Option<types::DoorwayId>, Outcome> {
     let [pointer] = words(record, [0x078d])?;
     if pointer == 0 {
-        return Ok(None);
+        Ok(None)
+    } else {
+        import::world::doorway(import::rom::RomAddress::new(0x83, pointer))
+            .map(Some)
+            .ok_or_else(|| data_failure(Some(record.index), "departure entry door"))
     }
-    import::world::doorway(import::rom::RomAddress::new(0x83, pointer))
-        .map(Some)
-        .ok_or_else(|| data_failure(Some(record.index), "departure entry door"))
 }
 
 const SHADOW_WORDS: usize = 1024;
@@ -62,12 +63,13 @@ pub(crate) fn opening_work(record: &FrameRecord) -> Result<Bytes, Outcome> {
         || record.cpu.pc != 0x8327
         || !(1..UPLOAD_BYTES).contains(&remaining)
     {
-        return Err(data_failure(
+        Err(data_failure(
             Some(record.index),
             "interrupted Landing Site load",
-        ));
+        ))
+    } else {
+        Ok(Bytes(u32::from(UPLOAD_BYTES.saturating_sub(remaining))))
     }
-    Ok(Bytes(u32::from(UPLOAD_BYTES.saturating_sub(remaining))))
 }
 
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {

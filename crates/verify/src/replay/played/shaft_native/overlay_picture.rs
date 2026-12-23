@@ -29,9 +29,10 @@ pub(super) const SHAFT_TURN: &str = "shaft-actors.picture.shaft-turn";
 fn slot(wram: &[u8]) -> Result<Option<ceres::Slot>, Outcome> {
     let slot = ceres::shaft_overlay_slot(wram)?;
     if matches!(slot, Some(current) if current.index() != 0) {
-        return Err(data_failure(None, "shaft overlay head slot"));
+        Err(data_failure(None, "shaft overlay head slot"))
+    } else {
+        Ok(slot)
     }
-    Ok(slot)
 }
 
 #[derive(Clone, Copy)]
@@ -97,12 +98,13 @@ pub(in crate::replay::played) fn seed(
         picture: native.cursor,
     };
     if !overlay.admitted_by(program) || overlay.figure(program) != native.figure {
-        return Err(Outcome::Unsupported {
+        Err(Outcome::Unsupported {
             cut: None,
             dependency: "shaft overlay picture at seed".into(),
-        });
+        })
+    } else {
+        Ok(Some(overlay))
     }
-    Ok(Some(overlay))
 }
 
 const fn figure_value(figure: OverlayFigure) -> (FigureId, types::Pair<types::Px>) {

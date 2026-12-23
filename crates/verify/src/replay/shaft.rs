@@ -94,9 +94,10 @@ fn pad(wram: &[u8], slot: u16) -> Result<(Pad, Option<AlternatingLook>), Outcome
 pub(crate) fn pad_and_cover(wram: &[u8], program: &PadProgram) -> Result<PadAndCover, Outcome> {
     let (state, look) = read(wram, ElevatorAtStart::Unlocked)?;
     if !state.admitted_by(program) || shown(&state, program) != look {
-        return Err(unsupported("Ceres pad's imported picture"));
+        Err(unsupported("Ceres pad's imported picture"))
+    } else {
+        Ok(state)
     }
-    Ok(state)
 }
 
 fn read(

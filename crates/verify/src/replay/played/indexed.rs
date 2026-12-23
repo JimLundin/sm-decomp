@@ -55,9 +55,10 @@ fn selection(field: &str, retreat: TailCoverage) -> Option<FieldRole> {
             && !field.ends_with("-request")
             && !field.starts_with("ridley.ribs."))
     {
-        return Some(FieldRole::Semantic);
+        Some(FieldRole::Semantic)
+    } else {
+        None
     }
-    None
 }
 
 pub(crate) struct AdmittedRoom<'content, 'sources> {

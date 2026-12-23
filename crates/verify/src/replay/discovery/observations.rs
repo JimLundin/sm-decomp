@@ -186,9 +186,10 @@ fn hatchling(r: &FrameRecord, slime: Slime) -> Option<Baby> {
 fn speed(record: &FrameRecord, at: usize) -> Option<Speed> {
     let value = word(record, at).cast_signed();
     if value % 32 != 0 {
-        return None;
+        None
+    } else {
+        i8::try_from(value / 32).ok().map(Speed)
     }
-    i8::try_from(value / 32).ok().map(Speed)
 }
 
 fn particles(r: &FrameRecord) -> Option<[Vec<Particle>; 2]> {

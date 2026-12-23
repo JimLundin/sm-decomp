@@ -89,10 +89,11 @@ fn row_cache(sources: &Sources, row: &str, last: u64) -> Result<crate::cache::Ca
     let locked_row = lock
         .row(&crate::lock::RowId(row.to_owned()))
         .ok_or_else(|| data_failure(None, "indexed lock row"))?;
-    if last >= locked_row.frames.0 {
-        return Err(data_failure(Some(last), "comparison beyond locked row"));
+    if last >= locked_row.frames.count() {
+        Err(data_failure(Some(last), "comparison beyond locked row"))
+    } else {
+        crate::cache::Cache::open(&sources.cache, locked_row).map_err(cache_failure(None))
     }
-    crate::cache::Cache::open(&sources.cache, locked_row).map_err(cache_failure(None))
 }
 
 #[must_use]

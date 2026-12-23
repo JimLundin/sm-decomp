@@ -1,4 +1,4 @@
-use super::*;
+use super::{Outcome, Video, WALL_COLOURS, colours};
 use crate::replay::compared;
 use crate::replay::played::colours::visible::Sample;
 use crate::replay::played::{Stop, rows::Playback, seed_controller, tests::RoomFixture};

@@ -1,4 +1,4 @@
-use super::*;
+use super::{Frames, Pair, Picture, PuffFigure, Reading, VentFacing, Wrapping, state};
 
 #[test]
 fn matching_vent_art_preserves_the_show_number_and_full_hold() {

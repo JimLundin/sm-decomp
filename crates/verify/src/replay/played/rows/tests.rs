@@ -6,7 +6,7 @@ fn a_run_reaches_the_rows_that_continue_it_and_counts_its_cuts_on_through_them()
         "/../../scenarios/locks/lsnes.toml"
     );
     let lock = Lock::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
-    let frames = |id: &str| lock.row(&RowId(id.into())).unwrap().frames.0;
+    let frames = |id: &str| lock.row(&RowId(id.into())).unwrap().frames.count();
     let first = frames("chain-any-0003-DFD7");
     let second = frames("chain-any-0004-E021");
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
@@ -51,7 +51,7 @@ fn a_run_goes_on_into_the_row_of_another_capture_seeded_at_the_next_movie_frame(
         .row(&RowId("any-ceres-arrival".into()))
         .unwrap()
         .frames
-        .0;
+        .count();
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let mut chain = super::Chain::new(&lock, root, "any-ceres-arrival").unwrap();
     assert_eq!(chain.place(arrival).unwrap(), (1, 0));
@@ -80,7 +80,7 @@ fn recording(root: &std::path::Path, row: &crate::lock::Row, bytes: &[u8]) {
     }
     .to_string();
     let length = BAD_RECORD.len();
-    for number in 0..row.frames.0 {
+    for number in 0..row.frames.count() {
         let entry = Entry {
             frame: Frame(number),
             offset: usize::try_from(number)
@@ -112,7 +112,7 @@ fn a_broken_continuation_reports_the_run_cut_instead_of_the_local_frame() {
     let cache = std::env::temp_dir().join(format!("played-continuation-{}", std::process::id()));
     std::fs::create_dir(&cache).unwrap();
     let mut rows = Rows::open(&lock, root, &cache, &opening.id.0).unwrap();
-    let join = opening.frames.0;
+    let join = opening.frames.count();
     let local_request = 2;
     let request = join.checked_add(local_request).unwrap();
     recording(&cache, opening, &[]);
@@ -170,7 +170,7 @@ fn projection_failures_after_a_join_use_the_run_cut() {
     let sources = super::super::tests::sources();
     let lock = read_lock(&sources).unwrap();
     let opening = "chain-any-0003-DFD7";
-    let join = lock.row(&RowId(opening.into())).unwrap().frames.0;
+    let join = lock.row(&RowId(opening.into())).unwrap().frames.count();
     let mut rows = super::super::open_rows(&sources, &lock, opening).unwrap();
     assert_eq!(rows.place(join).unwrap(), ("chain-any-0004-E021".into(), 0));
     let mut record = rows.record(join).unwrap();

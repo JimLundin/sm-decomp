@@ -462,7 +462,7 @@ fn actor_fields(
         energy: energy.get(),
         demo: carry.demo,
         cooldown: shots.cooldown.0,
-        shots: shots.count.0,
+        shots: shots.count.active_shots(),
     }
     .observations()
 }

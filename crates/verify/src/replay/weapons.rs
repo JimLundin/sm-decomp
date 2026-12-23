@@ -298,7 +298,7 @@ fn decode(wram: &[u8], content: &Content) -> Result<beam::State, Outcome> {
     for (index, shot) in state.slots.values_mut().enumerate() {
         *shot = observed_slot(wram, index.saturating_mul(2), content)?;
     }
-    if state.count.0 == 0
+    if state.count.is_empty()
         && state
             .slots
             .values()

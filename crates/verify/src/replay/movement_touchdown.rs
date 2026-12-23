@@ -42,15 +42,16 @@ pub(crate) fn outputs(bus: Bus, cut: u64) -> Result<Outputs, Outcome> {
     let missing = || data_failure(Some(cut), "touchdown outputs");
     let publications = bus.touchdown.ok_or_else(missing)?;
     if publications.service.values().any(Option::is_some) {
-        return Err(Outcome::Difference {
+        Err(Outcome::Difference {
             cut,
             field: "sender.service".to_owned(),
-        });
+        })
+    } else {
+        Ok(Outputs {
+            movement: bus.movement.ok_or_else(missing)?,
+            publications,
+        })
     }
-    Ok(Outputs {
-        movement: bus.movement.ok_or_else(missing)?,
-        publications,
-    })
 }
 
 #[derive(Deserialize)]

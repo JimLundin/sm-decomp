@@ -158,7 +158,7 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
     let pattern = backdrop.tile_address(cell.tile);
     compare_shaft_background(trace, (state, &room), &sample, cut)?;
 
-    room.video.committed.tilemaps[BACK_LAYER].0 = 0;
+    room.video.committed.tilemaps[BACK_LAYER] = game::state::video::TilemapBase(0);
     room.video.committed.tile_bases[0].0 ^= 0x10;
     room.video.memory.vram.as_mut_slice()[0x5fff] ^= u16::MAX;
     room.video.memory.vram.as_mut_slice()[0x4bff] ^= u16::MAX;
@@ -206,7 +206,7 @@ fn carried_shaft_backdrop_reads_the_published_map_and_bank() -> Result<(), Outco
     assert!(room.standard_objects().is_some());
     let sample = rows.record(cut)?;
     let mut wrong_map = room.clone();
-    wrong_map.video.committed.tilemaps[BACK_LAYER].0 = 0;
+    wrong_map.video.committed.tilemaps[BACK_LAYER] = game::state::video::TilemapBase(0);
     let mut wrong_bank = room.clone();
     wrong_bank.video.committed.tile_bases[0].0 ^= 0x10;
     for wrong in [&wrong_map, &wrong_bank] {
@@ -226,7 +226,7 @@ fn carried_shaft_backdrop_reads_the_published_map_and_bank() -> Result<(), Outco
         .vram
         .as_mut_slice()
         .copy_within(backdrop.map(), 0x6800);
-    equivalent.video.committed.tilemaps[BACK_LAYER].0 = 0x69;
+    equivalent.video.committed.tilemaps[BACK_LAYER] = game::state::video::TilemapBase(0x69);
     compare_shaft_hud_backdrop(&equivalent, &sample, 228)?;
     Ok(())
 }

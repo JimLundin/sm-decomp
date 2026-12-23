@@ -1,6 +1,6 @@
 use crate::replay::played::rows::Playback;
 
-use super::*;
+use super::{Observation, Outcome, Run, Stop, frame, ridley, seed_controller};
 use crate::replay::ordinary;
 use actors::bosses::ridley::getaway::progress::GetawayState;
 

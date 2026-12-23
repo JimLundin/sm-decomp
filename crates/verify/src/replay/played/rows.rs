@@ -17,7 +17,7 @@ struct ReachedRow<'a> {
 
 impl ReachedRow<'_> {
     const fn end(self) -> u64 {
-        self.first.saturating_add(self.row.frames.0)
+        self.first.saturating_add(self.row.frames.count())
     }
 }
 

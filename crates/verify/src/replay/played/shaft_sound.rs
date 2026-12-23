@@ -180,12 +180,13 @@ pub(crate) fn run(
                     .cues()
                     .is_empty())
         {
-            return Err(data_failure(
+            Err(data_failure(
                 Some(last),
                 "shaft sender release after pending offer",
-            ));
+            ))
+        } else {
+            Ok(())
         }
-        Ok(())
     })
 }
 
@@ -218,7 +219,8 @@ fn compare_sender<'content>(
 fn pending_sender<'content>(run: &Run<'content>, cut: u64) -> Result<Run<'content>, Outcome> {
     let sender = &run.view()?.state.sender.senders[SoundGroup::Ambient];
     if sender.queue.cues().len() != 2 || sender.progress != SenderProgress::AwaitClear {
-        return Err(data_failure(Some(cut), "shaft pending sender"));
+        Err(data_failure(Some(cut), "shaft pending sender"))
+    } else {
+        run.restore_room(cut)
     }
-    run.restore_room(cut)
 }

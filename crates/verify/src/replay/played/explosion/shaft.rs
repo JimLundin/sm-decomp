@@ -15,9 +15,10 @@ use std::path::Path;
 pub(crate) fn starts(record: &FrameRecord) -> Result<Option<blackout::Entry>, Outcome> {
     let flow = explosion::word(record, 0x998)?;
     if explosion::word(record, 0x93f)? & 0x8000 == 0 {
-        return Ok(None);
+        Ok(None)
+    } else {
+        Ok(entry_at(flow, record.cut))
     }
-    Ok(entry_at(flow, record.cut))
 }
 
 fn entry_at(flow: u16, cut: Cut) -> Option<blackout::Entry> {

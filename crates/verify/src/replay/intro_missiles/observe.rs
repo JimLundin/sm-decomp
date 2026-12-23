@@ -117,7 +117,7 @@ pub(crate) fn shots(weapons: &w1::State) -> Result<[Observation; 3], Outcome> {
                     puff.position.x,
                     puff.position.y,
                     index(puff.next_frame.index())?,
-                    puff.remaining_hold.0,
+                    puff.remaining_hold.counter_word(),
                 ],
                 puff.picture.map(|picture| picture.0),
             )),
@@ -139,7 +139,11 @@ fn shot(shot: &w1::ShotState) -> Result<Shot, Outcome> {
         w1::ShotState::Free {
             trail,
             retained_fraction,
-        } => Shot::Free([trail.0, retained_fraction.x.0, retained_fraction.y.0]),
+        } => Shot::Free([
+            trail.counter_word(),
+            retained_fraction.x.0,
+            retained_fraction.y.0,
+        ]),
         w1::ShotState::Flying { body, consumed } => Shot::Flying(observe_body(body)?, *consumed),
         w1::ShotState::Impact { body } => Shot::Impact(observe_body(body)?),
     })
@@ -149,7 +153,7 @@ fn observe_body(body: &w1::ShotBody) -> Result<Body, Outcome> {
     let axes = body.heading.axes();
     Ok(Body {
         words: [
-            body.trail.0,
+            body.trail.counter_word(),
             body.position.x.fraction().0,
             body.position.y.fraction().0,
             body.position.x.integer(),
@@ -161,7 +165,7 @@ fn observe_body(body: &w1::ShotBody) -> Result<Body, Outcome> {
             u16::from(body.radius.x.0),
             u16::from(body.radius.y.0),
             body.damage.get(),
-            body.remaining_hold.0,
+            body.remaining_hold.counter_word(),
             index(body.next_frame.index())?,
         ],
         picture: body.picture.map(|picture| picture.0),

@@ -1,4 +1,4 @@
-use super::*;
+use super::{Mark, ShapeNumber, Slope, State, live_grid};
 use types::room_cell::{CellKind, RoomCell, RoomMarkFlag, TerrainGeometry};
 
 #[test]

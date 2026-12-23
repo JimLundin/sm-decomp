@@ -143,9 +143,10 @@ fn transfer_span([lo, hi, _, _, _, dest_lo, dest_hi]: [u8; 7]) -> Option<std::op
     let destination = usize::from(u16::from_le_bytes([dest_lo, dest_hi]));
     let end = destination.checked_add(usize::from(bytes / 2))?;
     if bytes == 0 || !bytes.is_multiple_of(2) || end > 0x8000 {
-        return None;
+        None
+    } else {
+        Some(destination..end)
     }
-    Some(destination..end)
 }
 
 pub(crate) fn text_cells(rom: import::rom::Lorom<'_>) -> Option<Vec<TextCell>> {

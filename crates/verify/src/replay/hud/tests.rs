@@ -1,4 +1,4 @@
-use super::*;
+use super::{MiniMapPower, Selectable, Selection, decode_state, word};
 
 #[test]
 #[ignore = "requires independently qualified corrected-origin WRAM"]

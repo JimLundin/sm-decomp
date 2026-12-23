@@ -122,7 +122,7 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
         assert_eq!(check(&changed), difference("cinematic.visibility"));
     }
     changed.committed = video.committed;
-    changed.committed.colour_math.select.0 = 0xc0;
+    changed.committed.colour_math.select = game::state::video::ColourMathSelect(0xc0);
     assert_eq!(check(&changed), difference("cinematic.visibility"));
     changed.committed = video.committed;
     changed.committed.mode.0 ^= 0x10;
@@ -138,7 +138,7 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
             Ok(())
         };
         changed.committed = video.committed;
-        changed.committed.mosaic.0 = 0x71;
+        changed.committed.mosaic = game::state::video::Mosaic(0x71);
         assert_eq!(check(&changed), wanted);
         changed.committed = video.committed;
         changed.committed.colour_math.select.0 |= 1;
@@ -153,12 +153,12 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
             .committed
             .main_window_mask
             .insert(game::state::video::Layer::Objects);
-        changed.committed.windows.select[2].0 = 2;
+        changed.committed.windows.select[2] = game::state::video::WindowSettings(2);
         changed.committed.windows.edges = [0, 0, 0, 0];
         check(&changed).unwrap();
         changed.committed = video.committed;
-        changed.committed.colour_math.select.0 = 2;
-        changed.committed.colour_math.layers.0 = 0x60;
+        changed.committed.colour_math.select = game::state::video::ColourMathSelect(2);
+        changed.committed.colour_math.layers = game::state::video::ColourMathLayers(0x60);
         check(&changed).unwrap();
     }
 }

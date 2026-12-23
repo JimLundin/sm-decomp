@@ -67,12 +67,13 @@ pub(crate) fn check_demo_origin(frame: &FrameRecord) -> Result<(), Outcome> {
         || word(frame, 0x0ccc)? != 0
         || word(frame, 0x0cce)? != 0
     {
-        return Err(data_failure(
+        Err(data_failure(
             Some(frame.index),
             "missile battle demo origin",
-        ));
+        ))
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 fn opportunity<'a>(

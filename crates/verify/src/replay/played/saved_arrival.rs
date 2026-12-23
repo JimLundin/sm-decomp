@@ -2,8 +2,7 @@ use super::{Run, ordinary, tests, witnesses};
 use game::production::played::{self, arrival::Readiness, front_end, passage};
 use game::production::saved_arrival::FirstCut;
 use game::production::{
-    Production, ProductionContent, ProductionRules, SceneContent, SceneFrame, SceneOutputs,
-    Selection, System,
+    Production, ProductionContent, ProductionRules, SceneContent, SceneFrame, SceneOutputs, System,
 };
 use game::state::video::Video;
 use game::{ModeState, State, VideoState};
@@ -350,10 +349,7 @@ fn boot(
         ..State::default()
     };
     Production::admit(
-        (
-            Box::new(world),
-            Selection::from_fn(|system| system == System::Scene),
-        ),
+        (Box::new(world), types::set_of([System::Scene])),
         ProductionContent {
             scene: Some(SceneContent::FrontEnd(Arc::new(
                 front_end::CheckpointContent {

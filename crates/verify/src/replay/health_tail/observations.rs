@@ -209,9 +209,10 @@ pub(crate) fn load(
             .map(|entry| entry.end_cut)
             .ne(window.cuts.clone())
     {
-        return Err(data_failure(None, "played Health tail observation window"));
+        Err(data_failure(None, "played Health tail observation window"))
+    } else {
+        Ok(tape.opportunity)
     }
-    Ok(tape.opportunity)
 }
 
 #[test]

@@ -46,14 +46,15 @@ impl<'a> Packet<'a> {
         if !pinned_directory(&projection.directory, &projection.sha256)
             || !fixture_component(&projection.member)
         {
-            return None;
+            None
+        } else {
+            Some(Self {
+                path,
+                sha256,
+                coordinates,
+                projection,
+            })
         }
-        Some(Self {
-            path,
-            sha256,
-            coordinates,
-            projection,
-        })
     }
 }
 
@@ -195,12 +196,13 @@ fn advance_failure(cut: u64, initial_pose: player::pose::Pose, fault: Production
             ..
         }))
     ) {
-        return Outcome::Unsupported {
+        Outcome::Unsupported {
             cut: Some(cut),
             dependency: "native movement query outside independently admitted grid".to_owned(),
-        };
+        }
+    } else {
+        movement::advance_failure(cut, initial_pose, "native search body content", fault)
     }
-    movement::advance_failure(cut, initial_pose, "native search body content", fault)
 }
 
 impl Expected {
