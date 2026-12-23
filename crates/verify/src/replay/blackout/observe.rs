@@ -8,7 +8,7 @@ use game::production::{
     Production,
     blackout::{Output, Request, RoomWork},
 };
-use game::state::video::Oam;
+use game::state::video::{BgMode, ColourMathLayers, ColourMathSelect, Layer, Oam, WindowSettings};
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use scenes::blackout::{BlackoutPhase, ShaftStage, TimerActivity, WorkPass};
 use scenes::zebes::content::SubtitleChoice;
@@ -97,7 +97,7 @@ pub(crate) fn check_entry(
     actual: &scenes::blackout::OrdinaryHudInputs,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let (stock, room) = super::seed::stock_and_room(previous)
+    let super::seed::EntryHud { stock, room } = super::seed::stock_and_room(previous)
         .map_err(|_| data_failure(Some(cut), "Blackout entry stock and room"))?;
     let differs = |field: &str| Outcome::Difference {
         cut,
@@ -215,21 +215,25 @@ enum Composition {
     Clipped,
 }
 
+const GAMEPLAY_MODE: u8 = 1;
+const MODE: u8 = 0x07;
+const OBJECT_OR_BACKDROP_MATH: u8 = 0x30;
+
 fn sprite_view(registers: &game::state::video::Registers) -> Vec<Composition> {
-    use game::state::video::Layer;
-    const GAMEPLAY_MODE: u8 = 1;
-    const MODE: u8 = 0x07;
-    const OBJECT_OR_BACKDROP_MATH: u8 = 0x30;
-    let object_window = registers.windows.select[2].0 & 0x0a != 0;
-    let colour_window = registers.windows.select[2].0 & 0xa0 != 0;
-    let clips = match registers.colour_math.select.0 >> 6 {
+    let [_, _, WindowSettings(object_and_colour)] = registers.windows.select;
+    let ColourMathSelect(select) = registers.colour_math.select;
+    let ColourMathLayers(math_layers) = registers.colour_math.layers;
+    let BgMode(mode) = registers.mode;
+    let object_window = object_and_colour & 0x0a != 0;
+    let colour_window = object_and_colour & 0xa0 != 0;
+    let clips = match select >> 6 {
         0 => false,
         2 => colour_window,
         _ => true,
     };
     let active = registers.main_screen;
     let mut view = Vec::new();
-    if registers.mode.0 & MODE == GAMEPLAY_MODE {
+    if mode & MODE == GAMEPLAY_MODE {
         view.push(Composition::Gameplay);
     }
     for (layer, part) in [
@@ -245,7 +249,7 @@ fn sprite_view(registers: &game::state::video::Registers) -> Vec<Composition> {
     if object_window && registers.main_window_mask.contains(Layer::Objects) {
         view.push(Composition::MaskedObjects);
     }
-    if registers.colour_math.layers.0 & OBJECT_OR_BACKDROP_MATH != 0 {
+    if math_layers & OBJECT_OR_BACKDROP_MATH != 0 {
         view.push(Composition::BlendedObjectsOrBackdrop);
     }
     if clips {
@@ -255,7 +259,7 @@ fn sprite_view(registers: &game::state::video::Registers) -> Vec<Composition> {
 }
 
 fn recorded_view(record: &FrameRecord) -> Result<Vec<Composition>, Outcome> {
-    use game::state::video::{BgMode, ColourMathLayers, ColourMathSelect, Layers, Registers};
+    use game::state::video::{Layers, Registers};
     let ram = &record.wram;
     let layers = |at| {
         Ok(Layers {
@@ -370,7 +374,7 @@ pub(crate) fn actual(
         ),
     ]);
     if entry == super::Entry::Suspended {
-        fields.extend(actual_picture((state, video), (&live, &colours), out)?);
+        fields.extend(actual_picture(state, video, (&live, &colours), out)?);
     }
     Ok(fields)
 }
@@ -383,6 +387,12 @@ fn published_objects<'a>(
         return (&dispatch.oam, dispatch.colours.0.map(render::Colour::bits));
     }
     (&video.memory.oam, video.memory.cgram.map(|colour| colour.0))
+}
+
+#[derive(serde::Serialize)]
+struct SpriteView {
+    pending: Option<Vec<Composition>>,
+    visible: Option<Vec<Composition>>,
 }
 
 fn view(
@@ -400,7 +410,7 @@ fn view(
     } else {
         None
     };
-    encode("blackout.sprite-view", &(pending, visible))
+    encode("blackout.sprite-view", &SpriteView { pending, visible })
 }
 
 fn beacon(cgram: &[u16]) -> Result<Observation, Outcome> {
@@ -485,10 +495,8 @@ impl ShaftPicture<'_> {
 }
 
 fn actual_picture(
-    (state, video): (
-        &game::production::blackout::State,
-        &game::state::video::Video,
-    ),
+    state: &game::production::blackout::State,
+    video: &game::state::video::Video,
     (live, cgram): (&SpritePicture, &[u16]),
     out: &Output,
 ) -> Result<Vec<Observation>, Outcome> {
@@ -598,10 +606,16 @@ struct Dispatch {
     subtitles: SubtitleChoice,
 }
 
+#[derive(serde::Serialize)]
+struct RequestReading {
+    requests: Vec<ObservedRequest>,
+    dispatch: Option<Dispatch>,
+}
+
 fn requests(out: &Output, capacity: u16) -> Result<Observation, Outcome> {
     use ObservedRequest as Observed;
 
-    let mut req = Vec::new();
+    let mut requests = Vec::new();
     for r in &out.requests {
         let observed = match r {
             Request::RoomPass(pass) => match pass.work {
@@ -629,7 +643,7 @@ fn requests(out: &Output, capacity: u16) -> Result<Observation, Outcome> {
             Request::PrepareStationExplosion(_) => Observed::PrepareStationExplosion,
             Request::DispatchExplosion(_) => Observed::DispatchExplosion,
         };
-        req.push(observed);
+        requests.push(observed);
     }
     let dispatch = out.dispatch.as_ref().map(|dispatch| Dispatch {
         finished_frames: dispatch.run.finished.0,
@@ -637,7 +651,8 @@ fn requests(out: &Output, capacity: u16) -> Result<Observation, Outcome> {
         capacity,
         subtitles: dispatch.run.subtitles,
     });
-    Observation::unframed("blackout.requests", &(req, dispatch))
+    let reading = RequestReading { requests, dispatch };
+    Observation::unframed("blackout.requests", &reading)
 }
 
 fn recorded_shape(
@@ -712,41 +727,41 @@ pub(crate) fn expected(
     ]);
     let live = SpritePicture::read(&boundary.oam, boundary.ppu.obsel)?;
     let drawing = live.drawing(0..TIMER_END, &boundary.vram)?;
-    let (req, dispatch) = if dispatched {
+    let reading = if dispatched {
         let subtitles = if word(last, 0x9e2)? == 0 {
             SubtitleChoice::EnglishOnly
         } else {
             SubtitleChoice::WithJapanese
         };
-        (
-            Vec::from([Observed::DispatchExplosion]),
-            Some(Dispatch {
+        RequestReading {
+            requests: Vec::from([Observed::DispatchExplosion]),
+            dispatch: Some(Dispatch {
                 finished_frames: word(last, 0x5b6)?,
                 energy: word(last, 0x9c2)?,
                 capacity: word(last, 0x9c4)?,
                 subtitles,
             }),
-        )
-    } else if station {
-        (explosion_requests(last, now, current.index)?, None)
-    } else if flow == 34 && previous_flow == 33 {
-        (
+        }
+    } else {
+        let requests = if station {
+            explosion_requests(last, now, current.index)?
+        } else if flow == 34 && previous_flow == 33 {
             Vec::from([
                 Observed::DisableShaftInterrupts,
                 Observed::PrepareSpriteOnly,
                 Observed::CaptureEscapeSave,
-            ]),
-            None,
-        )
-    } else if previous_flow == 8 && flow == 32 {
-        (
-            Vec::from([Observed::OrdinaryRoomPass, Observed::StandAndLock]),
-            None,
-        )
-    } else if matches!(previous_flow, 32 | 33) {
-        (Vec::from([Observed::LockedRoomPass]), None)
-    } else {
-        (Vec::new(), None)
+            ])
+        } else if previous_flow == 8 && flow == 32 {
+            Vec::from([Observed::OrdinaryRoomPass, Observed::StandAndLock])
+        } else if matches!(previous_flow, 32 | 33) {
+            Vec::from([Observed::LockedRoomPass])
+        } else {
+            Vec::new()
+        };
+        RequestReading {
+            requests,
+            dispatch: None,
+        }
     };
     let mut fields = Vec::from([
         field("scene", shape),
@@ -755,7 +770,7 @@ pub(crate) fn expected(
         field("timer-drawing", drawing),
         timer_colours(&live, &boundary.vram, &boundary.cgram)?,
         field("battery", boundary.sram.to_vec()),
-        Observation::unframed("blackout.requests", &(req, dispatch))?,
+        Observation::unframed("blackout.requests", &reading)?,
         field(
             "sprite-view",
             view(
@@ -778,6 +793,34 @@ pub(crate) fn expected(
     })
 }
 
+struct SilenceQueue {
+    cursor: usize,
+    base: usize,
+    cue: u8,
+    request: ObservedRequest,
+}
+
+const SILENCE_QUEUES: [SilenceQueue; 3] = [
+    SilenceQueue {
+        cursor: 0x646,
+        base: 0x656,
+        cue: 2,
+        request: ObservedRequest::SamusSilence,
+    },
+    SilenceQueue {
+        cursor: 0x647,
+        base: 0x666,
+        cue: 113,
+        request: ObservedRequest::BackgroundSilence,
+    },
+    SilenceQueue {
+        cursor: 0x648,
+        base: 0x676,
+        cue: 1,
+        request: ObservedRequest::ContactSilence,
+    },
+];
+
 fn explosion_requests(last: &[u8], now: &[u8], cut: u64) -> Result<Vec<ObservedRequest>, Outcome> {
     use ObservedRequest as Observed;
 
@@ -791,11 +834,13 @@ fn explosion_requests(last: &[u8], now: &[u8], cut: u64) -> Result<Vec<ObservedR
             u8::try_from(*delay).map_err(|_| data_failure(Some(cut), "station music delay"))?,
         ),
     ]);
-    for (cursor, base, cue, intent) in [
-        (0x646, 0x656_usize, 2, Observed::SamusSilence),
-        (0x647, 0x666, 113, Observed::BackgroundSilence),
-        (0x648, 0x676, 1, Observed::ContactSilence),
-    ] {
+    for SilenceQueue {
+        cursor,
+        base,
+        cue,
+        request,
+    } in SILENCE_QUEUES
+    {
         if super::byte(now, cursor)? != (super::byte(last, cursor)?.wrapping_add(1) & 15)
             || super::byte(
                 now,
@@ -804,7 +849,7 @@ fn explosion_requests(last: &[u8], now: &[u8], cut: u64) -> Result<Vec<ObservedR
         {
             return Err(data_failure(Some(cut), "station silence queue"));
         }
-        r.push(intent);
+        r.push(request);
     }
     r.push(Observed::PrepareStationExplosion);
     Ok(r)

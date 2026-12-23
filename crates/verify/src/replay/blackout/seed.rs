@@ -144,16 +144,21 @@ pub(crate) fn read(
     ))
 }
 
-pub(crate) fn stock_and_room(r: &FrameRecord) -> Result<(StatusBarStock, RoomName), Outcome> {
+pub(crate) struct EntryHud {
+    pub(crate) stock: StatusBarStock,
+    pub(crate) room: RoomName,
+}
+
+pub(crate) fn stock_and_room(r: &FrameRecord) -> Result<EntryHud, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout stock and room name");
     let room = data::room::RoomKey::from_room_pointer(word(&r.wram, 0x079b)?);
     let name = import::world::id(room)
         .and_then(data::assets::world::rooms::name)
         .ok_or_else(bad)?;
-    Ok((
-        StatusBarStock(word(&r.wram, 0x09a2)?),
-        RoomName(name.to_owned()),
-    ))
+    Ok(EntryHud {
+        stock: StatusBarStock(word(&r.wram, 0x09a2)?),
+        room: RoomName(name.to_owned()),
+    })
 }
 
 pub(crate) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
@@ -161,7 +166,7 @@ pub(crate) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
     let ram = &r.wram;
     let capture = Capture::from_record(r).ok_or_else(bad)?;
     let facing = hud::facing(ram)?;
-    let (stock, room) = stock_and_room(r)?;
+    let EntryHud { stock, room } = stock_and_room(r)?;
     Ok(OrdinaryHudInputs {
         stock,
         facing,
@@ -245,13 +250,11 @@ fn display(r: &FrameRecord) -> Result<Box<Video>, Outcome> {
     video.committed = crate::ppu::registers(&r.ppu);
     video.batch.registers = video.committed;
     video.batch.oam = oam(crate::source::OAM.read(ram).map_err(|_| bad())?).ok_or_else(bad)?;
-    for (colour, bytes) in video.batch.cgram.iter_mut().zip(
-        crate::source::PALETTE_BUFFER
-            .read(ram)
-            .map_err(|_| bad())?
-            .as_chunks::<2>()
-            .0,
-    ) {
+    let (palette, _) = crate::source::PALETTE_BUFFER
+        .read(ram)
+        .map_err(|_| bad())?
+        .as_chunks::<2>();
+    for (colour, bytes) in video.batch.cgram.iter_mut().zip(palette) {
         *colour = CgramWord(u16::from_le_bytes(*bytes));
     }
 

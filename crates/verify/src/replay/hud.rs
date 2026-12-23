@@ -39,11 +39,11 @@ fn place(x: u16, y: u16) -> Place {
 fn look(value: u16) -> Result<Look, Outcome> {
     Ok(Look {
         picture: Picture::new(value & 0x03ff).ok_or_else(|| data_failure(None, "HUD picture"))?,
-        flip: match (value & 0x4000 != 0, value & 0x8000 != 0) {
-            (false, false) => Flip::None,
-            (true, false) => Flip::Across,
-            (false, true) => Flip::Down,
-            (true, true) => Flip::Both,
+        flip: match value & 0xc000 {
+            0 => Flip::None,
+            0x4000 => Flip::Across,
+            0x8000 => Flip::Down,
+            _ => Flip::Both,
         },
     })
 }

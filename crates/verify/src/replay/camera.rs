@@ -39,11 +39,17 @@ fn unsupported(dependency: &str) -> Outcome {
     }
 }
 
-fn axis(wram: &[u8], (pixel, fraction): (u16, u16)) -> Result<types::Fixed, Outcome> {
-    Ok(fixed(Wrapping(word(wram, pixel)?), word(wram, fraction)?))
+#[derive(Clone, Copy)]
+struct AxisWords {
+    pixel: u16,
+    sub: u16,
 }
 
-fn position(wram: &[u8], x: (u16, u16), y: (u16, u16)) -> Result<types::Position, Outcome> {
+fn axis(wram: &[u8], AxisWords { pixel, sub }: AxisWords) -> Result<types::Fixed, Outcome> {
+    Ok(fixed(Wrapping(word(wram, pixel)?), word(wram, sub)?))
+}
+
+fn position(wram: &[u8], x: AxisWords, y: AxisWords) -> Result<types::Position, Outcome> {
     Ok(Pair {
         x: axis(wram, x)?,
         y: axis(wram, y)?,
@@ -175,7 +181,7 @@ pub(crate) fn input(prior: &[u8], _content: &Content) -> Result<OwnedInput, Outc
         room,
         screens: screen_kinds,
         samus: Samus {
-            position: position(prior, (0x0af6, 0x0af8), (0x0afa, 0x0afc))?,
+            position: position(prior, SAMUS_X, SAMUS_Y)?,
             facing,
             motion: Motion::Runs(outputs(prior)?),
         },
@@ -183,26 +189,40 @@ pub(crate) fn input(prior: &[u8], _content: &Content) -> Result<OwnedInput, Outc
     })
 }
 
-const VIEW_X: (u16, u16) = (source::LAYER1_X_POS.offset, source::LAYER1_X_SUBPOS.offset);
-const VIEW_Y: (u16, u16) = (source::LAYER1_Y_POS.offset, source::LAYER1_Y_SUBPOS.offset);
-const SEEN_X: (u16, u16) = (
-    source::SAMUS_PREV_X_POS.offset,
-    source::SAMUS_PREV_X_SUBPOS.offset,
-);
-const SEEN_Y: (u16, u16) = (
-    source::SAMUS_PREV_Y_POS.offset,
-    source::SAMUS_PREV_Y_SUBPOS.offset,
-);
+const VIEW_X: AxisWords = AxisWords {
+    pixel: source::LAYER1_X_POS.offset,
+    sub: source::LAYER1_X_SUBPOS.offset,
+};
+const VIEW_Y: AxisWords = AxisWords {
+    pixel: source::LAYER1_Y_POS.offset,
+    sub: source::LAYER1_Y_SUBPOS.offset,
+};
+const SEEN_X: AxisWords = AxisWords {
+    pixel: source::SAMUS_PREV_X_POS.offset,
+    sub: source::SAMUS_PREV_X_SUBPOS.offset,
+};
+const SEEN_Y: AxisWords = AxisWords {
+    pixel: source::SAMUS_PREV_Y_POS.offset,
+    sub: source::SAMUS_PREV_Y_SUBPOS.offset,
+};
+const SAMUS_X: AxisWords = AxisWords {
+    pixel: 0x0af6,
+    sub: 0x0af8,
+};
+const SAMUS_Y: AxisWords = AxisWords {
+    pixel: 0x0afa,
+    sub: 0x0afc,
+};
 
 const OBSERVATIONS: [Row<Camera, u16, u16>; 9] = [
-    Row::new("view.x.pixel", VIEW_X.0, |c| c.position().x.pixel().0),
-    Row::new("view.x.fraction", VIEW_X.1, |c| c.position().x.sub()),
-    Row::new("view.y.pixel", VIEW_Y.0, |c| c.position().y.pixel().0),
-    Row::new("view.y.fraction", VIEW_Y.1, |c| c.position().y.sub()),
-    Row::new("remembered.x.pixel", SEEN_X.0, |c| c.seen().x.pixel().0),
-    Row::new("remembered.x.fraction", SEEN_X.1, |c| c.seen().x.sub()),
-    Row::new("remembered.y.pixel", SEEN_Y.0, |c| c.seen().y.pixel().0),
-    Row::new("remembered.y.fraction", SEEN_Y.1, |c| c.seen().y.sub()),
+    Row::new("view.x.pixel", VIEW_X.pixel, |c| c.position().x.pixel().0),
+    Row::new("view.x.fraction", VIEW_X.sub, |c| c.position().x.sub()),
+    Row::new("view.y.pixel", VIEW_Y.pixel, |c| c.position().y.pixel().0),
+    Row::new("view.y.fraction", VIEW_Y.sub, |c| c.position().y.sub()),
+    Row::new("remembered.x.pixel", SEEN_X.pixel, |c| c.seen().x.pixel().0),
+    Row::new("remembered.x.fraction", SEEN_X.sub, |c| c.seen().x.sub()),
+    Row::new("remembered.y.pixel", SEEN_Y.pixel, |c| c.seen().y.pixel().0),
+    Row::new("remembered.y.fraction", SEEN_Y.sub, |c| c.seen().y.sub()),
     Row::new("vertical-fraction", VERTICAL_FRACTION, |c| {
         c.vertical_fraction().0
     }),
