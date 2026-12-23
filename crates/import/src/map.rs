@@ -11,7 +11,7 @@ const MAP_STATION_POINTERS: RomAddress = RomAddress::new(0x82, 0x9717);
 
 pub fn load(rom: Lorom<'_>) -> Result<AreaMaps, Refused> {
     let mut maps = Vec::with_capacity(MAPPED_AREAS.len());
-    for (index, area) in (0_usize..).zip(MAPPED_AREAS) {
+    for (index, area) in MAPPED_AREAS.into_iter().enumerate() {
         let record = format!("{area:?} map tilemap");
         let read = Reader::new(rom, &record);
         let entry = read.advance(MAP_TILEMAP_POINTERS, index.wrapping_mul(3))?;
