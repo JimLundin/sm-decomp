@@ -6,7 +6,7 @@ use crate::files::{Refusal, SaveFiles};
 use crate::format::SaveFormat;
 use crate::menu::MenuReport;
 use crate::state::PendingAction;
-use crate::write::{LiveRun, SaveCut, WriteStage};
+use crate::write::WriteStage;
 
 const INSPECTING_STEP: LoadStep = LoadStep::Step3;
 
@@ -127,21 +127,14 @@ impl<F: SaveFormat> SaveFiles<F> {
     }
 
     fn arrival_save(&mut self, end: SaveFrameEnd) -> Result<SaveWork, Refusal> {
-        let run = self.state.run.clone().ok_or(Refusal::NoRunStarted)?;
-        let cut = SaveCut::CeresArrival;
-        let live_map = &run.maps[cut.current_area()];
-        let (stage, work) = match end {
-            SaveFrameEnd::FirstMilestone => (WriteStage::PayloadWritten, SaveWork::PayloadWritten),
-            SaveFrameEnd::Finished => (WriteStage::ChecksWritten, SaveWork::Saved),
+        let stage = match end {
+            SaveFrameEnd::FirstMilestone => WriteStage::PayloadWritten,
+            SaveFrameEnd::Finished => WriteStage::ChecksWritten,
         };
-        self.write_file(
-            cut,
-            LiveRun {
-                snapshot: &run,
-                explored: live_map,
-            },
-            stage,
-        )?;
-        Ok(work)
+        self.write_arrival(stage)?;
+        Ok(match stage {
+            WriteStage::PayloadWritten => SaveWork::PayloadWritten,
+            WriteStage::ChecksWritten => SaveWork::Saved,
+        })
     }
 }

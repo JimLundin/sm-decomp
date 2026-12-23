@@ -1,5 +1,6 @@
-use crate::state::{Destination, PendingAction, RestartPoint, RunSnapshot, StoredArea};
+use crate::state::{Destination, EncodedRun, PendingAction, RestartPoint, RunSnapshot, StoredArea};
 use serde::{Deserialize, Serialize};
+use types::file_select::Slot;
 use types::save_files::ExploredCells;
 use types::{Area, StationId};
 
@@ -16,7 +17,7 @@ pub enum SaveCut {
 }
 
 impl SaveCut {
-    pub(crate) const fn current_area(self) -> Area {
+    const fn current_area(self) -> Area {
         match self {
             Self::CeresArrival => Area::Ceres,
             Self::CeresEscape { area, .. } => area,
@@ -51,11 +52,13 @@ pub struct LiveRun<'a> {
     pub explored: &'a ExploredCells,
 }
 
-impl LiveRun<'_> {
-    fn capture(self, cut: SaveCut) -> RunSnapshot {
-        let mut captured = self.snapshot.clone();
-        captured.maps[cut.current_area()] = self.explored.clone();
-        captured.restart = cut.restart_point();
+impl SaveCut {
+    fn capture(self, snapshot: &RunSnapshot, observed: Option<&ExploredCells>) -> RunSnapshot {
+        let mut captured = snapshot.clone();
+        if let Some(explored) = observed {
+            captured.maps[self.current_area()] = explored.clone();
+        }
+        captured.restart = self.restart_point();
         captured
     }
 }
@@ -67,9 +70,33 @@ impl<F: SaveFormat> SaveFiles<F> {
         run: LiveRun<'_>,
         reached: WriteStage,
     ) -> Result<(), Refusal> {
+        let slot = self.write_slot()?;
+        let payload = self
+            .format
+            .encode(&cut.capture(run.snapshot, Some(run.explored)));
+        self.write_encoded(slot, payload, reached)
+    }
+
+    pub(crate) fn write_arrival(&mut self, reached: WriteStage) -> Result<(), Refusal> {
+        let run = self.state.run.as_ref().ok_or(Refusal::NoRunStarted)?;
+        let slot = self.write_slot()?;
+        let payload = self
+            .format
+            .encode(&SaveCut::CeresArrival.capture(run, None));
+        self.write_encoded(slot, payload, reached)
+    }
+
+    fn write_slot(&self) -> Result<Slot, Refusal> {
         self.admit()?;
-        let slot = self.state.active.ok_or(Refusal::NoActiveSlot)?;
-        let payload = self.format.encode(&run.capture(cut));
+        self.state.active.ok_or(Refusal::NoActiveSlot)
+    }
+
+    fn write_encoded(
+        &mut self,
+        slot: Slot,
+        payload: EncodedRun,
+        reached: WriteStage,
+    ) -> Result<(), Refusal> {
         let pair = integrity_pair(&payload);
         self.state.cartridge.slots[slot].payload = payload;
         self.state.pending = PendingAction::Write { slot, pair };
