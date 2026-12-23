@@ -55,7 +55,7 @@ struct Receipt {
     inside: Vec<Xy<u16>>,
 }
 impl Receipt {
-    const fn skip_agrees(&self) -> bool {
+    const fn has_consistent_skip(&self) -> bool {
         matches!(
             (self.movement_skip_status, &self.movement_skip),
             (MovementSkip::Absent, None) | (MovementSkip::Present, Some(_))
@@ -152,7 +152,7 @@ pub(crate) fn expected(
         || receipt.source_start != coordinates.source_start_index
         || receipt.source_completion != coordinates.source_completion_index
         || receipt.video_frame != coordinates.video_frame
-        || !receipt.skip_agrees()
+        || !receipt.has_consistent_skip()
     {
         return Err(data_failure(None, "touched cells expectation coordinates"));
     }

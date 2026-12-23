@@ -17,7 +17,7 @@ fn skip_presence_and_reason_agree() {
     ] {
         let header = format!("{CUT}movement_skip_status = '{presence}'\n");
         let receipt: Receipt = toml::from_str(&format!("{header}{reason}")).unwrap();
-        assert!(receipt.skip_agrees());
+        assert!(receipt.has_consistent_skip());
         for extra in [
             "movement_skip_present = false",
             "movement_skip = false",
@@ -33,7 +33,7 @@ fn skip_presence_and_reason_agree() {
         "movement_skip_status = 'Absent'\nmovement_skip = 'FacingPlayer'",
     ] {
         let receipt: Receipt = toml::from_str(&format!("{CUT}{fields}")).unwrap();
-        assert!(!receipt.skip_agrees());
+        assert!(!receipt.has_consistent_skip());
     }
     for retired in [
         "movement_skip_present = false",
