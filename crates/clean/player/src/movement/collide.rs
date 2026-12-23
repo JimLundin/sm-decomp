@@ -69,13 +69,21 @@ const fn below_zero(p: Px) -> bool {
     p.0.cast_signed() < 0
 }
 
-fn extent(p: Px, r: Px) -> (Px, Px) {
-    (p - r, p + r - ONE)
+struct Extent {
+    first: Px,
+    last: Px,
+}
+
+fn extent(p: Px, r: Px) -> Extent {
+    Extent {
+        first: p - r,
+        last: p + r - ONE,
+    }
 }
 
 fn edge(p: Px, r: Px, h: Heading) -> Px {
-    let (lo, hi) = extent(p, r);
-    if grows(h) { hi } else { lo }
+    let Extent { first, last } = extent(p, r);
+    if grows(h) { last } else { first }
 }
 
 fn past(s: Slope, h: Heading, at: Pair<Px>) -> Option<Px> {
@@ -224,11 +232,11 @@ impl Axis {
     }
 
     fn stepped(&self, quarters: [[Quarter; 2]; 2], k: u16) -> bool {
-        let (lo, hi) = extent(self.across.pixel(), self.rc);
-        let first = lo.0 >> QUARTER_BITS;
+        let edge = extent(self.across.pixel(), self.rc);
+        let first = edge.first.0 >> QUARTER_BITS;
         let overlaps = |q: u16| {
             q.wrapping_sub(first) & QUARTERS
-                <= (hi.0 >> QUARTER_BITS).wrapping_sub(first) & QUARTERS
+                <= (edge.last.0 >> QUARTER_BITS).wrapping_sub(first) & QUARTERS
         };
         let half = usize::from((self.lead().0 >> QUARTER_BITS) & 1);
         let near = k << 1;
@@ -304,16 +312,16 @@ impl<W: World> MovementTurn<'_, W> {
     }
 
     fn span(&self, a: &Axis) -> Span {
-        let (lo, hi) = extent(a.across.pixel(), a.rc);
+        let Extent { first, last } = extent(a.across.pixel(), a.rc);
         let (way, from) = match (a.heading, self.frame.parity) {
-            (Heading::Left | Heading::Right, _) => (SpanWay::Down, lo),
-            (Heading::Up | Heading::Down, Parity::Even) => (SpanWay::Right, lo),
-            (Heading::Up | Heading::Down, Parity::Odd) => (SpanWay::Left, hi),
+            (Heading::Left | Heading::Right, _) => (SpanWay::Down, first),
+            (Heading::Up | Heading::Down, Parity::Even) => (SpanWay::Right, first),
+            (Heading::Up | Heading::Down, Parity::Odd) => (SpanWay::Left, last),
         };
         Span {
             first: GridCell::holding(Pair::from_along(a.heading, a.lead(), from)),
             way,
-            length: SpanLength::across(lo, hi),
+            length: SpanLength::across(first, last),
         }
     }
 
@@ -333,7 +341,10 @@ impl<W: World> MovementTurn<'_, W> {
     pub fn inside(&self, b: Bounds) -> Asked<Vec<InsideTouch>, W> {
         let x = b.at.x.pixel();
         let y = b.at.y.pixel();
-        let (top, bottom) = extent(y, b.r.y);
+        let Extent {
+            first: top,
+            last: bottom,
+        } = extent(y, b.r.y);
         let [top_row, centre_row, bottom_row] = [top, y, bottom].map(cell);
         let points = [
             Some((bottom, InsidePoint::Bottom)),
