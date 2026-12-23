@@ -135,23 +135,50 @@ pub fn run_row_with(
         oracle.record_streams(streams)?;
     }
     let started = Instant::now();
-    let mut run = RowRun::default();
+    let mut counts = RowRun::default();
     for [pad, next] in sources.pads.array_windows() {
         oracle.preview(*next);
         let record = oracle.step(*pad)?;
-        run.frames = run.frames.strict_add(1);
+        counts = counts.count_frame();
         observe(record).map_err(RowError::Observation)?;
-        match record.cut {
-            Cut::NmiReturn(nmi) => match nmi.kind {
-                NmiKind::Requested => run.ticks = run.ticks.strict_add(1),
-                NmiKind::Overrun => run.overrun = run.overrun.strict_add(1),
-            },
-            Cut::NmiStillRunning { .. } => run.still_running = run.still_running.strict_add(1),
-            Cut::VblankWithoutNmi => run.without_nmi = run.without_nmi.strict_add(1),
+        counts = counts.count_cut(record.cut);
+    }
+    Ok(RowRun {
+        seconds: started.elapsed().as_secs_f64(),
+        ..counts
+    })
+}
+
+impl RowRun {
+    const fn count_frame(self) -> Self {
+        Self {
+            frames: self.frames.strict_add(1),
+            ..self
         }
     }
-    run.seconds = started.elapsed().as_secs_f64();
-    Ok(run)
+
+    const fn count_cut(self, cut: Cut) -> Self {
+        match cut {
+            Cut::NmiReturn(nmi) => match nmi.kind {
+                NmiKind::Requested => Self {
+                    ticks: self.ticks.strict_add(1),
+                    ..self
+                },
+                NmiKind::Overrun => Self {
+                    overrun: self.overrun.strict_add(1),
+                    ..self
+                },
+            },
+            Cut::NmiStillRunning { .. } => Self {
+                still_running: self.still_running.strict_add(1),
+                ..self
+            },
+            Cut::VblankWithoutNmi => Self {
+                without_nmi: self.without_nmi.strict_add(1),
+                ..self
+            },
+        }
+    }
 }
 
 #[cfg(test)]
