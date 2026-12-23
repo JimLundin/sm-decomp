@@ -1,6 +1,7 @@
 use super::{data_failure, result::Outcome};
 use data::level::AxisFlip;
 use game::state::video::{DisplaySettings, OAM_SPRITES, Oam, OamEntry, ObjectSelect, Registers};
+use types::Pair;
 
 fn words(values: impl IntoIterator<Item = u16>) -> Vec<u8> {
     values.into_iter().flat_map(u16::to_le_bytes).collect()
@@ -57,6 +58,7 @@ const TILES_PER_LINE: usize = 34;
 const OBJECT_BANK: usize = 0x2000;
 const OBJECT_NAME_GAP: usize = 0x1000;
 pub(super) const CGRAM_OBJECT_FIRST: usize = 128;
+#[derive(Clone, Copy)]
 struct ObjectSize {
     width: u8,
     height: u8,
@@ -132,8 +134,7 @@ struct Sprite {
     tile: u8,
     attributes: u8,
     x: i16,
-    width: u8,
-    height: u8,
+    size: ObjectSize,
     rows: SpriteRows,
     fetched: [u8; MAX_HEIGHT],
 }
@@ -146,7 +147,7 @@ impl Sprite {
         rows: SpriteRows,
     ) -> Option<Self> {
         let x = i16::from(low_x).wrapping_sub(i16::from(high & 1).wrapping_mul(SCREEN_WIDTH));
-        let &ObjectSize { width, height } = OBJECT_SIZES
+        let &size = OBJECT_SIZES
             .get(usize::from(objects >> 5))?
             .get(usize::from(high >> 1))?;
         Some(Self {
@@ -155,8 +156,7 @@ impl Sprite {
             tile,
             attributes,
             x,
-            width,
-            height,
+            size,
             rows,
             fetched: [0; _],
         })
@@ -165,7 +165,7 @@ impl Sprite {
     const fn placement(&self) -> [u8; 6] {
         let priority = (self.attributes >> 4) & 3;
         let [lo, hi] = self.x.to_le_bytes();
-        [lo, hi, self.y, self.width, self.height, priority]
+        [lo, hi, self.y, self.size.width, self.size.height, priority]
     }
 
     fn displayed(&self) -> bool {
@@ -175,11 +175,11 @@ impl Sprite {
     fn competes(&self, rows: u8) -> bool {
         let reaches_screen = self.y < rows || self.intersects(0);
         reaches_screen
-            && (self.x == -SCREEN_WIDTH || self.x.wrapping_add(i16::from(self.width)) > 0)
+            && (self.x == -SCREEN_WIDTH || self.x.wrapping_add(i16::from(self.size.width)) > 0)
     }
 
     const fn intersects(&self, y: u8) -> bool {
-        y.wrapping_sub(self.y) < self.rows.screen(self.height)
+        y.wrapping_sub(self.y) < self.rows.screen(self.size.height)
     }
 
     fn tile_x(&self, column: u8) -> i16 {
@@ -188,7 +188,7 @@ impl Sprite {
     }
 
     fn fetch(&mut self, row: u8, available: usize) -> usize {
-        let (mask, remaining) = (0..self.width / TILE_PIXELS)
+        let (mask, remaining) = (0..self.size.width / TILE_PIXELS)
             .filter(|&column| {
                 self.x == -SCREEN_WIDTH
                     || (LEFTMOST_TILE_X..SCREEN_WIDTH).contains(&self.tile_x(column))
@@ -207,18 +207,20 @@ impl Sprite {
     }
 
     fn tiles(&self, settings: u8) -> impl Iterator<Item = SpriteTile> + '_ {
-        let width = self.width / TILE_PIXELS;
-        let height = self.height / TILE_PIXELS;
-        (0..height)
-            .flat_map(move |y| (0..width).map(move |x| (x, y)))
-            .filter_map(move |(x, y)| self.tile_at(settings, (x, y), (width, height)))
+        let grid = ObjectSize {
+            width: self.size.width / TILE_PIXELS,
+            height: self.size.height / TILE_PIXELS,
+        };
+        (0..grid.height)
+            .flat_map(move |y| (0..grid.width).map(move |x| Pair { x, y }))
+            .filter_map(move |location| self.tile_at(settings, location, grid))
     }
 
     fn tile_at(
         &self,
         settings: u8,
-        (x, y): (u8, u8),
-        (width, height): (u8, u8),
+        Pair { x, y }: Pair<u8>,
+        ObjectSize { width, height }: ObjectSize,
     ) -> Option<SpriteTile> {
         let flip_x = AxisFlip::from_mask(u16::from(self.attributes & 0x40));
         let flip_y = AxisFlip::from_mask(u16::from(self.attributes & 0x80));
@@ -255,7 +257,7 @@ impl Sprite {
             rows,
             flip_x,
             flip_y,
-            location: [x, y],
+            location: Pair { x, y },
         })
     }
 
@@ -265,7 +267,7 @@ impl Sprite {
         art: &data::assets::art::Tile,
         pixels: &mut Vec<SpriteInk>,
     ) {
-        let [column, row] = piece.location;
+        let Pair { x: column, y: row } = piece.location;
         let left = self.tile_x(column).to_le_bytes()[0];
         let top = row.wrapping_mul(TILE_PIXELS);
         for ([dx, dy], index) in piece.samples(art).filter(|(_, index)| *index != 0) {
@@ -342,7 +344,7 @@ pub(super) struct SpriteTile {
     rows: u8,
     flip_x: AxisFlip,
     flip_y: AxisFlip,
-    location: [u8; 2],
+    location: Pair<u8>,
 }
 
 impl SpriteTile {
@@ -372,7 +374,7 @@ impl SpriteTile {
         } else {
             self.columns
         };
-        let [x, y] = self.location;
+        let Pair { x, y } = self.location;
         [x, y, columns, rows]
     }
 
@@ -536,7 +538,7 @@ impl SpritePicture {
         for sprite in &self.sprites {
             bytes.extend(sprite.placement());
             bytes.extend([sprite.tile, sprite.attributes]);
-            bytes.extend(sprite.fetched.iter().take(usize::from(sprite.height)));
+            bytes.extend(sprite.fetched.iter().take(usize::from(sprite.size.height)));
         }
         bytes
     }
