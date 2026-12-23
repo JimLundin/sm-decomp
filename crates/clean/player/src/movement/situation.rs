@@ -7,7 +7,7 @@ use crate::movement::rows::{
 };
 use crate::movement::rules::Gait;
 use crate::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Part, Pose, PoseSet, Turn};
-use types::button::{self as key, AIM_DOWN, AIM_UP, DOWN, LEFT, RIGHT, SHOOT, UP};
+use types::button::{AIM_DOWN, AIM_UP, DOWN, JUMP, LEFT, RIGHT, SHOOT, UP};
 use types::{Buttons, Facing, Item, Side};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -396,7 +396,7 @@ static STANDING: Situation = Situation {
         },
         Row {
             id: RowId::JumpPressed,
-            needs: &[Test::Pressed(key::JUMP)],
+            needs: &[Test::Pressed(JUMP)],
             next: Next {
                 aim: TAKE_OFF_AIM,
                 ..TO_TAKING_OFF
@@ -528,7 +528,7 @@ static RUNNING: Situation = Situation {
         },
         Row {
             id: RowId::JumpPressed,
-            needs: &[Test::Pressed(key::JUMP)],
+            needs: &[Test::Pressed(JUMP)],
             next: TO_SPINNING,
             effects: &[Effect::Rise],
             ..NO_CHANGE
@@ -623,7 +623,7 @@ static TAKING_OFF: Situation = Situation {
     rows: &[
         Row {
             id: RowId::JumpAndForwardHeld,
-            needs: &[Test::Held(key::JUMP), Test::Held(FORWARD)],
+            needs: &[Test::Held(JUMP), Test::Held(FORWARD)],
             next: Next {
                 legs: Some(Legs::Striding),
                 ..TO_JUMPING
@@ -632,7 +632,7 @@ static TAKING_OFF: Situation = Situation {
         },
         Row {
             id: RowId::JumpWithUpDownOrAnAimButtonHeld,
-            needs: &[Test::Held(key::JUMP), Test::Held(UDA)],
+            needs: &[Test::Held(JUMP), Test::Held(UDA)],
             next: Next {
                 aim: UP_DOWN_AIM,
                 ..TO_JUMPING
@@ -642,7 +642,7 @@ static TAKING_OFF: Situation = Situation {
         },
         Row {
             id: RowId::JumpAndBackHeld,
-            needs: &[Test::Held(key::JUMP), Test::Held(BACK)],
+            needs: &[Test::Held(JUMP), Test::Held(BACK)],
             next: TO_JUMP_TURN,
             effects: &[Effect::TurnRound],
             beats: &[
@@ -688,7 +688,7 @@ static STRAIGHT_JUMP: Situation = Situation {
                 Test::Aimed(&[Aim::Down]),
                 Test::Faces(Side::Right),
                 Test::Held(FORWARD),
-                Test::Held(key::JUMP),
+                Test::Held(JUMP),
                 Test::Held(SHOOT),
             ],
             next: Next {
@@ -729,7 +729,7 @@ static STRAIGHT_JUMP: Situation = Situation {
         },
         Row {
             id: RowId::GunStowedJumpHeld,
-            needs: &[Test::Gun(Gun::Stowed), Test::Held(key::JUMP)],
+            needs: &[Test::Gun(Gun::Stowed), Test::Held(JUMP)],
             next: TO_JUMPING,
             ..NO_CHANGE
         },
@@ -761,7 +761,7 @@ static STRAIGHT_JUMP: Situation = Situation {
             ],
             beats_unless: Some(Beat {
                 row: RowId::ForwardWithUpDownOrAnAimButtonHeld,
-                unless: &[&[Test::Not(&Test::Held(AIM))], &[Test::Held(key::JUMP)]],
+                unless: &[&[Test::Not(&Test::Held(AIM))], &[Test::Held(JUMP)]],
             }),
             ..NO_CHANGE
         },
@@ -769,7 +769,7 @@ static STRAIGHT_JUMP: Situation = Situation {
             id: RowId::AimingDownJumpHeldAlone,
             needs: &[
                 Test::Aimed(&[Aim::Down]),
-                Test::Held(key::JUMP),
+                Test::Held(JUMP),
                 Test::Not(&Test::Held(NAMED)),
             ],
             beats: &[RowId::GunStowedJumpHeld],
@@ -826,7 +826,7 @@ static SPINNING: Situation = Situation {
         },
         Row {
             id: RowId::ForwardAndJumpHeld,
-            needs: &[Test::Held(FORWARD), Test::Held(key::JUMP)],
+            needs: &[Test::Held(FORWARD), Test::Held(JUMP)],
             ..NO_CHANGE
         },
         Row {
@@ -971,7 +971,7 @@ static CROUCHED: Situation = Situation {
         },
         Row {
             id: RowId::JumpPressed,
-            needs: &[Test::Pressed(key::JUMP)],
+            needs: &[Test::Pressed(JUMP)],
             next: TO_TAKING_OFF,
             effects: &[Effect::Rise, Effect::LiftIfUnaimed],
             ..NO_CHANGE
@@ -1041,7 +1041,7 @@ const UP_PRESSED_UNMORPHS: Row = Row {
 };
 const JUMP_PRESSED_UNMORPHS: Row = Row {
     id: RowId::JumpPressedWithoutTheSpringBall,
-    needs: &[Test::Pressed(key::JUMP), Test::Body(&[Body::Ball])],
+    needs: &[Test::Pressed(JUMP), Test::Body(&[Body::Ball])],
     next: TO_UNMORPHING,
     ..NO_CHANGE
 };
@@ -1049,7 +1049,7 @@ const JUMP_PRESSED_UNMORPHS: Row = Row {
 const BALL_ON_GROUND: &[Row] = &[
     Row {
         id: RowId::JumpPressedWithTheSpringBall,
-        needs: &[Test::Pressed(key::JUMP), Test::Body(&[Body::SpringBall])],
+        needs: &[Test::Pressed(JUMP), Test::Body(&[Body::SpringBall])],
         next: Next {
             body: None,
             ..TO_JUMPING
@@ -1231,7 +1231,7 @@ static TURNING: Situation = Situation {
             needs: &[
                 Test::Aimed(&[Aim::Up, Aim::DownForward]),
                 Test::Held(FORWARD),
-                Test::Pressed(key::JUMP),
+                Test::Pressed(JUMP),
             ],
             next: TO_SPINNING,
             effects: &[Effect::Rise],
@@ -1239,7 +1239,7 @@ static TURNING: Situation = Situation {
         },
         Row {
             id: RowId::JumpPressed,
-            needs: &[Test::Pressed(key::JUMP)],
+            needs: &[Test::Pressed(JUMP)],
             next: TO_TAKING_OFF,
             effects: &[Effect::Rise],
             ..NO_CHANGE
@@ -1249,7 +1249,7 @@ static TURNING: Situation = Situation {
             needs: &[
                 Test::Aimed(&[Aim::Forward]),
                 Test::Held(FORWARD),
-                Test::Held(key::JUMP),
+                Test::Held(JUMP),
             ],
             next: TO_SPINNING,
             effects: &[Effect::Rise],
@@ -1336,7 +1336,7 @@ static MOONWALKING: Situation = Situation {
         },
         Row {
             id: RowId::JumpPressed,
-            needs: &[Test::Pressed(key::JUMP)],
+            needs: &[Test::Pressed(JUMP)],
             next: Next {
                 action: Some(Action::Turning(Turn::MoonwalkJump)),
                 ..TO_MOONWALK_TURN
@@ -1435,7 +1435,7 @@ static WALL_JUMPING: Situation = Situation {
         },
         Row {
             id: RowId::JumpHeld,
-            needs: &[Test::Held(key::JUMP)],
+            needs: &[Test::Held(JUMP)],
             ..NO_CHANGE
         },
         Row {
@@ -1467,7 +1467,7 @@ static AGAINST_WALL: Situation = Situation {
         },
         Row {
             id: RowId::JumpPressed,
-            needs: &[Test::Pressed(key::JUMP)],
+            needs: &[Test::Pressed(JUMP)],
             next: TO_TAKING_OFF,
             effects: &[Effect::Rise],
             beats: &[RowId::DownPressed],
@@ -1544,7 +1544,7 @@ const TO_LEAPING: Next = Next {
     ..TO_STILL
 };
 
-const BACK_JUMP_HELD: &[Test] = &[Test::Held(BACK), Test::Held(key::JUMP)];
+const BACK_JUMP_HELD: &[Test] = &[Test::Held(BACK), Test::Held(JUMP)];
 
 static RECOILING: Situation = Situation {
     doing: Doing::Recoiling,
@@ -1579,7 +1579,7 @@ static LEAPING: Situation = Situation {
         },
         Row {
             id: RowId::ForwardAndJumpHeld,
-            needs: &[Test::Held(FORWARD), Test::Held(key::JUMP)],
+            needs: &[Test::Held(FORWARD), Test::Held(JUMP)],
             next: Next {
                 legs: Some(Legs::Striding),
                 ..TO_JUMPING
@@ -1589,7 +1589,7 @@ static LEAPING: Situation = Situation {
         },
         Row {
             id: RowId::JumpHeld,
-            needs: &[Test::Held(key::JUMP)],
+            needs: &[Test::Held(JUMP)],
             next: TO_JUMPING,
             effects: &[Effect::AlongHerFacing],
             ..NO_CHANGE
