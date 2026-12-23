@@ -132,11 +132,7 @@ impl VentProgram {
 
     #[must_use]
     pub fn puff_cursor(&self, row: usize, hold: Frames) -> Option<Cursor> {
-        let cursor = Cursor {
-            at: At::On(StepIndex(row.checked_sub(1)?)),
-            hold,
-            counter: None,
-        };
+        let cursor = Self::cursor_on(StepIndex(row.checked_sub(1)?), hold);
         if matches!(self.picture(cursor), Some(VentPicture::Puff { .. })) {
             Some(cursor)
         } else {
@@ -146,15 +142,19 @@ impl VentProgram {
 
     #[must_use]
     pub fn rest_cursor(&self, hold: Frames) -> Option<Cursor> {
-        let cursor = Cursor {
-            at: At::On(StepIndex(PUFF_FIGURES)),
-            hold,
-            counter: None,
-        };
+        let cursor = Self::cursor_on(StepIndex(PUFF_FIGURES), hold);
         if matches!(self.picture(cursor), Some(VentPicture::Rest { .. })) {
             Some(cursor)
         } else {
             None
+        }
+    }
+
+    const fn cursor_on(at: StepIndex, hold: Frames) -> Cursor {
+        Cursor {
+            at: At::On(at),
+            hold,
+            counter: None,
         }
     }
 

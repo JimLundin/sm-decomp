@@ -73,16 +73,12 @@ impl VentPhase {
     fn after_turn(self, program: &VentProgram, rules: &Rules) -> Option<Self> {
         match self {
             Self::Placed(wait) => Some(Self::AwaitingFirstPuff(wait)),
-            Self::AwaitingFirstPuff(wait) => Self::after_first_wait(wait, program, rules),
+            Self::AwaitingFirstPuff(wait) => wait
+                .less_one()
+                .map(Self::AwaitingFirstPuff)
+                .or_else(|| program.start(rules.steam_rest).map(Self::Playing)),
             Self::Playing(cursor) => program.run(cursor, rules.steam_rest).map(Self::Playing),
         }
-    }
-
-    fn after_first_wait(wait: FirstPuffWait, program: &VentProgram, rules: &Rules) -> Option<Self> {
-        if let Some(remaining) = wait.less_one() {
-            return Some(Self::AwaitingFirstPuff(remaining));
-        }
-        program.start(rules.steam_rest).map(Self::Playing)
     }
 }
 
@@ -180,11 +176,12 @@ impl Vent {
         {
             return None;
         }
-        let right = !is_pixel_below(her.position.x, self.position.x);
-        Some(Hit {
-            side: if right { Side::Right } else { Side::Left },
-            push: PUSH,
-        })
+        let side = if is_pixel_below(her.position.x, self.position.x) {
+            Side::Left
+        } else {
+            Side::Right
+        };
+        Some(Hit { side, push: PUSH })
     }
 
     pub fn run(
@@ -194,7 +191,7 @@ impl Vent {
         (content, rules): (&VentContent, &Rules),
     ) -> Option<Hit> {
         if self.in_view(camera) {
-            self.run_in_view(her, (content, rules))
+            self.run_in_view(her, content, rules)
         } else {
             None
         }
@@ -203,7 +200,8 @@ impl Vent {
     fn run_in_view(
         &mut self,
         her: Option<&Her>,
-        (content, rules): (&VentContent, &Rules),
+        content: &VentContent,
+        rules: &Rules,
     ) -> Option<Hit> {
         let hit = her.and_then(|target| self.hit(target, content));
         let program = content.programs.for_facing(self.facing);
@@ -293,9 +291,10 @@ impl MountedVent {
             i16::from_le_bytes([lo, hi])
         };
         let mount = RoomPoint::from(self.vent.position);
+        let VentDrawOffset(Pair { x, y }) = self.offset;
         let offset = Displacement {
-            dx: narrow(self.offset.0.x),
-            dy: narrow(self.offset.0.y),
+            dx: narrow(x),
+            dy: narrow(y),
         };
         let origin = view.mounted_origin(mount, offset, &mut self.clock)?;
         Some(style().request(
@@ -319,7 +318,7 @@ impl MountedVent {
         self.clock.advance(Participation::Ran);
         self.offset = projected_vent_offset(self.vent.position, view);
         MountedVentParticipation::Ran {
-            touch: self.vent.run_in_view(her, (content, rules)),
+            touch: self.vent.run_in_view(her, content, rules),
         }
     }
 }
