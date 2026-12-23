@@ -213,7 +213,7 @@ fn parse_hits(path: &Path, text: &str) -> Result<Hits, CacheError> {
         .ok_or_else(|| malformed(1))?
         .split(',')
         .map(|pc| u32::from_str_radix(pc, 16).map_err(|_| malformed(1)))
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<u32>, CacheError>>()?;
     let mut hits: BTreeMap<u64, Vec<Hit>> = BTreeMap::new();
     for (number, line) in lines.filter(|(_, line)| !line.starts_with('#')) {
         let bad = || malformed(number.saturating_add(1));

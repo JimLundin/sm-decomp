@@ -55,7 +55,7 @@ impl core::str::FromStr for Sha256 {
         let digits: Vec<u8> = text
             .bytes()
             .map(hex_digit)
-            .collect::<Option<_>>()
+            .collect::<Option<Vec<u8>>>()
             .ok_or(ErrorKind::BadSha256)?;
         let (chunks, []) = digits.as_chunks::<2>() else {
             return Err(ErrorKind::BadSha256);
@@ -278,7 +278,7 @@ fn header(
                 })
             })
         })
-        .collect::<Result<_, _>>()?;
+        .collect::<Result<Vec<Bundle>, LockError>>()?;
     Ok(Header {
         oracle: identity,
         bundles: assets,

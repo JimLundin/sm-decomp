@@ -99,7 +99,7 @@ fn lua_capture_and_stream_choices_match_the_rust_reader() {
 
 fn check_lua_capture(capture: Capture, streams: Option<Streams>) {
     let sandbox = Sandbox::new();
-    let requests: Vec<_> = streams
+    let requests: Vec<String> = streams
         .map(|choice| stream_request(choice).to_owned())
         .into_iter()
         .chain([step_request(capture, Pad(0x8000), None), "Q".into()])

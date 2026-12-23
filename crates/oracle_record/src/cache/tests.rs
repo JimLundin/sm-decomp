@@ -396,7 +396,7 @@ fn a_missing_header_value_names_its_own_line() -> Result<(), String> {
     let path = Path::new("lean.txt");
     let text = index("2");
     for (count, expected) in [(0, 1), (1, 2), (4, 5), (7, 8)] {
-        let partial = text.lines().take(count).collect::<Vec<_>>().join("\n");
+        let partial = text.lines().take(count).collect::<Vec<&str>>().join("\n");
         let parsed = parse_index(path, &partial);
         let Err(CacheError::Malformed { line, .. }) = parsed else {
             return Err(format!(

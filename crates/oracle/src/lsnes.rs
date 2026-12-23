@@ -286,7 +286,7 @@ fn nmi_rti(rom: &[u8]) -> Option<u32> {
     let vector = u32::from(byte(0xFFEA)?) | (u32::from(byte(0xFFEB)?) << 8);
     let entry: Vec<u8> = (0..6)
         .map(|at| byte(vector.checked_add(at)?))
-        .collect::<Option<_>>()?;
+        .collect::<Option<Vec<u8>>>()?;
     let [0xC2, 0x30, 0x5C, low, high, bank] = entry[..] else {
         return None;
     };
@@ -388,7 +388,7 @@ impl NativeSeed {
             text.lines()
                 .filter(|line| !line.is_empty())
                 .map(str::parse)
-                .collect::<Result<_, _>>()
+                .collect::<Result<Vec<WramWord>, String>>()
                 .map_err(|error| format!("{}: {error}", words_path.display()))?
         } else {
             Vec::new()

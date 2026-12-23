@@ -112,7 +112,7 @@ fn run(args: &[String]) -> Result<String, String> {
         let _ = record.map_err(invalid)?;
     }
     if report == WatchReport::Addresses {
-        let addresses: Vec<_> = captured.iter().map(|pc| format!("{pc:06x}")).collect();
+        let addresses: Vec<String> = captured.iter().map(|pc| format!("{pc:06x}")).collect();
         return Ok(format!("{}\n", addresses.join(",")));
     }
     Ok(format!("{}\n", row.frames.0))

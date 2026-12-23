@@ -39,7 +39,7 @@ pub(super) fn lag_difference(
     };
     let changed_word =
         |&(name, actual, expected)| if actual == expected { None } else { Some(name) };
-    let differences: Vec<_> = checks
+    let differences: Vec<&str> = checks
         .iter()
         .filter_map(changed_word)
         .chain(lag)

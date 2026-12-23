@@ -69,7 +69,7 @@ pub fn check(spec: &str, cited: &[impl AsRef<str>]) -> Result<(), String> {
     let unknown = cited_names
         .difference(&ids)
         .map(|name| format!("{name}: a vector cites it, but the spec has no such entry"));
-    joined(&uncited.chain(unknown).collect::<Vec<_>>())
+    joined(&uncited.chain(unknown).collect::<Vec<String>>())
 }
 
 pub fn cited(vectors: &str) -> Result<Vec<String>, String> {
