@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    OAM_SPRITES, Outcome, SHAFT_HUD_LINES, SpritePicture, TiledLayer, Video, compare_arrival_hud,
+    compare_shaft_backdrop, lit, picture_origin, read_tile, texel_address,
+};
 use crate::replay::played::ReplayStop;
 use crate::replay::played::{rows::Playback, rows::Turn, seed_controller, tests::RoomFixture};
 use crate::replay::sprites::TILE_WORDS;
