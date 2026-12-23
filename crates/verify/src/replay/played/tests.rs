@@ -861,7 +861,7 @@ fn check_selector_children(listed: &super::declarations::Listed) -> Result<(), S
 #[ignore = "pinned record cache and player ROM"]
 fn reviewed_runs_hold() -> Result<(), String> {
     use super::declarations::{Listed, Listing, PATH};
-    use rayon::prelude::*;
+    use rayon::prelude::{IntoParallelIterator, ParallelIterator};
 
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let listed = Listed::read(root)?;
