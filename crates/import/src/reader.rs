@@ -129,10 +129,11 @@ impl<'a> Reader<'a> {
     }
 
     pub fn operand(self, at: Place, opcode: u8) -> Result<u16, Refused> {
-        if self.bytes(at, 1)? != [opcode] {
-            return Err(self.refused(Why::Unknown));
+        if self.bytes(at, 1)? == [opcode] {
+            self.word(self.advance(at, 1)?)
+        } else {
+            Err(self.refused(Why::Unknown))
         }
-        self.word(self.advance(at, 1)?)
     }
 
     pub fn colours<const N: usize>(self, at: Place) -> Result<[Colour; N], Refused> {
