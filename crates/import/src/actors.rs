@@ -200,15 +200,15 @@ pub fn room_population(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<PopulationE
             },
         });
     }
-    if entries
+
+    match entries
         .iter()
         .filter(|e| e.family == ActorFamily::Ridley)
         .nth(1)
-        .is_some()
     {
-        return Err(Refused::new("Ceres Ridley placements", Why::Layout));
+        Some(_) => Err(Refused::new("Ceres Ridley placements", Why::Layout)),
+        None => Ok(entries),
     }
-    Ok(entries)
 }
 
 fn species_id(key: SpeciesKey) -> Option<SpeciesId> {
