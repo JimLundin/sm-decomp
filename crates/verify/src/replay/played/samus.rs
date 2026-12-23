@@ -71,13 +71,13 @@ pub(crate) fn expected(
     let mut fields = parts(&seeded)?;
     fields.push(last_draw_observation(last_draw(wram)?)?);
     fields.extend(movement::expected(wram, &movement::POSITION)?);
-    let (state, playing) = appearance::animation_owner(wram, content)?;
-    fields.extend(appearance::initial(state, content)?);
+    let drawn = appearance::animation_owner(wram, content)?;
+    fields.extend(appearance::initial(drawn.animation, content)?);
     fields.push(appearance::hurt_observation(appearance::hurt_count(wram)?));
     fields.push(appearance::drawn_energy_observation(
         appearance::drawn_energy(wram)?,
     ));
-    fields.push(ordinary::playing_observation(playing)?);
+    fields.push(ordinary::playing_observation(drawn.figure)?);
     Ok(fields)
 }
 

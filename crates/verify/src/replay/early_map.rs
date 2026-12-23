@@ -117,12 +117,12 @@ impl Expectations {
                 "early Map independent carry alignment",
             ));
         }
-        let (state, playing) = appearance::running_animation(&record.wram, &content.appearance)?;
+        let drawn = appearance::running_animation(&record.wram, &content.appearance)?;
         let camera = camera::seed(&record.wram)?;
         let carry = carry(CompletedOwners {
             movement: &movement,
-            appearance: state,
-            playing,
+            appearance: drawn.animation,
+            playing: drawn.figure,
             camera,
         })?;
         Ok(Self { captured, carry })

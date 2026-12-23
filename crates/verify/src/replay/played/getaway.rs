@@ -129,7 +129,7 @@ fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, O
         field(wram, "Samus sampled half-width", 0x0afe)?,
         field(wram, "Samus sampled half-height", 0x0b00)?,
     ));
-    let (animation, _) = appearance::animation_owner(wram, content)?;
+    let animation = appearance::animation_owner(wram, content)?.animation;
     semantics.extend(appearance_fields(appearance::initial(animation, content)?));
     let mut fields = semantics.clone();
     fields.extend(movement::expected(wram, &movement::TRAVELS)?);

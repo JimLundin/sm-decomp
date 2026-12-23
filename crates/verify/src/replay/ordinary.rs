@@ -225,9 +225,9 @@ pub(crate) fn expected(
         &movement::seed(bytes)?,
     )?]);
     fields.extend(movement::expected(bytes, &movement::POSITION)?);
-    let (state, playing) = appearance::running_animation(bytes, content)?;
-    fields.extend(appearance::initial(state, content)?);
-    fields.push(playing_observation(playing)?);
+    let drawn = appearance::running_animation(bytes, content)?;
+    fields.extend(appearance::initial(drawn.animation, content)?);
+    fields.push(playing_observation(drawn.figure)?);
     fields.extend(camera::expected(bytes)?);
     fields.extend(movement::expected(bytes, &movement::TRAVELS)?);
     Ok(fields)

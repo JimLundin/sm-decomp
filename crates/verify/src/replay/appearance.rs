@@ -169,7 +169,12 @@ fn kept_action(wram: &[u8], content: &Content, current: Action) -> Result<Action
     }
 }
 
-fn remembered(wram: &[u8]) -> Result<(CannonDelay, ColourSequences), Outcome> {
+struct RememberedAppearance {
+    cannon: CannonDelay,
+    colours: ColourSequences,
+}
+
+fn remembered(wram: &[u8]) -> Result<RememberedAppearance, Outcome> {
     let cannon = 2u16
         .checked_sub(word(wram, 0x0aaa)?)
         .and_then(|left| u8::try_from(left).ok())
@@ -182,18 +187,18 @@ fn remembered(wram: &[u8]) -> Result<(CannonDelay, ColourSequences), Outcome> {
     }
     let glow_picture =
         u8::try_from(glow / 2).map_err(|_| data_failure(None, "observed charge-glow picture"))?;
-    Ok((
+    Ok(RememberedAppearance {
         cannon,
-        ColourSequences {
+        colours: ColourSequences {
             visor_delay: VisorDelay::new(visor_delay),
             visor_step: VisorStep::new(visor_entry / 2),
             charge_glow_position: ChargeGlowPosition::new(glow_picture),
         },
-    ))
+    })
 }
 
 fn whole(wram: &[u8], content: &Content, imported: &Imported) -> Result<Appearance, Outcome> {
-    let (cannon, colours) = remembered(wram)?;
+    let RememberedAppearance { cannon, colours } = remembered(wram)?;
     Ok(Appearance {
         animation: animation(wram, imported)?,
         kept_action: kept_action(wram, content, imported.figure.pose.action)?,
@@ -233,13 +238,18 @@ pub(crate) fn seed(wram: &[u8], content: &Content) -> Result<Appearance, Outcome
     whole(wram, content, figure(wram, content)?)
 }
 
-pub(crate) fn running_animation(
-    wram: &[u8],
-    content: &Content,
-) -> Result<(Animation, player::appearance::Figure), Outcome> {
+pub(crate) struct DrawnAnimation {
+    pub(crate) animation: Animation,
+    pub(crate) figure: player::appearance::Figure,
+}
+
+pub(crate) fn running_animation(wram: &[u8], content: &Content) -> Result<DrawnAnimation, Outcome> {
     let imported = drawn(wram, content)?;
     running(imported.figure)?;
-    Ok((animation(wram, imported)?, imported.figure))
+    Ok(DrawnAnimation {
+        animation: animation(wram, imported)?,
+        figure: imported.figure,
+    })
 }
 
 fn running(figure: player::appearance::Figure) -> Result<(), Outcome> {
@@ -271,12 +281,12 @@ pub(crate) fn owner(
     Ok((whole(wram, content, imported)?, imported.figure))
 }
 
-pub(crate) fn animation_owner(
-    wram: &[u8],
-    content: &Content,
-) -> Result<(Animation, player::appearance::Figure), Outcome> {
+pub(crate) fn animation_owner(wram: &[u8], content: &Content) -> Result<DrawnAnimation, Outcome> {
     let imported = drawn(wram, content)?;
-    Ok((animation(wram, imported)?, imported.figure))
+    Ok(DrawnAnimation {
+        animation: animation(wram, imported)?,
+        figure: imported.figure,
+    })
 }
 
 pub(crate) fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, Outcome> {
