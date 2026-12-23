@@ -9,7 +9,12 @@ use render::level_lines::{
     BackPreparation, FrontDeparture, FrontLine, FrontPicture, LineAxis, PassagePicture, PictureCut,
 };
 use rooms::doors::{EscapeContext, Exports, PassagePublication};
-use types::{Cell, Pair, Parts, Position};
+use types::{Cell, Pair, Parts};
+
+struct RoomPicture {
+    cut: PictureCut,
+    back_publication: PassagePublication,
+}
 
 impl super::State {
     pub(super) fn escape_picture_context(&self) -> EscapeContext {
@@ -51,7 +56,35 @@ impl super::State {
     ) {
         let Exports { scene, report, .. } = exports;
         let prior_front_scroll = room_video.video.batch.registers.scroll[0].pixels();
-        let cut = PictureCut {
+        let cut = self.passage_cut(report, prior_front_scroll, lines);
+        let latch = if report.back.is_some() {
+            timing.shaft_slide_latch
+        } else {
+            timing.publishes
+        };
+        let picture = RoomPicture {
+            cut,
+            back_publication: latch,
+        };
+        self.prepare_room_picture(room_video, content, &picture);
+        if report.layer_2.is_some() {
+            commit_exposures(&mut room_video.video);
+        }
+        Self::prepare_front_scroll(
+            room_video,
+            ViewPosition(scene.camera),
+            effects::quake::NO_OFFSET,
+            front_scroll,
+        );
+    }
+
+    fn passage_cut(
+        &self,
+        report: &rooms::doors::Report,
+        prior_front_scroll: Pair<types::Px>,
+        lines: Option<render::level_lines::LevelLines>,
+    ) -> PictureCut {
+        PictureCut {
             form: self.front_picture(),
             passage: report.picture,
             departure: report.aligned_start.map(|aligned_start| FrontDeparture {
@@ -61,22 +94,7 @@ impl super::State {
             lines,
             shaft_departure: report.shaft_departure,
             back: report.back,
-        };
-        let latch = if report.back.is_some() {
-            timing.shaft_slide_latch
-        } else {
-            timing.publishes
-        };
-        self.prepare_room_picture(room_video, content, (&cut, latch));
-        if report.layer_2.is_some() {
-            commit_exposures(&mut room_video.video);
         }
-        Self::prepare_front_scroll(
-            room_video,
-            scene.camera,
-            effects::quake::NO_OFFSET,
-            front_scroll,
-        );
     }
 
     pub(super) fn prepare_play_picture(
@@ -91,8 +109,12 @@ impl super::State {
                 lines,
                 ..self.ordinary_picture_cut()
             };
-            self.prepare_room_picture(room_video, content, (&cut, PassagePublication::Held));
-            Self::prepare_front_scroll(room_video, view.0, shake, sinks.front_scroll);
+            let picture = RoomPicture {
+                cut,
+                back_publication: PassagePublication::Held,
+            };
+            self.prepare_room_picture(room_video, content, &picture);
+            Self::prepare_front_scroll(room_video, view, shake, sinks.front_scroll);
         });
     }
 
@@ -117,13 +139,13 @@ impl super::State {
         &self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        (cut, publication): (&PictureCut, PassagePublication),
+        picture: &RoomPicture,
     ) {
-        let update = room_video.picture.step(cut);
+        let update = room_video.picture.step(&picture.cut);
         for line in update.front_lines {
             self.expose_bg1(room_video, content, line);
         }
-        room_video.back_scroll(update.back, publication);
+        room_video.back_scroll(update.back, picture.back_publication);
     }
 
     const fn ordinary_picture_cut(&self) -> PictureCut {
@@ -147,7 +169,7 @@ impl super::State {
 
     fn prepare_front_scroll(
         room_video: &mut RoomVideo,
-        view: Position,
+        ViewPosition(view): ViewPosition,
         shake: Pair<i16>,
         sink: FrontScrollSink,
     ) {
