@@ -2,8 +2,8 @@ use super::{
     BTreeMap, BTreeSet, CueId, EchoRow, EffectClip, EffectPartContent, EffectSpan, GroupState,
     HistoryAction, HistoryRow, MusicEvent, MusicTurns, ONE_EFFECT_TURN, ONE_MUSIC_TURN, PartState,
     Playback, ReleaseHistory, ReleaseMemory, Request, SERVICE_ONLY, SongFixture, SoundGroup, State,
-    TrackContent, TrackPosition, Vectors, VoiceId, content, fresh_state, live_parts, mp, nz, play,
-    release_memory, song, vectors,
+    TrackContent, TrackPosition, Vectors, VoiceId, content, fresh_state, mp, nz, observed_voices,
+    play, release_memory, song, vectors,
 };
 const GROUP: SoundGroup = SoundGroup::Contact;
 fn clip(spans: Vec<EffectSpan>) -> EffectClip {
@@ -17,7 +17,12 @@ fn clip(spans: Vec<EffectSpan>) -> EffectClip {
             .collect(),
     }
 }
-fn prepared_footstep(root: &Vectors, retained: ReleaseHistory) -> (State, Vec<TrackContent>) {
+struct FootstepFixture {
+    state: State,
+    tracks: Vec<TrackContent>,
+}
+
+fn prepared_footstep(root: &Vectors, retained: ReleaseHistory) -> FootstepFixture {
     let SongFixture {
         state: song,
         graphs: tracks,
@@ -33,14 +38,15 @@ fn prepared_footstep(root: &Vectors, retained: ReleaseHistory) -> (State, Vec<Tr
         },
     };
     state.sender.request_lines[GROUP] = Request::Cue(CueId::Footstep);
-    (state, tracks)
+    FootstepFixture { state, tracks }
 }
 fn stage(state: &mut State, cue: CueId) {
     state.sender.request_lines[GROUP] = Request::Cue(cue);
     state.groups[GROUP].staged = Request::Cue(cue);
 }
 pub(crate) fn history_vector(row: &HistoryRow, root: &Vectors) {
-    let (mut state, tracks) = prepared_footstep(root, row.initial_history.clone());
+    let FootstepFixture { mut state, tracks } =
+        prepared_footstep(root, row.initial_history.clone());
     let content = content(
         BTreeMap::from([
             (
@@ -77,7 +83,8 @@ pub(crate) fn history_vector(row: &HistoryRow, root: &Vectors) {
     }
 }
 pub(crate) fn echo_vector(row: &EchoRow, root: &Vectors) {
-    let (mut state, tracks) = prepared_footstep(root, row.release_history.clone());
+    let FootstepFixture { mut state, tracks } =
+        prepared_footstep(root, row.release_history.clone());
     state.song.mix.echo_voices.clone_from(&row.initial_echo);
     state.reservations.clone_from(&row.external_voices);
     let effects = BTreeMap::from([(
@@ -92,10 +99,7 @@ pub(crate) fn echo_vector(row: &EchoRow, root: &Vectors) {
         play(&mut state, &effect_content, &[], ONE_EFFECT_TURN);
         assert_eq!(state.song.mix.echo_voices, row.after_echo);
         if turn == 0 {
-            let acquired: Vec<_> = live_parts(&state.groups[GROUP].playback)
-                .into_iter()
-                .map(|(_, live)| live.voice)
-                .collect();
+            let acquired = observed_voices(&state.groups[GROUP].playback);
             assert_eq!(acquired, row.after_voices);
         }
     }
@@ -147,7 +151,7 @@ fn restoring_and_idle_frames_keep_caller_supplied_dormant_history() {
                 parts: Vec::from([PartState::Finished]),
             },
         ] {
-            let (mut state, tracks) =
+            let FootstepFixture { mut state, tracks } =
                 prepared_footstep(&root, Vec::from([ReleaseMemory::Inactive, retained]));
             let content = content(effects.clone(), tracks);
             let song = state.song.clone();

@@ -129,15 +129,18 @@ fn effect_state(fixture: &EffectFixture, mix: &SongMix) -> State {
     state.reservations.clone_from(&fixture.occupied);
     state
 }
-fn live_parts(playback: &Playback) -> Vec<(usize, &LivePart)> {
-    let Playback::Active { parts, .. } = playback else {
-        return Vec::new();
-    };
-    parts
+fn active_parts(playback: &Playback) -> &[PartState] {
+    match playback {
+        Playback::Active { parts, .. } => parts,
+        Playback::Empty | Playback::Prepared { .. } => &[],
+    }
+}
+
+fn observed_voices(playback: &Playback) -> Vec<EffectVoiceId> {
+    active_parts(playback)
         .iter()
-        .enumerate()
-        .filter_map(|(identity, part)| match part {
-            PartState::Live(live) => Some((identity, live)),
+        .filter_map(|part| match part {
+            PartState::Live(live) => Some(live.voice),
             PartState::Finished => None,
         })
         .collect()
@@ -154,33 +157,32 @@ pub(crate) fn effect_vector(row: &EffectRow, mix: &SongMix) {
         "allocation has completed"
     );
     let id = &row.id;
-    for (identity, live) in live_parts(&audio.playback) {
-        agree(id, "after_pitch", row.after_pitch, live.pitch.get());
-        agree(id, "after_fraction", row.after_fraction, live.fraction);
-        agree(
-            id,
-            "after_instruction",
-            row.after_instruction,
-            live.instruction,
-        );
-        agree(
-            id,
-            "after_release",
-            row.after_release,
-            audio.history[identity].remaining(),
-        );
-        agree(
-            id,
-            "after_span",
-            row.after_span,
-            live.cursor.saturating_sub(1),
-        );
+    for (identity, part) in active_parts(&audio.playback).iter().enumerate() {
+        if let PartState::Live(live) = part {
+            agree(id, "after_pitch", row.after_pitch, live.pitch.get());
+            agree(id, "after_fraction", row.after_fraction, live.fraction);
+            agree(
+                id,
+                "after_instruction",
+                row.after_instruction,
+                live.instruction,
+            );
+            agree(
+                id,
+                "after_release",
+                row.after_release,
+                audio.history[identity].remaining(),
+            );
+            agree(
+                id,
+                "after_span",
+                row.after_span,
+                live.cursor.saturating_sub(1),
+            );
+        }
     }
     if let Some(expected) = &row.after_voices {
-        let voices: Vec<_> = live_parts(&audio.playback)
-            .into_iter()
-            .map(|(_, live)| live.voice)
-            .collect();
+        let voices = observed_voices(&audio.playback);
         assert_eq!(&voices, expected, "{id}");
     }
     agree(
