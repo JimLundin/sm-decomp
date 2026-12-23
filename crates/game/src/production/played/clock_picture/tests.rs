@@ -83,9 +83,8 @@ fn only_a_kept_clock_skips_art_checks_and_refusals_preserve_both_pictures() {
     };
     let mut art = Figures {
         frame: pieces(1),
-        digits: core::array::from_fn(|_| pieces(1)),
+        digits: core::array::from_fn(|digit| pieces(if digit == 9 { 65_536 } else { 1 })),
     };
-    art.digits[9] = pieces(65_536);
     let mut clock = ClockPicture {
         prepared: Vec::from([[1; 5]]),
         published: Vec::from([[2; 5]]),
