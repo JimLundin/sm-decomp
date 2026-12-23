@@ -222,17 +222,17 @@ fn run_index(command: &str, args: &[String]) -> Result<String, String> {
     if cases.is_empty() {
         return Err("shard selects zero cases".to_owned());
     }
-    let Measurement { results, elapsed } = match action {
+    let Measurement {
+        results,
+        elapsed,
+        mut output,
+    } = match action {
         Operation::List => return Ok(list(&cases)),
-        Operation::Merge => Measurement {
-            results: merge(&cases, &options.receipts)?,
-            elapsed: Vec::new(),
-        },
+        Operation::Merge => Measurement::encode(merge(&cases, &options.receipts)?, Vec::new())?,
         Operation::Run | Operation::Check | Operation::Benchmark => {
             measure(action, &cases, &options.sources)?
         }
     };
-    let mut output = receipt(&results)?;
     if let Some(path) = &options.write {
         std::fs::write(path, &output).map_err(|_| "receipt write failed".to_owned())?;
     }
@@ -343,6 +343,18 @@ fn list(cases: &[&Case]) -> String {
 struct Measurement {
     results: Vec<CaseResult>,
     elapsed: Vec<u128>,
+    output: String,
+}
+
+impl Measurement {
+    fn encode(results: Vec<CaseResult>, elapsed: Vec<u128>) -> Result<Self, String> {
+        let output = receipt(&results)?;
+        Ok(Self {
+            results,
+            elapsed,
+            output,
+        })
+    }
 }
 
 fn measure(command: Operation, cases: &[&Case], sources: &Sources) -> Result<Measurement, String> {
@@ -352,33 +364,32 @@ fn measure(command: Operation, cases: &[&Case], sources: &Sources) -> Result<Mea
             .map(|case| replay::run(case, sources))
             .collect::<Vec<CaseResult>>()
     };
-    let mut frozen = if command == Operation::Benchmark {
+    if command != Operation::Benchmark {
+        let (results, duration) = verify::timing::measured(run);
+        return Measurement::encode(results, Vec::from([duration.as_micros()]));
+    }
+    let output = {
         let warmup = run();
         if warmup.iter().any(|result| !result.passed()) {
             return Err(receipt(&warmup)?);
         }
-        Some(receipt(&warmup)?)
-    } else {
-        None
-    };
-    let repetitions = if command == Operation::Benchmark {
-        5
-    } else {
-        1
+        receipt(&warmup)?
     };
     let mut elapsed = Vec::new();
     let mut results = Vec::new();
-    for _ in 0..repetitions {
+    for _ in 0..5 {
         let (observed, duration) = verify::timing::measured(run);
         results = observed;
         elapsed.push(duration.as_micros());
-        let measured = receipt(&results)?;
-        if matches!(frozen.as_ref(), Some(previous) if previous != &measured) {
+        if receipt(&results)? != output {
             return Err("benchmark exact receipt changed".to_owned());
         }
-        frozen = Some(measured);
     }
-    Ok(Measurement { results, elapsed })
+    Ok(Measurement {
+        results,
+        elapsed,
+        output,
+    })
 }
 
 fn benchmark(output: &mut String, mut elapsed: Vec<u128>) -> Result<(), String> {
