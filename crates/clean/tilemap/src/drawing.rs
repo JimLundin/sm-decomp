@@ -17,11 +17,17 @@ const CROSSING_ROW_TRANSFERS: u32 = 4;
 
 const COLUMN_TRANSFERS: u32 = 2;
 
-fn split(direction: Direction, cell: Cell) -> (i32, i32) {
-    let (x, y) = (i32::from(cell.x), i32::from(cell.y));
+struct LineAxes {
+    fixed: i32,
+    first: i32,
+}
+
+fn split(direction: Direction, cell: Cell) -> LineAxes {
+    let x = i32::from(cell.x);
+    let y = i32::from(cell.y);
     match direction {
-        Direction::Across => (y, x),
-        Direction::Down => (x, y),
+        Direction::Across => LineAxes { fixed: y, first: x },
+        Direction::Down => LineAxes { fixed: x, first: y },
     }
 }
 
@@ -73,7 +79,10 @@ impl View {
             Direction::Across => (self.rows(), self.row_window()),
             Direction::Down => (self.column_window(), self.rows()),
         };
-        let (fixed_at, first_at) = split(line.direction, line.first);
+        let LineAxes {
+            fixed: fixed_at,
+            first: first_at,
+        } = split(line.direction, line.first);
         if !fixed.holds(fixed_at) {
             return None;
         }
