@@ -106,7 +106,9 @@ fn held_room_colours_compare_light_from_fetched_slots() -> Result<(), Outcome> {
     for cut in [1618, 1690] {
         let record = rows.record(cut)?;
         let original = std::array::from_fn(|slot| CgramWord(record.cgram[slot]));
-        let check = |published: &_| super::compare_publication(&record, published, cut);
+        let check = |published: &[CgramWord; render::PALETTE_SLOTS]| {
+            super::compare_publication(&record, published, cut)
+        };
         check(&original)?;
         let seen = shown(&record)?;
         let mut changed = original;
