@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use core::num;
+use enum_map::{Enum, EnumMap};
 use std::collections::BTreeMap;
 
 use render::{Colour, RowColours};
@@ -223,37 +224,37 @@ struct RingHitDoc {
     knockback: u8,
 }
 
-const RING_NAMES: [(&str, RingPath); 4] = [
-    ("first_toward", RingPath::FirstToward),
-    ("first_across", RingPath::FirstAcross),
-    ("second_toward", RingPath::SecondToward),
-    ("second_across", RingPath::SecondAcross),
-];
+const fn ring_name(key: RingPath) -> &'static str {
+    match key {
+        RingPath::FirstToward => "first_toward",
+        RingPath::FirstAcross => "first_across",
+        RingPath::SecondToward => "second_toward",
+        RingPath::SecondAcross => "second_across",
+    }
+}
 
-const BURST_NAMES: [(&str, BurstPlace); 8] = [
-    ("small_near", BurstPlace::Near),
-    ("small_low", BurstPlace::Low),
-    ("small_high", BurstPlace::High),
-    ("large_center", BurstPlace::Centre),
-    ("large_upper_right", BurstPlace::UpperRight),
-    ("large_lower_left", BurstPlace::LowerLeft),
-    ("large_upper_left", BurstPlace::UpperLeft),
-    ("large_lower_right", BurstPlace::LowerRight),
-];
+const fn burst_name(key: BurstPlace) -> &'static str {
+    match key {
+        BurstPlace::Near => "small_near",
+        BurstPlace::Low => "small_low",
+        BurstPlace::High => "small_high",
+        BurstPlace::Centre => "large_center",
+        BurstPlace::UpperRight => "large_upper_right",
+        BurstPlace::LowerLeft => "large_lower_left",
+        BurstPlace::UpperLeft => "large_upper_left",
+        BurstPlace::LowerRight => "large_lower_right",
+    }
+}
 
-fn by_name<K: Copy>(names: &[(&str, K)], name: &str) -> K {
-    let Some(&(_, key)) = names.iter().find(|(known, _)| *known == name) else {
+fn by_name<K: Enum + Copy>(name: &str, name_of: impl Fn(K) -> &'static str) -> K {
+    let Some(key) = EnumMap::<K, ()>::default()
+        .into_iter()
+        .map(|(key, ())| key)
+        .find(|&key| name_of(key) == name)
+    else {
         panic!("unknown name {name}");
     };
     key
-}
-
-fn name_of<K: Copy + PartialEq>(names: &[(&'static str, K)], key: K) -> String {
-    let &(name, _) = names
-        .iter()
-        .find(|(_, known)| *known == key)
-        .expect("every key is named");
-    name.to_owned()
 }
 
 fn hold(beats: u16) -> Frames {
@@ -367,7 +368,7 @@ fn state_of(doc: &StateDoc) -> EncounterState {
         ..EncounterState::before_encounter(RoomBackgroundY(doc.offset.unwrap_or(0)))
     };
     for (name, ring) in doc.rings.iter().flatten() {
-        state.rings[by_name(&RING_NAMES, name)] = Some(Ring {
+        state.rings[by_name(name, ring_name)] = Some(Ring {
             position: Pair {
                 x: num::Wrapping(ring.x),
                 y: num::Wrapping(ring.y),
@@ -377,7 +378,7 @@ fn state_of(doc: &StateDoc) -> EncounterState {
         });
     }
     for (name, burst) in doc.bursts.iter().flatten() {
-        state.bursts[by_name(&BURST_NAMES, name)] = Some(FlashbackBurst {
+        state.bursts[by_name(name, burst_name)] = Some(FlashbackBurst {
             at: Pair {
                 x: num::Wrapping(burst.x),
                 y: num::Wrapping(burst.y),
@@ -425,7 +426,7 @@ fn doc_of(state: &EncounterState) -> StateDoc {
                     hold: current.clip.hold.get(),
                     rank: current.rank.0,
                 };
-                (name_of(&RING_NAMES, path), doc)
+                (ring_name(path).to_owned(), doc)
             })
         })
         .collect();
@@ -442,7 +443,7 @@ fn doc_of(state: &EncounterState) -> StateDoc {
                     hold: current.clip.hold.get(),
                     rank: current.rank.0,
                 };
-                (name_of(&BURST_NAMES, place), doc)
+                (burst_name(place).to_owned(), doc)
             })
         })
         .collect();
@@ -459,8 +460,8 @@ fn doc_of(state: &EncounterState) -> StateDoc {
 fn draw_doc(drawing: FightDrawing) -> DrawDoc {
     let name = match drawing.art {
         Art::MotherBrain => "brain".to_owned(),
-        Art::Ring(path) => name_of(&RING_NAMES, path),
-        Art::FlashbackBurst { place, .. } => name_of(&BURST_NAMES, place),
+        Art::Ring(path) => ring_name(path).to_owned(),
+        Art::FlashbackBurst { place, .. } => burst_name(place).to_owned(),
     };
     (
         name,
@@ -525,7 +526,7 @@ fn burst_art_doc(drawing: FightDrawing) -> Option<BurstArtDoc> {
         BurstSize::Large => "Large",
     };
     Some((
-        name_of(&BURST_NAMES, place),
+        burst_name(place).to_owned(),
         family.to_owned(),
         drawing.image.0,
     ))
