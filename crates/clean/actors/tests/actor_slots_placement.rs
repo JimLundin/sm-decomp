@@ -9,10 +9,7 @@ const fn family(placement: Placement) -> Family {
     }
 }
 
-fn counted<'c>(
-    polls: &'c mut u32,
-    names: &'c [&'static str],
-) -> impl Iterator<Item = &'static str> + 'c {
+fn counted(polls: &mut u32, names: &[&'static str]) -> impl Iterator<Item = &'static str> {
     let mut unique_names = names.iter().copied();
     std::iter::from_fn(move || {
         *polls = polls.saturating_add(1);

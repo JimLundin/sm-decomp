@@ -131,10 +131,7 @@ impl<'a> Labels<'a> {
     }
 }
 
-fn by_step<'a>(
-    rows: &'a ClipArt,
-    labels: &'a Labels<'_>,
-) -> impl Iterator<Item = (Step, MountedFrame)> + 'a {
+fn by_step(rows: &ClipArt, labels: &Labels<'_>) -> impl Iterator<Item = (Step, MountedFrame)> {
     rows.0.iter().map(|(&step, art)| (step, labels.frame(art)))
 }
 

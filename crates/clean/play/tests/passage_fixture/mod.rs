@@ -14,7 +14,7 @@ const NO_ROOM_MUSIC: RoomMusic = RoomMusic {
     set: None,
     track: None,
 };
-const NO_DOOR_TOUCH: FrameOfPlay<'static> = FrameOfPlay {
+const NO_DOOR_TOUCH: FrameOfPlay = FrameOfPlay {
     reached: &[],
     door_cells: &[],
     here_dark: ItemVisibility::Visible,

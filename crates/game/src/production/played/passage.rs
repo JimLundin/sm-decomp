@@ -598,7 +598,7 @@ impl Passing {
     }
 }
 
-pub(super) const OUT_OF_PLAY: FrameOfPlay<'static> = FrameOfPlay {
+pub(super) const OUT_OF_PLAY: FrameOfPlay = FrameOfPlay {
     reached: &[],
     door_cells: &[],
     here_dark: rooms::doors::ItemVisibility::Visible,

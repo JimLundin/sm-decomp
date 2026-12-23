@@ -13,7 +13,7 @@ const LETTER: PositionedGlyph = PositionedGlyph {
     cell: Pair { x: 2, y: 1 },
     glyph: Look::unflipped(Picture::new(1).unwrap()),
 };
-const OPENING_ART: &[WarningArtUpdate<'static, u8>] = &[
+const OPENING_ART: &[WarningArtUpdate<u8>] = &[
     WarningArtUpdate {
         sheet: WarningSheet::Sprites,
         first_tile: 0,
@@ -25,7 +25,7 @@ const OPENING_ART: &[WarningArtUpdate<'static, u8>] = &[
         tiles: &[1],
     },
 ];
-const FINAL_ART: &[WarningArtUpdate<'static, u8>] = &[WarningArtUpdate {
+const FINAL_ART: &[WarningArtUpdate<u8>] = &[WarningArtUpdate {
     sheet: WarningSheet::Foreground,
     first_tile: 2,
     tiles: &[2],
