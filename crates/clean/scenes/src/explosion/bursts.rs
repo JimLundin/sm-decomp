@@ -171,9 +171,11 @@ pub(crate) fn launch_final(bursts: &mut Vec<Burst>, center: Pair<Fixed>) {
 pub(crate) fn launch_scheduled(state: &mut ExplosionState, pivot: Pair<i16>) {
     let anchor = screen_anchor(pivot, state.pose.whole_pixels());
     for wave in &WAVES {
-        for ScheduledBurst { id, placement } in wave.due_at(state.age) {
-            state.bursts.push(launched(id, placement, anchor));
-        }
+        state.bursts.extend(
+            wave.due_at(state.age)
+                .into_iter()
+                .map(|ScheduledBurst { id, placement }| launched(id, placement, anchor)),
+        );
     }
 }
 
