@@ -388,9 +388,31 @@ fn check_independent_loss(mut state: State, pending: u16, fraction: u16) -> Test
     Ok(())
 }
 
+struct EnergyParts {
+    whole: u16,
+    fraction: u16,
+}
+
 fn check_losses(state: State) -> TestResult {
-    for (pending, fraction) in [(0, 0), (0, 65535), (1, 1), (32767, 65535)] {
-        check_independent_loss(state, pending, fraction)?;
+    for EnergyParts { whole, fraction } in [
+        EnergyParts {
+            whole: 0,
+            fraction: 0,
+        },
+        EnergyParts {
+            whole: 0,
+            fraction: 65535,
+        },
+        EnergyParts {
+            whole: 1,
+            fraction: 1,
+        },
+        EnergyParts {
+            whole: 32767,
+            fraction: 65535,
+        },
+    ] {
+        check_independent_loss(state, whole, fraction)?;
     }
     Ok(())
 }
@@ -399,8 +421,8 @@ fn check_losses(state: State) -> TestResult {
 fn independent_quantities_and_fresh_complete_restoration() -> TestResult {
     let amounts = [0, 1, 31, 32767]
         .into_iter()
-        .flat_map(|whole| [0, 1, 65535].map(|fraction| (whole, fraction)));
-    for (whole, fraction) in amounts {
+        .flat_map(|whole| [0, 1, 65535].map(|fraction| EnergyParts { whole, fraction }));
+    for EnergyParts { whole, fraction } in amounts {
         for warning in [Warning::Off, Warning::On] {
             let state = independent_state(whole, fraction, warning)?;
             check_losses(state)?;
