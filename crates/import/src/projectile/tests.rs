@@ -2,6 +2,19 @@ use super::*;
 use crate::rom::Rom;
 use data::assets::samus::SpriteId;
 
+const WIRE_HEADINGS: [FiringDirection; 10] = [
+    FiringDirection::UpFacingRight,
+    FiringDirection::UpRight,
+    FiringDirection::Right,
+    FiringDirection::DownRight,
+    FiringDirection::DownFacingRight,
+    FiringDirection::DownFacingLeft,
+    FiringDirection::DownLeft,
+    FiringDirection::Left,
+    FiringDirection::UpLeft,
+    FiringDirection::UpFacingLeft,
+];
+
 fn source_word(rom: Lorom<'_>, bank: u8, at: u16) -> Result<u16, Refused> {
     Reader::new(rom, "projectile proof").word(Place::new(bank, at))
 }
@@ -33,10 +46,11 @@ fn fixture() -> Vec<u8> {
     put_word(&mut image, 0x93, 0x9000, 0);
     put_word(&mut image, 0x93, 0x867b, 0x9400);
     put_word(&mut image, 0x9b, 0xa4b3, 0x9100);
-    for (index, _) in FLIGHT_HEADINGS.iter().enumerate() {
+    for index in 0..WIRE_HEADINGS.len() {
         let position = u16::try_from(index).unwrap();
         let clip = advance(0x9200, position.checked_mul(16).unwrap()).unwrap();
         let picture = advance(0x9500, position.checked_mul(8).unwrap()).unwrap();
+        let [picture_lo, picture_hi] = picture.to_le_bytes();
         put_word(
             &mut image,
             0x93,
@@ -50,8 +64,8 @@ fn fixture() -> Vec<u8> {
             &[
                 0,
                 0,
-                picture.to_le_bytes()[0],
-                picture.to_le_bytes()[1],
+                picture_lo,
+                picture_hi,
                 u8::try_from(position).unwrap(),
                 255,
                 0,
@@ -129,12 +143,13 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
         ClipEnding::Remove,
         "invented field equality"
     );
-    for (index, heading) in FLIGHT_HEADINGS.iter().copied().enumerate() {
+    for (index, heading) in WIRE_HEADINGS.iter().copied().enumerate() {
         assert_eq!(imported.places.clips[index].id, ClipId::Flight(heading));
         let clip = &power.flight[heading];
-        assert_eq!(clip.frames[0].hold.get(), 0, "invented field equality");
+        let frame = &clip.frames[0];
+        assert_eq!(frame.hold.get(), 0, "invented field equality");
         assert_eq!(
-            clip.frames[0].radius,
+            frame.radius,
             Pair {
                 x: Radius(u8::try_from(index).unwrap()),
                 y: Radius(255)
@@ -146,7 +161,7 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
             ClipEnding::RepeatFrom(ClipFrame::new(0, 1).unwrap()),
             "invented field equality"
         );
-        let appearance = power.trails[usize::from(clip.frames[0].trail_appearance.0)];
+        let appearance = power.trails[usize::from(frame.trail_appearance.0)];
         assert_eq!(
             appearance,
             TrailAppearance::PowerBeam(TrailOffsets {
@@ -158,9 +173,10 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
             }),
             "invented field equality"
         );
-        let picture = power.sheet.sprite(clip.frames[0].picture).unwrap();
-        assert_eq!(picture.entries[0].x, -7, "invented field equality");
-        assert_eq!(picture.entries[0].y, 254, "invented field equality");
+        let picture = power.sheet.sprite(frame.picture).unwrap();
+        let entry = &picture.entries[0];
+        assert_eq!(entry.x, -7, "invented field equality");
+        assert_eq!(entry.y, 254, "invented field equality");
         for muzzle in &imported.content.muzzles {
             assert_eq!(
                 muzzle.aim,
@@ -293,7 +309,7 @@ fn truncated_flight_clip_is_refused_as_outside_rom() {
 
 #[test]
 fn every_heading_and_aim_descriptor_is_named() {
-    for (code, heading) in FLIGHT_HEADINGS.iter().copied().enumerate() {
+    for (code, heading) in WIRE_HEADINGS.iter().copied().enumerate() {
         assert_eq!(
             muzzle_aim(u8::try_from(code).unwrap()),
             Ok(MuzzleAim::Aimed(heading)),
@@ -412,31 +428,26 @@ fn vanilla_import_reconstructs_every_imported_field_without_printing_content() {
     check_pictures(rom, &imported);
 }
 
+fn wire_offset(heading: FiringDirection) -> u16 {
+    let index = WIRE_HEADINGS
+        .iter()
+        .position(|&direction| direction == heading)
+        .unwrap();
+    u16::try_from(index.checked_mul(2).unwrap()).unwrap()
+}
+
 fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
     let power = &imported.content.power;
     for places in &imported.places.clips {
         let clip = power.clip(places.id);
         let expected_start = match places.id {
             ClipId::Impact => source_word(rom, 0x93, 0x867b).unwrap(),
-            ClipId::Flight(heading) => {
-                let index = FLIGHT_HEADINGS
-                    .iter()
-                    .position(|&direction| direction == heading)
-                    .unwrap();
-                source_word(
-                    rom,
-                    0x93,
-                    advance(
-                        descriptor,
-                        u16::try_from(index.checked_mul(2).unwrap())
-                            .unwrap()
-                            .checked_add(2)
-                            .unwrap(),
-                    )
-                    .unwrap(),
-                )
-                .unwrap()
-            }
+            ClipId::Flight(heading) => source_word(
+                rom,
+                0x93,
+                advance(descriptor, wire_offset(heading).checked_add(2).unwrap()).unwrap(),
+            )
+            .unwrap(),
         };
         assert!(
             places.frames.first().copied() == Some(expected_start),
@@ -446,11 +457,13 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
         for (frame, &pointer) in clip.frames.iter().zip(&places.frames) {
             let source = rom.read(Place::new(0x93, pointer), 8).unwrap();
             let picture = imported.places.pictures[usize::from(frame.picture.0)];
+            let [hold_lo, hold_hi] = frame.hold.get().to_le_bytes();
+            let [picture_lo, picture_hi] = picture.to_le_bytes();
             let rebuilt = [
-                frame.hold.get().to_le_bytes()[0],
-                frame.hold.get().to_le_bytes()[1],
-                picture.to_le_bytes()[0],
-                picture.to_le_bytes()[1],
+                hold_lo,
+                hold_hi,
+                picture_lo,
+                picture_hi,
                 frame.radius.x.0,
                 frame.radius.y.0,
                 0,
@@ -479,31 +492,25 @@ fn check_trail(rom: Lorom<'_>, trail: TrailAppearance, id: ClipId) {
         ClipId::Impact => assert!(trail == TrailAppearance::Inactive, "impact appearance"),
         ClipId::Flight(heading) => {
             let table = source_word(rom, 0x9b, 0xa4b3).unwrap();
-            let index = FLIGHT_HEADINGS
-                .iter()
-                .position(|&direction| direction == heading)
-                .unwrap();
-            let pointer = source_word(
-                rom,
-                0x9b,
-                advance(table, u16::try_from(index.checked_mul(2).unwrap()).unwrap()).unwrap(),
-            )
-            .unwrap();
+
+            let pointer =
+                source_word(rom, 0x9b, advance(table, wire_offset(heading)).unwrap()).unwrap();
             let bytes = rom.read(Place::new(0x9b, pointer), 4).unwrap();
+            let &[left_x, left_y, right_x, right_y]: &[u8; 4] = bytes.try_into().unwrap();
             let expected = TrailAppearance::PowerBeam(TrailOffsets {
                 left: Offset {
-                    x: i16::from(i8::from_le_bytes([bytes[0]]))
+                    x: i16::from(i8::from_le_bytes([left_x]))
                         .checked_sub(4)
                         .unwrap(),
-                    y: i16::from(i8::from_le_bytes([bytes[1]]))
+                    y: i16::from(i8::from_le_bytes([left_y]))
                         .checked_sub(4)
                         .unwrap(),
                 },
                 right: Offset {
-                    x: i16::from(i8::from_le_bytes([bytes[2]]))
+                    x: i16::from(i8::from_le_bytes([right_x]))
                         .checked_sub(4)
                         .unwrap(),
-                    y: i16::from(i8::from_le_bytes([bytes[3]]))
+                    y: i16::from(i8::from_le_bytes([right_y]))
                         .checked_sub(4)
                         .unwrap(),
                 },
@@ -544,9 +551,10 @@ fn check_muzzles(rom: Lorom<'_>, content: &Content) {
                 8,
             )
             .unwrap();
-        assert!(muzzle.aim == muzzle_aim(source[3]).unwrap(), "pose aim");
-        assert!(muzzle.lift == source[4], "unsigned pose lift");
-        let samples = FLIGHT_HEADINGS
+        let &[_, _, _, aim, lift, _, _, _]: &[u8; 8] = source.try_into().unwrap();
+        assert!(muzzle.aim == muzzle_aim(aim).unwrap(), "pose aim");
+        assert!(muzzle.lift == lift, "unsigned pose lift");
+        let samples = WIRE_HEADINGS
             .iter()
             .copied()
             .enumerate()
@@ -594,19 +602,18 @@ fn check_pictures(rom: Lorom<'_>, imported: &Imported) {
             )
             .unwrap();
         let (rows, _) = source.as_chunks::<5>();
-        for (sprite, bytes) in picture.entries.iter().zip(rows) {
+        for (sprite, &[x_lo, x_hi, y, attributes_lo, attributes_hi]) in
+            picture.entries.iter().zip(rows)
+        {
             let x = u16::from_le_bytes(sprite.x.to_le_bytes()) & 0x1ff;
+            assert!(x == (u16::from_le_bytes([x_lo, x_hi]) & 0x1ff), "picture x");
             assert!(
-                x == (u16::from_le_bytes([bytes[0], bytes[1]]) & 0x1ff),
-                "picture x"
-            );
-            assert!(
-                (sprite.size == data::spritemap::SpriteSize::Large) == (bytes[1] & 0x80 != 0),
+                (sprite.size == data::spritemap::SpriteSize::Large) == (x_hi & 0x80 != 0),
                 "picture size"
             );
-            assert!(sprite.y == bytes[2], "picture y");
+            assert!(sprite.y == y, "picture y");
             assert!(
-                sprite.attributes.word() == u16::from_le_bytes([bytes[3], bytes[4]]),
+                sprite.attributes.word() == u16::from_le_bytes([attributes_lo, attributes_hi]),
                 "picture attributes"
             );
         }
