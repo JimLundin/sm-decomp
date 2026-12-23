@@ -51,7 +51,7 @@ mod warning;
 pub(crate) mod witnesses;
 mod zebes;
 
-use super::compare::{CompareFault, Observation, compare};
+use super::compare::{CompareFault, Observation, ObservationLanes, compare};
 use super::result::{Outcome, at};
 use super::{Sources, camera, data_failure, health_tail, movement, ordinary, read_lock};
 use crate::source;
@@ -524,6 +524,11 @@ fn admit_room(
     })
 }
 
+struct ComparedTurn {
+    fields: Vec<Observation>,
+    handoff: Option<ReadyForBlank>,
+}
+
 type ComparedCheck<'a, 'content> =
     dyn FnMut(&Run<'content>, u64, Vec<Observation>) -> Result<(), Outcome> + 'a;
 
@@ -657,7 +662,7 @@ fn through_with<'a>(
             cut,
             place: (&row, local),
         };
-        let (fields, room_progress) = match run.compared_turn(rows, &turn, &mut check) {
+        let ComparedTurn { fields, handoff } = match run.compared_turn(rows, &turn, &mut check) {
             Ok(compared) => compared,
             Err(outcome) => return Ok(ReplayStop::refused(held, at(cut, outcome))),
         };
@@ -666,7 +671,7 @@ fn through_with<'a>(
         #[cfg(test)]
         rows.sample(cut, &run.production, run.outgoing.as_ref());
         held = held.saturating_add(1);
-        if room_progress.is_some() && cut < end {
+        if handoff.is_some() && cut < end {
             return run.finish_shaft(
                 rows,
                 rows::SeededCuts {
@@ -891,7 +896,7 @@ impl<'a> Run<'a> {
         rows: &mut rows::Rows<'_>,
         turn: &rows::Turn<'_>,
         check: &mut CutCheck<'_, 'a>,
-    ) -> Result<(Vec<Observation>, Option<ReadyForBlank>), Outcome> {
+    ) -> Result<ComparedTurn, Outcome> {
         let checkpoint = if rows.proving_checkpoints() || matches!(check, CutCheck::Compared(_)) {
             Some(self.restore_room(turn.cut.saturating_sub(1))?)
         } else {
@@ -928,7 +933,10 @@ impl<'a> Run<'a> {
                 vents_live: self.view()?.state.station.actors.vents().count(),
             },
         );
-        Ok((fields, blackout))
+        Ok(ComparedTurn {
+            fields,
+            handoff: blackout,
+        })
     }
 
     fn compare_room_checkpoint(
@@ -1224,7 +1232,10 @@ impl<'a> Run<'a> {
             place,
         };
         let still_preparing = self.view()?.state.arrival.preparing();
-        let (mut expected, mut actual) = if still_preparing {
+        let ObservationLanes {
+            mut expected,
+            mut actual,
+        } = if still_preparing {
             self.preparing_fields(current, place)?
         } else {
             self.compared(&frame, &outputs)?
@@ -1449,7 +1460,7 @@ impl<'a> Run<'a> {
         &self,
         current: &FrameRecord,
         place: (&str, u64),
-    ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
         let live = self.view()?;
         let mut expected = arrival::expected(&current.wram, arrival::CountObservation::Omitted)?;
         expected.push(frame::random_observation(frame::random(&current.wram)?));
@@ -1465,7 +1476,7 @@ impl<'a> Run<'a> {
             actual.extend(hud::parts(super::hud::state_fields(&live.state.hud)?));
             actual.extend(hud::countdown(live.state.hud.countdown)?);
         }
-        Ok((expected, actual))
+        Ok(ObservationLanes { expected, actual })
     }
 
     fn expected(&self, frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
@@ -1579,7 +1590,7 @@ impl<'a> Run<'a> {
         &mut self,
         frame: &Frame<'_>,
         outputs: &played::Outputs,
-    ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
         let live = self.view()?;
         let &Frame {
             previous, current, ..
@@ -1619,7 +1630,7 @@ impl<'a> Run<'a> {
             actual.extend(quake::actual(self.view()?.state, outputs.quake)?);
         }
         self.warning_fields(frame, outputs, (&mut expected, &mut actual))?;
-        Ok((expected, actual))
+        Ok(ObservationLanes { expected, actual })
     }
 
     fn ridley_fields(
