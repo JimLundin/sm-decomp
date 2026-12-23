@@ -1,11 +1,11 @@
 use sound::{EffectOffer, EffectRefusal};
 use types::program::{self, Event, Flow, Frames};
 
-use crate::appearance::clip::{AppearanceProgram, Branch, Clip, Control, Hold, Pace, Paces, Step};
+use crate::appearance::clip::{AppearanceProgram, Branch, Clip, Control, Hold, Paces, Step};
 use crate::appearance::inputs::{ButtonHold, Inputs, Submersion};
 use crate::appearance::progress::ClipProgress;
 use crate::appearance::rules::AppearanceRules;
-use crate::appearance::run::{BoostSound, LapEnd, lap_end, stride};
+use crate::appearance::run::{BoostSound, LapEnd, RunPace, lap_end, stride};
 use crate::appearance::sounds::spin_cue;
 use crate::appearance::state::Animation;
 use crate::equipment::Spin;
@@ -27,7 +27,7 @@ impl ClipPlay<'_> {
             playing: self,
             offers: sound,
             animation,
-            pace: stride(self.inputs, self.paces, animation.stage),
+            pace: stride(self.inputs, animation.stage),
             sound: None,
             refused: None,
         };
@@ -55,15 +55,17 @@ struct ClipTurn<'a, 'turn> {
     playing: &'a ClipPlay<'a>,
     offers: &'a mut BoostSound<'turn>,
     animation: Animation,
-    pace: Option<&'a Pace>,
+    pace: Option<RunPace>,
     sound: Option<EffectOffer>,
     refused: Option<EffectRefusal>,
 }
 
-impl<'a> ClipTurn<'a, '_> {
+impl ClipTurn<'_, '_> {
     fn slowed_show(&self, shown: ClipProgress) -> ClipProgress {
         let step = shown.step();
-        let hold = self.pace.and_then(|pace| pace.hold(step));
+        let hold = self
+            .pace
+            .and_then(|pace| self.playing.paces.for_stride(pace).hold(step));
         let slowdown = self.playing.inputs.liquid.step_slowdown;
         let Some(duration) = hold else {
             return ClipProgress::new(step, shown.time_left().slowed(slowdown));
@@ -71,7 +73,7 @@ impl<'a> ClipTurn<'a, '_> {
         ClipProgress::new(step, duration.frames().slowed(slowdown))
     }
 
-    fn restart_lap(&mut self) -> Option<&'a Pace> {
+    fn restart_lap(&mut self) -> Option<RunPace> {
         match lap_end(
             self.playing.inputs,
             &mut self.animation,
@@ -79,10 +81,10 @@ impl<'a> ClipTurn<'a, '_> {
             self.offers,
         ) {
             Ok(LapEnd::ContinueClip) => None,
-            Ok(LapEnd::RestartPlain) => Some(&self.playing.paces.plain),
+            Ok(LapEnd::RestartPlain) => Some(RunPace::Plain),
             Ok(LapEnd::RestartBoosted { pace, sound }) => {
                 self.sound = sound;
-                Some(&self.playing.paces.boosted[pace])
+                Some(RunPace::Boosted(pace))
             }
             Err(refusal) => {
                 self.refused = Some(refusal);

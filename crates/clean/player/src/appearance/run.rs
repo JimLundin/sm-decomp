@@ -21,16 +21,31 @@ impl BoostSound<'_> {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum RunPace {
+    Plain,
+    Boosted(BoostStage),
+}
+
+impl Paces {
+    pub(crate) fn for_stride(&self, pace: RunPace) -> &Pace {
+        match pace {
+            RunPace::Plain => &self.plain,
+            RunPace::Boosted(stage) => &self.boosted[stage],
+        }
+    }
+}
+
 #[must_use]
-pub(crate) fn stride<'p>(inputs: &Inputs, paces: &'p Paces, stage: BoostStage) -> Option<&'p Pace> {
+pub(crate) fn stride(inputs: &Inputs, stage: BoostStage) -> Option<RunPace> {
     let running = inputs.figure.pose.action == Action::Running;
     if !running || !inputs.dash.dashing_as_the_clip_moves_on() {
         return None;
     }
     Some(if inputs.items.switched_on().contains(Item::SpeedBooster) {
-        &paces.boosted[stage]
+        RunPace::Boosted(stage)
     } else {
-        &paces.plain
+        RunPace::Plain
     })
 }
 
