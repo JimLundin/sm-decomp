@@ -138,14 +138,14 @@ impl Dust {
         clip: DustClip,
     ) -> Option<Self> {
         let mut dust = match arrival {
-            DustArrival::None => before?.spend_visit(clip)?,
-            DustArrival::DryTouchdown => return None,
+            DustArrival::None => before.and_then(|dust| dust.spend_visit(clip)),
+            DustArrival::DryTouchdown => None,
             DustArrival::WallJump {
                 facing,
                 centre,
                 half_height,
-            } => Self::spawn(centre, facing, half_height, clip),
-        };
+            } => Some(Self::spawn(centre, facing, half_height, clip)),
+        }?;
         dust.centre.y -= RISE;
         Some(dust)
     }
