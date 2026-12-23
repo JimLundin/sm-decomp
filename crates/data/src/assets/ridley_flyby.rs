@@ -59,9 +59,9 @@ impl Art {
         if let Some(index) = missing(&self.baby, BABY_PATCHES) {
             return Err(InvalidContent::FlybyBaby(index));
         }
-        if let Some(index) = missing(&self.wings, WING_PATCHES) {
-            return Err(InvalidContent::FlybyWings(index));
+        match missing(&self.wings, WING_PATCHES) {
+            Some(index) => Err(InvalidContent::FlybyWings(index)),
+            None => Ok(()),
         }
-        Ok(())
     }
 }
