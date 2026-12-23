@@ -698,13 +698,17 @@ impl Case {
 
     pub fn validate(&self) -> Result<(), IndexFault> {
         let case = self;
-        let observations: Vec<&String> = case
+        let declared = case
+            .expectations
+            .fields
+            .len()
+            .strict_add(case.expectations.outputs.len());
+        let unique: BTreeSet<&String> = case
             .expectations
             .fields
             .iter()
             .chain(&case.expectations.outputs)
             .collect();
-        let unique: BTreeSet<&String> = observations.iter().copied().collect();
         if case.inputs.uses_played_witnesses() != case.played_witnesses.is_some()
             || matches!(case.played_witnesses.as_ref(), Some(data) if !data.is_valid())
         {
@@ -737,8 +741,8 @@ impl Case {
             || (case.rules.is_empty() && case.inputs != InputProvider::Unavailable)
             || case.profile != "reference"
             || case.responsibilities.is_empty()
-            || (observations.is_empty() && case.inputs != InputProvider::Unavailable)
-            || unique.len() != observations.len()
+            || (declared == 0 && case.inputs != InputProvider::Unavailable)
+            || unique.len() != declared
             || !start_valid(case)
             || !scope_valid(case)
             || !super::borrowed::is_valid(case)
@@ -821,7 +825,7 @@ impl Index {
         let selected: Vec<&Case> = self
             .cases
             .iter()
-            .filter(|case| ids.is_empty() || ids.contains(&case.id))
+            .filter(|case| unique.is_empty() || unique.contains(&case.id))
             .filter(
                 |case| !matches!(rule, Some(wanted) if !case.rules.iter().any(|named| named == wanted)),
             )
