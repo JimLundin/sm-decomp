@@ -11,10 +11,10 @@ const RUN_HEADER: usize = 8;
 #[derive(Clone, Debug, Default)]
 pub struct Memories {
     image: Vec<u8>,
-    lengths: Option<[usize; 5]>,
+    lengths: Option<MemoryLengths>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct MemoryLengths {
     wram: usize,
     vram: usize,
@@ -46,6 +46,12 @@ impl MemoryLengths {
 
     const fn wire_order(self) -> [usize; 5] {
         [self.wram, self.vram, self.cgram, self.oam, self.sram]
+    }
+}
+
+impl core::fmt::Debug for MemoryLengths {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Debug::fmt(&self.wire_order(), f)
     }
 }
 
@@ -92,9 +98,7 @@ fn encode_into(
 ) -> Result<(), CodecError> {
     let lengths = MemoryLengths::of(record);
     let encoding = match policy {
-        MemoryRecord::DeltaAllowed if memories.lengths == Some(lengths.wire_order()) => {
-            Encoding::Delta
-        }
+        MemoryRecord::DeltaAllowed if memories.lengths == Some(lengths) => Encoding::Delta,
         MemoryRecord::Keyframe | MemoryRecord::DeltaAllowed => Encoding::Whole,
     };
     write_header(record, &encoding, lengths, out)?;
@@ -110,7 +114,7 @@ fn encode_into(
     }
     *memories = Memories {
         image,
-        lengths: Some(lengths.wire_order()),
+        lengths: Some(lengths),
     };
     Ok(())
 }
@@ -213,7 +217,7 @@ fn read_memories(
     lengths: MemoryLengths,
 ) -> Result<(), CodecError> {
     if matches!(encoding, Encoding::Delta) {
-        if memories.lengths != Some(lengths.wire_order()) {
+        if memories.lengths != Some(lengths) {
             return Err(CodecError::NoBase);
         }
         let mut end = 0_usize;
@@ -236,7 +240,7 @@ fn read_memories(
             .ok_or(CodecError::TooLong("memories"))?;
         memories.image.clear();
         memories.image.extend_from_slice(r.take("memories", total)?);
-        memories.lengths = Some(lengths.wire_order());
+        memories.lengths = Some(lengths);
     }
     Ok(())
 }
