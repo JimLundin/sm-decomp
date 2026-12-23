@@ -540,8 +540,7 @@ fn movie_lag_log_and_positions_only_report_the_compared_fields() -> Result<(), S
             comparison == LagComparison::Full
         );
         omits_payloads(&report, &payloads)?;
-        let mut same_position = row;
-        same_position.x = 54128;
+        let same_position = LagFrame { x: 54128, ..row };
         assert_eq!(
             lag_difference(47, &record, &same_position, request.lag_comparison)
                 .unwrap()
@@ -848,14 +847,16 @@ fn a_ladder_refuses_retired_or_registers_only_records() -> Result<(), String> {
     let mut ladder = Ladder::open(sandbox.path(), Path::new("pads")).unwrap();
     let state = sandbox.path().join("state");
     std::fs::write(&state, []).unwrap();
-    let mut record: Vec<u8> = std::iter::repeat_n(0, 0x3_244b).collect();
-    record[..4].copy_from_slice(b"OHR2");
-    record[4] = 1;
-    record[9] = b'S';
-    record[14] = b'N';
-    record[19] = b'S';
-    record[41] = b'N';
-    record[42] = b'F';
+    let header = [
+        b'O', b'H', b'R', b'2', 1, 0, 0, 0, 0, b'S', 0, 0, 0, 0, b'N', 0, 0, 0, 0, b'S',
+    ];
+    let contents = header
+        .into_iter()
+        .chain([0; 21])
+        .chain(b"NF".iter().copied());
+    let mut record: Vec<u8> = contents
+        .chain(std::iter::repeat_n(0, 0x3_244b - 43))
+        .collect();
     ladder.add(10, &record, &state).unwrap();
     ladder.add(20, &record, &state).unwrap();
     assert_eq!(ladder.resume_path(10), Ok(ladder.state_path(10)));
