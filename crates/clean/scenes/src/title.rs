@@ -67,7 +67,6 @@ mod frame {
 }
 
 mod end {
-    use crate::fading::fades_without_count;
     use crate::menu::FrameEnd;
     use crate::title::state::{DemoCountdown, TitleStage, TitleState};
     use render::light::{FadeCount, Progress, ScreenLight, fade};
@@ -102,7 +101,7 @@ mod end {
             music: Vec::new(),
         };
         for pressed in finished {
-            finish(&mut report.state, rules, pressed, &mut report.music)?;
+            report.advance(rules, pressed)?;
         }
         Ok(report)
     }
@@ -126,37 +125,57 @@ mod end {
     }
 
     pub fn finish_work(
-        mut state: TitleState,
+        state: TitleState,
         rules: Rules,
         pressed: &Set<ControllerButton>,
     ) -> Result<TitleReport, UnsupportedStage> {
         let mut music = Vec::new();
-        finish(&mut state, rules, pressed, &mut music)?;
-        Ok(TitleReport { state, music })
+        let next = finish(state, rules, pressed, &mut music)?;
+        Ok(TitleReport { state: next, music })
+    }
+
+    impl TitleReport {
+        fn advance(
+            &mut self,
+            rules: Rules,
+            pressed: &Set<ControllerButton>,
+        ) -> Result<(), UnsupportedStage> {
+            self.state = finish(self.state, rules, pressed, &mut self.music)?;
+            Ok(())
+        }
     }
 
     fn finish(
-        state: &mut TitleState,
+        state: TitleState,
         rules: Rules,
         pressed: &Set<ControllerButton>,
         music: &mut Vec<MusicRequest>,
-    ) -> Result<(), UnsupportedStage> {
-        match state.stage {
-            TitleStage::Begun => state.stage = TitleStage::Loading,
-            TitleStage::Loading => finish_load(state, music, rules, pressed),
-            TitleStage::SkipDimming => skip_dim(state, music, rules),
-            TitleStage::Preparing => state.stage = TitleStage::Brightening,
-            TitleStage::Brightening => brighten(state, rules),
-            TitleStage::TitleScreen { countdown } => wait(state, rules, countdown, pressed),
+    ) -> Result<TitleState, UnsupportedStage> {
+        let next = match state.stage {
+            TitleStage::Begun => TitleState {
+                stage: TitleStage::Loading,
+                screen: state.screen,
+            },
+            TitleStage::Loading => finish_load(music, rules, pressed),
+            TitleStage::SkipDimming => skip_dim(state.screen, music, rules),
+            TitleStage::Preparing => TitleState {
+                stage: TitleStage::Brightening,
+                screen: state.screen,
+            },
+            TitleStage::Brightening => brighten(state.screen, rules),
+            TitleStage::TitleScreen { countdown } => TitleState {
+                stage: waiting_stage(rules, countdown, pressed),
+                screen: state.screen,
+            },
             TitleStage::Leaving {
                 countdown,
                 next_dim,
-            } => leave(state, rules, countdown, next_dim),
+            } => leave(state.screen, rules, countdown, next_dim),
             TitleStage::OpeningPlays | TitleStage::DemoBegins | TitleStage::FileSelectBegins => {
                 return Err(UnsupportedStage);
             }
-        }
-        Ok(())
+        };
+        Ok(next)
     }
 
     const fn finished(frame_end: &FrameEnd) -> &[Set<ControllerButton>] {
@@ -176,46 +195,57 @@ mod end {
     }
 
     fn finish_load(
-        state: &mut TitleState,
         music: &mut Vec<MusicRequest>,
         rules: Rules,
         pressed: &Set<ControllerButton>,
-    ) {
+    ) -> TitleState {
         music.extend(TITLE_LOADS);
-        state.screen = ScreenLight::FULL;
         if skip_pressed(pressed) {
-            skip_dim(state, music, rules);
+            skip_dim(ScreenLight::FULL, music, rules)
         } else {
-            state.stage = TitleStage::OpeningPlays;
+            TitleState {
+                stage: TitleStage::OpeningPlays,
+                screen: ScreenLight::FULL,
+            }
         }
     }
 
-    fn skip_dim(state: &mut TitleState, music: &mut Vec<MusicRequest>, rules: Rules) {
-        state.stage = match fades_without_count(&mut state.screen, rules.skip_dims()) {
+    fn skip_dim(screen: ScreenLight, music: &mut Vec<MusicRequest>, rules: Rules) -> TitleState {
+        let faded = fade(screen, FadeCount::ZERO, rules.skip_dims());
+        let stage = match faded.progress {
             Progress::Going => TitleStage::SkipDimming,
             Progress::Done => {
                 music.push(SKIP_DIMS);
                 TitleStage::Preparing
             }
         };
-    }
-
-    fn brighten(state: &mut TitleState, rules: Rules) {
-        if fades_without_count(&mut state.screen, rules.title_brightens()) == Progress::Done {
-            state.stage = TitleStage::TitleScreen {
-                countdown: DemoCountdown::whole(rules.demo_wait),
-            };
+        TitleState {
+            stage,
+            screen: faded.light,
         }
     }
 
-    fn wait(
-        state: &mut TitleState,
+    const fn brighten(screen: ScreenLight, rules: Rules) -> TitleState {
+        let faded = fade(screen, FadeCount::ZERO, rules.title_brightens());
+        let stage = match faded.progress {
+            Progress::Going => TitleStage::Brightening,
+            Progress::Done => TitleStage::TitleScreen {
+                countdown: DemoCountdown::whole(rules.demo_wait),
+            },
+        };
+        TitleState {
+            stage,
+            screen: faded.light,
+        }
+    }
+
+    fn waiting_stage(
         rules: Rules,
         countdown: DemoCountdown,
         pressed: &Set<ControllerButton>,
-    ) {
+    ) -> TitleStage {
         let remaining = countdown.counted_down();
-        state.stage = if remaining == DemoCountdown::RAN_OUT {
+        if remaining == DemoCountdown::RAN_OUT {
             TitleStage::DemoBegins
         } else if skip_pressed(pressed) {
             TitleStage::Leaving {
@@ -226,18 +256,26 @@ mod end {
             TitleStage::TitleScreen {
                 countdown: remaining,
             }
-        };
+        }
     }
 
-    fn leave(state: &mut TitleState, rules: Rules, countdown: DemoCountdown, next_dim: FadeCount) {
-        let fading = fade(state.screen, next_dim, rules.title_leaves());
-        state.screen = fading.light;
-        state.stage = match fading.progress {
+    fn leave(
+        screen: ScreenLight,
+        rules: Rules,
+        countdown: DemoCountdown,
+        next_dim: FadeCount,
+    ) -> TitleState {
+        let fading = fade(screen, next_dim, rules.title_leaves());
+        let stage = match fading.progress {
             Progress::Going => TitleStage::Leaving {
                 countdown,
                 next_dim: fading.count,
             },
             Progress::Done => TitleStage::FileSelectBegins,
         };
+        TitleState {
+            stage,
+            screen: fading.light,
+        }
     }
 }
