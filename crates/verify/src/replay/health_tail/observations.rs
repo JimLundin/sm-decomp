@@ -42,10 +42,8 @@ enum WarningSound {
     Stop,
 }
 
-impl TryFrom<Option<EffectOffer>> for WarningSound {
-    type Error = Outcome;
-
-    fn try_from(offer: Option<EffectOffer>) -> Result<Self, Outcome> {
+impl WarningSound {
+    fn observed(offer: Option<EffectOffer>) -> Result<Self, Outcome> {
         match offer {
             None => Ok(Self::None),
             Some(EffectOffer {
@@ -95,7 +93,7 @@ impl Expected {
     ) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
         let expected = self.project()?;
         let actual = project(&Cut {
-            health: &Maintenance::new(state.health, WarningSound::try_from(health.warning_sound)?),
+            health: &Maintenance::new(state.health, WarningSound::observed(health.warning_sound)?),
             protection: state.health.protection.get(),
             protection_drawn: health.protection_drawn.get(),
             drawn_energy: state.samus.appearance.drawn_energy.get(),

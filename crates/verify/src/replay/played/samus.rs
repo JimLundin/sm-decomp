@@ -115,7 +115,10 @@ fn parts(samus: &player::movement::Samus) -> Result<Vec<Observation>, Outcome> {
         run(&samus.run)?,
         Observation::encoded("movement.vertical", &vertical)?,
         Observation::encoded("movement.seat", &samus.seat)?,
-        Observation::encoded("movement.choices", &ordinary::Choices::from(samus.choices))?,
+        Observation::encoded(
+            "movement.choices",
+            &ordinary::Choices::observed(samus.choices),
+        )?,
         Observation::encoded("movement.jump-held", &samus.jump_held)?,
         knockback(samus.knockback)?,
         Observation::encoded("movement.position", &samus.position)?,

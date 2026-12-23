@@ -153,8 +153,8 @@ pub(crate) struct Choices {
     before: Chosen,
 }
 
-impl From<player::movement::Choices> for Choices {
-    fn from(choices: player::movement::Choices) -> Self {
+impl Choices {
+    pub(crate) const fn observed(choices: player::movement::Choices) -> Self {
         Self {
             latest: classify(Some(choices.latest)),
             before: classify(choices.before),
@@ -197,7 +197,7 @@ pub(crate) fn state_observation(
                 run: state.run,
                 vertical: state.vertical,
                 pose: state.pose,
-                choices: state.choices.into(),
+                choices: Choices::observed(state.choices),
                 seat: state.seat,
                 jump_held: state.jump_held,
                 knockback: state.knockback,

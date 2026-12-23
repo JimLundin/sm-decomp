@@ -426,8 +426,8 @@ struct RecordedBeam {
     picture: Option<String>,
 }
 
-impl From<&beam::ShotBody> for RecordedBeam {
-    fn from(body: &beam::ShotBody) -> Self {
+impl RecordedBeam {
+    fn observed(body: &beam::ShotBody) -> Self {
         Self {
             position: body.position,
             heading: body.heading,
@@ -473,9 +473,11 @@ fn project(state: &beam::State) -> Result<Vec<Observation>, Outcome> {
                     available,
                 ),
                 beam::ShotState::Flying { body, consumed } => {
-                    (Slot::Flying(body.into()), *consumed)
+                    (Slot::Flying(RecordedBeam::observed(body)), *consumed)
                 }
-                beam::ShotState::Impact { body } => (Slot::Impact(body.into()), available),
+                beam::ShotState::Impact { body } => {
+                    (Slot::Impact(RecordedBeam::observed(body)), available)
+                }
             }
         })
         .unzip();
