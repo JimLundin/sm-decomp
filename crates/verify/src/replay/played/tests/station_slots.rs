@@ -176,6 +176,11 @@ fn check_shutter(run: &Run<'_>, output: &Outputs, cut: u64) -> Result<(), Outcom
     }
 }
 
+struct ObservedOccupant {
+    slot: u16,
+    actor: RoomActor,
+}
+
 fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(), Outcome> {
     if turn.cut != change {
         return Ok(());
@@ -185,10 +190,14 @@ fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(
     let mut expected = ceres::doors(wram)?
         .into_iter()
         .map(|slot| {
-            Ok((
-                slot.index(),
-                RoomActor::Door(ceres::seed(wram, slot, &run.played.content().door_program)?),
-            ))
+            Ok(ObservedOccupant {
+                slot: slot.index(),
+                actor: RoomActor::Door(ceres::seed(
+                    wram,
+                    slot,
+                    &run.played.content().door_program,
+                )?),
+            })
         })
         .collect::<Result<Vec<_>, Outcome>>()?;
     expected.extend(
@@ -198,9 +207,12 @@ fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(
                 wram,
                 &run.played.content().vent_content.programs,
             )?)
-            .map(|(slot, vent)| (slot, RoomActor::Vent(vent))),
+            .map(|(slot, vent)| ObservedOccupant {
+                slot,
+                actor: RoomActor::Vent(vent),
+            }),
     );
-    expected.sort_by_key(|(slot, _)| *slot);
+    expected.sort_by_key(|entry| entry.slot);
     let head =
         if let Some(ridley) = crate::replay::ridley::seed(wram, &run.played.content().ridley)? {
             Some(HeadActor::Ridley(ridley))
@@ -215,7 +227,7 @@ fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(
         .chain(
             expected
                 .into_iter()
-                .map(|(slot, occupant)| (usize::from(slot), StationActor::Room(occupant))),
+                .map(|entry| (usize::from(entry.slot), StationActor::Room(entry.actor))),
         );
     if actors
         .occupied()
