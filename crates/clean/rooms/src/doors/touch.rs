@@ -31,17 +31,20 @@ impl DoorCell {
         content: &RoomContent,
         mut dark_beyond: impl FnMut(DoorwayId) -> Result<ItemVisibility, E>,
     ) -> Result<Vec<Self>, Unlisted<E>> {
-        let mut listed = Vec::new();
-        for contact in cells.room_door_contacts(content) {
-            let response = contact.map_err(Unlisted::Refused)?;
-            listed
-                .extend(Self::from_contact(response, &mut dark_beyond).map_err(Unlisted::Beyond)?);
-        }
-        Ok(listed)
+        cells
+            .room_door_contacts(content)
+            .filter_map(|row| match row {
+                Ok((cell, contact)) => Self::from_contact(cell, contact, &mut dark_beyond)
+                    .map_err(Unlisted::Beyond)
+                    .transpose(),
+                Err(refusal) => Some(Err(Unlisted::Refused(refusal))),
+            })
+            .collect()
     }
 
     pub(crate) fn from_contact<E>(
-        (cell, contact): (Cell, DoorContact),
+        cell: Cell,
+        contact: DoorContact,
         mut dark_beyond: impl FnMut(DoorwayId) -> Result<ItemVisibility, E>,
     ) -> Result<Option<Self>, E> {
         let relation = match contact {

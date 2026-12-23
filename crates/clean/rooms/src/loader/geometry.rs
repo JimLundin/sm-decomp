@@ -24,6 +24,19 @@ struct RoomGeometry {
     conditional: Vec<Result<BuiltRoom, RoomLoadRefusal>>,
 }
 
+impl RoomGeometry {
+    fn build(room: &RoomPlan, plans: &LoaderPlans) -> Self {
+        Self {
+            usual: build(room, &room.usual, plans),
+            conditional: room
+                .versions
+                .iter()
+                .map(|version| build(room, &version.plan, plans))
+                .collect(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BuiltRoom {
     blocks: State,
@@ -35,12 +48,21 @@ pub struct BuiltRoom {
 impl BuiltRoom {
     #[must_use]
     pub fn start_blocks(&self, preceding_screens: Option<&Screens>) -> State {
-        let mut blocks = self.blocks.clone();
-        if preceding_screens.is_some() {
-            blocks.screens =
-                Screens::at_room_start(blocks.screens.size, &self.screens, preceding_screens);
+        let State {
+            cells,
+            places,
+            screens,
+        } = &self.blocks;
+        State {
+            cells: cells.clone(),
+            places: places.clone(),
+            screens: match preceding_screens {
+                Some(preceding) => {
+                    Screens::at_room_start(screens.size, &self.screens, Some(preceding))
+                }
+                None => screens.clone(),
+            },
         }
-        blocks
     }
 
     #[must_use]
@@ -60,17 +82,7 @@ impl LoaderPlans {
         let geometry = self
             .rooms
             .iter()
-            .map(|(&id, room)| {
-                let geometry = RoomGeometry {
-                    usual: build(room, &room.usual, &self),
-                    conditional: room
-                        .versions
-                        .iter()
-                        .map(|version| build(room, &version.plan, &self))
-                        .collect(),
-                };
-                (id, geometry)
-            })
+            .map(|(&id, room)| (id, RoomGeometry::build(room, &self)))
             .collect();
         LoaderContent {
             plans: self,
@@ -173,6 +185,6 @@ fn door_cells(
     };
     contacts
         .into_iter()
-        .filter_map(|contact| DoorCell::from_contact(contact, dark_beyond).transpose())
+        .filter_map(|(at, contact)| DoorCell::from_contact(at, contact, dark_beyond).transpose())
         .collect()
 }
