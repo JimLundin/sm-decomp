@@ -35,7 +35,7 @@ pub struct ContactEdges {
 
 #[must_use]
 pub fn edges_touch(edges: ContactEdges, body: Hitbox) -> bool {
-    let (centre, radius) = (body.centre, body.radius);
+    let Hitbox { centre, radius, .. } = body;
     part_below(edges.left.0, (centre.x + radius.x).0)
         && !part_below(edges.right.0, (centre.x - radius.x).0)
         && part_below(edges.top.0, (centre.y + radius.y).0)
