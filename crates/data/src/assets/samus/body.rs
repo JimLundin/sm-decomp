@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use player::appearance::{
-    BodyHalf, BodyLook, BodyPiece, Clip, ElevatorArt, Figure, MountedFrame, Paces, StandingLook,
-    StandingPoseArt, StandingStepArt, Step, StepPicture,
+    BodyHalf, BodyLook, BodyPiece, Clip, ElevatorArt, Figure, FrameTiles, MountedFrame, Paces,
+    StandingLook, StandingPoseArt, StandingStepArt, Step, StepPicture, TilesId,
 };
 
 use super::super::InvalidContent;
@@ -26,56 +26,74 @@ impl Body {
     }
 
     fn validate_frames(&self, entry: &FigureClip) -> Result<(), InvalidContent> {
-        if let Some(step) = (0..=u8::MAX)
+        let steps = (0..=u8::MAX)
             .map(Step)
-            .take(entry.clip.program().steps().len())
-            .find(|&step| !matches!(entry.clip.frame(step), Some(frame) if self.frame_fits(frame)))
-        {
-            return Err(InvalidContent::BodyFrame(BodyLook {
-                figure: entry.figure,
-                step,
-            }));
+            .take(entry.clip.program().steps().len());
+        for step in steps {
+            self.validate_frame(entry, step)?;
         }
         Ok(())
     }
 
-    fn frame_fits(&self, frame: &MountedFrame) -> bool {
-        if let Some(picture) = &frame.picture
-            && !picture_fits(picture)
-        {
-            return false;
-        }
-        let Some(tiles) = frame.tiles else {
-            return true;
+    fn validate_frame(&self, entry: &FigureClip, step: Step) -> Result<(), InvalidContent> {
+        let look = BodyLook {
+            figure: entry.figure,
+            step,
         };
-        let has_upload =
-            |tile: player::appearance::TilesId| self.uploads.get(usize::from(tile.0)).is_some();
-        std::iter::once(tiles.top)
-            .chain(tiles.bottom)
-            .all(has_upload)
+        let frame = entry
+            .clip
+            .frame(step)
+            .ok_or(InvalidContent::BodyFrame(look))?;
+        self.validate_drawing(frame, look)
+    }
+
+    fn validate_drawing(&self, frame: &MountedFrame, look: BodyLook) -> Result<(), InvalidContent> {
+        let invalid = InvalidContent::BodyFrame(look);
+        match frame
+            .picture
+            .as_ref()
+            .filter(|picture| !is_picture_drawable(picture))
+        {
+            Some(_) => Err(invalid),
+            None => Ok(()),
+        }?;
+        if let Some(tiles) = frame.tiles {
+            self.validate_uploads(tiles, invalid)?;
+        }
+        Ok(())
+    }
+
+    fn validate_uploads(
+        &self,
+        tiles: FrameTiles,
+        invalid: InvalidContent,
+    ) -> Result<(), InvalidContent> {
+        for TilesId(index) in std::iter::once(tiles.top).chain(tiles.bottom) {
+            let _ = self.uploads.get(usize::from(index)).ok_or(invalid)?;
+        }
+        Ok(())
     }
 }
 
-fn picture_fits(picture: &StepPicture) -> bool {
-    let pieces_fit = picture
+fn is_picture_drawable(picture: &StepPicture) -> bool {
+    picture
         .upper
         .iter()
         .chain(&picture.lower)
         .flatten()
-        .all(body_piece_fits);
-    pieces_fit
+        .all(is_piece_drawable)
         && picture
             .chest
             .into_iter()
-            .all(|chest| sprite_style_fits(chest.tile, chest.palette, chest.priority))
+            .all(|chest| is_style_drawable(chest.tile, chest.palette, chest.priority))
 }
 
-const fn body_piece_fits(piece: &BodyPiece) -> bool {
+const fn is_piece_drawable(piece: &BodyPiece) -> bool {
     let style = piece.style;
-    sprite_style_fits(style.tile, style.palette, style.priority)
+    is_style_drawable(style.tile, style.palette, style.priority)
 }
 
-const fn sprite_style_fits(tile: u16, palette: u8, priority: u8) -> bool {
+const fn is_style_drawable(tile: u16, palette: u8, priority: u8) -> bool {
     use render::sprite::{SpriteColourRow, SpritePicture, SpritePriority};
     SpritePicture::new(tile).is_some()
         && SpriteColourRow::new(palette).is_some()
@@ -111,6 +129,16 @@ impl TryFrom<ClipRows> for Clips {
     }
 }
 
+impl FigureClip {
+    fn validate(&self, native: &map::NativeFigures, paces: &Paces) -> Result<(), InvalidContent> {
+        if native.contains(self.figure) && self.clip.admits(self.figure, paces) {
+            Ok(())
+        } else {
+            Err(InvalidContent::SamusClip(self.figure))
+        }
+    }
+}
+
 impl Clips {
     pub fn new(figures: Vec<FigureClip>, paces: Paces) -> Result<Self, Figure> {
         let by_figure = super::super::positions(&figures, |entry| entry.figure)?;
@@ -123,17 +151,12 @@ impl Clips {
 
     fn validate(&self) -> Result<(), InvalidContent> {
         let native = map::NativeFigures::from_map().map_err(InvalidContent::SamusClip)?;
-        if let Some(entry) = self.figures.iter().find(|entry| {
-            !native.contains(entry.figure) || !entry.clip.admits(entry.figure, &self.paces)
-        }) {
-            return Err(InvalidContent::SamusClip(entry.figure));
+        for entry in &self.figures {
+            entry.validate(&native, &self.paces)?;
         }
-        if let Some(figure) = map::MAP
-            .iter()
-            .map(|entry| entry.figure())
-            .find(|&figure| self.get(figure).is_none())
-        {
-            return Err(InvalidContent::SamusClip(figure));
+        for entry in &map::MAP {
+            let figure = entry.figure();
+            let _ = self.get(figure).ok_or(InvalidContent::SamusClip(figure))?;
         }
         Ok(())
     }
@@ -192,14 +215,14 @@ impl Standing {
         clip: &Clip,
         painting: Option<&StandingStepArt<StandingStripId>>,
     ) -> Result<(), InvalidContent> {
-        if clip.hold(look.step).is_some() != painting.is_some() {
-            return Err(InvalidContent::StandingLook(look));
+        match (clip.hold(look.step), painting) {
+            (Some(_), Some(drawing)) => {
+                self.validate_half(look, &drawing.upper)?;
+                self.validate_half(look, &drawing.lower)
+            }
+            (None, None) => Ok(()),
+            (Some(_), None) | (None, Some(_)) => Err(InvalidContent::StandingLook(look)),
         }
-        if let Some(drawing) = painting {
-            self.validate_half(look, &drawing.upper)?;
-            self.validate_half(look, &drawing.lower)?;
-        }
-        Ok(())
     }
 
     fn validate_half(
@@ -207,14 +230,15 @@ impl Standing {
         look: StandingLook,
         half: &BodyHalf<StandingStripId>,
     ) -> Result<(), InvalidContent> {
-        if !half.pieces.iter().all(body_piece_fits) {
-            return Err(InvalidContent::StandingLook(look));
-        }
-        if let Some(strip) = std::iter::once(half.first_strip)
-            .chain(half.second_strip)
-            .find(|strip| !self.uploads.contains_key(strip))
-        {
-            return Err(InvalidContent::StandingStrip(strip));
+        match half.pieces.iter().find(|piece| !is_piece_drawable(piece)) {
+            Some(_) => Err(InvalidContent::StandingLook(look)),
+            None => Ok(()),
+        }?;
+        for strip in std::iter::once(half.first_strip).chain(half.second_strip) {
+            let _ = self
+                .uploads
+                .get(&strip)
+                .ok_or(InvalidContent::StandingStrip(strip))?;
         }
         Ok(())
     }
