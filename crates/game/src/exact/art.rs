@@ -39,16 +39,19 @@ pub(crate) fn planar_tile(tile: &Tile) -> impl Iterator<Item = u16> {
 }
 
 fn row_planes(row: [u8; TILE_SIDE]) -> [u8; 4] {
-    let mut planes = [0u8; 4];
-    for (x, pixel) in row.into_iter().enumerate() {
-        let shift = TILE_SIDE.wrapping_sub(1).wrapping_sub(x);
-        let [zero, one, two, three] = &mut planes;
-        *zero |= (pixel & 1) << shift;
-        *one |= ((pixel >> 1) & 1) << shift;
-        *two |= ((pixel >> 2) & 1) << shift;
-        *three |= ((pixel >> 3) & 1) << shift;
-    }
-    planes
+    row.into_iter()
+        .enumerate()
+        .fold([0; 4], |planes, (x, pixel)| add_pixel(planes, x, pixel))
+}
+
+const fn add_pixel([zero, one, two, three]: [u8; 4], x: usize, pixel: u8) -> [u8; 4] {
+    let shift = TILE_SIDE.wrapping_sub(1).wrapping_sub(x);
+    [
+        zero | ((pixel & 1) << shift),
+        one | (((pixel >> 1) & 1) << shift),
+        two | (((pixel >> 2) & 1) << shift),
+        three | (((pixel >> 3) & 1) << shift),
+    ]
 }
 
 pub(crate) fn affine_map_patch(
