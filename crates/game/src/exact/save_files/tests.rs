@@ -57,16 +57,13 @@ fn recognized_and_opaque_supply_words_round_trip() {
         (5, Stored::Known(Some(Selectable::XRayScope))),
         (u16::MAX, Stored::Unrecognized(OpaqueValue::Word(u16::MAX))),
     ] {
-        payload.as_mut_slice()[24] = weapon;
         for (mode, reserve_mode) in [
             (0, Stored::Known(ReserveMode::NoTank)),
             (1, Stored::Known(ReserveMode::Automatic)),
             (2, Stored::Known(ReserveMode::Manual)),
             (u16::MAX, Stored::Unrecognized(OpaqueValue::Word(u16::MAX))),
         ] {
-            payload.as_mut_slice()[15] = mode;
-            payload.as_mut_slice()[18] = u16::MAX;
-            payload.as_mut_slice()[19] = 10;
+            SupplyWords { mode, weapon }.install(&mut payload);
             let run = format.decode(&payload);
             assert_eq!(run.profile.weapon, selected);
             assert_eq!(run.profile.reserve_mode, reserve_mode);
@@ -96,7 +93,6 @@ fn destination_and_area_words_round_trip_even_when_unnamed() {
         (0x22, Destination::ZebesFlight),
         (6, Destination::Unrecognized(OpaqueValue::Word(6))),
     ] {
-        payload.as_mut_slice()[170] = code;
         for (stored, area) in [
             (0, StoredArea::Known(Area::Crateria)),
             (1, StoredArea::Known(Area::Brinstar)),
@@ -107,12 +103,46 @@ fn destination_and_area_words_round_trip_even_when_unnamed() {
             (6, StoredArea::Known(Area::Ceres)),
             (7, StoredArea::Unrecognized(OpaqueValue::Word(7))),
         ] {
-            payload.as_mut_slice()[172] = stored;
+            RestartWords {
+                destination: code,
+                area: stored,
+            }
+            .install(&mut payload);
             let run = format.decode(&payload);
             assert_eq!(run.restart.destination, destination);
             assert_eq!(run.restart.area, area);
             assert_eq!(format.encode(&run), payload);
         }
+    }
+}
+
+struct SupplyWords {
+    mode: u16,
+    weapon: u16,
+}
+
+impl SupplyWords {
+    fn install(self, payload: &mut EncodedRun) {
+        payload
+            .as_mut_slice()
+            .get_mut(15..25)
+            .unwrap()
+            .copy_from_slice(&[self.mode, 0, 0, u16::MAX, 10, 0, 0, 0, 0, self.weapon]);
+    }
+}
+
+struct RestartWords {
+    destination: u16,
+    area: u16,
+}
+
+impl RestartWords {
+    fn install(self, payload: &mut EncodedRun) {
+        payload
+            .as_mut_slice()
+            .get_mut(170..173)
+            .unwrap()
+            .copy_from_slice(&[self.destination, 0, self.area]);
     }
 }
 
