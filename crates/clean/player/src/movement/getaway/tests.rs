@@ -1,4 +1,4 @@
-use super::*;
+use super::{GetawaySlowdown, Side, displacement, num};
 
 #[test]
 fn signed_clamp_keeps_the_fractional_word() {

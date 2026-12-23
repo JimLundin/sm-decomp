@@ -1,4 +1,4 @@
-use super::*;
+use super::{Action, Aim, Body, Pose, Start, Step, start_of};
 use crate::pose::tests::every_pose;
 
 #[test]

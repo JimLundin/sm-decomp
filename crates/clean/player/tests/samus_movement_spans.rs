@@ -46,12 +46,13 @@ fn answer(
 ) -> Result<SpanCell, Overread> {
     let (number, cell) = read.ok_or(Overread::Span(span))?;
     if matches!(whole_row_limit, Some(limit) if number >= usize::from(limit)) {
-        return Err(Overread::Row(span));
+        Err(Overread::Row(span))
+    } else {
+        Ok(SpanCell {
+            cell: cell.into(),
+            block: Block::Solid,
+        })
     }
-    Ok(SpanCell {
-        cell: cell.into(),
-        block: Block::Solid,
-    })
 }
 
 fn first_step(room: &SolidRoom) -> Result<Outcome, Unmoved<Overread>> {

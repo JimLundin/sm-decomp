@@ -61,9 +61,10 @@ impl ClipProgress {
 
     pub(crate) fn due_successor(self) -> Option<Step> {
         if self.time_left() > Frames::LAST {
-            return None;
+            None
+        } else {
+            self.step().next()
         }
-        self.step().next()
     }
 
     pub(crate) const fn for_playback(self) -> Cursor {
@@ -100,9 +101,10 @@ impl TryFrom<Cursor> for ClipProgress {
             || cursor.counter.is_some()
             || matches!(cursor.at, At::Before(_)) && cursor.hold != ProgramFrames::ONE
         {
-            return Err(InvalidClipProgress);
+            Err(InvalidClipProgress)
+        } else {
+            Ok(Self(cursor))
         }
-        Ok(Self(cursor))
     }
 }
 
