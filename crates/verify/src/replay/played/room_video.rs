@@ -322,36 +322,54 @@ enum GraphicsProgress {
     Ready,
 }
 
-fn arrival_graphics(
-    room: &RoomVideo,
-    start: Readiness,
-) -> Option<(&'static str, GraphicsProgress)> {
+struct ArrivalGraphics {
+    milestone: GraphicsMilestone,
+    progress: GraphicsProgress,
+}
+
+enum GraphicsMilestone {
+    CommonBackground,
+    CommonObjects,
+    EnemyArt,
+}
+
+impl GraphicsMilestone {
+    const fn field(&self) -> &'static str {
+        match self {
+            Self::CommonBackground => "room-video.common-background-ready",
+            Self::CommonObjects => "room-video.common-objects-ready",
+            Self::EnemyArt => "room-video.enemy-art-staged",
+        }
+    }
+}
+
+fn arrival_graphics(room: &RoomVideo, start: Readiness) -> Option<ArrivalGraphics> {
     use GraphicsProgress::{Ready, Waiting};
     match start {
-        Readiness::StandardBackground => Some((
-            "room-video.common-background-ready",
-            if room.standard_objects() == Some(StandardObjects::Loading) {
+        Readiness::StandardBackground => Some(ArrivalGraphics {
+            milestone: GraphicsMilestone::CommonBackground,
+            progress: if room.standard_objects() == Some(StandardObjects::Loading) {
                 Ready
             } else {
                 Waiting
             },
-        )),
-        Readiness::StandardObjectsFinished => Some((
-            "room-video.common-objects-ready",
-            if room.standard_objects() == Some(StandardObjects::Published) {
+        }),
+        Readiness::StandardObjectsFinished => Some(ArrivalGraphics {
+            milestone: GraphicsMilestone::CommonObjects,
+            progress: if room.standard_objects() == Some(StandardObjects::Published) {
                 Ready
             } else {
                 Waiting
             },
-        )),
-        Readiness::RoomEffects => Some((
-            "room-video.enemy-art-staged",
-            if room.staged_enemy_tiles().is_some() {
+        }),
+        Readiness::RoomEffects => Some(ArrivalGraphics {
+            milestone: GraphicsMilestone::EnemyArt,
+            progress: if room.staged_enemy_tiles().is_some() {
                 Ready
             } else {
                 Waiting
             },
-        )),
+        }),
         Readiness::NotYet
         | Readiness::BeamGraphics
         | Readiness::EnemyGraphics
@@ -373,8 +391,16 @@ fn compare_arrival(
         passing,
         ..
     } = frame;
-    if let Some((field, progress)) = arrival_graphics(room, passing.admitted.start) {
-        ComparedField { cut, field }.record(
+    if let Some(ArrivalGraphics {
+        milestone,
+        progress,
+    }) = arrival_graphics(room, passing.admitted.start)
+    {
+        ComparedField {
+            cut,
+            field: milestone.field(),
+        }
+        .record(
             &GraphicsProgress::Ready,
             &progress,
             Fields { expected, actual },
