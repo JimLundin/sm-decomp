@@ -360,26 +360,33 @@ impl<Picture> CutRun<'_, Picture> {
             scene: &state.scene,
             report: &frame.stage_step,
         };
-        let Ok(turned) = room.turn(turn, context) else {
-            self.events.push(IntroCutEvent::RoomRefused(needed));
-            return;
-        };
-        let IntroWork::AwaitingRoom {
+        match room.turn(turn, context).ok() {
+            Some(turned) => self.complete_room_turn(state, turn, turned),
+            None => self.events.push(IntroCutEvent::RoomRefused(needed)),
+        }
+    }
+
+    fn complete_room_turn(
+        &mut self,
+        state: &mut IntroTiming<Picture>,
+        turn: IntroRoomTurn,
+        turned: IntroRoomTurned<Picture>,
+    ) {
+        if let IntroWork::AwaitingRoom {
+            room: needed,
             frame: waiting_frame,
             sample,
-            ..
         } = core::mem::replace(&mut state.work, IntroWork::AtRest)
-        else {
-            return;
-        };
-        self.events.push(IntroCutEvent::RoomTurned(turn));
-        self.events
-            .extend(turned.sounds.into_iter().map(IntroCutEvent::RoomSound));
-        let delivered = Delivered::of(&waiting_frame.stage_step);
-        let report = waiting_frame.finish(&mut state.scene, self.script, turned.replies);
-        let picture = shown_room(needed, state.scene.fight, turned.picture);
-        self.deliver_completed(&report, delivered);
-        state.work = prepared(&state.scene, sample, report, Some(picture));
+        {
+            self.events.push(IntroCutEvent::RoomTurned(turn));
+            self.events
+                .extend(turned.sounds.into_iter().map(IntroCutEvent::RoomSound));
+            let delivered = Delivered::of(&waiting_frame.stage_step);
+            let report = waiting_frame.finish(&mut state.scene, self.script, turned.replies);
+            let picture = shown_room(needed, state.scene.fight, turned.picture);
+            self.deliver_completed(&report, delivered);
+            state.work = prepared(&state.scene, sample, report, Some(picture));
+        }
     }
 
     fn publish(&mut self, state: &mut IntroTiming<Picture>) {
