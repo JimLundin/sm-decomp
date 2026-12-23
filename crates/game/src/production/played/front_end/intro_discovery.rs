@@ -140,7 +140,11 @@ fn advance_room(
         (Some(playback::Handoff::Release), Some(discovery::DiscoveryRequest::FinishDiscovery)) => {
             room.actor = release(
                 (&room.actor, owners),
-                (phase, pad, previous),
+                ReleaseControl {
+                    phase,
+                    pad,
+                    previous,
+                },
                 (motion, content),
             )?;
             Ok(Vec::new())
@@ -180,9 +184,19 @@ fn advance_room(
     }
 }
 
+struct ReleaseControl {
+    phase: ScenePhase,
+    pad: intro_rooms::DemoPad,
+    previous: projectiles::ShootPress,
+}
+
 fn release(
     (before, owners): (&intro_rooms::Actor, &mut TurnOwners<'_>),
-    (phase, pad, previous): (ScenePhase, intro_rooms::DemoPad, projectiles::ShootPress),
+    ReleaseControl {
+        phase,
+        pad,
+        previous,
+    }: ReleaseControl,
     (motion, content): (&intro_rooms::Motion<'_>, &ActorsContent),
 ) -> Result<intro_rooms::Actor, Fault> {
     let mut actor = before.clone();
