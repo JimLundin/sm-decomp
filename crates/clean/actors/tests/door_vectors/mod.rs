@@ -242,7 +242,7 @@ impl DoorEdit {
                 admitted,
             } => {
                 let to = target.index(&fixture);
-                fixture.rows.steps_mut()[fixture.entries[variant].0] = Step::Goto(to);
+                *fixture.rows.step_mut(fixture.entries[variant]).unwrap() = Step::Goto(to);
                 admitted
             }
             Self::NearSuccessor {
@@ -253,7 +253,7 @@ impl DoorEdit {
             } => {
                 let show = fixture.show_index(variant, phase(name, None));
                 let to = target.index(&fixture);
-                let choice = door_choice(&mut fixture.rows.steps_mut()[show.next().0]);
+                let choice = door_choice(fixture.rows.step_mut(show.next()).unwrap());
                 assert_eq!(choice.when, DoorCondition::SamusNear);
                 choice.then = to;
                 admitted
@@ -278,7 +278,7 @@ impl DoorEdit {
                 admitted,
             } => {
                 let show = fixture.show_index(variant, phase(name, None));
-                check_ridley_draw(&fixture.rows.steps()[show.0], ridley_draw, admitted);
+                check_ridley_draw(fixture.rows.step(show).unwrap(), ridley_draw, admitted);
                 return;
             }
             Self::HoldRole {
@@ -289,7 +289,7 @@ impl DoorEdit {
                 admitted,
             } => {
                 let show = fixture.show_index(variant, phase(name, step));
-                role.edit(&mut fixture.rows.steps_mut()[show.0]);
+                role.edit(fixture.rows.step_mut(show).unwrap());
                 admitted
             }
             Self::OpeningSignals {
@@ -318,8 +318,9 @@ impl FixtureRows {
 
     fn loop_at_entry(&mut self, variant: DoorVariant) {
         let at = self.entries[variant];
-        let starting = target_of_jump(&self.rows.steps()[at.0]);
-        self.rows.steps_mut()[at.0] = Step::Family(DoorChoice {
+        let row = self.rows.step_mut(at).unwrap();
+        let starting = target_of_jump(row);
+        *row = Step::Family(DoorChoice {
             when: DoorCondition::SamusNear,
             then: at,
             otherwise: starting,
@@ -865,7 +866,7 @@ fn a_reachable_placement_loop_fails_content_admission() {
     let mut fixture = reference_rows();
     let variant = DoorVariant::DoorRight;
     let entry = fixture.entries[variant];
-    fixture.rows.steps_mut()[entry.0] = Step::Goto(entry);
+    *fixture.rows.step_mut(entry).unwrap() = Step::Goto(entry);
     assert!(fixture.admit().is_none());
 }
 
