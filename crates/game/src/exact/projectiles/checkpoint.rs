@@ -96,7 +96,7 @@ mod slots {
         slots: &EnumMap<beam::ShotSlot, beam::ShotState>,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
-        EnumMap::from_fn(|slot: beam::ShotSlot| ShotRef(&slots[slot])).serialize(serializer)
+        EnumMap::from_fn(|slot| ShotRef(&slots[slot])).serialize(serializer)
     }
 
     pub(super) fn deserialize<'de, D: Deserializer<'de>>(

@@ -168,7 +168,7 @@ pub fn flashback_rooms(intro: &IntroRooms) -> Result<FlashbackRooms, ContentFaul
 }
 
 fn start_place(place: &data::assets::start::StartPlace) -> StartPlacePlan {
-    let whole = |(x, y): (u16, u16)| Pair {
+    let whole = |(x, y)| Pair {
         x: types::fixed(core::num::Wrapping(x), 0),
         y: types::fixed(core::num::Wrapping(y), 0),
     };

@@ -325,7 +325,7 @@ pub fn start(
     start: &data::assets::start::NewGame,
     place: &data::assets::start::StartPlace,
 ) -> Start {
-    let pair = |(x, y): (u16, u16)| types::Pair {
+    let pair = |(x, y)| types::Pair {
         x: core::num::Wrapping(x),
         y: core::num::Wrapping(y),
     };
