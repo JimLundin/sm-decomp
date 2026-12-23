@@ -107,7 +107,7 @@ impl<'a> Reader<'a> {
     }
 
     pub fn array<const N: usize>(self, at: Place) -> Result<[u8; N], Refused> {
-        self.bytes(at, N)?
+        self.tail(at)?
             .first_chunk()
             .copied()
             .ok_or_else(|| self.refused(Why::Outside))
