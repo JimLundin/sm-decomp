@@ -160,7 +160,7 @@ impl RoomAdmission {
     }
 
     pub fn after_flight(&self, flight: &mut Production) -> Result<(), AdmissionFault> {
-        use crate::{ModeState, VideoState};
+        use crate::VideoState;
         let Some(SceneContent::CeresFlight(content)) = &flight.context.content.scene else {
             return Err(AdmissionFault::WrongScope);
         };
@@ -187,16 +187,13 @@ impl RoomAdmission {
         )
         .map_err(AdmissionFault::Played)?;
         let mut world = flight.state.clone();
-        video.video = world
+        let platform = world
             .video
             .take()
             .and_then(VideoState::into_platform)
             .ok_or(AdmissionFault::WrongScope)?;
-        video.published_light = Some(brightness);
-        world.video = Some(VideoState::Room(Box::new(video)));
-        world.mode = Some(ModeState::Played(Box::new(room)));
-        world.frame_clock = Some(clock);
-        world.progress = Some(Progress::default());
+        video.install_arrival_image(platform, brightness);
+        world.arrived(room, video, clock);
         let scene_content = Content {
             scene: Some(SceneContent::Played(Arc::clone(&self.content))),
             ..flight.context.content.clone()
@@ -338,6 +335,26 @@ impl Production {
         *self = Self::admit_world(admitted, self.selection, loaded_content, production_rules)
             .map_err(ShaftAdmissionFault::Admission)?;
         Ok(())
+    }
+}
+
+impl crate::State {
+    fn arrived(&mut self, room: played::State, video: RoomVideo, clock: played::frame::State) {
+        self.video = Some(crate::VideoState::Room(Box::new(video)));
+        self.mode = Some(crate::ModeState::Played(Box::new(room)));
+        self.frame_clock = Some(clock);
+        self.progress = Some(Progress::default());
+    }
+}
+
+impl RoomVideo {
+    fn install_arrival_image(
+        &mut self,
+        platform: Box<crate::state::video::Video>,
+        brightness: render::light::ScreenLight,
+    ) {
+        self.video = platform;
+        self.published_light = Some(brightness);
     }
 }
 
