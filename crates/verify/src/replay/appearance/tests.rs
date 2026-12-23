@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    Appearance, AppearanceContent, Content, Frames, Outcome, actual, expected, figure, input, seed,
+    sounds_waiting, validate_step,
+};
 use crate::replay::tests::write_word;
 
 #[test]
