@@ -99,15 +99,18 @@ fn earlier_music() -> [MusicRequest; 1] {
     )))]
 }
 
-struct Loader<'v> {
+struct Loader {
     completion: Option<CompletionCase>,
     offered_draws: Option<u16>,
-    visits: &'v mut Vec<DoorwayId>,
 }
 
-impl Loader<'_> {
-    fn load(self, doorway: DoorwayId) -> Result<LoadedPassageRoom<LoadedRoom>, LoaderFault> {
-        self.visits.push(doorway);
+impl Loader {
+    fn load(
+        self,
+        doorway: DoorwayId,
+        visits: &mut Vec<DoorwayId>,
+    ) -> Result<LoadedPassageRoom<LoadedRoom>, LoaderFault> {
+        visits.push(doorway);
         let replied = |target| {
             Some(RoomLoadCompletion {
                 doorway: target,
@@ -272,9 +275,10 @@ fn each_door_export_hands_its_load_to_the_requesting_doorway() {
         let loader = Loader {
             completion: row.completion,
             offered_draws: row.offered_draws,
-            visits: &mut visits,
         };
-        let outcome = passage_load_handoff(exports.room_load(), |doorway| loader.load(doorway));
+        let outcome = passage_load_handoff(exports.room_load(), |doorway| {
+            loader.load(doorway, &mut visits)
+        });
 
         assert_eq!(visits.len(), row.loader_calls, "{id}: loader calls");
         let received = row.loader_receives.map(doorway);
