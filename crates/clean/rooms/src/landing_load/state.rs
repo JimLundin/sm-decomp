@@ -123,7 +123,7 @@ impl SpriteProgress {
         Self::new(self.length, Bytes(self.accepted.0.checked_add(bytes.0)?))
     }
 
-    pub(super) const fn fully_accepted(self) -> bool {
+    pub(super) const fn is_fully_accepted(self) -> bool {
         self.accepted.0 == self.length.0
     }
 }

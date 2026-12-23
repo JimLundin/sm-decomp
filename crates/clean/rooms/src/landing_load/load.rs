@@ -92,7 +92,7 @@ pub fn drain(state: &mut LandingLoadState) -> Drain {
     let LoadPhase::Sprites(progress) = state.phase else {
         return Drain::Refused;
     };
-    if !progress.fully_accepted() {
+    if !progress.is_fully_accepted() {
         return Drain::Refused;
     }
     state.finished.push(progress.upload().content);
