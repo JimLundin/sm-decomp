@@ -10,6 +10,12 @@ use oracle_record::FrameRecord;
 use rooms::doors::{PassagePublication, PassageSounds, PassageWork};
 use session::modes::WorkStart;
 
+#[derive(PartialEq, Eq)]
+struct FlybyCut {
+    expected: Vec<Observation>,
+    actual: Vec<Observation>,
+}
+
 impl Run<'_> {
     pub(crate) fn flyby_scope(
         &mut self,
@@ -47,7 +53,7 @@ impl Run<'_> {
                 let restored = self.restore_room(turn.cut)?;
                 let compared = self.flyby_scoped_turn(turn)?;
                 self.compare_flyby_checkpoint(restored, turn, &compared)?;
-                let (expected, actual) = compared;
+                let FlybyCut { expected, actual } = compared;
                 record(turn.cut, expected, &held)?;
                 held = actual;
                 hold_flyby_outputs(self.view()?.state, &mut held)?;
@@ -60,7 +66,7 @@ impl Run<'_> {
         &self,
         mut restored: Self,
         turn: Turn<'_>,
-        direct: &(Vec<Observation>, Vec<Observation>),
+        direct: &FlybyCut,
     ) -> Result<(), Outcome> {
         let failure = || Outcome::CheckpointFailure { cut: turn.cut };
         let replayed = restored.flyby_scoped_turn(turn).map_err(|_| failure())?;
@@ -101,7 +107,7 @@ impl Run<'_> {
             cut,
             ..
         }: Turn<'_>,
-    ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    ) -> Result<FlybyCut, Outcome> {
         if !finished(previous) || !finished(current) {
             return Err(data_failure(Some(cut), "complete flyby turn"));
         }
@@ -163,7 +169,7 @@ impl Run<'_> {
         actual.extend(quake::actual(live.state, Some(effects.quake))?);
         actual.extend(frame::actual(live.clock));
         compare(&expected, &actual).map_err(|fault| comparison_failure(cut, fault))?;
-        Ok((expected, actual))
+        Ok(FlybyCut { expected, actual })
     }
 }
 

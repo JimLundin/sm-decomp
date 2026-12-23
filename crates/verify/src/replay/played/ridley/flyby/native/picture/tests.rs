@@ -54,7 +54,7 @@ fn flyby_compares_the_shown_plane_tiles_and_body_colours() -> Result<(), Outcome
     let mut altered = live.clone();
     let mask = picture.cells[0];
     assert_ne!(mask, 0);
-    let at = TILES[0].0 + usize::try_from(mask.trailing_zeros()).unwrap();
+    let at = TILES[0].start + usize::try_from(mask.trailing_zeros()).unwrap();
     altered.memory.vram.as_mut_slice()[at] ^= 1;
     assert_eq!(check(&altered), Err(change(1158, "ridley.flyby.tiles.0")));
 

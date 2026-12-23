@@ -42,10 +42,8 @@ impl Picture {
             let row = PlaneRow::with_offsets(&settings, line, offsets)?;
             picture.sample_line(&row, page, &mut reached)?;
         }
-        for (selection, (start, count)) in picture.cells.iter_mut().zip(TILES) {
-            let cells = reached
-                .get(start..start.strict_add(count))
-                .ok_or_else(bad)?;
+        for (selection, range) in picture.cells.iter_mut().zip(TILES) {
+            let cells = reached.get(range).ok_or_else(bad)?;
             *selection = (0..PATCH_WORDS)
                 .zip(cells)
                 .filter(|&(_, shown)| *shown == Sample::Fetched)
@@ -93,9 +91,9 @@ impl Picture {
             .into_iter()
             .zip(self.cells)
             .enumerate()
-            .map(|(index, ((start, count), reached))| {
+            .map(|(index, (range, reached))| {
                 let cells = vram
-                    .get(start..start.strict_add(count))
+                    .get(range)
                     .ok_or_else(|| data_failure(None, "Ridley flyby tile publication"))?;
                 Ok(Observation {
                     field: format!("ridley.flyby.tiles.{index}"),

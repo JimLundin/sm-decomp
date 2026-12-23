@@ -33,9 +33,10 @@ pub(crate) fn observations(
     else {
         return Ok((Vec::new(), Vec::new()));
     };
-    let display = native::display(current)?;
-    let picture = native::Picture::read(current, &display)?;
-    let expected = native::expected(previous, current, state, (&display, &picture))?;
+    let native::Expected {
+        picture,
+        fields: expected,
+    } = native::expected(previous, current, state)?;
     let actual = effects
         .map(|active| actual(room, video, active, &picture))
         .transpose()?

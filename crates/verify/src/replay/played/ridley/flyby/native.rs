@@ -15,15 +15,15 @@ const FLYING: u16 = 0xaa4f;
 const WARNING: u16 = 0xc04e;
 const WARNING_PHASE: usize = 0x0fb2;
 
-const TILES: [(usize, usize); 8] = [
-    (0x504, 2),
-    (0x584, 2),
-    (0x00b, 4),
-    (0x080, 14),
-    (0x100, 14),
-    (0x181, 12),
-    (0x201, 15),
-    (0x280, 16),
+const TILES: [core::ops::Range<usize>; 8] = [
+    0x504..0x506,
+    0x584..0x586,
+    0x00b..0x00f,
+    0x080..0x08e,
+    0x100..0x10e,
+    0x181..0x18d,
+    0x201..0x210,
+    0x280..0x290,
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,15 +61,21 @@ pub(super) fn state(record: &FrameRecord) -> Result<Option<State>, Outcome> {
     })
 }
 
+pub(super) struct Expected {
+    pub(super) picture: Picture,
+    pub(super) fields: Vec<Observation>,
+}
+
 pub(super) fn expected(
     previous: &FrameRecord,
     current: &FrameRecord,
     own: State,
-    (display, picture): (&Registers, &Picture),
-) -> Result<Vec<Observation>, Outcome> {
+) -> Result<Expected, Outcome> {
+    let display = display(current)?;
+    let picture = Picture::read(current, &display)?;
     let read = |at| word(&current.wram, at);
     let mut fields = owned(own)?;
-    fields.extend(plane(display, affine_scroll(current)?)?);
+    fields.extend(plane(&display, affine_scroll(current)?)?);
     if matches!(own, State::Flying { .. }) {
         fields.push(Observation::quantity(
             "ridley.flyby.zoom",
@@ -97,7 +103,7 @@ pub(super) fn expected(
         SoundOffer::Quiet
     };
     fields.push(sound.observation()?);
-    Ok(fields)
+    Ok(Expected { picture, fields })
 }
 
 pub(super) fn display(record: &FrameRecord) -> Result<Registers, Outcome> {
@@ -290,8 +296,7 @@ pub(super) fn published(video: &Video, picture: &Picture) -> Result<Vec<Observat
 
 pub(super) fn seed_tiles(vram: &mut [u16], seed: &FrameRecord) -> Result<(), Outcome> {
     let bad = || data_failure(Some(seed.index), "Ridley flyby origin VRAM");
-    for (start, count) in TILES {
-        let range = start..start.saturating_add(count);
+    for range in TILES {
         vram.get_mut(range.clone())
             .ok_or_else(bad)?
             .copy_from_slice(seed.vram.get(range).ok_or_else(bad)?);
