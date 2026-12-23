@@ -3001,14 +3001,14 @@ fn cooldown_readiness_uses_the_low_byte_after_signed_run_down() {
         CannonClock::Running,
     );
     assert_eq!(cooldown, ShotCooldown(u16::from(u8::MAX) + 1));
-    assert!(cooldown.cooldown_ready());
+    assert!(cooldown.is_ready());
     update_spacing(
         &mut cooldown,
         UpdateMode::CannonAndShots,
         CannonClock::Running,
     );
     assert_eq!(cooldown, ShotCooldown(u16::from(u8::MAX)));
-    assert!(!cooldown.cooldown_ready());
+    assert!(!cooldown.is_ready());
     cooldown = ShotCooldown(u16::MAX);
     update_spacing(
         &mut cooldown,
@@ -3016,7 +3016,7 @@ fn cooldown_readiness_uses_the_low_byte_after_signed_run_down() {
         CannonClock::Running,
     );
     assert_eq!(cooldown, ShotCooldown(0));
-    assert!(cooldown.cooldown_ready());
+    assert!(cooldown.is_ready());
 }
 
 #[test]

@@ -217,7 +217,7 @@ pub fn prepare_shot(
     content: &PowerBeam,
     events: &mut Vec<Event>,
 ) -> Option<ShotSlot> {
-    if !input.is_firing() || !cannon_available(state) {
+    if !input.is_firing() || !state.can_reserve_shot() {
         return None;
     }
     let slot = reserve_shot(state);
@@ -294,17 +294,19 @@ fn first_radius(clips: &ClipLibrary, clip: ClipId) -> Pair<Radius> {
 fn reserve_shot(state: &mut State) -> ShotSlot {
     state.count.record_shot();
     state.cooldown = ShotCooldown(1);
-    first_zero_damage_slot(state).unwrap_or(ShotSlot::Slot4)
+    state.first_replaceable_slot().unwrap_or(ShotSlot::Slot4)
 }
-const fn cannon_available(state: &State) -> bool {
-    state.count.below_limit(SLOT_COUNT) && state.cooldown.cooldown_ready()
-}
-fn first_zero_damage_slot(state: &State) -> Option<ShotSlot> {
-    state
-        .slots
-        .iter()
-        .find(|(_, shot)| !matches!(shot.body(), Some(body) if body.damage.get() != 0))
-        .map(|(slot, _)| slot)
+impl State {
+    const fn can_reserve_shot(&self) -> bool {
+        self.count.below_limit(SLOT_COUNT) && self.cooldown.is_ready()
+    }
+
+    fn first_replaceable_slot(&self) -> Option<ShotSlot> {
+        self.slots
+            .iter()
+            .find(|(_, shot)| !matches!(shot.body(), Some(body) if body.damage.get() != 0))
+            .map(|(slot, _)| slot)
+    }
 }
 pub const fn accelerate(body: &mut ShotBody, rules: Rules) {
     body.accelerate(rules.acceleration);
@@ -802,12 +804,12 @@ impl<'a, W: World> UpdatePass<'a, W> {
         if !(supply.release == MissileRelease::Allowed
             && supply.selection != MissileSelection::Unselected
             && fresh
-            && cannon_available(state))
+            && state.can_reserve_shot())
         {
             return;
         }
         state.cooldown = ShotCooldown(1);
-        let Some(slot) = first_zero_damage_slot(state) else {
+        let Some(slot) = state.first_replaceable_slot() else {
             return;
         };
         if supply.ammo == 0 {

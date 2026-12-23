@@ -60,7 +60,7 @@ impl ShotCooldown {
             .cast_unsigned();
     }
 
-    pub(crate) const fn cooldown_ready(self) -> bool {
+    pub(crate) const fn is_ready(self) -> bool {
         let [low, _] = self.0.to_le_bytes();
         low == 0
     }
