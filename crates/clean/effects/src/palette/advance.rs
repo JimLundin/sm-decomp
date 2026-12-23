@@ -1,5 +1,5 @@
 use render::Palette;
-use render::colour_effects::{EffectContent, Place};
+use render::colour_effects::{EffectContent, Place, RunningEffect};
 use types::program::{Event, clip};
 
 pub(crate) fn finished_frame(places: &mut [Place], content: &EffectContent, palette: &mut Palette) {
@@ -24,12 +24,11 @@ fn advance_place(place: &mut Place, content: &EffectContent, palette: &mut Palet
             Event::Signal(_) | Event::Spawn(_) => {}
         }
     }
-    match ran.after {
-        Some(cursor) => {
-            running.cursor = cursor;
-        }
-        None => {
-            *place = Place::Free;
-        }
-    }
+    *place = match ran.after {
+        Some(cursor) => Place::Running(RunningEffect {
+            effect: running.effect,
+            cursor,
+        }),
+        None => Place::Free,
+    };
 }
