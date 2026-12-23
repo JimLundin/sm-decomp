@@ -8,7 +8,6 @@ use super::{
 };
 use ::hud::{FinishedFrames, FrameCount, FrameOutputs, HudState, OutOfPlayInputs};
 use actors::shaft::pad::PadAndCover;
-use actors::shaft::picture::ShaftPictureOpportunity;
 use actors::shaft::rotation::ElevatorLock;
 use effects::quake::{Effects, Offset, Time};
 use play::{RoomCounts, RoomSequences};
@@ -169,10 +168,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
     type Candidate = OrdinaryCandidate;
     type Camera = camera::Camera;
     type CameraSubject = camera::Samus;
-    type Body = (
-        Option<Vec<player::appearance::BodyDraw>>,
-        ShaftPictureOpportunity,
-    );
+    type Body = super::OrdinaryBody;
     type Quake = effects::quake::State;
     type DrawShake = Offset;
     type QuakeEffects = Effects;
@@ -304,11 +300,16 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
         camera: &camera::Camera,
         hud: &HudState,
     ) -> Result<Exports, Fault> {
-        self.state.export_played_doors(
-            (self.turn.passing, self.content, self.rules),
-            (&candidate.player.report, hud),
-            (&candidate.movement, camera, &candidate.palette),
-        )
+        let work = super::Work {
+            passing: self.turn.passing,
+            timer: played_hud::countdown_begun(hud),
+            content: self.content,
+            rules: self.rules,
+        };
+        let scene = passage::scene(&candidate.movement, camera, &candidate.palette);
+        self.state
+            .passage
+            .in_play(&candidate.player.report, scene, &work)
     }
 }
 

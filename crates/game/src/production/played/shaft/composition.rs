@@ -2,7 +2,8 @@ use crate::production::blackout::StandingFrame;
 use crate::production::played::Inputs;
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::{
-    Content, Fault, ShaftPictureSink, State, ridley_picture::Spans, samus_picture, station::Enemies,
+    Content, Fault, OrdinaryBody, ShaftPictureSink, State, ridley_picture::Spans, samus_picture,
+    station::Enemies,
 };
 use crate::production::systems::shaft_picture::{
     ShaftDraw, ShaftSprite, countdown_draw, dust_draw,
@@ -68,7 +69,7 @@ impl State {
         (her, health, view): (&player::PlayerReport, player::health::PlayedFrame, Position),
         (enemies, timing): (&Enemies, super::super::passage::Timing),
         (inputs, content): (&Inputs, &Content),
-    ) -> Result<(Option<Vec<BodyDraw>>, ShaftPictureOpportunity), Fault> {
+    ) -> Result<OrdinaryBody, Fault> {
         let route = timing.ordinary_route();
         let opportunity = self.shaft_picture_opportunity(route, enemies);
         let when = route.ordinary_draw(|| samus_picture::DrawFrame::new(view, inputs));
@@ -81,7 +82,10 @@ impl State {
             },
             content,
         )?;
-        Ok((body, opportunity))
+        Ok(OrdinaryBody {
+            drawn: body,
+            shaft_picture: opportunity,
+        })
     }
 
     pub(in crate::production::played) fn assemble_play_picture(

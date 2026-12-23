@@ -289,6 +289,17 @@ struct OrdinaryCandidates {
     inputs: station::OwnerInputs,
 }
 
+struct PreparedCandidate {
+    candidate: frame::OrdinaryCandidate,
+    random: shared_random::RandomSequence,
+    uploads: Option<crate::state::video::SamusTileUploads>,
+}
+
+struct OrdinaryBody {
+    drawn: Option<Vec<player::appearance::BodyDraw>>,
+    shaft_picture: actors::shaft::picture::ShaftPictureOpportunity,
+}
+
 struct PassageCandidates {
     sounds: sound::PopulationSoundOffers,
     exports: Exports,
@@ -408,7 +419,11 @@ impl State {
         };
         let (candidates, sound) =
             self.play_actors_and_samus((turn, *clock, progress), (content, rules))?;
-        let (candidate, random, uploads) = self.prepare_ordinary_candidate(candidates, content)?;
+        let PreparedCandidate {
+            candidate,
+            random,
+            uploads,
+        } = self.prepare_ordinary_candidate(candidates, content)?;
         let mut receivers = frame::OrdinaryReceivers {
             state: self,
             turn,
@@ -423,7 +438,7 @@ impl State {
         let play::OrdinaryDoors {
             candidate: selected,
             camera,
-            body: (body, shaft_picture),
+            body,
             hud_state,
             hud_outputs,
             quake,
@@ -442,14 +457,14 @@ impl State {
             shake: draw_shake,
             refresh: shaken.actor_shake,
             timer: hud_outputs.countdown.picture,
-            body,
+            body: body.drawn,
             held_body: None,
             samus_turn: Some(&mut her),
         };
         let sprites = self.assemble_play_picture(
             (room_video, sinks),
             (&mut enemies, content),
-            (&hud_state, shaft_picture, picture),
+            (&hud_state, body.shaft_picture, picture),
         )?;
         let (door_state, room, report) = doors.into_parts().map_err(Fault::UnansweredRoomLoad)?;
         let effects =
@@ -506,14 +521,7 @@ impl State {
         &self,
         candidates: OrdinaryCandidates,
         content: &Content,
-    ) -> Result<
-        (
-            frame::OrdinaryCandidate,
-            shared_random::RandomSequence,
-            Option<crate::state::video::SamusTileUploads>,
-        ),
-        Fault,
-    > {
+    ) -> Result<PreparedCandidate, Fault> {
         let OrdinaryCandidates {
             player,
             enemies,
@@ -534,23 +542,11 @@ impl State {
             health,
             palette,
         };
-        Ok((candidate, random, uploads))
-    }
-
-    fn export_played_doors(
-        &self,
-        (passing, content, rules): (&Passing, &Content, &Rules),
-        (her, hud_state): (&PlayerReport, &::hud::HudState),
-        (samus, camera, palette): (&player::movement::Samus, &::camera::Camera, &Palettes),
-    ) -> Result<Exports, Fault> {
-        let work = Work {
-            passing,
-            timer: hud::countdown_begun(hud_state),
-            content,
-            rules,
-        };
-        self.passage
-            .in_play(her, passage::scene(samus, camera, palette), &work)
+        Ok(PreparedCandidate {
+            candidate,
+            random,
+            uploads,
+        })
     }
 
     fn queue_ridley_ribs(
