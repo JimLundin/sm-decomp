@@ -160,19 +160,16 @@ impl<E> CutRun<'_, E> {
             self.state.continuation,
             Continuation::Ready | Continuation::Open
         );
-        if cut.work == OpeningWorkTiming::MayEnd
-            && (cut.frames.cut() == CutEnd::Finished || !early_owner || !may_finish)
-        {
-            return Err(OpeningCutRefusal::TimingCoverage);
-        }
-        if matches!(cut.frames, FrameEnd::TwoFinished(_))
-            && (matches!(self.state.continuation, Continuation::OptionsDispatched(_))
-                || matches!(
-                    cut.recipient,
-                    OpeningRecipient::PowerOn
-                        | OpeningRecipient::Intro(_)
-                        | OpeningRecipient::FlightToCeres
-                ))
+        if (cut.work == OpeningWorkTiming::MayEnd
+            && (cut.frames.cut() == CutEnd::Finished || !early_owner || !may_finish))
+            || (matches!(cut.frames, FrameEnd::TwoFinished(_))
+                && (matches!(self.state.continuation, Continuation::OptionsDispatched(_))
+                    || matches!(
+                        cut.recipient,
+                        OpeningRecipient::PowerOn
+                            | OpeningRecipient::Intro(_)
+                            | OpeningRecipient::FlightToCeres
+                    )))
         {
             Err(OpeningCutRefusal::TimingCoverage)
         } else {
@@ -187,19 +184,20 @@ impl<E> CutRun<'_, E> {
     ) -> Result<(), OpeningCutFailure<E>> {
         let completion = frame.cut();
         match self.state.continuation {
-            Continuation::IntroPublished => self.retire_intro(completion)?,
-            Continuation::WorkEnded => self.continue_finished_work(cut, completion)?,
+            Continuation::IntroPublished => self
+                .retire_intro(completion)
+                .map_err(OpeningCutFailure::Opening),
+            Continuation::WorkEnded => self.continue_finished_work(cut, completion),
             Continuation::Ready
                 if cut.recipient == OpeningRecipient::Intro(Publication::Pending) =>
             {
-                self.continue_finished_work(cut, completion)?;
+                self.continue_finished_work(cut, completion)
             }
-            Continuation::Ready | Continuation::Open => self.advance(cut, frame)?,
+            Continuation::Ready | Continuation::Open => self.advance(cut, frame),
             Continuation::OptionsDispatched(_) | Continuation::FlightFinished => {
-                return Err(OpeningCutRefusal::InvalidContinuation.into());
+                Err(OpeningCutRefusal::InvalidContinuation.into())
             }
         }
-        Ok(())
     }
 
     fn advance(
@@ -219,10 +217,11 @@ impl<E> CutRun<'_, E> {
         if matches!(cut.frames, FrameEnd::TwoFinished(_))
             && matches!(&result, WorkResult::WayOut(_) | WorkResult::Dispatch(_))
         {
-            return Err(OpeningCutRefusal::SceneWayOut.into());
+            Err(OpeningCutRefusal::SceneWayOut.into())
+        } else {
+            self.finish(frame.cut(), result)
+                .map_err(OpeningCutFailure::Opening)
         }
-        self.finish(frame.cut(), result)
-            .map_err(OpeningCutFailure::Opening)
     }
 
     fn intro_permissions(
