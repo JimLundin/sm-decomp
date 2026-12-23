@@ -246,6 +246,10 @@ fn progress_vector(row: &ProgressRow, fixture_mix: &SongMix) {
     assert_eq!(track.note.0.get(), row.after_note, "{id}");
     assert_eq!(track.release, row.after_gate, "{id}");
 }
+struct PhraseCursor {
+    phrase: usize,
+    cursor: usize,
+}
 fn phrase_vector(row: &PhraseRow, fixture_mix: &SongMix) {
     let id = &row.id;
     let turn = music_turn(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix), None);
@@ -255,9 +259,9 @@ fn phrase_vector(row: &PhraseRow, fixture_mix: &SongMix) {
         "{id} remaining"
     );
     let track = turn.state.song.tracks.first().expect("first played track");
-    let (phrase, cursor) = match track.position {
-        TrackPosition::Root { cursor } => (0, cursor),
-        TrackPosition::Repeated { phrase, cursor, .. } => (phrase, cursor),
+    let PhraseCursor { phrase, cursor } = match track.position {
+        TrackPosition::Root { cursor } => PhraseCursor { phrase: 0, cursor },
+        TrackPosition::Repeated { phrase, cursor, .. } => PhraseCursor { phrase, cursor },
     };
     assert_eq!(phrase, row.after_phrase, "{id}");
     assert_eq!(cursor, row.after_cursor, "{id}");
@@ -513,16 +517,16 @@ fn check_choice(id: &str, event: &MusicEvent, declared: &Choices<'_>) {
                 agree(id, "value", declared.value, u16::from(choice.strength));
             }
         }
-        MusicEvent::Ramp { turns, target } => {
-            agree(id, "target", declared.target, *target);
+        &MusicEvent::Ramp { turns, target } => {
+            agree(id, "target", declared.target, target);
             agree(id, "length", declared.length, turns.get());
         }
-        MusicEvent::Loudness(v) | MusicEvent::MasterLoudness(v) => {
-            agree(id, "value", declared.value, u16::from(*v));
+        &MusicEvent::Loudness(v) | &MusicEvent::MasterLoudness(v) => {
+            agree(id, "value", declared.value, u16::from(v));
         }
         MusicEvent::Timbre(v) => agree(id, "value", declared.value, v.0),
         MusicEvent::Offset(_) => agree(id, "value", declared.value, 0),
-        MusicEvent::Percussion(v) => agree(id, "value", declared.value, *v),
+        &MusicEvent::Percussion(v) => agree(id, "value", declared.value, v),
         MusicEvent::EchoMix {
             voices: selected,
             left,
@@ -533,14 +537,14 @@ fn check_choice(id: &str, event: &MusicEvent, declared: &Choices<'_>) {
             agree(id, "left", declared.left, *left);
             agree(id, "right", declared.right, *right);
         }
-        MusicEvent::EchoSpace {
+        &MusicEvent::EchoSpace {
             delay,
             feedback,
             filter,
         } => {
-            agree(id, "delay", declared.delay, *delay);
-            agree(id, "feedback", declared.feedback, *feedback);
-            agree(id, "filter", declared.filter, *filter);
+            agree(id, "delay", declared.delay, delay);
+            agree(id, "feedback", declared.feedback, feedback);
+            agree(id, "filter", declared.filter, filter);
         }
         MusicEvent::Tone(_)
         | MusicEvent::Sustain
