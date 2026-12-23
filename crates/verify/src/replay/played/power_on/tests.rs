@@ -427,7 +427,7 @@ fn refuse_retired_intro(opening: &Production) {
 }
 
 fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flight: &Production) {
-    use game::production::{AdmissionFault, System, flight_admission::CheckpointContent};
+    use game::production::System;
     use std::sync::Arc;
     let Some(SceneContent::CeresFlight(assets)) = &flight.content().scene else {
         panic!("missing flight assets");
@@ -439,6 +439,22 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
     };
     let mut trial =
         Production::admit_world(world, types::set_of([System::Scene]), content, rules).unwrap();
+    check_transfer_refusals(&mut trial, handoff, assets);
+    let queue = trial.transport().cloned().unwrap();
+    trial.enter_flight(handoff, Arc::clone(assets)).unwrap();
+    assert_eq!(trial.transport(), Some(&queue));
+    assert!(trial.content().audio.is_some());
+    assert_eq!(trial.flight(), flight.flight());
+    check_room_entry(trial, assets.rules());
+}
+
+fn check_transfer_refusals(
+    trial: &mut Production,
+    handoff: &flow::modes::HandOn<()>,
+    assets: &std::sync::Arc<game::production::flight_admission::CheckpointContent>,
+) {
+    use game::production::{AdmissionFault, flight_admission::CheckpointContent};
+    use std::sync::Arc;
     let before = trial.save().unwrap();
     let early = flow::modes::HandOn {
         owner: flow::modes::Mode::Intro,
@@ -463,12 +479,6 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
         Err(AdmissionFault::WrongScope)
     );
     assert_eq!(trial.save().unwrap(), before);
-    let queue = trial.transport().cloned().unwrap();
-    trial.enter_flight(handoff, Arc::clone(assets)).unwrap();
-    assert_eq!(trial.transport(), Some(&queue));
-    assert!(trial.content().audio.is_some());
-    assert_eq!(trial.flight(), flight.flight());
-    check_room_entry(trial, assets.rules());
 }
 
 fn check_room_entry(mut trial: Production, rules: game::production::flight_admission::Rules) {
