@@ -12,7 +12,7 @@ const CONTENTS_ROW: &str = "chain-any-0005-E06B";
 
 #[test]
 fn a_published_slide_and_an_interrupted_music_transfer_hold_room_work() {
-    let mut timing = PassageTiming {
+    let timing = PassageTiming {
         room_set: 12,
         population: 14,
         ready: 17,
@@ -50,19 +50,31 @@ fn a_published_slide_and_an_interrupted_music_transfer_hold_room_work() {
         }
     );
     assert_eq!(timing.contents(17).ready, PassageWork::Ready);
-    timing.service = Some(30..30);
-    assert!(!timing.is_valid());
-    timing.service = Some(29..34);
-    assert!(!timing.is_valid());
-    timing.service = None;
-    assert!(timing.is_valid());
-    timing.early_fade = ::std::vec::Vec::from([3, 3]);
-    assert!(!timing.is_valid());
-    timing.early_fade = ::std::vec::Vec::from([12]);
-    assert!(!timing.is_valid());
-    timing.early_fade.clear();
-    timing.ready = 13;
-    assert!(!timing.is_valid());
+    let empty_service = PassageTiming {
+        service: Some(30..30),
+        ..timing
+    };
+    assert!(!empty_service.is_valid());
+    let premature_service = PassageTiming {
+        service: Some(29..34),
+        ..empty_service
+    };
+    assert!(!premature_service.is_valid());
+    let mut no_service = PassageTiming {
+        service: None,
+        ..premature_service
+    };
+    assert!(no_service.is_valid());
+    no_service.early_fade = ::std::vec::Vec::from([3, 3]);
+    assert!(!no_service.is_valid());
+    no_service.early_fade = ::std::vec::Vec::from([12]);
+    assert!(!no_service.is_valid());
+    no_service.early_fade.clear();
+    let early_ready = PassageTiming {
+        ready: 13,
+        ..no_service
+    };
+    assert!(!early_ready.is_valid());
 }
 
 const START: Passage = Passage::through(rooms::doors::Door {
