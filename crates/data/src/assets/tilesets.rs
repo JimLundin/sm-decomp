@@ -34,6 +34,16 @@ pub struct Tilesets {
 }
 
 impl Tilesets {
+    pub(super) fn validate_registry(&self) -> Result<(), TilesetId> {
+        for id in TILESETS.ids() {
+            let _ = self.get(id).filter(|row| row.id == id).ok_or(id)?;
+        }
+        match self.sets.get(TILESETS.names().len()) {
+            Some(row) => Err(row.id),
+            None => Ok(()),
+        }
+    }
+
     #[must_use]
     pub fn get(&self, id: TilesetId) -> Option<&Tileset> {
         self.sets.get(usize::from(id.0))

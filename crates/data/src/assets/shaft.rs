@@ -26,3 +26,30 @@ pub struct Shaft {
     #[serde(with = "serde_big_array::BigArray")]
     pub rotation: [RotationSample; ROTATION_SAMPLES],
 }
+
+impl Shaft {
+    pub(super) fn validate_overlays(
+        &self,
+        program: &actors::shaft::overlay::OverlayProgram,
+    ) -> Result<(), super::InvalidContent> {
+        use types::program::Step;
+
+        let shows = program.rows().steps().iter().filter_map(|step| match step {
+            Step::Show { shows, .. } => Some(shows),
+            Step::Goto(_)
+            | Step::Repeat { .. }
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::Family(_)
+            | Step::End => None,
+        });
+        for id in shows {
+            let _ = self
+                .overlays
+                .iter()
+                .find(|(figure, drawing)| figure == id && !drawing.pieces().is_empty())
+                .ok_or(super::InvalidContent::ShaftOverlay)?;
+        }
+        Ok(())
+    }
+}

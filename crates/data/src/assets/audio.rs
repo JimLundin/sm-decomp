@@ -33,6 +33,17 @@ const MOST_ECHO_DELAY: u8 = 15;
 const SAMPLE_BLOCK: u32 = 16;
 
 impl ResidentAudio {
+    pub(super) fn validate(&self) -> Result<(), super::InvalidContent> {
+        self.fits().map_err(|_| super::InvalidContent::Audio)?;
+        ::sound::Admission {
+            timbres: self.instruments.len(),
+            echo_delay: self.echo_delay,
+        }
+        .content(&self.content)
+        .map_err(|_| super::InvalidContent::Audio)?;
+        Ok(())
+    }
+
     pub fn fits(&self) -> Result<(), Unfit> {
         if self.echo_delay > MOST_ECHO_DELAY
             || self.content.tracks.len() != 2

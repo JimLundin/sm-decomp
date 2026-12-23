@@ -28,6 +28,19 @@ pub struct StartPlace {
     pub her: (u16, u16),
 }
 
+impl StartPlace {
+    pub(super) fn validate_links(&self) -> Result<(), InvalidContent> {
+        let invalid = InvalidContent::Start(self.key);
+        if let Some(room) = self.room {
+            let _ = super::world::rooms::name(room).ok_or(invalid)?;
+        }
+        if let Some(door) = self.doorway {
+            let _ = super::world::doorways::name(door).ok_or(invalid)?;
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "StartRows")]
 pub struct Starts {

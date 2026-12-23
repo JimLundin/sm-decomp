@@ -231,6 +231,16 @@ impl Default for Actors {
 }
 
 impl Actors {
+    pub(super) fn validate_registry(&self) -> Result<(), SpeciesId> {
+        for id in SPECIES.ids() {
+            let _ = self.species(id).filter(|row| row.id == id).ok_or(id)?;
+        }
+        match self.species.get(SPECIES.names().len()) {
+            Some(row) => Err(row.id),
+            None => Ok(()),
+        }
+    }
+
     #[must_use]
     pub fn population_rules(&self) -> actors::population::rules::Rules {
         actors::population::rules::Rules {

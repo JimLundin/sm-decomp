@@ -149,7 +149,10 @@ impl Content {
         if !self.ceres.warning.english.is_admissible() {
             return Err(InvalidContent::Warning);
         }
-        validate_overlays(&self.looks, &self.ceres)?;
+        self.ceres
+            .graphics
+            .shaft
+            .validate_overlays(&self.looks.overlay_program)?;
         self.projectiles
             .validate()
             .map_err(InvalidContent::Projectile)?;
@@ -160,13 +163,7 @@ impl Content {
             .discovery
             .validate_pictures()
             .map_err(|_| InvalidContent::Discovery)?;
-        self.sound.fits().map_err(|_| InvalidContent::Audio)?;
-        ::sound::Admission {
-            timbres: self.sound.instruments.len(),
-            echo_delay: self.sound.echo_delay,
-        }
-        .content(&self.sound.content)
-        .map_err(|_| InvalidContent::Audio)?;
+        self.sound.validate()?;
         Ok(())
     }
 }
@@ -195,22 +192,6 @@ impl RoomGraphics {
     }
 }
 
-fn validate_overlays(looks: &Looks, ceres: &Ceres) -> Result<(), InvalidContent> {
-    for step in looks.overlay_program.rows().steps() {
-        if let types::program::Step::Show { shows, .. } = step
-            && !ceres
-                .graphics
-                .shaft
-                .overlays
-                .iter()
-                .any(|(figure, drawing)| figure == shows && !drawing.pieces().is_empty())
-        {
-            return Err(InvalidContent::ShaftOverlay);
-        }
-    }
-    Ok(())
-}
-
 impl Rooms {
     fn validate(&self) -> Result<(), InvalidContent> {
         self.world.validate().map_err(InvalidContent::World)?;
@@ -219,15 +200,17 @@ impl Rooms {
         if !self.reactions.links_resolve() {
             return Err(InvalidContent::Reaction);
         }
-        self.validate_asset_registries()?;
+        self.tilesets
+            .validate_registry()
+            .map_err(InvalidContent::Tileset)?;
+        self.actors
+            .validate_registry()
+            .map_err(InvalidContent::Species)?;
         for doorway in self.world.doorways() {
             validate_doorway(doorway)?;
         }
-        if let Some(id) = world::rooms::LOADED
-            .into_iter()
-            .find(|&id| self.world.room(id).is_none())
-        {
-            return Err(InvalidContent::Room(id));
+        for id in world::rooms::LOADED {
+            let _ = self.world.room(id).ok_or(InvalidContent::Room(id))?;
         }
         for room in self.world.rooms() {
             self.validate_room(room)?;
@@ -236,37 +219,14 @@ impl Rooms {
     }
 
     fn validate_start_places(&self) -> Result<(), InvalidContent> {
-        if !matches!(self.starts.station_start().and_then(|place| place.room), Some(room) if self.world.room(room).is_some())
-        {
-            return Err(InvalidContent::NamedStart(types::NamedStart::StationStart));
-        }
-        if let Some(place) = self.starts.places().iter().find(|place| {
-            matches!(place.room, Some(room) if world::rooms::name(room).is_none())
-                || matches!(place.doorway, Some(door) if world::doorways::name(door).is_none())
-        }) {
-            return Err(InvalidContent::Start(place.key));
-        }
-        Ok(())
-    }
-
-    fn validate_asset_registries(&self) -> Result<(), InvalidContent> {
-        if let Some(id) = tilesets::TILESETS
-            .ids()
-            .find(|&id| !matches!(self.tilesets.get(id), Some(tileset) if tileset.id == id))
-        {
-            return Err(InvalidContent::Tileset(id));
-        }
-        if let Some(extra) = self.tilesets.sets.get(tilesets::TILESETS.names().len()) {
-            return Err(InvalidContent::Tileset(extra.id));
-        }
-        if let Some(id) = actors::SPECIES
-            .ids()
-            .find(|&id| !matches!(self.actors.species(id), Some(species) if species.id == id))
-        {
-            return Err(InvalidContent::Species(id));
-        }
-        if let Some(extra) = self.actors.species.get(actors::SPECIES.names().len()) {
-            return Err(InvalidContent::Species(extra.id));
+        let _ = self
+            .starts
+            .station_start()
+            .and_then(|place| place.room)
+            .and_then(|room| self.world.room(room))
+            .ok_or(InvalidContent::NamedStart(types::NamedStart::StationStart))?;
+        for place in self.starts.places() {
+            place.validate_links()?;
         }
         Ok(())
     }
@@ -303,14 +263,14 @@ impl Rooms {
         if !matches!(self.tilesets.get(version.tileset), Some(set) if set.id == version.tileset) {
             return Err(InvalidContent::Tileset(version.tileset));
         }
-        let mut species = version.enemies.iter().map(|entry| entry.species).chain(
+        let species = version.enemies.iter().map(|entry| entry.species).chain(
             version
                 .population
                 .iter()
                 .filter_map(|entry| other_species(entry.family)),
         );
-        if let Some(id) = species.find(|&id| self.actors.species(id).is_none()) {
-            return Err(InvalidContent::Species(id));
+        for id in species {
+            let _ = self.actors.species(id).ok_or(InvalidContent::Species(id))?;
         }
         Ok(())
     }
@@ -324,12 +284,7 @@ const fn other_species(family: world::ActorFamily) -> Option<crate::id::SpeciesI
 }
 
 fn validate_doorway(doorway: &world::Doorway) -> Result<(), InvalidContent> {
-    if world::doorways::name(doorway.id).is_none() {
-        return Err(InvalidContent::Doorway(doorway.id));
-    }
-
-    match world::rooms::name(doorway.room) {
-        Some(_) => Ok(()),
-        None => Err(InvalidContent::Room(doorway.room)),
-    }
+    let _ = world::doorways::name(doorway.id).ok_or(InvalidContent::Doorway(doorway.id))?;
+    let _ = world::rooms::name(doorway.room).ok_or(InvalidContent::Room(doorway.room))?;
+    Ok(())
 }
