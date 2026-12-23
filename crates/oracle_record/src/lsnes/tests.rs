@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    Beam, Capture, CpuRegisters, Cut, HEADER, MAGIC, MEMORIES, PPU_BYTES, Pad, PpuRegisters,
+    RawError, STREAMS_MAGIC, Streams, blank, decode, decode_selected, read,
+};
 
 fn header() -> [u8; HEADER] {
     let mut bytes = [0; HEADER];

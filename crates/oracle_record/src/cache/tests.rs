@@ -148,7 +148,7 @@ fn check_mismatched_delta(corrupt: impl FnOnce(&mut Entry, &Entry)) -> Result<()
     let after_key = Frame(key.saturating_add(1));
     let row = row(after_key.0.saturating_add(1)).expect("invented row pins");
     let root = std::env::temp_dir().join(format!("oracle-record-bad-link-{}", std::process::id()));
-    lean_tier(&root, &row, row.frames.0).expect("invented records");
+    lean_tier(&root, &row, row.frames.count()).expect("invented records");
     let mut cache = Cache::open(&root, &row).expect("the cache opens");
     let [_, entry, following, ..] = cache.entries.as_mut_slice() else {
         return Err("two consecutive deltas".to_owned());
@@ -192,7 +192,7 @@ fn a_key_record_cannot_borrow_memory_from_an_earlier_read() -> Result<(), String
     let key = Frame(u64::try_from(lean::KEY_INTERVAL).expect("key interval"));
     let row = row(key.0.saturating_add(1)).expect("invented row pins");
     let root = std::env::temp_dir().join(format!("oracle-record-bad-key-{}", std::process::id()));
-    lean_tier(&root, &row, row.frames.0).expect("invented records");
+    lean_tier(&root, &row, row.frames.count()).expect("invented records");
     let mut cache = Cache::open(&root, &row).expect("the cache opens");
     let [_, delta, .., next_key] = cache.entries.as_mut_slice() else {
         return Err("a delta and an independent key".to_owned());
@@ -426,7 +426,7 @@ fn unreadable_index_bytes_name_their_line() -> Result<(), String> {
 fn a_short_read_during_a_seek_names_the_first_unreadable_record() {
     let row = row(3).unwrap();
     let root = std::env::temp_dir().join(format!("cache-short-read-{}", std::process::id()));
-    lean_tier(&root, &row, row.frames.0).unwrap();
+    lean_tier(&root, &row, row.frames.count()).unwrap();
     let mut cache = Cache::open(&root, &row).unwrap();
     let path = root.join(&row.id.0).join(FILES.1);
     let bytes = std::fs::read(&path).unwrap();

@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    ApuAccess, ApuAccessKind, Beam, CodecError, CpuRegisters, Cut, FrameRecord, Hit, Nmi, NmiKind,
+    Pad, PpuRegisters, decode, encode,
+};
 
 fn sample() -> FrameRecord {
     FrameRecord {

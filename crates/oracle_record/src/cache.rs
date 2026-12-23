@@ -262,7 +262,7 @@ impl Header {
         if self.pads != row.pads {
             return Err(CacheError::Stale(Pin::Pads));
         }
-        if self.frames != row.frames || u64::try_from(entries).ok() != Some(row.frames.0) {
+        if self.frames != row.frames || !row.frames.has_frames(entries) {
             return Err(CacheError::Stale(Pin::Frames));
         }
         Ok(())

@@ -22,6 +22,18 @@ pub struct Frame(pub u64);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FrameCount(pub u64);
 
+impl FrameCount {
+    #[must_use]
+    pub const fn count(self) -> u64 {
+        self.0
+    }
+
+    #[must_use]
+    pub fn has_frames(self, frames: usize) -> bool {
+        u64::try_from(frames) == Ok(self.count())
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Sha256(pub [u8; 32]);
 

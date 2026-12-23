@@ -349,16 +349,17 @@ fn decode_apu(bytes: &[u8], stream_length: usize) -> Result<Vec<ApuAccess>, RawE
         .iter()
         .map(|&[kind, port, value]| {
             if port > 3 {
-                return Err(RawError::Tag {
+                Err(RawError::Tag {
                     field: "apu port",
                     tag: port,
-                });
+                })
+            } else {
+                Ok(ApuAccess {
+                    kind: raw_tag("apu kind", kind, &ApuAccessKind::TAGS)?,
+                    port,
+                    value,
+                })
             }
-            Ok(ApuAccess {
-                kind: raw_tag("apu kind", kind, &ApuAccessKind::TAGS)?,
-                port,
-                value,
-            })
         })
         .collect()
 }
