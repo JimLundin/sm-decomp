@@ -148,10 +148,10 @@ impl Content {
         for (index, muzzle) in self.muzzles.iter().enumerate() {
             self.validate_muzzle(index, muzzle.pose)?;
         }
-        if let Some(entry) = MAP.iter().find(|entry| self.muzzle(entry.key).is_none()) {
-            return Err(Invalid::MissingMuzzle(entry.key));
+        match MAP.iter().find(|entry| self.muzzle(entry.key).is_none()) {
+            Some(entry) => Err(Invalid::MissingMuzzle(entry.key)),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     fn validate_muzzle(&self, index: usize, pose: Pose) -> Result<(), Invalid> {
