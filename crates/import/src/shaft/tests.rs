@@ -1,4 +1,8 @@
-use super::*;
+use super::{
+    DOOR_BANK, Depth, Lorom, OVERLAY, OVERLAY_FIGURES, OVERLAY_LIST, OVERLAY_TILES, PAD_ART_BANK,
+    PAD_BANK, PAD_FIGURES, PAD_LIST, PLATFORM, PlatformTile, ROTATION, Refused, RomAddress,
+    RotationSample, Why, import, overlay_program, pad_program, vent,
+};
 use crate::rom::{Rom, write_test_words};
 use types::program::{Frames, Step};
 

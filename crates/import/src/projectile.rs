@@ -290,9 +290,10 @@ impl<'a> Pools<'a> {
             });
         };
         if frames.is_empty() {
-            return Err(read.refused(Why::Layout));
+            Err(read.refused(Why::Layout))
+        } else {
+            Ok((Clip { frames, end }, starts, list.place().offset))
         }
-        Ok((Clip { frames, end }, starts, list.place().offset))
     }
 }
 

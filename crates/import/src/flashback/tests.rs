@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    BRAIN, LARGE, Lorom, PROGRAM_BANK, Place, RETURN, RING, Refused, RingLook, RingMotion, SMALL,
+    Scene, Step, StepIndex, Why, load,
+};
 
 fn change_word(rom: &[u8], at: u16, value: u16) -> Result<Scene, Refused> {
     let offset = Lorom::new(rom)

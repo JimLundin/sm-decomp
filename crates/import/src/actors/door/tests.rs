@@ -1,4 +1,8 @@
-use super::*;
+use super::{
+    BANK, BORROW, DoorList, DoorShow, DoorVariant, FIRST, Figure, FigureLook, GOTO, HIDE, IF_ALIVE,
+    LEFT_CLOSED_FIGURE, Lorom, PASSABLE, Phase, Place, Presentation, QUARTERS, RELEASE,
+    RIGHT_CLOSED_ENTRY, Reader, RidleyDraw, SOLID, Side, Solidity, VISIBLE, Visibility, Why,
+};
 use crate::rom::{Rom, write_test_words};
 
 #[test]

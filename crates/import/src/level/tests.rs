@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    Layer2Block, Lorom, Refused, RomAddress, SCROLL_TABLE_BYTES, Screens, ScrollArea, Why, decode,
+    scroll_areas,
+};
 use data::level::{BlockKind, Bts, Tile};
 
 fn level(blocks: u16, word: u16, bts: u8, layer2: Option<u16>) -> Vec<u8> {

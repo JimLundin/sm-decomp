@@ -44,9 +44,10 @@ fn strips(
     let top = u16::from_le_bytes([top_lo, top_hi]);
     let bottom = u16::from_le_bytes([bottom_lo, bottom_hi]);
     if u16::from_le_bytes([wait_lo, wait_hi]) != 20 || [top, bottom] != observed_source {
-        return Err(read.refused(Why::Layout));
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok([strip(read, top)?, strip(read, bottom)?])
     }
-    Ok([strip(read, top)?, strip(read, bottom)?])
 }
 
 fn strip(read: Reader<'_>, offset: u16) -> Result<Strip, Refused> {

@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    BANK, Frames, Lorom, PUFF_FIGURES, Place, Reader, Rules, VentFacing, Why, picture_start,
+    visible,
+};
 use crate::rom::{Rom, write_test_words};
 
 #[test]

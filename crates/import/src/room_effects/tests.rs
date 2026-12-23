@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    DELETE, Lorom, Place, Reader, SMOKE, SPRITEMAP_BANK, SheetBuilder, Why, finite_clip,
+    shaft_burst,
+};
 
 #[test]
 #[ignore = "requires the player's ROM"]

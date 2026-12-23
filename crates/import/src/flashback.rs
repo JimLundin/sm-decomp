@@ -67,7 +67,7 @@ struct RepeatTarget {
 fn read_clip<T: Row>(
     read: Reader<'_>,
     span: Range<u16>,
-    look: fn(Option<ClipImage>, RingMotion) -> Option<T>,
+    look: impl Fn(Option<ClipImage>, RingMotion) -> Option<T>,
 ) -> Result<(Program<Clip<T>>, Vec<Spritemap>), Refused> {
     let mut sheet = SheetBuilder::new(read);
     let mut list = FrameList::new(read, Place::new(PROGRAM_BANK, span.start), 0, ART_BANK);

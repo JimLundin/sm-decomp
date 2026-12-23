@@ -113,9 +113,10 @@ pub fn pad_program(rom: Lorom<'_>) -> Result<PadProgram, Refused> {
         let hold = frame.frames(read)?;
         let map = read.spritemap(frame.picture)?;
         if map.entries.len() != 4 || map.figure().is_none() {
-            return Err(read.refused(Why::Layout));
+            Err(read.refused(Why::Layout))
+        } else {
+            Ok((look, hold))
         }
-        Ok((look, hold))
     };
     let first = show()?;
     let second = show()?;

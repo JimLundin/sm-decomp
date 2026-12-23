@@ -205,21 +205,23 @@ fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, Refused> {
         let pointer = reader.word(reader.advance(Place::new(CODE, list), offset)?)?;
         let map = reader.spritemap(Place::new(LABEL, pointer))?;
         if map.entries.is_empty() || map.entries.len() > 128 {
-            return Err(reader.refused(Why::Layout));
+            Err(reader.refused(Why::Layout))
+        } else {
+            Ok(map)
         }
-        Ok(map)
     };
     let art = |record, list, palette_address| {
         let record_reader = read.record(record);
         let bits = load(record_reader, palette_address)?;
         if bits & !0x0e00 != 0 {
-            return Err(record_reader.refused(Why::Layout));
+            Err(record_reader.refused(Why::Layout))
+        } else {
+            Ok(SpriteArt {
+                map: load_map(record_reader, list, 2)?,
+                colours: SpriteColourRow::new(bits.to_le_bytes()[1] >> 1)
+                    .ok_or_else(|| record_reader.refused(Why::Layout))?,
+            })
         }
-        Ok(SpriteArt {
-            map: load_map(record_reader, list, 2)?,
-            colours: SpriteColourRow::new(bits.to_le_bytes()[1] >> 1)
-                .ok_or_else(|| record_reader.refused(Why::Layout))?,
-        })
     };
     Ok(SpritePictures {
         rushing: art("Ceres flight rushing", 0xcda3, 0xbe95)?,
@@ -242,9 +244,10 @@ fn vortex(read: Reader<'_>) -> Result<VortexProgram, Refused> {
     let hold = |at| {
         let word = read.word(at)?;
         if word & 0x8000 != 0 {
-            return Err(read.refused(Why::Layout));
+            Err(read.refused(Why::Layout))
+        } else {
+            Frames::new(word).ok_or_else(|| read.refused(Why::Range))
         }
-        Frames::new(word).ok_or_else(|| read.refused(Why::Range))
     };
     Ok(Program(Vec::from([
         Step::Show {

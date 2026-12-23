@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    Behaviour, Lorom, Placement, RomAddress, Routine, SpeciesId, SpeciesKey, SpeciesMap,
+    SpeciesTable, population, species,
+};
 
 fn file(bank: u8, offset: u16) -> usize {
     (usize::from(bank & 0x7f) << 15) | usize::from(offset & 0x7fff)

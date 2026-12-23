@@ -1,4 +1,6 @@
-use super::*;
+use super::{
+    Lorom, Refused, RomAddress, SpriteAttributes, SpriteSize, SpritemapEntry, entry, load,
+};
 
 #[test]
 fn an_entry_decodes_its_offsets_size_and_attributes() {

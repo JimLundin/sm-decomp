@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    Extension, ItemPlm, PlmKind, PlmPopulation, RomAddress, ScrollArea, ScrollChange,
+    ScrollChangesId, population,
+};
 use crate::rom::Lorom;
 
 fn room_bank(offset: u16) -> usize {

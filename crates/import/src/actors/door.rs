@@ -154,7 +154,7 @@ impl<'a> DoorList<'a> {
             solidity,
             ridley_draw,
         }: Display,
-        hold: fn(Frames) -> DoorHold,
+        hold: impl FnOnce(Frames) -> DoorHold,
     ) -> Result<(), Refused> {
         let _ = self.mark();
         let DoorFrame { figure, frames } = self.frame()?;

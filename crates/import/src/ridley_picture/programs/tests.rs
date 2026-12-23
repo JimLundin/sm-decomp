@@ -1,4 +1,9 @@
-use super::*;
+use super::{
+    ACTOR_ROUTINE, BABIES, BABY_CHOICE, BABY_ENTRY, BANK, BODIES, CHOOSE_CRY, COLOURS, CUE_ROAR,
+    FACE, HOP, LIFT, LOAD_IMMEDIATE, Lorom, MOVING, Pair, PictureHold, PictureSignal, Place, QUIET,
+    RETURN_LONG, ROAR_END, ROAR_START, RUN_LIFT, Reader, SLEEP, STORE_ABSOLUTE, Step, TAKEOFF_END,
+    TAKEOFF_START, VERTICAL_SPEED, Why, baby, roar, takeoff,
+};
 use crate::rom::{Rom, write_test_words};
 
 #[test]
