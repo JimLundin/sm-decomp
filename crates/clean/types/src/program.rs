@@ -162,15 +162,31 @@ pub fn run<'p, F: Family>(
     program: &'p Program<F>,
     owner: &mut impl Owner<F>,
 ) -> Ran<'p, F> {
-    let mut turn = ProgramTurn {
-        program,
-        handed: Vec::new(),
-    };
-    let after = Walk::run(cursor, |at, walk| turn.take(at, walk, owner));
-    Ran {
-        after,
-        handed: turn.handed,
-    }
+    let mut handed = Vec::new();
+    let after = Walk::run(cursor, |at, walk| {
+        let Some(step) = program.step(at) else {
+            return Went::Ends;
+        };
+        match step {
+            Step::Show { shows, hold } => {
+                handed.push(Event::Show { step: at, shows });
+                Went::Holds(At::On(at), owner.frames(hold))
+            }
+            Step::Goto(to) => Went::To(*to),
+            Step::Repeat { from, times } => walk.repeat(*from, *times, at),
+            Step::Signal(signal) => {
+                handed.push(Event::Signal(signal));
+                Went::To(at.next())
+            }
+            Step::Spawn(spawn) => {
+                handed.push(Event::Spawn(spawn));
+                Went::To(at.next())
+            }
+            Step::Family(own) => owner.carry_out(own).from(at),
+            Step::End => Went::Ends,
+        }
+    });
+    Ran { after, handed }
 }
 
 #[must_use]
@@ -237,37 +253,6 @@ impl Walk {
         match self.counter {
             Some(_) => Went::To(from),
             None => Went::To(at.next()),
-        }
-    }
-}
-
-struct ProgramTurn<'p, F: Family> {
-    program: &'p Program<F>,
-    handed: Vec<Event<'p, F>>,
-}
-
-impl<F: Family> ProgramTurn<'_, F> {
-    fn take(&mut self, at: StepIndex, walk: &mut Walk, owner: &mut impl Owner<F>) -> Went {
-        let Some(step) = self.program.step(at) else {
-            return Went::Ends;
-        };
-        match step {
-            Step::Show { shows, hold } => {
-                self.handed.push(Event::Show { step: at, shows });
-                Went::Holds(At::On(at), owner.frames(hold))
-            }
-            Step::Goto(to) => Went::To(*to),
-            Step::Repeat { from, times } => walk.repeat(*from, *times, at),
-            Step::Signal(signal) => {
-                self.handed.push(Event::Signal(signal));
-                Went::To(at.next())
-            }
-            Step::Spawn(spawn) => {
-                self.handed.push(Event::Spawn(spawn));
-                Went::To(at.next())
-            }
-            Step::Family(own) => owner.carry_out(own).from(at),
-            Step::End => Went::Ends,
         }
     }
 }
