@@ -1,5 +1,5 @@
 use render::Palettes;
-use sound::{CueId, EffectOffer};
+use sound::{CueId, EffectOffer, MusicWaiting};
 use types::{Heading, Position, Set, px, set_of};
 
 use crate::doors::ItemVisibility;
@@ -325,19 +325,21 @@ fn arrive(
 }
 
 fn music(started: ArrivalMusic, her: &mut Position, inputs: &Inputs, report: &mut Report) -> Phase {
-    if started == ArrivalMusic::Started {
-        *her = placement::stepped_clear(*her);
-        Phase::Brightening(FadeTime::START)
-    } else if inputs.music_reply.waiting.is_waiting() {
-        Phase::Music {
-            started: ArrivalMusic::Waiting,
+    match (started, inputs.music_reply.waiting) {
+        (ArrivalMusic::Started, _) => {
+            *her = placement::stepped_clear(*her);
+            Phase::Brightening(FadeTime::START)
         }
-    } else {
-        report
-            .music
-            .extend(inputs.room_music.track_request(inputs.music_reply));
-        Phase::Music {
-            started: ArrivalMusic::Started,
+        (ArrivalMusic::Waiting, MusicWaiting::Pending) => Phase::Music {
+            started: ArrivalMusic::Waiting,
+        },
+        (ArrivalMusic::Waiting, MusicWaiting::Ready) => {
+            report
+                .music
+                .extend(inputs.room_music.track_request(inputs.music_reply));
+            Phase::Music {
+                started: ArrivalMusic::Started,
+            }
         }
     }
 }
@@ -361,19 +363,18 @@ fn brighten(t: FadeTime, palettes: &mut Palettes, report: &mut Report, steps: u8
 
 impl Passage {
     const fn finishing(&self, publishes: PassagePublication) -> Finishing {
-        if matches!(
-            self.phase,
-            Phase::Arriving {
-                placed: ArrivalPlacement::Placed,
-                ..
-            } | Phase::Landing(_)
-                | Phase::Music { .. }
-        ) {
-            Finishing::Restarts(SlideScreen::below_the_hud(self.door.items_dark))
-        } else if matches!(publishes, PassagePublication::Publishes) {
-            Finishing::Finished
-        } else {
-            Finishing::Overrun
+        match (self.phase, publishes) {
+            (
+                Phase::Arriving {
+                    placed: ArrivalPlacement::Placed,
+                    ..
+                }
+                | Phase::Landing(_)
+                | Phase::Music { .. },
+                _,
+            ) => Finishing::Restarts(SlideScreen::below_the_hud(self.door.items_dark)),
+            (_, PassagePublication::Publishes) => Finishing::Finished,
+            (_, PassagePublication::Held) => Finishing::Overrun,
         }
     }
 }
