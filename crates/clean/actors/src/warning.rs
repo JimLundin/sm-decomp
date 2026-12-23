@@ -109,7 +109,7 @@ impl<'a, T> WarningEffects<'a, T> {
         WarningPhase::Heading(HeadingHold::FULL)
     }
 
-    fn subtitle_and_type(
+    fn advance_text(
         &mut self,
         subtitle: Cursor,
         english: Cursor,
@@ -181,7 +181,7 @@ pub fn step_warning<'a, T>(
         WarningPhase::SettingArt(progress) => effects.load_art(progress.get(), content),
         WarningPhase::Heading(left) => hold_heading(left, inputs.language, content.subtitle),
         WarningPhase::SubtitleWait { subtitle, english } => {
-            effects.subtitle_and_type(subtitle, english, content)
+            effects.advance_text(subtitle, english, content)
         }
         WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
             effects.type_next(english, None, content)

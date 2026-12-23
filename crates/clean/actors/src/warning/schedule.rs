@@ -7,7 +7,7 @@ pub fn warning_schedule<'a, B>(sprites: &'a [B], foreground: &'a [B]) -> Vec<Vec
         .split_at_checked(foreground.len().min(1))
         .unwrap_or((&[], foreground));
     let meeting: Vec<&B> = last_sprite.iter().chain(first_foreground).collect();
-    let mut schedule: Vec<_> = alone_sprites.iter().map(|batch| vec![batch]).collect();
+    let mut schedule: Vec<Vec<&B>> = alone_sprites.iter().map(|batch| vec![batch]).collect();
     if !meeting.is_empty() {
         schedule.push(meeting);
     }
