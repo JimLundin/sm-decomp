@@ -133,7 +133,7 @@ struct Cut<'a> {
 
 fn project(cut: &Cut<'_>) -> Result<Vec<Observation>, Outcome> {
     let health = cut.health;
-    let mut fields = Vec::from([
+    let fields = [
         Observation::quantity("health.protection", i64::from(cut.protection)),
         Observation::quantity("health.energy.whole", i64::from(health.energy_whole)),
         Observation::quantity("health.energy.fraction", i64::from(health.energy_fraction)),
@@ -146,19 +146,15 @@ fn project(cut: &Cut<'_>) -> Result<Vec<Observation>, Outcome> {
         Observation::quantity("appearance.drawing.energy", i64::from(cut.drawn_energy)),
         Observation::quantity("hud.gauge.shown", i64::from(cut.shown_energy)),
         Observation::encoded("hud.gauge.redrawn", &cut.gauge)?,
-    ]);
-    fields.push(Observation::encoded(
-        "health.warning.request",
-        &health.warning_sound,
-    )?);
-    fields.push(Observation::quantity(
-        "health.protection_drawn",
-        i64::from(cut.protection_drawn),
-    ));
-    fields.extend(cut.gauge_words.iter().enumerate().map(|(index, word)| {
-        Observation::quantity(format!("hud.gauge.word.{index}"), i64::from(*word))
-    }));
-    Ok(fields)
+        Observation::encoded("health.warning.request", &health.warning_sound)?,
+        Observation::quantity("health.protection_drawn", i64::from(cut.protection_drawn)),
+    ];
+    Ok(fields
+        .into_iter()
+        .chain(cut.gauge_words.iter().enumerate().map(|(index, word)| {
+            Observation::quantity(format!("hud.gauge.word.{index}"), i64::from(*word))
+        }))
+        .collect())
 }
 
 #[cfg(test)]
