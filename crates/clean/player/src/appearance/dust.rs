@@ -45,6 +45,10 @@ const THIRD_VISITS: u16 = 4;
 const FOURTH_VISITS: u16 = 5;
 
 impl DustClip {
+    fn visits(self, look: DustLook) -> num::NonZeroU16 {
+        self.0[look]
+    }
+
     #[must_use]
     pub fn reference() -> Self {
         const FIRST: num::NonZeroU16 = num::NonZeroU16::new(FIRST_VISITS).unwrap();
@@ -85,20 +89,34 @@ pub enum DustDrawing {
     },
 }
 
+pub(crate) struct DustDraw {
+    pub(crate) dust: Option<Dust>,
+    pub(crate) placement: DustPlacement,
+}
+
 impl DustDrawing {
-    pub(crate) fn prepare(self, before: Option<Dust>) -> (Option<Dust>, DustPlacement) {
+    pub(crate) fn prepare(self, before: Option<Dust>) -> DustDraw {
         let Self::Fresh {
             arrival,
             view,
             clip,
         } = self
         else {
-            return (before, DustPlacement::None);
+            return DustDraw {
+                dust: before,
+                placement: DustPlacement::None,
+            };
         };
         let Some(dust) = Dust::visit(before, arrival, clip) else {
-            return (None, DustPlacement::None);
+            return DustDraw {
+                dust: None,
+                placement: DustPlacement::None,
+            };
         };
-        (Some(dust), dust.placement(view))
+        DustDraw {
+            dust: Some(dust),
+            placement: dust.placement(view),
+        }
     }
 }
 
@@ -118,7 +136,7 @@ impl Dust {
         Self {
             centre,
             look: DustLook::First,
-            visits_left: clip.0[DustLook::First],
+            visits_left: clip.visits(DustLook::First),
         }
     }
 
@@ -127,7 +145,7 @@ impl Dust {
             self.visits_left = left;
         } else {
             self.look = self.look.next()?;
-            self.visits_left = clip.0[self.look];
+            self.visits_left = clip.visits(self.look);
         }
         Some(self)
     }

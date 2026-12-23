@@ -8,7 +8,7 @@ use types::{WholeEnergy, bounded_quantity};
 
 use crate::appearance::cannon::CannonDelay;
 use crate::appearance::colours::{ColourSequences, HurtCount, ORDINARY_READY};
-use crate::appearance::dust::{Dust, DustDrawing, DustPlacement};
+use crate::appearance::dust::{Dust, DustDraw, DustDrawing, DustPlacement};
 
 const MOST_LAPS: u16 = 255;
 
@@ -98,7 +98,7 @@ impl Appearance {
 
     #[must_use]
     pub fn draw_wall_jump_dust(&mut self, drawing: DustDrawing) -> DustPlacement {
-        let (dust, placement) = drawing.prepare(self.dust);
+        let DustDraw { dust, placement } = drawing.prepare(self.dust);
         self.dust = dust;
         placement
     }
