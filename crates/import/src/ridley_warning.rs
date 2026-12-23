@@ -347,10 +347,8 @@ fn place(dest: u16) -> Option<Place> {
 
 fn caption(read: Reader<'_>, dest: u16, bytes: &[u8], palette: u8) -> Result<Line, Refused> {
     let first = place(dest).ok_or_else(|| read.refused(Why::Layout))?;
-    let (words, tail) = bytes.as_chunks::<2>();
-    if !tail.is_empty()
-        || words.len() > usize::from(MAP_WIDTH.saturating_sub(u16::from(first.column)))
-    {
+    let words = crate::reader::complete_records(bytes).ok_or_else(|| read.refused(Why::Layout))?;
+    if words.len() > usize::from(MAP_WIDTH.saturating_sub(u16::from(first.column))) {
         return Err(read.refused(Why::Layout));
     }
     let cells: Vec<Cell> = words

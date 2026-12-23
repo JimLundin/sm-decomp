@@ -47,6 +47,17 @@ pub struct Reader<'a> {
     record: &'a str,
 }
 
+pub(crate) fn complete_records<T, const WIDTH: usize>(items: &[T]) -> Option<&[[T; WIDTH]]> {
+    match items.as_chunks() {
+        (records, []) => Some(records),
+        _ => None,
+    }
+}
+
+pub(crate) fn word_rows<const WORDS: usize>(bytes: &[u8]) -> Option<&[[[u8; 2]; WORDS]]> {
+    complete_records(complete_records(bytes)?)
+}
+
 impl<'a> Reader<'a> {
     #[must_use]
     pub const fn new(rom: Lorom<'a>, record: &'a str) -> Self {
@@ -118,10 +129,8 @@ impl<'a> Reader<'a> {
         at: Place,
         count: usize,
     ) -> Result<&'a [[u8; N]], Refused> {
-        let (records, []) = self.bytes(at, count.saturating_mul(N))?.as_chunks::<N>() else {
-            return Err(self.refused(Why::Layout));
-        };
-        Ok(records)
+        complete_records(self.bytes(at, count.saturating_mul(N))?)
+            .ok_or_else(|| self.refused(Why::Layout))
     }
 
     pub fn advance(self, at: Place, count: usize) -> Result<Place, Refused> {

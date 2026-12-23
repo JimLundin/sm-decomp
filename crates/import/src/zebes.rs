@@ -269,9 +269,7 @@ fn graphics(read: Reader<'_>, bank: u8, offset: u16, size: usize) -> Result<Vec<
 
 fn flat_map(read: Reader<'_>) -> Result<Vec<Cell>, Refused> {
     let bytes = graphics(read, 0x97, 0x8adb, 0x800)?;
-    let (words, []) = bytes.as_chunks::<2>() else {
-        return Err(read.refused(Why::Layout));
-    };
+    let words = crate::reader::complete_records(&bytes).ok_or_else(|| read.refused(Why::Layout))?;
     Ok(words
         .iter()
         .copied()

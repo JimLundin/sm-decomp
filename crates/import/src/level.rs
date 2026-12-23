@@ -1,4 +1,4 @@
-use crate::reader::{Reader, Refused, Why};
+use crate::reader::{Reader, Refused, Why, complete_records};
 use crate::rom::{Lorom, RomAddress};
 use data::level::{Block, Layer2Block, SCROLL_TABLE_BYTES, ScrollArea};
 use data::room::Screens;
@@ -23,12 +23,8 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Level, Refused> {
         .split_at_checked(usize::from(length))
         .ok_or_else(layout)?;
     let (bts, layer2) = remaining.split_at_checked(blocks).ok_or_else(layout)?;
-    let (foreground_words, []) = layer1.as_chunks::<2>() else {
-        return Err(layout());
-    };
-    let (background_words, []) = layer2.as_chunks::<2>() else {
-        return Err(layout());
-    };
+    let foreground_words = complete_records(layer1).ok_or_else(layout)?;
+    let background_words = complete_records(layer2).ok_or_else(layout)?;
     let background = match background_words.len() {
         0 => Ok(None),
         len if len == blocks => Ok(Some(

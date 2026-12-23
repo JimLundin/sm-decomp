@@ -1,7 +1,7 @@
-use crate::art::{Depth, cell, sheet, words};
-use crate::reader::{Reader, Refused, Why};
+use crate::art::{Depth, cell, sheet};
+use crate::reader::{Reader, Refused, Why, word_rows};
 use crate::rom::{Lorom, RomAddress};
-use data::assets::art::{BlockLook, PaletteSet, ROW_COLOURS};
+use data::assets::art::{BlockLook, PaletteSet};
 use data::assets::tilesets::{BlockSource, SharedElements, TILESETS, Tileset, Tilesets};
 use data::assets::world::World;
 use data::room::Area;
@@ -13,6 +13,8 @@ const TILESET_POINTERS: RomAddress = RomAddress::new(0x8f, 0xe7a7);
 const CRE_TILE_TABLE: RomAddress = RomAddress::new(0xb9, 0xa09d);
 const ENTRY_BYTES: usize = 8;
 const ROW_BYTES: usize = 32;
+const ENTRY_WORDS: usize = ENTRY_BYTES / size_of::<u16>();
+const PALETTE_WORDS: usize = ROW_BYTES / size_of::<u16>();
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TilesetIndex(pub u8);
@@ -98,24 +100,22 @@ fn block_source(world: &World, id: TilesetId) -> Result<BlockSource, Refused> {
 }
 
 fn looks(table: &[u8]) -> Option<Vec<BlockLook>> {
-    let (entries, []) = table.as_chunks::<ENTRY_BYTES>() else {
-        return None;
-    };
-    entries
-        .iter()
-        .map(|entry| Some(BlockLook::from_cells(words::<4>(entry)?.map(cell))))
-        .collect()
+    let entries = word_rows::<ENTRY_WORDS>(table)?;
+    Some(
+        entries
+            .iter()
+            .map(|entry| BlockLook::from_cells(entry.map(u16::from_le_bytes).map(cell)))
+            .collect(),
+    )
 }
 
 fn palettes(bytes: &[u8]) -> Option<PaletteSet> {
-    let (rows, rest) = bytes.as_chunks::<ROW_BYTES>();
-    if !rest.is_empty() {
-        return None;
-    }
-    rows.iter()
-        .map(|row| words::<ROW_COLOURS>(row))
-        .collect::<Option<Vec<_>>>()
-        .map(PaletteSet::from)
+    let rows = word_rows::<PALETTE_WORDS>(bytes)?;
+    Some(PaletteSet::from(
+        rows.iter()
+            .map(|row| row.map(u16::from_le_bytes))
+            .collect::<Vec<_>>(),
+    ))
 }
 
 fn tileset_fault(id: TilesetId, part: &str, why: Why) -> Refused {

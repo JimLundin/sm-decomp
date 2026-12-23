@@ -1,3 +1,4 @@
+use crate::reader::{complete_records, word_rows};
 use data::assets::art::{Cell, Colour, TILE_SIDE, Tile, TileSheet};
 
 const PLANE_PAIR_BYTES: usize = TILE_SIDE * 2;
@@ -7,11 +8,7 @@ pub(crate) const fn cell(word: u16) -> Cell {
 }
 
 pub(crate) fn words<const N: usize>(bytes: &[u8]) -> Option<[u16; N]> {
-    let (words, remaining) = bytes.as_chunks::<2>();
-    if !remaining.is_empty() {
-        return None;
-    }
-    let array: &[[u8; 2]; N] = words.try_into().ok()?;
+    let array: &[[u8; 2]; N] = complete_records::<u8, 2>(bytes)?.try_into().ok()?;
     Some(array.map(u16::from_le_bytes))
 }
 
@@ -45,12 +42,8 @@ pub(crate) fn sheet(bytes: &[u8], depth: Depth) -> Option<TileSheet> {
         Depth::Two => planar_tiles::<1>(bytes)?,
         Depth::Four => planar_tiles::<2>(bytes)?,
         Depth::Eight => {
-            let (rows, []) = bytes.as_chunks::<TILE_SIDE>() else {
-                return None;
-            };
-            let (tiles, []) = rows.as_chunks::<TILE_SIDE>() else {
-                return None;
-            };
+            let rows = complete_records::<u8, TILE_SIDE>(bytes)?;
+            let tiles = complete_records(rows)?;
             tiles.iter().copied().map(Tile).collect()
         }
     };
@@ -58,23 +51,19 @@ pub(crate) fn sheet(bytes: &[u8], depth: Depth) -> Option<TileSheet> {
 }
 
 fn planar_tiles<const PAIRS: usize>(bytes: &[u8]) -> Option<Vec<Tile>> {
-    let (pairs, []) = bytes.as_chunks::<PLANE_PAIR_BYTES>() else {
-        return None;
-    };
-    let (tiles, []) = pairs.as_chunks::<PAIRS>() else {
-        return None;
-    };
-    Some(tiles.iter().map(|tile| planes(tile)).collect())
+    let planes = word_rows::<TILE_SIDE>(bytes)?;
+    let tiles = complete_records::<[[u8; 2]; TILE_SIDE], PAIRS>(planes)?;
+    Some(tiles.iter().map(|tile| planar_tile(tile)).collect())
 }
 
-fn planes(pairs: &[[u8; PLANE_PAIR_BYTES]]) -> Tile {
-    let mut tile = Tile::default();
-    for (pair, planes) in pairs.iter().enumerate() {
-        for (row, &bits) in tile.0.iter_mut().zip(planes.as_chunks::<2>().0) {
+fn planar_tile(planes: &[[[u8; 2]; TILE_SIDE]]) -> Tile {
+    let Tile(mut pixels) = Tile::default();
+    for (pair, plane) in planes.iter().enumerate() {
+        for (row, &bits) in pixels.iter_mut().zip(plane) {
             add_planes(row, bits, pair.wrapping_mul(2));
         }
     }
-    tile
+    Tile(pixels)
 }
 
 fn add_planes(row: &mut [u8; TILE_SIDE], [low, high]: [u8; 2], position: usize) {

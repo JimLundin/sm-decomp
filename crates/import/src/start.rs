@@ -209,8 +209,7 @@ fn opening_frame(read: Reader<'_>) -> Result<[[Cell; 32]; 4], Refused> {
     {
         return Err(read.refused(Why::Layout));
     }
-    let (rows, []) = cells.as_chunks::<32>() else {
-        return Err(read.refused(Why::Layout));
-    };
-    rows.try_into().map_err(|_| read.refused(Why::Layout))
+    crate::reader::complete_records::<Cell, 32>(&cells)
+        .and_then(|rows| rows.try_into().ok())
+        .ok_or_else(|| read.refused(Why::Layout))
 }

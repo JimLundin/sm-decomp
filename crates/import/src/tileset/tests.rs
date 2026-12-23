@@ -1,5 +1,5 @@
 use super::*;
-use data::assets::art::{BackgroundPriority, Cell, Colour, PaletteRow, TileRef};
+use data::assets::art::{BackgroundPriority, Cell, Colour, PaletteRow, ROW_COLOURS, TileRef};
 use data::assets::art::{Tile, TileSheet};
 use data::assets::tilesets::{BRINSTAR, CERES, SHARED_BLOCKS};
 use data::level::AxisFlip;
