@@ -886,29 +886,49 @@ fn placement_can_enter_its_first_show_directly() {
     assert!(!program.admits(DoorVariant::RidleyDoor, placed.cursor));
 }
 
+struct InvalidFirstShow {
+    placed: DoorVariant,
+    assigned: DoorVariant,
+    phase: Phase,
+}
+
+const INVALID_FIRST_SHOWS: [InvalidFirstShow; 5] = [
+    InvalidFirstShow {
+        placed: DoorVariant::DoorLeft,
+        assigned: DoorVariant::DoorLeft,
+        phase: Phase::Closed,
+    },
+    InvalidFirstShow {
+        placed: DoorVariant::DoorLeft,
+        assigned: DoorVariant::DoorRight,
+        phase: Phase::Starting,
+    },
+    InvalidFirstShow {
+        placed: DoorVariant::RidleyDoor,
+        assigned: DoorVariant::DoorRight,
+        phase: Phase::Starting,
+    },
+    InvalidFirstShow {
+        placed: DoorVariant::ShaftDoor,
+        assigned: DoorVariant::ShaftDoor,
+        phase: Phase::Wall,
+    },
+    InvalidFirstShow {
+        placed: DoorVariant::WallLeft,
+        assigned: DoorVariant::WallLeft,
+        phase: Phase::Standing,
+    },
+];
+
 #[test]
 fn a_direct_placement_requires_its_variant_and_first_phase() {
     let reference = crate::door_fixture::reference();
-    let cases = [
-        (DoorVariant::DoorLeft, DoorVariant::DoorLeft, Phase::Closed),
-        (
-            DoorVariant::DoorLeft,
-            DoorVariant::DoorRight,
-            Phase::Starting,
-        ),
-        (
-            DoorVariant::RidleyDoor,
-            DoorVariant::DoorRight,
-            Phase::Starting,
-        ),
-        (DoorVariant::ShaftDoor, DoorVariant::ShaftDoor, Phase::Wall),
-        (
-            DoorVariant::WallLeft,
-            DoorVariant::WallLeft,
-            Phase::Standing,
-        ),
-    ];
-    for (placed, assigned, phase) in cases {
+    for InvalidFirstShow {
+        placed,
+        assigned,
+        phase,
+    } in INVALID_FIRST_SHOWS
+    {
         let mut fixture = reference_rows();
         fixture.entries[placed] =
             show_index(&reference, phase, |variant| variant == assigned).unwrap();

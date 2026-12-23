@@ -179,129 +179,6 @@ impl VectorFile {
         .expect("the vector suite contains cases");
     }
 
-    fn labelled_entries(&self) -> impl Iterator<Item = (&str, &[String])> {
-        self.vector
-            .iter()
-            .map(|v| (v.id.as_str(), v.entries.as_slice()))
-            .chain(
-                self.shaft_overlay
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.shaft_overlay_program
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.shaft_rotation
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.shaft_reach
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.shaft_vent_projection
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.mounted_vent_turn
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.fight_picture
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.fight_ribs
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.station
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.station_rooms
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.ridley_picture
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.ridley_picture_program
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.ridley_baby_program
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.figure_contact
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.multipart_picture
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.figure_colour
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.fade_steps
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.warning_schedule
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.warning_program
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(self.later_labelled_entries())
-    }
-
-    fn later_labelled_entries(&self) -> impl Iterator<Item = (&str, &[String])> {
-        self.population
-            .iter()
-            .map(|v| (v.id.as_str(), v.entries.as_slice()))
-            .chain(
-                self.steam_program
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.elevator_pad_program
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-            .chain(
-                self.station_effect_turn
-                    .iter()
-                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
-            )
-    }
-
     fn later_cases(&self) -> impl Iterator<Item = Option<String>> {
         assert_eq!(self.figure_contact.len(), 3);
         let _ = vector_file::for_each_case(&self.figure_contact, |vector| {
@@ -1292,22 +1169,28 @@ enum BackdropPalette {
     SpriteWalls,
 }
 
-fn figure_cells(
+#[derive(Clone, Copy)]
+struct ObservedFigure {
+    index: u8,
+    runs: Option<u8>,
+}
+
+fn observed_figure(
     ridley: &CeresRidley,
     program: PictureProgramKind,
     content: &RidleyContent,
-) -> (Option<u8>, Option<u8>) {
-    let Some(picture) = ridley.picture.filter(|picture| picture.program == program) else {
-        return (None, None);
-    };
+) -> Option<ObservedFigure> {
+    let picture = ridley
+        .picture
+        .filter(|picture| picture.program == program)?;
     let (figure, runs) = content
         .picture_program(program)
         .figure_runs(picture.progress)
         .unwrap();
-    (
-        Some(figure.try_into().unwrap()),
-        runs.map(|count| count.try_into().unwrap()),
-    )
+    Some(ObservedFigure {
+        index: figure.try_into().unwrap(),
+        runs: runs.map(|count| count.try_into().unwrap()),
+    })
 }
 
 fn runs_left(wait: Option<u16>) -> u8 {
@@ -1361,11 +1244,17 @@ fn ridley_phase(row: &RidleyRow) -> RidleyPhase {
     }
 }
 
-fn ridley_phase_row(phase: RidleyPhase) -> (RidleyPhaseName, PhaseCells) {
+struct RidleyPhaseRow {
+    phase: RidleyPhaseName,
+    cells: PhaseCells,
+}
+
+fn ridley_phase_row(phase: RidleyPhase) -> RidleyPhaseRow {
     let none = PhaseCells::default();
+    let row = |name, cells| RidleyPhaseRow { phase: name, cells };
     match phase {
-        RidleyPhase::Awake => (RidleyPhaseName::Awake, none),
-        RidleyPhase::BodyFading { sets, runs } => (
+        RidleyPhase::Awake => row(RidleyPhaseName::Awake, none),
+        RidleyPhase::BodyFading { sets, runs } => row(
             RidleyPhaseName::BodyFading,
             PhaseCells {
                 sets: Some(sets),
@@ -1373,49 +1262,49 @@ fn ridley_phase_row(phase: RidleyPhase) -> (RidleyPhaseName, PhaseCells) {
                 ..none
             },
         ),
-        RidleyPhase::EyeFading { steps } => (
+        RidleyPhase::EyeFading { steps } => row(
             RidleyPhaseName::EyeFading,
             PhaseCells {
                 steps: Some(steps.get()),
                 ..none
             },
         ),
-        RidleyPhase::FakeRetreat => (RidleyPhaseName::FakeRetreat, none),
-        RidleyPhase::Retreating => (RidleyPhaseName::Retreating, none),
+        RidleyPhase::FakeRetreat => row(RidleyPhaseName::FakeRetreat, none),
+        RidleyPhase::Retreating => row(RidleyPhaseName::Retreating, none),
         RidleyPhase::Getaway(GetawayState::GetawayReady(_)) => {
-            (RidleyPhaseName::GetawayReady, none)
+            row(RidleyPhaseName::GetawayReady, none)
         }
         RidleyPhase::Getaway(_) => panic!("the flyby has its own result row"),
-        RidleyPhase::CoastingAbove(runs) => (
+        RidleyPhase::CoastingAbove(runs) => row(
             RidleyPhaseName::CoastingAbove,
             PhaseCells {
                 coast_runs: Some(runs.runs()),
                 ..none
             },
         ),
-        RidleyPhase::Attacking(Attack::Fireballs) => (RidleyPhaseName::Fireballs, none),
-        RidleyPhase::Attacking(Attack::Lunge) => (RidleyPhaseName::Lunge, none),
-        RidleyPhase::Attacking(Attack::Swoop) => (RidleyPhaseName::Swoop, none),
-        RidleyPhase::InFlight(FlightPhase::TakingOff) => (RidleyPhaseName::TakingOff, none),
-        RidleyPhase::InFlight(FlightPhase::Hovering) => (RidleyPhaseName::Hovering, none),
-        RidleyPhase::InFlight(FlightPhase::Rising) => (RidleyPhaseName::Rising, none),
-        RidleyPhase::InFlight(FlightPhase::Slowing) => (RidleyPhaseName::Slowing, none),
-        RidleyPhase::Holding => (RidleyPhaseName::Holding, none),
-        RidleyPhase::ReadyToRoar { wait } => (
+        RidleyPhase::Attacking(Attack::Fireballs) => row(RidleyPhaseName::Fireballs, none),
+        RidleyPhase::Attacking(Attack::Lunge) => row(RidleyPhaseName::Lunge, none),
+        RidleyPhase::Attacking(Attack::Swoop) => row(RidleyPhaseName::Swoop, none),
+        RidleyPhase::InFlight(FlightPhase::TakingOff) => row(RidleyPhaseName::TakingOff, none),
+        RidleyPhase::InFlight(FlightPhase::Hovering) => row(RidleyPhaseName::Hovering, none),
+        RidleyPhase::InFlight(FlightPhase::Rising) => row(RidleyPhaseName::Rising, none),
+        RidleyPhase::InFlight(FlightPhase::Slowing) => row(RidleyPhaseName::Slowing, none),
+        RidleyPhase::Holding => row(RidleyPhaseName::Holding, none),
+        RidleyPhase::ReadyToRoar { wait } => row(
             RidleyPhaseName::ReadyToRoar,
             PhaseCells {
                 wait: Some(wait.runs().into()),
                 ..none
             },
         ),
-        RidleyPhase::Roaring { wait } => (
+        RidleyPhase::Roaring { wait } => row(
             RidleyPhaseName::Roaring,
             PhaseCells {
                 wait: Some(wait.runs().into()),
                 ..none
             },
         ),
-        RidleyPhase::Waiting { wait } => (
+        RidleyPhase::Waiting { wait } => row(
             RidleyPhaseName::Waiting,
             PhaseCells {
                 wait: Some(wait.runs()),
@@ -1510,16 +1399,16 @@ fn baby_after(baby: Baby, program: &BabyProgram) -> BabyAfter {
 }
 
 fn ridley_after(ridley: CeresRidley, content: &RidleyContent) -> RidleyAfter {
-    let (phase, cells) = ridley_phase_row(ridley.phase);
-    let (figure, figure_runs) = figure_cells(&ridley, PictureProgramKind::Roar, content);
+    let RidleyPhaseRow { phase, cells } = ridley_phase_row(ridley.phase);
+    let roar = observed_figure(&ridley, PictureProgramKind::Roar, content);
     RidleyAfter {
         phase: Some(phase),
         wait: cells.wait,
         steps: cells.steps,
         sets: cells.sets,
         runs: cells.runs,
-        figure,
-        figure_runs,
+        figure: roar.map(|shown| shown.index),
+        figure_runs: roar.and_then(|shown| shown.runs),
         look: ridley
             .look(content)
             .filter(|_| !taken_off(ridley.phase))
@@ -1647,9 +1536,9 @@ fn ridley(vector: &Vector, content: &RidleyContent) -> CeresRidley {
         "{}: starting look",
         vector.id
     );
-    let (phase_name, phase_cells) = ridley_phase_row(ridley.phase);
+    let observed = ridley_phase_row(ridley.phase);
     assert_eq!(
-        (phase_name, phase_cells),
+        (observed.phase, observed.cells),
         (row.phase, row.cells()),
         "a phase names only what it carries"
     );
@@ -1658,7 +1547,7 @@ fn ridley(vector: &Vector, content: &RidleyContent) -> CeresRidley {
 
 fn flight_after(run: &RidleyRun, vector: &Vector, content: &RidleyContent) -> RidleyAfter {
     let ridley = run.ridley;
-    let (phase, cells) = ridley_phase_row(ridley.phase);
+    let RidleyPhaseRow { phase, cells } = ridley_phase_row(ridley.phase);
     let tail_damage = match (vector.flight_tail_after.as_ref(), ridley.phase) {
         (
             Some(_),
@@ -1677,16 +1566,15 @@ fn flight_after(run: &RidleyRun, vector: &Vector, content: &RidleyContent) -> Ri
             ..RidleyAfter::default()
         };
     }
-    let (figure, figure_runs) = figure_cells(&ridley, PictureProgramKind::Roar, content);
-    let (takeoff_figure, takeoff_runs) =
-        figure_cells(&ridley, PictureProgramKind::Takeoff, content);
+    let roar = observed_figure(&ridley, PictureProgramKind::Roar, content);
+    let takeoff = observed_figure(&ridley, PictureProgramKind::Takeoff, content);
     RidleyAfter {
         phase: Some(phase),
         wait: cells.wait,
-        figure,
-        figure_runs,
-        takeoff_figure,
-        takeoff_runs,
+        figure: roar.map(|shown| shown.index),
+        figure_runs: roar.and_then(|shown| shown.runs),
+        takeoff_figure: takeoff.map(|shown| shown.index),
+        takeoff_runs: takeoff.and_then(|shown| shown.runs),
         look: ridley.look(content).map(ridley_look_name),
         position: Some(point_row(ridley.position)),
         fraction: Some([ridley.fraction.x, ridley.fraction.y]),
@@ -2040,23 +1928,40 @@ fn vent(row: &VentRow, programs: &VentPrograms) -> Vent {
 }
 
 fn vent_after(vent: Vent, programs: &VentPrograms) -> VentAfter {
-    let (phase, wait, figure, runs) = match vent.phase {
-        VentPhase::AwaitingFirstPuff(wait) => (
+    let observe = |phase, wait, figure, runs| {
+        assert_eq!(
+            vent.shown_puff_figure(programs).map(PuffFigure::get),
+            figure
+        );
+        VentAfter {
+            phase,
+            wait,
+            figure,
+            runs,
+            shown: if vent.shown(programs) {
+                Visibility::Shown
+            } else {
+                Visibility::Hidden
+            },
+        }
+    };
+    match vent.phase {
+        VentPhase::AwaitingFirstPuff(wait) => observe(
             VentPhaseName::AwaitingFirstPuff,
             Some(wait.runs()),
             None,
             None,
         ),
-        VentPhase::Placed(wait) => (VentPhaseName::Placed, Some(wait.runs()), None, None),
+        VentPhase::Placed(wait) => observe(VentPhaseName::Placed, Some(wait.runs()), None, None),
         VentPhase::Playing(cursor) => {
             match programs.for_facing(vent.facing).picture(cursor).unwrap() {
-                VentPicture::Puff { figure, hold, .. } => (
+                VentPicture::Puff { figure, hold, .. } => observe(
                     VentPhaseName::Puffing,
                     None,
                     Some(figure.get()),
                     Some(u8::try_from(hold.get()).unwrap()),
                 ),
-                VentPicture::Rest { hold } => (
+                VentPicture::Rest { hold } => observe(
                     VentPhaseName::Resting,
                     None,
                     None,
@@ -2064,21 +1969,6 @@ fn vent_after(vent: Vent, programs: &VentPrograms) -> VentAfter {
                 ),
             }
         }
-    };
-    assert_eq!(
-        vent.shown_puff_figure(programs).map(PuffFigure::get),
-        figure
-    );
-    VentAfter {
-        phase,
-        wait,
-        figure,
-        runs,
-        shown: if vent.shown(programs) {
-            Visibility::Shown
-        } else {
-            Visibility::Hidden
-        },
     }
 }
 
@@ -3002,13 +2892,16 @@ impl FightPictureVector {
     fn check_body_after(&self, run: &RidleyRun) {
         let after = self.body_after.unwrap();
         let ridley = run.ridley;
-        let (figure, runs) = figure_cells(
+        let figure = observed_figure(
             &ridley,
             PictureProgramKind::Takeoff,
             &ridley_content(&stand_in_content()),
         );
         assert_eq!(
-            (figure, runs),
+            (
+                figure.map(|shown| shown.index),
+                figure.and_then(|shown| shown.runs)
+            ),
             (Some(after.figure), Some(after.runs)),
             "{}: take-off figure",
             self.id
@@ -3415,8 +3308,94 @@ fn escape_activation_does_not_republish_after_restore() {
 
 #[test]
 fn every_labelled_vector_names_a_behaviour() {
-    for (id, entries) in vector_file().labelled_entries() {
-        assert!(!entries.is_empty(), "{id} names no behaviours");
+    let file = vector_file();
+    check_station_labels(&file);
+    check_ridley_labels(&file);
+    check_effect_labels(&file);
+}
+
+fn check_label(id: &str, entries: &[String]) {
+    assert!(!entries.is_empty(), "{id} names no behaviours");
+}
+
+fn check_station_labels(file: &VectorFile) {
+    for vector in &file.vector {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.shaft_overlay {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.shaft_overlay_program {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.shaft_rotation {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.shaft_reach {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.shaft_vent_projection {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.mounted_vent_turn {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.fight_picture {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.fight_ribs {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.station {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.station_rooms {
+        check_label(&vector.id, &vector.entries);
+    }
+}
+
+fn check_ridley_labels(file: &VectorFile) {
+    for vector in &file.ridley_picture {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.ridley_picture_program {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.ridley_baby_program {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.figure_contact {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.multipart_picture {
+        check_label(&vector.id, &vector.entries);
+    }
+}
+
+fn check_effect_labels(file: &VectorFile) {
+    for vector in &file.figure_colour {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.fade_steps {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.warning_schedule {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.warning_program {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.population {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.steam_program {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.elevator_pad_program {
+        check_label(&vector.id, &vector.entries);
+    }
+    for vector in &file.station_effect_turn {
+        check_label(&vector.id, &vector.entries);
     }
 }
 

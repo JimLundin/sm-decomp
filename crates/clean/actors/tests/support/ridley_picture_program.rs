@@ -728,16 +728,11 @@ impl InvalidRow {
 }
 
 impl TurnRow {
-    fn run(
-        &self,
-        ridley: CeresRidley,
-        step: usize,
-        content: RidleySetup<'_>,
-    ) -> (CeresRidley, Option<RidleyRun>) {
+    fn run(&self, ridley: CeresRidley, step: usize, content: RidleySetup<'_>) -> Option<RidleyRun> {
         if self.advance == Some(Participation::Skipped) {
-            return (ridley, None);
+            return None;
         }
-        let run = ridley.run(
+        Some(ridley.run(
             RidleyFrame {
                 random: self.random.unwrap_or(0),
                 her: None,
@@ -750,8 +745,7 @@ impl TurnRow {
                 picture: FightPictureInputs::LEFT_UNHURT,
             },
             content,
-        );
-        (run.ridley, Some(run))
+        ))
     }
 }
 
@@ -783,7 +777,8 @@ impl PictureProgramVector {
         };
         let mut turns = Vec::new();
         for (step, row) in steps.iter().enumerate() {
-            let (ridley, run) = row.run(prior, step, turn_content);
+            let run = row.run(prior, step, turn_content);
+            let ridley = after_turn(prior, run.as_ref());
             row.after.check(
                 (prior, ridley, run.as_ref()),
                 &content,
@@ -807,7 +802,7 @@ impl PictureProgramVector {
                 (&self.id, start),
                 (initial, &turns),
                 &content,
-                |row, ridley, step| row.run(ridley, step, turn_content).1,
+                |row, ridley, step| row.run(ridley, step, turn_content),
             );
         }
     }
