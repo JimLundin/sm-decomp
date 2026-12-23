@@ -53,7 +53,7 @@ impl Track {
         self.at(step).unwrap_or(self.last)
     }
 
-    fn fits_finite(&self) -> bool {
+    fn can_run_out(&self) -> bool {
         self.leading.len() < usize::from(u16::MAX)
     }
 
@@ -122,7 +122,7 @@ impl DiscoveryScene {
         if !self.shell.accepts_markers() {
             return Err("discovery hatch marker");
         }
-        if self.fragments.iter().any(|part| !part.track.fits_finite()) {
+        if self.fragments.iter().any(|part| !part.track.can_run_out()) {
             return Err("discovery fragment track");
         }
         if self
