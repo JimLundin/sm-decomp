@@ -163,7 +163,7 @@ pub struct Registers {
     pub mode: BgMode,
     pub mosaic: Mosaic,
     pub tilemaps: [TilemapBase; BACKGROUNDS],
-    pub tile_bases: [TileBases; BACKGROUNDS / 2],
+    pub tile_bases: [TileBases; TILE_BASE_REGISTERS],
     pub scroll: [Scroll; BACKGROUNDS],
     pub mode7: Mode7,
     pub windows: Windows,
@@ -202,6 +202,7 @@ impl Registers {
 
 const OBJECT_SIZE_AT: u32 = 5;
 pub const BACKGROUNDS: usize = 4;
+const TILE_BASE_REGISTERS: usize = BACKGROUNDS / 2;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ObjectSelect(pub u8);

@@ -8,7 +8,8 @@ pub const SAVE_FILE_WORDS: usize = 0x32e;
 
 const SAVE_RAM_WORDS: usize = SAVE_RAM_BYTES / 2;
 
-const CHECKS_WORDS: usize = 2 * (SAVE_FILES + 1);
+const CHECK_ENTRIES: usize = SAVE_FILES + 1;
+const CHECKS_WORDS: usize = 2 * CHECK_ENTRIES;
 
 pub const UNUSED_WORDS: usize = SAVE_RAM_WORDS - 2 * CHECKS_WORDS - SAVE_FILES * SAVE_FILE_WORDS;
 
@@ -42,8 +43,8 @@ impl Checks {
     }
 
     fn read(words: &mut impl Iterator<Item = u16>) -> Self {
-        let sums: [u16; SAVE_FILES + 1] = take(words);
-        let complements: [u16; SAVE_FILES + 1] = take(words);
+        let sums: [u16; CHECK_ENTRIES] = take(words);
+        let complements: [u16; CHECK_ENTRIES] = take(words);
         let [file_sums @ .., sum] = sums;
         let [file_complements @ .., complement] = complements;
         let mut files = file_sums
