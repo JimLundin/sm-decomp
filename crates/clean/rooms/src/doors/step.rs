@@ -1,6 +1,8 @@
+use core::num::Wrapping;
+
 use render::Palettes;
 use sound::{CueId, EffectOffer, MusicWaiting};
-use types::{Heading, Position, Set, px, set_of};
+use types::{Fixed, Heading, Pair, Position, Px, Set, px, set_of};
 
 use crate::doors::ItemVisibility;
 use crate::doors::colours::{ColourGroup, FadeTime, fade, head_for_dark, light_visor};
@@ -45,6 +47,82 @@ impl Scene {
 struct PassageChange<'a> {
     scene: &'a mut Scene,
     report: &'a mut Report,
+}
+
+struct SlideMotion {
+    view_step: Pair<Fixed>,
+    carried_by: Pair<Fixed>,
+}
+
+impl Arrival {
+    fn slide_motion(self, axis: Axis, frames: u16, rules: &Rules) -> Option<SlideMotion> {
+        if frames > 0 || first_frame_moves(axis) {
+            let speed = match self.speed {
+                Some(speed) => speed,
+                None => rules.carry_speed[axis],
+            };
+            Some(SlideMotion {
+                view_step: view::toward(self.way, px(rules.slide_step)),
+                carried_by: view::toward(self.way, speed),
+            })
+        } else {
+            None
+        }
+    }
+}
+
+impl Scene {
+    fn slide_along(&mut self, motion: &SlideMotion, report: &mut Report) {
+        self.camera = view::plus(self.camera, motion.view_step);
+        report.slid(motion.view_step, self.camera);
+        self.place_her(view::plus(self.her, motion.carried_by));
+    }
+}
+
+struct SetOff {
+    back: Px,
+    lowered: Px,
+}
+
+const fn set_off(way: Heading) -> SetOff {
+    match way {
+        Heading::Down => SetOff {
+            back: Wrapping(224),
+            lowered: Wrapping(0),
+        },
+        Heading::Left | Heading::Right => SetOff {
+            back: Wrapping(256),
+            lowered: Wrapping(0),
+        },
+        Heading::Up => SetOff {
+            back: Wrapping(255),
+            lowered: Wrapping(32),
+        },
+    }
+}
+
+struct SlideDeparture {
+    arrival: Arrival,
+    view: Position,
+}
+
+fn setting_off(arrival: Arrival, camera: Position) -> SlideDeparture {
+    let SetOff { back, lowered } = set_off(arrival.way);
+    let view = view::plus(
+        placement::at_pixels(arrival.view, camera),
+        view::toward(arrival.way, -px(back)),
+    );
+    let destination = Pair {
+        x: arrival.view.x,
+        y: arrival.view.y + lowered,
+    };
+    SlideDeparture {
+        arrival: Arrival {
+            view: destination,
+            ..arrival
+        },
+        view,
+    }
 }
 
 impl Passage {
@@ -215,13 +293,15 @@ impl Passage {
             self.hold_before_the_slide(scene, report, rules);
             return Phase::BeforeTheSlide(next);
         }
-        let set_off = self.arrival.as_mut().map(|arrival| {
-            scene.camera = view::setting_off(arrival, scene.camera);
-            (scene.camera, arrival.way)
-        });
-        self.slide(scene, report, rules);
-        if let Some((aligned_start, way)) = set_off {
-            report.set_off(aligned_start, way);
+        match self.arrival {
+            Some(arrival) => {
+                let departure = setting_off(arrival, scene.camera);
+                self.arrival = Some(departure.arrival);
+                scene.camera = departure.view;
+                self.slide(scene, report, rules);
+                report.set_off(departure.view, departure.arrival.way);
+            }
+            None => self.slide(scene, report, rules),
         }
         Phase::Arriving {
             placed: ArrivalPlacement::Pending,
@@ -242,15 +322,10 @@ impl Passage {
             return;
         };
         let axis = Axis::of(arrival.way);
-        let moves = self.slide_frames > 0 || first_frame_moves(axis);
+        let frames = self.slide_frames;
         self.slide_frames = self.slide_frames.saturating_add(1);
-        if moves {
-            let step = view::toward(arrival.way, px(rules.slide_step));
-            scene.camera = view::plus(scene.camera, step);
-            report.slid(step, scene.camera);
-            let speed = arrival.speed.unwrap_or(rules.carry_speed[axis]);
-            let her = view::plus(scene.her, view::toward(arrival.way, speed));
-            scene.place_her(her);
+        if let Some(advance) = arrival.slide_motion(axis, frames, rules) {
+            scene.slide_along(&advance, report);
         }
         if self.slide_frames >= rules.slide_length[axis] {
             scene.camera = placement::at_pixels(arrival.view, scene.camera);

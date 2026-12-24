@@ -1,9 +1,6 @@
-use core::num::Wrapping;
+use types::{Fixed, Heading, PIXEL, Pair, Parts, Position, Px, ZERO};
 
-use types::{Fixed, Heading, PIXEL, Pair, Parts, Position, Px, ZERO, px};
-
-use crate::doors::passage::Arrival;
-use crate::placement::{at_pixels, on_its_screen};
+use crate::placement::on_its_screen;
 
 pub(crate) fn toward(way: Heading, amount: Fixed) -> Pair<Fixed> {
     let signed = match way {
@@ -37,36 +34,4 @@ pub(crate) fn squared(camera: Position, way: Heading) -> Option<Position> {
         _ => Some(-PIXEL),
     }?;
     Some(Pair::from_along(way, along, across + creep))
-}
-
-struct SetOff {
-    back: Px,
-    lowered: Px,
-}
-
-const fn set_off(way: Heading) -> SetOff {
-    match way {
-        Heading::Down => SetOff {
-            back: Wrapping(224),
-            lowered: Wrapping(0),
-        },
-        Heading::Left | Heading::Right => SetOff {
-            back: Wrapping(256),
-            lowered: Wrapping(0),
-        },
-        Heading::Up => SetOff {
-            back: Wrapping(255),
-            lowered: Wrapping(32),
-        },
-    }
-}
-
-pub(crate) fn setting_off(arrival: &mut Arrival, camera: Position) -> Position {
-    let SetOff { back, lowered } = set_off(arrival.way);
-    let view = plus(
-        at_pixels(arrival.view, camera),
-        toward(arrival.way, -px(back)),
-    );
-    arrival.view.y += lowered;
-    view
 }
