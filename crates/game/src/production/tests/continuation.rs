@@ -155,12 +155,14 @@ fn appearance_frame(frame: &player::appearance::AppearanceFrame) -> AdvanceInput
     }
 }
 
-fn animation() -> (
-    Production,
-    ProductionContent,
-    ProductionRules,
-    player::appearance::AppearanceFrame,
-) {
+struct AnimationFixture {
+    production: Production,
+    content: ProductionContent,
+    rules: ProductionRules,
+    frame: player::appearance::AppearanceFrame,
+}
+
+fn animation() -> AnimationFixture {
     use player::appearance as animation;
     let figure = animation::Figure {
         pose: super::fixtures::samus().pose,
@@ -237,20 +239,27 @@ fn animation() -> (
         shoot_held: animation::ButtonHold::Released,
         charge: animation::Charge::new(0).unwrap(),
     };
-    let mut parts = types::Set::default();
-    parts.insert(animation::FramePart::Movement);
-    let frame = animation::AppearanceFrame {
-        inputs,
-        parts,
-        item_controls: types::item_controls::ItemControlOutcome::Skipped,
-        palette: animation::PaletteOpportunity::Absent,
-    };
-    (production, content, rules, frame)
+    AnimationFixture {
+        production,
+        content,
+        rules,
+        frame: animation::AppearanceFrame {
+            inputs,
+            parts: types::set_of([animation::FramePart::Movement]),
+            item_controls: types::item_controls::ItemControlOutcome::Skipped,
+            palette: animation::PaletteOpportunity::Absent,
+        },
+    }
 }
 
 #[test]
 fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advancing() {
-    let (mut production, content, rules, frame) = animation();
+    let AnimationFixture {
+        mut production,
+        content,
+        rules,
+        frame,
+    } = animation();
     let Ok(bus) = production.advance(appearance_frame(&frame)) else {
         panic!("appearance outputs")
     };
@@ -295,7 +304,12 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
 
 #[test]
 fn selected_systems_commit_together_after_the_later_input_arrives() {
-    let (appearance, content, _, frame) = animation();
+    let AnimationFixture {
+        production: appearance,
+        content,
+        frame,
+        ..
+    } = animation();
     let camera = camera_seed();
     let mut production = Production::admit_world(
         State {
