@@ -1134,8 +1134,14 @@ fn profile(entry: &EntryPart) -> PlayerProfile {
         beams: Set::default(),
         unnamed: UnnamedParts::NONE,
     };
-    let mut controls = default_controls();
-    controls[entry.binding] = REBOUND;
+    let authored_binding = |control, binding| {
+        if control == entry.binding {
+            REBOUND
+        } else {
+            binding
+        }
+    };
+    let controls = default_controls().map(authored_binding);
     PlayerProfile {
         owned: no_gear,
         in_use: no_gear,
