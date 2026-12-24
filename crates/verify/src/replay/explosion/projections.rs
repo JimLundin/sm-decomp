@@ -7,7 +7,7 @@ use super::drawing::{
     words,
 };
 use super::{DESTINATION, FINISHED, FLOW, PENDING, STAGE, byte, word};
-use super::{Request, Stage};
+use super::{PositionWords, Request, Stage};
 use enum_map::EnumMap;
 use oracle_record::FrameRecord;
 use scenes::explosion::state::{BackdropFrame, BurstGroup};
@@ -154,13 +154,13 @@ pub(super) fn track(pointer: u16, timer: u16, loops: u16) -> Option<NativeBurstT
     timing.track(pointer, timer, loops)
 }
 
-fn native_point(record: &FrameRecord, offset: usize) -> Result<[u16; 4], Outcome> {
-    Ok([
-        word(record, 0x1a7dusize.saturating_add(offset))?,
-        word(record, 0x1addusize.saturating_add(offset))?,
-        word(record, 0x1a9dusize.saturating_add(offset))?,
-        word(record, 0x1afdusize.saturating_add(offset))?,
-    ])
+fn native_point(record: &FrameRecord, offset: usize) -> Result<PositionWords, Outcome> {
+    Ok(PositionWords {
+        x: word(record, 0x1a7dusize.saturating_add(offset))?,
+        x_fraction: word(record, 0x1addusize.saturating_add(offset))?,
+        y: word(record, 0x1a9dusize.saturating_add(offset))?,
+        y_fraction: word(record, 0x1afdusize.saturating_add(offset))?,
+    })
 }
 
 impl Observed {
@@ -280,7 +280,7 @@ fn observed_burst(
         age: i16::try_from(age)
             .map_err(|_| data_failure(Some(record.index), "native burst age"))?,
         picture,
-        position: native_point(record, offset)?,
+        position: native_point(record, offset)?.words(),
     }))
 }
 
@@ -335,10 +335,9 @@ fn scene(record: &FrameRecord, stage: Stage) -> Result<[Observation; 3], Outcome
             0
         },
     )?;
-    let sky = native_point(record, 30)?
-        .into_iter()
-        .chain(native_point(record, 2)?)
-        .collect();
+    let large = native_point(record, 30)?;
+    let small = native_point(record, 2)?;
+    let sky = large.words().into_iter().chain(small.words()).collect();
     let frame = match word(record, 0x1a5d)? {
         0x8fe7 => Ok(BackdropFrame::Second),
         0x93d1 => Ok(BackdropFrame::First),

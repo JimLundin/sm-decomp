@@ -3,7 +3,7 @@ use std::num::Wrapping;
 use super::super::compare::{Observation, encode, framed};
 use super::super::light::ObservedLight;
 use super::super::{data_failure, result::Outcome};
-use super::{Request, Stage};
+use super::{PositionWords, Request, Stage};
 use data::assets::explosion::Station;
 use game::production::Production;
 use game::production::played::explosion::Output;
@@ -297,14 +297,13 @@ fn drawn(
     let mut bursts = Vec::new();
     for burst in &scene.bursts {
         let track = &content.scene.tracks[burst.id.group];
-        let [x, fine_x] = fixed_pair(burst.position.x);
-        let [y, fine_y] = fixed_pair(burst.position.y);
+        let position = PositionWords::played(burst.position);
         bursts.push(ObservedBurst {
             group: burst.id.group,
             occurrence: u16::from(burst.id.occurrence.get()),
             age: burst_age(burst, track).ok_or_else(|| data_failure(None, "station burst age"))?,
             picture: burst_sample(burst, track)?,
-            position: [x, fine_x, y, fine_y],
+            position: position.words(),
         });
     }
     fields.push(Observation::encoded("explosion.bursts", &bursts)?);

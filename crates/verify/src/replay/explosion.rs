@@ -18,6 +18,30 @@ const FLOW: usize = 0x0998;
 const DESTINATION: usize = 0xd914;
 const PENDING: u16 = 0xc11b;
 
+struct PositionWords {
+    x: u16,
+    x_fraction: u16,
+    y: u16,
+    y_fraction: u16,
+}
+
+impl PositionWords {
+    fn played(position: types::Position) -> Self {
+        let (x, x_fraction) = types::Parts::words(position.x);
+        let (y, y_fraction) = types::Parts::words(position.y);
+        Self {
+            x,
+            x_fraction,
+            y,
+            y_fraction,
+        }
+    }
+
+    const fn words(self) -> [u16; 4] {
+        [self.x, self.x_fraction, self.y, self.y_fraction]
+    }
+}
+
 const DARK_FRAMES: u16 = 9;
 const EFFECT_IDS: usize = 0x1e7d;
 const LIGHT_PLACE: usize = 0x1e8b;
