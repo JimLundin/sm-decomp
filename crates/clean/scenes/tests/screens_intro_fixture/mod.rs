@@ -9,6 +9,7 @@ use scenes::intro::state::{
 };
 use scenes::intro::{
     AdvancePress, CutPermissions, DissolveSets, IntroContent, IntroCut, IntroTiming, IntroWork,
+    Script,
 };
 use sound::{MusicHeard, MusicReply, MusicWaiting};
 use types::program::Program;
@@ -19,12 +20,16 @@ const CARET_HOME: Pair<Px> = Pair {
     y: Wrapping(16),
 };
 
+fn empty_script<Key>(_: Key) -> Script {
+    Program(Vec::new())
+}
+
 pub(crate) fn empty_content() -> IntroContent {
     IntroContent {
-        pages: EnumMap::from_fn(|_| Program(Vec::new())),
-        eyes: EnumMap::from_fn(|_| Program(Vec::new())),
-        baby: EnumMap::from_fn(|_| Program(Vec::new())),
-        caret: EnumMap::from_fn(|_| Program(Vec::new())),
+        pages: EnumMap::from_fn(empty_script),
+        eyes: EnumMap::from_fn(empty_script),
+        baby: EnumMap::from_fn(empty_script),
+        caret: EnumMap::from_fn(empty_script),
         full: Palette([Colour::BLACK; PALETTE_SLOTS]),
         sets: EnumMap::from_fn(|_| DissolveSets {
             dims: Vec::new(),
