@@ -9,7 +9,7 @@ use super::{
 use crate::cache::Cache;
 use serde::Deserialize;
 use std::num::Wrapping;
-use types::Parts;
+use types::{Pair, Parts, Position};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -61,10 +61,10 @@ impl Expectations {
     pub(crate) fn played_actual(
         &self,
         state: &game::production::played::State,
-        position: types::Position,
+        position: Position,
         cut: u64,
     ) -> Result<Vec<Observation>, Outcome> {
-        let mut fields = map_actual(&state.hud, [position.x.0, position.y.0], cut)?;
+        let mut fields = map_actual(&state.hud, position, cut)?;
         if cut == self.captured.required_carried_owner_cut {
             fields.extend(carry(
                 &state.samus.movement,
@@ -141,10 +141,10 @@ impl Expectations {
             .ok_or_else(|| data_failure(Some(cut), "early Map comparison opportunity"))?;
         let [x, y] = each.early_whole;
         let [sub_x, sub_y] = each.early_fraction;
-        let position = [
-            types::fixed(Wrapping(x), sub_x).0,
-            types::fixed(Wrapping(y), sub_y).0,
-        ];
+        let position = Pair {
+            x: types::fixed(Wrapping(x), sub_x),
+            y: types::fixed(Wrapping(y), sub_y),
+        };
         let explore_hex = each.explored.as_bytes();
         if explore_hex.len() != 512 {
             return Err(data_failure(Some(cut), "early Map explored extent"));
@@ -180,11 +180,13 @@ impl Expectations {
 }
 
 fn map_observations(
-    position: [u32; 2],
+    Pair {
+        x: Wrapping(x),
+        y: Wrapping(y),
+    }: Position,
     explored: Vec<u8>,
     window: Vec<u8>,
 ) -> [Observation; EARLY_FIELDS] {
-    let [x, y] = position;
     [
         Observation {
             field: "hud.explored".to_owned(),
@@ -233,7 +235,7 @@ fn carry(
 
 fn map_actual(
     hud: &::hud::HudState,
-    position: [u32; 2],
+    position: Position,
     cut: u64,
 ) -> Result<Vec<Observation>, Outcome> {
     let grid =
