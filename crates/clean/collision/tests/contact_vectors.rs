@@ -317,10 +317,35 @@ protection = 0
 
 #[test]
 fn carried_radius_does_not_skip_the_other_axis() {
-    let body = figure([1, 5], [u16::MAX, 3]);
-    let separated = figure([0, 0], [2, 2]);
-    let one_pixel = figure([0, 1], [2, 2]);
-    let closer = figure([1, 1], [2, 2]);
+    let body = Hitbox {
+        centre: Pair {
+            x: Wrapping(1),
+            y: Wrapping(5),
+        },
+        radius: Pair {
+            x: Wrapping(u16::MAX),
+            y: Wrapping(3),
+        },
+    };
+    let other = |centre| Hitbox {
+        centre,
+        radius: Pair {
+            x: Wrapping(2),
+            y: Wrapping(2),
+        },
+    };
+    let separated = other(Pair {
+        x: Wrapping(0),
+        y: Wrapping(0),
+    });
+    let one_pixel = other(Pair {
+        x: Wrapping(0),
+        y: Wrapping(1),
+    });
+    let closer = other(Pair {
+        x: Wrapping(1),
+        y: Wrapping(1),
+    });
 
     assert!(!radii_overlap(body, separated));
     assert!(radii_overlap(body, one_pixel));
