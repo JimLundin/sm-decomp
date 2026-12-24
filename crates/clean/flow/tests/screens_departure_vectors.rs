@@ -22,14 +22,10 @@ use shared_random::{RandomSequence, advance_random};
 use types::NamedStart;
 use types::{DoorwayId, WholeEnergy};
 
-type Health = WholeEnergy;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum Origin {
     Station,
 }
-
-type Taken = CutTaken<Health, Origin>;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -212,7 +208,7 @@ const fn energy(count: u16) -> WholeEnergy {
     WholeEnergy::new(count).expect("a whole-energy count")
 }
 
-fn hands_on(values: &HandsOn) -> HandOn<Health, Origin> {
+fn hands_on(values: &HandsOn) -> HandOn<WholeEnergy, Origin> {
     HandOn {
         finished: FinishedPasses(values.finished),
         health: energy(values.energy),
@@ -225,7 +221,10 @@ fn hands_on(values: &HandsOn) -> HandOn<Health, Origin> {
 }
 
 enum Offered {
-    Scene(SceneObservation<Health, Origin>, WorkDone),
+    Scene {
+        observed: SceneObservation<WholeEnergy, Origin>,
+        done: WorkDone,
+    },
     Loader(LoaderWork),
 }
 
@@ -241,7 +240,10 @@ fn offered(take: &Take) -> Offered {
         });
     }
     let end = take.cut_end.expect("a scene cut says whether it finished");
-    Offered::Scene(observation(take), work_done(end, take.load_request))
+    Offered::Scene {
+        observed: observation(take),
+        done: work_done(end, take.load_request),
+    }
 }
 
 fn work_done(end: CutEnd, load_request: Option<LoadAsk>) -> WorkDone {
@@ -254,7 +256,7 @@ fn work_done(end: CutEnd, load_request: Option<LoadAsk>) -> WorkDone {
     }
 }
 
-fn observation(take: &Take) -> SceneObservation<Health, Origin> {
+fn observation(take: &Take) -> SceneObservation<WholeEnergy, Origin> {
     let stage = |stage| {
         assert!(take.hands_on.is_none(), "only a hand-off hands on");
         SceneObservation::Station(StationObservation::Stage(stage))
@@ -271,7 +273,7 @@ fn observation(take: &Take) -> SceneObservation<Health, Origin> {
 }
 
 struct Turn {
-    taken: Taken,
+    taken: CutTaken<WholeEnergy, Origin>,
     opening: Option<StationOpening>,
 }
 
@@ -281,7 +283,7 @@ fn take_turn(state: &mut DepartureState, random: &mut RandomSequence, take: &Tak
             taken: take_loader_cut(state, work),
             opening: None,
         },
-        Offered::Scene(observed, done) => {
+        Offered::Scene { observed, done } => {
             let scheduled = schedule_scene_cut(state, observed);
             let owner = scheduled.owner();
             let opening = scheduled.station_display().map(|display| display.opening);
@@ -292,7 +294,7 @@ fn take_turn(state: &mut DepartureState, random: &mut RandomSequence, take: &Tak
     }
 }
 
-const fn turn_name(taken: &Taken) -> TurnName {
+const fn turn_name(taken: &CutTaken<WholeEnergy, Origin>) -> TurnName {
     match taken {
         CutTaken::Station(_) => TurnName::Station,
         CutTaken::FlightStarts(..) | CutTaken::Flight(_) => TurnName::Flight,
@@ -356,7 +358,7 @@ fn check_state(id: &str, after: &After, state: DepartureState) {
     }
 }
 
-fn check_flight(id: &str, expected: &FlightExpected, run: &HandOn<Health, Origin>) {
+fn check_flight(id: &str, expected: &FlightExpected, run: &HandOn<WholeEnergy, Origin>) {
     assert_eq!(
         run.finished,
         FinishedPasses(expected.finished),
@@ -380,7 +382,7 @@ fn check_opening(id: &str, expected: &OpenedFor, opening: LandingLoadEntry) {
     );
 }
 
-fn check_outcomes(id: &str, after: &After, taken: &[Taken]) {
+fn check_outcomes(id: &str, after: &After, taken: &[CutTaken<WholeEnergy, Origin>]) {
     let turns: Vec<TurnName> = taken.iter().map(turn_name).collect();
     assert_eq!(turns, after.turns, "{id}: turns");
     let draws = taken
@@ -388,7 +390,7 @@ fn check_outcomes(id: &str, after: &After, taken: &[Taken]) {
         .filter(|cut| cut.draw() == RandomDraw::Drawn)
         .count();
     assert_eq!(draws, after.draws, "{id}: draws");
-    let starts: Vec<_> = taken
+    let starts: Vec<&HandOn<WholeEnergy, Origin>> = taken
         .iter()
         .filter_map(|cut| match cut {
             CutTaken::FlightStarts(start, _) => Some(start),
@@ -439,7 +441,8 @@ fn every_vector_passes() {
             .map(|take| take_turn(&mut state, &mut random, take))
             .collect();
         check_openings(&vector.id, &turns);
-        let taken: Vec<Taken> = turns.into_iter().map(|turn| turn.taken).collect();
+        let taken: Vec<CutTaken<WholeEnergy, Origin>> =
+            turns.into_iter().map(|turn| turn.taken).collect();
         check_state(&vector.id, &vector.after, state);
         check_outcomes(&vector.id, &vector.after, &taken);
         assert_eq!(
@@ -475,7 +478,7 @@ const LAST_STATION_PICTURE: &str = "final station blank";
 fn the_station_reports_its_end_and_the_next_cut_starts_the_flight() {
     let mut state = station_underway();
     let mut random = SEED;
-    let last = schedule_scene_cut::<Health, Origin>(
+    let last = schedule_scene_cut::<WholeEnergy, Origin>(
         &state,
         SceneObservation::Station(StationObservation::Stage(StationStage::Running)),
     );
@@ -533,7 +536,7 @@ fn the_station_reports_its_end_and_the_next_cut_starts_the_flight() {
     assert_eq!(state.scene, DepartureScene::Flight(NamedStart::LandingSite));
     assert_eq!(random, advanced(2));
 
-    let continued = schedule_scene_cut::<Health, Origin>(&state, SceneObservation::Flight);
+    let continued = schedule_scene_cut::<WholeEnergy, Origin>(&state, SceneObservation::Flight);
     assert_eq!(continued.owner(), CutOwner::Flight);
     assert_eq!(continued.station_display(), None);
     assert_eq!(continued.flight_entry(), None);
