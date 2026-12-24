@@ -11,6 +11,29 @@ fn words(values: &[u16]) -> Vec<u8> {
     values.iter().flat_map(|word| word.to_le_bytes()).collect()
 }
 
+const TERMINATED_PLACEMENTS: [Placement; 2] = [
+    Placement {
+        species: SpeciesKey::MORPH_BALL_EYE,
+        x: 1,
+        y: 2,
+        init: 3,
+        properties: 4,
+        extra_properties: 5,
+        parameter_1: 6,
+        parameter_2: 7,
+    },
+    Placement {
+        species: SpeciesKey::ELEVATOR,
+        x: 8,
+        y: 9,
+        init: 10,
+        properties: 11,
+        extra_properties: 12,
+        parameter_1: 13,
+        parameter_2: 14,
+    },
+];
+
 #[test]
 fn a_population_decodes_to_its_terminator_and_quota() {
     let mut image = vec![0; 0x11_0000];
@@ -26,18 +49,14 @@ fn a_population_decodes_to_its_terminator_and_quota() {
     let decoded = population(Lorom::new(&image), RomAddress::new(0xa1, 0x9000)).unwrap();
     assert_eq!(decoded.kill_quota, 3);
     assert_eq!(decoded.placements.len(), 2);
+    let placements = decoded.placements.as_array::<2>().unwrap();
     assert_eq!(
-        decoded.placements[1],
-        Placement {
-            species: SpeciesKey::ELEVATOR,
-            x: 8,
-            y: 9,
-            init: 10,
-            properties: 11,
-            extra_properties: 12,
-            parameter_1: 13,
-            parameter_2: 14,
-        }
+        placements
+            .iter()
+            .zip(TERMINATED_PLACEMENTS.iter())
+            .position(|(actual, expected)| actual != expected),
+        None,
+        "placements differ from the authored population order"
     );
 }
 
