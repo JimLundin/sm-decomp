@@ -88,25 +88,30 @@ struct BounceRow {
     then: Bounces,
 }
 
+impl BounceRow {
+    const fn bounce(self) -> Bounce {
+        Bounce {
+            slower: self.slower,
+            then: self.then,
+        }
+    }
+}
+
 impl TryFrom<[BounceRow; 2]> for BounceRules {
     type Error = &'static str;
 
     fn try_from([a, b]: [BounceRow; 2]) -> Result<Self, Self::Error> {
-        let (first, second) = match (a.at, b.at) {
-            (Bounces::None, Bounces::Once) => (a, b),
-            (Bounces::Once, Bounces::None) => (b, a),
-            _ => return Err("bounce rules require one row each for None and Once"),
-        };
-        Ok(Self {
-            first: Bounce {
-                slower: first.slower,
-                then: first.then,
-            },
-            second: Bounce {
-                slower: second.slower,
-                then: second.then,
-            },
-        })
+        match (a.at, b.at) {
+            (Bounces::None, Bounces::Once) => Ok(Self {
+                first: a.bounce(),
+                second: b.bounce(),
+            }),
+            (Bounces::Once, Bounces::None) => Ok(Self {
+                first: b.bounce(),
+                second: a.bounce(),
+            }),
+            _ => Err("bounce rules require one row each for None and Once"),
+        }
     }
 }
 
