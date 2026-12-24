@@ -95,7 +95,7 @@ fn every_registered_species_and_the_shared_palettes_import_from_the_rom() {
     assert_eq!(actors.ceres_ridley.body_sets.len(), 16);
     assert_eq!(actors.ceres_tail_worth, 15);
     for id in SPECIES.ids() {
-        let name = SPECIES.name(id.0).unwrap();
+        let name = SPECIES.name_of(id).unwrap();
         assert_eq!(
             actors.species(id).map(|species| species.id),
             Some(id),

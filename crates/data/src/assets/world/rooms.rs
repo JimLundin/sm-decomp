@@ -28,5 +28,5 @@ pub const LOADED: [RoomId; 7] = [
 
 #[must_use]
 pub fn name(id: RoomId) -> Option<&'static str> {
-    ROOMS.name(id.0)
+    ROOMS.name_of(id)
 }

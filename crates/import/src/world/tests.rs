@@ -17,7 +17,7 @@ use data::assets::world::{BossKind, Event, Set};
 #[test]
 fn every_registered_room_has_one_place() {
     for room in ROOMS.ids() {
-        let label = ROOMS.name(room.0).unwrap();
+        let label = name(room).unwrap();
         assert_eq!(key(room).and_then(id), Some(room), "{label}");
     }
     for (place, entry) in PLACES.iter().enumerate() {
@@ -33,7 +33,7 @@ fn every_registered_room_has_one_place() {
 #[test]
 fn every_registered_doorway_and_tileset_has_one_place() {
     for id in REGISTERED_DOORWAYS.ids() {
-        let label = REGISTERED_DOORWAYS.name(id.0).unwrap();
+        let label = doorway_name(id).unwrap();
         let places: Vec<_> = DOORWAYS.iter().filter(|entry| entry.id == id).collect();
         assert_eq!(places.len(), 1, "{label}");
         assert_eq!(
@@ -46,7 +46,7 @@ fn every_registered_doorway_and_tileset_has_one_place() {
     }
     assert_eq!(DOORWAYS.len(), REGISTERED_DOORWAYS.names().len());
     for id in REGISTERED_TILESETS.ids() {
-        let label = REGISTERED_TILESETS.name(id.0).unwrap();
+        let label = tileset_name(id).unwrap();
         let index = tileset_index(id);
         assert!(index.is_some(), "{label}");
         assert_eq!(

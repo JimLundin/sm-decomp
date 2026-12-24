@@ -83,6 +83,12 @@ macro_rules! define_registry {
         $(#[$table_doc])*
         pub const $table: $crate::assets::Registry<$key> =
             $crate::assets::Registry::new(&[$($label),+], $key);
+        impl $crate::assets::Registry<$key> {
+            #[must_use]
+            pub fn name_of(&self, $key(ordinal): $key) -> Option<&'static str> {
+                self.name(ordinal)
+            }
+        }
         const _: () = {
             let mut places: &[u16] = &[$($place),+];
             let mut expected = 0_u16;

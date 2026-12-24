@@ -75,7 +75,7 @@ define_registry! {
 
 #[must_use]
 pub fn name(id: TilesetId) -> Option<&'static str> {
-    TILESETS.name(id.0)
+    TILESETS.name_of(id)
 }
 
 #[cfg(test)]

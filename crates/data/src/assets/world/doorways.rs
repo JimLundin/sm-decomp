@@ -21,5 +21,5 @@ define_registry! {
 
 #[must_use]
 pub fn name(id: DoorwayId) -> Option<&'static str> {
-    DOORWAYS.name(id.0)
+    DOORWAYS.name_of(id)
 }
