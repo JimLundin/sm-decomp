@@ -442,7 +442,7 @@ fn warning_semantic(field: &str) -> bool {
     )
 }
 
-fn warning_field(field: &str) -> bool {
+fn is_warning_observation(field: &str) -> bool {
     ["ridley.warning.", "hud.countdown.", "ceres.", "quake."]
         .into_iter()
         .any(|prefix| field.starts_with(prefix))
@@ -494,7 +494,7 @@ fn warning(
 fn warning_role(field: &str) -> Option<FieldRole> {
     if warning_semantic(field) {
         Some(FieldRole::Semantic)
-    } else if warning_field(field) {
+    } else if is_warning_observation(field) {
         Some(FieldRole::Output)
     } else {
         None
