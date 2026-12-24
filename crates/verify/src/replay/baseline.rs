@@ -177,8 +177,8 @@ impl ValidatedBaseline<'_> {
         let mut changed = Vec::new();
         for result in results {
             insert_id(&mut ids, &result.id)?;
-            let floor = selected_floor(&self.floors, &expected_ids, result)?;
-            changed.extend(summary.record(result, floor));
+            let reading = check_floor(&self.floors, &expected_ids, result)?;
+            changed.extend(summary.record(reading));
         }
         if let Some(id) = expected_ids.difference(&ids).next() {
             return Err(BaselineFault::MissingCase((*id).clone()));
@@ -191,26 +191,26 @@ impl ValidatedBaseline<'_> {
     }
 }
 
+enum FloorReading {
+    Passed,
+    HeldBoundary,
+    DigestMismatch(Observed),
+}
+
 impl Summary {
-    fn record(&mut self, result: &CaseResult, floor: &Floor) -> Option<Observed> {
-        if result.observation_sha256 != floor.observation_sha256 {
-            return Some(Observed {
-                id: result.id.clone(),
-                observation_sha256: result.observation_sha256.clone(),
-            });
-        }
-        match floor.claim {
-            Claim::Behaviour => {
+    fn record(&mut self, reading: FloorReading) -> Option<Observed> {
+        match reading {
+            FloorReading::Passed => {
                 self.passed_cases = self.passed_cases.saturating_add(1);
+                None
             }
-            Claim::Boundary => {
+            FloorReading::HeldBoundary => {
                 self.held_boundary_cases = self.held_boundary_cases.saturating_add(1);
+                self.unsupported_cases = self.unsupported_cases.saturating_add(1);
+                None
             }
+            FloorReading::DigestMismatch(observed) => Some(observed),
         }
-        if matches!(result.outcome, Outcome::Unsupported { .. }) {
-            self.unsupported_cases = self.unsupported_cases.saturating_add(1);
-        }
-        None
     }
 }
 
@@ -230,11 +230,11 @@ fn unique_ids(selected: &[CaseId]) -> Result<BTreeSet<&CaseId>, BaselineFault> {
     Ok(ids)
 }
 
-fn selected_floor<'a>(
-    floors: &Floors<'a>,
+fn check_floor(
+    floors: &Floors<'_>,
     expected_ids: &BTreeSet<&CaseId>,
     result: &CaseResult,
-) -> Result<&'a Floor, BaselineFault> {
+) -> Result<FloorReading, BaselineFault> {
     if !expected_ids.contains(&result.id) {
         return Err(BaselineFault::MissingCase(result.id.clone()));
     }
@@ -250,7 +250,17 @@ fn selected_floor<'a>(
     if result.counts != floor.counts {
         return Err(BaselineFault::Counts(result.id.clone()));
     }
-    Ok(floor)
+    Ok(if result.observation_sha256 == floor.observation_sha256 {
+        match floor.claim {
+            Claim::Behaviour => FloorReading::Passed,
+            Claim::Boundary => FloorReading::HeldBoundary,
+        }
+    } else {
+        FloorReading::DigestMismatch(Observed {
+            id: result.id.clone(),
+            observation_sha256: result.observation_sha256.clone(),
+        })
+    })
 }
 
 fn metadata_matches(case: &Case, result: &CaseResult) -> bool {
