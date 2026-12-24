@@ -20,17 +20,29 @@ fn the_writer_and_reader_agree_on_lean_v3_keys_deltas_and_pins() {
     let mut writer = Writer::create(path, row.id.as_str())
         .unwrap()
         .watching(&[0x80_9000]);
-    let mut record = crate::record::lsnes::blank();
-    record.cpu.mode = CpuMode::Emulation;
-    writer.push(&record).unwrap();
-    record.index = 1;
-    record.wram[0x1234] = 0x5A;
-    record.scan = ScanHeight::Overscan;
-    record.cut = Cut::NmiReturn(Nmi {
-        kind: NmiKind::Requested,
-        interrupted_pc: 0x80_8343,
-        pad_poll: PadPoll::Read,
-    });
+    let blank = crate::record::lsnes::blank();
+    let cpu = blank.cpu;
+    let first_frame = crate::FrameRecord {
+        cpu: crate::CpuRegisters {
+            mode: CpuMode::Emulation,
+            ..cpu
+        },
+        ..blank
+    };
+    writer.push(&first_frame).unwrap();
+    let mut wram = first_frame.wram;
+    wram[0x1234] = 0x5A;
+    let mut record = crate::FrameRecord {
+        index: 1,
+        wram,
+        scan: ScanHeight::Overscan,
+        cut: Cut::NmiReturn(Nmi {
+            kind: NmiKind::Requested,
+            interrupted_pc: 0x80_8343,
+            pad_poll: PadPoll::Read,
+        }),
+        ..first_frame
+    };
     record.hits.push(Hit {
         pc: 0x80_9000,
         beam: Beam { v: 18, h: 20 },
