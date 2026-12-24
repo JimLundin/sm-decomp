@@ -931,22 +931,26 @@ fn compared_new_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
             after.floor_response.as_ref().map(ExpectedFloor::show),
             show_floor(outcome.floor_response),
         ),
-        Compared::new(
-            "touchdown_requests",
-            after.touchdown_requests.as_ref().map(|list| {
-                format!(
-                    "{:?}",
-                    list.iter().copied().map(expected_sound).collect::<Vec<_>>()
-                )
-            }),
-            format!("{:?}", outcome.touchdown_requests),
-        ),
+        compared_touchdown_requests(after, &outcome.touchdown_requests),
         Compared::new(
             "touchdown_graphics",
             after.touchdown_graphics.map(|choice| format!("{choice:?}")),
             format!("{:?}", outcome.touchdown_graphics),
         ),
     ])
+}
+
+fn compared_touchdown_requests(after: &After, offers: &[EffectOffer]) -> Compared {
+    Compared::new(
+        "touchdown_requests",
+        after.touchdown_requests.as_ref().map(|list| {
+            format!(
+                "{:?}",
+                list.iter().copied().map(expected_sound).collect::<Vec<_>>()
+            )
+        }),
+        format!("{offers:?}"),
+    )
 }
 
 #[derive(Deserialize)]
@@ -2340,6 +2344,10 @@ impl Compared {
         }
     }
 
+    fn is_match(&self) -> bool {
+        self.expected.is_none() || self.expected.as_ref() == Some(&self.actual)
+    }
+
     fn mismatch(self, case: Option<&str>) -> Option<String> {
         let mismatch = self.expected.filter(|expected| expected != &self.actual)?;
         Some(match case {
@@ -3318,6 +3326,19 @@ fn firing_content_and_expectations_are_strict() {
     }
 }
 
+fn requests_with_replacement(
+    requests: &[EffectOffer],
+    index: usize,
+    replacement: EffectOffer,
+) -> Vec<EffectOffer> {
+    requests
+        .iter()
+        .copied()
+        .enumerate()
+        .map(|(slot, original)| if slot == index { replacement } else { original })
+        .collect()
+}
+
 #[test]
 fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
     let vectors = file().vector;
@@ -3368,19 +3389,28 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
     let matches = |out: &Outcome| {
         compared_new_outputs(&vector.after, out)
             .iter()
-            .all(|comparison| {
-                comparison.expected.is_none()
-                    || comparison.expected.as_ref() == Some(&comparison.actual)
-            })
+            .all(Compared::is_match)
     };
     assert!(matches(&outcome));
-    for index in 0..outcome.touchdown_requests.len() {
-        let mut wrong_cue = outcome.clone();
-        wrong_cue.touchdown_requests[index].cue = CueId::Footstep;
-        assert!(!matches(&wrong_cue), "wrong cue must fail");
-        let mut wrong_occasion = outcome.clone();
-        wrong_occasion.touchdown_requests[index].occasion = EffectOccasion::HurtSpinRestart;
-        assert!(!matches(&wrong_occasion), "wrong occasion must fail");
+    let requests = &outcome.touchdown_requests;
+    let matches_requests =
+        |offers: &[EffectOffer]| compared_touchdown_requests(&vector.after, offers).is_match();
+    for (index, offer) in requests.iter().copied().enumerate() {
+        let wrong_cue = requests_with_replacement(
+            requests,
+            index,
+            EffectOffer::new(CueId::Footstep, offer.occasion),
+        );
+        assert!(!matches_requests(&wrong_cue), "wrong cue must fail");
+        let wrong_occasion = requests_with_replacement(
+            requests,
+            index,
+            EffectOffer::new(offer.cue, EffectOccasion::HurtSpinRestart),
+        );
+        assert!(
+            !matches_requests(&wrong_occasion),
+            "wrong occasion must fail"
+        );
     }
     let later_request = outcome.touchdown_requests[0];
     let mut transport = outcome.touchdown_requests.clone();
