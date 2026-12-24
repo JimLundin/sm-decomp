@@ -24,7 +24,7 @@ use scenes::blackout::{
 use scenes::blackout::{
     BlackoutPhase, BlackoutState, Counts, DepartureHandoff, FinishedPasses, FlightRoute, Health,
     Mover, OrdinaryHudInputs, ShaftStage, StatusBarFrames, TimerActivity, TimerCentiseconds,
-    TimerSprite, WorkPass,
+    WorkPass,
 };
 pub use scenes::blackout::{Request, RoomWork};
 use serde::{Deserialize, Serialize};
@@ -389,15 +389,36 @@ impl Step<'_> {
         } else {
             Reach::NotReached
         };
-        let mut timer_sprites = Vec::new();
-        let mut body = None;
-        for sprite in &pass.sprites {
-            match sprite {
-                PassSprite::Countdown => timer_sprites = self.timer(timer, content)?,
-                PassSprite::StandingPicture => body = self.standing(cut.standing, content)?,
-            }
-        }
-        cut.check_standing(body)?;
+        let initial = PassPictures {
+            timer: PreparedPicture {
+                timer_sprites: Vec::new(),
+            },
+            standing: None,
+        };
+        let PassPictures {
+            timer: picture,
+            standing,
+        } = pass
+            .sprites
+            .iter()
+            .try_fold(initial, |prepared, sprite| match sprite {
+                PassSprite::Countdown => {
+                    picture::draw(&mut self.video.batch, &content.figures, timer).map(
+                        |timer_sprites| PassPictures {
+                            timer: PreparedPicture { timer_sprites },
+                            ..prepared
+                        },
+                    )
+                }
+                PassSprite::StandingPicture => {
+                    self.standing(cut.standing, content)
+                        .map(|standing| PassPictures {
+                            standing,
+                            ..prepared
+                        })
+                }
+            })?;
+        cut.check_standing(standing)?;
         let o = &mut self.state.owners;
         for _ in 0..pass.play_frames {
             o.run.profile.play_time = session::play_time::after_work(
@@ -406,21 +427,8 @@ impl Step<'_> {
                 session::modes::WorkStart::Began,
             );
         }
-        for _ in 0..pass.random_draws {
-            let _ = shared_random::advance_random(&mut self.clock.random);
-        }
-        Ok(RoomPassResult {
-            reach,
-            picture: PreparedPicture { timer_sprites },
-        })
-    }
-
-    fn timer(
-        &mut self,
-        timer: CountdownPicture,
-        content: &Content,
-    ) -> Result<Vec<TimerSprite>, Fault> {
-        picture::draw(&mut self.video.batch, &content.figures, timer)
+        shared_random::advance_random_by(&mut self.clock.random, u16::from(pass.random_draws));
+        Ok(RoomPassResult { reach, picture })
     }
 
     fn timer_picture(
@@ -488,6 +496,11 @@ impl Step<'_> {
         }
         Ok(PublishedVideo { standing, regular })
     }
+}
+
+struct PassPictures {
+    timer: PreparedPicture,
+    standing: Option<StandingFrame>,
 }
 
 #[derive(Default)]
