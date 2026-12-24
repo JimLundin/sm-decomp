@@ -2,6 +2,7 @@ use crate::frames::{Entry, FrameList, SheetBuilder};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::flashback::Scene;
+use data::assets::samus::{SpriteId, SpriteSheet};
 use data::spritemap::Spritemap;
 use scenes::flashback::{ClipImage, EncounterContent, RingLook, RingMotion};
 use std::ops::Range;
@@ -27,21 +28,31 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     if read_clip(returning, RETURN, |image, _| image)? != brain {
         return Err(returning.refused(Why::Layout));
     }
-    let (ring, ring_art) = read_clip(read.record("flashback ring"), RING, |image, motion| {
+    let DecodedClip {
+        program: ring,
+        art: ring_art,
+    } = read_clip(read.record("flashback ring"), RING, |image, motion| {
         Some(RingLook {
             image: image?,
             motion,
         })
     })?;
-    let (small_burst, small_art) =
-        read_clip(read.record("flashback small burst"), SMALL, |image, _| {
-            Some(image)
-        })?;
-    let (large_burst, large_art) =
-        read_clip(read.record("flashback large burst"), LARGE, |image, _| {
-            Some(image)
-        })?;
-    let (brain_program, brain_art) = brain;
+    let DecodedClip {
+        program: small_burst,
+        art: small_art,
+    } = read_clip(read.record("flashback small burst"), SMALL, |image, _| {
+        Some(image)
+    })?;
+    let DecodedClip {
+        program: large_burst,
+        art: large_art,
+    } = read_clip(read.record("flashback large burst"), LARGE, |image, _| {
+        Some(image)
+    })?;
+    let DecodedClip {
+        program: brain_program,
+        art: brain_art,
+    } = brain;
     Ok(Scene {
         scene: EncounterContent {
             normal_palette,
@@ -59,6 +70,12 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     })
 }
 
+#[derive(PartialEq)]
+struct DecodedClip<T: Row> {
+    program: Program<Clip<T>>,
+    art: Vec<Spritemap>,
+}
+
 struct RepeatTarget {
     destination: u16,
     step: StepIndex,
@@ -68,7 +85,7 @@ fn read_clip<T: Row>(
     read: Reader<'_>,
     span: Range<u16>,
     look: impl Fn(Option<ClipImage>, RingMotion) -> Option<T>,
-) -> Result<(Program<Clip<T>>, Vec<Spritemap>), Refused> {
+) -> Result<DecodedClip<T>, Refused> {
     let mut sheet = SheetBuilder::new(read);
     let mut list = FrameList::new(read, Place::new(PROGRAM_BANK, span.start), 0, ART_BANK);
     let mut rows = Vec::new();
@@ -109,14 +126,18 @@ fn read_clip<T: Row>(
     };
     let target = moving.as_ref().unwrap_or(&fallback);
     if (span == RING) != moving.is_some()
-        || target.step.0 >= rows.len()
+        || target.step >= StepIndex(rows.len())
         || read.advance(repeat, 4)?.offset != span.end
         || read.word(read.advance(repeat, 2)?)? != target.destination
     {
         return Err(bad());
     }
     rows.push(Step::Goto(target.step));
-    Ok((Program(rows), sheet.finish().0.sprites))
+    let (SpriteSheet { sprites: art, .. }, _) = sheet.finish();
+    Ok(DecodedClip {
+        program: Program(rows),
+        art,
+    })
 }
 
 fn clip_image(
@@ -128,12 +149,12 @@ fn clip_image(
     if picture.offset == 0 && prior > 0 {
         return Ok(None);
     }
-    let id = sheet.drawing(picture, read.name())?;
-    let image =
-        id.0.checked_add(1)
-            .and_then(|n| u8::try_from(n).ok())
-            .ok_or_else(|| read.refused(Why::Range))?;
-    Ok(Some(ClipImage(image)))
+    let SpriteId(slot) = sheet.drawing(picture, read.name())?;
+    let word = slot
+        .checked_add(1)
+        .and_then(|word| u8::try_from(word).ok())
+        .ok_or_else(|| read.refused(Why::Range))?;
+    Ok(Some(ClipImage(word)))
 }
 
 #[cfg(test)]

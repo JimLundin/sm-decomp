@@ -37,7 +37,7 @@ impl<'a> SheetBuilder<'a> {
 
     #[must_use]
     pub fn get(&self, id: SpriteId) -> Option<&Spritemap> {
-        self.sheet.sprites.get(usize::from(id.0))
+        self.sheet.sprite(id)
     }
 
     #[must_use]
