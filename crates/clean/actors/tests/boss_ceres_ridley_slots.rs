@@ -292,22 +292,47 @@ fn the_family_refuses_an_unadmitted_population() {
     }
 }
 
+enum RosterLabel {
+    Headless,
+    Headed,
+    Empty,
+}
+
+impl RosterLabel {
+    const fn name(&self) -> &str {
+        match self {
+            Self::Headless => "headless",
+            Self::Headed => "headed",
+            Self::Empty => "empty",
+        }
+    }
+}
+
+struct AdmittedRoster {
+    label: RosterLabel,
+    entries: Vec<ActorFamily>,
+}
+
 #[test]
 fn the_family_admits_a_full_dense_population() {
     let admitted = [
-        (
-            "headless",
-            doors(STATION_SLOTS).collect::<Vec<ActorFamily>>(),
-        ),
-        (
-            "headed",
-            std::iter::once(OVERLAY_ENTRY)
+        AdmittedRoster {
+            label: RosterLabel::Headless,
+            entries: doors(STATION_SLOTS).collect(),
+        },
+        AdmittedRoster {
+            label: RosterLabel::Headed,
+            entries: std::iter::once(OVERLAY_ENTRY)
                 .chain(doors(STATION_SLOTS - 1))
                 .collect(),
-        ),
-        ("empty", Vec::new()),
+        },
+        AdmittedRoster {
+            label: RosterLabel::Empty,
+            entries: Vec::new(),
+        },
     ];
-    for (name, entries) in admitted {
+    for AdmittedRoster { label, entries } in admitted {
+        let name = label.name();
         let count = entries.len();
         let (placement, _) = answer_population(
             &population(entries),
