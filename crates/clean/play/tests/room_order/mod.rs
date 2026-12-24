@@ -287,7 +287,7 @@ fn motion(row: &RoomOrderVector, energy: WholeEnergy) -> PlayerFixture {
     };
     let inputs = PlayerFrame {
         held: if boosting {
-            Buttons(types::button::RIGHT.0 | types::button::RUN.0)
+            types::button::RIGHT.union(types::button::RUN)
         } else {
             pressed
         },

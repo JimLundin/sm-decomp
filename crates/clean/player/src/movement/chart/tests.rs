@@ -133,13 +133,13 @@ fn poses(s: &'static Situation) -> Vec<Pose> {
         .collect()
 }
 
-const fn pad_bits(b: Buttons) -> u16 {
-    let sides = if b.any(Buttons(FORWARD.0 | BACK.0)) {
-        SIDES.0
+const fn probe_buttons(buttons: Buttons) -> Buttons {
+    let sides = if buttons.any(FORWARD.union(BACK)) {
+        SIDES
     } else {
-        0
+        Buttons(0)
     };
-    b.0 & PAD.0 | sides
+    buttons.intersection(PAD).union(sides)
 }
 
 #[derive(Clone, Copy, Default)]
@@ -162,11 +162,11 @@ fn named(tests: &[Test]) -> PadProbe {
         .iter()
         .map(|test| match *test {
             Test::Held(b) => PadProbe {
-                held: Buttons(pad_bits(b)),
+                held: probe_buttons(b),
                 ..PadProbe::default()
             },
             Test::Pressed(b) => PadProbe {
-                pressed: Buttons(pad_bits(b)),
+                pressed: probe_buttons(b),
                 ..PadProbe::default()
             },
             Test::Not(inner) => named(core::slice::from_ref(inner)),
@@ -197,9 +197,9 @@ fn pads(s: &Situation) -> Vec<PadProbe> {
         held: Buttons(held),
         pressed: Buttons(pressed),
     } = tests.map(named).fold(PadProbe::default(), PadProbe::union);
-    let up_down = UP.0 | DOWN.0;
+    let up_down = UP.union(DOWN);
     subsets(held | pressed)
-        .filter(|h| h & up_down != up_down)
+        .filter(|&subset| Buttons(subset).intersection(up_down) != up_down)
         .flat_map(|h| {
             subsets(pressed & h).map(move |p| PadProbe {
                 held: Buttons(h),
