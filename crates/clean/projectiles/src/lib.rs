@@ -186,11 +186,13 @@ const fn pixel_word([low, high, ..]: [u8; 8]) -> u16 {
 #[must_use]
 pub fn inherited_motion(heading: FiringDirection, movement: Inheritance) -> Pair<BeamSpeed> {
     let axes = heading.axes();
-    let (forward, backward) = if axes.x != 0 && axes.y != 0 {
-        (BeamSpeed(DIAGONAL_BASE), BeamSpeed(-DIAGONAL_BASE))
+    let base = if axes.x != 0 && axes.y != 0 {
+        DIAGONAL_BASE
     } else {
-        (BeamSpeed(CARDINAL_BASE), BeamSpeed(-CARDINAL_BASE))
+        CARDINAL_BASE
     };
+    let forward = BeamSpeed(base);
+    let backward = BeamSpeed(base.strict_neg());
     let x = match axes.x.cmp(&0) {
         std::cmp::Ordering::Greater => {
             forward.with_inheritance(movement.right.inherited_word(movement.left.fraction))
