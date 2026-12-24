@@ -155,7 +155,8 @@ impl State {
         }
         let background = room::StandardBackground::prepare(
             &content.background,
-            (tiles::upload_page(hud.destination), hud.accepted),
+            tiles::upload_page(hud.destination),
+            hud.accepted,
         )
         .ok_or(Fault::Content)?;
         progress(&mut load, &supplied, bytes)?;

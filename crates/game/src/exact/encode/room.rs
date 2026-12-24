@@ -16,10 +16,8 @@ pub(crate) fn standard_graphics(
     graphics.validate().ok()?;
     let background = StandardBackground::prepare(
         &graphics.background,
-        (
-            place(Room(RoomTarget::StandardBg3)),
-            super::tiles::word_bytes(room_region(RoomRegion::StandardBg3).len())?,
-        ),
+        place(Room(RoomTarget::StandardBg3)),
+        super::tiles::word_bytes(room_region(RoomRegion::StandardBg3).len())?,
     )?;
     background.install(video, display);
     display.stage(|| {
@@ -39,10 +37,7 @@ impl StandardBackground {
         super::tiles::word_bytes(sheet.as_slice().len().checked_mul(TILE_SIDE)?)
     }
 
-    pub(crate) fn prepare(
-        sheet: &TileSheet,
-        (to, Bytes(bytes)): (VramWord, Bytes),
-    ) -> Option<Self> {
+    pub(crate) fn prepare(sheet: &TileSheet, to: VramWord, Bytes(bytes): Bytes) -> Option<Self> {
         const WORD_BYTES: usize = size_of::<u16>();
         const TILE_BYTES: usize = TILE_SIDE * WORD_BYTES;
         let length = usize::try_from(bytes).ok()?;
@@ -66,7 +61,8 @@ impl StandardBackground {
 pub(crate) fn tileset(
     video: &mut Video,
     sheet: &TileSheet,
-    (shaft_shadow, display): (&mut Option<Box<[u16]>>, super::display::RoomDisplay),
+    shaft_shadow: &mut Option<Box<[u16]>>,
+    display: super::display::RoomDisplay,
 ) -> Option<()> {
     let source: Vec<u16> = planar_words(sheet).collect();
     let start = place(Room(RoomTarget::Tileset));

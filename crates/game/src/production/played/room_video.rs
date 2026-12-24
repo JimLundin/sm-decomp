@@ -222,7 +222,7 @@ impl RoomVideo {
     }
 
     pub(super) fn tileset(&mut self, sheet: &TileSheet, display: super::RoomDisplay) -> Option<()> {
-        room::tileset(&mut self.video, sheet, (&mut self.shaft_bg2, display))
+        room::tileset(&mut self.video, sheet, &mut self.shaft_bg2, display)
     }
 
     #[must_use]
