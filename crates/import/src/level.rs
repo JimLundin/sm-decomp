@@ -48,9 +48,21 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Level, Refused> {
     })
 }
 
-#[must_use]
-const fn names_scroll_table(pointer: RomAddress) -> bool {
-    pointer.offset & 0x8000 != 0
+enum ScrollSource {
+    Table(RomAddress),
+    Inline(ScrollArea),
+}
+
+impl ScrollSource {
+    #[must_use]
+    fn decode(pointer: RomAddress) -> Self {
+        if pointer.offset & 0x8000 != 0 {
+            Self::Table(pointer)
+        } else {
+            let [low, _] = pointer.offset.to_le_bytes();
+            Self::Inline(ScrollArea::from(low.wrapping_add(1)))
+        }
+    }
 }
 
 pub(crate) fn scroll_areas(
@@ -60,20 +72,19 @@ pub(crate) fn scroll_areas(
 ) -> Result<Vec<ScrollArea>, Refused> {
     let width = usize::from(size.width);
     let screens = width.wrapping_mul(usize::from(size.height));
-    if names_scroll_table(pointer) {
-        Ok(Reader::new(rom, "scroll areas")
-            .bytes(pointer, SCROLL_TABLE_BYTES)?
+    match ScrollSource::decode(pointer) {
+        ScrollSource::Table(address) => Ok(Reader::new(rom, "scroll areas")
+            .bytes(address, SCROLL_TABLE_BYTES)?
             .iter()
             .copied()
             .map(ScrollArea::from)
-            .collect())
-    } else {
-        let [low, _] = pointer.offset.to_le_bytes();
-        let bottom = ScrollArea::from(low.wrapping_add(1));
-        let top = screens.saturating_sub(width);
-        let mut areas = vec![ScrollArea::Green; top];
-        areas.resize(screens, bottom);
-        Ok(areas)
+            .collect()),
+        ScrollSource::Inline(bottom) => {
+            let top = screens.saturating_sub(width);
+            let mut areas = vec![ScrollArea::Green; top];
+            areas.resize(screens, bottom);
+            Ok(areas)
+        }
     }
 }
 
