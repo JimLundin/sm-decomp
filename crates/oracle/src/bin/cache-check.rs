@@ -24,6 +24,16 @@ enum WatchReport {
     Addresses,
 }
 
+impl WatchReport {
+    fn requested(options: &[String]) -> Result<Self, String> {
+        match options {
+            [] | [_] => Ok(Self::Frames),
+            [option, _] if option == "--carry-watches" => Ok(Self::Addresses),
+            _ => Err(USAGE.to_owned()),
+        }
+    }
+}
+
 fn require_watches(
     captured: &mut Vec<u32>,
     requested: &str,
@@ -54,14 +64,8 @@ fn run(args: &[String]) -> Result<String, String> {
     let [lock_path, bundle_path, cache_root, id, options @ ..] = args else {
         return Err(USAGE.to_owned());
     };
-    let (requested, report) = match options {
-        [] => Ok(("", WatchReport::Frames)),
-        [list] => Ok((list.as_str(), WatchReport::Frames)),
-        [option, list] if option == "--carry-watches" => {
-            Ok((list.as_str(), WatchReport::Addresses))
-        }
-        _ => Err(USAGE.to_owned()),
-    }?;
+    let report = WatchReport::requested(options)?;
+    let requested = options.last().map(String::as_str).unwrap_or_default();
     let lock = Lock::read(Path::new(lock_path))?;
     let row = lock
         .row(&RowId(id.clone()))
@@ -119,7 +123,7 @@ fn run(args: &[String]) -> Result<String, String> {
             let addresses: Vec<String> = captured.iter().map(|pc| format!("{pc:06x}")).collect();
             Ok(format!("{}\n", addresses.join(",")))
         }
-        WatchReport::Frames => Ok(format!("{}\n", row.frames.0)),
+        WatchReport::Frames => Ok(format!("{}\n", row.frames.count())),
     }
 }
 
