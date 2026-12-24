@@ -10,8 +10,8 @@ use player::pose::{Action, Body, LandedFrom, Pose, Sprite};
 use serde::{Deserialize, Serialize};
 use types::weapons::FiringDirection;
 use types::{
-    Block, Buttons, Cell, Hitbox, Pair, Parity, Radius, Set, Side, Span, SpanCell, Way, World,
-    button,
+    Block, Buttons, Cell, Fixed, Hitbox, Pair, Parity, Radius, Set, Side, Span, SpanCell, Way,
+    World, button,
 };
 
 struct Content {
@@ -134,21 +134,29 @@ fn complete_ordinary_call_and_publication_lifetimes() {
     );
 }
 
-fn standing(jump_held: JumpHeld) -> Samus {
-    let pose = Pose {
+fn upright(action: Action) -> Pose {
+    Pose {
         body: Body::Upright,
-        action: player::pose::Action::Still,
+        action,
         facing: types::Facing::Right,
         aim: player::pose::Aim::Forward,
         gun: player::pose::Gun::Stowed,
         legs: player::pose::Legs::Together,
-    };
+    }
+}
+
+fn standing(jump_held: JumpHeld) -> Samus {
+    on_ground(jump_held, Wrapping(0x002B_4000), Action::Still)
+}
+
+fn on_ground(jump_held: JumpHeld, x: Fixed, action: Action) -> Samus {
+    let previous_choice = upright(Action::Still);
     Samus {
         position: Pair {
-            x: Wrapping(0x002B_4000),
+            x,
             y: Wrapping(0x00AB_FFFF),
         },
-        pose,
+        pose: upright(action),
         run: player::movement::Run {
             speed: Wrapping(0),
             way: types::Side::Right,
@@ -161,7 +169,7 @@ fn standing(jump_held: JumpHeld) -> Samus {
             phase: player::movement::Phase::Ground,
             bounces: player::movement::Bounces::None,
         },
-        choices: player::movement::Choices::starting_in(pose),
+        choices: player::movement::Choices::starting_in(previous_choice),
         seat: player::movement::Seat::Unseated,
         jump_held,
         knockback: player::movement::Knockback::spent(types::Side::Right),
@@ -191,9 +199,7 @@ fn first_ordinary_cut_after_the_getaway_releases() {
         cannon_heading: &|_| None,
     };
     let rules = MovementRules::default();
-    let mut samus = standing(HELD_5);
-    samus.pose.action = Action::Running;
-    samus.position.x = Wrapping(0x0026_4000);
+    let mut samus = on_ground(HELD_5, Wrapping(0x0026_4000), Action::Running);
     let moves = samus
         .moves(player::movement::MovementTurn::new(
             &frame, &mut body, &content, &rules,
