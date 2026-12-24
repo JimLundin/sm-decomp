@@ -749,18 +749,22 @@ fn compare_shaft_picture(
     trace: &RoomVideoWitnesses,
     Fields { expected, actual }: Fields<'_>,
 ) -> Result<(), super::Outcome> {
-    let &super::Frame {
-        current: record,
-        cut,
-        place,
-        ..
-    } = frame;
+    let record = frame.current;
+    let cut = frame.cut;
+    let place = frame.place;
     if let Some(&picture) = trace.picture(place) {
-        let draw = shaft_draw(picture, trace.overlay_pieces);
-        draw.sprites
-            .compare(room, frame, Fields { expected, actual })?;
-        if let Some(queued) = draw.platform {
-            platform_publication(cut, queued, room, Fields { expected, actual })?;
+        match shaft_draw(picture, trace.overlay_pieces) {
+            ShaftPublication::OverlayTransfer(platform) => {
+                platform.overlay(trace.overlay_pieces).compare(
+                    room,
+                    frame,
+                    Fields { expected, actual },
+                )?;
+                platform_publication(cut, platform, room, Fields { expected, actual })?;
+            }
+            ShaftPublication::Sprites(sprites) => {
+                sprites.compare(room, frame, Fields { expected, actual })?;
+            }
         }
     }
     if trace.platform.iter().any(|window| window.contains(place)) {
@@ -784,50 +788,47 @@ enum PlatformPublication {
     Clear,
 }
 
-struct ShaftPublication {
-    sprites: ShaftDraw,
-    platform: Option<PlatformPublication>,
+impl PlatformPublication {
+    fn overlay(self, overlay_pieces: u8) -> ShaftDraw {
+        let slots = 0..usize::from(overlay_pieces);
+        match self {
+            Self::Pending => ShaftDraw {
+                field: "room-video.shaft-overlay-prepared",
+                lane: Lane::Prepared,
+                kind: ShaftSprite::Overlay,
+                slots,
+            },
+            Self::Clear => ShaftDraw {
+                field: "room-video.shaft-overlay-published",
+                lane: Lane::Published,
+                kind: ShaftSprite::Overlay,
+                slots,
+            },
+        }
+    }
+}
+
+enum ShaftPublication {
+    OverlayTransfer(PlatformPublication),
+    Sprites(ShaftDraw),
 }
 
 fn shaft_draw(picture: Picture, overlay_pieces: u8) -> ShaftPublication {
     match picture {
-        Picture::Prepare => ShaftPublication {
-            sprites: ShaftDraw {
-                field: "room-video.shaft-overlay-prepared",
-                lane: Lane::Prepared,
-                kind: ShaftSprite::Overlay,
-                slots: 0..usize::from(overlay_pieces),
-            },
-            platform: Some(PlatformPublication::Pending),
-        },
-        Picture::Publish => ShaftPublication {
-            sprites: ShaftDraw {
-                field: "room-video.shaft-overlay-published",
-                lane: Lane::Published,
-                kind: ShaftSprite::Overlay,
-                slots: 0..usize::from(overlay_pieces),
-            },
-            platform: Some(PlatformPublication::Clear),
-        },
-        Picture::FirstEffect { lane, slot } => ShaftPublication {
-            sprites: ShaftDraw {
-                field: "room-video.shaft-effects-first",
-                lane,
-                kind: ShaftSprite::Effect,
-                slots: usize::from(slot)..usize::from(slot).saturating_add(1),
-            },
-            platform: None,
-        },
-        Picture::Overlay { slot } => ShaftPublication {
-            sprites: ShaftDraw {
-                field: "room-video.shaft-overlay-after-effects",
-                lane: Lane::Prepared,
-                kind: ShaftSprite::Overlay,
-                slots: usize::from(slot)
-                    ..usize::from(slot).saturating_add(usize::from(overlay_pieces)),
-            },
-            platform: None,
-        },
+        Picture::Prepare => ShaftPublication::OverlayTransfer(PlatformPublication::Pending),
+        Picture::Publish => ShaftPublication::OverlayTransfer(PlatformPublication::Clear),
+        Picture::FirstEffect { lane, slot } => ShaftPublication::Sprites(ShaftDraw {
+            field: "room-video.shaft-effects-first",
+            lane,
+            kind: ShaftSprite::Effect,
+            slots: usize::from(slot)..usize::from(slot).saturating_add(1),
+        }),
+        Picture::Overlay { slot } => ShaftPublication::Sprites(ShaftDraw {
+            field: "room-video.shaft-overlay-after-effects",
+            lane: Lane::Prepared,
+            kind: ShaftSprite::Overlay,
+            slots: usize::from(slot)..usize::from(slot).saturating_add(usize::from(overlay_pieces)),
+        }),
     }
 }
 
