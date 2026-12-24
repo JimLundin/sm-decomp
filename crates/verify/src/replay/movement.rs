@@ -309,11 +309,11 @@ pub(crate) struct Borrowed {
 }
 
 impl Borrowed {
-    pub(crate) const fn in_cinematic(&self) -> bool {
+    pub(crate) const fn is_in_cinematic(&self) -> bool {
         matches!(self.cinematic, Cinematic::Active)
     }
 
-    pub(crate) const fn riding_elevator(&self) -> bool {
+    pub(crate) const fn is_riding_elevator(&self) -> bool {
         matches!(self.elevator, Elevator::Moving)
     }
 }

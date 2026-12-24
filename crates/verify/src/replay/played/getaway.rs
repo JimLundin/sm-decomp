@@ -30,7 +30,7 @@ struct Opportunity {
 
 fn input(wram: &[u8], content: &ordinary::Content) -> Result<Opportunity, Outcome> {
     let borrowed = movement::borrowed(wram, wram, content)?;
-    if borrowed.in_cinematic() || borrowed.riding_elevator() {
+    if borrowed.is_in_cinematic() || borrowed.is_riding_elevator() {
         return Err(data_failure(None, "scoped dry room movement"));
     }
     let seed = ordinary::HeldTurn::seed(wram, borrowed.items)?.at_seed(wram)?;
