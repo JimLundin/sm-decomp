@@ -111,40 +111,42 @@ impl State {
         output: &mut ScreenOutput,
     ) -> Result<OpeningWorkReport, Fault> {
         let rules = context.rules;
-        if let (Self::PowerOn(boot), OpeningSceneWork::PowerOn(completion)) = (&*self, work) {
-            let frame = PowerOnFrame {
-                work: *completion,
-                upload: end.upload,
-            };
-            let outcome = scenes::boot::step(rules.power_on, *boot, frame);
-            return Ok(OpeningWorkReport::PowerOn(self.apply_boot(outcome, output)));
-        }
-        let Self::Screens(screens) = self else {
-            return Err(Fault::ModeEnd);
-        };
-        match (&mut screens.screen, work) {
-            (Screen::Title(state), OpeningSceneWork::Title(frame)) => {
-                let report = scenes::title::end_frame(*state, rules.title, frame)
-                    .map_err(|_| Fault::TitleLeft)?;
-                *state = report.state;
-                output.title_drawn(frame, &report.music);
-                Ok(OpeningWorkReport::Title(report))
+        match (&mut *self, work) {
+            (Self::PowerOn(boot), OpeningSceneWork::PowerOn(completion)) => {
+                let frame = PowerOnFrame {
+                    work: *completion,
+                    upload: end.upload,
+                };
+                let outcome = scenes::boot::step(rules.power_on, *boot, frame);
+                Ok(OpeningWorkReport::PowerOn(self.apply_boot(outcome, output)))
             }
-            (screen, OpeningSceneWork::FileSelect(pressed)) => screen.select(
-                FrameEnd::OneFinished(*pressed),
-                (rules.file_select, answers),
-                output,
-            ),
-            (screen, OpeningSceneWork::Options(frame)) => screen
-                .options(*frame, output)
-                .map(OpeningWorkReport::Options),
-            (Screen::Options(options), OpeningSceneWork::OptionsLoad) => Ok(
-                OpeningWorkReport::OptionsLoad(scenes::options::end_load_work(&mut options.menu)),
-            ),
-            (Screen::Intro(intro), OpeningSceneWork::Intro { permissions, music }) => intro
-                .advance_timing((end.work, *permissions, music), (context, answers), output)
-                .map(OpeningWorkReport::Intro),
-            _ => Err(Fault::ModeEnd),
+            (Self::PowerOn(_), _) => Err(Fault::ModeEnd),
+            (Self::Screens(screens), offered) => match (&mut screens.screen, offered) {
+                (Screen::Title(state), OpeningSceneWork::Title(frame)) => {
+                    let report = scenes::title::end_frame(*state, rules.title, frame)
+                        .map_err(|_| Fault::TitleLeft)?;
+                    *state = report.state;
+                    output.title_drawn(frame, &report.music);
+                    Ok(OpeningWorkReport::Title(report))
+                }
+                (screen, OpeningSceneWork::FileSelect(pressed)) => screen.select(
+                    FrameEnd::OneFinished(*pressed),
+                    (rules.file_select, answers),
+                    output,
+                ),
+                (screen, OpeningSceneWork::Options(frame)) => screen
+                    .options(*frame, output)
+                    .map(OpeningWorkReport::Options),
+                (Screen::Options(options), OpeningSceneWork::OptionsLoad) => {
+                    Ok(OpeningWorkReport::OptionsLoad(
+                        scenes::options::end_load_work(&mut options.menu),
+                    ))
+                }
+                (Screen::Intro(intro), OpeningSceneWork::Intro { permissions, music }) => intro
+                    .advance_timing((end.work, *permissions, music), (context, answers), output)
+                    .map(OpeningWorkReport::Intro),
+                _ => Err(Fault::ModeEnd),
+            },
         }
     }
 
