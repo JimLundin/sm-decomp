@@ -536,17 +536,15 @@ fn expected_picture(current: &FrameRecord, stage: Stage) -> Result<Vec<Observati
     let mut semantics = Vec::new();
     let caption_age = if stage == Stage::Caption {
         let end = match w(0x1b31)? {
-            0xccbf => 64u16,
-            0xccc5 => 96,
-            0xcccb => 288,
-            0xccd1 => 384,
-            _ => {
-                return Err(data_failure(
-                    Some(current.index),
-                    "flight observed caption hold",
-                ));
-            }
-        };
+            0xccbf => Ok(64u16),
+            0xccc5 => Ok(96),
+            0xcccb => Ok(288),
+            0xccd1 => Ok(384),
+            _ => Err(data_failure(
+                Some(current.index),
+                "flight observed caption hold",
+            )),
+        }?;
         end.checked_sub(w(0x1b71)?)
             .ok_or_else(|| data_failure(Some(current.index), "flight observed caption age"))?
     } else {
@@ -598,19 +596,17 @@ fn expected_picture(current: &FrameRecord, stage: Stage) -> Result<Vec<Observati
     {
         let word = w(0x1a5dusize.saturating_add(offset))?;
         let at = match word {
-            0 => None,
-            _ if word == native_picture => Some(words_at(
+            0 => Ok(None),
+            _ if word == native_picture => Ok(Some(words_at(
                 current,
                 [0x1a7dusize, 0x1add, 0x1a9d, 0x1afd, 0x1b7d]
                     .map(|base| base.saturating_add(offset)),
-            )?),
-            _ => {
-                return Err(data_failure(
-                    Some(current.index),
-                    "flight observed sprite picture",
-                ));
-            }
-        };
+            )?)),
+            _ => Err(data_failure(
+                Some(current.index),
+                "flight observed sprite picture",
+            )),
+        }?;
         semantics.push(packed(field, at.into_iter().flatten()));
     }
     Ok(semantics)
