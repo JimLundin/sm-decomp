@@ -833,6 +833,11 @@ impl PictureProgramVector {
     }
 }
 
+struct LookOwnershipCase {
+    progress: PictureProgress,
+    authored: RidleyLook,
+}
+
 pub(crate) fn check_look_ownership(mut content: RidleyContent) {
     let program = PictureProgramKind::Takeoff;
     let mut rows = ridley_fixture::rows(program);
@@ -850,18 +855,21 @@ pub(crate) fn check_look_ownership(mut content: RidleyContent) {
         phase: RidleyPhase::InFlight(FlightPhase::Rising),
         ..placed()
     };
-    for (progress, authored) in [
-        (
-            ShowRow {
+    for LookOwnershipCase { progress, authored } in [
+        LookOwnershipCase {
+            progress: ShowRow {
                 program,
                 row: RowName::Raised,
                 hold: Some(Frames::of::<17>()),
             }
             .picture(&content)
             .progress,
-            RidleyLook::TakeOff1,
-        ),
-        (PictureProgress::Settled, RidleyLook::TakeOff2),
+            authored: RidleyLook::TakeOff1,
+        },
+        LookOwnershipCase {
+            progress: PictureProgress::Settled,
+            authored: RidleyLook::TakeOff2,
+        },
     ] {
         let ridley = CeresRidley {
             picture: Some(RidleyPicture { program, progress }),
