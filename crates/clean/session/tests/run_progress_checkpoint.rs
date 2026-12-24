@@ -69,10 +69,29 @@ fn the_whole_progress_checkpoints_in_deterministic_order() {
     let restored = toml::from_str::<Progress>(&checkpoint).unwrap();
     assert_eq!(restored, progress);
 
-    let mut reordered = restored;
-    reordered.emptied.0 = [LocationId(3), LocationId(15)].into();
-    reordered.opened.0 = [DoorId(4), DoorId(9)].into();
-    reordered.stations[Area::Crateria] = [StationId(0), StationId(3)].into();
+    let Progress {
+        emptied: prior_emptied,
+        opened: prior_opened,
+        ..
+    } = restored;
+    let emptied = Remembered([LocationId(3), LocationId(15)].into());
+    drop(prior_emptied);
+    let opened = Remembered([DoorId(4), DoorId(9)].into());
+    drop(prior_opened);
+    let reordered = Progress {
+        emptied,
+        opened,
+        stations: restored.stations.map(|area, stations| match area {
+            Area::Crateria => [StationId(0), StationId(3)].into(),
+            Area::Ceres
+            | Area::Brinstar
+            | Area::Norfair
+            | Area::WreckedShip
+            | Area::Maridia
+            | Area::Tourian => stations,
+        }),
+        ..restored
+    };
     assert_eq!(toml::to_string(&reordered).unwrap(), checkpoint);
 }
 
