@@ -187,16 +187,16 @@ fn knockback(wram: &[u8]) -> Result<Knockback, Outcome> {
         .and_then(PushFrames::new)
         .ok_or_else(|| data_failure(None, "movement push time"))?;
     let side = match word(wram, source::SAMUS_KNOCKBACK_X_DIRECTION)? {
-        0 => Side::Left,
-        1 => Side::Right,
-        _ => return Err(data_failure(None, "movement push side")),
-    };
+        0 => Ok(Side::Left),
+        1 => Ok(Side::Right),
+        _ => Err(data_failure(None, "movement push side")),
+    }?;
     let push = match word(wram, source::SAMUS_KNOCKBACK_DIRECTION)? {
-        0 => None,
-        1..=3 => Some(Push::Up),
-        4 | 5 => Some(Push::Down),
-        _ => return Err(data_failure(None, "movement push under way")),
-    };
+        0 => Ok(None),
+        1..=3 => Ok(Some(Push::Up)),
+        4 | 5 => Ok(Some(Push::Down)),
+        _ => Err(data_failure(None, "movement push under way")),
+    }?;
     Ok(Knockback {
         time_left,
         side,
