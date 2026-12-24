@@ -11,7 +11,7 @@ use game::{
     state::video::Oam,
 };
 use hud::Selection;
-use types::supplies::Stock;
+use types::{Pair, supplies::Stock};
 
 pub(crate) const STOCK: &str = "weapons.intro-stock";
 pub(crate) const CLOCK: &str = "weapons.intro-spacing";
@@ -35,8 +35,18 @@ pub(crate) fn field(name: &str, values: impl IntoIterator<Item = u16>) -> Observ
 #[test]
 fn picture_absence_and_the_largest_identifier_are_distinct() {
     let puffs = [
-        Exhaust::Puff([0; 4], None),
-        Exhaust::Puff([0; 4], Some(u16::MAX)),
+        Exhaust::Puff {
+            position: Pair { x: 0, y: 0 },
+            next_frame: 0,
+            remaining_hold: 0,
+            picture: None,
+        },
+        Exhaust::Puff {
+            position: Pair { x: 0, y: 0 },
+            next_frame: 0,
+            remaining_hold: 0,
+            picture: Some(u16::MAX),
+        },
     ];
     assert_ne!(
         Observation::encoded(EXHAUST, &puffs[0]).unwrap(),
@@ -53,8 +63,22 @@ pub(super) enum Arming {
     OneShotOther,
 }
 
+#[derive(serde::Serialize)]
+struct StockReading {
+    count: u16,
+    arming: Arming,
+    protection: u16,
+}
+
 pub(super) fn stock(count: u16, arming: Arming, protection: u16) -> Result<Observation, Outcome> {
-    Observation::encoded(STOCK, &(count, arming, protection))
+    Observation::encoded(
+        STOCK,
+        &StockReading {
+            count,
+            arming,
+            protection,
+        },
+    )
 }
 
 #[derive(Clone, Copy)]
@@ -85,14 +109,28 @@ pub(crate) fn weapon_state(
 
 #[derive(serde::Serialize)]
 pub(super) enum Shot {
-    Free([u16; 3]),
-    Flying(Body, projectiles::ShotConsumption),
+    Free {
+        trail_timer: u16,
+        position_fraction: Pair<u16>,
+    },
+    Flying {
+        body: Body,
+        consumed: projectiles::ShotConsumption,
+    },
     Impact(Body),
 }
 
 #[derive(serde::Serialize)]
 pub(super) struct Body {
-    pub words: [u16; 14],
+    pub trail_timer: u16,
+    pub position_fraction: Pair<u16>,
+    pub position_integer: Pair<u16>,
+    pub speed: Pair<u16>,
+    pub heading: Pair<u16>,
+    pub radius: Pair<u16>,
+    pub damage: u16,
+    pub remaining_hold: u16,
+    pub next_frame: u16,
     pub picture: Option<u16>,
     pub kind: projectiles::ShotKind,
     pub exhaust_picture: ExhaustPicture,
@@ -107,7 +145,12 @@ pub(super) enum ExhaustPicture {
 #[derive(serde::Serialize)]
 pub(super) enum Exhaust {
     Free,
-    Puff([u16; 4], Option<u16>),
+    Puff {
+        position: Pair<u16>,
+        next_frame: u16,
+        remaining_hold: u16,
+        picture: Option<u16>,
+    },
 }
 
 pub(crate) fn shots(weapons: &projectiles::State) -> Result<[Observation; 3], Outcome> {
@@ -122,15 +165,12 @@ pub(crate) fn shots(weapons: &projectiles::State) -> Result<[Observation; 3], Ou
         .iter()
         .map(|current| match current {
             projectiles::ExhaustSlot::Free => Ok(Exhaust::Free),
-            projectiles::ExhaustSlot::Puff(puff) => Ok(Exhaust::Puff(
-                [
-                    puff.position.x,
-                    puff.position.y,
-                    index(puff.next_frame.index())?,
-                    puff.remaining_hold.counter_word(),
-                ],
-                puff.picture.map(|picture| picture.0),
-            )),
+            projectiles::ExhaustSlot::Puff(puff) => Ok(Exhaust::Puff {
+                position: puff.position,
+                next_frame: index(puff.next_frame.index())?,
+                remaining_hold: puff.remaining_hold.counter_word(),
+                picture: puff.picture.map(|picture| picture.0),
+            }),
         })
         .collect::<Result<Vec<Exhaust>, Outcome>>()?;
     Ok([
@@ -149,14 +189,17 @@ fn shot(shot: &projectiles::ShotState) -> Result<Shot, Outcome> {
         projectiles::ShotState::Free {
             trail,
             retained_fraction,
-        } => Shot::Free([
-            trail.counter_word(),
-            retained_fraction.x.0,
-            retained_fraction.y.0,
-        ]),
-        projectiles::ShotState::Flying { body, consumed } => {
-            Shot::Flying(observe_body(body)?, *consumed)
-        }
+        } => Shot::Free {
+            trail_timer: trail.counter_word(),
+            position_fraction: Pair {
+                x: retained_fraction.x.0,
+                y: retained_fraction.y.0,
+            },
+        },
+        projectiles::ShotState::Flying { body, consumed } => Shot::Flying {
+            body: observe_body(body)?,
+            consumed: *consumed,
+        },
         projectiles::ShotState::Impact { body } => Shot::Impact(observe_body(body)?),
     })
 }
@@ -164,22 +207,30 @@ fn shot(shot: &projectiles::ShotState) -> Result<Shot, Outcome> {
 fn observe_body(body: &projectiles::ShotBody) -> Result<Body, Outcome> {
     let axes = body.heading.axes();
     Ok(Body {
-        words: [
-            body.trail.counter_word(),
-            body.position.x.fraction().0,
-            body.position.y.fraction().0,
-            body.position.x.integer(),
-            body.position.y.integer(),
-            body.speed.x.0.cast_unsigned(),
-            body.speed.y.0.cast_unsigned(),
-            axes.x.cast_unsigned(),
-            axes.y.cast_unsigned(),
-            u16::from(body.radius.x.0),
-            u16::from(body.radius.y.0),
-            body.damage.get(),
-            body.remaining_hold.counter_word(),
-            index(body.next_frame.index())?,
-        ],
+        trail_timer: body.trail.counter_word(),
+        position_fraction: Pair {
+            x: body.position.x.fraction().0,
+            y: body.position.y.fraction().0,
+        },
+        position_integer: Pair {
+            x: body.position.x.integer(),
+            y: body.position.y.integer(),
+        },
+        speed: Pair {
+            x: body.speed.x.0.cast_unsigned(),
+            y: body.speed.y.0.cast_unsigned(),
+        },
+        heading: Pair {
+            x: axes.x.cast_unsigned(),
+            y: axes.y.cast_unsigned(),
+        },
+        radius: Pair {
+            x: u16::from(body.radius.x.0),
+            y: u16::from(body.radius.y.0),
+        },
+        damage: body.damage.get(),
+        remaining_hold: body.remaining_hold.counter_word(),
+        next_frame: index(body.next_frame.index())?,
         picture: body.picture.map(|picture| picture.0),
         kind: body.kind,
         exhaust_picture: if body.trail_appearance.is_some() {

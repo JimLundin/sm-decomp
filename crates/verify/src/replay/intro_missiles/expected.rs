@@ -12,6 +12,7 @@ use crate::replay::{
 use data::spritemap::Spritemap;
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
+use types::Pair;
 
 const FLIGHT: u16 = 0x9f03;
 const IMPACT: u16 = 0xa039;
@@ -157,12 +158,17 @@ impl Expected {
 
     fn slot(&self, frame: &FrameRecord, offset: usize) -> Result<Shot, Outcome> {
         let w = |column: usize| word(frame, column.saturating_add(offset));
-        let trail = w(0x0c90)?;
-        let fraction_x = w(0x0b8c)?;
-        let fraction_y = w(0x0ba0)?;
+        let trail_timer = w(0x0c90)?;
+        let position_fraction = Pair {
+            x: w(0x0b8c)?,
+            y: w(0x0ba0)?,
+        };
         let at = w(0x0c40)?;
         if at == 0 {
-            return Ok(Shot::Free([trail, fraction_x, fraction_y]));
+            return Ok(Shot::Free {
+                trail_timer,
+                position_fraction,
+            });
         }
         let bad = || data_failure(Some(frame.index), "cinematic missile body record");
         let base = match w(0x0c18)? {
@@ -186,28 +192,33 @@ impl Expected {
             return Err(bad());
         }
         let body = Body {
-            words: [
-                trail,
-                fraction_x,
-                fraction_y,
-                w(0x0b64)?,
-                w(0x0b78)?,
-                w(0x0bdc)?,
-                w(0x0bf0)?,
-                u16::MAX,
-                0,
-                w(0x0bb4)?,
-                w(0x0bc8)?,
-                w(0x0c2c)?,
-                w(0x0c54)?,
-                cursor,
-            ],
+            trail_timer,
+            position_fraction,
+            position_integer: Pair {
+                x: w(0x0b64)?,
+                y: w(0x0b78)?,
+            },
+            speed: Pair {
+                x: w(0x0bdc)?,
+                y: w(0x0bf0)?,
+            },
+            heading: Pair { x: u16::MAX, y: 0 },
+            radius: Pair {
+                x: w(0x0bb4)?,
+                y: w(0x0bc8)?,
+            },
+            damage: w(0x0c2c)?,
+            remaining_hold: w(0x0c54)?,
+            next_frame: cursor,
             picture: Some(art),
             kind: projectiles::ShotKind::Missile(projectiles::MissileLaunch::Launched),
             exhaust_picture: ExhaustPicture::Assigned,
         };
         Ok(match base {
-            FLIGHT => Shot::Flying(body, projectiles::ShotConsumption::Available),
+            FLIGHT => Shot::Flying {
+                body,
+                consumed: projectiles::ShotConsumption::Available,
+            },
             _ => Shot::Impact(body),
         })
     }
@@ -232,7 +243,12 @@ impl Expected {
         {
             Err(bad())
         } else {
-            Ok(Exhaust::Puff([x, y, next, hold], Some(art)))
+            Ok(Exhaust::Puff {
+                position: Pair { x, y },
+                next_frame: next,
+                remaining_hold: hold,
+                picture: Some(art),
+            })
         }
     }
 
