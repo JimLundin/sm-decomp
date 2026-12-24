@@ -22,12 +22,16 @@ use source::{Resources, Upload};
 pub use offers::cue_for_native;
 pub(crate) use offers::{block_offer, discovery_offers};
 
-const OPENING_ROUTE: [RoomId; 4] = [
-    CERES_ELEVATOR_ROOM,
-    FALLING_TILE_ROOM,
-    MAGNET_STAIRS_ROOM,
-    DEAD_SCIENTIST_ROOM,
-];
+struct OpeningRoute {
+    entrance: RoomId,
+    continuation: [RoomId; 3],
+}
+
+const OPENING_ROUTE: OpeningRoute = OpeningRoute {
+    entrance: CERES_ELEVATOR_ROOM,
+    continuation: [FALLING_TILE_ROOM, MAGNET_STAIRS_ROOM, DEAD_SCIENTIST_ROOM],
+};
+const INHERIT_MUSIC: Music = Music { data: 0, track: 0 };
 
 pub fn resident_ceres(rom: &Rom, selected: RoomId) -> Result<ResidentAudio, Refused> {
     let image = rom.lorom();
@@ -40,9 +44,13 @@ pub fn effect_bank(rom: &Rom) -> Result<EffectBank, Refused> {
 }
 
 fn opening_selection(rom: Lorom<'_>, selected: RoomId) -> Result<Music, Refused> {
-    let end = OPENING_ROUTE
-        .iter()
-        .position(|&candidate| candidate == selected)
+    let OpeningRoute {
+        entrance,
+        continuation,
+    } = OPENING_ROUTE;
+    let rooms_to_check = core::iter::once(entrance)
+        .chain(continuation)
+        .position(|candidate| candidate == selected)
         .ok_or_else(|| selection_fault(selected))?;
     let decode_room = |id| {
         let key = crate::world::key(id).ok_or_else(|| selection_fault(id))?;
@@ -55,19 +63,14 @@ fn opening_selection(rom: Lorom<'_>, selected: RoomId) -> Result<Music, Refused>
             _ => Err(selection_fault(id)),
         }
     };
-    let entrance = decode_room(CERES_ELEVATOR_ROOM)?;
-    let selection = entrance.default.music;
+    let selection = decode_room(entrance)?.default.music;
     if selection.data == 0 || selection.data % 3 != 0 || selection.track < 5 {
-        return Err(selection_fault(CERES_ELEVATOR_ROOM));
+        return Err(selection_fault(entrance));
     }
-    for id in OPENING_ROUTE
-        .into_iter()
-        .take(end.saturating_add(1))
-        .skip(1)
-    {
+    for id in continuation.into_iter().take(rooms_to_check) {
         if decode_room(id)?
             .states()
-            .any(|(_, state)| state.music != (Music { data: 0, track: 0 }))
+            .any(|(_, state)| state.music != INHERIT_MUSIC)
         {
             return Err(selection_fault(id));
         }
