@@ -879,9 +879,17 @@ fn save(state: IntroState, turn: &RoomTurnAwaited) -> String {
     toml::to_string(&saved).expect("the cut saves")
 }
 
-fn load(saved: &str) -> (IntroState, RoomTurnAwaited) {
+struct RestoredCut {
+    state: IntroState,
+    turn: RoomTurnAwaited,
+}
+
+fn load(saved: &str) -> RestoredCut {
     let restored: SavedCut = toml::from_str(saved).expect("the saved cut reads");
-    (restored.state, RoomTurnAwaited::restore(restored.turn))
+    RestoredCut {
+        state: restored.state,
+        turn: RoomTurnAwaited::restore(restored.turn),
+    }
 }
 
 #[test]
@@ -974,7 +982,7 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
             failures.missing("the checkpoint it continues");
             return failures.found;
         };
-        let (mut state, turn) = load(&cut.saved);
+        let RestoredCut { mut state, turn } = load(&cut.saved);
         let report = turn.resume(
             &mut state,
             ScriptContext {
@@ -1008,7 +1016,10 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
         let (interrupted_report, turn) = split.interrupt();
         check_vector(&mut failures, vector, &split_state, &interrupted_report);
         let saved = save(split_state.clone(), &turn);
-        let (restored_state, restored_turn) = &load(&saved);
+        let RestoredCut {
+            state: restored_state,
+            turn: restored_turn,
+        } = &load(&saved);
         failures.check("restored state", Some(&split_state), restored_state);
         failures.check("restored turn", Some(&turn), restored_turn);
         let cut = Checkpoint {
@@ -1027,7 +1038,10 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
     let mut restored_state = build(before);
     let (_, turn) =
         begin_frame(&mut restored_state, frame.pressed, &frame.music, script).interrupt();
-    let (mut reloaded, resumed) = load(&save(restored_state, &turn));
+    let RestoredCut {
+        state: mut reloaded,
+        turn: resumed,
+    } = load(&save(restored_state, &turn));
     let _ = resumed.resume(&mut reloaded, script, frame.encounters);
     failures.check("restored frame's state", Some(&state), &reloaded);
     check_vector(&mut failures, vector, &state, &report);
