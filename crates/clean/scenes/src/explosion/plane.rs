@@ -10,11 +10,20 @@ const STATION_DRIFT: Pair<Fixed> = Pair {
     y: num::Wrapping(STATION_DRIFT_Y),
 };
 
-pub(crate) fn drift(pose: &mut PlanePose) {
-    pose.scroll.x += STATION_DRIFT.x;
-    pose.scroll.y += STATION_DRIFT.y;
+pub(super) fn drifted(pose: PlanePose) -> PlanePose {
+    PlanePose {
+        scroll: Pair {
+            x: pose.scroll.x + STATION_DRIFT.x,
+            y: pose.scroll.y + STATION_DRIFT.y,
+        },
+        ..pose
+    }
 }
 
-pub(crate) const fn recede(pose: &mut PlanePose) {
-    pose.zoom = pose.zoom.shifted(1);
+pub(super) fn receding(pose: PlanePose) -> PlanePose {
+    let drifting = drifted(pose);
+    PlanePose {
+        zoom: drifting.zoom.shifted(1),
+        ..drifting
+    }
 }

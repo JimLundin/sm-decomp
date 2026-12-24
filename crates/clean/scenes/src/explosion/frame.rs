@@ -7,7 +7,7 @@ use sound::MusicReply;
 use super::report::{ExplosionRefusal, ExplosionReport};
 use crate::explosion::draws::FrameDraws;
 use crate::explosion::events::SceneEvent;
-use crate::explosion::{bursts, departure, opening, sky, station};
+use crate::explosion::{bursts, departure, opening, sky};
 use crate::hold::Rules;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,10 +79,10 @@ fn apply_stage(
             Vec::new()
         }
         ExplosionStage::Revealing => {
-            opening::brighten(state);
+            state.brighten();
             Vec::new()
         }
-        ExplosionStage::Station => station::recede_or_break(state, scene),
+        ExplosionStage::Station => state.recede_or_break(scene),
         ExplosionStage::Departing => {
             departure::depart(state, rules);
             Vec::new()

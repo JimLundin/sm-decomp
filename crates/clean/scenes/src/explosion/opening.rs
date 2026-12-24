@@ -80,10 +80,11 @@ pub(crate) const fn await_music(state: &mut ExplosionState, music: &MusicReply) 
     }
 }
 
-pub(crate) fn brighten(state: &mut ExplosionState) {
-    plane::drift(&mut state.pose);
-    plane::recede(&mut state.pose);
-    if fades(&mut state.light, &mut state.fade, STATION_BRIGHTENS) == Progress::Done {
-        state.stage = ExplosionStage::Station;
+impl ExplosionState {
+    pub(super) fn brighten(&mut self) {
+        self.pose = plane::receding(self.pose);
+        if fades(&mut self.light, &mut self.fade, STATION_BRIGHTENS) == Progress::Done {
+            self.stage = ExplosionStage::Station;
+        }
     }
 }

@@ -7,17 +7,15 @@ use crate::explosion::{bursts, plane};
 const STATION_ZOOM_LIMIT: u16 = 640;
 const DEPARTING_ZOOM: PlaneZoom = PlaneZoom::held(768);
 
-pub(crate) fn recede_or_break(
-    state: &mut ExplosionState,
-    scene: &ExplosionScene,
-) -> Vec<SceneEvent> {
-    let start_zoom = state.pose.zoom.get();
-    plane::drift(&mut state.pose);
-    if start_zoom < STATION_ZOOM_LIMIT {
-        plane::recede(&mut state.pose);
-        Vec::new()
-    } else {
-        break_up(state, scene)
+impl ExplosionState {
+    pub(super) fn recede_or_break(&mut self, scene: &ExplosionScene) -> Vec<SceneEvent> {
+        if self.pose.zoom.get() < STATION_ZOOM_LIMIT {
+            self.pose = plane::receding(self.pose);
+            Vec::new()
+        } else {
+            self.pose = plane::drifted(self.pose);
+            break_up(self, scene)
+        }
     }
 }
 
