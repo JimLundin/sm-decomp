@@ -1,6 +1,6 @@
 use super::{
     AffineView, Aperture, BgMode, FrameRecord, HUD_LINES, Layer, Mode7, Mode7Select, Outcome,
-    PictureModes, Registers, ScreenLines, ViewSplit, affine_publication, view_fields,
+    PictureModes, PictureView, Registers, ScreenLines, ViewSplit, affine_publication, view_fields,
 };
 use crate::replay::compare::{CompareFault, compare};
 use game::state::video::Brightness;
@@ -28,20 +28,21 @@ fn dormant_room_mode_and_transform_leave_the_unsplit_picture_alone() -> Result<(
         hud: BgMode::TILED,
         room: BgMode::TILED,
     };
-    let expected = view_fields(
-        (modes, ViewSplit::Unsplit, AffineView::Off),
-        Mode7::default(),
-        &aperture,
-    )?;
+    let picture = PictureView {
+        modes,
+        split: ViewSplit::Unsplit,
+        affine: AffineView::Off,
+    };
+    let expected = view_fields(picture, Mode7::default(), &aperture)?;
     let dormant = view_fields(
-        (
-            PictureModes {
+        PictureView {
+            modes: PictureModes {
                 hud: BgMode(modes.hud.0 ^ 0x88),
                 room: BgMode::AFFINE,
             },
-            ViewSplit::Unsplit,
-            AffineView::Off,
-        ),
+            split: ViewSplit::Unsplit,
+            affine: AffineView::Off,
+        },
         Mode7 {
             matrix: [123, -64, 64, 123],
             centre: [10, 12],
@@ -51,14 +52,14 @@ fn dormant_room_mode_and_transform_leave_the_unsplit_picture_alone() -> Result<(
     )?;
     assert_eq!(compare(&expected, &dormant), Ok(()));
     let visible = view_fields(
-        (
-            PictureModes {
+        PictureView {
+            modes: PictureModes {
                 hud: BgMode(modes.hud.0 ^ 0x20),
                 ..modes
             },
-            ViewSplit::Unsplit,
-            AffineView::Off,
-        ),
+            split: ViewSplit::Unsplit,
+            affine: AffineView::Off,
+        },
         Mode7::default(),
         &aperture,
     )?;
@@ -80,7 +81,11 @@ fn a_changed_hud_band_reports_the_split() -> Result<(), Outcome> {
     };
     let project = |split| {
         view_fields(
-            (modes, ViewSplit::HudAbove(split), AffineView::On),
+            PictureView {
+                modes,
+                split: ViewSplit::HudAbove(split),
+                affine: AffineView::On,
+            },
             Mode7::default(),
             &aperture,
         )

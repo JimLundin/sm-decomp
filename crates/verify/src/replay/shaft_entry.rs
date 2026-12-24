@@ -346,8 +346,18 @@ fn bg3_competes(screen: Layers) -> bool {
             .any(|layer| screen.contains(layer))
 }
 
+struct PictureView {
+    modes: PictureModes,
+    split: ViewSplit,
+    affine: AffineView,
+}
+
 fn view_fields(
-    (modes, split, affine): (PictureModes, ViewSplit, AffineView),
+    PictureView {
+        modes,
+        split,
+        affine,
+    }: PictureView,
     prepared: Mode7,
     aperture: &Aperture,
 ) -> Result<[Observation; 4], Outcome> {
@@ -492,15 +502,15 @@ pub(crate) fn fields(
     aperture: &Registers,
 ) -> Result<Vec<Observation>, Outcome> {
     let view = state.view;
-    let modes = PictureModes {
-        hud: view.hud,
-        room: view.mode(),
+    let picture = PictureView {
+        modes: PictureModes {
+            hud: view.hud,
+            room: view.mode(),
+        },
+        split: view.room.split,
+        affine: view.room.affine,
     };
-    let fields = view_fields(
-        (modes, view.room.split, view.room.affine),
-        view.transform(),
-        &Aperture::read(aperture),
-    )?;
+    let fields = view_fields(picture, view.transform(), &Aperture::read(aperture))?;
     Ok(fields
         .into_iter()
         .chain([
@@ -514,12 +524,16 @@ pub(crate) fn fields(
 
 pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
     let view = recorded(record)?;
-    let modes = PictureModes {
-        hud: view.hud,
-        room: view.room,
+    let picture = PictureView {
+        modes: PictureModes {
+            hud: view.hud,
+            room: view.room,
+        },
+        split: view.split,
+        affine: view.affine,
     };
     let aperture = Aperture::read(&crate::ppu::registers(&record.ppu));
-    let fields = view_fields((modes, view.split, view.affine), view.transform, &aperture)?;
+    let fields = view_fields(picture, view.transform, &aperture)?;
     let state = observed_state(record, view)?;
     let (width, cells) = recorded_cells(record)?;
     Ok(fields
