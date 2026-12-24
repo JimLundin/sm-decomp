@@ -196,9 +196,7 @@ fn read_enqueue(read: Reader<'_>, at: Place) -> Result<Enqueue, Refused> {
     let target = address_from_long([low, high, bank]);
     let QueueEntry { group, .. } = QUEUE_ENTRIES
         .into_iter()
-        .find(|entry| {
-            matches!(target.offset.checked_sub(entry.start), Some(relative) if ALLOWANCE_ENTRIES.contains(&relative))
-        })
+        .find(|entry| matches!(target.offset.checked_sub(entry.start), Some(relative) if ALLOWANCE_ENTRIES.contains(&relative)))
         .ok_or_else(|| read.refused(Why::Unknown))?;
     let [instruction, count] = read.array(read.advance(target, ALLOWANCE_LOAD)?)?;
     if instruction != LOAD_IMMEDIATE {
