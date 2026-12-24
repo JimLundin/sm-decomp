@@ -8,8 +8,10 @@ use crate::her_control::MovedBy;
 const STILL_FRAMES: u8 = 16;
 const SLIDE_AGE: u16 = 96;
 const SUBPIXELS_PER_PIXEL: u16 = 256;
-const MIDDLE: CountdownPlace = CountdownPlace::at_pixels(128, 128);
-const CORNER: CountdownPlace = CountdownPlace::at_pixels(220, 48);
+const MIDDLE_PIXELS: Pair<u16> = Pair { x: 128, y: 128 };
+const CORNER_PIXELS: Pair<u16> = Pair { x: 220, y: 48 };
+const MIDDLE: CountdownPlace = CountdownPlace::at_pixels(MIDDLE_PIXELS);
+const CORNER: CountdownPlace = CountdownPlace::at_pixels(CORNER_PIXELS);
 const SLIDE_STEP: Pair<u16> = Pair { x: 224, y: 193 };
 
 const BEATS: usize = 128;
@@ -160,7 +162,7 @@ impl CountdownAge {
 pub struct CountdownPlace(Pair<u16>);
 
 impl CountdownPlace {
-    const fn at_pixels(x: u16, y: u16) -> Self {
+    const fn at_pixels(Pair { x, y }: Pair<u16>) -> Self {
         Self(Pair {
             x: x.saturating_mul(SUBPIXELS_PER_PIXEL),
             y: y.saturating_mul(SUBPIXELS_PER_PIXEL),
@@ -168,10 +170,8 @@ impl CountdownPlace {
     }
 
     #[must_use]
-    pub fn new(subpixels: Pair<u16>) -> Option<Self> {
-        let across = (MIDDLE.0.x..=CORNER.0.x).contains(&subpixels.x);
-        let down = (CORNER.0.y..=MIDDLE.0.y).contains(&subpixels.y);
-        if across && down {
+    pub const fn new(subpixels: Pair<u16>) -> Option<Self> {
+        if is_within_slide(subpixels, MIDDLE.subpixels(), CORNER.subpixels()) {
             Some(Self(subpixels))
         } else {
             None
@@ -185,16 +185,19 @@ impl CountdownPlace {
 
     #[must_use]
     pub const fn whole_pixels(self) -> PicturePlace {
+        let Self(Pair { x, y }) = self;
         PicturePlace(Pair {
-            x: self.0.x / SUBPIXELS_PER_PIXEL,
-            y: self.0.y / SUBPIXELS_PER_PIXEL,
+            x: x / SUBPIXELS_PER_PIXEL,
+            y: y / SUBPIXELS_PER_PIXEL,
         })
     }
 
     fn slid(self) -> Self {
+        let Self(Pair { x, y }) = self;
+        let Pair { x: right, y: top } = CORNER.subpixels();
         Self(Pair {
-            x: self.0.x.saturating_add(SLIDE_STEP.x).min(CORNER.0.x),
-            y: self.0.y.saturating_sub(SLIDE_STEP.y).max(CORNER.0.y),
+            x: x.saturating_add(SLIDE_STEP.x).min(right),
+            y: y.saturating_sub(SLIDE_STEP.y).max(top),
         })
     }
 }
@@ -218,12 +221,10 @@ pub struct PicturePlace(Pair<u16>);
 
 impl PicturePlace {
     #[must_use]
-    pub fn new(pixels: Pair<u16>) -> Option<Self> {
-        let middle = MIDDLE.whole_pixels().0;
-        let corner = CORNER.whole_pixels().0;
-        let across = (middle.x..=corner.x).contains(&pixels.x);
-        let down = (corner.y..=middle.y).contains(&pixels.y);
-        if across && down {
+    pub const fn new(pixels: Pair<u16>) -> Option<Self> {
+        let Self(middle) = MIDDLE.whole_pixels();
+        let Self(corner) = CORNER.whole_pixels();
+        if is_within_slide(pixels, middle, corner) {
             Some(Self(pixels))
         } else {
             None
@@ -234,6 +235,10 @@ impl PicturePlace {
     pub const fn pixels(self) -> Pair<u16> {
         self.0
     }
+}
+
+const fn is_within_slide(at: Pair<u16>, middle: Pair<u16>, corner: Pair<u16>) -> bool {
+    middle.x <= at.x && at.x <= corner.x && corner.y <= at.y && at.y <= middle.y
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
