@@ -1,4 +1,4 @@
-use core::num;
+use core::{num, ops::ControlFlow};
 
 use super::state::{PadSample, ScenePhase, TimelineProgress};
 
@@ -41,19 +41,30 @@ fn count_turns(total: u32, hold: &PadHold) -> Result<u32, TimelineFault> {
     }
 }
 
-fn sample_in(holds: &[PadHold], progress: TimelineProgress) -> Option<PadSample> {
-    let mut first_turn = TimelineProgress::START;
-    for hold in holds {
-        let after = TimelineProgress(first_turn.0.strict_add(u32::from(hold.turns.get())));
-        if progress == first_turn {
-            return Some(hold.sample);
+impl PadHold {
+    fn sample_at(
+        &self,
+        first: TimelineProgress,
+        progress: TimelineProgress,
+    ) -> ControlFlow<PadSample, TimelineProgress> {
+        let after = TimelineProgress(first.0.strict_add(u32::from(self.turns.get())));
+        if progress == first {
+            return ControlFlow::Break(self.sample);
         }
         if progress < after {
-            return Some(hold.sample.held_on());
+            ControlFlow::Break(self.sample.held_on())
+        } else {
+            ControlFlow::Continue(after)
         }
-        first_turn = after;
     }
-    None
+}
+
+fn sample_in(holds: &[PadHold], progress: TimelineProgress) -> Option<PadSample> {
+    let sample = |first, row: &PadHold| row.sample_at(first, progress);
+    holds
+        .iter()
+        .try_fold(TimelineProgress::START, sample)
+        .break_value()
 }
 
 impl Timeline {
