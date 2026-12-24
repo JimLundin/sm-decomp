@@ -68,12 +68,7 @@ pub fn expose(
         ExposureTarget::Front => (&mut uploads.bg1, front),
         ExposureTarget::Back { gap } => (&mut uploads.bg2, VramWord(front.0.wrapping_sub(gap.0))),
     };
-    let [column, row] = layer_uploads(layer);
-    let mut upload = match placed.axis {
-        LineAxis::Column => column,
-        LineAxis::Row => row,
-    };
-    upload.prepare(Tilemap { base }, placed.first_block, looks);
+    line_upload(layer, placed.axis).prepare(Tilemap { base }, placed.first_block, looks);
 }
 
 struct Upload<'a> {
@@ -84,24 +79,24 @@ struct Upload<'a> {
     requests: &'a mut UploadRequests,
 }
 
-const fn layer_uploads(layer: &mut LayerUploads) -> [Upload<'_>; 2] {
+const fn line_upload(layer: &mut LayerUploads, line: LineAxis) -> Upload<'_> {
     let LayerUploads { column, row } = layer;
-    [
-        Upload {
-            line: LineAxis::Column,
+    match line {
+        LineAxis::Column => Upload {
+            line,
             halves: [&mut column.left, &mut column.right],
             first: &mut column.first,
             wrapped: &mut column.wrapped,
             requests: &mut column.requests,
         },
-        Upload {
-            line: LineAxis::Row,
+        LineAxis::Row => Upload {
+            line,
             halves: [&mut row.top, &mut row.bottom],
             first: &mut row.first,
             wrapped: &mut row.wrapped,
             requests: &mut row.requests,
         },
-    ]
+    }
 }
 
 struct UploadParts {
@@ -237,11 +232,11 @@ impl TransferRoute {
 
 pub fn commit_exposures(video: &mut Video) {
     let LevelUploads { bg1, bg2 } = &mut video.batch.level;
-    let [bg1_column, bg1_row] = layer_uploads(bg1);
-    let [bg2_column, bg2_row] = layer_uploads(bg2);
-    for upload in [bg1_column, bg2_column, bg1_row, bg2_row] {
-        upload.commit(video.memory.vram.as_mut_slice());
-    }
+    let vram = video.memory.vram.as_mut_slice();
+    line_upload(bg1, LineAxis::Column).commit(vram);
+    line_upload(bg2, LineAxis::Column).commit(vram);
+    line_upload(bg1, LineAxis::Row).commit(vram);
+    line_upload(bg2, LineAxis::Row).commit(vram);
 }
 
 #[cfg(test)]
