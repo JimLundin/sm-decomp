@@ -198,6 +198,11 @@ struct OverlayOutput {
     start_rotation: RotationRequest,
 }
 
+struct OverlayExpectation {
+    count: u16,
+    picture: Option<Cursor>,
+}
+
 struct OverlayObservation {
     overlay: ShaftOverlay,
     output: OverlayOutput,
@@ -219,10 +224,19 @@ impl OverlayVector {
             self.turn(anchor)
         };
         let phase = self.after.phase();
-        let (count, picture) = match (self.input.operation, phase) {
-            (OverlayOperation::Place, _) => (0, Some(clip::START)),
-            (OverlayOperation::Turn, ShaftOverlayPhase::Hidden) => (1, None),
-            (OverlayOperation::Turn, _) => (1, Some(reference_show())),
+        let OverlayExpectation { count, picture } = match (self.input.operation, phase) {
+            (OverlayOperation::Place, _) => OverlayExpectation {
+                count: 0,
+                picture: Some(clip::START),
+            },
+            (OverlayOperation::Turn, ShaftOverlayPhase::Hidden) => OverlayExpectation {
+                count: 1,
+                picture: None,
+            },
+            (OverlayOperation::Turn, _) => OverlayExpectation {
+                count: 1,
+                picture: Some(reference_show()),
+            },
         };
         assert_eq!(
             overlay,
