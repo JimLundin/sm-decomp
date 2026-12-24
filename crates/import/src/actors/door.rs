@@ -90,7 +90,9 @@ pub fn door_program(rom: Lorom<'_>) -> Result<DoorProgram, Refused> {
     list.ordinary(DoorVariant::DoorRight)?;
     let left_entry = list.entry(left)?;
     list.ordinary(DoorVariant::DoorLeft)?;
-    list.check([list.offset(), overlay, shaft], [OVERLAY, OVERLAY, SHAFT])?;
+    list.expect_offset(list.offset(), OVERLAY)?;
+    list.expect_offset(overlay, OVERLAY)?;
+    list.expect_offset(shaft, SHAFT)?;
     list.source = FrameList::new(read, Place::new(BANK, SHAFT), 0, BANK);
     let shaft_entry = list.entry(shaft)?;
     list.shaft(left)?;
@@ -98,7 +100,7 @@ pub fn door_program(rom: Lorom<'_>) -> Result<DoorProgram, Refused> {
     list.wall(DoorVariant::WallLeft)?;
     let wall_right_entry = list.entry(wall_right)?;
     list.wall(DoorVariant::WallRight)?;
-    list.check([list.offset()], [END])?;
+    list.expect_offset(list.offset(), END)?;
     list.finish(enum_map! {
         DoorVariant::DoorRight => right_entry,
         DoorVariant::DoorLeft => left_entry,
@@ -132,7 +134,7 @@ impl<'a> DoorList<'a> {
         }
     }
 
-    fn check<const N: usize>(&self, actual: [u16; N], expected: [u16; N]) -> Result<(), Refused> {
+    fn expect_offset(&self, actual: u16, expected: u16) -> Result<(), Refused> {
         if actual == expected {
             Ok(())
         } else {
@@ -155,7 +157,7 @@ impl<'a> DoorList<'a> {
     }
 
     fn entry(&mut self, at: u16) -> Result<StepIndex, Refused> {
-        self.check([self.offset()], [at])?;
+        self.expect_offset(self.offset(), at)?;
         let _ = self.mark();
         Ok(self.index())
     }
@@ -247,10 +249,11 @@ impl<'a> DoorList<'a> {
         }
         self.source.expect_words([PASSABLE, HIDE])?;
         let opened = self.jump()?;
-        self.check(
-            [start_far, open_far, stay_open, closed_far, opened],
-            [closing_done, closing, open, closed, open],
-        )
+        self.expect_offset(start_far, closing_done)?;
+        self.expect_offset(open_far, closing)?;
+        self.expect_offset(stay_open, open)?;
+        self.expect_offset(closed_far, closed)?;
+        self.expect_offset(opened, open)
     }
 
     fn ridley(&mut self) -> Result<(), Refused> {
@@ -289,7 +292,8 @@ impl<'a> DoorList<'a> {
         let lock_again = self.branch(IF_ALIVE, DoorCondition::RidleyDefeated)?;
         self.source.expect_words([RELEASE])?;
         let release_to = self.jump()?;
-        self.check([lock_again, release_to], [locked, RIGHT_CLOSED_ENTRY])
+        self.expect_offset(lock_again, locked)?;
+        self.expect_offset(release_to, RIGHT_CLOSED_ENTRY)
     }
 
     fn shaft(&mut self, left: u16) -> Result<(), Refused> {
@@ -302,7 +306,8 @@ impl<'a> DoorList<'a> {
             DoorHold::Fixed,
         )?;
         let hold = self.jump()?;
-        self.check([calm, hold], [left, barrier])
+        self.expect_offset(calm, left)?;
+        self.expect_offset(hold, barrier)
     }
 
     fn wall(&mut self, variant: DoorVariant) -> Result<(), Refused> {
