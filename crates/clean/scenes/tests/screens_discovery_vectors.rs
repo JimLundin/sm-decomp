@@ -741,7 +741,10 @@ fn run_recorded(
     names: &Names,
     file: &VectorFile,
 ) -> Vec<String> {
-    let (rows, vectors) = (&file.scene, file.vector.as_slice());
+    let VectorFile {
+        scene: rows,
+        vector: vectors,
+    } = file;
     assert!(
         vector.row.is_some() && vector.cut.is_some(),
         "a recorded vector names its cut"
