@@ -660,8 +660,11 @@ fn through_with<'a>(
     let mut held: u64 = 0;
     let &end = cuts.end();
     for cut in cuts {
-        let current = rows.joined(cut, &previous)?;
-        let (row, local) = rows.place(cut)?;
+        let rows::JoinedCut {
+            current,
+            row,
+            local,
+        } = rows.joined_cut(cut, &previous)?;
         let turn = rows::Turn {
             controller,
             previous: &previous,

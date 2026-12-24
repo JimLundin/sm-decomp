@@ -9,6 +9,8 @@ use std::{collections::BTreeMap, path::Path};
 
 use super::lag_schedule::{ModelWork, Schedule};
 
+const PLAYED_JOIN: &str = "played rows join";
+
 #[derive(Clone, Copy)]
 struct ReachedRow {
     first: u64,
@@ -116,6 +118,17 @@ pub(crate) struct SeededCuts {
     pub(crate) cuts: std::ops::RangeInclusive<u64>,
 }
 
+struct Connected {
+    current: FrameRecord,
+    position: RowPosition,
+}
+
+pub(crate) struct JoinedCut {
+    pub(crate) current: FrameRecord,
+    pub(crate) row: String,
+    pub(crate) local: u64,
+}
+
 pub(crate) struct Playback {
     pub(crate) previous: FrameRecord,
     pub(crate) controller: super::Controller,
@@ -209,8 +222,11 @@ impl<'a> Rows<'a> {
         mut step: impl FnMut(S, Turn<'_>, &mut Self) -> Result<S, Outcome>,
     ) -> Result<S, Outcome> {
         for cut in cuts {
-            let current = self.joined(cut, &previous)?;
-            let (row, local) = self.place(cut)?;
+            let JoinedCut {
+                current,
+                row,
+                local,
+            } = self.joined_cut(cut, &previous)?;
             state = step(
                 state,
                 Turn {
@@ -357,20 +373,21 @@ impl<'a> Rows<'a> {
     }
 
     pub(crate) fn place(&mut self, cut: u64) -> Result<(String, u64), Outcome> {
-        let RowPosition {
-            index: place,
-            local: own,
-        } = self.chain.place(cut)?;
+        let position = self.chain.place(cut)?;
+        Ok((self.row_name(cut, &position)?, position.local))
+    }
+
+    fn row_name(&self, cut: u64, position: &RowPosition) -> Result<String, Outcome> {
         let reached = self
             .chain
             .reached
-            .get(place)
+            .get(position.index)
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
         let row = self
             .chain
             .locked(reached)
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-        Ok((row.id.as_str().to_owned(), own))
+        Ok(row.id.as_str().to_owned())
     }
 
     pub(crate) fn joined(
@@ -378,7 +395,22 @@ impl<'a> Rows<'a> {
         cut: u64,
         previous: &FrameRecord,
     ) -> Result<FrameRecord, Outcome> {
-        self.join(cut, previous, "played rows join")
+        self.join(cut, previous, PLAYED_JOIN)
+            .map(|joined| joined.current)
+    }
+
+    pub(crate) fn joined_cut(
+        &mut self,
+        cut: u64,
+        previous: &FrameRecord,
+    ) -> Result<JoinedCut, Outcome> {
+        let Connected { current, position } = self.join(cut, previous, PLAYED_JOIN)?;
+        let row = self.row_name(cut, &position)?;
+        Ok(JoinedCut {
+            current,
+            row,
+            local: position.local,
+        })
     }
 
     pub(crate) fn successor(
@@ -387,6 +419,7 @@ impl<'a> Rows<'a> {
         previous: &FrameRecord,
     ) -> Result<FrameRecord, Outcome> {
         self.join(cut, previous, "disconnected native video frames")
+            .map(|joined| joined.current)
     }
 
     fn join(
@@ -394,20 +427,26 @@ impl<'a> Rows<'a> {
         cut: u64,
         previous: &FrameRecord,
         refused: &str,
-    ) -> Result<FrameRecord, Outcome> {
-        let current = self.record(cut)?;
+    ) -> Result<Connected, Outcome> {
+        let position = self.chain.place(cut)?;
+        let current = self.record_at(cut, &position)?;
         if current.video_frame == previous.video_frame.wrapping_add(1) {
-            Ok(current)
+            Ok(Connected { current, position })
         } else {
             Err(data_failure(Some(cut), refused))
         }
     }
 
     pub(crate) fn record(&mut self, cut: u64) -> Result<FrameRecord, Outcome> {
-        let RowPosition {
+        let position = self.chain.place(cut)?;
+        self.record_at(cut, &position)
+    }
+
+    fn record_at(&mut self, cut: u64, position: &RowPosition) -> Result<FrameRecord, Outcome> {
+        let &RowPosition {
             index: place,
             local: own,
-        } = self.chain.place(cut)?;
+        } = position;
         for pending in self.opened.len()..=place {
             let reached = self
                 .chain
