@@ -449,12 +449,12 @@ fn actor_fields(
     let progress = appearance.animation.progress;
     let selected = match carry.selection {
         selected @ (Selection::None | Selection::Item(Selectable::Ammo(Ammo::Missiles))) => {
-            ObservedSelection::Recognized(selected)
+            Ok(ObservedSelection::Recognized(selected))
         }
         Selection::Item(_) | Selection::OneShot(_) => {
-            return Err(data_failure(None, "intro room played item selection"));
+            Err(data_failure(None, "intro room played item selection"))
         }
-    };
+    }?;
     ActorView {
         centre: movement.position,
         previous: turns.previous_centre,
