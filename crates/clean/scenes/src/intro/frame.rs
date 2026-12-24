@@ -7,7 +7,6 @@ use types::{Pair, Px};
 
 use crate::fade_rhythm::Rules;
 use crate::flashback::FightCue;
-use crate::intro::baby::{baby_crosses_the_picture, baby_leaves, baby_rises};
 use crate::intro::content::IntroContent;
 use crate::intro::delivery::page_four_begins;
 use crate::intro::discovery::{
@@ -377,9 +376,7 @@ fn baby_frame(
     rules: Rules,
     report: &mut IntroReport,
 ) {
-    baby_leaves(state);
-    baby_rises(state);
-    baby_crosses_the_picture(state);
+    state.move_baby();
     if let Some(baby) = state.baby {
         let ran = walk(baby.script.cursor, &content.baby[baby.script.script]);
         state.baby = ran.after.map(|cursor| Baby {

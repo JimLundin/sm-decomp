@@ -1,37 +1,59 @@
 use core::num::Wrapping;
 
-use crate::intro::state::{IntroStage, IntroState};
-
 use crate::intro::dissolve::on_beat;
 use crate::intro::scene::SETTLED_PICTURE_HEIGHT;
+use crate::intro::state::{Baby, IntroStage, IntroState};
+use types::Pair;
 
-pub(crate) const fn baby_leaves(state: &mut IntroState) {
-    let leaving = matches!(state.stage, IntroStage::ToText | IntroStage::OutOfDelivery);
-    if leaving && state.dissolve == 0 {
-        state.baby = None;
+impl IntroState {
+    pub(super) fn move_baby(&mut self) {
+        self.hide_baby();
+        self.raise_baby();
+        self.pan_to_baby();
     }
-}
 
-pub(crate) fn baby_crosses_the_picture(state: &mut IntroState) {
-    if state.stage != IntroStage::IntoDelivery || !on_beat(state.dissolve) {
-        return;
+    const fn hide_baby(&mut self) {
+        let leaving = matches!(self.stage, IntroStage::ToText | IntroStage::OutOfDelivery);
+        if leaving && self.dissolve == 0 {
+            self.baby = None;
+        }
     }
-    let (Some(baby), Some(narrower)) = (&mut state.baby, state.pan.narrower()) else {
-        return;
-    };
-    state.pan = narrower;
-    baby.place.x += Wrapping(1);
-}
 
-pub(crate) fn baby_rises(state: &mut IntroState) {
-    let rising = state.stage == IntroStage::ToScene
-        && on_beat(state.dissolve)
-        && state.height < SETTLED_PICTURE_HEIGHT;
-    if !rising {
-        return;
+    fn raise_baby(&mut self) {
+        let rising = self.stage == IntroStage::ToScene
+            && on_beat(self.dissolve)
+            && self.height < SETTLED_PICTURE_HEIGHT;
+        if !rising {
+            return;
+        }
+        if let Some(baby) = self.baby {
+            let Pair { x, y } = baby.place;
+            self.height = self.height.wrapping_add(1);
+            self.baby = Some(Baby {
+                place: Pair {
+                    x,
+                    y: y - Wrapping(1),
+                },
+                ..baby
+            });
+        }
     }
-    if let Some(baby) = &mut state.baby {
-        state.height = state.height.wrapping_add(1);
-        baby.place.y -= Wrapping(1);
+
+    fn pan_to_baby(&mut self) {
+        if self.stage != IntroStage::IntoDelivery || !on_beat(self.dissolve) {
+            return;
+        }
+        let (Some(baby), Some(narrower)) = (self.baby, self.pan.narrower()) else {
+            return;
+        };
+        let Pair { x, y } = baby.place;
+        self.pan = narrower;
+        self.baby = Some(Baby {
+            place: Pair {
+                x: x + Wrapping(1),
+                y,
+            },
+            ..baby
+        });
     }
 }
