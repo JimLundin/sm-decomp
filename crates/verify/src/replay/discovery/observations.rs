@@ -177,8 +177,10 @@ fn hatchling(r: &FrameRecord, slime: Slime) -> Option<Baby> {
         _ => return None,
     };
     Some(Baby {
-        place: position(r, 13),
-        motion,
+        hatchling: Hatchling {
+            place: position(r, 13),
+            motion,
+        },
         pulse,
     })
 }
@@ -313,15 +315,20 @@ pub(super) struct Snapshot {
 }
 
 struct Baby {
+    hatchling: Hatchling,
+    pulse: Option<u16>,
+}
+
+#[derive(serde::Serialize)]
+struct Hatchling {
     place: RoomPoint,
     motion: BabyMotion,
-    pulse: Option<u16>,
 }
 
 impl Snapshot {
     pub(super) fn fields(self) -> Result<Vec<Observation>, Outcome> {
         let pulse = self.baby.as_ref().and_then(|baby| baby.pulse);
-        let baby = self.baby.map(|baby| (baby.place, baby.motion));
+        let baby = self.baby.map(|baby| baby.hatchling);
         Ok(Vec::from([
             Observation::encoded("discovery.egg", &self.egg)?,
             Observation::encoded("discovery.baby", &baby)?,
@@ -347,8 +354,10 @@ pub(crate) fn state(owner: &DiscoveryState, scene: Option<&DiscoveryScene>) -> O
                 Pulse::Showing(cursor) => Some(clip::age(cursor, &scene?.baby)?),
             };
             Some(Baby {
-                place: hatchling.place,
-                motion: hatchling.motion,
+                hatchling: Hatchling {
+                    place: hatchling.place,
+                    motion: hatchling.motion,
+                },
                 pulse,
             })
         }
@@ -425,14 +434,14 @@ pub(crate) fn effects(
     ])
 }
 
+#[derive(serde::Serialize)]
 struct OamPicture {
     order: DiscoveryOrder,
     entries: Vec<u8>,
 }
 
 fn picture(oam: Option<&OamPicture>) -> Result<Observation, Outcome> {
-    let wire = oam.map(|picture| (&picture.order, &picture.entries));
-    Observation::encoded("discovery.oam", &wire)
+    Observation::encoded("discovery.oam", &oam)
 }
 
 fn native_oam(r: &FrameRecord) -> Option<OamPicture> {
