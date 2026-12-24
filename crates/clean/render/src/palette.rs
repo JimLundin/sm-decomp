@@ -176,19 +176,19 @@ impl OwnerSets {
     }
 
     fn shown(&self, owner: ColourOwner) -> Result<ShownColours, NoOwnerSet> {
-        let set = match owner {
-            ColourOwner::Tiles => return Ok(ShownColours::BACKGROUND_SETS_WHOLE),
-            ColourOwner::Beam => ActorSet::Sprite(self.beam),
-            ColourOwner::Suit => ActorSet::Sprite(self.suit),
-            ColourOwner::Flashing => ActorSet::Sprite(self.flashing),
-            ColourOwner::Common => ActorSet::Sprite(self.common),
+        match owner {
+            ColourOwner::Tiles => Ok(ShownColours::BACKGROUND_SETS_WHOLE),
+            ColourOwner::Beam => Ok(ShownColours::of_set(ActorSet::Sprite(self.beam))),
+            ColourOwner::Suit => Ok(ShownColours::of_set(ActorSet::Sprite(self.suit))),
+            ColourOwner::Flashing => Ok(ShownColours::of_set(ActorSet::Sprite(self.flashing))),
+            ColourOwner::Common => Ok(ShownColours::of_set(ActorSet::Sprite(self.common))),
             ColourOwner::Actor(ActorOwner(number)) => self
                 .actors_by_number
                 .get(usize::from(number))
                 .ok_or(NoOwnerSet(owner))
-                .copied()?,
-        };
-        Ok(ShownColours::of_set(set))
+                .copied()
+                .map(ShownColours::of_set),
+        }
     }
 }
 
