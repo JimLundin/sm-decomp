@@ -208,15 +208,17 @@ fn deserialize_clip<'de, D: Deserializer<'de>>(deserializer: D) -> Result<beam::
         .ok_or_else(|| serde::de::Error::custom("projectile clip identifier"))
 }
 
+const CINEMATIC_EXHAUST_NAME: &str = "cinematic-missile-exhaust";
+
 fn appearance_name(appearance: beam::TrailAppearanceId) -> String {
     match appearance {
         beam::TrailAppearanceId::PowerBeam(beam::PowerTrailId(index)) => index.to_string(),
-        beam::TrailAppearanceId::CinematicMissileExhaust => "cinematic-missile-exhaust".to_owned(),
+        beam::TrailAppearanceId::CinematicMissileExhaust => CINEMATIC_EXHAUST_NAME.to_owned(),
     }
 }
 
 fn appearance_id<E: serde::de::Error>(name: &str) -> Result<beam::TrailAppearanceId, E> {
-    if name == "cinematic-missile-exhaust" {
+    if name == CINEMATIC_EXHAUST_NAME {
         Ok(beam::TrailAppearanceId::CinematicMissileExhaust)
     } else {
         name.parse::<u16>()
