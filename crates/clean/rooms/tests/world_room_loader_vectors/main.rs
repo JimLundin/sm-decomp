@@ -1467,21 +1467,21 @@ struct Outcome {
 }
 
 fn work_starts(starts: Option<u16>) -> PopulationWorkStarts {
-    let Some(positions) = starts else {
-        return Phase::POPULATION_WORK_STARTS;
-    };
-    PopulationWorkStarts::new(positions).expect("1 to 65,535 work starts")
+    match starts {
+        Some(positions) => PopulationWorkStarts::new(positions).expect("1 to 65,535 work starts"),
+        None => Phase::POPULATION_WORK_STARTS,
+    }
 }
 
 fn start_request(before: &Before) -> RoomLoadRequest {
-    if let Some(start) = before.start {
-        return RoomLoadRequest::Named(start);
-    }
-    RoomLoadRequest::Into {
-        room: room_id(before.room.as_deref().unwrap()),
-        entrance: match before.entrance.clone().unwrap() {
-            EntranceRecord::Doorway(name) => Entrance::Doorway(doorway(&name)),
-            EntranceRecord::Place { place } => Entrance::Place(StartPlace(place)),
+    match before.start {
+        Some(start) => RoomLoadRequest::Named(start),
+        None => RoomLoadRequest::Into {
+            room: room_id(before.room.as_deref().unwrap()),
+            entrance: match before.entrance.clone().unwrap() {
+                EntranceRecord::Doorway(name) => Entrance::Doorway(doorway(&name)),
+                EntranceRecord::Place { place } => Entrance::Place(StartPlace(place)),
+            },
         },
     }
 }
