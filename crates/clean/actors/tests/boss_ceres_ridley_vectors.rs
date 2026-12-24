@@ -3978,6 +3978,11 @@ fn drawn_random(id: &str, starting: u16, given: u16, after_draw: Option<u16>) ->
     after
 }
 
+struct StationAdvance {
+    actors: StationActors,
+    frame: ActorsFrame,
+}
+
 impl StationVector {
     fn start(&self) -> FrameStart {
         FrameStart {
@@ -4000,7 +4005,7 @@ impl StationVector {
         station_actors(self.actors.iter().map(|row| row.occupant(&self.id)))
     }
 
-    fn run(&self, actors: &mut StationActors, start: &FrameStart) -> Option<ActorsFrame> {
+    fn run(&self, actors: &StationActors, start: &FrameStart) -> Option<StationAdvance> {
         if self.runs == Some(StationWork::Held) {
             return None;
         }
@@ -4020,15 +4025,23 @@ impl StationVector {
             },
         );
         let (candidate, observed_frame) = frame.expect("each fixture provides the non-door result");
-        *actors = candidate;
-        Some(observed_frame)
+        Some(StationAdvance {
+            actors: candidate,
+            frame: observed_frame,
+        })
     }
 
     fn check(&self) -> Vec<String> {
         let start = self.start();
         let mut actors = self.actors();
         let asked = actors.blocking(&Rules::default(), &door_fixture::reference());
-        let frame = self.run(&mut actors, &start);
+        let frame = match self.run(&actors, &start) {
+            Some(advance) => {
+                actors = advance.actors;
+                Some(advance.frame)
+            }
+            None => None,
+        };
         let turns = frame
             .as_ref()
             .map(|observed| observed.turns.as_slice())
