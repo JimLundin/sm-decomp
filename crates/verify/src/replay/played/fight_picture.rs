@@ -1,6 +1,6 @@
 use core::ops::Range;
 
-use game::state::video::{Oam, Video};
+use game::state::video::{Oam, ObjectSelect, Video};
 use oracle_record::FrameRecord;
 
 use crate::replay::index::PlayedWindow;
@@ -29,18 +29,12 @@ fn picture(field: &str, raw: &[u8], objects: u8) -> Result<Observation, Outcome>
 }
 
 fn produced(video: &Video, cursor: Option<usize>) -> Result<[Observation; 3], Outcome> {
+    let ObjectSelect(prepared_objects) = video.batch.registers.objects;
+    let ObjectSelect(published_objects) = video.committed.objects;
     Ok([
         Observation::encoded(DOOR_CURSOR, &cursor)?,
-        picture(
-            PREPARED,
-            &oam_bytes(&video.batch.oam),
-            video.batch.registers.objects.0,
-        )?,
-        picture(
-            PUBLISHED,
-            &oam_bytes(&video.memory.oam),
-            video.committed.objects.0,
-        )?,
+        picture(PREPARED, &oam_bytes(&video.batch.oam), prepared_objects)?,
+        picture(PUBLISHED, &oam_bytes(&video.memory.oam), published_objects)?,
     ])
 }
 
@@ -79,6 +73,20 @@ pub(crate) fn observations(
     })
 }
 
+struct HeldPicture {
+    scope: super::PictureScope,
+    observations: [Observation; 3],
+}
+
+impl HeldPicture {
+    fn read(video: &Video, cursor: u8) -> Result<Self, Outcome> {
+        Ok(Self {
+            scope: super::PictureScope::Fight(cursor),
+            observations: produced(video, None)?,
+        })
+    }
+}
+
 fn restored<'a>(run: &super::Run<'a>, cut: u64) -> Result<super::Run<'a>, Outcome> {
     run.restore_room(cut)
 }
@@ -95,14 +103,19 @@ pub(crate) fn run(
     room.replay(case, |run, turn, _| {
         let cut = turn.cut;
         let append = appends.iter().find(|append| append.cut == cut);
-        let scope = append.map(|point| super::PictureScope::Fight(point.cursor));
+        let video = &run.view()?.video.video;
+        let held = append
+            .map(|point| HeldPicture::read(video, point.cursor))
+            .transpose()?;
+        let scope = match &held {
+            Some(picture) => picture.scope,
+            None => super::PictureScope::Room,
+        };
         let frame = |current: &mut super::Run<'_>| {
-            current.picture_scope = scope.unwrap_or(super::PictureScope::Room);
+            current.picture_scope = scope;
             turn.fields(current)
         };
-        let video = &run.view()?.video.video;
-        let held = append.map(|_| produced(video, None)).transpose()?;
-        let checkpoint = if append.is_some() {
+        let checkpoint = if held.is_some() {
             Some(restored(run, cut)?)
         } else {
             None
@@ -129,7 +142,7 @@ pub(crate) fn run(
             continuation = Some(restored(run, cut)?);
         }
         if let Some(value) = held {
-            record_picture(result, cut, fields, &value)?;
+            record_picture(result, cut, fields, &value.observations)?;
         }
         Ok(())
     })?;
