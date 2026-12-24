@@ -151,31 +151,90 @@ pub struct Scrollers {
     pub down: u8,
 }
 
-pub const EVENTS: [(u8, Event); 18] = [
-    (0x00, Event::PlanetAwake),
-    (0x02, Event::MotherBrainTankBroken),
-    (0x06, Event::PhantoonStatueGrey),
-    (0x07, Event::RidleyStatueGrey),
-    (0x08, Event::DraygonStatueGrey),
-    (0x09, Event::KraidStatueGrey),
-    (0x0a, Event::TourianOpen),
-    (0x0b, Event::GlassTunnelBroken),
-    (0x0c, Event::AcidReceded),
-    (0x0d, Event::ShaktoolPath),
-    (0x0e, Event::TimeBombSet),
-    (0x0f, Event::AnimalsFreed),
-    (0x10, Event::MetroidRoom1Empty),
-    (0x11, Event::MetroidRoom2Empty),
-    (0x12, Event::MetroidRoom3Empty),
-    (0x13, Event::MetroidRoom4Empty),
-    (0x14, Event::TourianRoomsUnset),
-    (0x15, Event::LavaQuakeOutrun),
+pub struct EventFlag {
+    pub bit: u8,
+    pub event: Event,
+}
+
+pub const EVENTS: [EventFlag; 18] = [
+    EventFlag {
+        bit: 0x00,
+        event: Event::PlanetAwake,
+    },
+    EventFlag {
+        bit: 0x02,
+        event: Event::MotherBrainTankBroken,
+    },
+    EventFlag {
+        bit: 0x06,
+        event: Event::PhantoonStatueGrey,
+    },
+    EventFlag {
+        bit: 0x07,
+        event: Event::RidleyStatueGrey,
+    },
+    EventFlag {
+        bit: 0x08,
+        event: Event::DraygonStatueGrey,
+    },
+    EventFlag {
+        bit: 0x09,
+        event: Event::KraidStatueGrey,
+    },
+    EventFlag {
+        bit: 0x0a,
+        event: Event::TourianOpen,
+    },
+    EventFlag {
+        bit: 0x0b,
+        event: Event::GlassTunnelBroken,
+    },
+    EventFlag {
+        bit: 0x0c,
+        event: Event::AcidReceded,
+    },
+    EventFlag {
+        bit: 0x0d,
+        event: Event::ShaktoolPath,
+    },
+    EventFlag {
+        bit: 0x0e,
+        event: Event::TimeBombSet,
+    },
+    EventFlag {
+        bit: 0x0f,
+        event: Event::AnimalsFreed,
+    },
+    EventFlag {
+        bit: 0x10,
+        event: Event::MetroidRoom1Empty,
+    },
+    EventFlag {
+        bit: 0x11,
+        event: Event::MetroidRoom2Empty,
+    },
+    EventFlag {
+        bit: 0x12,
+        event: Event::MetroidRoom3Empty,
+    },
+    EventFlag {
+        bit: 0x13,
+        event: Event::MetroidRoom4Empty,
+    },
+    EventFlag {
+        bit: 0x14,
+        event: Event::TourianRoomsUnset,
+    },
+    EventFlag {
+        bit: 0x15,
+        event: Event::LavaQuakeOutrun,
+    },
 ];
 
 #[must_use]
 pub fn event(number: u8) -> Option<Event> {
     EVENTS
         .iter()
-        .find(|&&(known, _)| known == number)
-        .map(|&(_, event)| event)
+        .find(|flag| flag.bit == number)
+        .map(|flag| flag.event)
 }

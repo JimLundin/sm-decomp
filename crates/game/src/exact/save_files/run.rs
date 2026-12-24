@@ -11,6 +11,7 @@ use types::{
     PlayTime, Set, StationId,
 };
 
+use data::room::{EVENTS, EventFlag};
 use data::save_files::PACKED_BYTES;
 
 use super::Format;
@@ -540,10 +541,10 @@ const PROGRESS_FLAGS: ProgressFlagSpans = ProgressFlagSpans {
 };
 
 fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
-    let events = data::room::EVENTS
+    let events = EVENTS
         .into_iter()
-        .filter(|&(number, _)| read(raw, usize::from(number / 8)) & (1 << (number % 8)) != 0)
-        .map(|(_, event)| event)
+        .filter(|&EventFlag { bit, .. }| read(raw, usize::from(bit / 8)) & (1 << (bit % 8)) != 0)
+        .map(|flag| flag.event)
         .collect();
     let mut bosses = EnumMap::default();
     let mut maps_collected = Set::default();
@@ -584,8 +585,8 @@ fn encode_progress(progress: &Progress, raw: &mut [u8]) {
     for (out, &value) in raw.iter_mut().zip(progress.pass_through.words()) {
         *out = low_byte(value);
     }
-    for (number, event) in data::room::EVENTS {
-        write_progress_event(progress, raw, number, event);
+    for EventFlag { bit, event } in EVENTS {
+        write_progress_event(progress, raw, bit, event);
     }
     let stations = area_flag_bytes(&progress.stations);
     let elevators = area_flag_bytes(&progress.elevators);
