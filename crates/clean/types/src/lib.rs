@@ -124,12 +124,17 @@ impl<T: Copy> Pair<T> {
 
     #[must_use]
     pub const fn from_along(h: Heading, along: T, across: T) -> Self {
-        let (x, y) = if h.vertical() {
-            (across, along)
+        if h.vertical() {
+            Self {
+                x: across,
+                y: along,
+            }
         } else {
-            (along, across)
-        };
-        Self { x, y }
+            Self {
+                x: along,
+                y: across,
+            }
+        }
     }
 }
 
