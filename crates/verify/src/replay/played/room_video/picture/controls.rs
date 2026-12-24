@@ -27,7 +27,7 @@ fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
         ReplayStop::expected_end(cut)
     );
     let sample = rows.record(cut)?;
-    let mut video = (*run.view()?.video.video).clone();
+    let mut video = run.view()?.video.video.as_ref().clone();
     let native = crate::ppu::registers(&sample.ppu);
     let hud = TiledLayer::from_screen(&native, 2)?;
     let range = hud.map();
@@ -76,7 +76,7 @@ fn shaft_affine_picture_reads_only_the_sampled_texels() -> Result<(), Outcome> {
         ReplayStop::expected_end(cut)
     );
     let mut sample = rows.record(cut)?;
-    let mut video = (*run.view()?.video.video).clone();
+    let mut video = run.view()?.video.video.as_ref().clone();
     let view = crate::ppu::registers(&sample.ppu);
     let [x, y] = picture_origin(&view).unwrap();
     let exposed = texel_address(&sample.vram, [x, y + SHAFT_HUD_LINES + 1]).unwrap();
