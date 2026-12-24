@@ -315,10 +315,8 @@ fn aliases_match(aliases: &CueAliases, observed: &[Alias]) -> bool {
             .collect::<BTreeSet<&str>>()
             .len()
             == aliases.len()
-        && observed.iter().all(|expected| {
-            matches!(aliases.get(cue_name(expected.cue)),
-                Some(actual) if group(expected.group).ok() == Some(actual.group) && expected.byte == actual.byte)
-        })
+        && observed.iter().all(|expected| matches!(aliases.get(cue_name(expected.cue)),
+                Some(actual) if group(expected.group).ok() == Some(actual.group) && expected.byte == actual.byte))
 }
 
 fn read(path: &Path, hash: &str) -> Result<Fixture, ProviderFault> {
