@@ -200,7 +200,8 @@ impl Run {
         t: &MovementTurn<impl World>,
     ) -> Stride {
         let super::rows::BuildSpeed { gait, drift } = running;
-        let (r, pad) = (t.rules, t.frame.pad);
+        let rules = t.rules;
+        let pad = t.frame.pad;
         let ahead = Side::of(facing);
         if self.carry == Carry::CarriesOn
             && (drift == Drift::Ground || self.way != ahead && drift != Drift::WallJump)
@@ -215,7 +216,7 @@ impl Run {
         if let_go && drift == Drift::BallAir {
             return Stride::DashThenHalt;
         }
-        let topped = self.gain(r.limits(gait), r);
+        let topped = self.gain(rules.limits(gait), rules);
         self.way = ahead;
         match drift {
             Drift::Spin => return self.spin_drift(topped, facing, pad),
