@@ -1,4 +1,12 @@
-use super::*;
+use super::{
+    ActorFamily, BEACON, BODY_SETS, CERES_DOOR, CERES_DOOR_PLACE, CERES_RIDLEY, CERES_RIDLEY_PLACE,
+    CERES_STEAM_PLACE, Colour, DoorEnemyTiles, END_OF_SET, END_OF_STEPS, EYE_SETS, EYE_STEPS,
+    EnemyGraphics, EnemySheets, EnemyTilePatch, EnemyTileSource, LOAD, Lorom, PLACES, Pair,
+    PopulationEntry, ROW_COLOURS, Reader, Refused, RomAddress, SIDEHOPPER, SPECIES_BANK, Side,
+    SpriteRow, TAIL_WORTH_LOAD, TAIL_WORTH_STORE, TileRef, VentMount, Why, Wrapping, beacon,
+    ceres_door_kind, ceres_ridley_colours, ceres_tail_worth, door_enemy_tiles, drawing_depths,
+    graphics_set, import, room_population, starting_enemy_tiles, world,
+};
 use crate::rom::{Rom, write_test_bytes};
 use data::assets::actors::SPECIES;
 
@@ -63,10 +71,9 @@ fn a_graphics_set_with_an_unknown_species_or_a_row_past_the_eight_is_refused() {
 
 #[test]
 fn a_palette_row_is_sixteen_little_endian_words() {
-    let mut bytes = [0; ROW_BYTES];
-    bytes[2] = 0x1f;
-    bytes[ROW_BYTES - 1] = 0x7c;
-    let read = Reader::new(Lorom::new(&bytes), "test palette");
+    let words: [u16; ROW_COLOURS] = [0, 0x001f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x7c00];
+    let bytes = words.map(u16::to_le_bytes);
+    let read = Reader::new(Lorom::new(bytes.as_flattened()), "test palette");
     let palette = read.palette(RomAddress::new(0x80, 0x8000)).unwrap();
     assert_eq!(palette.0[1], Colour::new(0x001f).unwrap());
     assert_eq!(palette.0[ROW_COLOURS - 1], Colour::new(0x7c00).unwrap());
@@ -144,7 +151,7 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
         let offset = Lorom::new(&image).file_offset(at).unwrap();
         write_test_bytes(&mut image, offset, &bytes);
     }
-    let set = |set: u16, colours: u16| -> Vec<_> {
+    let set = |set: u16, colours: u16| -> Vec<Colour> {
         (0..colours)
             .map(|colour| Colour::new(set * 0x100 + colour).unwrap())
             .collect()
@@ -225,8 +232,8 @@ fn population(entries: &[[u16; 8]]) -> Vec<u8> {
     image(RomAddress::new(0xa1, 0x8000), &bytes)
 }
 
-fn entry(species: u16, x: u16, parameters: [u16; 2]) -> [u16; 8] {
-    [species, x, 0x48, 0, 0, 0, parameters[0], parameters[1]]
+const fn entry(species: u16, x: u16, [first, second]: [u16; 2]) -> [u16; 8] {
+    [species, x, 0x48, 0, 0, 0, first, second]
 }
 
 #[test]
@@ -314,6 +321,64 @@ fn malformed_entries_are_reported_in_population_order() {
     );
 }
 
+struct SpeciesSheet {
+    header_at: RomAddress,
+    transfer_word: u16,
+    graphics: RomAddress,
+}
+
+impl SpeciesSheet {
+    fn words(&self) -> [u16; 32] {
+        [
+            self.transfer_word,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            self.graphics.offset,
+            u16::from(self.graphics.bank),
+            0,
+            0,
+            0,
+        ]
+    }
+}
+
+const ENEMY_SHEETS: [SpeciesSheet; 2] = [
+    SpeciesSheet {
+        header_at: RomAddress::new(SPECIES_BANK, CERES_RIDLEY_PLACE),
+        transfer_word: 0x20,
+        graphics: RomAddress::new(0x90, 0x9000),
+    },
+    SpeciesSheet {
+        header_at: RomAddress::new(SPECIES_BANK, CERES_DOOR_PLACE),
+        transfer_word: 0x8020,
+        graphics: RomAddress::new(0x90, 0x9100),
+    },
+];
+
 fn enemy_tile_fixture() -> Vec<u8> {
     let at = RomAddress::new(SETS, 0x9000);
     let mut image = vec![0; Rom::SIZE];
@@ -322,15 +387,8 @@ fn enemy_tile_fixture() -> Vec<u8> {
         at,
         &[CERES_RIDLEY_PLACE, 1, CERES_DOOR_PLACE, 0x2002, END_OF_SET],
     );
-    for (pointer, size, source) in [
-        (CERES_RIDLEY_PLACE, 0x20, 0x9000),
-        (CERES_DOOR_PLACE, 0x8020, 0x9100),
-    ] {
-        let mut header = [0; 32];
-        header[0] = size;
-        header[27] = source;
-        header[28] = 0x90;
-        crate::rom::write_test_words(&mut image, RomAddress::new(SPECIES_BANK, pointer), &header);
+    for sheet in &ENEMY_SHEETS {
+        crate::rom::write_test_words(&mut image, sheet.header_at, &sheet.words());
     }
     crate::rom::write_test_words(&mut image, RomAddress::new(0x90, 0x9000), &[0x4888]);
     crate::rom::write_test_words(&mut image, RomAddress::new(0x90, 0x9010), &[0x1424]);
