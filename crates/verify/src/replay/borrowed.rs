@@ -97,11 +97,11 @@ enum Packet {
     FixtureInputs,
 }
 
-impl Packet {
-    fn selected<'a>(&self, case: &'a Case) -> Option<&'a str> {
-        match self {
-            Self::SenderInputs => Some(case.sender_packet().ok()?.input_path()),
-            Self::FixtureInputs => Some(&case.fixture_pair().ok()?.inputs.path),
+impl Case {
+    fn input_path(&self, packet: &Packet) -> Option<&str> {
+        match packet {
+            Packet::SenderInputs => Some(self.sender_packet().ok()?.input_path()),
+            Packet::FixtureInputs => Some(&self.fixture_pair().ok()?.inputs.path),
         }
     }
 }
@@ -187,7 +187,7 @@ impl Operation {
                 prefix,
                 suffix,
             } => {
-                let path = packet.selected(case)?;
+                let path = case.input_path(packet)?;
                 Cow::Owned(format!("{prefix}{path}{suffix}"))
             }
         };
