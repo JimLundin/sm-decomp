@@ -294,20 +294,21 @@ impl RoomRow {
             places: Places::default(),
             screens: Screens::at_room_start(*size, preset, preceding),
         };
-        let scroll = self.scroll.as_ref().map(|row| {
-            let cell = xy(row.cell);
-            let change = ScreenChange {
+        let scroll = self.scroll.as_ref().map(|row| InstalledScroll {
+            cell: xy(row.cell),
+            change: ScreenChange {
                 screen: xy(row.screen),
                 becomes: row.becomes,
-            };
+            },
+        });
+        if let Some(InstalledScroll { cell, change }) = scroll {
             blocks
                 .start_placements(&[Placement::Scroll {
                     cell,
                     changes: ::std::vec::Vec::from([change]),
                 }])
                 .unwrap();
-            InstalledScroll { cell, change }
-        });
+        }
         blocks.admit_scroll(&no_reactions()).unwrap();
         RoomInstallation {
             installed: Installed { room, scroll },
