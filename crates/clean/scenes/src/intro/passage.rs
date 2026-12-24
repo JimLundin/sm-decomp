@@ -36,23 +36,37 @@ pub(crate) enum ReturnPage {
     Four,
 }
 
+struct TextReturn {
+    crossing: Crossing,
+    page: PageScript,
+}
+
 pub(crate) fn text_returns(
     state: &mut IntroState,
     page: ReturnPage,
     content: &IntroContent,
     report: &mut IntroReport,
 ) {
-    let (crossing, next_page) = match page {
-        ReturnPage::Two => (Crossing::OutOfFight, PageScript::Two),
-        ReturnPage::Three => (Crossing::OutOfDiscovery, PageScript::Three),
-        ReturnPage::Four => (Crossing::OutOfDelivery, PageScript::Four),
+    let next = match page {
+        ReturnPage::Two => TextReturn {
+            crossing: Crossing::OutOfFight,
+            page: PageScript::Two,
+        },
+        ReturnPage::Three => TextReturn {
+            crossing: Crossing::OutOfDiscovery,
+            page: PageScript::Three,
+        },
+        ReturnPage::Four => TextReturn {
+            crossing: Crossing::OutOfDelivery,
+            page: PageScript::Four,
+        },
     };
-    state.stage = crossing.stage();
-    state.begin_page(next_page, content);
+    state.stage = next.crossing.stage();
+    state.begin_page(next.page, content);
     report.events.extend([
         IntroEvent::Layout(PictureLayout::SplitBlend),
         IntroEvent::TextUpdates(TextTiles::Resumed),
     ]);
-    let black = &content.sets[crossing.sets()].brightens;
+    let black = &content.sets[next.crossing.sets()].brightens;
     state.dissolve_begins(content, black, report);
 }
