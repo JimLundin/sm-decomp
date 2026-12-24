@@ -294,12 +294,13 @@ impl Baby {
             return None;
         };
         if cursor.counter.is_some() || cursor.hold > *hold {
-            return None;
+            None
+        } else {
+            Some(HeldBabyShow {
+                show: *shows,
+                authored: *hold,
+            })
         }
-        Some(HeldBabyShow {
-            show: *shows,
-            authored: *hold,
-        })
     }
 
     pub(super) fn run<'a>(
