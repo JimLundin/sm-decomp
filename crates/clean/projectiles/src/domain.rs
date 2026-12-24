@@ -376,6 +376,13 @@ pub enum ShotState {
     },
 }
 impl ShotState {
+    const fn free_from_fraction(_: ShotSlot, retained_fraction: Pair<PixelFraction>) -> Self {
+        Self::Free {
+            trail: WrappingTimer(0),
+            retained_fraction,
+        }
+    }
+
     #[must_use]
     pub const fn body(&self) -> Option<&ShotBody> {
         match self {
@@ -445,10 +452,7 @@ impl State {
         Self {
             cooldown: ShotCooldown(0),
             count: ShotCount(0),
-            slots: EnumMap::from_fn(|slot| ShotState::Free {
-                trail: WrappingTimer(0),
-                retained_fraction: fractions[slot],
-            }),
+            slots: fractions.map(ShotState::free_from_fraction),
             exhaust: std::array::from_fn(|_| ExhaustSlot::Free),
         }
     }
