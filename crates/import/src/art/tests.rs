@@ -18,10 +18,21 @@ fn a_model_palette_refuses_a_colour_word_wider_than_15_bits() {
 
 #[test]
 fn sheets_read_two_plane_tiles_and_mode_7_pixels_in_picture_order() {
-    let mut planar = [0; 16];
-    planar[0] = 0x80;
-    planar[1] = 0x40;
-    let read = Reader::new(Lorom::new(&planar), "test planar tile");
+    const PLANE_ZERO: u8 = 0x80;
+    const PLANE_ONE: u8 = 0x40;
+    const EMPTY_ROW: [u8; 2] = [0; 2];
+    let low_rows = [
+        [PLANE_ZERO, PLANE_ONE],
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+    ];
+    let planar = low_rows.as_flattened();
+    let read = Reader::new(Lorom::new(planar), "test planar tile");
     let picture = read.sheet(START, Depth::Two, 1).unwrap();
     assert_eq!(picture.0[0].0[0], [1, 2, 0, 0, 0, 0, 0, 0]);
     assert_eq!(
