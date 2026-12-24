@@ -495,13 +495,21 @@ pub(crate) fn contact_fifo(
 }
 
 fn constructed(control: &SenderOfferControl) -> Result<Window, Outcome> {
-    let mut current = OfferCurrent::ENABLED;
-    match control.permission {
-        OfferPermission::Enabled => {}
-        OfferPermission::Disabled => current.sounds = Sounds::Disabled,
-        OfferPermission::Demo => current.demo = DemoPlayback::Active,
-        OfferPermission::Explosion => current.power_bomb = ExplosionSuppression::Active,
-    }
+    let current = match control.permission {
+        OfferPermission::Enabled => OfferCurrent::ENABLED,
+        OfferPermission::Disabled => OfferCurrent {
+            sounds: Sounds::Disabled,
+            ..OfferCurrent::ENABLED
+        },
+        OfferPermission::Demo => OfferCurrent {
+            demo: DemoPlayback::Active,
+            ..OfferCurrent::ENABLED
+        },
+        OfferPermission::Explosion => OfferCurrent {
+            power_bomb: ExplosionSuppression::Active,
+            ..OfferCurrent::ENABLED
+        },
+    };
     Ok(Window {
         seed: SenderState {
             queue: control.seed.clone(),
