@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::path::PathBuf;
 
 use import::{cache, rom::Rom};
@@ -11,6 +12,5 @@ fn main() -> Result<(), String> {
     let image = std::fs::read(PathBuf::from(rom)).map_err(|error| error.to_string())?;
     let imported = Rom::new(image).map_err(|error| format!("unsupported cartridge {error:?}"))?;
     cache::install(&imported, &file).map_err(|error| format!("content import {error:?}"))?;
-    std::io::Write::write_fmt(&mut std::io::stdout(), format_args!("{}\n", file.display()))
-        .map_err(|error| error.to_string())
+    writeln!(std::io::stdout(), "{}", file.display()).map_err(|error| error.to_string())
 }
