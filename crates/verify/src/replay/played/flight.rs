@@ -746,9 +746,10 @@ impl Run {
         expected.push(Observation::encoded("flight.sound-effects", &effects)?);
         let no_effects: &[super::screens::QueuedSound] = &[];
         actual.push(Observation::encoded("flight.sound-effects", no_effects)?);
-        expected.push(music_observation(
-            crate::replay::music_request::queued_since(&previous.wram, &current.wram)?,
-        ));
+        expected.push(music_observation(music_request::QueueEntry::appended(
+            &previous.wram,
+            &current.wram,
+        )?));
         actual.push(music_observation(music));
         Ok(ObservationLanes { expected, actual })
     }
@@ -767,20 +768,21 @@ const fn work_counts(report: Option<&FlightReport>) -> ModelWork {
     }
 }
 
-fn played_music(requests: &[sound::MusicRequest]) -> Result<Vec<[u16; 2]>, Outcome> {
+fn played_music(
+    requests: &[sound::MusicRequest],
+) -> Result<Vec<music_request::QueueEntry>, Outcome> {
     requests
         .iter()
-        .map(crate::replay::music_request::words)
+        .map(music_request::QueueEntry::requested)
         .collect()
 }
 
-fn music_observation(requests: Vec<[u16; 2]>) -> Observation {
+fn music_observation(requests: Vec<music_request::QueueEntry>) -> Observation {
     Observation {
         field: "flight.music".to_owned(),
         bytes: requests
             .into_iter()
-            .flatten()
-            .flat_map(u16::to_le_bytes)
+            .flat_map(music_request::QueueEntry::into_le_bytes)
             .collect(),
     }
 }

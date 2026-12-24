@@ -181,7 +181,7 @@ impl Request {
             SceneEvent::InstallArt(_) => Self::InstallArt,
             SceneEvent::ReplaceSpacePalette(_) => Self::ReplaceSpacePalette,
             SceneEvent::Music(request) => {
-                Self::music(super::super::music_request::words(request)?)?
+                Self::music(super::super::music_request::QueueEntry::requested(request)?)?
             }
             SceneEvent::StartStationFlash { center, .. } => Self::Flash {
                 x: u16::try_from(center.x.0 >> 16)

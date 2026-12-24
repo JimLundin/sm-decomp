@@ -178,7 +178,7 @@ impl RoomOutput {
         match self.kind {
             RoomOutputKind::PassageMusic => {
                 let requests =
-                    music_request::queued_since(&turn.previous.wram, &turn.current.wram)?;
+                    music_request::QueueEntry::appended(&turn.previous.wram, &turn.current.wram)?;
                 Observation::encoded(self.field, &requests)
             }
             RoomOutputKind::ShaftBg2Prepared => prepared_scroll(self.field, turn.current),
@@ -198,7 +198,7 @@ impl RoomOutput {
                     .doors
                     .music
                     .iter()
-                    .map(music_request::room_words)
+                    .map(music_request::QueueEntry::for_room)
                     .collect::<Result<Vec<_>, _>>()?,
             ),
             RoomOutputKind::ShaftBg2Prepared => {
@@ -215,7 +215,7 @@ impl RoomOutput {
     fn quiet(&self, record: &oracle_record::FrameRecord) -> Result<Observation, Outcome> {
         match self.kind {
             RoomOutputKind::PassageMusic => {
-                Observation::encoded(self.field, &Vec::<[u16; 2]>::new())
+                Observation::encoded(self.field, &Vec::<music_request::QueueEntry>::new())
             }
             RoomOutputKind::ShaftBg2Prepared => prepared_scroll(self.field, record),
             RoomOutputKind::ShaftBg2Scroll => latched_scroll(self.field, record),

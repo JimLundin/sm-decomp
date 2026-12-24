@@ -360,8 +360,8 @@ fn outputs(
         events.extend([Request::InstallArt, Request::ReplaceSpacePalette]);
         events.extend(super::colour_requests(prior, now)?);
     }
-    for command in super::super::music_request::queued_since(&prior.wram, &now.wram)? {
-        events.push(Request::music(command)?);
+    for entry in super::super::music_request::QueueEntry::appended(&prior.wram, &now.wram)? {
+        events.push(Request::music(entry)?);
     }
     if flash {
         events.extend([

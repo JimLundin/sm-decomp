@@ -9,7 +9,7 @@ use super::{
     word,
 };
 use crate::replay::compare::{Observation, ObservationLanes};
-use crate::replay::music_request;
+use crate::replay::music_request::{self, QueueCommand};
 use crate::replay::readers::ExpectedCut;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source::{self, WramByte, WramWord};
@@ -775,8 +775,7 @@ fn actual(
         music: observed
             .music
             .iter()
-            .map(crate::replay::music_request::words)
-            .map(|offer| offer.map(|pair| pair[0]))
+            .map(QueueCommand::requested)
             .collect::<Result<_, _>>()?,
         equipment: if observed
             .events
@@ -1324,13 +1323,11 @@ fn clicks(began: &FrameRecord, current: &FrameRecord) -> Result<u8, Outcome> {
     Ok(next(current)?.wrapping_sub(next(began)?) & QUEUE_ENTRIES)
 }
 
-fn music_requests(began: &FrameRecord, current: &FrameRecord) -> Result<Vec<u16>, Outcome> {
-    Ok(
-        crate::replay::music_request::queued_since(&began.wram, &current.wram)?
-            .into_iter()
-            .map(|[entry, _]| entry)
-            .collect(),
-    )
+fn music_requests(
+    began: &FrameRecord,
+    current: &FrameRecord,
+) -> Result<Vec<QueueCommand>, Outcome> {
+    QueueCommand::appended(&began.wram, &current.wram)
 }
 
 fn returned(began: &FrameRecord, current: &FrameRecord) -> Result<ReturnedEquipment, Outcome> {
@@ -1377,7 +1374,7 @@ enum ReturnedEquipment {
 struct Reported {
     caret: CaretVisibility,
     clicks: i64,
-    music: Vec<u16>,
+    music: Vec<QueueCommand>,
     equipment: ReturnedEquipment,
 }
 
@@ -1388,7 +1385,11 @@ impl Reported {
             Observation::quantity("intro.clicks", self.clicks),
             Observation {
                 field: "intro.music-requests".into(),
-                bytes: self.music.into_iter().flat_map(u16::to_le_bytes).collect(),
+                bytes: self
+                    .music
+                    .into_iter()
+                    .flat_map(QueueCommand::into_le_bytes)
+                    .collect(),
             },
             Observation::encoded("intro.equipment-returned", &self.equipment)?,
         ]))

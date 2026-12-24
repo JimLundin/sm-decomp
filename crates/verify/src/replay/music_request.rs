@@ -6,7 +6,7 @@ use sound::{
     MusicQueueSize, MusicReply, MusicRequest, MusicRequestCheckpoint, MusicRequestState,
     MusicSelection, WaitingMusicChange,
 };
-use std::sync::Arc;
+use std::{ops::Range, sync::Arc};
 
 pub(crate) const READY_IN_SILENCE: MusicReply = MusicReply {
     waiting: sound::MusicWaiting::Ready,
@@ -26,7 +26,7 @@ const COMMANDS: usize = 0x0619;
 const DELAYS: usize = 0x0629;
 const CAPACITY: usize = 8;
 
-pub(crate) fn entry(change: &MusicChange) -> Option<u16> {
+fn entry(change: &MusicChange) -> Option<u16> {
     match change {
         MusicChange::Silence => Some(0),
         MusicChange::Set(set) => Some(SET_ENTRY | set_number(set)?),
@@ -35,12 +35,93 @@ pub(crate) fn entry(change: &MusicChange) -> Option<u16> {
     }
 }
 
-pub(crate) fn words(request: &MusicRequest) -> Result<[u16; 2], Outcome> {
-    let command = entry(&request.change).ok_or_else(|| data_failure(None, "music offer"))?;
-    Ok([command, request.delay.get()])
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+pub(crate) struct QueueCommand(u16);
+
+impl QueueCommand {
+    pub(crate) fn requested(request: &MusicRequest) -> Result<Self, Outcome> {
+        entry(&request.change)
+            .map(Self)
+            .ok_or_else(|| data_failure(None, "music offer"))
+    }
+
+    pub(crate) fn appended(previous: &[u8], current: &[u8]) -> Result<Vec<Self>, Outcome> {
+        appended_slots(previous, current)?
+            .map(|slot| QueueEntry::read(current, slot).map(QueueEntry::into_command))
+            .collect()
+    }
+
+    pub(crate) fn selection(self) -> Result<MusicSelection, Outcome> {
+        let Self(command) = self;
+        selection(command)
+    }
+
+    pub(crate) const fn into_le_bytes(self) -> [u8; 2] {
+        let Self(command) = self;
+        command.to_le_bytes()
+    }
 }
 
-pub(super) fn selection(command: u16) -> Result<MusicSelection, Outcome> {
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+pub(crate) struct QueueEntry {
+    pub(crate) command: QueueCommand,
+    pub(crate) passes: u16,
+}
+
+impl QueueEntry {
+    pub(crate) fn requested(request: &MusicRequest) -> Result<Self, Outcome> {
+        Ok(Self {
+            command: QueueCommand::requested(request)?,
+            passes: request.delay.get(),
+        })
+    }
+
+    pub(crate) fn for_room(request: &MusicRequest) -> Result<Self, Outcome> {
+        if request.change == MusicChange::Silence
+            && request.admission == sound::MusicAdmission::KeepAtSeven
+        {
+            Ok(Self {
+                command: QueueCommand(0x80),
+                passes: request.delay.get(),
+            })
+        } else {
+            Self::requested(request)
+        }
+    }
+
+    fn read(wram: &[u8], slot: usize) -> Result<Self, Outcome> {
+        let at = (slot % CAPACITY).wrapping_mul(2);
+        Ok(Self {
+            command: QueueCommand(word(wram, COMMANDS.wrapping_add(at))?),
+            passes: word(wram, DELAYS.wrapping_add(at))?,
+        })
+    }
+
+    pub(crate) fn appended(previous: &[u8], current: &[u8]) -> Result<Vec<Self>, Outcome> {
+        appended_slots(previous, current)?
+            .map(|slot| Self::read(current, slot))
+            .collect()
+    }
+
+    const fn into_command(self) -> QueueCommand {
+        self.command
+    }
+
+    pub(crate) const fn stop_passes(&self) -> Option<u16> {
+        match self.command {
+            QueueCommand(0) => Some(self.passes),
+            QueueCommand(_) => None,
+        }
+    }
+
+    pub(crate) const fn into_le_bytes(self) -> [u8; 4] {
+        let [command_low, command_high] = self.command.into_le_bytes();
+        let [passes_low, passes_high] = self.passes.to_le_bytes();
+        [command_low, command_high, passes_low, passes_high]
+    }
+}
+
+fn selection(command: u16) -> Result<MusicSelection, Outcome> {
     match command {
         0xff01..=0xffff => set_at(command & 0xff).map(MusicSelection::Set),
         0x80 => Some(MusicSelection::Silence),
@@ -61,30 +142,11 @@ fn cursor(wram: &[u8], at: usize) -> Result<usize, Outcome> {
     }
 }
 
-fn queued(wram: &[u8], slot: usize) -> Result<[u16; 2], Outcome> {
-    let at = (slot % CAPACITY).wrapping_mul(2);
-    Ok([
-        word(wram, COMMANDS.wrapping_add(at))?,
-        word(wram, DELAYS.wrapping_add(at))?,
-    ])
-}
-
-pub(crate) fn queued_since(previous: &[u8], current: &[u8]) -> Result<Vec<[u16; 2]>, Outcome> {
+fn appended_slots(previous: &[u8], current: &[u8]) -> Result<Range<usize>, Outcome> {
     let first = cursor(previous, NEXT)?;
     let last = cursor(current, NEXT)?;
-    (0..last.wrapping_sub(first) % CAPACITY)
-        .map(|distance| queued(current, first.wrapping_add(distance)))
-        .collect()
-}
-
-pub(crate) fn room_words(request: &MusicRequest) -> Result<[u16; 2], Outcome> {
-    if request.change == MusicChange::Silence
-        && request.admission == sound::MusicAdmission::KeepAtSeven
-    {
-        Ok([0x80, request.delay.get()])
-    } else {
-        words(request)
-    }
+    let end = first.wrapping_add(last.wrapping_sub(first) % CAPACITY);
+    Ok(first..end)
 }
 
 #[derive(Clone, Copy)]
@@ -133,13 +195,13 @@ pub(crate) fn compare_opening(
     let previous = &records.previous.wram;
     let current = &records.current.wram;
     let cut = records.cut;
-    let written = queued_since(previous, current)?;
+    let written = QueueEntry::appended(previous, current)?;
     let mut offers = written.iter();
     let mut reading = window.sample();
     for event in &report.events {
         if let OpeningEvent::Offer { request, result } = event
             && (*result != sound::MusicOfferResult::Joined
-                || offers.next() != Some(&words(request)?))
+                || offers.next() != Some(&QueueEntry::requested(request)?))
         {
             return Err(difference(cut, "music.offer"));
         }
@@ -172,7 +234,7 @@ fn compare_sample(
     let start = cursor(previous, NEXT)?;
     expected.waiting = sound::MusicWaiting::Ready;
     for offset in appended..CAPACITY {
-        if queued(current, start.wrapping_add(offset))?[1] != 0 {
+        if QueueEntry::read(current, start.wrapping_add(offset))?.passes != 0 {
             expected.waiting = sound::MusicWaiting::Pending;
         }
     }
@@ -294,12 +356,12 @@ fn read_state(wram: &[u8], upload: SetUpload) -> Result<MusicRequestCheckpoint, 
     let mut waiting = std::collections::VecDeque::new();
     let mut behind = 0_u8;
     for index in 0..CAPACITY {
-        let [command, passes] = queued(wram, first.wrapping_add(index))?;
+        let QueueEntry { command, passes } = QueueEntry::read(wram, first.wrapping_add(index))?;
         if passes == 0 && index >= playable {
             continue;
         }
         let delay = MusicPasses::new(passes).ok_or_else(queue_state_failure)?;
-        let change = selection(command)?;
+        let change = command.selection()?;
         if index >= playable {
             behind = behind.wrapping_add(1);
         } else if index != 0 || active.is_none() {

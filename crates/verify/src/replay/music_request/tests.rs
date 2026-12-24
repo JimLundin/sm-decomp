@@ -1,6 +1,6 @@
 use super::{
-    ACTIVE, COMMANDS, CURRENT_SET, CURRENT_TRACK, DELAYS, HOLD, NEXT, REMAINING, START, SetUpload,
-    bank, queued_since, read_state, reply, room_words, words,
+    ACTIVE, COMMANDS, CURRENT_SET, CURRENT_TRACK, DELAYS, HOLD, NEXT, QueueCommand, QueueEntry,
+    REMAINING, START, SetUpload, bank, read_state, reply,
 };
 use crate::replay::tests::write_word;
 use data::assets::music::track_at;
@@ -57,6 +57,27 @@ fn a_shared_track_is_named_in_any_set() {
     assert_eq!(observed_reply.track, track_at(8).unwrap());
 }
 
+const fn queued(command: u16, passes: u16) -> QueueEntry {
+    QueueEntry {
+        command: QueueCommand(command),
+        passes,
+    }
+}
+
+const COMMANDS_WITHOUT_PASSES: [QueueEntry; 4] = [
+    queued(0, 0),
+    queued(0xff2d, 0),
+    queued(7, 0),
+    queued(0x80, 0),
+];
+
+const COMMANDS_WITH_PASSES: [QueueEntry; 4] = [
+    queued(0, 8),
+    queued(0xff2d, 10),
+    queued(7, 268),
+    queued(0x80, 14),
+];
+
 #[test]
 fn queued_room_changes_keep_write_order_across_the_ring() {
     let mut previous = music_memory();
@@ -68,8 +89,8 @@ fn queued_room_changes_keep_write_order_across_the_ring() {
     write_word(&mut current, 0x061b, 0x0007);
     write_word(&mut current, 0x061d, 0x0080);
     assert_eq!(
-        queued_since(&previous, &current).unwrap(),
-        [[0, 0], [0xff2d, 0], [7, 0], [0x80, 0]]
+        QueueEntry::appended(&previous, &current).unwrap(),
+        COMMANDS_WITHOUT_PASSES
     );
 
     write_word(&mut current, 0x0637, 8);
@@ -77,17 +98,17 @@ fn queued_room_changes_keep_write_order_across_the_ring() {
     write_word(&mut current, 0x062b, 268);
     write_word(&mut current, 0x062d, 14);
     assert_eq!(
-        queued_since(&previous, &current).unwrap(),
-        [[0, 8], [0xff2d, 10], [7, 268], [0x80, 14]]
+        QueueEntry::appended(&previous, &current).unwrap(),
+        COMMANDS_WITH_PASSES
     );
     assert_eq!(
-        queued_since(&current, &current).unwrap(),
-        Vec::<[u16; 2]>::new()
+        QueueEntry::appended(&current, &current).unwrap(),
+        Vec::<QueueEntry>::new()
     );
     let mut request = MusicRequest::stop();
-    assert_eq!(room_words(&request).unwrap(), [0, 8]);
+    assert_eq!(QueueEntry::for_room(&request).unwrap(), queued(0, 8));
     request.admission = sound::MusicAdmission::KeepAtSeven;
-    assert_eq!(room_words(&request).unwrap(), [0x80, 8]);
+    assert_eq!(QueueEntry::for_room(&request).unwrap(), queued(0x80, 8));
 }
 
 #[test]
@@ -101,7 +122,7 @@ fn invented_names_and_room_silence_are_invalid_active_choices() {
     write_word(&mut wram, CURRENT_SET, 0x2d);
     assert_eq!(reply(&wram).unwrap().track, track_at(9).unwrap());
     assert!(
-        words(&MusicRequest::usual(MusicChange::Track(MusicTrack::new(
+        QueueEntry::requested(&MusicRequest::usual(MusicChange::Track(MusicTrack::new(
             "invented".into()
         ))))
         .is_err()

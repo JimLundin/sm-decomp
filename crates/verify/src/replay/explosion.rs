@@ -3,6 +3,7 @@ mod projections;
 pub(crate) mod scoped;
 
 use super::data_failure;
+use super::music_request::QueueEntry;
 use super::result::Outcome;
 use game::production::played::explosion::{Cut, State};
 use game::state::video::Oam;
@@ -63,11 +64,8 @@ enum Request {
 }
 
 impl Request {
-    fn music([command, delay]: [u16; 2]) -> Result<Self, Outcome> {
-        Ok(Self::Music(
-            super::music_request::selection(command)?,
-            delay,
-        ))
+    fn music(QueueEntry { command, passes }: QueueEntry) -> Result<Self, Outcome> {
+        Ok(Self::Music(command.selection()?, passes))
     }
 }
 

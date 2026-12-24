@@ -1,6 +1,7 @@
 use super::{ExpectedCut, Outcome, data_failure, digits, word};
 use crate::replay::compare::{Observation, encode};
 use crate::replay::light::ObservedLight;
+use crate::replay::music_request::QueueEntry;
 #[cfg(test)]
 use crate::replay::sprites::{CGRAM_OBJECT_FIRST, read_tile};
 use crate::replay::sprites::{SpritePicture, oam_bytes};
@@ -601,7 +602,7 @@ fn expected_picture(
 }
 
 fn stop_delay(request: &sound::MusicRequest) -> Result<u8, Outcome> {
-    let [0, delay] = super::super::music_request::words(request)? else {
+    let Some(delay) = QueueEntry::requested(request)?.stop_passes() else {
         return Err(data_failure(None, "blackout music stop"));
     };
     u8::try_from(delay).map_err(|_| data_failure(None, "blackout music delay"))
@@ -914,17 +915,23 @@ const SILENCE_QUEUES: [SilenceQueue; 3] = [
     },
 ];
 
+fn station_stop_passes(requests: &[QueueEntry], cut: u64) -> Result<u16, Outcome> {
+    match requests {
+        [entry] => entry.stop_passes(),
+        _ => None,
+    }
+    .ok_or_else(|| data_failure(Some(cut), "station music queue"))
+}
+
 fn explosion_requests(last: &[u8], now: &[u8], cut: u64) -> Result<Vec<ObservedRequest>, Outcome> {
     use ObservedRequest as Observed;
 
-    let requests = super::super::music_request::queued_since(last, now)?;
-    let [[0, delay]] = requests.as_slice() else {
-        return Err(data_failure(Some(cut), "station music queue"));
-    };
+    let requests = QueueEntry::appended(last, now)?;
+    let delay = station_stop_passes(&requests, cut)?;
     let mut r = Vec::from([
         Observed::FinishSaveWrite,
         Observed::MusicStop(
-            u8::try_from(*delay).map_err(|_| data_failure(Some(cut), "station music delay"))?,
+            u8::try_from(delay).map_err(|_| data_failure(Some(cut), "station music delay"))?,
         ),
     ]);
     for SilenceQueue {
