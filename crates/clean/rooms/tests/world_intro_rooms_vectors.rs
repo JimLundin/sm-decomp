@@ -196,7 +196,9 @@ fn some_vector_holds_cells_of_different_kinds() {
     let vectors = vectors();
     let mixed = room_vectors(&vectors).any(|case| {
         let cells = &case.before.cells;
-        cells.iter().any(|cell| cell.kind != cells[0].kind)
+        cells
+            .array_windows::<2>()
+            .any(|[left, right]| left.kind != right.kind)
     });
     assert!(mixed, "no vector's cells differ in kind");
 }
