@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_cargo_reported_artifact_is_required_and_respects_its_location","case":null,"body":"487cbdfc0a95dcbe","module":"e3b0c44298fc1c14","closure":"9156acf5426a031b30b35ba402b87c22cc485ca7","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

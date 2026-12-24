@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_supported_responsibilities_cannot_lose_faults","case":null,"body":"2c6a5d419af9c6ac","module":"e3b0c44298fc1c14","closure":"35bcfc45b123555d2024d5f27cdfd3b2580a4d79","opened":"bb2d390297aa2f891803afa5532fecf2be6fb590","noted_at":1797927940}

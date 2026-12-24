@@ -1,0 +1,1 @@
+{"path":"tools/src/sm_tools/core/repository/files.py","names":["<toplevel>","DATA_ROOTS","GitRevision","TOOLING_ROOTS","file_of","is_data","is_source","is_test","role","tagged"]}

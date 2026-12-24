@@ -1,0 +1,1 @@
+{"test":"tools/tests/test_progress.py::test_an_admitted_item_needs_its_kind_of_owner","case":"kind = \"masked\"\\nitem = \"OAM\"\\n-no issues and no domain tag","body":"b0d69a8fa2a86665","module":"e3b0c44298fc1c14","closure":"5b5bad5601363cb99b0c5ec4c71e5494638b5c3c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

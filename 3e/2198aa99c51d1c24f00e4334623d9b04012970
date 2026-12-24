@@ -1,0 +1,1 @@
+{"test":"tools/tests/cleanroom/test_adjusted_vectors_run.py::test_a_domain_in_another_crate_selects_its_own_vector_target","case":null,"body":"623b4e098b43a570","module":"6a548b6cb591d9c8","closure":"970507f23c3fe2cc3886de2671028ef572148699","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

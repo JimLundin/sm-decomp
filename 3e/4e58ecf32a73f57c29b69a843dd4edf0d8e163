@@ -1,0 +1,2 @@
+{"test":"tools/tests/ci/test_rust_lint_counts.py::test_reports_stale_counts_and_uncovered_files","case":null,"body":"797ea9cbd8ec9250","module":"831766983fc401b4","closure":"2c3a5ff191c2f4dc83de10bd6888646412d54593","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797931100}
+{"test":"tools/tests/ci/test_rust_lint_counts.py::test_reports_stale_counts_and_uncovered_files","case":null,"body":"797ea9cbd8ec9250","module":"831766983fc401b4","closure":"721ed5f5e66e9f304afbc67b4db8e692a084d797","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

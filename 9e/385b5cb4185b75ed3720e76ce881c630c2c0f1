@@ -1,0 +1,1 @@
+{"test":"tools/tests/cleanroom/test_adjusted_vectors_run.py::test_a_toml_error_in_the_owners_or_the_vectors_is_a_refusal","case":null,"body":"32c0142e26bed160","module":"6a548b6cb591d9c8","closure":"d82439dd101b02ac7e6466de4a25bf21d2e58e6a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

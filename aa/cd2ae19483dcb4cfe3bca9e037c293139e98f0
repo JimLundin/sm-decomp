@@ -1,0 +1,1 @@
+{"path":"tools/tests/faults/test_check_mutants.py","names":["<toplevel>","FABRICATED_BASELINE","FABRICATED_INDEX","FAKE_CARGO","fabricate_coverage","fabricated_repository","test_list_needs_only_the_index_and_faults","write"]}

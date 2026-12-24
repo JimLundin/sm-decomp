@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_video_write.py::test_video_write_rejects_raw_publication","case":"let alias = &mut (*video).memory; alias.vram.fill(0);-mutable borrow-memory","body":"2d74980626294cf4","module":"e3b0c44298fc1c14","closure":"70c1c44aa7757f53f4f980c6fbc13990e0f0394a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

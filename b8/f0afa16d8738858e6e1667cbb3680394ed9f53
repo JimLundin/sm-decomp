@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_design.py::test_a_planted_boss_adds_an_output_and_a_fault_to_the_frame_owner","case":null,"body":"c4fdd18483597d42","module":"f32a51040094ba42","closure":"eb4118818b4be55e1c39543805c853ca2f7c83de","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

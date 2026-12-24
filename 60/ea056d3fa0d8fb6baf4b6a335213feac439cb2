@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_progress_page.py::test_an_invalid_receipt_does_not_supply_credit","case":"\\xff","body":"f890d07d607aeaa5","module":"20ff275b963f6b21","closure":"f8d4e865320fc5ac9998585cb64061d40d42a57b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

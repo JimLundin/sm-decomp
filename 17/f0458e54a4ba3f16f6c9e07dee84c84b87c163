@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_volume.py::test_cargo_metadata_names_the_first_node_without_a_package","case":null,"body":"74bbcf7f51c6309c","module":"e3b0c44298fc1c14","closure":"0e445a13cc1d6c53a5de4c7cedea7109b540c3bd","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

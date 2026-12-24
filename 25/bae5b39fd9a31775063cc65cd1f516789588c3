@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_adjusted_vectors_run.py","names":["<toplevel>","FAILED","FAKE_TEST","FIXTURES","GOOD","MARGIN","NONE","PASSED","REFERENCE","SPEC","STEP","STEP_OWNERS","VECTOR_COMMAND","test_exact_selection_requires_one_named_nonignored_completed_test"]}

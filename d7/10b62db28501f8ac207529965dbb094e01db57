@@ -1,0 +1,1 @@
+{"test":"tools/tests/test_shell_io.py::test_aborted_command_stops_descendants_before_its_lease_ends","case":"redirected-timeout","body":"aa49b00ea97c355e","module":"e3b0c44298fc1c14","closure":"baac870f4df3f953592c1d3be74ceb337c22331e","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

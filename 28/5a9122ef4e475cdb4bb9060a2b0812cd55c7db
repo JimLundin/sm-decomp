@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_video_write.py","names":["<toplevel>","CALLER","test_video_storage_accessor_can_return_the_borrow_but_cannot_publish"]}

@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_replay_data.py","names":["<toplevel>","FETCH","LEAN","Layout.packed","PINS","ROM","SEAL_KEY","fetched","forbid_decrypting","layout","test_wrong_rom_is_refused_before_any_key_use"]}

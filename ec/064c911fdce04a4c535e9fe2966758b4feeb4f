@@ -1,0 +1,1 @@
+{"path":"tools/tests/oracle/test_movie_inputs.py","names":["<toplevel>","test_import_keeps_crlf_hex_bytes","test_invalid_movie_fails_before_writing"]}

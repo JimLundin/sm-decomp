@@ -1,0 +1,1 @@
+{"test":"tools/tests/test_discovery.py::test_every_test_file_is_in_a_package","case":null,"body":"968dac904f0afd4e","module":"e3b0c44298fc1c14","symbols":["tools/tests/test_discovery.py::test_every_test_file_is_in_a_package","tools/tests/test_discovery.py::<toplevel>","tools/tests/test_discovery.py::TESTS"],"opened":[]}

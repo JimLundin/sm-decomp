@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_rust_comparison.py::test_report_escapes_untrusted_fields","case":null,"body":"c8f6165cfa3c1697","module":"7bd86a7b073a16da","closure":"8e571ff5f1af94c86cc462033249558b9169a4ea","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797959262}

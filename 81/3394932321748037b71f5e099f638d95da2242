@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_content.py::test_content_fails_when_the_installed_rom_is_missing","case":null,"body":"00fd2e809afa6d23","module":"e3b0c44298fc1c14","closure":"3ebee8d37a18d9f57220421de65c485cd93796e3","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

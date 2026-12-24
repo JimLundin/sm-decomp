@@ -1,0 +1,1 @@
+{"path":"tools/tests/test_shell_io.py","names":["<toplevel>","CHILD","PARENT","test_binary_output_retains_stdin_and_failure_output"]}

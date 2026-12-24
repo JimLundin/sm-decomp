@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_adjusted_vectors_run.py","names":["<toplevel>","FAILED","FAKE_TEST","FIXTURES","GOOD","MARGIN","NONE","PASSED","REFERENCE","SPEC","STEP","STEP_OWNERS","VECTOR_COMMAND","test_a_toml_error_in_the_owners_or_the_vectors_is_a_refusal","vector"]}

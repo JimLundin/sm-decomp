@@ -1,0 +1,2 @@
+{"test":"tools/tests/cleanroom/test_launch.py::test_confined_readers_can_follow_their_links","case":null,"body":"603623f5178ba117","module":"b306c10c7b0e97a9","closure":"4932ab404760cd4c8353af207aa0235a486dd49a","opened":"08a32de6adf7850910f7ffc7162569ca395340f6","noted_at":1797931100}
+{"test":"tools/tests/cleanroom/test_launch.py::test_confined_readers_can_follow_their_links","case":null,"body":"603623f5178ba117","module":"b306c10c7b0e97a9","closure":"4932ab404760cd4c8353af207aa0235a486dd49a","opened":"11efdd7cff391e8f73e48e17d1cf75d5f2615695","noted_at":1797927940}

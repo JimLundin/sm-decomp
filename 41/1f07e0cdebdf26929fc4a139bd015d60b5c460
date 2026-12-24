@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_resolved.py","names":["<toplevel>","CARGO","CRATE","MEMBERS","NO_FEATURES","diagnostic","report","test_parameter_exclusions_are_specific_to_the_derived_field_visitor_and_codec"]}

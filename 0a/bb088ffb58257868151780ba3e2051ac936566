@@ -1,0 +1,1 @@
+{"path":"tools/src/sm_tools/core/ci/engine_size.py","names":["<toplevel>","Elf.section_size","LEADING","LISTED","NAME_CHARACTERS","OTHER","PRIMITIVES","SECTION","SECTION_HEADER_BYTES","SYMBOL_FIELDS","SYMBOL_TABLE","Section.file_bytes","demangled_function","function","readelf_sections","readelf_symtab_functions","section","sizes","stripped_away","with_rust_names"]}

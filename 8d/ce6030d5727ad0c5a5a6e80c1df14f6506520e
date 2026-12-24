@@ -1,0 +1,2 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_the_neighbours_of_each_form_pass","case":"code0","body":"68afea92a92027a5","module":"e3b0c44298fc1c14","closure":"1ff4b8ba89eed685c40d6aa932aeabbe37c17642","opened":"acd69ffd4be72107d10e7d6e76b36262d3a10580","noted_at":1797927940}
+{"test":"tools/tests/ci/test_crate_rules.py::test_the_neighbours_of_each_form_pass","case":"code0","body":"68afea92a92027a5","module":"e3b0c44298fc1c14","closure":"8e90583594e589afdc1e703e6018c5ea21784db6","opened":"acd69ffd4be72107d10e7d6e76b36262d3a10580","noted_at":1797938284}

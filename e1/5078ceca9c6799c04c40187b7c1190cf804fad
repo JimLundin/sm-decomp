@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_engine_size.py::test_code_bytes_group_by_crate_and_count_only_sized_symtab_functions","case":null,"body":"27ca45fa69c6cb95","module":"e3b0c44298fc1c14","closure":"493ab2450c5583acb8a33c678715bd7b32f2c3dc","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

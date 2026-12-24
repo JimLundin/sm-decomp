@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_video_write.py::test_video_write_rejects_raw_publication","case":"video.committed.mode7.centre = centre;-assignment-committed","body":"2d74980626294cf4","module":"e3b0c44298fc1c14","closure":"8d14eef00d47768c4f3fcf2ea6f6940f356c0f83","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

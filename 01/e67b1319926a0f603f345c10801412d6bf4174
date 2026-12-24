@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_registered_model_needs_one_spec_across_areas","case":null,"body":"87e51e25af03319d","module":"e3b0c44298fc1c14","closure":"b56d7d5f757b1dbc39f7c4eefc03a9ab0851fbee","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

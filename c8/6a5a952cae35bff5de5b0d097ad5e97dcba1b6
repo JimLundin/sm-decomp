@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_rules.py","names":["<toplevel>","CLEANROOM","FIXTURES","LINTS","MIN_FIXTURES","PACKAGE","materialized","refused","tag_of","tags","test_every_other_fixture_is_refused_by_its_tag"]}

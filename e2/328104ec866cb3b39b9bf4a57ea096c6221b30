@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_selectable_refuses_missing_or_stale_cache_before_loading_manifest","case":"True-None-3","body":"021a191b1917cc9f","module":"e3b0c44298fc1c14","closure":"88326933615f66a0b214d70121158477e60e6740","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

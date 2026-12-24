@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_rules.py","names":["<toplevel>","CLEANROOM","FIXTURES","LINTS","MIN_FIXTURES","PACKAGE","cleanroom","demo","materialized","test_the_command_reports_and_fails_on_findings"]}

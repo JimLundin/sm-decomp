@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_video_write.py::test_video_write_rejects_raw_publication","case":"let Video { ref mut memory, .. } = *video;-destructure-memory","body":"2d74980626294cf4","module":"e3b0c44298fc1c14","closure":"d698ffd735e381924d2bb0a1c6581e233faf738f","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

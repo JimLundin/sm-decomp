@@ -1,0 +1,2 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_named_cases_find_nested_fixture_booleans","case":null,"body":"56b08e03a6c068c1","module":"e3b0c44298fc1c14","closure":"5ccc703a5cb5b87fee17b485083ac8d1379d62b4","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797938284}
+{"test":"tools/tests/ci/test_crate_rules.py::test_named_cases_find_nested_fixture_booleans","case":null,"body":"56b08e03a6c068c1","module":"e3b0c44298fc1c14","closure":"8f2f724a9abf9addfde898fb419c02db30d93922","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

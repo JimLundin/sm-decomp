@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_game_ledgers.py::test_an_unreadable_historical_ledger_exits_cleanly","case":null,"body":"1baca65ff521d62c","module":"049dd7f93ffcf021","closure":"db2ebb2944e7712b471744691d8194f5b4d92861","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

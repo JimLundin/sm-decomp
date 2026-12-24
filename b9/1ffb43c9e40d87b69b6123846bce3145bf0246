@@ -1,0 +1,1 @@
+{"path":"tools/src/sm_tools/core/cleanroom/rules.py","names":["<toplevel>","ALLOWED_DEPS","CLEAN","DENIED_LEVELS","approval_line","approval_row","denied_lints","policy"]}

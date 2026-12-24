@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_rust_lint_counts.py","names":["<toplevel>","EXPECT","EXTRA_FILE","FILE","exceptions","test_conditional_lint_declaration_cannot_use_a_direct_count"]}

@@ -1,0 +1,2 @@
+{"test":"tools/tests/ci/test_steps.py::test_source_requires_an_explicit_rust_selection","case":"part1","body":"c3cb19316f237ae2","module":"f4571c2fedd08a6d","closure":"7e3f5ff24971338d5e4fc1eaadc5f7097453e338","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797959262}
+{"test":"tools/tests/ci/test_steps.py::test_source_requires_an_explicit_rust_selection","case":"part1","body":"c3cb19316f237ae2","module":"f4571c2fedd08a6d","closure":"ebda8de4e7717d0518ed1aa726e795926e63f1f7","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

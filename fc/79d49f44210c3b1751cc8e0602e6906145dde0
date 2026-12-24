@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_mechanisms.py","names":["<toplevel>","AREA_LIST","LIB","LIST","POPULATION","SPEC_PATH","TYPES_LIB","qualified","test_the_types_root_declares_its_top_level_modules_without_tests"]}

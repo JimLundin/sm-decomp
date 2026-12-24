@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_rust_comparison.py::test_fix_and_regression_are_visible_at_equal_totals","case":null,"body":"a9b65173724d0c97","module":"7bd86a7b073a16da","closure":"d553950ecf82773a123ac43a2d7140ecf8049dcb","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797959262}

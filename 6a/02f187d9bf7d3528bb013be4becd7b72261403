@@ -1,0 +1,1 @@
+{"test":"tools/tests/oracle/test_relock.py::test_a_table_without_a_frame_counter_takes_the_captures","case":null,"body":"f65cff8673be6665","module":"5f09b9b194f85e4b","closure":"423878b10f63ab35bf938f4d56e9e3984559e7ea","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

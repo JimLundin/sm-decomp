@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_adjusted_vectors_run.py","names":["<toplevel>","FAILED","FAKE_TEST","FIXTURES","GOOD","Log.__init__","Log.add","Log.entries","MARGIN","NONE","PASSED","REFERENCE","SPEC","STEP","STEP_OWNERS","VECTOR_COMMAND","failing_at","ids","integer","model","never_passes","rules","test_a_failed_baseline_or_a_runner_error_refuses","vector"]}

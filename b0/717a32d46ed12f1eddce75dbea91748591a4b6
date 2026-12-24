@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_game_ledgers.py","names":["<toplevel>","BRIDGE","DECIDING","NEW","NONE","NUMBERED","PLANTS","PLAYED","PRODUCTION","test_each_literal_is_named_by_its_items_and_tests_zero_and_one_are_left_out"]}

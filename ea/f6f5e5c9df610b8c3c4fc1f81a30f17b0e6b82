@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_engine_size.py::test_built_in_type_methods_count_as_core_and_unmangled_symbols_as_other","case":null,"body":"80150d6806ebb75b","module":"e3b0c44298fc1c14","closure":"2734a9e8532f8bcec71ae1fc813bb17be1fe0546","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

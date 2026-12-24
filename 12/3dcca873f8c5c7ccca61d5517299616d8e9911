@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_rust_comparison.py::test_copied_code_with_distinct_context_reports_the_copy_as_added","case":null,"body":"858e3885b58f7255","module":"7bd86a7b073a16da","closure":"df2e13bb3499b1f5f12e92ba46b86e18419b1aa6","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797959262}

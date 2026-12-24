@@ -1,0 +1,1 @@
+{"path":"tools/src/sm_tools/shell/application/cleanroom/rules.py","names":["<toplevel>","LEXICON","PLAN","check","clean_crates","crate","load_policy","manifest","read","read_bytes","tree","workspace"]}

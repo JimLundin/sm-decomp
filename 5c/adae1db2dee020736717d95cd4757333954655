@@ -1,0 +1,1 @@
+{"path":"tools/tests/test_report_map.py","names":["<toplevel>","CATALOG","CONTACT","EMPTY","FIRST_RULE","HELD","Inventory.call","Inventory.query","Inventory.refused","MAP","REPLAY","REPORT","TRAVEL","WITNESS","inventory","test_symlink_may_target_a_file_inside_the_repository_only"]}

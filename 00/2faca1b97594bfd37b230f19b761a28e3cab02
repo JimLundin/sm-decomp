@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_video_write.py","names":["<toplevel>","CALLER","test_video_storage_accessor_can_return_the_borrow_but_cannot_publish","test_video_write_allows_platform_owners_and_fixtures","test_video_write_allows_shadow_writes_readers_and_encoder_calls","test_video_write_rejects_raw_publication"]}

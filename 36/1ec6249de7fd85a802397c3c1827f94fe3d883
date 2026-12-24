@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_game_ledgers.py","names":["<toplevel>","BRIDGE","DECIDING","NEW","NONE","NUMBERED","PLANTS","PLAYED","PRODUCTION","counted","listed","seen","test_a_new_literal_fails_on_its_added_line_and_the_ledger_holds_the_rest"]}

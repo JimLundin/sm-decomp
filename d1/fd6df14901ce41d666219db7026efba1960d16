@@ -1,0 +1,1 @@
+{"path":"tools/src/sm_tools/core/repository/cargo_manifest.py","names":["<toplevel>","Manifest.inherits_lints","Manifest.scopes","Scope.kinds","with_features"]}

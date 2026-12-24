@@ -1,0 +1,2 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_named_cases_report_bad_toml","case":null,"body":"92ad28e6682e41f5","module":"e3b0c44298fc1c14","closure":"7325ef0fd93a21258327dca099112ef11795f8c1","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}
+{"test":"tools/tests/ci/test_crate_rules.py::test_named_cases_report_bad_toml","case":null,"body":"92ad28e6682e41f5","module":"e3b0c44298fc1c14","closure":"f63ad12ce2a96de610d495674e115ae9ad62259c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797938284}

@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_a_baseline_case_without_an_expected_outcome_stops_validation","case":null,"body":"b2692fcbcf3fc508","module":"e3b0c44298fc1c14","closure":"dc617a411c2a61de0cf8ca6b2112b140bf1d5931","opened":"7f2ebb2372039c75fcaecc3826adcc68048905c2","noted_at":1797927940}

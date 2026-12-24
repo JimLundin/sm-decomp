@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_design.py","names":["<toplevel>","BASE","CAMERA","CENTRAL","EXCEPTION","LEDGER","MODEL","NO_EXCEPTIONS","PLAYED","SCENES","WORDS","WRAPPING","repo","test_an_unparsed_file_is_refused_and_not_reported"]}

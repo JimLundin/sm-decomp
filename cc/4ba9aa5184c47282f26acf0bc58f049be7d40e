@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_resolved.py::test_requires_one_report_for_each_cargo_target_and_profile","case":null,"body":"d73918e29b0dca16","module":"1f76946562202096","closure":"dbdd12d86dbde42403fc61c311989bdd2422259a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

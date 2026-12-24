@@ -1,0 +1,2 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_asset_rule_skips_test_files_and_other_crates","case":null,"body":"90887409dd4f7202","module":"e3b0c44298fc1c14","closure":"78c74dbda8313c1fea16f7c249d6ea66ce76a12e","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797938284}
+{"test":"tools/tests/ci/test_crate_rules.py::test_asset_rule_skips_test_files_and_other_crates","case":null,"body":"90887409dd4f7202","module":"e3b0c44298fc1c14","closure":"b88387afb8815161514d9fd914fabba3321df476","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

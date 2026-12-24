@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_crate_rules.py","names":["<toplevel>","ASSET","CRATE_TABLE","DEBUG","GAME","INHERITED","REPLAY","WORKSPACE","test_an_unreadable_crate_inventory_is_an_error"]}

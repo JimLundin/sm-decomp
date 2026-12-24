@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_steps.py::test_verify_refuses_damaged_fixtures_before_consulting_passes","case":null,"body":"ad6ee690027f0746","module":"f4571c2fedd08a6d","closure":"bebc7efdd04f0106ffc12e3858952da557579542","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

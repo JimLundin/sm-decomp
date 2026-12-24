@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_rust_lint_counts.py","names":["<toplevel>","EXPECT","EXTRA_FILE","FILE","exceptions","test_reports_stale_counts_and_uncovered_files"]}

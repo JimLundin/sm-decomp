@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_rule_inventory_includes_entries_without_a_fault_or_case","case":null,"body":"321e92f9fb214435","module":"e3b0c44298fc1c14","closure":"5715ad0405eb9cdafd4e38611cb281648f727daa","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_frozen_inputs_preserve_dirty_missing_and_untracked_file_states","case":null,"body":"54ebcb81e0c49f0d","module":"e3b0c44298fc1c14","closure":"a3330744a1b6c4f2e5a7f6852a2cda46d23aad05","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

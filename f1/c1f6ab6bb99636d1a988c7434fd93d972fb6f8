@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_rust_comparison.py::test_diff_shifts_lines_in_an_edited_renamed_file","case":null,"body":"a87f165869759414","module":"7bd86a7b073a16da","closure":"125da0483ab362df5cb4388e364c9b164e375095","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797959262}

@@ -1,0 +1,1 @@
+{"path":"tools/tests/test_report_map.py","names":["<toplevel>","CATALOG","CONTACT","EMPTY","FIRST_RULE","HELD","Inventory.call","Inventory.query","MAP","REPLAY","REPORT","TRAVEL","WITNESS","inventory","test_coordinates_follow_the_declared_start"]}

@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_rules.py","names":["<toplevel>","CLEANROOM","FIXTURES","LINTS","MIN_FIXTURES","PACKAGE","demo","materialized","member","pinned","refused","tags","test_an_inherited_dependency_takes_the_workspace_version_and_features","workspace"]}

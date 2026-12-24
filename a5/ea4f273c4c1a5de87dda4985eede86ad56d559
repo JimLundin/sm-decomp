@@ -1,0 +1,2 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_colour_is_declared_only_by_its_owners","case":null,"body":"82750f74ef4a3ee9","module":"e3b0c44298fc1c14","closure":"7dd14059461e6c0af43d4d3e496fd24f225108e2","opened":"acd69ffd4be72107d10e7d6e76b36262d3a10580","noted_at":1797927940}
+{"test":"tools/tests/ci/test_crate_rules.py::test_colour_is_declared_only_by_its_owners","case":null,"body":"82750f74ef4a3ee9","module":"e3b0c44298fc1c14","closure":"ac2b0858742066143180b06e0ecfe18907f60d51","opened":"acd69ffd4be72107d10e7d6e76b36262d3a10580","noted_at":1797938284}

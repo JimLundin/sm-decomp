@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_progress_page.py::test_credit_requires_the_real_power_on_lock_row","case":"\"power-on\"-\"trial:1\"","body":"a830ceb2420d1979","module":"20ff275b963f6b21","closure":"5ca0401955d82353d4e4646c6124a3773d145c5f","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

@@ -1,0 +1,1 @@
+{"path":"tools/src/sm_tools/core/ci/engine_size.py","names":["<toplevel>","LEADING","LISTED","NAME_CHARACTERS","OTHER","PRIMITIVES","SECTION","SECTION_HEADER_BYTES","SYMBOL_FIELDS","SYMBOL_TABLE","_size_order","by_crate","by_size","crate_of","demangled_function","function","largest","readable","readelf_sections","readelf_symtab_functions","section","with_rust_names"]}

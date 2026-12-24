@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_replay_data.py","names":["<toplevel>","FETCH","LEAN","PINS","ROM","SEAL_KEY","test_fetch_refuses_a_third_positional_argument"]}

@@ -1,0 +1,2 @@
+{"test":"tools/tests/cleanroom/test_rules.py::test_every_other_fixture_is_refused_by_its_tag","case":null,"body":"8a47caf90ca4b5e8","module":"bf559cbeb6427cf5","closure":"03dfab67435e368a4f159b98d6b514f0915fe5a4","opened":"12106ea2a73df97559c2fe6c450eda88aa92f428","noted_at":1797927940}
+{"test":"tools/tests/cleanroom/test_rules.py::test_every_other_fixture_is_refused_by_its_tag","case":null,"body":"8a47caf90ca4b5e8","module":"bf559cbeb6427cf5","closure":"3efdf5bb8a82217ccb489eaaafb3cea32948a463","opened":"12106ea2a73df97559c2fe6c450eda88aa92f428","noted_at":1797938284}

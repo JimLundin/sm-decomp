@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_crate_rules.py","names":["<toplevel>","ASSET","CRATE_TABLE","DEBUG","GAME","REPLAY","WORKSPACE","inventory","test_crate_inventory_requires_a_row_for_each_member"]}

@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_video_write.py::test_video_storage_accessor_can_return_the_borrow_but_cannot_publish","case":null,"body":"6777708481be2d71","module":"e3b0c44298fc1c14","closure":"9aa10bb24dc9f6d34f12a5b0bb4a0cf38a5d08b0","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_selectable_mutants.py::test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule","case":null,"body":"7e2801cbf09ef67e","module":"e3b0c44298fc1c14","closure":"9bfe4057c0bb498124b1ccc08963d4784d73376e","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

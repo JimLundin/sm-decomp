@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_selectable_mutants.py::test_parallel_faults_report_each_verdict_whole_in_manifest_order","case":null,"body":"ae52ad8ed89bcfd1","module":"e3b0c44298fc1c14","closure":"ca83f6d35f2f52c6dfe723ecc39cbe3361cd80ad","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

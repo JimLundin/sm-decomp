@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_mechanisms.py","names":["<toplevel>","AREA_LIST","LIB","LIST","POPULATION","SPEC_PATH","TYPES_LIB","both","check","qualified","test_only_shared_mechanism_names_are_accepted"]}

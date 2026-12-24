@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_mechanisms.py","names":["<toplevel>","AREA_LIST","LIB","LIST","POPULATION","SPEC_PATH","TYPES_LIB","both","check","qualified","test_an_area_crate_s_own_module_is_listed_under_its_section"]}

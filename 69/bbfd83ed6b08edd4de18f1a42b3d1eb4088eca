@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_manifest_validation_checks_anchors_without_building","case":null,"body":"abc14ea0ac3f81e5","module":"e3b0c44298fc1c14","closure":"f0818eb98cd273e2bb88aa33386f71324ba1f2cf","opened":"acd69ffd4be72107d10e7d6e76b36262d3a10580","noted_at":1797927940}

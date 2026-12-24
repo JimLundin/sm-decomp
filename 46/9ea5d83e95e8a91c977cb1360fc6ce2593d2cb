@@ -1,0 +1,1 @@
+{"test":"tools/tests/oracle/test_record_camera.py::test_camera_predecessor_requires_current_record_even_if_pinned","case":null,"body":"8032a963b332055c","module":"e3b0c44298fc1c14","closure":"1d5b19f980c1eac50f07f133d9c26a9729ecf621","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

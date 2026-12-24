@@ -1,0 +1,1 @@
+{"test":"tools/tests/oracle/test_record_caches.py::test_corrupt_output_fails_even_when_oracle_returns_success","case":null,"body":"26efda252ef1f036","module":"f8df7fba35ef46cb","closure":"35b55caaab8f6532baf9afe2d0015292ca292cf8","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

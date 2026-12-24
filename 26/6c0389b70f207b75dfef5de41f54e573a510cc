@@ -1,0 +1,1 @@
+{"test":"tools/tests/test_shell_io.py::test_timed_preserves_text_newlines_cwd_env_and_exit_status","case":null,"body":"bb5373a290e7d6d4","module":"e3b0c44298fc1c14","closure":"d7ef6ff6563ee9dbaf1b6f6c9b33ffe928d87c59","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

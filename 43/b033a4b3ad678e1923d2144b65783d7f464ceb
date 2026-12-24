@@ -1,0 +1,1 @@
+{"test":"tools/tests/cleanroom/test_scan.py::test_binary_exclusion_is_only_for_discovered_non_source_members","case":null,"body":"166370b82182d249","module":"e3b0c44298fc1c14","closure":"c0e47d2cf82331b06b9eb9c388fd0b3aecd07205","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_copies.py","names":["<toplevel>","BLOCKS","DOORS","STEP","test_a_block_only_the_original_holds_is_named_outside_test_files","test_plain_lines_are_skipped_and_whitespace_does_not_matter"]}

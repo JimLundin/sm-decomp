@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_rust_comparison.py::test_shift_preserves_repeated_lines_in_a_long_file","case":null,"body":"499579555035a1d0","module":"7bd86a7b073a16da","closure":"e2d23a105c28eb8cb1ed03e6dbc1b4818bd9e851","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797959262}

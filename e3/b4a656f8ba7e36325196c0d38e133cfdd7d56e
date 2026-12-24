@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_game_ledgers.py::test_a_malformed_working_ledger_exits_cleanly","case":"tools/ledgers/game_boundary.toml-check","body":"2c98253a43bd7025","module":"049dd7f93ffcf021","closure":"901dcac2689295314b19e618b49bb1d0c0936242","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

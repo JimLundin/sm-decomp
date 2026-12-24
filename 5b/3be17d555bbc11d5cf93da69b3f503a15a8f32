@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_list_needs_only_the_index_and_faults","case":null,"body":"d4356fac98c49f6e","module":"e3b0c44298fc1c14","closure":"ab268ab17b123429565532d2cbd6205e9de61106","opened":"acd69ffd4be72107d10e7d6e76b36262d3a10580","noted_at":1797927940}

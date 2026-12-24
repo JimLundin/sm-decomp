@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_rules.py","names":["<toplevel>","CLEANROOM","FIXTURES","LINTS","MIN_FIXTURES","PACKAGE","is_literal","test_a_literal_path_is_a_plain_or_raw_string"]}

@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_resolved.py","names":["<toplevel>","CARGO","CRATE","MEMBERS","NO_FEATURES","diagnostic","report","test_known_malformed_encodings_stay_in_codec_tests"]}

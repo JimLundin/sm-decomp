@@ -1,0 +1,1 @@
+{"test":"tools/tests/test_shell_io.py::test_interrupted_file_work_finishes_before_the_caller_releases_its_files","case":null,"body":"d9a8c18f4671fbf6","module":"e3b0c44298fc1c14","closure":"a0a920c8e2bfa7f4a1d27df1b49f8d51a51c38aa","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

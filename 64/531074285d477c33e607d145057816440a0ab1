@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_rust_report.py::test_unavailable_audit_inputs_report_the_runner_error","case":null,"body":"ea31e47e6519601c","module":"e3b0c44298fc1c14","closure":"76250deffcb840bea426798b9b3185f3d551138e","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797972508}
