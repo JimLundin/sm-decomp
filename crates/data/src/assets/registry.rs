@@ -12,7 +12,7 @@ impl<K> Registry<K> {
         assert!(names.len() <= CAPACITY, "too many registry names");
         let mut remaining = names;
         while let Some((&name, rest)) = remaining.split_first() {
-            assert!(!contains_name(rest, name), "duplicate registry name");
+            assert!(!has_name(rest, name), "duplicate registry name");
             remaining = rest;
         }
         Self { names, key }
@@ -43,9 +43,9 @@ impl<K> Registry<K> {
     }
 }
 
-const fn contains_name(mut names: &[&str], name: &str) -> bool {
+const fn has_name(mut names: &[&str], name: &str) -> bool {
     while let Some((&other, tail)) = names.split_first() {
-        if same_name(name.as_bytes(), other.as_bytes()) {
+        if is_same_name(name.as_bytes(), other.as_bytes()) {
             return true;
         }
         names = tail;
@@ -53,7 +53,7 @@ const fn contains_name(mut names: &[&str], name: &str) -> bool {
     false
 }
 
-const fn same_name(mut left: &[u8], mut right: &[u8]) -> bool {
+const fn is_same_name(mut left: &[u8], mut right: &[u8]) -> bool {
     if left.len() != right.len() {
         return false;
     }
