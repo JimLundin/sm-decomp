@@ -28,6 +28,54 @@ pub(crate) fn word(record: &FrameRecord, at: usize) -> Result<u16, Outcome> {
         .ok_or_else(|| data_failure(Some(record.index), "shaft native word"))
 }
 
+struct SlotLayout {
+    count: usize,
+    stride: usize,
+    header: usize,
+    cursor: usize,
+    x: usize,
+    y: usize,
+    map: usize,
+    timer: usize,
+}
+
+const EFFECT_SLOTS: SlotLayout = SlotLayout {
+    count: 18,
+    stride: 2,
+    header: 0x1997,
+    cursor: 0x1b47,
+    x: 0x1a4b,
+    y: 0x1a93,
+    map: 0x1b6b,
+    timer: 0x1b8f,
+};
+
+#[derive(PartialEq, Eq)]
+enum EffectHeader {
+    Vacant,
+    Burst,
+    Foreign,
+}
+
+impl SlotLayout {
+    const BURST_HEADER: u16 = 0xe509;
+
+    fn read(&self, record: &FrameRecord, index: usize, field: usize) -> Result<u16, Outcome> {
+        word(
+            record,
+            field.saturating_add(index.saturating_mul(self.stride)),
+        )
+    }
+
+    fn header(&self, record: &FrameRecord, index: usize) -> Result<EffectHeader, Outcome> {
+        Ok(match self.read(record, index, self.header)? {
+            0 => EffectHeader::Vacant,
+            Self::BURST_HEADER => EffectHeader::Burst,
+            _ => EffectHeader::Foreign,
+        })
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 enum Overlay {
     Opening,

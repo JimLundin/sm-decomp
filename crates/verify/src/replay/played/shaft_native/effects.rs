@@ -1,6 +1,6 @@
 #[cfg(test)]
 use super::SHAFT;
-use super::{Frame, Overlay, overlay, word};
+use super::{EFFECT_SLOTS, EffectHeader, Frame, Overlay, overlay, word};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use actors::shaft::lights::{BeaconStep, Lights};
 use actors::shaft::look::AlternatingLook;
@@ -9,11 +9,6 @@ use core::num::Wrapping;
 use oracle_record::FrameRecord;
 use types::{Pair, Px};
 
-const PROJECTILE_HEADER: usize = 0x1997;
-const PROJECTILE_X: usize = 0x1a4b;
-const PROJECTILE_Y: usize = 0x1a93;
-const PROJECTILE_CLIP: usize = 0x1b47;
-const DUST_OR_EXPLOSION: u16 = 0xe509;
 const SOUND_LIMIT: sound::CueAllowance = sound::CueAllowance::Six;
 
 struct ParticleSpawn {
@@ -23,21 +18,20 @@ struct ParticleSpawn {
 
 fn fresh_particle(frame: &Frame<'_>) -> Result<Option<ParticleSpawn>, Outcome> {
     let mut particle = None;
-    for slot in (0..36).step_by(2) {
-        let header = PROJECTILE_HEADER.saturating_add(slot);
-        if word(frame.current, header)? != DUST_OR_EXPLOSION
-            || word(frame.previous, header)? == DUST_OR_EXPLOSION
+    for slot in 0..EFFECT_SLOTS.count {
+        if EFFECT_SLOTS.header(frame.current, slot)? != EffectHeader::Burst
+            || EFFECT_SLOTS.header(frame.previous, slot)? == EffectHeader::Burst
         {
             continue;
         }
-        let kind = match word(frame.current, PROJECTILE_CLIP.saturating_add(slot))? {
+        let kind = match EFFECT_SLOTS.read(frame.current, slot, EFFECT_SLOTS.cursor)? {
             0xe1ea | 0xe1ee => Ok(RumbleParticle::Smoke),
             0xe138 | 0xe13c => Ok(RumbleParticle::SmallExplosion),
             _ => Err(data_failure(Some(frame.cut), "shaft burst clip")),
         }?;
         let centre = Pair {
-            x: Wrapping(word(frame.current, PROJECTILE_X.saturating_add(slot))?),
-            y: Wrapping(word(frame.current, PROJECTILE_Y.saturating_add(slot))?),
+            x: Wrapping(EFFECT_SLOTS.read(frame.current, slot, EFFECT_SLOTS.x)?),
+            y: Wrapping(EFFECT_SLOTS.read(frame.current, slot, EFFECT_SLOTS.y)?),
         };
         if particle.replace(ParticleSpawn { kind, centre }).is_some() {
             return Err(data_failure(Some(frame.cut), "shaft burst multiplicity"));

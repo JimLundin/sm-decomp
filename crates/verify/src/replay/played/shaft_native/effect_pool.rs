@@ -1,4 +1,4 @@
-use super::word;
+use super::{EFFECT_SLOTS, EffectHeader};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use actors::{
     effect::{Burst, BurstKind, EffectSlots},
@@ -10,17 +10,10 @@ use game::production::played::station::ActorFault;
 use oracle_record::FrameRecord;
 use types::program::{At, StepIndex};
 
-const SLOT_HEADER: usize = 0x1997;
-const SLOT_X: usize = 0x1a4b;
-const SLOT_Y: usize = 0x1a93;
-const SLOT_CURSOR: usize = 0x1b47;
-const SLOT_MAP: usize = 0x1b6b;
-const SLOT_TIMER: usize = 0x1b8f;
-const DUST_OR_EXPLOSION: u16 = 0xe509;
 const NO_MAP: u16 = 0x8000;
 
 pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
-    (0..18)
+    (0..EFFECT_SLOTS.count)
         .map(|index| observation(index, decode_slot(record, index)?.as_ref()))
         .collect()
 }
@@ -59,25 +52,25 @@ enum MapState {
 }
 
 fn decode_slot(record: &FrameRecord, index: usize) -> Result<Option<ObservedEffect>, Outcome> {
-    let read = |field: usize| word(record, field.saturating_add(index.saturating_mul(2)));
+    let read = |field| EFFECT_SLOTS.read(record, index, field);
     let bad = || data_failure(Some(record.index), "shaft effect slot");
-    match read(SLOT_HEADER)? {
-        0 => return Ok(None),
-        DUST_OR_EXPLOSION => (),
-        _ => return Err(bad()),
+    match EFFECT_SLOTS.header(record, index)? {
+        EffectHeader::Vacant => return Ok(None),
+        EffectHeader::Burst => (),
+        EffectHeader::Foreign => return Err(bad()),
     }
-    let cursor = read(SLOT_CURSOR)?;
+    let cursor = read(EFFECT_SLOTS.cursor)?;
     let (kind, first) = match cursor {
         0xe138..=0xe150 => Ok((BurstKind::SmallExplosion, 0xe138)),
         0xe1ea..=0xe1fa => Ok((BurstKind::Smoke, 0xe1ea)),
         _ => Err(bad()),
     }?;
     let offset = cursor.saturating_sub(first);
-    let map = match read(SLOT_MAP)? {
+    let map = match read(EFFECT_SLOTS.map)? {
         NO_MAP => MapState::Pending,
         _ => MapState::Mapped,
     };
-    let remaining = NonZeroU16::new(read(SLOT_TIMER)?).ok_or_else(bad)?;
+    let remaining = NonZeroU16::new(read(EFFECT_SLOTS.timer)?).ok_or_else(bad)?;
     let shown = match (offset, map) {
         (0, MapState::Pending) if remaining == NonZeroU16::MIN => Ok(None),
         (aligned, MapState::Mapped) if aligned.is_multiple_of(4) => Ok(Some(ShownFrame {
@@ -90,8 +83,8 @@ fn decode_slot(record: &FrameRecord, index: usize) -> Result<Option<ObservedEffe
         burst: Burst {
             kind,
             centre: RoomPoint {
-                x: read(SLOT_X)?,
-                y: read(SLOT_Y)?,
+                x: read(EFFECT_SLOTS.x)?,
+                y: read(EFFECT_SLOTS.y)?,
             },
         },
         shown,
