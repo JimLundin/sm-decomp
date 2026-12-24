@@ -73,11 +73,13 @@ fn complete_ordinary_call_and_publication_lifetimes() {
         pending_aim: Some(FiringDirection::UpFacingLeft),
     };
     let encoded = toml::to_string(&initial).unwrap();
-    let mut caller: Checkpoint = toml::from_str(&encoded).unwrap();
-    assert_eq!(caller, initial);
-    let firing_reads = (caller.travels.travels, caller.pending_aim);
-    assert_eq!(firing_reads.1, Some(FiringDirection::UpFacingLeft));
-    caller.pending_aim = None;
+    let restored: Checkpoint = toml::from_str(&encoded).unwrap();
+    assert_eq!(restored, initial);
+    assert_eq!(restored.pending_aim, Some(FiringDirection::UpFacingLeft));
+    let mut caller = Checkpoint {
+        pending_aim: None,
+        ..restored
+    };
     caller.travels.refresh();
     let mut body = |pose| content.body(pose);
     let headings = |_| Some(FiringDirection::Right);
@@ -106,38 +108,30 @@ fn complete_ordinary_call_and_publication_lifetimes() {
     assert_eq!(moves.position_after_moves().x, Wrapping(0x002B_4000));
     let outcome = caller.samus.react(moves, None).unwrap();
     assert_eq!(outcome.push_started, player::movement::PushStart::NoPush);
-    caller.travels.travels = outcome.travelled;
-    if let Some(aim) = outcome.pending_aim {
-        caller.pending_aim = Some(aim);
-    }
-    assert_eq!(caller.pending_aim, None);
-    let world_reads = (&outcome.inside, &outcome.reached);
-    assert_ne!(world_reads.0.as_slice(), []);
-    assert_ne!(world_reads.1.as_slice(), []);
+    let published = Checkpoint {
+        travels: TravelledDistances {
+            travels: outcome.travelled,
+        },
+        pending_aim: outcome.pending_aim.or(caller.pending_aim),
+        ..caller
+    };
+    assert_eq!(published.pending_aim, None);
+    assert_ne!(outcome.inside.as_slice(), []);
+    assert_ne!(outcome.reached.as_slice(), []);
     let minimap_reads = outcome.position_after_moves;
     assert_eq!(minimap_reads.x, Wrapping(0x002B_4000));
-    assert_eq!(caller.samus.position.x, Wrapping(0x002C_4000));
+    assert_eq!(published.samus.position.x, Wrapping(0x002C_4000));
     let sound_reads = &outcome.touchdown_requests;
     assert_eq!(sound_reads.as_slice(), []);
-    let appearance_reads = (
-        outcome.floor_response,
-        outcome.touchdown_graphics,
-        outcome.vertical_speed_after_moves,
-        outcome.handed_over,
+    assert_eq!(outcome.floor_response, None);
+    assert_eq!(outcome.touchdown_graphics, TouchdownGraphics::Held);
+    assert_eq!(outcome.placed, None);
+    assert_eq!(published.travels.travels, outcome.travelled);
+    let published_text = toml::to_string(&published).unwrap();
+    assert_eq!(
+        toml::from_str::<Checkpoint>(&published_text).unwrap(),
+        published
     );
-    assert_eq!(appearance_reads.0, None);
-    assert_eq!(appearance_reads.1, TouchdownGraphics::Held);
-    let camera_reads = (
-        caller.samus.position,
-        outcome.placed,
-        outcome.rising,
-        outcome.skidding,
-    );
-    assert_eq!(camera_reads.1, None);
-    let retained = (caller.travels, caller.pending_aim);
-    assert_eq!(retained.0.travels, outcome.travelled);
-    let saved = toml::to_string(&caller).unwrap();
-    assert_eq!(toml::from_str::<Checkpoint>(&saved).unwrap(), caller);
 }
 
 fn standing(jump_held: JumpHeld) -> Samus {
