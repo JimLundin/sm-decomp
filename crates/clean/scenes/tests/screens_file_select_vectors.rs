@@ -112,38 +112,47 @@ struct Flat {
     turn_left: Option<u8>,
 }
 
+const SLOT_FIRST: &str = "slot-a";
+const SLOT_SECOND: &str = "slot-b";
+const SLOT_THIRD: &str = "slot-c";
+
 fn slot(name: &str) -> Slot {
     match name {
-        "slot-a" => Slot::First,
-        "slot-b" => Slot::Second,
-        "slot-c" => Slot::Third,
+        SLOT_FIRST => Slot::First,
+        SLOT_SECOND => Slot::Second,
+        SLOT_THIRD => Slot::Third,
         other => panic!("unknown slot {other}"),
     }
 }
 
-const fn slot_name(slot: Slot) -> &'static str {
+fn slot_name(slot: Slot) -> String {
     match slot {
-        Slot::First => "slot-a",
-        Slot::Second => "slot-b",
-        Slot::Third => "slot-c",
+        Slot::First => SLOT_FIRST,
+        Slot::Second => SLOT_SECOND,
+        Slot::Third => SLOT_THIRD,
     }
+    .to_owned()
 }
+
+const MENU_ITEM_COPY: &str = "copy";
+const MENU_ITEM_CLEAR: &str = "clear";
+const MENU_ITEM_EXIT: &str = "exit";
 
 fn item(name: &str) -> MenuItem {
     match name {
-        "copy" => MenuItem::Copy,
-        "clear" => MenuItem::Clear,
-        "exit" => MenuItem::Exit,
+        MENU_ITEM_COPY => MenuItem::Copy,
+        MENU_ITEM_CLEAR => MenuItem::Clear,
+        MENU_ITEM_EXIT => MenuItem::Exit,
         other => MenuItem::File(slot(other)),
     }
 }
 
-const fn item_name(item: MenuItem) -> &'static str {
+fn item_name(item: MenuItem) -> String {
     match item {
         MenuItem::File(slot) => slot_name(slot),
-        MenuItem::Copy => "copy",
-        MenuItem::Clear => "clear",
-        MenuItem::Exit => "exit",
+        MenuItem::Copy => MENU_ITEM_COPY.to_owned(),
+        MenuItem::Clear => MENU_ITEM_CLEAR.to_owned(),
+        MenuItem::Exit => MENU_ITEM_EXIT.to_owned(),
     }
 }
 
@@ -164,9 +173,9 @@ struct MenuPhaseObservation {
 }
 
 impl MenuPhaseObservation {
-    fn stage(stage: &str) -> Self {
+    fn stage(stage: String) -> Self {
         Self {
-            stage: stage.to_owned(),
+            stage,
             load_step: None,
             chosen: None,
             turn_left: None,
@@ -177,16 +186,16 @@ impl MenuPhaseObservation {
         match phase {
             MenuPhase::LoadEnding => Self {
                 load_step: Some(LOAD_ENDING_STEP),
-                ..Self::stage("loading")
+                ..Self::stage("loading".to_owned())
             },
-            MenuPhase::Brightening => Self::stage("brightening"),
-            MenuPhase::Choosing => Self::stage("choosing"),
+            MenuPhase::Brightening => Self::stage("brightening".to_owned()),
+            MenuPhase::Choosing => Self::stage("choosing".to_owned()),
             MenuPhase::Confirming { chosen, turn_left } => Self {
-                chosen: Some(slot_name(chosen).to_owned()),
+                chosen: Some(slot_name(chosen)),
                 turn_left: Some(turn_left.get()),
-                ..Self::stage("confirming")
+                ..Self::stage("confirming".to_owned())
             },
-            MenuPhase::Leaving => Self::stage("leaving"),
+            MenuPhase::Leaving => Self::stage("leaving".to_owned()),
             MenuPhase::Out(way) => Self::stage(way_out_name(way)),
         }
     }
@@ -218,23 +227,29 @@ const fn load_step_number(step: LoadStep) -> u8 {
     }
 }
 
+const EXIT_OPTIONS_BEGIN: &str = "options-begin";
+const EXIT_TITLE_RETURNS: &str = "title-returns";
+const EXIT_COPY_BEGINS: &str = "copy-begins";
+const EXIT_CLEAR_BEGINS: &str = "clear-begins";
+
 fn way_out(name: &str) -> Option<WayOut> {
     match name {
-        "options-begin" => Some(WayOut::OptionsBegin),
-        "title-returns" => Some(WayOut::TitleReturns),
-        "copy-begins" => Some(WayOut::CopyBegins),
-        "clear-begins" => Some(WayOut::ClearBegins),
+        EXIT_OPTIONS_BEGIN => Some(WayOut::OptionsBegin),
+        EXIT_TITLE_RETURNS => Some(WayOut::TitleReturns),
+        EXIT_COPY_BEGINS => Some(WayOut::CopyBegins),
+        EXIT_CLEAR_BEGINS => Some(WayOut::ClearBegins),
         _ => None,
     }
 }
 
-const fn way_out_name(way: WayOut) -> &'static str {
+fn way_out_name(way: WayOut) -> String {
     match way {
-        WayOut::OptionsBegin => "options-begin",
-        WayOut::TitleReturns => "title-returns",
-        WayOut::CopyBegins => "copy-begins",
-        WayOut::ClearBegins => "clear-begins",
+        WayOut::OptionsBegin => EXIT_OPTIONS_BEGIN,
+        WayOut::TitleReturns => EXIT_TITLE_RETURNS,
+        WayOut::CopyBegins => EXIT_COPY_BEGINS,
+        WayOut::ClearBegins => EXIT_CLEAR_BEGINS,
     }
+    .to_owned()
 }
 
 fn phase(before: &Before) -> MenuPhase {
@@ -332,7 +347,7 @@ fn flat(model: FileSelectState) -> Flat {
         stage,
         load_step,
         screen,
-        cursor: Some(item_name(menu.cursor).to_owned()),
+        cursor: Some(item_name(menu.cursor)),
         copy_and_clear: Some(menu.copy_and_clear),
         fade_wait: Some(menu.fade_wait.get()),
         chosen,
