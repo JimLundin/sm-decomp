@@ -19,12 +19,13 @@ use actors::vent::figures::{VentDrawStyle, VentFigures};
 use actors::vent::puff::{PuffFigure, VentFacing};
 use actors::vent::{MountedVent, MountedVentParticipation, Vent, VentContent, VentPhase};
 use collision::{DoorContact, overlaps_door, wrapped_radii_overlap};
-use render::budget::{Placement, Placing, Rules as BudgetRules, SlotsUsed, TableSize};
+use core::num::Wrapping;
+use render::budget::{self, Placement, Placing, SlotsUsed, TableSize};
 use render::piece::PieceOffset;
 use render::sprite::{
     SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteFigure, SpriteFrameOrder,
     SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece, SpritePriority,
-    SpriteRank, contribution, frame,
+    SpriteRank, SpriteSize, contribution, frame,
 };
 use serde::Deserialize;
 use types::ceres_shaft::ShaftView;
@@ -206,15 +207,21 @@ fn puff_pieces(rows: &[(i16, i8, u16)]) -> Vec<SpritePiece> {
         .collect()
 }
 
+const SMALL_SPRITE: SpriteLook = SpriteLook {
+    size: SpriteSize::Small,
+    picture: SpritePicture::FIRST,
+    colour_row: SpriteColourRow::FIRST,
+    priority: SpritePriority::BEHIND_ALL,
+    flip: Flip::None,
+};
+
 fn sprite_piece(x: i16, y: i8, picture: u16, colour_row: SpriteColourRow) -> SpritePiece {
     SpritePiece {
         offset: PieceOffset::new(x, y).unwrap(),
         look: SpriteLook {
-            size: render::sprite::SpriteSize::Small,
             picture: SpritePicture::new(picture).unwrap(),
             colour_row,
-            priority: SpritePriority::BEHIND_ALL,
-            flip: Flip::None,
+            ..SMALL_SPRITE
         },
     }
 }
@@ -272,7 +279,11 @@ impl SteamVector {
         let pivot_axis = |anchor: u16, offset: i32| {
             u16::try_from(i32::from(anchor).strict_add(offset.strict_mul(2))).unwrap()
         };
-        let pivot = crate::point([pivot_axis(position.x.0, dx), pivot_axis(position.y.0, dy)]);
+        let Pair {
+            x: Wrapping(x),
+            y: Wrapping(y),
+        } = position;
+        let pivot = crate::point([pivot_axis(x, dx), pivot_axis(y, dy)]);
         let cursor = |(row, hold)| {
             content
                 .programs
@@ -305,7 +316,7 @@ impl SteamVector {
             content.figures.puff(case.facing, case.figure)
         ));
         let frame = frame(
-            BudgetRules::REFERENCE,
+            budget::Rules::REFERENCE,
             &SpriteFrameOrder::only(ACTOR_LAYER),
             &[request],
         );
@@ -384,8 +395,13 @@ impl DoorVector {
             ),
         );
         let reference = Rules::default();
-        let mut adjusted = reference;
-        adjusted.door_radii[DoorKind::Door] = crate::point(self.radii);
+        let adjusted = Rules {
+            door_radii: reference.door_radii.map(|kind, radius| match kind {
+                DoorKind::Door => crate::point(self.radii),
+                DoorKind::GetawayWall | DoorKind::RidleyDoor | DoorKind::ShaftDoor => radius,
+            }),
+            ..reference
+        };
         let actors = StationActors::new(vec![StationActor::Room(RoomActor::Door(door))]).unwrap();
         let reference_box = self.reference_box.hitbox();
         let hitbox = self.hitbox.hitbox();
@@ -535,9 +551,14 @@ impl PartRow {
 
 impl PieceRow {
     fn piece(&self) -> SpritePiece {
-        let mut piece = sprite_piece(self.x, self.y, self.picture.get(), SpriteColourRow::FIRST);
-        piece.look.size = self.size.unwrap_or(render::sprite::SpriteSize::Small);
-        piece
+        SpritePiece {
+            offset: PieceOffset::new(self.x, self.y).unwrap(),
+            look: SpriteLook {
+                picture: self.picture,
+                size: self.size.unwrap_or(SpriteSize::Small),
+                ..SMALL_SPRITE
+            },
+        }
     }
 }
 
@@ -614,7 +635,7 @@ impl PartDrawVector {
                 .eq(self.parts.iter().map(|part| part.boxes.as_slice()))
         );
         let order = SpriteFrameOrder::only(ACTOR_LAYER);
-        let budget = BudgetRules {
+        let budget = budget::Rules {
             slots: TableSize::new(16).unwrap(),
         };
         for run in &self.runs {
@@ -802,7 +823,7 @@ impl ColourCase {
             ACTOR_LAYER,
         ]))
         .unwrap();
-        let drawn = frame(BudgetRules::REFERENCE, &order, &requests);
+        let drawn = frame(budget::Rules::REFERENCE, &order, &requests);
         let [piece] = drawn.writes.as_slice() else {
             panic!("one painted piece");
         };
