@@ -145,101 +145,132 @@ fn screen((light, number): &(String, u8)) -> ScreenLight {
     }
 }
 
+const OPTIONS_START_GAME: &str = "start-game";
+const OPTIONS_ENGLISH_TEXT: &str = "english";
+const OPTIONS_JAPANESE_TEXT: &str = "japanese";
+const OPTIONS_CONTROLLER_SETTINGS: &str = "controls";
+const OPTIONS_SPECIAL_SETTINGS: &str = "special";
+
 fn options_item(name: &str) -> OptionsItem {
     match name {
-        "start-game" => OptionsItem::StartGame,
-        "english" => OptionsItem::EnglishText,
-        "japanese" => OptionsItem::JapaneseText,
-        "controls" => OptionsItem::ControllerSettings,
-        "special" => OptionsItem::SpecialSettings,
+        OPTIONS_START_GAME => OptionsItem::StartGame,
+        OPTIONS_ENGLISH_TEXT => OptionsItem::EnglishText,
+        OPTIONS_JAPANESE_TEXT => OptionsItem::JapaneseText,
+        OPTIONS_CONTROLLER_SETTINGS => OptionsItem::ControllerSettings,
+        OPTIONS_SPECIAL_SETTINGS => OptionsItem::SpecialSettings,
         other => panic!("unknown options item {other}"),
     }
 }
 
-const fn options_item_name(item: OptionsItem) -> &'static str {
+fn options_item_name(item: OptionsItem) -> String {
     match item {
-        OptionsItem::StartGame => "start-game",
-        OptionsItem::EnglishText => "english",
-        OptionsItem::JapaneseText => "japanese",
-        OptionsItem::ControllerSettings => "controls",
-        OptionsItem::SpecialSettings => "special",
+        OptionsItem::StartGame => OPTIONS_START_GAME,
+        OptionsItem::EnglishText => OPTIONS_ENGLISH_TEXT,
+        OptionsItem::JapaneseText => OPTIONS_JAPANESE_TEXT,
+        OptionsItem::ControllerSettings => OPTIONS_CONTROLLER_SETTINGS,
+        OptionsItem::SpecialSettings => OPTIONS_SPECIAL_SETTINGS,
     }
+    .to_owned()
 }
+
+const SPECIAL_WEAPON_RESET: &str = "weapon-reset";
+const SPECIAL_MOONWALK: &str = "moonwalk";
+const SPECIAL_END: &str = "end";
 
 fn special_item(name: &str) -> SpecialItem {
     match name {
-        "weapon-reset" => SpecialItem::WeaponReset,
-        "moonwalk" => SpecialItem::Moonwalk,
-        "end" => SpecialItem::End,
+        SPECIAL_WEAPON_RESET => SpecialItem::WeaponReset,
+        SPECIAL_MOONWALK => SpecialItem::Moonwalk,
+        SPECIAL_END => SpecialItem::End,
         other => panic!("unknown special item {other}"),
     }
 }
 
-const fn special_item_name(item: SpecialItem) -> &'static str {
+fn special_item_name(item: SpecialItem) -> String {
     match item {
-        SpecialItem::WeaponReset => "weapon-reset",
-        SpecialItem::Moonwalk => "moonwalk",
-        SpecialItem::End => "end",
+        SpecialItem::WeaponReset => SPECIAL_WEAPON_RESET,
+        SpecialItem::Moonwalk => SPECIAL_MOONWALK,
+        SpecialItem::End => SPECIAL_END,
     }
+    .to_owned()
 }
+
+const DISSOLVE_START_GAME: &str = "start-game";
+const DISSOLVE_SPECIAL_SETTINGS: &str = "special";
+const DISSOLVE_CONTROLLER_SETTINGS: &str = "controls";
 
 fn dissolve_cursor(name: &str) -> DissolveCursor {
     match name {
-        "start-game" => DissolveCursor::StartGame,
-        "special" => DissolveCursor::SpecialSettings,
-        "controls" => DissolveCursor::ControllerSettings,
+        DISSOLVE_START_GAME => DissolveCursor::StartGame,
+        DISSOLVE_SPECIAL_SETTINGS => DissolveCursor::SpecialSettings,
+        DISSOLVE_CONTROLLER_SETTINGS => DissolveCursor::ControllerSettings,
         other => panic!("unknown dissolve destination {other}"),
     }
 }
 
-const fn dissolve_cursor_name(cursor: DissolveCursor) -> &'static str {
+fn dissolve_cursor_name(cursor: DissolveCursor) -> String {
     match cursor {
-        DissolveCursor::StartGame => "start-game",
-        DissolveCursor::SpecialSettings => "special",
-        DissolveCursor::ControllerSettings => "controls",
+        DissolveCursor::StartGame => DISSOLVE_START_GAME,
+        DissolveCursor::SpecialSettings => DISSOLVE_SPECIAL_SETTINGS,
+        DissolveCursor::ControllerSettings => DISSOLVE_CONTROLLER_SETTINGS,
     }
+    .to_owned()
 }
+
+const START_INTRO: &str = "intro";
+const START_ESCAPE: &str = "ceres-escape";
+const START_CERES_ARRIVAL: &str = "ceres-arrival";
+const START_IN_PLAY: &str = "play";
 
 fn file_begins(name: &str) -> FileBegins {
     match name {
-        "intro" => FileBegins::Intro,
-        "ceres-escape" => FileBegins::Escape,
-        "ceres-arrival" => FileBegins::CeresArrival,
-        "play" => FileBegins::InPlay,
+        START_INTRO => FileBegins::Intro,
+        START_ESCAPE => FileBegins::Escape,
+        START_CERES_ARRIVAL => FileBegins::CeresArrival,
+        START_IN_PLAY => FileBegins::InPlay,
         other => panic!("unknown file beginning {other}"),
     }
 }
 
-const fn file_begins_name(begins: FileBegins) -> &'static str {
+fn file_begins_name(begins: FileBegins) -> String {
     match begins {
-        FileBegins::Intro => "intro",
-        FileBegins::Escape => "ceres-escape",
-        FileBegins::CeresArrival => "ceres-arrival",
-        FileBegins::InPlay => "play",
+        FileBegins::Intro => START_INTRO,
+        FileBegins::Escape => START_ESCAPE,
+        FileBegins::CeresArrival => START_CERES_ARRIVAL,
+        FileBegins::InPlay => START_IN_PLAY,
     }
+    .to_owned()
 }
+
+const EXIT_INTRO_BEGINS: &str = "intro-begins";
+const EXIT_ESCAPE_BEGINS: &str = "escape-begins";
+const EXIT_CERES_BEGINS: &str = "ceres-begins";
+const EXIT_PLAY_CONTINUES: &str = "play-continues";
+const EXIT_FILE_SELECT: &str = "file-select-again";
+const EXIT_CONTROLS_BEGIN: &str = "controls-begin";
 
 fn way_out(name: &str) -> WayOut {
     match name {
-        "intro-begins" => WayOut::IntroBegins,
-        "escape-begins" => WayOut::EscapeBegins,
-        "ceres-begins" => WayOut::CeresBegins,
-        "play-continues" => WayOut::PlayContinues,
-        "file-select-again" => WayOut::FileSelectAgain,
-        "controls-begin" => WayOut::ControlsBegin,
+        EXIT_INTRO_BEGINS => WayOut::IntroBegins,
+        EXIT_ESCAPE_BEGINS => WayOut::EscapeBegins,
+        EXIT_CERES_BEGINS => WayOut::CeresBegins,
+        EXIT_PLAY_CONTINUES => WayOut::PlayContinues,
+        EXIT_FILE_SELECT => WayOut::FileSelectAgain,
+        EXIT_CONTROLS_BEGIN => WayOut::ControlsBegin,
         other => panic!("unknown stage {other}"),
     }
 }
 
-const fn way_out_name(way_out: WayOut) -> &'static str {
+fn way_out_name(way_out: WayOut) -> String {
     match way_out {
-        WayOut::IntroBegins => "intro-begins",
-        WayOut::EscapeBegins => "escape-begins",
-        WayOut::CeresBegins => "ceres-begins",
-        WayOut::PlayContinues => "play-continues",
-        WayOut::FileSelectAgain => "file-select-again",
-        WayOut::ControlsBegin => "controls-begin",
+        WayOut::IntroBegins => EXIT_INTRO_BEGINS,
+        WayOut::EscapeBegins => EXIT_ESCAPE_BEGINS,
+        WayOut::CeresBegins => EXIT_CERES_BEGINS,
+        WayOut::PlayContinues => EXIT_PLAY_CONTINUES,
+        WayOut::FileSelectAgain => EXIT_FILE_SELECT,
+        WayOut::ControlsBegin => EXIT_CONTROLS_BEGIN,
     }
+    .to_owned()
 }
 
 fn reported_begins(input: &Input) -> FileBegins {
@@ -355,24 +386,28 @@ fn observed(state: OptionsState) -> After {
     };
     match state.stage {
         OptionsStage::Loading(load_step) => identified(
-            "loading",
+            "loading".to_owned(),
             None,
             After {
                 load_step: Some(load_step),
                 ..common
             },
         ),
-        OptionsStage::Brightening(item) => {
-            identified("brightening", Some(options_item_name(item)), common)
-        }
+        OptionsStage::Brightening(item) => identified(
+            "brightening".to_owned(),
+            Some(options_item_name(item)),
+            common,
+        ),
         OptionsStage::Choosing(item) => {
-            identified("choosing", Some(options_item_name(item)), common)
+            identified("choosing".to_owned(), Some(options_item_name(item)), common)
         }
-        OptionsStage::Special(item) => identified("special", Some(special_item_name(item)), common),
+        OptionsStage::Special(item) => {
+            identified("special".to_owned(), Some(special_item_name(item)), common)
+        }
         OptionsStage::DissolvingOut(dissolving) => {
             let mosaic = Some(dissolving.blocks.get());
             identified(
-                "dissolving-out",
+                "dissolving-out".to_owned(),
                 Some(dissolve_cursor_name(dissolving.cursor)),
                 After { mosaic, ..common },
             )
@@ -380,15 +415,15 @@ fn observed(state: OptionsState) -> After {
         OptionsStage::DissolvingIn(dissolving) => {
             let mosaic = Some(dissolving.blocks.get());
             identified(
-                "dissolving-in",
+                "dissolving-in".to_owned(),
                 Some(dissolve_cursor_name(dissolving.cursor)),
                 After { mosaic, ..common },
             )
         }
         OptionsStage::Leaving { cursor, begins } => {
-            let named_begin = Some(file_begins_name(begins).to_owned());
+            let named_begin = Some(file_begins_name(begins));
             identified(
-                "leaving",
+                "leaving".to_owned(),
                 Some(options_item_name(cursor)),
                 After {
                     begins: named_begin,
@@ -396,17 +431,19 @@ fn observed(state: OptionsState) -> After {
                 },
             )
         }
-        OptionsStage::Returning(item) => {
-            identified("returning", Some(options_item_name(item)), common)
-        }
+        OptionsStage::Returning(item) => identified(
+            "returning".to_owned(),
+            Some(options_item_name(item)),
+            common,
+        ),
         OptionsStage::HandedOn(way_out) => identified(way_out_name(way_out), None, common),
     }
 }
 
-fn identified(stage: &str, cursor: Option<&str>, common: After) -> After {
+fn identified(stage: String, cursor: Option<String>, common: After) -> After {
     After {
-        stage: Some(stage.to_owned()),
-        cursor: cursor.map(str::to_owned),
+        stage: Some(stage),
+        cursor,
         ..common
     }
 }
