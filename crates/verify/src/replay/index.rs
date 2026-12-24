@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -485,12 +485,36 @@ fn fixture_pairs(
     Ok(by_provider)
 }
 
-fn validate_native_packets(packets: &[NativePacket]) -> Result<(), &'static str> {
-    let mut kinds = HashSet::new();
-    for packet in packets {
-        if !packet.is_valid() || !kinds.insert(std::mem::discriminant(packet)) {
-            return Err("invalid or duplicate native packet");
+enum PacketRoles {
+    Empty,
+    Sender,
+    Audio,
+    Both,
+}
+
+const INVALID_NATIVE_PACKET: &str = "invalid or duplicate native packet";
+
+impl PacketRoles {
+    const fn admitting(self, packet: &NativePacket) -> Option<Self> {
+        match (self, packet) {
+            (Self::Empty, NativePacket::Sender(_)) => Some(Self::Sender),
+            (Self::Empty, NativePacket::Audio(_)) => Some(Self::Audio),
+            (Self::Sender, NativePacket::Audio(_)) | (Self::Audio, NativePacket::Sender(_)) => {
+                Some(Self::Both)
+            }
+            (Self::Sender | Self::Both, NativePacket::Sender(_))
+            | (Self::Audio | Self::Both, NativePacket::Audio(_)) => None,
         }
+    }
+}
+
+fn validate_native_packets(packets: &[NativePacket]) -> Result<(), &'static str> {
+    let mut roles = PacketRoles::Empty;
+    for packet in packets {
+        if !packet.is_valid() {
+            return Err(INVALID_NATIVE_PACKET);
+        }
+        roles = roles.admitting(packet).ok_or(INVALID_NATIVE_PACKET)?;
     }
     Ok(())
 }
