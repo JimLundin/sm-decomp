@@ -169,12 +169,15 @@ impl Samus {
     ) -> Asked<Choice, W> {
         let before = self.position;
         let heading = Side::of(start.pose.facing).heading();
-        let (from, by, probe) = (self.bounds(t), t.rules.aim_step, self.horizontal_probe());
-        let moved = t.sideways(from.axis(heading, by, probe))?;
-        self.position = moved.to;
-        if moved.stop == Some(Stop::Enemy) {
-            self.position.x = before.x;
-        }
+        let from = self.bounds(t);
+        let moved = t.sideways(from.axis(heading, t.rules.aim_step, self.horizontal_probe()))?;
+        self.position = match moved.stop {
+            Some(Stop::Enemy) => types::Position {
+                x: before.x,
+                y: moved.to.y,
+            },
+            Some(Stop::Flat | Stop::Seats) | None => moved.to,
+        };
         Ok(match moved.stop {
             Some(_) => chosen.blocked(),
             None => chosen,
@@ -214,8 +217,8 @@ impl Samus {
     }
 
     fn lower<W: World>(&mut self, lower: Lowers, t: &mut MovementTurn<W>) -> Asked<(), W> {
-        let (from, by) = (self.bounds(t), t.rules.lowers(lower));
-        let looked = t.probe_vertical(from.vertical(by, Probe::Blocks))?;
+        let from = self.bounds(t);
+        let looked = t.probe_vertical(from.vertical(t.rules.lowers(lower), Probe::Blocks))?;
         self.take_result(&looked);
         self.position.y += px(looked.gone);
         Ok(())
@@ -246,11 +249,11 @@ impl Samus {
     }
 
     fn apply_effects(&mut self, moves: &MovesMade, accepted: Choice, t: &MovementTurn<impl World>) {
-        let (start, after_moves) = (&moves.start, &moves.left);
+        let start = &moves.start;
         if accepted.effects.iter().any(|e| e.should_end_dash()) {
             self.run.dashing = Dashing::Off;
         }
-        if matches!(start.getaway, Getaway::Travelling(_)) && after_moves.getaway == Getaway::Idle {
+        if matches!(start.getaway, Getaway::Travelling(_)) && moves.left.getaway == Getaway::Idle {
             self.apply_release_effects(moves, accepted, t);
             return;
         }
