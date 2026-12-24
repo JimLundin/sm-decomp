@@ -1,6 +1,10 @@
 use data::assets::start::{Flip, Look, Picture};
 
-use super::*;
+use super::{
+    BLANK, DIAGONAL, DIGITS, EMPTY_TANK, FULL_TANK, GRAPPLE_BEAM_ICON, HudPictures, ItemIcons,
+    Lorom, MAP_BLANK, MISSILES_ICON, POWER_BOMBS_ICON, RESERVE_SIGN, RomAddress,
+    SUPER_MISSILES_ICON, X_RAY_SCOPE_ICON, load,
+};
 
 fn blank_image() -> Vec<u8> {
     vec![0; 0x9_0000]
