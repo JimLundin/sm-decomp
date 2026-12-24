@@ -149,6 +149,12 @@ impl Playback {
     }
 }
 
+struct ReplayCursor<S> {
+    state: S,
+    previous: FrameRecord,
+    controller: super::Controller,
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Turn<'a> {
     pub(crate) controller: super::Controller,
@@ -213,35 +219,41 @@ fn admit_once(seen: &mut Vec<&'static str>, items: &[&'static str]) {
 impl<'a> Rows<'a> {
     pub(crate) fn replay<S>(
         &mut self,
-        Playback {
-            mut previous,
-            mut controller,
-            cuts,
-        }: Playback,
-        mut state: S,
-        mut step: impl FnMut(S, Turn<'_>, &mut Self) -> Result<S, Outcome>,
+        playback: Playback,
+        state: S,
+        step: impl FnMut(S, Turn<'_>, &mut Self) -> Result<S, Outcome>,
     ) -> Result<S, Outcome> {
-        for cut in cuts {
+        let mut cursor = ReplayCursor {
+            state,
+            previous: playback.previous,
+            controller: playback.controller,
+        };
+        let mut advance = step;
+        for cut in playback.cuts {
             let JoinedCut {
                 current,
                 row,
                 local,
-            } = self.joined_cut(cut, &previous)?;
-            state = step(
-                state,
+            } = self.joined_cut(cut, &cursor.previous)?;
+            let stepped = advance(
+                cursor.state,
                 Turn {
-                    controller,
-                    previous: &previous,
+                    controller: cursor.controller,
+                    previous: &cursor.previous,
                     current: &current,
                     cut,
                     place: (&row, local),
                 },
                 self,
             )?;
-            controller = controller.read(&current);
-            previous = current;
+            let controller = cursor.controller.read(&current);
+            cursor = ReplayCursor {
+                state: stepped,
+                previous: current,
+                controller,
+            };
         }
-        Ok(state)
+        Ok(cursor.state)
     }
 
     pub(super) fn admit(&mut self, borrowed: &[&'static str], masked: &[&'static str]) {
