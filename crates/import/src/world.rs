@@ -468,7 +468,7 @@ fn version(
 pub fn check_mounted_vents(world: &World, starts: &Starts) -> Result<(), Refused> {
     let invalid = world
         .rooms()
-        .filter(|room| holds_mounted_vents(room))
+        .filter(|room| has_mounted_vents(room))
         .find(|room| has_invalid_entry(world, starts, room.id));
     match invalid {
         Some(room) => Err(room_refusal(room.id, "mounted vent entry", Why::Layout)),
@@ -487,7 +487,7 @@ fn has_invalid_entry(world: &World, starts: &Starts, room: RoomId) -> bool {
             .all(|place| matches!(place.doorway, Some(door) if turns(door)))
 }
 
-fn holds_mounted_vents(room: &Room) -> bool {
+fn has_mounted_vents(room: &Room) -> bool {
     room.conditional
         .iter()
         .map(|entry| &entry.version)

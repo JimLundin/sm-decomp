@@ -6,7 +6,7 @@ use super::{
     MORPH_BALL_ROOM, MapPlace, NativeLocation, PLACES, Pair, ROOM_BANK, Reader, Refused,
     RomAddress, Room, RoomId, RoomSetup, RoomState, ScreenCoordinate, Screens, TILESETS,
     TilesetIndex, Version, VersionSource, Why, World, arrival, check_mounted_vents, condition,
-    decode, door_rule, doorway, from_decoded, holds_mounted_vents, id, import, item_lighting, key,
+    decode, door_rule, doorway, from_decoded, has_mounted_vents, id, import, item_lighting, key,
     room, room_refusal, tileset_index, version, version_places, world,
 };
 use data::assets::tilesets::{TILESETS as REGISTERED_TILESETS, name as tileset_name};
@@ -576,7 +576,7 @@ fn the_imported_shafts_escape_holds_mounted_vents_and_every_way_in_runs_its_entr
     let starts = crate::start::starts(cartridge.lorom()).unwrap();
     let mounted: Vec<_> = world
         .rooms()
-        .filter(|room| holds_mounted_vents(room))
+        .filter(|room| has_mounted_vents(room))
         .map(|room| room.id)
         .collect();
     assert_eq!(mounted, [CERES_ELEVATOR_ROOM]);
