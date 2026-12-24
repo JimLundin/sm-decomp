@@ -16,7 +16,7 @@ pub(crate) fn scatter(cohort: &[FragmentContent]) -> Fragments {
 
 pub(crate) fn fly(fragments: &mut Fragments, cohort: &[FragmentContent], floor_y: i32) {
     fragments.update(|fragment| {
-        let content = cohort.get(usize::from(fragment.identity.0))?;
+        let content = fragment.fragment_content(cohort)?;
         flown(fragment, content, floor_y)
     });
 }

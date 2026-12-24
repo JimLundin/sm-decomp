@@ -70,7 +70,7 @@ pub(crate) fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<Di
         })
     });
     let fragments = state.fragments.as_slice().iter().filter_map(|fragment| {
-        let content = scene.fragments.get(usize::from(fragment.identity.0))?;
+        let content = fragment.fragment_content(&scene.fragments)?;
         Some(DiscoveryDrawing {
             figure: Figure::Fragment(fragment.identity),
             sprite: content.sprite,
@@ -92,7 +92,7 @@ pub(crate) fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<Di
 
 fn droplet_drawing(droplet: &SlimeDroplet, scene: &DiscoveryScene) -> Option<DiscoveryDrawing> {
     let sprite = match droplet.stage {
-        DropletStage::Falling { .. } => scene.droplets.get(usize::from(droplet.identity.0))?.sprite,
+        DropletStage::Falling { .. } => scene.droplet_content(droplet)?.sprite,
         DropletStage::Splashing { show } => scene.splash.showing(show).copied()?,
     };
     Some(DiscoveryDrawing {

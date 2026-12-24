@@ -33,7 +33,7 @@ fn flown(
     scene: &DiscoveryScene,
     floor_y: i32,
 ) -> Option<SlimeDroplet> {
-    let content = scene.droplets.get(usize::from(droplet.identity.0))?;
+    let content = scene.droplet_content(&droplet)?;
     let place = Pair {
         x: droplet.place.x.moved(content.drift),
         y: droplet.place.y.moved(content.track.at_or_last(steps)),
