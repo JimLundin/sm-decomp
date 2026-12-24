@@ -68,7 +68,7 @@ impl Witness {
                 source.is_valid(case)
                     && case.expectations.output_cut == Some(source.cut)
                     && !reached.is_empty()
-                    && reached.iter().copied().all(projectable_cell)
+                    && reached.iter().copied().all(can_project_cell)
             }
             Self::CameraFollow { source } => {
                 source.is_valid(case)
@@ -97,7 +97,7 @@ impl Witness {
     }
 }
 
-const fn projectable_cell(touch: types::Touch) -> bool {
+const fn can_project_cell(touch: types::Touch) -> bool {
     touch.cell.x.checked_mul(16).is_some() && touch.cell.y.checked_mul(16).is_some()
 }
 
