@@ -29,11 +29,11 @@ pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(),
     let produced_scan = SpriteScan::read(shown.settings);
     let passes =
         if recorded_scan == SpriteScan::Progressive && produced_scan == SpriteScan::Progressive {
-            1
+            std::slice::from_ref(&SpriteRows::All)
         } else {
-            2
+            &[SpriteRows::Even, SpriteRows::Odd]
         };
-    for parity in [SpriteRows::Even, SpriteRows::Odd].into_iter().take(passes) {
+    for &parity in passes {
         let expected = picture(
             &native,
             &record.oam,
