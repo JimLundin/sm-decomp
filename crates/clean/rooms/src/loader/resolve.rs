@@ -177,7 +177,7 @@ impl<'c> RoomAndEntrance<'c> {
         }
     }
 
-    fn version_the_run_chooses(&self, run: &Progress) -> Version {
+    fn version_for_run(&self, run: &Progress) -> Version {
         let entered = EnteredRoom {
             area: self.room.area,
             entered_by: self.doorway.map(|door| door.id),
@@ -194,7 +194,7 @@ impl<'c> RoomAndEntrance<'c> {
         sets: &OwnerSets,
         run: &Progress,
     ) -> Result<Chosen<'c>, RoomLoadRefusal> {
-        let version = self.version_the_run_chooses(run);
+        let version = self.version_for_run(run);
         let plan = self
             .room
             .version(version)
