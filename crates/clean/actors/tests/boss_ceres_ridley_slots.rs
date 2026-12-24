@@ -383,7 +383,7 @@ fn the_authored_calm_overlay_retains_its_anchor_and_lights_after_restore() {
 
 #[test]
 fn a_lights_only_head_steps_its_lights() {
-    let mut actors = StationActors::new(vec![head(&HeadActor::Lights)]).unwrap();
+    let mut actors = StationActors::new(roster(Some(head(&HeadActor::Lights)), 0)).unwrap();
     let turn = advance(&mut actors, &start()).overlay.unwrap();
     assert_eq!(turn.figure, None);
     assert_eq!(turn.lights.unwrap().beacon.map(BeaconStep::place), Some(0));
@@ -437,17 +437,17 @@ fn shaft_support_follows_stage_overlay_and_mounted_vents() {
     };
     let cases = [
         ShaftCase {
-            roster: vec![ordinary_door()],
+            roster: roster(None, 1),
             before_escape: ShaftSupport::WithoutRotation,
             escape: ShaftSupport::WithoutRotation,
         },
         ShaftCase {
-            roster: vec![head(&HeadActor::Lights)],
+            roster: roster(Some(head(&HeadActor::Lights)), 0),
             before_escape: ShaftSupport::WithoutRotation,
             escape: ShaftSupport::Neither,
         },
         ShaftCase {
-            roster: vec![head(&overlay())],
+            roster: roster(Some(head(&overlay())), 0),
             before_escape: ShaftSupport::Either,
             escape: ShaftSupport::WithRotation,
         },
@@ -975,7 +975,7 @@ fn incomplete_turn_inputs_leave_all_slots_untouched() {
 
 #[test]
 fn the_overlay_burst_changes_the_following_door_shake() {
-    let actors = StationActors::new(vec![head(&overlay()), ordinary_door()]).unwrap();
+    let actors = StationActors::new(roster(Some(head(&overlay())), 1)).unwrap();
     let start = FrameStart {
         progress: StationProgress {
             stage: Stage::Escape,
@@ -1354,7 +1354,8 @@ fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
         assert_eq!(run.baby_picture_sound(), Some((opportunity, cry)));
         assert!(run.colours.is_some());
 
-        let actors = StationActors::new(vec![head(&HeadActor::Ridley(with_baby))]).unwrap();
+        let actors =
+            StationActors::new(roster(Some(head(&HeadActor::Ridley(with_baby))), 0)).unwrap();
         let fixture = ShaftTurnContent::reference();
         let inputs = fixture.inputs(&actors, Some(&run), Stage::Escape);
         let frame = isolated_room_turn(&actors, &start(), inputs, &rules).unwrap();
@@ -1384,10 +1385,13 @@ fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
         phase: RidleyPhase::Getaway(GetawayState::WarningReady),
         ..ridley()
     };
-    let actors = StationActors::new(vec![head(&HeadActor::Warning {
-        state: warning,
-        last: returned,
-    })])
+    let actors = StationActors::new(roster(
+        Some(head(&HeadActor::Warning {
+            state: warning,
+            last: returned,
+        })),
+        0,
+    ))
     .unwrap();
     let english = WarningEnglishProgram {
         cells: Program(vec![
@@ -1464,7 +1468,7 @@ fn the_first_flyby_picture_publishes_stage_and_offer() {
         phase: RidleyPhase::GETAWAY_START,
         ..ridley()
     };
-    let mut actors = StationActors::new(vec![head(&HeadActor::Ridley(ready))]).unwrap();
+    let mut actors = StationActors::new(roster(Some(head(&HeadActor::Ridley(ready))), 0)).unwrap();
     let first = advance(&mut actors, &start());
     assert_eq!(
         first.sound_offers.late_room,
