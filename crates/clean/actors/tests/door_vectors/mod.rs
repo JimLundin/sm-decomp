@@ -334,16 +334,14 @@ impl FixtureRows {
         second: DoorCondition,
     ) {
         let at = self.entries[variant];
-        let StepIndex(entry_at) = at;
-        let Program(rows) = &mut self.rows;
-        let starting = target_of_jump(&rows[entry_at]);
-        let detour = StepIndex(rows.len());
-        rows.push(Step::Family(DoorChoice {
+        let starting = target_of_jump(self.rows.step(at).expect("expected the door entry"));
+        let detour = StepIndex(self.rows.steps().len());
+        self.rows.0.push(Step::Family(DoorChoice {
             when: second,
             then: starting,
             otherwise: at,
         }));
-        rows[entry_at] = Step::Family(DoorChoice {
+        *self.rows.step_mut(at).expect("expected the door entry") = Step::Family(DoorChoice {
             when: first,
             then: detour,
             otherwise: starting,
@@ -351,19 +349,29 @@ impl FixtureRows {
     }
 
     fn replace_opening_signals(&mut self, show: StepIndex, count: usize) {
-        let Program(rows) = &mut self.rows;
-        let StepIndex(choice_at) = show.next();
-        let choice = *door_choice(&mut rows[choice_at]);
-        let StepIndex(first_cue_at) = choice.then;
-        assert!(matches!(rows[first_cue_at], Step::Signal(OpeningSound)));
+        let choice_at = show.next();
+        let choice = *door_choice(
+            self.rows
+                .step_mut(choice_at)
+                .expect("expected the opening choice"),
+        );
+        let first_cue = self
+            .rows
+            .step(choice.then)
+            .expect("expected the opening cue");
+        assert!(matches!(first_cue, Step::Signal(OpeningSound)));
         let opening = choice.then.next();
-        let StepIndex(opening_at) = opening;
-        assert!(matches!(rows[opening_at], Step::Show { shows, .. }
+        let opening_show = self.rows.step(opening).expect("expected the opening show");
+        assert!(matches!(opening_show, Step::Show { shows, .. }
             if shows.presentation().phase == Phase::Opening(Quarter::First)));
-        let entrance = StepIndex(rows.len());
+        let entrance = StepIndex(self.rows.steps().len());
+        let Program(rows) = &mut self.rows;
         rows.extend(std::iter::repeat_n(Step::Signal(OpeningSound), count));
         rows.push(Step::Goto(opening));
-        rows[choice_at] = Step::Family(DoorChoice {
+        *self
+            .rows
+            .step_mut(choice_at)
+            .expect("expected the opening choice") = Step::Family(DoorChoice {
             then: entrance,
             ..choice
         });
@@ -822,8 +830,13 @@ impl InvalidRestore {
                 )
                 .unwrap();
                 let previous = first.0.checked_sub(1).unwrap();
-                assert!(matches!(rows[previous], Step::Signal(OpeningSound)));
-                StepIndex(previous)
+                let signal = StepIndex(previous);
+                let signal_row = program
+                    .rows()
+                    .step(signal)
+                    .expect("expected the preceding cue");
+                assert!(matches!(signal_row, Step::Signal(OpeningSound)));
+                signal
             }
             RowName::Show | RowName::Choice | RowName::Jump => {
                 self.show_or_continuation(program, variant)
@@ -844,8 +857,12 @@ impl InvalidRestore {
             return show;
         }
         let next = show.next();
+        let continuation = program
+            .rows()
+            .step(next)
+            .expect("expected the continuation");
         assert!(matches!(
-            (self.row, &program.rows().steps()[next.0]),
+            (self.row, continuation),
             (RowName::Choice, Step::Family(_)) | (RowName::Jump, Step::Goto(_))
         ));
         next
