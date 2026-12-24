@@ -332,11 +332,14 @@ fn colour_mismatches(row: &OutputRow, report: &ArrivalReport, goal: &Palette) ->
     palette_mismatches("colour", &expected, &arrival.colours)
 }
 
-fn palette_mismatches(what: &str, expected: &Palette, got: &Palette) -> Vec<String> {
+fn palette_mismatches(
+    what: &str,
+    Palette(expected): &Palette,
+    Palette(got): &Palette,
+) -> Vec<String> {
     expected
-        .0
         .iter()
-        .zip(&got.0)
+        .zip(got)
         .enumerate()
         .filter(|(_, (wanted, found))| wanted != found)
         .map(|(i, (wanted, found))| {
