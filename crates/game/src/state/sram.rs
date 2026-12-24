@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use types::file_select::Slot;
 
 pub const SAVE_RAM_BYTES: usize = 0x2000;
 
@@ -34,6 +35,33 @@ pub struct Checks {
     pub spare: Check,
 }
 
+struct CheckPlane {
+    first: u16,
+    second: u16,
+    third: u16,
+    spare: u16,
+}
+
+impl CheckPlane {
+    const fn from_words(words: [u16; CHECK_ENTRIES]) -> Self {
+        let [first, second, third, spare] = words;
+        Self {
+            first,
+            second,
+            third,
+            spare,
+        }
+    }
+
+    const fn file(&self, slot: Slot) -> u16 {
+        match slot {
+            Slot::First => self.first,
+            Slot::Second => self.second,
+            Slot::Third => self.third,
+        }
+    }
+}
+
 impl Checks {
     fn words(&self) -> impl Iterator<Item = u16> + '_ {
         let checks = || self.files.iter().chain([&self.spare]);
@@ -43,20 +71,17 @@ impl Checks {
     }
 
     fn read(words: &mut impl Iterator<Item = u16>) -> Self {
-        let sums: [u16; CHECK_ENTRIES] = take(words);
-        let complements: [u16; CHECK_ENTRIES] = take(words);
-        let [file_sums @ .., sum] = sums;
-        let [file_complements @ .., complement] = complements;
-        let mut files = file_sums
-            .into_iter()
-            .zip(file_complements)
-            .map(|(checksum, inverse)| Check {
-                sum: checksum,
-                complement: inverse,
-            });
+        let sums = CheckPlane::from_words(take(words));
+        let complements = CheckPlane::from_words(take(words));
         Self {
-            files: std::array::from_fn(|_| files.next().unwrap_or_default()),
-            spare: Check { sum, complement },
+            files: [Slot::First, Slot::Second, Slot::Third].map(|slot| Check {
+                sum: sums.file(slot),
+                complement: complements.file(slot),
+            }),
+            spare: Check {
+                sum: sums.spare,
+                complement: complements.spare,
+            },
         }
     }
 }
