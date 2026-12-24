@@ -16,7 +16,8 @@ use scenes::intro::{
     IntroContent, IntroCut, IntroCutEvent, IntroEntered, IntroEvent, IntroInstallation,
     IntroReport, IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroSample,
     IntroTiming, IntroWork, LENT_EQUIPMENT, Language, Letter, Offer, PreparedFrame, Publication,
-    RoomContributions, RoomPicture, Rules, SamusTurn, ScriptContext, Shows, Step, enter, take_cut,
+    RoomContributions, RoomPicture, Rules, SamusTurn, Script, ScriptContext, Shows, Step, enter,
+    take_cut,
 };
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -460,18 +461,21 @@ fn long_show(shows: Shows) -> Step {
     }
 }
 
+fn held_script<Key>(_: Key) -> Script {
+    Program(Vec::from([long_show(Shows::Nothing)]))
+}
+
 fn content() -> IntroContent {
-    let held = || Program(Vec::from([long_show(Shows::Nothing)]));
-    let mut pages = EnumMap::from_fn(|_| held());
+    let mut pages = EnumMap::from_fn(held_script);
     pages[PageScript::One] = Program(Vec::from([long_show(Shows::Text(Letter {
         glyph: PAGE_LETTER,
         at: TextPlace { column: 2, row: 3 },
     }))]));
     IntroContent {
         pages,
-        eyes: EnumMap::from_fn(|_| held()),
-        baby: EnumMap::from_fn(|_| held()),
-        caret: EnumMap::from_fn(|_| held()),
+        eyes: EnumMap::from_fn(held_script),
+        baby: EnumMap::from_fn(held_script),
+        caret: EnumMap::from_fn(held_script),
         full: Palette([Colour::BLACK; PALETTE_SLOTS]),
         sets: EnumMap::from_fn(|_| DissolveSets {
             dims: Vec::new(),
