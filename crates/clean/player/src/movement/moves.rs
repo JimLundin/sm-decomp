@@ -317,10 +317,9 @@ impl Samus {
         self.run.way = Side::of(self.pose.facing);
         let pull_speed = self.getaway_release_speed.unwrap_or(amount);
         let by = self.pull(pull_speed, t.rules);
-        Ok(if self.vertical_step(by, travelled, t)?.is_some() {
-            Met::Floor
-        } else {
-            Met::NoFloor
+        Ok(match self.vertical_step(by, travelled, t)? {
+            Some(Stop::Flat | Stop::Seats | Stop::Enemy) => Met::Floor,
+            None => Met::NoFloor,
         })
     }
 
