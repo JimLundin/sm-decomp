@@ -1018,29 +1018,25 @@ fn rules(given: Option<&RulesRow>) -> Rules {
     let Some(supplied) = given else {
         return rules;
     };
-    let families = [
-        (Family::Bomb, &supplied.bomb),
-        (Family::Crumble, &supplied.crumble),
-        (Family::PowerBomb, &supplied.power_bomb),
-        (Family::Shot, &supplied.shot),
-        (Family::Speed, &supplied.speed),
-        (Family::SuperMissile, &supplied.super_missile),
-    ];
-    for (family, row) in families {
-        adjust(&mut rules.families[family], row.as_ref(), family_act);
+    for (family, defaults) in &mut rules.families {
+        let override_row = match family {
+            Family::Bomb => &supplied.bomb,
+            Family::Crumble => &supplied.crumble,
+            Family::PowerBomb => &supplied.power_bomb,
+            Family::Shot => &supplied.shot,
+            Family::Speed => &supplied.speed,
+            Family::SuperMissile => &supplied.super_missile,
+        };
+        adjust(defaults, override_row.as_ref(), family_act);
     }
-    if let Some(nothing) = &supplied.marked_nothing {
-        let met_as = [
-            (MetAs::Bomb, &nothing.bomb),
-            (MetAs::Crumble, &nothing.crumble),
-            (MetAs::Shot, &nothing.shot),
-        ];
-        for (contact, row) in met_as {
-            adjust(
-                &mut rules.marked_nothing[contact],
-                row.as_ref(),
-                marked_nothing_act,
-            );
+    if let Some(authored) = &supplied.marked_nothing {
+        for (contact, defaults) in &mut rules.marked_nothing {
+            let override_row = match contact {
+                MetAs::Bomb => &authored.bomb,
+                MetAs::Crumble => &authored.crumble,
+                MetAs::Shot => &authored.shot,
+            };
+            adjust(defaults, override_row.as_ref(), marked_nothing_act);
         }
     }
     Rules {
