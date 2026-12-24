@@ -2,7 +2,7 @@ use super::{
     ActorFamily, BEACON, BODY_SETS, CERES_DOOR, CERES_DOOR_PLACE, CERES_RIDLEY, CERES_RIDLEY_PLACE,
     CERES_STEAM_PLACE, Colour, DoorEnemyTiles, END_OF_SET, END_OF_STEPS, EYE_SETS, EYE_STEPS,
     EnemyGraphics, EnemySheets, EnemyTilePatch, EnemyTileSource, LOAD, Lorom, PLACES, Pair,
-    PopulationEntry, ROW_COLOURS, Reader, Refused, RomAddress, SIDEHOPPER, SPECIES_BANK, Side,
+    PopulationEntry, ROW_COLOURS, Reader, Refused, RomAddress, SIDEHOPPER, Side, SpeciesKey,
     SpriteRow, TAIL_WORTH_LOAD, TAIL_WORTH_STORE, TileRef, VentMount, Why, Wrapping, beacon,
     ceres_door_kind, ceres_ridley_colours, ceres_tail_worth, door_enemy_tiles, drawing_depths,
     graphics_set, import, room_population, starting_enemy_tiles, world,
@@ -232,8 +232,8 @@ fn population(entries: &[[u16; 8]]) -> Vec<u8> {
     image(RomAddress::new(0xa1, 0x8000), &bytes)
 }
 
-const fn entry(species: u16, x: u16, [first, second]: [u16; 2]) -> [u16; 8] {
-    [species, x, 0x48, 0, 0, 0, first, second]
+const fn entry(species: SpeciesKey, x: u16, [first, second]: [u16; 2]) -> [u16; 8] {
+    [species.address().offset, x, 0x48, 0, 0, 0, first, second]
 }
 
 #[test]
@@ -242,7 +242,7 @@ fn every_population_entry_keeps_its_slot_place_and_parameter() {
     let image = population(&[
         entry(CERES_DOOR_PLACE, 0x10, [3, 0]),
         entry(CERES_RIDLEY_PLACE, 0x20, [0, 0]),
-        entry(0xd93f, 0x30, [7, 9]),
+        entry(SpeciesKey(0xd93f), 0x30, [7, 9]),
         entry(CERES_STEAM_PLACE, 0x40, [4, 0]),
     ]);
     let rom = Lorom::new(&image);
@@ -296,7 +296,7 @@ fn a_room_can_omit_ridley_but_cannot_repeat_him_or_name_an_unregistered_species(
         Err(Refused::new("Ceres Ridley placements", Why::Layout))
     );
     for (species, parameter, record) in [
-        (0x1234, 0, "population species"),
+        (SpeciesKey(0x1234), 0, "population species"),
         (CERES_DOOR_PLACE, 7, "Ceres door kind"),
         (CERES_STEAM_PLACE, 6, "Ceres steam vent direction"),
     ] {
@@ -368,12 +368,12 @@ impl SpeciesSheet {
 
 const ENEMY_SHEETS: [SpeciesSheet; 2] = [
     SpeciesSheet {
-        header_at: RomAddress::new(SPECIES_BANK, CERES_RIDLEY_PLACE),
+        header_at: CERES_RIDLEY_PLACE.address(),
         transfer_word: 0x20,
         graphics: RomAddress::new(0x90, 0x9000),
     },
     SpeciesSheet {
-        header_at: RomAddress::new(SPECIES_BANK, CERES_DOOR_PLACE),
+        header_at: CERES_DOOR_PLACE.address(),
         transfer_word: 0x8020,
         graphics: RomAddress::new(0x90, 0x9100),
     },
@@ -385,7 +385,13 @@ fn enemy_tile_fixture() -> Vec<u8> {
     crate::rom::write_test_words(
         &mut image,
         at,
-        &[CERES_RIDLEY_PLACE, 1, CERES_DOOR_PLACE, 0x2002, END_OF_SET],
+        &[
+            CERES_RIDLEY_PLACE.address().offset,
+            1,
+            CERES_DOOR_PLACE.address().offset,
+            0x2002,
+            END_OF_SET,
+        ],
     );
     for sheet in &ENEMY_SHEETS {
         crate::rom::write_test_words(&mut image, sheet.header_at, &sheet.words());
@@ -452,8 +458,9 @@ fn both_enemy_paths_reference_the_same_imported_species_sheets() {
 fn both_enemy_paths_refuse_incomplete_tiles_in_set_order() {
     let at = RomAddress::new(SETS, 0x9000);
     let mut image = enemy_tile_fixture();
-    let ridley = RomAddress::new(SPECIES_BANK, CERES_RIDLEY_PLACE);
-    let door_graphics = RomAddress::new(SPECIES_BANK, CERES_DOOR_PLACE + 54);
+    let ridley = CERES_RIDLEY_PLACE.address();
+    let door_header = CERES_DOOR_PLACE.address();
+    let door_graphics = RomAddress::new(door_header.bank, door_header.offset + 54);
     crate::rom::write_test_words(&mut image, ridley, &[34]);
     crate::rom::write_test_words(&mut image, door_graphics, &[0]);
     let arrival =

@@ -21,32 +21,34 @@ use std::num::Wrapping;
 
 struct SpeciesPlace {
     id: SpeciesId,
-    pointer: u16,
+    pointer: SpeciesKey,
 }
 
 impl SpeciesPlace {
-    const fn new(id: SpeciesId, pointer: u16) -> Self {
+    const fn new(id: SpeciesId, pointer: SpeciesKey) -> Self {
         Self { id, pointer }
     }
 }
 
 const PLACES: [SpeciesPlace; 10] = [
-    SpeciesPlace::new(MORPH_BALL_EYE, 0xe6bf),
-    SpeciesPlace::new(ELEVATOR, 0xd73f),
-    SpeciesPlace::new(BLUE_BRINSTAR_FACE_BLOCK, 0xea7f),
-    SpeciesPlace::new(SUPER_SIDEHOPPER, 0xd9bf),
+    SpeciesPlace::new(MORPH_BALL_EYE, SpeciesKey::MORPH_BALL_EYE),
+    SpeciesPlace::new(ELEVATOR, SpeciesKey::ELEVATOR),
+    SpeciesPlace::new(
+        BLUE_BRINSTAR_FACE_BLOCK,
+        SpeciesKey::BLUE_BRINSTAR_FACE_BLOCK,
+    ),
+    SpeciesPlace::new(SUPER_SIDEHOPPER, SpeciesKey(0xd9bf)),
     SpeciesPlace::new(CERES_DOOR, CERES_DOOR_PLACE),
     SpeciesPlace::new(CERES_RIDLEY, CERES_RIDLEY_PLACE),
-    SpeciesPlace::new(SIDEHOPPER, 0xd93f),
-    SpeciesPlace::new(GEEGA, 0xf253),
-    SpeciesPlace::new(ZOOMER, 0xdcff),
-    SpeciesPlace::new(ROACH, 0xd87f),
+    SpeciesPlace::new(SIDEHOPPER, SpeciesKey(0xd93f)),
+    SpeciesPlace::new(GEEGA, SpeciesKey(0xf253)),
+    SpeciesPlace::new(ZOOMER, SpeciesKey(0xdcff)),
+    SpeciesPlace::new(ROACH, SpeciesKey(0xd87f)),
 ];
 
-const CERES_DOOR_PLACE: u16 = 0xe23f;
-const CERES_RIDLEY_PLACE: u16 = 0xe13f;
-const CERES_STEAM_PLACE: u16 = 0xe1ff;
-const SPECIES_BANK: u8 = 0xa0;
+const CERES_DOOR_PLACE: SpeciesKey = SpeciesKey(0xe23f);
+const CERES_RIDLEY_PLACE: SpeciesKey = SpeciesKey(0xe13f);
+const CERES_STEAM_PLACE: SpeciesKey = SpeciesKey(0xe1ff);
 const PALETTE_POINTER: usize = 2;
 const PALETTE_BANK: usize = 0x0c;
 const END_OF_SET: u16 = 0xffff;
@@ -86,8 +88,8 @@ const ROW_BYTES: usize = 2 * ROW_COLOURS;
 pub(crate) fn drawing_depths(
     rom: Lorom<'_>,
 ) -> Result<data::assets::actors::DrawingDepths, Refused> {
-    let depth = |at| {
-        crate::enemy::species(rom, SpeciesKey(at))?
+    let depth = |key| {
+        crate::enemy::species(rom, key)?
             .layer
             .try_into()
             .map_err(|_| Refused::new("actor drawing depth", Why::Range))
@@ -105,7 +107,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Actors, Refused> {
         .map(|&SpeciesPlace { id, pointer }| {
             let name = format!("species {} palette", id.0);
             let read = Reader::new(rom, &name);
-            let header = RomAddress::new(SPECIES_BANK, pointer);
+            let header = pointer.address();
             let [bank, _] = read
                 .word(read.advance(header, PALETTE_BANK)?)?
                 .to_le_bytes();
@@ -132,7 +134,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Actors, Refused> {
 
 fn door_radius(rom: Lorom<'_>) -> Result<types::Radius, Refused> {
     let read = Reader::new(rom, "Ceres door species");
-    let door = RomAddress::new(SPECIES_BANK, CERES_DOOR_PLACE);
+    let door = CERES_DOOR_PLACE.address();
     let [x, y] = read.word_array(read.advance(door, 8)?)?;
     Ok(types::Pair {
         x: Wrapping(x),
@@ -179,10 +181,10 @@ pub fn room_population(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<PopulationE
     let mut entries = Vec::with_capacity(population.placements.len());
     for placed in population.placements {
         let family = match placed.species {
-            SpeciesKey(CERES_DOOR_PLACE) => ceres_door_kind(placed.parameter_1)
+            CERES_DOOR_PLACE => ceres_door_kind(placed.parameter_1)
                 .ok_or_else(|| Refused::new("Ceres door kind", Why::Unknown))?,
-            SpeciesKey(CERES_RIDLEY_PLACE) => ActorFamily::Ridley,
-            SpeciesKey(CERES_STEAM_PLACE) => ActorFamily::Vent(vent_mount(placed.parameter_1)?),
+            CERES_RIDLEY_PLACE => ActorFamily::Ridley,
+            CERES_STEAM_PLACE => ActorFamily::Vent(vent_mount(placed.parameter_1)?),
             key => ActorFamily::Other {
                 species: world::Species(
                     species_id(key)
@@ -214,7 +216,7 @@ pub fn room_population(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<PopulationE
 fn species_id(key: SpeciesKey) -> Option<SpeciesId> {
     PLACES
         .iter()
-        .find(|entry| SpeciesKey(entry.pointer) == key)
+        .find(|entry| entry.pointer == key)
         .map(|entry| entry.id)
 }
 
