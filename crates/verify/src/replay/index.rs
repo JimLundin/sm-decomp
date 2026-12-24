@@ -504,7 +504,10 @@ enum PacketRoles {
 const INVALID_NATIVE_PACKET: &str = "invalid or duplicate native packet";
 
 impl PacketRoles {
-    const fn admitting(self, packet: &NativePacket) -> Option<Self> {
+    fn admitting(self, packet: &NativePacket) -> Option<Self> {
+        if !packet.is_valid() {
+            return None;
+        }
         match (self, packet) {
             (Self::Empty, NativePacket::Sender(_)) => Some(Self::Sender),
             (Self::Empty, NativePacket::Audio(_)) => Some(Self::Audio),
@@ -518,14 +521,13 @@ impl PacketRoles {
 }
 
 fn validate_native_packets(packets: &[NativePacket]) -> Result<(), &'static str> {
-    let mut roles = PacketRoles::Empty;
-    for packet in packets {
-        if !packet.is_valid() {
-            return Err(INVALID_NATIVE_PACKET);
-        }
-        roles = roles.admitting(packet).ok_or(INVALID_NATIVE_PACKET)?;
+    match packets
+        .iter()
+        .try_fold(PacketRoles::Empty, PacketRoles::admitting)
+    {
+        Some(_) => Ok(()),
+        None => Err(INVALID_NATIVE_PACKET),
     }
-    Ok(())
 }
 
 fn inherit_requirements(
