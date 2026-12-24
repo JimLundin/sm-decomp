@@ -7,6 +7,7 @@ use scenes::zebes::content::{
     CaptionContent, DrawingPages, PixelPoint, PlacedPicture, PlanetPictures, SpritePictureRef,
     StarField, SubtitleChoice, ZebesScene,
 };
+use scenes::zebes::report::SpriteDraw;
 use scenes::zebes::{
     CaptionAge, ColourEffectRequest, FrameAdvance, MosaicWidth, PictureMotion, PlacedPictures,
     QuarterBeat, Rules, StartingPalette, ZebesPicture, ZebesReport, ZebesStage, ZebesState,
@@ -327,24 +328,20 @@ fn check_sprites(id: &str, report: &ZebesReport, state: &ZebesState, scene: &Zeb
     let expected: Vec<_> = state
         .pictures
         .iter()
-        .filter_map(|(which, motion)| Some((which.content(scene)?, (*motion)?)))
-        .map(|(content, motion)| {
-            (
-                content.picture,
-                content.palette,
-                point([
-                    motion.position.x.words().0.cast_signed(),
-                    motion.position.y.words().0.cast_signed(),
-                ]),
-            )
+        .filter_map(|(which, placed)| {
+            let content = which.content(scene)?;
+            let motion = placed.as_ref()?;
+            Some(SpriteDraw {
+                picture: content.picture,
+                palette: content.palette,
+                anchor: PixelPoint {
+                    x: motion.position.x.words().0.cast_signed(),
+                    y: motion.position.y.words().0.cast_signed(),
+                },
+            })
         })
         .collect();
-    let drawn: Vec<_> = report
-        .picture
-        .sprites
-        .iter()
-        .map(|sprite| (sprite.picture, sprite.palette, sprite.anchor))
-        .collect();
+    let drawn = report.picture.sprites.as_slice();
     assert_eq!(drawn, expected, "{id}: sprites");
 }
 
