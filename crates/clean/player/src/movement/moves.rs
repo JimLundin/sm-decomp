@@ -343,14 +343,14 @@ impl Samus {
         Ok(moved.stop)
     }
 
-    fn finish_walk(&mut self, stop: Option<Stop>, stride: Stride, doing: Doing) {
-        let stopped = stop.is_some();
-        let halted = stopped || stride == Stride::DashThenHalt;
-        if halted {
-            self.run.halt();
-        }
-        if stopped || doing == Doing::Ball && halted {
-            self.run.dashing = Dashing::Off;
+    const fn finish_walk(&mut self, stop: Option<Stop>, stride: Stride, doing: Doing) {
+        match (stop, stride, doing) {
+            (Some(_), _, _) | (None, Stride::DashThenHalt, Doing::Ball) => {
+                self.run.halt();
+                self.run.dashing = Dashing::Off;
+            }
+            (None, Stride::DashThenHalt, _) => self.run.halt(),
+            (None, _, _) => {}
         }
     }
 
