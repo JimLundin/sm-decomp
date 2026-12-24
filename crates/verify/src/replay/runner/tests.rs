@@ -159,7 +159,7 @@ fn native_expected_mutation_cannot_change_carried_production() {
         let _ = admitted.execute(0).unwrap();
     }
     let ExpectedReader::Audio(tape) = &mut altered.expected else {
-        panic!()
+        panic!("expected the Audio reader before corrupting the observation")
     };
     let observed = tape
         .cuts
@@ -177,7 +177,7 @@ fn native_expected_mutation_cannot_change_carried_production() {
         Err(Outcome::Difference { cut: 1, field: actual }) if actual == field));
     assert!(altered.production.state().eq(reference.production.state()));
     let ExpectedReader::Audio(audio_tape) = &mut altered.expected else {
-        panic!()
+        panic!("expected the Audio reader before removing the cut")
     };
     audio_tape.cuts.retain(|cut| cut.number != 1);
     assert!(matches!(
