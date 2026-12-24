@@ -16,7 +16,11 @@ fn flyby_compares_the_shown_plane_tiles_and_body_colours() -> Result<(), Outcome
     );
     let first = rows.record(1158)?;
     let live = &run.view()?.video.video;
-    let (display, picture, expected) = native(&first)?;
+    let NativePicture {
+        display,
+        picture,
+        expected,
+    } = native(&first)?;
     let check = |video: &Video| compare(&first, &picture, &expected, video);
     check(live)?;
 
@@ -66,7 +70,11 @@ fn flyby_compares_the_shown_plane_tiles_and_body_colours() -> Result<(), Outcome
         ReplayStop::expected_end(112)
     );
     let last = rows.record(1270)?;
-    let (_, last_picture, last_expected) = native(&last)?;
+    let NativePicture {
+        picture: last_picture,
+        expected: last_expected,
+        ..
+    } = native(&last)?;
     let mut resumed_video = resumed.view()?.video.video.clone();
     let check_last = |video: &Video| compare(&last, &last_picture, &last_expected, video);
     check_last(&resumed_video)?;
@@ -87,13 +95,23 @@ fn flyby_compares_the_shown_plane_tiles_and_body_colours() -> Result<(), Outcome
     Ok(())
 }
 
-fn native(record: &FrameRecord) -> Result<(Registers, Picture, Vec<Observation>), Outcome> {
+struct NativePicture {
+    display: Registers,
+    picture: Picture,
+    expected: Vec<Observation>,
+}
+
+fn native(record: &FrameRecord) -> Result<NativePicture, Outcome> {
     let display = display(record)?;
     let picture = Picture::read(record, &display)?;
     let mut expected = plane(&display, affine_scroll(record)?)?;
     expected.extend(picture.tiles(&record.vram)?);
     expected.push(picture.colours(&record.cgram)?);
-    Ok((display, picture, expected))
+    Ok(NativePicture {
+        display,
+        picture,
+        expected,
+    })
 }
 
 fn compare(
