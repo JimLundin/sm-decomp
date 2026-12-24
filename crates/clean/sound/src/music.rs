@@ -1,7 +1,8 @@
 use crate::audio::{
-    Articulation, Loudness, LoudnessRamp, MusicEvent, MusicTurns, SongMix, SongState, TrackContent,
-    TrackPosition, TrackState, count_down,
+    Articulation, EchoWrites, Loudness, LoudnessRamp, MusicEvent, MusicTurns, SongMix, SongState,
+    TrackContent, TrackPosition, TrackState, VoiceId, count_down,
 };
+use std::collections::BTreeSet;
 use std::num::NonZeroU8;
 const FRACTIONS: u16 = 256;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -224,20 +225,23 @@ impl TrackState {
                 voices,
                 left,
                 right,
-            } => {
-                mix.echo_voices.clone_from(voices);
-                mix.echo_left = fractional(*left);
-                mix.echo_right = fractional(*right);
-                mix.echo_enabled = crate::audio::EchoWrites::Enabled;
-            }
+            } => mix.set_echo_mix(
+                voices,
+                EchoLevels {
+                    left: *left,
+                    right: *right,
+                },
+            ),
             &MusicEvent::EchoSpace {
                 delay,
                 feedback,
                 filter,
             } => {
-                mix.echo_delay = delay;
-                mix.feedback = feedback;
-                mix.filter = filter;
+                mix.set_echo_space(EchoSpace {
+                    delay,
+                    feedback,
+                    filter,
+                });
             }
             MusicEvent::Sustain | MusicEvent::Repeat { .. } | MusicEvent::Complete => {}
         }
@@ -255,5 +259,38 @@ impl TrackState {
             self.loudness = Loudness(fractional(ramp.target));
             self.ramp = None;
         }
+    }
+}
+
+struct EchoLevels {
+    left: u8,
+    right: u8,
+}
+
+struct EchoSpace {
+    delay: u8,
+    feedback: u8,
+    filter: u16,
+}
+
+impl SongMix {
+    fn set_echo_mix(&mut self, voices: &BTreeSet<VoiceId>, EchoLevels { left, right }: EchoLevels) {
+        self.echo_voices.clone_from(voices);
+        self.echo_left = fractional(left);
+        self.echo_right = fractional(right);
+        self.echo_enabled = EchoWrites::Enabled;
+    }
+
+    const fn set_echo_space(
+        &mut self,
+        EchoSpace {
+            delay,
+            feedback,
+            filter,
+        }: EchoSpace,
+    ) {
+        self.echo_delay = delay;
+        self.feedback = feedback;
+        self.filter = filter;
     }
 }
