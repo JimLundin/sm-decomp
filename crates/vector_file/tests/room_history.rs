@@ -25,7 +25,7 @@ fn each_screen_history_citation_names_a_rule_of_its_owners() -> Result<(), Strin
     }
     let cases: Loader = vector_file::load("world-room-loader")?;
     for row in cases.history {
-        if let Some(id) = row.covers.iter().find(|id| !rules.contains(*id)) {
+        if let Some(id) = row.covers.iter().find(|id| !rules.contains(id.as_str())) {
             return Err(format!("{} cites unknown rule {id}", row.id));
         }
     }
