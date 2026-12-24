@@ -37,10 +37,10 @@ impl Ladder {
                         .map_err(|error| format!("{}: {line}: {error}", manifest.display()))?;
                     Ok((number, sha.trim().to_owned()))
                 })
-                .collect::<Result<_, String>>()?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
-            Err(error) => return Err(format!("{}: {error}", manifest.display())),
-        };
+                .collect::<Result<_, String>>(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
+            Err(error) => Err(format!("{}: {error}", manifest.display())),
+        }?;
         Ok(Self { directory, rungs })
     }
 
