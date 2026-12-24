@@ -527,6 +527,18 @@ fn area_flag_bytes(ContentFlags(flags): &ContentFlags) -> EnumMap<Area, u8> {
     bytes
 }
 
+struct ProgressFlagSpans {
+    changed_locations: std::ops::Range<usize>,
+    items: std::ops::Range<usize>,
+    doors: std::ops::Range<usize>,
+}
+
+const PROGRESS_FLAGS: ProgressFlagSpans = ProgressFlagSpans {
+    changed_locations: 16..80,
+    items: 80..144,
+    doors: 144..208,
+};
+
 fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
     let events = data::room::EVENTS
         .into_iter()
@@ -558,9 +570,9 @@ fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
         events,
         bosses,
         item_count,
-        items: content(window(raw, 80..144)),
-        changed_locations: content(window(raw, 16..80)),
-        doors: content(window(raw, 144..208)),
+        items: content(window(raw, PROGRESS_FLAGS.items)),
+        changed_locations: content(window(raw, PROGRESS_FLAGS.changed_locations)),
+        doors: content(window(raw, PROGRESS_FLAGS.doors)),
         stations: content(&stations),
         elevators: content(&elevators),
         maps_collected,
@@ -593,13 +605,19 @@ fn encode_progress(progress: &Progress, raw: &mut [u8]) {
         write(raw, 216_usize.wrapping_add(slot), stations[area]);
         write(raw, 217_usize.wrapping_add(slot), elevators[area]);
     }
-    for (span, flags) in [
-        (16..80, &progress.changed_locations),
-        (80..144, &progress.items),
-        (144..208, &progress.doors),
-    ] {
-        write_content(raw.get_mut(span).unwrap_or_default(), flags);
-    }
+    write_content(
+        raw.get_mut(PROGRESS_FLAGS.changed_locations)
+            .unwrap_or_default(),
+        &progress.changed_locations,
+    );
+    write_content(
+        raw.get_mut(PROGRESS_FLAGS.items).unwrap_or_default(),
+        &progress.items,
+    );
+    write_content(
+        raw.get_mut(PROGRESS_FLAGS.doors).unwrap_or_default(),
+        &progress.doors,
+    );
 }
 
 const fn reserve_mode(value: u16) -> Stored<ReserveMode> {
