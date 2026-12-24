@@ -58,15 +58,7 @@ pub fn show(
         .sets
         .get(usize::from(step.place()))
         .ok_or(LightsFault::Set)?;
-    let shown = palette
-        .current
-        .0
-        .iter_mut()
-        .skip(BeaconColours::FIRST)
-        .take(BeaconColours::SHADES);
-    for (colour, shade) in shown.zip(set) {
-        *colour = *shade;
-    }
+    palette.current.lay_from(BeaconColours::FIRST, set);
     Ok(())
 }
 
