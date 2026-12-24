@@ -370,10 +370,7 @@ fn check_projected(vector: &AppendVector) {
         "{id}: her signed screen positions"
     );
     let [origin_x, origin_y] = vector.art_origin.unwrap();
-    for (draw, parts) in [
-        (&draws[0], step.upper.as_ref().unwrap()),
-        (&draws[2], step.lower.as_ref().unwrap()),
-    ] {
+    let check_content = |draw: &BodyDraw, parts: &[BodyPiece]| {
         let actual = draw
             .pieces
             .iter()
@@ -388,7 +385,17 @@ fn check_projected(vector: &AppendVector) {
             actual.eq(from_origin),
             "{id}: each map piece is at the art origin plus its offset"
         );
-    }
+    };
+    let [upper, _, lower] = draws.first_chunk::<3>().unwrap();
+    let StepPicture {
+        upper: authored_upper,
+        lower: authored_lower,
+        ..
+    } = step;
+    let upper_art = authored_upper.as_ref().unwrap();
+    let lower_art = authored_lower.as_ref().unwrap();
+    check_content(upper, upper_art);
+    check_content(lower, lower_art);
     let placed = appended(&draws, vector.start.unwrap()).writes;
     let actual: Vec<_> = placed
         .iter()
