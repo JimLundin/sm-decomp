@@ -277,9 +277,10 @@ impl Production {
         let Some(VideoState::Room(mut video)) = world.video.take() else {
             return Err(ShaftAdmissionFault::Scope);
         };
-        let (Some(_), Some(progress)) = (world.frame_clock, world.progress.as_ref()) else {
+        let Some(_) = world.frame_clock else {
             return Err(ShaftAdmissionFault::Scope);
         };
+        let progress = world.progress.as_ref().ok_or(ShaftAdmissionFault::Scope)?;
         let cartridge = world
             .cartridge
             .as_deref()
@@ -293,11 +294,15 @@ impl Production {
             .departure_shadows(&video)
             .ok_or(ShaftAdmissionFault::Shadows)?;
         let live = room.blackout.take().ok_or(ShaftAdmissionFault::Scope)?;
-        let (Some(SceneContent::Played(assets)), Some(rules)) =
-            (&self.context.content.scene, &self.context.rules.played)
-        else {
+        let Some(SceneContent::Played(assets)) = &self.context.content.scene else {
             return Err(ShaftAdmissionFault::Scope);
         };
+        let rules = self
+            .context
+            .rules
+            .played
+            .as_ref()
+            .ok_or(ShaftAdmissionFault::Scope)?;
         let (hud, pictures) = room.locked_hud(assets, rules, progress);
         let content = super::escape_departure::Content {
             shaft: super::blackout::Content {
