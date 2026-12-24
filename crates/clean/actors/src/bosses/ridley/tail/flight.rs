@@ -247,12 +247,14 @@ impl FlightTail {
         her: Option<&Her>,
     ) -> Option<EffectOffer> {
         let swish = self.swish.tick(self.pace);
-        let swings = aim.phase != RidleyPhase::GETAWAY_START;
-        if swings {
+        let motion = if aim.phase == RidleyPhase::GETAWAY_START {
+            TailMotion::Carry
+        } else {
             self.aim_or_recover(aim, her);
-        }
+            TailMotion::Swing
+        };
         let mut walk = TailWalk {
-            phase: aim.phase,
+            motion,
             curl,
             pace: self.pace,
             mark: self.mark,
@@ -310,8 +312,13 @@ enum Bend {
     Skip,
 }
 
+enum TailMotion {
+    Carry,
+    Swing,
+}
+
 struct TailWalk {
-    phase: RidleyPhase,
+    motion: TailMotion,
     curl: TailCurl,
     pace: SwingPace,
     mark: Option<TailMark>,
@@ -326,10 +333,10 @@ impl TailWalk {
             segment.swing = TailSwing::Swinging;
             segment.way = way;
         }
-        let bend = match (self.phase, segment.swing) {
-            (RidleyPhase::GETAWAY_START, _) => Bend::Skip,
-            (_, TailSwing::Holding) => Bend::Apply,
-            (_, TailSwing::Swinging) => self.advance_swing(segment),
+        let bend = match (&self.motion, segment.swing) {
+            (TailMotion::Carry, _) => Bend::Skip,
+            (TailMotion::Swing, TailSwing::Holding) => Bend::Apply,
+            (TailMotion::Swing, TailSwing::Swinging) => self.advance_swing(segment),
         };
         if matches!(bend, Bend::Apply) {
             segment.bend(&self.joint);
