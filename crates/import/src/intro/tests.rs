@@ -11,6 +11,10 @@ use types::program::{At, Frames, Step, StepIndex, Times};
 struct Image(Vec<u8>);
 
 impl Image {
+    fn bytes(&self) -> &[u8] {
+        &self.0
+    }
+
     fn put(&mut self, bank: u8, offset: u16, words: &[u16]) {
         let at = Lorom::new(&self.0)
             .file_offset(RomAddress::new(bank, offset))
@@ -162,7 +166,16 @@ fn the_scripts_are_read_from_their_lists() {
             Step::End,
         ]
     );
-    let [page_one, _, _, _, page_five, _] = &places.pages;
+    let page_one = places
+        .pages
+        .iter()
+        .find(|row| row.script == PageScript::One)
+        .unwrap();
+    let page_five = places
+        .pages
+        .iter()
+        .find(|row| row.script == PageScript::Five)
+        .unwrap();
     assert_eq!(page_one.step_at(0x9208), Some(At::On(StepIndex(0))));
     assert_eq!(page_five.step_at(0x9000), Some(At::Before(StepIndex(0))));
     assert_eq!(page_five.step_at(0x9008), Some(At::On(StepIndex(0))));
@@ -289,4 +302,161 @@ fn a_repeat_can_reach_a_hold_before_its_enclosing_loop() {
         import(Lorom::new(&image.0)),
         Err(error) if error == Refused::new("intro baby", Why::Layout)
     ));
+}
+
+struct TextList {
+    link: ListLink,
+    hold: u16,
+}
+
+const DISTINCT_LINKS: [TextList; 7] = [
+    TextList {
+        link: ListLink {
+            header: 0xcf43,
+            list: 0x9300,
+        },
+        hold: 11,
+    },
+    TextList {
+        link: ListLink {
+            header: 0xcf49,
+            list: 0x9310,
+        },
+        hold: 27,
+    },
+    TextList {
+        link: ListLink {
+            header: 0xcf4f,
+            list: 0x9320,
+        },
+        hold: 43,
+    },
+    TextList {
+        link: ListLink {
+            header: 0xcf55,
+            list: 0x9330,
+        },
+        hold: 59,
+    },
+    TextList {
+        link: ListLink {
+            header: 0xcf5b,
+            list: 0x9340,
+        },
+        hold: 75,
+    },
+    TextList {
+        link: ListLink {
+            header: 0xcf61,
+            list: 0x9350,
+        },
+        hold: 91,
+    },
+    TextList {
+        link: ListLink {
+            header: 0xcf67,
+            list: 0x9360,
+        },
+        hold: 107,
+    },
+];
+
+fn distinct_script_roles() -> Image {
+    let mut image = scene();
+    for TextList {
+        link: ListLink { header, list },
+        hold,
+    } in DISTINCT_LINKS
+    {
+        image.put(0x8b, header, &[list]);
+        image.put(0x8c, list, &[hold, 0, 0xd683, 0x9698]);
+    }
+    image.put(0x8c, 0xd613, &[18, 0, 0xd683, 0x9698]);
+    image.put(0x8b, 0xce71, &[0x9380]);
+    image.put(0x8b, 0x9380, &[19, 0, 0x94bc, 0x9380]);
+    image.put(0x8b, 0xcc03, &[20, 0, 0x94bc, 0xcc03]);
+    image
+}
+
+#[test]
+fn each_role_keeps_its_own_locations() {
+    let image = distinct_script_roles();
+    let rom = Lorom::new(image.bytes());
+    let (_, places) = super::import_with_places(rom).unwrap();
+    assert_eq!(places, super::list_places(rom).unwrap());
+
+    assert_eq!(
+        places.pages.each_ref().map(|row| row.script),
+        [
+            PageScript::One,
+            PageScript::Two,
+            PageScript::Three,
+            PageScript::Four,
+            PageScript::Five,
+            PageScript::Six
+        ]
+    );
+    assert_eq!(
+        places.pages.map(|row| row.start),
+        [0x9300, 0x9310, 0x9320, 0x9330, 0x9340, 0x9350]
+    );
+    assert_eq!(
+        places.eyes.each_ref().map(|row| row.script),
+        [EyesScript::Blinking, EyesScript::Staring]
+    );
+    assert_eq!(places.eyes.map(|row| row.start), [0x9360, 0xd613]);
+    assert_eq!(
+        places.caret.each_ref().map(|row| row.script),
+        [CaretScript::Steady, CaretScript::Blinking]
+    );
+    assert_eq!(places.caret.map(|row| row.start), [0x9380, 0xcc03]);
+}
+
+#[test]
+fn each_page_keeps_its_own_script() {
+    let image = distinct_script_roles();
+    let scene = import(Lorom::new(image.bytes())).unwrap().scene;
+    for (role, hold) in [
+        (PageScript::One, 11),
+        (PageScript::Two, 27),
+        (PageScript::Three, 43),
+        (PageScript::Four, 59),
+        (PageScript::Five, 75),
+        (PageScript::Six, 91),
+    ] {
+        assert_eq!(
+            scene.pages[role].step(StepIndex(0)),
+            Some(&held_nothing(hold))
+        );
+    }
+}
+
+#[test]
+fn each_eyes_and_caret_role_keeps_its_own_script() {
+    let image = distinct_script_roles();
+    let scene = import(Lorom::new(image.bytes())).unwrap().scene;
+    let first = StepIndex(0);
+    assert_eq!(
+        scene.eyes[EyesScript::Blinking].step(first),
+        Some(&held_nothing(107))
+    );
+    assert_eq!(
+        scene.eyes[EyesScript::Staring].step(first),
+        Some(&held_nothing(18))
+    );
+    assert_eq!(
+        scene.caret[CaretScript::Steady].step(first),
+        Some(&held_nothing(19))
+    );
+    assert_eq!(
+        scene.caret[CaretScript::Blinking].step(first),
+        Some(&held_nothing(20))
+    );
+}
+
+fn held_nothing(hold: u16) -> Step<scenes::intro::state::IntroPictures> {
+    Step::Show {
+        shows: Shows::Nothing,
+        hold: Frames::new(hold).unwrap(),
+    }
 }

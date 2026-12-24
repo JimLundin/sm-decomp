@@ -3,7 +3,10 @@ use crate::rom::Lorom;
 use core::num::Wrapping;
 use data::assets::intro::{GridSize, Palette, Scene};
 use enum_map::{EnumMap, enum_map};
-use scenes::intro::state::{IntroPictures, Letter, PictureName, Script, Shows, Signal, TextPlace};
+use scenes::intro::state::{
+    CaretScript, EyesScript, IntroPictures, Letter, PageScript, PictureName, Script, Shows, Signal,
+    TextPlace,
+};
 use scenes::intro::{Dissolve, DissolveSets, IndexedColour, IntroContent};
 use types::Pair;
 use types::program::{At, Frames, Program, Step, StepIndex, Times};
@@ -73,31 +76,63 @@ const EXCLAMATION_TILE: u16 = 0x202a;
 const SPACE_TILE: u16 = 0x002f;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+struct AfterStep {
+    pointer: u16,
+    step: StepIndex,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListPlaces {
     start: u16,
-    after: Vec<(u16, StepIndex)>,
+    after: Vec<AfterStep>,
 }
 
 impl ListPlaces {
     #[must_use]
     pub fn step_at(&self, pointer: u16) -> Option<At> {
-        if pointer == self.start {
-            return Some(At::Before(StepIndex(0)));
+        step_at(self.start, &self.after, pointer)
+    }
+
+    fn with_script<S>(self, script: S) -> LocatedScript<S> {
+        LocatedScript {
+            script,
+            start: self.start,
+            after: self.after,
         }
-        self.after
-            .iter()
-            .find(|(after, _)| *after == pointer)
-            .map(|&(_, step)| At::On(step))
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LocatedScript<S> {
+    pub script: S,
+    start: u16,
+    after: Vec<AfterStep>,
+}
+
+impl<S> LocatedScript<S> {
+    #[must_use]
+    pub fn step_at(&self, pointer: u16) -> Option<At> {
+        step_at(self.start, &self.after, pointer)
+    }
+}
+
+fn step_at(start: u16, after: &[AfterStep], pointer: u16) -> Option<At> {
+    if pointer == start {
+        return Some(At::Before(StepIndex(0)));
+    }
+    after
+        .iter()
+        .find(|row| row.pointer == pointer)
+        .map(|row| At::On(row.step))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Places {
-    pub pages: [ListPlaces; 6],
-    pub eyes: [ListPlaces; 2],
+    pub pages: [LocatedScript<PageScript>; 6],
+    pub eyes: [LocatedScript<EyesScript>; 2],
     pub baby: ListPlaces,
     pub delivery: ListPlaces,
-    pub caret: [ListPlaces; 2],
+    pub caret: [LocatedScript<CaretScript>; 2],
 }
 
 struct ImportedList {
@@ -112,11 +147,18 @@ impl ImportedList {
 }
 
 struct Lists {
-    pages: [ImportedList; 6],
-    eyes: [ImportedList; 2],
+    one: ImportedList,
+    two: ImportedList,
+    three: ImportedList,
+    four: ImportedList,
+    five: ImportedList,
+    six: ImportedList,
+    eyes_blinking: ImportedList,
+    eyes_staring: ImportedList,
     baby: ImportedList,
     delivery: ImportedList,
-    caret: [ImportedList; 2],
+    caret_steady: ImportedList,
+    caret_blinking: ImportedList,
 }
 
 fn lists(rom: Lorom<'_>) -> Result<Lists, Refused> {
@@ -134,42 +176,67 @@ fn lists(rom: Lorom<'_>) -> Result<Lists, Refused> {
     let five = object("intro page five", TEXT, PAGE_FIVE, List::Text)?;
     let six = object("intro page six", TEXT, PAGE_SIX, List::Text)?;
     let eyes_blinking = object("intro eyes blinking", TEXT, EYES, List::Text)?;
-    let eyes_staring = script(
-        read.record("intro eyes staring"),
-        Place::new(TEXT, EYES_STARING),
-        List::Text,
-    )?;
+    let staring = read.record("intro eyes staring");
+    let eyes_staring = script(staring, Place::new(TEXT, EYES_STARING), List::Text)?;
     let baby = object("intro baby", SPRITES, BABY, List::Sprite)?;
     let delivery = object("intro delivery", SPRITES, DELIVERY, List::Sprite)?;
     let caret_steady = object("intro caret steady", SPRITES, CARET, List::Sprite)?;
-    let caret_blinking = script(
-        read.record("intro caret blinking"),
-        Place::new(SPRITES, CARET_BLINKING),
-        List::Sprite,
-    )?;
+    let blinking = read.record("intro caret blinking");
+    let caret_blinking = script(blinking, Place::new(SPRITES, CARET_BLINKING), List::Sprite)?;
     Ok(Lists {
-        pages: [one, two, three, four, five, six],
-        eyes: [eyes_blinking, eyes_staring],
+        one,
+        two,
+        three,
+        four,
+        five,
+        six,
+        eyes_blinking,
+        eyes_staring,
         baby,
         delivery,
-        caret: [caret_steady, caret_blinking],
+        caret_steady,
+        caret_blinking,
     })
 }
 
 pub fn list_places(rom: Lorom<'_>) -> Result<Places, Refused> {
     let Lists {
-        pages,
-        eyes,
+        one,
+        two,
+        three,
+        four,
+        five,
+        six,
+        eyes_blinking,
+        eyes_staring,
         baby,
         delivery,
-        caret,
+        caret_steady,
+        caret_blinking,
     } = lists(rom)?;
     Ok(Places {
-        pages: pages.map(ImportedList::into_places),
-        eyes: eyes.map(ImportedList::into_places),
+        pages: [
+            one.into_places().with_script(PageScript::One),
+            two.into_places().with_script(PageScript::Two),
+            three.into_places().with_script(PageScript::Three),
+            four.into_places().with_script(PageScript::Four),
+            five.into_places().with_script(PageScript::Five),
+            six.into_places().with_script(PageScript::Six),
+        ],
+        eyes: [
+            eyes_blinking
+                .into_places()
+                .with_script(EyesScript::Blinking),
+            eyes_staring.into_places().with_script(EyesScript::Staring),
+        ],
         baby: baby.into_places(),
         delivery: delivery.into_places(),
-        caret: caret.map(ImportedList::into_places),
+        caret: [
+            caret_steady.into_places().with_script(CaretScript::Steady),
+            caret_blinking
+                .into_places()
+                .with_script(CaretScript::Blinking),
+        ],
     })
 }
 
@@ -179,28 +246,38 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
 
 pub(crate) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refused> {
     let Lists {
-        pages,
-        eyes,
+        one,
+        two,
+        three,
+        four,
+        five,
+        six,
+        eyes_blinking,
+        eyes_staring,
         baby,
         delivery,
-        caret: caret_lists,
+        caret_steady,
+        caret_blinking,
     } = lists(rom)?;
-    let [one, two, three, four, five, six] = pages;
-    let [eyes_blinking, eyes_staring] = eyes;
-    let [caret_steady, caret_blinking] = caret_lists;
     let places = Places {
         pages: [
-            one.places,
-            two.places,
-            three.places,
-            four.places,
-            five.places,
-            six.places,
+            one.places.with_script(PageScript::One),
+            two.places.with_script(PageScript::Two),
+            three.places.with_script(PageScript::Three),
+            four.places.with_script(PageScript::Four),
+            five.places.with_script(PageScript::Five),
+            six.places.with_script(PageScript::Six),
         ],
-        eyes: [eyes_blinking.places, eyes_staring.places],
+        eyes: [
+            eyes_blinking.places.with_script(EyesScript::Blinking),
+            eyes_staring.places.with_script(EyesScript::Staring),
+        ],
         baby: baby.places,
         delivery: delivery.places,
-        caret: [caret_steady.places, caret_blinking.places],
+        caret: [
+            caret_steady.places.with_script(CaretScript::Steady),
+            caret_blinking.places.with_script(CaretScript::Blinking),
+        ],
     };
     let one_script = one.script;
     let two_script = two.script;
@@ -386,7 +463,10 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<ImportedList, Re
                 List::Sprite => sprite_picture(read, here)?,
             };
             let step = Step::Show { shows, hold };
-            after.push((read.advance(here, length)?.offset, StepIndex(steps.len())));
+            after.push(AfterStep {
+                pointer: read.advance(here, length)?.offset,
+                step: StepIndex(steps.len()),
+            });
             DecodedStep::emit(step, length)
         } else {
             control.step(

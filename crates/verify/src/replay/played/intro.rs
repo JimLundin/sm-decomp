@@ -19,14 +19,13 @@ use game::production::{
     Production, Rules as ProductionRules, SceneContent, SceneFrame, SceneOutputs,
 };
 use game::{IntroState as GameIntro, ModeState};
-use import::intro::{ListPlaces, Places};
+use import::intro::{ListPlaces, LocatedScript, Places};
 use oracle_record::FrameRecord;
 use render::light::{FadeCount, Level, ScreenLight};
 use render::{Colour, Palette};
 use scenes::intro::state::{
-    Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColour,
-    FadingColours, FightVisibility, Glow, Glows, IntroStage, IntroState, PageScript, Pan,
-    ScriptPlace, Shows, StageWait, TextPlace,
+    Baby, BabyScript, Caret, ClickTurn, ColourSet, FadingColour, FadingColours, FightVisibility,
+    Glow, Glows, IntroStage, IntroState, Pan, ScriptPlace, Shows, StageWait, TextPlace,
 };
 use scenes::intro::{
     FightReply, FlashbackRequest, IntroContent, IntroEvent, IntroReport as Frame, Language,
@@ -1136,22 +1135,19 @@ impl Reading {
             },
             page: script(
                 wram,
-                [PAGE_LIST, PAGE_TIMER],
+                ScriptRegisters {
+                    list: PAGE_LIST,
+                    timer: PAGE_TIMER,
+                },
                 &self.places.pages,
-                [
-                    PageScript::One,
-                    PageScript::Two,
-                    PageScript::Three,
-                    PageScript::Four,
-                    PageScript::Five,
-                    PageScript::Six,
-                ],
             )?,
             eyes: script(
                 wram,
-                [EYES_LIST, EYES_TIMER],
+                ScriptRegisters {
+                    list: EYES_LIST,
+                    timer: EYES_TIMER,
+                },
                 &self.places.eyes,
-                [EyesScript::Blinking, EyesScript::Staring],
             )?,
             caret: self.caret(wram)?,
             glows: glows(wram)?,
@@ -1190,9 +1186,11 @@ impl Reading {
     fn caret(&self, wram: &[u8]) -> Result<Option<Caret>, Outcome> {
         let Some(script) = script(
             wram,
-            [CARET_LIST, CARET_TIMER],
+            ScriptRegisters {
+                list: CARET_LIST,
+                timer: CARET_TIMER,
+            },
             &self.places.caret,
-            [CaretScript::Steady, CaretScript::Blinking],
         )?
         else {
             return Ok(None);
@@ -1217,25 +1215,28 @@ fn hold(wram: &[u8], timer: WramWord) -> Result<Frames, Outcome> {
     Frames::new(word(wram, timer)?).ok_or_else(|| data_failure(None, "played intro hold"))
 }
 
-fn script<S: Copy, const N: usize>(
+struct ScriptRegisters {
+    list: WramWord,
+    timer: WramWord,
+}
+
+fn script<S: Copy>(
     wram: &[u8],
-    [list, timer]: [WramWord; 2],
-    places: &[ListPlaces; N],
-    scripts: [S; N],
+    ScriptRegisters { list, timer }: ScriptRegisters,
+    places: &[LocatedScript<S>],
 ) -> Result<Option<ScriptPlace<S>>, Outcome> {
     let pointer = word(wram, list)?;
     if pointer == 0 {
         return Ok(None);
     }
-    let (script, step) = places
+    let (row, at) = places
         .iter()
-        .zip(scripts)
-        .find_map(|(locations, script)| locations.step_at(pointer).map(|step| (script, step)))
+        .find_map(|row| row.step_at(pointer).map(|at| (row, at)))
         .ok_or_else(|| data_failure(None, "played intro list"))?;
     Ok(Some(ScriptPlace {
-        script,
+        script: row.script,
         cursor: Cursor {
-            at: step,
+            at,
             hold: hold(wram, timer)?,
             counter: None,
         },
