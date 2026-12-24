@@ -93,6 +93,11 @@ pub(crate) enum ReturnTiming {
     AwaitingPublication,
 }
 
+struct FadeAdvance {
+    next: ReturnTiming,
+    ready: PassageWork,
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct CutTiming {
     pub(crate) ready: PassageWork,
@@ -202,22 +207,32 @@ impl ReturnTiming {
         } else {
             PassageWork::Pending
         };
-        let ready = match (self, publication, early) {
-            (state, PassagePublication::Publishes, _) => {
-                match std::mem::replace(state, Self::Available) {
-                    Self::Available => PassageWork::Ready,
-                    Self::AwaitingPublication => PassageWork::Pending,
-                }
-            }
-            (state @ Self::Available, PassagePublication::Held, PassageWork::Ready) => {
-                *state = Self::AwaitingPublication;
-                PassageWork::Ready
-            }
-            (_, PassagePublication::Held, _) => PassageWork::Pending,
-        };
+        let FadeAdvance { next, ready } = self.advance(publication, early);
+        *self = next;
         CutTiming {
             ready,
             publishes: publication,
+        }
+    }
+
+    const fn advance(self, publication: PassagePublication, ready: PassageWork) -> FadeAdvance {
+        match (self, publication, ready) {
+            (Self::Available, PassagePublication::Publishes, _) => FadeAdvance {
+                next: Self::Available,
+                ready: PassageWork::Ready,
+            },
+            (Self::AwaitingPublication, PassagePublication::Publishes, _) => FadeAdvance {
+                next: Self::Available,
+                ready: PassageWork::Pending,
+            },
+            (Self::Available, PassagePublication::Held, PassageWork::Ready) => FadeAdvance {
+                next: Self::AwaitingPublication,
+                ready: PassageWork::Ready,
+            },
+            (next, PassagePublication::Held, _) => FadeAdvance {
+                next,
+                ready: PassageWork::Pending,
+            },
         }
     }
 }
