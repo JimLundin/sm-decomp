@@ -66,7 +66,8 @@ impl Tile {
     pub const fn word(self) -> u16 {
         let x_flip = if self.x_flip.reversed() { X_FLIP } else { 0 };
         let y_flip = if self.y_flip.reversed() { Y_FLIP } else { 0 };
-        (self.number.0 & TILE_NUMBER) | x_flip | y_flip
+        let TileNumber(number) = self.number;
+        (number & TILE_NUMBER) | x_flip | y_flip
     }
 }
 

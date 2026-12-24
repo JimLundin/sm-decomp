@@ -204,13 +204,18 @@ impl Cell {
 
     #[must_use]
     pub const fn tilemap_word(self) -> u16 {
-        let palette = u16::from_le_bytes([self.palette.0, 0]) & PALETTE_BITS;
-        let priority = matches!(self.priority, BackgroundPriority::Front);
+        let PaletteRow(row) = self.palette;
+        let TileRef(tile) = self.tile;
+        let palette = u16::from_le_bytes([row, 0]) & PALETTE_BITS;
+        let priority = match self.priority {
+            BackgroundPriority::Behind => 0,
+            BackgroundPriority::Front => PRIORITY_BIT,
+        };
         let flip_x = self.flip_x.reversed();
         let flip_y = self.flip_y.reversed();
-        (self.tile.0 & TILE_BITS)
+        (tile & TILE_BITS)
             | (palette << PALETTE_SHIFT)
-            | if priority { PRIORITY_BIT } else { 0 }
+            | priority
             | if flip_x { FLIP_X_BIT } else { 0 }
             | if flip_y { FLIP_Y_BIT } else { 0 }
     }
@@ -233,8 +238,9 @@ impl Cell {
 
     #[must_use]
     pub fn look(self) -> Option<types::Look> {
+        let TileRef(tile) = self.tile;
         Some(types::Look {
-            picture: types::Picture::new(self.tile.0)?,
+            picture: types::Picture::new(tile)?,
             flip: crate::level::cell::flip(self.flip_x, self.flip_y),
         })
     }
