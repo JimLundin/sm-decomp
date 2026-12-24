@@ -53,6 +53,11 @@ struct ShownFrame {
     remaining: u16,
 }
 
+enum MapState {
+    Pending,
+    Mapped,
+}
+
 fn decode_slot(record: &FrameRecord, index: usize) -> Result<Option<ObservedEffect>, Outcome> {
     let read = |field: usize| word(record, field.saturating_add(index.saturating_mul(2)));
     let bad = || data_failure(Some(record.index), "shaft effect slot");
@@ -68,11 +73,14 @@ fn decode_slot(record: &FrameRecord, index: usize) -> Result<Option<ObservedEffe
         _ => Err(bad()),
     }?;
     let offset = cursor.saturating_sub(first);
-    let map_pending = read(SLOT_MAP)? == NO_MAP;
+    let map = match read(SLOT_MAP)? {
+        NO_MAP => MapState::Pending,
+        _ => MapState::Mapped,
+    };
     let remaining = NonZeroU16::new(read(SLOT_TIMER)?).ok_or_else(bad)?;
-    let shown = match (offset, map_pending) {
-        (0, true) if remaining == NonZeroU16::MIN => Ok(None),
-        (aligned, false) if aligned.is_multiple_of(4) => Ok(Some(ShownFrame {
+    let shown = match (offset, map) {
+        (0, MapState::Pending) if remaining == NonZeroU16::MIN => Ok(None),
+        (aligned, MapState::Mapped) if aligned.is_multiple_of(4) => Ok(Some(ShownFrame {
             index: usize::from(aligned / 4).checked_sub(1).ok_or_else(bad)?,
             remaining: remaining.get(),
         })),
