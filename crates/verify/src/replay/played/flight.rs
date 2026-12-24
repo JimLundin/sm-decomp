@@ -54,11 +54,24 @@ const FLIGHT: u16 = 0x1e;
 const FIRST_FRAME: u16 = 0xbca0;
 const LABEL_FUNCTION: u16 = 0xa38f;
 
+struct ScrollWords {
+    whole: WramWord,
+    fraction: WramWord,
+}
+
 const ANGLE: WramWord = wram("MODE7_ANGLE", 0x198d);
 const ZOOM: WramWord = wram("MODE7_ZOOM", 0x198f);
-const X: [WramWord; 2] = [wram("BG1_X", 0x1993), wram("BG1_X_FRACTION", 0x1991)];
-const Y: [WramWord; 2] = [wram("BG1_Y", 0x1997), wram("BG1_Y_FRACTION", 0x1995)];
-const FLASH: [usize; 3] = [0x0074, 0x0075, 0x0076];
+const SCROLL_X: ScrollWords = ScrollWords {
+    whole: wram("BG1_X", 0x1993),
+    fraction: wram("BG1_X_FRACTION", 0x1991),
+};
+const SCROLL_Y: ScrollWords = ScrollWords {
+    whole: wram("BG1_Y", 0x1997),
+    fraction: wram("BG1_Y_FRACTION", 0x1995),
+};
+const FLASH_RED: usize = 0x0074;
+const FLASH_GREEN: usize = 0x0075;
+const FLASH_BLUE: usize = 0x0076;
 const CHANNEL: u8 = 0x1f;
 const BLANK: u8 = 0x80;
 const LEVEL: u8 = 0x0f;
@@ -838,7 +851,8 @@ struct Fields {
     stage: Option<Stage>,
     angle: i64,
     zoom: i64,
-    position: [i64; 2],
+    scroll_x: i64,
+    scroll_y: i64,
     flash: [i64; 3],
     level: i64,
     display: Display,
@@ -876,13 +890,12 @@ impl Fields {
         fn quantity(field: impl Into<String>, value: i64) -> Observation {
             Observation::quantity(field, value)
         }
-        let [x, y] = self.position;
         let mut fields = Vec::from([
             Observation::encoded("flight.stage", &self.stage)?,
             quantity("flight.angle", self.angle),
             quantity("flight.zoom", self.zoom),
-            quantity("flight.position.x", x),
-            quantity("flight.position.y", y),
+            quantity("flight.position.x", self.scroll_x),
+            quantity("flight.position.y", self.scroll_y),
         ]);
         fields.extend(
             ["r", "g", "b"]
@@ -1016,7 +1029,8 @@ fn played(
         stage: Some(Stage::of(state.stage)),
         angle: i64::from(state.pose.angle.0),
         zoom: i64::from(state.pose.zoom.get()),
-        position: [fixed(state.pose.scroll.x), fixed(state.pose.scroll.y)],
+        scroll_x: fixed(state.pose.scroll.x),
+        scroll_y: fixed(state.pose.scroll.y),
         flash: report.flash.channels().map(i64::from),
         fade_count: i64::from(state.fade_count.get()),
         label,
@@ -1078,7 +1092,7 @@ impl NativeFlight<'_> {
         } = self.observed;
         let stage = self.stage;
         let wram = &current.wram;
-        let place = |[whole, fraction]: [WramWord; 2]| -> Result<i64, Outcome> {
+        let place = |ScrollWords { whole, fraction }| -> Result<i64, Outcome> {
             Ok(fixed(types::fixed(
                 Wrapping(word(wram, whole)?),
                 word(wram, fraction)?,
@@ -1109,11 +1123,12 @@ impl NativeFlight<'_> {
             stage,
             angle: i64::from(word(wram, ANGLE)?),
             zoom: i64::from(word(wram, ZOOM)?),
-            position: [place(X)?, place(Y)?],
+            scroll_x: place(SCROLL_X)?,
+            scroll_y: place(SCROLL_Y)?,
             flash: [
-                i64::from(byte(FLASH[0])? & CHANNEL),
-                i64::from(byte(FLASH[1])? & CHANNEL),
-                i64::from(byte(FLASH[2])? & CHANNEL),
+                i64::from(byte(FLASH_RED)? & CHANNEL),
+                i64::from(byte(FLASH_GREEN)? & CHANNEL),
+                i64::from(byte(FLASH_BLUE)? & CHANNEL),
             ],
             level: i64::from(display & LEVEL),
             display: if display & BLANK == 0 {
