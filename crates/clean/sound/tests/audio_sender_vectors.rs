@@ -642,7 +642,7 @@ fn check_services(id: &str, row: &Delivery, bank: &EffectBank) {
 #[test]
 fn every_vector_runs_through_the_selected_sound_work() {
     let raw = vector_file::read("audio-sender").unwrap();
-    let (banks, vectors) = offer_bank::banks::<Vector>(&raw);
+    let offer_bank::BankVectors { banks, vectors } = offer_bank::banks::<Vector>(&raw);
     let mut seen = BTreeSet::new();
     let mut kinds = HashSet::new();
     for row in &vectors {

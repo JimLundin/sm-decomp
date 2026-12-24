@@ -22,9 +22,12 @@ pub(crate) fn decode<T: DeserializeOwned>(text: &str) -> Result<SenderVectors<T>
     toml::from_str(text)
 }
 
-pub(crate) fn banks<T: DeserializeOwned>(
-    raw: &str,
-) -> (BTreeMap<String, Vec<EffectBankRow>>, NonEmpty<T>) {
+pub(crate) struct BankVectors<T> {
+    pub(crate) banks: BTreeMap<String, Vec<EffectBankRow>>,
+    pub(crate) vectors: NonEmpty<T>,
+}
+
+pub(crate) fn banks<T: DeserializeOwned>(raw: &str) -> BankVectors<T> {
     let SenderVectors { bank, vector } = decode(raw).expect("known sound vector keys");
     let mut banks = BTreeMap::new();
     for fixture in bank {
@@ -35,12 +38,16 @@ pub(crate) fn banks<T: DeserializeOwned>(
             "duplicate sound bank"
         );
     }
-    (banks, vector)
+    BankVectors {
+        banks,
+        vectors: vector,
+    }
 }
 
 pub(crate) fn opening_rows() -> Vec<EffectBankRow> {
     let raw = vector_file::companion("audio-sender").expect("opening sound bank fixture");
-    let (mut banks, _) = banks::<serde::de::IgnoredAny>(&raw);
+    let BankVectors { mut banks, vectors } = banks::<serde::de::IgnoredAny>(&raw);
+    drop(vectors);
     banks.remove("opening").expect("opening bank")
 }
 
