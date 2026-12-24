@@ -76,16 +76,28 @@ impl<'a> TiltTrack<'a> {
         }
     }
 
-    const fn advance(self, rotation: &mut ShaftRotation) {
+    fn step(self, index: usize, previous_direction: TiltDirection) -> Option<TiltStep> {
+        let sample = self.0.get(index)?;
         let last = self.0.len().saturating_sub(1);
-        let direction = inward_at_end(rotation.next, last, rotation.direction);
+        let direction = inward_at_end(index, last, previous_direction);
         let next = match direction {
-            TiltDirection::Forward => rotation.next.saturating_add(1),
-            TiltDirection::Backward => rotation.next.saturating_sub(1),
+            TiltDirection::Forward => index.saturating_add(1),
+            TiltDirection::Backward => index.saturating_sub(1),
         };
-        rotation.next = next;
-        rotation.direction = inward_at_end(next, last, direction);
+        Some(TiltStep {
+            matrix: sample.matrix(),
+            hold: sample.hold,
+            next,
+            direction: inward_at_end(next, last, direction),
+        })
     }
+}
+
+struct TiltStep {
+    matrix: [i16; 4],
+    hold: u16,
+    next: usize,
+    direction: TiltDirection,
 }
 
 const fn inward_at_end(index: usize, last: usize, direction: TiltDirection) -> TiltDirection {
@@ -98,24 +110,44 @@ const fn inward_at_end(index: usize, last: usize, direction: TiltDirection) -> T
     }
 }
 
+impl ShaftRotation {
+    fn turn(&mut self, start: Option<StartShaftRotation>, track: TiltTrack) -> ShaftView {
+        if start.is_some() {
+            self.mode = ShaftRotationMode::Turning;
+        }
+        let sample_step = match (self.mode, self.hold) {
+            (ShaftRotationMode::Still, _) => None,
+            (ShaftRotationMode::Turning, 0) => track.step(self.next, self.direction),
+            (ShaftRotationMode::Turning, hold) => {
+                self.hold = hold.saturating_sub(1);
+                None
+            }
+        };
+        if let Some(TiltStep {
+            matrix,
+            hold,
+            next,
+            direction,
+        }) = sample_step
+        {
+            self.view = ShaftView {
+                pivot: self.view.pivot,
+                matrix,
+            };
+            self.hold = hold;
+            self.next = next;
+            self.direction = direction;
+        }
+        self.view
+    }
+}
+
 pub fn turn_shaft_rotation(
     rotation: &mut ShaftRotation,
     start: Option<StartShaftRotation>,
     track: TiltTrack<'_>,
 ) -> ShaftView {
-    if start.is_some() {
-        rotation.mode = ShaftRotationMode::Turning;
-    }
-    if rotation.mode == ShaftRotationMode::Turning {
-        if rotation.hold > 0 {
-            rotation.hold = rotation.hold.saturating_sub(1);
-        } else if let Some(sample) = track.0.get(rotation.next) {
-            rotation.view.matrix = sample.matrix();
-            rotation.hold = sample.hold;
-            track.advance(rotation);
-        }
-    }
-    rotation.view
+    rotation.turn(start, track)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
