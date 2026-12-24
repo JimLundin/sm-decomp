@@ -876,8 +876,11 @@ mod convert {
 
     impl CountdownIn {
         pub(crate) fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
-            let mut hud = countdown_fixture(pictures)?;
-            hud.countdown = current_countdown(&self.before)?;
+            let fixture = countdown_fixture(pictures)?;
+            let mut hud = HudState {
+                countdown: current_countdown(&self.before)?,
+                ..fixture
+            };
             let mut problems = play_frames(self, &mut hud, pictures)?;
             let after = current_countdown(&self.after)?;
             match hud.countdown {
