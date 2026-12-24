@@ -298,15 +298,52 @@ fn save_shaft(
         .unwrap()
 }
 
+use rooms::shaft_entry::state::RotationDirection;
+use rooms::shaft_entry::state::RotationDirection::{Clockwise, Counterclockwise};
+
+struct TurnCase {
+    sample: i16,
+    direction: RotationDirection,
+    index: usize,
+    next: i16,
+    after: RotationDirection,
+}
+
+const TURN_CASES: [TurnCase; 3] = [
+    TurnCase {
+        sample: -34,
+        direction: Counterclockwise,
+        index: 0,
+        next: -33,
+        after: Clockwise,
+    },
+    TurnCase {
+        sample: 34,
+        direction: Clockwise,
+        index: 68,
+        next: 33,
+        after: Counterclockwise,
+    },
+    TurnCase {
+        sample: 2,
+        direction: Counterclockwise,
+        index: 36,
+        next: 1,
+        after: Counterclockwise,
+    },
+];
+
 #[test]
 fn the_shaft_projects_the_consumed_matrix_and_next_turn_before_publication() {
-    use rooms::shaft_entry::state::RotationDirection::{Clockwise, Counterclockwise};
     let admission = RoomAdmission::new(shaft_content(), rules()).unwrap();
-    for (sample, direction, index, next, after) in [
-        (-34, Counterclockwise, 0, -33, Clockwise),
-        (34, Clockwise, 68, 33, Counterclockwise),
-        (2, Counterclockwise, 36, 1, Counterclockwise),
-    ] {
+    for TurnCase {
+        sample,
+        direction,
+        index,
+        next,
+        after,
+    } in TURN_CASES
+    {
         let mut live = turning_shaft(sample, direction, index);
         let mut unpublished = live.clone();
         let (prior, ..) = &unpublished;
@@ -360,13 +397,14 @@ fn turning_shaft(
 
 #[test]
 fn shaft_turn_continues_after_restore() {
-    use rooms::shaft_entry::state::RotationDirection::{Clockwise, Counterclockwise};
     let admission = RoomAdmission::new(shaft_content(), rules()).unwrap();
-    for (sample, direction, index) in [
-        (-34, Counterclockwise, 0),
-        (34, Clockwise, 68),
-        (2, Counterclockwise, 36),
-    ] {
+    for TurnCase {
+        sample,
+        direction,
+        index,
+        ..
+    } in TURN_CASES
+    {
         let mut live = turning_shaft(sample, direction, index);
 
         let saved = save_shaft(&live, &admission);
