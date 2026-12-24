@@ -63,10 +63,10 @@ pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
         .read(&record.wram)
         .map_err(|_| bad())?
     {
-        0 => Vec::new(),
-        7 => HUD_TILEMAP.read(&record.wram).map_err(|_| bad())?.to_vec(),
-        _ => return Err(bad()),
-    };
+        0 => Ok(Vec::new()),
+        7 => Ok(HUD_TILEMAP.read(&record.wram).map_err(|_| bad())?.to_vec()),
+        _ => Err(bad()),
+    }?;
     fields(
         hud::native_fields(&record.wram)?,
         hud::frame_count(&record.wram)?.0,
@@ -82,16 +82,16 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
     let video = production.video().ok_or_else(bad)?;
     let clock = production.world().frame_clock.ok_or_else(bad)?;
     let pending = match video.batch.vram.as_slice() {
-        [] => Vec::new(),
+        [] => Ok(Vec::new()),
         [
             VramTransfer {
                 to,
                 step: VramStep::Row,
                 words,
             },
-        ] if to.0 == 0x5820 => words.iter().flat_map(|word| word.to_le_bytes()).collect(),
-        _ => return Err(bad()),
-    };
+        ] if to.0 == 0x5820 => Ok(words.iter().flat_map(|word| word.to_le_bytes()).collect()),
+        _ => Err(bad()),
+    }?;
     fields(
         hud::state_fields(&hud.model)?,
         clock.count.0,
