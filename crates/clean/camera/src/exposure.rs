@@ -33,7 +33,20 @@ pub struct ExposureState {
 
 const BLOCK_PIXELS: i16 = 16;
 
-const LINE_ORDER: [LineAxis; 2] = [LineAxis::Column, LineAxis::Row];
+struct CrossedLines {
+    column: Option<LevelLine>,
+    row: Option<LevelLine>,
+}
+
+impl CrossedLines {
+    fn into_lines(self) -> Option<Vec<LevelLine>> {
+        match (self.column, self.row) {
+            (None, None) => None,
+            (Some(line), None) | (None, Some(line)) => Some(Vec::from([line])),
+            (Some(column), Some(row)) => Some(Vec::from([column, row])),
+        }
+    }
+}
 
 impl ExposureState {
     #[must_use]
@@ -58,26 +71,23 @@ impl ExposureState {
     fn moved(&mut self, service_view: Position) -> Option<LevelLines> {
         let entered = block_of(service_view);
         let serviced = self.serviced;
-        let lines: Vec<LevelLine> = LINE_ORDER
-            .iter()
-            .filter_map(|&axis| crossed(axis, serviced, entered))
-            .collect();
-        if lines.is_empty() {
-            None
-        } else {
-            self.serviced = entered;
-            Some(LevelLines {
-                service_view,
-                lines,
-            })
-        }
+        let crossed = CrossedLines {
+            column: crossed(LineAxis::Column, serviced, entered),
+            row: crossed(LineAxis::Row, serviced, entered),
+        };
+        let lines = crossed.into_lines()?;
+        self.serviced = entered;
+        Some(LevelLines {
+            service_view,
+            lines,
+        })
     }
 
     fn set_off(&mut self, service_view: Position, travel: HorizontalTravel) -> LevelLines {
         self.serviced = block_of(service_view);
         LevelLines {
             service_view,
-            lines: vec![line(LineAxis::Column, self.serviced, travel.heading())],
+            lines: Vec::from([line(LineAxis::Column, self.serviced, travel.heading())]),
         }
     }
 }
