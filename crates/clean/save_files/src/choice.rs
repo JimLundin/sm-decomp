@@ -128,7 +128,7 @@ impl<F: SaveFormat> SaveFiles<F> {
         };
         let receipt = self.read(slot);
         let run = match &receipt.outcome {
-            ReadOutcome::Decoded(run) => (**run).clone(),
+            ReadOutcome::Decoded(run) => run.as_ref().clone(),
             ReadOutcome::Empty { area, station } => {
                 let copied = self.format.decode(&receipt.copied);
                 let fresh = RunSnapshot {
