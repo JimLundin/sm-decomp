@@ -166,13 +166,17 @@ fn the_first_authored_shape_does_not_alias_a_cartridge_mark() {
 
 #[test]
 fn replacing_a_slope_kind_keeps_its_packed_mark() {
-    use types::room_cell::{CellKind, Mark, SlopeMark, TerrainGeometry};
+    use types::room_cell::{CellKind, Mark, RoomCell, SlopeMark, TerrainGeometry};
 
     use types::Quarter::{Open, Solid};
     for mark in 0..=u8::MAX {
         let source = Block::new(0x1c05, mark);
         let geometry = TerrainGeometry::Quarters([[Solid, Open], [Open, Solid]]);
-        let mut cell = cell::room_cell(
+        let RoomCell {
+            mark: retained_mark,
+            look,
+            ..
+        } = cell::room_cell(
             source,
             Some(Mark::Slope(SlopeMark {
                 geometry,
@@ -184,7 +188,11 @@ fn replacing_a_slope_kind_keeps_its_packed_mark() {
             })),
         )
         .unwrap();
-        cell.kind = CellKind::Solid;
+        let cell = RoomCell {
+            kind: CellKind::Solid,
+            mark: retained_mark,
+            look,
+        };
         let BlockKind::Slope(packed) = source.kind else {
             panic!("expected packed slope")
         };
