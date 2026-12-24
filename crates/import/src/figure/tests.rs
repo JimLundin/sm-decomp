@@ -1,4 +1,8 @@
-use super::*;
+use super::{
+    BODY_SHOT, ContactBoxOffsets, ContactFamily, FigureContactReactions, FigureShotReaction,
+    FigureTouchReaction, PLACED_SHOT, PLACED_TOUCH, PUFF, PUFF_SHOT, PUFF_TOUCH, Place, Reader,
+    Why,
+};
 use crate::rom::Lorom;
 
 const AT: Place = Place::new(0x80, 0x8000);
