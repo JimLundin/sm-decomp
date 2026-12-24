@@ -10,7 +10,7 @@ mod touch;
 mod view;
 
 pub use colours::{ColourGroup, FadeTime};
-pub use contents::{ContentsOpportunity, ContentsProgress};
+pub use contents::{ContentsOpportunity, ContentsProgress, ContentsTransition};
 pub use io::{
     Activity, DoorActivity, Exports, Finishing, HerSound, Inputs, PassageLineEffects,
     PassageMiniMap, PassagePublication, PassageSoundPermission, PassageSounds, PassageTimer,

@@ -201,10 +201,10 @@ impl Passage {
         } else {
             inputs.contents
         };
-        let (held, reached) = self.contents.advance(observed);
-        self.contents = held;
-        report.contents = reached;
-        for &opportunity in reached {
+        let transition = self.contents.advance(observed);
+        self.contents = transition.progress;
+        report.contents = transition.opportunities;
+        for &opportunity in transition.opportunities {
             self.offer_contents(opportunity, report, inputs);
         }
     }

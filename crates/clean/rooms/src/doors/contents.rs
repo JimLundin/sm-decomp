@@ -13,24 +13,38 @@ pub enum ContentsOpportunity {
     Population,
 }
 
+pub struct ContentsTransition {
+    pub progress: ContentsProgress,
+    pub opportunities: &'static [ContentsOpportunity],
+}
+
 impl ContentsProgress {
     #[must_use]
-    pub const fn advance(self, observed: Self) -> (Self, &'static [ContentsOpportunity]) {
+    pub const fn advance(self, observed: Self) -> ContentsTransition {
         match (self, observed) {
-            (Self::BeforeSet, Self::RoomSet) => (Self::RoomSet, &[ContentsOpportunity::RoomSet]),
-            (Self::BeforeSet, Self::Population) => (
-                Self::Population,
-                &[
+            (Self::BeforeSet, Self::RoomSet) => ContentsTransition {
+                progress: Self::RoomSet,
+                opportunities: &[ContentsOpportunity::RoomSet],
+            },
+            (Self::BeforeSet, Self::Population) => ContentsTransition {
+                progress: Self::Population,
+                opportunities: &[
                     ContentsOpportunity::RoomSet,
                     ContentsOpportunity::Population,
                 ],
-            ),
-            (Self::RoomSet, Self::Population) => {
-                (Self::Population, &[ContentsOpportunity::Population])
-            }
+            },
+            (Self::RoomSet, Self::Population) => ContentsTransition {
+                progress: Self::Population,
+                opportunities: &[ContentsOpportunity::Population],
+            },
             (Self::BeforeSet, Self::BeforeSet)
             | (Self::RoomSet, Self::BeforeSet | Self::RoomSet)
-            | (Self::Population, Self::BeforeSet | Self::RoomSet | Self::Population) => (self, &[]),
+            | (Self::Population, Self::BeforeSet | Self::RoomSet | Self::Population) => {
+                ContentsTransition {
+                    progress: self,
+                    opportunities: &[],
+                }
+            }
         }
     }
 }
