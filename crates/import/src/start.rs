@@ -80,9 +80,20 @@ const LANDING_SITE: StartKey = StartKey {
     area: Area::Crateria,
     number: 0x12,
 };
-const NAMED: [(NamedStart, StartKey); 2] = [
-    (NamedStart::LandingSite, LANDING_SITE),
-    (NamedStart::StationStart, STATION_START),
+struct NamedStartRow {
+    name: NamedStart,
+    key: StartKey,
+}
+
+const NAMED: [NamedStartRow; 2] = [
+    NamedStartRow {
+        name: NamedStart::LandingSite,
+        key: LANDING_SITE,
+    },
+    NamedStartRow {
+        name: NamedStart::StationStart,
+        key: STATION_START,
+    },
 ];
 
 pub fn import(rom: Lorom<'_>) -> Result<NewGame, Refused> {
@@ -101,7 +112,8 @@ pub fn starts(rom: Lorom<'_>) -> Result<Starts, Refused> {
             .collect::<Result<Vec<StartPlace>, Refused>>()?;
         places.extend(area_places);
     }
-    Starts::new(places, NAMED.to_vec()).map_err(|_| read.refused(Why::Unknown))
+    let named = Vec::from(NAMED.map(|NamedStartRow { name, key }| (name, key)));
+    Starts::new(places, named).map_err(|_| read.refused(Why::Unknown))
 }
 
 fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refused> {
