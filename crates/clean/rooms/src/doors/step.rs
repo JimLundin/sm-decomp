@@ -359,16 +359,35 @@ const fn first_frame_moves(axis: Axis) -> bool {
     }
 }
 
+enum PassageBoundary {
+    Departed,
+    Resumed,
+}
+
+impl Report {
+    const fn crossed(&mut self, boundary: &PassageBoundary) {
+        match boundary {
+            PassageBoundary::Departed => {
+                self.sound_offer = Some(EffectOffer::usual(CueId::BackgroundSilence));
+                self.sound_permission = Some(PassageSoundPermission::Hold);
+                self.her_sound = Some(HerSound::AtTheDoor);
+                self.minimap_on = PassageMiniMap::TurnOn;
+            }
+            PassageBoundary::Resumed => {
+                self.sound_permission = Some(PassageSoundPermission::Release);
+                self.her_sound = Some(HerSound::SpinAgain);
+            }
+        }
+    }
+}
+
 fn leave(palettes: &mut Palettes, report: &mut Report, door: Door, inputs: &Inputs) -> Phase {
     head_for_dark(
         palettes,
         &inputs.groups,
         kept_lit(door, inputs.timer_running),
     );
-    report.sound_offer = Some(EffectOffer::usual(CueId::BackgroundSilence));
-    report.sound_permission = Some(PassageSoundPermission::Hold);
-    report.her_sound = Some(HerSound::AtTheDoor);
-    report.minimap_on = PassageMiniMap::TurnOn;
+    report.crossed(&PassageBoundary::Departed);
     Phase::Quieting {
         asked: SilenceRequest::Asked,
     }
@@ -430,8 +449,7 @@ fn brighten(t: FadeTime, palettes: &mut Palettes, report: &mut Report, steps: u8
     fade(palettes, t, steps);
     let next = t.next(steps);
     if next.is_none() {
-        report.sound_permission = Some(PassageSoundPermission::Release);
-        report.her_sound = Some(HerSound::SpinAgain);
+        report.crossed(&PassageBoundary::Resumed);
     }
     next.map(Phase::Brightening)
 }
