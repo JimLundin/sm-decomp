@@ -50,6 +50,20 @@ impl<'a> Seeds<'a> {
         }
     }
 
+    fn candidate_frame(
+        &mut self,
+        start: &Start,
+        played: Option<&str>,
+    ) -> Result<Option<u64>, String> {
+        let Start::Seed { capture, index } = start else {
+            return Ok(None);
+        };
+        if movie(capture) != played {
+            return Ok(None);
+        }
+        self.find_frame(capture, *index)
+    }
+
     pub(super) fn following(&mut self, lock: &Lock, row: &Row) -> Result<Option<usize>, String> {
         let played = row_movie(row);
         let next = self.first_frame(row)?.saturating_add(row.frames.count());
@@ -58,8 +72,7 @@ impl<'a> Seeds<'a> {
             .iter()
             .enumerate()
             .filter_map(|(ordinal, candidate)| {
-                let (_, capture, index) = seed_in_movie(candidate, played)?;
-                match self.find_frame(capture, index) {
+                match self.candidate_frame(&candidate.start, played) {
                     Ok(Some(frame)) if frame == next => Some(Ok((ordinal, candidate))),
                     Ok(_) => None,
                     Err(fault) => Some(Err(fault)),
@@ -76,16 +89,6 @@ impl<'a> Seeds<'a> {
         }
         Ok(found.map(|(ordinal, _)| ordinal))
     }
-}
-
-fn seed_in_movie<'a>(row: &'a Row, played: Option<&str>) -> Option<(&'a Row, &'a str, u32)> {
-    let Start::Seed { capture, index } = &row.start else {
-        return None;
-    };
-    if movie(capture) != played {
-        return None;
-    }
-    Some((row, capture, *index))
 }
 
 fn movie(capture: &str) -> Option<&str> {
