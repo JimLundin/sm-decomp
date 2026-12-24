@@ -142,7 +142,7 @@ pub(super) fn through(
         }
         let input = departure_input(production, (&previous, &current), &extra_finished)?;
         admit_departure(rows, &input);
-        let restore = rows.proving_checkpoints() || checks_shaft_cut(run.checkpoints, &input);
+        let restore = rows.proving_checkpoints() || should_restore_shaft(run.checkpoints, &input);
         let restored = if restore {
             Some(shaft_checkpoint(production, cut)?)
         } else {
@@ -290,7 +290,7 @@ fn departure_work(output: &ProductionOutputs) -> Option<ModelWork> {
     })
 }
 
-fn checks_shaft_cut(checkpoints: Checkpoints, input: &Input) -> bool {
+fn should_restore_shaft(checkpoints: Checkpoints, input: &Input) -> bool {
     use game::production::blackout::{Cut, Work};
     checkpoints == Checkpoints::Required
         && matches!(
