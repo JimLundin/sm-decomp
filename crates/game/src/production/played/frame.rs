@@ -278,9 +278,9 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
 
     fn reach(&mut self, candidate: &mut OrdinaryCandidate) -> Result<Self::Reach, Fault> {
         self.state.late_shaft_turn(
-            &mut candidate.enemies,
-            (&mut candidate.player.report, &mut candidate.movement),
-            (self.turn.inputs, self.content),
+            candidate,
+            self.turn.inputs.liquid.start_slowdown,
+            self.content,
         )
     }
 

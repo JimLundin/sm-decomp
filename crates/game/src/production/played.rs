@@ -69,7 +69,6 @@ use actors::bosses::ridley::waking::RidleyContent;
 use actors::shaft::rotation::ElevatorLock;
 use flow::modes::{HandOn, Mode};
 use passage::{Passing, Timing};
-use player::PlayerReport;
 use player::appearance::Figure;
 use player::health::PlayedFrame;
 use render::{PALETTE_SLOTS, Palettes};
@@ -668,10 +667,11 @@ impl State {
 
     fn late_shaft_turn(
         &self,
-        enemies: &mut station::Enemies,
-        (her, samus): (&mut PlayerReport, &mut player::movement::Samus),
-        (inputs, content): (&Inputs, &Content),
+        candidate: &mut frame::OrdinaryCandidate,
+        start_slowdown: player::appearance::ClipSlowdown,
+        content: &Content,
     ) -> Result<Option<actors::shaft::rotation::ElevatorLock>, Fault> {
+        let enemies = &mut candidate.enemies;
         let Some(shaft) = &mut enemies.shaft else {
             return Ok(None);
         };
@@ -682,14 +682,13 @@ impl State {
             start,
             track,
         };
+        let samus = &mut candidate.movement;
         let Some(lock) = play::late_room_reach(&self.samus.movement, *samus, &mut owner)? else {
             return Ok(None);
         };
         let clip = match lock.animation {
             actors::shaft::rotation::ElevatorAnimation::StartStanding => {
-                player::appearance::StandingClip::Starts {
-                    start_slowdown: inputs.liquid.start_slowdown,
-                }
+                player::appearance::StandingClip::Starts { start_slowdown }
             }
             actors::shaft::rotation::ElevatorAnimation::Preserve => {
                 player::appearance::StandingClip::Keeps
@@ -699,6 +698,7 @@ impl State {
             side: lock.standing,
             clip,
         };
+        let her = &mut candidate.player.report;
         her.reach_elevator(samus, reach, &content.appearance)
             .map_err(|player::appearance::MissingClip(figure)| {
                 Fault::Player(player::Unplayed::Clip(figure))
