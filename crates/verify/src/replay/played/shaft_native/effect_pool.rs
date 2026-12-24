@@ -63,21 +63,21 @@ fn decode_slot(record: &FrameRecord, index: usize) -> Result<Option<ObservedEffe
     }
     let cursor = read(SLOT_CURSOR)?;
     let (kind, first) = match cursor {
-        0xe138..=0xe150 => (BurstKind::SmallExplosion, 0xe138),
-        0xe1ea..=0xe1fa => (BurstKind::Smoke, 0xe1ea),
-        _ => return Err(bad()),
-    };
+        0xe138..=0xe150 => Ok((BurstKind::SmallExplosion, 0xe138)),
+        0xe1ea..=0xe1fa => Ok((BurstKind::Smoke, 0xe1ea)),
+        _ => Err(bad()),
+    }?;
     let offset = cursor.saturating_sub(first);
     let map_pending = read(SLOT_MAP)? == NO_MAP;
     let remaining = NonZeroU16::new(read(SLOT_TIMER)?).ok_or_else(bad)?;
     let shown = match (offset, map_pending) {
-        (0, true) if remaining == NonZeroU16::MIN => None,
-        (aligned, false) if aligned.is_multiple_of(4) => Some(ShownFrame {
+        (0, true) if remaining == NonZeroU16::MIN => Ok(None),
+        (aligned, false) if aligned.is_multiple_of(4) => Ok(Some(ShownFrame {
             index: usize::from(aligned / 4).checked_sub(1).ok_or_else(bad)?,
             remaining: remaining.get(),
-        }),
-        _ => return Err(bad()),
-    };
+        })),
+        _ => Err(bad()),
+    }?;
     Ok(Some(ObservedEffect {
         burst: Burst {
             kind,
