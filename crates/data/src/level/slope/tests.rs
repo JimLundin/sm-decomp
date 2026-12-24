@@ -14,8 +14,9 @@ fn authored_catalog_can_place_a_step_after_32_surfaces() {
             Quarter::Solid,
         ],
     });
-    let mut shapes = vec![surface; 32];
-    shapes.push(step);
+    let shapes = std::iter::repeat_n(surface, 32)
+        .chain(std::iter::once(step))
+        .collect();
     let slopes = Slopes::from_shapes(shapes);
 
     assert_eq!(slopes.shape(0), Some(surface));
