@@ -280,10 +280,12 @@ impl<Shots> State<Shots> {
         let standing = actor.stand_left(appearance)?;
         actor.samus.movement.position = placed.centre;
         actor.turns.start_room(standing, placed.previous);
-        actor.carry.selection = selection;
-        actor.carry.demo = DemoPad {
-            held: placed.pad.held,
-            pressed: placed.pad.pressed,
+        actor.carry = ActorCarry {
+            selection,
+            demo: DemoPad {
+                held: placed.pad.held,
+                pressed: placed.pad.pressed,
+            },
         };
         if let Some(grid) = &mut self.room.grid {
             rooms::intro_rooms::show_intro_room(
