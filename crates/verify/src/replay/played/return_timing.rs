@@ -116,14 +116,17 @@ impl CutTiming {
         fetching: PassageWork,
         native: Option<ContentsWork>,
     ) -> ContentsWork {
-        native.unwrap_or(ContentsWork {
-            progress: ContentsProgress::BeforeSet,
-            ready: if self.ready == PassageWork::Ready {
-                self.ready
-            } else {
-                fetching
+        match native {
+            Some(observed) => observed,
+            None => ContentsWork {
+                progress: ContentsProgress::BeforeSet,
+                ready: if self.ready == PassageWork::Ready {
+                    self.ready
+                } else {
+                    fetching
+                },
             },
-        })
+        }
     }
 }
 
