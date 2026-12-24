@@ -36,7 +36,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
     });
     let witnesses = rows.witnesses().unwrap();
     let trace = &witnesses.shaft().unwrap().background;
-    let mut background = game::production::played::ShaftBackground::default();
+    let initial = ShaftBackground::default();
     let path = std::env::var("SM_ROM").unwrap();
     let rom = import::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
     let effects = &crate::replay::cartridge::from_rom(&rom)
@@ -48,27 +48,18 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         .lorom()
         .read(import::rom::RomAddress::new(0x8a, 0xb279), 0x840)
         .unwrap();
-    let mut video = game::state::video::Video::default();
+    let mut background = BackgroundReplay {
+        state: initial,
+        video: Video::default(),
+    };
     let origin = rows.record(221).unwrap();
-    video.memory.vram = origin.vram.to_vec().try_into().unwrap();
+    background.video.memory.vram = origin.vram.to_vec().try_into().unwrap();
     for cut in 222..=278 {
         let current = rows.record(cut).unwrap();
-        let before = background;
-        background.advance(shaft_background(&current, &fetching));
-        if background != before {
-            background
-                .install_background(
-                    &mut video,
-                    effects,
-                    game::production::played::RoomDisplay::Encode,
-                )
-                .unwrap();
-        }
-        exact_background_layout(trace, (background, &video), &current, cut);
-        if before != background
-            && background == game::production::played::ShaftBackground::EffectsTransferred
-        {
-            let words = &video.memory.vram.as_slice()[0x5be0..0x6000];
+        let transition = background.advance(shaft_background(&current, &fetching), effects);
+        background.check_layout(trace, &current, cut);
+        if transition == BackgroundTransition::TransferredEffects {
+            let words = &background.video.memory.vram.as_slice()[0x5be0..0x6000];
             assert!(
                 super::super::room_video::rom_words_match(source, words),
                 "ROM effects at {cut}"
@@ -76,7 +67,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         }
         if (225..=227).contains(&cut) {
             assert_eq!(
-                video.memory.vram.as_slice().get(0x4800..0x5000),
+                background.video.memory.vram.as_slice().get(0x4800..0x5000),
                 current.vram.get(0x4800..0x5000),
                 "BG2 holds at {cut}"
             );
@@ -93,31 +84,68 @@ fn shaft_background_carries_across_native_fetch_cuts() {
     }
 }
 
-fn exact_background_layout(
-    trace: &super::super::witnesses::shaft::Background,
-    (state, video): (ShaftBackground, &Video),
-    record: &FrameRecord,
-    cut: u64,
-) {
-    if cut >= trace.effects_from && !trace.interrupted_shadow.contains(&cut) {
-        let shadow = source::BG_TILEMAP_BUFFER.read(&record.wram).unwrap();
-        let (chunks, _) = shadow.as_chunks::<2>();
-        let words = chunks.iter().copied().map(u16::from_le_bytes);
-        let value = state.shadow_word().unwrap();
-        assert!(
-            words.into_iter().all(|word| word == value),
-            "shaft staging at {cut}"
-        );
+struct BackgroundReplay {
+    state: ShaftBackground,
+    video: Video,
+}
+
+#[derive(PartialEq, Eq)]
+enum BackgroundTransition {
+    TransferredEffects,
+    Other,
+}
+
+impl BackgroundReplay {
+    fn advance(&mut self, work: ShaftBackground, effects: &[Cell]) -> BackgroundTransition {
+        let before = self.state;
+        self.state.advance(work);
+        if self.state != before {
+            self.state
+                .install_background(
+                    &mut self.video,
+                    effects,
+                    game::production::played::RoomDisplay::Encode,
+                )
+                .unwrap();
+        }
+        match (self.state, before) {
+            (ShaftBackground::EffectsTransferred, previous)
+                if previous != ShaftBackground::EffectsTransferred =>
+            {
+                BackgroundTransition::TransferredEffects
+            }
+            _ => BackgroundTransition::Other,
+        }
     }
-    if cut >= trace.effects_from {
-        let span = 0x5880..0x6000;
-        let matches = video.memory.vram.as_slice().get(span.clone()) == record.vram.get(span);
-        assert!(matches, "shaft effect encoding at {cut}");
-    }
-    if cut >= trace.tiles_from {
-        let span = 0x4800..0x5000;
-        let matches = video.memory.vram.as_slice().get(span.clone()) == record.vram.get(span);
-        assert!(matches, "shaft backdrop layout at {cut}");
+
+    fn check_layout(
+        &self,
+        trace: &super::super::witnesses::shaft::Background,
+        record: &FrameRecord,
+        cut: u64,
+    ) {
+        if cut >= trace.effects_from && !trace.interrupted_shadow.contains(&cut) {
+            let shadow = source::BG_TILEMAP_BUFFER.read(&record.wram).unwrap();
+            let (chunks, _) = shadow.as_chunks::<2>();
+            let words = chunks.iter().copied().map(u16::from_le_bytes);
+            let value = self.state.shadow_word().unwrap();
+            assert!(
+                words.into_iter().all(|word| word == value),
+                "shaft staging at {cut}"
+            );
+        }
+        if cut >= trace.effects_from {
+            let span = 0x5880..0x6000;
+            let matches =
+                self.video.memory.vram.as_slice().get(span.clone()) == record.vram.get(span);
+            assert!(matches, "shaft effect encoding at {cut}");
+        }
+        if cut >= trace.tiles_from {
+            let span = 0x4800..0x5000;
+            let matches =
+                self.video.memory.vram.as_slice().get(span.clone()) == record.vram.get(span);
+            assert!(matches, "shaft backdrop layout at {cut}");
+        }
     }
 }
 
