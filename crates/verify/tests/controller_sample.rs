@@ -1,5 +1,6 @@
 use player::controls::ControllerSample;
 use serde::Deserialize;
+use std::fmt;
 use types::ControllerButton;
 use types::save_files::{Binding, Control, ControlBindings, default_controls};
 
@@ -22,7 +23,23 @@ struct Items {
     bound_items: Vec<Controls>,
 }
 
-fn sample(cases: Vec<Controls>, id: &str) -> Result<(ControllerSample, ControlBindings), String> {
+#[derive(PartialEq, Eq)]
+struct BoundSample {
+    input: ControllerSample,
+    bindings: ControlBindings,
+}
+
+impl fmt::Debug for BoundSample {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_tuple("")
+            .field(&self.input)
+            .field(&self.bindings)
+            .finish()
+    }
+}
+
+fn sample(cases: Vec<Controls>, id: &str) -> Result<BoundSample, String> {
     let mut selected = cases.into_iter().filter(|case| case.id == id);
     let case = selected.next().ok_or_else(|| format!("missing {id}"))?;
     assert!(selected.next().is_none(), "duplicated {id}");
@@ -34,7 +51,7 @@ fn sample(cases: Vec<Controls>, id: &str) -> Result<(ControllerSample, ControlBi
         held: case.held.into_iter().collect(),
         pressed: case.pressed.into_iter().collect(),
     };
-    Ok((input, bindings))
+    Ok(BoundSample { input, bindings })
 }
 
 #[test]
