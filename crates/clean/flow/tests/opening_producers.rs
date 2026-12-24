@@ -854,12 +854,16 @@ fn intro_fading() -> IntroTiming<()> {
     }
 }
 
+fn empty_script<Key>(_: Key) -> intro::Script {
+    Program(Vec::new())
+}
+
 fn content() -> IntroContent {
     IntroContent {
-        pages: EnumMap::from_fn(|_| Program(Vec::new())),
-        eyes: EnumMap::from_fn(|_| Program(Vec::new())),
-        baby: EnumMap::from_fn(|_| Program(Vec::new())),
-        caret: EnumMap::from_fn(|_| Program(Vec::new())),
+        pages: EnumMap::from_fn(empty_script),
+        eyes: EnumMap::from_fn(empty_script),
+        baby: EnumMap::from_fn(empty_script),
+        caret: EnumMap::from_fn(empty_script),
         full: Palette([Colour::BLACK; PALETTE_SLOTS]),
         sets: EnumMap::from_fn(|_| DissolveSets {
             dims: Vec::new(),
