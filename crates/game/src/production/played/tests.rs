@@ -639,60 +639,106 @@ fn falling() -> State {
     start
 }
 
+struct RoomFixture {
+    state: State,
+    progress: Progress,
+    room_video: RoomVideo,
+    clock: frame::State,
+}
+
+impl RoomFixture {
+    fn new(clock: frame::State, starting_room: impl FnOnce() -> State) -> Self {
+        let room_video = RoomVideo::default();
+        let progress = Progress::default();
+        let state = starting_room();
+        Self {
+            state,
+            progress,
+            room_video,
+            clock,
+        }
+    }
+
+    fn step(
+        &mut self,
+        frame: Frame<'_>,
+        content: &Content,
+        rules: &Rules,
+    ) -> Result<Outputs, Fault> {
+        self.state.step(
+            (&mut self.room_video, &mut self.clock, &mut self.progress),
+            frame,
+            (content, rules),
+        )
+    }
+}
+
 #[test]
 fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
-    let mut clock = clock();
-    let mut room_video = super::room_video::RoomVideo::default();
-    let mut progress = Progress::default();
-    let mut state = falling();
+    let mut fixture = RoomFixture::new(clock(), falling);
     let content = content();
     let input = inputs(types::Buttons::default());
     for _ in 0..2 {
-        let before = state.samus.movement.position;
-        assert_eq!(state.camera.seen(), before);
-        let _ = state
+        let before = fixture.state.samus.movement.position;
+        assert_eq!(fixture.state.camera.seen(), before);
+        let _ = fixture
             .step(
-                (&mut room_video, &mut clock, &mut progress),
                 Frame {
                     inputs: &input,
                     passing: &passing(),
                     hud: &hud_frame(),
                 },
-                (&content, &rules()),
+                &content,
+                &rules(),
             )
             .unwrap();
-        let after = state.samus.movement.position;
+        let after = fixture.state.samus.movement.position;
         assert!(after.y > before.y);
-        assert_eq!(state.camera.seen(), after);
+        assert_eq!(fixture.state.camera.seen(), after);
     }
 }
 
 #[test]
 fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
-    let mut clock = frame::State {
+    struct RoomCounts {
+        hud_count: u8,
+        finished: u16,
+    }
+    let initial_clock = frame::State {
         count: FrameCount(254),
         finished_frames: u16::MAX,
         ..clock()
     };
-    let mut room_video = super::room_video::RoomVideo::default();
-    let mut progress = Progress::default();
-    let mut state = state(Vec::new());
-    let mut sequence = clock.random;
+    let mut fixture = RoomFixture::new(initial_clock, || state(Vec::new()));
+    let mut sequence = initial_clock.random;
     let content = content();
     let input = inputs(types::Buttons::default());
-    for (hud_count, finished) in [(255, 0), (0, 1)] {
+    for RoomCounts {
+        hud_count,
+        finished,
+    } in [
+        RoomCounts {
+            hud_count: 255,
+            finished: 0,
+        },
+        RoomCounts {
+            hud_count: 0,
+            finished: 1,
+        },
+    ] {
         let _ = shared_random::advance_random(&mut sequence);
-        let _ = state
+        let _ = fixture
             .step(
-                (&mut room_video, &mut clock, &mut progress),
                 Frame {
                     inputs: &input,
                     passing: &passing(),
                     hud: &hud_frame(),
                 },
-                (&content, &rules()),
+                &content,
+                &rules(),
             )
             .unwrap();
+        let clock = &fixture.clock;
         assert_eq!(clock.count.0, hud_count);
         assert_eq!(clock.finished_frames, finished);
         assert_eq!(clock.random, sequence);
@@ -704,60 +750,59 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     use player::movement::JumpButton;
     use types::{Buttons, button::JUMP};
 
-    let mut clock = clock();
-    let mut room_video = super::room_video::RoomVideo::default();
-    let mut progress = Progress::default();
-
-    let mut state = state(Vec::new());
-    state.passage.doors = doors_at(rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)));
+    let mut fixture = RoomFixture::new(clock(), || {
+        let mut room = state(Vec::new());
+        room.passage.doors = doors_at(rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)));
+        room
+    });
     let content = content();
     let rules = rules();
-    let _ = state
+    let _ = fixture
         .step(
-            (&mut room_video, &mut clock, &mut progress),
             Frame {
                 inputs: &inputs(Buttons::default()),
                 passing: &held_passage(),
                 hud: &hud_frame(),
             },
-            (&content, &rules),
+            &content,
+            &rules,
         )
         .unwrap();
-    assert!(matches!(state.passage.doors, Doors::Passing(_)));
-    assert_eq!(state.samus.last_draw_jump, JumpButton::Up);
+    assert!(matches!(fixture.state.passage.doors, Doors::Passing(_)));
+    assert_eq!(fixture.state.samus.last_draw_jump, JumpButton::Up);
 
-    let _ = state
+    let _ = fixture
         .step(
-            (&mut room_video, &mut clock, &mut progress),
             Frame {
                 inputs: &inputs(JUMP),
                 passing: &completing_passage(),
                 hud: &hud_frame(),
             },
-            (&content, &rules),
+            &content,
+            &rules,
         )
         .unwrap();
-    assert_eq!(state.passage.doors, Doors::Play);
-    assert_eq!(state.samus.last_draw_jump, JumpButton::Up);
-    assert_eq!(state.samus.movement.jump_held.frames.0, 0);
+    assert_eq!(fixture.state.passage.doors, Doors::Play);
+    assert_eq!(fixture.state.samus.last_draw_jump, JumpButton::Up);
+    assert_eq!(fixture.state.samus.movement.jump_held.frames.0, 0);
 
     let input = Inputs {
         pressed: Buttons::default(),
         ..inputs(JUMP)
     };
-    let _ = state
+    let _ = fixture
         .step(
-            (&mut room_video, &mut clock, &mut progress),
             Frame {
                 inputs: &input,
                 passing: &passing(),
                 hud: &hud_frame(),
             },
-            (&content, &rules),
+            &content,
+            &rules,
         )
         .unwrap();
-    assert_eq!(state.samus.last_draw_jump, JumpButton::Held);
-    assert_eq!(state.samus.movement.jump_held.frames.0, 0);
+    assert_eq!(fixture.state.samus.last_draw_jump, JumpButton::Held);
+    assert_eq!(fixture.state.samus.movement.jump_held.frames.0, 0);
 }
 
 fn with_starting_pose(base: &player::State, movement: player::movement::Samus) -> player::State {
@@ -818,23 +863,19 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
     use player::pose::Action;
     use types::button::JUMP;
 
-    let mut clock = clock();
-    let mut room_video = super::room_video::RoomVideo::default();
-    let mut progress = Progress::default();
-
-    let mut state = grounded();
-    let _ = state
+    let mut fixture = RoomFixture::new(clock(), grounded);
+    let _ = fixture
         .step(
-            (&mut room_video, &mut clock, &mut progress),
             Frame {
                 inputs: &inputs(JUMP),
                 passing: &passing(),
                 hud: &hud_frame(),
             },
-            (&content(), &rules()),
+            &content(),
+            &rules(),
         )
         .unwrap();
-    let samus = &state.samus.movement;
+    let samus = &fixture.state.samus.movement;
     assert_eq!(samus.pose.action, Action::TakingOff);
     assert_eq!(samus.jump_held.frames.0, 1);
 }
@@ -845,32 +886,31 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
     use player::pose::Action;
     use types::{Buttons, button::JUMP};
 
-    let mut clock = clock();
-    let mut room_video = super::room_video::RoomVideo::default();
-    let mut progress = Progress::default();
-
-    let mut state = grounded();
-    state.samus.movement.jump_held = JumpHeld {
-        frames: Wrapping(5),
-        before: FrameBefore::LandedOrEnded,
-    };
+    let mut fixture = RoomFixture::new(clock(), || {
+        let mut room = grounded();
+        room.samus.movement.jump_held = JumpHeld {
+            frames: Wrapping(5),
+            before: FrameBefore::LandedOrEnded,
+        };
+        room
+    });
     let input = Inputs {
         pressed: Buttons::default(),
         ..inputs(JUMP)
     };
-    let _ = state
+    let _ = fixture
         .step(
-            (&mut room_video, &mut clock, &mut progress),
             Frame {
                 inputs: &input,
                 passing: &passing(),
                 hud: &hud_frame(),
             },
-            (&content(), &rules()),
+            &content(),
+            &rules(),
         )
         .unwrap();
 
-    let samus = &state.samus.movement;
+    let samus = &fixture.state.samus.movement;
     assert_eq!(samus.pose.action, Action::TakingOff);
     assert_eq!(
         samus.jump_held,
