@@ -306,20 +306,20 @@ impl Vector {
             || self.hit.is_some()
     }
 
-    fn names_tail(&self) -> bool {
+    fn has_tail_expectation(&self) -> bool {
         let Some(after) = &self.ridley_after else {
             return false;
         };
         after.curl.is_some()
     }
 
-    const fn names_flight(&self) -> bool {
+    const fn has_flight_fields(&self) -> bool {
         self.energy.is_some() || self.hits_taken.is_some()
     }
 
     fn fight(&self) -> Fight {
         assert_eq!(
-            self.names_flight(),
+            self.has_flight_fields(),
             self.energy.is_some() && self.hits_taken.is_some(),
             "{}: the part-4c-1a vectors alone name her energy and his hits taken",
             self.id
@@ -1446,7 +1446,7 @@ fn ridley_placed(vector: &Vector) -> RidleyAfter {
             PlacementStage::Unchanged
         }),
         room_colours: Some(PlacementColours::Applied),
-        curl: if vector.names_tail() {
+        curl: if vector.has_tail_expectation() {
             Some(placing.ridley.curl.get())
         } else {
             None
@@ -1457,7 +1457,7 @@ fn ridley_placed(vector: &Vector) -> RidleyAfter {
 
 fn curl(vector: &Vector, row: &RidleyRow) -> TailCurl {
     assert_eq!(
-        vector.names_tail() || vector.names_flight(),
+        vector.has_tail_expectation() || vector.has_flight_fields(),
         row.curl.is_some(),
         "{}: the part-4b and part-4c-1a vectors alone name the curl",
         vector.id
@@ -1470,7 +1470,7 @@ fn curl(vector: &Vector, row: &RidleyRow) -> TailCurl {
 
 fn baby(vector: &Vector, program: &BabyProgram) -> Baby {
     assert_eq!(
-        vector.names_flight(),
+        vector.has_flight_fields(),
         vector.baby.is_none(),
         "{}: every form but the part-4c-1a one names the baby",
         vector.id
@@ -1642,7 +1642,7 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
             door_program: &door_fixture::reference(),
         },
     );
-    if vector.names_flight() {
+    if vector.has_flight_fields() {
         if let Some(expected) = &vector.flight_tail_after {
             check_tail_run(vector, &run, expected);
         }
@@ -1675,7 +1675,7 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
         ..part_3
     }
     .with_run_observations(&run, &content);
-    if !vector.names_tail() {
+    if !vector.has_tail_expectation() {
         assert!(vector.hitter_her().is_none(), "the tail's her is part 4b's");
         return part_4a;
     }
