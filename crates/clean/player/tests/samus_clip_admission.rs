@@ -76,9 +76,11 @@ fn row_count_and_starting_positions_follow_the_figure() {
     assert!(!clip([AGAIN, AGAIN]).admits(BASE, &paces));
     assert!(!clip([show(), show()]).admits(BASE, &paces));
     let with_shows = |shown| {
-        let mut rows = vec![show(); shown];
-        rows.push(AGAIN);
-        clip(rows)
+        clip(
+            std::iter::repeat_n(show(), shown)
+                .chain([AGAIN])
+                .collect::<Vec<Row<AppearanceProgram>>>(),
+        )
     };
     assert!(with_shows(255).admits(BASE, &paces));
     assert!(!with_shows(256).admits(BASE, &paces));
