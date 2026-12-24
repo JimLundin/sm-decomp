@@ -1,6 +1,7 @@
 use super::PoseId;
 use super::animation::AnimationFrame;
 use data::spritemap::Spritemap;
+use types::bounded::{Sum, add_words};
 
 pub const LANDING_FRAMES: usize = 16;
 pub const TRANSITION_FRAMES: usize = 24;
@@ -14,6 +15,17 @@ pub enum Half {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SpritemapIndex(pub u16);
+
+impl SpritemapIndex {
+    const fn at_frame(self, AnimationFrame(frame): AnimationFrame) -> Self {
+        let Self(first) = self;
+        let Sum {
+            value: low_word,
+            carry: _,
+        } = add_words(first, frame);
+        Self(low_word.get())
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct PositionOffsets {
@@ -68,13 +80,15 @@ impl SamusSpritemaps {
             Half::Top => &self.halves.top,
             Half::Bottom => &self.halves.bottom,
         };
-        let first = table.get(usize::from(pose.0))?;
-        Some(SpritemapIndex(first.0.wrapping_add(frame.0)))
+        let PoseId(ordinal) = pose;
+        let first = table.get(usize::from(ordinal))?;
+        Some(first.at_frame(frame))
     }
 
     #[must_use]
     pub fn spritemap(&self, index: SpritemapIndex) -> Option<&Spritemap> {
-        let map = self.pointers.get(usize::from(index.0)).copied().flatten()?;
+        let SpritemapIndex(ordinal) = index;
+        let map = self.pointers.get(usize::from(ordinal)).copied().flatten()?;
         self.maps.get(map)
     }
 }
