@@ -58,7 +58,7 @@ fn station_and_zebes_art_encoders_round_trip_the_cartridge() {
             )
             .unwrap();
 
-        check_departure_page(&source, (&departure, &output), cut);
+        check_departure_page(&source, &departure, &output, cut);
         if matches!(cut, STATION_SETUP | STATION_FLASH | ZEBES_SETUP) {
             check_departure_art(&departure, &current, cut);
         }
@@ -203,50 +203,78 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
 
 fn check_departure_page(
     source: &CartridgePages,
-    (departure, output): (&Production, &game::production::ProductionOutputs),
+    departure: &Production,
+    output: &game::production::ProductionOutputs,
     cut: u64,
 ) {
-    let (expected, controls): (&[Observation], &[PageChange]) = match cut {
-        STATION_SETUP => (&source.station, STATION_SETUP_CHANGES),
-        STATION_FLASH => {
-            let vram = departure.video().unwrap().memory.vram.as_slice();
-            assert!(
-                vram[..0x4000]
-                    .iter()
-                    .map(|word| word.to_le_bytes()[1])
-                    .eq(source.station[1].bytes.iter().copied()),
-                "the flash keeps the original affine pixels"
-            );
-            (&source.flash, STATION_FLASH_CHANGES)
-        }
-        ZEBES_SETUP => (&source.zebes, ZEBES_SETUP_CHANGES),
-        _ => return,
+    let Some(page) = DeparturePage::at(cut) else {
+        return;
     };
-    let project = |played: &Production| match output.escape() {
+    if matches!(page, DeparturePage::StationFlash) {
+        let vram = departure.video().unwrap().memory.vram.as_slice();
+        let [_, plane_tiles, _] = &source.station;
+        assert!(
+            vram[..0x4000]
+                .iter()
+                .map(|word| word.to_le_bytes()[1])
+                .eq(plane_tiles.bytes.iter().copied()),
+            "the flash keeps the original affine pixels"
+        );
+    }
+    let controls = page.controls();
+    let expected = page.expected(source);
+    compared(cut, expected, &project_page(departure, output, cut)).unwrap();
+    for change in controls {
+        let changed = change.applied(departure, cut);
+        let actual = project_page(&changed, output, cut);
+        change.check(expected, &actual, cut);
+    }
+}
+
+enum DeparturePage {
+    StationSetup,
+    StationFlash,
+    ZebesSetup,
+}
+
+impl DeparturePage {
+    fn at(cut: u64) -> Option<Self> {
+        match cut {
+            STATION_SETUP => Some(Self::StationSetup),
+            STATION_FLASH => Some(Self::StationFlash),
+            ZEBES_SETUP => Some(Self::ZebesSetup),
+            _ => None,
+        }
+    }
+
+    fn expected(self, source: &CartridgePages) -> &[Observation] {
+        match self {
+            Self::StationSetup => &source.station,
+            Self::StationFlash => &source.flash,
+            Self::ZebesSetup => &source.zebes,
+        }
+    }
+
+    fn controls(&self) -> &'static [PageChange] {
+        match self {
+            Self::StationSetup => STATION_SETUP_CHANGES,
+            Self::StationFlash => STATION_FLASH_CHANGES,
+            Self::ZebesSetup => ZEBES_SETUP_CHANGES,
+        }
+    }
+}
+
+fn project_page(
+    played: &Production,
+    output: &game::production::ProductionOutputs,
+    cut: u64,
+) -> Vec<Observation> {
+    match output.escape() {
         Some(Output::Explosion(out)) => page_writes(played, &out.pages).unwrap(),
         Some(Output::Zebes(_)) => page_observations(played.video().unwrap().memory.vram.as_slice())
             .unwrap()
             .to_vec(),
         _ => panic!("departure art cut {cut}"),
-    };
-    compared(cut, expected, &project(departure)).unwrap();
-    for change in controls {
-        let field = change.field;
-        let changed = change.applied(departure, cut);
-        let actual = project(&changed);
-        assert_eq!(
-            compared(cut, expected, &actual),
-            Err(Outcome::Difference {
-                cut,
-                field: field.into()
-            }),
-        );
-        let other: Vec<_> = expected
-            .iter()
-            .filter(|sample| sample.field != field)
-            .cloned()
-            .collect();
-        compared(cut, &other, &actual).unwrap();
     }
 }
 
@@ -292,6 +320,23 @@ struct PageChange {
 }
 
 impl PageChange {
+    fn check(&self, expected: &[Observation], actual: &[Observation], cut: u64) {
+        let field = self.field;
+        assert_eq!(
+            compared(cut, expected, actual),
+            Err(Outcome::Difference {
+                cut,
+                field: field.into()
+            }),
+        );
+        let other: Vec<_> = expected
+            .iter()
+            .filter(|sample| sample.field != field)
+            .cloned()
+            .collect();
+        compared(cut, &other, actual).unwrap();
+    }
+
     fn applied(&self, production: &Production, cut: u64) -> Production {
         let &Self { word, mask, field } = self;
         let mut world = production.world().clone();
