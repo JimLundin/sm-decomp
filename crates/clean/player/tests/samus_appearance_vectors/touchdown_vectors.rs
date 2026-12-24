@@ -62,10 +62,7 @@ impl ArrivalVector {
             },
             None => AppearanceMoves::Held,
         };
-        let content = ArtContent {
-            half_heights: self.half_heights.clone(),
-            ..ArtContent::default()
-        };
+        let content = ArtContent::with_half_heights(self.half_heights.clone());
         let clip = DustClip::reference();
         let fresh = |arrival| DustDrawing::Fresh {
             arrival,
