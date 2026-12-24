@@ -6,7 +6,7 @@ use core::fmt::Write as _;
 
 use enum_map::EnumMap;
 use save_files::{
-    BatteryImage, Cartridge, CheckPair, Destination, EncodedRun, IMAGE_BYTES, MenuInspection,
+    BatteryImage, Cartridge, CheckPair, Destination, EncodedRun, Gear, IMAGE_BYTES, MenuInspection,
     MoveDirection, PAYLOAD_WORDS, PendingAction, PlayerProfile, RETAINED_BYTES,
     RememberedSelection, RetainedBytes, RetainedCartridgeData, RunSnapshot, SPARE_WORDS,
     SaveFilesState, SlotRecord, Stored, StoredArea, UnnamedParts, WorkingRun,
@@ -63,20 +63,42 @@ impl RunFields {
         )
     }
 
-    fn apply_unencoded(&self, profile: &mut PlayerProfile) {
-        if let Some(names) = &self.directions {
-            let buttons: Vec<Binding> = names.iter().map(|name| button_named(name)).collect();
-            profile.directions = EnumMap::from_array(buttons.try_into().unwrap());
-        }
-        if let Some(name) = &self.reserve_mode {
-            profile.reserve_mode = reserve_mode_named(name);
-        }
-        if let Some(word) = self.spare_supply_word {
-            profile.spare_supply_word = word;
-        }
-        if let Some(gear) = self.unnamed_gear {
-            profile.owned.unnamed = gear.owned;
-            profile.in_use.unnamed = gear.in_use;
+    fn working_profile(&self, profile: PlayerProfile) -> PlayerProfile {
+        let directions = match &self.directions {
+            Some(names) => {
+                let buttons: Vec<Binding> = names.iter().map(|name| button_named(name)).collect();
+                EnumMap::from_array(buttons.try_into().unwrap())
+            }
+            None => profile.directions,
+        };
+        let reserve_mode = match &self.reserve_mode {
+            Some(name) => reserve_mode_named(name),
+            None => profile.reserve_mode,
+        };
+        let PlayerProfile {
+            owned,
+            in_use,
+            spare_supply_word,
+            ..
+        } = profile;
+        let default_gear = UnnamedGear {
+            owned: owned.unnamed,
+            in_use: in_use.unnamed,
+        };
+        let unnamed = self.unnamed_gear.unwrap_or(default_gear);
+        PlayerProfile {
+            directions,
+            reserve_mode,
+            spare_supply_word: self.spare_supply_word.unwrap_or(spare_supply_word),
+            owned: Gear {
+                unnamed: unnamed.owned,
+                ..owned
+            },
+            in_use: Gear {
+                unnamed: unnamed.in_use,
+                ..in_use
+            },
+            ..profile
         }
     }
 }
@@ -647,14 +669,14 @@ impl Setup {
             unnamed_gear: None,
             ..fields.clone()
         };
-        let mut working = Fixture.decode(&run_words(&unencoded));
-        fields.apply_unencoded(&mut working.profile);
+        let working = Fixture.decode(&run_words(&unencoded));
+        let profile = fields.working_profile(working.profile);
         SaveFiles::new(
             Fixture,
             SaveFilesState::power_on(
                 self.cartridge(),
                 WorkingRun {
-                    profile: working.profile,
+                    profile,
                     maps: working.maps,
                 },
             ),
