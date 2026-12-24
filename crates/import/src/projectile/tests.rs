@@ -460,6 +460,24 @@ fn wire_offset(heading: FiringDirection) -> u16 {
     u16::try_from(index.checked_mul(2).unwrap()).unwrap()
 }
 
+struct FrameBytes {
+    hold: u16,
+    picture: u16,
+    radius: Pair<Radius>,
+}
+
+impl FrameBytes {
+    fn bytes(self) -> [u8; 8] {
+        let [hold_lo, hold_hi] = self.hold.to_le_bytes();
+        let [picture_lo, picture_hi] = self.picture.to_le_bytes();
+        let Pair {
+            x: Radius(x),
+            y: Radius(y),
+        } = self.radius;
+        [hold_lo, hold_hi, picture_lo, picture_hi, x, y, 0, 0]
+    }
+}
+
 fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
     let power = &imported.content.power;
     for places in &imported.places.clips {
@@ -481,18 +499,12 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
         for (frame, &pointer) in clip.frames.iter().zip(&places.frames) {
             let source = rom.read(Place::new(0x93, pointer), 8).unwrap();
             let picture = imported.places.pictures[usize::from(frame.picture.0)];
-            let [hold_lo, hold_hi] = frame.hold.get().to_le_bytes();
-            let [picture_lo, picture_hi] = picture.to_le_bytes();
-            let rebuilt = [
-                hold_lo,
-                hold_hi,
-                picture_lo,
-                picture_hi,
-                frame.radius.x.0,
-                frame.radius.y.0,
-                0,
-                0,
-            ];
+            let rebuilt = FrameBytes {
+                hold: frame.hold.get(),
+                picture,
+                radius: frame.radius,
+            }
+            .bytes();
             let observed = match places.id {
                 ClipId::Impact => 6,
                 ClipId::Flight(_) => 8,
