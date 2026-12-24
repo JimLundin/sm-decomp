@@ -4,13 +4,17 @@ use crate::{
     production::{Rules, SceneContent},
 };
 use flow::modes::{Mode, OpeningMusicCheckpoint, OpeningMusicPass, OpeningMusicState};
-use scenes::intro::{DissolveSets, IntroContent, Language};
+use scenes::intro::{DissolveSets, IntroContent, Language, Script};
 use sound::{
     MusicBank, MusicBankRow, MusicHeard, MusicPlace, MusicRequestState, MusicSet, MusicTrack,
     MusicTrackSelection,
 };
 use std::sync::Arc;
 use types::program::Program;
+
+fn empty_script<Key>(_: Key) -> Script {
+    Program(Vec::new())
+}
 
 #[test]
 fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
@@ -39,10 +43,10 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
     .unwrap();
     let content = SceneContent::Intro(
         Box::new(IntroContent {
-            pages: enum_map::EnumMap::from_fn(|_| Program(Vec::new())),
-            eyes: enum_map::EnumMap::from_fn(|_| Program(Vec::new())),
-            baby: enum_map::EnumMap::from_fn(|_| Program(Vec::new())),
-            caret: enum_map::EnumMap::from_fn(|_| Program(Vec::new())),
+            pages: enum_map::EnumMap::from_fn(empty_script),
+            eyes: enum_map::EnumMap::from_fn(empty_script),
+            baby: enum_map::EnumMap::from_fn(empty_script),
+            caret: enum_map::EnumMap::from_fn(empty_script),
             full: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
             sets: enum_map::EnumMap::from_fn(|_| DissolveSets {
                 dims: Vec::new(),
