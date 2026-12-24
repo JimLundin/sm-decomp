@@ -10,9 +10,9 @@ use scenes::intro::state::{
 };
 use scenes::intro::{
     AdvancePress, DiscoveryReply, DiscoveryRequest, DissolveSets, EncounterReplies, FightReply,
-    FlashbackRequest, FrameAwaitingReply, FrameInputs, HeldFrame, IntroContent, IntroEvent,
-    IntroReport, Letter, RoomTurnAwaited, Rules, Script, ScriptContext, Shows, Step, TextTiles,
-    begin_frame, step,
+    FlashbackRequest, FrameAwaitingReply, FrameInputs, HeldFrame, InterruptedIntroFrame,
+    IntroContent, IntroEvent, IntroReport, Letter, RoomTurnAwaited, Rules, Script, ScriptContext,
+    Shows, Step, TextTiles, begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
 use sound::{MusicHeard, MusicReply};
@@ -150,10 +150,7 @@ fn two_part(state: &mut IntroState, scene: &IntroContent, fight: FightReply) -> 
     })
 }
 
-fn interrupt_pressed_frame(
-    state: &mut IntroState,
-    scene: &IntroContent,
-) -> (IntroReport, RoomTurnAwaited) {
+fn interrupt_pressed_frame(state: &mut IntroState, scene: &IntroContent) -> InterruptedIntroFrame {
     begin_frame(state, AdvancePress::Any, &NONE_WAITS, script(scene)).interrupt()
 }
 
@@ -180,7 +177,10 @@ fn a_cut_discovery_start_resumes_its_turn_once() {
         .finish(EncounterReplies::QUIET);
 
     let mut cut = waiting;
-    let (started, turn) = interrupt_pressed_frame(&mut cut, &scene);
+    let InterruptedIntroFrame {
+        report: started,
+        turn,
+    } = interrupt_pressed_frame(&mut cut, &scene);
     assert_eq!(cut.stage, IntroStage::IntoDiscovery);
     assert_eq!(
         cut.caret.map(|caret| caret.script.cursor.at),
@@ -215,7 +215,10 @@ fn finish_restored_frame(stage: IntroStage, dissolve: u16, pressed: AdvancePress
         .finish(EncounterReplies::QUIET);
 
     let mut cut = start;
-    let (started, turn) = begin_frame(&mut cut, pressed, &NONE_WAITS, script(&scene)).interrupt();
+    let InterruptedIntroFrame {
+        report: started,
+        turn,
+    } = begin_frame(&mut cut, pressed, &NONE_WAITS, script(&scene)).interrupt();
     let checkpoint = turn.checkpoint();
     let saved = toml::to_string(&SavedCut {
         state: cut,

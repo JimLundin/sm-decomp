@@ -139,9 +139,12 @@ impl FrameAwaitingReply<'_> {
         self.complete(saved, replies)
     }
 
-    pub fn interrupt(self) -> (IntroReport, RoomTurnAwaited) {
+    pub fn interrupt(self) -> InterruptedIntroFrame {
         let turn = RoomTurnAwaited::after(&self.report);
-        (self.report, turn)
+        InterruptedIntroFrame {
+            report: self.report,
+            turn,
+        }
     }
 
     pub fn hold(self) -> HeldFrame {
@@ -169,6 +172,13 @@ impl FrameAwaitingReply<'_> {
         show_pictures(state, content, &mut report);
         report
     }
+}
+
+#[must_use = "the frame ends only when its room's turn is resumed"]
+#[derive(Debug)]
+pub struct InterruptedIntroFrame {
+    pub report: IntroReport,
+    pub turn: RoomTurnAwaited,
 }
 
 #[must_use = "the frame ends only when its room's turn is resumed"]

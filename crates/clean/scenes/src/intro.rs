@@ -25,8 +25,8 @@ pub use discovery::{DiscoveryPictureClear, DiscoveryReply, discovery_picture_cle
 pub use entry::{HandOn, IntroEntered, enter};
 pub use flashback::FightReply;
 pub use frame::{
-    AdvancePress, EncounterReplies, FrameAwaitingReply, FrameInputs, HeldFrame, RoomTurnAwaited,
-    ScriptContext, begin_frame, step,
+    AdvancePress, EncounterReplies, FrameAwaitingReply, FrameInputs, HeldFrame,
+    InterruptedIntroFrame, RoomTurnAwaited, ScriptContext, begin_frame, step,
 };
 pub use language::{UnsupportedLanguage, plays};
 pub use permissions::{CutPermissions, Offer};

@@ -14,9 +14,9 @@ use scenes::intro::state::{
 };
 use scenes::intro::{
     AdvancePress, DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, EncounterReplies,
-    FightReply, FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent,
-    IntroReport, LENT_EQUIPMENT, PictureLayout, RETURNED_EQUIPMENT, RoomTurnAwaited, Rules,
-    ScenePicture, ScriptContext, TextTiles, begin_frame, step,
+    FightReply, FlashbackRequest, FrameInputs, IndexedColour, InterruptedIntroFrame, IntroContent,
+    IntroEvent, IntroReport, LENT_EQUIPMENT, PictureLayout, RETURNED_EQUIPMENT, RoomTurnAwaited,
+    Rules, ScenePicture, ScriptContext, TextTiles, begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
 use sound::{CueId, EffectOffer, MusicHeard, MusicReply, MusicRequest, MusicWaiting};
@@ -1015,7 +1015,10 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
     };
     let split = begin_frame(&mut split_state, frame.pressed, &frame.music, script);
     if vector.phase == Some(Phase::Setup) {
-        let (interrupted_report, turn) = split.interrupt();
+        let InterruptedIntroFrame {
+            report: interrupted_report,
+            turn,
+        } = split.interrupt();
         check_vector(&mut failures, vector, &split_state, &interrupted_report);
         let saved = save(split_state.clone(), &turn);
         let RestoredCut {
@@ -1038,7 +1041,7 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
     failures.check("two-part frame's state", Some(&state), &split_state);
     failures.check("two-part frame's report", Some(&report), &split_report);
     let mut restored_state = build(before);
-    let (_, turn) =
+    let InterruptedIntroFrame { turn, .. } =
         begin_frame(&mut restored_state, frame.pressed, &frame.music, script).interrupt();
     let RestoredCut {
         state: mut reloaded,
