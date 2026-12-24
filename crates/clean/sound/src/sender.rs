@@ -555,11 +555,7 @@ impl EffectSender {
     pub fn apply(&mut self, work: &[SenderWork]) -> Result<Vec<EffectOfferResult>, EffectRefusal> {
         let mut batch = self.clone().batch();
         for &step in work {
-            match step {
-                SenderWork::Effect(effect) => batch.effect(effect),
-                SenderWork::Service { group, reply } => batch.service_group(group, reply).map(drop),
-                SenderWork::HeldService => batch.service(EffectService::Held).map(drop),
-            }?;
+            batch.apply(step)?;
         }
         let (sender, reports) = batch.finish();
         *self = sender;
@@ -574,6 +570,19 @@ pub struct EffectBatch {
 }
 
 impl EffectBatch {
+    fn apply(&mut self, step: SenderWork) -> Result<(), EffectRefusal> {
+        match step {
+            SenderWork::Effect(effect) => self.effect(effect)?,
+            SenderWork::Service { group, reply } => {
+                let _ = self.service_group(group, reply)?;
+            }
+            SenderWork::HeldService => {
+                let _ = self.service(EffectService::Held)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn offer(&mut self, offer: EffectOffer) -> Result<EffectOfferResult, EffectRefusal> {
         let result = self.sender.offer(offer)?;
         self.offers.push(result);

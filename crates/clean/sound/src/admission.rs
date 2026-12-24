@@ -47,13 +47,13 @@ impl Admission {
         content: &Content,
     ) -> Result<(), Inadmissible> {
         self.check_song(&state.song, &content.tracks)?;
-        Self::driver(
+        let _ = Self::driver(
             &state.sender,
             state.groups.clone(),
             &state.reservations,
             content,
-        )
-        .map(drop)
+        )?;
+        Ok(())
     }
 
     pub(crate) fn resident(
