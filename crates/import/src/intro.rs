@@ -390,21 +390,48 @@ fn dissolve_sets() -> EnumMap<Dissolve, DissolveSets> {
     }
 }
 
+struct RoomSource {
+    start: Place,
+    grid: GridSize,
+    stored_rows: u16,
+}
+
 pub fn room_cells(rom: Lorom<'_>) -> Result<data::assets::intro::RoomCells, Refused> {
-    let load = |record, offset, columns: u16, rows: u16, loaded_rows: u16| {
+    let load = |record, source: RoomSource| {
         let read = Reader::new(rom, record);
-        let count = usize::from(columns).saturating_mul(usize::from(loaded_rows));
+        let count =
+            usize::from(source.grid.columns).saturating_mul(usize::from(source.stored_rows));
         let cells = (0..count)
             .map(|index| {
-                read.word(read.advance(Place::new(TEXT, offset), index.saturating_mul(2))?)
+                read.word(read.advance(source.start, index.saturating_mul(2))?)
                     .map(|word| data::level::Block::new(word, 0))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        room(record, GridSize { columns, rows }, cells)
+        room(record, source.grid, cells)
     };
     Ok(data::assets::intro::RoomCells {
-        fight: load("intro fight room", 0xbec3, 16, 16, 14)?,
-        discovery: load("intro discovery room", 0xc083, 32, 16, 12)?,
+        fight: load(
+            "intro fight room",
+            RoomSource {
+                start: Place::new(TEXT, 0xbec3),
+                grid: GridSize {
+                    columns: 16,
+                    rows: 16,
+                },
+                stored_rows: 14,
+            },
+        )?,
+        discovery: load(
+            "intro discovery room",
+            RoomSource {
+                start: Place::new(TEXT, 0xc083),
+                grid: GridSize {
+                    columns: 32,
+                    rows: 16,
+                },
+                stored_rows: 12,
+            },
+        )?,
     })
 }
 
