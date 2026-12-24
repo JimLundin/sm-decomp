@@ -95,7 +95,11 @@ fn recorded_pose(wram: &[u8], field: WramWord, label: &str) -> Result<Observatio
 const BODY_X: &str = "movement.getaway-body-x";
 const BODY_Y: &str = "movement.getaway-body-y";
 
-fn body_fields(x: u16, y: u16) -> [Observation; 2] {
+fn body_fields(radius: types::Radius) -> [Observation; 2] {
+    let types::Radius {
+        x: Wrapping(x),
+        y: Wrapping(y),
+    } = radius;
     [
         Observation::quantity(BODY_X, i64::from(x)),
         Observation::quantity(BODY_Y, i64::from(y)),
@@ -128,10 +132,10 @@ fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, O
         crate::source::SAMUS_LAST_DIFFERENT_POSE,
         OLDER,
     )?);
-    semantics.extend(body_fields(
-        field(wram, "Samus sampled half-width", 0x0afe)?,
-        field(wram, "Samus sampled half-height", 0x0b00)?,
-    ));
+    semantics.extend(body_fields(types::Radius {
+        x: Wrapping(field(wram, "Samus sampled half-width", 0x0afe)?),
+        y: Wrapping(field(wram, "Samus sampled half-height", 0x0b00)?),
+    }));
     let animation = appearance::animation_owner(wram, content)?.animation;
     semantics.extend(appearance_fields(appearance::initial(animation, content)?));
     let mut fields = semantics.clone();
@@ -173,7 +177,7 @@ fn actual(
     ]);
     fields.push(movement::pose_observation(LATEST, her.choices.latest)?);
     fields.push(older_pose(her.choices.before)?);
-    fields.extend(body_fields(radius.x.0, radius.y.0));
+    fields.extend(body_fields(radius));
     fields.extend(appearance_fields(appearance::actual(
         &state.appearance,
         content,
