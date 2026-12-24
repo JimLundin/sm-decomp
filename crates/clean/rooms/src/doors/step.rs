@@ -149,7 +149,7 @@ impl Passage {
         } else {
             inputs.turn_ready == PassageWork::Ready
         };
-        let asked_load = if turn_ready && self.asks_for_the_room() {
+        let asked_load = if turn_ready && self.should_request_room() {
             Some(self.door.doorway)
         } else {
             None
@@ -191,7 +191,7 @@ impl Passage {
         }
     }
 
-    fn asks_for_the_room(&self) -> bool {
+    fn should_request_room(&self) -> bool {
         self.phase == Phase::BUILDING
     }
 
@@ -290,7 +290,7 @@ impl Passage {
         rules: &Rules,
     ) -> Phase {
         if let Some(next) = n.successor() {
-            self.hold_before_the_slide(scene, report, rules);
+            self.hold_before_slide(scene, report, rules);
             return Phase::BeforeTheSlide(next);
         }
         match self.arrival {
@@ -309,8 +309,8 @@ impl Passage {
         }
     }
 
-    fn hold_before_the_slide(&mut self, scene: &mut Scene, report: &mut Report, rules: &Rules) {
-        if self.asks_for_the_room() {
+    fn hold_before_slide(&mut self, scene: &mut Scene, report: &mut Report, rules: &Rules) {
+        if self.should_request_room() {
             report.load = Some(self.door.doorway);
         } else if matches!(self.arrival, Some(arrival) if arrival.way == Heading::Up) {
             self.slide(scene, report, rules);
@@ -478,13 +478,13 @@ impl Phase {
             | Self::Music { .. }
             | Self::Squaring => Set::default(),
         };
-        if timer_running == PassageTimer::Running && self.draws_timer(door.items_dark) {
+        if timer_running == PassageTimer::Running && self.should_draw_timer(door.items_dark) {
             runs.insert(Activity::Timer);
         }
         runs
     }
 
-    fn draws_timer(self, items_dark: ItemVisibility) -> bool {
+    fn should_draw_timer(self, items_dark: ItemVisibility) -> bool {
         match self {
             Self::Quieting {
                 asked: SilenceRequest::Unsent,
