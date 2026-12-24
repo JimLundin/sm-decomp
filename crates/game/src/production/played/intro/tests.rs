@@ -123,7 +123,7 @@ fn a_pending_intro_end_cannot_resume_on_the_first_page() {
 
 fn held(game: &Production) -> &State {
     let Some(ModeState::Intro(GameIntro::Script(playback))) = &game.state().mode else {
-        panic!()
+        panic!("expected the held Intro Script")
     };
     &playback.scene
 }
@@ -138,7 +138,7 @@ fn play(
     };
     let Some(SceneOutputs::Intro(report)) = game.advance(SceneFrame::Intro(cut).into())?.scene
     else {
-        panic!()
+        panic!("expected an Intro scene report after advance")
     };
     Ok(report)
 }
