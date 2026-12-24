@@ -1481,46 +1481,49 @@ mod convert {
     }
 
     fn rules(given: Option<&RulesIn>) -> Rules {
-        let mut rules = Rules::reference();
+        let reference = Rules::reference();
         let Some(provided) = given else {
-            return rules;
+            return reference;
         };
-        if let Some(frames_each_way) = provided.one_shot_flash {
-            rules.one_shot_flash = Alternation { frames_each_way };
+        let boss_screens = match &provided.boss_screens {
+            Some(authored) => authored.apply_to(reference.boss_screens),
+            None => reference.boss_screens,
+        };
+        Rules {
+            one_shot_flash: match provided.one_shot_flash {
+                Some(frames_each_way) => Alternation { frames_each_way },
+                None => reference.one_shot_flash,
+            },
+            her_blink: match provided.her_blink {
+                Some(frames_each_way) => Alternation { frames_each_way },
+                None => reference.her_blink,
+            },
+            boss_screens,
         }
-        if let Some(frames_each_way) = provided.her_blink {
-            rules.her_blink = Alternation { frames_each_way };
-        }
-        for (boss, screens) in provided.boss_screens.iter().flat_map(boss_screens) {
-            rules.boss_screens[boss] = screens;
-        }
-        rules
     }
 
-    fn boss_screens(given: &BossScreensIn) -> impl Iterator<Item = (Boss, Vec<Screen>)> + '_ {
-        let BossScreensIn {
-            kraid,
-            draygon,
-            crocomire,
-            phantoon,
-            mother_brain,
-            ridley_in_norfair,
-            ridley_in_ceres,
-        } = given;
-        [
-            (Boss::Kraid, kraid),
-            (Boss::Draygon, draygon),
-            (Boss::Crocomire, crocomire),
-            (Boss::Phantoon, phantoon),
-            (Boss::MotherBrain, mother_brain),
-            (Boss::RidleyInNorfair, ridley_in_norfair),
-            (Boss::RidleyInCeres, ridley_in_ceres),
-        ]
-        .into_iter()
-        .filter_map(|(boss, screens)| {
-            let positions = screens.as_ref()?.iter().map(|&[x, y]| Screen { x, y });
-            Some((boss, positions.collect()))
-        })
+    impl BossScreensIn {
+        fn apply_to(&self, inherited: EnumMap<Boss, Vec<Screen>>) -> EnumMap<Boss, Vec<Screen>> {
+            inherited.map(|boss, screens| match self.positions(boss) {
+                Some(authored) => authored,
+                None => screens,
+            })
+        }
+
+        fn positions(&self, boss: Boss) -> Option<Vec<Screen>> {
+            let given = match boss {
+                Boss::Kraid => &self.kraid,
+                Boss::Draygon => &self.draygon,
+                Boss::Crocomire => &self.crocomire,
+                Boss::Phantoon => &self.phantoon,
+                Boss::MotherBrain => &self.mother_brain,
+                Boss::RidleyInNorfair => &self.ridley_in_norfair,
+                Boss::RidleyInCeres => &self.ridley_in_ceres,
+            };
+            given
+                .as_ref()
+                .map(|positions| positions.iter().map(|&[x, y]| Screen { x, y }).collect())
+        }
     }
 
     fn boss_event(inputs: &InputsIn) -> Result<Step<'static>, String> {
