@@ -315,24 +315,31 @@ fn pieces(sprites: &[TimerSprite]) -> Vec<u16> {
 }
 
 fn pass(before: &Snapshot, phase: BlackoutPhase) -> WorkPass {
-    let prepared = || {
-        WorkPass::Prepared(PreparedPicture {
-            timer_sprites: sprites(before.pending_timer_pieces.as_deref().unwrap_or(&[])),
-        })
-    };
-    if before.pending_timer_pieces.is_some() {
-        return prepared();
-    }
-    match phase {
-        BlackoutPhase::AwaitBlank | BlackoutPhase::Saving(_) => prepared(),
-        BlackoutPhase::Explosion(_) if before.publication != Some(RoomPublication::Published) => {
-            prepared()
+    match (
+        before.pending_timer_pieces.as_deref(),
+        phase,
+        before.publication,
+    ) {
+        (Some(pieces), _, _) => WorkPass::Prepared(PreparedPicture {
+            timer_sprites: sprites(pieces),
+        }),
+        (None, BlackoutPhase::AwaitBlank | BlackoutPhase::Saving(_), _)
+        | (None, BlackoutPhase::Explosion(_), None | Some(RoomPublication::Prepared)) => {
+            WorkPass::Prepared(PreparedPicture {
+                timer_sprites: Vec::new(),
+            })
         }
-        BlackoutPhase::Shaft
-        | BlackoutPhase::Hold(_)
-        | BlackoutPhase::Fade
-        | BlackoutPhase::Explosion(_)
-        | BlackoutPhase::Dispatched(_) => WorkPass::Finished,
+        (
+            None,
+            BlackoutPhase::Shaft
+            | BlackoutPhase::Hold(_)
+            | BlackoutPhase::Fade
+            | BlackoutPhase::Dispatched(_),
+            _,
+        )
+        | (None, BlackoutPhase::Explosion(_), Some(RoomPublication::Published)) => {
+            WorkPass::Finished
+        }
     }
 }
 
