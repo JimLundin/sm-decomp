@@ -104,11 +104,8 @@ pub(super) fn compare(
     let mut hold = word(before, HOLD)?;
     if matches!(window, Window::ExtraTitle) {
         check_event(observed.next(), Work(Mode::Title), cut, "music.work")?;
-        while matches!(observed.clone().next(), Some(Offer { .. })) {
-            let _ = observed.next();
-        }
         check_event(
-            observed.next(),
+            observed.find(|event| !matches!(event, Offer { .. })),
             Effects(effects(hold)),
             cut,
             "music.effects",
