@@ -73,10 +73,15 @@ fn plus(point: RoomPoint, by: RoomPoint) -> RoomPoint {
     }
 }
 
-fn widened(point: RoomPoint) -> Pair<i64> {
+fn widened(
     Pair {
-        x: i64::from(point.x.0),
-        y: i64::from(point.y.0),
+        x: num::Wrapping(x),
+        y: num::Wrapping(y),
+    }: RoomPoint,
+) -> Pair<i64> {
+    Pair {
+        x: i64::from(x),
+        y: i64::from(y),
     }
 }
 
