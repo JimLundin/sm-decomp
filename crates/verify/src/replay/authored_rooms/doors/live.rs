@@ -294,7 +294,7 @@ fn passing() -> played::passage::Passing {
 }
 
 pub(crate) fn run(case: &DoorCase) {
-    let (mut source, clock, mut content, rules, mut input, hud) =
+    let (mut source, clock, mut content, rules, seed_input, hud) =
         crate::replay::played::authored_play();
     source.station.actors.leave();
     assert!(source.station.actors.vents().next().is_none());
@@ -303,8 +303,11 @@ pub(crate) fn run(case: &DoorCase) {
     assert!(source.station.escape_shaft.is_none());
     assert!(source.station.actors.last_ridley().is_none());
     source.passage.doors = Doors::Play;
-    input.held = button::RIGHT;
-    input.pressed = button::RIGHT;
+    let input = Inputs {
+        held: button::RIGHT,
+        pressed: button::RIGHT,
+        ..seed_input
+    };
     content.rooms = case.rooms(content.rooms, None);
     content.loader = loader(&content.rooms).unwrap();
     let admitted = RoomAdmission::new(content, rules).unwrap();
