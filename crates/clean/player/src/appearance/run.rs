@@ -40,13 +40,14 @@ impl Paces {
 pub(crate) fn stride(inputs: &Inputs, stage: BoostStage) -> Option<RunPace> {
     let running = inputs.figure.pose.action == Action::Running;
     if !running || !inputs.dash.dashing_as_the_clip_moves_on() {
-        return None;
-    }
-    Some(if inputs.items.switched_on().contains(Item::SpeedBooster) {
-        RunPace::Boosted(stage)
+        None
     } else {
-        RunPace::Plain
-    })
+        Some(if inputs.items.switched_on().contains(Item::SpeedBooster) {
+            RunPace::Boosted(stage)
+        } else {
+            RunPace::Plain
+        })
+    }
 }
 
 #[must_use]
