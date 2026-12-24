@@ -108,20 +108,20 @@ impl VentProgram {
     }
 
     fn new(visible: [VentShow; PUFF_FIGURES]) -> Self {
-        let mut rows: Vec<_> = visible
+        let rows = visible
             .into_iter()
             .map(|show| Step::Show {
                 shows: VentImage::Puff(show.figure),
                 hold: VentHold::Authored(show.hold),
             })
+            .chain([
+                Step::Show {
+                    shows: VentImage::Hidden,
+                    hold: VentHold::Rest,
+                },
+                Step::Goto(FIRST_SHOW),
+            ])
             .collect();
-        rows.extend([
-            Step::Show {
-                shows: VentImage::Hidden,
-                hold: VentHold::Rest,
-            },
-            Step::Goto(FIRST_SHOW),
-        ]);
         Self(Program(rows))
     }
 
