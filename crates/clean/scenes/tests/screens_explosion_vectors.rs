@@ -2067,17 +2067,55 @@ fn burst_track_preserves_valid_authored_content_on_readback() {
     }
 }
 
+struct BurstReachability {
+    group: BurstGroup,
+    longest_delay: program::Frames,
+    frames_per_pass: program::Frames,
+    passes: u16,
+}
+
+impl BurstReachability {
+    const fn reachable_frames(&self) -> u16 {
+        self.longest_delay
+            .get()
+            .strict_add(self.frames_per_pass.get().strict_mul(self.passes))
+    }
+}
+
+const BURST_REACHABILITY: [BurstReachability; 4] = [
+    BurstReachability {
+        group: BurstGroup::Final,
+        longest_delay: program::Frames::ONE,
+        frames_per_pass: program::Frames::of::<30>(),
+        passes: 1,
+    },
+    BurstReachability {
+        group: BurstGroup::First,
+        longest_delay: program::Frames::of::<64>(),
+        frames_per_pass: program::Frames::of::<18>(),
+        passes: 1,
+    },
+    BurstReachability {
+        group: BurstGroup::Middle,
+        longest_delay: program::Frames::ONE,
+        frames_per_pass: program::Frames::of::<34>(),
+        passes: 6,
+    },
+    BurstReachability {
+        group: BurstGroup::Last,
+        longest_delay: program::Frames::of::<16>(),
+        frames_per_pass: program::Frames::of::<28>(),
+        passes: 7,
+    },
+];
+
 #[test]
 fn the_station_admits_every_reachable_burst_sample_through_the_last_pass() {
     let scene = shipped_scene(None);
     let explosion = model(&scene, Rules::SPACE_REFERENCE);
     let music = music_reply(MusicWaiting::Pending);
-    for (group, longest_delay, pass_frames, passes) in [
-        (BurstGroup::Final, 1, 30, 1),
-        (BurstGroup::First, 64, 18, 1),
-        (BurstGroup::Middle, 1, 34, 6),
-        (BurstGroup::Last, 16, 28, 7),
-    ] {
+    for case in BURST_REACHABILITY {
+        let group = case.group;
         let id = BurstId {
             group,
             occurrence: num::NonZeroU8::MIN,
@@ -2085,7 +2123,7 @@ fn the_station_admits_every_reachable_burst_sample_through_the_last_pass() {
         let burst = Burst {
             id,
             cursor: program::Cursor {
-                hold: program::Frames::new(longest_delay).unwrap(),
+                hold: case.longest_delay,
                 ..clip::START
             },
             position: point(120.0, 100.0),
@@ -2093,8 +2131,7 @@ fn the_station_admits_every_reachable_burst_sample_through_the_last_pass() {
         let mut station = restore_station(700, ::std::vec::Vec::from([burst]));
         station.scene.stage = ExplosionStage::WaitingForMusic;
         let mut finished = FinishedPasses(300);
-        let live_frames = longest_delay + pass_frames * passes;
-        for _ in 0..live_frames {
+        for _ in 0..case.reachable_frames() {
             check_held_sample(&explosion, &mut station, &mut finished, id);
             assert!(
                 explosion
