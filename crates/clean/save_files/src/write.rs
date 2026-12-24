@@ -1,4 +1,7 @@
-use crate::state::{Destination, EncodedRun, PendingAction, RestartPoint, RunSnapshot, StoredArea};
+use crate::state::{
+    CheckPair, Destination, EncodedRun, PendingAction, RestartPoint, RunSnapshot, SlotRecord,
+    StoredArea,
+};
 use serde::{Deserialize, Serialize};
 use types::file_select::Slot;
 use types::save_files::ExploredCells;
@@ -110,10 +113,15 @@ impl<F: SaveFormat> SaveFiles<F> {
         let PendingAction::Write { slot, pair } = self.state.pending else {
             return Err(Refusal::NothingToComplete);
         };
-        let record = &mut self.state.cartridge.slots[slot];
-        record.primary = pair;
-        record.mirror = pair;
+        self.state.cartridge.slots[slot].commit_checks(pair);
         self.state.pending = PendingAction::Idle;
         Ok(())
+    }
+}
+
+impl SlotRecord {
+    const fn commit_checks(&mut self, pair: CheckPair) {
+        self.primary = pair;
+        self.mirror = pair;
     }
 }
