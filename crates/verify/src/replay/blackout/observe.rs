@@ -35,11 +35,11 @@ enum SceneStage {
 }
 
 impl SceneStage {
-    const fn setup_prepared(self) -> bool {
+    const fn is_setup_prepared(self) -> bool {
         matches!(self, Self::Saving | Self::Explosion | Self::Dispatched)
     }
 
-    const fn setup_published(self) -> bool {
+    const fn is_setup_published(self) -> bool {
         matches!(self, Self::Explosion | Self::Dispatched)
     }
 }
@@ -418,12 +418,12 @@ fn view(
     prepared: impl FnOnce() -> Result<Vec<Composition>, Outcome>,
     published: &game::state::video::Registers,
 ) -> Result<Vec<u8>, Outcome> {
-    let pending = if phase.setup_prepared() {
+    let pending = if phase.is_setup_prepared() {
         Some(prepared()?)
     } else {
         None
     };
-    let visible = if phase.setup_published() {
+    let visible = if phase.is_setup_published() {
         Some(sprite_view(published))
     } else {
         None

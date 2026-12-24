@@ -57,7 +57,7 @@ pub(crate) enum Elevator {
     Continuing,
 }
 
-fn standing_body(case: &Case) -> bool {
+fn has_standing_rule(case: &Case) -> bool {
     case.rules.iter().any(|rule| rule == standing::RULE)
 }
 
@@ -66,7 +66,7 @@ fn origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Ou
     if elevator_room(record)? != Room::Elevator {
         return Err(bad());
     }
-    if standing_body(case) {
+    if has_standing_rule(case) {
         return match super::played::explosion::shaft_starts(record)? {
             Some(Entry::Ordinary) => Ok(Origin::Standing),
             Some(Entry::Suspended) => Ok(Origin::SuspendedStanding),
@@ -174,7 +174,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             },
             ..input
         });
-        expected.push(if standing_body(case) {
+        expected.push(if has_standing_rule(case) {
             standing::expected(&current, rom.lorom())?
         } else {
             observe::expected(&previous, &current, entry)?
