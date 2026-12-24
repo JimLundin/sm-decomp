@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    BlockLook, BlockSource, Depth, ENTRY_BYTES, PaletteSet, ROW_BYTES, SharedElements, TILESETS,
+    Tileset, Tilesets, import, looks, palettes, sheet,
+};
 use data::assets::art::{BackgroundPriority, Cell, Colour, PaletteRow, ROW_COLOURS, TileRef};
 use data::assets::art::{Tile, TileSheet};
 use data::assets::tilesets::{BRINSTAR, CERES, SHARED_BLOCKS};
