@@ -102,46 +102,49 @@ pub fn play_actor_turn(
     scene_pad: &ScenePad,
     readings: TurnReadings,
 ) -> ActorTurn {
-    let before = *phase;
-    let issued = room_actor_turn(before, scene_pad, readings);
-    if let Some(request) = &issued {
-        *phase = request.phase;
-    }
-    let authority = match (before, *phase) {
-        (ScenePhase::Off | ScenePhase::Released, _) => Authority::Outside,
-        (ScenePhase::BattleLocked, _) => Authority::BattleLocked,
-        (_, ScenePhase::Released) => Authority::Releasing,
-        _ => Authority::Controlled,
-    };
-    ActorTurn {
-        pad: issued.as_ref().map(|request| request.pad),
-        handoff: issued.and_then(|request| request.finish),
-        authority,
+    match room_actor_turn(*phase, scene_pad, readings) {
+        ActorBeat::Idle(authority) => ActorTurn {
+            pad: None,
+            handoff: None,
+            authority,
+        },
+        ActorBeat::Issued(Issued {
+            phase: next,
+            report,
+        }) => {
+            *phase = next;
+            report
+        }
     }
 }
 
 struct Issued {
     phase: ScenePhase,
-    pad: DemoPad,
-    finish: Option<Handoff>,
+    report: ActorTurn,
 }
 
-fn room_actor_turn(
-    phase: ScenePhase,
-    scene_pad: &ScenePad,
-    readings: TurnReadings,
-) -> Option<Issued> {
+enum ActorBeat {
+    Idle(Authority),
+    Issued(Issued),
+}
+
+fn room_actor_turn(phase: ScenePhase, scene_pad: &ScenePad, readings: TurnReadings) -> ActorBeat {
     match phase {
-        ScenePhase::Off | ScenePhase::BattleLocked | ScenePhase::Released => None,
-        ScenePhase::Battle(place) => Some(battle_turn(place, &scene_pad.battle)),
-        ScenePhase::Approach(place) => Some(approach_turn(place, scene_pad, readings.samus_x)),
-        ScenePhase::Watch(place) => Some(watch_turn(place, &scene_pad.watch, readings.crossfade)),
+        ScenePhase::Off | ScenePhase::Released => ActorBeat::Idle(Authority::Outside),
+        ScenePhase::BattleLocked => ActorBeat::Idle(Authority::BattleLocked),
+        ScenePhase::Battle(place) => ActorBeat::Issued(battle_turn(place, &scene_pad.battle)),
+        ScenePhase::Approach(place) => {
+            ActorBeat::Issued(approach_turn(place, scene_pad, readings.samus_x))
+        }
+        ScenePhase::Watch(place) => {
+            ActorBeat::Issued(watch_turn(place, &scene_pad.watch, readings.crossfade))
+        }
     }
 }
 
 fn battle_turn(place: TimelinePlace, battle: &Timeline) -> Issued {
     let Some(sample) = battle.sample_at(place.progress) else {
-        return finish(place, Handoff::StandLeft, ScenePhase::BattleLocked);
+        return finish(place, &Finish::Battle);
     };
     issue(
         ScenePhase::Battle,
@@ -165,7 +168,7 @@ fn approach_turn(place: TimelinePlace, scene_pad: &ScenePad, samus_x: WholeX) ->
 
 fn watch_turn(place: TimelinePlace, watch: &Timeline, crossfade: CrossfadeCount) -> Issued {
     if crossfade == CrossfadeCount::ZERO {
-        finish(place, Handoff::Release, ScenePhase::Released)
+        finish(place, &Finish::Discovery)
     } else {
         walk(ScenePhase::Watch, place, watch)
     }
@@ -193,21 +196,44 @@ fn issue(
             progress,
             last: sample,
         }),
-        pad: DemoPad {
-            current: sample,
-            previous: place.last,
+        report: ActorTurn {
+            pad: Some(DemoPad {
+                current: sample,
+                previous: place.last,
+            }),
+            handoff: None,
+            authority: Authority::Controlled,
         },
-        finish: None,
     }
 }
 
-fn finish(place: TimelinePlace, handoff: Handoff, ended: ScenePhase) -> Issued {
-    Issued {
-        phase: ended,
-        pad: DemoPad {
-            current: PadSample::neutral(),
-            previous: place.last,
+enum Finish {
+    Battle,
+    Discovery,
+}
+
+fn finish(place: TimelinePlace, finish: &Finish) -> Issued {
+    let current = PadSample::neutral();
+    let pad = Some(DemoPad {
+        current,
+        previous: place.last,
+    });
+    match finish {
+        Finish::Battle => Issued {
+            phase: ScenePhase::BattleLocked,
+            report: ActorTurn {
+                pad,
+                handoff: Some(Handoff::StandLeft),
+                authority: Authority::Controlled,
+            },
         },
-        finish: Some(handoff),
+        Finish::Discovery => Issued {
+            phase: ScenePhase::Released,
+            report: ActorTurn {
+                pad,
+                handoff: Some(Handoff::Release),
+                authority: Authority::Releasing,
+            },
+        },
     }
 }
