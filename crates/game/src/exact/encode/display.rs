@@ -114,6 +114,12 @@ fn layers(set: Set<ModelLayer>) -> Layers {
 
 #[must_use]
 pub fn write(registers: &mut Registers, settings: &DisplaySettings) -> Option<()> {
+    let prepared = prepared_registers(registers, settings)?;
+    *registers = prepared;
+    Some(())
+}
+
+fn prepared_registers(registers: &Registers, settings: &DisplaySettings) -> Option<Registers> {
     let size = OBJECT_SIZES
         .iter()
         .position(|&sizes| sizes == settings.object_sizes)
@@ -128,16 +134,8 @@ pub fn write(registers: &mut Registers, settings: &DisplaySettings) -> Option<()
     }
     let mosaic = settings.mosaic.size.get().wrapping_shl(MOSAIC_SIZE_AT)
         | u8::try_from(layers(settings.mosaic.layers).bits).ok()?;
-    *registers = Registers {
-        mode: BgMode(
-            mode | match settings.bg3 {
-                Bg3Placement::Front => BG3_FRONT,
-                Bg3Placement::Usual => 0,
-            } | match settings.tiles {
-                TileSize::Large => TILE_SIZES,
-                TileSize::Small => 0,
-            },
-        ),
+    let mut prepared = Registers {
+        mode: display_mode(mode, settings.bg3, settings.tiles),
         mosaic: Mosaic(mosaic),
         windows: Windows::default(),
         main_screen: layers(settings.primary),
@@ -154,8 +152,20 @@ pub fn write(registers: &mut Registers, settings: &DisplaySettings) -> Option<()
         }),
         ..registers.gameplay_tile_layout(size)
     };
-    super::light::write(registers, settings.brightness);
-    Some(())
+    super::light::write(&mut prepared, settings.brightness);
+    Some(prepared)
+}
+
+const fn display_mode(mode: u8, bg3: Bg3Placement, tiles: TileSize) -> BgMode {
+    let foreground = match bg3 {
+        Bg3Placement::Front => BG3_FRONT,
+        Bg3Placement::Usual => 0,
+    };
+    let tile_sizes = match tiles {
+        TileSize::Large => TILE_SIZES,
+        TileSize::Small => 0,
+    };
+    BgMode(mode | foreground | tile_sizes)
 }
 
 pub(crate) fn write_landing(
