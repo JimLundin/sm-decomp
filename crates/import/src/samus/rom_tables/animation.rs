@@ -32,33 +32,54 @@ fn decode_delays(bytes: &[u8]) -> Option<DelayList> {
     decode_through(bytes, None)
 }
 
+struct DelayWalk {
+    next: usize,
+    reached: usize,
+}
+
+impl DelayWalk {
+    fn through(reached: Option<AnimationFrame>) -> Self {
+        Self {
+            next: 0,
+            reached: reached
+                .map(|AnimationFrame(frame)| usize::from(frame).wrapping_add(1))
+                .unwrap_or_default(),
+        }
+    }
+
+    fn advance(&mut self, item: DelayItem) -> Option<usize> {
+        if item == DelayItem::Instruction(Instruction::WallJump) {
+            self.reached = self.reached.max(self.next.wrapping_add(WALL_JUMP_REACH));
+        }
+        self.next = self.next.wrapping_add(item.size());
+        if self.next >= self.reached
+            && !matches!(
+                item,
+                DelayItem::Delay(_)
+                    | DelayItem::Instruction(
+                        Instruction::NoOp(_)
+                            | Instruction::LoopIfHealthy
+                            | Instruction::DrainedFalling
+                            | Instruction::WallJump
+                    )
+            )
+        {
+            Some(self.next)
+        } else {
+            None
+        }
+    }
+}
+
 #[must_use]
 fn decode_through(bytes: &[u8], reached: Option<AnimationFrame>) -> Option<DelayList> {
-    let mut reach = reached
-        .map(|frame| usize::from(frame.0).wrapping_add(1))
-        .unwrap_or_default();
-    let mut at = 0_usize;
+    let mut walk = DelayWalk::through(reached);
     let end = loop {
-        if at >= LIST_LIMIT {
+        if walk.next >= LIST_LIMIT {
             return None;
         }
-        let item = item(bytes.get(at..)?)?;
-        if item == DelayItem::Instruction(Instruction::WallJump) {
-            reach = reach.max(at.wrapping_add(WALL_JUMP_REACH));
-        }
-        let ends = !matches!(
-            item,
-            DelayItem::Delay(_)
-                | DelayItem::Instruction(
-                    Instruction::NoOp(_)
-                        | Instruction::LoopIfHealthy
-                        | Instruction::DrainedFalling
-                        | Instruction::WallJump
-                )
-        );
-        at = at.wrapping_add(item.size());
-        if ends && at >= reach {
-            break at;
+        if let Some(end) = walk.advance(item(bytes.get(walk.next..)?)?) {
+            break end;
         }
     };
     let items = (0..end)
