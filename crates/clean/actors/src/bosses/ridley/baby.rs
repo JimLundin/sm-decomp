@@ -112,10 +112,7 @@ impl BabyProgram {
     }
 
     fn admits_show(&self, figure: BabyFigure) -> bool {
-        let Some(index) = figure.step(self) else {
-            return false;
-        };
-        self.follows(At::On(index), Some(figure))
+        matches!(figure.step(self), Some(index) if self.follows(At::On(index), Some(figure)))
     }
 
     #[must_use]
