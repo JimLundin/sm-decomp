@@ -227,7 +227,7 @@ storage_form!(u16, u16, Some, core::convert::identity);
 
 impl<const MAX: u16> Bounded<u8, 0, MAX> {
     const LOW_BITS: () = assert!(
-        Self::holds_values() && (MAX & MAX.wrapping_add(1)) == 0,
+        Self::holds_values() && MAX.count_ones() == MAX.trailing_ones(),
         "the bound must fit in a byte and have all its low bits set"
     );
 
