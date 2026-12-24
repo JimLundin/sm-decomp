@@ -647,6 +647,10 @@ fn owner(name: &str) -> ColourOwner {
 }
 
 fn owner_sets() -> OwnerSets {
+    fixture_owner_sets(None)
+}
+
+fn fixture_owner_sets(reply: Option<FamilyReplySet>) -> OwnerSets {
     let set = |number| SpriteSet::new(number).unwrap();
     OwnerSets {
         beam: set(BEAM_SET),
@@ -656,6 +660,7 @@ fn owner_sets() -> OwnerSets {
         actors_by_number: ACTOR_OWNERS
             .iter()
             .map(|row| ActorSet::Sprite(set(row.number)))
+            .chain(reply.map(FamilyReplySet::actor_set))
             .collect(),
     }
 }
@@ -664,34 +669,81 @@ const FAMILY_TILE_ROW: usize = 1;
 const FAMILY_SPRITE_ROW: usize = 9;
 
 fn fixture_colours<const N: usize>(first: u16) -> [Colour; N] {
-    core::array::from_fn(|index| {
-        let bits = first.strict_add(u16::try_from(index).unwrap());
-        Colour::new(bits).unwrap()
-    })
+    core::array::from_fn(|offset| fixture_colour(first, offset))
 }
 
-fn family_reply_fixture(
-    sets: &mut OwnerSets,
-    palettes: &mut Palettes,
-    reply_set: FamilyReplySet,
-) -> ColourRun {
-    let Palette(current_colours) = &mut palettes.current;
-    let (current, _) = current_colours.as_chunks_mut::<ROW_COLOURS>();
-    current[FAMILY_TILE_ROW] = fixture_colours(11_000);
-    current[FAMILY_SPRITE_ROW] = fixture_colours(12_000);
-    let Palette(target_colours) = &mut palettes.target;
-    let (target, _) = target_colours.as_chunks_mut::<ROW_COLOURS>();
-    target[FAMILY_TILE_ROW] = fixture_colours(13_000);
-    target[FAMILY_SPRITE_ROW] = fixture_colours(13_100);
+fn fixture_colour(first: u16, offset: usize) -> Colour {
+    let bits = first.strict_add(u16::try_from(offset).unwrap());
+    Colour::new(bits).unwrap()
+}
 
-    let owner = ActorOwner(u16::try_from(sets.actors_by_number.len()).unwrap());
-    sets.actors_by_number.push(match reply_set {
-        FamilyReplySet::Tile => ActorSet::Tile(TileSet::new(D_SET).unwrap()),
-        FamilyReplySet::Sprite => ActorSet::Sprite(SpriteSet::new(D_SET).unwrap()),
-    });
-    ColourRun {
-        over: ColourOwner::Actor(owner),
-        colours: fixture_colours::<3>(16_001).to_vec(),
+struct FamilyPaletteRows {
+    tile_first: u16,
+    sprite_first: u16,
+}
+
+impl FamilyPaletteRows {
+    fn palette(self) -> Palette {
+        let old = Colour::new(OLD_COLOUR).unwrap();
+        Palette(core::array::from_fn(|slot| match slot / ROW_COLOURS {
+            FAMILY_TILE_ROW => fixture_colour(self.tile_first, slot % ROW_COLOURS),
+            FAMILY_SPRITE_ROW => fixture_colour(self.sprite_first, slot % ROW_COLOURS),
+            _ => old,
+        }))
+    }
+}
+
+impl FamilyReplySet {
+    fn actor_set(self) -> ActorSet {
+        match self {
+            Self::Tile => ActorSet::Tile(TileSet::new(D_SET).unwrap()),
+            Self::Sprite => ActorSet::Sprite(SpriteSet::new(D_SET).unwrap()),
+        }
+    }
+}
+
+fn held_palettes() -> Palettes {
+    Palettes {
+        current: old_palette(),
+        target: old_palette(),
+    }
+}
+
+struct RoomLoadFixture {
+    owners: Owners,
+    sets: OwnerSets,
+    family_reply: Option<ColourRun>,
+}
+
+impl RoomLoadFixture {
+    fn new(reply: Option<FamilyReplySet>) -> Self {
+        let palettes = match reply {
+            Some(_) => Self::family_palettes(),
+            None => held_palettes(),
+        };
+        Self {
+            owners: owners_with_palettes(palettes),
+            sets: fixture_owner_sets(reply),
+            family_reply: reply.map(|_| ColourRun {
+                over: ColourOwner::Actor(ActorOwner(u16::try_from(ACTOR_OWNERS.len()).unwrap())),
+                colours: fixture_colours::<3>(16_001).to_vec(),
+            }),
+        }
+    }
+
+    fn family_palettes() -> Palettes {
+        Palettes {
+            current: FamilyPaletteRows {
+                tile_first: 11_000,
+                sprite_first: 12_000,
+            }
+            .palette(),
+            target: FamilyPaletteRows {
+                tile_first: 13_000,
+                sprite_first: 13_100,
+            }
+            .palette(),
+        }
     }
 }
 
@@ -1379,9 +1431,14 @@ struct Owners {
 }
 
 fn owners() -> Owners {
-    let Places(mut slots) = Places::default();
-    slots[..2].fill(Place::OtherPart);
-    let places = Places(slots);
+    owners_with_palettes(held_palettes())
+}
+
+fn owners_with_palettes(palettes: Palettes) -> Owners {
+    let places = Places(core::array::from_fn(|slot| match slot {
+        0 | 1 => Place::OtherPart,
+        _ => Place::Free,
+    }));
     Owners {
         blocks: tilemap::State {
             cells: cells(CellPictures::Old),
@@ -1389,10 +1446,7 @@ fn owners() -> Owners {
             screens: old_screens(),
         },
         music: room_music(OLD, OLD),
-        palettes: Palettes {
-            current: old_palette(),
-            target: old_palette(),
-        },
+        palettes,
         view: RoomView {
             split: BASE_SPLIT,
             ..SHAFT_ENTRY_VIEW
@@ -1542,27 +1596,32 @@ fn families_answer(population: &Population, music: Vec<MusicRequest>) -> Option<
     })
 }
 
+fn run_flashback(before: &Before, content: &LoaderContent) -> Outcome {
+    let mut owners = owners();
+    let mut load = FlashbackLoad::new(before.flashback.unwrap());
+    let intro_grid = load
+        .turn(&content.flashbacks, &mut owners.intro_her)
+        .expect("a flashback opens its grid");
+    assert_eq!(load.done, FlashbackLoadProgress::Placed);
+    Outcome {
+        owners: Owners {
+            intro_grid,
+            ..owners
+        },
+        seen: Seen::default(),
+    }
+}
+
 fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
     let before = &vector.before;
-    let mut owners = owners();
     if before.kind == KindName::Flashback {
-        let mut load = FlashbackLoad::new(before.flashback.unwrap());
-        let intro_grid = load
-            .turn(&content.flashbacks, &mut owners.intro_her)
-            .expect("a flashback opens its grid");
-        assert_eq!(load.done, FlashbackLoadProgress::Placed);
-        return Outcome {
-            owners: Owners {
-                intro_grid,
-                ..owners
-            },
-            seen: Seen::default(),
-        };
+        return run_flashback(before, content);
     }
-    let mut sets = owner_sets();
-    let family_reply = before
-        .family_reply_set
-        .map(|set| family_reply_fixture(&mut sets, &mut owners.palettes, set));
+    let RoomLoadFixture {
+        owners,
+        sets,
+        family_reply,
+    } = RoomLoadFixture::new(before.family_reply_set);
     let run = run_of(before);
     let turn = LoadTurn {
         load: load_of(before),
