@@ -218,9 +218,25 @@ pub enum Runs {
     Hold,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct PlmReaction {
+    plm: u16,
+    runs: Runs,
+}
+
+impl core::fmt::Debug for PlmReaction {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter
+            .debug_tuple("")
+            .field(&self.plm)
+            .field(&self.runs)
+            .finish()
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Places {
-    plms: Vec<(u16, Runs)>,
+    plms: Vec<PlmReaction>,
     positions: Vec<[Vec<Vec<u16>>; 3]>,
 }
 
@@ -229,16 +245,16 @@ impl Places {
     pub fn runs(&self, plm: u16) -> Option<Runs> {
         self.plms
             .iter()
-            .find(|(known, _)| *known == plm)
-            .map(|&(_, runs)| runs)
+            .find(|entry| entry.plm == plm)
+            .map(|entry| entry.runs)
     }
 
     #[must_use]
     pub fn plm_of(&self, id: ReactionId, script: Script) -> Option<u16> {
         self.plms
             .iter()
-            .find(|(_, runs)| *runs == Runs::Script(id, script))
-            .map(|&(plm, _)| plm)
+            .find(|entry| entry.runs == Runs::Script(id, script))
+            .map(|entry| entry.plm)
     }
 
     #[must_use]
@@ -622,21 +638,31 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
     for (entry, index) in ENTRIES.iter().zip(0..=u16::MAX) {
         let id = ReactionId(index);
         if let Some(plm) = entry.touched {
-            places.plms.push((plm, Runs::Script(id, Script::Touched)));
+            places.plms.push(PlmReaction {
+                plm,
+                runs: Runs::Script(id, Script::Touched),
+            });
         }
-        places
-            .plms
-            .push((entry.plm, Runs::Script(id, Script::Broken)));
+        places.plms.push(PlmReaction {
+            plm: entry.plm,
+            runs: Runs::Script(id, Script::Broken),
+        });
     }
     places.plms.extend(
         [REVEAL_1X1, REVEAL_2X1, REVEAL_1X2, REVEAL_2X2, REVEAL_SPEED]
             .into_iter()
-            .map(|plm| (plm, Runs::RevealedOfMark))
+            .map(|plm| PlmReaction {
+                plm,
+                runs: Runs::RevealedOfMark,
+            })
             .chain(
                 NOTHING
                     .into_iter()
                     .chain([SCROLL_TOUCH])
-                    .map(|plm| (plm, Runs::Hold)),
+                    .map(|plm| PlmReaction {
+                        plm,
+                        runs: Runs::Hold,
+                    }),
             ),
     );
     let tables = resolve_tables(Reader::new(rom, "block collision tables"), &places)?;
