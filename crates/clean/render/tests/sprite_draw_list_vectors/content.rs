@@ -449,8 +449,22 @@ pub(crate) struct MultipartContent {
     _entries: Vec<String>,
     origin: (i16, i16),
     parts: Vec<PartRow>,
-    expected_points: Vec<(i16, i16, SpritePicture)>,
+    expected_points: Vec<DrawPoint>,
     expected_boxes: Vec<[i16; 4]>,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(from = "(i16, i16, SpritePicture)")]
+struct DrawPoint {
+    x: i16,
+    y: i16,
+    picture: SpritePicture,
+}
+
+impl From<(i16, i16, SpritePicture)> for DrawPoint {
+    fn from((x, y, picture): (i16, i16, SpritePicture)) -> Self {
+        Self { x, y, picture }
+    }
 }
 
 #[derive(Deserialize)]
@@ -501,11 +515,15 @@ impl MultipartContent {
     }
 }
 
-fn projected_point(write: &SpritePlacedPiece) -> (i16, i16, SpritePicture) {
+fn projected_point(write: &SpritePlacedPiece) -> DrawPoint {
     let SpriteDecodedPlace::Point(point) = write.decoded else {
         panic!("a surviving point");
     };
-    (point.x, point.y, write.look.picture)
+    DrawPoint {
+        x: point.x,
+        y: point.y,
+        picture: write.look.picture,
+    }
 }
 
 fn translated_boxes(request: &SpriteDrawRequest<'_>) -> impl Iterator<Item = [i16; 4]> {
@@ -589,8 +607,16 @@ fn a_sunk_or_parked_write_has_no_point_at_an_identical_encoded_position() {
     assert_eq!(
         surviving,
         [
-            (384, -32, SpritePicture::FIRST),
-            (23, -16, SpritePicture::FIRST)
+            DrawPoint {
+                x: 384,
+                y: -32,
+                picture: SpritePicture::FIRST
+            },
+            DrawPoint {
+                x: 23,
+                y: -16,
+                picture: SpritePicture::FIRST
+            }
         ]
     );
 }
