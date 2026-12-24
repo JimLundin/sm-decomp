@@ -35,13 +35,18 @@ const fn vent_style(depth: SpriteActorDepth) -> VentDrawStyle {
     }
 }
 
-pub(in crate::production::played) struct PictureFrame<'a> {
+pub(in crate::production::played) struct PictureFrame<'a, Body> {
     pub(in crate::production::played) view: Position,
     pub(in crate::production::played) shake: effects::quake::Offset,
     pub(in crate::production::played) refresh: ActorShake,
     pub(in crate::production::played) timer: CountdownPicture,
-    pub(in crate::production::played) body: RoomBody,
+    pub(in crate::production::played) body: Body,
     pub(in crate::production::played) samus_turn: Option<&'a mut player::PlayerReport>,
+}
+
+struct PreparedShaftBody {
+    preparation: ShaftPreparation,
+    pictures: BodyPictures,
 }
 
 struct SampledPicture<'art> {
@@ -93,7 +98,7 @@ impl State {
         &self,
         (room_video, sinks): (&mut RoomVideo, super::super::PictureSinks),
         (enemies, content): (&mut Enemies, &Content),
-        (hud, frame): (&hud::HudState, PictureFrame<'_>),
+        (hud, frame): (&hud::HudState, PictureFrame<'_, RoomBody>),
     ) -> Result<Spans, Fault> {
         Self::queue_ridley_ribs(room_video, enemies, content)?;
         let refresh = frame.refresh;
@@ -149,21 +154,39 @@ impl State {
         &self,
         (room_video, sink): (&mut RoomVideo, ShaftPictureSink),
         (enemies, content): (&mut Enemies, &Content),
-        frame: PictureFrame<'_>,
+        frame: PictureFrame<'_, RoomBody>,
     ) -> Result<(), Fault> {
         let ShaftPictureOpportunity::Prepare(preparation) = frame.body.shaft_picture else {
             return Ok(());
         };
-        let sampled = self.sample_shaft_picture(enemies, (preparation, frame), content)?;
+        let sampled = self.sample_shaft_picture(
+            enemies,
+            PictureFrame {
+                view: frame.view,
+                shake: frame.shake,
+                refresh: frame.refresh,
+                timer: frame.timer,
+                body: PreparedShaftBody {
+                    preparation,
+                    pictures: frame.body.pictures,
+                },
+                samus_turn: frame.samus_turn,
+            },
+            content,
+        )?;
         sink.write(|| room_video.prepare_shaft_picture(sampled.platform, sampled.draws, content))
     }
 
     fn sample_shaft_picture<'art>(
         &self,
         enemies: &mut Enemies,
-        (preparation, frame): (ShaftPreparation, PictureFrame<'_>),
+        frame: PictureFrame<'_, PreparedShaftBody>,
         content: &'art Content,
     ) -> Result<SampledPicture<'art>, Fault> {
+        let PreparedShaftBody {
+            preparation,
+            pictures,
+        } = frame.body;
         let shaft = enemies.shaft.as_mut().ok_or(Fault::Escape)?;
         let turn = enemies.shaft_actors.ok_or(Fault::Escape)?;
         let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
@@ -193,7 +216,7 @@ impl State {
             })
             .transpose()?
             .unwrap_or(super::dust::Placement::None);
-        let mut draws = self.shaft_body_draws(preparation, frame.view, frame.body.pictures);
+        let mut draws = self.shaft_body_draws(preparation, frame.view, pictures);
         draws.extend(countdown_draw(frame.timer));
         draws.extend(
             stationary
