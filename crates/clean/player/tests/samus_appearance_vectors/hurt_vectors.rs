@@ -221,14 +221,8 @@ fn observations(
     })
 }
 
-fn hurt_inputs(
-    given: &VectorInputs,
-    figure: Figure,
-    push: player::movement::PushStart,
-) -> AppearanceFrame {
+fn hurt_inputs(given: &VectorInputs, push: player::movement::PushStart) -> AppearanceFrame {
     let mut frame = frame(given, Set::default());
-    frame.inputs.figure = figure;
-    frame.inputs.figure_after = figure;
     if push == player::movement::PushStart::Started {
         frame.inputs.moves.insert(MoveEvent::PushStarted);
     } else {
@@ -338,8 +332,9 @@ fn check_sounds(vector: &HurtVector, outputs: &FrameOutputs) {
 
 fn run(vector: &HurtVector, library: &Library) {
     let id = &vector.id;
+    let figure = figure_after(vector.pose_after.as_ref());
     let given = VectorInputs {
-        pose: READ_POSE,
+        pose: figure,
         items: vector.items.clone(),
         cinematic: vector.cinematic,
         ..VectorInputs::default()
@@ -355,12 +350,11 @@ fn run(vector: &HurtVector, library: &Library) {
         drawn_energy: kept,
         ..untouched()
     };
-    let figure = figure_after(vector.pose_after.as_ref());
     let grapple = vector.grapple.unwrap_or(GrappleActivity::Dormant);
     let frame = hurt_frame(
         id,
         &vector.parts,
-        hurt_inputs(&given, figure, vector.push_started),
+        hurt_inputs(&given, vector.push_started),
         observations(
             (
                 vector.completed_suit.as_deref(),
@@ -426,7 +420,7 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
     let frame = hurt_frame(
         id,
         &vector.parts,
-        hurt_inputs(&given, figure, vector.push_started),
+        hurt_inputs(&given, vector.push_started),
         observations((None, None), GrappleActivity::Dormant, &[]),
     );
     let content = hurt_content(figure, library);
