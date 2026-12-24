@@ -46,24 +46,44 @@ struct PlaneWords {
 }
 
 fn row_planes(row: [u8; TILE_SIDE]) -> PlaneWords {
-    let [a, b, c, d] = row
-        .into_iter()
-        .enumerate()
-        .fold([0; 4], |planes, (x, pixel)| add_pixel(planes, x, pixel));
-    PlaneWords {
-        low: u16::from_le_bytes([a, b]),
-        high: u16::from_le_bytes([c, d]),
-    }
+    let pixels = row.into_iter().enumerate();
+    let planes = pixels.fold(PlaneBytes::EMPTY, |planes, (x, pixel)| {
+        planes.with_pixel(x, pixel)
+    });
+    planes.words()
 }
 
-const fn add_pixel([zero, one, two, three]: [u8; 4], x: usize, pixel: u8) -> [u8; 4] {
-    let shift = TILE_SIDE.wrapping_sub(1).wrapping_sub(x);
-    [
-        zero | ((pixel & 1) << shift),
-        one | (((pixel >> 1) & 1) << shift),
-        two | (((pixel >> 2) & 1) << shift),
-        three | (((pixel >> 3) & 1) << shift),
-    ]
+struct PlaneBytes {
+    zero: u8,
+    one: u8,
+    two: u8,
+    three: u8,
+}
+
+impl PlaneBytes {
+    const EMPTY: Self = Self {
+        zero: 0,
+        one: 0,
+        two: 0,
+        three: 0,
+    };
+
+    const fn with_pixel(self, x: usize, pixel: u8) -> Self {
+        let shift = TILE_SIDE.wrapping_sub(1).wrapping_sub(x);
+        Self {
+            zero: self.zero | ((pixel & 1) << shift),
+            one: self.one | (((pixel >> 1) & 1) << shift),
+            two: self.two | (((pixel >> 2) & 1) << shift),
+            three: self.three | (((pixel >> 3) & 1) << shift),
+        }
+    }
+
+    const fn words(self) -> PlaneWords {
+        PlaneWords {
+            low: u16::from_le_bytes([self.zero, self.one]),
+            high: u16::from_le_bytes([self.two, self.three]),
+        }
+    }
 }
 
 pub(crate) fn affine_map_patch(
