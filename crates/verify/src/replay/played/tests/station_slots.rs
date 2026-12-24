@@ -314,26 +314,49 @@ struct SavedRoster {
     rest: Vec<RoomActor>,
 }
 
+struct RosterCase {
+    head: Option<HeadActor>,
+    ordinary_count: u16,
+}
+
 #[test]
 fn dense_station_rosters_round_trip_with_the_occupants_in_slot_order() {
-    let mut ridley = CeresRidley::place(RidleyOutcome::Undefeated)
+    let placed = CeresRidley::place(RidleyOutcome::Undefeated)
         .unwrap()
         .ridley;
-    ridley.phase = actors::bosses::ridley::phase::RidleyPhase::Getaway(
-        actors::bosses::ridley::getaway::progress::GetawayState::WarningReady,
-    );
-    for (head, ordinary) in [
-        (None, 0),
-        (None, 32),
-        (Some(HeadActor::Lights), 31),
-        (Some(HeadActor::Ridley(ridley)), 2),
-        (
-            Some(HeadActor::Warning {
+    let ridley = CeresRidley {
+        phase: actors::bosses::ridley::phase::RidleyPhase::Getaway(
+            actors::bosses::ridley::getaway::progress::GetawayState::WarningReady,
+        ),
+        ..placed
+    };
+    for RosterCase {
+        head,
+        ordinary_count: ordinary,
+    } in [
+        RosterCase {
+            head: None,
+            ordinary_count: 0,
+        },
+        RosterCase {
+            head: None,
+            ordinary_count: 32,
+        },
+        RosterCase {
+            head: Some(HeadActor::Lights),
+            ordinary_count: 31,
+        },
+        RosterCase {
+            head: Some(HeadActor::Ridley(ridley)),
+            ordinary_count: 2,
+        },
+        RosterCase {
+            head: Some(HeadActor::Warning {
                 state: actors::warning::state::WarningState::ready(),
                 last: ridley,
             }),
-            2,
-        ),
+            ordinary_count: 2,
+        },
     ] {
         let roster = SavedRoster {
             head,
@@ -357,7 +380,19 @@ fn dense_station_rosters_round_trip_with_the_occupants_in_slot_order() {
 
 #[test]
 fn invalid_station_checkpoints_are_refused() {
-    for (head, ordinary) in [(None, 33), (Some(HeadActor::Lights), 32)] {
+    for RosterCase {
+        head,
+        ordinary_count: ordinary,
+    } in [
+        RosterCase {
+            head: None,
+            ordinary_count: 33,
+        },
+        RosterCase {
+            head: Some(HeadActor::Lights),
+            ordinary_count: 32,
+        },
+    ] {
         let oversized = canonical::try_to_bytes(&SavedRoster {
             head,
             rest: (0..ordinary).map(test_vent).collect(),
