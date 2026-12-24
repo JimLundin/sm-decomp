@@ -99,20 +99,30 @@ pub(crate) fn parts(fields: Vec<Observation>) -> Vec<Observation> {
             continue;
         }
         let (chunks, _) = field.bytes.as_chunks::<2>();
-        let (window, bar): (Vec<_>, Vec<_>) = chunks
-            .iter()
-            .enumerate()
-            .partition(|(cell, _)| MAP_WINDOW.contains(&(cell % HUD_COLUMNS)));
-        let bytes =
-            |cells: Vec<(usize, &[u8; 2])>| cells.into_iter().flat_map(|(_, cell)| *cell).collect();
-        parts.push(Observation {
-            field: "hud.map-window".into(),
-            bytes: bytes(window),
-        });
-        parts.push(Observation {
-            field: "hud.status-bar".into(),
-            bytes: bytes(bar),
-        });
+        parts.extend(grid_observations(chunks));
     }
     parts
+}
+
+fn grid_observations(cells: &[[u8; 2]]) -> [Observation; 2] {
+    let mut map_window = Vec::new();
+    let mut status_bar = Vec::new();
+    for (index, cell) in cells.iter().enumerate() {
+        let destination = if MAP_WINDOW.contains(&(index % HUD_COLUMNS)) {
+            &mut map_window
+        } else {
+            &mut status_bar
+        };
+        destination.extend_from_slice(cell);
+    }
+    [
+        Observation {
+            field: "hud.map-window".into(),
+            bytes: map_window,
+        },
+        Observation {
+            field: "hud.status-bar".into(),
+            bytes: status_bar,
+        },
+    ]
 }
