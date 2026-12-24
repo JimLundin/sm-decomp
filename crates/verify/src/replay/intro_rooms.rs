@@ -423,15 +423,21 @@ pub(crate) fn actual(production: &Production, missiles: u16) -> Result<Vec<Obser
         .grid()
         .ok_or_else(|| data_failure(None, "intro room mirror scope"))?;
     let mut fields = grid(backed)?;
+    let movement = world.movement.as_ref().ok_or_else(missing)?;
+    let appearance = world.appearance.as_ref().ok_or_else(missing)?;
+    let energy = state.energy();
+    let shots = world.projectiles.as_deref().ok_or_else(missing)?;
     fields.extend(actor_fields(
-        (
-            world.movement.as_ref().ok_or_else(missing)?,
-            world.appearance.as_ref().ok_or_else(missing)?,
-            state.energy(),
-        ),
-        (&state.carry, &state.turns),
-        world.projectiles.as_deref().ok_or_else(missing)?,
-        missiles,
+        movement,
+        appearance,
+        shots,
+        ActorRoom {
+            energy,
+            selection: state.carry.selection,
+            demo: state.carry.demo,
+            turns: state.turns,
+            missiles,
+        },
     )?);
     fields.push(clock(state.finished_frames));
     Ok(fields)
@@ -443,21 +449,28 @@ pub(crate) fn discovery_actor(wram: &[u8]) -> Result<(Position, intro_rooms::Dem
     Ok((recorded.centre, recorded.demo))
 }
 
-fn actor_fields(
-    (movement, appearance, energy): (
-        &player::movement::Samus,
-        &player::appearance::Appearance,
-        types::WholeEnergy,
-    ),
-    (carry, turns): (
-        &intro_rooms::ActorCarry,
-        &player::intro_turns::IntroTurnsState,
-    ),
-    shots: &projectiles::State,
+struct ActorRoom {
+    energy: types::WholeEnergy,
+    selection: Selection,
+    demo: intro_rooms::DemoPad,
+    turns: player::intro_turns::IntroTurnsState,
     missiles: u16,
+}
+
+fn actor_fields(
+    movement: &player::movement::Samus,
+    appearance: &player::appearance::Appearance,
+    shots: &projectiles::State,
+    ActorRoom {
+        energy,
+        selection,
+        demo,
+        turns,
+        missiles,
+    }: ActorRoom,
 ) -> Result<[Observation; ACTOR_FIELDS], Outcome> {
     let progress = appearance.animation.progress;
-    let selected = match carry.selection {
+    let selected = match selection {
         selected @ (Selection::None | Selection::Item(Selectable::Ammo(Ammo::Missiles))) => {
             Ok(ObservedSelection::Recognized(selected))
         }
@@ -477,7 +490,7 @@ fn actor_fields(
         selected,
         missiles,
         energy: energy.get(),
-        demo: carry.demo,
+        demo,
         cooldown: shots.cooldown.0,
         shots: shots.count.active_shots(),
     }
@@ -590,14 +603,16 @@ fn played_active_actor(
         i64::from(room.actor.samus.movement.knockback.time_left.get()),
     ));
     fields.extend(actor_fields(
-        (
-            &room.actor.samus.movement,
-            &room.actor.samus.appearance,
-            room.actor.health.energy.whole,
-        ),
-        (&room.actor.carry, &room.actor.turns),
+        &room.actor.samus.movement,
+        &room.actor.samus.appearance,
         &room.actor.shots,
-        actors.ammunition(Ammo::Missiles).count,
+        ActorRoom {
+            energy: room.actor.health.energy.whole,
+            selection: room.actor.carry.selection,
+            demo: room.actor.carry.demo,
+            turns: room.actor.turns,
+            missiles: actors.ammunition(Ammo::Missiles).count,
+        },
     )?);
     fields.push(quantity(
         "intro-actor.cannon-delay",
