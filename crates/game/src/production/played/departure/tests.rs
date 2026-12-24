@@ -76,6 +76,12 @@ fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
     );
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+struct DepartingFlight {
+    carry: super::Carry,
+    flying: super::zebes::State,
+}
+
 #[test]
 fn completed_station_and_restored_flight_refill_from_carried_progress() {
     use super::{
@@ -128,7 +134,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     let restored = canonical::from_bytes::<Run>(&checkpoint).unwrap();
     assert_eq!(restored, live);
 
-    let mut flights = [live, restored].map(|run| {
+    let flights = [live, restored].map(|run| {
         let Scene::Station(current) = &run.scene else {
             panic!("the checkpoint must contain the last station picture");
         };
@@ -145,12 +151,18 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         assert_eq!(start.health, room.health);
         let mut flying = flight(start.clone());
         flying.scene.stage = scenes::zebes::ZebesStage::Leaving;
-        (run.carry, flying)
+        DepartingFlight {
+            carry: run.carry,
+            flying,
+        }
     });
-    let saved_flight = canonical::try_to_bytes(&flights[1]).unwrap();
-    flights[1] = canonical::from_bytes(&saved_flight).unwrap();
+    let [_, to_encode] = &flights;
+    let saved_flight = canonical::try_to_bytes(to_encode).unwrap();
+    let reopened_flight = canonical::from_bytes(&saved_flight).unwrap();
+    let [live_flight, from_station_checkpoint] = flights;
+    drop(from_station_checkpoint);
     let content = zebes::tests::bare_content();
-    for (_, mut flying) in flights {
+    for DepartingFlight { mut flying, .. } in [live_flight, reopened_flight] {
         let mut clock = crate::production::played::tests::clock();
         let out = flying
             .advance(
