@@ -1,6 +1,6 @@
 use data::assets::countdown::Figures;
 use enum_map::EnumMap;
-use hud::{CountdownArt, HudState, Place};
+use hud::{CountdownArt, Grid, HudState, Place};
 
 use data::assets::art::{BackgroundPriority, Cell, PaletteRow};
 
@@ -9,18 +9,21 @@ pub enum TilemapFault {
     MissingCell,
 }
 
+const HUD_OVERLAY_COLUMNS: usize = 32;
+const HUD_OVERLAY_ROWS: usize = 3;
+
 pub fn entries(state: &HudState) -> Result<Vec<Cell>, TilemapFault> {
-    let mut entries = Vec::new();
-    for y in 0_i32..3 {
-        for x in 0_i32..32 {
-            let tile = state
-                .grid
-                .get(Place { x, y })
-                .ok_or(TilemapFault::MissingCell)?;
-            entries.push(entry(tile));
-        }
-    }
-    Ok(entries)
+    let grid: &Grid<hud::Tile, HUD_OVERLAY_COLUMNS, HUD_OVERLAY_ROWS> = &state.grid;
+    let row = |y| {
+        (0_i32..)
+            .take(HUD_OVERLAY_COLUMNS)
+            .map(move |x| Place { x, y })
+    };
+    (0_i32..)
+        .take(HUD_OVERLAY_ROWS)
+        .flat_map(row)
+        .map(|place| grid.get(place).map(entry).ok_or(TilemapFault::MissingCell))
+        .collect()
 }
 
 #[must_use]

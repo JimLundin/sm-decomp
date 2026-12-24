@@ -8,7 +8,8 @@
 "struct Platform" = { "4" = 1 }
 
 ["crates/game/src/production/hud.rs"]
-"fn entries" = { "3" = 1, "32" = 1 }
+"const HUD_OVERLAY_COLUMNS" = { "32" = 1 }
+"const HUD_OVERLAY_ROWS" = { "3" = 1 }
 
 ["crates/game/src/production/played/departure.rs"]
 "impl Carry::fn station_page" = { "0x002f" = 1 }

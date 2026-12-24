@@ -32,7 +32,7 @@ decisions = 2
 decisions = 6
 
 ["crates/game/src/production/hud.rs"]
-decisions = 2
+decisions = 0
 
 ["crates/game/src/production/intro_missile_scope.rs"]
 decisions = 7
