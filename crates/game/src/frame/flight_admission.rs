@@ -31,7 +31,7 @@ impl RoomGoal {
     pub(super) fn colours(&self) -> render::Palette {
         match self {
             Self::Fresh => render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
-            Self::Seeded(goal) => (**goal).clone(),
+            Self::Seeded(goal) => goal.as_ref().clone(),
         }
     }
 }
