@@ -3,6 +3,9 @@ use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, r
 use crate::state::video::{NmiBatch, Video, VramStep, VramTransfer};
 use data::assets::art::{Cell, TileSheet};
 
+const EFFECTS_SHADOW_WORD: u16 = 0x184e;
+const BACKGROUND_SHADOW_WORD: u16 = 0x0338;
+
 const BEAM_WORDS: usize = data::assets::landing_site::BEAM_TILES * TILE_WORDS;
 
 fn object_words(sheet: &TileSheet, words: usize) -> Option<Vec<u16>> {
@@ -73,8 +76,8 @@ impl ShaftBackground {
     pub const fn shadow_word(self) -> Option<u16> {
         match self {
             Self::Pending => None,
-            Self::EffectsPrepared | Self::EffectsTransferred => Some(0x184e),
-            Self::BackgroundTransferred => Some(0x0338),
+            Self::EffectsPrepared | Self::EffectsTransferred => Some(EFFECTS_SHADOW_WORD),
+            Self::BackgroundTransferred => Some(BACKGROUND_SHADOW_WORD),
         }
     }
 
@@ -85,22 +88,48 @@ impl ShaftBackground {
         effects: &[Cell],
         display: super::super::display::RoomDisplay,
     ) -> Option<()> {
-        let (span, fill) = match self {
-            Self::Pending => return Some(()),
-            Self::EffectsPrepared => (room_region(RoomRegion::EffectsPreparation), Some(0x184e)),
-            Self::EffectsTransferred => (room_region(RoomRegion::EffectsTransfer), None),
-            Self::BackgroundTransferred => (room_region(RoomRegion::ShaftBackground), Some(0x0338)),
+        let Some(BackgroundWrite { region, operation }) = self.background_write() else {
+            return Some(());
         };
-        if fill.is_none() && effects.len() != span.len() {
+        let span = room_region(region);
+        if matches!(operation, BackgroundOperation::Effects) && effects.len() != span.len() {
             return None;
         }
         let words = video.memory.vram.as_mut_slice().get_mut(span)?;
-        display.stage(|| match fill {
-            Some(word) => words.fill(word),
-            None => install_effects(words, effects),
+        display.stage(|| match operation {
+            BackgroundOperation::Fill(word) => words.fill(word),
+            BackgroundOperation::Effects => install_effects(words, effects),
         });
         Some(())
     }
+
+    const fn background_write(self) -> Option<BackgroundWrite> {
+        match self {
+            Self::Pending => None,
+            Self::EffectsPrepared => Some(BackgroundWrite {
+                region: RoomRegion::EffectsPreparation,
+                operation: BackgroundOperation::Fill(EFFECTS_SHADOW_WORD),
+            }),
+            Self::EffectsTransferred => Some(BackgroundWrite {
+                region: RoomRegion::EffectsTransfer,
+                operation: BackgroundOperation::Effects,
+            }),
+            Self::BackgroundTransferred => Some(BackgroundWrite {
+                region: RoomRegion::ShaftBackground,
+                operation: BackgroundOperation::Fill(BACKGROUND_SHADOW_WORD),
+            }),
+        }
+    }
+}
+
+struct BackgroundWrite {
+    region: RoomRegion,
+    operation: BackgroundOperation,
+}
+
+enum BackgroundOperation {
+    Fill(u16),
+    Effects,
 }
 
 fn install_effects(words: &mut [u16], effects: &[Cell]) {
