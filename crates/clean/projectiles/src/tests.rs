@@ -917,24 +917,37 @@ fn validate_content(content: &PowerBeam) -> Result<(), String> {
     }
     Ok(())
 }
-fn invented_content(r: Pair<Radius>) -> PowerBeam {
-    let frame = Frame {
-        hold: FrameHold::new(1).unwrap(),
-        picture: SPARK,
-        radius: r,
-        trail_appearance: None,
-    };
-    let clip = Clip {
-        frames: Vec::from([frame]),
-        ending: ClipEnding::Remove,
-    };
+const INVENTED_FRAME_HOLD: FrameHold = FrameHold::new(1).unwrap();
+
+fn invented_content(radius: Pair<Radius>) -> PowerBeam {
+    beam_with_hold(radius, INVENTED_FRAME_HOLD)
+}
+
+fn beam_with_hold(radius: Pair<Radius>, flight_hold: FrameHold) -> PowerBeam {
+    let impact = invented_power_clip(radius, INVENTED_FRAME_HOLD);
     PowerBeam {
         damage: Damage::new(TEST_DAMAGE).unwrap(),
         flying_clips: power_clips(),
         impact_clip: IMPACT,
-        clips: BTreeMap::from([(POWER, clip.clone()), (IMPACT, clip)]),
+        clips: BTreeMap::from([
+            (POWER, invented_power_clip(radius, flight_hold)),
+            (IMPACT, impact),
+        ]),
     }
 }
+
+fn invented_power_clip(radius: Pair<Radius>, hold: FrameHold) -> Clip {
+    Clip {
+        frames: Vec::from([Frame {
+            hold,
+            picture: SPARK,
+            radius,
+            trail_appearance: None,
+        }]),
+        ending: ClipEnding::Remove,
+    }
+}
+
 const MISSILE_DAMAGE: u16 = 37;
 const MISSILE_ORIGIN: [i64; 2] = [-9, -3];
 const SAMUS_X: u16 = 30;
@@ -2808,16 +2821,10 @@ fn unusual_restored_state_and_content() -> Result<(), String> {
         count: ShotCount(RESTORED_COUNT),
         ..empty_state()
     };
-    let mut content = PowerBeam {
+    let content = PowerBeam {
         damage: Damage::new(0).unwrap(),
-        ..invented_content(radius(TEST_RADIUS))
+        ..beam_with_hold(radius(TEST_RADIUS), FrameHold::new(0).unwrap())
     };
-    content
-        .clips
-        .get_mut(&POWER)
-        .ok_or("missing invented clip")?
-        .frames[0]
-        .hold = FrameHold::new(0).unwrap();
     let mut events = Vec::new();
     let first = prepare_shot(&mut state, &cannon, &content, &mut events);
     assert_eq!(first, Some(ShotSlot::Slot0));
@@ -3178,12 +3185,7 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
         ..BodyRecord::default()
     })?;
     let mut s = flying_alone(initial.clone());
-    let mut c = invented_content(radius(TEST_RADIUS));
-    c.clips
-        .get_mut(&initial.clip)
-        .ok_or("missing invented clip")?
-        .frames[0]
-        .hold = FrameHold::new(0).unwrap();
+    let c = beam_with_hold(radius(TEST_RADIUS), FrameHold::new(0).unwrap());
     let i = input(&InputRecord {
         mode: Some(UpdateMode::ShotsOnly),
         clock: Some(CannonClock::Stopped),
