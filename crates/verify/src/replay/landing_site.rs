@@ -24,22 +24,24 @@ use types::NamedStart;
 pub(crate) fn placement(
     record: &FrameRecord,
 ) -> Result<(Placement, Option<types::DoorwayId>), Outcome> {
-    let [room, camera_x, camera_y, samus_x, samus_y] = words(record, ROOM)?;
+    let room = word(record, 0x079b)?;
+    let camera = [word(record, 0x0911)?, word(record, 0x0915)?];
+    let samus = [word(record, 0x0af6)?, word(record, 0x0afa)?];
     let bad = || data_failure(Some(record.index), "departure room placement");
     let room_id =
         import::world::id(data::room::RoomKey::from_room_pointer(room)).ok_or_else(bad)?;
     Ok((
         Placement {
             room: room_id,
-            camera: [camera_x, camera_y],
-            samus: [samus_x, samus_y],
+            camera,
+            samus,
         },
         entry_door(record)?,
     ))
 }
 
 pub(crate) fn entry_door(record: &FrameRecord) -> Result<Option<types::DoorwayId>, Outcome> {
-    let [pointer] = words(record, [0x078d])?;
+    let pointer = word(record, 0x078d)?;
     if pointer == 0 {
         Ok(None)
     } else {
@@ -50,7 +52,6 @@ pub(crate) fn entry_door(record: &FrameRecord) -> Result<Option<types::DoorwayId
 }
 
 const SHADOW_WORDS: usize = 1024;
-const ROOM: [usize; 5] = [0x079b, 0x0911, 0x0915, 0x0af6, 0x0afa];
 const LANDING_ENTRANCE: u16 = 0x12;
 const COLOUR_QUEUE: [usize; 3] = [0x74, 0x75, 0x76];
 const UPLOAD_BYTES: u16 = 0x4000;
@@ -262,14 +263,6 @@ fn word(record: &FrameRecord, address: usize) -> Result<u16, Outcome> {
     Ok(u16::from_le_bytes([low, high]))
 }
 
-fn words<const N: usize>(record: &FrameRecord, addresses: [usize; N]) -> Result<[u16; N], Outcome> {
-    let mut values = [0; N];
-    for (value, address) in values.iter_mut().zip(addresses) {
-        *value = word(record, address)?;
-    }
-    Ok(values)
-}
-
 fn map_cells(record: &FrameRecord, cells: usize) -> Result<MapCells, Outcome> {
     let bitmap = bytes(record, cells, 256)?
         .first_chunk()
@@ -410,18 +403,13 @@ struct CarriedReading {
 
 impl CarriedReading {
     fn recorded(record: &FrameRecord) -> Result<Self, Outcome> {
-        let [
-            flow,
-            target,
-            finished_frames,
-            energy,
-            capacity,
-            area,
-            entrance,
-        ] = words(
-            record,
-            [0x0998, 0xd914, 0x05b6, 0x09c2, 0x09c4, 0x079f, 0x078b],
-        )?;
+        let flow = word(record, 0x0998)?;
+        let target = word(record, 0xd914)?;
+        let finished_frames = word(record, 0x05b6)?;
+        let energy = word(record, 0x09c2)?;
+        let capacity = word(record, 0x09c4)?;
+        let area = word(record, 0x079f)?;
+        let entrance = word(record, 0x078b)?;
         let area_index = u8::try_from(area)
             .ok()
             .and_then(|value| Area::try_from(value).ok())
