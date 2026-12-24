@@ -567,6 +567,22 @@ fn ladder_rungs(options: &[String]) -> Option<std::ops::RangeInclusive<u64>> {
     }
 }
 
+#[derive(Default)]
+struct LadderCounts {
+    equal: u32,
+    different: u32,
+}
+
+impl LadderCounts {
+    const fn count_equal(&mut self) {
+        self.equal = self.equal.strict_add(1);
+    }
+
+    const fn count_difference(&mut self) {
+        self.different = self.different.strict_add(1);
+    }
+}
+
 fn ladder_check(arguments: &[String]) -> Result<i32, String> {
     let usage = "ladder-check ROM INPUTS DIR [--rungs A..B]";
     let [rom, inputs, directory, rest @ ..] = arguments else {
@@ -577,8 +593,7 @@ fn ladder_check(arguments: &[String]) -> Result<i32, String> {
     let pads = crate::inputs::read(Path::new(inputs))?;
     let ladder = crate::ladder::Ladder::open(Path::new(directory), Path::new(inputs))?;
     let frames: Vec<u64> = ladder.frames().collect();
-    let mut equal = 0u32;
-    let mut different = 0u32;
+    let mut counts = LadderCounts::default();
     for &[from, to] in frames
         .array_windows()
         .filter(|[from, _]| rungs.contains(from))
@@ -588,11 +603,11 @@ fn ladder_check(arguments: &[String]) -> Result<i32, String> {
         let seconds = started.elapsed().as_secs_f64();
         match verdict {
             Ok(parts) if parts.is_empty() => {
-                equal = equal.strict_add(1);
+                counts.count_equal();
                 line(format_args!("rung {from} -> {to}: equal ({seconds:.0}s)"))?;
             }
             Ok(parts) => {
-                different = different.strict_add(1);
+                counts.count_difference();
                 let descriptions: Vec<String> = parts
                     .iter()
                     .map(|(part, bytes)| format!("{part} {bytes}"))
@@ -603,11 +618,12 @@ fn ladder_check(arguments: &[String]) -> Result<i32, String> {
                 ))?;
             }
             Err(error) => {
-                different = different.strict_add(1);
+                counts.count_difference();
                 line(format_args!("rung {from} -> {to}: failed: {error}"))?;
             }
         }
     }
+    let LadderCounts { equal, different } = counts;
     line(format_args!(
         "ladder-check: {equal} equal, {different} different or failed, of {}",
         equal.strict_add(different)
