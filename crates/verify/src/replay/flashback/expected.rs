@@ -49,10 +49,27 @@ const BURST_PLACES: [BurstPlace; 8] = [
     BurstPlace::LowerRight,
 ];
 
-const BRAIN_IMAGES: [u16; 4] = [0x8c00, 0x8c2f, 0x8c5e, 0x8c2f];
-const RING_IMAGES: [u16; 7] = [0x8c8d, 0x8ca3, 0x8cb9, 0x8ca3, 0x8c8d, 0x8ca3, 0x8cb9];
-const SMALL_IMAGES: [u16; 8] = [0, 0x97f7, 0x97fe, 0x9805, 0x981b, 0x9831, 0x9847, 0];
-const LARGE_IMAGES: [u16; 8] = [0, 0x985d, 0x9864, 0x987a, 0x9890, 0x98a6, 0x98bc, 0];
+struct PictureGroup<const N: usize> {
+    images: [u16; N],
+    palette: u16,
+}
+
+const BRAIN_PICTURES: PictureGroup<4> = PictureGroup {
+    images: [0x8c00, 0x8c2f, 0x8c5e, 0x8c2f],
+    palette: 7,
+};
+const RING_PICTURES: PictureGroup<7> = PictureGroup {
+    images: [0x8c8d, 0x8ca3, 0x8cb9, 0x8ca3, 0x8c8d, 0x8ca3, 0x8cb9],
+    palette: 7,
+};
+const SMALL_PICTURES: PictureGroup<8> = PictureGroup {
+    images: [0, 0x97f7, 0x97fe, 0x9805, 0x981b, 0x9831, 0x9847, 0],
+    palette: 5,
+};
+const LARGE_PICTURES: PictureGroup<8> = PictureGroup {
+    images: [0, 0x985d, 0x9864, 0x987a, 0x9890, 0x98a6, 0x98bc, 0],
+    palette: 5,
+};
 
 pub(super) struct CutReading {
     pub observations: ExpectedCut,
@@ -67,23 +84,10 @@ pub(crate) struct Expectations {
 impl Expectations {
     pub(crate) fn new(rom: Lorom<'_>) -> Result<Self, Outcome> {
         let mut encounter_tiles = BTreeSet::new();
-        let pictures = [
-            (BRAIN_IMAGES.as_slice(), 7),
-            (RING_IMAGES.as_slice(), 7),
-            (SMALL_IMAGES.as_slice(), 5),
-            (LARGE_IMAGES.as_slice(), 5),
-        ]
-        .into_iter()
-        .flat_map(|(pictures, palette)| {
-            pictures
-                .iter()
-                .copied()
-                .filter(|picture| *picture != 0)
-                .map(move |picture| (picture, palette))
-        });
-        for (picture, palette) in pictures {
-            extend_picture(&mut encounter_tiles, rom, picture, palette)?;
-        }
+        BRAIN_PICTURES.extend_tiles(&mut encounter_tiles, rom)?;
+        RING_PICTURES.extend_tiles(&mut encounter_tiles, rom)?;
+        SMALL_PICTURES.extend_tiles(&mut encounter_tiles, rom)?;
+        LARGE_PICTURES.extend_tiles(&mut encounter_tiles, rom)?;
         Ok(Self { encounter_tiles })
     }
 
@@ -156,26 +160,30 @@ impl Expectations {
     }
 }
 
-fn extend_picture(
-    encounter_tiles: &mut BTreeSet<u16>,
-    rom: Lorom<'_>,
-    picture: u16,
-    palette: u16,
-) -> Result<(), Outcome> {
-    let bad = || data_failure(None, "flashback observed OAM mask source");
-    let at = RomAddress::new(0x8c, picture);
-    let [lo, hi] = <[u8; 2]>::try_from(rom.read(at, 2).map_err(|_| bad())?).map_err(|_| bad())?;
-    let size = usize::from(u16::from_le_bytes([lo, hi])).saturating_mul(5);
-    let entries = rom
-        .read(at.advance(2).ok_or_else(bad)?, size)
-        .map_err(|_| bad())?;
-    let (pieces, _) = entries.as_chunks::<5>();
-    encounter_tiles.extend(
-        pieces
-            .iter()
-            .map(|&[_, _, _, lower, upper]| u16::from_le_bytes([lower, upper]) | (palette << 9)),
-    );
-    Ok(())
+impl<const N: usize> PictureGroup<N> {
+    fn extend_tiles(
+        &self,
+        encounter_tiles: &mut BTreeSet<u16>,
+        rom: Lorom<'_>,
+    ) -> Result<(), Outcome> {
+        let palette_bits = self.palette << 9;
+        for picture in self.images.iter().copied().filter(|picture| *picture != 0) {
+            let bad = || data_failure(None, "flashback observed OAM mask source");
+            let at = RomAddress::new(0x8c, picture);
+            let [lo, hi] =
+                <[u8; 2]>::try_from(rom.read(at, 2).map_err(|_| bad())?).map_err(|_| bad())?;
+            let size = usize::from(u16::from_le_bytes([lo, hi])).saturating_mul(5);
+            let entries = rom
+                .read(at.advance(2).ok_or_else(bad)?, size)
+                .map_err(|_| bad())?;
+            let (pieces, _) = entries.as_chunks::<5>();
+            let attributes = pieces
+                .iter()
+                .map(|&[_, _, _, low, high]| u16::from_le_bytes([low, high]) | palette_bits);
+            encounter_tiles.extend(attributes);
+        }
+        Ok(())
+    }
 }
 
 const fn objects_exposed(current: &FrameRecord) -> bool {
@@ -271,7 +279,7 @@ fn decode_slot(state: &mut EncounterState, record: &FrameRecord, slot: u8) -> Op
             let moving_offset = if pointer >= 0xcdfd { 2 } else { 0 };
             let index = pointer.checked_sub(0xcdef_u16.saturating_add(moving_offset))? / 4;
             let position = usize::from(index);
-            if RING_IMAGES.get(position) != Some(&art) || at(0x1abd) != 0xe00 {
+            if RING_PICTURES.images.get(position) != Some(&art) || at(0x1abd) != 0xe00 {
                 return None;
             }
             state.rings[path] = Some(Ring {
@@ -285,9 +293,9 @@ fn decode_slot(state: &mut EncounterState, record: &FrameRecord, slot: u8) -> Op
         }
         _ if routine == 0xba0f => {
             let (start, places, images) = if pointer >= 0xcdcb {
-                (0xcdcb, 0, SMALL_IMAGES)
+                (0xcdcb, 0, SMALL_PICTURES.images)
             } else {
-                (0xcdab, 3, LARGE_IMAGES)
+                (0xcdab, 3, LARGE_PICTURES.images)
             };
             let index = usize::from(pointer.checked_sub(start)? / 4);
             let place = BURST_PLACES
@@ -334,7 +342,7 @@ fn brain(at: impl Fn(usize) -> u16, hold: Frames) -> Option<Brain> {
         0xcb09
     };
     let index = usize::from(at(SCRIPT).checked_sub(base)? / 4);
-    if BRAIN_IMAGES.get(index) != Some(&at(PICTURE)) {
+    if BRAIN_PICTURES.images.get(index) != Some(&at(PICTURE)) {
         return None;
     }
     Some(Brain {
