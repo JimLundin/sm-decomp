@@ -74,27 +74,31 @@ impl SavedProduction {
             None => Ok(()),
         }
     }
+
+    fn restore_journey(&self, live: Option<&Journey>) -> Result<Option<Journey>, AdmissionFault> {
+        match (live, &self.file) {
+            (Some(journey), Some(checkpoint)) => {
+                checkpoint
+                    .opening
+                    .check_content(journey.opening.identity.content)?;
+                checkpoint
+                    .opening
+                    .check_rules(journey.opening.identity.rules)?;
+                Ok(Some(Journey {
+                    file: checkpoint.file.clone(),
+                    ..journey.clone()
+                }))
+            }
+            (None, None) => Ok(None),
+            _ => Err(AdmissionFault::WrongScope),
+        }
+    }
 }
 
 impl Production {
     pub fn restore_from(&self, saved: &SavedProduction) -> Result<Self, AdmissionFault> {
         let mut context = Arc::clone(&self.context);
-        let journey = match (&self.journey, &saved.file) {
-            (Some(live), Some(checkpoint)) => {
-                checkpoint
-                    .opening
-                    .check_content(live.opening.identity.content)?;
-                checkpoint
-                    .opening
-                    .check_rules(live.opening.identity.rules)?;
-                Some(Journey {
-                    file: checkpoint.file.clone(),
-                    ..live.clone()
-                })
-            }
-            (None, None) => None,
-            _ => return Err(AdmissionFault::WrongScope),
-        };
+        let journey = saved.restore_journey(self.journey.as_ref())?;
         if let Some(run) = &journey
             && context.identity != saved.identity
         {
