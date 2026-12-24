@@ -36,13 +36,14 @@ impl TailCurl {
 
     pub(crate) fn curled(self, random: u16) -> Self {
         if random < CURL_CHANGES_FROM {
-            return self;
+            self
+        } else {
+            u8::try_from(random % CURL_SPREAD)
+                .ok()
+                .and_then(|spread| Self::LEAST.get().checked_add(spread))
+                .and_then(Self::new)
+                .unwrap_or(self)
         }
-        u8::try_from(random % CURL_SPREAD)
-            .ok()
-            .and_then(|spread| Self::LEAST.get().checked_add(spread))
-            .and_then(Self::new)
-            .unwrap_or(self)
     }
 }
 
