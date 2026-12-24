@@ -245,20 +245,50 @@ struct PlayerFixture {
     inputs: PlayerFrame,
 }
 
-fn motion(row: &RoomOrderVector, energy: WholeEnergy) -> PlayerFixture {
-    let spin = row.drew_end_of_spin == super::PlayerPicture::EndOfSpin;
-    let initial = if spin {
-        falling_spinner(energy)
-    } else if row.boost.is_some() || row.touchdown.is_some() {
-        falling_runner(energy)
-    } else {
-        State::appears(Pair { x: ZERO, y: ZERO }, Facing::Right, energy)
-    };
-    let pressed = if spin {
-        types::button::SHOOT
-    } else {
-        Buttons::default()
-    };
+enum PlayerStart {
+    FallingSpin,
+    FallingRun,
+    Standing,
+}
+
+struct StartingMotion {
+    state: State,
+    pressed: Buttons,
+}
+
+impl PlayerStart {
+    fn from_row(row: &RoomOrderVector) -> Self {
+        match (row.drew_end_of_spin, &row.boost, row.touchdown) {
+            (super::PlayerPicture::EndOfSpin, _, _) => Self::FallingSpin,
+            (super::PlayerPicture::Other, Some(_), _)
+            | (super::PlayerPicture::Other, None, Some(_)) => Self::FallingRun,
+            (super::PlayerPicture::Other, None, None) => Self::Standing,
+        }
+    }
+
+    fn motion(&self, energy: WholeEnergy) -> StartingMotion {
+        match self {
+            Self::FallingSpin => StartingMotion {
+                state: falling_spinner(energy),
+                pressed: types::button::SHOOT,
+            },
+            Self::FallingRun => StartingMotion {
+                state: falling_runner(energy),
+                pressed: Buttons::default(),
+            },
+            Self::Standing => StartingMotion {
+                state: State::appears(Pair { x: ZERO, y: ZERO }, Facing::Right, energy),
+                pressed: Buttons::default(),
+            },
+        }
+    }
+}
+
+fn motion(row: &RoomOrderVector, start: &PlayerStart, energy: WholeEnergy) -> PlayerFixture {
+    let StartingMotion {
+        state: initial,
+        pressed,
+    } = start.motion(energy);
     let floor = Floor::new(row.touchdown.map(|_| 10));
     let boosting = row.boost.is_some();
     let moving = if boosting {
@@ -416,11 +446,12 @@ fn ordinary(
         99
     })
     .unwrap();
+    let start = PlayerStart::from_row(row);
     let PlayerFixture {
         state,
         floor,
         inputs,
-    } = motion(row, energy);
+    } = motion(row, &start, energy);
     let clips = Clips::new(row.boost.as_ref());
     let appearance_rules = match &row.boost {
         Some(boost) => AppearanceRules {
@@ -437,9 +468,7 @@ fn ordinary(
         appearance_rules,
         inputs,
     };
-    let ready = row.boost.is_some()
-        || row.touchdown.is_some()
-        || row.drew_end_of_spin == super::PlayerPicture::EndOfSpin;
+    let ready = matches!(start, PlayerStart::FallingSpin | PlayerStart::FallingRun);
     assert!(row.player_held != super::PlayerWork::Held || !ready);
     let mut actors = actor_offers(row);
     let late = PopulationSoundOffers {
