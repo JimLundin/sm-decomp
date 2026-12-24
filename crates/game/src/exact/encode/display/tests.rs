@@ -1,12 +1,12 @@
 use super::{
     BG3_FRONT, BackgroundMode, Bg3Placement, BgMode, ColourBlending, ColourMath, DisplaySettings,
     INTERLACE, LandingView, Layer, Layers, MODE_BITS, MOSAIC_SIZE_AT, Mode7Select, ModelLayer,
-    ModelMosaic, Mosaic, MosaicSize, OBJECT_SIZES, Registers, Scanning, ScreenLight, Set, Setini,
-    TILE_SIZES, TileBases, TileSize, TilemapBase, WindowMask, Windows, register_layer, write,
-    write_landing,
+    Mosaic, MosaicSize, OBJECT_SIZES, Registers, Scanning, ScreenLight, Set, TILE_SIZES, TileBases,
+    TileSize, TilemapBase, WindowMask, Windows, register_layer, write, write_landing,
 };
-use crate::state::video::{Brightness, ForcedBlank, Mode7, ObjectSelect};
+use crate::state::video::{self, Brightness, ForcedBlank, Mode7, ObjectSelect};
 use render::light::Level;
+use rooms::landing_load;
 const BRIGHTNESS_BITS: u8 = 0x0F;
 const MOSAIC_LAYERS: u8 = 0x0F;
 
@@ -31,7 +31,7 @@ fn read(registers: &Registers) -> Option<DisplaySettings> {
         mode: BgMode(mode),
         mosaic: Mosaic(mosaic),
         brightness: Brightness(brightness),
-        settings: Setini(scanning),
+        settings: video::DisplaySettings(scanning),
         ..
     } = registers;
     let &object_sizes = OBJECT_SIZES.get(usize::from(objects.wrapping_shr(5)))?;
@@ -79,7 +79,7 @@ fn read(registers: &Registers) -> Option<DisplaySettings> {
         } else {
             Scanning::Interlaced
         },
-        mosaic: ModelMosaic {
+        mosaic: landing_load::Mosaic {
             size: MosaicSize::new(mosaic.wrapping_shr(MOSAIC_SIZE_AT))?,
             layers: model_layers(mosaic_layers)?,
         },
@@ -99,7 +99,7 @@ fn landing_loading_encodes_the_same_profile_for_both_register_sets() {
         ..Registers::default()
     };
     let mut next = Registers {
-        settings: Setini(1),
+        settings: video::DisplaySettings(1),
         main_screen: core::iter::once(Layer::Bg4).collect(),
         ..Registers::default()
     };

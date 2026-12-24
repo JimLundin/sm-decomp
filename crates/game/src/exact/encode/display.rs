@@ -2,15 +2,13 @@ use core::num::Wrapping;
 
 use crate::exact::vram_map::{VideoLayout, ZebesTarget, place};
 use crate::state::video::{
-    BgMode, ColourMath, ColourMathLayers, ColourMathSelect, ColourWrite, DisplaySettings as Setini,
-    Layer, Layers, Mode7Select, Mosaic, Registers, Scroll, TileBases, TilemapBase, Video, VramWord,
-    Windows,
+    self, BgMode, ColourMath, ColourMathLayers, ColourMathSelect, ColourWrite, Layer, Layers,
+    Mode7Select, Mosaic, Registers, Scroll, TileBases, TilemapBase, Video, VramWord, Windows,
 };
 use render::light::ScreenLight;
 use rooms::landing_load::{
-    BackgroundMode, Bg3Placement, ColourBlending, Display, DisplaySettings, LandingView,
-    Layer as ModelLayer, Mosaic as ModelMosaic, MosaicSize, ObjectSizes, Scanning, TileSize,
-    WindowMask,
+    self, BackgroundMode, Bg3Placement, ColourBlending, Display, DisplaySettings, LandingView,
+    Layer as ModelLayer, MosaicSize, ObjectSizes, Scanning, TileSize, WindowMask,
 };
 use scenes::flight::{FlightReport, FlightView, PlaneOverflow};
 use scenes::zebes::{ZebesPublication, ZebesView};
@@ -150,7 +148,7 @@ pub fn write(registers: &mut Registers, settings: &DisplaySettings) -> Option<()
             fixed: registers.colour_math.fixed,
             ..ColourMath::default()
         },
-        settings: Setini(match settings.scanning {
+        settings: video::DisplaySettings(match settings.scanning {
             Scanning::Interlaced => INTERLACE,
             Scanning::Noninterlaced => 0,
         }),
@@ -195,7 +193,7 @@ pub(crate) fn landing(view: LandingView) -> DisplaySettings {
             windows: WindowMask::Clear,
             blending: ColourBlending::Off,
             scanning: Scanning::Noninterlaced,
-            mosaic: ModelMosaic {
+            mosaic: landing_load::Mosaic {
                 size: MosaicSize::NONE,
                 layers: set_of([]),
             },
