@@ -241,10 +241,24 @@ fn brightening_draws_once_at_work_start_and_releases_on_completion() {
     assert_eq!(sender(&game).current.sounds, Sounds::Enabled);
 }
 
+enum RoomSoundWork {
+    HeldOnPad,
+    Passage,
+}
+
+impl RoomSoundWork {
+    fn room(self) -> State {
+        match self {
+            Self::HeldOnPad => on_pad(),
+            Self::Passage => crossing(),
+        }
+    }
+}
+
 #[test]
 fn room_service_uses_replies_only_at_an_admitted_opportunity() {
-    for room in [on_pad, crossing] {
-        let initial = begin(room());
+    for work in [RoomSoundWork::HeldOnPad, RoomSoundWork::Passage] {
+        let initial = begin(work.room());
         let mut withheld = initial.clone();
         let queued = advance(&mut withheld, &passing(), RoomDisplay::Encode).unwrap();
         assert_eq!(queued.effect_writes, EnumMap::default());
@@ -287,18 +301,25 @@ fn room_service_uses_replies_only_at_an_admitted_opportunity() {
     }
 }
 
+struct RefusedService {
+    work: RoomSoundWork,
+    refusal: Fault,
+}
+
 #[test]
 fn refused_service_discards_the_whole_room_turn_and_allows_retry() {
     let bad = EffectRefusal::WrongQueue;
-    let initial: fn() -> State = on_pad;
-    for (room, refusal) in [
-        (initial, Fault::Sound(bad)),
-        (
-            crossing,
-            Fault::RoomSound(play::RoomSoundRefusal::Sender(bad)),
-        ),
+    for RefusedService { work, refusal } in [
+        RefusedService {
+            work: RoomSoundWork::HeldOnPad,
+            refusal: Fault::Sound(bad),
+        },
+        RefusedService {
+            work: RoomSoundWork::Passage,
+            refusal: Fault::RoomSound(play::RoomSoundRefusal::Sender(bad)),
+        },
     ] {
-        let mut game = begin(room());
+        let mut game = begin(work.room());
         let mut control = game.clone();
         let saved = game.save().unwrap();
         let wrong = replies(Request::Cue(CueId::Door));
