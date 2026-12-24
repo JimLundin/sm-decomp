@@ -285,12 +285,9 @@ fn transfer<T>(
         page,
         dest_lo,
         dest_hi,
-    ] = read.bytes(RomAddress::new(BANK, offset), usize::from(TRANSFER_BYTES))?
-    else {
-        return Err(read.refused(Why::Layout));
-    };
-    let size = u16::from_le_bytes([*size_lo, *size_hi]);
-    let dest = u16::from_le_bytes([*dest_lo, *dest_hi]);
+    ] = read.array(RomAddress::new(BANK, offset))?;
+    let size = u16::from_le_bytes([size_lo, size_hi]);
+    let dest = u16::from_le_bytes([dest_lo, dest_hi]);
     if (TransferShape {
         destination: dest,
         bytes: size,
@@ -298,7 +295,7 @@ fn transfer<T>(
     {
         return Err(read.refused(Why::Layout));
     }
-    let source = RomAddress::new(*page, u16::from_le_bytes([*source_lo, *source_hi]));
+    let source = RomAddress::new(page, u16::from_le_bytes([source_lo, source_hi]));
     convert(dest, read.bytes(source, usize::from(size))?)
 }
 
