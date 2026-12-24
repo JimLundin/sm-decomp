@@ -8,7 +8,6 @@ use game::production::{
 };
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
-use projectiles as w1;
 use scenes::{cut::CutEnd, intro::state::FightVisibility};
 
 const DRAW_GATE: usize = 0x1a57;
@@ -144,7 +143,7 @@ enum Target {
 
 #[derive(Clone)]
 struct Work {
-    update: w1::UpdateInput,
+    update: projectiles::UpdateInput,
     eligible: ShotPermission,
     target: Target,
 }
@@ -219,7 +218,7 @@ impl Inputs {
         cut: u64,
     ) -> Result<ProductionOutputs, Outcome> {
         let input = self.tape.at(cut)?;
-        let contact = |candidates: &[w1::MissileCandidate]| {
+        let contact = |candidates: &[projectiles::MissileCandidate]| {
             let work = input.work.as_ref()?;
             let shot = candidates.first()?;
             match work.target {
@@ -230,8 +229,8 @@ impl Inputs {
         let turn = input.work.as_ref().map(|work| Turn {
             update: &work.update,
             release: match work.eligible {
-                ShotPermission::Fire => w1::MissileRelease::Allowed,
-                ShotPermission::Held => w1::MissileRelease::Held,
+                ShotPermission::Fire => projectiles::MissileRelease::Allowed,
+                ShotPermission::Held => projectiles::MissileRelease::Held,
             },
             world: &self.grid,
             contact: &contact,
@@ -248,15 +247,15 @@ impl Inputs {
     }
 }
 
-fn view(record: &FrameRecord) -> Result<w1::ScreenOrigin, Outcome> {
-    Ok(w1::ScreenOrigin(types::Pair {
+fn view(record: &FrameRecord) -> Result<projectiles::ScreenOrigin, Outcome> {
+    Ok(projectiles::ScreenOrigin(types::Pair {
         x: word(record, 0x0911)?,
         y: word(record, 0x0915)?,
     }))
 }
 
 struct CannonReading {
-    update: w1::UpdateInput,
+    update: projectiles::UpdateInput,
     eligible: ShotPermission,
 }
 
@@ -283,59 +282,59 @@ fn cannon(
     let binding = at(0x09b2)?;
     let pending = at(0x0b5e)?;
     let [movement, _] = at(0x0a1f)?.to_le_bytes();
-    let distance = |address: usize| -> Result<w1::MovementDistance, Outcome> {
-        Ok(w1::MovementDistance {
+    let distance = |address: usize| -> Result<projectiles::MovementDistance, Outcome> {
+        Ok(projectiles::MovementDistance {
             whole: at(address)?,
-            fraction: w1::PixelFraction(at(address.saturating_add(2))?),
+            fraction: projectiles::PixelFraction(at(address.saturating_add(2))?),
         })
     };
-    let update = w1::UpdateInput {
+    let update = projectiles::UpdateInput {
         mode,
         clock: match at(0x0a78)? {
-            0 => w1::CannonClock::Running,
-            _ => w1::CannonClock::Stopped,
+            0 => projectiles::CannonClock::Running,
+            _ => projectiles::CannonClock::Stopped,
         },
-        cannon: w1::CannonInput {
+        cannon: projectiles::CannonInput {
             shoot: if held & binding != 0 {
-                w1::ShootButton::Held
+                projectiles::ShootButton::Held
             } else {
-                w1::ShootButton::Up
+                projectiles::ShootButton::Up
             },
             new_press: if fresh & binding != 0 {
-                w1::ShootPress::New
+                projectiles::ShootPress::New
             } else {
-                w1::ShootPress::None
+                projectiles::ShootPress::None
             },
             previous_new_press: if at(0x0e00)? & binding != 0 {
-                w1::ShootPress::New
+                projectiles::ShootPress::New
             } else {
-                w1::ShootPress::None
+                projectiles::ShootPress::None
             },
             muzzle: lookup(at(0x0a1c)?)?,
             previous_muzzle: lookup(at(0x0a24)?)?.aim,
             muzzle_motion: match movement {
-                1 => w1::MuzzleMotion::Moving,
-                _ => w1::MuzzleMotion::Stationary,
+                1 => projectiles::MuzzleMotion::Moving,
+                _ => projectiles::MuzzleMotion::Stationary,
             },
             pending_aim: if pending == 0 {
                 None
             } else {
                 Some(weapons::heading(pending & 255)?)
             },
-            centre: w1::SamusCentre(types::Pair {
+            centre: projectiles::SamusCentre(types::Pair {
                 x: at(0x0af6)?,
                 y: at(0x0afa)?,
             }),
         },
-        inheritance: w1::Inheritance {
+        inheritance: projectiles::Inheritance {
             left: distance(0x0daa)?,
             right: distance(0x0dae)?,
             up: distance(0x0db2)?,
             down: distance(0x0db6)?,
-            camera_vertical_fraction: w1::PixelFraction(at(0x0da8)?),
+            camera_vertical_fraction: projectiles::PixelFraction(at(0x0da8)?),
         },
         camera: view(prior)?,
-        room: w1::RoomScreens(types::Pair {
+        room: projectiles::RoomScreens(types::Pair {
             x: at(0x07a9)?,
             y: at(0x07ab)?,
         }),

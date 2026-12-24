@@ -12,7 +12,6 @@ use crate::replay::{
 use data::spritemap::Spritemap;
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
-use projectiles as w1;
 
 const FLIGHT: u16 = 0x9f03;
 const IMPACT: u16 = 0xa039;
@@ -204,11 +203,11 @@ impl Expected {
                 cursor,
             ],
             picture: Some(art),
-            kind: w1::ShotKind::Missile(w1::MissileLaunch::Launched),
+            kind: projectiles::ShotKind::Missile(projectiles::MissileLaunch::Launched),
             exhaust_picture: ExhaustPicture::Assigned,
         };
         Ok(match base {
-            FLIGHT => Shot::Flying(body, w1::ShotConsumption::Available),
+            FLIGHT => Shot::Flying(body, projectiles::ShotConsumption::Available),
             _ => Shot::Impact(body),
         })
     }

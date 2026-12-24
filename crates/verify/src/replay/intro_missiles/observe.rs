@@ -11,7 +11,6 @@ use game::{
     state::video::Oam,
 };
 use hud::Selection;
-use projectiles as w1;
 use types::supplies::Stock;
 
 pub(crate) const STOCK: &str = "weapons.intro-stock";
@@ -60,7 +59,7 @@ pub(super) fn stock(count: u16, arming: Arming, protection: u16) -> Result<Obser
 
 #[derive(Clone, Copy)]
 pub(crate) struct WeaponState<'a> {
-    pub shots: &'a w1::State,
+    pub shots: &'a projectiles::State,
     pub stock: Stock,
     pub selection: Selection,
     pub protection: u16,
@@ -87,7 +86,7 @@ pub(crate) fn weapon_state(
 #[derive(serde::Serialize)]
 pub(super) enum Shot {
     Free([u16; 3]),
-    Flying(Body, w1::ShotConsumption),
+    Flying(Body, projectiles::ShotConsumption),
     Impact(Body),
 }
 
@@ -95,7 +94,7 @@ pub(super) enum Shot {
 pub(super) struct Body {
     pub words: [u16; 14],
     pub picture: Option<u16>,
-    pub kind: w1::ShotKind,
+    pub kind: projectiles::ShotKind,
     pub exhaust_picture: ExhaustPicture,
 }
 
@@ -111,8 +110,8 @@ pub(super) enum Exhaust {
     Puff([u16; 4], Option<u16>),
 }
 
-pub(crate) fn shots(weapons: &w1::State) -> Result<[Observation; 3], Outcome> {
-    let w1::State {
+pub(crate) fn shots(weapons: &projectiles::State) -> Result<[Observation; 3], Outcome> {
+    let projectiles::State {
         count,
         cooldown,
         slots,
@@ -122,8 +121,8 @@ pub(crate) fn shots(weapons: &w1::State) -> Result<[Observation; 3], Outcome> {
     let active_exhaust = exhaust
         .iter()
         .map(|current| match current {
-            w1::ExhaustSlot::Free => Ok(Exhaust::Free),
-            w1::ExhaustSlot::Puff(puff) => Ok(Exhaust::Puff(
+            projectiles::ExhaustSlot::Free => Ok(Exhaust::Free),
+            projectiles::ExhaustSlot::Puff(puff) => Ok(Exhaust::Puff(
                 [
                     puff.position.x,
                     puff.position.y,
@@ -145,9 +144,9 @@ fn index(value: usize) -> Result<u16, Outcome> {
     u16::try_from(value).map_err(|_| data_failure(None, "intro missile index or count"))
 }
 
-fn shot(shot: &w1::ShotState) -> Result<Shot, Outcome> {
+fn shot(shot: &projectiles::ShotState) -> Result<Shot, Outcome> {
     Ok(match shot {
-        w1::ShotState::Free {
+        projectiles::ShotState::Free {
             trail,
             retained_fraction,
         } => Shot::Free([
@@ -155,12 +154,14 @@ fn shot(shot: &w1::ShotState) -> Result<Shot, Outcome> {
             retained_fraction.x.0,
             retained_fraction.y.0,
         ]),
-        w1::ShotState::Flying { body, consumed } => Shot::Flying(observe_body(body)?, *consumed),
-        w1::ShotState::Impact { body } => Shot::Impact(observe_body(body)?),
+        projectiles::ShotState::Flying { body, consumed } => {
+            Shot::Flying(observe_body(body)?, *consumed)
+        }
+        projectiles::ShotState::Impact { body } => Shot::Impact(observe_body(body)?),
     })
 }
 
-fn observe_body(body: &w1::ShotBody) -> Result<Body, Outcome> {
+fn observe_body(body: &projectiles::ShotBody) -> Result<Body, Outcome> {
     let axes = body.heading.axes();
     Ok(Body {
         words: [
@@ -195,7 +196,7 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Result<Vec<Observation>,
     let debit = index(
         events
             .clone()
-            .filter(|event| **event == w1::Event::MissileDebit)
+            .filter(|event| **event == projectiles::Event::MissileDebit)
             .count(),
     )?;
     let sound = index(
@@ -204,23 +205,23 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Result<Vec<Observation>,
             .filter(|event| {
                 matches!(
                     event,
-                    w1::Event::FireSound { .. } | w1::Event::ImpactSound { .. }
+                    projectiles::Event::FireSound { .. } | projectiles::Event::ImpactSound { .. }
                 )
             })
             .count(),
     )?;
     let puffs = events
         .filter_map(|event| match event {
-            w1::Event::PuffRequest { slot, centre, .. } => {
+            projectiles::Event::PuffRequest { slot, centre, .. } => {
                 Some([u16::from(slot_id(*slot)), centre.x, centre.y])
             }
-            w1::Event::MissileDebit
-            | w1::Event::ClearSelection
-            | w1::Event::Protection(_)
-            | w1::Event::PendingAimConsumed
-            | w1::Event::Trail { .. }
-            | w1::Event::FireSound { .. }
-            | w1::Event::ImpactSound { .. } => None,
+            projectiles::Event::MissileDebit
+            | projectiles::Event::ClearSelection
+            | projectiles::Event::Protection(_)
+            | projectiles::Event::PendingAimConsumed
+            | projectiles::Event::Trail { .. }
+            | projectiles::Event::FireSound { .. }
+            | projectiles::Event::ImpactSound { .. } => None,
         })
         .flatten();
     let contacts = output.map(|out| out.point_contacts).unwrap_or_default();

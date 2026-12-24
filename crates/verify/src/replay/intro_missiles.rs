@@ -16,7 +16,6 @@ use game::{
 };
 use hud::Selection;
 use oracle_record::FrameRecord;
-use projectiles as w1;
 use scenes::intro::state::FightVisibility;
 use types::supplies::Stock;
 
@@ -104,8 +103,8 @@ enum BattleBoundary {
 fn seed(frame: &FrameRecord) -> Result<game::State, Outcome> {
     inputs::check_demo_origin(frame)?;
     let mut fractions = enum_map::EnumMap::from_fn(|_| types::Pair {
-        x: w1::PixelFraction(0),
-        y: w1::PixelFraction(0),
+        x: projectiles::PixelFraction(0),
+        y: projectiles::PixelFraction(0),
     });
     for (index, fraction) in fractions.values_mut().enumerate() {
         let offset = index.saturating_mul(2);
@@ -116,8 +115,8 @@ fn seed(frame: &FrameRecord) -> Result<game::State, Outcome> {
                 "cinematic weapon origin slots",
             ));
         }
-        fraction.x = w1::PixelFraction(w(0x0b8c)?);
-        fraction.y = w1::PixelFraction(w(0x0ba0)?);
+        fraction.x = projectiles::PixelFraction(w(0x0b8c)?);
+        fraction.y = projectiles::PixelFraction(w(0x0ba0)?);
     }
     let selection = match (word(frame, 0x09d2)?, word(frame, 0x0a04)?) {
         (0, 0) => Ok(Selection::None),
@@ -129,7 +128,7 @@ fn seed(frame: &FrameRecord) -> Result<game::State, Outcome> {
         )),
     }?;
     Ok(game::State {
-        projectiles: Some(Box::new(w1::State::reset(fractions))),
+        projectiles: Some(Box::new(projectiles::State::reset(fractions))),
         mode: Some(game::ModeState::Intro(game::IntroState::Missiles(
             Box::new(State {
                 stock: Stock {
