@@ -1,4 +1,9 @@
-use crate::replay::{ceres, compare::Observation, data_failure, result::Outcome};
+use crate::replay::{
+    ceres,
+    compare::{Observation, ObservationLanes},
+    data_failure,
+    result::Outcome,
+};
 use crate::source::{
     ENEMY_AI_VARIABLES, ENEMY_FRAME_COUNTER, ENEMY_INSTRUCTION, ENEMY_INSTRUCTION_TIMER,
     ENEMY_PROPERTIES, ENEMY_SHAKE_TIMER, ENEMY_SPRITEMAP,
@@ -175,7 +180,10 @@ pub(in crate::replay::played) fn compare(
         &station::Report,
         scenes::arrival::state::ArrivalStage,
     ),
-    (expected, actual_fields): (&mut Vec<Observation>, &mut Vec<Observation>),
+    ObservationLanes {
+        expected,
+        actual: actual_fields,
+    }: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
     let current = &frame.current.wram;
     let head = station.actors.overlay();

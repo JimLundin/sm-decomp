@@ -1,5 +1,10 @@
 use super::Frame;
-use crate::replay::{compare::Observation, data_failure, result::Outcome, sprites};
+use crate::replay::{
+    compare::{Observation, ObservationLanes},
+    data_failure,
+    result::Outcome,
+    sprites,
+};
 use crate::source::WramWord;
 use actors::bosses::ridley::fight::ribs::{FightRibs, RibBeat as Beat, RibWait};
 use game::production::played;
@@ -103,7 +108,7 @@ pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome
 pub(crate) fn compare(
     frame: Frame<'_>,
     (state, video): (&played::State, &game::state::video::Video),
-    (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
+    ObservationLanes { expected, actual }: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
     if !frame
         .witnesses

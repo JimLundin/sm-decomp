@@ -1,5 +1,5 @@
 use super::{ExpectedCut, Outcome, data_failure, digits, word};
-use crate::replay::compare::{Observation, encode};
+use crate::replay::compare::{Observation, ObservationLanes, encode};
 use crate::replay::light::ObservedLight;
 use crate::replay::music_request::QueueEntry;
 #[cfg(test)]
@@ -134,7 +134,7 @@ pub(crate) fn live_scene(
         game::production::played::frame::State,
     ),
     video: &game::state::video::Video,
-    (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
+    ObservationLanes { expected, actual }: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
     let display_mirror = super::byte(&r.wram, 0x51)?;
     let prepared_light = ObservedLight::recorded(display_mirror);

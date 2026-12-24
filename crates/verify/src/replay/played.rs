@@ -1398,32 +1398,31 @@ impl<'a> Run<'a> {
                 &outputs.station,
                 live.state.arrival.arrival.stage,
             ),
-            (expected, actual),
+            fields,
         )?;
         room_video::compare(
             live.video,
             &live.state.station,
             frame,
-            room_video::Fields { expected, actual },
+            room_video::Fields {
+                expected: &mut fields.expected,
+                actual: &mut fields.actual,
+            },
         )?;
         if let Some(scene) = &live.state.blackout {
             super::blackout::observe::live_scene(
                 current,
                 (scene.scene(), live.clock),
                 &live.video.video,
-                (expected, actual),
+                fields,
             )?;
         }
         shaft_dust::observations(self, frame, fields)?;
+        ridley_ribs::compare(*frame, (live.state, &live.video.video), fields)?;
         let ObservationLanes {
             expected: recorded,
             actual: produced,
         } = fields;
-        ridley_ribs::compare(
-            *frame,
-            (live.state, &live.video.video),
-            (recorded, produced),
-        )?;
         recorded.push(play_time::observation(play_time::read(&current.wram)?));
         produced.push(play_time::observation(live.state.play_time));
         compare(recorded, produced).map_err(|fault| comparison_failure(cut, fault))?;
