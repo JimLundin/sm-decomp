@@ -32,6 +32,13 @@ fn check_batch(
     );
 }
 
+fn warning_place(position: types::Pair<u16>) -> Place {
+    Place {
+        column: u8::try_from(position.x).unwrap(),
+        row: u8::try_from(position.y).unwrap(),
+    }
+}
+
 fn check_text(drawing: &mut [u16], cache: &mut Cache, row: &str, art: &Art) {
     let heading = cut(cache, HEADING);
     let done = cut(cache, TYPING_DONE);
@@ -48,22 +55,20 @@ fn check_text(drawing: &mut [u16], cache: &mut Cache, row: &str, art: &Art) {
         let types::program::Step::Show { shows, .. } = step else {
             continue;
         };
-        let (position, glyph) = match shows {
-            WarningEnglishCell::Letter { glyph, .. } => (
-                glyph.cell,
-                Some(Cell::from_look(
-                    glyph.glyph,
-                    PaletteRow(5),
-                    BackgroundPriority::Front,
-                )),
-            ),
-            WarningEnglishCell::Blank(cell) => (*cell, None),
+        let letter = match shows {
+            WarningEnglishCell::Letter { glyph, .. } => {
+                let cell = Cell::from_look(glyph.glyph, PaletteRow(5), BackgroundPriority::Front);
+                Letter {
+                    place: warning_place(glyph.cell),
+                    glyph: Some(cell),
+                }
+            }
+            WarningEnglishCell::Blank(cell) => Letter {
+                place: warning_place(*cell),
+                glyph: None,
+            },
         };
-        let place = Place {
-            column: u8::try_from(position.x).unwrap(),
-            row: u8::try_from(position.y).unwrap(),
-        };
-        let letter_span = tiles::warning_letter(drawing, &Letter { place, glyph }).unwrap();
+        let letter_span = tiles::warning_letter(drawing, &letter).unwrap();
         assert!(
             done.vram[letter_span.clone()] == drawing[letter_span],
             "{row} English slot {index}"
