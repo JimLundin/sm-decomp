@@ -13,12 +13,15 @@ impl MenuState {
         turn_left: TurnLeft,
         pressed: Set<MenuAction>,
     ) -> FileSelectReport {
-        self.phase = match turn_left.counted_down() {
-            Some(left) if !pressed.contains(MenuAction::Choose) => MenuPhase::Confirming {
+        let remaining = turn_left
+            .counted_down()
+            .filter(|_| !pressed.contains(MenuAction::Choose));
+        self.phase = match remaining {
+            Some(successor) => MenuPhase::Confirming {
                 chosen,
-                turn_left: left,
+                turn_left: successor,
             },
-            Some(_) | None => MenuPhase::Leaving,
+            None => MenuPhase::Leaving,
         };
         FileSelectReport::NOTHING
     }
