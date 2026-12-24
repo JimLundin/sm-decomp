@@ -291,6 +291,8 @@ const BOUNDARY_LINE: u16 = 241;
 
 const EPILOGUE: [u8; 6] = [0x7A, 0xFA, 0x68, 0x2B, 0xAB, 0x40];
 
+const NMI_ENTRY_PREFIX: [u8; 3] = [0xC2, 0x30, 0x5C];
+
 fn nmi_rti(rom: &[u8]) -> Option<u32> {
     let byte = |address: u32| {
         let offset = (((address >> 16) & 0x7F) << 15) | (address & 0x7FFF);
@@ -303,7 +305,7 @@ fn nmi_rti(rom: &[u8]) -> Option<u32> {
     let entry: Vec<u8> = (0..6)
         .map(|at| byte(vector.checked_add(at)?))
         .collect::<Option<Vec<u8>>>()?;
-    let [0xC2, 0x30, 0x5C, low, high, bank] = entry[..] else {
+    let &[low, high, bank] = entry.strip_prefix(&NMI_ENTRY_PREFIX)? else {
         return None;
     };
     let handler = u32::from(low) | (u32::from(high) << 8) | (u32::from(bank) << 16);
@@ -469,11 +471,10 @@ fn announced_size(
     let started = Instant::now();
     loop {
         let line = match replies.recv_timeout(waited.saturating_sub(started.elapsed())) {
-            Ok(Ok(line)) => line,
-            Ok(Err(error)) => return Err(Cause::Reply(error)),
-            Err(RecvTimeoutError::Disconnected) => return Err(Cause::Exited),
-            Err(RecvTimeoutError::Timeout) => return Err(Cause::Silent(waited)),
-        };
+            Ok(reply) => reply.map_err(Cause::Reply),
+            Err(RecvTimeoutError::Disconnected) => Err(Cause::Exited),
+            Err(RecvTimeoutError::Timeout) => Err(Cause::Silent(waited)),
+        }?;
         let size = match line.strip_prefix("R ") {
             Some(size) => size,
             None if line == "R" => "",
@@ -521,16 +522,19 @@ fn log_tail(path: &Path) -> String {
     }
 }
 
+const LOG_TAIL_LINES: usize = 20;
+
 fn last_lines(bytes: &[u8]) -> String {
     if bytes.is_empty() {
         "[empty]".into()
     } else {
         let text = String::from_utf8_lossy(bytes);
         let lines: Vec<&str> = text.lines().collect();
-        lines
-            .get(lines.len().saturating_sub(20)..)
-            .unwrap_or_default()
-            .join("\n")
+        let tail = match lines.last_chunk::<LOG_TAIL_LINES>() {
+            Some(tail) => tail.as_slice(),
+            None => lines.as_slice(),
+        };
+        tail.join("\n")
     }
 }
 
