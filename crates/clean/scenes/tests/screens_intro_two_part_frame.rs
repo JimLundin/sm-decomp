@@ -138,7 +138,10 @@ fn two_part(state: &mut IntroState, scene: &IntroContent, fight: FightReply) -> 
     })
 }
 
-fn pressed_and_cut(state: &mut IntroState, scene: &IntroContent) -> (IntroReport, RoomTurnAwaited) {
+fn interrupt_pressed_frame(
+    state: &mut IntroState,
+    scene: &IntroContent,
+) -> (IntroReport, RoomTurnAwaited) {
     begin_frame(state, AdvancePress::Any, &NONE_WAITS, script(scene)).interrupt()
 }
 
@@ -165,7 +168,7 @@ fn a_cut_discovery_start_resumes_its_turn_once() {
         .finish(EncounterReplies::QUIET);
 
     let mut cut = waiting;
-    let (started, turn) = pressed_and_cut(&mut cut, &scene);
+    let (started, turn) = interrupt_pressed_frame(&mut cut, &scene);
     assert_eq!(cut.stage, IntroStage::IntoDiscovery);
     assert_eq!(
         cut.caret.map(|caret| caret.script.cursor.at),
