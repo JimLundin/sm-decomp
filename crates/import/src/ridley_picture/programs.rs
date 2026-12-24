@@ -10,7 +10,7 @@ use actors::bosses::ridley::picture_program::{
     PictureFamily, PictureHold, PictureSignal, RidleyPictureShow, RidleyPictures, RoarPresence,
 };
 use types::Pair;
-use types::program::{Program, Step, StepIndex};
+use types::program::{Frames, Program, Step, StepIndex};
 
 const FACE: u16 = 0xe517;
 const SLEEP: u16 = 0x812f;
@@ -46,11 +46,11 @@ pub(super) fn pictures(rom: Lorom<'_>) -> Result<RidleyPictures, Refused> {
 fn roar(read: Reader<'_>) -> Result<Program<PictureFamily>, Refused> {
     let mut list = FrameList::new(read, Place::new(BANK, ROAR_START), 0, BANK);
     list.expect_words([FACE, ROAR_END])?;
-    let first = show(read, &mut list, RoarPresence::Quiet)?;
+    let first = show(read, &mut list, RoarPresence::Quiet)?.step();
     list.expect_words([CUE_ROAR])?;
-    let opening = show(read, &mut list, RoarPresence::Voiced)?;
-    let wide = show(read, &mut list, RoarPresence::Voiced)?;
-    let closing = show(read, &mut list, RoarPresence::Voiced)?;
+    let opening = show(read, &mut list, RoarPresence::Voiced)?.step();
+    let wide = show(read, &mut list, RoarPresence::Voiced)?.step();
+    let closing = show(read, &mut list, RoarPresence::Voiced)?.step();
     list.expect_words([QUIET])?;
     let end = settled(read, &mut list, ROAR_END)?;
     Ok(Program(::std::vec::Vec::from([
@@ -66,13 +66,13 @@ fn roar(read: Reader<'_>) -> Result<Program<PictureFamily>, Refused> {
 fn takeoff(read: Reader<'_>) -> Result<Program<PictureFamily>, Refused> {
     let mut list = FrameList::new(read, Place::new(BANK, TAKEOFF_START), 0, BANK);
     list.expect_words([FACE, TAKEOFF_END])?;
-    let first = show(read, &mut list, RoarPresence::Quiet)?;
+    let first = show(read, &mut list, RoarPresence::Quiet)?.step();
     let mut rows = Vec::from([first]);
     for _ in 0..2 {
         list.expect_words([HOP])?;
         let [x, y] = list.words::<2>()?.map(u16::cast_signed);
         rows.push(Step::Signal(PictureSignal::Hop(Pair { x, y })));
-        rows.push(show(read, &mut list, RoarPresence::Quiet)?);
+        rows.push(show(read, &mut list, RoarPresence::Quiet)?.step());
     }
     list.expect_words([LIFT])?;
     let lift_handler = Place::new(BANK, LIFT);
@@ -85,25 +85,39 @@ fn takeoff(read: Reader<'_>) -> Result<Program<PictureFamily>, Refused> {
     }
     let velocity = read.operand(read.advance(lift_handler, 6)?, LOAD_IMMEDIATE)?;
     rows.push(Step::Signal(PictureSignal::Lift(velocity.cast_signed())));
-    rows.push(show(read, &mut list, RoarPresence::Quiet)?);
+    rows.push(show(read, &mut list, RoarPresence::Quiet)?.step());
     rows.push(settled(read, &mut list, TAKEOFF_END)?);
     Ok(Program(rows))
+}
+
+struct TimedShow {
+    shows: RidleyPictureShow,
+    duration: Frames,
+}
+
+impl TimedShow {
+    const fn step(self) -> Step<PictureFamily> {
+        Step::Show {
+            shows: self.shows,
+            hold: PictureHold::Timed(self.duration),
+        }
+    }
 }
 
 fn show(
     read: Reader<'_>,
     list: &mut FrameList<'_>,
     roaring: RoarPresence,
-) -> Result<Step<PictureFamily>, Refused> {
+) -> Result<TimedShow, Refused> {
     let frame = list.frame()?;
     let look = BODIES
         .into_iter()
         .find(|entry| entry.left == frame.picture.offset)
         .map(|entry| entry.look)
         .ok_or_else(|| read.refused(Why::Unknown))?;
-    Ok(Step::Show {
+    Ok(TimedShow {
         shows: RidleyPictureShow { look, roaring },
-        hold: PictureHold::Timed(frame.frames(read)?),
+        duration: frame.frames(read)?,
     })
 }
 
@@ -112,9 +126,7 @@ fn settled(
     list: &mut FrameList<'_>,
     end: u16,
 ) -> Result<Step<PictureFamily>, Refused> {
-    let Step::Show { shows, .. } = show(read, list, RoarPresence::Quiet)? else {
-        return Err(read.refused(Why::Layout));
-    };
+    let TimedShow { shows, .. } = show(read, list, RoarPresence::Quiet)?;
     list.expect_words([SLEEP])?;
     if list.place().offset == end {
         Ok(Step::Show {
