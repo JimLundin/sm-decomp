@@ -30,14 +30,14 @@ impl RoomPlayerAdmission {
     }
 
     fn player<P>(self, ordinary: impl FnOnce() -> P) -> ScheduledTurn<P> {
-        if self.holds_player() {
+        if self.is_player_held() {
             ScheduledTurn::Held
         } else {
             ScheduledTurn::Admitted(ordinary())
         }
     }
 
-    const fn holds_player(self) -> bool {
+    const fn is_player_held(self) -> bool {
         matches!(self.lock, RoomLock::Locked) || matches!(self.pad, PadHold::Holding)
     }
 
@@ -49,7 +49,7 @@ impl RoomPlayerAdmission {
 
     #[must_use]
     pub const fn held_drawing(self, player: &State) -> Option<EffectOffer> {
-        if self.holds_player() {
+        if self.is_player_held() {
             player.drawing_sound()
         } else {
             None
