@@ -405,8 +405,9 @@ fn mixed(families: &[ActorFamily]) -> Population {
 fn a_shutter_leaves_the_ceres_entries_their_order_and_capacity() {
     let door = ActorFamily::Door(Side::Left);
     let vent = ActorFamily::Vent(VentMount::Facing(VentFacing::Down));
-    let mut families = vec![door; STATION_SLOTS];
-    families[1] = vent;
+    let mut families: Vec<ActorFamily> = (0..STATION_SLOTS)
+        .map(|index| if index == 1 { vent } else { door })
+        .collect();
     let without = mixed(&families);
     families.insert(1, SHUTTER);
     let with = mixed(&families);
