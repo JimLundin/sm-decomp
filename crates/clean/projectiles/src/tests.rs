@@ -2120,30 +2120,47 @@ fn probe(r: &ProbeBefore) -> Result<MotionAfter, String> {
         ),
     })
 }
+struct ContactShape {
+    centre: Pair<u16>,
+    radius: Pair<Radius>,
+}
+
+impl ContactBefore {
+    fn shape(&self) -> ContactShape {
+        let along = self.centre;
+        let perpendicular = self.perpendicular;
+        let radius = Radius(self.radius);
+        let cross_radius = Radius(self.perpendicular_radius);
+        match self.axis {
+            Axis::Horizontal => ContactShape {
+                centre: Pair {
+                    x: along,
+                    y: perpendicular,
+                },
+                radius: Pair {
+                    x: radius,
+                    y: cross_radius,
+                },
+            },
+            Axis::Vertical => ContactShape {
+                centre: Pair {
+                    x: perpendicular,
+                    y: along,
+                },
+                radius: Pair {
+                    x: cross_radius,
+                    y: radius,
+                },
+            },
+        }
+    }
+}
+
 fn contact(r: &ContactBefore) -> Result<ContactAfter, String> {
     let axis = r.axis;
-    let along = r.centre;
-    let perpendicular = r.perpendicular;
-    let rad = Radius(r.radius);
-    let across = Radius(r.perpendicular_radius);
     let speed = BeamSpeed(r.speed.cast_signed());
     let screens = r.screens;
-    let (centre, radius) = match axis {
-        Axis::Horizontal => (
-            Pair {
-                x: along,
-                y: perpendicular,
-            },
-            Pair { x: rad, y: across },
-        ),
-        Axis::Vertical => (
-            Pair {
-                x: perpendicular,
-                y: along,
-            },
-            Pair { x: across, y: rad },
-        ),
-    };
+    let ContactShape { centre, radius } = r.shape();
     let edge = edge_geometry(centre, radius, speed, axis);
     let body = body(&BodyRecord::default())?;
     let b = ShotBody {
