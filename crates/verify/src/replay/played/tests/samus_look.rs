@@ -525,10 +525,19 @@ fn video<'a>(run: &'a Run<'_>) -> Result<&'a Video, Outcome> {
     Ok(&run.view()?.video.video)
 }
 
-fn pieces(oam: &Oam, span: Range<usize>) -> impl Iterator<Item = (OamEntry, u8)> + '_ {
+#[derive(PartialEq, Eq)]
+struct SpriteObservation {
+    entry: OamEntry,
+    high_bits: u8,
+}
+
+fn pieces(oam: &Oam, span: Range<usize>) -> impl Iterator<Item = SpriteObservation> + '_ {
     span.map(|slot| {
         let shift = (slot % 4).wrapping_mul(2);
-        (oam.low[slot], (oam.high[slot / 4] >> shift) & 3)
+        SpriteObservation {
+            entry: oam.low[slot],
+            high_bits: (oam.high[slot / 4] >> shift) & 3,
+        }
     })
 }
 
