@@ -211,10 +211,29 @@ fn verify_frame(vector: &Vector, start: State) -> Result<State, Box<dyn std::err
     Ok(played.state)
 }
 
+enum OwnerUpdate {
+    Refill(Refill),
+    Start(PlayStart),
+    Ring(RingProtection),
+}
+
+impl OwnerUpdate {
+    const fn apply(&self, state: State) -> State {
+        match self {
+            Self::Refill(refill) => state.refilled(refill.capacity),
+            Self::Start(start) => State::start_of_play(start.energy),
+            Self::Ring(ring) => match ring.frames {
+                Some(frames) => state.apply_ring_protection(frames),
+                None => state,
+            },
+        }
+    }
+}
+
 fn verify_owner_update(
     vector: &Vector,
     start: State,
-    update: impl Fn(State) -> State,
+    operation: &OwnerUpdate,
 ) -> Result<State, Box<dyn std::error::Error>> {
     let id = &vector.id;
     assert_eq!(start, State::from(vector.before), "{id} before");
@@ -222,6 +241,7 @@ fn verify_owner_update(
     assert!(vector.sound.is_none(), "{id} sound");
     assert!(vector.protection_drawn.is_none(), "{id} protection drawn");
     assert!(vector.rules.is_none(), "{id} rules");
+    let update = |state| operation.apply(state);
     let updated = update(start);
     assert_eq!(update(restored(start)?), updated, "{id} restored update");
     let expected = State::from(vector.after.ok_or("owner update lacks after")?);
@@ -234,17 +254,12 @@ fn verify(vector: &Vector, start: State) -> Result<State, Box<dyn std::error::Er
     match (vector.refill, vector.start, vector.ring_protection) {
         (None, None, None) => verify_frame(vector, start),
         (Some(refill), None, None) => {
-            verify_owner_update(vector, start, |state| state.refilled(refill.capacity))
+            verify_owner_update(vector, start, &OwnerUpdate::Refill(refill))
         }
         (None, Some(play_start), None) => {
-            verify_owner_update(vector, start, |_| State::start_of_play(play_start.energy))
+            verify_owner_update(vector, start, &OwnerUpdate::Start(play_start))
         }
-        (None, None, Some(ring)) => verify_owner_update(vector, start, |state| {
-            let Some(frames) = ring.frames else {
-                return state;
-            };
-            state.apply_ring_protection(frames)
-        }),
+        (None, None, Some(ring)) => verify_owner_update(vector, start, &OwnerUpdate::Ring(ring)),
         _ => Err(format!("{} has multiple owner updates", vector.id).into()),
     }
 }
@@ -363,23 +378,28 @@ fn independent_state(whole: u16, fraction: u16, warning: Warning) -> Result<Stat
     })
 }
 
-fn check_independent_loss(mut state: State, pending: u16, fraction: u16) -> TestResult {
-    let energy = state.energy;
-    let warning = state.warning;
-    state.pending_loss = EnergyAmount {
-        whole: WholeEnergy::new(pending).ok_or("pending loss is out of range")?,
-        fraction,
+fn check_independent_loss(initial: State, pending: u16, fraction: u16) -> TestResult {
+    let energy = initial.energy;
+    let warning = initial.warning;
+    let state = State {
+        pending_loss: EnergyAmount {
+            whole: WholeEnergy::new(pending).ok_or("pending loss is out of range")?,
+            fraction,
+        },
+        ..initial
     };
     assert_eq!(state.energy, energy);
     assert_eq!(state.warning, warning);
-    let mut fresh = restored(state)?;
-    assert_eq!(fresh, state);
+    {
+        let fresh = restored(state)?;
+        assert_eq!(fresh, state);
+    }
     for threshold in [0, 30, 32767] {
         let rules = HealthRules {
             warning_threshold: WholeEnergy::new(threshold)
                 .ok_or("warning threshold is out of range")?,
         };
-        fresh = restored(state)?;
+        let fresh = restored(state)?;
         let played = state.play_frame(Impact::Absent, &rules);
         assert_eq!(fresh.play_frame(Impact::Absent, &rules), played);
         assert_eq!(played.state.pending_loss, EnergyAmount::ZERO);
