@@ -354,9 +354,7 @@ impl Step<'_> {
         let requests = match scenes::blackout::offer(&mut scene, counts(*self.clock), owners) {
             RoomOpportunity::Pass(grant) => {
                 let result = self.room(grant.pass(), cut, content)?;
-                let mut requests = vec![Request::RoomPass(grant.pass().clone())];
-                requests.extend(grant.complete(result));
-                requests
+                grant.finish(result)
             }
             RoomOpportunity::Dispatched(handoff) => {
                 cut.check_standing(None)?;

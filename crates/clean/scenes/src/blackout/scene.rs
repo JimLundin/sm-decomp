@@ -139,6 +139,11 @@ pub struct RoomGrant<'scene> {
     end: PassEnd,
 }
 
+enum RoomFollowUp {
+    PassOnly,
+    LockPlayer,
+}
+
 impl RoomGrant<'_> {
     #[must_use]
     pub const fn pass(&self) -> &RoomPass {
@@ -146,7 +151,24 @@ impl RoomGrant<'_> {
     }
 
     #[must_use]
-    pub fn complete(self, result: RoomPassResult) -> Vec<Request> {
+    pub fn complete(mut self, result: RoomPassResult) -> Vec<Request> {
+        match self.complete_pass(result) {
+            RoomFollowUp::LockPlayer => Vec::from([Request::StandAndLock]),
+            RoomFollowUp::PassOnly => Vec::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn finish(mut self, result: RoomPassResult) -> Vec<Request> {
+        match self.complete_pass(result) {
+            RoomFollowUp::LockPlayer => {
+                Vec::from([Request::RoomPass(self.pass), Request::StandAndLock])
+            }
+            RoomFollowUp::PassOnly => Vec::from([Request::RoomPass(self.pass)]),
+        }
+    }
+
+    fn complete_pass(&mut self, result: RoomPassResult) -> RoomFollowUp {
         let timer_sprites = if self.pass.sprites.contains(&PassSprite::Countdown) {
             result.picture.timer_sprites
         } else {
@@ -157,11 +179,11 @@ impl RoomGrant<'_> {
             PassEnd::Shaft => self.scene.reached(result.reach),
             PassEnd::Wait(wait) => {
                 self.scene.phase = waited(wait);
-                Vec::new()
+                RoomFollowUp::PassOnly
             }
             PassEnd::Dim => {
                 self.scene.dim();
-                Vec::new()
+                RoomFollowUp::PassOnly
             }
         }
     }
@@ -203,11 +225,7 @@ pub fn offer(
 
 fn begin(state: &mut BlackoutState, counts: Counts, surroundings: Surroundings) -> Vec<Request> {
     match offer(state, counts, surroundings.owners) {
-        RoomOpportunity::Pass(grant) => {
-            let mut requests = vec![Request::RoomPass(grant.pass().clone())];
-            requests.extend(grant.complete(surroundings.result));
-            requests
-        }
+        RoomOpportunity::Pass(grant) => grant.finish(surroundings.result),
         RoomOpportunity::Dispatched(handoff) => vec![Request::DispatchExplosion(handoff)],
         RoomOpportunity::Withheld => Vec::new(),
     }
@@ -261,16 +279,16 @@ pub(crate) const PLATFORM_DIMS: FadeRow = FadeRow {
 };
 
 impl BlackoutState {
-    fn reached(&mut self, reach: Reach) -> Vec<Request> {
+    fn reached(&mut self, reach: Reach) -> RoomFollowUp {
         let Reach::Reached(reached) = reach else {
-            return Vec::new();
+            return RoomFollowUp::PassOnly;
         };
         let Ok(wait) = reached.wait(self.light) else {
-            return Vec::new();
+            return RoomFollowUp::PassOnly;
         };
         self.timer.time = reached.countdown;
         self.phase = BlackoutPhase::Hold(wait);
-        vec![Request::StandAndLock]
+        RoomFollowUp::LockPlayer
     }
 
     const fn dim(&mut self) {
