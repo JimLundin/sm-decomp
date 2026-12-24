@@ -629,16 +629,6 @@ impl Mismatches {
     }
 }
 
-macro_rules! fields {
-    ($failures:expr, $expected:expr, $actual:expr; $($field:ident),+) => {
-        $($failures.compare(
-            stringify!($field),
-            $expected.$field.as_ref(),
-            $actual.$field.as_ref(),
-        );)+
-    };
-}
-
 fn expected_brain(expected: &StateDoc) -> Option<Maybe<BrainDoc>> {
     let mut brain = expected.brain.clone();
     if let Some(Maybe::Value(doc)) = &mut brain
@@ -647,6 +637,62 @@ fn expected_brain(expected: &StateDoc) -> Option<Maybe<BrainDoc>> {
         let _ = doc.progress.get_or_insert(0);
     }
     brain
+}
+
+impl Mismatches {
+    fn state(&mut self, expected: &StateDoc, actual: &StateDoc) {
+        self.compare(
+            "brain",
+            expected_brain(expected).as_ref(),
+            actual.brain.as_ref(),
+        );
+        self.compare(
+            "pending_start",
+            expected.pending_start.as_ref(),
+            actual.pending_start.as_ref(),
+        );
+        self.compare("offset", expected.offset.as_ref(), actual.offset.as_ref());
+        self.compare("pair", expected.pair.as_ref(), actual.pair.as_ref());
+        self.compare("rings", expected.rings.as_ref(), actual.rings.as_ref());
+        self.compare("bursts", expected.bursts.as_ref(), actual.bursts.as_ref());
+    }
+
+    fn output(&mut self, expected: &OutputDoc, actual: &OutputDoc<FightCue>) {
+        self.compare("draw", expected.draw.as_ref(), actual.draw.as_ref());
+        self.compare("impact", expected.impact.as_ref(), actual.impact.as_ref());
+        self.compare(
+            "palette",
+            expected.palette.as_ref(),
+            actual.palette.as_ref(),
+        );
+        self.compare(
+            "flash_row",
+            expected.flash_row.as_ref(),
+            actual.flash_row.as_ref(),
+        );
+        self.compare(
+            "burst_art",
+            expected.burst_art.as_ref(),
+            actual.burst_art.as_ref(),
+        );
+        self.compare(
+            "page_two",
+            expected.page_two.as_ref(),
+            actual.page_two.as_ref(),
+        );
+        self.compare(
+            "ring_hit",
+            expected.ring_hit.as_ref(),
+            actual.ring_hit.as_ref(),
+        );
+        let cue = actual.cue;
+        if let Some(expected_cue) = expected.cue
+            && !expected_cue.matches(cue)
+        {
+            self.found
+                .push(format!("cue: expected {expected_cue:?}, got {cue:?}"));
+        }
+    }
 }
 
 fn check(vector: &Vector, content: &EncounterContent) -> Result<(), String> {
@@ -669,25 +715,10 @@ fn check(vector: &Vector, content: &EncounterContent) -> Result<(), String> {
     };
     let mut mismatches = Mismatches::default();
     if let Some(expected) = &vector.expect.state {
-        let actual = doc_of(&state);
-        mismatches.compare(
-            "brain",
-            expected_brain(expected).as_ref(),
-            actual.brain.as_ref(),
-        );
-        fields!(mismatches, expected, actual; pending_start, offset, pair, rings, bursts);
+        mismatches.state(expected, &doc_of(&state));
     }
     if let Some(expected) = &vector.expect.output {
-        let actual = output_doc(effects, &state, content);
-        fields!(mismatches, expected, actual; draw, impact, palette, flash_row, burst_art, page_two, ring_hit);
-        let cue = actual.cue;
-        if let Some(expected_cue) = expected.cue
-            && !expected_cue.matches(cue)
-        {
-            mismatches
-                .found
-                .push(format!("cue: expected {expected_cue:?}, got {cue:?}"));
-        }
+        mismatches.output(expected, &output_doc(effects, &state, content));
     }
     vector_file::case_result(&vector.id, &mismatches.found)
 }
