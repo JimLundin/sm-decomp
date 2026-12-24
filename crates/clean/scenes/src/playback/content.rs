@@ -1,6 +1,6 @@
 use core::{num, ops::ControlFlow};
 
-use super::state::{PadSample, ScenePhase, TimelineProgress};
+use super::state::{PadSample, ScenePhase, TimelinePlace, TimelineProgress};
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PadHold {
@@ -28,13 +28,15 @@ pub enum TimelineFault {
 pub(super) struct Timeline {
     holds: Vec<PadHold>,
     #[serde(skip)]
-    turns: u32,
+    end: TimelineProgress,
 }
 
-fn count_turns(total: u32, hold: &PadHold) -> Result<u32, TimelineFault> {
+fn count_turns(total: TimelineProgress, hold: &PadHold) -> Result<TimelineProgress, TimelineFault> {
     if hold.sample.is_valid() {
         total
+            .0
             .checked_add(u32::from(hold.turns.get()))
+            .map(TimelineProgress)
             .ok_or(TimelineFault::TooLong)
     } else {
         Err(TimelineFault::PressWithoutHold)
@@ -72,8 +74,10 @@ impl Timeline {
         if holds.is_empty() {
             return Err(TimelineFault::Empty);
         }
-        let turns = holds.iter().try_fold(0_u32, count_turns)?;
-        Ok(Self { holds, turns })
+        let end = holds
+            .iter()
+            .try_fold(TimelineProgress::START, count_turns)?;
+        Ok(Self { holds, end })
     }
 
     fn walking(holds: Vec<PadHold>) -> Result<Self, TimelineFault> {
@@ -85,6 +89,10 @@ impl Timeline {
         } else {
             Err(TimelineFault::DoesNotFinishWalking)
         }
+    }
+
+    fn can_resume_at(&self, place: TimelinePlace) -> bool {
+        place.progress <= self.end && place.last.is_valid()
     }
 
     pub(super) fn sample_at(&self, progress: TimelineProgress) -> Option<PadSample> {
@@ -107,12 +115,11 @@ impl ScenePad {
 
     #[must_use]
     pub fn accepts_phase(&self, phase: ScenePhase) -> bool {
-        let (place, timeline) = match phase {
-            ScenePhase::Battle(place) => (place, &self.battle),
-            ScenePhase::Approach(place) => (place, &self.approach),
-            ScenePhase::Watch(place) => (place, &self.watch),
-            ScenePhase::Off | ScenePhase::BattleLocked | ScenePhase::Released => return true,
-        };
-        place.progress.0 <= timeline.turns && place.last.is_valid()
+        match phase {
+            ScenePhase::Battle(place) => self.battle.can_resume_at(place),
+            ScenePhase::Approach(place) => self.approach.can_resume_at(place),
+            ScenePhase::Watch(place) => self.watch.can_resume_at(place),
+            ScenePhase::Off | ScenePhase::BattleLocked | ScenePhase::Released => true,
+        }
     }
 }
