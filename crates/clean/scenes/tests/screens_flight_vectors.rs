@@ -116,7 +116,7 @@ fn table_size<'de, D: Deserializer<'de>>(
         .ok_or_else(|| serde::de::Error::custom("invalid sprite table size"))
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SceneRow {
     ready: Option<ReadyRow>,
@@ -508,18 +508,17 @@ const STAND_IN_COLOURS: SpriteColourRows = SpriteColourRows {
 };
 
 fn looks(row: Option<&LooksRow>) -> SpriteLooks {
-    let given = |each: fn(&LooksRow) -> Option<&Vec<PieceOffset>>| look(row.and_then(each));
     SpriteLooks {
-        rushing_stars: given(|source| source.rushing_stars.as_ref()),
+        rushing_stars: look(row.and_then(|source| source.rushing_stars.as_ref())),
         drifting: enum_map! {
-            Drifter::Station => given(|source| source.station.as_ref()),
-            Drifter::SmallAsteroids => given(|source| source.small_asteroids.as_ref()),
-            Drifter::LargeAsteroids => given(|source| source.large_asteroids.as_ref()),
-            Drifter::DistantStars => given(|source| source.distant_stars.as_ref()),
+            Drifter::Station => look(row.and_then(|source| source.station.as_ref())),
+            Drifter::SmallAsteroids => look(row.and_then(|source| source.small_asteroids.as_ref())),
+            Drifter::LargeAsteroids => look(row.and_then(|source| source.large_asteroids.as_ref())),
+            Drifter::DistantStars => look(row.and_then(|source| source.distant_stars.as_ref())),
         },
         vortex: enum_map! {
-            VortexLook::First => given(|source| source.vortex.as_ref()),
-            VortexLook::Second => given(|source| source.vortex_second.as_ref()),
+            VortexLook::First => look(row.and_then(|source| source.vortex.as_ref())),
+            VortexLook::Second => look(row.and_then(|source| source.vortex_second.as_ref())),
         },
     }
 }
@@ -1035,16 +1034,27 @@ fn flight_display_selects_picture() {
     assert_eq!(last.plane, transform(PlanePose::CLEARED));
 }
 
+const VORTEX_OUTSIDE_VIEW: [VortexRow; 3] = [
+    VortexRow::Show {
+        picture: VortexLook::First,
+        hold: Frames::of::<2>(),
+    },
+    VortexRow::Show {
+        picture: VortexLook::Second,
+        hold: Frames::ONE,
+    },
+    VortexRow::Jump { goto: StepIndex(0) },
+];
+
 #[test]
 fn vortex_spends_its_hold_outside_the_view() {
-    let mut defaults = scene(None);
     let first = vortex_show(VortexLook::First);
     let second = vortex_show(VortexLook::Second);
     let hold = Frames::new(2).unwrap();
-    defaults.vortex.steps_mut()[first.0] = Step::Show {
-        shows: VortexLook::First,
-        hold,
-    };
+    let defaults = scene(Some(&SceneRow {
+        vortex: Some(VORTEX_OUTSIDE_VIEW),
+        ..SceneRow::default()
+    }));
     let scene = Scene {
         turn: SceneTurn {
             vortex: Some(placement(&PlacementRow(10, 383, 65536, SpriteWrap::RunsOn))),
