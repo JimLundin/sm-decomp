@@ -104,24 +104,29 @@ limits = ["invented scope A"]
     );
     assert_ne!(a.sha256(), b.sha256());
 
-    let mut baseline = Baseline {
-        format: 1,
-        index_sha256: a.sha256().to_owned(),
-        cases: Vec::from([Floor {
-            id: a.index().cases.first().unwrap().id.clone(),
-            claim: Claim::Boundary,
-            expected: Outcome::Unsupported {
-                cut: None,
-                dependency: "invented producer".to_owned(),
-            },
-            counts: Counts::default(),
-            observation_sha256: String::new(),
-        }]),
+    let repinned = {
+        let baseline = Baseline {
+            format: 1,
+            index_sha256: a.sha256().to_owned(),
+            cases: Vec::from([Floor {
+                id: a.index().cases.first().unwrap().id.clone(),
+                claim: Claim::Boundary,
+                expected: Outcome::Unsupported {
+                    cut: None,
+                    dependency: "invented producer".to_owned(),
+                },
+                counts: Counts::default(),
+                observation_sha256: String::new(),
+            }]),
+        };
+        assert_eq!(baseline.validate_index(&a), Ok(()));
+        Baseline {
+            index_sha256: b.sha256().to_owned(),
+            ..baseline
+        }
     };
-    assert_eq!(baseline.validate_index(&a), Ok(()));
-    baseline.index_sha256 = b.sha256().to_owned();
-    assert_eq!(baseline.validate_index(&b), Ok(()));
-    assert_eq!(baseline.validate_index(&a), Err(BaselineFault::IndexPin));
+    assert_eq!(repinned.validate_index(&b), Ok(()));
+    assert_eq!(repinned.validate_index(&a), Err(BaselineFault::IndexPin));
 }
 
 #[test]
