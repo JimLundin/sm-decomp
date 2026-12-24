@@ -25,19 +25,26 @@ fn figure(tile: u16, palette: u8) -> SpriteFigure {
 
 fn art() -> RidleyArt {
     use actors::bosses::ridley::roar::RidleyLook;
+    let tips = [SpriteFigure::EMPTY; actors::bosses::ridley::art::TIP_LOOKS];
+    let links = enum_map::EnumMap::from_fn(|_| SpriteFigure::EMPTY);
+    let wings = WingFigures {
+        left: core::array::from_fn(|_| SpriteFigure::EMPTY),
+        right: core::array::from_fn(|_| SpriteFigure::EMPTY),
+    };
+    let door = figure(3, 0);
+    let bodies = enum_map::EnumMap::default();
     let mut art = RidleyArt {
-        tips: [SpriteFigure::EMPTY; actors::bosses::ridley::art::TIP_LOOKS],
-        links: enum_map::EnumMap::from_fn(|_| SpriteFigure::EMPTY),
-        wings: WingFigures {
-            left: core::array::from_fn(|_| SpriteFigure::EMPTY),
-            right: core::array::from_fn(|_| SpriteFigure::EMPTY),
-        },
-        babies: enum_map::EnumMap::from_fn(|_| SpriteFigure::EMPTY),
-        door: figure(3, 0),
-        bodies: enum_map::EnumMap::default(),
+        tips,
+        links,
+        wings,
+        babies: enum_map::EnumMap::from_fn(|look| match look {
+            BabyLook::First => figure(1, 3),
+            BabyLook::Second | BabyLook::Third => SpriteFigure::EMPTY,
+        }),
+        door,
+        bodies,
         body_reactions: None,
     };
-    art.babies[BabyLook::First] = figure(1, 3);
     art.bodies[RidleyLook::Rest].push(BodyPart {
         offset: Pair { x: 0, y: 0 },
         figure: figure(2, 0),
