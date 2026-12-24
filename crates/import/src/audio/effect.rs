@@ -150,13 +150,15 @@ fn clip(
         if root != end {
             return Err(cue_fault());
         }
-        let mut reader = Reader {
-            region: payload.slice(root..limit)?,
-            at: root,
-        };
-        let result = part(&mut reader, resources)?;
-        end = reader.at;
-        parts.push(result);
+        let DecodedPart { content, end: next } = part(
+            Reader {
+                region: payload.slice(root..limit)?,
+                at: root,
+            },
+            resources,
+        )?;
+        end = next;
+        parts.push(content);
     }
     if used.iter().any(|old| list < old.end && old.start < end) {
         return Err(cue_fault());
@@ -165,10 +167,12 @@ fn clip(
     Ok(EffectClip { parts })
 }
 
-fn part(
-    reader: &mut Reader<'_>,
-    resources: &mut Resources<'_, '_>,
-) -> Result<EffectPartContent, Refused> {
+struct DecodedPart {
+    content: EffectPartContent,
+    end: usize,
+}
+
+fn part(mut reader: Reader<'_>, resources: &mut Resources<'_, '_>) -> Result<DecodedPart, Refused> {
     let mut spans = Vec::new();
     let mut loop_point = None;
     let mut motion: Option<PitchMotion> = None;
@@ -188,7 +192,7 @@ fn part(
                 });
             }
             0..=0xf4 => {
-                spans.push(span(reader, resources, opcode, motion.clone())?);
+                spans.push(span(&mut reader, resources, opcode, motion.clone())?);
             }
             _ => return Err(effect_fault()),
         }
@@ -196,7 +200,10 @@ fn part(
     if spans.is_empty() || matches!(loop_start, Some(index) if index >= spans.len()) {
         Err(effect_fault())
     } else {
-        Ok(EffectPartContent { spans, loop_start })
+        Ok(DecodedPart {
+            content: EffectPartContent { spans, loop_start },
+            end: reader.at,
+        })
     }
 }
 
