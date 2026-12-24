@@ -21,7 +21,6 @@ use game::production::{
 
 use hud::{Ammo, Selectable, Selection};
 use player::pose::Pose;
-use projectiles as beam;
 use scenes::intro::state::FightVisibility;
 use types::options::SpecialSetting;
 use types::{Pair, Position};
@@ -157,11 +156,11 @@ pub(crate) fn actor(
 ) -> Result<intro_rooms::Actor, Outcome> {
     let observed = ActorView::read(wram)?;
     let samus = super::played::samus::seed(wram, content)?;
-    let shots = beam::State {
-        cooldown: beam::ShotCooldown(observed.cooldown),
-        count: beam::ShotCount(observed.shots),
+    let shots = projectiles::State {
+        cooldown: projectiles::ShotCooldown(observed.cooldown),
+        count: projectiles::ShotCount(observed.shots),
         slots: enum_map::EnumMap::try_from_fn(|slot| recorded_free_shot(wram, slot))?,
-        exhaust: std::array::from_fn(|_| beam::ExhaustSlot::Free),
+        exhaust: std::array::from_fn(|_| projectiles::ExhaustSlot::Free),
     };
     Ok(intro_rooms::Actor {
         samus,
@@ -187,7 +186,10 @@ pub(crate) fn actor(
     })
 }
 
-fn recorded_free_shot(wram: &[u8], slot: beam::ShotSlot) -> Result<beam::ShotState, Outcome> {
+fn recorded_free_shot(
+    wram: &[u8],
+    slot: projectiles::ShotSlot,
+) -> Result<projectiles::ShotState, Outcome> {
     let index = enum_map::Enum::into_usize(slot);
     let w = |at: usize| {
         raw_word(
@@ -202,11 +204,11 @@ fn recorded_free_shot(wram: &[u8], slot: beam::ShotSlot) -> Result<beam::ShotSta
             dependency: "intro room active prior shot".into(),
         })
     } else {
-        Ok(beam::ShotState::Free {
-            trail: beam::WrappingTimer(w(0x0c90)?),
+        Ok(projectiles::ShotState::Free {
+            trail: projectiles::WrappingTimer(w(0x0c90)?),
             retained_fraction: Pair {
-                x: beam::PixelFraction(w(0x0b8c)?),
-                y: beam::PixelFraction(w(0x0ba0)?),
+                x: projectiles::PixelFraction(w(0x0b8c)?),
+                y: projectiles::PixelFraction(w(0x0ba0)?),
             },
         })
     }
@@ -451,7 +453,7 @@ fn actor_fields(
         &intro_rooms::ActorCarry,
         &player::intro_turns::IntroTurnsState,
     ),
-    shots: &beam::State,
+    shots: &projectiles::State,
     missiles: u16,
 ) -> Result<[Observation; ACTOR_FIELDS], Outcome> {
     let progress = appearance.animation.progress;
