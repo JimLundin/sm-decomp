@@ -13,7 +13,7 @@ use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use render::sprite::SpriteFrame;
 use render::sprite::{
     SpriteColourRow, SpriteDecodedPlace, SpriteFigure, SpriteLook, SpritePicture, SpritePiece,
-    SpritePriority, SpriteRequestOutcome, SpriteSize,
+    SpritePriority, SpriteRequestIndex, SpriteRequestOutcome, SpriteSize,
 };
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::{CompletedFrames, FinishedPasses};
@@ -250,7 +250,21 @@ fn colours(name: &str) -> PictureColours {
     }
 }
 
-fn track(pictures: u8, frames: u16, blank: Option<u16>, passes: u16) -> BurstTrack {
+struct TrackPlan {
+    pictures: u8,
+    frames: u16,
+    blank: Option<u16>,
+    passes: u16,
+}
+
+fn track(
+    TrackPlan {
+        pictures,
+        frames,
+        blank,
+        passes,
+    }: TrackPlan,
+) -> BurstTrack {
     let drawings = (1..=pictures).map(|position| program::Step::Show {
         hold: program::Frames::new(frames).unwrap(),
         shows: BurstShow::Drawing(sprite(&position.to_string())),
@@ -298,17 +312,16 @@ fn named_colours<'scene>(
     name: &str,
 ) -> &'scene mut PictureColours {
     if name == "sky" {
-        return &mut scene.sky.palette;
+        &mut scene.sky.palette
+    } else {
+        &mut scene.tracks[group_of(name)].palette
     }
-    &mut scene.tracks[group_of(name)].palette
 }
 
 fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
-    let pick = |chosen: Option<&String>, shipped: &str| {
-        let Some(selection) = chosen else {
-            return shipped.to_owned();
-        };
-        selection.clone()
+    let pick = |chosen: Option<&String>, shipped: &str| match chosen {
+        Some(selection) => selection.clone(),
+        None => shipped.to_owned(),
     };
     ExplosionScene {
         art: ArtSet(pick(row.and_then(|r| r.art.as_ref()), "StationArt")),
@@ -344,20 +357,20 @@ fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
             palette: colours("Sky"),
         },
         tracks: enum_map! {
-            BurstGroup::Final => track(6, 5, None, 1),
-            BurstGroup::First => track(6, 3, None, 1),
-            BurstGroup::Middle => track(6, 3, Some(16), 6),
-            BurstGroup::Last => track(4, 5, Some(8), 7),
+            BurstGroup::Final => track(TrackPlan { pictures: 6, frames: 5, blank: None, passes: 1 }),
+            BurstGroup::First => track(TrackPlan { pictures: 6, frames: 3, blank: None, passes: 1 }),
+            BurstGroup::Middle => track(TrackPlan { pictures: 6, frames: 3, blank: Some(16), passes: 6 }),
+            BurstGroup::Last => track(TrackPlan { pictures: 4, frames: 5, blank: Some(8), passes: 7 }),
         },
     }
 }
 
 fn rules_for(row: Option<&RulesRow>) -> Rules {
-    let Some(entry) = row else {
-        return Rules::SPACE_REFERENCE;
-    };
-    Rules {
-        hold_frames: program::Frames::new(entry.hold_frames).unwrap(),
+    match row {
+        None => Rules::SPACE_REFERENCE,
+        Some(entry) => Rules {
+            hold_frames: program::Frames::new(entry.hold_frames).unwrap(),
+        },
     }
 }
 
@@ -470,14 +483,13 @@ fn group_name(group: BurstGroup) -> &'static str {
 
 fn cursor_at_update(track: &BurstTrack, update: i16) -> program::Cursor {
     let mut cursor = program::Cursor {
-        at: program::At::Before(program::StepIndex(0)),
-        hold: program::Frames::ONE,
-        counter: None,
+        hold: if update < 0 {
+            program::Frames::new(update.unsigned_abs()).unwrap()
+        } else {
+            program::Frames::ONE
+        },
+        ..clip::START
     };
-    if update < 0 {
-        cursor.hold = program::Frames::new(update.unsigned_abs()).unwrap();
-        return cursor;
-    }
     for _ in 0..=update {
         cursor = clip::run(cursor, track.program())
             .after
@@ -621,10 +633,11 @@ fn draw_row(draw: &SceneDrawDescription) -> DrawRow {
 }
 
 fn place_rows(request: usize, frame: &SpriteFrame) -> Vec<PlaceRow> {
+    let request_id = SpriteRequestIndex(request);
     frame
         .writes
         .iter()
-        .filter(|piece| piece.request.0 == request)
+        .filter(|piece| piece.request == request_id)
         .map(|piece| match piece.decoded {
             SpriteDecodedPlace::Point(point) => PlaceRow::At(i32::from(point.x), point.y),
             SpriteDecodedPlace::Parked => PlaceRow::Word("hidden".to_owned()),
@@ -637,7 +650,8 @@ fn unshown(request: usize, frame: &SpriteFrame) -> usize {
     let SpriteRequestOutcome::Admitted { capped, .. } = frame.outcomes[request] else {
         panic!("each explosion draw is admitted");
     };
-    usize::from(capped.0)
+    let budget::Pieces(count) = capped;
+    usize::from(count)
 }
 
 fn check_draw_sources(
@@ -977,7 +991,12 @@ fn held_draws_matches_the_unfinished_report() {
 fn held_draws_uses_the_scene_tracks_to_admit_the_cursor() {
     let scene = shipped_scene(None);
     let mut other_scene = scene.clone();
-    other_scene.tracks[BurstGroup::First] = track(1, 1, None, 1);
+    other_scene.tracks[BurstGroup::First] = track(TrackPlan {
+        pictures: 1,
+        frames: 1,
+        blank: None,
+        passes: 1,
+    });
     let burst = Burst {
         id: BurstId {
             group: BurstGroup::First,
