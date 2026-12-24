@@ -192,7 +192,7 @@ struct CallRow {
     requests: Vec<usize>,
     next: u16,
     expected_outcomes: Vec<OutcomeRow>,
-    placement_runs: Vec<(usize, usize, u16, u16)>,
+    placement_runs: Vec<PlacementRun>,
     refusal: Option<String>,
 }
 
@@ -268,8 +268,7 @@ impl CallRow {
         let expected: Vec<_> = self
             .placement_runs
             .iter()
-            .copied()
-            .flat_map(expand_placements)
+            .flat_map(PlacementRun::placements)
             .collect();
         assert_eq!(actual, expected, "{id}");
         accepted.next
@@ -283,14 +282,34 @@ struct ExpectedPlacement {
     destination: Destination,
 }
 
-fn expand_placements(
-    (request, piece, slot, count): (usize, usize, u16, u16),
-) -> impl Iterator<Item = ExpectedPlacement> {
-    (0..count).map(move |ahead| ExpectedPlacement {
-        request,
-        piece: piece.strict_add(usize::from(ahead)),
-        destination: Destination::Slot(slot.strict_add(ahead)),
-    })
+#[derive(Deserialize)]
+#[serde(from = "(usize, usize, u16, u16)")]
+struct PlacementRun {
+    request: usize,
+    first_piece: usize,
+    first_slot: u16,
+    count: u16,
+}
+
+impl From<(usize, usize, u16, u16)> for PlacementRun {
+    fn from((request, first_piece, first_slot, count): (usize, usize, u16, u16)) -> Self {
+        Self {
+            request,
+            first_piece,
+            first_slot,
+            count,
+        }
+    }
+}
+
+impl PlacementRun {
+    fn placements(&self) -> impl Iterator<Item = ExpectedPlacement> {
+        (0..self.count).map(move |ahead| ExpectedPlacement {
+            request: self.request,
+            piece: self.first_piece.strict_add(usize::from(ahead)),
+            destination: Destination::Slot(self.first_slot.strict_add(ahead)),
+        })
+    }
 }
 
 #[derive(Deserialize)]
