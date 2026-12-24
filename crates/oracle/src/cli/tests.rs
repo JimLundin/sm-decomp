@@ -16,12 +16,22 @@ const fn room_seed(room_index: u32, room: u32, movie_frame: u64) -> RoomSeed {
     }
 }
 
-fn lag_log_bytes(records: &[[u16; 7]]) -> Vec<u8> {
+fn lag_log_bytes(records: &[LagFrame]) -> Vec<u8> {
     let mut bytes = b"SMLAGLOG".to_vec();
     bytes.extend(2u16.to_le_bytes());
     for (record, frame) in records.iter().zip(1u32..) {
+        let tag = match record.input {
+            FrameInput::Read => b"RD",
+            FrameInput::Unread => b"LG",
+        };
         bytes.extend(frame.to_le_bytes());
-        bytes.extend(record.iter().flat_map(|word| word.to_le_bytes()));
+        bytes.extend(record.frame_counter.to_le_bytes());
+        bytes.extend(record.nmi_counter.to_le_bytes());
+        bytes.extend(tag);
+        bytes.extend(record.game_state.to_le_bytes());
+        bytes.extend(record.room.to_le_bytes());
+        bytes.extend(record.x.to_le_bytes());
+        bytes.extend(record.y.to_le_bytes());
     }
     bytes
 }
@@ -399,8 +409,24 @@ fn corpus_missing_operands_and_compatibility_are_rejected() -> Result<(), String
 #[test]
 fn a_lag_log_reads_a_record_a_movie_frame() {
     let log = lag_log::parse(&lag_log_bytes(&[
-        [1, 2, u16::from_le_bytes(*b"LG"), 4, 5, 6, 7],
-        [8, 9, u16::from_le_bytes(*b"RD"), 11, 12, 13, 14],
+        LagFrame {
+            frame_counter: 1,
+            nmi_counter: 2,
+            input: FrameInput::Unread,
+            game_state: 4,
+            room: 5,
+            x: 6,
+            y: 7,
+        },
+        LagFrame {
+            frame_counter: 8,
+            nmi_counter: 9,
+            input: FrameInput::Read,
+            game_state: 11,
+            room: 12,
+            x: 13,
+            y: 14,
+        },
     ]))
     .unwrap();
     assert_eq!(
@@ -434,8 +460,24 @@ fn a_lag_log_of_another_version_order_or_length_is_refused_without_its_contents(
     const FIRST_FRAME: usize = 10;
     const INPUT_TAG: usize = 18;
     let good = lag_log_bytes(&[
-        [41267, 0, u16::from_le_bytes(*b"RD"), 0, 0, 0, 0],
-        [0, 0, u16::from_le_bytes(*b"RD"), 0, 0, 0, 0],
+        LagFrame {
+            frame_counter: 41267,
+            nmi_counter: 0,
+            input: FrameInput::Read,
+            game_state: 0,
+            room: 0,
+            x: 0,
+            y: 0,
+        },
+        LagFrame {
+            frame_counter: 0,
+            nmi_counter: 0,
+            input: FrameInput::Read,
+            game_state: 0,
+            room: 0,
+            x: 0,
+            y: 0,
+        },
     ]);
     let mut version = good.clone();
     *version.get_mut(VERSION).expect("version low byte") = 1;
@@ -511,15 +553,15 @@ fn movie_lag_log_and_positions_only_report_the_compared_fields() -> Result<(), S
     record.wram[0x05b6..0x05b8].copy_from_slice(&41267_u16.to_le_bytes());
     record.wram[0x0af6..0x0af8].copy_from_slice(&54128_u16.to_le_bytes());
     record.wait_entry = Some(Beam { v: 283, h: 1179 });
-    let row = lag_log::parse(&lag_log_bytes(&[[
-        49712,
-        0,
-        u16::from_le_bytes(*b"LG"),
-        0,
-        0,
-        31805,
-        0,
-    ]]))
+    let row = lag_log::parse(&lag_log_bytes(&[LagFrame {
+        frame_counter: 49712,
+        nmi_counter: 0,
+        input: FrameInput::Unread,
+        game_state: 0,
+        room: 0,
+        x: 31805,
+        y: 0,
+    }]))
     .unwrap()[0];
     let payloads = ["41267", "54128", "49712", "31805", "283", "1179"];
 
