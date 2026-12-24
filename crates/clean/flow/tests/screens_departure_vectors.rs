@@ -402,8 +402,10 @@ fn check_outcomes(id: &str, after: &After, taken: &[CutTaken<WholeEnergy, Origin
         })
         .collect();
     if let Some(expected) = &after.flight {
-        assert_eq!(starts.len(), 1, "{id}: one flight start");
-        check_flight(id, expected, starts[0]);
+        match starts.as_slice() {
+            [flight_start] => check_flight(id, expected, flight_start),
+            _ => assert_eq!(starts.len(), 1, "{id}: one flight start"),
+        }
     }
     if let Some(expected) = &after.opened_for {
         let opening = taken.iter().find_map(|cut| match cut {
