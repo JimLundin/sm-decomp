@@ -345,9 +345,26 @@ fn a_repeat_count_loads_only_as_1_to_65535_times() {
     assert!(!loads::<Times>("value = 65536"));
 }
 
+struct PlaceSeed {
+    number: PlaceNumber,
+    occupant: Place,
+}
+
+impl PlaceSeed {
+    const fn new(number: PlaceNumber, occupant: Place) -> Self {
+        Self { number, occupant }
+    }
+
+    fn install(self, Places(pool): &mut Places) {
+        let slot = pool
+            .get_mut(self.number.get())
+            .expect("a place inside the pool");
+        *slot = self.occupant;
+    }
+}
+
 fn places() -> Places {
-    let mut places = Places::default();
-    places.0[39] = Place::Running(Running {
+    let running = Place::Running(Running {
         reaction: ReactionName("bomb".into()),
         script: Script::Broken,
         grows_back_as: Some(ReactingKind {
@@ -361,7 +378,7 @@ fn places() -> Places {
             counter: Times::new(2),
         },
     });
-    places.0[38] = Place::Scroll(ScrollReaction {
+    let scroll = Place::Scroll(ScrollReaction {
         cell: Cell { x: 1, y: 1 },
         changes: Vec::from([ScreenChange {
             screen: Pair { x: 1, y: 0 },
@@ -369,8 +386,15 @@ fn places() -> Places {
         }]),
         touched: Touched::Yes,
     });
-    places.0[37] = Place::OtherPart;
-    places.0[36] = Place::HeldUntilRun;
+    let mut places = Places::default();
+    for seed in [
+        PlaceSeed::new(PlaceNumber::new(39).unwrap(), running),
+        PlaceSeed::new(PlaceNumber::new(38).unwrap(), scroll),
+        PlaceSeed::new(PlaceNumber::new(37).unwrap(), Place::OtherPart),
+        PlaceSeed::new(PlaceNumber::new(36).unwrap(), Place::HeldUntilRun),
+    ] {
+        seed.install(&mut places);
+    }
     places
 }
 
@@ -444,7 +468,7 @@ fn a_full_pool_reuses_the_ended_scripts_place_on_the_next_frame_after_restore() 
         screens: screens(),
     };
     let freed = PlaceNumber::new(17).expect("a place inside the pool");
-    live.places.0[freed.get()] = Place::Running(ending.clone());
+    PlaceSeed::new(freed, Place::Running(ending.clone())).install(&mut live.places);
     let mut restored = round_trip(live.clone());
     assert_eq!(restored, live);
 
@@ -465,7 +489,7 @@ fn a_full_pool_reuses_the_ended_scripts_place_on_the_next_frame_after_restore() 
     let step = |state: &mut State| state.step(&rules, &content, frame).expect("a valid frame");
 
     let mut expected = live.clone();
-    expected.places.0[freed.get()] = Place::Free;
+    PlaceSeed::new(freed, Place::Free).install(&mut expected.places);
     let refused_start = step(&mut live);
     assert_eq!(
         refused_start,
@@ -481,10 +505,11 @@ fn a_full_pool_reuses_the_ended_scripts_place_on_the_next_frame_after_restore() 
     let cell = expected.cells.get_mut(target).expect("the requested block");
     cell.kind = CellKind::Solid;
     cell.look = Look::unflipped(whole_picture);
-    expected.places.0[freed.get()] = Place::Running(Running {
+    let started = Running {
         cell: target,
         ..ending
-    });
+    };
+    PlaceSeed::new(freed, Place::Running(started)).install(&mut expected.places);
     let accepted_start = step(&mut live);
     assert_eq!(
         accepted_start,
@@ -565,6 +590,7 @@ fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
     }
 
     struct ProgramRow {
+        number: PlaceNumber,
         family: Family,
         offers: ProgramOffers,
     }
@@ -576,18 +602,22 @@ fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
     let bomb_break = EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::BombBlock);
     let rows = [
         ProgramRow {
+            number: PlaceNumber::new(0).unwrap(),
             family: Family::Crumble,
             offers: ProgramOffers::One([crumble]),
         },
         ProgramRow {
+            number: PlaceNumber::new(1).unwrap(),
             family: Family::Speed,
             offers: ProgramOffers::One([speed]),
         },
         ProgramRow {
+            number: PlaceNumber::new(2).unwrap(),
             family: Family::SuperMissile,
             offers: ProgramOffers::One([super_missile]),
         },
         ProgramRow {
+            number: PlaceNumber::new(3).unwrap(),
             family: Family::Bomb,
             offers: ProgramOffers::Two([bomb_contact, bomb_break]),
         },
@@ -598,7 +628,13 @@ fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
         screens: screens(),
     };
     let mut reactions = BTreeMap::new();
-    for (place, ProgramRow { family, offers }) in rows.into_iter().enumerate() {
+    for ProgramRow {
+        number,
+        family,
+        offers,
+    } in rows
+    {
+        let place = number.get();
         let name = ReactionName(format!("place-{place}"));
         let signals = match &offers {
             ProgramOffers::One(one) => one.as_slice(),
@@ -616,7 +652,7 @@ fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
                 },
             },
         );
-        state.places.0[place] = Place::Running(Running {
+        let running = Running {
             reaction: name,
             script: Script::Broken,
             grows_back_as: None,
@@ -626,7 +662,8 @@ fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
                 hold: Frames::ONE,
                 counter: None,
             },
-        });
+        };
+        PlaceSeed::new(number, Place::Running(running)).install(&mut state.places);
     }
     let frame = Frame {
         requests: &[],
