@@ -4,6 +4,7 @@ use crate::audio::{
 };
 use std::collections::BTreeSet;
 use std::num::NonZeroU8;
+use types::bounded::add_words;
 const FRACTIONS: u16 = 256;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pass {
@@ -248,17 +249,30 @@ impl TrackState {
     }
 
     fn advance_ramp(&mut self) {
-        let Some(ramp) = self.ramp.as_mut() else {
+        let Some(LoudnessRamp {
+            remaining,
+            target,
+            increment,
+        }) = self.ramp.take()
+        else {
             return;
         };
-        if let Some(left) = count_down(ramp.remaining) {
-            ramp.remaining = left;
-            let Loudness(loudness) = self.loudness;
-            self.loudness = Loudness(loudness.wrapping_add_signed(ramp.increment));
-        } else {
-            self.loudness = Loudness(fractional(ramp.target));
-            self.ramp = None;
-        }
+        self.ramp = match count_down(remaining) {
+            Some(left) => {
+                let Loudness(loudness) = self.loudness;
+                self.loudness =
+                    Loudness(add_words(loudness, increment.cast_unsigned()).value.get());
+                Some(LoudnessRamp {
+                    remaining: left,
+                    target,
+                    increment,
+                })
+            }
+            None => {
+                self.loudness = Loudness(fractional(target));
+                None
+            }
+        };
     }
 }
 
