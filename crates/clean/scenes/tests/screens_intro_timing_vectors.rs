@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use core::fmt::Debug;
+use core::fmt::{self, Debug};
 use core::num::Wrapping;
 
 use enum_map::EnumMap;
@@ -316,18 +316,33 @@ enum Call {
 }
 
 impl Call {
-    const fn name(self) -> &'static str {
+    const fn observation(self) -> RoomCall {
+        match self {
+            Self::Install(request) => RoomCall::Install(request.room()),
+            Self::Turn(room) => RoomCall::Turn(room),
+        }
+    }
+}
+
+#[derive(PartialEq, Eq)]
+enum RoomCall {
+    Install(IntroRoom),
+    Turn(IntroRoom),
+}
+
+impl RoomCall {
+    const fn name(&self) -> &'static str {
         match self {
             Self::Install(_) => "install",
             Self::Turn(_) => "turn",
         }
     }
+}
 
-    const fn room(self) -> IntroRoom {
-        match self {
-            Self::Install(request) => request.room(),
-            Self::Turn(room) => room,
-        }
+impl Debug for RoomCall {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (Self::Install(room) | Self::Turn(room)) = self;
+        f.debug_tuple("").field(&self.name()).field(room).finish()
     }
 }
 
@@ -788,12 +803,12 @@ fn sound_name(event: &Event, room: &Room) -> Option<String> {
     }
 }
 
-const fn call_reported(event: &Event) -> Option<(&'static str, IntroRoom)> {
+const fn call_reported(event: &Event) -> Option<RoomCall> {
     match event {
         IntroCutEvent::Installed(room) | IntroCutEvent::InstallationRefused(room) => {
-            Some(("install", *room))
+            Some(RoomCall::Install(*room))
         }
-        IntroCutEvent::RoomTurned(turn) => Some(("turn", turned_room(*turn))),
+        IntroCutEvent::RoomTurned(turn) => Some(RoomCall::Turn(turned_room(*turn))),
         IntroCutEvent::Sampled { .. }
         | IntroCutEvent::DrawAsked
         | IntroCutEvent::Scene(_)
@@ -921,18 +936,13 @@ fn run_cuts(
 
 impl CutTaken {
     fn check_calls(&self, failures: &mut Failures, expect: &Expect) {
-        let reported: Vec<(&str, IntroRoom)> =
-            self.events.iter().filter_map(call_reported).collect();
-        let received: Vec<(&str, IntroRoom)> = self
-            .calls
-            .iter()
-            .map(|call| (call.name(), call.room()))
-            .collect();
+        let reported: Vec<RoomCall> = self.events.iter().filter_map(call_reported).collect();
+        let received: Vec<RoomCall> = self.calls.iter().copied().map(Call::observation).collect();
         failures.check("calls reported", Some(received), &reported);
         let names: Vec<String> = self
             .calls
             .iter()
-            .map(|call| call.name().to_owned())
+            .map(|call| call.observation().name().to_owned())
             .collect();
         let stated = expect.order.as_ref().map(|order| {
             order
