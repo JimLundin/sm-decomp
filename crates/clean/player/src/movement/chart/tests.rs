@@ -266,11 +266,28 @@ fn no_two_rows_share_an_identity() {
 
 const MOVING: Fixed = Wrapping(0x1_0000);
 
-const MOTIONS: [(super::PoseSupport, Fixed); 4] = [
-    (super::PoseSupport::Grounded, ZERO),
-    (super::PoseSupport::Grounded, MOVING),
-    (super::PoseSupport::Airborne, ZERO),
-    (super::PoseSupport::Airborne, MOVING),
+struct MotionCase {
+    support: super::PoseSupport,
+    speed: Fixed,
+}
+
+const MOTIONS: [MotionCase; 4] = [
+    MotionCase {
+        support: super::PoseSupport::Grounded,
+        speed: ZERO,
+    },
+    MotionCase {
+        support: super::PoseSupport::Grounded,
+        speed: MOVING,
+    },
+    MotionCase {
+        support: super::PoseSupport::Airborne,
+        speed: ZERO,
+    },
+    MotionCase {
+        support: super::PoseSupport::Airborne,
+        speed: MOVING,
+    },
 ];
 
 const EVERY_MET: [Option<Met>; 6] = [
@@ -290,22 +307,20 @@ const ITEMS_READ: [Option<Item>; 4] = [
 ];
 
 fn moments() -> Vec<Moment> {
-    let motions = MOTIONS
+    MOTIONS
         .into_iter()
-        .flat_map(|motion| ITEMS_READ.map(|item| (motion, item)));
-    motions
-        .flat_map(|((support, speed), item)| {
-            let items: Set<Item> = item.iter().copied().collect();
-            EVERY_MET.map(|met| Moment {
+        .flat_map(|MotionCase { support, speed }| {
+            ITEMS_READ.map(|item| Moment {
                 pad: Buttons(0),
                 pressed: Buttons(0),
-                items,
+                items: item.iter().copied().collect(),
                 animation_ends: None,
                 speed,
                 support,
-                met,
+                met: None,
             })
         })
+        .flat_map(|moment| EVERY_MET.map(|met| Moment { met, ..moment }))
         .collect()
 }
 
