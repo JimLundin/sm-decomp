@@ -46,8 +46,11 @@ fn an_early_difference_keeps_the_matching_prefix_digest() {
     let complete = crate::replay::run(&case, &sources);
     assert!(complete.passed());
 
-    let mut two_cuts = case.clone();
-    two_cuts.end.cut_inclusive = 1;
+    let baseline = case.clone();
+    let two_cuts = super::Case {
+        end: crate::replay::index::End { cut_inclusive: 1 },
+        ..baseline
+    };
     let crate::replay::index::Start::ConstructedSenderOffer { control } = &mut case.start else {
         panic!("sender offer control");
     };
