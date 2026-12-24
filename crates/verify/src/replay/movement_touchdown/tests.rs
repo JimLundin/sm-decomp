@@ -1,5 +1,8 @@
 use super::super::index::Index;
-use super::*;
+use super::{
+    AdmittedCase, CueId, Input, InputReader, Inputs, MovementInputs, OfferCurrent, OfferPermission,
+    Outputs, Production, Sources, Sprite, admit, outputs,
+};
 use game::production::{
     ProductionFault, Unsupported, movement_touchdown::Publication, world::MovementWorld,
 };
