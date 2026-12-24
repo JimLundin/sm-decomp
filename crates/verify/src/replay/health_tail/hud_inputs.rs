@@ -1,9 +1,9 @@
 use std::path::Path;
 
 use ::hud::{
-    Ammo, AreaMap, CancelButton, ClickContext, Controls, CountdownInputs, Dropped, FrameCount,
-    FrameInputs, MiniMapInputs, MiniMapTurn, MiniMapWake, MotherBrainFall, MovedBy, Room,
-    SelectButton, StockAtStart,
+    Ammo, AreaMap, CancelButton, ClickContext, Controls, CountdownInputs, Dropped, FinishedFrames,
+    FrameCount, FrameInputs, MiniMapInputs, MiniMapTurn, MiniMapWake, MotherBrainFall, MovedBy,
+    Room, SelectButton, StockAtStart,
 };
 use enum_map::EnumMap;
 use serde::Deserialize;
@@ -115,6 +115,30 @@ pub(crate) struct Origin<'a> {
     pub wram: &'a [u8],
 }
 
+struct HudCursor {
+    countdown: CountdownInputs,
+    counts: EnumMap<Ammo, u16>,
+}
+
+impl HudCursor {
+    fn after(self, ammunition: EnumMap<Ammo, Stock>) -> Self {
+        let counts = ammunition.map(stock_count);
+        let CountdownInputs {
+            runs,
+            start,
+            finished: FinishedFrames(finished),
+        } = self.countdown;
+        Self {
+            countdown: CountdownInputs {
+                runs,
+                start,
+                finished: FinishedFrames(types::bounded::add_words(finished, 1).value.get()),
+            },
+            counts,
+        }
+    }
+}
+
 pub(crate) fn load(
     file: &FixtureFile,
     native: &Path,
@@ -142,21 +166,26 @@ pub(crate) fn load(
         ));
     }
     let opportunities = source.opportunity;
-    let mut countdown = CountdownInputs {
-        runs: hud::countdown_runs(origin_wram, origin_wram)?,
-        start: None,
-        finished: hud::finished_frames(origin_wram)?,
+    let mut cursor = HudCursor {
+        countdown: CountdownInputs {
+            runs: hud::countdown_runs(origin_wram, origin_wram)?,
+            start: None,
+            finished: hud::finished_frames(origin_wram)?,
+        },
+        counts: hud::stock_at_start(origin_wram)?.counts,
     };
-    let mut counts = hud::stock_at_start(origin_wram)?.counts;
     let initial = hud::status(origin_wram)?;
     let mut frames = Vec::with_capacity(opportunities.len());
     for observed in opportunities {
-        let frame = inputs(observed, counts, countdown, initial)?;
-        counts = EnumMap::from_fn(|ammo| frame.supplies.ammunition[ammo].count);
-        countdown.finished.0 = countdown.finished.0.wrapping_add(1);
+        let frame = inputs(observed, cursor.counts, cursor.countdown, initial)?;
+        cursor = cursor.after(frame.supplies.ammunition);
         frames.push(frame);
     }
     Ok(frames)
+}
+
+const fn stock_count(_: Ammo, stock: Stock) -> u16 {
+    stock.count
 }
 
 fn inputs(
