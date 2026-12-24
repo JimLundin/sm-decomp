@@ -1197,7 +1197,7 @@ fn first_spin(
     );
     assert!(outputs.sound_offers.offers().eq([offer(Sound::PlainSpin)]));
     let movement = outputs.movement.as_ref().unwrap();
-    let mut frame = game::production::played::samus::frame_inputs(&inputs, None, energy);
+    let frame = game::production::played::samus::frame_inputs(&inputs, None, energy);
     let waiting = crate::replay::appearance::sounds_waiting(&turn.previous.wram)?;
     let cues = |sample: &player::PlayerFrame| {
         let observed = player::appearance_inputs(before.figure, after, movement, sample);
@@ -1222,9 +1222,12 @@ fn first_spin(
     );
     let mut changed = *frame.items.switched_on();
     changed.insert(types::Item::ScrewAttack);
-    frame.items = changed.into();
+    let screw_attack_frame = player::PlayerFrame {
+        items: changed.into(),
+        ..frame
+    };
     assert_eq!(
-        cues(&frame),
+        cues(&screw_attack_frame),
         player::PlayerSoundOffers {
             selected_figure: Some(offer(Sound::ScrewAttack)),
             ..player::PlayerSoundOffers::NONE
