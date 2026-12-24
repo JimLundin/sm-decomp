@@ -26,12 +26,12 @@ const LOWER_FIELD: &str = "ridley.ribs.lower";
 pub(crate) fn decode_clock(wram: &[u8]) -> Result<FightRibs, Outcome> {
     let bad = || data_failure(None, "native ribs beat and wait");
     let beat = match NEXT_BEAT.read(wram).map_err(|_| bad())? {
-        0xda71 | 0xda89 => Beat::Closed,
-        0xda77 => Beat::Opening,
-        0xda7d => Beat::Wide,
-        0xda83 => Beat::Closing,
-        _ => return Err(bad()),
-    };
+        0xda71 | 0xda89 => Ok(Beat::Closed),
+        0xda77 => Ok(Beat::Opening),
+        0xda7d => Ok(Beat::Wide),
+        0xda83 => Ok(Beat::Closing),
+        _ => Err(bad()),
+    }?;
     let wait = BEAT_WAIT.read(wram).map_err(|_| bad())?;
     let remaining = u8::try_from(wait)
         .ok()
