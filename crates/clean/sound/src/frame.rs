@@ -26,6 +26,40 @@ pub enum EffectCadence {
     AroundHeldService { before: TurnCount, after: TurnCount },
     WithoutService(TurnCount),
 }
+struct EffectTurnPlan {
+    before: TurnCount,
+    service: ServiceTurn,
+    after: TurnCount,
+}
+
+enum ServiceTurn {
+    Replies,
+    Held,
+    Withheld,
+}
+
+impl EffectCadence {
+    const fn turn_plan(self) -> EffectTurnPlan {
+        match self {
+            Self::AroundService { before, after } => EffectTurnPlan {
+                before,
+                service: ServiceTurn::Replies,
+                after,
+            },
+            Self::AroundHeldService { before, after } => EffectTurnPlan {
+                before,
+                service: ServiceTurn::Held,
+                after,
+            },
+            Self::WithoutService(before) => EffectTurnPlan {
+                before,
+                service: ServiceTurn::Withheld,
+                after: TurnCount::ZERO,
+            },
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct FrameCadence {
     pub effects: EffectCadence,
@@ -218,35 +252,26 @@ impl<'a> LiveState<'a> {
         content: &'a Content,
         cadence: FrameCadence,
     ) -> Result<EffectServiceResult, AudioFrameError> {
-        let service = match cadence.effects {
-            EffectCadence::AroundService { before, after }
-            | EffectCadence::AroundHeldService { before, after } => {
-                self.effect_turns(content, before)?;
-                let opportunity = self.service_opportunity(cadence.effects);
-                let service = self.sender.service(opportunity);
-                self.effect_turns(content, after)?;
-                service
+        let EffectTurnPlan {
+            before,
+            service: turn,
+            after,
+        } = cadence.effects.turn_plan();
+        self.effect_turns(content, before)?;
+        let opportunity = match turn {
+            ServiceTurn::Replies => {
+                EffectService::Ordinary(EnumMap::from_fn(|group| self.groups[group].reply))
             }
-            EffectCadence::WithoutService(turns) => {
-                self.effect_turns(content, turns)?;
-                self.sender.service(EffectService::Withheld)
-            }
+            ServiceTurn::Held => EffectService::Held,
+            ServiceTurn::Withheld => EffectService::Withheld,
         };
+        let service = self.sender.service(opportunity);
+        self.effect_turns(content, after)?;
         for _ in 0..cadence.music.get() {
             music::turn(&mut self.song);
             self.music_reply.clone_from(&self.resident_music_reply);
         }
         Ok(service)
-    }
-
-    fn service_opportunity(&self, cadence: EffectCadence) -> EffectService {
-        match cadence {
-            EffectCadence::AroundService { .. } => {
-                EffectService::Ordinary(EnumMap::from_fn(|group| self.groups[group].reply))
-            }
-            EffectCadence::AroundHeldService { .. } => EffectService::Held,
-            EffectCadence::WithoutService(_) => EffectService::Withheld,
-        }
     }
 
     fn effect_turns(
