@@ -1,4 +1,4 @@
-use sound::{CueId, EffectOccasion, EffectOffer};
+use sound::{EffectOccasion, EffectOffer};
 use types::program;
 
 use crate::appearance::body::{BodyContent, BodyDraw, BodyDrawing, MissingLook};
@@ -56,16 +56,14 @@ pub fn passage_spin_restart(
     if opportunity == PassageSpinOpportunity::Held {
         return Ok(None);
     }
-    let cue = match (figure.pose.action, figure.sprite) {
-        (Action::Spinning, Sprite::SpaceJump) => Some(CueId::SpaceJump),
-        (Action::Spinning, Sprite::ScrewAttack) => Some(CueId::ScrewAttack),
-        (Action::Spinning, Sprite::Plain | Sprite::OtherSuit) => Some(CueId::PlainSpin),
-        (Action::WallJumping, _) => {
-            Some(spin_cue(wall_jump_spin(content.clip(&figure), progress)?))
-        }
+    let restart = match (figure.pose.action, figure.sprite) {
+        (Action::Spinning, Sprite::SpaceJump) => Some(Spin::SpaceJump),
+        (Action::Spinning, Sprite::ScrewAttack) => Some(Spin::ScrewAttack),
+        (Action::Spinning, Sprite::Plain | Sprite::OtherSuit) => Some(Spin::Plain),
+        (Action::WallJumping, _) => Some(wall_jump_spin(content.clip(&figure), progress)?),
         _ => None,
     };
-    Ok(cue.map(|id| EffectOffer::new(id, EffectOccasion::PassageSpinRestart)))
+    Ok(restart.map(|spin| EffectOffer::new(spin_cue(spin), EffectOccasion::PassageSpinRestart)))
 }
 
 fn wall_jump_spin(clip: Option<&Clip>, progress: ClipProgress) -> Result<Spin, PassageSpinRefusal> {
