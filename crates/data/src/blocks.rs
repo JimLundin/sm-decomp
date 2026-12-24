@@ -149,7 +149,17 @@ impl Reactions {
         if past_table(nybble, bts) {
             return Err(Refused::PastTable { kind: nybble, bts });
         }
-        let mark = match kind {
+        let mark = self.nominal_mark(kind, area, bts);
+        match mark {
+            Some(Mark::Reaction(id)) if self.get(id).is_none() => {
+                Err(Refused::NoReaction { kind: nybble, bts })
+            }
+            Some(_) | None => Ok(mark),
+        }
+    }
+
+    fn nominal_mark(&self, kind: BlockKind, area: Area, bts: u8) -> Option<Mark> {
+        match kind {
             BlockKind::SpecialAir(_) | BlockKind::Special(_) => {
                 Some(self.special_mark(kind, area, bts))
             }
@@ -179,12 +189,6 @@ impl Reactions {
             | BlockKind::Spike(_)
             | BlockKind::VerticalExtension(_)
             | BlockKind::Grapple(_) => None,
-        };
-        match mark {
-            Some(Mark::Reaction(id)) if self.get(id).is_none() => {
-                Err(Refused::NoReaction { kind: nybble, bts })
-            }
-            Some(_) | None => Ok(mark),
         }
     }
 
