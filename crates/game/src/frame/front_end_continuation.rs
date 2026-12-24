@@ -130,9 +130,10 @@ impl PlayingIntro {
         if opening.pending_end() == Some(flow::modes::ModeEnd::IntroFinished)
             && self.scene.intro.stage != scenes::intro::state::IntroStage::Done
         {
-            return Err(Fault::CheckpointContent);
+            Err(Fault::CheckpointContent)
+        } else {
+            self.actors.validate(art)
         }
-        self.actors.validate(art)
     }
 }
 

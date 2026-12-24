@@ -200,9 +200,10 @@ fn flight_handoff(event: &OpeningEvent) -> Option<flow::modes::HandOn<()>> {
     if let OpeningEvent::Admitted(handoff) = event
         && handoff.owner == Mode::FlightToCeres
     {
-        return Some(handoff.clone());
+        Some(handoff.clone())
+    } else {
+        None
     }
-    None
 }
 
 const fn opening_fault(
