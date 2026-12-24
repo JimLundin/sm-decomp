@@ -84,15 +84,16 @@ impl ClipTurn<'_, '_> {
     fn restart_lap(&mut self) -> Option<RunPace> {
         match lap_end(
             self.playing.inputs,
-            &mut self.animation,
+            self.animation,
             self.playing.rules,
             self.offers,
         ) {
-            Ok(LapEnd::ContinueClip) => None,
             Ok(LapEnd::RestartPlain) => Some(RunPace::Plain),
-            Ok(LapEnd::RestartBoosted { pace, sound }) => {
-                self.sound = sound;
-                Some(RunPace::Boosted(pace))
+            Ok(LapEnd::Boosted { after, restart }) => {
+                self.animation = after;
+                let boosted = restart?;
+                self.sound = boosted.sound;
+                Some(RunPace::Boosted(boosted.pace))
             }
             Err(refusal) => {
                 self.refused = Some(refusal);

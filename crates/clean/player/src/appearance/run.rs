@@ -104,18 +104,22 @@ pub(crate) const fn dash_lost(animation: Animation, inputs: &Inputs) -> Animatio
     }
 }
 
+pub(crate) struct BoostedRestart {
+    pub pace: BoostStage,
+    pub sound: Option<EffectOffer>,
+}
+
 pub(crate) enum LapEnd {
-    ContinueClip,
     RestartPlain,
-    RestartBoosted {
-        pace: BoostStage,
-        sound: Option<EffectOffer>,
+    Boosted {
+        after: Animation,
+        restart: Option<BoostedRestart>,
     },
 }
 
 pub(crate) fn lap_end(
     inputs: &Inputs,
-    animation: &mut Animation,
+    animation: Animation,
     rules: &AppearanceRules,
     sound: &mut BoostSound<'_>,
 ) -> Result<LapEnd, EffectRefusal> {
@@ -123,19 +127,35 @@ pub(crate) fn lap_end(
         return Ok(LapEnd::RestartPlain);
     }
     if let Some(laps) = animation.laps_left.after_lap() {
-        animation.laps_left = LapsLeft::WithBooster(laps);
-        return Ok(LapEnd::ContinueClip);
+        return Ok(LapEnd::Boosted {
+            after: Animation {
+                laps_left: LapsLeft::WithBooster(laps),
+                ..animation
+            },
+            restart: None,
+        });
     }
     let new_stage = next_stage(animation.stage);
     let starts_boosting =
         new_stage == BoostStage::Boosting && animation.stage != BoostStage::Boosting;
-    let (pace, cue) = if starts_boosting {
+    let restart = if starts_boosting {
         let offer = EffectOffer::usual(CueId::Boosting);
-        (boosting_lap_stage(sound.at_offer(offer)?), Some(offer))
+        BoostedRestart {
+            pace: boosting_lap_stage(sound.at_offer(offer)?),
+            sound: Some(offer),
+        }
     } else {
-        (new_stage, None)
+        BoostedRestart {
+            pace: new_stage,
+            sound: None,
+        }
     };
-    animation.stage = new_stage;
-    animation.laps_left = LapsLeft::WithBooster(rules.laps_per_stage[pace]);
-    Ok(LapEnd::RestartBoosted { pace, sound: cue })
+    Ok(LapEnd::Boosted {
+        after: Animation {
+            stage: new_stage,
+            laps_left: LapsLeft::WithBooster(rules.laps_per_stage[restart.pace]),
+            ..animation
+        },
+        restart: Some(restart),
+    })
 }
