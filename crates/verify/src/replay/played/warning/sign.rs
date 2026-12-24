@@ -2,7 +2,7 @@ use super::super::background::{Clip, TiledLayer};
 use super::{ObservationLanes, Picture, native};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use data::assets::art::{BackgroundPriority, Cell};
-use game::state::video::{Layer, Registers, Video};
+use game::state::video::{CgramWord, Layer, Registers, Video};
 use oracle_record::FrameRecord;
 use std::ops::Range;
 
@@ -33,7 +33,7 @@ pub(super) fn compare(
         });
     }
 
-    let colours = video.memory.cgram.map(|word| word.0);
+    let colours = video.memory.cgram.map(|CgramWord(word)| word);
     let original = Drawing {
         vram: &record.vram,
         colours: &record.cgram,

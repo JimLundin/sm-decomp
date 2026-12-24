@@ -4,7 +4,7 @@ use crate::replay::{data_failure, result::Outcome};
 use crate::source;
 use data::assets::art::BackgroundPriority;
 use game::production::played::{ShaftBackground, room_video::RoomVideo};
-use game::state::video::{BgMode, Layer};
+use game::state::video::{BgMode, CgramWord, Layer};
 use oracle_record::{Cut, FrameRecord, NmiKind, PadPoll};
 use rooms::doors::LAST_ARRIVING;
 use rooms::doors::{Doors, Passage, PassageSounds, PassageWork, Phase, WorkFrames};
@@ -353,7 +353,7 @@ fn compare_shaft_hud_backdrop(
     let back = TiledLayer::from_screen(&display, BACK_LAYER)?;
     let front = display.main_screen.contains(Layer::Bg1);
     let viewport = (1..=usize::from(rows)).flat_map(|y| (0..SCREEN_COLUMNS).map(move |x| [x, y]));
-    let colours = video.memory.cgram.map(|word| word.0);
+    let colours = video.memory.cgram.map(|CgramWord(word)| word);
     let layout = if room.standard_objects().is_some() {
         &video.committed
     } else {

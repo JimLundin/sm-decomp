@@ -1,7 +1,7 @@
 use super::super::background::{HEIGHT, TiledLayer, WIDTH};
 use super::{Layer, Registers, SpritePicture, VideoWords, lit, oam_bytes};
 use crate::replay::{data_failure, result::Outcome};
-use game::state::video::{OAM_SPRITES, Video};
+use game::state::video::{CgramWord, OAM_SPRITES, Video};
 use oracle_record::FrameRecord;
 
 const RGB: u16 = 0x7fff;
@@ -25,7 +25,7 @@ pub(super) fn check(
         cut,
         field: format!("cinematic.{field}"),
     };
-    let palette = video.memory.cgram.map(|colour| colour.0);
+    let palette = video.memory.cgram.map(|CgramWord(word)| word);
     let words = ComparedVideoWords {
         original: VideoWords {
             vram: record.vram.as_ref(),

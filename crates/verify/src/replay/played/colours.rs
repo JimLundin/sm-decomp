@@ -46,7 +46,7 @@ pub(super) fn compare_publication(
     cut: u64,
 ) -> Result<(), Outcome> {
     let native = current.cgram.iter().copied();
-    let actual = published.iter().map(|rgb| rgb.0);
+    let actual = published.iter().map(|&CgramWord(word)| word);
     if current.cgram.len() != published.len() {
         return Err(data_failure(Some(cut), "displayed room colours"));
     }

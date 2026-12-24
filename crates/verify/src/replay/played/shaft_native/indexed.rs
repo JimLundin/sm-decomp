@@ -15,7 +15,7 @@ use crate::replay::{
 };
 use core::ops::Range;
 use game::production::played::{room_video::RoomVideo, station};
-use game::state::video::{OAM_SPRITES, Oam, Registers, Video};
+use game::state::video::{CgramWord, OAM_SPRITES, Oam, Registers, Video};
 use oracle_record::FrameRecord;
 
 fn c1_field(field: &Observation) -> bool {
@@ -425,7 +425,7 @@ struct LivePicture {
 
 fn live_picture(video: &Video, oam: &Oam, display: &Registers) -> Result<LivePicture, Outcome> {
     let picture = SpritePicture::published(&oam_bytes(oam), display)?;
-    let colours = video.memory.cgram.map(|word| word.0);
+    let colours = video.memory.cgram.map(|CgramWord(word)| word);
     Ok(LivePicture {
         drawing: picture.drawing(0..OAM_SPRITES, video.memory.vram.as_slice())?,
         colours: picture.colours(0..OAM_SPRITES, video.memory.vram.as_slice(), &colours)?,

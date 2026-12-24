@@ -1,7 +1,7 @@
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use actors::bosses::ridley::getaway::progress::{FlybyBabyBeat, FlybyWingBeat};
 use data::assets::ridley_flyby::MAP_SIDE;
-use game::state::video::{BgMode, Registers, SCROLL_BITS, Video};
+use game::state::video::{BgMode, CgramWord, Registers, SCROLL_BITS, Video};
 use oracle_record::FrameRecord;
 
 mod picture;
@@ -329,7 +329,7 @@ pub(super) fn latched_plane(video: &Video) -> Result<Vec<Observation>, Outcome> 
 pub(super) fn published(video: &Video, picture: &Picture) -> Result<Vec<Observation>, Outcome> {
     let mut fields = latched_plane(video)?;
     fields.extend(picture.tiles(video.memory.vram.as_slice())?);
-    fields.push(picture.colours(&video.memory.cgram.map(|word| word.0))?);
+    fields.push(picture.colours(&video.memory.cgram.map(|CgramWord(word)| word))?);
     Ok(fields)
 }
 

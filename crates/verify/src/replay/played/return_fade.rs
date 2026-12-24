@@ -222,7 +222,7 @@ fn compare_colours(
     check!(
         cut,
         "doors.colours.published",
-        visible::rgb(&shown, physical.map(|word| word.0))
+        visible::rgb(&shown, physical.map(|CgramWord(word)| word))
             .eq(visible::rgb(&shown, current.cgram.iter().copied())),
     )
 }
