@@ -182,21 +182,22 @@ impl Reading<'_> {
     }
 
     fn is_test_met(&self, test: &Test) -> bool {
-        let (p, m) = (self.pose, self.moment);
+        let pose = self.pose;
+        let moment = self.moment;
         match *test {
-            Test::Held(b) => seen(m.pad, p.facing).any(b),
-            Test::Pressed(b) => seen(m.pressed, p.facing).any(b),
+            Test::Held(b) => seen(moment.pad, pose.facing).any(b),
+            Test::Pressed(b) => seen(moment.pressed, pose.facing).any(b),
             Test::Not(t) => !self.is_test_met(t),
-            Test::Aimed(aims) => aims.contains(&p.aim),
-            Test::Gun(gun) => p.gun == gun,
-            Test::Faces(side) => Side::of(p.facing) == side,
-            Test::Body(bodies) => bodies.contains(&p.body),
-            Test::Action(actions) => actions.contains(&p.action),
+            Test::Aimed(aims) => aims.contains(&pose.aim),
+            Test::Gun(gun) => pose.gun == gun,
+            Test::Faces(side) => Side::of(pose.facing) == side,
+            Test::Body(bodies) => bodies.contains(&pose.body),
+            Test::Action(actions) => actions.contains(&pose.action),
             Test::Doing(doings) => doings.contains(&self.situation.doing),
-            Test::Airborne => m.support == PoseSupport::Airborne,
-            Test::With(items) => items.iter().any(|&i| m.items.contains(i)),
-            Test::Moving => m.speed != ZERO,
-            Test::Met(met) => m.met == Some(met),
+            Test::Airborne => moment.support == PoseSupport::Airborne,
+            Test::With(items) => items.iter().any(|&i| moment.items.contains(i)),
+            Test::Moving => moment.speed != ZERO,
+            Test::Met(met) => moment.met == Some(met),
         }
     }
 
