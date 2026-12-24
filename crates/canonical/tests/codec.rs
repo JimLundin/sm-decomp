@@ -194,20 +194,27 @@ fn checkpoint_refuses_overwide_collection_lengths() {
 
 #[test]
 fn decode_rejects_bad_bytes() {
+    let unknown_vertical_tag = [4];
     assert_eq!(
-        from_raw_bytes::<Vertical>(&[4]),
+        from_raw_bytes::<Vertical>(&unknown_vertical_tag),
         Err(DecodeError::UnknownVariant {
             type_name: "Vertical",
             tag: 4
         })
     );
-    assert_eq!(from_raw_bytes::<u16>(&[1]), Err(DecodeError::UnexpectedEnd));
+    let incomplete_word = [1];
     assert_eq!(
-        from_raw_bytes::<u8>(&[1, 2]),
+        from_raw_bytes::<u16>(&incomplete_word),
+        Err(DecodeError::UnexpectedEnd)
+    );
+    let byte_with_trailer = [1, 2];
+    assert_eq!(
+        from_raw_bytes::<u8>(&byte_with_trailer),
         Err(DecodeError::TrailingBytes(1))
     );
+    let length_without_elements = [0xff, 0xff, 0xff, 0xff];
     assert_eq!(
-        from_raw_bytes::<Vec<u8>>(&[0xff, 0xff, 0xff, 0xff]),
+        from_raw_bytes::<Vec<u8>>(&length_without_elements),
         Err(DecodeError::UnexpectedEnd)
     );
 }
