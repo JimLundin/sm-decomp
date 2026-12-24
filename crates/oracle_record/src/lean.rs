@@ -207,7 +207,7 @@ fn decode_into(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, Cod
     if !r.rest.is_empty() {
         return Err(CodecError::Trailing(r.rest.len()));
     }
-    restore_image(&mut record, &memories.image, lengths)?;
+    record.restore_image(&memories.image, lengths)?;
     Ok(record)
 }
 
@@ -248,25 +248,23 @@ fn read_memories(
     Ok(())
 }
 
-fn restore_image(
-    record: &mut FrameRecord,
-    image: &[u8],
-    lengths: MemoryLengths,
-) -> Result<(), CodecError> {
-    let mut reader = Reader { rest: image };
-    let MemoryLengths {
-        wram,
-        vram,
-        cgram,
-        oam,
-        sram,
-    } = lengths;
-    record.wram = Box::from(reader.take(WireField::Wram, wram)?);
-    record.vram = words(reader.take(WireField::Vram, vram)?, WireField::Vram)?;
-    record.cgram = words(reader.take(WireField::Cgram, cgram)?, WireField::Cgram)?;
-    record.oam = Box::from(reader.take(WireField::Oam, oam)?);
-    record.sram = Box::from(reader.take(WireField::Sram, sram)?);
-    Ok(())
+impl FrameRecord {
+    fn restore_image(&mut self, image: &[u8], lengths: MemoryLengths) -> Result<(), CodecError> {
+        let mut reader = Reader { rest: image };
+        let MemoryLengths {
+            wram,
+            vram,
+            cgram,
+            oam,
+            sram,
+        } = lengths;
+        self.wram = Box::from(reader.take(WireField::Wram, wram)?);
+        self.vram = words(reader.take(WireField::Vram, vram)?, WireField::Vram)?;
+        self.cgram = words(reader.take(WireField::Cgram, cgram)?, WireField::Cgram)?;
+        self.oam = Box::from(reader.take(WireField::Oam, oam)?);
+        self.sram = Box::from(reader.take(WireField::Sram, sram)?);
+        Ok(())
+    }
 }
 
 fn words(bytes: &[u8], field: WireField) -> Result<Box<[u16]>, CodecError> {
