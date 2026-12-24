@@ -16,7 +16,7 @@ use data::level::{Block, cell};
 use data::pose::PoseId;
 use game::production::{
     Production, Rules, SceneContent, System,
-    played::{front_end::Actors, intro_rooms as rooms},
+    played::{front_end::Actors, intro_rooms},
 };
 
 use hud::{Ammo, Selectable, Selection};
@@ -81,7 +81,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         return Err(data_failure(None, "intro room consecutive video cuts"));
     }
     let previous = &seed.wram;
-    if starting_room == rooms::Start::Fight {
+    if starting_room == intro_rooms::Start::Fight {
         let latch = Controller::seeded(previous)?;
         if !polled(&seed) || latch.held != seed.pad.0 || latch.pressed == 0 {
             return Err(data_failure(Some(origin), "intro fight latched press"));
@@ -99,7 +99,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         scene: Some(SceneContent::IntroRooms(Box::new(rooms))),
         ..game::production::Content::default()
     };
-    let seeded = rooms::Scoped::seed(actor, backed_grid(previous)?, clock);
+    let seeded = intro_rooms::Scoped::seed(actor, backed_grid(previous)?, clock);
     let production = Production::admit_world(
         seeded,
         types::set_of([System::Scene]),
@@ -108,10 +108,10 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     )
     .map_err(|_| data_failure(Some(origin), "intro room production admission"))?;
     let waiting = byte(previous, 0x0644)?.wrapping_sub(byte(previous, 0x0645)?) & 15;
-    let setup = rooms::Opportunity {
+    let setup = intro_rooms::Opportunity {
         start: Some(starting_room),
         cut: room_cut(&pending),
-        pad: rooms::DemoPad::default(),
+        pad: intro_rooms::DemoPad::default(),
         phase: super::playback::room_entry_phase(&pending.wram)?,
         stock_at_start: super::hud::stock_at_start(&pending.wram)?,
         items: movement::items(word(previous, source::EQUIPPED_ITEMS)?),
@@ -120,7 +120,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         charge: appearance::charge(previous)?,
         hurt: appearance::hurt(previous)?,
     };
-    let completion = rooms::Opportunity {
+    let completion = intro_rooms::Opportunity {
         start: None,
         cut: room_cut(&done),
         ..setup
@@ -140,16 +140,21 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     })
 }
 
-pub(crate) fn room_content(assets: &data::assets::Content) -> Result<rooms::Content, Outcome> {
+pub(crate) fn room_content(
+    assets: &data::assets::Content,
+) -> Result<intro_rooms::Content, Outcome> {
     let bad = || data_failure(None, "intro room collision content");
     let intro = &assets.scenes.intro_rooms;
     let flashbacks = game::content::loader::flashback_rooms(intro).map_err(|_| bad())?;
     let loader =
         game::content::loader::loader_content(&assets.rooms, flashbacks).map_err(|_| bad())?;
-    Ok(rooms::Content::new(&loader))
+    Ok(intro_rooms::Content::new(&loader))
 }
 
-pub(crate) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms::Actor, Outcome> {
+pub(crate) fn actor(
+    wram: &[u8],
+    content: &appearance::Content,
+) -> Result<intro_rooms::Actor, Outcome> {
     let observed = ActorView::read(wram)?;
     let samus = super::played::samus::seed(wram, content)?;
     let shots = beam::State {
@@ -158,11 +163,11 @@ pub(crate) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms:
         slots: enum_map::EnumMap::try_from_fn(|slot| recorded_free_shot(wram, slot))?,
         exhaust: std::array::from_fn(|_| beam::ExhaustSlot::Free),
     };
-    Ok(rooms::Actor {
+    Ok(intro_rooms::Actor {
         samus,
         health: health_tail::decode(wram, None)?,
         shots: Box::new(shots),
-        carry: rooms::ActorCarry {
+        carry: intro_rooms::ActorCarry {
             selection: match observed.selected {
                 ObservedSelection::Recognized(selection) => selection,
                 ObservedSelection::Unrecognized(_) => {
@@ -342,7 +347,7 @@ struct ActorView {
     selected: ObservedSelection,
     missiles: u16,
     energy: u16,
-    demo: rooms::DemoPad,
+    demo: intro_rooms::DemoPad,
     cooldown: u16,
     shots: u16,
 }
@@ -371,7 +376,7 @@ impl ActorView {
             selected: ObservedSelection::recorded(w(0x09d2)?),
             missiles: w(0x09c6)?,
             energy: w(0x09c2)?,
-            demo: rooms::DemoPad {
+            demo: intro_rooms::DemoPad {
                 held: movement::pad(w(0x0a84)?),
                 pressed: movement::pad(w(0x0a86)?),
             },
@@ -431,7 +436,7 @@ pub(crate) fn actual(production: &Production, missiles: u16) -> Result<Vec<Obser
 }
 
 #[cfg(test)]
-pub(crate) fn discovery_actor(wram: &[u8]) -> Result<(Position, rooms::DemoPad), Outcome> {
+pub(crate) fn discovery_actor(wram: &[u8]) -> Result<(Position, intro_rooms::DemoPad), Outcome> {
     let recorded = ActorView::read(wram)?;
     Ok((recorded.centre, recorded.demo))
 }
@@ -442,7 +447,10 @@ fn actor_fields(
         &player::appearance::Appearance,
         types::WholeEnergy,
     ),
-    (carry, turns): (&rooms::ActorCarry, &player::intro_turns::IntroTurnsState),
+    (carry, turns): (
+        &intro_rooms::ActorCarry,
+        &player::intro_turns::IntroTurnsState,
+    ),
     shots: &beam::State,
     missiles: u16,
 ) -> Result<[Observation; ACTOR_FIELDS], Outcome> {
@@ -567,7 +575,7 @@ pub(crate) fn opening_fields(
 
 fn played_active_actor(
     actors: &Actors,
-    room: &rooms::State,
+    room: &intro_rooms::State,
     fields: &mut Vec<Observation>,
 ) -> Result<(), Outcome> {
     let quantity = Observation::quantity;
@@ -631,13 +639,13 @@ pub(crate) fn fight_visibility(wram: &[u8]) -> Result<FightVisibility, Outcome> 
 }
 
 pub(crate) fn populated(
-    room: Option<rooms::Start>,
-    content: &rooms::Content,
+    room: Option<intro_rooms::Start>,
+    content: &intro_rooms::Content,
     wram: &[u8],
-    native_room: Option<rooms::Start>,
+    native_room: Option<intro_rooms::Start>,
 ) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
     let quantity = Observation::quantity;
-    let visibility = |start: Option<rooms::Start>| match start {
+    let visibility = |start: Option<intro_rooms::Start>| match start {
         Some(_) => FightVisibility::InFront,
         None => FightVisibility::Hidden,
     };
@@ -653,8 +661,8 @@ pub(crate) fn populated(
         let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
         let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;
         let populated_rows = match native {
-            rooms::Start::Discovery => 12,
-            rooms::Start::Fight => 14,
+            intro_rooms::Start::Discovery => 12,
+            intro_rooms::Start::Fight => 14,
         };
         let length = usize::from(width)
             .saturating_mul(populated_rows)
