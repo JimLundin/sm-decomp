@@ -2004,8 +2004,11 @@ fn burst_track_rejects_malformed_construction_and_readback() {
 }
 
 fn assert_burst_refused(case: &str, program: BurstProgram) {
-    assert!(
-        BurstTrack::new(program.clone(), colours("Bursts")).is_err(),
+    let expected =
+        "a burst track must have timed shows, an optional repeat from the first show, and an end";
+    assert_eq!(
+        BurstTrack::new(program.clone(), colours("Bursts")),
+        Err(expected),
         "{case}"
     );
     let encoded = toml::to_string(&SavedBurstTrack {
@@ -2013,7 +2016,8 @@ fn assert_burst_refused(case: &str, program: BurstProgram) {
         palette: colours("Bursts"),
     })
     .unwrap();
-    assert!(toml::from_str::<BurstTrack>(&encoded).is_err(), "{case}");
+    let refusal = toml::from_str::<BurstTrack>(&encoded).expect_err(case);
+    assert_eq!(refusal.message(), expected, "{case}: {refusal}");
 }
 
 #[test]
