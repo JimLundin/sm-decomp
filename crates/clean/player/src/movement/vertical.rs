@@ -3,7 +3,7 @@ use crate::equipment::Equipment;
 use crate::movement::collide::{Moved, vertical_heading};
 use crate::movement::rows::{Doing, Footing, Met};
 use crate::movement::rules::{Bounce, Bounces, MovementRules};
-use crate::movement::tick::MovementTurn;
+use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
 use types::button::JUMP;
 use types::motion::Ascent;
@@ -159,9 +159,14 @@ impl Vertical {
         }
     }
 
-    pub(crate) fn enter_spin_from_a_turn(&mut self, dash: Fixed, t: &MovementTurn<impl World>) {
-        if t.frame.pressed.any(JUMP) {
-            self.jump(dash, &t.frame.items, t.rules);
+    pub(crate) fn enter_spin_from_a_turn(
+        &mut self,
+        dash: Fixed,
+        frame: &MovementFrame,
+        rules: &MovementRules,
+    ) {
+        if frame.pressed.any(JUMP) {
+            self.jump(dash, &frame.items, rules);
         } else {
             self.phase = Phase::Moonfall;
             self.speed = ZERO;
