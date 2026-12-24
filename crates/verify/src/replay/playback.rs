@@ -206,10 +206,6 @@ enum Phase {
 }
 
 impl Phase {
-    const fn active(self) -> bool {
-        matches!(self, Self::Battle | Self::Approach | Self::Watch)
-    }
-
     fn native(ram: &[u8]) -> Result<Self, Outcome> {
         let updates = [word(ram, 0x0a42)?, word(ram, 0x0a44)?, word(ram, 0x0a60)?];
         match (word(ram, 0x0a88)?, updates) {
@@ -357,8 +353,8 @@ impl NativeTimelines {
                     2,
                     "native terminal standing-left pose",
                 )?;
-                NativePublication::Finish {
-                    handoff: Handoff::StandLeft,
+                NativePublication::WithPad {
+                    finish: Some(Handoff::StandLeft),
                     authority: Authority::Controlled,
                 }
             }
@@ -368,19 +364,22 @@ impl NativeTimelines {
                     word(before, 0x0a1c)?,
                     "native release pose continuity",
                 )?;
-                NativePublication::Finish {
-                    handoff: Handoff::Release,
+                NativePublication::WithPad {
+                    finish: Some(Handoff::Release),
                     authority: Authority::Releasing,
                 }
             }
-            _ if pose_updated => NativePublication::Pose(match phase {
-                Phase::Battle | Phase::Approach | Phase::Watch => Authority::Controlled,
-                Phase::Locked => Authority::BattleLocked,
-                Phase::Off | Phase::Released => Authority::Outside,
-            }),
+            _ if pose_updated => match phase {
+                Phase::Battle | Phase::Approach | Phase::Watch => NativePublication::WithPad {
+                    finish: None,
+                    authority: Authority::Controlled,
+                },
+                Phase::Locked => NativePublication::WithoutPad(Authority::BattleLocked),
+                Phase::Off | Phase::Released => NativePublication::WithoutPad(Authority::Outside),
+            },
             _ => NativePublication::Quiet,
         };
-        let publication = transition.publication(phase, last, before)?;
+        let publication = transition.publication(last, before)?;
         let semantics = PlaybackState {
             phase,
             progress,
@@ -448,40 +447,32 @@ impl PlaybackState {
 
 enum NativePublication {
     Start(Handoff),
-    Finish {
-        handoff: Handoff,
+    WithPad {
+        finish: Option<Handoff>,
         authority: Authority,
     },
-    Pose(Authority),
+    WithoutPad(Authority),
     Quiet,
 }
 
 impl NativePublication {
-    fn publication(self, phase: Phase, last: Pad, before: &[u8]) -> Result<Publication, Outcome> {
-        let input = || {
-            Ok(PublicationInput {
-                current: last,
-                previous: Pad::retained(before)?,
-            })
-        };
+    fn publication(self, last: Pad, before: &[u8]) -> Result<Publication, Outcome> {
         Ok(match self {
             Self::Start(start) => Publication {
                 start: Some(start),
                 ..Publication::EMPTY
             },
-            Self::Finish { handoff, authority } => Publication {
-                finish: Some(handoff),
+            Self::WithPad { finish, authority } => Publication {
+                finish,
                 authority: Some(authority),
-                input: Some(input()?),
+                input: Some(PublicationInput {
+                    current: last,
+                    previous: Pad::retained(before)?,
+                }),
                 ..Publication::EMPTY
             },
-            Self::Pose(authority) => Publication {
+            Self::WithoutPad(authority) => Publication {
                 authority: Some(authority),
-                input: if authority == Authority::Controlled && phase.active() {
-                    Some(input()?)
-                } else {
-                    None
-                },
                 ..Publication::EMPTY
             },
             Self::Quiet => Publication::EMPTY,
