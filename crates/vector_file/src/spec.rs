@@ -236,16 +236,12 @@ impl<'a> Block<'a> {
 
 fn blocks(spec: &str) -> Vec<Block<'_>> {
     let mut blocks: Vec<Block<'_>> = Vec::new();
-    let mut place = Place::Outside;
-    for (index, text) in spec.lines().enumerate() {
-        let line = index.strict_add(1);
-        if text.trim_start().starts_with("```") {
-            place = place.crossed();
-            continue;
-        }
-        if matches!(place, Place::CodeOutside | Place::CodeInBlock) {
-            continue;
-        }
+    let advance = |place, (index, text)| {
+        let line = usize::strict_add(index, 1);
+        let transition = Place::code_transition(place, text);
+        let None = transition else {
+            return transition.unwrap_or(place);
+        };
         let mut block = blocks.last_mut().filter(|_| place != Place::Outside);
         if let Some(id) = text.strip_prefix("### ") {
             blocks.push(Block {
@@ -253,14 +249,14 @@ fn blocks(spec: &str) -> Vec<Block<'_>> {
                 line,
                 bullets: Vec::new(),
             });
-            place = Place::Block;
+            Place::Block
         } else if text.starts_with('#') {
-            place = Place::Outside;
+            Place::Outside
         } else if let Some(current) = block.as_deref_mut()
             && let Some(parsed) = bullet(line, text)
         {
             current.bullets.push(parsed);
-            place = Place::Bullet;
+            Place::Bullet
         } else if let Some(open) = block.and_then(|current| current.bullets.last_mut())
             && place == Place::Bullet
             && text.starts_with("  ")
@@ -268,10 +264,12 @@ fn blocks(spec: &str) -> Vec<Block<'_>> {
         {
             open.value.push(' ');
             open.value.push_str(text.trim());
+            place
         } else {
-            place = place.closed();
+            place.closed()
         }
-    }
+    };
+    let _ = spec.lines().enumerate().fold(Place::Outside, advance);
     blocks
 }
 
@@ -285,6 +283,17 @@ enum Place {
 }
 
 impl Place {
+    fn code_transition(self, text: &str) -> Option<Self> {
+        if text.trim_start().starts_with("```") {
+            Some(self.crossed())
+        } else {
+            match self {
+                Self::CodeOutside | Self::CodeInBlock => Some(self),
+                Self::Outside | Self::Block | Self::Bullet => None,
+            }
+        }
+    }
+
     const fn crossed(self) -> Self {
         match self {
             Self::Outside => Self::CodeOutside,
