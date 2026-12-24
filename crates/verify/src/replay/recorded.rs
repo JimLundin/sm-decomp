@@ -219,10 +219,15 @@ impl PartialEq for Actual {
 
 impl Eq for Actual {}
 
+struct RecipeSeed {
+    world: Box<game::State>,
+    selected_systems: Selection,
+}
+
 struct Recipe {
     source: InputContext,
     actual: Actual,
-    seed: (Box<game::State>, Selection),
+    seed: RecipeSeed,
     content: ProductionContent,
     rules: ProductionRules,
 }
@@ -234,13 +239,13 @@ fn weapons_recipe(
     cache: &mut Cache,
 ) -> Result<Recipe, Outcome> {
     let content = Arc::new(weapons::Content::load(&sources.rom)?);
-    let seed = (
-        Box::new(game::State {
+    let seed = RecipeSeed {
+        world: Box::new(game::State {
             projectiles: Some(Box::new(weapons::seed(wram, &content)?)),
             ..game::State::default()
         }),
-        types::set_of([System::Projectiles]),
-    );
+        selected_systems: types::set_of([System::Projectiles]),
+    };
     let production_content = WorldContent {
         projectiles: Some(ProjectileContent::Ordinary(Box::new(
             content.weapons.clone(),
@@ -295,8 +300,11 @@ fn weapons_recipe(
     })
 }
 
-fn scene_seed(seed: game::State) -> (Box<game::State>, Selection) {
-    (Box::new(seed), types::set_of([System::Scene]))
+fn scene_seed(world: game::State) -> RecipeSeed {
+    RecipeSeed {
+        world: Box::new(world),
+        selected_systems: types::set_of([System::Scene]),
+    }
 }
 
 fn scene_content(scene: SceneContent) -> ProductionContent {
@@ -337,7 +345,10 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
     Ok(Recipe {
         source: InputContext::Appearance(content.clone()),
         actual: Actual::Appearance(content),
-        seed: (Box::new(world), types::set_of([System::Appearance])),
+        seed: RecipeSeed {
+            world: Box::new(world),
+            selected_systems: types::set_of([System::Appearance]),
+        },
         content: clips,
         rules: ProductionRules::default(),
     })
@@ -362,7 +373,10 @@ fn recipe(
             Recipe {
                 source: InputContext::Camera,
                 actual: Actual::Camera,
-                seed: (Box::new(world), types::set_of([System::Camera])),
+                seed: RecipeSeed {
+                    world: Box::new(world),
+                    selected_systems: types::set_of([System::Camera]),
+                },
                 content: WorldContent::default(),
                 rules: ProductionRules::default(),
             }
@@ -402,13 +416,13 @@ fn recipe(
         [Responsibility::Progress] => Recipe {
             source: InputContext::Progress,
             actual: Actual::Progress,
-            seed: (
-                Box::new(game::State {
+            seed: RecipeSeed {
+                world: Box::new(game::State {
                     progress: Some(progress::decode(wram)?),
                     ..game::State::default()
                 }),
-                types::set_of([System::Progress]),
-            ),
+                selected_systems: types::set_of([System::Progress]),
+            },
             content: WorldContent::default(),
             rules: game::production::Rules {
                 progress: session::progress::Rules::reference(),
@@ -443,11 +457,14 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let Recipe {
         source: recipe,
         actual,
-        seed,
+        seed: RecipeSeed {
+            world,
+            selected_systems,
+        },
         content,
         rules,
     } = recipe(case, &seed_record, sources, &mut inputs)?;
-    let production = Production::admit(seed, content, rules)
+    let production = Production::admit((world, selected_systems), content, rules)
         .map_err(|_| data_failure(Some(frame), "recorded production admission"))?;
     if case.checkpoints == Checkpoints::Required {
         let _ = production
