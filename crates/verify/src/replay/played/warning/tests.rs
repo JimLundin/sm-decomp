@@ -114,25 +114,26 @@ fn warning_clock_checks_visible_art_and_the_held_publication() -> Result<(), Out
         (),
         |(), turn, _| {
             let _ = turn.advance_checked(&mut resumed)?;
-            if turn.cut == 1611 {
-                let current_countdown = begun(turn.current)?;
-                let mut stale = resumed.view()?.video.clone();
-                stale.clock_picture.published.clone_from(&pending);
-                let super::ClockObservations { expected, actual } = clock::fields(
-                    turn.current,
-                    &stale,
-                    current_countdown,
-                    rooms::doors::PassagePublication::Publishes,
-                )?;
-                assert_eq!(
-                    compared(1611, &expected, &actual),
-                    Err(difference(1611, "ridley.warning.clock.published"))
-                );
+            match turn.cut {
+                1611 => {
+                    let current_countdown = begun(turn.current)?;
+                    let mut stale = resumed.view()?.video.clone();
+                    stale.clock_picture.published.clone_from(&pending);
+                    let super::ClockObservations { expected, actual } = clock::fields(
+                        turn.current,
+                        &stale,
+                        current_countdown,
+                        rooms::doors::PassagePublication::Publishes,
+                    )?;
+                    assert_eq!(
+                        compared(1611, &expected, &actual),
+                        Err(difference(1611, "ridley.warning.clock.published"))
+                    );
+                    Ok(())
+                }
+                1613 => check_pending(resumed.view()?.video, turn.current),
+                _ => Ok(()),
             }
-            if turn.cut == 1613 {
-                check_pending(resumed.view()?.video, turn.current)?;
-            }
-            Ok(())
         },
     )
 }
