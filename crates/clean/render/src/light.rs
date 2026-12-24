@@ -206,15 +206,16 @@ impl FadeRow {
     const fn step(self, light: ScreenLight, count: FadeCount) -> Fading {
         let level = light.level();
         if level.get() == self.end_light().level().get() {
-            return self.at_the_end(light, count);
-        }
-        match self.step_interior(level) {
-            Some(brightness) => Fading {
-                light: ScreenLight::Lit(brightness),
-                count: self.pace.restart,
-                progress: Progress::Going,
-            },
-            None => self.settled(),
+            self.at_the_end(light, count)
+        } else {
+            match self.step_interior(level) {
+                Some(brightness) => Fading {
+                    light: ScreenLight::Lit(brightness),
+                    count: self.pace.restart,
+                    progress: Progress::Going,
+                },
+                None => self.settled(),
+            }
         }
     }
 
