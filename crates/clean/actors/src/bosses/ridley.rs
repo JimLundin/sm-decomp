@@ -132,6 +132,12 @@ pub struct RidleyRun {
     pub hurt_refresh: Option<u16>,
 }
 
+#[derive(Default)]
+struct HeldBabyEffects {
+    cry: Option<EffectOffer>,
+    colours: Option<BabyColours>,
+}
+
 struct OrdinaryPicturePose {
     ridley: CeresRidley,
     reveal: Option<RibLook>,
@@ -373,17 +379,24 @@ impl CeresRidley {
         program: &BabyProgram,
         sounds: Vec<EffectOffer>,
     ) -> RidleyRun {
-        let mut run = RidleyRun {
+        let mut ridley = self;
+        let signals = ridley.baby.run(self.position, random, program);
+        let effects = signals.fold(HeldBabyEffects::default(), |effects, signal| match signal {
+            BabySignal::Cry => HeldBabyEffects {
+                cry: Some(EffectOffer::usual(CueId::CeresBabyCry)),
+                ..effects
+            },
+            BabySignal::Colours(colours) => HeldBabyEffects {
+                colours: Some(colours),
+                ..effects
+            },
+        });
+        RidleyRun {
             sounds,
-            ..RidleyRun::handoff(self)
-        };
-        for signal in run.ridley.baby.run(self.position, random, program) {
-            match signal {
-                BabySignal::Cry => run.baby_cry = Some(EffectOffer::usual(CueId::CeresBabyCry)),
-                BabySignal::Colours(colours) => run.colours = Some(colours),
-            }
+            baby_cry: effects.cry,
+            colours: effects.colours,
+            ..RidleyRun::handoff(ridley)
         }
-        run
     }
 
     fn coasting(
