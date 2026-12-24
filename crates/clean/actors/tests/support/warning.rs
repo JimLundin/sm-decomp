@@ -492,16 +492,16 @@ fn effects_row(
     glyph_names: &[&str],
     subtitle: &[PositionedGlyph],
 ) -> WarningEffectsRow {
-    let (colour_copy, glow_palette) =
-        match record_colours(&effects.picture.colours, content.glow_palettes) {
-            RecordedColours::Unchanged => (None, None),
-            RecordedColours::Glow(look) => (None, Some(look)),
-            RecordedColours::Copy(writes) => (Some(writes), None),
-        };
-    let mut labels = WarningEffectsRow {
-        colour_copy,
-        glow_palette,
-        ..WarningEffectsRow::default()
+    let mut labels = match record_colours(&effects.picture.colours, content.glow_palettes) {
+        RecordedColours::Unchanged => WarningEffectsRow::default(),
+        RecordedColours::Glow(look) => WarningEffectsRow {
+            glow_palette: Some(look),
+            ..WarningEffectsRow::default()
+        },
+        RecordedColours::Copy(writes) => WarningEffectsRow {
+            colour_copy: Some(writes),
+            ..WarningEffectsRow::default()
+        },
     };
     record_words(
         effects,
