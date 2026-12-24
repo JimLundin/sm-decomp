@@ -175,6 +175,15 @@ fn assert_draw(vector: &Vector, sequence: &mut RandomSequence) {
     assert_eq!(drawn, vector.drawn, "{id}: drawn");
 }
 
+const ADVANCE_ORACLE_IDS: [&str; 6] = [
+    "R-first",
+    "R-adjacent",
+    "R-power-on-first-draw",
+    "R-power-on-title-load-draw",
+    "R-power-on-title-load-completes",
+    "R-power-on-title-following-draw",
+];
+
 #[test]
 fn recorded_vectors_check_reset_and_advance() -> Result<(), Box<dyn std::error::Error>> {
     let vectors = all_vectors()?;
@@ -204,15 +213,7 @@ fn recorded_vectors_check_reset_and_advance() -> Result<(), Box<dyn std::error::
         .map(|vector| vector.id.as_str())
         .collect();
     assert_eq!(
-        expected_ids,
-        [
-            "R-first",
-            "R-adjacent",
-            "R-power-on-first-draw",
-            "R-power-on-title-load-draw",
-            "R-power-on-title-load-completes",
-            "R-power-on-title-following-draw",
-        ],
+        expected_ids, ADVANCE_ORACLE_IDS,
         "{entry_name}: recorded oracle vectors"
     );
     for vector in &vectors.vector {
