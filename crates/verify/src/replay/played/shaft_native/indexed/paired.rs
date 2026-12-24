@@ -25,6 +25,29 @@ enum RoomRoute {
     Passage,
 }
 
+const FIRST_SHAFT_PUBLICATION: u64 = 239;
+
+enum ShaftPublication {
+    Before,
+    First,
+    Later,
+}
+
+impl ShaftPublication {
+    fn at(evidence: Option<&FrontScrollEvidence>, cut: u64) -> Self {
+        match evidence {
+            Some(front) if front.scope == PictureScope::ShaftActors => {
+                match cut.cmp(&FIRST_SHAFT_PUBLICATION) {
+                    std::cmp::Ordering::Less => Self::Before,
+                    std::cmp::Ordering::Equal => Self::First,
+                    std::cmp::Ordering::Greater => Self::Later,
+                }
+            }
+            _ => Self::Before,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 struct FrontScrollComparison {
     seed: Scroll,
@@ -167,8 +190,8 @@ impl Witness {
                 },
             )?;
         }
-        if matches!(&self.front, Some(front) if front.scope == PictureScope::ShaftActors)
-            && cut >= 239
+        let shaft = ShaftPublication::at(self.front.as_ref(), cut);
+        if matches!(shaft, ShaftPublication::First | ShaftPublication::Later)
             && (video.pending_platform().is_some()
                 || video.video.batch.oam != before
                 || video.video.batch.sprites != used)
@@ -178,8 +201,7 @@ impl Witness {
                 "discarded shaft picture wrote the batch",
             ));
         }
-        if matches!(&self.front, Some(front) if front.scope == PictureScope::ShaftActors)
-            && cut == 239
+        if matches!(shaft, ShaftPublication::First)
             && (left_video.pending_platform().is_none()
                 || left_video.video.batch.oam == video.video.batch.oam)
         {
