@@ -400,6 +400,12 @@ fn played_frame_reports_the_graphical_contact_from_its_start() {
 
 #[test]
 fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
+    struct SpinCase {
+        items: Set<Item>,
+        sprite: Sprite,
+        sound: CueId,
+    }
+
     let centre = types::Pair {
         x: types::fixed(Wrapping(100), 0),
         y: types::fixed(Wrapping(139), u16::MAX),
@@ -436,19 +442,29 @@ fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
         movement_rules: &rules,
         appearance_rules: &AppearanceRules::VANILLA,
     };
-    for (items, sprite, sound) in [
-        (Set::default(), Sprite::Plain, CueId::PlainSpin),
-        (
-            set_of([Item::SpaceJump]),
-            Sprite::SpaceJump,
-            CueId::SpaceJump,
-        ),
-        (
-            set_of([Item::SpaceJump, Item::ScrewAttack]),
-            Sprite::ScrewAttack,
-            CueId::ScrewAttack,
-        ),
-    ] {
+    let cases = [
+        SpinCase {
+            items: Set::default(),
+            sprite: Sprite::Plain,
+            sound: CueId::PlainSpin,
+        },
+        SpinCase {
+            items: set_of([Item::SpaceJump]),
+            sprite: Sprite::SpaceJump,
+            sound: CueId::SpaceJump,
+        },
+        SpinCase {
+            items: set_of([Item::SpaceJump, Item::ScrewAttack]),
+            sprite: Sprite::ScrewAttack,
+            sound: CueId::ScrewAttack,
+        },
+    ];
+    for SpinCase {
+        items,
+        sprite,
+        sound,
+    } in cases
+    {
         let player_frame = player::PlayerFrame {
             items: items.into(),
             ..frame
@@ -622,18 +638,23 @@ fn a_contact_on_a_control_is_none() {
 
 #[test]
 fn drawing_and_passage_have_no_hidden_engine_admission_guards() {
+    struct SoundCase {
+        frame: AppearanceFrame,
+        expected: Vec<CueId>,
+    }
+
     let most = Charge::new(Charge::MOST).expect("expected the most charge in range");
     let spinning = upright(Action::Spinning);
     let cases = [
-        (
-            frame(
+        SoundCase {
+            frame: frame(
                 inputs(spinning, upright(Action::Unmorphing)),
                 [FramePart::Drawing],
             ),
-            Vec::from([CueId::SpinEnded]),
-        ),
-        (
-            frame(
+            expected: Vec::from([CueId::SpinEnded]),
+        },
+        SoundCase {
+            frame: frame(
                 Inputs {
                     shoot_held: player::appearance::ButtonHold::Held,
                     charge: most,
@@ -641,20 +662,20 @@ fn drawing_and_passage_have_no_hidden_engine_admission_guards() {
                 },
                 [FramePart::PassageEntry],
             ),
-            Vec::from([CueId::SpinEnded]),
-        ),
-        (
-            frame(
+            expected: Vec::from([CueId::SpinEnded]),
+        },
+        SoundCase {
+            frame: frame(
                 Inputs {
                     charge: most,
                     ..inputs(spinning, upright(Action::Running))
                 },
                 [FramePart::PassageEntry],
             ),
-            Vec::new(),
-        ),
+            expected: Vec::new(),
+        },
     ];
-    for (frame, expected) in cases {
+    for SoundCase { frame, expected } in cases {
         let before = appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster));
         let PlayedAppearance { after, outputs } = play(before, &frame);
         assert_eq!(after, before, "expected the State as it was: {frame:?}");
