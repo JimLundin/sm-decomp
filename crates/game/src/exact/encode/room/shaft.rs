@@ -74,10 +74,9 @@ impl ShaftBackground {
 
     #[must_use]
     pub const fn shadow_word(self) -> Option<u16> {
-        match self {
-            Self::Pending => None,
-            Self::EffectsPrepared | Self::EffectsTransferred => Some(EFFECTS_SHADOW_WORD),
-            Self::BackgroundTransferred => Some(BACKGROUND_SHADOW_WORD),
+        match self.background_write() {
+            None => None,
+            Some(write) => Some(write.shadow_word),
         }
     }
 
@@ -88,16 +87,16 @@ impl ShaftBackground {
         effects: &[Cell],
         display: super::super::display::RoomDisplay,
     ) -> Option<()> {
-        let Some(BackgroundWrite { region, operation }) = self.background_write() else {
+        let Some(write) = self.background_write() else {
             return Some(());
         };
-        let span = room_region(region);
-        if matches!(operation, BackgroundOperation::Effects) && effects.len() != span.len() {
+        let span = room_region(write.region);
+        if matches!(write.operation, BackgroundOperation::Effects) && effects.len() != span.len() {
             return None;
         }
         let words = video.memory.vram.as_mut_slice().get_mut(span)?;
-        display.stage(|| match operation {
-            BackgroundOperation::Fill(word) => words.fill(word),
+        display.stage(|| match write.operation {
+            BackgroundOperation::Fill => words.fill(write.shadow_word),
             BackgroundOperation::Effects => install_effects(words, effects),
         });
         Some(())
@@ -108,15 +107,18 @@ impl ShaftBackground {
             Self::Pending => None,
             Self::EffectsPrepared => Some(BackgroundWrite {
                 region: RoomRegion::EffectsPreparation,
-                operation: BackgroundOperation::Fill(EFFECTS_SHADOW_WORD),
+                operation: BackgroundOperation::Fill,
+                shadow_word: EFFECTS_SHADOW_WORD,
             }),
             Self::EffectsTransferred => Some(BackgroundWrite {
                 region: RoomRegion::EffectsTransfer,
                 operation: BackgroundOperation::Effects,
+                shadow_word: EFFECTS_SHADOW_WORD,
             }),
             Self::BackgroundTransferred => Some(BackgroundWrite {
                 region: RoomRegion::ShaftBackground,
-                operation: BackgroundOperation::Fill(BACKGROUND_SHADOW_WORD),
+                operation: BackgroundOperation::Fill,
+                shadow_word: BACKGROUND_SHADOW_WORD,
             }),
         }
     }
@@ -125,10 +127,11 @@ impl ShaftBackground {
 struct BackgroundWrite {
     region: RoomRegion,
     operation: BackgroundOperation,
+    shadow_word: u16,
 }
 
 enum BackgroundOperation {
-    Fill(u16),
+    Fill,
     Effects,
 }
 
