@@ -147,7 +147,7 @@ fn battle_turn(place: TimelinePlace, battle: &Timeline) -> Issued {
         return finish(place, &Finish::Battle);
     };
     issue(
-        ScenePhase::Battle,
+        IssuedPhase::Battle,
         place,
         sample,
         place.progress.after_turn(),
@@ -160,9 +160,9 @@ fn approach_turn(place: TimelinePlace, scene_pad: &ScenePad, samus_x: WholeX) ->
             progress: TimelineProgress::START,
             last: place.last,
         };
-        walk(ScenePhase::Watch, watch_start, &scene_pad.watch)
+        walk(IssuedPhase::Watch, watch_start, &scene_pad.watch)
     } else {
-        walk(ScenePhase::Approach, place, &scene_pad.approach)
+        walk(IssuedPhase::Approach, place, &scene_pad.approach)
     }
 }
 
@@ -170,29 +170,41 @@ fn watch_turn(place: TimelinePlace, watch: &Timeline, crossfade: CrossfadeCount)
     if crossfade == CrossfadeCount::ZERO {
         finish(place, &Finish::Discovery)
     } else {
-        walk(ScenePhase::Watch, place, watch)
+        walk(IssuedPhase::Watch, place, watch)
     }
 }
 
-fn walk(
-    phase: fn(TimelinePlace) -> ScenePhase,
-    place: TimelinePlace,
-    timeline: &Timeline,
-) -> Issued {
+enum IssuedPhase {
+    Battle,
+    Approach,
+    Watch,
+}
+
+impl IssuedPhase {
+    const fn at(self, place: TimelinePlace) -> ScenePhase {
+        match self {
+            Self::Battle => ScenePhase::Battle(place),
+            Self::Approach => ScenePhase::Approach(place),
+            Self::Watch => ScenePhase::Watch(place),
+        }
+    }
+}
+
+fn walk(phase: IssuedPhase, place: TimelinePlace, timeline: &Timeline) -> Issued {
     let Some(sample) = timeline.sample_at(place.progress) else {
         return issue(phase, place, PadSample::walking_left(), place.progress);
     };
     issue(phase, place, sample, place.progress.after_turn())
 }
 
-fn issue(
-    phase: fn(TimelinePlace) -> ScenePhase,
+const fn issue(
+    phase: IssuedPhase,
     place: TimelinePlace,
     sample: PadSample,
     progress: TimelineProgress,
 ) -> Issued {
     Issued {
-        phase: phase(TimelinePlace {
+        phase: phase.at(TimelinePlace {
             progress,
             last: sample,
         }),
