@@ -39,8 +39,8 @@ impl WramByte {
 impl WramWord {
     pub fn read(self, wram: &[u8]) -> Result<u16, DecodeError> {
         wram.get(usize::from(self.offset)..)
-            .and_then(<[u8]>::first_chunk::<2>)
-            .map(|bytes| u16::from_le_bytes(*bytes))
+            .and_then(|tail| tail.first_chunk().copied())
+            .map(u16::from_le_bytes)
             .ok_or(DecodeError::WramTooShort { source: self.name })
     }
 }
