@@ -71,7 +71,7 @@ fn construction_and_loading_check_the_total_and_the_active_change() {
 
 #[test]
 fn loading_requires_the_current_set() {
-    let mut checkpoint = MusicRequestCheckpoint {
+    let checkpoint = MusicRequestCheckpoint {
         active: Some(ActiveMusicChange::LoadingSet),
         set: Some(MusicSet::TITLE),
         ..MusicRequestState::POWER_ON.into()
@@ -93,8 +93,11 @@ fn loading_requires_the_current_set() {
     assert_ne!(duplicate, encoded);
     assert!(toml::from_str::<MusicRequestCheckpoint>(&duplicate).is_err());
 
-    checkpoint.set = None;
-    refuses(checkpoint, MusicCheckpointError::LoadingWithoutCurrentSet);
+    let without_set = MusicRequestCheckpoint {
+        set: None,
+        ..checkpoint
+    };
+    refuses(without_set, MusicCheckpointError::LoadingWithoutCurrentSet);
 }
 
 #[test]
