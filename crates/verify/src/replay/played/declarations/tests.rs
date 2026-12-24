@@ -38,7 +38,7 @@ fn an_item_without_an_issue_is_refused() {
 
 #[test]
 fn the_reviewed_items_each_name_an_issue() {
-    let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let root = std::path::Path::new(super::super::TEST_REPOSITORY_ROOT);
     assert!(!Listed::read(root).unwrap().admitted.is_empty());
 }
 

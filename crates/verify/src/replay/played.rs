@@ -1864,6 +1864,9 @@ fn comparison_failure(cut: u64, fault: CompareFault) -> Outcome {
 #[cfg(test)]
 mod saved_arrival;
 #[cfg(test)]
+const TEST_REPOSITORY_ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+
+#[cfg(test)]
 pub(crate) mod tests;
 
 #[cfg(test)]

@@ -2,7 +2,7 @@ use super::{Listed, Origin, PLAYED, Seeds};
 use crate::replay::result::Outcome;
 
 fn committed() -> (std::path::PathBuf, String) {
-    let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let root = std::path::Path::new(super::super::super::TEST_REPOSITORY_ROOT);
     let text = std::fs::read_to_string(root.join(PLAYED)).unwrap();
     (root.to_path_buf(), text)
 }
