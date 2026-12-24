@@ -58,34 +58,38 @@ pub(super) fn seed_with_roster(
         cut: None,
         dependency: dependency.into(),
     };
-    let owns_roster = slots.iter().any(|slot| roster.contains(&slot.index()));
+    let active_roster = if slots.iter().any(|slot| roster.contains(&slot.index())) {
+        Roster::CeresDoors
+    } else {
+        Roster::HeldBoxes
+    };
     let first_door = slots.iter().map(|slot| slot.index()).min();
-    if owns_roster {
-        if (return_fetch.is_none()
-            && super::passage::observed(seed)? == super::passage::Observed::Passing)
-            || roster
-                .iter()
-                .any(|&index| !slots.iter().any(|slot| slot.index() == index))
-            || roster.array_windows().any(|[first, next]| first >= next)
+    match active_roster {
+        Roster::CeresDoors => {
+            if (return_fetch.is_none()
+                && super::passage::observed(seed)? == super::passage::Observed::Passing)
+                || roster
+                    .iter()
+                    .any(|&index| !slots.iter().any(|slot| slot.index() == index))
+                || roster.array_windows().any(|[first, next]| first >= next)
+            {
+                return Err(refuse(
+                    "played seed holds a Ceres door among the held actor boxes",
+                ));
+            }
+        }
+        Roster::HeldBoxes if matches!(first_door, Some(door) if roster.iter().any(|&held| held > door)) =>
         {
             return Err(refuse(
-                "played seed holds a Ceres door among the held actor boxes",
+                "played seed holds an actor box in a slot after a Ceres door's",
             ));
         }
-    } else if matches!(first_door, Some(door) if roster.iter().any(|&held| held > door)) {
-        return Err(refuse(
-            "played seed holds an actor box in a slot after a Ceres door's",
-        ));
+        Roster::HeldBoxes => {}
     }
     let doors = slots
         .into_iter()
         .map(|slot| ceres::seed(seed, slot, program))
         .collect::<Result<Vec<_>, _>>()?;
-    let active_roster = if owns_roster {
-        Roster::CeresDoors
-    } else {
-        Roster::HeldBoxes
-    };
     if active_roster == Roster::CeresDoors
         && return_fetch.is_none()
         && !doors
