@@ -17,20 +17,6 @@ const CROSSING_ROW_TRANSFERS: u32 = 4;
 
 const COLUMN_TRANSFERS: u32 = 2;
 
-struct LineAxes {
-    fixed: i32,
-    first: i32,
-}
-
-fn split(direction: Direction, cell: Cell) -> LineAxes {
-    let x = i32::from(cell.x);
-    let y = i32::from(cell.y);
-    match direction {
-        Direction::Across => LineAxes { fixed: y, first: x },
-        Direction::Down => LineAxes { fixed: x, first: y },
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Line {
     pub first: Cell,
@@ -60,6 +46,13 @@ impl Span {
     }
 }
 
+struct LineWindow {
+    fixed: Span,
+    along: Span,
+    fixed_at: i32,
+    first_at: i32,
+}
+
 impl View {
     fn rows(self) -> Span {
         Span::starting(i32::from(self.0.y / CELL_PIXELS), SCREEN_ROWS)
@@ -74,15 +67,32 @@ impl View {
         Span::starting(i32::from(self.0.x / CELL_PIXELS), COLUMN_WINDOW_COLUMNS)
     }
 
+    fn window(self, line: &Line) -> LineWindow {
+        let x = i32::from(line.first.x);
+        let y = i32::from(line.first.y);
+        match line.direction {
+            Direction::Across => LineWindow {
+                fixed: self.rows(),
+                along: self.row_window(),
+                fixed_at: y,
+                first_at: x,
+            },
+            Direction::Down => LineWindow {
+                fixed: self.column_window(),
+                along: self.rows(),
+                fixed_at: x,
+                first_at: y,
+            },
+        }
+    }
+
     fn keep(self, line: &Line) -> Option<Line> {
-        let (fixed, along) = match line.direction {
-            Direction::Across => (self.rows(), self.row_window()),
-            Direction::Down => (self.column_window(), self.rows()),
-        };
-        let LineAxes {
-            fixed: fixed_at,
-            first: first_at,
-        } = split(line.direction, line.first);
+        let LineWindow {
+            fixed,
+            along,
+            fixed_at,
+            first_at,
+        } = self.window(line);
         if !fixed.holds(fixed_at) {
             return None;
         }
