@@ -37,9 +37,12 @@ enum LanguageChoice {
     Keep,
 }
 
-struct OpeningChoice {
-    button: Option<ControllerButton>,
-    language: LanguageChoice,
+enum OpeningChoice {
+    DuringUpload(DriverUpload),
+    Press(ControllerButton),
+    SelectLanguage,
+    VerifySplitDispatch,
+    Wait,
 }
 
 fn opening_button(screen: &front_end::Screen, language: LanguageChoice) -> OpeningChoice {
@@ -51,23 +54,14 @@ fn opening_button(screen: &front_end::Screen, language: LanguageChoice) -> Openi
                 scenes::title::TitleStage::Loading | scenes::title::TitleStage::TitleScreen { .. }
             ) =>
         {
-            OpeningChoice {
-                button: Some(ControllerButton::Start),
-                language,
-            }
+            OpeningChoice::Press(ControllerButton::Start)
         }
         Screen::FileSelect(file) if matches!(file.menu.stage, FileSelectStage::Menu(menu) if menu.phase == MenuPhase::Choosing) => {
-            OpeningChoice {
-                button: Some(ControllerButton::A),
-                language,
-            }
+            OpeningChoice::Press(ControllerButton::A)
         }
         Screen::Options(options) => options_button(options.menu.stage, language),
         Screen::Title(_) | Screen::FileSelect(_) | Screen::Intro(_) | Screen::SavedArrival(_) => {
-            OpeningChoice {
-                button: None,
-                language,
-            }
+            OpeningChoice::Wait
         }
     }
 }
@@ -77,21 +71,13 @@ const fn options_button(stage: OptionsStage, language: LanguageChoice) -> Openin
         OptionsStage::Choosing(OptionsItem::StartGame)
             if matches!(language, LanguageChoice::Change) =>
         {
-            OpeningChoice {
-                button: Some(ControllerButton::Down),
-                language,
-            }
+            OpeningChoice::Press(ControllerButton::Down)
         }
         OptionsStage::Choosing(OptionsItem::EnglishText | OptionsItem::JapaneseText) => {
-            OpeningChoice {
-                button: Some(ControllerButton::A),
-                language: LanguageChoice::Keep,
-            }
+            OpeningChoice::SelectLanguage
         }
-        OptionsStage::Choosing(OptionsItem::StartGame) => OpeningChoice {
-            button: Some(ControllerButton::A),
-            language,
-        },
+        OptionsStage::Choosing(OptionsItem::StartGame) => OpeningChoice::Press(ControllerButton::A),
+        OptionsStage::HandedOn(_) => OpeningChoice::VerifySplitDispatch,
         OptionsStage::Loading(_)
         | OptionsStage::Brightening(_)
         | OptionsStage::Choosing(OptionsItem::ControllerSettings | OptionsItem::SpecialSettings)
@@ -99,11 +85,20 @@ const fn options_button(stage: OptionsStage, language: LanguageChoice) -> Openin
         | OptionsStage::DissolvingOut(_)
         | OptionsStage::DissolvingIn(_)
         | OptionsStage::Leaving { .. }
-        | OptionsStage::Returning(_)
-        | OptionsStage::HandedOn(_) => OpeningChoice {
-            button: None,
-            language,
-        },
+        | OptionsStage::Returning(_) => OpeningChoice::Wait,
+    }
+}
+
+fn opening_choice(front: &front_end::State, language: LanguageChoice) -> OpeningChoice {
+    match front {
+        front_end::State::PowerOn(boot) => {
+            OpeningChoice::DuringUpload(if boot.position == SOUND_LOADING {
+                DriverUpload::Ended
+            } else {
+                DriverUpload::Continuing
+            })
+        }
+        front_end::State::Screens(screens) => opening_button(&screens.screen, language),
     }
 }
 
@@ -113,28 +108,30 @@ fn opening(
     room: FirstCut<'_>,
 ) -> Result<(), Outcome> {
     for cut in 1..=5_000 {
-        let frame = match front(production) {
-            front_end::State::PowerOn(boot) => opening_cut(
-                scenes::menu::FrameEnd::OneFinished(Set::default()),
-                if boot.position == SOUND_LOADING {
-                    DriverUpload::Ended
-                } else {
-                    DriverUpload::Continuing
-                },
-            ),
-            front_end::State::Screens(screens) => {
-                let key = opening_button(&screens.screen, language);
-                language = key.language;
-                opening_cut(
-                    scenes::menu::FrameEnd::OneFinished(key.button.into_iter().collect()),
-                    DriverUpload::Continuing,
-                )
+        let choice = opening_choice(front(production), language);
+        let button = match choice {
+            OpeningChoice::Press(button) => Some(button),
+            OpeningChoice::SelectLanguage => {
+                language = LanguageChoice::Keep;
+                Some(ControllerButton::A)
             }
+            OpeningChoice::DuringUpload(_)
+            | OpeningChoice::VerifySplitDispatch
+            | OpeningChoice::Wait => None,
         };
-        if let front_end::State::Screens(screens) = front(production)
-            && let front_end::Screen::Options(options) = &screens.screen
-            && matches!(options.menu.stage, OptionsStage::HandedOn(_))
-        {
+        let frame = match choice {
+            OpeningChoice::DuringUpload(upload) => {
+                opening_cut(scenes::menu::FrameEnd::OneFinished(Set::default()), upload)
+            }
+            OpeningChoice::Press(_)
+            | OpeningChoice::SelectLanguage
+            | OpeningChoice::VerifySplitDispatch
+            | OpeningChoice::Wait => opening_cut(
+                scenes::menu::FrameEnd::OneFinished(button.into_iter().collect()),
+                DriverUpload::Continuing,
+            ),
+        };
+        if matches!(choice, OpeningChoice::VerifySplitDispatch) {
             split_dispatch(production, room, frame);
         }
         let outcome = production
