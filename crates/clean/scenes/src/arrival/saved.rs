@@ -12,15 +12,21 @@ use crate::arrival::start::Start;
 use crate::arrival::state::ArrivalState;
 use crate::options::WayOut;
 
-const SAVED_ARRIVAL_ROUTE: FileBegins = FileBegins::CeresArrival;
+struct ArrivalRules {
+    route: FileBegins,
+    station: SavedArrivalStation,
+    countdown: Countdown,
+}
 
-const SAVED_ARRIVAL_STATION: SavedArrivalStation = SavedArrivalStation {
-    area: Area::Ceres,
-    station: StationId(0),
-    destination: NamedStart::StationStart,
+const CERES_ARRIVAL: ArrivalRules = ArrivalRules {
+    route: FileBegins::CeresArrival,
+    station: SavedArrivalStation {
+        area: Area::Ceres,
+        station: StationId(0),
+        destination: NamedStart::StationStart,
+    },
+    countdown: Countdown::Dormant,
 };
-
-const COUNTDOWN_AT_THE_SAVED_ARRIVAL: Countdown = Countdown::Dormant;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedArrivalStation {
@@ -51,7 +57,7 @@ impl SavedArrival {
         light: ScreenLight,
     ) -> Result<Self, SavedStart> {
         let pending = Self { start, light };
-        if report.file_begins() == Some(SAVED_ARRIVAL_ROUTE) && pending.can_begin() {
+        if report.file_begins() == Some(CERES_ARRIVAL.route) && pending.can_begin() {
             Ok(pending)
         } else {
             Err(pending.start)
@@ -61,7 +67,7 @@ impl SavedArrival {
     #[must_use]
     pub fn can_begin(&self) -> bool {
         self.light == ScreenLight::BLACK
-            && file_begins(self.start.run.restart.destination) == Some(SAVED_ARRIVAL_ROUTE)
+            && file_begins(self.start.run.restart.destination) == Some(CERES_ARRIVAL.route)
     }
 
     pub fn begin(self, content: &Start, goal: Palette) -> Result<SavedArrivalBegun, Self> {
@@ -69,15 +75,15 @@ impl SavedArrival {
             return Err(self);
         }
         let at_the_station = Start {
-            station: SAVED_ARRIVAL_STATION.station,
+            station: CERES_ARRIVAL.station.station,
             ..content.clone()
         };
         let (state, start) = a_new_game_begins(self.light, goal, &at_the_station);
         Ok(SavedArrivalBegun {
             state,
-            station: SAVED_ARRIVAL_STATION,
+            station: CERES_ARRIVAL.station,
             start,
-            countdown: COUNTDOWN_AT_THE_SAVED_ARRIVAL,
+            countdown: CERES_ARRIVAL.countdown,
             run: self.start,
         })
     }
