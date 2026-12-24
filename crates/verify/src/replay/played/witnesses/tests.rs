@@ -45,19 +45,51 @@ impl OneCaseIndex {
     }
 }
 
+enum OmittedTable {
+    Shared,
+    RoomVideo,
+    Shaft,
+    FrontEnd,
+}
+
+impl OmittedTable {
+    fn omit_from(&self, shared: Witnesses) -> Option<Witnesses> {
+        match self {
+            Self::Shared => None,
+            Self::RoomVideo => Some(Witnesses {
+                room_video: None,
+                ..shared
+            }),
+            Self::Shaft => Some(Witnesses {
+                shaft: None,
+                ..shared
+            }),
+            Self::FrontEnd => Some(Witnesses {
+                front_end: None,
+                ..shared
+            }),
+        }
+    }
+}
+
 #[test]
 fn indexes_declare_every_played_witness_table() {
+    use OmittedTable::{FrontEnd, RoomVideo, Shaft, Shared};
+
     let mut document = OneCaseIndex::with_case("ridley/alternate-rise-hit");
     assert!(Index::parse(&document.text()).is_ok());
-    for omitted in ["played_witnesses", "room_video", "shaft", "front_end"] {
-        let mut partial = document.clone();
-        let shared = partial.played_witnesses.as_mut().unwrap();
-        match omitted {
-            "room_video" => shared.room_video = None,
-            "shaft" => shared.shaft = None,
-            "front_end" => shared.front_end = None,
-            _ => partial.played_witnesses = None,
-        }
+    for missing in [Shared, RoomVideo, Shaft, FrontEnd] {
+        let copied = document.clone();
+        let partial = OneCaseIndex {
+            played_witnesses: missing.omit_from(copied.played_witnesses.unwrap()),
+            ..copied
+        };
+        let omitted = match missing {
+            Shared => "played_witnesses",
+            RoomVideo => "room_video",
+            Shaft => "shaft",
+            FrontEnd => "front_end",
+        };
         let text = partial.text();
         assert!(Index::parse(&text).is_err(), "{omitted}");
         assert!(super::parse(&text).is_err(), "{omitted}");
@@ -70,9 +102,12 @@ fn indexes_declare_every_played_witness_table() {
     let resolved = super::selected(&index.cases[0]).unwrap();
     assert_eq!(resolved.room_video().unwrap().overlay_pieces, 10);
 
-    document.format = 1;
-    assert!(Index::parse(&document.text()).is_err());
-    assert!(super::parse(&document.text()).is_err());
+    let obsolete = OneCaseIndex {
+        format: 1,
+        ..document
+    };
+    assert!(Index::parse(&obsolete.text()).is_err());
+    assert!(super::parse(&obsolete.text()).is_err());
 }
 
 #[test]
