@@ -10,8 +10,8 @@ use sound::{
     EffectWork, ExplosionSuppression, GroupState, Inadmissible, LivePart, Loudness, MusicEvent,
     MusicTurns, MusicalPitch, OfferCurrent, OfferPermission, PartState, PitchMotion, PitchOffset,
     Playback, QueueOverfull, ReleaseHistory, ReleaseMemory, Request, ResidentMusicReply,
-    SenderCheckpoint, SenderProgress, SenderWork, SongMix, SongState, SoundGroup, Sounds,
-    SoundsWaiting, State, TimbreId, TrackContent, TrackPosition, TrackState,
+    SenderCheckpoint, SenderProgress, SenderState, SenderWork, SongMix, SongState, SoundGroup,
+    Sounds, SoundsWaiting, State, TimbreId, TrackContent, TrackPosition, TrackState,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::num::NonZeroU8;
@@ -235,6 +235,7 @@ impl ContactCheckpoint {
 
 enum ActionCheckpoint {
     Quiet,
+    AwaitingSpin,
     Spinning(EffectPitch),
 }
 
@@ -242,14 +243,21 @@ impl ActionCheckpoint {
     const fn request(&self) -> Request {
         match self {
             Self::Quiet => Request::Absent,
-            Self::Spinning(_) => Request::Cue(CueId::PlainSpin),
+            Self::AwaitingSpin | Self::Spinning(_) => Request::Cue(CueId::PlainSpin),
+        }
+    }
+
+    const fn sender_progress(&self) -> SenderProgress {
+        match self {
+            Self::AwaitingSpin => SenderProgress::AwaitCue(CueId::PlainSpin),
+            Self::Quiet | Self::Spinning(_) => SenderProgress::Ready,
         }
     }
 
     fn group(&self) -> GroupState {
         let request = self.request();
         match *self {
-            Self::Quiet => quiet_group(Vec::from([ReleaseMemory::Inactive])),
+            Self::Quiet | Self::AwaitingSpin => quiet_group(Vec::from([ReleaseMemory::Inactive])),
             Self::Spinning(pitch) => GroupState {
                 history: Vec::from([ReleaseMemory::Active(positive(2))]),
                 handled: request,
@@ -284,13 +292,21 @@ fn invented_audio(action: &ActionCheckpoint, contact: ContactCheckpoint) -> Stat
         identity: "ordinary caller arrangement".into(),
         original_byte: 42,
     };
+    let sender = SenderCheckpoint::new(OfferCurrent::ENABLED);
     State {
         sender: SenderCheckpoint {
             request_lines: enum_map::EnumMap::from_fn(|group| match group {
                 SoundGroup::Action => action.request(),
                 SoundGroup::Ambient | SoundGroup::Contact => Request::Absent,
             }),
-            ..SenderCheckpoint::new(OfferCurrent::ENABLED)
+            senders: sender.senders.map(|group, lane| match group {
+                SoundGroup::Action => SenderState {
+                    progress: action.sender_progress(),
+                    ..lane
+                },
+                SoundGroup::Ambient | SoundGroup::Contact => lane,
+            }),
+            ..sender
         },
         groups: enum_map::enum_map! {
             SoundGroup::Action => action.group(),
@@ -943,29 +959,56 @@ fn an_offer_without_a_clip_restores_until_the_driver_consumes_it() {
     assert_eq!(same_bank.into_state(), before);
 }
 
+enum ActionRequestSlot {
+    Staged,
+    Handled,
+    Reply,
+}
+
+impl ActionRequestSlot {
+    fn with_request(self, state: State, request: Request) -> State {
+        State {
+            groups: state.groups.map(|group, saved| match group {
+                SoundGroup::Ambient | SoundGroup::Contact => saved,
+                SoundGroup::Action => match self {
+                    Self::Staged => GroupState {
+                        staged: request,
+                        ..saved
+                    },
+                    Self::Handled => GroupState {
+                        handled: request,
+                        ..saved
+                    },
+                    Self::Reply => GroupState {
+                        reply: request,
+                        ..saved
+                    },
+                },
+            }),
+            ..state
+        }
+    }
+}
+
 #[test]
 fn the_playback_boundary_refuses_a_contact_request_on_action() {
     let content = invented_content();
-    let group = SoundGroup::Action;
     let contact = Request::Cue(CueId::Footstep);
     let baseline = new_audio();
 
-    let mut staged = baseline.clone();
-    staged.groups[group].staged = contact;
+    let staged = ActionRequestSlot::Staged.with_request(baseline.clone(), contact);
     assert_eq!(
         AudioPlayback::restore(&content, INVENTED, staged, None).unwrap_err(),
         Inadmissible::RequestFamily
     );
 
-    let mut handled = baseline.clone();
-    handled.groups[group].handled = contact;
+    let handled = ActionRequestSlot::Handled.with_request(baseline.clone(), contact);
     assert_eq!(
         AudioPlayback::restore(&content, INVENTED, handled, None).unwrap_err(),
         Inadmissible::RequestFamily
     );
 
-    let mut reply = baseline;
-    reply.groups[group].reply = contact;
+    let reply = ActionRequestSlot::Reply.with_request(baseline, contact);
     assert_eq!(
         AudioPlayback::restore(&content, INVENTED, reply, None).unwrap_err(),
         Inadmissible::RequestFamily
@@ -978,17 +1021,22 @@ fn a_partial_voice_allocation_refuses_the_frame() {
 
     let content = invented_content();
     let group = SoundGroup::Contact;
-    let mut state = audio_with_contact(ContactCheckpoint::Prepared {
-        cue: CueId::Door,
-        staged: Request::Absent,
-    });
-    state.reservations = BTreeSet::from([
-        EffectVoiceId::V7,
-        EffectVoiceId::V6,
-        EffectVoiceId::V5,
-        EffectVoiceId::V4,
-        EffectVoiceId::V3,
-    ]);
+    let state = {
+        let prepared = audio_with_contact(ContactCheckpoint::Prepared {
+            cue: CueId::Door,
+            staged: Request::Absent,
+        });
+        State {
+            reservations: BTreeSet::from([
+                EffectVoiceId::V7,
+                EffectVoiceId::V6,
+                EffectVoiceId::V5,
+                EffectVoiceId::V4,
+                EffectVoiceId::V3,
+            ]),
+            ..prepared
+        }
+    };
     let mut audio = AudioPlayback::restore(&content, INVENTED, state.clone(), None).unwrap();
     assert_eq!(
         audio.play(&[], EVERY_FRAME),
@@ -1004,9 +1052,7 @@ fn a_partial_voice_allocation_refuses_the_frame() {
 fn held_effect_service_clears_lines_and_keeps_the_waiting_cues_and_progress() {
     let content = invented_content();
     let group = SoundGroup::Action;
-    let mut state = new_audio();
-    state.sender.request_lines[group] = Request::Cue(CueId::PlainSpin);
-    state.sender.senders[group].progress = SenderProgress::AwaitCue(CueId::PlainSpin);
+    let state = invented_audio(&ActionCheckpoint::AwaitingSpin, ContactCheckpoint::Quiet);
     let mut audio = AudioPlayback::restore(&content, INVENTED, state, None).unwrap();
     let beam = EffectWork::Offer(EffectOffer::usual(CueId::Beam));
 
