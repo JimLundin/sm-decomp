@@ -61,12 +61,12 @@ pub(crate) fn vertical_heading(by: Fixed) -> Heading {
     }
 }
 
-const fn cell(p: Px) -> u16 {
-    p.0 >> CELL_BITS
+const fn cell(Wrapping(pixel): Px) -> u16 {
+    pixel >> CELL_BITS
 }
 
-const fn is_negative_pixel(p: Px) -> bool {
-    p.0.cast_signed() < 0
+const fn is_negative_pixel(Wrapping(pixel): Px) -> bool {
+    pixel.cast_signed() < 0
 }
 
 struct Extent {
@@ -81,6 +81,31 @@ fn extent(p: Px, r: Px) -> Extent {
     }
 }
 
+struct QuarterSpan {
+    first: u16,
+    distance: u16,
+}
+
+impl QuarterSpan {
+    const fn of(
+        Extent {
+            first: Wrapping(first),
+            last: Wrapping(last),
+        }: Extent,
+    ) -> Self {
+        let first_quarter = first >> QUARTER_BITS;
+        let last_quarter = last >> QUARTER_BITS;
+        Self {
+            first: first_quarter,
+            distance: last_quarter.wrapping_sub(first_quarter) & QUARTERS,
+        }
+    }
+
+    const fn has_quarter(&self, quarter: u16) -> bool {
+        quarter.wrapping_sub(self.first) & QUARTERS <= self.distance
+    }
+}
+
 fn edge(p: Px, r: Px, h: Heading) -> Px {
     let Extent { first, last } = extent(p, r);
     if is_positive_heading(h) { last } else { first }
@@ -89,7 +114,8 @@ fn edge(p: Px, r: Px, h: Heading) -> Px {
 fn past(s: Slope, h: Heading, at: Pair<Px>) -> Option<Px> {
     let floor = s.faces == SlopeFaces::Floor;
     let row = (if floor { at.y } else { !at.y }) & IN_CELL;
-    let depth = s.depth.get(usize::from((at.x & IN_CELL).0));
+    let Wrapping(column) = at.x & IN_CELL;
+    let depth = s.depth.get(usize::from(column));
     let past = row + ONE - depth.copied().unwrap_or(FAR_PAST);
     if !is_negative_pixel(past) && floor == (h == Heading::Down) {
         Some(past)
@@ -116,6 +142,37 @@ pub struct Axis {
 }
 
 impl Bounds {
+    fn inside_samples(self) -> [Option<InsideSample>; 3] {
+        let y = self.at.y.pixel();
+        let Extent {
+            first: top,
+            last: bottom,
+        } = extent(y, self.r.y);
+        let [top_row, centre_row, bottom_row] = [top, y, bottom].map(cell);
+        [
+            Some(InsideSample {
+                height: bottom,
+                point: InsidePoint::Bottom,
+            }),
+            if centre_row == bottom_row {
+                None
+            } else {
+                Some(InsideSample {
+                    height: y,
+                    point: InsidePoint::Centre,
+                })
+            },
+            if top_row != bottom_row && bottom_row ^ centre_row ^ top_row != 0 {
+                Some(InsideSample {
+                    height: top,
+                    point: InsidePoint::Top,
+                })
+            } else {
+                None
+            },
+        ]
+    }
+
     pub fn vertical(self, by: Fixed, probe: Probe) -> Axis {
         self.axis(vertical_heading(by), by.size(), probe)
     }
@@ -140,6 +197,11 @@ impl Bounds {
             rc,
         }
     }
+}
+
+struct FlushBoundary {
+    pixel: Px,
+    fraction: u16,
 }
 
 impl Axis {
@@ -184,12 +246,18 @@ impl Axis {
 
     fn flush(&self, within: Px, stop: Stop) -> Moved {
         let lead = self.lead();
-        let (pixel, sub) = if is_positive_heading(self.heading) {
-            ((lead & !within) - self.ra, FLUSH)
+        let boundary = if is_positive_heading(self.heading) {
+            FlushBoundary {
+                pixel: (lead & !within) - self.ra,
+                fraction: FLUSH,
+            }
         } else {
-            ((lead | within) + ONE + self.ra, 0)
+            FlushBoundary {
+                pixel: (lead | within) + ONE + self.ra,
+                fraction: 0,
+            }
         };
-        self.put(self.ahead(pixel), sub, Some(stop))
+        self.put(self.ahead(boundary.pixel), boundary.fraction, Some(stop))
     }
 
     fn enemy(&self, e: Hitbox) -> Option<Moved> {
@@ -209,11 +277,16 @@ impl Axis {
         if !wrapped_radii_overlap(body, e) || is_negative_pixel(gap) {
             return None;
         }
-        let mut moved = self.put(gap, self.from.sub(), Some(Stop::Enemy));
-        if gap == NONE {
-            moved.to.y = moved.to.y.with_sub(0);
-        }
-        Some(moved)
+        let moved = self.put(gap, self.from.sub(), Some(Stop::Enemy));
+        let to = if gap == NONE {
+            Position {
+                x: moved.to.x,
+                y: moved.to.y.with_sub(0),
+            }
+        } else {
+            moved.to
+        };
+        Some(Moved { to, ..moved })
     }
 
     fn stop(&self, block: Block, k: u16) -> Option<Moved> {
@@ -232,17 +305,13 @@ impl Axis {
     }
 
     fn stepped(&self, quarters: [[Quarter; 2]; 2], k: u16) -> bool {
-        let edge = extent(self.across.pixel(), self.rc);
-        let first = edge.first.0 >> QUARTER_BITS;
-        let overlaps = |q: u16| {
-            q.wrapping_sub(first) & QUARTERS
-                <= (edge.last.0 >> QUARTER_BITS).wrapping_sub(first) & QUARTERS
-        };
-        let half = usize::from((self.lead().0 >> QUARTER_BITS) & 1);
+        let quarters_reached = QuarterSpan::of(extent(self.across.pixel(), self.rc));
+        let Wrapping(lead) = self.lead();
+        let half = usize::from((lead >> QUARTER_BITS) & 1);
         let near = k << 1;
         [near, near | 1]
             .into_iter()
-            .filter(|&q| overlaps(q))
+            .filter(|&q| quarters_reached.has_quarter(q))
             .any(|q| {
                 let at = Pair::from_along(self.heading, half, usize::from(q & 1));
                 quarters.get(at.y).and_then(|row| row.get(at.x)) == Some(&Quarter::Solid)
@@ -270,6 +339,16 @@ fn refusing<R>(span: Span, cell: GridCell) -> impl FnOnce(R) -> Refused<R> {
         question: Question::Span { span, cell },
         reason,
     }
+}
+
+struct SpanOrigin {
+    offset: Px,
+    way: SpanWay,
+}
+
+struct InsideSample {
+    height: Px,
+    point: InsidePoint,
 }
 
 struct ResolvedCell {
@@ -313,14 +392,23 @@ impl<W: World> MovementTurn<'_, W> {
 
     fn span(&self, a: &Axis) -> Span {
         let Extent { first, last } = extent(a.across.pixel(), a.rc);
-        let (way, from) = match (a.heading, self.frame.parity) {
-            (Heading::Left | Heading::Right, _) => (SpanWay::Down, first),
-            (Heading::Up | Heading::Down, Parity::Even) => (SpanWay::Right, first),
-            (Heading::Up | Heading::Down, Parity::Odd) => (SpanWay::Left, last),
+        let origin = match (a.heading, self.frame.parity) {
+            (Heading::Left | Heading::Right, _) => SpanOrigin {
+                offset: first,
+                way: SpanWay::Down,
+            },
+            (Heading::Up | Heading::Down, Parity::Even) => SpanOrigin {
+                offset: first,
+                way: SpanWay::Right,
+            },
+            (Heading::Up | Heading::Down, Parity::Odd) => SpanOrigin {
+                offset: last,
+                way: SpanWay::Left,
+            },
         };
         Span {
-            first: GridCell::holding(Pair::from_along(a.heading, a.lead(), from)),
-            way,
+            first: GridCell::holding(Pair::from_along(a.heading, a.lead(), origin.offset)),
+            way: origin.way,
             length: SpanLength::across(first, last),
         }
     }
@@ -340,29 +428,10 @@ impl<W: World> MovementTurn<'_, W> {
 
     pub fn inside(&self, b: Bounds) -> Asked<Vec<InsideTouch>, W> {
         let x = b.at.x.pixel();
-        let y = b.at.y.pixel();
-        let Extent {
-            first: top,
-            last: bottom,
-        } = extent(y, b.r.y);
-        let [top_row, centre_row, bottom_row] = [top, y, bottom].map(cell);
-        let points = [
-            Some((bottom, InsidePoint::Bottom)),
-            if centre_row == bottom_row {
-                None
-            } else {
-                Some((y, InsidePoint::Centre))
-            },
-            if top_row != bottom_row && bottom_row ^ centre_row ^ top_row != 0 {
-                Some((top, InsidePoint::Top))
-            } else {
-                None
-            },
-        ];
-        points
+        b.inside_samples()
             .into_iter()
             .flatten()
-            .map(|(height, point)| {
+            .map(|InsideSample { height, point }| {
                 let cell = GridCell::holding(Pair { x, y: height });
                 let answer = self
                     .world
@@ -390,7 +459,9 @@ impl<W: World> MovementTurn<'_, W> {
         } else {
             -(-a.dist).to_8_8()
         };
-        a.dist = Wrapping(u32::from(cut.0)) * Wrapping(u32::from(slope.factor.0));
+        let Wrapping(distance) = cut;
+        let types::SlopeFactor(factor) = slope.factor;
+        a.dist = Wrapping(u32::from(distance)) * Wrapping(u32::from(factor));
     }
 
     fn enemies(&self, a: &Axis) -> Option<Moved> {
@@ -415,9 +486,12 @@ impl<W: World> MovementTurn<'_, W> {
         let Some(target) = self.enemies(&enemy) else {
             return self.terrain_move(terrain);
         };
-        let mut moved = terrain.put(target.gone, terrain.from.sub(), target.stop);
-        moved.to.y = target.to.y;
-        Ok(moved)
+        let moved = terrain.put(target.gone, terrain.from.sub(), target.stop);
+        let to = Position {
+            x: moved.to.x,
+            y: target.to.y,
+        };
+        Ok(Moved { to, ..moved })
     }
 
     fn terrain_move(&mut self, mut a: Axis) -> Asked<Moved, W> {
@@ -430,9 +504,11 @@ impl<W: World> MovementTurn<'_, W> {
         if let Some(stop) = stopped {
             return Ok(stop);
         }
-        let mut moved = a.put(a.ahead(a.to().pixel()), a.to().sub(), None);
-        moved.accepted = a.signed_travel(a.dist);
-        Ok(moved)
+        let moved = a.put(a.ahead(a.to().pixel()), a.to().sub(), None);
+        Ok(Moved {
+            accepted: a.signed_travel(a.dist),
+            ..moved
+        })
     }
 
     fn blocks(&mut self, a: &mut Axis) -> Asked<Option<Moved>, W> {
