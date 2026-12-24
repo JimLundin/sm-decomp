@@ -150,10 +150,15 @@ impl State {
     fn turn_away(&mut self, scene: &Scene) {
         let turn = &scene.turn;
         let scroll = self.pose.scroll;
+        let pose = PlanePose::at(turn.angle, self.pose.zoom, turn.plane);
         self.stage = FlightStage::FlyingAway;
-        self.pose = PlanePose::at(turn.angle, self.pose.zoom, turn.plane);
-        self.pose.scroll.x = self.pose.scroll.x.with_sub(scroll.x.sub());
-        self.pose.scroll.y = self.pose.scroll.y.with_sub(scroll.y.sub());
+        self.pose = PlanePose {
+            scroll: Pair {
+                x: pose.scroll.x.with_sub(scroll.x.sub()),
+                y: pose.scroll.y.with_sub(scroll.y.sub()),
+            },
+            ..pose
+        };
         self.flash = FLASH_WHITE;
         self.sprites = FlightSprites {
             rushing_stars: None,
@@ -188,15 +193,13 @@ impl State {
         rules: Rules,
     ) -> Option<TypedLetter> {
         let ran = clip::run(cursor, label);
-        match ran.after {
-            Some(after) => {
-                self.stage = FlightStage::Label(after);
-            }
+        self.stage = match ran.after {
+            Some(after) => FlightStage::Label(after),
             None => {
-                self.stage = FlightStage::FadingOut;
                 self.fade_count = rules.rhythm;
+                FlightStage::FadingOut
             }
-        }
+        };
         ran.handed.iter().find_map(|event| match event {
             program::Event::Show {
                 shows: Keystroke::Letter(letter),
