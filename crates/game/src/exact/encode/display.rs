@@ -243,8 +243,9 @@ pub(crate) fn write_flight(registers: &mut Registers, report: &FlightReport) {
 }
 
 pub(crate) fn open_zebes(video: &mut crate::state::video::Video, view: ZebesView) {
-    select_zebes(&mut video.committed, view);
-    select_zebes(&mut video.batch.registers, view);
+    let display = ZebesDisplay::for_view(view);
+    display.write(&mut video.committed);
+    display.write(&mut video.batch.registers);
 }
 
 pub(crate) fn setup_flight(video: &mut crate::state::video::Video) {
@@ -272,43 +273,67 @@ impl BackgroundRegisters {
     }
 }
 
-pub(crate) fn select_zebes(registers: &mut Registers, view: ZebesView) {
-    let background = match view {
-        ZebesView::MosaicPage => {
-            let VramWord(map_address) = place(VideoLayout::Zebes(ZebesTarget::FlatMap));
-            let [map, _] = map_address.to_be_bytes();
-            let VramWord(tile_address) = place(VideoLayout::Zebes(ZebesTarget::Tiles));
-            let [tiles, _] = (tile_address >> 12).to_le_bytes();
-            BackgroundRegisters {
-                mode: BgMode(1),
-                tilemap: TilemapBase(map),
-                tiles: TileBases(tiles),
-                overflow: Mode7Select(0),
-            }
-        }
-        ZebesView::ShipAndSprites | ZebesView::SpritesOnly => BackgroundRegisters {
+struct ZebesDisplay {
+    background: BackgroundRegisters,
+    main_screen: Layers,
+}
+
+impl ZebesDisplay {
+    fn for_view(view: ZebesView) -> Self {
+        const AFFINE: BackgroundRegisters = BackgroundRegisters {
             mode: BgMode::AFFINE,
             tilemap: TilemapBase(0),
             tiles: TileBases(0),
             overflow: Mode7Select(0x80),
-        },
-    };
-    *registers = Registers {
-        tilemaps: [
-            background.tilemap,
-            TilemapBase(0),
-            TilemapBase(0),
-            TilemapBase(0),
-        ],
-        tile_bases: [background.tiles, TileBases(0)],
-        main_screen: if view == ZebesView::SpritesOnly {
-            Layers::from_iter([Layer::Objects])
-        } else {
-            Layers::from_iter([Layer::Bg1, Layer::Objects])
-        },
-        sub_screen: Layers::default(),
-        ..background.apply(*registers)
-    };
+        };
+        let scenery = || Layers::from_iter([Layer::Bg1, Layer::Objects]);
+        match view {
+            ZebesView::MosaicPage => {
+                let VramWord(map_address) = place(VideoLayout::Zebes(ZebesTarget::FlatMap));
+                let [map, _] = map_address.to_be_bytes();
+                let VramWord(tile_address) = place(VideoLayout::Zebes(ZebesTarget::Tiles));
+                let [tiles, _] = (tile_address >> 12).to_le_bytes();
+                let background = BackgroundRegisters {
+                    mode: BgMode(1),
+                    tilemap: TilemapBase(map),
+                    tiles: TileBases(tiles),
+                    overflow: Mode7Select(0),
+                };
+                Self {
+                    background,
+                    main_screen: scenery(),
+                }
+            }
+            ZebesView::ShipAndSprites => Self {
+                background: AFFINE,
+                main_screen: scenery(),
+            },
+            ZebesView::SpritesOnly => Self {
+                background: AFFINE,
+                main_screen: Layers::from_iter([Layer::Objects]),
+            },
+        }
+    }
+
+    fn write(&self, registers: &mut Registers) {
+        let background = &self.background;
+        *registers = Registers {
+            tilemaps: [
+                background.tilemap,
+                TilemapBase(0),
+                TilemapBase(0),
+                TilemapBase(0),
+            ],
+            tile_bases: [background.tiles, TileBases(0)],
+            main_screen: self.main_screen,
+            sub_screen: Layers::default(),
+            ..background.apply(*registers)
+        };
+    }
+}
+
+pub(crate) fn select_zebes(registers: &mut Registers, view: ZebesView) {
+    ZebesDisplay::for_view(view).write(registers);
 }
 
 pub(crate) fn blackout_sprites_only(video: &mut Video) {
