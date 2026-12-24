@@ -8,19 +8,26 @@ const LSNES: &str = "11111111111111111111111111111111111111111111111111111111111
 const SERVER: &str = "2222222222222222222222222222222222222222222222222222222222222222";
 
 fn frame(index: u64) -> Result<FrameRecord, TryFromIntError> {
+    const WRAM_BYTES: usize = 0x400;
+    const COUNT_BYTE: usize = 0x123;
+    const GROUP_BYTE: usize = 0x200;
+    const VRAM_WORDS: u16 = 0x100;
+    const COUNT_WORD: u16 = 0x40;
     let count = u8::try_from(index % 251)?;
     let group = u8::try_from(index / 100)?;
-    let mut wram = Vec::from([0x55; 0x400]);
-    if let Some(byte) = wram.get_mut(0x123) {
-        *byte = count;
-    }
-    if let Some(byte) = wram.get_mut(0x200) {
-        *byte = group;
-    }
-    let mut vram: Box<[u16]> = (0..0x100).collect();
-    if let Some(word) = vram.get_mut(0x40) {
-        *word = u16::from(count);
-    }
+    let wram = (0..WRAM_BYTES)
+        .map(|offset| match offset {
+            COUNT_BYTE => count,
+            GROUP_BYTE => group,
+            _ => 0x55,
+        })
+        .collect();
+    let vram = (0..VRAM_WORDS)
+        .map(|offset| match offset {
+            COUNT_WORD => u16::from(count),
+            _ => offset,
+        })
+        .collect();
     Ok(FrameRecord::fixture(index, wram, vram, 0x20))
 }
 
@@ -368,9 +375,12 @@ fn stale_pin(error: &CacheError, expected: Pin) -> Result<(), String> {
 #[test]
 fn the_first_stale_pin_precedes_later_mismatches() -> Result<(), String> {
     let Index { header, entries } = parse_index(Path::new("lean.txt"), &index("2")).unwrap();
-    let mut expected = row(3).unwrap();
-    expected.seed_words = Some(expected.pads);
-    expected.pads = Sha256::try_from(SERVER).unwrap();
+    let generated = row(3).unwrap();
+    let mut expected = Row {
+        seed_words: Some(generated.pads),
+        pads: Sha256::try_from(SERVER).unwrap(),
+        ..generated
+    };
     let check = |row: &Row| header.validate(row, entries.len());
     let error = check(&expected).unwrap_err();
     let CacheError::WrongRow(_) = error else {
@@ -378,15 +388,27 @@ fn the_first_stale_pin_precedes_later_mismatches() -> Result<(), String> {
     };
     expected.id.clone_from(&header.row);
     stale_pin(&check(&expected).unwrap_err(), Pin::SeedRecord)?;
-    expected.seed_record = header.seed_record;
-    stale_pin(&check(&expected).unwrap_err(), Pin::SeedWords)?;
-    expected.seed_words = header.seed_words;
-    stale_pin(&check(&expected).unwrap_err(), Pin::Pads)?;
-    expected.pads = header.pads;
-    stale_pin(&check(&expected).unwrap_err(), Pin::Frames)?;
-    expected.frames = header.frames;
-    stale_pin(&header.validate(&expected, 1).unwrap_err(), Pin::Frames)?;
-    check(&expected).map_err(|validation| validation.to_string())
+    let record_matches = Row {
+        seed_record: header.seed_record,
+        ..expected
+    };
+    stale_pin(&check(&record_matches).unwrap_err(), Pin::SeedWords)?;
+    let words_match = Row {
+        seed_words: header.seed_words,
+        ..record_matches
+    };
+    stale_pin(&check(&words_match).unwrap_err(), Pin::Pads)?;
+    let pads_match = Row {
+        pads: header.pads,
+        ..words_match
+    };
+    stale_pin(&check(&pads_match).unwrap_err(), Pin::Frames)?;
+    let pins_match = Row {
+        frames: header.frames,
+        ..pads_match
+    };
+    stale_pin(&header.validate(&pins_match, 1).unwrap_err(), Pin::Frames)?;
+    check(&pins_match).map_err(|validation| validation.to_string())
 }
 
 #[test]
