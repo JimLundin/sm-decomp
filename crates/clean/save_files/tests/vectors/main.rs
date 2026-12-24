@@ -51,7 +51,7 @@ struct RunFields {
 }
 
 impl RunFields {
-    const fn gives_unencoded_words(&self) -> bool {
+    const fn has_unencoded_words(&self) -> bool {
         !matches!(
             (
                 &self.directions,
@@ -566,7 +566,7 @@ fn payload_of(mut words: Vec<u16>) -> EncodedRun {
 
 fn run_words(run: &RunFields) -> EncodedRun {
     assert!(
-        !run.gives_unencoded_words(),
+        !run.has_unencoded_words(),
         "only a working profile gives unencoded words"
     );
     let mut words = Vec::from_iter(std::iter::repeat_n(0, PAYLOAD_WORDS));
