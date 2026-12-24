@@ -99,6 +99,30 @@ fn video_with_uploads(uploads: SamusTileUploads) -> Video {
     )
 }
 
+struct ExpectedStrip {
+    destination: VramWord,
+    words: [u16; 8],
+}
+
+const EXPECTED_STRIPS: [ExpectedStrip; 4] = [
+    ExpectedStrip {
+        destination: VramWord(0x6000),
+        words: [0xff; 8],
+    },
+    ExpectedStrip {
+        destination: VramWord(0x6100),
+        words: [0xff00; 8],
+    },
+    ExpectedStrip {
+        destination: VramWord(0x6080),
+        words: [0xff; 8],
+    },
+    ExpectedStrip {
+        destination: VramWord(0x6180),
+        words: [0xff00; 8],
+    },
+];
+
 #[test]
 fn samus_halves_publish_both_parts() {
     let mut video = video_with_uploads(SamusTileUploads {
@@ -106,10 +130,18 @@ fn samus_halves_publish_both_parts() {
         bottom: Some(TilesId(0)),
     });
     video.transfer_samus_tiles(&samus_tiles(Some(2))).unwrap();
-    assert_eq!(video.memory.vram.as_slice()[0x6000..0x6008], [0xff; 8]);
-    assert_eq!(video.memory.vram.as_slice()[0x6100..0x6108], [0xff00; 8]);
-    assert_eq!(video.memory.vram.as_slice()[0x6080..0x6088], [0xff; 8]);
-    assert_eq!(video.memory.vram.as_slice()[0x6180..0x6188], [0xff00; 8]);
+    for expected in &EXPECTED_STRIPS {
+        let span = expected
+            .destination
+            .checked_span(expected.words.len())
+            .unwrap();
+        let actual = video.memory.vram.as_slice().get(span).unwrap();
+        assert_eq!(
+            actual, &expected.words,
+            "strip at {:?}",
+            expected.destination
+        );
+    }
     assert!(video.batch.samus_tiles.top.is_some());
 }
 
