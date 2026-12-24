@@ -48,21 +48,18 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
     assert_eq!(outputs.offers().collect::<Vec<_>>(), [FOOTSTEP, BOOSTING]);
     assert!(outputs.contact.is_some());
     assert_boost(after, Frames(5), 4);
-    check_refusal(
-        &clip,
-        &library,
-        (&bank, sender.state()),
-        (None, EffectRefusal::UnknownCue),
-    );
-    check_refusal(
-        &clip,
-        &library,
-        (&bank, sender.state()),
-        (
-            Some(EffectOccasion::Touchdown),
-            EffectRefusal::UnknownOccasion,
-        ),
-    );
+    for case in [
+        RefusalCase {
+            alternate_occasion: None,
+            refusal: EffectRefusal::UnknownCue,
+        },
+        RefusalCase {
+            alternate_occasion: Some(EffectOccasion::Touchdown),
+            refusal: EffectRefusal::UnknownOccasion,
+        },
+    ] {
+        check_refusal(&clip, &library, (&bank, sender.state()), case);
+    }
 
     let reports = [
         joined(FOOTSTEP, SoundGroup::Ambient, 1),
@@ -139,6 +136,36 @@ fn running_clip(steps: NonEmpty<program::Step<AppearanceProgram>>, contacts: Vec
     }
 }
 
+struct StageTiming {
+    first_hold: u8,
+    laps: u8,
+}
+
+const fn stage_timing(stage: BoostStage) -> StageTiming {
+    match stage {
+        BoostStage::Stage0 => StageTiming {
+            first_hold: 9,
+            laps: 2,
+        },
+        BoostStage::Stage1 => StageTiming {
+            first_hold: 7,
+            laps: 3,
+        },
+        BoostStage::Stage2 => StageTiming {
+            first_hold: 5,
+            laps: 4,
+        },
+        BoostStage::Stage3 => StageTiming {
+            first_hold: 3,
+            laps: 3,
+        },
+        BoostStage::Boosting => StageTiming {
+            first_hold: 1,
+            laps: 4,
+        },
+    }
+}
+
 fn boost(
     running: &ClipTable,
     library: &Library,
@@ -146,9 +173,8 @@ fn boost(
 ) -> Result<(Appearance, FrameOutputs), AppearanceRefusal> {
     let fixture = clip(running, []);
     let mut paces = library.paces.clone();
-    let first_holds = EnumMap::<BoostStage, u8>::from_array([9, 7, 5, 3, 1]);
     for (stage, pace) in &mut paces.boosted {
-        let first_hold = first_holds[stage];
+        let first_hold = stage_timing(stage).first_hold;
         *pace.0.first_mut().unwrap() = hold(first_hold);
     }
     let updated_library = Library {
@@ -175,7 +201,7 @@ fn boost(
         ..untouched()
     };
     let rules = AppearanceRules {
-        laps_per_stage: EnumMap::from_array([2, 3, 4, 3, 4].map(stage_laps)),
+        laps_per_stage: EnumMap::from_fn(|stage| stage_laps(stage_timing(stage).laps)),
         ..AppearanceRules::VANILLA
     };
     update(before, (&frame, sound), &content, &rules)
@@ -203,11 +229,19 @@ fn joined(offer: EffectOffer, queue: SoundGroup, waiting: u8) -> EffectOfferResu
     }
 }
 
+struct RefusalCase {
+    alternate_occasion: Option<EffectOccasion>,
+    refusal: EffectRefusal,
+}
+
 fn check_refusal(
     running: &ClipTable,
     library: &Library,
     (bank, sender): (&EffectBank, &SenderCheckpoint),
-    (other_occasion, refusal): (Option<EffectOccasion>, EffectRefusal),
+    RefusalCase {
+        alternate_occasion: other_occasion,
+        refusal,
+    }: RefusalCase,
 ) {
     let original_rows = Vec::<EffectBankRow>::from(bank.clone());
     let rows = original_rows
