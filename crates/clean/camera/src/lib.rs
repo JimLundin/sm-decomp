@@ -68,37 +68,42 @@ impl Camera {
     }
 
     #[must_use]
-    pub const fn with_reading(mut self, reading: Reading) -> Self {
-        self.last_read = reading;
-        self
+    pub const fn with_reading(self, reading: Reading) -> Self {
+        Self {
+            last_read: reading,
+            ..self
+        }
     }
 
     #[must_use]
-    pub const fn with_view(mut self, view: ViewPosition) -> Self {
-        self.position = view.0;
-        self
+    pub const fn with_view(self, ViewPosition(position): ViewPosition) -> Self {
+        Self { position, ..self }
     }
 
     #[must_use]
-    pub const fn with_remembered(mut self, remembered: RememberedPosition) -> Self {
-        self.seen = remembered.0;
-        self
+    pub const fn with_remembered(self, RememberedPosition(seen): RememberedPosition) -> Self {
+        Self { seen, ..self }
     }
 
     #[must_use]
-    pub fn passed(self, view: ViewPosition, seen: Pair<Px>) -> Self {
-        let kept = self.seen;
-        self.with_view(view)
-            .with_remembered(RememberedPosition(Pair {
-                x: fixed(seen.x, kept.x.sub()),
-                y: fixed(seen.y, kept.y.sub()),
-            }))
+    pub fn passed(self, ViewPosition(position): ViewPosition, seen: Pair<Px>) -> Self {
+        let previous = self.seen;
+        Self {
+            position,
+            seen: Pair {
+                x: fixed(seen.x, previous.x.sub()),
+                y: fixed(seen.y, previous.y.sub()),
+            },
+            ..self
+        }
     }
 
     #[must_use]
-    pub fn change_lead(mut self, changes: LeadChanges) -> Self {
-        self.lead = changes.applied(self.lead);
-        self
+    pub fn change_lead(self, changes: LeadChanges) -> Self {
+        Self {
+            lead: changes.applied(self.lead),
+            ..self
+        }
     }
 
     #[must_use]
