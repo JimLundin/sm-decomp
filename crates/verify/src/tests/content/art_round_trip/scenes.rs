@@ -2,7 +2,7 @@ use super::{Check, span, words};
 use crate::replay::CartridgePages;
 use data::assets::Content;
 use data::assets::explosion::Station;
-use data::assets::ridley_warning::Art;
+use data::assets::ridley_warning::{Art, SheetPatch};
 use data::assets::zebes::Zebes;
 use game::exact::{
     art,
@@ -257,37 +257,48 @@ fn warning_transfer(rom: Lorom<'_>, pointer: u16) -> Transfer<'_> {
     }
 }
 
+enum WarningSheets {
+    Sprites,
+    Foreground,
+}
+
+impl WarningSheets {
+    const fn origin(&self) -> u16 {
+        match self {
+            Self::Sprites => 0xc4cb,
+            Self::Foreground => 0xc4fe,
+        }
+    }
+}
+
 fn warning(check: &mut Check, rom: Lorom<'_>, warning: &Art) {
     let mut video = Video::default();
     let vram = video.memory.vram.as_mut_slice();
-    for (origin, name, patches) in [
-        (
-            0xc4cb_u16,
-            "warning sprites",
-            warning.sprites.iter().collect::<Vec<_>>(),
-        ),
-        (
-            0xc4fe_u16,
-            "warning foreground",
-            warning.foreground.iter().map(|item| &item.patch).collect(),
-        ),
-    ] {
-        for (index, patch) in patches.into_iter().enumerate() {
-            let id = u16::try_from(index).unwrap();
-            let address = origin.wrapping_add(u16::wrapping_mul(id, 7));
-            let transfer = warning_transfer(rom, address);
-            let written = tiles::warning_sheet(vram, patch).unwrap();
-            assert_eq!(
-                written.start, transfer.start,
-                "{} {name} {id} destination",
-                check.path
-            );
-            check.planar_4.bytes(
-                &format!("{name} {id}"),
-                words(vram[written].iter().copied()),
-                transfer.bytes,
-            );
-        }
+    let mut check_sheet = |series: WarningSheets, index: usize, patch: &SheetPatch| {
+        let name = match series {
+            WarningSheets::Sprites => "warning sprites",
+            WarningSheets::Foreground => "warning foreground",
+        };
+        let id = u16::try_from(index).unwrap();
+        let address = series.origin().wrapping_add(u16::wrapping_mul(id, 7));
+        let transfer = warning_transfer(rom, address);
+        let written = tiles::warning_sheet(vram, patch).unwrap();
+        assert_eq!(
+            written.start, transfer.start,
+            "{} {name} {id} destination",
+            check.path
+        );
+        check.planar_4.bytes(
+            &format!("{name} {id}"),
+            words(vram[written].iter().copied()),
+            transfer.bytes,
+        );
+    };
+    for (index, patch) in warning.sprites.iter().enumerate() {
+        check_sheet(WarningSheets::Sprites, index, patch);
+    }
+    for (index, item) in warning.foreground.iter().enumerate() {
+        check_sheet(WarningSheets::Foreground, index, &item.patch);
     }
     let transfer = warning_transfer(rom, 0xc15d);
     let written = tiles::warning_line(vram, &warning.heading).unwrap();
