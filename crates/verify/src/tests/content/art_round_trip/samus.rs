@@ -1,7 +1,10 @@
 use super::{Check, span, words};
 use std::collections::BTreeSet;
 
-use data::assets::{Content, samus::TilesId};
+use data::assets::{
+    Content,
+    samus::{TilesId, palettes::SamusPalettes},
+};
 use data::dma::{GraphicsRef, StandingStripSources};
 use game::exact::art::planar_4bpp;
 use game::state::video::Video;
@@ -211,30 +214,62 @@ fn standing(
     }
 }
 
+enum PlayerPalette {
+    PowerSuit,
+    VariaSuit,
+    GravitySuit,
+    Hurt,
+    CinematicGrey,
+}
+
+struct PaletteReading {
+    offset: u16,
+    row: render::RowColours,
+}
+
+impl PlayerPalette {
+    fn reading(&self, art: &SamusPalettes) -> PaletteReading {
+        use types::suit::Suit;
+        match self {
+            Self::PowerSuit => PaletteReading {
+                offset: 0x9400,
+                row: art.suits[Suit::Power],
+            },
+            Self::VariaSuit => PaletteReading {
+                offset: 0x9520,
+                row: art.suits[Suit::Varia],
+            },
+            Self::GravitySuit => PaletteReading {
+                offset: 0x9800,
+                row: art.suits[Suit::Gravity],
+            },
+            Self::Hurt => PaletteReading {
+                offset: 0xa380,
+                row: art.hurt,
+            },
+            Self::CinematicGrey => PaletteReading {
+                offset: 0xa3a0,
+                row: art.cinematic_grey,
+            },
+        }
+    }
+}
+
 fn palettes(check: &mut Check, rom: Lorom<'_>, content: &Content) {
+    use PlayerPalette::{CinematicGrey, GravitySuit, Hurt, PowerSuit, VariaSuit};
     let art = &content.rooms.samus;
-    for (name, source, row) in [
-        (
-            "Samus power suit",
-            0x9400,
-            art.suits[types::suit::Suit::Power],
-        ),
-        (
-            "Samus Varia suit",
-            0x9520,
-            art.suits[types::suit::Suit::Varia],
-        ),
-        (
-            "Samus Gravity suit",
-            0x9800,
-            art.suits[types::suit::Suit::Gravity],
-        ),
-        ("Samus hurt", 0xa380, art.hurt),
-        ("Samus cinematic grey", 0xa3a0, art.cinematic_grey),
-    ] {
+    for palette in [PowerSuit, VariaSuit, GravitySuit, Hurt, CinematicGrey] {
+        let name = match palette {
+            PowerSuit => "Samus power suit",
+            VariaSuit => "Samus Varia suit",
+            GravitySuit => "Samus Gravity suit",
+            Hurt => "Samus hurt",
+            CinematicGrey => "Samus cinematic grey",
+        };
+        let PaletteReading { offset, row } = palette.reading(art);
         check
             .palette
-            .bytes(name, row_bytes(row), span(rom, 0x9b, source, 32));
+            .bytes(name, row_bytes(row), span(rom, 0x9b, offset, 32));
     }
 
     assert_eq!(
