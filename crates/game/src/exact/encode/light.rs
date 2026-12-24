@@ -30,7 +30,8 @@ pub(crate) const fn held_or_published(
 
 #[must_use]
 pub fn read(registers: &Registers) -> Option<ScreenLight> {
-    let level = Level::new(registers.brightness.0)?;
+    let Brightness(raw) = registers.brightness;
+    let level = Level::new(raw)?;
     Some(if registers.is_forced_blank() {
         ScreenLight::Blank(level)
     } else {
