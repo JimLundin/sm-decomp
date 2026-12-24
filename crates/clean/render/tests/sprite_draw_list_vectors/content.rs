@@ -595,6 +595,13 @@ fn a_sunk_or_parked_write_has_no_point_at_an_identical_encoded_position() {
     );
 }
 
+struct MaximumFigureCase {
+    placing: Placing,
+    clip: SpriteClip,
+    outcome: SpriteRequestOutcome,
+    writes: usize,
+}
+
 #[test]
 fn a_maximum_figure_keeps_exact_piece_counts() {
     let piece = plain_piece();
@@ -613,33 +620,43 @@ fn a_maximum_figure_keeps_exact_piece_counts() {
     let request =
         SpriteDrawRequest::unclipped(layer, &figure, Pair { x: 0, y: 0 }, Placing::Wrapping);
     let cases = [
-        (request, counts(0, 65_535, 0, 0), 65_535),
-        (
-            SpriteDrawRequest {
-                placing: Placing::Capped,
-                ..request
-            },
-            counts(0, 16, 65_519, 0),
-            16,
-        ),
-        (
-            SpriteDrawRequest {
-                placing: Placing::Lone,
-                ..request
-            },
-            counts(0, 17, 0, 65_518),
-            17,
-        ),
-        (
-            SpriteDrawRequest {
-                clip: SpriteClip::LeavesOut(SpriteSpan::new(1, 1).unwrap()),
-                ..request
-            },
-            counts(65_535, 0, 0, 0),
-            0,
-        ),
+        MaximumFigureCase {
+            placing: Placing::Wrapping,
+            clip: request.clip,
+            outcome: counts(0, 65_535, 0, 0),
+            writes: 65_535,
+        },
+        MaximumFigureCase {
+            placing: Placing::Capped,
+            clip: request.clip,
+            outcome: counts(0, 16, 65_519, 0),
+            writes: 16,
+        },
+        MaximumFigureCase {
+            placing: Placing::Lone,
+            clip: request.clip,
+            outcome: counts(0, 17, 0, 65_518),
+            writes: 17,
+        },
+        MaximumFigureCase {
+            placing: request.placing,
+            clip: SpriteClip::LeavesOut(SpriteSpan::new(1, 1).unwrap()),
+            outcome: counts(65_535, 0, 0, 0),
+            writes: 0,
+        },
     ];
-    for (requested, outcome, writes) in cases {
+    for MaximumFigureCase {
+        placing,
+        clip,
+        outcome,
+        writes,
+    } in cases
+    {
+        let requested = SpriteDrawRequest {
+            placing,
+            clip,
+            ..request
+        };
         let plan = frame(rules, &order, &[requested]);
         assert_eq!(plan.outcomes, [outcome], "{:?}", requested.placing);
         assert_eq!(plan.writes.len(), writes, "{:?}", requested.placing);
