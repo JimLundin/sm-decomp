@@ -19,7 +19,7 @@ fn a_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
     };
     let mut run = format.decode(&EncodedRun::zeroed());
     let write = |files: &mut SaveFilesState, snapshot: &RunSnapshot| {
-        advance(
+        let _ = advance(
             files,
             &format,
             Input::Write {
@@ -31,8 +31,8 @@ fn a_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
                 live_map: &snapshot.maps[Area::Ceres],
                 stage: WriteStage::PayloadWritten,
             },
-        )
-        .map(drop)
+        )?;
+        Ok(())
     };
     run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::Start);
     let before = state.clone();

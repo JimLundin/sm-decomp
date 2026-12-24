@@ -266,7 +266,8 @@ fn binding_words(profile: &PlayerProfile) -> Result<BindingWords, Unencodable> {
 }
 
 pub fn writable(profile: &PlayerProfile) -> Result<(), Unencodable> {
-    binding_words(profile).map(drop)
+    let _ = binding_words(profile)?;
+    Ok(())
 }
 
 fn read<T: Copy + Default>(raw: &[T], index: usize) -> T {
