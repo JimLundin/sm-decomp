@@ -60,8 +60,10 @@ impl AppearanceMoves {
                     .half_height(&figure)
                     .ok_or(MissingHalfHeight(figure))?,
             },
-            None if touchdown == TouchdownGraphics::Published => DustArrival::DryTouchdown,
-            None => DustArrival::None,
+            None => match touchdown {
+                TouchdownGraphics::Held => DustArrival::None,
+                TouchdownGraphics::Published => DustArrival::DryTouchdown,
+            },
         };
         Ok(DustDrawing::Fresh {
             arrival,
