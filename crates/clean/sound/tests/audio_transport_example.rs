@@ -76,14 +76,32 @@ fn invented_effects(spin_pitch: EffectPitch) -> BTreeMap<CueId, EffectClip> {
         (CueId::Door, door),
     ])
 }
+enum RootNote {
+    Tone(MusicalPitch),
+    Sustain,
+}
+
+impl RootNote {
+    const STANDARD: Self = Self::Tone(mp(24));
+
+    const fn event(self) -> MusicEvent {
+        match self {
+            Self::Tone(pitch) => MusicEvent::Tone(pitch),
+            Self::Sustain => MusicEvent::Sustain,
+        }
+    }
+}
+
 enum RootPhrase {
-    Standard,
+    Playing(RootNote),
     WithoutNote,
     WithoutEnd,
     MissingRepeatTarget,
 }
 
 impl RootPhrase {
+    const STANDARD: Self = Self::Playing(RootNote::STANDARD);
+
     fn events(self) -> Vec<MusicEvent> {
         let timing = MusicEvent::Timing {
             duration: MusicTurns(positive(4)),
@@ -92,18 +110,17 @@ impl RootPhrase {
                 strength: 64,
             }),
         };
-        let tone = MusicEvent::Tone(mp(24));
         let repeat = MusicEvent::Repeat {
             phrase: 1,
             count: positive(2),
         };
         match self {
-            Self::Standard => Vec::from([timing, tone, repeat, MusicEvent::Complete]),
+            Self::Playing(note) => Vec::from([timing, note.event(), repeat, MusicEvent::Complete]),
             Self::WithoutNote => Vec::from([timing, repeat, MusicEvent::Complete]),
-            Self::WithoutEnd => Vec::from([timing, tone, repeat]),
+            Self::WithoutEnd => Vec::from([timing, RootNote::STANDARD.event(), repeat]),
             Self::MissingRepeatTarget => Vec::from([
                 timing,
-                tone,
+                RootNote::STANDARD.event(),
                 MusicEvent::Repeat {
                     phrase: 2,
                     count: positive(2),
@@ -148,19 +165,31 @@ impl PrimaryGraph {
         let phrases = match self {
             Self::Empty => Vec::new(),
             Self::Root(root) => Vec::from([root.events(), RepeatedPhrase::Standard.events()]),
-            Self::Repeat(repeated) => Vec::from([RootPhrase::Standard.events(), repeated.events()]),
+            Self::Repeat(repeated) => Vec::from([RootPhrase::STANDARD.events(), repeated.events()]),
         };
         TrackContent { phrases }
     }
 }
 
 fn invented_content() -> Content {
-    invented_content_with(PrimaryGraph::Root(RootPhrase::Standard), ep(24))
+    invented_content_with(PrimaryGraph::Root(RootPhrase::STANDARD), ep(24))
 }
 
 fn invented_content_with(primary: PrimaryGraph, spin_pitch: EffectPitch) -> Content {
+    content_with_tracks(
+        primary,
+        PrimaryGraph::Root(RootPhrase::STANDARD),
+        spin_pitch,
+    )
+}
+
+fn content_with_tracks(
+    primary: PrimaryGraph,
+    secondary: PrimaryGraph,
+    spin_pitch: EffectPitch,
+) -> Content {
     let effects = invented_effects(spin_pitch);
-    let track = PrimaryGraph::Root(RootPhrase::Standard).track();
+    let track = secondary.track();
     let mut rows = opening_rows();
     let spin = rows
         .iter_mut()
@@ -175,22 +204,27 @@ fn invented_content_with(primary: PrimaryGraph, spin_pitch: EffectPitch) -> Cont
         tracks: Vec::from([first, track]),
     }
 }
-fn invented_song() -> SongState {
-    let track = TrackState {
+const fn invented_track(pitch: MusicalPitch) -> TrackState {
+    TrackState {
         position: TrackPosition::Root { cursor: 0 },
         note: MusicTurns(positive(1)),
         release: 0,
         duration: MusicTurns(positive(4)),
         articulation: 128,
-        pitch: mp(24),
+        pitch,
         loudness: Loudness(2560),
         ramp: None,
         timbre: TimbreId(0),
         offset: PitchOffset::Zero,
         strength: 64,
-    };
+    }
+}
+
+fn invented_song(first_pitch: MusicalPitch) -> SongState {
+    let first = invented_track(first_pitch);
+    let second = invented_track(mp(24));
     SongState {
-        tracks: Vec::from([track.clone(), track]),
+        tracks: Vec::from([first, second]),
         mix: SongMix {
             master: Loudness(25600),
             percussion: 0,
@@ -288,6 +322,14 @@ fn audio_with_contact(contact: ContactCheckpoint) -> State {
 }
 
 fn invented_audio(action: &ActionCheckpoint, contact: ContactCheckpoint) -> State {
+    audio_with_pitch(action, contact, mp(24))
+}
+
+fn audio_with_pitch(
+    action: &ActionCheckpoint,
+    contact: ContactCheckpoint,
+    first_pitch: MusicalPitch,
+) -> State {
     let resident = ResidentMusicReply {
         identity: "ordinary caller arrangement".into(),
         original_byte: 42,
@@ -313,7 +355,7 @@ fn invented_audio(action: &ActionCheckpoint, contact: ContactCheckpoint) -> Stat
             SoundGroup::Ambient => quiet_group(vec![ReleaseMemory::Inactive]),
             SoundGroup::Contact => contact.group(),
         },
-        song: invented_song(),
+        song: invented_song(first_pitch),
         music_reply: resident.clone(),
         resident_music_reply: resident,
         reservations: BTreeSet::new(),
@@ -411,15 +453,6 @@ fn restore_pitch<
     restored
 }
 
-fn root_note(track: &mut TrackContent) -> &mut MusicEvent {
-    track
-        .phrases
-        .first_mut()
-        .expect("root phrase")
-        .get_mut(1)
-        .expect("note after timing")
-}
-
 #[test]
 fn restore_musical_pitch_at_saved_boundaries() {
     assert_eq!(MusicalPitch::new(18), None);
@@ -429,21 +462,15 @@ fn restore_musical_pitch_at_saved_boundaries() {
         music: TurnCount::ONE,
     };
     for pitch in [19, 51] {
-        let mut content = invented_content();
-        let [sustaining, sounding] = content
-            .tracks
-            .first_chunk_mut()
-            .expect("sustaining and sounding tracks");
-        *root_note(sustaining) = MusicEvent::Sustain;
-        *root_note(sounding) = MusicEvent::Tone(mp(pitch));
+        let sustaining = PrimaryGraph::Root(RootPhrase::Playing(RootNote::Sustain));
+        let sounding = PrimaryGraph::Root(RootPhrase::Playing(RootNote::Tone(mp(pitch))));
+        let content = content_with_tracks(sustaining, sounding, ep(24));
         let restored_content = restore_pitch(&content);
-        let mut audio = new_audio();
-        audio
-            .song
-            .tracks
-            .first_mut()
-            .expect("sustaining track")
-            .pitch = mp(pitch);
+        let mut audio = audio_with_pitch(
+            &ActionCheckpoint::Quiet,
+            ContactCheckpoint::Quiet,
+            mp(pitch),
+        );
         play(&mut audio, &restored_content, &[], one_music_turn);
         let [sustained, sounded] = audio.song.tracks.first_chunk().expect("two playing tracks");
         assert_eq!(sustained.pitch, mp(pitch));
@@ -464,7 +491,7 @@ fn restore_effect_pitch_at_saved_boundaries() {
         music: TurnCount::ZERO,
     };
     for pitch in [0, 71] {
-        let content = invented_content_with(PrimaryGraph::Root(RootPhrase::Standard), ep(pitch));
+        let content = invented_content_with(PrimaryGraph::Root(RootPhrase::STANDARD), ep(pitch));
         let restored_content = restore_pitch(&content);
         let mut audio = invented_audio(
             &ActionCheckpoint::Spinning(ep(pitch)),
