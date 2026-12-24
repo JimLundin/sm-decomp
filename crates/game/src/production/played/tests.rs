@@ -1217,6 +1217,42 @@ fn approaching_shutter(base: &player::State) -> player::State {
     with_starting_pose(base, approaching)
 }
 
+#[derive(PartialEq, Eq)]
+struct ShutterObservation {
+    clicks: Vec<sound::EffectOffer>,
+    position_x: types::Fixed,
+}
+
+impl core::fmt::Debug for ShutterObservation {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_tuple("")
+            .field(&self.clicks)
+            .field(&self.position_x)
+            .finish()
+    }
+}
+
+fn advance_shutter(
+    production: &mut crate::production::Production,
+    frame: Frame,
+) -> ShutterObservation {
+    let output = production
+        .advance(crate::production::SceneFrame::Played(frame.into()).into())
+        .unwrap();
+    let Some(crate::production::SceneOutputs::Played(room_output)) = output.scene else {
+        panic!("expected selected room output");
+    };
+    ShutterObservation {
+        clicks: room_output
+            .room
+            .effects
+            .iter()
+            .map(|offer| sound::EffectOffer::new(offer.cue, offer.occasion))
+            .collect(),
+        position_x: room_output.room.movement.unwrap().position_after_moves.x,
+    }
+}
+
 #[test]
 fn selected_population_commits_the_supplementary_turn_once() {
     use player::appearance::AppearanceContent as _;
@@ -1290,31 +1326,21 @@ fn selected_population_commits_the_supplementary_turn_once() {
     assert_eq!(refused.save().unwrap(), before);
     let saved = live.save().unwrap();
     let mut restored = live.restore_from(&saved).unwrap();
-    let offered = |production: &mut crate::production::Production| {
-        let output = production
-            .advance(crate::production::SceneFrame::Played(cut(&inputs).into()).into())
-            .unwrap();
-        let Some(crate::production::SceneOutputs::Played(room_output)) = output.scene else {
-            panic!("expected selected room output");
-        };
-        (
-            room_output
-                .room
-                .effects
-                .iter()
-                .map(|offer| sound::EffectOffer::new(offer.cue, offer.occasion))
-                .collect::<Vec<_>>(),
-            room_output.room.movement.unwrap().position_after_moves.x,
-        )
-    };
     let door_sound =
         sound::EffectOffer::new(sound::CueId::Door, sound::EffectOccasion::ShutterOpening);
-    assert_eq!(offered(&mut live), (vec![door_sound], at));
-    assert_eq!(offered(&mut restored), (vec![door_sound], at));
+    let expected = || ShutterObservation {
+        clicks: Vec::from([door_sound]),
+        position_x: at,
+    };
+    assert_eq!(advance_shutter(&mut live, cut(&inputs)), expected());
+    assert_eq!(advance_shutter(&mut restored, cut(&inputs)), expected());
     assert_eq!(live.save().unwrap(), restored.save().unwrap());
     let opened = live.save().unwrap();
     let mut reopened = live.restore_from(&opened).unwrap();
-    let (clicks, to) = offered(&mut reopened);
+    let ShutterObservation {
+        clicks,
+        position_x: to,
+    } = advance_shutter(&mut reopened, cut(&inputs));
     assert_eq!(clicks, []);
     assert!(to.0 > at.0, "{to:?} stands at the former Shutter");
 }
