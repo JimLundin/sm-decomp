@@ -25,7 +25,7 @@ fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
         .ok_or_else(|| data_failure(None, "Ridley retreat observation"))
 }
 
-const fn retreat_phase(phase: RidleyPhase) -> bool {
+const fn is_retreat_phase(phase: RidleyPhase) -> bool {
     matches!(
         phase,
         RidleyPhase::Retreating
@@ -69,7 +69,7 @@ pub(crate) fn actual(
     own: &played::State,
     run: Option<&RidleyRun>,
 ) -> Result<Vec<Observation>, Outcome> {
-    if matches!(run, Some(current) if !retreat_phase(current.ridley.phase)) {
+    if matches!(run, Some(current) if !is_retreat_phase(current.ridley.phase)) {
         return Ok(Vec::new());
     }
     let backdrop = backdrop(own, run);
