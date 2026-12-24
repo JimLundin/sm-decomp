@@ -859,16 +859,19 @@ fn frame(r: &FrameRecord) -> Frame {
     }
 }
 fn clip(r: &ClipRecord) -> Result<Clip, String> {
-    if r.frames.is_empty() {
-        return Err("empty clip".into());
+    match r.frames.as_slice() {
+        [] => Err("empty clip".into()),
+        frames => {
+            if r.ending.fits(frames.len()) {
+                Ok(Clip {
+                    frames: frames.iter().map(frame).collect(),
+                    ending: r.ending,
+                })
+            } else {
+                Err("invalid repeat".into())
+            }
+        }
     }
-    if !r.ending.fits(r.frames.len()) {
-        return Err("invalid repeat".into());
-    }
-    Ok(Clip {
-        frames: r.frames.iter().map(frame).collect(),
-        ending: r.ending,
-    })
 }
 const POWER: ClipId = ClipId::PowerBeam(PowerClipId::Flight(FiringDirection::Right));
 const IMPACT: ClipId = ClipId::PowerBeam(PowerClipId::Impact);
@@ -1028,12 +1031,12 @@ fn intro_shot(r: &IntroShotRecord) -> Result<IntroShot, String> {
     let kind = r.kind.unwrap_or(ShotKind::Missile(MissileLaunch::Launched));
     let phase = r.phase.unwrap_or(ShotPhase::Flying);
     let clip = match (kind, phase) {
-        (ShotKind::Beam, ShotPhase::Flying) => POWER,
-        (ShotKind::Beam, ShotPhase::Impact) => IMPACT,
-        (ShotKind::Missile(_), ShotPhase::Flying) => ClipId::CinematicMissileFlight,
-        (ShotKind::Missile(_), ShotPhase::Impact) => ClipId::CinematicMissileImpact,
-        (_, ShotPhase::Free) => return Err("use an empty slot list for a free intro shot".into()),
-    };
+        (ShotKind::Beam, ShotPhase::Flying) => Ok(POWER),
+        (ShotKind::Beam, ShotPhase::Impact) => Ok(IMPACT),
+        (ShotKind::Missile(_), ShotPhase::Flying) => Ok(ClipId::CinematicMissileFlight),
+        (ShotKind::Missile(_), ShotPhase::Impact) => Ok(ClipId::CinematicMissileImpact),
+        (_, ShotPhase::Free) => Err("use an empty slot list for a free intro shot".to_owned()),
+    }?;
     let [x, y] = MISSILE_AT;
     let body = ShotBody {
         kind,
@@ -1071,18 +1074,23 @@ fn intro_shot(r: &IntroShotRecord) -> Result<IntroShot, String> {
 }
 fn intro_shot_value(slot: ShotSlot, projectile: &ShotState) -> Option<IntroShotRecord> {
     let b = projectile.body()?;
+    let Pair {
+        x: FixedPosition(x),
+        y: FixedPosition(y),
+    } = b.position;
+    let BeamSpeed(speed) = b.speed.x;
     Some(IntroShotRecord {
         slot: Some(slot_number(slot)),
         kind: Some(b.kind),
         phase: Some(phase(projectile)),
-        x: Some(b.position.x.0),
-        y: Some(b.position.y.0),
-        speed: Some(b.speed.x.0),
+        x: Some(x),
+        y: Some(y),
+        speed: Some(speed),
         trail: Some(b.trail.counter_word()),
         damage: Some(b.damage.get()),
         hold: Some(b.remaining_hold.counter_word()),
         next_frame: Some(b.next_frame.index()),
-        radius: Some(pair(b.radius).map(|v| v.0)),
+        radius: Some(pair(b.radius).map(|Radius(radius)| radius)),
         picture: b.picture,
     })
 }
@@ -1482,9 +1490,9 @@ fn state(r: &StateRecord) -> Result<State, String> {
             ShotSlot::Slot2 => shot(slot2),
             ShotSlot::Slot3 => shot(slot3),
             ShotSlot::Slot4 => shot(slot4),
-        })?,
-        _ => return Err("expected five slots".into()),
-    };
+        }),
+        _ => Err("expected five slots".into()),
+    }?;
     Ok(State { slots, ..initial })
 }
 fn empty_state() -> State {
@@ -1546,9 +1554,9 @@ fn phase(s: &ShotState) -> ShotPhase {
 fn body_value(b: &ShotBody) -> BodyRecord {
     BodyRecord {
         heading: Some(b.heading),
-        position: Some(pair(b.position).map(|v| v.0)),
-        speed: Some(pair(b.speed).map(|v| v.0.cast_unsigned())),
-        radius: Some(pair(b.radius).map(|v| v.0)),
+        position: Some(pair(b.position).map(|FixedPosition(word)| word)),
+        speed: Some(pair(b.speed).map(|BeamSpeed(speed)| speed.cast_unsigned())),
+        radius: Some(pair(b.radius).map(|Radius(radius)| radius)),
         damage: Some(b.damage.get()),
         trail: Some(b.trail.counter_word()),
         clip: Some(b.clip),
@@ -1585,7 +1593,9 @@ fn shot_value(s: &ShotState) -> ShotRecord {
         } => ShotRecord {
             phase: phase(s),
             consumed: None,
-            retained_fraction: Some(pair(*retained_fraction).map(|v| v.0)),
+            retained_fraction: Some(
+                pair(*retained_fraction).map(|PixelFraction(fraction)| fraction),
+            ),
             body: BodyRecord {
                 trail: Some(trail.counter_word()),
                 ..BodyRecord::default()
@@ -1635,7 +1645,7 @@ fn event_value(e: &Event) -> EventRecord {
             appearance,
         } => EventRecord::Trail {
             slot: slot_number(*slot),
-            position: pair(*position).map(|v| v.0),
+            position: pair(*position).map(|FixedPosition(word)| word),
             picture: *picture,
             appearance: *appearance,
         },
@@ -2023,7 +2033,7 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
         damage: Some(b.damage.get()),
         remaining: Some(b.remaining_hold.counter_word()),
         next: Some(b.next_frame.index()),
-        radius: Some(pair(b.radius).map(|v| v.0)),
+        radius: Some(pair(b.radius).map(|Radius(radius)| radius)),
         fire_sound: Some(
             if events.contains(&Event::FireSound {
                 slot: s,
@@ -2059,7 +2069,7 @@ fn origin(r: &CannonRecord) -> OriginAfter {
 fn drift(r: &DriftBefore) -> DriftAfter {
     let speed = inherited_motion(r.heading, inheritance(&r.inheritance));
     DriftAfter {
-        speed: Some(pair(speed).map(|v| v.0.cast_unsigned())),
+        speed: Some(pair(speed).map(|BeamSpeed(signed)| signed.cast_unsigned())),
     }
 }
 fn flight(r: &BodyRecord, rules: Rules) -> Result<MotionAfter, String> {
@@ -2073,8 +2083,8 @@ fn flight(r: &BodyRecord, rules: Rules) -> Result<MotionAfter, String> {
         b.position.y.move_by(b.speed.y);
     }
     Ok(MotionAfter {
-        position: Some(pair(b.position).map(|v| v.0)),
-        speed: Some(pair(b.speed).map(|v| v.0.cast_unsigned())),
+        position: Some(pair(b.position).map(|FixedPosition(word)| word)),
+        speed: Some(pair(b.speed).map(|BeamSpeed(speed)| speed.cast_unsigned())),
         contact_axes: None,
     })
 }
@@ -2099,8 +2109,8 @@ fn probe(r: &ProbeBefore) -> Result<MotionAfter, String> {
         .muzzle_contact(&mut shot, ShotSlot::Slot0);
     let probe_body = shot.body().ok_or("probe lost body")?;
     Ok(MotionAfter {
-        position: Some(pair(probe_body.position).map(|v| v.0)),
-        speed: Some(pair(probe_body.speed).map(|v| v.0.cast_unsigned())),
+        position: Some(pair(probe_body.position).map(|FixedPosition(word)| word)),
+        speed: Some(pair(probe_body.speed).map(|BeamSpeed(speed)| speed.cast_unsigned())),
         contact_axes: Some(
             world
                 .visits
@@ -2441,10 +2451,14 @@ fn draw(r: &DrawBefore) -> Result<DrawAfter, String> {
     }
     let view = draw_view(r, &s)?;
     let pictures = pictures(&s, r.flicker, &view);
-    let intent = |p: PictureIntent| IntentRecord {
-        slot: slot_number(p.slot),
-        picture: p.picture,
-        screen: pair(p.screen.0),
+    let intent = |PictureIntent {
+                      slot,
+                      picture,
+                      screen: ScreenCentre(screen),
+                  }| IntentRecord {
+        slot: slot_number(slot),
+        picture,
+        screen: pair(screen),
     };
     Ok(DrawAfter {
         flying: pictures.flying.into_iter().map(intent).collect(),
