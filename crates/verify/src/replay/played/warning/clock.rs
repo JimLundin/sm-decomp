@@ -5,8 +5,36 @@ use game::state::video::{CgramWord, Layer, OAM_SPRITES, Oam, OamEntry, Registers
 use oracle_record::FrameRecord;
 
 const CLOCK_PALETTE: u8 = 5;
-const HIDDEN: Piece = [0, 240, 0, 0, 0];
-type Piece = [u8; 5];
+const HIDDEN: Piece = Piece {
+    entry: OamEntry {
+        x: 0,
+        y: 240,
+        tile: 0,
+        attributes: 0,
+    },
+    obj_bits: 0,
+};
+
+type PackedPiece = [u8; 5];
+
+struct Piece {
+    entry: OamEntry,
+    obj_bits: u8,
+}
+
+impl Piece {
+    const fn from_packed([x, y, tile, attributes, obj_bits]: PackedPiece) -> Self {
+        Self {
+            entry: OamEntry {
+                x,
+                y,
+                tile,
+                attributes,
+            },
+            obj_bits,
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 enum Drawing {
@@ -73,7 +101,7 @@ impl ClockScene<'_> {
         &self,
         phase: Drawing,
         image: &[u8],
-        result: &[Piece],
+        result: &[PackedPiece],
     ) -> Result<ClockObservations, Outcome> {
         let pieces = packed(image)?;
         let slots = attributed(&pieces, self.area);
@@ -165,10 +193,10 @@ impl Bounds {
         }
     }
 
-    fn contains(self, [x, y, _, attributes, high]: Piece) -> bool {
-        let screen_x = i16::from(x).wrapping_sub(i16::from(high & 1) << 8);
-        let screen_y = i16::from(y.wrapping_sub(self.y).cast_signed());
-        (attributes >> 1) & 7 == CLOCK_PALETTE
+    fn contains(self, &Piece { entry, obj_bits }: &Piece) -> bool {
+        let screen_x = i16::from(entry.x).wrapping_sub(i16::from(obj_bits & 1) << 8);
+        let screen_y = i16::from(entry.y.wrapping_sub(self.y).cast_signed());
+        (entry.attributes >> 1) & 7 == CLOCK_PALETTE
             && (-48..48).contains(&screen_x.wrapping_sub(self.x))
             && (-24..24).contains(&screen_y)
     }
@@ -177,7 +205,6 @@ impl Bounds {
 fn attributed(pieces: &[Piece], area: Bounds) -> Vec<usize> {
     pieces
         .iter()
-        .copied()
         .enumerate()
         .filter(|&(_, piece)| area.contains(piece))
         .map(|(at, _)| at)
@@ -187,8 +214,8 @@ fn attributed(pieces: &[Piece], area: Bounds) -> Vec<usize> {
 fn packed(image: &[u8]) -> Result<Vec<Piece>, Outcome> {
     let bytes = packed_oam(image, 0..OAM_SPRITES)
         .ok_or_else(|| data_failure(None, "Ceres countdown object table"))?;
-    let (pieces, _) = bytes.as_chunks::<5>();
-    Ok(pieces.to_vec())
+    let (pieces, _) = bytes.as_chunks();
+    Ok(pieces.iter().copied().map(Piece::from_packed).collect())
 }
 
 struct ComposedClock {
@@ -199,11 +226,11 @@ struct ComposedClock {
 fn compose(
     mut context: Vec<Piece>,
     original: &[usize],
-    result: &[Piece],
+    result: &[PackedPiece],
 ) -> Result<ComposedClock, Outcome> {
     let bad = || data_failure(None, "Ceres countdown object slot");
     let mut selected = Vec::new();
-    let mut pieces = result.iter().copied();
+    let mut pieces = result.iter().copied().map(Piece::from_packed);
     for &slot in original {
         let target = context.get_mut(slot).ok_or_else(bad)?;
         if let Some(piece) = pieces.next() {
@@ -230,14 +257,10 @@ fn compose(
 fn encode(pieces: Vec<Piece>) -> Result<Vec<u8>, Outcome> {
     let bad = || data_failure(None, "Ceres countdown object slot");
     let mut oam = Oam::default();
-    for (slot, [x, y, tile, attributes, bits]) in pieces.into_iter().take(OAM_SPRITES).enumerate() {
-        *oam.low.get_mut(slot).ok_or_else(bad)? = OamEntry {
-            x,
-            y,
-            tile,
-            attributes,
-        };
-        *oam.high.get_mut(slot / 4).ok_or_else(bad)? |= (bits & 3) << ((slot % 4).strict_mul(2));
+    for (slot, Piece { entry, obj_bits }) in pieces.into_iter().take(OAM_SPRITES).enumerate() {
+        *oam.low.get_mut(slot).ok_or_else(bad)? = entry;
+        *oam.high.get_mut(slot / 4).ok_or_else(bad)? |=
+            (obj_bits & 3) << ((slot % 4).strict_mul(2));
     }
     Ok(oam_bytes(&oam))
 }
