@@ -108,11 +108,15 @@ impl Tracks<'_> {
         root: usize,
         resources: &mut Resources<'_, '_>,
     ) -> Result<TrackContent, Refused> {
-        let mut targets = Vec::new();
-        let first = self.phrase(root, Some(&mut targets), resources)?;
+        let mut calls = PhraseCalls {
+            start: root,
+            targets: Vec::new(),
+        };
+        let first = self.phrase(root, Some(&mut calls), resources)?;
         let phrases = core::iter::once(Ok(first))
             .chain(
-                targets
+                calls
+                    .targets
                     .into_iter()
                     .map(|target| self.phrase(target, None, resources)),
             )
@@ -123,7 +127,7 @@ impl Tracks<'_> {
     fn phrase(
         &mut self,
         start: usize,
-        mut targets: Option<&mut Vec<usize>>,
+        mut calls: Option<&mut PhraseCalls>,
         resources: &mut Resources<'_, '_>,
     ) -> Result<Vec<MusicEvent>, Refused> {
         let mut reader = Reader {
@@ -143,14 +147,7 @@ impl Tracks<'_> {
             return Err(track_fault());
         }
         while events.last() != Some(&MusicEvent::Complete) {
-            let event = self.event(
-                &mut reader,
-                targets.as_deref_mut().map(|destinations| PhraseCalls {
-                    start,
-                    targets: destinations,
-                }),
-                resources,
-            )?;
+            let event = self.event(&mut reader, calls.as_deref_mut(), resources)?;
             check_timing(events.last(), &event)?;
             events.push(event);
         }
@@ -168,7 +165,7 @@ impl Tracks<'_> {
     fn event(
         &mut self,
         reader: &mut Reader<'_>,
-        calls: Option<PhraseCalls<'_>>,
+        calls: Option<&mut PhraseCalls>,
         resources: &mut Resources<'_, '_>,
     ) -> Result<MusicEvent, Refused> {
         let [opcode] = reader.take()?;
@@ -262,9 +259,9 @@ impl Tracks<'_> {
     }
 }
 
-struct PhraseCalls<'a> {
+struct PhraseCalls {
     start: usize,
-    targets: &'a mut Vec<usize>,
+    targets: Vec<usize>,
 }
 
 fn check_timing(last: Option<&MusicEvent>, event: &MusicEvent) -> Result<(), Refused> {
@@ -275,13 +272,14 @@ fn check_timing(last: Option<&MusicEvent>, event: &MusicEvent) -> Result<(), Ref
     }
 }
 
-fn repeat(reader: &mut Reader<'_>, calls: Option<PhraseCalls<'_>>) -> Result<MusicEvent, Refused> {
+fn repeat(reader: &mut Reader<'_>, calls: Option<&mut PhraseCalls>) -> Result<MusicEvent, Refused> {
     let [lo, hi, count] = reader.take()?;
     let target = usize::from(u16::from_le_bytes([lo, hi]));
-    let PhraseCalls { start, targets } = calls.ok_or_else(track_fault)?;
-    if target == start {
+    let available = calls.ok_or_else(track_fault)?;
+    if target == available.start {
         return Err(track_fault());
     }
+    let targets = &mut available.targets;
     let phrase = targets.iter().position(|&previous| previous == target);
     let index = phrase.unwrap_or(targets.len());
     if phrase.is_none() {
