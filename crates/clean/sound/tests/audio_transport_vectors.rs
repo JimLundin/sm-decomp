@@ -5,10 +5,24 @@ mod support;
 use offer_bank::{opening_bank, opening_rows};
 use serde::Deserialize;
 use sound::frame::{AudioPlayback, EffectCadence, FrameCadence, TurnCount};
-use sound::*;
+use sound::{
+    Admission, Content, CueAllowance, CueId, CueQueue, DemoPlayback, EchoWrites, EffectBank,
+    EffectBankRow, EffectClip, EffectOccasion, EffectOffer, EffectPartContent, EffectPitch,
+    EffectSender, EffectSpan, EffectTurns, EffectVoiceId, EffectWork, ExplosionSuppression,
+    GroupState, Inadmissible, LivePart, MusicEvent, MusicTurns, MusicalPitch, OfferCurrent,
+    PartState, PitchMotion, PitchOffset, Playback, ReleaseHistory, ReleaseMemory, Request,
+    ResidentMusicReply, SenderCheckpoint, SenderProgress, SenderState, SenderWork, SongMix,
+    SongState, SoundGroup, Sounds, State, TimbreId, TrackContent, TrackPosition, TrackState,
+    VoiceId, ramp_from,
+};
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU8;
-use support::records::*;
+use support::records::{
+    AdmissionExpected, AdmissionRow, ControlKind, ControlRow, Decision, EchoRow, EffectRow,
+    FirstPart, FrameCut, FrameRow, HistoryAction, HistoryRow, InactiveRampRow, OfferRow,
+    PhrasePosition, PhraseRow, ProgressRow, RampRow, ResidentRow, RestartRow, SenderRow,
+    StagedProtection, StagedRow, TrackFixture, Vectors, vectors,
+};
 use vector_file::NonEmpty;
 const ONE_EFFECT_TURN: FrameCadence = FrameCadence {
     effects: EffectCadence::AroundService {
