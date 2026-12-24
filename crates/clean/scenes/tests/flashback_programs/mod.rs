@@ -1,3 +1,4 @@
+use core::fmt;
 use core::num::Wrapping;
 use scenes::flashback::{
     Art, Brain, BrainPhase, BurstPlace, ClipImage, DrawRank, Effects, EncounterContent,
@@ -127,7 +128,6 @@ pub(crate) fn reference_content() -> EncounterContent {
 }
 
 type BrainShow = (usize, Frames, ClipImage);
-type RingShow = (usize, Frames, ClipImage, u16, u16, u16, u16);
 type BurstShow = (i8, Frames, BurstImage);
 
 #[derive(Deserialize)]
@@ -156,7 +156,7 @@ enum Picture {
     Brain(BrainShow),
     Ring {
         path: RingPath,
-        show: RingShow,
+        show: (usize, Frames, ClipImage, u16, u16, u16, u16),
     },
     Bursts {
         small_low: BurstShow,
@@ -164,6 +164,31 @@ enum Picture {
         brain: Option<BrainShow>,
     },
     Draw(Vec<DrawDoc>),
+}
+
+#[derive(PartialEq, Eq)]
+struct RingObservation {
+    step: usize,
+    hold: Frames,
+    image: ClipImage,
+    x: u16,
+    fraction_x: u16,
+    y: u16,
+    fraction_y: u16,
+}
+
+impl fmt::Debug for RingObservation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("")
+            .field(&self.step)
+            .field(&self.hold)
+            .field(&self.image)
+            .field(&self.x)
+            .field(&self.fraction_x)
+            .field(&self.y)
+            .field(&self.fraction_y)
+            .finish()
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -189,7 +214,7 @@ impl Cut {
         }
     }
 
-    fn ring(&self, path: RingPath) -> Option<RingShow> {
+    fn ring(&self, path: RingPath) -> Option<RingObservation> {
         let ring = self.state.rings[path]?;
         let drawing = self
             .drawings
@@ -198,15 +223,15 @@ impl Cut {
         let (x, fraction_x) = ring.position.x.words();
         let (y, fraction_y) = ring.position.y.words();
         assert_eq!((drawing.at.x.0, drawing.at.y.0), (x, y));
-        Some((
-            step_of(ring.clip),
-            ring.clip.hold,
-            drawing.image,
+        Some(RingObservation {
+            step: step_of(ring.clip),
+            hold: ring.clip.hold,
+            image: drawing.image,
             x,
             fraction_x,
             y,
             fraction_y,
-        ))
+        })
     }
 
     fn burst(&self, place: BurstPlace) -> Option<BurstShow> {
@@ -225,14 +250,24 @@ impl Cut {
     }
 }
 
-impl Opportunity {
-    fn check(&self, cut: &Cut, before: &EncounterState, label: &str) {
-        match &self.expect {
-            Picture::Brain(show) => assert_eq!(cut.brain(), Some(*show), "{label} brain"),
-            Picture::Ring { path, show } => {
-                assert_eq!(cut.ring(*path), Some(*show), "{label} ring");
+impl Picture {
+    fn check(&self, cut: &Cut, label: &str) {
+        match self {
+            Self::Brain(show) => assert_eq!(cut.brain(), Some(*show), "{label} brain"),
+            Self::Ring { path, show } => {
+                let &(step, hold, image, x, fraction_x, y, fraction_y) = show;
+                let expected = RingObservation {
+                    step,
+                    hold,
+                    image,
+                    x,
+                    fraction_x,
+                    y,
+                    fraction_y,
+                };
+                assert_eq!(cut.ring(*path), Some(expected), "{label} ring");
             }
-            Picture::Bursts {
+            Self::Bursts {
                 small_low,
                 large_center,
                 brain,
@@ -245,11 +280,17 @@ impl Opportunity {
                 );
                 cut.check_brain(*brain, label);
             }
-            Picture::Draw(expected) => {
+            Self::Draw(expected) => {
                 let actual: Vec<_> = cut.drawings.iter().copied().map(draw_doc).collect();
                 assert_eq!(&actual, expected, "{label} drawings");
             }
         }
+    }
+}
+
+impl Opportunity {
+    fn check(&self, cut: &Cut, before: &EncounterState, label: &str) {
+        self.expect.check(cut, label);
         assert_eq!(
             cut.effects.and_then(|effects| effects.intro),
             self.cue,
