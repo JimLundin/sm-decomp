@@ -525,8 +525,8 @@ impl<W: World> MovementTurn<'_, W> {
         if a.dist == ZERO {
             return Ok(None);
         }
-        let (span, world) = (self.span(a), self.world);
-        let mut answers = world.span(span);
+        let span = self.span(a);
+        let mut answers = self.world.span(span);
         span.geometric_cells()
             .find_map(|cell| {
                 answers()
