@@ -135,16 +135,7 @@ fn tile_uploads_from_tables(
 
 pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
     let mut pools = Pools::default();
-    let uploads = tables
-        .tiles
-        .definitions()
-        .iter()
-        .enumerate()
-        .map(|(index, definition)| {
-            upload(&tables.graphics, *definition)
-                .map_err(|why| Refused::new(&format!("Samus tile upload {index}"), why))
-        })
-        .collect::<Result<_, _>>()?;
+    let uploads = checked_uploads(tables)?;
     let clips = map::MAP
         .iter()
         .map(|entry| {
@@ -179,6 +170,19 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
         CHEST,
     )
     .map_err(|fault| Refused::new(fault, Why::Layout))
+}
+
+fn checked_uploads(tables: &Tables) -> Result<Vec<TileUpload>, Refused> {
+    tables
+        .tiles
+        .definitions()
+        .iter()
+        .enumerate()
+        .map(|(index, definition)| {
+            upload(&tables.graphics, *definition)
+                .map_err(|why| Refused::new(&format!("Samus tile upload {index}"), why))
+        })
+        .collect()
 }
 
 #[derive(Default)]
