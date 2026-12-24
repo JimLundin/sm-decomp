@@ -243,6 +243,26 @@ struct RowFields {
     frames: u64,
 }
 
+impl OracleFields {
+    fn decode(self) -> Result<Oracle, ErrorKind> {
+        Ok(Oracle {
+            emulator: self.emulator,
+            version: self.version,
+            server: Sha256::try_from(self.server.as_str())?,
+            fixes: self.fixes,
+        })
+    }
+}
+
+impl BundleFields {
+    fn decode(self) -> Result<Bundle, ErrorKind> {
+        Ok(Bundle {
+            name: self.name,
+            sha256: Sha256::try_from(self.sha256.as_str())?,
+        })
+    }
+}
+
 impl TryFrom<RowFields> for Row {
     type Error = ErrorKind;
 
@@ -279,24 +299,10 @@ fn header(
     oracle: Spanned<OracleFields>,
     bundles: Vec<Spanned<BundleFields>>,
 ) -> Result<Header, LockError> {
-    let identity = converted(text, oracle, |fields| {
-        Ok(Oracle {
-            emulator: fields.emulator,
-            version: fields.version,
-            server: Sha256::try_from(fields.server.as_str())?,
-            fixes: fields.fixes,
-        })
-    })?;
+    let identity = converted(text, oracle, OracleFields::decode)?;
     let assets = bundles
         .into_iter()
-        .map(|bundle| {
-            converted(text, bundle, |fields| {
-                Ok(Bundle {
-                    name: fields.name,
-                    sha256: Sha256::try_from(fields.sha256.as_str())?,
-                })
-            })
-        })
+        .map(|bundle| converted(text, bundle, BundleFields::decode))
         .collect::<Result<Vec<Bundle>, LockError>>()?;
     Ok(Header {
         oracle: identity,
