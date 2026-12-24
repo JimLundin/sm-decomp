@@ -161,7 +161,7 @@ pub(crate) fn contents_readiness(doors: &Doors) -> PassageWork {
     }
 }
 
-pub(crate) fn fetch_under_way(doors: &Doors) -> bool {
+pub(crate) fn is_fetch_active(doors: &Doors) -> bool {
     matches!(arriving(doors), Some(n) if n != WorkFrames::LOWEST)
 }
 
@@ -270,7 +270,7 @@ mod tests;
 
 #[cfg(test)]
 pub(crate) fn shaft_background(record: &FrameRecord, doors: &Doors) -> ShaftBackground {
-    if !fetch_under_way(doors) {
+    if !is_fetch_active(doors) {
         return ShaftBackground::Pending;
     }
     match record.nmi().map(|nmi| nmi.interrupted_pc) {

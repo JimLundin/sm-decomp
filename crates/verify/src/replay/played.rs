@@ -60,7 +60,7 @@ use game::production::{Production, played};
 use game::{ModeState, VideoState};
 use oracle_record::FrameRecord;
 use platform::{
-    Controller, fetch_under_way, finished, music_reply, parity, passage_sounds, polled,
+    Controller, finished, is_fetch_active, music_reply, parity, passage_sounds, polled,
 };
 use rooms::doors::{Doors, PassagePublication};
 use rows::ReportSeed;
@@ -372,8 +372,8 @@ pub(crate) struct Frame<'a> {
 }
 
 impl Frame<'_> {
-    fn hud_settled(&self) -> bool {
-        finished(self.current) || !fetch_under_way(self.doors_before)
+    fn is_hud_settled(&self) -> bool {
+        finished(self.current) || !is_fetch_active(self.doors_before)
     }
 }
 
@@ -1520,7 +1520,7 @@ impl<'a> Run<'a> {
         }
         fields.extend(shaft::expected(wram, shaft_hold)?);
         fields.extend(health::parts(&health_tail::decode(wram, None)?)?);
-        if frame.hud_settled() {
+        if frame.is_hud_settled() {
             fields.extend(hud::settled(super::hud::native_fields(wram)?, load));
             fields.extend(hud::countdown(super::hud::countdown_origin(wram)?)?);
         }
@@ -1554,7 +1554,7 @@ impl<'a> Run<'a> {
             &self.played.content().pad_program,
         )?);
         fields.extend(health::parts(&state.health)?);
-        if frame.hud_settled() {
+        if frame.is_hud_settled() {
             fields.extend(hud::settled(super::hud::state_fields(&state.hud)?, load));
             fields.extend(hud::countdown(state.hud.countdown)?);
         }
