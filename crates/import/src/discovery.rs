@@ -37,6 +37,52 @@ struct Fragment {
     flight: Flight,
 }
 
+struct FragmentSource {
+    anchor_x: u16,
+    anchor_y: u16,
+    picture: u16,
+    drift: u16,
+}
+
+const FRAGMENT_SOURCES: [FragmentSource; 6] = [
+    FragmentSource {
+        anchor_x: 0xa97c,
+        anchor_y: 0xa97e,
+        picture: 0xcd3b,
+        drift: 0xa9ea,
+    },
+    FragmentSource {
+        anchor_x: 0xa980,
+        anchor_y: 0xa982,
+        picture: 0xcd43,
+        drift: 0xa9ee,
+    },
+    FragmentSource {
+        anchor_x: 0xa984,
+        anchor_y: 0xa986,
+        picture: 0xcd4b,
+        drift: 0xa9f2,
+    },
+    FragmentSource {
+        anchor_x: 0xa988,
+        anchor_y: 0xa98a,
+        picture: 0xcd53,
+        drift: 0xa9f6,
+    },
+    FragmentSource {
+        anchor_x: 0xa98c,
+        anchor_y: 0xa98e,
+        picture: 0xcd5b,
+        drift: 0xa9fa,
+    },
+    FragmentSource {
+        anchor_x: 0xa990,
+        anchor_y: 0xa992,
+        picture: 0xcd63,
+        drift: 0xa9fe,
+    },
+];
+
 struct DropSource {
     drift: u16,
     track_start: u16,
@@ -210,19 +256,15 @@ impl<'a> SceneReader<'a> {
     fn fragments(&mut self) -> Result<Vec<Fragment>, Refused> {
         let scatter_origin = self.point(0xa966, 0xa970)?;
         let mut fragments = Vec::new();
-        for i in 0..6_u16 {
-            let entry = i.wrapping_mul(4);
+        for source in FRAGMENT_SOURCES {
             let anchor = shifted(
                 self.read,
-                self.point(
-                    0xa97c_u16.wrapping_add(entry),
-                    0xa97e_u16.wrapping_add(entry),
-                )?,
+                self.point(source.anchor_x, source.anchor_y)?,
                 scatter_origin,
             )?;
             let flight = Flight {
-                picture: self.picture(0xcd3b_u16.wrapping_add(i.wrapping_mul(8)))?,
-                drift: self.offset(0xa9ea_u16.wrapping_add(entry))?,
+                picture: self.picture(source.picture)?,
+                drift: self.offset(source.drift)?,
                 path: self.path(0xaa02, 38)?,
             };
             check_flight(self.read, anchor, &flight)?;
