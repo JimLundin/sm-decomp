@@ -59,6 +59,75 @@ pub(crate) fn baby_program() -> BabyProgram {
     BabyProgram::new(baby_rows()).unwrap()
 }
 
+struct BabyGlow {
+    look: BabyLook,
+    hold: u16,
+    colours: BabyColours,
+}
+
+const BABY_GLOW: &[BabyGlow] = &[
+    BabyGlow {
+        look: First,
+        hold: 6,
+        colours: Glow1,
+    },
+    BabyGlow {
+        look: Second,
+        hold: 5,
+        colours: Glow2,
+    },
+    BabyGlow {
+        look: Third,
+        hold: 4,
+        colours: Glow3,
+    },
+    BabyGlow {
+        look: Second,
+        hold: 3,
+        colours: Glow2,
+    },
+    BabyGlow {
+        look: First,
+        hold: 2,
+        colours: Glow1,
+    },
+    BabyGlow {
+        look: Second,
+        hold: 3,
+        colours: Glow2,
+    },
+    BabyGlow {
+        look: Third,
+        hold: 4,
+        colours: Glow3,
+    },
+    BabyGlow {
+        look: Second,
+        hold: 5,
+        colours: Glow2,
+    },
+    BabyGlow {
+        look: First,
+        hold: 6,
+        colours: Glow1,
+    },
+    BabyGlow {
+        look: Second,
+        hold: 7,
+        colours: Glow2,
+    },
+    BabyGlow {
+        look: Third,
+        hold: 8,
+        colours: Glow3,
+    },
+    BabyGlow {
+        look: Second,
+        hold: 9,
+        colours: Glow2,
+    },
+];
+
 pub(crate) fn baby_rows() -> Program<BabyFamily> {
     let mut rows = [First, Second, Third, Second, First, Second, Third, Second]
         .into_iter()
@@ -71,22 +140,14 @@ pub(crate) fn baby_rows() -> Program<BabyFamily> {
         even: StepIndex(rows.len()).next(),
     }));
     rows.push(Step::Signal(BabySignal::Cry));
-    for (index, (look, hold, colours)) in [
-        (First, 6, Glow1),
-        (Second, 5, Glow2),
-        (Third, 4, Glow3),
-        (Second, 3, Glow2),
-        (First, 2, Glow1),
-        (Second, 3, Glow2),
-        (Third, 4, Glow3),
-        (Second, 5, Glow2),
-        (First, 6, Glow1),
-        (Second, 7, Glow2),
-        (Third, 8, Glow3),
-        (Second, 9, Glow2),
-    ]
-    .into_iter()
-    .enumerate()
+    for (
+        index,
+        &BabyGlow {
+            look,
+            hold,
+            colours,
+        },
+    ) in BABY_GLOW.iter().enumerate()
     {
         rows.push(Step::Signal(BabySignal::Colours(colours)));
         rows.push(baby_show(BabyFigure::Glow(index), look, hold));
