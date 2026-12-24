@@ -13,7 +13,12 @@ fn entries<const N: usize>(first: u16) -> [Cell; N] {
     core::array::from_fn(|_| entry(words.next().unwrap()))
 }
 
-fn column(first: u16, wrapped: u16) -> ColumnUpload {
+struct SegmentByteCounts {
+    first: u16,
+    wrapped: u16,
+}
+
+fn column(SegmentByteCounts { first, wrapped }: SegmentByteCounts) -> ColumnUpload {
     ColumnUpload {
         first: TilemapPart {
             to: VramWord(0x5010),
@@ -29,7 +34,7 @@ fn column(first: u16, wrapped: u16) -> ColumnUpload {
     }
 }
 
-fn row(first: u16, wrapped: u16) -> RowUpload {
+fn row(SegmentByteCounts { first, wrapped }: SegmentByteCounts) -> RowUpload {
     RowUpload {
         first: TilemapPart {
             to: VramWord(0x5042),
@@ -60,7 +65,10 @@ fn vram(video: &Video, from: u16, count: usize) -> Vec<u16> {
 #[test]
 fn a_column_goes_down_the_tilemap_in_both_halves_and_wraps() {
     let mut video = Video::default();
-    video.batch.level.bg1.column = column(8, 56);
+    video.batch.level.bg1.column = column(SegmentByteCounts {
+        first: 8,
+        wrapped: 56,
+    });
     commit_exposures(&mut video);
     assert_eq!(vram(&video, 0x5010, 1), [0x100]);
     assert_eq!(vram(&video, 0x5030, 1), [0x101]);
@@ -75,7 +83,10 @@ fn a_column_goes_down_the_tilemap_in_both_halves_and_wraps() {
 #[test]
 fn a_zero_length_wrap_leaves_the_start_untouched() {
     let mut video = Video::default();
-    video.batch.level.bg1.column = column(64, 0);
+    video.batch.level.bg1.column = column(SegmentByteCounts {
+        first: 64,
+        wrapped: 0,
+    });
     commit_exposures(&mut video);
     assert_eq!(vram(&video, 0x5000, 1), [0]);
 }
@@ -83,7 +94,10 @@ fn a_zero_length_wrap_leaves_the_start_untouched() {
 #[test]
 fn a_row_goes_along_the_tilemap_and_its_bottom_half_is_20h_on() {
     let mut video = Video::default();
-    video.batch.level.bg1.row = row(8, 60);
+    video.batch.level.bg1.row = row(SegmentByteCounts {
+        first: 8,
+        wrapped: 60,
+    });
     commit_exposures(&mut video);
     assert_eq!(vram(&video, 0x5042, 4), [0x300, 0x301, 0x302, 0x303]);
     assert_eq!(vram(&video, 0x5062, 4), [0x400, 0x401, 0x402, 0x403]);
@@ -102,11 +116,17 @@ fn later_bg2_lines_win_when_both_layers_target_the_same_cells() {
         NmiBatch {
             level: LevelUploads {
                 bg1: LayerUploads {
-                    column: column(64, 0),
+                    column: column(SegmentByteCounts {
+                        first: 64,
+                        wrapped: 0,
+                    }),
                     ..LayerUploads::default()
                 },
                 bg2: LayerUploads {
-                    column: column(60, 4),
+                    column: column(SegmentByteCounts {
+                        first: 60,
+                        wrapped: 4,
+                    }),
                     ..LayerUploads::default()
                 },
             },
@@ -124,7 +144,10 @@ fn later_bg2_lines_win_when_both_layers_target_the_same_cells() {
 #[test]
 fn only_the_low_byte_gates_and_the_high_byte_stays() {
     let mut video = Video::default();
-    video.batch.level.bg1.column = column(64, 0);
+    video.batch.level.bg1.column = column(SegmentByteCounts {
+        first: 64,
+        wrapped: 0,
+    });
     video.batch.level.bg1.column.requests = UploadRequests(0x0300);
     commit_exposures(&mut video);
     assert_eq!(vram(&video, 0x5010, 1), [0]);
