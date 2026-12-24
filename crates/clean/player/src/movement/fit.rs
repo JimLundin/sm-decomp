@@ -3,7 +3,6 @@ use crate::movement::refused::Asked;
 use crate::movement::samus::Samus;
 use crate::movement::tick::MovementTurn;
 use crate::pose::{Action, Aim, Body, Gun, Legs, Pose};
-use core::num::Wrapping;
 use types::{Facing, Px, World, px};
 
 pub(crate) const fn crouched(facing: Facing) -> Pose {
@@ -26,15 +25,6 @@ pub(crate) enum Fitted {
 }
 
 impl Fitted {
-    #[must_use]
-    pub(crate) fn has_shifted(self) -> bool {
-        match self {
-            Self::Pushed => true,
-            Self::Crouched { rise } => rise != Wrapping(0),
-            Self::Taken | Self::Refused => false,
-        }
-    }
-
     #[must_use]
     pub(crate) const fn has_accepted_pose(self) -> bool {
         matches!(self, Self::Taken | Self::Pushed)

@@ -1,3 +1,5 @@
+use core::num::Wrapping;
+
 use crate::movement::chart::{Choice, Moment, PoseSupport};
 use crate::movement::collide::{Probe, Stop};
 use crate::movement::fit::{Fitted, crouched};
@@ -127,7 +129,14 @@ impl Samus {
         if let Some(lower) = accepted.lower {
             self.lower(lower, t)?;
         }
-        let placed = if fitted.has_shifted() || accepted.lower.is_some() {
+        let placed = if matches!(
+            fitted,
+            Fitted::Pushed
+                | Fitted::Crouched {
+                    rise: Wrapping(1..)
+                }
+        ) || accepted.lower.is_some()
+        {
             Some(self.position.y.with_sub(start.position.y.sub()))
         } else {
             None
