@@ -157,13 +157,6 @@ fn map(buttons: &ControlMapNames) -> ControlBindings {
     })
 }
 
-fn facing_name(f: Facing) -> &'static str {
-    match f {
-        Facing::Screen => "Front",
-        Facing::Left | Facing::Right => "other",
-    }
-}
-
 fn split(f: Fixed) -> [u16; 2] {
     f.words().into()
 }
@@ -172,18 +165,6 @@ fn position_words(p: Position) -> [u16; 4] {
     let [x, xf] = split(p.x);
     let [y, yf] = split(p.y);
     [x, xf, y, yf]
-}
-
-fn selection_name(selection: Option<Selectable>) -> &'static str {
-    match selection {
-        None => "None",
-        Some(Selectable::Ammo(Ammo::Missiles)) => "Missiles",
-        Some(
-            Selectable::Ammo(Ammo::SuperMissiles | Ammo::PowerBombs)
-            | Selectable::GrappleBeam
-            | Selectable::XRayScope,
-        ) => "other",
-    }
 }
 
 fn others(supplies: &Supplies) -> [u16; 6] {
@@ -302,9 +283,22 @@ fn creation_value(creation: Option<Creation>) -> Created {
         None => Created::Nothing(NoneWord::None),
         Some(created) => Created::Made(CreatedRecord {
             centre: position_words(Creation::CENTRE),
-            pose: facing_name(Creation::FACING).to_owned(),
+            pose: match Creation::FACING {
+                Facing::Screen => "Front",
+                Facing::Left | Facing::Right => "other",
+            }
+            .to_owned(),
             energy: created.energy,
-            selection: selection_name(Creation::SELECTION).to_owned(),
+            selection: match Creation::SELECTION {
+                None => "None",
+                Some(Selectable::Ammo(Ammo::Missiles)) => "Missiles",
+                Some(
+                    Selectable::Ammo(Ammo::SuperMissiles | Ammo::PowerBombs)
+                    | Selectable::GrappleBeam
+                    | Selectable::XRayScope,
+                ) => "other",
+            }
+            .to_owned(),
             radius: [Creation::RADIUS.x.0, Creation::RADIUS.y.0],
         }),
     }
