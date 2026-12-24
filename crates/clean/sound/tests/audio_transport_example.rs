@@ -32,18 +32,22 @@ const fn mp(value: u8) -> MusicalPitch {
 const fn ep(value: u8) -> EffectPitch {
     EffectPitch::new(value).expect("admitted effect pitch")
 }
-fn invented_effects() -> BTreeMap<CueId, EffectClip> {
-    let ordinary = EffectClip {
+fn ordinary_effect(pitch: EffectPitch) -> EffectClip {
+    EffectClip {
         parts: Vec::from([EffectPartContent {
             spans: Vec::from([EffectSpan {
                 duration: EffectTurns(positive(20)),
-                pitch: ep(24),
+                pitch,
                 timbre: TimbreId(0),
                 motion: None,
             }]),
             loop_start: None,
         }]),
-    };
+    }
+}
+
+fn invented_effects(spin_pitch: EffectPitch) -> BTreeMap<CueId, EffectClip> {
+    let ordinary = ordinary_effect(ep(24));
     let door = EffectClip {
         parts: Vec::from_iter(std::iter::repeat_n(
             EffectPartContent {
@@ -63,7 +67,7 @@ fn invented_effects() -> BTreeMap<CueId, EffectClip> {
     };
     BTreeMap::from([
         (CueId::Footstep, ordinary.clone()),
-        (CueId::PlainSpin, ordinary.clone()),
+        (CueId::PlainSpin, ordinary_effect(spin_pitch)),
         (CueId::SpinEnded, ordinary.clone()),
         (CueId::Land, ordinary.clone()),
         (CueId::Beam, ordinary.clone()),
@@ -151,11 +155,11 @@ impl PrimaryGraph {
 }
 
 fn invented_content() -> Content {
-    invented_content_with(PrimaryGraph::Root(RootPhrase::Standard))
+    invented_content_with(PrimaryGraph::Root(RootPhrase::Standard), ep(24))
 }
 
-fn invented_content_with(primary: PrimaryGraph) -> Content {
-    let effects = invented_effects();
+fn invented_content_with(primary: PrimaryGraph, spin_pitch: EffectPitch) -> Content {
+    let effects = invented_effects(spin_pitch);
     let track = PrimaryGraph::Root(RootPhrase::Standard).track();
     let mut rows = opening_rows();
     let spin = rows
@@ -229,19 +233,67 @@ impl ContactCheckpoint {
     }
 }
 
+enum ActionCheckpoint {
+    Quiet,
+    Spinning(EffectPitch),
+}
+
+impl ActionCheckpoint {
+    const fn request(&self) -> Request {
+        match self {
+            Self::Quiet => Request::Absent,
+            Self::Spinning(_) => Request::Cue(CueId::PlainSpin),
+        }
+    }
+
+    fn group(&self) -> GroupState {
+        let request = self.request();
+        match *self {
+            Self::Quiet => quiet_group(Vec::from([ReleaseMemory::Inactive])),
+            Self::Spinning(pitch) => GroupState {
+                history: Vec::from([ReleaseMemory::Active(positive(2))]),
+                handled: request,
+                staged: request,
+                reply: Request::Absent,
+                playback: Playback::Active {
+                    cue: CueId::PlainSpin,
+                    parts: Vec::from([PartState::Live(LivePart {
+                        voice: EffectVoiceId::V7,
+                        cursor: 1,
+                        instruction: 0,
+                        pitch,
+                        fraction: 31,
+                        motion: None,
+                    })]),
+                },
+            },
+        }
+    }
+}
+
 fn new_audio() -> State {
     audio_with_contact(ContactCheckpoint::Quiet)
 }
 
 fn audio_with_contact(contact: ContactCheckpoint) -> State {
+    invented_audio(&ActionCheckpoint::Quiet, contact)
+}
+
+fn invented_audio(action: &ActionCheckpoint, contact: ContactCheckpoint) -> State {
     let resident = ResidentMusicReply {
         identity: "ordinary caller arrangement".into(),
         original_byte: 42,
     };
     State {
-        sender: SenderCheckpoint::new(OfferCurrent::ENABLED),
+        sender: SenderCheckpoint {
+            request_lines: enum_map::EnumMap::from_fn(|group| match group {
+                SoundGroup::Action => action.request(),
+                SoundGroup::Ambient | SoundGroup::Contact => Request::Absent,
+            }),
+            ..SenderCheckpoint::new(OfferCurrent::ENABLED)
+        },
         groups: enum_map::enum_map! {
-            SoundGroup::Action => quiet_group(vec![ReleaseMemory::Inactive]),
+            SoundGroup::Action => action.group(),
             SoundGroup::Ambient => quiet_group(vec![ReleaseMemory::Inactive]),
             SoundGroup::Contact => contact.group(),
         },
@@ -395,34 +447,13 @@ fn restore_effect_pitch_at_saved_boundaries() {
         effects: EffectCadence::WithoutService(TurnCount::ONE),
         music: TurnCount::ZERO,
     };
-    let cue = CueId::PlainSpin;
     for pitch in [0, 71] {
-        let mut content = invented_content();
-        let spin = content.effects.get_mut(&cue).expect("spin clip");
-        let part = spin.parts.first_mut().expect("spin part");
-        part.spans.first_mut().expect("spin span").pitch = ep(pitch);
+        let content = invented_content_with(PrimaryGraph::Root(RootPhrase::Standard), ep(pitch));
         let restored_content = restore_pitch(&content);
-        let mut audio = new_audio();
-        audio.sender.request_lines[SoundGroup::Action] = Request::Cue(cue);
-        let action = &mut audio.groups[SoundGroup::Action];
-        action.staged = Request::Cue(cue);
-        action.handled = action.staged;
-        let first_voice = action
-            .history
-            .first_mut()
-            .expect("first action voice history");
-        *first_voice = ReleaseMemory::Active(positive(2));
-        action.playback = Playback::Active {
-            cue,
-            parts: Vec::from([PartState::Live(LivePart {
-                voice: EffectVoiceId::V7,
-                cursor: 1,
-                instruction: 0,
-                pitch: ep(pitch),
-                fraction: 31,
-                motion: None,
-            })]),
-        };
+        let mut audio = invented_audio(
+            &ActionCheckpoint::Spinning(ep(pitch)),
+            ContactCheckpoint::Quiet,
+        );
         play(&mut audio, &restored_content, &[], one_effect_turn);
         let mut restored = restore_pitch(&audio);
         play(&mut restored, &restored_content, &[], one_effect_turn);
@@ -508,7 +539,7 @@ fn admission_refuses_a_song_graph_outside_its_shape() {
     .enumerate()
     {
         let audio = new_audio();
-        let content = invented_content_with(graph);
+        let content = invented_content_with(graph, ep(24));
         assert!(
             INVENTED.state(&audio, &content, None) == Err(Inadmissible::SongGraph),
             "graph fixture {index}"
