@@ -1007,63 +1007,88 @@ fn touch_rule<A>(touch: &RuleTouch, act: impl Fn(Option<&RuleStart>) -> A) -> To
     }
 }
 
-fn adjust<K, A: Clone>(
-    row: &mut Row<K, A>,
+fn adjusted<K, A: Clone>(
+    defaults: Row<K, A>,
     given: Option<&RuleRow>,
     act: impl Fn(Option<&RuleStart>) -> A,
-) {
+) -> Row<K, A> {
     let Some(supplied) = given else {
-        return;
+        return defaults;
     };
-    if let Some(touch) = &supplied.touch {
-        row.touch = touch_rule(touch, &act);
-    }
-    if let Some(hits) = &supplied.hits {
-        row.hits = hits
+    let touch = match &supplied.touch {
+        Some(touch) => touch_rule(touch, &act),
+        None => defaults.touch,
+    };
+    let hits = match &supplied.hits {
+        Some(hits) => hits
             .iter()
             .map(|hit| HitRule {
                 by: hit.by.iter().map(|by| hit_by(by)).collect(),
                 on: bodies(&hit.on),
                 act: act(hit.start.as_ref()),
             })
-            .collect();
+            .collect(),
+        None => defaults.hits,
+    };
+    Row {
+        member: defaults.member,
+        touch,
+        hits,
+    }
+}
+
+impl RulesRow {
+    fn family_override(&self, family: Family) -> Option<&RuleRow> {
+        match family {
+            Family::Bomb => &self.bomb,
+            Family::Crumble => &self.crumble,
+            Family::PowerBomb => &self.power_bomb,
+            Family::Shot => &self.shot,
+            Family::Speed => &self.speed,
+            Family::SuperMissile => &self.super_missile,
+        }
+        .as_ref()
+    }
+}
+
+impl MarkedNothingRows {
+    fn contact_override(&self, contact: MetAs) -> Option<&RuleRow> {
+        match contact {
+            MetAs::Bomb => &self.bomb,
+            MetAs::Crumble => &self.crumble,
+            MetAs::Shot => &self.shot,
+        }
+        .as_ref()
     }
 }
 
 fn rules(given: Option<&RulesRow>) -> Rules {
-    let mut rules = Rules::default();
+    let defaults = Rules::default();
     let Some(supplied) = given else {
-        return rules;
+        return defaults;
     };
-    for (family, defaults) in &mut rules.families {
-        let override_row = match family {
-            Family::Bomb => &supplied.bomb,
-            Family::Crumble => &supplied.crumble,
-            Family::PowerBomb => &supplied.power_bomb,
-            Family::Shot => &supplied.shot,
-            Family::Speed => &supplied.speed,
-            Family::SuperMissile => &supplied.super_missile,
-        };
-        adjust(defaults, override_row.as_ref(), family_act);
-    }
-    if let Some(authored) = &supplied.marked_nothing {
-        for (contact, defaults) in &mut rules.marked_nothing {
-            let override_row = match contact {
-                MetAs::Bomb => &authored.bomb,
-                MetAs::Crumble => &authored.crumble,
-                MetAs::Shot => &authored.shot,
-            };
-            adjust(defaults, override_row.as_ref(), marked_nothing_act);
-        }
-    }
+    let families = defaults
+        .families
+        .map(|family, row| adjusted(row, supplied.family_override(family), family_act));
+    let marked_nothing = match &supplied.marked_nothing {
+        Some(authored) => defaults.marked_nothing.map(|contact, row| {
+            adjusted(row, authored.contact_override(contact), marked_nothing_act)
+        }),
+        None => defaults.marked_nothing,
+    };
     Rules {
+        families,
+        marked_nothing,
         limits: DrawLimits {
-            row: supplied.row.unwrap_or(rules.limits.row),
-            crossing_row: supplied.crossing_row.unwrap_or(rules.limits.crossing_row),
-            column: supplied.column.unwrap_or(rules.limits.column),
-            buffer_blocks: supplied.buffer_blocks.unwrap_or(rules.limits.buffer_blocks),
+            row: supplied.row.unwrap_or(defaults.limits.row),
+            crossing_row: supplied
+                .crossing_row
+                .unwrap_or(defaults.limits.crossing_row),
+            column: supplied.column.unwrap_or(defaults.limits.column),
+            buffer_blocks: supplied
+                .buffer_blocks
+                .unwrap_or(defaults.limits.buffer_blocks),
         },
-        ..rules
     }
 }
 
