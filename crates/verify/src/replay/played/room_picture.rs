@@ -46,24 +46,39 @@ fn assert_room_palette(
     video: &game::state::video::Video,
     current: &oracle_record::FrameRecord,
 ) {
-    use game::state::video::CgramWord;
+    use game::state::video::{CGRAM_COLOURS, CgramWord};
 
-    let physical_matches = video
-        .memory
-        .cgram
-        .iter()
-        .zip(current.cgram.iter())
-        .enumerate()
-        .all(|(slot, (actual, &expected))| !colours::shown(slot) || actual == &CgramWord(expected));
-    let prepared_matches = video
-        .batch
-        .cgram
-        .iter()
-        .zip(current.wram[0xc000..0xc200].as_chunks::<2>().0)
-        .enumerate()
-        .all(|(slot, (actual, expected))| {
-            !colours::shown(slot) || actual == &CgramWord(u16::from_le_bytes(*expected))
-        });
-    assert!(physical_matches, "physical CGRAM at cut {cut}");
-    assert!(prepared_matches, "prepared CGRAM at cut {cut}");
+    const PREPARED_PALETTE_START: usize = 0xc000;
+    const COLOUR_BYTES: usize = size_of::<u16>();
+    const PREPARED_PALETTE_END: usize = PREPARED_PALETTE_START + CGRAM_COLOURS * COLOUR_BYTES;
+
+    let Some(prepared_bytes) = current
+        .wram
+        .get(PREPARED_PALETTE_START..PREPARED_PALETTE_END)
+    else {
+        panic!("cut {cut} prepared palette is incomplete");
+    };
+    let (prepared_words, _) = prepared_bytes.as_chunks::<COLOUR_BYTES>();
+    let prepared = prepared_words
+        .first_chunk::<CGRAM_COLOURS>()
+        .expect("checked prepared palette extent");
+    let Ok(physical): Result<&[u16; CGRAM_COLOURS], _> = current.cgram.as_ref().try_into() else {
+        panic!("cut {cut} physical palette has the wrong extent");
+    };
+    for (slot, (actual, &expected)) in video.memory.cgram.iter().zip(physical).enumerate() {
+        if colours::shown(slot) {
+            assert!(
+                *actual == CgramWord(expected),
+                "cut {cut} physical palette at slot {slot}"
+            );
+        }
+    }
+    for (slot, (actual, &expected)) in video.batch.cgram.iter().zip(prepared).enumerate() {
+        if colours::shown(slot) {
+            assert!(
+                *actual == CgramWord(u16::from_le_bytes(expected)),
+                "cut {cut} prepared palette at slot {slot}"
+            );
+        }
+    }
 }
