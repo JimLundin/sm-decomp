@@ -148,10 +148,19 @@ impl Default for Places {
     }
 }
 
+#[derive(PartialEq, Eq)]
+pub(crate) enum Acquisition {
+    FoundFreeSlot,
+    NoFreeSlot,
+}
+
 impl Places {
-    pub(crate) fn take(&mut self, occupant: Place) -> bool {
-        let highest_free = self.0.iter_mut().rev().find(|place| **place == Place::Free);
-        highest_free.map(|place| *place = occupant).is_some()
+    pub(crate) fn take(&mut self, occupant: Place) -> Acquisition {
+        let Some(place) = self.0.iter_mut().rev().find(|place| **place == Place::Free) else {
+            return Acquisition::NoFreeSlot;
+        };
+        *place = occupant;
+        Acquisition::FoundFreeSlot
     }
 
     pub(crate) fn capacity(&self) -> ReactionCapacity {
@@ -162,20 +171,19 @@ impl Places {
         }
     }
 
-    pub(crate) fn hold_until_run(&mut self) -> bool {
+    pub(crate) fn hold_until_run(&mut self) -> Acquisition {
         self.take(Place::HeldUntilRun)
     }
 
     pub(crate) fn start_running(&mut self, running: Running, change: Change) -> Change {
-        if self.take(Place::Running(running)) {
-            change
-        } else {
-            Change::LeftAsItIs
+        match self.take(Place::Running(running)) {
+            Acquisition::FoundFreeSlot => change,
+            Acquisition::NoFreeSlot => Change::LeftAsItIs,
         }
     }
 
     pub(crate) fn touch_scroll(&mut self, cell: Cell) {
-        if !self.hold_until_run() {
+        if self.hold_until_run() == Acquisition::NoFreeSlot {
             return;
         }
         let scrolls_at_cell = self.0.iter_mut().filter_map(|place| match place {

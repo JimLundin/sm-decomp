@@ -12,7 +12,7 @@ use crate::frame::{Frame, Refused};
 use crate::inputs::{Meeting, Motion, Placement, Request, Run};
 use crate::motion::{ROWS_COUNTED, by_kind};
 use crate::places::{
-    Place, PlaceNumber, Places, ReactingCell, Room, Running, ScrollReaction, Touched,
+    Acquisition, Place, PlaceNumber, Places, ReactingCell, Room, Running, ScrollReaction, Touched,
 };
 use crate::report::{Answer, Report};
 use crate::rules::{HoldUntilRun, ReactionContact, Rules};
@@ -59,13 +59,13 @@ impl State {
             changes: changes.to_vec(),
             touched: Touched::No,
         });
-        if self.places.take(occupant) {
+        if self.places.take(occupant) == Acquisition::FoundFreeSlot {
             self.cells.place_scroll(cell);
         }
     }
 
     fn mount_stand_in(&mut self, cell: Cell, way: types::room_cell::StandInWay, reach: i8) {
-        if self.places.take(Place::Free) {
+        if self.places.take(Place::Free) == Acquisition::FoundFreeSlot {
             self.cells.place_stand_in(cell, way, reach);
         }
     }
