@@ -111,13 +111,12 @@ pub(crate) fn released_pose_proposal(ram: &[u8]) -> Result<Option<player::pose::
     if Phase::native(ram)? != Phase::Released {
         return Ok(None);
     }
-    let pose = word(ram, 0x0a28)?;
-    if pose == u16::MAX {
-        return Ok(None);
+    match word(ram, 0x0a28)? {
+        u16::MAX => Ok(None),
+        pose => data::assets::samus::map::key_of(data::pose::PoseId(pose))
+            .map(Some)
+            .ok_or_else(|| data_failure(None, "native release pose proposal")),
     }
-    data::assets::samus::map::key_of(data::pose::PoseId(pose))
-        .map(Some)
-        .ok_or_else(|| data_failure(None, "native release pose proposal"))
 }
 
 fn word(ram: &[u8], at: usize) -> Result<u16, Outcome> {
