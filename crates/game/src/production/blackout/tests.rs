@@ -4,6 +4,7 @@ use super::{
     ShaftStage, StandingFrame, StandingStrips, State, StationId, TimerActivity, TimerCentiseconds,
     Video, Work, WorkPass, save_files,
 };
+use crate::state::video::VramWord;
 use ::save_files::SaveFormat;
 use ::save_files::{BatteryImage, EncodedRun, SaveFilesState};
 use scenes::blackout::{
@@ -466,6 +467,30 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     check_standing_publication(restored, &content, &live);
 }
 
+struct ExpectedWord {
+    address: VramWord,
+    expected: u16,
+}
+
+const STANDING_VRAM_WORDS: [ExpectedWord; 4] = [
+    ExpectedWord {
+        address: VramWord(0x6000),
+        expected: 1,
+    },
+    ExpectedWord {
+        address: VramWord(0x6100),
+        expected: 0x55,
+    },
+    ExpectedWord {
+        address: VramWord(0x6080),
+        expected: 3,
+    },
+    ExpectedWord {
+        address: VramWord(0x6180),
+        expected: 7,
+    },
+];
+
 fn check_standing_publication(
     restored: (State, Video, Cartridge, Clock),
     content: &Content,
@@ -523,13 +548,23 @@ fn check_standing_publication(
     assert_eq!(video.memory.oam, expected_oam);
     assert_eq!(video.batch.sprites, SlotsUsed(0));
     assert_eq!(published.standing_publication, strips);
-    for (word, expected) in [(0x6000, 1), (0x6100, 0x55), (0x6080, 3), (0x6180, 7)] {
+    for ExpectedWord {
+        address: VramWord(address),
+        expected,
+    } in STANDING_VRAM_WORDS
+    {
+        let word = usize::from(address);
         assert_eq!(video.memory.vram.as_slice()[word], expected);
     }
     let repeated = state
         .advance((&mut video, &mut cartridge, &mut clock), publish, content)
         .unwrap();
     assert_eq!(repeated.standing_publication, StandingStrips::default());
+}
+
+struct StandingRefusal {
+    standing: StandingFrame,
+    expected: Fault,
 }
 
 #[test]
@@ -560,9 +595,15 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
         step: Step(1),
         ..frame
     };
-    for (standing, expected) in [
-        (wrong_aim, Fault::StandingPose),
-        (missing_step, Fault::StandingArt),
+    for StandingRefusal { standing, expected } in [
+        StandingRefusal {
+            standing: wrong_aim,
+            expected: Fault::StandingPose,
+        },
+        StandingRefusal {
+            standing: missing_step,
+            expected: Fault::StandingArt,
+        },
     ] {
         let result = state.advance(
             (&mut video, &mut cartridge, &mut clock),
