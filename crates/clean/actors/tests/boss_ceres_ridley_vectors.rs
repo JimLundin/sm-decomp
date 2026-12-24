@@ -3599,6 +3599,11 @@ struct RoomsAfter {
     ridley_outcome: Option<RidleyOutcome>,
 }
 
+struct SeenDoor {
+    slot: Slot,
+    door: CeresDoor,
+}
+
 struct Checks<'a> {
     id: &'a str,
     failures: Vec<String>,
@@ -3612,6 +3617,37 @@ impl Checks<'_> {
                 "{id}: {field}: expected {expected:?}, got {actual:?}"
             ));
         }
+    }
+
+    fn compare_door(&mut self, row: &DoorLeftRow, seen: &SeenDoor, turns: &[ActorTurn]) {
+        let &SeenDoor { slot, door } = seen;
+        let turn = turns.iter().find(|turn| turn.at == slot);
+        let field = format!("door {}", slot.ordinal());
+        let observed = phase_row(
+            door.presentation(&door_fixture::reference()).unwrap().phase,
+            door.cursor.hold.get(),
+        );
+        self.compare(
+            &field,
+            &PhaseRow {
+                phase: row.phase,
+                step: row.step,
+                wait: row.wait,
+            },
+            &observed,
+        );
+        let read = row.read.and_then(|_| match turn?.action {
+            ActorAction::Door {
+                shake_frames_left, ..
+            } => Some(shake_frames_left),
+            ActorAction::Ridley { .. }
+            | ActorAction::Warning { .. }
+            | ActorAction::Overlay { .. }
+            | ActorAction::Vent(_) => None,
+        });
+        self.compare(&format!("{field} read"), &row.read, &read);
+        let shake = turn.and_then(ActorTurn::shake).map(size_row);
+        self.compare(&format!("{field} shake"), &row.shake, &shake);
     }
 }
 
@@ -4033,43 +4069,17 @@ impl StationVector {
         let Some(expected) = &self.after.doors else {
             return;
         };
-        let doors: Vec<(Slot, CeresDoor)> = actors
+        let doors: Vec<SeenDoor> = actors
             .occupied()
-            .filter_map(|(at, actor)| match actor {
-                StationActor::Room(RoomActor::Door(door)) => Some((at, *door)),
+            .filter_map(|(slot, actor)| match actor {
+                StationActor::Room(RoomActor::Door(door)) => Some(SeenDoor { slot, door: *door }),
                 StationActor::Room(RoomActor::Vent(_) | RoomActor::MountedVent(_))
                 | StationActor::Head(_) => None,
             })
             .collect();
         checks.compare("doors", &expected.len(), &doors.len());
-        for ((at, door), row) in doors.iter().zip(expected) {
-            let turn = turns.iter().find(|turn| turn.at == *at);
-            let field = format!("door {}", at.ordinal());
-            let observed = phase_row(
-                door.presentation(&door_fixture::reference()).unwrap().phase,
-                door.cursor.hold.get(),
-            );
-            checks.compare(
-                &field,
-                &PhaseRow {
-                    phase: row.phase,
-                    step: row.step,
-                    wait: row.wait,
-                },
-                &observed,
-            );
-            let read = row.read.and_then(|_| match turn?.action {
-                ActorAction::Door {
-                    shake_frames_left, ..
-                } => Some(shake_frames_left),
-                ActorAction::Ridley { .. }
-                | ActorAction::Warning { .. }
-                | ActorAction::Overlay { .. }
-                | ActorAction::Vent(_) => None,
-            });
-            checks.compare(&format!("{field} read"), &row.read, &read);
-            let shake = turn.and_then(ActorTurn::shake).map(size_row);
-            checks.compare(&format!("{field} shake"), &row.shake, &shake);
+        for (seen, row) in doors.iter().zip(expected) {
+            checks.compare_door(row, seen, turns);
         }
     }
 
