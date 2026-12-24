@@ -70,7 +70,7 @@ pub fn answer_population(
         music: Vec::new(),
     };
     for &entry in &population.entries {
-        placing.place(entry, sets, door_program)?;
+        placing.place(entry, sets, door_program).ok()?;
     }
     let placement = PopulationPlacement {
         actors: StationActors::new(placing.roster).ok()?,
@@ -87,35 +87,38 @@ pub fn answer_population(
     Some((placement, reply))
 }
 
+enum MountRefusal {
+    OutsideEscape,
+    NoLeadingOverlay,
+}
+
 impl Placing {
     fn place(
         &mut self,
         entry: PopulationEntry,
         sets: &PopulationColourSets,
         door_program: &DoorProgram,
-    ) -> Option<()> {
+    ) -> Result<(), MountRefusal> {
         let PopulationEntry { family, place } = entry;
-        let variant = match family {
-            ActorFamily::Door(facing) => DoorVariant::ordinary(facing),
-            ActorFamily::RidleyDoor => DoorVariant::RidleyDoor,
-            ActorFamily::ShaftDoor => DoorVariant::ShaftDoor,
-            ActorFamily::GetawayWall(side) => DoorVariant::wall(side),
-            ActorFamily::ShaftOverlay => {
-                self.shaft(place, sets);
-                return Some(());
-            }
-            ActorFamily::Vent(mount) => return self.vent(mount, place),
-            ActorFamily::Ridley => {
-                self.ridley(sets);
-                return Some(());
-            }
-            ActorFamily::Shutter | ActorFamily::Other { .. } => return Some(()),
-        };
-        let placement = CeresDoor::place(variant, place, self.station.stage, door_program);
+        let stage = self.station.stage;
+        let door = |variant| CeresDoor::place(variant, place, stage, door_program);
+        match family {
+            ActorFamily::Door(facing) => self.admit_door(door(DoorVariant::ordinary(facing)), sets),
+            ActorFamily::RidleyDoor => self.admit_door(door(DoorVariant::RidleyDoor), sets),
+            ActorFamily::ShaftDoor => self.admit_door(door(DoorVariant::ShaftDoor), sets),
+            ActorFamily::GetawayWall(side) => self.admit_door(door(DoorVariant::wall(side)), sets),
+            ActorFamily::ShaftOverlay => self.shaft(place, sets),
+            ActorFamily::Vent(mount) => self.vent(mount, place)?,
+            ActorFamily::Ridley => self.ridley(sets),
+            ActorFamily::Shutter | ActorFamily::Other { .. } => {}
+        }
+        Ok(())
+    }
+
+    fn admit_door(&mut self, placement: crate::door::Placement, sets: &PopulationColourSets) {
         self.roster
             .push(StationActor::Room(RoomActor::Door(placement.door)));
         self.lay_door_colours(placement.colours, sets);
-        Some(())
     }
 
     fn shaft(&mut self, place: Pair<Px>, sets: &PopulationColourSets) {
@@ -142,27 +145,27 @@ impl Placing {
         advance_random(&mut self.random).0
     }
 
-    fn vent(&mut self, mount: VentMount, place: Pair<Px>) -> Option<()> {
+    fn vent(&mut self, mount: VentMount, place: Pair<Px>) -> Result<(), MountRefusal> {
         let actor = match mount {
             VentMount::Facing(facing) => RoomActor::Vent(Vent::place(facing, place, self.draw())),
             VentMount::ShaftLeft => self.mounted(VentFacing::Left, place)?,
             VentMount::ShaftRight => self.mounted(VentFacing::Right, place)?,
         };
         self.roster.push(StationActor::Room(actor));
-        Some(())
+        Ok(())
     }
 
-    fn can_mount_vent(&self) -> bool {
-        self.station.stage == Stage::Escape
-            && matches!(self.roster.first(), Some(StationActor::Head(head)) if matches!(**head, HeadActor::Overlay(_)))
-    }
-
-    fn mounted(&mut self, facing: VentFacing, place: Pair<Px>) -> Option<RoomActor> {
-        if !self.can_mount_vent() {
-            return None;
+    fn mounted(&mut self, facing: VentFacing, place: Pair<Px>) -> Result<RoomActor, MountRefusal> {
+        match (self.station.stage, self.roster.first()) {
+            (Stage::Escape, Some(StationActor::Head(head)))
+                if matches!(**head, HeadActor::Overlay(_)) =>
+            {
+                let vent = Vent::place(facing, place, self.draw());
+                Ok(RoomActor::MountedVent(MountedVent::new(vent)))
+            }
+            (Stage::Escape, _) => Err(MountRefusal::NoLeadingOverlay),
+            _ => Err(MountRefusal::OutsideEscape),
         }
-        let vent = Vent::place(facing, place, self.draw());
-        Some(RoomActor::MountedVent(MountedVent::new(vent)))
     }
 
     fn ridley(&mut self, sets: &PopulationColourSets) {
