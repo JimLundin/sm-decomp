@@ -218,6 +218,15 @@ pub(crate) enum PlayedWindow {
     Flyby { first: u64, output_fields: usize },
 }
 
+impl PlayedWindow {
+    fn is_for(&self, provider: InputProvider) -> bool {
+        match self {
+            Self::FightPicture { .. } => provider == InputProvider::ScopedCeresFightPicture,
+            Self::Flyby { .. } => provider == InputProvider::ScopedCeresFlyby,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct DoorAppend {
@@ -591,74 +600,6 @@ pub enum IndexFault {
     DuplicateSelection(CaseId),
 }
 
-fn scope_valid(case: &Case) -> bool {
-    let owners: BTreeSet<&Responsibility> = case.responsibilities.iter().collect();
-    owners.len() == case.responsibilities.len()
-        && output_cut_valid(case)
-        && super::recorded::Witness::valid_for(case)
-}
-
-const fn output_cut_valid(case: &Case) -> bool {
-    let Some(cut) = case.expectations.output_cut else {
-        return true;
-    };
-    matches!(case.first_cut(), Some(first) if cut >= first)
-        && cut <= case.end.cut_inclusive
-        && !case.expectations.outputs.is_empty()
-}
-
-fn played_window_valid(case: &Case) -> bool {
-    match case.expectations.played.as_ref() {
-        None => true,
-        Some(PlayedWindow::FightPicture { .. }) => {
-            case.inputs == InputProvider::ScopedCeresFightPicture
-        }
-        Some(PlayedWindow::Flyby { .. }) => case.inputs == InputProvider::ScopedCeresFlyby,
-    }
-}
-
-fn start_valid(case: &Case) -> bool {
-    match &case.start {
-        Start::NativeOpportunity {
-            path,
-            sha256,
-            video_frame,
-            source_start_index,
-            source_completion_index,
-        } => {
-            !path.as_os_str().is_empty()
-                && valid_hash(sha256)
-                && *video_frame == case.end.cut_inclusive
-                && source_start_index < source_completion_index
-        }
-        Start::PlayedContinuation { seed, frame } => {
-            *seed < *frame
-                && *frame < case.end.cut_inclusive
-                && matches!(
-                    case.inputs,
-                    InputProvider::PlayedShaftSound
-                        | InputProvider::PlayedRoomOutputs
-                        | InputProvider::PlayedShaftScroll
-                        | InputProvider::ShaftPictures
-                )
-        }
-        Start::CacheCut { frame } => {
-            *frame < case.end.cut_inclusive
-                || (*frame == case.end.cut_inclusive && case.first_cut() == Some(*frame))
-        }
-        Start::NativeSeed { path, sha256 } => !path.as_os_str().is_empty() && valid_hash(sha256),
-        Start::NativeSenderOffer { source_id } => matches!(
-            case.sender_packet(),
-            Ok(packet) if *source_id < packet.windows && packet.row == case.row
-        ),
-        Start::ConstructedSenderOffer { control } => {
-            control.has_cues()
-                && case.row == "constructed-sender-queue"
-                && case.end.cut_inclusive == 0
-        }
-    }
-}
-
 pub(crate) struct Window<'a> {
     pub row: &'a str,
     pub origin: u64,
@@ -720,6 +661,66 @@ impl Case {
             .ok_or_else(|| super::data_failure(None, "scoped provider fixture"))
     }
 
+    fn has_consistent_scope(&self) -> bool {
+        let owners: BTreeSet<&Responsibility> = self.responsibilities.iter().collect();
+        owners.len() == self.responsibilities.len()
+            && self.is_cut_admitted()
+            && super::recorded::Witness::valid_for(self)
+    }
+
+    const fn is_cut_admitted(&self) -> bool {
+        let Some(cut) = self.expectations.output_cut else {
+            return true;
+        };
+        matches!(self.first_cut(), Some(first) if cut >= first)
+            && cut <= self.end.cut_inclusive
+            && !self.expectations.outputs.is_empty()
+    }
+
+    fn is_start_admitted(&self) -> bool {
+        match &self.start {
+            Start::NativeOpportunity {
+                path,
+                sha256,
+                video_frame,
+                source_start_index,
+                source_completion_index,
+            } => {
+                !path.as_os_str().is_empty()
+                    && valid_hash(sha256)
+                    && *video_frame == self.end.cut_inclusive
+                    && source_start_index < source_completion_index
+            }
+            Start::PlayedContinuation { seed, frame } => {
+                *seed < *frame
+                    && *frame < self.end.cut_inclusive
+                    && matches!(
+                        self.inputs,
+                        InputProvider::PlayedShaftSound
+                            | InputProvider::PlayedRoomOutputs
+                            | InputProvider::PlayedShaftScroll
+                            | InputProvider::ShaftPictures
+                    )
+            }
+            Start::CacheCut { frame } => {
+                *frame < self.end.cut_inclusive
+                    || (*frame == self.end.cut_inclusive && self.first_cut() == Some(*frame))
+            }
+            Start::NativeSeed { path, sha256 } => {
+                !path.as_os_str().is_empty() && valid_hash(sha256)
+            }
+            Start::NativeSenderOffer { source_id } => matches!(
+                self.sender_packet(),
+                Ok(packet) if *source_id < packet.windows && packet.row == self.row
+            ),
+            Start::ConstructedSenderOffer { control } => {
+                control.has_cues()
+                    && self.row == "constructed-sender-queue"
+                    && self.end.cut_inclusive == 0
+            }
+        }
+    }
+
     pub fn validate(&self) -> Result<(), IndexFault> {
         let case = self;
         let declared = case
@@ -757,7 +758,7 @@ impl Case {
         }
         if (case.expectations.projection.is_some()
             && case.inputs != InputProvider::NativeSearchInputs)
-            || !played_window_valid(case)
+            || matches!(case.expectations.played.as_ref(), Some(window) if !window.is_for(case.inputs))
             || case.id.as_str().is_empty()
             || case.description.trim().is_empty()
             || case.description.contains(['\r', '\n'])
@@ -767,8 +768,8 @@ impl Case {
             || case.responsibilities.is_empty()
             || (declared == 0 && case.inputs != InputProvider::Unavailable)
             || unique.len() != declared
-            || !start_valid(case)
-            || !scope_valid(case)
+            || !case.is_start_admitted()
+            || !case.has_consistent_scope()
             || !super::borrowed::is_valid(case)
             || case.borrowed.iter().any(|borrowed| {
                 borrowed.fields.is_empty()
