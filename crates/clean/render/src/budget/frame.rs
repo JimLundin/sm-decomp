@@ -20,11 +20,11 @@ impl SlotsUsed {
         rules: Rules,
         mode: Placing,
     ) -> Result<Option<Placement>, PastTheReach> {
-        let placement = match rules.slots.next(*self) {
-            Next::Free(slot) => Placement::Slot(slot),
-            Next::PastTheEnd(_) | Next::AtTheReach if mode == Placing::Capped => return Ok(None),
-            Next::PastTheEnd(setting) => Placement::Beyond(setting),
-            Next::AtTheReach => return Err(PastTheReach),
+        let placement = match (rules.slots.next(*self), mode) {
+            (Next::Free(slot), _) => Placement::Slot(slot),
+            (Next::PastTheEnd(_) | Next::AtTheReach, Placing::Capped) => return Ok(None),
+            (Next::PastTheEnd(setting), _) => Placement::Beyond(setting),
+            (Next::AtTheReach, _) => return Err(PastTheReach),
         };
         *self = match mode {
             Placing::Wrapping => Self(rules.slots.wrapped(*self, 1).get()),
