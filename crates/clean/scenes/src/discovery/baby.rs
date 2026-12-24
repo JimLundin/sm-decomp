@@ -36,14 +36,19 @@ impl BabyTurn {
 
 fn turn(baby: Hatchling, release: HatchRelease, samus: Pair<i32>, rules: &Rules) -> BabyTurn {
     match baby.motion {
-        BabyMotion::Inside if release == HatchRelease::Released => BabyTurn::quiet(Hatchling {
-            motion: BabyMotion::Rising {
-                vertical: Speed::STILL,
-                slime: Slime::Clinging,
-            },
-            ..baby
-        }),
-        BabyMotion::Inside => BabyTurn::quiet(baby),
+        BabyMotion::Inside => {
+            let after_release = match release {
+                HatchRelease::Inside => baby,
+                HatchRelease::Released => Hatchling {
+                    motion: BabyMotion::Rising {
+                        vertical: Speed::STILL,
+                        slime: Slime::Clinging,
+                    },
+                    ..baby
+                },
+            };
+            BabyTurn::quiet(after_release)
+        }
         BabyMotion::Rising { .. } => rise(baby, samus.y, rules),
         BabyMotion::Hovering { left } => BabyTurn::quiet(Hatchling {
             motion: hover(left),
