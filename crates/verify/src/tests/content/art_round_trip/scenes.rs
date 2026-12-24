@@ -167,10 +167,15 @@ impl Departure {
             &pixels.bytes,
         );
 
-        let original_references = [0xccad, 0xcd85, 0xcd8d, 0xcd95, 0xcd9d, 0xccc3, 0xccd7];
+        let original_references = &ZEBES_PICTURE_SOURCES;
         assert_eq!(zebes.art.pictures.len(), original_references.len());
-        for (id, ((reference, drawing), original)) in
-            (1..).zip(zebes.art.pictures.iter().zip(original_references))
+        for (
+            (reference, drawing),
+            &OriginalZebesPicture {
+                id,
+                pointer: original,
+            },
+        ) in zebes.art.pictures.iter().zip(original_references)
         {
             assert_eq!(reference.0, id, "{} Zebes picture id", check.path);
             let pointer = u16::from_le_bytes(*span(rom, 0x8b, original, 2).first_chunk().unwrap());
@@ -183,6 +188,42 @@ impl Departure {
         }
     }
 }
+
+struct OriginalZebesPicture {
+    id: u16,
+    pointer: u16,
+}
+
+const ZEBES_PICTURE_SOURCES: [OriginalZebesPicture; 7] = [
+    OriginalZebesPicture {
+        id: 1,
+        pointer: 0xccad,
+    },
+    OriginalZebesPicture {
+        id: 2,
+        pointer: 0xcd85,
+    },
+    OriginalZebesPicture {
+        id: 3,
+        pointer: 0xcd8d,
+    },
+    OriginalZebesPicture {
+        id: 4,
+        pointer: 0xcd95,
+    },
+    OriginalZebesPicture {
+        id: 5,
+        pointer: 0xcd9d,
+    },
+    OriginalZebesPicture {
+        id: 6,
+        pointer: 0xccc3,
+    },
+    OriginalZebesPicture {
+        id: 7,
+        pointer: 0xccd7,
+    },
+];
 
 fn descriptors(
     check: &mut Check,
