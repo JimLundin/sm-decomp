@@ -327,12 +327,13 @@ fn patch(
     let first = words / TILE_WORDS;
     let tiles = sheet(bytes, Depth::Four).ok_or_else(|| read.refused(Why::Layout))?;
     if tiles.as_slice().len() > usize::from(capacity.saturating_sub(first)) {
-        return Err(read.refused(Why::Layout));
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok(SheetPatch {
+            first: TileRef(first),
+            tiles,
+        })
     }
-    Ok(SheetPatch {
-        first: TileRef(first),
-        tiles,
-    })
 }
 
 fn place(dest: u16) -> Option<Place> {
