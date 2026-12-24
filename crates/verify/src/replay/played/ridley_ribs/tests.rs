@@ -5,7 +5,11 @@ const LAST_FIGHT_CUT: u64 = 1614;
 const FIGHT: &str = "chain-any-0006-E0B5";
 const FIRST_REVEAL: u64 = 577;
 use super::super::{open_rows, read_lock, tests};
-use super::*;
+use super::{
+    BEAT_FIELD, Beat, FightRibs, FrameRecord, LOWER_FIELD, Observation, Outcome, STRIP_STARTS,
+    STRIP_WORDS, UPPER_FIELD, Video, admit, clock_fields, data_failure, decode_clock, picture,
+    span, strip,
+};
 use crate::source::VRAM_WRITE_QUEUE;
 use crate::source::VRAM_WRITE_QUEUE_TAIL;
 use actors::bosses::ridley::fight::RibLook;
