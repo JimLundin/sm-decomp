@@ -6,7 +6,9 @@ use actors::population::roster::{HeadActor, RoomActor, StationActor, StationProg
 use actors::population::stage::{ColourSet, Stage};
 use actors::vent::VentMount;
 use actors::vent::puff::VentFacing;
-use actors::{ActorFamily, ColourRun, Population, PopulationEntry, answer_population};
+use actors::{
+    ActorFamily, ColourRun, Population, PopulationEntry, PopulationReply, answer_population,
+};
 use core::num::Wrapping;
 use enum_map::enum_map;
 use render::{ActorOwner, Colour, ColourOwner, SEEN_COLOURS, SeenColours};
@@ -318,6 +320,28 @@ fn expected_run(row: &ReplyRow, sets: &PopulationColourSets) -> ColourRun {
     }
 }
 
+struct ObservedPlacement {
+    support: PopulationSupport,
+    placed: Vec<PlacedRow>,
+    stage: Stage,
+    draws: u16,
+    held: Vec<ActorName>,
+    colours: Vec<ColourRun>,
+}
+
+impl ObservedPlacement {
+    const fn unsupported(stage: Stage) -> Self {
+        Self {
+            support: PopulationSupport::Unsupported,
+            placed: Vec::new(),
+            stage,
+            draws: 0,
+            held: Vec::new(),
+            colours: Vec::new(),
+        }
+    }
+}
+
 impl PopulationVector {
     pub(crate) fn check(&self) -> Vec<String> {
         let sets = colour_sets();
@@ -346,30 +370,48 @@ impl PopulationVector {
             &sets,
             &crate::door_fixture::reference(),
         );
-        let support = if placing.is_some() {
-            PopulationSupport::Supported
-        } else {
-            PopulationSupport::Unsupported
+        let observed = match placing {
+            Some((placement, reply)) => self.observe_placement(&placement, reply),
+            None => ObservedPlacement::unsupported(station.stage),
         };
-        let (placed, stage, draws, held, colours) = match placing {
-            Some((placement, reply)) => (
-                placement
-                    .actors
-                    .occupied()
-                    .map(|(_, actor)| placed_row(actor, &placement, &self.id))
-                    .collect::<Vec<PlacedRow>>(),
-                placement.station.stage,
-                reply.draws,
-                actor_names(&placement.actors),
-                reply.colours,
-            ),
-            None => (Vec::new(), station.stage, 0, Vec::new(), Vec::new()),
-        };
+        observed.check(self, &sets)
+    }
+
+    fn observe_placement(
+        &self,
+        placement: &PopulationPlacement,
+        reply: PopulationReply,
+    ) -> ObservedPlacement {
+        ObservedPlacement {
+            support: PopulationSupport::Supported,
+            placed: placement
+                .actors
+                .occupied()
+                .map(|(_, actor)| placed_row(actor, placement, &self.id))
+                .collect(),
+            stage: placement.station.stage,
+            draws: reply.draws,
+            held: actor_names(&placement.actors),
+            colours: reply.colours,
+        }
+    }
+}
+
+impl ObservedPlacement {
+    fn check(self, vector: &PopulationVector, sets: &PopulationColourSets) -> Vec<String> {
+        let Self {
+            support,
+            placed,
+            stage,
+            draws,
+            held,
+            colours,
+        } = self;
         let mut failures = Vec::new();
         let mut differ = |what: &str, expected: String, found: String| {
-            failures.extend(difference(&self.id, what, &expected, &found));
+            failures.extend(difference(&vector.id, what, &expected, &found));
         };
-        let after = &self.after;
+        let after = &vector.after;
         differ(
             "support",
             format!("{:?}", after.support),
@@ -392,8 +434,7 @@ impl PopulationVector {
         }
         differ("held", format!("{:?}", after.held), format!("{held:?}"));
         if let Some(rows) = &after.reply {
-            let expected: Vec<ColourRun> =
-                rows.iter().map(|row| expected_run(row, &sets)).collect();
+            let expected: Vec<ColourRun> = rows.iter().map(|row| expected_run(row, sets)).collect();
             differ("reply", format!("{expected:?}"), format!("{colours:?}"));
         }
         failures
