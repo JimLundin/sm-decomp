@@ -290,7 +290,16 @@ impl PlayingPart<'_> {
             live.advance_pitch();
             return;
         }
-        if live.motion.is_none() && hold_release(live, &mut self.release) {
+        let remaining = match (&live.motion, self.release) {
+            (None, ReleaseMemory::Inactive) => {
+                live.instruction = 1;
+                Some(NonZeroU8::MIN)
+            }
+            (None, ReleaseMemory::Active(count)) => count_down(count),
+            (Some(_), _) => None,
+        };
+        if let Some(left) = remaining {
+            self.release = ReleaseMemory::Active(left);
             return;
         }
         self.release = ReleaseMemory::Inactive;
@@ -306,23 +315,6 @@ impl PlayingPart<'_> {
         }
     }
 }
-const fn hold_release(live: &mut LivePart, release: &mut ReleaseMemory) -> bool {
-    let left = match *release {
-        ReleaseMemory::Inactive => {
-            live.instruction = 1;
-            NonZeroU8::MIN
-        }
-        ReleaseMemory::Active(count) => {
-            let Some(left) = count_down(count) else {
-                return false;
-            };
-            left
-        }
-    };
-    *release = ReleaseMemory::Active(left);
-    true
-}
-
 const MAX_FRACTION: u16 = u16::from_le_bytes([u8::MAX, 0]);
 
 impl LivePart {
