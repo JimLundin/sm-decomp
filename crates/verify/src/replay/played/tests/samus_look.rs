@@ -56,8 +56,8 @@ fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outc
                 return Ok(());
             }
             let _ = turn.advance(&mut base)?;
-            if let Some((pending_plain, pending_mounted)) = &mut pending {
-                continue_pending(pending_plain, pending_mounted, turn)?;
+            if let Some(look) = &mut pending {
+                continue_pending(look, turn)?;
             }
             Ok(())
         },
@@ -240,12 +240,17 @@ fn check_station_picture(
     )
 }
 
+struct PendingLook<T> {
+    plain_pending: T,
+    mounted_pending: T,
+}
+
 fn compare_look<'a>(
     base: &mut Run<'a>,
     admission: &RoomAdmission,
     pack: &Pack,
     turn: Turn<'_>,
-) -> Result<(Run<'a>, Run<'a>), Outcome> {
+) -> Result<PendingLook<Run<'a>>, Outcome> {
     let origin = base.clone();
     let saved = origin.production.save().unwrap();
     let mut mounted = origin.clone();
@@ -319,12 +324,11 @@ fn compare_look<'a>(
     let RoomOutput { room: prepared, .. } = mounted_pending.advance_room(prepare, &turn)?;
     assert_eq!(prepared.samus_body.as_ref(), Some(&published_span));
     same_gameplay(&plain_pending, &mounted_pending, LOOK_CUT);
-    check_oam(
-        base,
-        &mounted,
-        &mounted_pending,
-        (base_span, published_span),
-    )?;
+    let spans = LookSpans {
+        base_span,
+        published_span,
+    };
+    check_oam(base, &mounted, &mounted_pending, spans)?;
     check_vram(&origin, base, &mounted, (&plain_pending, &mounted_pending))?;
 
     check_published_restore(&base.production, &mounted.production);
@@ -348,7 +352,10 @@ fn compare_look<'a>(
         Turn::same_room(&returned, base),
         "return to base at cut {LOOK_CUT}"
     );
-    Ok((plain_pending, mounted_pending))
+    Ok(PendingLook {
+        plain_pending,
+        mounted_pending,
+    })
 }
 
 fn check_published_restore(
@@ -370,11 +377,19 @@ fn check_published_restore(
     }
 }
 
+struct LookSpans {
+    base_span: Range<usize>,
+    published_span: Range<usize>,
+}
+
 fn check_oam(
     base: &Run<'_>,
     mounted: &Run<'_>,
     pending: &Run<'_>,
-    (base_span, mounted_span): (Range<usize>, Range<usize>),
+    LookSpans {
+        base_span,
+        published_span: mounted_span,
+    }: LookSpans,
 ) -> Result<(), Outcome> {
     let live = base.view()?;
     let current_drawing = live
@@ -477,11 +492,11 @@ fn check_vram(
     Ok(())
 }
 
-fn continue_pending(
-    plain: &mut Run<'_>,
-    mounted: &mut Run<'_>,
-    turn: Turn<'_>,
-) -> Result<(), Outcome> {
+fn continue_pending(look: &mut PendingLook<Run<'_>>, turn: Turn<'_>) -> Result<(), Outcome> {
+    let PendingLook {
+        plain_pending: plain,
+        mounted_pending: mounted,
+    } = look;
     assert!(
         turn.advance(plain)? == turn.advance(mounted)?,
         "continued outputs at cut {}",
