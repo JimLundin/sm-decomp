@@ -94,21 +94,18 @@ pub struct TimelineHold {
 impl TimelineHold {
     #[must_use]
     pub const fn at(self, row: StepIndex, left: u16) -> Option<Cursor> {
-        let full = self.duration();
-        if left > full {
-            return None;
+        match self.duration().checked_sub(left) {
+            None => None,
+            Some(0) => Some(before(row)),
+            Some(_) => match Frames::new(left.saturating_add(1)) {
+                Some(hold) => Some(Cursor {
+                    at: At::On(row),
+                    hold,
+                    counter: None,
+                }),
+                None => None,
+            },
         }
-        if left == full {
-            return Some(before(row));
-        }
-        let Some(hold) = Frames::new(left.saturating_add(1)) else {
-            return None;
-        };
-        Some(Cursor {
-            at: At::On(row),
-            hold,
-            counter: None,
-        })
     }
 
     #[must_use]
