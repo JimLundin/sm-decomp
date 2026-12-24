@@ -19,21 +19,22 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
         return Err(read.refused(Why::Layout));
     };
     if terminator != TABLE.offset.to_le_bytes() || opening != closing {
-        return Err(read.refused(Why::Layout));
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok(Art {
+            closed: strips(
+                read.record("Ceres Ridley ribs closed"),
+                *closed,
+                RIBS_CLOSED,
+            )?,
+            partly_open: strips(
+                read.record("Ceres Ridley ribs partly open"),
+                *opening,
+                RIBS_PARTLY_OPEN,
+            )?,
+            wide: strips(read.record("Ceres Ridley ribs wide"), *wide, RIBS_WIDE)?,
+        })
     }
-    Ok(Art {
-        closed: strips(
-            read.record("Ceres Ridley ribs closed"),
-            *closed,
-            RIBS_CLOSED,
-        )?,
-        partly_open: strips(
-            read.record("Ceres Ridley ribs partly open"),
-            *opening,
-            RIBS_PARTLY_OPEN,
-        )?,
-        wide: strips(read.record("Ceres Ridley ribs wide"), *wide, RIBS_WIDE)?,
-    })
 }
 
 fn strips(
