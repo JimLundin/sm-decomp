@@ -60,20 +60,21 @@ pub(crate) fn scroll_areas(
 ) -> Result<Vec<ScrollArea>, Refused> {
     let width = usize::from(size.width);
     let screens = width.wrapping_mul(usize::from(size.height));
-    if !names_scroll_table(pointer) {
+    if names_scroll_table(pointer) {
+        Ok(Reader::new(rom, "scroll areas")
+            .bytes(pointer, SCROLL_TABLE_BYTES)?
+            .iter()
+            .copied()
+            .map(ScrollArea::from)
+            .collect())
+    } else {
         let [low, _] = pointer.offset.to_le_bytes();
         let bottom = ScrollArea::from(low.wrapping_add(1));
         let top = screens.saturating_sub(width);
         let mut areas = vec![ScrollArea::Green; top];
         areas.resize(screens, bottom);
-        return Ok(areas);
+        Ok(areas)
     }
-    Ok(Reader::new(rom, "scroll areas")
-        .bytes(pointer, SCROLL_TABLE_BYTES)?
-        .iter()
-        .copied()
-        .map(ScrollArea::from)
-        .collect())
 }
 
 #[cfg(test)]
