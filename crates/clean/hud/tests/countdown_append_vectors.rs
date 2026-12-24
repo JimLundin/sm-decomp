@@ -114,7 +114,7 @@ struct InputPieceIn {
     flip: Flip,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct OutputPieceIn {
     column: u16,
@@ -124,6 +124,21 @@ struct OutputPieceIn {
     priority: SpritePriority,
     size: SpriteSize,
     flip: Flip,
+}
+
+impl core::fmt::Debug for OutputPieceIn {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter
+            .debug_tuple("")
+            .field(&self.column)
+            .field(&self.row)
+            .field(&self.picture)
+            .field(&self.colour)
+            .field(&self.priority)
+            .field(&self.size)
+            .field(&self.flip)
+            .finish()
+    }
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -378,25 +393,16 @@ fn check_output(
     };
     let look = piece.look;
     let (column, row) = piece.decoded.encoded_position();
-    let got = (
+    let got = &OutputPieceIn {
         column,
         row,
-        look.picture,
-        look.colour_row,
-        look.priority,
-        look.size,
-        look.flip,
-    );
-    let expected = (
-        output.column,
-        output.row,
-        output.picture,
-        output.colour,
-        output.priority,
-        output.size,
-        output.flip,
-    );
-    same("output piece", Some(expected), &got, problems);
+        picture: look.picture,
+        colour: look.colour_row,
+        priority: look.priority,
+        size: look.size,
+        flip: look.flip,
+    };
+    same("output piece", Some(output), &got, problems);
 }
 
 fn check_layout(vector: &CountdownVector, content: &Content, problems: &mut Vec<String>) {
