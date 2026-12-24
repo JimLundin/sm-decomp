@@ -540,17 +540,31 @@ pub fn main(arguments: &[String]) -> i32 {
 }
 
 fn execute(arguments: &[String]) -> Result<i32, requests::RequestError> {
-    match arguments.split_first() {
-        Some((command, rest)) if command == "movie" => movie(rest)?,
-        Some((command, rest)) if command == "corpus" => return corpus(rest),
-        Some((command, rest)) if command == "trace" => trace(rest)?,
-        Some((command, rest)) if command == "measure" => measure(rest)?,
-        Some((command, rest)) if command == "derive-seed" => derive_seed(rest)?,
-        Some((command, rest)) if command == "ladder-check" => return Ok(ladder_check(rest)?),
-        Some((command, rest)) if command == "ladder-rung" => ladder_rung(rest)?,
-        _ => return Err("usage: oracle movie ROM INPUTS [...]".into()),
+    const USAGE: &str = "usage: oracle movie ROM INPUTS [...]";
+    let [command, operands @ ..] = arguments else {
+        return Err(USAGE.into());
+    };
+    match command.as_str() {
+        "movie" => movie(operands).map(|()| 0),
+        "corpus" => corpus(operands),
+        "trace" => Ok(trace(operands).map(|()| 0)?),
+        "measure" => Ok(measure(operands).map(|()| 0)?),
+        "derive-seed" => Ok(derive_seed(operands).map(|()| 0)?),
+        "ladder-check" => Ok(ladder_check(operands)?),
+        "ladder-rung" => Ok(ladder_rung(operands).map(|()| 0)?),
+        _ => Err(USAGE.into()),
     }
-    Ok(0)
+}
+
+fn ladder_rungs(options: &[String]) -> Option<std::ops::RangeInclusive<u64>> {
+    match options {
+        [] => Some(0..=u64::MAX),
+        [option, range] if option == "--rungs" => {
+            let (low, high) = range.split_once("..")?;
+            Some(low.parse().ok()?..=high.parse().ok()?)
+        }
+        _ => None,
+    }
 }
 
 fn ladder_check(arguments: &[String]) -> Result<i32, String> {
@@ -558,29 +572,17 @@ fn ladder_check(arguments: &[String]) -> Result<i32, String> {
     let [rom, inputs, directory, rest @ ..] = arguments else {
         return Err(usage.into());
     };
-    let rungs = match rest {
-        [] => 0..=u64::MAX,
-        [option, range] if option == "--rungs" => {
-            let Some((Ok(low), Ok(high))) = range
-                .split_once("..")
-                .map(|(low, high)| (low.parse(), high.parse()))
-            else {
-                return Err(usage.into());
-            };
-            low..=high
-        }
-        _ => return Err(usage.into()),
-    };
+    let rungs = ladder_rungs(rest).ok_or(usage)?;
     let image = read_file(Path::new(rom))?;
     let pads = crate::inputs::read(Path::new(inputs))?;
     let ladder = crate::ladder::Ladder::open(Path::new(directory), Path::new(inputs))?;
     let frames: Vec<u64> = ladder.frames().collect();
     let mut equal = 0u32;
     let mut different = 0u32;
-    for &[from, to] in frames.array_windows() {
-        if !rungs.contains(&from) {
-            continue;
-        }
+    for &[from, to] in frames
+        .array_windows()
+        .filter(|[from, _]| rungs.contains(from))
+    {
         let started = Instant::now();
         let verdict = check_rung(&image, &pads, &ladder, from..to);
         let seconds = started.elapsed().as_secs_f64();
@@ -848,17 +850,12 @@ impl CorpusTotals {
                 frames_per_second(frames, seconds)
             ))?;
         }
-        if failed == 1
-            && let Some(pin) = pin_failure
-        {
-            return Ok(pin.status());
-        }
-        if failed != 0 {
-            Err(requests::RequestError::Invalid(format!(
+        match (failed, pin_failure) {
+            (0, _) => Ok(0),
+            (1, Some(pin)) => Ok(pin.status()),
+            _ => Err(requests::RequestError::Invalid(format!(
                 "{failed} rows failed"
-            )))
-        } else {
-            Ok(0)
+            ))),
         }
     }
 }
@@ -1031,9 +1028,7 @@ fn measure(arguments: &[String]) -> Result<(), String> {
             &mut |record| measurements.frame(record),
         );
         line(format_args!("### {id} (from its lsnes seed)"))?;
-        if let Err(error) = result {
-            return Err(format!("{id}: {error}"));
-        }
+        let _ = result.map_err(|error| format!("{id}: {error}"))?;
         output(format_args!("{}", measurements.report(&rom)))?;
     }
     Ok(())
