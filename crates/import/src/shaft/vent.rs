@@ -40,14 +40,15 @@ fn programs(rom: Lorom<'_>) -> Result<VentPrograms, Refused> {
         || [mount_left, mount_right] != [left, right]
         || read.word_array(ACTOR_TABLE)? != [0xeff4, 0xeff4, 0xeff4, 0xeff4, 0xf019, 0xf019]
     {
-        return Err(read.refused(Why::Layout));
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok(VentPrograms::new(enum_map! {
+            VentFacing::Up => visible(read, up, VentFacing::Up)?,
+            VentFacing::Left => visible(read, left, VentFacing::Left)?,
+            VentFacing::Down => visible(read, down, VentFacing::Down)?,
+            VentFacing::Right => visible(read, right, VentFacing::Right)?,
+        }))
     }
-    Ok(VentPrograms::new(enum_map! {
-        VentFacing::Up => visible(read, up, VentFacing::Up)?,
-        VentFacing::Left => visible(read, left, VentFacing::Left)?,
-        VentFacing::Down => visible(read, down, VentFacing::Down)?,
-        VentFacing::Right => visible(read, right, VentFacing::Right)?,
-    }))
 }
 
 fn visible(
