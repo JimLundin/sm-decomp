@@ -44,24 +44,38 @@ impl Entry {
         }
     }
 
-    const fn drawn(mut self) -> Self {
-        self.key.gun = Gun::Drawn;
-        self
+    const fn drawn(self) -> Self {
+        let key = self.key;
+        Self {
+            key: Pose {
+                gun: Gun::Drawn,
+                ..key
+            },
+            ..self
+        }
     }
 
-    const fn striding(mut self) -> Self {
-        self.key.legs = Legs::Striding;
-        self
+    const fn striding(self) -> Self {
+        let key = self.key;
+        Self {
+            key: Pose {
+                legs: Legs::Striding,
+                ..key
+            },
+            ..self
+        }
     }
 
-    const fn facing(mut self, facing: Facing) -> Self {
-        self.key.facing = facing;
-        self
+    const fn facing(self, facing: Facing) -> Self {
+        let key = self.key;
+        Self {
+            key: Pose { facing, ..key },
+            ..self
+        }
     }
 
-    const fn sprite(mut self, sprite: Sprite) -> Self {
-        self.sprite = sprite;
-        self
+    const fn sprite(self, sprite: Sprite) -> Self {
+        Self { sprite, ..self }
     }
 }
 
@@ -260,19 +274,32 @@ pub fn figure_of(id: PoseId) -> Option<Figure> {
 }
 
 pub struct NativeFigures {
-    by_figure: HashMap<Figure, usize>,
+    by_figure: HashMap<Figure, PoseId>,
 }
 
 impl NativeFigures {
     pub fn from_map() -> Result<Self, Figure> {
-        let by_figure = super::super::positions(&MAP, |entry| entry.figure())?;
-        Ok(Self { by_figure })
+        let mut tables = Self {
+            by_figure: HashMap::with_capacity(MAP.len()),
+        };
+        for &entry in &MAP {
+            tables.insert(entry)?;
+        }
+        Ok(tables)
+    }
+
+    fn insert(&mut self, entry: Entry) -> Result<(), Figure> {
+        let figure = entry.figure();
+        let std::collections::hash_map::Entry::Vacant(place) = self.by_figure.entry(figure) else {
+            return Err(figure);
+        };
+        let _ = place.insert(entry.id);
+        Ok(())
     }
 
     #[must_use]
     pub fn id_of(&self, figure: Figure) -> Option<PoseId> {
-        let index = self.by_figure.get(&shown_figure(figure)).copied()?;
-        Some(MAP.get(index)?.id)
+        self.by_figure.get(&shown_figure(figure)).copied()
     }
 
     pub(super) fn contains(&self, figure: Figure) -> bool {
