@@ -723,13 +723,13 @@ fn each_continuation_vector_visits_its_receivers_in_order() {
     assert_eq!(file.continuation.len(), 5, "every constructed vector");
     for row in &file.continuation {
         match row {
-            ContinuationVector::Ordinary(ordinary) => check_ordinary_for_each_player(ordinary),
+            ContinuationVector::Ordinary(ordinary) => check_ordinary_turns(ordinary),
             ContinuationVector::Passage(passage) => check_passage(passage),
         }
     }
 }
 
-fn check_ordinary_for_each_player(row: &OrdinaryVector) {
+fn check_ordinary_turns(row: &OrdinaryVector) {
     for player in PLAYER_TURNS {
         check_ordinary(row, player);
     }
