@@ -187,22 +187,17 @@ impl<'e> ser::Serializer for &'e mut Encoder {
         Ok(())
     }
 
-    fn serialize_unit_struct(self, _name: &'static str) -> Result<(), Error> {
+    fn serialize_unit_struct(self, _name: &str) -> Result<(), Error> {
         Ok(())
     }
 
-    fn serialize_unit_variant(
-        self,
-        _name: &'static str,
-        index: u32,
-        _variant: &'static str,
-    ) -> Result<(), Error> {
+    fn serialize_unit_variant(self, _name: &str, index: u32, _variant: &str) -> Result<(), Error> {
         self.tag(index)
     }
 
     fn serialize_newtype_struct<T: Serialize + ?Sized>(
         self,
-        _name: &'static str,
+        _name: &str,
         value: &T,
     ) -> Result<(), Error> {
         value.serialize(self)
@@ -210,9 +205,9 @@ impl<'e> ser::Serializer for &'e mut Encoder {
 
     fn serialize_newtype_variant<T: Serialize + ?Sized>(
         self,
-        _name: &'static str,
+        _name: &str,
         index: u32,
-        _variant: &'static str,
+        _variant: &str,
         value: &T,
     ) -> Result<(), Error> {
         self.tag(index)?;
@@ -227,15 +222,15 @@ impl<'e> ser::Serializer for &'e mut Encoder {
         Ok(self)
     }
 
-    fn serialize_tuple_struct(self, _name: &'static str, _len: usize) -> Result<Self, Error> {
+    fn serialize_tuple_struct(self, _name: &str, _len: usize) -> Result<Self, Error> {
         Ok(self)
     }
 
     fn serialize_tuple_variant(
         self,
-        _name: &'static str,
+        _name: &str,
         index: u32,
-        _variant: &'static str,
+        _variant: &str,
         _len: usize,
     ) -> Result<Self, Error> {
         self.tag(index)?;
@@ -246,15 +241,15 @@ impl<'e> ser::Serializer for &'e mut Encoder {
         Counted::start(self, len)
     }
 
-    fn serialize_struct(self, _name: &'static str, _len: usize) -> Result<Self, Error> {
+    fn serialize_struct(self, _name: &str, _len: usize) -> Result<Self, Error> {
         Ok(self)
     }
 
     fn serialize_struct_variant(
         self,
-        _name: &'static str,
+        _name: &str,
         index: u32,
-        _variant: &'static str,
+        _variant: &str,
         _len: usize,
     ) -> Result<Self, Error> {
         self.tag(index)?;
@@ -347,13 +342,13 @@ impl ser::SerializeStruct for &mut Encoder {
 
     fn serialize_field<T: Serialize + ?Sized>(
         &mut self,
-        _key: &'static str,
+        _key: &str,
         value: &T,
     ) -> Result<(), Error> {
         value.serialize(&mut **self)
     }
 
-    fn skip_field(&mut self, key: &'static str) -> Result<(), Error> {
+    fn skip_field(&mut self, key: &str) -> Result<(), Error> {
         Err(skipped(key))
     }
 
@@ -368,13 +363,13 @@ impl ser::SerializeStructVariant for &mut Encoder {
 
     fn serialize_field<T: Serialize + ?Sized>(
         &mut self,
-        _key: &'static str,
+        _key: &str,
         value: &T,
     ) -> Result<(), Error> {
         value.serialize(&mut **self)
     }
 
-    fn skip_field(&mut self, key: &'static str) -> Result<(), Error> {
+    fn skip_field(&mut self, key: &str) -> Result<(), Error> {
         Err(skipped(key))
     }
 

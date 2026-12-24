@@ -137,7 +137,7 @@ impl<'de> de::VariantAccess<'de> for &mut Decoder<'_> {
 
     fn struct_variant<V: Visitor<'de>>(
         self,
-        fields: &'static [&'static str],
+        fields: &[&str],
         visitor: V,
     ) -> Result<V::Value, Error> {
         self.tuple_variant(fields.len(), visitor)
@@ -230,7 +230,7 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
 
     fn deserialize_unit_struct<V: Visitor<'de>>(
         self,
-        _name: &'static str,
+        _name: &str,
         visitor: V,
     ) -> Result<V::Value, Error> {
         visitor.visit_unit()
@@ -238,7 +238,7 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
 
     fn deserialize_newtype_struct<V: Visitor<'de>>(
         self,
-        _name: &'static str,
+        _name: &str,
         visitor: V,
     ) -> Result<V::Value, Error> {
         visitor.visit_newtype_struct(self)
@@ -258,7 +258,7 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
 
     fn deserialize_tuple_struct<V: Visitor<'de>>(
         self,
-        _name: &'static str,
+        _name: &str,
         len: usize,
         visitor: V,
     ) -> Result<V::Value, Error> {
@@ -275,8 +275,8 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
 
     fn deserialize_struct<V: Visitor<'de>>(
         self,
-        _name: &'static str,
-        fields: &'static [&'static str],
+        _name: &str,
+        fields: &[&str],
         visitor: V,
     ) -> Result<V::Value, Error> {
         self.deserialize_tuple(fields.len(), visitor)
@@ -285,7 +285,7 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
     fn deserialize_enum<V: Visitor<'de>>(
         self,
         name: &'static str,
-        variants: &'static [&'static str],
+        variants: &[&str],
         visitor: V,
     ) -> Result<V::Value, Error> {
         visitor.visit_enum(Variant {
