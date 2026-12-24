@@ -124,6 +124,28 @@ fn time_left(wram: &[u8]) -> Result<hud::TimeLeft, Outcome> {
     .ok_or_else(|| countdown_unsupported("time past its seconds"))
 }
 
+struct CountdownOrigin {
+    age: u8,
+    x: u16,
+}
+
+impl CountdownOrigin {
+    fn decode(status: u8, x: u16) -> Result<Self, Outcome> {
+        match status {
+            1 | 2 => Err(countdown_unsupported("start not yet taken")),
+            3 | 4 => Ok(Self {
+                age: x.to_le_bytes()[0],
+                x: x & 0xff00,
+            }),
+            5 | 6 => Ok(Self {
+                age: SLIDING_AGE,
+                x,
+            }),
+            _ => Err(data_failure(None, "HUD countdown status")),
+        }
+    }
+}
+
 pub(crate) fn countdown_origin(wram: &[u8]) -> Result<Countdown, Outcome> {
     let status = byte(wram, COUNTDOWN_STATUS)?;
     if status == 0 {
@@ -131,12 +153,7 @@ pub(crate) fn countdown_origin(wram: &[u8]) -> Result<Countdown, Outcome> {
     }
     let x = word(wram, COUNTDOWN_X)?;
     let y = word(wram, COUNTDOWN_Y)?;
-    let (age, position) = match status {
-        1 | 2 => return Err(countdown_unsupported("start not yet taken")),
-        3 | 4 => (x.to_le_bytes()[0], x & 0xff00),
-        5 | 6 => (SLIDING_AGE, x),
-        _ => return Err(data_failure(None, "HUD countdown status")),
-    };
+    let CountdownOrigin { age, x: position } = CountdownOrigin::decode(status, x)?;
     let bad = || data_failure(None, "HUD countdown age or place");
     Ok(Countdown::Begun(BegunCountdown {
         time_left: time_left(wram)?,
