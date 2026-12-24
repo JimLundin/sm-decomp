@@ -13,8 +13,13 @@ pub(crate) fn resident_vector(row: &ResidentRow, mix: &SongMix) {
     } = song(&row.tracks, row.mix.as_ref().unwrap_or(mix));
     let content = content(BTreeMap::new(), tracks);
     let resident = music_reply(&row.resident_identity, row.resident_reply_alias);
-    let mut state = fresh_state(song);
-    state.resident_music_reply = resident.clone();
+    let mut state = {
+        let fresh = fresh_state(song);
+        sound::State {
+            resident_music_reply: resident.clone(),
+            ..fresh
+        }
+    };
     let mut restarted = 0u64;
     for (cut, turn) in row.turns.iter().enumerate() {
         if restarts(&state.song) {
@@ -42,8 +47,13 @@ fn every_original_byte_is_published_as_supplied() {
     let content = content(BTreeMap::new(), tracks);
     for original_byte in 0..=u8::MAX {
         let resident = music_reply("independent caller identity", original_byte);
-        let mut state = fresh_state(song.clone());
-        state.resident_music_reply = resident.clone();
+        let mut state = {
+            let fresh = fresh_state(song.clone());
+            sound::State {
+                resident_music_reply: resident.clone(),
+                ..fresh
+            }
+        };
         play(&mut state, &content, &[], ONE_MUSIC_TURN);
         assert_eq!(state.music_reply, resident);
         assert_eq!(state.resident_music_reply, resident);
