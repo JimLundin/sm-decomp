@@ -1,6 +1,53 @@
 #![cfg(test)]
 
+use serde::Deserialize;
+use std::collections::BTreeMap;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cell<P, V> {
+    at: P,
+    value: V,
+}
+
+pub(crate) struct CellTable<P, V> {
+    by_position: BTreeMap<P, V>,
+}
+
+impl<P, V> CellTable<P, V> {
+    pub(crate) const fn ordered(&self) -> &BTreeMap<P, V> {
+        &self.by_position
+    }
+}
+
+impl<P, V> Default for CellTable<P, V> {
+    fn default() -> Self {
+        Self {
+            by_position: BTreeMap::new(),
+        }
+    }
+}
+
+impl<'de, P, V> Deserialize<'de> for CellTable<P, V>
+where
+    P: Deserialize<'de> + Ord,
+    V: Deserialize<'de>,
+{
+    fn deserialize<D: serde::Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
+        let mut by_position = BTreeMap::new();
+        let given = Vec::<Cell<P, V>>::deserialize(decoder)?;
+        if given
+            .into_iter()
+            .any(|Cell { at, value }| by_position.insert(at, value).is_some())
+        {
+            return Err(serde::de::Error::custom("duplicate grid position"));
+        }
+        Ok(Self { by_position })
+    }
+}
+
 mod shape {
+    use super::CellTable;
 
     use std::collections::BTreeMap;
 
@@ -117,10 +164,8 @@ mod shape {
         pub frame: u8,
         pub energy: [WholeEnergy; 2],
         pub opening_fill: Tile,
-        #[serde(deserialize_with = "cells")]
-        pub opening: BTreeMap<OpeningPlaceIn, Tile>,
-        #[serde(deserialize_with = "cells")]
-        pub preview: BTreeMap<PreviewPlaceIn, Look>,
+        pub opening: CellTable<OpeningPlaceIn, Tile>,
+        pub preview: CellTable<PreviewPlaceIn, Look>,
         pub after: StartupAfterIn,
     }
 
@@ -133,8 +178,7 @@ mod shape {
         pub mini_map: MiniMapPower,
         pub explored: Vec<[i32; 2]>,
         pub countdown: CurrentCountdownIn,
-        #[serde(deserialize_with = "cells")]
-        pub replaced: BTreeMap<HudPlaceIn, Tile>,
+        pub replaced: CellTable<HudPlaceIn, Tile>,
     }
 
     #[derive(Deserialize)]
@@ -388,8 +432,7 @@ mod shape {
     #[serde(deny_unknown_fields)]
     pub(crate) struct InitialGrid {
         pub fill: Tile,
-        #[serde(deserialize_with = "cells")]
-        pub cells: BTreeMap<HudPlaceIn, Tile>,
+        pub cells: CellTable<HudPlaceIn, Tile>,
     }
 
     #[derive(Deserialize, Default)]
@@ -407,8 +450,8 @@ mod shape {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub(crate) struct AfterIn {
-        #[serde(default, deserialize_with = "cells")]
-        pub changed: BTreeMap<HudPlaceIn, Tile>,
+        #[serde(default)]
+        pub changed: CellTable<HudPlaceIn, Tile>,
         pub shown: Option<ShownAfterIn>,
         pub selection: Option<Selection>,
         pub mini_map: Option<MiniMapPower>,
@@ -521,12 +564,12 @@ mod shape {
     #[serde(deny_unknown_fields)]
     pub(crate) struct MapIn {
         pub collected: Option<AreaMap>,
-        #[serde(default, deserialize_with = "cells")]
-        pub pictures: BTreeMap<MapPlaceIn, Look>,
+        #[serde(default)]
+        pub pictures: CellTable<MapPlaceIn, Look>,
         #[serde(default)]
         pub charted: Vec<[i32; 2]>,
-        #[serde(default, deserialize_with = "cells")]
-        pub beyond: BTreeMap<BeyondPlaceIn, Look>,
+        #[serde(default)]
+        pub beyond: CellTable<BeyondPlaceIn, Look>,
     }
 
     #[derive(Deserialize, Default, Clone, Copy)]
@@ -610,30 +653,6 @@ mod shape {
         }
     }
 
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Cell<P, V> {
-        at: P,
-        value: V,
-    }
-
-    fn cells<'de, P, V, D>(decoder: D) -> Result<BTreeMap<P, V>, D::Error>
-    where
-        P: Deserialize<'de> + Ord,
-        V: Deserialize<'de>,
-        D: serde::Deserializer<'de>,
-    {
-        let mut cells = BTreeMap::new();
-        let given = Vec::<Cell<P, V>>::deserialize(decoder)?;
-        if given
-            .into_iter()
-            .any(|cell| cells.insert(cell.at, cell.value).is_some())
-        {
-            return Err(serde::de::Error::custom("duplicate grid position"));
-        }
-        Ok(cells)
-    }
-
     impl ItemName {
         pub(crate) const fn item(self) -> Option<Selectable> {
             use hud::Ammo;
@@ -650,8 +669,7 @@ mod shape {
 }
 
 mod convert {
-
-    use std::collections::BTreeMap;
+    use super::CellTable;
 
     use enum_map::{EnumMap, enum_map};
     use hud::{
@@ -1042,10 +1060,10 @@ mod convert {
 
     fn opening_frame(
         fill: Tile,
-        cells: &BTreeMap<OpeningPlaceIn, Tile>,
+        cells: &CellTable<OpeningPlaceIn, Tile>,
     ) -> Result<OpeningFrame, String> {
         let mut opening = filled_opening(fill);
-        for (place, tile) in cells {
+        for (place, tile) in cells.ordered() {
             let Pair { x, y } = place.place();
             let column = usize::try_from(x).map_err(|_| format!("no column {x}"))?;
             match y {
@@ -1062,10 +1080,10 @@ mod convert {
         Ok(opening)
     }
 
-    fn opening_preview(cells: &BTreeMap<PreviewPlaceIn, Look>) -> Result<OpeningPreview, String> {
+    fn opening_preview(cells: &CellTable<PreviewPlaceIn, Look>) -> Result<OpeningPreview, String> {
         let mut preview: OpeningPreview =
             std::array::from_fn(|_| std::array::from_fn(|_| PreviewCell::Empty));
-        for (place, picture) in cells {
+        for (place, picture) in cells.ordered() {
             let Pair { x, y } = place.place();
             let index = |n: i32| usize::try_from(n).map_err(|_| format!("no preview cell {n}"));
             preview[index(y)?][index(x)?] = PreviewCell::Shows(*picture);
@@ -1874,10 +1892,10 @@ mod convert {
 
     fn lay_pictures<const COLUMNS: i32, const ROWS: i32>(
         grid: &mut MapPictures,
-        pictures: &BTreeMap<PlaceIn<COLUMNS, ROWS>, Look>,
+        pictures: &CellTable<PlaceIn<COLUMNS, ROWS>, Look>,
         shift: i32,
     ) {
-        for (key, picture) in pictures {
+        for (key, picture) in pictures.ordered() {
             let at = key.place();
             grid.set(
                 Pair {
@@ -1908,8 +1926,8 @@ mod convert {
         })
     }
 
-    fn with_cells(mut grid: HudGrid, cells: &BTreeMap<HudPlaceIn, Tile>) -> HudGrid {
-        for (place, tile) in cells {
+    fn with_cells(mut grid: HudGrid, cells: &CellTable<HudPlaceIn, Tile>) -> HudGrid {
+        for (place, tile) in cells.ordered() {
             grid.set(place.place(), *tile);
         }
         grid
