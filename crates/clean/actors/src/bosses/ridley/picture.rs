@@ -177,21 +177,22 @@ impl HisPicture {
         let tail = parts
             .tail
             .into_iter()
-            .flat_map(|tail| tail_figures(tail.tip).into_iter().zip(tail.anchors));
-        let wings = parts.wing.map(|wing| {
-            let figure = PictureFigure::Wings {
+            .flat_map(|tail| tail_figures(tail.tip).into_iter().zip(tail.anchors))
+            .map(|(look, position)| Drawn { look, position });
+        let wings = parts.wing.map(|wing| Drawn {
+            look: PictureFigure::Wings {
                 facing: wing.facing,
                 beat: wing.beat,
-            };
-            (figure, wing.anchor)
+            },
+            position: wing.anchor,
         });
         tail.chain(wings)
-            .map(|(figure, place)| SpriteDrawRequest {
+            .map(|Drawn { look, position }| SpriteDrawRequest {
                 colours: self.parts_palette(),
                 ..clipped(
                     SpriteLayer::ActorsDuringTurns,
-                    art.figure(figure),
-                    on_screen(place, view),
+                    art.figure(look),
+                    on_screen(position, view),
                 )
             })
             .collect()
