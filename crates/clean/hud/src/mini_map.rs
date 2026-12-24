@@ -124,12 +124,20 @@ fn window_offsets() -> impl Iterator<Item = Place> {
     ROWS.into_iter().flat_map(|y| COLUMNS.map(|x| at(x, y)))
 }
 
-fn preview_cells(preview: &OpeningPreview) -> impl Iterator<Item = (Place, PreviewCell)> {
+struct PlacedPreviewCell {
+    place: Place,
+    cell: PreviewCell,
+}
+
+fn preview_cells(preview: &OpeningPreview) -> impl Iterator<Item = PlacedPreviewCell> {
     ROWS.into_iter().zip(preview).flat_map(|(y, cells)| {
         COLUMNS
             .into_iter()
             .zip(cells)
-            .map(move |(x, &cell)| (plus(HER_CELL, at(x, y)), cell))
+            .map(move |(x, &cell)| PlacedPreviewCell {
+                place: plus(HER_CELL, at(x, y)),
+                cell,
+            })
     })
 }
 
@@ -189,7 +197,7 @@ impl HudState {
         preview: &OpeningPreview,
         frame: FrameCount,
     ) {
-        for (place, cell) in preview_cells(preview) {
+        for PlacedPreviewCell { place, cell } in preview_cells(preview) {
             self.grid.set(place, cell.window_cell().tile(look.pictures));
         }
         self.her_blink(look.rules, frame);
