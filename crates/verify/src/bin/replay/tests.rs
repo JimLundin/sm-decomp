@@ -59,7 +59,7 @@ fn merged_shard_receipts_equal_the_unsharded_check() {
         let part: Vec<_> = results
             .iter()
             .enumerate()
-            .filter(|(ordinal, _)| in_shard(*ordinal, Some(partition)))
+            .filter(|(ordinal, _)| is_in_shard(*ordinal, Some(partition)))
             .map(|(_, result)| result.clone())
             .collect();
         let path = scratch.join(format!("shard-{shard}.toml"));

@@ -225,7 +225,7 @@ fn run_index(command: &str, args: &[String]) -> Result<String, String> {
     let cases: Vec<&Case> = selected
         .into_iter()
         .enumerate()
-        .filter(|(ordinal, _)| in_shard(*ordinal, options.shard))
+        .filter(|(ordinal, _)| is_in_shard(*ordinal, options.shard))
         .map(|(_, case)| case)
         .collect();
     if cases.is_empty() {
@@ -304,7 +304,7 @@ fn baseline_failure(output: &str, fault: &BaselineFault) -> String {
     report
 }
 
-fn in_shard(ordinal: usize, shard: Option<Shard>) -> bool {
+fn is_in_shard(ordinal: usize, shard: Option<Shard>) -> bool {
     !matches!(shard, Some(Shard { part, count }) if ordinal.checked_rem(count) != Some(part))
 }
 
