@@ -12,6 +12,7 @@ use scenes::explosion::state::{
     AsteroidField, BackdropFrame, BurstGroup, BurstShow, ExplosionScene, ExplosionStage,
 };
 use scenes::explosion::{DrawSubject, SceneDrawDescription, SceneEvent};
+use types::Pair;
 use types::program::Step;
 
 const PICTURES: usize = 0x1a5d;
@@ -32,7 +33,13 @@ enum Draw {
     Backdrop(BackdropFrame),
 }
 
-fn draws(values: &[(Draw, u16, u16)]) -> Result<Observation, Outcome> {
+#[derive(serde::Serialize)]
+struct DrawObservation {
+    subject: Draw,
+    place: Pair<u16>,
+}
+
+fn draws(values: &[DrawObservation]) -> Result<Observation, Outcome> {
     Observation::encoded("explosion.draws", &values)
 }
 
@@ -73,12 +80,12 @@ pub(crate) fn expected(
                 } else {
                     Publication::Held
                 };
-            picture_of(published, published)?
+            PicturePublication::recorded(published).observation()?
         },
     ]))
 }
 
-fn native_draws(record: &FrameRecord) -> Result<Vec<(Draw, u16, u16)>, Outcome> {
+fn native_draws(record: &FrameRecord) -> Result<Vec<DrawObservation>, Outcome> {
     let mut drawn = Vec::new();
     for slot in (0..16_usize).rev() {
         drawn.extend(native_draw(record, slot)?);
@@ -86,7 +93,7 @@ fn native_draws(record: &FrameRecord) -> Result<Vec<(Draw, u16, u16)>, Outcome> 
     Ok(drawn)
 }
 
-fn native_draw(record: &FrameRecord, slot: usize) -> Result<Option<(Draw, u16, u16)>, Outcome> {
+fn native_draw(record: &FrameRecord, slot: usize) -> Result<Option<DrawObservation>, Outcome> {
     let at = |base: usize| word(record, base.saturating_add(slot.saturating_mul(2)));
     let picture = at(PICTURES)?;
     if picture == 0 {
@@ -115,7 +122,13 @@ fn native_draw(record: &FrameRecord, slot: usize) -> Result<Option<(Draw, u16, u
             }
         }
     };
-    Ok(Some((draw, at(XS)?, at(YS)?)))
+    Ok(Some(DrawObservation {
+        subject: draw,
+        place: Pair {
+            x: at(XS)?,
+            y: at(YS)?,
+        },
+    }))
 }
 
 #[derive(Clone, Copy, serde::Serialize)]
@@ -124,8 +137,23 @@ enum Publication {
     HandedOver,
 }
 
-fn picture_of(draws: Publication, plane: Publication) -> Result<Observation, Outcome> {
-    Observation::encoded("explosion.picture", &[draws, plane])
+#[derive(serde::Serialize)]
+struct PicturePublication {
+    draws: Publication,
+    plane: Publication,
+}
+
+impl PicturePublication {
+    const fn recorded(publication: Publication) -> Self {
+        Self {
+            draws: publication,
+            plane: publication,
+        }
+    }
+
+    fn observation(&self) -> Result<Observation, Outcome> {
+        Observation::encoded("explosion.picture", self)
+    }
 }
 
 fn drawing_id(draw: &SceneDrawDescription, scene: &ExplosionScene) -> Option<Draw> {
@@ -207,11 +235,13 @@ pub(crate) fn actual(
     for draw in descriptions {
         let subject = drawing_id(draw, &content.scene)
             .ok_or_else(|| data_failure(None, "station scoped drawing reference"))?;
-        drawn.push((
+        drawn.push(DrawObservation {
             subject,
-            draw.place.x.cast_unsigned(),
-            draw.place.y.cast_unsigned(),
-        ));
+            place: Pair {
+                x: draw.place.x.cast_unsigned(),
+                y: draw.place.y.cast_unsigned(),
+            },
+        });
     }
     let draws_published = if matches!(output, Some(observed) if observed.scene.picture.is_some()) {
         Publication::HandedOver
@@ -228,6 +258,10 @@ pub(crate) fn actual(
         quantity("dark", dark),
         Observation::encoded("explosion.colour-requests", &requests)?,
         draws(&drawn)?,
-        picture_of(draws_published, plane_handed_over)?,
+        PicturePublication {
+            draws: draws_published,
+            plane: plane_handed_over,
+        }
+        .observation()?,
     ]))
 }
