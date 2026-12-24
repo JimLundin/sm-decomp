@@ -117,8 +117,8 @@ pub const fn fixed_at(pixel: i16) -> Fixed {
 }
 
 #[must_use]
-pub const fn whole_pixel(position: Fixed) -> i16 {
-    let [high, low, ..] = position.0.to_be_bytes();
+pub const fn whole_pixel(num::Wrapping(bits): Fixed) -> i16 {
+    let [high, low, ..] = bits.to_be_bytes();
     i16::from_be_bytes([high, low])
 }
 

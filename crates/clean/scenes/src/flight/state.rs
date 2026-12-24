@@ -4,11 +4,11 @@ use serde::{Deserialize, Serialize};
 
 use render::Colour;
 use render::light::{FadeCount, ScreenLight};
-use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
+use render::plane::{PlaneAngle, PlanePose, PlaneZoom, whole_pixel};
 use render::sprite::{SpriteColourRow, SpriteFigure};
 use types::program::clip::Clip;
 use types::program::{Cursor, Program};
-use types::{Fixed, Pair, Parts, px};
+use types::{Fixed, Pair, px};
 
 pub type WholePlace = Pair<i16>;
 
@@ -23,10 +23,10 @@ pub fn place_at(whole: WholePlace) -> Place {
 }
 
 #[must_use]
-pub fn whole_pixels(place: Place) -> WholePlace {
+pub const fn whole_pixels(place: Place) -> WholePlace {
     Pair {
-        x: place.x.pixel().0.cast_signed(),
-        y: place.y.pixel().0.cast_signed(),
+        x: whole_pixel(place.x),
+        y: whole_pixel(place.y),
     }
 }
 

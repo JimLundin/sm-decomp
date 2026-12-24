@@ -4,11 +4,11 @@ use crate::zebes::content::{PixelPoint, PlacedPicture, StarField, ZebesScene};
 use enum_map::{Enum, EnumMap};
 use render::CinematicView;
 use render::light::{FadeCount, ScreenLight};
-use render::plane::PlanePose;
+use render::plane::{PlanePose, whole_pixel};
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::program::Frames;
-use types::{Fixed, Pair, Parts, bounded_quantity, px};
+use types::{Fixed, Pair, bounded_quantity, px};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UpwardSpeed(pub u16);
@@ -36,10 +36,10 @@ impl PictureMotion {
     }
 
     #[must_use]
-    pub fn whole_pixels(self) -> PixelPoint {
+    pub const fn whole_pixels(self) -> PixelPoint {
         PixelPoint {
-            x: self.position.x.pixel().0.cast_signed(),
-            y: self.position.y.pixel().0.cast_signed(),
+            x: whole_pixel(self.position.x),
+            y: whole_pixel(self.position.y),
         }
     }
 }
