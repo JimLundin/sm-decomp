@@ -254,14 +254,18 @@ impl PictureEdit {
 
 impl PictureEvent {
     fn signal_index(self, rows: &[Step<PictureFamily>]) -> StepIndex {
-        step_matching(rows, |step| {
-            matches!(
-                (self, step),
-                (Self::Lift, Step::Signal(PictureSignal::Lift(_)))
-                    | (Self::Hop, Step::Signal(PictureSignal::Hop(_)))
-                    | (Self::Cue, Step::Signal(PictureSignal::Roar))
-            )
-        })
+        StepIndex(
+            rows.iter()
+                .position(|step| {
+                    matches!(
+                        (self, step),
+                        (Self::Lift, Step::Signal(PictureSignal::Lift(_)))
+                            | (Self::Hop, Step::Signal(PictureSignal::Hop(_)))
+                            | (Self::Cue, Step::Signal(PictureSignal::Roar))
+                    )
+                })
+                .unwrap(),
+        )
     }
 }
 
@@ -347,46 +351,43 @@ pub(super) fn phase(name: RidleyPhaseName, wait: Option<u8>) -> RidleyPhase {
     phase
 }
 
-fn step_index(kind: PictureProgramKind, row: RowName, rows: &[Step<PictureFamily>]) -> StepIndex {
-    let ordinal = match (kind, row) {
-        (_, RowName::BeyondEnd) => return StepIndex(rows.len()),
-        (PictureProgramKind::Roar, RowName::Cue) => {
-            return step_matching(rows, |step| {
-                matches!(step, Step::Signal(PictureSignal::Roar))
-            });
-        }
-        (PictureProgramKind::Takeoff, RowName::Lift) => {
-            return step_matching(rows, |step| {
-                matches!(step, Step::Signal(PictureSignal::Lift(_)))
-            });
-        }
-        (PictureProgramKind::Roar, RowName::Waiting)
-        | (PictureProgramKind::Takeoff, RowName::Poised) => 0,
-        (PictureProgramKind::Roar, RowName::Opening)
-        | (PictureProgramKind::Takeoff, RowName::FirstHop) => 1,
-        (PictureProgramKind::Roar, RowName::Wide)
-        | (PictureProgramKind::Takeoff, RowName::SecondHop) => 2,
-        (PictureProgramKind::Roar, RowName::Closing)
-        | (PictureProgramKind::Takeoff, RowName::Raised) => 3,
-        (PictureProgramKind::Roar, RowName::Resting)
-        | (PictureProgramKind::Takeoff, RowName::Settled) => 4,
-        _ => panic!("{row:?} is not in {kind:?}"),
-    };
-    StepIndex(
-        rows.iter()
-            .enumerate()
-            .filter(|(_, step)| matches!(step, Step::Show { .. }))
-            .nth(ordinal)
-            .unwrap()
-            .0,
-    )
+enum RowSelection {
+    ShowOrdinal(usize),
+    Signal(PictureEvent),
+    BeyondEnd,
 }
 
-fn step_matching(
-    rows: &[Step<PictureFamily>],
-    predicate: impl FnMut(&Step<PictureFamily>) -> bool,
-) -> StepIndex {
-    StepIndex(rows.iter().position(predicate).unwrap())
+fn step_index(kind: PictureProgramKind, row: RowName, rows: &[Step<PictureFamily>]) -> StepIndex {
+    use PictureProgramKind::{Roar, Takeoff};
+    use RowName::{
+        BeyondEnd, Closing, Cue, FirstHop, Lift, Opening, Poised, Raised, Resting, SecondHop,
+        Settled, Waiting, Wide,
+    };
+
+    let selection = match (kind, row) {
+        (_, BeyondEnd) => RowSelection::BeyondEnd,
+        (Roar, Cue) => RowSelection::Signal(PictureEvent::Cue),
+        (Takeoff, Lift) => RowSelection::Signal(PictureEvent::Lift),
+        (Roar, Waiting) | (Takeoff, Poised) => RowSelection::ShowOrdinal(0),
+        (Roar, Opening) | (Takeoff, FirstHop) => RowSelection::ShowOrdinal(1),
+        (Roar, Wide) | (Takeoff, SecondHop) => RowSelection::ShowOrdinal(2),
+        (Roar, Closing) | (Takeoff, Raised) => RowSelection::ShowOrdinal(3),
+        (Roar, Resting) | (Takeoff, Settled) => RowSelection::ShowOrdinal(4),
+        _ => panic!("{row:?} is not in {kind:?}"),
+    };
+    match selection {
+        RowSelection::ShowOrdinal(ordinal) => {
+            let (index, _) = rows
+                .iter()
+                .enumerate()
+                .filter(|(_, step)| matches!(step, Step::Show { .. }))
+                .nth(ordinal)
+                .unwrap();
+            StepIndex(index)
+        }
+        RowSelection::Signal(event) => event.signal_index(rows),
+        RowSelection::BeyondEnd => StepIndex(rows.len()),
+    }
 }
 
 impl ShowRow {
