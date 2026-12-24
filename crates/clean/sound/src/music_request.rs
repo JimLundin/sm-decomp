@@ -416,12 +416,7 @@ impl MusicBank {
         choice: &MusicTrackSelection,
     ) -> Option<&MusicTrack> {
         match choice {
-            MusicTrackSelection::Shared(track) => {
-                self.tracks.get(track).and_then(|selected| match selected {
-                    SelectedTrack::Shared(shared) => Some(shared.name()),
-                    SelectedTrack::Place(_) => None,
-                })
-            }
+            MusicTrackSelection::Shared(track) => self.shared_track(track).map(SharedTrackId::name),
             MusicTrackSelection::Place(place) => self.sets.get(set?)?.get(place)?.as_ref(),
         }
     }
@@ -435,8 +430,12 @@ impl MusicBank {
 
     #[must_use]
     pub fn resolve_shared_track(&self, name: &MusicTrack) -> Option<SharedTrackId> {
+        self.shared_track(name).cloned()
+    }
+
+    fn shared_track(&self, name: &MusicTrack) -> Option<&SharedTrackId> {
         match self.tracks.get(name)? {
-            SelectedTrack::Shared(track) => Some(track.clone()),
+            SelectedTrack::Shared(track) => Some(track),
             SelectedTrack::Place(_) => None,
         }
     }
@@ -550,15 +549,11 @@ impl MusicBank {
 
     fn check_selected_track(&self, track: &SelectedTrack) -> Result<(), MusicOfferError> {
         match track {
-            SelectedTrack::Shared(shared)
-                if !matches!(
-                    self.tracks.get(shared.name()),
-                    Some(SelectedTrack::Shared(_))
-                ) =>
-            {
-                Err(MusicOfferError::UnknownTrack)
-            }
-            SelectedTrack::Shared(_) | SelectedTrack::Place(_) => Ok(()),
+            SelectedTrack::Shared(shared) => match self.shared_track(shared.name()) {
+                Some(_) => Ok(()),
+                None => Err(MusicOfferError::UnknownTrack),
+            },
+            SelectedTrack::Place(_) => Ok(()),
         }
     }
 
