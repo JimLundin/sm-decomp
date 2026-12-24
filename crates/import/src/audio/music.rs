@@ -280,11 +280,14 @@ fn repeat(reader: &mut Reader<'_>, calls: Option<&mut PhraseCalls>) -> Result<Mu
         return Err(track_fault());
     }
     let targets = &mut available.targets;
-    let phrase = targets.iter().position(|&previous| previous == target);
-    let index = phrase.unwrap_or(targets.len());
-    if phrase.is_none() {
-        targets.push(target);
-    }
+    let index = match targets.iter().position(|&previous| previous == target) {
+        Some(index) => index,
+        None => {
+            let index = targets.len();
+            targets.push(target);
+            index
+        }
+    };
     Ok(MusicEvent::Repeat {
         phrase: index.saturating_add(1),
         count: NonZeroU8::new(count).ok_or_else(track_fault)?,
