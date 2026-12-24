@@ -486,13 +486,15 @@ fn admit(roster: &[StationActor]) -> Result<(), RosterRefused> {
     if roster.len() > STATION_SLOTS {
         return Err(RosterRefused::OverCapacity);
     }
-    let head = match roster.first() {
-        Some(StationActor::Head(head)) => Some(head.as_ref()),
-        Some(StationActor::Room(_)) | None => None,
+    let Some((first, rest)) = roster.split_first() else {
+        return Ok(());
     };
-    if roster
+    let head = match first {
+        StationActor::Head(head) => Some(head.as_ref()),
+        StationActor::Room(_) => None,
+    };
+    if rest
         .iter()
-        .skip(1)
         .any(|actor| matches!(actor, StationActor::Head(_)))
     {
         return Err(if head.is_some() {
