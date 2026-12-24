@@ -261,9 +261,11 @@ impl RoomPicture {
         if mode.is_mode7() {
             return Self::Flyby;
         }
-        match mode.0 & 15 {
-            value if value == BgMode::TILED.0 => Self::Room,
-            other => Self::Unrecognized(other),
+        let value = mode.0 & 15;
+        if value == BgMode::TILED.0 {
+            Self::Room
+        } else {
+            Self::Unrecognized(value)
         }
     }
 }
