@@ -18,66 +18,78 @@ struct BurstStart {
     delay: Frames,
 }
 
-const NEAR_DELAY_BEATS: u16 = 1;
-const LOW_DELAY_BEATS: u16 = 8;
-const HIGH_DELAY_BEATS: u16 = 16;
-const CENTRE_DELAY_BEATS: u16 = 1;
-const UPPER_RIGHT_DELAY_BEATS: u16 = 16;
-const LOWER_LEFT_DELAY_BEATS: u16 = 32;
-const UPPER_LEFT_DELAY_BEATS: u16 = 48;
-const LOWER_RIGHT_DELAY_BEATS: u16 = 64;
+const NEAR_OFFSET: Pair<i16> = Pair { x: 16, y: 0 };
+const NEAR: BurstStart = BurstStart {
+    size: BurstSize::Small,
+    offset: NEAR_OFFSET,
+    delay: Frames::ONE,
+};
 
-const NEAR: Pair<i16> = Pair { x: 16, y: 0 };
-const LOW: Pair<i16> = Pair { x: -16, y: 4 };
-const HIGH: Pair<i16> = Pair { x: -16, y: -8 };
-const CENTRE: Pair<i16> = Pair { x: 0, y: 0 };
-const UPPER_RIGHT: Pair<i16> = Pair { x: 16, y: -16 };
-const LOWER_LEFT: Pair<i16> = Pair { x: -16, y: 8 };
-const UPPER_LEFT: Pair<i16> = Pair { x: -8, y: -16 };
-const LOWER_RIGHT: Pair<i16> = Pair { x: 8, y: 8 };
+const LOW_OFFSET: Pair<i16> = Pair { x: -16, y: 4 };
+const LOW_DELAY: u16 = 8;
+const LOW: BurstStart = BurstStart {
+    size: BurstSize::Small,
+    offset: LOW_OFFSET,
+    delay: Frames::of::<LOW_DELAY>(),
+};
+
+const HIGH_OFFSET: Pair<i16> = Pair { x: -16, y: -8 };
+const HIGH_DELAY: u16 = 16;
+const HIGH: BurstStart = BurstStart {
+    size: BurstSize::Small,
+    offset: HIGH_OFFSET,
+    delay: Frames::of::<HIGH_DELAY>(),
+};
+
+const CENTRE_OFFSET: Pair<i16> = Pair { x: 0, y: 0 };
+const CENTRE: BurstStart = BurstStart {
+    size: BurstSize::Large,
+    offset: CENTRE_OFFSET,
+    delay: Frames::ONE,
+};
+
+const UPPER_RIGHT_OFFSET: Pair<i16> = Pair { x: 16, y: -16 };
+const UPPER_RIGHT_DELAY: u16 = 16;
+const UPPER_RIGHT: BurstStart = BurstStart {
+    size: BurstSize::Large,
+    offset: UPPER_RIGHT_OFFSET,
+    delay: Frames::of::<UPPER_RIGHT_DELAY>(),
+};
+
+const LOWER_LEFT_OFFSET: Pair<i16> = Pair { x: -16, y: 8 };
+const LOWER_LEFT_DELAY: u16 = 32;
+const LOWER_LEFT: BurstStart = BurstStart {
+    size: BurstSize::Large,
+    offset: LOWER_LEFT_OFFSET,
+    delay: Frames::of::<LOWER_LEFT_DELAY>(),
+};
+
+const UPPER_LEFT_OFFSET: Pair<i16> = Pair { x: -8, y: -16 };
+const UPPER_LEFT_DELAY: u16 = 48;
+const UPPER_LEFT: BurstStart = BurstStart {
+    size: BurstSize::Large,
+    offset: UPPER_LEFT_OFFSET,
+    delay: Frames::of::<UPPER_LEFT_DELAY>(),
+};
+
+const LOWER_RIGHT_OFFSET: Pair<i16> = Pair { x: 8, y: 8 };
+const LOWER_RIGHT_DELAY: u16 = 64;
+const LOWER_RIGHT: BurstStart = BurstStart {
+    size: BurstSize::Large,
+    offset: LOWER_RIGHT_OFFSET,
+    delay: Frames::of::<LOWER_RIGHT_DELAY>(),
+};
 
 const fn burst_start(place: BurstPlace) -> BurstStart {
     match place {
-        BurstPlace::Near => BurstStart {
-            size: BurstSize::Small,
-            offset: NEAR,
-            delay: Frames::of::<NEAR_DELAY_BEATS>(),
-        },
-        BurstPlace::Low => BurstStart {
-            size: BurstSize::Small,
-            offset: LOW,
-            delay: Frames::of::<LOW_DELAY_BEATS>(),
-        },
-        BurstPlace::High => BurstStart {
-            size: BurstSize::Small,
-            offset: HIGH,
-            delay: Frames::of::<HIGH_DELAY_BEATS>(),
-        },
-        BurstPlace::Centre => BurstStart {
-            size: BurstSize::Large,
-            offset: CENTRE,
-            delay: Frames::of::<CENTRE_DELAY_BEATS>(),
-        },
-        BurstPlace::UpperRight => BurstStart {
-            size: BurstSize::Large,
-            offset: UPPER_RIGHT,
-            delay: Frames::of::<UPPER_RIGHT_DELAY_BEATS>(),
-        },
-        BurstPlace::LowerLeft => BurstStart {
-            size: BurstSize::Large,
-            offset: LOWER_LEFT,
-            delay: Frames::of::<LOWER_LEFT_DELAY_BEATS>(),
-        },
-        BurstPlace::UpperLeft => BurstStart {
-            size: BurstSize::Large,
-            offset: UPPER_LEFT,
-            delay: Frames::of::<UPPER_LEFT_DELAY_BEATS>(),
-        },
-        BurstPlace::LowerRight => BurstStart {
-            size: BurstSize::Large,
-            offset: LOWER_RIGHT,
-            delay: Frames::of::<LOWER_RIGHT_DELAY_BEATS>(),
-        },
+        BurstPlace::Near => NEAR,
+        BurstPlace::Low => LOW,
+        BurstPlace::High => HIGH,
+        BurstPlace::Centre => CENTRE,
+        BurstPlace::UpperRight => UPPER_RIGHT,
+        BurstPlace::LowerLeft => LOWER_LEFT,
+        BurstPlace::UpperLeft => UPPER_LEFT,
+        BurstPlace::LowerRight => LOWER_RIGHT,
     }
 }
 
