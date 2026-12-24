@@ -82,6 +82,20 @@ pub struct ActorPictures<'figure> {
     pub vents: Vec<(Slot, SpriteDrawRequest<'figure>)>,
 }
 
+struct MountedVentVisit {
+    slot: Slot,
+    participation: Participation,
+}
+
+impl MountedVentVisit {
+    fn from_turn(turn: &ActorTurn) -> Option<Self> {
+        Some(Self {
+            slot: turn.at,
+            participation: turn.vent()?.mounted()?.participation(),
+        })
+    }
+}
+
 impl<'figure> ActorPictures<'figure> {
     #[must_use]
     pub fn resolve(
@@ -93,12 +107,10 @@ impl<'figure> ActorPictures<'figure> {
             (&'figure VentContent, impl Fn(Slot) -> VentDrawStyle),
         ),
     ) -> Option<Self> {
-        let mounted = turns
-            .iter()
-            .filter_map(|turn| Some((turn.at, turn.vent()?.mounted()?.participation())));
+        let mounted = turns.iter().filter_map(MountedVentVisit::from_turn);
         if !mounted
             .clone()
-            .map(|(at, _)| at)
+            .map(|visit| visit.slot)
             .eq(actors.mounted_vents().map(|(at, _)| at))
         {
             return None;
@@ -111,10 +123,14 @@ impl<'figure> ActorPictures<'figure> {
             head.clock.refresh(Participation::Ran);
         }
         let mut vents = Vec::new();
-        for (at, turn) in mounted {
-            let vent = actors.mounted_vent_mut(at)?;
-            let request = vent_picture(vent, turn, views, (content, || style(at)));
-            vents.extend(request.map(|pending| (at, pending)));
+        for MountedVentVisit {
+            slot,
+            participation,
+        } in mounted
+        {
+            let vent = actors.mounted_vent_mut(slot)?;
+            let request = vent_picture(vent, participation, views, (content, || style(slot)));
+            vents.extend(request.map(|pending| (slot, pending)));
         }
         Some(Self {
             overlay: picture,
