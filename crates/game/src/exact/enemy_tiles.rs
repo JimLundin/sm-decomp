@@ -63,8 +63,10 @@ impl EnemyUploads {
             return None;
         }
         let end = start.checked_add(ENEMY_UPLOAD_BYTES)?;
-        let to = u16::try_from(index(Room(RoomTarget::EnemySheet)).checked_add(start / 2)?).ok()?;
-        let (words, []) = source.get(start..end)?.as_chunks::<2>() else {
+        let to =
+            u16::try_from(index(Room(RoomTarget::EnemySheet)).checked_add(start / WORD_BYTES)?)
+                .ok()?;
+        let (words, []) = source.get(start..end)?.as_chunks::<WORD_BYTES>() else {
             return None;
         };
         batch.vram.push(VramTransfer {
@@ -72,9 +74,10 @@ impl EnemyUploads {
             step: VramStep::Row,
             words: words.iter().copied().map(u16::from_le_bytes).collect(),
         });
-        *queued = end;
         if end == ENEMY_SHEET_BYTES {
             *self = Self::FullyQueued;
+        } else {
+            *queued = end;
         }
         Some(())
     }
@@ -86,7 +89,7 @@ impl EnemyUploads {
             Self::FullyQueued => ENEMY_SHEET_BYTES,
         };
         let start = index(Room(RoomTarget::EnemySheet));
-        let end = start.checked_add(queued / 2)?;
+        let end = start.checked_add(queued / WORD_BYTES)?;
         vram.get(start..end)
     }
 }
