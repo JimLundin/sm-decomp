@@ -22,18 +22,28 @@ fn level(blocks: u16, word: u16, bts: u8, layer2: Option<u16>) -> Vec<u8> {
 fn the_length_says_whether_layer_2_is_there() {
     let without = decode(&level(3, 0x8123, 0, None)).unwrap();
     assert_eq!(without.layer1.len(), 3);
-    assert_eq!(without.layer1[0].kind, BlockKind::Solid(Bts(0)));
+    let foreground_kind = BlockKind::Solid(Bts(0));
+    assert_eq!(
+        without
+            .layer1
+            .iter()
+            .position(|block| block.kind != foreground_kind),
+        None,
+        "foreground block kinds differ from the authored sequence"
+    );
     assert_eq!(without.layer2, None);
 
     let with = decode(&level(3, 0x8123, 0, Some(0x7c45))).unwrap();
     let layer2 = with.layer2.unwrap();
     assert_eq!(layer2.len(), 3);
+    let background_block = Layer2Block {
+        tile: Tile::from_word(0x0c45),
+        unread: 7,
+    };
     assert_eq!(
-        layer2[0],
-        Layer2Block {
-            tile: Tile::from_word(0x0c45),
-            unread: 7,
-        }
+        layer2.iter().position(|block| *block != background_block),
+        None,
+        "background blocks differ from the authored sequence"
     );
 }
 
