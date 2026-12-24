@@ -1,6 +1,7 @@
 use core::num::Wrapping;
 
 use collision::ContactEdges;
+use types::bounded::{Sum, add_words};
 use types::{ContactBoxOffsets, Hitbox, Pair, Px, Radius};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -15,13 +16,19 @@ pub struct FigureContactReactions {
     pub shot: FigureShotReaction,
 }
 
-pub(crate) fn placed_edges(offsets: ContactBoxOffsets, origin: Pair<Px>) -> ContactEdges {
-    let at = |position: Px, offset| Wrapping(position.0.wrapping_add_signed(offset));
+pub(crate) const fn placed_edges(offsets: ContactBoxOffsets, origin: Pair<Px>) -> ContactEdges {
+    const fn edge_at(Wrapping(position): Px, offset: i16) -> Px {
+        let Sum {
+            value: low_word,
+            carry: _,
+        } = add_words(position, offset.cast_unsigned());
+        Wrapping(low_word.get())
+    }
     ContactEdges {
-        left: at(origin.x, offsets.left()),
-        top: at(origin.y, offsets.top()),
-        right: at(origin.x, offsets.right()),
-        bottom: at(origin.y, offsets.bottom()),
+        left: edge_at(origin.x, offsets.left()),
+        top: edge_at(origin.y, offsets.top()),
+        right: edge_at(origin.x, offsets.right()),
+        bottom: edge_at(origin.y, offsets.bottom()),
     }
 }
 
