@@ -24,6 +24,7 @@ use crate::bosses::ridley::outcome::RidleyOutcome;
 use crate::clock::{ActorClock, Participation};
 use crate::population::inputs::GameFrames;
 use sound::{CueId, EffectOffer, MusicRequest};
+use types::bounded::{Sum, add_words};
 use types::{Hit, Pair, Px};
 
 use crate::bosses::ridley::baby::{Baby, BabyColours, BabyLook, BabyProgram, BabySignal};
@@ -42,8 +43,8 @@ use crate::bosses::ridley::phase::{
     FlightPhase, PhaseRun, PhaseStep, RidleyPassage, RidleyPhase, RoarTurn,
 };
 use crate::bosses::ridley::picture_program::{
-    PictureProgramKind, PictureProgress, PictureSignal, RidleyPicture, RidleyPictureShow,
-    RoarPresence,
+    PictureAdvance, PictureProgramKind, PictureProgress, PictureSignal, RidleyPicture,
+    RidleyPictureShow, RoarPresence,
 };
 use crate::bosses::ridley::roar::RidleyLook;
 use crate::bosses::ridley::tail::aim::TailAim;
@@ -136,6 +137,43 @@ pub struct RidleyRun {
 struct HeldBabyEffects {
     cry: Option<EffectOffer>,
     colours: Option<BabyColours>,
+}
+
+struct TakeoffMotion {
+    position: Pair<Px>,
+    phase: RidleyPhase,
+    speed: Pair<Speed>,
+}
+
+impl TakeoffMotion {
+    const fn respond(self, signal: PictureSignal) -> Self {
+        match signal {
+            PictureSignal::Hop(hop) => Self {
+                position: Pair {
+                    x: Self::hop_axis(self.position.x, hop.x),
+                    y: Self::hop_axis(self.position.y, hop.y),
+                },
+                ..self
+            },
+            PictureSignal::Lift(speed) => Self {
+                phase: RidleyPhase::InFlight(FlightPhase::Rising),
+                speed: Pair {
+                    y: Wrapping(speed),
+                    ..STILL
+                },
+                ..self
+            },
+            PictureSignal::Roar => self,
+        }
+    }
+
+    const fn hop_axis(Wrapping(position): Px, delta: i16) -> Px {
+        let Sum {
+            value: low_word,
+            carry: _,
+        } = add_words(position, delta.cast_unsigned());
+        Wrapping(low_word.get())
+    }
 }
 
 struct OrdinaryPicturePose {
@@ -465,24 +503,34 @@ impl CeresRidley {
     ) -> RidleyRun {
         let content = setup.content;
         let program = PictureProgramKind::Roar;
-        let mut sounds = Vec::new();
-        let mut record_cue = |signal| {
-            sounds.extend(match signal {
-                PictureSignal::Roar => Some(EffectOffer::usual(CueId::RidleyRoar)),
-                PictureSignal::Hop(_) | PictureSignal::Lift(_) => None,
-            });
-        };
-        let (wait, progress) = match turn {
-            RoarTurn::Starts => (RoarWait::FULL, content.picture_program(program).start()),
+        let initial_sounds = Vec::new();
+        let (wait, advance) = match turn {
+            RoarTurn::Starts => (
+                RoarWait::FULL,
+                PictureAdvance {
+                    progress: content.picture_program(program).start(),
+                    effects: initial_sounds,
+                },
+            ),
             RoarTurn::Advances(wait) => (
                 wait,
-                self.picture_progress(program).and_then(|progress| {
-                    content
-                        .picture_program(program)
-                        .advance(progress, &mut record_cue)
-                }),
+                match self.picture_progress(program) {
+                    Some(progress) => content.picture_program(program).advance(
+                        progress,
+                        initial_sounds,
+                        record_roar,
+                    ),
+                    None => PictureAdvance {
+                        progress: None,
+                        effects: initial_sounds,
+                    },
+                },
             ),
         };
+        let PictureAdvance {
+            progress,
+            effects: mut sounds,
+        } = advance;
         let ridley = Self {
             look: None,
             picture: progress.map(|position| RidleyPicture {
@@ -624,34 +672,33 @@ impl CeresRidley {
         tail
     }
 
-    fn advance_takeoff(mut self, content: &RidleyContent) -> Self {
+    fn advance_takeoff(self, content: &RidleyContent) -> Self {
         let program = PictureProgramKind::Takeoff;
         let Some(progress) = self.picture_progress(program) else {
             return self;
         };
-        let next = content
-            .picture_program(program)
-            .advance(progress, |signal| match signal {
-                PictureSignal::Hop(hop) => {
-                    self.position = Pair {
-                        x: Wrapping(self.position.x.0.wrapping_add_signed(hop.x)),
-                        y: Wrapping(self.position.y.0.wrapping_add_signed(hop.y)),
-                    };
-                }
-                PictureSignal::Lift(speed) => {
-                    self.phase = RidleyPhase::InFlight(FlightPhase::Rising);
-                    self.speed = Pair {
-                        y: Wrapping(speed),
-                        ..STILL
-                    };
-                }
-                PictureSignal::Roar => {}
-            });
-        self.picture = next.map(|position| RidleyPicture {
-            program,
-            progress: position,
-        });
-        self
+        let PictureAdvance {
+            progress: next,
+            effects,
+        } = content.picture_program(program).advance(
+            progress,
+            TakeoffMotion {
+                position: self.position,
+                phase: self.phase,
+                speed: self.speed,
+            },
+            TakeoffMotion::respond,
+        );
+        Self {
+            position: effects.position,
+            phase: effects.phase,
+            speed: effects.speed,
+            picture: next.map(|position| RidleyPicture {
+                program,
+                progress: position,
+            }),
+            ..self
+        }
     }
 
     #[must_use]
@@ -708,6 +755,14 @@ impl CeresRidley {
             tail: self.tail(),
         }
     }
+}
+
+fn record_roar(mut sounds: Vec<EffectOffer>, signal: PictureSignal) -> Vec<EffectOffer> {
+    sounds.extend(match signal {
+        PictureSignal::Roar => Some(EffectOffer::usual(CueId::RidleyRoar)),
+        PictureSignal::Hop(_) | PictureSignal::Lift(_) => None,
+    });
+    sounds
 }
 
 fn rising(y: Px, speed: Pair<Speed>, hover_runs: HoverRuns) -> Steered {
