@@ -25,10 +25,20 @@ pub struct State {
     pub screens: Screens,
 }
 
-const SCROLL_AIR: CellKind = CellKind::Reacting(ReactingKind {
-    reacts_to: ReactsTo::Touches,
-    body: ReactingBody::Air,
-});
+struct ScrollCellLayout {
+    kind: CellKind,
+    means: MarkMeaning,
+    inside: Inside,
+}
+
+const SCROLL_CELL: ScrollCellLayout = ScrollCellLayout {
+    kind: CellKind::Reacting(ReactingKind {
+        reacts_to: ReactsTo::Touches,
+        body: ReactingBody::Air,
+    }),
+    means: MarkMeaning::Scroll,
+    inside: Inside::HoldsNoPlace,
+};
 
 impl State {
     pub fn start_screens(&mut self, size: ScreensSize, screens: &ScreensAtStart) {
@@ -328,14 +338,11 @@ const fn reacting(cell: &RoomCell) -> bool {
 }
 
 fn is_scroll(cell: &RoomCell) -> bool {
-    cell.kind == SCROLL_AIR
+    cell.kind == SCROLL_CELL.kind
         && matches!(
             cell.mark,
-            Mark::Reacting(ReactingMark {
-                means: MarkMeaning::Scroll,
-                inside: Inside::HoldsNoPlace,
-                ..
-            })
+            Mark::Reacting(ReactingMark { ref means, inside, .. })
+                if *means == SCROLL_CELL.means && inside == SCROLL_CELL.inside
         )
 }
 
@@ -413,10 +420,10 @@ impl RoomCells {
         if let Some(tile) = self.get_mut(cell) {
             tile.mark = Mark::Reacting(ReactingMark {
                 number: room_number(&tile.mark),
-                means: MarkMeaning::Scroll,
-                inside: Inside::HoldsNoPlace,
+                means: SCROLL_CELL.means,
+                inside: SCROLL_CELL.inside,
             });
-            tile.kind = SCROLL_AIR;
+            tile.kind = SCROLL_CELL.kind;
         }
     }
 
