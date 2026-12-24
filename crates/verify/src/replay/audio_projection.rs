@@ -1,6 +1,9 @@
 use super::{Outcome, compare::Observation};
 use serde::{Deserialize, Serialize};
-use sound::{EchoWrites, PitchOffset, ReleaseMemory, SoundGroup, State, TrackPosition};
+use sound::{
+    EchoWrites, Loudness, MusicTurns, PitchOffset, ReleaseMemory, SoundGroup, State, TimbreId,
+    TrackPosition,
+};
 
 const RELEASE_ACTIVE: &str = ".release_active";
 const ECHO_VOICE: &str = "mix.echo_voice";
@@ -98,14 +101,18 @@ pub(super) fn project(state: &State) -> Vec<SemanticObservation> {
         let offset = match track.offset {
             PitchOffset::Zero => 0_u8,
         };
+        let MusicTurns(note) = track.note;
+        let MusicTurns(duration) = track.duration;
+        let Loudness(loudness) = track.loudness;
+        let TimbreId(timbre) = track.timbre;
         for (name, value) in [
-            ("note", i64::from(track.note.0.get())),
+            ("note", i64::from(note.get())),
             ("release", i64::from(track.release)),
-            ("duration", i64::from(track.duration.0.get())),
+            ("duration", i64::from(duration.get())),
             ("articulation", i64::from(track.articulation)),
             ("repeats", i64::from(repeats)),
             ("pitch", i64::from(track.pitch.get())),
-            ("loudness", i64::from(track.loudness.0)),
+            ("loudness", i64::from(loudness)),
             (
                 "ramp_remaining",
                 i64::from(
@@ -116,7 +123,7 @@ pub(super) fn project(state: &State) -> Vec<SemanticObservation> {
                         .unwrap_or_default(),
                 ),
             ),
-            ("timbre", i64::from(track.timbre.0)),
+            ("timbre", i64::from(timbre)),
             ("offset", i64::from(offset)),
             ("strength", i64::from(track.strength)),
         ] {
@@ -167,9 +174,14 @@ fn mix_fields(mix: &sound::SongMix, out: &mut Vec<SemanticObservation>) {
         field: String::from(ECHO_ENABLED),
         value: SemanticValue::EchoWrites(mix.echo_enabled),
     });
+    mix_quantities(mix, out);
+}
+
+fn mix_quantities(mix: &sound::SongMix, out: &mut Vec<SemanticObservation>) {
+    let Loudness(master) = mix.master;
     for (name, value) in [
         ("percussion", mix.percussion),
-        ("master", mix.master.0),
+        ("master", master),
         ("echo_left", mix.echo_left),
         ("echo_right", mix.echo_right),
         ("echo_delay", u16::from(mix.echo_delay)),
