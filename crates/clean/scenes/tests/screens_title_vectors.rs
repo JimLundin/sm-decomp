@@ -88,41 +88,53 @@ fn screen((light, level): &(String, u8)) -> ScreenLight {
     }
 }
 
+const STAGE_BEGUN: &str = "begun";
+const STAGE_LOADING: &str = "loading";
+const STAGE_SKIP_DIMMING: &str = "skip-dimming";
+const STAGE_PREPARING: &str = "preparing";
+const STAGE_BRIGHTENING: &str = "brightening";
+const STAGE_TITLE_SCREEN: &str = "title-screen";
+const STAGE_LEAVING: &str = "leaving";
+const STAGE_OPENING_PLAYS: &str = "opening-plays";
+const STAGE_DEMO_BEGINS: &str = "demo-begins";
+const STAGE_FILE_SELECT: &str = "file-select-begins";
+
 fn stage(before: &Before) -> TitleStage {
     let countdown = || DemoCountdown::new(before.countdown.unwrap()).unwrap();
     match before.stage.as_str() {
-        "begun" => TitleStage::Begun,
-        "loading" => TitleStage::Loading,
-        "skip-dimming" => TitleStage::SkipDimming,
-        "preparing" => TitleStage::Preparing,
-        "brightening" => TitleStage::Brightening,
-        "title-screen" => TitleStage::TitleScreen {
+        STAGE_BEGUN => TitleStage::Begun,
+        STAGE_LOADING => TitleStage::Loading,
+        STAGE_SKIP_DIMMING => TitleStage::SkipDimming,
+        STAGE_PREPARING => TitleStage::Preparing,
+        STAGE_BRIGHTENING => TitleStage::Brightening,
+        STAGE_TITLE_SCREEN => TitleStage::TitleScreen {
             countdown: countdown(),
         },
-        "leaving" => TitleStage::Leaving {
+        STAGE_LEAVING => TitleStage::Leaving {
             countdown: countdown(),
             next_dim: before.next_dim.unwrap(),
         },
-        "opening-plays" => TitleStage::OpeningPlays,
-        "demo-begins" => TitleStage::DemoBegins,
-        "file-select-begins" => TitleStage::FileSelectBegins,
+        STAGE_OPENING_PLAYS => TitleStage::OpeningPlays,
+        STAGE_DEMO_BEGINS => TitleStage::DemoBegins,
+        STAGE_FILE_SELECT => TitleStage::FileSelectBegins,
         other => panic!("unknown stage {other}"),
     }
 }
 
-const fn stage_name(stage: TitleStage) -> &'static str {
-    match stage {
-        TitleStage::Begun => "begun",
-        TitleStage::Loading => "loading",
-        TitleStage::SkipDimming => "skip-dimming",
-        TitleStage::Preparing => "preparing",
-        TitleStage::Brightening => "brightening",
-        TitleStage::TitleScreen { .. } => "title-screen",
-        TitleStage::Leaving { .. } => "leaving",
-        TitleStage::OpeningPlays => "opening-plays",
-        TitleStage::DemoBegins => "demo-begins",
-        TitleStage::FileSelectBegins => "file-select-begins",
-    }
+fn is_stage_named(stage: TitleStage, expected: &str) -> bool {
+    let name = match stage {
+        TitleStage::Begun => STAGE_BEGUN,
+        TitleStage::Loading => STAGE_LOADING,
+        TitleStage::SkipDimming => STAGE_SKIP_DIMMING,
+        TitleStage::Preparing => STAGE_PREPARING,
+        TitleStage::Brightening => STAGE_BRIGHTENING,
+        TitleStage::TitleScreen { .. } => STAGE_TITLE_SCREEN,
+        TitleStage::Leaving { .. } => STAGE_LEAVING,
+        TitleStage::OpeningPlays => STAGE_OPENING_PLAYS,
+        TitleStage::DemoBegins => STAGE_DEMO_BEGINS,
+        TitleStage::FileSelectBegins => STAGE_FILE_SELECT,
+    };
+    name == expected
 }
 
 fn button(name: &str) -> ControllerButton {
@@ -170,7 +182,7 @@ fn mismatches(vector: &Vector) -> Vec<String> {
     let state = report.state;
     let mut found = Vec::new();
     if let Some(expected) = &after.stage
-        && expected != stage_name(state.stage)
+        && !is_stage_named(state.stage, expected)
     {
         found.push(format!("stage {expected} != {:?}", state.stage));
     }
