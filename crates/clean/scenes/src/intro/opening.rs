@@ -86,8 +86,8 @@ impl IntroState {
     }
 
     const fn holds(&mut self) -> Hold {
-        let (wait, hold) = self.wait.counted_down();
-        self.wait = wait;
-        hold
+        let advance = self.wait.counted_down();
+        self.wait = advance.wait;
+        advance.hold
     }
 }

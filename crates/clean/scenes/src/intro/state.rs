@@ -493,6 +493,11 @@ pub enum StageWait {
     ExpiredFromZero,
 }
 
+pub struct WaitAdvance {
+    pub wait: StageWait,
+    pub hold: Hold,
+}
+
 impl StageWait {
     pub const ZERO: Self = Self::Counting(Bounded::LOWEST);
     pub const BEFORE_FIRST_TUNE: Self =
@@ -518,13 +523,25 @@ impl StageWait {
     }
 
     #[must_use]
-    pub const fn counted_down(self) -> (Self, Hold) {
+    pub const fn counted_down(self) -> WaitAdvance {
         match self {
-            Self::ExpiredFromZero => (self, Hold::RanOut),
+            Self::ExpiredFromZero => WaitAdvance {
+                wait: self,
+                hold: Hold::RanOut,
+            },
             Self::Counting(frames) => match frames.predecessor() {
-                None => (Self::ExpiredFromZero, Hold::RanOut),
-                Some(left) if left.get() == 0 => (Self::ZERO, Hold::RanOut),
-                Some(left) => (Self::Counting(left), Hold::Holding),
+                None => WaitAdvance {
+                    wait: Self::ExpiredFromZero,
+                    hold: Hold::RanOut,
+                },
+                Some(left) if left.get() == 0 => WaitAdvance {
+                    wait: Self::ZERO,
+                    hold: Hold::RanOut,
+                },
+                Some(left) => WaitAdvance {
+                    wait: Self::Counting(left),
+                    hold: Hold::Holding,
+                },
             },
         }
     }

@@ -901,10 +901,12 @@ fn intro_quantities_keep_their_saved_bounds_and_expired_wait() {
         wait: StageWait,
     }
 
-    let (wait, hold) = StageWait::ZERO.counted_down();
+    let advance = StageWait::ZERO.counted_down();
+    let wait = advance.wait;
     assert_eq!(wait, StageWait::ExpiredFromZero);
-    assert_eq!(hold, Hold::RanOut);
-    assert_eq!(wait.counted_down(), (wait, Hold::RanOut));
+    assert_eq!(advance.hold, Hold::RanOut);
+    let expired = wait.counted_down();
+    assert_eq!((expired.wait, expired.hold), (wait, Hold::RanOut));
     assert_eq!(StageWait::new(65_535), Some(wait));
     assert!(StageWait::new(32_768).is_some());
     assert_eq!(StageWait::new(32_769), None);
