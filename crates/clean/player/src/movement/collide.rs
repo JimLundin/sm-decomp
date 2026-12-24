@@ -14,7 +14,8 @@ const NONE: Px = Wrapping(0);
 const CELL_BITS: u32 = 4;
 const IN_CELL: Px = Wrapping(15);
 const QUARTER_BITS: u32 = 3;
-const QUARTERS: u16 = 8_191;
+const QUARTER_COUNT: u16 = 1 << u16::BITS.strict_sub(QUARTER_BITS);
+const QUARTER_MASK: u16 = QUARTER_COUNT.strict_sub(1);
 const IN_QUARTER: Px = Wrapping(7);
 const FLUSH: u16 = u16::MAX;
 const FAR_PAST: Px = Wrapping(17);
@@ -97,12 +98,21 @@ impl QuarterSpan {
         let last_quarter = last >> QUARTER_BITS;
         Self {
             first: first_quarter,
-            distance: last_quarter.wrapping_sub(first_quarter) & QUARTERS,
+            distance: Self::forward_distance(first_quarter, last_quarter),
         }
     }
 
+    const fn forward_distance(from: u16, to: u16) -> u16 {
+        let from_quarter = from & QUARTER_MASK;
+        let to_quarter = to & QUARTER_MASK;
+        QUARTER_COUNT
+            .strict_add(to_quarter)
+            .strict_sub(from_quarter)
+            % QUARTER_COUNT
+    }
+
     const fn has_quarter(&self, quarter: u16) -> bool {
-        quarter.wrapping_sub(self.first) & QUARTERS <= self.distance
+        Self::forward_distance(self.first, quarter) <= self.distance
     }
 }
 
