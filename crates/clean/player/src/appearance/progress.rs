@@ -10,20 +10,21 @@ use crate::appearance::clip::{ClipSlowdown, Frames, Hold, Step};
 pub struct ClipProgress(Cursor);
 
 impl ClipProgress {
-    pub const INITIAL: Self = Self(Cursor {
-        at: At::Before(StepIndex(0)),
-        hold: ProgramFrames::ONE,
-        counter: None,
-    });
+    pub const INITIAL: Self = Self(Self::before(StepIndex(0)));
+
+    const fn before(step: StepIndex) -> Cursor {
+        Cursor {
+            at: At::Before(step),
+            hold: ProgramFrames::ONE,
+            counter: None,
+        }
+    }
 
     #[must_use]
     pub fn new(step: Step, time_left: Frames) -> Self {
         let at = step.into();
         let Some(hold) = ProgramFrames::new(u16::from(time_left.0)) else {
-            return Self(Cursor {
-                at: At::Before(at),
-                ..Self::INITIAL.0
-            });
+            return Self(Self::before(at));
         };
         Self(Cursor {
             at: At::On(at),
@@ -109,7 +110,7 @@ impl TryFrom<Cursor> for ClipProgress {
 }
 
 impl From<ClipProgress> for Cursor {
-    fn from(progress: ClipProgress) -> Self {
-        progress.0
+    fn from(ClipProgress(cursor): ClipProgress) -> Self {
+        cursor
     }
 }
