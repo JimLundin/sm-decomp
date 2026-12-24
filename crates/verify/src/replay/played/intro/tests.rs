@@ -30,10 +30,11 @@ fn intro_publication_keeps_backdrop_and_nontransparent_sprite_colours() {
     use render::{Colour, PALETTE_SLOTS, Palette};
 
     let black = Palette([Colour::BLACK; PALETTE_SLOTS]);
-    let mut changed = black.clone();
     let colour = Colour::new(1).unwrap();
-    changed.0[128] = colour;
-    changed.0[240] = colour;
+    let mut changed = Palette(std::array::from_fn(|index| match index {
+        128 | 240 => colour,
+        _ => Colour::BLACK,
+    }));
     for rows in [PaletteRows::Main, PaletteRows::SpriteSeven] {
         assert_eq!(
             published_palette(&changed, rows),
