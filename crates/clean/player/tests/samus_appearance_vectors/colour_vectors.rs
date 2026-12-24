@@ -29,6 +29,11 @@ pub(crate) struct ColourVectors {
     boundary: vector_file::NonEmpty<Boundary>,
 }
 
+struct ObservedPaletteState {
+    opportunity: PaletteOpportunity,
+    hurt_count: HurtCount,
+}
+
 impl ColourVectors {
     fn palette(&self, name: &str) -> Palette {
         let Some(&red) = self.invented_palettes.get(name) else {
@@ -44,17 +49,20 @@ impl ColourVectors {
         }))
     }
 
-    fn opportunity(
+    fn observed_palette_state(
         &self,
         history: &History,
         replacement: &ObservationChanges,
-    ) -> (PaletteOpportunity, HurtCount) {
+    ) -> ObservedPaletteState {
         let input = self
             .observations
             .clone()
             .with(&history.observed)
             .with(replacement);
-        (input.opportunity(), input.hurt_count())
+        ObservedPaletteState {
+            opportunity: input.opportunity(),
+            hurt_count: input.hurt_count(),
+        }
     }
 }
 
@@ -349,15 +357,18 @@ fn check_quiet(before: &Kept, after: &Kept, outputs: &FrameOutputs, id: &str) {
 
 fn run_history(vectors: &ColourVectors, history: &History, library: &Library) {
     let id = &history.id;
-    let (opportunity, hurt) = {
+    let ObservedPaletteState {
+        opportunity,
+        hurt_count,
+    } = {
         assert!(
             history.observed.pose_after.is_none() && history.observed.items.is_none(),
             "{}: expected `observed` to change only shared observations",
             history.id
         );
-        vectors.opportunity(history, &ObservationChanges::default())
+        vectors.observed_palette_state(history, &ObservationChanges::default())
     };
-    let before = start(vectors, history, hurt);
+    let before = start(vectors, history, hurt_count);
     let mut expected_palettes = before.palettes.clone();
     for update in &history.palette_updates {
         let colours = vectors.palette(&update.colours);
@@ -432,8 +443,11 @@ fn every_refusal_boundary_leaves_everything() {
         for replacement in &boundary.replacements {
             let case = format!("{}: {replacement:?}", boundary.id);
             let inputs = boundary_case(history, replacement);
-            let (opportunity, hurt) = vectors.opportunity(history, replacement);
-            let before = start(vectors, history, hurt);
+            let ObservedPaletteState {
+                opportunity,
+                hurt_count,
+            } = vectors.observed_palette_state(history, replacement);
+            let before = start(vectors, history, hurt_count);
             let (after, outputs) = play_frame(
                 before.clone(),
                 &AppearanceFrame {
