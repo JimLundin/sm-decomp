@@ -103,6 +103,11 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
     assert_eq!(restored_room, previous);
 }
 
+struct ArrivalTile {
+    patch: EnemyTilePatch,
+    tile: Tile,
+}
+
 #[test]
 fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
     const UPLOAD_WORDS: usize = ENEMY_UPLOAD_BYTES / size_of::<u16>();
@@ -110,23 +115,28 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
     let last = bottom_row_tile([4, 8, 12, 0, 4, 8, 12, 0]);
     let common = EnemyTileSource::Common;
     let doors = EnemyTileSource::Species(data::assets::actors::CERES_DOOR);
-    let sheets = EnemySheets::from([
-        (common, TileSheet(::std::vec::Vec::from([first]))),
-        (doors, TileSheet(::std::vec::Vec::from([last]))),
-    ]);
-    let mut room = RoomVideo::default();
-    room.offer_enemy_tiles(
-        Some(EnemyStaging::Cleared),
-        ::std::vec::Vec::from([
-            EnemyTilePatch {
+    let tiles = [
+        ArrivalTile {
+            patch: EnemyTilePatch {
                 first_sheet_tile: TileRef(0),
                 source: common,
             },
-            EnemyTilePatch {
+            tile: first,
+        },
+        ArrivalTile {
+            patch: EnemyTilePatch {
                 first_sheet_tile: TileRef(319),
                 source: doors,
             },
-        ]),
+            tile: last,
+        },
+    ];
+    let sheet_entry = |row: &ArrivalTile| (row.patch.source, TileSheet(Vec::from([row.tile])));
+    let sheets = EnemySheets::from(tiles.each_ref().map(sheet_entry));
+    let mut room = RoomVideo::default();
+    room.offer_enemy_tiles(
+        Some(EnemyStaging::Cleared),
+        ::std::vec::Vec::from(tiles.map(|row| row.patch)),
     );
     let mut restored_room = restore(room);
     assert!(restored_room.staged_enemy_tiles().is_none());
