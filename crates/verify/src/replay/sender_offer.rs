@@ -59,7 +59,7 @@ impl SenderPacket {
                 .all(|order| order.offers.len() >= 2)
     }
 
-    fn cross_group_order(&self, offers: &[NativeOffer]) -> bool {
+    fn is_order_consistent(&self, offers: &[NativeOffer]) -> bool {
         self.simultaneous.iter().all(|order| {
             offers
                 .iter()
@@ -214,7 +214,7 @@ impl NativeOffer {
         Ok(self.current)
     }
 
-    fn valid_seed(&self) -> bool {
+    fn has_valid_seed(&self) -> bool {
         let seed = &self.seed;
         let at_cut = match seed.boundary {
             StartBoundary::LockedLoad => {
@@ -233,7 +233,7 @@ impl NativeOffer {
             && self.prefetch_master_ticks.checked_add(2) == Some(self.exec_master_ticks)
     }
 
-    fn valid_bracket(&self, after: &Fifo) -> bool {
+    fn has_valid_bracket(&self, after: &Fifo) -> bool {
         let prior_service = match (
             self.previous_group_service_id,
             self.previous_group_service_end_master_ticks,
@@ -244,7 +244,7 @@ impl NativeOffer {
             (None, None) => true,
             _ => false,
         };
-        self.valid_seed() && prior_service && self.exec_master_ticks < after.master_ticks
+        self.has_valid_seed() && prior_service && self.exec_master_ticks < after.master_ticks
     }
 }
 
@@ -352,9 +352,9 @@ fn native_records(
             matches!(pair, [first, second] if first.exec_master_ticks >= second.exec_master_ticks || first.cut > second.cut)
         })
         || !offers.iter().zip(&fifos).enumerate().all(|(id, (offer, fifo))| {
-            id == offer.source_id && id == fifo.source_id && offer.valid_bracket(fifo)
+            id == offer.source_id && id == fifo.source_id && offer.has_valid_bracket(fifo)
         })
-        || !packet.cross_group_order(&offers)
+        || !packet.is_order_consistent(&offers)
     {
         return Err(data_failure(None, "sender offer source order or bracket"));
     }
@@ -452,7 +452,7 @@ pub(crate) fn contact_ingress(
     };
     if id != offer.source_id
         || offer.seed.boundary != StartBoundary::PrecedingCut
-        || !offer.valid_seed()
+        || !offer.has_valid_seed()
     {
         return Err(data_failure(Some(cut), "native Contact ingress bracket"));
     }
