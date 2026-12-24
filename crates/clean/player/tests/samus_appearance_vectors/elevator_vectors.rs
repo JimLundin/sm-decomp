@@ -44,12 +44,12 @@ struct DrawingCase {
     camera: [i32; 2],
     view: [i16; 2],
     vertical_displacement: i32,
-    upper: Vec<Piece>,
-    lower: Vec<Piece>,
+    upper: Vec<PlacedPiece>,
+    lower: Vec<PlacedPiece>,
     upper_rows: Vec<String>,
     lower_rows: Vec<String>,
     origin: [i32; 2],
-    picture: Vec<Piece>,
+    picture: Vec<PlacedPiece>,
     rows: Vec<String>,
 }
 
@@ -62,25 +62,44 @@ enum Size {
 #[derive(Clone, Deserialize)]
 struct Piece(i32, i32, u16, u8, Size, u8, Flip);
 
-impl Piece {
-    fn object<P>(&self, position: P) -> BodyObject<P> {
-        BodyObject {
-            position,
+#[derive(Clone, Deserialize)]
+#[serde(from = "Piece")]
+struct PlacedPiece {
+    offset: Pair<i32>,
+    style: ObjectStyle,
+}
+
+impl From<Piece> for PlacedPiece {
+    fn from(Piece(x, y, tile, palette, size, priority, flip): Piece) -> Self {
+        Self {
+            offset: Pair { x, y },
             style: ObjectStyle {
-                tile: self.2,
-                palette: self.3,
-                size: match self.4 {
+                tile,
+                palette,
+                size: match size {
                     Size::Small => ObjectSize::Small,
                     Size::Large => ObjectSize::Large,
                 },
-                priority: self.5,
-                flip: self.6,
+                priority,
+                flip,
             },
+        }
+    }
+}
+
+impl PlacedPiece {
+    fn object<P>(&self, position: P) -> BodyObject<P> {
+        BodyObject {
+            position,
+            style: self.style,
         }
     }
 
     fn placement(&self) -> BodyPlacement {
-        self.object(ScreenPoint(pair([self.0, self.1].map(i64::from))))
+        self.object(ScreenPoint(Pair {
+            x: i64::from(self.offset.x),
+            y: i64::from(self.offset.y),
+        }))
     }
 }
 
@@ -171,7 +190,7 @@ impl MissingStepCase {
     }
 }
 
-fn half<'a>(pieces: &[Piece], rows: &'a [String]) -> BodyHalf<&'a str> {
+fn half<'a>(pieces: &[PlacedPiece], rows: &'a [String]) -> BodyHalf<&'a str> {
     let (first, second) = match rows {
         [first] => (first.as_str(), None),
         [first, second] => (first.as_str(), Some(second.as_str())),
@@ -180,7 +199,7 @@ fn half<'a>(pieces: &[Piece], rows: &'a [String]) -> BodyHalf<&'a str> {
     BodyHalf {
         pieces: pieces
             .iter()
-            .map(|piece| piece.object(pair([piece.0, piece.1])))
+            .map(|piece| piece.object(piece.offset))
             .collect(),
         first_strip: first,
         second_strip: second,
@@ -266,8 +285,8 @@ impl DrawingCase {
     }
 }
 
-fn picture(pieces: &[Piece]) -> Vec<BodyPlacement> {
-    pieces.iter().map(Piece::placement).collect()
+fn picture(pieces: &[PlacedPiece]) -> Vec<BodyPlacement> {
+    pieces.iter().map(PlacedPiece::placement).collect()
 }
 
 #[derive(Deserialize)]
@@ -313,9 +332,9 @@ fn by_row(rows: &Rows) -> EnumMap<BodyRow, Option<&str>> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InterruptedCase {
-    live_picture: Vec<Piece>,
+    live_picture: Vec<PlacedPiece>,
     live_rows: Rows,
-    drawing: Vec<Piece>,
+    drawing: Vec<PlacedPiece>,
     strips: Rows,
     cut: Vec<Cut>,
 }
@@ -333,7 +352,7 @@ struct Cut {
     opportunity: Opportunity,
     submitted: Submission,
     pending: Presence,
-    live_picture: Vec<Piece>,
+    live_picture: Vec<PlacedPiece>,
     live_rows: Rows,
 }
 
