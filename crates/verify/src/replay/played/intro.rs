@@ -1279,26 +1279,31 @@ fn shown(wram: &[u8]) -> Result<Palette, Outcome> {
 }
 
 fn glows(wram: &[u8]) -> Result<Glows, Outcome> {
-    let mut glows = Vec::new();
-    for slot in 0..GLOW_SLOTS {
-        let of = |at: WramWord| table(wram, at, slot);
-        if of(GLOW_POINTER)? == 0 {
-            continue;
+    let glows: Result<Vec<Glow>, Outcome> = (0..GLOW_SLOTS)
+        .filter_map(|slot| read_glow(wram, slot).transpose())
+        .collect();
+    Glows::new(glows?).ok_or_else(|| data_failure(None, "played intro glow"))
+}
+
+fn read_glow(wram: &[u8], slot: u16) -> Result<Option<Glow>, Outcome> {
+    let of = |at: WramWord| table(wram, at, slot);
+    match of(GLOW_POINTER)? {
+        0 => Ok(None),
+        _ => {
+            let set = u8::try_from(of(GLOW_PALETTE)? >> GLOW_SET_SHIFT)
+                .ok()
+                .and_then(ColourSet::new)
+                .ok_or_else(|| data_failure(None, "played intro glow"))?;
+            Ok(Some(Glow {
+                at: TextPlace {
+                    column: of(GLOW_COLUMN)?,
+                    row: of(GLOW_ROW)?,
+                },
+                next: set,
+                left: of(GLOW_TIMER)?,
+            }))
         }
-        let set = u8::try_from(of(GLOW_PALETTE)? >> GLOW_SET_SHIFT)
-            .ok()
-            .and_then(ColourSet::new)
-            .ok_or_else(|| data_failure(None, "played intro glow"))?;
-        glows.push(Glow {
-            at: TextPlace {
-                column: of(GLOW_COLUMN)?,
-                row: of(GLOW_ROW)?,
-            },
-            next: set,
-            left: of(GLOW_TIMER)?,
-        });
     }
-    Glows::new(glows).ok_or_else(|| data_failure(None, "played intro glow"))
 }
 
 fn brightness_of(wram: &[u8]) -> Result<ScreenLight, Outcome> {
