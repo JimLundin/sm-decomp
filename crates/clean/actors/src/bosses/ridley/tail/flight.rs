@@ -189,7 +189,7 @@ impl TryFrom<TailAngle> for TailMark {
 impl TailMark {
     #[must_use]
     pub fn new(angle: TailAngle) -> Option<Self> {
-        if TailAim::valid_mark(angle.0) {
+        if TailAim::is_valid_mark(angle.0) {
             Some(Self(angle))
         } else {
             None

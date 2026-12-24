@@ -47,7 +47,7 @@ impl TailAim {
         Some(arc.wrapping_add(offset))
     }
 
-    pub(crate) fn valid_mark(mark: u16) -> bool {
+    pub(crate) fn is_valid_mark(mark: u16) -> bool {
         let bearing = mark % TURN;
         let arc = mark.wrapping_sub(bearing);
         matches!(arc, FORWARD_ARC | CHANCE_ARC)
