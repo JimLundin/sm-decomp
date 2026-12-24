@@ -529,10 +529,14 @@ const NO_SERVICE: RoomSoundService = RoomSoundService::All(EffectService::Withhe
 
 fn send_crossing<A: AppearanceContent>(
     sender: &EffectSender,
-    (room, offers): (&Report, &[EffectOffer]),
+    room: &Report,
     appearance: Option<PassageSoundAppearance<'_, A>>,
-    service: RoomSoundService,
+    sound: PassageRoomSound,
 ) -> Result<RoomSoundReport, RoomSoundRefusal> {
+    sound.run(sender.clone(), room, appearance)
+}
+
+fn crossing_sound(offers: &[EffectOffer], service: RoomSoundService) -> PassageRoomSound {
     PassageRoomSound {
         actors: PopulationSoundOffers {
             turns: offers.to_vec(),
@@ -541,7 +545,6 @@ fn send_crossing<A: AppearanceContent>(
         drawing: None,
         service,
     }
-    .run(sender.clone(), room, appearance)
 }
 
 #[test]
@@ -570,7 +573,8 @@ fn each_constructed_room_sound_turn_goes_to_the_carried_sender() {
             sender: next_sender,
             offers: reports,
             ..
-        } = send_crossing::<WallJump>(&sender, (&room, offers), None, service).unwrap();
+        } = send_crossing::<WallJump>(&sender, &room, None, crossing_sound(offers, service))
+            .unwrap();
         assert_eq!(reports.len(), offers.len(), "{id}: offers generated");
         if let Some(admitted) = row.offer_admitted {
             assert_eq!(
@@ -626,9 +630,9 @@ fn the_recorded_hall_hold_and_shaft_release_reach_the_sender() {
         let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
         let report = send_crossing(
             &sender,
-            (&room, &[SHAFT]),
+            &room,
             Some(passage_appearance(&held, &content)),
-            NO_SERVICE,
+            crossing_sound(&[SHAFT], NO_SERVICE),
         )
         .unwrap();
         let shaft = report.offers.last().unwrap();
@@ -1013,9 +1017,9 @@ fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
     );
     let entry = send_crossing(
         &sender,
-        (&quieting.report, &[SHAFT]),
+        &quieting.report,
         appearance(),
-        NO_SERVICE,
+        crossing_sound(&[SHAFT], NO_SERVICE),
     )
     .unwrap();
     assert_eq!(
@@ -1042,9 +1046,9 @@ fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
     assert_eq!(
         send_crossing(
             &entry_sender,
-            (&waiting.report, &[]),
+            &waiting.report,
             appearance(),
-            NO_SERVICE
+            crossing_sound(&[], NO_SERVICE)
         )
         .unwrap()
         .offers,
@@ -1064,9 +1068,9 @@ fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
     assert_eq!(
         send_crossing(
             &restored_sender,
-            (&pending.report, &[]),
+            &pending.report,
             appearance(),
-            NO_SERVICE
+            crossing_sound(&[], NO_SERVICE)
         )
         .unwrap()
         .offers,
@@ -1104,9 +1108,13 @@ fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
 }
 
 fn check_later_shaft_offer(sender: &EffectSender) {
-    let later =
-        send_crossing::<WallJump>(sender, (&Report::play(), &[SHAFT]), None, AMBIENT_SERVICE)
-            .unwrap();
+    let later = send_crossing::<WallJump>(
+        sender,
+        &Report::play(),
+        None,
+        crossing_sound(&[SHAFT], AMBIENT_SERVICE),
+    )
+    .unwrap();
     assert_eq!(named(&later.offers), [(SHAFT, EffectDisposition::Joined)]);
     let later_sender = later.sender;
     assert_eq!(
@@ -1134,9 +1142,9 @@ fn refused_restart_withholds_the_release_and_earlier_results() {
     assert_eq!(
         send_crossing(
             &sender,
-            (&release.report, &[SHAFT]),
+            &release.report,
             Some(passage_appearance(&held, &content)),
-            AMBIENT_SERVICE,
+            crossing_sound(&[SHAFT], AMBIENT_SERVICE)
         ),
         Err(RoomSoundRefusal::Sender(EffectRefusal::UnknownOccasion))
     );
@@ -1157,9 +1165,9 @@ fn release_refuses_when_the_selected_wall_jump_clip_is_missing() {
     assert_eq!(
         send_crossing(
             &sender,
-            (&release.report, &[SHAFT]),
+            &release.report,
             Some(passage_appearance(&held, &content)),
-            NO_SERVICE,
+            crossing_sound(&[SHAFT], NO_SERVICE)
         ),
         Err(RoomSoundRefusal::SpinRestart(
             PassageSpinRefusal::UnavailableWallJumpSections
@@ -1173,7 +1181,12 @@ fn required_passage_appearance_refuses_when_the_held_player_is_missing() {
     let bank = effect_bank(EffectOccasion::PassageSpinRestart);
     let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
     assert_eq!(
-        send_crossing::<WallJump>(&sender, (&release.report, &[SHAFT]), None, NO_SERVICE),
+        send_crossing::<WallJump>(
+            &sender,
+            &release.report,
+            None,
+            crossing_sound(&[SHAFT], NO_SERVICE)
+        ),
         Err(RoomSoundRefusal::MissingAppearance(HerSound::SpinAgain))
     );
 }
@@ -1194,9 +1207,9 @@ fn a_refused_actor_offer_withholds_quieting_offers_and_hold() {
     assert_eq!(
         send_crossing(
             &sender,
-            (&quieting.report, &[actor]),
+            &quieting.report,
             Some(passage_appearance(&held, &content)),
-            NO_SERVICE,
+            crossing_sound(&[actor], NO_SERVICE)
         ),
         Err(RoomSoundRefusal::Sender(EffectRefusal::UnknownCue))
     );
