@@ -1399,6 +1399,29 @@ fn pending_of(exports: &Exports) -> Option<(ContentsProgress, &[MusicRequest])> 
     progress_of(exports.doors())
 }
 
+#[derive(PartialEq)]
+struct PendingLoadSnapshot {
+    contents: ContentsProgress,
+    pending_music: Vec<MusicRequest>,
+}
+
+impl std::fmt::Debug for PendingLoadSnapshot {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_tuple("")
+            .field(&self.contents)
+            .field(&self.pending_music)
+            .finish()
+    }
+}
+
+fn pending_snapshot(exports: &Exports) -> Option<PendingLoadSnapshot> {
+    pending_of(exports).map(|(contents, pending_music)| PendingLoadSnapshot {
+        contents,
+        pending_music: pending_music.to_vec(),
+    })
+}
+
 fn fight_placement_music() -> [MusicRequest; 2] {
     [
         MusicRequest::stop(),
@@ -1449,17 +1472,12 @@ fn a_load_added_to_the_report_authorizes_nothing() {
     let mut exports = vector.step_alone(vector.start());
     assert_eq!(exports.report.load, None, "the step asks for no room");
     exports.report.load = Some(DoorwayId(5));
-    let before: Option<(ContentsProgress, Vec<MusicRequest>)> =
-        pending_of(&exports).map(|(held, pending)| (held, pending.to_vec()));
+    let before = pending_snapshot(&exports);
     assert_eq!(
         complete(&mut exports, &[MusicRequest::stop()]),
         Err(NotCompleted::NotAsked)
     );
-    assert_eq!(
-        pending_of(&exports).map(|(held, pending)| (held, pending.to_vec())),
-        before,
-        "nothing taken"
-    );
+    assert_eq!(pending_snapshot(&exports), before, "nothing taken");
 }
 
 #[test]
@@ -1467,7 +1485,10 @@ fn a_missing_or_mismatched_reply_is_refused() {
     let mut failed_step = asked_load_step();
     failed_step.room_load().unwrap().failed();
     let expected = failed_step.into_parts().unwrap();
-    let unchanged = (ContentsProgress::Population, Vec::from([LAIR_SET_REQUEST]));
+    let unchanged = PendingLoadSnapshot {
+        contents: ContentsProgress::Population,
+        pending_music: Vec::from([LAIR_SET_REQUEST]),
+    };
     let mut exports = asked_load_step();
     let pending = exports.room_load().expect("the asked load");
     assert_eq!(
@@ -1496,7 +1517,7 @@ fn a_missing_or_mismatched_reply_is_refused() {
         })
     );
     assert_eq!(
-        pending_of(&asked).map(|(held, load)| (held, load.to_vec())),
+        pending_snapshot(&asked),
         Some(unchanged),
         "a refused reply leaves the passage's requests"
     );
