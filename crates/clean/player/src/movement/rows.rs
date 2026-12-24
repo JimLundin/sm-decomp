@@ -9,21 +9,34 @@ pub(crate) const BACK: Buttons = Buttons(0x400);
 pub(crate) const SIDES: Buttons = LEFT.union(RIGHT);
 pub(crate) const PAD: Buttons = RUN.union(JUMP).union(SHOOT).union(SIDES).union(UDA);
 
+struct RelativeDirections {
+    forward: Buttons,
+    back: Buttons,
+}
+
 #[must_use]
 pub(crate) const fn seen(pad: Buttons, facing: Facing) -> Buttons {
-    let (ahead, behind) = if matches!(facing, Facing::Left) {
-        (LEFT, RIGHT)
-    } else {
-        (RIGHT, LEFT)
+    let directions = match facing {
+        Facing::Left => RelativeDirections {
+            forward: LEFT,
+            back: RIGHT,
+        },
+        Facing::Right | Facing::Screen => RelativeDirections {
+            forward: RIGHT,
+            back: LEFT,
+        },
     };
-    let mut seen = pad.intersection(PAD);
-    if pad.any(ahead) {
-        seen = seen.union(FORWARD);
-    }
-    if pad.any(behind) {
-        seen = seen.union(BACK);
-    }
-    seen
+    let forward = if pad.any(directions.forward) {
+        FORWARD
+    } else {
+        Buttons(0)
+    };
+    let back = if pad.any(directions.back) {
+        BACK
+    } else {
+        Buttons(0)
+    };
+    pad.intersection(PAD).union(forward).union(back)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
