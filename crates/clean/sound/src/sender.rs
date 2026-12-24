@@ -213,13 +213,14 @@ impl EffectDisposition {
         permission: OfferPermission,
     ) -> Self {
         if waiting.get() >= allowance.cues() {
-            return Self::AtLimit;
-        }
-        match permission {
-            OfferPermission::Enabled => Self::Joined,
-            OfferPermission::Disabled => Self::Disabled,
-            OfferPermission::Demo => Self::Demo,
-            OfferPermission::Explosion => Self::Explosion,
+            Self::AtLimit
+        } else {
+            match permission {
+                OfferPermission::Enabled => Self::Joined,
+                OfferPermission::Disabled => Self::Disabled,
+                OfferPermission::Demo => Self::Demo,
+                OfferPermission::Explosion => Self::Explosion,
+            }
         }
     }
 }
