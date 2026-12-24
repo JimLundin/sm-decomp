@@ -101,7 +101,7 @@ pub(crate) const MOVES_MET: &[Row] = &[
         ..NO_CHANGE
     },
     Row {
-        id: RowId::FloorComingToRest,
+        id: RowId::BallFloorRest,
         needs: &[
             Test::Met(Met::Floor),
             Test::Doing(&[Doing::Ball, Doing::Hop]),
@@ -262,7 +262,7 @@ pub(crate) const ANIMATION_ENDS: &[Row] = &[
         ..NO_CHANGE
     },
     Row {
-        id: RowId::MorphingEndsInTheAir,
+        id: RowId::MorphingEndsAirborne,
         needs: &[Test::Action(&[Action::Morphing]), Test::Airborne],
         next: Next {
             body: Some(Body::Ball),
