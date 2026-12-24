@@ -499,16 +499,15 @@ impl Cache {
             error: std::io::ErrorKind::FileTooLarge.into(),
         })?;
         let hits_path = directory.join("hits.txt");
-        let Hits { watched, hits } = match std::fs::read(&hits_path) {
-            Ok(text) => parse_hits(&hits_path, &String::from_utf8_lossy(&text))?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Hits::default(),
-            Err(error) => {
-                return Err(CacheError::Io {
-                    path: hits_path,
-                    error,
-                });
-            }
+        let hit_file: Result<Hits, CacheError> = match std::fs::read(&hits_path) {
+            Ok(text) => parse_hits(&hits_path, &String::from_utf8_lossy(&text)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Hits::default()),
+            Err(error) => Err(CacheError::Io {
+                path: hits_path,
+                error,
+            }),
         };
+        let Hits { watched, hits } = hit_file?;
         Ok(Self {
             recorder: header.recorder,
             entries,
