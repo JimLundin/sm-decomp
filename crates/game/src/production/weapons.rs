@@ -66,6 +66,11 @@ pub struct QuietBeamWorld {
     cells: Vec<data::level::BlockKind>,
 }
 
+struct ClearanceMotion {
+    velocity: types::Pair<beam::BeamSpeed>,
+    acceleration: beam::BeamSpeed,
+}
+
 struct ClearanceAxis {
     centre: u16,
     radius: beam::Radius,
@@ -167,7 +172,10 @@ impl QuietBeamWorld {
         &self,
         centre: types::Pair<u16>,
         radius: types::Pair<beam::Radius>,
-        (speed, acceleration): (types::Pair<beam::BeamSpeed>, beam::BeamSpeed),
+        ClearanceMotion {
+            velocity,
+            acceleration,
+        }: ClearanceMotion,
     ) -> Result<(), ProductionFault> {
         let beam::Radius(radius_limit) = largest_radius(radius.x, radius.y);
         if radius_limit > MAX_SAFE_RADIUS {
@@ -177,13 +185,13 @@ impl QuietBeamWorld {
             ClearanceAxis {
                 centre: centre.x,
                 radius: radius.x,
-                speed: speed.x,
+                speed: velocity.x,
                 blocks: self.width,
             },
             ClearanceAxis {
                 centre: centre.y,
                 radius: radius.y,
-                speed: speed.y,
+                speed: velocity.y,
                 blocks: self.height,
             },
         ];
@@ -205,7 +213,14 @@ impl QuietBeamWorld {
                 x: largest_radius(largest.x, body.radius.x),
                 y: largest_radius(largest.y, body.radius.y),
             };
-            self.check_clearance(body.centre(), radius, (body.speed, acceleration))?;
+            self.check_clearance(
+                body.centre(),
+                radius,
+                ClearanceMotion {
+                    velocity: body.speed,
+                    acceleration,
+                },
+            )?;
         }
         Ok(())
     }
@@ -334,7 +349,14 @@ fn update(
         && let Some((heading, beam::SamusCentre(centre))) = beam::cannon_origin(&input.cannon)
     {
         let speed = beam::inherited_motion(heading, input.inheritance);
-        world.check_clearance(centre, largest, (speed, rules.acceleration))?;
+        world.check_clearance(
+            centre,
+            largest,
+            ClearanceMotion {
+                velocity: speed,
+                acceleration: rules.acceleration,
+            },
+        )?;
     }
     let events = beam::BeamTurn::new(input, content.model(), rules, &mut world)
         .update(state)
