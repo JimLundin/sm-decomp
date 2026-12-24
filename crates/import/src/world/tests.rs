@@ -1,4 +1,14 @@
-use super::*;
+use super::{
+    Arrival, BTreeMap, Back, BossBits, CERES_ELEVATOR, CERES_ELEVATOR_ROOM, CERES_RIDLEY_ROOM,
+    Conditional, DEAD_SCIENTIST_ROOM, DOOR_BANK, DOORWAYS, DoorRule, Doorway, DoorwayId,
+    ELEVATOR_TO_FALLING_TILE, ESCAPE_ROOM_58, EnemySheets, FALLING_TILE_ROOM,
+    FALLING_TILE_TO_ELEVATOR, GREEN_HILL_ZONE, Heading, ImportedWorld, Lorom, MAGNET_STAIRS_ROOM,
+    MORPH_BALL_ROOM, MapPlace, NativeLocation, PLACES, Pair, ROOM_BANK, Reader, Refused,
+    RomAddress, Room, RoomId, RoomSetup, RoomState, ScreenCoordinate, Screens, TILESETS,
+    TilesetIndex, Version, VersionSource, Why, World, arrival, check_mounted_vents, condition,
+    decode, door_rule, doorway, from_decoded, holds_mounted_vents, id, import, item_lighting, key,
+    room, room_refusal, tileset_index, version, version_places, world,
+};
 use data::assets::tilesets::{TILESETS as REGISTERED_TILESETS, name as tileset_name};
 use data::assets::world::doorways::{DOORWAYS as REGISTERED_DOORWAYS, name as doorway_name};
 use data::assets::world::rooms::{ROOMS, name};
