@@ -1085,11 +1085,18 @@ fn resume_choice(vector: &Vector) -> Facts {
     observe_start(cartridge, &restored_owner, &start)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum OracleStop {
     Boot,
-    Menu,
-    Choice,
+    Inspect(MenuStop),
+}
+
+enum MenuStop {
+    Inspected,
+    Choose(ChoiceStop),
+}
+
+enum ChoiceStop {
+    Started,
     Options,
     Save,
 }
@@ -1098,10 +1105,14 @@ impl From<Entry> for OracleStop {
     fn from(entry: Entry) -> Self {
         match entry {
             Entry::BootFiles | Entry::ReadSlot => Self::Boot,
-            Entry::MenuFiles | Entry::MenuInspectsFiles => Self::Menu,
-            Entry::ChooseFile | Entry::ChoiceRecorded | Entry::StartRoute => Self::Choice,
-            Entry::SettingsFollowMenu => Self::Options,
-            Entry::WriteFile | Entry::ArrivalSaves => Self::Save,
+            Entry::MenuFiles | Entry::MenuInspectsFiles => Self::Inspect(MenuStop::Inspected),
+            Entry::ChooseFile | Entry::ChoiceRecorded | Entry::StartRoute => {
+                Self::Inspect(MenuStop::Choose(ChoiceStop::Started))
+            }
+            Entry::SettingsFollowMenu => Self::Inspect(MenuStop::Choose(ChoiceStop::Options)),
+            Entry::WriteFile | Entry::ArrivalSaves => {
+                Self::Inspect(MenuStop::Choose(ChoiceStop::Save))
+            }
         }
     }
 }
@@ -1126,14 +1137,23 @@ fn work(owner: &mut SaveFiles<Fixture>, frame: FrameOfWork) -> SaveWork {
     owner.frame_of_work(frame).unwrap()
 }
 
-fn oracle(id: &str, stop: OracleStop, row: &str) -> Facts {
+fn oracle(id: &str, stop: &OracleStop, row: &str) -> Facts {
     let mut owner = blank_owner();
     let _ = owner.boot_files().unwrap();
-    if stop == OracleStop::Boot {
-        return Facts::default();
+    match stop {
+        OracleStop::Boot => Facts::default(),
+        OracleStop::Inspect(menu) => inspect_oracle_menu(id, menu, row, &mut owner),
     }
+}
+
+fn inspect_oracle_menu(
+    id: &str,
+    stop: &MenuStop,
+    row: &str,
+    owner: &mut SaveFiles<Fixture>,
+) -> Facts {
     let inspecting = FrameOfWork::FileSelect(FileSelectFrame::Loading(LoadStep::Step3));
-    let SaveWork::Inspected(report) = work(&mut owner, inspecting) else {
+    let SaveWork::Inspected(report) = work(owner, inspecting) else {
         panic!("{id}: the fourth frame of work inspects");
     };
     let menu = Facts {
@@ -1141,36 +1161,40 @@ fn oracle(id: &str, stop: OracleStop, row: &str) -> Facts {
         slot_reads: Some(report.receipts.iter().map(SlotRead::of).collect()),
         ..Facts::default()
     };
-    if stop == OracleStop::Menu {
-        return menu;
-    }
-    let choosing = FrameOfWork::FileSelect(FileSelectFrame::Menu(Some(Slot::First)));
-    let SaveWork::Started(start) = work(&mut owner, choosing) else {
-        panic!("{id}: the frame a file is chosen in starts it");
-    };
-    let selection = owner.state.cartridge.selection;
-    let selection_facts = Facts {
-        selection: Some([selection.slot_word, selection.check_word]),
-        ..menu
-    };
-    let start_facts = observe_start(selection_facts, &owner, &start);
     match stop {
-        OracleStop::Boot | OracleStop::Menu | OracleStop::Choice => start_facts,
-        OracleStop::Options => {
-            let _ = work(
-                &mut owner,
-                FrameOfWork::Options(settings_named(&[ShownSetting::Moonwalk])),
-            );
-            let run = owner.state.run.as_ref().expect("a started run");
-            Facts {
-                settings: Some(settings_names(run.profile.settings)),
-                ..start_facts
+        MenuStop::Inspected => menu,
+        MenuStop::Choose(next) => {
+            let choosing = FrameOfWork::FileSelect(FileSelectFrame::Menu(Some(Slot::First)));
+            let SaveWork::Started(start) = work(owner, choosing) else {
+                panic!("{id}: the frame a file is chosen in starts it");
+            };
+            let selection = owner.state.cartridge.selection;
+            let selection_facts = Facts {
+                selection: Some([selection.slot_word, selection.check_word]),
+                ..menu
+            };
+            let start_facts = observe_start(selection_facts, owner, &start);
+            match next {
+                ChoiceStop::Started => start_facts,
+                ChoiceStop::Options => observe_oracle_options(owner, start_facts),
+                ChoiceStop::Save => {
+                    oracle_save(id, row, owner, &start.run);
+                    start_facts
+                }
             }
         }
-        OracleStop::Save => {
-            oracle_save(id, row, &mut owner, &start.run);
-            start_facts
-        }
+    }
+}
+
+fn observe_oracle_options(owner: &mut SaveFiles<Fixture>, start_facts: Facts) -> Facts {
+    let _ = work(
+        owner,
+        FrameOfWork::Options(settings_named(&[ShownSetting::Moonwalk])),
+    );
+    let run = owner.state.run.as_ref().expect("a started run");
+    Facts {
+        settings: Some(settings_names(run.profile.settings)),
+        ..start_facts
     }
 }
 
@@ -1294,7 +1318,7 @@ fn frames(vector: &Vector, frames: &NonEmpty<FrameCheck>) {
 fn run_vector(vector: &Vector) {
     match &vector.action {
         Action::Observed { at, row, want, .. } => {
-            let observed = oracle(&vector.id, *at, row);
+            let observed = oracle(&vector.id, at, row);
             if let Some(value) = want {
                 value.check(&vector.id, &observed);
             }
