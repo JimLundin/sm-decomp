@@ -375,43 +375,44 @@ impl Vector {
     }
 
     fn position(&self, sample: &Sample) -> WalkPosition {
+        use WalkPosition::At;
+
         assert_eq!(
             sample.hold_left.is_some(),
             sample.at == Place::Hold,
             "{}",
             self.id
         );
-        let cursor = match (self.program, sample.at) {
-            (Program::Boot, Place::Brighten) => boot::BRIGHTENING,
-            (Program::Boot, Place::Hold) => self
+        match (self.program, sample.at) {
+            (Program::Boot, Place::Brighten) => At(boot::BRIGHTENING),
+            (Program::Boot, Place::Hold) => At(self
                 .boot_rules()
                 .logo_hold_at(sample.hold_left.unwrap())
-                .unwrap(),
-            (Program::Boot, Place::Dim) => boot::DIMMING,
-            (Program::Boot, Place::Upload) => boot::SOUND_LOADING,
-            (Program::Boot, Place::Settle) => boot::SETTLING,
-            (Program::Boot, Place::Ended) => return WalkPosition::Exit(Exit::Title),
-            (Program::Title, Place::Load) => timeline::before(timeline_title::LOAD),
-            (Program::Title, Place::SkipDim) => timeline::before(timeline_title::SKIP_DIM),
-            (Program::Title, Place::Prepare) => timeline::before(timeline_title::PREPARE),
-            (Program::Title, Place::Brighten) => timeline::before(timeline_title::BRIGHTEN),
-            (Program::Title, Place::TitleWait) => timeline::before(timeline_title::TITLE_WAIT),
-            (Program::Title, Place::Leave) => timeline::before(timeline_title::LEAVE),
-            (Program::Title, Place::DemoBegins) => return WalkPosition::Exit(Exit::Demo),
-            (Program::Title, Place::OpeningPlays) => return WalkPosition::Exit(Exit::Opening),
-            (Program::Title, Place::Ended) => return WalkPosition::Exit(Exit::FileSelect),
+                .unwrap()),
+            (Program::Boot, Place::Dim) => At(boot::DIMMING),
+            (Program::Boot, Place::Upload) => At(boot::SOUND_LOADING),
+            (Program::Boot, Place::Settle) => At(boot::SETTLING),
+            (Program::Boot, Place::Ended) => WalkPosition::Exit(Exit::Title),
+            (Program::Title, Place::Load) => At(timeline::before(timeline_title::LOAD)),
+            (Program::Title, Place::SkipDim) => At(timeline::before(timeline_title::SKIP_DIM)),
+            (Program::Title, Place::Prepare) => At(timeline::before(timeline_title::PREPARE)),
+            (Program::Title, Place::Brighten) => At(timeline::before(timeline_title::BRIGHTEN)),
+            (Program::Title, Place::TitleWait) => At(timeline::before(timeline_title::TITLE_WAIT)),
+            (Program::Title, Place::Leave) => At(timeline::before(timeline_title::LEAVE)),
+            (Program::Title, Place::DemoBegins) => WalkPosition::Exit(Exit::Demo),
+            (Program::Title, Place::OpeningPlays) => WalkPosition::Exit(Exit::Opening),
+            (Program::Title, Place::Ended) => WalkPosition::Exit(Exit::FileSelect),
             (Program::PressControl, Place::Press)
             | (Program::TrackControl, Place::Offer)
-            | (Program::PhaseControl, Place::Phase) => timeline::before(StepIndex(0)),
+            | (Program::PhaseControl, Place::Phase) => At(timeline::before(StepIndex(0))),
             (Program::PressControl | Program::PhaseControl, Place::Brighten)
-            | (Program::TrackControl, Place::Track) => timeline::before(StepIndex(1)),
-            (Program::TrackControl, Place::Brighten) => timeline::before(StepIndex(2)),
+            | (Program::TrackControl, Place::Track) => At(timeline::before(StepIndex(1))),
+            (Program::TrackControl, Place::Brighten) => At(timeline::before(StepIndex(2))),
             _ => panic!(
                 "{} has an unknown program position {:?}",
                 self.id, sample.at
             ),
-        };
-        WalkPosition::At(cursor)
+        }
     }
 
     fn check(&self, out: Fixture, sample: &Sample, music: &[MusicRequest]) {
