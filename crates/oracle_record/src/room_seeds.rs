@@ -17,7 +17,9 @@ pub struct RoomSeed {
     pub nmi: Option<u16>,
 }
 
-pub struct MovieSeeds(BTreeMap<String, Vec<RoomSeed>>);
+pub struct MovieSeeds {
+    by_capture: BTreeMap<String, Vec<RoomSeed>>,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -76,37 +78,37 @@ fn read<T>(path: &Path, parse: impl FnOnce(&str) -> Result<T, String>) -> Result
         .map_err(|error| format!("{}: {error}", path.display()))
 }
 
-impl SharedSeed {
-    fn add_captures(self, captures: &mut BTreeMap<String, Vec<RoomSeed>>) -> Result<(), String> {
-        if self.capture.is_empty() {
+impl MovieSeeds {
+    fn add_captures(&mut self, seed: SharedSeed) -> Result<(), String> {
+        if seed.capture.is_empty() {
             return Err(format!(
                 "seed at frame {} has no captures",
-                self.movie_frame
+                seed.movie_frame
             ));
         }
-        for (name, entry) in self.capture {
-            captures.entry(name).or_default().push(RoomSeed {
+        for (name, entry) in seed.capture {
+            self.by_capture.entry(name).or_default().push(RoomSeed {
                 room_index: entry.room_index,
-                room: self.room,
-                movie_frame: self.movie_frame,
+                room: seed.room,
+                movie_frame: seed.movie_frame,
                 nmi: entry.nmi,
             });
         }
         Ok(())
     }
-}
 
-impl MovieSeeds {
     pub fn parse(text: &str) -> Result<Self, String> {
         let table: MovieTable = toml::from_str(text).map_err(|error| error.to_string())?;
-        let mut captures = BTreeMap::<_, Vec<_>>::new();
+        let mut seeds = Self {
+            by_capture: BTreeMap::new(),
+        };
         for seed in table.seed {
-            seed.add_captures(&mut captures)?;
+            seeds.add_captures(seed)?;
         }
-        for (name, seeds) in &captures {
-            check_indices(seeds).map_err(|error| format!("capture {name}: {error}"))?;
+        for (name, captured_rows) in &seeds.by_capture {
+            check_indices(captured_rows).map_err(|error| format!("capture {name}: {error}"))?;
         }
-        Ok(Self(captures))
+        Ok(seeds)
     }
 
     pub fn read(path: &Path) -> Result<Self, String> {
@@ -114,11 +116,11 @@ impl MovieSeeds {
     }
 
     pub fn capture(&self, name: &str) -> Option<&[RoomSeed]> {
-        self.0.get(name).map(Vec::as_slice)
+        self.by_capture.get(name).map(Vec::as_slice)
     }
 
     pub fn into_captures(self) -> BTreeMap<String, Vec<RoomSeed>> {
-        self.0
+        self.by_capture
     }
 }
 
