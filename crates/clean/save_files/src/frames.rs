@@ -83,7 +83,10 @@ impl<F: SaveFormat> SaveFiles<F> {
     pub fn complete_pending(&mut self) -> Result<(), Refusal> {
         match self.state.pending {
             PendingAction::Idle => Ok(()),
-            PendingAction::Choice(_) => self.continue_choice().map(drop),
+            PendingAction::Choice(_) => {
+                let _ = self.continue_choice()?;
+                Ok(())
+            }
             PendingAction::Write { .. } => self.continue_write(),
         }
     }
