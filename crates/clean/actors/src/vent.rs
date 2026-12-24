@@ -347,9 +347,10 @@ pub fn run_vents(
     her: Option<&Her>,
     content: (&VentContent, &Rules),
 ) -> Option<Hit> {
-    vents.iter_mut().fold(None, |hit, vent| {
-        let available = if hit.is_some() { None } else { her };
-        let touch = vent.run(camera, available, content);
-        hit.or(touch)
-    })
+    let mut remaining = vents.iter_mut();
+    let first_hit = remaining.find_map(|vent| vent.run(camera, her, content));
+    for vent in remaining {
+        let _ = vent.run(camera, None, content);
+    }
+    first_hit
 }
