@@ -8,7 +8,7 @@ use super::{
     graphics_set, import, room_population, starting_enemy_tiles, world,
 };
 use crate::rom::{Rom, write_test_bytes};
-use data::assets::actors::SPECIES;
+use data::assets::actors::{BodyShades, SPECIES};
 
 fn image(at: RomAddress, bytes: &[u8]) -> Vec<u8> {
     let mut image = vec![0; 0x20_0000];
@@ -138,6 +138,11 @@ fn the_beacon_takes_the_first_six_colours_of_each_sixteen_byte_row() {
     }
 }
 
+fn body_shades(start: u16) -> BodyShades {
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        .map(|offset| Colour::new(start.saturating_add(offset)).unwrap())
+}
+
 #[test]
 fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
     let sets = |colours: u16| -> Vec<u8> {
@@ -160,7 +165,20 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
     let steps: Vec<_> = ridley.eye_steps.iter().map(|step| step.to_vec()).collect();
     assert_eq!(steps, [set(2, 3), set(0, 3), set(2, 3)]);
     assert_eq!(ridley.body_sets.len(), 16);
-    assert_eq!(ridley.body_sets[15].to_vec(), set(15, 11));
+    let row_starts = [
+        0x0000_u16, 0x0100, 0x0200, 0x0300, 0x0400, 0x0500, 0x0600, 0x0700, 0x0800, 0x0900, 0x0a00,
+        0x0b00, 0x0c00, 0x0d00, 0x0e00, 0x0f00,
+    ];
+    let expected_body_sets = row_starts.map(body_shades);
+    let body_sets = ridley.body_sets.as_array::<16>().unwrap();
+    assert_eq!(
+        body_sets
+            .iter()
+            .zip(expected_body_sets.iter())
+            .position(|(actual, expected)| actual != expected),
+        None,
+        "body shade sets differ from the authored palette sequence"
+    );
 
     for script in [[16, END_OF_STEPS], [END_OF_STEPS, 0]] {
         let offset = Lorom::new(&image).file_offset(EYE_STEPS).unwrap();
