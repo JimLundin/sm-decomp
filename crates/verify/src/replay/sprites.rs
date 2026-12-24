@@ -225,12 +225,11 @@ impl Sprite {
         let flip_x = AxisFlip::from_mask(u16::from(self.attributes & 0x40));
         let flip_y = AxisFlip::from_mask(u16::from(self.attributes & 0x80));
         let shown_x = self.tile_x(x);
-        let columns = visible_pixels(flip_x, |offset| {
+        let columns = visible_pixels(|offset| {
             (0..SCREEN_WIDTH).contains(&shown_x.wrapping_add(i16::from(offset)))
         });
         let row_start = y.wrapping_mul(TILE_PIXELS);
         let rows = visible_pixels(
-            flip_y,
             |offset| matches!(self.fetched.get(usize::from(row_start.wrapping_add(offset))), Some(mask) if mask & (1 << x) != 0),
         );
         if columns == 0 || rows == 0 {
@@ -253,8 +252,8 @@ impl Sprite {
         Some(SpriteTile {
             address,
             colour,
-            columns,
-            rows,
+            shown_columns: columns,
+            shown_rows: rows,
             flip_x,
             flip_y,
             location: Pair { x, y },
@@ -270,11 +269,15 @@ impl Sprite {
         let Pair { x: column, y: row } = piece.location;
         let left = self.tile_x(column).to_le_bytes()[0];
         let top = row.wrapping_mul(TILE_PIXELS);
-        for ([dx, dy], index) in piece.samples(art).filter(|(_, index)| *index != 0) {
+        for sample in piece
+            .samples(art)
+            .filter(|sample| sample.palette_index != 0)
+        {
+            let Pair { x: dx, y: dy } = sample.offset;
             pixels.push(SpriteInk {
                 x: left.wrapping_add(dx),
                 y: self.y.wrapping_add(self.rows.screen(top.wrapping_add(dy))),
-                slot: piece.colour.strict_add(usize::from(index)),
+                slot: piece.colour.strict_add(usize::from(sample.palette_index)),
                 priority: (self.attributes >> 4) & 3,
                 address: piece.address,
             });
@@ -309,12 +312,10 @@ const fn flipped_offset(at: u8, width: u8, flipped: AxisFlip) -> u8 {
     }
 }
 
-fn visible_pixels(flipped: AxisFlip, shown: impl Fn(u8) -> bool) -> u8 {
+fn visible_pixels(shown: impl Fn(u8) -> bool) -> u8 {
     (0..TILE_PIXELS)
         .filter(|&offset| shown(offset))
-        .fold(0, |mask, offset| {
-            mask | (1 << flipped_offset(offset, TILE_PIXELS, flipped))
-        })
+        .fold(0, |mask, offset| mask | (1 << offset))
 }
 
 fn fetch_line(sprites: &mut [Sprite], y: u8) {
@@ -340,11 +341,16 @@ fn fetch_line(sprites: &mut [Sprite], y: u8) {
 pub(super) struct SpriteTile {
     pub(super) address: usize,
     colour: usize,
-    columns: u8,
-    rows: u8,
+    shown_columns: u8,
+    shown_rows: u8,
     flip_x: AxisFlip,
     flip_y: AxisFlip,
     location: Pair<u8>,
+}
+
+struct SpriteSample {
+    offset: Pair<u8>,
+    palette_index: u8,
 }
 
 impl SpriteTile {
@@ -364,42 +370,41 @@ impl SpriteTile {
     }
 
     pub(super) const fn coverage(&self) -> [u8; 4] {
-        let rows = if self.flip_y.reversed() {
-            self.rows.reverse_bits()
-        } else {
-            self.rows
-        };
-        let columns = if self.flip_x.reversed() {
-            self.columns.reverse_bits()
-        } else {
-            self.columns
-        };
         let Pair { x, y } = self.location;
-        [x, y, columns, rows]
+        [x, y, self.shown_columns, self.shown_rows]
     }
 
     pub(super) fn pixels<'a>(
         &self,
         tile: &'a data::assets::art::Tile,
     ) -> impl Iterator<Item = u8> + 'a {
-        self.samples(tile).map(|(_, ink)| ink)
+        self.samples(tile).map(|sample| sample.palette_index)
     }
 
     fn samples<'a>(
         &self,
         tile: &'a data::assets::art::Tile,
-    ) -> impl Iterator<Item = ([u8; 2], u8)> + 'a {
-        let [_, _, columns, rows] = self.coverage();
-        let &Self { flip_x, flip_y, .. } = self;
+    ) -> impl Iterator<Item = SpriteSample> + 'a {
+        let &Self {
+            shown_columns,
+            shown_rows,
+            flip_x,
+            flip_y,
+            ..
+        } = self;
         (0..TILE_PIXELS)
-            .filter(move |y| rows & (1 << y) != 0)
-            .flat_map(move |y| (0..TILE_PIXELS).map(move |x| [x, y]))
-            .filter(move |[x, _]| columns & (1 << x) != 0)
-            .filter_map(move |[x, y]| {
+            .filter(move |y| shown_rows & (1 << y) != 0)
+            .flat_map(move |y| (0..TILE_PIXELS).map(move |x| Pair { x, y }))
+            .filter(move |Pair { x, .. }| shown_columns & (1 << x) != 0)
+            .filter_map(move |offset| {
+                let Pair { x, y } = offset;
                 let row = flipped_offset(y, TILE_PIXELS, flip_y);
                 let col = flipped_offset(x, TILE_PIXELS, flip_x);
                 let index = tile.0.get(usize::from(row))?.get(usize::from(col))?;
-                Some(([x, y], *index))
+                Some(SpriteSample {
+                    offset,
+                    palette_index: *index,
+                })
             })
     }
 
@@ -625,7 +630,7 @@ fn a_later_sprite_reappears_when_the_earlier_pieces_leave_the_scanline() -> Resu
         let [tile] = tiles.as_slice() else {
             return Err(data_failure(None, "later sprite in the scanline budget"));
         };
-        Ok(tile.rows)
+        Ok(tile.shown_rows)
     };
     assert_eq!(rows(&oam)?, 0xfe);
     oam.low[0].y = 240;
@@ -673,8 +678,8 @@ fn clipping_keeps_the_left_and_top_edges_and_respects_overscan() -> Result<(), O
         expected.placements(0..4),
         [250, 255, 250, 8, 8, 0, 0, 0, 223, 8, 8, 0]
     );
-    assert_eq!(expected.tiles(0..4)[0].rows, 0xc0);
-    assert_eq!(expected.tiles(0..4)[1].rows, 1);
+    assert_eq!(expected.tiles(0..4)[0].shown_rows, 0xc0);
+    assert_eq!(expected.tiles(0..4)[1].shown_rows, 1);
     oam.low.swap(0, 1);
     assert_eq!(shown(&oam)?.draws(), expected.draws());
     let extended = SpritePicture::with_rows(&oam_bytes(&oam), 0, OVERSCAN_ROWS, SpriteRows::All)?;
