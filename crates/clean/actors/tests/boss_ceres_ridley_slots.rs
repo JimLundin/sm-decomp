@@ -558,9 +558,28 @@ fn neither_wall_joins_when_one_slot_is_free() {
     assert!(actors.doors().all(|door| door.kind() == DoorKind::Door));
 }
 
+struct WallArrivalCase {
+    count: usize,
+    admitted: Option<PlacedWalls>,
+}
+
 #[test]
 fn wall_arrival_and_the_next_warning_turn_agree_through_restore() {
-    for (count, admitted) in [(30, Some(walls())), (31, None), (32, None)] {
+    let cases = [
+        WallArrivalCase {
+            count: 30,
+            admitted: Some(walls()),
+        },
+        WallArrivalCase {
+            count: 31,
+            admitted: None,
+        },
+        WallArrivalCase {
+            count: 32,
+            admitted: None,
+        },
+    ];
+    for WallArrivalCase { count, admitted } in cases {
         let mut live = coasting_roster(count);
         let mut resumed = restore(&live);
         let frame = advance(&mut live, &start());
@@ -611,18 +630,23 @@ fn wall_arrival_and_the_next_warning_turn_agree_through_restore() {
 
 #[test]
 fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
-    let mut entries = population([DOOR_ENTRY]);
     let shutter = Pair {
         x: Wrapping(0x80),
         ..PLACE
     };
-    entries.entries.insert(
-        0,
-        PopulationEntry {
-            family: ActorFamily::Shutter,
-            place: shutter,
-        },
-    );
+    let entries = Population {
+        entries: Vec::from([
+            PopulationEntry {
+                family: ActorFamily::Shutter,
+                place: shutter,
+            },
+            PopulationEntry {
+                family: DOOR_ENTRY,
+                place: PLACE,
+            },
+        ]),
+        random: RandomNumber(0),
+    };
     let (placed, _) = answer_population(&entries, CALM, &colour_sets(), &door_fixture::reference())
         .expect("a door and a Shutter are admitted");
     let ordinary = FrameStart {
@@ -1293,6 +1317,12 @@ fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
     assert_eq!(afterwards.sound_offers.turns, []);
 }
 
+struct RidleyOfferCase {
+    boss: CeresRidley,
+    turn_cue: Option<CueId>,
+    opportunity: RoomLayerOrder,
+}
+
 #[test]
 fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
     let content = content();
@@ -1338,11 +1368,29 @@ fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
 
     let rules = Rules::default();
     let cry = EffectOffer::usual(CueId::CeresBabyCry);
-    for (boss, turn_cue, opportunity) in [
-        (ridley(), None, RoomLayerOrder::Before),
-        (roaring, Some(CueId::RidleyRoar), RoomLayerOrder::After),
-        (flying, Some(CueId::TailSwish), RoomLayerOrder::After),
-    ] {
+    let cases = [
+        RidleyOfferCase {
+            boss: ridley(),
+            turn_cue: None,
+            opportunity: RoomLayerOrder::Before,
+        },
+        RidleyOfferCase {
+            boss: roaring,
+            turn_cue: Some(CueId::RidleyRoar),
+            opportunity: RoomLayerOrder::After,
+        },
+        RidleyOfferCase {
+            boss: flying,
+            turn_cue: Some(CueId::TailSwish),
+            opportunity: RoomLayerOrder::After,
+        },
+    ];
+    for RidleyOfferCase {
+        boss,
+        turn_cue,
+        opportunity,
+    } in cases
+    {
         let with_baby = CeresRidley { baby, ..boss };
         let run = ridley_run(&with_baby, &content, &rules);
         assert!(
