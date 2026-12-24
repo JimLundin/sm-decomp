@@ -1,3 +1,4 @@
+use core::cmp::Ordering;
 use core::num::Wrapping;
 
 use types::bounded::Bounded;
@@ -254,12 +255,12 @@ impl PointLies {
     }
 
     fn odd_unit(self, p: Px, q: Px) -> Speed {
-        let c = p >= q;
-        let odd = match self {
-            Self::Ahead => c,
-            Self::Behind => !c,
-        };
-        Wrapping(i16::from(odd))
+        match (self, p.cmp(&q)) {
+            (Self::Ahead, Ordering::Equal | Ordering::Greater) | (Self::Behind, Ordering::Less) => {
+                Wrapping(1)
+            }
+            (Self::Ahead | Self::Behind, _) => Wrapping(0),
+        }
     }
 
     const fn heads_to(self, speed: Speed) -> bool {
@@ -286,8 +287,12 @@ fn pulled(p: Px, q: Px, v: Speed, divisor: u16) -> Speed {
     let speed = if lies.heads_to(v) {
         lies.toward(v, d + odd)
     } else {
-        let turns = lies.heads_to(lies.toward(v, d * PULLS_TO_TURN + odd));
-        lies.toward(v, d * PULLS_MOVING_AWAY + odd + Wrapping(i16::from(turns)))
+        let turn_bonus = if lies.heads_to(lies.toward(v, d * PULLS_TO_TURN + odd)) {
+            Wrapping(1)
+        } else {
+            Wrapping(0)
+        };
+        lies.toward(v, d * PULLS_MOVING_AWAY + odd + turn_bonus)
     };
     if lies.heads_to(lies.toward(speed, -TOP_SPEED)) {
         lies.toward(Wrapping(0), TOP_SPEED)
@@ -359,7 +364,7 @@ pub(super) fn flown(position: Pair<Px>, fraction: Pair<u8>, steered: &Steered) -
         ..ROOM.y
     }
     .moved(position.y, fraction.y, speed.y);
-    let fast = speed.x.0.unsigned_abs().max(speed.y.0.unsigned_abs()) >= SHAKING_SPEED;
+    let peak_speed = speed.x.0.unsigned_abs().max(speed.y.0.unsigned_abs());
     Moved {
         position: Pair {
             x: x.whole,
@@ -374,7 +379,7 @@ pub(super) fn flown(position: Pair<Px>, fraction: Pair<u8>, steered: &Steered) -
             y: y.speed,
         },
         bound: y.bound.or(x.bound),
-        shake: if fast && x.bound == Some(Bound::Left) {
+        shake: if peak_speed >= SHAKING_SPEED && x.bound == Some(Bound::Left) {
             Some(WALL_SHAKE)
         } else {
             None
