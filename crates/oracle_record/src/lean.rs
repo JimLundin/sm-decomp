@@ -1,4 +1,5 @@
 use crate::FrameRecord;
+use crate::codec::WireField;
 use crate::codec::{self, CodecError};
 
 pub const LEAN_HEAD: &str = "# sm-decomp record cache lean 3";
@@ -36,11 +37,11 @@ impl MemoryLengths {
 
     fn from_reader(reader: &mut Reader) -> Result<Self, CodecError> {
         Ok(Self {
-            wram: reader.len("lengths")?,
-            vram: reader.len("lengths")?,
-            cgram: reader.len("lengths")?,
-            oam: reader.len("lengths")?,
-            sram: reader.len("lengths")?,
+            wram: reader.len(WireField::Lengths)?,
+            vram: reader.len(WireField::Lengths)?,
+            cgram: reader.len(WireField::Lengths)?,
+            oam: reader.len(WireField::Lengths)?,
+            sram: reader.len(WireField::Lengths)?,
         })
     }
 
@@ -133,29 +134,29 @@ fn write_header(
     });
     let mut rest_bytes = Vec::new();
     codec::encode_payload(record, codec::Payload::LeanHeader, &mut rest_bytes)?;
-    push_len(out, rest_bytes.len(), "rest")?;
+    push_len(out, rest_bytes.len(), WireField::Rest)?;
     out.extend_from_slice(&rest_bytes);
     for length in lengths.wire_order() {
-        push_len(out, length, "lengths")?;
+        push_len(out, length, WireField::Lengths)?;
     }
     Ok(())
 }
 
 fn write_delta(old: &[u8], image: &[u8], out: &mut Vec<u8>) -> Result<(), CodecError> {
     let runs = runs(old, image);
-    push_len(out, runs.len(), "runs")?;
+    push_len(out, runs.len(), WireField::Runs)?;
     let mut end = 0;
     for run in runs {
-        push_len(out, run.start.saturating_sub(end), "run gap")?;
-        push_len(out, run.len(), "run length")?;
+        push_len(out, run.start.saturating_sub(end), WireField::RunGap)?;
+        push_len(out, run.len(), WireField::RunLength)?;
         out.extend(image.iter().copied().skip(run.start).take(run.len()));
         end = run.end;
     }
     Ok(())
 }
 
-fn push_len(out: &mut Vec<u8>, len: usize, field: &'static str) -> Result<(), CodecError> {
-    let encoded = u32::try_from(len).map_err(|_| CodecError::TooLong(field))?;
+fn push_len(out: &mut Vec<u8>, len: usize, field: WireField) -> Result<(), CodecError> {
+    let encoded = u32::try_from(len).map_err(|_| field.too_long())?;
     out.extend_from_slice(&encoded.to_le_bytes());
     Ok(())
 }
@@ -187,20 +188,20 @@ pub fn decode(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, Code
 
 fn decode_into(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, CodecError> {
     let mut r = Reader { rest: bytes };
-    if r.take("magic", MAGIC.len())? != MAGIC {
+    if r.take(WireField::Magic, MAGIC.len())? != MAGIC {
         return Err(CodecError::BadMagic);
     }
-    let [version] = r.array("version")?;
+    let [version] = r.array(WireField::Version)?;
     if version != VERSION {
         return Err(CodecError::BadVersion(version));
     }
-    let encoding = match r.array("kind")? {
+    let encoding = match r.array(WireField::Kind)? {
         [b'W'] => Encoding::Whole,
         [b'D'] => Encoding::Delta,
-        [tag] => return Err(CodecError::BadTag { field: "kind", tag }),
+        [tag] => return Err(WireField::Kind.bad_tag(tag)),
     };
-    let rest_len = r.len("rest")?;
-    let mut record = codec::decode(r.take("rest", rest_len)?)?;
+    let rest_len = r.len(WireField::Rest)?;
+    let mut record = codec::decode(r.take(WireField::Rest, rest_len)?)?;
     let lengths = MemoryLengths::from_reader(&mut r)?;
     read_memories(&mut r, memories, &encoding, lengths)?;
     if !r.rest.is_empty() {
@@ -221,15 +222,15 @@ fn read_memories(
             return Err(CodecError::NoBase);
         }
         let mut end = 0_usize;
-        for _ in 0..r.len("runs")? {
-            let start = end.saturating_add(r.len("run gap")?);
-            let length = r.len("run length")?;
+        for _ in 0..r.len(WireField::Runs)? {
+            let start = end.saturating_add(r.len(WireField::RunGap)?);
+            let length = r.len(WireField::RunLength)?;
             end = start.saturating_add(length);
-            let changed = r.take("run", length)?;
+            let changed = r.take(WireField::Run, length)?;
             memories
                 .image
                 .get_mut(start..end)
-                .ok_or(CodecError::TooLong("run"))?
+                .ok_or(WireField::Run.too_long())?
                 .copy_from_slice(changed);
         }
     } else {
@@ -237,9 +238,11 @@ fn read_memories(
             .wire_order()
             .into_iter()
             .try_fold(0_usize, usize::checked_add)
-            .ok_or(CodecError::TooLong("memories"))?;
+            .ok_or(WireField::Memories.too_long())?;
         memories.image.clear();
-        memories.image.extend_from_slice(r.take("memories", total)?);
+        memories
+            .image
+            .extend_from_slice(r.take(WireField::Memories, total)?);
         memories.lengths = Some(lengths);
     }
     Ok(())
@@ -258,18 +261,18 @@ fn restore_image(
         oam,
         sram,
     } = lengths;
-    record.wram = Box::from(reader.take("wram", wram)?);
-    record.vram = words(reader.take("vram", vram)?, "vram")?;
-    record.cgram = words(reader.take("cgram", cgram)?, "cgram")?;
-    record.oam = Box::from(reader.take("oam", oam)?);
-    record.sram = Box::from(reader.take("sram", sram)?);
+    record.wram = Box::from(reader.take(WireField::Wram, wram)?);
+    record.vram = words(reader.take(WireField::Vram, vram)?, WireField::Vram)?;
+    record.cgram = words(reader.take(WireField::Cgram, cgram)?, WireField::Cgram)?;
+    record.oam = Box::from(reader.take(WireField::Oam, oam)?);
+    record.sram = Box::from(reader.take(WireField::Sram, sram)?);
     Ok(())
 }
 
-fn words(bytes: &[u8], field: &'static str) -> Result<Box<[u16]>, CodecError> {
+fn words(bytes: &[u8], field: WireField) -> Result<Box<[u16]>, CodecError> {
     let (pairs, odd) = bytes.as_chunks::<2>();
     if !odd.is_empty() {
-        return Err(CodecError::Truncated(field));
+        return Err(field.truncated());
     }
     Ok(pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect())
 }
@@ -279,27 +282,26 @@ struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
-    fn take(&mut self, field: &'static str, count: usize) -> Result<&'a [u8], CodecError> {
+    fn take(&mut self, field: WireField, count: usize) -> Result<&'a [u8], CodecError> {
         let (head, rest) = self
             .rest
             .split_at_checked(count)
-            .ok_or(CodecError::Truncated(field))?;
+            .ok_or_else(|| field.truncated())?;
         self.rest = rest;
         Ok(head)
     }
 
-    fn array<const N: usize>(&mut self, field: &'static str) -> Result<[u8; N], CodecError> {
+    fn array<const N: usize>(&mut self, field: WireField) -> Result<[u8; N], CodecError> {
         let (head, rest) = self
             .rest
             .split_first_chunk::<N>()
-            .ok_or(CodecError::Truncated(field))?;
+            .ok_or_else(|| field.truncated())?;
         self.rest = rest;
         Ok(*head)
     }
 
-    fn len(&mut self, field: &'static str) -> Result<usize, CodecError> {
-        usize::try_from(u32::from_le_bytes(self.array(field)?))
-            .map_err(|_| CodecError::TooLong(field))
+    fn len(&mut self, field: WireField) -> Result<usize, CodecError> {
+        usize::try_from(u32::from_le_bytes(self.array(field)?)).map_err(|_| field.too_long())
     }
 }
 

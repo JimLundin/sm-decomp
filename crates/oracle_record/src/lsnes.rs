@@ -1,3 +1,4 @@
+use crate::codec::WireField;
 use crate::codec::{CodecError, Reader};
 use crate::{
     ApuAccess, ApuAccessKind, Beam, CpuRegisters, Cut, FrameRecord, Nmi, NmiKind, Pad, PadPoll,
@@ -156,9 +157,9 @@ struct Header {
 }
 
 fn read_cut(fields: &mut Reader) -> Result<Cut, CodecError> {
-    let tag = fields.u8("cut")?;
-    let interrupted_pc = fields.u32("interrupted pc")?;
-    let pad_poll = fields.tag("pad poll", &PadPoll::TAGS)?;
+    let tag = fields.u8(WireField::Cut)?;
+    let interrupted_pc = fields.u32(WireField::InterruptedPcRaw)?;
+    let pad_poll = fields.tag(WireField::PadPoll, &PadPoll::TAGS)?;
     match tag {
         0 => Ok(Cut::NmiReturn(Nmi {
             kind: if crate::game::is_wait_site(interrupted_pc) {
@@ -171,20 +172,17 @@ fn read_cut(fields: &mut Reader) -> Result<Cut, CodecError> {
         })),
         1 => Ok(Cut::VblankWithoutNmi),
         2 => Ok(Cut::NmiStillRunning { interrupted_pc }),
-        _ => Err(CodecError::BadTag { field: "cut", tag }),
+        _ => Err(WireField::Cut.bad_tag(tag)),
     }
 }
 
 fn read_wait(fields: &mut Reader) -> Result<Option<Beam>, CodecError> {
-    let tag = fields.u8("wait entry")?;
+    let tag = fields.u8(WireField::WaitEntryRaw)?;
     let beam = fields.beam()?;
     match tag {
         b'N' => Ok(None),
         b'W' => Ok(Some(beam)),
-        _ => Err(CodecError::BadTag {
-            field: "wait entry",
-            tag,
-        }),
+        _ => Err(WireField::WaitEntryRaw.bad_tag(tag)),
     }
 }
 
@@ -192,11 +190,11 @@ fn read_header(bytes: &[u8]) -> Result<Header, CodecError> {
     let mut fields = Reader { rest: bytes };
     let header = Header {
         cut: read_cut(&mut fields)?,
-        joypad_reads: fields.u32("joypad reads")?,
+        joypad_reads: fields.u32(WireField::JoypadReadsRaw)?,
         wait_entry: read_wait(&mut fields)?,
-        scan: fields.tag("scan", &ScanHeight::TAGS)?,
-        video_frame: fields.u32("video frame")?,
-        pad: Pad(fields.u16("pad")?),
+        scan: fields.tag(WireField::Scan, &ScanHeight::TAGS)?,
+        video_frame: fields.u32(WireField::VideoFrameRaw)?,
+        pad: Pad(fields.u16(WireField::Pad)?),
         cpu: fields.cpu()?,
     };
     if fields.rest.is_empty() {
