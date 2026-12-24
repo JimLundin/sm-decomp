@@ -1098,7 +1098,7 @@ impl Reading {
         } else {
             StageWait::ZERO
         };
-        let fade = if slow_fading(stage) {
+        let fade = if is_slow_fading(stage) {
             u16::from(
                 SLOW_FADE_COUNT
                     .read(wram)
@@ -1464,7 +1464,7 @@ const fn holding(stage: IntroStage) -> bool {
     )
 }
 
-const fn slow_fading(stage: IntroStage) -> bool {
+const fn is_slow_fading(stage: IntroStage) -> bool {
     matches!(
         stage,
         IntroStage::OpeningBrightens | IntroStage::OpeningDarkens | IntroStage::PageOneBrightens
@@ -1663,7 +1663,7 @@ fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
     fields.push(glows_observed(&state.glows));
     fields.push(Observation::encoded("intro.click-turn", &state.click)?);
     fields.extend(brightness(state.brightness)?);
-    let fade = if state.stage == IntroStage::FadingOut || slow_fading(state.stage) {
+    let fade = if state.stage == IntroStage::FadingOut || is_slow_fading(state.stage) {
         Some(state.fade)
     } else {
         None
