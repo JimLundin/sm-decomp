@@ -710,6 +710,30 @@ impl BabyProgramVector {
     }
 }
 
+struct BabyHoldCase {
+    remaining: u16,
+    expected_runs: u16,
+}
+
+const BABY_HOLDS: [BabyHoldCase; 4] = [
+    BabyHoldCase {
+        remaining: 65_535,
+        expected_runs: 1,
+    },
+    BabyHoldCase {
+        remaining: 65_534,
+        expected_runs: 2,
+    },
+    BabyHoldCase {
+        remaining: 2,
+        expected_runs: 65_534,
+    },
+    BabyHoldCase {
+        remaining: 1,
+        expected_runs: 65_535,
+    },
+];
+
 pub(crate) fn check_longest_hold() {
     let mut rows = crate::ridley_fixture::baby_rows();
     AuthoredShow {
@@ -730,7 +754,11 @@ pub(crate) fn check_longest_hold() {
     assert_eq!(run.ridley.baby.position, Some(point([65_521, 21])));
     assert_eq!((run.sounds, run.colours), (Vec::<EffectOffer>::new(), None));
     let at = At::On(BabyFigure::Fidget(0).step(&program).unwrap());
-    for (hold, runs) in [(65_535, 1), (65_534, 2), (2, 65_534), (1, 65_535)] {
+    for BabyHoldCase {
+        remaining: hold,
+        expected_runs: runs,
+    } in BABY_HOLDS
+    {
         let baby = Baby {
             cursor: Some(Cursor {
                 at,
