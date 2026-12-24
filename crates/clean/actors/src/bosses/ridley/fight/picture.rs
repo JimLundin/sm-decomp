@@ -1,5 +1,5 @@
 use crate::bosses::ridley::fight::WingBeat;
-use types::bounded::Bounded;
+use types::bounded::{Bounded, add_words};
 use types::bounded_quantity;
 use types::{Pair, Px, Side};
 
@@ -137,8 +137,9 @@ impl TailIntent {
         last: TailAngle,
     ) -> Self {
         places.reverse();
-        let sum = penultimate.0.wrapping_add(last.0).wrapping_add(ROUND_TIP);
-        let [low, _] = sum.to_le_bytes();
+        let linked_remainder = add_words(penultimate.0, last.0).value;
+        let rounded_remainder = add_words(linked_remainder.get(), ROUND_TIP).value;
+        let [low, _] = rounded_remainder.get().to_le_bytes();
         Self {
             anchors: places,
             tip: match TailTipLook::new(low / ANGLES_PER_LOOK) {
