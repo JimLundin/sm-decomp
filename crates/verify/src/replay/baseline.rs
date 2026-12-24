@@ -137,11 +137,12 @@ fn insert_floor<'a>(
     };
     let case = cases
         .get(&floor.id)
+        .copied()
         .ok_or_else(|| BaselineFault::MissingCase(floor.id.clone()))?;
     if !valid_floor(floor) {
         return Err(BaselineFault::InvalidClaim(floor.id.clone()));
     }
-    let _ = entry.insert((*case, floor));
+    let _ = entry.insert((case, floor));
     Ok(())
 }
 
