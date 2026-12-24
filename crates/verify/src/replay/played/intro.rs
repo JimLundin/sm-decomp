@@ -1261,8 +1261,9 @@ fn colours(wram: &[u8]) -> Result<FadingColours, Outcome> {
         let g = green.read(wram, index)?;
         let b = blue.read(wram, index)?;
         *colour = FadingColour {
-            levels: [r.level, g.level, b.level],
-            steps: [r.step, g.step, b.step],
+            red: scenes::intro::state::FadeChannel::from_words(r.level, r.step),
+            green: scenes::intro::state::FadeChannel::from_words(g.level, g.step),
+            blue: scenes::intro::state::FadeChannel::from_words(b.level, b.step),
         };
     }
     Ok(colours)
@@ -1619,7 +1620,7 @@ fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
                 .0
                 .iter()
                 .filter(|&(slot, _)| super::colours::shown(usize::from(slot)))
-                .flat_map(|(_, colour)| colour.levels.into_iter().chain(colour.steps))
+                .flat_map(|(_, colour)| colour.levels().into_iter().chain(colour.steps()))
                 .flat_map(u16::to_le_bytes)
                 .collect(),
         });

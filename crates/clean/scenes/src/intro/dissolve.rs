@@ -1,6 +1,7 @@
-use crate::intro::state::{FadingColour, FadingColours, IntroStage, IntroState};
+use crate::intro::state::{FadeChannel, FadingColour, FadingColours, IntroStage, IntroState};
 use enum_map::EnumMap;
 use render::{Colour, Palette};
+use types::bounded::add_words;
 
 use crate::intro::content::{Dissolve, IntroContent};
 use crate::intro::report::{
@@ -14,6 +15,63 @@ const LEVEL: u16 = 256;
 const BRIGHTEN_SPAN: u16 = 8192;
 const SHOWN_LEVELS: u16 = 32;
 const STEP_PER_LEVEL: u16 = 8;
+const LAST_WORD: u16 = u16::MAX;
+
+impl FadeChannel {
+    const fn from_component(component: u16) -> Self {
+        Self::from_words(
+            component.strict_mul(LEVEL),
+            component.strict_mul(STEP_PER_LEVEL),
+        )
+    }
+
+    const fn shown(self) -> u16 {
+        self.level().wrapping_div(LEVEL).wrapping_rem(SHOWN_LEVELS)
+    }
+
+    const fn moved(self, way: Move) -> Self {
+        let level = self.level();
+        let step = self.step();
+        let moved = match way {
+            Move::Dim => match level.checked_sub(step) {
+                Some(left) => left,
+                None => LAST_WORD.strict_sub(step.strict_sub(level).strict_sub(1)),
+            },
+            Move::Brighten => add_words(level, step)
+                .value
+                .get()
+                .wrapping_rem(BRIGHTEN_SPAN),
+        };
+        self.with_level(moved)
+    }
+}
+
+impl FadingColour {
+    const fn blacken(&mut self) {
+        self.red = self.red.with_level(0);
+        self.green = self.green.with_level(0);
+        self.blue = self.blue.with_level(0);
+    }
+
+    const fn move_levels(&mut self, way: Move) {
+        self.red = self.red.moved(way);
+        self.green = self.green.moved(way);
+        self.blue = self.blue.moved(way);
+    }
+
+    const fn shown(self) -> Colour {
+        Colour::from_channels([self.red.shown(), self.green.shown(), self.blue.shown()])
+    }
+
+    const fn at_full(full: Colour) -> Self {
+        let [red, green, blue] = full.channels();
+        Self {
+            red: FadeChannel::from_component(red),
+            green: FadeChannel::from_component(green),
+            blue: FadeChannel::from_component(blue),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Crossing {
@@ -100,9 +158,11 @@ impl IntroState {
         black: &[u8],
         report: &mut IntroReport,
     ) {
-        self.colours = FadingColours(EnumMap::from_array(content.full.0.map(at_full)));
+        self.colours = FadingColours(EnumMap::from_array(
+            content.full.0.map(FadingColour::at_full),
+        ));
         for &index in black {
-            self.colours.colour_mut(index).levels = FadingColour::STILL_BLACK.levels;
+            self.colours.colour_mut(index).blacken();
         }
         report.colours = Some(shown(&self.colours));
         self.dissolve = DISSOLVE_FROM;
@@ -155,27 +215,6 @@ impl FadingColours {
     }
 }
 
-impl FadingColour {
-    const fn move_levels(&mut self, way: Move) {
-        let [red, green, blue] = self.levels;
-        let [red_step, green_step, blue_step] = self.steps;
-        self.levels = [
-            way.level(red, red_step),
-            way.level(green, green_step),
-            way.level(blue, blue_step),
-        ];
-    }
-}
-
-impl Move {
-    const fn level(self, level: u16, step: u16) -> u16 {
-        match self {
-            Self::Dim => level.wrapping_sub(step),
-            Self::Brighten => level.wrapping_add(step).wrapping_rem(BRIGHTEN_SPAN),
-        }
-    }
-}
-
 fn dissolve_ends(
     crossing: Crossing,
     content: &IntroContent,
@@ -213,19 +252,5 @@ fn caret_colours_shown(content: &IntroContent, shown: &mut Palette) {
 }
 
 fn shown(colours: &FadingColours) -> Palette {
-    Palette(colours.0.as_array().map(|colour| {
-        Colour::from_channels(
-            colour
-                .levels
-                .map(|level| level.wrapping_div(LEVEL).wrapping_rem(SHOWN_LEVELS)),
-        )
-    }))
-}
-
-fn at_full(full: Colour) -> FadingColour {
-    let channels = full.channels();
-    FadingColour {
-        levels: channels.map(|channel| channel.wrapping_mul(LEVEL)),
-        steps: channels.map(|channel| channel.wrapping_mul(STEP_PER_LEVEL)),
-    }
+    Palette(colours.0.as_array().map(FadingColour::shown))
 }

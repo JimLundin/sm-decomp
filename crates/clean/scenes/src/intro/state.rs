@@ -1,3 +1,5 @@
+use core::fmt;
+
 use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
 
@@ -103,17 +105,112 @@ pub enum IntroRoom {
     Discovery,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+const CHANNEL_WORD_MAX: u16 = u16::MAX;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ChannelLevel(Bounded<u16, 0, CHANNEL_WORD_MAX>);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ChannelStep(Bounded<u16, 0, CHANNEL_WORD_MAX>);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FadeChannel {
+    level: ChannelLevel,
+    step: ChannelStep,
+}
+
+impl FadeChannel {
+    const BLACK: Self = Self::from_words(0, 0);
+
+    #[must_use]
+    pub const fn from_words(level: u16, step: u16) -> Self {
+        Self {
+            level: ChannelLevel(Bounded::clamped(level)),
+            step: ChannelStep(Bounded::clamped(step)),
+        }
+    }
+
+    #[must_use]
+    pub const fn level(self) -> u16 {
+        let ChannelLevel(level) = self.level;
+        level.get()
+    }
+
+    pub(super) const fn step(self) -> u16 {
+        let ChannelStep(step) = self.step;
+        step.get()
+    }
+
+    #[must_use]
+    pub const fn with_level(self, level: u16) -> Self {
+        Self {
+            level: ChannelLevel(Bounded::clamped(level)),
+            step: self.step,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "SavedFadingColour", into = "SavedFadingColour")]
 pub struct FadingColour {
-    pub levels: [u16; 3],
-    pub steps: [u16; 3],
+    pub red: FadeChannel,
+    pub green: FadeChannel,
+    pub blue: FadeChannel,
 }
 
 impl FadingColour {
     pub const STILL_BLACK: Self = Self {
-        levels: [0; 3],
-        steps: [0; 3],
+        red: FadeChannel::BLACK,
+        green: FadeChannel::BLACK,
+        blue: FadeChannel::BLACK,
     };
+
+    #[must_use]
+    pub const fn levels(self) -> [u16; 3] {
+        [self.red.level(), self.green.level(), self.blue.level()]
+    }
+
+    #[must_use]
+    pub const fn steps(self) -> [u16; 3] {
+        [self.red.step(), self.green.step(), self.blue.step()]
+    }
+}
+
+impl fmt::Debug for FadingColour {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.debug_struct("FadingColour")
+            .field("levels", &self.levels())
+            .field("steps", &self.steps())
+            .finish()
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename = "FadingColour")]
+struct SavedFadingColour {
+    levels: [u16; 3],
+    steps: [u16; 3],
+}
+
+impl From<SavedFadingColour> for FadingColour {
+    fn from(saved: SavedFadingColour) -> Self {
+        let [red, green, blue] = saved.levels;
+        let [red_step, green_step, blue_step] = saved.steps;
+        Self {
+            red: FadeChannel::from_words(red, red_step),
+            green: FadeChannel::from_words(green, green_step),
+            blue: FadeChannel::from_words(blue, blue_step),
+        }
+    }
+}
+
+impl From<FadingColour> for SavedFadingColour {
+    fn from(colour: FadingColour) -> Self {
+        Self {
+            levels: colour.levels(),
+            steps: colour.steps(),
+        }
+    }
 }
 
 pub const SCENE_COLOURS: usize = render::PALETTE_SLOTS;

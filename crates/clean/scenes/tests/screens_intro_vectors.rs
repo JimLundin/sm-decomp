@@ -8,9 +8,9 @@ use enum_map::EnumMap;
 use render::light::{FadeCount, Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::intro::state::{
-    Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColour,
-    FadingColours, FightVisibility, Glow, Glows, Hold, IntroStage, IntroState, PageScript, Pan,
-    RoomTurnCheckpoint, Script, ScriptPlace, StageWait, TextPlace,
+    Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadeChannel,
+    FadingColour, FadingColours, FightVisibility, Glow, Glows, Hold, IntroStage, IntroState,
+    PageScript, Pan, RoomTurnCheckpoint, Script, ScriptPlace, StageWait, TextPlace,
 };
 use scenes::intro::{
     AdvancePress, DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, EncounterReplies,
@@ -272,13 +272,32 @@ fn glow([column, row, next, left]: [u16; 4]) -> Glow {
     }
 }
 
+#[derive(Serialize)]
+struct ColourWords {
+    levels: [u16; 3],
+    steps: [u16; 3],
+}
+
+impl ColourWords {
+    const fn colour(&self) -> FadingColour {
+        let [red, green, blue] = self.levels;
+        let [red_step, green_step, blue_step] = self.steps;
+        FadingColour {
+            red: FadeChannel::from_words(red, red_step),
+            green: FadeChannel::from_words(green, green_step),
+            blue: FadeChannel::from_words(blue, blue_step),
+        }
+    }
+}
+
 fn colours(part: &Part) -> FadingColours {
     let mut colours = FadingColours::still_black();
     for (key, [levels, steps]) in part.colours.iter().flat_map(|entries| &entries.0) {
-        *colours.colour_mut(*key) = FadingColour {
+        *colours.colour_mut(*key) = ColourWords {
             levels: *levels,
             steps: *steps,
-        };
+        }
+        .colour();
     }
     colours
 }
@@ -516,9 +535,9 @@ fn check_colours(failures: &mut Failures, after: &Part, state: &IntroState) {
         failures.check(
             &format!("colour {key} levels"),
             Some(*levels),
-            colour.levels,
+            colour.levels(),
         );
-        failures.check(&format!("colour {key} steps"), Some(*steps), colour.steps);
+        failures.check(&format!("colour {key} steps"), Some(*steps), colour.steps());
     }
 }
 
@@ -904,14 +923,15 @@ fn intro_colours_cover_each_byte_index_and_serialize_in_array_order() {
     }
 
     let mut colours = FadingColours::still_black();
-    let ordered: Vec<FadingColour> = (0..=u8::MAX)
+    let ordered: Vec<ColourWords> = (0..=u8::MAX)
         .map(|index| {
-            let colour = FadingColour {
-                levels: [u16::from(index); 3],
-                ..FadingColour::STILL_BLACK
+            let low = u16::from(index);
+            let words = ColourWords {
+                levels: [low, low | 0x0100, low | 0x8000],
+                steps: [0, low | 0x1000, u16::MAX],
             };
-            *colours.colour_mut(index) = colour;
-            colour
+            *colours.colour_mut(index) = words.colour();
+            words
         })
         .collect();
     let actual = toml::to_string(&Saved { colours: &colours }).unwrap();

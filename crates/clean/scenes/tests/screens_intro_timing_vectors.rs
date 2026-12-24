@@ -600,7 +600,12 @@ fn timing(initial: &Initial) -> Timing {
     if let (Work::Opening, Some(colour)) =
         (initial.next, initial.next_picture.and_then(|p| p.colour))
     {
-        scene.colours.colour_mut(0).levels = [colour, 0, 0];
+        let fade = scene.colours.colour_mut(0);
+        *fade = scenes::intro::state::FadingColour {
+            red: fade.red.with_level(colour),
+            green: fade.green.with_level(0),
+            blue: fade.blue.with_level(0),
+        };
     }
     let work = match initial.pending.unwrap_or(Pending::Nothing) {
         Pending::Nothing => IntroWork::AtRest,
@@ -688,7 +693,7 @@ fn opening_marker(frame: &Prepared) -> Option<u16> {
     if frame.scene.stage != IntroStage::OpeningLoads {
         return None;
     }
-    frame.scene.colours.0[0].levels.first().copied()
+    Some(frame.scene.colours.0[0].red.level())
 }
 
 struct Failures<'a> {
