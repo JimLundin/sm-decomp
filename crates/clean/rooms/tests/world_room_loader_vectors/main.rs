@@ -142,7 +142,7 @@ struct After {
     screens: Option<ScreensRecord>,
     screens_after_own: Option<ScreenKind>,
     camera: Option<CameraRecord>,
-    placements: Option<Vec<(PlacementKind, [u16; 2])>>,
+    placements: Option<Vec<PlacedAt>>,
     sealed: Option<Vec<[u16; 2]>>,
     kind_at: Option<KindAt>,
     door_placement: Option<DoorPlacementKind>,
@@ -348,6 +348,22 @@ enum ExpectedCameraBuild {
 enum PlacementKind {
     Scroll,
     StandIn,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum PlacedAt {
+    Scroll(Cell),
+    StandIn(Cell),
+}
+
+impl<'de> Deserialize<'de> for PlacedAt {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let (kind, at): (PlacementKind, [u16; 2]) = Deserialize::deserialize(deserializer)?;
+        Ok(match kind {
+            PlacementKind::Scroll => Self::Scroll(cell(at)),
+            PlacementKind::StandIn => Self::StandIn(cell(at)),
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -1759,20 +1775,20 @@ fn screens_expected(record: &ScreensRecord) -> Screens {
     }
 }
 
-fn placements_now(outcome: &Outcome) -> Vec<(PlacementKind, [u16; 2])> {
+fn placements_now(outcome: &Outcome) -> Vec<PlacedAt> {
     let blocks = &outcome.owners.blocks;
     let Places(places) = &blocks.places;
     let scrolls = places.iter().rev().filter_map(|place| {
         let Place::Scroll(scroll) = place else {
             return None;
         };
-        Some((PlacementKind::Scroll, [scroll.cell.x, scroll.cell.y]))
+        Some(PlacedAt::Scroll(scroll.cell))
     });
     let stand_ins = blocks
         .cells
         .iter_cells()
         .filter(|(_, placed)| matches!(placed.mark, Mark::Reach(_)))
-        .map(|(at, _)| (PlacementKind::StandIn, [at.x, at.y]));
+        .map(|(at, _)| PlacedAt::StandIn(at));
     scrolls.chain(stand_ins).collect()
 }
 
