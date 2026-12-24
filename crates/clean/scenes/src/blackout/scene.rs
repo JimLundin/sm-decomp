@@ -151,40 +151,20 @@ impl RoomGrant<'_> {
     }
 
     #[must_use]
-    pub fn complete(mut self, result: RoomPassResult) -> Vec<Request> {
-        match self.complete_pass(result) {
+    pub fn complete(self, result: RoomPassResult) -> Vec<Request> {
+        match self.scene.complete_pass(&self.pass, self.end, result) {
             RoomFollowUp::LockPlayer => Vec::from([Request::StandAndLock]),
             RoomFollowUp::PassOnly => Vec::new(),
         }
     }
 
     #[must_use]
-    pub fn finish(mut self, result: RoomPassResult) -> Vec<Request> {
-        match self.complete_pass(result) {
+    pub fn finish(self, result: RoomPassResult) -> Vec<Request> {
+        match self.scene.complete_pass(&self.pass, self.end, result) {
             RoomFollowUp::LockPlayer => {
                 Vec::from([Request::RoomPass(self.pass), Request::StandAndLock])
             }
             RoomFollowUp::PassOnly => Vec::from([Request::RoomPass(self.pass)]),
-        }
-    }
-
-    fn complete_pass(&mut self, result: RoomPassResult) -> RoomFollowUp {
-        let timer_sprites = if self.pass.sprites.contains(&PassSprite::Countdown) {
-            result.picture.timer_sprites
-        } else {
-            Vec::new()
-        };
-        self.scene.pass = WorkPass::Prepared(PreparedPicture { timer_sprites });
-        match self.end {
-            PassEnd::Shaft => self.scene.reached(result.reach),
-            PassEnd::Wait(wait) => {
-                self.scene.phase = waited(wait);
-                RoomFollowUp::PassOnly
-            }
-            PassEnd::Dim => {
-                self.scene.dim();
-                RoomFollowUp::PassOnly
-            }
         }
     }
 }
@@ -279,6 +259,31 @@ pub(crate) const PLATFORM_DIMS: FadeRow = FadeRow {
 };
 
 impl BlackoutState {
+    fn complete_pass(
+        &mut self,
+        pass: &RoomPass,
+        end: PassEnd,
+        result: RoomPassResult,
+    ) -> RoomFollowUp {
+        let timer_sprites = if pass.sprites.contains(&PassSprite::Countdown) {
+            result.picture.timer_sprites
+        } else {
+            Vec::new()
+        };
+        self.pass = WorkPass::Prepared(PreparedPicture { timer_sprites });
+        match end {
+            PassEnd::Shaft => self.reached(result.reach),
+            PassEnd::Wait(wait) => {
+                self.phase = waited(wait);
+                RoomFollowUp::PassOnly
+            }
+            PassEnd::Dim => {
+                self.dim();
+                RoomFollowUp::PassOnly
+            }
+        }
+    }
+
     fn reached(&mut self, reach: Reach) -> RoomFollowUp {
         let Reach::Reached(reached) = reach else {
             return RoomFollowUp::PassOnly;
