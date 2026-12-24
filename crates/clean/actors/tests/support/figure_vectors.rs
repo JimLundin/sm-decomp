@@ -145,12 +145,25 @@ struct HerRow {
 #[serde(deny_unknown_fields)]
 struct SteamCase {
     facing: VentFacing,
-    starting: (usize, Frames),
-    remaining: (usize, Frames),
+    starting: PuffCursorRow,
+    remaining: PuffCursorRow,
     figure: PuffFigure,
     contact: TouchSide,
     hit_count: u8,
     draw: [u16; 3],
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(from = "(usize, Frames)")]
+struct PuffCursorRow {
+    row: usize,
+    hold: Frames,
+}
+
+impl From<(usize, Frames)> for PuffCursorRow {
+    fn from((row, hold): (usize, Frames)) -> Self {
+        Self { row, hold }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -267,7 +280,7 @@ impl SteamVector {
             .iter()
             .find(|case| {
                 case.facing == replacement.facing
-                    && case.starting.0 == case.remaining.0
+                    && case.starting.row == case.remaining.row
                     && case.figure == replacement.index
             })
             .unwrap();
@@ -276,6 +289,8 @@ impl SteamVector {
             &SteamCase {
                 contact: replacement.contact,
                 draw: replacement.draw,
+                starting: original.starting.clone(),
+                remaining: original.remaining.clone(),
                 ..*original
             },
         );
@@ -298,17 +313,17 @@ impl SteamVector {
             y: Wrapping(y),
         } = position;
         let pivot = crate::point([pivot_axis(x, dx), pivot_axis(y, dy)]);
-        let cursor = |(row, hold)| {
+        let cursor = |saved: &PuffCursorRow| {
             content
                 .programs
                 .for_facing(case.facing)
-                .puff_cursor(row, hold)
+                .puff_cursor(saved.row, saved.hold)
                 .unwrap()
         };
         let mut vent = MountedVent::new(Vent {
             facing: case.facing,
             position,
-            phase: VentPhase::Playing(cursor(case.starting)),
+            phase: VentPhase::Playing(cursor(&case.starting)),
         });
         let view = ShaftView {
             pivot,
@@ -321,7 +336,7 @@ impl SteamVector {
         assert_eq!(TouchSide::from(touch.map(|hit| hit.side)), case.contact);
         assert_eq!(u8::from(touch.is_some()), case.hit_count);
         assert_eq!(vent.offset.0, Pair { x: dx, y: dy });
-        assert_eq!(vent.vent.phase, VentPhase::Playing(cursor(case.remaining)));
+        assert_eq!(vent.vent.phase, VentPhase::Playing(cursor(&case.remaining)));
         let request = vent
             .draw(content, DrawView(camera.into()), || VENT_STYLE)
             .unwrap();
