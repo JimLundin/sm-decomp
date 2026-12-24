@@ -75,12 +75,7 @@ pub(crate) fn encode(
                 draw: sprite_draw, ..
             } => sprite_draw,
             ShaftContribution::HorizontalDust(left) => {
-                dust::append(
-                    batch,
-                    dust::Placement::HorizontalOnly { left },
-                    content.wall_jump_dust_art.as_ref(),
-                )?;
-                continue;
+                ShaftSprite::Dust(dust::Placement::HorizontalOnly { left })
             }
         };
         match sprite {
