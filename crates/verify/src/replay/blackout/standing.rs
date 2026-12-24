@@ -52,27 +52,97 @@ struct StripRegion {
     base: usize,
 }
 
+enum StripSlot {
+    UpperFirst,
+    UpperSecond,
+    LowerFirst,
+    LowerSecond,
+}
+
+const STRIP_SLOTS: [StripSlot; 4] = [
+    StripSlot::UpperFirst,
+    StripSlot::UpperSecond,
+    StripSlot::LowerFirst,
+    StripSlot::LowerSecond,
+];
+
+impl StripSlot {
+    const fn region(&self) -> StripRegion {
+        match self {
+            Self::UpperFirst => StripRegion {
+                field: "upper-first",
+                base: 0x6000,
+            },
+            Self::UpperSecond => StripRegion {
+                field: "upper-second",
+                base: 0x6100,
+            },
+            Self::LowerFirst => StripRegion {
+                field: "lower-first",
+                base: 0x6080,
+            },
+            Self::LowerSecond => StripRegion {
+                field: "lower-second",
+                base: 0x6180,
+            },
+        }
+    }
+
+    const fn recorded(&self, strips: &NativeStrips) -> Option<RomWords> {
+        match self {
+            Self::UpperFirst => strips.upper.first,
+            Self::UpperSecond => strips.upper.second,
+            Self::LowerFirst => strips.lower.first,
+            Self::LowerSecond => strips.lower.second,
+        }
+    }
+
+    const fn prepared(&self, strips: &StandingStrips) -> Option<StandingStripId> {
+        match self {
+            Self::UpperFirst => strips.upper_first,
+            Self::UpperSecond => strips.upper_second,
+            Self::LowerFirst => strips.lower_first,
+            Self::LowerSecond => strips.lower_second,
+        }
+    }
+}
+
+#[cfg(test)]
 const STRIPS: [StripRegion; 4] = [
-    StripRegion {
-        field: "upper-first",
-        base: 0x6000,
-    },
-    StripRegion {
-        field: "upper-second",
-        base: 0x6100,
-    },
-    StripRegion {
-        field: "lower-first",
-        base: 0x6080,
-    },
-    StripRegion {
-        field: "lower-second",
-        base: 0x6180,
-    },
+    StripSlot::UpperFirst.region(),
+    StripSlot::UpperSecond.region(),
+    StripSlot::LowerFirst.region(),
+    StripSlot::LowerSecond.region(),
 ];
 const STRIP_WORDS: usize = 0x80;
 const BODY_SLOTS: core::ops::Range<usize> = TIMER_END..BODY_END;
-type StripArt = [Option<Vec<Tile>>; 4];
+#[derive(Default)]
+struct StripArt {
+    upper_first: Option<Vec<Tile>>,
+    upper_second: Option<Vec<Tile>>,
+    lower_first: Option<Vec<Tile>>,
+    lower_second: Option<Vec<Tile>>,
+}
+
+impl StripArt {
+    fn read(&self, slot: &StripSlot) -> Option<&[Tile]> {
+        match slot {
+            StripSlot::UpperFirst => self.upper_first.as_deref(),
+            StripSlot::UpperSecond => self.upper_second.as_deref(),
+            StripSlot::LowerFirst => self.lower_first.as_deref(),
+            StripSlot::LowerSecond => self.lower_second.as_deref(),
+        }
+    }
+
+    const fn entry(&mut self, slot: &StripSlot) -> &mut Option<Vec<Tile>> {
+        match slot {
+            StripSlot::UpperFirst => &mut self.upper_first,
+            StripSlot::UpperSecond => &mut self.upper_second,
+            StripSlot::LowerFirst => &mut self.lower_first,
+            StripSlot::LowerSecond => &mut self.lower_second,
+        }
+    }
+}
 
 pub(crate) struct LockedLook {
     pose: Pose,
@@ -221,8 +291,10 @@ fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<NativeStrips, Outcome
 fn native_art(strips: &NativeStrips, rom: Lorom<'_>) -> Result<StripArt, Outcome> {
     let bad = || data_failure(None, "native standing body art");
     let mut art = StripArt::default();
-    for (target, source) in art.iter_mut().zip(strips.in_publication_order()) {
-        let Some(strip) = source else { continue };
+    for slot in STRIP_SLOTS {
+        let Some(strip) = slot.recorded(strips) else {
+            continue;
+        };
         let address = RomAddress::new(strip.from.bank, strip.from.offset);
         let bytes = rom
             .read(address, usize::from(strip.words) * 2)
@@ -233,7 +305,7 @@ fn native_art(strips: &NativeStrips, rom: Lorom<'_>) -> Result<StripArt, Outcome
         if !rest.is_empty() {
             return Err(bad());
         }
-        *target = Some(
+        *art.entry(&slot) = Some(
             tiles
                 .iter()
                 .map(|tile| decode_tile(tile).ok_or_else(bad))
@@ -249,13 +321,13 @@ const fn strips(s: StandingStrips) -> [Option<StandingStripId>; 4] {
 
 fn prepared_art(batch: StandingStrips, art: &Standing) -> Result<StripArt, Outcome> {
     let mut prepared = StripArt::default();
-    for (target, id) in prepared.iter_mut().zip(strips(batch)) {
-        if let Some(selected) = id {
+    for slot in STRIP_SLOTS {
+        if let Some(selected) = slot.prepared(&batch) {
             let strip = art
                 .uploads
                 .get(&selected)
                 .ok_or_else(|| data_failure(None, "production standing body art"))?;
-            *target = Some(strip.tiles().0.clone());
+            *prepared.entry(&slot) = Some(strip.tiles().0.clone());
         }
     }
     Ok(prepared)
@@ -289,10 +361,9 @@ fn strip_pixels(tiles: &[SpriteTile], base: usize, art: Option<&[Tile]>) -> Vec<
 }
 
 fn prepared_pixels(tiles: &[SpriteTile], art: &StripArt) -> Vec<StripUpdate> {
-    STRIPS
+    STRIP_SLOTS
         .iter()
-        .zip(art)
-        .flat_map(|(region, strip)| strip_pixels(tiles, region.base, strip.as_deref()))
+        .flat_map(|slot| strip_pixels(tiles, slot.region().base, art.read(slot)))
         .collect()
 }
 
@@ -333,7 +404,8 @@ fn observe(
         field("published-oam", published.placements(BODY_SLOTS)),
         Observation::encoded("standing-body.publication", &serviced)?,
     ]);
-    for StripRegion { field: name, base } in STRIPS {
+    for slot in STRIP_SLOTS {
+        let StripRegion { field: name, base } = slot.region();
         observations.push(field(name, published_pixels(&published_tiles, base, vram)?));
     }
     Ok(observations)
