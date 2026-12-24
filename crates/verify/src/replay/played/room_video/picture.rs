@@ -430,20 +430,11 @@ fn compare_banked_art(
                 .transpose()
                 .map(Option::flatten)
         };
-        let background = match (sample(front)?, sample(back)?) {
-            (None, background)
-            | (
-                Some(BackgroundPixel {
-                    priority: BackgroundPriority::Behind,
-                    ..
-                }),
-                background @ Some(BackgroundPixel {
-                    priority: BackgroundPriority::Front,
-                    ..
-                }),
-            ) => background,
-            (foreground, _) => foreground,
-        };
+        let background = BackgroundSamples {
+            front: sample(front)?,
+            back: sample(back)?,
+        }
+        .visible();
         let colour = |ink| tiled_object_colour(&record.cgram, background, ink);
         if colour(native)? != colour(played)? {
             return Err(Outcome::Difference {
@@ -453,6 +444,32 @@ fn compare_banked_art(
         }
     }
     Ok(())
+}
+
+struct BackgroundSamples {
+    front: Option<BackgroundPixel>,
+    back: Option<BackgroundPixel>,
+}
+
+impl BackgroundSamples {
+    const fn visible(self) -> Option<BackgroundPixel> {
+        match self {
+            Self { front: None, back }
+            | Self {
+                front:
+                    Some(BackgroundPixel {
+                        priority: BackgroundPriority::Behind,
+                        ..
+                    }),
+                back:
+                    back @ Some(BackgroundPixel {
+                        priority: BackgroundPriority::Front,
+                        ..
+                    }),
+            } => back,
+            Self { front, .. } => front,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
