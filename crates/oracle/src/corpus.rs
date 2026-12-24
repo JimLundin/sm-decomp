@@ -135,14 +135,18 @@ pub fn run_row_with(
         oracle.record_streams(streams)?;
     }
     let started = Instant::now();
-    let mut counts = RowRun::default();
-    for [pad, next] in sources.pads.array_windows() {
+    let step = |counts, pads| -> Result<RowRun, RowError> {
+        let [pad, next]: &[Pad; 2] = pads;
         oracle.preview(*next);
         let record = oracle.step(*pad)?;
-        counts = counts.count_frame();
+        let with_frame = RowRun::count_frame(counts);
         observe(record).map_err(RowError::Observation)?;
-        counts = counts.count_cut(record.cut);
-    }
+        Ok(with_frame.count_cut(record.cut))
+    };
+    let counts = sources
+        .pads
+        .array_windows()
+        .try_fold(RowRun::default(), step)?;
     Ok(RowRun {
         seconds: started.elapsed().as_secs_f64(),
         ..counts
