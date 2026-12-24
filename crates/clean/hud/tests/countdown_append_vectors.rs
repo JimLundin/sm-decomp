@@ -167,7 +167,10 @@ struct TooManyPiecesInContent;
 
 enum Content {
     OnePieceEach,
-    Counts([usize; 11]),
+    Counts {
+        time: usize,
+        digits: EnumMap<Digit, usize>,
+    },
     TimeOnly(SpritePiece),
 }
 
@@ -178,7 +181,10 @@ impl Content {
             &vector.normalized_offset,
             &vector.input_piece,
         ) {
-            (Some(counts), _, _) => Self::Counts(counts),
+            (Some([time, digits @ ..]), _, _) => Self::Counts {
+                time,
+                digits: EnumMap::from_array(digits),
+            },
             (None, Some(offset), Some(input)) => Self::TimeOnly(normalised(*offset, input, vector)),
             (None, _, _) => Self::OnePieceEach,
         }
@@ -194,7 +200,10 @@ impl Content {
                 time: figure(Figure::Time, 1)?,
                 digits: EnumMap::from_fn(|digit| figure(Figure::Digit(digit), 1).unwrap()),
             }),
-            Self::Counts([time, digits @ ..]) => counted_art(*time, digits, figure),
+            Self::Counts { time, digits } => Ok(CountdownArt {
+                time: figure(Figure::Time, *time)?,
+                digits: digits.try_map(|digit, count| figure(Figure::Digit(digit), count))?,
+            }),
             Self::TimeOnly(piece) => Ok(CountdownArt {
                 time: SpriteFigure::new(vec![*piece], Vec::new()).unwrap(),
                 digits: EnumMap::from_fn(|_| SpriteFigure::EMPTY),
@@ -241,18 +250,6 @@ enum ArtRead {
 struct Run {
     answer: Answer,
     art: ArtRead,
-}
-
-fn counted_art(
-    time: usize,
-    digits: &[usize; Digit::COUNT],
-    figure: impl Fn(Figure, usize) -> Result<SpriteFigure, TooManyPiecesInContent>,
-) -> Result<CountdownArt, TooManyPiecesInContent> {
-    let counts = EnumMap::<Digit, _>::from_array(*digits);
-    Ok(CountdownArt {
-        time: figure(Figure::Time, time)?,
-        digits: counts.try_map(|digit, count| figure(Figure::Digit(digit), count))?,
-    })
 }
 
 fn run(picture: CountdownPicture, content: &Content, from: SlotsUsed) -> Run {
