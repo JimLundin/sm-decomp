@@ -1,5 +1,5 @@
 pub use crate::address_map::{AddressMap, Location, StatePart};
-use crate::level::{Level, decode as decode_level, scroll_areas};
+use crate::level::{Level, scroll_areas};
 use crate::plm::{DecodedPopulation, ScrollLists, population};
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
@@ -368,7 +368,7 @@ fn level(rom: Lorom<'_>, at: RomAddress) -> Result<DecodedLevel, Refused> {
         at,
         bytes: read.decompressed(at)?,
     };
-    let layers = decode_level(&level.bytes)?;
+    let layers = crate::level::decode(&level.bytes)?;
     Ok(DecodedLevel {
         data: level,
         layers,

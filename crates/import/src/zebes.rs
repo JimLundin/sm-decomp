@@ -1,6 +1,6 @@
 use std::num::NonZeroU16;
 
-use crate::art::{Depth, cell, sheet as decode_sheet};
+use crate::art::{Depth, cell};
 use crate::frames::SheetBuilder;
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
@@ -137,7 +137,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
         .collect();
     let flat_map = flat_map(read.record("Zebes map"))?;
     let tiles = read.record("Zebes tiles");
-    let zebes_tiles = decode_sheet(&graphics(tiles, 0x96, 0xec76, 0x4000)?, Depth::Four)
+    let zebes_tiles = crate::art::sheet(&graphics(tiles, 0x96, 0xec76, 0x4000)?, Depth::Four)
         .ok_or_else(|| tiles.refused(Why::Layout))?;
     Ok(Zebes {
         scene,
