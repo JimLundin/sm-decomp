@@ -120,12 +120,12 @@ pub fn check_source(id: &str, source: &str) -> Result<(), String> {
 }
 
 fn path(chosen: Option<OsString>, domain: &str) -> PathBuf {
-    if let Some(path) = chosen {
-        return PathBuf::from(path);
+    match chosen {
+        Some(path) => PathBuf::from(path),
+        None => Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../scenarios/vectors")
+            .join(format!("{domain}.toml")),
     }
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../scenarios/vectors")
-        .join(format!("{domain}.toml"))
 }
 
 #[cfg(test)]
