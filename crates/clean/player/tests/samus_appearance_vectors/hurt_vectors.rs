@@ -204,15 +204,20 @@ fn observed<T>(value: T, fact: Unavailable, unavailable: &[Unavailable]) -> Read
     }
 }
 
+struct ObservedSuits {
+    completed: Reading<Suit>,
+    pulse: Reading<Suit>,
+}
+
 fn observations(
-    (completed_suit, pulse_suit): (Option<&str>, Option<&str>),
+    suits: &ObservedSuits,
     grapple: GrappleActivity,
     unavailable: &[Unavailable],
 ) -> PaletteOpportunity {
     PaletteOpportunity::Observed(PaletteObservations {
-        completed_suit: suit_reading(completed_suit),
+        completed_suit: suits.completed,
         pulse: PulseObservations {
-            suit: suit_reading(pulse_suit),
+            suit: suits.pulse,
             grapple: observed(grapple, Unavailable::Grapple, unavailable),
         },
         room_colours: observed(RoomColours::Standard, Unavailable::RoomColours, unavailable),
@@ -356,10 +361,10 @@ fn run(vector: &HurtVector, library: &Library) {
         &vector.parts,
         hurt_inputs(&given, vector.push_started),
         observations(
-            (
-                vector.completed_suit.as_deref(),
-                vector.pulse_suit.as_deref(),
-            ),
+            &ObservedSuits {
+                completed: suit_reading(vector.completed_suit.as_deref()),
+                pulse: suit_reading(vector.pulse_suit.as_deref()),
+            },
             grapple,
             &vector.unavailable,
         ),
@@ -421,7 +426,14 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
         id,
         &vector.parts,
         hurt_inputs(&given, vector.push_started),
-        observations((None, None), GrappleActivity::Dormant, &[]),
+        observations(
+            &ObservedSuits {
+                completed: suit_reading(None),
+                pulse: suit_reading(None),
+            },
+            GrappleActivity::Dormant,
+            &[],
+        ),
     );
     let content = hurt_content(figure, library);
     let (after, _) = play(before, &frame, &content, &AppearanceRules::VANILLA);
