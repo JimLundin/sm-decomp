@@ -413,6 +413,29 @@ fn each_role_keeps_its_own_locations() {
 }
 
 #[test]
+fn each_baby_role_keeps_its_own_locations() {
+    let mut image = scene();
+    image.put(0x8b, 0xce6b, &[0x93a0]);
+    image.put(0x8b, 0xce65, &[0x93b0]);
+    image.put(0x8b, 0x93a0, &[23, 0x8d68, 0x94bc, 0x93a0]);
+    image.put(0x8b, 0x93b0, &[29, 0x8d68, 0x94bc, 0x93b0]);
+    let rom = Lorom::new(image.bytes());
+    let (_, places) = super::import_with_places(rom).unwrap();
+    assert_eq!(places, super::list_places(rom).unwrap());
+    assert_eq!(places.baby.script(), BabyScript::Examination);
+    assert_eq!(places.delivery.script(), BabyScript::Delivery);
+    assert_eq!(places.baby.step_at(0x93a0), Some(At::Before(StepIndex(0))));
+    assert_eq!(places.baby.step_at(0x93a4), Some(At::On(StepIndex(0))));
+    assert_eq!(places.baby.step_at(0x93b0), None);
+    assert_eq!(
+        places.delivery.step_at(0x93b0),
+        Some(At::Before(StepIndex(0)))
+    );
+    assert_eq!(places.delivery.step_at(0x93b4), Some(At::On(StepIndex(0))));
+    assert_eq!(places.delivery.step_at(0x93a0), None);
+}
+
+#[test]
 fn each_page_keeps_its_own_script() {
     let image = distinct_script_roles();
     let scene = import(Lorom::new(image.bytes())).unwrap().scene;

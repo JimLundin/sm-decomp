@@ -1,9 +1,8 @@
 use crate::replay::played::rows::Playback;
 
 use super::{
-    BABY_COUNT, BABY_LIST, BABY_TIMER, BABY_X, BABY_Y, Baby, BabyScript, Cursor, IntroStage,
-    Outcome, Pair, Pan, Reading, ScriptPlace, Times, Wrapping, data_failure, hold, source, step_at,
-    word, wram,
+    BABY_COUNT, BABY_LIST, BABY_TIMER, BABY_X, BABY_Y, Baby, Cursor, IntroStage, Outcome, Pair,
+    Pan, Reading, ScriptPlace, Times, Wrapping, data_failure, hold, source, step_at, word, wram,
 };
 
 const SCENE_TILEMAP: super::WramWord = wram("CINEMATIC_SCENE_TILEMAP", 0x58);
@@ -96,10 +95,10 @@ pub(crate) fn baby(
     if list == 0 {
         return Ok(None);
     }
-    let (script, places) = if stage == IntroStage::ToScene {
-        (BabyScript::Examination, &reading.places.baby)
+    let places = if stage == IntroStage::ToScene {
+        &reading.places.baby
     } else {
-        (BabyScript::Delivery, &reading.places.delivery)
+        &reading.places.delivery
     };
     let count = word(wram, BABY_COUNT)?;
     Ok(Some(Baby {
@@ -108,7 +107,7 @@ pub(crate) fn baby(
             y: Wrapping(word(wram, BABY_Y)?),
         },
         script: ScriptPlace {
-            script,
+            script: places.script(),
             cursor: Cursor {
                 at: step_at(places, list)?,
                 hold: hold(wram, BABY_TIMER)?,

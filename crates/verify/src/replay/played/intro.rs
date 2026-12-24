@@ -19,7 +19,7 @@ use game::production::{
     Production, Rules as ProductionRules, SceneContent, SceneFrame, SceneOutputs,
 };
 use game::{IntroState as GameIntro, ModeState};
-use import::intro::{ListPlaces, LocatedScript, Places};
+use import::intro::{ListPlaces, Places};
 use oracle_record::FrameRecord;
 use render::light::{FadeCount, Level, ScreenLight};
 use render::{Colour, Palette};
@@ -1172,7 +1172,7 @@ impl Reading {
                 y: Wrapping(word(wram, BABY_Y)?),
             },
             script: ScriptPlace {
-                script: BabyScript::Examination,
+                script: self.places.baby.script(),
                 cursor: Cursor {
                     at: step_at(&self.places.baby, list)?,
                     hold: hold(wram, BABY_TIMER)?,
@@ -1204,7 +1204,7 @@ impl Reading {
     }
 }
 
-fn step_at(places: &ListPlaces, pointer: u16) -> Result<At, Outcome> {
+fn step_at<S>(places: &ListPlaces<S>, pointer: u16) -> Result<At, Outcome> {
     places
         .step_at(pointer)
         .ok_or_else(|| data_failure(None, "played intro list"))
@@ -1222,7 +1222,7 @@ struct ScriptRegisters {
 fn script<S: Copy>(
     wram: &[u8],
     ScriptRegisters { list, timer }: ScriptRegisters,
-    places: &[LocatedScript<S>],
+    places: &[ListPlaces<S>],
 ) -> Result<Option<ScriptPlace<S>>, Outcome> {
     let pointer = word(wram, list)?;
     if pointer == 0 {
@@ -1233,7 +1233,7 @@ fn script<S: Copy>(
         .find_map(|row| row.step_at(pointer).map(|at| (row, at)))
         .ok_or_else(|| data_failure(None, "played intro list"))?;
     Ok(Some(ScriptPlace {
-        script: row.script,
+        script: row.script(),
         cursor: Cursor {
             at,
             hold: hold(wram, timer)?,

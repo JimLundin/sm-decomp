@@ -5,8 +5,8 @@ use data::assets::intro::{GridSize, Palette, Scene};
 use enum_map::{EnumMap, enum_map};
 use scenes::intro::state::IntroPaletteSlot;
 use scenes::intro::state::{
-    CaretScript, EyesScript, IntroPictures, Letter, PageScript, PictureName, Script, Shows, Signal,
-    TextPlace,
+    BabyScript, CaretScript, EyesScript, IntroPictures, Letter, PageScript, PictureName, Script,
+    Shows, Signal, TextPlace,
 };
 use scenes::intro::{Dissolve, DissolveSets, IndexedColour, IntroContent};
 use types::Pair;
@@ -82,20 +82,14 @@ struct AfterStep {
     step: StepIndex,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ListPlaces {
+struct ListLocations {
     start: u16,
     after: Vec<AfterStep>,
 }
 
-impl ListPlaces {
-    #[must_use]
-    pub fn step_at(&self, pointer: u16) -> Option<At> {
-        step_at(self.start, &self.after, pointer)
-    }
-
-    fn with_script<S>(self, script: S) -> LocatedScript<S> {
-        LocatedScript {
+impl ListLocations {
+    fn with_script<S>(self, script: S) -> ListPlaces<S> {
+        ListPlaces {
             script,
             start: self.start,
             after: self.after,
@@ -104,45 +98,49 @@ impl ListPlaces {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LocatedScript<S> {
-    pub script: S,
+pub struct ListPlaces<S> {
+    script: S,
     start: u16,
     after: Vec<AfterStep>,
 }
 
-impl<S> LocatedScript<S> {
+impl<S> ListPlaces<S> {
+    #[must_use]
+    pub const fn script(&self) -> S
+    where
+        S: Copy,
+    {
+        self.script
+    }
+
     #[must_use]
     pub fn step_at(&self, pointer: u16) -> Option<At> {
-        step_at(self.start, &self.after, pointer)
+        if pointer == self.start {
+            return Some(At::Before(StepIndex(0)));
+        }
+        self.after
+            .iter()
+            .find(|row| row.pointer == pointer)
+            .map(|row| At::On(row.step))
     }
-}
-
-fn step_at(start: u16, after: &[AfterStep], pointer: u16) -> Option<At> {
-    if pointer == start {
-        return Some(At::Before(StepIndex(0)));
-    }
-    after
-        .iter()
-        .find(|row| row.pointer == pointer)
-        .map(|row| At::On(row.step))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Places {
-    pub pages: [LocatedScript<PageScript>; 6],
-    pub eyes: [LocatedScript<EyesScript>; 2],
-    pub baby: ListPlaces,
-    pub delivery: ListPlaces,
-    pub caret: [LocatedScript<CaretScript>; 2],
+    pub pages: [ListPlaces<PageScript>; 6],
+    pub eyes: [ListPlaces<EyesScript>; 2],
+    pub baby: ListPlaces<BabyScript>,
+    pub delivery: ListPlaces<BabyScript>,
+    pub caret: [ListPlaces<CaretScript>; 2],
 }
 
 struct ImportedList {
     script: Script,
-    places: ListPlaces,
+    places: ListLocations,
 }
 
 impl ImportedList {
-    fn into_places(self) -> ListPlaces {
+    fn into_places(self) -> ListLocations {
         self.places
     }
 }
@@ -230,8 +228,8 @@ pub fn list_places(rom: Lorom<'_>) -> Result<Places, Refused> {
                 .with_script(EyesScript::Blinking),
             eyes_staring.into_places().with_script(EyesScript::Staring),
         ],
-        baby: baby.into_places(),
-        delivery: delivery.into_places(),
+        baby: baby.into_places().with_script(BabyScript::Examination),
+        delivery: delivery.into_places().with_script(BabyScript::Delivery),
         caret: [
             caret_steady.into_places().with_script(CaretScript::Steady),
             caret_blinking
@@ -273,8 +271,8 @@ pub(crate) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refu
             eyes_blinking.places.with_script(EyesScript::Blinking),
             eyes_staring.places.with_script(EyesScript::Staring),
         ],
-        baby: baby.places,
-        delivery: delivery.places,
+        baby: baby.places.with_script(BabyScript::Examination),
+        delivery: delivery.places.with_script(BabyScript::Delivery),
         caret: [
             caret_steady.places.with_script(CaretScript::Steady),
             caret_blinking.places.with_script(CaretScript::Blinking),
@@ -500,7 +498,7 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<ImportedList, Re
             steps.push(current);
         }
         if ends && control.count.is_none() {
-            let places = ListPlaces {
+            let places = ListLocations {
                 start: start.offset,
                 after,
             };
