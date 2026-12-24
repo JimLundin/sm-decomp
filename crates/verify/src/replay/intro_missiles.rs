@@ -120,16 +120,14 @@ fn seed(frame: &FrameRecord) -> Result<game::State, Outcome> {
         fraction.y = w1::PixelFraction(w(0x0ba0)?);
     }
     let selection = match (word(frame, 0x09d2)?, word(frame, 0x0a04)?) {
-        (0, 0) => Selection::None,
-        (1, 0) => Selection::Item(ITEM),
-        (1, _) => Selection::OneShot(ITEM),
-        _ => {
-            return Err(data_failure(
-                Some(frame.index),
-                "cinematic missile selection",
-            ));
-        }
-    };
+        (0, 0) => Ok(Selection::None),
+        (1, 0) => Ok(Selection::Item(ITEM)),
+        (1, _) => Ok(Selection::OneShot(ITEM)),
+        _ => Err(data_failure(
+            Some(frame.index),
+            "cinematic missile selection",
+        )),
+    }?;
     Ok(game::State {
         projectiles: Some(Box::new(w1::State::reset(fractions))),
         mode: Some(game::ModeState::Intro(game::IntroState::Missiles(
