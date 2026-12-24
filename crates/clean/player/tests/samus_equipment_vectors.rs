@@ -40,7 +40,7 @@ fn every_equipment_vector_passes() -> Result<(), String> {
     assert!(!vectors.vector.is_empty());
     for vector in vectors.vector {
         let items: Set<Item> = vector.inputs.items_switched_on.into_iter().collect();
-        let (id, source) = (vector.id, vector.source);
+        let Vector { id, source, .. } = vector;
         let equipment = Equipment::from(items);
         assert_eq!(equipment.suit(), vector.expected.suit, "{id} ({source})");
         assert_eq!(equipment.spin(), vector.expected.spin, "{id} ({source})");
