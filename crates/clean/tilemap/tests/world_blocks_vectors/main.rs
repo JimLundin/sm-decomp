@@ -682,16 +682,33 @@ fn script(name: &str) -> Script {
 }
 
 fn reacting_kind(name: &str) -> Option<ReactingKind> {
-    let (reacts_to, body) = match name {
-        "BombAir" => (ReactsTo::Bombs, ReactingBody::Air),
-        "BombBlock" => (ReactsTo::Bombs, ReactingBody::Block),
-        "ShotAir" => (ReactsTo::Shots, ReactingBody::Air),
-        "ShotBlock" => (ReactsTo::Shots, ReactingBody::Block),
-        "TouchAir" => (ReactsTo::Touches, ReactingBody::Air),
-        "TouchBlock" => (ReactsTo::Touches, ReactingBody::Block),
-        _ => return None,
-    };
-    Some(ReactingKind { reacts_to, body })
+    match name {
+        "BombAir" => Some(ReactingKind {
+            reacts_to: ReactsTo::Bombs,
+            body: ReactingBody::Air,
+        }),
+        "BombBlock" => Some(ReactingKind {
+            reacts_to: ReactsTo::Bombs,
+            body: ReactingBody::Block,
+        }),
+        "ShotAir" => Some(ReactingKind {
+            reacts_to: ReactsTo::Shots,
+            body: ReactingBody::Air,
+        }),
+        "ShotBlock" => Some(ReactingKind {
+            reacts_to: ReactsTo::Shots,
+            body: ReactingBody::Block,
+        }),
+        "TouchAir" => Some(ReactingKind {
+            reacts_to: ReactsTo::Touches,
+            body: ReactingBody::Air,
+        }),
+        "TouchBlock" => Some(ReactingKind {
+            reacts_to: ReactsTo::Touches,
+            body: ReactingBody::Block,
+        }),
+        _ => None,
+    }
 }
 
 fn kind(name: &str) -> CellKind {
@@ -1203,8 +1220,9 @@ fn running(reactions: &Reactions, row: &RunningRow) -> Place {
     );
     let steps = &reactions[&name].scripts[script];
     let cursor = cursor(steps, row.next, frames(row.wait));
+    let CursorReading { next, wait } = next_and_wait(cursor);
     assert_eq!(
-        next_and_wait(cursor),
+        (next, wait),
         (row.next, row.wait),
         "place {}: the cursor reads back as its next and wait",
         row.place
@@ -1235,12 +1253,20 @@ fn cursor(steps: &Program<Blocks>, next: usize, wait: Frames) -> Cursor {
     }
 }
 
-fn next_and_wait(cursor: Cursor) -> (usize, u16) {
+struct CursorReading {
+    next: usize,
+    wait: u16,
+}
+
+fn next_and_wait(cursor: Cursor) -> CursorReading {
     let next = match cursor.at {
         At::On(StepIndex(on)) => on.checked_add(1).expect("a step's number"),
         At::Before(StepIndex(before)) => before,
     };
-    (next, cursor.hold.get())
+    CursorReading {
+        next,
+        wait: cursor.hold.get(),
+    }
 }
 
 fn scroll(row: &ScrollRow) -> Place {
