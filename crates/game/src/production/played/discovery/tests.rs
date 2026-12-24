@@ -111,8 +111,13 @@ fn discovery_admits_only_usable_referenced_art() {
         .push(SpritemapEntry::default());
     assert_eq!(Discovery::new(art), Err("discovery picture"));
 
-    let mut bad_palette = scene();
-    bad_palette.scene.shell.closed.palette = PaletteRef(8);
+    let bad_palette = scene_with_shell(ShellPictures {
+        closed: SpriteRef {
+            drawing: SPRITE.drawing,
+            palette: PaletteRef(8),
+        },
+        ..shell()
+    });
     assert_eq!(Discovery::new(bad_palette), Err("discovery picture"));
 }
 
