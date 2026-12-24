@@ -97,32 +97,37 @@ pub(crate) fn station_places(
 }
 
 fn places_of(wram: &[u8], definitions: &[EffectDefinition]) -> Result<ColourEffectsState, Outcome> {
-    let mut places = Vec::new();
-    for index in (0..PLACES).rev() {
-        let slot = usize::from(index).saturating_mul(2);
-        let id = word(wram, IDS.saturating_add(slot))?;
-        if id == 0 {
-            places.push(Place::Free);
-            continue;
+    let places: Result<Vec<Place>, Outcome> = (0..PLACES)
+        .rev()
+        .map(|index| read_place(wram, definitions, index))
+        .collect();
+    Ok(ColourEffectsState { places: places? })
+}
+
+fn read_place(wram: &[u8], definitions: &[EffectDefinition], index: u16) -> Result<Place, Outcome> {
+    let slot = usize::from(index).saturating_mul(2);
+    let id = word(wram, IDS.saturating_add(slot))?;
+    match id {
+        0 => Ok(Place::Free),
+        _ => {
+            let definition = definitions
+                .iter()
+                .find(|definition| definition.recording.id == id)
+                .ok_or_else(|| data_failure(None, "recorded colour effect definition"))?;
+            let pointer = word(wram, POINTERS.saturating_add(slot))?;
+            let hold = Frames::new(word(wram, TIMERS.saturating_add(slot))?)
+                .ok_or_else(|| data_failure(None, "recorded colour effect timer"))?;
+            let at = definition.recording.shown(pointer, hold)?;
+            Ok(Place::Running(RunningEffect {
+                effect: definition.played,
+                cursor: Cursor {
+                    at,
+                    hold,
+                    counter: None,
+                },
+            }))
         }
-        let definition = definitions
-            .iter()
-            .find(|definition| definition.recording.id == id)
-            .ok_or_else(|| data_failure(None, "recorded colour effect definition"))?;
-        let pointer = word(wram, POINTERS.saturating_add(slot))?;
-        let hold = Frames::new(word(wram, TIMERS.saturating_add(slot))?)
-            .ok_or_else(|| data_failure(None, "recorded colour effect timer"))?;
-        let at = definition.recording.shown(pointer, hold)?;
-        places.push(Place::Running(RunningEffect {
-            effect: definition.played,
-            cursor: Cursor {
-                at,
-                hold,
-                counter: None,
-            },
-        }));
     }
-    Ok(ColourEffectsState { places })
 }
 
 impl Definition {
