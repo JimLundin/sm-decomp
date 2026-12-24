@@ -15,7 +15,7 @@ use scenes::file_select::{
     self, FileSelectStage, FileSelectState, MenuPhase, MenuState, SaveMemory,
 };
 use scenes::flight::Completion;
-use scenes::intro::state::IntroStage;
+use scenes::intro::state::{IntroStage, IntroState};
 use scenes::intro::{
     self, AdvancePress, CutPermissions, DissolveSets, Installation, IntroContent, IntroCut,
     IntroCutEvent, IntroInstallation, IntroRoomContext, IntroRoomPlay, IntroRoomTurn,
@@ -311,31 +311,36 @@ fn options_fade_and_dispatch_are_distinct_producer_opportunities() {
     assert_eq!(state.pass(), OpeningMusicPass::AwaitingPass);
 }
 
+struct DispatchCase {
+    way_out: WayOut,
+    recipient: OpeningRecipient,
+}
+
 #[test]
 fn options_dispatches_every_file_start_once() {
-    for (way_out, recipient) in [
-        (
-            WayOut::IntroBegins,
-            OpeningRecipient::Intro(Publication::None),
-        ),
-        (
-            WayOut::EscapeBegins,
-            OpeningRecipient::Outside(Mode::Station),
-        ),
-        (
-            WayOut::CeresBegins,
-            OpeningRecipient::Outside(Mode::Arrival),
-        ),
-        (
-            WayOut::PlayContinues,
-            OpeningRecipient::Outside(Mode::Rooms),
-        ),
+    for case in [
+        DispatchCase {
+            way_out: WayOut::IntroBegins,
+            recipient: OpeningRecipient::Intro(Publication::None),
+        },
+        DispatchCase {
+            way_out: WayOut::EscapeBegins,
+            recipient: OpeningRecipient::Outside(Mode::Station),
+        },
+        DispatchCase {
+            way_out: WayOut::CeresBegins,
+            recipient: OpeningRecipient::Outside(Mode::Arrival),
+        },
+        DispatchCase {
+            way_out: WayOut::PlayContinues,
+            recipient: OpeningRecipient::Outside(Mode::Rooms),
+        },
     ] {
-        assert_dispatch(way_out, recipient);
+        assert_dispatch(case);
     }
 }
 
-fn assert_dispatch(way_out: WayOut, recipient: OpeningRecipient) {
+fn assert_dispatch(DispatchCase { way_out, recipient }: DispatchCase) {
     let mut state = OpeningMusicState::POWER_ON;
     let mut options = OptionsState {
         stage: OptionsStage::HandedOn(way_out),
@@ -785,12 +790,13 @@ fn play_intro(
     intro: &mut IntroTiming<()>,
     cut: OpeningCut<'_>,
 ) -> Result<IntroReport, OpeningCutFailure<Infallible>> {
-    let mut staged = intro.clone();
-    let mut events = Vec::new();
-    let completed_cut = play(state, cut, |request| {
-        Ok(play_intro_scene(&mut staged, &mut events, request))
-    })?;
-    *intro = staged;
+    let mut staged = StagedIntro {
+        timing: intro.clone(),
+        events: Vec::new(),
+    };
+    let completed_cut = play(state, cut, |request| Ok(staged.work(request)))?;
+    let StagedIntro { timing, events } = staged;
+    *intro = timing;
     let completed = events
         .iter()
         .filter(|event| matches!(event, IntroCutEvent::WorkCompleted))
@@ -806,34 +812,46 @@ fn play_intro(
     })
 }
 
-fn play_intro_scene(
-    scene: &mut IntroTiming<()>,
-    events: &mut Vec<IntroCutEvent<()>>,
-    request: &OpeningSceneWork,
-) -> OpeningWorkReport {
-    let OpeningSceneWork::Intro { permissions, music } = request else {
-        panic!("expected Intro work");
-    };
-    let input = IntroCut {
-        permissions: *permissions,
-        pressed: AdvancePress::None,
-        music: music.clone(),
-        frame_count: Parity::Even,
-    };
-    let content = content();
-    let script = ScriptContext {
-        content: &content,
-        rules: intro::Rules::REFERENCE,
-    };
-    *events = intro::take_cut(scene, &input, script, &mut NoRoom);
-    OpeningWorkReport::Intro(IntroOpeningReport::from_events(events, scene.publication()))
+struct StagedIntro {
+    events: Vec<IntroCutEvent<()>>,
+    timing: IntroTiming<()>,
+}
+
+impl StagedIntro {
+    fn work(&mut self, request: &OpeningSceneWork) -> OpeningWorkReport {
+        let OpeningSceneWork::Intro { permissions, music } = request else {
+            panic!("expected Intro work");
+        };
+        let input = IntroCut {
+            permissions: *permissions,
+            pressed: AdvancePress::None,
+            music: music.clone(),
+            frame_count: Parity::Even,
+        };
+        let content = content();
+        let script = ScriptContext {
+            content: &content,
+            rules: intro::Rules::REFERENCE,
+        };
+        self.events = intro::take_cut(&mut self.timing, &input, script, &mut NoRoom);
+        OpeningWorkReport::Intro(IntroOpeningReport::from_events(
+            &self.events,
+            self.timing.publication(),
+        ))
+    }
 }
 
 fn intro_fading() -> IntroTiming<()> {
-    let mut intro = IntroTiming::waiting();
-    intro.scene.stage = IntroStage::FadingOut;
-    intro.scene.brightness = ScreenLight::Lit(Level::new(1).unwrap());
-    intro
+    let IntroTiming { scene, room, work } = IntroTiming::waiting();
+    IntroTiming {
+        scene: IntroState {
+            stage: IntroStage::FadingOut,
+            brightness: ScreenLight::Lit(Level::new(1).unwrap()),
+            ..scene
+        },
+        room,
+        work,
+    }
 }
 
 fn content() -> IntroContent {
