@@ -825,11 +825,11 @@ mod convert {
             let expected = expected_state(&self.after, &before)?;
             let mut problems = differences(&expected, &after, &self.after.events, &events);
             let expected_controls = match (selection_after_controls, self.after.controls) {
-                (None, Some(_)) => return Err("only a Frame step has controls".to_owned()),
-                (None, None) => None,
-                (Some(_), None) => Some(expected.selection),
-                (Some(_), Some(given)) => Some(given),
-            };
+                (None, Some(_)) => Err("only a Frame step has controls".to_owned()),
+                (None, None) => Ok(None),
+                (Some(_), None) => Ok(Some(expected.selection)),
+                (Some(_), Some(given)) => Ok(Some(given)),
+            }?;
             match selection_after_controls {
                 same if same == expected_controls => (),
                 different => problems.push(format!(
@@ -1598,7 +1598,7 @@ mod convert {
             return Err(refused());
         };
         let mini_map_turned_on = match mini_map {
-            None => MiniMapWake::Unchanged,
+            None => Ok(MiniMapWake::Unchanged),
             Some(MiniMapIn {
                 runs: None,
                 turned_on,
@@ -1607,14 +1607,14 @@ mod convert {
                 room: None,
                 map: None,
                 boss: None,
-            }) => turned_on.unwrap_or(MiniMapWake::Unchanged),
-            Some(_) => return Err(refused()),
-        };
+            }) => Ok(turned_on.unwrap_or(MiniMapWake::Unchanged)),
+            Some(_) => Err(refused()),
+        }?;
         let dropped_state = match dropped {
-            None => Dropped::Nothing,
-            Some(DroppedIn { what, when: None }) => drop_of(*what),
-            Some(DroppedIn { when: Some(_), .. }) => return Err(refused()),
-        };
+            None => Ok(Dropped::Nothing),
+            Some(DroppedIn { what, when: None }) => Ok(drop_of(*what)),
+            Some(DroppedIn { when: Some(_), .. }) => Err(refused()),
+        }?;
         Ok(OutOfPlayInputs {
             mini_map_turned_on,
             new_area: new_area_of(new_area),
