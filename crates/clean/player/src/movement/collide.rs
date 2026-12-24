@@ -121,16 +121,29 @@ fn edge(p: Px, r: Px, h: Heading) -> Px {
     if is_positive_heading(h) { last } else { first }
 }
 
-fn past(s: Slope, h: Heading, at: Pair<Px>) -> Option<Px> {
-    let floor = s.faces == SlopeFaces::Floor;
-    let row = (if floor { at.y } else { !at.y }) & IN_CELL;
+enum SlopeContact {
+    Floor { past: Px },
+    Ceiling { past: Px },
+}
+
+fn slope_contact(s: Slope, h: Heading, at: Pair<Px>) -> Option<SlopeContact> {
+    let row = match s.faces {
+        SlopeFaces::Floor => at.y,
+        SlopeFaces::Ceiling => !at.y,
+    } & IN_CELL;
     let Wrapping(column) = at.x & IN_CELL;
     let depth = s.depth.get(usize::from(column));
     let past = row + ONE - depth.copied().unwrap_or(FAR_PAST);
-    if !is_negative_pixel(past) && floor == (h == Heading::Down) {
-        Some(past)
-    } else {
-        None
+    if is_negative_pixel(past) {
+        return None;
+    }
+    match (s.faces, h) {
+        (SlopeFaces::Floor, Heading::Down) => Some(SlopeContact::Floor { past }),
+        (SlopeFaces::Ceiling, Heading::Left | Heading::Right | Heading::Up) => {
+            Some(SlopeContact::Ceiling { past })
+        }
+        (SlopeFaces::Floor, Heading::Left | Heading::Right | Heading::Up)
+        | (SlopeFaces::Ceiling, Heading::Down) => None,
     }
 }
 
@@ -333,13 +346,11 @@ impl Axis {
             x: self.across.pixel(),
             y: self.lead(),
         };
-        let past = past(s, self.heading, at)
-            .filter(|_| s.faces == SlopeFaces::Floor || self.way != Way::Look)?;
-        let by = if s.faces == SlopeFaces::Floor {
-            self.dist.pixel() - past
-        } else {
-            NONE
-        };
+        let by = match (slope_contact(s, self.heading, at)?, self.way) {
+            (SlopeContact::Floor { past }, _) => Some(self.dist.pixel() - past),
+            (SlopeContact::Ceiling { .. }, Way::Move(_)) => Some(NONE),
+            (SlopeContact::Ceiling { .. }, Way::Look) => None,
+        }?;
         Some(self.put(by, self.from.sub(), Some(Stop::Flat)))
     }
 }
@@ -423,7 +434,7 @@ impl<W: World> MovementTurn<'_, W> {
         }
     }
 
-    fn sloped(&self, b: Bounds, h: Heading) -> Asked<Option<Px>, W> {
+    fn sloped(&self, b: Bounds, h: Heading) -> Asked<Option<SlopeContact>, W> {
         let at = Pair {
             x: b.at.x.pixel(),
             y: edge(b.at.y.pixel(), b.r.y, h),
@@ -433,7 +444,7 @@ impl<W: World> MovementTurn<'_, W> {
         let Block::Slope(surface) = answer.block else {
             return Ok(None);
         };
-        Ok(past(surface, h, at))
+        Ok(slope_contact(surface, h, at))
     }
 
     pub fn inside(&self, b: Bounds) -> Asked<Vec<InsideTouch>, W> {
@@ -589,13 +600,10 @@ impl<W: World> MovementTurn<'_, W> {
     }
 
     pub(crate) fn slope_check(&self, b: Bounds, h: Heading) -> Asked<Option<Px>, W> {
-        let past = self.sloped(b, h)?;
-        if h == Heading::Down {
-            Ok(past
-                .filter(|distance| *distance != NONE)
-                .map(|offset| offset * -ONE))
-        } else {
-            Ok(past)
-        }
+        Ok(match self.sloped(b, h)? {
+            Some(SlopeContact::Floor { past: NONE }) | None => None,
+            Some(SlopeContact::Floor { past }) => Some(past * -ONE),
+            Some(SlopeContact::Ceiling { past }) => Some(past),
+        })
     }
 }
