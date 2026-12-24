@@ -95,12 +95,13 @@ const BINDINGS: [PadBinding; 4] = [
 fn sample(held: u16, pressed: u16) -> Option<PadSample> {
     let supported = BINDINGS.iter().fold(0, |mask, binding| mask | binding.bit);
     if (held & !supported) != 0 || (pressed & !held) != 0 {
-        return None;
+        None
+    } else {
+        Some(PadSample {
+            held: actions(held),
+            pressed: actions(pressed),
+        })
     }
-    Some(PadSample {
-        held: actions(held),
-        pressed: actions(pressed),
-    })
 }
 
 fn actions(bits: u16) -> types::Set<PadAction> {
