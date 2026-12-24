@@ -799,8 +799,16 @@ case = "any-power-on/0-567"
 name = "played-file-select-choice-sound-2b"
 responsibility = "played"
 file = "crates/verify/src/replay/played/screens.rs"
-before = "let (group, number, _) = crate::replay::sender_offer::opening(effects, *offer)?;"
-after = '''let (group, number, _) = crate::replay::sender_offer::opening(effects, *offer)?;
+before = '''let crate::replay::sender_offer::OpeningCue {
+                group,
+                byte: number,
+                ..
+            } = crate::replay::sender_offer::opening(effects, *offer)?;'''
+after = '''let crate::replay::sender_offer::OpeningCue {
+                group,
+                byte: number,
+                ..
+            } = crate::replay::sender_offer::opening(effects, *offer)?;
             let number = if offer.cue == sound::CueId::FileChosen { 0x2B } else { number };'''
 case = "any-power-on/0-567"
 

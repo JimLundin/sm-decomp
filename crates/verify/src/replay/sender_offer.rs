@@ -687,16 +687,24 @@ const fn opening_number(cue: CueId) -> Option<u8> {
     }
 }
 
-pub(crate) fn opening(
-    bank: &EffectBank,
-    offer: EffectOffer,
-) -> Result<(SoundGroup, u8, sound::CueAllowance), Outcome> {
+#[derive(Serialize)]
+pub(super) struct OpeningCue {
+    pub(super) group: SoundGroup,
+    pub(super) byte: u8,
+    pub(super) allowance: CueAllowance,
+}
+
+pub(crate) fn opening(bank: &EffectBank, offer: EffectOffer) -> Result<OpeningCue, Outcome> {
     let (group, allowance) = bank
         .resolve(offer)
         .map_err(|_| data_failure(None, "opening effect bank"))?;
     let byte =
         opening_number(offer.cue).ok_or_else(|| data_failure(None, "unobserved opening cue"))?;
-    Ok((group, byte, allowance))
+    Ok(OpeningCue {
+        group,
+        byte,
+        allowance,
+    })
 }
 
 #[test]

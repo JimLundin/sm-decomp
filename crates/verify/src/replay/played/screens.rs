@@ -200,7 +200,11 @@ pub(super) fn opening_sounds(
 ) -> Result<(), Outcome> {
     for request in report {
         if let Sound::Effect(offer) = request {
-            let (group, number, _) = crate::replay::sender_offer::opening(effects, *offer)?;
+            let crate::replay::sender_offer::OpeningCue {
+                group,
+                byte: number,
+                ..
+            } = crate::replay::sender_offer::opening(effects, *offer)?;
             sounds.push(QueuedSound { group, number });
         }
     }

@@ -3,6 +3,7 @@ use super::{
     Observation, Pair, word,
 };
 use crate::replay::result::Outcome;
+use crate::replay::sender_offer::OpeningCue;
 use actors::clock::Participation;
 use game::state::video::NmiBatch;
 use render::budget::Placing;
@@ -90,10 +91,10 @@ impl Native {
         )
     }
 
-    fn semantic(&mut self, r: &FrameRecord, offers: &[Sound]) -> Option<Snapshot> {
+    fn semantic(&mut self, r: &FrameRecord, offers: &[OpeningCue]) -> Option<Snapshot> {
         if offers
             .iter()
-            .any(|&(group, id, _)| group == sound::SoundGroup::Contact && id == 35)
+            .any(|cue| cue.group == sound::SoundGroup::Contact && cue.byte == 35)
         {
             self.slime = Slime::Shed;
         }
@@ -253,9 +254,7 @@ struct Queue {
     code: u8,
 }
 
-type Sound = (sound::SoundGroup, u8, sound::CueAllowance);
-
-fn sounds(prev: &FrameRecord, r: &FrameRecord) -> Option<Vec<Sound>> {
+fn sounds(prev: &FrameRecord, r: &FrameRecord) -> Option<Vec<OpeningCue>> {
     let mut events = Vec::new();
     for queue in [
         Queue {
@@ -280,7 +279,7 @@ fn collect_queue_sounds(
     previous: &FrameRecord,
     current: &FrameRecord,
     queue: Queue,
-    events: &mut Vec<Sound>,
+    events: &mut Vec<OpeningCue>,
 ) -> Option<()> {
     let head = previous.wram.get(queue.end).copied()?;
     let stop = current.wram.get(queue.end).copied()?;
@@ -296,7 +295,11 @@ fn collect_queue_sounds(
             .copied()?
             == queue.code
         {
-            events.push((queue.library, queue.code, sound::CueAllowance::Six));
+            events.push(OpeningCue {
+                group: queue.library,
+                byte: queue.code,
+                allowance: sound::CueAllowance::Six,
+            });
         }
     }
     Some(())
@@ -411,7 +414,7 @@ pub(super) fn page_three(reply: DiscoveryReply) -> Result<Observation, Outcome> 
 }
 
 pub(crate) fn effects(
-    sounds: impl Iterator<Item = Sound>,
+    sounds: impl Iterator<Item = OpeningCue>,
     reply: DiscoveryReply,
     room: Participation,
 ) -> Result<[Observation; 3], Outcome> {
