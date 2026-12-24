@@ -304,20 +304,30 @@ fn point([x, y]: [u16; 2]) -> Pair<Px> {
     }
 }
 
-fn figure_names() -> Vec<(String, PictureFigure)> {
+struct NamedFigure {
+    name: String,
+    figure: PictureFigure,
+}
+
+impl NamedFigure {
+    const fn new(name: String, figure: PictureFigure) -> Self {
+        Self { name, figure }
+    }
+}
+
+fn figure_names() -> Vec<NamedFigure> {
     let tips = (0..TIP_LOOKS).map(|look| {
         let wing_beat = u8::try_from(look).unwrap();
-        (
+        NamedFigure::new(
             format!("Tip{wing_beat}"),
             PictureFigure::Tip(TailTipLook::new(wing_beat).unwrap()),
         )
     });
     let links = [
-        ("Outer", LinkFigure::Outer),
-        ("Middle", LinkFigure::Middle),
-        ("Base", LinkFigure::Base),
-    ]
-    .map(|(name, link)| (name.to_owned(), PictureFigure::Link(link)));
+        NamedFigure::new("Outer".to_owned(), PictureFigure::Link(LinkFigure::Outer)),
+        NamedFigure::new("Middle".to_owned(), PictureFigure::Link(LinkFigure::Middle)),
+        NamedFigure::new("Base".to_owned(), PictureFigure::Link(LinkFigure::Base)),
+    ];
     let wings = [Side::Left, Side::Right].into_iter().flat_map(|facing| {
         (0..WING_BEATS).map(move |beat| {
             let first_beat = WingBeat::new(u8::try_from(beat).unwrap()).unwrap();
@@ -325,11 +335,11 @@ fn figure_names() -> Vec<(String, PictureFigure)> {
                 facing,
                 beat: first_beat,
             };
-            (figure_name(figure), figure)
+            NamedFigure::new(figure_name(figure), figure)
         })
     });
     let babies = [BabyLook::First, BabyLook::Second, BabyLook::Third].map(|look| {
-        (
+        NamedFigure::new(
             figure_name(PictureFigure::Baby(look)),
             PictureFigure::Baby(look),
         )
@@ -337,7 +347,7 @@ fn figure_names() -> Vec<(String, PictureFigure)> {
     tips.chain(links)
         .chain(wings)
         .chain(babies)
-        .chain([("Door".to_owned(), PictureFigure::Door)])
+        .chain([NamedFigure::new("Door".to_owned(), PictureFigure::Door)])
         .collect()
 }
 
@@ -377,10 +387,10 @@ fn drawn_rows(
         .map(|(index, request)| {
             let figure = figures
                 .iter()
-                .find(|(_, figure)| core::ptr::eq(art.figure(*figure), request.figure))
+                .find(|entry| core::ptr::eq(art.figure(entry.figure), request.figure))
                 .unwrap();
             DrawRow {
-                figure: figure.0.clone(),
+                figure: figure.name.clone(),
                 placing: request.placing,
                 pieces: writes
                     .iter()
@@ -524,7 +534,7 @@ impl PictureVector {
         let figures = figure_names();
         for name in self.figures.keys() {
             assert!(
-                figures.iter().any(|(known, _)| known == name),
+                figures.iter().any(|known| &known.name == name),
                 "{}: no figure {name}",
                 self.id
             );
