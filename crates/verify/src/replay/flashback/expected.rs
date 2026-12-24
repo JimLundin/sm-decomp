@@ -76,6 +76,11 @@ pub(super) struct CutReading {
     pub reached: Option<Reached>,
 }
 
+struct PublishedPicture {
+    drawing: Vec<u8>,
+    background_y: i16,
+}
+
 #[derive(Clone)]
 pub(crate) struct Expectations {
     encounter_tiles: BTreeSet<u16>,
@@ -128,16 +133,18 @@ impl Expectations {
         } else {
             None
         };
-        let (drawing, y) = if finished {
-            (
-                Some(self.oam(&current.oam).ok_or_else(bad)?),
-                Some(word(current, 0x00b3).cast_signed()),
-            )
+        let picture = if finished {
+            Some(PublishedPicture {
+                drawing: self.oam(&current.oam).ok_or_else(bad)?,
+                background_y: word(current, 0x00b3).cast_signed(),
+            })
         } else {
-            (None, None)
+            None
         };
-        fields.push(oam(drawing.as_deref())?);
-        fields.push(background(y)?);
+        fields.push(oam(picture.as_ref().map(|image| image.drawing.as_slice()))?);
+        fields.push(background(
+            picture.as_ref().map(|image| image.background_y),
+        )?);
         Ok(CutReading {
             observations: ExpectedCut {
                 semantic_count: semantics.len(),
