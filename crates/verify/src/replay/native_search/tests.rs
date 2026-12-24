@@ -6,11 +6,16 @@ use crate::replay::{
     touched_cells,
 };
 
-fn source() -> (PathBuf, PathBuf) {
-    (
-        PathBuf::from(std::env::var("SM_SEARCH_PACKET").unwrap()),
-        PathBuf::from(std::env::var("SM_ROM").unwrap()),
-    )
+struct NativePaths {
+    packet: PathBuf,
+    rom: PathBuf,
+}
+
+fn source() -> NativePaths {
+    NativePaths {
+        packet: PathBuf::from(std::env::var("SM_SEARCH_PACKET").unwrap()),
+        rom: PathBuf::from(std::env::var("SM_ROM").unwrap()),
+    }
 }
 fn named_case(packet: &Path, id: &str) -> crate::replay::index::Case {
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
@@ -64,7 +69,7 @@ fn copy(packet: &Path, id: &str) -> PathBuf {
 #[test]
 #[ignore = "private independently pinned native search packet"]
 fn native_search_contract() {
-    let (packet, rom) = source();
+    let NativePaths { packet, rom } = source();
     let case = native_case(&packet);
     let result = crate::replay::run(
         &case,
@@ -152,7 +157,7 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
 #[test]
 #[ignore = "private independently pinned native search packet"]
 fn native_search_expected_failure_preserves_complete_executed_state_and_output() {
-    let (packet, rom) = source();
+    let NativePaths { packet, rom } = source();
     expected_failure(
         &packet,
         rom,
@@ -175,7 +180,7 @@ fn native_touch_expected_failure_preserves_complete_executed_state_and_output() 
 #[test]
 #[ignore = "private independently pinned native search packet"]
 fn native_search_corrupt_inputs_refuse_before_execution() {
-    let (packet, rom) = source();
+    let NativePaths { packet, rom } = source();
     for id in ["missing-input", "corrupt-input", "incompatible-admission"] {
         let root = copy(&packet, id);
         if id == "missing-input" {
@@ -204,7 +209,7 @@ fn native_search_corrupt_inputs_refuse_before_execution() {
 #[test]
 #[ignore = "private independently pinned native search packet"]
 fn native_search_actual_query_refusal_retains_complete_state_and_output() {
-    let (packet, rom) = source();
+    let NativePaths { packet, rom } = source();
     let case = native_case(&packet);
     let Admission {
         input: mut inputs, ..
@@ -254,7 +259,7 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
 #[test]
 #[ignore = "private independently pinned native search packet"]
 fn native_search_null_and_one_cell_omission_are_distinct() {
-    let (packet, rom) = source();
+    let NativePaths { packet, rom } = source();
     let case = native_case(&packet);
     let mut admitted = admission::admit(
         &case,
@@ -288,7 +293,7 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
 #[test]
 #[ignore = "private independently pinned native search packet"]
 fn native_search_production_fault_receipt() {
-    let (packet, rom) = source();
+    let NativePaths { packet, rom } = source();
     let case = native_case(&packet);
     let result = crate::replay::run(
         &case,
