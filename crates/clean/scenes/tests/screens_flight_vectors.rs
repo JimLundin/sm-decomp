@@ -411,7 +411,7 @@ fn vortex_cursor(row: &StateRow) -> Option<Cursor> {
     }
 }
 
-fn vortex_show(look: VortexLook) -> StepIndex {
+const fn vortex_show(look: VortexLook) -> StepIndex {
     match look {
         VortexLook::First => StepIndex(0),
         VortexLook::Second => StepIndex(1),
@@ -560,9 +560,19 @@ fn label_step(row: &StepRow) -> Step<Clip<Keystroke>> {
     }
 }
 
+struct VortexHolds {
+    first: Frames,
+    second: Frames,
+}
+
+const VORTEX_DEFAULT_HOLDS: VortexHolds = VortexHolds {
+    first: Frames::ONE,
+    second: Frames::ONE,
+};
+
 fn vortex_program(rows: Option<&[VortexRow; 3]>) -> VortexProgram {
-    let [first, second] = match rows {
-        None => [Frames::ONE; 2],
+    let holds = match rows {
+        None => VORTEX_DEFAULT_HOLDS,
         Some(
             [
                 VortexRow::Show {
@@ -575,17 +585,20 @@ fn vortex_program(rows: Option<&[VortexRow; 3]>) -> VortexProgram {
                 },
                 VortexRow::Jump { goto: StepIndex(0) },
             ],
-        ) => [*first, *second],
+        ) => VortexHolds {
+            first: *first,
+            second: *second,
+        },
         Some(_) => panic!("a vortex shows First, then Second, then jumps to First"),
     };
     Program(Vec::from([
         Step::Show {
             shows: VortexLook::First,
-            hold: first,
+            hold: holds.first,
         },
         Step::Show {
             shows: VortexLook::Second,
-            hold: second,
+            hold: holds.second,
         },
         Step::Goto(vortex_show(VortexLook::First)),
     ]))
@@ -1068,11 +1081,32 @@ const VORTEX_OUTSIDE_VIEW: [VortexRow; 3] = [
     VortexRow::Jump { goto: StepIndex(0) },
 ];
 
+struct VortexCut {
+    show: StepIndex,
+    remaining: Frames,
+    x: i16,
+}
+
+const VORTEX_HIDDEN_CUTS: [VortexCut; 3] = [
+    VortexCut {
+        show: vortex_show(VortexLook::First),
+        remaining: Frames::of::<2>(),
+        x: 11,
+    },
+    VortexCut {
+        show: vortex_show(VortexLook::First),
+        remaining: Frames::ONE,
+        x: 12,
+    },
+    VortexCut {
+        show: vortex_show(VortexLook::Second),
+        remaining: Frames::ONE,
+        x: 13,
+    },
+];
+
 #[test]
 fn vortex_spends_its_hold_outside_the_view() {
-    let first = vortex_show(VortexLook::First);
-    let second = vortex_show(VortexLook::Second);
-    let hold = Frames::new(2).unwrap();
     let defaults = scene(Some(&SceneRow {
         vortex: Some(VORTEX_OUTSIDE_VIEW),
         ..SceneRow::default()
@@ -1090,11 +1124,7 @@ fn vortex_spends_its_hold_outside_the_view() {
     };
     let reference = reference_flight(scene);
 
-    for (show, remaining, x) in [
-        (first, hold, 11),
-        (first, Frames::ONE, 12),
-        (second, Frames::ONE, 13),
-    ] {
+    for VortexCut { show, remaining, x } in VORTEX_HIDDEN_CUTS {
         let picture = reference.step(&mut state, &queue_status(MusicWaiting::Ready));
         let vortex = state.sprites.vortex.unwrap();
         assert_eq!(vortex.cursor, Some(on_show(show, remaining)));
