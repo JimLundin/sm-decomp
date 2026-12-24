@@ -1,10 +1,10 @@
-use crate::modes::departure::cut::{
-    SceneObservation, StationObservation, StationStage, is_flight_goal,
-};
+use crate::modes::departure::cut::{SceneObservation, StationObservation, StationStage};
 use crate::modes::departure::display::StationDisplay;
 use crate::modes::departure::state::{DepartureScene, DepartureState, StationCuts};
 use scenes::zebes::HandOn;
 use types::NamedStart;
+
+const CARRIED_DESTINATION: NamedStart = NamedStart::LandingSite;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CutOwner {
@@ -79,9 +79,12 @@ fn station_observed<Health, Sprites>(
 ) -> Taker<Health, Sprites> {
     match station {
         StationObservation::Stage(stage) => Taker::Station { cuts, stage },
-        StationObservation::HandOnPending(hands_on) if is_flight_goal(hands_on.destination) => {
-            Taker::FlightStarts(hands_on)
-        }
+        StationObservation::HandOnPending(
+            hands_on @ HandOn {
+                destination: CARRIED_DESTINATION,
+                ..
+            },
+        ) => Taker::FlightStarts(hands_on),
         StationObservation::HandOnPending(_) => Taker::Refused,
     }
 }

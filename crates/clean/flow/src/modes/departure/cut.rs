@@ -1,8 +1,5 @@
 use scenes::cut::CutEnd;
 pub use scenes::explosion::{StationObservation, StationStage};
-use types::NamedStart;
-
-const CARRIED_DESTINATION: NamedStart = NamedStart::LandingSite;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SceneObservation<Health, Sprites> {
@@ -52,8 +49,4 @@ impl WorkDone {
 pub enum LoaderWork {
     Open,
     Continue,
-}
-
-pub(crate) fn is_flight_goal(destination: NamedStart) -> bool {
-    destination == CARRIED_DESTINATION
 }
