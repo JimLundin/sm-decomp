@@ -80,7 +80,7 @@ impl LiveRoom {
             AdmissionFault::Light => Fault::Picture,
             AdmissionFault::Hold => Fault::State,
         })?;
-        publish(&mut scene, (room_video, clock), (cut, display))?;
+        prepare_light(cut, &mut scene, room_video, clock)?.encode(room_video, display);
         Ok(Self {
             scene,
             standing: None,
@@ -132,7 +132,7 @@ impl LiveRoom {
             },
         };
         let _ = grant.complete(result);
-        publish(&mut scene, (room_video, clock), (cut, display))?;
+        prepare_light(cut, &mut scene, room_video, clock)?.encode(room_video, display);
         self.scene = scene;
         self.standing = Some(standing);
         if self.awaits_blank() {
@@ -197,11 +197,18 @@ fn sprites(entries: &[[u8; 5]]) -> Vec<TimerSprite> {
         .collect()
 }
 
-fn publish(
+struct RoomLight {
+    publication: Publication,
+    prepared: ScreenLight,
+    published: ScreenLight,
+}
+
+fn prepare_light(
+    cut: RoomCut,
     scene: &mut BlackoutState,
-    (room_video, clock): (&mut RoomVideo, played::frame::State),
-    (cut, display): (RoomCut, played::RoomDisplay),
-) -> Result<(), Fault> {
+    room_video: &RoomVideo,
+    clock: played::frame::State,
+) -> Result<RoomLight, Fault> {
     let mut counts = cut.counts();
     if cut.publication.publishes() {
         let _ = scenes::blackout::advance(scene, &mut counts, Part::Published);
@@ -214,20 +221,28 @@ fn publish(
     if counts != super::counts(clock) {
         return Err(Fault::State);
     }
-    let publication = cut.publication;
-    crate::exact::encode::light::carry_room_publication(
-        room_video,
-        scene.published.light,
-        publication,
-    );
-    display.stage(|| {
-        crate::exact::encode::light::encode_live_blackout(
-            &mut room_video.video,
-            scene.light,
-            (publication, scene.published.light),
+    Ok(RoomLight {
+        publication: cut.publication,
+        prepared: scene.light,
+        published: scene.published.light,
+    })
+}
+
+impl RoomLight {
+    fn encode(self, room_video: &mut RoomVideo, display: played::RoomDisplay) {
+        crate::exact::encode::light::carry_room_publication(
+            room_video,
+            self.published,
+            self.publication,
         );
-    });
-    Ok(())
+        display.stage(|| {
+            crate::exact::encode::light::encode_live_blackout(
+                &mut room_video.video,
+                self.prepared,
+                (self.publication, self.published),
+            );
+        });
+    }
 }
 
 impl played::State {
@@ -238,7 +253,8 @@ impl played::State {
     ) -> Result<(), Fault> {
         let mut live = self.blackout.take().ok_or(Fault::State)?;
         let mut scene = live.scene.clone();
-        let result = publish(&mut scene, (room_video, clock), (cut, display));
+        let result = prepare_light(cut, &mut scene, room_video, clock)
+            .map(|light| light.encode(room_video, display));
         if result.is_ok() {
             live.scene = scene;
         }
