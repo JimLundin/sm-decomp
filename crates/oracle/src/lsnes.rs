@@ -182,10 +182,10 @@ impl Trace {
             preceded("cut ", cut_number).map(|_| TraceLine::Cut),
             preceded("pc ", trace_hit).verify_map(|TraceHit { pc, beam, peek }| {
                 let captured = match peek {
-                    Some(value) => value.to_be_bytes(),
-                    None if matches!(detail, TraceDetail::Beam) || pc == rti => [0; 4],
-                    None => return None,
-                };
+                    Some(value) => Some(value.to_be_bytes()),
+                    None if matches!(detail, TraceDetail::Beam) || pc == rti => Some([0; 4]),
+                    None => None,
+                }?;
                 Some(TraceLine::Hit(Hit {
                     pc,
                     beam,
