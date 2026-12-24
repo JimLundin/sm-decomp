@@ -552,12 +552,29 @@ fn effects_row(
     }
 }
 
+struct SubtitleLine {
+    width: u16,
+    y: u16,
+}
+
+const SUBTITLE_LINES: [SubtitleLine; 4] = [
+    SubtitleLine { width: 12, y: 20 },
+    SubtitleLine { width: 12, y: 21 },
+    SubtitleLine { width: 11, y: 22 },
+    SubtitleLine { width: 11, y: 23 },
+];
+
+pub(crate) struct WarningTurnObservation {
+    pub state: WarningRow,
+    pub effects: WarningEffectsRow,
+}
+
 pub(crate) fn run(
     before: &WarningRow,
     inputs: WarningInputs,
     art: Option<&[Vec<Art>]>,
     text: &[EnglishCellRow],
-) -> (WarningRow, WarningEffectsRow) {
+) -> WarningTurnObservation {
     let fallback = [Vec::from([Art::SpriteA])];
     let pictures: Vec<_> = art
         .unwrap_or(&fallback)
@@ -570,9 +587,9 @@ pub(crate) fn run(
         cell: Pair { x: 11, y: 6 },
         glyph: look(0),
     }];
-    let subtitle: Vec<PositionedGlyph> = [(12, 20), (12, 21), (11, 22), (11, 23)]
+    let subtitle: Vec<PositionedGlyph> = SUBTITLE_LINES
         .into_iter()
-        .flat_map(|(width, y)| {
+        .flat_map(|SubtitleLine { width, y }| {
             (10..10u16.saturating_add(width)).map(move |x| PositionedGlyph {
                 cell: Pair { x, y },
                 glyph: look(1),
@@ -592,10 +609,10 @@ pub(crate) fn run(
     let mut restored = toml::from_str::<WarningState>(&saved).unwrap();
     assert_eq!(restored, state);
     let effects = actors::warning::step_warning(&mut restored, inputs, &content);
-    (
-        WarningRow::record(restored, &lettering),
-        effects_row(&effects, &content, &lettering.glyph_names, &subtitle),
-    )
+    WarningTurnObservation {
+        state: WarningRow::record(restored, &lettering),
+        effects: effects_row(&effects, &content, &lettering.glyph_names, &subtitle),
+    }
 }
 
 pub(crate) fn escape_activation_survives_restore() {

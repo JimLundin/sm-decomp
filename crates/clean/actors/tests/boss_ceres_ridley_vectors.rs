@@ -2381,7 +2381,10 @@ fn check_warning(
         language: vector.language.unwrap_or(WarningLanguage::English).into(),
         foreground: warning_vectors::foreground(),
     };
-    let (actual, effects) = warning_vectors::run(
+    let warning_vectors::WarningTurnObservation {
+        state: actual,
+        effects,
+    } = warning_vectors::run(
         vector.warning.as_ref().unwrap(),
         inputs,
         vector.art.as_deref(),
