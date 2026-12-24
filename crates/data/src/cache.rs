@@ -124,8 +124,11 @@ pub fn decode(bytes: &CheckpointBytes) -> Result<Content, Fault> {
     let envelope: Envelope = canonical::from_bytes(bytes).map_err(Fault::Decode)?;
     envelope.check_header()?;
     let fingerprint = envelope.check_payload();
-    let assets: Content = canonical::from_raw_bytes(&envelope.payload)
-        .map_err(|error| fingerprint.err().unwrap_or(Fault::Decode(error)))?;
+    let assets: Content =
+        canonical::from_raw_bytes(&envelope.payload).map_err(|error| match fingerprint {
+            Ok(()) => Fault::Decode(error),
+            Err(fault) => fault,
+        })?;
     assets.validate().map_err(Fault::Content)?;
     fingerprint?;
     Ok(assets)
