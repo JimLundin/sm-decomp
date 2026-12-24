@@ -117,6 +117,14 @@ struct ViewRecord {
     hold: u16,
 }
 
+#[derive(Debug, PartialEq)]
+struct CarriedView {
+    hud_mode: ScreenMode,
+    outside: Option<String>,
+    mirrors: Option<Flip>,
+    scroll: Option<[u16; 2]>,
+}
+
 impl ViewRecord {
     fn view(&self) -> RoomView {
         RoomView {
@@ -135,13 +143,13 @@ impl ViewRecord {
         }
     }
 
-    fn carried(&self) -> impl PartialEq + std::fmt::Debug {
-        (
-            self.hud_mode,
-            self.outside.clone(),
-            self.mirrors,
-            self.scroll,
-        )
+    fn carried(&self) -> CarriedView {
+        CarriedView {
+            hud_mode: self.hud_mode,
+            outside: self.outside.clone(),
+            mirrors: self.mirrors,
+            scroll: self.scroll,
+        }
     }
 }
 
