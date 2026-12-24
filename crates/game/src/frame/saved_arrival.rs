@@ -136,11 +136,13 @@ impl Bus {
         let Some(SceneOutputs::Played(room)) = self.scene.take() else {
             return Err(ProductionFault::WrongScope);
         };
-        self.scene = Some(SceneOutputs::SavedArrival(Box::new(Started {
-            station,
-            room,
-        })));
-        Ok(self)
+        Ok(Self {
+            scene: Some(SceneOutputs::SavedArrival(Box::new(Started {
+                station,
+                room,
+            }))),
+            ..self
+        })
     }
 }
 
