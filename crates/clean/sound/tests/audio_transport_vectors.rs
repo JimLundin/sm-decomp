@@ -146,20 +146,43 @@ fn play(state: &mut State, content: &Content, work: &[EffectWork], cadence: Fram
     );
     *state = live.into_state();
 }
+impl SenderRow {
+    fn start_sender(
+        &self,
+        selected: SoundGroup,
+        lane: SoundGroup,
+        saved: SenderState,
+    ) -> SenderState {
+        if lane == selected {
+            SenderState {
+                queue: self.queue.clone(),
+                progress: self.progress.clone(),
+            }
+        } else {
+            saved
+        }
+    }
+}
+
 fn sender_vector(row: &SenderRow) {
     let id = &row.id;
     let group = row.group.unwrap_or(SoundGroup::Action);
-    let mut before = SenderCheckpoint::new(OfferCurrent::ENABLED);
-    before.senders[group] = SenderState {
-        queue: row.queue.clone(),
-        progress: row.progress.clone(),
-    };
+    let baseline = SenderCheckpoint::new(OfferCurrent::ENABLED);
+    let senders = baseline
+        .senders
+        .map(|lane, saved| row.start_sender(group, lane, saved));
     let carried_line = Request::Cue(match group {
         SoundGroup::Action => CueId::SamusSilence,
         SoundGroup::Ambient => CueId::BackgroundSilence,
         SoundGroup::Contact => CueId::Footstep,
     });
-    before.request_lines[group] = carried_line;
+    let before = SenderCheckpoint {
+        senders,
+        request_lines: baseline
+            .request_lines
+            .map(|lane, line| if lane == group { carried_line } else { line }),
+        current: baseline.current,
+    };
     let restored = roundtrip(&before);
     assert_eq!(restored, before, "{id}");
     let bank = opening_bank();
@@ -178,6 +201,24 @@ fn sender_vector(row: &SenderRow) {
     let presented = row.present.unwrap_or(carried_line);
     assert_eq!(live.state().request_lines[group], presented, "{id}");
 }
+impl OfferRow {
+    fn start_sender(
+        &self,
+        selected: SoundGroup,
+        lane: SoundGroup,
+        saved: SenderState,
+    ) -> SenderState {
+        if lane == selected {
+            SenderState {
+                queue: self.queue.clone(),
+                ..saved
+            }
+        } else {
+            saved
+        }
+    }
+}
+
 fn offer_vector(row: &OfferRow) {
     let id = &row.id;
     let cue = row.cue;
@@ -190,12 +231,17 @@ fn offer_vector(row: &OfferRow) {
     assert_eq!(bank_row.queue, Some(group), "{id}: offered cue group");
     bank_row.allowance = row.allowance.cues();
     let bank = EffectBank::new(rows).unwrap();
-    let mut before = SenderCheckpoint::new(OfferCurrent {
+    let baseline = SenderCheckpoint::new(OfferCurrent {
         sounds: row.sounds,
         demo: row.demo,
         power_bomb: row.power_bomb,
     });
-    before.senders[group].queue = row.queue.clone();
+    let before = SenderCheckpoint {
+        senders: baseline
+            .senders
+            .map(|lane, saved| row.start_sender(group, lane, saved)),
+        ..baseline
+    };
     let mut sender = EffectSender::restore(&bank, before).unwrap();
     let _ = sender.offer(EffectOffer::usual(cue)).unwrap();
     assert_eq!(sender.state().senders[group].queue, row.after_queue, "{id}");
