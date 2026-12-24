@@ -71,6 +71,20 @@ pub enum UploadDestination {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Bytes(pub u32);
 
+impl Bytes {
+    const fn is_within(self, Self(length): Self) -> bool {
+        self.0 <= length
+    }
+
+    const fn is_same_count(self, Self(count): Self) -> bool {
+        self.0 == count
+    }
+
+    fn checked_add(self, Self(more): Self) -> Option<Self> {
+        self.0.checked_add(more).map(Self)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Upload {
     pub content: UploadContent,
@@ -95,7 +109,7 @@ pub struct SpriteProgress {
 impl SpriteProgress {
     #[must_use]
     pub const fn new(length: Bytes, accepted: Bytes) -> Option<Self> {
-        if accepted.0 <= length.0 {
+        if accepted.is_within(length) {
             Some(Self { length, accepted })
         } else {
             None
@@ -120,11 +134,11 @@ impl SpriteProgress {
     }
 
     pub(super) fn accepting(self, bytes: Bytes) -> Option<Self> {
-        Self::new(self.length, Bytes(self.accepted.0.checked_add(bytes.0)?))
+        Self::new(self.length, self.accepted.checked_add(bytes)?)
     }
 
     pub(super) const fn is_fully_accepted(self) -> bool {
-        self.accepted.0 == self.length.0
+        self.accepted.is_same_count(self.length)
     }
 }
 
