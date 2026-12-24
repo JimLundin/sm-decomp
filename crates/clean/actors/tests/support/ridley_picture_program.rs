@@ -8,7 +8,7 @@ use actors::bosses::ridley::outcome::RidleyOutcome;
 use actors::bosses::ridley::phase::{Attack, FlightPhase, RidleyPassage, RidleyPhase};
 use actors::bosses::ridley::picture_program::{
     PictureFamily, PictureHold, PictureProgramKind, PictureProgress, PictureSignal, RidleyPicture,
-    RidleyPictures, RoarPresence,
+    RidleyPictureShow, RidleyPictures, RoarPresence,
 };
 use actors::bosses::ridley::roar::RidleyLook;
 use actors::bosses::ridley::waking::{ReadyWait, RidleyContent, RoarWait};
@@ -423,16 +423,24 @@ fn settled_at(rows: &Program<PictureFamily>, index: StepIndex) -> PictureProgres
 impl AuthoredRow {
     fn edit(&self, rows: &mut Program<PictureFamily>) {
         let StepIndex(index) = step_index(self.program, self.row, rows.steps());
-        let Step::Show { shows, hold } = &mut rows.steps_mut()[index] else {
+        let row = &mut rows.steps_mut()[index];
+        let Step::Show { shows, hold } = *row else {
             panic!("an authored row names a show")
         };
-        if let Some(look) = self.look {
-            shows.look = look;
-        }
-        if let Some(frames) = self.hold {
-            assert!(matches!(hold, PictureHold::Timed(_)));
-            *hold = PictureHold::Timed(Frames::new(frames).unwrap());
-        }
+        let chosen_hold = match self.hold {
+            Some(frames) => {
+                assert!(matches!(hold, PictureHold::Timed(_)));
+                PictureHold::Timed(Frames::new(frames).unwrap())
+            }
+            None => hold,
+        };
+        *row = Step::Show {
+            shows: RidleyPictureShow {
+                look: self.look.unwrap_or(shows.look),
+                roaring: shows.roaring,
+            },
+            hold: chosen_hold,
+        };
         self.edit_entrance(rows, index);
     }
 
@@ -674,7 +682,7 @@ pub(super) fn check_replay<T>(
 
 impl InvalidRow {
     fn check(&self, content: &RidleyContent) {
-        let mut ridley = placed();
+        let initial = placed();
         let wait = if matches!(
             self.phase,
             RidleyPhaseName::Roaring | RidleyPhaseName::ReadyToRoar
@@ -683,7 +691,10 @@ impl InvalidRow {
         } else {
             None
         };
-        ridley.phase = phase(self.phase, wait);
+        let phased = CeresRidley {
+            phase: phase(self.phase, wait),
+            ..initial
+        };
         if matches!(self.form, SavedForm::Absent) {
             assert!(
                 self.program.is_none()
@@ -692,7 +703,7 @@ impl InvalidRow {
                     && self.hold.is_none()
                     && self.count.is_none()
             );
-            assert!(round_trip(ridley, content).is_none(), "admitted {self:?}");
+            assert!(round_trip(phased, content).is_none(), "admitted {self:?}");
             return;
         }
         let program = self.program.unwrap();
@@ -709,7 +720,10 @@ impl InvalidRow {
             }
             SavedForm::Absent => panic!("absence has no program or progress"),
         };
-        ridley.picture = Some(RidleyPicture { program, progress });
+        let ridley = CeresRidley {
+            picture: Some(RidleyPicture { program, progress }),
+            ..phased
+        };
         assert!(round_trip(ridley, content).is_none(), "admitted {self:?}");
     }
     fn timed(&self, index: StepIndex) -> Option<PictureProgress> {
