@@ -214,9 +214,7 @@ impl<E> CutRun<'_, E> {
             Some(pending) => self.advance_scene(pending)?,
             None => WorkResult::Open,
         };
-        if matches!(cut.frames, FrameEnd::TwoFinished(_))
-            && matches!(&result, WorkResult::WayOut(_) | WorkResult::Dispatch(_))
-        {
+        if matches!(cut.frames, FrameEnd::TwoFinished(_)) && !result.can_share_cut() {
             Err(OpeningCutRefusal::SceneWayOut.into())
         } else {
             self.finish(frame.cut(), result)
@@ -340,7 +338,7 @@ impl<E> CutRun<'_, E> {
         self.deliver(sample, offers)?;
         Ok(match completion {
             Completion::Flying => WorkResult::Ended,
-            Completion::Arrived => WorkResult::WayOut(Some(ModeEnd::CeresFlightFinished)),
+            Completion::Arrived => WorkResult::WayOut(ModeEnd::CeresFlightFinished),
         })
     }
 
@@ -393,8 +391,8 @@ impl<E> CutRun<'_, E> {
             WorkResult::Open => return Ok(()),
             WorkResult::Dispatch(Some(file)) => return self.dispatch(completion, file),
             WorkResult::Dispatch(None) => return Err(OpeningCutRefusal::UnscheduledWayOut),
-            WorkResult::Ended => None,
-            WorkResult::WayOut(end) => end,
+            WorkResult::Ended | WorkResult::UnscheduledWayOut => None,
+            WorkResult::WayOut(end) => Some(end),
         };
         self.effect();
         self.state.continuation = match completion {
@@ -520,17 +518,24 @@ impl<E> CutRun<'_, E> {
 enum WorkResult {
     Open,
     Ended,
-    WayOut(Option<ModeEnd>),
+    WayOut(ModeEnd),
+    UnscheduledWayOut,
     Dispatch(Option<FileBegins>),
+}
+
+impl WorkResult {
+    const fn can_share_cut(self) -> bool {
+        matches!(self, Self::Open | Self::Ended)
+    }
 }
 
 const fn title_work(end: CutEnd, stage: TitleStage) -> WorkResult {
     match (end, stage.way_out()) {
         (CutEnd::Unfinished, _) => WorkResult::Open,
         (CutEnd::Finished, Some(TitleStage::FileSelectBegins)) => {
-            WorkResult::WayOut(Some(ModeEnd::FileSelectReady))
+            WorkResult::WayOut(ModeEnd::FileSelectReady)
         }
-        (CutEnd::Finished, Some(_)) => WorkResult::WayOut(None),
+        (CutEnd::Finished, Some(_)) => WorkResult::UnscheduledWayOut,
         (CutEnd::Finished, None) => WorkResult::Ended,
     }
 }
@@ -539,11 +544,11 @@ const fn has_unscheduled_exit(recipient: OpeningRecipient) -> bool {
     match recipient {
         OpeningRecipient::Title(stage) => matches!(
             title_work(CutEnd::Finished, stage),
-            WorkResult::WayOut(None)
+            WorkResult::UnscheduledWayOut
         ),
         OpeningRecipient::FileSelect(stage) => matches!(
             file_work(FrameOfWork::Ends, stage.way_out()),
-            WorkResult::WayOut(None)
+            WorkResult::UnscheduledWayOut
         ),
         OpeningRecipient::PowerOn
         | OpeningRecipient::Intro(_)
@@ -555,9 +560,7 @@ const fn has_unscheduled_exit(recipient: OpeningRecipient) -> bool {
 
 const fn file_work(work: FrameOfWork, exit: Option<file_select::WayOut>) -> WorkResult {
     match (work, exit) {
-        (_, Some(file_select::WayOut::OptionsBegin)) => {
-            WorkResult::WayOut(Some(ModeEnd::OptionsReady))
-        }
+        (_, Some(file_select::WayOut::OptionsBegin)) => WorkResult::WayOut(ModeEnd::OptionsReady),
         (
             _,
             Some(
@@ -565,7 +568,7 @@ const fn file_work(work: FrameOfWork, exit: Option<file_select::WayOut>) -> Work
                 | file_select::WayOut::ClearBegins
                 | file_select::WayOut::TitleReturns,
             ),
-        ) => WorkResult::WayOut(None),
+        ) => WorkResult::UnscheduledWayOut,
         (FrameOfWork::Ends, None) => WorkResult::Ended,
         (FrameOfWork::GoesOn, None) => WorkResult::Open,
     }
@@ -573,14 +576,14 @@ const fn file_work(work: FrameOfWork, exit: Option<file_select::WayOut>) -> Work
 
 const fn complete_work(end: Option<ModeEnd>) -> WorkResult {
     match end {
-        exit_state @ Some(_) => WorkResult::WayOut(exit_state),
+        Some(destination) => WorkResult::WayOut(destination),
         None => WorkResult::Ended,
     }
 }
 
 const fn options_work(way_out: Option<options::WayOut>) -> WorkResult {
     match way_out {
-        Some(_) => WorkResult::WayOut(None),
+        Some(_) => WorkResult::UnscheduledWayOut,
         None => WorkResult::Ended,
     }
 }
