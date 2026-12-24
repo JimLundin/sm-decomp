@@ -435,7 +435,7 @@ fn station_content() -> Start {
     }
 }
 
-fn options_before_the_report(vector: &SavedVector) -> OptionsState {
+fn pre_release_options(vector: &SavedVector) -> OptionsState {
     let begins = vector.report.file_begins().expect("a report into the game");
     let stage = OptionsStage::Leaving {
         cursor: OptionsItem::StartGame,
@@ -469,7 +469,7 @@ fn options_row(state: OptionsState) -> OptionsRow {
     }
 }
 
-fn saved_and_restored(entry: &SavedArrival) -> SavedArrival {
+fn roundtrip_arrival(entry: &SavedArrival) -> SavedArrival {
     let saved = toml::to_string(entry).unwrap();
     let restored: SavedArrival = toml::from_str(&saved).unwrap();
     assert_eq!(&restored, entry, "the pending entry restores as it is");
@@ -754,12 +754,12 @@ impl Receiver {
 pub(crate) fn check(vector: &SavedVector) {
     let id = &vector.id;
     assert_eq!(vector.entries, [SAVED_ENTRY], "{id}");
-    let before = options_before_the_report(vector);
+    let before = pre_release_options(vector);
     let report_row = vector.cuts.first();
     let pending = match report_cut(vector, before) {
         Ok(entry) => {
             check_pending(vector, &entry);
-            Some(saved_and_restored(&entry))
+            Some(roundtrip_arrival(&entry))
         }
         Err(returned) => {
             check_refused(vector, before, &returned);
@@ -774,7 +774,7 @@ pub(crate) fn check(vector: &SavedVector) {
     receiver.check_row(id, report_row);
     for row in vector.cuts.iter().skip(1) {
         if matches!(vector.restore_after, Some(after) if after < row.cut) {
-            receiver.pending = receiver.pending.as_ref().map(saved_and_restored);
+            receiver.pending = receiver.pending.as_ref().map(roundtrip_arrival);
         }
         receiver.opportunity();
         receiver.check_row(id, row);
