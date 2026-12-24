@@ -1,9 +1,11 @@
-use crate::block_program::{Blocks, Direction, OwnStep, PatternLine, Reaction, Script};
+use crate::block_program::{
+    Blocks, Direction, OwnStep, PatternCell, PatternLine, Reaction, Script,
+};
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::program::{self, At, Cursor, Flow, Frames, Owner, StepIndex};
-use types::room_cell::{ReactingKind, ReactionName, RoomCell};
-use types::{Cell, Look};
+use types::room_cell::{ReactingKind, ReactionName};
+use types::{Cell, Look, Picture};
 
 use crate::cells::{self, RoomCells, offset};
 use crate::content::RoomContent;
@@ -316,7 +318,7 @@ impl Turn<'_, '_> {
         let whole_look = self.reaction.whole_look;
         let written = self
             .room
-            .write(cell, |written| cells::regrow(written, kind, whole_look));
+            .write(cell, &RoomCellEdit::Regrow { kind, whole_look });
         if let Some(look) = written {
             self.room.draw(&[Line {
                 first: cell,
@@ -327,10 +329,31 @@ impl Turn<'_, '_> {
     }
 }
 
+enum RoomCellEdit {
+    Show(PatternCell),
+    Regrow {
+        kind: ReactingKind,
+        whole_look: Option<Picture>,
+    },
+}
+
 impl Room<'_> {
-    fn write(&mut self, at: Cell, write: impl FnOnce(&mut RoomCell)) -> Option<Look> {
+    fn write(&mut self, at: Cell, edit: &RoomCellEdit) -> Option<Look> {
         let cell = self.cells.get_mut(at)?;
-        write(cell);
+        match edit {
+            RoomCellEdit::Show(source) => {
+                let &pattern = source;
+                cells::show(cell, pattern);
+            }
+            RoomCellEdit::Regrow {
+                kind: reaction,
+                whole_look: picture,
+            } => {
+                let &kind = reaction;
+                let &whole_look = picture;
+                cells::regrow(cell, kind, whole_look);
+            }
+        }
         self.report.written.push(at);
         Some(cell.look)
     }
@@ -351,7 +374,7 @@ impl Room<'_> {
             .enumerate()
             .filter_map(|(along, cell)| Some((line.direction.advance(first, along)?, cell)));
         for (at, cell) in placed {
-            let _ = self.write(at, |written| cells::show(written, *cell));
+            let _ = self.write(at, &RoomCellEdit::Show(*cell));
         }
         Some(Line {
             first,
