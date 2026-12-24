@@ -26,11 +26,17 @@ struct CaseFilters {
     kind: Option<CaseKind>,
 }
 
+#[derive(Clone, Copy)]
+struct Shard {
+    part: usize,
+    count: usize,
+}
+
 struct Options {
     sources: Sources,
     write: Option<PathBuf>,
     baseline: Option<PathBuf>,
-    shard: Option<(usize, usize)>,
+    shard: Option<Shard>,
     receipts: Vec<PathBuf>,
 }
 
@@ -113,7 +119,7 @@ fn scope(value: &str) -> Result<CaseKind, String> {
     }
 }
 
-fn shard(value: &str) -> Result<(usize, usize), String> {
+fn shard(value: &str) -> Result<Shard, String> {
     let Some((index, count)) = value.split_once('/') else {
         return Err("shard requires I/N".to_owned());
     };
@@ -126,7 +132,10 @@ fn shard(value: &str) -> Result<(usize, usize), String> {
     if parsed_count == 0 || parsed_index >= parsed_count {
         Err("shard outside partition".to_owned())
     } else {
-        Ok((parsed_index, parsed_count))
+        Ok(Shard {
+            part: parsed_index,
+            count: parsed_count,
+        })
     }
 }
 
@@ -295,8 +304,8 @@ fn baseline_failure(output: &str, fault: &BaselineFault) -> String {
     report
 }
 
-fn in_shard(ordinal: usize, shard: Option<(usize, usize)>) -> bool {
-    !matches!(shard, Some((part, count)) if ordinal.checked_rem(count) != Some(part))
+fn in_shard(ordinal: usize, shard: Option<Shard>) -> bool {
+    !matches!(shard, Some(Shard { part, count }) if ordinal.checked_rem(count) != Some(part))
 }
 
 fn merge(selected: &[&Case], paths: &[PathBuf]) -> Result<Vec<CaseResult>, String> {

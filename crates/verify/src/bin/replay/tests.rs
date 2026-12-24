@@ -52,10 +52,14 @@ fn merged_shard_receipts_equal_the_unsharded_check() {
         baseline_path.to_string_lossy().into_owned(),
     ]);
     for shard in [2, 0, 1] {
+        let partition = Shard {
+            part: shard,
+            count: 3,
+        };
         let part: Vec<_> = results
             .iter()
             .enumerate()
-            .filter(|(ordinal, _)| in_shard(*ordinal, Some((shard, 3))))
+            .filter(|(ordinal, _)| in_shard(*ordinal, Some(partition)))
             .map(|(_, result)| result.clone())
             .collect();
         let path = scratch.join(format!("shard-{shard}.toml"));
