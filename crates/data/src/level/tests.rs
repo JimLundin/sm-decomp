@@ -21,53 +21,78 @@ fn every_block_word_and_bts_goes_back_out_exact() {
     }
 }
 
-#[test]
-fn each_bts_is_typed_for_its_block_type() {
-    assert_eq!(
-        BlockKind::new(0x1, 0xc5),
-        BlockKind::Slope(Slope {
+struct BtsCase {
+    nybble: u8,
+    bts: u8,
+    kind: BlockKind,
+}
+
+const BTS_CASES: &[BtsCase] = &[
+    BtsCase {
+        nybble: 0x1,
+        bts: 0xc5,
+        kind: BlockKind::Slope(Slope {
             shape: 5,
             bit5: RoomMarkFlag::Clear,
             x_flip: AxisFlip::Reversed,
             y_flip: AxisFlip::Reversed,
-        })
-    );
-    assert_eq!(
-        BlockKind::new(0x5, 0xff),
-        BlockKind::HorizontalExtension(Offset(-1))
-    );
-    assert_eq!(
-        BlockKind::new(0xd, 0xf0),
-        BlockKind::VerticalExtension(Offset(-16))
-    );
-    assert_eq!(
-        BlockKind::new(0x9, 3),
-        BlockKind::Door(DoorMark {
+        }),
+    },
+    BtsCase {
+        nybble: 0x5,
+        bts: 0xff,
+        kind: BlockKind::HorizontalExtension(Offset(-1)),
+    },
+    BtsCase {
+        nybble: 0xd,
+        bts: 0xf0,
+        kind: BlockKind::VerticalExtension(Offset(-16)),
+    },
+    BtsCase {
+        nybble: 0x9,
+        bts: 3,
+        kind: BlockKind::Door(DoorMark {
             door: DoorPlace(3),
-            flag: RoomMarkFlag::Clear
-        })
-    );
-    assert_eq!(
-        BlockKind::new(0xc, 0x04),
-        BlockKind::Shootable(PlmChoice::Common(4))
-    );
-    assert_eq!(
-        BlockKind::new(0xc, 0x82),
-        BlockKind::Shootable(PlmChoice::Area(2))
-    );
-    assert_eq!(
-        BlockKind::new(0xb, 0x0e),
-        BlockKind::Special(PlmChoice::Common(0x0e))
-    );
-    assert_eq!(
-        BlockKind::new(0xf, 0x01),
-        BlockKind::Bombable(BombableBts::Plm(1))
-    );
-    assert_eq!(
-        BlockKind::new(0x7, 0x80),
-        BlockKind::BombableAir(BombableBts::Inert(0))
-    );
-    assert_eq!(BlockKind::new(0x8, 0x12), BlockKind::Solid(Bts(0x12)));
+            flag: RoomMarkFlag::Clear,
+        }),
+    },
+    BtsCase {
+        nybble: 0xc,
+        bts: 0x04,
+        kind: BlockKind::Shootable(PlmChoice::Common(4)),
+    },
+    BtsCase {
+        nybble: 0xc,
+        bts: 0x82,
+        kind: BlockKind::Shootable(PlmChoice::Area(2)),
+    },
+    BtsCase {
+        nybble: 0xb,
+        bts: 0x0e,
+        kind: BlockKind::Special(PlmChoice::Common(0x0e)),
+    },
+    BtsCase {
+        nybble: 0xf,
+        bts: 0x01,
+        kind: BlockKind::Bombable(BombableBts::Plm(1)),
+    },
+    BtsCase {
+        nybble: 0x7,
+        bts: 0x80,
+        kind: BlockKind::BombableAir(BombableBts::Inert(0)),
+    },
+    BtsCase {
+        nybble: 0x8,
+        bts: 0x12,
+        kind: BlockKind::Solid(Bts(0x12)),
+    },
+];
+
+#[test]
+fn each_bts_is_typed_for_its_block_type() {
+    for &BtsCase { nybble, bts, kind } in BTS_CASES {
+        assert_eq!(BlockKind::new(nybble, bts), kind);
+    }
 }
 
 #[test]
