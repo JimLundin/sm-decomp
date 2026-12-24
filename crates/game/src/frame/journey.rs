@@ -39,6 +39,10 @@ impl Journey {
         }
     }
 
+    fn with_file(self, file: File) -> Self {
+        Self { file, ..self }
+    }
+
     fn context(&self) -> Result<Arc<Context>, AdmissionFault> {
         Ok(match &self.file {
             File::Opening => Arc::clone(&self.opening),
@@ -195,11 +199,11 @@ impl Production {
     }
 
     fn finish_scene(&mut self, bus: &mut Bus) -> Result<(), ProductionFault> {
-        let Some(mut journey) = self.journey.take() else {
+        let Some(journey) = self.journey.take() else {
             return Ok(());
         };
         let wrong = ProductionFault::WrongScope;
-        match bus.scene.as_ref() {
+        let next = match bus.scene.as_ref() {
             Some(SceneOutputs::FrontEnd(report)) if let Some(hand_on) = &report.ceres_flight => {
                 let _ = self
                     .state
@@ -210,7 +214,7 @@ impl Production {
                 bus.outgoing = Some(self.clone());
                 self.enter_flight(hand_on, Arc::clone(&journey.cartridge.flight))
                     .map_err(|_| wrong)?;
-                journey.file = File::Flight;
+                journey.with_file(File::Flight)
             }
             Some(SceneOutputs::CeresFlight(report))
                 if report.music.active == flow::modes::Mode::Arrival =>
@@ -221,17 +225,17 @@ impl Production {
                     .rooms
                     .after_flight(self)
                     .map_err(|_| wrong)?;
-                journey.file = File::Station;
+                journey.with_file(File::Station)
             }
             Some(SceneOutputs::Played(report)) if report.blackout.is_some() => {
                 bus.outgoing = Some(self.clone());
                 self.enter_shaft(&journey.cartridge.departure)
                     .map_err(|_| wrong)?;
-                journey.file = File::Escape(Arc::clone(&self.context));
+                journey.with_file(File::Escape(Arc::clone(&self.context)))
             }
-            _ => {}
-        }
-        self.journey = Some(journey);
+            _ => journey,
+        };
+        self.journey = Some(next);
         Ok(())
     }
 }
