@@ -305,6 +305,11 @@ enum SegmentMotion {
     Passes(SwingWay),
 }
 
+enum Bend {
+    Apply,
+    Skip,
+}
+
 struct TailWalk {
     phase: RidleyPhase,
     curl: TailCurl,
@@ -321,9 +326,12 @@ impl TailWalk {
             segment.swing = TailSwing::Swinging;
             segment.way = way;
         }
-        if self.phase != RidleyPhase::GETAWAY_START
-            && (segment.swing == TailSwing::Holding || self.advance_swing(segment))
-        {
+        let bend = match (self.phase, segment.swing) {
+            (RidleyPhase::GETAWAY_START, _) => Bend::Skip,
+            (_, TailSwing::Holding) => Bend::Apply,
+            (_, TailSwing::Swinging) => self.advance_swing(segment),
+        };
+        if matches!(bend, Bend::Apply) {
             segment.bend(&self.joint);
         }
         segment.link(self.parent);
@@ -337,9 +345,9 @@ impl TailWalk {
         };
     }
 
-    fn advance_swing(&mut self, segment: &mut TailSegment) -> bool {
+    fn advance_swing(&mut self, segment: &mut TailSegment) -> Bend {
         match segment.motion(self.curl, self.pace) {
-            SegmentMotion::Waiting => false,
+            SegmentMotion::Waiting => Bend::Skip,
             SegmentMotion::Swinging => segment.swing(self.pace, self.mark, &self.joint),
             SegmentMotion::Passes(way) => {
                 self.passed_way = Some(way);
@@ -368,12 +376,12 @@ impl TailSegment {
         }
     }
 
-    fn swing(&mut self, pace: SwingPace, mark: Option<TailMark>, joint: &TailJoint) -> bool {
+    fn swing(&mut self, pace: SwingPace, mark: Option<TailMark>, joint: &TailJoint) -> Bend {
         let units = i16::from(pace.units());
         if self.way == SwingWay::Back {
             let next = self.angle.shifted(units);
             self.swing_back(next);
-            return true;
+            return Bend::Apply;
         }
         let limit = match mark {
             Some(target) => {
@@ -385,8 +393,17 @@ impl TailSegment {
         let next = self.angle.shifted(units.wrapping_neg());
         if next.shifted(-1).offset_from(limit) >= 0 {
             self.angle = next;
-            return true;
+            return Bend::Apply;
         }
+        self.finish_swing(mark, limit, joint)
+    }
+
+    const fn finish_swing(
+        &mut self,
+        mark: Option<TailMark>,
+        limit: TailAngle,
+        joint: &TailJoint,
+    ) -> Bend {
         self.way = SwingWay::Back;
         if mark.is_some()
             && !matches!(
@@ -400,10 +417,11 @@ impl TailSegment {
             self.angle = limit;
             self.swing = TailSwing::Holding;
             self.lag = SwingLag::Counting(LagCount(Bounded::LOWEST));
-            return false;
+            Bend::Skip
+        } else {
+            self.angle = FORWARD_LIMIT;
+            Bend::Apply
         }
-        self.angle = FORWARD_LIMIT;
-        true
     }
 
     const fn swing_back(&mut self, next: TailAngle) {
