@@ -374,14 +374,6 @@ fn room_snapshot(world: crate::State) -> Result<RoomSnapshot, AdmissionFault> {
     ))
 }
 
-type Owners<'a> = (
-    &'a mut played::State,
-    &'a mut RoomVideo,
-    Option<&'a mut front_end::Cartridge>,
-    &'a mut played::frame::State,
-    &'a mut Progress,
-);
-
 impl played::HudFrame {
     #[must_use]
     pub(in crate::production) fn supplies(
@@ -414,11 +406,32 @@ const fn equipment_at_start(
 }
 
 pub(super) fn advance_room(
-    (room, video, cartridge, clock, progress): Owners<'_>,
+    world: &mut crate::State,
     cut: RoomCut<'_>,
-    (content, rules): (&played::Content, &played::Rules),
+    content: &played::Content,
+    played_rules: Option<&played::Rules>,
 ) -> Result<RoomOutput, super::ProductionFault> {
     use super::{ProductionFault, Unsupported};
+    let crate::State {
+        mode,
+        video: current_video,
+        cartridge: current_cartridge,
+        frame_clock,
+        progress: current_progress,
+        ..
+    } = world;
+    let wrong_scope = ProductionFault::WrongScope;
+    let Some(crate::ModeState::Played(room)) = mode else {
+        return Err(wrong_scope);
+    };
+    let video = current_video
+        .as_mut()
+        .and_then(crate::VideoState::room_mut)
+        .ok_or(wrong_scope)?;
+    let cartridge = current_cartridge.as_deref_mut();
+    let clock = frame_clock.as_mut().ok_or(wrong_scope)?;
+    let progress = current_progress.as_mut().ok_or(wrong_scope)?;
+    let rules = played_rules.ok_or(wrong_scope)?;
     let view = room.passage.room.entry.view.transform();
     let room_id = room.passage.room.id;
     let selected = cartridge.as_deref().and_then(front_end::Cartridge::started);

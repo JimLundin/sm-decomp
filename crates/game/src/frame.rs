@@ -569,22 +569,10 @@ fn advance_video_mode(
             )
             .map(|report| SceneOutputs::CeresFlight(Box::new(report)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault))),
-        (
-            Some(ModeState::Played(played)),
-            Some(SceneContent::Played(content)),
-            SceneFrame::Played(cut),
-        ) => super::room_admission::advance_room(
-            (
-                played,
-                video.and_then(VideoState::room_mut).ok_or(missing)?,
-                cartridge,
-                clock.as_mut().ok_or(missing)?,
-                world.progress.as_mut().ok_or(missing)?,
-            ),
-            cut,
-            (content, rules.played.as_deref().ok_or(missing)?),
-        )
-        .map(|out| SceneOutputs::Played(Box::new(out))),
+        (_, Some(SceneContent::Played(content)), SceneFrame::Played(cut)) => {
+            super::room_admission::advance_room(world, cut, content, rules.played.as_deref())
+                .map(|out| SceneOutputs::Played(Box::new(out)))
+        }
         (
             Some(ModeState::Played(played)),
             Some(SceneContent::Played(content)),
