@@ -35,7 +35,7 @@ pub(crate) fn serialize<S: Serializer>(
         subtitles: carried.subtitles,
         oam: &carried.sprites,
         colours: Colours {
-            palette: &*carried.palette,
+            palette: carried.palette.as_ref(),
             effects: &state.places,
         },
     }
