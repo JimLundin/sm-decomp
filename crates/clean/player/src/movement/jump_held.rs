@@ -4,6 +4,7 @@ use crate::movement::tick::MovementFrame;
 use crate::pose::{Action, Pose};
 use core::num::Wrapping;
 use types::Buttons;
+use types::bounded::add_words;
 use types::button::JUMP;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
@@ -35,25 +36,12 @@ impl JumpHeld {
             pressed
         }
     }
-
-    pub(crate) fn next_frames(
-        self,
-        pad: Buttons,
-        rules: &MovementRules,
-        previous: JumpButton,
-    ) -> Wrapping<u16> {
-        let held = if self.should_repeat_jump(rules) {
-            Wrapping(0)
-        } else {
-            self.frames
-        };
-        counted_on(held, previous, JumpButton::of(pad))
-    }
 }
 
 fn counted_on(frames: Wrapping<u16>, previous: JumpButton, now: JumpButton) -> Wrapping<u16> {
     if previous == JumpButton::Held && now == JumpButton::Held {
-        frames + Wrapping(1)
+        let Wrapping(word) = frames;
+        Wrapping(add_words(word, 1).value.get())
     } else {
         Wrapping(0)
     }
@@ -87,6 +75,23 @@ pub struct DrawnJumpHistory {
 }
 
 impl DrawnJumpHistory {
+    pub(super) fn played(
+        self,
+        pad: Buttons,
+        rules: &MovementRules,
+        before: FrameBefore,
+    ) -> JumpHeld {
+        let held = if self.jump_held.should_repeat_jump(rules) {
+            Wrapping(0)
+        } else {
+            self.jump_held.frames
+        };
+        JumpHeld {
+            frames: counted_on(held, self.last_draw, JumpButton::of(pad)),
+            before,
+        }
+    }
+
     pub fn draw(&mut self, jump: JumpButton) {
         self.jump_held.frames = counted_on(self.jump_held.frames, self.last_draw, jump);
         self.last_draw = jump;

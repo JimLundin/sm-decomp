@@ -2,7 +2,7 @@ use crate::appearance::{DashDuringMoves, DashEnd, DashReport, DashStart};
 use crate::movement::change::{PoseChange, Selection};
 use crate::movement::chart::{Choice, Decider};
 use crate::movement::getaway::{DeferredMotion, Getaway};
-use crate::movement::jump_held::{FrameBefore, JumpButton, JumpHeld};
+use crate::movement::jump_held::{DrawnJumpHistory, FrameBefore, JumpButton};
 use crate::movement::knockback::{Push, PushStart, Recoil, recoiling};
 use crate::movement::moves::MovesMade;
 use crate::movement::refused::{Refused, Unmoved};
@@ -186,12 +186,11 @@ impl Samus {
             }
         };
         let left = FrameBefore::left_behind(made.met, change.handed_over, start.pose, her.pose);
-        her.jump_held = JumpHeld {
-            frames: start
-                .jump_held
-                .next_frames(frame.pad, tick.rules, last_draw),
-            before: left,
+        let jump_at_draw = DrawnJumpHistory {
+            jump_held: start.jump_held,
+            last_draw,
         };
+        her.jump_held = jump_at_draw.played(frame.pad, tick.rules, left);
         her.knockback.count_down();
         *self = her;
         let contact = if change.contact == Some(Contact::WallKick) {
