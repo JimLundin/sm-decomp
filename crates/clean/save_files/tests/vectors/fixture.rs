@@ -244,25 +244,31 @@ impl SaveFormat for Fixture {
     }
 
     fn encode(&self, run: &RunSnapshot) -> EncodedRun {
+        const PREFIX_WORDS: usize = SETTINGS.strict_add(1);
         let mut payload = EncodedRun::zeroed();
         let words: &mut [u16; PAYLOAD_WORDS] = payload
             .as_mut_slice()
             .try_into()
             .expect("a complete save payload");
-        words[ENERGY] = run.profile.energy.count;
-        words[CAPACITY] = run.profile.energy.capacity;
-        words[DESTINATION] = destination_code(run.restart.destination);
-        words[AREA] = area_code(run.restart.area);
-        words[STATION] = run.restart.station.0;
-        words[KEPT_PROFILE] = first_word(&run.profile.retained);
-        words[PLACEMENT_DISABLED] = run.profile.placement_disabled;
-        words[STARTUP_WORD] = run.profile.startup_word;
-        words[EVENT] = members_word(&run.progress.events);
-        words[BOSS] = bosses_word(&run.progress.bosses);
-        words[ITEM_COUNT] = run.progress.item_count;
-        words[MAP] = u16::from(kept_map_byte(&run.maps));
-        words[TAIL] = first_word(&run.tail);
-        words[SETTINGS] = settings_word(run.profile.settings);
+        for (offset, word) in words.iter_mut().take(PREFIX_WORDS).enumerate() {
+            *word = match offset {
+                ENERGY => run.profile.energy.count,
+                CAPACITY => run.profile.energy.capacity,
+                DESTINATION => destination_code(run.restart.destination),
+                AREA => area_code(run.restart.area),
+                STATION => run.restart.station.0,
+                KEPT_PROFILE => first_word(&run.profile.retained),
+                PLACEMENT_DISABLED => run.profile.placement_disabled,
+                STARTUP_WORD => run.profile.startup_word,
+                EVENT => members_word(&run.progress.events),
+                BOSS => bosses_word(&run.progress.bosses),
+                ITEM_COUNT => run.progress.item_count,
+                MAP => u16::from(kept_map_byte(&run.maps)),
+                TAIL => first_word(&run.tail),
+                SETTINGS => settings_word(run.profile.settings),
+                _ => 0,
+            };
+        }
         payload
     }
 
