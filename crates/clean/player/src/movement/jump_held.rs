@@ -36,21 +36,18 @@ impl JumpHeld {
         }
     }
 
-    pub(crate) fn then(
+    pub(crate) fn next_frames(
         self,
-        t: &crate::movement::tick::MovementTurn<impl types::World>,
+        pad: Buttons,
+        rules: &MovementRules,
         previous: JumpButton,
-        before: FrameBefore,
-    ) -> Self {
-        let held = if self.should_repeat_jump(t.rules) {
+    ) -> Wrapping<u16> {
+        let held = if self.should_repeat_jump(rules) {
             Wrapping(0)
         } else {
             self.frames
         };
-        Self {
-            frames: counted_on(held, previous, JumpButton::of(t.frame.pad)),
-            before,
-        }
+        counted_on(held, previous, JumpButton::of(pad))
     }
 }
 
