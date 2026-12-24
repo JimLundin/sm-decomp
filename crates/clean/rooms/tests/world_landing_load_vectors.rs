@@ -256,23 +256,29 @@ fn destination(name: &str) -> NamedStart {
     }
 }
 
+const LAYER_BG1: &str = "BG1";
+const LAYER_BG2: &str = "BG2";
+const LAYER_BG3: &str = "BG3";
+const LAYER_OBJECTS: &str = "Objects";
+
 fn layer(name: &str) -> Layer {
     match name {
-        "BG1" => Layer::Bg1,
-        "BG2" => Layer::Bg2,
-        "BG3" => Layer::Bg3,
-        "Objects" => Layer::Objects,
+        LAYER_BG1 => Layer::Bg1,
+        LAYER_BG2 => Layer::Bg2,
+        LAYER_BG3 => Layer::Bg3,
+        LAYER_OBJECTS => Layer::Objects,
         other => panic!("unknown layer {other}"),
     }
 }
 
-fn layer_name(member: Layer) -> &'static str {
+fn layer_name(member: Layer) -> String {
     match member {
-        Layer::Bg1 => "BG1",
-        Layer::Bg2 => "BG2",
-        Layer::Bg3 => "BG3",
-        Layer::Objects => "Objects",
+        Layer::Bg1 => LAYER_BG1,
+        Layer::Bg2 => LAYER_BG2,
+        Layer::Bg3 => LAYER_BG3,
+        Layer::Objects => LAYER_OBJECTS,
     }
+    .to_owned()
 }
 
 fn layers(names: &[String]) -> types::Set<Layer> {
@@ -280,9 +286,7 @@ fn layers(names: &[String]) -> types::Set<Layer> {
 }
 
 fn layer_names(set: types::Set<Layer>) -> Vec<String> {
-    set.members()
-        .map(|member| layer_name(member).to_owned())
-        .collect()
+    set.members().map(layer_name).collect()
 }
 
 fn settings(record: &DisplayRecord) -> DisplaySettings {
