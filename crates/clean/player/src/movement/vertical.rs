@@ -212,11 +212,13 @@ impl Vertical {
             return None;
         }
         let kind = match (course, footing) {
-            (_, Footing::Turning) => FloorResponseKind::TurningStops,
-            (Course::BallMovesByIt, _) => FloorResponseKind::GroundedBallStops,
-            (Course::InTheAir, Footing::ChangingShape) => FloorResponseKind::ChangingBodyStops,
-            (Course::Pulled | Course::InTheAir, _) => return None,
-        };
+            (_, Footing::Turning) => Some(FloorResponseKind::TurningStops),
+            (Course::BallMovesByIt, _) => Some(FloorResponseKind::GroundedBallStops),
+            (Course::InTheAir, Footing::ChangingShape) => {
+                Some(FloorResponseKind::ChangingBodyStops)
+            }
+            (Course::Pulled | Course::InTheAir, _) => None,
+        }?;
         Some(FloorResponse {
             kind,
             speed: VerticalSpeed(self.speed),
