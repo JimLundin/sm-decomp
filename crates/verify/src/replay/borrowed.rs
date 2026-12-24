@@ -126,10 +126,10 @@ impl Operations {
     fn resolve(&self, binding: Reference) -> Option<Borrowed> {
         let source = self.0.get(&binding.operation)?;
         let provider = match (&source.provider, binding.provider) {
-            (Provider::Fixed(fixed), None) => fixed.clone(),
-            (Provider::Selected { .. }, Some(packet)) => packet,
-            _ => return None,
-        };
+            (Provider::Fixed(fixed), None) => Some(fixed.clone()),
+            (Provider::Selected { .. }, Some(packet)) => Some(packet),
+            _ => None,
+        }?;
         Some(Borrowed {
             dependency: source.dependency.clone(),
             fields: source.fields.clone(),
