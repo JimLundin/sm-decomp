@@ -142,12 +142,15 @@ impl RidleyPhase {
         rules: &Rules,
     ) -> PhaseStep {
         match self {
-            Self::Holding if passage == RidleyPassage::UnderWay => {
-                PhaseStep::Waking(PhaseRun::at_rest(Self::Holding))
+            Self::Holding => {
+                let next = match passage {
+                    RidleyPassage::Clear => Self::Waiting {
+                        wait: rules.wake.first_count(),
+                    },
+                    RidleyPassage::UnderWay => Self::Holding,
+                };
+                PhaseStep::Waking(PhaseRun::at_rest(next))
             }
-            Self::Holding => PhaseStep::Waking(PhaseRun::at_rest(Self::Waiting {
-                wait: rules.wake.first_count(),
-            })),
             Self::Waiting { wait } => PhaseStep::Waking(PhaseRun::at_rest(wait_for_wake(wait))),
             Self::Awake => PhaseStep::Waking(eye_step(0, content)),
             Self::EyeFading { steps } => PhaseStep::Waking(eye_step(steps.get(), content)),
