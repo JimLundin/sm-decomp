@@ -44,23 +44,35 @@ pub(crate) const fn frame(held: &Held, controller: Controller) -> played::HudFra
 const TIME_UP: u16 = 0x23;
 const EXPIRY_FIELD: &str = "hud.countdown.expiry";
 
+struct CountdownReading {
+    timer: rooms::doors::PassageTimer,
+    hundredths: u32,
+    age_frames: u8,
+    subpixels: ::hud::Pair<u16>,
+}
+
 pub(crate) fn countdown(countdown: Countdown) -> Result<Vec<Observation>, Outcome> {
     use rooms::doors::PassageTimer;
-    let (timer, time, age, place) = match countdown {
-        Countdown::Dormant => (PassageTimer::Dormant, 0, 0, ::hud::Pair { x: 0, y: 0 }),
-        Countdown::Begun(begun) => (
-            PassageTimer::Running,
-            begun.time_left.hundredths(),
-            begun.age.frames(),
-            begun.place.subpixels(),
-        ),
+    let reading = match countdown {
+        Countdown::Dormant => CountdownReading {
+            timer: PassageTimer::Dormant,
+            hundredths: 0,
+            age_frames: 0,
+            subpixels: ::hud::Pair { x: 0, y: 0 },
+        },
+        Countdown::Begun(begun) => CountdownReading {
+            timer: PassageTimer::Running,
+            hundredths: begun.time_left.hundredths(),
+            age_frames: begun.age.frames(),
+            subpixels: begun.place.subpixels(),
+        },
     };
     Ok(Vec::from([
-        Observation::encoded("hud.countdown.begun", &timer)?,
-        Observation::quantity("hud.countdown.time", i64::from(time)),
-        Observation::quantity("hud.countdown.age", i64::from(age)),
-        Observation::quantity("hud.countdown.x", i64::from(place.x)),
-        Observation::quantity("hud.countdown.y", i64::from(place.y)),
+        Observation::encoded("hud.countdown.begun", &reading.timer)?,
+        Observation::quantity("hud.countdown.time", i64::from(reading.hundredths)),
+        Observation::quantity("hud.countdown.age", i64::from(reading.age_frames)),
+        Observation::quantity("hud.countdown.x", i64::from(reading.subpixels.x)),
+        Observation::quantity("hud.countdown.y", i64::from(reading.subpixels.y)),
     ]))
 }
 
