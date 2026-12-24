@@ -46,7 +46,7 @@ fn a_constructed_sender_uses_the_authored_group_for_its_bank() {
         .unwrap();
     let candidate = case.clone();
     let super::Start::ConstructedSenderOffer { control } = candidate.start else {
-        panic!()
+        panic!("expected a ConstructedSenderOffer start")
     };
     let mut invalid = control.clone();
     invalid.cues.clear();
