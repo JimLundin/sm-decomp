@@ -20,19 +20,19 @@ fn change_word(rom: &[u8], at: u16, value: u16) -> Result<Scene, Refused> {
 fn each_picture_list_checks_its_own_shows_and_back_edge() {
     let rom = crate::rom::test_image();
     let scene = load(Lorom::new(&rom)).unwrap();
-    for span in [BRAIN, RETURN, RING, SMALL, LARGE] {
+    for span in [BRAIN.span, RETURN.span, RING.span, SMALL.span, LARGE.span] {
         assert!(change_word(&rom, span.start, 0).is_err());
         assert!(change_word(&rom, span.start + 2, 0).is_err());
         assert!(change_word(&rom, span.end - 4, 0xffff).is_err());
         assert!(change_word(&rom, span.end - 2, span.end - 4).is_err());
     }
-    for start in [BRAIN.start, RETURN.start] {
+    for start in [BRAIN.span.start, RETURN.span.start] {
         assert_eq!(
             change_word(&rom, start, 1),
             Err(Refused::new("flashback returning brain", Why::Layout))
         );
     }
-    assert!(change_word(&rom, RING.end - 2, RING.start).is_err());
+    assert!(change_word(&rom, RING.span.end - 2, RING.span.start).is_err());
     let rows = scene.scene.ring.steps();
     let Step::Goto(first) = rows.last().unwrap() else {
         panic!("missing movement loop")

@@ -11,11 +11,36 @@ use types::program::{Frames, Program, Row, Step, StepIndex};
 
 const ART_BANK: u8 = 0x8c;
 const PROGRAM_BANK: u8 = 0x8b;
-const BRAIN: Range<u16> = 0xcb05..0xcb19;
-const RETURN: Range<u16> = 0xcb1f..0xcb33;
-const RING: Range<u16> = 0xcdeb..0xce0d;
-const SMALL: Range<u16> = 0xcdcb..0xcdeb;
-const LARGE: Range<u16> = 0xcdab..0xcdcb;
+enum MotionCommands {
+    Fixed,
+    BeginMoving,
+}
+
+struct ClipSource {
+    span: Range<u16>,
+    motion: MotionCommands,
+}
+
+const BRAIN: ClipSource = ClipSource {
+    span: 0xcb05..0xcb19,
+    motion: MotionCommands::Fixed,
+};
+const RETURN: ClipSource = ClipSource {
+    span: 0xcb1f..0xcb33,
+    motion: MotionCommands::Fixed,
+};
+const RING: ClipSource = ClipSource {
+    span: 0xcdeb..0xce0d,
+    motion: MotionCommands::BeginMoving,
+};
+const SMALL: ClipSource = ClipSource {
+    span: 0xcdcb..0xcdeb,
+    motion: MotionCommands::Fixed,
+};
+const LARGE: ClipSource = ClipSource {
+    span: 0xcdab..0xcdcb,
+    motion: MotionCommands::Fixed,
+};
 const NORMAL_BOSS: u16 = 0xe5c9;
 const REPEAT: u16 = 0x94bc;
 const BEGIN_MOVING: u16 = 0xb8c5;
@@ -23,15 +48,15 @@ const BEGIN_MOVING: u16 = 0xb8c5;
 pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let read = Reader::new(rom, "flashback boss palette");
     let normal_palette = read.palette(Place::new(ART_BANK, NORMAL_BOSS))?;
-    let brain = read_clip(read.record("flashback brain"), BRAIN, |image, _| image)?;
+    let brain = read_clip(read.record("flashback brain"), &BRAIN, |image, _| image)?;
     let returning = read.record("flashback returning brain");
-    if read_clip(returning, RETURN, |image, _| image)? != brain {
+    if read_clip(returning, &RETURN, |image, _| image)? != brain {
         return Err(returning.refused(Why::Layout));
     }
     let DecodedClip {
         program: ring,
         art: ring_art,
-    } = read_clip(read.record("flashback ring"), RING, |image, motion| {
+    } = read_clip(read.record("flashback ring"), &RING, |image, motion| {
         Some(RingLook {
             image: image?,
             motion,
@@ -40,13 +65,13 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let DecodedClip {
         program: small_burst,
         art: small_art,
-    } = read_clip(read.record("flashback small burst"), SMALL, |image, _| {
+    } = read_clip(read.record("flashback small burst"), &SMALL, |image, _| {
         Some(image)
     })?;
     let DecodedClip {
         program: large_burst,
         art: large_art,
-    } = read_clip(read.record("flashback large burst"), LARGE, |image, _| {
+    } = read_clip(read.record("flashback large burst"), &LARGE, |image, _| {
         Some(image)
     })?;
     let DecodedClip {
@@ -83,9 +108,13 @@ struct RepeatTarget {
 
 fn read_clip<T: Row>(
     read: Reader<'_>,
-    span: Range<u16>,
+    source: &ClipSource,
     look: impl Fn(Option<ClipImage>, RingMotion) -> Option<T>,
 ) -> Result<DecodedClip<T>, Refused> {
+    let ClipSource {
+        span,
+        motion: commands,
+    } = source;
     let mut sheet = SheetBuilder::new(read);
     let mut list = FrameList::new(read, Place::new(PROGRAM_BANK, span.start), 0, ART_BANK);
     let mut rows = Vec::new();
@@ -106,10 +135,11 @@ fn read_clip<T: Row>(
                 let image = clip_image(read, &mut sheet, frame.picture, rows.len())?;
                 rows.push(clip::show(look(image, motion).ok_or_else(bad)?, hold));
             }
-            Entry::Control(BEGIN_MOVING)
-                if span == RING && moving.is_none() && !rows.is_empty() =>
-            {
-                let next = read.advance(at, 2)?;
+            Entry::Control(BEGIN_MOVING) => {
+                let next = match (commands, &moving, rows.as_slice()) {
+                    (MotionCommands::BeginMoving, None, [_, ..]) => read.advance(at, 2),
+                    _ => Err(bad()),
+                }?;
                 moving = Some(RepeatTarget {
                     destination: next.offset,
                     step: StepIndex(rows.len()),
@@ -124,9 +154,13 @@ fn read_clip<T: Row>(
         destination: span.start,
         step: StepIndex(0),
     };
-    let target = moving.as_ref().unwrap_or(&fallback);
-    if (span == RING) != moving.is_some()
-        || target.step >= StepIndex(rows.len())
+    let target = match (commands, &moving) {
+        (MotionCommands::Fixed, None) => Some(&fallback),
+        (MotionCommands::BeginMoving, Some(target)) => Some(target),
+        _ => None,
+    }
+    .ok_or_else(bad)?;
+    if target.step >= StepIndex(rows.len())
         || read.advance(repeat, 4)?.offset != span.end
         || read.word(read.advance(repeat, 2)?)? != target.destination
     {
