@@ -460,8 +460,11 @@ fn a_full_pool_reuses_the_ended_scripts_place_on_the_next_frame_after_restore() 
         }),
         look: Look::default(),
     };
-    let mut ended_cell = solid(0x052);
-    ended_cell.mark = block.mark.clone();
+    let base = solid(0x052);
+    let ended_cell = RoomCell {
+        mark: block.mark.clone(),
+        ..base
+    };
     let mut live = State {
         cells: RoomCells::new(2, Vec::from([ended_cell, block])).expect("a whole row"),
         places: Places(core::array::from_fn(|_| Place::OtherPart)),
