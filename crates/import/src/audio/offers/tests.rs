@@ -49,58 +49,86 @@ fn cartridge_and_authored_occasions_import_as_one_complete_bank() {
     assert_eq!(rows, expected);
 }
 
+struct UsualExpectation {
+    queue: super::SoundGroup,
+    allowance: super::CueAllowance,
+    cues: &'static [super::CueId],
+}
+
+const USUAL_EXPECTATIONS: [UsualExpectation; 7] = [
+    UsualExpectation {
+        queue: Action,
+        allowance: Six,
+        cues: &[
+            PlainSpin,
+            SpaceJump,
+            ScrewAttack,
+            ScrewAttackEnded,
+            Hurt,
+            MenuCursor,
+            FileChosen,
+            MenuSelected,
+            ItemSwitchClick,
+        ],
+    },
+    UsualExpectation {
+        queue: Action,
+        allowance: Fifteen,
+        cues: &[SpinEnded, Beam, SamusSilence],
+    },
+    UsualExpectation {
+        queue: Ambient,
+        allowance: One,
+        cues: &[BlockCrumbles, BlockBreaksOnContact],
+    },
+    UsualExpectation {
+        queue: Ambient,
+        allowance: Three,
+        cues: &[WarningStroke],
+    },
+    UsualExpectation {
+        queue: Ambient,
+        allowance: Six,
+        cues: &[
+            BeamImpact,
+            DiscoveryHatch,
+            RidleyRoar,
+            RidleyGetaway,
+            ShaftExplosion,
+        ],
+    },
+    UsualExpectation {
+        queue: Ambient,
+        allowance: Fifteen,
+        cues: &[BackgroundSilence],
+    },
+    UsualExpectation {
+        queue: Contact,
+        allowance: Six,
+        cues: &[
+            Footstep,
+            Boosting,
+            Land,
+            HardLand,
+            LowEnergyWarning,
+            ContactSilence,
+            IntroClick,
+            DiscoveryCry,
+            Door,
+            CeresBabyCry,
+            TailSwish,
+        ],
+    },
+];
+
 fn usual_rows() -> Vec<EffectBankRow> {
     let mut rows = Vec::new();
-    for (queue, allowance, cues) in [
-        (
-            Action,
-            Six,
-            [
-                PlainSpin,
-                SpaceJump,
-                ScrewAttack,
-                ScrewAttackEnded,
-                Hurt,
-                MenuCursor,
-                FileChosen,
-                MenuSelected,
-                ItemSwitchClick,
-            ]
-            .as_slice(),
-        ),
-        (Action, Fifteen, &[SpinEnded, Beam, SamusSilence]),
-        (Ambient, One, &[BlockCrumbles, BlockBreaksOnContact]),
-        (Ambient, Three, &[WarningStroke]),
-        (
-            Ambient,
-            Six,
-            &[
-                BeamImpact,
-                DiscoveryHatch,
-                RidleyRoar,
-                RidleyGetaway,
-                ShaftExplosion,
-            ],
-        ),
-        (Ambient, Fifteen, &[BackgroundSilence]),
-        (
-            Contact,
-            Six,
-            &[
-                Footstep,
-                Boosting,
-                Land,
-                HardLand,
-                LowEnergyWarning,
-                ContactSilence,
-                IntroClick,
-                DiscoveryCry,
-                Door,
-                CeresBabyCry,
-                TailSwish,
-            ],
-        ),
-    ] {
+    for UsualExpectation {
+        queue,
+        allowance,
+        cues,
+    } in USUAL_EXPECTATIONS
+    {
         rows.extend(
             cues.iter()
                 .map(|&cue| EffectBankRow::new(cue, queue, Usual, allowance)),
