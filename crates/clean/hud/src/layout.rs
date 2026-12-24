@@ -20,13 +20,86 @@ pub(crate) const TANKS: [Place; 14] = [
     at(7, 0),
 ];
 
-pub(crate) const ENERGY_DIGITS: [Place; 2] = [at(6, 2), at(7, 2)];
+const DECIMAL: u16 = 10;
 
-const MISSILES_DIGITS: [Place; 3] = [at(10, 2), at(11, 2), at(12, 2)];
-const SUPER_MISSILES_DIGITS: [Place; 2] = [at(14, 2), at(15, 2)];
-const POWER_BOMBS_DIGITS: [Place; 2] = [at(17, 2), at(18, 2)];
+enum DecimalColumn {
+    Units,
+    Tens,
+    Hundreds,
+}
 
-pub(crate) const fn ammo_digits(ammo: Ammo) -> &'static [Place] {
+impl DecimalColumn {
+    fn digit(&self, number: u16) -> usize {
+        let through_column = match self {
+            Self::Units => number,
+            Self::Tens => number / DECIMAL,
+            Self::Hundreds => number / DECIMAL / DECIMAL,
+        };
+        usize::from(through_column % DECIMAL)
+    }
+}
+
+pub(crate) struct NumberCell {
+    place: Place,
+    column: DecimalColumn,
+}
+
+impl NumberCell {
+    pub(crate) fn picture(&self, number: u16, digits: &[Look]) -> Option<PictureCell> {
+        Some(PictureCell {
+            place: self.place,
+            look: digits.get(self.column.digit(number)).copied()?,
+        })
+    }
+}
+
+pub(crate) const ENERGY_DIGITS: [NumberCell; 2] = [
+    NumberCell {
+        column: DecimalColumn::Units,
+        place: Place { x: 7, y: 2 },
+    },
+    NumberCell {
+        column: DecimalColumn::Tens,
+        place: Place { x: 6, y: 2 },
+    },
+];
+
+const MISSILES_DIGITS: [NumberCell; 3] = [
+    NumberCell {
+        column: DecimalColumn::Units,
+        place: Place { x: 12, y: 2 },
+    },
+    NumberCell {
+        column: DecimalColumn::Tens,
+        place: Place { x: 11, y: 2 },
+    },
+    NumberCell {
+        column: DecimalColumn::Hundreds,
+        place: Place { x: 10, y: 2 },
+    },
+];
+const SUPER_MISSILES_DIGITS: [NumberCell; 2] = [
+    NumberCell {
+        column: DecimalColumn::Units,
+        place: Place { x: 15, y: 2 },
+    },
+    NumberCell {
+        column: DecimalColumn::Tens,
+        place: Place { x: 14, y: 2 },
+    },
+];
+const POWER_BOMBS_DIGITS: [NumberCell; 2] = [
+    NumberCell {
+        column: DecimalColumn::Units,
+        place: Place { x: 18, y: 2 },
+    },
+    NumberCell {
+        column: DecimalColumn::Tens,
+        place: Place { x: 17, y: 2 },
+    },
+];
+
+pub(crate) const fn ammo_digits(ammo: Ammo) -> &'static [NumberCell] {
     match ammo {
         Ammo::Missiles => &MISSILES_DIGITS,
         Ammo::SuperMissiles => &SUPER_MISSILES_DIGITS,

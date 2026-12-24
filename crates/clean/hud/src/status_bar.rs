@@ -7,10 +7,9 @@ use types::WholeEnergy;
 use types::supplies::{Ammo, Reserve, ReserveMode, Selectable, Stock, Supplies};
 
 use crate::events::HudEvent;
-use crate::grid::Place;
 use crate::inputs::{ClickContext, FrameCount, FrameInputs};
 use crate::layout::{
-    ENERGY_DIGITS, PictureCell, RESERVE_SIGN, TANKS, ammo_digits, icon_top_left, laid,
+    ENERGY_DIGITS, NumberCell, PictureCell, RESERVE_SIGN, TANKS, ammo_digits, icon_top_left, laid,
 };
 use crate::pictures::{HudPictures, rows};
 use crate::rules::Rules;
@@ -21,7 +20,6 @@ use crate::tile::{
 };
 
 const ENERGY_PER_TANK: u16 = 100;
-const DECIMAL: u16 = 10;
 
 const fn is_click_allowed(context: ClickContext) -> bool {
     match context {
@@ -105,16 +103,10 @@ impl HudState {
         }
     }
 
-    fn draw_number(&mut self, pictures: &HudPictures, places: &[Place], value: u16) {
-        let mut rest = value;
-        let cells = places.iter().rev().filter_map(|&place| {
-            let digit = usize::from(rest % DECIMAL);
-            rest /= DECIMAL;
-            Some(PictureCell {
-                place,
-                look: pictures.digits.get(digit).copied()?,
-            })
-        });
+    fn draw_number(&mut self, pictures: &HudPictures, layout: &[NumberCell], value: u16) {
+        let cells = layout
+            .iter()
+            .filter_map(|cell| cell.picture(value, &pictures.digits));
         self.write(cells, DIGIT_COLOURS);
     }
 
