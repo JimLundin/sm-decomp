@@ -51,22 +51,24 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
     use game::production::played::flight;
     use game::state::video::{BgMode, Mode7Select, Video};
     use import::rom::Rom;
-    use scenes::flight::{Flight, FlightView, Rules, State};
+    use scenes::flight::{Flight, FlightView, Rules, State, state::Scene};
     use types::Pair;
     const FLIGHT_DISPLAY_TEXT: &str =
         include_str!("../../../../../../scenarios/vectors/screens-flight-display.toml");
     let vectors: DisplayVectors = toml::from_str(FLIGHT_DISPLAY_TEXT).unwrap();
-    let (case, [x, y]) = vectors
+    let (case, origin) = vectors
         .vector
         .into_iter()
-        .find_map(|case| case.scene_origin.map(|origin| (case, origin)))
+        .find_map(|case| case.scene_origin.map(|[x, y]| (case, Pair { x, y })))
         .unwrap();
     let image = Rom::new(std::fs::read(rom).unwrap()).unwrap();
     let assets = crate::replay::cartridge::from_rom(&image).unwrap();
-    let mut scene = assets.scenes.flight;
-    scene.origin = Pair { x, y };
+    let imported_scene = assets.scenes.flight;
     let flight_scene = Flight {
-        scene,
+        scene: Scene {
+            origin,
+            ..imported_scene
+        },
         rules: Rules::REFERENCE,
         sprite_budget: render::budget::Rules::REFERENCE,
     };
