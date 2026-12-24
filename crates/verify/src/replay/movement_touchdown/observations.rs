@@ -160,12 +160,22 @@ impl Captured {
     }
 
     fn fields(&self, fifo: &sender_offer::ContactFifo) -> Result<Vec<Observation>, Outcome> {
-        let mut fields = body(self.body_after_fit_x_fp16, self.body_after_fit_y_fp16, 0);
+        let mut fields = BodyEvidence {
+            position: PositionEvidence {
+                x_fp16: self.body_after_fit_x_fp16,
+                y_fp16: self.body_after_fit_y_fp16,
+            },
+            downward_speed_fp16: 0,
+        }
+        .observations();
         fields.push(sequence(CLIP, [self.movement_floor_clipped_down_fp16]));
-        fields.push(sequence(
-            FIT,
-            [self.body_before_fit_x_fp16, self.body_before_fit_y_fp16],
-        ));
+        fields.push(
+            PositionEvidence {
+                x_fp16: self.body_before_fit_x_fp16,
+                y_fp16: self.body_before_fit_y_fp16,
+            }
+            .before_fit(),
+        );
         fields.push(Observation::encoded(
             RESPONSE,
             &Some(FloorEvidence {
@@ -179,12 +189,30 @@ impl Captured {
     }
 }
 
-fn body(x: i64, y: i64, downward_speed: i64) -> Vec<Observation> {
-    Vec::from([
-        Observation::quantity("movement.position.x", x),
-        Observation::quantity("movement.position.y", y),
-        Observation::quantity("movement.vertical_speed", downward_speed),
-    ])
+struct PositionEvidence {
+    x_fp16: i64,
+    y_fp16: i64,
+}
+
+impl PositionEvidence {
+    fn before_fit(self) -> Observation {
+        sequence(FIT, [self.x_fp16, self.y_fp16])
+    }
+}
+
+struct BodyEvidence {
+    position: PositionEvidence,
+    downward_speed_fp16: i64,
+}
+
+impl BodyEvidence {
+    fn observations(self) -> Vec<Observation> {
+        Vec::from([
+            Observation::quantity("movement.position.x", self.position.x_fp16),
+            Observation::quantity("movement.position.y", self.position.y_fp16),
+            Observation::quantity("movement.vertical_speed", self.downward_speed_fp16),
+        ])
+    }
 }
 
 fn sequence(field: &str, values: impl IntoIterator<Item = i64>) -> Observation {
@@ -232,13 +260,13 @@ pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observ
         CLIP,
         [i64::from(movement.travelled[Direction::Down].0.0)],
     ));
-    fields.push(sequence(
-        FIT,
-        [
-            i64::from(movement.position_after_moves.x.0),
-            i64::from(movement.position_after_moves.y.0),
-        ],
-    ));
+    fields.push(
+        PositionEvidence {
+            x_fp16: i64::from(movement.position_after_moves.x.0),
+            y_fp16: i64::from(movement.position_after_moves.y.0),
+        }
+        .before_fit(),
+    );
     let response = movement.floor_response.map(|response| FloorEvidence {
         action: if matches!(shown_figure.pose.action, Action::Landing(_)) {
             SelectedAction::Landing
@@ -297,11 +325,14 @@ pub(crate) fn initial(owner: &Production) -> Result<Vec<Observation>, Outcome> {
 }
 
 fn state_fields(samus: &Samus, audio: &sound::State) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = body(
-        i64::from(samus.position.x.0),
-        i64::from(samus.position.y.0),
-        i64::from(samus.vertical.speed.0),
-    );
+    let mut fields = BodyEvidence {
+        position: PositionEvidence {
+            x_fp16: i64::from(samus.position.x.0),
+            y_fp16: i64::from(samus.position.y.0),
+        },
+        downward_speed_fp16: i64::from(samus.vertical.speed.0),
+    }
+    .observations();
     let contact = &audio.sender.senders[SoundGroup::Contact];
     fields.extend(sender_offer::observations(
         contact.queue.cues(),
