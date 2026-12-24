@@ -890,16 +890,31 @@ fn a_reachable_placement_loop_fails_content_admission() {
     assert!(fixture.admit().is_none());
 }
 
+struct FirstDoorShow {
+    variant: DoorVariant,
+    phase: Phase,
+}
+
+const FIRST_SHOWS: [FirstDoorShow; 3] = [
+    FirstDoorShow {
+        variant: DoorVariant::DoorLeft,
+        phase: Phase::Starting,
+    },
+    FirstDoorShow {
+        variant: DoorVariant::DoorRight,
+        phase: Phase::Starting,
+    },
+    FirstDoorShow {
+        variant: DoorVariant::RidleyDoor,
+        phase: Phase::Lingering,
+    },
+];
+
 #[test]
 fn placement_can_enter_its_first_show_directly() {
     let reference = crate::door_fixture::reference();
     let mut fixture = reference_rows();
-    let first_shows = [
-        (DoorVariant::DoorLeft, Phase::Starting),
-        (DoorVariant::DoorRight, Phase::Starting),
-        (DoorVariant::RidleyDoor, Phase::Lingering),
-    ];
-    for (variant, phase) in first_shows {
+    for FirstDoorShow { variant, phase } in FIRST_SHOWS {
         fixture.entries[variant] =
             show_index(reference.rows(), phase, |assigned| assigned == variant).unwrap();
     }
@@ -913,7 +928,11 @@ fn placement_can_enter_its_first_show_directly() {
         ridley: RidleyOutcome::Undefeated,
     };
     let rules = Rules::default();
-    for (variant, expected) in first_shows {
+    for FirstDoorShow {
+        variant,
+        phase: expected,
+    } in FIRST_SHOWS
+    {
         let door = CeresDoor::place(variant, her, Stage::Calm, &program).door;
         let entry = program.entry(variant);
         assert_eq!(door.cursor.at, At::Before(entry));
