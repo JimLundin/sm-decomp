@@ -17,22 +17,28 @@ use sound::{
 };
 use types::Parts;
 
+struct SenderCase {
+    cue: CueId,
+    phase: SenderProgress,
+    fault: EffectRefusal,
+}
+
 #[test]
 fn room_sender_rejects_wrong_queue_and_interrupted_lines_before_play() {
     let admission = RoomAdmission::new(content(), rules()).unwrap();
     let video = RoomVideo::default();
     let progress = Progress::default();
-    for (cue, phase, fault) in [
-        (
-            CueId::Door,
-            SenderProgress::Ready,
-            EffectRefusal::WrongQueue,
-        ),
-        (
-            CueId::ShaftExplosion,
-            SenderProgress::AwaitInterruptedClear,
-            EffectRefusal::InterruptedLine,
-        ),
+    for SenderCase { cue, phase, fault } in [
+        SenderCase {
+            cue: CueId::Door,
+            phase: SenderProgress::Ready,
+            fault: EffectRefusal::WrongQueue,
+        },
+        SenderCase {
+            cue: CueId::ShaftExplosion,
+            phase: SenderProgress::AwaitInterruptedClear,
+            fault: EffectRefusal::InterruptedLine,
+        },
     ] {
         let mut room = state(Vec::new());
         room.sender.request_lines[SoundGroup::Ambient] = Request::Cue(cue);
@@ -147,9 +153,18 @@ fn suppressed_spin(waiting: u8) -> EffectOfferResult {
 }
 
 fn service(opportunity: EffectService) -> Passing {
-    let mut cut = passing();
-    cut.admitted.audio.service = passage::RoomSoundService::All(opportunity);
-    cut
+    let Passing { timing, admitted } = passing();
+    let audio = admitted.audio;
+    Passing {
+        timing,
+        admitted: passage::Admitted {
+            audio: passage::PassageAudio {
+                service: passage::RoomSoundService::All(opportunity),
+                ..audio
+            },
+            ..admitted
+        },
+    }
 }
 
 fn replies(ambient: Request) -> EnumMap<SoundGroup, Request> {
