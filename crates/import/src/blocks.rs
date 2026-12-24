@@ -266,11 +266,12 @@ impl Places {
 
     fn mark_of(&self, plm: u16, family: MetAs) -> Option<Mark> {
         if NOTHING.contains(&plm) {
-            return Some(Mark::Nothing(family));
-        }
-        match self.runs(plm)? {
-            Runs::Script(id, Script::Broken | Script::Touched) => Some(Mark::Reaction(id)),
-            Runs::Script(_, Script::Revealed) | Runs::RevealedOfMark | Runs::Hold => None,
+            Some(Mark::Nothing(family))
+        } else {
+            match self.runs(plm)? {
+                Runs::Script(id, Script::Broken | Script::Touched) => Some(Mark::Reaction(id)),
+                Runs::Script(_, Script::Revealed) | Runs::RevealedOfMark | Runs::Hold => None,
+            }
         }
     }
 }
