@@ -305,6 +305,12 @@ struct RoomBody {
     shaft_picture: actors::shaft::picture::ShaftPictureOpportunity,
 }
 
+struct PassageVideo {
+    shaft_background: ShaftBackground,
+    enemy_tiles: passage::EnemyTileTransfer,
+    display: RoomDisplay,
+}
+
 struct PassageCandidates {
     sounds: sound::PopulationSoundOffers,
     exports: Exports,
@@ -759,15 +765,18 @@ impl State {
         self.samus.movement = drawn.movement;
         self.samus.last_draw_jump = drawn.last_draw_jump;
         self.apply_passage_view(room_video, content, (&exports, passing.timing, sinks));
-        let taken = self.load_passage_room(
-            (room_video, progress, sinks.display),
+        let taken = self.publish_passage(
+            (
+                room_video,
+                progress,
+                PassageVideo {
+                    shaft_background: passing.admitted.shaft_background,
+                    enemy_tiles: passing.admitted.enemy_tiles,
+                    display: sinks.display,
+                },
+            ),
             exports.room_load(),
             (content, &mut owners),
-        )?;
-        self.passage_video(
-            room_video,
-            (taken.as_ref(), &passing.admitted),
-            (content, sinks.display),
         )?;
         Self::queue_ridley_ribs(room_video, &enemies, content)?;
         let ridley_placed = taken.as_ref().and_then(|turn| turn.placed.ridley.clone());

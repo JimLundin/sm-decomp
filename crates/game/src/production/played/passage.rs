@@ -274,37 +274,11 @@ impl super::State {
         Ok(())
     }
 
-    pub(super) fn passage_video(
-        &mut self,
-        room_video: &mut RoomVideo,
-        (taken, admitted): (Option<&Taken>, &Admitted),
-        (content, display): (&Content, super::RoomDisplay),
-    ) -> Result<(), Fault> {
-        let graphics = content.graphics.as_ref();
-        if let Some(tileset) = taken.map(|placement| placement.uploads) {
-            self.publish_tileset(room_video, tileset, (content, display))?;
-        } else {
-            self.finish_shaft_background(
-                (room_video, display),
-                admitted.shaft_background,
-                graphics
-                    .map(|loaded| loaded.shaft_effects.as_slice())
-                    .unwrap_or_default(),
-            )?;
-        }
-        if admitted.enemy_tiles == EnemyTileTransfer::Published {
-            room_video
-                .install_door_enemy_tiles(content.rooms.world.enemy_sheets(), display)
-                .ok_or(Fault::DoorEnemyGraphics)?;
-        }
-        Ok(())
-    }
-
     fn finish_shaft_background(
         &mut self,
         (room_video, display): (&mut RoomVideo, super::RoomDisplay),
         work: super::ShaftBackground,
-        effects: &[data::assets::art::Cell],
+        content: &Content,
     ) -> Result<(), Fault> {
         if !self.passage.room.entry.view.affine() {
             return Ok(());
@@ -312,6 +286,11 @@ impl super::State {
         let mut background = self.room_tiles;
         background.advance(work);
         if background != self.room_tiles {
+            let effects = content
+                .graphics
+                .as_ref()
+                .map(|loaded| loaded.shaft_effects.as_slice())
+                .unwrap_or_default();
             background
                 .install_background(&mut room_video.video, effects, display)
                 .ok_or(Fault::Load(LoadFault::Tileset))?;
@@ -353,12 +332,13 @@ impl super::State {
         Ok(())
     }
 
-    pub(super) fn load_passage_room(
+    pub(super) fn publish_passage(
         &mut self,
-        (room_video, progress, display): (&mut RoomVideo, &Progress, super::RoomDisplay),
+        (room_video, progress, video): (&mut RoomVideo, &Progress, super::PassageVideo),
         load: Option<rooms::doors::PendingRoomLoad<'_>>,
         (content, owners): (&Content, &mut super::station::OwnerInputs),
     ) -> Result<Option<Taken>, Fault> {
+        let display = video.display;
         let super::station::OwnerInputs { palette, random } = owners;
         let ready = play::passage_load_handoff(load, |doorway| {
             let mut ready = self.next_room(doorway, (progress, content), (palette, *random))?;
@@ -368,19 +348,28 @@ impl super::State {
             })
         })
         .map_err(|refusal| refusal.fold(std::convert::identity, Fault::RoomLoadCompletion))?;
-        let Some(current) = ready else {
-            return Ok(None);
+        let taken = if let Some(current) = ready {
+            let InstalledPassage {
+                taken,
+                palette: colours,
+                random: sequence,
+            } = self
+                .passage
+                .install(current, room_video, (content, display))?;
+            *palette = colours;
+            *random = sequence;
+            self.publish_tileset(room_video, taken.uploads, (content, display))?;
+            Some(taken)
+        } else {
+            self.finish_shaft_background((room_video, display), video.shaft_background, content)?;
+            None
         };
-        let InstalledPassage {
-            taken,
-            palette: colours,
-            random: sequence,
-        } = self
-            .passage
-            .install(current, room_video, (content, display))?;
-        *palette = colours;
-        *random = sequence;
-        Ok(Some(taken))
+        if video.enemy_tiles == EnemyTileTransfer::Published {
+            room_video
+                .install_door_enemy_tiles(content.rooms.world.enemy_sheets(), display)
+                .ok_or(Fault::DoorEnemyGraphics)?;
+        }
+        Ok(taken)
     }
 
     fn next_room(
