@@ -12,18 +12,40 @@ const BEAM: usize = 225;
 const FIRST_UNFILLED: usize = 145;
 const SECOND_UNFILLED: usize = 177;
 const UNFILLED: [usize; 2] = [FIRST_UNFILLED, SECOND_UNFILLED];
-const SAMPLES: [usize; 4] = [BEAM, FIRST_UNFILLED, SECOND_UNFILLED, 1];
+const LOADED: usize = 1;
 
 fn colour(value: u16) -> Colour {
     Colour::new(value).unwrap()
 }
 
-fn picture(video: &game::state::video::Video) -> [Colour; 4] {
+#[derive(Debug, PartialEq, Eq)]
+struct ArrivalColours {
+    beam: Colour,
+    first_retained: Colour,
+    second_retained: Colour,
+    loaded: Colour,
+}
+
+fn visible_colour(
+    palette: &[game::state::video::CgramWord; game::state::video::CGRAM_COLOURS],
+    slot: usize,
+) -> Colour {
+    let &game::state::video::CgramWord(bits) = palette.get(slot).unwrap();
+    colour(bits)
+}
+
+fn picture(video: &game::state::video::Video) -> ArrivalColours {
     assert_eq!(
         game::exact::light::read(&video.committed),
         Some(ScreenLight::FULL)
     );
-    SAMPLES.map(|slot| colour(video.memory.cgram[slot].0))
+    let palette = &video.memory.cgram;
+    ArrivalColours {
+        beam: visible_colour(palette, BEAM),
+        first_retained: visible_colour(palette, FIRST_UNFILLED),
+        second_retained: visible_colour(palette, SECOND_UNFILLED),
+        loaded: visible_colour(palette, LOADED),
+    }
 }
 
 fn prepare(rooms: &RoomAdmission, loaded: Colour) -> RoomAdmission {
@@ -167,8 +189,8 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
 }
 
 struct ArrivalPictures {
-    held: [Colour; 4],
-    ready: [Colour; 4],
+    held: ArrivalColours,
+    ready: ArrivalColours,
 }
 
 #[test]
@@ -213,15 +235,30 @@ fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Ou
         run.production = enter(&flight, &assets, goal, colour(outgoing))?;
         run.played.after_flight(&mut run.production).unwrap();
         assert!(run.production.station().is_none());
-        let held = [colour(outgoing); 4];
-        let ready = [21, left, right, loaded].map(colour);
+        let outgoing_colour = colour(outgoing);
+        let held = ArrivalColours {
+            beam: outgoing_colour,
+            first_retained: outgoing_colour,
+            second_retained: outgoing_colour,
+            loaded: outgoing_colour,
+        };
+        let ready = ArrivalColours {
+            beam: colour(21),
+            first_retained: colour(left),
+            second_retained: colour(right),
+            loaded: colour(loaded),
+        };
         let initial = run.view()?;
         assert_eq!(picture(&initial.video.video), held);
         assert_eq!(initial.state.palette.current.0[BEAM], colour(21));
-        assert_eq!(
-            SAMPLES.map(|slot| initial.state.palette.target.0[slot]),
-            ready
-        );
+        let Palette(target) = &initial.state.palette.target;
+        let observed_target = ArrivalColours {
+            beam: target.get(BEAM).copied().unwrap(),
+            first_retained: target.get(FIRST_UNFILLED).copied().unwrap(),
+            second_retained: target.get(SECOND_UNFILLED).copied().unwrap(),
+            loaded: target.get(LOADED).copied().unwrap(),
+        };
+        assert_eq!(observed_target, ready);
         check_room_picture(
             &mut run,
             &mut rows,
@@ -261,8 +298,8 @@ fn check_room_picture(
             let live = run.view()?;
             assert_eq!(live.state.arrival.preparing(), cut < 192);
             assert_eq!(
-                picture(&live.video.video),
-                if cut < 192 { held } else { ready },
+                &picture(&live.video.video),
+                if cut < 192 { &held } else { &ready },
                 "cut {cut}"
             );
             Ok(())
