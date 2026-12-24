@@ -235,21 +235,21 @@ fn read_presentation(
         })
     };
     let figure = match word(wram, slot, source::ENEMY_SPRITEMAP)? {
-        0x804D => None,
-        0xF95F => left(Closed),
-        0xF989 => left(Ajar1),
-        0xF9B3 => left(Ajar2),
-        0xF9D3 => left(Ajar3),
-        0xF9F3 => left(Open),
-        0xFA13 => right(Closed),
-        0xFA3D => right(Ajar1),
-        0xFA67 => right(Ajar2),
-        0xFA87 => right(Ajar3),
-        0xFAA7 => right(Open),
-        0xFACE => left(Wall),
-        0xFB2F => right(Wall),
-        _ => return Err(unsupported("Ceres figure observation")),
-    };
+        0x804D => Ok(None),
+        0xF95F => Ok(left(Closed)),
+        0xF989 => Ok(left(Ajar1)),
+        0xF9B3 => Ok(left(Ajar2)),
+        0xF9D3 => Ok(left(Ajar3)),
+        0xF9F3 => Ok(left(Open)),
+        0xFA13 => Ok(right(Closed)),
+        0xFA3D => Ok(right(Ajar1)),
+        0xFA67 => Ok(right(Ajar2)),
+        0xFA87 => Ok(right(Ajar3)),
+        0xFAA7 => Ok(right(Open)),
+        0xFACE => Ok(left(Wall)),
+        0xFB2F => Ok(right(Wall)),
+        _ => Err(unsupported("Ceres figure observation")),
+    }?;
     let properties = word(wram, slot, source::ENEMY_PROPERTIES)?;
     Ok(DoorObservation {
         presentation: Presentation {
