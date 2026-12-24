@@ -70,9 +70,7 @@ fn admission(shape: &ScrollRoom) -> RoomAdmission {
         ScreenLayout::WithContact => 2,
         ScreenLayout::Carried => 1,
     };
-    let SupplementaryFixture {
-        room, mut content, ..
-    } = supplementary_fixture(None);
+    let SupplementaryFixture { room, content, .. } = supplementary_fixture(None);
     let mut plans = content.loader.into_plans();
     let plan = plans.rooms.get_mut(&room.passage.room.id).unwrap();
     plan.size = Pair { x: width, y: 2 };
@@ -100,8 +98,11 @@ fn admission(shape: &ScrollRoom) -> RoomAdmission {
         }
         ScreenLayout::Carried => ScreensAtStart::Preset(Vec::from([Open, Open])),
     };
-    content.loader = plans.prepare();
-    RoomAdmission::new(content, rules()).unwrap()
+    let prepared = super::Content {
+        loader: plans.prepare(),
+        ..content
+    };
+    RoomAdmission::new(prepared, rules()).unwrap()
 }
 
 fn start() -> RoomSnapshot {
@@ -484,7 +485,7 @@ fn a_passage_refuses_a_grid_smaller_than_its_destination_before_replacing_the_ro
     let (room, ..) = &mut snapshot;
     room.passage.doors = doors_at(rooms::doors::Phase::BUILDING);
     let entry = admission(&WITH_TOUCH);
-    let mut content = entry.content().clone();
+    let content = entry.content().clone();
     let mut plans = content.loader.into_plans();
     let plan = plans.rooms.get_mut(&room.passage.room.id).unwrap();
     plan.usual.cells = GridExtent {
@@ -493,8 +494,11 @@ fn a_passage_refuses_a_grid_smaller_than_its_destination_before_replacing_the_ro
     }
     .air();
     plan.usual.placements.clear();
-    content.loader = plans.prepare();
-    content
+    let mut prepared = super::Content {
+        loader: plans.prepare(),
+        ..content
+    };
+    prepared
         .rooms
         .tilesets
         .sets
@@ -502,7 +506,7 @@ fn a_passage_refuses_a_grid_smaller_than_its_destination_before_replacing_the_ro
             sheet: data::assets::art::TileSheet(vec![Tile([[1; TILE_SIDE]; TILE_SIDE]); 192]),
             ..data::assets::tilesets::Tileset::default()
         });
-    let inconsistent = RoomAdmission::new(content, entry.rules().clone()).unwrap();
+    let inconsistent = RoomAdmission::new(prepared, entry.rules().clone()).unwrap();
     let mut live = inconsistent.admit(snapshot).unwrap();
     let source = live.save().unwrap();
     assert!(live.restore_from(&source).is_ok(), "source is restorable");
