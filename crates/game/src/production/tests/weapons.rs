@@ -128,7 +128,7 @@ fn an_end_cursor_can_finish_a_clip_but_cannot_be_its_repeat_target() {
     let end = beam::ClipFrame::new(1, 1).unwrap();
     let mut state = state(128, 2);
     let beam::ShotState::Flying { body, .. } = &mut state.slots[beam::ShotSlot::Slot0] else {
-        panic!()
+        panic!("expected a Flying shot in slot zero")
     };
     body.next_frame = end;
     assert_eq!(content().validate_state(&state), Ok(()));
