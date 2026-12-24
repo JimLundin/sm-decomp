@@ -696,11 +696,13 @@ impl Serialize for MusicRequestState {
 impl MusicRequestCheckpoint {
     pub fn validate_queue(&self) -> Result<(), MusicCheckpointError> {
         let playable = self.playable_count();
-        if playable.saturating_add(usize::from(self.left_behind.get())) > usize::from(CAPACITY) {
-            return Err(MusicCheckpointError::Capacity);
-        }
-
         match (playable, &self.active, &self.set) {
+            (count, _, _)
+                if count.saturating_add(usize::from(self.left_behind.get()))
+                    > usize::from(CAPACITY) =>
+            {
+                Err(MusicCheckpointError::Capacity)
+            }
             (count, None, _) if count == usize::from(CAPACITY) => {
                 Err(MusicCheckpointError::FullWaitingBeforeService)
             }
