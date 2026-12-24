@@ -46,16 +46,16 @@ impl ScreenRun {
     }
 
     fn starting(&self) -> ScreensAtStart {
-        let Some(below) = &self.below else {
-            return ScreensAtStart::Preset(self.own().collect());
-        };
-        ScreensAtStart::Table(
-            self.own()
-                .chain(kinds(below))
-                .collect::<Vec<_>>()
-                .try_into()
-                .unwrap(),
-        )
+        match &self.below {
+            None => ScreensAtStart::Preset(self.own().collect()),
+            Some(below) => ScreensAtStart::Table(
+                self.own()
+                    .chain(kinds(below))
+                    .collect::<Vec<ScreenKind>>()
+                    .try_into()
+                    .unwrap(),
+            ),
+        }
     }
 }
 
@@ -388,18 +388,34 @@ fn position([x, y]: [u16; 2]) -> Position {
 
 fn pixels(position: Position) -> [u16; 2] {
     assert_eq!([position.x.sub(), position.y.sub()], [0, 0]);
-    [position.x.pixel().0, position.y.pixel().0]
+    let Wrapping(x) = position.x.pixel();
+    let Wrapping(y) = position.y.pixel();
+    [x, y]
 }
 
 fn flashback_load(start: RoomStart, rooms: &FlashbackRooms) -> RoomStart {
+    struct OpenedRoom {
+        start: RoomStart,
+        centre: [u16; 2],
+    }
+
     let mut load = FlashbackLoad::new(start);
     let mut her = owners().intro_her;
     let grid = load.turn(rooms, &mut her).expect("the flashback opens");
     assert_eq!(load.done, FlashbackLoadProgress::Placed);
     assert!(load.turn(rooms, &mut her).is_none());
-    let (opened, centre) = match grid.cells[0].look.picture.index() {
-        FIGHT_PICTURE => (RoomStart::Fight, [155, 115]),
-        DISCOVERY_PICTURE => (RoomStart::Discovery, [376, 147]),
+    let OpenedRoom {
+        start: opened,
+        centre,
+    } = match grid.cells[0].look.picture.index() {
+        FIGHT_PICTURE => OpenedRoom {
+            start: RoomStart::Fight,
+            centre: [155, 115],
+        },
+        DISCOVERY_PICTURE => OpenedRoom {
+            start: RoomStart::Discovery,
+            centre: [376, 147],
+        },
         other => panic!("unexpected flashback picture {other}"),
     };
     assert_eq!(pixels(her.centre), centre);
@@ -446,7 +462,7 @@ impl Expected {
             );
             assert_eq!(usize::from(screens.size.across()), width, "{at}: width");
             assert_eq!(usize::from(screens.size.down()), rows.len(), "{at}: height");
-            let kinds = rows.iter().flat_map(|row| kinds(row)).collect::<Vec<_>>();
+            let kinds: Vec<ScreenKind> = rows.iter().flat_map(|row| kinds(row)).collect();
             assert_eq!(screens.kinds[..own], kinds, "{at}: own screens");
         }
         if let Some(below) = &self.below {
