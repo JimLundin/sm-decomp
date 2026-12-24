@@ -54,7 +54,7 @@ impl ResidentAudio {
                 .instruments
                 .iter()
                 .any(|instrument| self.samples.get(usize::from(instrument.sample.0)).is_none())
-            || self.samples.iter().any(unfit_sample)
+            || self.samples.iter().any(is_invalid_sample)
         {
             Err(Unfit::Resources)
         } else {
@@ -77,7 +77,7 @@ fn check_aliases(content: &Content, aliases: &CueAliases) -> Result<(), Unfit> {
     Ok(())
 }
 
-const fn unfit_sample(sample: &SampleSource) -> bool {
+const fn is_invalid_sample(sample: &SampleSource) -> bool {
     sample.frames == 0
         || !sample.frames.is_multiple_of(SAMPLE_BLOCK)
         || matches!(
