@@ -83,6 +83,27 @@ impl Drawing<'_> {
             .ok_or_else(|| data_failure(None, "warning colour"))
     }
 
+    fn art_at(self, plane: TiledLayer, at: usize) -> Result<Option<ArtRead>, Outcome> {
+        let Some(shown) = plane.exposed(at) else {
+            return Ok(None);
+        };
+        let cell = self.cell(at)?;
+        Ok(Some(ArtRead { cell, plane, shown }))
+    }
+
+    fn letter_at(self, plane: TiledLayer, position: usize) -> Result<Option<LetterDraw>, Outcome> {
+        let Some(read) = self.art_at(plane, position)? else {
+            return Ok(None);
+        };
+        let pixels = self.pixels(&read)?;
+        let priority = if pixels.iter().any(|ink| matches!(ink, Ink::Colour(_))) {
+            Some(read.cell.priority)
+        } else {
+            None
+        };
+        Ok(Some(LetterDraw { pixels, priority }))
+    }
+
     fn pixels(
         self,
         &ArtRead {
@@ -105,27 +126,28 @@ fn letters(
     plane: TiledLayer,
     positions: &[usize],
 ) -> Result<Observation, Outcome> {
-    let mut letters = Vec::new();
-    for &position in positions {
-        let Some(shown) = plane.exposed(position) else {
-            continue;
-        };
-        let cell = drawing.cell(position)?;
-        let pixels = drawing.pixels(&ArtRead { cell, plane, shown })?;
-        let priority = if pixels.iter().any(|ink| matches!(ink, Ink::Colour(_))) {
-            Some(cell.priority)
-        } else {
-            None
-        };
-        letters.push(LetterDraw { pixels, priority });
-    }
-    Observation::encoded("ridley.warning.text", &letters)
+    let letters: Result<Vec<LetterDraw>, Outcome> = positions
+        .iter()
+        .filter_map(|&position| drawing.letter_at(plane, position).transpose())
+        .collect();
+    Observation::encoded("ridley.warning.text", &letters?)
 }
 
 struct ArtRead {
     cell: Cell,
     plane: TiledLayer,
     shown: Clip,
+}
+
+impl ArtRead {
+    fn background(self, at: usize, captions: &[usize], loaded: &[Range<usize>]) -> Option<Self> {
+        let address = self.plane.tile_address(self.cell.tile);
+        if !captions.contains(&at) && loaded.iter().any(|span| span.contains(&address)) {
+            Some(self)
+        } else {
+            None
+        }
+    }
 }
 
 fn background_reads(
@@ -152,18 +174,14 @@ fn background(
     captions: &[usize],
     loaded: &[Range<usize>],
 ) -> Result<Vec<ArtRead>, Outcome> {
-    let mut reads = Vec::new();
-    for at in plane.map() {
-        let Some(shown) = plane.exposed(at) else {
-            continue;
-        };
-        let cell = original.cell(at)?;
-        let address = plane.tile_address(cell.tile);
-        if !captions.contains(&at) && loaded.iter().any(|span| span.contains(&address)) {
-            reads.push(ArtRead { cell, plane, shown });
-        }
-    }
-    Ok(reads)
+    plane
+        .map()
+        .filter_map(|at| match original.art_at(plane, at) {
+            Ok(Some(art)) => art.background(at, captions, loaded).map(Ok),
+            Ok(None) => None,
+            Err(failure) => Some(Err(failure)),
+        })
+        .collect()
 }
 
 fn artwork(drawing: Drawing<'_>, reads: &[ArtRead]) -> Result<Observation, Outcome> {
