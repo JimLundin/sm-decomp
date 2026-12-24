@@ -17,6 +17,16 @@ use types::weapons::FiringDirection;
 const SHOTS: u8 = 0x93;
 const TRAIL_CODE: u8 = 0x90;
 
+const STATIONARY_MUZZLE: Pair<Place> = Pair {
+    x: Place::new(TRAIL_CODE, 0xc204),
+    y: Place::new(TRAIL_CODE, 0xc218),
+};
+
+const MOVING_MUZZLE: Pair<Place> = Pair {
+    x: Place::new(TRAIL_CODE, 0xc22c),
+    y: Place::new(TRAIL_CODE, 0xc240),
+};
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClipPlaces {
     pub id: ClipId,
@@ -52,8 +62,8 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
     let flight = headings(damage_reader, |heading| {
         let name = format!("power beam flight {heading:?}");
         let beam_reader = damage_reader.record(&name);
-        let offset = direction_code(heading).wrapping_mul(2).wrapping_add(2);
-        let pointer = beam_reader.word(beam_reader.advance(descriptor, usize::from(offset))?)?;
+        let offset = direction_word_offset(heading).saturating_add(size_of::<u16>());
+        let pointer = beam_reader.word(beam_reader.advance(descriptor, offset)?)?;
         pools.clip(beam_reader, pointer, ClipId::Flight(heading))
     })?;
     let impact_reader = damage_reader.record("power beam impact");
@@ -67,14 +77,9 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
     }
     let stationary = offsets(
         impact_reader.record("stationary muzzle offsets"),
-        0xc204,
-        0xc218,
+        STATIONARY_MUZZLE,
     )?;
-    let moving = offsets(
-        impact_reader.record("moving muzzle offsets"),
-        0xc22c,
-        0xc240,
-    )?;
+    let moving = offsets(impact_reader.record("moving muzzle offsets"), MOVING_MUZZLE)?;
     let muzzle_reader = impact_reader.record("power beam muzzle");
     let definitions =
         muzzle_reader.records::<DEFINITION_BYTES>(POSE_DEFINITIONS, usize::from(POSE_COUNT))?;
@@ -97,7 +102,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
         }
     }
     let (sheet, picture_places) = pools.sheet.finish();
-    pools.places.pictures = picture_places
+    let pictures = picture_places
         .into_iter()
         .map(|place| place.offset)
         .collect();
@@ -113,7 +118,10 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
             },
             muzzles,
         },
-        places: pools.places,
+        places: Places {
+            pictures,
+            clips: pools.clip_places,
+        },
     };
     validate(&imported.content)?;
     Ok(imported)
@@ -153,8 +161,8 @@ fn headings<T>(
     rows.try_map(|_, row| row.ok_or_else(|| read.refused(Why::Layout)))
 }
 
-fn direction_code(heading: FiringDirection) -> u16 {
-    u16::from(u8::from(Shot::Fires(heading)))
+fn direction_word_offset(heading: FiringDirection) -> usize {
+    usize::from(u8::from(Shot::Fires(heading))).saturating_mul(size_of::<u16>())
 }
 
 fn muzzle_aim(byte: u8) -> Result<MuzzleAim, Refused> {
@@ -167,16 +175,15 @@ fn muzzle_aim(byte: u8) -> Result<MuzzleAim, Refused> {
     }
 }
 
-fn offsets(read: Reader<'_>, x: u16, y: u16) -> Result<EnumMap<FiringDirection, Offset>, Refused> {
+fn offsets(
+    read: Reader<'_>,
+    tables: Pair<Place>,
+) -> Result<EnumMap<FiringDirection, Offset>, Refused> {
     headings(read, |heading| {
-        let bytes = usize::from(direction_code(heading).wrapping_mul(2));
+        let bytes = direction_word_offset(heading);
         Ok(Offset {
-            x: read
-                .word(read.advance(Place::new(TRAIL_CODE, x), bytes)?)?
-                .cast_signed(),
-            y: read
-                .word(read.advance(Place::new(TRAIL_CODE, y), bytes)?)?
-                .cast_signed(),
+            x: read.word(read.advance(tables.x, bytes)?)?.cast_signed(),
+            y: read.word(read.advance(tables.y, bytes)?)?.cast_signed(),
         })
     })
 }
@@ -187,9 +194,14 @@ struct ImportedClip {
     end_address: u16,
 }
 
+enum TrailSource {
+    PowerBeam(ClipId),
+    IntroMissile,
+}
+
 struct Pools<'a> {
     sheet: SheetBuilder<'a>,
-    places: Places,
+    clip_places: Vec<ClipPlaces>,
     trails: Vec<TrailAppearance>,
 }
 
@@ -208,7 +220,7 @@ impl<'a> Pools<'a> {
     fn new(read: Reader<'a>) -> Self {
         Self {
             sheet: SheetBuilder::new(read),
-            places: Places::default(),
+            clip_places: Vec::new(),
             trails: Vec::new(),
         }
     }
@@ -224,7 +236,7 @@ impl<'a> Pools<'a> {
             ClipId::Flight(_) if selector != 0 => return Err(read.refused(Why::Unknown)),
             ClipId::Flight(heading) => {
                 let table = Place::new(0x9b, read.word(Place::new(0x9b, 0xa4b3))?);
-                let offset = usize::from(direction_code(heading).wrapping_mul(2));
+                let offset = direction_word_offset(heading);
                 let pointer = read.word(read.advance(table, offset)?)?;
                 let [left_x, left_y, right_x, right_y] = read.array(Place::new(0x9b, pointer))?;
                 let signed_offset = |value| i16::from(i8::from_le_bytes([value])).wrapping_sub(4);
@@ -257,9 +269,8 @@ impl<'a> Pools<'a> {
     }
 
     fn clip(&mut self, read: Reader<'_>, start: u16, id: ClipId) -> Result<Clip, Refused> {
-        let imported =
-            self.read_clip(read, start, |pool, selector| pool.trail(read, id, selector))?;
-        self.places.clips.push(ClipPlaces {
+        let imported = self.read_clip(read, start, &TrailSource::PowerBeam(id))?;
+        self.clip_places.push(ClipPlaces {
             id,
             frames: imported.frame_addresses,
             end: imported.end_address,
@@ -271,7 +282,7 @@ impl<'a> Pools<'a> {
         &mut self,
         read: Reader<'_>,
         start: u16,
-        mut trail: impl FnMut(&mut Self, u16) -> Result<TrailAppearanceId, Refused>,
+        source: &TrailSource,
     ) -> Result<ImportedClip, Refused> {
         let mut list = FrameList::new(read, Place::new(SHOTS, start), 4, SHOTS);
         let mut frames = Vec::new();
@@ -288,7 +299,11 @@ impl<'a> Pools<'a> {
                 .bytes(read.advance(at, 4)?, 4)?
                 .first_chunk()
                 .ok_or_else(|| read.refused(Why::Outside))?;
-            let trail_appearance = trail(self, u16::from_le_bytes([trail_low, trail_high]))?;
+            let selector = u16::from_le_bytes([trail_low, trail_high]);
+            let trail_appearance = match source {
+                &TrailSource::PowerBeam(id) => self.trail(read, id, selector)?,
+                TrailSource::IntroMissile => TrailAppearanceId(0),
+            };
             let picture = self.sheet.picture(frame.picture, read.name())?;
             starts.push(at.offset);
             frames.push(Frame {
