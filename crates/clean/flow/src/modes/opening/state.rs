@@ -26,6 +26,26 @@ pub struct OpeningMusicCheckpoint {
     pub music: MusicRequestCheckpoint,
 }
 
+impl OpeningMusicCheckpoint {
+    const fn continuation(&self) -> Result<Continuation, OpeningCutRefusal> {
+        match (self.pass, self.pending_end, self.dispatched_file) {
+            (OpeningMusicPass::AwaitingPass, None, None) => Ok(Continuation::Ready),
+            (OpeningMusicPass::Open, None, None) => Ok(Continuation::Open),
+            (OpeningMusicPass::AwaitingDispatchEnd, None, Some(file)) => {
+                Ok(Continuation::OptionsDispatched(file))
+            }
+            (OpeningMusicPass::AwaitingFrameEnd, None, None) => Ok(Continuation::WorkEnded),
+            (OpeningMusicPass::AwaitingFrameEnd, Some(ModeEnd::IntroFinished), None) => {
+                Ok(Continuation::IntroPublished)
+            }
+            (OpeningMusicPass::AwaitingPass, Some(ModeEnd::CeresFlightFinished), None) => {
+                Ok(Continuation::FlightFinished)
+            }
+            _ => Err(OpeningCutRefusal::InvalidContinuation),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct OpeningMusicState<Music = MusicRequestState> {
@@ -69,25 +89,7 @@ impl OpeningMusicState {
         active: Mode,
         bank: &MusicBank,
     ) -> Result<Self, OpeningCutRefusal> {
-        let continuation = match (
-            checkpoint.pass,
-            checkpoint.pending_end,
-            checkpoint.dispatched_file,
-        ) {
-            (OpeningMusicPass::AwaitingPass, None, None) => Continuation::Ready,
-            (OpeningMusicPass::Open, None, None) => Continuation::Open,
-            (OpeningMusicPass::AwaitingDispatchEnd, None, Some(file)) => {
-                Continuation::OptionsDispatched(file)
-            }
-            (OpeningMusicPass::AwaitingFrameEnd, None, None) => Continuation::WorkEnded,
-            (OpeningMusicPass::AwaitingFrameEnd, Some(ModeEnd::IntroFinished), None) => {
-                Continuation::IntroPublished
-            }
-            (OpeningMusicPass::AwaitingPass, Some(ModeEnd::CeresFlightFinished), None) => {
-                Continuation::FlightFinished
-            }
-            _ => return Err(OpeningCutRefusal::InvalidContinuation),
-        };
+        let continuation = checkpoint.continuation()?;
         let state = SavedOpeningMusicState {
             continuation,
             music: checkpoint.music,
