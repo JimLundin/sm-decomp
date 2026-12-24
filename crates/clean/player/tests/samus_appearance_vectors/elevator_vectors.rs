@@ -198,7 +198,7 @@ fn standing_drawing(
     }
 }
 
-fn art<'a>(cases: impl Iterator<Item = &'a DrawingCase>) -> ElevatorArt<&'a str> {
+fn art(vectors: &vector_file::NonEmpty<ElevatorVector>) -> ElevatorArt<&str> {
     let empty = StandingPoseArt {
         displacement: ArtDisplacement(0),
         steps: BTreeMap::new(),
@@ -207,7 +207,13 @@ fn art<'a>(cases: impl Iterator<Item = &'a DrawingCase>) -> ElevatorArt<&'a str>
         left: empty.clone(),
         right: empty,
     };
-    for case in cases {
+    let drawings = vectors.iter().filter_map(|vector| match &vector.case {
+        Case::Drawing(case) => Some(case),
+        Case::OutsidePose(_) | Case::MissingStep(_) | Case::Interrupted(_) | Case::Recorded(_) => {
+            None
+        }
+    });
+    for case in drawings {
         let (facing, step) = case.look;
         let pose = match standing_side(facing) {
             Side::Left => &mut art.left,
@@ -442,16 +448,7 @@ struct RecordedCut {
 #[test]
 fn elevator_body_vectors() {
     let AppearanceVectors { file, .. } = read_file();
-    let art = art(file
-        .elevator_body
-        .iter()
-        .filter_map(|vector| match &vector.case {
-            Case::Drawing(case) => Some(case),
-            Case::OutsidePose(_)
-            | Case::MissingStep(_)
-            | Case::Interrupted(_)
-            | Case::Recorded(_) => None,
-        }));
+    let art = art(&file.elevator_body);
     let mut checked = 0;
     let mut observation_only = 0;
     for vector in &file.elevator_body {
