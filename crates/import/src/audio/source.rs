@@ -56,7 +56,9 @@ impl Reader<'_> {
     }
 }
 
-pub(super) struct Upload<'rom>(Vec<Region<'rom>>);
+pub(super) struct Upload<'rom> {
+    blocks: Vec<Region<'rom>>,
+}
 
 impl<'rom> Upload<'rom> {
     pub(super) fn read(
@@ -68,29 +70,53 @@ impl<'rom> Upload<'rom> {
     }
 
     pub(super) fn parse(mut bytes: &'rom [u8]) -> Result<Self, Refused> {
-        let mut blocks: Vec<Region<'_>> = Vec::new();
-        while let Some((block, rest)) = upload_block(&blocks, bytes)? {
-            blocks.push(block);
+        let mut upload = Self { blocks: Vec::new() };
+        while let Some(rest) = upload.append(bytes)? {
             bytes = rest;
         }
-        Ok(Self(blocks))
+        Ok(upload)
+    }
+
+    fn append(&mut self, bytes: &'rom [u8]) -> Result<Option<&'rom [u8]>, Refused> {
+        let (&[lo, hi, dest_lo, dest_hi], tail) =
+            bytes.split_first_chunk::<4>().ok_or_else(upload_fault)?;
+        let count = usize::from(u16::from_le_bytes([lo, hi]));
+        if count == 0 {
+            return Ok(None);
+        }
+        let start = usize::from(u16::from_le_bytes([dest_lo, dest_hi]));
+        let end = start.saturating_add(count);
+        if end > 0x1_0000
+            || self
+                .blocks
+                .iter()
+                .any(|block| block.start < end && block.end() > start)
+        {
+            return Err(upload_fault());
+        }
+        let (chunk, rest) = tail.split_at_checked(count).ok_or_else(upload_fault)?;
+        self.blocks.push(Region {
+            start,
+            bytes: chunk,
+        });
+        Ok(Some(rest))
     }
 
     pub(super) fn slice(&self, range: Range<usize>) -> Result<Region<'rom>, Refused> {
-        self.0
+        self.blocks
             .iter()
             .find_map(|block| block.bounded(range.clone()))
             .ok_or_else(pointer_fault)
     }
 
     pub(super) fn overlaps(&self, range: &Range<usize>) -> bool {
-        self.0
+        self.blocks
             .iter()
             .any(|block| block.start < range.end && range.start < block.end())
     }
 
     pub(super) fn block(&self, start: usize) -> Result<Region<'rom>, Refused> {
-        self.0
+        self.blocks
             .iter()
             .find(|block| block.start == start)
             .copied()
@@ -182,7 +208,7 @@ impl<'rom, 'source> Resources<'rom, 'source> {
         let at = range.start;
         if let Some(block) = self
             .area
-            .0
+            .blocks
             .iter()
             .find(|block| block.start <= at && at < block.end())
         {
@@ -190,7 +216,7 @@ impl<'rom, 'source> Resources<'rom, 'source> {
         }
         if self
             .area
-            .0
+            .blocks
             .iter()
             .any(|block| block.start > at && block.start < range.end)
         {
@@ -253,35 +279,6 @@ fn sample_bounds(
         loop_from,
         source_sha256: Sha256::digest(bytes).into(),
     })
-}
-
-fn upload_block<'rom>(
-    blocks: &[Region<'_>],
-    bytes: &'rom [u8],
-) -> Result<Option<(Region<'rom>, &'rom [u8])>, Refused> {
-    let ([lo, hi, dest_lo, dest_hi], tail) =
-        bytes.split_first_chunk::<4>().ok_or_else(upload_fault)?;
-    let count = usize::from(u16::from_le_bytes([*lo, *hi]));
-    if count == 0 {
-        return Ok(None);
-    }
-    let start = usize::from(u16::from_le_bytes([*dest_lo, *dest_hi]));
-    let end = start.saturating_add(count);
-    if end > 0x1_0000
-        || blocks
-            .iter()
-            .any(|block| block.start < end && block.end() > start)
-    {
-        return Err(upload_fault());
-    }
-    let (chunk, rest) = tail.split_at_checked(count).ok_or_else(upload_fault)?;
-    Ok(Some((
-        Region {
-            start,
-            bytes: chunk,
-        },
-        rest,
-    )))
 }
 
 fn entry(base: usize, end: usize, index: u8, width: usize) -> Result<usize, Refused> {
