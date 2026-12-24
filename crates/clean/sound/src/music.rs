@@ -249,30 +249,42 @@ impl TrackState {
     }
 
     fn advance_ramp(&mut self) {
-        let Some(LoudnessRamp {
-            remaining,
-            target,
-            increment,
-        }) = self.ramp.take()
-        else {
-            return;
-        };
-        self.ramp = match count_down(remaining) {
-            Some(left) => {
-                let Loudness(loudness) = self.loudness;
-                self.loudness =
-                    Loudness(add_words(loudness, increment.cast_unsigned()).value.get());
-                Some(LoudnessRamp {
-                    remaining: left,
-                    target,
-                    increment,
-                })
-            }
-            None => {
-                self.loudness = Loudness(fractional(target));
-                None
-            }
-        };
+        if let Some(ramp) = &self.ramp {
+            let RampTurn {
+                loudness,
+                next_ramp,
+            } = ramp.advanced(self.loudness);
+            self.loudness = loudness;
+            self.ramp = next_ramp;
+        }
+    }
+}
+
+struct RampTurn {
+    loudness: Loudness,
+    next_ramp: Option<LoudnessRamp>,
+}
+
+impl LoudnessRamp {
+    fn advanced(&self, Loudness(current): Loudness) -> RampTurn {
+        match count_down(self.remaining) {
+            Some(remaining) => RampTurn {
+                loudness: Loudness(
+                    add_words(current, self.increment.cast_unsigned())
+                        .value
+                        .get(),
+                ),
+                next_ramp: Some(Self {
+                    remaining,
+                    target: self.target,
+                    increment: self.increment,
+                }),
+            },
+            None => RampTurn {
+                loudness: Loudness(fractional(self.target)),
+                next_ramp: None,
+            },
+        }
     }
 }
 
