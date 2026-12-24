@@ -53,7 +53,11 @@ pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
     };
     let stage = ObservedStage::read(word(wram, 0x093f)?);
     let mut fields = state(&stage, &tail)?;
-    fields.extend(wall_fields(walls.into_iter().flatten())?);
+    let native_walls = walls
+        .into_iter()
+        .flatten()
+        .map(|(side, at)| WallSighting { side, at });
+    fields.extend(wall_fields(native_walls)?);
     fields.push(Observation::encoded(
         "ridley.retreat.bound",
         &RetreatBound::read(word(wram, 0x783e)?),
@@ -81,7 +85,10 @@ pub(crate) fn actual(
             .filter(|door| {
                 door.kind() == DoorKind::GetawayWall && matches!(door.cursor.at, At::Before(_))
             })
-            .map(|door| (door.facing(), door.position)),
+            .map(|door| WallSighting {
+                side: door.facing(),
+                at: door.position,
+            }),
     )?);
     let bound = match run.and_then(|current| current.bound) {
         None => RetreatBound::Unreached,
@@ -188,17 +195,34 @@ fn state(stage: &ObservedStage, tail: &RetreatTail) -> Result<Vec<Observation>, 
     ]))
 }
 
-fn wall_fields(
-    walls: impl Iterator<Item = (types::Side, types::Pair<types::Px>)>,
-) -> Result<[Observation; 2], Outcome> {
-    let [mut left, mut right] = [None, None];
-    for (side, position) in walls {
-        let entry = match side {
-            types::Side::Left => &mut left,
-            types::Side::Right => &mut right,
-        };
-        *entry = Some(position);
+struct WallSighting {
+    side: types::Side,
+    at: types::Pair<types::Px>,
+}
+
+#[derive(Default)]
+struct WallPositions {
+    left: Option<types::Pair<types::Px>>,
+    right: Option<types::Pair<types::Px>>,
+}
+
+impl WallPositions {
+    const fn place(self, WallSighting { side, at }: WallSighting) -> Self {
+        match side {
+            types::Side::Left => Self {
+                left: Some(at),
+                right: self.right,
+            },
+            types::Side::Right => Self {
+                left: self.left,
+                right: Some(at),
+            },
+        }
     }
+}
+
+fn wall_fields(walls: impl Iterator<Item = WallSighting>) -> Result<[Observation; 2], Outcome> {
+    let WallPositions { left, right } = walls.fold(WallPositions::default(), WallPositions::place);
     Ok([
         Observation::encoded("ridley.backdrop.left-wall", &left)?,
         Observation::encoded("ridley.backdrop.right-wall", &right)?,
