@@ -30,7 +30,11 @@ fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outc
         video.video.memory.vram.as_mut_slice()[SAMUS_TILES]
             .copy_from_slice(&seed.vram[SAMUS_TILES]);
     });
-    let (plain, mounted, pack) = installations(&fixture.content.assets);
+    let Installations {
+        plain,
+        mounted,
+        pack,
+    } = installations(&fixture.content.assets);
     let plain_station = plain.station().unwrap().clone();
     let mounted_station = mounted.station().unwrap();
     base.production = plain_station
@@ -65,7 +69,13 @@ fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outc
     Ok(())
 }
 
-fn installations(assets: &data::assets::Content) -> (Production, Production, Pack) {
+struct Installations {
+    plain: Production,
+    mounted: Production,
+    pack: Pack,
+}
+
+fn installations(assets: &data::assets::Content) -> Installations {
     let directory = tempfile::tempdir().unwrap();
     let base = directory.path().join("station.sm-content");
     let look = directory.path().join("standing.sm-look");
@@ -83,11 +93,11 @@ fn installations(assets: &data::assets::Content) -> (Production, Production, Pac
         }],
     };
     std::fs::write(&look, canonical::try_to_bytes(&pack).unwrap().as_slice()).unwrap();
-    (
-        Production::load(&base, None).unwrap(),
-        Production::load(&base, Some(&look)).unwrap(),
+    Installations {
+        plain: Production::load(&base, None).unwrap(),
+        mounted: Production::load(&base, Some(&look)).unwrap(),
         pack,
-    )
+    }
 }
 
 pub(crate) fn check_receivers(
@@ -97,7 +107,11 @@ pub(crate) fn check_receivers(
     use data::assets::samus::looks::Fault;
     use game::production::{AdmissionFault, SceneContent};
 
-    let (plain, mut mounted, pack) = installations(&fixture.content.assets);
+    let Installations {
+        plain,
+        mut mounted,
+        pack,
+    } = installations(&fixture.content.assets);
     let at = |cut| &rows.samples[&cut].as_ref().unwrap().saved;
     assert_eq!(plain.save().unwrap(), mounted.save().unwrap());
     let mut wrong = engine::front_end::Rules::REFERENCE;
