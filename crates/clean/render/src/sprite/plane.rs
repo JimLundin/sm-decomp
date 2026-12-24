@@ -12,7 +12,10 @@ const PLANE_ROWS: RangeInclusive<i16> = 0..=255;
 const PLANE_ROW_COUNT: i16 = 256;
 const ROWS_SHOWN: RangeInclusive<i16> = -32..=223;
 const FIRST_ROW_ABOVE: u8 = 224;
-const PARKING_POSITION: (u16, u8) = (384, 224);
+const PARKING_POSITION: PlanePosition = PlanePosition {
+    column: 384,
+    row: 224,
+};
 const SINKING_ROW: u8 = 240;
 const LARGE_CARRY_FROM: u32 = 32_768;
 const SMALL_CARRY_FROM: u32 = 65_536;
@@ -28,21 +31,35 @@ pub enum SpriteDecodedPlace {
 impl SpriteDecodedPlace {
     #[must_use]
     pub const fn encoded_position(self) -> (u16, u8) {
-        match self {
-            Self::Point(point) => (point.x.cast_unsigned(), plane_row(point.y)),
+        let PlanePosition { column, row } = match self {
+            Self::Point(point) => PlanePosition {
+                column: point.x.cast_unsigned(),
+                row: plane_row(point.y),
+            },
             Self::Parked => PARKING_POSITION,
-            Self::Sunk { column } => (column, SINKING_ROW),
-        }
-    }
-
-    fn point(column: u16, row: u8) -> Self {
-        let y = if row < FIRST_ROW_ABOVE {
-            i16::from(row)
-        } else {
-            i16::from(row).strict_sub(PLANE_ROW_COUNT)
+            Self::Sunk { column } => PlanePosition {
+                column,
+                row: SINKING_ROW,
+            },
         };
-        Self::Point(Pair {
-            x: column.cast_signed(),
+        (column, row)
+    }
+}
+
+struct PlanePosition {
+    column: u16,
+    row: u8,
+}
+
+impl PlanePosition {
+    fn decoded(self) -> SpriteDecodedPlace {
+        let y = if self.row < FIRST_ROW_ABOVE {
+            i16::from(self.row)
+        } else {
+            i16::from(self.row).strict_sub(PLANE_ROW_COUNT)
+        };
+        SpriteDecodedPlace::Point(Pair {
+            x: self.column.cast_signed(),
             y,
         })
     }
@@ -57,10 +74,13 @@ pub(super) fn spot(
     let x = column(place.x, dx);
     let dy = i16::from(piece.offset.y());
     match clip {
-        SpriteClip::Wraps => Some(SpriteDecodedPlace::point(
-            x,
-            plane_row(place.y.wrapping_add(dy)),
-        )),
+        SpriteClip::Wraps => Some(
+            PlanePosition {
+                column: x,
+                row: plane_row(place.y.wrapping_add(dy)),
+            }
+            .decoded(),
+        ),
         SpriteClip::LeavesOut(rows) => left_out(rows, x, place.y.wrapping_add(dy)),
         SpriteClip::Parks => Some(parks(x, place.y, dy)),
         SpriteClip::Sinks => Some(sinks(x, place.y, dy)),
@@ -83,7 +103,13 @@ const fn plane_row(y: i16) -> u8 {
 
 fn left_out(rows: SpriteSpan, column: u16, y: i16) -> Option<SpriteDecodedPlace> {
     if rows.holds(y) {
-        Some(SpriteDecodedPlace::point(column, plane_row(y)))
+        Some(
+            PlanePosition {
+                column,
+                row: plane_row(y),
+            }
+            .decoded(),
+        )
     } else {
         None
     }
@@ -101,14 +127,14 @@ fn projected_row(y: i16, dy: i16, visible: &RangeInclusive<i16>) -> Option<u8> {
 
 fn parks(column: u16, y: i16, dy: i16) -> SpriteDecodedPlace {
     match projected_row(y, dy, &ROWS_SHOWN) {
-        Some(row) => SpriteDecodedPlace::point(column, row),
+        Some(row) => PlanePosition { column, row }.decoded(),
         None => SpriteDecodedPlace::Parked,
     }
 }
 
 fn sinks(column: u16, y: i16, dy_and_carry: i16) -> SpriteDecodedPlace {
     match projected_row(y, dy_and_carry, &PLANE_ROWS) {
-        Some(row) => SpriteDecodedPlace::point(column, row),
+        Some(row) => PlanePosition { column, row }.decoded(),
         None => SpriteDecodedPlace::Sunk { column },
     }
 }
