@@ -96,37 +96,41 @@ pub(crate) fn check_demo_origin(frame: &FrameRecord) -> Result<(), Outcome> {
     }
 }
 
-fn opportunity<'a>(
-    prior: Option<&'a FrameRecord>,
-    frame: &FrameRecord,
-) -> Result<(Option<&'a FrameRecord>, Presentation), Outcome> {
-    let Some(previous) = prior else {
-        return Ok((None, Presentation::Hold));
-    };
+enum PriorWork {
+    Runs,
+    Waits,
+}
+
+struct Opportunity {
+    work: PriorWork,
+    drawing: Presentation,
+}
+
+fn opportunity(previous: &FrameRecord, frame: &FrameRecord) -> Result<Opportunity, Outcome> {
     let work = if visibility(previous)? == FightVisibility::InFront
         && word(previous, BEAT)? != word(frame, BEAT)?
     {
-        Some(previous)
+        PriorWork::Runs
     } else {
-        None
+        PriorWork::Waits
     };
     let ending = if finished(frame) {
         CutEnd::Finished
     } else {
         CutEnd::Unfinished
     };
-    let drawing = match (work, ending, visibility(frame)?) {
-        (Some(_), CutEnd::Finished, FightVisibility::InFront) => {
+    let drawing = match (&work, ending, visibility(frame)?) {
+        (PriorWork::Runs, CutEnd::Finished, FightVisibility::InFront) => {
             Presentation::DrawAndPublish(view(frame)?)
         }
-        (Some(_), CutEnd::Unfinished, FightVisibility::InFront) => {
+        (PriorWork::Runs, CutEnd::Unfinished, FightVisibility::InFront) => {
             Presentation::Prepare(view(frame)?)
         }
-        (Some(_), CutEnd::Finished, FightVisibility::Hidden) => Presentation::Hidden,
-        (None, CutEnd::Finished, _) if !finished(previous) => Presentation::Publish,
+        (PriorWork::Runs, CutEnd::Finished, FightVisibility::Hidden) => Presentation::Hidden,
+        (PriorWork::Waits, CutEnd::Finished, _) if !finished(previous) => Presentation::Publish,
         _ => Presentation::Hold,
     };
-    Ok((work, drawing))
+    Ok(Opportunity { work, drawing })
 }
 
 #[derive(Clone, Copy)]
@@ -176,11 +180,24 @@ impl Inputs {
         frame: &FrameRecord,
         content: &Content,
     ) -> Result<(), Outcome> {
-        let (prior_work, drawing) = opportunity(prior, frame)?;
-        let work = prior_work
-            .map(|previous| self.read_work(previous, frame, content))
-            .transpose()?;
-        self.tape.push(Cut { work, drawing });
+        let cut = match prior {
+            None => Cut {
+                work: None,
+                drawing: Presentation::Hold,
+            },
+            Some(previous) => {
+                let Opportunity {
+                    work: prior_work,
+                    drawing,
+                } = opportunity(previous, frame)?;
+                let work = match prior_work {
+                    PriorWork::Runs => Some(self.read_work(previous, frame, content)?),
+                    PriorWork::Waits => None,
+                };
+                Cut { work, drawing }
+            }
+        };
+        self.tape.push(cut);
         Ok(())
     }
 
