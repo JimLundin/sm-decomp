@@ -91,15 +91,26 @@ impl PowerContent {
     }
 
     fn validate_shot(&self, shot: &beam::ShotState) -> Result<(), Fault> {
-        let (body, expected) = match shot {
-            beam::ShotState::Flying { body, .. } => (body, &self.model.flying_clips[body.heading]),
-            beam::ShotState::Impact { body } => (body, &self.model.impact_clip),
-            beam::ShotState::Free { .. } => return Ok(()),
-        };
+        match shot {
+            beam::ShotState::Flying { body, .. } => {
+                self.validate_shot_body(body, self.model.flying_clips[body.heading])
+            }
+            beam::ShotState::Impact { body } => {
+                self.validate_shot_body(body, self.model.impact_clip)
+            }
+            beam::ShotState::Free { .. } => Ok(()),
+        }
+    }
+
+    fn validate_shot_body(
+        &self,
+        body: &beam::ShotBody,
+        expected: beam::ClipId,
+    ) -> Result<(), Fault> {
         if body.kind != beam::ShotKind::Beam {
             return Err(Fault::Applicability);
         }
-        if &body.clip != expected {
+        if body.clip != expected {
             return Err(Fault::Content);
         }
         let clip = self.model.clips.get(&body.clip).ok_or(Fault::Content)?;
