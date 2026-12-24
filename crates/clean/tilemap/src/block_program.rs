@@ -64,9 +64,14 @@ impl Reaction {
         replacements: impl IntoIterator<Item = LookReplacement>,
     ) -> Result<Self, ContentRefusal> {
         self.check_timing()?;
-        let mut seen = EnumMap::<Script, BTreeSet<_>>::default();
+        let mut seen = EnumMap::<Script, BTreeSet<ScriptCell>>::default();
         for LookReplacement { slot, look } in replacements {
-            let first_use = seen[slot.script].insert((slot.step, slot.line, slot.cell));
+            let addressed = ScriptCell {
+                step: slot.step,
+                line: slot.line,
+                cell: slot.cell,
+            };
+            let first_use = seen[slot.script].insert(addressed);
             let cell = match (self.pattern_cell_mut(slot), first_use) {
                 (None, _) => Err(ContentRefusal::MissingSlot(slot)),
                 (Some(_), false) => Err(ContentRefusal::DuplicateSlot(slot)),
@@ -123,6 +128,13 @@ fn check_show_holds(script: Script, program: &Program<Blocks>) -> Result<(), Con
         }
     }
     Ok(())
+}
+
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct ScriptCell {
+    step: StepIndex,
+    line: usize,
+    cell: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
