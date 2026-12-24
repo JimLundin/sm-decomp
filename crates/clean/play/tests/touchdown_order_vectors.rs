@@ -71,12 +71,18 @@ impl ReceiverRefusal {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct LandingGraphics {
+    moves: AppearanceMoves,
+    completed: Figure,
+}
+
 struct Receivers {
     contact: ContactCase,
     air: Air,
     visits: Vec<Exchange>,
     offered: Vec<EffectOffer>,
-    graphics: Option<(AppearanceMoves, Figure)>,
+    graphics: Option<LandingGraphics>,
     cleared: Option<LandingAtmosphereCleared>,
 }
 
@@ -106,7 +112,7 @@ impl TouchdownReceivers for Receivers {
         completed: Figure,
     ) -> Result<(), Self::Refusal> {
         self.visits.push(Exchange::Graphics);
-        self.graphics = Some((moves, completed));
+        self.graphics = Some(LandingGraphics { moves, completed });
         self.cleared = moves
             .landing_atmosphere(self.air, completed)
             .map_err(ReceiverRefusal::Graphics)?;
@@ -199,7 +205,10 @@ fn each_touchdown_visits_contact_then_landing_graphics_with_its_values() {
         if row.visits.contains(&Exchange::Graphics) {
             assert_eq!(
                 receivers.graphics,
-                Some((publication.moves, publication.completed)),
+                Some(LandingGraphics {
+                    moves: publication.moves,
+                    completed: publication.completed,
+                }),
                 "{id}: moves and completed figure"
             );
         }
