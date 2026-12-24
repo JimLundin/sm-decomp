@@ -6,11 +6,16 @@ use crate::replay::played::ReplayStop;
 use crate::replay::played::{rows::Playback, rows::Turn, seed_controller, tests::RoomFixture};
 use crate::replay::sprites::TILE_WORDS;
 use data::assets::art::{Cell, TileRef};
+use game::state::video::ObjectSelect;
 
 fn change_tile(video: &mut Video, address: usize) {
     for word in &mut video.memory.vram.as_mut_slice()[address..address.strict_add(TILE_WORDS)] {
         *word ^= u16::MAX;
     }
+}
+
+const fn alternate_object_bank(ObjectSelect(bits): ObjectSelect) -> ObjectSelect {
+    ObjectSelect(bits ^ 1)
 }
 
 const HALL: &str = "chain-any-0010-DF8D";
@@ -239,7 +244,10 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
         field: "room-video.arrival-beam-art".into(),
     });
     assert_eq!(turn.fields(&mut changed).map(|_| ()), difference);
-    wrong_bank.edit_room(|(_, room, ..)| room.video.committed.objects.0 ^= 1);
+    wrong_bank.edit_room(|(_, room, ..)| {
+        let committed_selection = room.video.committed.objects;
+        room.video.committed.objects = alternate_object_bank(committed_selection);
+    });
     assert_eq!(turn.fields(&mut wrong_bank).map(|_| ()), difference);
 
     let dormant = 514;
@@ -266,7 +274,10 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
         place: (&dormant_row, dormant_local),
     };
     let mut dormant_copy = run.clone();
-    dormant_copy.edit_room(|(_, room, ..)| room.video.committed.objects.0 ^= 1);
+    dormant_copy.edit_room(|(_, room, ..)| {
+        let committed_selection = room.video.committed.objects;
+        room.video.committed.objects = alternate_object_bank(committed_selection);
+    });
     let same = dormant_turn.fields(&mut dormant_copy)? == dormant_turn.fields(&mut run)?;
     assert!(same, "the object bank has no effect on the black picture");
     Ok(())
