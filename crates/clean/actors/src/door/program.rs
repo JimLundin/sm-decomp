@@ -408,6 +408,12 @@ struct DoorEntrance {
     cue: Option<OpeningSound>,
 }
 
+impl DoorEntrance {
+    const fn quiet(phase: Phase) -> Self {
+        Self { phase, cue: None }
+    }
+}
+
 impl DoorTurn {
     pub(crate) const fn new(position: Pair<Px>, inputs: Inputs, rules: &Rules) -> Self {
         Self {
@@ -424,35 +430,42 @@ impl DoorTurn {
 
     fn expected_entrance(&self, kind: DoorKind, phase: Phase) -> DoorEntrance {
         let near = self.passes(DoorCondition::SamusNear);
-        let cue = if phase == Phase::Closed && near {
-            Some(OpeningSound)
-        } else {
-            None
-        };
-        let next = match phase {
-            Phase::Placed => self.first_phase(kind),
-            Phase::Starting | Phase::Open if near => Phase::Open,
-            Phase::Closed if near => Phase::Opening(Quarter::First),
-            Phase::Starting | Phase::Closed | Phase::Closing(Quarter::Fourth) => Phase::Closed,
-            Phase::Open => Phase::Closing(Quarter::First),
-            Phase::Opening(Quarter::First) => Phase::Opening(Quarter::Second),
-            Phase::Opening(Quarter::Second) => Phase::Opening(Quarter::Third),
-            Phase::Opening(Quarter::Third) => Phase::Opening(Quarter::Fourth),
-            Phase::Opening(Quarter::Fourth) => Phase::Open,
-            Phase::Closing(Quarter::First) => Phase::Closing(Quarter::Second),
-            Phase::Closing(Quarter::Second) => Phase::Closing(Quarter::Third),
-            Phase::Closing(Quarter::Third) => Phase::Closing(Quarter::Fourth),
-            Phase::Lingering => Phase::Slamming(Quarter::First),
-            Phase::Slamming(Quarter::First) => Phase::Slamming(Quarter::Second),
-            Phase::Slamming(Quarter::Second) => Phase::Slamming(Quarter::Third),
-            Phase::Slamming(Quarter::Third) => Phase::Slamming(Quarter::Fourth),
-            Phase::Slamming(Quarter::Fourth) => Phase::Slammed,
-            Phase::Locked if self.passes(DoorCondition::RidleyDefeated) => Phase::Closed,
-            Phase::Slammed | Phase::Locked => Phase::Locked,
-            Phase::Standing | Phase::Unseen => self.wall_phase(),
-            Phase::Wall => Phase::Wall,
-        };
-        DoorEntrance { phase: next, cue }
+        match phase {
+            Phase::Placed => DoorEntrance::quiet(self.first_phase(kind)),
+            Phase::Starting | Phase::Open if near => DoorEntrance::quiet(Phase::Open),
+            Phase::Closed if near => DoorEntrance {
+                phase: Phase::Opening(Quarter::First),
+                cue: Some(OpeningSound),
+            },
+            Phase::Starting | Phase::Closed | Phase::Closing(Quarter::Fourth) => {
+                DoorEntrance::quiet(Phase::Closed)
+            }
+            Phase::Open => DoorEntrance::quiet(Phase::Closing(Quarter::First)),
+            Phase::Opening(Quarter::First) => DoorEntrance::quiet(Phase::Opening(Quarter::Second)),
+            Phase::Opening(Quarter::Second) => DoorEntrance::quiet(Phase::Opening(Quarter::Third)),
+            Phase::Opening(Quarter::Third) => DoorEntrance::quiet(Phase::Opening(Quarter::Fourth)),
+            Phase::Opening(Quarter::Fourth) => DoorEntrance::quiet(Phase::Open),
+            Phase::Closing(Quarter::First) => DoorEntrance::quiet(Phase::Closing(Quarter::Second)),
+            Phase::Closing(Quarter::Second) => DoorEntrance::quiet(Phase::Closing(Quarter::Third)),
+            Phase::Closing(Quarter::Third) => DoorEntrance::quiet(Phase::Closing(Quarter::Fourth)),
+            Phase::Lingering => DoorEntrance::quiet(Phase::Slamming(Quarter::First)),
+            Phase::Slamming(Quarter::First) => {
+                DoorEntrance::quiet(Phase::Slamming(Quarter::Second))
+            }
+            Phase::Slamming(Quarter::Second) => {
+                DoorEntrance::quiet(Phase::Slamming(Quarter::Third))
+            }
+            Phase::Slamming(Quarter::Third) => {
+                DoorEntrance::quiet(Phase::Slamming(Quarter::Fourth))
+            }
+            Phase::Slamming(Quarter::Fourth) => DoorEntrance::quiet(Phase::Slammed),
+            Phase::Locked if self.passes(DoorCondition::RidleyDefeated) => {
+                DoorEntrance::quiet(Phase::Closed)
+            }
+            Phase::Slammed | Phase::Locked => DoorEntrance::quiet(Phase::Locked),
+            Phase::Standing | Phase::Unseen => DoorEntrance::quiet(self.wall_phase()),
+            Phase::Wall => DoorEntrance::quiet(Phase::Wall),
+        }
     }
 
     fn first_phase(&self, kind: DoorKind) -> Phase {
