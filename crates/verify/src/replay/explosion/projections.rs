@@ -340,10 +340,10 @@ fn scene(record: &FrameRecord, stage: Stage) -> Result<[Observation; 3], Outcome
         .chain(native_point(record, 2)?)
         .collect();
     let frame = match word(record, 0x1a5d)? {
-        0x8fe7 => BackdropFrame::Second,
-        0x93d1 => BackdropFrame::First,
-        _ => return Err(data_failure(Some(record.index), "native station backdrop")),
-    };
+        0x8fe7 => Ok(BackdropFrame::Second),
+        0x93d1 => Ok(BackdropFrame::First),
+        _ => Err(data_failure(Some(record.index), "native station backdrop")),
+    }?;
     Ok([pose, timers, backdrop(sky, frame)?])
 }
 
