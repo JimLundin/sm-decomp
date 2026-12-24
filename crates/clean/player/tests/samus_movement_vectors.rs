@@ -4,12 +4,13 @@ use core::fmt;
 use core::num::Wrapping;
 use player::appearance::TouchdownGraphics;
 use player::controls::{ControllerSample, MovementActions};
+use player::movement::rules::Limits;
 use player::movement::{
     AimStep, AnimationHandover, Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels,
     DrawnJumpHistory, Effect, FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met,
     Moment, MovementFrame, MovementRules, Outcome, Phase, PoseSupport, Push, PushFrames, PushStart,
     Question, Refused, Run, Samus, Seat, SpeedCap, TravelDistance, TravelKind, TravelledDistances,
-    Unmoved, Vertical, WallTest,
+    Unmoved, Vertical, WallTest, WithItem,
 };
 use player::pose::{Action, Aim, Body, ClipEnd, Gun, LandedFrom, Legs, Pose, Sprite, Turn};
 use serde::Deserialize;
@@ -562,40 +563,50 @@ struct RulesTable {
 }
 
 impl RulesTable {
-    fn applied(&self, mut rules: MovementRules) -> MovementRules {
-        set(&mut rules.dash_gain, self.dash_gain);
-        set(&mut rules.aim_step, self.aim_step);
-        set(&mut rules.elevator_descent, self.elevator_descent);
-        set(&mut rules.jump.without, self.jump_speed);
-        set(&mut rules.ground_pull, self.ground_pull);
-        set(&mut rules.crouch_lowers, self.crouch_lowers);
-        set(&mut rules.gravity, self.gravity);
-        set(&mut rules.wall_reach, self.wall_reach);
-        set(&mut rules.push_rise, self.push_rise);
-        set(&mut rules.push.step, self.push_gain);
-        set(&mut rules.push_brake, self.push_brake);
-        set(&mut rules.push.top, self.push_top);
-        set(&mut rules.leap.step, self.leap_gain);
-        set(&mut rules.leap.top, self.leap_top);
-        set_px(&mut rules.small_body, self.small_body);
-        set_px(&mut rules.bounce_threshold, self.bounce_threshold);
-        set_px(&mut rules.move_limit, self.move_limit);
-        if let Some(cap) = self.speed_cap {
-            rules.speed_cap = cap.model();
+    fn applied(&self, rules: MovementRules) -> MovementRules {
+        let jump = rules.jump;
+        MovementRules {
+            dash_gain: fixed_or(self.dash_gain, rules.dash_gain),
+            aim_step: fixed_or(self.aim_step, rules.aim_step),
+            elevator_descent: fixed_or(self.elevator_descent, rules.elevator_descent),
+            jump: WithItem {
+                without: fixed_or(self.jump_speed, jump.without),
+                ..jump
+            },
+            ground_pull: fixed_or(self.ground_pull, rules.ground_pull),
+            crouch_lowers: fixed_or(self.crouch_lowers, rules.crouch_lowers),
+            gravity: fixed_or(self.gravity, rules.gravity),
+            wall_reach: fixed_or(self.wall_reach, rules.wall_reach),
+            push_rise: fixed_or(self.push_rise, rules.push_rise),
+            push: Limits {
+                step: fixed_or(self.push_gain, rules.push.step),
+                top: fixed_or(self.push_top, rules.push.top),
+            },
+            push_brake: fixed_or(self.push_brake, rules.push_brake),
+            leap: Limits {
+                step: fixed_or(self.leap_gain, rules.leap.step),
+                top: fixed_or(self.leap_top, rules.leap.top),
+            },
+            small_body: px_or(self.small_body, rules.small_body),
+            bounce_threshold: px_or(self.bounce_threshold, rules.bounce_threshold),
+            move_limit: px_or(self.move_limit, rules.move_limit),
+            speed_cap: match self.speed_cap {
+                Some(name) => name.model(),
+                None => rules.speed_cap,
+            },
+            ..rules
         }
-        rules
     }
 }
 
-const fn set(value: &mut Fixed, q: Option<Fixed>) {
-    if let Some(fixed) = q {
-        *value = fixed;
-    }
+fn fixed_or(given: Option<Fixed>, base: Fixed) -> Fixed {
+    given.unwrap_or(base)
 }
 
-const fn set_px(value: &mut Px, n: Option<u16>) {
-    if let Some(count) = n {
-        *value = Wrapping(count);
+const fn px_or(given: Option<u16>, base: Px) -> Px {
+    match given {
+        Some(pixels) => Wrapping(pixels),
+        None => base,
     }
 }
 
