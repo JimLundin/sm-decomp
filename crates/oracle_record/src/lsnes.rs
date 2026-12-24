@@ -337,33 +337,48 @@ fn decode_streams(bytes: &[u8]) -> Result<DecodedStreams, RawError> {
     })
 }
 
+const APU_ROW_WIDTH: usize = 3;
+
+struct ApuRow {
+    kind: u8,
+    port: u8,
+    value: u8,
+}
+
+impl ApuRow {
+    fn decode(bytes: [u8; APU_ROW_WIDTH]) -> Result<ApuAccess, RawError> {
+        let [kind, port, value] = bytes;
+        Self { kind, port, value }.admit()
+    }
+
+    fn admit(self) -> Result<ApuAccess, RawError> {
+        let Self { kind, port, value } = self;
+        if port > 3 {
+            Err(RawError::Tag {
+                field: "apu port",
+                tag: port,
+            })
+        } else {
+            Ok(ApuAccess {
+                kind: raw_tag("apu kind", kind, &ApuAccessKind::TAGS)?,
+                port,
+                value,
+            })
+        }
+    }
+}
+
 fn decode_apu(bytes: &[u8], stream_length: usize) -> Result<Vec<ApuAccess>, RawError> {
     let short = || RawError::StreamsCutShort(stream_length);
     let (count, records) = bytes.split_first_chunk::<4>().ok_or_else(short)?;
     let total = usize::try_from(u32::from_le_bytes(*count)).map_err(|_| short())?;
-    let length = total.checked_mul(3).ok_or_else(short)?;
+    let length = total.checked_mul(APU_ROW_WIDTH).ok_or_else(short)?;
     let (accesses, tail) = records.split_at_checked(length).ok_or_else(short)?;
     if !tail.is_empty() {
         return Err(RawError::TrailingStreams(tail.len()));
     }
-    let (entries, _) = accesses.as_chunks::<3>();
-    entries
-        .iter()
-        .map(|&[kind, port, value]| {
-            if port > 3 {
-                Err(RawError::Tag {
-                    field: "apu port",
-                    tag: port,
-                })
-            } else {
-                Ok(ApuAccess {
-                    kind: raw_tag("apu kind", kind, &ApuAccessKind::TAGS)?,
-                    port,
-                    value,
-                })
-            }
-        })
-        .collect()
+    let (entries, _) = accesses.as_chunks::<APU_ROW_WIDTH>();
+    entries.iter().copied().map(ApuRow::decode).collect()
 }
 
 pub fn read(bytes: &[u8]) -> Result<FrameRecord, RawError> {
