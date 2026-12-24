@@ -3555,10 +3555,10 @@ impl GetawayTable {
 
     fn deferred(&self) -> Option<(Pose, ())> {
         let action = match self.choice? {
-            DeferredChoice::None => return None,
-            DeferredChoice::Other => Action::StandingUp,
-            DeferredChoice::BackwardLeap => Action::Leaping,
-        };
+            DeferredChoice::None => None,
+            DeferredChoice::Other => Some(Action::StandingUp),
+            DeferredChoice::BackwardLeap => Some(Action::Leaping),
+        }?;
         Some((
             Pose {
                 action,
