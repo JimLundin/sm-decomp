@@ -112,9 +112,11 @@ impl Shaft {
             && self.hall.is_valid()
             && self.elevator.is_valid()
             && !self.hall.overlaps(&self.elevator)
-            && self
-                .elevator
-                .contains((&self.elevator.row, self.following_vent.cut))
+            && self.elevator.covers(
+                &self.elevator.row,
+                self.following_vent.cut,
+                self.following_vent.cut,
+            )
             && usize::from(self.following_vent.slot) < OAM_SPRITES
             && [self.prepared_prefix, self.locked_prefix]
                 .into_iter()
