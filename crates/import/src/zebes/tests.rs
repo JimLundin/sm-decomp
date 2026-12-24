@@ -1,4 +1,4 @@
-use super::{Ending, PALETTES, effect};
+use super::{EffectShape, Ending, PALETTES, effect};
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::zebes::{Colour, ColourEffect};
@@ -13,7 +13,15 @@ fn read(words: &[u16], ending: Ending) -> Result<ColourEffect, Refused> {
     );
     bytes.extend(words.iter().copied().flat_map(u16::to_le_bytes));
     let reader = Reader::new(Lorom::new(&bytes), "test palette clip");
-    effect(reader, 0x8000, (1, 1), ending)
+    effect(
+        reader,
+        0x8000,
+        EffectShape {
+            rows: 1,
+            colours_per_row: 1,
+        },
+        ending,
+    )
 }
 
 #[test]

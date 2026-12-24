@@ -68,22 +68,25 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
     let bright = ColourEffectRef(2);
     let dim = ColourEffectRef(3);
     let (light, navigation) = navigation_light(rom)?;
-    let read_effect = |record, definition, count, width, end| {
-        effect(read.record(record), definition, (count, width), end)
-    };
+    let read_effect =
+        |record, definition, shape, end| effect(read.record(record), definition, shape, end);
+    let accent = read_effect(
+        "Zebes engine accent",
+        0xe1a8,
+        ENGINE_SHAPE,
+        Ending::StartsOver,
+    )?;
+    let brightening = read_effect(
+        "Zebes caption brightening",
+        0xe1b0,
+        CAPTION_SHAPE,
+        Ending::Ends,
+    )?;
+    let dimming = read_effect("Zebes caption dimming", 0xe1b4, CAPTION_SHAPE, Ending::Ends)?;
     let effects = EffectContent::from([
-        (
-            engine,
-            read_effect("Zebes engine accent", 0xe1a8, 2, 1, Ending::StartsOver)?,
-        ),
-        (
-            bright,
-            read_effect("Zebes caption brightening", 0xe1b0, 8, 3, Ending::Ends)?,
-        ),
-        (
-            dim,
-            read_effect("Zebes caption dimming", 0xe1b4, 8, 3, Ending::Ends)?,
-        ),
+        (engine, accent),
+        (bright, brightening),
+        (dim, dimming),
         (light, navigation),
     ]);
     let caption_hold = |at| hold(read.record("Zebes caption holds"), Place::new(SCENE, at));
@@ -158,7 +161,10 @@ pub fn navigation_light(rom: Lorom<'_>) -> Result<(ColourEffectRef, ColourEffect
         effect(
             Reader::new(rom, "station navigation light"),
             0xe1b8,
-            (14, 2),
+            EffectShape {
+                rows: 14,
+                colours_per_row: 2,
+            },
             Ending::StartsOver,
         )?,
     ))
@@ -205,6 +211,20 @@ fn picture(
     }
 }
 
+struct EffectShape {
+    rows: usize,
+    colours_per_row: usize,
+}
+
+const ENGINE_SHAPE: EffectShape = EffectShape {
+    rows: 2,
+    colours_per_row: 1,
+};
+const CAPTION_SHAPE: EffectShape = EffectShape {
+    rows: 8,
+    colours_per_row: 3,
+};
+
 #[derive(Clone, Copy)]
 enum Ending {
     StartsOver,
@@ -214,7 +234,10 @@ enum Ending {
 fn effect(
     read: Reader<'_>,
     definition: u16,
-    (count, width): (usize, usize),
+    EffectShape {
+        rows: row_count,
+        colours_per_row,
+    }: EffectShape,
     end: Ending,
 ) -> Result<ColourEffect, Refused> {
     let list = read.word(Place::new(PALETTES, definition.wrapping_add(2)))?;
@@ -229,17 +252,17 @@ fn effect(
         cursor = Place::new(PALETTES, read.word(read.advance(cursor, 2)?)?);
     }
     let start = cursor.offset;
-    let mut rows = Vec::with_capacity(count.saturating_add(1));
-    for _ in 0..count {
+    let mut rows = Vec::with_capacity(row_count.saturating_add(1));
+    for _ in 0..row_count {
         let duration = Frames::new(read.word(cursor)?)
             .filter(|frames| frames.get() < 0x8000)
             .ok_or_else(|| read.refused(Why::Range))?;
         let colours = read
-            .words(read.advance(cursor, 2)?, width)?
+            .words(read.advance(cursor, 2)?, colours_per_row)?
             .into_iter()
             .map(|bits| Colour::new(bits).ok_or_else(|| read.refused(Why::Layout)))
             .collect::<Result<Vec<_>, _>>()?;
-        cursor = read.advance(cursor, width.saturating_mul(2).saturating_add(2))?;
+        cursor = read.advance(cursor, colours_per_row.saturating_mul(2).saturating_add(2))?;
         if read.word(cursor)? != 0xc595 {
             return Err(read.refused(Why::Layout));
         }
