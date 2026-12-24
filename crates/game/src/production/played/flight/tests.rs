@@ -171,10 +171,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
     let initial = crate::production::played::tests::state(Vec::new());
     let art = scene();
     let format = Format::test_format();
-    let rules = checkpoint::Rules {
-        scene: Rules::REFERENCE,
-        sprites: budget::Rules::REFERENCE,
-    };
+    let rules = checkpoint::Rules::REFERENCE;
     let owners = checkpoint::Continuation {
         journey: Journey::start(),
         opening: OpeningMusicState::POWER_ON,
@@ -213,14 +210,21 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
     let saved = live.save().unwrap();
     assert_eq!(live.restore_from(&saved).unwrap(), live);
 
-    let mut different_art = art.clone();
-    different_art.origin.x = 1;
+    let base_art = art.clone();
+    let origin = Pair {
+        x: 1,
+        y: base_art.origin.y,
+    };
+    let different_art = Scene { origin, ..base_art };
     assert_eq!(
         admit(different_art, rules).restore_from(&saved),
         Err(AdmissionFault::ContentChanged)
     );
-    let mut different_rules = rules;
-    different_rules.scene.rhythm = render::light::FadeCount::constant::<2>();
+    let rhythm = render::light::FadeCount::constant::<2>();
+    let different_rules = checkpoint::Rules {
+        scene: Rules { rhythm },
+        ..rules
+    };
     assert_eq!(
         admit(art.clone(), different_rules).restore_from(&saved),
         Err(AdmissionFault::RulesChanged)
