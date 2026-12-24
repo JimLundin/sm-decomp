@@ -559,16 +559,38 @@ fn the_screens_load_only_as_50() {
 
 #[test]
 fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
+    enum ProgramOffers {
+        One([EffectOffer; 1]),
+        Two([EffectOffer; 2]),
+    }
+
+    struct ProgramRow {
+        family: Family,
+        offers: ProgramOffers,
+    }
+
     let crumble = EffectOffer::usual(CueId::BlockCrumbles);
     let speed = EffectOffer::usual(CueId::BlockBreaksOnContact);
     let super_missile = EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::SuperMissileBlock);
     let bomb_contact = EffectOffer::new(CueId::BlockBreaksOnContact, EffectOccasion::BombBlock);
     let bomb_break = EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::BombBlock);
-    let rows: [(Family, &[EffectOffer]); 4] = [
-        (Family::Crumble, &[crumble]),
-        (Family::Speed, &[speed]),
-        (Family::SuperMissile, &[super_missile]),
-        (Family::Bomb, &[bomb_contact, bomb_break]),
+    let rows = [
+        ProgramRow {
+            family: Family::Crumble,
+            offers: ProgramOffers::One([crumble]),
+        },
+        ProgramRow {
+            family: Family::Speed,
+            offers: ProgramOffers::One([speed]),
+        },
+        ProgramRow {
+            family: Family::SuperMissile,
+            offers: ProgramOffers::One([super_missile]),
+        },
+        ProgramRow {
+            family: Family::Bomb,
+            offers: ProgramOffers::Two([bomb_contact, bomb_break]),
+        },
     ];
     let mut state = State {
         cells: room_cells(),
@@ -576,8 +598,12 @@ fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
         screens: screens(),
     };
     let mut reactions = BTreeMap::new();
-    for (place, (family, offers)) in rows.into_iter().enumerate() {
+    for (place, ProgramRow { family, offers }) in rows.into_iter().enumerate() {
         let name = ReactionName(format!("place-{place}"));
+        let signals = match &offers {
+            ProgramOffers::One(one) => one.as_slice(),
+            ProgramOffers::Two(two) => two.as_slice(),
+        };
         let _ = reactions.insert(
             name.clone(),
             Reaction {
@@ -585,7 +611,7 @@ fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
                 whole_look: None,
                 first_wait: Frames::ONE,
                 scripts: enum_map! {
-                    Script::Broken => Program(offers.iter().copied().map(Step::Signal).collect()),
+                    Script::Broken => Program(signals.iter().copied().map(Step::Signal).collect()),
                     Script::Revealed | Script::Touched => Program(Vec::new()),
                 },
             },
