@@ -70,12 +70,12 @@ fn permissions(
 ) -> Result<CutPermissions, UnsupportedCutCoverage> {
     let scene_work_end = match (end.completion, end.work) {
         (CutEnd::Finished, OpeningWorkTiming::MayEnd) => {
-            return Err(UnsupportedCutCoverage::EarlyEndAtFrameEnd);
+            Err(UnsupportedCutCoverage::EarlyEndAtFrameEnd)
         }
         (CutEnd::Finished, OpeningWorkTiming::AtFrameEnd)
-        | (CutEnd::Unfinished, OpeningWorkTiming::MayEnd) => Offer::Offered,
-        (CutEnd::Unfinished, OpeningWorkTiming::AtFrameEnd) => Offer::Withheld,
-    };
+        | (CutEnd::Unfinished, OpeningWorkTiming::MayEnd) => Ok(Offer::Offered),
+        (CutEnd::Unfinished, OpeningWorkTiming::AtFrameEnd) => Ok(Offer::Withheld),
+    }?;
     let permissions = match (timing, end.completion) {
         (IntroCutTiming::Ordinary, CutEnd::Finished) => CutPermissions::ALL,
         (IntroCutTiming::Ordinary, CutEnd::Unfinished) => CutPermissions::NONE,
