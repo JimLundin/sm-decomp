@@ -16,14 +16,10 @@ fn header() -> [u8; HEADER] {
 }
 
 fn streams(tag: u8, tail: &[u8]) -> Vec<u8> {
-    let mut bytes = header().to_vec();
-    bytes.extend_from_slice(b"OHS2");
-    bytes.push(tag);
+    let header = header();
     let mut ppu = [0; PPU_BYTES];
     ppu[0] = 10;
-    bytes.extend_from_slice(&ppu);
-    bytes.extend_from_slice(tail);
-    bytes
+    [header.as_slice(), b"OHS2", &[tag], &ppu, tail].concat()
 }
 
 #[test]
@@ -137,8 +133,7 @@ fn legacy_headers_and_tags_are_refused() {
     unknown_cut[4] = 3;
     assert_eq!(decode(&unknown_cut, &mut blank()), Err(RawError::Kind(3)));
 
-    let mut old_streams = valid.to_vec();
-    old_streams.extend_from_slice(b"OHS1\x04");
+    let old_streams: Vec<u8> = [valid.as_slice(), b"OHS1\x04"].concat();
     assert_eq!(
         decode(&old_streams, &mut blank()),
         Err(RawError::NoStreamsHeader)
