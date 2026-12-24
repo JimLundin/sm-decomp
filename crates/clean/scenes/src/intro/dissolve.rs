@@ -1,4 +1,6 @@
-use crate::intro::state::{FadeChannel, FadingColour, FadingColours, IntroStage, IntroState};
+use crate::intro::state::{
+    FadeChannel, FadingColour, FadingColours, IntroPaletteSlot, IntroStage, IntroState,
+};
 use enum_map::EnumMap;
 use render::{Colour, Palette};
 use types::bounded::add_words;
@@ -155,13 +157,13 @@ impl IntroState {
     pub(crate) fn dissolve_begins(
         &mut self,
         content: &IntroContent,
-        black: &[u8],
+        black: &[IntroPaletteSlot],
         report: &mut IntroReport,
     ) {
         self.colours = FadingColours(EnumMap::from_array(
             content.full.0.map(FadingColour::at_full),
         ));
-        for &index in black {
+        for &IntroPaletteSlot(index) in black {
             self.colours.colour_mut(index).blacken();
         }
         report.colours = Some(shown(&self.colours));
@@ -208,8 +210,8 @@ pub(crate) const fn on_beat(count: u16) -> bool {
 }
 
 impl FadingColours {
-    fn move_members(&mut self, members: &[u8], way: Move) {
-        for &index in members {
+    fn move_members(&mut self, members: &[IntroPaletteSlot], way: Move) {
+        for &IntroPaletteSlot(index) in members {
             self.colour_mut(index).move_levels(way);
         }
     }

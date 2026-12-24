@@ -9,8 +9,8 @@ use render::light::{FadeCount, Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::intro::state::{
     Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadeChannel,
-    FadingColour, FadingColours, FightVisibility, Glow, Glows, Hold, IntroStage, IntroState,
-    PageScript, Pan, RoomTurnCheckpoint, Script, ScriptPlace, StageWait, TextPlace,
+    FadingColour, FadingColours, FightVisibility, Glow, Glows, Hold, IntroPaletteSlot, IntroStage,
+    IntroState, PageScript, Pan, RoomTurnCheckpoint, Script, ScriptPlace, StageWait, TextPlace,
 };
 use scenes::intro::{
     AdvancePress, DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, EncounterReplies,
@@ -139,14 +139,14 @@ struct Sets {
     to_text: Option<SetsOfDissolve>,
     into_fight: Option<SetsOfDissolve>,
     out_of_fight: Option<SetsOfDissolve>,
-    text: Option<Vec<u8>>,
+    text: Option<Vec<IntroPaletteSlot>>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SetsOfDissolve {
-    dims: Vec<u8>,
-    brightens: Vec<u8>,
+    dims: Vec<IntroPaletteSlot>,
+    brightens: Vec<IntroPaletteSlot>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]

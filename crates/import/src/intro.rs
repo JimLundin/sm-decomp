@@ -3,6 +3,7 @@ use crate::rom::Lorom;
 use core::num::Wrapping;
 use data::assets::intro::{GridSize, Palette, Scene};
 use enum_map::{EnumMap, enum_map};
+use scenes::intro::state::IntroPaletteSlot;
 use scenes::intro::state::{
     CaretScript, EyesScript, IntroPictures, Letter, PageScript, PictureName, Script, Shows, Signal,
     TextPlace,
@@ -311,7 +312,7 @@ pub(crate) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refu
         caret: EnumMap::from_array([caret_steady_script, caret_blinking_script]),
         full,
         sets: dissolve_sets(),
-        text: indices(&TEXT_COLOURS),
+        text: slots(&TEXT_COLOURS),
         caret_colours,
         caret_home: Pair {
             x: Wrapping(x),
@@ -355,28 +356,38 @@ fn scene_art(rom: Lorom<'_>) -> Result<SceneArt, Refused> {
     })
 }
 
-fn indices(ranges: &[core::ops::Range<u8>]) -> Vec<u8> {
-    ranges.iter().flat_map(Clone::clone).collect()
+fn slots(ranges: &[core::ops::Range<u8>]) -> Vec<IntroPaletteSlot> {
+    ranges
+        .iter()
+        .flat_map(Clone::clone)
+        .map(IntroPaletteSlot)
+        .collect()
 }
 
 fn dissolve_sets() -> EnumMap<Dissolve, DissolveSets> {
-    let fight = || FIGHT_COLOURS.into_iter().flatten().collect();
+    let fight = || {
+        FIGHT_COLOURS
+            .into_iter()
+            .flatten()
+            .map(IntroPaletteSlot)
+            .collect()
+    };
     enum_map! {
         Dissolve::IntoFight => DissolveSets {
-        dims: indices(&TEXT_AND_FRAME),
+        dims: slots(&TEXT_AND_FRAME),
         brightens: fight(),
     },
         Dissolve::OutOfFight => DissolveSets {
         dims: fight(),
-        brightens: indices(&TEXT_COLOURS),
+        brightens: slots(&TEXT_COLOURS),
     },
         Dissolve::ToScene => DissolveSets {
-        dims: indices(&TEXT_AND_FRAME),
-        brightens: indices(&PICTURE_COLOURS),
+        dims: slots(&TEXT_AND_FRAME),
+        brightens: slots(&PICTURE_COLOURS),
     },
         Dissolve::ToText => DissolveSets {
-        dims: indices(&PICTURE_COLOURS),
-        brightens: indices(&TEXT_COLOURS),
+        dims: slots(&PICTURE_COLOURS),
+        brightens: slots(&TEXT_COLOURS),
     },
     }
 }

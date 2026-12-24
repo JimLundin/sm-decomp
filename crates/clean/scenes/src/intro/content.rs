@@ -1,4 +1,4 @@
-use crate::intro::state::{BabyScript, CaretScript, EyesScript, PageScript};
+use crate::intro::state::{BabyScript, CaretScript, EyesScript, IntroPaletteSlot, PageScript};
 use enum_map::{Enum, EnumMap};
 use render::{Colour, Palette};
 use serde::{Deserialize, Serialize};
@@ -16,8 +16,8 @@ pub enum Dissolve {
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct DissolveSets {
-    pub dims: Vec<u8>,
-    pub brightens: Vec<u8>,
+    pub dims: Vec<IntroPaletteSlot>,
+    pub brightens: Vec<IntroPaletteSlot>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -34,7 +34,7 @@ pub struct IntroContent {
     pub caret: EnumMap<CaretScript, Script>,
     pub full: Palette,
     pub sets: EnumMap<Dissolve, DissolveSets>,
-    pub text: Vec<u8>,
+    pub text: Vec<IntroPaletteSlot>,
     pub caret_colours: Vec<IndexedColour>,
     pub caret_home: Pair<Px>,
 }

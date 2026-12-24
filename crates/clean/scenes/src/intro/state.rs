@@ -213,6 +213,18 @@ impl From<FadingColour> for SavedFadingColour {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(transparent)]
+#[repr(transparent)]
+pub struct IntroPaletteSlot(pub u8);
+
+impl fmt::Debug for IntroPaletteSlot {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self(index) = self;
+        fmt::Debug::fmt(index, out)
+    }
+}
+
 pub const SCENE_COLOURS: usize = render::PALETTE_SLOTS;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
