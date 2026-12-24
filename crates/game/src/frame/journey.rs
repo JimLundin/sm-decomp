@@ -69,10 +69,10 @@ impl Journey {
 
 impl SavedProduction {
     pub(super) const fn require_scoped(&self) -> Result<(), AdmissionFault> {
-        if self.file.is_some() {
-            return Err(AdmissionFault::WrongScope);
+        match &self.file {
+            Some(_) => Err(AdmissionFault::WrongScope),
+            None => Ok(()),
         }
-        Ok(())
     }
 }
 
