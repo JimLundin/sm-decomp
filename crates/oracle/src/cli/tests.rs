@@ -226,9 +226,12 @@ fn movie_missing_and_malformed_operands_return_errors() -> Result<(), String> {
         &["--unknown"],
     ];
     for tail in tail_cases {
-        let mut values = Vec::from(["rom", "pads"]);
-        values.extend_from_slice(tail);
-        let error = MovieRequest::parse(&args(&values))
+        let values: Vec<String> = ["rom", "pads"]
+            .into_iter()
+            .chain(tail.iter().copied())
+            .map(str::to_owned)
+            .collect();
+        let error = MovieRequest::parse(&values)
             .err()
             .ok_or_else(|| format!("accepted malformed movie options {tail:?}"))?;
         match error {
@@ -254,17 +257,28 @@ fn movie_initial_movie_starts_at_power_on_and_cannot_resume_a_ladder() {
         request.start,
         super::requests::MovieStart::InitialMovie(PathBuf::from("initial.lsmv"))
     );
-    let mut resume = opts.to_vec();
-    resume.extend_from_slice(&["--from", "start.lss", "100"]);
+    let [rom, inputs, initial_movie, initial_path] = opts;
+    let resume = [
+        rom,
+        inputs,
+        initial_movie,
+        initial_path,
+        "--from",
+        "start.lss",
+        "100",
+    ];
     assert_eq!(movie(&args(&resume)), Err(RequestError::Compatibility));
-    let mut options = opts.to_vec();
-    options.extend_from_slice(&[
+    let options = [
+        rom,
+        inputs,
+        initial_movie,
+        initial_path,
         "--native-seeds",
         "native.toml",
         "native",
         "--from-ladder",
         "ladder",
-    ]);
+    ];
     assert_eq!(movie(&args(&options)), Err(RequestError::Compatibility));
 }
 
@@ -397,9 +411,12 @@ fn corpus_missing_operands_and_compatibility_are_rejected() -> Result<(), String
         &["--cache", "dir", "--no-memories"],
     ];
     for tail in tail_cases {
-        let mut values = Vec::from(["rom", "lock", "data"]);
-        values.extend_from_slice(tail);
-        let _ = CorpusRequest::parse(&args(&values))
+        let values: Vec<String> = ["rom", "lock", "data"]
+            .into_iter()
+            .chain(tail.iter().copied())
+            .map(str::to_owned)
+            .collect();
+        let _ = CorpusRequest::parse(&values)
             .err()
             .ok_or_else(|| format!("accepted malformed corpus options {tail:?}"))?;
     }
