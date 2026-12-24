@@ -33,12 +33,34 @@ fn an_entry_is_four_little_endian_words_in_reading_order_each_a_cell() {
 
 #[test]
 fn a_tile_takes_each_pixel_from_a_bit_of_each_of_four_planes() {
-    let mut bytes = [0; 32];
-    bytes[0] = 0x80;
-    bytes[1] = 0x40;
-    bytes[30] = 0x01;
-    bytes[31] = 0x01;
-    let tile = sheet(&bytes, Depth::Four).unwrap().as_slice()[0];
+    const PLANE_ZERO: u8 = 0x80;
+    const PLANE_ONE: u8 = 0x40;
+    const PLANE_TWO: u8 = 0x01;
+    const PLANE_THREE: u8 = 0x01;
+    const EMPTY_ROW: [u8; 2] = [0; 2];
+    let low_rows = [
+        [PLANE_ZERO, PLANE_ONE],
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+    ];
+    let high_rows = [
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+        EMPTY_ROW,
+        [PLANE_TWO, PLANE_THREE],
+    ];
+    let pairs = [low_rows, high_rows];
+    let bytes = pairs.as_flattened().as_flattened();
+    let tile = sheet(bytes, Depth::Four).unwrap().as_slice()[0];
     assert_eq!(tile.0[0][..2], [1, 2]);
     assert_eq!(tile.0[7][7], 12);
     let lit = tile.0.iter().flatten().filter(|&&pixel| pixel != 0).count();
