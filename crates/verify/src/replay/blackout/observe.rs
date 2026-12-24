@@ -138,12 +138,12 @@ pub(crate) fn live_scene(
     let display_mirror = super::byte(&r.wram, 0x51)?;
     let prepared_light = ObservedLight::recorded(display_mirror);
     let phase = match word(&r.wram, 0x998)? {
-        8 => SceneStage::Shaft,
-        32 => SceneStage::Hold,
-        33 if matches!(prepared_light, ObservedLight::Lit(_)) => SceneStage::Fade,
-        33 => SceneStage::AwaitBlank,
-        _ => return Err(data_failure(Some(r.index), "live blackout phase")),
-    };
+        8 => Ok(SceneStage::Shaft),
+        32 => Ok(SceneStage::Hold),
+        33 if matches!(prepared_light, ObservedLight::Lit(_)) => Ok(SceneStage::Fade),
+        33 => Ok(SceneStage::AwaitBlank),
+        _ => Err(data_failure(Some(r.index), "live blackout phase")),
+    }?;
     let PhaseReading {
         stage: carried_phase,
         wait,
