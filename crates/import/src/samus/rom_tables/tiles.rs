@@ -1,5 +1,6 @@
 use super::POSE_COUNT;
 use super::animation::reached;
+use super::frame_end;
 use super::records::Poses;
 use super::records::animation::{AnimationDelays, DelayList};
 use super::records::tiles::{FrameTiles, SamusTiles, TileDefinition, TileDefinitionId};
@@ -92,11 +93,7 @@ pub(in crate::samus) fn load(
             .map_err(|error| error.in_record(&format!("pose {index}")))?;
         let pose = PoseId(index);
         let listed = delays.of(pose).map(DelayList::len).unwrap_or_default();
-        let count = listed.max(
-            reached(poses, pose)
-                .map(|frame| usize::from(frame.0).wrapping_add(1))
-                .unwrap_or_default(),
-        );
+        let count = listed.max(reached(poses, pose).map(frame_end).unwrap_or_default());
         let frames: Vec<FramePointers> = (0..count)
             .map_while(|frame| readable_pointers(read, first, frame))
             .collect();

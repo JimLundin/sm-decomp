@@ -1,6 +1,7 @@
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 pub mod records;
+use self::records::animation::AnimationFrame;
 use self::records::{MovementType, PoseDefinition, PoseFacing, Poses, Shot};
 use data::pose::PoseId;
 
@@ -13,6 +14,10 @@ pub(crate) const POSE_DEFINITIONS: RomAddress = RomAddress::new(0x91, 0xB629);
 pub(crate) const POSE_COUNT: u16 = 0xFD;
 
 pub(crate) const DEFINITION_BYTES: usize = 8;
+
+fn frame_end(AnimationFrame(frame): AnimationFrame) -> usize {
+    usize::from(frame).strict_add(1)
+}
 
 pub fn poses(rom: Lorom<'_>) -> Result<Poses, Refused> {
     let read = Reader::new(rom, "Samus pose definitions");

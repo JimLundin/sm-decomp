@@ -1,9 +1,9 @@
-use super::POSE_COUNT;
 use super::records::animation::{
     AnimationDelays, AnimationFrame, BOOST_STAGES, BySpeed, DelayItem, DelayList, FAST_FALL_FRAME,
     FAST_FALLS, Instruction, ItemBits, RISING_FRAME, RISINGS, RunPaces, wall_jump_frame,
 };
 use super::records::{MovementType, Poses};
+use super::{POSE_COUNT, frame_end};
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::pose::PoseId;
@@ -41,9 +41,7 @@ impl DelayWalk {
     fn through(reached: Option<AnimationFrame>) -> Self {
         Self {
             next: 0,
-            reached: reached
-                .map(|AnimationFrame(frame)| usize::from(frame).wrapping_add(1))
-                .unwrap_or_default(),
+            reached: reached.map(frame_end).unwrap_or_default(),
         }
     }
 
