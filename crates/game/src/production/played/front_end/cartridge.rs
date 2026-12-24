@@ -109,7 +109,8 @@ impl Cartridge {
         frame: FrameOfWork,
         cut: CutEnd,
     ) -> Result<(), Fault> {
-        self.frame_end_report(format, frame, cut).map(drop)
+        let _ = self.frame_end_report(format, frame, cut)?;
+        Ok(())
     }
 
     pub(in crate::production) fn arrival_published(

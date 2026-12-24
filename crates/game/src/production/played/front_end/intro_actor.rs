@@ -168,10 +168,10 @@ impl Battle {
 }
 
 fn require_standing(handoff: playback::Handoff) -> Result<(), Fault> {
-    Some(handoff)
+    let _ = Some(handoff)
         .filter(|&direction| direction == playback::Handoff::StandLeft)
-        .map(drop)
-        .ok_or(Fault::IntroControls)
+        .ok_or(Fault::IntroControls)?;
+    Ok(())
 }
 
 fn apply_impact(
@@ -179,10 +179,10 @@ fn apply_impact(
     id: u8,
     content: &missiles::Content,
 ) -> Result<(), Fault> {
-    missiles::slot_from_id(id)
+    let _ = missiles::slot_from_id(id)
         .filter(|&slot| missiles::hit(shots, slot, content))
-        .map(drop)
-        .ok_or(Fault::IntroRoomTurn)
+        .ok_or(Fault::IntroRoomTurn)?;
+    Ok(())
 }
 
 impl Actors {
