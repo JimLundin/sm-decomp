@@ -127,6 +127,39 @@ pub(crate) fn check_entry(
     Ok(())
 }
 
+enum LiveField {
+    Phase,
+    Wait,
+    PreparedLight,
+    DisplayLight,
+    FinishedFrames,
+    Pass,
+    PendingVideoLight,
+    CommittedVideoLight,
+}
+
+impl LiveField {
+    fn observation(&self, bytes: Vec<u8>) -> Observation {
+        let name = match self {
+            Self::Phase => "phase",
+            Self::Wait => "wait",
+            Self::PreparedLight => "prepared-light",
+            Self::DisplayLight => "published-light",
+            Self::FinishedFrames => "finished",
+            Self::Pass => "prepared-pass",
+            Self::PendingVideoLight => "video-prepared-light",
+            Self::CommittedVideoLight => "video-published-light",
+        };
+        field(name, bytes)
+    }
+}
+
+struct SceneField {
+    key: LiveField,
+    expected: Vec<u8>,
+    actual: Vec<u8>,
+}
+
 pub(crate) fn live_scene(
     r: &FrameRecord,
     (scene, clock): (
@@ -149,64 +182,72 @@ pub(crate) fn live_scene(
         stage: carried_phase,
         wait,
     } = PhaseReading::carried(scene.phase);
-    for (name, observed, carried) in [
-        (
-            "phase",
-            encode("blackout.phase", &phase)?,
-            encode("blackout.phase", &carried_phase)?,
-        ),
-        ("wait", words([word(&r.wram, 0xaa0)?]), words([wait])),
-        (
-            "prepared-light",
-            encode("blackout.prepared-light", &prepared_light)?,
-            encode(
+    for SceneField {
+        key,
+        expected: observed,
+        actual: carried,
+    } in [
+        SceneField {
+            key: LiveField::Phase,
+            expected: encode("blackout.phase", &phase)?,
+            actual: encode("blackout.phase", &carried_phase)?,
+        },
+        SceneField {
+            key: LiveField::Wait,
+            expected: words([word(&r.wram, 0xaa0)?]),
+            actual: words([wait]),
+        },
+        SceneField {
+            key: LiveField::PreparedLight,
+            expected: encode("blackout.prepared-light", &prepared_light)?,
+            actual: encode(
                 "blackout.prepared-light",
                 &ObservedLight::carried(scene.light),
             )?,
-        ),
-        (
-            "published-light",
-            encode(
+        },
+        SceneField {
+            key: LiveField::DisplayLight,
+            expected: encode(
                 "blackout.published-light",
                 &ObservedLight::recorded(r.ppu.inidisp),
             )?,
-            encode(
+            actual: encode(
                 "blackout.published-light",
                 &ObservedLight::carried(scene.published.light),
             )?,
-        ),
-        (
-            "finished",
-            words([word(&r.wram, 0x5b6)?]),
-            words([clock.finished_frames]),
-        ),
-        (
-            "prepared-pass",
-            encode("blackout.prepared-pass", &PassStage::recorded(r.cut))?,
-            encode("blackout.prepared-pass", &PassStage::carried(&scene.pass))?,
-        ),
-        (
-            "video-prepared-light",
-            encode("blackout.video-prepared-light", &prepared_light)?,
-            encode(
+        },
+        SceneField {
+            key: LiveField::FinishedFrames,
+            expected: words([word(&r.wram, 0x5b6)?]),
+            actual: words([clock.finished_frames]),
+        },
+        SceneField {
+            key: LiveField::Pass,
+            expected: encode("blackout.prepared-pass", &PassStage::recorded(r.cut))?,
+            actual: encode("blackout.prepared-pass", &PassStage::carried(&scene.pass))?,
+        },
+        SceneField {
+            key: LiveField::PendingVideoLight,
+            expected: encode("blackout.video-prepared-light", &prepared_light)?,
+            actual: encode(
                 "blackout.video-prepared-light",
                 &ObservedLight::committed(&video.batch.registers),
             )?,
-        ),
-        (
-            "video-published-light",
-            encode(
+        },
+        SceneField {
+            key: LiveField::CommittedVideoLight,
+            expected: encode(
                 "blackout.video-published-light",
                 &ObservedLight::recorded(r.ppu.inidisp),
             )?,
-            encode(
+            actual: encode(
                 "blackout.video-published-light",
                 &ObservedLight::committed(&video.committed),
             )?,
-        ),
+        },
     ] {
-        expected.push(field(name, observed));
-        actual.push(field(name, carried));
+        expected.push(key.observation(observed));
+        actual.push(key.observation(carried));
     }
     expected.push(field("frozen-clock", digits(&r.wram)?.to_le_bytes().into()));
     actual.push(field(
