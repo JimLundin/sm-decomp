@@ -382,8 +382,14 @@ fn colour_sets() -> PopulationColourSets {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct VentWait {
+    position: Pair<types::Px>,
+    runs: u8,
+}
+
 fn check_waits(placed: &PopulationPlacement, expected: &[u8], id: &str) {
-    let vents: Vec<_> = placed
+    let vents: Vec<VentWait> = placed
         .actors
         .occupied()
         .filter_map(|(_, actor)| {
@@ -393,14 +399,20 @@ fn check_waits(placed: &PopulationPlacement, expected: &[u8], id: &str) {
             let VentPhase::Placed(wait) = vent.phase else {
                 panic!("{id}: a new vent must still be placed");
             };
-            Some((vent.position, wait.runs()))
+            Some(VentWait {
+                position: vent.position,
+                runs: wait.runs(),
+            })
         })
         .collect();
-    let expected_rows: Vec<_> = expected
+    let expected_rows: Vec<VentWait> = expected
         .iter()
         .copied()
         .enumerate()
-        .map(|(index, wait)| (actor_place(index), wait))
+        .map(|(index, wait)| VentWait {
+            position: actor_place(index),
+            runs: wait,
+        })
         .collect();
     assert_eq!(vents, expected_rows, "{id}: vent waits in allocation order");
 }
