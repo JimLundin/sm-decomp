@@ -174,9 +174,9 @@ impl<'de> Deserialize<'de> for Expected {
         }
 
         match Record::deserialize(deserializer)? {
-            Record::Observed(after) if *after == After::default() => Err(serde::de::Error::custom(
-                "after requires an explicit expectation",
-            )),
+            Record::Observed(after) if after.as_ref() == &After::default() => Err(
+                serde::de::Error::custom("after requires an explicit expectation"),
+            ),
             Record::Observed(after) => Ok(Self::Observed(after)),
             Record::Refused(Refusal {
                 result: ResultWord::Unsupported,
