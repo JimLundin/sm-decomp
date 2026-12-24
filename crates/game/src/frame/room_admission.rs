@@ -265,7 +265,7 @@ impl Production {
         &mut self,
         departure: &played::departure::Content,
     ) -> Result<(), ShaftAdmissionFault> {
-        use super::escape_departure::{Shaft, State as Escape};
+        use super::escape_departure::{self, Shaft};
         use crate::{ModeState, VideoState};
 
         systems::check_scope(self.selection, systems::scene_selection())
@@ -320,7 +320,9 @@ impl Production {
             landing: played::landing_site::State::new(area, maps, shadows),
         };
         let admitted = crate::State {
-            mode: Some(ModeState::Escape(Box::new(Escape::Shaft(Box::new(shaft))))),
+            mode: Some(ModeState::Escape(Box::new(escape_departure::State::Shaft(
+                Box::new(shaft),
+            )))),
             video: Some(live_video.into()),
             ..world
         };
