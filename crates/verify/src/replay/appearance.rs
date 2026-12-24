@@ -289,6 +289,46 @@ pub(crate) fn animation_owner(wram: &[u8], content: &Content) -> Result<DrawnAni
     })
 }
 
+struct EquipmentBit {
+    mask: u16,
+    item: Item,
+}
+
+const APPEARANCE_EQUIPMENT: [EquipmentBit; 3] = [
+    EquipmentBit {
+        mask: 0x0008,
+        item: Item::ScrewAttack,
+    },
+    EquipmentBit {
+        mask: 0x0200,
+        item: Item::SpaceJump,
+    },
+    EquipmentBit {
+        mask: 0x2000,
+        item: Item::SpeedBooster,
+    },
+];
+
+struct ActivityWord {
+    address: usize,
+    activity: Activity,
+}
+
+const APPEARANCE_ACTIVITIES: [ActivityWord; 3] = [
+    ActivityWord {
+        address: 0x1f51,
+        activity: Activity::Cinematic,
+    },
+    ActivityWord {
+        address: 0x179c,
+        activity: Activity::Boss,
+    },
+    ActivityWord {
+        address: 0x0a68,
+        activity: Activity::SpecialColourTime,
+    },
+];
+
 pub(crate) fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, Outcome> {
     let imported = content.standing_figure(prior)?;
     let held = word(prior, 0x008b)?;
@@ -296,25 +336,19 @@ pub(crate) fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, 
         types::Buttons(held),
         types::Buttons(word(prior, 0x09b2)?),
     );
-    let mut moves = Set::default();
-    if matches!(word(prior, 0x0a1c)?, 1 | 2) && shoot_held == player::appearance::ButtonHold::Held {
-        moves.insert(MoveEvent::StandingRestart);
+    let moves = if matches!(word(prior, 0x0a1c)?, 1 | 2)
+        && shoot_held == player::appearance::ButtonHold::Held
+    {
+        types::set_of([MoveEvent::StandingRestart])
     } else {
-        moves.remove(MoveEvent::StandingRestart);
-    }
-    let mut items = Set::default();
+        Set::default()
+    };
     let equipped = word(prior, 0x09a2)?;
-    for (mask, item) in [
-        (0x0008, Item::ScrewAttack),
-        (0x0200, Item::SpaceJump),
-        (0x2000, Item::SpeedBooster),
-    ] {
-        if (equipped & mask) != 0 {
-            items.insert(item);
-        } else {
-            items.remove(item);
-        }
-    }
+    let items: Set<Item> = APPEARANCE_EQUIPMENT
+        .into_iter()
+        .filter(|bit| equipped & bit.mask != 0)
+        .map(|bit| bit.item)
+        .collect();
     let inputs = Inputs {
         figure: imported.figure,
         figure_after: imported.figure,
@@ -333,36 +367,27 @@ pub(crate) fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, 
         shoot_held,
         charge: charge(prior)?,
     };
-    let mut parts = Set::default();
-    for part in [
-        FramePart::Preparation,
-        FramePart::Movement,
-        FramePart::Drawing,
-    ] {
-        parts.insert(part);
-    }
     Ok(AppearanceFrame {
         inputs,
-        parts,
+        parts: types::set_of([
+            FramePart::Preparation,
+            FramePart::Movement,
+            FramePart::Drawing,
+        ]),
         item_controls: types::item_controls::ItemControlOutcome::Skipped,
         palette: PaletteOpportunity::Absent,
     })
 }
 
 pub(crate) fn activities(wram: &[u8]) -> Result<Set<Activity>, Outcome> {
-    let mut activities = Set::default();
-    for (at, activity) in [
-        (0x1f51, Activity::Cinematic),
-        (0x179c, Activity::Boss),
-        (0x0a68, Activity::SpecialColourTime),
-    ] {
-        if word(wram, at)? != 0 {
-            activities.insert(activity);
-        } else {
-            activities.remove(activity);
-        }
-    }
-    Ok(activities)
+    APPEARANCE_ACTIVITIES
+        .into_iter()
+        .filter_map(|row| match word(wram, row.address) {
+            Ok(0) => None,
+            Ok(_) => Some(Ok(row.activity)),
+            Err(failure) => Some(Err(failure)),
+        })
+        .collect()
 }
 
 pub(crate) fn suit_and_grapple(wram: &[u8]) -> Result<(Suit, GrappleActivity), Outcome> {
