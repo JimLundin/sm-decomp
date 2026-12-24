@@ -50,18 +50,18 @@ fn observed(wram: &[u8], slot: ceres::Slot) -> Result<Picture, Outcome> {
         });
     }
     let at = match read(ENEMY_INSTRUCTION)? {
-        ENTRY => At::Before(FIRST_ROW),
-        LOOP => At::On(FIRST_ROW),
-        _ => return Err(data_failure(None, "shaft overlay instruction row")),
-    };
+        ENTRY => Ok(At::Before(FIRST_ROW)),
+        LOOP => Ok(At::On(FIRST_ROW)),
+        _ => Err(data_failure(None, "shaft overlay instruction row")),
+    }?;
     let hold = Frames::new(read(ENEMY_INSTRUCTION_TIMER)?)
         .ok_or_else(|| data_failure(None, "shaft overlay remaining hold"))?;
     let identity = match read(ENEMY_SPRITEMAP)? {
-        EMPTY => None,
-        WHOLE => Some(FigureId(1)),
-        ALTERNATE => Some(FigureId(2)),
-        _ => return Err(data_failure(None, "shaft overlay figure identity")),
-    };
+        EMPTY => Ok(None),
+        WHOLE => Ok(Some(FigureId(1))),
+        ALTERNATE => Ok(Some(FigureId(2))),
+        _ => Err(data_failure(None, "shaft overlay figure identity")),
+    }?;
     let anchor = ceres::position(wram, slot)?;
     Ok(Picture {
         cursor: Some(Cursor {
