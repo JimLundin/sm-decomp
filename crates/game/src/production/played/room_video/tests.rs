@@ -84,10 +84,12 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
     restored_room
         .finish_standard_objects(&graphics.sprites)
         .unwrap();
-    assert_eq!(
-        &restored_room.video.memory.vram.as_slice()[start..][..2],
-        &[0x4080, 0x8040]
-    );
+    let sprite_words = restored_room.video.memory.vram.as_slice();
+    let sprite_page = sprite_words.get(start..).expect("sprite page origin");
+    let low_plane_rows = sprite_page
+        .first_chunk::<2>()
+        .expect("first sprite tile rows");
+    assert_eq!(low_plane_rows, &[0x4080, 0x8040]);
     assert_eq!(
         restored_room.standard_objects(),
         Some(StandardObjects::Published)
@@ -103,6 +105,7 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
 
 #[test]
 fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
+    const UPLOAD_WORDS: usize = ENEMY_UPLOAD_BYTES / size_of::<u16>();
     let first = top_row_tile([1, 2, 3, 0, 1, 2, 3, 0]);
     let last = bottom_row_tile([4, 8, 12, 0, 4, 8, 12, 0]);
     let common = EnemyTileSource::Common;
@@ -131,12 +134,11 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
     restored_room.queue_enemy_tiles().unwrap();
 
     let mut resumed_room = restore(restored_room);
-    assert_eq!(resumed_room.uploaded_enemy_tiles().unwrap()[0], 0);
+    let unpublished = resumed_room.uploaded_enemy_tiles().unwrap();
+    assert_eq!(unpublished.first(), Some(&0));
     assert_eq!(resumed_room.video.batch.vram.len(), 1);
-    assert_eq!(
-        &resumed_room.staged_enemy_tiles().unwrap()[..2],
-        &[0xaa, 0x66]
-    );
+    let staged = resumed_room.staged_enemy_tiles().unwrap();
+    assert_eq!(staged.first_chunk::<2>(), Some(&[0xaa, 0x66]));
     for _ in 1..ENEMY_SHEET_BYTES / ENEMY_UPLOAD_BYTES {
         resumed_room.queue_enemy_tiles().unwrap();
     }
@@ -151,33 +153,32 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
         .unwrap();
     assert_eq!(serviced.len(), ENEMY_SHEET_BYTES / ENEMY_UPLOAD_BYTES);
     let uploaded = uploading_room.uploaded_enemy_tiles().unwrap();
+    let (published_cuts, _) = uploaded.as_chunks::<UPLOAD_WORDS>();
     for (cut, transfer) in serviced.iter().enumerate() {
         assert_eq!(
             transfer.to,
             VramWord(0x6c00 + u16::try_from(cut).unwrap() * 0x400)
         );
         assert_eq!(transfer.step, VramStep::Row);
-        assert_eq!(transfer.words.len(), ENEMY_UPLOAD_BYTES / 2);
-        let start = cut * ENEMY_UPLOAD_BYTES / 2;
-        assert_eq!(
-            transfer.words,
-            &uploaded[start..start + ENEMY_UPLOAD_BYTES / 2]
-        );
+        assert_eq!(transfer.words.len(), UPLOAD_WORDS);
+        let published = published_cuts.get(cut).expect("full published enemy cut");
+        assert_eq!(transfer.words, published.as_slice());
     }
-    assert_eq!(uploaded[0], 0x66aa);
-    assert!(
-        uploaded[1..uploaded.len() - 1]
-            .iter()
-            .all(|&word| word == 0)
-    );
-    assert_eq!(uploaded.last(), Some(&0x66aa));
+    let (first_word, remaining) = uploaded.split_first().unwrap();
+    assert_eq!(*first_word, 0x66aa);
+    let (last_word, interior) = remaining.split_last().unwrap();
+    assert!(interior.iter().all(|&word| word == 0));
+    assert_eq!(*last_word, 0x66aa);
     assert_eq!(uploading_room.video.batch.vram, Vec::<VramTransfer>::new());
 }
 
 #[test]
 fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
+    const PLATFORM_WORDS: usize = 4;
     let shadow = room_region(RoomRegion::ShaftBg2Staging);
     let platform = place(Room(RoomTarget::ShaftPlatform));
+    let VramWord(platform_address) = platform;
+    let platform_origin = usize::from(platform_address);
     let enemy_sheet = index(Room(RoomTarget::EnemySheet));
     let mut room = RoomVideo::default();
     room.tileset(
@@ -209,8 +210,14 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
         }),
         ..room
     };
-    staged.video.memory.vram.as_mut_slice()[usize::from(platform.0)..][..4]
-        .copy_from_slice(&[0x1400, 0x3901, 0x9a02, 0xe403]);
+    let vram = staged.video.memory.vram.as_mut_slice();
+    let platform_tail = vram
+        .get_mut(platform_origin..)
+        .expect("shaft platform origin");
+    let platform_window = platform_tail
+        .first_chunk_mut::<PLATFORM_WORDS>()
+        .expect("shaft platform width");
+    platform_window.copy_from_slice(&[0x1400, 0x3901, 0x9a02, 0xe403]);
     staged.begin_ordinary_sprites();
     staged.video.batch.oam.low[0].x = 12;
     staged.video.memory.vram.as_mut_slice()[shadow.clone()].fill(0);
@@ -251,10 +258,14 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
         Scroll { x: 5, y: 6 }
     );
     assert!(restored_room.pending_platform().is_none());
-    assert_eq!(
-        &restored_room.video.memory.vram.as_slice()[usize::from(platform.0)..][..4],
-        &[0x1407, 0x3908, 0x9a09, 0xe40a]
-    );
+    let published_vram = restored_room.video.memory.vram.as_slice();
+    let published_tail = published_vram
+        .get(platform_origin..)
+        .expect("shaft platform origin");
+    let published_platform = published_tail
+        .first_chunk::<PLATFORM_WORDS>()
+        .expect("shaft platform width");
+    assert_eq!(published_platform, &[0x1407, 0x3908, 0x9a09, 0xe40a]);
     assert_eq!(restored_room.video.memory.oam.low[0].x, 12);
 }
 
