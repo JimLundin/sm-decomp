@@ -194,15 +194,24 @@ fn takeoff_prefix(rows: &[Step<PictureFamily>]) -> Option<&[Step<PictureFamily>]
 
 fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
     let timed = takeoff_prefix(rows.steps())?;
-    let mut sequence = TakeoffSequence::BeforeFirstHop;
-    for (index, row) in timed.iter().enumerate().skip(1) {
-        let following = StepIndex(index).next();
-        let signal = match row {
+    let sequence = timed.iter().enumerate().skip(1).try_fold(
+        TakeoffSequence::BeforeFirstHop,
+        |sequence, (index, row)| match row {
             Step::Show {
                 hold: PictureHold::Timed(_),
                 ..
-            } => continue,
-            &Step::Signal(signal) => signal,
+            } => Some(sequence),
+            &Step::Signal(signal) => {
+                let following = StepIndex(index).next();
+                let next = sequence.accept(signal, following)?;
+                match rows.step(following) {
+                    Some(Step::Show {
+                        hold: PictureHold::Timed(_),
+                        ..
+                    }) => Some(next),
+                    _ => None,
+                }
+            }
             Step::Show {
                 hold: PictureHold::Settled,
                 ..
@@ -211,19 +220,9 @@ fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
             | Step::Repeat { .. }
             | Step::Spawn(_)
             | Step::Family(_)
-            | Step::End => return None,
-        };
-        sequence = sequence.accept(signal, following)?;
-        if !matches!(
-            rows.step(following),
-            Some(Step::Show {
-                hold: PictureHold::Timed(_),
-                ..
-            })
-        ) {
-            return None;
-        }
-    }
+            | Step::End => None,
+        },
+    )?;
     match sequence {
         TakeoffSequence::Lifted(show) => Some(show),
         TakeoffSequence::BeforeFirstHop
