@@ -724,15 +724,19 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     use ::save_files::{BatteryImage, EncodedRun};
     use save_files::SaveFormat;
     let format = Format::test_format();
-    let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
+    let seed = crate::production::save_files::power_on(&format, &BatteryImage::zeroed());
     let decoded = format.decode(&EncodedRun::zeroed());
     let restart = decoded.restart;
-    cartridge.state.run = Some(RunSnapshot {
+    let run = RunSnapshot {
         restart: RestartPoint {
             destination: Destination::CeresArrival,
             ..restart
         },
         ..decoded
+    };
+    let mut cartridge = super::Cartridge::from_saved_state(::save_files::SaveFilesState {
+        run: Some(run),
+        ..seed
     });
     assert_eq!(
         cartridge.file_start().map(|file| file.begins),
@@ -789,8 +793,11 @@ impl OptionsRun {
         use ::save_files::{BatteryImage, EncodedRun};
         use save_files::SaveFormat;
         let format = crate::exact::save_files::Format::test_format();
-        let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
-        cartridge.state.run = Some(format.decode(&EncodedRun::zeroed()));
+        let seed = crate::production::save_files::power_on(&format, &BatteryImage::zeroed());
+        let cartridge = super::Cartridge::from_saved_state(::save_files::SaveFilesState {
+            run: Some(format.decode(&EncodedRun::zeroed())),
+            ..seed
+        });
         Self {
             state: in_options(menu),
             cartridge,
