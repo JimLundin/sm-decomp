@@ -1,7 +1,6 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use collision::{ActorUpdates, ContactTime, Interactions};
 use data::assets::projectile as asset;
-use enum_map::EnumMap;
 use game::production::weapons::ActorSlotIdentity;
 use game::production::weapons::{ActorOccurrence, DoorOpportunity, QuietBeamWorld, WeaponsOutputs};
 use game::weapons_projectiles_bridge::PowerContent;
@@ -290,10 +289,7 @@ fn opportunity(
 }
 
 fn decode(wram: &[u8], content: &Content) -> Result<beam::State, Outcome> {
-    let mut state = beam::State::reset(EnumMap::from_fn(|_| types::Pair {
-        x: beam::PixelFraction(0),
-        y: beam::PixelFraction(0),
-    }));
+    let mut state = beam::State::newly_created();
     state.cooldown = beam::ShotCooldown(word(wram, 0x0ccc)?);
     state.count = beam::ShotCount(word(wram, 0x0cce)?);
     for (index, shot) in state.slots.values_mut().enumerate() {
