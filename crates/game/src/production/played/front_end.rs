@@ -22,11 +22,9 @@ pub use flow::modes::Mode;
 use flow::modes::{OpeningCutRefusal, OpeningMusicState};
 use scenes::boot::{DriverUpload, PowerOnState};
 use scenes::file_select::FileSelectState;
-use scenes::file_select::WayOut as FileSelectWayOut;
 use scenes::file_select::{FrameOfWork, SaveMemory};
 use scenes::intro::IntroContent;
 use scenes::options::OptionsState;
-use scenes::options::WayOut;
 use scenes::title::TitleState;
 use types::options::FileBegins;
 use types::{ControllerButton, Set};
@@ -155,9 +153,9 @@ pub enum Fault {
     ModeEnd,
     TwoFinished,
     TitleLeft,
-    FileSelectLeft(FileSelectWayOut),
+    FileSelectLeft(scenes::file_select::WayOut),
     FileUnstarted,
-    HandedOn(WayOut),
+    HandedOn(scenes::options::WayOut),
     IntroLanguage,
     IntroCoverage(flow::modes::UnsupportedCutCoverage),
     Opening(OpeningCutRefusal),
