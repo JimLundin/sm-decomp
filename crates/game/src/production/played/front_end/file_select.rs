@@ -9,12 +9,12 @@ impl Screen {
         (rules, save): (Rules, &impl Answers),
         output: &mut ScreenOutput,
     ) -> Result<OpeningWorkReport, Fault> {
-        let (mut menu, frame) = match self {
-            Self::Title(title) => (
-                FileSelectState::after_title(*title).ok_or(Fault::ModeEnd)?,
-                FrameOfWork::Ends,
-            ),
-            Self::FileSelect(file) => (file.menu, file.frame),
+        let FileSelect { mut menu, frame } = match *self {
+            Self::Title(title) => FileSelect {
+                menu: FileSelectState::after_title(title).ok_or(Fault::ModeEnd)?,
+                frame: FrameOfWork::Ends,
+            },
+            Self::FileSelect(file) => file,
             Self::Options(_) | Self::Intro(_) | Self::SavedArrival(_) => {
                 return Err(Fault::ModeEnd);
             }
