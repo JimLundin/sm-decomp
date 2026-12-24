@@ -350,26 +350,48 @@ fn part(whole: i16, fraction: u16) -> Fixed {
     fixed(Wrapping(whole.cast_unsigned()), fraction)
 }
 
+struct PositionWords {
+    x: i16,
+    x_fraction: u16,
+    y: i16,
+    y_fraction: u16,
+}
+
+impl PositionWords {
+    fn fixed(self) -> Pair<Fixed> {
+        Pair {
+            x: part(self.x, self.x_fraction),
+            y: part(self.y, self.y_fraction),
+        }
+    }
+}
+
 fn place(row: PlaceRow) -> Pair<Fixed> {
     let [(x, xf), (y, yf)] = row;
-    Pair {
-        x: part(x, xf),
-        y: part(y, yf),
+    PositionWords {
+        x,
+        x_fraction: xf,
+        y,
+        y_fraction: yf,
     }
+    .fixed()
 }
 
 fn whole([x, y]: [i16; 2]) -> Pair<i16> {
     Pair { x, y }
 }
 
-fn drifting(DrifterRow(x, xf, y, yf, drift, wrap): &DrifterRow) -> DriftingSprite {
+fn drifting(&DrifterRow(x, xf, y, yf, drift, wrap): &DrifterRow) -> DriftingSprite {
     DriftingSprite {
-        place: Pair {
-            x: part(*x, *xf),
-            y: part(*y, *yf),
-        },
-        drift: Drift(*drift),
-        wrap: *wrap,
+        place: PositionWords {
+            x,
+            x_fraction: xf,
+            y,
+            y_fraction: yf,
+        }
+        .fixed(),
+        drift: Drift(drift),
+        wrap,
     }
 }
 
@@ -398,16 +420,16 @@ fn vortex_show(look: VortexLook) -> StepIndex {
 
 fn sprites(row: &SpritesRow, vortex_cursor: Option<Cursor>) -> FlightSprites {
     FlightSprites {
-        rushing_stars: row
-            .rushing_stars
-            .as_ref()
-            .map(|(x, xf, y, yf, speed)| StarRush {
-                place: Pair {
-                    x: part(*x, *xf),
-                    y: part(*y, *yf),
-                },
-                speed: RushSpeed(*speed),
-            }),
+        rushing_stars: row.rushing_stars.map(|(x, xf, y, yf, speed)| StarRush {
+            place: PositionWords {
+                x,
+                x_fraction: xf,
+                y,
+                y_fraction: yf,
+            }
+            .fixed(),
+            speed: RushSpeed(speed),
+        }),
         drifting: EnumMap::from_fn(|kind| {
             let saved = match kind {
                 Drifter::Station => &row.station,
