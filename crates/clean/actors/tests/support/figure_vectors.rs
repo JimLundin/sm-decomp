@@ -129,7 +129,7 @@ struct SteamVector {
 pub(crate) struct PuffRow {
     facing: VentFacing,
     index: PuffFigure,
-    pieces: Vec<(i16, i8, u16)>,
+    pieces: Vec<PuffPieceRow>,
     boxes: Vec<ContactBoxOffsets>,
 }
 
@@ -175,7 +175,7 @@ impl From<Option<Side>> for TouchSide {
 struct PuffReplacement {
     facing: VentFacing,
     index: PuffFigure,
-    pieces: Vec<(i16, i8, u16)>,
+    pieces: Vec<PuffPieceRow>,
     contact: TouchSide,
     draw: [u16; 3],
 }
@@ -201,9 +201,23 @@ pub(crate) fn puff_figures(rows: &[PuffRow]) -> VentFigures {
     figures
 }
 
-fn puff_pieces(rows: &[(i16, i8, u16)]) -> Vec<SpritePiece> {
+#[derive(Deserialize)]
+#[serde(from = "(i16, i8, u16)")]
+struct PuffPieceRow {
+    x: i16,
+    y: i8,
+    picture: u16,
+}
+
+impl From<(i16, i8, u16)> for PuffPieceRow {
+    fn from((x, y, picture): (i16, i8, u16)) -> Self {
+        Self { x, y, picture }
+    }
+}
+
+fn puff_pieces(rows: &[PuffPieceRow]) -> Vec<SpritePiece> {
     rows.iter()
-        .map(|&(x, y, picture)| sprite_piece(x, y, picture, SpriteColourRow::FIRST))
+        .map(|row| sprite_piece(row.x, row.y, row.picture, SpriteColourRow::FIRST))
         .collect()
 }
 
