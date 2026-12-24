@@ -11,7 +11,7 @@ use scenes::intro::state::{
 use scenes::intro::{
     AdvancePress, DiscoveryReply, DiscoveryRequest, DissolveSets, EncounterReplies, FightReply,
     FlashbackRequest, FrameAwaitingReply, FrameInputs, HeldFrame, IntroContent, IntroEvent,
-    IntroReport, Letter, RoomTurnAwaited, Rules, ScriptContext, Shows, Step, TextTiles,
+    IntroReport, Letter, RoomTurnAwaited, Rules, Script, ScriptContext, Shows, Step, TextTiles,
     begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
@@ -27,8 +27,12 @@ const NONE_WAITS: MusicReply = MusicReply {
 
 const DISSOLVE_FROM: u16 = 127;
 
-fn scene() -> IntroContent {
-    let pages = EnumMap::from_fn(|page| match page {
+fn empty_script<Key>(_: Key) -> Script {
+    Program(Vec::new())
+}
+
+fn page_script(page: PageScript) -> Script {
+    match page {
         PageScript::Two => Program(Vec::from([
             Step::Show {
                 shows: Shows::Nothing,
@@ -48,10 +52,13 @@ fn scene() -> IntroContent {
             hold: Frames::ONE,
         }])),
         PageScript::One | PageScript::Four | PageScript::Five | PageScript::Six => {
-            Program(Vec::new())
+            empty_script(page)
         }
-    });
-    let caret = EnumMap::from_fn(|script| match script {
+    }
+}
+
+fn caret_script(script: CaretScript) -> Script {
+    match script {
         CaretScript::Steady => Program(Vec::from([
             Step::Show {
                 shows: Shows::Nothing,
@@ -59,12 +66,17 @@ fn scene() -> IntroContent {
             },
             Step::Goto(StepIndex(0)),
         ])),
-        CaretScript::Blinking => Program(Vec::new()),
-    });
+        CaretScript::Blinking => empty_script(script),
+    }
+}
+
+fn scene() -> IntroContent {
+    let pages = EnumMap::from_fn(page_script);
+    let caret = EnumMap::from_fn(caret_script);
     IntroContent {
         pages,
-        eyes: EnumMap::from_fn(|_| Program(Vec::new())),
-        baby: EnumMap::from_fn(|_| Program(Vec::new())),
+        eyes: EnumMap::from_fn(empty_script),
+        baby: EnumMap::from_fn(empty_script),
         caret,
         full: Palette([Colour::BLACK; PALETTE_SLOTS]),
         sets: EnumMap::from_fn(|_| DissolveSets {
