@@ -169,13 +169,13 @@ fn the_bank_checks_named_and_shared_choices_and_accepts_an_unlabelled_place() {
         track: Some(track.clone()),
     };
     assert_eq!(
-        MusicBank::new(Vec::new(), vec![row.clone()]),
+        MusicBank::from_arrays([], [row.clone()]),
         Err(MusicBankError::UnknownSet)
     );
     let shared = MusicTrack::new(Cow::Borrowed("chime"));
-    let bank = MusicBank::new(
-        Vec::from([MusicSet::TITLE]),
-        vec![row, MusicBankRow::Shared(shared.clone())],
+    let bank = MusicBank::from_arrays(
+        [MusicSet::TITLE],
+        [row, MusicBankRow::Shared(shared.clone())],
     )
     .unwrap();
     let offer = MusicRequest::usual(MusicChange::SelectedTrack(MusicTrackSelection::Shared(
@@ -217,6 +217,11 @@ fn the_bank_checks_named_and_shared_choices_and_accepts_an_unlabelled_place() {
     assert_eq!(bank.track_label(Some(&MusicSet::TITLE), &choice), None);
 }
 
+struct RejectedRows {
+    rows: [MusicBankRow; 2],
+    error: MusicBankError,
+}
+
 #[test]
 fn the_bank_rejects_repeated_declarations() {
     let sets = [MusicSet::TITLE, MusicSet::CERES];
@@ -228,52 +233,53 @@ fn the_bank_rejects_repeated_declarations() {
         MusicBank::new(vec![MusicSet::TITLE, MusicSet::TITLE], Vec::new()),
         Err(MusicBankError::DuplicateSet),
     );
-    for (rows, error) in [
-        (
-            vec![shared.clone(), shared.clone()],
-            MusicBankError::DuplicateTrackName,
-        ),
-        (
-            vec![local(MusicSet::TITLE, None), local(MusicSet::TITLE, None)],
-            MusicBankError::DuplicatePlace,
-        ),
-        (
-            vec![
+    let rejected = [
+        RejectedRows {
+            rows: [shared.clone(), shared.clone()],
+            error: MusicBankError::DuplicateTrackName,
+        },
+        RejectedRows {
+            rows: [local(MusicSet::TITLE, None), local(MusicSet::TITLE, None)],
+            error: MusicBankError::DuplicatePlace,
+        },
+        RejectedRows {
+            rows: [
                 local(MusicSet::TITLE, Some(MusicTrack::TITLE_THEME)),
                 local(MusicSet::TITLE, Some(MusicTrack::TITLE_THEME)),
             ],
-            MusicBankError::DuplicatePlace,
-        ),
-        (
-            vec![
+            error: MusicBankError::DuplicatePlace,
+        },
+        RejectedRows {
+            rows: [
                 local(MusicSet::TITLE, Some(MusicTrack::TITLE_THEME)),
                 local(MusicSet::CERES, Some(MusicTrack::TITLE_THEME)),
             ],
-            MusicBankError::DuplicateTrackName,
-        ),
-        (
-            vec![
+            error: MusicBankError::DuplicateTrackName,
+        },
+        RejectedRows {
+            rows: [
                 shared,
                 local(MusicSet::TITLE, Some(MusicTrack::OPENING_THEME)),
             ],
-            MusicBankError::ConflictingTrackName,
-        ),
-    ] {
-        assert_eq!(MusicBank::new(sets.to_vec(), rows), Err(error));
+            error: MusicBankError::ConflictingTrackName,
+        },
+    ];
+    for RejectedRows { rows, error } in rejected {
+        assert_eq!(MusicBank::from_arrays(sets.clone(), rows), Err(error));
     }
     assert!(
-        MusicBank::new(
-            sets.to_vec(),
-            vec![local(MusicSet::TITLE, None), local(MusicSet::CERES, None)],
+        MusicBank::from_arrays(
+            sets,
+            [local(MusicSet::TITLE, None), local(MusicSet::CERES, None)],
         )
         .is_ok()
     );
 }
 
 fn local_track_bank(name: &MusicTrack) -> MusicBank {
-    MusicBank::new(
-        Vec::from([MusicSet::TITLE]),
-        vec![MusicBankRow::Local {
+    MusicBank::from_arrays(
+        [MusicSet::TITLE],
+        [MusicBankRow::Local {
             set: MusicSet::TITLE,
             place: MusicPlace::new(1).unwrap(),
             track: Some(name.clone()),
@@ -285,9 +291,9 @@ fn local_track_bank(name: &MusicTrack) -> MusicBank {
 #[test]
 fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore() {
     let name = MusicTrack::new(Cow::Borrowed("foreign"));
-    let sender = MusicBank::new(
-        Vec::from([MusicSet::TITLE, MusicSet::CERES]),
-        vec![MusicBankRow::Shared(name.clone())],
+    let sender = MusicBank::from_arrays(
+        [MusicSet::TITLE, MusicSet::CERES],
+        [MusicBankRow::Shared(name.clone())],
     )
     .unwrap();
     let receiver = title_bank();
@@ -389,9 +395,9 @@ fn a_pair_admits_each_request_at_its_own_queue_position() {
         MusicPasses::of::<14>(),
         MusicAdmission::KeepAtSeven,
     );
-    let bank = MusicBank::new(
-        Vec::from([MusicSet::TITLE]),
-        vec![MusicBankRow::Local {
+    let bank = MusicBank::from_arrays(
+        [MusicSet::TITLE],
+        [MusicBankRow::Local {
             set: MusicSet::TITLE,
             place: MusicPlace::new(1).unwrap(),
             track: Some(track),

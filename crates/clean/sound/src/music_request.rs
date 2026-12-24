@@ -326,6 +326,20 @@ pub struct MusicBank {
 
 impl MusicBank {
     pub fn new(sets: Vec<MusicSet>, rows: Vec<MusicBankRow>) -> Result<Self, MusicBankError> {
+        Self::admit(sets, rows)
+    }
+
+    pub fn from_arrays<const SETS: usize, const ROWS: usize>(
+        sets: [MusicSet; SETS],
+        rows: [MusicBankRow; ROWS],
+    ) -> Result<Self, MusicBankError> {
+        Self::admit(sets, rows)
+    }
+
+    fn admit(
+        sets: impl IntoIterator<Item = MusicSet>,
+        rows: impl IntoIterator<Item = MusicBankRow>,
+    ) -> Result<Self, MusicBankError> {
         let mut bank = Self {
             sets: BTreeMap::new(),
             tracks: BTreeMap::new(),
