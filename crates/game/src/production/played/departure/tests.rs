@@ -92,14 +92,14 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     use flow::modes::{SceneObservation, schedule_scene_cut};
     use scenes::explosion::state::ExplosionStage;
 
-    let mut room = super::super::tests::state(Vec::new());
+    let room = super::super::tests::state(Vec::new());
     let capacity = WholeEnergy::new(299).unwrap();
     let mut progress = session::progress::Progress::default();
-    room.health.energy.whole = WholeEnergy::new(61).unwrap();
+    let health = player::health::State::start_of_play(WholeEnergy::new(61).unwrap());
     progress.inventory.supplies.energy_capacity = capacity;
     let mut station = explosion::State {
         model: scenes::explosion::HandOn {
-            health: room.health,
+            health,
             subtitles: scenes::zebes::content::SubtitleChoice::EnglishOnly,
             palette: Box::new(render::Palette(room.palette.current.0)),
             sprites: Oam::default(),
@@ -148,7 +148,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         let start = plan
             .flight_entry()
             .expect("the completed station starts the flight");
-        assert_eq!(start.health, room.health);
+        assert_eq!(start.health, health);
         let mut flying = flight(start.clone());
         flying.scene.stage = scenes::zebes::ZebesStage::Leaving;
         DepartingFlight {
@@ -182,6 +182,6 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
             flying.flow,
             zebes::Flow::Loading(types::NamedStart::LandingSite)
         );
-        assert_eq!(flying.health, room.health.refilled(capacity));
+        assert_eq!(flying.health, health.refilled(capacity));
     }
 }
