@@ -4,6 +4,22 @@ use types::Set;
 
 use crate::menu::{self, CursorStep, MenuAction};
 
+struct CursorMove {
+    action: MenuAction,
+    direction: CursorStep,
+}
+
+const CURSOR_PRIORITY: &[CursorMove] = &[
+    CursorMove {
+        action: MenuAction::Up,
+        direction: CursorStep::Up,
+    },
+    CursorMove {
+        action: MenuAction::Down,
+        direction: CursorStep::Down,
+    },
+];
+
 const OPTIONS: &[OptionsItem] = &[
     OptionsItem::StartGame,
     OptionsItem::EnglishText,
@@ -41,13 +57,9 @@ pub(crate) fn special(
 }
 
 fn step(actions: Set<MenuAction>, sounds: &mut Vec<EffectOffer>) -> Option<CursorStep> {
-    let step = if actions.contains(MenuAction::Up) {
-        CursorStep::Up
-    } else if actions.contains(MenuAction::Down) {
-        CursorStep::Down
-    } else {
-        return None;
-    };
+    let movement = CURSOR_PRIORITY
+        .iter()
+        .find(|movement| actions.contains(movement.action))?;
     sounds.push(EffectOffer::usual(CueId::MenuCursor));
-    Some(step)
+    Some(movement.direction)
 }
