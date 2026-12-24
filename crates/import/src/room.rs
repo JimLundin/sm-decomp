@@ -376,22 +376,24 @@ fn level(rom: Lorom<'_>, at: RomAddress) -> Result<DecodedLevel, Refused> {
 }
 
 fn condition(reader: &mut Cursor, read: Reader<'_>) -> Result<Option<Condition>, Refused> {
-    let condition = match reader.next_word(read)? {
-        0xe5e6 => return Ok(None),
-        0xe5eb => Condition::Door(reader.pointer(read, DOOR_BANK)?),
-        0xe5ff => Condition::MainAreaBossDead,
+    match reader.next_word(read)? {
+        0xe5e6 => Ok(None),
+        0xe5eb => Ok(Some(Condition::Door(reader.pointer(read, DOOR_BANK)?))),
+        0xe5ff => Ok(Some(Condition::MainAreaBossDead)),
         0xe612 => {
             let number = reader.byte(read)?;
-            Condition::Event(event(number).ok_or_else(|| read.refused(Why::Unknown))?)
+            event(number)
+                .map(Condition::Event)
+                .map(Some)
+                .ok_or_else(|| read.refused(Why::Unknown))
         }
-        0xe629 => Condition::BossDead(BossBits(reader.byte(read)?)),
-        0xe640 => Condition::MorphBall,
-        0xe652 => Condition::MorphBallAndMissiles,
-        0xe669 => Condition::PowerBombs,
-        0xe678 => Condition::SpeedBooster,
-        _ => return Err(read.refused(Why::Unknown)),
-    };
-    Ok(Some(condition))
+        0xe629 => Ok(Some(Condition::BossDead(BossBits(reader.byte(read)?)))),
+        0xe640 => Ok(Some(Condition::MorphBall)),
+        0xe652 => Ok(Some(Condition::MorphBallAndMissiles)),
+        0xe669 => Ok(Some(Condition::PowerBombs)),
+        0xe678 => Ok(Some(Condition::SpeedBooster)),
+        _ => Err(read.refused(Why::Unknown)),
+    }
 }
 
 fn state(rom: Lorom<'_>, at: RomAddress, size: Screens) -> Result<RoomState, Refused> {
