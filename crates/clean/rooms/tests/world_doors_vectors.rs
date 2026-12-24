@@ -936,17 +936,33 @@ fn countdown_publication_takes_precedence_over_other_sprites() {
     use hud::PassageDraws;
     use types::set_of;
 
-    let mut report = rooms::doors::Report::play();
-    for (runs, draws) in [
-        (set_of([]), PassageDraws::Nothing),
-        (set_of([Activity::Drawn]), PassageDraws::OtherSprites),
-        (set_of([Activity::Timer]), PassageDraws::Countdown),
-        (
-            set_of([Activity::Timer, Activity::Drawn]),
-            PassageDraws::Countdown,
-        ),
+    struct DrawCase {
+        runs: Set<Activity>,
+        draws: PassageDraws,
+    }
+
+    for DrawCase { runs, draws } in [
+        DrawCase {
+            runs: set_of([]),
+            draws: PassageDraws::Nothing,
+        },
+        DrawCase {
+            runs: set_of([Activity::Drawn]),
+            draws: PassageDraws::OtherSprites,
+        },
+        DrawCase {
+            runs: set_of([Activity::Timer]),
+            draws: PassageDraws::Countdown,
+        },
+        DrawCase {
+            runs: set_of([Activity::Timer, Activity::Drawn]),
+            draws: PassageDraws::Countdown,
+        },
     ] {
-        report.runs = runs;
+        let report = rooms::doors::Report {
+            runs,
+            ..rooms::doors::Report::play()
+        };
         assert_eq!(play::passage_draws(&report), draws);
     }
 }
@@ -1025,17 +1041,48 @@ fn interrupted_darkening_carries_phase_and_colours_to_publication() {
     }
 }
 
+struct Signals {
+    turn_ready: PassageWork,
+    publishes: PassagePublication,
+}
+
+struct SignalCase {
+    vector: &'static str,
+    signals: [Signals; 2],
+}
+
+const READY: Signals = Signals {
+    turn_ready: PassageWork::Ready,
+    publishes: PassagePublication::Held,
+};
+const HELD: Signals = Signals {
+    turn_ready: PassageWork::Pending,
+    publishes: PassagePublication::Held,
+};
+const PUBLISHED: Signals = Signals {
+    turn_ready: PassageWork::Pending,
+    publishes: PassagePublication::Publishes,
+};
+const PASSAGE_SIGNAL_CASES: &[SignalCase] = &[
+    SignalCase {
+        vector: "slide-left",
+        signals: [READY, PUBLISHED],
+    },
+    SignalCase {
+        vector: "loading-done",
+        signals: [READY, PUBLISHED],
+    },
+    SignalCase {
+        vector: "forced-wait",
+        signals: [HELD, PUBLISHED],
+    },
+];
+
 #[test]
 fn independent_signals_preserve_the_slide_wait_and_restarts() {
     let vectors = vectors();
-    let ready = (PassageWork::Ready, PassagePublication::Held);
-    let held = (PassageWork::Pending, PassagePublication::Held);
-    let published = (PassageWork::Pending, PassagePublication::Publishes);
-    for (id, signals) in [
-        ("slide-left", [ready, published]),
-        ("loading-done", [ready, published]),
-        ("forced-wait", [held, published]),
-    ] {
+    for case in PASSAGE_SIGNAL_CASES {
+        let id = case.vector;
         let vector = named_vector(&vectors, id);
         let PassageStart { doors, scene } = vector.start();
         let expected = vector
@@ -1046,7 +1093,11 @@ fn independent_signals_preserve_the_slide_wait_and_restarts() {
             .exports;
         let play = vector.play();
         let base = vector.frame_inputs(&play);
-        for (turn_ready, publishes) in signals {
+        for &Signals {
+            turn_ready,
+            publishes,
+        } in &case.signals
+        {
             let input = Inputs {
                 turn_ready,
                 publishes,
