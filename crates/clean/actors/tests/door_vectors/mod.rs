@@ -409,10 +409,10 @@ fn door_choice(row: &mut Step<DoorFamily>) -> &mut DoorChoice {
 }
 
 fn target_of_jump(row: &Step<DoorFamily>) -> StepIndex {
-    let Step::Goto(to) = row else {
+    let &Step::Goto(to) = row else {
         panic!("the reference entry jumps to its first show")
     };
-    *to
+    to
 }
 
 #[derive(serde::Serialize)]
@@ -478,8 +478,8 @@ struct BorrowedArt {
 
 impl BorrowedArt {
     fn check_presentations(&self, doors: &[CeresDoor], program: &DoorProgram) {
-        for door in doors {
-            self.check(*door, program);
+        for &door in doors {
+            self.check(door, program);
         }
     }
 
@@ -639,10 +639,10 @@ impl DoorProgramVector {
         for &point in self.restore_after.as_ref().unwrap() {
             let remaining = steps.get(point..).expect("restore turn within the program");
             let expected = states.get(point..).expect("recorded door state suffix");
-            let saved = expected
+            let &saved = expected
                 .first()
                 .expect("the suffix starts at the saved turn");
-            let restored = round_trip(*saved, content.program);
+            let restored = round_trip(saved, content.program);
             let resumed = self.check_turns(restored, remaining, content);
             assert_eq!(resumed, expected, "{}: resume at {point}", self.id);
         }
@@ -666,7 +666,7 @@ impl DoorProgramVector {
         steps: &[Opportunity],
         content: TurnContent<'_>,
     ) -> Vec<CeresDoor> {
-        let mut door = *actors.doors().next().unwrap();
+        let mut door = actors.doors().next().copied().unwrap();
         let mut states = ::std::vec::Vec::from([door]);
         let default_her = self.her.unwrap();
         let contact_rules = self.radius.map(|_| content.rules);
@@ -700,7 +700,7 @@ impl Opportunity {
     ) -> Run {
         if self.advance == Some(Participation::Skipped) {
             return Run {
-                door: *actors.doors().next().unwrap(),
+                door: actors.doors().next().copied().unwrap(),
                 sounds: Vec::new(),
                 shake: None,
             };
