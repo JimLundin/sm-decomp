@@ -14,16 +14,6 @@ use types::save_files::{Binding, Control, ControlBindings};
 use types::supplies::{Ammo, Selectable, Stock};
 use types::{ControllerButton, Facing, Fixed, Parts, Position};
 
-const MAP_ORDER: [Control; 7] = [
-    Control::Shoot,
-    Control::Jump,
-    Control::Run,
-    Control::ItemCancel,
-    Control::ItemSelect,
-    Control::AimDown,
-    Control::AimUp,
-];
-
 type ControlMapNames = [String; 7];
 
 #[derive(Deserialize)]
@@ -152,9 +142,18 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
 }
 
 fn map(buttons: &ControlMapNames) -> ControlBindings {
+    let [shoot, jump, run, item_cancel, item_select, aim_down, aim_up] = buttons;
     EnumMap::from_fn(|control| {
-        let place = MAP_ORDER.iter().position(|c| *c == control).unwrap();
-        Binding::Button(ControllerButton::from_name(&buttons[place]).unwrap())
+        let name = match control {
+            Control::Shoot => shoot,
+            Control::Jump => jump,
+            Control::Run => run,
+            Control::ItemCancel => item_cancel,
+            Control::ItemSelect => item_select,
+            Control::AimDown => aim_down,
+            Control::AimUp => aim_up,
+        };
+        Binding::Button(ControllerButton::from_name(name).unwrap())
     })
 }
 
@@ -299,16 +298,16 @@ fn players_map(samus: Presence) -> ControlBindings {
 }
 
 fn creation_value(creation: Option<Creation>) -> Created {
-    let Some(created) = creation else {
-        return Created::Nothing(NoneWord::None);
-    };
-    Created::Made(CreatedRecord {
-        centre: position_words(Creation::CENTRE),
-        pose: facing_name(Creation::FACING).to_owned(),
-        energy: created.energy,
-        selection: selection_name(Creation::SELECTION).to_owned(),
-        radius: [Creation::RADIUS.x.0, Creation::RADIUS.y.0],
-    })
+    match creation {
+        None => Created::Nothing(NoneWord::None),
+        Some(created) => Created::Made(CreatedRecord {
+            centre: position_words(Creation::CENTRE),
+            pose: facing_name(Creation::FACING).to_owned(),
+            energy: created.energy,
+            selection: selection_name(Creation::SELECTION).to_owned(),
+            radius: [Creation::RADIUS.x.0, Creation::RADIUS.y.0],
+        }),
+    }
 }
 
 fn restored_presence(base: IntroEntryState, before: &StateFields) -> Presence {
