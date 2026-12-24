@@ -98,15 +98,29 @@ struct ActiveRow {
     loading: Option<Loading>,
 }
 
+enum ActiveRowFault {
+    MissingChange,
+    InvalidProgress,
+}
+
+impl ActiveRowFault {
+    fn into_text(self) -> String {
+        match self {
+            Self::MissingChange => "CountdownWithoutChange".to_owned(),
+            Self::InvalidProgress => "InvalidActiveProgress".to_owned(),
+        }
+    }
+}
+
 impl ActiveRow {
-    fn checkpoint(self) -> Result<ActiveMusicChange, &'static str> {
+    fn checkpoint(self) -> Result<ActiveMusicChange, ActiveRowFault> {
         match (self.change, self.remaining, self.loading) {
             (Some(change), Some(remaining), None) => {
                 Ok(ActiveMusicChange::Counting { change, remaining })
             }
             (None, None, Some(Loading::LoadingSet)) => Ok(ActiveMusicChange::LoadingSet),
-            (None, Some(_), None) => Err("CountdownWithoutChange"),
-            _ => Err("InvalidActiveProgress"),
+            (None, Some(_), None) => Err(ActiveRowFault::MissingChange),
+            _ => Err(ActiveRowFault::InvalidProgress),
         }
     }
 }
@@ -116,7 +130,12 @@ impl StateRow {
         Ok(MusicRequestCheckpoint {
             waiting: self.waiting.clone(),
             left_behind: MusicQueueSize::new(self.left_behind).ok_or("Capacity")?,
-            active: self.active.clone().map(ActiveRow::checkpoint).transpose()?,
+            active: self
+                .active
+                .clone()
+                .map(ActiveRow::checkpoint)
+                .transpose()
+                .map_err(ActiveRowFault::into_text)?,
             set: self.set.clone(),
             track: heard(self.track.as_ref()),
             hold: self.hold,
@@ -133,16 +152,30 @@ struct BankRow {
     place: Option<u16>,
 }
 
+enum BankRowFault {
+    PlaceOutsideRange,
+    InvalidRow,
+}
+
+impl BankRowFault {
+    fn into_text(self) -> String {
+        match self {
+            Self::PlaceOutsideRange => "PlaceOutsideRange".to_owned(),
+            Self::InvalidRow => "InvalidBankRow".to_owned(),
+        }
+    }
+}
+
 impl BankRow {
-    fn music_row(&self) -> Result<MusicBankRow, &'static str> {
+    fn music_row(&self) -> Result<MusicBankRow, BankRowFault> {
         match (&self.set, &self.track, &self.shared, self.place) {
             (Some(set), track, None, Some(place)) => Ok(MusicBankRow::Local {
                 set: set.clone(),
                 track: track.clone(),
-                place: MusicPlace::new(place).ok_or("PlaceOutsideRange")?,
+                place: MusicPlace::new(place).ok_or(BankRowFault::PlaceOutsideRange)?,
             }),
             (None, None, Some(shared), None) => Ok(MusicBankRow::Shared(shared.clone())),
-            _ => Err("InvalidBankRow"),
+            _ => Err(BankRowFault::InvalidRow),
         }
     }
 }
@@ -156,7 +189,8 @@ fn bank(rows: Option<&[BankRow]>) -> Result<MusicBank, String> {
         Some(provided) => provided
             .iter()
             .map(BankRow::music_row)
-            .collect::<Result<Vec<MusicBankRow>, &str>>()?,
+            .collect::<Result<Vec<MusicBankRow>, BankRowFault>>()
+            .map_err(BankRowFault::into_text)?,
         None => ["one", "two", "three", "four"]
             .map(|name| MusicBankRow::Shared(MusicTrack::new(Cow::Borrowed(name))))
             .to_vec(),
@@ -236,10 +270,10 @@ impl From<&ReplyRow> for MusicReply {
 }
 
 fn heard(track: Option<&MusicTrackSelection>) -> MusicHeard {
-    let Some(selected) = track else {
-        return MusicHeard::Silence;
-    };
-    MusicHeard::Track(selected.clone())
+    match track {
+        Some(selected) => MusicHeard::Track(selected.clone()),
+        None => MusicHeard::Silence,
+    }
 }
 
 fn round_trip<T: Serialize + DeserializeOwned>(value: &T) -> T {
@@ -470,16 +504,20 @@ struct OfferProbe {
 fn refusal(bank: &MusicBank, probe: &OfferProbe) -> String {
     let fixture = toml::to_string(probe).expect("an offer with a numeric delay");
     let request = toml::from_str::<MusicRequest>(&fixture);
-    if MusicPasses::new(probe.delay).is_none() {
-        assert!(request.is_err(), "serde checks the delay");
-        return "DelayOutsideRange".to_owned();
+    match MusicPasses::new(probe.delay) {
+        None => {
+            assert!(request.is_err(), "serde checks the delay");
+            "DelayOutsideRange".to_owned()
+        }
+        Some(_) => {
+            let typed_request = request.expect("a typed offer");
+            format!(
+                "{:?}",
+                bank.prepare(typed_request)
+                    .expect_err("an unadmitted offer")
+            )
+        }
     }
-    let typed_request = request.expect("a typed offer");
-    format!(
-        "{:?}",
-        bank.prepare(typed_request)
-            .expect_err("an unadmitted offer")
-    )
 }
 
 fn run(vector: &Vector) {
