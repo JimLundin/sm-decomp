@@ -37,14 +37,16 @@ impl Frame<'_> {
     fn draws_refusal(&self, places: &Places) -> Option<Refused> {
         let draws = &self.others.draws;
         draws.iter().enumerate().find_map(|(order, draw)| {
-            let mut earlier = draws.iter().take(order);
-            let twice = earlier.any(|other| other.place == draw.place);
-            let held = places.at(draw.place) == Some(&Place::OtherPart);
-            match (twice, held) {
-                (true, _) => Some(Refused::TwoDrawsAtPlace(draw.place)),
-                (false, false) => Some(Refused::DrawAtPlaceNotHeld(draw.place)),
-                (false, true) => None,
-            }
+            let duplicate = draws
+                .iter()
+                .take(order)
+                .find(|other| other.place == draw.place)
+                .map(|_| Refused::TwoDrawsAtPlace(draw.place));
+            duplicate.or_else(|| match places.at(draw.place) {
+                Some(Place::OtherPart) => None,
+                Some(Place::Free | Place::Running(_) | Place::Scroll(_) | Place::HeldUntilRun)
+                | None => Some(Refused::DrawAtPlaceNotHeld(draw.place)),
+            })
         })
     }
 }
