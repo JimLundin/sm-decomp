@@ -1,5 +1,6 @@
 use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
+use types::bounded::add_words;
 use types::supplies::{Reserve, ReserveMode, Supplies};
 
 use crate::progress::supply::Supply;
@@ -86,8 +87,8 @@ impl Inventory {
             }
             Supply::Ammo(ammo) => {
                 let stock = &mut supplies.ammunition[ammo];
-                stock.capacity = stock.capacity.wrapping_add(amount);
-                stock.count = stock.count.wrapping_add(amount);
+                stock.capacity = add_words(stock.capacity, amount).value.get();
+                stock.count = add_words(stock.count, amount).value.get();
                 None
             }
         }
