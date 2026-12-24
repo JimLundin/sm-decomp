@@ -257,6 +257,27 @@ enum FailureSide {
     Candidate,
 }
 
+enum ComparisonFailure {
+    General(Failure),
+    Control(Failure),
+    Candidate(Failure),
+}
+
+impl ComparisonFailure {
+    const fn reason(&self) -> Failure {
+        let (&Self::General(reason) | &Self::Control(reason) | &Self::Candidate(reason)) = self;
+        reason
+    }
+
+    const fn side(&self) -> Option<FailureSide> {
+        match self {
+            Self::General(_) => None,
+            Self::Control(_) => Some(FailureSide::Control),
+            Self::Candidate(_) => Some(FailureSide::Candidate),
+        }
+    }
+}
+
 #[derive(Serialize)]
 struct Receipt {
     case: String,
@@ -326,20 +347,26 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
             (CandidateTiming::SameCut, LandingX::Same) => Trajectory::Matched,
             _ => Trajectory::Diverged,
         });
-    let (first_failure, failure_side) = if let Some(failure) = definition_failure {
-        (Some(failure), None)
-    } else if let Some(failure) = control.failure {
-        (Some(failure), Some(FailureSide::Control))
-    } else if let Some(failure) = candidate.failure {
-        (Some(failure), Some(FailureSide::Candidate))
-    } else if let Some(failure) = start_failure {
-        (Some(failure), None)
-    } else if candidate_timing != Some(CandidateTiming::Earlier) {
-        (Some(Failure::CandidateNotEarlier), None)
-    } else if landing_x != Some(LandingX::Different) {
-        (Some(Failure::LandingXEqual), None)
-    } else {
-        (None, None)
+    let failure = match (
+        definition_failure,
+        control.failure,
+        candidate.failure,
+        start_failure,
+    ) {
+        (Some(reason), _, _, _) | (None, None, None, Some(reason)) => {
+            Some(ComparisonFailure::General(reason))
+        }
+        (None, Some(reason), _, _) => Some(ComparisonFailure::Control(reason)),
+        (None, None, Some(reason), _) => Some(ComparisonFailure::Candidate(reason)),
+        (None, None, None, None) => match (candidate_timing, landing_x) {
+            (Some(CandidateTiming::Earlier), Some(LandingX::Different)) => None,
+            (Some(CandidateTiming::Earlier), Some(LandingX::Same) | None) => {
+                Some(ComparisonFailure::General(Failure::LandingXEqual))
+            }
+            (Some(CandidateTiming::SameCut | CandidateTiming::Later) | None, _) => {
+                Some(ComparisonFailure::General(Failure::CandidateNotEarlier))
+            }
+        },
     };
     let known_case = if definition_failure.is_none()
         && control.failure.is_none()
@@ -350,7 +377,7 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
     } else {
         KnownCase::NotReproduced
     };
-    let criterion = match first_failure {
+    let criterion = match failure {
         None => Criterion::Satisfied,
         Some(_) => Criterion::Refused,
     };
@@ -366,8 +393,8 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
         candidate_timing,
         landing_x,
         criterion,
-        first_failure,
-        failure_side,
+        first_failure: failure.as_ref().map(ComparisonFailure::reason),
+        failure_side: failure.as_ref().and_then(ComparisonFailure::side),
         control,
         candidate,
     })
