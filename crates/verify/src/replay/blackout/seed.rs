@@ -63,11 +63,11 @@ pub(crate) fn read(
     let battery = BatteryImage::new(r.sram.to_vec()).ok_or_else(bad)?;
     let mut files = production::save_files::power_on(format, &battery);
     let slot = match word(ram, 0x952)? {
-        0 => Slot::First,
-        1 => Slot::Second,
-        2 => Slot::Third,
-        _ => return Err(bad()),
-    };
+        0 => Ok(Slot::First),
+        1 => Ok(Slot::Second),
+        2 => Ok(Slot::Third),
+        _ => Err(bad()),
+    }?;
     files.active = Some(slot);
     files.pending = PendingAction::Idle;
     let mut run = format.decode(&files.cartridge.slots[slot].payload);
