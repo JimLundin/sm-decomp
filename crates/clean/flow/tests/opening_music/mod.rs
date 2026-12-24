@@ -120,22 +120,42 @@ enum IntroTiming {
 
 impl IntroTiming {
     const fn declaration(self) -> CutPermissions {
-        let (new_work, room_advance, publication) = match self {
-            Self::Hold | Self::Continue => (Offer::Withheld, Offer::Withheld, Offer::Withheld),
-            Self::Begin => (Offer::Offered, Offer::Withheld, Offer::Withheld),
-            Self::BeginAndRoom => (Offer::Offered, Offer::Offered, Offer::Withheld),
-            Self::Room => (Offer::Withheld, Offer::Offered, Offer::Withheld),
-            Self::ContinueAndPublish | Self::RoomAndPublish => {
-                (Offer::Withheld, Offer::Offered, Offer::Offered)
-            }
-            Self::Publish => (Offer::Withheld, Offer::Withheld, Offer::Offered),
-            Self::BeginAndPublish => (Offer::Offered, Offer::Offered, Offer::Offered),
-        };
-        CutPermissions {
-            new_work,
+        const WITHHELD_OFFERS: CutPermissions = CutPermissions {
+            new_work: Offer::Withheld,
             scene_work_end: Offer::Withheld,
-            room_advance,
-            publication,
+            room_advance: Offer::Withheld,
+            publication: Offer::Withheld,
+        };
+        match self {
+            Self::Hold | Self::Continue => WITHHELD_OFFERS,
+            Self::Begin => CutPermissions {
+                new_work: Offer::Offered,
+                ..WITHHELD_OFFERS
+            },
+            Self::BeginAndRoom => CutPermissions {
+                new_work: Offer::Offered,
+                room_advance: Offer::Offered,
+                ..WITHHELD_OFFERS
+            },
+            Self::Room => CutPermissions {
+                room_advance: Offer::Offered,
+                ..WITHHELD_OFFERS
+            },
+            Self::ContinueAndPublish | Self::RoomAndPublish => CutPermissions {
+                room_advance: Offer::Offered,
+                publication: Offer::Offered,
+                ..WITHHELD_OFFERS
+            },
+            Self::Publish => CutPermissions {
+                publication: Offer::Offered,
+                ..WITHHELD_OFFERS
+            },
+            Self::BeginAndPublish => CutPermissions {
+                new_work: Offer::Offered,
+                room_advance: Offer::Offered,
+                publication: Offer::Offered,
+                ..WITHHELD_OFFERS
+            },
         }
     }
 }
@@ -497,7 +517,7 @@ impl Cut {
     fn check_events(&self, report: &OpeningCutReport, at: &str) {
         let schedule: Vec<String> = report.events.iter().filter_map(event_name).collect();
         let selections: Vec<&MusicSelection> = report.events.iter().filter_map(selected).collect();
-        let actual_samples: Vec<_> = report.events.iter().filter_map(sampled).collect();
+        let actual_samples: Vec<SceneSample> = report.events.iter().filter_map(sampled).collect();
         let delivered: Vec<&MusicRequest> = report.events.iter().filter_map(offered).collect();
         assert_eq!(schedule, self.schedule, "{at}: schedule");
         assert_eq!(
@@ -509,12 +529,15 @@ impl Cut {
             .work
             .iter()
             .flat_map(|work| {
-                [&work.sample, &work.music_sample]
-                    .into_iter()
-                    .flatten()
-                    .map(|sample| (work.owner, sample.reply()))
+                work.sample
+                    .iter()
+                    .chain(&work.music_sample)
+                    .map(|sample| SceneSample {
+                        owner: work.owner,
+                        reply: sample.reply(),
+                    })
             })
-            .collect::<Vec<_>>();
+            .collect::<Vec<SceneSample>>();
         assert_eq!(actual_samples, expected, "{at}: actual scene reads");
         assert_eq!(
             delivered,
@@ -524,14 +547,14 @@ impl Cut {
     }
 
     fn expected_offers(&self) -> Vec<&MusicRequest> {
-        let Some(delivered) = &self.delivered else {
-            return self
+        match &self.delivered {
+            Some(delivered) => delivered.iter().collect(),
+            None => self
                 .work
                 .iter()
                 .flat_map(|work| work.offers.iter())
-                .collect();
-        };
-        delivered.iter().collect()
+                .collect(),
+        }
     }
 }
 
@@ -556,9 +579,18 @@ fn selected(event: &OpeningEvent) -> Option<&MusicSelection> {
     }
 }
 
-fn sampled(event: &OpeningEvent) -> Option<(Mode, MusicReply)> {
+#[derive(Debug, PartialEq, Eq)]
+struct SceneSample {
+    owner: Mode,
+    reply: MusicReply,
+}
+
+fn sampled(event: &OpeningEvent) -> Option<SceneSample> {
     if let OpeningEvent::Sample(owner, sample) = event {
-        Some((*owner, sample.clone()))
+        Some(SceneSample {
+            owner: *owner,
+            reply: sample.clone(),
+        })
     } else {
         None
     }
