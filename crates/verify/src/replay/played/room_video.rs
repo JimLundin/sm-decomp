@@ -916,7 +916,7 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     let held = run.view().unwrap().video.video.memory == before;
     assert!(held, "the interrupted cut holds physical video");
 
-    let mut restored = super::shaft_native::indexed::restore(&run, 239).unwrap();
+    let mut restored = run.restore_room(239).unwrap();
     let pending = run.view().unwrap().video.video.batch.clone();
 
     let clocks = |current: &super::Run| {

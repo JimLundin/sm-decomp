@@ -280,10 +280,6 @@ fn locked_picture(
     Ok(observations)
 }
 
-pub(crate) fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
-    run.restore_room(cut)
-}
-
 pub(in crate::replay::played) fn check_vent_offers(
     turn: &Turn<'_>,
     report: &station::Report,
@@ -448,7 +444,7 @@ pub(crate) fn run(
         let previous = turn.previous;
         let prior = cut.saturating_sub(1);
         let mut checkpoint = if cut > frame {
-            Some(restore(run, prior)?)
+            Some(run.restore_room(prior)?)
         } else {
             None
         };

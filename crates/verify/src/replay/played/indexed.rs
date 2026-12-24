@@ -300,7 +300,7 @@ fn room_outputs(
         let expected = ExpectedCut::select(recorded, |_| Some(FieldRole::Output));
         result.record(&expected, &quiet, cut)?;
         if case.checkpoints == Checkpoints::Required && cut == first {
-            continuation = Some(restore_passage(live, cut)?);
+            continuation = Some(live.restore_passage(cut)?);
             result.pending()?;
         }
         if cut == case.end.cut_inclusive && cut > first && continuation.is_some() {
@@ -310,11 +310,13 @@ fn room_outputs(
     })
 }
 
-fn restore_passage<'a>(live: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
-    if live.view()?.state.passage.held().is_none() {
-        return Err(Outcome::CheckpointFailure { cut });
+impl Run<'_> {
+    fn restore_passage(&self, cut: u64) -> Result<Self, Outcome> {
+        if self.view()?.state.passage.held().is_none() {
+            return Err(Outcome::CheckpointFailure { cut });
+        }
+        self.restore_room(cut)
     }
-    live.restore_room(cut)
 }
 
 pub(crate) const RETREAT_BODY: &str = "ridley.retreat.body";

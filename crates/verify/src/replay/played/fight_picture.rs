@@ -87,10 +87,6 @@ impl HeldPicture {
     }
 }
 
-fn restored<'a>(run: &super::Run<'a>, cut: u64) -> Result<super::Run<'a>, Outcome> {
-    run.restore_room(cut)
-}
-
 pub(crate) fn run(
     room: crate::replay::played::indexed::AdmittedRoom<'_, '_>,
     case: &crate::replay::index::Case,
@@ -116,7 +112,7 @@ pub(crate) fn run(
             turn.fields(current)
         };
         let checkpoint = if held.is_some() {
-            Some(restored(run, cut)?)
+            Some(run.restore_room(cut)?)
         } else {
             None
         };
@@ -139,7 +135,7 @@ pub(crate) fn run(
             )?;
         }
         if matches!(appends.first(), Some(first) if first.cut == cut) {
-            continuation = Some(restored(run, cut)?);
+            continuation = Some(run.restore_room(cut)?);
         }
         if let Some(value) = held {
             record_picture(result, cut, fields, &value.observations)?;

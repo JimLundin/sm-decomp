@@ -191,7 +191,7 @@ pub(crate) fn run(
             result.resumed()?;
         }
         if visit == Visit::FinalBurst {
-            pending = Some(pending_sender(live, cut)?);
+            pending = Some(live.pending_sender(cut)?);
             result.pending()?;
         }
         if cut == last
@@ -237,11 +237,13 @@ fn compare_sender<'content>(
     Ok(visit)
 }
 
-fn pending_sender<'content>(run: &Run<'content>, cut: u64) -> Result<Run<'content>, Outcome> {
-    let sender = &run.view()?.state.sender.senders[SoundGroup::Ambient];
-    if sender.queue.cues().len() != 2 || sender.progress != SenderProgress::AwaitClear {
-        Err(data_failure(Some(cut), "shaft pending sender"))
-    } else {
-        run.restore_room(cut)
+impl Run<'_> {
+    fn pending_sender(&self, cut: u64) -> Result<Self, Outcome> {
+        let sender = &self.view()?.state.sender.senders[SoundGroup::Ambient];
+        if sender.queue.cues().len() != 2 || sender.progress != SenderProgress::AwaitClear {
+            Err(data_failure(Some(cut), "shaft pending sender"))
+        } else {
+            self.restore_room(cut)
+        }
     }
 }
