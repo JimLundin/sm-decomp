@@ -79,6 +79,12 @@ impl State {
     }
 }
 
+struct GraphicsCut {
+    readiness: Readiness,
+    work: rooms::doors::PassageWork,
+    display: super::RoomDisplay,
+}
+
 impl super::State {
     pub(super) fn prepare(
         &mut self,
@@ -111,7 +117,11 @@ impl super::State {
         }
         self.prepare_graphics(
             room_video,
-            (passing.admitted.start, passing.timing, display),
+            GraphicsCut {
+                readiness: passing.admitted.start,
+                work: passing.timing.work_done,
+                display,
+            },
             content,
         )?;
         if let Some(active) = &opening {
@@ -224,10 +234,14 @@ impl super::State {
     fn prepare_graphics(
         &self,
         room_video: &mut RoomVideo,
-        (readiness, timing, display): (Readiness, Timing, super::RoomDisplay),
+        GraphicsCut {
+            readiness,
+            work,
+            display,
+        }: GraphicsCut,
         content: &Content,
     ) -> Result<(), Fault> {
-        match (readiness, timing.work_done) {
+        match (readiness, work) {
             (Readiness::StandardBackground, _) => {
                 let graphics = content
                     .graphics
