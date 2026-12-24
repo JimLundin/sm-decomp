@@ -95,7 +95,7 @@ impl BabyProgram {
     #[must_use]
     pub fn new(rows: Program<BabyFamily>) -> Option<Self> {
         let program = Self(rows);
-        if !has_valid_rows(program.rows()) || !program.follows(At::Before(StepIndex(0)), None) {
+        if !has_valid_rows(program.rows()) || !program.follows(INITIAL_ENTRANCE.at, None) {
             return None;
         }
         let expected = (0..FIDGET_SHOWS)
@@ -218,6 +218,8 @@ fn signals(events: Vec<Event<'_, BabyFamily>>) -> impl Iterator<Item = BabySigna
     })
 }
 
+const INITIAL_ENTRANCE: Cursor = entrance(At::Before(StepIndex(0)));
+
 const fn entrance(at: At) -> Cursor {
     Cursor {
         at,
@@ -309,7 +311,7 @@ impl Baby {
         random: u16,
         program: &'a BabyProgram,
     ) -> impl Iterator<Item = BabySignal> + use<'a> {
-        let cursor = self.cursor.unwrap_or(entrance(At::Before(StepIndex(0))));
+        let cursor = self.cursor.unwrap_or(INITIAL_ENTRANCE);
         let ran = program.play(cursor, random);
         self.cursor = ran.after;
         self.position = Some(Pair {
