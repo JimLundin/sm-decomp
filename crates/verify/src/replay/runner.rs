@@ -242,10 +242,10 @@ pub(super) fn run_schedule(
         }
     }
     verify_checkpoints(&mut replay, &checkpoints.saved, stop.as_ref(), result)?;
-    if let Some(boundary) = stop {
-        return Err(boundary.outcome);
+    match stop {
+        Some(boundary) => Err(boundary.outcome),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 struct UnsupportedBoundary {
