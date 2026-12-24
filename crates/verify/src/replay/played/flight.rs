@@ -365,7 +365,7 @@ pub(super) fn fly(
             let ReplayStop { held: more, stop } = new_game(
                 ArrivalTurn {
                     flight: run,
-                    current: &current,
+                    current,
                     controller,
                 },
                 rows,
@@ -396,9 +396,9 @@ fn report_restores(entry: u64, cut: u64, pending: Option<u64>) {
     ));
 }
 
-struct ArrivalTurn<'a> {
+struct ArrivalTurn {
     flight: Run,
-    current: &'a FrameRecord,
+    current: FrameRecord,
     controller: super::Controller,
 }
 
@@ -407,7 +407,7 @@ fn new_game(
         flight,
         current,
         controller,
-    }: ArrivalTurn<'_>,
+    }: ArrivalTurn,
     rows: &mut Rows<'_>,
     content: &super::ordinary::Content,
     cuts: core::ops::RangeInclusive<u64>,
@@ -437,7 +437,7 @@ fn new_game(
     play.production = play.decode_room(cut)?;
     let ReplayStop { held: more, stop } = play.through(
         rows,
-        Playback::new(current.clone(), controller, cut.saturating_add(1)..=end),
+        Playback::new(current, controller, cut.saturating_add(1)..=end),
     )?;
     Ok(ReplayStop {
         held: more.saturating_add(1),
