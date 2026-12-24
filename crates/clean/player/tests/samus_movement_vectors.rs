@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use core::fmt;
 use core::num::Wrapping;
 use player::appearance::TouchdownGraphics;
 use player::controls::{ControllerSample, MovementActions};
@@ -481,12 +482,33 @@ struct OrdinaryTable {
     aim_step: Option<AimStep>,
 }
 
+#[derive(Clone, PartialEq, Eq)]
+struct OrdinaryObservation {
+    pose: Pose,
+    effects: Vec<Effect>,
+    aim_step: AimStep,
+}
+
+impl fmt::Debug for OrdinaryObservation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("")
+            .field(&self.pose)
+            .field(&self.effects)
+            .field(&self.aim_step)
+            .finish()
+    }
+}
+
 impl OrdinaryTable {
-    fn expected(&self) -> Option<(Pose, Vec<Effect>, AimStep)> {
+    fn expected(&self) -> Option<OrdinaryObservation> {
         let pose = self.pose.as_ref()?.pose();
         let effects = self.effects.clone().expect("a proposal lists its effects");
         let aim_step = self.aim_step.expect("a proposal gives its aim step");
-        Some((pose, effects, aim_step))
+        Some(OrdinaryObservation {
+            pose,
+            effects,
+            aim_step,
+        })
     }
 }
 
@@ -1507,16 +1529,38 @@ enum MetName {
     WallKick,
 }
 
-impl MetName {
-    const fn model(self) -> (Option<Met>, Option<ClipEnd>) {
+enum PoseStimulus {
+    Contact(Met),
+    Animation(ClipEnd),
+    Neither,
+}
+
+impl PoseStimulus {
+    const fn contact(&self) -> Option<Met> {
         match self {
-            Self::AnimationEnd => (None, Some(ClipEnd::End)),
-            Self::AnimationEndUnlessJump => (None, Some(ClipEnd::EndUnlessJump)),
-            Self::Floor => (Some(Met::Floor), None),
-            Self::NoFloor => (Some(Met::NoFloor), None),
-            Self::Nothing => (None, None),
-            Self::Wall => (Some(Met::Wall), None),
-            Self::WallKick => (Some(Met::WallKick), None),
+            &Self::Contact(met) => Some(met),
+            Self::Animation(_) | Self::Neither => None,
+        }
+    }
+
+    const fn animation_end(&self) -> Option<ClipEnd> {
+        match self {
+            &Self::Animation(end) => Some(end),
+            Self::Contact(_) | Self::Neither => None,
+        }
+    }
+}
+
+impl MetName {
+    const fn stimulus(self) -> PoseStimulus {
+        match self {
+            Self::AnimationEnd => PoseStimulus::Animation(ClipEnd::End),
+            Self::AnimationEndUnlessJump => PoseStimulus::Animation(ClipEnd::EndUnlessJump),
+            Self::Floor => PoseStimulus::Contact(Met::Floor),
+            Self::NoFloor => PoseStimulus::Contact(Met::NoFloor),
+            Self::Nothing => PoseStimulus::Neither,
+            Self::Wall => PoseStimulus::Contact(Met::Wall),
+            Self::WallKick => PoseStimulus::Contact(Met::WallKick),
         }
     }
 }
@@ -2093,13 +2137,14 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
         Buttons::default()
     };
     let pressed = buttons(&step.pressed).union(jump);
-    let (met, animation_ends) = step.met.model();
+    let stimulus = step.met.stimulus();
+    let met = stimulus.contact();
     let items: Set<Item> = step.items.iter().map(|i| i.model()).collect();
     let moment = Moment {
         pad: held,
         pressed,
         items,
-        animation_ends,
+        animation_ends: stimulus.animation_end(),
         speed: step.speed_x.unwrap_or(STILL).size,
         support: step.support(met),
         met,
@@ -2130,8 +2175,12 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
     }
 }
 
-fn proposed(c: player::movement::Choice) -> (Pose, Vec<Effect>, AimStep) {
-    (c.pose, c.effects.to_vec(), c.aim_step)
+fn proposed(c: player::movement::Choice) -> OrdinaryObservation {
+    OrdinaryObservation {
+        pose: c.pose,
+        effects: c.effects.to_vec(),
+        aim_step: c.aim_step,
+    }
 }
 
 #[test]
@@ -2147,7 +2196,7 @@ fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
             && step.jump_pressed == JumpPress::NotPressed,
         "the release reads a neutral pad"
     );
-    let (met, _) = step.met.model();
+    let met = step.met.stimulus().contact();
     assert_eq!(
         step.support(met),
         PoseSupport::Grounded,
