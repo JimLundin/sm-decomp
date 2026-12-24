@@ -11,20 +11,20 @@ fn open(root: &Path, id: &str) -> Result<Cache, Box<dyn Error>> {
     Ok(Cache::open(&root.join("cache"), row)?)
 }
 
-fn compare(
-    expected: &FrameRecord,
-    mut actual: FrameRecord,
-    id: &str,
-) -> Result<(), Box<dyn Error>> {
-    actual.index = expected.index;
-    let (mut a, mut b) = (Vec::new(), Vec::new());
-    codec::encode(expected, &mut a)?;
-    codec::encode(&actual, &mut b)?;
-    if a != b {
+fn compare(expected: &FrameRecord, actual: FrameRecord, id: &str) -> Result<(), Box<dyn Error>> {
+    let rebased = FrameRecord {
+        index: expected.index,
+        ..actual
+    };
+    let mut original_bytes = Vec::new();
+    let mut resumed_bytes = Vec::new();
+    codec::encode(expected, &mut original_bytes)?;
+    codec::encode(&rebased, &mut resumed_bytes)?;
+    if original_bytes != resumed_bytes {
         let mut fields = Vec::new();
         macro_rules! check {
             ($($field:ident),+ $(,)?) => {
-                $(if expected.$field != actual.$field {
+                $(if expected.$field != rebased.$field {
                     fields.push(stringify!($field));
                 })+
             };
@@ -56,9 +56,62 @@ fn compare(
     Ok(())
 }
 
+enum CandidateRow {
+    OriginalId,
+    Override(String),
+    StockOnly,
+}
+
+struct RebaseRequest {
+    full_path: String,
+    short_path: String,
+    start_frame: String,
+    predecessor: String,
+    control: String,
+    candidate: String,
+    watch_list: String,
+    short_candidate: CandidateRow,
+}
+
+impl RebaseRequest {
+    fn parse(args: Vec<String>) -> Result<Self, &'static str> {
+        const USAGE: &str = "compare_rebased FULL SHORT START PREDECESSOR CONTROL CANDIDATE WATCH";
+        let mut arguments = args.into_iter();
+        let full_path = arguments.next().ok_or(USAGE)?;
+        let short_path = arguments.next().ok_or(USAGE)?;
+        let start_frame = arguments.next().ok_or(USAGE)?;
+        let predecessor = arguments.next().ok_or(USAGE)?;
+        let control = arguments.next().ok_or(USAGE)?;
+        let candidate = arguments.next().ok_or(USAGE)?;
+        let watch_list = arguments.next().ok_or(USAGE)?;
+        let option_error = "expected --short-candidate ROW or --stock-only";
+        let short_candidate = match arguments.next() {
+            None => Ok(CandidateRow::OriginalId),
+            Some(flag) if flag == "--short-candidate" && arguments.len() == 1 => arguments
+                .next()
+                .map(CandidateRow::Override)
+                .ok_or(option_error),
+            Some(flag) if flag == "--stock-only" && arguments.len() == 0 => {
+                Ok(CandidateRow::StockOnly)
+            }
+            Some(_) => Err(option_error),
+        }?;
+        Ok(Self {
+            full_path,
+            short_path,
+            start_frame,
+            predecessor,
+            control,
+            candidate,
+            watch_list,
+            short_candidate,
+        })
+    }
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
-    let args: Vec<_> = std::env::args().skip(1).collect();
-    let [
+    let args = std::env::args().skip(1).collect();
+    let RebaseRequest {
         full_path,
         short_path,
         start_frame,
@@ -66,26 +119,22 @@ fn main() -> Result<(), Box<dyn Error>> {
         control,
         candidate,
         watch_list,
-        options @ ..,
-    ] = args.as_slice()
-    else {
-        return Err("compare_rebased FULL SHORT START PREDECESSOR CONTROL CANDIDATE WATCH".into());
+        short_candidate,
+    } = RebaseRequest::parse(args)?;
+    let resumed_candidate = match &short_candidate {
+        CandidateRow::OriginalId => Some(candidate.as_str()),
+        CandidateRow::Override(row) => Some(row.as_str()),
+        CandidateRow::StockOnly => None,
     };
-    let short_candidate = match options {
-        [] => Some(candidate.as_str()),
-        [flag, row] if flag == "--short-candidate" => Some(row.as_str()),
-        [flag] if flag == "--stock-only" => None,
-        _ => return Err("expected --short-candidate ROW or --stock-only".into()),
-    };
-    let full = Path::new(full_path);
-    let short = Path::new(short_path);
+    let full = Path::new(&full_path);
+    let short = Path::new(&short_path);
     let start: u64 = start_frame.parse()?;
     let watch = watch_list
         .split(',')
         .map(|pc| u32::from_str_radix(pc, 16))
         .collect::<Result<Vec<_>, _>>()?;
-    let mut base = open(full, control)?;
-    let mut branch = open(full, candidate)?;
+    let mut base = open(full, &control)?;
+    let mut branch = open(full, &candidate)?;
     for cache in [&base, &branch] {
         if cache.watched() != watch || cache.recorder() != base.recorder() {
             return Err("original watch coverage or recorder differs".into());
@@ -96,7 +145,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         .zip(branch.records())
         .take(usize::try_from(start)?)
     {
-        compare(&a?.1, b?.1, "common prefix")?;
+        let (_, original) = a?;
+        let (_, resumed) = b?;
+        compare(&original, resumed, "common prefix")?;
     }
     let before = Frame(start.checked_sub(1).ok_or("no predecessor cut")?);
     let mut previous = base.record(before)?;
@@ -106,7 +157,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     compare(&previous, raw, "native predecessor")?;
 
     let rows = std::iter::once((control.as_str(), control.as_str()))
-        .chain(short_candidate.map(|row| (candidate.as_str(), row)));
+        .chain(resumed_candidate.map(|row| (candidate.as_str(), row)));
     for (id, short_id) in rows {
         let mut expected = open(full, id)?;
         let mut actual = open(short, short_id)?;
@@ -126,7 +177,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             .skip(usize::try_from(start)?)
             .zip(actual.records())
         {
-            compare(&a?.1, b?.1, id)?;
+            let (_, original) = a?;
+            let (_, resumed) = b?;
+            compare(&original, resumed, id)?;
         }
         writeln!(
             std::io::stdout().lock(),
