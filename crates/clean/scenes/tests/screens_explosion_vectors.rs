@@ -1150,8 +1150,10 @@ fn an_authored_blank_holds_while_drifting_then_ends() {
 fn a_setup_cut_completing_two_frames_runs_the_scene_once() {
     let scene = shipped_scene(None);
     let explosion = model(&scene, Rules::SPACE_REFERENCE);
-    let mut setup = stand_in_station(ExplosionState::begun());
-    setup.scene.stage = ExplosionStage::Pending(DarkFrames::new(0).unwrap());
+    let setup = stand_in_station(ExplosionState {
+        stage: ExplosionStage::Pending(DarkFrames::new(0).unwrap()),
+        ..ExplosionState::begun()
+    });
     let mut one_finished = FinishedPasses(700);
     let mut two_finished = one_finished;
     let mut one_frame = setup.clone();
