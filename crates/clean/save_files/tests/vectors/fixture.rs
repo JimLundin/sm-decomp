@@ -245,31 +245,28 @@ impl SaveFormat for Fixture {
 
     fn encode(&self, run: &RunSnapshot) -> EncodedRun {
         const PREFIX_WORDS: usize = SETTINGS.strict_add(1);
-        let mut payload = EncodedRun::zeroed();
-        let words: &mut [u16; PAYLOAD_WORDS] = payload
-            .as_mut_slice()
-            .try_into()
-            .expect("a complete save payload");
-        for (offset, word) in words.iter_mut().take(PREFIX_WORDS).enumerate() {
-            *word = match offset {
-                ENERGY => run.profile.energy.count,
-                CAPACITY => run.profile.energy.capacity,
-                DESTINATION => destination_code(run.restart.destination),
-                AREA => area_code(run.restart.area),
-                STATION => run.restart.station.0,
-                KEPT_PROFILE => first_word(&run.profile.retained),
-                PLACEMENT_DISABLED => run.profile.placement_disabled,
-                STARTUP_WORD => run.profile.startup_word,
-                EVENT => members_word(&run.progress.events),
-                BOSS => bosses_word(&run.progress.bosses),
-                ITEM_COUNT => run.progress.item_count,
-                MAP => u16::from(kept_map_byte(&run.maps)),
-                TAIL => first_word(&run.tail),
-                SETTINGS => settings_word(run.profile.settings),
-                _ => 0,
-            };
-        }
-        payload
+        const PADDING_WORDS: usize = PAYLOAD_WORDS.strict_sub(PREFIX_WORDS);
+        let prefix = (0..PREFIX_WORDS).map(|offset| match offset {
+            ENERGY => run.profile.energy.count,
+            CAPACITY => run.profile.energy.capacity,
+            DESTINATION => destination_code(run.restart.destination),
+            AREA => area_code(run.restart.area),
+            STATION => run.restart.station.0,
+            KEPT_PROFILE => first_word(&run.profile.retained),
+            PLACEMENT_DISABLED => run.profile.placement_disabled,
+            STARTUP_WORD => run.profile.startup_word,
+            EVENT => members_word(&run.progress.events),
+            BOSS => bosses_word(&run.progress.bosses),
+            ITEM_COUNT => run.progress.item_count,
+            MAP => u16::from(kept_map_byte(&run.maps)),
+            TAIL => first_word(&run.tail),
+            SETTINGS => settings_word(run.profile.settings),
+            _ => 0,
+        });
+        let words = prefix
+            .chain(std::iter::repeat_n(0, PADDING_WORDS))
+            .collect();
+        EncodedRun::new(words).expect("a complete save payload")
     }
 
     fn decode(&self, payload: &EncodedRun) -> RunSnapshot {
