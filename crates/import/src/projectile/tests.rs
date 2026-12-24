@@ -2,17 +2,52 @@ use super::*;
 use crate::rom::Rom;
 use data::assets::samus::SpriteId;
 
-const WIRE_HEADINGS: [FiringDirection; 10] = [
-    FiringDirection::UpFacingRight,
-    FiringDirection::UpRight,
-    FiringDirection::Right,
-    FiringDirection::DownRight,
-    FiringDirection::DownFacingRight,
-    FiringDirection::DownFacingLeft,
-    FiringDirection::DownLeft,
-    FiringDirection::Left,
-    FiringDirection::UpLeft,
-    FiringDirection::UpFacingLeft,
+struct WireHeading {
+    slot: usize,
+    direction: FiringDirection,
+}
+
+const WIRE_HEADINGS: [WireHeading; 10] = [
+    WireHeading {
+        slot: 0,
+        direction: FiringDirection::UpFacingRight,
+    },
+    WireHeading {
+        slot: 1,
+        direction: FiringDirection::UpRight,
+    },
+    WireHeading {
+        slot: 2,
+        direction: FiringDirection::Right,
+    },
+    WireHeading {
+        slot: 3,
+        direction: FiringDirection::DownRight,
+    },
+    WireHeading {
+        slot: 4,
+        direction: FiringDirection::DownFacingRight,
+    },
+    WireHeading {
+        slot: 5,
+        direction: FiringDirection::DownFacingLeft,
+    },
+    WireHeading {
+        slot: 6,
+        direction: FiringDirection::DownLeft,
+    },
+    WireHeading {
+        slot: 7,
+        direction: FiringDirection::Left,
+    },
+    WireHeading {
+        slot: 8,
+        direction: FiringDirection::UpLeft,
+    },
+    WireHeading {
+        slot: 9,
+        direction: FiringDirection::UpFacingLeft,
+    },
 ];
 
 fn source_word(rom: Lorom<'_>, bank: u8, at: u16) -> Result<u16, Refused> {
@@ -70,7 +105,7 @@ fn fixture() -> Vec<u8> {
     put_word(&mut image, 0x93, 0x9000, 0);
     put_word(&mut image, 0x93, 0x867b, 0x9400);
     put_word(&mut image, 0x9b, 0xa4b3, 0x9100);
-    for index in 0..WIRE_HEADINGS.len() {
+    for WireHeading { slot: index, .. } in WIRE_HEADINGS {
         let position = u16::try_from(index).unwrap();
         let clip = advance(0x9200, position.checked_mul(16).unwrap()).unwrap();
         let picture = advance(0x9500, position.checked_mul(8).unwrap()).unwrap();
@@ -167,7 +202,11 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
         ClipEnding::Remove,
         "invented field equality"
     );
-    for (index, heading) in WIRE_HEADINGS.iter().copied().enumerate() {
+    for WireHeading {
+        slot: index,
+        direction: heading,
+    } in WIRE_HEADINGS
+    {
         assert_eq!(imported.places.clips[index].id, ClipId::Flight(heading));
         let clip = &power.flight[heading];
         let frame = &clip.frames[0];
@@ -333,7 +372,11 @@ fn truncated_flight_clip_is_refused_as_outside_rom() {
 
 #[test]
 fn every_heading_and_aim_descriptor_is_named() {
-    for (code, heading) in WIRE_HEADINGS.iter().copied().enumerate() {
+    for WireHeading {
+        slot: code,
+        direction: heading,
+    } in WIRE_HEADINGS
+    {
         assert_eq!(
             muzzle_aim(u8::try_from(code).unwrap()),
             Ok(MuzzleAim::Aimed(heading)),
@@ -455,8 +498,9 @@ fn vanilla_import_reconstructs_every_imported_field_without_printing_content() {
 fn wire_offset(heading: FiringDirection) -> u16 {
     let index = WIRE_HEADINGS
         .iter()
-        .position(|&direction| direction == heading)
-        .unwrap();
+        .find(|wire| wire.direction == heading)
+        .unwrap()
+        .slot;
     u16::try_from(index.checked_mul(2).unwrap()).unwrap()
 }
 
@@ -590,11 +634,11 @@ fn check_muzzles(rom: Lorom<'_>, content: &Content) {
         let &[_, _, _, aim, lift, _, _, _]: &[u8; 8] = source.try_into().unwrap();
         assert!(muzzle.aim == muzzle_aim(aim).unwrap(), "pose aim");
         assert!(muzzle.lift == lift, "unsigned pose lift");
-        let samples = WIRE_HEADINGS
-            .iter()
-            .copied()
-            .enumerate()
-            .flat_map(|(index, heading)| {
+        let samples = WIRE_HEADINGS.iter().flat_map(
+            |&WireHeading {
+                 slot: index,
+                 direction: heading,
+             }| {
                 let offset = u16::try_from(index.checked_mul(2).unwrap()).unwrap();
                 [
                     (muzzle.stationary[heading], 0xc204, 0xc218),
@@ -602,7 +646,8 @@ fn check_muzzles(rom: Lorom<'_>, content: &Content) {
                 ]
                 .into_iter()
                 .map(move |(actual, x, y)| (actual, x, y, offset))
-            });
+            },
+        );
         for (actual, x, y, offset) in samples {
             assert!(
                 actual.x.to_le_bytes()
