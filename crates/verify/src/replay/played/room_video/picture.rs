@@ -29,29 +29,6 @@ pub(super) struct ShaftDraw {
     pub(super) slots: core::ops::Range<usize>,
 }
 
-struct ObjectSource<O, C> {
-    oam: O,
-    cgram: C,
-    timing: DrawTiming,
-}
-
-enum DrawTiming {
-    Prepared { count: usize },
-    Published,
-}
-
-impl DrawTiming {
-    fn picture(&self, bytes: &[u8], registers: &Registers) -> Result<SpritePicture, Outcome> {
-        match self {
-            Self::Prepared { count } => {
-                let &sprites = count;
-                SpritePicture::prepared(bytes, sprites, registers)
-            }
-            Self::Published => SpritePicture::published(bytes, registers),
-        }
-    }
-}
-
 #[derive(serde::Serialize)]
 struct SpriteDrawing {
     placements: Vec<u8>,
@@ -68,26 +45,37 @@ impl ShaftDraw {
         let record = frame.current;
         let video = &room.video;
         let view = crate::ppu::registers(&record.ppu);
-        let native_shadow;
-        let (native, produced) = match self.lane {
-            Lane::Published => (
-                ObjectSource {
-                    oam: record.oam.as_ref(),
+        let field = ComparedField {
+            cut: frame.cut,
+            field: self.field,
+        };
+        let produced_vram = video.memory.vram.as_slice();
+        match self.lane {
+            Lane::Published => {
+                let native = Art {
+                    vram: &record.vram,
                     cgram: record.cgram.as_ref(),
-                    timing: DrawTiming::Published,
-                },
-                ObjectSource {
-                    oam: &video.memory.oam,
-                    cgram: video.memory.cgram.map(|CgramWord(word)| word),
-                    timing: DrawTiming::Published,
-                },
-            ),
+                };
+                let colours = video.memory.cgram.map(|CgramWord(word)| word);
+                let produced = Art {
+                    vram: produced_vram,
+                    cgram: &colours,
+                };
+                field.record_bytes(
+                    self.drawing(SpritePicture::published(record.oam.as_ref(), &view), native)?,
+                    self.drawing(
+                        SpritePicture::published(&oam_bytes(&video.memory.oam), &view),
+                        produced,
+                    )?,
+                    fields,
+                )
+            }
             Lane::Prepared => {
                 let (palette, _) = crate::source::PALETTE_BUFFER
                     .read(&record.wram)
                     .map_err(|_| data_failure(Some(frame.cut), "shaft prepared colours"))?
                     .as_chunks::<2>();
-                native_shadow = palette
+                let native_shadow = palette
                     .iter()
                     .copied()
                     .map(u16::from_le_bytes)
@@ -97,50 +85,38 @@ impl ShaftDraw {
                     .get(crate::replay::ridley_warning_native::SHADOW_OAM)
                     .ok_or_else(|| data_failure(Some(frame.cut), "shaft prepared draw"))?;
                 let SlotsUsed(produced_count) = video.batch.sprites;
-                (
-                    ObjectSource {
-                        oam: shadow,
-                        cgram: native_shadow.as_slice(),
-                        timing: DrawTiming::Prepared {
-                            count: prepared_sprite_count(record)?,
-                        },
-                    },
-                    ObjectSource {
-                        oam: &video.batch.oam,
-                        cgram: video.batch.cgram.map(|CgramWord(word)| word),
-                        timing: DrawTiming::Prepared {
-                            count: usize::from(produced_count),
-                        },
-                    },
+                let native_count = prepared_sprite_count(record)?;
+                let colours = video.batch.cgram.map(|CgramWord(word)| word);
+                let native = Art {
+                    vram: &record.vram,
+                    cgram: native_shadow.as_slice(),
+                };
+                let produced = Art {
+                    vram: produced_vram,
+                    cgram: &colours,
+                };
+                field.record_bytes(
+                    self.drawing(SpritePicture::prepared(shadow, native_count, &view), native)?,
+                    self.drawing(
+                        SpritePicture::prepared(
+                            &oam_bytes(&video.batch.oam),
+                            usize::from(produced_count),
+                            &view,
+                        ),
+                        produced,
+                    )?,
+                    fields,
                 )
             }
-        };
-        let before = Art {
-            vram: &record.vram,
-            cgram: native.cgram,
-        };
-        let after = Art {
-            vram: video.memory.vram.as_slice(),
-            cgram: &produced.cgram,
-        };
-        ComparedField {
-            cut: frame.cut,
-            field: self.field,
         }
-        .record_bytes(
-            self.drawing(&view, (native.oam, &native.timing), before)?,
-            self.drawing(&view, (&oam_bytes(produced.oam), &produced.timing), after)?,
-            fields,
-        )
     }
 
     fn drawing(
         &self,
-        view: &Registers,
-        (oam, timing): (&[u8], &DrawTiming),
+        admission: Result<SpritePicture, Outcome>,
         art: Art<'_>,
     ) -> Result<Vec<u8>, Outcome> {
-        let picture = timing.picture(oam, view)?;
+        let picture = admission?;
         let placements = picture.placements(self.slots.clone());
         let tiles = picture
             .tiles(self.slots.clone())
