@@ -158,7 +158,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let mut expected = Vec::new();
     for &cut in &schedule {
         let current = record(&mut cache, cut)?;
-        let mut input = work(
+        let input = work(
             &previous,
             &current,
             if origin == Origin::Reach && cut == frame.saturating_add(1) {
@@ -167,12 +167,13 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
                 Elevator::Continuing
             },
         )?;
-        if matches!(input.work, blackout::Work::Fresh(_))
-            && let Some(look) = &locked_look
-        {
-            input.standing = Some(look.drawing(&previous)?);
-        }
-        inputs.push(input);
+        inputs.push(blackout::Cut {
+            standing: match (&locked_look, input.work) {
+                (Some(look), blackout::Work::Fresh(_)) => Some(look.drawing(&previous)?),
+                _ => input.standing,
+            },
+            ..input
+        });
         expected.push(if standing_body(case) {
             standing::expected(&current, rom.lorom())?
         } else {
