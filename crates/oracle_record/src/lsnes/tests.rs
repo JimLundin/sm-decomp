@@ -140,6 +140,23 @@ fn legacy_headers_and_tags_are_refused() {
     );
 }
 
+struct ApuSample {
+    kind: u8,
+    port: u8,
+    value: u8,
+}
+
+impl ApuSample {
+    const fn into_tail(self) -> [u8; 7] {
+        [1, 0, 0, 0, self.kind, self.port, self.value]
+    }
+}
+
+struct RejectedApuSample {
+    sample: ApuSample,
+    expected: RawError,
+}
+
 #[test]
 fn optional_streams_are_exact_and_bare_records_clear_observations() {
     let mut record = blank();
@@ -152,10 +169,22 @@ fn optional_streams_are_exact_and_bare_records_clear_observations() {
             Err(RawError::UnknownStreams(tag))
         );
     }
-    let apu = streams(b'A', &[1, 0, 0, 0, b'R', 3, 0x42]);
+    let captured = ApuSample {
+        kind: b'R',
+        port: 3,
+        value: 0x42,
+    }
+    .into_tail();
+    let apu = streams(b'A', &captured);
     decode(&apu, &mut record).unwrap();
     assert_eq!(record.apu_log[0].port, 3);
-    let mut invalid = streams(b'A', &[1, 0, 0, 0, b'W', 4, 0]);
+    let refused = ApuSample {
+        kind: b'W',
+        port: 4,
+        value: 0,
+    }
+    .into_tail();
+    let mut invalid = streams(b'A', &refused);
     invalid[20] = 8;
     assert!(decode(&invalid, &mut record).is_err());
     assert_eq!(record.video_frame, 0);
@@ -176,17 +205,54 @@ fn optional_streams_are_exact_and_bare_records_clear_observations() {
             Err(RawError::StreamsCutShort(_))
         ));
     }
-    for (tag, port, field, bad) in [
-        (0, 0, "apu kind", 0),
-        (1, 0, "apu kind", 1),
-        (b'?', 0, "apu kind", b'?'),
-        (b'W', 4, "apu port", 4),
+    for RejectedApuSample { sample, expected } in [
+        RejectedApuSample {
+            sample: ApuSample {
+                kind: 0,
+                port: 0,
+                value: 0x42,
+            },
+            expected: RawError::Tag {
+                field: "apu kind",
+                tag: 0,
+            },
+        },
+        RejectedApuSample {
+            sample: ApuSample {
+                kind: 1,
+                port: 0,
+                value: 0x42,
+            },
+            expected: RawError::Tag {
+                field: "apu kind",
+                tag: 1,
+            },
+        },
+        RejectedApuSample {
+            sample: ApuSample {
+                kind: b'?',
+                port: 0,
+                value: 0x42,
+            },
+            expected: RawError::Tag {
+                field: "apu kind",
+                tag: b'?',
+            },
+        },
+        RejectedApuSample {
+            sample: ApuSample {
+                kind: b'W',
+                port: 4,
+                value: 0x42,
+            },
+            expected: RawError::Tag {
+                field: "apu port",
+                tag: 4,
+            },
+        },
     ] {
-        let bytes = streams(b'A', &[1, 0, 0, 0, tag, port, 0x42]);
-        assert_eq!(
-            decode(&bytes, &mut record),
-            Err(RawError::Tag { field, tag: bad })
-        );
+        let bytes = streams(b'A', &sample.into_tail());
+        assert_eq!(decode(&bytes, &mut record), Err(expected));
     }
 }
 
