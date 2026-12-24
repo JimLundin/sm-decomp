@@ -19,11 +19,11 @@ const PREPARED: &str = "shaft-dust.prepared";
 const PUBLISHED: &str = "shaft-dust.published";
 const FOLLOWING_VENT: &str = "shaft-dust.following-vent";
 
-const SLOT_3_KIND_AND_LOOK: usize = 0x0af2;
+const SLOT_3_HEADER: usize = 0x0af2;
 const SLOT_3_X: usize = 0x0ae2;
 const SLOT_3_Y: usize = 0x0aea;
 const SLOT_3_CLOCK: usize = 0x0ada;
-const WALL_JUMP_DUST: u16 = 6;
+const WALL_JUMP_DUST: u8 = 6;
 const HIDDEN_Y: u8 = 240;
 const LOW_BYTES: usize = OAM_SPRITES * 4;
 const PREPARED_OAM: Range<usize> = 0x0370..0x0590;
@@ -40,11 +40,9 @@ fn expected(
     record: &FrameRecord,
     looks: &[SpriteAttributes; 4],
 ) -> Result<[Observation; 3], Outcome> {
-    let kind_and_look = word(record, SLOT_3_KIND_AND_LOOK)?;
-    let state = match kind_and_look >> 8 {
-        0 if kind_and_look == 0 => None,
-        WALL_JUMP_DUST => {
-            let [look, _] = kind_and_look.to_le_bytes();
+    let state = match word(record, SLOT_3_HEADER)?.to_le_bytes() {
+        [0, 0] => None,
+        [look, WALL_JUMP_DUST] => {
             let selected = match look {
                 0 => DustLook::First,
                 1 => DustLook::Second,
