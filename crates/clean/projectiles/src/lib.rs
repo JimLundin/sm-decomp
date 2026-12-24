@@ -217,24 +217,8 @@ pub fn prepare_shot(
     content: &PowerBeam,
     events: &mut Vec<Event>,
 ) -> Option<ShotSlot> {
-    if !input.is_firing() || !state.can_reserve_shot() {
-        return None;
-    }
-    let slot = reserve_shot(state);
-    let Some((heading, centre)) = cannon_origin(input) else {
-        state.count.cancel_reservation();
-        return None;
-    };
-    let body = prepared_body(&state.slots[slot], heading, centre, content);
-    state.slots[slot] = ShotState::Flying {
-        body,
-        consumed: ShotConsumption::Available,
-    };
-    state.cooldown = ShotCooldown(if input.has_new_press() {
-        PRESSED_SPACING
-    } else {
-        HELD_SPACING
-    });
+    let admission = state.beam_admission(input, content);
+    let slot = state.admit(admission)?;
     events.push(Event::FireSound {
         slot,
         offer: EffectOffer::usual(CueId::Beam),
@@ -291,12 +275,88 @@ fn first_radius(clips: &ClipLibrary, clip: ClipId) -> Pair<Radius> {
     };
     frame.radius
 }
-fn reserve_shot(state: &mut State) -> ShotSlot {
-    state.count.record_shot();
-    state.cooldown = ShotCooldown(1);
-    state.first_replaceable_slot().unwrap_or(ShotSlot::Slot4)
+enum ShotAdmission {
+    Ineligible,
+    Attempted,
+    Fired {
+        slot: ShotSlot,
+        body: ShotBody,
+        cooldown: ShotCooldown,
+    },
 }
+
 impl State {
+    fn beam_admission(&self, input: &CannonInput, content: &PowerBeam) -> ShotAdmission {
+        if !input.is_firing() || !self.can_reserve_shot() {
+            return ShotAdmission::Ineligible;
+        }
+        let slot = self.first_replaceable_slot().unwrap_or(ShotSlot::Slot4);
+        match cannon_origin(input) {
+            Some((heading, centre)) => ShotAdmission::Fired {
+                slot,
+                body: prepared_body(&self.slots[slot], heading, centre, content),
+                cooldown: ShotCooldown(if input.has_new_press() {
+                    PRESSED_SPACING
+                } else {
+                    HELD_SPACING
+                }),
+            },
+            None => ShotAdmission::Attempted,
+        }
+    }
+
+    fn missile_admission(
+        &self,
+        cannon: &CannonInput,
+        supply: MissileSupply,
+        missile: &MissileContent,
+    ) -> ShotAdmission {
+        if !(supply.release == MissileRelease::Allowed
+            && supply.selection != MissileSelection::Unselected
+            && cannon.has_new_press()
+            && self.can_reserve_shot())
+        {
+            return ShotAdmission::Ineligible;
+        }
+        let Some(slot) = self.first_replaceable_slot() else {
+            return ShotAdmission::Attempted;
+        };
+        if supply.ammo == 0 {
+            return ShotAdmission::Attempted;
+        }
+        match cannon_origin(cannon) {
+            Some((heading, origin)) => ShotAdmission::Fired {
+                slot,
+                body: missile_body(heading, origin, missile),
+                cooldown: ShotCooldown(MISSILE_SPACING),
+            },
+            None => ShotAdmission::Attempted,
+        }
+    }
+
+    fn admit(&mut self, admission: ShotAdmission) -> Option<ShotSlot> {
+        match admission {
+            ShotAdmission::Ineligible => None,
+            ShotAdmission::Attempted => {
+                self.cooldown = ShotCooldown(1);
+                None
+            }
+            ShotAdmission::Fired {
+                slot,
+                body,
+                cooldown,
+            } => {
+                self.slots[slot] = ShotState::Flying {
+                    body,
+                    consumed: ShotConsumption::Available,
+                };
+                self.count.record_shot();
+                self.cooldown = cooldown;
+                Some(slot)
+            }
+        }
+    }
+
     const fn can_reserve_shot(&self) -> bool {
         self.count.below_limit(SLOT_COUNT) && self.cooldown.is_ready()
     }
@@ -810,30 +870,10 @@ impl<'a, W: World> UpdatePass<'a, W> {
         missile: &MissileContent,
     ) {
         let cannon = &self.input.cannon;
-        let fresh = cannon.has_new_press();
-        if !(supply.release == MissileRelease::Allowed
-            && supply.selection != MissileSelection::Unselected
-            && fresh
-            && state.can_reserve_shot())
-        {
+        let admission = state.missile_admission(cannon, supply, missile);
+        if state.admit(admission).is_none() {
             return;
         }
-        state.cooldown = ShotCooldown(1);
-        let Some(slot) = state.first_replaceable_slot() else {
-            return;
-        };
-        if supply.ammo == 0 {
-            return;
-        }
-        let Some((heading, origin)) = cannon_origin(cannon) else {
-            return;
-        };
-        state.slots[slot] = ShotState::Flying {
-            body: missile_body(heading, origin, missile),
-            consumed: ShotConsumption::Available,
-        };
-        state.count.record_shot();
-        state.cooldown = ShotCooldown(MISSILE_SPACING);
         self.events.push(Event::MissileDebit);
         self.events.push(Event::Protection(MISSILE_PROTECTION));
         if cannon.pending_aim.is_some() {
