@@ -104,6 +104,48 @@ const fn layer_uploads(layer: &mut LayerUploads) -> [Upload<'_>; 2] {
     ]
 }
 
+struct UploadParts {
+    first: TilemapPart,
+    wrapped: TilemapPart,
+}
+
+impl UploadParts {
+    const fn at(tilemap: Tilemap, at: BlockCell, axis: LineAxis) -> Self {
+        let Screens {
+            current: screen,
+            adjacent,
+        } = tilemap.screens(at.x);
+        match axis {
+            LineAxis::Column => {
+                let bytes = (at.y % SCREEN_BLOCKS).wrapping_mul(BLOCK_BYTES);
+                Self {
+                    first: TilemapPart {
+                        to: Tilemap::at(screen, at.y, at.x),
+                        bytes: axis.blocks().wrapping_mul(BLOCK_BYTES).wrapping_sub(bytes),
+                    },
+                    wrapped: TilemapPart {
+                        to: Tilemap::at(screen, 0, at.x),
+                        bytes,
+                    },
+                }
+            }
+            LineAxis::Row => {
+                let column = at.x % SCREEN_BLOCKS;
+                Self {
+                    first: TilemapPart {
+                        to: Tilemap::at(screen, at.y, at.x),
+                        bytes: SCREEN_BLOCKS.wrapping_sub(column).wrapping_mul(BLOCK_BYTES),
+                    },
+                    wrapped: TilemapPart {
+                        to: Tilemap::at(adjacent, at.y, 0),
+                        bytes: column.wrapping_add(1).wrapping_mul(BLOCK_BYTES),
+                    },
+                }
+            }
+        }
+    }
+}
+
 impl Upload<'_> {
     fn prepare(
         &mut self,
@@ -111,39 +153,11 @@ impl Upload<'_> {
         at: BlockCell,
         looks: impl IntoIterator<Item = BlockLook>,
     ) {
-        let Screens {
-            current: screen,
-            adjacent,
-        } = tilemap.screens(at.x);
-        let (bytes, wrapped) = match self.line {
-            LineAxis::Column => {
-                let bytes = (at.y % SCREEN_BLOCKS).wrapping_mul(BLOCK_BYTES);
-                (
-                    self.line
-                        .blocks()
-                        .wrapping_mul(BLOCK_BYTES)
-                        .wrapping_sub(bytes),
-                    TilemapPart {
-                        to: Tilemap::at(screen, 0, at.x),
-                        bytes,
-                    },
-                )
-            }
-            LineAxis::Row => {
-                let column = at.x % SCREEN_BLOCKS;
-                (
-                    SCREEN_BLOCKS.wrapping_sub(column).wrapping_mul(BLOCK_BYTES),
-                    TilemapPart {
-                        to: Tilemap::at(adjacent, at.y, 0),
-                        bytes: column.wrapping_add(1).wrapping_mul(BLOCK_BYTES),
-                    },
-                )
-            }
-        };
-        *self.first = TilemapPart {
-            to: Tilemap::at(screen, at.y, at.x),
-            bytes,
-        };
+        let UploadParts {
+            first: first_part,
+            wrapped,
+        } = UploadParts::at(tilemap, at, self.line);
+        *self.first = first_part;
         *self.wrapped = wrapped;
         let [first, second] = &mut self.halves;
         let (first_cells, _) = first.as_chunks_mut::<2>();
@@ -171,20 +185,53 @@ impl Upload<'_> {
     }
 
     fn part(&self, vram: &mut [u16], skip: u16, part: TilemapPart) {
-        let words = |bytes: u16| usize::from(bytes / WORD_BYTES);
-        let (step, second_half) = match self.line {
-            LineAxis::Column => (VramStep::Column, part.to.wrapping_offset(1)),
-            LineAxis::Row => (VramStep::Row, VramWord(part.to.0 | ROW_HALF_OFFSET)),
+        let route = TransferRoute::for_part(self.line, part, skip);
+        let [first, second] = &self.halves;
+        route.write_halves(vram, first, second);
+    }
+}
+
+struct TransferRoute {
+    step: VramStep,
+    first: VramWord,
+    second: VramWord,
+    skip_words: usize,
+    words: usize,
+}
+
+impl TransferRoute {
+    fn for_part(axis: LineAxis, part: TilemapPart, skip: u16) -> Self {
+        let TilemapPart { to, bytes } = part;
+        let step = match axis {
+            LineAxis::Column => VramStep::Column,
+            LineAxis::Row => VramStep::Row,
         };
-        for (half, to) in self.halves.iter().zip([part.to, second_half]) {
-            let entries = half
-                .iter()
-                .skip(words(skip))
-                .take(words(part.bytes))
-                .copied()
-                .map(crate::exact::art::cell_word);
-            write_words(vram, to, step.words(), entries);
+        let second = match axis {
+            LineAxis::Column => to.wrapping_offset(1),
+            LineAxis::Row => VramWord(to.0 | ROW_HALF_OFFSET),
+        };
+        Self {
+            step,
+            first: to,
+            second,
+            skip_words: usize::from(skip / WORD_BYTES),
+            words: usize::from(bytes / WORD_BYTES),
         }
+    }
+
+    fn write_halves(&self, vram: &mut [u16], first: &[Cell], second: &[Cell]) {
+        self.write(vram, first, self.first);
+        self.write(vram, second, self.second);
+    }
+
+    fn write(&self, vram: &mut [u16], half: &[Cell], to: VramWord) {
+        let entries = half
+            .iter()
+            .skip(self.skip_words)
+            .take(self.words)
+            .copied()
+            .map(crate::exact::art::cell_word);
+        write_words(vram, to, self.step.words(), entries);
     }
 }
 
