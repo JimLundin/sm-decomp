@@ -129,7 +129,7 @@ impl Scenario {
             .reached_touches()
             .filter(|touch| touch.way == types::Way::Move(Heading::Right))
             .map(|touch| [touch.cell.x, touch.cell.y])
-            .filter(|point| watched_footprint(case, *point))
+            .filter(|point| is_watched_point(case, *point))
             .collect();
         assert_eq!(
             reached, expected.reached,
@@ -263,7 +263,7 @@ impl DoorCase {
     }
 }
 
-fn watched_footprint(case: &DoorCase, point: [u16; 2]) -> bool {
+fn is_watched_point(case: &DoorCase, point: [u16; 2]) -> bool {
     case.placements
         .iter()
         .any(|placement| placement.version == case.version && placement.footprint.contains(&point))
