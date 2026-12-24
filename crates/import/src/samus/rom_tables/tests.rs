@@ -23,27 +23,73 @@ fn every_shot_byte_round_trips_and_a_to_f_are_errors() {
     assert_eq!(Shot::try_from(0xFA), Ok(Shot::Withheld(0xFA)));
 }
 
+struct DirectionCase {
+    source_byte: u8,
+    direction: FiringDirection,
+    canonical_tag: u8,
+}
+
+const SHOT_DIRECTIONS: [DirectionCase; 10] = [
+    DirectionCase {
+        source_byte: 0,
+        direction: FiringDirection::UpFacingRight,
+        canonical_tag: 9,
+    },
+    DirectionCase {
+        source_byte: 1,
+        direction: FiringDirection::UpRight,
+        canonical_tag: 5,
+    },
+    DirectionCase {
+        source_byte: 2,
+        direction: FiringDirection::Right,
+        canonical_tag: 1,
+    },
+    DirectionCase {
+        source_byte: 3,
+        direction: FiringDirection::DownRight,
+        canonical_tag: 3,
+    },
+    DirectionCase {
+        source_byte: 4,
+        direction: FiringDirection::DownFacingRight,
+        canonical_tag: 7,
+    },
+    DirectionCase {
+        source_byte: 5,
+        direction: FiringDirection::DownFacingLeft,
+        canonical_tag: 6,
+    },
+    DirectionCase {
+        source_byte: 6,
+        direction: FiringDirection::DownLeft,
+        canonical_tag: 2,
+    },
+    DirectionCase {
+        source_byte: 7,
+        direction: FiringDirection::Left,
+        canonical_tag: 0,
+    },
+    DirectionCase {
+        source_byte: 8,
+        direction: FiringDirection::UpLeft,
+        canonical_tag: 4,
+    },
+    DirectionCase {
+        source_byte: 9,
+        direction: FiringDirection::UpFacingLeft,
+        canonical_tag: 8,
+    },
+];
+
 #[test]
 fn pose_shot_bytes_decode_to_shared_checkpoint_directions() {
-    use FiringDirection::{
-        DownFacingLeft, DownFacingRight, DownLeft, DownRight, Left, Right, UpFacingLeft,
-        UpFacingRight, UpLeft, UpRight,
-    };
-
-    let directions = [
-        (UpFacingRight, 9),
-        (UpRight, 5),
-        (Right, 1),
-        (DownRight, 3),
-        (DownFacingRight, 7),
-        (DownFacingLeft, 6),
-        (DownLeft, 2),
-        (Left, 0),
-        (UpLeft, 4),
-        (UpFacingLeft, 8),
-    ];
-
-    for (byte, (direction, tag)) in (0_u8..).zip(directions) {
+    for DirectionCase {
+        source_byte: byte,
+        direction,
+        canonical_tag: tag,
+    } in SHOT_DIRECTIONS
+    {
         let poses = decode_poses(&[[0, 0, 0xFF, byte, 0, 0, 0, 0]]).unwrap();
         let shot = poses.get(PoseId(0)).unwrap().shot;
         assert_eq!(shot, Shot::Fires(direction));
