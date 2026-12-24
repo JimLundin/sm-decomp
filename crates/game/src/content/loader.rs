@@ -7,6 +7,7 @@ use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
 use data::assets::Rooms;
 use data::assets::actors::{Actors, FLYBY_TILE_ROW, GETAWAY_WALLS_TILE_ROW, SpriteRow};
 use data::assets::samus::palettes::SamusPalettes;
+use data::assets::start::Starts;
 use data::assets::world::{self, Door, PlacedDoor};
 use data::level::slope::{Shape, Slopes};
 use data::level::{BlockKind, ScrollArea};
@@ -47,30 +48,15 @@ pub fn loader_content(
     flashbacks: FlashbackRooms,
 ) -> Result<LoaderContent, ContentFault> {
     let slope_shapes = slope_shapes(&rooms.slopes)?;
-    let mut plans = rooms
+    let base_plans = rooms
         .world
         .rooms()
         .map(|room| Ok((room.id, room_plan(room, rooms, &slope_shapes)?)))
         .collect::<Result<BTreeMap<rooms::loader::RoomId, RoomPlan>, ContentFault>>()?;
-    let mut named_starts = EnumMap::default();
-    for place in rooms.starts.places() {
-        let Some((room, plan)) = place
-            .room
-            .and_then(|room| plans.get_mut(&room).map(|plan| (room, plan)))
-        else {
-            continue;
-        };
-        let number =
-            u16::try_from(plan.start_places.len()).map_err(|_| ContentFault::StartPlace)?;
-        plan.start_places.push(start_place(place));
-        let named = NamedPlace {
-            room,
-            place: StartPlace(number),
-        };
-        for name in rooms.starts.names_at(place.key) {
-            named_starts[name] = Some(named);
-        }
-    }
+    let AdmittedStarts {
+        plans,
+        named_starts,
+    } = admit_start_places(&rooms.starts, base_plans)?;
     Ok(LoaderPlans {
         rooms: plans,
         doorways: doorways(&rooms.world),
@@ -87,6 +73,40 @@ pub fn loader_content(
         flashbacks,
     }
     .prepare())
+}
+
+struct AdmittedStarts {
+    plans: BTreeMap<rooms::loader::RoomId, RoomPlan>,
+    named_starts: EnumMap<types::NamedStart, Option<NamedPlace>>,
+}
+
+fn admit_start_places(
+    starts: &Starts,
+    mut plans: BTreeMap<rooms::loader::RoomId, RoomPlan>,
+) -> Result<AdmittedStarts, ContentFault> {
+    let mut named_starts = EnumMap::default();
+    for place in starts.places() {
+        let Some((room, plan)) = place
+            .room
+            .and_then(|room| plans.get_mut(&room).map(|plan| (room, plan)))
+        else {
+            continue;
+        };
+        let number =
+            u16::try_from(plan.start_places.len()).map_err(|_| ContentFault::StartPlace)?;
+        plan.start_places.push(start_place(place));
+        let named = NamedPlace {
+            room,
+            place: StartPlace(number),
+        };
+        for name in starts.names_at(place.key) {
+            named_starts[name] = Some(named);
+        }
+    }
+    Ok(AdmittedStarts {
+        plans,
+        named_starts,
+    })
 }
 
 #[derive(Clone, Copy, Enum)]
