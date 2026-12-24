@@ -108,16 +108,11 @@ pub(crate) fn publish_flyby(video: &mut Video, pending: &mut Option<FlybyBatch>)
         return Some(());
     };
     let vram = video.memory.vram.as_mut_slice();
-    let starts = batch
-        .patches
-        .iter()
-        .map(|patch| {
-            let span = patch.span()?;
-            let _ = vram.get(span.clone())?;
-            Some(span.start)
-        })
-        .collect::<Option<Vec<usize>>>()?;
-    for (patch, start) in batch.patches.iter().zip(starts) {
+    for patch in &batch.patches {
+        let _ = vram.get(patch.span()?)?;
+    }
+    for patch in &batch.patches {
+        let start = patch.span()?.start;
         affine_map_patch(vram, start, patch.tiles.iter().copied())?;
     }
 
