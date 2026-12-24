@@ -111,7 +111,11 @@ fn reading_a_door_program_checks_the_opening_cue() {
 fn reading_a_pad_requires_ordered_shows_and_a_return() {
     round_trip(pad_fixture::reference());
     let [first, second] = pad_fixture::REFERENCE_SHOWS;
-    let custom = PadProgram::new((second.0, Frames::of::<7>()), [first, second]);
+    let longer = pad_fixture::PadShow {
+        look: second.look,
+        hold: Frames::of::<7>(),
+    };
+    let custom = longer.program([first, second]);
     round_trip(custom.clone());
 
     let Program(mut rows) = custom.rows().clone();

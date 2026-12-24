@@ -10,7 +10,7 @@ use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
 use types::{Fixed, Parts};
 
 use super::source::Source;
-use crate::pad_fixture::REFERENCE_SHOWS;
+use crate::pad_fixture::{PadShow, REFERENCE_SHOWS};
 use crate::{DrawnRow, drawn_row, point, point_row};
 use crate::{PadHold, ProgramAdvance};
 
@@ -328,6 +328,13 @@ impl InvalidRestore {
     }
 }
 
+impl PadShow {
+    fn apply(&mut self, authored: &AuthoredShow) {
+        self.look = authored.look.unwrap_or(self.look);
+        self.hold = authored.hold.unwrap_or(self.hold);
+    }
+}
+
 fn show_index(row: usize) -> StepIndex {
     StepIndex(row.checked_sub(1).expect("show rows start at one"))
 }
@@ -367,12 +374,10 @@ impl ElevatorPadProgramVector {
         for authored in &self.authored {
             assert!(authored.look.is_some() || authored.hold.is_some());
             let StepIndex(row) = show_index(authored.row);
-            let (look, hold) = &mut shows[row];
-            *look = authored.look.unwrap_or(*look);
-            *hold = authored.hold.unwrap_or(*hold);
+            shows[row].apply(authored);
         }
         let [first, second] = shows;
-        PadProgram::new(first, [second])
+        first.program([second])
     }
 
     fn check_playback(
@@ -403,7 +408,11 @@ impl ElevatorPadProgramVector {
 }
 
 fn assert_refused_projection(hold: Frames, counter: Option<Times>) {
-    let program = PadProgram::new((AlternatingLook::First, Frames::ONE), []);
+    let program = PadShow {
+        look: AlternatingLook::First,
+        hold: Frames::ONE,
+    }
+    .program([]);
     let pad = Pad {
         wait: PadWait::OVER,
         position: point([10, 28]),
