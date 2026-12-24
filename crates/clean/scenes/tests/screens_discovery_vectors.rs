@@ -53,15 +53,28 @@ struct SceneRows {
     home: [i32; 2],
     closed: String,
     spent: String,
-    hatch: Vec<(String, u16)>,
+    hatch: Vec<PictureRow>,
     burst_at: u16,
     rise_at: u16,
-    baby: Vec<(String, u16)>,
+    baby: Vec<PictureRow>,
     fragment: Vec<(i32, i32, i32, Vec<i32>)>,
     drop: Vec<(i32, Vec<i32>)>,
-    splash: Vec<(String, u16)>,
+    splash: Vec<PictureRow>,
     shatter: String,
     cry: String,
+}
+
+#[derive(Deserialize)]
+#[serde(from = "(String, u16)")]
+struct PictureRow {
+    name: String,
+    hold_frames: u16,
+}
+
+impl From<(String, u16)> for PictureRow {
+    fn from((name, hold_frames): (String, u16)) -> Self {
+        Self { name, hold_frames }
+    }
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -329,20 +342,23 @@ fn in_eighths(at: Coord) -> i32 {
 
 fn picture_show(
     names: &mut Names,
-    rows: &[(String, u16)],
+    rows: &[PictureRow],
     close: Step<Clip<SpriteRef>>,
 ) -> PictureShow {
-    let shows = rows
-        .iter()
-        .map(|(name, hold)| show(names.sprite(name), Frames::new(*hold).unwrap()));
+    let shows = rows.iter().map(|row| {
+        show(
+            names.sprite(&row.name),
+            Frames::new(row.hold_frames).unwrap(),
+        )
+    });
     Program(shows.chain([close]).collect())
 }
 
-fn ending(names: &mut Names, rows: &[(String, u16)]) -> PictureShow {
+fn ending(names: &mut Names, rows: &[PictureRow]) -> PictureShow {
     picture_show(names, rows, Step::End)
 }
 
-fn looping(names: &mut Names, rows: &[(String, u16)]) -> PictureShow {
+fn looping(names: &mut Names, rows: &[PictureRow]) -> PictureShow {
     picture_show(names, rows, Step::Goto(StepIndex(0)))
 }
 
@@ -723,12 +739,12 @@ fn room_replay(id: &str) -> &str {
     }
 }
 
-fn picture_at_age(rows: &[(String, u16)], age: u16) -> Option<&str> {
+fn picture_at_age(rows: &[PictureRow], age: u16) -> Option<&str> {
     let mut before = 0_u16;
-    rows.iter().find_map(|(name, hold)| {
-        before = before.checked_add(*hold).unwrap();
+    rows.iter().find_map(|row| {
+        before = before.checked_add(row.hold_frames).unwrap();
         if age < before {
-            Some(name.as_str())
+            Some(row.name.as_str())
         } else {
             None
         }
@@ -1007,7 +1023,12 @@ fn a_restored_pulse_age_stays_within_the_cycle() {
         names,
     } = load();
     let cycle = &encounter.scene.baby;
-    let length = file.scene.baby.iter().map(|(_, hold)| *hold).sum::<u16>();
+    let length = file
+        .scene
+        .baby
+        .iter()
+        .map(|row| row.hold_frames)
+        .sum::<u16>();
     for age in [0, 9, 10, 39] {
         let restored = pulse::at_age(cycle, age).expect("an age within the cycle restores");
         assert_eq!(pulse::age(restored, cycle), Some(age));
