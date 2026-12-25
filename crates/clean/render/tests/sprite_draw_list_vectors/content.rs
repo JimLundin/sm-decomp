@@ -228,7 +228,7 @@ impl DefaultVector {
         assert_eq!(self.expected.window, "none", "{}", self.id);
         assert_eq!(request.window, None, "{}", self.id);
         let plan = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &[request]);
-        let [write] = &plan.writes[..] else {
+        let [write] = plan.writes.as_slice() else {
             panic!("{}: expected one write", self.id);
         };
         assert_eq!(
