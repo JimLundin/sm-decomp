@@ -90,7 +90,7 @@ fn species_colours<'c>(
     Ok(species)
 }
 
-fn every_part_and_family_taken(plan: &VersionPlan) -> Result<(), RoomLoadRefusal> {
+fn validate_population_coverage(plan: &VersionPlan) -> Result<(), RoomLoadRefusal> {
     let part_not_taken = plan
         .placements
         .iter()
@@ -197,7 +197,7 @@ impl<'c> RoomAndEntrance<'c> {
             .her
             .beam(&run.inventory.beams_switched_on)
             .ok_or(RoomLoadRefusal::NoBeamColours)?;
-        every_part_and_family_taken(plan)?;
+        validate_population_coverage(plan)?;
         Ok(Chosen {
             destination,
             plan,
