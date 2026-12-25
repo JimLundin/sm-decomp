@@ -591,7 +591,7 @@ fn check_shown(
     }
 }
 
-fn happened(report: &IntroReport, event: IntroEvent) -> bool {
+fn has_intro_event(report: &IntroReport, event: IntroEvent) -> bool {
     report.events.contains(&event)
 }
 
@@ -617,7 +617,7 @@ fn check_output(failures: &mut Failures, output: &Output, report: &IntroReport) 
         false
     });
     failures.check("clicks", output.clicks, clicks.count());
-    let text_clear = if happened(report, IntroEvent::TextCleared) {
+    let text_clear = if has_intro_event(report, IntroEvent::TextCleared) {
         TextClear::Cleared
     } else {
         TextClear::Kept
@@ -631,11 +631,13 @@ fn check_output(failures: &mut Failures, output: &Output, report: &IntroReport) 
     failures.check("caret", output.caret, caret);
     if let Some(expected) = output.equipment {
         let actual = match expected {
-            EquipmentReport::Lent if happened(report, IntroEvent::EquipmentSet(LENT_EQUIPMENT)) => {
+            EquipmentReport::Lent
+                if has_intro_event(report, IntroEvent::EquipmentSet(LENT_EQUIPMENT)) =>
+            {
                 Some(EquipmentReport::Lent)
             }
             EquipmentReport::Returned | EquipmentReport::ReturnNotOffered => Some(
-                if happened(report, IntroEvent::EquipmentSet(RETURNED_EQUIPMENT)) {
+                if has_intro_event(report, IntroEvent::EquipmentSet(RETURNED_EQUIPMENT)) {
                     EquipmentReport::Returned
                 } else {
                     EquipmentReport::ReturnNotOffered
@@ -747,7 +749,7 @@ fn check_flashback(failures: &mut Failures, output: &Output, report: &IntroRepor
             .map(core::slice::from_ref),
         selections(report).as_slice(),
     );
-    let lights = if happened(report, IntroEvent::FlashingLightsBegin) {
+    let lights = if has_intro_event(report, IntroEvent::FlashingLightsBegin) {
         Some(FightLights::Begin)
     } else {
         None
