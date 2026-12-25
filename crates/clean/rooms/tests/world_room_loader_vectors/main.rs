@@ -1330,7 +1330,7 @@ fn plans() -> LoaderPlans {
                 room: room_id("Hall"),
                 place: StartPlace(2),
             }),
-            _ => None,
+            NamedStart::Elsewhere => None,
     };
     LoaderPlans {
         rooms,
