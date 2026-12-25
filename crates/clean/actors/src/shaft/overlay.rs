@@ -121,13 +121,14 @@ impl ShaftOverlay {
 
     #[must_use]
     pub fn figure(self, program: &OverlayProgram) -> Option<OverlayFigure> {
-        if !self.admitted_by(program) {
-            return None;
+        if self.admitted_by(program) {
+            Some(OverlayFigure {
+                figure: program.rows().showing(self.picture?).copied()?,
+                anchor: self.anchor,
+            })
+        } else {
+            None
         }
-        Some(OverlayFigure {
-            figure: program.rows().showing(self.picture?).copied()?,
-            anchor: self.anchor,
-        })
     }
 
     fn advance_picture(&mut self, program: &OverlayProgram) {
