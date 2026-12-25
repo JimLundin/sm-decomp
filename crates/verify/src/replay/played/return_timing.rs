@@ -197,15 +197,14 @@ impl ReturnTiming {
         publication: PassagePublication,
         fade: PassageWork,
     ) -> CutTiming {
-        let darkening = doors.doorway() == Some(RIDLEY_TO_ESCAPE_58)
+        let early = if doors.doorway() == Some(RIDLEY_TO_ESCAPE_58)
             && matches!(
                 doors,
                 Doors::Passing(Passage {
                     phase: Phase::Darkening(_),
                     ..
                 })
-            );
-        let early = if darkening {
+            ) {
             fade
         } else {
             PassageWork::Pending
