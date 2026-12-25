@@ -4,7 +4,7 @@ use data::assets;
 use game::production::weapons::ActorSlotIdentity;
 use game::production::weapons::{ActorOccurrence, DoorOpportunity, QuietBeamWorld, WeaponsOutputs};
 use game::weapons_projectiles_bridge::PowerContent;
-use projectiles as beam;
+
 use std::num::Wrapping;
 use types::weapons::FiringDirection;
 
@@ -53,13 +53,13 @@ pub(crate) struct Content {
 }
 
 impl Content {
-    pub(crate) fn picture(&self, pointer: u16) -> Result<beam::PictureId, Outcome> {
+    pub(crate) fn picture(&self, pointer: u16) -> Result<projectiles::PictureId, Outcome> {
         self.places
             .pictures
             .iter()
             .position(|at| *at == pointer)
             .and_then(|at| u16::try_from(at).ok())
-            .map(beam::PictureId)
+            .map(projectiles::PictureId)
             .ok_or_else(|| data_failure(None, "weapons picture observation"))
     }
 
@@ -77,7 +77,7 @@ impl Content {
     }
 }
 
-pub(crate) fn seed(wram: &[u8], content: &Content) -> Result<beam::State, Outcome> {
+pub(crate) fn seed(wram: &[u8], content: &Content) -> Result<projectiles::State, Outcome> {
     let state = decode(wram, content)?;
     if state.slots.values().any(|shot| shot.body().is_some()) {
         return Err(unsupported(
@@ -92,7 +92,7 @@ pub(crate) fn seed(wram: &[u8], content: &Content) -> Result<beam::State, Outcom
 }
 
 pub(crate) struct Input {
-    pub update: beam::UpdateInput,
+    pub update: projectiles::UpdateInput,
     pub world: QuietBeamWorld,
     pub opportunities: Vec<DoorOpportunity>,
 }
@@ -119,33 +119,33 @@ pub(crate) fn ordinary_input(
         return Err(unsupported("independently admitted cannon eligibility"));
     }
     let pending = word(wram, 0x0b5e)?;
-    let distance = |at| -> Result<beam::MovementDistance, Outcome> {
-        Ok(beam::MovementDistance {
+    let distance = |at| -> Result<projectiles::MovementDistance, Outcome> {
+        Ok(projectiles::MovementDistance {
             whole: word(wram, at)?,
-            fraction: beam::PixelFraction(word(wram, at.saturating_add(2))?),
+            fraction: projectiles::PixelFraction(word(wram, at.saturating_add(2))?),
         })
     };
-    let update = beam::UpdateInput {
+    let update = projectiles::UpdateInput {
         mode: types::weapons::UpdateMode::CannonAndShots,
         clock: match word(wram, 0x0a78)? {
-            0 => beam::CannonClock::Running,
-            _ => beam::CannonClock::Stopped,
+            0 => projectiles::CannonClock::Running,
+            _ => projectiles::CannonClock::Stopped,
         },
-        cannon: beam::CannonInput {
+        cannon: projectiles::CannonInput {
             shoot: if word(wram, 0x008b)? & binding != 0 {
-                beam::ShootButton::Held
+                projectiles::ShootButton::Held
             } else {
-                beam::ShootButton::Up
+                projectiles::ShootButton::Up
             },
             new_press: if word(wram, 0x008f)? & binding != 0 {
-                beam::ShootPress::New
+                projectiles::ShootPress::New
             } else {
-                beam::ShootPress::None
+                projectiles::ShootPress::None
             },
             previous_new_press: if word(wram, 0x0e00)? & binding != 0 {
-                beam::ShootPress::New
+                projectiles::ShootPress::New
             } else {
-                beam::ShootPress::None
+                projectiles::ShootPress::None
             },
             muzzle: content
                 .weapons
@@ -157,31 +157,31 @@ pub(crate) fn ordinary_input(
                 .map_err(|_| data_failure(None, "previous muzzle content"))?
                 .aim,
             muzzle_motion: match movement {
-                1 => beam::MuzzleMotion::Moving,
-                _ => beam::MuzzleMotion::Stationary,
+                1 => projectiles::MuzzleMotion::Moving,
+                _ => projectiles::MuzzleMotion::Stationary,
             },
             pending_aim: if pending == 0 {
                 None
             } else {
                 Some(heading(pending & 255)?)
             },
-            centre: beam::SamusCentre(types::Pair {
+            centre: projectiles::SamusCentre(types::Pair {
                 x: word(wram, 0x0af6)?,
                 y: word(wram, 0x0afa)?,
             }),
         },
-        inheritance: beam::Inheritance {
+        inheritance: projectiles::Inheritance {
             left: distance(0x0daa)?,
             right: distance(0x0dae)?,
             up: distance(0x0db2)?,
             down: distance(0x0db6)?,
-            camera_vertical_fraction: beam::PixelFraction(word(wram, 0x0da8)?),
+            camera_vertical_fraction: projectiles::PixelFraction(word(wram, 0x0da8)?),
         },
-        camera: beam::ScreenOrigin(types::Pair {
+        camera: projectiles::ScreenOrigin(types::Pair {
             x: word(wram, 0x0911)?,
             y: word(wram, 0x0915)?,
         }),
-        room: beam::RoomScreens(types::Pair {
+        room: projectiles::RoomScreens(types::Pair {
             x: word(wram, 0x07a9)?,
             y: word(wram, 0x07ab)?,
         }),
@@ -288,11 +288,11 @@ fn opportunity(
     })
 }
 
-fn decode(wram: &[u8], content: &Content) -> Result<beam::State, Outcome> {
-    let initial_state = beam::State::newly_created();
-    let mut state = beam::State {
-        cooldown: beam::ShotCooldown(word(wram, 0x0ccc)?),
-        count: beam::ShotCount(word(wram, 0x0cce)?),
+fn decode(wram: &[u8], content: &Content) -> Result<projectiles::State, Outcome> {
+    let initial_state = projectiles::State::newly_created();
+    let mut state = projectiles::State {
+        cooldown: projectiles::ShotCooldown(word(wram, 0x0ccc)?),
+        count: projectiles::ShotCount(word(wram, 0x0cce)?),
         ..initial_state
     };
     for (index, shot) in state.slots.values_mut().enumerate() {
@@ -302,7 +302,7 @@ fn decode(wram: &[u8], content: &Content) -> Result<beam::State, Outcome> {
         && state
             .slots
             .values()
-            .any(|shot| matches!(shot, beam::ShotState::Flying { .. }))
+            .any(|shot| matches!(shot, projectiles::ShotState::Flying { .. }))
     {
         Err(unsupported("zero-count flying observation"))
     } else {
@@ -314,16 +314,16 @@ fn observed_slot(
     wram: &[u8],
     offset: usize,
     content: &Content,
-) -> Result<beam::ShotState, Outcome> {
+) -> Result<projectiles::ShotState, Outcome> {
     let w = |at: usize| word(wram, at.saturating_add(offset));
-    let trail = beam::WrappingTimer(w(0x0c90)?);
+    let trail = projectiles::WrappingTimer(w(0x0c90)?);
     let fraction = types::Pair {
-        x: beam::PixelFraction(w(0x0b8c)?),
-        y: beam::PixelFraction(w(0x0ba0)?),
+        x: projectiles::PixelFraction(w(0x0b8c)?),
+        y: projectiles::PixelFraction(w(0x0ba0)?),
     };
     let pointer = w(0x0c40)?;
     if pointer == 0 {
-        return Ok(beam::ShotState::Free {
+        return Ok(projectiles::ShotState::Free {
             trail,
             retained_fraction: fraction,
         });
@@ -349,42 +349,42 @@ fn observed_slot(
         None if pointer == places.end => Ok(places.frames.len()),
         None => Err(data_failure(None, "weapons cursor observation")),
     }?;
-    let body = beam::ShotBody {
-        kind: beam::ShotKind::Beam,
+    let body = projectiles::ShotBody {
+        kind: projectiles::ShotKind::Beam,
         position: types::Pair {
-            x: beam::FixedPosition::from_parts(w(0x0b64)?, fraction.x),
-            y: beam::FixedPosition::from_parts(w(0x0b78)?, fraction.y),
+            x: projectiles::FixedPosition::from_parts(w(0x0b64)?, fraction.x),
+            y: projectiles::FixedPosition::from_parts(w(0x0b78)?, fraction.y),
         },
         heading,
         speed: types::Pair {
-            x: beam::BeamSpeed(w(0x0bdc)?.cast_signed()),
-            y: beam::BeamSpeed(w(0x0bf0)?.cast_signed()),
+            x: projectiles::BeamSpeed(w(0x0bdc)?.cast_signed()),
+            y: projectiles::BeamSpeed(w(0x0bf0)?.cast_signed()),
         },
         radius: types::Pair {
-            x: beam::Radius(
+            x: projectiles::Radius(
                 u8::try_from(w(0x0bb4)?).map_err(|_| data_failure(None, "weapons radius"))?,
             ),
-            y: beam::Radius(
+            y: projectiles::Radius(
                 u8::try_from(w(0x0bc8)?).map_err(|_| data_failure(None, "weapons radius"))?,
             ),
         },
-        damage: beam::Damage::new(w(0x0c2c)?)
+        damage: projectiles::Damage::new(w(0x0c2c)?)
             .ok_or_else(|| data_failure(None, "weapons damage"))?,
         trail,
-        clip: beam::ClipId::PowerBeam(id),
-        next_frame: beam::ClipFrame::new(cursor, places.frames.len())
+        clip: projectiles::ClipId::PowerBeam(id),
+        next_frame: projectiles::ClipFrame::new(cursor, places.frames.len())
             .ok_or_else(|| data_failure(None, "weapons cursor relation"))?,
-        remaining_hold: beam::WrappingTimer(w(0x0c54)?),
+        remaining_hold: projectiles::WrappingTimer(w(0x0c54)?),
         picture: Some(content.picture(w(0x0cb8)?)?),
         trail_appearance: None,
     };
     Ok(match id {
-        assets::projectile::ClipId::Flight(_) => beam::ShotState::Flying {
+        assets::projectile::ClipId::Flight(_) => projectiles::ShotState::Flying {
             body,
             consumed: if direction & 16 != 0 {
-                beam::ShotConsumption::Consumed
+                projectiles::ShotConsumption::Consumed
             } else {
-                beam::ShotConsumption::Available
+                projectiles::ShotConsumption::Available
             },
         },
         assets::projectile::ClipId::Impact => {
@@ -393,7 +393,7 @@ fn observed_slot(
                     "occupied impact has unrepresented consumed marker",
                 ));
             }
-            beam::ShotState::Impact { body }
+            projectiles::ShotState::Impact { body }
         }
     })
 }
@@ -403,31 +403,31 @@ pub(crate) fn expected(wram: &[u8], content: &Content) -> Result<Vec<Observation
 }
 
 pub(crate) fn actual(
-    state: &beam::State,
+    state: &projectiles::State,
     _outputs: &WeaponsOutputs,
 ) -> Result<Vec<Observation>, Outcome> {
     project(state)
 }
-pub(crate) fn initial(state: &beam::State) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn initial(state: &projectiles::State) -> Result<Vec<Observation>, Outcome> {
     project(state)
 }
 
 #[derive(serde::Serialize)]
 struct RecordedBeam {
-    position: types::Pair<beam::FixedPosition>,
+    position: types::Pair<projectiles::FixedPosition>,
     heading: FiringDirection,
-    speed: types::Pair<beam::BeamSpeed>,
-    radius: types::Pair<beam::Radius>,
-    damage: beam::Damage,
-    trail: beam::WrappingTimer,
+    speed: types::Pair<projectiles::BeamSpeed>,
+    radius: types::Pair<projectiles::Radius>,
+    damage: projectiles::Damage,
+    trail: projectiles::WrappingTimer,
     clip: &'static str,
-    next_frame: beam::ClipFrame,
-    remaining_hold: beam::WrappingTimer,
+    next_frame: projectiles::ClipFrame,
+    remaining_hold: projectiles::WrappingTimer,
     picture: Option<String>,
 }
 
 impl RecordedBeam {
-    fn observed(body: &beam::ShotBody) -> Self {
+    fn observed(body: &projectiles::ShotBody) -> Self {
         Self {
             position: body.position,
             heading: body.heading,
@@ -448,21 +448,21 @@ impl RecordedBeam {
 #[derive(serde::Serialize)]
 enum Slot {
     Free {
-        trail: beam::WrappingTimer,
-        retained_fraction: types::Pair<beam::PixelFraction>,
+        trail: projectiles::WrappingTimer,
+        retained_fraction: types::Pair<projectiles::PixelFraction>,
     },
     Flying(RecordedBeam),
     Impact(RecordedBeam),
 }
 
-fn project(state: &beam::State) -> Result<Vec<Observation>, Outcome> {
+fn project(state: &projectiles::State) -> Result<Vec<Observation>, Outcome> {
     let (slots, markers): (Vec<_>, Vec<_>) = state
         .slots
         .values()
         .map(|shot| {
-            let available = beam::ShotConsumption::Available;
+            let available = projectiles::ShotConsumption::Available;
             match shot {
-                beam::ShotState::Free {
+                projectiles::ShotState::Free {
                     trail,
                     retained_fraction,
                 } => (
@@ -472,10 +472,10 @@ fn project(state: &beam::State) -> Result<Vec<Observation>, Outcome> {
                     },
                     available,
                 ),
-                beam::ShotState::Flying { body, consumed } => {
+                projectiles::ShotState::Flying { body, consumed } => {
                     (Slot::Flying(RecordedBeam::observed(body)), *consumed)
                 }
-                beam::ShotState::Impact { body } => {
+                projectiles::ShotState::Impact { body } => {
                     (Slot::Impact(RecordedBeam::observed(body)), available)
                 }
             }
