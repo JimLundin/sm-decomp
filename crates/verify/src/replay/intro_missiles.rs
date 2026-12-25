@@ -44,7 +44,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
             .next()
             .ok_or_else(|| data_failure(Some(cut), "missile record cut"))?
             .map_err(cache_failure(Some(cut)))?;
-        if actual.0 == cut {
+        if actual == oracle_record::lock::Frame(cut) {
             Ok(frame)
         } else {
             Err(data_failure(Some(cut), "missile record coordinate"))
