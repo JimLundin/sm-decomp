@@ -695,12 +695,12 @@ impl InvalidRestore {
             return toml::from_str::<Cursor>(&saved.replace("On =", "Settled =")).is_ok();
         }
         match self.phase {
-            PhaseName::Placed | PhaseName::Waiting => self.accepts_first_wait_with_cursor(cursor),
+            PhaseName::Placed | PhaseName::Waiting => self.accepts_wait_cursor(cursor),
             PhaseName::Puffing | PhaseName::Resting => self.accepts_picture(programs, cursor),
         }
     }
 
-    fn accepts_first_wait_with_cursor(&self, cursor: Cursor) -> bool {
+    fn accepts_wait_cursor(&self, cursor: Cursor) -> bool {
         let phase = if self.phase == PhaseName::Placed {
             "Placed"
         } else {
