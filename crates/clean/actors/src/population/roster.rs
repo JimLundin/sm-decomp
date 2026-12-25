@@ -201,9 +201,12 @@ impl ActorTurn {
 
     #[must_use]
     pub const fn shake(&self) -> Option<ShakeStart> {
-        match &self.action {
-            ActorAction::Door { run, .. } => run.shake,
-            ActorAction::Ridley { shake, .. } => *shake,
+        match self.action {
+            ActorAction::Door {
+                run: Run { shake, .. },
+                ..
+            }
+            | ActorAction::Ridley { shake, .. } => shake,
             ActorAction::Warning { .. } | ActorAction::Overlay { .. } | ActorAction::Vent(_) => {
                 None
             }
