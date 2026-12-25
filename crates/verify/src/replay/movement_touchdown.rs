@@ -85,7 +85,7 @@ struct Borrowed {
     movement_entry_x_fp16: u32,
     movement_entry_y_fp16: u32,
     movement_entry_downward_speed_fp16: u32,
-    cinematic_active: movement::Cinematic,
+    cinematic_active: movement::MovementCinematic,
     contact_offer_permission: OfferPermission,
     #[serde(deserialize_with = "fixture_cue::queue")]
     contact_seed_queue: VecDeque<CueId>,

@@ -216,16 +216,16 @@ fn knockback(wram: &[u8]) -> Result<Knockback, Outcome> {
     })
 }
 
-pub(crate) use player::movement::{ElevatorMotion as Elevator, MovementCinematic as Cinematic};
+pub(crate) use player::movement::{ElevatorMotion, MovementCinematic};
 
 pub(crate) struct Input {
     pub sprite: player::pose::Sprite,
-    pub(crate) cinematic: Cinematic,
+    pub(crate) cinematic: MovementCinematic,
     pub pad: Buttons,
     pub pressed: Buttons,
     pub items: Set<Item>,
     pub ahead: player::appearance::Ahead,
-    elevator: Elevator,
+    elevator: ElevatorMotion,
     pub parity: Parity,
     pub world: MovementWorld,
 }
@@ -345,19 +345,19 @@ pub(crate) struct Borrowed {
     pub held: Buttons,
     pub pressed: Buttons,
     pub items: Set<Item>,
-    cinematic: Cinematic,
-    elevator: Elevator,
+    cinematic: MovementCinematic,
+    elevator: ElevatorMotion,
     pub parity: Parity,
     pub world: MovementWorld,
 }
 
 impl Borrowed {
     pub(crate) const fn is_in_cinematic(&self) -> bool {
-        matches!(self.cinematic, Cinematic::Active)
+        matches!(self.cinematic, MovementCinematic::Active)
     }
 
     pub(crate) const fn is_riding_elevator(&self) -> bool {
-        matches!(self.elevator, Elevator::Moving)
+        matches!(self.elevator, ElevatorMotion::Moving)
     }
 }
 
@@ -371,14 +371,14 @@ pub(crate) fn borrowed(
         pressed: pad(word(current, source::JOYPAD1_NEWKEYS)?),
         items: items(word(current, source::EQUIPPED_ITEMS)?),
         cinematic: if word(current, source::CINEMATIC_ACTIVE)? != 0 {
-            Cinematic::Active
+            MovementCinematic::Active
         } else {
-            Cinematic::Inactive
+            MovementCinematic::Inactive
         },
         elevator: if word(current, source::ELEVATOR_STATUS)? != 0 {
-            Elevator::Moving
+            ElevatorMotion::Moving
         } else {
-            Elevator::Held
+            ElevatorMotion::Held
         },
         parity: if word(current, source::NMI_FRAME_COUNTER_WORD)? & 1 == 0 {
             Parity::Even
@@ -442,18 +442,18 @@ pub(crate) fn input_at(
     Ok(Input {
         sprite: observed_figure.figure.sprite,
         cinematic: if word(wram, source::CINEMATIC_ACTIVE)? != 0 {
-            Cinematic::Active
+            MovementCinematic::Active
         } else {
-            Cinematic::Inactive
+            MovementCinematic::Inactive
         },
         pad: pad(word(wram, source::JOYPAD1_LASTKEYS)?),
         pressed: pad(word(wram, source::JOYPAD1_NEWKEYS)?),
         items: items(word(wram, source::EQUIPPED_ITEMS)?),
         ahead,
         elevator: if word(wram, source::ELEVATOR_STATUS)? != 0 {
-            Elevator::Moving
+            ElevatorMotion::Moving
         } else {
-            Elevator::Held
+            ElevatorMotion::Held
         },
         parity: if word(wram, source::NMI_FRAME_COUNTER_WORD)? & 1 == 0 {
             Parity::Even
