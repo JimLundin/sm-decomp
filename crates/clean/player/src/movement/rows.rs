@@ -148,19 +148,19 @@ pub(crate) struct Next {
 
 impl Next {
     #[must_use]
-    pub(crate) fn pose_from(self, p: Pose, aim: Option<Aim>) -> Pose {
+    pub(crate) fn pose_from(self, previous: Pose, aim: Option<Aim>) -> Pose {
         let facing = match self.facing {
-            NextFacing::Kept => p.facing,
-            NextFacing::Back => p.facing.back(),
+            NextFacing::Kept => previous.facing,
+            NextFacing::Back => previous.facing.back(),
             NextFacing::To(side) => side,
         };
         Pose {
-            body: self.body.unwrap_or(p.body),
-            action: self.action.unwrap_or(p.action),
+            body: self.body.unwrap_or(previous.body),
+            action: self.action.unwrap_or(previous.action),
             facing,
-            aim: aim.unwrap_or(p.aim),
-            gun: self.gun.unwrap_or(p.gun),
-            legs: self.legs.unwrap_or(p.legs),
+            aim: aim.unwrap_or(previous.aim),
+            gun: self.gun.unwrap_or(previous.gun),
+            legs: self.legs.unwrap_or(previous.legs),
         }
     }
 }
