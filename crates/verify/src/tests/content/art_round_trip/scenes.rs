@@ -255,7 +255,8 @@ fn descriptors(
             [x, y, tile, attributes, (x_size & 1) | ((x_size >> 6) & 2)]
         })
         .collect();
-    let slots = usize::from(batch.sprites.0);
+    let render::budget::SlotsUsed(used_slots) = batch.sprites;
+    let slots = usize::from(used_slots);
     assert_eq!(
         slots,
         usize::from(count),
