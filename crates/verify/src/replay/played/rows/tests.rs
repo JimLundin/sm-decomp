@@ -83,7 +83,7 @@ const BAD_RECORD: &[u8] = b"FAIL";
 fn recording(root: &std::path::Path, row: &crate::lock::Row, bytes: &[u8]) {
     use crate::cache::{CutKind, Entry, Header, Recorder};
     use crate::lock::{Frame, Sha256};
-    use std::fmt::Write as _;
+    use std::fmt::Write;
 
     let directory = root.join(&row.id.0);
     std::fs::create_dir(&directory).unwrap();
