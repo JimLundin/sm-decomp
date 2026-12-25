@@ -8,8 +8,10 @@ use types::supplies::{Ammo, Stock};
 fn the_tank_request_updates_health_without_adding_energy_to_progress() {
     let mut room = tests::state(Vec::new());
     let mut progress = session::progress::Progress::default();
-    room.health.energy.whole = WholeEnergy::new(61).unwrap();
-    room.health.energy.fraction = 0x8000;
+    room.health.energy = player::health::EnergyAmount {
+        whole: WholeEnergy::new(61).unwrap(),
+        fraction: 0x8000,
+    };
     progress.inventory.supplies.ammunition[Ammo::Missiles] = Stock {
         count: 3,
         capacity: 5,
