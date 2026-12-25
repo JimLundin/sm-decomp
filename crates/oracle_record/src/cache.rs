@@ -189,7 +189,7 @@ impl Records {
                 frame: entry.frame,
                 error,
             })?;
-        if record.index != entry.frame.0 || CutKind::of(record.cut) != entry.cut {
+        if Frame(record.index) != entry.frame || CutKind::of(record.cut) != entry.cut {
             Err(CacheError::Mismatch(entry.frame))
         } else {
             Ok(record)
