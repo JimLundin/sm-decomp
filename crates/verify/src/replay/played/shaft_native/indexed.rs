@@ -27,17 +27,11 @@ fn c1_field(field: &Observation) -> bool {
         )
 }
 
-macro_rules! held {
-    ($cut:expr, $field:expr, $matches:expr $(,)?) => {
-        if $matches {
-            Ok(())
-        } else {
-            Err(Outcome::Difference {
-                cut: $cut,
-                field: $field.into(),
-            })
-        }
-    };
+fn difference(cut: u64, field: &str) -> Outcome {
+    Outcome::Difference {
+        cut,
+        field: field.into(),
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -89,7 +83,11 @@ impl DrawComparison {
     ) -> Result<PictureRead<Observation>, Outcome> {
         let expected = selected_draws(&self.native, slots.clone())?;
         let actual = selected_draws(&self.produced, slots.clone())?;
-        held!(cut, field, expected == actual)?;
+        (if expected == actual {
+            Ok(())
+        } else {
+            Err(difference(cut, field))
+        })?;
         Ok(PictureRead {
             native: Observation {
                 field: field.into(),
@@ -204,20 +202,21 @@ fn picture(
     let prefix = usize::from(selected.prepared_prefix);
     let observations = match (selected.writer, selected.elevator) {
         (Some(Picture::Prepare), _) => {
-            held!(
-                cut,
-                "shaft-picture.pending-cursor",
-                word(current, 0x0590)? == video.batch.sprites.0.saturating_mul(4)
-                    && video.batch.sprites.0 == u16::from(selected.prepared_prefix),
-            )?;
+            (if word(current, 0x0590)? == video.batch.sprites.0.saturating_mul(4)
+                && video.batch.sprites.0 == u16::from(selected.prepared_prefix)
+            {
+                Ok(())
+            } else {
+                Err(difference(cut, "shaft-picture.pending-cursor"))
+            })?;
             Vec::from([pending("shaft-picture.prepared-prefix", 0..prefix)?])
         }
         (Some(Picture::Publish), _) => {
-            held!(
-                cut,
-                "shaft-picture.consumed-cursor",
-                video.batch.sprites.0 == 0,
-            )?;
+            (if video.batch.sprites.0 == 0 {
+                Ok(())
+            } else {
+                Err(difference(cut, "shaft-picture.consumed-cursor"))
+            })?;
             Vec::from([published("shaft-picture.published-prefix", 0..prefix)?])
         }
         (Some(Picture::FirstEffect { lane, slot }), _) => {
@@ -238,13 +237,13 @@ fn picture(
         (None, ElevatorCut::Locked | ElevatorCut::Suspended) => {
             let observations =
                 locked_picture(selected.locked_prefix, retained, pending, published)?;
-            if selected.elevator == ElevatorCut::Suspended {
-                held!(
-                    cut,
-                    "shaft-picture.suspended-cursor",
-                    word(current, 0x0590)? == video.batch.sprites.0.saturating_mul(4),
-                )?;
-            }
+            (if selected.elevator != ElevatorCut::Suspended
+                || word(current, 0x0590)? == video.batch.sprites.0.saturating_mul(4)
+            {
+                Ok(())
+            } else {
+                Err(difference(cut, "shaft-picture.suspended-cursor"))
+            })?;
             observations
         }
         (None, ElevatorCut::Ordinary) => Vec::new(),
@@ -306,17 +305,17 @@ pub(in crate::replay::played) fn check_vent_offers(
         } else {
             Participation::Ran
         };
-        held!(
-            turn.cut,
-            "ceres.station.mounted-vent-offers",
-            offered.next() == Some((slot, participation)),
-        )?;
+        (if offered.next() == Some((slot, participation)) {
+            Ok(())
+        } else {
+            Err(difference(turn.cut, "ceres.station.mounted-vent-offers"))
+        })?;
     }
-    held!(
-        turn.cut,
-        "ceres.station.mounted-vent-offers",
-        offered.next().is_none()
-    )
+    if offered.next().is_none() {
+        Ok(())
+    } else {
+        Err(difference(turn.cut, "ceres.station.mounted-vent-offers"))
+    }
 }
 
 struct HeldHall<'a> {
@@ -345,15 +344,19 @@ fn check_hall_publication(
     if matches!(writer, Some(Picture::Prepare)) {
         let prior = live_picture(previous, &previous.memory.oam, &display)?;
         let shown = live_picture(video, &video.memory.oam, &display)?;
-        held!(cut, "shaft-picture.physical-hold", prior == shown)?;
+        (if prior == shown {
+            Ok(())
+        } else {
+            Err(difference(cut, "shaft-picture.physical-hold"))
+        })?;
         let platform = room
             .pending_platform()
             .ok_or_else(|| data_failure(Some(cut), "shaft prepared platform"))?;
-        held!(
-            cut,
-            "shaft-picture.platform-hold",
-            platform_tiles(previous, platform.start)? == platform_tiles(video, platform.start)?,
-        )?;
+        (if platform_tiles(previous, platform.start)? == platform_tiles(video, platform.start)? {
+            Ok(())
+        } else {
+            Err(difference(cut, "shaft-picture.platform-hold"))
+        })?;
     }
     if matches!(writer, Some(Picture::Publish)) {
         let Some(platform) = before.pending_platform() else {
@@ -362,22 +365,24 @@ fn check_hall_publication(
                 field: "shaft-picture.pending-publication".into(),
             });
         };
-        held!(
-            cut,
-            "shaft-picture.pending-publication",
-            room.pending_platform().is_none()
-                && platform_tiles(video, platform.start)? == platform.tiles,
-        )?;
+        (if room.pending_platform().is_none()
+            && platform_tiles(video, platform.start)? == platform.tiles
+        {
+            Ok(())
+        } else {
+            Err(difference(cut, "shaft-picture.pending-publication"))
+        })?;
         let mut batch = previous.batch.clone();
         batch
             .finalise_oam()
             .map_err(crate::replay::sprite_refusal(Some(cut)))?;
-        held!(
-            cut,
-            "shaft-picture.publish-held-batch",
-            live_picture(video, &batch.oam, &display)?
-                == live_picture(video, &video.memory.oam, &display)?,
-        )?;
+        (if live_picture(video, &batch.oam, &display)?
+            == live_picture(video, &video.memory.oam, &display)?
+        {
+            Ok(())
+        } else {
+            Err(difference(cut, "shaft-picture.publish-held-batch"))
+        })?;
         let current_station = &after.view()?.state.station;
         let (Some(prior), Some(continued)) = (
             &previous_station.escape_shaft,
@@ -385,16 +390,16 @@ fn check_hall_publication(
         ) else {
             return Err(data_failure(Some(cut), "shaft publication owners"));
         };
-        held!(
-            cut,
-            "shaft-picture.hold-actor-clocks",
-            super::clocks(&previous_station.actors).eq(super::clocks(&current_station.actors)),
-        )?;
-        held!(
-            cut,
-            "shaft-picture.hold-effect-slots",
-            prior.effects == continued.effects,
-        )?;
+        (if super::clocks(&previous_station.actors).eq(super::clocks(&current_station.actors)) {
+            Ok(())
+        } else {
+            Err(difference(cut, "shaft-picture.hold-actor-clocks"))
+        })?;
+        (if prior.effects == continued.effects {
+            Ok(())
+        } else {
+            Err(difference(cut, "shaft-picture.hold-effect-slots"))
+        })?;
     }
     Ok(())
 }
