@@ -1293,13 +1293,14 @@ mod convert {
             dropped: Dropped::Nothing,
             doors_draw: *draws,
         });
-        if *hud != before {
-            return Err("a step outside play changed the State".to_owned());
+        if *hud == before {
+            Ok(StepOutputs {
+                expiry: None,
+                picture,
+            })
+        } else {
+            Err("a step outside play changed the State".to_owned())
         }
-        Ok(StepOutputs {
-            expiry: None,
-            picture,
-        })
     }
 
     const fn moved_by(given: Option<MovedByIn>) -> MovedBy {
