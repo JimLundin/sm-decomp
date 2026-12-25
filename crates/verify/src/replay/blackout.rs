@@ -233,11 +233,16 @@ pub(crate) fn work(
         Cut::NmiReturn(prior) => match prior.interrupted_pc {
             FINAL_ROOM_WAIT => blackout::Work::VerticalEnded,
             0x0081_8066 if nmi.kind == NmiKind::Requested => blackout::Work::SaveCompleted,
-            _ if prior.kind == NmiKind::Requested => blackout::Work::Fresh(match elevator {
-                Elevator::Reached => blackout::ElevatorArrival::Reached,
-                Elevator::Continuing => blackout::ElevatorArrival::Continuing,
-            }),
-            _ => blackout::Work::Interrupted,
+            _ => {
+                if prior.kind == NmiKind::Requested {
+                    blackout::Work::Fresh(match elevator {
+                        Elevator::Reached => blackout::ElevatorArrival::Reached,
+                        Elevator::Continuing => blackout::ElevatorArrival::Continuing,
+                    })
+                } else {
+                    blackout::Work::Interrupted
+                }
+            }
         },
         Cut::VblankWithoutNmi | Cut::NmiStillRunning { .. } => blackout::Work::Interrupted,
     };
