@@ -277,6 +277,23 @@ impl Played {
     }
 }
 
+struct PublicationStatus {
+    reply: DiscoveryReply,
+    room: actors::clock::Participation,
+}
+
+impl PublicationStatus {
+    const fn observed(output: Option<&Publication>) -> Self {
+        match output {
+            Some(&Publication { reply, room, .. }) => Self { reply, room },
+            None => Self {
+                reply: DiscoveryReply::Playing,
+                room: actors::clock::Participation::Skipped,
+            },
+        }
+    }
+}
+
 pub(crate) fn actual(
     prod: &Production,
     projection: &Projection,
@@ -295,11 +312,8 @@ pub(crate) fn actual(
             let mut fields = observations::state(state, Some(scene.scene()))
                 .ok_or_else(|| data_failure(None, "discovery picture position"))?
                 .fields()?;
-            let Some(cut) = output else {
-                fields.push(observations::page_three(DiscoveryReply::Playing)?);
-                return Ok(fields);
-            };
-            fields.push(observations::page_three(cut.reply)?);
+            let status = PublicationStatus::observed(output);
+            fields.push(observations::page_three(status.reply)?);
             Ok(fields)
         }
     }
@@ -320,21 +334,9 @@ fn actual_fields(
         .map(|&offer| super::sender_offer::opening(bank, offer))
         .collect::<Result<Vec<_>, _>>()?
         .into_iter();
-    let Some(publication) = output else {
-        fields.extend(observations::effects(
-            sounds,
-            DiscoveryReply::Playing,
-            actors::clock::Participation::Skipped,
-        )?);
-        fields.push(observations::drawn_picture(None)?);
-        return Ok(fields);
-    };
-    fields.extend(observations::effects(
-        sounds,
-        publication.reply,
-        publication.room,
-    )?);
-    fields.push(observations::drawn_picture(Some(publication))?);
+    let status = PublicationStatus::observed(output);
+    fields.extend(observations::effects(sounds, status.reply, status.room)?);
+    fields.push(observations::drawn_picture(output)?);
     Ok(fields)
 }
 
