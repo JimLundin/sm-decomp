@@ -226,11 +226,8 @@ fn imported_paces(paces: &RunPaces) -> Result<Paces, Refused> {
 }
 
 fn pace(delays: &[u8]) -> Result<Pace, Refused> {
-    delays
-        .iter()
-        .map(|&delay| {
-            Hold::new(delay).ok_or_else(|| Refused::new("Samus running pace", Why::Range))
-        })
-        .collect::<Result<_, _>>()
-        .map(Pace)
+    Result::from_iter(delays.iter().map(|&delay| {
+        Hold::new(delay).ok_or_else(|| Refused::new("Samus running pace", Why::Range))
+    }))
+    .map(Pace)
 }
