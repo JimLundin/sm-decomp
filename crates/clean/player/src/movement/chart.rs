@@ -261,12 +261,13 @@ impl Reading<'_> {
             && !is_jump_override(end, pad_chart.pose)
             && let Some(row) = self.first(table::ANIMATION_ENDS)
         {
-            return Choice {
+            Choice {
                 aim_step: by_moves.aim_step,
                 handed_over: AnimationHandover::HandedOver,
                 ..self.choice(row, Decider::AnimationEnd)
-            };
+            }
+        } else {
+            by_moves
         }
-        by_moves
     }
 }
