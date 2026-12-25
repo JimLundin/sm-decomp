@@ -417,8 +417,10 @@ fn every_recorded_timeline_snapshot_has_invented_holds() {
     let invented = invented();
     let vectors = vectors();
     for vector in &vectors {
-        let recorded = vector.source != "constructed";
-        if recorded {
+        if vector.source == "constructed" {
+            assert!(vector.content.is_some(), "{}: no own holds", vector.id);
+            assert!(!invented.contains_key(&vector.id), "{}", vector.id);
+        } else {
             assert!(vector.content.is_none(), "{}: recorded content", vector.id);
             assert_eq!(
                 in_timeline(vector.before.phase),
@@ -426,9 +428,6 @@ fn every_recorded_timeline_snapshot_has_invented_holds() {
                 "{}: invented holds exactly where the snapshot reads a timeline",
                 vector.id
             );
-        } else {
-            assert!(vector.content.is_some(), "{}: no own holds", vector.id);
-            assert!(!invented.contains_key(&vector.id), "{}", vector.id);
         }
     }
     for id in invented.keys() {
