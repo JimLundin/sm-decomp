@@ -5,7 +5,7 @@ use crate::samus::rom_tables::records::animation::{
     self, AnimationFrame, DelayItem, DelayList, FAST_FALL_FRAME, FAST_FALLS, RISING_FRAME, RISINGS,
     RunPaces, wall_jump_frame,
 };
-use data::assets::samus::body::{self as content, FigureClip};
+use data::assets::samus::body::FigureClip;
 use data::assets::samus::{SamusAssets, map};
 use data::pose::PoseId;
 use enum_map::enum_map;
@@ -92,7 +92,7 @@ pub(super) fn project(
         figures.push(FigureClip { figure, clip });
         poses.push(Imported { id, figure, frames });
     }
-    let clips = content::Clips::new(figures, authored)
+    let clips = data::assets::samus::body::Clips::new(figures, authored)
         .map_err(|_| Refused::new("duplicate Samus figure", Why::Layout))?;
     Ok(ProjectedClips {
         clips,
@@ -114,7 +114,7 @@ fn imported(
     list: &DelayList,
     contacts: &[AnimationFrame],
 ) -> Result<ClipFrames, Refused> {
-    use animation::Instruction as I;
+    use animation::Instruction;
     let id = entry.id;
     let frames: Vec<AnimationFrame> = list.steps().map(|(frame, _)| frame).collect();
     let step_at = |at: Option<usize>| -> Result<Step, Refused> {
@@ -135,21 +135,25 @@ fn imported(
                 DelayItem::Instruction(instruction) => instruction,
             };
             Ok(program::Step::Family(match instruction {
-                I::NoOp(_) => Control::Rest,
-                I::LoopIfHealthy => Control::Breathe,
-                I::AutoJumpTransition(_) => Control::EndUnlessJump,
-                I::Transition(_)
-                | I::BySpeed(_)
-                | I::ByItems { .. }
-                | I::ByItemsAndSpeed { .. } => Control::End,
-                I::WallJump => Control::Branch(Branch {
+                Instruction::NoOp(_) => Control::Rest,
+                Instruction::LoopIfHealthy => Control::Breathe,
+                Instruction::AutoJumpTransition(_) => Control::EndUnlessJump,
+                Instruction::Transition(_)
+                | Instruction::BySpeed(_)
+                | Instruction::ByItems { .. }
+                | Instruction::ByItemsAndSpeed { .. } => Control::End,
+                Instruction::WallJump => Control::Branch(Branch {
                     spin: step_at(at.checked_add(BRANCH_SPIN))?,
                     space_jump: step_at(at.checked_add(BRANCH_SPACE_JUMP))?,
                     screw_attack: step_at(at.checked_add(BRANCH_SCREW_ATTACK))?,
                 }),
-                I::GoBack(back) => Control::Again(step_at(at.checked_sub(usize::from(back)))?),
-                I::Loop => Control::Again(Step::FIRST),
-                I::DrainedFalling => return Err(pose_fault(id, "clip step", Why::Layout)),
+                Instruction::GoBack(back) => {
+                    Control::Again(step_at(at.checked_sub(usize::from(back)))?)
+                }
+                Instruction::Loop => Control::Again(Step::FIRST),
+                Instruction::DrainedFalling => {
+                    return Err(pose_fault(id, "clip step", Why::Layout));
+                }
             }))
         })
         .collect::<Result<Vec<_>, _>>()?;
