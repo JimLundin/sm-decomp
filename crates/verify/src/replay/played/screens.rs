@@ -6,8 +6,8 @@ use crate::replay::{data_failure, result::Outcome};
 use crate::source;
 use game::production::played::front_end::{Mode, Screen, Screens, Sound};
 use oracle_record::FrameRecord;
+use scenes::file_select::{self, MenuItem, MenuPhase};
 use scenes::file_select::{FileSelectStage, MenuState};
-use scenes::file_select::{MenuItem, MenuPhase, WayOut as FileSelectWayOut};
 use scenes::options::{DissolveCursor, OptionsItem, OptionsStage, SpecialItem, WayOut};
 use scenes::title::TitleStage;
 use sound::SoundGroup;
@@ -418,7 +418,7 @@ const fn game_state(screen: &Screen) -> Option<Mode> {
         },
         Screen::FileSelect(file_select) => match file_select.menu.stage {
             FileSelectStage::Menu(MenuState {
-                phase: MenuPhase::Out(FileSelectWayOut::OptionsBegin),
+                phase: MenuPhase::Out(file_select::WayOut::OptionsBegin),
                 ..
             }) => Some(Mode::Options),
             FileSelectStage::Menu(MenuState {
