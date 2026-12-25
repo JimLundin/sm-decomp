@@ -21,6 +21,14 @@ fn controls_aperture() -> Aperture {
     })
 }
 
+fn unsplit_view(modes: PictureModes) -> PictureView {
+    PictureView {
+        modes,
+        split: ViewSplit::Unsplit,
+        affine: AffineView::Off,
+    }
+}
+
 #[test]
 fn dormant_room_mode_and_transform_leave_the_unsplit_picture_alone() -> Result<(), Outcome> {
     let aperture = controls_aperture();
@@ -28,21 +36,13 @@ fn dormant_room_mode_and_transform_leave_the_unsplit_picture_alone() -> Result<(
         hud: BgMode::TILED,
         room: BgMode::TILED,
     };
-    let picture = PictureView {
-        modes,
-        split: ViewSplit::Unsplit,
-        affine: AffineView::Off,
-    };
+    let picture = unsplit_view(modes);
     let expected = view_fields(picture, Mode7::default(), &aperture)?;
     let dormant = view_fields(
-        PictureView {
-            modes: PictureModes {
-                hud: BgMode(modes.hud.0 ^ 0x88),
-                room: BgMode::AFFINE,
-            },
-            split: ViewSplit::Unsplit,
-            affine: AffineView::Off,
-        },
+        unsplit_view(PictureModes {
+            hud: BgMode(modes.hud.0 ^ 0x88),
+            room: BgMode::AFFINE,
+        }),
         Mode7 {
             matrix: [123, -64, 64, 123],
             centre: [10, 12],
@@ -52,14 +52,10 @@ fn dormant_room_mode_and_transform_leave_the_unsplit_picture_alone() -> Result<(
     )?;
     assert_eq!(compare(&expected, &dormant), Ok(()));
     let visible = view_fields(
-        PictureView {
-            modes: PictureModes {
-                hud: BgMode(modes.hud.0 ^ 0x20),
-                ..modes
-            },
-            split: ViewSplit::Unsplit,
-            affine: AffineView::Off,
-        },
+        unsplit_view(PictureModes {
+            hud: BgMode(modes.hud.0 ^ 0x20),
+            ..modes
+        }),
         Mode7::default(),
         &aperture,
     )?;
