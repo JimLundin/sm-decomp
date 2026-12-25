@@ -284,10 +284,11 @@ impl ShaftPreparation {
         self,
         contributions: impl IntoIterator<Item = ShaftContribution<T, H>>,
     ) -> Vec<ShaftContribution<T, H>> {
-        let mut ordered: Vec<_> = contributions
-            .into_iter()
-            .filter(|contribution| self.includes(contribution.order()))
-            .collect();
+        let mut ordered = Vec::from_iter(
+            contributions
+                .into_iter()
+                .filter(|contribution| self.includes(contribution.order())),
+        );
         ordered.sort_by(|a, b| a.order().compare(b.order()));
         ordered
     }
