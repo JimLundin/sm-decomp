@@ -155,22 +155,20 @@ fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
         facing,
         list,
         first_figure,
-    } = match read(source::ENEMY_PARAMETER_1)? {
-        0 => VentEncoding {
+    } = match (read(source::ENEMY_PARAMETER_1)?, place) {
+        (0, _) => VentEncoding {
             facing: VentFacing::Up,
             list: 0xf04d,
             first_figure: 0xf142,
         },
-        1 => VentEncoding::LEFT,
-        2 => VentEncoding {
+        (1, _) | (4, Place::TurningShaft) => VentEncoding::LEFT,
+        (2, _) => VentEncoding {
             facing: VentFacing::Down,
             list: 0xf0b5,
             first_figure: 0xf1ce,
         },
-        3 => VentEncoding::RIGHT,
-        4 if place == Place::TurningShaft => VentEncoding::LEFT,
-        5 if place == Place::TurningShaft => VentEncoding::RIGHT,
-        4 | 5 => {
+        (3, _) | (5, Place::TurningShaft) => VentEncoding::RIGHT,
+        (4 | 5, _) => {
             return Err(Outcome::Unsupported {
                 cut: None,
                 dependency: "steam vents on the turning shaft".into(),
