@@ -195,15 +195,17 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
     ));
     let mut continuation = run.restore_room(cut).unwrap();
     continuation.edit_room(|(state, room, ..)| {
+        fn vacant_effect_slot(_: usize) -> Picture {
+            Picture {
+                hold: NonZeroU16::MIN,
+                sprites: Spritemap::default(),
+            }
+        }
         let restored = state.station.escape_shaft.as_mut().unwrap();
         restored.effects = game::production::played::shaft::ShaftEffects::default();
-        let picture = || Picture {
-            hold: NonZeroU16::MIN,
-            sprites: Spritemap::default(),
-        };
         let foreign = BurstArt::new(ShaftBurst {
-            smoke: core::array::from_fn(|_| picture()),
-            small_explosion: core::array::from_fn(|_| picture()),
+            smoke: core::array::from_fn(vacant_effect_slot),
+            small_explosion: core::array::from_fn(vacant_effect_slot),
         })
         .unwrap();
         for rejected in [None, Some(&foreign)] {
