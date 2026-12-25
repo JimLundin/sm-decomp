@@ -299,7 +299,12 @@ fn start(vectors: &ColourVectors, history: &History, hurt: HurtCount) -> Kept {
     })
 }
 
-fn play_frame(kept: Kept, frame: &AppearanceFrame, library: &Library) -> (Kept, FrameOutputs) {
+struct ColourFrame {
+    after: Kept,
+    outputs: FrameOutputs,
+}
+
+fn play_frame(kept: Kept, frame: &AppearanceFrame, library: &Library) -> ColourFrame {
     let content = library.without_clips();
     let (appearance, outputs) = update(
         kept.appearance,
@@ -315,7 +320,7 @@ fn play_frame(kept: Kept, frame: &AppearanceFrame, library: &Library) -> (Kept, 
         appearance,
         palettes: kept.palettes,
     });
-    (after, outputs)
+    ColourFrame { after, outputs }
 }
 
 fn applications(outputs: &FrameOutputs) -> usize {
@@ -378,7 +383,7 @@ fn run_history(vectors: &ColourVectors, history: &History, library: &Library) {
         }
     }
     let inputs = frame_inputs(history.pose_after, &history.items);
-    let (after, outputs) = play_frame(
+    let ColourFrame { after, outputs } = play_frame(
         Kept {
             appearance: before.appearance,
             palettes: expected_palettes.clone(),
@@ -448,7 +453,7 @@ fn every_refusal_boundary_leaves_everything() {
                 hurt_count,
             } = vectors.observed_palette_state(history, replacement);
             let before = start(vectors, history, hurt_count);
-            let (after, outputs) = play_frame(
+            let ColourFrame { after, outputs } = play_frame(
                 before.clone(),
                 &AppearanceFrame {
                     palette: opportunity,
