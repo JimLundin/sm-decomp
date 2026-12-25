@@ -15,8 +15,19 @@ struct Choice<T> {
     value: T,
 }
 
-fn named_choices<T: DeserializeOwned + Debug + PartialEq>(choices: [(&str, T); 2]) {
-    for (name, expected) in choices {
+struct WireChoice<T> {
+    name: &'static str,
+    expected: T,
+}
+
+impl<T> WireChoice<T> {
+    const fn expecting(name: &'static str, expected: T) -> Self {
+        Self { name, expected }
+    }
+}
+
+fn named_choices<T: DeserializeOwned + Debug + PartialEq>(choices: [WireChoice<T>; 2]) {
+    for WireChoice { name, expected } in choices {
         let parsed = toml::from_str::<Choice<T>>(&format!("value = \"{name}\""));
         assert_eq!(
             parsed.as_ref().map(|choice| &choice.value).ok(),
@@ -32,49 +43,55 @@ fn named_choices<T: DeserializeOwned + Debug + PartialEq>(choices: [(&str, T); 2
 #[test]
 fn room_choices_use_names_and_reject_booleans() {
     named_choices([
-        ("Pending", PassageWork::Pending),
-        ("Ready", PassageWork::Ready),
+        WireChoice::expecting("Pending", PassageWork::Pending),
+        WireChoice::expecting("Ready", PassageWork::Ready),
     ]);
     named_choices([
-        ("Held", PassagePublication::Held),
-        ("Publishes", PassagePublication::Publishes),
+        WireChoice::expecting("Held", PassagePublication::Held),
+        WireChoice::expecting("Publishes", PassagePublication::Publishes),
     ]);
     named_choices([
-        ("Unchanged", PassageMiniMap::Unchanged),
-        ("TurnOn", PassageMiniMap::TurnOn),
+        WireChoice::expecting("Unchanged", PassageMiniMap::Unchanged),
+        WireChoice::expecting("TurnOn", PassageMiniMap::TurnOn),
     ]);
     named_choices([
-        ("Visible", ItemVisibility::Visible),
-        ("Dark", ItemVisibility::Dark),
+        WireChoice::expecting("Visible", ItemVisibility::Visible),
+        WireChoice::expecting("Dark", ItemVisibility::Dark),
     ]);
     named_choices([
-        ("Pending", ArrivalPlacement::Pending),
-        ("Placed", ArrivalPlacement::Placed),
+        WireChoice::expecting("Pending", ArrivalPlacement::Pending),
+        WireChoice::expecting("Placed", ArrivalPlacement::Placed),
     ]);
     named_choices([
-        ("Unsent", SilenceRequest::Unsent),
-        ("Asked", SilenceRequest::Asked),
+        WireChoice::expecting("Unsent", SilenceRequest::Unsent),
+        WireChoice::expecting("Asked", SilenceRequest::Asked),
     ]);
     named_choices([
-        ("Waiting", ArrivalMusic::Waiting),
-        ("Started", ArrivalMusic::Started),
+        WireChoice::expecting("Waiting", ArrivalMusic::Waiting),
+        WireChoice::expecting("Started", ArrivalMusic::Started),
     ]);
     named_choices([
-        ("Unmapped", MapAvailability::Unmapped),
-        ("Mapped", MapAvailability::Mapped),
+        WireChoice::expecting("Unmapped", MapAvailability::Unmapped),
+        WireChoice::expecting("Mapped", MapAvailability::Mapped),
     ]);
     named_choices([
-        ("Clear", WindowMask::Clear),
-        ("Applied", WindowMask::Applied),
-    ]);
-    named_choices([("Off", ColourBlending::Off), ("On", ColourBlending::On)]);
-    named_choices([
-        ("None", HazePlacement::None),
-        ("Ceres", HazePlacement::Ceres),
+        WireChoice::expecting("Clear", WindowMask::Clear),
+        WireChoice::expecting("Applied", WindowMask::Applied),
     ]);
     named_choices([
-        ("Waiting", FlashbackLoadProgress::Waiting),
-        ("Placed", FlashbackLoadProgress::Placed),
+        WireChoice::expecting("Off", ColourBlending::Off),
+        WireChoice::expecting("On", ColourBlending::On),
     ]);
-    named_choices([("Off", AffineView::Off), ("On", AffineView::On)]);
+    named_choices([
+        WireChoice::expecting("None", HazePlacement::None),
+        WireChoice::expecting("Ceres", HazePlacement::Ceres),
+    ]);
+    named_choices([
+        WireChoice::expecting("Waiting", FlashbackLoadProgress::Waiting),
+        WireChoice::expecting("Placed", FlashbackLoadProgress::Placed),
+    ]);
+    named_choices([
+        WireChoice::expecting("Off", AffineView::Off),
+        WireChoice::expecting("On", AffineView::On),
+    ]);
 }
