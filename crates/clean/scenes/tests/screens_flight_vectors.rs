@@ -872,7 +872,7 @@ fn capped_draws(report: &FlightReport) -> Vec<Draw> {
         .collect()
 }
 
-fn drawn_as(row: &DrawnRow, got: &DrawnSprite, frame: &SpriteFrame) -> bool {
+fn is_expected_sprite(row: &DrawnRow, got: &DrawnSprite, frame: &SpriteFrame) -> bool {
     let placed = row.kind == got.appearance && Pair { x: row.x, y: row.y } == got.place;
     let Some(pieces) = row.pieces.as_ref() else {
         return placed;
@@ -889,7 +889,7 @@ fn drawn_difference(
     let mut actual = got.iter();
     let same = wanted
         .iter()
-        .all(|row| matches!(actual.next(), Some(sprite) if drawn_as(row, sprite, frame)))
+        .all(|row| matches!(actual.next(), Some(sprite) if is_expected_sprite(row, sprite, frame)))
         && actual.next().is_none();
     if same {
         None
