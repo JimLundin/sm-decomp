@@ -206,7 +206,10 @@ pub(crate) fn seed(wram: &[u8], content: &RidleyContent) -> Result<Option<CeresR
         wings: fight_wings(wram)?,
         ribs: super::played::ridley_ribs::decode_clock(wram)?,
         phase: cut.phase,
-        look: if picture.is_none() { seen.look } else { None },
+        look: match picture {
+            None => seen.look,
+            Some(_) => None,
+        },
         position: cut.position,
         fraction: cut.fraction,
         speed: cut.speed,
