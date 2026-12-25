@@ -111,10 +111,9 @@ pub(crate) fn run(
             current.picture_scope = scope;
             turn.fields(current)
         };
-        let checkpoint = if held.is_some() {
-            Some(run.restore_room(cut)?)
-        } else {
-            None
+        let checkpoint = match held {
+            Some(_) => Some(run.restore_room(cut)?),
+            None => None,
         };
         let fields = frame(run)?;
         if let Some(mut saved) = checkpoint {
