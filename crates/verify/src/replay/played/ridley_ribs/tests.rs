@@ -163,12 +163,13 @@ fn real_rib_reveals_publish_and_only_drawn_pixels_are_compared() -> Result<(), O
         |(), turn, _| {
             let output = turn.advance(&mut run)?.outputs;
             if turn.cut == FIRST_REVEAL {
-                let writes: Vec<_> = output
-                    .serviced_vram
-                    .iter()
-                    .filter(|write| STRIP_STARTS.contains(&write.to.0))
-                    .map(|write| (write.to.0, write.words.len(), write.step))
-                    .collect();
+                let writes = Vec::from_iter(
+                    output
+                        .serviced_vram
+                        .iter()
+                        .filter(|write| STRIP_STARTS.contains(&write.to.0))
+                        .map(|write| (write.to.0, write.words.len(), write.step)),
+                );
                 assert_eq!(
                     writes,
                     STRIP_STARTS.map(|start| (
