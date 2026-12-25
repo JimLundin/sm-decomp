@@ -121,10 +121,11 @@ pub(crate) fn check_entry(
     if actual.stock != stock {
         return Err(differs("blackout.entry.stock"));
     }
-    if actual.room != room {
-        return Err(differs("blackout.entry.room"));
+    if actual.room == room {
+        Ok(())
+    } else {
+        Err(differs("blackout.entry.room"))
     }
-    Ok(())
 }
 
 enum LiveField {
