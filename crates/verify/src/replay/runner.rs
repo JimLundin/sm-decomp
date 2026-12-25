@@ -372,7 +372,7 @@ fn continue_checkpoint(
     }
     check_boundary(proof, &mut restored, suffix.stop, &failed)?;
     if restored.production.state() != proof.production.state()
-        || !touchdown_outputs_hold(&proof.inputs, &restored.actual, &proof.actual)
+        || !has_touchdown_agreement(&proof.inputs, &restored.actual, &proof.actual)
     {
         Err(failed)
     } else {
@@ -428,7 +428,7 @@ fn check_boundary(
     .and_then(|observed| compare_expected(&mut proof.expected, &observed, boundary.cut));
     if resumed.as_ref().err() != Some(&boundary.outcome)
         || restored.production != proof.production
-        || !restored.actual.same_retained_outputs(&proof.actual)
+        || !restored.actual.has_matching_retention(&proof.actual)
     {
         Err(failed.clone())
     } else {
@@ -500,12 +500,12 @@ fn origin_checkpoint(
     }
 }
 
-fn touchdown_outputs_hold(
+fn has_touchdown_agreement(
     inputs: &InputReader,
     restored: &ActualReader,
     direct: &ActualReader,
 ) -> bool {
-    !matches!(inputs, InputReader::MovementTouchdown(_)) || restored.same_retained_outputs(direct)
+    !matches!(inputs, InputReader::MovementTouchdown(_)) || restored.has_matching_retention(direct)
 }
 
 #[cfg(test)]

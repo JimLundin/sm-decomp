@@ -381,7 +381,7 @@ impl ActualReader {
         }
     }
 
-    pub(crate) fn same_retained_outputs(&self, direct: &Self) -> bool {
+    pub(crate) fn has_matching_retention(&self, direct: &Self) -> bool {
         match (self, direct) {
             (Self::MovementTouchdown(restored), Self::MovementTouchdown(direct_touchdown)) => {
                 restored == direct_touchdown
