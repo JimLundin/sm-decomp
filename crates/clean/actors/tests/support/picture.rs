@@ -634,12 +634,7 @@ impl PictureVector {
         } else {
             None
         };
-        let requests: Vec<_> = early
-            .iter()
-            .chain(&body.requests)
-            .chain(&late)
-            .copied()
-            .collect();
+        let requests = Vec::from_iter(early.iter().chain(&body.requests).chain(&late).copied());
         let order = SpriteFrameOrder::new(::std::vec::Vec::from([
             SpriteLayer::ActorsDuringTurns,
             SpriteLayer::Samus,
