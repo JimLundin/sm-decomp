@@ -1223,7 +1223,7 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
     }
 }
 
-fn door_due_to_open(program: &DoorProgram) -> StationActor {
+fn door_before_opening(program: &DoorProgram) -> StationActor {
     let variant = DoorVariant::DoorRight;
     let index = program
         .rows()
@@ -1266,7 +1266,7 @@ fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
     };
     let actors = StationActors::new(vec![
         head(&HeadActor::Overlay(overlay)),
-        door_due_to_open(&content.doors),
+        door_before_opening(&content.doors),
     ])
     .unwrap();
     let ordinary = FrameStart {
