@@ -1,7 +1,7 @@
 use super::{ProductionFault, Unsupported};
 use crate::{state::video::NmiBatch, weapons_projectiles_bridge::PowerContent};
 use projectiles as beam;
-use render::budget::{Pieces, Placing, Rules as SpriteRules};
+use render::budget::{self, Pieces, Placing};
 use render::sprite::{self, SpriteDrawRequest, SpriteFrameOrder, SpriteLayer};
 use serde::{Deserialize, Serialize};
 
@@ -396,7 +396,7 @@ fn draw_flying(
         })
         .map(Pieces)
         .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
-    if SpriteRules::REFERENCE.slots.reaches_the_end(used, pieces) {
+    if budget::Rules::REFERENCE.slots.reaches_the_end(used, pieces) {
         return Err(unsupported(Unsupported::BeamDrawing));
     }
     let figures = art
@@ -416,7 +416,7 @@ fn draw_flying(
         })
         .collect();
     let placed = sprite::contribution(
-        SpriteRules::REFERENCE,
+        budget::Rules::REFERENCE,
         &SpriteFrameOrder::only(layer),
         used,
         &requests,
