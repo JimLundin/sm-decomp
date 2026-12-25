@@ -191,10 +191,24 @@ const BRIGHTNESS_BITS: u8 = 0x0f;
 const PUBLISHED_HUD_MODE: u16 = 0x07eb;
 const PUBLISHED_ROOM_MODE: u16 = 0x07ec;
 
-const HUD_BACKGROUNDS: [(Layer, u8); 3] = [
-    (Layer::Bg1, BG1_LARGE_TILES),
-    (Layer::Bg2, BG2_LARGE_TILES),
-    (Layer::Bg3, BG1_LARGE_TILES << 2),
+struct HudBackground {
+    layer: Layer,
+    large_tiles: u8,
+}
+
+const HUD_BACKGROUNDS: [HudBackground; 3] = [
+    HudBackground {
+        layer: Layer::Bg1,
+        large_tiles: BG1_LARGE_TILES,
+    },
+    HudBackground {
+        layer: Layer::Bg2,
+        large_tiles: BG2_LARGE_TILES,
+    },
+    HudBackground {
+        layer: Layer::Bg3,
+        large_tiles: BG1_LARGE_TILES << 2,
+    },
 ];
 
 pub(super) const fn small_tiled_room(mode: BgMode) -> bool {
@@ -307,7 +321,7 @@ impl Aperture {
             return Some(Layout::Affine);
         }
         let format = TiledFormat::read(mode)?;
-        let tiles = HUD_BACKGROUNDS.map(|(layer, large)| self.tile_size(mode, layer, large));
+        let tiles = HUD_BACKGROUNDS.map(|background| self.tile_size(mode, background));
         if tiles.iter().all(Option::is_none) {
             return None;
         }
@@ -327,11 +341,15 @@ impl Aperture {
         })
     }
 
-    fn tile_size(&self, mode: BgMode, layer: Layer, large: u8) -> Option<TileSize> {
+    fn tile_size(
+        &self,
+        mode: BgMode,
+        HudBackground { layer, large_tiles }: HudBackground,
+    ) -> Option<TileSize> {
         if !self.shows(layer) {
             return None;
         }
-        Some(if mode.0 & large == 0 {
+        Some(if mode.0 & large_tiles == 0 {
             TileSize::Small
         } else {
             TileSize::Large
