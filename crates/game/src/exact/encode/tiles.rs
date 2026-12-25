@@ -12,6 +12,7 @@ use data::assets::explosion::{
     AFFINE_DRAWING_CELLS, AFFINE_PAGE_CELLS, SCENE_SHEET_TILES, StationMap,
 };
 use data::assets::ridley_warning::{Letter, Line, Place, SheetPatch};
+use data::level::AxisFlip;
 use data::map::MapCells;
 use rooms::landing_load::{Bytes, CellPriority, ColourRow, MapCell, MapSquare, UploadDestination};
 use std::ops::Range;
@@ -126,24 +127,23 @@ pub fn map_cell_word(cell: MapCell) -> u16 {
 
 #[must_use]
 pub fn map_word_cell(word: u16) -> Option<MapCell> {
-    let Cell {
-        tile: TileRef(tile),
-        palette: PaletteRow(palette),
-        priority,
-        flip_x,
-        flip_y,
-    } = Cell::from_tilemap_word(word);
-    if flip_x.reversed() || flip_y.reversed() {
-        return None;
+    match Cell::from_tilemap_word(word) {
+        Cell {
+            tile: TileRef(tile),
+            palette: PaletteRow(palette),
+            priority,
+            flip_x: AxisFlip::Normal,
+            flip_y: AxisFlip::Normal,
+        } => Some(MapCell {
+            tile: Picture::new(tile)?,
+            row: ColourRow::new(palette)?,
+            priority: match priority {
+                BackgroundPriority::Front => CellPriority::Front,
+                BackgroundPriority::Behind => CellPriority::Behind,
+            },
+        }),
+        _ => None,
     }
-    Some(MapCell {
-        tile: Picture::new(tile)?,
-        row: ColourRow::new(palette)?,
-        priority: match priority {
-            BackgroundPriority::Front => CellPriority::Front,
-            BackgroundPriority::Behind => CellPriority::Behind,
-        },
-    })
 }
 
 pub(crate) const fn upload_page(destination: UploadDestination) -> VramWord {
