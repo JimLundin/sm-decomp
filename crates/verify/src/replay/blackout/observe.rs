@@ -90,9 +90,12 @@ struct SceneReading {
 }
 
 impl PassStage {
-    fn recorded(cut: Cut) -> Self {
+    const fn recorded(cut: Cut) -> Self {
         match cut {
-            Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Overrun => Self::Prepared,
+            Cut::NmiReturn(oracle_record::Nmi {
+                kind: NmiKind::Overrun,
+                ..
+            }) => Self::Prepared,
             Cut::NmiReturn(_) | Cut::VblankWithoutNmi | Cut::NmiStillRunning { .. } => {
                 Self::Finished
             }
