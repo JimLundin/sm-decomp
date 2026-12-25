@@ -87,8 +87,15 @@ pub(super) enum FadeSchedule {
     Wait(u16),
 }
 
+#[derive(serde::Serialize)]
+struct Timers {
+    age: u16,
+    fade: FadeSchedule,
+    hold: u16,
+}
+
 pub(super) fn timers(age: u16, fade: FadeSchedule, hold: u16) -> Result<Observation, Outcome> {
-    Observation::encoded("explosion.timers", &(age, fade, hold))
+    Observation::encoded("explosion.timers", &Timers { age, fade, hold })
 }
 
 pub(super) fn backdrop(sky: Vec<u16>, frame: BackdropFrame) -> Result<Observation, Outcome> {
