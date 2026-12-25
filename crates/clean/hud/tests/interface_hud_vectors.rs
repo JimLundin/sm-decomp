@@ -793,12 +793,12 @@ mod convert {
     impl VectorIn {
         pub(crate) fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
             match (self.step, self.frame) {
-                (StepIn::Frame, None) => self.run_at_every_frame(pictures),
+                (StepIn::Frame, None) => self.check_frame_range(pictures),
                 (_, frame) => self.run_at(frame.map(FrameCount), pictures),
             }
         }
 
-        fn run_at_every_frame(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
+        fn check_frame_range(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
             let first_failing = (0..=u8::MAX)
                 .map(|frame| (frame, self.run_at(Some(FrameCount(frame)), pictures)))
                 .find(|(_, run)| !matches!(run, Ok(problems) if problems.is_empty()));
@@ -1622,7 +1622,7 @@ mod convert {
         else {
             return Err(refused());
         };
-        let mini_map_turned_on = match mini_map {
+        let minimap_wake = match mini_map {
             None => Ok(MiniMapWake::Unchanged),
             Some(MiniMapIn {
                 runs: None,
@@ -1641,7 +1641,7 @@ mod convert {
             Some(DroppedIn { when: Some(_), .. }) => Err(refused()),
         }?;
         Ok(OutOfPlayInputs {
-            mini_map_turned_on,
+            mini_map_turned_on: minimap_wake,
             new_area: new_area_of(new_area),
             dropped: dropped_state,
             doors_draw: hud::PassageDraws::Nothing,
