@@ -444,18 +444,20 @@ fn check_jump(turn: &Turn<'_>, run: &Run<'_>) -> Result<usize, Outcome> {
             "movement.jump-held" | "movement.last-draw-jump"
         )
     };
-    let expected: Vec<_> = samus::expected(
-        &turn.previous.wram,
-        &turn.current.wram,
-        &run.content.appearance,
-    )?
-    .into_iter()
-    .filter(keep)
-    .collect();
-    let actual: Vec<_> = samus::actual(&run.view()?.state.samus, &run.content.appearance)?
+    let expected = Vec::from_iter(
+        samus::expected(
+            &turn.previous.wram,
+            &turn.current.wram,
+            &run.content.appearance,
+        )?
         .into_iter()
-        .filter(keep)
-        .collect();
+        .filter(keep),
+    );
+    let actual = Vec::from_iter(
+        samus::actual(&run.view()?.state.samus, &run.content.appearance)?
+            .into_iter()
+            .filter(keep),
+    );
     compare(&expected, &actual)
         .map_err(|fault| crate::replay::played::comparison_failure(turn.cut, fault))?;
     Ok(expected.len())
