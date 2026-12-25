@@ -7,17 +7,11 @@ use game::state::video::CgramWord;
 use oracle_record::FrameRecord;
 use rooms::doors::{Activity, Doors, FadeTime, PassagePublication, PassageWork, Phase};
 
-macro_rules! check {
-    ($cut:expr, $field:expr, $same:expr $(,)?) => {
-        if $same {
-            Ok(())
-        } else {
-            Err(Outcome::Difference {
-                cut: $cut,
-                field: $field.to_owned(),
-            })
-        }
-    };
+fn difference(cut: u64, field: &str) -> Outcome {
+    Outcome::Difference {
+        cut,
+        field: field.to_owned(),
+    }
 }
 
 #[test]
@@ -154,38 +148,39 @@ fn compare(
             ));
         }
     };
-    check!(
-        cut,
-        "doors.phase",
-        matches!(&run.view()?.state.passage.doors, Doors::Passing(passage) if passage.phase == expected_phase),
-    )?;
+    (if matches!(&run.view()?.state.passage.doors, Doors::Passing(passage) if passage.phase == expected_phase)
+    {
+        Ok(())
+    } else {
+        Err(difference(cut, "doors.phase"))
+    })?;
     let expected_clock = frame::seed(&current.wram)?;
-    check!(
-        cut,
-        "finished-frames",
-        run.view()?.clock.finished_frames == expected_clock.finished_frames,
-    )?;
-    check!(
-        cut,
-        "frame-count",
-        run.view()?.clock.count == expected_clock.count
-    )?;
-    check!(
-        cut,
-        "hud.countdown",
-        run.view()?.state.hud.countdown == crate::replay::hud::countdown_origin(&current.wram)?,
-    )?;
-    check!(
-        cut,
-        "movement.position",
-        run.view()?.state.samus.movement.position == movement::seed(&current.wram)?.position,
-    )?;
+    (if run.view()?.clock.finished_frames == expected_clock.finished_frames {
+        Ok(())
+    } else {
+        Err(difference(cut, "finished-frames"))
+    })?;
+    (if run.view()?.clock.count == expected_clock.count {
+        Ok(())
+    } else {
+        Err(difference(cut, "frame-count"))
+    })?;
+    (if run.view()?.state.hud.countdown == crate::replay::hud::countdown_origin(&current.wram)? {
+        Ok(())
+    } else {
+        Err(difference(cut, "hud.countdown"))
+    })?;
+    (if run.view()?.state.samus.movement.position == movement::seed(&current.wram)?.position {
+        Ok(())
+    } else {
+        Err(difference(cut, "movement.position"))
+    })?;
     if cut < fade.first_palette {
-        return check!(
-            cut,
-            "doors.timer-draw",
-            report.runs.contains(Activity::Timer) == (cut == fade.timer_draw),
-        );
+        return if report.runs.contains(Activity::Timer) == (cut == fade.timer_draw) {
+            Ok(())
+        } else {
+            Err(difference(cut, "doors.timer-draw"))
+        };
     }
     let view = run.view()?;
     compare_colours(
@@ -206,25 +201,26 @@ fn compare_colours(
     let visible =
         |colours: &render::Palette| visible::rgb(&shown, colours.0.map(render::Colour::bits));
     if super::shaft_native::word(current, 0x099c)? == 0xe2db {
-        check!(
-            cut,
-            "doors.colours.goal",
-            visible(&palette.target).eq(visible::rgb(&shown, native_colours(current, 0xc200)?)),
-        )?;
+        (if visible(&palette.target).eq(visible::rgb(&shown, native_colours(current, 0xc200)?)) {
+            Ok(())
+        } else {
+            Err(difference(cut, "doors.colours.goal"))
+        })?;
     }
     if FadeWork::from_timing(timing).has_colours() {
-        check!(
-            cut,
-            "doors.colours.screen",
-            visible(&palette.current).eq(visible::rgb(&shown, native_colours(current, 0xc000)?)),
-        )?;
+        (if visible(&palette.current).eq(visible::rgb(&shown, native_colours(current, 0xc000)?)) {
+            Ok(())
+        } else {
+            Err(difference(cut, "doors.colours.screen"))
+        })?;
     }
-    check!(
-        cut,
-        "doors.colours.published",
-        visible::rgb(&shown, physical.map(|CgramWord(word)| word))
-            .eq(visible::rgb(&shown, current.cgram.iter().copied())),
-    )
+    if visible::rgb(&shown, physical.map(|CgramWord(word)| word))
+        .eq(visible::rgb(&shown, current.cgram.iter().copied()))
+    {
+        Ok(())
+    } else {
+        Err(difference(cut, "doors.colours.published"))
+    }
 }
 
 fn native_colours(
