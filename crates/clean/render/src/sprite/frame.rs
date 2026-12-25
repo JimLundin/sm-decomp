@@ -129,10 +129,14 @@ pub fn contribution(
 }
 
 fn refusal(outcomes: &[SpriteRequestOutcome]) -> Option<PastTheReach> {
-    let refused = outcomes.iter().any(|outcome| {
-        matches!(outcome, SpriteRequestOutcome::Admitted { refused, .. } if *refused != Pieces(0))
-    });
-    if refused { Some(PastTheReach) } else { None }
+    outcomes.iter().find_map(|outcome| match outcome {
+        SpriteRequestOutcome::MissingLayer
+        | SpriteRequestOutcome::OutsideWindow
+        | SpriteRequestOutcome::Admitted {
+            refused: Pieces(0), ..
+        } => None,
+        SpriteRequestOutcome::Admitted { .. } => Some(PastTheReach),
+    })
 }
 
 fn plan(
