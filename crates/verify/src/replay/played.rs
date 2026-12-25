@@ -1286,10 +1286,13 @@ impl<'a> Run<'a> {
             .room
             .as_ref()
             .ok_or_else(|| data_failure(Some(turn.cut), "expected a scoped room"))?;
-        let mut inputs = held.inputs.for_turn(appearance, camera);
-        inputs.held = movement::pad(controller.held);
-        inputs.pressed = movement::pad(controller.pressed);
-        inputs.parity = parity(self.view()?.clock.finished_frames);
+        let initial_state = held.inputs.for_turn(appearance, camera);
+        let mut inputs = game::production::played::Inputs {
+            held: movement::pad(controller.held),
+            pressed: movement::pad(controller.pressed),
+            parity: parity(self.view()?.clock.finished_frames),
+            ..initial_state
+        };
         if special_colour_time {
             inputs.activities.insert(activity);
         } else {
