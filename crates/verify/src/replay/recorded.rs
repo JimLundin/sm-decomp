@@ -282,7 +282,7 @@ fn weapons_recipe(
                     .at(cut)?
                     .ordinary(&preceding(cache, cut)?.wram, &content)
             })
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<Vec<weapons::Input>, _>>()?;
         (
             InputContext::DoorVisits {
                 content,
