@@ -216,13 +216,14 @@ fn prepare_light(
             return Err(Fault::Picture);
         }
     }
-    if counts != super::counts(clock) {
-        return Err(Fault::State);
+    if counts == super::counts(clock) {
+        Ok(RoomPublication {
+            publication: cut.publication,
+            scene,
+        })
+    } else {
+        Err(Fault::State)
     }
-    Ok(RoomPublication {
-        publication: cut.publication,
-        scene,
-    })
 }
 
 impl RoomPublication {
