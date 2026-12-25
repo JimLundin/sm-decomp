@@ -105,10 +105,16 @@ fn queued_room_changes_keep_write_order_across_the_ring() {
         QueueEntry::appended(&current, &current).unwrap(),
         Vec::<QueueEntry>::new()
     );
-    let mut request = MusicRequest::stop();
+    let request = MusicRequest::stop();
     assert_eq!(QueueEntry::for_room(&request).unwrap(), queued(0, 8));
-    request.admission = sound::MusicAdmission::KeepAtSeven;
-    assert_eq!(QueueEntry::for_room(&request).unwrap(), queued(0x80, 8));
+    let keep_request = MusicRequest {
+        admission: sound::MusicAdmission::KeepAtSeven,
+        ..request
+    };
+    assert_eq!(
+        QueueEntry::for_room(&keep_request).unwrap(),
+        queued(0x80, 8)
+    );
 }
 
 #[test]
