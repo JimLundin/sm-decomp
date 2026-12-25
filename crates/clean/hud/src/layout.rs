@@ -126,9 +126,9 @@ pub(crate) struct PictureCell {
     pub look: Look,
 }
 
-pub(crate) fn laid<'p>(
+pub(crate) fn laid<const DOWN: usize>(
     top_left: Place,
-    rows: impl IntoIterator<Item = &'p [Look]>,
+    rows: [&[Look]; DOWN],
 ) -> impl Iterator<Item = PictureCell> {
     let mut y = top_left.y;
     rows.into_iter().flat_map(move |row| {
