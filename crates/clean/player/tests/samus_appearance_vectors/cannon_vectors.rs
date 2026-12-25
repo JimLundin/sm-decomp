@@ -154,6 +154,11 @@ fn borrowed<'a>(file: &'a VectorFile, id: &str) -> &'a VectorInputs {
     &vector.inputs
 }
 
+struct HistoryFrameAction {
+    parts: Set<FramePart>,
+    item_controls: ItemControlOutcome,
+}
+
 fn frame_of<'a>(
     step: &HistoryStep,
     file: &VectorFile,
@@ -167,45 +172,62 @@ fn frame_of<'a>(
         pose: super::upright(player::pose::Action::Running),
         ..VectorInputs::default()
     };
-    let (given, parts, item_controls): (&VectorInputs, Set<FramePart>, ItemControlOutcome) =
-        match step.kind {
-            Operation::Controls => (
-                &standing,
-                Set::default(),
-                ItemControlOutcome::Ran(step.answer()),
-            ),
-            Operation::Skip => (&standing, Set::default(), ItemControlOutcome::Skipped),
-            Operation::Initialize => (
-                &standing,
-                set_of([FramePart::Initialization]),
-                ItemControlOutcome::Skipped,
-            ),
-            Operation::EarlyControls | Operation::OutsideSelection | Operation::Draw => {
-                return None;
-            }
-            Operation::Unrelated => match step.event.expect("expected an unrelated event") {
-                UnrelatedEvent::PoseChange => (
-                    borrowed(file, "C-start"),
-                    set_of([FramePart::Movement]),
-                    ItemControlOutcome::Skipped,
-                ),
-                UnrelatedEvent::ClipChange => (
-                    borrowed(file, "C-end"),
-                    set_of([FramePart::Movement]),
-                    ItemControlOutcome::Skipped,
-                ),
-                UnrelatedEvent::PassageWithoutInitialization => (
-                    &running,
-                    set_of([FramePart::PassageEntry]),
-                    ItemControlOutcome::Skipped,
-                ),
-            },
+    let play_frame = |given: &VectorInputs, action: HistoryFrameAction| {
+        let played = AppearanceFrame {
+            item_controls: action.item_controls,
+            ..frame(given, action.parts)
         };
-    let played = AppearanceFrame {
-        item_controls,
-        ..frame(given, parts)
+        (played, moving_content("a cannon frame", given, library))
     };
-    Some((played, moving_content("a cannon frame", given, library)))
+    Some(match step.kind {
+        Operation::Controls => play_frame(
+            &standing,
+            HistoryFrameAction {
+                parts: Set::default(),
+                item_controls: ItemControlOutcome::Ran(step.answer()),
+            },
+        ),
+        Operation::Skip => play_frame(
+            &standing,
+            HistoryFrameAction {
+                parts: Set::default(),
+                item_controls: ItemControlOutcome::Skipped,
+            },
+        ),
+        Operation::Initialize => play_frame(
+            &standing,
+            HistoryFrameAction {
+                parts: set_of([FramePart::Initialization]),
+                item_controls: ItemControlOutcome::Skipped,
+            },
+        ),
+        Operation::EarlyControls | Operation::OutsideSelection | Operation::Draw => {
+            return None;
+        }
+        Operation::Unrelated => match step.event.expect("expected an unrelated event") {
+            UnrelatedEvent::PoseChange => play_frame(
+                borrowed(file, "C-start"),
+                HistoryFrameAction {
+                    parts: set_of([FramePart::Movement]),
+                    item_controls: ItemControlOutcome::Skipped,
+                },
+            ),
+            UnrelatedEvent::ClipChange => play_frame(
+                borrowed(file, "C-end"),
+                HistoryFrameAction {
+                    parts: set_of([FramePart::Movement]),
+                    item_controls: ItemControlOutcome::Skipped,
+                },
+            ),
+            UnrelatedEvent::PassageWithoutInitialization => play_frame(
+                &running,
+                HistoryFrameAction {
+                    parts: set_of([FramePart::PassageEntry]),
+                    item_controls: ItemControlOutcome::Skipped,
+                },
+            ),
+        },
+    })
 }
 
 fn alone(appearance: Appearance, step: &HistoryStep, at: &str) -> Appearance {
