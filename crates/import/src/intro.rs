@@ -516,7 +516,7 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<ImportedList, Re
         };
         let ends = matches!(step, Some(Step::End | Step::Goto(_)));
         if let Some(Step::Goto(to)) = step
-            && !loop_holds(&steps, to)
+            && !has_loop_hold(&steps, to)
         {
             return Err(read.refused(Why::Layout));
         }
@@ -620,7 +620,7 @@ impl ScriptControl {
     }
 }
 
-fn loop_holds(steps: &[Step<IntroPictures>], to: StepIndex) -> bool {
+fn has_loop_hold(steps: &[Step<IntroPictures>], to: StepIndex) -> bool {
     steps
         .iter()
         .enumerate()
