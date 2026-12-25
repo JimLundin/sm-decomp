@@ -509,8 +509,10 @@ impl StageWait {
     pub const fn new(frames: u16) -> Option<Self> {
         match Bounded::<u16, 0, LONGEST_STAGE_HOLD>::new(frames) {
             Some(remaining) => Some(Self::Counting(remaining)),
-            None if frames == EXPIRED_FROM_ZERO => Some(Self::ExpiredFromZero),
-            None => None,
+            None => match frames {
+                EXPIRED_FROM_ZERO => Some(Self::ExpiredFromZero),
+                _ => None,
+            },
         }
     }
 
