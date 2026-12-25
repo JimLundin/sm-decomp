@@ -357,14 +357,27 @@ fn player_frame(given: Inputs) -> player::PlayerFrame {
     }
 }
 
+fn running_contact_start() -> player::State {
+    let centre = types::Pair { x: ZERO, y: ZERO };
+    let arrived = player::State::appears(centre, Facing::Right, energy());
+    let running = upright(Action::Running);
+    let arrival_movement = arrived.movement;
+    let movement = player::movement::Samus {
+        pose: running.pose,
+        ..arrival_movement
+    };
+    player::State {
+        figure: running,
+        movement,
+        appearance: appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster)),
+        ..arrived
+    }
+}
+
 #[test]
 fn played_frame_reports_the_graphical_contact_from_its_start() {
-    let centre = types::Pair { x: ZERO, y: ZERO };
-    let mut state = player::State::appears(centre, Facing::Right, energy());
-    let running = upright(Action::Running);
-    state.figure = running;
-    state.movement.pose = running.pose;
-    state.appearance = appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster));
+    let state = running_contact_start();
+    let running = state.figure;
     let given = inputs(running, running);
     let floor = Floor {
         solid_from_row: None,
