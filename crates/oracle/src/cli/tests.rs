@@ -424,29 +424,30 @@ fn corpus_missing_operands_and_compatibility_are_rejected() -> Result<(), String
     Ok(())
 }
 
+const LAG_TRANSITION_FRAMES: [LagFrame; 2] = [
+    LagFrame {
+        frame_counter: 1,
+        nmi_counter: 2,
+        input: FrameInput::Unread,
+        game_state: 4,
+        room: 5,
+        x: 6,
+        y: 7,
+    },
+    LagFrame {
+        frame_counter: 8,
+        nmi_counter: 9,
+        input: FrameInput::Read,
+        game_state: 11,
+        room: 12,
+        x: 13,
+        y: 14,
+    },
+];
+
 #[test]
 fn a_lag_log_reads_a_record_a_movie_frame() {
-    let log = lag_log::parse(&lag_log_bytes(&[
-        LagFrame {
-            frame_counter: 1,
-            nmi_counter: 2,
-            input: FrameInput::Unread,
-            game_state: 4,
-            room: 5,
-            x: 6,
-            y: 7,
-        },
-        LagFrame {
-            frame_counter: 8,
-            nmi_counter: 9,
-            input: FrameInput::Read,
-            game_state: 11,
-            room: 12,
-            x: 13,
-            y: 14,
-        },
-    ]))
-    .unwrap();
+    let log = lag_log::parse(&lag_log_bytes(&LAG_TRANSITION_FRAMES)).unwrap();
     assert_eq!(
         log,
         [
@@ -472,31 +473,33 @@ fn a_lag_log_reads_a_record_a_movie_frame() {
     );
 }
 
+const VALID_LOG_FRAMES: [LagFrame; 2] = [
+    LagFrame {
+        frame_counter: 41267,
+        nmi_counter: 0,
+        input: FrameInput::Read,
+        game_state: 0,
+        room: 0,
+        x: 0,
+        y: 0,
+    },
+    LagFrame {
+        frame_counter: 0,
+        nmi_counter: 0,
+        input: FrameInput::Read,
+        game_state: 0,
+        room: 0,
+        x: 0,
+        y: 0,
+    },
+];
+
 #[test]
 fn a_lag_log_of_another_version_order_or_length_is_refused_without_its_contents() {
     const VERSION: usize = 8;
     const FIRST_FRAME: usize = 10;
     const INPUT_TAG: usize = 18;
-    let good = lag_log_bytes(&[
-        LagFrame {
-            frame_counter: 41267,
-            nmi_counter: 0,
-            input: FrameInput::Read,
-            game_state: 0,
-            room: 0,
-            x: 0,
-            y: 0,
-        },
-        LagFrame {
-            frame_counter: 0,
-            nmi_counter: 0,
-            input: FrameInput::Read,
-            game_state: 0,
-            room: 0,
-            x: 0,
-            y: 0,
-        },
-    ]);
+    let good = lag_log_bytes(&VALID_LOG_FRAMES);
     let mut version = good.clone();
     *version.get_mut(VERSION).expect("version low byte") = 1;
     let mut order = good.clone();
@@ -561,6 +564,16 @@ fn native_save_uses_absolute_movie_step_when_resumed() {
     assert_eq!(due, [40]);
 }
 
+const LAG_COMPARISON_FRAME: LagFrame = LagFrame {
+    frame_counter: 49712,
+    nmi_counter: 0,
+    input: FrameInput::Unread,
+    game_state: 0,
+    room: 0,
+    x: 31805,
+    y: 0,
+};
+
 #[test]
 fn movie_lag_log_and_positions_only_report_the_compared_fields() -> Result<(), String> {
     use super::movie_report::lag_difference;
@@ -571,16 +584,7 @@ fn movie_lag_log_and_positions_only_report_the_compared_fields() -> Result<(), S
     record.wram[0x05b6..0x05b8].copy_from_slice(&41267_u16.to_le_bytes());
     record.wram[0x0af6..0x0af8].copy_from_slice(&54128_u16.to_le_bytes());
     record.wait_entry = Some(Beam { v: 283, h: 1179 });
-    let row = lag_log::parse(&lag_log_bytes(&[LagFrame {
-        frame_counter: 49712,
-        nmi_counter: 0,
-        input: FrameInput::Unread,
-        game_state: 0,
-        room: 0,
-        x: 31805,
-        y: 0,
-    }]))
-    .unwrap()[0];
+    let row = lag_log::parse(&lag_log_bytes(&[LAG_COMPARISON_FRAME])).unwrap()[0];
     let payloads = ["41267", "54128", "49712", "31805", "283", "1179"];
 
     for comparison in [LagComparison::Full, LagComparison::Positions] {
