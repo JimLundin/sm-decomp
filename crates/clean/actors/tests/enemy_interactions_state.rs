@@ -223,7 +223,7 @@ fn continuation(mut pool: EffectSlots, clips: &EffectClips) -> Vec<Turn> {
 fn with_cursor(pool: &EffectSlots, slot: usize, cursor: Cursor) -> EffectSlots {
     let mut places = *pool.places();
     if let Some(Some(effect)) = places.get_mut(slot) {
-        *effect = ActiveEffect { cursor, ..*effect };
+        effect.cursor = cursor;
     }
     EffectSlots::from(places)
 }
