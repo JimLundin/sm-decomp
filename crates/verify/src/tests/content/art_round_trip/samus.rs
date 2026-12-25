@@ -75,7 +75,7 @@ fn named_poses(check: &mut Check, rom: Lorom<'_>, content: &Content) {
 
 fn pose_word(rom: Lorom<'_>, table: u16, index: u8) -> u16 {
     let at = table.strict_add(u16::from(index).strict_mul(2));
-    u16::from_le_bytes(*span(rom, 0x92, at, 2).first_chunk().unwrap())
+    u16::from_le_bytes(span(rom, 0x92, at, 2).first_chunk().copied().unwrap())
 }
 
 fn named_frame(check: &mut Check, rom: Lorom<'_>, content: &Content, (name, start): (&str, u16)) {
@@ -280,7 +280,8 @@ fn palettes(check: &mut Check, rom: Lorom<'_>, content: &Content) {
     );
     for (id, palette) in (0..12_u16).zip(&art.beams) {
         let source = 0xc3c9_u16.wrapping_add(id.wrapping_mul(2));
-        let pointer = u16::from_le_bytes(*span(rom, 0x90, source, 2).first_chunk().unwrap());
+        let pointer =
+            u16::from_le_bytes(span(rom, 0x90, source, 2).first_chunk().copied().unwrap());
         check.palette.bytes(
             &format!("Samus beam {id}"),
             row_bytes(palette.palette),
