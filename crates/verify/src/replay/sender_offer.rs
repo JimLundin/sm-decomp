@@ -613,7 +613,7 @@ pub(crate) fn actual(
 }
 
 impl ObservedOffer {
-    fn matches(self, group: SoundGroup, report: &AudioFrameReport) -> bool {
+    fn is_expected_offer(self, group: SoundGroup, report: &AudioFrameReport) -> bool {
         let [issued] = report.offers.as_slice() else {
             return false;
         };
@@ -639,7 +639,7 @@ pub(crate) fn verify_report(
             field: "sender.service".to_owned(),
         });
     }
-    if matches!(observed, Some(expected) if !expected.matches(group, &summary)) {
+    if matches!(observed, Some(expected) if !expected.is_expected_offer(group, &summary)) {
         Err(Outcome::Difference {
             cut,
             field: "sender.offer".to_owned(),
