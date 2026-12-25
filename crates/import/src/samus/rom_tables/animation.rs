@@ -12,8 +12,7 @@ const WALL_JUMP_REACH: usize = 0x16;
 
 #[must_use]
 pub(super) fn reached(poses: &Poses, pose: PoseId) -> Option<AnimationFrame> {
-    let spin_jump = matches!(poses.get(pose)?.movement, MovementType::SpinJumping);
-    if spin_jump {
+    if matches!(poses.get(pose)?.movement, MovementType::SpinJumping) {
         Some(wall_jump_frame(pose))
     } else if FAST_FALLS.contains(&pose) {
         Some(FAST_FALL_FRAME)
