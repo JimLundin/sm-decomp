@@ -460,7 +460,7 @@ fn flyby(
     }
 }
 
-fn warning_semantic(field: &str) -> bool {
+fn is_semantic_warning(field: &str) -> bool {
     matches!(
         field,
         "ridley.warning.phase" | "ridley.warning.glow" | "ridley.warning.stage"
@@ -517,7 +517,7 @@ fn warning(
 }
 
 fn warning_role(field: &str) -> Option<FieldRole> {
-    if warning_semantic(field) {
+    if is_semantic_warning(field) {
         Some(FieldRole::Semantic)
     } else if is_warning_observation(field) {
         Some(FieldRole::Output)
