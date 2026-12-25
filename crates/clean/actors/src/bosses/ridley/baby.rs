@@ -103,7 +103,7 @@ impl BabyProgram {
             .chain((0..GLOW_SHOWS).map(BabyFigure::Glow));
         if expected
             .into_iter()
-            .all(|figure| program.admits_show(figure))
+            .all(|figure| program.can_admit_show(figure))
         {
             Some(program)
         } else {
@@ -111,7 +111,7 @@ impl BabyProgram {
         }
     }
 
-    fn admits_show(&self, figure: BabyFigure) -> bool {
+    fn can_admit_show(&self, figure: BabyFigure) -> bool {
         matches!(figure.step(self), Some(index) if self.follows(At::On(index), Some(figure)))
     }
 
