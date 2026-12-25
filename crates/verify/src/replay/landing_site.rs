@@ -216,8 +216,11 @@ fn carry_flight(
         ),
     };
     let world = production.world();
-    let mut clock = world.frame_clock.ok_or_else(missing)?;
-    clock.random = random;
+    let carried_clock = world.frame_clock.ok_or_else(missing)?;
+    let clock = game::production::played::frame::State {
+        random,
+        ..carried_clock
+    };
     Ok(CarriedFlight {
         world: game::State {
             mode: Some(game::ModeState::Escape(Box::new(Escape::LandingSite(
