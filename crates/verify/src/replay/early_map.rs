@@ -84,7 +84,8 @@ impl Expectations {
         cache: &mut Cache,
         content: &ordinary::Content,
     ) -> Result<Self, Outcome> {
-        let (carry_cut, map_cut) = (*window.cuts.start(), *window.cuts.end());
+        let &carry_cut = window.cuts.start();
+        let &map_cut = window.cuts.end();
         let [first, second] = &captured.opportunity;
         let Some(carried) = &first.carried else {
             return Err(data_failure(
