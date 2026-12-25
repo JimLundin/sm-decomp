@@ -122,19 +122,16 @@ fn vectors() -> FrameVectors {
 #[test]
 fn recorded_windows_keep_their_roles_and_masks() {
     let recorded = vectors().recorded;
-    let shapes: Vec<_> = recorded
-        .iter()
-        .map(|row| {
-            let ordinary = [row.holds, row.advances, row.contact, row.wrap];
-            (
-                row.id.as_str(),
-                row.map_observed,
-                row.map_position_differs,
-                ordinary.map(|field| field.map(|_| ())),
-                row.map_cells.map(|_| ()),
-            )
-        })
-        .collect();
+    let shapes = Vec::from_iter(recorded.iter().map(|row| {
+        let ordinary = [row.holds, row.advances, row.contact, row.wrap];
+        (
+            row.id.as_str(),
+            row.map_observed,
+            row.map_position_differs,
+            ordinary.map(|field| field.map(|_| ())),
+            row.map_cells.map(|_| ()),
+        )
+    }));
     assert_eq!(
         shapes,
         [
