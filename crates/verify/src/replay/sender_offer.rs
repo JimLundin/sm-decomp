@@ -117,10 +117,11 @@ impl SenderPacket {
             return Err(data_failure(None, "native Contact ingress header"));
         }
         let offers = header.offers()?;
-        if offers.len() != self.windows {
-            return Err(data_failure(None, "native Contact ingress header"));
+        if offers.len() == self.windows {
+            Ok(offers)
+        } else {
+            Err(data_failure(None, "native Contact ingress header"))
         }
-        Ok(offers)
     }
 }
 
@@ -208,10 +209,11 @@ pub(super) enum RecordedProgress {
 
 impl NativeOffer {
     fn checked_current(&self, cut: u64) -> Result<OfferCurrent, Outcome> {
-        if self.current.permission() != self.permission {
-            return Err(data_failure(Some(cut), "sender offer suppression priority"));
+        if self.current.permission() == self.permission {
+            Ok(self.current)
+        } else {
+            Err(data_failure(Some(cut), "sender offer suppression priority"))
         }
-        Ok(self.current)
     }
 
     fn has_valid_seed(&self) -> bool {
