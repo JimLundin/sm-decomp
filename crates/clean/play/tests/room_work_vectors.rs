@@ -133,7 +133,7 @@ struct ClockVector {
     _prepared: Option<PreparationReceipt>,
     published: Option<PassagePublication>,
     #[serde(rename = "count_steps_per_cut")]
-    _count_steps_per_cut: Option<u32>,
+    _steps_per_cut: Option<u32>,
     #[serde(rename = "draws")]
     _draws: Option<Vec<u32>>,
     #[serde(rename = "count_steps")]
@@ -205,7 +205,7 @@ impl ClockPassagePhase {
     }
 }
 
-fn constructed(source: &str) -> bool {
+fn is_constructed(source: &str) -> bool {
     source.starts_with("constructed")
 }
 
@@ -446,7 +446,7 @@ fn constructed_room_clock_rows_open_and_count() -> Result<(), String> {
     for vector in vectors()?
         .frame_clock
         .iter()
-        .filter(|vector| constructed(&vector.source))
+        .filter(|vector| is_constructed(&vector.source))
     {
         match vector.passage_phase {
             Some(phase) => {
