@@ -338,13 +338,14 @@ impl core::str::FromStr for WramWord {
         let (offset, value) = text.split_once('=').ok_or_else(bad)?;
         let address = hex_word(offset).map_err(|_| bad())?;
         let word = u16::from_str_radix(value, 16).map_err(|_| bad())?;
-        if !matches!(usize::try_from(address), Ok(index) if index < WRAM.strict_sub(1)) {
-            return Err(format!("{text}: the word lies outside work RAM"));
+        if matches!(usize::try_from(address), Ok(index) if index < WRAM.strict_sub(1)) {
+            Ok(Self {
+                offset: address,
+                value: word,
+            })
+        } else {
+            Err(format!("{text}: the word lies outside work RAM"))
         }
-        Ok(Self {
-            offset: address,
-            value: word,
-        })
     }
 }
 
