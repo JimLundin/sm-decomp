@@ -462,10 +462,10 @@ fn published_objects<'a>(
     video: &'a game::state::video::Video,
     out: &'a Output,
 ) -> (&'a Oam, [u16; render::PALETTE_SLOTS]) {
-    if let Some(dispatch) = &out.dispatch {
-        return (&dispatch.oam, dispatch.colours.0.map(render::Colour::bits));
+    match &out.dispatch {
+        Some(dispatch) => (&dispatch.oam, dispatch.colours.0.map(render::Colour::bits)),
+        None => (&video.memory.oam, video.memory.cgram.map(|colour| colour.0)),
     }
-    (&video.memory.oam, video.memory.cgram.map(|colour| colour.0))
 }
 
 #[derive(serde::Serialize)]
