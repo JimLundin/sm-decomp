@@ -48,8 +48,14 @@ fn the_first_nybble_is_ignored_and_operands_are_read() {
 
 #[test]
 fn a_wall_jump_reaches_past_its_first_end_and_a_list_without_one_fails() {
-    let mut bytes = Vec::from([0xFB, 0x05, 0xFF]);
-    bytes.resize(0x20, 0xFF);
+    let prefix = [0xFB, 0x05, 0xFF];
+    let fixture_len = 0x20;
+    let bytes = Vec::from_iter(
+        prefix
+            .into_iter()
+            .chain(std::iter::repeat(0xFF))
+            .take(fixture_len),
+    );
     let list = decode_delays(&bytes).unwrap();
     assert_eq!(
         list.at(AnimationFrame(0x15)),
