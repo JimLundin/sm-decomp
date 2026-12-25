@@ -1,5 +1,6 @@
 pub(crate) mod flyby;
 pub(crate) mod retreat;
+use super::screens::QueuedSound;
 use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::replay::{data_failure, ridley};
@@ -8,6 +9,7 @@ use actors::bosses::ridley::{CeresRidley, RidleyRun};
 use game::production::played;
 use oracle_record::FrameRecord;
 pub(crate) use ridley::{expected, places};
+use sound::{CueId, EffectOffer, SoundGroup};
 
 pub(crate) fn placement(wram: &[u8]) -> Result<Observation, Outcome> {
     ridley::Placement::of(ridley::slot(wram)?.as_ref()).observation()
@@ -24,37 +26,55 @@ pub(crate) fn actual(
     ridley::actual(station.actors.last_ridley(), content)
 }
 
-const ROAR: &str = "ridley.roar-request";
-const CRY: &str = "ridley.baby.cry-request";
-const SWISH: &str = "ridley.tail.swish-request";
+struct SoundObservation {
+    label: &'static str,
+    recorded: QueuedSound,
+    played: EffectOffer,
+}
+
+const SOUND_OBSERVATIONS: [SoundObservation; 3] = [
+    SoundObservation {
+        label: "ridley.roar-request",
+        recorded: QueuedSound {
+            group: SoundGroup::Ambient,
+            number: 0x59,
+        },
+        played: EffectOffer::usual(CueId::RidleyRoar),
+    },
+    SoundObservation {
+        label: "ridley.baby.cry-request",
+        recorded: QueuedSound {
+            group: SoundGroup::Contact,
+            number: 0x24,
+        },
+        played: EffectOffer::usual(CueId::CeresBabyCry),
+    },
+    SoundObservation {
+        label: "ridley.tail.swish-request",
+        recorded: QueuedSound {
+            group: SoundGroup::Contact,
+            number: 0x21,
+        },
+        played: EffectOffer::usual(CueId::TailSwish),
+    },
+];
 
 pub(crate) fn expected_sounds(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<[Observation; 3], Outcome> {
-    use sound::SoundGroup::{Ambient, Contact};
-
     let added =
         super::screens::Queues::read(previous)?.added(current, super::screens::SoundQueues::All)?;
-    let [roar, cry, swish] = [
-        (ROAR, Ambient, 0x59),
-        (CRY, Contact, 0x24),
-        (SWISH, Contact, 0x21),
-    ]
-    .map(|(field, group, number)| {
-        let count = added
-            .iter()
-            .filter(|entry| entry.group == group && entry.number == number)
-            .count();
+    let [roar, cry, swish] = SOUND_OBSERVATIONS.map(|row| {
+        let count = added.iter().filter(|&entry| entry == &row.recorded).count();
         let quantity = i64::try_from(count)
             .map_err(|_| data_failure(Some(current.index), "recorded Ridley sound count"))?;
-        Ok(Observation::quantity(field, quantity))
+        Ok(Observation::quantity(row.label, quantity))
     });
     Ok([roar?, cry?, swish?])
 }
 
 pub(crate) fn sounds(run: Option<&RidleyRun>) -> Result<[Observation; 3], Outcome> {
-    use sound::CueId::{CeresBabyCry, RidleyRoar, TailSwish};
     let offers = run.into_iter().flat_map(|current| {
         current
             .sounds
@@ -62,15 +82,11 @@ pub(crate) fn sounds(run: Option<&RidleyRun>) -> Result<[Observation; 3], Outcom
             .copied()
             .chain(current.baby_picture_sound().map(|(_, cry)| cry))
     });
-    let [roar, cry, swish] =
-        [(ROAR, RidleyRoar), (CRY, CeresBabyCry), (SWISH, TailSwish)].map(|(field, cue)| {
-            let count = offers
-                .clone()
-                .filter(|offer| *offer == sound::EffectOffer::usual(cue))
-                .count();
-            let quantity = i64::try_from(count)
-                .map_err(|_| data_failure(None, "produced Ridley sound count"))?;
-            Ok(Observation::quantity(field, quantity))
-        });
+    let [roar, cry, swish] = SOUND_OBSERVATIONS.map(|row| {
+        let count = offers.clone().filter(|offer| *offer == row.played).count();
+        let quantity =
+            i64::try_from(count).map_err(|_| data_failure(None, "produced Ridley sound count"))?;
+        Ok(Observation::quantity(row.label, quantity))
+    });
     Ok([roar?, cry?, swish?])
 }
