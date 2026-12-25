@@ -2,10 +2,10 @@ use super::{
     AdvancePress, EncounterReplies, Fault, FightInput, Playback, ScriptCut, ScriptTurn, State,
     admit, begins,
 };
+use crate::ModeState;
 use crate::production::{
     Production, ProductionFault, SceneContent, SceneFrame, SceneOutputs, Unsupported,
 };
-use crate::{IntroState as GameIntro, ModeState};
 use enum_map::EnumMap;
 use render::{Colour, Palette};
 use scenes::intro::state::{
@@ -86,7 +86,7 @@ const NONE_WAITS: MusicReply = MusicReply {
 fn player(initial: State) -> Production {
     let playback = Playback::new(initial, flow::modes::OpeningMusicState::POWER_ON);
     Production::admit_scene(
-        ModeState::Intro(GameIntro::Script(Box::new(playback))),
+        ModeState::Intro(crate::IntroState::Script(Box::new(playback))),
         SceneContent::Intro(
             Box::new(scene()),
             data::assets::music::bank().unwrap().into(),
@@ -114,7 +114,7 @@ fn a_pending_intro_end_cannot_resume_on_the_first_page() {
     state.intro.stage = IntroStage::PageOneWaits;
     let playback = Playback::new(state, opening);
     let result = Production::admit_scene(
-        ModeState::Intro(GameIntro::Script(Box::new(playback))),
+        ModeState::Intro(crate::IntroState::Script(Box::new(playback))),
         SceneContent::Intro(Box::new(scene()), bank.into()),
         crate::production::Rules::default(),
     );
@@ -122,7 +122,7 @@ fn a_pending_intro_end_cannot_resume_on_the_first_page() {
 }
 
 fn held(game: &Production) -> &State {
-    let Some(ModeState::Intro(GameIntro::Script(playback))) = &game.state().mode else {
+    let Some(ModeState::Intro(crate::IntroState::Script(playback))) = &game.state().mode else {
         panic!("expected the held Intro Script")
     };
     &playback.scene
