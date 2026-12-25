@@ -132,7 +132,7 @@ fn authored_hatches_share_production_admission_and_replay() {
             .expected
             .iter()
             .copied()
-            .chain(std::iter::once(*hatch.expected.last().unwrap()))
+            .chain(std::iter::once(hatch.expected.last().copied().unwrap()))
             .collect();
         check_error(
             surplus_inputs.clone(),
