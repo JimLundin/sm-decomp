@@ -55,7 +55,7 @@ impl Shard {
             })
         }
     }
-    pub(super) fn includes(&self, position: usize) -> bool {
+    pub(super) fn has_sample(&self, position: usize) -> bool {
         position % self.count == self.index
     }
 }

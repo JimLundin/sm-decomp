@@ -909,7 +909,7 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
         .iter()
         .filter(|row| only.is_empty() || only.contains(&row.id.0))
         .enumerate()
-        .filter(|(position, _)| shard.includes(*position))
+        .filter(|(position, _)| shard.has_sample(*position))
         .map(|(_, row)| row)
         .take(limit);
     for row in entries {

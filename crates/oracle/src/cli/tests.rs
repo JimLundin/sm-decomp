@@ -321,13 +321,13 @@ fn corpus_options_parse_without_acquiring_outputs() -> Result<(), String> {
     assert_eq!(request.only, ["one", "two"]);
     assert_eq!(request.limit, 4);
     for row in [1, 4] {
-        if request.shard.includes(row) {
+        if request.shard.has_sample(row) {
             Ok(())
         } else {
             Err(format!("shard 1/3 omitted row {row}"))
         }?;
     }
-    if request.shard.includes(2) {
+    if request.shard.has_sample(2) {
         Err("shard 1/3 included row 2")
     } else {
         Ok(())
@@ -360,7 +360,7 @@ fn corpus_repeated_options_keep_the_last_selection_and_accumulate_watches() -> R
     assert_eq!(request.limit, 4);
     assert_eq!(request.watched, [1, 2]);
     for row in [0, 3] {
-        if request.shard.includes(row) {
+        if request.shard.has_sample(row) {
             Ok(())
         } else {
             Err(format!("last shard 0/3 omitted row {row}"))
@@ -378,7 +378,7 @@ fn corpus_invalid_shards_are_rejected_before_running_rows() -> Result<(), String
         assert_eq!(error, RequestError::Shard, "shard {shard:?}");
     }
     let request = CorpusRequest::parse(&args(&["rom", "lock", "data", "--shard", "0/1"])).unwrap();
-    if request.shard.includes(usize::MAX) {
+    if request.shard.has_sample(usize::MAX) {
         Ok(())
     } else {
         Err("shard 0/1 omitted usize::MAX".to_owned())
