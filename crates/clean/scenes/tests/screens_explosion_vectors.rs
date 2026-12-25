@@ -287,35 +287,27 @@ fn track(
 fn scene_for(row: Option<&SceneRow>) -> ExplosionScene {
     let mut scene = shipped_scene(row);
     for (name, pieces) in row.and_then(|r| r.pieces.as_ref()).into_iter().flatten() {
-        sky_drawing(&mut scene, name).figure =
+        let figure =
             SpriteFigure::new(pieces.iter().copied().map(piece).collect(), Vec::new()).unwrap();
+        let drawing = match name.as_str() {
+            "large" => &mut scene.sky.asteroids[AsteroidField::Large].drawing,
+            "small" => &mut scene.sky.asteroids[AsteroidField::Small].drawing,
+            "backdrop-1" => &mut scene.sky.backdrop.drawings[BackdropFrame::First],
+            "backdrop-2" => &mut scene.sky.backdrop.drawings[BackdropFrame::Second],
+            other => panic!("no pieces for drawing {other}"),
+        };
+        drawing.figure = figure;
     }
     for (name, given) in row.and_then(|r| r.colours.as_ref()).into_iter().flatten() {
-        *named_colours(&mut scene, name) = colours(given);
+        let replacement = colours(given);
+        let palette = if name.as_str() == "sky" {
+            &mut scene.sky.palette
+        } else {
+            &mut scene.tracks[group_of(name)].palette
+        };
+        *palette = replacement;
     }
     scene
-}
-
-fn sky_drawing<'scene>(scene: &'scene mut ExplosionScene, name: &str) -> &'scene mut SpriteDrawing {
-    let sky = &mut scene.sky;
-    match name {
-        "large" => &mut sky.asteroids[AsteroidField::Large].drawing,
-        "small" => &mut sky.asteroids[AsteroidField::Small].drawing,
-        "backdrop-1" => &mut sky.backdrop.drawings[BackdropFrame::First],
-        "backdrop-2" => &mut sky.backdrop.drawings[BackdropFrame::Second],
-        other => panic!("no pieces for drawing {other}"),
-    }
-}
-
-fn named_colours<'scene>(
-    scene: &'scene mut ExplosionScene,
-    name: &str,
-) -> &'scene mut PictureColours {
-    if name == "sky" {
-        &mut scene.sky.palette
-    } else {
-        &mut scene.tracks[group_of(name)].palette
-    }
 }
 
 fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
