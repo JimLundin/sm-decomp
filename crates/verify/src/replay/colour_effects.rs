@@ -165,10 +165,10 @@ fn validate(place: &Place) -> Result<(), Outcome> {
 
 pub(crate) fn seed_palette(seed: &FrameRecord, source: &str) -> Result<Palette, Outcome> {
     let bad = || data_failure(Some(seed.index), source);
-    let mut palette = Palette([Colour::BLACK; render::PALETTE_SLOTS]);
-    if seed.cgram.len() != palette.0.len() {
+    if seed.cgram.len() != render::PALETTE_SLOTS {
         return Err(bad());
     }
+    let mut palette = Palette([Colour::BLACK; render::PALETTE_SLOTS]);
     for (slot, &word) in palette.0.iter_mut().zip(&seed.cgram) {
         *slot = Colour::new(word).ok_or_else(bad)?;
     }
