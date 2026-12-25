@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use crate::measure::word;
-use std::io::Write as _;
+use std::io::Write;
 
 fn line(message: std::fmt::Arguments<'_>) -> Result<(), String> {
     output(format_args!("{message}\n"))
