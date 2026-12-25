@@ -3,9 +3,14 @@ use types::Quarter::{Open, Solid};
 
 #[test]
 fn the_tables_decode_shape_by_shape() {
-    let mut squares = [[0; 4]; SQUARE_SHAPES];
-    squares[0] = [0x00, 0x00, 0x80, 0x80];
-    squares[1] = [0x00, 0x80, 0x00, 0x80];
+    let empty = [0; 4];
+    let squares: [[u8; 4]; SQUARE_SHAPES] = [
+        [0x00, 0x00, 0x80, 0x80],
+        [0x00, 0x80, 0x00, 0x80],
+        empty,
+        empty,
+        empty,
+    ];
     let slopes = decode(&squares, &[[0; COLUMNS]; 3], &[[0; FACTOR_BYTES]; 3]);
     let Some(Shape::Square(half)) = slopes.shape(0) else {
         panic!("shape 0 is square");
