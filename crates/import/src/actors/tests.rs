@@ -71,12 +71,14 @@ fn a_graphics_set_with_an_unknown_species_or_a_row_past_the_eight_is_refused() {
 
 #[test]
 fn a_palette_row_is_sixteen_little_endian_words() {
+    use data::assets::art::RowColours;
     let words: [u16; ROW_COLOURS] = [0, 0x001f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x7c00];
     let bytes = words.map(u16::to_le_bytes);
     let read = Reader::new(Lorom::new(bytes.as_flattened()), "test palette");
     let palette = read.palette(RomAddress::new(0x80, 0x8000)).unwrap();
-    assert_eq!(palette.0[1], Colour::new(0x001f).unwrap());
-    assert_eq!(palette.0[ROW_COLOURS - 1], Colour::new(0x7c00).unwrap());
+    let RowColours([_, second, .., last]) = palette;
+    assert_eq!(second, Colour::new(0x001f).unwrap());
+    assert_eq!(last, Colour::new(0x7c00).unwrap());
 }
 
 #[test]
