@@ -26,10 +26,11 @@ fn seed_keeps_distinct_view_and_remembered_fractions() {
             "camera.view.y.fraction".to_owned()
         ))
     );
-    let missing: Vec<_> = played
-        .into_iter()
-        .filter(|field| field.field != "camera.view.y.fraction")
-        .collect();
+    let missing = Vec::from_iter(
+        played
+            .into_iter()
+            .filter(|field| field.field != "camera.view.y.fraction"),
+    );
     assert_eq!(
         compare(&observed, &missing),
         Err(CompareFault::MissingActual(
