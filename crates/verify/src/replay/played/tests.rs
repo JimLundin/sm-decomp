@@ -66,7 +66,7 @@ fn decoded_cartridge_and_import_admit_the_same_production_inputs() {
 }
 
 pub(crate) fn diagnostic(args: std::fmt::Arguments<'_>) {
-    use std::io::Write as _;
+    use std::io::Write;
     writeln!(std::io::stdout().lock(), "{args}").unwrap();
 }
 
