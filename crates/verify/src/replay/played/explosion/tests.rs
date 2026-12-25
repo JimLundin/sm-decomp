@@ -405,21 +405,23 @@ fn navigation_light_progress_and_look_are_checked_at_both_checkpoint_boundaries(
 }
 
 fn light_slot(state: &mut game::State) -> &mut render::colour_effects::Place {
-    use game::production::escape_departure::State as Escape;
+    use game::production::escape_departure;
     use game::production::played::departure::Scene;
 
     let Some(game::ModeState::Escape(escape)) = &mut state.mode else {
         panic!("expected departure");
     };
     match escape.as_mut() {
-        Escape::Departure(run) => {
+        escape_departure::State::Departure(run) => {
             let Scene::Station(station) = &mut run.scene else {
                 panic!("expected station");
             };
             &mut station.model.places.places[0]
         }
-        Escape::Zebes(flight) => &mut flight.colours.effects.places[0],
-        Escape::Shaft(_) | Escape::Cinematics(_) | Escape::LandingSite(_) => {
+        escape_departure::State::Zebes(flight) => &mut flight.colours.effects.places[0],
+        escape_departure::State::Shaft(_)
+        | escape_departure::State::Cinematics(_)
+        | escape_departure::State::LandingSite(_) => {
             panic!("expected station or flight")
         }
     }
