@@ -12,7 +12,7 @@ use crate::replay::{
 use data::spritemap::Spritemap;
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
-use types::Pair;
+use types::{Pair, bounded::add_words};
 
 const FLIGHT: u16 = 0x9f03;
 const IMPACT: u16 = 0xa039;
@@ -34,16 +34,19 @@ pub(crate) struct Expected {
 
 impl Expected {
     pub(crate) fn load(rom: Lorom<'_>) -> Result<Self, Outcome> {
-        let flight = rom_word(rom, SPRITES, FLIGHT.wrapping_add(2))?;
+        let flight = rom_word(rom, SPRITES, add_words(FLIGHT, 2).value.get())?;
         let shot_pictures = shot_pictures(rom, flight)?;
         let puff_pictures = (0..4_u16)
             .map(|frame| {
                 rom_word(
                     rom,
                     0x90,
-                    EXHAUST_START
-                        .wrapping_add(frame.wrapping_mul(4))
-                        .wrapping_add(2),
+                    add_words(
+                        add_words(EXHAUST_START, frame.wrapping_mul(4)).value.get(),
+                        2,
+                    )
+                    .value
+                    .get(),
                 )
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -55,7 +58,9 @@ impl Expected {
                     rom_word(
                         rom,
                         SPRITES,
-                        flight.wrapping_add(piece.wrapping_mul(5)).wrapping_add(5),
+                        add_words(add_words(flight, piece.wrapping_mul(5)).value.get(), 5)
+                            .value
+                            .get(),
                     )
                 })
                 .collect::<Result<Vec<_>, _>>()?,
@@ -236,10 +241,10 @@ impl Expected {
         let x = w(0xd730)?;
         let y = w(0xd778)?;
         let art = slot_index(&self.puff_pictures, w(0xd6e8)?).ok_or_else(bad)?;
-        let next = art.wrapping_add(1);
+        let next = add_words(art, 1).value.get();
         if w(0xd754)? != x
             || w(0xd79c)? != y
-            || w(0xd6a0)? != EXHAUST_START.wrapping_add(next.wrapping_mul(4))
+            || w(0xd6a0)? != add_words(EXHAUST_START, next.wrapping_mul(4)).value.get()
         {
             Err(bad())
         } else {
@@ -317,8 +322,8 @@ struct ImpactPosition {
 fn contains_impact(visible: &[OamPiece], map: &Spritemap, x: u16, y: u16) -> bool {
     map.entries.iter().any(|piece| {
         visible.contains(&OamPiece {
-            x: x.wrapping_add(piece.x.cast_unsigned()) & 511,
-            y: y.wrapping_add(u16::from(piece.y)) & 255,
+            x: add_words(x, piece.x.cast_unsigned()).value.get() & 511,
+            y: add_words(y, u16::from(piece.y)).value.get() & 255,
             attributes: piece.attributes.word(),
             size: piece.size,
         })
@@ -334,7 +339,9 @@ fn drawn_sprites(draws: &[game::intent::SpriteDraw; 2]) -> Result<Vec<OamPiece>,
 fn shot_pictures(rom: Lorom<'_>, flight: u16) -> Result<Vec<ShotPicture>, Outcome> {
     let mut pictures = Vec::from([flight]);
     for number in 0..6_u16 {
-        let address = IMPACT.wrapping_add(number.wrapping_mul(8)).wrapping_add(2);
+        let address = add_words(add_words(IMPACT, number.wrapping_mul(8)).value.get(), 2)
+            .value
+            .get();
         let picture = rom_word(rom, SPRITES, address)?;
         if !pictures.contains(&picture) {
             pictures.push(picture);
