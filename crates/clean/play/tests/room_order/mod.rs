@@ -688,10 +688,11 @@ fn supplied_room_sound_controls_visit_the_live_sender_in_play_order() {
                     Err(error) => panic!("{id}: {error:?}"),
                 };
                 assert_eq!(receipt_rows(&outcome), row.offers, "{id}: ordered offers");
-                let writes: Vec<_> = SoundGroup::IN_TURN_ORDER
-                    .iter()
-                    .filter_map(|&group| outcome.writes[group].map(|write| (group, write)))
-                    .collect();
+                let writes = Vec::from_iter(
+                    SoundGroup::IN_TURN_ORDER
+                        .iter()
+                        .filter_map(|&group| outcome.writes[group].map(|write| (group, write))),
+                );
                 assert_eq!(writes, row.writes, "{id}: service writes");
                 let after = outcome.sender.into_state();
                 assert_eq!(
