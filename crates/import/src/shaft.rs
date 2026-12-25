@@ -97,14 +97,15 @@ fn overlays(rom: Lorom<'_>) -> Result<[(FigureId, SpriteFigure); 2], Refused> {
     let read = Reader::new(rom, "shaft overlay figures");
     let [whole, alternate] = OVERLAY_FIGURES.map(|OverlayFigure { id, offset, pieces }| {
         let map = read.spritemap(RomAddress::new(DOOR_BANK, offset))?;
-        if map.entries.len() != pieces {
-            return Err(read.refused(Why::Layout));
+        if map.entries.len() == pieces {
+            Ok((
+                id,
+                map.wrapping_figure()
+                    .ok_or_else(|| read.refused(Why::Range))?,
+            ))
+        } else {
+            Err(read.refused(Why::Layout))
         }
-        Ok((
-            id,
-            map.wrapping_figure()
-                .ok_or_else(|| read.refused(Why::Range))?,
-        ))
     });
     Ok([whole?, alternate?])
 }
