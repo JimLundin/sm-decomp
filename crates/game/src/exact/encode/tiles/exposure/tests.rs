@@ -50,6 +50,39 @@ fn row(SegmentByteCounts { first, wrapped }: SegmentByteCounts) -> RowUpload {
     }
 }
 
+enum Bg1Upload {
+    Column(SegmentByteCounts),
+    Row(SegmentByteCounts),
+}
+
+fn seeded_bg1(upload: Bg1Upload) -> Video {
+    let memory = VideoMemory::default();
+    let committed = Registers::default();
+    let batch = NmiBatch::default();
+    let LevelUploads {
+        bg1: default_bg1,
+        bg2,
+    } = batch.level;
+    let bg1 = match upload {
+        Bg1Upload::Column(bytes) => LayerUploads {
+            column: column(bytes),
+            ..default_bg1
+        },
+        Bg1Upload::Row(bytes) => LayerUploads {
+            row: row(bytes),
+            ..default_bg1
+        },
+    };
+    Video::seeded(
+        memory,
+        committed,
+        NmiBatch {
+            level: LevelUploads { bg1, bg2 },
+            ..batch
+        },
+    )
+}
+
 fn vram(video: &Video, from: u16, count: usize) -> Vec<u16> {
     video
         .memory
@@ -64,11 +97,10 @@ fn vram(video: &Video, from: u16, count: usize) -> Vec<u16> {
 
 #[test]
 fn a_column_goes_down_the_tilemap_in_both_halves_and_wraps() {
-    let mut video = Video::default();
-    video.batch.level.bg1.column = column(SegmentByteCounts {
+    let mut video = seeded_bg1(Bg1Upload::Column(SegmentByteCounts {
         first: 8,
         wrapped: 56,
-    });
+    }));
     commit_exposures(&mut video);
     assert_eq!(vram(&video, 0x5010, 1), [0x100]);
     assert_eq!(vram(&video, 0x5030, 1), [0x101]);
@@ -82,22 +114,20 @@ fn a_column_goes_down_the_tilemap_in_both_halves_and_wraps() {
 
 #[test]
 fn a_zero_length_wrap_leaves_the_start_untouched() {
-    let mut video = Video::default();
-    video.batch.level.bg1.column = column(SegmentByteCounts {
+    let mut video = seeded_bg1(Bg1Upload::Column(SegmentByteCounts {
         first: 64,
         wrapped: 0,
-    });
+    }));
     commit_exposures(&mut video);
     assert_eq!(vram(&video, 0x5000, 1), [0]);
 }
 
 #[test]
 fn a_row_goes_along_the_tilemap_and_its_bottom_half_is_20h_on() {
-    let mut video = Video::default();
-    video.batch.level.bg1.row = row(SegmentByteCounts {
+    let mut video = seeded_bg1(Bg1Upload::Row(SegmentByteCounts {
         first: 8,
         wrapped: 60,
-    });
+    }));
     commit_exposures(&mut video);
     assert_eq!(vram(&video, 0x5042, 4), [0x300, 0x301, 0x302, 0x303]);
     assert_eq!(vram(&video, 0x5062, 4), [0x400, 0x401, 0x402, 0x403]);
