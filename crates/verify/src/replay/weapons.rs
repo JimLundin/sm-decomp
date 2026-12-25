@@ -1,6 +1,6 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use collision::{ActorUpdates, ContactTime, Interactions};
-use data::assets::projectile as asset;
+use data::assets;
 use game::production::weapons::ActorSlotIdentity;
 use game::production::weapons::{ActorOccurrence, DoorOpportunity, QuietBeamWorld, WeaponsOutputs};
 use game::weapons_projectiles_bridge::PowerContent;
@@ -331,8 +331,8 @@ fn observed_slot(
     }
     let heading = heading(direction & 15)?;
     let id = match w(0x0c18)? {
-        0x8000 => Ok(asset::ClipId::Flight(heading)),
-        0x8700 => Ok(asset::ClipId::Impact),
+        0x8000 => Ok(assets::projectile::ClipId::Flight(heading)),
+        0x8700 => Ok(assets::projectile::ClipId::Impact),
         _ => Err(unsupported("weapons phase observation")),
     }?;
     let places = content
@@ -376,7 +376,7 @@ fn observed_slot(
         trail_appearance: None,
     };
     Ok(match id {
-        asset::ClipId::Flight(_) => beam::ShotState::Flying {
+        assets::projectile::ClipId::Flight(_) => beam::ShotState::Flying {
             body,
             consumed: if direction & 16 != 0 {
                 beam::ShotConsumption::Consumed
@@ -384,7 +384,7 @@ fn observed_slot(
                 beam::ShotConsumption::Available
             },
         },
-        asset::ClipId::Impact => {
+        assets::projectile::ClipId::Impact => {
             if direction & 16 != 0 {
                 return Err(unsupported(
                     "occupied impact has unrepresented consumed marker",
