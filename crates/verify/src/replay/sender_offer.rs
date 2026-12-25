@@ -350,9 +350,7 @@ fn native_records(
     }
     let fifos = header.fifos()?;
     if fifos.len() != packet.windows
-        || offers.windows(2).any(|pair| {
-            matches!(pair, [first, second] if first.exec_master_ticks >= second.exec_master_ticks || first.cut > second.cut)
-        })
+        || offers.windows(2).any(|pair| matches!(pair, [first, second] if first.exec_master_ticks >= second.exec_master_ticks || first.cut > second.cut))
         || !offers.iter().zip(&fifos).enumerate().all(|(id, (offer, fifo))| id == offer.source_id
             && id == fifo.source_id
             && offer.has_valid_bracket(fifo))
