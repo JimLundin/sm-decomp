@@ -43,14 +43,14 @@ pub struct Camera {
 impl Camera {
     #[must_use]
     pub fn restore(
-        view: ViewPosition,
-        remembered: RememberedPosition,
+        ViewPosition(position): ViewPosition,
+        RememberedPosition(seen): RememberedPosition,
         vertical_fraction: VerticalFraction,
         lead: LeadSetting,
     ) -> Self {
         Self {
-            position: view.0,
-            seen: remembered.0,
+            position,
+            seen,
             vertical_fraction,
             lead,
             last_read: Reading::default(),
