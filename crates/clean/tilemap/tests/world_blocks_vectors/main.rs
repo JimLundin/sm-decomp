@@ -1890,10 +1890,8 @@ fn check_motion(reactions: &Reactions, vector: &MotionVector) -> Vec<String> {
     for (number, MotionCheck { ask, meets }) in vector.asks.iter().enumerate() {
         let span = span(ask);
         let mut answer = world.span(span);
-        let actual: Vec<_> = (0..span.length.get())
-            .map(|_| answer().map(|met| met.block))
-            .collect();
-        let expected: Vec<_> = meets.iter().map(met).collect();
+        let actual = Vec::from_iter((0..span.length.get()).map(|_| answer().map(|met| met.block)));
+        let expected = Vec::from_iter(meets.iter().map(met));
         differ(&format!("ask {number} meets"), &actual, &expected, &mut out);
     }
     out
