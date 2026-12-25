@@ -23,6 +23,7 @@ use scenes::flight::state::{Drifter, FlightStage, Scene, State, TypedLetter, Vor
 use scenes::flight::{Appearance, FlightReport};
 use std::path::Path;
 use types::Fixed;
+use types::bounded::{Carry, Sum, add_words};
 use types::program::At;
 
 use super::cinematic;
@@ -1299,7 +1300,14 @@ fn drawn_slot(wram: &[u8], at: usize) -> Result<Option<usize>, Outcome> {
         0 => Ok(None),
         _ => {
             let y = slot_word(wram, SPRITE_Y, at)?;
-            if y >> 8 != 0 && y.wrapping_add(ROW_TEST_SHIFT) >= ROW_TEST_LIMIT {
+            if y >> 8 != 0 && {
+                let Sum {
+                    value: shifted,
+                    carry: Carry::Clear | Carry::Set,
+                } = add_words(y, ROW_TEST_SHIFT);
+                shifted.get()
+            } >= ROW_TEST_LIMIT
+            {
                 Ok(None)
             } else {
                 Ok(Some(at))
