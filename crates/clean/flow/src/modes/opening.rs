@@ -407,16 +407,20 @@ impl<E> CutRun<'_, E> {
 
     fn transfer(&mut self, end: ModeEnd) -> Result<(), OpeningCutRefusal> {
         let entry = self.route(end)?;
-        match (entry.opportunity.admission, self.state.continuation, end) {
+        let continuation = match (entry.opportunity.admission, self.state.continuation, end) {
             (Admission::ReportCut, Continuation::WorkEnded, ModeEnd::IntroFinished) => {
-                self.state.continuation = Continuation::IntroPublished;
+                Continuation::IntroPublished
             }
             (Admission::FollowingCut, Continuation::Ready, ModeEnd::CeresFlightFinished) => {
-                self.state.continuation = Continuation::FlightFinished;
+                Continuation::FlightFinished
             }
-            (Admission::ReportCut, _, _) => self.admit(entry),
+            (Admission::ReportCut, _, _) => {
+                self.admit(entry);
+                return Ok(());
+            }
             _ => return Err(OpeningCutRefusal::WrongReport),
-        }
+        };
+        self.state.continuation = continuation;
         Ok(())
     }
 
