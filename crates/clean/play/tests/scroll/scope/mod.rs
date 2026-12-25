@@ -100,7 +100,7 @@ struct StandIn {
 }
 
 fn mount_stand_ins(blocks: &mut tilemap::State, stand_ins: &[StandIn]) {
-    let placements: Vec<_> = stand_ins.iter().copied().map(Placement::from).collect();
+    let placements = Vec::from_iter(stand_ins.iter().copied().map(Placement::from));
     blocks.start_placements(&placements).unwrap();
 }
 
