@@ -7,8 +7,8 @@ use super::readers::{
 use super::result::Outcome;
 use super::{Sources, data_failure, production_failure};
 use data::map::MapCells;
-use game::production::escape_departure::Output as EscapeOutput;
-use game::production::escape_departure::State as Escape;
+use game::production::escape_departure;
+
 use game::production::played::landing_site::{
     Area, AreaMaps, Entrance, ExploredMap, Phase, Placement, Run, ShadowTilemaps, State, Work,
 };
@@ -176,7 +176,7 @@ fn carry_flight(
         let output = production
             .advance(SceneFrame::Zebes(super::zebes::cadence(&current)).into())
             .map_err(|fault| production_failure(cut, fault))?;
-        if !matches!(output.escape(), Some(EscapeOutput::Zebes(_))) {
+        if !matches!(output.escape(), Some(escape_departure::Output::Zebes(_))) {
             return Err(data_failure(Some(cut), "landing preceding flight scope"));
         }
         if random.number != RandomNumber(word(&current, 0x05e5)?) {
@@ -188,7 +188,7 @@ fn carry_flight(
         last = current;
     }
     let missing = || data_failure(Some(departure), "landing departure production scope");
-    let Some(Escape::Zebes(state)) = production.escape() else {
+    let Some(escape_departure::State::Zebes(state)) = production.escape() else {
         return Err(missing());
     };
     if state.flow != Flow::Loading(NamedStart::LandingSite) {
@@ -223,9 +223,9 @@ fn carry_flight(
     };
     Ok(CarriedFlight {
         world: game::State {
-            mode: Some(game::ModeState::Escape(Box::new(Escape::LandingSite(
-                Box::new(run),
-            )))),
+            mode: Some(game::ModeState::Escape(Box::new(
+                escape_departure::State::LandingSite(Box::new(run)),
+            ))),
             video: world.video.clone(),
             frame_clock: Some(clock),
             progress: world.progress.clone(),
@@ -457,7 +457,7 @@ fn payload(semantics: Vec<Observation>, outputs: Vec<Observation>) -> ExpectedCu
 
 pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcome> {
     let missing = || data_failure(None, "landing selected scope");
-    let Some(Escape::LandingSite(run)) = production.escape() else {
+    let Some(escape_departure::State::LandingSite(run)) = production.escape() else {
         return Err(missing());
     };
     let world = production.world();
