@@ -8,7 +8,7 @@ use crate::state::video::{
 use render::light::ScreenLight;
 use rooms::landing_load::{
     self, BackgroundMode, Bg3Placement, ColourBlending, Display, DisplaySettings, LandingView,
-    Layer as ModelLayer, MosaicSize, ObjectSizes, Scanning, TileSize, WindowMask,
+    MosaicSize, ObjectSizes, Scanning, TileSize, WindowMask,
 };
 use scenes::flight::{FlightReport, FlightView, PlaneOverflow};
 use scenes::zebes::{ZebesPublication, ZebesView};
@@ -99,16 +99,16 @@ const OBJECT_SIZES: [ObjectSizes; 6] = [
     },
 ];
 
-const fn register_layer(layer: ModelLayer) -> Layer {
+const fn register_layer(layer: landing_load::Layer) -> Layer {
     match layer {
-        ModelLayer::Bg1 => Layer::Bg1,
-        ModelLayer::Bg2 => Layer::Bg2,
-        ModelLayer::Bg3 => Layer::Bg3,
-        ModelLayer::Objects => Layer::Objects,
+        landing_load::Layer::Bg1 => Layer::Bg1,
+        landing_load::Layer::Bg2 => Layer::Bg2,
+        landing_load::Layer::Bg3 => Layer::Bg3,
+        landing_load::Layer::Objects => Layer::Objects,
     }
 }
 
-fn layers(set: Set<ModelLayer>) -> Layers {
+fn layers(set: Set<landing_load::Layer>) -> Layers {
     set.members().map(register_layer).collect()
 }
 
@@ -128,7 +128,10 @@ fn prepared_registers(registers: &Registers, settings: &DisplaySettings) -> Opti
     if mode > MODE_BITS
         || settings.windows == WindowMask::Applied
         || settings.blending == ColourBlending::On
-        || settings.mosaic.layers.contains(ModelLayer::Objects)
+        || settings
+            .mosaic
+            .layers
+            .contains(landing_load::Layer::Objects)
     {
         return None;
     }
@@ -194,10 +197,10 @@ pub(crate) fn landing(view: LandingView) -> DisplaySettings {
                 large: 16,
             },
             primary: set_of([
-                ModelLayer::Bg1,
-                ModelLayer::Bg2,
-                ModelLayer::Bg3,
-                ModelLayer::Objects,
+                landing_load::Layer::Bg1,
+                landing_load::Layer::Bg2,
+                landing_load::Layer::Bg3,
+                landing_load::Layer::Objects,
             ]),
             secondary: set_of([]),
             windows: WindowMask::Clear,

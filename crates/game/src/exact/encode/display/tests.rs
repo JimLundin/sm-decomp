@@ -1,7 +1,7 @@
 use super::{
     BG3_FRONT, BackgroundMode, Bg3Placement, BgMode, ColourBlending, ColourMath, DisplaySettings,
-    INTERLACE, LandingView, Layer, Layers, MODE_BITS, MOSAIC_SIZE_AT, Mode7Select, ModelLayer,
-    Mosaic, MosaicSize, OBJECT_SIZES, Registers, Scanning, ScreenLight, Set, TILE_SIZES, TileBases,
+    INTERLACE, LandingView, Layer, Layers, MODE_BITS, MOSAIC_SIZE_AT, Mode7Select, Mosaic,
+    MosaicSize, OBJECT_SIZES, Registers, Scanning, ScreenLight, Set, TILE_SIZES, TileBases,
     TileSize, TilemapBase, WindowMask, Windows, register_layer, write, write_landing,
 };
 use crate::state::video::{self, Brightness, ForcedBlank, Mode7, ObjectSelect};
@@ -10,7 +10,7 @@ use rooms::landing_load;
 const BRIGHTNESS_BITS: u8 = 0x0F;
 const MOSAIC_LAYERS: u8 = 0x0F;
 
-fn model_layers(layers: Layers) -> Option<Set<ModelLayer>> {
+fn model_layers(layers: Layers) -> Option<Set<landing_load::Layer>> {
     if layers.contains(Layer::Bg4) {
         None
     } else {
