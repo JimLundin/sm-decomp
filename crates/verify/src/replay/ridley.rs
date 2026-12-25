@@ -135,12 +135,12 @@ impl Shows {
     fn of(ridley: &CeresRidley, content: &RidleyContent) -> Self {
         let phase = ridley.phase;
         Self {
-            contact: if phase.tangible() || flyby_holds_body(phase) {
+            contact: if phase.tangible() || has_flyby_body(phase) {
                 BodyContact::Tangible
             } else {
                 BodyContact::Intangible
             },
-            motion: if phase.moving() || flyby_holds_body(phase) {
+            motion: if phase.moving() || has_flyby_body(phase) {
                 BodyMotion::Moving
             } else {
                 BodyMotion::Still
@@ -154,7 +154,7 @@ impl Shows {
     }
 }
 
-const fn flyby_holds_body(phase: RidleyPhase) -> bool {
+const fn has_flyby_body(phase: RidleyPhase) -> bool {
     matches!(
         phase,
         RidleyPhase::Getaway(
@@ -377,7 +377,7 @@ fn fight_wings(wram: &[u8]) -> Result<FightWings, Outcome> {
 fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Tail>, Outcome> {
     (0..TAIL_SEGMENTS)
         .map(|segment| {
-            if !phase.tail_at_rest() && !phase.moving() && !flyby_holds_body(phase) {
+            if !phase.tail_at_rest() && !phase.moving() && !has_flyby_body(phase) {
                 return Ok(None);
             }
             let x = TAIL_SEGMENT_X.wrapping_add(segment.wrapping_mul(TAIL_SEGMENT_STRIDE));
