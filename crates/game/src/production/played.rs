@@ -437,7 +437,7 @@ impl State {
         };
         let mut sound = play::RoomSound::new(self.effect_sender(content)?);
         let candidates =
-            self.play_actors_and_samus((turn, *clock, progress), (content, rules), &mut sound)?;
+            self.run_room_turn((turn, *clock, progress), (content, rules), &mut sound)?;
         let prepared = self.prepare_ordinary_candidate(candidates, content)?;
         let mut receivers = frame::OrdinaryReceivers {
             state: self,
@@ -626,7 +626,7 @@ impl State {
         self.elevator_lock().is_locked()
     }
 
-    fn play_actors_and_samus(
+    fn run_room_turn(
         &self,
         (
             Frame {

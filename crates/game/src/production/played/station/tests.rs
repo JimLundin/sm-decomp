@@ -122,7 +122,7 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
     let data = content();
     let mut sound = ::play::RoomSound::new(room.effect_sender(&data).unwrap());
     let candidate = room
-        .play_actors_and_samus(
+        .run_room_turn(
             (
                 Frame {
                     inputs: &inputs(types::button::RIGHT),
