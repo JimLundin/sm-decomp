@@ -20,7 +20,7 @@ const BACKDROP: u8 = 0x20;
 pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(), Outcome> {
     let native = crate::ppu::registers(&record.ppu);
     let shown = &video.committed;
-    if !lit(&native) || (plain(&native) && plain(shown)) {
+    if !lit(&native) || (is_plain_display(&native) && is_plain_display(shown)) {
         return Ok(());
     }
     let palette = video.memory.cgram.map(|CgramWord(rgb)| rgb);
@@ -85,7 +85,7 @@ impl SpriteScan {
     }
 }
 
-fn plain(view: &Registers) -> bool {
+fn is_plain_display(view: &Registers) -> bool {
     let DisplaySettings(settings) = view.settings;
     let ColourMathSelect(select) = view.colour_math.select;
     let ColourMathLayers(layers) = view.colour_math.layers;
@@ -191,10 +191,10 @@ impl Picture {
         let WindowSettings(background_logic) = w.background_logic;
         let WindowSettings(object_logic) = w.object_logic;
         let mut hidden = Layers::default();
-        if window(w, x, bg, background_logic) {
+        if is_masked(w, x, bg, background_logic) {
             hidden.insert(Layer::Bg1);
         }
-        if window(w, x, sprites, object_logic) {
+        if is_masked(w, x, sprites, object_logic) {
             hidden.insert(Layer::Objects);
         }
         let get = |layers: Layers, mask: Layers| {
@@ -267,7 +267,7 @@ fn colour(view: &Registers, main: Pixel, sub: Pixel, column: u8) -> Colour {
     let WindowSettings(object_logic) = windows.object_logic;
     let applies = |rule: u8| match rule & 3 {
         0 => false,
-        1 | 2 => window(windows, column, selection >> 4, object_logic >> 2) == (rule & 3 == 2),
+        1 | 2 => is_masked(windows, column, selection >> 4, object_logic >> 2) == (rule & 3 == 2),
         _ => true,
     };
     let ColourMath {
@@ -303,7 +303,7 @@ fn colour(view: &Registers, main: Pixel, sub: Pixel, column: u8) -> Colour {
     Colour::from_channels([channel(red, r), channel(green, g), channel(blue, b)])
 }
 
-fn window(windows: Windows, column: u8, select: u8, logic: u8) -> bool {
+fn is_masked(windows: Windows, column: u8, select: u8, logic: u8) -> bool {
     let [left, right, other_left, other_right] = windows.edges;
     let first = (left..=right).contains(&column) ^ (select & 1 != 0);
     let second = (other_left..=other_right).contains(&column) ^ (select & 4 != 0);

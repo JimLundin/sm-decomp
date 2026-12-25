@@ -1,4 +1,4 @@
-use super::{Windows, window};
+use super::{Windows, is_masked};
 
 #[test]
 fn an_inverted_or_combined_window_only_masks_its_selected_pixels() {
@@ -8,7 +8,7 @@ fn an_inverted_or_combined_window_only_masks_its_selected_pixels() {
     };
     let masked = |select, logic| {
         (0..=30)
-            .filter(|&x| window(windows, x, select, logic))
+            .filter(|&x| is_masked(windows, x, select, logic))
             .collect::<Vec<u8>>()
     };
     assert_eq!(masked(2, 0), (7..=18).collect::<Vec<_>>());
