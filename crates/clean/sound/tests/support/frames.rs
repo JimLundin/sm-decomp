@@ -177,11 +177,11 @@ pub(crate) fn frame_vector(row: &FrameRow, mix: &SongMix) {
     let group = row.group;
     let FrameFixture { mut state, content } = frame_fixture(row, mix);
     for (number, step) in row.frames.iter().enumerate() {
-        let offers: Vec<_> = step
-            .offers
-            .iter()
-            .map(|&cue| EffectWork::Offer(EffectOffer::usual(cue)))
-            .collect();
+        let offers = Vec::from_iter(
+            step.offers
+                .iter()
+                .map(|&cue| EffectWork::Offer(EffectOffer::usual(cue))),
+        );
         play(&mut state, &content, &offers, step.cadence);
         let label = format!("{} frame {}", row.id, number.saturating_add(1));
         check_frame_cut(&step.expect, &state, group, &label);
