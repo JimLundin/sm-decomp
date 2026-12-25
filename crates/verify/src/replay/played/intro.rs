@@ -778,11 +778,7 @@ fn actual(
             observed,
             IntroEvent::Effect(sound::EffectOffer::usual(sound::CueId::IntroClick)),
         )?,
-        music: observed
-            .music
-            .iter()
-            .map(QueueCommand::requested)
-            .collect::<Result<_, _>>()?,
+        music: Result::from_iter(observed.music.iter().map(QueueCommand::requested))?,
         equipment: if observed
             .events
             .contains(&IntroEvent::EquipmentSet(RETURNED_EQUIPMENT))
