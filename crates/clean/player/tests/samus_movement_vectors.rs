@@ -1847,25 +1847,26 @@ fn start(before: &Before, pose: Pose) -> Samus {
             "a push's pose: speed_x points its side"
         );
     }
-    let RunDirection { way, carry } = match (before.motion, pushed) {
-        (Some(motion), _) => motion.model(facing),
-        (None, Some(_)) => MotionName::Follows.model(facing),
+    let motion = match (before.motion, pushed) {
+        (Some(motion), _) => motion,
+        (None, Some(_)) => MotionName::Follows,
         (None, None) => {
             let way = if speed_x.size == ZERO {
                 facing
-            } else if speed_x.sign == Sign::Negative {
-                Side::Left
             } else {
-                Side::Right
+                match speed_x.sign {
+                    Sign::Negative => Side::Left,
+                    Sign::Positive => Side::Right,
+                }
             };
-            let carry = if way == facing {
-                Carry::FollowsPad
+            if way == facing {
+                MotionName::Follows
             } else {
-                Carry::CarriesOn
-            };
-            RunDirection { way, carry }
+                MotionName::Skids
+            }
         }
     };
+    let RunDirection { way, carry } = motion.model(facing);
     let airborne = matches!(
         pose.action,
         Action::TakingOff
