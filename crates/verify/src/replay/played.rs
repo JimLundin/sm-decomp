@@ -910,7 +910,7 @@ impl<'a> Run<'a> {
         } else {
             None
         };
-        let direct = self.step_with_room_handoff(turn, Some(rows))?;
+        let direct = self.advance_room_frame(turn, Some(rows))?;
         let &rows::Turn { current, cut, .. } = turn;
         self.compare_departure_room(current, cut)?;
         self.compare_cartridge(current, cut)?;
@@ -955,7 +955,7 @@ impl<'a> Run<'a> {
     ) -> Result<(), Outcome> {
         let failure = || Outcome::CheckpointFailure { cut: turn.cut };
         let replayed = restored
-            .step_with_room_handoff(turn, None)
+            .advance_room_frame(turn, None)
             .map_err(|_| failure())?;
         restored.compare_cartridge(turn.current, turn.cut)?;
         if replayed != *direct || !rows::Turn::same_room(&restored, self) {
@@ -1097,7 +1097,7 @@ impl<'a> Run<'a> {
     }
 
     fn step_with_outputs(&mut self, turn: &rows::Turn<'_>) -> Result<TurnOutput, Outcome> {
-        self.step_with_room_handoff(turn, None)
+        self.advance_room_frame(turn, None)
             .map(|result| TurnOutput {
                 fields: result.fields,
                 outputs: result.outputs,
@@ -1163,7 +1163,7 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
-    fn step_with_room_handoff(
+    fn advance_room_frame(
         &mut self,
         turn: &rows::Turn<'_>,
         reporting: Option<&mut rows::Rows<'_>>,
