@@ -2,9 +2,7 @@ use super::index::{Case, ContentProvider, ExpectedProvider, InputProvider, Respo
 use super::readers::{ActualReader, AdmittedCase, ExpectedReader, InputReader, record};
 use super::result::Outcome;
 use super::{Sources, audio, data_failure, movement};
-use game::production::{
-    AdmissionFault, Content, MovementContent, Production, System, audio::Content as AudioContent,
-};
+use game::production::{AdmissionFault, Content, MovementContent, Production, System};
 
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     match case.inputs {
@@ -139,7 +137,7 @@ fn audio_fault(fault: audio::ProviderFault) -> Outcome {
 
 pub(crate) fn admit_audio(
     state: sound::State,
-    audio: AudioContent,
+    audio: game::production::audio::Content,
 ) -> Result<Production, AdmissionFault> {
     Production::admit_world(
         game::State {
