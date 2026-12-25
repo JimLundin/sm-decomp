@@ -90,16 +90,6 @@ fn species_colours<'c>(
     Ok(species)
 }
 
-fn beam<'c>(
-    content: &'c LoaderContent,
-    run: &Progress,
-) -> Result<&'c SeenColours, RoomLoadRefusal> {
-    content
-        .her
-        .beam(&run.inventory.beams_switched_on)
-        .ok_or(RoomLoadRefusal::NoBeamColours)
-}
-
 fn every_part_and_family_taken(plan: &VersionPlan) -> Result<(), RoomLoadRefusal> {
     let part_not_taken = plan
         .placements
@@ -203,7 +193,10 @@ impl<'c> RoomAndEntrance<'c> {
             version,
         };
         let built = content.geometry(destination)?;
-        let beam = beam(content, run)?;
+        let beam = content
+            .her
+            .beam(&run.inventory.beams_switched_on)
+            .ok_or(RoomLoadRefusal::NoBeamColours)?;
         every_part_and_family_taken(plan)?;
         Ok(Chosen {
             destination,
