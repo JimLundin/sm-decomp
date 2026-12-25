@@ -9,8 +9,8 @@ use super::{
     decode, door_rule, doorway, from_decoded, has_mounted_vents, id, import, item_lighting, key,
     room, room_refusal, tileset_index, version, version_places, world,
 };
-use data::assets::tilesets::{TILESETS as REGISTERED_TILESETS, name as tileset_name};
-use data::assets::world::doorways::{DOORWAYS as REGISTERED_DOORWAYS, name as doorway_name};
+use data::assets::tilesets::{self, TILESETS as REGISTERED_TILESETS};
+use data::assets::world::doorways::{self, DOORWAYS as REGISTERED_DOORWAYS};
 use data::assets::world::rooms::{ROOMS, name};
 use data::assets::world::{BossKind, Event, Set};
 
@@ -33,7 +33,7 @@ fn every_registered_room_has_one_place() {
 #[test]
 fn every_registered_doorway_and_tileset_has_one_place() {
     for id in REGISTERED_DOORWAYS.ids() {
-        let label = doorway_name(id).unwrap();
+        let label = doorways::name(id).unwrap();
         let places: Vec<_> = DOORWAYS.iter().filter(|entry| entry.id == id).collect();
         assert_eq!(places.len(), 1, "{label}");
         assert_eq!(
@@ -46,7 +46,7 @@ fn every_registered_doorway_and_tileset_has_one_place() {
     }
     assert_eq!(DOORWAYS.len(), REGISTERED_DOORWAYS.names().len());
     for id in REGISTERED_TILESETS.ids() {
-        let label = tileset_name(id).unwrap();
+        let label = tilesets::name(id).unwrap();
         let index = tileset_index(id);
         assert!(index.is_some(), "{label}");
         assert_eq!(
@@ -244,7 +244,7 @@ fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &ro
                 let into = world.leads_to(ours.exit).unwrap();
                 assert_eq!(key(into), Some(at));
                 assert_eq!(
-                    doorway_name(through),
+                    doorways::name(through),
                     Some(format!("{} to {}", name(id).unwrap(), name(into).unwrap()).as_str())
                 );
             }
@@ -298,7 +298,7 @@ fn each_room_holds_what_the_decoder_reads() {
             assert_eq!(held.scroll_lists, state.scroll_lists);
         }
         if room.place.area == data::room::Area::Ceres {
-            let escape = |version: &Version| matches!(tileset_name(version.tileset), Some(name) if name.ends_with(", escape"));
+            let escape = |version: &Version| matches!(tilesets::name(version.tileset), Some(name) if name.ends_with(", escape"));
             assert!(escape(&room.conditional[0].version), "{id:?}");
             assert!(!escape(&room.default), "{id:?}");
         }
@@ -421,7 +421,7 @@ fn each_doorway_names_the_rule_its_door_code_runs() {
             FALLING_TILE_TO_ELEVATOR => DoorRule::ToCeresElevatorShaft,
             _ => DoorRule::Nothing,
         };
-        assert_eq!(rule, Some(expected), "{:?}", doorway_name(id));
+        assert_eq!(rule, Some(expected), "{:?}", doorways::name(id));
     }
     let first = DOORWAYS.first().expect("first registered doorway");
     let header = RomAddress::new(DOOR_BANK, first.address);
