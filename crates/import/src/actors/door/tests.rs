@@ -32,23 +32,24 @@ fn authored_door_shows_keep_their_canonical_layout() {
         visibility: Visibility::Shown,
         solidity: Solidity::Passable,
     };
-    let mut authored = AuthoredShow {
+    let show = |ridley_draw| AuthoredShow {
         variant,
         presentation: AuthoredPresentation {
             phase: presentation.phase,
             figure: presentation.figure,
             visibility: presentation.visibility,
             solidity: presentation.solidity,
-            ridley_draw: RidleyDraw::WithRidley,
+            ridley_draw,
         },
     };
+    let authored = show(RidleyDraw::WithRidley);
     let saved = canonical::try_to_bytes(&authored).unwrap();
     let restored: DoorShow = canonical::from_bytes(&saved).unwrap();
     assert_eq!(restored.presentation(), presentation);
     assert_eq!(canonical::try_to_bytes(&restored).unwrap(), saved);
 
-    authored.presentation.ridley_draw = RidleyDraw::Separate;
-    let contradictory = canonical::try_to_bytes(&authored).unwrap();
+    let contradictory_show = show(RidleyDraw::Separate);
+    let contradictory = canonical::try_to_bytes(&contradictory_show).unwrap();
     assert!(canonical::from_bytes::<DoorShow>(&contradictory).is_err());
 }
 
