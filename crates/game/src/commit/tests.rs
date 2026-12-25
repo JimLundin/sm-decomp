@@ -15,13 +15,15 @@ fn transfer(to: u16, step: VramStep, words: Vec<u16>) -> VramTransfer {
 
 #[test]
 fn the_queue_writes_in_order_and_empties() {
+    let initial_words: [u16; 3] = [1, 2, 3];
+    let overwriting_words: [u16; 1] = [9];
     let mut video = Video::seeded(
         VideoMemory::default(),
         Registers::default(),
         NmiBatch {
             vram: Vec::from([
-                transfer(0x10, VramStep::Row, vec![1, 2, 3]),
-                transfer(0x11, VramStep::Row, vec![9]),
+                transfer(0x10, VramStep::Row, Vec::from(initial_words)),
+                transfer(0x11, VramStep::Row, Vec::from(overwriting_words)),
             ]),
             ..NmiBatch::default()
         },
