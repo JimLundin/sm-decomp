@@ -15,9 +15,9 @@ impl Image {
         let at = Lorom::new(&self.0)
             .file_offset(crate::rom::RomAddress::new(bank, offset))
             .unwrap();
-        for (to, &from) in self.0[at..].iter_mut().zip(bytes) {
-            *to = from;
-        }
+        let destination = &mut self.0[at..];
+        let prefix_len = destination.len().min(bytes.len());
+        destination[..prefix_len].copy_from_slice(&bytes[..prefix_len]);
     }
 
     fn load(&mut self, offset: u16, value: u16) {
