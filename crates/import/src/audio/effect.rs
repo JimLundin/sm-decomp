@@ -101,7 +101,7 @@ fn library_clip(
     used: &mut Vec<Range<usize>>,
 ) -> Result<EffectClip, Refused> {
     let library = library(definition.alias.group);
-    if area.overlaps(&library.range) {
+    if area.has_block_overlap(&library.range) {
         return Err(cue_fault());
     }
     let source = CueLibrary {

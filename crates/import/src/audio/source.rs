@@ -109,7 +109,7 @@ impl<'rom> Upload<'rom> {
             .ok_or_else(pointer_fault)
     }
 
-    pub(super) fn overlaps(&self, range: &Range<usize>) -> bool {
+    pub(super) fn has_block_overlap(&self, range: &Range<usize>) -> bool {
         self.blocks
             .iter()
             .any(|block| block.start < range.end && range.start < block.end())
