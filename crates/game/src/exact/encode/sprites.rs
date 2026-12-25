@@ -37,7 +37,7 @@ impl RidleyBodySink {
     }
 }
 
-fn clear_high_oam_slots(oam: &mut Oam, slots: Range<usize>) {
+fn clear_high_slots(oam: &mut Oam, slots: Range<usize>) {
     for index in slots {
         if let Some(high) = oam.high.get_mut(index / 4) {
             *high &= !(3 << ((index % 4).wrapping_mul(2)));
@@ -121,7 +121,7 @@ impl NmiBatch {
         }
         let next = SlotsUsed::restore(Rules::REFERENCE, contribution.next.0)
             .map_err(|_| Refusal::InvalidCursor)?;
-        clear_high_oam_slots(&mut self.oam, reset);
+        clear_high_slots(&mut self.oam, reset);
         self.write_placed(&contribution.writes);
         self.sprites = next;
         Ok(())
