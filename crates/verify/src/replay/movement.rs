@@ -272,17 +272,17 @@ impl PadMask {
 }
 
 pub(crate) fn pad(value: u16) -> Buttons {
-    use types::button as B;
+    use types::button;
     [
-        PadMask::new(0x8000, B::RUN),
-        PadMask::new(0x0080, B::JUMP),
-        PadMask::new(0x0040, B::SHOOT),
-        PadMask::new(0x0200, B::LEFT),
-        PadMask::new(0x0100, B::RIGHT),
-        PadMask::new(0x0800, B::UP),
-        PadMask::new(0x0400, B::DOWN),
-        PadMask::new(0x0010, B::AIM_UP),
-        PadMask::new(0x0020, B::AIM_DOWN),
+        PadMask::new(0x8000, button::RUN),
+        PadMask::new(0x0080, button::JUMP),
+        PadMask::new(0x0040, button::SHOOT),
+        PadMask::new(0x0200, button::LEFT),
+        PadMask::new(0x0100, button::RIGHT),
+        PadMask::new(0x0800, button::UP),
+        PadMask::new(0x0400, button::DOWN),
+        PadMask::new(0x0010, button::AIM_UP),
+        PadMask::new(0x0020, button::AIM_DOWN),
     ]
     .into_iter()
     .filter(|mask| value & mask.bit != 0)
