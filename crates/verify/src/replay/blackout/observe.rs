@@ -431,7 +431,7 @@ pub(crate) fn actual(
         capacity,
     ]);
     let (oam, colours) = published_objects(video, out);
-    let live = SpritePicture::read(&oam_bytes(oam), regs.objects.0)?;
+    let live = SpritePicture::read_selected(&oam_bytes(oam), regs.objects)?;
     let vram = video.memory.vram.as_slice();
     let drawing = live.drawing(0..TIMER_END, vram)?;
     let mut fields = Vec::from([
@@ -594,9 +594,9 @@ fn actual_picture(
     out: &Output,
 ) -> Result<Vec<Observation>, Outcome> {
     let prepared = if matches!(state.owners.scene.pass, WorkPass::Prepared(_)) {
-        Some(SpritePicture::read(
+        Some(SpritePicture::read_selected(
             &oam_bytes(&video.batch.oam),
-            video.batch.registers.objects.0,
+            video.batch.registers.objects,
         )?)
     } else {
         None

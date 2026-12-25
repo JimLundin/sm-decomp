@@ -474,6 +474,11 @@ pub(super) struct SpriteInk {
 
 impl SpritePicture {
     pub(super) fn read(oam: &[u8], objects: u8) -> Result<Self, Outcome> {
+        Self::read_selected(oam, ObjectSelect(objects))
+    }
+
+    pub(super) fn read_selected(oam: &[u8], selector: ObjectSelect) -> Result<Self, Outcome> {
+        let ObjectSelect(objects) = selector;
         Self::with_rows(oam, objects, SCREEN_ROWS, SpriteRows::All)
     }
 

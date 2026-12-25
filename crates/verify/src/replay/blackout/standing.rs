@@ -420,13 +420,13 @@ pub(crate) fn actual(prod: &Production, out: &Output) -> Result<Vec<Observation>
     let art = content.standing.as_ref().ok_or_else(bad)?;
     observe(
         StandingPictures {
-            pending: SpritePicture::read(
+            pending: SpritePicture::read_selected(
                 &oam_bytes(&video.batch.oam),
-                video.batch.registers.objects.0,
+                video.batch.registers.objects,
             )?,
-            published: SpritePicture::read(
+            published: SpritePicture::read_selected(
                 &oam_bytes(&video.memory.oam),
-                video.committed.objects.0,
+                video.committed.objects,
             )?,
         },
         &prepared_art(video.batch.standing_strips, art)?,
@@ -481,11 +481,10 @@ pub(crate) fn compare_live(
     let shadow = crate::source::OAM.read(&record.wram).map_err(|_| bad())?;
     let native_pending = SpritePicture::read(shadow, record.ppu.obsel)?;
     let native_live = SpritePicture::read(&record.oam, record.ppu.obsel)?;
-    let pending = SpritePicture::read(
-        &oam_bytes(&video.batch.oam),
-        video.batch.registers.objects.0,
-    )?;
-    let published = SpritePicture::read(&oam_bytes(&video.memory.oam), video.committed.objects.0)?;
+    let pending =
+        SpritePicture::read_selected(&oam_bytes(&video.batch.oam), video.batch.registers.objects)?;
+    let published =
+        SpritePicture::read_selected(&oam_bytes(&video.memory.oam), video.committed.objects)?;
     let images = (&record.vram[..], video.memory.vram.as_slice());
     compare_draws((&native_pending, &pending), images, "pending", cut)?;
     compare_draws((&native_live, &published), images, "published", cut)?;
