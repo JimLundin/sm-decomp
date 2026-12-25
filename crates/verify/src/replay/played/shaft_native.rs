@@ -109,7 +109,7 @@ fn overlay(record: &FrameRecord) -> Result<Overlay, Outcome> {
     }
 }
 
-pub(super) use actors::shaft::picture::ElevatorAtStart as ElevatorLock;
+pub(super) use actors::shaft::picture::ElevatorAtStart;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 struct Rotation {
@@ -184,14 +184,14 @@ fn reach(before: &FrameRecord, after: &FrameRecord) -> Result<Option<[u16; 3]>, 
     }
 }
 
-pub(super) fn elevator_lock(frame: &Frame<'_>) -> Result<ElevatorLock, Outcome> {
+pub(super) fn elevator_lock(frame: &Frame<'_>) -> Result<ElevatorAtStart, Outcome> {
     if matches!(word(frame.current, 0x0998)?, 32 | 33)
         && crate::replay::blackout::elevator_room(frame.current)?
             == crate::replay::blackout::Room::Elevator
     {
-        Ok(ElevatorLock::Locked)
+        Ok(ElevatorAtStart::Locked)
     } else {
-        Ok(ElevatorLock::Unlocked)
+        Ok(ElevatorAtStart::Unlocked)
     }
 }
 
@@ -207,7 +207,7 @@ enum Placement {
 struct Events {
     placement: Placement,
     reach: Option<[u16; 3]>,
-    locked: ElevatorLock,
+    locked: ElevatorAtStart,
 }
 
 struct MountedOffset {

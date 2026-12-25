@@ -300,7 +300,7 @@ fn play_ordinary(
             ));
         }
     };
-    if witnesses.health_tail.intersects(row, start, end) {
+    if witnesses.health_tail.has_tail_overlap(row, start, end) {
         run.health_tail = Some(witnesses.health_tail.load(&sources.native)?);
     }
     let map = &witnesses.early_map;
@@ -1308,7 +1308,7 @@ impl<'a> Run<'a> {
         previous_shown: u16,
     ) -> Result<(), Outcome> {
         if let Some(tape) = &self.health_tail
-            && self.witnesses.health_tail.contains(frame.place)
+            && self.witnesses.health_tail.has_sample(frame.place)
         {
             let cut = frame.place.1;
             let observed = tape
@@ -1513,11 +1513,11 @@ impl<'a> Run<'a> {
         fields.extend(camera::expected(wram)?);
         let shaft_elevator = shaft_native::elevator_lock(frame)?;
         let (passing, shaft_hold) = match shaft_elevator {
-            shaft_native::ElevatorLock::Locked => (
+            shaft_native::ElevatorAtStart::Locked => (
                 passage::Observed::Playing,
                 actors::shaft::picture::ElevatorAtStart::Locked,
             ),
-            shaft_native::ElevatorLock::Unlocked => (
+            shaft_native::ElevatorAtStart::Unlocked => (
                 passage::observed(wram)?,
                 actors::shaft::picture::ElevatorAtStart::Unlocked,
             ),
@@ -1535,7 +1535,7 @@ impl<'a> Run<'a> {
             fields.extend(hud::countdown(super::hud::countdown_origin(wram)?)?);
         }
         fields.extend(frame::expected(wram)?);
-        if shaft_elevator == shaft_native::ElevatorLock::Unlocked {
+        if shaft_elevator == shaft_native::ElevatorAtStart::Unlocked {
             fields.extend(arrival::expected(
                 wram,
                 arrival::counted(self.view()?.state.arrival),
@@ -1575,7 +1575,7 @@ impl<'a> Run<'a> {
 
     fn expected_station(&self, wram: &[u8], fields: &mut Vec<Observation>) -> Result<(), Outcome> {
         fields.extend(ceres_doors::expected(wram)?);
-        if !Self::retiring_return(self.view()?.state) {
+        if !Self::is_retiring_return(self.view()?.state) {
             fields.extend(ridley::expected(wram, &self.played.content().ridley)?);
         }
         fields.push(steam::expected(wram)?);
@@ -1592,7 +1592,7 @@ impl<'a> Run<'a> {
             station,
             &self.played.content().door_program,
         )?);
-        if !Self::retiring_return(state) {
+        if !Self::is_retiring_return(state) {
             fields.extend(ridley::actual(station, &self.played.content().ridley)?);
         }
         fields.push(steam::station(
@@ -1602,7 +1602,7 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
-    fn retiring_return(state: &played::State) -> bool {
+    fn is_retiring_return(state: &played::State) -> bool {
         state.passage.held() == Some(data::assets::world::doorways::RIDLEY_TO_ESCAPE_58)
             && matches!(
                 state.passage.doors,
@@ -1690,7 +1690,7 @@ impl<'a> Run<'a> {
             expected.extend(ridley::expected_sounds(previous, current)?);
             actual.extend(ridley::sounds(outputs.station.ridley.as_ref())?);
         }
-        if !Self::retiring_return(live.state) {
+        if !Self::is_retiring_return(live.state) {
             expected.extend(ridley::retreat::expected(current)?);
             ridley::retreat::colours(current, &live.video.video, (expected, actual))?;
             let ObservationLanes {
@@ -1739,7 +1739,7 @@ impl<'a> Run<'a> {
             )?);
         }
         let load = platform::room_load_left(current)?;
-        let retiring_return = Self::retiring_return(live.state) && load.is_none();
+        let retiring_return = Self::is_retiring_return(live.state) && load.is_none();
         if retiring_return && !finished(current) {
             expected.extend(ceres_doors::expected(&current.wram)?);
             actual.extend(ceres_doors::actual(

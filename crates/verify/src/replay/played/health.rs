@@ -31,11 +31,11 @@ impl TailWitness {
         Ok(health_tail::load(&self.expected, native, &window)?.into())
     }
 
-    pub(super) fn intersects(&self, row: &str, start: u64, end: u64) -> bool {
+    pub(super) fn has_tail_overlap(&self, row: &str, start: u64, end: u64) -> bool {
         self.window.row == row && start < self.window.last && end >= self.window.first
     }
 
-    pub(super) fn contains(&self, place: (&str, u64)) -> bool {
+    pub(super) fn has_sample(&self, place: (&str, u64)) -> bool {
         self.window.contains(place)
     }
 }
