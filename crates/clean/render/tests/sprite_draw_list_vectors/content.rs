@@ -582,17 +582,34 @@ fn plain_piece() -> SpritePiece {
     }
 }
 
+struct ClipCase {
+    clip: SpriteClip,
+    origin: Pair<i16>,
+}
+const CLIP_CASES: [ClipCase; 4] = [
+    ClipCase {
+        clip: SpriteClip::Wraps,
+        origin: Pair { x: 384, y: 224 },
+    },
+    ClipCase {
+        clip: SpriteClip::Parks,
+        origin: Pair { x: 384, y: 224 },
+    },
+    ClipCase {
+        clip: SpriteClip::Wraps,
+        origin: Pair { x: 23, y: 240 },
+    },
+    ClipCase {
+        clip: SpriteClip::Sinks,
+        origin: Pair { x: 23, y: -16 },
+    },
+];
+
 #[test]
 fn a_sunk_or_parked_write_has_no_point_at_an_identical_encoded_position() {
     let layer = SpriteLayer::SceneObjects;
     let figure = SpriteFigure::new(vec![plain_piece()], Vec::new()).unwrap();
-    let requests = [
-        (SpriteClip::Wraps, Pair { x: 384, y: 224 }),
-        (SpriteClip::Parks, Pair { x: 384, y: 224 }),
-        (SpriteClip::Wraps, Pair { x: 23, y: 240 }),
-        (SpriteClip::Sinks, Pair { x: 23, y: -16 }),
-    ]
-    .map(|(clip, origin)| SpriteDrawRequest {
+    let requests = CLIP_CASES.map(|ClipCase { clip, origin }| SpriteDrawRequest {
         clip,
         ..SpriteDrawRequest::unclipped(layer, &figure, origin, Placing::Capped)
     });
