@@ -483,8 +483,9 @@ fn check_cut_reply(cut: &Cut, music: &MusicRequestState, bank: &MusicBank, at: &
     {
         return;
     }
-    let MusicHeard::Track(choice) = &reply.track else {
-        panic!("{at}: a track selection is current");
+    let choice = match &reply.track {
+        MusicHeard::Track(choice) => choice,
+        MusicHeard::Silence => panic!("{at}: a track selection is current"),
     };
     assert_eq!(
         bank.track_label(reply.set.as_ref(), choice),
