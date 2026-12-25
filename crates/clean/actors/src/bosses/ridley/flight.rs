@@ -273,7 +273,7 @@ impl PointLies {
         }
     }
 
-    const fn heads_to(self, speed: Speed) -> bool {
+    const fn is_along_travel(self, speed: Speed) -> bool {
         match self {
             Self::Ahead => speed.0 >= 0,
             Self::Behind => speed.0 < 0,
@@ -294,17 +294,17 @@ fn pulled(p: Px, q: Px, v: Speed, divisor: u16) -> Speed {
     };
     let d = lies.pull(p, q, divisor);
     let odd = lies.odd_unit(p, q);
-    let speed = if lies.heads_to(v) {
+    let speed = if lies.is_along_travel(v) {
         lies.toward(v, d + odd)
     } else {
-        let turn_bonus = if lies.heads_to(lies.toward(v, d * PULLS_TO_TURN + odd)) {
+        let turn_bonus = if lies.is_along_travel(lies.toward(v, d * PULLS_TO_TURN + odd)) {
             Wrapping(1)
         } else {
             Wrapping(0)
         };
         lies.toward(v, d * PULLS_MOVING_AWAY + odd + turn_bonus)
     };
-    if lies.heads_to(lies.toward(speed, -TOP_SPEED)) {
+    if lies.is_along_travel(lies.toward(speed, -TOP_SPEED)) {
         lies.toward(Wrapping(0), TOP_SPEED)
     } else {
         speed
