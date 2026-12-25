@@ -201,7 +201,7 @@ impl<'a> Block<'a> {
     }
 
     fn entry(&self, kind: &Bullet<'a>) -> Result<Entry, String> {
-        if !is_upper_camel_case(self.id) {
+        if !is_pascal_case(self.id) {
             return Err(self.fault("the id isn't `UpperCamelCase`"));
         }
         let required = |field: &str| {
@@ -324,7 +324,7 @@ fn bullet(line: usize, text: &str) -> Option<Bullet<'_>> {
     }
 }
 
-fn is_upper_camel_case(id: &str) -> bool {
+fn is_pascal_case(id: &str) -> bool {
     id.starts_with(|c: char| c.is_ascii_uppercase())
         && id.chars().all(|c| c.is_ascii_alphanumeric())
 }
