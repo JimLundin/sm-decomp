@@ -58,7 +58,8 @@ impl State {
     fn ordinary_actor_draws<'art>(
         &self,
         view: Position,
-        (enemies, content): (&mut Enemies, &'art Content),
+        enemies: &mut Enemies,
+        content: &'art Content,
     ) -> Result<Option<OrdinaryActorDraws<'art>>, Fault> {
         let (Some(art), Some(run)) = (content.ridley_picture.as_ref(), enemies.ridley.as_ref())
         else {
@@ -114,7 +115,7 @@ impl State {
         (samus, view): (Option<&[player::appearance::BodyDraw]>, Position),
         (enemies, content, sinks): (&mut Enemies, &Content, super::PictureSinks),
     ) -> Result<Spans, Fault> {
-        let sampled = self.ordinary_actor_draws(view, (enemies, content))?;
+        let sampled = self.ordinary_actor_draws(view, enemies, content)?;
         sinks.display.receive(Spans::default(), || {
             Self::encode_ordinary_sprites(room_video, samus, sampled, sinks.ridley_body)
         })
