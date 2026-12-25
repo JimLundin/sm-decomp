@@ -575,11 +575,17 @@ fn run(vector: &Vector) {
         );
         return;
     }
-    let mut music = before.expect("an admitted starting state");
-    if matches!(vector.power_on, Some(PowerOn::PowerOn)) {
-        assert_eq!(music, MusicRequestState::POWER_ON);
-        music = MusicRequestState::POWER_ON;
-    }
+    let mut music = {
+        let music = before.expect("an admitted starting state");
+        if matches!(vector.power_on, Some(PowerOn::PowerOn)) {
+            assert_eq!(music, MusicRequestState::POWER_ON);
+            let normalized = MusicRequestState::POWER_ON;
+            drop(music);
+            normalized
+        } else {
+            music
+        }
+    };
     if vector.cut.is_empty() {
         run_passes(vector, &mut music, &admitted_bank);
     } else {
