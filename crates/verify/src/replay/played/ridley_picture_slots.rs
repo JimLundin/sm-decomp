@@ -134,7 +134,7 @@ fn slot_differences(
     let cut = span.cut;
     let native_slots = span.native_first..span.native_first.strict_add(span.count);
     for (slot, our) in native_slots.zip(span.played_first..) {
-        if !prepared_matches(image, &picture.prepared, slot, our) {
+        if !is_prepared_match(image, &picture.prepared, slot, our) {
             wrong.push(format!("{label} prepared cut {cut} slot {slot}"));
         }
         if low(&picture.physical, our) != low(native, slot)
@@ -146,7 +146,7 @@ fn slot_differences(
     wrong
 }
 
-fn prepared_matches(image: &[u8], oam: &Oam, slot: usize, ours: usize) -> bool {
+fn is_prepared_match(image: &[u8], oam: &Oam, slot: usize, ours: usize) -> bool {
     let offset = slot.wrapping_mul(4);
     let high_table = 512_usize.wrapping_add(slot / 4);
     image[offset..offset.wrapping_add(4)] == low(oam, ours)
