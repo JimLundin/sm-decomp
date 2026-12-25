@@ -392,11 +392,11 @@ struct Observation {
     haze: Option<HazeRecord>,
 }
 
-struct ShaftInTheGetaway {
+struct GetawayShaft {
     grid: RoomCells,
 }
 
-impl ShaftInTheGetaway {
+impl GetawayShaft {
     fn new() -> Self {
         Self {
             grid: grid(|at| RoomCell {
@@ -467,7 +467,7 @@ impl ShaftObservation {
         }
     }
 
-    fn check(self, record: &Observation, shaft: &ShaftInTheGetaway) {
+    fn check(self, record: &Observation, shaft: &GetawayShaft) {
         let Self {
             view,
             placement,
@@ -498,7 +498,7 @@ impl ShaftObservation {
 #[test]
 fn every_observation_holds() {
     let file = file();
-    let mut shaft = ShaftInTheGetaway::new();
+    let mut shaft = GetawayShaft::new();
     let view = RoomView {
         mode: ScreenMode::Tiled,
         affine: rooms::shaft_entry::state::AffineView::Off,
