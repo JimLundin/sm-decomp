@@ -20,10 +20,10 @@ impl IntroState {
     }
 
     fn raise_baby(&mut self) {
-        let rising = self.stage == IntroStage::ToScene
+        if !(self.stage == IntroStage::ToScene
             && on_beat(self.dissolve)
-            && self.height < SETTLED_PICTURE_HEIGHT;
-        if !rising {
+            && self.height < SETTLED_PICTURE_HEIGHT)
+        {
             return;
         }
         if let Some(baby) = self.baby {
