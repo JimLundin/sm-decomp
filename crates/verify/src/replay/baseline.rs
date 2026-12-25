@@ -106,12 +106,7 @@ impl Baseline {
         snapshot: &IndexSnapshot,
         results: &[CaseResult],
     ) -> Result<Summary, BaselineFault> {
-        let ids: Vec<_> = snapshot
-            .index()
-            .cases
-            .iter()
-            .map(|case| case.id.clone())
-            .collect();
+        let ids = Vec::from_iter(snapshot.index().cases.iter().map(|case| case.id.clone()));
         self.check_selected(snapshot, &ids, results)
     }
 
