@@ -1208,7 +1208,7 @@ impl ScreenCentre {
         view.contains(&self.0.x.cast_signed()) && view.contains(&self.0.y.cast_signed())
     }
 
-    fn within_impact_width(self) -> bool {
+    fn is_within_impact(self) -> bool {
         (IMPACT_LOW..IMPACT_HIGH).contains(&self.0.x.cast_signed())
     }
 }
@@ -1248,7 +1248,7 @@ fn picture_for(
         DrawView::Rotating(centres) => centres[slot],
     };
     if !screen.is_within_height()
-        || (impact && matches!(view, DrawView::Normal(_)) && !screen.within_impact_width())
+        || (impact && matches!(view, DrawView::Normal(_)) && !screen.is_within_impact())
     {
         None
     } else {
