@@ -265,11 +265,19 @@ fn rules_of(doc: Option<&RulesDoc>) -> Rules {
     let Some(document) = doc else {
         return Rules::REFERENCE;
     };
-    let reference = Rules::REFERENCE;
+    let Rules {
+        contact:
+            ContactRules {
+                limit: ContactLine(reference_limit),
+                hits: reference_hits,
+            },
+        shake_travel: reference_travel,
+        shake_hold: reference_hold,
+    } = Rules::REFERENCE;
     let contact = document.contact.as_ref();
     let limit = contact
         .and_then(|given| given.limit)
-        .unwrap_or(reference.contact.limit.0);
+        .unwrap_or(reference_limit);
     let hits = contact
         .and_then(|given| given.hits)
         .map(|hits| HitThreshold::new(hits).expect("a hit threshold"));
@@ -282,10 +290,10 @@ fn rules_of(doc: Option<&RulesDoc>) -> Rules {
     Rules {
         contact: ContactRules {
             limit: ContactLine(limit),
-            hits: hits.unwrap_or(reference.contact.hits),
+            hits: hits.unwrap_or(reference_hits),
         },
-        shake_travel: shake_travel.unwrap_or(reference.shake_travel),
-        shake_hold: shake_hold.unwrap_or(reference.shake_hold),
+        shake_travel: shake_travel.unwrap_or(reference_travel),
+        shake_hold: shake_hold.unwrap_or(reference_hold),
     }
 }
 
