@@ -418,14 +418,19 @@ fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<Eff
         Flash::None
     };
 
-    let intro = match (
-        c(STAGE) == PAGE_TWO_PENDING && p(STAGE) != PAGE_TWO_PENDING,
-        p(SCRIPT) != 0 && p(DRAW_SAMUS) != 0 && c(DRAW_SAMUS) == 0,
-    ) {
-        (true, false) => Some(FightCue::CuePageTwo),
-        (false, true) => Some(FightCue::HideSamus),
-        (false, false) => None,
-        (true, true) => return None,
+    let stage_cue = if c(STAGE) == PAGE_TWO_PENDING && p(STAGE) != PAGE_TWO_PENDING {
+        Some(FightCue::CuePageTwo)
+    } else {
+        None
+    };
+    let visibility_cue = if p(SCRIPT) != 0 && p(DRAW_SAMUS) != 0 && c(DRAW_SAMUS) == 0 {
+        Some(FightCue::HideSamus)
+    } else {
+        None
+    };
+    let intro = match (stage_cue, visibility_cue) {
+        (cue, None) | (None, cue) => cue,
+        (Some(_), Some(_)) => return None,
     };
     Some(EffectFields {
         missile_impact,
