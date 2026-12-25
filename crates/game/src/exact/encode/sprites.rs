@@ -272,8 +272,12 @@ impl Oam {
             .low
             .get_mut(usize::from(slot.get()))
             .ok_or(Unencodable::OutsideTheTable)?;
-        entry.x = x;
-        entry.y = 0;
+        *entry = OamEntry {
+            x,
+            y: 0,
+            tile: entry.tile,
+            attributes: entry.attributes,
+        };
         Ok(())
     }
 
