@@ -2027,12 +2027,7 @@ fn run(vector: &Vector) -> Vec<String> {
     let rules = applied_rules(vector);
     let room = room(&vector.world);
     let checked = vector.checked();
-    let frames: Vec<_> = vector
-        .lead_in
-        .iter()
-        .chain([&checked])
-        .map(step_of)
-        .collect();
+    let frames = Vec::from_iter(vector.lead_in.iter().chain([&checked]).map(step_of));
     let mut samus = start(&vector.before, frames[0].body.pose);
     let last_next = vector.next_pose.as_ref().map(PoseTable::sized);
     let after_pose = vector.after.pose.as_ref().map(PoseTable::sized);
@@ -2544,9 +2539,7 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
                 .inside
                 .as_ref()
                 .map(|i| listed(i, |visit| cell_text(visit.cell))),
-            listed(&outcome.inside_cells().collect::<Vec<_>>(), |c| {
-                show_cell(*c)
-            }),
+            listed(&Vec::from_iter(outcome.inside_cells()), |c| show_cell(*c)),
         ),
         Compared::new(
             "inside points",
