@@ -7,7 +7,10 @@ use std::fmt::Debug;
 
 use enum_map::enum_map;
 
-use session::progress::{Asked, Condition, EnteredRoom, Progress, Rules, Version, WholeEnergy};
+use session::progress::{
+    Asked, Condition, EnteredRoom, Inventory, Progress, Reserve, Rules, Stock, Supplies, Version,
+    WholeEnergy,
+};
 use support::{
     Answers, Asks, Check, DoorMemory, ItemLocation, MapKnowledge, State, Vector, VectorFile,
 };
@@ -180,12 +183,23 @@ fn percentages_do_not_wrap_at_a_word() {
         divisors: enum_map! { _ => num::NonZeroU16::MIN },
         ..Rules::reference()
     };
-    let mut inventory = Progress::default().inventory;
-    inventory.supplies.energy_capacity = WholeEnergy::MAX;
-    inventory.supplies.reserve.capacity = WholeEnergy::MAX;
-    for stock in inventory.supplies.ammunition.values_mut() {
-        stock.capacity = u16::MAX;
-    }
+    let starting_inventory = Progress::default().inventory;
+    let supplies = starting_inventory.supplies;
+    let reserve = supplies.reserve;
+    let inventory = Inventory {
+        supplies: Supplies {
+            energy_capacity: WholeEnergy::MAX,
+            reserve: Reserve {
+                capacity: WholeEnergy::MAX,
+                ..reserve
+            },
+            ammunition: supplies.ammunition.map(|_, stock| Stock {
+                capacity: u16::MAX,
+                ..stock
+            }),
+        },
+        ..starting_inventory
+    };
     assert_eq!(inventory.item_percentage(&rules), 262_139);
 }
 
