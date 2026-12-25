@@ -180,9 +180,8 @@ impl SavedSlots {
         let places = core::array::from_fn(|index| {
             self.occupied
                 .iter()
-                .rev()
-                .find(|(slot, _)| *slot == index)
-                .map(|(_, effect)| *effect)
+                .rfind(|&&(slot, _)| slot == index)
+                .map(|&(_, effect)| effect)
         });
         EffectSlots::from(places)
     }
