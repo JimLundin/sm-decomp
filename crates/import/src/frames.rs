@@ -22,13 +22,11 @@ impl<'a> SheetBuilder<'a> {
 
     pub fn picture(&mut self, at: Place, record: &str) -> Result<SpriteId, Refused> {
         let read = self.read.record(record);
-        let index = self
-            .places
-            .iter()
-            .position(|&place| place == at)
-            .unwrap_or(self.places.len());
+        let existing = self.places.iter().position(|&place| place == at);
+        let append_index = self.places.len();
+        let index = existing.unwrap_or(append_index);
         let id = SpriteId(u16::try_from(index).map_err(|_| read.refused(Why::Range))?);
-        if index == self.places.len() {
+        if existing.is_none() {
             self.sheet.sprites.push(read.spritemap(at)?);
             self.places.push(at);
         }
