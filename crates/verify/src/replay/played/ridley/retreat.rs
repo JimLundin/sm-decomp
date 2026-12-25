@@ -72,8 +72,7 @@ pub(crate) fn actual(
     if matches!(run, Some(current) if !is_retreat_phase(current.ridley.phase)) {
         return Ok(Vec::new());
     }
-    let backdrop = backdrop(own, run);
-    let tail = if backdrop {
+    let tail = if has_retreat_backdrop(own, run) {
         RetreatTail::Resting
     } else {
         RetreatTail::Swinging
@@ -101,7 +100,7 @@ pub(crate) fn actual(
     Ok(fields)
 }
 
-fn backdrop(own: &played::State, run: Option<&RidleyRun>) -> bool {
+fn has_retreat_backdrop(own: &played::State, run: Option<&RidleyRun>) -> bool {
     let Some(current) = run else {
         return matches!(own.station.actors.last_ridley(), Some(ridley) if matches!(ridley.phase, RidleyPhase::Getaway(_)));
     };
