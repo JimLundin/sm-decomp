@@ -99,7 +99,7 @@ impl Run {
                 let out = flight
                     .advance((video, &content.flight), (frame, clock), capacity)
                     .map_err(Fault::Flight)?;
-                require_first_flight_cut(&out)?;
+                require_flight_start(&out)?;
                 self.scene = Scene::Flight(Box::new(flight));
                 Output::Zebes(Box::new(out))
             }
@@ -154,7 +154,7 @@ impl super::Carry {
     }
 }
 
-const fn require_first_flight_cut(out: &zebes::Output) -> Result<(), Fault> {
+const fn require_flight_start(out: &zebes::Output) -> Result<(), Fault> {
     match out.scene.requests.handoff {
         Some(_) => Err(Fault::Timing),
         None => Ok(()),
