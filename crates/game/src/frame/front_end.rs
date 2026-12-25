@@ -15,7 +15,7 @@ impl Screens {
         self.opening.pass() == flow::modes::OpeningMusicPass::AwaitingDispatchEnd
     }
 
-    fn still_open(&self) -> bool {
+    fn can_step_opening(&self) -> bool {
         match &self.screen {
             Screen::SavedArrival(_) => self.retiring_options(),
             Screen::Intro(intro)
@@ -54,7 +54,7 @@ impl State {
         let retiring_options = matches!(self, Self::Screens(screens) if screens.retiring_options());
         let (recipient, mut opening) = match self {
             Self::PowerOn(_) => (OpeningRecipient::PowerOn, OpeningMusicState::POWER_ON),
-            Self::Screens(screens) if !screens.still_open() => return Err(Fault::ModeEnd),
+            Self::Screens(screens) if !screens.can_step_opening() => return Err(Fault::ModeEnd),
             Self::Screens(screens) => (
                 screens.recipient(),
                 std::mem::replace(&mut screens.opening, OpeningMusicState::POWER_ON),
