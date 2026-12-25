@@ -3870,25 +3870,23 @@ fn returned_ridley() -> CeresRidley {
 }
 
 fn named_actor(name: ActorName) -> StationActor {
-    let head = match name {
-        ActorName::Overlay => {
-            HeadActor::Overlay(place_shaft_overlay(Stage::Escape, point([0, 0])).overlay)
-        }
-        ActorName::Ridley => HeadActor::Ridley(placed_ridley()),
-        ActorName::Warning => HeadActor::Warning {
+    let head = |actor| StationActor::Head(Box::new(actor));
+    match name {
+        ActorName::Overlay => head(HeadActor::Overlay(
+            place_shaft_overlay(Stage::Escape, point([0, 0])).overlay,
+        )),
+        ActorName::Ridley => head(HeadActor::Ridley(placed_ridley())),
+        ActorName::Warning => head(HeadActor::Warning {
             state: WarningState::ready(),
             last: returned_ridley(),
-        },
-        ActorName::Vent => {
-            return StationActor::Room(RoomActor::Vent(Vent::place(
-                VentFacing::Down,
-                point([0, 0]),
-                0,
-            )));
-        }
-        ActorName::Door => return StationActor::Room(any_door()),
-    };
-    StationActor::Head(Box::new(head))
+        }),
+        ActorName::Vent => StationActor::Room(RoomActor::Vent(Vent::place(
+            VentFacing::Down,
+            point([0, 0]),
+            0,
+        ))),
+        ActorName::Door => StationActor::Room(any_door()),
+    }
 }
 
 fn station_actors(roster: impl Iterator<Item = StationActor>) -> StationActors {
