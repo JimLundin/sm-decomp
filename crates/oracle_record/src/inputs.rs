@@ -1,5 +1,5 @@
 use crate::Pad;
-use std::fmt::Write as _;
+use std::fmt::Write;
 use std::path::Path;
 
 pub fn read(path: &Path) -> Result<Vec<Pad>, String> {
