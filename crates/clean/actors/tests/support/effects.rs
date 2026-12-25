@@ -78,12 +78,13 @@ pub(crate) fn check_offers(
         checkpoint.senders[group].queue.clone_from(seeds);
     }
     let mut sender = EffectSender::restore(&bank, checkpoint).unwrap();
-    let work: Vec<_> = offers
-        .iter()
-        .copied()
-        .map(EffectWork::Offer)
-        .map(Into::into)
-        .collect();
+    let work = Vec::from_iter(
+        offers
+            .iter()
+            .copied()
+            .map(EffectWork::Offer)
+            .map(Into::into),
+    );
     let receipts = sender.apply(&work).unwrap();
     let expected = reports.iter().map(ReportRow::receipt).collect();
     let mut checks = crate::Checks {
