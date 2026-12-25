@@ -164,8 +164,11 @@ fn audio_admits_the_appended_cue_with_its_checked_clip() {
         sound::EffectOccasion::Usual,
         sound::CueAllowance::Six,
     ));
-    graph.effect_bank = sound::EffectBank::new(rows).unwrap();
-    let content = Content::checked(graph, 1, 2).unwrap();
+    let revised_graph = sound::Content {
+        effect_bank: sound::EffectBank::new(rows).unwrap(),
+        ..graph
+    };
+    let content = Content::checked(revised_graph, 1, 2).unwrap();
     let production = admit(state, content);
     let restored = production
         .restore_from(&production.save().unwrap())
