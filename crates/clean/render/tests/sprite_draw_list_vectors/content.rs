@@ -483,33 +483,25 @@ struct FigureAtOffset {
 impl MultipartContent {
     fn check(&self) {
         let layer = SpriteLayer::SceneObjects;
-        let figures: Vec<_> = self
-            .parts
-            .iter()
-            .map(|part| {
-                let figure =
-                    SpriteFigure::new(piece_rows(&part.pieces), part.boxes.clone()).unwrap();
-                let (x, y) = part.offset;
-                FigureAtOffset {
-                    offset: Pair { x, y },
-                    figure,
-                }
-            })
-            .collect();
-        let requests: Vec<_> = figures
-            .iter()
-            .map(|FigureAtOffset { offset, figure }| {
-                let (x, y) = self.origin;
-                let place = Pair {
-                    x: x.strict_add(offset.x),
-                    y: y.strict_add(offset.y),
-                };
-                SpriteDrawRequest::unclipped(layer, figure, place, Placing::Capped)
-            })
-            .collect();
+        let figures = Vec::from_iter(self.parts.iter().map(|part| {
+            let figure = SpriteFigure::new(piece_rows(&part.pieces), part.boxes.clone()).unwrap();
+            let (x, y) = part.offset;
+            FigureAtOffset {
+                offset: Pair { x, y },
+                figure,
+            }
+        }));
+        let requests = Vec::from_iter(figures.iter().map(|FigureAtOffset { offset, figure }| {
+            let (x, y) = self.origin;
+            let place = Pair {
+                x: x.strict_add(offset.x),
+                y: y.strict_add(offset.y),
+            };
+            SpriteDrawRequest::unclipped(layer, figure, place, Placing::Capped)
+        }));
         let planned = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &requests);
-        let points: Vec<_> = planned.ordinary_points().map(projected_point).collect();
-        let boxes: Vec<_> = requests.iter().flat_map(translated_boxes).collect();
+        let points = Vec::from_iter(planned.ordinary_points().map(projected_point));
+        let boxes = Vec::from_iter(requests.iter().flat_map(translated_boxes));
         assert_eq!(points, self.expected_points, "{}", self.id);
         assert_eq!(boxes, self.expected_boxes, "{}", self.id);
     }
@@ -614,12 +606,12 @@ fn a_sunk_or_parked_write_has_no_point_at_an_identical_encoded_position() {
         ..SpriteDrawRequest::unclipped(layer, &figure, origin, Placing::Capped)
     });
     let plan = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &requests);
-    let positions: Vec<_> = plan
-        .writes
-        .iter()
-        .map(|write| write.decoded.encoded_position())
-        .collect();
-    let surviving: Vec<_> = plan.ordinary_points().map(projected_point).collect();
+    let positions = Vec::from_iter(
+        plan.writes
+            .iter()
+            .map(|write| write.decoded.encoded_position()),
+    );
+    let surviving = Vec::from_iter(plan.ordinary_points().map(projected_point));
     assert_eq!(positions, [(384, 224), (384, 224), (23, 240), (23, 240)]);
     assert_eq!(
         surviving,
