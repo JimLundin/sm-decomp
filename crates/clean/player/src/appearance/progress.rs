@@ -1,7 +1,7 @@
 use core::fmt;
 
 use serde::{Deserialize, Serialize};
-use types::program::{At, Cursor, Frames as ProgramFrames, StepIndex};
+use types::program::{self, At, Cursor, StepIndex};
 
 use crate::appearance::clip::{ClipSlowdown, Frames, Hold, Step};
 
@@ -15,7 +15,7 @@ impl ClipProgress {
     const fn before(step: StepIndex) -> Cursor {
         Cursor {
             at: At::Before(step),
-            hold: ProgramFrames::ONE,
+            hold: program::Frames::ONE,
             counter: None,
         }
     }
@@ -23,7 +23,7 @@ impl ClipProgress {
     #[must_use]
     pub fn new(step: Step, time_left: Frames) -> Self {
         let at = step.into();
-        let Some(hold) = ProgramFrames::new(u16::from(time_left.0)) else {
+        let Some(hold) = program::Frames::new(u16::from(time_left.0)) else {
             return Self(Self::before(at));
         };
         Self(Cursor {
@@ -100,7 +100,7 @@ impl TryFrom<Cursor> for ClipProgress {
         if position(cursor) > StepIndex(usize::from(u8::MAX))
             || cursor.hold.get() > u16::from(u8::MAX)
             || cursor.counter.is_some()
-            || matches!(cursor.at, At::Before(_)) && cursor.hold != ProgramFrames::ONE
+            || matches!(cursor.at, At::Before(_)) && cursor.hold != program::Frames::ONE
         {
             Err(InvalidClipProgress)
         } else {
