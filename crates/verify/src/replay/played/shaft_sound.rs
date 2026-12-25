@@ -70,8 +70,10 @@ fn observations(
     progress: &SenderProgress,
     OfferLine { offer, request }: OfferLine,
 ) -> Result<ExpectedCut, Outcome> {
-    let mut semantics = Vec::from([Observation::encoded("sender.permission", &permission)?]);
-    semantics.extend(sender_offer::observations(queue, progress)?);
+    let semantics: Vec<Observation> =
+        std::iter::once(Observation::encoded("sender.permission", &permission)?)
+            .chain(sender_offer::observations(queue, progress)?)
+            .collect();
     let mut fields = semantics.clone();
     fields.push(Observation::encoded("shaft-sound.offer", &offer)?);
     fields.push(Observation::encoded("sender.request", &request)?);
