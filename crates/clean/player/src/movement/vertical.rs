@@ -148,7 +148,9 @@ impl Vertical {
     }
 
     pub(crate) fn space_jump(&mut self, doing: Doing, dash: Fixed, t: &MovementTurn<impl World>) {
-        let (r, f) = (t.rules, t.frame);
+        let &MovementTurn {
+            rules: r, frame: f, ..
+        } = t;
         if self.phase == Phase::Falling
             && doing == Doing::Spinning
             && f.pressed.any(JUMP)
