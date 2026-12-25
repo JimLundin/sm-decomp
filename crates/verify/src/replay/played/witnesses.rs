@@ -334,11 +334,11 @@ impl IntroPermissions {
             && self.first_eligible > 0
             && self.first_eligible <= self.last_intro_work
             && self.empty_holds.iter().all(|&[first, last]| {
-                self.contains_cut(first) && self.contains_cut(last) && first <= last
+                self.is_cut_eligible(first) && self.is_cut_eligible(last) && first <= last
             })
             && self.empty_holds.is_sorted_by(|a, b| a[1] < b[0])
             && self.groups().iter().all(|(cuts, _)| {
-                cuts.is_sorted_by(|a, b| a < b) && cuts.iter().all(|&cut| self.contains_cut(cut))
+                cuts.is_sorted_by(|a, b| a < b) && cuts.iter().all(|&cut| self.is_cut_eligible(cut))
             })
     }
 
@@ -357,12 +357,12 @@ impl IntroPermissions {
         ]
     }
 
-    fn contains_cut(&self, cut: u64) -> bool {
+    fn is_cut_eligible(&self, cut: u64) -> bool {
         (self.first_eligible..=self.last_intro_work).contains(&cut)
     }
 
     pub(super) fn covers(&self, row: &str, cut: u64) -> bool {
-        self.row == row && self.contains_cut(cut)
+        self.row == row && self.is_cut_eligible(cut)
     }
 
     pub(super) fn declarations(&self, cut: u64) -> Vec<IntroPermission> {
