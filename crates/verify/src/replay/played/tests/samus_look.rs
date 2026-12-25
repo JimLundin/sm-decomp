@@ -1,7 +1,7 @@
 use core::ops::Range;
 
 use data::assets::samus::looks::{FIGURES, NamedStep, Pack, Replacement};
-use game::production::{Production, RoomAdmission, RoomOutput, played as engine};
+use game::production::{self, Production, RoomAdmission, RoomOutput};
 use game::state::video::{NmiBatch, Oam, OamEntry, SamusTileUploads, Video};
 use player::appearance::{BodyLook, Step};
 use render::budget::{Rules, SlotsUsed};
@@ -114,7 +114,7 @@ pub(crate) fn check_receivers(
     } = installations(&fixture.content.assets);
     let at = |cut| &rows.samples[&cut].as_ref().unwrap().saved;
     assert_eq!(plain.save().unwrap(), mounted.save().unwrap());
-    let mut wrong = engine::front_end::Rules::REFERENCE;
+    let mut wrong = production::played::front_end::Rules::REFERENCE;
     wrong.power_on.fade_step = render::light::Levels::new(2).unwrap();
     let wrong_start = Production::start(&fixture.content.assets, wrong).unwrap();
     let mut later = plain.restore_from(at(13_311)).unwrap();
@@ -296,7 +296,7 @@ fn compare_look<'a>(
     let hud = played::hud::frame(&origin.room.as_ref().unwrap().hud, turn.controller);
     assert!(passing.timing.publishes());
     let publication = mounted.advance_room(
-        engine::Frame {
+        production::played::Frame {
             inputs: &inputs,
             passing: &passing,
             hud: &hud,
@@ -315,7 +315,7 @@ fn compare_look<'a>(
     same_gameplay(base, &mounted, LOOK_CUT);
 
     passing.timing.publishes = PassagePublication::Held;
-    let prepare = engine::Frame {
+    let prepare = production::played::Frame {
         inputs: &inputs,
         passing: &passing,
         hud: &hud,
