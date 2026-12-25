@@ -787,13 +787,15 @@ impl AuthoredShow {
 
 impl InvalidRestore {
     fn check(&self, door: &DoorRow, program: &DoorProgram) {
+        let default_kind = door.kind;
+        let default_facing = door.facing;
         let variant = door_variant(
-            self.door_kind.unwrap_or(door.kind),
-            self.door_facing.unwrap_or(door.facing),
+            self.door_kind.unwrap_or(default_kind),
+            self.door_facing.unwrap_or(default_facing),
         );
         let row_variant = door_variant(
-            self.kind.unwrap_or(door.kind),
-            self.facing.unwrap_or(door.facing),
+            self.kind.unwrap_or(default_kind),
+            self.facing.unwrap_or(default_facing),
         );
         let index = self.index(program, row_variant);
         let at = match self.at {
