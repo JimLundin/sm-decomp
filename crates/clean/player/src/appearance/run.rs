@@ -136,9 +136,7 @@ pub(crate) fn lap_end(
         });
     }
     let new_stage = next_stage(animation.stage);
-    let starts_boosting =
-        new_stage == BoostStage::Boosting && animation.stage != BoostStage::Boosting;
-    let restart = if starts_boosting {
+    let restart = if new_stage == BoostStage::Boosting && animation.stage != BoostStage::Boosting {
         let offer = EffectOffer::usual(CueId::Boosting);
         BoostedRestart {
             pace: boosting_lap_stage(sound.at_offer(offer)?),
