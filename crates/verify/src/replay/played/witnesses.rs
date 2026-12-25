@@ -328,6 +328,11 @@ impl IntroPermission {
     }
 }
 
+struct IntroPermissionGroup<'a> {
+    cuts: &'a [u64],
+    permission: IntroPermission,
+}
+
 impl IntroPermissions {
     fn is_valid(&self) -> bool {
         !self.row.is_empty()
@@ -337,23 +342,33 @@ impl IntroPermissions {
                 self.is_cut_eligible(first) && self.is_cut_eligible(last) && first <= last
             })
             && self.empty_holds.is_sorted_by(|a, b| a[1] < b[0])
-            && self.groups().iter().all(|(cuts, _)| {
-                cuts.is_sorted_by(|a, b| a < b) && cuts.iter().all(|&cut| self.is_cut_eligible(cut))
-            })
+            && self
+                .groups()
+                .iter()
+                .all(|IntroPermissionGroup { cuts, .. }| {
+                    cuts.is_sorted_by(|a, b| a < b)
+                        && cuts.iter().all(|&cut| self.is_cut_eligible(cut))
+                })
     }
 
-    const fn groups(&self) -> [(&[u64], IntroPermission); 4] {
+    const fn groups(&self) -> [IntroPermissionGroup<'_>; 4] {
         [
-            (self.begin_only.as_slice(), IntroPermission::Begin),
-            (
-                self.begin_and_room.as_slice(),
-                IntroPermission::BeginAndRoom,
-            ),
-            (
-                self.room_and_publish.as_slice(),
-                IntroPermission::RoomAndPublish,
-            ),
-            (self.publish_only.as_slice(), IntroPermission::Publish),
+            IntroPermissionGroup {
+                cuts: self.begin_only.as_slice(),
+                permission: IntroPermission::Begin,
+            },
+            IntroPermissionGroup {
+                cuts: self.begin_and_room.as_slice(),
+                permission: IntroPermission::BeginAndRoom,
+            },
+            IntroPermissionGroup {
+                cuts: self.room_and_publish.as_slice(),
+                permission: IntroPermission::RoomAndPublish,
+            },
+            IntroPermissionGroup {
+                cuts: self.publish_only.as_slice(),
+                permission: IntroPermission::Publish,
+            },
         ]
     }
 
@@ -379,8 +394,12 @@ impl IntroPermissions {
             .chain(
                 self.groups()
                     .into_iter()
-                    .filter(|(cuts, _)| cuts.binary_search(&cut).is_ok())
-                    .map(|(_, offer)| offer),
+                    .filter(|IntroPermissionGroup { cuts, .. }| cuts.binary_search(&cut).is_ok())
+                    .map(
+                        |IntroPermissionGroup {
+                             permission: offer, ..
+                         }| offer,
+                    ),
             )
             .collect()
     }
