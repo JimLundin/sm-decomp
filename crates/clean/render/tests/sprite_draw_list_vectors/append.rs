@@ -100,17 +100,14 @@ fn append_group(order: &SpriteFrameOrder, cursor: &mut SlotsUsed, group: &GroupR
             .unwrap(),
         })
         .collect();
-    let requests: Vec<_> = figures
-        .iter()
-        .map(|FigureRun { mode, figure }| {
-            SpriteDrawRequest::unclipped(
-                SpriteLayer::SceneObjects,
-                figure,
-                Pair { x: 0, y: 0 },
-                *mode,
-            )
-        })
-        .collect();
+    let requests = Vec::from_iter(figures.iter().map(|FigureRun { mode, figure }| {
+        SpriteDrawRequest::unclipped(
+            SpriteLayer::SceneObjects,
+            figure,
+            Pair { x: 0, y: 0 },
+            *mode,
+        )
+    }));
     let result = contribution(Rules::REFERENCE, order, *cursor, &requests);
     match group.refusal.as_deref() {
         None => {
@@ -199,11 +196,7 @@ struct CallRow {
 impl OrderedVector {
     fn check(&self) {
         let figures = figures(&self.figures);
-        let offerings: Vec<_> = self
-            .requests
-            .iter()
-            .map(|row| request(row, &figures))
-            .collect();
+        let offerings = Vec::from_iter(self.requests.iter().map(|row| request(row, &figures)));
         self.check_calls(&offerings, &self.combined);
         if let Some(separate) = &self.separate {
             self.check_calls(&offerings, separate);
@@ -214,11 +207,7 @@ impl OrderedVector {
         let rules = rules(Some(self.slots));
         let mut cursor = SlotsUsed::restore(rules, self.start.unwrap_or(0)).unwrap();
         for call in calls {
-            let requests: Vec<_> = call
-                .requests
-                .iter()
-                .map(|&index| offerings[index])
-                .collect();
+            let requests = Vec::from_iter(call.requests.iter().map(|&index| offerings[index]));
             let result = contribution(rules, &self.order, cursor, &requests);
             cursor = call.check_result(result, cursor, &self.id);
             assert_eq!(cursor, SlotsUsed(call.next), "{}", self.id);
@@ -256,20 +245,16 @@ impl CallRow {
             id,
         );
         assert_eq!(accepted.outcomes, outcomes(&self.expected_outcomes), "{id}");
-        let actual: Vec<_> = accepted
-            .writes
-            .iter()
-            .map(|write| ExpectedPlacement {
-                request: write.request.0,
-                piece: write.piece.0,
-                destination: Destination::observed(write.placement),
-            })
-            .collect();
-        let expected: Vec<_> = self
-            .placement_runs
-            .iter()
-            .flat_map(PlacementRun::placements)
-            .collect();
+        let actual = Vec::from_iter(accepted.writes.iter().map(|write| ExpectedPlacement {
+            request: write.request.0,
+            piece: write.piece.0,
+            destination: Destination::observed(write.placement),
+        }));
+        let expected = Vec::from_iter(
+            self.placement_runs
+                .iter()
+                .flat_map(PlacementRun::placements),
+        );
         assert_eq!(actual, expected, "{id}");
         accepted.next
     }
