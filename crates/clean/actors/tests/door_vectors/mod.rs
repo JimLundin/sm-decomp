@@ -11,7 +11,7 @@ use actors::door::{
 use actors::population::inputs::Inputs;
 use actors::population::roster::{FrameStart, HerPresence, StationProgress};
 use collision::DoorContact;
-use render::budget::Rules as BudgetRules;
+use render::budget;
 use render::sprite::{SpriteFrameOrder, frame};
 use serde::{Deserialize, Deserializer};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
@@ -524,7 +524,7 @@ impl BorrowedArt {
         };
         assert_eq!(draw.figure, &art.door);
         let rendered = frame(
-            BudgetRules::REFERENCE,
+            budget::Rules::REFERENCE,
             &SpriteFrameOrder::only(draw.layer),
             &draws,
         );
