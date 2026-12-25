@@ -183,7 +183,7 @@ impl IntroState {
         {
             report.events.push(request);
         }
-        if !on_beat(count) {
+        if !is_dissolve_beat(count) {
             return;
         }
         let dissolve = crossing.sets();
@@ -205,7 +205,7 @@ impl IntroState {
 }
 
 #[must_use]
-pub(crate) const fn on_beat(count: u16) -> bool {
+pub(crate) const fn is_dissolve_beat(count: u16) -> bool {
     count.wrapping_rem(BEAT) == 0
 }
 

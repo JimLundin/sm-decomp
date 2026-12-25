@@ -1,6 +1,6 @@
 use core::num::Wrapping;
 
-use crate::intro::dissolve::on_beat;
+use crate::intro::dissolve::is_dissolve_beat;
 use crate::intro::scene::SETTLED_PICTURE_HEIGHT;
 use crate::intro::state::{Baby, IntroStage, IntroState};
 use types::Pair;
@@ -21,7 +21,7 @@ impl IntroState {
 
     fn raise_baby(&mut self) {
         if !(self.stage == IntroStage::ToScene
-            && on_beat(self.dissolve)
+            && is_dissolve_beat(self.dissolve)
             && self.height < SETTLED_PICTURE_HEIGHT)
         {
             return;
@@ -40,7 +40,7 @@ impl IntroState {
     }
 
     fn pan_to_baby(&mut self) {
-        if self.stage != IntroStage::IntoDelivery || !on_beat(self.dissolve) {
+        if self.stage != IntroStage::IntoDelivery || !is_dissolve_beat(self.dissolve) {
             return;
         }
         let (Some(baby), Some(narrower)) = (self.baby, self.pan.narrower()) else {
