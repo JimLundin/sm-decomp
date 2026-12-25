@@ -205,7 +205,8 @@ pub(crate) fn total_pieces(
     figures
         .iter()
         .try_fold(0_u16, |total, placed| {
-            total.checked_add(pieces.of(placed.figure).0)
+            let Pieces(count) = pieces.of(placed.figure);
+            total.checked_add(count)
         })
         .map(Pieces)
 }
