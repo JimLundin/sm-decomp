@@ -106,7 +106,7 @@ impl<A: PopulationTurn, E: DoorExport<Inputs = A::Inputs>> PassageCut<'_, A, E> 
                 presence: PlayerPresence::Passage,
             },
         };
-        let timing = if offers_before_export(doors, work, fade) {
+        let timing = if has_preexport_offer(doors, work, fade) {
             PopulationTiming::Turned(
                 population
                     .turn(offer(PopulationOpportunity::BeforeExport), &mut inputs)
@@ -142,7 +142,7 @@ impl<A: PopulationTurn, E: DoorExport<Inputs = A::Inputs>> PassageCut<'_, A, E> 
     }
 }
 
-fn offers_before_export(doors: &Doors, work: WorkStart, fade: PassageWork) -> bool {
+fn has_preexport_offer(doors: &Doors, work: WorkStart, fade: PassageWork) -> bool {
     doors.brightening()
         && admitted_brightening_turns(work, fade).any(|turn| turn == BrighteningTurn::Actors)
 }
