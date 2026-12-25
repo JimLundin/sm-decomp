@@ -212,13 +212,20 @@ fn begin(state: &mut BlackoutState, counts: Counts, surroundings: Surroundings) 
 }
 
 fn grant(state: &mut BlackoutState, work: RoomWork, end: PassEnd) -> RoomOpportunity<'_> {
-    let mut sprites = Vec::new();
-    if state.timer.activity == TimerActivity::Active {
-        sprites.push(PassSprite::Countdown);
-    }
-    if matches!(work, RoomWork::Locked(_)) {
-        sprites.push(PassSprite::StandingPicture);
-    }
+    let phase_marker = if state.timer.activity == TimerActivity::Active {
+        Some(PassSprite::Countdown)
+    } else {
+        None
+    };
+    let transition_marker = if matches!(work, RoomWork::Locked(_)) {
+        Some(PassSprite::StandingPicture)
+    } else {
+        None
+    };
+    let sprites = [phase_marker, transition_marker]
+        .into_iter()
+        .flatten()
+        .collect();
     RoomOpportunity::Pass(RoomGrant {
         scene: state,
         pass: RoomPass {
