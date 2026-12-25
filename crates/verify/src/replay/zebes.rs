@@ -1,5 +1,5 @@
-use game::production::escape_departure::Output as EscapeOutput;
-use game::production::escape_departure::State as Escape;
+use game::production::escape_departure;
+
 use game::production::played::zebes::Cut;
 use game::production::played::zebes::{Colours, Flow, Output, SceneSeed, State};
 use game::production::{Production, ProductionFault, ProductionOutputs, Unsupported};
@@ -174,9 +174,9 @@ pub(crate) fn seed_state(
         },
     );
     let world = game::State {
-        mode: Some(game::ModeState::Escape(Box::new(Escape::Zebes(Box::new(
-            flight,
-        ))))),
+        mode: Some(game::ModeState::Escape(Box::new(
+            escape_departure::State::Zebes(Box::new(flight)),
+        ))),
         video: Some(Box::new(video).into()),
         frame_clock: Some(crate::replay::played::frame::seed(&seed.wram)?),
         progress: Some(progress),
@@ -225,7 +225,9 @@ pub(crate) fn advance(
     cut: u64,
 ) -> Result<ProductionOutputs, Outcome> {
     match production.advance(SceneFrame::Zebes(input).into()) {
-        Ok(output) if matches!(output.escape(), Some(EscapeOutput::Zebes(_))) => Ok(output),
+        Ok(output) if matches!(output.escape(), Some(escape_departure::Output::Zebes(_))) => {
+            Ok(output)
+        }
         Err(ProductionFault::Unsupported(Unsupported::Zebes(fault))) => Err(Outcome::Unsupported {
             cut: Some(cut),
             dependency: format!("Zebes flight {}", crate::replay::failure_text(&fault)),
@@ -274,7 +276,7 @@ fn state(production: &Production) -> Result<(&State, types::WholeEnergy), Outcom
         .as_ref()
         .ok_or_else(|| data_failure(None, "flight actual progress"))?;
     let capacity = progress.inventory.supplies.energy_capacity;
-    if let Some(Escape::Zebes(state)) = production.escape() {
+    if let Some(escape_departure::State::Zebes(state)) = production.escape() {
         Ok((state, capacity))
     } else if let Some(run) = production.departure()
         && let game::production::played::departure::Scene::Flight(state) = &run.scene
@@ -663,7 +665,7 @@ pub(crate) fn play_cut(
     cut: u64,
 ) -> Result<(), Outcome> {
     let output = advance(production, cadence(current), cut)?;
-    let Some(EscapeOutput::Zebes(zebes)) = output.escape() else {
+    let Some(escape_departure::Output::Zebes(zebes)) = output.escape() else {
         return Err(data_failure(Some(cut), "flight production scope"));
     };
     super::compared(
@@ -687,7 +689,7 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     let finished = live
         .advance(SceneFrame::Zebes(Cut::Finished).into())
         .unwrap();
-    let Some(EscapeOutput::Zebes(finished_zebes)) = finished.escape() else {
+    let Some(escape_departure::Output::Zebes(finished_zebes)) = finished.escape() else {
         panic!("Zebes publishes a finished picture");
     };
 
@@ -709,7 +711,7 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     let held = restored
         .advance(SceneFrame::Zebes(Cut::BorrowedLag).into())
         .unwrap();
-    let Some(EscapeOutput::Zebes(held_zebes)) = held.escape() else {
+    let Some(escape_departure::Output::Zebes(held_zebes)) = held.escape() else {
         panic!("Zebes returns its held picture");
     };
     assert!(
