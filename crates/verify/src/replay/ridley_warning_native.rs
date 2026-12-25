@@ -125,10 +125,29 @@ pub(crate) enum TextCell {
 
 pub(crate) fn transfers(rom: import::rom::Lorom<'_>) -> Option<Vec<std::ops::Range<usize>>> {
     use import::rom::RomAddress;
+    struct TransferWindow {
+        start_address: u16,
+        record_count: usize,
+    }
     let mut transfers = Vec::new();
-    for (start, count) in [(0xc4cb, 7_usize), (0xc4fe, 8)] {
+    for TransferWindow {
+        start_address,
+        record_count,
+    } in [
+        TransferWindow {
+            start_address: 0xc4cb,
+            record_count: 7,
+        },
+        TransferWindow {
+            start_address: 0xc4fe,
+            record_count: 8,
+        },
+    ] {
         let table = rom
-            .read(RomAddress::new(0xa6, start), count.checked_mul(7)?)
+            .read(
+                RomAddress::new(0xa6, start_address),
+                record_count.checked_mul(7)?,
+            )
             .ok()?;
         let (chunks, _) = table.as_chunks::<7>();
         for row in chunks {
@@ -151,15 +170,35 @@ fn transfer_span([lo, hi, _, _, _, dest_lo, dest_hi]: [u8; 7]) -> Option<std::op
 
 pub(crate) fn text_cells(rom: import::rom::Lorom<'_>) -> Option<Vec<TextCell>> {
     use import::rom::RomAddress;
+    struct TextCommand {
+        byte_offset: usize,
+        character_count: usize,
+    }
     let encoded = rom.read(RomAddress::new(0xa6, 0xc450), 76).ok()?;
     let mut cells = Vec::new();
-    for (command, count) in [(4, 22), (30, 18), (52, 18)] {
-        let block = encoded.get(command..)?;
+    for TextCommand {
+        byte_offset,
+        character_count,
+    } in [
+        TextCommand {
+            byte_offset: 4,
+            character_count: 22,
+        },
+        TextCommand {
+            byte_offset: 30,
+            character_count: 18,
+        },
+        TextCommand {
+            byte_offset: 52,
+            character_count: 18,
+        },
+    ] {
+        let block = encoded.get(byte_offset..)?;
         let [13, 0, low, high, letters @ ..] = block else {
             return None;
         };
         let start = usize::from(u16::from_le_bytes([*low, *high]));
-        for (position, byte) in (start..).zip(letters.get(..count)?) {
+        for (position, byte) in (start..).zip(letters.get(..character_count)?) {
             cells.push(match byte {
                 b' ' => TextCell::Blank(position),
                 _ => TextCell::Letter(position),
