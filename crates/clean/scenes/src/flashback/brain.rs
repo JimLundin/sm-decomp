@@ -107,14 +107,14 @@ pub(crate) fn step(
 }
 
 impl ContactRules {
-    fn admits(self, x: Px) -> bool {
+    fn has_x(self, x: Px) -> bool {
         x < num::Wrapping(u16::from(self.limit.0))
     }
 }
 
 impl Brain {
     fn endures(self, hits: PriorHits, contact: ContactRules, play: &RoomPlay) -> BrainBeat {
-        let Some(shot) = play.first_missile().filter(|shot| contact.admits(shot.x)) else {
+        let Some(shot) = play.first_missile().filter(|shot| contact.has_x(shot.x)) else {
             return BrainBeat {
                 brain: Some(self),
                 ..BrainBeat::QUIET
