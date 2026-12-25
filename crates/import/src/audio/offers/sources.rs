@@ -14,44 +14,62 @@ use data::assets::audio::{
 
 pub(super) const fn cue_source(id: CueId) -> CueSource {
     match id {
-        Footstep => cue(Contact, 0x06, const { &[usual(&[0x90_a41e])] }),
+        Footstep => FOOTSTEP,
         PlainSpin => PLAIN_SPIN,
         SpinEnded => SPIN_ENDED,
-        Land => cue(Contact, 0x05, const { &[usual(&[0x91_f08f, 0x91_f2eb])] }),
+        Land => LAND,
         Beam => BEAM,
-        SamusSilence => cue(Action, 0x02, const { &[usual(&[0x90_f49c, 0x82_83fd])] }),
-        BackgroundSilence => cue(Ambient, 0x71, const { &[usual(&[0x82_e272, 0x82_8404])] }),
-        Door => cue(
-            Contact,
-            0x2c,
-            const { &[usual(&[0xa6_f6c0]), Source::Shutter] },
-        ),
-        ShaftExplosion => cue(Ambient, 0x25, const { &[usual(&[0xa6_f83b])] }),
+        SamusSilence => SAMUS_SILENCE,
+        BackgroundSilence => BACKGROUND_SILENCE,
+        Door => DOOR,
+        ShaftExplosion => SHAFT_EXPLOSION,
         SpaceJump => SPACE_JUMP,
         ScrewAttack => SCREW_ATTACK,
-        ScrewAttackEnded => cue(Action, 0x34, const { &[usual(&[0x91_f074])] }),
+        ScrewAttackEnded => SCREW_ATTACK_ENDED,
         ContactSilence => CONTACT_SILENCE,
-        Boosting => cue(Contact, 0x03, const { &[usual(&[0x90_85a6])] }),
-        Hurt => cue(Action, 0x35, const { &[usual(&[0x91_d8d0])] }),
-        HardLand => cue(Contact, 0x04, const { &[usual(&[0x91_f09d])] }),
-        LowEnergyWarning => cue(Contact, 0x02, const { &[usual(&[0x90_eaa0])] }),
-        BeamImpact => cue(Ambient, 0x0c, const { &[usual(&[0x93_80f2])] }),
+        Boosting => BOOSTING,
+        Hurt => HURT,
+        HardLand => HARD_LAND,
+        LowEnergyWarning => LOW_ENERGY_WARNING,
+        BeamImpact => BEAM_IMPACT,
         MenuCursor => MENU_CURSOR,
-        FileChosen => cue(Action, 0x2a, const { &[usual(&[0x81_a21c])] }),
+        FileChosen => FILE_CHOSEN,
         MenuSelected => MENU_SELECTED,
-        ItemSwitchClick => cue(Action, 0x39, const { &[usual(&[0x80_9c92])] }),
-        IntroClick => cue(Contact, 0x0d, const { &[usual(&[0x8b_88b2])] }),
-        DiscoveryHatch => cue(Ambient, 0x0b, const { &[usual(&[0x8b_a952])] }),
-        DiscoveryCry => cue(Contact, 0x23, const { &[usual(&[0x8b_baa2, 0x8b_bb4d])] }),
+        ItemSwitchClick => ITEM_SWITCH_CLICK,
+        IntroClick => INTRO_CLICK,
+        DiscoveryHatch => DISCOVERY_HATCH,
+        DiscoveryCry => DISCOVERY_CRY,
         RidleyRoar => RIDLEY_ROAR,
-        CeresBabyCry => cue(Contact, 0x24, const { &[usual(&[0xa6_bfda])] }),
-        TailSwish => cue(Contact, 0x21, const { &[usual(&[0xa6_d2ca])] }),
-        RidleyGetaway => cue(Ambient, 0x4e, const { &[usual(&[0xa6_aad0])] }),
-        WarningStroke => cue(Ambient, 0x45, const { &[usual(&[0xa6_c374])] }),
+        CeresBabyCry => CERES_BABY_CRY,
+        TailSwish => TAIL_SWISH,
+        RidleyGetaway => RIDLEY_GETAWAY,
+        WarningStroke => WARNING_STROKE,
         BlockCrumbles => BLOCK_CRUMBLES,
         BlockBreaksOnContact => CONTACT_BLOCK_BREAK,
     }
 }
+
+const FOOTSTEP: CueSource = cue(Contact, 0x06, &[usual(&[0x90_a41e])]);
+const LAND: CueSource = cue(Contact, 0x05, &[usual(&[0x91_f08f, 0x91_f2eb])]);
+const SAMUS_SILENCE: CueSource = cue(Action, 0x02, &[usual(&[0x90_f49c, 0x82_83fd])]);
+const BACKGROUND_SILENCE: CueSource = cue(Ambient, 0x71, &[usual(&[0x82_e272, 0x82_8404])]);
+const DOOR: CueSource = cue(Contact, 0x2c, &[usual(&[0xa6_f6c0]), Source::Shutter]);
+const SHAFT_EXPLOSION: CueSource = cue(Ambient, 0x25, &[usual(&[0xa6_f83b])]);
+const SCREW_ATTACK_ENDED: CueSource = cue(Action, 0x34, &[usual(&[0x91_f074])]);
+const BOOSTING: CueSource = cue(Contact, 0x03, &[usual(&[0x90_85a6])]);
+const HURT: CueSource = cue(Action, 0x35, &[usual(&[0x91_d8d0])]);
+const HARD_LAND: CueSource = cue(Contact, 0x04, &[usual(&[0x91_f09d])]);
+const LOW_ENERGY_WARNING: CueSource = cue(Contact, 0x02, &[usual(&[0x90_eaa0])]);
+const BEAM_IMPACT: CueSource = cue(Ambient, 0x0c, &[usual(&[0x93_80f2])]);
+const FILE_CHOSEN: CueSource = cue(Action, 0x2a, &[usual(&[0x81_a21c])]);
+const ITEM_SWITCH_CLICK: CueSource = cue(Action, 0x39, &[usual(&[0x80_9c92])]);
+const INTRO_CLICK: CueSource = cue(Contact, 0x0d, &[usual(&[0x8b_88b2])]);
+const DISCOVERY_HATCH: CueSource = cue(Ambient, 0x0b, &[usual(&[0x8b_a952])]);
+const DISCOVERY_CRY: CueSource = cue(Contact, 0x23, &[usual(&[0x8b_baa2, 0x8b_bb4d])]);
+const CERES_BABY_CRY: CueSource = cue(Contact, 0x24, &[usual(&[0xa6_bfda])]);
+const TAIL_SWISH: CueSource = cue(Contact, 0x21, &[usual(&[0xa6_d2ca])]);
+const RIDLEY_GETAWAY: CueSource = cue(Ambient, 0x4e, &[usual(&[0xa6_aad0])]);
+const WARNING_STROKE: CueSource = cue(Ambient, 0x45, &[usual(&[0xa6_c374])]);
 
 const PLAIN_SPIN: CueSource = cue(
     Action,
