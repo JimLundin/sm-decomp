@@ -35,9 +35,9 @@ impl ArrivalInputs {
                 .map(u16::from_le_bytes)
                 .ok_or_else(|| data_failure(None, "intro saved bindings"))
         };
-        let mut input = Self::seed(wram)?;
-        input.bindings = crate::replay::hud::Bindings::new(saved(0x0d8a)?, saved(0x0d88)?);
-        Ok(input)
+        let seed = Self::seed(wram)?;
+        let bindings = crate::replay::hud::Bindings::new(saved(0x0d8a)?, saved(0x0d88)?);
+        Ok(Self { bindings, ..seed })
     }
 }
 
