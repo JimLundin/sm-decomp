@@ -216,9 +216,10 @@ struct ProjectedSlot {
 fn projected(pool: &EffectSlots) -> Vec<ProjectedSlot> {
     pool.places()
         .iter()
+        .copied()
         .enumerate()
         .filter_map(|(slot, effect)| {
-            let active_effect = (*effect)?;
+            let active_effect = effect?;
             let frame = match active_effect.cursor.at {
                 At::Before(_) => None,
                 At::On(StepIndex(index)) => Some(index),
