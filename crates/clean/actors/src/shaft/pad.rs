@@ -89,14 +89,12 @@ impl Pad {
     }
 
     fn run(self, her_y: Px, floor: Px) -> PadRun {
-        if let Some(wait) = self.wait.counted_down() {
-            return PadRun {
+        match self.wait.counted_down() {
+            Some(wait) => PadRun {
                 pad: Some(Self { wait, ..self }),
                 her_y,
-            };
-        }
-        if is_pixel_below(her_y, floor) {
-            PadRun {
+            },
+            None if is_pixel_below(her_y, floor) => PadRun {
                 pad: Some(Self {
                     wait: PadWait::OVER,
                     position: Pair {
@@ -106,12 +104,11 @@ impl Pad {
                     ..self
                 }),
                 her_y: her_y + ONE_PIXEL,
-            }
-        } else {
-            PadRun {
+            },
+            None => PadRun {
                 pad: None,
                 her_y: floor,
-            }
+            },
         }
     }
 
