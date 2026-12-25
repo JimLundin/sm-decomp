@@ -393,22 +393,25 @@ impl HitTable {
     const fn model(self) -> Hit {
         Hit {
             side: self.side.model(),
-            push: self.time.0,
+            push: self.time.frames,
         }
     }
 }
 
 #[derive(Deserialize, Clone, Copy)]
 #[serde(try_from = "u8")]
-struct PushTime(PushFrames);
+struct PushTime {
+    frames: PushFrames,
+}
 
 impl TryFrom<u8> for PushTime {
     type Error = String;
 
     fn try_from(frames: u8) -> Result<Self, String> {
-        PushFrames::new(frames)
-            .map(Self)
-            .ok_or_else(|| format!("a push time of {frames} frames, past 45"))
+        match PushFrames::new(frames) {
+            Some(checked) => Ok(Self { frames: checked }),
+            None => Err(format!("a push time of {frames} frames, past 45")),
+        }
     }
 }
 
@@ -423,7 +426,7 @@ struct KnockbackTable {
 impl KnockbackTable {
     fn model(self) -> Knockback {
         Knockback {
-            time_left: self.time.0,
+            time_left: self.time.frames,
             side: self.side.model(),
             push: self.push.model(),
         }
@@ -2450,7 +2453,7 @@ fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
         ),
         part(
             "knockback.time",
-            e.knockback_time.map(|t| t.0),
+            e.knockback_time.map(|t| t.frames),
             k.time_left,
             |t| t.get().to_string(),
         ),
@@ -4567,7 +4570,7 @@ struct Creation {
 
 impl Creation {
     fn standing_facing(&self) -> Facing {
-        let pose = self.pose.0;
+        let pose = self.pose.without_radius;
         let standing = Pose {
             body: Body::Upright,
             action: Action::Still,
@@ -4583,7 +4586,9 @@ impl Creation {
 
 #[derive(Deserialize, Clone, Copy)]
 #[serde(try_from = "PoseTable")]
-struct BodilessPose(Pose);
+struct BodilessPose {
+    without_radius: Pose,
+}
 
 impl TryFrom<PoseTable> for BodilessPose {
     type Error = &'static str;
@@ -4591,7 +4596,9 @@ impl TryFrom<PoseTable> for BodilessPose {
     fn try_from(table: PoseTable) -> Result<Self, Self::Error> {
         match table.radius {
             Some(_) => Err("a creation's or a stand's pose gives no radius"),
-            None => Ok(Self(table.pose())),
+            None => Ok(Self {
+                without_radius: table.pose(),
+            }),
         }
     }
 }
@@ -4625,7 +4632,7 @@ impl WholeState {
         ExpectedState {
             x: Some(x),
             y: Some(y),
-            pose: Some(self.pose.0),
+            pose: Some(self.pose.without_radius),
             speed_x: Some(self.speed_x),
             dash: Some(self.dash),
             speed_y: Some(self.speed_y),
@@ -4641,7 +4648,7 @@ impl WholeState {
             knockback_push: Some(self.knockback.push),
             getaway: Some(self.getaway),
             release_speed: Some(self.release_speed),
-            latest_choice: Some(self.choices.latest.0),
+            latest_choice: Some(self.choices.latest.without_radius),
             choice_before: Some(self.choices.before),
         }
     }
@@ -4667,10 +4674,10 @@ impl WholeState {
             getaway_release_speed: self.release_speed.into(),
             pending_proposal: None,
             choices: Choices {
-                latest: self.choices.latest.0,
+                latest: self.choices.latest.without_radius,
                 before: self.choices.before.pose(),
             },
-            ..start(&before, self.pose.0)
+            ..start(&before, self.pose.without_radius)
         }
     }
 
@@ -4726,7 +4733,7 @@ impl EarlierChoice {
     const fn pose(self) -> Option<Pose> {
         match self {
             Self::None(NoChoice::None) => None,
-            Self::Chosen(pose) => Some(pose.0),
+            Self::Chosen(pose) => Some(pose.without_radius),
         }
     }
 }
