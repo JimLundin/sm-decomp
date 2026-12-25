@@ -176,7 +176,10 @@ impl ElevatorAtStart {
 
     #[must_use]
     pub const fn reached(self, reach: Option<super::rotation::ElevatorLock>) -> Self {
-        if reach.is_some() { Self::Locked } else { self }
+        match reach {
+            Some(_) => Self::Locked,
+            None => self,
+        }
     }
 }
 
