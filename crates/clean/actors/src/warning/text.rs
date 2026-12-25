@@ -46,10 +46,10 @@ impl WarningEnglishProgram {
         let Some((Step::End, shows @ [_, ..])) = self.cells.steps().split_last() else {
             return false;
         };
-        shows.iter().all(Self::show_fits_plane)
+        shows.iter().all(Self::is_within_plane)
     }
 
-    const fn show_fits_plane(step: &Step<Clip<WarningEnglishCell>>) -> bool {
+    const fn is_within_plane(step: &Step<Clip<WarningEnglishCell>>) -> bool {
         let Step::Show { shows: cell, .. } = step else {
             return false;
         };
