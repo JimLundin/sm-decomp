@@ -627,9 +627,8 @@ fn check_first_room(
     standard_bg3: &[u16],
 ) {
     let expected = &saved.expected;
-    assert_eq!(
-        room(production).health.energy.whole.get(),
-        expected.profile.energy.count,
+    assert!(
+        room(production).health.energy.whole.get() == expected.profile.energy.count,
         "saved energy"
     );
     assert_eq!(
@@ -638,9 +637,8 @@ fn check_first_room(
         "saved play time"
     );
     let progress = production.state().progress.as_ref().unwrap();
-    assert_eq!(
-        progress.inventory.supplies.energy_capacity.get(),
-        expected.profile.energy.capacity,
+    assert!(
+        progress.inventory.supplies.energy_capacity.get() == expected.profile.energy.capacity,
         "saved capacity"
     );
     assert_eq!(
@@ -803,10 +801,12 @@ fn continue_in_rooms(
         assert_idle_cartridge(production, first_cut.content, saved, cut);
         if room_output.opening_hud.is_some() {
             hud_seen = ArrivalHud::Published;
-            assert_eq!(room(production).hud.explored, before_hud, "saved Ceres map");
-            assert_eq!(
-                room(production).hud.shown.energy,
-                saved.expected.profile.energy.count,
+            assert!(
+                room(production).hud.explored == before_hud,
+                "saved Ceres map"
+            );
+            assert!(
+                room(production).hud.shown.energy == saved.expected.profile.energy.count,
                 "saved HUD energy"
             );
             tests::diagnostic(format_args!("SAVED ARRIVAL hud room cut {cut}"));
