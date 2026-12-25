@@ -120,7 +120,7 @@ fn cases(row: &VisitVector) -> Vec<Case> {
         .collect()
 }
 
-fn assert_row_offers_its_visit(row: &VisitVector) {
+fn assert_visit_offer(row: &VisitVector) {
     let id = &row.id;
     for Case { doors, work, draw } in cases(row) {
         assert_eq!(
@@ -134,6 +134,6 @@ fn assert_row_offers_its_visit(row: &VisitVector) {
 #[test]
 fn each_cut_offers_the_history_visit_the_vector_records() {
     for row in vectors() {
-        assert_row_offers_its_visit(&row);
+        assert_visit_offer(&row);
     }
 }
