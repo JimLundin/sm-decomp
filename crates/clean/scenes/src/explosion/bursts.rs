@@ -223,7 +223,7 @@ pub(crate) fn validate(
         }
 
         let _ = tracks
-            .filter(|available| available[burst.id.group].admits(burst.cursor))
+            .filter(|available| available[burst.id.group].is_cursor_valid(burst.cursor))
             .ok_or(ExplosionRefusal::InvalidBurstCursor(burst.id))?;
     }
     Ok(())

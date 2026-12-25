@@ -196,7 +196,7 @@ impl BurstTrack {
         &self.program
     }
 
-    pub(super) fn admits(&self, cursor: program::Cursor) -> bool {
+    pub(super) fn is_cursor_valid(&self, cursor: program::Cursor) -> bool {
         if cursor.at == clip::START.at {
             return cursor.counter.is_none();
         }
