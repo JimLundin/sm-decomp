@@ -9,7 +9,7 @@ use crate::intro::scene::SETTLED_PICTURE_HEIGHT;
 use crate::music::AFTER_ITS_SET;
 use sound::{MusicAdmission, MusicReply, MusicRequest, MusicSet, MusicTrack};
 
-const PAGE_ONE_IS_MADE_READY: [MusicRequest; 2] = MusicRequest::set_then_track(
+const PAGE_ONE_MUSIC: [MusicRequest; 2] = MusicRequest::set_then_track(
     MusicSet::INTRO_PAGES,
     MusicTrack::PAGES_THEME,
     AFTER_ITS_SET,
@@ -17,11 +17,7 @@ const PAGE_ONE_IS_MADE_READY: [MusicRequest; 2] = MusicRequest::set_then_track(
 );
 
 impl IntroState {
-    pub(crate) fn page_one_is_made_ready(
-        &mut self,
-        content: &IntroContent,
-        report: &mut IntroReport,
-    ) {
+    pub(crate) fn prepare_first_page(&mut self, content: &IntroContent, report: &mut IntroReport) {
         self.stage = IntroStage::PageOneLoads;
         report.events.push(IntroEvent::TextCleared);
         self.page = None;
@@ -30,7 +26,7 @@ impl IntroState {
         self.eyes = Some(ScriptPlace::start(EyesScript::Blinking));
         self.caret_at_home(content);
         report.music.push(MusicRequest::stop());
-        report.music.extend(PAGE_ONE_IS_MADE_READY);
+        report.music.extend(PAGE_ONE_MUSIC);
     }
 
     pub(crate) const fn page_one_loads(&mut self, music: &MusicReply) {

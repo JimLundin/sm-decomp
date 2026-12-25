@@ -274,7 +274,7 @@ impl FrameAwaitingReply<'_> {
             (IntroStage::SecondTuneLoads, _) => state.second_tune_loads(music),
             (IntroStage::SecondTune, _) => state.second_tune(),
             (IntroStage::OpeningDarkens, _) => state.opening_darkens(),
-            (IntroStage::PageOneMadeReady, _) => state.page_one_is_made_ready(content, report),
+            (IntroStage::PageOneMadeReady, _) => state.prepare_first_page(content, report),
             (IntroStage::PageOneLoads, _) => state.page_one_loads(music),
             (IntroStage::PageOneBrightens, _) => state.page_one_brightens(),
             (IntroStage::PageOneWaits, AdvancePress::Any) => battle_begins(state, content, report),
