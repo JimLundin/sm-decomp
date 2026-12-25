@@ -12,9 +12,10 @@ const MOSAIC_LAYERS: u8 = 0x0F;
 
 fn model_layers(layers: Layers) -> Option<Set<ModelLayer>> {
     if layers.contains(Layer::Bg4) {
-        return None;
+        None
+    } else {
+        Some(Set::from_fn(|model| layers.contains(register_layer(model))))
     }
-    Some(Set::from_fn(|model| layers.contains(register_layer(model))))
 }
 
 const fn tile_size(mode: u8) -> Option<TileSize> {
