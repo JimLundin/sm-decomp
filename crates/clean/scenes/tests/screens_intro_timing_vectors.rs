@@ -709,10 +709,11 @@ impl Shown {
 }
 
 fn opening_marker(frame: &Prepared) -> Option<u16> {
-    if frame.scene.stage != IntroStage::OpeningLoads {
-        return None;
+    if frame.scene.stage == IntroStage::OpeningLoads {
+        Some(frame.scene.colours.0[0].red.level())
+    } else {
+        None
     }
-    Some(frame.scene.colours.0[0].red.level())
 }
 
 struct Failures<'a> {
