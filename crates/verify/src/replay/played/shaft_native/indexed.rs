@@ -506,7 +506,7 @@ pub(crate) fn run(
                 .filter(|field| field.field == overlay_picture::SHAFT_TURN)
                 .cloned(),
         );
-        let semantics: Vec<_> = direct.fields.into_iter().filter(c1_field).collect();
+        let semantics = Vec::from_iter(direct.fields.into_iter().filter(c1_field));
         let observed = ExpectedCut {
             semantic_count: semantics.len(),
             output_count: outputs.len(),
