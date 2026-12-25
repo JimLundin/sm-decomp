@@ -1,8 +1,8 @@
 use core::num::Wrapping;
 
 use enum_map::EnumMap;
+use render::Palette;
 use render::light::{FadeCount, ScreenLight};
-use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::intro::state::{
     Caret, CaretScript, ClickTurn, FadingColours, FightVisibility, Glows, IntroRoom, IntroStage,
     IntroState, Pan, ScriptPlace, StageWait,
@@ -30,7 +30,7 @@ pub(crate) fn empty_content() -> IntroContent {
         eyes: EnumMap::from_fn(empty_script),
         baby: EnumMap::from_fn(empty_script),
         caret: EnumMap::from_fn(empty_script),
-        full: Palette([Colour::BLACK; PALETTE_SLOTS]),
+        full: Palette::BLACK,
         sets: EnumMap::from_fn(|_| DissolveSets {
             dims: Vec::new(),
             brightens: Vec::new(),

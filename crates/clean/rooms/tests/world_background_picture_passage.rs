@@ -7,7 +7,7 @@ use render::level_lines::{
     BackPreparation, BackgroundPicture, FrontDeparture, FrontLine, FrontPicture, LineAxis,
     PassagePicture, PictureCut, PlacedLine, ShaftDeparture,
 };
-use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
+use render::{PALETTE_SLOTS, Palettes};
 use rooms::doors::{
     Arrival, ColourGroup, ContentsProgress, Door, Doors, EscapeContext, EscapeRoute, FrameOfPlay,
     Inputs, ItemVisibility, Passage, Phase, Report, RoomMusic, Rules, Scene, WorkFrames,
@@ -80,10 +80,7 @@ fn departure_cut(escape: EscapeContext) -> Report {
             y: Wrapping(0x2A0),
         },
         camera: at(0x400, 0x200),
-        palettes: Palettes {
-            current: Palette([Colour::BLACK; PALETTE_SLOTS]),
-            target: Palette([Colour::BLACK; PALETTE_SLOTS]),
-        },
+        palettes: Palettes::BLACK,
     };
     setting_off()
         .step(scene, &inputs, &Rules::default())

@@ -116,7 +116,7 @@ fn ran(phase: RidleyPhase, palette: &mut Palettes) -> Result<RidleyPhase, Fault>
 fn unlit() -> Palettes {
     Palettes {
         current: render::Palette([colour(0x7fff); PALETTE_SLOTS]),
-        target: render::Palette([Colour::BLACK; PALETTE_SLOTS]),
+        target: render::Palette::BLACK,
     }
 }
 

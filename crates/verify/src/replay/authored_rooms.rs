@@ -162,10 +162,7 @@ fn load_through(
     let owner_sets = game::content::loader::owner_sets().map_err(content)?;
     let ceres_colours = game::content::loader::ceres_colours(&rooms.actors).map_err(content)?;
     let progress = session::progress::Progress::default();
-    let palettes = render::Palettes {
-        current: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
-        target: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
-    };
+    let palettes = render::Palettes::BLACK;
     let random = shared_random::RandomSequence {
         number: shared_random::RandomNumber(0),
     };

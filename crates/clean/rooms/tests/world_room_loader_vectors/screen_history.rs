@@ -247,7 +247,7 @@ impl Continuation {
             view: SHAFT_ENTRY_VIEW,
             palettes: Palettes {
                 current: old_palette(),
-                target: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
+                target: render::Palette::BLACK,
             },
             random: RandomSequence {
                 number: RandomNumber(FIRST_RANDOM),

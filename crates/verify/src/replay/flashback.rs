@@ -12,7 +12,7 @@ use game::{IntroState, ModeState};
 #[cfg(test)]
 use import::rom::Rom;
 use oracle_record::FrameRecord;
-use render::{Colour, PALETTE_SLOTS, Palette};
+use render::Palette;
 use scenes::intro::state::FightVisibility;
 
 pub(crate) use inputs::Inputs;
@@ -96,7 +96,7 @@ pub(crate) fn actual(
         projection,
     ) && let Some(reached) = inputs.reached_colours(scene_cut)?
     {
-        let mut palette = Palette([Colour::BLACK; PALETTE_SLOTS]);
+        let mut palette = Palette::BLACK;
         publish_flash(&mut palette, flash);
         observations.push(reached.produced(&palette, colours::FIELD));
     }

@@ -77,6 +77,13 @@ pub struct Palettes {
     pub target: Palette,
 }
 
+impl Palettes {
+    pub const BLACK: Self = Self {
+        current: Palette::BLACK,
+        target: Palette::BLACK,
+    };
+}
+
 const MAX_SET_INDEX: u16 = 7;
 const SPRITE_ROWS_FROM: usize = 8;
 const BACKGROUND_SETS: usize = 8;
@@ -197,6 +204,8 @@ fn sprite_row(set: SpriteSet) -> usize {
 }
 
 impl Palette {
+    pub const BLACK: Self = Self([Colour::BLACK; PALETTE_SLOTS]);
+
     pub fn replace_sprite_row(&mut self, set: SpriteSet, colours: RowColours) {
         if let Some(row) = self
             .0

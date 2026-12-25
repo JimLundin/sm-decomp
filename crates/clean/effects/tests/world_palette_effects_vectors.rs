@@ -208,10 +208,7 @@ fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
         .map(|row| effects.request(row))
         .collect();
     let before_state = effects.state(&vector.before, rules);
-    let before_palette = colours(
-        &vector.before.palette,
-        Palette([Colour::BLACK; PALETTE_SLOTS]),
-    );
+    let before_palette = colours(&vector.before.palette, Palette::BLACK);
     let mut state = before_state.clone();
     let mut palette = before_palette.clone();
     let result = play_cut(

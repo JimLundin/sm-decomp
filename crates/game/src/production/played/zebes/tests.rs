@@ -83,7 +83,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         SceneSeed {
             health,
             colours: Colours {
-                palette: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
+                palette: render::Palette::BLACK,
                 effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
             },
             oam: Oam::default(),
@@ -132,7 +132,7 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
             SceneSeed {
                 health,
                 colours: Colours {
-                    palette: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
+                    palette: render::Palette::BLACK,
                     effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
                 },
                 oam: Oam::default(),

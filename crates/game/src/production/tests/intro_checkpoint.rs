@@ -47,7 +47,7 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
             eyes: enum_map::EnumMap::from_fn(empty_script),
             baby: enum_map::EnumMap::from_fn(empty_script),
             caret: enum_map::EnumMap::from_fn(empty_script),
-            full: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
+            full: render::Palette::BLACK,
             sets: enum_map::EnumMap::from_fn(|_| DissolveSets {
                 dims: Vec::new(),
                 brightens: Vec::new(),

@@ -4,8 +4,8 @@ use flow::modes::{
     StationStage, WorkDone, finish_scene_cut, schedule_scene_cut,
 };
 use render::CinematicView;
+use render::Palette;
 use render::colour_effects::ColourEffectsState;
-use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::FinishedPasses;
 use scenes::zebes::HandOn;
 use scenes::zebes::content::SubtitleChoice;
@@ -17,7 +17,7 @@ fn hands_on(destination: NamedStart) -> HandOn<(), ()> {
         finished: FinishedPasses(700),
         health: (),
         subtitles: SubtitleChoice::EnglishOnly,
-        palette: Box::new(Palette([Colour::BLACK; PALETTE_SLOTS])),
+        palette: Box::new(Palette::BLACK),
         sprites: (),
         places: ColourEffectsState { places: Vec::new() },
         destination,

@@ -27,9 +27,9 @@ fn the_intros_opening_played_alone() {
 #[test]
 fn intro_publication_keeps_backdrop_and_nontransparent_sprite_colours() {
     use super::{PaletteRows, published_palette};
-    use render::{Colour, PALETTE_SLOTS, Palette};
+    use render::{Colour, Palette};
 
-    let black = Palette([Colour::BLACK; PALETTE_SLOTS]);
+    let black = Palette::BLACK;
     let colour = Colour::new(1).unwrap();
     let mut changed = Palette(std::array::from_fn(|index| match index {
         128 | 240 => colour,

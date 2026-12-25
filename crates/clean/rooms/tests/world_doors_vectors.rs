@@ -4,7 +4,7 @@ use core::num::Wrapping;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
-use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
+use render::{Colour, PALETTE_SLOTS, Palettes};
 use rooms::doors::{
     Activity, Arrival, Axis, ColourGroup, ContentsOpportunity, ContentsProgress, Door, DoorCell,
     Doors, Exports, FadeTime, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Passage,
@@ -523,10 +523,7 @@ fn palettes(colours: &[ColourRecord]) -> Palettes {
         colours.len() <= PALETTE_SLOTS,
         "more colours than the screen has"
     );
-    let mut palettes = Palettes {
-        current: Palette([Colour::BLACK; PALETTE_SLOTS]),
-        target: Palette([Colour::BLACK; PALETTE_SLOTS]),
-    };
+    let mut palettes = Palettes::BLACK;
     for (i, record) in colours.iter().enumerate() {
         palettes.current.0[i] = record.now;
         palettes.target.0[i] = record.goal;

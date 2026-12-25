@@ -1,4 +1,4 @@
-use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
+use render::{PALETTE_SLOTS, Palettes};
 use rooms::doors::{
     ColourGroup, ContentsProgress, EscapeContext, FrameOfPlay, Inputs, ItemVisibility,
     PassagePublication, PassageSounds, PassageTimer, PassageWork, RoomMusic,
@@ -41,8 +41,5 @@ pub(crate) const fn quiet_passage_inputs(
 }
 
 pub(crate) const fn dark_palettes() -> Palettes {
-    Palettes {
-        current: Palette([Colour::BLACK; PALETTE_SLOTS]),
-        target: Palette([Colour::BLACK; PALETTE_SLOTS]),
-    }
+    Palettes::BLACK
 }

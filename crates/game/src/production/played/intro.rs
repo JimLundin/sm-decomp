@@ -2,7 +2,7 @@
 mod playback;
 pub use playback::{Playback, ScriptCut, ScriptTurn};
 
-use render::{Colour, Palette};
+use render::Palette;
 use scenes::intro::state::{
     ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Pan, StageWait,
 };
@@ -56,11 +56,7 @@ pub fn begins(language: Language) -> Result<State, UnsupportedLanguage> {
         brightness: render::light::ScreenLight::BLACK,
         fade: render::light::FadeCount::ZERO,
     };
-    admit(
-        language,
-        intro,
-        Palette([Colour::BLACK; render::PALETTE_SLOTS]),
-    )
+    admit(language, intro, Palette::BLACK)
 }
 
 pub fn admit(
