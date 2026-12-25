@@ -19,9 +19,16 @@ fn record(index: u64, change: u8) -> FrameRecord {
 }
 
 fn is_same_lean(a: &FrameRecord, b: &FrameRecord) -> bool {
-    (a.index, a.cut, a.pad, a.cpu, a.ppu) == (b.index, b.cut, b.pad, b.cpu, b.ppu)
-        && (&a.wram, &a.vram, &a.cgram, &a.oam, &a.sram)
-            == (&b.wram, &b.vram, &b.cgram, &b.oam, &b.sram)
+    a.index == b.index
+        && a.cut == b.cut
+        && a.pad == b.pad
+        && a.cpu == b.cpu
+        && a.ppu == b.ppu
+        && a.wram == b.wram
+        && a.vram == b.vram
+        && a.cgram == b.cgram
+        && a.oam == b.oam
+        && a.sram == b.sram
 }
 
 fn chain(records: &[FrameRecord]) -> Vec<Vec<u8>> {
