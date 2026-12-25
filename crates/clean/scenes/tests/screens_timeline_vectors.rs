@@ -228,6 +228,12 @@ struct Fixture {
     boot_frames: FinishedFrames,
 }
 
+struct BootObservation {
+    position: WalkPosition,
+    light: ScreenLight,
+    frames: FinishedFrames,
+}
+
 impl Fixture {
     fn from_sample(vector: &Vector) -> Self {
         let sample = &vector.before;
@@ -288,13 +294,21 @@ impl Fixture {
             },
             frame,
         );
-        let (position, light, frames) = match outcome {
-            boot::Outcome::PowerOn(next) => {
-                (WalkPosition::At(next.position), next.screen, next.frames)
-            }
-            boot::Outcome::TitleBegins { screen, frames } => {
-                (WalkPosition::Exit(Exit::Title), screen, frames)
-            }
+        let BootObservation {
+            position,
+            light,
+            frames,
+        } = match outcome {
+            boot::Outcome::PowerOn(next) => BootObservation {
+                position: WalkPosition::At(next.position),
+                light: next.screen,
+                frames: next.frames,
+            },
+            boot::Outcome::TitleBegins { screen, frames } => BootObservation {
+                position: WalkPosition::Exit(Exit::Title),
+                light: screen,
+                frames,
+            },
         };
         self.position = position;
         self.display = TimelineLight::unpaced(light);
