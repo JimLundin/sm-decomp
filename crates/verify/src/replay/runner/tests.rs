@@ -9,7 +9,7 @@ fn a_single_floor_opportunity_restores_from_its_predecessor() {
         .into_iter()
         .find(|case| case.expectations.outputs == [super::super::movement::LANDING_FLOOR])
         .unwrap();
-    case.id.0 = "reissued-floor".into();
+    case.id = crate::replay::index::CaseId("reissued-floor".into());
     let sources = Sources {
         rom: std::env::var_os("SM_ROM").unwrap().into(),
         cache: std::env::var_os("SM_CACHE").unwrap().into(),
