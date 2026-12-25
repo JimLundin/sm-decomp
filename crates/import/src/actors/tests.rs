@@ -108,7 +108,7 @@ fn every_registered_species_and_the_shared_palettes_import_from_the_rom() {
 
 #[test]
 fn a_ceres_door_actor_is_named_by_its_first_parameter_and_no_other_value_imports() {
-    let named: Vec<_> = (0..=7).map(ceres_door_kind).collect();
+    let named = Vec::from_iter((0..=7).map(ceres_door_kind));
     assert_eq!(
         named,
         [
@@ -164,7 +164,7 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
             .collect()
     };
     let ridley = ceres_ridley_colours(Lorom::new(&image)).unwrap();
-    let steps: Vec<_> = ridley.eye_steps.iter().map(|step| step.to_vec()).collect();
+    let steps = Vec::from_iter(ridley.eye_steps.iter().map(|step| step.to_vec()));
     assert_eq!(steps, [set(2, 3), set(0, 3), set(2, 3)]);
     assert_eq!(ridley.body_sets.len(), 16);
     let row_starts = [
