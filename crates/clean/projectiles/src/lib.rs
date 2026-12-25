@@ -1247,10 +1247,9 @@ fn picture_for(
         DrawView::Normal(origin) => origin.relative_centre(body.centre()),
         DrawView::Rotating(centres) => centres[slot],
     };
-    if !screen.is_within_height() {
-        return None;
-    }
-    if impact && matches!(view, DrawView::Normal(_)) && !screen.within_impact_width() {
+    if !screen.is_within_height()
+        || (impact && matches!(view, DrawView::Normal(_)) && !screen.within_impact_width())
+    {
         None
     } else {
         Some(PictureIntent {
