@@ -292,7 +292,7 @@ fn observations(arrival: ArrivalState, counted: CountObservation) -> Vec<Observa
         ArrivalStage::FadingIn => "FadingIn",
         ArrivalStage::Playing => "Playing",
     };
-    let mut fields = Vec::from([
+    let base_events = [
         part("arrival.stage", stage.to_owned()),
         part("arrival.brightness", brightness_text(arrival.brightness)),
         part(
@@ -303,14 +303,16 @@ fn observations(arrival: ArrivalState, counted: CountObservation) -> Vec<Observa
             }
             .to_owned(),
         ),
-    ]);
-    if counted == CountObservation::Included {
-        fields.push(Observation::quantity(
+    ];
+    let variant_event = if counted == CountObservation::Included {
+        Some(Observation::quantity(
             "arrival.fade-count",
             i64::from(arrival.count.get()),
-        ));
-    }
-    fields
+        ))
+    } else {
+        None
+    };
+    base_events.into_iter().chain(variant_event).collect()
 }
 
 fn brightness_text(light: ScreenLight) -> String {
