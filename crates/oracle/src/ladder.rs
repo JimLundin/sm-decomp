@@ -1,9 +1,9 @@
 use crate::Streams;
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
-use sha2::{Digest as _, Sha256};
+use sha2::{Digest, Sha256};
 
 const MANIFEST: &str = "ladder.txt";
 
