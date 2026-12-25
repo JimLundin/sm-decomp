@@ -1757,6 +1757,13 @@ struct RefusingWorld {
 struct RefusedAt(usize);
 
 impl RefusingWorld {
+    fn permitting_retry(self) -> Self {
+        Self {
+            refuse_at: None,
+            answers: self.answers,
+        }
+    }
+
     fn answer(&mut self, response: ContactResponse) -> Result<ContactResponse, RefusedAt> {
         let index = self.answers.len();
         self.answers.push(response);
@@ -1853,10 +1860,10 @@ fn refused_beam_contact_leaves_the_whole_turn_available_for_retry() {
         );
         assert_eq!(state, before);
         assert_eq!(world, world_before);
-        world.refuse_at = None;
-        assert_eq!(run(&mut state, &mut world), Ok(events.clone()));
+        let mut retry_world = world.permitting_retry();
+        assert_eq!(run(&mut state, &mut retry_world), Ok(events.clone()));
         assert_eq!(state, accepted);
-        assert_eq!(world, accepted_world);
+        assert_eq!(retry_world, accepted_world);
     }
 }
 
@@ -1918,10 +1925,10 @@ fn refused_intro_point_restores_the_complete_and_spaced_turns() {
         );
         assert_eq!(state, before);
         assert_eq!(world, world_before);
-        world.refuse_at = None;
-        assert_eq!(run(&mut state, &mut world, route), Ok(update.clone()));
+        let mut retry_world = world.permitting_retry();
+        assert_eq!(run(&mut state, &mut retry_world, route), Ok(update.clone()));
         assert_eq!(state, accepted);
-        assert_eq!(world, accepted_world);
+        assert_eq!(retry_world, accepted_world);
     }
 }
 
