@@ -403,6 +403,24 @@ const ZEBES_SETUP_CHANGES: &[PageChange] = &[
     },
 ];
 
+fn low_bytes(words: &[u16]) -> Vec<u8> {
+    words
+        .iter()
+        .copied()
+        .map(u16::to_le_bytes)
+        .map(|[low, _]| low)
+        .collect()
+}
+
+fn high_bytes(words: &[u16]) -> Vec<u8> {
+    words
+        .iter()
+        .copied()
+        .map(u16::to_le_bytes)
+        .map(|[_, high]| high)
+        .collect()
+}
+
 fn words(values: &[u16]) -> Vec<u8> {
     values.iter().copied().flat_map(u16::to_le_bytes).collect()
 }
@@ -434,29 +452,16 @@ fn published_page(vram: &[u16], page: &Pages) -> Result<Vec<Observation>, Outcom
         Pages::Station { .. } => {
             let affine = read(0..0x4000)?;
             vec![
-                bytes(
-                    "map",
-                    affine.iter().map(|&word| word.to_le_bytes()[0]).collect(),
-                ),
-                bytes(
-                    "plane-tiles",
-                    affine.iter().map(|&word| word.to_le_bytes()[1]).collect(),
-                ),
+                bytes("map", low_bytes(affine)),
+                bytes("plane-tiles", high_bytes(affine)),
                 bytes("sprite-tiles", words(read(0x6000..0x8000)?)),
             ]
         }
         Pages::Ship(region, _) => {
-            let (field, span) = match region {
-                MapRegion::Upper => ("ship-front", 0..0x300),
-                MapRegion::Lower => ("empty-lower", 0x300..0x600),
-            };
-            vec![bytes(
-                field,
-                read(span)?
-                    .iter()
-                    .map(|&word| word.to_le_bytes()[0])
-                    .collect(),
-            )]
+            vec![match region {
+                MapRegion::Upper => bytes("ship-front", low_bytes(read(0..0x300)?)),
+                MapRegion::Lower => bytes("empty-lower", low_bytes(read(0x300..0x600)?)),
+            }]
         }
     })
 }
@@ -471,20 +476,8 @@ fn page_observations(vram: &[u16]) -> Result<[Observation; 4], Outcome> {
             .ok_or_else(|| data_failure(None, "flight drawing pages"))
     };
     Ok([
-        bytes(
-            "pages.ship",
-            read(0..0x300)?
-                .iter()
-                .map(|&word| word.to_le_bytes()[0])
-                .collect(),
-        ),
-        bytes(
-            "pages.ship-tiles",
-            read(0..0x4000)?
-                .iter()
-                .map(|&word| word.to_le_bytes()[1])
-                .collect(),
-        ),
+        bytes("pages.ship", low_bytes(read(0..0x300)?)),
+        bytes("pages.ship-tiles", high_bytes(read(0..0x4000)?)),
         bytes("pages.flat", words(read(0x5c00..0x6000)?)),
         bytes("pages.tiles", words(read(0x6000..0x8000)?)),
     ])
