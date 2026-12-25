@@ -113,11 +113,9 @@ fn looks(table: &[u8]) -> Option<Vec<BlockLook>> {
 
 fn palettes(bytes: &[u8]) -> Option<PaletteSet> {
     let rows = word_rows::<PALETTE_WORDS>(bytes)?;
-    Some(PaletteSet::from(
-        rows.iter()
-            .map(|row| row.map(u16::from_le_bytes))
-            .collect::<Vec<_>>(),
-    ))
+    Some(PaletteSet::from(Vec::from_iter(
+        rows.iter().map(|row| row.map(u16::from_le_bytes)),
+    )))
 }
 
 fn tileset_fault(id: TilesetId, part: &str, why: Why) -> Refused {
