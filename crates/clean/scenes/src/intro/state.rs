@@ -474,7 +474,7 @@ impl ClickTurn {
     }
 }
 
-const BEFORE_FIRST_TUNE_FRAMES: u16 = 60;
+const TUNE_DELAY_FRAMES: u16 = 60;
 const FIRST_TUNE_FRAMES: u16 = 200;
 const SECOND_TUNE_FRAMES: u16 = 240;
 const LONGEST_STAGE_HOLD: u16 = 32_768;
@@ -500,8 +500,7 @@ pub struct WaitAdvance {
 
 impl StageWait {
     pub const ZERO: Self = Self::Counting(Bounded::LOWEST);
-    pub const BEFORE_FIRST_TUNE: Self =
-        Self::Counting(Bounded::constant::<BEFORE_FIRST_TUNE_FRAMES>());
+    pub const BEFORE_FIRST_TUNE: Self = Self::Counting(Bounded::constant::<TUNE_DELAY_FRAMES>());
     pub const FIRST_TUNE: Self = Self::Counting(Bounded::constant::<FIRST_TUNE_FRAMES>());
     pub const SECOND_TUNE: Self = Self::Counting(Bounded::constant::<SECOND_TUNE_FRAMES>());
 
