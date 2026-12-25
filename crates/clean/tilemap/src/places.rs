@@ -253,11 +253,14 @@ impl Running {
         let Some(reaction) = content.reaction(&self.reaction) else {
             return Progress::Ends;
         };
-        let mut turn = Turn {
-            room,
-            running: self,
-            reaction,
-        };
+        let regrowth = self.grows_back_as.map(|kind| Regrowth {
+            cell: ReactingCell {
+                at: self.cell,
+                kind,
+            },
+            whole_look: reaction.whole_look,
+        });
+        let mut turn = Turn { room, regrowth };
         let ran = program::run(self.cursor, &reaction.scripts[self.script], &mut turn);
         for event in ran.handed {
             match event {
@@ -290,8 +293,12 @@ fn first_step(reaction: &Reaction, start: Start) -> StepIndex {
 
 struct Turn<'t, 'a> {
     room: &'t mut Room<'a>,
-    running: &'t Running,
-    reaction: &'t Reaction,
+    regrowth: Option<Regrowth>,
+}
+
+struct Regrowth {
+    cell: ReactingCell,
+    whole_look: Option<Picture>,
 }
 
 impl Owner<Blocks> for Turn<'_, '_> {
@@ -311,11 +318,13 @@ impl Owner<Blocks> for Turn<'_, '_> {
 
 impl Turn<'_, '_> {
     fn regrow(&mut self) {
-        let Some(kind) = self.running.grows_back_as else {
+        let Some(Regrowth {
+            cell: ReactingCell { at: cell, kind },
+            whole_look,
+        }) = self.regrowth
+        else {
             return;
         };
-        let cell = self.running.cell;
-        let whole_look = self.reaction.whole_look;
         let written = self
             .room
             .write(cell, &RoomCellEdit::Regrow { kind, whole_look });
