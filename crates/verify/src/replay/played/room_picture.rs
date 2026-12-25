@@ -66,7 +66,7 @@ fn assert_room_palette(
         panic!("cut {cut} physical palette has the wrong extent");
     };
     for (slot, (actual, &expected)) in video.memory.cgram.iter().zip(physical).enumerate() {
-        if colours::shown(slot) {
+        if colours::is_slot_shown(slot) {
             assert!(
                 *actual == CgramWord(expected),
                 "cut {cut} physical palette at slot {slot}"
@@ -74,7 +74,7 @@ fn assert_room_palette(
         }
     }
     for (slot, (actual, &expected)) in video.batch.cgram.iter().zip(prepared).enumerate() {
-        if colours::shown(slot) {
+        if colours::is_slot_shown(slot) {
             assert!(
                 *actual == CgramWord(u16::from_le_bytes(expected)),
                 "cut {cut} prepared palette at slot {slot}"

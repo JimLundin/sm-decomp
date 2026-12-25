@@ -36,7 +36,7 @@ fn colours(wram: &[u8], at: usize) -> Result<[render::Colour; render::PALETTE_SL
 
 const SPRITE_COLOURS: usize = 128;
 
-pub(crate) const fn shown(slot: usize) -> bool {
+pub(crate) const fn is_slot_shown(slot: usize) -> bool {
     !matches!(slot.checked_sub(SPRITE_COLOURS), Some(sprite) if sprite % render::ROW_COLOURS == 0)
 }
 
@@ -54,7 +54,7 @@ pub(super) fn compare_publication(
         .clone()
         .zip(actual.clone())
         .enumerate()
-        .all(|(slot, (a, b))| !shown(slot) || a & 0x7fff == b & 0x7fff)
+        .all(|(slot, (a, b))| !is_slot_shown(slot) || a & 0x7fff == b & 0x7fff)
     {
         return Ok(());
     }

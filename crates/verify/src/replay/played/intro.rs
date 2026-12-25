@@ -14,11 +14,9 @@ use crate::replay::readers::ExpectedCut;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source::{self, WramByte, WramWord};
 use core::num::Wrapping;
+use game::ModeState;
 use game::production::played::intro::{self, FightInput, ScriptCut, ScriptTurn};
-use game::production::{
-    Production, Rules as ProductionRules, SceneContent, SceneFrame, SceneOutputs,
-};
-use game::{IntroState as GameIntro, ModeState};
+use game::production::{self, Production, SceneContent, SceneFrame, SceneOutputs};
 use import::intro::{ListPlaces, Places};
 use oracle_record::FrameRecord;
 use render::light::{FadeCount, Level, ScreenLight};
@@ -28,8 +26,8 @@ use scenes::intro::state::{
     Glow, Glows, IntroStage, IntroState, Pan, ScriptPlace, Shows, StageWait, TextPlace,
 };
 use scenes::intro::{
-    FightReply, FlashbackRequest, IntroContent, IntroEvent, IntroReport as Frame, Language,
-    PictureLayout, RETURNED_EQUIPMENT, Rules, TextTiles,
+    FightReply, FlashbackRequest, IntroContent, IntroEvent, IntroReport, Language, PictureLayout,
+    RETURNED_EQUIPMENT, Rules, TextTiles,
 };
 use std::{ops::RangeInclusive, path::Path};
 use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
@@ -649,11 +647,11 @@ impl Run {
         reading: Reading,
         cut: u64,
     ) -> Result<Self, Outcome> {
-        let model = ModeState::Intro(GameIntro::Script(Box::new(state)));
+        let model = ModeState::Intro(game::IntroState::Script(Box::new(state)));
         let scene = SceneContent::Intro(Box::new(content), music_request::bank()?);
-        let rules = ProductionRules {
+        let rules = production::Rules {
             intro: RULES,
-            ..ProductionRules::default()
+            ..production::Rules::default()
         };
         let refuse = |fault| data_failure(Some(cut), &crate::replay::failure_text(&fault));
         let independently_admitted =
@@ -667,7 +665,8 @@ impl Run {
     }
 
     fn intro(&self, cut: u64) -> Result<&intro::Playback, Outcome> {
-        let Some(ModeState::Intro(GameIntro::Script(state))) = &self.selected.world().mode else {
+        let Some(ModeState::Intro(game::IntroState::Script(state))) = &self.selected.world().mode
+        else {
             return Err(Outcome::CheckpointFailure { cut });
         };
         Ok(state)
@@ -757,7 +756,7 @@ struct IntroObservations {
 fn actual(
     part: Part,
     state: &intro::State,
-    report: Option<&Frame>,
+    report: Option<&IntroReport>,
 ) -> Result<IntroObservations, Outcome> {
     let Some(observed) = report else {
         let semantics = brightness(state.intro.brightness)?;
@@ -872,7 +871,7 @@ fn published_palette(palette: &Palette, rows: PaletteRows) -> Observation {
     Observation {
         field,
         bytes: slots
-            .filter(|&slot| super::colours::shown(slot))
+            .filter(|&slot| super::colours::is_slot_shown(slot))
             .filter_map(|slot| palette.0.get(slot))
             .flat_map(|colour| colour.bits().to_le_bytes())
             .collect(),
@@ -918,7 +917,7 @@ pub(crate) fn flashback_composite_row(
     crate::replay::flashback::composite_colours(current, colours, "intro.flashback-sprite7")
 }
 
-fn count(report: &Frame, event: IntroEvent) -> Result<i64, Outcome> {
+fn count(report: &IntroReport, event: IntroEvent) -> Result<i64, Outcome> {
     i64::try_from(report.events.iter().filter(|&&of| of == event).count())
         .map_err(|_| data_failure(None, "intro event count"))
 }
@@ -1639,7 +1638,7 @@ fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
                 .colours
                 .0
                 .iter()
-                .filter(|&(slot, _)| super::colours::shown(usize::from(slot)))
+                .filter(|&(slot, _)| super::colours::is_slot_shown(usize::from(slot)))
                 .flat_map(|(_, colour)| colour.levels().into_iter().chain(colour.steps()))
                 .flat_map(u16::to_le_bytes)
                 .collect(),
@@ -1653,7 +1652,7 @@ fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
                 .0
                 .iter()
                 .enumerate()
-                .filter(|&(slot, _)| super::colours::shown(slot))
+                .filter(|&(slot, _)| super::colours::is_slot_shown(slot))
                 .flat_map(|(_, colour)| colour.bits().to_le_bytes())
                 .collect(),
         });
