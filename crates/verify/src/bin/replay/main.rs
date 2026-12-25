@@ -539,18 +539,16 @@ fn played_options(
         return Err(USAGE.to_owned());
     }
     let action = match (census_path, schedule, receipt) {
-        (Some(path), _, None) => PlayedAction::Census(path),
-        (Some(_), _, Some(_)) => {
-            return Err("--write requires playing the window".to_owned());
-        }
-        (None, Some(path), destination) => PlayedAction::Scheduled {
+        (Some(path), _, None) => Ok(PlayedAction::Census(path)),
+        (Some(_), _, Some(_)) => Err("--write requires playing the window".to_owned()),
+        (None, Some(path), destination) => Ok(PlayedAction::Scheduled {
             path,
             receipt: destination,
-        },
-        (None, None, destination) => PlayedAction::Play {
+        }),
+        (None, None, destination) => Ok(PlayedAction::Play {
             receipt: destination,
-        },
-    };
+        }),
+    }?;
     Ok(PlayedOptions { sources, action })
 }
 
