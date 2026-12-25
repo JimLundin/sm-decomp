@@ -86,11 +86,10 @@ pub(crate) fn expected(
 }
 
 fn native_draws(record: &FrameRecord) -> Result<Vec<DrawObservation>, Outcome> {
-    let mut drawn = Vec::new();
-    for slot in (0..16_usize).rev() {
-        drawn.extend(native_draw(record, slot)?);
-    }
-    Ok(drawn)
+    (0..16_usize)
+        .rev()
+        .filter_map(|slot| native_draw(record, slot).transpose())
+        .collect()
 }
 
 fn native_draw(record: &FrameRecord, slot: usize) -> Result<Option<DrawObservation>, Outcome> {
