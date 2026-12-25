@@ -18,7 +18,7 @@ use game::production::played::{room_video::RoomVideo, station};
 use game::state::video::{CgramWord, OAM_SPRITES, Oam, Registers, Video};
 use oracle_record::FrameRecord;
 
-fn c1_field(field: &Observation) -> bool {
+fn is_c1_field(field: &Observation) -> bool {
     field.field.starts_with("shaft-effects.slot-")
         || field.field.starts_with("shaft-actors.clock.")
         || matches!(
@@ -506,7 +506,7 @@ pub(crate) fn run(
                 .filter(|field| field.field == overlay_picture::SHAFT_TURN)
                 .cloned(),
         );
-        let semantics = Vec::from_iter(direct.fields.into_iter().filter(c1_field));
+        let semantics = Vec::from_iter(direct.fields.into_iter().filter(is_c1_field));
         let observed = ExpectedCut {
             semantic_count: semantics.len(),
             output_count: outputs.len(),
