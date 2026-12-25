@@ -2,7 +2,7 @@ use core::fmt;
 use std::collections::HashSet;
 
 use serde::Deserialize;
-use sha2::Digest as _;
+use sha2::Digest;
 use toml::Spanned;
 
 pub const FORMAT: u64 = 2;
