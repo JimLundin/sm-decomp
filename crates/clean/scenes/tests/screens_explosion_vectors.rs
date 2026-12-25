@@ -273,7 +273,7 @@ fn track(
         hold: program::Frames::new(duration).unwrap(),
         shows: BurstShow::Blank,
     });
-    let mut rows: Vec<_> = drawings.chain(blanks).collect();
+    let mut rows = Vec::from_iter(drawings.chain(blanks));
     if passes > 1 {
         rows.push(program::Step::Repeat {
             from: program::StepIndex(0),
