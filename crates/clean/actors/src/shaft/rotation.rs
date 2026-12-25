@@ -101,12 +101,10 @@ struct TiltStep {
 }
 
 const fn inward_at_end(index: usize, last: usize, direction: TiltDirection) -> TiltDirection {
-    if index == 0 {
-        TiltDirection::Forward
-    } else if index == last {
-        TiltDirection::Backward
-    } else {
-        direction
+    match index {
+        0 => TiltDirection::Forward,
+        turn if turn == last => TiltDirection::Backward,
+        _ => direction,
     }
 }
 
