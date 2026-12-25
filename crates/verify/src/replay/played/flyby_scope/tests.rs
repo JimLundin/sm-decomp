@@ -152,7 +152,7 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let content = ordinary::Content::load(&sources.rom).unwrap();
-    let (baby, wings) = cartridge_patches(content.rom.lorom());
+    let FlybyPatchBanks { baby, wings } = cartridge_patches(content.rom.lorom());
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "samus-ceres-push").unwrap();
     let seed = rows.record(1156).unwrap();
@@ -196,8 +196,17 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
     assert_eq!([shown_baby, shown_wings], [0b111, 0b11]);
 }
 
-fn compare_patches(patches: &[(usize, &[u8])], live: &[u16], initial: &[u16], cut: u64) {
-    for &(start, tiles) in patches {
+struct CartridgePatch<'a> {
+    start_cell: usize,
+    tile_bytes: &'a [u8],
+}
+
+fn compare_patches(patches: &[CartridgePatch<'_>], live: &[u16], initial: &[u16], cut: u64) {
+    for &CartridgePatch {
+        start_cell: start,
+        tile_bytes: tiles,
+    } in patches
+    {
         let span = start..start.checked_add(tiles.len()).unwrap();
         assert!(
             live[span.clone()]
@@ -210,9 +219,14 @@ fn compare_patches(patches: &[(usize, &[u8])], live: &[u16], initial: &[u16], cu
     }
 }
 
-type Patches<'a> = Vec<Vec<(usize, &'a [u8])>>;
+type Patches<'a> = Vec<Vec<CartridgePatch<'a>>>;
 
-fn cartridge_patches(rom: import::rom::Lorom<'_>) -> (Patches<'_>, Patches<'_>) {
+struct FlybyPatchBanks<'a> {
+    baby: Patches<'a>,
+    wings: Patches<'a>,
+}
+
+fn cartridge_patches(rom: import::rom::Lorom<'_>) -> FlybyPatchBanks<'_> {
     use import::rom::RomAddress;
 
     let looks = |table: u16, count: u16, patches: u16| {
@@ -226,10 +240,13 @@ fn cartridge_patches(rom: import::rom::Lorom<'_>) -> (Patches<'_>, Patches<'_>) 
             })
             .collect()
     };
-    (looks(0xacda, 3, 2), looks(0xad45, 2, 6))
+    FlybyPatchBanks {
+        baby: looks(0xacda, 3, 2),
+        wings: looks(0xad45, 2, 6),
+    }
 }
 
-fn cartridge_patch(rom: import::rom::Lorom<'_>, address: u16) -> (usize, &[u8]) {
+fn cartridge_patch(rom: import::rom::Lorom<'_>, address: u16) -> CartridgePatch<'_> {
     use import::rom::RomAddress;
     let row = rom.read(RomAddress::new(0xa6, address), 9).unwrap();
     let [kind, low, high, bank, len_lo, len_hi, cell_lo, cell_hi, end]: [u8; 9] =
@@ -238,5 +255,8 @@ fn cartridge_patch(rom: import::rom::Lorom<'_>, address: u16) -> (usize, &[u8]) 
     let source = RomAddress::new(bank, u16::from_le_bytes([low, high]));
     let bytes = usize::from(u16::from_le_bytes([len_lo, len_hi]));
     let cell = usize::from(u16::from_le_bytes([cell_lo, cell_hi]));
-    (cell, rom.read(source, bytes).unwrap())
+    CartridgePatch {
+        start_cell: cell,
+        tile_bytes: rom.read(source, bytes).unwrap(),
+    }
 }
