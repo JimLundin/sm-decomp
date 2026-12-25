@@ -919,11 +919,12 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     let mut restored_release = None;
     let mut recorded_interruptions = 0;
     let mut releases = 0;
+    let &first_cut = cuts.start();
     for cut in cuts.clone() {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&previous, &current, cut);
         let finished = observed.finished();
-        let timing = discovery_entry_cuts(*cuts.start(), cut);
+        let timing = discovery_entry_cuts(first_cut, cut);
         let frame = discovery_frame(
             observed.ending,
             controller,
@@ -948,7 +949,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             assert_eq!(*fork, run.production, "restored Discovery at {cut}");
         }
         let discovery =
-            checked_discovery_room(observed, *cuts.start(), run.state().unwrap(), &mut scenes);
+            checked_discovery_room(observed, first_cut, run.state().unwrap(), &mut scenes);
         witness
             .check(
                 &previous,
