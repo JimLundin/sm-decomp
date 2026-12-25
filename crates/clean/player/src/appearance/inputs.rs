@@ -65,25 +65,51 @@ pub enum Dash {
 impl Dash {
     #[must_use]
     pub const fn dashing_as_the_clip_moves_on(self) -> bool {
-        match self {
-            Self::On | Self::Began | Self::Lost | Self::BeganAndLost => true,
-            Self::Off | Self::Stopped => false,
-        }
+        matches!(self.report().dashing_after_moves, DashDuringMoves::On)
     }
 
     #[must_use]
     pub const fn began(self) -> bool {
-        match self {
-            Self::Began | Self::BeganAndLost => true,
-            Self::Off | Self::On | Self::Lost | Self::Stopped => false,
-        }
+        matches!(self.report().began, DashStart::Began)
     }
 
     #[must_use]
     pub const fn lost(self) -> bool {
+        matches!(self.report().lost, DashEnd::Lost)
+    }
+
+    const fn report(self) -> DashReport {
         match self {
-            Self::Lost | Self::BeganAndLost | Self::Stopped => true,
-            Self::Off | Self::On | Self::Began => false,
+            Self::Off => DashReport {
+                dashing_after_moves: DashDuringMoves::Off,
+                began: DashStart::Kept,
+                lost: DashEnd::Kept,
+            },
+            Self::On => DashReport {
+                dashing_after_moves: DashDuringMoves::On,
+                began: DashStart::Kept,
+                lost: DashEnd::Kept,
+            },
+            Self::Began => DashReport {
+                dashing_after_moves: DashDuringMoves::On,
+                began: DashStart::Began,
+                lost: DashEnd::Kept,
+            },
+            Self::Lost => DashReport {
+                dashing_after_moves: DashDuringMoves::On,
+                began: DashStart::Kept,
+                lost: DashEnd::Lost,
+            },
+            Self::BeganAndLost => DashReport {
+                dashing_after_moves: DashDuringMoves::On,
+                began: DashStart::Began,
+                lost: DashEnd::Lost,
+            },
+            Self::Stopped => DashReport {
+                dashing_after_moves: DashDuringMoves::Off,
+                began: DashStart::Kept,
+                lost: DashEnd::Lost,
+            },
         }
     }
 }
