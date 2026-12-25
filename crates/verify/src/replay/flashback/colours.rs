@@ -51,13 +51,17 @@ impl Reached {
     }
 
     fn observation(self, field: &str, colours: impl Iterator<Item = u16>) -> Observation {
-        let mut bytes = self.0.to_le_bytes().to_vec();
-        bytes.extend(
-            colours
-                .enumerate()
-                .filter(|&(index, _)| self.0 & (1 << index) != 0)
-                .flat_map(|(_, rgb)| (rgb & 0x7fff).to_le_bytes()),
-        );
+        let bytes = self
+            .0
+            .to_le_bytes()
+            .into_iter()
+            .chain(
+                colours
+                    .enumerate()
+                    .filter(|&(index, _)| self.0 & (1 << index) != 0)
+                    .flat_map(|(_, rgb)| (rgb & 0x7fff).to_le_bytes()),
+            )
+            .collect::<Vec<u8>>();
         Observation {
             field: field.into(),
             bytes,
