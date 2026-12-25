@@ -455,12 +455,9 @@ pub(crate) fn expected(record: &FrameRecord, rom: Lorom<'_>) -> Result<ExpectedC
             published: SpritePicture::read(&record.oam, record.ppu.obsel)?,
         },
         &native_art(&pending, rom)?,
-        pending.in_publication_order().map(|strip| {
-            if strip.is_some() {
-                publication
-            } else {
-                Publication::Held
-            }
+        pending.in_publication_order().map(|strip| match strip {
+            Some(_) => publication,
+            None => Publication::Held,
         }),
         &record.vram,
     )?;
