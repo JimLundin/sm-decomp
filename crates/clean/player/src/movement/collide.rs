@@ -494,10 +494,10 @@ impl<W: World> MovementTurn<'_, W> {
             Probe::Blocks => None,
             Probe::Enemies | Probe::Walk | Probe::Move | Probe::NearWall => self.enemies(&a),
         };
-        if let Some(stopped) = enemy_stop {
-            return Ok(stopped);
+        match enemy_stop {
+            Some(stopped) => Ok(stopped),
+            None => self.terrain_move(a),
         }
-        self.terrain_move(a)
     }
 
     pub(crate) fn shove_sideways(&mut self, terrain: Axis, enemy: Axis) -> Asked<Moved, W> {
