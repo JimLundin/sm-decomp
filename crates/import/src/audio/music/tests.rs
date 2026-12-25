@@ -2,7 +2,7 @@ use super::{
     Articulation, MusicEvent, MusicTurns, Refused, Resources, Upload, Why, arrangement_fault,
     decode, track_fault,
 };
-use crate::audio::tests::blocks;
+use crate::audio::tests::{UploadBlock, blocks};
 use std::num::NonZeroU8;
 
 #[test]
@@ -22,7 +22,16 @@ fn opening_song_refs_are_bounded_and_unsupported_controls_are_rejected() {
     .concat();
     let track: [u8; 46] = segments.try_into().expect("complete opening track");
     let import = |bytes: &[u8]| {
-        let image = blocks(&[(0x5800, &[200; 24]), (0x5828, bytes)]);
+        let image = blocks(&[
+            UploadBlock {
+                destination: 0x5800,
+                payload: &[200; 24],
+            },
+            UploadBlock {
+                destination: 0x5828,
+                payload: bytes,
+            },
+        ]);
         let song = Upload::parse(&image).unwrap();
         let common = Upload::parse(&[0; 4]).unwrap();
         decode(&song, 5, &mut Resources::new(&common, &song))

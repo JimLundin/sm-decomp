@@ -2,7 +2,10 @@ use super::{
     ClipSource, CueAlias, CueId, CueLibrary, Refused, Resources, SoundGroup, Upload, Why, clip,
     cue_fault, decode, effect_fault, library, library_clip, native_alias,
 };
-use crate::audio::{MUSIC_UPLOADS, tests::blocks};
+use crate::audio::{
+    MUSIC_UPLOADS,
+    tests::{UploadBlock, blocks},
+};
 use crate::reader::Reader;
 
 const fn definition(group: SoundGroup, byte: u8, parts: usize) -> ClipSource {
@@ -14,9 +17,18 @@ const fn definition(group: SoundGroup, byte: u8, parts: usize) -> ClipSource {
 
 fn instrument_source() -> Vec<u8> {
     blocks(&[
-        (0x6c00, &[0, 0x80, 0, 0, 1, 0]),
-        (0x6d00, &[0, 0x6e, 0, 0]),
-        (0x6e00, &[1, 0, 0, 0, 0, 0, 0, 0, 0]),
+        UploadBlock {
+            destination: 0x6c00,
+            payload: &[0, 0x80, 0, 0, 1, 0],
+        },
+        UploadBlock {
+            destination: 0x6d00,
+            payload: &[0, 0x6e, 0, 0],
+        },
+        UploadBlock {
+            destination: 0x6e00,
+            payload: &[1, 0, 0, 0, 0, 0, 0, 0, 0],
+        },
     ])
 }
 
@@ -31,7 +43,10 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
     let source = [
         0x04, 1, 0x04, 1, 0x08, 1, 0x0e, 1, 0, 30, 30, 0x93, 5, 0xff, 0, 30, 30, 0x99, 6, 0xff,
     ];
-    let source_image = blocks(&[(0x100, &source)]);
+    let source_image = blocks(&[UploadBlock {
+        destination: 0x100,
+        payload: &source,
+    }]);
     let upload = Upload::parse(&source_image).unwrap();
     let source_region = CueLibrary {
         region: upload.block(0x100).unwrap(),
@@ -69,7 +84,10 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
 
     let mut unsupported = source;
     unsupported[8] = 0xfc;
-    let unsupported_image = blocks(&[(0x100, &unsupported)]);
+    let unsupported_image = blocks(&[UploadBlock {
+        destination: 0x100,
+        payload: &unsupported,
+    }]);
     let parsed = Upload::parse(&unsupported_image).unwrap();
     let broken = parsed.block(0x100).unwrap();
     assert_eq!(
@@ -90,7 +108,10 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
 fn selected_library_cannot_be_read_from_the_common_upload_if_the_area_replaces_it() {
     let contact_directory = library(SoundGroup::Contact).range.start;
     let offset = contact_directory + 2 * 5;
-    let area_image = blocks(&[(u16::try_from(offset).unwrap(), &[0])]);
+    let area_image = blocks(&[UploadBlock {
+        destination: u16::try_from(offset).unwrap(),
+        payload: &[0],
+    }]);
     let area = Upload::parse(&area_image).unwrap();
     let common = Upload::parse(&[0; 4]).unwrap();
     let mut resources = Resources::new(&common, &area);
@@ -103,7 +124,10 @@ fn selected_library_cannot_be_read_from_the_common_upload_if_the_area_replaces_i
 #[test]
 fn cue_directory_slots_cannot_supply_part_lists() {
     let source = [2, 1, 4, 1, 0, 30, 30, 0x93, 5, 0xff, 0, 0];
-    let library = blocks(&[(0x100, &source)]);
+    let library = blocks(&[UploadBlock {
+        destination: 0x100,
+        payload: &source,
+    }]);
     let upload = Upload::parse(&library).unwrap();
     let image = instrument_source();
     let common = Upload::parse(&image).unwrap();

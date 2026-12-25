@@ -62,12 +62,17 @@ fn upload_must_fit_without_truncation_or_conflicting_destinations() {
     );
 }
 
-pub(super) fn blocks(entries: &[(u16, &[u8])]) -> Vec<u8> {
+pub(super) struct UploadBlock<'a> {
+    pub(super) destination: u16,
+    pub(super) payload: &'a [u8],
+}
+
+pub(super) fn blocks(entries: &[UploadBlock<'_>]) -> Vec<u8> {
     let mut image = Vec::new();
-    for (at, bytes) in entries {
-        image.extend(u16::try_from(bytes.len()).unwrap().to_le_bytes());
-        image.extend(at.to_le_bytes());
-        image.extend_from_slice(bytes);
+    for block in entries {
+        image.extend(u16::try_from(block.payload.len()).unwrap().to_le_bytes());
+        image.extend(block.destination.to_le_bytes());
+        image.extend_from_slice(block.payload);
     }
     image.extend([0; 4]);
     image
