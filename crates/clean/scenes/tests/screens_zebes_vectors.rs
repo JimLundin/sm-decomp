@@ -325,22 +325,18 @@ fn check_plane(id: &str, output: &Output, report: &ZebesReport) {
 }
 
 fn check_sprites(id: &str, report: &ZebesReport, state: &ZebesState, scene: &ZebesScene) {
-    let expected: Vec<_> = state
-        .pictures
-        .iter()
-        .filter_map(|(which, placed)| {
-            let content = which.content(scene)?;
-            let motion = placed.as_ref()?;
-            Some(SpriteDraw {
-                picture: content.picture,
-                palette: content.palette,
-                anchor: PixelPoint {
-                    x: motion.position.x.words().0.cast_signed(),
-                    y: motion.position.y.words().0.cast_signed(),
-                },
-            })
+    let expected = Vec::from_iter(state.pictures.iter().filter_map(|(which, placed)| {
+        let content = which.content(scene)?;
+        let motion = placed.as_ref()?;
+        Some(SpriteDraw {
+            picture: content.picture,
+            palette: content.palette,
+            anchor: PixelPoint {
+                x: motion.position.x.words().0.cast_signed(),
+                y: motion.position.y.words().0.cast_signed(),
+            },
         })
-        .collect();
+    }));
     let drawn = report.picture.sprites.as_slice();
     assert_eq!(drawn, expected, "{id}: sprites");
 }
