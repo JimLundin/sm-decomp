@@ -218,6 +218,6 @@ fn an_unresolved_hatch_drawing_is_refused_at_admission() {
     let Some(types::program::Step::Show { shows, .. }) = hatch.steps_mut().first_mut() else {
         panic!("quick hatch starts with a picture");
     };
-    shows.drawing.0 = 1;
+    shows.drawing = scenes::discovery::scene::DrawingRef(1);
     assert!(matches!(scenes.scene(hatch), Err("discovery picture")));
 }
