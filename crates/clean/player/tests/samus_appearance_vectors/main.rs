@@ -805,20 +805,28 @@ fn charge(frames: u16) -> Charge {
     charge
 }
 
+enum ClipRole {
+    Starting,
+    Following,
+}
+
 fn moving_content<'a>(id: &str, given: &VectorInputs, library: &'a Library) -> VectorContent<'a> {
     let inputs = inputs(given);
     assert!(
         inputs.figure != inputs.figure_after || given.clip_after.is_none(),
         "{id}: expected one clip for one figure"
     );
-    let clip_after = given.clip_after.as_deref().or(given.clip.as_deref());
-    let clips = [
-        (inputs.figure, given.clip.as_deref()),
-        (inputs.figure_after, clip_after),
-    ]
-    .into_iter()
-    .filter_map(|(figure, name)| Some(clip_for(figure, library.clip(name?))))
-    .collect();
+    let following_name = given.clip_after.as_deref().or(given.clip.as_deref());
+    let starting_name = given.clip.as_deref();
+    let clips = [ClipRole::Starting, ClipRole::Following]
+        .into_iter()
+        .filter_map(|role| match role {
+            ClipRole::Starting => Some(clip_for(inputs.figure, library.clip(starting_name?))),
+            ClipRole::Following => {
+                Some(clip_for(inputs.figure_after, library.clip(following_name?)))
+            }
+        })
+        .collect();
     VectorContent { clips, library }
 }
 
