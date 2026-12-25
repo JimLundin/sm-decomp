@@ -230,14 +230,22 @@ fn compare_sample(
     let previous = &records.previous.wram;
     let current = &records.current.wram;
     let cut = records.cut;
-    let mut expected = reply(current)?;
+    let MusicReply { set, track, .. } = reply(current)?;
     let start = cursor(previous, NEXT)?;
-    expected.waiting = sound::MusicWaiting::Ready;
-    for offset in appended..CAPACITY {
-        if QueueEntry::read(current, start.wrapping_add(offset))?.passes != 0 {
-            expected.waiting = sound::MusicWaiting::Pending;
-        }
-    }
+    let keep_waiting = |waiting, offset| {
+        let entry = QueueEntry::read(current, start.wrapping_add(offset))?;
+        Ok(if entry.passes != 0 {
+            sound::MusicWaiting::Pending
+        } else {
+            waiting
+        })
+    };
+    let waiting = (appended..CAPACITY).try_fold(sound::MusicWaiting::Ready, keep_waiting)?;
+    let expected = MusicReply {
+        waiting,
+        set,
+        track,
+    };
     if sample == &expected {
         Ok(())
     } else {
