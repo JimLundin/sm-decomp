@@ -4,7 +4,7 @@ use super::{
 use crate::replay::{appearance, camera, compared, played};
 use game::production::blackout::StandingFrame;
 use game::state::video::Mode7;
-use types::Parts as _;
+use types::Parts;
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
