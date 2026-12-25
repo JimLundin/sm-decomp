@@ -188,7 +188,7 @@ pub(super) fn seed_comparison(
         .strict_sub(i128::try_from(age).map_err(|error| error.to_string())?)
         .strict_sub(i128::from(seed.movie_frame));
     let wram = history.get(offset).ok_or("missing seed frame")?;
-    let room = if u32::from(word(wram, 0x079b)?) == seed.room.0 {
+    let room = if oracle_record::room_seeds::Room(u32::from(word(wram, 0x079b)?)) == seed.room {
         SeedRoom::Same
     } else {
         SeedRoom::Different
