@@ -410,9 +410,7 @@ impl Samus {
             Course::BallMovesByIt | Course::InTheAir => self.vertical.speed,
         };
         let moved = self.move_vertical(by, t)?;
-        let stays =
-            course == Course::Pulled && footing == Footing::ChangingShape && moved.stop.is_none();
-        if stays {
+        if course == Course::Pulled && footing == Footing::ChangingShape && moved.stop.is_none() {
             travelled[vertical_heading(by)] = TravelDistance::ZERO;
             return Ok(VerticalContact::NONE);
         }
