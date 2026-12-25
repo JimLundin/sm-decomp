@@ -809,6 +809,37 @@ fn vector(id: &str) -> Vector {
     }
 }
 
+const EXPECTED_SCROLL_CONTACTS: [Contact; 7] = [
+    Contact::Inside {
+        inside: [2, 11],
+        point: InsidePoint::Bottom,
+    },
+    Contact::Inside {
+        inside: [2, 10],
+        point: InsidePoint::Centre,
+    },
+    Contact::Inside {
+        inside: [2, 9],
+        point: InsidePoint::Top,
+    },
+    Contact::Reached {
+        touch: [2, 12],
+        way: ContactWay::Down,
+    },
+    Contact::Reached {
+        touch: [2, 9],
+        way: ContactWay::Look,
+    },
+    Contact::Reached {
+        touch: [2, 12],
+        way: ContactWay::Look,
+    },
+    Contact::Reached {
+        touch: [2, 9],
+        way: ContactWay::Look,
+    },
+];
+
 #[test]
 fn a_floor_fit_look_reaches_the_scroll_owner_after_the_move() {
     let room = RoomRow {
@@ -847,36 +878,7 @@ fn a_floor_fit_look_reaches_the_scroll_owner_after_the_move() {
     let report = player_report(&carried, &body, PlayerVisit::Admitted(Parity::Even)).unwrap();
     let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
     let completed = complete(&mut receivers, Candidate { carried, report }).unwrap();
-    let expected = [
-        Contact::Inside {
-            inside: [2, 11],
-            point: InsidePoint::Bottom,
-        },
-        Contact::Inside {
-            inside: [2, 10],
-            point: InsidePoint::Centre,
-        },
-        Contact::Inside {
-            inside: [2, 9],
-            point: InsidePoint::Top,
-        },
-        Contact::Reached {
-            touch: [2, 12],
-            way: ContactWay::Down,
-        },
-        Contact::Reached {
-            touch: [2, 9],
-            way: ContactWay::Look,
-        },
-        Contact::Reached {
-            touch: [2, 12],
-            way: ContactWay::Look,
-        },
-        Contact::Reached {
-            touch: [2, 9],
-            way: ContactWay::Look,
-        },
-    ];
+    let expected = EXPECTED_SCROLL_CONTACTS;
     check_contacts("floor fit scroll relay", &expected, &receivers.requests);
     assert_eq!(completed.blocks.screens.kinds[1], ScreenKind::Open);
 }
