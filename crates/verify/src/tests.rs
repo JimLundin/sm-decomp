@@ -55,7 +55,9 @@ fn directional_observations_preserve_sign_fraction_and_direction() {
 
 #[test]
 fn source_reads_reject_truncation_and_preserve_endianness() {
-    let bytes = [0x31, 0x82, 0x49];
+    let complete: [u8; 3] = [0x31, 0x82, 0x49];
+    let expected_block: [u8; 2] = [0x82, 0x49];
+    let truncated: [u8; 2] = [0x31, 0x82];
     let byte = WramByte {
         name: "synthetic byte",
         offset: 2,
@@ -69,17 +71,17 @@ fn source_reads_reject_truncation_and_preserve_endianness() {
         offset: 1,
         len: 2,
     };
-    assert_eq!(byte.read(&bytes), Ok(0x49));
-    assert_eq!(word.read(&bytes), Ok(0x4982));
-    assert_eq!(block.read(&bytes), Ok(&bytes[1..]));
-    assert!(byte.read(&bytes[..2]).is_err());
-    assert!(word.read(&bytes[..2]).is_err());
-    assert!(block.read(&bytes[..2]).is_err());
+    assert_eq!(byte.read(&complete), Ok(0x49));
+    assert_eq!(word.read(&complete), Ok(0x4982));
+    assert_eq!(block.read(&complete), Ok(expected_block.as_slice()));
+    assert!(byte.read(&truncated).is_err());
+    assert!(word.read(&truncated).is_err());
+    assert!(block.read(&truncated).is_err());
     let outside = WramBlock {
         offset: u32::MAX,
         ..block
     };
-    assert!(outside.read(&bytes).is_err());
+    assert!(outside.read(&complete).is_err());
 }
 
 #[test]
