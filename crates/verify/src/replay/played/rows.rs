@@ -459,6 +459,33 @@ impl<'a> Rows<'a> {
             index: place,
             local: own,
         } = position;
+        self.admit_cache_through(place, cut)?;
+        let cache = self
+            .opened
+            .get_mut(place)
+            .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
+        if matches!(self.required_watch, Some(pc) if !cache.watched().contains(&pc)) {
+            return Err(data_failure(
+                Some(cut),
+                "missing required instruction watch",
+            ));
+        }
+        let first = cut.saturating_sub(own);
+        let record = record_in_row(cache, first, Frame(own))?;
+        let record_cut = if let Some(schedule) = self.lag_schedule
+            && (1..=super::lag_schedule::LAST).contains(&cut)
+        {
+            schedule.cut(cut, record.cut)?
+        } else {
+            record.cut
+        };
+        Ok(FrameRecord {
+            index: cut,
+            cut: record_cut,
+            ..record
+        })
+    }
+    fn admit_cache_through(&mut self, place: usize, cut: u64) -> Result<(), Outcome> {
         for pending in self.opened.len()..=place {
             let reached = self
                 .chain
@@ -473,25 +500,7 @@ impl<'a> Rows<'a> {
             self.opened
                 .push(Cache::open(self.cache, row).map_err(cache_failure(join))?);
         }
-        let cache = self
-            .opened
-            .get_mut(place)
-            .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-        if matches!(self.required_watch, Some(pc) if !cache.watched().contains(&pc)) {
-            return Err(data_failure(
-                Some(cut),
-                "missing required instruction watch",
-            ));
-        }
-        let first = cut.saturating_sub(own);
-        let mut record = record_in_row(cache, first, Frame(own))?;
-        record.index = cut;
-        if let Some(schedule) = self.lag_schedule
-            && (1..=super::lag_schedule::LAST).contains(&cut)
-        {
-            record.cut = schedule.cut(cut, record.cut)?;
-        }
-        Ok(record)
+        Ok(())
     }
 }
 
