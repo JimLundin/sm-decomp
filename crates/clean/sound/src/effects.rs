@@ -253,11 +253,11 @@ fn allocate(
     occupied: OccupiedVoices,
     echo_voices: &mut BTreeSet<VoiceId>,
 ) -> Option<Vec<PartState>> {
-    let voices: Vec<_> = POOL
-        .into_iter()
-        .filter(|&voice| !occupied.has(voice))
-        .take(count)
-        .collect();
+    let voices = Vec::from_iter(
+        POOL.into_iter()
+            .filter(|&voice| !occupied.has(voice))
+            .take(count),
+    );
     if voices.len() != count {
         return None;
     }
