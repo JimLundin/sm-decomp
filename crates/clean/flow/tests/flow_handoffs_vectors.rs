@@ -169,8 +169,9 @@ fn check_refused(vector: &FileStartVector) {
 fn check_routed(vector: &FileStartVector) {
     let id = &vector.id;
     let route = vector.route.expect("a route");
-    let MenuExit::Offered(way_out) = vector.menu_exit else {
-        panic!("{id}: a menu exit");
+    let way_out = match vector.menu_exit {
+        MenuExit::Offered(way_out) => way_out,
+        MenuExit::NoReport => panic!("{id}: a menu exit"),
     };
     assert_eq!(way_out.file_begins(), Some(route), "{id}: menu exit");
     let end = file_start_end(route);
