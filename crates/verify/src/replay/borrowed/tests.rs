@@ -76,10 +76,10 @@ phase = "per frame""#;
         |fields| INDEX.replacen(AUDIO_REFERENCE, &format!("{AUDIO_INPUT}\n{fields}"), 1);
 
     assert!(Index::parse(&published(REVERSED_FIELDS)).is_ok());
-    assert_invalid_audio_case(&published(UNRELATED));
-    assert_invalid_audio_case(&published(DUPLICATE));
-    assert_invalid_audio_case(&INDEX.replacen(AUDIO_FIELDS, DUPLICATE, 1));
-    assert_invalid_audio_case(&published(UNRELATED).replacen(AUDIO_FIELDS, DUPLICATE, 1));
+    assert_invalid_audio(&published(UNRELATED));
+    assert_invalid_audio(&published(DUPLICATE));
+    assert_invalid_audio(&INDEX.replacen(AUDIO_FIELDS, DUPLICATE, 1));
+    assert_invalid_audio(&published(UNRELATED).replacen(AUDIO_FIELDS, DUPLICATE, 1));
 }
 
 fn with_second_operation(original: &str, replacement: &str) -> String {
@@ -119,13 +119,13 @@ fn each_required_operation_has_one_distinct_supplier() {
     ] {
         let distinct = with_second_operation(first, second);
         assert!(Index::parse(&supply_second(&distinct, SECOND_REFERENCE)).is_ok());
-        assert_invalid_audio_case(&distinct);
-        assert_invalid_audio_case(&supply_second(&distinct, AUDIO_REFERENCE));
+        assert_invalid_audio(&distinct);
+        assert_invalid_audio(&supply_second(&distinct, AUDIO_REFERENCE));
     }
 
     let ambiguous = with_second_operation(AUDIO_FIELDS, REVERSED_FIELDS);
-    assert_invalid_audio_case(&supply_second(&ambiguous, SECOND_REFERENCE));
-    assert_invalid_audio_case(&supply_second(
+    assert_invalid_audio(&supply_second(&ambiguous, SECOND_REFERENCE));
+    assert_invalid_audio(&supply_second(
         &ambiguous,
         r#"dependency = "unrelated"
 provider = "unrelated"
@@ -134,7 +134,7 @@ phase = "unrelated""#,
     ));
 }
 
-fn assert_invalid_audio_case(source: &str) {
+fn assert_invalid_audio(source: &str) {
     assert_eq!(
         Index::parse(source).unwrap_err(),
         IndexFault::InvalidCase(CaseId("audio/native-control".into())),
