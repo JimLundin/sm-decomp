@@ -209,10 +209,8 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
     assert!(prefix_matches, "prefix retained");
     let suffix_matches = actual[strip.end..] == previous_vram[strip.end..];
     assert!(suffix_matches, "suffix retained");
-    let batch_matches = video.batch == before.batch;
-    assert!(batch_matches, "pending batch retained");
-    let committed_matches = video.committed == before.committed;
-    assert!(committed_matches, "registers retained");
+    assert!(video.batch == before.batch, "pending batch retained");
+    assert!(video.committed == before.committed, "registers retained");
     assert!(video.memory.cgram == before.memory.cgram && video.memory.oam == before.memory.oam);
 }
 
@@ -1210,16 +1208,17 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
         .split_at_checked(ENEMY_SHEETS_START)
         .unwrap();
     let (before_retained_words, _) = before.split_at_checked(ENEMY_SHEETS_START).unwrap();
-    let same = retained_words == before_retained_words;
-    assert!(same, "the doorway preserves the preceding VRAM");
+    assert!(
+        retained_words == before_retained_words,
+        "the doorway preserves the preceding VRAM"
+    );
     let matches_current = enemy_sheets == &current.vram[ENEMY_SHEETS_START..];
     assert!(matches_current, "the doorway publishes both sheets");
 
     let restored: Box<Video> =
         canonical::from_bytes(&canonical::try_to_bytes(published).unwrap()).unwrap();
-    let matches_restored = restored.as_ref() == published.as_ref();
     assert!(
-        matches_restored,
+        restored.as_ref() == published.as_ref(),
         "the physical video checkpoint preserves both sheets"
     );
     run.edit_room(|(_, room, ..)| room.video = restored);
