@@ -593,10 +593,10 @@ impl<W: World> MovementTurn<'_, W> {
             return self.go(axis);
         }
         let first = self.go(Axis { dist: long, ..axis })?;
-        if first.stop.is_some() {
-            return Ok(first);
+        match first {
+            hit @ Moved { stop: Some(_), .. } => Ok(hit),
+            Moved { stop: None, .. } => self.go(axis),
         }
-        self.go(axis)
     }
 
     pub(crate) fn slope_check(&self, b: Bounds, h: Heading) -> Asked<Option<Px>, W> {
