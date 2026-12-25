@@ -58,7 +58,12 @@ impl Default for Rules {
     fn default() -> Self {
         Self {
             reach: REACH,
-            door_radii: enum_map! { _ => REFERENCE_DOOR_RADIUS },
+            door_radii: enum_map! {
+                DoorKind::Door => REFERENCE_DOOR_RADIUS,
+                DoorKind::GetawayWall => REFERENCE_DOOR_RADIUS,
+                DoorKind::RidleyDoor => REFERENCE_DOOR_RADIUS,
+                DoorKind::ShaftDoor => REFERENCE_DOOR_RADIUS,
+            },
             poll: None,
             hold: None,
             strong_below: STRONG_BELOW,
