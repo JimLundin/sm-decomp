@@ -221,11 +221,12 @@ fn preview(
     let maps = crate::map::load(rom).map_err(|error| error.in_record("opening HUD"))?;
     let area = types::Area::try_from(loaded.area).map_err(|_| read.refused(Why::Layout))?;
     let map = maps.get(area);
+    let (horizontal_pixels, vertical_pixels) = start.her;
     let left = usize::from(loaded.map_position.x)
-        .saturating_add(usize::from(start.her.0 / 256))
+        .saturating_add(usize::from(horizontal_pixels / 256))
         .checked_sub(2)
         .ok_or_else(|| read.refused(Why::Layout))?;
-    let top = usize::from(loaded.map_position.y).saturating_add(usize::from(start.her.1 / 256));
+    let top = usize::from(loaded.map_position.y).saturating_add(usize::from(vertical_pixels / 256));
     let columns = usize::from(PAGE_COLUMNS);
     let mut preview = [[None; 5]; 3];
     let visible = preview
