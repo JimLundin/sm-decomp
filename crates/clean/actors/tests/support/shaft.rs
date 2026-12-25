@@ -29,6 +29,26 @@ use types::{Facing, Hit, Pair, PushFrames, Px, Side, VerticalSpeed};
 use super::source::Source;
 use crate::vent_fixture::vent_content;
 
+const TILT_SAMPLES: [TiltSample; 2] = [
+    TiltSample {
+        hold: 0,
+        diagonal: 250,
+        cross: 13,
+    },
+    TiltSample {
+        hold: 0,
+        diagonal: 256,
+        cross: 0,
+    },
+];
+
+const SHAFT_PLACEMENT: ShaftPlacement = ShaftPlacement {
+    centre: point([144, 75]),
+    vertical_speed: VerticalSpeed(types::ZERO),
+    facing: Facing::Left,
+    earlier_pose: EarlierShaftPose::Other,
+};
+
 #[test]
 fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
     let rules = Rules::default();
@@ -44,31 +64,13 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
             matrix: [256, 0, 0, 256],
         },
     };
-    let samples = [
-        TiltSample {
-            hold: 0,
-            diagonal: 250,
-            cross: 13,
-        },
-        TiltSample {
-            hold: 0,
-            diagonal: 256,
-            cross: 0,
-        },
-    ];
-    let track = TiltTrack::from_array(&samples);
-    let her = ShaftPlacement {
-        centre: point([144, 75]),
-        vertical_speed: VerticalSpeed(types::ZERO),
-        facing: Facing::Left,
-        earlier_pose: EarlierShaftPose::Other,
-    };
+    let track = TiltTrack::from_array(&TILT_SAMPLES);
     let _ = vent.run((anchor, rotation.view), None, (&vent_content(), &rules));
     let turn = actors::shaft::rotation::turn_shaft(
         &mut rotation,
         Some(StartShaftRotation),
         track,
-        Some(her),
+        Some(SHAFT_PLACEMENT),
     );
     assert_eq!(vent.offset, VentDrawOffset::ZERO);
     assert_eq!(turn.view.matrix, [250, 13, -13, 250]);
@@ -84,7 +86,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
     assert_eq!(during_scene.elevator, None);
 }
 
-fn point([x, y]: [u16; 2]) -> Pair<Px> {
+const fn point([x, y]: [u16; 2]) -> Pair<Px> {
     Pair {
         x: Wrapping(x),
         y: Wrapping(y),
