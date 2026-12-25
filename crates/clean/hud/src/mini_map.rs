@@ -55,12 +55,10 @@ const LAST_COLUMNS_SHIFT: Reading = Reading {
 };
 
 const fn reading(column: i32) -> Reading {
-    if column <= LEFT_SEAM_END {
-        FIRST_COLUMNS_SHIFT
-    } else if column >= RIGHT_SEAM_START {
-        LAST_COLUMNS_SHIFT
-    } else {
-        DIRECT
+    match column {
+        ..=LEFT_SEAM_END => FIRST_COLUMNS_SHIFT,
+        RIGHT_SEAM_START.. => LAST_COLUMNS_SHIFT,
+        _ => DIRECT,
     }
 }
 
