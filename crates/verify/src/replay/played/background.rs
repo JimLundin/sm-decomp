@@ -150,11 +150,12 @@ impl TiledLayer {
             Colours::Four => (4, low),
             Colours::Sixteen => (16, low | (pair(row.strict_add(TILE_SIDE))? << 2)),
         };
-        if index == 0 {
-            return Ok(None);
-        }
-        let offset = usize::from(cell.palette.0).strict_mul(stride);
-        Ok(Some(offset.strict_add(usize::from(index))))
+        Ok(if index == 0 {
+            None
+        } else {
+            let offset = usize::from(cell.palette.0).strict_mul(stride);
+            Some(offset.strict_add(usize::from(index)))
+        })
     }
 
     pub(super) fn sample(
