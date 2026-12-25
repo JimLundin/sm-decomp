@@ -461,23 +461,22 @@ fn selection_fields(
 }
 
 pub(crate) fn explored_bitmap(state: &HudState) -> Vec<u8> {
-    let mut explored = Vec::new();
-    for index in 0_u16..256 {
-        let byte = (0..8).fold(0_u8, |byte, bit| {
-            (byte << 1)
-                | u8::from(
-                    state.explored.contains(place(
-                        (index / 128)
-                            .saturating_mul(32)
-                            .saturating_add((index % 4).saturating_mul(8))
-                            .saturating_add(bit),
-                        (index % 128) / 4,
-                    )),
-                )
-        });
-        explored.push(byte);
-    }
-    explored
+    (0_u16..256)
+        .map(|index| {
+            (0..8).fold(0_u8, |byte, bit| {
+                (byte << 1)
+                    | u8::from(
+                        state.explored.contains(place(
+                            (index / 128)
+                                .saturating_mul(32)
+                                .saturating_add((index % 4).saturating_mul(8))
+                                .saturating_add(bit),
+                            (index % 128) / 4,
+                        )),
+                    )
+            })
+        })
+        .collect()
 }
 
 pub(crate) fn tilemap(state: &HudState) -> Result<Vec<u8>, TilemapFault> {
