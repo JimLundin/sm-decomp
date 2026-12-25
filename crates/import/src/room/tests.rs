@@ -75,21 +75,19 @@ fn a_header_and_its_states_decode() {
     assert_eq!(room.doors.at, RomAddress::new(0x8f, 0x9e91));
     assert_eq!(room.doors.doors, []);
     assert_eq!(room.conditional.len(), 1);
+    let conditional = &room.conditional[0];
+    assert_eq!(conditional.condition, Condition::Event(Event::PlanetAwake));
+    assert_eq!(conditional.state.at, RomAddress::new(0x8f, 0x8100));
+    assert_eq!(conditional.state.tileset, 7);
     assert_eq!(
-        room.conditional[0].condition,
-        Condition::Event(Event::PlanetAwake)
-    );
-    assert_eq!(room.conditional[0].state.at, RomAddress::new(0x8f, 0x8100));
-    assert_eq!(room.conditional[0].state.tileset, 7);
-    assert_eq!(
-        room.conditional[0].state.level.bytes,
+        conditional.state.level.bytes,
         [0x02, 0x00, 0x11, 0x22, 0x33]
     );
     let spike_air = data::level::Block {
         kind: data::level::BlockKind::SpikeAir(data::level::Bts(0x33)),
         tile: data::level::Tile::from_word(0x0211),
     };
-    assert_eq!(room.conditional[0].state.layers.layer1, [spike_air]);
+    assert_eq!(conditional.state.layers.layer1, [spike_air]);
 
     let default = &room.default;
     assert_eq!(default.at, RomAddress::new(0x8f, 0x8012));
@@ -240,11 +238,9 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
         }
     );
     assert_eq!(room.conditional.len(), 1);
-    assert_eq!(
-        room.conditional[0].condition,
-        Condition::Event(Event::PlanetAwake)
-    );
-    assert_eq!(room.conditional[0].state.at, RomAddress::new(0x8f, 0x9ecb));
+    let conditional = &room.conditional[0];
+    assert_eq!(conditional.condition, Condition::Event(Event::PlanetAwake));
+    assert_eq!(conditional.state.at, RomAddress::new(0x8f, 0x9ecb));
 
     let index = StateIndex(1);
     let state = room.state(index).unwrap();
