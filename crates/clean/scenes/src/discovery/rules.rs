@@ -57,18 +57,33 @@ impl Chase {
     #[must_use]
     pub(super) fn toward(self, target: i32, place: Coord, speed: Speed) -> ChaseStep {
         let directed_speed = if target >= place.whole() {
-            Speed(speed.0.saturating_add(self.rate.0).min(self.limit.0))
+            speed.increase_to(self.rate, self.limit)
         } else {
-            Speed(
-                speed
-                    .0
-                    .saturating_sub(self.rate.0)
-                    .max(self.limit.0.saturating_neg()),
-            )
+            speed.decrease_to(self.rate, self.limit)
         };
         ChaseStep {
             place: place.moved(directed_speed.per_frame()),
             speed: directed_speed,
         }
+    }
+}
+
+impl Speed {
+    fn increase_to(self, rate: Self, limit: Self) -> Self {
+        let Self(current) = self;
+        let Self(rate_word) = rate;
+        let Self(limit_word) = limit;
+        Self(current.saturating_add(rate_word).min(limit_word))
+    }
+
+    fn decrease_to(self, rate: Self, limit: Self) -> Self {
+        let Self(current) = self;
+        let Self(rate_word) = rate;
+        let Self(limit_word) = limit;
+        Self(
+            current
+                .saturating_sub(rate_word)
+                .max(limit_word.saturating_neg()),
+        )
     }
 }
