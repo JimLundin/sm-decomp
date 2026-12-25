@@ -256,7 +256,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
     assert!(matches!(
         restored.advance(input.into()).unwrap().scene,
         Some(SceneOutputs::CeresFlight(report)) if report.scene.is_none()
-            && matches!(&report.music.events[..], [flow::modes::OpeningEvent::Admitted(_)])
+            && matches!(report.music.events.as_slice(), [flow::modes::OpeningEvent::Admitted(_)])
     ));
     let Some(crate::ModeState::CeresFlight(state)) = &restored.state().mode else {
         panic!("restored flight owner");
