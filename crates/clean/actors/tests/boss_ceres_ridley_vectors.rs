@@ -31,8 +31,8 @@ use crate::support::station_effect_turn::StationEffectVector;
 use crate::support::steam_program::SteamProgramVector;
 use crate::support::warning::program::ProgramVector;
 use crate::support::warning::{
-    self as warning_vectors, EnglishCellRow, ScheduleVector, WarningEffectsRow, WarningLanguage,
-    WarningReference, WarningRow,
+    EnglishCellRow, ScheduleVector, WarningEffectsRow, WarningLanguage, WarningReference,
+    WarningRow,
 };
 use core::num;
 use core::num::Wrapping;
@@ -234,7 +234,7 @@ struct Vector {
     language: Option<WarningLanguage>,
     fade_steps: Option<u8>,
     passage: Option<WarningPassage>,
-    art: Option<Vec<Vec<warning_vectors::Art>>>,
+    art: Option<Vec<Vec<support::warning::Art>>>,
     text: Option<Vec<EnglishCellRow>>,
     arrival: Option<[u16; 2]>,
     pad: Option<SavedPad>,
@@ -841,7 +841,7 @@ fn drawn_row(figures: PadAndCoverFigures) -> DrawnRow {
     }
 }
 
-fn pad_and_cover(vector: &Vector, program: &PadProgram) -> PadAndCover {
+fn restore_elevator(vector: &Vector, program: &PadProgram) -> PadAndCover {
     PadAndCover {
         pad: vector.pad.as_ref().map(|row| row.restore(program)),
         cover: vector.cover.map(|position| Cover {
@@ -861,7 +861,7 @@ fn pad_step(vector: &Vector, program: &PadProgram) -> PadAndCoverStep {
         assert!(vector.arrival.is_none());
         let her_y = vector.her_y.expect("a run reads her height");
         let her_height = types::fixed(Wrapping(her_y), vector.her_fraction.unwrap_or(0));
-        pad_and_cover(vector, program).run(her_height, &rules, program)
+        restore_elevator(vector, program).run(her_height, &rules, program)
     }
 }
 
@@ -2225,7 +2225,9 @@ fn effects_row(
             );
             GetawaySoundRow::Getaway
         }),
-        push: effects.push.map(|OutOfTheWay| PushRow::OutOfTheWay),
+        push: effects
+            .push
+            .map(|actors::bosses::ridley::getaway::progress::OutOfTheWay| PushRow::OutOfTheWay),
         quake: effects.quake.map(
             |QuakeRequest {
                  kind:
@@ -2379,12 +2381,12 @@ fn check_warning(
         fade_steps: FadeSteps::new(vector.fade_steps.unwrap_or(0))
             .expect("a fade takes 0 to 14 steps"),
         language: vector.language.unwrap_or(WarningLanguage::English).into(),
-        foreground: warning_vectors::foreground(),
+        foreground: support::warning::foreground(),
     };
-    let warning_vectors::WarningTurnObservation {
+    let support::warning::WarningTurnObservation {
         state: actual,
         effects,
-    } = warning_vectors::run(
+    } = support::warning::run(
         vector.warning.as_ref().unwrap(),
         inputs,
         vector.art.as_deref(),
@@ -3295,7 +3297,7 @@ fn warning_program_traces_survive_restore() {
 
 #[test]
 fn escape_activation_does_not_republish_after_restore() {
-    warning_vectors::escape_activation_survives_restore();
+    support::warning::assert_escape_once();
 }
 
 #[test]

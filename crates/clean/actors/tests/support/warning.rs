@@ -611,7 +611,7 @@ pub(crate) fn run(
     }
 }
 
-pub(crate) fn escape_activation_survives_restore() {
+pub(crate) fn assert_escape_once() {
     let art = [WarningArtUpdate {
         sheet: WarningSheet::Sprites,
         first_tile: 0,
