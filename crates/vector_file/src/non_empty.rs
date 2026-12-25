@@ -5,7 +5,7 @@ use std::vec;
 use serde::Deserialize;
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-#[serde(try_from = "Vec<T>", bound(deserialize = "T: Deserialize<'de>"))]
+#[serde(try_from = "Vec<T>")]
 pub struct NonEmpty<T> {
     first: T,
     rest: Vec<T>,
