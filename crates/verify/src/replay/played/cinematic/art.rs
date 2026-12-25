@@ -47,7 +47,7 @@ pub(super) fn check(
         }
     }
     if native.main_screen.contains(Layer::Objects)
-        && !(native.objects.0 == 3
+        && !(native.objects == game::state::video::ObjectSelect(3)
             && native.objects == video.committed.objects
             && words.original.vram.get(0x6000..) == words.produced.vram.get(0x6000..)
             && words.original.palette.get(128..) == words.produced.palette.get(128..))
