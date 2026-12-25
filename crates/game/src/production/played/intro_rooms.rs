@@ -424,14 +424,13 @@ pub struct FirstTurn {
 }
 
 const fn outside_room(fault: super::Fault) -> Fault {
-    let outside = matches!(
+    if matches!(
         fault,
         super::Fault::Player(player::Unplayed::Refused(player::movement::Refused {
             reason: tilemap::MotionRefusal::Outside,
             ..
         }))
-    );
-    if outside {
+    ) {
         Fault::OutsideRoom
     } else {
         Fault::Samus(fault)
