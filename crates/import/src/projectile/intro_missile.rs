@@ -34,16 +34,17 @@ pub fn import_intro_missile(rom: Lorom<'_>) -> Result<IntroMissile, Refused> {
     }
     let exhaust_reader = impact_reader.record("intro missile exhaust");
     if exhaust_reader.word(Place::new(TRAIL_CODE, EMPTY_EXHAUST))? != 0 {
-        return Err(exhaust_reader.refused(Why::Layout));
+        Err(exhaust_reader.refused(Why::Layout))
+    } else {
+        Ok(IntroMissile {
+            sheet: pool.sheet.finish().0,
+            flight,
+            impact,
+            damage,
+            exhaust_offset: Offset { x: -4, y: -4 },
+            exhaust: exhaust(exhaust_reader)?,
+        })
     }
-    Ok(IntroMissile {
-        sheet: pool.sheet.finish().0,
-        flight,
-        impact,
-        damage,
-        exhaust_offset: Offset { x: -4, y: -4 },
-        exhaust: exhaust(exhaust_reader)?,
-    })
 }
 
 fn exhaust(read: Reader<'_>) -> Result<Vec<ExhaustFrame>, Refused> {
