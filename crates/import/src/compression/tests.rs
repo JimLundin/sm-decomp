@@ -117,9 +117,9 @@ fn a_copy_past_the_output_is_an_unwritten_reference() {
 
 #[test]
 fn output_past_a_bank_is_too_long() {
-    let mut stream: Vec<u8> = core::iter::repeat_n([0xe7, 0xff, 0x00], 65)
+    let stream: Vec<u8> = core::iter::repeat_n([0xe7, 0xff, 0x00], 65)
         .flatten()
+        .chain(core::iter::once(0xff))
         .collect();
-    stream.push(0xff);
     assert_eq!(decompress(&stream), Err(DecompressError::TooLong));
 }
