@@ -372,7 +372,7 @@ impl Samus {
             Effect::Halt => self.run.halt(),
             Effect::Moonfall => {
                 self.vertical
-                    .enter_spin_from_a_turn(self.run.dash, t.frame, t.rules);
+                    .spin_from_turn(self.run.dash, t.frame, t.rules);
             }
             Effect::Launch => self.run.launch(pose.facing),
             Effect::ComesToTheGround => self.vertical.settle_on_ground(),

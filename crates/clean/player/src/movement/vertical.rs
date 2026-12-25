@@ -159,7 +159,7 @@ impl Vertical {
         }
     }
 
-    pub(crate) fn enter_spin_from_a_turn(
+    pub(crate) fn spin_from_turn(
         &mut self,
         dash: Fixed,
         frame: &MovementFrame,
