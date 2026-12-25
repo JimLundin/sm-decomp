@@ -483,12 +483,13 @@ impl PictureVector {
         let actual = self.picture();
         let expected = self.after.clone().with_plane_coordinates();
         if actual == expected {
-            return None;
+            None
+        } else {
+            Some(format!(
+                "{}: expected {:?}, got {actual:?}",
+                self.id, self.after
+            ))
         }
-        Some(format!(
-            "{}: expected {:?}, got {actual:?}",
-            self.id, self.after
-        ))
     }
 
     fn check_colours(&self, shown: &[RidleyColours]) -> Option<String> {
@@ -522,12 +523,13 @@ impl PictureVector {
             })
             .collect();
         if actual == expected {
-            return None;
+            None
+        } else {
+            Some(format!(
+                "{}: expected {expected:?}, got {actual:?}",
+                self.id
+            ))
         }
-        Some(format!(
-            "{}: expected {expected:?}, got {actual:?}",
-            self.id
-        ))
     }
 
     fn picture(&self) -> PictureAfter {
