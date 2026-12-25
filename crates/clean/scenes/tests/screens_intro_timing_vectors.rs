@@ -1188,10 +1188,9 @@ fn check_entry(failures: &mut Failures, entry: &EntryPart, expected: &ExpectedEn
         player::intro_entry::state::Presence::Waiting { energy } => Some(energy),
         player::intro_entry::state::Presence::Created { .. } => None,
     };
-    let presence = if waiting.is_some() {
-        WaitingForSamus::Waiting
-    } else {
-        WaitingForSamus::Created
+    let presence = match waiting {
+        Some(_) => WaitingForSamus::Waiting,
+        None => WaitingForSamus::Created,
     };
     failures.check("waiting", expected.waiting, &presence);
     failures.check(
