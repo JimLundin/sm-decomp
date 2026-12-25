@@ -1,6 +1,6 @@
 use super::{Content, Fault, Rules, Run, Scene, display, explosion, landing_site, zebes};
 use crate::production::escape_departure::Output;
-use crate::production::played::frame::State as Clock;
+use crate::production::played::frame;
 use crate::state::video::{Oam, Video};
 use flow::modes::{
     CutEnd, CutOwner, CutTaken, DepartureScene, LoadAsk, LoaderWork, Publication, SceneObservation,
@@ -12,7 +12,7 @@ use scenes::zebes::HandOn;
 impl Run {
     pub(super) fn load(
         &mut self,
-        (video, clock): (&mut Video, &mut Clock),
+        (video, clock): (&mut Video, &mut frame::State),
         content: &Content,
         work: landing_site::Work,
     ) -> Result<Output, Fault> {
@@ -50,7 +50,7 @@ impl Run {
 
     pub(super) fn scene_cut(
         &mut self,
-        (video, clock, capacity): (&mut Video, &mut Clock, types::WholeEnergy),
+        (video, clock, capacity): (&mut Video, &mut frame::State, types::WholeEnergy),
         (content, rules): (&Content, Rules),
         cut: &explosion::Cut,
     ) -> Result<Output, Fault> {
