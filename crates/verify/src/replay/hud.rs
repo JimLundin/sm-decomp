@@ -96,7 +96,8 @@ fn byte(wram: &[u8], at: usize) -> Result<u8, Outcome> {
 }
 
 const fn decimal(value: u8) -> Option<u8> {
-    let (tens, units) = (value >> 4, value & 0x0f);
+    let tens = value >> 4;
+    let units = value & 0x0f;
     if tens > 9 || units > 9 {
         None
     } else {
