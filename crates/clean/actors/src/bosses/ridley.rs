@@ -35,7 +35,7 @@ use crate::bosses::ridley::fight::picture::{
 use crate::bosses::ridley::fight::ribs::FightRibs;
 use crate::bosses::ridley::fight::wings::FightWings;
 use crate::bosses::ridley::flight::{
-    Bound, Fight, HoverRuns, Ruled, STILL, Speed, Steered, flown, hover, short_of, slowed,
+    Bound, Fight, HoverInputs, HoverRuns, Ruled, STILL, Speed, Steered, flown, short_of, slowed,
 };
 use crate::bosses::ridley::flyby::GetawayEffects;
 use crate::bosses::ridley::getaway::GetawayBackdrop;
@@ -614,9 +614,12 @@ impl CeresRidley {
             FlightPhase::TakingOff => Ruled::FliesOn(Steered::flying(phase, STILL, hover_runs)),
             FlightPhase::Rising => Ruled::FliesOn(rising(position.y, speed, hover_runs)),
             FlightPhase::Slowing => Ruled::FliesOn(slowed(position.y, speed, hover_runs)),
-            FlightPhase::Hovering => {
-                fight.hover_rule(|| hover(position, speed, hover_runs, random))
-            }
+            FlightPhase::Hovering => fight.hover_rule(&HoverInputs {
+                position,
+                speed,
+                hover_runs,
+                random,
+            }),
         }
     }
 

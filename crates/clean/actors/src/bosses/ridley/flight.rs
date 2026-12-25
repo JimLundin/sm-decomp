@@ -96,14 +96,21 @@ pub struct Fight {
     pub hits_taken: u16,
 }
 
+pub(super) struct HoverInputs {
+    pub position: Pair<Px>,
+    pub speed: Pair<Speed>,
+    pub hover_runs: HoverRuns,
+    pub random: u16,
+}
+
 impl Fight {
-    pub(super) fn hover_rule(self, on_hover: impl FnOnce() -> Steered) -> Ruled {
+    pub(super) fn hover_rule(self, inputs: &HoverInputs) -> Ruled {
         if self.hits_taken >= HIS_HITS_LIMIT {
             Ruled::FakeHandoff
         } else if self.her_energy < HER_ENERGY_LIMIT {
             Ruled::PullAway
         } else {
-            Ruled::FliesOn(on_hover())
+            Ruled::FliesOn(inputs.steered())
         }
     }
 }
@@ -147,26 +154,29 @@ pub(super) fn slowed(y: Px, speed: Pair<Speed>, hover_runs: HoverRuns) -> Steere
     Steered::flying(phase, next_speed, hover_runs)
 }
 
-pub(super) fn hover(
-    position: Pair<Px>,
-    speed: Pair<Speed>,
-    hover_runs: HoverRuns,
-    random: u16,
-) -> Steered {
-    let pulled_speed = pulled_to(position, HIS_POINT, speed, PULL_DIVISOR);
-    let hovers_on = if is_near_hover(position) {
-        None
-    } else {
-        hover_runs.one_more()
-    };
-    let Some(remaining_hovers) = hovers_on else {
-        return Steered {
-            phase: RidleyPhase::Attacking(attack(random)),
-            speed: pulled_speed,
-            hover_runs: HoverRuns::NONE,
+impl HoverInputs {
+    fn steered(&self) -> Steered {
+        let &Self {
+            position,
+            speed,
+            hover_runs,
+            random,
+        } = self;
+        let pulled_speed = pulled_to(position, HIS_POINT, speed, PULL_DIVISOR);
+        let hovers_on = if is_near_hover(position) {
+            None
+        } else {
+            hover_runs.one_more()
         };
-    };
-    Steered::flying(FlightPhase::Hovering, pulled_speed, remaining_hovers)
+        let Some(remaining_hovers) = hovers_on else {
+            return Steered {
+                phase: RidleyPhase::Attacking(attack(random)),
+                speed: pulled_speed,
+                hover_runs: HoverRuns::NONE,
+            };
+        };
+        Steered::flying(FlightPhase::Hovering, pulled_speed, remaining_hovers)
+    }
 }
 
 const fn is_near_hover(position: Pair<Px>) -> bool {
