@@ -26,7 +26,7 @@ pub(super) fn compare(
     video: &Video,
 ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
     let display = crate::ppu::registers(&record.ppu);
-    if display.is_forced_blank() || display.brightness.0 == 0 {
+    if display.is_forced_blank() || display.brightness == game::state::video::Brightness(0) {
         return Ok(ObservationLanes {
             expected: Vec::new(),
             actual: Vec::new(),
