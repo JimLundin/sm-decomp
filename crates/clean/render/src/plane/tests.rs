@@ -181,18 +181,23 @@ fn plane_transforms() {
     assert_eq!(CLEARED.scroll, Pair { x: 0, y: 0 });
 
     for (index, case) in TRANSFORM_CASES.into_iter().enumerate() {
-        let mut pose = PlanePose::at(
+        let initial_pose = PlanePose::at(
             PlaneAngle(case.angle),
             PlaneZoom::held(case.zoom),
             case.pixels,
         );
         assert_eq!(
-            (pose.scroll.x.sub(), pose.scroll.y.sub()),
+            (initial_pose.scroll.x.sub(), initial_pose.scroll.y.sub()),
             (0, 0),
             "transform case {index}"
         );
-        pose.scroll.x = pose.scroll.x.with_sub(case.fractions.x);
-        pose.scroll.y = pose.scroll.y.with_sub(case.fractions.y);
+        let pose = PlanePose {
+            scroll: Pair {
+                x: initial_pose.scroll.x.with_sub(case.fractions.x),
+                y: initial_pose.scroll.y.with_sub(case.fractions.y),
+            },
+            ..initial_pose
+        };
         assert_eq!(
             pose.whole_pixels(),
             case.expected_scroll,
