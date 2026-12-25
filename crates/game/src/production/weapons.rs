@@ -405,16 +405,13 @@ fn draw_flying(
         .collect::<Option<Vec<_>>>()
         .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
     let layer = SpriteLayer::SamusShots;
-    let requests: Vec<_> = figures
-        .iter()
-        .map(|(figure, beam::ScreenCentre(screen))| {
-            let place = types::Pair {
-                x: screen.x.cast_signed(),
-                y: screen.y.cast_signed(),
-            };
-            SpriteDrawRequest::unclipped(layer, figure, place, Placing::Wrapping)
-        })
-        .collect();
+    let requests = Vec::from_iter(figures.iter().map(|(figure, beam::ScreenCentre(screen))| {
+        let place = types::Pair {
+            x: screen.x.cast_signed(),
+            y: screen.y.cast_signed(),
+        };
+        SpriteDrawRequest::unclipped(layer, figure, place, Placing::Wrapping)
+    }));
     let placed = sprite::contribution(
         budget::Rules::REFERENCE,
         &SpriteFrameOrder::only(layer),
