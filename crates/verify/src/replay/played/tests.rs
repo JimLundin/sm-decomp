@@ -734,10 +734,11 @@ fn selected_runs(
     }?;
     let selectors: Vec<&str> = asked.split_whitespace().collect();
     let selects = |selector: &str, run: &Listing| selector == run.row || selector == run.name();
-    let unknown: Vec<_> = selectors
-        .iter()
-        .filter(|selector| !listed.run.iter().any(|run| selects(selector, run)))
-        .collect();
+    let unknown = Vec::from_iter(
+        selectors
+            .iter()
+            .filter(|selector| !listed.run.iter().any(|run| selects(selector, run))),
+    );
     if !asked.is_empty() && selectors.is_empty() {
         Err("SM_PLAYED contains no selectors".into())
     } else if !unknown.is_empty() {
