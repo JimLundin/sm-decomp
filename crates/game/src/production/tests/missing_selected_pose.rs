@@ -42,7 +42,7 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
     let remaining = data::assets::samus::map::MAP
         .iter()
         .filter(|entry| entry.key != selected)
-        .map(|entry| *movement.pose(entry.key).unwrap())
+        .map(|entry| movement.pose(entry.key).copied().unwrap())
         .collect();
     movement.poses = super::MovementPoses::new(remaining).unwrap();
     assert!(movement.pose(initial).is_some());
