@@ -95,7 +95,8 @@ impl BabyProgram {
     #[must_use]
     pub fn new(rows: Program<BabyFamily>) -> Option<Self> {
         let program = Self(rows);
-        if !has_valid_rows(program.rows()) || !program.follows(INITIAL_ENTRANCE.at, None) {
+        if !has_valid_rows(program.rows()) || !program.can_follow_cursor(INITIAL_ENTRANCE.at, None)
+        {
             return None;
         }
         let expected = (0..FIDGET_SHOWS)
@@ -112,7 +113,7 @@ impl BabyProgram {
     }
 
     fn can_admit_show(&self, figure: BabyFigure) -> bool {
-        matches!(figure.step(self), Some(index) if self.follows(At::On(index), Some(figure)))
+        matches!(figure.step(self), Some(index) if self.can_follow_cursor(At::On(index), Some(figure)))
     }
 
     #[must_use]
@@ -120,13 +121,13 @@ impl BabyProgram {
         &self.0
     }
 
-    fn follows(&self, at: At, from: Option<BabyFigure>) -> bool {
+    fn can_follow_cursor(&self, at: At, from: Option<BabyFigure>) -> bool {
         [EVEN, ODD].into_iter().all(|random| {
             let ran = self.play(entrance(at), random);
             let next = ran.after.and_then(|cursor| self.rows().showing(cursor));
             let expected = expected_entrance(from, random);
             matches!(next, Some(show) if show.figure == expected.figure)
-                && expected.arrival.matches(signals(ran.handed))
+                && expected.arrival.has_matching_signals(signals(ran.handed))
         })
     }
 
@@ -193,7 +194,7 @@ enum BabyArrival {
 }
 
 impl BabyArrival {
-    fn matches(self, mut signals: impl Iterator<Item = BabySignal>) -> bool {
+    fn has_matching_signals(self, mut signals: impl Iterator<Item = BabySignal>) -> bool {
         let first = signals.next();
         let valid = match self {
             Self::Silent => first.is_none(),
