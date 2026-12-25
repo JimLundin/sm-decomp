@@ -396,7 +396,7 @@ fn assert_dispatch_events(
     assert_eq!(report.active, recipient.mode());
     assert_eq!(services(report), 1);
     assert_eq!(effects(report), effect_count);
-    let admissions: Vec<_> = report.events.iter().filter_map(admission).collect();
+    let admissions = Vec::from_iter(report.events.iter().filter_map(admission));
     assert_eq!(
         admissions,
         vec![&flow::modes::HandOn {
