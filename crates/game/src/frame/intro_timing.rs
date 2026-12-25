@@ -271,21 +271,22 @@ pub(in crate::production) fn motion(
 ) -> Result<super::intro_rooms::Motion<'_>, intro::Fault> {
     use player::appearance::{GrappleActivity, PulseObservations, Reading};
     if items.contains(types::Item::SpeedBooster) || items.contains(types::Item::GrappleBeam) {
-        return Err(intro::Fault::UnsupportedEquipment);
+        Err(intro::Fault::UnsupportedEquipment)
+    } else {
+        Ok(super::intro_rooms::Motion {
+            movement: &content.room.movement,
+            appearance: &content.room.appearance,
+            movement_rules: &content.rules.movement,
+            appearance_rules: &content.rules.appearance,
+            items,
+            sounds_waiting: sound::SoundsWaiting::NONE,
+            charge: player::appearance::Charge::new(0).ok_or(intro::Fault::IntroControls)?,
+            hurt: PulseObservations {
+                suit: Reading::Unreadable,
+                grapple: Reading::Read(GrappleActivity::Dormant),
+            },
+        })
     }
-    Ok(super::intro_rooms::Motion {
-        movement: &content.room.movement,
-        appearance: &content.room.appearance,
-        movement_rules: &content.rules.movement,
-        appearance_rules: &content.rules.appearance,
-        items,
-        sounds_waiting: sound::SoundsWaiting::NONE,
-        charge: player::appearance::Charge::new(0).ok_or(intro::Fault::IntroControls)?,
-        hurt: PulseObservations {
-            suit: Reading::Unreadable,
-            grapple: Reading::Read(GrappleActivity::Dormant),
-        },
-    })
 }
 
 impl Receiver<'_> {
