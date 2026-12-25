@@ -47,7 +47,7 @@ fn clearance_covers_flight_and_impact_frames_on_each_axis() {
             x: beam::Radius(1),
             y: beam::Radius(11),
         },
-        ..*impact.first().unwrap()
+        ..impact.first().copied().unwrap()
     });
     let content = PowerContent::new(source.clone()).unwrap();
     assert_eq!(
