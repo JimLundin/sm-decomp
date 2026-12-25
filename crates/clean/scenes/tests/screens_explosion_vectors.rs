@@ -28,7 +28,7 @@ use scenes::explosion::{
     FrameAdvance, HandOn, MapRegion, PublishedPicture, Rules, SceneDrawDescription, SceneEvent,
     StationObservation, StationState, backdrop_frame,
 };
-use scenes::zebes::HandOn as ZebesHandOn;
+use scenes::zebes;
 use scenes::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Serialize};
 use sound::{MusicHeard, MusicReply, MusicRequest, MusicWaiting};
@@ -1327,9 +1327,9 @@ impl CarriedRow {
         }
     }
 
-    fn flight(&self) -> ZebesHandOn<CarriedHealth, Sprites> {
+    fn flight(&self) -> zebes::HandOn<CarriedHealth, Sprites> {
         let carried = self.hand_on();
-        ZebesHandOn {
+        zebes::HandOn {
             finished: FinishedPasses(self.finished),
             health: carried.health,
             subtitles: carried.subtitles,
