@@ -520,7 +520,7 @@ pub fn update_trail(body: &mut ShotBody, slot: ShotSlot, rules: Rules, events: &
 }
 #[must_use]
 pub fn within_lifetime_view(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
-    camera.relative_centre(centre).within_lifetime_view()
+    camera.relative_centre(centre).is_in_view()
 }
 #[must_use]
 pub fn inside_view(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
@@ -716,13 +716,13 @@ impl<'a, W: World> UpdatePass<'a, W> {
         match (input.mode, input.clock) {
             (UpdateMode::ShotsOnly, _) => self.update_slots(state),
             (UpdateMode::CannonAndShots, CannonClock::Running) => {
-                self.fire_and_move(state, release)
+                self.launch_update(state, release)
             }
             (UpdateMode::CannonAndShots, CannonClock::Stopped) => Ok(()),
         }
     }
 
-    fn fire_and_move(&mut self, state: &mut State, release: Release<'_>) -> ContactResult<(), W> {
+    fn launch_update(&mut self, state: &mut State, release: Release<'_>) -> ContactResult<(), W> {
         match release {
             Release::Beam => self.launch_beam(state)?,
             Release::Missile(missile, supply) => self.release_missile(state, supply, missile),
@@ -931,7 +931,7 @@ pub fn missile_burst(
     }
     body.start_impact(impact_clip);
     *shot = ShotState::Impact { body: body.clone() };
-    cooldown.cap_after_missile_burst();
+    cooldown.cap_burst_cooldown();
     true
 }
 pub fn encounter_hit(state: &mut State, slot: ShotSlot, missile: &MissileContent) -> bool {
@@ -1084,7 +1084,7 @@ impl SpacedWeaponsTurn {
     ) -> Result<IntroFightUpdate, ContactRefusal<W::Refusal>> {
         let IntroFightTurn { pass, missile } = turn;
         let result = pass.transact(state, |transaction, current_state| {
-            transaction.fire_and_move(current_state, Release::Missile(missile, supply))
+            transaction.launch_update(current_state, Release::Missile(missile, supply))
         });
         let events = result.inspect_err(|_| state.cooldown = self.prior_cooldown)?;
         Ok(IntroFightUpdate {
@@ -1203,7 +1203,7 @@ impl ScreenCentre {
         self.0.x < SCREEN_WIDTH && self.is_within_height()
     }
 
-    fn within_lifetime_view(self) -> bool {
+    fn is_in_view(self) -> bool {
         let view = VIEW_LOW..VIEW_HIGH;
         view.contains(&self.0.x.cast_signed()) && view.contains(&self.0.y.cast_signed())
     }

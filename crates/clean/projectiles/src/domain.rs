@@ -65,7 +65,7 @@ impl ShotCooldown {
         low == 0
     }
 
-    pub(crate) const fn cap_after_missile_burst(&mut self) {
+    pub(crate) const fn cap_burst_cooldown(&mut self) {
         if !types::below(self.0, BURST_COOLDOWN_LIMIT) {
             *self = Self(BURST_COOLDOWN_CAP);
         }
