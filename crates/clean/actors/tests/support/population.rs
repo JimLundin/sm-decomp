@@ -290,10 +290,10 @@ fn placed_row(actor: &StationActor, placement: &PopulationPlacement, id: &str) -
 }
 
 fn vent_row(vent: actors::vent::Vent, mounted: VentPlacement) -> PlacedRow {
-    let wait = if let actors::vent::VentPhase::Placed(wait) = vent.phase {
-        Some(u16::from(wait.get()))
-    } else {
-        None
+    use actors::vent::VentPhase;
+    let wait = match vent.phase {
+        VentPhase::Placed(wait) => Some(u16::from(wait.get())),
+        VentPhase::AwaitingFirstPuff(_) | VentPhase::Playing(_) => None,
     };
     PlacedRow {
         actor: "Vent".to_owned(),
