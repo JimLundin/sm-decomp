@@ -14,8 +14,8 @@ const USUAL_PASSES: u16 = 8;
 const LONGEST_PASSES: u16 = 32_768;
 const EFFECT_HOLD_PASSES: u16 = 8;
 const CAPACITY: u16 = 8;
-const PLACES_BEFORE_THE_EIGHTH: u16 = 7;
-const LAST_PLACE_IN_A_SET: u16 = u16::MAX;
+const QUEUE_DROP_THRESHOLD: u16 = 7;
+const MAX_MUSIC_PLACE: u16 = u16::MAX;
 
 bounded_quantity! {
     pub struct MusicPasses(Bounded<NonZeroU16, USUAL_PASSES, LONGEST_PASSES>) as u16;
@@ -62,7 +62,7 @@ impl MusicEffectHold {
 }
 
 bounded_quantity! {
-    pub struct MusicPlace(Bounded<NonZeroU16, 1, LAST_PLACE_IN_A_SET>) as u16;
+    pub struct MusicPlace(Bounded<NonZeroU16, 1, MAX_MUSIC_PLACE>) as u16;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -794,10 +794,10 @@ impl MusicRequestState {
         }
         let playable = self.0.playable_count();
         if playable == usize::from(CAPACITY) {
-            self.lose_to_eight_waiting();
+            self.discard_waiting();
             return MusicOfferResult::Lost;
         }
-        if playable == usize::from(PLACES_BEFORE_THE_EIGHTH)
+        if playable == usize::from(QUEUE_DROP_THRESHOLD)
             && request.admission == MusicAdmission::DropAtSeven
         {
             return MusicOfferResult::Dropped;
@@ -876,7 +876,7 @@ impl MusicRequestState {
         }
     }
 
-    fn lose_to_eight_waiting(&mut self) {
+    fn discard_waiting(&mut self) {
         self.0.waiting.clear();
         self.0.left_behind = MusicQueueSize::FULL.one_fewer();
     }
