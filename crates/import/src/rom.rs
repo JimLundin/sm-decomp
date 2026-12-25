@@ -1,4 +1,4 @@
-use sha2::{Digest as _, Sha256};
+use sha2::{Digest, Sha256};
 
 #[cfg(test)]
 fn test_rom_path() -> std::path::PathBuf {
