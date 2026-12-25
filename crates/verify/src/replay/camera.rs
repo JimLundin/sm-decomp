@@ -144,10 +144,11 @@ pub(crate) fn validate_step(prior: &[u8], current: &[u8]) -> Result<(), Outcome>
             ));
         }
     }
-    if screens(prior)? != screens(current)? {
-        return Err(unsupported("camera unchanged borrowed scroll producer"));
+    if screens(prior)? == screens(current)? {
+        Ok(())
+    } else {
+        Err(unsupported("camera unchanged borrowed scroll producer"))
     }
-    Ok(())
 }
 fn screens(wram: &[u8]) -> Result<&[u8], Outcome> {
     crate::source::SCROLLS
