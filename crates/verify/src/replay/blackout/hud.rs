@@ -85,11 +85,11 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         [] => Ok(Vec::new()),
         [
             VramTransfer {
-                to,
+                to: game::state::video::VramWord(0x5820),
                 step: VramStep::Row,
                 words,
             },
-        ] if to.0 == 0x5820 => Ok(words.iter().flat_map(|word| word.to_le_bytes()).collect()),
+        ] => Ok(words.iter().flat_map(|word| word.to_le_bytes()).collect()),
         _ => Err(bad()),
     }?;
     fields(
