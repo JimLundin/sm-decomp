@@ -147,7 +147,7 @@ impl Samus {
         let start = *self;
         let mut travelled = DirectionalTravels::default();
         self.vertical.end_rise(situation.doing, t.frame.pad);
-        let posed = if self.rides_the_elevator(t.frame) {
+        let posed = if self.is_riding_elevator(t.frame) {
             let _ = self.vertical_step(t.rules.elevator_descent, &mut travelled, t)?;
             PosedMovement::STILL
         } else if self.pose.facing == Facing::Screen {

@@ -58,7 +58,7 @@ impl Samus {
         let start = &moves.start;
         let frame = t.frame;
         let contact = self.contact(moves, situation, t);
-        if start.rides_the_elevator(frame) {
+        if start.is_riding_elevator(frame) {
             return Selection {
                 choice: Choice::instead(start.pose),
                 contact,

@@ -242,7 +242,7 @@ impl Samus {
         Ok(proposal)
     }
 
-    pub(crate) fn rides_the_elevator(&self, f: &MovementFrame) -> bool {
+    pub(crate) fn is_riding_elevator(&self, f: &MovementFrame) -> bool {
         self.pose.facing == Facing::Screen && f.elevator.is_moving()
     }
 
