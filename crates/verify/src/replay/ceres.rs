@@ -199,10 +199,11 @@ pub(crate) fn seed(wram: &[u8], slot: Slot, program: &DoorProgram) -> Result<Cer
             counter: None,
         },
     };
-    if modeled_presentation(&door, program) != Some(observed) {
-        return Err(unsupported("Ceres door presentation at seed"));
+    if modeled_presentation(&door, program) == Some(observed) {
+        Ok(door)
+    } else {
+        Err(unsupported("Ceres door presentation at seed"))
     }
-    Ok(door)
 }
 
 fn wait(wram: &[u8], slot: Slot) -> Result<Frames, Outcome> {
