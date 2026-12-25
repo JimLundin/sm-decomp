@@ -65,10 +65,10 @@ pub(crate) fn rising_hold(
     clip: &Clip,
     rules: &AppearanceRules,
 ) -> ClipProgress {
-    let holds = inputs.heading_down != super::inputs::DrawVerticalHeading::Down
+    if inputs.heading_down != super::inputs::DrawVerticalHeading::Down
         && clip.marks.rising == Some(progress.step())
-        && progress.time_left() == Frames::LAST;
-    if holds {
+        && progress.time_left() == Frames::LAST
+    {
         ClipProgress::new(progress.step(), rules.rising_frames.before_the_run_down())
     } else {
         progress
