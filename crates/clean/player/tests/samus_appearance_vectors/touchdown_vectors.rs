@@ -50,15 +50,15 @@ const VIEW: [u16; 2] = [0, 0];
 
 impl ArrivalVector {
     fn run(&self) {
-        let moves = match &self.moves {
+        let moves = match self.moves {
             Some(Moves {
                 pose_change,
                 centre,
                 touchdown,
             }) => AppearanceMoves::Moved {
-                pose_change: *pose_change,
-                centre: point(*centre),
-                touchdown: *touchdown,
+                pose_change,
+                centre: point(centre),
+                touchdown,
             },
             None => AppearanceMoves::Held,
         };
