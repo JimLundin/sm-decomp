@@ -8,11 +8,11 @@ use super::readers::{
 use super::result::Outcome;
 use super::{Sources, appearance, camera, data_failure, production_failure, progress, weapons};
 use crate::cache::Cache;
-use game::production::escape_departure::Output as EscapeOutput;
-use game::production::escape_departure::State as Escape;
+use game::production::escape_departure;
+
 use game::production::{
-    Borrowed, Content as WorldContent, FrameInput, Production, ProductionContent,
-    ProductionOutputs, ProductionRules, ProjectileContent, ProjectileOutputs, Selection, System,
+    self, Borrowed, FrameInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
+    ProjectileContent, ProjectileOutputs, Selection, System,
 };
 use game::production::{SceneContent, SceneFrame};
 
@@ -57,10 +57,10 @@ impl Witness {
     pub(crate) fn valid_for(case: &Case) -> bool {
         let declared = case.expectations.provider == ExpectedProvider::WitnessedRecordCache;
         declared == case.ordinary_witness.is_some()
-            && !matches!(case.ordinary_witness.as_ref(), Some(witness) if !witness.binds(case))
+            && !matches!(case.ordinary_witness.as_ref(), Some(witness) if !witness.is_witness_for(case))
     }
 
-    fn binds(&self, case: &Case) -> bool {
+    fn is_witness_for(&self, case: &Case) -> bool {
         match self {
             Self::WallCells {
                 source, reached, ..
@@ -246,11 +246,11 @@ fn weapons_recipe(
         }),
         selected_systems: types::set_of([System::Projectiles]),
     };
-    let production_content = WorldContent {
+    let production_content = production::Content {
         projectiles: Some(ProjectileContent::Ordinary(Box::new(
             content.weapons.clone(),
         ))),
-        ..WorldContent::default()
+        ..production::Content::default()
     };
     let (source, actual) = if case.inputs == InputProvider::ScopedShotDrawingInputs {
         let fixtures = case.fixture_pair()?;
@@ -308,9 +308,9 @@ fn scene_seed(world: game::State) -> RecipeSeed {
 }
 
 fn scene_content(scene: SceneContent) -> ProductionContent {
-    WorldContent {
+    production::Content {
         scene: Some(scene),
-        ..WorldContent::default()
+        ..production::Content::default()
     }
 }
 
@@ -338,9 +338,9 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
         appearance: Some(appearance::seed(wram, &content)?),
         ..game::State::default()
     };
-    let clips = WorldContent {
+    let clips = production::Content {
         appearance: Some(Box::new(content.model.clone())),
-        ..WorldContent::default()
+        ..production::Content::default()
     };
     Ok(Recipe {
         source: InputContext::Appearance(content.clone()),
@@ -377,7 +377,7 @@ fn recipe(
                     world: Box::new(world),
                     selected_systems: types::set_of([System::Camera]),
                 },
-                content: WorldContent::default(),
+                content: production::Content::default(),
                 rules: ProductionRules::default(),
             }
         }
@@ -423,7 +423,7 @@ fn recipe(
                 }),
                 selected_systems: types::set_of([System::Progress]),
             },
-            content: WorldContent::default(),
+            content: production::Content::default(),
             rules: game::production::Rules {
                 progress: session::progress::Rules::reference(),
                 ..game::production::Rules::default()
@@ -607,8 +607,11 @@ impl Expected {
     }
 }
 
-fn zebes_colours(state: &Escape, cut: Option<u64>) -> Result<Vec<Observation>, Outcome> {
-    let Escape::Zebes(zebes) = state else {
+fn zebes_colours(
+    state: &escape_departure::State,
+    cut: Option<u64>,
+) -> Result<Vec<Observation>, Outcome> {
+    let escape_departure::State::Zebes(zebes) = state else {
         return Err(data_failure(cut, "recorded Zebes state"));
     };
     super::colour_effects::actual(zebes)
@@ -629,7 +632,7 @@ impl Actual {
                 actual.initial(production)
             }
             (Self::ColourEffects, _, output)
-                if matches!(output.escape(), Some(EscapeOutput::Zebes(_))) =>
+                if matches!(output.escape(), Some(escape_departure::Output::Zebes(_))) =>
             {
                 let state = production
                     .escape()
@@ -637,7 +640,7 @@ impl Actual {
                 zebes_colours(state, Some(cut))
             }
             (Self::Explosion(content), _, output) => match output.escape() {
-                Some(EscapeOutput::Explosion(explosion)) => {
+                Some(escape_departure::Output::Explosion(explosion)) => {
                     super::explosion::scoped::actual(production, Some(explosion), content)
                 }
                 _ => Err(data_failure(Some(cut), "recorded explosion scope")),
@@ -645,7 +648,9 @@ impl Actual {
             (Self::Departure, _, output)
                 if matches!(
                     output.escape(),
-                    Some(EscapeOutput::Explosion(_) | EscapeOutput::Zebes(_))
+                    Some(
+                        escape_departure::Output::Explosion(_) | escape_departure::Output::Zebes(_)
+                    )
                 ) =>
             {
                 super::departure::scoped::actual(production)
