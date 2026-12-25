@@ -200,10 +200,15 @@ pub(crate) fn check(
     if run.departure.entry_door != placement.door {
         return Err(differs("entry-door"));
     }
-    let mut actual_room = carry.room.clone();
-    if carry.landing.entrance() == Entrance::LandingSite {
-        actual_room.station = 0x12;
-    }
+    let room = carry.room.clone();
+    let actual_room = Room {
+        station: if carry.landing.entrance() == Entrance::LandingSite {
+            0x12
+        } else {
+            room.station
+        },
+        ..room
+    };
     if actual_room != placement.room
         || placement.area != carry.landing.area()
         || Some(placement.maps) != carry.landing.maps()
