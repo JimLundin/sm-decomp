@@ -20,7 +20,12 @@ pub fn directional_travel(
     wram: &[u8],
 ) -> Result<player::movement::DirectionalTravels, DecodeError> {
     let mut travels = player::movement::DirectionalTravels::default();
-    for (direction, [whole, fraction]) in source::SAMUS_DIRECTIONAL_TRAVEL {
+    for source::DirectionalTravelWords {
+        direction,
+        whole,
+        fraction,
+    } in source::SAMUS_DIRECTIONAL_TRAVEL
+    {
         travels[direction] = player::movement::TravelDistance(types::fixed(
             core::num::Wrapping(whole.read(wram)?),
             fraction.read(wram)?,

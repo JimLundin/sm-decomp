@@ -1258,59 +1258,57 @@ pub const SAMUS_BOUNCE_STATE: WramWord = WramWord {
     offset: 0x0B20,
 };
 
-pub const SAMUS_DIRECTIONAL_TRAVEL: [(player::movement::Direction, [WramWord; 2]); 4] = [
-    (
-        player::movement::Direction::Left,
-        [
-            WramWord {
-                name: "SAMUS_LEFT_TRAVEL",
-                offset: 0x0DAA,
-            },
-            WramWord {
-                name: "SAMUS_LEFT_TRAVEL_FRACTION",
-                offset: 0x0DAC,
-            },
-        ],
-    ),
-    (
-        player::movement::Direction::Right,
-        [
-            WramWord {
-                name: "SAMUS_RIGHT_TRAVEL",
-                offset: 0x0DAE,
-            },
-            WramWord {
-                name: "SAMUS_RIGHT_TRAVEL_FRACTION",
-                offset: 0x0DB0,
-            },
-        ],
-    ),
-    (
-        player::movement::Direction::Up,
-        [
-            WramWord {
-                name: "SAMUS_UP_TRAVEL",
-                offset: 0x0DB2,
-            },
-            WramWord {
-                name: "SAMUS_UP_TRAVEL_FRACTION",
-                offset: 0x0DB4,
-            },
-        ],
-    ),
-    (
-        player::movement::Direction::Down,
-        [
-            WramWord {
-                name: "SAMUS_DOWN_TRAVEL",
-                offset: 0x0DB6,
-            },
-            WramWord {
-                name: "SAMUS_DOWN_TRAVEL_FRACTION",
-                offset: 0x0DB8,
-            },
-        ],
-    ),
+pub struct DirectionalTravelWords {
+    pub direction: player::movement::Direction,
+    pub whole: WramWord,
+    pub fraction: WramWord,
+}
+
+pub const SAMUS_DIRECTIONAL_TRAVEL: [DirectionalTravelWords; 4] = [
+    DirectionalTravelWords {
+        direction: player::movement::Direction::Left,
+        whole: WramWord {
+            name: "SAMUS_LEFT_TRAVEL",
+            offset: 0x0DAA,
+        },
+        fraction: WramWord {
+            name: "SAMUS_LEFT_TRAVEL_FRACTION",
+            offset: 0x0DAC,
+        },
+    },
+    DirectionalTravelWords {
+        direction: player::movement::Direction::Right,
+        whole: WramWord {
+            name: "SAMUS_RIGHT_TRAVEL",
+            offset: 0x0DAE,
+        },
+        fraction: WramWord {
+            name: "SAMUS_RIGHT_TRAVEL_FRACTION",
+            offset: 0x0DB0,
+        },
+    },
+    DirectionalTravelWords {
+        direction: player::movement::Direction::Up,
+        whole: WramWord {
+            name: "SAMUS_UP_TRAVEL",
+            offset: 0x0DB2,
+        },
+        fraction: WramWord {
+            name: "SAMUS_UP_TRAVEL_FRACTION",
+            offset: 0x0DB4,
+        },
+    },
+    DirectionalTravelWords {
+        direction: player::movement::Direction::Down,
+        whole: WramWord {
+            name: "SAMUS_DOWN_TRAVEL",
+            offset: 0x0DB6,
+        },
+        fraction: WramWord {
+            name: "SAMUS_DOWN_TRAVEL_FRACTION",
+            offset: 0x0DB8,
+        },
+    },
 ];
 
 pub const CINEMATIC_ACTIVE: WramWord = WramWord {
