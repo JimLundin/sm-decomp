@@ -149,16 +149,16 @@ pub(crate) fn start(
     if word(&previous.wram, source::GAME_STATE)? != PREPARING {
         return Ok(Readiness::NotYet);
     }
-    if standard_objects_started(current) {
+    if has_started_objects(current) {
         return Ok(Readiness::StandardBackground);
     }
-    if standard_objects_started(previous) && matches!(current.cut, Cut::VblankWithoutNmi) {
+    if has_started_objects(previous) && matches!(current.cut, Cut::VblankWithoutNmi) {
         return Ok(Readiness::StandardObjectsFinished);
     }
-    if startup_beam_published(previous, current) {
+    if has_published_beam(previous, current) {
         return Ok(Readiness::BeamGraphics);
     }
-    if room_effects_initialized(current) && !room_effects_initialized(previous) {
+    if has_initialized_effects(current) && !has_initialized_effects(previous) {
         return Ok(Readiness::RoomEffects);
     }
     if enemy_tiles_written(previous, current)?.is_some() {
@@ -183,12 +183,12 @@ pub(crate) fn start(
 }
 
 #[cfg(test)]
-const fn standard_objects_started(record: &FrameRecord) -> bool {
+const fn has_started_objects(record: &FrameRecord) -> bool {
     matches!(record.cut, Cut::VblankWithoutNmi) && record.cpu.k == 0x82 && record.cpu.pc == 0x8327
 }
 
 #[cfg(test)]
-fn startup_beam_published(previous: &FrameRecord, current: &FrameRecord) -> bool {
+fn has_published_beam(previous: &FrameRecord, current: &FrameRecord) -> bool {
     super::finished(current)
         && source::VRAM_WRITE_QUEUE_TAIL.read(&previous.wram) == Ok(7)
         && matches!(source::VRAM_WRITE_QUEUE.read(&previous.wram), Ok(queue)
@@ -197,7 +197,7 @@ fn startup_beam_published(previous: &FrameRecord, current: &FrameRecord) -> bool
 }
 
 #[cfg(test)]
-fn room_effects_initialized(record: &FrameRecord) -> bool {
+fn has_initialized_effects(record: &FrameRecord) -> bool {
     let stack_base = usize::from(record.cpu.s);
     let return_address = |offset: usize, address: u16| {
         let start = stack_base.saturating_add(offset);
