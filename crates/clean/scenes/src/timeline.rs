@@ -65,7 +65,7 @@ pub enum TimelineWork {
 }
 
 impl TimelineWork {
-    const fn admits(self, cut: CutEnd) -> bool {
+    const fn can_advance(self, cut: CutEnd) -> bool {
         matches!(self, Self::EveryCut) || !cut.is_unfinished()
     }
 }
@@ -228,7 +228,7 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
         let Some(row) = self.current_row() else {
             return TimelinePosition::Exhausted;
         };
-        if !row.work().admits(self.opportunity.work) {
+        if !row.work().can_advance(self.opportunity.work) {
             return TimelinePosition::At(self.start);
         }
         if let (At::On(_), TimelineRow::Hold(hold)) = (self.start.at, row) {
@@ -306,7 +306,7 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
     }
 
     fn carry_out(&mut self, index: StepIndex, row: &TimelineRow<T>) -> Flow {
-        if !row.work().admits(self.opportunity.work) {
+        if !row.work().can_advance(self.opportunity.work) {
             return Flow::Stay;
         }
         match row {
