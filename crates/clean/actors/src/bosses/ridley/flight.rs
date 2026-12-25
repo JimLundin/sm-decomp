@@ -146,7 +146,7 @@ pub(super) fn slowed(y: Px, speed: Pair<Speed>, hover_runs: HoverRuns) -> Steere
         y: speed.y + SLOWING,
         ..speed
     };
-    let phase = if short_of(y, HOVERS_ABOVE) {
+    let phase = if is_before_edge(y, HOVERS_ABOVE) {
         FlightPhase::Hovering
     } else {
         FlightPhase::Slowing
@@ -208,7 +208,7 @@ impl Steered {
         hover_runs: HoverRuns,
     ) -> Self {
         Self {
-            phase: if short_of(position.y, RETREAT_POINT.y) {
+            phase: if is_before_edge(position.y, RETREAT_POINT.y) {
                 RidleyPhase::CoastingAbove(CoastRuns::FULL)
             } else {
                 RidleyPhase::Retreating
@@ -311,7 +311,7 @@ fn pulled(p: Px, q: Px, v: Speed, divisor: u16) -> Speed {
     }
 }
 
-pub(super) const fn short_of(at: Px, edge: Px) -> bool {
+pub(super) const fn is_before_edge(at: Px, edge: Px) -> bool {
     is_pixel_below(at, edge)
 }
 
@@ -335,9 +335,9 @@ impl Span {
             speed: Wrapping(0),
             bound: Some(bound),
         };
-        if short_of(next_whole, Wrapping(self.least.cast_unsigned())) {
+        if is_before_edge(next_whole, Wrapping(self.least.cast_unsigned())) {
             stopped(self.least, self.short)
-        } else if !short_of(next_whole, Wrapping(self.most.cast_unsigned())) {
+        } else if !is_before_edge(next_whole, Wrapping(self.most.cast_unsigned())) {
             stopped(self.most, self.past)
         } else {
             AxisMove {

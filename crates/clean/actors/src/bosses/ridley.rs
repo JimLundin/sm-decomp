@@ -35,7 +35,8 @@ use crate::bosses::ridley::fight::picture::{
 use crate::bosses::ridley::fight::ribs::FightRibs;
 use crate::bosses::ridley::fight::wings::FightWings;
 use crate::bosses::ridley::flight::{
-    Bound, Fight, HoverInputs, HoverRuns, Ruled, STILL, Speed, Steered, flown, short_of, slowed,
+    Bound, Fight, HoverInputs, HoverRuns, Ruled, STILL, Speed, Steered, flown, is_before_edge,
+    slowed,
 };
 use crate::bosses::ridley::flyby::GetawayEffects;
 use crate::bosses::ridley::getaway::GetawayBackdrop;
@@ -774,7 +775,7 @@ fn rising(y: Px, speed: Pair<Speed>, hover_runs: HoverRuns) -> Steered {
         y: speed.y - RISE_PULL,
         ..speed
     };
-    if short_of(y, SLOWS_ABOVE) {
+    if is_before_edge(y, SLOWS_ABOVE) {
         slowed(y, flight_speed, hover_runs)
     } else {
         Steered::flying(FlightPhase::Rising, flight_speed, hover_runs)
