@@ -1,6 +1,6 @@
 use super::*;
 use crate::lock::Start;
-use std::fmt::Write as _;
+use std::fmt::Write;
 use std::num::TryFromIntError;
 
 const SHA: &str = "36f9967524b6959d84129fe8fc770ce83127c08b51bfaf8dd066208e9383a172";
