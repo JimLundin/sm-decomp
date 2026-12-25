@@ -341,7 +341,7 @@ fn passage_body_vectors() {
             .body
             .picture(&content)
             .expect("expected the picture");
-        let (id, source) = (&vector.id, &vector.source);
+        let PassageVector { id, source, .. } = vector;
         assert_eq!(
             bodies.ordinary.is_some(),
             vector.ordinary == Drawn::Visible,
