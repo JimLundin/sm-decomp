@@ -135,15 +135,16 @@ fn slope_contact(s: Slope, h: Heading, at: Pair<Px>) -> Option<SlopeContact> {
     let depth = s.depth.get(usize::from(column));
     let past = row + ONE - depth.copied().unwrap_or(FAR_PAST);
     if is_negative_pixel(past) {
-        return None;
-    }
-    match (s.faces, h) {
-        (SlopeFaces::Floor, Heading::Down) => Some(SlopeContact::Floor { past }),
-        (SlopeFaces::Ceiling, Heading::Left | Heading::Right | Heading::Up) => {
-            Some(SlopeContact::Ceiling { past })
+        None
+    } else {
+        match (s.faces, h) {
+            (SlopeFaces::Floor, Heading::Down) => Some(SlopeContact::Floor { past }),
+            (SlopeFaces::Ceiling, Heading::Left | Heading::Right | Heading::Up) => {
+                Some(SlopeContact::Ceiling { past })
+            }
+            (SlopeFaces::Floor, Heading::Left | Heading::Right | Heading::Up)
+            | (SlopeFaces::Ceiling, Heading::Down) => None,
         }
-        (SlopeFaces::Floor, Heading::Left | Heading::Right | Heading::Up)
-        | (SlopeFaces::Ceiling, Heading::Down) => None,
     }
 }
 
