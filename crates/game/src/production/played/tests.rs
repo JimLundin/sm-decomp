@@ -15,7 +15,7 @@ use actors::door::CeresDoor;
 use actors::population::stage::Stage;
 use core::num::Wrapping;
 use data::assets::art::{TILE_SIDE, Tile};
-use data::assets::ridley_ribs::{Art as RibsArt, STRIP_TILES};
+use data::assets::ridley_ribs::{self, STRIP_TILES};
 use data::assets::samus::PoseContent;
 use hud::{
     CancelButton, CountdownRuns, FrameCount, HerMap, HudPictures, SelectButton, StockAtStart,
@@ -250,8 +250,8 @@ pub(super) fn content() -> Content {
 
 pub(super) fn world() -> data::assets::world::World {
     use data::assets::world::{
-        Arrival, Back, DoorRule, Doorway, Heading, ItemLighting, MapPlace, Pair as Place, Room,
-        RoomSetup, ScreenCoordinate, Version, World,
+        self, Arrival, Back, DoorRule, Doorway, Heading, ItemLighting, MapPlace, Room, RoomSetup,
+        ScreenCoordinate, Version, World,
     };
     let here = data::assets::world::rooms::CERES_ELEVATOR_ROOM;
     let version = Version {
@@ -292,7 +292,7 @@ pub(super) fn world() -> data::assets::world::World {
         room: here,
         arrival: Arrival {
             way: Heading::Right,
-            view: Place {
+            view: world::Pair {
                 x: ScreenCoordinate(0),
                 y: ScreenCoordinate(0),
             },
@@ -498,11 +498,11 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
     }
 }
 
-fn ribs_art() -> RibsArt {
+fn ribs_art() -> ridley_ribs::Art {
     let strips = |top, bottom| {
         [top, bottom].map(|pixel| [Tile([[pixel; TILE_SIDE]; TILE_SIDE]); STRIP_TILES])
     };
-    RibsArt {
+    ridley_ribs::Art {
         closed: strips(1, 2),
         partly_open: strips(3, 4),
         wide: strips(5, 6),
@@ -1072,15 +1072,13 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
 
 #[test]
 fn production_restores_a_room_and_advances_without_the_original_owner() {
-    use crate::production::{
-        Content as WorldContent, Production, Rules as WorldRules, SceneContent, SceneFrame,
-    };
+    use crate::production::{self, Production, SceneContent, SceneFrame};
     use std::sync::Arc;
 
     let content = SceneContent::Played(Arc::new(content()));
-    let rules = WorldRules {
+    let rules = production::Rules {
         played: Some(Arc::new(rules())),
-        ..WorldRules::default()
+        ..production::Rules::default()
     };
     let room = falling();
     let mut live = Production::admit_scene_state(
@@ -1116,9 +1114,9 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
 
     let mut restored = Production::restore(
         &saved,
-        WorldContent {
+        production::Content {
             scene: Some(content),
-            ..WorldContent::default()
+            ..production::Content::default()
         },
         rules,
     )
