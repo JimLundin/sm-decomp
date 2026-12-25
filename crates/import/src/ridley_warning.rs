@@ -266,9 +266,10 @@ fn transfer_list<T, const N: usize>(
         })
         .collect::<Result<Vec<T>, Refused>>()?;
     if read.word(RomAddress::new(BANK, offset))? != 0 {
-        return Err(read.refused(Why::Layout));
+        Err(read.refused(Why::Layout))
+    } else {
+        values.try_into().map_err(|_| read.refused(Why::Layout))
     }
-    values.try_into().map_err(|_| read.refused(Why::Layout))
 }
 
 fn transfer<T>(
