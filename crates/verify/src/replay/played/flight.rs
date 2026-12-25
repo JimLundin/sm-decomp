@@ -426,7 +426,7 @@ fn new_game(
     content: &super::ordinary::Content,
     cuts: core::ops::RangeInclusive<u64>,
 ) -> Result<ReplayStop, Outcome> {
-    let (cut, end) = (*cuts.start(), *cuts.end());
+    let (cut, end) = cuts.into_inner();
     let witnesses = rows.witnesses()?;
     let incoming = match flight.arrival {
         Arrival::Running(witness) => super::Start::Live(flight.production, witness),
