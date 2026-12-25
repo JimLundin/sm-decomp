@@ -22,12 +22,12 @@ pub fn picture(art: &[Spritemap], image: ClipImage) -> Option<&Spritemap> {
 fn require_pictures<T: Row>(
     clip: &Program<Clip<T>>,
     sheet: &[Spritemap],
-    image: impl Fn(&T) -> Option<ClipImage>,
+    image: impl Fn(&T) -> Option<&ClipImage>,
     missing: impl FnOnce(ClipImage) -> InvalidContent,
 ) -> Result<(), InvalidContent> {
     for step in clip.steps() {
         if let Step::Show { shows, .. } = step
-            && let Some(index) = image(shows)
+            && let Some(index) = image(shows).copied()
             && picture(sheet, index).is_none()
         {
             return Err(missing(index));
@@ -43,25 +43,25 @@ impl Scene {
         require_pictures(
             &clips.brain,
             &art.brain,
-            |image| Some(*image),
+            |image| Some(image),
             InvalidContent::FlashbackBrain,
         )?;
         require_pictures(
             &clips.ring,
             &art.ring,
-            |ring| Some(ring.image),
+            |ring| Some(&ring.image),
             InvalidContent::FlashbackRing,
         )?;
         require_pictures(
             &clips.small_burst,
             &art.small_burst,
-            |image| *image,
+            Option::as_ref,
             InvalidContent::SmallBurst,
         )?;
         require_pictures(
             &clips.large_burst,
             &art.large_burst,
-            |image| *image,
+            Option::as_ref,
             InvalidContent::LargeBurst,
         )
     }
