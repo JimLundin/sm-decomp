@@ -64,9 +64,10 @@ fn picture(record: &FrameRecord) -> Result<Vec<sprites::SpriteTile>, Outcome> {
         || !(display.main_screen.contains(Layer::Objects)
             || display.sub_screen.contains(Layer::Objects))
     {
-        return Ok(Vec::new());
+        Ok(Vec::new())
+    } else {
+        Ok(sprites::SpritePicture::published(&record.oam, &display)?.tiles(0..OAM_SPRITES))
     }
-    Ok(sprites::SpritePicture::published(&record.oam, &display)?.tiles(0..OAM_SPRITES))
 }
 
 fn strip(
