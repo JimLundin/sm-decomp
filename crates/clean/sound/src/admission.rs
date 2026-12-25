@@ -92,9 +92,9 @@ impl Admission {
     }
     fn can_admit_track(self, track: &TrackContent) -> bool {
         let first_boundary = track.phrases.first().into_iter().flatten().find(|event| {
-            sounds(event) || matches!(event, MusicEvent::Repeat { .. } | MusicEvent::Complete)
+            is_note(event) || matches!(event, MusicEvent::Repeat { .. } | MusicEvent::Complete)
         });
-        matches!(first_boundary, Some(event) if sounds(event))
+        matches!(first_boundary, Some(event) if is_note(event))
             && track
                 .phrases
                 .iter()
@@ -102,7 +102,7 @@ impl Admission {
                 .all(|(phrase, events)| self.can_admit_phrase(track, phrase, events))
     }
     fn can_admit_phrase(self, track: &TrackContent, phrase: usize, events: &[MusicEvent]) -> bool {
-        (phrase == 0 || events.iter().any(sounds))
+        (phrase == 0 || events.iter().any(is_note))
             && matches!(events.last(), Some(MusicEvent::Complete))
             && events.array_windows().all(|[event, next]| {
                 self.can_admit_event(event) && is_placed(track, phrase, event, Some(next))
@@ -216,7 +216,7 @@ impl Admission {
         }
     }
 }
-const fn sounds(event: &MusicEvent) -> bool {
+const fn is_note(event: &MusicEvent) -> bool {
     matches!(event, MusicEvent::Tone(_) | MusicEvent::Sustain)
 }
 const fn is_placed(
@@ -227,7 +227,7 @@ const fn is_placed(
 ) -> bool {
     match event {
         MusicEvent::Complete => next.is_none(),
-        MusicEvent::Timing { .. } => matches!(next, Some(after) if sounds(after)),
+        MusicEvent::Timing { .. } => matches!(next, Some(after) if is_note(after)),
         MusicEvent::Repeat { phrase: target, .. } => {
             phrase == 0 && *target > 0 && *target < track.phrases.len()
         }
