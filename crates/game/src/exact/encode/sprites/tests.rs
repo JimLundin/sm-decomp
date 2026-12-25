@@ -72,7 +72,7 @@ fn a_spritemap_places_its_pieces_by_their_offsets() {
     };
     let mut draw = SpriteDraw::default();
     draw.place(&map, Pair { x: 3, y: 0x80 });
-    let places: Vec<_> = draw.pieces.iter().map(|piece| piece.at).collect();
+    let places = Vec::from_iter(draw.pieces.iter().map(|piece| piece.at));
     assert_eq!(places, [Pair { x: -4, y: 0x78 }, Pair { x: 13, y: 0x85 }]);
     assert_eq!(draw.pieces[0].placing, Placing::Mapped(SpriteSize::Large));
 }
