@@ -428,16 +428,15 @@ fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<Eff
     } else {
         None
     };
-    let intro = match (stage_cue, visibility_cue) {
-        (cue, None) | (None, cue) => cue,
-        (Some(_), Some(_)) => return None,
-    };
-    Some(EffectFields {
-        missile_impact,
-        ring_knockback,
-        flash,
-        intro,
-    })
+    match (stage_cue, visibility_cue) {
+        (cue, None) | (None, cue) => Some(EffectFields {
+            missile_impact,
+            ring_knockback,
+            flash,
+            intro: cue,
+        }),
+        (Some(_), Some(_)) => None,
+    }
 }
 
 pub(crate) fn state(state: &EncounterState) -> Result<Vec<Observation>, Outcome> {
