@@ -123,7 +123,7 @@ pub enum Invalid {
 }
 
 impl Clip {
-    fn fits_sheet(&self, sheet: &SpriteSheet) -> bool {
+    fn is_sheet_compatible(&self, sheet: &SpriteSheet) -> bool {
         !self.frames.is_empty()
             && self.end.fits(self.frames.len())
             && self
@@ -177,7 +177,7 @@ impl PowerBeam {
         if clip.frames.is_empty() {
             return Err(Invalid::ClipLayout(id));
         }
-        if !clip.fits_sheet(&self.sheet)
+        if !clip.is_sheet_compatible(&self.sheet)
             || clip.frames.iter().any(|frame| {
                 self.trails
                     .get(usize::from(frame.trail_appearance.0))
@@ -192,9 +192,9 @@ impl PowerBeam {
 }
 
 impl IntroMissile {
-    pub(crate) fn fits(&self) -> bool {
-        self.flight.fits_sheet(&self.sheet)
-            && self.impact.fits_sheet(&self.sheet)
+    pub(crate) fn is_well_formed(&self) -> bool {
+        self.flight.is_sheet_compatible(&self.sheet)
+            && self.impact.is_sheet_compatible(&self.sheet)
             && !self.exhaust.is_empty()
     }
 }

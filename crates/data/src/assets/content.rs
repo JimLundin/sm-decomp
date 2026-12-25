@@ -156,7 +156,7 @@ impl Content {
         self.projectiles
             .validate()
             .map_err(InvalidContent::Projectile)?;
-        if !self.intro_missile.fits() {
+        if !self.intro_missile.is_well_formed() {
             return Err(InvalidContent::IntroMissile);
         }
         self.scenes
