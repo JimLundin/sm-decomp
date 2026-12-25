@@ -2,7 +2,7 @@ use oracle_record::cache::Cache;
 use oracle_record::lock::{Frame, Lock, RowId};
 use oracle_record::{FrameRecord, codec, lsnes};
 use std::error::Error;
-use std::io::Write as _;
+use std::io::Write;
 use std::path::Path;
 
 fn open(root: &Path, id: &str) -> Result<Cache, Box<dyn Error>> {
