@@ -17,7 +17,11 @@ pub struct Admission {
 }
 impl Admission {
     pub fn content(self, content: &Content) -> Result<(), Inadmissible> {
-        if !content.tracks.iter().all(|track| self.admits_track(track)) {
+        if !content
+            .tracks
+            .iter()
+            .all(|track| self.can_admit_track(track))
+        {
             return Err(Inadmissible::SongGraph);
         }
         if content
@@ -86,7 +90,7 @@ impl Admission {
             Ok(admitted)
         })
     }
-    fn admits_track(self, track: &TrackContent) -> bool {
+    fn can_admit_track(self, track: &TrackContent) -> bool {
         let first_boundary = track.phrases.first().into_iter().flatten().find(|event| {
             sounds(event) || matches!(event, MusicEvent::Repeat { .. } | MusicEvent::Complete)
         });
