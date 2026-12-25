@@ -75,20 +75,21 @@ pub(crate) fn timing(
     if finished != (word(current, FRAME_COUNT) != word(previous, FRAME_COUNT))
         || (!finished && actor && word(current, 0x1b5d) == word(previous, 0x1b5d))
     {
-        return Err(data_failure(Some(cut), "flashback actor phase alignment"));
+        Err(data_failure(Some(cut), "flashback actor phase alignment"))
+    } else {
+        Ok(Timing {
+            permission: if actor {
+                Permission::Actor
+            } else {
+                Permission::Held
+            },
+            finished: if finished {
+                CutEnd::Finished
+            } else {
+                CutEnd::Unfinished
+            },
+        })
     }
-    Ok(Timing {
-        permission: if actor {
-            Permission::Actor
-        } else {
-            Permission::Held
-        },
-        finished: if finished {
-            CutEnd::Finished
-        } else {
-            CutEnd::Unfinished
-        },
-    })
 }
 
 enum Work {
