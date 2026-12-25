@@ -408,19 +408,19 @@ impl Span {
     }
 
     pub fn geometric_cells(self) -> impl Iterator<Item = GridCell> {
-        core::iter::successors(Some(self.first), move |at| {
+        core::iter::successors(Some(self.first), move |&at| {
             Some(match self.way {
                 SpanWay::Down => GridCell {
                     y: at.y.wrapping_add(1) & LAST_CELL,
-                    ..*at
+                    ..at
                 },
                 SpanWay::Left => GridCell {
                     x: at.x.wrapping_sub(1) & LAST_CELL,
-                    ..*at
+                    ..at
                 },
                 SpanWay::Right => GridCell {
                     x: at.x.wrapping_add(1) & LAST_CELL,
-                    ..*at
+                    ..at
                 },
             })
         })
