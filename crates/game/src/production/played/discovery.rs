@@ -10,9 +10,7 @@ use render::sprite::{
 use scenes::discovery::scene::DiscoveryScene;
 pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
 pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
-use scenes::discovery::{
-    DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup, Publication as Pictures,
-};
+use scenes::discovery::{DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup};
 use scenes::flight::CINEMATIC_SPRITE_WINDOW;
 use scenes::intro::ShownPicture;
 use std::collections::BTreeMap;
@@ -60,9 +58,9 @@ impl Discovery {
         };
         let report = self.encounter.step(state, &mut room, cut)?;
         let picture = match report.picture {
-            Pictures::Unpublished => None,
-            Pictures::Empty => Some(ScenePicture::EMPTY),
-            Pictures::Visible { groups, scroll } => Some(ScenePicture {
+            scenes::discovery::Publication::Unpublished => None,
+            scenes::discovery::Publication::Empty => Some(ScenePicture::EMPTY),
+            scenes::discovery::Publication::Visible { groups, scroll } => Some(ScenePicture {
                 scroll,
                 groups: groups
                     .into_iter()
