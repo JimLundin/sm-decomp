@@ -289,9 +289,12 @@ fn opportunity(
 }
 
 fn decode(wram: &[u8], content: &Content) -> Result<beam::State, Outcome> {
-    let mut state = beam::State::newly_created();
-    state.cooldown = beam::ShotCooldown(word(wram, 0x0ccc)?);
-    state.count = beam::ShotCount(word(wram, 0x0cce)?);
+    let initial_state = beam::State::newly_created();
+    let mut state = beam::State {
+        cooldown: beam::ShotCooldown(word(wram, 0x0ccc)?),
+        count: beam::ShotCount(word(wram, 0x0cce)?),
+        ..initial_state
+    };
     for (index, shot) in state.slots.values_mut().enumerate() {
         *shot = observed_slot(wram, index.saturating_mul(2), content)?;
     }
