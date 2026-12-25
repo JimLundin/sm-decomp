@@ -380,6 +380,15 @@ fn take_picture_events(
     latest_letter
 }
 
+impl<S> ScriptPlace<S> {
+    fn with_cursor(self, cursor: program::Cursor) -> Self {
+        Self {
+            script: self.script,
+            cursor,
+        }
+    }
+}
+
 fn baby_frame(
     state: &mut IntroState,
     content: &IntroContent,
@@ -389,13 +398,11 @@ fn baby_frame(
     state.move_baby();
     if let Some(baby) = state.baby {
         let ran = walk(baby.script.cursor, &content.baby[baby.script.script]);
-        state.baby = ran.after.map(|cursor| Baby {
-            script: ScriptPlace {
-                cursor,
-                ..baby.script
-            },
-            ..baby
+        let next = ran.after.map(|cursor| Baby {
+            place: baby.place,
+            script: baby.script.with_cursor(cursor),
         });
+        state.baby = next;
         let _ = take_picture_events(state, ran.handed, rules, report);
     }
 }
@@ -408,13 +415,11 @@ fn caret_frame(
 ) {
     if let Some(caret) = state.caret {
         let ran = walk(caret.script.cursor, &content.caret[caret.script.script]);
-        state.caret = ran.after.map(|cursor| Caret {
-            script: ScriptPlace {
-                cursor,
-                ..caret.script
-            },
-            ..caret
+        let next = ran.after.map(|cursor| Caret {
+            place: caret.place,
+            script: caret.script.with_cursor(cursor),
         });
+        state.caret = next;
         let _ = take_picture_events(state, ran.handed, rules, report);
     }
 }
@@ -430,7 +435,8 @@ fn page_frame(
     };
     let script = &content.pages[page.script];
     let ran = walk(page.cursor, script);
-    state.page = ran.after.map(|cursor| ScriptPlace { cursor, ..page });
+    let next = ran.after.map(|cursor| page.with_cursor(cursor));
+    state.page = next;
     if let Some(TypedStep { step, letter }) = take_picture_events(state, ran.handed, rules, report)
     {
         state.letter_is_typed(letter, script.step(step.next()), report);
@@ -445,7 +451,8 @@ fn eyes_frame(
 ) {
     if let Some(eyes) = state.eyes {
         let ran = walk(eyes.cursor, &content.eyes[eyes.script]);
-        state.eyes = ran.after.map(|cursor| ScriptPlace { cursor, ..eyes });
+        let next = ran.after.map(|cursor| eyes.with_cursor(cursor));
+        state.eyes = next;
         let _ = take_picture_events(state, ran.handed, rules, report);
     }
 }
