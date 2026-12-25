@@ -28,15 +28,28 @@ fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome
     let mut spare = live.clone();
     let slot = WALL_COLOURS
         .iter()
-        .flat_map(|(_, range)| range.clone())
+        .flat_map(
+            |super::WallColourStrip {
+                 palette_slots: range,
+                 ..
+             }| range.clone(),
+        )
         .find(|&slot| shown[slot] == Sample::Unused)
         .unwrap();
     spare.memory.cgram[slot].0 ^= 1;
     check(&spare)?;
 
-    let (field, mut slots) = WALL_COLOURS
+    let super::WallColourStrip {
+        diagnostic_name: field,
+        palette_slots: mut slots,
+    } = WALL_COLOURS
         .into_iter()
-        .find(|(_, slots)| slots.clone().any(|index| shown[index] == Sample::Fetched))
+        .find(
+            |super::WallColourStrip {
+                 palette_slots: slots,
+                 ..
+             }| slots.clone().any(|index| shown[index] == Sample::Fetched),
+        )
         .unwrap();
     let mut visible = live.clone();
     visible.memory.cgram[slots

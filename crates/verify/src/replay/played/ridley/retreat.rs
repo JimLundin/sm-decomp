@@ -11,9 +11,20 @@ use game::state::video::Video;
 use oracle_record::FrameRecord;
 use types::program::At;
 
-const WALL_COLOURS: [(&str, std::ops::Range<usize>); 2] = [
-    ("ridley.backdrop.bg-walls", 33..41),
-    ("ridley.backdrop.sprite-walls", 241..249),
+struct WallColourStrip {
+    diagnostic_name: &'static str,
+    palette_slots: std::ops::Range<usize>,
+}
+
+const WALL_COLOURS: [WallColourStrip; 2] = [
+    WallColourStrip {
+        diagnostic_name: "ridley.backdrop.bg-walls",
+        palette_slots: 33..41,
+    },
+    WallColourStrip {
+        diagnostic_name: "ridley.backdrop.sprite-walls",
+        palette_slots: 241..249,
+    },
 ];
 
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
@@ -128,7 +139,11 @@ pub(crate) fn colours(
     actual.push(room(video.committed.mode)?);
 
     let shown = crate::replay::played::colours::visible::shown(record)?;
-    for (name, row) in WALL_COLOURS {
+    for WallColourStrip {
+        diagnostic_name: name,
+        palette_slots: row,
+    } in WALL_COLOURS
+    {
         let bad = || data_failure(Some(record.index), name);
         let slots = shown.get(row.clone()).ok_or_else(bad)?;
         let native = record.cgram.get(row.clone()).ok_or_else(bad)?;
