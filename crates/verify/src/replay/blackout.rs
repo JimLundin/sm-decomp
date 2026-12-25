@@ -85,10 +85,10 @@ fn origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Ou
     {
         return Ok(Origin::Reach);
     }
-    match super::played::explosion::shaft_starts(record)? {
-        Some(Entry::Suspended) if expected == Entry::Suspended => Ok(Origin::Suspended),
-        Some(Entry::Ordinary) if expected == Entry::Ordinary => Ok(Origin::Locked),
-        Some(_) | None => Err(bad()),
+    match (super::played::explosion::shaft_starts(record)?, expected) {
+        (Some(Entry::Suspended), Entry::Suspended) => Ok(Origin::Suspended),
+        (Some(Entry::Ordinary), Entry::Ordinary) => Ok(Origin::Locked),
+        (Some(_) | None, _) => Err(bad()),
     }
 }
 
