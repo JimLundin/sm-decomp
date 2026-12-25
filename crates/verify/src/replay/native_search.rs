@@ -1,7 +1,7 @@
 use super::{
     compare::Observation,
     data_failure,
-    index::{Case, NativeProjection, Start, fixture_component, pinned_directory},
+    index::{Case, NativeProjection, Start, is_fixture_component, is_pinned_directory},
     movement,
     result::Outcome,
 };
@@ -18,8 +18,8 @@ pub(crate) struct Coordinates {
 
 fn projection(case: &Case) -> Option<&NativeProjection> {
     let projection = case.expectations.projection.as_ref()?;
-    if pinned_directory(&projection.directory, &projection.sha256)
-        && fixture_component(&projection.member)
+    if is_pinned_directory(&projection.directory, &projection.sha256)
+        && is_fixture_component(&projection.member)
     {
         Some(projection)
     } else {

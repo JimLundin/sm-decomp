@@ -180,12 +180,12 @@ pub struct NativeProjection {
     pub member: String,
 }
 
-pub(crate) fn fixture_component(name: &str) -> bool {
+pub(crate) fn is_fixture_component(name: &str) -> bool {
     Path::new(name).file_name() == Some(std::ffi::OsStr::new(name))
 }
 
-pub(crate) fn pinned_directory(directory: &str, sha256: &str) -> bool {
-    fixture_component(directory) && valid_hash(sha256)
+pub(crate) fn is_pinned_directory(directory: &str, sha256: &str) -> bool {
+    is_fixture_component(directory) && valid_hash(sha256)
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -254,7 +254,7 @@ pub struct FixtureFile {
 
 impl FixtureFile {
     pub(crate) fn is_valid(&self) -> bool {
-        let component = |part: &str| fixture_component(part) && !part.contains('\0');
+        let component = |part: &str| is_fixture_component(part) && !part.contains('\0');
         matches!(self.path.split_once('/'), Some((directory, name)) if component(directory) && component(name))
             && valid_hash(&self.sha256)
     }
