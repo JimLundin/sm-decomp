@@ -68,15 +68,13 @@ fn opening_button(screen: &front_end::Screen, language: LanguageChoice) -> Openi
 
 const fn options_button(stage: OptionsStage, language: LanguageChoice) -> OpeningChoice {
     match stage {
-        OptionsStage::Choosing(OptionsItem::StartGame)
-            if matches!(language, LanguageChoice::Change) =>
-        {
-            OpeningChoice::Press(ControllerButton::Down)
-        }
+        OptionsStage::Choosing(OptionsItem::StartGame) => match language {
+            LanguageChoice::Change => OpeningChoice::Press(ControllerButton::Down),
+            LanguageChoice::Keep => OpeningChoice::Press(ControllerButton::A),
+        },
         OptionsStage::Choosing(OptionsItem::EnglishText | OptionsItem::JapaneseText) => {
             OpeningChoice::SelectLanguage
         }
-        OptionsStage::Choosing(OptionsItem::StartGame) => OpeningChoice::Press(ControllerButton::A),
         OptionsStage::HandedOn(_) => OpeningChoice::VerifySplitDispatch,
         OptionsStage::Loading(_)
         | OptionsStage::Brightening(_)
@@ -108,32 +106,28 @@ fn opening(
     room: FirstCut<'_>,
 ) -> Result<(), Outcome> {
     for cut in 1..=5_000 {
-        let choice = opening_choice(front(production), language);
-        let button = match choice {
-            OpeningChoice::Press(button) => Some(button),
-            OpeningChoice::SelectLanguage => {
-                language = LanguageChoice::Keep;
-                Some(ControllerButton::A)
-            }
-            OpeningChoice::DuringUpload(_)
-            | OpeningChoice::VerifySplitDispatch
-            | OpeningChoice::Wait => None,
+        let menu_cut = |button| {
+            opening_cut(
+                scenes::menu::FrameEnd::OneFinished(Set::from_iter(button)),
+                DriverUpload::Continuing,
+            )
         };
-        let frame = match choice {
+        let frame = match opening_choice(front(production), language) {
             OpeningChoice::DuringUpload(upload) => {
                 opening_cut(scenes::menu::FrameEnd::OneFinished(Set::default()), upload)
             }
-            OpeningChoice::Press(_)
-            | OpeningChoice::SelectLanguage
-            | OpeningChoice::VerifySplitDispatch
-            | OpeningChoice::Wait => opening_cut(
-                scenes::menu::FrameEnd::OneFinished(button.into_iter().collect()),
-                DriverUpload::Continuing,
-            ),
+            OpeningChoice::Press(button) => menu_cut(Some(button)),
+            OpeningChoice::SelectLanguage => {
+                language = LanguageChoice::Keep;
+                menu_cut(Some(ControllerButton::A))
+            }
+            OpeningChoice::VerifySplitDispatch => {
+                let frame = menu_cut(None);
+                split_dispatch(production, room, frame);
+                frame
+            }
+            OpeningChoice::Wait => menu_cut(None),
         };
-        if matches!(choice, OpeningChoice::VerifySplitDispatch) {
-            split_dispatch(production, room, frame);
-        }
         let outcome = production
             .advance(frame.into())
             .map_err(|_| data_failure(Some(cut), "opening cut refused"))?;
