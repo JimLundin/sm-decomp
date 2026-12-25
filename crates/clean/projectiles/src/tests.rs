@@ -2594,6 +2594,12 @@ fn supplied_vectors() -> Result<(), String> {
         Err(failures.join("\n"))
     }
 }
+const RELEASED_MISSILE_SUPPLY: MissileSupply = MissileSupply {
+    release: MissileRelease::Allowed,
+    selection: MissileSelection::Selected,
+    ammo: MISSILE_AMMO,
+};
+
 #[test]
 fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
     const LOCK_X: u16 = 20;
@@ -2602,11 +2608,6 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
     const HIT_X: u16 = 12;
     const PUFF_POSITION: usize = 17;
     let content = arsenal(invented_content(radius(TEST_RADIUS)));
-    let supply = MissileSupply {
-        release: MissileRelease::Allowed,
-        selection: MissileSelection::Selected,
-        ammo: MISSILE_AMMO,
-    };
     let pressed = IntroInputRecord {
         new_press: Some(ShootPress::New),
         width_screens: Some(0),
@@ -2618,7 +2619,7 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
     let mut s = empty_state();
     let mut turn = |current: &mut State, input: &UpdateInput| {
         IntroFightTurn::new(input, &content, Rules::REFERENCE, &mut world)
-            .update(current, supply)
+            .update(current, RELEASED_MISSILE_SUPPLY)
             .unwrap()
     };
     let view = ScreenOrigin(axes([0, 0]));
@@ -2718,13 +2719,8 @@ fn power_beam_and_cinematic_missile_offers_at_release_and_impact() {
         point_response: ContactResponse::Blocks,
         ..ScriptedWorld::default()
     };
-    let supply = MissileSupply {
-        release: MissileRelease::Allowed,
-        selection: MissileSelection::Selected,
-        ammo: MISSILE_AMMO,
-    };
     let result = IntroFightTurn::new(&input, &content, Rules::REFERENCE, &mut missile_world)
-        .update(&mut missile, supply)
+        .update(&mut missile, RELEASED_MISSILE_SUPPLY)
         .unwrap();
     assert!(matches!(
         missile.slots[ShotSlot::Slot0],
