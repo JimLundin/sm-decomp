@@ -692,7 +692,7 @@ impl StationActors {
         Some(vent)
     }
 
-    fn warning_takes_his_place(&mut self) {
+    fn advance_to_warning(&mut self) {
         let Some(head) = self.head_mut() else {
             return;
         };
@@ -760,7 +760,7 @@ impl StationActors {
         mut turn_actor: impl FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTurn>,
     ) -> Option<StationTurn> {
         let mut candidate = self.clone();
-        candidate.warning_takes_his_place();
+        candidate.advance_to_warning();
         let free = candidate.slots.free();
         let mut offer = TurnOffer {
             frame: ActorsFrame {
