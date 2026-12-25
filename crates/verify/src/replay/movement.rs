@@ -552,15 +552,17 @@ pub(crate) fn level_world(
     content: &Content,
     enemies: Vec<types::Hitbox>,
 ) -> Result<MovementWorld, Outcome> {
-    let (cells, room) = level_cells(wram, content)?;
+    let MovementEntry { cells, room } = level_cells(wram, content)?;
     MovementWorld::new(cells, room, enemies)
         .map_err(|_| data_failure(None, "admitted movement world relation"))
 }
 
-fn level_cells(
-    wram: &[u8],
-    content: &Content,
-) -> Result<(tilemap::RoomCells, tilemap::RoomContent), Outcome> {
+struct MovementEntry {
+    cells: tilemap::RoomCells,
+    room: tilemap::RoomContent,
+}
+
+fn level_cells(wram: &[u8], content: &Content) -> Result<MovementEntry, Outcome> {
     let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
     let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;
     if width > 255 {
@@ -620,7 +622,7 @@ fn level_cells(
         });
     let exits =
         game::content::loader::exits(doors).map_err(|_| data_failure(None, "room door content"))?;
-    Ok((cells, exits))
+    Ok(MovementEntry { cells, room: exits })
 }
 
 pub(crate) struct Expected {
