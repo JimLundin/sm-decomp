@@ -66,12 +66,7 @@ fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way()
         Stage::Escape,
     );
     let outputs = play(&mut escaping, types::Buttons::default(), Stage::Escape).unwrap();
-    let shakes: Vec<_> = outputs
-        .station
-        .ceres_doors
-        .iter()
-        .map(|run| run.shake)
-        .collect();
+    let shakes = Vec::from_iter(outputs.station.ceres_doors.iter().map(|run| run.shake));
     assert!(shakes[0].is_some());
     assert_eq!(shakes[1], None);
     let length = shakes[0].unwrap().shake.length;
