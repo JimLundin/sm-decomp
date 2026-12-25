@@ -336,21 +336,17 @@ fn assert_same_playback(base: &Clip, replacement: &Clip) {
 
     assert_eq!(base.marks, replacement.marks);
     let playback = |clip: &Clip| {
-        clip.program()
-            .steps()
-            .iter()
-            .map(|step| match step {
-                program::Step::Show { hold, .. } => {
-                    player::appearance::AppearanceProgram::show(*hold, None)
-                }
-                program::Step::Family(_)
-                | program::Step::Goto(_)
-                | program::Step::Repeat { .. }
-                | program::Step::Signal(_)
-                | program::Step::Spawn(_)
-                | program::Step::End => step.clone(),
-            })
-            .collect::<Vec<_>>()
+        Vec::from_iter(clip.program().steps().iter().map(|step| match step {
+            program::Step::Show { hold, .. } => {
+                player::appearance::AppearanceProgram::show(*hold, None)
+            }
+            program::Step::Family(_)
+            | program::Step::Goto(_)
+            | program::Step::Repeat { .. }
+            | program::Step::Signal(_)
+            | program::Step::Spawn(_)
+            | program::Step::End => step.clone(),
+        }))
     };
     assert_eq!(playback(base), playback(replacement));
 }
