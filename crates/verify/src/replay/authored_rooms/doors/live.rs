@@ -387,9 +387,8 @@ impl Scenario {
         let mut restored = self.restore(&live);
         self.observe(case, &mut live, expected);
         self.observe(case, &mut restored, expected);
-        let same_state = live == restored;
         assert!(
-            same_state,
+            live == restored,
             "freshly restored approach follows the same door transition"
         );
     }
