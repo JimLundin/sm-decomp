@@ -16,6 +16,36 @@ use types::program::{Frames, Program, Step, StepIndex, clip};
 const SCENE: u8 = 0x8b;
 const PALETTES: u8 = 0x8d;
 
+struct GraphicsWindow {
+    source: Place,
+    byte_count: usize,
+}
+
+impl GraphicsWindow {
+    fn read(&self, read: Reader<'_>) -> Result<Vec<u8>, Refused> {
+        let bytes = read.decompressed(self.source)?;
+        let window = bytes
+            .get(..self.byte_count)
+            .ok_or_else(|| read.refused(Why::Layout))?;
+        Ok(window.to_vec())
+    }
+}
+
+const SHIP_MAP_WINDOW: GraphicsWindow = GraphicsWindow {
+    source: Place::new(0x96, 0xfe69),
+    byte_count: 0x600,
+};
+
+const TILE_SHEET_WINDOW: GraphicsWindow = GraphicsWindow {
+    source: Place::new(0x96, 0xec76),
+    byte_count: 0x4000,
+};
+
+const FLAT_MAP_WINDOW: GraphicsWindow = GraphicsWindow {
+    source: Place::new(0x97, 0x8adb),
+    byte_count: 0x800,
+};
+
 #[derive(Clone, Copy)]
 struct DrawingSource {
     picture: SpritePictureRef,
@@ -137,14 +167,15 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
         },
         engine_accent: engine,
     };
-    let ship_map = graphics(read.record("Zebes ship map"), 0x96, 0xfe69, 0x600)?
+    let ship_map = SHIP_MAP_WINDOW
+        .read(read.record("Zebes ship map"))?
         .into_iter()
         .skip(0x300)
         .map(AffineTileIndex)
         .collect();
     let flat_map = flat_map(read.record("Zebes map"))?;
     let tiles = read.record("Zebes tiles");
-    let zebes_tiles = crate::art::sheet(&graphics(tiles, 0x96, 0xec76, 0x4000)?, Depth::Four)
+    let zebes_tiles = crate::art::sheet(&TILE_SHEET_WINDOW.read(tiles)?, Depth::Four)
         .ok_or_else(|| tiles.refused(Why::Layout))?;
     Ok(Zebes {
         scene,
@@ -289,16 +320,8 @@ fn effect(
     ColourEffect::new(first_colour, Program(rows)).map_err(|_| read.refused(Why::Range))
 }
 
-fn graphics(read: Reader<'_>, bank: u8, offset: u16, size: usize) -> Result<Vec<u8>, Refused> {
-    let bytes = read.decompressed(Place::new(bank, offset))?;
-    bytes
-        .get(..size)
-        .map(<[u8]>::to_vec)
-        .ok_or_else(|| read.refused(Why::Layout))
-}
-
 fn flat_map(read: Reader<'_>) -> Result<Vec<Cell>, Refused> {
-    let bytes = graphics(read, 0x97, 0x8adb, 0x800)?;
+    let bytes = FLAT_MAP_WINDOW.read(read)?;
     let words = crate::reader::complete_records(&bytes).ok_or_else(|| read.refused(Why::Layout))?;
     Ok(words
         .iter()
