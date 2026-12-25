@@ -315,7 +315,7 @@ fn check_answer(vector: &CountdownVector, run: &Run, problems: &mut Vec<String>)
             same(
                 "written pieces",
                 vector.writes.as_deref(),
-                &&[][..],
+                &[].as_slice(),
                 problems,
             );
             same("next", vector.next, &start, problems);
