@@ -393,7 +393,7 @@ pub(super) fn validate(
         validate_scene(world, selection, content, rules)?;
     }
     if let Some(figure) = world.figure
-        && !intro_room_selected(selection, world.mode.as_ref())
+        && !has_intro_room(selection, world.mode.as_ref())
     {
         let movement = world
             .movement
@@ -408,7 +408,7 @@ pub(super) fn validate(
     Ok(())
 }
 
-fn intro_room_selected(selection: Selection, mode: Option<&ModeState>) -> bool {
+fn has_intro_room(selection: Selection, mode: Option<&ModeState>) -> bool {
     selection.contains(System::Scene)
         && matches!(mode, Some(ModeState::Intro(IntroState::Rooms(_))))
 }
@@ -764,8 +764,7 @@ impl<'a> FrameWork<'a> {
         borrowed: Borrowed<'_>,
     ) -> Result<Bus, ProductionFault> {
         if matches!(borrowed.movement_audio, MovementAudioWork::Touchdown(_))
-            != (self.world.figure.is_some()
-                && !intro_room_selected(selection, self.world.mode.as_ref()))
+            != (self.world.figure.is_some() && !has_intro_room(selection, self.world.mode.as_ref()))
         {
             return Err(ProductionFault::WrongScope);
         }
