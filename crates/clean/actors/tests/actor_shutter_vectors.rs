@@ -212,11 +212,11 @@ impl Room {
         let queued = self.sound.waiting(CueId::Door).unwrap().get();
         let proposed = turn.deferred.len();
         assert_eq!(turn.deferred, vec![SHUTTER_OFFER; proposed]);
-        let work: Vec<_> = turn
-            .deferred
-            .into_iter()
-            .map(|offer| EffectWork::Offer(offer).into())
-            .collect();
+        let work = Vec::from_iter(
+            turn.deferred
+                .into_iter()
+                .map(|offer| EffectWork::Offer(offer).into()),
+        );
         let reports = self.sound.apply(&work).unwrap();
         let clicks = reports
             .iter()
