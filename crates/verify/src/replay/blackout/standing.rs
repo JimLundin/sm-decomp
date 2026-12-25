@@ -441,7 +441,10 @@ pub(crate) fn actual(prod: &Production, out: &Output) -> Result<Vec<Observation>
 pub(crate) fn expected(record: &FrameRecord, rom: Lorom<'_>) -> Result<ExpectedCut, Outcome> {
     let pending = pending(record, rom)?;
     let publication = match record.cut {
-        Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested => Publication::Published,
+        Cut::NmiReturn(oracle_record::Nmi {
+            kind: NmiKind::Requested,
+            ..
+        }) => Publication::Published,
         Cut::NmiReturn(_) | Cut::VblankWithoutNmi | Cut::NmiStillRunning { .. } => {
             Publication::Held
         }
