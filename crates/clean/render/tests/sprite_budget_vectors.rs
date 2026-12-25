@@ -165,14 +165,14 @@ fn run_step(rules: Rules, used: &mut SlotsUsed, step: &Step) -> Result<(), Strin
             placed,
             unshown,
         } => {
-            let request = named_draw(*name, *pieces);
+            let request = named_draw(*name, pieces.as_ref().copied());
             let runs = placed.as_deref().unwrap_or_default();
             let expected_unshown = unshown.unwrap_or(0);
             let drawn = draw(rules, used, request).map_err(|_| format!("{request:?}: refused"))?;
             check_draw(request, drawn, runs, expected_unshown)
         }
         Step::RefusedDraw { draw: name, pieces } => {
-            run_refused_draw(rules, used, named_draw(*name, *pieces))
+            run_refused_draw(rules, used, named_draw(*name, pieces.as_ref().copied()))
         }
         Step::Finish { hidden } => run_finish(rules, used, hidden),
     }
