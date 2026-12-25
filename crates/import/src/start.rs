@@ -257,9 +257,10 @@ fn opening_frame(read: Reader<'_>) -> Result<[[Cell; 32]; 4], Refused> {
         .iter()
         .any(|cell| cell.priority != data::assets::art::BackgroundPriority::Front)
     {
-        return Err(read.refused(Why::Layout));
+        Err(read.refused(Why::Layout))
+    } else {
+        crate::reader::complete_records::<Cell, 32>(&cells)
+            .and_then(|rows| rows.try_into().ok())
+            .ok_or_else(|| read.refused(Why::Layout))
     }
-    crate::reader::complete_records::<Cell, 32>(&cells)
-        .and_then(|rows| rows.try_into().ok())
-        .ok_or_else(|| read.refused(Why::Layout))
 }
