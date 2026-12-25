@@ -220,10 +220,10 @@ fn gear_pair(gear: &Gear) -> [u16; 2] {
     ]
 }
 
-const SAVE_HAS_NO_WORD: ControllerButton = ControllerButton::Start;
+const UNSAVED_BUTTON: ControllerButton = ControllerButton::Start;
 
 fn save_word(button: ControllerButton) -> Option<u16> {
-    if button == SAVE_HAS_NO_WORD {
+    if button == UNSAVED_BUTTON {
         None
     } else {
         Some(pad::bit(button))
@@ -232,7 +232,7 @@ fn save_word(button: ControllerButton) -> Option<u16> {
 
 fn button(value: u16) -> Binding {
     match pad::single_button(value) {
-        Some(button) if button != SAVE_HAS_NO_WORD => Binding::Button(button),
+        Some(button) if button != UNSAVED_BUTTON => Binding::Button(button),
         Some(_) | None => Binding::Unrecognized(OpaqueValue::Word(value)),
     }
 }
