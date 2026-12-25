@@ -208,26 +208,56 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
         .unwrap();
 }
 
+struct VentPopulationCase {
+    archive: &'static str,
+    loaded_cut: u64,
+    placement_cut: u64,
+    pending_draws: u16,
+    replay_end: u64,
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn each_vent_population_spends_its_pending_draws_once() -> Result<(), crate::replay::result::Outcome>
 {
     let fixture = RoomFixture::load()?;
-    for (row, loaded, placement, count, end) in [
-        ("chain-any-0008-E021", 154, 180, 5, 263),
-        ("chain-any-0009-DFD7", 221, 247, 11, 330),
-        ("chain-any-0010-DF8D", 169, 225, 11, 278),
+    for case in [
+        VentPopulationCase {
+            archive: "chain-any-0008-E021",
+            loaded_cut: 154,
+            placement_cut: 180,
+            pending_draws: 5,
+            replay_end: 263,
+        },
+        VentPopulationCase {
+            archive: "chain-any-0009-DFD7",
+            loaded_cut: 221,
+            placement_cut: 247,
+            pending_draws: 11,
+            replay_end: 330,
+        },
+        VentPopulationCase {
+            archive: "chain-any-0010-DF8D",
+            loaded_cut: 169,
+            placement_cut: 225,
+            pending_draws: 11,
+            replay_end: 278,
+        },
     ] {
-        check_vent(&fixture, row, (loaded, placement, count), end)?;
+        check_vent(&fixture, case)?;
     }
     Ok(())
 }
 
 fn check_vent(
     fixture: &RoomFixture,
-    row: &str,
-    (loaded, placement, count): (u64, u64, u16),
-    end: u64,
+    VentPopulationCase {
+        archive: row,
+        loaded_cut: loaded,
+        placement_cut: placement,
+        pending_draws: count,
+        replay_end: end,
+    }: VentPopulationCase,
 ) -> Result<(), crate::replay::result::Outcome> {
     let (mut live, mut rows, seed) = fixture.start(row, 0)?;
     let controller = seed_controller(&seed)?;
