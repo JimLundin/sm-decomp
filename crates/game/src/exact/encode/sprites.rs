@@ -227,8 +227,12 @@ pub enum Unencodable {
 impl Oam {
     pub(crate) const fn clear_first_position(&mut self) {
         if let Some(first) = self.low.first_mut() {
-            first.x = 0;
-            first.y = 0;
+            *first = OamEntry {
+                x: 0,
+                y: 0,
+                tile: first.tile,
+                attributes: first.attributes,
+            };
         }
     }
 
