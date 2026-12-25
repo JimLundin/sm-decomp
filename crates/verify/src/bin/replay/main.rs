@@ -562,7 +562,8 @@ fn played(args: &[String]) -> Result<String, String> {
         return Err(USAGE.to_owned());
     };
     let cut = |text: &String| text.parse::<u64>().map_err(|_| USAGE.to_owned());
-    let (first_cut, last_cut) = (cut(start)?, cut(end)?);
+    let first_cut = cut(start)?;
+    let last_cut = cut(end)?;
     let PlayedOptions { sources, action } = played_options(rest, row, first_cut, last_cut)?;
     match action {
         PlayedAction::Census(path) => {
