@@ -99,16 +99,12 @@ fn plane(
 pub(super) fn light(registers: &Registers) -> Observation {
     quantity(
         "light",
-        i64::from(if registers.is_forced_blank() {
-            0
-        } else {
-            registers.brightness.0 & 0x0f
-        }),
+        i64::from(crate::replay::light::visible_brightness(registers)),
     )
 }
 
 pub(super) const fn lit(registers: &Registers) -> bool {
-    !registers.is_forced_blank() && registers.brightness.0 & 0x0f != 0
+    crate::replay::light::visible_brightness(registers) != 0
 }
 
 const fn main_layers(registers: &Registers) -> u32 {

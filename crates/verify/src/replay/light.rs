@@ -6,6 +6,17 @@ pub(super) enum ObservedLight {
     Lit(u8),
 }
 
+const INIDISP_BRIGHTNESS_BITS: u8 = 0x0f;
+
+pub(super) const fn visible_brightness(registers: &game::state::video::Registers) -> u8 {
+    if registers.is_forced_blank() {
+        0
+    } else {
+        let game::state::video::Brightness(raw) = registers.brightness;
+        raw & INIDISP_BRIGHTNESS_BITS
+    }
+}
+
 impl ObservedLight {
     pub(super) const fn blanking(self) -> game::state::video::ForcedBlank {
         use game::state::video::ForcedBlank;
@@ -26,7 +37,7 @@ impl ObservedLight {
         if raw & 128 != 0 {
             Self::Blank
         } else {
-            Self::Lit(raw & 15)
+            Self::Lit(raw & INIDISP_BRIGHTNESS_BITS)
         }
     }
 
