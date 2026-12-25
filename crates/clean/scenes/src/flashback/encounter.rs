@@ -1,5 +1,6 @@
 use enum_map::EnumMap;
 use types::Parity;
+use types::bounded::add_words;
 use types::program::clip::Clip;
 use types::program::{At, Cursor, Program, Row};
 
@@ -113,10 +114,16 @@ impl EncounterState {
     }
 }
 
-fn bobbed(y: RoomBackgroundY, parity: Parity, travel: ShakeTravel) -> RoomBackgroundY {
+fn bobbed(
+    RoomBackgroundY(y): RoomBackgroundY,
+    parity: Parity,
+    travel: ShakeTravel,
+) -> RoomBackgroundY {
     let distance = i16::from(travel.get());
-    RoomBackgroundY(match parity {
-        Parity::Even => y.0.wrapping_add(distance),
-        Parity::Odd => y.0.wrapping_sub(distance),
-    })
+    let offset = match parity {
+        Parity::Even => distance,
+        Parity::Odd => distance.strict_neg(),
+    };
+    let translated = add_words(y.cast_unsigned(), offset.cast_unsigned());
+    RoomBackgroundY(translated.value.get().cast_signed())
 }
