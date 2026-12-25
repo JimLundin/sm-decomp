@@ -6,8 +6,13 @@ fn blank_or_multiline_descriptions_cannot_be_listed_as_segments() {
     let valid = Index::parse(INDEX).unwrap();
     let case = valid.cases.first().unwrap();
     for description in [" ", "first line\nsecond line"] {
-        let mut unlistable = case.clone();
-        unlistable.description = description.to_owned();
+        let unlistable = {
+            let original = case.clone();
+            super::Case {
+                description: description.to_owned(),
+                ..original
+            }
+        };
         assert_eq!(
             unlistable.validate(),
             Err(IndexFault::InvalidCase(case.id.clone()))
@@ -144,14 +149,19 @@ fn shared_fixture_pairs_travel_with_selected_cases() {
         pair.inputs.path,
         second.fixture.as_ref().unwrap().inputs.path
     );
-    let mut wrong = first.clone();
-    wrong.fixture = index
-        .cases
-        .iter()
-        .find(|case| case.inputs == super::InputProvider::ScopedShotDrawingInputs)
-        .unwrap()
-        .fixture
-        .clone();
+    let wrong = {
+        let original = first.clone();
+        super::Case {
+            fixture: index
+                .cases
+                .iter()
+                .find(|case| case.inputs == super::InputProvider::ScopedShotDrawingInputs)
+                .unwrap()
+                .fixture
+                .clone(),
+            ..original
+        }
+    };
     assert!(wrong.validate().is_err());
 
     let standalone = super::Case {
@@ -214,9 +224,14 @@ fn public_recipe_cannot_borrow_undeclared_inputs_or_start_at_its_end() {
         boundary.validate(),
         Err(IndexFault::InvalidCase(_))
     ));
-    let mut case = index.cases.first().unwrap().clone();
-    case.start = super::Start::CacheCut {
-        frame: case.end.cut_inclusive,
+    let case = {
+        let original = index.cases.first().unwrap().clone();
+        super::Case {
+            start: super::Start::CacheCut {
+                frame: original.end.cut_inclusive,
+            },
+            ..original
+        }
     };
     assert!(matches!(case.validate(), Err(IndexFault::InvalidCase(_))));
 }
