@@ -325,19 +325,20 @@ impl MountedVent {
 
 fn projected_vent_offset(anchor: Pair<Px>, view: ShaftView) -> VentDrawOffset {
     const AFFINE_UNIT: i32 = 256;
-    let right = i32::from(anchor.x.0).wrapping_sub(i32::from(view.pivot.x.0));
-    let up = i32::from(view.pivot.y.0).wrapping_sub(i32::from(anchor.y.0));
+    let anchor_point = RoomPoint::from(anchor);
+    let pivot_point = RoomPoint::from(view.pivot);
+    let right = i32::from(anchor_point.x).strict_sub(i32::from(pivot_point.x));
+    let up = i32::from(pivot_point.y).strict_sub(i32::from(anchor_point.y));
     let [diagonal, cross, ..] = view.matrix.map(i32::from);
-    let scaled = |coefficient: i32, distance: i32| {
-        coefficient.wrapping_mul(distance).div_euclid(AFFINE_UNIT)
-    };
+    let scaled =
+        |coefficient: i32, distance: i32| coefficient.strict_mul(distance).div_euclid(AFFINE_UNIT);
     VentDrawOffset(Pair {
         x: scaled(diagonal, right)
-            .wrapping_add(scaled(cross, up))
-            .wrapping_sub(right),
+            .strict_add(scaled(cross, up))
+            .strict_sub(right),
         y: up
-            .wrapping_sub(scaled(cross.wrapping_neg(), right))
-            .wrapping_sub(scaled(diagonal, up)),
+            .strict_sub(scaled(cross.strict_neg(), right))
+            .strict_sub(scaled(diagonal, up)),
     })
 }
 
