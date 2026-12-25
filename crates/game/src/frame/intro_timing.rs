@@ -64,9 +64,7 @@ impl PlayingIntro {
             }),
         };
         let parity = crate::production::played::frame::parity(count);
-        let starting =
-            matches!(work.timing.work, IntroWork::AtRest) && permissions.new_work.offered();
-        if starting {
+        if matches!(work.timing.work, IntroWork::AtRest) && permissions.new_work.offered() {
             work.pressed = match completed {
                 FrameEnd::OneFinished(pressed) => pressed,
                 FrameEnd::NoneFinished | FrameEnd::TwoFinished(_) => answers.pending_buttons(),
