@@ -171,7 +171,7 @@ fn check_mismatched_delta(fault: DeltaFault) -> Result<(), String> {
         DeltaFault::WrongCut => entry.cut = CutKind::NmiStillRunning,
     }
     let sought = cache.record(next);
-    let walked: Vec<_> = cache.records().take(3).collect();
+    let walked = Vec::from_iter(cache.records().take(3));
     let past_broken = cache
         .record(after_key)
         .expect("the next key starts an independent interval");
