@@ -264,8 +264,11 @@ fn check_vector(vector: Vector) {
         if steps.peek().is_none() {
             return;
         }
-        let Outcome::PowerOn(state) = actual else {
-            panic!("{}: the series continues after leaving boot", vector.id);
+        let state = match actual {
+            Outcome::PowerOn(state) => state,
+            Outcome::TitleBegins { .. } => {
+                panic!("{}: the series continues after leaving boot", vector.id)
+            }
         };
         let checkpoint = toml::to_string(&state).unwrap();
         restored = toml::from_str(&checkpoint).unwrap();
