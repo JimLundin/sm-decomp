@@ -15,9 +15,14 @@ impl CartridgePages {
             bytes,
         };
         let maps = decompress(0x96, 0xfe69);
-        let mut station = maps[0x600..0xc00].to_vec();
+        let page_input = &maps[0x600..0xc00];
         let outside = read.byte(Place::new(0x8b, 0xc1b8)).unwrap();
-        station.resize(0x4000, outside);
+        let station = page_input
+            .iter()
+            .copied()
+            .chain(std::iter::repeat(outside))
+            .take(0x4000)
+            .collect();
         let shared_pixels = &decompress(0x95, 0xa82f)[..0x4000];
         let common = read.bytes(Place::new(0x9a, 0xd200), 0x1a00).unwrap();
         let space = decompress(0x96, 0xd10a);
