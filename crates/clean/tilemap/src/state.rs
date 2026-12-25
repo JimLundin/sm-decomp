@@ -164,7 +164,7 @@ impl State {
             .cells()
             .iter()
             .enumerate()
-            .filter(|(_, cell)| reacting(cell))
+            .filter(|(_, cell)| is_reacting(cell))
             .find_map(|(count, cell)| {
                 let at = self.cells.cell_at(count)?;
                 self.unsupported_scroll_cell(at, cell)
@@ -224,7 +224,7 @@ impl State {
             .cells
             .get(cell)
             .ok_or(ScrollRefusal::Refused(Refused::OutsideTheRoom(cell)))?;
-        if reacting(tile)
+        if is_reacting(tile)
             && let Some(unsupported) = self.unsupported_scroll_cell(cell, tile)
         {
             return Err(ScrollRefusal::Unsupported(unsupported));
@@ -333,7 +333,7 @@ fn stand_in_refusal(
     }
 }
 
-const fn reacting(cell: &RoomCell) -> bool {
+const fn is_reacting(cell: &RoomCell) -> bool {
     matches!(cell.kind, CellKind::Reacting(_)) || matches!(cell.mark, Mark::Reacting(_))
 }
 
