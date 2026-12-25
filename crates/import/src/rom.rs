@@ -81,12 +81,13 @@ impl Rom {
             return Err(RomError::Size(image.len()));
         }
         let hash: [u8; 32] = Sha256::digest(&image).into();
-        if hash != Self::SHA256 {
-            return Err(RomError::Hash(hash));
+        if hash == Self::SHA256 {
+            Ok(Self {
+                image: image.into_boxed_slice(),
+            })
+        } else {
+            Err(RomError::Hash(hash))
         }
-        Ok(Self {
-            image: image.into_boxed_slice(),
-        })
     }
 
     #[must_use]
