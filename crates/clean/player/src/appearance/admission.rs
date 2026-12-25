@@ -83,7 +83,7 @@ impl Clip {
         self.marks.kick.is_none()
             && self.marks.fast_fall.is_none()
             && self.marks.rising.is_none()
-            && !pose.stands_unaimed()
+            && !pose.is_standing_unaimed()
             && !possible_starts(pose).any(|start| matches!(start, Start::Kept))
     }
 }

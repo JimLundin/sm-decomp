@@ -91,7 +91,7 @@ impl Pose {
         matches!((self.body, self.action), (Body::Upright, Action::Still))
     }
 
-    pub(crate) const fn stands_unaimed(self) -> bool {
+    pub(crate) const fn is_standing_unaimed(self) -> bool {
         self.stands_upright() && matches!(self.aim, Aim::Forward)
     }
 }
