@@ -373,7 +373,7 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
         && recipe.case == KNOWN_CASE
         && control.expected_cut == KNOWN_CUT
     {
-        known_case_for_row(control_row)?
+        check_reproduction(control_row)?
     } else {
         KnownCase::NotReproduced
     };
@@ -400,7 +400,7 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
     })
 }
 
-fn known_case_for_row(control: &Row) -> Result<KnownCase, Box<dyn Error>> {
+fn check_reproduction(control: &Row) -> Result<KnownCase, Box<dyn Error>> {
     const LSNES_LOCK_TEXT: &str = include_str!("../../../scenarios/locks/lsnes.toml");
     if control.id.0 != KNOWN_ROW {
         return Ok(KnownCase::NotReproduced);
