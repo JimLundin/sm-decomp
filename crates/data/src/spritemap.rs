@@ -115,12 +115,12 @@ impl Spritemap {
     #[must_use]
     pub fn figure(&self) -> Option<SpriteFigure> {
         let pieces = self.entries.iter().map(|entry| entry.piece());
-        SpriteFigure::new(pieces.collect::<Option<_>>()?, Vec::new())
+        SpriteFigure::new(Option::from_iter(pieces)?, Vec::new())
     }
     #[must_use]
     pub fn wrapping_figure(&self) -> Option<SpriteFigure> {
         let pieces = self.entries.iter().map(|entry| entry.wrapping_piece());
-        SpriteFigure::new(pieces.collect::<Option<_>>()?, Vec::new())
+        SpriteFigure::new(Option::from_iter(pieces)?, Vec::new())
     }
 }
 
