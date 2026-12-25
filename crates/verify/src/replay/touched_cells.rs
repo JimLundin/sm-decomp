@@ -154,13 +154,14 @@ pub(crate) fn expected(
         || receipt.video_frame != coordinates.video_frame
         || !receipt.has_consistent_skip()
     {
-        return Err(data_failure(None, "touched cells expectation coordinates"));
+        Err(data_failure(None, "touched cells expectation coordinates"))
+    } else {
+        Body {
+            reached: receipt.reached,
+            inside: receipt.inside,
+        }
+        .observations()
     }
-    Body {
-        reached: receipt.reached,
-        inside: receipt.inside,
-    }
-    .observations()
 }
 
 pub(crate) fn difference(field: &str, expected: &[u8], actual: &[u8]) -> Option<String> {
