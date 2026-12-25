@@ -110,7 +110,7 @@ impl<T, const N: usize> Slots<T, N> {
     }
 
     pub fn replace(&mut self, occupants: impl IntoIterator<Item = T>) {
-        self.places.fill_with(|| None);
+        self.places.fill_with(Option::default);
         self.place(occupants);
     }
 
