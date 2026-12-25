@@ -445,11 +445,10 @@ fn advance_and_restore(
         load: flow::modes::MusicLoadTiming::NoReturn,
     });
     let output = live.advance(scene_input.into()).map_err(|fault| {
-        if let ProductionFault::Unsupported(Unsupported::Intro(intro_fault)) = fault {
-            frame_fault(intro_fault)
-        } else {
-            crate::replay::production_failure(cut, fault)
-        }
+        let ProductionFault::Unsupported(Unsupported::Intro(intro_fault)) = fault else {
+            return crate::replay::production_failure(cut, fault);
+        };
+        frame_fault(intro_fault)
     })?;
     if restored.advance(scene_input.into()).as_ref() != Ok(&output) || restored != *live {
         return Err(failure());
