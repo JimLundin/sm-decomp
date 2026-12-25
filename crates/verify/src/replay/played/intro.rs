@@ -1110,7 +1110,7 @@ impl Reading {
                 count: dissolve,
             });
         }
-        let wait = if holding(stage) {
+        let wait = if is_waiting(stage) {
             StageWait::new(dissolve).ok_or_else(|| data_failure(None, "played intro wait"))?
         } else {
             StageWait::ZERO
@@ -1479,7 +1479,7 @@ fn flashback_outputs(
     Ok(outputs)
 }
 
-const fn holding(stage: IntroStage) -> bool {
+const fn is_waiting(stage: IntroStage) -> bool {
     matches!(
         stage,
         IntroStage::OpeningPause | IntroStage::FirstTune | IntroStage::SecondTune
@@ -1619,7 +1619,7 @@ const fn position(place: Option<Pair<Px>>) -> [Option<Px>; 2] {
 fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
     let state = view.state;
     let quantity = Observation::quantity;
-    let wait = if holding(state.stage) {
+    let wait = if is_waiting(state.stage) {
         Some(state.wait)
     } else {
         None
