@@ -1268,10 +1268,16 @@ impl<'a> Run<'a> {
             controller,
             ..
         } = turn;
-        let mut camera = ordinary::camera_frame(&previous.wram, &current.wram)?;
-        if matches!(doors, Doors::Passing(_)) {
-            camera.lead_set = None;
-        }
+        let played::CameraFrame { time, lead_set } =
+            ordinary::camera_frame(&previous.wram, &current.wram)?;
+        let camera = played::CameraFrame {
+            time,
+            lead_set: if matches!(doors, Doors::Passing(_)) {
+                None
+            } else {
+                lead_set
+            },
+        };
         let activity = player::appearance::Activity::SpecialColourTime;
         let special_colour_time = super::appearance::activities(&previous.wram)?.contains(activity);
         let appearance = super::appearance::suit_and_grapple(&previous.wram)?;
