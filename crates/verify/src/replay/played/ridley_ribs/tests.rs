@@ -6,7 +6,7 @@ const FIGHT: &str = "chain-any-0006-E0B5";
 const FIRST_REVEAL: u64 = 577;
 use super::super::{open_rows, read_lock, tests};
 use super::{
-    BEAT_FIELD, Beat, FightRibs, FrameRecord, LOWER_FIELD, Observation, Outcome, STRIP_STARTS,
+    BEAT_FIELD, FightRibs, FrameRecord, LOWER_FIELD, Observation, Outcome, RibBeat, STRIP_STARTS,
     STRIP_WORDS, UPPER_FIELD, Video, admit, clock_fields, data_failure, decode_clock, picture,
     span, strip,
 };
@@ -32,7 +32,7 @@ fn production_ribs_advance_all_thirty_reveals() {
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let mut reveals = 0_usize;
-    let mut previous = Observation::encoded(BEAT_FIELD, &Beat::Closed).unwrap();
+    let mut previous = Observation::encoded(BEAT_FIELD, &RibBeat::Closed).unwrap();
     let ReplayStop { held, stop } = run
         .witness_through(
             &mut rows,
@@ -85,14 +85,14 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
         let record = rows.record(cut).unwrap();
         let clock = decode_clock(&record.wram).unwrap();
         let timing = (clock.beat, clock.remaining.get());
-        if timing != (Beat::Closed, 1) {
+        if timing != (RibBeat::Closed, 1) {
             let _ = first_held_clock_difference.get_or_insert(cut);
         }
         if cut == 1156 {
-            assert_eq!(timing, (Beat::Opening, 1));
+            assert_eq!(timing, (RibBeat::Opening, 1));
         }
         if cut >= 1157 {
-            assert_eq!(timing, (Beat::Wide, 20), "ribs clock at fight cut {cut}");
+            assert_eq!(timing, (RibBeat::Wide, 20), "ribs clock at fight cut {cut}");
         }
         let native = receipts(&record).unwrap();
         let expected = exact_strip_observations(clock, &record.vram);
@@ -115,9 +115,9 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
             );
             assert_eq!(VRAM_WRITE_QUEUE_TAIL.read(&record.wram).unwrap(), 0);
             let revealed = match clock.beat {
-                Beat::Opening => RibLook::Closed,
-                Beat::Wide | Beat::Closed => RibLook::PartlyOpen,
-                Beat::Closing => RibLook::Wide,
+                RibBeat::Opening => RibLook::Closed,
+                RibBeat::Wide | RibBeat::Closed => RibLook::PartlyOpen,
+                RibBeat::Closing => RibLook::Wide,
             };
             check_first_reveal(reveals, (cut, revealed), &video, &record.vram);
             queue_ribs(&mut video.batch, revealed, &art).unwrap();
