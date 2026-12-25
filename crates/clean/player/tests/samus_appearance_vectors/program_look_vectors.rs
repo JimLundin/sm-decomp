@@ -656,7 +656,7 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
     use player::appearance::{
         AppearanceProgram, ClipMarks, ClipProgress, Control, FramePart, Frames,
     };
-    use types::program::{Program, Step as Row};
+    use types::program::Program;
 
     let AppearanceVectors { library, .. } = read_file();
     let base_art = Art {
@@ -673,7 +673,7 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
     let program = Program(vec![
         AppearanceProgram::show(super::hold(2), Some(base_frame.clone())),
         AppearanceProgram::show(super::hold(3), None),
-        Row::Family(Control::Again(Step::FIRST)),
+        types::program::Step::Family(Control::Again(Step::FIRST)),
     ]);
     let marks = ClipMarks {
         contacts: std::iter::once(Step::SECOND).collect(),
