@@ -187,8 +187,8 @@ impl Schedule {
         if schedule.format != FORMAT
             || schedule.row != ROW
             || schedule.through != LAST
-            || !ordered_cuts(schedule.lag.iter().map(|cut| cut.frame))
-            || !ordered_cuts(schedule.extra_completions.iter().copied())
+            || !has_ordered_cuts(schedule.lag.iter().map(|cut| cut.frame))
+            || !has_ordered_cuts(schedule.extra_completions.iter().copied())
             || schedule
                 .extra_completions
                 .iter()
@@ -259,7 +259,7 @@ pub struct Counts {
     pub extra_completions: usize,
 }
 
-fn ordered_cuts(frames: impl IntoIterator<Item = u64>) -> bool {
+fn has_ordered_cuts(frames: impl IntoIterator<Item = u64>) -> bool {
     let step = |previous, frame| {
         if frame <= previous || frame > LAST {
             None
