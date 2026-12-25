@@ -37,10 +37,8 @@ impl Production {
         };
         if opening.format != cut.content.cartridge_format
             || !cut.frame.passing.timing.work_begun.began()
+            || !self.selection.contains(System::Scene)
         {
-            return Err(wrong);
-        }
-        if !self.selection.contains(System::Scene) {
             return Err(wrong);
         }
         let Some(ModeState::FrontEnd(front)) = candidate.mode.take() else {
