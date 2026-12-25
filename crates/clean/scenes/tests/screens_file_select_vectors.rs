@@ -427,10 +427,11 @@ fn reported_frame(report: Option<&FileSelectReport>) -> FrameOfWork {
 
 fn check_reports(failures: &mut Vec<String>, after: &After, reports: &[FileSelectReport]) {
     let expected = menu_offers::expected(after.requests.as_deref().unwrap_or_default());
-    let actual: Vec<_> = reports
-        .iter()
-        .flat_map(|report| report.sounds.iter().copied())
-        .collect();
+    let actual = Vec::from_iter(
+        reports
+            .iter()
+            .flat_map(|report| report.sounds.iter().copied()),
+    );
     compare(failures, "requests", Some(&expected), Some(&actual));
     compare(
         failures,
