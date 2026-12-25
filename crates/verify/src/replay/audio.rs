@@ -597,6 +597,12 @@ fn expected(
     Ok(ExpectedTape { cuts })
 }
 
+fn projected_audio_observations(
+    samples: &[SemanticObservation],
+) -> Result<Vec<Observation>, super::Outcome> {
+    samples.iter().map(SemanticObservation::observe).collect()
+}
+
 fn expected_cut(
     fixture: &Fixture,
     writes: &[PresentedWrite],
@@ -610,12 +616,8 @@ fn expected_cut(
             .count()
     };
     let complete = published(Line::Group(SoundGroup::Contact));
-    let mut fields = cut
-        .fields
-        .iter()
-        .map(SemanticObservation::observe)
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(ProviderFault::Observation)?;
+    let mut fields =
+        projected_audio_observations(&cut.fields).map_err(ProviderFault::Observation)?;
     let semantic_count = fields.len();
     let reply = |index: usize| match cut.replies.get(index) {
         Some(&reply) => reply,
@@ -690,10 +692,7 @@ pub(crate) fn actual(
     let state = production
         .transport()
         .ok_or_else(|| super::data_failure(None, "audio state scope"))?;
-    let mut fields = super::audio_projection::project(state)
-        .iter()
-        .map(SemanticObservation::observe)
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut fields = projected_audio_observations(&super::audio_projection::project(state))?;
     fields.push(Observation::quantity(
         "audio.reply0",
         i64::from(state.music_reply.original_byte),
