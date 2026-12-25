@@ -338,10 +338,10 @@ impl<K, A: Copy> Row<K, A> {
 
 impl<A: Copy> TouchRule<A> {
     fn respond(&self, way: Way, moving: Set<Motion>, capacity: ReactionCapacity) -> Response<A> {
-        match self {
-            Self::Reacts { .. } if capacity == ReactionCapacity::Full => Response::LetsHerThrough,
-            Self::Reacts { when, act } if when.starts(way, moving) => Response::Act(*act),
-            Self::ByBody | Self::Reacts { .. } => Response::Ignored,
+        match (self, capacity) {
+            (Self::Reacts { .. }, ReactionCapacity::Full) => Response::LetsHerThrough,
+            (Self::Reacts { when, act }, _) if when.starts(way, moving) => Response::Act(*act),
+            (Self::ByBody | Self::Reacts { .. }, _) => Response::Ignored,
         }
     }
 }
