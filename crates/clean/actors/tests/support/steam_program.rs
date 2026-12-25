@@ -27,7 +27,7 @@ use actors::{
     ActorFamily, Population, PopulationEntry, PopulationFrame, PopulationScope,
     SupplementaryActors, answer_population, take_population_turn,
 };
-use render::budget::Rules as BudgetRules;
+use render::budget;
 use render::sprite::{SpriteDrawRequest, SpriteFrameOrder, frame};
 use serde::{Deserialize, Serialize};
 use shared_random::{RandomNumber, RandomSequence, advance_random};
@@ -304,7 +304,7 @@ impl Observed {
         self.draw_figure = Some(figure);
         self.draw_origin = Some([request.place.x, request.place.y]);
         let picture = frame(
-            BudgetRules::REFERENCE,
+            budget::Rules::REFERENCE,
             &SpriteFrameOrder::only(request.layer),
             &[request],
         );
