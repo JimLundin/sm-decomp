@@ -80,17 +80,15 @@ fn checked_warning_imports_from_the_cartridge() {
 fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
     let read = Reader::new(Lorom::new(&[]), "warning pace");
     let glyph = english_glyph(read, b'A').unwrap();
-    let letters = [glyph, None, glyph]
-        .into_iter()
-        .enumerate()
-        .map(|(i, symbol)| Letter {
+    let letters = Vec::from_iter([glyph, None, glyph].into_iter().enumerate().map(
+        |(i, symbol)| Letter {
             glyph: symbol,
             place: Place {
                 row: 1,
                 column: u8::try_from(i).unwrap(),
             },
-        })
-        .collect::<Vec<_>>();
+        },
+    ));
     let english = program(read, letters.clone(), 4).unwrap();
     let [
         Step::Show {
