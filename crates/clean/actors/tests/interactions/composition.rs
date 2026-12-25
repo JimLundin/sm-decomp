@@ -150,7 +150,7 @@ impl Vector {
         assert_eq!(plan, self.after.prepare, "{} prepare", self.id);
         if let Some(expected) = &self.after.order {
             let rows = match &picture {
-                ShaftPicture::Hold => &[][..],
+                ShaftPicture::Hold => [].as_slice(),
                 ShaftPicture::Prepare(rows) => rows.as_slice(),
             };
             let order: Vec<&str> = rows
