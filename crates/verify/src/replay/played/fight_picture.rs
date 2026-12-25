@@ -141,13 +141,13 @@ pub(crate) fn run(
         }
         Ok(())
     })?;
-    if continuation.is_none() {
-        return Err(data_failure(
+    match continuation {
+        None => Err(data_failure(
             Some(case.end.cut_inclusive),
             "ordinary fight picture checkpoint",
-        ));
+        )),
+        Some(_) => Ok(()),
     }
-    Ok(())
 }
 
 fn compare_checkpoint(
