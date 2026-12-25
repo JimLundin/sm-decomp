@@ -138,11 +138,15 @@ impl State {
         } = loader;
         content.validate().map_err(|_| Fault::Content)?;
         let supplied = model_content(content)?;
-        let (mut load, crateria) = match self {
-            Self::Pending(carried) => {
-                (pending(carried, destination, video)?, carried.maps.crateria)
-            }
-            Self::Begun(begun) => (begun.load.clone(), begun.crateria),
+        let Begun { mut load, crateria } = match self {
+            Self::Pending(carried) => Begun {
+                load: pending(carried, destination, video)?,
+                crateria: carried.maps.crateria,
+            },
+            Self::Begun(begun) => Begun {
+                load: begun.load.clone(),
+                crateria: begun.crateria,
+            },
         };
         let stored = stored(&crateria);
         let Opening::Began { hud, view } =
