@@ -366,20 +366,22 @@ impl IntroPermissions {
     }
 
     pub(super) fn declarations(&self, cut: u64) -> Vec<IntroPermission> {
-        let mut offers = Vec::new();
-        if self
+        let hold = if self
             .empty_holds
             .iter()
             .any(|&[first, last]| (first..=last).contains(&cut))
         {
-            offers.push(IntroPermission::Hold);
-        }
-        offers.extend(
-            self.groups()
-                .into_iter()
-                .filter(|(cuts, _)| cuts.binary_search(&cut).is_ok())
-                .map(|(_, offer)| offer),
-        );
-        offers
+            Some(IntroPermission::Hold)
+        } else {
+            None
+        };
+        hold.into_iter()
+            .chain(
+                self.groups()
+                    .into_iter()
+                    .filter(|(cuts, _)| cuts.binary_search(&cut).is_ok())
+                    .map(|(_, offer)| offer),
+            )
+            .collect()
     }
 }
