@@ -65,7 +65,7 @@ impl DoorVariant {
         }
     }
 
-    pub(super) fn admits_show(self, variant: Self) -> bool {
+    pub(super) fn can_show_as(self, variant: Self) -> bool {
         self == variant
             || matches!(
                 (self, variant),

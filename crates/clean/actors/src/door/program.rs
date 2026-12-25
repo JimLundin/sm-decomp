@@ -108,7 +108,7 @@ impl DoorShow {
     }
 
     fn admits(self, variant: DoorVariant) -> bool {
-        variant.admits_show(self.variant)
+        variant.can_show_as(self.variant)
             && !(variant == DoorVariant::RidleyDoor && self.presentation.phase == Phase::Starting)
     }
 }
@@ -185,7 +185,7 @@ pub enum DoorHold {
 }
 
 impl DoorHold {
-    const fn fits(self, phase: Phase) -> bool {
+    const fn can_fit_phase(self, phase: Phase) -> bool {
         match phase {
             Phase::Starting | Phase::Closed | Phase::Open => matches!(self, Self::Poll(_)),
             Phase::Opening(_) | Phase::Closing(_) => matches!(self, Self::Slide(_)),
@@ -265,7 +265,7 @@ impl DoorProgram {
             .enumerate()
             .all(|(index, row)| match row {
                 Step::Show { shows, hold } => {
-                    hold.fits(shows.presentation.phase) && within(StepIndex(index).next())
+                    hold.can_fit_phase(shows.presentation.phase) && within(StepIndex(index).next())
                 }
                 Step::Signal(_) => within(StepIndex(index).next()),
                 Step::Goto(to) => within(*to),
@@ -273,14 +273,14 @@ impl DoorProgram {
                 Step::End | Step::Repeat { .. } | Step::Spawn(_) => false,
             });
         let program = Self { entries, rows };
-        if rows_fit && program.admits_turns() {
+        if rows_fit && program.can_admit_turns() {
             Some(program)
         } else {
             None
         }
     }
 
-    fn admits_turns(&self) -> bool {
+    fn can_admit_turns(&self) -> bool {
         self.entries.iter().all(|(variant, &entry)| {
             self.admits_entrance(variant, At::Before(entry), Phase::Placed)
                 && self
