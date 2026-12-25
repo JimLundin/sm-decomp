@@ -281,7 +281,7 @@ impl Picture {
                 cut.check_brain(brain.as_ref().copied(), label);
             }
             Self::Draw(expected) => {
-                let actual: Vec<_> = cut.drawings.iter().copied().map(draw_doc).collect();
+                let actual = Vec::from_iter(cut.drawings.iter().copied().map(draw_doc));
                 assert_eq!(&actual, expected, "{label} drawings");
             }
         }
@@ -456,72 +456,73 @@ fn burst_cursors_use_their_places_delay_and_program() {
         hold: hold(beats),
         ..START
     };
-    let admitted: Vec<_> = [
-        BurstAdmissionCase {
-            place: BurstPlace::Low,
-            clip: waiting(8),
-        },
-        BurstAdmissionCase {
-            place: BurstPlace::Near,
-            clip: waiting(8),
-        },
-        BurstAdmissionCase {
-            place: BurstPlace::Low,
-            clip: waiting(9),
-        },
-        BurstAdmissionCase {
-            place: BurstPlace::Low,
-            clip: cursor(0, 2),
-        },
-        BurstAdmissionCase {
-            place: BurstPlace::Low,
-            clip: cursor(0, 3),
-        },
-        BurstAdmissionCase {
-            place: BurstPlace::Centre,
-            clip: cursor(0, 3),
-        },
-        BurstAdmissionCase {
-            place: BurstPlace::Centre,
-            clip: cursor(1, 2),
-        },
-        BurstAdmissionCase {
-            place: BurstPlace::Centre,
-            clip: cursor(1, 3),
-        },
-        BurstAdmissionCase {
-            place: BurstPlace::Centre,
-            clip: cursor(2, 1),
-        },
-        BurstAdmissionCase {
-            place: BurstPlace::Low,
-            clip: Cursor {
-                at: At::Before(StepIndex(1)),
-                ..START
+    let admitted = Vec::from_iter(
+        [
+            BurstAdmissionCase {
+                place: BurstPlace::Low,
+                clip: waiting(8),
             },
-        },
-        BurstAdmissionCase {
-            place: BurstPlace::Low,
-            clip: Cursor {
-                counter: Times::new(1),
-                ..START
+            BurstAdmissionCase {
+                place: BurstPlace::Near,
+                clip: waiting(8),
             },
-        },
-    ]
-    .into_iter()
-    .filter(|&BurstAdmissionCase { place, clip }| {
-        let mut state = EncounterState::before_encounter(RoomBackgroundY(0));
-        state.bursts[place] = Some(FlashbackBurst {
-            at: Pair {
-                x: Wrapping(0),
-                y: Wrapping(0),
+            BurstAdmissionCase {
+                place: BurstPlace::Low,
+                clip: waiting(9),
             },
-            clip,
-            rank: DrawRank::FOREMOST,
-        });
-        admits(&state, &content)
-    })
-    .collect();
+            BurstAdmissionCase {
+                place: BurstPlace::Low,
+                clip: cursor(0, 2),
+            },
+            BurstAdmissionCase {
+                place: BurstPlace::Low,
+                clip: cursor(0, 3),
+            },
+            BurstAdmissionCase {
+                place: BurstPlace::Centre,
+                clip: cursor(0, 3),
+            },
+            BurstAdmissionCase {
+                place: BurstPlace::Centre,
+                clip: cursor(1, 2),
+            },
+            BurstAdmissionCase {
+                place: BurstPlace::Centre,
+                clip: cursor(1, 3),
+            },
+            BurstAdmissionCase {
+                place: BurstPlace::Centre,
+                clip: cursor(2, 1),
+            },
+            BurstAdmissionCase {
+                place: BurstPlace::Low,
+                clip: Cursor {
+                    at: At::Before(StepIndex(1)),
+                    ..START
+                },
+            },
+            BurstAdmissionCase {
+                place: BurstPlace::Low,
+                clip: Cursor {
+                    counter: Times::new(1),
+                    ..START
+                },
+            },
+        ]
+        .into_iter()
+        .filter(|&BurstAdmissionCase { place, clip }| {
+            let mut state = EncounterState::before_encounter(RoomBackgroundY(0));
+            state.bursts[place] = Some(FlashbackBurst {
+                at: Pair {
+                    x: Wrapping(0),
+                    y: Wrapping(0),
+                },
+                clip,
+                rank: DrawRank::FOREMOST,
+            });
+            admits(&state, &content)
+        }),
+    );
     assert_eq!(
         admitted,
         [
