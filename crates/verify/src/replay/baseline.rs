@@ -139,14 +139,14 @@ fn insert_floor<'a>(
         .get(&floor.id)
         .copied()
         .ok_or_else(|| BaselineFault::MissingCase(floor.id.clone()))?;
-    if !valid_floor(floor) {
+    if !is_valid_floor(floor) {
         return Err(BaselineFault::InvalidClaim(floor.id.clone()));
     }
     let _ = entry.insert((case, floor));
     Ok(())
 }
 
-fn valid_floor(floor: &Floor) -> bool {
+fn is_valid_floor(floor: &Floor) -> bool {
     match (&floor.claim, &floor.expected, floor.counts.cuts) {
         (Claim::Behaviour, Outcome::Pass, 0) => false,
         (Claim::Boundary, Outcome::Unsupported { .. }, 0) => floor.observation_sha256.is_empty(),
@@ -241,7 +241,7 @@ fn check_floor(
     let (case, floor) = floors
         .get(&result.id)
         .ok_or_else(|| BaselineFault::MissingCase(result.id.clone()))?;
-    if !metadata_matches(case, result) {
+    if !has_matching_metadata(case, result) {
         return Err(BaselineFault::Metadata(result.id.clone()));
     }
     if result.outcome != floor.expected {
@@ -263,7 +263,7 @@ fn check_floor(
     })
 }
 
-fn metadata_matches(case: &Case, result: &CaseResult) -> bool {
+fn has_matching_metadata(case: &Case, result: &CaseResult) -> bool {
     let start_cut = match case.start {
         Start::CacheCut { frame } | Start::PlayedContinuation { frame, .. } => Some(frame),
         Start::NativeOpportunity { .. }
