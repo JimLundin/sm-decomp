@@ -101,8 +101,8 @@ pub fn publish(state: &ZebesState, scene: &ZebesScene) -> ZebesPublication {
     let sprites = state
         .pictures
         .iter()
-        .filter_map(|(which, motion)| {
-            let placed = (*motion)?;
+        .filter_map(|(which, &motion)| {
+            let placed = motion?;
             let content = which.content(scene)?;
             Some(SpriteDraw {
                 picture: content.picture,
