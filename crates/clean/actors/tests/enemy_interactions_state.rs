@@ -168,10 +168,10 @@ struct SavedSlots {
 
 impl SavedSlots {
     fn of(pool: &EffectSlots) -> Self {
-        let occupied = pool.places().iter().enumerate();
+        let occupied = pool.places().iter().copied().enumerate();
         Self {
             occupied: occupied
-                .filter_map(|(slot, effect)| Some((slot, (*effect)?)))
+                .filter_map(|(slot, effect)| Some((slot, effect?)))
                 .collect(),
         }
     }
