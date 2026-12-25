@@ -241,11 +241,8 @@ fn append_picture(
         )?;
         Some(render::sprite::SpritePiece { offset, ..piece })
     });
-    let figure = SpriteFigure::new(
-        pieces.collect::<Option<_>>().ok_or(Fault::Sprite)?,
-        Vec::new(),
-    )
-    .ok_or(Fault::Sprite)?;
+    let figure = SpriteFigure::new(Option::from_iter(pieces).ok_or(Fault::Sprite)?, Vec::new())
+        .ok_or(Fault::Sprite)?;
     let request = SpriteDrawRequest {
         colours: SpriteColours::Replaced(palette),
         ..SpriteDrawRequest::unclipped(
