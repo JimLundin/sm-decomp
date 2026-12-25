@@ -104,10 +104,11 @@ struct Case {
 fn cases(row: &VisitVector) -> Vec<Case> {
     let starts = either(row.work_start, [WorkStart::Began, WorkStart::Continues]);
     let draws = either(row.reported_draw, [RoomDraw::Drawn, RoomDraw::Held]);
-    let inputs: Vec<_> = starts
-        .iter()
-        .flat_map(|&work| draws.iter().map(move |&draw| (work, draw)))
-        .collect();
+    let inputs = Vec::from_iter(
+        starts
+            .iter()
+            .flat_map(|&work| draws.iter().map(move |&draw| (work, draw))),
+    );
     cuts_in(row.phase)
         .into_iter()
         .flat_map(|doors| {
