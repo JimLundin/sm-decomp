@@ -841,13 +841,11 @@ impl InvalidRestore {
                 assert!(matches!(signal_row, Step::Signal(OpeningSound)));
                 signal
             }
-            RowName::Show | RowName::Choice | RowName::Jump => {
-                self.show_or_continuation(program, variant)
-            }
+            RowName::Show | RowName::Choice | RowName::Jump => self.restore_index(program, variant),
         }
     }
 
-    fn show_or_continuation(&self, program: &DoorProgram, variant: DoorVariant) -> StepIndex {
+    fn restore_index(&self, program: &DoorProgram, variant: DoorVariant) -> StepIndex {
         let phase = phase(self.phase.unwrap(), self.step);
         let named = |assigned: DoorVariant| {
             let kind = assigned.kind();
