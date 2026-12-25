@@ -13,7 +13,7 @@ use scenes::arrival::{ArrivalScene, LoadingNews, Rules, SavedArrival, SavedArriv
 use scenes::menu::FrameEnd;
 use scenes::options::{self, OptionsItem, OptionsStage, OptionsState, WayOut};
 use serde::Deserialize;
-use serde::de::IgnoredAny as OwnedElsewhere;
+use serde::de;
 use types::NamedStart;
 use types::options::{FileBegins, Language, Settings, SpecialSetting};
 use types::save_files::{Binding, Control, OpaqueValue, default_controls};
@@ -46,7 +46,7 @@ pub(crate) struct SavedVector {
     profile: Option<ProfileRow>,
     progress: Option<ProgressRow>,
     #[serde(rename = "live")]
-    _live: Option<OwnedElsewhere>,
+    _live: Option<de::IgnoredAny>,
     expected_pending: Option<PendingRow>,
     prior: Option<PriorRow>,
     expected_refused: Option<PriorRow>,
@@ -58,7 +58,7 @@ pub(crate) struct SavedVector {
     installed_progress: Option<ProgressRow>,
     carried: Option<CarriedRow>,
     #[serde(rename = "battery")]
-    _battery: Option<OwnedElsewhere>,
+    _battery: Option<de::IgnoredAny>,
     completion: Option<CompletionRow>,
     cuts: vector_file::NonEmpty<CutRow>,
 }
@@ -124,13 +124,13 @@ struct ProgressRow {
 #[serde(deny_unknown_fields)]
 struct CarriedRow {
     #[serde(rename = "frame")]
-    _frame: OwnedElsewhere,
+    _frame: de::IgnoredAny,
     #[serde(rename = "random")]
-    _random: OwnedElsewhere,
+    _random: de::IgnoredAny,
     #[serde(rename = "slot")]
-    _slot: OwnedElsewhere,
+    _slot: de::IgnoredAny,
     #[serde(rename = "video_marker")]
-    _video_marker: OwnedElsewhere,
+    _video_marker: de::IgnoredAny,
     retained_word: Option<u16>,
 }
 
@@ -138,17 +138,17 @@ struct CarriedRow {
 #[serde(deny_unknown_fields)]
 struct PendingRow {
     #[serde(rename = "owner")]
-    _owner: OwnedElsewhere,
+    _owner: de::IgnoredAny,
     #[serde(rename = "admission")]
-    _admission: OwnedElsewhere,
+    _admission: de::IgnoredAny,
     #[serde(rename = "first_work")]
-    _first_work: OwnedElsewhere,
+    _first_work: de::IgnoredAny,
     restart: LocationRow,
     stored_settings: SettingsRow,
     final_settings: SettingsRow,
     profile: ProfileRow,
     #[serde(rename = "live")]
-    _live: OwnedElsewhere,
+    _live: de::IgnoredAny,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -169,11 +169,11 @@ struct OptionsRow {
 struct PriorRow {
     options: OptionsRow,
     #[serde(rename = "cartridge")]
-    _cartridge: OwnedElsewhere,
+    _cartridge: de::IgnoredAny,
     #[serde(rename = "clock")]
-    _clock: OwnedElsewhere,
+    _clock: de::IgnoredAny,
     #[serde(rename = "video_marker")]
-    _video_marker: OwnedElsewhere,
+    _video_marker: de::IgnoredAny,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -234,11 +234,11 @@ struct CompletionInput {
 struct RoomHandOnRow {
     cut: u32,
     #[serde(rename = "owner")]
-    _owner: OwnedElsewhere,
+    _owner: de::IgnoredAny,
     #[serde(rename = "admission")]
-    _admission: OwnedElsewhere,
+    _admission: de::IgnoredAny,
     #[serde(rename = "first_work")]
-    _first_work: OwnedElsewhere,
+    _first_work: de::IgnoredAny,
     room: NamedStart,
 }
 
@@ -248,18 +248,18 @@ struct CompletionRow {
     lights: [CompletionInput; 3],
     handons: [RoomHandOnRow; 1],
     #[serde(rename = "first_room_work")]
-    _first_room_work: OwnedElsewhere,
+    _first_room_work: de::IgnoredAny,
     #[serde(rename = "requests")]
-    _requests: OwnedElsewhere,
+    _requests: de::IgnoredAny,
     #[serde(rename = "receipts")]
-    _receipts: OwnedElsewhere,
+    _receipts: de::IgnoredAny,
     #[serde(rename = "save_write")]
-    _save_write: OwnedElsewhere,
+    _save_write: de::IgnoredAny,
     #[serde(rename = "battery")]
-    _battery: OwnedElsewhere,
+    _battery: de::IgnoredAny,
     work_count: u32,
     #[serde(rename = "battery_writes")]
-    _battery_writes: OwnedElsewhere,
+    _battery_writes: de::IgnoredAny,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -273,11 +273,11 @@ enum ArrivalWork {
 struct CutRow {
     cut: u32,
     #[serde(rename = "owner")]
-    _owner: OwnedElsewhere,
+    _owner: de::IgnoredAny,
     arrival_work: ArrivalWork,
     work_count: u32,
     #[serde(rename = "battery_writes")]
-    _battery_writes: OwnedElsewhere,
+    _battery_writes: de::IgnoredAny,
 }
 
 const SELECTED_WEAPON: Selectable = Selectable::GrappleBeam;
