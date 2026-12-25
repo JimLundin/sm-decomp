@@ -240,7 +240,7 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     assert_eq!(restored_room.video.committed.scroll[1], Scroll::default());
 
     restored_room
-        .install_door_enemy_tiles(&sheets, super::super::RoomDisplay::Encode)
+        .install_door_tiles(&sheets, super::super::RoomDisplay::Encode)
         .unwrap();
     let _ = restored_room
         .publish_room(None, super::super::RoomDisplay::Encode)

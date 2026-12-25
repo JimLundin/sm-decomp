@@ -366,7 +366,7 @@ impl super::State {
         };
         if video.enemy_tiles == EnemyTileTransfer::Published {
             room_video
-                .install_door_enemy_tiles(content.rooms.world.enemy_sheets(), display)
+                .install_door_tiles(content.rooms.world.enemy_sheets(), display)
                 .ok_or(Fault::DoorEnemyGraphics)?;
         }
         Ok(taken)

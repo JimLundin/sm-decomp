@@ -195,7 +195,7 @@ impl RoomVideo {
         self.door_enemy_tiles = door_enemy_tiles;
     }
 
-    pub(super) fn install_door_enemy_tiles(
+    pub(super) fn install_door_tiles(
         &mut self,
         sheets: &EnemySheets,
         display: super::RoomDisplay,
