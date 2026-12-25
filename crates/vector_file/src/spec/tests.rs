@@ -192,12 +192,12 @@ fn every_behaviour_spec_reads() {
     let mut read = 0_usize;
     for path in spec_files(&folder) {
         let name = path.file_name().unwrap().to_string_lossy();
-        let Some(domain) = name.strip_suffix(".md") else {
+        let Some(domain) = name
+            .strip_suffix(".md")
+            .filter(|&domain| domain != "README" && !domain.contains('.'))
+        else {
             continue;
         };
-        if domain == "README" || domain.contains('.') {
-            continue;
-        }
         assert!(specs.insert(domain.to_owned()), "duplicate spec {domain}");
         let found = entries(&fs::read_to_string(&path).unwrap());
         assert!(found.is_ok(), "{name}: {}", found.unwrap_err());
