@@ -109,11 +109,12 @@ pub(super) fn seed_with_roster(
 }
 
 pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
-    observations(
+    Result::and_then(
         ceres::doors(wram)?
             .into_iter()
             .map(|slot| ceres::expected(wram, slot))
-            .collect::<Result<_, _>>()?,
+            .collect(),
+        observations,
     )
 }
 
@@ -121,11 +122,12 @@ pub(crate) fn actual(
     station: &played::station::State,
     program: &DoorProgram,
 ) -> Result<Vec<Observation>, Outcome> {
-    observations(
+    Result::and_then(
         station
             .doors()
             .map(|door| ceres::initial(door, program))
-            .collect::<Result<_, _>>()?,
+            .collect(),
+        observations,
     )
 }
 
