@@ -4,6 +4,7 @@ use super::body::body_piece;
 use data::assets::samus::body::{Standing, StandingStripId};
 use data::assets::samus::{Frame, SamusAssets, SpriteId, TileStrip, TilesId, map};
 use data::dma::RomWords;
+use data::pose::PoseId;
 use player::appearance::{
     ArtDisplacement, BodyHalf, ElevatorArt, Figure, StandingLook, StandingPoseArt, StandingStepArt,
     Step,
@@ -40,45 +41,73 @@ impl Strips {
         let _ = self.art.entry(id).or_insert_with(|| strip.clone());
         Some(id)
     }
-}
 
-pub(super) fn from_tables(tables: &Tables, body: &SamusAssets) -> Result<StandingArt, Refused> {
-    let bad = || Refused::new("Samus locked standing art", Why::Layout);
-    let native = map::NativeFigures::from_map().map_err(|_| bad())?;
-    let mut strips = Strips::default();
-    let mut standing = |side| {
-        let figure = Figure {
-            pose: StandingLook::pose(side),
-            sprite: Sprite::Plain,
-        };
-        let id = native.id_of(figure).ok_or_else(bad)?;
-        let pictures = body.clip(figure).ok_or_else(bad)?;
-        let list = tables.delays.of(id).ok_or_else(bad)?;
+    fn intern_standing(
+        &mut self,
+        tables: &Tables,
+        body: &SamusAssets,
+        admitted: &StandingFigure,
+    ) -> Result<StandingPoseArt<StandingStripId>, Refused> {
+        let &StandingFigure { figure, id } = admitted;
+        let pictures = body.clip(figure).ok_or_else(bad_layout)?;
+        let list = tables.delays.of(id).ok_or_else(bad_layout)?;
         let steps = list
             .steps()
             .enumerate()
             .filter(|(_, (_, item))| matches!(item, DelayItem::Delay(_)))
             .map(|(index, (frame, _))| {
-                let step = Step(u8::try_from(index).map_err(|_| bad())?);
-                let picture = pictures.frames.get(usize::from(frame.0)).ok_or_else(bad)?;
+                let step = Step(u8::try_from(index).map_err(|_| bad_layout())?);
+                let picture = pictures
+                    .frames
+                    .get(usize::from(frame.0))
+                    .ok_or_else(bad_layout)?;
                 Ok((
                     step,
-                    step_art(tables, body, picture, &mut strips).ok_or_else(bad)?,
+                    step_art(tables, body, picture, self).ok_or_else(bad_layout)?,
                 ))
             })
             .collect::<Result<BTreeMap<_, _>, Refused>>()?;
         if steps.is_empty() {
-            return Err(bad());
+            return Err(bad_layout());
         }
-        let first = pictures.frames.first().ok_or_else(bad)?;
+        let first = pictures.frames.first().ok_or_else(bad_layout)?;
         Ok(StandingPoseArt {
             displacement: ArtDisplacement(i32::from(first.origin_y)),
             steps,
         })
-    };
+    }
+}
+
+struct StandingFigure {
+    figure: Figure,
+    id: PoseId,
+}
+
+impl StandingFigure {
+    fn admit(native: &map::NativeFigures, side: Side) -> Result<Self, Refused> {
+        let figure = Figure {
+            pose: StandingLook::pose(side),
+            sprite: Sprite::Plain,
+        };
+        let id = native.id_of(figure).ok_or_else(bad_layout)?;
+        Ok(Self { figure, id })
+    }
+}
+
+fn bad_layout() -> Refused {
+    Refused::new("Samus locked standing art", Why::Layout)
+}
+
+pub(super) fn from_tables(tables: &Tables, body: &SamusAssets) -> Result<StandingArt, Refused> {
+    let native = map::NativeFigures::from_map().map_err(|_| bad_layout())?;
+    let mut strips = Strips::default();
     let pictures = ElevatorArt {
-        left: standing(Side::Left)?,
-        right: standing(Side::Right)?,
+        left: strips.intern_standing(tables, body, &StandingFigure::admit(&native, Side::Left)?)?,
+        right: strips.intern_standing(
+            tables,
+            body,
+            &StandingFigure::admit(&native, Side::Right)?,
+        )?,
     };
     let sources = strips
         .ids
