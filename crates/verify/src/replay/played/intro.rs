@@ -753,40 +753,40 @@ struct IntroObservations {
     outputs: Vec<Observation>,
 }
 
+impl IntroObservations {
+    fn lag(part: Part, light: ScreenLight) -> Result<Self, Outcome> {
+        let semantics = brightness(light)?;
+        let outputs = if part == Part::Flashback {
+            Vec::from([CutEnd::Unfinished.observation()?])
+        } else {
+            Vec::new()
+        };
+        Ok(Self { semantics, outputs })
+    }
+}
+
 fn actual(
     part: Part,
     state: &intro::State,
     report: Option<&IntroReport>,
 ) -> Result<IntroObservations, Outcome> {
-    let Some(observed) = report else {
-        let semantics = brightness(state.intro.brightness)?;
-        let outputs = lag_observations(part)?;
-        return Ok(IntroObservations { semantics, outputs });
-    };
+    match report {
+        Some(observed) => actual_finished(part, state, observed),
+        None => IntroObservations::lag(part, state.intro.brightness),
+    }
+}
+
+fn actual_finished(
+    part: Part,
+    state: &intro::State,
+    observed: &IntroReport,
+) -> Result<IntroObservations, Outcome> {
     let semantics = observations(&View {
         part,
         state: &state.intro,
         colours: &state.colours,
     })?;
-    let outputs = Reported {
-        caret: match observed.caret {
-            Some(_) => CaretVisibility::Shown,
-            None => CaretVisibility::Hidden,
-        },
-        clicks: count(
-            observed,
-            IntroEvent::Effect(sound::EffectOffer::usual(sound::CueId::IntroClick)),
-        )?,
-        music: Result::from_iter(observed.music.iter().map(QueueCommand::requested))?,
-        equipment: if observed
-            .events
-            .contains(&IntroEvent::EquipmentSet(RETURNED_EQUIPMENT))
-        {
-            ReturnedEquipment::Returned
-        } else {
-            ReturnedEquipment::Unchanged
-        },
-    };
+    let outputs = Reported::from_report(observed)?;
     let mut observations = outputs.observations()?;
     if part == Part::Flashback {
         observations.extend([
@@ -922,14 +922,6 @@ fn count(report: &IntroReport, event: IntroEvent) -> Result<i64, Outcome> {
         .map_err(|_| data_failure(None, "intro event count"))
 }
 
-fn lag_observations(part: Part) -> Result<Vec<Observation>, Outcome> {
-    if part == Part::Flashback {
-        Ok(Vec::from([CutEnd::Unfinished.observation()?]))
-    } else {
-        Ok(Vec::new())
-    }
-}
-
 fn repeat_times(content: &IntroContent) -> Option<u16> {
     content.baby[BabyScript::Examination]
         .steps()
@@ -1010,9 +1002,7 @@ impl Reading {
         let IntroObservations { semantics, outputs } = if finished(current) {
             self.expected_finished(began, current, content)?
         } else {
-            let semantics = brightness(brightness_of(&current.wram)?)?;
-            let outputs = lag_observations(self.part)?;
-            IntroObservations { semantics, outputs }
+            IntroObservations::lag(self.part, brightness_of(&current.wram)?)?
         };
         Ok(ExpectedCut {
             fields: semantics.iter().chain(&outputs).cloned().collect(),
@@ -1396,6 +1386,28 @@ struct Reported {
 }
 
 impl Reported {
+    fn from_report(observed: &IntroReport) -> Result<Self, Outcome> {
+        Ok(Self {
+            caret: match observed.caret {
+                Some(_) => CaretVisibility::Shown,
+                None => CaretVisibility::Hidden,
+            },
+            clicks: count(
+                observed,
+                IntroEvent::Effect(sound::EffectOffer::usual(sound::CueId::IntroClick)),
+            )?,
+            music: Result::from_iter(observed.music.iter().map(QueueCommand::requested))?,
+            equipment: if observed
+                .events
+                .contains(&IntroEvent::EquipmentSet(RETURNED_EQUIPMENT))
+            {
+                ReturnedEquipment::Returned
+            } else {
+                ReturnedEquipment::Unchanged
+            },
+        })
+    }
+
     fn observations(self) -> Result<Vec<Observation>, Outcome> {
         Ok(Vec::from([
             Observation::encoded("intro.caret.shown", &self.caret)?,
