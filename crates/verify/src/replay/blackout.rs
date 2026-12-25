@@ -42,8 +42,8 @@ pub(crate) enum Entry {
     Suspended,
 }
 
-impl From<Origin> for Entry {
-    fn from(origin: Origin) -> Self {
+impl Entry {
+    const fn from_checkpoint_origin(origin: Origin) -> Self {
         match origin {
             Origin::Suspended | Origin::SuspendedStanding => Self::Suspended,
             Origin::Standing | Origin::Reach | Origin::Locked => Self::Ordinary,
@@ -105,7 +105,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let origin = origin(case, &previous)?;
     let body = matches!(origin, Origin::Standing | Origin::SuspendedStanding);
     origin.check(case, frame)?;
-    let entry = Entry::from(origin);
+    let entry = Entry::from_checkpoint_origin(origin);
     let seed::StartOwners {
         state,
         mut video,
