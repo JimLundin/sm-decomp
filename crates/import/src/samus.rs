@@ -113,7 +113,8 @@ pub fn read_tables(rom: Lorom<'_>) -> Result<Tables, Refused> {
     let poses = rom_tables::poses(rom)?;
     let delays = rom_tables::animation::delays(rom, &poses)?;
     let spritemaps = rom_tables::spritemaps::load(rom)?;
-    let (tiles, graphics) = read_tile_assets(rom, &poses, &delays)?;
+    let tiles = rom_tables::tiles::load(rom, &delays, &poses)?;
+    let graphics = rom_tables::tiles::graphics(rom, rom_tables::tiles::GRAPHICS_BANKS)?;
     Ok(Tables {
         poses,
         delays,
@@ -121,16 +122,6 @@ pub fn read_tables(rom: Lorom<'_>) -> Result<Tables, Refused> {
         tiles,
         graphics,
     })
-}
-
-fn read_tile_assets(
-    rom: Lorom<'_>,
-    poses: &Poses,
-    delays: &AnimationDelays,
-) -> Result<(SamusTiles, Graphics), Refused> {
-    let tiles = rom_tables::tiles::load(rom, delays, poses)?;
-    let graphics = rom_tables::tiles::graphics(rom, rom_tables::tiles::GRAPHICS_BANKS)?;
-    Ok((tiles, graphics))
 }
 
 pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
