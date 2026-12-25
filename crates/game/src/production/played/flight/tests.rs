@@ -165,18 +165,18 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
     use crate::exact::save_files::Format;
     use crate::production::{
         AdmissionFault, Production, ProductionContent, ProductionRules, SceneContent, SceneFrame,
-        SceneOutputs, System, flight_admission as checkpoint,
+        SceneOutputs, System, flight_admission,
     };
 
     let initial = crate::production::played::tests::state(Vec::new());
     let art = scene();
     let format = Format::test_format();
-    let rules = checkpoint::Rules::REFERENCE;
-    let owners = checkpoint::Continuation {
+    let rules = flight_admission::Rules::REFERENCE;
+    let owners = flight_admission::Continuation {
         journey: Journey::start(),
         opening: OpeningMusicState::POWER_ON,
-        goal: checkpoint::RoomGoal::Fresh,
-        arrival: checkpoint::ArrivalCarry {
+        goal: flight_admission::RoomGoal::Fresh,
+        arrival: flight_admission::ArrivalCarry {
             play_time: initial.play_time,
             language: types::options::Language::English,
             health: initial.health,
@@ -190,7 +190,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
         Production::seed_flight(
             owners.clone(),
             clock,
-            std::sync::Arc::new(checkpoint::CheckpointContent::new(
+            std::sync::Arc::new(flight_admission::CheckpointContent::new(
                 candidate_art,
                 format.clone(),
                 candidate_rules,
@@ -221,7 +221,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
         Err(AdmissionFault::ContentChanged)
     );
     let rhythm = render::light::FadeCount::constant::<2>();
-    let different_rules = checkpoint::Rules {
+    let different_rules = flight_admission::Rules {
         scene: Rules { rhythm },
         ..rules
     };
@@ -238,7 +238,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
 
     let content = ProductionContent {
         scene: Some(SceneContent::CeresFlight(std::sync::Arc::new(
-            checkpoint::CheckpointContent::new(
+            flight_admission::CheckpointContent::new(
                 art,
                 format,
                 rules,
