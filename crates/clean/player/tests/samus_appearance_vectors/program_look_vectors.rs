@@ -332,7 +332,7 @@ impl ProgramLookVector {
 }
 
 fn assert_same_playback(base: &Clip, replacement: &Clip) {
-    use types::program::Step as Row;
+    use types::program;
 
     assert_eq!(base.marks, replacement.marks);
     let playback = |clip: &Clip| {
@@ -340,13 +340,15 @@ fn assert_same_playback(base: &Clip, replacement: &Clip) {
             .steps()
             .iter()
             .map(|step| match step {
-                Row::Show { hold, .. } => player::appearance::AppearanceProgram::show(*hold, None),
-                Row::Family(_)
-                | Row::Goto(_)
-                | Row::Repeat { .. }
-                | Row::Signal(_)
-                | Row::Spawn(_)
-                | Row::End => step.clone(),
+                program::Step::Show { hold, .. } => {
+                    player::appearance::AppearanceProgram::show(*hold, None)
+                }
+                program::Step::Family(_)
+                | program::Step::Goto(_)
+                | program::Step::Repeat { .. }
+                | program::Step::Signal(_)
+                | program::Step::Spawn(_)
+                | program::Step::End => step.clone(),
             })
             .collect::<Vec<_>>()
     };
@@ -484,7 +486,7 @@ fn body_and_tile_looks_follow_uninterrupted_and_restored_progress() {
 #[test]
 fn saved_progress_rejects_out_of_range_and_unrelated_cursor_state() {
     use player::appearance::{ClipProgress, Frames};
-    use types::program::{At, Cursor, Frames as ProgramFrames, StepIndex, Times};
+    use types::program::{self, At, Cursor, StepIndex, Times};
 
     #[derive(serde::Serialize)]
     struct RawAnimation {
@@ -520,7 +522,7 @@ fn saved_progress_rejects_out_of_range_and_unrelated_cursor_state() {
             ..on
         },
         Cursor {
-            hold: ProgramFrames::of::<256>(),
+            hold: program::Frames::of::<256>(),
             ..on
         },
         Cursor {
@@ -529,7 +531,7 @@ fn saved_progress_rejects_out_of_range_and_unrelated_cursor_state() {
         },
         Cursor {
             at: At::Before(StepIndex(0)),
-            hold: ProgramFrames::of::<2>(),
+            hold: program::Frames::of::<2>(),
             ..on
         },
     ];
@@ -554,7 +556,7 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
     use player::appearance::{
         AppearanceProgram, ClipMarks, ClipProgress, Control, FramePart, Frames,
     };
-    use types::program::{Program, Step as Row};
+    use types::program::{self, Program};
 
     let AppearanceVectors { library, .. } = read_file();
     let terminal = Step(u8::MAX);
@@ -576,7 +578,7 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
         tiles: None,
     };
     let mut rows = vec![AppearanceProgram::show(super::hold(1), None); usize::from(u8::MAX)];
-    rows.push(Row::Family(Control::End));
+    rows.push(program::Step::Family(Control::End));
     let mut clip = Clip::new(Program(rows), ClipMarks::default());
     assert_eq!(clip.mount_frame(terminal, mounted.clone()), Ok(()));
     assert_eq!(clip.replace_frame(Step::FIRST, replacement.clone()), None);
