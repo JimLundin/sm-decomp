@@ -149,7 +149,7 @@ impl Actors {
             return Err(Fault::CheckpointContent);
         }
         if let Some(encounter) = &self.discovery
-            && (!encounter.accepts_playback(&content.pad)
+            && (!encounter.can_accept_playback(&content.pad)
                 || !matches!(&content.discovery, Some(discovery) if discovery.accepts_state(encounter.encounter())))
         {
             Err(Fault::CheckpointContent)

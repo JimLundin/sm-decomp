@@ -42,7 +42,7 @@ impl DiscoveryRoom {
         self.publication = publication;
     }
 
-    pub(super) fn accepts_playback(&self, pad: &playback::Content) -> bool {
+    pub(super) fn can_accept_playback(&self, pad: &playback::Content) -> bool {
         pad.accepts_phase(self.playback.phase())
     }
 
