@@ -86,7 +86,7 @@ impl FrontEnd {
                 .all(|(row, cuts)| {
                     !row.is_empty()
                         && matches!(cuts.first(), Some(&cut) if cut > 0)
-                        && cuts.is_sorted_by(|first, second| first < second)
+                        && cuts.is_sorted_by(PartialOrd::lt)
                 })
     }
 
@@ -346,7 +346,7 @@ impl IntroPermissions {
                 .groups()
                 .iter()
                 .all(|IntroPermissionGroup { cuts, .. }| {
-                    cuts.is_sorted_by(|a, b| a < b)
+                    cuts.is_sorted_by(PartialOrd::lt)
                         && cuts.iter().all(|&cut| self.is_cut_eligible(cut))
                 })
     }
