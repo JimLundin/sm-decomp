@@ -140,14 +140,18 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
 #[ignore = "private pinned native capture"]
 fn native_expected_mutation_cannot_change_carried_production() {
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
-    let mut case = index
+    let indexed_case = index
         .cases
         .iter()
         .find(|case| case.id.as_str() == "audio/native-control")
         .unwrap()
         .clone();
-    case.end.cut_inclusive = 1;
-    case.checkpoints = super::Checkpoints::Omitted;
+    let end = crate::replay::index::End { cut_inclusive: 1 };
+    let case = super::Case {
+        end,
+        checkpoints: super::Checkpoints::Omitted,
+        ..indexed_case
+    };
     let sources = Sources {
         native: std::env::var_os("SM_AUDIO_NATIVE").unwrap().into(),
         rom: std::env::var_os("SM_ROM").unwrap().into(),
