@@ -79,7 +79,11 @@ pub(crate) fn camera_frame(before: &[u8], after: &[u8]) -> Result<CameraFrame, O
     })
 }
 
-fn dry_and_bound(controller: &[u8], animation: &[u8], late: &[u8]) -> Result<(), Outcome> {
+fn validate_seed_preconditions(
+    controller: &[u8],
+    animation: &[u8],
+    late: &[u8],
+) -> Result<(), Outcome> {
     for source in [controller, animation, late] {
         if word(source, 0x09b6)? != 0x8000 {
             return Err(data_failure(None, "ordinary current run binding"));
@@ -106,7 +110,7 @@ pub(crate) struct HeldTurn {
 
 impl HeldTurn {
     pub(crate) fn seed(seed: &[u8], items: types::Set<types::Item>) -> Result<Self, Outcome> {
-        dry_and_bound(seed, seed, seed)?;
+        validate_seed_preconditions(seed, seed, seed)?;
         Ok(Self {
             items,
             activities: appearance::activities(seed)?,
