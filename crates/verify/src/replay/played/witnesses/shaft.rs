@@ -94,7 +94,7 @@ impl Fade {
 }
 
 impl Shaft {
-    fn permits(&self, trace: &Sound) -> bool {
+    fn can_use_sound(&self, trace: &Sound) -> bool {
         let w = &trace.window;
         if trace.cue == sound::CueId::ShaftExplosion {
             self.hall.covers(&w.row, w.first, w.last)
@@ -125,7 +125,7 @@ impl Shaft {
             && self.sound.iter().enumerate().all(|(index, trace)| {
                 let w = &trace.window;
                 w.is_valid()
-                    && self.permits(trace)
+                    && self.can_use_sound(trace)
                     && self
                         .sound
                         .iter()
