@@ -304,7 +304,7 @@ impl Aperture {
     }
 
     fn should_read_affine(&self, modes: PictureModes, split: ViewSplit) -> bool {
-        self.shows(Layer::Bg1)
+        self.has_layer(Layer::Bg1)
             && modes
                 .bands(split)
                 .into_iter()
@@ -312,12 +312,12 @@ impl Aperture {
                 .any(BgMode::is_mode7)
     }
 
-    fn shows(&self, layer: Layer) -> bool {
+    fn has_layer(&self, layer: Layer) -> bool {
         self.main.contains(layer) || self.sub.contains(layer)
     }
 
     fn layout(&self, mode: BgMode) -> Option<Layout> {
-        if mode.is_mode7() && self.shows(Layer::Bg1) {
+        if mode.is_mode7() && self.has_layer(Layer::Bg1) {
             return Some(Layout::Affine);
         }
         let format = TiledFormat::read(mode)?;
@@ -346,7 +346,7 @@ impl Aperture {
         mode: BgMode,
         HudBackground { layer, large_tiles }: HudBackground,
     ) -> Option<TileSize> {
-        if !self.shows(layer) {
+        if !self.has_layer(layer) {
             return None;
         }
         Some(if mode.0 & large_tiles == 0 {
