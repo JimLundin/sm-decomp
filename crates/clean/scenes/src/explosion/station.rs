@@ -8,7 +8,7 @@ const STATION_ZOOM_LIMIT: u16 = 640;
 const DEPARTING_ZOOM: PlaneZoom = PlaneZoom::held(768);
 
 impl ExplosionState {
-    pub(super) fn recede_or_break(&mut self, scene: &ExplosionScene) -> Vec<SceneEvent> {
+    pub(super) fn advance_station(&mut self, scene: &ExplosionScene) -> Vec<SceneEvent> {
         if self.pose.zoom.get() < STATION_ZOOM_LIMIT {
             self.pose = plane::receding(self.pose);
             Vec::new()

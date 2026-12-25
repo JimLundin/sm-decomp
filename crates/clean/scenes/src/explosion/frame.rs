@@ -82,7 +82,7 @@ fn apply_stage(
             state.brighten();
             Vec::new()
         }
-        ExplosionStage::Station => state.recede_or_break(scene),
+        ExplosionStage::Station => state.advance_station(scene),
         ExplosionStage::Departing => {
             departure::depart(state, rules);
             Vec::new()
