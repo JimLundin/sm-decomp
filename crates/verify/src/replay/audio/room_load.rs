@@ -63,10 +63,11 @@ impl Origin {
         {
             return Err(data_failure(None, "opening Ceres audio origin lineage"));
         }
-        if selected_tape != current_tape {
-            return Err(data_failure(None, "opening Ceres audio origin arm"));
+        if selected_tape == current_tape {
+            Ok(packet)
+        } else {
+            Err(data_failure(None, "opening Ceres audio origin arm"))
         }
-        Ok(packet)
     }
 }
 
