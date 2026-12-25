@@ -499,15 +499,17 @@ fn options_cut(
     Ok(report)
 }
 
+const PUBLICATION_WITHHELD: CutPermissions = CutPermissions {
+    publication: Offer::Withheld,
+    ..CutPermissions::ALL
+};
+
 #[test]
 fn a_real_intro_publishes_a_final_picture_after_its_pass_retires() {
     for end in [FrameEnd::NoneFinished, one()] {
         let mut state = OpeningMusicState::POWER_ON;
         let mut intro = intro_fading();
-        let work = CutPermissions {
-            publication: Offer::Withheld,
-            ..CutPermissions::ALL
-        };
+        let work = PUBLICATION_WITHHELD;
         let report = intro_cut(&mut state, &mut intro, one(), work).unwrap();
         assert_eq!(services(&report.cut), 1);
         assert_eq!(effects(&report.cut), 1);
@@ -538,29 +540,18 @@ fn a_real_intro_publishes_a_final_picture_after_its_pass_retires() {
 fn final_intro_publication_before_its_end_keeps_the_outgoing_owner() {
     let mut state = OpeningMusicState::POWER_ON;
     let mut intro = intro_fading();
-    let permissions = CutPermissions {
-        publication: Offer::Withheld,
-        ..CutPermissions::ALL
-    };
+    let permissions = PUBLICATION_WITHHELD;
+    let frame_end = FrameEnd::NoneFinished;
     let cut = OpeningCut {
         intro: IntroCutTiming::Exceptional(core::slice::from_ref(&permissions)),
         work: OpeningWorkTiming::MayEnd,
-        ..ordinary(
-            OpeningRecipient::Intro(intro.publication()),
-            FrameEnd::NoneFinished,
-        )
+        ..ordinary(OpeningRecipient::Intro(intro.publication()), frame_end)
     };
     let report = play_intro(&mut state, &mut intro, cut).unwrap();
     assert_eq!(services(&report.cut), 1);
     assert_eq!(effects(&report.cut), 1);
     assert_eq!((report.completed, report.published), (1, 0));
-    let resumed_report = intro_cut(
-        &mut state,
-        &mut intro,
-        FrameEnd::NoneFinished,
-        CutPermissions::ALL,
-    )
-    .unwrap();
+    let resumed_report = intro_cut(&mut state, &mut intro, frame_end, CutPermissions::ALL).unwrap();
     assert_eq!(resumed_report.cut.active, Mode::Intro);
     assert_eq!(services(&resumed_report.cut), 0);
     assert_eq!(effects(&resumed_report.cut), 0);
