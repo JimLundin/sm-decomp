@@ -142,6 +142,11 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
     );
 }
 
+struct ShaftObservation {
+    shown: Option<actors::shaft::lights::BeaconStep>,
+    brightening: crate::production::played::State,
+}
+
 #[test]
 fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_has() {
     let mut content = content();
@@ -162,16 +167,20 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
             Stage::Calm,
         )
         .unwrap();
-        (
-            outputs.station.lights.and_then(|lights| lights.beacon),
-            shaft,
-        )
+        ShaftObservation {
+            shown: outputs.station.lights.and_then(|lights| lights.beacon),
+            brightening: shaft,
+        }
     };
     let first = data::assets::actors::BeaconColours::FIRST;
-    let (shown, brightening) = fading(rooms::doors::Phase::Brightening(FadeTime::START));
+    let ShaftObservation { shown, brightening } =
+        fading(rooms::doors::Phase::Brightening(FadeTime::START));
     assert!(shown.is_some());
     assert_eq!(brightening.palette.current.0[first].bits(), 7);
-    let (darkened, darkening) = fading(rooms::doors::Phase::Darkening(FadeTime::START));
+    let ShaftObservation {
+        shown: darkened,
+        brightening: darkening,
+    } = fading(rooms::doors::Phase::Darkening(FadeTime::START));
     assert_eq!(darkened, None);
     assert_eq!(darkening.palette.current.0[first], render::Colour::BLACK);
 }
