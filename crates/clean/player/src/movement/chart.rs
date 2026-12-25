@@ -168,7 +168,9 @@ impl Reading<'_> {
             return Ordering::Greater;
         }
         match a.beats_unless.as_ref().filter(|clause| clause.row == b.id) {
-            Some(clause) if clause.unless.iter().any(|tests| self.fits(tests)) => Ordering::Less,
+            Some(clause) if clause.unless.iter().any(|tests| self.is_match_for(tests)) => {
+                Ordering::Less
+            }
             Some(_) => Ordering::Greater,
             None => Ordering::Equal,
         }
@@ -201,12 +203,12 @@ impl Reading<'_> {
         }
     }
 
-    fn fits(&self, tests: &[Test]) -> bool {
+    fn is_match_for(&self, tests: &[Test]) -> bool {
         tests.iter().all(|t| self.is_test_met(t))
     }
 
     fn choice(&self, row: &Row, decided_by: Decider) -> Choice {
-        let aim = row.next.aim.iter().find(|a| self.fits(a.when));
+        let aim = row.next.aim.iter().find(|a| self.is_match_for(a.when));
         let pose = row.next.pose_from(self.pose, aim.map(|a| a.aim));
         Choice {
             pose,
@@ -226,7 +228,11 @@ impl Reading<'_> {
 
     fn pad_chart(&self) -> Choice {
         let s = self.situation;
-        let fit: Vec<&'static Row> = s.rows.iter().filter(|r| self.fits(r.needs)).collect();
+        let fit: Vec<&'static Row> = s
+            .rows
+            .iter()
+            .filter(|r| self.is_match_for(r.needs))
+            .collect();
         let won = fit
             .iter()
             .find(|row| !fit.iter().any(|other| self.has_priority(other, row)));
@@ -238,7 +244,7 @@ impl Reading<'_> {
     }
 
     fn first(&self, rows: &'static [Row]) -> Option<&'static Row> {
-        rows.iter().find(|r| self.fits(r.needs))
+        rows.iter().find(|r| self.is_match_for(r.needs))
     }
 
     fn moves_choice(&self, pad_chart: Choice) -> Choice {

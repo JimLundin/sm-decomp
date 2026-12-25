@@ -335,7 +335,11 @@ fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<Tie> {
         pose,
         situation: s,
     };
-    let fit: Vec<&Row> = s.rows.iter().filter(|r| reading.fits(r.needs)).collect();
+    let fit: Vec<&Row> = s
+        .rows
+        .iter()
+        .filter(|r| reading.is_match_for(r.needs))
+        .collect();
     let won = unbeaten(&reading, &fit);
     let mutual = fit.iter().find(|a| {
         fit.iter()
