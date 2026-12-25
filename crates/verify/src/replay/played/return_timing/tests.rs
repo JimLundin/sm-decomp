@@ -165,8 +165,8 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
                 }
                 if (178..=186).contains(&turn.cut) {
                     let expected = match turn.cut {
-                        179 => &[RoomSet][..],
-                        184 => &[Population][..],
+                        179 => [RoomSet].as_slice(),
+                        184 => [Population].as_slice(),
                         _ => &[],
                     };
                     assert_eq!(
