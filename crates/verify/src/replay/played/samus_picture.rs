@@ -168,6 +168,11 @@ enum BodyPicture {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
+    struct ComparedStrip {
+        diagnostic_name: &'static str,
+        vram_words: std::ops::Range<usize>,
+    }
+
     use super::{Run, ordinary, rows::Playback, seed_controller};
 
     let sources = super::tests::sources();
@@ -181,12 +186,27 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
     let live = run.view()?;
     let mut video = live.video.clone();
     let strips = [
-        ("upper-first", 0x6000..0x6080),
-        ("upper-second", 0x6100..0x6180),
-        ("lower-first", 0x6080..0x6100),
-        ("lower-second", 0x6180..0x6200),
+        ComparedStrip {
+            diagnostic_name: "upper-first",
+            vram_words: 0x6000..0x6080,
+        },
+        ComparedStrip {
+            diagnostic_name: "upper-second",
+            vram_words: 0x6100..0x6180,
+        },
+        ComparedStrip {
+            diagnostic_name: "lower-first",
+            vram_words: 0x6080..0x6100,
+        },
+        ComparedStrip {
+            diagnostic_name: "lower-second",
+            vram_words: 0x6180..0x6200,
+        },
     ];
-    for (_, range) in &strips {
+    for ComparedStrip {
+        vram_words: range, ..
+    } in &strips
+    {
         video.video.memory.vram.as_mut_slice()[range.clone()]
             .copy_from_slice(&seed.vram[range.clone()]);
     }
@@ -208,7 +228,11 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
         |(), turn, _| {
             let _ = turn.advance_checked(&mut run)?;
             let current_video = &run.view()?.video.video;
-            for (name, range) in &strips {
+            for ComparedStrip {
+                diagnostic_name: name,
+                vram_words: range,
+            } in &strips
+            {
                 let expected = &turn.current.vram[range.clone()];
                 let actual = &current_video.memory.vram.as_slice()[range.clone()];
                 compared_strip(turn.cut, name, expected, actual)?;
