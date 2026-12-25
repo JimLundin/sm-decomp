@@ -11,7 +11,7 @@ impl Video {
     pub(crate) fn publish_blackout_display(
         &mut self,
     ) -> Result<(), crate::production::sprite_budget::Refusal> {
-        if self.batch.sprites.0 != 0 {
+        if self.batch.sprites != render::budget::SlotsUsed(0) {
             self.batch.finalise_oam()?;
         }
         self.commit_registers();
