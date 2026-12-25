@@ -7,7 +7,7 @@ use crate::source::{
 };
 use serde::Serialize;
 use std::fs::File;
-use std::io::Write as _;
+use std::io::Write;
 use std::path::Path;
 
 #[derive(Serialize)]
