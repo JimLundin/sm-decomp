@@ -318,9 +318,10 @@ impl Receiver<'_> {
                 participation,
                 dissolve: turn.scene.dissolve,
                 returning,
-                parity: encounter,
+                encounter_parity: encounter,
+                movie_pressed: self.pressed,
+                actor_parity: self.parity,
             },
-            (self.pressed, self.parity),
             actors_content(self.assets)?,
         )?;
         let encounter_colours = match fight.flash {

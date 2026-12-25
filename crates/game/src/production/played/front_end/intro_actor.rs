@@ -61,7 +61,9 @@ pub(in crate::production) struct FightWork {
     pub(in crate::production) participation: scenes::intro::SamusTurn,
     pub(in crate::production) dissolve: u16,
     pub(in crate::production) returning: flashback::ReturnDissolve,
-    pub(in crate::production) parity: Parity,
+    pub(in crate::production) encounter_parity: Parity,
+    pub(in crate::production) movie_pressed: Set<ControllerButton>,
+    pub(in crate::production) actor_parity: Parity,
 }
 
 struct ActorTiming {
@@ -161,7 +163,7 @@ impl Battle {
             &mut self.encounter,
             flashback::Rules::REFERENCE,
             flashback::EncounterTurn {
-                parity: work.parity,
+                parity: work.encounter_parity,
                 dissolve: work.returning,
                 play,
             },
@@ -347,7 +349,7 @@ impl Actors {
     pub(in crate::production) fn fight_turn(
         &mut self,
         turn: FightWork,
-        (movie, parity): (Set<ControllerButton>, Parity),
+
         content: &ActorsContent,
     ) -> Result<FightTurn, Fault> {
         let Some(battle) = &mut self.battle else {
@@ -370,7 +372,7 @@ impl Actors {
                 (room, &mut owners),
                 ActorTiming {
                     dissolve: playback::CrossfadeCount(turn.dissolve),
-                    parity,
+                    parity: turn.actor_parity,
                 },
                 content,
             )?
@@ -415,7 +417,7 @@ impl Actors {
             room.actor.samus.movement.apply_ring_push(hit);
         }
         battle.weapon_draws = if turn.participation.draws_after(effects.intro) {
-            self.cannon.drawn(movie);
+            self.cannon.drawn(turn.movie_pressed);
             intro_missiles::draw_twice(&mut room.actor.shots, VIEW, &content.missiles)
                 .map_err(Fault::IntroWeapon)?
         } else {
