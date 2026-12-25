@@ -196,7 +196,7 @@ impl Registers {
         matches!(self.forced_blank, ForcedBlank::Active)
     }
 
-    pub(crate) const fn set_gameplay_tile_layout(&mut self) {
+    pub(crate) const fn set_tile_layout(&mut self) {
         *self = self.gameplay_tile_layout(0);
     }
 

@@ -21,8 +21,8 @@ pub(crate) fn standard_graphics(
     )?;
     background.install(video, display);
     display.stage(|| {
-        video.committed.set_gameplay_tile_layout();
-        video.batch.registers.set_gameplay_tile_layout();
+        video.committed.set_tile_layout();
+        video.batch.registers.set_tile_layout();
     });
     Some(())
 }
