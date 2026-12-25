@@ -45,7 +45,7 @@ impl Knockback {
         }
     }
 
-    pub(crate) fn due(self) -> bool {
+    pub(crate) fn can_start(self) -> bool {
         self.push.is_none() && self.time_left != PushFrames::NONE
     }
 

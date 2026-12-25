@@ -283,7 +283,7 @@ impl Samus {
             };
         }
         let recoil = Recoil::of(start.pose);
-        if !self.knockback.due() || recoil == Recoil::Waits {
+        if !self.knockback.can_start() || recoil == Recoil::Waits {
             return HitSelection {
                 selection,
                 push_started: PushStart::NoPush,
