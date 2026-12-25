@@ -320,7 +320,12 @@ impl ActualReader {
                 Ok(fields)
             }
             (Self::SenderOffer(group, observed), InputReader::SenderOffer(_), bus) => {
-                super::sender_offer::verify_report(bus.audio, *group, *observed, cut)?;
+                super::sender_offer::verify_report(
+                    bus.audio,
+                    *group,
+                    observed.as_ref().copied(),
+                    cut,
+                )?;
                 super::sender_offer::actual(production, *group)
             }
             (Self::NativeSearch(retained), InputReader::NativeSearch(_), search_outputs) => {
