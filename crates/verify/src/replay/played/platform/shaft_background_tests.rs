@@ -171,13 +171,13 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
     let display = crate::ppu::registers(&sample.ppu);
     let backdrop = TiledLayer::at(&display, BACK_LAYER, display.scroll[BACK_LAYER])?;
     let foreground = TiledLayer::at(&display, FRONT_LAYER, display.scroll[FRONT_LAYER])?;
-    let palette = (&sample.vram[..], &sample.cgram[..]);
+    let native = (sample.vram.as_ref(), sample.cgram.as_ref());
     let point = (1..=31)
         .flat_map(|y| (0..SCREEN_COLUMNS).map(move |x| [x, y]))
         .find(|&point| {
             visible_backdrop(
-                backdrop.pixel(point, palette).unwrap(),
-                foreground.pixel(point, palette).unwrap(),
+                backdrop.pixel(point, native).unwrap(),
+                foreground.pixel(point, native).unwrap(),
             )
             .is_some()
         })
