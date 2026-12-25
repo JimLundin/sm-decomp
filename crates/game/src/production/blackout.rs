@@ -18,8 +18,8 @@ pub use live_room::{LiveRoom, ReadyForBlank, RoomCut, TransferFault};
 pub use picture::Platform;
 use render::light::ScreenLight;
 use scenes::blackout::{
-    BlackoutCut as Part, CarriedOwners, ElevatorReach, PassSprite, PreparedPicture, Reach,
-    RoomOpportunity, RoomPass, RoomPassResult,
+    BlackoutCut, CarriedOwners, ElevatorReach, PassSprite, PreparedPicture, Reach, RoomOpportunity,
+    RoomPass, RoomPassResult,
 };
 use scenes::blackout::{
     BlackoutPhase, BlackoutState, Counts, DepartureHandoff, FinishedPasses, FlightRoute, Health,
@@ -234,9 +234,9 @@ impl Step<'_> {
     ) -> Result<Output, Fault> {
         let requests = match cut.work {
             Work::Fresh(_) => self.begin(cut, content, supplies)?,
-            Work::Interrupted => self.part(Part::Continue, cut)?,
-            Work::VerticalEnded => self.part(Part::VerticalIntervalEnded, cut)?,
-            Work::SaveCompleted => self.part(Part::SaveCompleted, cut)?,
+            Work::Interrupted => self.part(BlackoutCut::Continue, cut)?,
+            Work::VerticalEnded => self.part(BlackoutCut::VerticalIntervalEnded, cut)?,
+            Work::SaveCompleted => self.part(BlackoutCut::SaveCompleted, cut)?,
         };
         let dispatch = requests.iter().try_fold(None, |dispatch, request| {
             self.fulfill(request, content).map(|run| run.or(dispatch))
@@ -321,7 +321,7 @@ impl Step<'_> {
         }))
     }
 
-    fn scene_cut(&mut self, part: Part) -> Vec<Request> {
+    fn scene_cut(&mut self, part: BlackoutCut) -> Vec<Request> {
         let mut counts = counts(*self.clock);
         let requests = scenes::blackout::advance(&mut self.state.owners.scene, &mut counts, part);
         self.clock.finished_frames = counts.finished.completed();
@@ -329,7 +329,7 @@ impl Step<'_> {
         requests
     }
 
-    fn part(&mut self, part: Part, cut: Cut) -> Result<Vec<Request>, Fault> {
+    fn part(&mut self, part: BlackoutCut, cut: Cut) -> Result<Vec<Request>, Fault> {
         cut.check_standing(None)?;
         Ok(self.scene_cut(part))
     }
@@ -478,7 +478,7 @@ impl Step<'_> {
         if !cut.publication.publishes() {
             return Ok(PublishedVideo::default());
         }
-        let _ = self.scene_cut(Part::Published);
+        let _ = self.scene_cut(BlackoutCut::Published);
         if !unpublished || !matches!(self.state.owners.scene.pass, WorkPass::Finished) {
             return Ok(PublishedVideo::default());
         }

@@ -1,6 +1,6 @@
 use super::{
-    BlackoutPhase, BlackoutState, Countdown, Fault, Health, LockedHud, OrdinaryHudInputs, Owners,
-    Part, Publication, Reach, RoomWork, State, TimerCentiseconds, WorkPass,
+    BlackoutCut, BlackoutPhase, BlackoutState, Countdown, Fault, Health, LockedHud,
+    OrdinaryHudInputs, Owners, Publication, Reach, RoomWork, State, TimerCentiseconds, WorkPass,
 };
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::{self, front_end};
@@ -209,7 +209,7 @@ fn prepare_light(
 ) -> Result<RoomPublication, Fault> {
     let mut counts = cut.counts();
     if cut.publication.publishes() {
-        let _ = scenes::blackout::advance(&mut scene, &mut counts, Part::Published);
+        let _ = scenes::blackout::advance(&mut scene, &mut counts, BlackoutCut::Published);
         if !matches!(scene.pass, WorkPass::Finished)
             || scene.published.timer_sprites != sprites(&room_video.clock_picture.published)
         {
