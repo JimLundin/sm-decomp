@@ -34,7 +34,7 @@ fn every_registered_room_has_one_place() {
 fn every_registered_doorway_and_tileset_has_one_place() {
     for id in REGISTERED_DOORWAYS.ids() {
         let label = doorways::name(id).unwrap();
-        let places: Vec<_> = DOORWAYS.iter().filter(|entry| entry.id == id).collect();
+        let places = Vec::from_iter(DOORWAYS.iter().filter(|entry| entry.id == id));
         assert_eq!(places.len(), 1, "{label}");
         assert_eq!(
             doorway(RomAddress::new(
@@ -574,11 +574,12 @@ fn the_imported_shafts_escape_holds_mounted_vents_and_every_way_in_runs_its_entr
     let cartridge = crate::rom::required_rom();
     let world = import(cartridge.lorom(), &LOADED).unwrap();
     let starts = crate::start::starts(cartridge.lorom()).unwrap();
-    let mounted: Vec<_> = world
-        .rooms()
-        .filter(|room| has_mounted_vents(room))
-        .map(|room| room.id)
-        .collect();
+    let mounted = Vec::from_iter(
+        world
+            .rooms()
+            .filter(|room| has_mounted_vents(room))
+            .map(|room| room.id),
+    );
     assert_eq!(mounted, [CERES_ELEVATOR_ROOM]);
     assert_eq!(check_mounted_vents(&world, &starts), Ok(()));
     let ridley = world.room(CERES_RIDLEY_ROOM).unwrap();
