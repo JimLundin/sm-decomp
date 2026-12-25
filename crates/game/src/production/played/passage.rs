@@ -227,11 +227,11 @@ impl State {
             &self.room.content,
         )
         .map_err(Fault::Load)?;
-        let reached: Vec<_> = her
-            .outcome
-            .iter()
-            .flat_map(player::movement::Outcome::reached_touches)
-            .collect();
+        let reached = Vec::from_iter(
+            her.outcome
+                .iter()
+                .flat_map(player::movement::Outcome::reached_touches),
+        );
         let play = FrameOfPlay {
             reached: &reached,
             door_cells: &door_cells,
