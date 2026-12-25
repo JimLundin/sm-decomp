@@ -73,17 +73,15 @@ fn authored_overlay_changes_fail_at_the_first_production_show() -> Result<(), Ou
     let lock = read_lock(&sources)?;
     let content = ordinary::Content::load(&sources.rom)?;
     let witnesses = witnesses::indexed()?;
-    let programs = [
-        (OverlayProgram::new(FigureId(1), Frames::of::<3>()), HOLD),
-        (OverlayProgram::new(FigureId(2), Frames::ONE), FIGURE),
-    ];
-    for (program, field) in programs {
+    let checks = OverlayCheck::cases();
+    for check in checks {
+        let field = check.expected_field.label();
         let mut rows = open_rows(&sources, &lock, super::super::HALL)?;
         let seed = rows.record(0)?;
         let controller = seed_controller(&seed)?;
         let mut run = Run::from_record(&seed, &content, &witnesses)?;
         let mut changed = run.played.content().clone();
-        changed.overlay_program = program;
+        changed.overlay_program = check.program;
         run.played = RoomAdmission::new(changed, run.played.rules().clone()).unwrap();
         let room = RoomAdmission::into_room(run.production).unwrap();
         run.production = run.played.admit(room).unwrap();
@@ -102,4 +100,38 @@ fn authored_overlay_changes_fail_at_the_first_production_show() -> Result<(), Ou
         );
     }
     Ok(())
+}
+
+struct OverlayCheck {
+    program: OverlayProgram,
+    expected_field: OverlayField,
+}
+
+impl OverlayCheck {
+    fn cases() -> [Self; 2] {
+        [
+            Self {
+                program: OverlayProgram::new(FigureId(1), Frames::of::<3>()),
+                expected_field: OverlayField::Hold,
+            },
+            Self {
+                program: OverlayProgram::new(FigureId(2), Frames::ONE),
+                expected_field: OverlayField::Figure,
+            },
+        ]
+    }
+}
+
+enum OverlayField {
+    Hold,
+    Figure,
+}
+
+impl OverlayField {
+    fn label(&self) -> &str {
+        match self {
+            Self::Hold => HOLD,
+            Self::Figure => FIGURE,
+        }
+    }
 }
