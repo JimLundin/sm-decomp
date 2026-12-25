@@ -2,7 +2,7 @@ mod arrival;
 mod picture;
 
 fn diagnostic(args: std::fmt::Arguments<'_>) {
-    use std::io::Write as _;
+    use std::io::Write;
     writeln!(std::io::stdout().lock(), "{args}").unwrap();
 }
 
@@ -17,7 +17,7 @@ fn the_flight_to_ceres_played_alone() {
         ..Default::default()
     };
     let report = super::super::play(&sources, "any-fly-to-ceres", 0, 802).unwrap();
-    an_adjusted_origin_reaches_the_station_tiles(&sources.rom);
+    check_station_publication(&sources.rom);
     assert_eq!(report.stop, super::Stop::End);
     assert_eq!(report.held, 802);
     for start in 1..32 {
@@ -47,7 +47,7 @@ struct DisplayVector {
     forced_blank: game::state::video::ForcedBlank,
 }
 
-fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
+fn check_station_publication(rom: &std::path::Path) {
     use game::production::played::flight;
     use game::state::video::{BgMode, Mode7Select, Video};
     use import::rom::Rom;
