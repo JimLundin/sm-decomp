@@ -36,7 +36,7 @@ pub fn admits(state: &EncounterState, content: &EncounterContent) -> bool {
             .values()
             .flatten()
             .all(|ring| is_show_admitted(ring.clip, &content.ring))
-        && occupied_bursts.all(|(place, burst)| bursts::admits(place, burst.clip, content))
+        && occupied_bursts.all(|(place, burst)| bursts::is_valid(place, burst.clip, content))
 }
 
 fn is_show_admitted<T: Row>(cursor: Cursor, program: &Program<Clip<T>>) -> bool {

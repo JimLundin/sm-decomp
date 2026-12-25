@@ -97,7 +97,7 @@ pub(crate) const fn size(place: BurstPlace) -> BurstSize {
     burst_start(place).size
 }
 
-pub(crate) fn admits(place: BurstPlace, cursor: Cursor, content: &EncounterContent) -> bool {
+pub(crate) fn is_valid(place: BurstPlace, cursor: Cursor, content: &EncounterContent) -> bool {
     let start = burst_start(place);
     match cursor.at {
         At::Before(_) => {
