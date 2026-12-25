@@ -1,4 +1,4 @@
-use std::{fmt, io::Write as _};
+use std::{fmt, io::Write};
 
 use data::assets::Content;
 use data::cache;
