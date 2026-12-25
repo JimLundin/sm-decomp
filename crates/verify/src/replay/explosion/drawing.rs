@@ -121,11 +121,6 @@ pub(crate) fn actual(
         .frame_clock
         .ok_or_else(|| data_failure(None, "station actual clock"))?;
     let scene = &state.model.scene;
-    let hold = if let ExplosionStage::Holding(hold) = scene.stage {
-        hold.get()
-    } else {
-        0
-    };
     let mut fields = Vec::from([
         Observation::encoded("explosion.stage", &Stage::carried(scene.stage))?,
         Observation::encoded("explosion.light", &ObservedLight::carried(scene.light))?,
@@ -156,7 +151,7 @@ pub(crate) fn actual(
     match output {
         Some(observed) => {
             if !matches!(scene.stage, ExplosionStage::Pending(_)) {
-                fields.extend(drawn(state, hold, content)?);
+                fields.extend(drawn(state, content)?);
             }
             fields.push(ordered_requests(&observed.scene.events)?);
         }
@@ -263,7 +258,6 @@ const fn earlier_frames(index: usize, current: usize, frames: u32) -> u32 {
 
 fn drawn(
     state: &game::production::played::explosion::State,
-    hold: u16,
     content: &Station,
 ) -> Result<Vec<Observation>, Outcome> {
     let mut fields = Vec::new();
@@ -281,6 +275,16 @@ fn drawn(
         FadeSchedule::Wait(scene.fade.get())
     } else {
         FadeSchedule::NoWait
+    };
+    let hold = match scene.stage {
+        ExplosionStage::Holding(hold) => hold.get(),
+        ExplosionStage::Pending(_)
+        | ExplosionStage::WaitingForMusic
+        | ExplosionStage::Revealing
+        | ExplosionStage::Station
+        | ExplosionStage::Departing
+        | ExplosionStage::Dimming
+        | ExplosionStage::Complete => 0,
     };
     fields.push(timers(
         u16::try_from(scene.age.0).map_err(|_| data_failure(None, "station picture age"))?,
