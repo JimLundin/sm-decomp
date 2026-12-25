@@ -634,11 +634,12 @@ impl WindowVector {
                 },
                 NO_SHAKE,
             );
-            let places: Vec<_> = draws
-                .requests
-                .iter()
-                .map(|request| [request.place.x, request.place.y])
-                .collect();
+            let places = Vec::from_iter(
+                draws
+                    .requests
+                    .iter()
+                    .map(|request| [request.place.x, request.place.y]),
+            );
             assert_eq!(places, case.offered_at.as_slice());
         }
     }
