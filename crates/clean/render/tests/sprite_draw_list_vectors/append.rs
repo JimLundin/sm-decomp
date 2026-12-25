@@ -121,7 +121,7 @@ fn append_group(order: &SpriteFrameOrder, cursor: &mut SlotsUsed, group: &GroupR
                 &group.writes,
                 &accepted.writes,
                 Rules::REFERENCE.slots,
-                |index| requests[index].placing,
+                &requests,
             );
             *cursor = accepted.next;
         }

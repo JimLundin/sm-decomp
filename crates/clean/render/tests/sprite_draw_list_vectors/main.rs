@@ -365,7 +365,7 @@ fn check_writes(
     rows: &[WriteRow],
     writes: &[SpritePlacedPiece],
     table: TableSize,
-    mode: impl Fn(usize) -> Placing,
+    requests: &[SpriteDrawRequest<'_>],
 ) {
     let mut observed = writes.iter();
     for (row, ahead) in rows
@@ -396,7 +396,7 @@ fn check_writes(
         }
         assert_eq!(
             write.mode,
-            row.mode(mode(row.request)),
+            row.mode(requests[row.request].placing),
             "placing for {write:?}"
         );
         assert_eq!(write.look, row.look(), "look for {write:?}");
@@ -643,9 +643,7 @@ fn check_frame(vector: &FrameVector) {
     };
     let frame = frame(rules, &vector.order, &requests);
     check_write_outcomes(requests.len(), &frame.writes, &frame.outcomes, &vector.id);
-    check_writes(&vector.sprites, &frame.writes, rules.slots, |index| {
-        requests[index].placing
-    });
+    check_writes(&vector.sprites, &frame.writes, rules.slots, &requests);
     assert_eq!(frame.outcomes, expected, "{}: request outcomes", vector.id);
     let refused = expected.iter().any(|outcome| {
         matches!(outcome, SpriteRequestOutcome::Admitted { refused, .. } if *refused != Pieces(0))
