@@ -175,9 +175,12 @@ pub(crate) fn invented_pulse_colours() -> PulseColours {
 }
 
 fn figure_after(given: Option<&PoseAfter>) -> Figure {
-    let (body, action) = match given {
-        Some(PoseAfter { body, action }) => (*body, *action),
-        None => (Body::Upright, Action::Running),
+    let &PoseAfter { body, action } = match given {
+        Some(pose) => pose,
+        None => &PoseAfter {
+            body: Body::Upright,
+            action: Action::Running,
+        },
     };
     Figure {
         pose: Pose {
