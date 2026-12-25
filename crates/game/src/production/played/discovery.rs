@@ -231,7 +231,7 @@ impl Publication {
                 };
                 cinematic_request(SpriteRank::of::<0>(), figure, place, CARET_COLOUR_ROW)
             });
-        let mut requests: Vec<_> = caret.into_iter().collect();
+        let mut requests = Vec::from_iter(caret);
         for group in &picture.groups {
             group.append(&mut layers, &mut requests, room);
         }
