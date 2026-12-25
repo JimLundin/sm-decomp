@@ -2,7 +2,7 @@ use super::{Run, open_rows, ordinary, read_lock, seed_controller};
 use crate::replay::result::Outcome;
 use game::production::played::station::ActorFault;
 use game::production::played::{Fault, Outputs};
-use game::production::{AdmissionFault, RoomAdmission};
+use game::production::{AdmissionFault, RoomAdmission, RoomSnapshot};
 
 const RETURN: &str = "chain-any-0006-E0B5";
 const HALL: &str = "chain-any-0010-DF8D";
@@ -108,22 +108,22 @@ fn check_admission(live: &Run<'_>) {
     let admit = |content, rules| RoomAdmission::new(content, rules).unwrap();
     let mut content = live.played.content().clone();
     content.shaft_track.as_mut().unwrap().reverse();
-    assert_eq!(
-        admit(content, live.played.rules().clone()).restore(&saved),
-        Err(AdmissionFault::ContentChanged)
+    assert_restore_fault(
+        &admit(content, live.played.rules().clone()).restore(&saved),
+        &AdmissionFault::ContentChanged,
     );
     let mut live_content = live.played.content().clone();
     let graphics = std::sync::Arc::make_mut(live_content.graphics.as_mut().unwrap());
     graphics.shaft.overlay.0.first_mut().unwrap().0[0][0] ^= 1;
-    assert_eq!(
-        admit(live_content, live.played.rules().clone()).restore(&saved),
-        Err(AdmissionFault::ContentChanged)
+    assert_restore_fault(
+        &admit(live_content, live.played.rules().clone()).restore(&saved),
+        &AdmissionFault::ContentChanged,
     );
     let mut rules = live.played.rules().clone();
     rules.ceres.reach = rules.ceres.reach.saturating_add(1);
-    assert_eq!(
-        admit(live.played.content().clone(), rules).restore(&saved),
-        Err(AdmissionFault::RulesChanged)
+    assert_restore_fault(
+        &admit(live.played.content().clone(), rules).restore(&saved),
+        &AdmissionFault::RulesChanged,
     );
     let mut corrupt = current.state.clone();
     corrupt.station.escape_shaft.as_mut().unwrap().rotation.next =
@@ -138,11 +138,9 @@ fn check_admission(live: &Run<'_>) {
             current.progress,
         ))
         .unwrap();
-    assert_eq!(
-        live.played.restore(&live_saved),
-        Err(AdmissionFault::Played(Fault::Actor(
-            ActorFault::SHAFT_CURSOR
-        )))
+    assert_restore_fault(
+        &live.played.restore(&live_saved),
+        &AdmissionFault::Played(Fault::Actor(ActorFault::SHAFT_CURSOR)),
     );
 }
 
@@ -161,4 +159,15 @@ fn check_work_edge(place: (&str, u64), record: &oracle_record::FrameRecord, outp
         }
         _ => {}
     }
+}
+
+#[track_caller]
+fn assert_restore_fault(
+    observed: &Result<RoomSnapshot, AdmissionFault>,
+    expected: &AdmissionFault,
+) {
+    assert!(match observed {
+        Err(fault) => fault == expected,
+        Ok(_) => false,
+    });
 }
