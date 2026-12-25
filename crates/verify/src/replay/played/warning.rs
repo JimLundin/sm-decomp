@@ -225,10 +225,14 @@ impl Footprint {
     }
 
     fn typing(&self, cursor: Cursor) -> Option<native::Phase> {
-        let count = match cursor.at {
-            At::Before(_) if cursor == clip::START => 0,
-            At::Before(_) => return None,
-            At::On(index) => index.0.checked_add(1)?,
+        let count = match cursor {
+            Cursor {
+                at: At::On(index), ..
+            } => index.0.checked_add(1)?,
+            clip::START => 0,
+            Cursor {
+                at: At::Before(_), ..
+            } => return None,
         };
         let printed = self
             .english
