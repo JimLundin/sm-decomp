@@ -258,10 +258,10 @@ impl State {
         {
             return Err(Unplayed::Body(pose));
         }
-        if let Some(pose) = missing_body {
-            return Err(Unplayed::Body(pose));
+        match missing_body {
+            Some(pose) => Err(Unplayed::Body(pose)),
+            None => Ok(Moved { samus, outcome }),
         }
-        Ok(Moved { samus, outcome })
     }
 }
 
