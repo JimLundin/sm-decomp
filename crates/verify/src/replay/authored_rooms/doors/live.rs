@@ -1,7 +1,7 @@
 use super::{Approach, DoorCase, Motion, Transition, cell, position, replace};
 use crate::replay::authored_rooms::{load, loader};
 use game::production::played::room_video::RoomVideo;
-use game::production::played::{self, Inputs, frame::State as FrameClock};
+use game::production::played::{self, Inputs, frame};
 use game::production::{RoomAdmission, SceneFrame, SceneOutputs};
 use rooms::doors::{Doors, Passage, Phase};
 use session::progress::Progress;
@@ -9,7 +9,7 @@ use types::{Heading, Pair, Parts, button};
 
 struct Scenario {
     source: played::State,
-    clock: FrameClock,
+    clock: frame::State,
     admitted: RoomAdmission,
     input: Inputs,
     hud: played::HudFrame,
@@ -17,7 +17,7 @@ struct Scenario {
 
 struct PassageOwners {
     progress: Progress,
-    clock: FrameClock,
+    clock: frame::State,
     video: RoomVideo,
 }
 
