@@ -18,10 +18,11 @@ fn cartridge_projection_imports_nonzero_selected_cells() {
         .first_chunk()
         .unwrap();
     let pointer = u16::from_le_bytes(
-        *lorom
+        lorom
             .read(RomAddress::new(0x81, 0x82d6), 2)
             .unwrap()
             .first_chunk()
+            .copied()
             .unwrap(),
     );
     let list = lorom
