@@ -262,7 +262,7 @@ impl SpeciesTable {
             .species
             .iter()
             .map(|&(key, _)| species(rom, key))
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<Vec<Species>, Refused>>()?;
         Ok(Self { map, species })
     }
 
