@@ -150,7 +150,7 @@ pub(super) fn run(
     (frame, mode): (frame::State, WarningTurnMode),
     (doors, palette): (&Doors, &Palettes),
 ) -> Result<Output, Fault> {
-    let bad = || Fault::Actor(ActorFault::WARNING_STATE);
+    let fault = Fault::Actor(ActorFault::WARNING_STATE);
     let colours = |origin: usize| {
         let &[_, slot_one, _, slot_three] = palette.current.0.get(origin..)?.first_chunk::<4>()?;
         Some(WarningColourPair {
@@ -159,13 +159,13 @@ pub(super) fn run(
         })
     };
     let foreground = WarningForeground {
-        palette_zero: colours(0).ok_or_else(bad)?,
-        palette_one: colours(render::ROW_COLOURS).ok_or_else(bad)?,
+        palette_zero: colours(0).ok_or(fault)?,
+        palette_one: colours(render::ROW_COLOURS).ok_or(fault)?,
     };
     let inputs = WarningInputs {
         mode,
         finished: GameFrames(frame.finished_frames),
-        fade_steps: FadeSteps::taken(passage_fade(doors).map_err(|_| bad())?),
+        fade_steps: FadeSteps::taken(passage_fade(doors).map_err(|_| fault)?),
         language: content.language,
         foreground,
     };
