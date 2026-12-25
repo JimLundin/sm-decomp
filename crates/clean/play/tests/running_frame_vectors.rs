@@ -660,14 +660,28 @@ fn touchdown_and_drawing_keep_separate_spin_end_allowances() {
     }
 }
 
+struct ContactSound {
+    cue: CueId,
+    allowance: CueAllowance,
+}
+
 fn boost_bank() -> EffectBank {
     EffectBank::new(
         [
-            (CueId::Land, CueAllowance::Three),
-            (CueId::Footstep, CueAllowance::Six),
-            (CueId::Boosting, CueAllowance::Six),
+            ContactSound {
+                cue: CueId::Land,
+                allowance: CueAllowance::Three,
+            },
+            ContactSound {
+                cue: CueId::Footstep,
+                allowance: CueAllowance::Six,
+            },
+            ContactSound {
+                cue: CueId::Boosting,
+                allowance: CueAllowance::Six,
+            },
         ]
-        .map(|(cue, allowance)| {
+        .map(|ContactSound { cue, allowance }| {
             EffectBankRow::new(cue, SoundGroup::Contact, EffectOccasion::Usual, allowance)
         }),
     )
