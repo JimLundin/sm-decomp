@@ -750,22 +750,23 @@ impl InvalidRow {
 impl TurnRow {
     fn run(&self, ridley: CeresRidley, step: usize, content: RidleySetup<'_>) -> Option<RidleyRun> {
         if self.advance == Some(Participation::Skipped) {
-            return None;
+            None
+        } else {
+            Some(ridley.run(
+                RidleyFrame {
+                    random: self.random.unwrap_or(0),
+                    her: None,
+                    fight: self.fight.unwrap_or(Fight {
+                        her_energy: 99,
+                        hits_taken: 0,
+                    }),
+                    passage: RidleyPassage::Clear,
+                    finished: GameFrames(step.try_into().unwrap()),
+                    picture: FightPictureInputs::LEFT_UNHURT,
+                },
+                content,
+            ))
         }
-        Some(ridley.run(
-            RidleyFrame {
-                random: self.random.unwrap_or(0),
-                her: None,
-                fight: self.fight.unwrap_or(Fight {
-                    her_energy: 99,
-                    hits_taken: 0,
-                }),
-                passage: RidleyPassage::Clear,
-                finished: GameFrames(step.try_into().unwrap()),
-                picture: FightPictureInputs::LEFT_UNHURT,
-            },
-            content,
-        ))
     }
 }
 
