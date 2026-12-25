@@ -1955,14 +1955,14 @@ fn check(rules: &Rules, reactions: &Reactions, vector: &Vector) -> Vec<String> {
     differ("sounds", &report.sounds, &expected_report.sounds, &mut out);
     differ(
         "saved and loaded",
-        &saved_and_loaded(&state),
+        &round_trip_save(&state),
         &state,
         &mut out,
     );
     out
 }
 
-fn saved_and_loaded(state: &State) -> State {
+fn round_trip_save(state: &State) -> State {
     #[derive(serde::Serialize, Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Saved {
