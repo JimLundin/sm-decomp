@@ -67,13 +67,13 @@ impl RoomVideoWitnesses {
             && self.pictures.iter().all(|point| {
                 !point.row.is_empty()
                     && positions.insert((&point.row, point.cut))
-                    && point.picture.fits(count)
+                    && point.picture.is_within_oam(count)
             })
     }
 }
 
 impl Picture {
-    fn fits(self, count: usize) -> bool {
+    fn is_within_oam(self, count: usize) -> bool {
         match self {
             Self::Prepare | Self::Publish => true,
             Self::FirstEffect { slot, .. } => usize::from(slot) < OAM_SPRITES,
