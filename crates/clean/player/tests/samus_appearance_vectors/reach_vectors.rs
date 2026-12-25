@@ -79,7 +79,7 @@ impl RecoilVector {
             &content,
             &AppearanceRules::VANILLA,
         );
-        let (id, source) = (&self.id, &self.source);
+        let Self { id, source, .. } = self;
         assert_eq!(after, state(&self.after), "{id} ({source}): her State");
         let spin_ended = asked(&outputs) == [CueId::SpinEnded];
         assert_eq!(
@@ -176,7 +176,7 @@ fn elevator_reach_vectors() {
         let drawn = state
             .reach_elevator(reach, vector.figure, &content)
             .expect("expected the standing clip");
-        let (id, source) = (&vector.id, &vector.source);
+        let ReachVector { id, source, .. } = vector;
         assert_eq!(drawn, vector.figure_after, "{id} ({source}): her figure");
         assert_eq!(
             state,
@@ -247,7 +247,7 @@ impl PlacementVector {
         let drawn = state
             .place_standing(placement, was, &content)
             .expect("expected the placed pose's clip");
-        let (id, source) = (&self.id, &self.source);
+        let Self { id, source, .. } = self;
         assert_eq!(
             drawn,
             match placement {
