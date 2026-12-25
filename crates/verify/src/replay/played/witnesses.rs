@@ -159,7 +159,7 @@ impl BodyTrace {
                 .all(|&count| slot.saturating_add(usize::from(count)) <= OAM_SPRITES)
     }
 
-    fn disjoint(&self, other: &Self) -> bool {
+    fn is_disjoint(&self, other: &Self) -> bool {
         self.row != other.row
             || matches!(other.last(), Some(cut) if cut < self.first)
             || matches!(self.last(), Some(cut) if cut < other.first)
@@ -206,7 +206,7 @@ impl Witnesses {
                         .samus_body
                         .iter()
                         .take(index)
-                        .all(|other| trace.disjoint(other))
+                        .all(|other| trace.is_disjoint(other))
             })
     }
 
