@@ -15,31 +15,6 @@ pub enum Boss {
     RidleyInCeres,
 }
 
-const fn reference_screens(boss: Boss) -> &'static [Screen] {
-    match boss {
-        Boss::Kraid | Boss::Draygon => &[
-            Screen { x: 0, y: 0 },
-            Screen { x: 1, y: 0 },
-            Screen { x: 0, y: 1 },
-            Screen { x: 1, y: 1 },
-        ],
-        Boss::Crocomire => &[
-            Screen { x: 3, y: 0 },
-            Screen { x: 4, y: 0 },
-            Screen { x: 5, y: 0 },
-        ],
-        Boss::Phantoon => &[Screen { x: 0, y: 0 }],
-        Boss::MotherBrain => &[
-            Screen { x: 0, y: 0 },
-            Screen { x: 1, y: 0 },
-            Screen { x: 2, y: 0 },
-            Screen { x: 3, y: 0 },
-        ],
-        Boss::RidleyInNorfair => &[Screen { x: 0, y: 0 }, Screen { x: 0, y: 1 }],
-        Boss::RidleyInCeres => &[],
-    }
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Alternation {
     pub frames_each_way: u8,
@@ -77,7 +52,31 @@ impl Rules {
             her_blink: Alternation {
                 frames_each_way: SAMUS_BLINK_FRAMES,
             },
-            boss_screens: EnumMap::from_fn(|boss| reference_screens(boss).to_vec()),
+            boss_screens: EnumMap::from_fn(|boss| {
+                let rows: &[Screen] = match boss {
+                    Boss::Kraid | Boss::Draygon => &[
+                        Screen { x: 0, y: 0 },
+                        Screen { x: 1, y: 0 },
+                        Screen { x: 0, y: 1 },
+                        Screen { x: 1, y: 1 },
+                    ],
+                    Boss::Crocomire => &[
+                        Screen { x: 3, y: 0 },
+                        Screen { x: 4, y: 0 },
+                        Screen { x: 5, y: 0 },
+                    ],
+                    Boss::Phantoon => &[Screen { x: 0, y: 0 }],
+                    Boss::MotherBrain => &[
+                        Screen { x: 0, y: 0 },
+                        Screen { x: 1, y: 0 },
+                        Screen { x: 2, y: 0 },
+                        Screen { x: 3, y: 0 },
+                    ],
+                    Boss::RidleyInNorfair => &[Screen { x: 0, y: 0 }, Screen { x: 0, y: 1 }],
+                    Boss::RidleyInCeres => &[],
+                };
+                rows.to_vec()
+            }),
         }
     }
 }
