@@ -3,7 +3,7 @@ use player::appearance::{
     elevator_standing_picture,
 };
 use player::pose::Pose;
-use types::{Pair, Parts as _, Position};
+use types::{Pair, Parts, Position};
 
 use crate::state::video::{Mode7, NmiBatch};
 use data::assets::samus::body::Standing;
