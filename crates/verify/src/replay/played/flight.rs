@@ -915,8 +915,8 @@ impl Fields {
             &self.label.map(|label| label.hold),
         )?);
         sprite_observations(&mut fields, "RushingStars", self.stars)?;
-        for (kind, sprite) in &self.drifting {
-            sprite_observations(&mut fields, drifter_name(kind), *sprite)?;
+        for (kind, &sprite) in &self.drifting {
+            sprite_observations(&mut fields, drifter_name(kind), sprite)?;
         }
         sprite_observations(
             &mut fields,
