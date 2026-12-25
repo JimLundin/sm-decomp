@@ -658,9 +658,8 @@ fn check_first_room(
 
 fn assert_initial_video(production: &Production, standard_bg3: &[u16]) {
     let video = production.state().video.as_ref().unwrap().image();
-    assert_eq!(
-        video.memory.vram.as_slice()[0x7fff],
-        0xbeef,
+    assert!(
+        video.memory.vram.as_slice()[0x7fff] == 0xbeef,
         "saved inherited VRAM"
     );
     assert!(
