@@ -169,11 +169,11 @@ fn door_cells(
         .room_door_contacts(&plan.blocks)
         .collect::<Result<Vec<_>, _>>()
         .map_err(RoomLoadRefusal::DoorCellRefused)?;
-    if plan.blocks.doors.iter().any(|exit| {
-        !contacts.iter().any(|&(_, contact)| {
+    if plan.blocks.doors.iter().any(|exit|
+        !contacts.iter().any(|&(_, contact)|
             matches!(contact, DoorContact::NoPassage(place) | DoorContact::Passage { place, .. } if place == exit.key)
-        })
-    }) {
+        )
+    ) {
         return Err(RoomLoadRefusal::ExitWithoutDoorCell);
     }
     let dark_beyond = |exit| {
