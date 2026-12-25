@@ -17,9 +17,16 @@ fn header() -> [u8; HEADER] {
 
 fn streams(tag: u8, tail: &[u8]) -> Vec<u8> {
     let header = header();
-    let mut ppu = [0; PPU_BYTES];
-    ppu[0] = 10;
-    [header.as_slice(), b"OHS2", &[tag], &ppu, tail].concat()
+    let ppu_padding = [0; PPU_BYTES - 1];
+    [
+        header.as_slice(),
+        b"OHS2",
+        &[tag],
+        &[10],
+        &ppu_padding,
+        tail,
+    ]
+    .concat()
 }
 
 #[test]
