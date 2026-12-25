@@ -451,7 +451,7 @@ fn a_file_save_memory_cannot_start_refuses_the_options_begin() {
 fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
     let save = Begins(Some(FileBegins::CeresArrival));
     let mut clock = Some(fixture_clock());
-    let mut state = in_saved_arrival_options();
+    let mut state = saved_arrival_options();
     let a = set_of([ControllerButton::A]);
     let _ = step_with(
         &mut state,
@@ -620,7 +620,7 @@ fn in_options(menu: scenes::options::OptionsState) -> State {
     )
 }
 
-fn in_saved_arrival_options() -> State {
+fn saved_arrival_options() -> State {
     use scenes::options::{OptionsItem, OptionsStage, OptionsState};
 
     let menu = OptionsState {
@@ -743,7 +743,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
         Some(FileBegins::CeresArrival)
     );
     let mut clock = Some(fixture_clock());
-    let mut state = in_saved_arrival_options();
+    let mut state = saved_arrival_options();
     let content = content();
     let a = set_of([ControllerButton::A]);
     for pressed in std::iter::once(a).chain(std::iter::repeat_n(Set::default(), 32)) {
