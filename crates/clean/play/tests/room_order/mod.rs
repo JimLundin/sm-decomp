@@ -677,27 +677,30 @@ fn supplied_room_sound_controls_visit_the_live_sender_in_play_order() {
             &before,
             "{id}: carried sender before installation"
         );
-        let after = if let Some(reason) = row.refusal {
-            assert_eq!(report, Err(reason), "{id}");
-            before
-        } else {
-            let outcome = match report {
-                Ok(completed_report) => completed_report,
-                Err(error) => panic!("{id}: {error:?}"),
-            };
-            assert_eq!(receipt_rows(&outcome), row.offers, "{id}: ordered offers");
-            let writes: Vec<_> = SoundGroup::IN_TURN_ORDER
-                .iter()
-                .filter_map(|&group| outcome.writes[group].map(|write| (group, write)))
-                .collect();
-            assert_eq!(writes, row.writes, "{id}: service writes");
-            let after = outcome.sender.into_state();
-            assert_eq!(
-                after.current.sounds,
-                row.permission_after.unwrap_or(before.current.sounds),
-                "{id}: permission",
-            );
-            after
+        let after = match row.refusal {
+            Some(reason) => {
+                assert_eq!(report, Err(reason), "{id}");
+                before
+            }
+            None => {
+                let outcome = match report {
+                    Ok(completed_report) => completed_report,
+                    Err(error) => panic!("{id}: {error:?}"),
+                };
+                assert_eq!(receipt_rows(&outcome), row.offers, "{id}: ordered offers");
+                let writes: Vec<_> = SoundGroup::IN_TURN_ORDER
+                    .iter()
+                    .filter_map(|&group| outcome.writes[group].map(|write| (group, write)))
+                    .collect();
+                assert_eq!(writes, row.writes, "{id}: service writes");
+                let after = outcome.sender.into_state();
+                assert_eq!(
+                    after.current.sounds,
+                    row.permission_after.unwrap_or(before.current.sounds),
+                    "{id}: permission",
+                );
+                after
+            }
         };
         assert_after(row, &after);
         let _ = previous.insert(id.clone(), after);
