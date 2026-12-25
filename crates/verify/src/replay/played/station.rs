@@ -30,18 +30,19 @@ pub(crate) fn seed(
         None => super::shaft_native::overlay_picture::seed(wram, &content.overlay_program)?
             .map(HeadActor::Overlay),
     };
-    let mut rest: Vec<_> = door_slots
-        .into_iter()
-        .zip(doors)
-        .map(|(slot, door)| RoomSlot {
-            slot,
-            occupant: RoomActor::Door(door),
-        })
-        .chain(vents.into_iter().map(|entry| RoomSlot {
-            slot: usize::from(entry.slot),
-            occupant: RoomActor::Vent(entry.vent),
-        }))
-        .collect();
+    let mut rest = Vec::from_iter(
+        door_slots
+            .into_iter()
+            .zip(doors)
+            .map(|(slot, door)| RoomSlot {
+                slot,
+                occupant: RoomActor::Door(door),
+            })
+            .chain(vents.into_iter().map(|entry| RoomSlot {
+                slot: usize::from(entry.slot),
+                occupant: RoomActor::Vent(entry.vent),
+            })),
+    );
     rest.sort_by_key(|entry| entry.slot);
     let roster = head
         .into_iter()
