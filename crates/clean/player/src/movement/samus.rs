@@ -88,10 +88,13 @@ pub(crate) fn sprite(pose: Pose, equipment: &Equipment) -> Sprite {
     match spin {
         Spin::ScrewAttack => Sprite::ScrewAttack,
         Spin::SpaceJump => Sprite::SpaceJump,
-        Spin::Plain if pose.facing == Facing::Screen && equipment.suit() != Suit::Power => {
-            Sprite::OtherSuit
+        Spin::Plain => {
+            if pose.facing == Facing::Screen && equipment.suit() != Suit::Power {
+                Sprite::OtherSuit
+            } else {
+                Sprite::Plain
+            }
         }
-        Spin::Plain => Sprite::Plain,
     }
 }
 
