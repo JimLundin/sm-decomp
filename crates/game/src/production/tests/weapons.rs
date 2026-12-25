@@ -397,7 +397,7 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
 
 #[test]
 fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() {
-    use crate::production::{intro_missile_scope as scope, played::intro_missiles};
+    use crate::production::{intro_missile_scope, played::intro_missiles};
     use crate::{IntroState, ModeState};
     use data::level::{BlockKind, Bts};
     use types::supplies::Stock;
@@ -425,7 +425,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     let start = State {
         projectiles: Some(Box::new(beam::State::newly_created())),
         mode: Some(ModeState::Intro(IntroState::Missiles(Box::new(
-            scope::State {
+            intro_missile_scope::State {
                 stock: Stock {
                     count: 1,
                     capacity: 3,
@@ -454,15 +454,15 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     let mut cells = [BlockKind::default(); 256];
     cells[8 * 16 + 7] = BlockKind::SpecialAir(Bts(0));
     let refused_world = QuietBeamWorld::new(16, 16, &cells).unwrap();
-    let turn = scope::Turn {
+    let turn = intro_missile_scope::Turn {
         update: &input,
         release: beam::MissileRelease::Allowed,
         world: &refused_world,
         contact: &|_| panic!("encounter contact after refused terrain"),
     };
-    let attempt = scope::Input {
+    let attempt = intro_missile_scope::Input {
         turn: Some(turn),
-        presentation: scope::Presentation::DrawAndPublish(input.camera),
+        presentation: intro_missile_scope::Presentation::DrawAndPublish(input.camera),
     };
     let saved = production.save().unwrap();
     assert_eq!(
@@ -473,8 +473,8 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     assert_eq!(production.save().unwrap(), saved);
 
     let good_world = world();
-    let retry = scope::Input {
-        turn: Some(scope::Turn {
+    let retry = intro_missile_scope::Input {
+        turn: Some(intro_missile_scope::Turn {
             world: &good_world,
             contact: &|_| None,
             ..turn
