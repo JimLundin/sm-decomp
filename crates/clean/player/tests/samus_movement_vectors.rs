@@ -2617,25 +2617,48 @@ fn frame_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
     fields
 }
 
+struct TravelDisplayRow {
+    case_name: &'static str,
+    heading: Heading,
+}
+const TRAVEL_DISPLAY_ROWS: &[TravelDisplayRow; 4] = &[
+    TravelDisplayRow {
+        case_name: "travelled.left",
+        heading: Direction::Left,
+    },
+    TravelDisplayRow {
+        case_name: "travelled.right",
+        heading: Direction::Right,
+    },
+    TravelDisplayRow {
+        case_name: "travelled.up",
+        heading: Direction::Up,
+    },
+    TravelDisplayRow {
+        case_name: "travelled.down",
+        heading: Direction::Down,
+    },
+];
+
 fn compared_travels(expected: Option<&DistanceMap>, actual: &DirectionalTravels) -> Vec<Compared> {
     let expected_map = expected.map(DistanceMap::model);
-    [
-        ("travelled.left", Direction::Left),
-        ("travelled.right", Direction::Right),
-        ("travelled.up", Direction::Up),
-        ("travelled.down", Direction::Down),
-    ]
-    .into_iter()
-    .map(|(name, direction)| {
-        Compared::new(
-            name,
-            expected_map
-                .as_ref()
-                .map(|e| speed_y(e[direction].0).show()),
-            speed_y(actual[direction].0).show(),
+    TRAVEL_DISPLAY_ROWS
+        .iter()
+        .map(
+            |&TravelDisplayRow {
+                 case_name: name,
+                 heading: direction,
+             }| {
+                Compared::new(
+                    name,
+                    expected_map
+                        .as_ref()
+                        .map(|e| speed_y(e[direction].0).show()),
+                    speed_y(actual[direction].0).show(),
+                )
+            },
         )
-    })
-    .collect()
+        .collect()
 }
 
 #[test]
