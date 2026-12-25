@@ -28,7 +28,7 @@ pub(crate) fn queue(
         lower_first: body.strips[BodyRow::LowerFirst].copied(),
         lower_second: body.strips[BodyRow::LowerSecond].copied(),
     };
-    if batch.reaches_the_table_end(&draw) || !strips.matches(art) {
+    if batch.reaches_the_table_end(&draw) || !strips.has_matching_upload(art) {
         return Err(Fault::StandingPicture);
     }
     let group = batch
@@ -75,7 +75,7 @@ pub(crate) struct StandingUploads<T> {
 }
 
 impl StandingStrips {
-    pub(crate) fn matches(self, art: &Standing) -> bool {
+    pub(crate) fn has_matching_upload(self, art: &Standing) -> bool {
         self.uploads(art).is_some()
     }
 
