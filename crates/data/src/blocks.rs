@@ -199,9 +199,10 @@ impl Reactions {
         if matches!(kind, BlockKind::Special(_))
             && let Some(mark) = by_area(&self.tables.special_bombed, area, bts)
         {
-            return Mark::Other(mark);
+            Mark::Other(mark)
+        } else {
+            Mark::Other(OtherMetAs::NoFamily)
         }
-        Mark::Other(OtherMetAs::NoFamily)
     }
 
     fn inside(&self, kind: BlockKind, area: Area) -> Inside {
@@ -209,9 +210,10 @@ impl Reactions {
             && raw & AREA_TABLE != 0
             && let Some(inside) = by_area(&self.tables.inside, area, raw)
         {
-            return inside;
+            inside
+        } else {
+            Inside::HoldsNoPlace
         }
-        Inside::HoldsNoPlace
     }
 
     pub fn room_cell(
