@@ -401,10 +401,10 @@ fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Tail>, Outcome> 
 type Tail = Option<Pair<Px>>;
 
 fn modelled_tail_segments(ridley: &CeresRidley) -> Vec<Tail> {
-    if let Some(tail) = ridley.flight_tail {
-        return tail.places().map(Some).into();
+    match ridley.flight_tail {
+        Some(tail) => tail.places().map(Some).into(),
+        None => (0..TAIL_SEGMENTS).map(|_| ridley.tail()).collect(),
     }
-    (0..TAIL_SEGMENTS).map(|_| ridley.tail()).collect()
 }
 
 fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
