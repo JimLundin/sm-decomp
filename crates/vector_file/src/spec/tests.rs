@@ -184,8 +184,8 @@ fn every_behaviour_spec_reads() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let folder = root.join("docs/behaviours");
     let in_the_repository = root.join("crates/verify/Cargo.toml").is_file();
-    let a_review_export_without_specs = !folder.is_dir() && !in_the_repository;
-    if a_review_export_without_specs {
+    let export_omits_specs = !folder.is_dir() && !in_the_repository;
+    if export_omits_specs {
         return;
     }
     let mut specs = std::collections::BTreeSet::new();
