@@ -3,7 +3,7 @@ use core::num::Wrapping;
 
 use types::bounded::Bounded;
 use types::bounded_quantity;
-use types::{Pair, Px, is_pixel_below, pixel_distance};
+use types::{Pair, Px, is_pixel_below, pixel_displacement, pixel_distance};
 
 use crate::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPhase};
 use crate::population::stage::{Shake, ShakeLayers, ShakeMotion, ShakeStart};
@@ -248,20 +248,12 @@ enum PointLies {
 }
 
 impl PointLies {
-    const fn of(p: Px, q: Px) -> Option<Self> {
-        match p.0.wrapping_sub(q.0).cast_signed() {
+    const fn of(displacement: i16) -> Option<Self> {
+        match displacement {
             0 => None,
             ..0 => Some(Self::Ahead),
             _ => Some(Self::Behind),
         }
-    }
-
-    fn pull(self, p: Px, q: Px, divisor: u16) -> Speed {
-        let gap = match self {
-            Self::Ahead => q - p,
-            Self::Behind => p - q,
-        };
-        Wrapping(gap.0.checked_div(divisor).unwrap_or(1).max(1).cast_signed())
     }
 
     fn odd_unit(self, p: Px, q: Px) -> Speed {
@@ -289,10 +281,18 @@ impl PointLies {
 }
 
 fn pulled(p: Px, q: Px, v: Speed, divisor: u16) -> Speed {
-    let Some(lies) = PointLies::of(p, q) else {
+    let displacement = pixel_displacement(p, q);
+    let Some(lies) = PointLies::of(displacement) else {
         return v;
     };
-    let d = lies.pull(p, q, divisor);
+    let d = Wrapping(
+        displacement
+            .unsigned_abs()
+            .checked_div(divisor)
+            .unwrap_or(1)
+            .max(1)
+            .cast_signed(),
+    );
     let odd = lies.odd_unit(p, q);
     let speed = if lies.is_along_travel(v) {
         lies.toward(v, d + odd)
