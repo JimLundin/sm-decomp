@@ -56,7 +56,7 @@ struct SlideMotion {
 
 impl Arrival {
     fn slide_motion(self, axis: Axis, frames: u16, rules: &Rules) -> Option<SlideMotion> {
-        if frames > 0 || first_frame_moves(axis) {
+        if frames > 0 || has_immediate_motion(axis) {
             let speed = match self.speed {
                 Some(speed) => speed,
                 None => rules.carry_speed[axis],
@@ -144,7 +144,7 @@ impl Passage {
             self.contents_work(&mut report, inputs);
         }
 
-        let turn_ready = if self.phase.waits_for_slide() {
+        let turn_ready = if self.phase.should_await_slide() {
             self.slide_ended(rules)
         } else {
             inputs.turn_ready == PassageWork::Ready
@@ -352,7 +352,7 @@ impl Passage {
     }
 }
 
-const fn first_frame_moves(axis: Axis) -> bool {
+const fn has_immediate_motion(axis: Axis) -> bool {
     match axis {
         Axis::Across => true,
         Axis::DownUp => false,
@@ -473,7 +473,7 @@ impl Passage {
 }
 
 impl Phase {
-    const fn waits_for_slide(self) -> bool {
+    const fn should_await_slide(self) -> bool {
         matches!(self, Self::Arriving { n, .. } if n.successor().is_none())
     }
 
