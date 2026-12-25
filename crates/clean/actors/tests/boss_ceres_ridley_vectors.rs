@@ -40,7 +40,7 @@ use core::num::Wrapping;
 use sound::{CueId, EffectOffer, MusicChange, MusicRequest, MusicTrack, SoundGroup};
 
 const RIDLEY_PLACED_MUSIC: MusicRequest = MusicRequest::stop();
-const BODY_FADES_IN_MUSIC: MusicRequest =
+const BODY_FADE_THEME: MusicRequest =
     MusicRequest::usual(MusicChange::Track(MusicTrack::STATION_THEME));
 
 use actors::bosses::Boss;
@@ -1058,7 +1058,7 @@ impl RidleyAfter {
             } else {
                 Roaring::Quiet
             }),
-            music: Some(if run.music.as_ref() == Some(&BODY_FADES_IN_MUSIC) {
+            music: Some(if run.music.as_ref() == Some(&BODY_FADE_THEME) {
                 BodyFadeMusic::Theme
             } else {
                 BodyFadeMusic::Quiet
