@@ -30,7 +30,7 @@ fn decode_poses(entries: &[[u8; DEFINITION_BYTES]]) -> Result<Poses, Refused> {
         .iter()
         .zip(0..POSE_COUNT)
         .map(|(entry, number)| definition(PoseId(number), *entry))
-        .collect::<Result<_, _>>()?;
+        .collect::<Result<Vec<PoseDefinition>, Refused>>()?;
     Ok(Poses::new(definitions))
 }
 
