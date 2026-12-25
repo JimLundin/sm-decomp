@@ -236,16 +236,13 @@ fn projected(pool: &EffectSlots) -> Vec<ProjectedSlot> {
 }
 
 fn expected_slots(rows: &[OccupiedSlot]) -> Vec<ProjectedSlot> {
-    let mut ordered_rows: Vec<_> = rows
-        .iter()
-        .map(|row| ProjectedSlot {
-            slot: row.slot,
-            kind: row.kind.into(),
-            centre: point(row.centre),
-            frame: row.frame,
-            remaining: row.remaining,
-        })
-        .collect();
+    let mut ordered_rows = Vec::from_iter(rows.iter().map(|row| ProjectedSlot {
+        slot: row.slot,
+        kind: row.kind.into(),
+        centre: point(row.centre),
+        frame: row.frame,
+        remaining: row.remaining,
+    }));
     ordered_rows.sort_by_key(|row| row.slot);
     ordered_rows
 }
@@ -571,14 +568,11 @@ fn check_picture(vector: &Vector, mut requests: Vec<ShaftContribution<Picture>>)
     let ShaftPicture::Prepare(ordered) = composed else {
         return;
     };
-    let actual: Vec<_> = ordered
-        .into_iter()
-        .map(|row| match row {
-            ShaftContribution::Sprite { draw, .. } | ShaftContribution::HorizontalDust(draw) => {
-                draw.cells()
-            }
-        })
-        .collect();
+    let actual = Vec::from_iter(ordered.into_iter().map(|row| match row {
+        ShaftContribution::Sprite { draw, .. } | ShaftContribution::HorizontalDust(draw) => {
+            draw.cells()
+        }
+    }));
     match &vector.after.draw {
         Some(expected) => {
             assert_eq!(&actual, expected, "{} draw", vector.id);
