@@ -1659,8 +1659,8 @@ fn event_value(e: &Event) -> EventRecord {
         } => EventRecord::Trail {
             slot: slot_number(*slot),
             position: pair(*position).map(|FixedPosition(word)| word),
-            picture: *picture,
-            appearance: *appearance,
+            picture: picture.as_ref().copied(),
+            appearance: appearance.as_ref().copied(),
         },
         Event::MissileDebit => EventRecord::MissileDebit,
         Event::ClearSelection => EventRecord::ClearSelection,
@@ -1671,7 +1671,7 @@ fn event_value(e: &Event) -> EventRecord {
         } => EventRecord::PuffRequest {
             slot: slot_number(*slot),
             centre: pair(*centre),
-            appearance: *appearance,
+            appearance: appearance.as_ref().copied(),
         },
     }
 }
