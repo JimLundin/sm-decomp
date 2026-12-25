@@ -25,19 +25,19 @@ impl Ladder {
         let directory = root.join(name);
         let manifest = directory.join(MANIFEST);
         let rungs = match std::fs::read_to_string(&manifest) {
-            Ok(text) => text
-                .lines()
-                .filter(|line| !line.is_empty() && !line.starts_with('#'))
-                .map(|line| {
-                    let (frame, sha) = line
-                        .split_once(' ')
-                        .ok_or_else(|| format!("{}: {line}", manifest.display()))?;
-                    let number = frame
-                        .parse()
-                        .map_err(|error| format!("{}: {line}: {error}", manifest.display()))?;
-                    Ok((number, sha.trim().to_owned()))
-                })
-                .collect::<Result<_, String>>(),
+            Ok(text) => Result::from_iter(
+                text.lines()
+                    .filter(|line| !line.is_empty() && !line.starts_with('#'))
+                    .map(|line| {
+                        let (frame, sha) = line
+                            .split_once(' ')
+                            .ok_or_else(|| format!("{}: {line}", manifest.display()))?;
+                        let number = frame
+                            .parse()
+                            .map_err(|error| format!("{}: {line}: {error}", manifest.display()))?;
+                        Ok((number, sha.trim().to_owned()))
+                    }),
+            ),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
             Err(error) => Err(format!("{}: {error}", manifest.display())),
         }?;
