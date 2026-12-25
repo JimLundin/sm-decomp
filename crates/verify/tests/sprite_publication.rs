@@ -170,12 +170,9 @@ fn append(batch: &mut NmiBatch, groups: &[Group], resets: &[[usize; 1]]) -> Resu
     let order = SpriteFrameOrder::only(layer);
     for (index, group) in groups.iter().enumerate() {
         let figures = append_figures(group);
-        let requests: Vec<_> = figures
-            .iter()
-            .map(|row| {
-                SpriteDrawRequest::unclipped(layer, &row.figure, Pair { x: 0, y: 0 }, row.placing)
-            })
-            .collect();
+        let requests = Vec::from_iter(figures.iter().map(|row| {
+            SpriteDrawRequest::unclipped(layer, &row.figure, Pair { x: 0, y: 0 }, row.placing)
+        }));
         let placed = sprite::contribution(Rules::REFERENCE, &order, batch.sprites, &requests)
             .map_err(|_| Refusal::PastTheReach)?;
         let reset = match resets.get(index) {
@@ -197,38 +194,25 @@ impl Piece {
 
 impl Frame {
     fn write(&self, batch: &mut NmiBatch) -> Result<(), Refusal> {
-        let figures = self
-            .figures
-            .iter()
-            .map(|(name, rows)| {
-                let pieces = rows.iter().flat_map(Piece::repeated);
-                (
-                    name,
-                    SpriteFigure::new(pieces.collect(), Vec::new()).unwrap(),
-                )
-            })
-            .collect::<BTreeMap<_, _>>();
-        let requests: Vec<_> = self
-            .requests
-            .iter()
-            .map(|row| {
-                let mode = match row.placing.as_str() {
-                    "lone" => Placing::Lone,
-                    "wrapping" => Placing::Wrapping,
-                    "capped" => Placing::Capped,
-                    _ => panic!("unknown placement"),
-                };
-                SpriteDrawRequest {
-                    clip: row.clip,
-                    ..SpriteDrawRequest::unclipped(
-                        row.layer,
-                        &figures[&row.figure],
-                        row.place,
-                        mode,
-                    )
-                }
-            })
-            .collect();
+        let figures = BTreeMap::from_iter(self.figures.iter().map(|(name, rows)| {
+            let pieces = rows.iter().flat_map(Piece::repeated);
+            (
+                name,
+                SpriteFigure::new(pieces.collect(), Vec::new()).unwrap(),
+            )
+        }));
+        let requests = Vec::from_iter(self.requests.iter().map(|row| {
+            let mode = match row.placing.as_str() {
+                "lone" => Placing::Lone,
+                "wrapping" => Placing::Wrapping,
+                "capped" => Placing::Capped,
+                _ => panic!("unknown placement"),
+            };
+            SpriteDrawRequest {
+                clip: row.clip,
+                ..SpriteDrawRequest::unclipped(row.layer, &figures[&row.figure], row.place, mode)
+            }
+        }));
         let slots = TableSize::new(self.slots.unwrap_or(TableSize::REFERENCE.slots())).unwrap();
         batch.write_sprite_frame(&sprite::frame(Rules { slots }, &self.order, &requests))
     }
