@@ -1,5 +1,5 @@
 use super::super::intro::Fault;
-use super::super::{flashback, intro_missiles as missiles, intro_rooms as rooms};
+use super::super::{flashback, intro_missiles, intro_rooms as rooms};
 use super::ActorsContent;
 use super::intro_cannon::{Cannon, RecordedFire, VIEW};
 use super::intro_discovery;
@@ -52,7 +52,7 @@ pub struct Actors {
 pub struct Battle {
     pub playback: Playback,
     pub encounter_draw: SpriteDraw,
-    pub weapon_draws: missiles::WeaponDraws,
+    pub weapon_draws: intro_missiles::WeaponDraws,
     pub encounter: flashback::EncounterState,
 }
 
@@ -180,10 +180,10 @@ fn require_standing(handoff: playback::Handoff) -> Result<(), Fault> {
 fn apply_impact(
     shots: &mut projectiles::State,
     id: u8,
-    content: &missiles::Content,
+    content: &intro_missiles::Content,
 ) -> Result<(), Fault> {
-    let _ = missiles::slot_from_id(id)
-        .filter(|&slot| missiles::hit(shots, slot, content))
+    let _ = intro_missiles::slot_from_id(id)
+        .filter(|&slot| intro_missiles::hit(shots, slot, content))
         .ok_or(Fault::IntroRoomTurn)?;
     Ok(())
 }
@@ -383,7 +383,7 @@ impl Actors {
                 .missiles
                 .into_iter()
                 .map(|candidate| flashback::ShotCandidate {
-                    id: flashback::ShotId(missiles::slot_id(candidate.slot)),
+                    id: flashback::ShotId(intro_missiles::slot_id(candidate.slot)),
                     kind: flashback::ShotKind::Missile,
                     x: core::num::Wrapping(candidate.whole_x),
                 })
@@ -416,7 +416,7 @@ impl Actors {
         }
         battle.weapon_draws = if turn.participation.draws_after(effects.intro) {
             self.cannon.drawn(movie);
-            missiles::draw_twice(&mut room.actor.shots, VIEW, &content.missiles)
+            intro_missiles::draw_twice(&mut room.actor.shots, VIEW, &content.missiles)
                 .map_err(Fault::IntroWeapon)?
         } else {
             Default::default()
