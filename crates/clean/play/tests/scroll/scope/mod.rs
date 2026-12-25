@@ -461,7 +461,7 @@ fn check_geometry_origin(label: &str, fixture: &ScrollVector, case: &GeometryCas
     match case.expect.result {
         ResultKind::Visits => admitted.expect(label),
         ResultKind::StandIn => {
-            assert_stand_in_refusal(label, case, admitted, &at_origin);
+            assert_redirect_refusal(label, case, admitted, &at_origin);
             case.expect.retained(label, &installed, &at_origin);
             return;
         }
@@ -478,7 +478,7 @@ fn check_geometry_origin(label: &str, fixture: &ScrollVector, case: &GeometryCas
         | ResultKind::Inside) => panic!("{label}: unexpected geometry result {other:?}"),
     }
     if let Some(target) = case.expect.target {
-        check_stand_in_answer(label, &at_origin, case.stand_ins[0].cell, target);
+        check_redirect_target(label, &at_origin, case.stand_ins[0].cell, target);
     }
     let inputs = player_inputs(&at_origin, Parity::Even);
     let report = report(&at_origin, &body, Some(&inputs)).expect(label);
@@ -487,7 +487,7 @@ fn check_geometry_origin(label: &str, fixture: &ScrollVector, case: &GeometryCas
     case.expect.completed(label, &completed, &receivers);
 }
 
-fn assert_stand_in_refusal(
+fn assert_redirect_refusal(
     label: &str,
     case: &GeometryCase,
     admitted: Result<(), ScrollUnsupported>,
@@ -499,10 +499,10 @@ fn assert_stand_in_refusal(
         Err(ScrollUnsupported::StandIn(xy(target))),
         "{label}"
     );
-    check_stand_in_answer(label, carried, case.stand_ins[0].cell, target);
+    check_redirect_target(label, carried, case.stand_ins[0].cell, target);
 }
 
-fn check_stand_in_answer(label: &str, carried: &Carried, from: [u16; 2], target: [u16; 2]) {
+fn check_redirect_target(label: &str, carried: &Carried, from: [u16; 2], target: [u16; 2]) {
     if from[1] >= 256 {
         return;
     }
@@ -649,7 +649,7 @@ fn check_inside(label: &str, default: &FixtureName, case: &InsideCase) {
     carried.camera = super::viewport(fixture.before.camera, case.player_at);
     carried.blocks.admit_scroll(&no_reactions()).unwrap();
     let inputs = player_inputs(&carried, Parity::Even);
-    check_movement_only_inside(label, &carried, case.expect.target);
+    check_interior_sample(label, &carried, case.expect.target);
     let guarded = report(&carried, &body, Some(&inputs));
     if case.expect.result == ResultKind::Inside {
         assert_inside_refusal(label, &carried, &body, &guarded);
@@ -669,7 +669,7 @@ fn check_inside(label: &str, default: &FixtureName, case: &InsideCase) {
     );
 }
 
-fn check_movement_only_inside(label: &str, carried: &Carried, expected: Option<[u16; 2]>) {
+fn check_interior_sample(label: &str, carried: &Carried, expected: Option<[u16; 2]>) {
     let position = carried.player.movement.position;
     let original = GridCell::holding(Pair {
         x: position.x.pixel(),
