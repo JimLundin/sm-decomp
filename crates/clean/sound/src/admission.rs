@@ -27,7 +27,7 @@ impl Admission {
         if content
             .effects
             .iter()
-            .all(|(cue, clip)| self.admits_cue_clip(content, *cue, clip))
+            .all(|(cue, clip)| self.can_admit_effect(content, *cue, clip))
         {
             Ok(())
         } else {
@@ -135,7 +135,7 @@ impl Admission {
             | MusicEvent::Complete => true,
         }
     }
-    fn admits_cue_clip(self, content: &Content, cue: CueId, clip: &EffectClip) -> bool {
+    fn can_admit_effect(self, content: &Content, cue: CueId, clip: &EffectClip) -> bool {
         let Ok(group) = content.effect_bank.queue(cue) else {
             return false;
         };
