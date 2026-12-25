@@ -151,14 +151,15 @@ fn images(root: &Path, pins: &str) -> Result<Images, Outcome> {
     let frame = pinned(root, pins, "inputs/frame.bin")?;
     let world = pinned(root, pins, "inputs/world.bin")?;
     let seed_bytes = pinned(root, pins, "inputs/seed.bin")?;
-    if [frame.len(), world.len(), seed_bytes.len()] != [131_072; 3] {
-        return Err(data_failure(None, "native search complete images"));
+    if [frame.len(), world.len(), seed_bytes.len()] == [131_072; 3] {
+        Ok(Images {
+            frame,
+            world,
+            seed: seed_bytes,
+        })
+    } else {
+        Err(data_failure(None, "native search complete images"))
     }
-    Ok(Images {
-        frame,
-        world,
-        seed: seed_bytes,
-    })
 }
 
 impl Inputs {
