@@ -278,7 +278,7 @@ impl Picture {
                     Some(*large_center),
                     "{label} centre"
                 );
-                cut.check_brain(*brain, label);
+                cut.check_brain(brain.as_ref().copied(), label);
             }
             Self::Draw(expected) => {
                 let actual: Vec<_> = cut.drawings.iter().copied().map(draw_doc).collect();
