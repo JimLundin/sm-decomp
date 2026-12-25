@@ -43,7 +43,7 @@ fn row(frames: u64) -> Option<Row> {
 }
 
 fn lean_tier(root: &Path, row: &Row, frames: u64) -> std::io::Result<()> {
-    let directory = root.join(&row.id.0);
+    let directory = root.join(row.id.as_str());
     std::fs::create_dir_all(&directory)?;
     let mut records = Vec::new();
     let mut memories = lean::Memories::default();
