@@ -157,7 +157,7 @@ fn one_piece(look: SpriteLook, offset: PieceOffset) -> render::sprite::SpriteFig
 
 #[test]
 fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
-    use render::budget::{Placing as Budgeted, Rules};
+    use render::budget::{self, Rules};
     use render::sprite::{
         SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
         SpriteFrameOrder, SpriteLayer, SpritePicture, SpritePiece as Piece, SpritePriority,
@@ -180,7 +180,7 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
         place: Pair { x: 296, y: 12 },
         colours: SpriteColours::Replaced(SpriteColourRow::new(5).unwrap()),
         art_base: SpriteArtBase::ZERO,
-        placing: Budgeted::Capped,
+        placing: budget::Placing::Capped,
         clip: SpriteClip::Parks,
         window: None,
     };
@@ -228,7 +228,7 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
     .unwrap();
     let after = SpriteDrawRequest {
         figure: &wrapping,
-        placing: Budgeted::Wrapping,
+        placing: budget::Placing::Wrapping,
         place: Pair { x: 20, y: 24 },
         ..request
     };
