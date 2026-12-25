@@ -142,8 +142,7 @@ impl program::Owner<AppearanceProgram> for ClipTurn<'_, '_> {
     }
 
     fn carry_out(&mut self, control: &Control) -> Flow {
-        let running = self.pace.take().is_some();
-        if running && self.playing.inputs.run_held == ButtonHold::Held {
+        if self.pace.take().is_some() && self.playing.inputs.run_held == ButtonHold::Held {
             self.pace = self.restart_lap();
         }
         if self.refused.is_some() {
