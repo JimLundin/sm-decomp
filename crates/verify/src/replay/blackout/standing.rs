@@ -516,10 +516,11 @@ pub(crate) fn compare_live(
         }
     }
     let hud_rows = 0x5820..0x5880;
-    if video.memory.vram.as_slice().get(hud_rows.clone()) != record.vram.get(hud_rows) {
-        return Err(different("live-shaft.hud-tilemap"));
+    if video.memory.vram.as_slice().get(hud_rows.clone()) == record.vram.get(hud_rows) {
+        Ok(())
+    } else {
+        Err(different("live-shaft.hud-tilemap"))
     }
-    Ok(())
 }
 
 #[cfg(test)]
