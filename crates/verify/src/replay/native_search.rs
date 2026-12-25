@@ -124,21 +124,22 @@ pub(crate) fn load(case: &Case, sources: &super::Sources) -> Result<Admission, O
     let input = movement::input_at(&frame, &world, seed.pose, &content)?;
     let cells = input.world.cells();
     if u16::from(cells.width()) != width || cells.height() != usize::from(height) {
-        return Err(data_failure(None, "native search admitted grid"));
+        Err(data_failure(None, "native search admitted grid"))
+    } else {
+        Ok(Admission {
+            input: Inputs {
+                seed,
+                content,
+                input,
+                video_frame: coordinates.video_frame,
+            },
+            expected: Expected {
+                coordinates,
+                projection: projection.clone(),
+                work_root: projection_root.join(&projection.directory),
+            },
+        })
     }
-    Ok(Admission {
-        input: Inputs {
-            seed,
-            content,
-            input,
-            video_frame: coordinates.video_frame,
-        },
-        expected: Expected {
-            coordinates,
-            projection: projection.clone(),
-            work_root: projection_root.join(&projection.directory),
-        },
-    })
 }
 
 struct Images {
