@@ -2,7 +2,7 @@ use super::{
     BTreeMap, NO_TURN, ONE_MUSIC_TURN, ResidentRow, SongFixture, SongMix, SongState, TrackPosition,
     content, fresh_state, music_reply, play, roundtrip, song, vectors,
 };
-fn restarts(before: &SongState) -> bool {
+fn is_restart_cut(before: &SongState) -> bool {
     let first = before.tracks.first().expect("first resident track");
     first.note.0.get() == 1 && first.position == TrackPosition::Root { cursor: 1 }
 }
@@ -22,7 +22,7 @@ pub(crate) fn resident_vector(row: &ResidentRow, mix: &SongMix) {
     };
     let mut restarted = 0u64;
     for (cut, turn) in row.turns.iter().enumerate() {
-        if restarts(&state.song) {
+        if is_restart_cut(&state.song) {
             restarted = restarted.saturating_add(1);
         }
         play(&mut state, &content, &[], ONE_MUSIC_TURN);
