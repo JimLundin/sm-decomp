@@ -44,14 +44,13 @@ impl Production {
         &mut self,
         cut: front_end::Cut<'_>,
     ) -> Result<front_end::FrameReport, front_end::Fault> {
-        let output = match self.advance(SceneFrame::FrontEnd(cut).into()) {
-            Ok(output) => output,
-            Err(ProductionFault::Unsupported(Unsupported::FrontEnd(fault))) => return Err(fault),
-            Err(_) => return Err(front_end::Fault::CheckpointContent),
-        };
-        let Some(SceneOutputs::FrontEnd(report)) = output.scene else {
-            return Err(front_end::Fault::CheckpointContent);
-        };
-        Ok(*report)
+        match self.advance(SceneFrame::FrontEnd(cut).into()) {
+            Ok(super::Bus {
+                scene: Some(SceneOutputs::FrontEnd(report)),
+                ..
+            }) => Ok(*report),
+            Err(ProductionFault::Unsupported(Unsupported::FrontEnd(fault))) => Err(fault),
+            Ok(_) | Err(_) => Err(front_end::Fault::CheckpointContent),
+        }
     }
 }
