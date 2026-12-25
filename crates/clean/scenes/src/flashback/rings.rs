@@ -217,14 +217,13 @@ const fn kept_ring(fate: RingFate, phase_at_start: Option<BrainPhase>) -> Option
 }
 
 fn fate(path: RingPath, ring: Ring, ring_clip: &Program<Clip<RingLook>>, samus_x: Px) -> RingFate {
-    let moves = matches!(
+    if !matches!(
         ring_clip.showing(ring.clip),
         Some(RingLook {
             motion: RingMotion::Moving,
             ..
         })
-    );
-    if !moves {
+    ) {
         return RingFate::Forming(ring);
     }
     let start = ring_start(path);
