@@ -470,6 +470,44 @@ struct ClockExpectation {
     draws: ClockDraw,
 }
 
+#[cfg(test)]
+const INTERRUPTED_DRAW_CHECKS: [ClockExpectation; 3] = [
+    ClockExpectation {
+        cut: 1610,
+        age: 24,
+        hundredths: 87,
+        draws: ClockDraw::Present,
+    },
+    ClockExpectation {
+        cut: 1611,
+        age: 24,
+        hundredths: 87,
+        draws: ClockDraw::Absent,
+    },
+    ClockExpectation {
+        cut: 1612,
+        age: 24,
+        hundredths: 87,
+        draws: ClockDraw::Present,
+    },
+];
+
+#[cfg(test)]
+const VISIBLE_DRAW_CHECKS: [ClockExpectation; 2] = [
+    ClockExpectation {
+        cut: 1610,
+        age: 24,
+        hundredths: 87,
+        draws: ClockDraw::Present,
+    },
+    ClockExpectation {
+        cut: 1611,
+        age: 25,
+        hundredths: 85,
+        draws: ClockDraw::Present,
+    },
+];
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn warning_clock_holds_across_the_first_passage_steps() {
@@ -509,44 +547,6 @@ fn warning_clock_holds_across_the_first_passage_steps() {
             assert_clock_sprite(&record, &figures, clock, draws);
         }
     };
-    witness(
-        "chain-any-0006-E0B5",
-        &[
-            ClockExpectation {
-                cut: 1610,
-                age: 24,
-                hundredths: 87,
-                draws: ClockDraw::Present,
-            },
-            ClockExpectation {
-                cut: 1611,
-                age: 24,
-                hundredths: 87,
-                draws: ClockDraw::Absent,
-            },
-            ClockExpectation {
-                cut: 1612,
-                age: 24,
-                hundredths: 87,
-                draws: ClockDraw::Present,
-            },
-        ],
-    );
-    witness(
-        "samus-ceres-push",
-        &[
-            ClockExpectation {
-                cut: 1610,
-                age: 24,
-                hundredths: 87,
-                draws: ClockDraw::Present,
-            },
-            ClockExpectation {
-                cut: 1611,
-                age: 25,
-                hundredths: 85,
-                draws: ClockDraw::Present,
-            },
-        ],
-    );
+    witness("chain-any-0006-E0B5", &INTERRUPTED_DRAW_CHECKS);
+    witness("samus-ceres-push", &VISIBLE_DRAW_CHECKS);
 }
