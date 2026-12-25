@@ -54,7 +54,8 @@ impl Production {
             return Err(wrong);
         };
         let cartridge = candidate.cartridge.as_ref().ok_or(wrong)?;
-        let (selected, settings) = (&pending.start.run, pending.start.settings);
+        let selected = &pending.start.run;
+        let settings = pending.start.settings;
         let mut effective = selected.clone();
         effective.profile.settings = settings;
         if cartridge.state.active.is_none()
