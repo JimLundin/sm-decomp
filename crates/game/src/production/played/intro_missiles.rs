@@ -37,19 +37,12 @@ impl Content {
         let flight_clip = projectiles::ClipId::CinematicMissileFlight;
         let impact_clip = projectiles::ClipId::CinematicMissileImpact;
         let exhaust_id = projectiles::TrailAppearanceId::CinematicMissileExhaust;
-        let exhaust = art
-            .exhaust
-            .iter()
-            .enumerate()
-            .map(|(index, frame)| {
-                Ok(projectiles::ExhaustFrame {
-                    hold: frame.hold,
-                    picture: projectiles::PictureId(
-                        u16::try_from(index).map_err(|_| Fault::Picture)?,
-                    ),
-                })
+        let exhaust = Result::from_iter(art.exhaust.iter().enumerate().map(|(index, frame)| {
+            Ok(projectiles::ExhaustFrame {
+                hold: frame.hold,
+                picture: projectiles::PictureId(u16::try_from(index).map_err(|_| Fault::Picture)?),
             })
-            .collect::<Result<_, Fault>>()?;
+        }))?;
         let missile = projectiles::MissileContent {
             damage: art.damage,
             clips: BTreeMap::from([
