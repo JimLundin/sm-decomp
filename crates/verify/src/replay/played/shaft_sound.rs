@@ -179,10 +179,9 @@ pub(crate) fn run(
         };
         let null = actual(&live.view()?.state.sender, &[])?;
         let outputs = turn.advance(live)?;
-        let visit = if let Some(restored) = checkpoint.as_mut() {
-            compare_sender((live, restored), turn, (&outputs, &null), result)?
-        } else {
-            Visit::None
+        let visit = match checkpoint.as_mut() {
+            Some(restored) => compare_sender((live, restored), turn, (&outputs, &null), result)?,
+            None => Visit::None,
         };
         let continued = pending
             .as_mut()
