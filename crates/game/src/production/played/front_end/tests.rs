@@ -1023,7 +1023,8 @@ fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
     let cartridge = world.cartridge.as_mut().unwrap();
     cartridge.state.active = Some(Slot::First);
     let mut restore = |entry: scenes::arrival::SavedArrival| {
-        world.cartridge.as_mut().unwrap().state.run = Some((*entry.start.run).clone());
+        let run = entry.start.run.as_ref().clone();
+        world.cartridge.as_mut().unwrap().state.run = Some(run);
         let state = Continuation {
             state: State::Screens(Screens {
                 screen: Screen::SavedArrival(Box::new(entry)),
