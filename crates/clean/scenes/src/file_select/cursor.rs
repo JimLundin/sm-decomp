@@ -9,25 +9,6 @@ struct Skip {
     to: MenuItem,
 }
 
-const fn skips(step: CursorStep) -> &'static [Skip] {
-    match step {
-        CursorStep::Up => &[Skip {
-            onto: MenuItem::Clear,
-            to: MenuItem::File(Slot::Third),
-        }],
-        CursorStep::Down => &[
-            Skip {
-                onto: MenuItem::Copy,
-                to: MenuItem::Exit,
-            },
-            Skip {
-                onto: MenuItem::Clear,
-                to: MenuItem::Exit,
-            },
-        ],
-    }
-}
-
 #[must_use]
 pub(crate) fn stepped(from: MenuItem, step: CursorStep, offer: CopyAndClear) -> MenuItem {
     let next = menu::neighbour(&MenuItem::TOP_TO_BOTTOM, from, step);
@@ -38,11 +19,28 @@ pub(crate) fn stepped(from: MenuItem, step: CursorStep, offer: CopyAndClear) -> 
 }
 
 fn past_skips(next: MenuItem, step: CursorStep) -> MenuItem {
-    skips(step)
-        .iter()
-        .find(|skip| skip.onto == next)
-        .map(|skip| skip.to)
-        .unwrap_or(next)
+    const UP: &[Skip] = &[Skip {
+        onto: MenuItem::Clear,
+        to: MenuItem::File(Slot::Third),
+    }];
+    const DOWN: &[Skip] = &[
+        Skip {
+            onto: MenuItem::Copy,
+            to: MenuItem::Exit,
+        },
+        Skip {
+            onto: MenuItem::Clear,
+            to: MenuItem::Exit,
+        },
+    ];
+    match step {
+        CursorStep::Up => UP,
+        CursorStep::Down => DOWN,
+    }
+    .iter()
+    .find(|skip| skip.onto == next)
+    .map(|skip| skip.to)
+    .unwrap_or(next)
 }
 
 #[must_use]
