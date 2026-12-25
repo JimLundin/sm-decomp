@@ -1,7 +1,7 @@
 use super::{ReplayContract, aliases_match, load};
 use crate::lock::Sha256;
 use crate::replay::index::{Index, Start};
-use data::assets::audio::ResidentAudio;
+use data::assets::audio::{ResidentAudio, SampleId};
 use data::assets::world::rooms::{
     CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM, MAGNET_STAIRS_ROOM, MORPH_BALL_ROOM,
 };
@@ -13,8 +13,9 @@ use std::path::PathBuf;
 fn resource_receipt(bank: &ResidentAudio) -> Sha256 {
     let mut bytes = Vec::new();
     for instrument in &bank.instruments {
-        let sample = bank.samples.get(usize::from(instrument.sample.0)).unwrap();
-        bytes.extend(instrument.sample.0.to_le_bytes());
+        let SampleId(sample_id) = instrument.sample;
+        let sample = bank.samples.get(usize::from(sample_id)).unwrap();
+        bytes.extend(sample_id.to_le_bytes());
         let envelope = instrument.envelope;
         bytes.extend([envelope.attack_decay, envelope.sustain, envelope.gain]);
         bytes.extend(instrument.pitch_scale.to_le_bytes());
