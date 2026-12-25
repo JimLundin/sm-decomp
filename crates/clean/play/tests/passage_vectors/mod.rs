@@ -34,10 +34,7 @@ enum Case<Cut, Example> {
 }
 
 #[derive(Deserialize)]
-#[serde(
-    try_from = "Vec<Case<Cut, Example>>",
-    bound(deserialize = "Cut: Deserialize<'de>, Example: Deserialize<'de>")
-)]
+#[serde(try_from = "Vec<Case<Cut, Example>>")]
 pub(crate) struct Cases<Cut, Example> {
     pub recorded: NonEmpty<Recording<Cut>>,
     pub constructed: NonEmpty<Example>,
