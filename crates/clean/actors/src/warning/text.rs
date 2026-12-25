@@ -110,7 +110,7 @@ impl WarningSubtitle {
         }
     }
 
-    pub(super) fn admits(&self, cursor: Cursor) -> bool {
+    pub(super) fn can_resume(&self, cursor: Cursor) -> bool {
         let armed = self.start();
         cursor.hold <= armed.hold
             && Cursor {

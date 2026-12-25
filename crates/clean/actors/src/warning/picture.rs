@@ -36,7 +36,9 @@ impl<T> WarningContent<'_, T> {
                 WarningArtProgress::new(progress.get(), self.schedule.len()).is_some()
             }
             WarningPhase::SubtitleWait { subtitle, english } => {
-                self.subtitle.iter().any(|program| program.admits(subtitle))
+                self.subtitle
+                    .iter()
+                    .any(|program| program.can_resume(subtitle))
                     && clip::admits(english, &self.english.cells)
             }
             WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
