@@ -471,10 +471,31 @@ struct IntroChoices {
     ramp_length: u8,
     ramp_target: u8,
 }
+enum IntroBoundary {
+    Sound,
+    ControlFlow,
+}
+
+fn intro_boundary(event: &MusicEvent) -> Option<IntroBoundary> {
+    match event {
+        MusicEvent::Tone(_) | MusicEvent::Sustain => Some(IntroBoundary::Sound),
+        MusicEvent::Repeat { .. } | MusicEvent::Complete => Some(IntroBoundary::ControlFlow),
+        MusicEvent::Timing { .. }
+        | MusicEvent::Ramp { .. }
+        | MusicEvent::Loudness(_)
+        | MusicEvent::MasterLoudness(_)
+        | MusicEvent::Timbre(_)
+        | MusicEvent::Offset(_)
+        | MusicEvent::Percussion(_)
+        | MusicEvent::EchoMix { .. }
+        | MusicEvent::EchoSpace { .. } => None,
+    }
+}
+
 fn intro_choices(graph: &TrackContent) -> IntroChoices {
     graph.phrases[0]
         .iter()
-        .take_while(|event| !matches!(event, MusicEvent::Tone(_) | MusicEvent::Sustain))
+        .take_while(|event| !matches!(intro_boundary(event), Some(IntroBoundary::Sound)))
         .fold(IntroChoices::default(), |choices, event| match event {
             MusicEvent::Timing { duration, .. } => IntroChoices {
                 duration: duration.0.get(),
@@ -553,15 +574,10 @@ fn agree<T: Copy + PartialEq + std::fmt::Debug>(id: &str, key: &str, declared: O
     }
 }
 fn check_choices(id: &str, graph: &TrackContent, declared: &Choices<'_>) {
-    for event in graph.phrases[0].iter().take_while(|e| {
-        !matches!(
-            e,
-            MusicEvent::Tone(_)
-                | MusicEvent::Sustain
-                | MusicEvent::Repeat { .. }
-                | MusicEvent::Complete
-        )
-    }) {
+    for event in graph.phrases[0]
+        .iter()
+        .take_while(|event| intro_boundary(event).is_none())
+    {
         check_choice(id, event, declared);
     }
 }
@@ -648,23 +664,10 @@ fn admission_vector(row: &AdmissionRow) {
         "{} repeated phrase",
         row.id
     );
-    let first_boundary = row.root.iter().find(|event| {
-        matches!(
-            event,
-            MusicEvent::Tone(_)
-                | MusicEvent::Sustain
-                | MusicEvent::Repeat { .. }
-                | MusicEvent::Complete
-        )
-    });
-    let admitted = matches!(
-        first_boundary,
-        Some(MusicEvent::Tone(_) | MusicEvent::Sustain)
-    );
-    let admission = if admitted {
-        AdmissionExpected::Admitted
-    } else {
-        AdmissionExpected::Refused
+    let first_boundary = row.root.iter().find_map(intro_boundary);
+    let admission = match first_boundary {
+        Some(IntroBoundary::Sound) => AdmissionExpected::Admitted,
+        Some(IntroBoundary::ControlFlow) | None => AdmissionExpected::Refused,
     };
     assert_eq!(admission, row.admission, "{}", row.id);
 }
