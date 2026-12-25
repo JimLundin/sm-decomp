@@ -1,6 +1,5 @@
 use data::assets::art::{BlockLook, Cell};
 use render::level_lines::{LineAxis, PlacedLine};
-use types::Cell as BlockCell;
 
 use crate::commit::write_words;
 use crate::exact::vram_map::{RoomTarget, VideoLayout::Room, place};
@@ -105,7 +104,7 @@ struct UploadParts {
 }
 
 impl UploadParts {
-    const fn at(tilemap: Tilemap, at: BlockCell, axis: LineAxis) -> Self {
+    const fn at(tilemap: Tilemap, at: types::Cell, axis: LineAxis) -> Self {
         let Screens {
             current: screen,
             adjacent,
@@ -145,7 +144,7 @@ impl Upload<'_> {
     fn prepare(
         &mut self,
         tilemap: Tilemap,
-        at: BlockCell,
+        at: types::Cell,
         looks: impl IntoIterator<Item = BlockLook>,
     ) {
         let UploadParts {
