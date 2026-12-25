@@ -59,10 +59,11 @@ fn palette_words(row: &PaletteRowBits) -> ColourWords {
 }
 
 fn palette_row(row: ColourWords) -> PaletteRowBits {
-    let mut high_bits = 0;
-    for (slot, word) in row.iter().enumerate() {
-        high_bits |= ((word & HIGH_BIT) >> HIGH_BIT.trailing_zeros()) << slot;
-    }
+    let high_bits = row
+        .iter()
+        .enumerate()
+        .map(|(slot, word)| ((word & HIGH_BIT) >> HIGH_BIT.trailing_zeros()) << slot)
+        .fold(0, core::ops::BitOr::bitor);
     let colours = row.map(|word| Colour::from_channels([word, word >> 5, word >> 10]));
     PaletteRowBits {
         colours: RowColours(colours),
