@@ -6,8 +6,8 @@ use sound::{MusicAdmission, MusicChange, MusicReply, MusicRequest, MusicSet, Mus
 use crate::intro::fade::{SLOW_BRIGHTENS, SLOW_DARKENS, light_fades};
 use crate::intro::report::{IntroEvent, IntroReport, LENT_EQUIPMENT};
 
-const COUNT_AS_THE_INTRO_BEGINS: u16 = 3;
-const AS_THE_INTRO_BEGINS: FadeCount = FadeCount::constant::<COUNT_AS_THE_INTRO_BEGINS>();
+const OPENING_FADE_FRAMES: u16 = 3;
+const OPENING_FADE_COUNT: FadeCount = FadeCount::constant::<OPENING_FADE_FRAMES>();
 
 const INTRO_BEGINS: [MusicRequest; 2] = [
     MusicRequest::stop(),
@@ -30,7 +30,7 @@ impl IntroState {
         self.clear_scene();
         self.wait = StageWait::ZERO;
         self.brightness = ScreenLight::BLACK;
-        self.fade = AS_THE_INTRO_BEGINS;
+        self.fade = OPENING_FADE_COUNT;
         report.music.extend(INTRO_BEGINS);
         report.events.push(IntroEvent::EquipmentSet(LENT_EQUIPMENT));
     }
