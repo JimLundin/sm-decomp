@@ -103,7 +103,7 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     assert_eq!(ordinary.movement.getaway, Getaway::Travelling(Side::Left));
 }
 
-fn floor_and_wall() -> MovementWorld {
+fn corner_terrain() -> MovementWorld {
     let width: u8 = 16;
     crate::production::tests::terrain(
         width,
@@ -139,7 +139,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let mut her = tests::state(Vec::new()).samus;
     her.movement.position.y = fixed(Wrapping(74), 0x8000);
     let inputs = tests::inputs(button::RIGHT);
-    let geometry = floor_and_wall();
+    let geometry = corner_terrain();
     let previous = her.movement.pose;
     let base_content = tests::content();
     let content = Content {
