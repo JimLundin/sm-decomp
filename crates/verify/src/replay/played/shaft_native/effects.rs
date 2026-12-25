@@ -216,8 +216,10 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     let published = hall.record(240).unwrap();
     let request = lights(&previous).unwrap();
     show_beacon(&actor, request);
-    let retained = platform(&previous) == platform(&actor);
-    assert!(retained, "interrupted platform tiles");
+    assert!(
+        platform(&previous) == platform(&actor),
+        "interrupted platform tiles"
+    );
     show_platform(&actor, &published, request);
 
     let mut shaft = open_rows(&sources, &lock, SHAFT).unwrap();
