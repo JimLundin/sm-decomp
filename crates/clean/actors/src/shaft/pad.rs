@@ -95,22 +95,23 @@ impl Pad {
                 her_y,
             };
         }
-        if !is_pixel_below(her_y, floor) {
-            return PadRun {
+        if is_pixel_below(her_y, floor) {
+            PadRun {
+                pad: Some(Self {
+                    wait: PadWait::OVER,
+                    position: Pair {
+                        x: self.position.x,
+                        y: her_y + PAD_BELOW_HER,
+                    },
+                    ..self
+                }),
+                her_y: her_y + ONE_PIXEL,
+            }
+        } else {
+            PadRun {
                 pad: None,
                 her_y: floor,
-            };
-        }
-        PadRun {
-            pad: Some(Self {
-                wait: PadWait::OVER,
-                position: Pair {
-                    x: self.position.x,
-                    y: her_y + PAD_BELOW_HER,
-                },
-                ..self
-            }),
-            her_y: her_y + ONE_PIXEL,
+            }
         }
     }
 
@@ -125,13 +126,14 @@ impl Pad {
 
     #[must_use]
     pub fn figure(self, program: &PadProgram) -> Option<PadFigure> {
-        if !program.admits(self.cursor) {
-            return None;
+        if program.admits(self.cursor) {
+            Some(PadFigure {
+                look: program.rows().showing(self.cursor).copied()?,
+                position: self.position,
+            })
+        } else {
+            None
         }
-        Some(PadFigure {
-            look: program.rows().showing(self.cursor).copied()?,
-            position: self.position,
-        })
     }
 }
 
@@ -208,16 +210,16 @@ impl PadAndCover {
                 her_y: starting_y,
             },
         };
-        let pad_and_cover = Self {
+        let next_state = Self {
             pad: carried_pad.map(|pad| pad.advance_picture(program)),
             cover: self.cover.and_then(|cover| cover.run(her_y, rules.floor)),
         };
         PadAndCoverStep {
-            pad_and_cover,
+            pad_and_cover: next_state,
             her_y: types::fixed(her_y, her_height.sub()),
             figures: PadAndCoverFigures {
-                pad: pad_and_cover.pad.and_then(|pad| pad.figure(program)),
-                cover: pad_and_cover.cover.map(|cover| cover.position),
+                pad: next_state.pad.and_then(|pad| pad.figure(program)),
+                cover: next_state.cover.map(|cover| cover.position),
             },
         }
     }
