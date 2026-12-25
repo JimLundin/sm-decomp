@@ -282,29 +282,30 @@ impl CeresRidley {
     #[must_use]
     pub const fn place(outcome: RidleyOutcome) -> Option<RidleyPlacing> {
         if matches!(outcome, RidleyOutcome::Defeated) {
-            return None;
+            None
+        } else {
+            Some(RidleyPlacing {
+                ridley: Self {
+                    clock: ActorClock::PLACED,
+                    phase: RidleyPhase::Holding,
+                    look: None,
+                    position: PLACE,
+                    fraction: NO_FRACTION,
+                    speed: STILL,
+                    picture: None,
+                    hover_runs: HoverRuns::NONE,
+                    baby: Baby::NEW,
+                    curl: TailCurl::PLACED,
+                    flight_tail: None,
+                    wings: FightWings::PLACED,
+                    ribs: FightRibs::PLACED,
+                },
+                boss: Boss::CeresRidley,
+                music: RIDLEY_PLACED,
+                shake: ShakeStop,
+                stage: Stage::Calm,
+            })
         }
-        Some(RidleyPlacing {
-            ridley: Self {
-                clock: ActorClock::PLACED,
-                phase: RidleyPhase::Holding,
-                look: None,
-                position: PLACE,
-                fraction: NO_FRACTION,
-                speed: STILL,
-                picture: None,
-                hover_runs: HoverRuns::NONE,
-                baby: Baby::NEW,
-                curl: TailCurl::PLACED,
-                flight_tail: None,
-                wings: FightWings::PLACED,
-                ribs: FightRibs::PLACED,
-            },
-            boss: Boss::CeresRidley,
-            music: RIDLEY_PLACED,
-            shake: ShakeStop,
-            stage: Stage::Calm,
-        })
     }
 
     #[must_use]
