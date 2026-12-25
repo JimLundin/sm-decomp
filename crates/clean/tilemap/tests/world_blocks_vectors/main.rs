@@ -2018,6 +2018,13 @@ fn c_terrain_missing() {
     run_selected("C-terrain-missing");
 }
 
+fn with_first_wait(reaction: Reaction, first_wait: Frames) -> Reaction {
+    Reaction {
+        first_wait,
+        ..reaction
+    }
+}
+
 #[test]
 fn imported_timing_uses_frames_with_the_content_bound() {
     assert_eq!(content_frames(0), None);
@@ -2026,13 +2033,15 @@ fn imported_timing_uses_frames_with_the_content_bound() {
     assert_eq!(longest.get(), 32_767);
     assert_eq!(content_frames(32_768), None);
     let too_long = Frames::new(32_768).unwrap();
-    let mut reaction = parse().reaction["power-bomb-with-looks"].rows();
-    reaction.first_wait = too_long;
-    assert_eq!(
-        reaction.clone().admit([]),
-        Err(ContentRefusal::FirstWait(too_long))
-    );
-    reaction.first_wait = longest;
+    let mut reaction = {
+        let authored = parse().reaction["power-bomb-with-looks"].rows();
+        let reaction = with_first_wait(authored, too_long);
+        assert_eq!(
+            reaction.clone().admit([]),
+            Err(ContentRefusal::FirstWait(too_long))
+        );
+        with_first_wait(reaction, longest)
+    };
     let program::Step::Show { hold, .. } = &mut reaction.scripts[Script::Broken].steps_mut()[1]
     else {
         panic!("expected the show after the leading sound");
