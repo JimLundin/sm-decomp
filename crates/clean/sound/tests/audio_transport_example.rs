@@ -191,9 +191,10 @@ fn content_with_tracks(
     let effects = invented_effects(spin_pitch);
     let track = secondary.track();
     let mut rows = opening_rows();
+    let wanted_offer = EffectOffer::new(CueId::PlainSpin, EffectOccasion::Usual);
     let spin = rows
         .iter_mut()
-        .find(|row| (row.cue, row.occasion) == (CueId::PlainSpin, EffectOccasion::Usual))
+        .find(|row| EffectOffer::new(row.cue, row.occasion) == wanted_offer)
         .expect("plain spin is admitted");
     spin.allowance = 3;
     let effect_bank = EffectBank::new(rows).expect("admitted invented content");
