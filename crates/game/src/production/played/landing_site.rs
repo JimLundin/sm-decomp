@@ -345,7 +345,7 @@ fn prepared(words: &[u16]) -> Option<PreparedMap> {
         words
             .iter()
             .map(|&word| tiles::map_word_cell(word))
-            .collect::<Option<_>>()?,
+            .collect::<Option<Vec<rooms::landing_load::MapCell>>>()?,
     )
 }
 
