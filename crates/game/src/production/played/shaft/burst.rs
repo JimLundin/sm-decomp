@@ -103,13 +103,13 @@ impl ShaftEffects {
         &self.slots
     }
 
-    fn empty(&self) -> bool {
+    fn has_no_bursts(&self) -> bool {
         self.slots().places().iter().all(Option::is_none)
     }
 
     pub(in crate::production) fn validate(&self, art: Option<&BurstArt>) -> Result<(), Fault> {
         match (self.art, art) {
-            (None, _) if self.empty() => Ok(()),
+            (None, _) if self.has_no_bursts() => Ok(()),
             (Some(expected), Some(supplied))
                 if expected == supplied.fingerprint && self.slots.admitted_by(&supplied.clips) =>
             {
@@ -128,7 +128,7 @@ impl EscapeShaft {
         art: Option<&BurstArt>,
     ) -> Result<(), Fault> {
         self.effects.validate(art)?;
-        if arrival.is_none() && self.effects.empty() {
+        if arrival.is_none() && self.effects.has_no_bursts() {
             return Ok(());
         }
         let effects = art.ok_or(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))?;
