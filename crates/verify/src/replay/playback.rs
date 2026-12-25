@@ -177,21 +177,38 @@ impl Pad {
     }
 }
 
+struct NativeButton {
+    mask: u16,
+    control: types::Buttons,
+}
+
 fn native_buttons(word: u16) -> Result<i64, Outcome> {
     use types::button;
     if word & !0x02d0 != 0 {
         return Err(data_failure(None, "native recorded pad button"));
     }
     let controls = [
-        (0x0200, button::LEFT),
-        (0x0080, button::JUMP),
-        (0x0040, button::SHOOT),
-        (0x0010, button::AIM_UP),
+        NativeButton {
+            mask: 0x0200,
+            control: button::LEFT,
+        },
+        NativeButton {
+            mask: 0x0080,
+            control: button::JUMP,
+        },
+        NativeButton {
+            mask: 0x0040,
+            control: button::SHOOT,
+        },
+        NativeButton {
+            mask: 0x0010,
+            control: button::AIM_UP,
+        },
     ];
     Ok(controls
         .into_iter()
-        .filter(|(mask, _)| word & mask != 0)
-        .map(|(_, control)| i64::from(control.0))
+        .filter(|binding| word & binding.mask != 0)
+        .map(|binding| i64::from(binding.control.0))
         .sum())
 }
 
