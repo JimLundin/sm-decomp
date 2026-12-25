@@ -56,12 +56,12 @@ fn missing(looks: &[Vec<MapPatch>], count: usize) -> Option<usize> {
 
 impl Art {
     pub(super) fn validate(&self) -> Result<(), InvalidContent> {
-        if let Some(index) = missing(&self.baby, BABY_PATCHES) {
-            return Err(InvalidContent::FlybyBaby(index));
-        }
-        match missing(&self.wings, WING_PATCHES) {
-            Some(index) => Err(InvalidContent::FlybyWings(index)),
-            None => Ok(()),
+        match missing(&self.baby, BABY_PATCHES) {
+            Some(index) => Err(InvalidContent::FlybyBaby(index)),
+            None => match missing(&self.wings, WING_PATCHES) {
+                Some(index) => Err(InvalidContent::FlybyWings(index)),
+                None => Ok(()),
+            },
         }
     }
 }
