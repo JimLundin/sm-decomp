@@ -4,7 +4,7 @@ use game::exact::save_files::Format;
 use game::production::SceneContent;
 use game::production::played::landing_site;
 use game::production::{
-    Production, blackout as owner,
+    self, Production,
     escape_departure::{Content, Shaft, State},
 };
 
@@ -68,7 +68,7 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
         landing: landing_site::State::new(placement.area, placement.maps, shadow),
     };
     let content = Content {
-        shaft: owner::Content {
+        shaft: production::blackout::Content {
             figures,
             format,
             standing: Some(assets.standing_samus.clone()),
@@ -146,7 +146,7 @@ fn scroll_mirrors(record: &FrameRecord) -> Result<[Scroll; 4], Outcome> {
 
 pub(crate) fn check(
     production: &Production,
-    output: &owner::Output,
+    output: &production::blackout::Output,
     observed: crate::replay::departure::ReceivingCut<'_>,
 ) -> Result<(), Outcome> {
     let crate::replay::departure::ReceivingCut {
