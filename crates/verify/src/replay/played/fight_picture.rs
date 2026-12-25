@@ -184,7 +184,7 @@ fn record_picture(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ordinary_fight_image_reaches_both_native_door_cursors() {
-    use std::io::Write as _;
+    use std::io::Write;
 
     let index = crate::replay::index::Index::read(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
