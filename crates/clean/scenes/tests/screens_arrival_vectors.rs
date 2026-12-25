@@ -564,7 +564,7 @@ fn the_state_saves_and_restores_as_it_is() {
 const LONGEST_FADE: u16 = 32_768;
 const AFTER_LONGEST_FADE: u16 = LONGEST_FADE + 1;
 const LAST_PAUSE_FRAME: u8 = 20;
-const AFTER_LAST_PAUSE_FRAME: u8 = LAST_PAUSE_FRAME + 1;
+const AFTER_PAUSE_END: u8 = LAST_PAUSE_FRAME + 1;
 
 #[derive(Deserialize)]
 struct Loaded<T> {
@@ -597,7 +597,7 @@ fn pause_frames_construct_and_load_only_from_one_to_twenty() {
         assert_eq!(loaded.value, frames);
     }
     assert_eq!(PauseFrames::new(LAST_PAUSE_FRAME).unwrap().one_more(), None);
-    for outside in [0, AFTER_LAST_PAUSE_FRAME] {
+    for outside in [0, AFTER_PAUSE_END] {
         assert_eq!(PauseFrames::new(outside), None);
         assert!(toml::from_str::<Loaded<PauseFrames>>(&format!("value = {outside}")).is_err());
     }
