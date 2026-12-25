@@ -1009,7 +1009,7 @@ mod convert {
         pub played: HudState,
     }
 
-    pub(crate) fn setup_then_quiet_frame(
+    pub(crate) fn startup_states(
         case: &StartupIn,
         pictures: &HudPictures,
     ) -> Result<StartupStates, String> {
@@ -2145,7 +2145,7 @@ use player::controls::ControllerSample;
 use types::save_files::default_controls;
 
 use crate::convert::{
-    check_startup_observed, figure_pieces, load, load_changed, pictures, setup_then_quiet_frame,
+    check_startup_observed, figure_pieces, load, load_changed, pictures, startup_states,
 };
 
 fn case_result(id: &str, run: Result<Vec<String>, String>) -> Result<(), String> {
@@ -2178,7 +2178,7 @@ fn the_setup_state_carries_into_play() {
     let file = load().unwrap();
     let pictures = pictures(&file.pictures);
     for case in &file.startup {
-        let states = setup_then_quiet_frame(case, &pictures).unwrap();
+        let states = startup_states(case, &pictures).unwrap();
         assert_eq!(states.played, states.setup, "{}", case.id);
     }
 }
