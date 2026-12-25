@@ -95,6 +95,11 @@ fn either<T: Copy>(given: Option<T>, both: [T; 2]) -> Vec<T> {
     }
 }
 
+struct JumpRoute {
+    work: WorkStart,
+    draw: RoomDraw,
+}
+
 struct Case {
     doors: Doors,
     work: WorkStart,
@@ -107,15 +112,15 @@ fn cases(row: &VisitVector) -> Vec<Case> {
     let inputs = Vec::from_iter(
         starts
             .iter()
-            .flat_map(|&work| draws.iter().map(move |&draw| (work, draw))),
+            .flat_map(|&work| draws.iter().map(move |&draw| JumpRoute { work, draw })),
     );
     cuts_in(row.phase)
         .into_iter()
         .flat_map(|doors| {
-            inputs.iter().map(move |&(work, draw)| Case {
+            inputs.iter().map(move |route| Case {
                 doors: doors.clone(),
-                work,
-                draw,
+                work: route.work,
+                draw: route.draw,
             })
         })
         .collect()
