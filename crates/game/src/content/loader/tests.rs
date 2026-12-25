@@ -8,7 +8,7 @@ fn charge_keeps_one_beam_palette_and_only_its_visible_colours() {
     const LAST_INPUT: usize = render::ROW_COLOURS - 1;
     const LAST_VISIBLE: usize = render::SEEN_COLOURS - 1;
     let wave = std::iter::once(Beam::Wave).collect();
-    let wave_and_charge = [Beam::Wave, Beam::Charge].into_iter().collect();
+    let beam_loadout = [Beam::Wave, Beam::Charge].into_iter().collect();
     let distinct = Colour::from_channels([1, 2, 3]);
     let last = Colour::from_channels([3, 4, 5]);
     let row = RowColours(core::array::from_fn(|position| match position {
@@ -22,7 +22,7 @@ fn charge_keeps_one_beam_palette_and_only_its_visible_colours() {
         LAST_VISIBLE => last,
         _ => Colour::BLACK,
     }));
-    for supplied in [wave, wave_and_charge] {
+    for supplied in [wave, beam_loadout] {
         let palettes = SamusPalettes {
             beams: Vec::from([BeamPalette {
                 beams: supplied,
@@ -31,7 +31,7 @@ fn charge_keeps_one_beam_palette_and_only_its_visible_colours() {
             ..SamusPalettes::default()
         };
         let her = her_colours(&palettes, &Actors::default()).unwrap();
-        for equipped in [wave, wave_and_charge] {
+        for equipped in [wave, beam_loadout] {
             assert_eq!(her.beam(&equipped), Some(&expected));
         }
         assert_eq!(her.beam(&types::Set::default()), None);
@@ -45,9 +45,9 @@ fn charge_cannot_add_a_second_row_for_a_beam_combination() {
     use types::Beam;
 
     let wave = std::iter::once(Beam::Wave).collect();
-    let wave_and_charge = [Beam::Wave, Beam::Charge].into_iter().collect();
+    let beam_loadout = [Beam::Wave, Beam::Charge].into_iter().collect();
     let palettes = SamusPalettes {
-        beams: [wave, wave_and_charge]
+        beams: [wave, beam_loadout]
             .into_iter()
             .map(|beams| BeamPalette {
                 beams,
