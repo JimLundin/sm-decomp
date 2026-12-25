@@ -104,14 +104,10 @@ impl Drawing<'_> {
         Ok(Some(LetterDraw { pixels, priority }))
     }
 
-    fn pixels(
-        self,
-        &ArtRead {
-            cell,
-            plane,
-            ref shown,
-        }: &ArtRead,
-    ) -> Result<Vec<Ink>, Outcome> {
+    fn pixels(self, read: &ArtRead) -> Result<Vec<Ink>, Outcome> {
+        let cell = read.cell;
+        let plane = read.plane;
+        let shown = &read.shown;
         shown
             .rows
             .clone()
