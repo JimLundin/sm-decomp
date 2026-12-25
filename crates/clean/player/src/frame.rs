@@ -219,7 +219,7 @@ impl State {
         let ahead = crate::appearance::Ahead::of(&self.appearance, start, content.appearance)?;
         let mut samus = self.movement;
         let mut missing_body = None;
-        let mut body = |pose: Pose| body_or_missing(content.movement, pose, &mut missing_body);
+        let mut body = |pose: Pose| measure_body(content.movement, pose, &mut missing_body);
         let heading = |pose| content.movement.cannon_heading(pose);
         let frame = MovementFrame {
             sprite_before_movement: start.sprite,
@@ -266,7 +266,7 @@ impl State {
     }
 }
 
-fn body_or_missing(poses: &impl HerPoses, pose: Pose, missing: &mut Option<Pose>) -> Radius {
+fn measure_body(poses: &impl HerPoses, pose: Pose, missing: &mut Option<Pose>) -> Radius {
     if let Some(radius) = poses.radius(pose) {
         return radius;
     }
