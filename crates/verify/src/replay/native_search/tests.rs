@@ -91,6 +91,22 @@ fn native_search_contract() {
     .unwrap();
 }
 fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &str) {
+    struct FileIntervention {
+        case_folder: &'static str,
+        fault: CompletionFault,
+    }
+
+    const FILE_INTERVENTIONS: &[FileIntervention; 2] = &[
+        FileIntervention {
+            case_folder: "complete-missing",
+            fault: CompletionFault::Missing,
+        },
+        FileIntervention {
+            case_folder: "complete-altered",
+            fault: CompletionFault::Malformed,
+        },
+    ];
+
     enum CompletionFault {
         Missing,
         Malformed,
@@ -104,10 +120,11 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
     };
     let mut baseline = admission::admit(&case, &sources).unwrap();
     let _ = baseline.execute(case.end.cut_inclusive).unwrap();
-    for (id, fault) in [
-        ("complete-missing", CompletionFault::Missing),
-        ("complete-altered", CompletionFault::Malformed),
-    ] {
+    for FileIntervention {
+        case_folder: id,
+        fault,
+    } in FILE_INTERVENTIONS
+    {
         let root = copy(packet, &format!("{case_id}-{id}"));
         let named = named_case(&root, case_id);
         let work_root = root.join("native-search-work-v2");
