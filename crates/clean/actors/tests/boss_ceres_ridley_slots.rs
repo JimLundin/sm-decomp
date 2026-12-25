@@ -534,7 +534,7 @@ fn the_walls_join_together_when_two_slots_are_free() {
         "new walls wait for the next pass"
     );
     let pair = walls();
-    let tail: Vec<_> = actors.occupied().skip(occupants).collect();
+    let tail = Vec::from_iter(actors.occupied().skip(occupants));
     assert_eq!(
         tail,
         [
@@ -711,12 +711,13 @@ fn vent_turns_use_their_slots_among_other_actors() {
     .unwrap();
     let frame = advance(&mut actors, &start());
     assert_eq!(turns(&frame), ascending(5));
-    let slots: Vec<_> = frame
-        .station
-        .turns
-        .iter()
-        .filter_map(|turn| turn.vent().map(|vent| (turn.at.ordinal(), vent)))
-        .collect();
+    let slots = Vec::from_iter(
+        frame
+            .station
+            .turns
+            .iter()
+            .filter_map(|turn| turn.vent().map(|vent| (turn.at.ordinal(), vent))),
+    );
     assert!(
         matches!(
             slots.as_slice(),
