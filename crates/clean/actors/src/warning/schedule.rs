@@ -13,10 +13,15 @@ pub fn warning_schedule<'a, B>(sprites: &'a [B], foreground: &'a [B]) -> Vec<Vec
         .into_iter()
         .chain(foreground.first())
         .collect();
-    let mut schedule: Vec<Vec<&B>> = alone_sprites.iter().map(|batch| vec![batch]).collect();
-    if !meeting.is_empty() {
-        schedule.push(meeting);
-    }
-    schedule.extend(alone_foreground.iter().map(|batch| vec![batch]));
-    schedule
+    let sprites_only = alone_sprites.iter().map(|batch| vec![batch]);
+    let boundary = if meeting.is_empty() {
+        None
+    } else {
+        Some(meeting)
+    };
+    let foreground_only = alone_foreground.iter().map(|batch| vec![batch]);
+    sprites_only
+        .chain(boundary)
+        .chain(foreground_only)
+        .collect()
 }
