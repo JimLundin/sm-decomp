@@ -41,7 +41,7 @@ impl Span {
         }
     }
 
-    const fn holds(self, at: i32) -> bool {
+    const fn has_coordinate(self, at: i32) -> bool {
         self.first <= at && at <= self.last
     }
 }
@@ -93,7 +93,7 @@ impl View {
             fixed_at,
             first_at,
         } = self.window(line);
-        if !fixed.holds(fixed_at) {
+        if !fixed.has_coordinate(fixed_at) {
             return None;
         }
         let first = first_at.max(along.first);
