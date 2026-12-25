@@ -570,7 +570,7 @@ pub(super) fn validate(
         )));
     }
     let actors = &state.station.actors;
-    if !state.station.accepts_shaft()
+    if !state.station.is_shaft_consistent()
         || !actors.doors_admitted(&content.door_program)
         || !actors.vents_admitted(&content.vent_content.programs)
         || !actors.overlay_admitted(&content.overlay_program)

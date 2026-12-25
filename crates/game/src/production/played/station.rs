@@ -330,7 +330,7 @@ impl State {
         self.actors.has_lights()
     }
 
-    pub(in crate::production) fn accepts_shaft(&self) -> bool {
+    pub(in crate::production) fn is_shaft_consistent(&self) -> bool {
         self.actors.accepts_shaft(
             self.stage,
             self.escape_shaft.as_ref().map(|shaft| &shaft.rotation),

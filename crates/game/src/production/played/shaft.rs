@@ -200,7 +200,7 @@ impl super::State {
         if !self.station.shaft_overlay() {
             return Ok(None);
         }
-        if self.station.accepts_shaft() {
+        if self.station.is_shaft_consistent() {
             shaft::light_inputs(
                 clock.finished_frames,
                 &self.passage.doors,
