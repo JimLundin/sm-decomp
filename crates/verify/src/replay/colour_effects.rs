@@ -152,7 +152,7 @@ fn validate(place: &Place) -> Result<(), Outcome> {
     let Place::Running(running) = place else {
         return Ok(());
     };
-    if running.effect.0 == 0 {
+    if running.effect == render::colour_effects::ColourEffectRef(0) {
         return Err(data_failure(None, "played colour effect identifier"));
     }
     let cursor = running.cursor;
