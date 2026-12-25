@@ -830,12 +830,12 @@ fn discovery_entry_cuts(first: u64, cut: u64) -> Option<Vec<scenes::intro::CutPe
 }
 
 fn check_held_discovery_return(run: &super::Run, controller: super::Controller, cut: u64) {
+    use super::super::witnesses::IntroPermission;
     use flow::modes::OpeningWorkTiming::{AtFrameEnd, MayEnd};
     use scenes::intro::state::IntroStage;
-    use scenes::intro::{CutPermissions, Offer};
 
-    let advance = |current: &mut super::Run, permissions, work_end| {
-        let timing = [permissions];
+    let advance = |current: &mut super::Run, permission: IntroPermission, work_end| {
+        let timing = [permission.permissions()];
         let frame = super::front_end::Cut {
             end: super::FrameInput {
                 load: flow::modes::MusicLoadTiming::MayReturn,
@@ -858,27 +858,17 @@ fn check_held_discovery_return(run: &super::Run, controller: super::Controller, 
         (intro.scene.intro.stage, super::IntroWork::at(intro))
     };
     let mut held = run.fork(cut.saturating_sub(1)).unwrap();
-    let first = advance(
-        &mut held,
-        CutPermissions {
-            new_work: Offer::Offered,
-            ..CutPermissions::NONE
-        },
-        AtFrameEnd,
-    );
+    let first = advance(&mut held, IntroPermission::Begin, AtFrameEnd);
     assert!(first.intro_picture.is_none());
     assert!(first.discovery.is_none());
     assert_eq!(
         stage(held.state().unwrap()),
         (IntroStage::OutOfDiscovery, super::IntroWork::Pending)
     );
-    let publish = CutPermissions {
-        publication: Offer::Offered,
-        ..CutPermissions::NONE
-    };
+    let publish = IntroPermission::Publish;
     let early = advance(&mut held, publish, AtFrameEnd);
     assert!(early.intro_picture.is_none() && early.discovery.is_none());
-    let prepared = advance(&mut held, CutPermissions::NONE, MayEnd);
+    let prepared = advance(&mut held, IntroPermission::Hold, MayEnd);
     assert!(prepared.intro_picture.is_none() && prepared.discovery.is_none());
     let mut restored = held.fork(cut).unwrap();
     let direct = advance(&mut held, publish, AtFrameEnd);
