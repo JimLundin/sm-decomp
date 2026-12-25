@@ -63,12 +63,35 @@ impl TileSource {
 }
 
 fn named_poses(check: &mut Check, rom: Lorom<'_>, content: &Content) {
-    for (name, pose) in [
-        ("samus.standing.right", 0x01),
-        ("samus.standing.left", 0x02),
-        ("samus.crouching.right", 0x27),
-        ("samus.crouching.left", 0x28),
-    ] {
+    struct PoseFrame {
+        image_name: &'static str,
+        pose_index: u8,
+    }
+
+    const POSE_FRAMES: &[PoseFrame; 4] = &[
+        PoseFrame {
+            image_name: "samus.standing.right",
+            pose_index: 0x01,
+        },
+        PoseFrame {
+            image_name: "samus.standing.left",
+            pose_index: 0x02,
+        },
+        PoseFrame {
+            image_name: "samus.crouching.right",
+            pose_index: 0x27,
+        },
+        PoseFrame {
+            image_name: "samus.crouching.left",
+            pose_index: 0x28,
+        },
+    ];
+
+    for &PoseFrame {
+        image_name: name,
+        pose_index: pose,
+    } in POSE_FRAMES
+    {
         named_frame(check, rom, content, (name, pose_word(rom, 0xd94e, pose)));
     }
 }
