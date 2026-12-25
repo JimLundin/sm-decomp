@@ -30,7 +30,7 @@ use render::piece::PieceOffset;
 use render::sprite::{
     SpriteActorDepth, SpriteColourRow, SpriteDrawRequest, SpriteFigure, SpriteFrameOrder,
     SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece, SpritePriority,
-    SpriteSize, frame,
+    SpriteRequestIndex, SpriteSize, frame,
 };
 use render::{Colour, SeenColours};
 use serde::Deserialize;
@@ -394,7 +394,7 @@ fn drawn_rows(
                 placing: request.placing,
                 pieces: writes
                     .iter()
-                    .filter(|piece| piece.request.0 == start.strict_add(index))
+                    .filter(|piece| piece.request == SpriteRequestIndex(start.strict_add(index)))
                     .map(|piece| drawn_piece(piece, names))
                     .collect(),
             }
@@ -644,7 +644,9 @@ impl PictureVector {
         ]))
         .unwrap();
         let frame = frame(budget::Rules::REFERENCE, &order, &requests);
-        let late_start = early.len().strict_add(body.requests.len());
+        let body_start = early.len();
+        let late_start = body_start.strict_add(body.requests.len());
+        let body_requests = SpriteRequestIndex(body_start)..SpriteRequestIndex(late_start);
         PictureAfter {
             early: drawn_rows(&early, (0, &frame.writes), art, names),
             body: picture.body.map(|shown_body| DrawRow {
@@ -653,7 +655,7 @@ impl PictureVector {
                 pieces: frame
                     .writes
                     .iter()
-                    .filter(|piece| (early.len()..late_start).contains(&piece.request.0))
+                    .filter(|piece| body_requests.contains(&piece.request))
                     .map(|piece| drawn_piece(piece, names))
                     .collect(),
             }),
