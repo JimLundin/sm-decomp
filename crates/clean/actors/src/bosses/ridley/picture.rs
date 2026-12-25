@@ -223,8 +223,8 @@ impl HisPicture {
 
 const fn on_screen(position: Pair<Px>, view: Pair<Px>) -> Pair<i16> {
     Pair {
-        x: position.x.0.wrapping_sub(view.x.0).cast_signed(),
-        y: position.y.0.wrapping_sub(view.y.0).cast_signed(),
+        x: types::pixel_displacement(position.x, view.x),
+        y: types::pixel_displacement(position.y, view.y),
     }
 }
 

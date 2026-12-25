@@ -281,7 +281,37 @@ pub struct Sum<const MAX: u16> {
     pub carry: Carry,
 }
 
+enum Difference {
+    Exact(Bounded<u16, 0, WORD_MAX>),
+    Borrowed(Bounded<u16, 0, WORD_MAX>),
+}
+
+impl Difference {
+    const fn modular_value(self) -> Bounded<u16, 0, WORD_MAX> {
+        match self {
+            Self::Exact(value) | Self::Borrowed(value) => value,
+        }
+    }
+}
+
 const WORD_MAX: u16 = u16::MAX;
+
+pub(crate) const fn subtract_words(left: u16, right: u16) -> u16 {
+    Bounded(left).subtract(Bounded(right)).modular_value().get()
+}
+
+impl Bounded<u16, 0, WORD_MAX> {
+    const fn subtract(self, other: Self) -> Difference {
+        let left = self.get();
+        let right = other.get();
+        if left < right {
+            let excess = right.strict_sub(left).strict_sub(1);
+            Difference::Borrowed(Self(WORD_MAX.strict_sub(excess)))
+        } else {
+            Difference::Exact(Self(left.strict_sub(right)))
+        }
+    }
+}
 
 #[must_use]
 pub const fn add_words(left: u16, right: u16) -> Sum<WORD_MAX> {

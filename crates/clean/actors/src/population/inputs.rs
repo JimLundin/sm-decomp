@@ -21,7 +21,8 @@ pub struct Inputs {
 impl Inputs {
     #[must_use]
     pub const fn she_is_near(&self, door: Pair<Px>, reach: u16) -> bool {
-        gap(door.x, self.her.x) < reach && gap(door.y, self.her.y) < reach
+        types::pixel_distance(door.x, self.her.x) < reach
+            && types::pixel_distance(door.y, self.her.y) < reach
     }
 
     #[must_use]
@@ -35,8 +36,4 @@ impl Inputs {
             Some(rules.small)
         }
     }
-}
-
-const fn gap(door: Px, her: Px) -> u16 {
-    door.0.wrapping_sub(her.0).cast_signed().unsigned_abs()
 }

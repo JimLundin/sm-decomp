@@ -91,8 +91,15 @@ pub const fn is_pixel_below(a: Px, b: Px) -> bool {
 }
 
 #[must_use]
+pub const fn pixel_displacement(position: Px, origin: Px) -> i16 {
+    let Wrapping(position_word) = position;
+    let Wrapping(origin_word) = origin;
+    bounded::subtract_words(position_word, origin_word).cast_signed()
+}
+
+#[must_use]
 pub const fn pixel_distance(a: Px, b: Px) -> u16 {
-    a.0.wrapping_sub(b.0).cast_signed().unsigned_abs()
+    pixel_displacement(a, b).unsigned_abs()
 }
 
 #[must_use]
