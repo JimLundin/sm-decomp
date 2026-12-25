@@ -174,11 +174,15 @@ fn later_bg2_lines_win_when_both_layers_target_the_same_cells() {
 #[test]
 fn only_the_low_byte_gates_and_the_high_byte_stays() {
     let mut video = Video::default();
-    video.batch.level.bg1.column = column(SegmentByteCounts {
+    let starting_column = column(SegmentByteCounts {
         first: 64,
         wrapped: 0,
     });
-    video.batch.level.bg1.column.requests = UploadRequests(0x0300);
+    let first_request = UploadRequests(0x0300);
+    video.batch.level.bg1.column = ColumnUpload {
+        requests: first_request,
+        ..starting_column
+    };
     commit_exposures(&mut video);
     assert_eq!(vram(&video, 0x5010, 1), [0]);
     video.batch.level.bg1.column.requests = UploadRequests(0x0305);
