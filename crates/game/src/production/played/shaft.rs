@@ -68,21 +68,21 @@ impl EscapeShaft {
         player: &play::LateRoomReach,
     ) -> Option<ElevatorLock> {
         let tilt = TiltTrack::from_array(track);
-        let standing = |side| {
-            player::appearance::ElevatorReach {
-                side,
-                clip: player::appearance::StandingClip::Keeps,
-            }
-            .figure()
-            .pose
-        };
         let earlier = player.carried_pose();
-        let earlier_pose = if earlier == standing(Side::Left) {
-            EarlierShaftPose::Standing(Side::Left)
-        } else if earlier == standing(Side::Right) {
-            EarlierShaftPose::Standing(Side::Right)
-        } else {
-            EarlierShaftPose::Other
+        let contact_agrees = |candidate: &Side| {
+            let &side = candidate;
+            earlier
+                == player::appearance::ElevatorReach {
+                    side,
+                    clip: player::appearance::StandingClip::Keeps,
+                }
+                .figure()
+                .pose
+        };
+        let contact_priority = [Side::Left, Side::Right];
+        let earlier_pose = match contact_priority.into_iter().find(contact_agrees) {
+            Some(side) => EarlierShaftPose::Standing(side),
+            None => EarlierShaftPose::Other,
         };
         let samus = player.current();
         let placement = self.locked.before_reach(|| ShaftPlacement {
