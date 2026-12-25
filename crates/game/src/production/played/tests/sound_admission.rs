@@ -342,6 +342,16 @@ fn refused_service_discards_the_whole_room_turn_and_allows_retry() {
     }
 }
 
+fn with_effect_bank(
+    content: crate::production::played::Content,
+    effect_bank: sound::EffectBank,
+) -> crate::production::played::Content {
+    crate::production::played::Content {
+        effect_bank,
+        ..content
+    }
+}
+
 #[test]
 fn room_save_uses_effect_rows_independently_of_their_order() {
     use sound::EffectBank;
@@ -357,8 +367,10 @@ fn room_save_uses_effect_rows_independently_of_their_order() {
         .unwrap();
     let mut rows = Vec::from(original.effect_bank.clone());
     rows.reverse();
-    let mut reordered = original.clone();
-    reordered.effect_bank = EffectBank::new(rows.iter().copied()).unwrap();
+    let reordered = with_effect_bank(
+        original.clone(),
+        EffectBank::new(rows.iter().copied()).unwrap(),
+    );
     let restored = RoomAdmission::new(reordered, rules.clone())
         .unwrap()
         .restore(&saved)
@@ -369,8 +381,7 @@ fn room_save_uses_effect_rows_independently_of_their_order() {
     let first = rows.first_mut().unwrap();
     assert_ne!(first.allowance, CueAllowance::One.cues());
     first.allowance = CueAllowance::One.cues();
-    let mut changed = original;
-    changed.effect_bank = EffectBank::new(rows).unwrap();
+    let changed = with_effect_bank(original, EffectBank::new(rows).unwrap());
     let admission = RoomAdmission::new(changed, rules).unwrap();
     assert_eq!(
         admission.restore(&saved).err(),
