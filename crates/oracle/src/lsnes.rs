@@ -422,7 +422,7 @@ impl NativeSeed {
     }
 
     pub fn write(&self, path: &Path) -> Result<(), String> {
-        use std::fmt::Write as _;
+        use std::fmt::Write;
         let mut words = String::new();
         for word in &self.words {
             let _ = writeln!(words, "{:04X}={:04X}", word.offset, word.value);
