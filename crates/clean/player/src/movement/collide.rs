@@ -384,22 +384,29 @@ impl<W: World> MovementTurn<'_, W> {
         (self.world.span(span))().map_err(refusing(span, cell))
     }
 
-    fn follow(&self, mut answer: SpanCell, mut coordinate: GridCell) -> Asked<ResolvedCell, W> {
-        while let Block::StandsFor(Some(next)) = answer.block {
-            coordinate = next;
-            answer = self.ask_one(next)?;
+    fn follow(&self, answer: SpanCell, coordinate: GridCell) -> Asked<ResolvedCell, W> {
+        let mut cell = ResolvedCell { answer, coordinate };
+        while let Block::StandsFor(Some(next)) = cell.answer.block {
+            cell = ResolvedCell {
+                answer: self.ask_one(next)?,
+                coordinate: next,
+            };
         }
-        let resolved = if answer.block == Block::StandsFor(None) {
+        let ResolvedCell {
+            answer: found,
+            coordinate: at,
+        } = cell;
+        let resolved = if found.block == Block::StandsFor(None) {
             SpanCell {
                 block: Block::Air,
-                ..answer
+                ..found
             }
         } else {
-            answer
+            found
         };
         Ok(ResolvedCell {
             answer: resolved,
-            coordinate,
+            coordinate: at,
         })
     }
 
