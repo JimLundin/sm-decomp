@@ -140,7 +140,12 @@ pub(super) fn through(
         if current.video_frame != previous.video_frame.wrapping_add(1) {
             return Err(data_failure(Some(cut), "departure row join"));
         }
-        let input = departure_input(production, (&previous, &current), &extra_finished)?;
+        let observed = crate::replay::departure::ReceivingCut {
+            previous: &previous,
+            current: &current,
+            cut,
+        };
+        let input = departure_input(production, observed, &extra_finished)?;
         admit_departure(rows, &input);
         let restore = rows.proving_checkpoints() || should_restore_shaft(run.checkpoints, &input);
         let restored = if restore {
@@ -194,12 +199,7 @@ pub(super) fn through(
                 ));
             }
         };
-        let observed = crate::replay::departure::ReceivingCut {
-            previous: &previous,
-            current: &current,
-            cut,
-        };
-        let checked = station.check_outputs((production, &output), observed);
+        let checked = station.check_outputs(production, &output, observed);
         let verified = checked.and_then(|()| check_carried(production, &current, cut));
         if let Err(why) = verified {
             return Ok(ReplayStop::refused(held, why));
@@ -218,10 +218,13 @@ pub(super) fn through(
 
 fn departure_input(
     production: &Production,
-    (previous, current): (&FrameRecord, &FrameRecord),
+    observed: crate::replay::departure::ReceivingCut,
     extra_finished: &[u64],
 ) -> Result<Input, Outcome> {
     use game::production::played::explosion::Cut;
+    let crate::replay::departure::ReceivingCut {
+        previous, current, ..
+    } = observed;
     if let Some(loader) = production.departure().filter(|run| run.loading()) {
         return Ok(Input::Loader(landing_work(loader, current)?));
     }
@@ -324,7 +327,8 @@ struct StationWitness {
 impl StationWitness {
     fn check_outputs(
         &mut self,
-        (production, output): (&Production, &ProductionOutputs),
+        production: &Production,
+        output: &ProductionOutputs,
         observed: crate::replay::departure::ReceivingCut<'_>,
     ) -> Result<(), Outcome> {
         let crate::replay::departure::ReceivingCut {

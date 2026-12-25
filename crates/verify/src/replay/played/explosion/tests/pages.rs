@@ -32,8 +32,12 @@ fn station_and_zebes_art_encoders_round_trip_the_cartridge() {
     for cut in 242..=ZEBES_SETUP {
         let current = rows.record(cut).unwrap();
         let expected = crate::replay::explosion::timing(&previous, &current).unwrap();
-        let input =
-            super::super::departure_input(&departure, (&previous, &current), &extra).unwrap();
+        let observed = crate::replay::departure::ReceivingCut {
+            previous: &previous,
+            current: &current,
+            cut,
+        };
+        let input = super::super::departure_input(&departure, observed, &extra).unwrap();
         assert_eq!(
             input,
             game::production::played::departure::Input::Scene(expected),
@@ -48,14 +52,7 @@ fn station_and_zebes_art_encoders_round_trip_the_cartridge() {
                 .unwrap(),
         };
         reference
-            .check_outputs(
-                (&departure, &output),
-                crate::replay::departure::ReceivingCut {
-                    previous: &previous,
-                    current: &current,
-                    cut,
-                },
-            )
+            .check_outputs(&departure, &output, observed)
             .unwrap();
 
         check_departure_page(&source, &departure, &output, cut);
