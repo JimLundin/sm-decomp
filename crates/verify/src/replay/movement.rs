@@ -289,18 +289,49 @@ pub(crate) fn pad(value: u16) -> Buttons {
     .fold(Buttons::default(), |out, mask| out.union(mask.button))
 }
 
+struct ItemMask {
+    bit: u16,
+    item: Item,
+}
+
+const ITEM_MASKS: [ItemMask; 8] = [
+    ItemMask {
+        bit: 0x0001,
+        item: Item::VariaSuit,
+    },
+    ItemMask {
+        bit: 0x0002,
+        item: Item::SpringBall,
+    },
+    ItemMask {
+        bit: 0x0004,
+        item: Item::MorphBall,
+    },
+    ItemMask {
+        bit: 0x0008,
+        item: Item::ScrewAttack,
+    },
+    ItemMask {
+        bit: 0x0020,
+        item: Item::GravitySuit,
+    },
+    ItemMask {
+        bit: 0x0100,
+        item: Item::HiJumpBoots,
+    },
+    ItemMask {
+        bit: 0x0200,
+        item: Item::SpaceJump,
+    },
+    ItemMask {
+        bit: 0x2000,
+        item: Item::SpeedBooster,
+    },
+];
+
 pub(crate) fn items(value: u16) -> Set<Item> {
     let mut items = Set::default();
-    for (bit, item) in [
-        (0x0001, Item::VariaSuit),
-        (0x0002, Item::SpringBall),
-        (0x0004, Item::MorphBall),
-        (0x0008, Item::ScrewAttack),
-        (0x0020, Item::GravitySuit),
-        (0x0100, Item::HiJumpBoots),
-        (0x0200, Item::SpaceJump),
-        (0x2000, Item::SpeedBooster),
-    ] {
+    for ItemMask { bit, item } in ITEM_MASKS {
         if value & bit != 0 {
             items.insert(item);
         } else {
