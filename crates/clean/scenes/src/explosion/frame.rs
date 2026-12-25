@@ -44,7 +44,7 @@ impl Explosion<'_> {
         let state = &mut station.scene;
         let mut next = state.clone();
         let events = apply_stage(&mut next, music, self.scene, self.rules);
-        let FrameDraws { draws, picture } = if pictures_run(state.stage, next.stage) {
+        let FrameDraws { draws, picture } = if should_advance_picture(state.stage, next.stage) {
             sky::advance(&mut next, &self.scene.sky);
             bursts::launch_scheduled(&mut next, self.scene.pivot);
             bursts::update(&mut next.bursts, &self.scene.tracks);
@@ -96,6 +96,6 @@ fn apply_stage(
     }
 }
 
-const fn pictures_run(started: ExplosionStage, now: ExplosionStage) -> bool {
+const fn should_advance_picture(started: ExplosionStage, now: ExplosionStage) -> bool {
     !matches!(started, ExplosionStage::Complete) && !matches!(now, ExplosionStage::Pending(_))
 }
