@@ -4157,11 +4157,12 @@ impl RoomsVector {
             ridley: self.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated),
         };
         actors.leave();
-        let progress = if let Some(next) = &self.next {
-            let placed = station_actors(next.iter().copied().map(named_actor));
-            actors.arrive(placed, self.placing_stage, before)
-        } else {
-            before
+        let progress = match &self.next {
+            Some(next) => {
+                let placed = station_actors(next.iter().copied().map(named_actor));
+                actors.arrive(placed, self.placing_stage, before)
+            }
+            None => before,
         };
         let mut checks = Checks {
             id: self.id.as_str(),
