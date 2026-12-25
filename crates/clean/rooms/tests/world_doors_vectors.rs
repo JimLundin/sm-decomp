@@ -1182,7 +1182,7 @@ impl ContentsStep {
         let fresh = arriving(self.work_frame(), self.before);
         let carried = previous.filter(|doors| match doors {
             Doors::Passing(passage) => {
-                (passage.phase, passage.contents) == (fresh.phase, fresh.contents)
+                passage.phase == fresh.phase && passage.contents == fresh.contents
             }
             Doors::Play => false,
         });
