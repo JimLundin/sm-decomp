@@ -3005,7 +3005,7 @@ after = { pose = { body = "Upright", action = "Still", facing = "Right"%1% }%2% 
 
 const STEP_MARKS: usize = 5;
 
-fn with_unknown_key_in(text: &str, marks: usize, n: Option<usize>) -> String {
+fn with_unknown_key(text: &str, marks: usize, n: Option<usize>) -> String {
     (0..marks).fold(text.to_owned(), |accumulated, mark| {
         let key = if Some(mark) == n { ", bogus = 1" } else { "" };
         accumulated.replace(&format!("%{mark}%"), key)
@@ -3013,8 +3013,8 @@ fn with_unknown_key_in(text: &str, marks: usize, n: Option<usize>) -> String {
 }
 
 fn refuses_every_unknown_key<T: serde::de::DeserializeOwned>(text: &str, marks: usize) -> bool {
-    let known = with_unknown_key_in(text, marks, None);
-    let mut unknown = (0..marks).map(|n| with_unknown_key_in(text, marks, Some(n)));
+    let known = with_unknown_key(text, marks, None);
+    let mut unknown = (0..marks).map(|n| with_unknown_key(text, marks, Some(n)));
     toml::from_str::<T>(&known).is_ok()
         && unknown.all(|u| toml::from_str::<T>(&u).is_err())
         && toml::from_str::<T>(&format!("{known}bogus = 1\n")).is_err()
@@ -3125,7 +3125,7 @@ fn an_unknown_key_or_name_is_refused() {
         .is_err(),
         "the file's key"
     );
-    let known = with_unknown_key_in(EVERY_TABLE, TABLES, None);
+    let known = with_unknown_key(EVERY_TABLE, TABLES, None);
     for TextEdit {
         from: name,
         to: unknown,
@@ -3135,7 +3135,7 @@ fn an_unknown_key_or_name_is_refused() {
         assert_ne!(text, known, "{name} is in the vector");
         assert!(toml::from_str::<Vector>(&text).is_err(), "{unknown} read");
     }
-    let step = with_unknown_key_in(STEP_TABLES, STEP_MARKS, None);
+    let step = with_unknown_key(STEP_TABLES, STEP_MARKS, None);
     let met = step.replace("\"nothing\"", "\"nothing_at_all\"");
     assert!(toml::from_str::<PoseStep>(&met).is_err(), "a met read");
 }
@@ -3164,7 +3164,7 @@ fn a_refusal_refuses_unknown_keys_and_names() {
     let [span, touch] = [REFUSED_SPAN_AFTER, REFUSED_TOUCH_AFTER].map(|after| {
         let tables = format!("{REFUSED_TABLES}{after}");
         assert!(refuses_every_unknown_key::<Vector>(&tables, REFUSED_MARKS));
-        with_unknown_key_in(&tables, REFUSED_MARKS, None)
+        with_unknown_key(&tables, REFUSED_MARKS, None)
     });
     for (text, from, to) in [
         (&span, "way = \"Down\"", "way = \"Up\""),
@@ -3202,7 +3202,7 @@ fn distance_tables_refuse_unknown_or_missing_values() {
         HISTORY_TABLES,
         HISTORY_MARKS
     ));
-    let known = with_unknown_key_in(HISTORY_TABLES, HISTORY_MARKS, None);
+    let known = with_unknown_key(HISTORY_TABLES, HISTORY_MARKS, None);
     for (from, to) in [
         ("kind = \"Walk\"", "kind = \"Teleport\""),
         ("direction = \"Left\"", "direction = \"West\""),
@@ -3219,7 +3219,7 @@ fn distance_tables_refuse_unknown_or_missing_values() {
             "{unknown}"
         );
     }
-    let movement = with_unknown_key_in(EVERY_TABLE, TABLES, None);
+    let movement = with_unknown_key(EVERY_TABLE, TABLES, None);
     let missing = movement.replace(", down = { sign = \"Positive\", size = 0x0000_0000 }", "");
     assert!(toml::from_str::<Vector>(&missing).is_err());
 }
@@ -3329,7 +3329,7 @@ fn every_firing_direction_is_published_and_checkpointed_unchanged() {
 
 #[test]
 fn firing_content_and_expectations_are_strict() {
-    let known = with_unknown_key_in(EVERY_TABLE, TABLES, None);
+    let known = with_unknown_key(EVERY_TABLE, TABLES, None);
     for field in ["cannon_heading", "previous_cannon_heading"] {
         assert!(toml::from_str::<Vector>(&format!("{known}{field} = \"Upward\"\n")).is_err());
     }
@@ -3471,7 +3471,7 @@ fn new_output_tables_and_names_are_strict() {
     ] {
         assert!(toml::from_str::<FloorTable>(text).is_err());
     }
-    let known = with_unknown_key_in(EVERY_TABLE, TABLES, None);
+    let known = with_unknown_key(EVERY_TABLE, TABLES, None);
     for field in [
         "sprite_before_movement = \"Unknown\"",
         "cinematic_active = \"false\"",
@@ -4880,7 +4880,7 @@ fn a_creation_or_a_stand_refuses_unknown_or_missing_parts() {
         &stood,
         STOOD_MARKS
     ));
-    let known = with_unknown_key_in(&created, CREATED_MARKS, None);
+    let known = with_unknown_key(&created, CREATED_MARKS, None);
     for &TextEdit { from, to } in REFUSED_CREATION_EDITS {
         let unknown = known.replacen(from, to, 1);
         assert_ne!(unknown, known, "{from} is in the creation");
