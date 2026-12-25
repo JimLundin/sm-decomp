@@ -1463,31 +1463,47 @@ fn body(r: &BodyRecord) -> Result<ShotBody, String> {
         trail_appearance: r.appearance,
     })
 }
-fn shot(r: &ShotRecord) -> Result<ShotState, String> {
-    if r.phase == ShotPhase::Free {
-        let free_keys = BodyRecord {
-            trail: r.body.trail,
-            ..BodyRecord::default()
-        };
-        if r.consumed.is_some() || r.body != free_keys {
-            return Err("a free slot holds only its trail and retained fraction".into());
+impl ShotRecord {
+    fn active_body(&self) -> Result<ShotBody, String> {
+        match self.retained_fraction {
+            Some(_) => Err("only a free slot retains a fraction".into()),
+            None => body(&self.body),
         }
-        return Ok(ShotState::Free {
-            trail: WrappingTimer(r.body.trail.unwrap_or(0)),
-            retained_fraction: axes(r.retained_fraction.unwrap_or([0, 0]).map(PixelFraction)),
-        });
     }
-    if r.retained_fraction.is_some() {
-        return Err("only a free slot retains a fraction".into());
-    }
-    let body = body(&r.body)?;
+}
+
+fn shot(r: &ShotRecord) -> Result<ShotState, String> {
     match r.phase {
-        ShotPhase::Flying => Ok(ShotState::Flying {
-            body,
-            consumed: r.consumed.unwrap_or(ShotConsumption::Available),
-        }),
-        ShotPhase::Impact if r.consumed.is_none() => Ok(ShotState::Impact { body }),
-        ShotPhase::Impact | ShotPhase::Free => Err("invalid fields for shot phase".into()),
+        ShotPhase::Free => {
+            let free_keys = BodyRecord {
+                trail: r.body.trail,
+                ..BodyRecord::default()
+            };
+            if r.consumed.is_some() || r.body != free_keys {
+                Err("a free slot holds only its trail and retained fraction".into())
+            } else {
+                Ok(ShotState::Free {
+                    trail: WrappingTimer(r.body.trail.unwrap_or(0)),
+                    retained_fraction: axes(
+                        r.retained_fraction.unwrap_or([0, 0]).map(PixelFraction),
+                    ),
+                })
+            }
+        }
+        ShotPhase::Flying => {
+            let body = r.active_body()?;
+            Ok(ShotState::Flying {
+                body,
+                consumed: r.consumed.unwrap_or(ShotConsumption::Available),
+            })
+        }
+        ShotPhase::Impact => {
+            let body = r.active_body()?;
+            match r.consumed {
+                Some(_) => Err("invalid fields for shot phase".into()),
+                None => Ok(ShotState::Impact { body }),
+            }
+        }
     }
 }
 fn state(r: &StateRecord) -> Result<State, String> {
