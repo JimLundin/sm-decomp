@@ -666,49 +666,55 @@ pub(crate) fn populated(
         Some(_) => FightVisibility::InFront,
         None => FightVisibility::Hidden,
     };
-    let mut expected = Vec::from([Observation::encoded(
-        "intro-actor.shown",
-        &visibility(native_room),
-    )?]);
-    let mut actual = Vec::from([Observation::encoded(
-        "intro-actor.shown",
-        &visibility(room),
-    )?]);
-    if let Some(native) = native_room {
-        let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
-        let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;
-        let populated_rows = match native {
-            intro_rooms::Start::Discovery => 12,
-            intro_rooms::Start::Fight => 14,
-        };
-        let length = usize::from(width)
-            .saturating_mul(populated_rows)
-            .saturating_mul(2);
-        let bytes = crate::source::LEVEL_DATA
-            .read(wram)
-            .ok()
-            .and_then(|level| level.get(..length))
-            .ok_or_else(|| data_failure(None, "intro room installed rectangle"))?;
-        expected.push(quantity("intro-room.width", i64::from(width)));
-        expected.push(quantity("intro-room.height", i64::from(height)));
-        expected.push(Observation {
-            field: "intro-room.populated".to_owned(),
-            bytes: bytes.to_vec(),
-        });
-    }
-    if let Some(active) = room {
-        let opened = content.opened.of(active);
-        actual.push(quantity("intro-room.width", i64::from(opened.size.columns)));
-        actual.push(quantity("intro-room.height", i64::from(opened.size.rows)));
-        actual.push(Observation {
-            field: "intro-room.populated".to_owned(),
-            bytes: opened
-                .cells
-                .iter()
-                .flat_map(|cell| cell::word(cell.kind, cell.look).to_le_bytes())
-                .collect(),
-        });
-    }
+    let initial_expected = Observation::encoded("intro-actor.shown", &visibility(native_room))?;
+    let initial_actual = Observation::encoded("intro-actor.shown", &visibility(room))?;
+    let expected = match native_room {
+        Some(native) => {
+            let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
+            let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;
+            let populated_rows = match native {
+                intro_rooms::Start::Discovery => 12,
+                intro_rooms::Start::Fight => 14,
+            };
+            let length = usize::from(width)
+                .saturating_mul(populated_rows)
+                .saturating_mul(2);
+            let bytes = crate::source::LEVEL_DATA
+                .read(wram)
+                .ok()
+                .and_then(|level| level.get(..length))
+                .ok_or_else(|| data_failure(None, "intro room installed rectangle"))?;
+            Vec::from([
+                initial_expected,
+                quantity("intro-room.width", i64::from(width)),
+                quantity("intro-room.height", i64::from(height)),
+                Observation {
+                    field: "intro-room.populated".to_owned(),
+                    bytes: bytes.to_vec(),
+                },
+            ])
+        }
+        None => Vec::from([initial_expected]),
+    };
+    let actual = match room {
+        Some(active) => {
+            let opened = content.opened.of(active);
+            Vec::from([
+                initial_actual,
+                quantity("intro-room.width", i64::from(opened.size.columns)),
+                quantity("intro-room.height", i64::from(opened.size.rows)),
+                Observation {
+                    field: "intro-room.populated".to_owned(),
+                    bytes: opened
+                        .cells
+                        .iter()
+                        .flat_map(|cell| cell::word(cell.kind, cell.look).to_le_bytes())
+                        .collect(),
+                },
+            ])
+        }
+        None => Vec::from([initial_actual]),
+    };
     Ok(crate::replay::compare::ObservationLanes { expected, actual })
 }
 
