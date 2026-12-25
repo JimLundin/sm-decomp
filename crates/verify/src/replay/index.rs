@@ -834,9 +834,10 @@ impl Index {
             return Err(IndexFault::Schema);
         }
         if self.cases.is_empty() {
-            return Err(IndexFault::Empty);
+            Err(IndexFault::Empty)
+        } else {
+            validate_cases(&self.cases)
         }
-        validate_cases(&self.cases)
     }
 
     pub fn select(
