@@ -1060,21 +1060,34 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
     file.vector
 }
 
+struct IntroVectorResult {
+    id: String,
+    differences: Vec<String>,
+}
+
 #[test]
 fn every_vector_passes() {
     let mut checkpoints = BTreeMap::new();
-    let results: Vec<_> = vectors()
+    let results: Vec<IntroVectorResult> = vectors()
         .into_iter()
         .map(|vector| {
             let differences = run(&vector, &mut checkpoints);
-            (vector.id, differences)
+            IntroVectorResult {
+                id: vector.id,
+                differences,
+            }
         })
         .collect();
-    let _ = vector_file::check_cases(results.into_iter().map(|(id, mut differences)| {
-        if checkpoints.contains_key(&id) {
-            differences.push("setup was never continued".to_owned());
-        }
-        vector_file::case_result(&id, &differences)
-    }))
+    let _ = vector_file::check_cases(results.into_iter().map(
+        |IntroVectorResult {
+             id,
+             mut differences,
+         }| {
+            if checkpoints.contains_key(&id) {
+                differences.push("setup was never continued".to_owned());
+            }
+            vector_file::case_result(&id, &differences)
+        },
+    ))
     .expect("every vector case passes");
 }
