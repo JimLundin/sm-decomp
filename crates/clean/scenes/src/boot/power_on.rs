@@ -99,7 +99,11 @@ const fn await_logo(display: &mut TimelineLight, work: CutEnd) -> TimelinePhaseP
 
 const fn frames_counted(frames: FinishedFrames, work: CutEnd) -> FinishedFrames {
     match work {
-        CutEnd::Finished => FinishedFrames(frames.0.wrapping_add(1)),
+        CutEnd::Finished => {
+            let FinishedFrames(count) = frames;
+            let types::bounded::Sum { value, carry: _ } = types::bounded::add_words(count, 1);
+            FinishedFrames(value.get())
+        }
         CutEnd::Unfinished => frames,
     }
 }
