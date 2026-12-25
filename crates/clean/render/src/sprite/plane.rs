@@ -132,8 +132,8 @@ fn parks(column: u16, y: i16, dy: i16) -> SpriteDecodedPlace {
     }
 }
 
-fn sinks(column: u16, y: i16, dy_and_carry: i16) -> SpriteDecodedPlace {
-    match projected_row(y, dy_and_carry, &PLANE_ROWS) {
+fn sinks(column: u16, y: i16, row_delta: i16) -> SpriteDecodedPlace {
+    match projected_row(y, row_delta, &PLANE_ROWS) {
         Some(row) => PlanePosition { column, row }.decoded(),
         None => SpriteDecodedPlace::Sunk { column },
     }
