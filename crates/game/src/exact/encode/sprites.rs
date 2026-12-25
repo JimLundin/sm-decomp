@@ -6,8 +6,7 @@ use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
 use data::spritemap::SpriteAttributes;
 use hud::CountdownContribution;
 use player::appearance::BodyDraw;
-use render::budget::Placing as Budget;
-use render::budget::{Draw, Placement, Rules, SettingIndex, SlotIndex, SlotsUsed};
+use render::budget::{self, Draw, Placement, Rules, SettingIndex, SlotIndex, SlotsUsed};
 use render::sprite::{
     self, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest, SpriteFigure,
     SpriteFrame, SpriteFrameOrder, SpriteLayer, SpritePlacedPiece,
@@ -47,7 +46,7 @@ fn clear_high_oam_slots(oam: &mut Oam, slots: Range<usize>) {
 }
 
 struct ArchivedFigure {
-    placing: Budget,
+    placing: budget::Placing,
     figure: SpriteFigure,
 }
 
@@ -134,7 +133,7 @@ impl NmiBatch {
         layer: SpriteLayer,
     ) -> Result<(), Refusal> {
         for visit in visits {
-            let group = self.plan_sprite_draw(visit, Budget::Wrapping, layer)?;
+            let group = self.plan_sprite_draw(visit, budget::Placing::Wrapping, layer)?;
             self.append_sprite_writes(&group)?;
         }
         Ok(())
@@ -143,7 +142,7 @@ impl NmiBatch {
     pub(crate) fn plan_sprite_draw(
         &self,
         picture: &SpriteDraw,
-        mode: Budget,
+        mode: budget::Placing,
         layer: SpriteLayer,
     ) -> Result<SpriteContribution, Refusal> {
         let runs = picture.runs(mode).map_err(|_| Refusal::Pieces)?;
@@ -207,7 +206,7 @@ fn check_placed(pieces: &[SpritePlacedPiece]) -> Result<(), Refusal> {
 }
 
 fn placed_high(piece: &SpritePlacedPiece) -> u8 {
-    if piece.mode == Budget::Lone {
+    if piece.mode == budget::Placing::Lone {
         return 0;
     }
     let (column, _) = piece.decoded.encoded_position();
