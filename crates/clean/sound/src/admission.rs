@@ -95,20 +95,20 @@ impl Admission {
                 .phrases
                 .iter()
                 .enumerate()
-                .all(|(phrase, events)| self.admits_phrase(track, phrase, events))
+                .all(|(phrase, events)| self.can_admit_phrase(track, phrase, events))
     }
-    fn admits_phrase(self, track: &TrackContent, phrase: usize, events: &[MusicEvent]) -> bool {
+    fn can_admit_phrase(self, track: &TrackContent, phrase: usize, events: &[MusicEvent]) -> bool {
         (phrase == 0 || events.iter().any(sounds))
             && matches!(events.last(), Some(MusicEvent::Complete))
             && events.array_windows().all(|[event, next]| {
-                self.admits_event(event) && is_placed(track, phrase, event, Some(next))
+                self.can_admit_event(event) && is_placed(track, phrase, event, Some(next))
             })
     }
     fn has_timbre(self, crate::audio::TimbreId(id): crate::audio::TimbreId) -> bool {
         usize::from(id) < self.timbres
     }
 
-    fn admits_event(self, event: &MusicEvent) -> bool {
+    fn can_admit_event(self, event: &MusicEvent) -> bool {
         match *event {
             MusicEvent::Timbre(timbre) => self.has_timbre(timbre),
             MusicEvent::EchoMix { left, right, .. } => {
@@ -135,14 +135,14 @@ impl Admission {
         let Ok(group) = content.effect_bank.queue(cue) else {
             return false;
         };
-        self.admits_clip(group, clip)
+        self.can_admit_clip(group, clip)
     }
-    fn admits_clip(self, group: SoundGroup, clip: &EffectClip) -> bool {
+    fn can_admit_clip(self, group: SoundGroup, clip: &EffectClip) -> bool {
         !clip.parts.is_empty()
             && clip.parts.len() <= most_parts(group)
-            && clip.parts.iter().all(|part| self.admits_part(part))
+            && clip.parts.iter().all(|part| self.can_admit_part(part))
     }
-    fn admits_part(self, part: &EffectPartContent) -> bool {
+    fn can_admit_part(self, part: &EffectPartContent) -> bool {
         !part.spans.is_empty()
             && !matches!(part.loop_start, Some(start) if start >= part.spans.len())
             && part.spans.iter().all(|span| {
