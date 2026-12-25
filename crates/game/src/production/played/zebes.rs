@@ -265,10 +265,11 @@ fn install_pages(
     content: &Zebes,
     pages: scenes::zebes::content::DrawingPages,
 ) -> Result<(), Fault> {
-    if pages != content.scene.pages {
-        return Err(Fault::Pages);
+    if pages == content.scene.pages {
+        tiles::zebes_pages(video, &content.art).ok_or(Fault::Pages)
+    } else {
+        Err(Fault::Pages)
     }
-    tiles::zebes_pages(video, &content.art).ok_or(Fault::Pages)
 }
 
 #[cfg(test)]
