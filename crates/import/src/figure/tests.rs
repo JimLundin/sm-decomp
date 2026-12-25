@@ -1,3 +1,5 @@
+use std::slice::from_ref;
+
 use super::{
     BODY_SHOT, ContactBoxOffsets, ContactFamily, FigureContactReactions, FigureShotReaction,
     FigureTouchReaction, PLACED_SHOT, PLACED_TOUCH, PUFF, PUFF_SHOT, PUFF_TOUCH, Place, Reader,
@@ -7,10 +9,32 @@ use crate::rom::Lorom;
 
 const AT: Place = Place::new(0x80, 0x8000);
 
-fn boxes(family: &mut ContactFamily, rows: &[[u16; 6]]) -> Result<Vec<[i16; 4]>, Why> {
+struct ContactRow {
+    left: u16,
+    top: u16,
+    right: u16,
+    bottom: u16,
+    touch: u16,
+    shot: u16,
+}
+
+impl ContactRow {
+    const fn words(&self) -> [u16; 6] {
+        [
+            self.left,
+            self.top,
+            self.right,
+            self.bottom,
+            self.touch,
+            self.shot,
+        ]
+    }
+}
+
+fn boxes(family: &mut ContactFamily, rows: &[ContactRow]) -> Result<Vec<[i16; 4]>, Why> {
     let count = u16::try_from(rows.len()).unwrap();
     let bytes: Vec<u8> = std::iter::once(count)
-        .chain(rows.iter().flatten().copied())
+        .chain(rows.iter().flat_map(ContactRow::words))
         .flat_map(u16::to_le_bytes)
         .collect();
     let read = Reader::new(Lorom::new(&bytes), "constructed contacts");
@@ -20,16 +44,30 @@ fn boxes(family: &mut ContactFamily, rows: &[[u16; 6]]) -> Result<Vec<[i16; 4]>,
         .map_err(|error| error.why)
 }
 
-const LEFT: [u16; 6] = [1, 1, 3, 3, PUFF_TOUCH, PUFF_SHOT];
-const RIGHT: [u16; 6] = [
-    (-3_i16).cast_unsigned(),
-    1,
-    u16::MAX,
-    3,
-    PUFF_TOUCH,
-    PUFF_SHOT,
-];
-const POINT: [u16; 6] = [0, 0, 0, 0, PUFF_TOUCH, PUFF_SHOT];
+const LEFT: ContactRow = ContactRow {
+    left: 1,
+    top: 1,
+    right: 3,
+    bottom: 3,
+    touch: PUFF_TOUCH,
+    shot: PUFF_SHOT,
+};
+const RIGHT: ContactRow = ContactRow {
+    left: (-3_i16).cast_unsigned(),
+    top: 1,
+    right: u16::MAX,
+    bottom: 3,
+    touch: PUFF_TOUCH,
+    shot: PUFF_SHOT,
+};
+const POINT: ContactRow = ContactRow {
+    left: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    touch: PUFF_TOUCH,
+    shot: PUFF_SHOT,
+};
 
 #[test]
 fn ordered_boxes_and_point_contacts_share_only_their_family_reactions() {
@@ -50,28 +88,50 @@ fn ordered_boxes_and_point_contacts_share_only_their_family_reactions() {
         })
     );
 
-    let placed = [0, 0, 0, 0, PLACED_TOUCH, PUFF_SHOT];
+    let placed = ContactRow {
+        touch: PLACED_TOUCH,
+        ..POINT
+    };
     let mut other = ContactFamily::default();
-    assert_eq!(boxes(&mut other, &[placed]), Ok(vec![[0; 4]]));
+    assert_eq!(boxes(&mut other, from_ref(&placed)), Ok(vec![[0; 4]]));
     assert_ne!(other.reactions, family.reactions);
-    assert_eq!(boxes(&mut family, &[placed]), Err(Why::Layout));
-    let changed_shot = [0, 0, 0, 0, PUFF_TOUCH, BODY_SHOT];
+    assert_eq!(boxes(&mut family, from_ref(&placed)), Err(Why::Layout));
+    let changed_shot = ContactRow {
+        shot: BODY_SHOT,
+        ..POINT
+    };
     assert_eq!(boxes(&mut family, &[changed_shot]), Err(Why::Layout));
 }
 
 #[test]
 fn each_contact_requires_known_reactions_and_ordered_bounds() {
-    for index in [4, 5] {
-        let mut row = POINT;
-        row[index] = 0;
+    let unknown = 0;
+    for row in [
+        ContactRow {
+            touch: unknown,
+            ..POINT
+        },
+        ContactRow {
+            shot: unknown,
+            ..POINT
+        },
+    ] {
         assert_eq!(
             boxes(&mut ContactFamily::default(), &[row]),
             Err(Why::Unknown)
         );
     }
-    for index in [0, 1] {
-        let mut row = POINT;
-        row[index] = 1;
+    let inverted = 1;
+    for row in [
+        ContactRow {
+            left: inverted,
+            ..POINT
+        },
+        ContactRow {
+            top: inverted,
+            ..POINT
+        },
+    ] {
         assert_eq!(
             boxes(&mut ContactFamily::default(), &[row]),
             Err(Why::Range)
