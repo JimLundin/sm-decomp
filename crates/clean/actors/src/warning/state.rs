@@ -30,11 +30,12 @@ impl WarningArtProgress {
     #[must_use]
     pub const fn new(loaded: usize, schedule_len: usize) -> Option<Self> {
         if loaded >= schedule_len {
-            return None;
-        }
-        match num::NonZeroUsize::new(loaded) {
-            Some(value) => Some(Self(value)),
-            None => None,
+            None
+        } else {
+            match num::NonZeroUsize::new(loaded) {
+                Some(value) => Some(Self(value)),
+                None => None,
+            }
         }
     }
 
