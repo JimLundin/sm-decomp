@@ -552,6 +552,15 @@ fn opportunities(vector: &Vector, fixture: &mut Fixture) -> Vec<MusicRequest> {
     offered
 }
 
+const EXIT_ROWS: &[TimelineRow<TitleStage>] = &[
+    TimelineRow::Phase {
+        when: TimelineWork::EveryCut,
+        phase: TitleStage::Preparing,
+        then: TimelineContinuation::Here,
+    },
+    TimelineRow::HandOn(TitleStage::FileSelectBegins),
+];
+
 #[test]
 fn an_unfinished_phase_can_reach_the_exit_but_the_exit_needs_finished_work() {
     fn finish_preparation(cue: TitleStage, _: &mut TimelineLight) -> TimelinePhaseProgress {
@@ -559,37 +568,37 @@ fn an_unfinished_phase_can_reach_the_exit_but_the_exit_needs_finished_work() {
         TimelinePhaseProgress::Done
     }
 
-    let rows = [
-        TimelineRow::Phase {
-            when: TimelineWork::EveryCut,
-            phase: TitleStage::Preparing,
-            then: TimelineContinuation::Here,
-        },
-        TimelineRow::HandOn(TitleStage::FileSelectBegins),
-    ];
-    let mut opportunity = TimelineOpportunity {
+    let opportunity = TimelineOpportunity {
         work: CutEnd::Unfinished,
         pressed: Set::default(),
         music: None,
         signal: None,
     };
-    let mut state = TimelineState {
+    let state = TimelineState {
         position: timeline::before(StepIndex(0)),
         display: TimelineLight::unpaced(ScreenLight::BLACK),
     };
-    let report = timeline::advance(&rows, state, opportunity, finish_preparation);
+    let report = timeline::advance(EXIT_ROWS, state, opportunity, finish_preparation);
     let expected_exit = timeline::before(StepIndex(1));
     assert_eq!(report.position, TimelinePosition::At(expected_exit));
-    state.position = expected_exit;
-    opportunity.work = CutEnd::Finished;
-    let next_report = timeline::advance(&rows, state, opportunity, finish_preparation);
+    let at_exit = TimelineState {
+        position: expected_exit,
+        ..state
+    };
+    let finished = TimelineOpportunity {
+        work: CutEnd::Finished,
+        ..opportunity
+    };
+    let next_report = timeline::advance(EXIT_ROWS, at_exit, finished, finish_preparation);
     assert_eq!(
         next_report.position,
         TimelinePosition::HandOn(TitleStage::FileSelectBegins)
     );
-
-    state.position = timeline::before(StepIndex(2));
-    let final_report = timeline::advance(&rows, state, opportunity, finish_preparation);
+    let beyond_exit = TimelineState {
+        position: timeline::before(StepIndex(2)),
+        ..state
+    };
+    let final_report = timeline::advance(EXIT_ROWS, beyond_exit, finished, finish_preparation);
     assert_eq!(final_report.position, TimelinePosition::Exhausted);
     assert_eq!(final_report.music, []);
 }
