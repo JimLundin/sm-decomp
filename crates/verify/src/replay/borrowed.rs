@@ -13,24 +13,28 @@ use std::{
 
 #[derive(Clone, Default, Deserialize)]
 #[serde(from = "BTreeMap<String, Operation>")]
-pub(crate) struct Operations(Arc<BTreeMap<String, Operation>>);
+pub(crate) struct Operations {
+    by_name: Arc<BTreeMap<String, Operation>>,
+}
 
 impl From<BTreeMap<String, Operation>> for Operations {
     fn from(operations: BTreeMap<String, Operation>) -> Self {
-        Self(Arc::new(operations))
+        Self {
+            by_name: Arc::new(operations),
+        }
     }
 }
 
 #[cfg(test)]
 impl serde::Serialize for Operations {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.as_ref().serialize(serializer)
+        self.by_name.as_ref().serialize(serializer)
     }
 }
 
 impl fmt::Debug for Operations {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_set().entries(self.0.keys()).finish()
+        f.debug_set().entries(self.by_name.keys()).finish()
     }
 }
 
@@ -124,7 +128,7 @@ pub(crate) enum Declaration {
 
 impl Operations {
     fn resolve(&self, binding: Reference) -> Option<Borrowed> {
-        let source = self.0.get(&binding.operation)?;
+        let source = self.by_name.get(&binding.operation)?;
         let provider = match (&source.provider, binding.provider) {
             (Provider::Fixed(fixed), None) => Some(fixed.clone()),
             (Provider::Selected { .. }, Some(packet)) => Some(packet),
@@ -213,7 +217,7 @@ fn valid_for(case: &Case, origin: Option<escape::Origin>) -> bool {
     let mut required = BTreeSet::new();
     for operation in case
         .operations
-        .0
+        .by_name
         .values()
         .filter(|op| op.readers.contains(&case.inputs) && op.selection.applies(case, origin))
     {
