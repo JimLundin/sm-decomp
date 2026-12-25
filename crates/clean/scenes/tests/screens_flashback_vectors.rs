@@ -190,7 +190,7 @@ enum CueExpectation {
 }
 
 impl CueExpectation {
-    fn matches(self, cue: Option<FightCue>) -> bool {
+    fn is_satisfied_by(self, cue: Option<FightCue>) -> bool {
         match self {
             Self::CuePageTwo => cue == Some(FightCue::CuePageTwo),
             Self::NoPageTwo => cue != Some(FightCue::CuePageTwo),
@@ -687,7 +687,7 @@ impl Mismatches {
         );
         let cue = actual.cue;
         if let Some(expected_cue) = expected.cue
-            && !expected_cue.matches(cue)
+            && !expected_cue.is_satisfied_by(cue)
         {
             self.found
                 .push(format!("cue: expected {expected_cue:?}, got {cue:?}"));
