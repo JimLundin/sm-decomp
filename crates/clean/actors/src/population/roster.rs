@@ -803,9 +803,10 @@ impl StationActors {
         ridley_stage: Option<Stage>,
         progress: StationProgress,
     ) -> StationProgress {
-        let stage = ridley_stage
-            .filter(|_| placed.ridley().is_some())
-            .unwrap_or(progress.stage);
+        let stage = match ridley_stage.filter(|_| placed.ridley().is_some()) {
+            Some(stage) => stage,
+            None => progress.stage,
+        };
         *self = placed;
         StationProgress { stage, ..progress }
     }
