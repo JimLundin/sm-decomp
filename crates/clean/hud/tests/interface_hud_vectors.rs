@@ -40,9 +40,10 @@ where
             .into_iter()
             .any(|Cell { at, value }| by_position.insert(at, value).is_some())
         {
-            return Err(serde::de::Error::custom("duplicate grid position"));
+            Err(serde::de::Error::custom("duplicate grid position"))
+        } else {
+            Ok(Self { by_position })
         }
-        Ok(Self { by_position })
     }
 }
 
@@ -1262,12 +1263,13 @@ mod convert {
         let before = hud.clone();
         let result = hud.frame_of_play(content, inputs);
         if result.is_err() && *hud != before {
-            return Err("a refused frame changed the State".to_owned());
+            Err("a refused frame changed the State".to_owned())
+        } else {
+            Ok(result.ok().map(|outputs| StepOutputs {
+                expiry: Some(outputs.countdown.expiry),
+                picture: outputs.countdown.picture,
+            }))
         }
-        Ok(result.ok().map(|outputs| StepOutputs {
-            expiry: Some(outputs.countdown.expiry),
-            picture: outputs.countdown.picture,
-        }))
     }
 
     fn passage_step(hud: &mut HudState, frame: &CountdownFrameIn) -> Result<StepOutputs, String> {
