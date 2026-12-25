@@ -88,15 +88,16 @@ impl BossBits {
     pub fn kinds(self) -> Option<Set<BossKind>> {
         let known = BOSS_KINDS.iter().fold(0, |all, row| all | row.bit);
         if self.0 & !known != 0 {
-            return None;
+            None
+        } else {
+            Some(
+                BOSS_KINDS
+                    .into_iter()
+                    .filter(|row| self.0 & row.bit != 0)
+                    .map(|row| row.kind)
+                    .collect(),
+            )
         }
-        Some(
-            BOSS_KINDS
-                .into_iter()
-                .filter(|row| self.0 & row.bit != 0)
-                .map(|row| row.kind)
-                .collect(),
-        )
     }
 }
 
