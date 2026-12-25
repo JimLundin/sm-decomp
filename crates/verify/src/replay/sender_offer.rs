@@ -642,12 +642,13 @@ pub(crate) fn verify_report(
         });
     }
     if matches!(observed, Some(expected) if !expected.matches(group, &summary)) {
-        return Err(Outcome::Difference {
+        Err(Outcome::Difference {
             cut,
             field: "sender.offer".to_owned(),
-        });
+        })
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 pub(crate) fn observations(
