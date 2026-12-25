@@ -124,13 +124,14 @@ impl core::str::FromStr for Start {
             return Ok(Self::PowerOn);
         }
         let (capture, index) = text.split_once(':').ok_or(ErrorKind::BadStart)?;
-        if capture.is_empty() || !index.bytes().all(|byte| byte.is_ascii_digit()) {
-            return Err(ErrorKind::BadStart);
+        if !capture.is_empty() && index.bytes().all(|byte| byte.is_ascii_digit()) {
+            Ok(Self::Seed {
+                capture: capture.to_owned(),
+                index: index.parse().map_err(|_| ErrorKind::BadStart)?,
+            })
+        } else {
+            Err(ErrorKind::BadStart)
         }
-        Ok(Self::Seed {
-            capture: capture.to_owned(),
-            index: index.parse().map_err(|_| ErrorKind::BadStart)?,
-        })
     }
 }
 
