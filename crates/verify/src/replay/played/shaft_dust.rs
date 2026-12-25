@@ -41,34 +41,30 @@ fn expected(
     looks: &[SpriteAttributes; 4],
 ) -> Result<[Observation; 3], Outcome> {
     let state = match word(record, SLOT_3_HEADER)?.to_le_bytes() {
-        [0, 0] => None,
-        [look, WALL_JUMP_DUST] => {
+        [0, 0] => Ok(None),
+        [look, WALL_JUMP_DUST] => Ok({
             let selected = match look {
-                0 => DustLook::First,
-                1 => DustLook::Second,
-                2 => DustLook::Third,
-                3 => DustLook::Fourth,
-                _ => {
-                    return Err(data_failure(
-                        Some(record.index),
-                        "native wall-jump dust look",
-                    ));
-                }
-            };
+                0 => Ok(DustLook::First),
+                1 => Ok(DustLook::Second),
+                2 => Ok(DustLook::Third),
+                3 => Ok(DustLook::Fourth),
+                _ => Err(data_failure(
+                    Some(record.index),
+                    "native wall-jump dust look",
+                )),
+            }?;
             Some(DustObservation {
                 x: word(record, SLOT_3_X)?,
                 y: word(record, SLOT_3_Y)?,
                 look: selected,
                 visits_left: word(record, SLOT_3_CLOCK)?,
             })
-        }
-        _ => {
-            return Err(data_failure(
-                Some(record.index),
-                "native wall-jump dust kind",
-            ));
-        }
-    };
+        }),
+        _ => Err(data_failure(
+            Some(record.index),
+            "native wall-jump dust kind",
+        )),
+    }?;
     let prepared = record
         .wram
         .get(PREPARED_OAM)
