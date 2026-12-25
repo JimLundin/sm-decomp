@@ -523,6 +523,14 @@ fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
     assert_eq!(after.hurt_count, HurtCount::new(3).unwrap());
 }
 
+const RETAINED_APPEARANCE_ITEMS: [Item; 5] = [
+    Item::VariaSuit,
+    Item::GravitySuit,
+    Item::SpaceJump,
+    Item::ScrewAttack,
+    Item::SpeedBooster,
+];
+
 #[test]
 fn appearance_inputs_select_suit_and_spin_from_the_saved_items() {
     #[derive(serde::Serialize)]
@@ -533,13 +541,7 @@ fn appearance_inputs_select_suit_and_spin_from_the_saved_items() {
     }
 
     let running = upright(Action::Running);
-    let switched_on = set_of([
-        Item::VariaSuit,
-        Item::GravitySuit,
-        Item::SpaceJump,
-        Item::ScrewAttack,
-        Item::SpeedBooster,
-    ]);
+    let switched_on = set_of(RETAINED_APPEARANCE_ITEMS);
     let given = Inputs {
         items: switched_on.into(),
         ..inputs(running, running)
