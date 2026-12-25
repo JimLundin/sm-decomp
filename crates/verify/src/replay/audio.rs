@@ -462,7 +462,7 @@ fn validate_order(fixture: &Fixture) -> Result<(), ProviderFault> {
     }
 }
 
-fn within(cuts: &[Cut], index: usize, at: Instant) -> bool {
+fn is_within_cut(cuts: &[Cut], index: usize, at: Instant) -> bool {
     let previous = index.checked_sub(1).and_then(|previous| cuts.get(previous));
     let after_previous = !matches!(previous, Some(preceding) if at <= preceding.at);
     matches!(cuts.get(index), Some(cut) if at <= cut.at) && after_previous
@@ -502,7 +502,7 @@ fn frames(
             break;
         }
         let FrameWork { offers, service } = frame_work(fixture, writes, index, &mut presented)?;
-        let in_frame = |at: &&Instant| within(&fixture.cuts, index, **at);
+        let in_frame = |at: &&Instant| is_within_cut(&fixture.cuts, index, **at);
         let effect = completed.iter().filter(in_frame).count();
         let before = earlier_turns(&completed, in_frame, service, effect);
         let after = effect.saturating_sub(before);
@@ -542,7 +542,7 @@ fn frame_work(
         at,
     } in writes
         .iter()
-        .filter(|write| within(&fixture.cuts, index, write.at))
+        .filter(|write| is_within_cut(&fixture.cuts, index, write.at))
     {
         let _ = service.get_or_insert(at);
         if byte != 0 && byte != presented[line] {
