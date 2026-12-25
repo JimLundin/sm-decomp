@@ -765,7 +765,7 @@ impl Run {
             .timing
             .intro_permissions()
             .covers(&self.row, observed.cut)
-            && intro_draw_boundary(observed.cut)
+            && is_draw_boundary(observed.cut)
         {
             pairs.expected.push(Observation::quantity(
                 "front-end.random",
@@ -925,7 +925,7 @@ impl Run {
     }
 }
 
-const fn intro_draw_boundary(cut: u64) -> bool {
+const fn is_draw_boundary(cut: u64) -> bool {
     matches!(
         cut,
         569 | 2219
