@@ -230,10 +230,10 @@ fn save_word(button: ControllerButton) -> Option<u16> {
     }
 }
 
-fn button(value: u16) -> Binding {
+const fn button(value: u16) -> Binding {
     match pad::single_button(value) {
-        Some(button) if button != UNSAVED_BUTTON => Binding::Button(button),
-        Some(_) | None => Binding::Unrecognized(OpaqueValue::Word(value)),
+        Some(UNSAVED_BUTTON) | None => Binding::Unrecognized(OpaqueValue::Word(value)),
+        Some(button) => Binding::Button(button),
     }
 }
 
