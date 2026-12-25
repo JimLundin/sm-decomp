@@ -173,7 +173,7 @@ pub(crate) fn map_squares(MapCells(rows): &MapCells) -> std::collections::BTreeS
     squares
 }
 
-pub(crate) fn map_cells<'a>(squares: impl IntoIterator<Item = &'a MapSquare>) -> Option<MapCells> {
+pub(crate) fn map_cells(squares: &std::collections::BTreeSet<MapSquare>) -> Option<MapCells> {
     let MapCells(mut rows) = MapCells::default();
     for &MapSquare(square) in squares {
         let index = u32::from(square);
