@@ -115,8 +115,11 @@ impl Samus {
             Getaway::Travelling(side) => {
                 let situation = classify(self.pose)?;
                 let made = her.getaway_moves(side, &mut tick)?;
-                let mut selection = her.choose_pose(situation, &made, &tick);
-                selection.choice = getaway_choice(self.pose, Some(selection.choice));
+                let chosen = her.choose_pose(situation, &made, &tick);
+                let selection = Selection {
+                    choice: getaway_choice(self.pose, Some(chosen.choice)),
+                    ..chosen
+                };
                 MovementSelection { made, selection }
             }
         };
