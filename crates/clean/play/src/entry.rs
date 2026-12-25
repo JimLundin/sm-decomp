@@ -18,7 +18,7 @@ pub enum Belonging {
     Shots,
 }
 
-const HUD_MAP_ROW_SHIFT: i32 = 1;
+const MAP_ROW_SHIFT: i32 = 1;
 const BLOCKS_PER_SCREEN: u16 = 16;
 
 #[must_use]
@@ -26,7 +26,7 @@ pub fn room_map(place: Pair<i32>, size: Pair<u8>) -> hud::Room {
     hud::Room {
         cell: Pair {
             x: place.x,
-            y: place.y.saturating_add(HUD_MAP_ROW_SHIFT),
+            y: place.y.saturating_add(MAP_ROW_SHIFT),
         },
         blocks: Pair {
             x: u16::from(size.x).saturating_mul(BLOCKS_PER_SCREEN),
