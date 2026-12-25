@@ -16,7 +16,7 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     let image = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let rom = image.lorom();
     let samus = played::samus::seed(&prior.wram, &appearance::Content::load(&sources.rom)?)?;
-    let (state, content) = first_owners(&prior, &image, samus.movement.position)?;
+    let StandingOwners { state, content } = first_owners(&prior, &image, samus.movement.position)?;
     let mut production = Production::admit_scene_state(
         state,
         game::production::SceneContent::Blackout(Box::new(content)),
@@ -61,11 +61,16 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     compared(165, &hud::expected(&current)?, &hud::actual(&production)?)
 }
 
+struct StandingOwners {
+    state: game::State,
+    content: blackout::Content,
+}
+
 fn first_owners(
     prior: &oracle_record::FrameRecord,
     image: &Rom,
     position: types::Position,
-) -> Result<(game::State, blackout::Content), Outcome> {
+) -> Result<StandingOwners, Outcome> {
     let assets = crate::replay::cartridge::from_rom(image)?;
     let format = game::exact::save_files::Format(assets.save.clone());
     let rom = image.lorom();
@@ -77,15 +82,15 @@ fn first_owners(
     } = seed::read(prior, rom, &format, super::Entry::Ordinary)?;
     let hud = carried_hud(prior, &assets.screens, &mut state)?;
     let standing = assets.standing_samus.clone();
-    Ok((
-        game::State {
+    Ok(StandingOwners {
+        state: game::State {
             mode: Some(game::ModeState::Blackout(Box::new(state))),
             video: Some(video.into()),
             cartridge: Some(cartridge),
             frame_clock: Some(clock),
             ..game::State::default()
         },
-        blackout::Content {
+        content: blackout::Content {
             figures: assets.looks.clock.clone(),
             format,
             standing: Some(standing),
@@ -99,7 +104,7 @@ fn first_owners(
             }),
             scoped_supplies: Some(seed::supplies(prior)?),
         },
-    ))
+    })
 }
 
 fn carried_hud(
