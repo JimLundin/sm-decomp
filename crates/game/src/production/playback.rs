@@ -87,16 +87,33 @@ pub(super) fn actor_turn(
     scenes::playback::play_actor_turn(phase, &content.0, readings)
 }
 
+struct Binding {
+    action: PadAction,
+    button: Buttons,
+}
+
 #[must_use]
 pub fn buttons(actions: Set<PadAction>) -> Buttons {
     let bindings = [
-        (PadAction::Left, button::LEFT),
-        (PadAction::Jump, button::JUMP),
-        (PadAction::Fire, button::SHOOT),
-        (PadAction::AimUp, button::AIM_UP),
+        Binding {
+            action: PadAction::Left,
+            button: button::LEFT,
+        },
+        Binding {
+            action: PadAction::Jump,
+            button: button::JUMP,
+        },
+        Binding {
+            action: PadAction::Fire,
+            button: button::SHOOT,
+        },
+        Binding {
+            action: PadAction::AimUp,
+            button: button::AIM_UP,
+        },
     ];
     bindings
         .into_iter()
-        .filter(|(action, _)| actions.contains(*action))
-        .fold(Buttons::default(), |bits, (_, button)| bits.union(button))
+        .filter(|row| actions.contains(row.action))
+        .fold(Buttons::default(), |bits, row| bits.union(row.button))
 }
