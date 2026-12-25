@@ -958,10 +958,9 @@ fn sprite_observations(
 ) -> Result<(), Outcome> {
     let quantity =
         |field, value| Observation::quantity(format!("flight.sprite.{kind}.{field}"), value);
-    let placement = if sprite.is_some() {
-        SpritePlacement::Placed
-    } else {
-        SpritePlacement::Absent
+    let placement = match sprite {
+        Some(_) => SpritePlacement::Placed,
+        None => SpritePlacement::Absent,
     };
     fields.push(Observation::encoded(
         &format!("flight.sprite.{kind}.placed"),
