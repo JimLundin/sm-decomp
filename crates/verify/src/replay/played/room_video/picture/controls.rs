@@ -305,10 +305,7 @@ fn first_light_shows_the_ready_common_sprite_colour() -> Result<(), Outcome> {
     assert!(lit(&native));
     let sprites = SpritePicture::published(&sample.oam, &native)?;
     let ink = sprites.ink(&sample.vram)?;
-    let hits: Vec<_> = ink
-        .iter()
-        .filter(|pixel| (pixel.x, pixel.y) == (136, 93))
-        .collect();
+    let hits = Vec::from_iter(ink.iter().filter(|pixel| (pixel.x, pixel.y) == (136, 93)));
     let [pixel] = hits.as_slice() else {
         panic!("expected one opaque sprite sample")
     };
