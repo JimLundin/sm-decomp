@@ -512,22 +512,22 @@ pub(crate) fn expected(
 }
 
 fn stage(current: &FrameRecord, flow: u16) -> Result<Stage, Outcome> {
-    Ok(if flow == LOADING_FLOW {
-        Stage::Complete
+    if flow == LOADING_FLOW {
+        Ok(Stage::Complete)
     } else {
         match word(current, SCENE)? {
-            0xc699 => Stage::Pending,
-            0xc79c | 0xc7ca => Stage::Revealing,
-            0xa38f => Stage::Caption,
-            0xc9f9 => Stage::Rightward,
-            0xca36 => Stage::Banking,
-            0xca85 => Stage::Leftward,
-            0xcad0 => Stage::Still,
-            0xcade => Stage::Sliding,
-            0xcadf => Stage::Leaving,
-            _ => return Err(data_failure(Some(current.index), "flight observed stage")),
+            0xc699 => Ok(Stage::Pending),
+            0xc79c | 0xc7ca => Ok(Stage::Revealing),
+            0xa38f => Ok(Stage::Caption),
+            0xc9f9 => Ok(Stage::Rightward),
+            0xca36 => Ok(Stage::Banking),
+            0xca85 => Ok(Stage::Leftward),
+            0xcad0 => Ok(Stage::Still),
+            0xcade => Ok(Stage::Sliding),
+            0xcadf => Ok(Stage::Leaving),
+            _ => Err(data_failure(Some(current.index), "flight observed stage")),
         }
-    })
+    }
 }
 
 fn expected_picture(current: &FrameRecord, stage: Stage) -> Result<Vec<Observation>, Outcome> {
