@@ -308,15 +308,18 @@ fn run_door(vector: &Vector) {
         | Setup::ShaftExit
         | Setup::RunBlockScripts => None,
     };
-    let sealed = if let Some(selected) = version {
-        let top = cell(vector.input.door_top.expect("a door top"));
-        match start_room_setup(selected, top, &mut grid).expect("a door inside the shaft") {
-            RoomSetup::Unchanged => None,
-            RoomSetup::Sealed(next) => Some(next),
+    let sealed = match version {
+        Some(selected) => {
+            let top = cell(vector.input.door_top.expect("a door top"));
+            match start_room_setup(selected, top, &mut grid).expect("a door inside the shaft") {
+                RoomSetup::Unchanged => None,
+                RoomSetup::Sealed(next) => Some(next),
+            }
         }
-    } else {
-        assert_eq!(vector.input.setup, Setup::RunBlockScripts);
-        None
+        None => {
+            assert_eq!(vector.input.setup, Setup::RunBlockScripts);
+            None
+        }
     };
     let placement_before_scripts = sealed.unwrap_or(carried_placement);
     let haze = match sealed {
