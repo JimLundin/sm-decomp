@@ -213,20 +213,22 @@ fn check_drawn_pixels(record: &FrameRecord, vram: &[u16]) -> Result<(), Outcome>
 }
 
 fn exact_strip_observations(clock: FightRibs, vram: &[u16]) -> Vec<Observation> {
-    let mut fields = Vec::from(clock_fields(clock).unwrap());
-    fields.extend(
-        [UPPER_FIELD, LOWER_FIELD]
-            .into_iter()
-            .zip(STRIP_STARTS)
-            .map(|(field, start)| Observation {
-                field: field.into(),
-                bytes: vram[span(start)]
-                    .iter()
-                    .flat_map(|word| word.to_le_bytes())
-                    .collect(),
-            }),
-    );
-    fields
+    clock_fields(clock)
+        .unwrap()
+        .into_iter()
+        .chain(
+            [UPPER_FIELD, LOWER_FIELD]
+                .into_iter()
+                .zip(STRIP_STARTS)
+                .map(|(field, start)| Observation {
+                    field: field.into(),
+                    bytes: vram[span(start)]
+                        .iter()
+                        .flat_map(|word| word.to_le_bytes())
+                        .collect(),
+                }),
+        )
+        .collect()
 }
 
 fn check_first_reveal(
