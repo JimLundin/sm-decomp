@@ -307,18 +307,35 @@ pub(crate) fn compare_shaft_background(
     Ok(())
 }
 
-const fn expected_shaft_background(
+fn expected_shaft_background(
     trace: &super::witnesses::shaft::Background,
     cut: u64,
 ) -> ShaftBackground {
-    if cut >= trace.tiles_from {
-        ShaftBackground::BackgroundTransferred
-    } else if cut >= trace.effects_transferred {
-        ShaftBackground::EffectsTransferred
-    } else if cut >= trace.effects_from {
-        ShaftBackground::EffectsPrepared
-    } else {
-        ShaftBackground::Pending
+    struct BackgroundTransition {
+        from_cut: u64,
+        phase: ShaftBackground,
+    }
+
+    let transitions = [
+        BackgroundTransition {
+            from_cut: trace.tiles_from,
+            phase: ShaftBackground::BackgroundTransferred,
+        },
+        BackgroundTransition {
+            from_cut: trace.effects_transferred,
+            phase: ShaftBackground::EffectsTransferred,
+        },
+        BackgroundTransition {
+            from_cut: trace.effects_from,
+            phase: ShaftBackground::EffectsPrepared,
+        },
+    ];
+    let reached_transition = transitions
+        .into_iter()
+        .find(|transition| cut >= transition.from_cut);
+    match reached_transition {
+        Some(reached) => reached.phase,
+        None => ShaftBackground::Pending,
     }
 }
 
