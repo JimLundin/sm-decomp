@@ -39,7 +39,7 @@ fn his_room(ridley: CeresRidley, energy: u16, doors: Vec<CeresDoor>) -> State {
     room
 }
 
-fn into_the_left_side() -> CeresRidley {
+fn approaching_left_wall() -> CeresRidley {
     flying(
         FlightPhase::Slowing,
         Pair { x: 41, y: 100 },
@@ -87,7 +87,7 @@ fn her_energy_as_the_frame_starts_reaches_his_hover() {
 
 #[test]
 fn his_sideways_shake_reaches_the_rooms_quake() {
-    let mut room = his_room(into_the_left_side(), 99, Vec::new());
+    let mut room = his_room(approaching_left_wall(), 99, Vec::new());
     let _ = play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
     let ridley = room.station.actors.ridley().unwrap();
     assert_eq!(ridley.position.x, Wrapping(40));
@@ -242,7 +242,7 @@ fn a_door_finds_his_shake_under_way_and_starts_none() {
     let outputs = play(&mut steady, types::Buttons::default(), Stage::Escape).unwrap();
     assert!(outputs.station.ceres_doors[0].shake.is_some());
 
-    let mut room = his_room(into_the_left_side(), 99, vec![far_door()]);
+    let mut room = his_room(approaching_left_wall(), 99, vec![far_door()]);
     let hover_outputs = play(&mut room, types::Buttons::default(), Stage::Escape).unwrap();
     assert_eq!(hover_outputs.station.ceres_doors[0].shake, None);
     let shake = room.quake.shake.expect("his shake runs");
