@@ -3,7 +3,7 @@ use crate::record::lsnes::{RawError, blank, decode, decode_selected, read};
 use crate::record::{
     ApuAccess, ApuAccessKind, Beam, CpuMode, Cut, Nmi, NmiKind, PadPoll, ScanHeight,
 };
-use std::io::{ErrorKind, Write as _};
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
