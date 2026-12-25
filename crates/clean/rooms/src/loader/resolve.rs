@@ -109,6 +109,32 @@ fn validate_population_coverage(plan: &VersionPlan) -> Result<(), RoomLoadRefusa
     }
 }
 
+struct RoomStartTarget {
+    room_id: RoomId,
+    entrance: Entrance,
+}
+
+impl RoomStartTarget {
+    fn from_request(
+        request: RoomLoadRequest,
+        content: &LoaderContent,
+    ) -> Result<Self, RoomLoadRefusal> {
+        Ok(match request {
+            RoomLoadRequest::Into { room, entrance } => Self {
+                room_id: room,
+                entrance,
+            },
+            RoomLoadRequest::Named(start) => {
+                let named = content.named_starts[start].ok_or(RoomLoadRefusal::UnsupportedStart)?;
+                Self {
+                    room_id: named.room,
+                    entrance: Entrance::Place(named.place),
+                }
+            }
+        })
+    }
+}
+
 impl<'c> RoomAndEntrance<'c> {
     pub(crate) fn through(
         id: DoorwayId,
@@ -131,13 +157,8 @@ impl<'c> RoomAndEntrance<'c> {
         request: RoomLoadRequest,
         content: &'c LoaderContent,
     ) -> Result<Self, RoomLoadRefusal> {
-        let (room_id, entrance) = match request {
-            RoomLoadRequest::Into { room, entrance } => (room, entrance),
-            RoomLoadRequest::Named(start) => {
-                let named = content.named_starts[start].ok_or(RoomLoadRefusal::UnsupportedStart)?;
-                (named.room, Entrance::Place(named.place))
-            }
-        };
+        let RoomStartTarget { room_id, entrance } =
+            RoomStartTarget::from_request(request, content)?;
         let plan = content.rooms.get(&room_id);
         let place = match entrance {
             Entrance::Doorway(_) => None,
