@@ -264,10 +264,13 @@ impl Baby {
 
     #[must_use]
     pub fn restore(self, program: &BabyProgram) -> Option<Self> {
-        match self.cursor {
-            Some(cursor) => Self::held_show(cursor, program).map(|_| self),
-            None if self.position.is_none() => Some(self),
-            None => None,
+        match self {
+            Self {
+                cursor: Some(cursor),
+                ..
+            } => Self::held_show(cursor, program).map(|_| self),
+            Self::NEW => Some(self),
+            _ => None,
         }
     }
 
