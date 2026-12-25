@@ -526,18 +526,15 @@ fn played_options(
             }
         }
     }
-    if !remainder.is_empty()
+    if (!remainder.is_empty()
         || [&sources.cache, &sources.rom, &sources.lock]
             .iter()
-            .any(|path| path.as_os_str().is_empty())
-    {
-        return Err(USAGE.to_owned());
-    }
-    if (schedule.is_some() || census_path.is_some())
-        && (row != lag_schedule::ROW
-            || first_cut != 0
-            || last_cut != lag_schedule::LAST
-            || (schedule.is_some() && census_path.is_some()))
+            .any(|path| path.as_os_str().is_empty()))
+        || ((schedule.is_some() || census_path.is_some())
+            && (row != lag_schedule::ROW
+                || first_cut != 0
+                || last_cut != lag_schedule::LAST
+                || (schedule.is_some() && census_path.is_some())))
     {
         return Err(USAGE.to_owned());
     }
