@@ -60,7 +60,7 @@ pub(super) fn fields(
     let bad = || data_failure(Some(record.index), "Ceres countdown drawing");
     let display = crate::ppu::registers(&record.ppu);
     if display.is_forced_blank()
-        || display.brightness.0 == 0
+        || display.brightness == game::state::video::Brightness(0)
         || !display.main_screen.contains(Layer::Objects)
     {
         return Ok(ClockObservations::default());
