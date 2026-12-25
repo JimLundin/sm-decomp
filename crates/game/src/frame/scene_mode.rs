@@ -21,14 +21,15 @@ pub(super) fn options_file(
         intro,
     };
 
-    if way == scenes::options::WayOut::CeresBegins {
+    Ok(if way == scenes::options::WayOut::CeresBegins {
         let pending = scenes::arrival::SavedArrival::released(way, selected, light)
             .map_err(|_| Fault::HandedOn(way))?;
-        return Ok(Screen::SavedArrival(Box::new(pending)));
-    }
-    let entry = intro_file(way, begins, selected).ok_or(Fault::HandedOn(way))?;
-    let begun = intro::begins(entry.settings.language).map_err(|_| Fault::IntroLanguage)?;
-    Ok(Screen::Intro(Box::new(PlayingIntro::begin(begun, &entry))))
+        Screen::SavedArrival(Box::new(pending))
+    } else {
+        let entry = intro_file(way, begins, selected).ok_or(Fault::HandedOn(way))?;
+        let begun = intro::begins(entry.settings.language).map_err(|_| Fault::IntroLanguage)?;
+        Screen::Intro(Box::new(PlayingIntro::begin(begun, &entry)))
+    })
 }
 
 pub(super) const fn options_settings(
