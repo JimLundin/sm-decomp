@@ -382,7 +382,10 @@ impl SpanLength {
 
     #[must_use]
     pub const fn across(near: Px, far: Px) -> Self {
-        let cells = far.0.wrapping_sub(near.0 & !IN_CELL) >> CELL_BITS;
+        let Wrapping(near_pixels) = near;
+        let Wrapping(far_pixels) = far;
+        let aligned_near = near_pixels & !IN_CELL;
+        let cells = bounded::subtract_words(far_pixels, aligned_near) >> CELL_BITS;
         Self(bounded::Bounded::clamped(cells.wrapping_add(1)))
     }
 }
