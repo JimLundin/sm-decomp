@@ -123,7 +123,7 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
         let mut restored = live.restore_from(&saved).unwrap();
         let output = live.advance(SceneFrame::Departure(&input).into()).unwrap();
         if matches!(output.escape(), Some(Output::Explosion(_))) {
-            check_current_dispatch_owners(&restored, &input, cut)?;
+            check_dispatch_owners(&restored, &input, cut)?;
             let replayed = restored
                 .advance(SceneFrame::Departure(&input).into())
                 .unwrap();
@@ -146,7 +146,7 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
     ))
 }
 
-fn check_current_dispatch_owners(
+fn check_dispatch_owners(
     shaft: &game::production::Production,
     input: &game::production::played::departure::Input,
     cut: u64,
