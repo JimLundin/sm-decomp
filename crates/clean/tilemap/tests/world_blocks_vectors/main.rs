@@ -5,7 +5,6 @@ use std::fmt::{Debug, Formatter};
 
 use core::num;
 
-use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
 use sound::{CueId, EffectOccasion, EffectOffer};
 use tilemap::block_program::{
@@ -542,7 +541,7 @@ struct AskRow {
 
 fn grid_cell<'de, D: Deserializer<'de>>(deserializer: D) -> Result<GridCell, D::Error> {
     let at = VectorPoint::<u16>::deserialize(deserializer)?;
-    GridCell::try_from(at.pair()).map_err(D::Error::custom)
+    GridCell::try_from(at.pair()).map_err(serde::de::Error::custom)
 }
 
 #[derive(Deserialize)]
@@ -608,7 +607,9 @@ impl<'de> Deserialize<'de> for ByBody {
         if String::deserialize(deserializer)? == "ByBody" {
             Ok(Self)
         } else {
-            Err(D::Error::custom("a touch given as a word is \"ByBody\""))
+            Err(serde::de::Error::custom(
+                "a touch given as a word is \"ByBody\"",
+            ))
         }
     }
 }
@@ -1245,7 +1246,7 @@ fn running(reactions: &Reactions, row: &RunningRow) -> Place {
     );
     let steps = &reactions[&name].scripts[script];
     let cursor = cursor(steps, row.next, frames(row.wait));
-    let CursorReading { next, wait } = next_and_wait(cursor);
+    let CursorReading { next, wait } = read_cursor(cursor);
     assert_eq!(
         (next, wait),
         (row.next, row.wait),
@@ -1284,7 +1285,7 @@ struct CursorReading {
     wait: u16,
 }
 
-fn next_and_wait(cursor: Cursor) -> CursorReading {
+fn read_cursor(cursor: Cursor) -> CursorReading {
     let next = match cursor.at {
         At::On(StepIndex(on)) => on.checked_add(1).expect("a step's number"),
         At::Before(StepIndex(before)) => before,
