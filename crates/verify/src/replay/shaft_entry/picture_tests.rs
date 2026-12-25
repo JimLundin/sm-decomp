@@ -138,8 +138,7 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
         assert_eq!(expected_picture == stale_picture, record.index == 221);
     }
 
-    let mut repeated = crate::ppu::registers(&entry.ppu);
-    repeated.mode7.centre = [4, 6];
+    let repeated = with_affine_centre(crate::ppu::registers(&entry.ppu), [4, 6]);
     let crate::replay::compare::ObservationLanes {
         expected,
         actual: repeated_picture,
@@ -149,14 +148,20 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
         "a wrapped identity ignores its pivot"
     );
 
-    let mut live = crate::ppu::registers(&shaft.ppu);
-    live.mode7.centre = live.mode7.centre.map(|axis| axis ^ 0x6000);
+    let shaft_registers = crate::ppu::registers(&shaft.ppu);
+    let first_sample = with_affine_centre(
+        shaft_registers,
+        shaft_registers.mode7.centre.map(|axis| axis ^ 0x6000),
+    );
     let crate::replay::compare::ObservationLanes {
         expected: expected_shaft,
         actual,
-    } = affine_publication(&shaft, &live)?;
+    } = affine_publication(&shaft, &first_sample)?;
     assert!(expected_shaft == actual, "unused physical pivot bits");
-    live.mode7.centre = live.mode7.centre.map(|axis| axis ^ 0x0020);
+    let live = with_affine_centre(
+        first_sample,
+        first_sample.mode7.centre.map(|axis| axis ^ 0x0020),
+    );
     let crate::replay::compare::ObservationLanes {
         expected: expected_live,
         actual: actual_live,
@@ -164,4 +169,10 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
     let pivot_changed_picture = expected_live != actual_live;
     assert!(pivot_changed_picture, "an active tilted pivot");
     Ok(())
+}
+
+fn with_affine_centre(registers: Registers, centre: [i16; 2]) -> Registers {
+    let base = registers.mode7;
+    let mode7 = Mode7 { centre, ..base };
+    Registers { mode7, ..registers }
 }
