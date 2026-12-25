@@ -1447,20 +1447,11 @@ fn check_passage_turn(
     compare_passage_fade((run.view().unwrap().state, run.view().unwrap().clock), turn)
 }
 
-struct PassageReplayCase<'a> {
-    archive: &'a str,
-    allowed_turns: &'a [std::ops::RangeInclusive<u64>],
-}
-
-fn replay_passage_turns(cases: &[PassageReplayCase<'_>]) {
+fn replay_passage_turns(cases: &[(&str, &[std::ops::RangeInclusive<u64>])]) {
     let sources = sources();
     let lock = super::read_lock(&sources).unwrap();
     let content = super::ordinary::Content::load(&sources.rom).unwrap();
-    for &PassageReplayCase {
-        archive: row,
-        allowed_turns: windows,
-    } in cases
-    {
+    for &(row, windows) in cases {
         let end = windows.iter().map(|window| *window.end()).max().unwrap();
         let mut rows = super::open_rows(&sources, &lock, row).unwrap();
         let seed = rows.record(0).unwrap();
@@ -1480,18 +1471,9 @@ fn replay_passage_turns(cases: &[PassageReplayCase<'_>]) {
 #[ignore = "pinned record cache and player ROM"]
 fn brightening_steps_doors_on_work_start() {
     replay_passage_turns(&[
-        PassageReplayCase {
-            archive: "chain-any-0003-DFD7",
-            allowed_turns: &[305..=309, 343..=344],
-        },
-        PassageReplayCase {
-            archive: "chain-any-0005-E06B",
-            allowed_turns: &[281..=285, 319..=320],
-        },
-        PassageReplayCase {
-            archive: "chain-any-0010-DF8D",
-            allowed_turns: &[239..=243, 277..=278],
-        },
+        ("chain-any-0003-DFD7", &[305..=309, 343..=344]),
+        ("chain-any-0005-E06B", &[281..=285, 319..=320]),
+        ("chain-any-0010-DF8D", &[239..=243, 277..=278]),
     ]);
 }
 
@@ -1499,14 +1481,8 @@ fn brightening_steps_doors_on_work_start() {
 #[ignore = "pinned record cache and player ROM"]
 fn darkening_applies_only_reported_actor_turns() {
     replay_passage_turns(&[
-        PassageReplayCase {
-            archive: "chain-any-0003-DFD7",
-            allowed_turns: &[185..=189, 223..=224],
-        },
-        PassageReplayCase {
-            archive: "chain-any-0006-E0B5",
-            allowed_turns: std::slice::from_ref(&(1615..=1634)),
-        },
+        ("chain-any-0003-DFD7", &[185..=189, 223..=224]),
+        ("chain-any-0006-E0B5", std::slice::from_ref(&(1615..=1634))),
     ]);
 }
 
