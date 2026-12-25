@@ -65,8 +65,8 @@ impl FileSelectState {
             LoadNext::Step(next) => FileSelectStage::Loading(next),
             LoadNext::MenuReady => FileSelectStage::Menu(MenuState {
                 phase: MenuPhase::LoadEnding,
-                cursor: cursor::starting_item(save),
-                copy_and_clear: cursor::offer(save),
+                cursor: cursor::starting_item(save.last_chosen()),
+                copy_and_clear: cursor::offer(save.files()),
                 fade_wait: pace.restart(),
             }),
         };

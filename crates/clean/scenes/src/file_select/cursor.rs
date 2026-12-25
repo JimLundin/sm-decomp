@@ -1,7 +1,6 @@
 use crate::file_select::phase::{CopyAndClear, MenuItem};
-use types::file_select::Slot;
+use types::{Set, file_select::Slot};
 
-use crate::file_select::input::SaveMemory;
 use crate::menu::{self, CursorStep};
 
 struct Skip {
@@ -44,13 +43,13 @@ fn past_skips(next: MenuItem, step: CursorStep) -> MenuItem {
 }
 
 #[must_use]
-pub(crate) fn starting_item(save: &impl SaveMemory) -> MenuItem {
-    MenuItem::File(save.last_chosen().unwrap_or(Slot::First))
+pub(crate) fn starting_item(last_chosen: Option<Slot>) -> MenuItem {
+    MenuItem::File(last_chosen.unwrap_or(Slot::First))
 }
 
 #[must_use]
-pub(crate) fn offer(save: &impl SaveMemory) -> CopyAndClear {
-    if save.files().is_empty() {
+pub(crate) fn offer(files: Set<Slot>) -> CopyAndClear {
+    if files.is_empty() {
         CopyAndClear::NotOffered
     } else {
         CopyAndClear::Offered
