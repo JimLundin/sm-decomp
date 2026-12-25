@@ -33,12 +33,13 @@ fn every_echo_subset_leaves_effect_ownership_alone() {
     let fixture = effect_fixture(effect);
     let reservations = BTreeSet::from([EffectVoiceId::V2, EffectVoiceId::V5]);
     for mask in 0u16..256 {
-        let selected: BTreeSet<_> = identities
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| mask & (1 << i) != 0)
-            .map(|(_, v)| *v)
-            .collect();
+        let selected = BTreeSet::from_iter(
+            identities
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| mask & (1 << i) != 0)
+                .map(|(_, v)| *v),
+        );
         let mut state = effect_state(&fixture, mix);
         state.song = song.clone();
         state.song.mix.echo_voices.clone_from(&selected);
