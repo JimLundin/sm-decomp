@@ -453,9 +453,10 @@ impl Room {
         }
         let camera = point(row.camera.unwrap());
         if row.advance == Some(ProgramAdvance::Skipped) {
-            return Observed::new(self.vent(), &content.programs, Opportunity::Held);
+            Observed::new(self.vent(), &content.programs, Opportunity::Held)
+        } else {
+            self.offer(row, camera, content)
         }
-        self.offer(row, camera, content)
     }
 
     fn offer(&mut self, row: &TurnRow, camera: Pair<Px>, content: &VentContent) -> Observed {
