@@ -1,7 +1,7 @@
 use core::num::Wrapping;
 use data::level::{
-    BlockKind, Slope as LevelSlope,
-    slope::{Shape as LevelShape, Slopes, Square, Surface},
+    self, BlockKind,
+    slope::{Slopes, Square, Surface},
 };
 use game::production::{
     played::{self, passage},
@@ -325,7 +325,7 @@ fn place(
         .and_then(|row| row.checked_add(x))
         .and_then(|index| level.get_mut(index))
         .ok_or(LoadFault::Geometry)?;
-    block.kind = BlockKind::Slope(LevelSlope::packed(
+    block.kind = BlockKind::Slope(level::Slope::packed(
         placement.shape,
         placement.flip,
         RoomMarkFlag::Clear,
@@ -337,7 +337,7 @@ fn load(case: &Terrain, assets: &data::assets::Content) -> Result<passage::Room,
     let [width, height] = case.size;
     let mut rooms = assets.rooms.clone();
     let mut room = super::authored_room(&rooms, width, height);
-    let blank = LevelShape::Square(Square {
+    let blank = level::slope::Shape::Square(Square {
         quarters: [Quarter::Open; 4],
     });
     let slots = case
@@ -352,11 +352,13 @@ fn load(case: &Terrain, assets: &data::assets::Content) -> Result<passage::Room,
     let mut shapes = Vec::from_iter(std::iter::repeat_n(blank, slots));
     for shape in &case.shapes {
         shapes[usize::from(shape.key)] = match shape.form {
-            ShapeForm::Surface { depths, factor } => LevelShape::Surface(Surface {
+            ShapeForm::Surface { depths, factor } => level::slope::Shape::Surface(Surface {
                 tops: depths,
                 factor,
             }),
-            ShapeForm::Square { square } => LevelShape::Square(Square { quarters: square }),
+            ShapeForm::Square { square } => {
+                level::slope::Shape::Square(Square { quarters: square })
+            }
         };
     }
 
