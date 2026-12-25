@@ -821,12 +821,13 @@ fn check_picture(
     report: &ExplosionReport,
     state: &ExplosionState,
 ) {
-    let Some(picture) = &report.picture else {
-        gaps.check("picture", &expected, &Some("none"));
-        return;
-    };
-    gaps.check("plane", &transform(state.pose), &picture.plane);
-    gaps.check("picture", &expected, &Some("draws"));
+    match &report.picture {
+        None => gaps.check("picture", &expected, &Some("none")),
+        Some(picture) => {
+            gaps.check("plane", &transform(state.pose), &picture.plane);
+            gaps.check("picture", &expected, &Some("draws"));
+        }
+    }
 }
 
 #[derive(Default)]
