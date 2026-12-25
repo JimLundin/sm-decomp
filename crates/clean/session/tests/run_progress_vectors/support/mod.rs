@@ -151,7 +151,7 @@ impl From<TankNames> for Supply {
 }
 
 #[derive(Deserialize)]
-#[serde(try_from = "Vec<T>", bound(deserialize = "T: Deserialize<'de>"))]
+#[serde(try_from = "Vec<T>")]
 struct UniqueMembers<T: Ord>(BTreeSet<T>);
 
 impl<T: Ord> TryFrom<Vec<T>> for UniqueMembers<T> {
