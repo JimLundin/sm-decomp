@@ -489,10 +489,11 @@ fn verify_slope(
             picture_source.bit5,
         )
         .map_err(|_| data_failure(None, "shaft packed slope shape"))?;
-    if *live != resolved {
-        return Err(data_failure(None, "shaft packed slope geometry or flag"));
+    if *live == resolved {
+        Ok(())
+    } else {
+        Err(data_failure(None, "shaft packed slope geometry or flag"))
     }
-    Ok(())
 }
 
 pub(crate) fn fields(
