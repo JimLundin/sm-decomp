@@ -1300,9 +1300,9 @@ const FIGHT_PICTURE: u16 = 200;
 const DISCOVERY_PICTURE: u16 = 201;
 const INTRO_OLD_PICTURE: u16 = 99;
 
-fn doorway_plan(room: &str, rule: DoorRule) -> DoorwayPlan {
+fn doorway_plan(room: RoomId, rule: DoorRule) -> DoorwayPlan {
     DoorwayPlan {
-        room: room_id(room),
+        room,
         rule,
         items_dark: rooms::doors::ItemVisibility::Visible,
     }
@@ -1310,6 +1310,12 @@ fn doorway_plan(room: &str, rule: DoorRule) -> DoorwayPlan {
 
 fn content() -> LoaderContent {
     plans().prepare()
+}
+
+struct DoorwayFixture {
+    id: DoorwayId,
+    room: RoomId,
+    rule: DoorRule,
 }
 
 fn plans() -> LoaderPlans {
@@ -1334,21 +1340,31 @@ fn plans() -> LoaderPlans {
     };
     LoaderPlans {
         rooms,
-        doorways: BTreeMap::from([
-            (
-                doorway("IntoShaft"),
-                doorway_plan("Hall", DoorRule::ToCeresElevatorShaft),
-            ),
-            (
-                doorway("FromVault"),
-                doorway_plan("Hall", DoorRule::Nothing),
-            ),
-            (doorway("IntoVast"), doorway_plan("Vast", DoorRule::Nothing)),
-            (
-                doorway("IntoAttic"),
-                doorway_plan("Attic", DoorRule::Nothing),
-            ),
-        ]),
+        doorways: BTreeMap::from(
+            [
+                DoorwayFixture {
+                    id: doorway("IntoShaft"),
+                    room: room_id("Hall"),
+                    rule: DoorRule::ToCeresElevatorShaft,
+                },
+                DoorwayFixture {
+                    id: doorway("FromVault"),
+                    room: room_id("Hall"),
+                    rule: DoorRule::Nothing,
+                },
+                DoorwayFixture {
+                    id: doorway("IntoVast"),
+                    room: room_id("Vast"),
+                    rule: DoorRule::Nothing,
+                },
+                DoorwayFixture {
+                    id: doorway("IntoAttic"),
+                    room: room_id("Attic"),
+                    rule: DoorRule::Nothing,
+                },
+            ]
+            .map(|row| (row.id, doorway_plan(row.room, row.rule))),
+        ),
         named_starts,
         tilesets: BTreeMap::from([
             (
@@ -1417,9 +1433,10 @@ fn with_hazy(content: &LoaderContent, setup: &HazeSetupRecord) -> LoaderContent 
         ..calm(CellPictures::CalmCells)
     });
     let _ = plans.rooms.insert(room_id("Hazy"), hazy);
-    let _ = plans
-        .doorways
-        .insert(doorway("IntoHazy"), doorway_plan("Hazy", DoorRule::Nothing));
+    let _ = plans.doorways.insert(
+        doorway("IntoHazy"),
+        doorway_plan(room_id("Hazy"), DoorRule::Nothing),
+    );
     plans.prepare()
 }
 
