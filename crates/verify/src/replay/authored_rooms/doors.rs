@@ -298,10 +298,7 @@ impl DoorCase {
                     .any(|p| p.version == self.version && p.footprint.contains(&point))
             })
             .collect();
-        let positions: Vec<_> = contacts
-            .iter()
-            .map(|touch| [touch.cell.x, touch.cell.y])
-            .collect();
+        let positions = Vec::from_iter(contacts.iter().map(|touch| [touch.cell.x, touch.cell.y]));
         assert_eq!(positions, expected.reached, "{}", approach.name);
         assert!(
             contacts
