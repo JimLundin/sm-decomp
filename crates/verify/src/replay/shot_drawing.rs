@@ -106,7 +106,7 @@ struct DoorActor {
 }
 
 impl DoorActor {
-    fn aligned(&self, actual: &game::production::weapons::DoorOpportunity) -> bool {
+    fn is_expected_contact(&self, actual: &game::production::weapons::DoorOpportunity) -> bool {
         let [x, y] = self.centre;
         let [rx, ry] = self.radius;
         let door = if matches!(self.tangibility, Tangibility::Passable) {
@@ -189,7 +189,7 @@ impl InputCut {
                 .opportunities
                 .iter()
                 .zip(&self.actor)
-                .all(|(actual, seen)| seen.aligned(actual))
+                .all(|(actual, seen)| seen.is_expected_contact(actual))
         {
             Err(data_failure(Some(self.cut), "scoped shot input alignment"))
         } else {
