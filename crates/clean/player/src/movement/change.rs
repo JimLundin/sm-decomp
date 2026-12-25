@@ -243,10 +243,10 @@ impl Samus {
             Contact::WallKick => None,
             Contact::Hop => Some(FloorResponseKind::SpringHop),
             Contact::Bounce(rebound) => Some(FloorResponseKind::Rebound(rebound.then)),
-            Contact::Land if start.pose.body == Body::Upright => {
-                Some(FloorResponseKind::UprightTouchdown)
-            }
-            Contact::Land => Some(FloorResponseKind::BallSettles),
+            Contact::Land => Some(match start.pose.body {
+                Body::Upright => FloorResponseKind::UprightTouchdown,
+                Body::Crouched | Body::Ball | Body::SpringBall => FloorResponseKind::BallSettles,
+            }),
         };
         let response = kind.map(|floor| FloorResponse {
             kind: floor,
