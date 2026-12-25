@@ -250,7 +250,7 @@ impl FlightTail {
         let motion = if aim.phase == RidleyPhase::GETAWAY_START {
             TailMotion::Carry
         } else {
-            self.aim_or_recover(aim, her);
+            self.update_aim(aim, her);
             TailMotion::Swing
         };
         let mut walk = TailWalk {
@@ -268,7 +268,7 @@ impl FlightTail {
         swish
     }
 
-    fn aim_or_recover(&mut self, aim: TailAim, her: Option<&Her>) {
+    fn update_aim(&mut self, aim: TailAim, her: Option<&Her>) {
         let recovery_pace = if matches!(her, Some(target) if target.position.x >= RECOVERY_X) {
             SwingPace::Quick
         } else {
