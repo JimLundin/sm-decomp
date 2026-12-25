@@ -75,7 +75,7 @@ pub fn accept(
     content: &LandingContent,
     bytes: Bytes,
 ) -> Result<Acceptance, Unsupported> {
-    let LoadPhase::Sprites(progress) = &mut state.phase else {
+    let LoadPhase::Sprites(progress) = state.phase else {
         return Ok(Acceptance::Refused);
     };
     let Some(next) = progress.accepting(bytes) else {
@@ -84,7 +84,7 @@ pub fn accept(
     if next.upload().accepted > content.readable_sprites {
         return Err(Unsupported);
     }
-    *progress = next;
+    state.phase = LoadPhase::Sprites(next);
     Ok(Acceptance::Accepted)
 }
 
