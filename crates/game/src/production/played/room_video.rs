@@ -257,9 +257,9 @@ impl RoomVideo {
         &mut self,
         body: &[player::appearance::BodyDraw],
     ) -> Result<core::ops::Range<usize>, Fault> {
-        let start = usize::from(self.video.batch.sprites.0);
+        let start = self.video.batch.sprites;
         self.video.batch.append_body(body).map_err(Fault::Sprites)?;
-        Ok(start..usize::from(self.video.batch.sprites.0))
+        Ok(self.video.batch.sprite_slots_from(start))
     }
 
     pub(super) fn publish_sprites(&mut self) -> Result<(), Fault> {

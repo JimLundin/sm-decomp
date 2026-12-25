@@ -294,6 +294,14 @@ struct PreparedCandidate {
     uploads: Option<crate::state::video::SamusTileUploads>,
 }
 
+impl crate::state::video::NmiBatch {
+    fn sprite_slots_from(&self, previous: render::budget::SlotsUsed) -> std::ops::Range<usize> {
+        let render::budget::SlotsUsed(start) = previous;
+        let render::budget::SlotsUsed(end) = self.sprites;
+        usize::from(start)..usize::from(end)
+    }
+}
+
 #[derive(Default)]
 struct BodyPictures {
     ordinary: Option<Vec<player::appearance::BodyDraw>>,

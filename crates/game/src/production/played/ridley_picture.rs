@@ -32,10 +32,10 @@ fn write_all(
 ) -> Result<Option<Range<usize>>, Fault> {
     let mut door = None;
     for draw in draws {
-        let start = usize::from(batch.sprites.0);
+        let start = batch.sprites;
         batch.append_sprite_request(draw).map_err(Fault::Sprites)?;
         if draw.placing == Placing::Capped {
-            door = Some(start..usize::from(batch.sprites.0));
+            door = Some(batch.sprite_slots_from(start));
         }
     }
     Ok(door)
