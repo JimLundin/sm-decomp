@@ -617,10 +617,11 @@ fn restored_production(live: &Production, cut: u64) -> Result<Production, Outcom
     let failure = || Outcome::CheckpointFailure { cut };
     let saved = live.save().map_err(|_| failure())?;
     let restored = live.restore_from(&saved).map_err(|_| failure())?;
-    if &restored != live {
-        return Err(failure());
+    if &restored == live {
+        Ok(restored)
+    } else {
+        Err(failure())
     }
-    Ok(restored)
 }
 
 fn room(production: &Production) -> Result<Room<'_>, Outcome> {
