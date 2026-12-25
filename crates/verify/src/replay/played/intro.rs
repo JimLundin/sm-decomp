@@ -851,14 +851,25 @@ enum PaletteRows {
     SpriteSeven,
 }
 
+struct PaletteWindow {
+    slots: std::ops::Range<usize>,
+    field: String,
+}
+
 fn published_palette(palette: &Palette, rows: PaletteRows) -> Observation {
-    let (field, range) = match rows {
-        PaletteRows::Main => ("intro.palette", 0..240),
-        PaletteRows::SpriteSeven => ("intro.palette-sprite7", 240..256),
+    let PaletteWindow { slots, field } = match rows {
+        PaletteRows::Main => PaletteWindow {
+            slots: 0..240,
+            field: "intro.palette".into(),
+        },
+        PaletteRows::SpriteSeven => PaletteWindow {
+            slots: 240..256,
+            field: "intro.palette-sprite7".into(),
+        },
     };
     Observation {
-        field: field.into(),
-        bytes: range
+        field,
+        bytes: slots
             .filter(|&slot| super::colours::shown(slot))
             .filter_map(|slot| palette.0.get(slot))
             .flat_map(|colour| colour.bits().to_le_bytes())
