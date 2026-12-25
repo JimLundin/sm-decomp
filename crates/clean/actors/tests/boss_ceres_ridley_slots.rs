@@ -264,7 +264,7 @@ fn doors(count: usize) -> std::iter::RepeatN<ActorFamily> {
 
 #[test]
 fn the_family_refuses_an_unadmitted_population() {
-    let refused = [
+    for (name, entries) in [
         ("late head", Vec::from([DOOR_ENTRY, OVERLAY_ENTRY])),
         ("late Ridley", Vec::from([VENT_ENTRY, ActorFamily::Ridley])),
         ("duplicate head", Vec::from([OVERLAY_ENTRY, OVERLAY_ENTRY])),
@@ -277,8 +277,7 @@ fn the_family_refuses_an_unadmitted_population() {
             ::std::vec::Vec::from([OVERLAY_ENTRY, ActorFamily::Vent(VentMount::ShaftLeft)]),
         ),
         ("over capacity", doors(STATION_SLOTS + 1).collect()),
-    ];
-    for (name, entries) in refused {
+    ] {
         assert!(
             answer_population(
                 &population(entries),
