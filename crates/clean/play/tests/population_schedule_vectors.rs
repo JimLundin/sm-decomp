@@ -673,7 +673,7 @@ fn check_passage(row: &PassageVector) {
         presence: PlayerPresence::Passage,
     };
     assert_offered_views(id, &log, view);
-    let exports: Vec<_> = log.iter().filter_map(Received::export).collect();
+    let exports = Vec::from_iter(log.iter().filter_map(Received::export));
     let expected: Vec<_> = row
         .trace
         .iter()
