@@ -195,47 +195,46 @@ fn encode_into(
     payload: Payload,
     out: &mut Vec<u8>,
 ) -> Result<(), CodecError> {
-    let mut w = Writer(out);
-    w.bytes(&MAGIC);
-    w.u8(VERSION);
-    w.u64(record.index);
-    w.u32(record.video_frame);
-    w.u16(record.pad.0);
+    out.extend_from_slice(&MAGIC);
+    out.push(VERSION);
+    write_u64(out, record.index);
+    write_u32(out, record.video_frame);
+    write_u16(out, record.pad.0);
     match record.cut {
         Cut::NmiReturn(nmi) => {
-            w.u8(0);
-            w.u8(nmi.kind.tag().byte);
-            w.u32(nmi.interrupted_pc);
-            w.u8(nmi.pad_poll.tag().byte);
+            out.push(0);
+            out.push(nmi.kind.tag().byte);
+            write_u32(out, nmi.interrupted_pc);
+            out.push(nmi.pad_poll.tag().byte);
         }
-        Cut::VblankWithoutNmi => w.u8(1),
+        Cut::VblankWithoutNmi => out.push(1),
         Cut::NmiStillRunning { interrupted_pc } => {
-            w.u8(2);
-            w.u32(interrupted_pc);
+            out.push(2);
+            write_u32(out, interrupted_pc);
         }
     }
-    w.u32(record.joypad_reads);
-    w.optional_beam(record.wait_entry);
-    w.u8(record.scan.tag().byte);
-    w.cpu(&record.cpu);
-    w.seq8(payload.stored(&record.wram), WireField::Wram)?;
-    w.seq16(payload.stored(&record.vram), WireField::Vram)?;
-    w.seq16(payload.stored(&record.cgram), WireField::Cgram)?;
-    w.seq8(payload.stored(&record.oam), WireField::Oam)?;
-    w.seq8(payload.stored(&record.sram), WireField::Sram)?;
-    w.ppu(&record.ppu);
-    w.len(record.apu_log.len(), WireField::ApuLog)?;
+    write_u32(out, record.joypad_reads);
+    write_optional_beam(out, record.wait_entry);
+    out.push(record.scan.tag().byte);
+    write_cpu(out, &record.cpu);
+    write_seq8(out, payload.stored(&record.wram), WireField::Wram)?;
+    write_seq16(out, payload.stored(&record.vram), WireField::Vram)?;
+    write_seq16(out, payload.stored(&record.cgram), WireField::Cgram)?;
+    write_seq8(out, payload.stored(&record.oam), WireField::Oam)?;
+    write_seq8(out, payload.stored(&record.sram), WireField::Sram)?;
+    write_ppu(out, &record.ppu);
+    write_len(out, record.apu_log.len(), WireField::ApuLog)?;
     for access in &record.apu_log {
-        w.u8(access.kind.tag().byte);
-        w.u8(access.port);
-        w.u8(access.value);
+        out.push(access.kind.tag().byte);
+        out.push(access.port);
+        out.push(access.value);
     }
     let hits = payload.stored(&record.hits);
-    w.len(hits.len(), WireField::Hits)?;
+    write_len(out, hits.len(), WireField::Hits)?;
     for hit in hits {
-        w.u32(hit.pc);
-        w.beam(hit.beam);
-        w.bytes(&hit.peek);
+        write_u32(out, hit.pc);
+        write_beam(out, hit.beam);
+        out.extend_from_slice(&hit.peek);
     }
     Ok(())
 }
@@ -303,133 +302,121 @@ pub fn decode(bytes: &[u8]) -> Result<FrameRecord, CodecError> {
     }
 }
 
-struct Writer<'a>(&'a mut Vec<u8>);
+fn write_u16(out: &mut Vec<u8>, value: u16) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
 
-impl Writer<'_> {
-    fn bytes(&mut self, bytes: &[u8]) {
-        self.0.extend_from_slice(bytes);
+fn write_u32(out: &mut Vec<u8>, value: u32) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
+fn write_u64(out: &mut Vec<u8>, value: u64) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
+fn write_len(out: &mut Vec<u8>, len: usize, field: WireField) -> Result<(), CodecError> {
+    write_u32(out, u32::try_from(len).map_err(|_| field.too_long())?);
+    Ok(())
+}
+
+fn write_seq8(out: &mut Vec<u8>, bytes: &[u8], field: WireField) -> Result<(), CodecError> {
+    write_len(out, bytes.len(), field)?;
+    out.extend_from_slice(bytes);
+    Ok(())
+}
+
+fn write_seq16(out: &mut Vec<u8>, words: &[u16], field: WireField) -> Result<(), CodecError> {
+    write_len(out, words.len(), field)?;
+    for &word in words {
+        write_u16(out, word);
     }
+    Ok(())
+}
 
-    fn u8(&mut self, value: u8) {
-        self.0.push(value);
-    }
-
-    fn u16(&mut self, value: u16) {
-        self.bytes(&value.to_le_bytes());
-    }
-
-    fn u32(&mut self, value: u32) {
-        self.bytes(&value.to_le_bytes());
-    }
-
-    fn u64(&mut self, value: u64) {
-        self.bytes(&value.to_le_bytes());
-    }
-
-    fn len(&mut self, len: usize, field: WireField) -> Result<(), CodecError> {
-        self.u32(u32::try_from(len).map_err(|_| field.too_long())?);
-        Ok(())
-    }
-
-    fn seq8(&mut self, bytes: &[u8], field: WireField) -> Result<(), CodecError> {
-        self.len(bytes.len(), field)?;
-        self.bytes(bytes);
-        Ok(())
-    }
-
-    fn seq16(&mut self, words: &[u16], field: WireField) -> Result<(), CodecError> {
-        self.len(words.len(), field)?;
-        for &word in words {
-            self.u16(word);
+fn write_optional_beam(out: &mut Vec<u8>, value: Option<Beam>) {
+    match value {
+        Some(present) => {
+            out.push(1);
+            write_beam(out, present);
         }
-        Ok(())
+        None => out.push(0),
     }
+}
 
-    fn optional_beam(&mut self, value: Option<Beam>) {
-        match value {
-            Some(present) => {
-                self.u8(1);
-                self.beam(present);
-            }
-            None => self.u8(0),
-        }
-    }
+fn write_beam(out: &mut Vec<u8>, beam: Beam) {
+    write_u16(out, beam.v);
+    write_u16(out, beam.h);
+}
 
-    fn beam(&mut self, beam: Beam) {
-        self.u16(beam.v);
-        self.u16(beam.h);
+fn write_cpu(out: &mut Vec<u8>, cpu: &CpuRegisters) {
+    let &CpuRegisters {
+        a,
+        x,
+        y,
+        s,
+        pc,
+        d,
+        k,
+        db,
+        p,
+        mode,
+    } = cpu;
+    for word in [a, x, y, s, pc, d] {
+        write_u16(out, word);
     }
+    out.extend_from_slice(&[k, db, p]);
+    out.push(mode.tag().byte);
+}
 
-    fn cpu(&mut self, cpu: &CpuRegisters) {
-        let &CpuRegisters {
-            a,
-            x,
-            y,
-            s,
-            pc,
-            d,
-            k,
-            db,
-            p,
-            mode,
-        } = cpu;
-        for word in [a, x, y, s, pc, d] {
-            self.u16(word);
-        }
-        self.bytes(&[k, db, p]);
-        self.u8(mode.tag().byte);
+fn write_ppu(out: &mut Vec<u8>, ppu: &PpuRegisters) {
+    let &PpuRegisters {
+        inidisp,
+        obsel,
+        bgmode,
+        mosaic,
+        bg_sc,
+        bg12nba,
+        bg34nba,
+        bg_scroll,
+        m7sel,
+        m7,
+        window_select,
+        window_positions,
+        wbglog,
+        wobjlog,
+        screens,
+        cgwsel,
+        cgadsub,
+        fixed_color,
+        setini,
+        nmitimen,
+        htime,
+        vtime,
+        hdmaen,
+        memsel,
+        dma,
+    } = ppu;
+    out.extend_from_slice(&[inidisp, obsel, bgmode, mosaic]);
+    out.extend_from_slice(&bg_sc);
+    out.extend_from_slice(&[bg12nba, bg34nba]);
+    for &scroll in bg_scroll.as_flattened() {
+        write_u16(out, scroll);
     }
-
-    fn ppu(&mut self, ppu: &PpuRegisters) {
-        let &PpuRegisters {
-            inidisp,
-            obsel,
-            bgmode,
-            mosaic,
-            bg_sc,
-            bg12nba,
-            bg34nba,
-            bg_scroll,
-            m7sel,
-            m7,
-            window_select,
-            window_positions,
-            wbglog,
-            wobjlog,
-            screens,
-            cgwsel,
-            cgadsub,
-            fixed_color,
-            setini,
-            nmitimen,
-            htime,
-            vtime,
-            hdmaen,
-            memsel,
-            dma,
-        } = ppu;
-        self.bytes(&[inidisp, obsel, bgmode, mosaic]);
-        self.bytes(&bg_sc);
-        self.bytes(&[bg12nba, bg34nba]);
-        for &scroll in bg_scroll.as_flattened() {
-            self.u16(scroll);
-        }
-        self.u8(m7sel);
-        for value in m7 {
-            self.bytes(&value.to_le_bytes());
-        }
-        self.bytes(&window_select);
-        self.bytes(&window_positions);
-        self.bytes(&[wbglog, wobjlog]);
-        self.bytes(&screens);
-        self.bytes(&[cgwsel, cgadsub]);
-        self.bytes(&fixed_color);
-        self.bytes(&[setini, nmitimen]);
-        self.u16(htime);
-        self.u16(vtime);
-        self.bytes(&[hdmaen, memsel]);
-        self.bytes(dma.as_flattened());
+    out.push(m7sel);
+    for value in m7 {
+        out.extend_from_slice(&value.to_le_bytes());
     }
+    out.extend_from_slice(&window_select);
+    out.extend_from_slice(&window_positions);
+    out.extend_from_slice(&[wbglog, wobjlog]);
+    out.extend_from_slice(&screens);
+    out.extend_from_slice(&[cgwsel, cgadsub]);
+    out.extend_from_slice(&fixed_color);
+    out.extend_from_slice(&[setini, nmitimen]);
+    write_u16(out, htime);
+    write_u16(out, vtime);
+    out.extend_from_slice(&[hdmaen, memsel]);
+    out.extend_from_slice(dma.as_flattened());
 }
 
 pub(crate) struct Reader<'a> {
