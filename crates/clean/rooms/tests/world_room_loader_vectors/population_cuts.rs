@@ -241,10 +241,18 @@ impl LivePassage {
             supplied: None,
         }
         .opening(input.work_begins);
-        let (next_doors, next_scene, report) =
-            step(doors, scene, (input.ready, input.contents, &music), rules)
-                .into_parts()
-                .unwrap();
+        let (next_doors, next_scene, report) = step(
+            PassagePopulationTurn {
+                doors,
+                scene,
+                ready: input.ready,
+                contents: input.contents,
+            },
+            &music,
+            rules,
+        )
+        .into_parts()
+        .unwrap();
         assert_eq!(report.load, None, "{id}: only Building asks for a load");
         let after = &input.after;
         let at_population = report.contents.contains(&ContentsOpportunity::Population);
@@ -283,10 +291,21 @@ impl LivePassage {
     }
 }
 
-fn step(
+struct PassagePopulationTurn {
     doors: Doors,
     scene: Scene,
-    (ready, contents, room_music): (PassageWork, ContentsProgress, &RoomMusic),
+    ready: PassageWork,
+    contents: ContentsProgress,
+}
+
+fn step(
+    PassagePopulationTurn {
+        doors,
+        scene,
+        ready,
+        contents,
+    }: PassagePopulationTurn,
+    room_music: &RoomMusic,
     rules: &Rules,
 ) -> Exports {
     let reply = MusicReply {
@@ -442,9 +461,13 @@ impl Load {
         .opening(self.work_begins.unwrap_or(WorkStart::Continues));
         let palettes = live.scene.palettes.clone();
         let mut exports = step(
-            live.checkpoint.doors,
-            live.scene,
-            (self.ready, ContentsProgress::BeforeSet, &live.music),
+            PassagePopulationTurn {
+                doors: live.checkpoint.doors,
+                scene: live.scene,
+                ready: self.ready,
+                contents: ContentsProgress::BeforeSet,
+            },
+            &live.music,
             rules,
         );
         assert_eq!(
