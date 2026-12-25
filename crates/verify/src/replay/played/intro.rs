@@ -1487,7 +1487,7 @@ const fn is_slow_fading(stage: IntroStage) -> bool {
     )
 }
 
-const fn dissolve_compared(part: Part, stage: IntroStage) -> bool {
+const fn should_compare_dissolve(part: Part, stage: IntroStage) -> bool {
     match stage {
         IntroStage::ToScene
         | IntroStage::ToText
@@ -1618,7 +1618,7 @@ fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
     } else {
         None
     };
-    let dissolve = if dissolve_compared(view.part, state.stage) {
+    let dissolve = if should_compare_dissolve(view.part, state.stage) {
         Some(state.dissolve)
     } else {
         None
