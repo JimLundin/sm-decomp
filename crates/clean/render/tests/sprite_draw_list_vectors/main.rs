@@ -413,21 +413,23 @@ fn ordinary_slot(write: &SpritePlacedPiece) -> u16 {
 
 fn check_survivors(vector: &FrameVector, frame: &SpriteFrame) {
     if let Some(rows) = &vector.survivors {
-        let expected: Vec<_> = rows
-            .iter()
-            .flat_map(|row| (row.from..=row.to).map(|slot| (slot, row.request, row.picture)))
-            .collect();
-        let got: Vec<_> = frame
-            .ordinary_points()
-            .map(|write| (ordinary_slot(write), write.request.0, write.look.picture))
-            .collect();
+        let expected = Vec::from_iter(
+            rows.iter()
+                .flat_map(|row| (row.from..=row.to).map(|slot| (slot, row.request, row.picture))),
+        );
+        let got = Vec::from_iter(
+            frame
+                .ordinary_points()
+                .map(|write| (ordinary_slot(write), write.request.0, write.look.picture)),
+        );
         assert_eq!(got, expected, "ordinary writes");
     }
     if let Some(expected) = &vector.surviving_points {
-        let got: Vec<_> = frame
-            .ordinary_points()
-            .map(|write| (ordinary_slot(write), write.request.0, write.piece.0))
-            .collect();
+        let got = Vec::from_iter(
+            frame
+                .ordinary_points()
+                .map(|write| (ordinary_slot(write), write.request.0, write.piece.0)),
+        );
         assert_eq!(&got, expected, "ordinary write source");
     }
 }
@@ -632,11 +634,7 @@ fn check_write_outcomes(
 fn check_frame(vector: &FrameVector) {
     let rules = rules(vector.slots);
     let figures = figures(&vector.figures);
-    let requests: Vec<_> = vector
-        .requests
-        .iter()
-        .map(|row| request(row, &figures))
-        .collect();
+    let requests = Vec::from_iter(vector.requests.iter().map(|row| request(row, &figures)));
     let expected = match expected_outcomes(vector, &requests) {
         Ok(outcomes) => outcomes,
         Err(fault) => panic!("{}: {fault:?}", vector.id),
