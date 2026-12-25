@@ -755,7 +755,7 @@ fn count(events: &[Event], matches: impl Fn(&Event) -> bool) -> usize {
     events.iter().filter(|event| matches(event)).count()
 }
 
-fn samus_plays(event: &Event) -> bool {
+fn has_samus_play(event: &Event) -> bool {
     matches!(
         event,
         IntroCutEvent::RoomTurned(IntroRoomTurn::Fight {
@@ -1064,7 +1064,7 @@ fn check_room_and_actor(failures: &mut Failures, expect: &Expect, events: &[Even
         EquipmentLoan::Unchanged
     };
     failures.check("loan", expect.loan, &loan);
-    let plays = count(events, samus_plays);
+    let plays = count(events, has_samus_play);
     failures.check("actor turns", expect.actor, &plays);
     failures.check("weapon turns", expect.weapons, &plays);
     failures.check("health ticks", expect.health, &plays);
