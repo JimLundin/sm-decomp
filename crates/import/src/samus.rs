@@ -113,7 +113,7 @@ pub fn read_tables(rom: Lorom<'_>) -> Result<Tables, Refused> {
     let poses = rom_tables::poses(rom)?;
     let delays = rom_tables::animation::delays(rom, &poses)?;
     let spritemaps = rom_tables::spritemaps::load(rom)?;
-    let (tiles, graphics) = tile_uploads_from_tables(rom, &poses, &delays)?;
+    let (tiles, graphics) = read_tile_assets(rom, &poses, &delays)?;
     Ok(Tables {
         poses,
         delays,
@@ -123,7 +123,7 @@ pub fn read_tables(rom: Lorom<'_>) -> Result<Tables, Refused> {
     })
 }
 
-fn tile_uploads_from_tables(
+fn read_tile_assets(
     rom: Lorom<'_>,
     poses: &Poses,
     delays: &AnimationDelays,
