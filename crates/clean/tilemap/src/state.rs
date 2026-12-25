@@ -158,7 +158,7 @@ impl State {
             return Err(unsupported);
         }
         admit_scroll_places(&self.places)?;
-        admit_scroll_stand_ins(&self.cells)?;
+        check_stand_ins(&self.cells)?;
         let unsupported = self
             .cells
             .cells()
@@ -288,7 +288,7 @@ fn admit_scroll_places(places: &Places) -> Result<(), ScrollUnsupported> {
     }
 }
 
-fn admit_scroll_stand_ins(cells: &RoomCells) -> Result<(), ScrollUnsupported> {
+fn check_stand_ins(cells: &RoomCells) -> Result<(), ScrollUnsupported> {
     let mut visited = vec![None; cells.cells().len()];
     for (origin, tile) in cells.cells().iter().enumerate() {
         if matches!(tile.kind, CellKind::StandIn(_))
