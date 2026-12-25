@@ -289,25 +289,22 @@ fn shape(draws: &[BodyDraw]) -> Vec<Group> {
 }
 
 fn appended(draws: &[BodyDraw], start: u16) -> SpriteContribution {
-    let groups: Vec<_> = draws
-        .iter()
-        .map(|draw| {
-            let group = draw
-                .sprite_group()
-                .expect("expected a figure for the group");
-            let request = group.request();
-            assert_eq!(request.layer, SpriteLayer::Samus);
-            assert_eq!(request.place, Pair { x: 0, y: 0 });
-            assert_eq!(request.clip, SpriteClip::Wraps);
-            assert_eq!(request.colours, SpriteColours::Own);
-            assert_eq!(request.art_base, SpriteArtBase::ZERO);
-            assert_eq!(request.window, None);
-            assert_eq!(request.placing, draw.placing);
-            assert_eq!(request.figure.pieces().len(), draw.pieces.len());
-            group
-        })
-        .collect();
-    let requests: Vec<_> = groups.iter().map(|group| group.request()).collect();
+    let groups = Vec::from_iter(draws.iter().map(|draw| {
+        let group = draw
+            .sprite_group()
+            .expect("expected a figure for the group");
+        let request = group.request();
+        assert_eq!(request.layer, SpriteLayer::Samus);
+        assert_eq!(request.place, Pair { x: 0, y: 0 });
+        assert_eq!(request.clip, SpriteClip::Wraps);
+        assert_eq!(request.colours, SpriteColours::Own);
+        assert_eq!(request.art_base, SpriteArtBase::ZERO);
+        assert_eq!(request.window, None);
+        assert_eq!(request.placing, draw.placing);
+        assert_eq!(request.figure.pieces().len(), draw.pieces.len());
+        group
+    }));
+    let requests = Vec::from_iter(groups.iter().map(|group| group.request()));
     let order = SpriteFrameOrder::only(SpriteLayer::Samus);
     contribution(Rules::REFERENCE, &order, SlotsUsed(start), &requests)
         .expect("expected the contribution to be placed")
@@ -356,11 +353,12 @@ fn check_projected(vector: &AppendVector) {
         "{id}: the groups in order"
     );
     let expected = vector.writes.as_ref().unwrap();
-    let signed: Vec<_> = draws
-        .iter()
-        .flat_map(|draw| &draw.pieces)
-        .map(|piece| [piece.position.x, piece.position.y])
-        .collect();
+    let signed = Vec::from_iter(
+        draws
+            .iter()
+            .flat_map(|draw| &draw.pieces)
+            .map(|piece| [piece.position.x, piece.position.y]),
+    );
     assert_eq!(
         signed,
         expected
@@ -397,13 +395,10 @@ fn check_projected(vector: &AppendVector) {
     check_content(upper, upper_art);
     check_content(lower, lower_art);
     let placed = appended(&draws, vector.start.unwrap()).writes;
-    let actual: Vec<_> = placed
-        .iter()
-        .map(|piece| {
-            let (column, row) = piece.decoded.encoded_position();
-            ([column, u16::from(row)], piece.look)
-        })
-        .collect();
+    let actual = Vec::from_iter(placed.iter().map(|piece| {
+        let (column, row) = piece.decoded.encoded_position();
+        ([column, u16::from(row)], piece.look)
+    }));
     let written: Vec<_> = expected
         .iter()
         .map(|piece| (piece.plane, piece.look))
