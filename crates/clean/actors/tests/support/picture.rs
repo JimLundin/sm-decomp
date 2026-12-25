@@ -25,7 +25,7 @@ use actors::clock::ActorClock;
 use actors::door::{CeresDoor, DoorVariant};
 use actors::population::stage::Stage;
 use enum_map::enum_map;
-use render::budget::{Placing, Rules as BudgetRules};
+use render::budget::{self, Placing};
 use render::piece::PieceOffset;
 use render::sprite::{
     SpriteActorDepth, SpriteColourRow, SpriteDrawRequest, SpriteFigure, SpriteFrameOrder,
@@ -646,7 +646,7 @@ impl PictureVector {
             SpriteLayer::ActorsLast,
         ]))
         .unwrap();
-        let frame = frame(BudgetRules::REFERENCE, &order, &requests);
+        let frame = frame(budget::Rules::REFERENCE, &order, &requests);
         let late_start = early.len().strict_add(body.requests.len());
         PictureAfter {
             early: drawn_rows(&early, (0, &frame.writes), art, names),
