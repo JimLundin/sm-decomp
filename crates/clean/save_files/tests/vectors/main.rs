@@ -2,7 +2,7 @@
 
 mod fixture;
 
-use core::fmt::Write as _;
+use core::fmt::Write;
 
 use enum_map::EnumMap;
 use save_files::{
@@ -15,7 +15,7 @@ use save_files::{
     ChoiceProgress, ChoiceStage, FileSelectFrame, FlightFrame, FrameOfWork, LiveRun, ReadOutcome,
     ReadReceipt, Refusal, SaveCut, SaveFiles, SaveFormat, SaveWork, StartData, WriteStage,
 };
-use serde::{Deserialize, Deserializer, de::Error as _};
+use serde::{Deserialize, Deserializer};
 use sha2::{Digest, Sha256};
 use types::file_select::{LoadStep, Slot};
 use types::options::{FileBegins, Language, Settings, SpecialSetting};
@@ -289,7 +289,7 @@ struct FrameCheck {
 fn frame_expectation<'de, D: Deserializer<'de>>(deserializer: D) -> Result<FrameFacts, D::Error> {
     let facts = FrameFacts::deserialize(deserializer)?;
     if facts.is_empty() {
-        Err(D::Error::custom(
+        Err(serde::de::Error::custom(
             "expected at least one fact after the frame",
         ))
     } else {
