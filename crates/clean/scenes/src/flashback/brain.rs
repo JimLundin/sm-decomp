@@ -4,10 +4,10 @@ use render::{Colour, RowColours};
 use types::{Pair, Parity, Px};
 
 use crate::clip;
-use crate::flashback::contacts::{EncounterTurn, ReturnDissolve, RoomPlay, ShotCandidate, ShotId};
+use crate::flashback::contacts::{EncounterTurn, ReturnDissolve, RoomPlay, ShotId};
 use crate::flashback::content::EncounterContent;
 use crate::flashback::palette::{BOSS_PALETTE, FlashContents, FlashRow};
-use crate::flashback::rules::Rules;
+use crate::flashback::rules::{ContactRules, Rules};
 use crate::flashback::state::{Brain, BrainPhase, FlashBeats, PriorHits, ShakeBeats};
 use types::program::clip::START;
 
@@ -61,7 +61,7 @@ pub(crate) fn first_beat(rules: Rules, play: &RoomPlay, content: &EncounterConte
         flash: FlashBeats::NONE,
         breath: clip::advanced(START, &content.brain),
     }
-    .endures(PriorHits::NONE, rules, play)
+    .endures(PriorHits::NONE, rules.contact, play)
 }
 
 pub(crate) fn step(
@@ -83,7 +83,7 @@ pub(crate) fn step(
             };
             BrainBeat {
                 palette,
-                ..breathing.endures(hits, rules, turn.play)
+                ..breathing.endures(hits, rules.contact, turn.play)
             }
         }
         BrainPhase::Shaking { elapsed } => BrainBeat {
@@ -106,20 +106,22 @@ pub(crate) fn step(
     }
 }
 
-fn crosses(shot: ShotCandidate, rules: Rules) -> bool {
-    shot.x < num::Wrapping(u16::from(rules.contact.limit.0))
+impl ContactRules {
+    fn admits(self, x: Px) -> bool {
+        x < num::Wrapping(u16::from(self.limit.0))
+    }
 }
 
 impl Brain {
-    fn endures(self, hits: PriorHits, rules: Rules, play: &RoomPlay) -> BrainBeat {
-        let Some(shot) = play.first_missile().filter(|&&shot| crosses(shot, rules)) else {
+    fn endures(self, hits: PriorHits, contact: ContactRules, play: &RoomPlay) -> BrainBeat {
+        let Some(shot) = play.first_missile().filter(|shot| contact.admits(shot.x)) else {
             return BrainBeat {
                 brain: Some(self),
                 ..BrainBeat::QUIET
             };
         };
         let counted = PriorHits(hits.0.saturating_add(1));
-        if counted.0 >= rules.contact.hits.get() {
+        if counted.0 >= contact.hits.get() {
             BrainBeat {
                 brain: Some(Self {
                     phase: BrainPhase::Shaking {
