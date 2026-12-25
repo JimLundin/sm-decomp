@@ -48,18 +48,7 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
     assert_eq!(outputs.offers().collect::<Vec<_>>(), [FOOTSTEP, BOOSTING]);
     assert!(outputs.contact.is_some());
     assert_boost(after, Frames(5), 4);
-    for case in [
-        RefusalCase {
-            alternate_occasion: None,
-            refusal: EffectRefusal::UnknownCue,
-        },
-        RefusalCase {
-            alternate_occasion: Some(EffectOccasion::Touchdown),
-            refusal: EffectRefusal::UnknownOccasion,
-        },
-    ] {
-        check_refusal(&clip, &library, (&bank, sender.state()), case);
-    }
+    check_refusals(&clip, &library, &bank, &sender);
 
     let reports = [
         joined(FOOTSTEP, SoundGroup::Ambient, 1),
@@ -234,42 +223,54 @@ struct RefusalCase {
     refusal: EffectRefusal,
 }
 
-fn check_refusal(
+fn check_refusals(
     running: &ClipTable,
     library: &Library,
-    (bank, sender): (&EffectBank, &SenderCheckpoint),
-    RefusalCase {
+    bank: &EffectBank,
+    original_sender: &EffectSender,
+) {
+    for RefusalCase {
         alternate_occasion: other_occasion,
         refusal,
-    }: RefusalCase,
-) {
-    let original_rows = Vec::<EffectBankRow>::from(bank.clone());
-    let rows = original_rows
-        .into_iter()
-        .filter(|row| row.cue != CueId::Boosting);
-    let other_row = other_occasion.map(|occasion| {
-        EffectBankRow::new(
-            CueId::Boosting,
-            SoundGroup::Ambient,
-            occasion,
-            CueAllowance::Six,
-        )
-    });
-    let refusing_bank = EffectBank::new(rows.chain(other_row)).unwrap();
-    let saved_sender = sender.clone();
-    let mut probe = EffectSender::restore(&refusing_bank, saved_sender.clone()).unwrap();
-    assert_eq!(
-        probe.offer(FOOTSTEP).unwrap(),
-        joined(FOOTSTEP, SoundGroup::Ambient, 1)
-    );
-    assert_eq!(probe.offer(BOOSTING), Err(refusal));
-    let carried = EffectSender::restore(&refusing_bank, saved_sender.clone()).unwrap();
-    let mut batch = carried.batch();
-    assert_eq!(
-        boost(running, library, BoostSound::Live(&mut batch)),
-        Err(AppearanceRefusal::Sound(refusal)),
-    );
-    assert_eq!(sender, &saved_sender);
+    } in [
+        RefusalCase {
+            alternate_occasion: None,
+            refusal: EffectRefusal::UnknownCue,
+        },
+        RefusalCase {
+            alternate_occasion: Some(EffectOccasion::Touchdown),
+            refusal: EffectRefusal::UnknownOccasion,
+        },
+    ] {
+        let sender = original_sender.state();
+        let original_rows = Vec::<EffectBankRow>::from(bank.clone());
+        let rows = original_rows
+            .into_iter()
+            .filter(|row| row.cue != CueId::Boosting);
+        let other_row = other_occasion.map(|occasion| {
+            EffectBankRow::new(
+                CueId::Boosting,
+                SoundGroup::Ambient,
+                occasion,
+                CueAllowance::Six,
+            )
+        });
+        let refusing_bank = EffectBank::new(rows.chain(other_row)).unwrap();
+        let saved_sender = sender.clone();
+        let mut probe = EffectSender::restore(&refusing_bank, saved_sender.clone()).unwrap();
+        assert_eq!(
+            probe.offer(FOOTSTEP).unwrap(),
+            joined(FOOTSTEP, SoundGroup::Ambient, 1)
+        );
+        assert_eq!(probe.offer(BOOSTING), Err(refusal));
+        let carried = EffectSender::restore(&refusing_bank, saved_sender.clone()).unwrap();
+        let mut batch = carried.batch();
+        assert_eq!(
+            boost(running, library, BoostSound::Live(&mut batch)),
+            Err(AppearanceRefusal::Sound(refusal)),
+        );
+        assert_eq!(sender, &saved_sender);
+    }
 }
 
 fn check_staged(
