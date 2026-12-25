@@ -38,10 +38,7 @@ enum TailCoverage {
 fn selection(field: &str, retreat: TailCoverage) -> Option<FieldRole> {
     if retreat == TailCoverage::Retreat
         && (field == "ridley.retreat.bound" || field.starts_with("ridley.backdrop."))
-    {
-        return Some(FieldRole::Output);
-    }
-    if matches!(field, "ridley.tail.hit" | "ridley.tail.swish-request")
+        || matches!(field, "ridley.tail.hit" | "ridley.tail.swish-request")
         || field.starts_with("ridley.tail.place.")
     {
         return Some(FieldRole::Output);
