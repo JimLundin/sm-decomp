@@ -107,7 +107,7 @@ impl DoorShow {
         self.presentation
     }
 
-    fn admits(self, variant: DoorVariant) -> bool {
+    fn can_show(self, variant: DoorVariant) -> bool {
         variant.can_show_as(self.variant)
             && !(variant == DoorVariant::RidleyDoor && self.presentation.phase == Phase::Starting)
     }
@@ -289,11 +289,12 @@ impl DoorProgram {
                     .iter()
                     .enumerate()
                     .all(|(index, row)| match row {
-                        Step::Show { shows, .. } if shows.admits(variant) => self.admits_entrance(
-                            variant,
-                            At::On(StepIndex(index)),
-                            shows.presentation.phase,
-                        ),
+                        Step::Show { shows, .. } if shows.can_show(variant) => self
+                            .admits_entrance(
+                                variant,
+                                At::On(StepIndex(index)),
+                                shows.presentation.phase,
+                            ),
                         Step::Show { .. }
                         | Step::Goto(_)
                         | Step::Repeat { .. }
@@ -333,7 +334,7 @@ impl DoorProgram {
                 .filter(|event| matches!(event, Event::Signal(_)))
                 .count();
             matches!(show, Some(visible)
-                if visible.admits(variant) && visible.presentation.phase == expected.phase)
+                if visible.can_show(variant) && visible.presentation.phase == expected.phase)
                 && cue_count == expected.cue.as_slice().len()
         })
     }
@@ -367,7 +368,7 @@ impl DoorProgram {
             At::On(_) => self
                 .rows
                 .showing(cursor)
-                .filter(|show| show.admits(variant))
+                .filter(|show| show.can_show(variant))
                 .map(|show| &show.presentation),
         }
     }
