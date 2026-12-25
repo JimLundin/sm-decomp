@@ -326,22 +326,21 @@ impl<'a> DoorList<'a> {
             then: standing,
             otherwise: unseen,
         })));
-        for (phase, visibility) in [
-            (Phase::Standing, Visibility::Shown),
-            (Phase::Unseen, Visibility::Hidden),
-        ] {
+        let standing_presentation = Presentation {
+            phase: Phase::Standing,
+            figure,
+            visibility: Visibility::Shown,
+            solidity: Solidity::Passable,
+        };
+        let unseen_presentation = Presentation {
+            phase: Phase::Unseen,
+            visibility: Visibility::Hidden,
+            ..standing_presentation
+        };
+        for presentation in [standing_presentation, unseen_presentation] {
             self.rows.push(Row::Typed(Step::Show {
-                shows: DoorShow::new(
-                    variant,
-                    Presentation {
-                        phase,
-                        figure,
-                        visibility,
-                        solidity: Solidity::Passable,
-                    },
-                    RidleyDraw::Separate,
-                )
-                .ok_or_else(|| self.read.refused(Why::Layout))?,
+                shows: DoorShow::new(variant, presentation, RidleyDraw::Separate)
+                    .ok_or_else(|| self.read.refused(Why::Layout))?,
                 hold: DoorHold::Fixed(hold),
             }));
             self.rows.push(Row::Typed(Step::Goto(entry)));
