@@ -221,10 +221,11 @@ impl Line {
         }
         let floor = edge(c) + margin;
         let next = self.screen(looked + SCREEN, frame);
-        if !self.has_back_floor(c, floor, next) {
-            return c;
+        if self.has_back_floor(c, floor, next) {
+            max_by_before(floor, back)
+        } else {
+            c
         }
-        max_by_before(floor, back)
     }
 
     fn settle(&self, frame: &Frame) -> Px {
