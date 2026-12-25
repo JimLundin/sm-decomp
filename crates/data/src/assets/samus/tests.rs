@@ -98,17 +98,14 @@ fn samus_strip_content_round_trips_and_refuses_invalid_tiles() {
 
 #[test]
 fn the_movement_index_requires_every_pose_and_checks_shared_sprite_rows() {
-    let rows: Vec<_> = map::MAP
-        .into_iter()
-        .map(|entry| PoseContent {
-            pose: entry.key,
-            radius: types::Pair {
-                x: types::Px::default(),
-                y: types::Px::default(),
-            },
-            cannon_heading: None,
-        })
-        .collect();
+    let rows = Vec::from_iter(map::MAP.into_iter().map(|entry| PoseContent {
+        pose: entry.key,
+        radius: types::Pair {
+            x: types::Px::default(),
+            y: types::Px::default(),
+        },
+        cannon_heading: None,
+    }));
     let poses = MovementPoses::new(rows.clone()).unwrap();
     assert_eq!(poses.require_cartridge_poses(), Ok(()));
     assert_eq!(
