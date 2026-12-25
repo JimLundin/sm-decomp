@@ -256,6 +256,12 @@ fn discovery_fires_saturated_hatch_marker_once() {
 
 #[test]
 fn discovery_restore_checks_both_groups_and_preserves_the_next_turn() {
+    enum InvalidPool {
+        FragmentBeyondLimit(u8),
+        DuplicateFragment(u8),
+        DropletBeyondLimit(u8),
+        DuplicateDroplet(u8),
+    }
     let art = scene();
     let place = art.scene.home;
     let discovery = Discovery::new(art).unwrap();
@@ -281,14 +287,21 @@ fn discovery_restore_checks_both_groups_and_preserves_the_next_turn() {
     )
     .unwrap();
     let saved = run.save().unwrap();
-    for (fragments, droplets) in [
-        (&[6][..], &[0][..]),
-        (&[3, 3][..], &[0][..]),
-        (&[0][..], &[4][..]),
-        (&[0][..], &[3, 3][..]),
+    for case in [
+        InvalidPool::FragmentBeyondLimit(6),
+        InvalidPool::DuplicateFragment(3),
+        InvalidPool::DropletBeyondLimit(4),
+        InvalidPool::DuplicateDroplet(3),
     ] {
+        let control = &[0];
+        let invalid_discovery = match case {
+            InvalidPool::FragmentBeyondLimit(id) => state(&[id], control),
+            InvalidPool::DuplicateFragment(id) => state(&[id, id], control),
+            InvalidPool::DropletBeyondLimit(id) => state(control, &[id]),
+            InvalidPool::DuplicateDroplet(id) => state(control, &[id, id]),
+        };
         let invalid_state = crate::State {
-            mode: Some(mode(state(fragments, droplets))),
+            mode: Some(mode(invalid_discovery)),
             ..crate::State::default()
         };
         let invalid = crate::production::SavedProduction {
