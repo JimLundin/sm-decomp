@@ -877,7 +877,7 @@ fn is_expected_sprite(row: &DrawnRow, got: &DrawnSprite, frame: &SpriteFrame) ->
     let Some(pieces) = row.pieces.as_ref() else {
         return placed;
     };
-    placed && pieces.iter().map(landing).collect::<Vec<_>>() == pieces_of(got, frame)
+    placed && Vec::from_iter(pieces.iter().map(landing)) == pieces_of(got, frame)
 }
 
 fn drawn_difference(
@@ -956,7 +956,7 @@ fn check_draw_list(output: &OutputRow, report: &FlightReport, id: &str) {
         assert_eq!(wanted, &outside, "{id}: window refusals");
     }
     if let Some(wanted) = &output.surviving_points {
-        let points: Vec<_> = frame.ordinary_points().map(point_source).collect();
+        let points = Vec::from_iter(frame.ordinary_points().map(point_source));
         assert_eq!(wanted, &points, "{id}: surviving ordinary points");
     }
 }
