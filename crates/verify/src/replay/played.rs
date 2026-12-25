@@ -625,21 +625,17 @@ fn restored_production(live: &Production, cut: u64) -> Result<Production, Outcom
 }
 
 fn room(production: &Production) -> Result<Room<'_>, Outcome> {
-    let world = production.state();
-    let (
-        Some(ModeState::Played(state)),
-        Some(VideoState::Room(video)),
-        Some(clock),
-        Some(progress),
-    ) = (
-        &world.mode,
-        &world.video,
-        world.frame_clock,
-        &world.progress,
-    )
+    let game::State {
+        mode: Some(ModeState::Played(state)),
+        video: Some(VideoState::Room(video)),
+        frame_clock: Some(frame_clock),
+        progress: Some(progress),
+        ..
+    } = production.state()
     else {
         return Err(data_failure(None, "expected an admitted room"));
     };
+    let &clock = frame_clock;
     Ok(Room {
         state,
         clock,
