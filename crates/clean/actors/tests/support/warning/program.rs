@@ -186,10 +186,11 @@ impl ProgramVector {
         }
         let trace = self.run_from(0, start, &content);
         self.check_observations(&trace, &names);
-        let effects: Vec<_> = trace
-            .iter()
-            .map(|frame| effects_row(&frame.effects, &content, &names, &subtitle_cells))
-            .collect();
+        let effects = Vec::from_iter(
+            trace
+                .iter()
+                .map(|frame| effects_row(&frame.effects, &content, &names, &subtitle_cells)),
+        );
         self.check_offers(&effects);
         let checkpoint = &trace[usize::from(self.restore_after)].after;
         let restored: Checkpoint = toml::from_str(&toml::to_string(checkpoint).unwrap()).unwrap();
