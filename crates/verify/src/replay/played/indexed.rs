@@ -476,9 +476,12 @@ fn warning(
     case: &Case,
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {
-    use crate::replay::ridley_warning_native as native;
+    use crate::replay::ridley_warning_native;
     let start = room.seed.index;
-    if !matches!(native::state(&room.seed)?.phase, native::Phase::Ready) {
+    if !matches!(
+        ridley_warning_native::state(&room.seed)?.phase,
+        ridley_warning_native::Phase::Ready
+    ) {
         return Err(data_failure(Some(start), "warning-ready origin"));
     }
     room.replay(case, |run, turn, _| {
