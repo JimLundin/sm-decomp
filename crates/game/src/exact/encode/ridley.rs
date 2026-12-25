@@ -51,11 +51,16 @@ impl FlybyBatch {
             mode7: self.mode7,
             scroll: self.scroll,
         };
-        *registers = plane.in_registers(Registers {
-            mode: self.mode,
-            ..*registers
-        });
+        *registers = apply_flyby_registers(&plane, self.mode, *registers);
     }
+}
+
+const fn apply_flyby_registers(
+    plane: &plane::PlaneRegisters,
+    mode: BgMode,
+    previous: Registers,
+) -> Registers {
+    plane.in_registers(Registers { mode, ..previous })
 }
 
 pub(crate) fn prepare_flyby(
@@ -129,14 +134,8 @@ pub(crate) fn publish_flyby(video: &mut Video, pending: &mut Option<FlybyBatch>)
         mode7: physical,
         scroll: batch.scroll.latched(),
     };
-    video.committed = displayed.in_registers(Registers {
-        mode: batch.mode,
-        ..video.committed
-    });
-    video.published = displayed.in_registers(Registers {
-        mode: BgMode::TILED,
-        ..video.published
-    });
+    video.committed = apply_flyby_registers(&displayed, batch.mode, video.committed);
+    video.published = apply_flyby_registers(&displayed, BgMode::TILED, video.published);
     *pending = None;
     Some(())
 }
