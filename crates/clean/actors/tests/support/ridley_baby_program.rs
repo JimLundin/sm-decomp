@@ -345,7 +345,7 @@ impl ProgramRow {
                     .rows()
                     .steps()
                     .iter()
-                    .position(|row| matches!(row, Step::Family(_)))
+                    .position(is_parity_choice)
                     .unwrap(),
             ),
             Self::FirstGlowColour => StepIndex(
@@ -460,12 +460,7 @@ impl NamedRow {
     fn index(self, rows: &Program<BabyFamily>) -> StepIndex {
         match self {
             Self::FirstFidget => named_show(BabyFigure::Fidget(0), rows),
-            Self::Choice => StepIndex(
-                rows.steps()
-                    .iter()
-                    .position(|row| matches!(row, Step::Family(_)))
-                    .unwrap(),
-            ),
+            Self::Choice => StepIndex(rows.steps().iter().position(is_parity_choice).unwrap()),
             Self::BeyondEnd => StepIndex(rows.steps().len()),
         }
     }
@@ -552,11 +547,15 @@ impl BabyEdit {
     }
 }
 
+fn is_parity_choice(row: &Step<BabyFamily>) -> bool {
+    matches!(row, Step::Family(_))
+}
+
 fn parity_choice(rows: &mut Program<BabyFamily>) -> &mut BabyChoice {
     let row = rows
         .steps_mut()
         .iter_mut()
-        .find(|row| matches!(row, Step::Family(_)))
+        .find(|row| is_parity_choice(row))
         .unwrap();
     let Step::Family(choice) = row else {
         panic!("the row is the parity choice")
