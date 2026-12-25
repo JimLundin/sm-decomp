@@ -1169,6 +1169,7 @@ fn arrival_display_events_match_native_cuts() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ridley_doorway_publishes_the_selected_enemy_sheets() {
+    const ENEMY_SHEETS_START: usize = 0x6d00;
     let row = "chain-any-0005-E06B";
     let fixture = super::tests::RoomFixture::load().unwrap();
     let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
@@ -1204,9 +1205,14 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
         ReplayStop::expected_end(1)
     );
     let published = &run.view().unwrap().video.video;
-    let same = published.memory.vram.as_slice()[..0x6d00] == before[..0x6d00];
+    let published_words = published.memory.vram.as_slice();
+    let (retained_words, enemy_sheets) = published_words
+        .split_at_checked(ENEMY_SHEETS_START)
+        .unwrap();
+    let (before_retained_words, _) = before.split_at_checked(ENEMY_SHEETS_START).unwrap();
+    let same = retained_words == before_retained_words;
     assert!(same, "the doorway preserves the preceding VRAM");
-    let matches_current = published.memory.vram.as_slice()[0x6d00..] == current.vram[0x6d00..];
+    let matches_current = enemy_sheets == &current.vram[ENEMY_SHEETS_START..];
     assert!(matches_current, "the doorway publishes both sheets");
 
     let restored: Box<Video> =
@@ -1228,7 +1234,8 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
     );
     let native = rows.record(181).unwrap();
     let vram = run.view().unwrap().video.video.memory.vram.as_slice();
-    let matches_video = vram[0x6d00..] == native.vram[0x6d00..];
+    let (_, restored_enemy_sheets) = vram.split_at_checked(ENEMY_SHEETS_START).unwrap();
+    let matches_video = restored_enemy_sheets == &native.vram[ENEMY_SHEETS_START..];
     assert!(matches_video, "the sheets carry through actor placement");
 }
 
