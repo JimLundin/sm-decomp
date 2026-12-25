@@ -911,6 +911,14 @@ const JOINED_BEAM: EffectOfferResult = EffectOfferResult {
     result: EffectDisposition::Joined,
 };
 
+const SERVICE_WITHOUT_TURNS: FrameCadence = FrameCadence {
+    effects: EffectCadence::AroundService {
+        before: TurnCount::ZERO,
+        after: TurnCount::ZERO,
+    },
+    music: TurnCount::ZERO,
+};
+
 #[test]
 fn an_offer_without_a_clip_restores_until_the_driver_consumes_it() {
     use sound::frame::AudioFrameError;
@@ -948,13 +956,7 @@ fn an_offer_without_a_clip_restores_until_the_driver_consumes_it() {
     );
     audio = resume_same_content(&content, &audio);
 
-    let service = FrameCadence {
-        effects: EffectCadence::AroundService {
-            before: TurnCount::ZERO,
-            after: TurnCount::ZERO,
-        },
-        music: TurnCount::ZERO,
-    };
+    let service = SERVICE_WITHOUT_TURNS;
     let delivered = audio.play(&[], service).unwrap();
     assert_eq!(delivered.service[contact], Some(Request::Cue(silence)));
     assert_eq!(audio.state().groups[contact].staged, Request::Absent);
@@ -1186,13 +1188,7 @@ fn playback_uses_one_published_reply_and_keeps_delay_through_a_held_service() {
     );
     audio = resume_same_content(&content, &audio);
 
-    let ordinary = FrameCadence {
-        effects: EffectCadence::AroundService {
-            before: TurnCount::ZERO,
-            after: TurnCount::ZERO,
-        },
-        music: TurnCount::ZERO,
-    };
+    let ordinary = SERVICE_WITHOUT_TURNS;
     assert_eq!(audio.play(&[], ordinary).unwrap().service[group], None);
     assert_eq!(
         audio.state().sender.senders[group].progress,
