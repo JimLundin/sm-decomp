@@ -49,7 +49,7 @@ pub(super) const fn cue_source(id: CueId) -> CueSource {
         RidleyGetaway => cue(Ambient, 0x4e, const { &[usual(&[0xa6_aad0])] }),
         WarningStroke => cue(Ambient, 0x45, const { &[usual(&[0xa6_c374])] }),
         BlockCrumbles => BLOCK_CRUMBLES,
-        BlockBreaksOnContact => BLOCK_BREAKS_ON_CONTACT,
+        BlockBreaksOnContact => CONTACT_BLOCK_BREAK,
     }
 }
 
@@ -144,7 +144,7 @@ const BLOCK_CRUMBLES: CueSource = cue(
     ],
 );
 
-const BLOCK_BREAKS_ON_CONTACT: CueSource = cue(
+const CONTACT_BLOCK_BREAK: CueSource = cue(
     Ambient,
     0x06,
     &[
