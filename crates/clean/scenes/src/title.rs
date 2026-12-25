@@ -186,7 +186,7 @@ mod end {
         }
     }
 
-    fn skip_pressed(pressed: &Set<ControllerButton>) -> bool {
+    fn has_skip_input(pressed: &Set<ControllerButton>) -> bool {
         pressed.intersects(&set_of([
             ControllerButton::A,
             ControllerButton::B,
@@ -200,7 +200,7 @@ mod end {
         pressed: &Set<ControllerButton>,
     ) -> TitleState {
         music.extend(TITLE_LOADS);
-        if skip_pressed(pressed) {
+        if has_skip_input(pressed) {
             skip_dim(ScreenLight::FULL, music, rules)
         } else {
             TitleState {
@@ -247,7 +247,7 @@ mod end {
         let remaining = countdown.counted_down();
         if remaining == DemoCountdown::RAN_OUT {
             TitleStage::DemoBegins
-        } else if skip_pressed(pressed) {
+        } else if has_skip_input(pressed) {
             TitleStage::Leaving {
                 countdown: remaining,
                 next_dim: rules.title_leaves().begins(),
