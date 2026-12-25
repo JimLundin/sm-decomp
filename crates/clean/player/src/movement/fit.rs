@@ -95,9 +95,10 @@ impl Samus {
                 .look(self.bounds(t).vertical(px(far), Probe::Blocks), t)?
                 .is_some()
         {
-            return Ok(Fitted::Refused);
+            Ok(Fitted::Refused)
+        } else {
+            Ok(self.settle(blocks.or(enemies).clearance(growth), old.y, t))
         }
-        Ok(self.settle(blocks.or(enemies).clearance(growth), old.y, t))
     }
 
     fn rooms<W: World>(
