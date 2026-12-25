@@ -443,20 +443,16 @@ pub(crate) fn state(state: &EncounterState) -> Result<Vec<Observation>, Outcome>
     let brain = state
         .brain
         .map(|brain| (brain.phase, brain.flash, brain.breath.at, brain.breath.hold));
-    let rings: Vec<_> = state
-        .rings
-        .values()
-        .map(|ring| {
-            ring.map(|active| {
-                (
-                    active.position,
-                    active.clip.at,
-                    active.clip.hold,
-                    active.rank,
-                )
-            })
+    let rings = Vec::from_iter(state.rings.values().map(|ring| {
+        ring.map(|active| {
+            (
+                active.position,
+                active.clip.at,
+                active.clip.hold,
+                active.rank,
+            )
         })
-        .collect();
+    }));
     let bursts: Vec<_> = state
         .bursts
         .values()
