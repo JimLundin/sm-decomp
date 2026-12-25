@@ -2072,10 +2072,9 @@ fn origin(r: &CannonRecord) -> OriginAfter {
     let input = cannon(r);
     match cannon_origin(&input) {
         Some((h, c)) => OriginAfter {
-            origin: Some(if input.pending_aim.is_some() {
-                OriginSource::PendingAim
-            } else {
-                OriginSource::CurrentAim
+            origin: Some(match input.pending_aim {
+                Some(_) => OriginSource::PendingAim,
+                None => OriginSource::CurrentAim,
             }),
             heading: Some(h),
             centre: Some(pair(c.0)),
