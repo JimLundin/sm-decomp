@@ -170,11 +170,12 @@ impl CeresDoor {
     #[must_use]
     pub fn blocking(self, rules: &Rules, program: &DoorProgram) -> Option<Hitbox> {
         if self.kind() == DoorKind::GetawayWall {
-            return None;
-        }
-        match self.presentation(program)?.solidity {
-            Solidity::Solid => Some(self.hitbox(rules)),
-            Solidity::Passable => None,
+            None
+        } else {
+            match self.presentation(program)?.solidity {
+                Solidity::Solid => Some(self.hitbox(rules)),
+                Solidity::Passable => None,
+            }
         }
     }
 
