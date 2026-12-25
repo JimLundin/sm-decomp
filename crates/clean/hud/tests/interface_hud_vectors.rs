@@ -924,13 +924,13 @@ mod convert {
             facing: Some(Facing::Screen),
             ..InputsIn::default()
         };
-        let mut inputs = frame_inputs(FrameCount(0), &energy_inputs)?;
+        let common = frame_inputs(FrameCount(0), &energy_inputs)?;
         let mut problems = Vec::new();
         let mut status = CountdownExpected::Pass;
         for (index, frame) in case.frames.iter().enumerate() {
             require_next_frame(status, index)?;
             let played = match frame.step {
-                None => play_frame(hud, frame, &mut inputs, content)?,
+                None => play_frame(hud, frame, common, content)?,
                 Some(CountdownStepIn::OutOfPlay) => Some(passage_step(hud, frame)?),
             };
             status = match &played {
@@ -1237,31 +1237,34 @@ mod convert {
     fn play_frame(
         hud: &mut HudState,
         frame: &CountdownFrameIn,
-        inputs: &mut FrameInputs,
+        common: FrameInputs,
         content: hud::HudContent<'_>,
     ) -> Result<Option<StepOutputs>, String> {
         if frame.passage_draws.is_some() {
             return Err("only a step outside play has passage_draws".to_owned());
         }
         let scene = frame.scene.ok_or("a frame of play has a scene")?;
-        inputs.moved_by = moved_by(frame.moved_by);
+        let moved_by = moved_by(frame.moved_by);
         let super::shape::SceneIn::Known(runs) = scene else {
             return Ok(None);
         };
-        let start = frame
-            .start
-            .map(|[minutes, seconds]| {
-                StartTime::new(minutes, seconds)
-                    .ok_or_else(|| format!("no start at {minutes}:{seconds}"))
-            })
-            .transpose()?;
-        inputs.countdown = CountdownInputs {
-            runs,
-            start,
-            finished: FinishedFrames(frame.finished.unwrap_or(0)),
+        let inputs = FrameInputs {
+            moved_by,
+            countdown: CountdownInputs {
+                runs,
+                start: frame
+                    .start
+                    .map(|[minutes, seconds]| {
+                        StartTime::new(minutes, seconds)
+                            .ok_or_else(|| format!("no start at {minutes}:{seconds}"))
+                    })
+                    .transpose()?,
+                finished: FinishedFrames(frame.finished.unwrap_or(0)),
+            },
+            ..common
         };
         let before = hud.clone();
-        let result = hud.frame_of_play(content, inputs);
+        let result = hud.frame_of_play(content, &inputs);
         if result.is_err() && *hud != before {
             Err("a refused frame changed the State".to_owned())
         } else {
@@ -1873,27 +1876,28 @@ mod convert {
     }
 
     fn her_map(mini_map: Option<&MiniMapIn>, pictures: &HudPictures) -> Result<HerMap, String> {
-        let mut map = HerMap {
-            pictures: MapPictures::filled(pictures.map_blank),
-            charted: MapCellSet::default(),
+        let mut placed = MapPictures::filled(pictures.map_blank);
+        let charted = match mini_map {
+            Some(MiniMapIn {
+                map:
+                    Some(MapIn {
+                        collected: _,
+                        pictures: cells,
+                        charted,
+                        beyond,
+                    }),
+                ..
+            }) => {
+                lay_pictures(&mut placed, cells, 0);
+                lay_pictures(&mut placed, beyond, MAP_COLUMNS);
+                cell_set(charted)?
+            }
+            _ => MapCellSet::default(),
         };
-        let Some(MiniMapIn {
-            map:
-                Some(MapIn {
-                    collected: _,
-                    pictures: cells,
-                    charted,
-                    beyond,
-                }),
-            ..
-        }) = mini_map
-        else {
-            return Ok(map);
-        };
-        lay_pictures(&mut map.pictures, cells, 0);
-        lay_pictures(&mut map.pictures, beyond, MAP_COLUMNS);
-        map.charted = cell_set(charted)?;
-        Ok(map)
+        Ok(HerMap {
+            pictures: placed,
+            charted,
+        })
     }
 
     fn lay_pictures<const COLUMNS: i32, const ROWS: i32>(
