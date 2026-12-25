@@ -1315,7 +1315,7 @@ const fn ridley_look_name(look: RidleyLook) -> RidleyLookName {
     }
 }
 
-const fn taken_off(phase: RidleyPhase) -> bool {
+const fn has_taken_off(phase: RidleyPhase) -> bool {
     matches!(
         phase,
         RidleyPhase::InFlight(_)
@@ -1393,7 +1393,7 @@ fn ridley_after(ridley: CeresRidley, content: &RidleyContent) -> RidleyAfter {
         figure_runs: roar.and_then(|shown| shown.runs),
         look: ridley
             .look(content)
-            .filter(|_| !taken_off(ridley.phase))
+            .filter(|_| !has_taken_off(ridley.phase))
             .map(ridley_look_name),
         position: Some(point_row(ridley.position)),
         baby: Some(baby_after(ridley.baby, &content.baby_program)),
