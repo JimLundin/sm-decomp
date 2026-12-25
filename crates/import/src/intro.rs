@@ -65,7 +65,7 @@ const DRAW_LETTER: u16 = 0x884d;
 const DRAW_BLOCK: u16 = 0x88fd;
 
 const SET_COUNT: u16 = 0x94d6;
-const COUNT_DOWN_AND_GO_TO: u16 = 0x94c3;
+const COUNTDOWN_BRANCH: u16 = 0x94c3;
 const START_PAGE_FOUR: u16 = 0xb346;
 const START_PAGE_FIVE: u16 = 0xb34e;
 const SPRITE_GO_TO: u16 = 0x94bc;
@@ -603,7 +603,7 @@ impl ScriptControl {
                 self.set_count(read, here)?;
                 DecodedStep::skip(4)
             }
-            (List::Sprite, COUNT_DOWN_AND_GO_TO) => {
+            (List::Sprite, COUNTDOWN_BRANCH) => {
                 let target = read.word(read.advance(here, 2)?)?;
                 let times = match self.count.take() {
                     Some(LoopCount { set_at, times }) if set_at < target => times,
