@@ -1,5 +1,5 @@
 use crate::bosses::ridley::fight::WingBeat;
-use types::bounded::{Bounded, add_words};
+use types::bounded::{Bounded, Sum, add_words};
 use types::bounded_quantity;
 use types::{Pair, Px, Side};
 
@@ -100,7 +100,7 @@ pub struct WingIntent {
 }
 
 const ANGLES_PER_LOOK: u8 = 16;
-const ROUND_TIP: u16 = 8;
+const ROUND_TIP: TailAngle = TailAngle(8);
 const RESTING_TIP: u16 = 11;
 const LAST_TIP_LOOK: u16 = 15;
 pub const TIP_LOOKS: usize = TailTipLook::COUNT;
@@ -113,6 +113,20 @@ bounded_quantity! {
 pub struct TailIntent {
     pub anchors: [Pair<Px>; TAIL_SEGMENTS],
     pub tip: TailTipLook,
+}
+
+impl TailAngle {
+    const fn remainder_after_adding(self, Self(other): Self) -> Self {
+        let Self(left) = self;
+        let Sum { value, carry: _ } = add_words(left, other);
+        Self(value.get())
+    }
+
+    const fn low_byte(self) -> u8 {
+        let Self(word) = self;
+        let [low, _] = word.to_le_bytes();
+        low
+    }
 }
 
 impl TailIntent {
@@ -137,9 +151,9 @@ impl TailIntent {
         last: TailAngle,
     ) -> Self {
         places.reverse();
-        let linked_remainder = add_words(penultimate.0, last.0).value;
-        let rounded_remainder = add_words(linked_remainder.get(), ROUND_TIP).value;
-        let [low, _] = rounded_remainder.get().to_le_bytes();
+        let linked_remainder = penultimate.remainder_after_adding(last);
+        let rounded_remainder = linked_remainder.remainder_after_adding(ROUND_TIP);
+        let low = rounded_remainder.low_byte();
         Self {
             anchors: places,
             tip: match TailTipLook::new(low / ANGLES_PER_LOOK) {
