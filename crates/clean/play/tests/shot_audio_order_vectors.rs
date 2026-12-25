@@ -751,7 +751,7 @@ fn passage() -> Passage {
 }
 
 fn passage_cut(doors: Doors, turn_ready: PassageWork, sounds_sent: PassageSounds) -> Exports {
-    passage_cut_with_publication(
+    step_passage_cut(
         doors,
         turn_ready,
         sounds_sent,
@@ -759,7 +759,7 @@ fn passage_cut(doors: Doors, turn_ready: PassageWork, sounds_sent: PassageSounds
     )
 }
 
-fn passage_cut_with_publication(
+fn step_passage_cut(
     doors: Doors,
     turn_ready: PassageWork,
     sounds_sent: PassageSounds,
@@ -938,7 +938,7 @@ fn last_brightening_draws_on_the_overrun_and_keeps_the_release_continuation_quie
     let held = held_after_spin();
     let content = WallJump::admitted(held.figure);
     let start = final_brightening();
-    let pending = passage_cut_with_publication(
+    let pending = step_passage_cut(
         start.clone(),
         PassageWork::Pending,
         PassageSounds::Sent,
@@ -1104,10 +1104,10 @@ fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
     );
     assert_eq!(finished.sender.state().current.sounds, Sounds::Enabled);
 
-    check_later_shaft_offer(&finished.sender);
+    assert_shaft_reoffer(&finished.sender);
 }
 
-fn check_later_shaft_offer(sender: &EffectSender) {
+fn assert_shaft_reoffer(sender: &EffectSender) {
     let later = send_crossing::<WallJump>(
         sender,
         &Report::play(),
