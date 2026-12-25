@@ -91,20 +91,32 @@ enum PoseName {
 
 impl PoseName {
     const fn pose(self) -> Pose {
-        let (action, facing) = match self {
-            Self::StandFront => (Action::Still, Facing::Screen),
-            Self::StandLeft => (Action::Still, Facing::Left),
-            Self::LeftwardRun => (Action::Running, Facing::Left),
-            Self::FallLeft => (Action::Falling, Facing::Left),
-            Self::RecoilLeft => (Action::Recoiling, Facing::Left),
-        };
-        Pose {
+        let standing = Pose {
             body: Body::Upright,
-            action,
-            facing,
+            action: Action::Still,
+            facing: Facing::Left,
             aim: Aim::Forward,
             gun: Gun::Stowed,
             legs: Legs::Together,
+        };
+        match self {
+            Self::StandFront => Pose {
+                facing: Facing::Screen,
+                ..standing
+            },
+            Self::StandLeft => standing,
+            Self::LeftwardRun => Pose {
+                action: Action::Running,
+                ..standing
+            },
+            Self::FallLeft => Pose {
+                action: Action::Falling,
+                ..standing
+            },
+            Self::RecoilLeft => Pose {
+                action: Action::Recoiling,
+                ..standing
+            },
         }
     }
 }
