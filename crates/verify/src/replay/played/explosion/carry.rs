@@ -24,7 +24,7 @@ pub(super) struct DeparturePlacement {
 }
 
 pub(super) fn room(record: &FrameRecord) -> Result<RecordedRoom, Outcome> {
-    let placement = placement_and_maps(record)?;
+    let placement = departure_placement(record)?;
     let shadow = |at| {
         Ok(ram(record, at, 0x800)?
             .as_chunks::<2>()
@@ -43,7 +43,7 @@ pub(super) fn room(record: &FrameRecord) -> Result<RecordedRoom, Outcome> {
     })
 }
 
-fn placement_and_maps(record: &FrameRecord) -> Result<DeparturePlacement, Outcome> {
+fn departure_placement(record: &FrameRecord) -> Result<DeparturePlacement, Outcome> {
     let w = |at| word(record, at);
     let cells = |at| {
         Ok(MapCells::from_bitmap(
@@ -112,7 +112,7 @@ pub(crate) fn check_placement_and_maps(
                 cut: Some(cut),
                 dependency: "live departure room and exploration".into(),
             })?;
-    let native = placement_and_maps(record)?;
+    let native = departure_placement(record)?;
     let field = if room.placement.room != native.room.placement.room {
         "room"
     } else if door != native.door {
