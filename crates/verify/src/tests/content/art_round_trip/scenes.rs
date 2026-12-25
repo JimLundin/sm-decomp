@@ -178,7 +178,8 @@ impl Departure {
         ) in zebes.art.pictures.iter().zip(original_references)
         {
             assert_eq!(reference.0, id, "{} Zebes picture id", check.path);
-            let pointer = u16::from_le_bytes(*span(rom, 0x8b, original, 2).first_chunk().unwrap());
+            let pointer =
+                u16::from_le_bytes(span(rom, 0x8b, original, 2).first_chunk().copied().unwrap());
             descriptors(
                 check,
                 rom,
@@ -240,7 +241,7 @@ fn descriptors(
             render::budget::Placing::Wrapping,
         ))
         .unwrap();
-    let count = u16::from_le_bytes(*span(rom, 0x8c, pointer, 2).first_chunk().unwrap());
+    let count = u16::from_le_bytes(span(rom, 0x8c, pointer, 2).first_chunk().copied().unwrap());
     let source = span(
         rom,
         0x8c,
