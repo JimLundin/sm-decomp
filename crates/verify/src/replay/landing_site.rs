@@ -539,15 +539,16 @@ pub(crate) fn upload(phase: Phase) -> Result<Observation, Outcome> {
 pub(crate) fn observed_work(accepted: Bytes) -> Result<Observation, Outcome> {
     let length = Bytes(u32::from(UPLOAD_BYTES));
     if accepted > length {
-        return Err(data_failure(None, "landing sprite transfer length"));
+        Err(data_failure(None, "landing sprite transfer length"))
+    } else {
+        PipelineReading::Sprites(Upload {
+            content: UploadContent::SpriteGraphics,
+            destination: UploadDestination::SpritePage,
+            length,
+            accepted,
+        })
+        .observation()
     }
-    PipelineReading::Sprites(Upload {
-        content: UploadContent::SpriteGraphics,
-        destination: UploadDestination::SpritePage,
-        length,
-        accepted,
-    })
-    .observation()
 }
 
 fn expected(arrival: &FrameRecord, accepted: Bytes) -> Result<ExpectedCut, Outcome> {
