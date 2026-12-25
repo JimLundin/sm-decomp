@@ -30,18 +30,24 @@ fn leading_holds<T: program::Row>(clip: &Program<Clip<T>>) -> impl Iterator<Item
 
 #[must_use]
 pub fn at_age<T: program::Row>(clip: &Program<Clip<T>>, age: u16) -> Option<Cursor> {
-    let mut remaining = age;
-    for (index, hold) in leading_holds(clip).enumerate() {
-        if remaining < hold {
-            return Some(Cursor {
+    use core::ops::ControlFlow;
+
+    let mut holds = leading_holds(clip).enumerate();
+    let search = holds.try_fold(age, |left, (index, span)| match left.checked_sub(span) {
+        Some(next) => ControlFlow::Continue(next),
+        None => {
+            let frame = span.checked_sub(left).and_then(Frames::new);
+            ControlFlow::Break(frame.map(|hold| Cursor {
                 at: At::On(StepIndex(index)),
-                hold: Frames::new(hold.checked_sub(remaining)?)?,
+                hold,
                 counter: None,
-            });
+            }))
         }
-        remaining = remaining.checked_sub(hold)?;
+    });
+    match search {
+        ControlFlow::Break(cursor) => cursor,
+        ControlFlow::Continue(_) => None,
     }
-    None
 }
 
 #[must_use]
