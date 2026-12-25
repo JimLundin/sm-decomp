@@ -525,13 +525,14 @@ impl Reader<'_> {
         let kind = self.tag(WireField::ApuKind, &ApuAccessKind::TAGS)?;
         let port = self.u8(WireField::ApuPort)?;
         if port > 3 {
-            return Err(WireField::ApuPort.bad_tag(port));
+            Err(WireField::ApuPort.bad_tag(port))
+        } else {
+            Ok(ApuAccess {
+                kind,
+                port,
+                value: self.u8(WireField::ApuValue)?,
+            })
         }
-        Ok(ApuAccess {
-            kind,
-            port,
-            value: self.u8(WireField::ApuValue)?,
-        })
     }
 
     fn hit(&mut self) -> Result<Hit, CodecError> {
