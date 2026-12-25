@@ -18,14 +18,11 @@ impl Screens {
     fn can_step_opening(&self) -> bool {
         match &self.screen {
             Screen::SavedArrival(_) => self.retiring_options(),
-            Screen::Intro(intro)
-                if intro.scene.intro.stage == scenes::intro::state::IntroStage::Done =>
-            {
-                self.opening.pending_end() == Some(ModeEnd::IntroFinished)
+            Screen::Intro(intro) => {
+                intro.scene.intro.stage != scenes::intro::state::IntroStage::Done
+                    || self.opening.pending_end() == Some(ModeEnd::IntroFinished)
             }
-            Screen::Title(_) | Screen::FileSelect(_) | Screen::Options(_) | Screen::Intro(_) => {
-                true
-            }
+            Screen::Title(_) | Screen::FileSelect(_) | Screen::Options(_) => true,
         }
     }
 
