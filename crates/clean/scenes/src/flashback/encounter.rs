@@ -30,16 +30,16 @@ pub fn admits(state: &EncounterState, content: &EncounterContent) -> bool {
     state
         .brain
         .iter()
-        .all(|brain| admits_show(brain.breath, &content.brain))
+        .all(|brain| is_show_admitted(brain.breath, &content.brain))
         && state
             .rings
             .values()
             .flatten()
-            .all(|ring| admits_show(ring.clip, &content.ring))
+            .all(|ring| is_show_admitted(ring.clip, &content.ring))
         && occupied_bursts.all(|(place, burst)| bursts::admits(place, burst.clip, content))
 }
 
-fn admits_show<T: Row>(cursor: Cursor, program: &Program<Clip<T>>) -> bool {
+fn is_show_admitted<T: Row>(cursor: Cursor, program: &Program<Clip<T>>) -> bool {
     matches!(cursor.at, At::On(_)) && types::program::clip::admits(cursor, program)
 }
 
