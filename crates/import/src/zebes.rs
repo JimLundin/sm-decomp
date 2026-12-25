@@ -18,36 +18,44 @@ const PALETTES: u8 = 0x8d;
 
 #[derive(Clone, Copy)]
 struct DrawingSource {
+    picture: SpritePictureRef,
     initializer: u16,
     list: u16,
 }
 
 const DRAW_ORDER: [DrawingSource; 7] = [
     DrawingSource {
+        picture: SpritePictureRef(1),
         initializer: 0xc83b,
         list: 0xccad,
     },
     DrawingSource {
+        picture: SpritePictureRef(2),
         initializer: 0xc943,
         list: 0xcd85,
     },
     DrawingSource {
+        picture: SpritePictureRef(3),
         initializer: 0xc957,
         list: 0xcd8d,
     },
     DrawingSource {
+        picture: SpritePictureRef(4),
         initializer: 0xc96b,
         list: 0xcd95,
     },
     DrawingSource {
+        picture: SpritePictureRef(5),
         initializer: 0xc97f,
         list: 0xcd9d,
     },
     DrawingSource {
+        picture: SpritePictureRef(6),
         initializer: 0xc992,
         list: 0xccc3,
     },
     DrawingSource {
+        picture: SpritePictureRef(7),
         initializer: 0xc9e6,
         list: 0xccd7,
     },
@@ -58,8 +66,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
     let mut sheet = SheetBuilder::new(read);
     let placements = DRAW_ORDER
         .into_iter()
-        .zip(1..=u16::MAX)
-        .map(|(source, id)| picture(read, source, id, &mut sheet))
+        .map(|source| picture(read, source, &mut sheet))
         .collect::<Result<Vec<_>, _>>()?;
     let [planet, first, second, third, fourth, english, japanese] = placements.as_slice() else {
         return Err(read.refused(Why::Layout));
@@ -178,9 +185,9 @@ struct DecodedDrawing {
 fn picture(
     read: Reader<'_>,
     source: DrawingSource,
-    id: u16,
     sheet: &mut SheetBuilder<'_>,
 ) -> Result<DecodedDrawing, Refused> {
+    let SpritePictureRef(id) = source.picture;
     let record = format!("Zebes drawing {id}");
     let record_reader = read.record(&record);
     let operand = |offset| record_reader.operand(Place::new(SCENE, offset), 0xa9);
@@ -200,7 +207,7 @@ fn picture(
     if drawing.entries.len() < 128 {
         Ok(DecodedDrawing {
             placement: PlacedPicture {
-                picture: SpritePictureRef(id),
+                picture: source.picture,
                 palette: PaletteRef(palette >> 9),
                 anchor,
             },
