@@ -193,7 +193,7 @@ fn sweep(
 ) -> Option<RingKnockback> {
     let mut knockback = None;
     for (path, slot) in rings.iter_mut() {
-        let Some(ring) = *slot else {
+        let Some(ring) = slot.as_ref().copied() else {
             continue;
         };
         let fate = fate(path, ring, ring_clip, samus_x);
