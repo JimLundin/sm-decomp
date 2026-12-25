@@ -40,8 +40,7 @@ pub struct Imported {
 impl Imported {
     #[must_use]
     pub fn step_of(&self, frame: AnimationFrame) -> Option<Step> {
-        let at = self.frames.iter().position(|&each| each == frame)?;
-        u8::try_from(at).ok().map(Step)
+        step_in(&self.frames, frame)
     }
 }
 
@@ -81,7 +80,7 @@ pub(super) fn project(
         }
         let art = raw.clip(figure).ok_or_else(missing)?;
         for (step, frame) in (0..=u8::MAX).zip(&frames) {
-            let picture = art.frames.get(usize::from(frame.0)).ok_or_else(missing)?;
+            let picture = art.frames.get(frame.index()).ok_or_else(missing)?;
             let mounted = MountedFrame {
                 picture: body::step_picture(&raw.sheet, raw.chest, picture),
                 tiles: picture.tiles,
@@ -109,6 +108,28 @@ struct ClipFrames {
     frames: Vec<AnimationFrame>,
 }
 
+impl AnimationFrame {
+    fn index(self) -> usize {
+        let Self(index) = self;
+        usize::from(index)
+    }
+
+    fn following(self, offset: usize) -> Option<Self> {
+        let index = self.index().checked_add(offset)?;
+        u16::try_from(index).ok().map(Self)
+    }
+
+    fn preceding(self, offset: usize) -> Option<Self> {
+        let index = self.index().checked_sub(offset)?;
+        u16::try_from(index).ok().map(Self)
+    }
+}
+
+fn step_in(frames: &[AnimationFrame], frame: AnimationFrame) -> Option<Step> {
+    let at = frames.iter().position(|&each| each == frame)?;
+    u8::try_from(at).ok().map(Step)
+}
+
 fn imported(
     entry: map::Entry,
     list: &DelayList,
@@ -117,17 +138,15 @@ fn imported(
     use animation::Instruction;
     let id = entry.id;
     let frames: Vec<AnimationFrame> = list.steps().map(|(frame, _)| frame).collect();
-    let step_at = |at: Option<usize>| -> Result<Step, Refused> {
-        let frame = at.and_then(|position| u16::try_from(position).ok());
-        let step = frames.iter().position(|each| Some(each.0) == frame);
-        step.and_then(|index| u8::try_from(index).ok())
-            .map(Step)
+    let step_at = |requested: Option<AnimationFrame>| -> Result<Step, Refused> {
+        requested
+            .and_then(|frame| step_in(&frames, frame))
             .ok_or_else(|| pose_fault(id, "clip step", Why::Layout))
     };
+
     let rows = list
         .steps()
         .map(|(frame, item)| {
-            let at = usize::from(frame.0);
             let instruction = match item {
                 DelayItem::Delay(delay) => {
                     return Ok(AppearanceProgram::show(hold(id, delay)?, None));
@@ -143,12 +162,12 @@ fn imported(
                 | Instruction::ByItems { .. }
                 | Instruction::ByItemsAndSpeed { .. } => Control::End,
                 Instruction::WallJump => Control::Branch(Branch {
-                    spin: step_at(at.checked_add(BRANCH_SPIN))?,
-                    space_jump: step_at(at.checked_add(BRANCH_SPACE_JUMP))?,
-                    screw_attack: step_at(at.checked_add(BRANCH_SCREW_ATTACK))?,
+                    spin: step_at(frame.following(BRANCH_SPIN))?,
+                    space_jump: step_at(frame.following(BRANCH_SPACE_JUMP))?,
+                    screw_attack: step_at(frame.following(BRANCH_SCREW_ATTACK))?,
                 }),
                 Instruction::GoBack(back) => {
-                    Control::Again(step_at(at.checked_sub(usize::from(back)))?)
+                    Control::Again(step_at(frame.preceding(usize::from(back)))?)
                 }
                 Instruction::Loop => Control::Again(Step::FIRST),
                 Instruction::DrainedFalling => {
@@ -162,15 +181,12 @@ fn imported(
         fast_fall,
         rising,
     } = marks(id);
-    let mark = |frame: Option<AnimationFrame>| {
-        frame
-            .map(|current| step_at(Some(usize::from(current.0))))
-            .transpose()
-    };
+    let mark =
+        |frame: Option<AnimationFrame>| frame.map(|current| step_at(Some(current))).transpose();
     let active_contacts = if entry.key.action == player::pose::Action::Running {
         contacts
             .iter()
-            .map(|frame| step_at(Some(usize::from(frame.0))))
+            .map(|&frame| step_at(Some(frame)))
             .collect::<Result<_, _>>()?
     } else {
         std::collections::BTreeSet::new()
