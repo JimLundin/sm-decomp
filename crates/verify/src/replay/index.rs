@@ -647,13 +647,13 @@ impl Case {
             .fields
             .iter()
             .chain(&self.expectations.outputs);
-        if let Some(unknown) = declared.find(|name| !known.contains(&name.as_str())) {
-            return Err(super::data_failure(
+        match declared.find(|name| !known.contains(&name.as_str())) {
+            Some(unknown) => Err(super::data_failure(
                 None,
                 &format!("declared field {unknown} is unknown to its reader"),
-            ));
+            )),
+            None => Ok(&self.expectations),
         }
-        Ok(&self.expectations)
     }
 
     pub(crate) fn fixture_pair(&self) -> Result<&FixturePair, super::result::Outcome> {
