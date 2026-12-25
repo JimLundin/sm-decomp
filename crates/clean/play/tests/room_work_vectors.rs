@@ -448,16 +448,19 @@ fn constructed_room_clock_rows_open_and_count() -> Result<(), String> {
         .iter()
         .filter(|vector| constructed(&vector.source))
     {
-        if let Some(phase) = vector.passage_phase {
-            let previous = vector.continues.as_ref().map(|id| completed[id]);
-            let after = passage_clock_case(vector, phase, previous);
-            assert!(
-                completed.insert(vector.id.clone(), after).is_none(),
-                "duplicate clock vector {}",
-                vector.id
-            );
-        } else {
-            clock_case(vector)?;
+        match vector.passage_phase {
+            Some(phase) => {
+                let previous = vector.continues.as_ref().map(|id| completed[id]);
+                let after = passage_clock_case(vector, phase, previous);
+                assert!(
+                    completed.insert(vector.id.clone(), after).is_none(),
+                    "duplicate clock vector {}",
+                    vector.id
+                );
+            }
+            None => {
+                clock_case(vector)?;
+            }
         }
     }
     Ok(())
