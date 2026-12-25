@@ -219,8 +219,13 @@ fn header_error(error: CodecError) -> RawError {
 
 const fn capture_mode(tag: u8, length: usize) -> Result<Capture, RawError> {
     match tag {
-        b'F' if length >= HEADER + MEMORIES => Ok(Capture::Full),
-        b'F' => Err(RawError::ShortOfMemories(length)),
+        b'F' => {
+            if length >= HEADER + MEMORIES {
+                Ok(Capture::Full)
+            } else {
+                Err(RawError::ShortOfMemories(length))
+            }
+        }
         b'R' => Ok(Capture::Registers),
         _ => Err(RawError::Tag {
             field: "payload",
