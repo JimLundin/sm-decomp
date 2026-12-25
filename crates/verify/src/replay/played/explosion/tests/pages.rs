@@ -326,11 +326,12 @@ impl PageChange {
                 field: field.into()
             }),
         );
-        let other: Vec<_> = expected
-            .iter()
-            .filter(|sample| sample.field != field)
-            .cloned()
-            .collect();
+        let other = Vec::from_iter(
+            expected
+                .iter()
+                .filter(|sample| sample.field != field)
+                .cloned(),
+        );
         compared(cut, &other, actual).unwrap();
     }
 
