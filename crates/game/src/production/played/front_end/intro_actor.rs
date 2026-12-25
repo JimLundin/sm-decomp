@@ -14,16 +14,19 @@ pub(super) struct TurnOwners<'a> {
 impl TurnOwners<'_> {
     pub(super) fn stock_at_start(&self, items: Set<types::Item>) -> hud::StockAtStart {
         hud::StockAtStart {
-            counts: EnumMap::from_fn(|ammo| self.entry.supplies.ammunition[ammo].count),
+            counts: self.entry.supplies.ammunition.map(available_units),
             equipped: items,
         }
     }
 }
 
+const fn available_units(_ammo: Ammo, stock: Stock) -> u16 {
+    stock.count
+}
+
 use crate::intent::SpriteDraw;
 use crate::production::playback::{self, Playback};
 use ::save_files::{Gear, PlayerProfile};
-use enum_map::EnumMap;
 use player::intro_entry::state::{EquipmentChange, IntroFile, Presence, Supplies};
 use player::intro_entry::{IntroEntryState, IntroInput};
 
