@@ -40,7 +40,7 @@ impl PassageTiming {
                 .early_fade
                 .iter()
                 .all(|&cut| cut > 0 && cut < self.room_set)
-            && self.early_fade.is_sorted_by(|left, right| left < right)
+            && self.early_fade.is_sorted_by(u64::lt)
     }
 
     const fn contents(&self, cut: u64) -> ContentsWork {
