@@ -68,8 +68,13 @@ pub(crate) fn pulse(
     let row = match tint(count) {
         None => None,
         Some(PulseTint::Hurt) => Some(colours.hurt),
-        Some(PulseTint::Suit) if cinematic => Some(colours.cinematic_grey),
-        Some(PulseTint::Suit) => Some(colours.suits[observed.suit.read()?]),
+        Some(PulseTint::Suit) => {
+            if cinematic {
+                Some(colours.cinematic_grey)
+            } else {
+                Some(colours.suits[observed.suit.read()?])
+            }
+        }
     };
     let next = count.next();
     let sound = if count.frames() == HURT_SOUND_COUNT {
