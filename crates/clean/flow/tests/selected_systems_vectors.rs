@@ -92,10 +92,11 @@ fn selected_case(case: &SelectedCase) -> Result<(), String> {
             case.id, case.visited
         ));
     }
-    if result.err() != case.refusal {
-        return Err(format!("{}: expected refusal {:?}", case.id, case.refusal));
+    if result.err() == case.refusal {
+        Ok(())
+    } else {
+        Err(format!("{}: expected refusal {:?}", case.id, case.refusal))
     }
-    Ok(())
 }
 
 #[test]
