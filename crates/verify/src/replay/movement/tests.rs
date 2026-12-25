@@ -24,7 +24,8 @@ fn prior_roster_preserves_occurrences_and_stops_before_unrelated_words() {
 
 #[test]
 fn malformed_or_unterminated_roster_is_a_data_failure() {
-    for indices in [&[63, u16::MAX][..], &[2048, u16::MAX][..], &[0; 33][..]] {
+    let malformed_rosters: [&[u16]; 3] = [&[63, u16::MAX], &[2048, u16::MAX], &[0; 33]];
+    for indices in malformed_rosters {
         assert!(matches!(
             roster_slots(&capture(indices)),
             Err(Outcome::DataFailure { .. })
