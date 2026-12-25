@@ -61,8 +61,7 @@ impl State {
         enemies: &mut Enemies,
         content: &'art Content,
     ) -> Result<Option<OrdinaryActorDraws<'art>>, Fault> {
-        let (Some(art), Some(run)) = (content.ridley_picture.as_ref(), enemies.ridley.as_ref())
-        else {
+        let Some((art, run)) = content.ridley_picture.as_ref().zip(enemies.ridley.as_ref()) else {
             return Ok(None);
         };
         let after = enemies
