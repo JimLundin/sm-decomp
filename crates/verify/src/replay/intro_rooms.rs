@@ -275,7 +275,7 @@ fn backed_grid(wram: &[u8]) -> Result<CollisionGrid, Outcome> {
     let GridReading { size, cells } = recorded_grid(wram)?;
     let mapped_cells = cells
         .map(|CellReading { word, mark }| intro::loaded_cell(Block::new(word, mark), mark))
-        .collect::<Option<_>>()
+        .collect::<Option<Vec<types::room_cell::RoomCell>>>()
         .ok_or_else(|| data_failure(None, "level data mirror"))?;
     Ok(CollisionGrid {
         size,
