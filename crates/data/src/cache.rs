@@ -148,7 +148,7 @@ fn read(file: &Path, limit: u64) -> Result<Vec<u8>, Fault> {
     let _ = options.read(true);
     #[cfg(unix)]
     {
-        use std::os::unix::fs::OpenOptionsExt as _;
+        use std::os::unix::fs::OpenOptionsExt;
         let _ = options.custom_flags(libc::O_NONBLOCK);
     }
     let opened = options.open(file).map_err(failed)?;
