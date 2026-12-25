@@ -14,17 +14,17 @@ use crate::flashback::state::{
     BrainPhase, DrawRank, EncounterState, PairSchedule, Ring, RingPair, RingPath,
 };
 
-const FIRST_PAIR_WAIT_BEATS: u16 = 74;
-const SECOND_PAIR_WAIT_BEATS: u16 = 128;
+const FIRST_WAIT_FRAMES: u16 = 74;
+const SECOND_WAIT_FRAMES: u16 = 128;
 
 pub(crate) const FIRST_PAIR_DUE: PairSchedule = PairSchedule {
     pair: RingPair::First,
-    hold: Frames::of::<FIRST_PAIR_WAIT_BEATS>(),
+    hold: Frames::of::<FIRST_WAIT_FRAMES>(),
 };
 
 const SECOND_PAIR_DUE: PairSchedule = PairSchedule {
     pair: RingPair::Second,
-    hold: Frames::of::<SECOND_PAIR_WAIT_BEATS>(),
+    hold: Frames::of::<SECOND_WAIT_FRAMES>(),
 };
 
 const RING_REACH: i32 = 8;
@@ -234,7 +234,7 @@ fn fate(path: RingPath, ring: Ring, ring_clip: &Program<Clip<RingLook>>, samus_x
     let moving = RingFate::Moving(Ring { position, ..ring });
     match start.end {
         RingEnd::MeetsSamus => {
-            if reaches(position.x.pixel(), samus_x) {
+            if is_within_reach(position.x.pixel(), samus_x) {
                 RingFate::MeetsSamus
             } else {
                 moving
@@ -250,7 +250,7 @@ fn fate(path: RingPath, ring: Ring, ring_clip: &Program<Clip<RingLook>>, samus_x
     }
 }
 
-fn reaches(ring_x: Px, samus_x: Px) -> bool {
+fn is_within_reach(ring_x: Px, samus_x: Px) -> bool {
     i32::from(ring_x.0).saturating_add(RING_REACH)
         >= i32::from(samus_x.0).saturating_sub(SAMUS_EDGE)
 }
