@@ -375,16 +375,20 @@ pub(crate) fn state(owner: &DiscoveryState, scene: Option<&DiscoveryScene>) -> O
             )
         })
         .collect();
-    let mut droplets = Vec::new();
-    for drop in owner.droplets.as_slice() {
-        let age = match drop.stage {
-            DropletStage::Falling { steps } => ParticleAge::Falling(steps),
-            DropletStage::Splashing { show } => {
-                ParticleAge::Splashing(clip::age(show, &scene?.splash)?)
-            }
-        };
-        droplets.push(particle(drop.identity.0, drop.place, age));
-    }
+    let droplets = owner
+        .droplets
+        .as_slice()
+        .iter()
+        .map(|drop| {
+            let age = match drop.stage {
+                DropletStage::Falling { steps } => ParticleAge::Falling(steps),
+                DropletStage::Splashing { show } => {
+                    ParticleAge::Splashing(clip::age(show, &scene?.splash)?)
+                }
+            };
+            Some(particle(drop.identity.0, drop.place, age))
+        })
+        .collect::<Option<Vec<Particle>>>()?;
     Some(Snapshot {
         egg,
         baby,
