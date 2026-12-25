@@ -5,7 +5,7 @@ use session::progress::{EnteredRoom, Progress, Version};
 use tilemap::Placement;
 use types::DoorwayId;
 
-use crate::loader::content::{RoomPlan, StartPlacePlan, Tileset, VersionPlan};
+use crate::loader::content::{RoomPlan, StartPlacePlan, Tileset, TilesetId, VersionPlan};
 use crate::loader::geometry::{BuiltRoom, LoaderContent};
 use crate::loader::request::{Entrance, RoomId, RoomLoadRefusal, RoomLoadRequest, RoomVersion};
 
@@ -57,13 +57,10 @@ fn doorway(content: &LoaderContent, id: DoorwayId) -> Result<EnteredDoor, RoomLo
         .ok_or(RoomLoadRefusal::UnknownDoorway)
 }
 
-fn tileset<'c>(
-    content: &'c LoaderContent,
-    plan: &VersionPlan,
-) -> Result<&'c Tileset, RoomLoadRefusal> {
+fn tileset(content: &LoaderContent, id: TilesetId) -> Result<&Tileset, RoomLoadRefusal> {
     content
         .tilesets
-        .get(&plan.tileset)
+        .get(&id)
         .ok_or(RoomLoadRefusal::UnknownTileset)
 }
 
@@ -199,7 +196,7 @@ impl<'c> RoomAndEntrance<'c> {
             .room
             .version(version)
             .ok_or(RoomLoadRefusal::UnknownVersion)?;
-        let tileset = tileset(content, plan)?;
+        let tileset = tileset(content, plan.tileset)?;
         let species = species_colours(content, plan, sets)?;
         let destination = RoomVersion {
             room: self.room_id,
