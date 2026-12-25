@@ -146,20 +146,26 @@ impl FadeChannel {
     }
 }
 
-const FADE_CHANNELS: [FadeChannel; 3] = [
-    FadeChannel {
+struct FadeChannels {
+    red: FadeChannel,
+    green: FadeChannel,
+    blue: FadeChannel,
+}
+
+const FADE_CHANNELS: FadeChannels = FadeChannels {
+    red: FadeChannel {
         level: wram("INTRO_RED_LEVELS", 0x2400),
         step: wram("INTRO_RED_STEPS", 0x2a00),
     },
-    FadeChannel {
+    green: FadeChannel {
         level: wram("INTRO_GREEN_LEVELS", 0x2600),
         step: wram("INTRO_GREEN_STEPS", 0x2c00),
     },
-    FadeChannel {
+    blue: FadeChannel {
         level: wram("INTRO_BLUE_LEVELS", 0x2800),
         step: wram("INTRO_BLUE_STEPS", 0x2e00),
     },
-];
+};
 const SHOWN_COLOURS: WramWord = wram("PALETTE_BUFFER", 0xc000);
 const BOSS_FLASH_TIMER: WramWord = wram("ZEBES_BOSS_FLASH_TIMER", 0x1add);
 const FIGHT_VISIBILITY: WramWord = wram("INTRO_FIGHT_VISIBILITY", 0x1a57);
@@ -1265,7 +1271,7 @@ fn table(wram: &[u8], table: WramWord, index: u16) -> Result<u16, Outcome> {
 
 fn colours(wram: &[u8]) -> Result<FadingColours, Outcome> {
     let mut colours = FadingColours::still_black();
-    let [red, green, blue] = &FADE_CHANNELS;
+    let FadeChannels { red, green, blue } = &FADE_CHANNELS;
     for (slot, colour) in &mut colours.0 {
         let index = u16::from(slot);
         let r = red.read(wram, index)?;
