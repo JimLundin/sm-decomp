@@ -138,7 +138,7 @@ fn scan_landing(
     let mut checked_through_cut = None;
     for (expected_cut, record) in (0..).zip(cache.records()) {
         let (cut, observed) = record?;
-        if cut.0 != expected_cut {
+        if cut != oracle_record::lock::Frame(expected_cut) {
             return Ok(LandingEvidence {
                 checked_through_cut,
                 landing: None,
@@ -402,7 +402,7 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
 
 fn check_reproduction(control: &Row) -> Result<KnownCase, Box<dyn Error>> {
     const LSNES_LOCK_TEXT: &str = include_str!("../../../scenarios/locks/lsnes.toml");
-    if control.id.0 != KNOWN_ROW {
+    if control.id.as_str() != KNOWN_ROW {
         return Ok(KnownCase::NotReproduced);
     }
     let stock = Lock::parse(LSNES_LOCK_TEXT)?;
