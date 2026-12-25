@@ -125,12 +125,13 @@ impl Scenario {
         };
         let output = self.step(state, &mut owners);
         let movement = output.movement.unwrap();
-        let reached: Vec<_> = movement
-            .reached_touches()
-            .filter(|touch| touch.way == types::Way::Move(Heading::Right))
-            .map(|touch| [touch.cell.x, touch.cell.y])
-            .filter(|point| is_watched_point(case, *point))
-            .collect();
+        let reached = Vec::from_iter(
+            movement
+                .reached_touches()
+                .filter(|touch| touch.way == types::Way::Move(Heading::Right))
+                .map(|touch| [touch.cell.x, touch.cell.y])
+                .filter(|point| is_watched_point(case, *point)),
+        );
         assert_eq!(
             reached, expected.reached,
             "played {} reach order",
