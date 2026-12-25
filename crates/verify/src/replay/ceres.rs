@@ -224,7 +224,7 @@ fn read_presentation(
     slot: Slot,
     variant: DoorVariant,
 ) -> Result<DoorObservation, Outcome> {
-    use FigureLook::{Ajar1, Ajar2, Ajar3, Closed, Open, Side as Wall};
+    use FigureLook::{Ajar1, Ajar2, Ajar3, Closed, Open};
     let left = |look| {
         Some(Figure {
             facing: Side::Left,
@@ -249,8 +249,8 @@ fn read_presentation(
         0xFA67 => Ok(right(Ajar2)),
         0xFA87 => Ok(right(Ajar3)),
         0xFAA7 => Ok(right(Open)),
-        0xFACE => Ok(left(Wall)),
-        0xFB2F => Ok(right(Wall)),
+        0xFACE => Ok(left(FigureLook::Side)),
+        0xFB2F => Ok(right(FigureLook::Side)),
         _ => Err(unsupported("Ceres figure observation")),
     }?;
     let properties = word(wram, slot, source::ENEMY_PROPERTIES)?;
