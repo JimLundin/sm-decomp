@@ -294,7 +294,7 @@ pub(super) fn world() -> data::assets::world::World {
         },
         rule: DoorRule::Nothing,
     };
-    World::new(vec![room], ::std::vec::Vec::from([back])).unwrap()
+    World::new(Vec::from([room]), Vec::from([back])).unwrap()
 }
 
 fn loader(rooms: &Rooms) -> rooms::loader::LoaderContent {
