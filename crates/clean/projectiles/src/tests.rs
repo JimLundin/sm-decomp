@@ -2208,6 +2208,17 @@ fn contact(r: &ContactBefore) -> Result<ContactAfter, String> {
         response: Some(response),
     })
 }
+fn impact_sound(events: &[Event]) -> ShotSound {
+    if events.contains(&Event::ImpactSound {
+        slot: ShotSlot::Slot0,
+        offer: EffectOffer::usual(CueId::BeamImpact),
+    }) {
+        ShotSound::Requested
+    } else {
+        ShotSound::Silent
+    }
+}
+
 fn bursting(r: &BodyRecord) -> Result<BodyAfter, String> {
     let mut shot = ShotState::Flying {
         body: body(r)?,
@@ -2216,16 +2227,7 @@ fn bursting(r: &BodyRecord) -> Result<BodyAfter, String> {
     let mut events = Vec::new();
     burst(&mut shot, ShotSlot::Slot0, IMPACT, &mut events);
     Ok(BodyAfter {
-        impact_sound: Some(
-            if events.contains(&Event::ImpactSound {
-                slot: ShotSlot::Slot0,
-                offer: EffectOffer::usual(CueId::BeamImpact),
-            }) {
-                ShotSound::Requested
-            } else {
-                ShotSound::Silent
-            },
-        ),
+        impact_sound: Some(impact_sound(&events)),
         ..body_after(shot.body().ok_or("burst lost body")?, &shot)
     })
 }
@@ -2250,16 +2252,7 @@ fn diagonal(r: &DiagonalBefore, rules: Rules) -> Result<BodyAfter, String> {
     turn.0.move_beam(&mut shot, ShotSlot::Slot0).unwrap();
     let events = turn.0.events;
     Ok(BodyAfter {
-        impact_sound: Some(
-            if events.contains(&Event::ImpactSound {
-                slot: ShotSlot::Slot0,
-                offer: EffectOffer::usual(CueId::BeamImpact),
-            }) {
-                ShotSound::Requested
-            } else {
-                ShotSound::Silent
-            },
-        ),
+        impact_sound: Some(impact_sound(&events)),
         vertical_probe: Some(
             if world
                 .visits
