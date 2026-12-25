@@ -50,23 +50,22 @@ fn sample() -> FrameRecord {
 }
 
 fn is_equal(a: &FrameRecord, b: &FrameRecord) -> bool {
-    (
-        a.index,
-        a.video_frame,
-        a.pad,
-        a.cut,
-        a.joypad_reads,
-        a.wait_entry,
-    ) == (
-        b.index,
-        b.video_frame,
-        b.pad,
-        b.cut,
-        b.joypad_reads,
-        b.wait_entry,
-    ) && (a.scan, a.cpu, &a.wram, &a.vram, &a.cgram, &a.oam, &a.sram)
-        == (b.scan, b.cpu, &b.wram, &b.vram, &b.cgram, &b.oam, &b.sram)
-        && (a.ppu, &a.apu_log, &a.hits) == (b.ppu, &b.apu_log, &b.hits)
+    a.index == b.index
+        && a.video_frame == b.video_frame
+        && a.pad == b.pad
+        && a.cut == b.cut
+        && a.joypad_reads == b.joypad_reads
+        && a.wait_entry == b.wait_entry
+        && a.scan == b.scan
+        && a.cpu == b.cpu
+        && a.wram == b.wram
+        && a.vram == b.vram
+        && a.cgram == b.cgram
+        && a.oam == b.oam
+        && a.sram == b.sram
+        && a.ppu == b.ppu
+        && a.apu_log == b.apu_log
+        && a.hits == b.hits
 }
 
 #[test]
