@@ -1030,15 +1030,15 @@ impl<'a> Run<'a> {
         else {
             return Ok(());
         };
-        if live.state.blackout.is_none() {
-            return Ok(());
+        match live.state.blackout {
+            None => Ok(()),
+            Some(_) => explosion::carry::check_placement_and_maps(
+                (live.state, live.progress),
+                started,
+                record,
+                cut,
+            ),
         }
-        explosion::carry::check_placement_and_maps(
-            (live.state, live.progress),
-            started,
-            record,
-            cut,
-        )
     }
 
     fn room_work(&mut self, turn: &rows::Turn<'_>) -> Result<played::passage::Passing, Outcome> {
