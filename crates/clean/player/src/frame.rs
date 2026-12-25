@@ -256,11 +256,12 @@ impl State {
             && samus.getaway != Getaway::Idle
             && content.movement.radius(pose).is_none()
         {
-            return Err(Unplayed::Body(pose));
-        }
-        match missing_body {
-            Some(pose) => Err(Unplayed::Body(pose)),
-            None => Ok(Moved { samus, outcome }),
+            Err(Unplayed::Body(pose))
+        } else {
+            match missing_body {
+                Some(pose) => Err(Unplayed::Body(pose)),
+                None => Ok(Moved { samus, outcome }),
+            }
         }
     }
 }
