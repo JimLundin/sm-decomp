@@ -242,13 +242,14 @@ fn ridleys_tail_worth_is_his_set_ups_load_and_other_code_there_is_refused() {
 }
 
 fn population(entries: &[[u16; 8]]) -> Vec<u8> {
-    let mut bytes: Vec<u8> = entries
+    let bytes: Vec<u8> = entries
         .iter()
         .flatten()
         .chain(&[0xffff])
         .flat_map(|word| word.to_le_bytes())
+        .chain(core::iter::once(0))
         .collect();
-    bytes.push(0);
+
     image(RomAddress::new(0xa1, 0x8000), &bytes)
 }
 
