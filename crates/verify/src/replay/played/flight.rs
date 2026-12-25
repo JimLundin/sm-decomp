@@ -1288,18 +1288,24 @@ fn sprites(wram: &[u8], phase: SpritePhase) -> Result<Sprites, Outcome> {
 }
 
 fn drawn_slots(wram: &[u8]) -> Result<Vec<usize>, Outcome> {
-    let mut drawn = Vec::new();
-    for at in (0..SLOTS).rev() {
-        if slot_word(wram, SPRITE_MAP, at)? == 0 {
-            continue;
+    (0..SLOTS)
+        .rev()
+        .filter_map(|at| drawn_slot(wram, at).transpose())
+        .collect()
+}
+
+fn drawn_slot(wram: &[u8], at: usize) -> Result<Option<usize>, Outcome> {
+    match slot_word(wram, SPRITE_MAP, at)? {
+        0 => Ok(None),
+        _ => {
+            let y = slot_word(wram, SPRITE_Y, at)?;
+            if y >> 8 != 0 && y.wrapping_add(ROW_TEST_SHIFT) >= ROW_TEST_LIMIT {
+                Ok(None)
+            } else {
+                Ok(Some(at))
+            }
         }
-        let y = slot_word(wram, SPRITE_Y, at)?;
-        if y >> 8 != 0 && y.wrapping_add(ROW_TEST_SHIFT) >= ROW_TEST_LIMIT {
-            continue;
-        }
-        drawn.push(at);
     }
-    Ok(drawn)
 }
 
 fn slot_word(wram: &[u8], table: usize, slot: usize) -> Result<u16, Outcome> {
