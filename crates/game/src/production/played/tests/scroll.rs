@@ -138,10 +138,15 @@ fn install(snapshot: RoomSnapshot, shape: &ScrollRoom) -> Production {
         figure: figure(),
         ..room.samus
     };
-    room.station.pad_and_cover = crate::production::shaft::GONE;
+    let loaded_station = room.station;
+    let station = super::super::station::State {
+        pad_and_cover: crate::production::shaft::GONE,
+        ..loaded_station
+    };
     let view = ViewPosition(at(0, shape.view_top));
     let installed = State {
         samus,
+        station,
         camera: ::camera::Camera::initialise(view, RememberedPosition(her)),
         exposure: ::camera::ExposureState::filled(view),
         ..room
