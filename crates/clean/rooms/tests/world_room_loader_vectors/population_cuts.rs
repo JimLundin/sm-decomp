@@ -121,7 +121,7 @@ enum PhaseName {
 impl PhaseName {
     fn check(self, stage: &Passage, n: Option<u8>, id: &str) {
         let actual = match (self, stage.phase) {
-            (Self::Building, phase) if phase == Phase::BUILDING => None,
+            (Self::Building, Phase::BUILDING) => None,
             (Self::SettingOff, phase) if phase == Phase::BeforeTheSlide(WorkFrames::HIGHEST) => {
                 None
             }
