@@ -1086,7 +1086,7 @@ impl Reading {
         }
         let dissolve = word(
             wram,
-            if (self.part == Part::Delivery && delivery::return_count(stage))
+            if (self.part == Part::Delivery && delivery::has_return_count(stage))
                 || matches!(
                     stage,
                     IntroStage::ToText | IntroStage::OutOfFight | IntroStage::PageTwoWaits

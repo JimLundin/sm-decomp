@@ -60,7 +60,7 @@ pub(crate) fn stage(wram: &[u8]) -> Result<IntroStage, Outcome> {
     })
 }
 
-pub(crate) const fn return_count(stage: IntroStage) -> bool {
+pub(crate) const fn has_return_count(stage: IntroStage) -> bool {
     matches!(
         stage,
         IntroStage::PageTwoWaits
