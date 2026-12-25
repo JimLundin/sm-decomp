@@ -303,7 +303,7 @@ impl Aperture {
         }
     }
 
-    fn reads_affine(&self, modes: PictureModes, split: ViewSplit) -> bool {
+    fn should_read_affine(&self, modes: PictureModes, split: ViewSplit) -> bool {
         self.shows(Layer::Bg1)
             && modes
                 .bands(split)
@@ -382,7 +382,7 @@ fn view_fields(
     let [hud, room] = modes
         .bands(split)
         .map(|mode| mode.and_then(|selected| aperture.layout(selected)));
-    let transform = if affine.is_on() || aperture.reads_affine(modes, split) {
+    let transform = if affine.is_on() || aperture.should_read_affine(modes, split) {
         Some(Transform::from_plane(prepared))
     } else {
         None
@@ -405,7 +405,7 @@ pub(crate) fn affine_publication(
         hud: BgMode(word(wram, PUBLISHED_HUD_MODE)?.to_le_bytes()[0]),
         room: BgMode(word(wram, PUBLISHED_ROOM_MODE)?.to_le_bytes()[0]),
     };
-    let edge = if Aperture::read(&native).reads_affine(modes, recorded_split(wram)?) {
+    let edge = if Aperture::read(&native).should_read_affine(modes, recorded_split(wram)?) {
         Some(PlaneEdge::read(native.mode7))
     } else {
         None
