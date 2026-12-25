@@ -108,7 +108,7 @@ impl super::State {
         };
         let status_bar_up = report.as_ref().and_then(|hud| hud.status_bar_up.as_ref());
         let opening = status_bar_up
-            .map(|_| self.new_file_status_bar((*clock, progress), content, rules))
+            .map(|_| self.new_file_hud((*clock, progress), content, rules))
             .transpose()?;
         if report.iter().any(|update| update.arrival.is_some())
             && arrival.status_bar != StatusBarWait::Up
@@ -163,7 +163,7 @@ impl super::State {
         })
     }
 
-    fn new_file_status_bar(
+    fn new_file_hud(
         &self,
         (clock, progress): (frame::State, &Progress),
         content: &Content,
