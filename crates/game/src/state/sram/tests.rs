@@ -16,14 +16,23 @@ fn the_image_round_trips() {
 
 #[test]
 fn the_layout_is_checks_files_unused_mirror() {
+    const PRIMARY_FILE_SUM: usize = 0;
+    const PRIMARY_FILE_COMPLEMENT: usize = 8;
+    const FIRST_FILE_PAYLOAD: usize = 16;
+    const SECOND_FILE_PAYLOAD: usize = 16 + 2 * SAVE_FILE_WORDS;
+    const MIRROR_FILE_SUM: usize = SAVE_RAM_BYTES - 16;
+    const MIRROR_SPARE_COMPLEMENT: usize = SAVE_RAM_BYTES - 2;
+
     assert_eq!(UNUSED_WORDS, 1638);
-    let mut bytes = [0; SAVE_RAM_BYTES];
-    bytes[0] = 1;
-    bytes[8] = 2;
-    bytes[16] = 3;
-    bytes[16 + 2 * SAVE_FILE_WORDS] = 4;
-    bytes[SAVE_RAM_BYTES - 16] = 5;
-    bytes[SAVE_RAM_BYTES - 2] = 6;
+    let bytes = core::array::from_fn(|offset| match offset {
+        PRIMARY_FILE_SUM => 1,
+        PRIMARY_FILE_COMPLEMENT => 2,
+        FIRST_FILE_PAYLOAD => 3,
+        SECOND_FILE_PAYLOAD => 4,
+        MIRROR_FILE_SUM => 5,
+        MIRROR_SPARE_COMPLEMENT => 6,
+        _ => 0,
+    });
     let ram = SaveRam::from_bytes(&bytes);
     assert_eq!(
         ram.checks.files[0],
