@@ -59,7 +59,7 @@ impl Cartridge {
     }
 
     pub(in crate::production) fn new_file(&self) -> Option<&RunSnapshot> {
-        let save_files::SaveFilesState {
+        let &save_files::SaveFilesState {
             menu: save_files::MenuInspection::Inspected,
             active: Some(slot),
             pending: PendingAction::Idle,
@@ -69,7 +69,7 @@ impl Cartridge {
             return None;
         };
         self.started().filter(|run| {
-            !self.files.contains(*slot) && run.restart.destination == save_files::Destination::Intro
+            !self.files.contains(slot) && run.restart.destination == save_files::Destination::Intro
         })
     }
 
