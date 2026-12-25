@@ -354,14 +354,13 @@ fn assert_same_playback(base: &Clip, replacement: &Clip) {
 }
 
 fn replace(clip: &mut Clip, rows: Option<&ClipArt>, labels: &Labels<'_>, name: &str) {
-    let Some(available) = rows else {
-        return;
-    };
-    for (step, frame) in by_step(available, labels) {
-        assert!(
-            clip.replace_frame(step, frame).is_some(),
-            "expected a base frame at {name} {step:?}"
-        );
+    if let Some(available) = rows {
+        for (step, frame) in by_step(available, labels) {
+            assert!(
+                clip.replace_frame(step, frame).is_some(),
+                "expected a base frame at {name} {step:?}"
+            );
+        }
     }
 }
 
