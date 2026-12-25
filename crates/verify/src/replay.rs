@@ -62,9 +62,35 @@ mod zebes;
 
 use crate::cache::CacheError;
 use compare::{CompareFault, Observation};
+use game::state::video::BgMode;
 use index::{Case, Start};
 use result::{CaseResult, Outcome};
 use std::path::{Path, PathBuf};
+
+const MODE_BITS: u8 = 0x07;
+const BG1_LARGE_TILES: u8 = 0x10;
+const BG3_FRONT: u8 = 0x08;
+struct BackgroundMode {
+    bits: u8,
+}
+
+impl BackgroundMode {
+    const fn read(BgMode(bits): BgMode) -> Self {
+        Self { bits }
+    }
+
+    const fn code(self) -> u8 {
+        self.bits & MODE_BITS
+    }
+
+    const fn has_small_bg1(self) -> bool {
+        self.bits & BG1_LARGE_TILES == 0
+    }
+
+    const fn has_usual_bg3(self) -> bool {
+        self.bits & BG3_FRONT == 0
+    }
+}
 
 #[cfg(test)]
 const REPLAY_INDEX_TEXT: &str = include_str!("../../../scenarios/replay/index.toml");

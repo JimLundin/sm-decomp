@@ -9,13 +9,12 @@ mod visibility;
 
 use crate::replay::plane::{PlaneEdge, PublishedTransform};
 
+use crate::replay::BackgroundMode;
 use crate::replay::compare::{Observation, ObservationLanes};
 use game::state::video::{Layer, Registers, SCROLL_BITS};
 
 const OBJECT_LAYER: u32 = 0x10;
-const MODE_BITS: u8 = 7;
 const EXTRA_AFFINE_BACKGROUND: u8 = 0x40;
-const WIDE_BG1: u8 = 0x10;
 const FLIPS: u8 = 0b11;
 const SCREEN_OVERFLOW: u8 = 0x80;
 const TILE_ZERO_FILL: u8 = 0x40;
@@ -108,7 +107,7 @@ pub(super) const fn lit(registers: &Registers) -> bool {
 }
 
 const fn main_layers(registers: &Registers) -> u32 {
-    let backgrounds = match registers.mode.0 & MODE_BITS {
+    let backgrounds = match BackgroundMode::read(registers.mode).code() {
         0 => 0b1111,
         1 => 0b0111,
         6 => 0b0001,
@@ -121,7 +120,7 @@ const fn main_layers(registers: &Registers) -> u32 {
 fn tile_side(registers: &Registers) -> Observation {
     quantity(
         "tile-side",
-        if registers.mode.0 & WIDE_BG1 == 0 {
+        if BackgroundMode::read(registers.mode).has_small_bg1() {
             8
         } else {
             16
@@ -140,7 +139,10 @@ fn background(registers: &Registers) -> [Observation; 3] {
         value & last_pixel
     };
     [
-        quantity("layout", i64::from(registers.mode.0 & MODE_BITS)),
+        quantity(
+            "layout",
+            i64::from(BackgroundMode::read(registers.mode).code()),
+        ),
         quantity("scroll-x", i64::from(position(bg1.x, 1))),
         quantity("scroll-y", i64::from(position(bg1.y, 2))),
     ]

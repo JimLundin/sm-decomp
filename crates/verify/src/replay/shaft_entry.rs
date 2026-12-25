@@ -1,5 +1,6 @@
 use super::plane::{PlaneEdge, PublishedTransform, Transform};
 use super::{compare::Observation, data_failure, result::Outcome};
+use crate::replay::{BG1_LARGE_TILES, BackgroundMode, MODE_BITS};
 use crate::source;
 use core::num::Wrapping;
 use data::level::{Block, Slope, cell};
@@ -181,10 +182,7 @@ fn part(name: &str, bytes: Vec<u8>) -> Observation {
 }
 
 const DRAWN_LINES: u16 = 224;
-const MODE_BITS: u8 = 0x07;
-const THREE_TILED_BACKGROUNDS: u8 = BgMode::TILED.0 & MODE_BITS;
-const BG3_FRONT: u8 = 0x08;
-const BG1_LARGE_TILES: u8 = 0x10;
+const THREE_TILED_BACKGROUNDS: u8 = BackgroundMode::read(BgMode::TILED).code();
 const BG2_LARGE_TILES: u8 = 0x20;
 const BRIGHTNESS_BITS: u8 = 0x0f;
 
@@ -229,7 +227,7 @@ enum TiledFormat {
 
 impl TiledFormat {
     const fn read(mode: BgMode) -> Option<Self> {
-        match mode.0 & MODE_BITS {
+        match BackgroundMode::read(mode).code() {
             0 => Some(Self::FourPalettedBackgrounds),
             THREE_TILED_BACKGROUNDS => Some(Self::ThreePalettedBackgrounds),
             2 => Some(Self::OffsetPalettedBackgrounds),
@@ -328,7 +326,7 @@ impl Aperture {
         let bg3_priority = match (
             matches!(format, TiledFormat::ThreePalettedBackgrounds)
                 && [self.main, self.sub].into_iter().any(bg3_competes),
-            mode.0 & BG3_FRONT == 0,
+            BackgroundMode::read(mode).has_usual_bg3(),
         ) {
             (true, true) => Some(Bg3Placement::Usual),
             (true, false) => Some(Bg3Placement::Front),
