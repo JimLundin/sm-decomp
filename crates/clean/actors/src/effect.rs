@@ -140,6 +140,6 @@ impl EffectSlots {
                     order: ShaftPictureOrder::Effect(Reverse(EffectSlot::new(slot.index())?)),
                 })
             })
-            .filter(|request| request.origin.in_picture_window())
+            .filter(|request| request.origin.is_in_picture())
     }
 }

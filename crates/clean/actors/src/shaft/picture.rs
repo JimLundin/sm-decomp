@@ -52,7 +52,7 @@ impl DrawView {
             dy: 0,
         };
         let origin = mount.relative_to(self.0) + offset + shake;
-        if origin.in_picture_window() {
+        if origin.is_in_picture() {
             Some(origin)
         } else {
             None
@@ -109,7 +109,7 @@ impl Sub for ScreenPoint {
 }
 
 impl ScreenPoint {
-    pub(crate) fn in_picture_window(self) -> bool {
+    pub(crate) fn is_in_picture(self) -> bool {
         (PICTURE_MIN..=PICTURE_MAX).contains(&self.x)
             && (PICTURE_MIN..=PICTURE_MAX).contains(&self.y)
     }
