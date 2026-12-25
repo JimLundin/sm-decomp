@@ -579,10 +579,13 @@ fn check_picture(vector: &Vector, mut requests: Vec<ShaftContribution<Picture>>)
             }
         })
         .collect();
-    if let Some(expected) = &vector.after.draw {
-        assert_eq!(&actual, expected, "{} draw", vector.id);
-    } else {
-        assert!(actual.is_empty(), "{} should not draw", vector.id);
+    match &vector.after.draw {
+        Some(expected) => {
+            assert_eq!(&actual, expected, "{} draw", vector.id);
+        }
+        None => {
+            assert!(actual.is_empty(), "{} should not draw", vector.id);
+        }
     }
 }
 
