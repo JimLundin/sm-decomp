@@ -5,7 +5,7 @@ use actors::warning::text::{
     PositionedGlyph, WarningEnglishCell, WarningEnglishProgram, WarningStroke, WarningSubtitle,
     WarningTerminalRest,
 };
-use data::assets::art::{Cell, Colour, TileRef};
+use data::assets::art::{Cell, Colour, PaletteRow, TileRef};
 use data::assets::ridley_warning::{
     Art, ForegroundArt, ForegroundPatch, Letter, Line, Place, SheetPatch,
 };
@@ -185,11 +185,11 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
             destination: 0x50cb,
             bytes: 18,
         },
-        |dest, bytes| caption(heading_reader, dest, bytes, 6),
+        |dest, bytes| caption(heading_reader, dest, bytes, PaletteRow(6)),
     )?;
     let subtitle_reader = heading_reader.record("Ceres warning subtitle");
     let subtitle = transfer_list(subtitle_reader, SUBTITLE_LIST, SUBTITLE, |dest, bytes| {
-        caption(subtitle_reader, dest, bytes, 7)
+        caption(subtitle_reader, dest, bytes, PaletteRow(7))
     })?;
     let EnglishScript { letters, rest } =
         english(subtitle_reader.record("Ceres warning English text"))?;
@@ -344,7 +344,12 @@ fn place(dest: u16) -> Option<Place> {
     Some(Place { column, row })
 }
 
-fn caption(read: Reader<'_>, dest: u16, bytes: &[u8], palette: u8) -> Result<Line, Refused> {
+fn caption(
+    read: Reader<'_>,
+    dest: u16,
+    bytes: &[u8],
+    palette: PaletteRow,
+) -> Result<Line, Refused> {
     let first = place(dest).ok_or_else(|| read.refused(Why::Layout))?;
     let words = crate::reader::complete_records(bytes).ok_or_else(|| read.refused(Why::Layout))?;
     if words.len() > usize::from(MAP_WIDTH.saturating_sub(u16::from(first.column))) {
@@ -355,7 +360,7 @@ fn caption(read: Reader<'_>, dest: u16, bytes: &[u8], palette: u8) -> Result<Lin
         .map(|&word| cell(u16::from_le_bytes(word)))
         .collect();
     if cells.iter().all(|cell| {
-        cell.priority == data::assets::art::BackgroundPriority::Front && cell.palette.0 == palette
+        cell.priority == data::assets::art::BackgroundPriority::Front && cell.palette == palette
     }) {
         Ok(Line { first, cells })
     } else {
