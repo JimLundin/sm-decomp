@@ -119,11 +119,11 @@ impl Loader {
             })
         };
         let completion = match self.completion {
-            Some(CompletionCase::LoaderRefused) => return Err(LoaderFault),
-            Some(CompletionCase::Matching) => replied(doorway),
-            Some(CompletionCase::Foreign) => replied(FOREIGN),
-            Some(CompletionCase::Missing) | None => None,
-        };
+            Some(CompletionCase::LoaderRefused) => Err(LoaderFault),
+            Some(CompletionCase::Matching) => Ok(replied(doorway)),
+            Some(CompletionCase::Foreign) => Ok(replied(FOREIGN)),
+            Some(CompletionCase::Missing) | None => Ok(None),
+        }?;
         Ok(LoadedPassageRoom {
             output: LOADED_ROOM,
             completion,
