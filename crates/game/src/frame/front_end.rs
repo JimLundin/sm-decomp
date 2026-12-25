@@ -109,9 +109,9 @@ impl State {
     ) -> Result<OpeningWorkReport, Fault> {
         let rules = context.rules;
         match (&mut *self, work) {
-            (Self::PowerOn(boot), OpeningSceneWork::PowerOn(completion)) => {
+            (Self::PowerOn(boot), &OpeningSceneWork::PowerOn(completion)) => {
                 let frame = PowerOnFrame {
-                    work: *completion,
+                    work: completion,
                     upload: end.upload,
                 };
                 let outcome = scenes::boot::step(rules.power_on, *boot, frame);
@@ -126,13 +126,13 @@ impl State {
                     output.title_drawn(frame, &report.music);
                     Ok(OpeningWorkReport::Title(report))
                 }
-                (screen, OpeningSceneWork::FileSelect(pressed)) => screen.select(
-                    FrameEnd::OneFinished(*pressed),
+                (screen, &OpeningSceneWork::FileSelect(pressed)) => screen.select(
+                    FrameEnd::OneFinished(pressed),
                     (rules.file_select, answers),
                     output,
                 ),
-                (screen, OpeningSceneWork::Options(frame)) => screen
-                    .options(*frame, output)
+                (screen, &OpeningSceneWork::Options(frame)) => screen
+                    .options(frame, output)
                     .map(OpeningWorkReport::Options),
                 (Screen::Options(options), OpeningSceneWork::OptionsLoad) => {
                     Ok(OpeningWorkReport::OptionsLoad(
