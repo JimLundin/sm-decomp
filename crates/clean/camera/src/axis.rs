@@ -201,12 +201,12 @@ impl Line {
     fn limit_back(&self, m: Move, frame: &Frame) -> Px {
         let c = m.stopped.pixel();
         if before(c, ROOM_START) {
-            return ROOM_START;
-        }
-        if self.screen(c, frame) == ScreenKind::Closed {
-            min_by_exceeds(next_edge(c), self.push_ahead(m.reached))
+            ROOM_START
         } else {
-            c
+            match self.screen(c, frame) {
+                ScreenKind::Closed => min_by_exceeds(next_edge(c), self.push_ahead(m.reached)),
+                ScreenKind::Open | ScreenKind::Short => c,
+            }
         }
     }
 
