@@ -93,28 +93,53 @@ impl<'content> AdmittedRoom<'content, '_> {
 
 type RoomAdapter = fn(AdmittedRoom<'_, '_>, &Case, &mut runner::Receipt) -> Result<(), Outcome>;
 
+struct AdapterRow {
+    inputs: InputProvider,
+    adapter: RoomAdapter,
+}
+
+const ADAPTERS: &[AdapterRow] = &[
+    AdapterRow {
+        inputs: InputProvider::ScopedCeresFightPicture,
+        adapter: fight_picture::run,
+    },
+    AdapterRow {
+        inputs: InputProvider::ScopedCeresWarning,
+        adapter: warning,
+    },
+    AdapterRow {
+        inputs: InputProvider::ScopedCeresFlyby,
+        adapter: flyby,
+    },
+    AdapterRow {
+        inputs: InputProvider::PlayedCeresInputs,
+        adapter: tail,
+    },
+    AdapterRow {
+        inputs: InputProvider::PlayedShaftSound,
+        adapter: super::shaft_sound::run,
+    },
+    AdapterRow {
+        inputs: InputProvider::PlayedRoomOutputs,
+        adapter: room_outputs,
+    },
+    AdapterRow {
+        inputs: InputProvider::PlayedShaftScroll,
+        adapter: room_outputs,
+    },
+    AdapterRow {
+        inputs: InputProvider::ShaftPictures,
+        adapter: super::shaft_native::indexed::run,
+    },
+];
+
 pub(crate) fn run_selected(
     case: &Case,
     sources: &Sources,
     result: &mut runner::Receipt,
 ) -> Option<Result<(), Outcome>> {
-    const ADAPTERS: &[(InputProvider, RoomAdapter)] = &[
-        (InputProvider::ScopedCeresFightPicture, fight_picture::run),
-        (InputProvider::ScopedCeresWarning, warning),
-        (InputProvider::ScopedCeresFlyby, flyby),
-        (InputProvider::PlayedCeresInputs, tail),
-        (InputProvider::PlayedShaftSound, super::shaft_sound::run),
-        (InputProvider::PlayedRoomOutputs, room_outputs),
-        (InputProvider::PlayedShaftScroll, room_outputs),
-        (
-            InputProvider::ShaftPictures,
-            super::shaft_native::indexed::run,
-        ),
-    ];
-    let &(_, adapter) = ADAPTERS
-        .iter()
-        .find(|(provider, _)| *provider == case.inputs)?;
-    Some(run(adapter, case, sources, result))
+    let row = ADAPTERS.iter().find(|row| row.inputs == case.inputs)?;
+    Some(run(row.adapter, case, sources, result))
 }
 
 fn run(
