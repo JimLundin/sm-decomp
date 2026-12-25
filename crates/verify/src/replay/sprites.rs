@@ -172,7 +172,7 @@ impl Sprite {
         self.x != -SCREEN_WIDTH && self.fetched.iter().any(|&mask| mask != 0)
     }
 
-    fn competes(&self, rows: u8) -> bool {
+    fn is_competing(&self, rows: u8) -> bool {
         let reaches_screen = self.y < rows || self.intersects(0);
         reaches_screen
             && (self.x == -SCREEN_WIDTH || self.x.wrapping_add(i16::from(self.size.width)) > 0)
@@ -524,7 +524,7 @@ impl SpritePicture {
             let sprite = Sprite::read(slot, entry, objects, field).ok_or_else(bad)?;
             sprites.push(sprite);
         }
-        sprites.retain(|sprite| sprite.competes(rows));
+        sprites.retain(|sprite| sprite.is_competing(rows));
         for y in 0..rows {
             fetch_line(&mut sprites, y);
         }
