@@ -27,12 +27,15 @@ pub(in crate::production) fn unproduced(
     outputs: &FrameOutputs,
 ) -> Option<UnproducedInput> {
     let grapple_equipped = stock_at_start.has(hud::Selectable::GrappleBeam);
-    if outputs.selection_after_controls != hud::Selection::None {
-        Some(UnproducedInput::Drop)
-    } else if grapple_equipped {
-        Some(UnproducedInput::GrappleBeam)
-    } else {
-        None
+    match outputs.selection_after_controls {
+        hud::Selection::Item(_) | hud::Selection::OneShot(_) => Some(UnproducedInput::Drop),
+        hud::Selection::None => {
+            if grapple_equipped {
+                Some(UnproducedInput::GrappleBeam)
+            } else {
+                None
+            }
+        }
     }
 }
 
