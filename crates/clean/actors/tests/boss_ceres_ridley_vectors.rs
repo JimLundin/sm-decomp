@@ -2513,7 +2513,10 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
         .unwrap();
     let before_coast = ridley(coast, &content);
     let coasting = CeresRidley {
-        ribs: saved_ribs((RibBeat::Opening, 1)),
+        ribs: FightRibs {
+            beat: RibBeat::Opening,
+            remaining: RibWait::new(1).unwrap(),
+        },
         ..before_coast
     };
     let stopped = coasting.run(frame(7, coast.random(), None, coast.fight()), turn_content);
@@ -3078,7 +3081,10 @@ impl FightRibsVector {
 
 #[test]
 fn ribs_clock_round_trips_and_checks_its_wait() {
-    let saved = saved_ribs((RibBeat::Closing, 1));
+    let saved = FightRibs {
+        beat: RibBeat::Closing,
+        remaining: RibWait::new(1).unwrap(),
+    };
     let serialized = toml::to_string(&saved).unwrap();
     assert_eq!(toml::from_str::<FightRibs>(&serialized).unwrap(), saved);
     for invalid in [
@@ -3127,7 +3133,10 @@ fn restored_wings_use_bounded_speed_and_shots_refresh_before_colours() {
     let placed = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .unwrap()
         .ridley;
-    let saved = saved_wings([7, 3]);
+    let saved = FightWings {
+        beat: WingBeat::new(7).unwrap(),
+        remaining: WingCount::new(3).unwrap(),
+    };
     let serialized = toml::to_string(&saved).unwrap();
     let ridley = CeresRidley {
         wings: toml::from_str(&serialized).unwrap(),
@@ -3205,7 +3214,10 @@ fn restored_fight_advances_the_saved_beat() {
         phase: RidleyPhase::InFlight(FlightPhase::Rising),
         position: point([186, 120]),
         speed: picture_speed([0, -352]),
-        wings: saved_wings([9, 0]),
+        wings: FightWings {
+            beat: WingBeat::new(9).unwrap(),
+            remaining: WingCount::new(0).unwrap(),
+        },
         ..placed
     };
 
