@@ -29,72 +29,83 @@ fn repeated_shows(count: usize) -> Vec<Step<Clip<Vec<Colour>>>> {
         .collect()
 }
 
-#[test]
-fn program_admission_cases_at_construction_and_load() {
+struct ColourAdmissionCase {
+    id: &'static str,
+    width: u8,
+    steps: Vec<Step<Clip<Vec<Colour>>>>,
+    expected: Result<(), BrokenContent>,
+}
+
+fn colour_admission_cases() -> [ColourAdmissionCase; 11] {
     use BrokenContent::{
         InvalidEnding, NoColours, NoSamples, NonShowRow, PastTheLastColour, TooManySamples,
     };
 
-    let cases = [
-        (
-            "C-program-ends",
-            254,
-            vec![show(1, &[1, 2]), Step::End],
-            Ok(()),
-        ),
-        (
-            "C-program-loops",
-            255,
-            vec![show(65_535, &[1]), Step::Goto(StepIndex(0))],
-            Ok(()),
-        ),
-        (
-            "C-program-missing-end",
-            0,
-            vec![show(1, &[1])],
-            Err(InvalidEnding),
-        ),
-        (
-            "C-program-late-loop",
-            0,
-            vec![show(1, &[1]), show(2, &[2]), Step::Goto(StepIndex(1))],
-            Err(InvalidEnding),
-        ),
-        (
-            "C-program-interleaves-ends",
-            0,
-            vec![show(1, &[1]), Step::End, show(1, &[2]), Step::End],
-            Err(NonShowRow),
-        ),
-        (
-            "C-program-empty-show",
-            0,
-            vec![show(1, &[]), Step::End],
-            Err(NoColours),
-        ),
-        (
-            "C-program-past-palette",
-            255,
-            vec![show(1, &[1, 2]), Step::End],
-            Err(PastTheLastColour),
-        ),
-        ("C-program-maximum-shows", 0, repeated_shows(65_535), Ok(())),
-        (
-            "C-program-too-many-shows",
-            0,
-            repeated_shows(65_536),
-            Err(TooManySamples),
-        ),
-        (
-            "C-program-no-shows",
-            0,
-            Vec::from([Step::End]),
-            Err(NoSamples),
-        ),
-        (
-            "a clip cannot repeat with a count",
-            0,
-            vec![
+    [
+        ColourAdmissionCase {
+            id: "C-program-ends",
+            width: 254,
+            steps: vec![show(1, &[1, 2]), Step::End],
+            expected: Ok(()),
+        },
+        ColourAdmissionCase {
+            id: "C-program-loops",
+            width: 255,
+            steps: vec![show(65_535, &[1]), Step::Goto(StepIndex(0))],
+            expected: Ok(()),
+        },
+        ColourAdmissionCase {
+            id: "C-program-missing-end",
+            width: 0,
+            steps: vec![show(1, &[1])],
+            expected: Err(InvalidEnding),
+        },
+        ColourAdmissionCase {
+            id: "C-program-late-loop",
+            width: 0,
+            steps: vec![show(1, &[1]), show(2, &[2]), Step::Goto(StepIndex(1))],
+            expected: Err(InvalidEnding),
+        },
+        ColourAdmissionCase {
+            id: "C-program-interleaves-ends",
+            width: 0,
+            steps: vec![show(1, &[1]), Step::End, show(1, &[2]), Step::End],
+            expected: Err(NonShowRow),
+        },
+        ColourAdmissionCase {
+            id: "C-program-empty-show",
+            width: 0,
+            steps: vec![show(1, &[]), Step::End],
+            expected: Err(NoColours),
+        },
+        ColourAdmissionCase {
+            id: "C-program-past-palette",
+            width: 255,
+            steps: vec![show(1, &[1, 2]), Step::End],
+            expected: Err(PastTheLastColour),
+        },
+        ColourAdmissionCase {
+            id: "C-program-maximum-shows",
+            width: 0,
+            steps: repeated_shows(65_535),
+            expected: Ok(()),
+        },
+        ColourAdmissionCase {
+            id: "C-program-too-many-shows",
+            width: 0,
+            steps: repeated_shows(65_536),
+            expected: Err(TooManySamples),
+        },
+        ColourAdmissionCase {
+            id: "C-program-no-shows",
+            width: 0,
+            steps: Vec::from([Step::End]),
+            expected: Err(NoSamples),
+        },
+        ColourAdmissionCase {
+            id: "a clip cannot repeat with a count",
+            width: 0,
+            steps: vec![
                 show(1, &[1]),
                 Step::Repeat {
                     from: StepIndex(0),
@@ -102,10 +113,21 @@ fn program_admission_cases_at_construction_and_load() {
                 },
                 Step::End,
             ],
-            Err(NonShowRow),
-        ),
-    ];
-    for (id, first_colour, steps, want) in cases {
+            expected: Err(NonShowRow),
+        },
+    ]
+}
+
+#[test]
+fn program_admission_cases_at_construction_and_load() {
+    let cases = colour_admission_cases();
+    for ColourAdmissionCase {
+        id,
+        width: first_colour,
+        steps,
+        expected: want,
+    } in cases
+    {
         let program = Program(steps);
         let built = ColourEffect::new(first_colour, program.clone());
         assert_eq!(
