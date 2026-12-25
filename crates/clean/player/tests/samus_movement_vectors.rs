@@ -34,9 +34,9 @@ fn receipt(vector: &Vector) -> MovementReceipt {
     let mut known = Vec::from([vector.pose.sized()]);
     known.extend(end);
     known.extend(ending(vector));
-    let mut body = |pose| body_size(pose, step, end, &known).unwrap();
+    let mut body = |pose| body_size(pose, &step, end, &known).unwrap();
     let world = room(&vector.world);
-    let frame = vector.movement_frame(step);
+    let frame = vector.movement_frame(&step);
     let mut samus = start(&vector.before, step.body.pose);
     let rules = applied_rules(vector);
     let moves = samus
@@ -348,7 +348,7 @@ struct Vector {
 }
 
 impl Vector {
-    fn movement_frame(&self, step: Step) -> MovementFrame<'_> {
+    fn movement_frame(&self, step: &Step) -> MovementFrame<'_> {
         let items: Set<Item> = self.items.iter().map(|item| item.model()).collect();
         MovementFrame {
             view_left: Wrapping(0),
@@ -1940,7 +1940,6 @@ fn pushes(pose: Pose, knockback: Knockback) -> Option<Side> {
     }
 }
 
-#[derive(Clone, Copy)]
 struct Step {
     body: SizedPose,
     pad: Buttons,
@@ -1948,8 +1947,12 @@ struct Step {
     animation_ends: Option<ClipEnd>,
     spin_turned_far: player::appearance::SpinTurn,
     hit: Option<Hit>,
-    starting_heading: Option<types::weapons::FiringDirection>,
-    ending_heading: Option<types::weapons::FiringDirection>,
+    headings: FiringHeadings,
+}
+
+struct FiringHeadings {
+    starting: Option<types::weapons::FiringDirection>,
+    ending: Option<types::weapons::FiringDirection>,
 }
 
 fn step_of(f: &FrameTable) -> Step {
@@ -1966,8 +1969,10 @@ fn step_of(f: &FrameTable) -> Step {
         animation_ends: f.animation_ends.map(EndName::model),
         spin_turned_far: f.spin_turned_far,
         hit: f.hit.map(HitTable::model),
-        starting_heading: f.previous_cannon_heading,
-        ending_heading: f.cannon_heading,
+        headings: FiringHeadings {
+            starting: f.previous_cannon_heading,
+            ending: f.cannon_heading,
+        },
     }
 }
 
@@ -1986,7 +1991,7 @@ const fn other(p: Parity) -> Parity {
     }
 }
 
-fn body_size(p: Pose, step: Step, end: Option<SizedPose>, known: &[SizedPose]) -> Option<Radius> {
+fn body_size(p: Pose, step: &Step, end: Option<SizedPose>, known: &[SizedPose]) -> Option<Radius> {
     Some(step.body)
         .filter(|s| s.pose == p)
         .or_else(|| end.filter(|e| e.pose == p))
@@ -2015,13 +2020,13 @@ fn given_body(given: Option<Radius>, p: Pose, fallback: Radius, ungiven: &mut Ve
 
 fn given_heading(
     p: Pose,
-    step: Step,
+    step: &Step,
     end: Option<SizedPose>,
 ) -> Option<types::weapons::FiringDirection> {
     if p == step.body.pose {
-        step.starting_heading
+        step.headings.starting
     } else {
-        end.filter(|e| e.pose == p).and(step.ending_heading)
+        end.filter(|e| e.pose == p).and(step.headings.ending)
     }
 }
 
@@ -2050,17 +2055,17 @@ fn run(vector: &Vector) -> Vec<String> {
         let mut ungiven = Vec::new();
         let mut body = |p: Pose| {
             given_body(
-                body_size(p, step, end, &known),
+                body_size(p, &step, end, &known),
                 p,
                 step.body.radius,
                 &mut ungiven,
             )
         };
-        let cannon_heading = |p: Pose| given_heading(p, step, end);
+        let cannon_heading = |p: Pose| given_heading(p, &step, end);
         let frame = MovementFrame {
             parity,
             cannon_heading: &cannon_heading,
-            ..vector.movement_frame(step)
+            ..vector.movement_frame(&step)
         };
         parity = other(parity);
         let stepped = samus
@@ -3293,6 +3298,8 @@ after = { pose = { body = "Upright", action = "TakingOff", facing = "Right" } }
 #[test]
 fn every_firing_direction_is_published_and_checkpointed_unchanged() {
     use types::weapons::FiringDirection;
+    const ENDING_HEADING_CASE: &str = "C-aim-jump-press";
+
     let directions = [
         FiringDirection::Left,
         FiringDirection::Right,
@@ -3308,7 +3315,7 @@ fn every_firing_direction_is_published_and_checkpointed_unchanged() {
     let mut vectors = file().vector;
     for direction in directions {
         for id in [
-            "C-aim-jump-press",
+            ENDING_HEADING_CASE,
             "C-aim-moonwalk-turn",
             "C-aim-moonwalk-jump",
         ] {
@@ -3316,9 +3323,18 @@ fn every_firing_direction_is_published_and_checkpointed_unchanged() {
                 .iter_mut()
                 .find(|v| v.id == id)
                 .expect("supplied movement vector");
-            (vector.cannon_heading, vector.previous_cannon_heading) = match id {
-                "C-aim-jump-press" => (Some(direction), None),
-                _ => (None, Some(direction)),
+            FiringHeadings {
+                ending: vector.cannon_heading,
+                starting: vector.previous_cannon_heading,
+            } = match id {
+                ENDING_HEADING_CASE => FiringHeadings {
+                    ending: Some(direction),
+                    starting: None,
+                },
+                _ => FiringHeadings {
+                    ending: None,
+                    starting: Some(direction),
+                },
             };
             vector.after.pending_aim = Some(Observation::Present(direction));
             assert!(run(vector).is_empty(), "{id}: {direction:?}");
@@ -3384,7 +3400,7 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
         vector.pose.sized(),
         vector.next_pose.as_ref().unwrap().sized(),
     ];
-    let mut body = |pose| body_size(pose, step, end, &known).unwrap();
+    let mut body = |pose| body_size(pose, &step, end, &known).unwrap();
     let cannon = |_| None;
     let world = room(&vector.world);
     let mut samus = start(&vector.before, step.body.pose);
