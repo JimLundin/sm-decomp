@@ -66,12 +66,12 @@ impl Case {
     }
 
     fn expected(&self) -> Result<Option<EffectOffer>, PassageSpinRefusal> {
-        if let Some(refusal) = self.refusal {
-            return Err(refusal);
+        match self.refusal {
+            Some(refusal) => Err(refusal),
+            None => Ok(self
+                .offer
+                .map(|(cue, occasion)| EffectOffer::new(cue, occasion))),
         }
-        Ok(self
-            .offer
-            .map(|(cue, occasion)| EffectOffer::new(cue, occasion)))
     }
 }
 
