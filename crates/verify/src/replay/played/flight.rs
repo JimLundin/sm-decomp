@@ -1183,26 +1183,35 @@ impl SpritePhase {
         }
     }
 
-    fn has_named_slot(self, at: usize) -> bool {
-        match self {
-            Self::Rushing => at == STARS_SLOT,
-            Self::Turned => {
-                at == VORTEX_SLOT || DRIFTING_SLOTS.iter().any(|entry| entry.slot == at)
-            }
+    fn named_slot(self, at: usize) -> Option<NamedSprite> {
+        match (self, at) {
+            (Self::Rushing, STARS_SLOT) => Some(NamedSprite::Stars),
+            (Self::Turned, VORTEX_SLOT) => Some(NamedSprite::Vortex),
+            (Self::Turned, _) => DRIFTING_SLOTS
+                .iter()
+                .find(|entry| entry.slot == at)
+                .map(|entry| NamedSprite::Drifting(entry.kind)),
+            (Self::Rushing, _) => None,
         }
     }
 
     fn drawn_kind(self, at: usize, vortex: Option<VortexLook>) -> ViewKind {
-        match (self, at, vortex) {
-            (Self::Rushing, STARS_SLOT, _) => ViewKind::RushingStars,
-            (Self::Turned, VORTEX_SLOT, Some(look)) => ViewKind::Vortex(look),
-            (Self::Turned, VORTEX_SLOT, None) | (Self::Rushing, _, _) => ViewKind::Unrecognized,
-            (Self::Turned, _, _) => match DRIFTING_SLOTS.iter().find(|entry| entry.slot == at) {
-                Some(entry) => ViewKind::Drifting(entry.kind),
+        match self.named_slot(at) {
+            Some(NamedSprite::Stars) => ViewKind::RushingStars,
+            Some(NamedSprite::Vortex) => match vortex {
+                Some(look) => ViewKind::Vortex(look),
                 None => ViewKind::Unrecognized,
             },
+            Some(NamedSprite::Drifting(kind)) => ViewKind::Drifting(kind),
+            None => ViewKind::Unrecognized,
         }
     }
+}
+
+enum NamedSprite {
+    Stars,
+    Drifting(Drifter),
+    Vortex,
 }
 
 struct Sprites {
@@ -1273,7 +1282,7 @@ fn sprites(wram: &[u8], phase: SpritePhase) -> Result<Sprites, Outcome> {
         drawn.push(SpriteView { kind, x, y });
     }
     let mut others: i64 = 0;
-    for at in (0..SLOTS).filter(|at| !phase.has_named_slot(*at)) {
+    for at in (0..SLOTS).filter(|at| phase.named_slot(*at).is_none()) {
         if slot(SPRITE_LIST, at)? != 0 {
             others = others.saturating_add(1);
         }
