@@ -91,7 +91,7 @@ pub const fn finish_frame(rules: Rules, used: &mut SlotsUsed) -> Option<HiddenSl
         }),
         Next::PastTheEnd(_) | Next::AtTheReach => None,
     };
-    *used = SlotsUsed::NONE;
+    begin_frame(used);
     hidden
 }
 
