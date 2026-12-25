@@ -52,15 +52,17 @@ const HIDDEN: u16 = 0x0100;
 const INTANGIBLE: u16 = 0x0400;
 
 pub(crate) fn doors(wram: &[u8]) -> Result<Vec<Slot>, Outcome> {
-    let mut doors = Vec::new();
-    for slot in (0..SLOTS).map(Slot) {
-        if word(wram, slot, source::ENEMY_SPECIES)? == SPECIES
-            && word(wram, slot, source::ENEMY_PARAMETER_1)? != SHAFT_OVERLAY
-        {
-            doors.push(slot);
-        }
-    }
-    Ok(doors)
+    (0..SLOTS)
+        .map(Slot)
+        .map(|slot| match word(wram, slot, source::ENEMY_SPECIES)? {
+            SPECIES => Ok(match word(wram, slot, source::ENEMY_PARAMETER_1)? {
+                SHAFT_OVERLAY => None,
+                _ => Some(slot),
+            }),
+            _ => Ok(None),
+        })
+        .filter_map(Result::transpose)
+        .collect()
 }
 
 pub(super) fn shaft_overlay_slot(wram: &[u8]) -> Result<Option<Slot>, Outcome> {
