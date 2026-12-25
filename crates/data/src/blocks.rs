@@ -106,7 +106,7 @@ impl Reactions {
         Self { all, tables }
     }
 
-    pub(crate) fn links_resolve(&self) -> bool {
+    pub(crate) fn has_valid_links(&self) -> bool {
         let marked_reactions = self
             .tables
             .special

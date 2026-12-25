@@ -197,7 +197,7 @@ impl Rooms {
         self.world.validate().map_err(InvalidContent::World)?;
         self.starts.validate()?;
         self.validate_start_places()?;
-        if !self.reactions.links_resolve() {
+        if !self.reactions.has_valid_links() {
             return Err(InvalidContent::Reaction);
         }
         self.tilesets
