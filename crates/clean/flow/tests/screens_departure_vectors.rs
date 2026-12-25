@@ -416,7 +416,7 @@ fn check_outcomes(id: &str, after: &After, taken: &[CutTaken<WholeEnergy, Origin
             | CutTaken::LoaderContinues
             | CutTaken::Refused => None,
         });
-        check_opening(id, expected, *opening.expect("the load opened"));
+        check_opening(id, expected, opening.copied().expect("the load opened"));
     }
 }
 
