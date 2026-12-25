@@ -4821,6 +4821,52 @@ after = {}
 
 const STOOD_MARKS: usize = 2 * STATE_MARKS;
 
+const REFUSED_CREATION_EDITS: &[TextEdit] = &[
+    TextEdit {
+        from: "getaway = \"Idle\"",
+        to: "getaway = \"Resting\"",
+    },
+    TextEdit {
+        from: "getaway = \"Idle\"",
+        to: "getaway = \"Travelling\"",
+    },
+    TextEdit {
+        from: "release_speed = \"Absent\"",
+        to: "release_speed = \"None\"",
+    },
+    TextEdit {
+        from: "motion = \"Follows\"",
+        to: "motion = \"Follow\"",
+    },
+    TextEdit {
+        from: "facing = \"Right\" }, speed_x",
+        to: "facing = \"Right\", radius = [5, 21] }, speed_x",
+    },
+    TextEdit {
+        from: "facing = \"Right\" } }",
+        to: "facing = \"Right\", radius = [5, 21] } }",
+    },
+    TextEdit {
+        from: ", last_draw_held = \"Up\"",
+        to: "",
+    },
+    TextEdit {
+        from: ", seated = \"Unseated\"",
+        to: "",
+    },
+];
+
+const ACCEPTED_CREATION_EDITS: &[TextEdit] = &[
+    TextEdit {
+        from: "getaway = \"Idle\"",
+        to: "getaway = \"Left\"",
+    },
+    TextEdit {
+        from: "release_speed = \"Absent\"",
+        to: "release_speed = { Present = 0x0001_8000 }",
+    },
+];
+
 #[test]
 fn a_creation_or_a_stand_refuses_unknown_or_missing_parts() {
     let created = created_tables();
@@ -4834,22 +4880,7 @@ fn a_creation_or_a_stand_refuses_unknown_or_missing_parts() {
         STOOD_MARKS
     ));
     let known = with_unknown_key_in(&created, CREATED_MARKS, None);
-    for (from, to) in [
-        ("getaway = \"Idle\"", "getaway = \"Resting\""),
-        ("getaway = \"Idle\"", "getaway = \"Travelling\""),
-        ("release_speed = \"Absent\"", "release_speed = \"None\""),
-        ("motion = \"Follows\"", "motion = \"Follow\""),
-        (
-            "facing = \"Right\" }, speed_x",
-            "facing = \"Right\", radius = [5, 21] }, speed_x",
-        ),
-        (
-            "facing = \"Right\" } }",
-            "facing = \"Right\", radius = [5, 21] } }",
-        ),
-        (", last_draw_held = \"Up\"", ""),
-        (", seated = \"Unseated\"", ""),
-    ] {
+    for &TextEdit { from, to } in REFUSED_CREATION_EDITS {
         let unknown = known.replacen(from, to, 1);
         assert_ne!(unknown, known, "{from} is in the creation");
         assert!(
@@ -4857,13 +4888,7 @@ fn a_creation_or_a_stand_refuses_unknown_or_missing_parts() {
             "{unknown}"
         );
     }
-    for (from, to) in [
-        ("getaway = \"Idle\"", "getaway = \"Left\""),
-        (
-            "release_speed = \"Absent\"",
-            "release_speed = { Present = 0x0001_8000 }",
-        ),
-    ] {
+    for &TextEdit { from, to } in ACCEPTED_CREATION_EDITS {
         let other = known.replacen(from, to, 1);
         assert!(toml::from_str::<CreatedVector>(&other).is_ok(), "{other}");
     }
