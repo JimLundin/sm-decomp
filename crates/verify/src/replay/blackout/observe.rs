@@ -278,6 +278,30 @@ const GAMEPLAY_MODE: u8 = 1;
 const MODE: u8 = 0x07;
 const OBJECT_OR_BACKDROP_MATH: u8 = 0x30;
 
+struct LayerComposition {
+    layer: Layer,
+    part: Composition,
+}
+
+const LAYER_COMPOSITIONS: [LayerComposition; 4] = [
+    LayerComposition {
+        layer: Layer::Bg1,
+        part: Composition::FirstBackground,
+    },
+    LayerComposition {
+        layer: Layer::Bg2,
+        part: Composition::SecondBackground,
+    },
+    LayerComposition {
+        layer: Layer::Bg3,
+        part: Composition::ThirdBackground,
+    },
+    LayerComposition {
+        layer: Layer::Objects,
+        part: Composition::Objects,
+    },
+];
+
 fn sprite_view(registers: &game::state::video::Registers) -> Vec<Composition> {
     let [_, _, WindowSettings(object_and_colour)] = registers.windows.select;
     let ColourMathSelect(select) = registers.colour_math.select;
@@ -295,12 +319,7 @@ fn sprite_view(registers: &game::state::video::Registers) -> Vec<Composition> {
     if mode & MODE == GAMEPLAY_MODE {
         view.push(Composition::Gameplay);
     }
-    for (layer, part) in [
-        (Layer::Bg1, Composition::FirstBackground),
-        (Layer::Bg2, Composition::SecondBackground),
-        (Layer::Bg3, Composition::ThirdBackground),
-        (Layer::Objects, Composition::Objects),
-    ] {
+    for LayerComposition { layer, part } in LAYER_COMPOSITIONS {
         if active.contains(layer) {
             view.push(part);
         }
