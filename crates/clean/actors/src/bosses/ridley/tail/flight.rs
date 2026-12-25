@@ -400,9 +400,10 @@ impl TailSegment {
         let next = self.angle.shifted(units.wrapping_neg());
         if next.shifted(-1).offset_from(limit) >= 0 {
             self.angle = next;
-            return Bend::Apply;
+            Bend::Apply
+        } else {
+            self.finish_swing(mark, limit, joint)
         }
-        self.finish_swing(mark, limit, joint)
     }
 
     const fn finish_swing(
