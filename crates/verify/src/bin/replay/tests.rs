@@ -34,7 +34,7 @@ fn merged_shard_receipts_equal_the_unsharded_check() {
     let snapshot = replay::read_index(&index_path).unwrap();
     let baseline = Baseline::read(&baseline_path).unwrap();
     let cases = snapshot.index().select(&[], None, None).unwrap();
-    let results: Vec<_> = cases.iter().map(|case| reviewed(case, &baseline)).collect();
+    let results = Vec::from_iter(cases.iter().map(|case| reviewed(case, &baseline)));
     let summary = baseline.check(&snapshot, &results).unwrap();
     let unsharded = format!(
         "{}\n[baseline]\n{}",
@@ -56,12 +56,13 @@ fn merged_shard_receipts_equal_the_unsharded_check() {
             part: shard,
             count: 3,
         };
-        let part: Vec<_> = results
-            .iter()
-            .enumerate()
-            .filter(|(ordinal, _)| is_in_shard(*ordinal, Some(partition)))
-            .map(|(_, result)| result.clone())
-            .collect();
+        let part = Vec::from_iter(
+            results
+                .iter()
+                .enumerate()
+                .filter(|(ordinal, _)| is_in_shard(*ordinal, Some(partition)))
+                .map(|(_, result)| result.clone()),
+        );
         let path = scratch.join(format!("shard-{shard}.toml"));
         std::fs::write(&path, receipt(&part).unwrap()).unwrap();
         args.extend(["--receipt".to_owned(), path.to_string_lossy().into_owned()]);
