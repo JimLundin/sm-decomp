@@ -183,15 +183,19 @@ fn native_search_corrupt_inputs_refuse_before_execution() {
     let NativePaths { packet, rom } = source();
     for id in ["missing-input", "corrupt-input", "incompatible-admission"] {
         let root = copy(&packet, id);
-        if id == "missing-input" {
-            std::fs::remove_file(root.join("inputs/world.bin")).unwrap();
-        } else if id == "corrupt-input" {
-            let path = root.join("inputs/frame.bin");
-            let mut bytes = std::fs::read(&path).unwrap();
-            bytes[0] ^= 1;
-            std::fs::write(path, bytes).unwrap();
-        } else {
-            std::fs::write(root.join("packet-pins.txt"), "invalid\n").unwrap();
+        match id {
+            "missing-input" => {
+                std::fs::remove_file(root.join("inputs/world.bin")).unwrap();
+            }
+            "corrupt-input" => {
+                let path = root.join("inputs/frame.bin");
+                let mut bytes = std::fs::read(&path).unwrap();
+                bytes[0] ^= 1;
+                std::fs::write(path, bytes).unwrap();
+            }
+            _ => {
+                std::fs::write(root.join("packet-pins.txt"), "invalid\n").unwrap();
+            }
         }
         assert!(matches!(
             load(
