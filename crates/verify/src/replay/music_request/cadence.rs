@@ -101,17 +101,19 @@ pub(super) fn compare(
     let mut observed = events
         .iter()
         .filter(|event| !matches!(event, Work(Mode::PowerOn) | Admitted(_)));
-    let mut hold = word(before, HOLD)?;
-    if matches!(window, Window::ExtraTitle) {
+    let initial_hold = word(before, HOLD)?;
+    let hold = if matches!(window, Window::ExtraTitle) {
         check_event(observed.next(), Work(Mode::Title), cut, "music.work")?;
         check_event(
             observed.find(|event| !matches!(event, Offer { .. })),
-            Effects(effects(hold)),
+            Effects(effects(initial_hold)),
             cut,
             "music.effects",
         )?;
-        hold = hold.saturating_sub(1);
-    }
+        initial_hold.saturating_sub(1)
+    } else {
+        initial_hold
+    };
     if starts {
         let selected = if selects {
             Some(selection(word(before, ACTIVE)?)?)
