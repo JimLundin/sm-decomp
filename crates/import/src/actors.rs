@@ -59,8 +59,6 @@ const COMMON_TILE_COUNT: usize = 16;
 const FIXED_TILE_PLACEMENT: u16 = 0x8000;
 const TILE_BYTES: u16 = 32;
 const TILE_WORDS: usize = Depth::Four.tile_bytes() / size_of::<u16>();
-const FIRST_PACKED_ENEMY_BYTE: u16 = 0x800;
-const FIRST_PACKED_SPRITE_TILE: usize = 0x100;
 const FLASH: RomAddress = RomAddress::new(0x9a, 0xfc00);
 const BEACON: RomAddress = RomAddress::new(0xa6, 0xf871);
 const RIDLEY_ROOM: RomAddress = RomAddress::new(0xa6, 0xe16f);
@@ -269,6 +267,7 @@ pub(crate) fn starting_enemy_tiles(
     at: RomAddress,
     sheets: &mut EnemySheets,
 ) -> Result<Vec<EnemyTilePatch>, Refused> {
+    const PACKED_BYTE_START: u16 = 0x800;
     let read = Reader::new(rom, "starting enemy tile set");
     if let Entry::Vacant(entry) = sheets.entry(EnemyTileSource::Common) {
         let _ = entry.insert(read.sheet(COMMON_TILES, Depth::Four, COMMON_TILE_COUNT)?);
@@ -277,7 +276,7 @@ pub(crate) fn starting_enemy_tiles(
         first_sheet_tile: TileRef(0),
         source: EnemyTileSource::Common,
     }]);
-    let mut next = FIRST_PACKED_ENEMY_BYTE;
+    let mut next = PACKED_BYTE_START;
     let mut place = at;
     loop {
         let key = read.word(place)?;
@@ -307,9 +306,10 @@ pub(crate) fn door_enemy_tiles(
     at: RomAddress,
     sheets: &mut EnemySheets,
 ) -> Result<Vec<DoorEnemyTiles>, Refused> {
+    const PACKED_TILE_START: usize = 0x100;
     let read = Reader::new(rom, "door enemy tile set");
     let mut uploads = Vec::new();
-    let mut next = FIRST_PACKED_SPRITE_TILE;
+    let mut next = PACKED_TILE_START;
     let mut place = at;
     loop {
         let key = read.word(place)?;
