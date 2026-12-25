@@ -16,12 +16,15 @@ fn restored(camera: Camera, lead: LeadSetting, last_read: Reading) -> Camera {
 
 #[test]
 fn a_held_frame_reads_her_as_her_motion_last_left_her() {
-    let mut state = state(Vec::new());
+    let initial = state(Vec::new());
     let last_read = Reading {
         travel: Travel::Backwards,
         ascent: Ascent::Rising,
     };
-    state.camera = restored(state.camera, LeadSetting::Ahead, last_read);
+    let mut state = super::super::State {
+        camera: restored(initial.camera, LeadSetting::Ahead, last_read),
+        ..initial
+    };
     let samus = state.samus.movement.position;
     state.station.pad_and_cover = PadAndCover::arrival(
         Pair {
