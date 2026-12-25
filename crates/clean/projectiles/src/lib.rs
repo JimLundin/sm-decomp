@@ -405,7 +405,7 @@ impl EdgeGeometry {
 
     #[must_use]
     pub const fn requested(self, screens: u16) -> bool {
-        self.span_minus_one < MAX_SPAN && within_room_screens(self.leading, screens)
+        self.span_minus_one < MAX_SPAN && is_room_pixel(self.leading, screens)
     }
 }
 impl Axis {
@@ -837,7 +837,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
             .extend(body.missile_exhaust(slot, &mut state.exhaust, missile));
         missile_travel(body, self.input.inheritance);
         let centre = body.centre();
-        if !within_room_screens(centre.x, self.input.room.along(Axis::Horizontal)) {
+        if !is_room_pixel(centre.x, self.input.room.along(Axis::Horizontal)) {
             return Ok(());
         }
         let response =
@@ -915,7 +915,7 @@ fn missile_body(
 pub fn missile_travel(body: &mut ShotBody, movement: Inheritance) {
     body.travel_missile(movement);
 }
-const fn within_room_screens(pixel: u16, screens: u16) -> bool {
+const fn is_room_pixel(pixel: u16, screens: u16) -> bool {
     types::below(pixel >> BYTE_BITS, screens)
 }
 pub fn missile_burst(
