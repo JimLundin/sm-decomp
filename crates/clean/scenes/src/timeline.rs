@@ -113,14 +113,23 @@ impl TimelineHold {
         if cursor.counter.is_some() {
             return None;
         }
-        if matches!(cursor.at, At::Before(index) if index.0 == row.0) && cursor.hold.get() == 1 {
-            return Some(self.duration());
+        let StepIndex(expected_row) = row;
+        let (At::Before(StepIndex(cursor_row)) | At::On(StepIndex(cursor_row))) = cursor.at;
+        if cursor_row != expected_row {
+            return None;
         }
-        match cursor.at {
-            At::On(index) if index.0 == row.0 && cursor.hold.get() <= self.duration() => {
-                Some(cursor.hold.get().saturating_sub(1))
-            }
-            At::Before(_) | At::On(_) => None,
+        match cursor {
+            Cursor {
+                at: At::Before(_),
+                hold,
+                ..
+            } if hold.get() == 1 => Some(self.duration()),
+            Cursor {
+                at: At::On(_),
+                hold,
+                ..
+            } if hold.get() <= self.duration() => Some(hold.get().saturating_sub(1)),
+            _ => None,
         }
     }
 
@@ -245,9 +254,10 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
     }
 
     fn current_row(&self) -> Option<&TimelineRow<T>> {
+        let row_at = |StepIndex(ordinal)| self.rows.get(ordinal);
         match self.start.at {
-            At::Before(index) if self.start == before(index) => self.rows.get(index.0),
-            At::On(index) => self.rows.get(index.0).filter(
+            At::Before(index) if self.start == before(index) => row_at(index),
+            At::On(index) => row_at(index).filter(
                 |row| matches!(row, TimelineRow::Hold(hold) if hold.remaining(index, self.start).is_some()),
             ),
             At::Before(_) => None,
