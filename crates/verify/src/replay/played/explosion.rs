@@ -1,6 +1,6 @@
 use super::lag_schedule::{ModelWork, PagePublication};
 use crate::replay::played::ReplayStop;
-use game::production::escape_departure::Output as EscapeOutput;
+use game::production::escape_departure;
 use game::production::{SceneContent, SceneFrame};
 pub(crate) mod carry;
 pub(super) mod shaft;
@@ -75,7 +75,7 @@ const MUSIC_REPLY: &str = "post-service music queue reply";
 const SPRITE_LOAD: &str = "Landing Site sprite load progress";
 
 pub(super) fn through_shaft(
-    (shaft, assets): (game::State, game::production::escape_departure::Content),
+    (shaft, assets): (game::State, escape_departure::Content),
     rows: &mut Rows<'_>,
     window: SeededCuts,
 ) -> Result<ReplayStop, Outcome> {
@@ -274,22 +274,22 @@ fn check_carried(production: &Production, current: &FrameRecord, cut: u64) -> Re
 
 fn departure_work(output: &ProductionOutputs) -> Option<ModelWork> {
     Some(match output.escape()? {
-        EscapeOutput::Blackout(blackout) => ModelWork::Blackout {
+        escape_departure::Output::Blackout(blackout) => ModelWork::Blackout {
             vram_transfers_published: blackout.regular_publication.len(),
             requests: blackout.requests.len(),
         },
-        EscapeOutput::Explosion(explosion) => ModelWork::Station {
+        escape_departure::Output::Explosion(explosion) => ModelWork::Station {
             page_transfers: explosion.pages.len(),
             events: explosion.scene.events.len(),
         },
-        EscapeOutput::Zebes(zebes) => ModelWork::FlightToZebes {
+        escape_departure::Output::Zebes(zebes) => ModelWork::FlightToZebes {
             sprites_drawn: zebes.scene.picture.sprites.len(),
             page_publication: match zebes.scene.requests.pages {
                 Some(_) => PagePublication::Published,
                 None => PagePublication::NotPublished,
             },
         },
-        EscapeOutput::LandingSite => ModelWork::LandingLoad,
+        escape_departure::Output::LandingSite => ModelWork::LandingLoad,
     })
 }
 
@@ -337,8 +337,10 @@ impl StationWitness {
             cut,
         } = observed;
         match output.escape() {
-            Some(EscapeOutput::Blackout(blackout)) => shaft::check(production, blackout, observed),
-            Some(EscapeOutput::Explosion(explosion)) => {
+            Some(escape_departure::Output::Blackout(blackout)) => {
+                shaft::check(production, blackout, observed)
+            }
+            Some(escape_departure::Output::Explosion(explosion)) => {
                 let assets = match &production.content().scene {
                     Some(SceneContent::Escape(escape)) => &escape.departure,
                     Some(SceneContent::Departure(assets)) => assets,
@@ -350,12 +352,12 @@ impl StationWitness {
                     &explosion::actual(production, Some(explosion), &assets.station)?,
                 )
             }
-            Some(EscapeOutput::Zebes(zebes)) => compared(
+            Some(escape_departure::Output::Zebes(zebes)) => compared(
                 cut,
                 &zebes::expected(previous, current)?.fields,
                 &zebes::actual(production, zebes)?,
             ),
-            Some(EscapeOutput::LandingSite) => {
+            Some(escape_departure::Output::LandingSite) => {
                 crate::replay::departure::check_receiving(production, observed)
             }
             None => Err(data_failure(Some(cut), "departure output scope")),
