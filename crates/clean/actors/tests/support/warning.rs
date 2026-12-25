@@ -688,12 +688,13 @@ impl ScheduleVector {
                 .collect(),
         };
         if actual == self.after {
-            return None;
+            None
+        } else {
+            Some(format!(
+                "{}: expected {:?}, got {actual:?}",
+                self.id, self.after
+            ))
         }
-        Some(format!(
-            "{}: expected {:?}, got {actual:?}",
-            self.id, self.after
-        ))
     }
 }
 
