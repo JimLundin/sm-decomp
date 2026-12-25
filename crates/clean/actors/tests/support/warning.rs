@@ -576,12 +576,8 @@ pub(crate) fn run(
     text: &[EnglishCellRow],
 ) -> WarningTurnObservation {
     let fallback = [Vec::from([Art::SpriteA])];
-    let pictures: Vec<_> = art
-        .unwrap_or(&fallback)
-        .iter()
-        .map(|batch| art_run(batch))
-        .collect();
-    let schedule: Vec<_> = pictures.iter().map(Vec::as_slice).collect();
+    let pictures = Vec::from_iter(art.unwrap_or(&fallback).iter().map(|batch| art_run(batch)));
+    let schedule = Vec::from_iter(pictures.iter().map(Vec::as_slice));
     let lettering = english_cells(text);
     let heading = [PositionedGlyph {
         cell: Pair { x: 11, y: 6 },
