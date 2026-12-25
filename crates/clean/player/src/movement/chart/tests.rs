@@ -160,7 +160,7 @@ impl PadProbe {
 fn named(tests: &[Test]) -> PadProbe {
     tests
         .iter()
-        .map(|test| match *test {
+        .map(|&test| match test {
             Test::Held(b) => PadProbe {
                 held: probe_buttons(b),
                 ..PadProbe::default()
@@ -222,7 +222,7 @@ fn misnamed(rows: &[Row], a: &Row) -> Option<String> {
         .beats
         .iter()
         .chain(conditional)
-        .find(|id| !rows.iter().any(|b| b.id == **id));
+        .find(|&&id| !rows.iter().any(|b| b.id == id));
     let mutual = rows
         .iter()
         .find(|b| a.beats.contains(&b.id) && b.beats.contains(&a.id));
@@ -237,7 +237,7 @@ fn shared<'a>(rows: impl Iterator<Item = &'a Row>) -> Vec<RowId> {
         .iter()
         .enumerate()
         .filter(|&(n, id)| ids[..n].contains(id))
-        .map(|(_, id)| *id)
+        .map(|(_, &id)| id)
         .collect();
     twice.dedup();
     twice
