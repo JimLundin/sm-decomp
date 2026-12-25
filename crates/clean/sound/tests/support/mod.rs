@@ -77,14 +77,17 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
                 fixture_part(0, remaining, EffectVoiceId::V6),
             ]),
         },
-        None if row.first_part == FirstPart::Finished => {
-            history[1] = ReleaseMemory::Active(nz(1));
-            Playback::Active {
-                cue,
-                parts: Vec::from([PartState::Finished, fixture_part(0, 1, EffectVoiceId::V6)]),
+        None => {
+            if row.first_part == FirstPart::Finished {
+                history[1] = ReleaseMemory::Active(nz(1));
+                Playback::Active {
+                    cue,
+                    parts: Vec::from([PartState::Finished, fixture_part(0, 1, EffectVoiceId::V6)]),
+                }
+            } else {
+                Playback::Prepared { cue }
             }
         }
-        None => Playback::Prepared { cue },
     };
     EffectFixture {
         group,
