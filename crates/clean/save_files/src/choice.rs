@@ -22,7 +22,7 @@ const FRESH_ENERGY: Stock = Stock {
     capacity: 99,
 };
 const FRESH_STARTUP_VALUE: u16 = 1;
-const FRESH_SPARE_SUPPLY_WORD: u16 = 0;
+const FRESH_SUPPLY_WORD: u16 = 0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ChoiceStage {
@@ -76,7 +76,7 @@ fn fresh_profile(working: &PlayerProfile) -> PlayerProfile {
         energy: FRESH_ENERGY,
         reserves: Stock::EMPTY,
         reserve_mode: Stored::Known(ReserveMode::NoTank),
-        spare_supply_word: FRESH_SPARE_SUPPLY_WORD,
+        spare_supply_word: FRESH_SUPPLY_WORD,
         ammunition: EnumMap::default(),
         weapon: Stored::Known(None),
         play_time: NO_PLAY_TIME,
