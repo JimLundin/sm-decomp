@@ -131,13 +131,14 @@ impl Inputs {
                 != Some(game::production::played::intro_rooms::Start::Fight)
             || word(handoff, 0x008f) == 0
         {
-            return Err(data_failure(Some(first), "flashback start press"));
+            Err(data_failure(Some(first), "flashback start press"))
+        } else {
+            Ok(Self {
+                background_y: RoomBackgroundY(word(handoff, 0x1997).cast_signed()),
+                last_actor: None,
+                tape: CutTape::new(first, Vec::new()),
+            })
         }
-        Ok(Self {
-            background_y: RoomBackgroundY(word(handoff, 0x1997).cast_signed()),
-            last_actor: None,
-            tape: CutTape::new(first, Vec::new()),
-        })
     }
 
     pub(super) fn read(
