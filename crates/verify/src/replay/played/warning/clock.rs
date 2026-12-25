@@ -233,11 +233,14 @@ fn compose(
     let mut pieces = result.iter().copied().map(Piece::from_packed);
     for &slot in original {
         let target = context.get_mut(slot).ok_or_else(bad)?;
-        if let Some(piece) = pieces.next() {
-            *target = piece;
-            selected.push(slot);
-        } else {
-            *target = HIDDEN;
+        match pieces.next() {
+            Some(piece) => {
+                *target = piece;
+                selected.push(slot);
+            }
+            None => {
+                *target = HIDDEN;
+            }
         }
     }
 
