@@ -81,9 +81,14 @@ fn pinned_audio_tape_must_have_the_declared_extent() {
 #[test]
 #[ignore = "requires the pinned native captures"]
 fn expiry_arm_cannot_step_across_the_intervention() {
+    use crate::replay::index::End;
+
     let index = Index::parse(INDEX).unwrap();
-    let mut expiry = audio_case(&index, "native-expire");
-    expiry.end.cut_inclusive = 65;
+    let indexed_expiry = audio_case(&index, "native-expire");
+    let expiry = Case {
+        end: End { cut_inclusive: 65 },
+        ..indexed_expiry
+    };
     let result = run(&expiry, &capture_sources());
     assert_eq!(
         result.outcome,
