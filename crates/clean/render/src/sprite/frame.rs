@@ -149,15 +149,13 @@ fn plan(
         .iter()
         .map(|request| (request, SpriteRequestOutcome::MissingLayer))
         .collect();
-    let mut listed: Vec<_> = entries
-        .iter_mut()
-        .enumerate()
-        .filter_map(|(index, (request, outcome))| {
+    let mut listed = Vec::from_iter(entries.iter_mut().enumerate().filter_map(
+        |(index, (request, outcome))| {
             order
                 .place_of(request.layer)
                 .map(|layer| (layer, index, *request, outcome))
-        })
-        .collect();
+        },
+    ));
     listed.sort_unstable_by_key(|(layer, index, request, _)| (*layer, request.rank, *index));
 
     let mut drawing = Drawing {
