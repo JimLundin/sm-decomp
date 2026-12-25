@@ -1013,10 +1013,10 @@ fn trace(arguments: &[String]) -> Result<(), String> {
             Ok(())
         },
     );
-    if let Err(error) = result {
-        return Err(format!("{id}: {error}"));
+    match result {
+        Err(error) => Err(format!("{id}: {error}")),
+        Ok(_) => Ok(()),
     }
-    Ok(())
 }
 
 fn measure(arguments: &[String]) -> Result<(), String> {
