@@ -128,14 +128,15 @@ pub(super) fn compare(
             .ok_or_else(|| difference(cut, "music.return"))?;
         check_event(observed.next(), LoadReturned(set), cut, "music.return")?;
     }
-    let due = !effects_underway(previous)
+
+    if !effects_underway(previous)
         && if interrupted(current).is_some() {
             effects_underway(current)
         } else {
             let return_address = usize::from(current.cpu.s).saturating_add(3);
             word(&current.wram, return_address)? == 0x897d
-        };
-    if due {
+        }
+    {
         let expected = if selects || returning {
             MusicEffects::Held
         } else {
