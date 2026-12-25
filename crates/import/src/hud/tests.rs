@@ -2,8 +2,8 @@ use data::assets::start::{Flip, Look, Picture};
 
 use super::{
     BLANK, DIAGONAL, DIGITS, EMPTY_TANK, FULL_TANK, GRAPPLE_BEAM_ICON, HudPictures, ItemIcons,
-    Lorom, MAP_BLANK, MISSILES_ICON, POWER_BOMBS_ICON, RESERVE_SIGN, RomAddress,
-    SUPER_MISSILES_ICON, X_RAY_SCOPE_ICON, load,
+    Lorom, MAP_BLANK, MISSILES_ICON, POWER_BOMBS_ICON, RESERVE_SIGN, RomAddress, SCOPE_ICON_ADDR,
+    SUPER_MISSILES_ICON, load,
 };
 
 fn blank_image() -> Vec<u8> {
@@ -52,7 +52,7 @@ fn each_picture_is_read_from_its_table() {
     put(&mut image, SUPER_MISSILES_ICON, &run(0x150, 4));
     put(&mut image, POWER_BOMBS_ICON, &run(0x160, 4));
     put(&mut image, GRAPPLE_BEAM_ICON, &run(0x170, 4));
-    put(&mut image, X_RAY_SCOPE_ICON, &run(0x180, 4));
+    put(&mut image, SCOPE_ICON_ADDR, &run(0x180, 4));
     put(&mut image, MAP_BLANK, &[tilemap_word(0x191, Flip::None)]);
     put(&mut image, DIAGONAL, &[tilemap_word(0x192, Flip::None)]);
     let pictures = load(Lorom::new(&image)).unwrap();

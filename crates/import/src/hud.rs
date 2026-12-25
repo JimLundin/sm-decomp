@@ -13,7 +13,7 @@ const MISSILES_ICON: RomAddress = RomAddress::new(0x80, 0x99A3);
 const SUPER_MISSILES_ICON: RomAddress = RomAddress::new(0x80, 0x99AF);
 const POWER_BOMBS_ICON: RomAddress = RomAddress::new(0x80, 0x99B7);
 const GRAPPLE_BEAM_ICON: RomAddress = RomAddress::new(0x80, 0x99BF);
-const X_RAY_SCOPE_ICON: RomAddress = RomAddress::new(0x80, 0x99C7);
+const SCOPE_ICON_ADDR: RomAddress = RomAddress::new(0x80, 0x99C7);
 const MAP_BLANK: RomAddress = RomAddress::new(0x90, 0xAAAF);
 const DIAGONAL: RomAddress = RomAddress::new(0x90, 0xAB01);
 
@@ -64,7 +64,7 @@ pub fn load(rom: Lorom<'_>) -> Result<HudPictures, Refused> {
                 rows(read.record("HUD super missiles icon"), SUPER_MISSILES_ICON)?,
                 rows(read.record("HUD power bombs icon"), POWER_BOMBS_ICON)?,
                 rows(read.record("HUD grapple beam icon"), GRAPPLE_BEAM_ICON)?,
-                rows(read.record("HUD x-ray scope icon"), X_RAY_SCOPE_ICON)?,
+                rows(read.record("HUD x-ray scope icon"), SCOPE_ICON_ADDR)?,
             ],
         },
         map_blank: one(read.record("HUD map blank"), MAP_BLANK)?,
