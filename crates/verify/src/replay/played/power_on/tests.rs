@@ -264,7 +264,7 @@ fn power_on_resumes_after_opening_and_battle_setup() {
             );
         }
         if cut == 2219 || cut == 2220 {
-            compare_live_fight_entry(&mut uninterrupted.state().unwrap().clone(), &frame, cut);
+            check_fight_entry(&mut uninterrupted.state().unwrap().clone(), &frame, cut);
         }
         if cut == 2320 {
             check_battle_restore(&uninterrupted);
@@ -545,7 +545,7 @@ fn check_room_entry(mut trial: Production, rules: game::production::flight_admis
     );
 }
 
-fn compare_live_fight_entry(
+fn check_fight_entry(
     state: &mut super::front_end::State,
     record: &oracle_record::FrameRecord,
     cut: u64,
@@ -829,7 +829,7 @@ fn discovery_entry_cuts(first: u64, cut: u64) -> Option<Vec<scenes::intro::CutPe
     Some(vec![offer.permissions()])
 }
 
-fn check_held_discovery_return(run: &super::Run, controller: super::Controller, cut: u64) {
+fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: u64) {
     use super::super::witnesses::IntroPermission;
     use flow::modes::OpeningWorkTiming::{AtFrameEnd, MayEnd};
     use scenes::intro::state::IntroStage;
@@ -937,7 +937,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             releases += 1;
         }
         if cut == *cuts.end() {
-            check_held_discovery_return(&run, controller, cut);
+            check_discovery_resume(&run, controller, cut);
         }
         let report = run.production.advance_front_end(frame).unwrap();
         for fork in restored.iter_mut().chain(&mut restored_release) {
