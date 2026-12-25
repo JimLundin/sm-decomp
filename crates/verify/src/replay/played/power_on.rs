@@ -784,7 +784,7 @@ impl Run {
         intro_frame: IntroFrame<'_>,
         observed: ObservedCut<'_>,
     ) -> Result<screens::Pairs, Outcome> {
-        use game::production::played::intro_rooms as rooms;
+        use game::production::played::intro_rooms;
         use scenes::intro::state::FightVisibility;
 
         let ObservedCut { record, cut, .. } = observed;
@@ -809,7 +809,7 @@ impl Run {
         }
         let actors = &intro_frame.intro.actors;
         let fight = match &actors.rooms {
-            Some(room) if room.pending() && room.active() == Some(rooms::Start::Fight) => {
+            Some(room) if room.pending() && room.active() == Some(intro_rooms::Start::Fight) => {
                 FightVisibility::InFront
             }
             _ => intro_frame.intro.scene.intro.fight,
@@ -817,10 +817,10 @@ impl Run {
         let room = actors
             .rooms
             .as_ref()
-            .and_then(rooms::State::active)
+            .and_then(intro_rooms::State::active)
             .filter(|kind| match kind {
-                rooms::Start::Fight => fight == FightVisibility::InFront,
-                rooms::Start::Discovery => matches!(&actors.discovery, Some(room)
+                intro_rooms::Start::Fight => fight == FightVisibility::InFront,
+                intro_rooms::Start::Discovery => matches!(&actors.discovery, Some(room)
                     if room.encounter().order != scenes::discovery::state::DiscoveryOrder::Hidden),
             });
         let content = self
@@ -837,9 +837,9 @@ impl Run {
             match (visibility, picture) {
                 (FightVisibility::Hidden, _) => None,
                 (FightVisibility::InFront, Some(scenes::intro::ScenePicture::Discovery)) => {
-                    Some(rooms::Start::Discovery)
+                    Some(intro_rooms::Start::Discovery)
                 }
-                (FightVisibility::InFront, _) => Some(rooms::Start::Fight),
+                (FightVisibility::InFront, _) => Some(intro_rooms::Start::Fight),
             },
         )?;
         pairs.expected.extend(population.expected);
