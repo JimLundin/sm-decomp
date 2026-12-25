@@ -470,10 +470,9 @@ fn expected_population(log: &[Received]) -> Option<ActorOwner> {
 }
 
 fn population_fields(population: Option<&ActorOwner>) -> Vec<&'static str> {
-    if population.is_some() {
-        Vec::from(["Population", "Deferred"])
-    } else {
-        Vec::new()
+    match population {
+        Some(_) => Vec::from(["Population", "Deferred"]),
+        None => Vec::new(),
     }
 }
 
