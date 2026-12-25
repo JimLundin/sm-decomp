@@ -114,17 +114,31 @@ enum PictureRow {
     Retired,
 }
 
+struct RawCursor {
+    at: At,
+    hold_ticks: u16,
+    counter: Option<Times>,
+}
+
 impl PictureRow {
     fn saved(self) -> Result<Option<Cursor>, u16> {
-        let (at, hold, counter) = match self {
-            Self::Before { row, hold, repeat } => (At::Before(StepIndex(row)), hold, repeat),
-            Self::On { row, hold, repeat } => (At::On(StepIndex(row)), hold, repeat),
+        let raw = match self {
+            Self::Before { row, hold, repeat } => RawCursor {
+                at: At::Before(StepIndex(row)),
+                hold_ticks: hold,
+                counter: repeat,
+            },
+            Self::On { row, hold, repeat } => RawCursor {
+                at: At::On(StepIndex(row)),
+                hold_ticks: hold,
+                counter: repeat,
+            },
             Self::Retired => return Ok(None),
         };
         Ok(Some(Cursor {
-            at,
-            hold: Frames::new(hold).ok_or(hold)?,
-            counter,
+            at: raw.at,
+            hold: Frames::new(raw.hold_ticks).ok_or(raw.hold_ticks)?,
+            counter: raw.counter,
         }))
     }
 }
