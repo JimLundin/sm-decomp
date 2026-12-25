@@ -157,10 +157,11 @@ fn background_reads(
     loaded: &[Range<usize>],
 ) -> Result<Vec<ArtRead>, Outcome> {
     let mut reads = Vec::new();
-    for (layer, name) in [Layer::Bg1, Layer::Bg2].into_iter().enumerate() {
-        if !display.main_screen.contains(name) {
-            continue;
-        }
+    for (layer, name) in [Layer::Bg1, Layer::Bg2]
+        .into_iter()
+        .enumerate()
+        .filter(|&(_, name)| display.main_screen.contains(name))
+    {
         let layer_captions = if name == Layer::Bg1 { captions } else { &[] };
         let plane = TiledLayer::from_screen(display, layer)?;
         reads.extend(background(plane, original, layer_captions, loaded)?);
