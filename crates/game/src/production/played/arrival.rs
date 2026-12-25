@@ -249,7 +249,7 @@ impl super::State {
                     .map(|graphics| &graphics.standard)
                     .ok_or(Fault::ArrivalGraphics)?;
                 room_video
-                    .standard_graphics_with_display(graphics, display)
+                    .prepare_display_graphics(graphics, display)
                     .ok_or(Fault::ArrivalGraphics)?;
                 display.stage(|| reset_arrival_sprites(room_video));
             }
@@ -260,7 +260,7 @@ impl super::State {
                     .map(|graphics| &graphics.standard)
                     .ok_or(Fault::ArrivalGraphics)?;
                 room_video
-                    .finish_standard_objects_with_display(&graphics.sprites, display)
+                    .finish_display_objects(&graphics.sprites, display)
                     .ok_or(Fault::ArrivalGraphics)?;
             }
             (Readiness::BeamGraphics, rooms::doors::PassageWork::Ready) => {

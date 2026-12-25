@@ -205,10 +205,10 @@ impl RoomVideo {
 
     #[must_use]
     pub fn standard_graphics(&mut self, graphics: &StandardGraphics) -> Option<()> {
-        self.standard_graphics_with_display(graphics, super::RoomDisplay::Encode)
+        self.prepare_display_graphics(graphics, super::RoomDisplay::Encode)
     }
 
-    pub(super) fn standard_graphics_with_display(
+    pub(super) fn prepare_display_graphics(
         &mut self,
         graphics: &StandardGraphics,
         display: super::RoomDisplay,
@@ -301,10 +301,10 @@ impl RoomVideo {
 
     #[must_use]
     pub fn finish_standard_objects(&mut self, sheet: &TileSheet) -> Option<()> {
-        self.finish_standard_objects_with_display(sheet, super::RoomDisplay::Encode)
+        self.finish_display_objects(sheet, super::RoomDisplay::Encode)
     }
 
-    pub(super) fn finish_standard_objects_with_display(
+    pub(super) fn finish_display_objects(
         &mut self,
         sheet: &TileSheet,
         display: super::RoomDisplay,
