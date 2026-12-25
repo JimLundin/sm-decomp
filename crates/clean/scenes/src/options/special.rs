@@ -25,9 +25,10 @@ pub(crate) fn choose(
     }
     sounds.push(EffectOffer::usual(CueId::MenuSelected));
     if actions.contains(MenuAction::Back) {
-        return back_to_options(state);
+        back_to_options(state)
+    } else {
+        selected(state, moved)
     }
-    selected(state, moved)
 }
 
 const fn selected(state: OptionsState, moved: SpecialItem) -> OptionsState {
