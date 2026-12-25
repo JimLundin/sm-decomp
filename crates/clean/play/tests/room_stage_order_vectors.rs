@@ -150,7 +150,7 @@ fn exchange(carried: Samus, completed: Samus, answer: OwnerAnswer) -> Exchange {
 }
 
 fn assert_selected(id: &str, done: &Exchange) {
-    let [received] = done.owner.visits[..] else {
+    let &[received] = done.owner.visits.as_slice() else {
         panic!("{id}: expected one visit");
     };
     assert_eq!(
