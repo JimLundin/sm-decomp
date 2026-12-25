@@ -528,11 +528,12 @@ impl BorrowedArt {
             &SpriteFrameOrder::only(draw.layer),
             &draws,
         );
-        let actual: Vec<_> = rendered
-            .writes
-            .iter()
-            .map(|piece| crate::support::picture::drawn_piece(piece, &names))
-            .collect();
+        let actual = Vec::from_iter(
+            rendered
+                .writes
+                .iter()
+                .map(|piece| crate::support::picture::drawn_piece(piece, &names)),
+        );
         assert_eq!(actual, self.expected_pieces);
     }
 }
