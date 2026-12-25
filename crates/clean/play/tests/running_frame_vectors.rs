@@ -180,7 +180,8 @@ fn recorded_windows_keep_their_roles_and_masks() {
         "R-running: contact"
     );
     assert!(window.contains(&running.wrap.unwrap()), "R-running: wrap");
-    let (holds, advances) = (running.holds.unwrap(), running.advances.unwrap());
+    let holds = running.holds.unwrap();
+    let advances = running.advances.unwrap();
     assert!(holds > 0 && advances > 0, "R-running: holds and advances");
     assert_eq!(
         holds.checked_add(advances),
