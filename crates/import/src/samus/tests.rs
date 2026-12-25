@@ -167,8 +167,7 @@ fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
         let clip = imported.body.clips.get(pose.figure).unwrap();
         let actual = clip.frame(step).unwrap();
         let expected = body::step_picture(&raw.sheet, raw.chest, original);
-        let matching_picture = actual.picture == expected;
-        assert!(matching_picture, "{:?} {step:?}", pose.id);
+        assert!(actual.picture == expected, "{:?} {step:?}", pose.id);
         assert_eq!(actual.tiles, original.tiles, "{:?} {step:?}", pose.id);
         shifted = shifted.saturating_add(usize::from(usize::from(step.0) != index));
     }
