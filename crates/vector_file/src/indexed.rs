@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
-#[serde(try_from = "Vec<(u8, T)>", bound(deserialize = "T: Deserialize<'de>"))]
+#[serde(try_from = "Vec<(u8, T)>")]
 pub struct Indexed<T>(pub BTreeMap<u8, T>);
 
 impl<T> TryFrom<Vec<(u8, T)>> for Indexed<T> {
