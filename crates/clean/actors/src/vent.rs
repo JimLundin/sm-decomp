@@ -28,7 +28,7 @@ pub enum VentMount {
 }
 
 const FIRST_PUFF_WAITS: u8 = 32;
-const LONGEST_FIRST_PUFF_WAIT: u16 = 32;
+const FIRST_WAIT_MAX: u16 = 32;
 const WINDOW_LEFT: Px = Wrapping(8);
 const WINDOW_RIGHT: Px = Wrapping(264);
 const WINDOW_TOP: Px = Wrapping(8);
@@ -40,7 +40,7 @@ const PUSH: PushFrames = match PushFrames::new(PUSH_FRAMES) {
 };
 
 bounded_quantity! {
-    pub struct FirstPuffWait(Bounded<u8, 1, LONGEST_FIRST_PUFF_WAIT>) as u8;
+    pub struct FirstPuffWait(Bounded<u8, 1, FIRST_WAIT_MAX>) as u8;
 }
 
 impl FirstPuffWait {
