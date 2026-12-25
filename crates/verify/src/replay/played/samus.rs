@@ -76,8 +76,8 @@ fn observed_vertical(previous: &[u8], wram: &[u8], seeded: &Samus) -> Result<Ver
         )
     {
         let before = movement::observed_state(previous)?;
-        let stopped = super::word(wram, SOLID_CONTACT)? != 0;
-        let run = if stopped {
+
+        let run = if super::word(wram, SOLID_CONTACT)? != 0 {
             RunAfterPush::Stopped
         } else {
             RunAfterPush::Unstopped
