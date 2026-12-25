@@ -1,6 +1,6 @@
 use crate::production::played::Fault;
 use crate::production::played::tests::{
-    clock, content, hud_frame, inputs, passing, play, rules, state,
+    clock, content, hud_frame, inputs, passing, play, rules, state, state_at_stage,
 };
 use crate::production::tests::fixtures;
 use actors::door::phase::{Phase, Quarter};
@@ -61,8 +61,10 @@ fn a_door_that_opens_this_frame_still_blocks_her_moves() {
 #[test]
 fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way() {
     let far = opening_ends(DoorPlacement::FartherRight);
-    let mut escaping = state(vec![opening_ends(DoorPlacement::NearSamus), far]);
-    escaping.station.stage = Stage::Escape;
+    let mut escaping = state_at_stage(
+        vec![opening_ends(DoorPlacement::NearSamus), far],
+        Stage::Escape,
+    );
     let outputs = play(&mut escaping, types::Buttons::default(), Stage::Escape).unwrap();
     let shakes: Vec<_> = outputs
         .station
@@ -106,8 +108,7 @@ fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_le
 
 #[test]
 fn the_escape_refuses_the_shafts_overlay_and_leaves_state_as_it_was() {
-    let mut escaping = state(vec![opening_ends(DoorPlacement::NearSamus)]);
-    escaping.station.stage = Stage::Escape;
+    let mut escaping = state_at_stage(vec![opening_ends(DoorPlacement::NearSamus)], Stage::Escape);
     crate::production::played::tests::set_station_head(
         &mut escaping.station.actors,
         &actors::population::roster::HeadActor::Lights,
@@ -126,8 +127,7 @@ fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
     use crate::production::played::room_video::RoomVideo;
     use session::progress::Progress;
 
-    let mut room = state(vec![opening_ends(DoorPlacement::NearSamus)]);
-    room.station.stage = Stage::Escape;
+    let mut room = state_at_stage(vec![opening_ends(DoorPlacement::NearSamus)], Stage::Escape);
     room.samus.figure.sprite = player::pose::Sprite::OtherSuit;
     let mut video = RoomVideo::default();
     let mut clock = clock();

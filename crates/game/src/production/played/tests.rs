@@ -121,6 +121,10 @@ fn room() -> passage::Room {
 }
 
 pub(super) fn state(doors: Vec<CeresDoor>) -> State {
+    state_at_stage(doors, Stage::Calm)
+}
+
+pub(super) fn state_at_stage(doors: Vec<CeresDoor>, stage: Stage) -> State {
     let movement = fixtures::samus();
     let view = ViewPosition(Pair {
         x: Wrapping(0),
@@ -190,7 +194,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             .unwrap(),
             pad_and_cover: crate::production::shaft::GONE,
             escape_shaft: None,
-            stage: Stage::Calm,
+            stage,
         },
         quake: effects::quake::State {
             phase: effects::quake::QuakePhase(0),
