@@ -238,10 +238,11 @@ fn compare_sample(
             expected.waiting = sound::MusicWaiting::Pending;
         }
     }
-    if sample != &expected {
-        return Err(difference(cut, "music.sample"));
+    if sample == &expected {
+        Ok(())
+    } else {
+        Err(difference(cut, "music.sample"))
     }
-    Ok(())
 }
 
 fn difference(cut: u64, field: &str) -> Outcome {
