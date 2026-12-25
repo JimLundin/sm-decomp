@@ -269,10 +269,11 @@ impl FrameRecord {
 
 fn words(bytes: &[u8], field: WireField) -> Result<Box<[u16]>, CodecError> {
     let (pairs, odd) = bytes.as_chunks::<2>();
-    if !odd.is_empty() {
-        return Err(field.truncated());
+    if odd.is_empty() {
+        Ok(pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect())
+    } else {
+        Err(field.truncated())
     }
-    Ok(pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect())
 }
 
 struct Reader<'a> {
