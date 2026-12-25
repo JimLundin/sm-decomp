@@ -1262,15 +1262,16 @@ fn running(reactions: &Reactions, row: &RunningRow) -> Place {
 }
 
 fn cursor(steps: &Program<Blocks>, next: usize, wait: Frames) -> Cursor {
-    let held_on = |on: usize| {
-        matches!(
-            steps.steps().get(on),
-            Some(program::Step::Show { .. } | program::Step::Family(OwnStep::Regrow))
-        )
-    };
     Cursor {
         at: match next.checked_sub(1) {
-            Some(on) if held_on(on) => At::On(StepIndex(on)),
+            Some(on)
+                if matches!(
+                    steps.steps().get(on),
+                    Some(program::Step::Show { .. } | program::Step::Family(OwnStep::Regrow))
+                ) =>
+            {
+                At::On(StepIndex(on))
+            }
             Some(_) | None => At::Before(StepIndex(next)),
         },
         hold: wait,
