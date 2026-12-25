@@ -356,7 +356,7 @@ fn version_plan(
 }
 
 fn screens(scrolls: &[ScrollArea]) -> Result<ScreensAtStart, ContentFault> {
-    let kinds: Vec<_> = scrolls.iter().map(|area| area.screen()).collect();
+    let kinds = Vec::from_iter(scrolls.iter().map(|area| area.screen()));
     Ok(if kinds.len() == data::level::SCROLL_TABLE_BYTES {
         ScreensAtStart::Table(kinds.try_into().map_err(|_| ContentFault::Geometry)?)
     } else {
@@ -525,7 +525,7 @@ pub fn slope_shapes(slopes: &Slopes) -> Result<SlopeShapes, ContentFault> {
         };
         Ok((ShapeNumber(count), resolved))
     });
-    Ok(SlopeShapes(shapes.collect::<Result<_, ContentFault>>()?))
+    Result::map(shapes.collect(), SlopeShapes)
 }
 
 pub fn resolved_slope(
