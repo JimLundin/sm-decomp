@@ -1069,8 +1069,11 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
 
 #[test]
 fn an_authored_blank_holds_while_drifting_then_ends() {
-    let mut scene = shipped_scene(None);
-    scene.pivot = Pair { x: 30, y: 60 };
+    let shipped = shipped_scene(None);
+    let mut scene = ExplosionScene {
+        pivot: Pair { x: 30, y: 60 },
+        ..shipped
+    };
     let blank_hold = program::Frames::new(2).unwrap();
     let palette = scene.tracks[BurstGroup::First].palette.clone();
     scene.tracks[BurstGroup::First] = BurstTrack::new(
