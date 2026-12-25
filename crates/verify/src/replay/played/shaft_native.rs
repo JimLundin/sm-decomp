@@ -253,17 +253,19 @@ fn fields(
 
 pub(crate) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
     let current = frame.current;
-    let mut offsets = Vec::new();
-    for slot in super::steam::slots(&current.wram)? {
-        let at = 0x7010_usize.saturating_add(64_usize.saturating_mul(usize::from(slot)));
-        offsets.push(MountedOffset {
-            slot,
-            offset: types::Pair {
-                x: i32::from(word(current, at)?.cast_signed()),
-                y: i32::from(word(current, at.saturating_add(2))?.cast_signed()),
-            },
-        });
-    }
+    let offsets = (super::steam::slots(&current.wram)?)
+        .into_iter()
+        .map(|slot| {
+            let at = 0x7010_usize.saturating_add(64_usize.saturating_mul(usize::from(slot)));
+            Ok(MountedOffset {
+                slot,
+                offset: types::Pair {
+                    x: i32::from(word(current, at)?.cast_signed()),
+                    y: i32::from(word(current, at.saturating_add(2))?.cast_signed()),
+                },
+            })
+        })
+        .collect::<Result<Vec<MountedOffset>, Outcome>>()?;
     let after = overlay(current)?;
     let placed =
         if after == Overlay::Opening && word(frame.previous, 0x0f78)? != word(current, 0x0f78)? {
