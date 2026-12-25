@@ -14,7 +14,7 @@ use game::{
     },
     state::video::NmiBatch,
 };
-use projectiles as beam;
+
 use render::budget::SlotsUsed;
 use serde::{Deserialize, Serialize};
 use std::num::Wrapping;
@@ -61,11 +61,11 @@ fn load<T: serde::de::DeserializeOwned>(
 #[serde(deny_unknown_fields)]
 pub(crate) struct InputCut {
     cut: u64,
-    shoot: beam::ShootButton,
-    new_press: beam::ShootPress,
-    previous_new_press: beam::ShootPress,
+    shoot: projectiles::ShootButton,
+    new_press: projectiles::ShootPress,
+    previous_new_press: projectiles::ShootPress,
     draw_camera: [u16; 2],
-    draw_phase: beam::FlickerPhase,
+    draw_phase: projectiles::FlickerPhase,
     scoped_insertion_cursor_bytes: u16,
     actor: Vec<DoorActor>,
 }
@@ -223,7 +223,9 @@ impl InputCut {
                     },
                     drawing: Some(FlyingDraw {
                         phase: self.draw_phase,
-                        view: &beam::DrawView::Normal(beam::ScreenOrigin(types::Pair { x, y })),
+                        view: &projectiles::DrawView::Normal(projectiles::ScreenOrigin(
+                            types::Pair { x, y },
+                        )),
                         batch: &batch,
                     }),
                 }
@@ -284,8 +286,8 @@ fn field(name: &str, bytes: Vec<u8>) -> Observation {
 
 fn picture(
     slot: u8,
-    id: beam::PictureId,
-    beam::ScreenCentre(types::Pair { x, y }): beam::ScreenCentre,
+    id: projectiles::PictureId,
+    projectiles::ScreenCentre(types::Pair { x, y }): projectiles::ScreenCentre,
 ) -> Vec<u8> {
     core::iter::once(slot)
         .chain(x.to_le_bytes())
@@ -332,7 +334,7 @@ impl ExpectedCut {
                     picture(
                         sprite.shot_slot,
                         content.picture(sprite.picture)?,
-                        beam::ScreenCentre(types::Pair { x, y }),
+                        projectiles::ScreenCentre(types::Pair { x, y }),
                     ),
                     entry(sprite.oam_index, sprite.low, sprite.high_pair),
                 )
@@ -355,17 +357,17 @@ impl ExpectedCut {
     }
 }
 
-const fn slot(slot: beam::ShotSlot) -> u8 {
+const fn slot(slot: projectiles::ShotSlot) -> u8 {
     match slot {
-        beam::ShotSlot::Slot0 => 0,
-        beam::ShotSlot::Slot1 => 1,
-        beam::ShotSlot::Slot2 => 2,
-        beam::ShotSlot::Slot3 => 3,
-        beam::ShotSlot::Slot4 => 4,
+        projectiles::ShotSlot::Slot0 => 0,
+        projectiles::ShotSlot::Slot1 => 1,
+        projectiles::ShotSlot::Slot2 => 2,
+        projectiles::ShotSlot::Slot3 => 3,
+        projectiles::ShotSlot::Slot4 => 4,
     }
 }
 
-pub(crate) fn held(state: &beam::State) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn held(state: &projectiles::State) -> Result<Vec<Observation>, Outcome> {
     let mut observations = weapons::initial(state)?;
     observations.push(updates(std::iter::empty())?);
     observations.extend(
@@ -380,7 +382,7 @@ pub(crate) fn held(state: &beam::State) -> Result<Vec<Observation>, Outcome> {
 }
 
 pub(crate) fn actual(
-    state: &beam::State,
+    state: &projectiles::State,
     output: &ShotDrawingOutputs,
     cut: u64,
 ) -> Result<Vec<Observation>, Outcome> {
@@ -393,13 +395,15 @@ pub(crate) fn actual(
                 .events
                 .iter()
                 .filter_map(|event| match event {
-                    beam::Event::FireSound { .. } => Some(Update::FireSound),
-                    beam::Event::Trail { .. } => Some(Update::Trail),
-                    beam::Event::ImpactSound { .. } => Some(Update::ImpactSound),
-                    beam::Event::MissileDebit => Some(Update::MissileDebit),
-                    beam::Event::ClearSelection => Some(Update::ClearSelection),
-                    beam::Event::PuffRequest { .. } => Some(Update::PuffRequest),
-                    beam::Event::Protection(_) | beam::Event::PendingAimConsumed => None,
+                    projectiles::Event::FireSound { .. } => Some(Update::FireSound),
+                    projectiles::Event::Trail { .. } => Some(Update::Trail),
+                    projectiles::Event::ImpactSound { .. } => Some(Update::ImpactSound),
+                    projectiles::Event::MissileDebit => Some(Update::MissileDebit),
+                    projectiles::Event::ClearSelection => Some(Update::ClearSelection),
+                    projectiles::Event::PuffRequest { .. } => Some(Update::PuffRequest),
+                    projectiles::Event::Protection(_) | projectiles::Event::PendingAimConsumed => {
+                        None
+                    }
                 }),
         )?,
         field(
