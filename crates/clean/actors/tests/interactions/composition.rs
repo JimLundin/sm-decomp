@@ -86,24 +86,35 @@ impl Input {
     }
 
     fn contributions(&self) -> impl Iterator<Item = ShaftContribution<&str>> {
+        struct OwnerRow<'a> {
+            order: ShaftPictureOrder,
+            sprite: Option<&'a str>,
+        }
+
         let overlay = self
             .overlay
             .as_deref()
             .map(|art| sprite(ShaftPictureOrder::Overlay, art));
         let owner_rows = [
-            (ShaftPictureOrder::HeldBody, self.held.as_deref()),
-            (
-                ShaftPictureOrder::Body(BodyChoice::Standing),
-                self.standing.as_deref(),
-            ),
-            (
-                ShaftPictureOrder::Body(BodyChoice::Ordinary),
-                self.body.as_deref(),
-            ),
-            (ShaftPictureOrder::Countdown, self.timer.as_deref()),
+            OwnerRow {
+                order: ShaftPictureOrder::HeldBody,
+                sprite: self.held.as_deref(),
+            },
+            OwnerRow {
+                order: ShaftPictureOrder::Body(BodyChoice::Standing),
+                sprite: self.standing.as_deref(),
+            },
+            OwnerRow {
+                order: ShaftPictureOrder::Body(BodyChoice::Ordinary),
+                sprite: self.body.as_deref(),
+            },
+            OwnerRow {
+                order: ShaftPictureOrder::Countdown,
+                sprite: self.timer.as_deref(),
+            },
         ]
         .into_iter()
-        .filter_map(|(order, art)| Some(sprite(order, art?)));
+        .filter_map(|OwnerRow { order, sprite: art }| Some(sprite(order, art?)));
         let actors = self.vents.iter().filter_map(|(position, art)| {
             let slot = super::shaft::station_slot(*position)?;
             Some(sprite(ShaftPictureOrder::Vent(slot), art.as_str()))
