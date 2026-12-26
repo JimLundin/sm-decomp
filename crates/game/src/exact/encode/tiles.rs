@@ -9,7 +9,8 @@ use data::assets::art::{
     AffineTileIndex, BackgroundPriority, Cell, PaletteRow, Tile, TileRef, TileSheet,
 };
 use data::assets::explosion::{
-    AFFINE_DRAWING_CELLS, AFFINE_PAGE_CELLS, SCENE_SHEET_TILES, StationMap,
+    AFFINE_DRAWING_CELLS, AFFINE_PAGE_CELLS, STATION_PLANE_LAYOUT, STATION_SPRITE_LAYOUT,
+    StationMap,
 };
 use data::assets::ridley_warning::{Letter, Line, Place, SheetPatch};
 use data::level::AxisFlip;
@@ -192,12 +193,9 @@ pub fn station_pages(
     graphics: &TileSheet,
     sprites: &TileSheet,
 ) -> Option<()> {
-    use data::assets::art::TILE_SIDE;
-
-    if map.drawing.len() > AFFINE_PAGE_CELLS
-        || graphics.as_slice().len() != AFFINE_PAGE_CELLS / (TILE_SIDE * TILE_SIDE)
-        || sprites.as_slice().len() != SCENE_SHEET_TILES
-        || !sprites.fits_4bpp()
+    if !map.fits_page()
+        || !STATION_PLANE_LAYOUT.accepts(graphics)
+        || !STATION_SPRITE_LAYOUT.accepts(sprites)
     {
         return None;
     }

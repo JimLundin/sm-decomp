@@ -1,5 +1,5 @@
 use crate::assets::art::AffineTileIndex;
-use crate::assets::art::{Cell, TileSheet};
+use crate::assets::art::{Cell, SheetLayout, TileFormat, TileSheet};
 use crate::spritemap::Spritemap;
 pub use render::Colour;
 pub use render::colour_effects::{ColourEffect, ColourEffectRef, EffectContent};
@@ -21,19 +21,19 @@ pub struct Art {
     pub navigation_light: ColourEffectRef,
 }
 
+const ZEBES_TILE_LAYOUT: SheetLayout =
+    SheetLayout::new(super::explosion::SCENE_SHEET_TILES, TileFormat::Indexed4);
+
 impl Art {
     pub fn validate(&self) -> Result<(), super::InvalidContent> {
         if self.flat_map.len() != 32 * 32
             || self.ship_map.len() != super::explosion::AFFINE_DRAWING_CELLS
         {
             Err(super::InvalidContent::ZebesMap)
+        } else if ZEBES_TILE_LAYOUT.accepts(&self.zebes_tiles) {
+            Ok(())
         } else {
-            self.zebes_tiles
-                .check_layout(
-                    super::explosion::SCENE_SHEET_TILES,
-                    super::art::TileFormat::Indexed4,
-                )
-                .map_err(|_| super::InvalidContent::ZebesTiles)
+            Err(super::InvalidContent::ZebesTiles)
         }
     }
 }

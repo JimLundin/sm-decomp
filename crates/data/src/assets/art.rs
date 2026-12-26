@@ -100,45 +100,41 @@ impl TileSheet {
     pub fn fits_4bpp(&self) -> bool {
         self.0.iter().all(Tile::fits_4bpp)
     }
+}
 
-    pub(crate) fn check_layout(
-        &self,
-        count: usize,
-        format: TileFormat,
-    ) -> Result<(), TileSheetFault> {
-        let tiles = self.as_slice();
-        if tiles.len() == count {
-            format.check_pixels(tiles)
-        } else {
-            Err(TileSheetFault::Count)
-        }
+#[derive(Clone, Copy)]
+pub struct SheetLayout {
+    count: usize,
+    format: TileFormat,
+}
+
+impl SheetLayout {
+    pub(super) const fn new(count: usize, format: TileFormat) -> Self {
+        Self { count, format }
+    }
+
+    #[must_use]
+    pub const fn count(self) -> usize {
+        self.count
+    }
+
+    #[must_use]
+    pub fn accepts(self, sheet: &TileSheet) -> bool {
+        let tiles = sheet.as_slice();
+        tiles.len() == self.count
+            && match self.format {
+                TileFormat::Unrestricted => true,
+                TileFormat::Indexed2 => tiles.iter().all(Tile::is_2bpp),
+                TileFormat::Indexed4 => sheet.fits_4bpp(),
+            }
     }
 }
 
-#[derive(Debug)]
-pub(crate) enum TileSheetFault {
-    Count,
-    Pixels,
-}
-
-pub(crate) enum TileFormat {
+#[derive(Clone, Copy)]
+pub(super) enum TileFormat {
     Unrestricted,
     Indexed2,
     Indexed4,
-}
-
-impl TileFormat {
-    fn check_pixels(self, tiles: &[Tile]) -> Result<(), TileSheetFault> {
-        let bad = match self {
-            Self::Unrestricted => None,
-            Self::Indexed2 => tiles.iter().find(|tile| !tile.is_2bpp()),
-            Self::Indexed4 => tiles.iter().find(|tile| !tile.fits_4bpp()),
-        };
-        match bad {
-            Some(_) => Err(TileSheetFault::Pixels),
-            None => Ok(()),
-        }
-    }
 }
 
 impl Tile {

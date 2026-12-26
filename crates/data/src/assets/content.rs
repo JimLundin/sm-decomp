@@ -178,13 +178,11 @@ impl RoomGraphics {
         } = self;
         standard.validate()?;
 
-        beam.check_layout(landing_site::BEAM_TILES, art::TileFormat::Indexed4)
-            .map_err(|_| InvalidContent::ArrivalBeam)?;
-        shaft
-            .overlay
-            .check_layout(shaft::OVERLAY_TILES, art::TileFormat::Indexed4)
-            .map_err(|_| InvalidContent::ShaftOverlayTiles)?;
-        if shaft_effects.len() == shaft::EFFECT_CELLS {
+        if !landing_site::BEAM_LAYOUT.accepts(beam) {
+            Err(InvalidContent::ArrivalBeam)
+        } else if !shaft::OVERLAY_LAYOUT.accepts(&shaft.overlay) {
+            Err(InvalidContent::ShaftOverlayTiles)
+        } else if shaft_effects.len() == shaft::EFFECT_CELLS {
             Ok(())
         } else {
             Err(InvalidContent::ShaftEffects)

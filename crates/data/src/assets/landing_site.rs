@@ -1,8 +1,12 @@
-use crate::assets::art::TileSheet;
+use crate::assets::art::{SheetLayout, TileFormat, TileSheet};
 
 pub const BACKGROUND_TILES: usize = 512;
 pub const OBJECT_TILES: usize = 368;
 pub const BEAM_TILES: usize = 8;
+
+const BACKGROUND_LAYOUT: SheetLayout = SheetLayout::new(BACKGROUND_TILES, TileFormat::Indexed2);
+pub const OBJECT_LAYOUT: SheetLayout = SheetLayout::new(OBJECT_TILES, TileFormat::Indexed4);
+pub const BEAM_LAYOUT: SheetLayout = SheetLayout::new(BEAM_TILES, TileFormat::Indexed4);
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct Graphics {
@@ -20,11 +24,12 @@ pub struct Fills {
 
 impl Graphics {
     pub fn validate(&self) -> Result<(), super::InvalidContent> {
-        self.background
-            .check_layout(BACKGROUND_TILES, super::art::TileFormat::Indexed2)
-            .map_err(|_| super::InvalidContent::StandardBackground)?;
-        self.sprites
-            .check_layout(OBJECT_TILES, super::art::TileFormat::Indexed4)
-            .map_err(|_| super::InvalidContent::StandardSprites)
+        if !BACKGROUND_LAYOUT.accepts(&self.background) {
+            Err(super::InvalidContent::StandardBackground)
+        } else if !OBJECT_LAYOUT.accepts(&self.sprites) {
+            Err(super::InvalidContent::StandardSprites)
+        } else {
+            Ok(())
+        }
     }
 }

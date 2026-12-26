@@ -1,4 +1,4 @@
-use crate::assets::art::{AffineTileIndex, TileSheet};
+use crate::assets::art::{AffineTileIndex, SheetLayout, TILE_SIDE, TileFormat, TileSheet};
 use render::colour_effects::EffectContent;
 pub use render::sprite::{SpriteColourRow, SpriteFigure};
 pub use render::{Colour, Palette};
@@ -33,26 +33,33 @@ pub const AFFINE_PAGE_CELLS: usize = 128 * 128;
 pub const AFFINE_DRAWING_CELLS: usize = 32 * 24;
 pub const SCENE_SHEET_TILES: usize = 512;
 
+pub const STATION_PLANE_LAYOUT: SheetLayout = SheetLayout::new(
+    AFFINE_PAGE_CELLS / (TILE_SIDE * TILE_SIDE),
+    TileFormat::Unrestricted,
+);
+pub const STATION_SPRITE_LAYOUT: SheetLayout =
+    SheetLayout::new(SCENE_SHEET_TILES, TileFormat::Indexed4);
+
+impl StationMap {
+    #[must_use]
+    pub const fn fits_page(&self) -> bool {
+        self.drawing.len() <= AFFINE_PAGE_CELLS
+    }
+}
+
 impl Art {
     pub(crate) fn validate(&self) -> Result<(), super::InvalidContent> {
-        use super::art::TILE_SIDE;
-
-        if self.station_map.drawing.len() > AFFINE_PAGE_CELLS
+        if !self.station_map.fits_page()
             || self.ship_front.len() != AFFINE_DRAWING_CELLS
             || self.empty_map.len() != AFFINE_DRAWING_CELLS
         {
             Err(super::InvalidContent::StationMap)
+        } else if STATION_PLANE_LAYOUT.accepts(&self.plane_tiles)
+            && STATION_SPRITE_LAYOUT.accepts(&self.sprite_tiles)
+        {
+            Ok(())
         } else {
-            let tiles_fault = |_| super::InvalidContent::StationTiles;
-            self.plane_tiles
-                .check_layout(
-                    AFFINE_PAGE_CELLS / (TILE_SIDE * TILE_SIDE),
-                    super::art::TileFormat::Unrestricted,
-                )
-                .map_err(tiles_fault)?;
-            self.sprite_tiles
-                .check_layout(SCENE_SHEET_TILES, super::art::TileFormat::Indexed4)
-                .map_err(tiles_fault)
+            Err(super::InvalidContent::StationTiles)
         }
     }
 }

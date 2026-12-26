@@ -2,7 +2,7 @@ use crate::exact::art::{cell_word, planar_2bpp, planar_words};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::state::video::{VRAM_WORDS, Video, VramWord};
 use data::assets::art::{Cell, TILE_SIDE, TileSheet};
-use data::assets::landing_site::{Graphics, OBJECT_TILES};
+use data::assets::landing_site::{Graphics, OBJECT_LAYOUT};
 use data::assets::shaft::PlatformTile;
 use rooms::landing_load::Bytes;
 
@@ -102,7 +102,7 @@ pub(crate) fn finish_standard_objects(
     sheet: &TileSheet,
     display: super::display::RoomDisplay,
 ) -> Option<()> {
-    if sheet.as_slice().len() != OBJECT_TILES || !sheet.fits_4bpp() {
+    if !OBJECT_LAYOUT.accepts(sheet) {
         return None;
     }
     display.stage(|| video.install_row(place(Room(RoomTarget::SpritePage)), planar_words(sheet)));

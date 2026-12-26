@@ -1,47 +1,47 @@
 use crate::exact::art::{TILE_WORDS, cell_word, planar_words};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::state::video::{NmiBatch, Video, VramStep, VramTransfer};
-use data::assets::art::{Cell, TileSheet};
+use data::assets::art::{Cell, SheetLayout, TileSheet};
+use data::assets::{landing_site::BEAM_LAYOUT, shaft::OVERLAY_LAYOUT};
 
 const EFFECTS_SHADOW_WORD: u16 = 0x184e;
 const BACKGROUND_SHADOW_WORD: u16 = 0x0338;
 
-const BEAM_WORDS: usize = data::assets::landing_site::BEAM_TILES * TILE_WORDS;
-
-fn object_words(sheet: &TileSheet, words: usize) -> Option<Vec<u16>> {
-    if sheet.as_slice().len().checked_mul(TILE_WORDS)? != words || !sheet.fits_4bpp() {
-        None
-    } else {
+fn object_words(sheet: &TileSheet, layout: SheetLayout) -> Option<Vec<u16>> {
+    if layout.accepts(sheet) {
         Some(planar_words(sheet).collect())
+    } else {
+        None
+    }
+}
+
+fn overlay_words(sheet: &TileSheet, destination_words: usize) -> Option<Vec<u16>> {
+    if OVERLAY_LAYOUT.count().checked_mul(TILE_WORDS)? == destination_words {
+        object_words(sheet, OVERLAY_LAYOUT)
+    } else {
+        None
     }
 }
 
 pub(crate) fn queue_beam(batch: &mut NmiBatch, sheet: &TileSheet) -> Option<()> {
-    queue_objects(batch, sheet, RoomTarget::BeamTiles, BEAM_WORDS)
+    let words = object_words(sheet, BEAM_LAYOUT)?;
+    queue_objects(batch, RoomTarget::BeamTiles, words);
+    Some(())
 }
 
 pub(crate) fn queue_overlay(batch: &mut NmiBatch, sheet: &TileSheet) -> Option<()> {
-    queue_objects(
-        batch,
-        sheet,
-        RoomTarget::ShaftOverlay,
-        room_region(RoomRegion::ShaftOverlay).len(),
-    )
+    let span = room_region(RoomRegion::ShaftOverlay);
+    let words = overlay_words(sheet, span.len())?;
+    queue_objects(batch, RoomTarget::ShaftOverlay, words);
+    Some(())
 }
 
-fn queue_objects(
-    batch: &mut NmiBatch,
-    sheet: &TileSheet,
-    target: RoomTarget,
-    count: usize,
-) -> Option<()> {
-    let words = object_words(sheet, count)?;
+fn queue_objects(batch: &mut NmiBatch, target: RoomTarget, words: Vec<u16>) {
     batch.vram.push(VramTransfer {
         to: place(Room(target)),
         step: VramStep::Row,
         words,
     });
-    Some(())
 }
 
 pub(crate) fn install_overlay(
@@ -50,7 +50,7 @@ pub(crate) fn install_overlay(
     display: super::super::display::RoomDisplay,
 ) -> Option<()> {
     let span = room_region(RoomRegion::ShaftOverlay);
-    let encoded = object_words(sheet, span.len())?;
+    let encoded = overlay_words(sheet, span.len())?;
     let words = video.memory.vram.as_mut_slice().get_mut(span)?;
     display.stage(|| words.copy_from_slice(&encoded));
     Some(())
