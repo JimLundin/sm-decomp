@@ -117,9 +117,9 @@ fn loading_rejects_incomplete_or_inconsistent_progress() {
             "{active}",
         );
     }
-    let too_many_left_behind = empty.replace("left_behind = 0", "left_behind = 9");
-    assert_ne!(too_many_left_behind, empty);
-    assert!(toml::from_str::<MusicRequestCheckpoint>(&too_many_left_behind).is_err());
+    let excess_queue = empty.replace("left_behind = 0", "left_behind = 9");
+    assert_ne!(excess_queue, empty);
+    assert!(toml::from_str::<MusicRequestCheckpoint>(&excess_queue).is_err());
 }
 
 #[test]
