@@ -1846,21 +1846,32 @@ fn check_palette(
             "common" => ColourOwner::Common,
             species_name => species_owner(plan, species_name),
         };
-        let wanted = if owner == ColourOwner::Tiles {
-            tiles_expected(&layers[0])
+        let expected_colours = if owner == ColourOwner::Tiles {
+            tiles_expected(layers)
         } else {
-            layered(owner, layers)
+            Some(layered(owner, layers))
         };
-        found.check(&format!("{name} {key}"), &wanted, &shown_by(palette, owner));
+        match expected_colours {
+            Some(wanted) => {
+                found.check(&format!("{name} {key}"), &wanted, &shown_by(palette, owner));
+            }
+            None => found
+                .0
+                .push(format!("{name} {key}: expected at least one tile layer")),
+        }
     }
 }
 
-fn tiles_expected(name: &str) -> Vec<Colour> {
-    if name == OLD {
-        shown_by(&old_palette(), ColourOwner::Tiles)
-    } else {
-        tile_colours(name).set_after_set()
-    }
+fn tiles_expected(layers: &[String]) -> Option<Vec<Colour>> {
+    let _ = layers.first()?;
+    let tiles = layers.iter().fold(None, |prior, name| match name.as_str() {
+        OLD => prior,
+        tileset => Some(tile_colours(tileset)),
+    });
+    Some(match tiles {
+        Some(complete_tiles) => complete_tiles.set_after_set(),
+        None => shown_by(&old_palette(), ColourOwner::Tiles),
+    })
 }
 
 fn species_owner(plan: Option<&VersionPlan>, name: &str) -> ColourOwner {
