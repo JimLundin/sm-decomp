@@ -292,12 +292,8 @@ impl ColourWords {
 
 fn colours(part: &Part) -> FadingColours {
     let mut colours = FadingColours::still_black();
-    for (key, [levels, steps]) in part.colours.iter().flat_map(|entries| &entries.0) {
-        *colours.colour_mut(*key) = ColourWords {
-            levels: *levels,
-            steps: *steps,
-        }
-        .colour();
+    for (&key, &[levels, steps]) in part.colours.iter().flat_map(|entries| &entries.0) {
+        *colours.colour_mut(key) = ColourWords { levels, steps }.colour();
     }
     colours
 }
@@ -386,8 +382,8 @@ fn add_script(content: &mut IntroContent, name: &ScriptKey, script: &Script) {
 
 fn full(scene: &Scene) -> Palette {
     let Palette(mut slots) = ALL_BLACK;
-    for (key, channels) in scene.full.iter().flat_map(|entries| &entries.0) {
-        slots[usize::from(*key)] = Colour::from_channels(*channels);
+    for (&key, &channels) in scene.full.iter().flat_map(|entries| &entries.0) {
+        slots[usize::from(key)] = Colour::from_channels(channels);
     }
     Palette(slots)
 }
@@ -530,14 +526,14 @@ fn check_caret(failures: &mut Failures, after: &Part, state: &IntroState) {
 }
 
 fn check_colours(failures: &mut Failures, after: &Part, state: &IntroState) {
-    for (key, [levels, steps]) in after.colours.iter().flat_map(|entries| &entries.0) {
-        let colour = state.colours.0[*key];
+    for (&key, &[levels, steps]) in after.colours.iter().flat_map(|entries| &entries.0) {
+        let colour = state.colours.0[key];
         failures.check(
             &format!("colour {key} levels"),
-            Some(*levels),
+            Some(levels),
             colour.levels(),
         );
-        failures.check(&format!("colour {key} steps"), Some(*steps), colour.steps());
+        failures.check(&format!("colour {key} steps"), Some(steps), colour.steps());
     }
 }
 
@@ -585,8 +581,8 @@ fn check_shown(
         failures.missing("colours shown");
         return;
     };
-    for (key, &colour) in &shown.0 {
-        let actual = palette.0[usize::from(*key)];
+    for (&key, &colour) in &shown.0 {
+        let actual = palette.0[usize::from(key)];
         failures.check(&format!("shown {key}"), Some(colour), actual);
     }
 }
