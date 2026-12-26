@@ -41,11 +41,17 @@ impl StartPlace {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct NamedStartRow {
+    pub name: NamedStart,
+    pub key: StartKey,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "StartRows")]
 pub struct Starts {
     places: Vec<StartPlace>,
-    named: Vec<(NamedStart, StartKey)>,
+    named: Vec<NamedStartRow>,
     #[serde(skip)]
     by_place: HashMap<StartKey, usize>,
     #[serde(skip)]
@@ -55,7 +61,7 @@ pub struct Starts {
 #[derive(serde::Deserialize)]
 struct StartRows {
     places: Vec<StartPlace>,
-    named: Vec<(NamedStart, StartKey)>,
+    named: Vec<NamedStartRow>,
 }
 
 impl TryFrom<StartRows> for Starts {
@@ -67,11 +73,11 @@ impl TryFrom<StartRows> for Starts {
 }
 
 fn named_places(
-    named: &[(NamedStart, StartKey)],
+    named: &[NamedStartRow],
     by_place: &HashMap<StartKey, usize>,
 ) -> Result<EnumMap<NamedStart, Option<usize>>, InvalidContent> {
     let mut by_name = EnumMap::default();
-    for &(name, key) in named {
+    for &NamedStartRow { name, key } in named {
         let index = by_place
             .get(&key)
             .copied()
@@ -85,10 +91,7 @@ fn named_places(
 }
 
 impl Starts {
-    pub fn new(
-        places: Vec<StartPlace>,
-        named: Vec<(NamedStart, StartKey)>,
-    ) -> Result<Self, InvalidContent> {
+    pub fn new(places: Vec<StartPlace>, named: Vec<NamedStartRow>) -> Result<Self, InvalidContent> {
         let by_place =
             super::positions(&places, |place| place.key).map_err(InvalidContent::Start)?;
         let by_name = named_places(&named, &by_place)?;

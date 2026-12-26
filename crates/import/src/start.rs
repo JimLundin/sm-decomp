@@ -2,7 +2,7 @@ use crate::art::Depth;
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::assets::art::{Cell, TileSheet};
-use data::assets::start::{NewGame, StartKey, StartPlace, Starts};
+use data::assets::start::{NamedStartRow, NewGame, StartKey, StartPlace, Starts};
 use data::room::{Area, RoomKey};
 use types::NamedStart;
 
@@ -80,11 +80,6 @@ const LANDING_SITE: StartKey = StartKey {
     area: Area::Crateria,
     number: 0x12,
 };
-struct NamedStartRow {
-    name: NamedStart,
-    key: StartKey,
-}
-
 const NAMED: [NamedStartRow; 2] = [
     NamedStartRow {
         name: NamedStart::LandingSite,
@@ -112,7 +107,7 @@ pub fn starts(rom: Lorom<'_>) -> Result<Starts, Refused> {
             .collect::<Result<Vec<StartPlace>, Refused>>()?;
         places.extend(area_places);
     }
-    let named = Vec::from(NAMED.map(|NamedStartRow { name, key }| (name, key)));
+    let named = Vec::from(NAMED);
     Starts::new(places, named).map_err(|_| read.refused(Why::Unknown))
 }
 
