@@ -333,3 +333,88 @@ fn discovery_cohort_encoding_accepts_non_clone_elements() {
     assert_eq!(canonical::from_bytes(&checkpoint), Ok(cohort));
     assert!(canonical::from_bytes::<Cohort<Element, 1>>(&checkpoint).is_err());
 }
+
+#[test]
+fn discovery_window_applies_to_encounter_and_caret() {
+    use super::{DrawGroup, Publication, SceneFigure, ScenePicture};
+    use actors::clock::Participation;
+    use core::num::Wrapping;
+    use data::assets::intro::CARET_COLOUR_ROW;
+    use render::piece::PieceOffset;
+    use render::sprite::{
+        SpriteColourRow, SpriteFigure, SpriteLook, SpritePicture, SpritePiece, SpritePriority,
+        SpriteRequestOutcome, SpriteSize,
+    };
+    use scenes::intro::{PictureName, ShownPicture};
+    use std::sync::Arc;
+    use types::Flip;
+
+    let figure = |picture| {
+        SpriteFigure::new(
+            Vec::from([SpritePiece {
+                offset: PieceOffset::new(0, 0).unwrap(),
+                look: SpriteLook {
+                    size: SpriteSize::Small,
+                    picture: SpritePicture::new(picture).unwrap(),
+                    colour_row: SpriteColourRow::FIRST,
+                    priority: SpritePriority::BEHIND_ALL,
+                    flip: Flip::None,
+                },
+            }]),
+            Vec::new(),
+        )
+        .unwrap()
+    };
+    let encounter = Arc::new(figure(71));
+    let caret = figure(83);
+    let encounter_row = SpriteColourRow::of::<6>();
+
+    let render_at = |y: i16| {
+        let publication = Publication {
+            room: Participation::Skipped,
+            sounds: Vec::new(),
+            reply: DiscoveryReply::Playing,
+            picture: Some(ScenePicture {
+                groups: Vec::from([DrawGroup::Encounter(Vec::from([SceneFigure {
+                    figure: Arc::clone(&encounter),
+                    place: Pair { x: 25, y },
+                    row: encounter_row,
+                }]))]),
+                scroll: Pair { x: 11, y: 7 },
+            }),
+            caret: Some(ShownPicture {
+                picture: PictureName(String::from("synthetic caret")),
+                place: Pair {
+                    x: Wrapping(52),
+                    y: Wrapping(u16::try_from(y.checked_add(7).unwrap()).unwrap()),
+                },
+            }),
+        };
+        publication.sprites(&[], Some(&caret)).unwrap()
+    };
+    let admitted = render_at(382);
+
+    assert!(matches!(
+        admitted.outcomes.as_slice(),
+        [
+            SpriteRequestOutcome::Admitted { .. },
+            SpriteRequestOutcome::Admitted { .. }
+        ]
+    ));
+    let [caret_write, encounter_write] = admitted.writes.as_slice() else {
+        panic!("both cinematic requests should write one piece");
+    };
+    assert_eq!(encounter_write.look.picture.get(), 71);
+    assert_eq!(encounter_write.look.colour_row, encounter_row);
+    assert_eq!(caret_write.look.picture.get(), 83);
+    assert_eq!(caret_write.look.colour_row, CARET_COLOUR_ROW);
+    let rejected = render_at(383);
+    assert_eq!(
+        rejected.outcomes,
+        [
+            SpriteRequestOutcome::OutsideWindow,
+            SpriteRequestOutcome::OutsideWindow
+        ]
+    );
+    assert_eq!(rejected.writes, []);
+}

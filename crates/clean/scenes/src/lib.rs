@@ -21,3 +21,59 @@ pub mod playback;
 pub mod timeline;
 pub mod title;
 pub mod zebes;
+
+use render::budget::Placing;
+use render::sprite::{
+    SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
+    SpriteLayer, SpriteRank, SpriteSpan, SpriteWindow,
+};
+use types::Pair;
+
+const FIRST_CINEMATIC_ROW: i16 = -128;
+const LAST_CINEMATIC_ROW: i16 = 382;
+
+pub const CINEMATIC_SPRITE_WINDOW: SpriteWindow = SpriteWindow {
+    rows: SpriteSpan::new(FIRST_CINEMATIC_ROW, LAST_CINEMATIC_ROW)
+        .expect("the cinematic window has ordered rows"),
+    columns: None,
+};
+
+pub struct CinematicSpritePolicy {
+    rank: SpriteRank,
+    window: Option<SpriteWindow>,
+}
+
+impl CinematicSpritePolicy {
+    #[must_use]
+    pub const fn windowed(rank: SpriteRank) -> Self {
+        Self {
+            rank,
+            window: Some(CINEMATIC_SPRITE_WINDOW),
+        }
+    }
+
+    #[must_use]
+    pub const fn unwindowed(rank: SpriteRank) -> Self {
+        Self { rank, window: None }
+    }
+
+    #[must_use]
+    pub const fn request(
+        self,
+        figure: &SpriteFigure,
+        place: Pair<i16>,
+        row: SpriteColourRow,
+    ) -> SpriteDrawRequest<'_> {
+        SpriteDrawRequest {
+            layer: SpriteLayer::SceneObjects,
+            rank: self.rank,
+            figure,
+            place,
+            colours: SpriteColours::Replaced(row),
+            art_base: SpriteArtBase::ZERO,
+            placing: Placing::Capped,
+            clip: SpriteClip::Parks,
+            window: self.window,
+        }
+    }
+}

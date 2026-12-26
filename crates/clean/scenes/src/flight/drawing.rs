@@ -1,21 +1,12 @@
+use crate::CinematicSpritePolicy;
 use crate::flight::state::{
     Drifter, FlightSprite, FlightSprites, Place, Scene, SpriteColourRows, SpriteLooks, VortexLook,
     VortexProgram, WholePlace, whole_pixels,
 };
-use render::budget::{self, Placing};
+use render::budget;
 use render::sprite::{
-    SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteFrame,
-    SpriteFrameOrder, SpriteLayer, SpriteRank, SpriteRequestIndex, SpriteRequestOutcome,
-    SpriteSpan, SpriteWindow, frame,
-};
-
-const FIRST_CINEMATIC_ROW: i16 = -128;
-const LAST_CINEMATIC_ROW: i16 = 382;
-
-pub const CINEMATIC_SPRITE_WINDOW: SpriteWindow = SpriteWindow {
-    rows: SpriteSpan::new(FIRST_CINEMATIC_ROW, LAST_CINEMATIC_ROW)
-        .expect("the cinematic window has ordered rows"),
-    columns: None,
+    SpriteColourRow, SpriteDrawRequest, SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteLayer,
+    SpriteRank, SpriteRequestIndex, SpriteRequestOutcome, frame,
 };
 
 pub const DRAW_ORDER: [FlightSprite; 6] = [
@@ -95,18 +86,8 @@ fn request(
     at: WholePlace,
     rank: SpriteRank,
 ) -> SpriteDrawRequest<'_> {
-    SpriteDrawRequest {
-        rank,
-        colours: SpriteColours::Replaced(colour_row(scene.colours, appearance)),
-        clip: SpriteClip::Parks,
-        window: Some(CINEMATIC_SPRITE_WINDOW),
-        ..SpriteDrawRequest::unclipped(
-            SpriteLayer::SceneObjects,
-            look(&scene.looks, appearance),
-            at,
-            Placing::Capped,
-        )
-    }
+    let row = colour_row(scene.colours, appearance);
+    CinematicSpritePolicy::windowed(rank).request(look(&scene.looks, appearance), at, row)
 }
 
 fn offered(

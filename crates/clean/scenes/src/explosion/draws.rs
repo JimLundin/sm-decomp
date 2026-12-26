@@ -1,14 +1,13 @@
 use core::iter::once;
 
+use crate::CinematicSpritePolicy;
 use crate::explosion::state::{
     AsteroidField, Burst, ExplosionScene, ExplosionStage, ExplosionState, PictureColours,
     SpriteDrawing,
 };
-use render::budget::{self, Placing};
+use render::budget;
 use render::plane::{transform, whole_pixel};
-use render::sprite::{
-    self, SpriteClip, SpriteColours, SpriteDrawRequest, SpriteFrameOrder, SpriteLayer, SpriteRank,
-};
+use render::sprite::{self, SpriteDrawRequest, SpriteFrameOrder, SpriteLayer, SpriteRank};
 use types::Pair;
 
 use super::report::{
@@ -62,17 +61,11 @@ impl<'scene> SceneDraw<'scene> {
     }
 
     const fn request(&self) -> SpriteDrawRequest<'scene> {
-        SpriteDrawRequest {
-            rank: self.subject.rank(),
-            colours: SpriteColours::Replaced(self.colours.row),
-            clip: SpriteClip::Parks,
-            ..SpriteDrawRequest::unclipped(
-                SpriteLayer::SceneObjects,
-                &self.drawing.figure,
-                self.place,
-                Placing::Capped,
-            )
-        }
+        CinematicSpritePolicy::unwindowed(self.subject.rank()).request(
+            &self.drawing.figure,
+            self.place,
+            self.colours.row,
+        )
     }
 }
 

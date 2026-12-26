@@ -2,16 +2,16 @@ use actors::clock::Participation;
 use core::convert::Infallible;
 use data::assets::{discovery as assets, intro::CARET_COLOUR_ROW};
 use data::spritemap::Spritemap;
-use render::budget::{Placing, Rules};
+use render::budget::Rules;
 use render::sprite::{
-    self, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest,
-    SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpriteRank,
+    self, SpriteColourRow, SpriteDrawRequest, SpriteFigure, SpriteFrame, SpriteFrameOrder,
+    SpriteLayer, SpriteRank,
 };
+use scenes::CinematicSpritePolicy;
 use scenes::discovery::scene::DiscoveryScene;
 pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
 pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
 use scenes::discovery::{DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup};
-use scenes::flight::CINEMATIC_SPRITE_WINDOW;
 use scenes::intro::ShownPicture;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -229,7 +229,11 @@ impl Publication {
                         i32::from(shown.place.y.0.cast_signed()).wrapping_sub(picture.scroll.y),
                     ),
                 };
-                cinematic_request(SpriteRank::of::<0>(), figure, place, CARET_COLOUR_ROW)
+                CinematicSpritePolicy::windowed(SpriteRank::of::<0>()).request(
+                    figure,
+                    place,
+                    CARET_COLOUR_ROW,
+                )
             });
         let mut requests = Vec::from_iter(caret);
         for group in &picture.groups {
@@ -245,31 +249,11 @@ impl Publication {
 
 fn scene_request((rank, figure): (usize, &SceneFigure)) -> Option<SpriteDrawRequest<'_>> {
     let sprite_rank = SpriteRank::new(u8::try_from(rank.checked_add(1)?).ok()?)?;
-    Some(cinematic_request(
-        sprite_rank,
+    Some(CinematicSpritePolicy::windowed(sprite_rank).request(
         &figure.figure,
         figure.place,
         figure.row,
     ))
-}
-
-const fn cinematic_request(
-    rank: SpriteRank,
-    figure: &SpriteFigure,
-    place: Pair<i16>,
-    row: SpriteColourRow,
-) -> SpriteDrawRequest<'_> {
-    SpriteDrawRequest {
-        layer: SpriteLayer::SceneObjects,
-        rank,
-        figure,
-        place,
-        colours: SpriteColours::Replaced(row),
-        art_base: SpriteArtBase::ZERO,
-        placing: Placing::Capped,
-        clip: SpriteClip::Parks,
-        window: Some(CINEMATIC_SPRITE_WINDOW),
-    }
 }
 
 #[cfg(test)]
