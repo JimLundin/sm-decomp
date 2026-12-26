@@ -277,39 +277,58 @@ fn origin_y(
     frame: AnimationFrame,
     offsets: &PositionOffsets,
 ) -> i16 {
-    let usual = i16::from(definition.y_offset).wrapping_neg();
+    let usual = i16::from(definition.y_offset).saturating_neg();
     source_y(definition.movement, pose, frame, offsets).unwrap_or(usual)
 }
+
+struct PoseFrameLayout {
+    first_pose: PoseId,
+    frames_per_pose: usize,
+}
+
+impl PoseFrameLayout {
+    fn index(&self, pose: PoseId, frame: AnimationFrame) -> Option<usize> {
+        let relative_pose = usize::from(pose.0.checked_sub(self.first_pose.0)?);
+        relative_pose
+            .checked_mul(self.frames_per_pose)?
+            .checked_add(usize::from(frame.0))
+    }
+}
+
+const LANDING_LAYOUT: PoseFrameLayout = PoseFrameLayout {
+    first_pose: PoseId(FIRST_LANDING),
+    frames_per_pose: 4,
+};
+
+const TRANSITION_LAYOUT: PoseFrameLayout = PoseFrameLayout {
+    first_pose: PoseId(FIRST_TRANSITION),
+    frames_per_pose: 2,
+};
 
 fn source_y(
     movement: MovementType,
     pose: PoseId,
-    frame: AnimationFrame,
+    source_frame: AnimationFrame,
     offsets: &PositionOffsets,
 ) -> Option<i16> {
     const LAST_LANDING: u16 = FIRST_LANDING + 3;
     const LAST_TRANSITION: u16 = FIRST_TRANSITION + 0xB;
-    let at = usize::from(frame.0);
-    match (movement, pose.0, signed(frame)) {
+    match (movement, pose.0, signed(source_frame)) {
         (MovementType::Standing, FACING_SCREEN_PRIMARY | FACING_SCREEN_SECONDARY, 2..) => Some(-1),
-        (MovementType::Standing, FIRST_LANDING..=LAST_LANDING, _) => {
-            let row = usize::from(pose.0.wrapping_sub(FIRST_LANDING)) * 4;
-            offsets
-                .landing
-                .get(row.wrapping_add(at))
-                .map(|&up| i16::from(up).wrapping_neg())
-        }
-        (MovementType::CrouchingTransition, FIRST_TRANSITION..=LAST_TRANSITION, _) => {
-            let row = usize::from(pose.0.wrapping_sub(FIRST_TRANSITION)) * 2;
-            offsets
-                .transition
-                .get(row.wrapping_add(at))
-                .copied()
-                .map(i16::from)
-        }
-        (MovementType::Shinespark, 0xE8 | 0xE9, _) => {
-            offsets.drained.get(at).copied().map(i16::from)
-        }
+        (MovementType::Standing, FIRST_LANDING..=LAST_LANDING, _) => offsets
+            .landing
+            .get(LANDING_LAYOUT.index(pose, source_frame)?)
+            .map(|&up| i16::from(up).saturating_neg()),
+        (MovementType::CrouchingTransition, FIRST_TRANSITION..=LAST_TRANSITION, _) => offsets
+            .transition
+            .get(TRANSITION_LAYOUT.index(pose, source_frame)?)
+            .copied()
+            .map(i16::from),
+        (MovementType::Shinespark, 0xE8 | 0xE9, _) => offsets
+            .drained
+            .get(usize::from(source_frame.0))
+            .copied()
+            .map(i16::from),
         (MovementType::Shinespark, 0xEA | 0xEB, 5..) => Some(-3),
         (
             MovementType::Standing
