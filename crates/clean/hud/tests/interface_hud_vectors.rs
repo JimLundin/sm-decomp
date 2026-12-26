@@ -1345,13 +1345,13 @@ mod convert {
         match given {
             CountdownPictureIn::Unshown(UnshownIn::Absent) => Ok(Some(CountdownPicture::Absent)),
             CountdownPictureIn::Unshown(UnshownIn::Kept) => Ok(Some(CountdownPicture::Kept)),
-            CountdownPictureIn::Shown(ShownPictureIn {
+            &CountdownPictureIn::Shown(ShownPictureIn {
                 place: [x, y],
                 time,
             }) => {
-                let remaining = time_left(*time)?;
+                let remaining = time_left(time)?;
                 Ok(
-                    PicturePlace::new(Pair { x: *x, y: *y }).map(|place| CountdownPicture::Shown {
+                    PicturePlace::new(Pair { x, y }).map(|place| CountdownPicture::Shown {
                         place,
                         time: remaining,
                     }),
@@ -1426,11 +1426,11 @@ mod convert {
                 (
                     [_, ..],
                     Some(colours),
-                    Some(DrawIn {
+                    Some(&DrawIn {
                         placing: PlacingIn::Capped,
                         count,
                     }),
-                ) => (colours, *count),
+                ) => (colours, count),
                 _ => return Err("a layout gives its figures, colours and draw, or none".into()),
             };
             let figures = self.figures.iter().map(placed_figure).collect();
@@ -1451,14 +1451,14 @@ mod convert {
     }
 
     fn current_countdown(given: &CurrentCountdownIn) -> Result<Countdown, String> {
-        let BegunIn { time, age, place } = match given {
+        let &BegunIn { time, age, place } = match given {
             CurrentCountdownIn::Dormant(DormantIn::Dormant) => return Ok(Countdown::Dormant),
             CurrentCountdownIn::Begun(begun) => begun,
         };
         let [x, y] = place.map(u16::from_be_bytes);
         Ok(Countdown::Begun(BegunCountdown {
-            time_left: time_left(*time)?,
-            age: CountdownAge::new(*age).ok_or_else(|| format!("no countdown age {age}"))?,
+            time_left: time_left(time)?,
+            age: CountdownAge::new(age).ok_or_else(|| format!("no countdown age {age}"))?,
             place: CountdownPlace::new(Pair { x, y })
                 .ok_or_else(|| format!("no countdown place {place:?}"))?,
         }))
