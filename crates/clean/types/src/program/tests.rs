@@ -30,9 +30,9 @@ struct Answering {
 }
 
 impl Owner<Letters> for Answering {
-    fn frames(&self, hold: &Frames) -> Frames {
+    fn frames(&self, &hold: &Frames) -> Frames {
         match self.holds {
-            Holds::AsGiven => *hold,
+            Holds::AsGiven => hold,
             Holds::Twice => frames(hold.get().checked_mul(2).expect("a hold doubled")),
         }
     }
@@ -67,10 +67,13 @@ enum Handed {
 }
 
 fn handed(event: &Event<'_, Letters>) -> Handed {
-    match event {
-        Event::Show { step, shows } => Handed::Show(**shows, step.0),
-        Event::Signal(signal) => Handed::Signal(**signal),
-        Event::Spawn(spawn) => Handed::Spawn(**spawn),
+    match *event {
+        Event::Show {
+            step: StepIndex(step),
+            shows: &shows,
+        } => Handed::Show(shows, step),
+        Event::Signal(&signal) => Handed::Signal(signal),
+        Event::Spawn(&spawn) => Handed::Spawn(spawn),
     }
 }
 
