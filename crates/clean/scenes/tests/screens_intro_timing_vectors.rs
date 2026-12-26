@@ -1043,11 +1043,11 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
     failures.check("sounds", expect.sounds.clone(), &sounds);
     failures.check("pending", expect.pending, &pending(&run.state.work));
     check_shown(failures, expect.shown, &run.shown);
-    check_room_and_actor(failures, expect, events);
+    check_room_events(failures, expect, events);
     check_fight(failures, expect, events, run);
 }
 
-fn check_room_and_actor(failures: &mut Failures, expect: &Expect, events: &[Event]) {
+fn check_room_events(failures: &mut Failures, expect: &Expect, events: &[Event]) {
     let refused = events
         .iter()
         .any(|event| matches!(event, IntroCutEvent::RoomRefused(_)));
@@ -1260,7 +1260,7 @@ struct FightStart {
     failures: Vec<String>,
 }
 
-fn fight_start_on_one_cut(answer: Installation) -> FightStart {
+fn observe_fight_start(answer: Installation) -> FightStart {
     let vectors = timing_vectors();
     let start = vectors
         .iter()
@@ -1291,7 +1291,7 @@ fn fight_start_on_one_cut(answer: Installation) -> FightStart {
 
 #[test]
 fn an_accepted_installation_precedes_the_turn_on_one_cut() {
-    let FightStart { taken, failures } = fight_start_on_one_cut(Installation::Accepted);
+    let FightStart { taken, failures } = observe_fight_start(Installation::Accepted);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert_eq!(
         taken.calls,
@@ -1331,7 +1331,7 @@ fn the_fight_starts_from_the_current_picture_height() {
 
 #[test]
 fn a_refused_installation_takes_no_turn_on_one_cut() {
-    let FightStart { taken, failures } = fight_start_on_one_cut(Installation::Refused);
+    let FightStart { taken, failures } = observe_fight_start(Installation::Refused);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert_eq!(
         taken.calls,
@@ -1378,7 +1378,7 @@ struct FightTurn {
     events: Vec<Event>,
 }
 
-fn fight_turn_on_one_cut(turns: Installation) -> FightTurn {
+fn observe_fight_turn(turns: Installation) -> FightTurn {
     let mut fight = FightTurn::from_vector(turns);
     fight.take_cut();
     fight
@@ -1422,7 +1422,7 @@ impl FightTurn {
 
 #[test]
 fn the_room_turn_hears_its_stage_step() {
-    let FightTurn { state, room, .. } = fight_turn_on_one_cut(Installation::Accepted);
+    let FightTurn { state, room, .. } = observe_fight_turn(Installation::Accepted);
     let [
         HeardStageStep {
             dissolve,
@@ -1447,7 +1447,7 @@ fn a_refused_turn_keeps_the_frame_waiting() {
         state,
         room,
         events,
-    } = fight_turn_on_one_cut(Installation::Refused);
+    } = observe_fight_turn(Installation::Refused);
     assert!(events.contains(&IntroCutEvent::RoomRefused(IntroRoom::Fight)));
     assert!(!events.iter().any(|event| matches!(
         event,
