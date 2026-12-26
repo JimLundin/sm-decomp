@@ -292,10 +292,7 @@ fn publications(
         PalettePublication::of(palette).observation()?,
     ]);
     if let Some(colours) = palette {
-        result.extend([
-            published_palette(colours, super::PaletteRows::Main),
-            published_palette(colours, super::PaletteRows::SpriteSeven),
-        ]);
+        result.extend(super::PaletteRows::PUBLISHED.map(|rows| published_palette(colours, rows)));
     }
     Ok(result)
 }
