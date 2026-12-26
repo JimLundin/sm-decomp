@@ -1829,11 +1829,7 @@ impl<'a> Run<'a> {
             let ObservationLanes {
                 expected: warning_expected,
                 actual: warning_actual,
-            } = self.warning_picture.checked(
-                frame,
-                (live.state, &live.video.video, live.progress),
-                outputs,
-            )?;
+            } = self.warning_picture.checked(frame, &live, outputs)?;
             expected.extend(warning_expected);
             actual.extend(warning_actual);
         }

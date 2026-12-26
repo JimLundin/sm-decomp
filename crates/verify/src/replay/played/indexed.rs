@@ -486,15 +486,9 @@ fn warning(
     }
     room.replay(case, |run, turn, _| {
         let cut = turn.cut;
-        let held = run.warning_picture.held(
-            &run.played.content().door_program,
-            (
-                run.view()?.state,
-                run.view()?.video,
-                run.view()?.clock,
-                run.view()?.progress,
-            ),
-        )?;
+        let held = run
+            .warning_picture
+            .held(&run.played.content().door_program, &run.view()?)?;
         let mut restored = run.restore_room(cut)?;
         let fields = turn.fields(run)?;
         let replayed = turn.fields(&mut restored);

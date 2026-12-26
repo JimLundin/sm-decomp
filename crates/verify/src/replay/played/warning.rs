@@ -1,12 +1,11 @@
 use super::station::ObservedStage;
-use super::{Frame, played};
+use super::{Frame, Room, played};
 use crate::replay::compare::{Observation, ObservationLanes};
 use crate::replay::ridley_warning_native as native;
 use crate::replay::{data_failure, result::Outcome};
 use actors::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
 use actors::warning::state::{WarningPhase, WarningTypingProgress};
 use game::exact::encode::tiles;
-use session::progress::Progress;
 use std::ops::Range;
 use types::program::{At, Cursor, clip};
 
@@ -66,10 +65,10 @@ impl Picture {
         })
     }
 
-    pub(crate) fn checked(
+    pub(super) fn checked(
         &mut self,
         frame: &Frame<'_>,
-        (room, video, progress): (&played::State, &game::state::video::Video, &Progress),
+        room: &Room<'_>,
         outputs: &played::Outputs,
     ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
         let &Frame {
@@ -79,7 +78,7 @@ impl Picture {
             ..
         } = frame;
         let bad = || data_failure(Some(cut), "Ceres warning picture");
-        let state = room.station.actors.warning().ok_or_else(bad)?;
+        let state = room.state.station.actors.warning().ok_or_else(bad)?;
         let before = native::state(previous)?;
         let expected = native::state(current)?;
         self.footprint.check_writes(
@@ -103,9 +102,8 @@ impl Picture {
             outcome("music", &native::music(previous, current)?)?,
             named("stroke", i64::from(native::strokes(previous, current)?)),
         ]);
-        let mut actual =
-            self.produced((room, progress), state, outputs.station.warning.as_ref())?;
-        let sign = sign::compare(self, expected.phase, current, video)?;
+        let mut actual = self.warning_activity(room, state, outputs.station.warning.as_ref())?;
+        let sign = sign::compare(self, expected.phase, current, &room.video.video)?;
         self.last_sign.clone_from(&sign.actual);
         fields.extend(sign.expected);
         actual.extend(sign.actual);
@@ -115,40 +113,54 @@ impl Picture {
         })
     }
 
-    fn produced(
-        &self,
-        (room, progress): (&played::State, &Progress),
-        state: actors::warning::state::WarningState,
-        warning: Option<&played::warning::Output>,
-    ) -> Result<Vec<Observation>, Outcome> {
-        let current = self.footprint.model_phase(state.phase)?;
-        warning_activity(room, progress, (state, current), warning)
-    }
-
-    pub(crate) fn held(
+    pub(super) fn held(
         &self,
         program: &actors::door::DoorProgram,
-        (room, _, clock, progress): (
-            &played::State,
-            &played::room_video::RoomVideo,
-            played::frame::State,
-            &Progress,
-        ),
+        room: &Room<'_>,
     ) -> Result<Vec<Observation>, Outcome> {
         let state = room
+            .state
             .station
             .actors
             .warning_for_turn()
             .ok_or_else(|| data_failure(None, "held warning state"))?;
-        let mut fields = self.produced((room, progress), state, None)?;
-        fields.extend(super::ceres_doors::actual(&room.station, program)?);
-        fields.extend(super::quake::actual(room, None)?);
-        fields.extend(super::frame::actual(clock));
-        fields.extend(super::hud::countdown(room.hud.countdown)?);
+        let mut fields = self.warning_activity(room, state, None)?;
+        fields.extend(super::ceres_doors::actual(&room.state.station, program)?);
+        fields.extend(super::quake::actual(room.state, None)?);
+        fields.extend(super::frame::actual(room.clock));
+        fields.extend(super::hud::countdown(room.state.hud.countdown)?);
         fields.push(super::hud::expiry_actual(hud::CountdownExpiry::NoExpiry)?);
         fields.extend(self.last_sign.iter().cloned());
         fields.extend(self.last_clock.iter().cloned());
         Ok(fields)
+    }
+
+    fn warning_activity(
+        &self,
+        room: &Room<'_>,
+        state: actors::warning::state::WarningState,
+        warning: Option<&played::warning::Output>,
+    ) -> Result<Vec<Observation>, Outcome> {
+        let current = self.footprint.model_phase(state.phase)?;
+        let defeat = warning
+            .and_then(|output| output.activation)
+            .map(|activation| activation.defeat);
+        let music = warning
+            .and_then(|output| output.music.as_ref())
+            .map(|request| request.delay.get());
+        let stroke = warning.and_then(|output| output.stroke).is_some();
+        Ok(Vec::from([
+            outcome("phase", &current)?,
+            named("glow", i64::from(state.glow.get())),
+            outcome("stage", &ObservedStage::Known(room.state.station.stage))?,
+            outcome(
+                "main-boss",
+                &CeresDefeat::MainBoss.outcome(&room.progress.defeated),
+            )?,
+            outcome("defeat-offer", &defeat)?,
+            outcome("music", &music)?,
+            named("stroke", i64::from(stroke)),
+        ]))
     }
 
     pub(crate) fn clock(
@@ -176,33 +188,6 @@ impl Picture {
 struct PhaseChange {
     previous: native::Phase,
     current: native::Phase,
-}
-
-fn warning_activity(
-    room: &played::State,
-    progress: &Progress,
-    (state, current): (actors::warning::state::WarningState, native::Phase),
-    warning: Option<&played::warning::Output>,
-) -> Result<Vec<Observation>, Outcome> {
-    let defeat = warning
-        .and_then(|output| output.activation)
-        .map(|activation| activation.defeat);
-    let music = warning
-        .and_then(|output| output.music.as_ref())
-        .map(|request| request.delay.get());
-    let stroke = warning.and_then(|output| output.stroke).is_some();
-    Ok(Vec::from([
-        outcome("phase", &current)?,
-        named("glow", i64::from(state.glow.get())),
-        outcome("stage", &ObservedStage::Known(room.station.stage))?,
-        outcome(
-            "main-boss",
-            &CeresDefeat::MainBoss.outcome(&progress.defeated),
-        )?,
-        outcome("defeat-offer", &defeat)?,
-        outcome("music", &music)?,
-        named("stroke", i64::from(stroke)),
-    ]))
 }
 
 impl Footprint {
