@@ -32,14 +32,20 @@ fn selections_take_every_case_and_refuse_empty_duplicate_or_unknown_ones() {
         Err(IndexFault::Empty)
     ));
     let id = CaseId("audio/native-control".to_owned());
-    assert!(matches!(
-        index.select(&[id.clone(), id], None, None),
-        Err(IndexFault::DuplicateSelection(_))
-    ));
-    assert!(matches!(
-        index.select(&[CaseId("missing/case".to_owned())], None, None),
-        Err(IndexFault::UnknownCase(_))
-    ));
+    assert!(
+        matches!(
+            index.select(&[id.clone(), id], None, None),
+            Err(IndexFault::DuplicateSelection(CaseId(reported))) if reported == "audio/native-control"
+        ),
+        "selection reported the wrong duplicate refusal"
+    );
+    assert!(
+        matches!(
+            index.select(&[CaseId("missing/case".to_owned())], None, None),
+            Err(IndexFault::UnknownCase(CaseId(reported))) if reported == "missing/case"
+        ),
+        "selection reported the wrong unknown refusal"
+    );
 }
 #[test]
 fn a_constructed_sender_uses_the_authored_group_for_its_bank() {
