@@ -640,12 +640,17 @@ fn kept(state: Appearance) -> Appearance {
     restored
 }
 
+struct ObservedFrame {
+    after: Appearance,
+    outputs: FrameOutputs,
+}
+
 fn play_observing(
     state: Appearance,
     (frame, waiting): (&AppearanceFrame, SoundsWaiting),
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
-) -> (Appearance, FrameOutputs) {
+) -> ObservedFrame {
     let (after, outputs) = match update(
         kept(state),
         (frame, player::appearance::BoostSound::Observed(waiting)),
@@ -655,7 +660,10 @@ fn play_observing(
         Ok(played) => played,
         Err(refused) => panic!("appearance refused {refused:?}"),
     };
-    (kept(after), outputs)
+    ObservedFrame {
+        after: kept(after),
+        outputs,
+    }
 }
 
 fn play(
@@ -663,7 +671,7 @@ fn play(
     frame: &AppearanceFrame,
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
-) -> (Appearance, FrameOutputs) {
+) -> ObservedFrame {
     play_observing(state, (frame, SoundsWaiting::NONE), content, rules)
 }
 
@@ -861,7 +869,7 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
         "{}: expected the read-ahead samus-movement asks before its step",
         vector.id
     );
-    let (after, outputs) = play_observing(
+    let ObservedFrame { after, outputs } = play_observing(
         before,
         (&frame, sounds_waiting(given.sounds_waiting)),
         &content,
@@ -1003,7 +1011,7 @@ fn run_opportunity(vector: &OpportunityVector, library: &Library) {
     let before = before_state(&vector.before, untouched());
     let frame = frame(given, set_of([part]));
     let content = moving_content(id, given, library);
-    let (after, outputs) = play_observing(
+    let ObservedFrame { after, outputs } = play_observing(
         before,
         (&frame, sounds_waiting(given.sounds_waiting)),
         &content,
@@ -1072,7 +1080,7 @@ fn run_work(work: &AppearanceWork, library: &Library) {
     let content = moving_content(id, &work.inputs, library);
     let unnamed = Appearance::initialized(whole_energy(work.inputs.energy));
     let before = before_state(&work.before, unnamed);
-    let (after, outputs) = play_observing(
+    let ObservedFrame { after, outputs } = play_observing(
         before,
         (&frame, sounds_waiting(work.inputs.sounds_waiting)),
         &content,

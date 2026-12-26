@@ -373,7 +373,8 @@ fn run(vector: &HurtVector, library: &Library) {
         ),
     );
     let content = hurt_content(figure, library);
-    let (after, outputs) = play(before, &frame, &content, &AppearanceRules::VANILLA);
+    let super::ObservedFrame { after, outputs } =
+        play(before, &frame, &content, &AppearanceRules::VANILLA);
     let source = &vector.source;
     assert_eq!(
         after.hurt_count,
@@ -439,7 +440,7 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
         ),
     );
     let content = hurt_content(figure, library);
-    let (after, _) = play(before, &frame, &content, &AppearanceRules::VANILLA);
+    let after = play(before, &frame, &content, &AppearanceRules::VANILLA).after;
     let expected = (
         whole_energy(vector.after.drawn_energy),
         hurt_count(vector.after.count),

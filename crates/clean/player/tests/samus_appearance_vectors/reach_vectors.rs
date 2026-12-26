@@ -73,7 +73,7 @@ impl RecoilVector {
                 ClipProgress::new(Step(recoil.step), Frames(recoil.left)),
             )
         };
-        let (after, outputs) = play(
+        let super::ObservedFrame { after, outputs } = play(
             state(&self.before),
             &frame,
             &content,

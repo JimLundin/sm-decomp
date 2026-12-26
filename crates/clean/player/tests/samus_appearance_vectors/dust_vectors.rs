@@ -204,17 +204,18 @@ fn a_frame_keeps_the_puff_until_drawing_or_initialization() {
     };
     let content = moving_content(&case.id, &case.inputs, &library);
     let drawing = frame(&case.inputs, set_of([FramePart::Drawing]));
-    let (carried, _) = play(before, &drawing, &content, &AppearanceRules::VANILLA);
+    let carried = play(before, &drawing, &content, &AppearanceRules::VANILLA).after;
     assert_eq!(
         carried.dust, before.dust,
         "dust waits for its own drawing opportunity"
     );
     let initialization = frame(&case.inputs, set_of([FramePart::Initialization]));
-    let (initialized, _) = play(
+    let initialized = play(
         carried,
         &initialization,
         &content,
         &AppearanceRules::VANILLA,
-    );
+    )
+    .after;
     assert_eq!(initialized.dust, None, "dust starts absent");
 }

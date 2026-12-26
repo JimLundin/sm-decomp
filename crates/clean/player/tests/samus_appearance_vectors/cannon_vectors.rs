@@ -298,7 +298,8 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
         } else if step.kind == Operation::EarlyControls {
             panic!("{id} step {at}: expected early controls only where other appearance is kept");
         } else if let Some((frame, content)) = frame_of(step, file, library) {
-            let (after, outputs) = play(appearance, &frame, &content, &AppearanceRules::VANILLA);
+            let super::ObservedFrame { after, outputs } =
+                play(appearance, &frame, &content, &AppearanceRules::VANILLA);
             let unchanged = unchanged_by(appearance, after, step, &format!("{id} step {at}"));
             assert_eq!(
                 after.colours, unchanged.colours,
