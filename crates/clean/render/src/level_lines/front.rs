@@ -1,6 +1,7 @@
 use core::num::Wrapping;
 
 use serde::{Deserialize, Serialize};
+use types::bounded::add_words;
 use types::{Cell, GridCell, Pair, Parts, Position, Px};
 
 use super::lines::{LevelLine, LineAxis};
@@ -48,11 +49,13 @@ impl FrontAlignment {
             y: service_view.y.pixel() + self.0.y,
         });
         let edge = u16::from(line.edge.get());
+        let cell = Cell::from(in_picture);
+        let first_block = line
+            .axis
+            .moved_along(cell, |block| add_words(block, edge).value.get());
         PlacedLine {
             axis: line.axis,
-            first_block: line
-                .axis
-                .moved_along(Cell::from(in_picture), |block| block.wrapping_add(edge)),
+            first_block,
         }
     }
 }
