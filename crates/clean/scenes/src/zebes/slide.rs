@@ -34,13 +34,13 @@ fn rise(motion: PictureMotion, acceleration: u16) -> PictureMotion {
 pub(crate) fn slide(state: &mut ZebesState, scene: &ZebesScene) {
     let last_field = ZebesPicture::Stars(scene.planet.last_field);
     for (which, placed) in &mut state.pictures {
-        let Some(acceleration) = acceleration(which) else {
+        let moved = if let Some(acceleration) = acceleration(which)
+            && let Some(motion) = *placed
+        {
+            rise(motion, acceleration)
+        } else {
             continue;
         };
-        let Some(motion) = *placed else {
-            continue;
-        };
-        let moved = rise(motion, acceleration);
         *placed = if moved.whole_pixels().y >= EXIT_Y {
             Some(moved)
         } else {
