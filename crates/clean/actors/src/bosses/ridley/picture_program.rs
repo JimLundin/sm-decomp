@@ -174,21 +174,17 @@ fn takeoff_prefix(rows: &[Step<PictureFamily>]) -> Option<&[Step<PictureFamily>]
             hold: PictureHold::Settled,
             ..
         },
-        timed,
+        timed @ [
+            Step::Show {
+                hold: PictureHold::Timed(_),
+                ..
+            },
+            ..,
+        ],
     ) = rows.split_last()?
     else {
         return None;
     };
-
-    if !matches!(
-        timed.first(),
-        Some(Step::Show {
-            hold: PictureHold::Timed(_),
-            ..
-        })
-    ) {
-        return None;
-    }
     Some(timed)
 }
 
