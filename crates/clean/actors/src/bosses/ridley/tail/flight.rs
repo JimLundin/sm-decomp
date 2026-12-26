@@ -2,7 +2,7 @@ use core::num;
 
 use sound::{CueId, EffectOffer};
 
-use types::bounded::Bounded;
+use types::bounded::{Bounded, add_words, subtract_words};
 use types::bounded_quantity;
 use types::{Pair, Px};
 
@@ -73,11 +73,15 @@ pub struct TailAngle(pub u16);
 
 impl TailAngle {
     const fn shifted(self, units: i16) -> Self {
-        Self(self.0.wrapping_add_signed(units))
+        Self(add_words(self.0, units.cast_unsigned()).value.get())
+    }
+
+    const fn shifted_back(self, units: i16) -> Self {
+        Self(subtract_words(self.0, units.cast_unsigned()))
     }
 
     const fn offset_from(self, Self(origin): Self) -> i16 {
-        self.0.wrapping_sub(origin).cast_signed()
+        subtract_words(self.0, origin).cast_signed()
     }
 }
 
@@ -398,7 +402,7 @@ impl TailSegment {
             }
             None => FORWARD_LIMIT,
         };
-        let next = self.angle.shifted(units.wrapping_neg());
+        let next = self.angle.shifted_back(units);
         if next.shifted(-1).offset_from(limit) >= 0 {
             self.angle = next;
             Bend::Apply
