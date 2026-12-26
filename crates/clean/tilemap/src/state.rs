@@ -262,17 +262,17 @@ fn admit_scroll_places(places: &Places) -> Result<(), ScrollUnsupported> {
     let mut pending = 0_usize;
     let mut reserved = 0_usize;
     for place in places {
-        if *place == Place::HeldUntilRun {
-            reserved = reserved.saturating_add(1);
+        match place {
+            Place::HeldUntilRun => reserved = reserved.saturating_add(1),
+            Place::Scroll(scroll) if mounted.contains(&scroll.cell) => {
+                return Err(ScrollUnsupported::DuplicatePlacement(scroll.cell));
+            }
+            Place::Scroll(scroll) => {
+                mounted.push(scroll.cell);
+                pending = pending.saturating_add(usize::from(scroll.touched == Touched::Yes));
+            }
+            Place::Free | Place::OtherPart | Place::Running(_) => {}
         }
-        let Place::Scroll(scroll) = place else {
-            continue;
-        };
-        if mounted.contains(&scroll.cell) {
-            return Err(ScrollUnsupported::DuplicatePlacement(scroll.cell));
-        }
-        mounted.push(scroll.cell);
-        pending = pending.saturating_add(usize::from(scroll.touched == Touched::Yes));
     }
     if pending > reserved || pending == 0 && reserved != 0 {
         Err(ScrollUnsupported::PendingPlacement)
