@@ -1,4 +1,5 @@
 use render::budget::Placing;
+use render::sprite::SpriteRequestIndex;
 use render::sprite::{
     SpriteActorDepth, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
     SpriteLayer, SpriteSpan,
@@ -91,14 +92,54 @@ pub struct HisPicture {
     pub baby: Option<Drawn<BabyLook>>,
 }
 
+#[derive(Default)]
+pub struct SideDraws<'figure> {
+    requests: Vec<SpriteDrawRequest<'figure>>,
+    attached_door: Option<SpriteRequestIndex>,
+}
+
+impl<'figure> SideDraws<'figure> {
+    #[must_use]
+    pub fn new(
+        mut requests: Vec<SpriteDrawRequest<'figure>>,
+        door: Option<SpriteDrawRequest<'figure>>,
+    ) -> Self {
+        let attached_door = door.map(|request| {
+            let index = SpriteRequestIndex(requests.len());
+            requests.push(request);
+            index
+        });
+        Self {
+            requests,
+            attached_door,
+        }
+    }
+
+    #[must_use]
+    pub fn requests(&self) -> &[SpriteDrawRequest<'figure>] {
+        &self.requests
+    }
+
+    #[must_use]
+    pub fn into_requests(self) -> Vec<SpriteDrawRequest<'figure>> {
+        self.requests
+    }
+
+    #[must_use]
+    pub fn is_attached_door(&self, request: SpriteRequestIndex) -> bool {
+        self.attached_door == Some(request)
+    }
+}
+
 impl HisPicture {
     #[must_use]
-    pub fn early_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> Vec<SpriteDrawRequest<'_>> {
-        let mut draws = self.appendage_draws(art, room.view);
+    pub fn early_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> SideDraws<'_> {
+        let draws = self.appendage_draws(art, room.view);
         if self.order.opportunity == RoomLayerOrder::Before {
-            draws.extend(self.baby_and_door(art, room, SpriteLayer::ActorsDuringTurns));
+            self.baby_and_door(art, room, draws)
+        } else {
+            SideDraws::new(draws, None)
         }
-        draws
     }
 
     #[must_use]
@@ -155,11 +196,11 @@ impl HisPicture {
     }
 
     #[must_use]
-    pub fn late_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> Vec<SpriteDrawRequest<'_>> {
+    pub fn late_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> SideDraws<'_> {
         if self.order.opportunity == RoomLayerOrder::After {
-            self.baby_and_door(art, room, SpriteLayer::ActorsLast)
+            self.baby_and_door(art, room, Vec::new())
         } else {
-            Vec::new()
+            SideDraws::default()
         }
     }
 
@@ -198,12 +239,16 @@ impl HisPicture {
             .collect()
     }
 
-    fn baby_and_door(
+    fn baby_and_door<'figure>(
         self,
-        art: &RidleyArt,
+        art: &'figure RidleyArt,
         room: RoomAsDrawn,
-        layer: SpriteLayer,
-    ) -> Vec<SpriteDrawRequest<'_>> {
+        mut draws: Vec<SpriteDrawRequest<'figure>>,
+    ) -> SideDraws<'figure> {
+        let layer = match self.order.opportunity {
+            RoomLayerOrder::Before => SpriteLayer::ActorsDuringTurns,
+            RoomLayerOrder::After => SpriteLayer::ActorsLast,
+        };
         let baby = self
             .baby
             .filter(|_| self.order.baby == BabyPicture::WithRidley)
@@ -217,7 +262,8 @@ impl HisPicture {
         let door = room
             .door
             .map(|position| door_draw(layer, &art.door, position, room.shaking));
-        baby.into_iter().chain(door).collect()
+        draws.extend(baby);
+        SideDraws::new(draws, door)
     }
 }
 

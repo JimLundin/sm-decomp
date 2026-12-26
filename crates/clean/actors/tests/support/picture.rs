@@ -634,7 +634,14 @@ impl PictureVector {
         } else {
             None
         };
-        let requests = Vec::from_iter(early.iter().chain(&body.requests).chain(&late).copied());
+        let requests = Vec::from_iter(
+            early
+                .requests()
+                .iter()
+                .chain(&body.requests)
+                .chain(late.requests())
+                .copied(),
+        );
         let order = SpriteFrameOrder::new(::std::vec::Vec::from([
             SpriteLayer::ActorsDuringTurns,
             SpriteLayer::Samus,
@@ -644,11 +651,11 @@ impl PictureVector {
         ]))
         .unwrap();
         let frame = frame(budget::Rules::REFERENCE, &order, &requests);
-        let body_start = early.len();
+        let body_start = early.requests().len();
         let late_start = body_start.strict_add(body.requests.len());
         let body_requests = SpriteRequestIndex(body_start)..SpriteRequestIndex(late_start);
         PictureAfter {
-            early: drawn_rows(&early, (0, &frame.writes), art, names),
+            early: drawn_rows(early.requests(), (0, &frame.writes), art, names),
             body: picture.body.map(|shown_body| DrawRow {
                 figure: format!("Body{:?}", shown_body.look),
                 placing: Placing::Wrapping,
@@ -659,7 +666,7 @@ impl PictureVector {
                     .map(|piece| drawn_piece(piece, names))
                     .collect(),
             }),
-            late: drawn_rows(&late, (late_start, &frame.writes), art, names),
+            late: drawn_rows(late.requests(), (late_start, &frame.writes), art, names),
             body_shake,
             colours: None,
         }

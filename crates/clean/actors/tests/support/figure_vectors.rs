@@ -793,6 +793,7 @@ impl ColourCase {
                     ..picture
                 }
                 .early_draws(&art, room)
+                .into_requests()
             }
             ColourSubject::Wings => {
                 art.wings.left[0] = painted;
@@ -809,6 +810,7 @@ impl ColourCase {
                     ..picture
                 }
                 .early_draws(&art, room)
+                .into_requests()
             }
             ColourSubject::Body => {
                 art.bodies[RidleyLook::Rest] = vec![BodyPart {
@@ -836,16 +838,19 @@ impl ColourCase {
                     ..picture
                 }
                 .early_draws(&art, room)
+                .into_requests()
             }
             ColourSubject::Door => {
                 art.door = painted;
-                picture.early_draws(
-                    &art,
-                    RoomAsDrawn {
-                        door: Some(origin),
-                        ..room
-                    },
-                )
+                picture
+                    .early_draws(
+                        &art,
+                        RoomAsDrawn {
+                            door: Some(origin),
+                            ..room
+                        },
+                    )
+                    .into_requests()
             }
         };
         let order = SpriteFrameOrder::new(::std::vec::Vec::from([

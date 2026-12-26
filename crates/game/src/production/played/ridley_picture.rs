@@ -3,10 +3,9 @@ use crate::production::played::station::ActorFault;
 use actors::bosses::ridley::picture::BodyView;
 use core::ops::Range;
 
-use actors::bosses::ridley::picture::{HisPicture, RoomAsDrawn};
+use actors::bosses::ridley::picture::{HisPicture, RoomAsDrawn, SideDraws};
 use actors::population::roster::{RoomActor, StationActors};
-use render::budget::Placing;
-use render::sprite::SpriteDrawRequest;
+use render::sprite::{SpriteDrawRequest, SpriteRequestIndex};
 use types::{Pair, Parts as _, Position, Px};
 
 use super::{Content, Fault, State, station::Enemies};
@@ -26,15 +25,12 @@ fn pixels(view: Position) -> Pair<Px> {
     }
 }
 
-fn write_all(
-    batch: &mut NmiBatch,
-    draws: &[SpriteDrawRequest<'_>],
-) -> Result<Option<Range<usize>>, Fault> {
+fn write_all(batch: &mut NmiBatch, draws: &SideDraws<'_>) -> Result<Option<Range<usize>>, Fault> {
     let mut door = None;
-    for draw in draws {
+    for (index, draw) in draws.requests().iter().enumerate() {
         let start = batch.sprites;
         batch.append_sprite_request(draw).map_err(Fault::Sprites)?;
-        if draw.placing == Placing::Capped {
+        if draws.is_attached_door(SpriteRequestIndex(index)) {
             door = Some(batch.sprite_slots_from(start));
         }
     }
@@ -49,9 +45,9 @@ pub(super) struct Spans {
 
 #[derive(Default)]
 struct OrdinaryActorDraws<'art> {
-    early: Vec<SpriteDrawRequest<'art>>,
+    early: SideDraws<'art>,
     body: Vec<SpriteDrawRequest<'art>>,
-    late: Vec<SpriteDrawRequest<'art>>,
+    late: SideDraws<'art>,
 }
 
 impl State {

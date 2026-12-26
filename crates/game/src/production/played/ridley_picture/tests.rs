@@ -104,7 +104,7 @@ fn baby_draw_is_available_without_parts_or_body() {
         }),
     };
     let draws = picture.late_draws(&art, drawn_room);
-    assert_eq!(draws.len(), 1);
+    assert_eq!(draws.requests().len(), 1);
 }
 
 #[test]
@@ -197,4 +197,47 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
     assert_eq!(usize::from(disabled_video.video.batch.sprites.0), 0);
     room.station.ran(&mut disabled);
     assert_eq!(room.station.actors.ridley().unwrap().clock.shake, 1);
+}
+
+#[test]
+fn submission_reports_the_attached_role_independently_of_the_budget() {
+    use actors::bosses::ridley::picture::SideDraws;
+    use render::budget::Placing;
+    use render::sprite::{SpriteDrawRequest, SpriteLayer};
+
+    let auxiliary = figure(15, 0);
+    let door = figure(23, 0);
+    let origin = Pair { x: 0, y: 0 };
+    let capped = SpriteDrawRequest::unclipped(
+        SpriteLayer::ActorsDuringTurns,
+        &auxiliary,
+        origin,
+        Placing::Capped,
+    );
+    let attached = SpriteDrawRequest::unclipped(
+        SpriteLayer::ActorsDuringTurns,
+        &door,
+        origin,
+        Placing::Wrapping,
+    );
+    let mut batch = super::NmiBatch::default();
+    let other_only = SideDraws::new(vec![capped], None);
+    assert_eq!(super::write_all(&mut batch, &other_only), Ok(None));
+    let with_door = SideDraws::new(vec![capped], Some(attached));
+    assert_eq!(super::write_all(&mut batch, &with_door), Ok(Some(2..3)));
+    assert_eq!(batch.sprites, render::budget::SlotsUsed(3));
+    let [first, second, third, ..] = &batch.oam.low;
+    assert_eq!([first.tile, second.tile, third.tile], [15, 15, 23]);
+
+    let previous = batch.oam;
+    let invalid = render::budget::SlotsUsed(u16::MAX);
+    batch.sprites = invalid;
+    assert_eq!(
+        super::write_all(&mut batch, &with_door),
+        Err(super::Fault::Sprites(
+            crate::production::sprite_budget::Refusal::InvalidCursor
+        )),
+    );
+    assert_eq!(batch.oam, previous);
+    assert_eq!(batch.sprites, invalid);
 }

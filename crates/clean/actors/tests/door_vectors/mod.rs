@@ -519,14 +519,14 @@ impl BorrowedArt {
             shaking: 0,
         };
         let draws = picture.early_draws(&art, room);
-        let [draw] = draws.as_slice() else {
+        let [draw] = draws.requests() else {
             panic!("the eligible door supplies a single borrowed figure");
         };
         assert_eq!(draw.figure, &art.door);
         let rendered = frame(
             budget::Rules::REFERENCE,
             &SpriteFrameOrder::only(draw.layer),
-            &draws,
+            draws.requests(),
         );
         let actual = Vec::from_iter(
             rendered
