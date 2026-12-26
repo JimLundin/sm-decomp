@@ -19,7 +19,8 @@ const fn acceleration(which: ZebesPicture) -> Option<u16> {
 }
 
 fn rise(motion: PictureMotion, acceleration: u16) -> PictureMotion {
-    let speed = motion.speed.0.saturating_add(acceleration);
+    let UpwardSpeed(previous) = motion.speed;
+    let speed = previous.saturating_add(acceleration);
     let rise = num::Wrapping(u32::from(speed).wrapping_mul(POSITION_PER_SPEED));
     PictureMotion {
         position: Pair {
@@ -33,17 +34,19 @@ fn rise(motion: PictureMotion, acceleration: u16) -> PictureMotion {
 pub(crate) fn slide(state: &mut ZebesState, scene: &ZebesScene) {
     let last_field = ZebesPicture::Stars(scene.planet.last_field);
     for (which, placed) in &mut state.pictures {
-        let (Some(motion), Some(acceleration)) = (placed.as_ref().copied(), acceleration(which))
-        else {
+        let Some(acceleration) = acceleration(which) else {
+            continue;
+        };
+        let Some(motion) = *placed else {
             continue;
         };
         let moved = rise(motion, acceleration);
-        if moved.whole_pixels().y >= EXIT_Y {
-            *placed = Some(moved);
-            continue;
-        }
-        *placed = None;
-        if which == last_field {
+        *placed = if moved.whole_pixels().y >= EXIT_Y {
+            Some(moved)
+        } else {
+            None
+        };
+        if placed.is_none() && which == last_field {
             state.stage = ZebesStage::Leaving;
         }
     }
