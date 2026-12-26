@@ -45,7 +45,10 @@ pub fn open(
     if state.destination != NamedStart::LandingSite {
         return Opening::OtherLoad;
     }
-    if state.phase != LoadPhase::Pending {
+    if state.phase != LoadPhase::Pending
+        || required_map_cells(rules.first_map) != Some(state.first_map.cells().len())
+        || required_map_cells(rules.second_map) != Some(state.second_map.cells().len())
+    {
         return Opening::Refused;
     }
     state.selection = rules.arrival;
@@ -98,6 +101,11 @@ pub fn drain(state: &mut LandingLoadState) -> Drain {
     state.finished.push(progress.upload().content);
     state.phase = LoadPhase::Ready;
     Drain::Ready
+}
+
+fn required_map_cells(runs: &[Run]) -> Option<usize> {
+    runs.iter()
+        .try_fold(1_usize, |covered, run| covered.checked_add(run.cells))
 }
 
 fn fill(map: &mut PreparedMap, runs: &[Run], content: &LandingContent) {
