@@ -98,14 +98,15 @@ impl Departure {
         .unwrap();
         let [map, pixels, sprites] = &expected.station;
         let vram = video.memory.vram.as_slice();
+        let affine_page = &vram[..AFFINE_PAGE];
         check.affine_map.bytes(
             "station map",
-            AffineLane::Map.bytes(&vram[..AFFINE_PAGE]),
+            AffineLane::Map.bytes(affine_page),
             &map.bytes,
         );
         check.affine_pixels.bytes(
             "station tiles",
-            AffineLane::Pixels.bytes(&vram[..AFFINE_PAGE]),
+            AffineLane::Pixels.bytes(affine_page),
             &pixels.bytes,
         );
         check.planar_4.bytes(
