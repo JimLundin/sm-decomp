@@ -3,8 +3,10 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 use session::progress::Version;
-use tilemap::{DoorContact, Places, RoomCells, Screens, ScreensAtStart, ScreensSize, State};
-use types::Pair;
+use tilemap::{
+    DoorContact, DoorRefusal, Places, RoomCells, Screens, ScreensAtStart, ScreensSize, State,
+};
+use types::{Cell, Pair};
 
 use crate::doors::DoorCell;
 use crate::loader::content::{LoaderPlans, RoomPlan, VersionPlan};
@@ -160,6 +162,11 @@ fn build(
     })
 }
 
+struct LocatedDoorContact {
+    cell: Cell,
+    contact: DoorContact,
+}
+
 fn door_cells(
     cells: &RoomCells,
     plan: &VersionPlan,
@@ -167,10 +174,11 @@ fn door_cells(
 ) -> Result<Vec<DoorCell>, RoomLoadRefusal> {
     let contacts = cells
         .room_door_contacts(&plan.blocks)
-        .collect::<Result<Vec<_>, _>>()
+        .map(|row| row.map(|(cell, contact)| LocatedDoorContact { cell, contact }))
+        .collect::<Result<Vec<LocatedDoorContact>, DoorRefusal>>()
         .map_err(RoomLoadRefusal::DoorCellRefused)?;
     if plan.blocks.doors.iter().any(|exit|
-        !contacts.iter().any(|&(_, contact)|
+        !contacts.iter().any(|&LocatedDoorContact { contact, .. }|
             matches!(contact, DoorContact::NoPassage(place) | DoorContact::Passage { place, .. } if place == exit.key)
         )
     ) {
@@ -185,6 +193,6 @@ fn door_cells(
     };
     contacts
         .into_iter()
-        .filter_map(|(at, contact)| DoorCell::from_contact(at, contact, dark_beyond).transpose())
+        .filter_map(|row| DoorCell::from_contact(row.cell, row.contact, dark_beyond).transpose())
         .collect()
 }
