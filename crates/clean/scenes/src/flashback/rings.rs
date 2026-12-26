@@ -99,20 +99,6 @@ const fn ring_start(path: RingPath) -> RingStart {
     }
 }
 
-const fn pair_paths(pair: RingPair) -> [RingPath; 2] {
-    match pair {
-        RingPair::First => [RingPath::FirstToward, RingPath::FirstAcross],
-        RingPair::Second => [RingPath::SecondToward, RingPath::SecondAcross],
-    }
-}
-
-const fn after(pair: RingPair) -> Option<PairSchedule> {
-    match pair {
-        RingPair::First => Some(SECOND_PAIR_DUE),
-        RingPair::Second => None,
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RingKnockback {
     pub direction: Side,
@@ -147,30 +133,49 @@ pub(crate) fn advance(
 ) -> Option<RingKnockback> {
     let arrivals = arrivals(state, ring_clip);
     let knockback = sweep(&mut state.rings, ring_clip, phase_at_start, play.samus_x);
-    for RingArrival { path, ring } in arrivals {
-        state.rings[path] = Some(ring);
+    if let Some(pair) = arrivals {
+        for RingArrival { path, ring } in pair {
+            state.rings[path] = Some(ring);
+        }
     }
     knockback
 }
 
-fn arrivals(state: &mut EncounterState, ring_clip: &Program<Clip<RingLook>>) -> Vec<RingArrival> {
-    let Some(schedule) = state.next_pair else {
-        return Vec::new();
-    };
+fn arrivals(
+    state: &mut EncounterState,
+    ring_clip: &Program<Clip<RingLook>>,
+) -> Option<[RingArrival; 2]> {
+    let schedule = state.next_pair?;
     if let Some(hold) = schedule.hold.less_one() {
         state.next_pair = Some(PairSchedule { hold, ..schedule });
-        return Vec::new();
+        return None;
     }
+    let DuePair { paths, next } = due_pair(schedule.pair);
     let mut taken = ranks::taken(state);
-    let arrivals = pair_paths(schedule.pair)
-        .into_iter()
-        .map(|path| RingArrival {
-            path,
-            ring: spawned(path, ring_clip, ranks::claim(&mut taken)),
-        })
-        .collect();
-    state.next_pair = after(schedule.pair);
-    arrivals
+    let arrivals = paths.map(|path| RingArrival {
+        path,
+        ring: spawned(path, ring_clip, ranks::claim(&mut taken)),
+    });
+    state.next_pair = next;
+    Some(arrivals)
+}
+
+struct DuePair {
+    paths: [RingPath; 2],
+    next: Option<PairSchedule>,
+}
+
+const fn due_pair(pair: RingPair) -> DuePair {
+    match pair {
+        RingPair::First => DuePair {
+            paths: [RingPath::FirstToward, RingPath::FirstAcross],
+            next: Some(SECOND_PAIR_DUE),
+        },
+        RingPair::Second => DuePair {
+            paths: [RingPath::SecondToward, RingPath::SecondAcross],
+            next: None,
+        },
+    }
 }
 
 fn spawned(path: RingPath, ring_clip: &Program<Clip<RingLook>>, rank: DrawRank) -> Ring {
