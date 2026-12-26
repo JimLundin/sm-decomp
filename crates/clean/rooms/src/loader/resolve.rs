@@ -91,18 +91,18 @@ fn species_colours<'c>(
 }
 
 fn validate_population_coverage(plan: &VersionPlan) -> Result<(), RoomLoadRefusal> {
-    let part_not_taken = plan
+    if plan
         .placements
         .iter()
-        .any(|placement| matches!(placement, Placement::OtherPart));
-    if part_not_taken {
+        .any(|placement| matches!(placement, Placement::OtherPart))
+    {
         return Err(RoomLoadRefusal::PartNotTaken);
     }
-    let family_not_taken = plan
+    if plan
         .population
         .iter()
-        .any(|entry| matches!(entry.family, ActorFamily::Other { .. }));
-    if family_not_taken {
+        .any(|entry| matches!(entry.family, ActorFamily::Other { .. }))
+    {
         Err(RoomLoadRefusal::FamilyNotTaken)
     } else {
         Ok(())
