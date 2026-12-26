@@ -302,7 +302,7 @@ impl Expected {
         let [camera_x, camera_y] = camera;
         let x = w(0x0b64)?.wrapping_sub(camera_x);
         let y = w(0x0b78)?.wrapping_sub(camera_y);
-        if contains_impact(visible, map, x, y) {
+        if has_impact_piece(visible, map, x, y) {
             Err(data_failure(
                 Some(frame.index),
                 "cinematic impact appears in OAM",
@@ -319,7 +319,7 @@ struct ImpactPosition {
     camera: [u16; 2],
 }
 
-fn contains_impact(visible: &[OamPiece], map: &Spritemap, x: u16, y: u16) -> bool {
+fn has_impact_piece(visible: &[OamPiece], map: &Spritemap, x: u16, y: u16) -> bool {
     map.entries.iter().any(|piece| {
         visible.contains(&OamPiece {
             x: add_words(x, piece.x.cast_unsigned()).value.get() & 511,
