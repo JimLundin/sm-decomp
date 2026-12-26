@@ -522,6 +522,18 @@ fn return_hall_publishes_the_complete_shaft_sheet() -> Result<(), Outcome> {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome> {
+    const DISPLACEMENT: game::state::video::Scroll = game::state::video::Scroll { x: 512, y: 256 };
+    fn shifted(scroll: game::state::video::Scroll) -> game::state::video::Scroll {
+        game::state::video::Scroll {
+            x: types::bounded::add_words(scroll.x, DISPLACEMENT.x)
+                .value
+                .get(),
+            y: types::bounded::add_words(scroll.y, DISPLACEMENT.y)
+                .value
+                .get(),
+        }
+    }
+
     let fixture = super::tests::RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("chain-any-0010-DF8D", 0)?;
     let controller = seed_controller(&seed)?;
@@ -561,12 +573,8 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
             assert_eq!(direct.outputs.serviced_vram.len(), 0);
 
             let mut wrapped = (*room.video).clone();
-            let pending = &mut wrapped.batch.registers.scroll[1];
-            pending.x = pending.x.wrapping_add(512);
-            pending.y = pending.y.wrapping_add(256);
-            let live = &mut wrapped.committed.scroll[1];
-            live.x = live.x.wrapping_add(512);
-            live.y = live.y.wrapping_add(256);
+            wrapped.batch.registers.scroll[1] = shifted(wrapped.batch.registers.scroll[1]);
+            wrapped.committed.scroll[1] = shifted(wrapped.committed.scroll[1]);
             compare_shaft_bg2_scroll(&wrapped, &current, cut)?;
 
             let [x, y] = previous.ppu.bg_scroll[1];
