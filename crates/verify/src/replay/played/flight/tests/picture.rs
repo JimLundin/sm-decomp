@@ -304,6 +304,7 @@ fn oam_byte(lane: usize, byte: usize) -> usize {
 }
 
 fn check_draws(live: &Run, input: flight_admission::Cut, observed: ReceivingCut<'_>) {
+    const FIRST_INVISIBLE_Y: u8 = 224;
     let oam = crate::replay::landing_site::oam(observed.current).unwrap();
     let bits = |index: usize| (oam.high[index / 4] >> (index % 4).strict_mul(2)) & 3;
     let hidden = oam
@@ -320,28 +321,28 @@ fn check_draws(live: &Run, input: flight_admission::Cut, observed: ReceivingCut<
         observed.cut
     );
 
-    let shown = oam
+    let overlap = oam
         .low
         .iter()
         .enumerate()
-        .filter(|&(index, piece)| bits(index) & 1 == 0 && piece.y < 224);
-    let overlap = shown
-        .clone()
-        .find_map(|(first, piece)| {
-            let size = if bits(first) == 0 { 8 } else { 16 };
-            shown
-                .clone()
-                .find(|&(second, other)| {
-                    second > first
-                        && bits(first) == bits(second)
+        .find_map(|(front, piece)| {
+            let draw = bits(front);
+            if draw & 1 != 0 || piece.y >= FIRST_INVISIBLE_Y {
+                return None;
+            }
+            let size = if draw == 0 { 8 } else { 16 };
+            oam.low
+                .iter()
+                .enumerate()
+                .skip(front.strict_add(1))
+                .find(|&(back, other)| {
+                    draw == bits(back)
+                        && other.y < FIRST_INVISIBLE_Y
                         && other.tile != piece.tile
                         && piece.x.abs_diff(other.x) < size
                         && piece.y.abs_diff(other.y) < size
                 })
-                .map(|(second, _)| OverlappingDraws {
-                    front: first,
-                    back: second,
-                })
+                .map(|(back, _)| OverlappingDraws { front, back })
         })
         .unwrap();
     let tile_edit = PictureEdit::VisibleTile(overlap.front);
