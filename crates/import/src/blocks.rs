@@ -514,13 +514,15 @@ struct BtsTable {
     entries: u8,
 }
 
+const BTS_KEY_COUNT: usize = 1usize.strict_shl(u8::BITS);
+
 fn by_bts(
     read: Reader<'_>,
     common: BtsTable,
     areas: BtsTable,
     area: u16,
-) -> Result<[Option<u16>; 256], Refused> {
-    let mut plms = [None; 256];
+) -> Result<[Option<u16>; BTS_KEY_COUNT], Refused> {
+    let mut plms = [None; BTS_KEY_COUNT];
     let area_table = read.word(Place::new(
         COLLISION_BANK,
         areas.address.wrapping_add(area.wrapping_mul(2)),
@@ -529,7 +531,8 @@ fn by_bts(
         address: area_table,
         entries: areas.entries,
     };
-    for (bts, plm) in (0_u8..=255).zip(plms.iter_mut()) {
+    for (position, plm) in plms.iter_mut().enumerate() {
+        let bts = u8::try_from(position).map_err(|_| read.refused(Why::Range))?;
         let table = if bts & AREA_TABLE == 0 {
             common
         } else {
