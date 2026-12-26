@@ -1,6 +1,3 @@
-use std::fs;
-use std::path::{Path, PathBuf};
-
 use super::{Checked, Entry, Kind, Switch, check, cited, entries};
 
 const SPEC: &str = "\
@@ -168,40 +165,4 @@ fn citation_scanning_refuses_boolean_values() {
         assert!(cited(input).is_err(), "{input}");
     }
     assert_eq!(cited("entries = { ignored = [1] }"), Ok(Vec::new()));
-}
-
-fn spec_files(folder: &Path) -> impl Iterator<Item = PathBuf> {
-    fs::read_dir(folder)
-        .unwrap()
-        .map(|area| area.unwrap().path())
-        .filter(|area| area.is_dir() && !area.ends_with("research") && !area.ends_with("cleanroom"))
-        .flat_map(|area| fs::read_dir(area).unwrap())
-        .map(|file| file.unwrap().path())
-}
-
-#[test]
-fn every_behaviour_spec_reads() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let folder = root.join("docs/behaviours");
-    let in_the_repository = root.join("crates/verify/Cargo.toml").is_file();
-    let export_omits_specs = !folder.is_dir() && !in_the_repository;
-    if export_omits_specs {
-        return;
-    }
-    let mut specs = std::collections::BTreeSet::new();
-    let mut read = 0_usize;
-    for path in spec_files(&folder) {
-        let name = path.file_name().unwrap().to_string_lossy();
-        let Some(domain) = name
-            .strip_suffix(".md")
-            .filter(|&domain| domain != "README" && !domain.contains('.'))
-        else {
-            continue;
-        };
-        assert!(specs.insert(domain.to_owned()), "duplicate spec {domain}");
-        let found = entries(&fs::read_to_string(&path).unwrap());
-        assert!(found.is_ok(), "{name}: {}", found.unwrap_err());
-        read += usize::from(!found.unwrap().is_empty());
-    }
-    assert!(read > 0, "no spec with entries in {}", folder.display());
 }
