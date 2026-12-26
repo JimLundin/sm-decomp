@@ -27,7 +27,7 @@ fn reviewed(case: &Case, baseline: &Baseline) -> CaseResult {
 }
 
 #[test]
-fn merged_shard_receipts_equal_the_unsharded_check() {
+fn merged_shard_receipts_equal_the_unsharded_check() -> std::io::Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scenarios/replay");
     let index_path = root.join("index.toml");
     let baseline_path = root.join("baseline.toml");
@@ -43,7 +43,7 @@ fn merged_shard_receipts_equal_the_unsharded_check() {
     );
 
     let scratch = std::env::temp_dir().join(format!("replay-merge-{}", std::process::id()));
-    std::fs::create_dir_all(&scratch).unwrap();
+    std::fs::create_dir(&scratch)?;
     let mut args = Vec::from([
         "merge".to_owned(),
         index_path.to_string_lossy().into_owned(),
@@ -64,15 +64,19 @@ fn merged_shard_receipts_equal_the_unsharded_check() {
                 .map(|(_, result)| result.clone()),
         );
         let path = scratch.join(format!("shard-{shard}.toml"));
-        std::fs::write(&path, receipt(&part).unwrap()).unwrap();
+        std::fs::write(&path, receipt(&part).unwrap())?;
         args.extend(["--receipt".to_owned(), path.to_string_lossy().into_owned()]);
     }
     let merged = run(&args);
     let without_last_shard = run(&args[..args.len() - 2]);
-    let _ = std::fs::remove_dir_all(&scratch);
+    match std::fs::remove_dir_all(&scratch) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        outcome => outcome,
+    }?;
 
     assert_eq!(merged.unwrap(), unsharded);
     assert!(without_last_shard.is_err());
+    Ok(())
 }
 
 #[test]
