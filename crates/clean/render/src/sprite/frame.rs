@@ -145,33 +145,46 @@ fn plan(
     used: SlotsUsed,
     requests: &[SpriteDrawRequest<'_>],
 ) -> SpriteContribution {
-    let mut entries: Vec<_> = requests
-        .iter()
-        .map(|request| (request, SpriteRequestOutcome::MissingLayer))
-        .collect();
-    let mut listed = Vec::from_iter(entries.iter_mut().enumerate().filter_map(
-        |(index, (request, outcome))| {
-            order
-                .place_of(request.layer)
-                .map(|layer| (layer, index, *request, outcome))
-        },
-    ));
-    listed.sort_unstable_by_key(|(layer, index, request, _)| (*layer, request.rank, *index));
+    let mut entries = Vec::from_iter(requests.iter().map(|request| RequestEntry {
+        request,
+        outcome: SpriteRequestOutcome::MissingLayer,
+    }));
+    let mut listed = Vec::from_iter(entries.iter_mut().enumerate().filter_map(|(index, entry)| {
+        order
+            .place_of(entry.request.layer)
+            .map(|layer| ScheduledDraw {
+                layer,
+                index: SpriteRequestIndex(index),
+                entry,
+            })
+    }));
+    listed.sort_unstable_by_key(|draw| (draw.layer, draw.entry.request.rank, draw.index));
 
     let mut drawing = Drawing {
         rules,
         used,
         writes: Vec::new(),
     };
-    for (_, index, request, outcome) in listed {
-        *outcome = draw_request(&mut drawing, SpriteRequestIndex(index), request);
+    for draw in listed {
+        draw.entry.outcome = draw_request(&mut drawing, draw.index, draw.entry.request);
     }
-    let outcomes = entries.into_iter().map(|(_, outcome)| outcome).collect();
+    let outcomes = entries.into_iter().map(|entry| entry.outcome).collect();
     SpriteContribution {
         writes: drawing.writes,
         outcomes,
         next: drawing.used,
     }
+}
+
+struct RequestEntry<'a> {
+    request: &'a SpriteDrawRequest<'a>,
+    outcome: SpriteRequestOutcome,
+}
+
+struct ScheduledDraw<'a, 'request> {
+    layer: usize,
+    index: SpriteRequestIndex,
+    entry: &'a mut RequestEntry<'request>,
 }
 
 struct Drawing {
