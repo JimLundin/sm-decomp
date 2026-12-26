@@ -42,15 +42,19 @@ pub const fn block_script_turn(placement: DoorPlacement) -> DoorPlacement {
 }
 
 fn close(door_top: Cell, cells: &mut RoomCells) -> Option<()> {
-    let door = DOOR_ROWS.map(|down| Pair {
-        x: door_top.x,
-        y: door_top.y.wrapping_add(down),
+    let door = DOOR_ROWS.map(|down| {
+        let types::bounded::Sum { value, carry: _ } = types::bounded::add_words(door_top.y, down);
+        Pair {
+            x: door_top.x,
+            y: value.get(),
+        }
     });
-    if door.iter().any(|&at| cells.get(at).is_none()) {
-        return None;
+    if door.iter().all(|&at| cells.get(at).is_some()) {
+        for at in door {
+            cells.get_mut(at)?.kind = CellKind::Solid;
+        }
+        Some(())
+    } else {
+        None
     }
-    for at in door {
-        cells.get_mut(at)?.kind = CellKind::Solid;
-    }
-    Some(())
 }
