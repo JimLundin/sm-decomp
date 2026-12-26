@@ -680,6 +680,7 @@ fn check_draws(gaps: &mut Mismatches, vector: &Vector, report: &ExplosionReport)
         gaps.check("described bursts", rows, &described_bursts(&report.draws));
     }
     let Some(picture) = &report.picture else {
+        gaps.check("after.pieces", &None, &vector.after.pieces);
         return;
     };
     let frame = &picture.sprite_frame;
@@ -857,6 +858,8 @@ fn check_before(
     if let Some(rows) = &vector.before.bursts {
         gaps.check("before bursts", &expected_bursts(rows, scene), &bursts);
     }
+    gaps.check("before.draws", &None, &vector.before.draws);
+    gaps.check("before.pieces", &None, &vector.before.pieces);
 }
 
 fn check_after(
@@ -944,6 +947,14 @@ fn every_vector_passes() {
                     "refused completed passes",
                     &FinishedPasses::default(),
                     &finished,
+                );
+                gaps.check("after.draws", &None, &vector.after.draws);
+                gaps.check("after.pieces", &None, &vector.after.pieces);
+                gaps.check("output.described", &None, &vector.output.described);
+                gaps.check(
+                    "output.described_burst",
+                    &None,
+                    &vector.output.described_burst,
                 );
                 Vec::new()
             }
