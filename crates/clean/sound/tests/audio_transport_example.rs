@@ -592,21 +592,31 @@ fn admission_refuses_a_song_graph_outside_its_shape() {
 }
 #[test]
 fn admission_refuses_effect_content_beyond_its_group_or_timbres() {
-    let refused = |change: fn(&mut EffectClip)| {
+    let expected = Err(Inadmissible::EffectContent);
+    let observe = |change: fn(&mut EffectClip)| {
         refusal(|_, content| {
             let clip = content
                 .effects
                 .get_mut(&CueId::Door)
                 .expect("invented door clip");
             change(clip);
-        }) == Err(Inadmissible::EffectContent)
+        })
     };
-    assert!(refused(|clip| clip.parts.clear()));
-    assert!(refused(|clip| clip.parts.push(clip.parts[0].clone())));
-    assert!(refused(|clip| clip.parts[0].spans.clear()));
-    assert!(refused(|clip| clip.parts[0].loop_start = Some(1)));
-    assert!(refused(|clip| clip.parts[0].spans[0].timbre = TimbreId(1)));
-    assert!(refused(|clip| clip.parts[0].spans[0].pitch = ep(14)));
+    assert_eq!(observe(|clip| clip.parts.clear()), expected);
+    assert_eq!(
+        observe(|clip| clip.parts.push(clip.parts[0].clone())),
+        expected
+    );
+    assert_eq!(observe(|clip| clip.parts[0].spans.clear()), expected);
+    assert_eq!(observe(|clip| clip.parts[0].loop_start = Some(1)), expected);
+    assert_eq!(
+        observe(|clip| clip.parts[0].spans[0].timbre = TimbreId(1)),
+        expected
+    );
+    assert_eq!(
+        observe(|clip| clip.parts[0].spans[0].pitch = ep(14)),
+        expected
+    );
     assert_eq!(
         refusal(|_, content| {
             let door = content.effects[&CueId::Door].clone();
@@ -645,19 +655,25 @@ fn playback_restore_pairs_every_saved_track_with_its_graph() {
 
 #[test]
 fn admission_refuses_a_saved_song_off_its_graph_or_mix() {
-    let refused = |change: fn(&mut SongState)| {
-        refusal(|audio, _| change(&mut audio.song)) == Err(Inadmissible::SavedSong)
-    };
-    assert!(refused(|song| song.tracks.truncate(1)));
-    assert!(refused(|song| song.mix.echo_delay = 3));
-    assert!(refused(|song| song.mix.feedback = 128));
-    assert!(refused(|song| song.mix.filter = 1));
-    assert!(refused(|song| song.mix.echo_left = 127 * 256 + 1));
-    assert!(refused(|song| song.mix.echo_right = 127 * 256 + 1));
-    assert!(refused(|song| song.tracks[0].timbre = TimbreId(1)));
-    assert!(refused(
-        |song| song.tracks[0].position = TrackPosition::Root { cursor: 4 }
-    ));
+    let expected = Err(Inadmissible::SavedSong);
+    let observe = |change: fn(&mut SongState)| refusal(|audio, _| change(&mut audio.song));
+    assert_eq!(observe(|song| song.tracks.truncate(1)), expected);
+    assert_eq!(observe(|song| song.mix.echo_delay = 3), expected);
+    assert_eq!(observe(|song| song.mix.feedback = 128), expected);
+    assert_eq!(observe(|song| song.mix.filter = 1), expected);
+    assert_eq!(observe(|song| song.mix.echo_left = 127 * 256 + 1), expected);
+    assert_eq!(
+        observe(|song| song.mix.echo_right = 127 * 256 + 1),
+        expected
+    );
+    assert_eq!(
+        observe(|song| song.tracks[0].timbre = TimbreId(1)),
+        expected
+    );
+    assert_eq!(
+        observe(|song| song.tracks[0].position = TrackPosition::Root { cursor: 4 }),
+        expected
+    );
     let repeated = |remaining, continuation| TrackPosition::Repeated {
         phrase: 1,
         cursor: 0,
