@@ -3,7 +3,7 @@ use core::num::Wrapping;
 
 use types::bounded::Bounded;
 use types::bounded_quantity;
-use types::{Pair, Px, is_pixel_below, pixel_displacement, pixel_distance};
+use types::{Pair, Px, is_pixel_below, pixel_displacement, pixel_distance, shifted_pixel};
 
 use crate::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPhase};
 use crate::population::stage::{Shake, ShakeLayers, ShakeMotion, ShakeStart};
@@ -265,10 +265,10 @@ impl PointLies {
         }
     }
 
-    const fn is_along_travel(self, speed: Speed) -> bool {
+    const fn is_along_travel(self, Wrapping(speed): Speed) -> bool {
         match self {
-            Self::Ahead => speed.0 >= 0,
-            Self::Behind => speed.0 < 0,
+            Self::Ahead => speed >= 0,
+            Self::Behind => speed < 0,
         }
     }
 
@@ -324,11 +324,15 @@ struct AxisMove {
 
 impl Span {
     fn moved(&self, whole: Px, fraction: u8, speed: Speed) -> AxisMove {
-        let [high, low] = whole.0.to_be_bytes();
-        let place = u32::from_be_bytes([0, high, low, fraction]);
-        let [_, next_high, next_low, next_fraction] =
-            place.wrapping_add_signed(i32::from(speed.0)).to_be_bytes();
-        let next_whole = Wrapping(u16::from_be_bytes([next_high, next_low]));
+        const MAX_FRACTION: u16 = u16::from_le_bytes([u8::MAX, 0]);
+        let Wrapping(step) = speed;
+        let [whole_step, fraction_step] = step.to_be_bytes();
+        let low = Bounded::<u16, 0, MAX_FRACTION>::from_byte(fraction);
+        let sum = low.add_with_overflow(Bounded::from_byte(fraction_step));
+        let [_, next_fraction] = sum.value.get().to_be_bytes();
+        let pixel_step =
+            i16::from(i8::from_be_bytes([whole_step])).strict_add(sum.carry.bit().cast_signed());
+        let next_whole = shifted_pixel(whole, pixel_step);
         let stopped = |at: i16, bound: Bound| AxisMove {
             whole: Wrapping(at.cast_unsigned()),
             fraction: next_fraction,
