@@ -23,7 +23,7 @@ impl Screen {
             .map_err(|UnsupportedWayOut(way)| Fault::FileSelectLeft(way))?;
         let report = reports.pop().ok_or(Fault::ModeEnd)?;
         if frame == FrameOfWork::Ends {
-            output.draws = output.draws.wrapping_add(1);
+            output.record_draws(1);
         }
         output
             .sounds

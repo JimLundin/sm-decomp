@@ -185,7 +185,7 @@ impl ScreenOutput {
     }
 
     fn title_drawn(&mut self, &frame: &FrameEnd, music: &[sound::MusicRequest]) {
-        self.draws = self.draws.wrapping_add(finished(frame));
+        self.record_draws(finished(frame));
         self.sounds.extend(music.iter().cloned().map(Sound::Music));
     }
 

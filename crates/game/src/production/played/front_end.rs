@@ -192,6 +192,12 @@ pub(in crate::production) struct ScreenOutput {
     pub(in crate::production) sounds: Vec<Sound>,
 }
 
+impl ScreenOutput {
+    const fn record_draws(&mut self, draws: u16) {
+        self.draws = types::bounded::add_words(self.draws, draws).value.get();
+    }
+}
+
 impl Screens {
     const fn settled(screen: render::light::ScreenLight) -> Self {
         Self {
