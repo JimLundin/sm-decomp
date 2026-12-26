@@ -11,7 +11,7 @@ use types::NamedStart;
 use crate::exact::encode::{colours, tiles};
 pub use crate::production::systems::zebes::Cut;
 use crate::state::video::{CgramWord, NmiBatch, Oam, Video};
-use data::spritemap::{Spritemap, wrapping_column};
+use data::spritemap::Spritemap;
 use render::budget::Placing;
 use render::piece::PieceOffset;
 use render::sprite::{
@@ -235,10 +235,7 @@ fn append_picture(
     let pieces = map.entries.iter().map(|entry| {
         let piece = entry.wrapping_piece()?;
         let point = intent.piece_position(piece.offset);
-        let offset = PieceOffset::new(
-            wrapping_column(point.x),
-            point.y.to_le_bytes()[0].cast_signed(),
-        )?;
+        let offset = PieceOffset::from_plane(point.x, point.y);
         Some(render::sprite::SpritePiece { offset, ..piece })
     });
     let figure = SpriteFigure::new(Option::from_iter(pieces).ok_or(Fault::Sprite)?, Vec::new())
