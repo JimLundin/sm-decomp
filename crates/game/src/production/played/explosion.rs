@@ -43,7 +43,10 @@ pub struct State {
     pub model: StationState<player::health::State, Oam>,
 }
 
-pub type AffinePlane = (PlaneTransform, Pair<i16>);
+pub struct AffinePlane {
+    pub transform: PlaneTransform,
+    pub pivot: Pair<i16>,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pages {
@@ -65,10 +68,10 @@ pub struct Output {
 impl Output {
     #[must_use]
     pub fn plane(&self) -> Option<AffinePlane> {
-        self.scene
-            .picture
-            .as_ref()
-            .map(|picture| (picture.plane, self.pivot))
+        self.scene.picture.as_ref().map(|picture| AffinePlane {
+            transform: picture.plane,
+            pivot: self.pivot,
+        })
     }
 }
 
