@@ -270,7 +270,7 @@ struct HerRow {
 }
 
 impl Vector {
-    const fn names_doors(&self) -> bool {
+    const fn has_door_expectations(&self) -> bool {
         self.door.is_some()
             || self.before.is_some()
             || matches!(self.her, Some(HerField::Door(_)))
@@ -279,11 +279,11 @@ impl Vector {
             || self.after.is_some()
     }
 
-    const fn names_ridley(&self) -> bool {
-        self.names_ridley_own() || matches!(self.her, Some(HerField::Hitter(_)))
+    const fn has_ridley_expectations(&self) -> bool {
+        self.has_actor_expectations() || matches!(self.her, Some(HerField::Hitter(_)))
     }
 
-    const fn names_ridley_own(&self) -> bool {
+    const fn has_actor_expectations(&self) -> bool {
         matches!(self.ridley_placing, PlacementVisit::Place)
             || self.ridley.is_some()
             || self.baby.is_some()
@@ -296,7 +296,7 @@ impl Vector {
             || self.flight_tail_after.is_some()
     }
 
-    const fn names_steam(&self) -> bool {
+    const fn has_steam_expectations(&self) -> bool {
         matches!(self.steam_placing, PlacementVisit::Place)
             || self.vent.is_some()
             || self.vents.is_some()
@@ -348,7 +348,7 @@ impl Vector {
         }
     }
 
-    const fn names_shared(&self) -> bool {
+    const fn has_shared_expectations(&self) -> bool {
         self.random.is_some() || self.ridley_outcome.is_some()
     }
 
@@ -356,7 +356,7 @@ impl Vector {
         self.random.unwrap_or_default()
     }
 
-    const fn names_pad(&self) -> bool {
+    const fn has_pad_expectations(&self) -> bool {
         !matches!(
             (
                 &self.arrival,
@@ -370,7 +370,7 @@ impl Vector {
         )
     }
 
-    const fn names_lights(&self) -> bool {
+    const fn has_light_expectations(&self) -> bool {
         self.lights.is_some() || self.lights_after.is_some()
     }
 }
@@ -747,7 +747,7 @@ fn door_stage(vector: &Vector) -> Stage {
 }
 
 fn placed(vector: &Vector) -> After {
-    assert!(vector.before.is_none() && vector.her.is_none() && !vector.names_shared());
+    assert!(vector.before.is_none() && vector.her.is_none() && !vector.has_shared_expectations());
     let row = door_row(vector);
     let program = &door_fixture::reference();
     let placement = CeresDoor::place(
@@ -782,10 +782,10 @@ fn run(vector: &Vector) -> After {
 
 fn check_door(vector: &Vector, expected: &After) -> Option<String> {
     assert!(
-        !vector.names_pad()
-            && !vector.names_lights()
-            && !vector.names_ridley()
-            && !vector.names_steam()
+        !vector.has_pad_expectations()
+            && !vector.has_light_expectations()
+            && !vector.has_ridley_expectations()
+            && !vector.has_steam_expectations()
     );
     let (actual, wanted) = if matches!(vector.placing, PlacementVisit::Place) {
         let expected_after = After {
@@ -867,11 +867,11 @@ fn pad_step(vector: &Vector, program: &PadProgram) -> PadAndCoverStep {
 
 fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
     assert!(
-        !vector.names_doors()
-            && !vector.names_lights()
-            && !vector.names_ridley()
-            && !vector.names_steam()
-            && !vector.names_shared()
+        !vector.has_door_expectations()
+            && !vector.has_light_expectations()
+            && !vector.has_ridley_expectations()
+            && !vector.has_steam_expectations()
+            && !vector.has_shared_expectations()
     );
     let program = pad_fixture::reference();
     let step = pad_step(vector, &program);
@@ -908,11 +908,11 @@ fn lights_inputs(row: &LightsRow) -> LightsInputs {
 
 fn check_lights(vector: &Vector, expected: &LightsAfter) -> Option<String> {
     assert!(
-        !vector.names_doors()
-            && !vector.names_pad()
-            && !vector.names_ridley()
-            && !vector.names_steam()
-            && !vector.names_shared()
+        !vector.has_door_expectations()
+            && !vector.has_pad_expectations()
+            && !vector.has_ridley_expectations()
+            && !vector.has_steam_expectations()
+            && !vector.has_shared_expectations()
             && vector.placing != PlacementVisit::Place
     );
     let row = vector
@@ -1689,10 +1689,10 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
 
 fn check_ridley(vector: &Vector, expected: &RidleyAfter) -> Option<String> {
     assert!(
-        !vector.names_doors()
-            && !vector.names_pad()
-            && !vector.names_lights()
-            && !vector.names_steam()
+        !vector.has_door_expectations()
+            && !vector.has_pad_expectations()
+            && !vector.has_light_expectations()
+            && !vector.has_steam_expectations()
     );
     assert_ne!(
         vector.placing,
@@ -2001,10 +2001,10 @@ fn steam_step(vector: &Vector, content: &VentContent) -> SteamStep {
 
 fn check_steam(vector: &Vector, expected: &[VentAfter]) -> Option<String> {
     assert!(
-        !vector.names_doors()
-            && !vector.names_pad()
-            && !vector.names_lights()
-            && !vector.names_ridley_own()
+        !vector.has_door_expectations()
+            && !vector.has_pad_expectations()
+            && !vector.has_light_expectations()
+            && !vector.has_actor_expectations()
             && vector.ridley_outcome.is_none()
             && vector.placing != PlacementVisit::Place
     );
