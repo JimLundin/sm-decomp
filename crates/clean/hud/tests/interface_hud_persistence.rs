@@ -471,9 +471,15 @@ fn saved_grid_membership_requires_named_cases() {
 
     let membership: Grid<Membership, 2, 1> =
         toml::from_str(r#"rows = [["Absent", "Present"]]"#).unwrap();
-    assert!(!membership.contains(at(0, 0)));
-    assert!(membership.contains(at(1, 0)));
-    assert!(!membership.contains(at(2, 0)));
+    let absent = at(0, 0);
+    assert!(!membership.contains(absent));
+    assert_eq!(membership.get(absent), Some(Membership::Absent));
+    let present = at(1, 0);
+    assert!(membership.contains(present));
+    assert_eq!(membership.get(present), Some(Membership::Present));
+    let outside = at(2, 0);
+    assert!(!membership.contains(outside));
+    assert_eq!(membership.get(outside), None);
     assert_eq!(
         toml::from_str::<Grid<Membership, 2, 1>>(&toml::to_string(&membership).unwrap()).unwrap(),
         membership
