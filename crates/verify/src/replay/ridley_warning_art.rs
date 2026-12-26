@@ -24,10 +24,12 @@ fn check_batch(
     let before = cut(cache, number.wrapping_sub(1));
     let after = cut(cache, number);
     let span = tiles::warning_sheet(drawing, patch).unwrap();
-    let pending = before.vram[span.clone()] != drawing[span.clone()];
+    let held = &before.vram[span.clone()];
+    let expected = &drawing[span.clone()];
+    let pending = held != expected;
     assert!(pending, "{row} {number} held art");
     assert!(
-        after.vram[span.clone()] == drawing[span],
+        &after.vram[span] == expected,
         "{row} {number} transferred art"
     );
 }
@@ -43,14 +45,10 @@ fn check_text(drawing: &mut [u16], cache: &mut Cache, row: &str, art: &Art) {
     let heading = cut(cache, HEADING);
     let done = cut(cache, TYPING_DONE);
     let span = tiles::warning_line(drawing, &art.heading).unwrap();
-    assert!(
-        heading.vram[span.clone()] == drawing[span.clone()],
-        "{row} heading cells"
-    );
-    assert!(
-        done.vram[span.clone()] == drawing[span],
-        "{row} carried heading cells"
-    );
+    let drawn_heading = &heading.vram[span.clone()];
+    let expected = &drawing[span.clone()];
+    assert!(drawn_heading == expected, "{row} heading cells");
+    assert!(&done.vram[span] == expected, "{row} carried heading cells");
     for (index, step) in art.english.cells.steps().iter().enumerate() {
         let types::program::Step::Show { shows, .. } = step else {
             continue;
