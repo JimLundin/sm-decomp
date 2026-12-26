@@ -281,9 +281,7 @@ fn room_plan(
 ) -> Result<RoomPlan, ContentFault> {
     let area = types::Area::try_from(room.place.area).map_err(ContentFault::Area)?;
     let blocks = room_content(room)?;
-    let version = |place: usize, version: &world::Version| {
-        version_plan(room, (place, version), &blocks, (&rooms.reactions, shapes))
-    };
+    let version = |place| version_plan(room, place, &blocks, (&rooms.reactions, shapes));
     let versions = room
         .conditional
         .iter()
@@ -291,7 +289,7 @@ fn room_plan(
         .map(|(place, conditional)| {
             Ok(ConditionalVersion {
                 condition: conditional.condition,
-                plan: version(place, &conditional.version)?,
+                plan: version(place)?,
             })
         })
         .collect::<Result<Vec<ConditionalVersion>, ContentFault>>()?;
@@ -304,18 +302,19 @@ fn room_plan(
             while_rising: core::num::Wrapping(u16::from(room.scrollers.down)),
         },
         versions,
-        usual: version(room.conditional.len(), &room.default)?,
+        usual: version(room.conditional.len())?,
         start_places: Vec::new(),
     })
 }
 
 fn version_plan(
     room: &world::Room,
-    (place, version): (usize, &world::Version),
+    place: usize,
     blocks: &RoomContent,
     (reactions, shapes): (&data::blocks::Reactions, &SlopeShapes),
 ) -> Result<VersionPlan, ContentFault> {
     let level = room.level(place).ok_or(ContentFault::Geometry)?;
+    let version = room.version(place).ok_or(ContentFault::Geometry)?;
     let width = room.size.blocks_across();
     let across = room.size.width;
     Ok(VersionPlan {
