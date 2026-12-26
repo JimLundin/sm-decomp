@@ -33,7 +33,7 @@ const OPEN: SpriteRef = sprite(2);
 #[serde(deny_unknown_fields)]
 struct Vectors {
     scene: Scene,
-    vector: Vec<Vector>,
+    vector: vector_file::NonEmpty<Vector>,
 }
 
 #[derive(Deserialize)]
