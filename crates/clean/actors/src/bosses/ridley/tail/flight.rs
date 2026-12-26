@@ -469,15 +469,17 @@ impl TailSegment {
         match self.stretch {
             TailStretch::Restoring if self.length > limits.rest => {
                 self.length = TailLength(Bounded::clamped(length.saturating_sub(SHRINKAGE)));
-                return;
             }
-            TailStretch::Restoring => return,
-            TailStretch::Growing => {}
+            TailStretch::Restoring => {}
+            TailStretch::Growing => self.grow(length, limits.cap),
         }
+    }
+
+    fn grow(&mut self, length: u16, cap: TailLength) {
         if length > STRETCH_THRESHOLD {
             self.stretch = TailStretch::Restoring;
         }
-        self.length = TailLength(Bounded::clamped(length.saturating_add(GROWTH))).min(limits.cap);
+        self.length = TailLength(Bounded::clamped(length.saturating_add(GROWTH))).min(cap);
     }
 }
 
