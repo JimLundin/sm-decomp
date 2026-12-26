@@ -70,12 +70,12 @@ enum WallVisibility {
 
 impl Cut {
     #[cfg(test)]
-    const fn main_boss(&self) -> bool {
+    const fn is_ridley_defeated(&self) -> bool {
         matches!(self.ridley, RidleyOutcome::Defeated)
     }
 
     #[cfg(test)]
-    const fn locked(&self) -> bool {
+    const fn is_door_locked(&self) -> bool {
         matches!(self.door, Door::Locked)
     }
 }
@@ -322,7 +322,7 @@ fn warning_native_admits_both_room_origins() {
         assert_eq!(anchor.station, 1, "{row} admitted Getaway stage");
         assert_eq!(word(&origin.wram, SUBTITLES).unwrap(), 0, "{row} English");
         assert!(
-            anchor.locked() && !anchor.main_boss(),
+            anchor.is_door_locked() && !anchor.is_ridley_defeated(),
             "{row} admitted room"
         );
         assert_eq!(anchor.countdown, hud::Countdown::Dormant);
@@ -390,7 +390,7 @@ fn warning_native_admits_both_room_origins() {
             "{row} only Ceres MainBoss changes"
         );
         assert_eq!(activated.phase, Phase::Escape);
-        assert!(activated.main_boss() && !activated.locked());
+        assert!(activated.is_ridley_defeated() && !activated.is_door_locked());
         assert_eq!(activated.walls, [WallVisibility::Hidden; 2]);
         assert!(matches!(activated.countdown, hud::Countdown::Begun(_)));
     }
@@ -399,7 +399,7 @@ fn warning_native_admits_both_room_origins() {
 pub(crate) const SHADOW_OAM: std::ops::Range<usize> = 0x0370..0x0590;
 
 #[cfg(test)]
-fn contains_sprite_draw(image: &[u8], batch: &game::state::video::NmiBatch, count: usize) -> bool {
+fn has_oam_run(image: &[u8], batch: &game::state::video::NmiBatch, count: usize) -> bool {
     use game::state::video::OAM_SPRITES;
     let Some((low, high)) = image.split_at_checked(OAM_SPRITES.saturating_mul(4)) else {
         return false;
@@ -449,13 +449,13 @@ fn assert_clock_sprite(
 ) {
     let (batch, pieces_drawn) = crate::replay::hud::countdown_drawn(figures, clock).unwrap();
     assert_eq!(
-        contains_sprite_draw(record.wram.get(SHADOW_OAM).unwrap(), &batch, pieces_drawn,),
+        has_oam_run(record.wram.get(SHADOW_OAM).unwrap(), &batch, pieces_drawn,),
         matches!(expected, ClockDraw::Present),
         "native clock shadow OAM at cut {}",
         record.index
     );
     assert_eq!(
-        contains_sprite_draw(&record.oam, &batch, pieces_drawn),
+        has_oam_run(&record.oam, &batch, pieces_drawn),
         matches!(expected, ClockDraw::Present),
         "native physical clock OAM at cut {}",
         record.index
@@ -530,7 +530,7 @@ fn warning_clock_holds_across_the_first_passage_steps() {
             let observed = state(&record).unwrap();
             assert_eq!(observed.phase, Phase::Escape, "{row} cut {cut}");
             assert!(
-                observed.main_boss() && !observed.locked(),
+                observed.is_ridley_defeated() && !observed.is_door_locked(),
                 "{row} cut {cut}"
             );
             let clock = match observed.countdown {
