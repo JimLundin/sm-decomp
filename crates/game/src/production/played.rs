@@ -333,10 +333,10 @@ impl State {
         frame: Frame<'_>,
         (content, rules): (&Content, &Rules),
     ) -> Result<Outputs, Fault> {
-        self.step_with_shaft_picture_sink(
+        self.step_with_picture_sinks(
             (room_video, clock, progress),
             frame,
-            (content, rules, ShaftPictureSink::Encode),
+            (content, rules, PictureSinks::ENCODE),
         )
     }
 
@@ -353,10 +353,8 @@ impl State {
                 content,
                 rules,
                 PictureSinks {
-                    display: RoomDisplay::Encode,
                     shaft: shaft_picture,
-                    front_scroll: FrontScrollSink::Encode,
-                    ridley_body: RidleyBodySink::Encode,
+                    ..PictureSinks::ENCODE
                 },
             ),
         )
