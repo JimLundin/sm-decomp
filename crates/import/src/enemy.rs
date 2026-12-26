@@ -41,16 +41,10 @@ pub struct SpeciesMap {
 impl SpeciesMap {
     #[must_use]
     pub fn new(species: Vec<(SpeciesKey, Behaviour)>) -> Option<Self> {
-        let distinct = species.iter().enumerate().all(|(index, (key, _))| {
-            !species
-                .iter()
-                .take(index)
-                .any(|(earlier, _)| earlier == key)
-        });
-        if !distinct || u16::try_from(species.len()).is_err() {
-            None
-        } else {
+        if crate::admits_ordinals(species.iter().map(|&(key, _)| key)) {
             Some(Self { species })
+        } else {
+            None
         }
     }
 

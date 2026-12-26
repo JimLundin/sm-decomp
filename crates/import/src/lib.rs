@@ -42,3 +42,14 @@ pub mod world;
 pub mod zebes;
 
 pub use content::{Places, content};
+
+fn admits_ordinals<Key: Ord>(keys: impl ExactSizeIterator<Item = Key>) -> bool {
+    if keys.len() > usize::from(u16::MAX) {
+        return false;
+    }
+    let mut ordered: Vec<_> = keys.collect();
+    ordered.sort_unstable();
+    ordered
+        .array_windows()
+        .all(|[earlier, later]| earlier != later)
+}

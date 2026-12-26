@@ -403,3 +403,40 @@ fn every_rooms_conditions_name_only_known_events() {
         ])
     );
 }
+
+#[test]
+fn room_ordinals_preserve_bank_and_input_order() {
+    let first = RoomKey(RomAddress::new(1, 21));
+    let second = RoomKey(RomAddress::new(2, 21));
+    let reversed = RoomMap::new(Vec::from([second, first])).unwrap();
+
+    assert_eq!(reversed.id(second), Some(RoomId(0)));
+    assert_eq!(reversed.id(first), Some(RoomId(1)));
+    assert_eq!(reversed.key(RoomId(0)), Some(second));
+    assert_eq!(reversed.key(RoomId(1)), Some(first));
+    assert_eq!(reversed.key(RoomId(2)), None);
+    assert_eq!(RoomMap::new(Vec::from([second, first, second])), None);
+    assert_eq!(RoomMap::new(Vec::new()).unwrap().iter().next(), None);
+}
+
+#[test]
+fn room_ordinal_capacity_excludes_maximum_id() {
+    let capacity = u16::MAX;
+    let last = capacity.saturating_sub(1);
+    let keys = (0..capacity)
+        .rev()
+        .map(|offset| RoomKey(RomAddress::new(1, offset)));
+    let largest = RoomMap::new(keys.clone().collect()).unwrap();
+    assert_eq!(
+        largest.key(RoomId(0)),
+        Some(RoomKey(RomAddress::new(1, last)))
+    );
+    assert_eq!(
+        largest.key(RoomId(last)),
+        Some(RoomKey(RomAddress::new(1, 0)))
+    );
+    assert_eq!(largest.key(RoomId(capacity)), None);
+
+    let oversized = keys.chain([RoomKey(RomAddress::new(1, capacity))]);
+    assert_eq!(RoomMap::new(oversized.collect()), None);
+}

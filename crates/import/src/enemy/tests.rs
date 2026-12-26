@@ -175,3 +175,51 @@ fn the_morph_ball_rooms_enemies_decode_as_the_bank_logs_say() {
         (0xa8, RomAddress::new(0xa8, 0xe7ac))
     );
 }
+
+#[test]
+fn species_ordinals_are_key_identity_in_input_order() {
+    let first = SpeciesKey(21);
+    let second = SpeciesKey(37);
+    let reversed = SpeciesMap::new(Vec::from([
+        (second, Behaviour::FaceBlock),
+        (first, Behaviour::FaceBlock),
+    ]))
+    .unwrap();
+    assert_eq!(
+        reversed.get(second),
+        Some((SpeciesId(0), Behaviour::FaceBlock))
+    );
+    assert_eq!(
+        reversed.get(first),
+        Some((SpeciesId(1), Behaviour::FaceBlock))
+    );
+    assert_eq!(
+        reversed.iter().last(),
+        Some((first, SpeciesId(1), Behaviour::FaceBlock))
+    );
+    let duplicate = Vec::from([(first, Behaviour::FaceBlock), (first, Behaviour::Elevator)]);
+    assert_eq!(SpeciesMap::new(duplicate), None);
+    assert_eq!(SpeciesMap::new(Vec::new()).unwrap().iter().next(), None);
+}
+
+#[test]
+fn species_ordinal_capacity_excludes_maximum_id() {
+    let capacity = u16::MAX;
+    let last = capacity.saturating_sub(1);
+    let rows = (0..capacity)
+        .rev()
+        .map(|key| (SpeciesKey(key), Behaviour::Elevator));
+    let largest = SpeciesMap::new(rows.clone().collect()).unwrap();
+    assert_eq!(
+        largest.get(SpeciesKey(last)),
+        Some((SpeciesId(0), Behaviour::Elevator))
+    );
+    assert_eq!(
+        largest.get(SpeciesKey(0)),
+        Some((SpeciesId(last), Behaviour::Elevator))
+    );
+    assert_eq!(largest.iter().count(), usize::from(capacity));
+
+    let oversized = rows.chain([(SpeciesKey(capacity), Behaviour::Elevator)]);
+    assert_eq!(SpeciesMap::new(oversized.collect()), None);
+}

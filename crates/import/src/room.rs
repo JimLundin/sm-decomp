@@ -24,14 +24,10 @@ pub struct RoomMap {
 impl RoomMap {
     #[must_use]
     pub fn new(keys: Vec<RoomKey>) -> Option<Self> {
-        let distinct = keys
-            .iter()
-            .enumerate()
-            .all(|(index, key)| !keys.iter().take(index).any(|earlier| earlier == key));
-        if !distinct || u16::try_from(keys.len()).is_err() {
-            None
-        } else {
+        if crate::admits_ordinals(keys.iter().copied()) {
             Some(Self { keys })
+        } else {
+            None
         }
     }
 
