@@ -37,10 +37,18 @@ impl RidleyBodySink {
     }
 }
 
+const HIGH_BYTE_LANES: usize = OAM_SPRITES / OAM_HIGH_BYTES;
+const HIGH_SLOT_BITS: usize = 2;
+const HIGH_SLOT_MASK: u8 = (1 << HIGH_SLOT_BITS) - 1;
+
+const fn high_slot_shift(index: usize) -> usize {
+    (index % HIGH_BYTE_LANES).strict_mul(HIGH_SLOT_BITS)
+}
+
 fn clear_high_slots(oam: &mut Oam, slots: Range<usize>) {
     for index in slots {
-        if let Some(high) = oam.high.get_mut(index / 4) {
-            *high &= !(3 << ((index % 4).wrapping_mul(2)));
+        if let Some(high) = oam.high.get_mut(index / HIGH_BYTE_LANES) {
+            *high &= !(HIGH_SLOT_MASK << high_slot_shift(index));
         }
     }
 }
@@ -259,8 +267,8 @@ impl Oam {
         if let Some(low) = self.low.get_mut(index) {
             *low = entry;
         }
-        if let Some(byte) = self.high.get_mut(index / 4) {
-            *byte |= high << ((index % 4).wrapping_mul(2));
+        if let Some(byte) = self.high.get_mut(index / HIGH_BYTE_LANES) {
+            *byte |= high << high_slot_shift(index);
         }
     }
 
@@ -338,13 +346,13 @@ fn timer_sprites(batch: &NmiBatch) -> impl Iterator<Item = ClockSprite> + '_ {
     batch
         .oam
         .low
-        .as_chunks::<4>()
+        .as_chunks::<HIGH_BYTE_LANES>()
         .0
         .iter()
         .zip(batch.oam.high)
         .flat_map(|(entries, bits)| {
             entries.iter().enumerate().map(move |(i, entry)| {
-                let high = (bits >> i.wrapping_mul(2)) & 3;
+                let high = (bits >> high_slot_shift(i)) & HIGH_SLOT_MASK;
                 [entry.x, entry.y, entry.tile, entry.attributes, high]
             })
         })
