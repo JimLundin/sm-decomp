@@ -191,10 +191,7 @@ fn shot(shot: &projectiles::ShotState) -> Result<Shot, Outcome> {
             retained_fraction,
         } => Shot::Free {
             trail_timer: trail.counter_word(),
-            position_fraction: Pair {
-                x: retained_fraction.x.0,
-                y: retained_fraction.y.0,
-            },
+            position_fraction: fraction_words(*retained_fraction),
         },
         projectiles::ShotState::Flying { body, consumed } => Shot::Flying {
             body: observe_body(body)?,
@@ -204,14 +201,22 @@ fn shot(shot: &projectiles::ShotState) -> Result<Shot, Outcome> {
     })
 }
 
+const fn fraction_words(fraction: Pair<projectiles::PixelFraction>) -> Pair<u16> {
+    let Pair {
+        x: projectiles::PixelFraction(x),
+        y: projectiles::PixelFraction(y),
+    } = fraction;
+    Pair { x, y }
+}
+
 fn observe_body(body: &projectiles::ShotBody) -> Result<Body, Outcome> {
     let axes = body.heading.axes();
     Ok(Body {
         trail_timer: body.trail.counter_word(),
-        position_fraction: Pair {
-            x: body.position.x.fraction().0,
-            y: body.position.y.fraction().0,
-        },
+        position_fraction: fraction_words(Pair {
+            x: body.position.x.fraction(),
+            y: body.position.y.fraction(),
+        }),
         position_integer: Pair {
             x: body.position.x.integer(),
             y: body.position.y.integer(),
