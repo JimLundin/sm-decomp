@@ -1,5 +1,3 @@
-use core::num::Wrapping;
-
 use crate::exact::vram_map::{VideoLayout, ZebesTarget, place};
 use crate::state::video::{
     self, BgMode, ColourMath, ColourMathLayers, ColourMathSelect, ColourWrite, Layer, Layers,
@@ -49,14 +47,7 @@ pub enum FrontScrollSink {
 impl FrontScrollSink {
     pub(crate) const fn prepare(self, video: &mut Video, pixels: Pair<Px>, shake: Pair<i16>) {
         if matches!(self, Self::Encode) {
-            let Pair {
-                x: Wrapping(horizontal),
-                y: Wrapping(vertical),
-            } = pixels;
-            video.batch.registers.scroll[0] = Scroll {
-                x: horizontal.wrapping_add_signed(shake.x),
-                y: vertical.wrapping_add_signed(shake.y),
-            };
+            video.batch.registers.scroll[0] = Scroll::from_pixels(pixels.shifted(shake));
         }
     }
 }
