@@ -4,24 +4,25 @@ use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite, Turn}
 use std::collections::HashMap;
 use types::Facing;
 
+const AIRBORNE_TURN_ART: Aim = Aim::Down;
+const CROUCHED_TURN_ART: Aim = Aim::DownForward;
+
 #[must_use]
 pub fn shown_as(pose: Pose) -> Pose {
-    let turning = matches!(pose.action, Action::Turning(_));
-    let in_the_air = matches!(pose.action, Action::Turning(Turn::Jump | Turn::Fall));
-    let aim = match pose.aim {
-        Aim::DownForward if in_the_air => Aim::Down,
-        Aim::Down if turning && pose.body == Body::Crouched => Aim::DownForward,
-        Aim::Down | Aim::DownForward | Aim::Forward | Aim::Up | Aim::UpForward => pose.aim,
+    let aim = match (pose.aim, pose.action) {
+        (Aim::DownForward, Action::Turning(Turn::Jump | Turn::Fall)) => AIRBORNE_TURN_ART,
+        (Aim::Down, Action::Turning(_)) if pose.body == Body::Crouched => CROUCHED_TURN_ART,
+        (Aim::Down | Aim::DownForward | Aim::Forward | Aim::Up | Aim::UpForward, _) => pose.aim,
     };
     Pose { aim, ..pose }
 }
 
 pub(super) fn shown_figure(figure: Figure) -> Figure {
     let pose = shown_as(figure.pose);
-    let sprite = match figure.sprite {
-        Sprite::SpaceJump | Sprite::ScrewAttack if pose.action == Action::Spinning => figure.sprite,
-        Sprite::OtherSuit if pose.facing == Facing::Screen => Sprite::OtherSuit,
-        Sprite::Plain | Sprite::SpaceJump | Sprite::ScrewAttack | Sprite::OtherSuit => {
+    let sprite = match (figure.sprite, pose.action, pose.facing) {
+        (Sprite::SpaceJump | Sprite::ScrewAttack, Action::Spinning, _)
+        | (Sprite::OtherSuit, _, Facing::Screen) => figure.sprite,
+        (Sprite::Plain | Sprite::SpaceJump | Sprite::ScrewAttack | Sprite::OtherSuit, _, _) => {
             Sprite::Plain
         }
     };
