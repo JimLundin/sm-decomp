@@ -3656,6 +3656,17 @@ fn damage_and_holds_accept_zero_and_the_signed_nonnegative_limit() {
         assert_eq!(Damage::try_from(value).unwrap().get(), value);
         assert_eq!(FrameHold::try_from(value).unwrap().get(), value);
     }
-    assert!(Damage::try_from(32768).is_err());
-    assert!(FrameHold::try_from(32768).is_err());
+    let expected = types::bounded::OutOfRange {
+        number: 32768,
+        min: 0,
+        max: 32767,
+    };
+    assert!(
+        Damage::try_from(32768).as_ref().err() == Some(&expected),
+        "Damage refusal did not report the expected range"
+    );
+    assert!(
+        FrameHold::try_from(32768).as_ref().err() == Some(&expected),
+        "FrameHold refusal did not report the expected range"
+    );
 }
