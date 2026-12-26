@@ -68,7 +68,10 @@ const BURST_DRIFT: Pair<Fixed> = Pair {
 #[derive(Clone, Copy, Debug)]
 enum Cadence {
     Together,
-    Every { frames: u32, until: PictureAge },
+    Every {
+        frames: num::NonZeroU32,
+        until: PictureAge,
+    },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -80,6 +83,8 @@ struct Wave {
 }
 
 const LAST_GROUP_AGE: PictureAge = PictureAge(273);
+const MIDDLE_INTERVAL_FRAMES: u32 = 12;
+const MIDDLE_INTERVAL: num::NonZeroU32 = num::NonZeroU32::new(MIDDLE_INTERVAL_FRAMES).unwrap();
 
 const WAVES: [Wave; 3] = [
     Wave {
@@ -92,7 +97,7 @@ const WAVES: [Wave; 3] = [
         group: BurstGroup::Middle,
         starts: PictureAge(210),
         cadence: Cadence::Every {
-            frames: 12,
+            frames: MIDDLE_INTERVAL,
             until: LAST_GROUP_AGE,
         },
         placements: &MIDDLE_GROUP,
@@ -110,16 +115,22 @@ struct ScheduledBurst {
     placement: Placement,
 }
 
+impl PictureAge {
+    const fn elapsed_since(self, start: Self) -> Option<u32> {
+        let Self(origin) = start;
+        self.0.checked_sub(origin)
+    }
+}
+
 impl Wave {
     fn due_at(&self, age: PictureAge) -> Vec<ScheduledBurst> {
         let indexed = self.placements.iter().copied().enumerate();
         let launch = match self.cadence {
             Cadence::Together => None,
             Cadence::Every { frames, until } => age
-                .0
-                .checked_sub(self.starts.0)
-                .filter(|since| age < until && since.checked_rem(frames) == Some(0))
-                .and_then(|since| since.checked_div(frames))
+                .elapsed_since(self.starts)
+                .filter(|since| age < until && since.checked_rem(frames.get()) == Some(0))
+                .and_then(|since| since.checked_div(frames.get()))
                 .and_then(|index| usize::try_from(index).ok()),
         };
         indexed
