@@ -226,19 +226,39 @@ fn head_turn(
     Some(turn)
 }
 
+struct PictureCues {
+    turn: Option<EffectOffer>,
+    picture: Option<EffectOffer>,
+}
+
+impl PictureCues {
+    const fn from_run(run: &RidleyRun) -> Self {
+        match run.baby_picture_sound() {
+            Some((RoomLayerOrder::Before, cry)) => Self {
+                turn: Some(cry),
+                picture: None,
+            },
+            Some((RoomLayerOrder::After, cry)) => Self {
+                turn: None,
+                picture: Some(cry),
+            },
+            None => Self {
+                turn: None,
+                picture: None,
+            },
+        }
+    }
+}
+
 fn ridley_turn(at: Slot, run: &RidleyRun, inputs: &TurnInputs<'_>) -> ActorTurn {
     let colours = run.colour_runs(inputs.ridley_content, inputs.owners);
-    let (early_picture, picture_sound) = match run.baby_picture_sound() {
-        Some((RoomLayerOrder::Before, cry)) => (Some(cry), None),
-        Some((RoomLayerOrder::After, cry)) => (None, Some(cry)),
-        None => (None, None),
-    };
+    let cues = PictureCues::from_run(run);
     ActorTurn {
         at,
         action: ActorAction::Ridley {
             shake: run.shake,
-            sounds: run.sounds.iter().copied().chain(early_picture).collect(),
-            picture_sound,
+            sounds: run.sounds.iter().copied().chain(cues.turn).collect(),
+            picture_sound: cues.picture,
             late_room_sound: run.getaway.and_then(|getaway| getaway.sound),
             stage: run.getaway.and_then(|getaway| getaway.stage),
             placed: run.backdrop.map(|backdrop| PlacedWalls {
