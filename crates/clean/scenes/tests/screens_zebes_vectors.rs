@@ -14,6 +14,7 @@ use scenes::zebes::{
     ZebesView,
 };
 use serde::Deserialize;
+use types::bounded::Bounded;
 use types::program::Frames;
 use types::{Pair, Parts};
 
@@ -53,7 +54,7 @@ struct Snapshot {
     level: Option<u8>,
     block: Option<u8>,
     beat: Option<u8>,
-    fade: Option<u8>,
+    fade: Option<Bounded<u8, 0, 1>>,
     age: Option<u16>,
     hold: Option<u16>,
     pose: Option<PlanePose>,
@@ -142,11 +143,7 @@ fn stage(snapshot: &Snapshot) -> ZebesStage {
     match snapshot.stage {
         Stage::Pending => ZebesStage::Pending,
         Stage::Revealing => ZebesStage::Revealing {
-            fade: if snapshot.fade == Some(1) {
-                FadeCount::ONE
-            } else {
-                FadeCount::ZERO
-            },
+            fade: FadeCount::from(snapshot.fade.unwrap_or(Bounded::LOWEST).get()),
             beat: QuarterBeat::new(snapshot.beat.unwrap_or(0)).unwrap(),
         },
         Stage::Caption => ZebesStage::Caption {
@@ -241,7 +238,12 @@ fn check_state(id: &str, after: &Snapshot, actual: &ZebesState) {
     } = stage_fields(actual.stage);
     assert_eq!(stage, after.stage, "{id}: stage");
     check_counter(id, "beat", after.beat.map(u16::from), u16::from(beat));
-    check_counter(id, "fade", after.fade.map(u16::from), u16::from(fade));
+    check_counter(
+        id,
+        "fade",
+        after.fade.map(|wait| u16::from(wait.get())),
+        u16::from(fade),
+    );
     check_counter(id, "age", after.age, age);
     check_counter(id, "hold", after.hold, hold);
     if let Some(expected) = after.view {
