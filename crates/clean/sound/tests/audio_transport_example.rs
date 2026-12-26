@@ -1259,3 +1259,20 @@ fn sampled_permission_applies_to_one_offer_and_cannot_release_a_passage_hold() {
         &VecDeque::from([CueId::Door])
     );
 }
+
+#[test]
+fn effect_catalogue_contains_the_authored_cues() {
+    let expected = BTreeSet::from([
+        CueId::BackgroundSilence,
+        CueId::Beam,
+        CueId::Door,
+        CueId::Footstep,
+        CueId::Land,
+        CueId::PlainSpin,
+        CueId::SamusSilence,
+        CueId::SpinEnded,
+    ]);
+    let actual = BTreeSet::from_iter(invented_effects(ep(1)).into_keys());
+
+    assert_eq!(actual, expected);
+}
