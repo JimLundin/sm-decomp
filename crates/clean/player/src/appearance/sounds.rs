@@ -7,12 +7,36 @@ use crate::appearance::inputs::{Activity, ButtonHold, Charge, Figure, Inputs};
 use crate::appearance::progress::ClipProgress;
 use crate::appearance::state::Animation;
 
-pub(crate) const fn spin_cue(spin: Spin) -> CueId {
+enum StartPolicy {
+    EveryEntry,
+    FreshSpin,
+    FreshOutsideCinematics,
+}
+
+struct SpinRule {
+    cue: CueId,
+    start: StartPolicy,
+}
+
+const fn spin_rule(spin: Spin) -> SpinRule {
     match spin {
-        Spin::Plain => CueId::PlainSpin,
-        Spin::SpaceJump => CueId::SpaceJump,
-        Spin::ScrewAttack => CueId::ScrewAttack,
+        Spin::Plain => SpinRule {
+            cue: CueId::PlainSpin,
+            start: StartPolicy::FreshOutsideCinematics,
+        },
+        Spin::SpaceJump => SpinRule {
+            cue: CueId::SpaceJump,
+            start: StartPolicy::EveryEntry,
+        },
+        Spin::ScrewAttack => SpinRule {
+            cue: CueId::ScrewAttack,
+            start: StartPolicy::FreshSpin,
+        },
     }
+}
+
+pub(crate) const fn spin_cue(spin: Spin) -> CueId {
+    spin_rule(spin).cue
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -62,16 +86,14 @@ pub(crate) fn spin_start(inputs: &Inputs) -> Option<EffectOffer> {
         return None;
     }
     let already_spinning = from.pose.action.spins();
-    let spin = inputs.items.spin();
-    let quiet = match spin {
-        Spin::SpaceJump => false,
-        Spin::ScrewAttack => already_spinning,
-        Spin::Plain => already_spinning || inputs.activities.contains(Activity::Cinematic),
-    };
-    if quiet {
+    let rule = spin_rule(inputs.items.spin());
+    if !matches!(rule.start, StartPolicy::EveryEntry) && already_spinning
+        || matches!(rule.start, StartPolicy::FreshOutsideCinematics)
+            && inputs.activities.contains(Activity::Cinematic)
+    {
         None
     } else {
-        Some(EffectOffer::usual(spin_cue(spin)))
+        Some(EffectOffer::usual(rule.cue))
     }
 }
 
