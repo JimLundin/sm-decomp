@@ -795,7 +795,7 @@ impl MusicRequestState {
         }
         let playable = self.0.playable_count();
         if playable == usize::from(CAPACITY) {
-            self.discard_waiting();
+            self.discard_waiting(MusicQueueSize::FULL.one_fewer());
             return MusicOfferResult::Lost;
         }
         if playable == usize::from(QUEUE_DROP_THRESHOLD)
@@ -872,14 +872,13 @@ impl MusicRequestState {
         self.0.left_behind = self.0.left_behind.one_fewer();
         self.0.waiting.push_back(change);
         if self.0.active.is_none() && self.0.waiting.len() == usize::from(CAPACITY) {
-            self.0.waiting.clear();
-            self.0.left_behind = MusicQueueSize::FULL;
+            self.discard_waiting(MusicQueueSize::FULL);
         }
     }
 
-    fn discard_waiting(&mut self) {
+    fn discard_waiting(&mut self, left_behind: MusicQueueSize) {
         self.0.waiting.clear();
-        self.0.left_behind = MusicQueueSize::FULL.one_fewer();
+        self.0.left_behind = left_behind;
     }
 
     fn start_oldest(&mut self) {
