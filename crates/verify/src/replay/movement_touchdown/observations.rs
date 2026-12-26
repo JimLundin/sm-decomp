@@ -195,6 +195,13 @@ struct PositionEvidence {
 }
 
 impl PositionEvidence {
+    fn from_position(position: types::Position) -> Self {
+        Self {
+            x_fp16: i64::from(position.x.0),
+            y_fp16: i64::from(position.y.0),
+        }
+    }
+
     fn before_fit(self) -> Observation {
         sequence(FIT, [self.x_fp16, self.y_fp16])
     }
@@ -260,13 +267,7 @@ pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observ
         CLIP,
         [i64::from(movement.travelled[Direction::Down].0.0)],
     ));
-    fields.push(
-        PositionEvidence {
-            x_fp16: i64::from(movement.position_after_moves.x.0),
-            y_fp16: i64::from(movement.position_after_moves.y.0),
-        }
-        .before_fit(),
-    );
+    fields.push(PositionEvidence::from_position(movement.position_after_moves).before_fit());
     let response = movement.floor_response.map(|response| FloorEvidence {
         action: if matches!(shown_figure.pose.action, Action::Landing(_)) {
             SelectedAction::Landing
@@ -326,10 +327,7 @@ pub(crate) fn initial(owner: &Production) -> Result<Vec<Observation>, Outcome> {
 
 fn state_fields(samus: &Samus, audio: &sound::State) -> Result<Vec<Observation>, Outcome> {
     let mut fields = BodyEvidence {
-        position: PositionEvidence {
-            x_fp16: i64::from(samus.position.x.0),
-            y_fp16: i64::from(samus.position.y.0),
-        },
+        position: PositionEvidence::from_position(samus.position),
         downward_speed_fp16: i64::from(samus.vertical.speed.0),
     }
     .observations();
