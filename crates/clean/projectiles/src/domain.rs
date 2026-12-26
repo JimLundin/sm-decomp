@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use sound::EffectOffer;
 use std::collections::BTreeMap;
 use types::Pair;
+use types::bounded::subtract_words;
 pub use types::supplies::MissileSelection;
 use types::weapons::{FiringDirection, UpdateMode};
 
@@ -38,7 +39,7 @@ impl ShotSlot {
 pub struct WrappingTimer(pub u16);
 impl WrappingTimer {
     pub(crate) const fn tick_to_zero(&mut self) -> bool {
-        self.0 = self.0.wrapping_sub(1);
+        self.0 = subtract_words(self.0, 1);
         self.0 == 0
     }
 
