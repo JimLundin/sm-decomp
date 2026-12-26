@@ -440,12 +440,10 @@ fn publish<'a>(
     }
     let work = pending.take().expect("publication of prepared room work");
     *live_picture = work.placements;
-    for (row, label) in work
-        .strips
-        .into_iter()
-        .filter_map(|(row, strip)| strip.copied().map(|label| (row, label)))
-    {
-        live_rows[row] = Some(label);
+    for (row, strip) in work.strips {
+        if let Some(label) = strip.copied() {
+            live_rows[row] = Some(label);
+        }
     }
 }
 
