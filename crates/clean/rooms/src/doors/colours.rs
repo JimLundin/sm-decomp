@@ -1,9 +1,10 @@
-use core::num::{NonZeroU16, Wrapping};
+use core::num::NonZeroU16;
 use serde::{Deserialize, Serialize};
 
 use enum_map::Enum;
 use render::{Colour, PALETTE_SLOTS, Palettes};
 use types::Set;
+use types::bounded::{add_words, subtract_words};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize)]
 pub enum ColourGroup {
@@ -94,19 +95,19 @@ pub(crate) fn fade(palettes: &mut Palettes, t: FadeTime, steps: u8) {
     }
 }
 
-const CHANNEL_SCALE: Wrapping<u16> = Wrapping(256);
+const CHANNEL_SCALE: u16 = 256;
 
 fn faded(now: Colour, goal: Colour, left: NonZeroU16) -> Colour {
     let blend = |channel: u16, target| {
-        let share = Wrapping((Wrapping(channel.abs_diff(target)) * CHANNEL_SCALE).0 / left);
-        let scaled = Wrapping(channel) * CHANNEL_SCALE;
-        let sum = if target < channel {
-            scaled - share
+        let scaled_distance = channel.abs_diff(target).strict_mul(CHANNEL_SCALE);
+        let share = scaled_distance / left;
+        let scaled_channel = channel.strict_mul(CHANNEL_SCALE);
+        let scaled_blend = if target < channel {
+            subtract_words(scaled_channel, share)
         } else {
-            scaled + share
+            add_words(scaled_channel, share).value.get()
         };
-        let [high, _] = sum.0.to_be_bytes();
-        u16::from(high)
+        scaled_blend / CHANNEL_SCALE
     };
     let [red, green, blue] = now.channels();
     let [goal_red, goal_green, goal_blue] = goal.channels();
