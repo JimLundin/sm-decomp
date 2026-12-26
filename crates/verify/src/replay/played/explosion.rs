@@ -29,33 +29,27 @@ pub(crate) fn play(
     previous: FrameRecord,
     (row, start, end): (&str, u64, u64),
 ) -> Result<Report, Outcome> {
-    let (held, stop, seed_held) = if shaft::starts(&previous)?.is_some() {
-        let (shaft, assets) = shaft::seed(path, &previous)?;
-        let ReplayStop { held, stop } = through_shaft(
-            (shaft, assets),
-            rows,
-            SeededCuts {
-                seed: previous,
-                cuts: start.saturating_add(1)..=end,
-            },
-        )?;
-        (held, stop, SHAFT_SEED)
+    let window = SeededCuts {
+        seed: previous,
+        cuts: start.saturating_add(1)..=end,
+    };
+    let (replayed, seed_held) = if shaft::starts(&window.seed)?.is_some() {
+        let (shaft, assets) = shaft::seed(path, &window.seed)?;
+        let replayed = through_shaft((shaft, assets), rows, window)?;
+        (replayed, SHAFT_SEED)
     } else {
-        let mut production = admit_seed(path, &previous)?;
-        let ReplayStop { held, stop } = through(
+        let mut production = admit_seed(path, &window.seed)?;
+        let replayed = through(
             &mut production,
             rows,
             DepartureRun {
-                window: SeededCuts {
-                    seed: previous,
-                    cuts: start.saturating_add(1)..=end,
-                },
+                window,
                 checkpoints: Checkpoints::Omitted,
                 #[cfg(test)]
                 carried: None,
             },
         )?;
-        (held, stop, STATION_SEED)
+        (replayed, STATION_SEED)
     };
     Ok(rows.report(
         ReportSeed {
@@ -63,8 +57,8 @@ pub(crate) fn play(
             start,
             seed_held,
         },
-        held,
-        stop,
+        replayed.held,
+        replayed.stop,
     ))
 }
 
