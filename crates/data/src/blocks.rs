@@ -83,16 +83,15 @@ mod table_rows {
     }
 }
 
-fn past_table(kind: u8, bts: u8) -> bool {
-    let pointers = (0x50..0x80).contains(&bts);
-    match kind {
-        0x3 => pointers || bts >= 0x90,
-        0xb => pointers || bts >= 0x88 || (0x1a..=0x1d).contains(&bts),
-        0x4 => pointers,
-        0xc => pointers || bts >= 0x88,
-        0x7 | 0xf => (0x10..0x80).contains(&bts),
-        _ => false,
-    }
+const fn past_table(kind: u8, bts: u8) -> bool {
+    matches!(
+        (kind, bts),
+        (0x3 | 0xb | 0x4 | 0xc, 0x50..=0x7f)
+            | (0x3, 0x90..=0xff)
+            | (0xb, 0x1a..=0x1d)
+            | (0xb | 0xc, 0x88..=0xff)
+            | (0x7 | 0xf, 0x10..=0x7f)
+    )
 }
 
 fn by_area<T: Copy>(tables: &[[T; 256]], area: Area, bts: u8) -> Option<T> {
