@@ -163,7 +163,7 @@ impl AnimationDelays {
 
     #[must_use]
     pub fn of(&self, pose: PoseId) -> Option<&DelayList> {
-        self.poses.get(usize::from(pose.0))
+        self.poses.get(pose.index())
     }
 
     #[must_use]

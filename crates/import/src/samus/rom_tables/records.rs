@@ -215,7 +215,7 @@ impl Poses {
 
     #[must_use]
     pub fn get(&self, pose: PoseId) -> Option<&PoseDefinition> {
-        self.definitions.get(usize::from(pose.0))
+        self.definitions.get(pose.index())
     }
 
     #[must_use]

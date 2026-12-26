@@ -86,7 +86,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
     let mut muzzles: Vec<Muzzle> = Vec::new();
     for entry in &map::MAP {
         let &[_, _, _, aim, lift, ..] = definitions
-            .get(usize::from(entry.id.0))
+            .get(entry.id.index())
             .ok_or_else(|| muzzle_reader.refused(Why::Outside))?;
         let muzzle = Muzzle {
             pose: entry.key,

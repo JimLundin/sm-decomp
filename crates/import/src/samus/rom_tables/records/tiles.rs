@@ -63,7 +63,7 @@ impl SamusTiles {
     #[must_use]
     pub fn frame(&self, pose: PoseId, frame: AnimationFrame) -> Option<FrameTiles> {
         self.frames
-            .get(usize::from(pose.0))?
+            .get(pose.index())?
             .get(usize::from(frame.0))
             .copied()
     }
