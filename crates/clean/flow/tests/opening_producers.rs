@@ -150,7 +150,7 @@ fn title_cut(
     let mut staged = *title;
     let report = play(
         state,
-        ordinary(OpeningRecipient::from_title(*title), frame),
+        ordinary(OpeningRecipient::from_title(staged), frame),
         |work| {
             let OpeningSceneWork::Title(title_frame) = work else {
                 panic!("expected Title work");
@@ -483,7 +483,7 @@ fn options_cut(
     let mut staged = *options;
     let report = play(
         state,
-        ordinary(OpeningRecipient::Options(options.stage), frames),
+        ordinary(OpeningRecipient::Options(staged.stage), frames),
         |work| {
             let OpeningSceneWork::Options(option_frames) = work else {
                 panic!("expected Options work");
