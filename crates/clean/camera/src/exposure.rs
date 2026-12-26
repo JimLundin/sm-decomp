@@ -1,5 +1,6 @@
 use render::level_lines::{EdgeDistance, LevelLine, LevelLines, LineAxis, RoomBlock};
 use serde::{Deserialize, Serialize};
+use types::bounded::{add_words, subtract_words};
 use types::{Fixed, Heading, Pair, Parts, Position, Side};
 
 use crate::view::ViewPosition;
@@ -98,7 +99,8 @@ fn crossed(axis: LineAxis, serviced: RoomBlock, entered: RoomBlock) -> Option<Le
     if was == now {
         None
     } else {
-        Some(line(axis, entered, travel(axis, now.wrapping_sub(was))))
+        let step = subtract_words(now.cast_unsigned(), was.cast_unsigned()).cast_signed();
+        Some(line(axis, entered, travel(axis, step)))
     }
 }
 
@@ -116,7 +118,10 @@ fn line(axis: LineAxis, view_block: RoomBlock, travel: Heading) -> LevelLine {
     LevelLine {
         axis,
         first_block: axis.moved_along(view_block, |block| {
-            block.wrapping_add(i16::from(edge.get()))
+            add_words(block.cast_unsigned(), u16::from(edge.get()))
+                .value
+                .get()
+                .cast_signed()
         }),
         edge,
     }
