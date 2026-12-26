@@ -186,8 +186,10 @@ pub(crate) fn launch_scheduled(state: &mut ExplosionState, pivot: Pair<i16>) {
 
 pub(crate) fn update(bursts: &mut Vec<Burst>, tracks: &EnumMap<BurstGroup, BurstTrack>) {
     bursts.retain_mut(|burst| {
-        burst.position.x += BURST_DRIFT.x;
-        burst.position.y += BURST_DRIFT.y;
+        burst.position = Pair {
+            x: burst.position.x + BURST_DRIFT.x,
+            y: burst.position.y + BURST_DRIFT.y,
+        };
         let program = tracks[burst.id.group].program();
         let Some(cursor) = clip::run(burst.cursor, program).after else {
             return false;
