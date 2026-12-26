@@ -80,7 +80,7 @@ decisions = 10
 decisions = 9
 
 ["crates/game/src/production/played/frame.rs"]
-decisions = 4
+decisions = 3
 
 ["crates/game/src/production/played/front_end.rs"]
 decisions = 3

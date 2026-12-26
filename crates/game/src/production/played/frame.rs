@@ -87,10 +87,11 @@ impl State {
 
     pub(super) fn after_opening(self, finished: u16, drawn: u16) -> Self {
         let mut random = self.random;
-        for _ in 0..drawn {
-            let _ = shared_random::advance_random(&mut random);
-        }
-        Self::opening(self.finished_frames.wrapping_add(finished), random)
+        shared_random::advance_random_by(&mut random, drawn);
+        let finished_frames = types::bounded::add_words(self.finished_frames, finished)
+            .value
+            .get();
+        Self::opening(finished_frames, random)
     }
 }
 
