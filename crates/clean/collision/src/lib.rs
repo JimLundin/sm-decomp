@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use types::Hitbox;
+use types::bounded::{add_words, subtract_words};
 
 mod overlap;
 
@@ -20,15 +21,18 @@ impl ShotCount {
     }
 
     pub const fn record_shot(&mut self) {
-        self.0 = self.0.wrapping_add(1);
+        self.0 = add_words(self.0, 1).value.get();
     }
 
     pub const fn cancel_reservation(&mut self) {
-        self.0 = self.0.wrapping_sub(1);
+        self.0 = subtract_words(self.0, 1);
     }
 
     pub fn end_shot(&mut self) {
-        self.0 = self.0.wrapping_sub(1).cast_signed().max(0).cast_unsigned();
+        self.0 = subtract_words(self.0, 1)
+            .cast_signed()
+            .max(0)
+            .cast_unsigned();
     }
 
     #[must_use]
