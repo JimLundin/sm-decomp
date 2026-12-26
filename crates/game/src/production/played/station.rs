@@ -498,7 +498,7 @@ impl Population<'_> {
                 .escape_shaft
                 .as_ref()
                 .map(|shaft| shaft.rotation.view),
-            drawn: next_random(start.random),
+            drawn: random.number.next_draw().word(),
         };
         let population = take_population_turn(
             (&station.actors, &station.supplementary),
@@ -532,14 +532,6 @@ impl Population<'_> {
         }
         .receipt(population)
     }
-}
-
-fn next_random(number: u16) -> u16 {
-    let mut sequence = shared_random::RandomSequence {
-        number: shared_random::RandomNumber(number),
-    };
-    let _ = shared_random::advance_random(&mut sequence);
-    sequence.number.0
 }
 
 fn show_colours(

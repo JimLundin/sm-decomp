@@ -38,5 +38,5 @@ pub(crate) fn random(wram: &[u8]) -> Result<shared_random::RandomSequence, Outco
 }
 
 pub(crate) fn random_observation(random: shared_random::RandomSequence) -> Observation {
-    Observation::quantity("random", i64::from(random.number.0))
+    Observation::quantity("random", i64::from(random.number.word()))
 }

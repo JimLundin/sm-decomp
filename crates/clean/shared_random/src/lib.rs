@@ -26,7 +26,13 @@ pub const fn power_on_random_reset() -> RandomSequence {
 }
 
 impl RandomNumber {
-    fn next(self) -> Self {
+    #[must_use]
+    pub const fn word(self) -> u16 {
+        self.0
+    }
+
+    #[must_use]
+    pub fn next_draw(self) -> Self {
         let [low, high] = self.0.to_le_bytes();
         let low_product = u16::from(low).strict_mul(MULTIPLIER);
         let high_product = u16::from(high).strict_mul(MULTIPLIER) % DIGIT_BASE;
@@ -41,7 +47,7 @@ impl RandomNumber {
 
 impl RandomSequence {
     fn advance(&mut self) -> RandomNumber {
-        let drawn = self.number.next();
+        let drawn = self.number.next_draw();
         self.number = drawn;
         drawn
     }
