@@ -247,7 +247,7 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Result<Vec<Observation>,
     let debit = index(
         events
             .clone()
-            .filter(|event| **event == projectiles::Event::MissileDebit)
+            .filter(|&event| event == &projectiles::Event::MissileDebit)
             .count(),
     )?;
     let sound = index(
@@ -263,8 +263,8 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Result<Vec<Observation>,
     )?;
     let puffs = events
         .filter_map(|event| match event {
-            projectiles::Event::PuffRequest { slot, centre, .. } => {
-                Some([u16::from(slot_id(*slot)), centre.x, centre.y])
+            &projectiles::Event::PuffRequest { slot, centre, .. } => {
+                Some([u16::from(slot_id(slot)), centre.x, centre.y])
             }
             projectiles::Event::MissileDebit
             | projectiles::Event::ClearSelection
