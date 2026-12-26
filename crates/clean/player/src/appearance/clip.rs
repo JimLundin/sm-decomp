@@ -293,10 +293,7 @@ impl Clip {
     }
 
     pub fn replace_frame(&mut self, step: Step, frame: MountedFrame) -> Option<MountedFrame> {
-        let mounted = match self
-            .program
-            .step_mut(types::program::StepIndex(step.index()))?
-        {
+        let mounted = match self.program.step_mut(step.into())? {
             program::Step::Show { shows, .. } => shows.as_mut(),
             program::Step::Family(_) => self.control_frames.get_mut(&step),
             program::Step::Goto(_)
