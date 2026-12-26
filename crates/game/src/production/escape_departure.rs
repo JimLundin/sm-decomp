@@ -41,6 +41,7 @@ impl State {
         &self,
         (video, cartridge): (Option<&Video>, &Cartridge),
         content: &Content,
+        rules: departure::Rules,
     ) -> Result<(), AdmissionFault> {
         match self {
             Self::Shaft(s) => {
@@ -51,10 +52,11 @@ impl State {
                     .ok_or(AdmissionFault::Blackout(blackout::Fault::Hud))?;
                 s.blackout
                     .validate((video, cartridge), &content.shaft)
-                    .map_err(AdmissionFault::Blackout)
+                    .map_err(AdmissionFault::Blackout)?;
+                rules.check_capacity().map_err(AdmissionFault::Departure)
             }
             Self::Cinematics(run) => run
-                .validate(video, &content.departure)
+                .validate(video, &content.departure, rules)
                 .map_err(AdmissionFault::Departure),
             Self::Departure(_) | Self::Zebes(_) | Self::LandingSite(_) => {
                 Err(AdmissionFault::WrongScope)
@@ -98,7 +100,7 @@ impl State {
         let mut run = shaft
             .dispatch(&dispatch, rules.station.effects)
             .map_err(departure_fault)?;
-        run.validate(Some(video), &content.departure)
+        run.validate(Some(video), &content.departure, rules)
             .map_err(departure_fault)?;
         let outcome = run
             .advance(

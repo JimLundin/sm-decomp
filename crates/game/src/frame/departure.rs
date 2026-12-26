@@ -7,7 +7,40 @@ use flow::modes::{
     StationOpening, WorkDone, finish_scene_cut, schedule_scene_cut, take_loader_cut,
 };
 use scenes::blackout::FinishedPasses;
+use scenes::explosion::state::ExplosionStage;
 use scenes::zebes::HandOn;
+
+impl Rules {
+    pub(in crate::production) fn check_capacity(self) -> Result<(), Fault> {
+        let carried = self.station.effects.places;
+        if carried == self.flight.effects.places {
+            Ok(())
+        } else {
+            Err(Fault::Flight(zebes::Fault::ColourEffect(
+                effects::palette::Unsupported::WrongPlaceCount(usize::from(carried.get())),
+            )))
+        }
+    }
+}
+
+pub(super) fn check_station(
+    station: &explosion::State,
+    content: &Content,
+    rules: Rules,
+) -> Result<(), Fault> {
+    rules.check_capacity()?;
+    if station.model.scene.stage == ExplosionStage::Complete {
+        effects::palette::check_state(
+            &station.model.places,
+            &content.flight.art.effects,
+            rules.flight.effects,
+        )
+        .map_err(zebes::Fault::ColourEffect)
+        .map_err(Fault::Flight)
+    } else {
+        Ok(())
+    }
+}
 
 impl Run {
     pub(super) fn load(
@@ -95,7 +128,9 @@ impl Run {
             (Scene::Station(_), CutOwner::Flight) => {
                 let entry = scheduled.flight_entry().ok_or(Fault::Timing)?;
                 let mut flight = flight(entry.clone());
-                flight.validate(&content.flight).map_err(Fault::Flight)?;
+                flight
+                    .validate(&content.flight, rules.flight)
+                    .map_err(Fault::Flight)?;
                 let out = flight
                     .advance((video, &content.flight), (frame, clock), capacity)
                     .map_err(Fault::Flight)?;
@@ -115,6 +150,9 @@ impl Run {
         let taken = finish_scene_cut(&mut self.departure, &mut clock.random, scheduled, done);
         if matches!(taken, CutTaken::Refused) {
             return Err(Fault::Timing);
+        }
+        if let Scene::Station(station) = &self.scene {
+            check_station(station, content, rules)?;
         }
         if let (Scene::Station(station), Output::Explosion(out), Some(display)) =
             (&self.scene, &output, opening)

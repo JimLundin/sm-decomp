@@ -117,7 +117,7 @@ impl State {
         self.subtitles
     }
 
-    pub(crate) fn validate(&self, content: &Zebes) -> Result<(), Fault> {
+    pub(crate) fn validate(&self, content: &Zebes, rules: Rules) -> Result<(), Fault> {
         if self.flow.destination() != NamedStart::LandingSite {
             return Err(Fault::Destination(self.flow.destination()));
         }
@@ -125,7 +125,7 @@ impl State {
             effects::palette::check_state(
                 &self.colours.effects,
                 &content.art.effects,
-                effects::palette::Rules::REFERENCE,
+                rules.effects,
             )
             .map_err(Fault::ColourEffect)
         } else {

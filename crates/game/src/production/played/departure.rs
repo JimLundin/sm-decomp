@@ -151,18 +151,24 @@ impl Run {
         &self,
         video: Option<&Video>,
         content: &Content,
+        rules: Rules,
     ) -> Result<(), Fault> {
         if !Video::has_valid_image(video) || !self.carry.landing.holds_maps() {
             return Err(Fault::Intake);
         }
         match (&self.scene, self.departure.scene) {
             (Scene::Station(state), DepartureScene::Station(_)) => {
-                state.validate(&content.station).map_err(Fault::Station)
+                state
+                    .validate(&content.station, rules.station)
+                    .map_err(Fault::Station)?;
+                frame::check_station(state, content, rules)
             }
             (Scene::Flight(state), DepartureScene::Flight(_) | DepartureScene::Loading { .. })
                 if matches!(state.flow, zebes::Flow::Loading(_)) == self.loading() =>
             {
-                state.validate(&content.flight).map_err(Fault::Flight)
+                state
+                    .validate(&content.flight, rules.flight)
+                    .map_err(Fault::Flight)
             }
             (Scene::Station(_) | Scene::Flight(_), _) => Err(Fault::Intake),
         }

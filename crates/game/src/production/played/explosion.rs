@@ -97,19 +97,15 @@ impl State {
         self.model.carried.subtitles
     }
 
-    pub(crate) fn validate(&self, content: &Station) -> Result<(), Fault> {
+    pub(crate) fn validate(&self, content: &Station, rules: Rules) -> Result<(), Fault> {
         if self.model.carried.destination != NamedStart::LandingSite {
             return Err(Fault::State);
         }
         self.model
             .validate_bursts(Some(&content.scene.tracks))
             .map_err(Fault::Scene)?;
-        effects::palette::check_state(
-            &self.model.places,
-            &content.art.effects,
-            effects::palette::Rules::REFERENCE,
-        )
-        .map_err(Fault::ColourEffect)
+        effects::palette::check_state(&self.model.places, &content.art.effects, rules.effects)
+            .map_err(Fault::ColourEffect)
     }
 
     pub(crate) fn advance(

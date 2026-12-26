@@ -98,7 +98,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         canonical::from_bytes(&canonical::try_to_bytes(&flight).unwrap()).unwrap();
     for mut live in [flight, restored] {
         let mut clock = crate::production::played::tests::clock();
-        assert_eq!(live.validate(&content), Ok(()));
+        assert_eq!(live.validate(&content, Rules::REFERENCE), Ok(()));
         let out = live
             .advance(
                 (&mut Video::default(), &content),
@@ -115,7 +115,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         assert!(out.scene.requests.handoff.is_some());
         assert_eq!(live.flow, Flow::Loading(NamedStart::LandingSite));
         assert_eq!(live.health, health.refilled(capacity));
-        assert_eq!(live.validate(&content), Ok(()));
+        assert_eq!(live.validate(&content, Rules::REFERENCE), Ok(()));
     }
 }
 
