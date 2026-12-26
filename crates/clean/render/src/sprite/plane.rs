@@ -2,6 +2,7 @@ use core::ops::RangeInclusive;
 
 use serde::{Deserialize, Serialize};
 use types::Pair;
+use types::bounded::add_words;
 
 use crate::piece::PLANE_COLUMNS;
 
@@ -74,15 +75,21 @@ pub(super) fn spot(
     let dx = piece.offset.x();
     let x = column(place.x, dx);
     let dy = i16::from(piece.offset.y());
+    let displaced_row = || {
+        add_words(place.y.cast_unsigned(), dy.cast_unsigned())
+            .value
+            .get()
+            .cast_signed()
+    };
     match clip {
         SpriteClip::Wraps => Some(
             PlanePosition {
                 column: x,
-                row: plane_row(place.y.wrapping_add(dy)),
+                row: plane_row(displaced_row()),
             }
             .decoded(),
         ),
-        SpriteClip::LeavesOut(rows) => left_out(rows, x, place.y.wrapping_add(dy)),
+        SpriteClip::LeavesOut(rows) => left_out(rows, x, displaced_row()),
         SpriteClip::Parks => Some(parks(x, place.y, dy)),
         SpriteClip::Sinks => Some(sinks(x, place.y, dy)),
         SpriteClip::SinksWithColumnCarry => Some(sinks(
@@ -94,7 +101,7 @@ pub(super) fn spot(
 }
 
 const fn column(x: i16, dx: i16) -> u16 {
-    x.cast_unsigned().wrapping_add(dx.cast_unsigned()) % PLANE_COLUMNS
+    add_words(x.cast_unsigned(), dx.cast_unsigned()).value.get() % PLANE_COLUMNS
 }
 
 const fn plane_row(y: i16) -> u8 {
