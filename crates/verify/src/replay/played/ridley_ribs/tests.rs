@@ -12,7 +12,7 @@ use super::{
 };
 use crate::source::VRAM_WRITE_QUEUE;
 use crate::source::VRAM_WRITE_QUEUE_TAIL;
-use actors::bosses::ridley::fight::RibLook;
+use actors::bosses::ridley::fight::{RibLook, ribs::RibWait};
 use data::dma::GraphicsRef;
 const STRIP_BYTES: u16 = 64;
 use game::exact::encode::ridley::queue_ribs;
@@ -63,6 +63,19 @@ fn production_ribs_advance_all_thirty_reveals() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ordinary_ribs_object_strips_match_native_reveals() {
+    const HELD_CLOCK: FightRibs = FightRibs {
+        beat: RibBeat::Closed,
+        remaining: RibWait::new(1).unwrap(),
+    };
+    const FIRST_REVEAL_CLOCK: FightRibs = FightRibs {
+        beat: RibBeat::Opening,
+        remaining: RibWait::new(1).unwrap(),
+    };
+    const WIDE_CLOCK: FightRibs = FightRibs {
+        beat: RibBeat::Wide,
+        remaining: RibWait::new(20).unwrap(),
+    };
+
     let sources = tests::sources();
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, FIGHT).unwrap();
@@ -84,15 +97,14 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
     for cut in 0..=LAST_FIGHT_CUT {
         let record = rows.record(cut).unwrap();
         let clock = decode_clock(&record.wram).unwrap();
-        let timing = (clock.beat, clock.remaining.get());
-        if timing != (RibBeat::Closed, 1) {
+        if clock != HELD_CLOCK {
             let _ = first_held_clock_difference.get_or_insert(cut);
         }
         if cut == 1156 {
-            assert_eq!(timing, (RibBeat::Opening, 1));
+            assert_eq!(clock, FIRST_REVEAL_CLOCK);
         }
         if cut >= 1157 {
-            assert_eq!(timing, (RibBeat::Wide, 20), "ribs clock at fight cut {cut}");
+            assert_eq!(clock, WIDE_CLOCK, "ribs clock at fight cut {cut}");
         }
         let native = receipts(&record).unwrap();
         let expected = exact_strip_observations(clock, &record.vram);
