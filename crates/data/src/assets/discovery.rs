@@ -10,6 +10,8 @@ use types::program::{Program, Step};
 pub type Scene = super::Scene<DiscoveryScene, Vec<Spritemap>>;
 
 impl Scene {
+    const INVALID_PICTURE: &str = "discovery picture";
+
     pub fn validate_pictures(&self) -> Result<(), &'static str> {
         self.prepare_pictures().map(|_| ())
     }
@@ -40,20 +42,17 @@ impl Scene {
         }: SpriteRef,
         figures: &mut BTreeMap<u16, Arc<SpriteFigure>>,
     ) -> Result<(), &'static str> {
-        if u8::try_from(palette)
+        let _ = u8::try_from(palette)
             .ok()
             .and_then(SpriteColourRow::new)
-            .is_none()
-        {
-            return Err("discovery picture");
-        }
+            .ok_or(Self::INVALID_PICTURE)?;
         if let Entry::Vacant(slot) = figures.entry(drawing) {
             let figure = self
                 .art
                 .get(usize::from(drawing))
                 .and_then(Spritemap::wrapping_figure)
                 .filter(|figure| !figure.pieces().is_empty())
-                .ok_or("discovery picture")?;
+                .ok_or(Self::INVALID_PICTURE)?;
             let _ = slot.insert(Arc::new(figure));
         }
         Ok(())
