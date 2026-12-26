@@ -1,3 +1,5 @@
+use core::ops::Range;
+
 use crate::exact::art::{TILE_WORDS, planar_words};
 use crate::exact::vram_map::{RoomTarget, VideoLayout::Room, index};
 use crate::state::video::{NmiBatch, Video, VramStep, VramTransfer, VramWord};
@@ -8,7 +10,6 @@ use serde::{Deserialize, Serialize};
 pub(crate) const ENEMY_SHEET_BYTES: usize = 0x2800;
 pub(crate) const ENEMY_UPLOAD_BYTES: usize = 0x0800;
 const WORD_BYTES: usize = size_of::<u16>();
-const TILE_BYTES: usize = TILE_WORDS * WORD_BYTES;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EnemyStaging {
@@ -36,9 +37,11 @@ impl EnemyUploads {
             return None;
         };
         let mut source = vec![0; ENEMY_SHEET_BYTES];
+        let (words, _) = source.as_chunks_mut::<WORD_BYTES>();
         for patch in tiles {
             let sheet = sheets.get(&patch.source)?;
-            write_arrival_sheet(&mut source, patch.first_sheet_tile, sheet)?;
+            SheetPlacement::checked(sheet, patch.first_sheet_tile, 0, words.len())?
+                .write(words, u16::to_le_bytes)?;
         }
         *self = Self::Staged {
             source: source.into_boxed_slice(),
@@ -94,21 +97,40 @@ impl EnemyUploads {
     }
 }
 
-fn write_arrival_sheet(
-    source: &mut [u8],
-    TileRef(first): TileRef,
-    sheet: &TileSheet,
-) -> Option<()> {
-    if !sheet.fits_4bpp() {
-        return None;
+struct SheetPlacement<'a> {
+    sheet: &'a TileSheet,
+    words: Range<usize>,
+}
+
+impl<'a> SheetPlacement<'a> {
+    fn checked(
+        sheet: &'a TileSheet,
+        TileRef(first_tile): TileRef,
+        base_word: usize,
+        available_words: usize,
+    ) -> Option<Self> {
+        if !sheet.fits_4bpp() {
+            return None;
+        }
+        let start = base_word.checked_add(usize::from(first_tile).checked_mul(TILE_WORDS)?)?;
+        let end = start.checked_add(sheet.as_slice().len().checked_mul(TILE_WORDS)?)?;
+        if end <= available_words {
+            Some(Self {
+                sheet,
+                words: start..end,
+            })
+        } else {
+            None
+        }
     }
-    let start = usize::from(first).checked_mul(TILE_BYTES)?;
-    let end = start.checked_add(sheet.as_slice().len().checked_mul(TILE_BYTES)?)?;
-    let (words, _) = source.get_mut(start..end)?.as_chunks_mut::<WORD_BYTES>();
-    for (word, encoded) in words.iter_mut().zip(planar_words(sheet)) {
-        *word = encoded.to_le_bytes();
+
+    fn write<T>(self, destination: &mut [T], store: impl Fn(u16) -> T) -> Option<()> {
+        let words = destination.get_mut(self.words)?;
+        for (word, encoded) in words.iter_mut().zip(planar_words(self.sheet)) {
+            *word = store(encoded);
+        }
+        Some(())
     }
-    Some(())
 }
 
 pub(crate) fn install_door_tiles(
@@ -133,29 +155,21 @@ fn install_tiles(
     let mut uploads = Vec::with_capacity(tiles.len());
     for tile in tiles {
         let sheet = sheets.get(&tile.source)?;
-        if !sheet.fits_4bpp() {
-            return None;
-        }
-        let TileRef(first) = tile.first_sprite_tile;
-        let start = sprite_page.checked_add(usize::from(first).checked_mul(TILE_WORDS)?)?;
-        let end = start.checked_add(sheet.as_slice().len().checked_mul(TILE_WORDS)?)?;
-        let _ = vram.get(start..end)?;
-        uploads.push((start..end, sheet));
+        uploads.push(SheetPlacement::checked(
+            sheet,
+            tile.first_sprite_tile,
+            sprite_page,
+            vram.len(),
+        )?);
     }
     display
         .receive((), || {
-            for (range, sheet) in uploads {
-                write_door_sheet(vram.get_mut(range).ok_or(())?, sheet);
+            for placement in uploads {
+                placement.write(vram, core::convert::identity).ok_or(())?;
             }
             Ok::<(), ()>(())
         })
         .ok()
-}
-
-fn write_door_sheet(words: &mut [u16], sheet: &TileSheet) {
-    for (word, encoded) in words.iter_mut().zip(planar_words(sheet)) {
-        *word = encoded;
-    }
 }
 
 #[cfg(test)]

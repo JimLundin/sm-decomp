@@ -109,3 +109,165 @@ fn validates_every_door_tile_range_before_installing() {
         [0x4888, 0, 0, 0, 0, 0, 0, 0, 0x1424, 0, 0, 0, 0, 0, 0, 0]
     );
 }
+
+const COPPER: EnemyTileSource = EnemyTileSource::Species(data::id::SpeciesId(173));
+const INDIGO: EnemyTileSource = EnemyTileSource::Species(data::id::SpeciesId(197));
+
+#[derive(Clone, Copy)]
+struct RequestedSheet {
+    source: EnemyTileSource,
+    tile: TileRef,
+}
+
+fn trial_sheets(indigo: Tile) -> EnemySheets {
+    EnemySheets::from([
+        (COPPER, TileSheet(Vec::from([Tile([[5; 8]; 8])]))),
+        (INDIGO, TileSheet(Vec::from([indigo]))),
+    ])
+}
+
+fn staged(requests: [RequestedSheet; 2]) -> EnemyUploads {
+    EnemyUploads::Waiting(Vec::from(requests.map(|request| EnemyTilePatch {
+        source: request.source,
+        first_sheet_tile: request.tile,
+    })))
+}
+
+fn direct(requests: [RequestedSheet; 2]) -> [DoorEnemyTiles; 2] {
+    requests.map(|request| DoorEnemyTiles {
+        source: request.source,
+        first_sprite_tile: request.tile,
+    })
+}
+
+struct ExpectedPlacement {
+    byte_at: usize,
+    bytes: [u8; 6],
+    word_at: usize,
+    words: [u16; 3],
+}
+
+fn check_placement(
+    sheets: &EnemySheets,
+    requests: [RequestedSheet; 2],
+    expected: [ExpectedPlacement; 2],
+) {
+    let page = super::index(super::Room(super::RoomTarget::SpritePage));
+    let mut staged = staged(requests);
+    let mut words = vec![0x369c; page.checked_add(64).unwrap()];
+    assert_eq!(staged.prepare(sheets), Some(()));
+    assert_eq!(
+        install_tiles(&mut words, &direct(requests), sheets, RoomDisplay::Encode),
+        Some(())
+    );
+    let bytes = staged.staged().unwrap();
+    let written = words.get(page..).unwrap();
+    for ExpectedPlacement {
+        byte_at,
+        bytes: expected_bytes,
+        word_at,
+        words: expected_words,
+    } in expected
+    {
+        assert_eq!(
+            bytes.get(byte_at..).and_then(<[u8]>::first_chunk),
+            Some(&expected_bytes)
+        );
+        assert_eq!(
+            written.get(word_at..).and_then(<[u16]>::first_chunk),
+            Some(&expected_words)
+        );
+    }
+}
+
+#[test]
+fn configured_enemy_sheets_keep_offsets_word_order_and_overwrites() {
+    check_placement(
+        &trial_sheets(Tile([[10; 8]; 8])),
+        [
+            RequestedSheet {
+                source: COPPER,
+                tile: TileRef(1),
+            },
+            RequestedSheet {
+                source: INDIGO,
+                tile: TileRef(3),
+            },
+        ],
+        [
+            ExpectedPlacement {
+                byte_at: 30,
+                bytes: [0, 0, 255, 0, 255, 0],
+                word_at: 15,
+                words: [0x369c, 0x00ff, 0x00ff],
+            },
+            ExpectedPlacement {
+                byte_at: 94,
+                bytes: [0, 0, 0, 255, 0, 255],
+                word_at: 47,
+                words: [0x369c, 0xff00, 0xff00],
+            },
+        ],
+    );
+    check_placement(
+        &trial_sheets(Tile([[6; 8]; 8])),
+        [
+            RequestedSheet {
+                source: COPPER,
+                tile: TileRef(2),
+            },
+            RequestedSheet {
+                source: INDIGO,
+                tile: TileRef(2),
+            },
+        ],
+        [
+            ExpectedPlacement {
+                byte_at: 62,
+                bytes: [0, 0, 0, 255, 0, 255],
+                word_at: 31,
+                words: [0x369c, 0xff00, 0xff00],
+            },
+            ExpectedPlacement {
+                byte_at: 78,
+                bytes: [0, 255, 255, 0, 255, 0],
+                word_at: 39,
+                words: [0xff00, 0x00ff, 0x00ff],
+            },
+        ],
+    );
+}
+
+fn check_late_refusal(sheets: &EnemySheets, last: TileRef, prior: &[u16]) {
+    let requests = [
+        RequestedSheet {
+            source: COPPER,
+            tile: TileRef(1),
+        },
+        RequestedSheet {
+            source: INDIGO,
+            tile: last,
+        },
+    ];
+    let mut uploads = staged(requests);
+    assert_eq!(uploads.prepare(sheets), None);
+    assert_eq!(uploads, staged(requests));
+    for display in [RoomDisplay::Encode, RoomDisplay::Discard] {
+        let mut actual = prior.to_vec();
+        assert_eq!(
+            install_tiles(&mut actual, &direct(requests), sheets, display),
+            None
+        );
+        assert_eq!(actual.as_slice(), prior);
+    }
+}
+
+#[test]
+fn late_sheet_refusal_preserves_waiting_plan_and_direct_memory() {
+    let page = super::index(super::Room(super::RoomTarget::SpritePage));
+    let prior = vec![0x1734; page.checked_add(64).unwrap()];
+    check_late_refusal(&trial_sheets(Tile([[19; 8]; 8])), TileRef(3), &prior);
+    check_late_refusal(&trial_sheets(Tile([[6; 8]; 8])), TileRef(u16::MAX), &prior);
+    let absent = EnemySheets::from([(COPPER, TileSheet(Vec::from([Tile([[5; 8]; 8])])))]);
+    check_late_refusal(&absent, TileRef(3), &prior);
+}
