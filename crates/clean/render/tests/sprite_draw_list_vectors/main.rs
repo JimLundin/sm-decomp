@@ -214,11 +214,11 @@ enum OutcomeRow {
 
 impl OutcomeRow {
     const fn outcome(&self) -> SpriteRequestOutcome {
-        match self {
+        match *self {
             Self::Counts(clipped, written, capped, refused) => {
-                counts(*clipped, *written, *capped, *refused)
+                counts(clipped, written, capped, refused)
             }
-            Self::Status(status) => *status,
+            Self::Status(status) => status,
         }
     }
 }
