@@ -81,13 +81,15 @@ pub const ZERO: Fixed = Wrapping(0);
 pub const PIXEL: Fixed = Wrapping(1 << PIXEL_BITS);
 
 #[must_use]
+#[inline]
 pub const fn part_below(a: u16, b: u16) -> bool {
-    a.wrapping_sub(b).cast_signed() < 0
+    bounded::subtract_words(a, b).cast_signed() < 0
 }
 
 #[must_use]
-pub const fn is_pixel_below(a: Px, b: Px) -> bool {
-    part_below(a.0, b.0)
+#[inline]
+pub const fn is_pixel_below(Wrapping(a): Px, Wrapping(b): Px) -> bool {
+    part_below(a, b)
 }
 
 #[must_use]
@@ -113,6 +115,7 @@ pub const fn pixel_distance(a: Px, b: Px) -> u16 {
 }
 
 #[must_use]
+#[inline]
 pub const fn below(a: u16, b: u16) -> bool {
     part_below(a, b)
 }
