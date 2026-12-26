@@ -165,15 +165,14 @@ fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
             .map(move |(index, original)| (pose, index, original))
     });
     for (pose, index, original) in frames {
-        let Some(step) = pose.step_of(AnimationFrame(u16::try_from(index).unwrap())) else {
-            continue;
-        };
-        let clip = imported.body.clips.get(pose.figure).unwrap();
-        let actual = clip.frame(step).unwrap();
-        let expected = body::step_picture(&raw.sheet, raw.chest, original);
-        assert!(actual.picture == expected, "{:?} {step:?}", pose.id);
-        assert_eq!(actual.tiles, original.tiles, "{:?} {step:?}", pose.id);
-        shifted = shifted.saturating_add(usize::from(usize::from(step.0) != index));
+        if let Some(step) = pose.step_of(AnimationFrame(u16::try_from(index).unwrap())) {
+            let clip = imported.body.clips.get(pose.figure).unwrap();
+            let actual = clip.frame(step).unwrap();
+            let expected = body::step_picture(&raw.sheet, raw.chest, original);
+            assert!(actual.picture == expected, "{:?} {step:?}", pose.id);
+            assert_eq!(actual.tiles, original.tiles, "{:?} {step:?}", pose.id);
+            shifted = shifted.saturating_add(usize::from(usize::from(step.0) != index));
+        }
     }
     assert!(
         shifted > 0,
