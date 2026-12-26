@@ -58,13 +58,16 @@ pub struct ActiveEffect {
 }
 
 impl ActiveEffect {
-    fn advance(mut self, view: PreScrollView, clip: &EffectClip) -> Option<Self> {
+    fn advance(self, view: PreScrollView, clip: &EffectClip) -> Option<Self> {
         let origin = self.burst.centre.relative_to(view.0);
         if !(0..=LIFETIME_MAX).contains(&origin.x) || !(0..=LIFETIME_MAX).contains(&origin.y) {
             return None;
         }
-        self.cursor = clip.after_turn(self.cursor)?;
-        Some(self)
+        let cursor = clip.after_turn(self.cursor)?;
+        Some(Self {
+            burst: self.burst,
+            cursor,
+        })
     }
 }
 
