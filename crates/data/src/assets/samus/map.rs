@@ -99,6 +99,15 @@ enum Rows {
     Mirrored(Entry),
 }
 
+const fn check_pose_order(mut remaining: &[Entry]) {
+    while let [previous, rest @ ..] = remaining {
+        if let [next, ..] = rest {
+            assert!(previous.id.0 < next.id.0);
+        }
+        remaining = rest;
+    }
+}
+
 const fn expand(mut rows: &[Rows]) -> [Entry; 168] {
     let mut map = [row(0, Body::Upright, Action::Still, Aim::Forward); 168];
     let mut output: &mut [Entry] = &mut map;
@@ -113,7 +122,7 @@ const fn expand(mut rows: &[Rows]) -> [Entry; 168] {
                 let PoseId(id) = entry.id;
                 assert!(!matches!(entry.key.facing, Facing::Screen));
                 *mirror = Entry {
-                    id: PoseId(id.wrapping_add(1)),
+                    id: PoseId(id.strict_add(1)),
                     ..entry.facing(entry.key.facing.back())
                 };
                 rest
@@ -126,6 +135,7 @@ const fn expand(mut rows: &[Rows]) -> [Entry; 168] {
         rows = tail;
     }
     assert!(output.is_empty(), "missing native pose rows");
+    check_pose_order(&map);
     map
 }
 
