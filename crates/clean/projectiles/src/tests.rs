@@ -3398,6 +3398,16 @@ struct RouteOutcome {
     observed: IntroUpdateAfter,
     cooldown_after_spacing: Option<ShotCooldown>,
 }
+fn discovery_spacing(state: &mut State, spacings: usize) -> SpacedWeaponsTurn {
+    let mut prepared = SpacedWeaponsTurn {
+        prior_cooldown: state.cooldown,
+    };
+    for _ in 0..spacings {
+        prepared = space_discovery_release(state);
+    }
+    prepared
+}
+
 fn cinematic_turn(
     r: &IntroUpdateBefore,
     route: WeaponsRoute,
@@ -3416,17 +3426,7 @@ fn cinematic_turn(
     };
     let spaced = match route {
         WeaponsRoute::Complete => None,
-        WeaponsRoute::Discovery { spacings } => {
-            let skipped = SpacedWeaponsTurn {
-                prior_cooldown: state.cooldown,
-            };
-            Some(
-                (0..spacings)
-                    .map(|_| space_discovery_release(&mut state))
-                    .last()
-                    .unwrap_or(skipped),
-            )
-        }
+        WeaponsRoute::Discovery { spacings } => Some(discovery_spacing(&mut state, spacings)),
     };
     let cooldown_after_spacing = spaced.as_ref().map(|_| state.cooldown);
     let turn = IntroFightTurn::new(&input, &content, Rules::REFERENCE, &mut world);
@@ -3669,4 +3669,48 @@ fn damage_and_holds_accept_zero_and_the_signed_nonnegative_limit() {
         FrameHold::try_from(32768).as_ref().err() == Some(&expected),
         "FrameHold refusal did not report the expected range"
     );
+}
+
+#[test]
+fn discovery_spacing_rolls_back_to_the_final_advance() {
+    let content = arsenal(invented_content(radius(TEST_RADIUS)));
+    let input = intro_input(
+        &IntroInputRecord {
+            new_press: Some(ShootPress::New),
+            ..IntroInputRecord::default()
+        },
+        UpdateMode::CannonAndShots,
+    );
+    let supply = MissileSupply {
+        release: MissileRelease::Allowed,
+        selection: MissileSelection::OneShot,
+        ammo: 1,
+    };
+    let before = State {
+        cooldown: ShotCooldown(1),
+        ..empty_state()
+    };
+    let mut state = before.clone();
+    let prepared = discovery_spacing(&mut state, 2);
+    assert_eq!(prepared.prior_cooldown, ShotCooldown(0));
+    let expected = State {
+        cooldown: ShotCooldown(0),
+        ..before
+    };
+    let mut world = RefusingWorld {
+        refuse_at: Some(0),
+        ..RefusingWorld::default()
+    };
+    let world_before = world.clone();
+    let turn = IntroFightTurn::new(&input, &content, Rules::REFERENCE, &mut world);
+    assert_eq!(
+        prepared.continue_release(turn, &mut state, supply),
+        Err(ContactRefusal::Point {
+            slot: ShotSlot::Slot0,
+            centre: axes([20, 27]),
+            reason: RefusedAt(0),
+        })
+    );
+    assert_eq!(state, expected);
+    assert_eq!(world, world_before);
 }
