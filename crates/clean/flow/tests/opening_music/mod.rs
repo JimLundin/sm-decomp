@@ -381,9 +381,9 @@ fn intro_timing(declaration: Option<&CutPermissions>) -> IntroCutTiming<'_> {
 
 fn bank() -> MusicBank {
     let named = |name: &'static str| std::borrow::Cow::Borrowed(name);
-    MusicBank::new(
-        vec![MusicSet::new(named("alpha")), MusicSet::new(named("beta"))],
-        vec![MusicBankRow::Shared(MusicTrack::new(named("first_tune")))],
+    MusicBank::from_arrays(
+        [MusicSet::new(named("alpha")), MusicSet::new(named("beta"))],
+        [MusicBankRow::Shared(MusicTrack::new(named("first_tune")))],
     )
     .expect("the invented sets and tracks form a bank")
 }
