@@ -225,6 +225,17 @@ macro_rules! storage_form {
 storage_form!(u8, u8, Some, core::convert::identity);
 storage_form!(u16, u16, Some, core::convert::identity);
 
+#[must_use]
+pub const fn next_byte(value: u8) -> u8 {
+    const BYTE_MAX: u16 = u16::from_le_bytes([u8::MAX, 0]);
+    let current = Bounded::<u8, 0, BYTE_MAX>(value);
+    match current.successor() {
+        Some(next) => next,
+        None => Bounded::<u8, 0, BYTE_MAX>::LOWEST,
+    }
+    .get()
+}
+
 impl<const MAX: u16> Bounded<u8, 0, MAX> {
     const LOW_BITS: () = assert!(
         Self::holds_values() && MAX.count_ones() == MAX.trailing_ones(),

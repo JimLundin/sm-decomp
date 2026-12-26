@@ -2,6 +2,7 @@ use hud::{FinishedFrames, FrameCount};
 use rooms::doors::Finishing;
 use session::modes::WorkStart;
 use shared_random::{RandomSequence, work_start_draw};
+use types::bounded::{add_words, next_byte};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RoomSequences {
@@ -35,11 +36,11 @@ impl RoomCounts {
             frame: FrameCount(frame),
             finished: FinishedFrames(previously_finished),
         } = self;
-        let finished = FinishedFrames(previously_finished.wrapping_add(1));
+        let finished = FinishedFrames(add_words(previously_finished, 1).value.get());
         match finishing {
             Finishing::Overrun => self,
             Finishing::Finished => Self {
-                frame: FrameCount(frame.wrapping_add(1)),
+                frame: FrameCount(next_byte(frame)),
                 finished,
             },
             Finishing::Restarts(_) => Self {

@@ -1,5 +1,6 @@
 use render::light::ScreenLight;
 use serde::{Deserialize, Serialize};
+use types::bounded::next_byte;
 use types::bounded_quantity;
 
 bounded_quantity! {
@@ -99,7 +100,7 @@ pub struct StatusBarFrames(pub u8);
 impl StatusBarFrames {
     #[must_use]
     pub const fn counted_up(self) -> Self {
-        Self(self.0.wrapping_add(1))
+        Self(next_byte(self.0))
     }
 }
 

@@ -1,7 +1,7 @@
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
-use types::bounded::Bounded;
+use types::bounded::{Bounded, next_byte};
 use types::program::{Cursor, Frames};
 use types::{Fixed, Pair, Parity, Px, bounded_quantity};
 
@@ -91,7 +91,7 @@ impl DrawRank {
 
     #[must_use]
     pub const fn behind(self) -> Self {
-        Self(self.0.wrapping_add(1))
+        Self(next_byte(self.0))
     }
 }
 

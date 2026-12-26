@@ -2,6 +2,7 @@ use core::num;
 
 use serde::{Deserialize, Serialize};
 use types::Pair;
+use types::bounded::add_words;
 pub use types::quake::{
     ActorShake, QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize,
 };
@@ -22,7 +23,7 @@ impl QuakePhase {
     #[must_use]
     pub const fn advanced(self) -> Self {
         let Self(phase) = self;
-        Self(phase.wrapping_add(1))
+        Self(add_words(phase, 1).value.get())
     }
 }
 
