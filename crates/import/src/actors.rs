@@ -262,6 +262,32 @@ pub fn graphics_set(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<EnemyGraphics>
     }
 }
 
+enum TilePlacement {
+    Packed,
+    Assigned,
+}
+
+struct GraphicsTransfer {
+    placement: TilePlacement,
+    payload_bytes: u16,
+    arrival_advance: u16,
+}
+
+impl GraphicsTransfer {
+    const fn from_word(word: u16) -> Self {
+        let placement = if word & FIXED_TILE_PLACEMENT == 0 {
+            TilePlacement::Packed
+        } else {
+            TilePlacement::Assigned
+        };
+        Self {
+            placement,
+            payload_bytes: word & !FIXED_TILE_PLACEMENT,
+            arrival_advance: word,
+        }
+    }
+}
+
 pub(crate) fn starting_enemy_tiles(
     rom: Lorom<'_>,
     at: RomAddress,
@@ -286,17 +312,19 @@ pub(crate) fn starting_enemy_tiles(
         let species_key = SpeciesKey(key);
         let species = crate::enemy::species(rom, species_key)?;
         let row = read.word(read.advance(place, 2)?)?;
-        let source = enemy_sheet(read, species, sheets)?;
-        let first_byte = if species.tile_bytes & FIXED_TILE_PLACEMENT != 0 {
-            (row & 0x3000) >> 3
-        } else {
-            next
+        let transfer = GraphicsTransfer::from_word(species.tile_bytes);
+        let source = enemy_sheet(read, species, transfer.payload_bytes, sheets)?;
+        let first_byte = match transfer.placement {
+            TilePlacement::Assigned => (row & 0x3000) >> 3,
+            TilePlacement::Packed => next,
         };
         patches.push(EnemyTilePatch {
             first_sheet_tile: TileRef(first_byte / TILE_BYTES),
             source,
         });
-        next = next.wrapping_add(species.tile_bytes);
+        let types::bounded::Sum { value, carry: _ } =
+            types::bounded::add_words(next, transfer.arrival_advance);
+        next = value.get();
         place = read.advance(place, ENTRY_BYTES)?;
     }
 }
@@ -317,13 +345,17 @@ pub(crate) fn door_enemy_tiles(
             return Ok(uploads);
         }
         let species = crate::enemy::species(rom, SpeciesKey(key))?;
-        let source = enemy_sheet(read, species, sheets)?;
-        let first_tile = if species.tile_bytes & FIXED_TILE_PLACEMENT != 0 {
-            usize::from((read.word(read.advance(place, 2)?)? >> 4) & 0x0f00) / TILE_WORDS
-        } else {
-            let first = next;
-            next = next.saturating_add(usize::from(species.tile_bytes / TILE_BYTES));
-            first
+        let transfer = GraphicsTransfer::from_word(species.tile_bytes);
+        let source = enemy_sheet(read, species, transfer.payload_bytes, sheets)?;
+        let first_tile = match transfer.placement {
+            TilePlacement::Assigned => {
+                usize::from((read.word(read.advance(place, 2)?)? >> 4) & 0x0f00) / TILE_WORDS
+            }
+            TilePlacement::Packed => {
+                let first = next;
+                next = next.saturating_add(usize::from(transfer.payload_bytes / TILE_BYTES));
+                first
+            }
         };
         uploads.push(DoorEnemyTiles {
             first_sprite_tile: TileRef(
@@ -338,13 +370,14 @@ pub(crate) fn door_enemy_tiles(
 fn enemy_sheet(
     read: Reader<'_>,
     species: crate::enemy::Species,
+    payload_bytes: u16,
     sheets: &mut EnemySheets,
 ) -> Result<EnemyTileSource, Refused> {
     let source = EnemyTileSource::Species(
         species_id(species.key).ok_or_else(|| read.refused(Why::Unknown))?,
     );
     if let Entry::Vacant(sheet) = sheets.entry(source) {
-        let byte_count = usize::from(species.tile_bytes & !FIXED_TILE_PLACEMENT);
+        let byte_count = usize::from(payload_bytes);
         let bytes = read.bytes(species.tiles, byte_count)?;
         let _ = sheet.insert(
             crate::art::sheet(bytes, Depth::Four).ok_or_else(|| read.refused(Why::Layout))?,

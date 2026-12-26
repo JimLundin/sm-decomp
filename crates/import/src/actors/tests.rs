@@ -508,3 +508,80 @@ fn both_enemy_paths_refuse_incomplete_tiles_in_set_order() {
         Err(Refused::new("door enemy tile set", Why::Unknown))
     );
 }
+
+#[test]
+fn reordered_enemy_rows_keep_their_species_and_route_placement() {
+    let set = RomAddress::new(SETS, 0x9000);
+    let mut image = enemy_tile_fixture();
+    crate::rom::write_test_words(
+        &mut image,
+        set,
+        &[
+            CERES_DOOR_PLACE.address().offset,
+            0x3c80,
+            CERES_RIDLEY_PLACE.address().offset,
+            0x0120,
+            END_OF_SET,
+        ],
+    );
+    let rom = Lorom::new(&image);
+    let mut sheets = EnemySheets::new();
+    let arrivals = starting_enemy_tiles(rom, set, &mut sheets).unwrap();
+    let doors = door_enemy_tiles(rom, set, &mut sheets).unwrap();
+    let ridley = EnemyTileSource::Species(CERES_RIDLEY);
+    let door = EnemyTileSource::Species(CERES_DOOR);
+    assert_eq!(
+        arrivals,
+        [
+            data::assets::actors::EnemyTilePatch {
+                first_sheet_tile: TileRef(0),
+                source: EnemyTileSource::Common
+            },
+            data::assets::actors::EnemyTilePatch {
+                first_sheet_tile: TileRef(48),
+                source: door
+            },
+            data::assets::actors::EnemyTilePatch {
+                first_sheet_tile: TileRef(1089),
+                source: ridley
+            },
+        ],
+    );
+    assert_eq!(
+        doors,
+        [
+            data::assets::actors::DoorEnemyTiles {
+                first_sprite_tile: TileRef(48),
+                source: door
+            },
+            data::assets::actors::DoorEnemyTiles {
+                first_sprite_tile: TileRef(256),
+                source: ridley
+            },
+        ],
+    );
+    assert!(sheets.contains_key(&door));
+    assert!(sheets.contains_key(&ridley));
+}
+
+#[test]
+fn an_empty_enemy_set_only_admits_common_arrival_art() {
+    let set = RomAddress::new(SETS, 0x9000);
+    let mut image = enemy_tile_fixture();
+    crate::rom::write_test_words(&mut image, set, &[END_OF_SET]);
+    let rom = Lorom::new(&image);
+    let mut sheets = EnemySheets::new();
+    assert_eq!(
+        door_enemy_tiles(rom, set, &mut sheets).unwrap(),
+        Vec::<DoorEnemyTiles>::new()
+    );
+    assert_eq!(sheets.keys().next(), None);
+    assert_eq!(
+        starting_enemy_tiles(rom, set, &mut sheets).unwrap(),
+        [data::assets::actors::EnemyTilePatch {
+            first_sheet_tile: TileRef(0),
+            source: EnemyTileSource::Common
+        }],
+    );
+    assert_eq!(sheets.len(), 1);
+}
