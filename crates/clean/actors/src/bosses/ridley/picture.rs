@@ -1,3 +1,5 @@
+use core::num::Wrapping;
+
 use render::budget::Placing;
 use render::sprite::SpriteRequestIndex;
 use render::sprite::{
@@ -6,7 +8,7 @@ use render::sprite::{
 };
 use types::bounded::{Bounded, add_words};
 use types::bounded_quantity;
-use types::{Pair, Px};
+use types::{Pair, Px, shifted_pixel};
 
 use crate::bosses::ridley::Drawn;
 use crate::bosses::ridley::art::{LinkFigure, PictureFigure, RidleyArt};
@@ -296,7 +298,13 @@ impl BodyShake {
         match frames.predecessor() {
             Some(left) => ShakenBody {
                 place: Pair {
-                    x: place.x.wrapping_add(shake_offset(self.runs)),
+                    x: add_words(
+                        place.x.cast_unsigned(),
+                        shake_offset(self.runs).cast_unsigned(),
+                    )
+                    .value
+                    .get()
+                    .cast_signed(),
                     y: place.y,
                 },
                 frames_left: BodyShakeFrames(left),
@@ -332,9 +340,11 @@ const fn door_draw(
     position: Pair<Px>,
     shaking: u16,
 ) -> SpriteDrawRequest<'_> {
+    let Wrapping(x) = shifted_pixel(position.x, door_shift(shaking));
+    let Wrapping(lines) = position.y;
     let place = Pair {
-        x: position.x.0.cast_signed().wrapping_add(door_shift(shaking)),
-        y: (position.y.0 % DOOR_LINES).cast_signed(),
+        x: x.cast_signed(),
+        y: (lines % DOOR_LINES).cast_signed(),
     };
     SpriteDrawRequest {
         colours: DOOR_COLOURS,
