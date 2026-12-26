@@ -285,10 +285,12 @@ fn effect(
     if read.word(at)? != 0xc655 || first_word % 2 != 0 {
         return Err(read.refused(Why::Layout));
     }
-    let mut cursor = read.advance(at, 4)?;
-    if read.word(cursor)? == 0xc61e {
-        cursor = Place::new(PALETTES, read.word(read.advance(cursor, 2)?)?);
-    }
+    let header_end = read.advance(at, 4)?;
+    let mut cursor = if read.word(header_end)? == 0xc61e {
+        Place::new(PALETTES, read.word(read.advance(header_end, 2)?)?)
+    } else {
+        header_end
+    };
     let start = cursor.offset;
     let mut rows = Vec::with_capacity(row_count.saturating_add(1));
     for _ in 0..row_count {
@@ -300,20 +302,21 @@ fn effect(
             .into_iter()
             .map(|bits| Colour::new(bits).ok_or_else(|| read.refused(Why::Layout)))
             .collect::<Result<Vec<_>, _>>()?;
-        cursor = read.advance(cursor, colours_per_row.saturating_mul(2).saturating_add(2))?;
-        if read.word(cursor)? != 0xc595 {
+        let row_end = read.advance(cursor, colours_per_row.saturating_mul(2).saturating_add(2))?;
+        if read.word(row_end)? != 0xc595 {
             return Err(read.refused(Why::Layout));
         }
         rows.push(clip::show(colours, duration));
-        cursor = read.advance(cursor, 2)?;
+        cursor = read.advance(row_end, 2)?;
     }
+    let terminal_word = read.word(cursor)?;
     let terminal = match end {
         Ending::StartsOver
-            if read.word(cursor)? == 0xc61e && read.word(read.advance(cursor, 2)?)? == start =>
+            if terminal_word == 0xc61e && read.word(read.advance(cursor, 2)?)? == start =>
         {
             Ok(Step::Goto(StepIndex(0)))
         }
-        Ending::Ends if read.word(cursor)? == 0xc5cf => Ok(Step::End),
+        Ending::Ends if terminal_word == 0xc5cf => Ok(Step::End),
         Ending::StartsOver | Ending::Ends => Err(read.refused(Why::Layout)),
     }?;
     rows.push(terminal);
