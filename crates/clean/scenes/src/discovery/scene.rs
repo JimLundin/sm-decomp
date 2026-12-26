@@ -131,6 +131,8 @@ impl DiscoveryScene {
             .any(|part| !part.track.is_repeatable_descent())
         {
             Err("discovery droplet descent")
+        } else if self.droplets.len() > MOST_DROPLETS {
+            Err("production discovery exceeds the supported droplet count")
         } else {
             Ok(())
         }
