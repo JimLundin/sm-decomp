@@ -513,7 +513,7 @@ impl Run {
         self.exchanges.extend(
             requests
                 .iter()
-                .filter(|request| **request == Request::StandAndLock)
+                .filter(|&request| request == &Request::StandAndLock)
                 .map(|_| Exchange::Admitted),
         );
         if requests
@@ -575,7 +575,7 @@ impl Run {
     fn count(&self, exchange: Exchange) -> usize {
         self.exchanges
             .iter()
-            .filter(|seen| **seen == exchange)
+            .filter(|&seen| seen == &exchange)
             .count()
     }
 }
@@ -782,11 +782,11 @@ fn check_vector(vector: &Vector) {
     let events: Vec<Event> = requests.iter().filter_map(request_name).collect();
     let room_work = events
         .iter()
-        .filter(|event| **event == Event::ContinueRoom)
+        .filter(|&event| event == &Event::ContinueRoom)
         .count();
     let save_completions = requests
         .iter()
-        .filter(|request| **request == Request::FinishSaveWrite)
+        .filter(|&request| request == &Request::FinishSaveWrite)
         .count();
     let carried = requests.iter().find_map(|request| {
         if let Request::DispatchExplosion(explosion) = request {
