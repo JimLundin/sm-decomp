@@ -1219,44 +1219,59 @@ pub fn pictures(state: &State, phase: FlickerPhase, view: &DrawView) -> PictureI
         impact: Vec::new(),
     };
     for slot in ShotSlot::DESCENDING {
-        let projectile = &state.slots[slot];
-        let Some(intent) = picture_for(projectile, slot, phase, view) else {
-            continue;
-        };
-        match projectile {
-            ShotState::Free { .. } => {}
-            ShotState::Flying { .. } => intents.flying.push(intent),
-            ShotState::Impact { .. } => intents.impact.push(intent),
+        match picture_for(&state.slots[slot], slot, phase, view) {
+            Some(ShotPicture::Flying(intent)) => intents.flying.push(intent),
+            Some(ShotPicture::Impact(intent)) => intents.impact.push(intent),
+            None => {}
         }
     }
     intents
 }
+
+enum ShotPicture {
+    Flying(PictureIntent),
+    Impact(PictureIntent),
+}
+
 fn picture_for(
     projectile: &ShotState,
     slot: ShotSlot,
     phase: FlickerPhase,
     view: &DrawView,
-) -> Option<PictureIntent> {
-    let body = projectile.body()?;
-    let picture = body.picture?;
-    let impact = matches!(projectile, ShotState::Impact { .. });
-    if !impact && slot.even() != (phase == FlickerPhase::Odd) {
-        return None;
+) -> Option<ShotPicture> {
+    match projectile {
+        ShotState::Flying { body, .. } => {
+            if slot.even() == (phase == FlickerPhase::Odd) {
+                picture_at(body, slot, view).map(ShotPicture::Flying)
+            } else {
+                None
+            }
+        }
+        ShotState::Impact { body } => {
+            let picture = picture_at(body, slot, view);
+            let visible = match view {
+                DrawView::Normal(_) => picture.filter(|placed| placed.screen.is_within_impact()),
+                DrawView::Rotating(_) => picture,
+            };
+            visible.map(ShotPicture::Impact)
+        }
+        ShotState::Free { .. } => None,
     }
+}
+fn picture_at(body: &ShotBody, slot: ShotSlot, view: &DrawView) -> Option<PictureIntent> {
+    let picture = body.picture?;
     let screen = match view {
         DrawView::Normal(origin) => origin.relative_centre(body.centre()),
         DrawView::Rotating(centres) => centres[slot],
     };
-    if !screen.is_within_height()
-        || (impact && matches!(view, DrawView::Normal(_)) && !screen.is_within_impact())
-    {
-        None
-    } else {
+    if screen.is_within_height() {
         Some(PictureIntent {
             slot,
             picture,
             screen,
         })
+    } else {
+        None
     }
 }
 
