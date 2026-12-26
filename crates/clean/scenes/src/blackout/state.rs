@@ -67,12 +67,16 @@ pub struct FinishedPasses(pub u16);
 impl FinishedPasses {
     #[must_use]
     pub const fn counted_up(self) -> Self {
-        Self(self.0.wrapping_add(1))
+        self.counted_on(CompletedFrames::ONE)
     }
 
     #[must_use]
     pub const fn counted_on(self, completed: CompletedFrames) -> Self {
-        Self(self.0.wrapping_add(completed.get()))
+        Self(
+            types::bounded::add_words(self.0, completed.get())
+                .value
+                .get(),
+        )
     }
 
     #[must_use]
