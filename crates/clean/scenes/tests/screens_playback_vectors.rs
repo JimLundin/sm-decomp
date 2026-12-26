@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use player::intro_turns::EntryLock;
 use scenes::playback::{
@@ -274,7 +274,7 @@ fn timeline(id: &str, holds: &[HoldRecord]) -> Vec<PadHold> {
     holds.iter().map(|hold| hold.hold(id)).collect()
 }
 
-fn scene_pad(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> ScenePad {
+fn scene_pad(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> ScenePad {
     let fallback = &invented["default"];
     let invented_own = invented.get(&vector.id);
     let chosen = vector.content.as_ref().or(invented_own);
@@ -298,7 +298,7 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("screens-playback").expect("the vector file reads")
 }
 
-fn invented() -> HashMap<String, ContentRecord> {
+fn invented() -> BTreeMap<String, ContentRecord> {
     toml::from_str(INVENTED).expect("the invented holds read")
 }
 
@@ -332,7 +332,7 @@ fn readings(vector: &Vector, start: Option<SceneStart>) -> Option<TurnReadings> 
     })
 }
 
-fn run(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> Vec<String> {
+fn run(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> Vec<String> {
     let id = &vector.id;
     let scene_pad = scene_pad(vector, invented);
     let mut state = phase(id, &vector.before);
