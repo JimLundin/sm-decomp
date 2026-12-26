@@ -44,17 +44,50 @@ impl<Id, Address> NativeLocation<Id, Address> {
     }
 }
 
-const PLACES: [NativeLocation<RoomId, u16>; 10] = [
-    NativeLocation::new(MORPH_BALL_ROOM, 0x9e9f),
-    NativeLocation::new(CERES_ELEVATOR_ROOM, 0xdf45),
-    NativeLocation::new(FALLING_TILE_ROOM, 0xdf8d),
-    NativeLocation::new(MAGNET_STAIRS_ROOM, 0xdfd7),
-    NativeLocation::new(DEAD_SCIENTIST_ROOM, 0xe021),
-    NativeLocation::new(ESCAPE_ROOM_58, 0xe06b),
-    NativeLocation::new(CERES_RIDLEY_ROOM, 0xe0b5),
-    NativeLocation::new(GREEN_HILL_ZONE, 0x9e52),
-    NativeLocation::new(CONSTRUCTION_ZONE, 0x9f11),
-    NativeLocation::new(BLUE_BRINSTAR_ELEVATOR_ROOM, 0x97b5),
+#[derive(Clone, Copy)]
+enum EnemyTiles {
+    None,
+    Initial,
+    Passage,
+}
+
+#[derive(Clone, Copy)]
+struct NativeRoom {
+    id: RoomId,
+    address: u16,
+    enemy_tiles: EnemyTiles,
+}
+
+impl NativeRoom {
+    const fn new(id: RoomId, address: u16, enemy_tiles: EnemyTiles) -> Self {
+        Self {
+            id,
+            address,
+            enemy_tiles,
+        }
+    }
+
+    fn decode(self, rom: Lorom<'_>) -> Result<room::Room, Refused> {
+        room::decode(rom, RoomKey::from_room_pointer(self.address))
+            .map_err(|error| error.in_record(&format!("world room {}", self.id.0)))
+    }
+}
+
+fn native_room(id: RoomId) -> Option<NativeRoom> {
+    PLACES.iter().find(|entry| entry.id == id).copied()
+}
+
+const PLACES: [NativeRoom; 10] = [
+    NativeRoom::new(MORPH_BALL_ROOM, 0x9e9f, EnemyTiles::None),
+    NativeRoom::new(CERES_ELEVATOR_ROOM, 0xdf45, EnemyTiles::Initial),
+    NativeRoom::new(FALLING_TILE_ROOM, 0xdf8d, EnemyTiles::None),
+    NativeRoom::new(MAGNET_STAIRS_ROOM, 0xdfd7, EnemyTiles::None),
+    NativeRoom::new(DEAD_SCIENTIST_ROOM, 0xe021, EnemyTiles::None),
+    NativeRoom::new(ESCAPE_ROOM_58, 0xe06b, EnemyTiles::None),
+    NativeRoom::new(CERES_RIDLEY_ROOM, 0xe0b5, EnemyTiles::Passage),
+    NativeRoom::new(GREEN_HILL_ZONE, 0x9e52, EnemyTiles::None),
+    NativeRoom::new(CONSTRUCTION_ZONE, 0x9f11, EnemyTiles::None),
+    NativeRoom::new(BLUE_BRINSTAR_ELEVATOR_ROOM, 0x97b5, EnemyTiles::None),
 ];
 
 const ROOM_BANK: u8 = 0x8f;
@@ -87,10 +120,7 @@ const TILESETS: [NativeLocation<TilesetId, TilesetIndex>; 7] = [
 
 #[must_use]
 pub fn key(id: RoomId) -> Option<RoomKey> {
-    PLACES
-        .iter()
-        .find(|entry| entry.id == id)
-        .map(|entry| RoomKey::from_room_pointer(entry.address))
+    native_room(id).map(|entry| RoomKey::from_room_pointer(entry.address))
 }
 
 #[must_use]
@@ -142,9 +172,12 @@ pub fn version_places(rom: Lorom<'_>, id: RoomId) -> Result<Vec<VersionPlaces>, 
         .collect())
 }
 
+fn configured_room(id: RoomId) -> Result<NativeRoom, Refused> {
+    native_room(id).ok_or_else(|| room_refusal(id, "registry", Why::Unknown))
+}
+
 fn decode(rom: Lorom<'_>, id: RoomId) -> Result<room::Room, Refused> {
-    let key = key(id).ok_or_else(|| room_refusal(id, "registry", Why::Unknown))?;
-    room::decode(rom, key).map_err(|error| error.in_record(&format!("world room {}", id.0)))
+    configured_room(id)?.decode(rom)
 }
 
 struct ImportedWorld {
@@ -159,7 +192,15 @@ pub fn import(rom: Lorom<'_>, ids: &[RoomId]) -> Result<World, Refused> {
     };
     let rooms = ids
         .iter()
-        .map(|&id| from_decoded(rom, id, decode(rom, id)?, &mut imported))
+        .map(|&id| {
+            let configuration = configured_room(id)?;
+            from_decoded(
+                rom,
+                configuration,
+                configuration.decode(rom)?,
+                &mut imported,
+            )
+        })
         .collect::<Result<Vec<_>, _>>()?;
     World::with_enemy_sheets(
         rooms,
@@ -282,10 +323,11 @@ impl ImportedWorld {
 
 fn from_decoded(
     rom: Lorom<'_>,
-    from: RoomId,
+    configuration: NativeRoom,
     decoded: room::Room,
     imported: &mut ImportedWorld,
 ) -> Result<Room, Refused> {
+    let from = configuration.id;
     let list = decoded.doors.at;
     let mut doors = decoded
         .doors
@@ -295,7 +337,7 @@ fn from_decoded(
         .map(|(place, &door)| imported.door(rom, NativeDoor { from, list, place }, door))
         .collect::<Result<Vec<world::PlacedDoor>, Refused>>()?;
     let source = VersionSource {
-        room: from,
+        room: configuration,
         size: decoded.size,
     };
     let mut conditional = decoded
@@ -391,13 +433,16 @@ fn condition(room: RoomId, condition: room::Condition) -> Result<world::Conditio
 
 #[derive(Clone, Copy)]
 struct VersionSource {
-    room: RoomId,
+    room: NativeRoom,
     size: Screens,
 }
 
 impl VersionSource {
     fn validate_shape(self, state: &RoomState) -> Result<(), Refused> {
-        let Self { room, size } = self;
+        let Self {
+            room: NativeRoom { id: room, .. },
+            size,
+        } = self;
         if state.layers.layer1.len() == size.blocks() {
             Ok(())
         } else {
@@ -412,13 +457,18 @@ impl VersionSource {
     }
 }
 
+struct EnemyTileLoads {
+    starting_enemy_tiles: Vec<data::assets::actors::EnemyTilePatch>,
+    door_enemy_tiles: Vec<data::assets::actors::DoorEnemyTiles>,
+}
+
 fn version(
     image: Lorom<'_>,
     source: VersionSource,
     state: RoomState,
     enemy_sheets: &mut EnemySheets,
 ) -> Result<Version, Refused> {
-    let room = source.room;
+    let room = source.room.id;
     let index = TilesetIndex(state.tileset);
     let tileset = TILESETS
         .iter()
@@ -438,27 +488,45 @@ fn version(
         (ROOM_BANK, 0xc97b) => Ok(RoomSetup::CeresRidleyHaze),
         _ => Err(room_refusal(room, "setup", Why::Unknown)),
     }?;
+    let music = data::assets::music::room_music(state.music.data, state.music.track)
+        .ok_or_else(|| room_refusal(room, "music", Why::Unknown))?;
+    let level = state.layers.layer1;
+    let scrolls = state.scroll_areas;
+    let plms = state.plms;
+    let enemies = crate::actors::graphics_set(image, state.enemy_set).map_err(in_room)?;
+    let EnemyTileLoads {
+        starting_enemy_tiles,
+        door_enemy_tiles,
+    } = match source.room.enemy_tiles {
+        EnemyTiles::None => EnemyTileLoads {
+            starting_enemy_tiles: Vec::new(),
+            door_enemy_tiles: Vec::new(),
+        },
+        EnemyTiles::Initial => EnemyTileLoads {
+            starting_enemy_tiles: crate::actors::starting_enemy_tiles(
+                image,
+                state.enemy_set,
+                enemy_sheets,
+            )
+            .map_err(in_room)?,
+            door_enemy_tiles: Vec::new(),
+        },
+        EnemyTiles::Passage => EnemyTileLoads {
+            starting_enemy_tiles: Vec::new(),
+            door_enemy_tiles: crate::actors::door_enemy_tiles(image, state.enemy_set, enemy_sheets)
+                .map_err(in_room)?,
+        },
+    };
     Ok(Version {
-        music: data::assets::music::room_music(state.music.data, state.music.track)
-            .ok_or_else(|| room_refusal(room, "music", Why::Unknown))?,
-        level: state.layers.layer1,
-        scrolls: state.scroll_areas,
+        music,
+        level,
+        scrolls,
         tileset,
         back,
-        plms: state.plms,
-        enemies: crate::actors::graphics_set(image, state.enemy_set).map_err(in_room)?,
-        starting_enemy_tiles: if room == CERES_ELEVATOR_ROOM {
-            crate::actors::starting_enemy_tiles(image, state.enemy_set, enemy_sheets)
-                .map_err(in_room)?
-        } else {
-            Vec::new()
-        },
-        door_enemy_tiles: if room == CERES_RIDLEY_ROOM {
-            crate::actors::door_enemy_tiles(image, state.enemy_set, enemy_sheets)
-                .map_err(in_room)?
-        } else {
-            Vec::new()
-        },
+        plms,
+        enemies,
+        starting_enemy_tiles,
+        door_enemy_tiles,
         population: crate::actors::room_population(image, state.enemy_population)
             .map_err(in_room)?,
         setup,

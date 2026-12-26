@@ -7,7 +7,7 @@ use super::{
     RomAddress, Room, RoomId, RoomSetup, RoomState, ScreenCoordinate, Screens, TILESETS,
     TilesetIndex, Version, VersionSource, Why, World, arrival, check_mounted_vents, condition,
     decode, door_rule, doorway, from_decoded, has_mounted_vents, id, import, item_lighting, key,
-    room, room_refusal, tileset_index, version, version_places, world,
+    native_room, room, room_refusal, tileset_index, version, version_places, world,
 };
 use data::assets::tilesets::{self, TILESETS as REGISTERED_TILESETS};
 use data::assets::world::doorways::{self, DOORWAYS as REGISTERED_DOORWAYS};
@@ -338,7 +338,7 @@ fn imported_room_lighting_survives_unrelated_header_flags() {
         };
         from_decoded(
             cartridge.lorom(),
-            CERES_ELEVATOR_ROOM,
+            native_room(CERES_ELEVATOR_ROOM).unwrap(),
             room,
             &mut ImportedWorld {
                 doorways: BTreeMap::new(),
@@ -384,7 +384,7 @@ fn a_version_short_of_blocks_or_scroll_areas_or_with_unknown_setup_code_is_refus
         version(
             cartridge.lorom(),
             VersionSource {
-                room: id,
+                room: native_room(id).unwrap(),
                 size: decoded.size,
             },
             state,
@@ -589,4 +589,274 @@ fn the_imported_shafts_escape_holds_mounted_vents_and_every_way_in_runs_its_entr
             .flat_map(|version| &version.population)
             .any(|entry| entry.family == world::ActorFamily::Ridley)
     );
+}
+
+struct SyntheticEnemyRead {
+    image: Vec<u8>,
+    set: RomAddress,
+    population: RomAddress,
+}
+
+impl SyntheticEnemyRead {
+    fn new() -> Self {
+        const SET_END: u16 = 0xffff;
+        const POPULATION_END: u16 = 0xffff;
+        const SET_BYTES: usize = 4;
+        let set = RomAddress::new(0, 0x8100);
+        let population = RomAddress::new(0, 0x8200);
+        let species = crate::enemy::SpeciesKey::MORPH_BALL_EYE;
+        let mut image = vec![0; 1 << 22];
+        let end = set.advance(SET_BYTES).unwrap();
+        crate::rom::write_test_words(&mut image, set, &[species.0, 0]);
+        crate::rom::write_test_words(&mut image, end, &[SET_END]);
+        crate::rom::write_test_words(&mut image, population, &[POPULATION_END, 0]);
+        crate::rom::write_test_words(&mut image, species.address(), &[32]);
+        Self {
+            image,
+            set,
+            population,
+        }
+    }
+
+    fn decoded(&self) -> RoomState {
+        let unused = RomAddress::new(0, 0);
+        let size = Screens {
+            width: 1,
+            height: 1,
+        };
+        RoomState {
+            at: unused,
+            level: room::LevelData {
+                at: unused,
+                bytes: Vec::new(),
+            },
+            layers: crate::level::Level {
+                layer1: vec![data::level::Block::default(); size.blocks()],
+                layer2: None,
+            },
+            tileset: tileset_index(CERES_ELEVATOR).unwrap().0,
+            music: room::Music { data: 0, track: 0 },
+            fx: unused,
+            enemy_population: self.population,
+            enemy_set: self.set,
+            layer2_scroll: [0; 2],
+            scroll: unused,
+            scroll_areas: Vec::from([data::level::ScrollArea::Red]),
+            special_xray_blocks: unused,
+            main_code: unused,
+            plm_population: unused,
+            plms: data::plm::PlmPopulation::default(),
+            scroll_lists: crate::plm::ScrollLists(Vec::new()),
+            library_background: unused,
+            setup_code: RomAddress::new(ROOM_BANK, 0x91bc),
+        }
+    }
+}
+
+#[test]
+fn room_configuration_selects_tile_admission() {
+    use super::{EnemyTiles, NativeRoom};
+    use data::assets::{
+        actors::{EnemyTileSource, MORPH_BALL_EYE},
+        art::TileSheet,
+    };
+
+    let synthetic = SyntheticEnemyRead::new();
+    let image = Lorom::new(&synthetic.image);
+    let invented = NativeRoom::new(RoomId(241), 0x8700, EnemyTiles::None);
+    let source = VersionSource {
+        room: invented,
+        size: Screens {
+            width: 1,
+            height: 1,
+        },
+    };
+    let mut sheets = EnemySheets::new();
+    let state = synthetic.decoded();
+    let absent = version(image, source, state.clone(), &mut sheets).unwrap();
+    assert_eq!(absent.starting_enemy_tiles.as_slice(), []);
+    assert_eq!(absent.door_enemy_tiles.as_slice(), []);
+    assert!(sheets.is_empty());
+    assert_eq!(absent.enemies.first().unwrap().species, MORPH_BALL_EYE);
+    let species = EnemyTileSource::Species(MORPH_BALL_EYE);
+    let cached = TileSheet(Vec::from([data::assets::art::Tile::default()]));
+    let _ = sheets.insert(EnemyTileSource::Common, cached.clone());
+    let _ = sheets.insert(species, cached.clone());
+
+    let initial = version(
+        image,
+        VersionSource {
+            room: NativeRoom {
+                enemy_tiles: EnemyTiles::Initial,
+                ..invented
+            },
+            ..source
+        },
+        state.clone(),
+        &mut sheets,
+    )
+    .unwrap();
+    assert_eq!(
+        initial
+            .starting_enemy_tiles
+            .iter()
+            .map(|patch| patch.source)
+            .collect::<Vec<_>>(),
+        [EnemyTileSource::Common, species]
+    );
+    assert_eq!(initial.door_enemy_tiles.as_slice(), []);
+
+    let other = NativeRoom {
+        id: RoomId(242),
+        enemy_tiles: EnemyTiles::Initial,
+        ..invented
+    };
+    let moved = version(
+        image,
+        VersionSource {
+            room: other,
+            ..source
+        },
+        state.clone(),
+        &mut sheets,
+    )
+    .unwrap();
+    assert_eq!(moved.starting_enemy_tiles, initial.starting_enemy_tiles);
+
+    let passage = version(
+        image,
+        VersionSource {
+            room: NativeRoom {
+                enemy_tiles: EnemyTiles::Passage,
+                ..invented
+            },
+            ..source
+        },
+        state,
+        &mut sheets,
+    )
+    .unwrap();
+    assert_eq!(passage.starting_enemy_tiles.as_slice(), []);
+    let [upload] = passage.door_enemy_tiles.as_slice() else {
+        panic!("expected a single passage upload");
+    };
+    assert_eq!(upload.source, species);
+    assert_eq!(upload.first_sprite_tile.0, 0x100);
+    assert_eq!(sheets.get(&species), Some(&cached));
+    assert_eq!(sheets.get(&EnemyTileSource::Common), Some(&cached));
+}
+
+#[test]
+fn room_configuration_reaches_every_version() {
+    use super::{EnemyTiles, NativeRoom};
+    use data::assets::{
+        actors::{EnemyTileSource, MORPH_BALL_EYE},
+        art::TileSheet,
+    };
+
+    let synthetic = SyntheticEnemyRead::new();
+    let image = Lorom::new(&synthetic.image);
+    let source = NativeRoom::new(RoomId(242), 0x8700, EnemyTiles::Passage);
+    let room = room::Room {
+        key: data::room::RoomKey::from_room_pointer(source.address),
+        index: 0,
+        area: data::room::Area::Ceres,
+        map_position: data::room::MapPosition::default(),
+        size: Screens {
+            width: 1,
+            height: 1,
+        },
+        scrollers: data::room::Scrollers { up: 0, down: 0 },
+        cre: 0,
+        doors: room::DoorList {
+            at: synthetic.set,
+            doors: Vec::new(),
+        },
+        conditional: Vec::from([room::ConditionalState {
+            condition: room::Condition::MorphBall,
+            state: synthetic.decoded(),
+        }]),
+        default: synthetic.decoded(),
+    };
+    let species = EnemyTileSource::Species(MORPH_BALL_EYE);
+    let mut imported = ImportedWorld {
+        enemy_sheets: EnemySheets::from([(species, TileSheet::default())]),
+        doorways: BTreeMap::new(),
+    };
+    let loaded = from_decoded(image, source, room, &mut imported).unwrap();
+    let [conditional] = loaded.conditional.as_slice() else {
+        panic!("expected one conditional version");
+    };
+    assert_eq!(
+        conditional.condition,
+        world::Condition::Has(world::Item::MorphBall)
+    );
+    let expected = [data::assets::actors::DoorEnemyTiles {
+        first_sprite_tile: data::assets::art::TileRef(0x100),
+        source: species,
+    }];
+    assert_eq!(conditional.version.door_enemy_tiles, expected);
+    assert_eq!(loaded.default.door_enemy_tiles, expected);
+    assert_eq!(conditional.version.starting_enemy_tiles.as_slice(), []);
+    assert_eq!(loaded.default.starting_enemy_tiles.as_slice(), []);
+}
+
+#[test]
+fn selected_reader_refusal_precedes_population() {
+    use super::{EnemyTiles, NativeRoom};
+    use data::assets::{
+        actors::{EnemyTileSource, MORPH_BALL_EYE},
+        art::TileSheet,
+    };
+
+    let synthetic = SyntheticEnemyRead::new();
+    let image = Lorom::new(&synthetic.image);
+    let known = NativeRoom::new(RoomId(243), 0x8800, EnemyTiles::Passage);
+    let source = VersionSource {
+        room: known,
+        size: Screens {
+            width: 1,
+            height: 1,
+        },
+    };
+    let malformed = RoomState {
+        enemy_population: RomAddress::new(0, 1),
+        ..synthetic.decoded()
+    };
+    let mut sheets = EnemySheets::new();
+    let state = synthetic.decoded();
+    let missing = version(image, source, state, &mut sheets).unwrap_err();
+    assert_eq!(missing.why, Why::Unknown);
+    assert!(sheets.is_empty());
+
+    let delayed = version(image, source, malformed.clone(), &mut sheets).unwrap_err();
+    assert_eq!(delayed, missing);
+    let skip = VersionSource {
+        room: NativeRoom {
+            enemy_tiles: EnemyTiles::None,
+            ..known
+        },
+        ..source
+    };
+    let population = version(image, skip, malformed, &mut sheets).unwrap_err();
+    assert_ne!(population, missing);
+    assert_eq!(population.why, Why::Unknown);
+    assert!(sheets.is_empty());
+
+    let normal = synthetic.decoded();
+    let species = EnemyTileSource::Species(MORPH_BALL_EYE);
+    let _ = sheets.insert(species, TileSheet::default());
+    assert!(version(image, source, normal, &mut sheets).is_ok());
+
+    let mut unknown_species = synthetic;
+    crate::rom::write_test_words(&mut unknown_species.image, unknown_species.set, &[1]);
+    let unknown = version(
+        Lorom::new(&unknown_species.image),
+        source,
+        unknown_species.decoded(),
+        &mut sheets,
+    )
+    .unwrap_err();
+    assert_eq!(unknown.why, Why::Unknown);
+    assert_ne!(unknown, missing);
 }
