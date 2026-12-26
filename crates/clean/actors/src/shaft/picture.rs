@@ -3,7 +3,7 @@ use std::ops::{Add, Sub};
 
 use serde::{Deserialize, Serialize};
 
-use types::bounded::{Bounded, add_words};
+use types::bounded::{Bounded, add_words, subtract_words};
 
 use crate::clock::ActorClock;
 use crate::slots::Slot;
@@ -25,11 +25,15 @@ impl From<types::Pair<types::Px>> for RoomPoint {
     }
 }
 
+const fn screen_difference(position: u16, origin: u16) -> i16 {
+    subtract_words(position, origin).cast_signed()
+}
+
 impl RoomPoint {
     pub(crate) const fn relative_to(self, view: Self) -> ScreenPoint {
         ScreenPoint {
-            x: i16::from_ne_bytes(self.x.wrapping_sub(view.x).to_ne_bytes()),
-            y: i16::from_ne_bytes(self.y.wrapping_sub(view.y).to_ne_bytes()),
+            x: screen_difference(self.x, view.x),
+            y: screen_difference(self.y, view.y),
         }
     }
 }
@@ -97,8 +101,8 @@ impl Sub<Displacement> for ScreenPoint {
 
     fn sub(self, offset: Displacement) -> Self {
         Self {
-            x: self.x.wrapping_sub(offset.dx),
-            y: self.y.wrapping_sub(offset.dy),
+            x: screen_difference(self.x.cast_unsigned(), offset.dx.cast_unsigned()),
+            y: screen_difference(self.y.cast_unsigned(), offset.dy.cast_unsigned()),
         }
     }
 }
@@ -108,8 +112,8 @@ impl Sub for ScreenPoint {
 
     fn sub(self, other: Self) -> Displacement {
         Displacement {
-            dx: self.x.wrapping_sub(other.x),
-            dy: self.y.wrapping_sub(other.y),
+            dx: screen_difference(self.x.cast_unsigned(), other.x.cast_unsigned()),
+            dy: screen_difference(self.y.cast_unsigned(), other.y.cast_unsigned()),
         }
     }
 }
