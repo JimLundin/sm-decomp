@@ -165,7 +165,7 @@ impl DrawGroup {
     ) {
         match self {
             Self::Encounter(figures) => {
-                layers.push(SpriteLayer::SceneObjects);
+                layers.push(CinematicSpritePolicy::LAYER);
                 requests.extend(figures.iter().enumerate().filter_map(scene_request));
             }
             Self::Room => {
@@ -240,7 +240,7 @@ impl Publication {
             group.append(&mut layers, &mut requests, room);
         }
         if layers.is_empty() {
-            layers.push(SpriteLayer::SceneObjects);
+            layers.push(CinematicSpritePolicy::LAYER);
         }
         let order = SpriteFrameOrder::new(layers)?;
         Some(sprite::frame(Rules::REFERENCE, &order, &requests))

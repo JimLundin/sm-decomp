@@ -44,6 +44,8 @@ pub struct CinematicSpritePolicy {
 }
 
 impl CinematicSpritePolicy {
+    pub const LAYER: SpriteLayer = SpriteLayer::SceneObjects;
+
     #[must_use]
     pub const fn windowed(rank: SpriteRank) -> Self {
         Self {
@@ -65,7 +67,7 @@ impl CinematicSpritePolicy {
         row: SpriteColourRow,
     ) -> SpriteDrawRequest<'_> {
         SpriteDrawRequest {
-            layer: SpriteLayer::SceneObjects,
+            layer: Self::LAYER,
             rank: self.rank,
             figure,
             place,

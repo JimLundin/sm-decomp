@@ -7,7 +7,7 @@ use crate::explosion::state::{
 };
 use render::budget;
 use render::plane::{transform, whole_pixel};
-use render::sprite::{self, SpriteDrawRequest, SpriteFrameOrder, SpriteLayer, SpriteRank};
+use render::sprite::{self, SpriteDrawRequest, SpriteFrameOrder, SpriteRank};
 use types::Pair;
 
 use super::report::{
@@ -106,7 +106,7 @@ impl ExplosionScene {
         let picture = PublishedPicture {
             sprite_frame: sprite::frame(
                 sprite_budget,
-                &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
+                &SpriteFrameOrder::only(CinematicSpritePolicy::LAYER),
                 &requests,
             ),
             plane: transform(state.pose),

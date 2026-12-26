@@ -5,7 +5,7 @@ use crate::flight::state::{
 };
 use render::budget;
 use render::sprite::{
-    SpriteDrawRequest, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpriteRank, SpriteRequestIndex,
+    SpriteDrawRequest, SpriteFrame, SpriteFrameOrder, SpriteRank, SpriteRequestIndex,
     SpriteRequestOutcome, frame,
 };
 
@@ -60,7 +60,7 @@ pub(super) fn drawn(
     }
     let sprite_frame = frame(
         sprite_budget,
-        &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
+        &SpriteFrameOrder::only(CinematicSpritePolicy::LAYER),
         &requests,
     );
     sprites_drawn.retain(|sprite| {
