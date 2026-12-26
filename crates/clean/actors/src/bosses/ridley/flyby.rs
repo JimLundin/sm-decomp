@@ -11,8 +11,8 @@ use types::bounded_quantity;
 use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize};
 use types::{Pair, Picture};
 
-use crate::bosses::ridley::angle::{QUARTER_TURN, WHOLE_TURN, sine};
 use crate::population::stage::Stage;
+use render::plane::PlaneAngle;
 
 const MAX_ZOOM: u16 = 2048;
 const SCALE: u16 = 256;
@@ -312,9 +312,11 @@ const fn next_wings(beat: FlybyWingBeat) -> FlybyWingBeat {
 }
 
 fn matrix(turn: FlybyTurn, zoom: FlybyZoom) -> [i32; 4] {
-    let angle = turn.0 / WHOLE_TURN;
-    let scaled = |phase| sine(phase).saturating_mul(i32::from(zoom.units())) / COEFFICIENT_SCALE;
-    let s = scaled(angle);
-    let c = scaled(angle.wrapping_add(QUARTER_TURN));
+    let [_, high] = turn.0.to_le_bytes();
+    let angle = PlaneAngle(high);
+    let scaled =
+        |ratio| i32::from(ratio).saturating_mul(i32::from(zoom.units())) / COEFFICIENT_SCALE;
+    let s = scaled(angle.sine());
+    let c = scaled(angle.cosine());
     [c, s, s.saturating_neg(), c]
 }

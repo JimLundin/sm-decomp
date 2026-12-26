@@ -6,11 +6,12 @@ use types::bounded::Bounded;
 use types::bounded_quantity;
 use types::{Pair, Px};
 
-use crate::bosses::ridley::angle::{QUARTER_TURN, sine};
+use crate::bosses::ridley::angle::QUARTER_TURN;
 use crate::bosses::ridley::phase::RidleyPhase;
 use crate::bosses::ridley::tail::aim::TailAim;
 use crate::bosses::ridley::tail::{TailCurl, place_at_rest};
 use crate::population::contact::Her;
+use render::plane::PlaneAngle;
 
 pub const TAIL_SEGMENTS: usize = 7;
 const PIXEL: u16 = 256;
@@ -478,7 +479,8 @@ impl TailSegment {
 
 fn projected(TailAngle(angle): TailAngle, length: TailLength) -> i16 {
     let pixels = i32::from(length.subpixels() / PIXEL);
-    let offset = sine(angle)
+    let [phase_byte, _] = angle.to_le_bytes();
+    let offset = i32::from(PlaneAngle(phase_byte).sine())
         .saturating_mul(pixels)
         .div_euclid(i32::from(PIXEL));
     let [low, high, ..] = offset

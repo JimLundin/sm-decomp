@@ -16,6 +16,19 @@ const QUARTER_SINE: [i16; 65] = [
     255, 255, 255, 256,
 ];
 
+const PHASE_COUNT: usize = 1 << u8::BITS;
+const SINE: [i16; PHASE_COUNT] = {
+    let mut coefficients = [0; PHASE_COUNT];
+    let mut remaining: &mut [i16] = &mut coefficients;
+    let mut phase = 0_u8;
+    while let [next, rest @ ..] = remaining {
+        *next = PlaneAngle(phase).reflected_sine();
+        remaining = rest;
+        phase = phase.saturating_add(1);
+    }
+    coefficients
+};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlaneAngle(pub u8);
 
@@ -28,7 +41,15 @@ impl PlaneAngle {
     }
 
     #[must_use]
+    #[inline]
     pub const fn sine(self) -> i16 {
+        match SINE.split_at_checked(types::bounded::byte_index(self.0)) {
+            Some((_, [coefficient, ..])) => *coefficient,
+            Some(_) | None => 0,
+        }
+    }
+
+    const fn reflected_sine(self) -> i16 {
         let within_half = self.0 % HALF_TURN;
         let quarter = QUARTER_TURN.cast_unsigned();
         let step = if within_half <= quarter {
@@ -48,6 +69,7 @@ impl PlaneAngle {
     }
 
     #[must_use]
+    #[inline]
     pub const fn cosine(self) -> i16 {
         self.turned(QUARTER_TURN).sine()
     }
