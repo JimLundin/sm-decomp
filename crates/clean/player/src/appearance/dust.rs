@@ -2,6 +2,7 @@ use core::num;
 
 use enum_map::{Enum, EnumMap, enum_map};
 use serde::{Deserialize, Serialize};
+use types::bounded::subtract_words;
 use types::{Pair, Px, Side};
 
 pub type RoomPoint = Pair<Px>;
@@ -123,7 +124,14 @@ impl DustDrawing {
 const WALL_OFFSET: Px = num::Wrapping(6);
 const ABOVE_FEET: Px = num::Wrapping(1);
 const RISE: Px = num::Wrapping(1);
-const HALF_SPRITE: Px = num::Wrapping(4);
+const HALF_SPRITE: u16 = 4;
+
+fn sprite_corner(
+    num::Wrapping(centre): Px,
+    num::Wrapping(view): Px,
+) -> Result<u8, num::TryFromIntError> {
+    u8::try_from(subtract_words(subtract_words(centre, view), HALF_SPRITE))
+}
 
 impl Dust {
     fn spawn(centre: RoomPoint, facing: Side, half_height: u16, clip: DustClip) -> Self {
@@ -181,10 +189,10 @@ impl Dust {
     }
 
     pub(crate) fn placement(self, view: RoomPoint) -> DustPlacement {
-        let Ok(left) = u8::try_from((self.centre.x - view.x - HALF_SPRITE).0) else {
+        let Ok(left) = sprite_corner(self.centre.x, view.x) else {
             return DustPlacement::None;
         };
-        let Ok(top) = u8::try_from((self.centre.y - view.y - HALF_SPRITE).0) else {
+        let Ok(top) = sprite_corner(self.centre.y, view.y) else {
             return DustPlacement::HorizontalOnly { left };
         };
         DustPlacement::SmallSprite {
