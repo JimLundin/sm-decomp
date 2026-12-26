@@ -87,8 +87,10 @@ impl Inventory {
             }
             Supply::Ammo(ammo) => {
                 let stock = &mut supplies.ammunition[ammo];
-                stock.capacity = add_words(stock.capacity, amount).value.get();
-                stock.count = add_words(stock.count, amount).value.get();
+                *stock = types::supplies::Stock {
+                    capacity: add_words(stock.capacity, amount).value.get(),
+                    count: add_words(stock.count, amount).value.get(),
+                };
                 None
             }
         }
