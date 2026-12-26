@@ -856,11 +856,13 @@ fn capped_draws(report: &FlightReport) -> Vec<Draw> {
         .sprite_frame
         .outcomes
         .iter()
-        .filter_map(|outcome| match outcome {
+        .filter_map(|&outcome| match outcome {
             SpriteRequestOutcome::Admitted {
-                written, capped, ..
+                written: Pieces(written),
+                capped: Pieces(capped),
+                ..
             } => {
-                let count = written.0.strict_add(capped.0);
+                let count = written.strict_add(capped);
                 if count > 0 {
                     Some(Draw::Capped(Pieces(count)))
                 } else {
