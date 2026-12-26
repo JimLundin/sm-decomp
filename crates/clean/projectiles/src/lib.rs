@@ -16,6 +16,7 @@ pub use domain::{
 };
 use sound::{CueId, EffectOffer};
 use types::Pair;
+use types::bounded::{add_words, subtract_words};
 use types::weapons::{FiringDirection, UpdateMode};
 
 const BYTE_BITS: u32 = 8;
@@ -392,10 +393,8 @@ impl EdgeGeometry {
             radius_along.far_edge(along)
         };
         let start = radius_across.near_edge(cross_centre);
-        let span_minus_one = radius_across
-            .far_edge(cross_centre)
-            .wrapping_sub(start & CELL_MASK)
-            >> CELL_BITS;
+        let span_minus_one =
+            subtract_words(radius_across.far_edge(cross_centre), start & CELL_MASK) >> CELL_BITS;
         Self {
             leading,
             start,
@@ -429,11 +428,12 @@ impl Radius {
     }
 
     fn near_edge(self, centre: u16) -> u16 {
-        centre.wrapping_sub(u16::from(self.0))
+        subtract_words(centre, u16::from(self.0))
     }
 
     fn far_edge(self, centre: u16) -> u16 {
-        centre.wrapping_add_signed(i16::from(self.0).saturating_sub(1))
+        let exclusive = add_words(centre, u16::from(self.0)).value.get();
+        subtract_words(exclusive, 1)
     }
 
     fn along(self, axis: i16) -> i16 {
