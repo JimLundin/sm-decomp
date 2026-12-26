@@ -254,31 +254,56 @@ impl State {
     }
 }
 
-impl super::State {
-    fn publish_tileset(
-        &mut self,
-        room_video: &mut RoomVideo,
-        tileset: TilesetId,
-        (content, display): (&Content, super::RoomDisplay),
-    ) -> Result<(), Fault> {
-        let sheet = content
+struct PassageTiles<'a> {
+    room_video: &'a mut RoomVideo,
+    content: &'a Content,
+    display: super::RoomDisplay,
+}
+
+impl PassageTiles<'_> {
+    fn overlay(&mut self) -> Result<(), Fault> {
+        let art = &self.content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
+        super::room_video::ShaftOverlay::install(&mut self.room_video.video, art, self.display)
+            .ok_or(Fault::Escape)
+    }
+
+    fn tileset(&mut self, tileset: TilesetId) -> Result<(), Fault> {
+        let sheet = self
+            .content
             .rooms
             .tilesets
             .get(tileset)
             .map(|selected| &selected.sheet)
             .ok_or(Fault::Load(LoadFault::Tileset))?;
-        room_video
-            .tileset(sheet, display)
-            .ok_or(Fault::Load(LoadFault::Tileset))?;
-        self.passage.room.tileset = Some(tileset);
-        Ok(())
+        self.room_video
+            .tileset(sheet, self.display)
+            .ok_or(Fault::Load(LoadFault::Tileset))
     }
 
+    fn background(&mut self, background: super::ShaftBackground) -> Result<(), Fault> {
+        let effects = self
+            .content
+            .graphics
+            .as_ref()
+            .map(|loaded| loaded.shaft_effects.as_slice())
+            .unwrap_or_default();
+        background
+            .install_background(&mut self.room_video.video, effects, self.display)
+            .ok_or(Fault::Load(LoadFault::Tileset))
+    }
+
+    fn door_tiles(&mut self) -> Result<(), Fault> {
+        self.room_video
+            .install_door_tiles(self.content.rooms.world.enemy_sheets(), self.display)
+            .ok_or(Fault::DoorEnemyGraphics)
+    }
+}
+
+impl super::State {
     fn finish_shaft_background(
         &mut self,
-        (room_video, display): (&mut RoomVideo, super::RoomDisplay),
+        tiles: &mut PassageTiles<'_>,
         work: super::ShaftBackground,
-        content: &Content,
     ) -> Result<(), Fault> {
         if !self.passage.room.entry.view.affine() {
             return Ok(());
@@ -286,14 +311,7 @@ impl super::State {
         let mut background = self.room_tiles;
         background.advance(work);
         if background != self.room_tiles {
-            let effects = content
-                .graphics
-                .as_ref()
-                .map(|loaded| loaded.shaft_effects.as_slice())
-                .unwrap_or_default();
-            background
-                .install_background(&mut room_video.video, effects, display)
-                .ok_or(Fault::Load(LoadFault::Tileset))?;
+            tiles.background(background)?;
             self.room_tiles = background;
         }
         Ok(())
@@ -319,9 +337,14 @@ impl super::State {
             return Err(Fault::FamiliesDrawAtSeed);
         }
         let mut enemies = super::station::Enemies::none(self.quake);
-        let InstalledPassage { taken, palette, .. } =
-            self.passage
-                .install(ready, room_video, (content, super::RoomDisplay::Encode))?;
+        let InstalledPassage { taken, palette, .. } = self.passage.install(
+            ready,
+            &mut PassageTiles {
+                room_video,
+                content,
+                display: super::RoomDisplay::Encode,
+            },
+        )?;
         self.quake = self.passage_quake(
             enemies.quake,
             (None, taken.placed.ridley.as_ref()),
@@ -338,7 +361,11 @@ impl super::State {
         load: Option<rooms::doors::PendingRoomLoad<'_>>,
         (content, owners): (&Content, &mut super::station::OwnerInputs),
     ) -> Result<Option<Taken>, Fault> {
-        let display = video.display;
+        let mut tiles = PassageTiles {
+            room_video,
+            content,
+            display: video.display,
+        };
         let super::station::OwnerInputs { palette, random } = owners;
         let ready = play::passage_load_handoff(load, |doorway| {
             let mut ready = self.next_room(doorway, (progress, content), (palette, *random))?;
@@ -353,21 +380,18 @@ impl super::State {
                 taken,
                 palette: colours,
                 random: sequence,
-            } = self
-                .passage
-                .install(current, room_video, (content, display))?;
+            } = self.passage.install(current, &mut tiles)?;
             *palette = colours;
             *random = sequence;
-            self.publish_tileset(room_video, taken.uploads, (content, display))?;
+            tiles.tileset(taken.uploads)?;
+            self.passage.room.tileset = Some(taken.uploads);
             Some(taken)
         } else {
-            self.finish_shaft_background((room_video, display), video.shaft_background, content)?;
+            self.finish_shaft_background(&mut tiles, video.shaft_background)?;
             None
         };
         if video.enemy_tiles == EnemyTileTransfer::Published {
-            room_video
-                .install_door_tiles(content.rooms.world.enemy_sheets(), display)
-                .ok_or(Fault::DoorEnemyGraphics)?;
+            tiles.door_tiles()?;
         }
         Ok(taken)
     }
@@ -422,8 +446,7 @@ impl State {
     fn install(
         &mut self,
         ready: PassageArrival,
-        room_video: &mut RoomVideo,
-        (content, display): (&Content, super::RoomDisplay),
+        tiles: &mut PassageTiles<'_>,
     ) -> Result<InstalledPassage, Fault> {
         let loaded = ready.loaded;
         let placed = loaded.placing;
@@ -433,11 +456,9 @@ impl State {
             .map(|_| super::shaft::EscapeShaft::place(&loaded.room.entry.view))
             .transpose()?;
         if placed.shaft_placement.is_some() {
-            let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
-            super::room_video::ShaftOverlay::install(&mut room_video.video, art, display)
-                .ok_or(Fault::Escape)?;
+            tiles.overlay()?;
         }
-        room_video.room_loaded(ready.enemy_tiles);
+        tiles.room_video.room_loaded(ready.enemy_tiles);
         self.room = loaded.room;
         self.map_room = loaded.map;
         let taken = Taken {
