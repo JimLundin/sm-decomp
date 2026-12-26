@@ -79,9 +79,9 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
         panic!("intro music bank");
     };
     *intro_bank = Arc::new(
-        MusicBank::new(
-            Vec::from([MusicSet::CERES]),
-            vec![MusicBankRow::Local {
+        MusicBank::from_arrays(
+            [MusicSet::CERES],
+            [MusicBankRow::Local {
                 set: MusicSet::CERES,
                 place: MusicPlace::new(1).unwrap(),
                 track: Some(elevator),
