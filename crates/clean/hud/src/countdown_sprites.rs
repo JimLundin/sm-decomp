@@ -32,8 +32,8 @@ impl CountdownArt {
     #[must_use]
     pub fn pieces(&self) -> FigurePieces {
         FigurePieces {
-            time: self.time.count(),
-            digits: EnumMap::from_fn(|digit| self.digits[digit].count()),
+            time: self.of(Figure::Time).count(),
+            digits: EnumMap::from_fn(|digit| self.of(Figure::Digit(digit)).count()),
         }
     }
 }
