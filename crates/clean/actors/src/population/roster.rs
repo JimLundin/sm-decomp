@@ -301,8 +301,24 @@ pub(super) struct StationTurn {
     pub(super) frame: ActorsFrame,
 }
 
+struct ContactStart {
+    her: Pair<Px>,
+    presence: HerPresence,
+    shake_frames_left: u16,
+}
+
+impl ContactStart {
+    const fn read(start: &FrameStart) -> Self {
+        Self {
+            her: start.her,
+            presence: start.presence,
+            shake_frames_left: start.shake_frames_left,
+        }
+    }
+}
+
 struct TurnOffer<'a, F> {
-    start: &'a FrameStart,
+    start: ContactStart,
     doors: DoorRules<'a>,
     address: F,
     status: TurnStatus,
@@ -335,7 +351,7 @@ impl<F: FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTur
         let StationActor::Room(RoomActor::Door(door)) = actor else {
             return (self.address)(at, actor, self.frame.random, self.frame.hit);
         };
-        let inputs = self.frame.door_inputs(self.start);
+        let inputs = self.frame.door_inputs(&self.start);
         let run = door.run(&inputs, self.doors.rules, self.doors.program)?;
         *door = run.door;
         Some(ActorTurn::new(
@@ -418,7 +434,7 @@ impl ActorsFrame {
         }
     }
 
-    const fn door_inputs(&self, start: &FrameStart) -> Inputs {
+    const fn door_inputs(&self, start: &ContactStart) -> Inputs {
         Inputs {
             her: start.her,
             stage: self.progress.stage,
@@ -773,7 +789,7 @@ impl StationActors {
                 progress: start.progress,
                 random: start.random,
             },
-            start,
+            start: ContactStart::read(start),
             doors: door_rules,
             address: &mut turn_actor,
             status: TurnStatus::Offering,
