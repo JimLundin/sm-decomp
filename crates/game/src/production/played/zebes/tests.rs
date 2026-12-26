@@ -65,6 +65,18 @@ pub(in crate::production::played) fn bare_content() -> Zebes {
     }
 }
 
+fn standalone_flight_seed(health: player::health::State) -> SceneSeed {
+    SceneSeed {
+        health,
+        colours: Colours {
+            palette: render::Palette::BLACK,
+            effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
+        },
+        oam: Oam::default(),
+        subtitles: SubtitleChoice::EnglishOnly,
+    }
+}
+
 #[test]
 fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
     let health = player::health::State {
@@ -79,18 +91,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         warning: Warning::On,
         protection: ProtectionFrames::new(5).unwrap(),
     };
-    let mut flight = State::start(
-        SceneSeed {
-            health,
-            colours: Colours {
-                palette: render::Palette::BLACK,
-                effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
-            },
-            oam: Oam::default(),
-            subtitles: SubtitleChoice::EnglishOnly,
-        },
-        NamedStart::LandingSite,
-    );
+    let mut flight = State::start(standalone_flight_seed(health), NamedStart::LandingSite);
     flight.scene.stage = scenes::zebes::ZebesStage::Leaving;
     let content = bare_content();
     let capacity = WholeEnergy::new(99).unwrap();
@@ -128,18 +129,7 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
         protection: ProtectionFrames::ZERO,
     };
     for destination in [NamedStart::LandingSite, NamedStart::StationStart] {
-        let seeded = State::start(
-            SceneSeed {
-                health,
-                colours: Colours {
-                    palette: render::Palette::BLACK,
-                    effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
-                },
-                oam: Oam::default(),
-                subtitles: SubtitleChoice::EnglishOnly,
-            },
-            destination,
-        );
+        let seeded = State::start(standalone_flight_seed(health), destination);
         let encoded = canonical::try_to_bytes(&seeded).unwrap();
         let restored: State = canonical::from_bytes(&encoded).unwrap();
         assert_eq!(restored, seeded);
@@ -151,20 +141,12 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
 fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
     let mut content = bare_content();
     let mut flight = State::start(
-        SceneSeed {
-            health: player::health::State {
-                energy: EnergyAmount::ZERO,
-                pending_loss: EnergyAmount::ZERO,
-                warning: Warning::Off,
-                protection: ProtectionFrames::ZERO,
-            },
-            colours: Colours {
-                palette: render::Palette::BLACK,
-                effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
-            },
-            oam: Oam::default(),
-            subtitles: SubtitleChoice::EnglishOnly,
-        },
+        standalone_flight_seed(player::health::State {
+            energy: EnergyAmount::ZERO,
+            pending_loss: EnergyAmount::ZERO,
+            warning: Warning::Off,
+            protection: ProtectionFrames::ZERO,
+        }),
         NamedStart::LandingSite,
     );
     let reached = SpritePictureRef(41);
