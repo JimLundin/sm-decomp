@@ -18,12 +18,16 @@ fn a_full_sprite_pool_refuses_new_maps_and_preserves_existing_ids() {
             ..SpritemapEntry::default()
         }],
     };
+    let samples: Vec<Spritemap> = (0..=u16::MAX).map(|id| map(id.cast_signed())).collect();
+    let missing = Spritemap::default();
+    let duplicate = map(-1);
     let mut pools = Pools::default();
-    for id in 0..=u16::MAX {
-        assert_eq!(pools.sprite(&map(id.cast_signed())), Ok(SpriteId(id)));
+    for (index, sample) in samples.iter().enumerate() {
+        let id = u16::try_from(index).unwrap();
+        assert_eq!(pools.sprite(sample), Ok(SpriteId(id)));
     }
-    assert_eq!(pools.sprite(&Spritemap::default()), Err(Why::Range));
-    assert_eq!(pools.sprite(&map(-1)), Ok(SpriteId(u16::MAX)));
+    assert_eq!(pools.sprite(&missing), Err(Why::Range));
+    assert_eq!(pools.sprite(&duplicate), Ok(SpriteId(u16::MAX)));
     assert_eq!(pools.sprites.len(), usize::from(u16::MAX) + 1);
 }
 
