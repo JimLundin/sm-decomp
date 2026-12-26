@@ -1,5 +1,3 @@
-use core::num::Wrapping;
-
 use serde::{Deserialize, Serialize};
 use types::{Pair, Parts, Position, Px};
 
@@ -42,10 +40,7 @@ impl BackPreparation {
                 FrontPicture::Tiled => None,
                 FrontPicture::Turning => {
                     let pixel_view = pixels(view);
-                    Some(Pair {
-                        x: pixel_view.x + Wrapping(shake.x.cast_unsigned()),
-                        y: pixel_view.y + Wrapping(shake.y.cast_unsigned()),
-                    })
+                    Some(pixel_view.shifted(shake))
                 }
             },
         }

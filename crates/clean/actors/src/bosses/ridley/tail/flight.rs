@@ -456,10 +456,7 @@ impl TailSegment {
     }
 
     const fn link(&mut self, parent: Pair<Px>) {
-        self.place = Pair {
-            x: num::Wrapping(parent.x.0.wrapping_add_signed(self.offset.x)),
-            y: num::Wrapping(parent.y.0.wrapping_add_signed(self.offset.y)),
-        };
+        self.place = parent.shifted(self.offset);
     }
 
     fn resize(&mut self, limits: SegmentLimits) {

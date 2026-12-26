@@ -1,5 +1,3 @@
-use core::num::Wrapping;
-
 use serde::{Deserialize, Serialize};
 use sound::{CueId, EffectOffer};
 use types::program::clip::{self, Clip};
@@ -304,18 +302,15 @@ pub fn turn_shaft_overlay(
     effect.with_figure(overlay.figure(program))
 }
 
-fn burst(anchor: Pair<Px>, point: BurstPoint, random: u16) -> RumbleBurst {
-    let Pair { x, y } = burst_offset(point);
+const fn burst(anchor: Pair<Px>, point: BurstPoint, random: u16) -> RumbleBurst {
+    let offset = burst_offset(point);
     RumbleBurst {
         particle: if random < SMOKE_LIMIT {
             RumbleParticle::Smoke
         } else {
             RumbleParticle::SmallExplosion
         },
-        centre: Pair {
-            x: anchor.x + Wrapping(x.cast_unsigned()),
-            y: anchor.y + Wrapping(y.cast_unsigned()),
-        },
+        centre: anchor.shifted(offset),
         sound: EffectOffer::usual(CueId::ShaftExplosion),
     }
 }

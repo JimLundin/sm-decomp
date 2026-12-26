@@ -24,7 +24,6 @@ use crate::bosses::ridley::outcome::RidleyOutcome;
 use crate::clock::{ActorClock, Participation};
 use crate::population::inputs::GameFrames;
 use sound::{CueId, EffectOffer, MusicRequest};
-use types::bounded::{Sum, add_words};
 use types::{Hit, Pair, Px};
 
 use crate::bosses::ridley::baby::{Baby, BabyColours, BabyLook, BabyProgram, BabySignal};
@@ -150,10 +149,7 @@ impl TakeoffMotion {
     const fn respond(self, signal: PictureSignal) -> Self {
         match signal {
             PictureSignal::Hop(hop) => Self {
-                position: Pair {
-                    x: Self::hop_axis(self.position.x, hop.x),
-                    y: Self::hop_axis(self.position.y, hop.y),
-                },
+                position: self.position.shifted(hop),
                 ..self
             },
             PictureSignal::Lift(speed) => Self {
@@ -166,14 +162,6 @@ impl TakeoffMotion {
             },
             PictureSignal::Roar => self,
         }
-    }
-
-    const fn hop_axis(Wrapping(position): Px, delta: i16) -> Px {
-        let Sum {
-            value: low_word,
-            carry: _,
-        } = add_words(position, delta.cast_unsigned());
-        Wrapping(low_word.get())
     }
 }
 

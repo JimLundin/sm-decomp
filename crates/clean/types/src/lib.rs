@@ -91,6 +91,16 @@ pub const fn is_pixel_below(a: Px, b: Px) -> bool {
 }
 
 #[must_use]
+#[inline]
+pub const fn shifted_pixel(Wrapping(position): Px, offset: i16) -> Px {
+    let bounded::Sum {
+        value: low_word,
+        carry: _,
+    } = bounded::add_words(position, offset.cast_unsigned());
+    Wrapping(low_word.get())
+}
+
+#[must_use]
 pub const fn pixel_displacement(position: Px, origin: Px) -> i16 {
     let Wrapping(position_word) = position;
     let Wrapping(origin_word) = origin;
@@ -117,6 +127,17 @@ pub use whole_energy::WholeEnergy;
 pub struct Pair<T> {
     pub x: T,
     pub y: T,
+}
+
+impl Pair<Px> {
+    #[must_use]
+    #[inline]
+    pub const fn shifted(self, offset: Pair<i16>) -> Self {
+        Self {
+            x: shifted_pixel(self.x, offset.x),
+            y: shifted_pixel(self.y, offset.y),
+        }
+    }
 }
 
 impl<T: Copy> Pair<T> {

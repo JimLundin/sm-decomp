@@ -314,6 +314,7 @@ impl Bounded<u16, 0, WORD_MAX> {
 }
 
 #[must_use]
+#[inline]
 pub const fn add_words(left: u16, right: u16) -> Sum<WORD_MAX> {
     Bounded(left).add_with_overflow(Bounded(right))
 }
@@ -328,8 +329,9 @@ impl<const MAX: u16> Bounded<u16, 0, MAX> {
                 carry: Carry::Set,
             }
         } else {
+            let spare = remaining.strict_sub(other.get());
             Sum {
-                value: Self(self.get().strict_add(other.get())),
+                value: Self(MAX.strict_sub(spare)),
                 carry: Carry::Clear,
             }
         }
