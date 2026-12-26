@@ -39,6 +39,16 @@ impl Shaft {
         }
     }
 
+    pub fn overlay_figure(&self, id: FigureId) -> Option<&crate::spritemap::SpriteFigure> {
+        let mut drawings = self.overlays.iter().filter(|(figure, _)| *figure == id);
+        let (_, drawing) = drawings.next()?;
+        if drawings.next().is_none() && !drawing.pieces().is_empty() {
+            Some(drawing)
+        } else {
+            None
+        }
+    }
+
     pub(super) fn validate_overlays(
         &self,
         program: &actors::shaft::overlay::OverlayProgram,
@@ -56,9 +66,7 @@ impl Shaft {
         });
         for id in shows {
             let _ = self
-                .overlays
-                .iter()
-                .find(|(figure, drawing)| figure == id && !drawing.pieces().is_empty())
+                .overlay_figure(*id)
                 .ok_or(super::InvalidContent::ShaftOverlay)?;
         }
         Ok(())

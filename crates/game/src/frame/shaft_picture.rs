@@ -109,11 +109,7 @@ fn overlay(
     draw: FigureRequest,
     depth: SpriteActorDepth,
 ) -> Result<(), Refusal> {
-    let (_, figure) = art
-        .overlays
-        .iter()
-        .find(|(key, _)| *key == draw.figure)
-        .ok_or(Refusal::Pieces)?;
+    let figure = art.overlay_figure(draw.figure).ok_or(Refusal::Pieces)?;
     let at = draw.origin;
     let layer = SpriteLayer::Actors(depth);
     let request = SpriteDrawRequest {
