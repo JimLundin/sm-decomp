@@ -158,10 +158,15 @@ impl Upload<'_> {
         let (second_cells, _) = second.as_chunks_mut::<2>();
         let cells = first_cells.iter_mut().zip(second_cells);
         for (look, (left_cell, right_cell)) in looks.into_iter().zip(cells) {
-            let [tl, tr, bl, br] = look.cells();
             [*left_cell, *right_cell] = match self.line {
-                LineAxis::Column => [[tl, bl], [tr, br]],
-                LineAxis::Row => [[tl, tr], [bl, br]],
+                LineAxis::Column => [
+                    [look.top_left, look.bottom_left],
+                    [look.top_right, look.bottom_right],
+                ],
+                LineAxis::Row => [
+                    [look.top_left, look.top_right],
+                    [look.bottom_left, look.bottom_right],
+                ],
             };
         }
         *self.requests = self.requests.requested();
