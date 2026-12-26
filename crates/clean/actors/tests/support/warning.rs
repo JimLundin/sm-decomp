@@ -679,8 +679,7 @@ impl ScheduleVector {
     pub(crate) fn check(&self) -> Option<String> {
         let actual = ScheduleAfter {
             schedule: actors::warning::schedule::warning_schedule(&self.sprites, &self.foreground)
-                .into_iter()
-                .map(|run| run.into_iter().cloned().collect())
+                .map(|run| run.cloned().collect())
                 .collect(),
         };
         if actual == self.after {

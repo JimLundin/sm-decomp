@@ -62,8 +62,7 @@ impl Content {
             .each_ref()
             .map(|patch| update(WarningSheet::Foreground, &patch.patch));
         let runs: Vec<Vec<_>> = warning_schedule(&sprites, &lettering_and_doors)
-            .into_iter()
-            .map(|run| run.into_iter().copied().collect())
+            .map(|run| run.copied().collect())
             .collect();
         let schedule: Vec<&[_]> = runs.iter().map(Vec::as_slice).collect();
         let model = WarningContent {

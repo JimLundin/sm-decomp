@@ -1,5 +1,7 @@
-#[must_use]
-pub fn warning_schedule<'a, B>(sprites: &'a [B], foreground: &'a [B]) -> Vec<Vec<&'a B>> {
+pub fn warning_schedule<'a, B>(
+    sprites: &'a [B],
+    foreground: &'a [B],
+) -> impl Iterator<Item = impl Iterator<Item = &'a B>> {
     let alone_sprites = match sprites {
         [prefix @ .., _] => prefix,
         [] => sprites,
@@ -8,20 +10,18 @@ pub fn warning_schedule<'a, B>(sprites: &'a [B], foreground: &'a [B]) -> Vec<Vec
         [_, suffix @ ..] => suffix,
         [] => foreground,
     };
-    let meeting: Vec<&B> = sprites
-        .last()
-        .into_iter()
-        .chain(foreground.first())
-        .collect();
-    let sprites_only = alone_sprites.iter().map(|batch| vec![batch]);
-    let boundary = if meeting.is_empty() {
-        None
-    } else {
-        Some(meeting)
+    let turn =
+        |outgoing: Option<&'a B>, incoming: Option<&'a B>| outgoing.into_iter().chain(incoming);
+    let outgoing = sprites.last();
+    let incoming = foreground.first();
+    let boundary = match (outgoing, incoming) {
+        (None, None) => None,
+        _ => Some(turn(outgoing, incoming)),
     };
-    let foreground_only = alone_foreground.iter().map(|batch| vec![batch]);
-    sprites_only
+    let single = move |batch| turn(Some(batch), None);
+    alone_sprites
+        .iter()
+        .map(single)
         .chain(boundary)
-        .chain(foreground_only)
-        .collect()
+        .chain(alone_foreground.iter().map(single))
 }
