@@ -323,11 +323,12 @@ impl Passage {
         };
         let axis = Axis::of(arrival.way);
         let frames = self.slide_frames;
-        self.slide_frames = self.slide_frames.saturating_add(1);
+        let next_frame = frames.saturating_add(1);
+        self.slide_frames = next_frame;
         if let Some(advance) = arrival.slide_motion(axis, frames, rules) {
             scene.slide_along(&advance, report);
         }
-        if self.slide_frames >= rules.slide_length[axis] {
+        if next_frame >= rules.slide_length[axis] {
             scene.camera = placement::at_pixels(arrival.view, scene.camera);
         }
     }
