@@ -1,5 +1,5 @@
 use super::{BABIES, BANK, BODIES};
-use crate::actors::BABY_SETS;
+use crate::actors::baby_sets;
 use crate::frames::FrameList;
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
@@ -158,28 +158,18 @@ pub(super) fn baby(rom: Lorom<'_>) -> Result<BabyProgram, Refused> {
         even: StepIndex(rows.len()).next(),
     }));
     rows.push(Step::Signal(BabySignal::Cry));
+    let palette_addresses = baby_sets();
     for index in 0..12 {
         list.expect_words([COLOURS])?;
         let [offset] = list.words()?;
-        let palettes = [
-            BabyColours::Rest,
-            BabyColours::Glow1,
-            BabyColours::Glow2,
-            BabyColours::Glow3,
-        ];
-        let colours = BABY_SETS
-            .into_iter()
-            .zip(palettes)
-            .find(|(at, _)| at.offset == offset)
-            .map(|(_, colours)| colours)
+        let colours = baby_palette_key(&palette_addresses, offset)
             .ok_or_else(|| read.refused(Why::Unknown))?;
         rows.push(Step::Signal(BabySignal::Colours(colours)));
         rows.push(baby_show(read, &mut list, BabyFigure::Glow(index))?);
     }
-    let [rest, ..] = BABY_SETS;
     list.expect_words([
         COLOURS,
-        rest.offset,
+        palette_addresses[BabyColours::Rest].offset,
         MOVING,
         BABY_CHOICE,
         BABY_GOTO,
@@ -193,6 +183,19 @@ pub(super) fn baby(rom: Lorom<'_>) -> Result<BabyProgram, Refused> {
         Step::Goto(first),
     ]);
     BabyProgram::new(Program(rows)).ok_or_else(|| read.refused(Why::Layout))
+}
+
+fn baby_palette_key(
+    palettes: &enum_map::EnumMap<BabyColours, crate::rom::RomAddress>,
+    offset: u16,
+) -> Option<BabyColours> {
+    palettes.iter().find_map(|(colours, address)| {
+        if address.offset == offset {
+            Some(colours)
+        } else {
+            None
+        }
+    })
 }
 
 fn baby_show(

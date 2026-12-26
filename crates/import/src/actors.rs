@@ -6,6 +6,7 @@ use crate::art::Depth;
 use crate::enemy::SpeciesKey;
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
+use actors::bosses::ridley::baby::BabyColours;
 use data::assets::actors::{
     Actors, BLUE_BRINSTAR_FACE_BLOCK, BeaconColours, CERES_DOOR, CERES_RIDLEY, CeresRidleyColours,
     DoorEnemyTiles, ELEVATOR, EnemyGraphics, EnemySheets, EnemyTilePatch, EnemyTileSource,
@@ -62,12 +63,15 @@ const TILE_WORDS: usize = Depth::Four.tile_bytes() / size_of::<u16>();
 const FLASH: RomAddress = RomAddress::new(0x9a, 0xfc00);
 const BEACON: RomAddress = RomAddress::new(0xa6, 0xf871);
 const RIDLEY_ROOM: RomAddress = RomAddress::new(0xa6, 0xe16f);
-pub(crate) const BABY_SETS: [RomAddress; 4] = [
-    RomAddress::new(0xa6, 0xe1f1),
-    RomAddress::new(0xa6, 0xe20f),
-    RomAddress::new(0xa6, 0xe22d),
-    RomAddress::new(0xa6, 0xe24b),
-];
+pub(crate) fn baby_sets() -> enum_map::EnumMap<BabyColours, RomAddress> {
+    enum_map::EnumMap::from_fn(|colours| match colours {
+        BabyColours::Rest => RomAddress::new(0xa6, 0xe1f1),
+        BabyColours::Glow1 => RomAddress::new(0xa6, 0xe20f),
+        BabyColours::Glow2 => RomAddress::new(0xa6, 0xe22d),
+        BabyColours::Glow3 => RomAddress::new(0xa6, 0xe24b),
+    })
+}
+
 const EYE_STEPS: RomAddress = RomAddress::new(0xa6, 0xe269);
 const END_OF_STEPS: u8 = 0xff;
 const EYE_SETS: RomAddress = RomAddress::new(0xa6, 0xe2aa);
@@ -387,7 +391,7 @@ fn enemy_sheet(
 }
 
 fn ceres_ridley_colours(rom: Lorom<'_>) -> Result<CeresRidleyColours, Refused> {
-    let [rest, glow1, glow2, glow3] = BABY_SETS;
+    let palette_addresses = baby_sets();
     let eye_sets: Vec<EyeShades> =
         colour_sets(Reader::new(rom, "Ceres Ridley eye colours"), EYE_SETS)?;
     let space = usize::from(EYE_SETS.offset.saturating_sub(EYE_STEPS.offset));
@@ -423,10 +427,14 @@ fn ceres_ridley_colours(rom: Lorom<'_>) -> Result<CeresRidleyColours, Refused> {
         body_sets: colour_sets(Reader::new(rom, "Ceres Ridley body colours"), BODY_SETS)?,
         door: Reader::new(rom, "Ceres Ridley door palette").palette(RIDLEY_ROOM)?,
         baby: baby_palette.palette(baby_palette.advance(RIDLEY_ROOM, ROW_BYTES)?)?,
-        rest: Reader::new(rom, "Ceres baby resting colours").colours(rest)?,
-        glow1: Reader::new(rom, "Ceres baby first glow").colours(glow1)?,
-        glow2: Reader::new(rom, "Ceres baby second glow").colours(glow2)?,
-        glow3: Reader::new(rom, "Ceres baby third glow").colours(glow3)?,
+        rest: Reader::new(rom, "Ceres baby resting colours")
+            .colours(palette_addresses[BabyColours::Rest])?,
+        glow1: Reader::new(rom, "Ceres baby first glow")
+            .colours(palette_addresses[BabyColours::Glow1])?,
+        glow2: Reader::new(rom, "Ceres baby second glow")
+            .colours(palette_addresses[BabyColours::Glow2])?,
+        glow3: Reader::new(rom, "Ceres baby third glow")
+            .colours(palette_addresses[BabyColours::Glow3])?,
     })
 }
 
