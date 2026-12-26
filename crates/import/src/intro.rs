@@ -36,8 +36,12 @@ const CARET_COLOUR_COUNT: usize = 7;
 const FIRST_CARET_COLOUR: u8 = 0xe0;
 const CARET_HOME: [u16; 2] = [8, 0x18];
 
-const TEXT_COLOURS: [core::ops::Range<u8>; 3] = [0..16, 48..64, 233..239];
-const TEXT_AND_FRAME: [core::ops::Range<u8>; 3] = [0..20, 48..64, 233..239];
+const TEXT_COLOURS: [core::ops::Range<u8>; 3] = text_bands(0..16);
+const FRAMED_TEXT: [core::ops::Range<u8>; 3] = text_bands(0..20);
+
+const fn text_bands(first: core::ops::Range<u8>) -> [core::ops::Range<u8>; 3] {
+    [first, 48..64, 233..239]
+}
 const FIGHT_COLOURS: [core::ops::RangeInclusive<u8>; 4] =
     [20..=22, 112..=127, 192..=223, 240..=255];
 const PICTURE_COLOURS: [core::ops::Range<u8>; 2] = [32..48, 224..233];
@@ -372,7 +376,7 @@ fn dissolve_sets() -> EnumMap<Dissolve, DissolveSets> {
     };
     enum_map! {
         Dissolve::IntoFight => DissolveSets {
-        dims: slots(&TEXT_AND_FRAME),
+        dims: slots(&FRAMED_TEXT),
         brightens: fight(),
     },
         Dissolve::OutOfFight => DissolveSets {
@@ -380,7 +384,7 @@ fn dissolve_sets() -> EnumMap<Dissolve, DissolveSets> {
         brightens: slots(&TEXT_COLOURS),
     },
         Dissolve::ToScene => DissolveSets {
-        dims: slots(&TEXT_AND_FRAME),
+        dims: slots(&FRAMED_TEXT),
         brightens: slots(&PICTURE_COLOURS),
     },
         Dissolve::ToText => DissolveSets {
