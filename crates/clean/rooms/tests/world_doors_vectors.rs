@@ -411,9 +411,9 @@ fn doors(record: &PassageRecord) -> Doors {
     doors
 }
 
-fn progress_of(doors: &Doors) -> Option<(ContentsProgress, &[MusicRequest])> {
+fn passage_of(doors: &Doors) -> Option<&Passage> {
     match doors {
-        Doors::Passing(passage) => Some((passage.contents, &passage.pending_music)),
+        Doors::Passing(passage) => Some(passage),
         Doors::Play => None,
     }
 }
@@ -793,20 +793,26 @@ fn progress_differences(
         vector.complete_load.is_some(),
         "completed_load answers complete_load"
     );
-    let expected_progress = progress_of(expected);
-    let actual = progress_of(stepped.exports.doors());
+    let expected_progress = passage_of(expected);
+    let actual = passage_of(stepped.exports.doors());
     if after.passage.contents.is_some() {
         found.check(
             "contents",
-            &format!("{:?}", expected_progress.map(|(held, _)| held)),
-            &format!("{:?}", actual.map(|(held, _)| held)),
+            &format!("{:?}", expected_progress.map(|passage| passage.contents)),
+            &format!("{:?}", actual.map(|passage| passage.contents)),
         );
     }
     if after.passage.pending_music.is_some() {
         found.check(
             "pending_music",
-            &format!("{:?}", expected_progress.map(|(_, pending)| pending)),
-            &format!("{:?}", actual.map(|(_, pending)| pending)),
+            &format!(
+                "{:?}",
+                expected_progress.map(|passage| passage.pending_music.as_slice())
+            ),
+            &format!(
+                "{:?}",
+                actual.map(|passage| passage.pending_music.as_slice())
+            ),
         );
     }
     if after.completed_load.is_some() {
@@ -1393,7 +1399,7 @@ impl<'de> Deserialize<'de> for UnknownKeys {
 }
 
 fn pending_of(exports: &Exports) -> Option<(ContentsProgress, &[MusicRequest])> {
-    progress_of(exports.doors())
+    passage_of(exports.doors()).map(|passage| (passage.contents, passage.pending_music.as_slice()))
 }
 
 #[derive(PartialEq)]
@@ -1413,9 +1419,9 @@ impl std::fmt::Debug for PendingLoadSnapshot {
 }
 
 fn pending_snapshot(exports: &Exports) -> Option<PendingLoadSnapshot> {
-    pending_of(exports).map(|(contents, pending_music)| PendingLoadSnapshot {
-        contents,
-        pending_music: pending_music.to_vec(),
+    passage_of(exports.doors()).map(|passage| PendingLoadSnapshot {
+        contents: passage.contents,
+        pending_music: passage.pending_music.clone(),
     })
 }
 
