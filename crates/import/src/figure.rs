@@ -94,22 +94,36 @@ pub(crate) fn actor_figure(
     SpriteFigure::new(pieces, boxes).ok_or_else(|| read.refused(Why::Range))
 }
 
-const fn decode_reactions(touch: u16, shot: u16) -> Option<FigureContactReactions> {
-    let touch_reaction = FigureTouchReaction(match touch {
-        PLACED_TOUCH => PLACED_VENT,
-        PUFF_TOUCH => PUFF,
-        BODY_TOUCH => RIDLEY,
-        _ => return None,
-    });
-    let shot_reaction = FigureShotReaction(match shot {
-        PLACED_SHOT => PLACED_VENT,
-        PUFF_SHOT => PUFF,
-        BODY_SHOT => RIDLEY,
-        _ => return None,
-    });
+struct ContactCodes {
+    touch: u16,
+    shot: u16,
+    family: u16,
+}
+
+const CONTACT_CODES: [ContactCodes; 3] = [
+    ContactCodes {
+        touch: PLACED_TOUCH,
+        shot: PLACED_SHOT,
+        family: PLACED_VENT,
+    },
+    ContactCodes {
+        touch: PUFF_TOUCH,
+        shot: PUFF_SHOT,
+        family: PUFF,
+    },
+    ContactCodes {
+        touch: BODY_TOUCH,
+        shot: BODY_SHOT,
+        family: RIDLEY,
+    },
+];
+
+fn decode_reactions(touch: u16, shot: u16) -> Option<FigureContactReactions> {
+    let touch_row = CONTACT_CODES.iter().find(|row| row.touch == touch)?;
+    let shot_row = CONTACT_CODES.iter().find(|row| row.shot == shot)?;
     Some(FigureContactReactions {
-        touch: touch_reaction,
-        shot: shot_reaction,
+        touch: FigureTouchReaction(touch_row.family),
+        shot: FigureShotReaction(shot_row.family),
     })
 }
 
