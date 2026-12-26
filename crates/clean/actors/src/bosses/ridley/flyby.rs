@@ -7,6 +7,7 @@ use crate::population::inputs::GameFrames;
 use enum_map::{Enum, EnumMap};
 use render::Colour;
 use sound::{CueId, EffectOffer};
+use types::bounded::add_words;
 use types::bounded_quantity;
 use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize};
 use types::{Pair, Picture};
@@ -233,7 +234,7 @@ impl FlybyContent {
                 let moved = FlybyProgress {
                     shown: progress.shown.saturating_add(1),
                     scroll: frame.scroll_from(progress.scroll),
-                    turn: FlybyTurn(turn.wrapping_add(TURN_STEP)),
+                    turn: FlybyTurn(add_words(turn, TURN_STEP).value.get()),
                     ..progress
                 };
                 frame.present(moved, finished, self).with_effects(effects)
@@ -249,8 +250,14 @@ impl FlybyContent {
 impl FlybyFrame {
     const fn scroll_from(self, scroll: Pair<i16>) -> Pair<i16> {
         Pair {
-            x: scroll.x.wrapping_add(self.shift.x),
-            y: scroll.y.wrapping_add(self.shift.y),
+            x: add_words(scroll.x.cast_unsigned(), self.shift.x.cast_unsigned())
+                .value
+                .get()
+                .cast_signed(),
+            y: add_words(scroll.y.cast_unsigned(), self.shift.y.cast_unsigned())
+                .value
+                .get()
+                .cast_signed(),
         }
     }
 
