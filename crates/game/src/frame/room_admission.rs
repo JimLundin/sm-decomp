@@ -11,23 +11,16 @@ use scenes::blackout::{FinishedPasses, RoomName, StatusBarFrames, StatusBarStock
 use session::progress::Progress;
 use std::sync::Arc;
 
-pub type RoomSnapshot = (
-    played::State,
-    Box<RoomVideo>,
-    Option<Box<front_end::Cartridge>>,
-    played::frame::State,
-    Progress,
-);
-
-struct RoomState {
-    room: played::State,
-    video: Box<RoomVideo>,
-    cartridge: Option<Box<front_end::Cartridge>>,
-    clock: played::frame::State,
-    progress: Progress,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoomSnapshot {
+    pub room: played::State,
+    pub video: Box<RoomVideo>,
+    pub cartridge: Option<Box<front_end::Cartridge>>,
+    pub clock: played::frame::State,
+    pub progress: Progress,
 }
 
-impl RoomState {
+impl RoomSnapshot {
     fn into_world(self) -> crate::State {
         crate::State {
             mode: Some(crate::ModeState::Played(Box::new(self.room))),
@@ -118,18 +111,7 @@ impl RoomAdmission {
     }
 
     pub fn admit(&self, snapshot: RoomSnapshot) -> Result<Production, AdmissionFault> {
-        let (room, video, cartridge, clock, progress) = snapshot;
-        self.admit_room(RoomState {
-            room,
-            video,
-            cartridge,
-            clock,
-            progress,
-        })
-    }
-
-    fn admit_room(&self, room: RoomState) -> Result<Production, AdmissionFault> {
-        Production::admit_known_scene(room.into_world(), self.context())
+        Production::admit_known_scene(snapshot.into_world(), self.context())
     }
 
     pub fn seed_arrival(
@@ -150,7 +132,7 @@ impl RoomAdmission {
         crate::exact::light::write(&mut video.video.batch.registers, light);
         video.video.commit_registers();
         video.published_light = Some(light);
-        self.admit_room(RoomState {
+        self.admit(RoomSnapshot {
             room,
             video: Box::new(video),
             cartridge: None,
@@ -230,7 +212,7 @@ impl RoomAdmission {
         ),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
-            &RoomState {
+            &RoomSnapshot {
                 room: state.clone(),
                 video: Box::new(video.clone()),
                 cartridge: cartridge.cloned().map(Box::new),
@@ -369,16 +351,16 @@ fn room_snapshot(world: crate::State) -> Result<RoomSnapshot, AdmissionFault> {
     let Some(crate::ModeState::Played(state)) = world.mode else {
         return Err(AdmissionFault::WrongScope);
     };
-    Ok((
-        *state,
-        world
+    Ok(RoomSnapshot {
+        room: *state,
+        video: world
             .video
             .and_then(crate::VideoState::into_room)
             .ok_or(AdmissionFault::WrongScope)?,
-        world.cartridge,
-        world.frame_clock.ok_or(AdmissionFault::WrongScope)?,
-        world.progress.ok_or(AdmissionFault::WrongScope)?,
-    ))
+        cartridge: world.cartridge,
+        clock: world.frame_clock.ok_or(AdmissionFault::WrongScope)?,
+        progress: world.progress.ok_or(AdmissionFault::WrongScope)?,
+    })
 }
 
 impl played::HudFrame {

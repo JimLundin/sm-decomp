@@ -1,4 +1,5 @@
 use core::ops::Range;
+use game::production::RoomSnapshot;
 
 use data::assets::samus::looks::{FIGURES, NamedStep, Pack, Replacement};
 use game::production::{self, Production, RoomAdmission, RoomOutput};
@@ -26,7 +27,7 @@ const STANDING: &str = "samus.standing.right";
 fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outcome> {
     let fixture = RoomFixture::load()?;
     let (mut base, mut rows, seed) = fixture.start(ROW, SEED)?;
-    base.edit_room(|(_, video, ..)| {
+    base.edit_room(|RoomSnapshot { video, .. }| {
         video.video.memory.vram.as_mut_slice()[SAMUS_TILES]
             .copy_from_slice(&seed.vram[SAMUS_TILES]);
     });

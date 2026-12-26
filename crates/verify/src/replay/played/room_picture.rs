@@ -1,5 +1,6 @@
 use super::{colours, seed_controller};
 use crate::replay::landing_site;
+use game::production::RoomSnapshot;
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -9,7 +10,7 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
     let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
     let mut controller = seed_controller(&seed).unwrap();
     let carried = landing_site::oam(&seed).unwrap();
-    run.edit_room(|(_, room, ..)| {
+    run.edit_room(|RoomSnapshot { video: room, .. }| {
         room.video.batch.oam = carried;
         room.video.memory.oam = carried;
     });

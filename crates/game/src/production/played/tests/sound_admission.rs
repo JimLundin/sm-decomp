@@ -3,6 +3,7 @@ use super::{
     State, clock, completing_passage, content, held_passage, hud_frame, inputs, passage, passing,
     rules, state,
 };
+use crate::production::RoomSnapshot;
 use crate::production::{
     AdmissionFault, Production, ProductionFault, RoomAdmission, RoomCut, SceneFrame, SceneOutputs,
     Unsupported,
@@ -47,13 +48,13 @@ fn room_sender_rejects_wrong_queue_and_interrupted_lines_before_play() {
             .save((&room, &video, None, clock(), &progress))
             .unwrap();
         let expected = || AdmissionFault::Played(Fault::Sound(fault));
-        let fresh = admission.admit((
+        let fresh = admission.admit(RoomSnapshot {
             room,
-            Box::new(video.clone()),
-            None,
-            clock(),
-            progress.clone(),
-        ));
+            video: Box::new(video.clone()),
+            cartridge: None,
+            clock: clock(),
+            progress: progress.clone(),
+        });
         assert_eq!(fresh.err(), Some(expected()));
         assert_eq!(admission.restore(&saved).err(), Some(expected()));
     }
@@ -62,7 +63,13 @@ fn room_sender_rejects_wrong_queue_and_interrupted_lines_before_play() {
 fn begin(room: State) -> Production {
     RoomAdmission::new(content(), rules())
         .unwrap()
-        .admit((room, Box::default(), None, clock(), Progress::default()))
+        .admit(RoomSnapshot {
+            room,
+            video: Box::default(),
+            cartridge: None,
+            clock: clock(),
+            progress: Progress::default(),
+        })
         .unwrap()
 }
 
@@ -375,7 +382,10 @@ fn room_save_uses_effect_rows_independently_of_their_order() {
         .unwrap()
         .restore(&saved)
         .unwrap();
-    let (restored_room, ..) = restored;
+    let RoomSnapshot {
+        room: restored_room,
+        ..
+    } = restored;
     assert_eq!(restored_room, room);
 
     let first = rows.first_mut().unwrap();
@@ -389,7 +399,13 @@ fn room_save_uses_effect_rows_independently_of_their_order() {
     );
     assert!(
         admission
-            .admit((room, Box::new(video), None, clock(), progress))
+            .admit(RoomSnapshot {
+                room,
+                video: Box::new(video),
+                cartridge: None,
+                clock: clock(),
+                progress
+            })
             .is_ok()
     );
 }

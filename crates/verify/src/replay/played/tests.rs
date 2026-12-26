@@ -1,4 +1,5 @@
 use crate::replay::played::ReplayStop;
+use game::production::RoomSnapshot;
 mod samus_look;
 pub(super) use samus_look::check_receivers;
 
@@ -276,7 +277,7 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
         run.played.content(),
     )
     .unwrap();
-    run.edit_room(|(state, ..)| state.station = station);
+    run.edit_room(|RoomSnapshot { room: state, .. }| state.station = station);
     assert_eq!(run.view().unwrap().state.station, carried.station);
     let stopped_controller = super::seed_controller(&stopped).unwrap();
     assert_eq!(

@@ -696,7 +696,7 @@ fn arrival_stages_enemy_tiles_before_publication() {
     let before_resume = rows.record(183).unwrap();
     let resume_controller = seed_controller(&before_resume).unwrap();
     let mut occupied = run.clone();
-    occupied.edit_room(|(_, room, ..)| {
+    occupied.edit_room(|game::production::RoomSnapshot { video: room, .. }| {
         room.video.memory.vram.as_mut_slice()[0x6c00..0x8000].fill(u16::MAX);
     });
     let _ = rows
@@ -1122,7 +1122,7 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
 
     let page = 0x5000..0x5800;
     let mut previous = rows.record(origin).unwrap();
-    run.edit_room(|(_, room, ..)| {
+    run.edit_room(|game::production::RoomSnapshot { video: room, .. }| {
         room.video.memory.vram.as_mut_slice()[page.clone()]
             .copy_from_slice(&previous.vram[page.clone()]);
     });
@@ -1221,7 +1221,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
         restored.as_ref() == published.as_ref(),
         "the physical video checkpoint preserves both sheets"
     );
-    run.edit_room(|(_, room, ..)| room.video = restored);
+    run.edit_room(|game::production::RoomSnapshot { video: room, .. }| room.video = restored);
     let current_controller = seed_controller(&current).unwrap();
     assert_eq!(
         run.through(
@@ -1255,7 +1255,7 @@ fn warning_object_upload_restores_the_live_video() {
     let same = published.memory.vram.as_slice()[0x7e00..0x7f00] == previous.vram[0x7e00..0x7f00];
     assert!(same, "the first warning sheet reaches carried VRAM");
     let mut restored = run.clone();
-    restored.edit_room(|(_, room, ..)| {
+    restored.edit_room(|game::production::RoomSnapshot { video: room, .. }| {
         room.video = canonical::from_bytes(&canonical::try_to_bytes(published).unwrap()).unwrap();
     });
     let previous_controller = seed_controller(&previous).unwrap();

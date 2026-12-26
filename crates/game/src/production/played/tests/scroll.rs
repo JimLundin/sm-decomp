@@ -106,18 +106,24 @@ fn admission(shape: &ScrollRoom) -> RoomAdmission {
 }
 
 fn start() -> RoomSnapshot {
-    (
-        state(Vec::new()),
-        Box::default(),
-        None,
-        clock(),
-        Progress::default(),
-    )
+    RoomSnapshot {
+        room: state(Vec::new()),
+        video: Box::default(),
+        cartridge: None,
+        clock: clock(),
+        progress: Progress::default(),
+    }
 }
 
 fn install(snapshot: RoomSnapshot, shape: &ScrollRoom) -> Production {
     let entry = admission(shape);
-    let (mut room, mut video, cartridge, clock, progress) = snapshot;
+    let RoomSnapshot {
+        mut room,
+        mut video,
+        cartridge,
+        clock,
+        progress,
+    } = snapshot;
     room.load_whole_at_seed(
         (&mut video, clock, &progress),
         types::DoorwayId(0),
@@ -152,7 +158,13 @@ fn install(snapshot: RoomSnapshot, shape: &ScrollRoom) -> Production {
         ..room
     };
     entry
-        .admit((installed, video, cartridge, clock, progress))
+        .admit(RoomSnapshot {
+            room: installed,
+            video,
+            cartridge,
+            clock,
+            progress,
+        })
         .unwrap()
 }
 
@@ -286,7 +298,7 @@ fn a_restored_scroll_can_open_while_the_pad_holds_her() {
         },
     ] {
         let mut snapshot = entry.restore(&saved).unwrap();
-        let (room, ..) = &mut snapshot;
+        let RoomSnapshot { room, .. } = &mut snapshot;
         let pos = room.samus.movement.position;
         room.station.pad_and_cover = PadAndCover::arrival(
             Pair {
@@ -323,7 +335,7 @@ fn room_entry_and_restore_require_the_grid_to_span_the_same_screens_as_the_camer
         },
     ] {
         let mut snapshot = entry.restore(&valid).unwrap();
-        let (room, ..) = &mut snapshot;
+        let RoomSnapshot { room, .. } = &mut snapshot;
         let blocks = &mut room.passage.room.blocks;
         blocks.cells = extent.air();
         blocks.places = tilemap::Places::default();
@@ -345,7 +357,13 @@ fn invalid_snapshot(
 }
 
 fn rejected(entry: &RoomAdmission, snapshot: RoomSnapshot, expected: &AdmissionFault) {
-    let (state, video, cartridge, clock, progress) = &snapshot;
+    let RoomSnapshot {
+        room: state,
+        video,
+        cartridge,
+        clock,
+        progress,
+    } = &snapshot;
     let saved = entry
         .save((state, video, cartridge.as_deref(), *clock, progress))
         .unwrap();
@@ -361,7 +379,9 @@ fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
     let mut game = install(start(), &WITH_TOUCH);
     let mut cycle = RoomAdmission::into_room(game.clone()).unwrap();
     let origin = Pair { x: 0, y: 22 };
-    let (cycle_room, ..) = &mut cycle;
+    let RoomSnapshot {
+        room: cycle_room, ..
+    } = &mut cycle;
     cycle_room
         .passage
         .room
@@ -382,7 +402,9 @@ fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
     invalid_snapshot(&entry, cycle, ScrollUnsupported::StandInCycle(origin));
 
     let mut orphan = RoomAdmission::into_room(game.clone()).unwrap();
-    let (orphan_room, ..) = &mut orphan;
+    let RoomSnapshot {
+        room: orphan_room, ..
+    } = &mut orphan;
     let free = orphan_room
         .passage
         .room
@@ -397,7 +419,9 @@ fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
 
     let _ = advance(&mut game, Run::Paused);
     let mut pending = RoomAdmission::into_room(game).unwrap();
-    let (pending_room, ..) = &mut pending;
+    let RoomSnapshot {
+        room: pending_room, ..
+    } = &mut pending;
     let places = &mut pending_room.passage.room.blocks.places.0;
     let scroll = places
         .iter()
@@ -410,7 +434,10 @@ fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
         .unwrap();
     *held = Place::Free;
     invalid_snapshot(&entry, pending.clone(), ScrollUnsupported::PendingPlacement);
-    let (duplicate_room, ..) = &mut pending;
+    let RoomSnapshot {
+        room: duplicate_room,
+        ..
+    } = &mut pending;
     let free_slot = duplicate_room
         .passage
         .room
@@ -470,7 +497,7 @@ fn refused_player_inputs_preserve_the_turn_and_an_ordinary_retry_still_touches()
 #[test]
 fn a_large_inside_sample_is_refused_before_it_can_alias_room_cells() {
     let mut snapshot = RoomAdmission::into_room(install(start(), &WITH_TOUCH)).unwrap();
-    let (room, ..) = &mut snapshot;
+    let RoomSnapshot { room, .. } = &mut snapshot;
     room.samus.movement.position = at(4096, 355);
     let mut game = admission(&WITH_TOUCH).admit(snapshot).unwrap();
     let reason = refused(&mut game, &inputs(types::Buttons::default()), &hud_frame());
@@ -487,7 +514,7 @@ fn a_large_inside_sample_is_refused_before_it_can_alias_room_cells() {
 #[test]
 fn a_passage_refuses_a_grid_smaller_than_its_destination_before_replacing_the_room() {
     let mut snapshot = RoomAdmission::into_room(install(start(), &WITH_TOUCH)).unwrap();
-    let (room, ..) = &mut snapshot;
+    let RoomSnapshot { room, .. } = &mut snapshot;
     room.passage.doors = doors_at(rooms::doors::Phase::BUILDING);
     let entry = admission(&WITH_TOUCH);
     let content = entry.content().clone();

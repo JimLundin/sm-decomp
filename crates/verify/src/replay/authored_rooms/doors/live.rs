@@ -1,5 +1,6 @@
 use super::{Approach, DoorCase, Motion, Transition, cell, position, replace};
 use crate::replay::authored_rooms::{load, loader};
+use game::production::RoomSnapshot;
 use game::production::played::room_video::RoomVideo;
 use game::production::played::{self, Inputs, frame};
 use game::production::{RoomAdmission, SceneFrame, SceneOutputs};
@@ -70,13 +71,13 @@ impl Scenario {
     fn step(&self, state: &mut played::State, owners: &mut PassageOwners) -> played::Outputs {
         let mut production = self
             .admitted
-            .admit((
-                state.clone(),
-                Box::new(owners.video.clone()),
-                None,
-                owners.clock,
-                owners.progress.clone(),
-            ))
+            .admit(RoomSnapshot {
+                room: state.clone(),
+                video: Box::new(owners.video.clone()),
+                cartridge: None,
+                clock: owners.clock,
+                progress: owners.progress.clone(),
+            })
             .unwrap();
         let frame = played::Frame {
             inputs: &self.input,
@@ -89,8 +90,13 @@ impl Scenario {
         let Some(SceneOutputs::Played(played)) = output.scene else {
             panic!("authored room cut returned a different scene");
         };
-        let (next, next_video, _, next_clock, next_progress) =
-            RoomAdmission::into_room(production).unwrap();
+        let RoomSnapshot {
+            room: next,
+            video: next_video,
+            clock: next_clock,
+            progress: next_progress,
+            ..
+        } = RoomAdmission::into_room(production).unwrap();
         (*state, owners.video, owners.clock, owners.progress) =
             (next, *next_video, next_clock, next_progress);
         played.room

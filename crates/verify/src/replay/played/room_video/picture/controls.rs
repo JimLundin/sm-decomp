@@ -6,6 +6,7 @@ use crate::replay::played::ReplayStop;
 use crate::replay::played::{rows::Playback, rows::Turn, seed_controller, tests::RoomFixture};
 use crate::replay::sprites::TILE_WORDS;
 use data::assets::art::{Cell, TileRef};
+use game::production::RoomSnapshot;
 use game::state::video::ObjectSelect;
 
 fn change_tile(video: &mut Video, address: usize) {
@@ -157,13 +158,13 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
     let mut changed = run.restore_room(cut - 1)?;
     let mut palette = run.restore_room(cut - 1)?;
     let baseline = turn.fields(&mut run)?;
-    equivalent.edit_room(|(_, room, ..)| change_tile(&mut room.video, unused));
+    equivalent.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, unused));
     let observations = turn.fields(&mut equivalent)?;
     assert!(
         observations == baseline,
         "undrawn art changes no observation"
     );
-    changed.edit_room(|(_, room, ..)| {
+    changed.edit_room(|RoomSnapshot { video: room, .. }| {
         room.video.memory.vram.as_mut_slice()[shown..shown + TILE_WORDS].fill(0);
     });
     let difference = Err(Outcome::Difference {
@@ -233,18 +234,18 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
     let mut changed = run.clone();
     let mut wrong_bank = run.clone();
     let baseline = turn.fields(&mut run)?;
-    equivalent.edit_room(|(_, room, ..)| change_tile(&mut room.video, unused));
+    equivalent.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, unused));
     assert!(
         turn.fields(&mut equivalent)? == baseline,
         "an undrawn tile is inert"
     );
-    changed.edit_room(|(_, room, ..)| change_tile(&mut room.video, shown));
+    changed.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, shown));
     let difference = Err(Outcome::Difference {
         cut,
         field: "room-video.arrival-beam-art".into(),
     });
     assert_eq!(turn.fields(&mut changed).map(|_| ()), difference);
-    wrong_bank.edit_room(|(_, room, ..)| {
+    wrong_bank.edit_room(|RoomSnapshot { video: room, .. }| {
         let committed_selection = room.video.committed.objects;
         room.video.committed.objects = alternate_object_bank(committed_selection);
     });
@@ -274,7 +275,7 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
         place: (&dormant_row, dormant_local),
     };
     let mut dormant_copy = run.clone();
-    dormant_copy.edit_room(|(_, room, ..)| {
+    dormant_copy.edit_room(|RoomSnapshot { video: room, .. }| {
         let committed_selection = room.video.committed.objects;
         room.video.committed.objects = alternate_object_bank(committed_selection);
     });

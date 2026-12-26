@@ -88,7 +88,7 @@ fn restoring_the_escape_requires_the_overlay_and_its_shaft_together() {
     set_station_head(&mut room.station.actors, &HeadActor::Overlay(overlay));
     assert_eq!(restore(&room).err(), refused());
     room.station.stage = Stage::Calm;
-    assert_eq!(restore(&room).unwrap().0.station, room.station);
+    assert_eq!(restore(&room).unwrap().room.station, room.station);
 }
 
 #[test]
@@ -198,13 +198,13 @@ fn shaft_room() -> RoomSnapshot {
     set_station_head(&mut room.station.actors, &HeadActor::Overlay(overlay));
     room.station.stage = Stage::Escape;
     room.station.escape_shaft = Some(EscapeShaft::place(&room.passage.room.entry.view).unwrap());
-    (
+    RoomSnapshot {
         room,
-        Box::default(),
-        None,
-        clock(),
-        session::progress::Progress::default(),
-    )
+        video: Box::default(),
+        cartridge: None,
+        clock: clock(),
+        progress: session::progress::Progress::default(),
+    }
 }
 
 fn shaft_content() -> Content {
@@ -237,7 +237,13 @@ fn advance_shaft(
     admission: &RoomAdmission,
     publishes: PassagePublication,
 ) -> Result<Outputs, Fault> {
-    let (room, video, _, time, progress) = snapshot;
+    let RoomSnapshot {
+        room,
+        video,
+        clock: time,
+        progress,
+        ..
+    } = snapshot;
     let ready = passing();
     let timing = ready.timing;
     let passage = crate::production::played::passage::Passing {
@@ -289,12 +295,18 @@ fn malformed_shaft_cursor_refuses_restore_and_raw_step_without_losing_the_retry(
     }
 }
 
-fn set_cursor((room, ..): &mut RoomSnapshot, next: usize) {
+fn set_cursor(RoomSnapshot { room, .. }: &mut RoomSnapshot, next: usize) {
     room.station.escape_shaft.as_mut().unwrap().rotation.next = next;
 }
 
 fn save_shaft(
-    (room, video, cartridge, time, progress): &RoomSnapshot,
+    RoomSnapshot {
+        room,
+        video,
+        cartridge,
+        clock: time,
+        progress,
+    }: &RoomSnapshot,
     admission: &RoomAdmission,
 ) -> crate::production::SavedProduction {
     admission
@@ -350,10 +362,10 @@ fn the_shaft_projects_the_consumed_matrix_and_next_turn_before_publication() {
     {
         let mut live = turning_shaft(sample, direction, index);
         let mut unpublished = live.clone();
-        let (prior, ..) = &unpublished;
+        let RoomSnapshot { room: prior, .. } = &unpublished;
         let previously_shown = prior.passage.room.entry.displayed;
         let _ = step_shaft(&mut live, &admission).unwrap();
-        let (turned, ..) = &live;
+        let RoomSnapshot { room: turned, .. } = &live;
         let entry = &turned.passage.room.entry;
         let diagonal = i16::try_from(index).unwrap();
         assert_eq!(
@@ -365,12 +377,14 @@ fn the_shaft_projects_the_consumed_matrix_and_next_turn_before_publication() {
         assert_eq!(entry.view.rotation.hold, 2);
         assert_eq!(entry.displayed, entry.view.transform());
         let _ = advance_shaft(&mut unpublished, &admission, PassagePublication::Held).unwrap();
-        let (hidden, ..) = &unpublished;
+        let RoomSnapshot { room: hidden, .. } = &unpublished;
         assert_eq!(hidden.passage.room.entry.view, entry.view);
         assert_eq!(hidden.passage.room.entry.displayed, previously_shown);
         let shown = entry.displayed;
         let _ = step_shaft(&mut live, &admission).unwrap();
-        let (held_room, ..) = &live;
+        let RoomSnapshot {
+            room: held_room, ..
+        } = &live;
         let held = &held_room.passage.room.entry;
         assert_eq!(held.displayed, shown);
         assert_eq!(held.view.rotation.sample, next);
@@ -384,7 +398,7 @@ fn turning_shaft(
     index: usize,
 ) -> RoomSnapshot {
     let mut live = shaft_room();
-    let (room, ..) = &mut live;
+    let RoomSnapshot { room, .. } = &mut live;
     let view = &mut room.passage.room.entry.view;
     view.rotation = crate::production::shaft_entry::Rotation {
         sample,

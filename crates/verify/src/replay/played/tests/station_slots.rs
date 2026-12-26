@@ -449,7 +449,7 @@ fn warning_restores_only_a_live_english_position_in_the_admitted_program() {
                 EarlyEnd(WarningTerminalRest::new(2).unwrap()),
             ] {
                 let mut changed = snapshot.clone();
-                set_warning_typing(&mut changed.0.station.actors, progress);
+                set_warning_typing(&mut changed.room.station.actors, progress);
                 assert!(matches!(
                     run.played.admit(changed),
                     Err(AdmissionFault::Played(_))

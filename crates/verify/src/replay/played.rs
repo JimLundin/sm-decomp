@@ -518,7 +518,13 @@ fn admit_room(
                 fight_picture::admit(&mut video.video, fight)?;
             }
             let production = played
-                .admit((state, video, None, clock, progress))
+                .admit(game::production::RoomSnapshot {
+                    room: state,
+                    video,
+                    cartridge: None,
+                    clock,
+                    progress,
+                })
                 .map_err(|fault| data_failure(None, &crate::replay::failure_text(&fault)))?;
             RoomEntry {
                 production,

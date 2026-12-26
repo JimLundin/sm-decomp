@@ -4,6 +4,7 @@ use super::{
     arrival, frame, front_end, passage, station,
 };
 use crate::production::FigureClip;
+use crate::production::RoomSnapshot;
 use crate::production::animation::AppearanceContent;
 use crate::production::content::MovementContent;
 use crate::production::played::{CameraFrame, Frame};
@@ -948,7 +949,9 @@ fn room_restore_binds_the_camera_and_screen_extent_to_the_admitted_room() {
         let saved = admission
             .save((state, &video, None, clock(), &progress))
             .unwrap();
-        admission.restore(&saved).map(|(restored, ..)| restored)
+        admission
+            .restore(&saved)
+            .map(|RoomSnapshot { room: restored, .. }| restored)
     };
     let screens = &mut room.passage.room.blocks.screens;
     screens.kinds[1] = types::ScreenKind::Open;
@@ -1012,13 +1015,13 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
         });
         let room = falling();
         entry
-            .admit((
+            .admit(RoomSnapshot {
                 room,
-                Box::default(),
-                Some(Box::new(cartridge)),
-                clock(),
-                Progress::default(),
-            ))
+                video: Box::default(),
+                cartridge: Some(Box::new(cartridge)),
+                clock: clock(),
+                progress: Progress::default(),
+            })
             .unwrap()
     };
     let work = passing();
@@ -1065,7 +1068,7 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
         let _ = resumed
             .advance(SceneFrame::Played(frame.into()).into())
             .unwrap();
-        let (room, ..) = RoomAdmission::into_room(resumed).unwrap();
+        let RoomSnapshot { room, .. } = RoomAdmission::into_room(resumed).unwrap();
         assert_eq!(room.samus.last_draw_jump, expected_jump);
     }
 }
@@ -1308,13 +1311,13 @@ fn selected_population_commits_the_supplementary_turn_once() {
     let admit = |candidate_room, candidate_video, candidate_content| {
         crate::production::RoomAdmission::new(candidate_content, rules.clone())
             .unwrap()
-            .admit((
-                candidate_room,
-                Box::new(candidate_video),
-                None,
+            .admit(RoomSnapshot {
+                room: candidate_room,
+                video: Box::new(candidate_video),
+                cartridge: None,
                 clock,
-                progress.clone(),
-            ))
+                progress: progress.clone(),
+            })
             .unwrap()
     };
     let mut live = admit(room.clone(), video.clone(), content.clone());
