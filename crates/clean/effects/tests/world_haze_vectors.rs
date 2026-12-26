@@ -10,7 +10,7 @@ use serde::Deserialize;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vectors {
-    vector: Vec<Vector>,
+    vector: vector_file::NonEmpty<Vector>,
 }
 
 #[derive(Deserialize)]
