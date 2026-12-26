@@ -85,12 +85,22 @@ fn decode_through(bytes: &[u8], reached: Option<AnimationFrame>) -> Option<Delay
     Some(DelayList::new(bytes.get(..end)?.to_vec(), items))
 }
 
+fn pose(value: u8) -> PoseId {
+    PoseId(u16::from(value))
+}
+
+fn by_speed(still: u8, moving: u8) -> BySpeed {
+    BySpeed {
+        still: pose(still),
+        moving: pose(moving),
+    }
+}
+
 fn item(bytes: &[u8]) -> Option<DelayItem> {
     let (&byte, operands) = bytes.split_first()?;
     if byte & 0x80 == 0 {
         return Some(DelayItem::Delay(byte));
     }
-    let pose = |value| PoseId(u16::from(value));
     let instruction = match byte & 0x0F {
         6 => Instruction::LoopIfHealthy,
         7 => Instruction::DrainedFalling,
@@ -106,22 +116,13 @@ fn item(bytes: &[u8]) -> Option<DelayItem> {
             ] = operands.first_chunk()?;
             Instruction::ByItemsAndSpeed {
                 items: ItemBits(u16::from_le_bytes([low, high])),
-                without: BySpeed {
-                    still: pose(still_without),
-                    moving: pose(moving_without),
-                },
-                with: BySpeed {
-                    still: pose(still_with),
-                    moving: pose(moving_with),
-                },
+                without: by_speed(still_without, moving_without),
+                with: by_speed(still_with, moving_with),
             }
         }
         0x0A => {
             let &[still, moving] = operands.first_chunk()?;
-            Instruction::BySpeed(BySpeed {
-                still: pose(still),
-                moving: pose(moving),
-            })
+            Instruction::BySpeed(by_speed(still, moving))
         }
         0x0B => Instruction::WallJump,
         0x0C => {
