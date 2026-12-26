@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use types::bounded::add_words;
 
 const SHAKE_REFRESH: u16 = 2;
 const SHAKE_PERIOD: u16 = 4;
@@ -21,7 +22,7 @@ impl ActorClock {
 
     pub fn advance(&mut self, participation: Participation) {
         if participation == Participation::Ran {
-            self.count = self.count.wrapping_add(1);
+            self.count = add_words(self.count, 1).value.get();
         }
     }
 
