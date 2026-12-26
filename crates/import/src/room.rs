@@ -33,11 +33,8 @@ impl RoomMap {
 
     #[must_use]
     pub fn id(&self, key: RoomKey) -> Option<RoomId> {
-        self.keys
-            .iter()
-            .position(|&known| known == key)
-            .and_then(|index| u16::try_from(index).ok())
-            .map(RoomId)
+        self.iter()
+            .find_map(|(known, id)| if known == key { Some(id) } else { None })
     }
 
     #[must_use]
