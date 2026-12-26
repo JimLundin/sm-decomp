@@ -125,7 +125,7 @@ impl Expectations {
 
         let reached = if matches!(events, Some(effects) if effects.flash != Flash::None)
             && finished
-            && objects_exposed(current)
+            && has_objects_enabled(current)
         {
             let reached = Reached::read(current)?;
             fields.push(reached.recorded(current, super::colours::FIELD)?);
@@ -193,7 +193,7 @@ impl<const N: usize> PictureGroup<N> {
     }
 }
 
-const fn objects_exposed(current: &FrameRecord) -> bool {
+const fn has_objects_enabled(current: &FrameRecord) -> bool {
     const OBJECTS: u8 = 1 << 4;
     const BLEND_SUBSCREEN: u8 = 1 << 1;
     let [main, sub, ..] = current.ppu.screens;
