@@ -425,12 +425,12 @@ pub(crate) struct Reader<'a> {
 
 impl Reader<'_> {
     fn array<const N: usize>(&mut self, field: WireField) -> Result<[u8; N], CodecError> {
-        let (head, rest) = self
+        let (&bytes, rest) = self
             .rest
             .split_first_chunk::<N>()
             .ok_or_else(|| field.truncated())?;
         self.rest = rest;
-        Ok(*head)
+        Ok(bytes)
     }
 
     pub(crate) fn u8(&mut self, field: WireField) -> Result<u8, CodecError> {
