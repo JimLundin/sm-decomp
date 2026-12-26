@@ -297,7 +297,7 @@ impl InvalidRestore {
         })
     }
 
-    fn accepts(&self, program: &PadProgram) -> bool {
+    fn is_pad_restorable(&self, program: &PadProgram) -> bool {
         let Some(cursor) = self.cursor(program) else {
             return false;
         };
@@ -365,7 +365,11 @@ impl ElevatorPadProgramVector {
 
     fn check_invalid(&self, invalid: &[InvalidRestore], program: &PadProgram) {
         for row in invalid {
-            assert!(!row.accepts(program), "{} admitted {row:?}", self.id);
+            assert!(
+                !row.is_pad_restorable(program),
+                "{} admitted {row:?}",
+                self.id
+            );
         }
     }
 

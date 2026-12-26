@@ -666,7 +666,7 @@ fn visible_index(program: &VentProgram, row: usize) -> StepIndex {
 }
 
 impl InvalidRestore {
-    fn accepts(&self, programs: &VentPrograms) -> bool {
+    fn is_vent_restorable(&self, programs: &VentPrograms) -> bool {
         if self.at == SavedAt::Fresh {
             assert!(self.row.is_none() && self.repeat.is_none());
             assert!(matches!(self.phase, PhaseName::Placed | PhaseName::Waiting));
@@ -771,7 +771,7 @@ impl SteamProgramVector {
     fn check_invalid(&self, invalid: &[InvalidRestore], programs: &VentPrograms) {
         for row in invalid {
             assert!(
-                !row.accepts(programs),
+                !row.is_vent_restorable(programs),
                 "{} admitted {:?} {:?} {:?}",
                 self.id,
                 row.phase,
