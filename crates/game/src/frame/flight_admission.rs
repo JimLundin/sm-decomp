@@ -387,14 +387,13 @@ impl Production {
     }
 
     pub fn advance_flight(&mut self, cut: Cut) -> Result<flight::Report, AdvanceFault> {
-        let output = match self.advance(SceneFrame::CeresFlight(cut).into()) {
-            Ok(output) => Ok(output),
+        match self.advance(SceneFrame::CeresFlight(cut).into()) {
+            Ok(super::Bus {
+                scene: Some(SceneOutputs::CeresFlight(report)),
+                ..
+            }) => Ok(*report),
             Err(ProductionFault::Unsupported(Unsupported::CeresFlight(fault))) => Err(fault),
-            Err(_) => Err(AdvanceFault::Checkpoint),
-        }?;
-        let Some(SceneOutputs::CeresFlight(report)) = output.scene else {
-            return Err(AdvanceFault::Checkpoint);
-        };
-        Ok(*report)
+            _ => Err(AdvanceFault::Checkpoint),
+        }
     }
 }
