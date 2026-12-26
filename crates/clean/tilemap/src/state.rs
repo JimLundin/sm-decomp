@@ -100,19 +100,12 @@ impl State {
     ) -> Result<Report, Refused> {
         let mut report = Report::default();
         for &request in frame.requests {
-            let answer = answer_request(self, (rules, content), request, frame.moving)?;
-            let reply = match request {
-                Request::Meets {
-                    meeting: Meeting::Touch(_),
-                    ..
-                } => answer,
-                Request::Meets {
-                    meeting: Meeting::Inside(_) | Meeting::Hit(_),
-                    ..
-                }
-                | Request::OtherPart => None,
-            };
-            report.answers.extend(reply);
+            report.answers.extend(answer_request(
+                self,
+                (rules, content),
+                request,
+                frame.moving,
+            )?);
         }
         if frame.run == Run::Runs {
             let drawing = Drawing::new(rules.limits, frame.view, frame.others.transfers_before);
@@ -357,6 +350,10 @@ fn answer_request(
         let _ = places.take(Place::OtherPart);
         return Ok(None);
     };
+    let publish = |answer| match meeting {
+        Meeting::Touch(_) => Some(answer),
+        Meeting::Inside(_) | Meeting::Hit(_) => None,
+    };
     let outside = Refused::OutsideTheRoom(cell);
     let count = cells.count_of(cell).ok_or(outside)?;
     let by_motion = cells.met(content, count).ok_or(outside)?;
@@ -364,7 +361,7 @@ fn answer_request(
     let (CellKind::Reacting(reacting), Mark::Reacting(ReactingMark { means, inside, .. })) =
         (tile.kind, &tile.mark)
     else {
-        return Ok(Some(Answer::by_motion(by_motion.block)));
+        return Ok(publish(Answer::by_motion(by_motion.block)));
     };
     let body = reacting.body;
     let contact = match meeting {
@@ -376,7 +373,7 @@ fn answer_request(
         Meeting::Hit(by) => ReactionContact::Hit(by),
         Meeting::Inside(_) => ReactionContact::Inside,
     };
-    Ok(Some(match (meeting, means) {
+    Ok(publish(match (meeting, means) {
         (Meeting::Inside(_), _) if body == ReactingBody::Air && *inside == Inside::HoldsPlace => {
             let _ = places.hold_until_run();
             Answer::by_body(body)
@@ -388,7 +385,7 @@ fn answer_request(
         (Meeting::Touch(_), MarkMeaning::Other(_)) => Answer::Other,
         (_, MarkMeaning::Reaction(name)) => {
             let Some((key, reaction)) = content.reactions.get_key_value(name) else {
-                return Ok(Some(Answer::by_body(body)));
+                return Ok(publish(Answer::by_body(body)));
             };
             let row = &rules.families[reaction.family];
             row.response(contact, body).answer(body, |start| {
@@ -404,7 +401,7 @@ fn answer_request(
         }
         (_, other) => {
             let Some(met_as) = marked_nothing_row(other) else {
-                return Ok(Some(Answer::by_body(body)));
+                return Ok(publish(Answer::by_body(body)));
             };
             let row = &rules.marked_nothing[met_as];
             row.response(contact, body).answer(body, |HoldUntilRun| {
