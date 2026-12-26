@@ -21,7 +21,7 @@ use crate::intro::pages::letters_glow;
 use crate::intro::report::{
     DiscoveryRequest, FlashbackRequest, IntroEvent, IntroReport, ShownPicture,
 };
-use crate::intro::script::{IntroPictures, Letter, PictureName, Shows, walk};
+use crate::intro::script::{IntroPictures, Letter, PictureName, Script, Shows, walk};
 use crate::intro::state::FightVisibility;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -387,6 +387,13 @@ impl<S> ScriptPlace<S> {
             cursor,
         }
     }
+
+    fn shown_picture(self, script: &Script, place: Pair<Px>) -> Option<ShownPicture> {
+        image(script.showing(self.cursor)?).map(|picture| ShownPicture {
+            picture: picture.clone(),
+            place,
+        })
+    }
 }
 
 fn baby_frame(
@@ -464,12 +471,13 @@ fn show_pictures(state: &IntroState, content: &IntroContent, report: &mut IntroR
         .and_then(image)
         .cloned();
     report.baby = state.baby.and_then(|baby| {
-        let script = &content.baby[baby.script.script];
-        placed(script.showing(baby.script.cursor)?, baby.place)
+        baby.script
+            .shown_picture(&content.baby[baby.script.script], baby.place)
     });
     report.caret = state.caret.and_then(|caret| {
-        let script = &content.caret[caret.script.script];
-        placed(script.showing(caret.script.cursor)?, caret.place)
+        caret
+            .script
+            .shown_picture(&content.caret[caret.script.script], caret.place)
     });
 }
 
@@ -478,11 +486,4 @@ const fn image(shows: &Shows) -> Option<&PictureName> {
         Shows::Image(picture) => Some(picture),
         Shows::Nothing | Shows::Text(_) => None,
     }
-}
-
-fn placed(shows: &Shows, place: Pair<Px>) -> Option<ShownPicture> {
-    image(shows).map(|picture| ShownPicture {
-        picture: picture.clone(),
-        place,
-    })
 }
