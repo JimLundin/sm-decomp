@@ -114,8 +114,12 @@ pub const fn wrapping_column(x: i16) -> i16 {
 impl Spritemap {
     #[must_use]
     pub fn figure(&self) -> Option<SpriteFigure> {
-        let pieces = self.entries.iter().map(|entry| entry.piece());
-        SpriteFigure::new(Option::from_iter(pieces)?, Vec::new())
+        SpriteFigure::new(self.pieces()?, Vec::new())
+    }
+
+    #[must_use]
+    pub fn pieces(&self) -> Option<Vec<sprite::SpritePiece>> {
+        Option::from_iter(self.entries.iter().map(|entry| entry.piece()))
     }
     #[must_use]
     pub fn wrapping_figure(&self) -> Option<SpriteFigure> {

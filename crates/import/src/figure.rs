@@ -85,12 +85,7 @@ pub(crate) fn actor_figure(
     {
         return Err(read.refused(Why::Layout));
     }
-    let pieces = map
-        .entries
-        .iter()
-        .map(|entry| entry.piece())
-        .collect::<Option<_>>()
-        .ok_or_else(|| read.refused(Why::Range))?;
+    let pieces = map.pieces().ok_or_else(|| read.refused(Why::Range))?;
     SpriteFigure::new(pieces, boxes).ok_or_else(|| read.refused(Why::Range))
 }
 
