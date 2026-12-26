@@ -57,13 +57,9 @@ impl SpeciesMap {
 
     #[must_use]
     pub fn get(&self, key: SpeciesKey) -> Option<(SpeciesId, Behaviour)> {
-        self.species
-            .iter()
-            .enumerate()
-            .find(|&(_, &(known, _))| known == key)
-            .and_then(|(index, &(_, behaviour))| {
-                Some((SpeciesId(u16::try_from(index).ok()?), behaviour))
-            })
+        self.iter()
+            .find(|&(known, _, _)| known == key)
+            .map(|(_, id, behaviour)| (id, behaviour))
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (SpeciesKey, SpeciesId, Behaviour)> + '_ {
