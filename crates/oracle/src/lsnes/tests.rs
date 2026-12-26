@@ -45,9 +45,9 @@ fn the_committed_lock_pins_the_server_this_build_runs() {
 }
 
 #[test]
-fn the_trace_splits_its_hits_at_each_cut() {
+fn the_trace_splits_its_hits_at_each_cut() -> std::io::Result<()> {
     let directory = std::env::temp_dir().join(format!("trace-test-{}", std::process::id()));
-    let _ = std::fs::create_dir_all(&directory);
+    std::fs::create_dir(&directory)?;
     let log = directory.join("trace.log");
     let owed = "pc 900000 10 0\npc 809601 250 0\npc 900001 20 0\ncut 1\npc 809601 244 0\npc 900002 88 0\ncut 2\n";
     let early = "pc 900003 30 0\npc 809601 235 0\npc 900004 238 0\ncut 3\npc 900005 50 0\ncut 4\n";
@@ -79,7 +79,7 @@ fn the_trace_splits_its_hits_at_each_cut() {
         Err(Cause::Record(reason)) if reason.contains("no cut line")
     ));
     assert_eq!(resumed.read, cursor);
-    let _ = std::fs::remove_dir_all(&directory);
+    std::fs::remove_dir_all(directory)
 }
 
 #[test]
