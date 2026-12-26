@@ -3,7 +3,8 @@ use core::num::Wrapping;
 use crate::exact::vram_map::{VideoLayout, ZebesTarget, place};
 use crate::state::video::{
     self, BgMode, ColourMath, ColourMathLayers, ColourMathSelect, ColourWrite, Layer, Layers,
-    Mode7Select, Mosaic, Registers, Scroll, TileBases, TilemapBase, Video, VramWord, Windows,
+    Mode7, Mode7Select, Mosaic, Registers, Scroll, TileBases, TilemapBase, Video, VramWord,
+    Windows,
 };
 use render::light::ScreenLight;
 use rooms::landing_load::{
@@ -233,13 +234,16 @@ pub(crate) fn write_flight(registers: &mut Registers, report: &FlightReport) {
             overflow,
         },
     };
-    let [_, second, third, fourth] = registers.tilemaps;
-    let [_, back_bases] = registers.tile_bases;
+    let previous = *registers;
+    let [_, second, third, fourth] = previous.tilemaps;
+    let [_, back_bases] = previous.tile_bases;
     *registers = Registers {
         tilemaps: [background.tilemap, second, third, fourth],
         tile_bases: [background.tiles, back_bases],
         main_screen: Layers::from_iter([Layer::Bg1, Layer::Objects]),
-        ..background.apply(*registers)
+        mode: background.mode,
+        mode7: background.mode7(previous.mode7),
+        ..previous
     };
     super::light::write(registers, report.brightness);
     super::plane::write(registers, report.plane, report.origin);
@@ -264,14 +268,12 @@ struct BackgroundRegisters {
 }
 
 impl BackgroundRegisters {
-    const fn apply(&self, registers: Registers) -> Registers {
-        Registers {
-            mode: self.mode,
-            mode7: crate::state::video::Mode7 {
-                select: self.overflow,
-                ..registers.mode7
-            },
-            ..registers
+    const fn mode7(&self, previous: Mode7) -> Mode7 {
+        let Mode7 { matrix, centre, .. } = previous;
+        Mode7 {
+            select: self.overflow,
+            matrix,
+            centre,
         }
     }
 }
@@ -320,6 +322,7 @@ impl ZebesDisplay {
 
     fn write(&self, registers: &mut Registers) {
         let background = &self.background;
+        let previous = *registers;
         *registers = Registers {
             tilemaps: [
                 background.tilemap,
@@ -330,7 +333,9 @@ impl ZebesDisplay {
             tile_bases: [background.tiles, TileBases(0)],
             main_screen: self.main_screen,
             sub_screen: Layers::default(),
-            ..background.apply(*registers)
+            mode: background.mode,
+            mode7: background.mode7(previous.mode7),
+            ..previous
         };
     }
 }
