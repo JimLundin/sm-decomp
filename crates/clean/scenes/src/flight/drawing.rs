@@ -1,12 +1,12 @@
 use crate::CinematicSpritePolicy;
 use crate::flight::state::{
-    Drifter, FlightSprite, FlightSprites, Place, Scene, SpriteColourRows, SpriteLooks, VortexLook,
-    VortexProgram, WholePlace, whole_pixels,
+    Drifter, FlightSprite, FlightSprites, Place, Scene, VortexLook, VortexProgram, WholePlace,
+    whole_pixels,
 };
 use render::budget;
 use render::sprite::{
-    SpriteColourRow, SpriteDrawRequest, SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteLayer,
-    SpriteRank, SpriteRequestIndex, SpriteRequestOutcome, frame,
+    SpriteDrawRequest, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpriteRank, SpriteRequestIndex,
+    SpriteRequestOutcome, frame,
 };
 
 pub const DRAW_ORDER: [FlightSprite; 6] = [
@@ -86,8 +86,15 @@ fn request(
     at: WholePlace,
     rank: SpriteRank,
 ) -> SpriteDrawRequest<'_> {
-    let row = colour_row(scene.colours, appearance);
-    CinematicSpritePolicy::windowed(rank).request(look(&scene.looks, appearance), at, row)
+    let draw = |row, figure| CinematicSpritePolicy::windowed(rank).request(figure, at, row);
+    match appearance {
+        Appearance::RushingStars => draw(scene.colours.rushing_stars, &scene.looks.rushing_stars),
+        Appearance::Drifting(drifter) => draw(
+            scene.colours.drifting[drifter],
+            &scene.looks.drifting[drifter],
+        ),
+        Appearance::Vortex(look) => draw(scene.colours.vortex, &scene.looks.vortex[look]),
+    }
 }
 
 fn offered(
@@ -112,22 +119,6 @@ fn offered(
                 place: vortex.motion.place,
             })
         }
-    }
-}
-
-fn look(looks: &SpriteLooks, appearance: Appearance) -> &SpriteFigure {
-    match appearance {
-        Appearance::RushingStars => &looks.rushing_stars,
-        Appearance::Drifting(drifter) => &looks.drifting[drifter],
-        Appearance::Vortex(look) => &looks.vortex[look],
-    }
-}
-
-fn colour_row(colours: SpriteColourRows, appearance: Appearance) -> SpriteColourRow {
-    match appearance {
-        Appearance::RushingStars => colours.rushing_stars,
-        Appearance::Drifting(drifter) => colours.drifting[drifter],
-        Appearance::Vortex(_) => colours.vortex,
     }
 }
 
