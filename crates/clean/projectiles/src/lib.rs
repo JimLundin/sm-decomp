@@ -71,18 +71,27 @@ impl FixedPosition {
         PixelFraction(u16::from_be_bytes([a, b]))
     }
     #[must_use]
-    pub fn from_parts(integer: u16, fraction: PixelFraction) -> Self {
-        Self((u32::from(integer) << PIXEL_BITS) | u32::from(fraction.0))
+    pub fn from_parts(integer: u16, PixelFraction(fraction): PixelFraction) -> Self {
+        Self((u32::from(integer) << PIXEL_BITS) | u32::from(fraction))
     }
     pub fn move_by(&mut self, speed: BeamSpeed) {
-        let distance = speed.position_delta();
-        self.0 = self.0.wrapping_add_signed(distance);
+        let BeamSpeed(signed_step) = speed;
+        let [high_step, fraction_step] = signed_step.to_be_bytes();
+        let PixelFraction(old_fraction) = self.fraction();
+        let fraction = add_words(old_fraction, u16::from_be_bytes([fraction_step, 0]));
+        let whole_step = i16::from(i8::from_be_bytes([high_step]))
+            .strict_add(fraction.carry.bit().cast_signed());
+        let integer = add_words(self.integer(), whole_step.cast_unsigned());
+        *self = Self::from_parts(integer.value.get(), PixelFraction(fraction.value.get()));
     }
     fn without_fraction(self) -> Self {
         Self::from_parts(self.integer(), PixelFraction(0))
     }
     fn shift_integer(&mut self, amount: i16) {
-        self.0 = self.0.wrapping_add_signed(i32::from(amount) << PIXEL_BITS);
+        let integer = add_words(self.integer(), amount.cast_unsigned())
+            .value
+            .get();
+        *self = Self::from_parts(integer, self.fraction());
     }
 }
 impl PixelFraction {
@@ -92,10 +101,6 @@ impl PixelFraction {
     }
 }
 impl BeamSpeed {
-    fn position_delta(self) -> i32 {
-        i32::from(self.0) << BYTE_BITS
-    }
-
     const fn is_negative(self) -> bool {
         self.0.is_negative()
     }
