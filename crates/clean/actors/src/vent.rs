@@ -2,15 +2,13 @@ pub mod figures;
 pub mod program;
 pub mod puff;
 
-use core::num::Wrapping;
-
 use collision::edges_touch;
 use render::sprite::{SpriteDrawRequest, SpriteFigure};
 use types::bounded::Bounded;
 use types::bounded_quantity;
 use types::ceres_shaft::ShaftView;
 use types::program::Cursor;
-use types::{Hit, Pair, PushFrames, Px, Side, is_pixel_below};
+use types::{Hit, Pair, PushFrames, Px, Side, is_pixel_below, shifted_pixel};
 
 use crate::clock::{ActorClock, Participation};
 use crate::population::contact::{Her, placed_edges};
@@ -27,12 +25,29 @@ pub enum VentMount {
     ShaftRight,
 }
 
-const FIRST_PUFF_WAITS: u8 = 32;
 const FIRST_WAIT_MAX: u16 = 32;
-const WINDOW_LEFT: Px = Wrapping(8);
-const WINDOW_RIGHT: Px = Wrapping(264);
-const WINDOW_TOP: Px = Wrapping(8);
-const WINDOW_BOTTOM: Px = Wrapping(248);
+struct AxisWindow {
+    actor_near: i16,
+    camera_far: i16,
+}
+
+impl AxisWindow {
+    const fn is_inside(&self, actor: Px, camera: Px) -> bool {
+        !is_pixel_below(shifted_pixel(actor, self.actor_near), camera)
+            && !is_pixel_below(shifted_pixel(camera, self.camera_far), actor)
+    }
+}
+
+const ACTIVATION_WINDOW: Pair<AxisWindow> = Pair {
+    x: AxisWindow {
+        actor_near: 8,
+        camera_far: 264,
+    },
+    y: AxisWindow {
+        actor_near: 8,
+        camera_far: 248,
+    },
+};
 const PUSH_FRAMES: u8 = 5;
 const PUSH: PushFrames = match PushFrames::new(PUSH_FRAMES) {
     Some(push) => push,
@@ -44,6 +59,8 @@ bounded_quantity! {
 }
 
 impl FirstPuffWait {
+    const DRAW_COUNT: u8 = Self(Bounded::HIGHEST).get();
+
     #[must_use]
     pub const fn runs(self) -> u8 {
         self.get()
@@ -51,7 +68,7 @@ impl FirstPuffWait {
 
     const fn drawn(random: u16) -> Self {
         let [low, _] = random.to_le_bytes();
-        match Self::new(low.wrapping_rem(FIRST_PUFF_WAITS).saturating_add(1)) {
+        match Self::new((low % Self::DRAW_COUNT).strict_add(1)) {
             Some(wait) => wait,
             None => Self(Bounded::HIGHEST),
         }
@@ -132,12 +149,9 @@ impl Vent {
     }
 
     #[must_use]
-    pub fn in_view(self, camera: Pair<Px>) -> bool {
-        let Pair { x, y } = self.position;
-        !is_pixel_below(x + WINDOW_LEFT, camera.x)
-            && !is_pixel_below(camera.x + WINDOW_RIGHT, x)
-            && !is_pixel_below(y + WINDOW_TOP, camera.y)
-            && !is_pixel_below(camera.y + WINDOW_BOTTOM, y)
+    pub const fn in_view(self, camera: Pair<Px>) -> bool {
+        ACTIVATION_WINDOW.x.is_inside(self.position.x, camera.x)
+            && ACTIVATION_WINDOW.y.is_inside(self.position.y, camera.y)
     }
 
     #[must_use]
