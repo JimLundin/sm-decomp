@@ -697,8 +697,10 @@ fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
     }
     let Some(status) = bar else { return };
     check(id, "hud_energy", after.hud_energy, &status.energy.get());
-    check(id, "hud_frame", after.hud_frame, &status.frame.0);
-    check(id, "hud_finished", after.hud_finished, &status.finished.0);
+    let StatusBarFrames(hud_frame) = status.frame;
+    check(id, "hud_frame", after.hud_frame, &hud_frame);
+    let FinishedPasses(hud_finished) = status.finished;
+    check(id, "hud_finished", after.hud_finished, &hud_finished);
     check(id, "hud_events", after.hud_events.as_ref(), &&status.events);
     if let Some(want) = &after.hud_carried {
         check_ordinary(id, want, &status.ordinary);
