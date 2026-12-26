@@ -105,7 +105,12 @@ impl BeamSpeed {
     }
 
     const fn with_inheritance(self, motion: u16) -> Self {
-        Self(self.0.wrapping_add(motion.cast_signed()))
+        Self(
+            add_words(self.0.cast_unsigned(), motion)
+                .value
+                .get()
+                .cast_signed(),
+        )
     }
 
     const fn with_upward_inheritance(self, movement: Inheritance) -> Self {
@@ -162,7 +167,7 @@ impl SamusCentre {
         let centre = offset.applied_to(self.0);
         Self(Pair {
             x: centre.x,
-            y: centre.y.wrapping_sub(pixel_word(lift.to_le_bytes())),
+            y: subtract_words(centre.y, pixel_word(lift.to_le_bytes())),
         })
     }
 
@@ -176,8 +181,12 @@ impl SamusCentre {
 impl Offset {
     const fn applied_to(self, centre: Pair<u16>) -> Pair<u16> {
         Pair {
-            x: centre.x.wrapping_add(pixel_word(self.x.to_le_bytes())),
-            y: centre.y.wrapping_add(pixel_word(self.y.to_le_bytes())),
+            x: add_words(centre.x, pixel_word(self.x.to_le_bytes()))
+                .value
+                .get(),
+            y: add_words(centre.y, pixel_word(self.y.to_le_bytes()))
+                .value
+                .get(),
         }
     }
 }
@@ -1189,8 +1198,8 @@ impl ExhaustPuff {
 impl ScreenOrigin {
     const fn relative_centre(self, centre: Pair<u16>) -> ScreenCentre {
         ScreenCentre(Pair {
-            x: centre.x.wrapping_sub(self.0.x),
-            y: centre.y.wrapping_sub(self.0.y),
+            x: subtract_words(centre.x, self.0.x),
+            y: subtract_words(centre.y, self.0.y),
         })
     }
 }
