@@ -7,6 +7,7 @@ use crate::explosion::state::{
 };
 use enum_map::EnumMap;
 use render::plane::fixed_at;
+use types::bounded::subtract_words;
 use types::program::clip;
 use types::{Fixed, Pair, program};
 
@@ -141,8 +142,12 @@ impl Wave {
 #[must_use]
 pub(crate) const fn screen_anchor(pivot: Pair<i16>, scroll: Pair<i16>) -> Pair<Fixed> {
     Pair {
-        x: fixed_at(pivot.x.wrapping_sub(scroll.x)),
-        y: fixed_at(pivot.y.wrapping_sub(scroll.y)),
+        x: fixed_at(
+            subtract_words(pivot.x.cast_unsigned(), scroll.x.cast_unsigned()).cast_signed(),
+        ),
+        y: fixed_at(
+            subtract_words(pivot.y.cast_unsigned(), scroll.y.cast_unsigned()).cast_signed(),
+        ),
     }
 }
 
