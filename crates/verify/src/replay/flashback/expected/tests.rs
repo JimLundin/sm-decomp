@@ -45,13 +45,11 @@ fn played_through(sources: &Sources, stop: u64) -> Vec<Observation> {
         .find(|case| case.id.as_str() == "flashback/zebes-encounter")
         .unwrap();
     let mut scope = super::super::admit(case, sources).unwrap();
-    let outputs = scope
-        .schedule
-        .into_iter()
-        .take_while(|&cut| cut <= stop)
-        .map(|cut| scope.inputs.advance(&mut scope.production, cut).unwrap())
-        .last()
-        .unwrap();
+    let mut last_outputs = None;
+    for cut in scope.schedule.into_iter().take_while(|&cut| cut <= stop) {
+        last_outputs = Some(scope.inputs.advance(&mut scope.production, cut).unwrap());
+    }
+    let outputs = last_outputs.unwrap();
     scope
         .actual
         .accept(
