@@ -3,7 +3,7 @@ use std::ops::{Add, Sub};
 
 use serde::{Deserialize, Serialize};
 
-use types::bounded::Bounded;
+use types::bounded::{Bounded, add_words};
 
 use crate::clock::ActorClock;
 use crate::slots::Slot;
@@ -80,8 +80,14 @@ impl Add<Displacement> for ScreenPoint {
 
     fn add(self, offset: Displacement) -> Self {
         Self {
-            x: self.x.wrapping_add(offset.dx),
-            y: self.y.wrapping_add(offset.dy),
+            x: add_words(self.x.cast_unsigned(), offset.dx.cast_unsigned())
+                .value
+                .get()
+                .cast_signed(),
+            y: add_words(self.y.cast_unsigned(), offset.dy.cast_unsigned())
+                .value
+                .get()
+                .cast_signed(),
         }
     }
 }
