@@ -414,11 +414,12 @@ struct Playback {
 }
 
 fn admit_intro(rows: &mut Rows<'_>, part: Part, current: &FrameRecord) {
-    match part {
-        Part::Opening => rows.admit(BORROWED, OPENING_MASKED),
-        Part::LastPages => rows.admit(BORROWED, MASKED),
-        Part::Delivery | Part::Flashback => rows.admit(BORROWED, FLASHBACK_MASKED),
-    }
+    let masked = match part {
+        Part::Opening => OPENING_MASKED,
+        Part::LastPages => MASKED,
+        Part::Delivery | Part::Flashback => FLASHBACK_MASKED,
+    };
+    rows.admit(BORROWED, masked);
     if finished(current) {
         match part {
             Part::Flashback => rows.admit(&[FLASHBACK], &[]),
@@ -795,10 +796,8 @@ fn actual_finished(
             PalettePublication::of(observed.colours.as_ref()).observation()?,
         ]);
         if let Some(palette) = &observed.colours {
-            observations.extend([
-                published_palette(palette, PaletteRows::Main),
-                published_palette(palette, PaletteRows::SpriteSeven),
-            ]);
+            observations
+                .extend(PaletteRows::PUBLISHED.map(|rows| published_palette(palette, rows)));
         }
     }
     Ok(IntroObservations {
@@ -850,6 +849,10 @@ impl PalettePublication {
 enum PaletteRows {
     Main,
     SpriteSeven,
+}
+
+impl PaletteRows {
+    const PUBLISHED: [Self; 2] = [Self::Main, Self::SpriteSeven];
 }
 
 struct PaletteWindow {
