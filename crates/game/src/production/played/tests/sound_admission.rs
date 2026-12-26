@@ -104,18 +104,31 @@ fn sender(game: &Production) -> &SenderCheckpoint {
     &room.sender
 }
 
-fn on_pad() -> State {
+#[derive(Clone, Copy)]
+enum SoundStart {
+    OnPad,
+    Crossing,
+}
+
+fn sound_start(start: SoundStart) -> State {
     let mut room = state(Vec::new());
-    let her = room.samus.movement.position;
-    room.station.pad_and_cover = actors::shaft::pad::PadAndCover::arrival(
-        Pair {
-            x: her.x.pixel(),
-            y: her.y.pixel(),
-        },
-        &rules().ceres,
-    )
-    .pad_and_cover;
-    room.health.energy.whole = types::WholeEnergy::new(29).unwrap();
+    match start {
+        SoundStart::OnPad => {
+            let her = room.samus.movement.position;
+            room.station.pad_and_cover = actors::shaft::pad::PadAndCover::arrival(
+                Pair {
+                    x: her.x.pixel(),
+                    y: her.y.pixel(),
+                },
+                &rules().ceres,
+            )
+            .pad_and_cover;
+            room.health.energy.whole = types::WholeEnergy::new(29).unwrap();
+        }
+        SoundStart::Crossing => {
+            room.passage.doors = Doors::Passing(doorway());
+        }
+    }
     room.samus.appearance.kept_action = Action::Spinning;
     room
 }
@@ -125,13 +138,6 @@ fn doorway() -> Passage {
         doorway: types::DoorwayId(0),
         items_dark: rooms::doors::ItemVisibility::Visible,
     })
-}
-
-fn crossing() -> State {
-    let mut room = state(Vec::new());
-    room.passage.doors = Doors::Passing(doorway());
-    room.samus.appearance.kept_action = Action::Spinning;
-    room
 }
 
 fn joined(cue: CueId, queue: SoundGroup, allowance: CueAllowance) -> EffectOfferResult {
@@ -189,7 +195,7 @@ fn low_energy_precedes_held_drawing_even_with_display_discarded() {
         CueAllowance::Six,
     );
     for display in [RoomDisplay::Encode, RoomDisplay::Discard] {
-        let mut game = begin(on_pad());
+        let mut game = begin(sound_start(SoundStart::OnPad));
         let out = advance(&mut game, &passing(), display).unwrap();
         assert!(out.movement.is_none());
         assert_eq!(out.effects, [warning, spin_end()]);
@@ -202,7 +208,7 @@ fn low_energy_precedes_held_drawing_even_with_display_discarded() {
         assert_eq!(sender(&game), &expected);
         assert_eq!(out.effect_writes, EnumMap::default());
     }
-    let mut room = on_pad();
+    let mut room = sound_start(SoundStart::OnPad);
     room.samus.appearance.kept_action = room.samus.figure.pose.action;
     let control = advance(&mut begin(room), &passing(), RoomDisplay::Encode).unwrap();
     assert_eq!(control.effects, [warning]);
@@ -210,7 +216,7 @@ fn low_energy_precedes_held_drawing_even_with_display_discarded() {
 
 #[test]
 fn quieting_orders_both_silences_before_the_disabled_draw() {
-    let mut game = begin(crossing());
+    let mut game = begin(sound_start(SoundStart::Crossing));
     let out = advance(&mut game, &passing(), RoomDisplay::Encode).unwrap();
     assert_eq!(
         out.effects,
@@ -233,7 +239,7 @@ fn quieting_orders_both_silences_before_the_disabled_draw() {
 
 #[test]
 fn brightening_draws_once_at_work_start_and_releases_on_completion() {
-    let mut room = crossing();
+    let mut room = sound_start(SoundStart::Crossing);
     room.sender.current.sounds = Sounds::Disabled;
     room.passage.doors = Doors::Passing(Passage {
         phase: Phase::Brightening(FadeTime(14)),
@@ -256,8 +262,8 @@ enum RoomSoundWork {
 impl RoomSoundWork {
     fn room(self) -> State {
         match self {
-            Self::HeldOnPad => on_pad(),
-            Self::Passage => crossing(),
+            Self::HeldOnPad => sound_start(SoundStart::OnPad),
+            Self::Passage => sound_start(SoundStart::Crossing),
         }
     }
 }
