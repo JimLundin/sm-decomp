@@ -139,7 +139,7 @@ fn captured_seed(
     directory: &std::path::Path,
     report_style: SeedReport,
 ) -> Result<Option<SeedRoom>, String> {
-    let Ok(capture) = crate::seed::capture_wram(directory, seed.room_index) else {
+    let Some(capture) = crate::seed::optional_capture_wram(directory, seed.room_index)? else {
         return Ok(None);
     };
     let comparison = seed_comparison(seed, observed, &capture, report_style)?;
