@@ -322,13 +322,15 @@ impl Axis {
         let centre = self.heading.vertical() && k == cell(self.across.pixel());
         match block {
             Block::Solid | Block::Answered => Some(self.flush(IN_CELL, Stop::Flat)),
-            Block::Stepped(q) if self.stepped(q, k) => Some(self.flush(IN_QUARTER, seats)),
+            Block::Stepped(q) if self.has_quarter_contact(q, k) => {
+                Some(self.flush(IN_QUARTER, seats))
+            }
             Block::Slope(s) if centre => self.slope(s),
             Block::Stepped(_) | Block::Slope(_) | Block::Air | Block::StandsFor(_) => None,
         }
     }
 
-    fn stepped(&self, quarters: [[Quarter; 2]; 2], k: u16) -> bool {
+    fn has_quarter_contact(&self, quarters: [[Quarter; 2]; 2], k: u16) -> bool {
         let quarters_reached = QuarterSpan::of(extent(self.across.pixel(), self.rc));
         let Wrapping(lead) = self.lead();
         let half = usize::from((lead >> QUARTER_BITS) & 1);
