@@ -25,6 +25,17 @@ const ZEBES_TILE_LAYOUT: SheetLayout =
     SheetLayout::new(super::explosion::SCENE_SHEET_TILES, TileFormat::Indexed4);
 
 impl Art {
+    #[must_use]
+    pub fn picture(&self, picture: SpritePictureRef) -> Option<&Spritemap> {
+        let mut matches = self.pictures.iter().filter(|(id, _)| *id == picture);
+        let (_, art) = matches.next()?;
+        if art.entries.is_empty() || matches.next().is_some() {
+            None
+        } else {
+            Some(art)
+        }
+    }
+
     pub fn validate(&self) -> Result<(), super::InvalidContent> {
         if self.flat_map.len() != 32 * 32
             || self.ship_map.len() != super::explosion::AFFINE_DRAWING_CELLS
@@ -47,16 +58,7 @@ impl Zebes {
             .into_iter()
             .chain(caption.japanese)
             .chain(planet.star_fields.values().copied());
-        let missing = |placement: &PlacedPicture| {
-            let mut matches = self
-                .art
-                .pictures
-                .iter()
-                .filter(|(id, _)| *id == placement.picture);
-            !matches!(matches.next(), Some((_, art)) if !art.entries.is_empty())
-                || matches.next().is_some()
-        };
-        match required.find(missing) {
+        match required.find(|placement| self.art.picture(placement.picture).is_none()) {
             Some(placed) => Err(super::InvalidContent::ZebesPicture(placed.picture)),
             None => Ok(()),
         }

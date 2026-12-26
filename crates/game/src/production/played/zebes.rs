@@ -209,12 +209,7 @@ impl State {
         };
         batch.clear_high_oam();
         for intent in &report.picture.sprites {
-            let (_, map) = content
-                .art
-                .pictures
-                .iter()
-                .find(|(id, _)| *id == intent.picture)
-                .ok_or(Fault::Sprite)?;
+            let map = content.art.picture(intent.picture).ok_or(Fault::Sprite)?;
             append_picture(&mut batch, map, *intent)?;
         }
         batch.finalise_oam().map_err(Fault::Sprites)?;

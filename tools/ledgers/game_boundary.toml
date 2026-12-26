@@ -179,7 +179,7 @@ decisions = 8
 decisions = 1
 
 ["crates/game/src/production/played/zebes.rs"]
-decisions = 18
+decisions = 17
 
 ["crates/game/src/production/ridley.rs"]
 decisions = 6

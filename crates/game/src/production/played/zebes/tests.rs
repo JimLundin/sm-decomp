@@ -146,3 +146,74 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
         assert_eq!(restored.flow, Flow::Flight(destination));
     }
 }
+
+#[test]
+fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
+    let mut content = bare_content();
+    let mut flight = State::start(
+        SceneSeed {
+            health: player::health::State {
+                energy: EnergyAmount::ZERO,
+                pending_loss: EnergyAmount::ZERO,
+                warning: Warning::Off,
+                protection: ProtectionFrames::ZERO,
+            },
+            colours: Colours {
+                palette: render::Palette::BLACK,
+                effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
+            },
+            oam: Oam::default(),
+            subtitles: SubtitleChoice::EnglishOnly,
+        },
+        NamedStart::LandingSite,
+    );
+    let reached = SpritePictureRef(41);
+    let unused_key = SpritePictureRef(42);
+    let intent = scenes::zebes::report::SpriteDraw {
+        picture: reached,
+        palette: PaletteRef(1),
+        anchor: PixelPoint { x: 23, y: 37 },
+    };
+    let later = scenes::zebes::report::SpriteDraw {
+        anchor: PixelPoint { x: 61, y: 79 },
+        ..intent
+    };
+    let publication = scenes::zebes::report::publish(&flight.scene, &content.scene);
+    let report = scenes::zebes::ZebesReport {
+        picture: scenes::zebes::report::ZebesPublication {
+            sprites: Vec::from_iter([intent, later]),
+            ..publication
+        },
+        requests: scenes::zebes::report::Requests::NONE,
+    };
+    let valid = (
+        reached,
+        data::spritemap::Spritemap {
+            entries: Vec::from_iter([data::spritemap::SpritemapEntry::default()]),
+        },
+    );
+    let empty = (reached, data::spritemap::Spritemap::default());
+    let unused = (unused_key, data::spritemap::Spritemap::default());
+    for pictures in [
+        Vec::new(),
+        Vec::from_iter([empty.clone()]),
+        Vec::from_iter([valid.clone(), empty.clone()]),
+        Vec::from_iter([empty, valid.clone()]),
+        Vec::from_iter([valid.clone(), valid.clone()]),
+    ] {
+        content.art.pictures = pictures;
+        assert_eq!(flight.draw(&content, &report), Err(super::Fault::Sprite));
+        assert_eq!(flight.oam, Oam::default());
+    }
+    let untouched = flight.clone();
+    content.art.pictures = Vec::from_iter([valid.clone(), unused.clone(), unused.clone()]);
+    assert_eq!(flight.draw(&content, &report), Ok(()));
+    let [first, second, ..] = &flight.oam.low;
+    assert_eq!([first.x, second.x], [23, 61]);
+    assert_eq!([first.y, second.y], [37, 79]);
+
+    let mut reordered = untouched;
+    content.art.pictures = Vec::from_iter([unused.clone(), unused, valid]);
+    assert_eq!(reordered.draw(&content, &report), Ok(()));
+    assert_eq!(reordered.oam, flight.oam);
+}
