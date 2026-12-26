@@ -95,19 +95,40 @@ fn parse_flag(
         }
         "--shard" if options.shard.is_none() => options.shard = Some(shard(value)?),
         _ => {
-            let destination = match flag {
-                "--cache" => &mut options.sources.cache,
-                "--bundle" => &mut options.sources.bundle,
-                "--rom" => &mut options.sources.rom,
-                "--native" => &mut options.sources.native,
-                _ => return Err(USAGE.to_owned()),
-            };
+            set_source(&mut options.sources, flag, SourceArgument::Indexed(value))?;
+        }
+    }
+    Ok(())
+}
+
+enum SourceArgument<'a> {
+    Indexed(&'a str),
+    Played(PathBuf),
+}
+
+fn set_source(
+    sources: &mut Sources,
+    flag: &str,
+    argument: SourceArgument<'_>,
+) -> Result<(), String> {
+    let destination = match (flag, &argument) {
+        ("--cache", _) => &mut sources.cache,
+        ("--bundle", SourceArgument::Indexed(_)) => &mut sources.bundle,
+        ("--rom", _) => &mut sources.rom,
+        ("--native", _) => &mut sources.native,
+        ("--lock", SourceArgument::Played(_)) => &mut sources.lock,
+        _ => return Err(USAGE.to_owned()),
+    };
+    let replacement = match argument {
+        SourceArgument::Indexed(value) => {
             if !destination.as_os_str().is_empty() {
                 return Err(USAGE.to_owned());
             }
-            *destination = PathBuf::from(value);
+            PathBuf::from(value)
         }
-    }
+        SourceArgument::Played(path) => path,
+    };
+    *destination = replacement;
     Ok(())
 }
 
@@ -515,14 +536,7 @@ fn played_options(
             "--write-lag-schedule" if census_path.is_none() => census_path = Some(path),
             "--write" if receipt.is_none() => receipt = Some(path),
             _ => {
-                let destination = match flag.as_str() {
-                    "--cache" => &mut sources.cache,
-                    "--rom" => &mut sources.rom,
-                    "--lock" => &mut sources.lock,
-                    "--native" => &mut sources.native,
-                    _ => return Err(USAGE.to_owned()),
-                };
-                *destination = path;
+                set_source(&mut sources, flag, SourceArgument::Played(path))?;
             }
         }
     }
