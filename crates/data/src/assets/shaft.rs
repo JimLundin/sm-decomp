@@ -1,5 +1,5 @@
 use super::art::{SheetLayout, TileFormat, TileSheet};
-use actors::shaft::look::FigureId;
+use actors::shaft::look::{AlternatingLook, FigureId};
 use render::sprite::SpriteColourRow;
 
 pub const OVERLAY_COLOUR_ROW: SpriteColourRow = SpriteColourRow::of::<7>();
@@ -30,6 +30,15 @@ pub struct Shaft {
 }
 
 impl Shaft {
+    #[must_use]
+    pub const fn platform_tiles(&self, look: AlternatingLook) -> &[PlatformTile; 4] {
+        let [first, second] = &self.platform;
+        match look {
+            AlternatingLook::First => first,
+            AlternatingLook::Second => second,
+        }
+    }
+
     pub(super) fn validate_overlays(
         &self,
         program: &actors::shaft::overlay::OverlayProgram,

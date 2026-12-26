@@ -7,7 +7,8 @@ use crate::assets::art::TileSheet;
 use crate::pose::PoseId;
 use crate::spritemap::{SpriteAttributes, Spritemap};
 use core::num::NonZeroU16;
-use player::appearance::Figure;
+use enum_map::EnumMap;
+use player::appearance::{DustClip, DustLook, Figure};
 use player::pose::Pose;
 use std::collections::HashMap;
 use types::{Radius, weapons::FiringDirection};
@@ -214,6 +215,28 @@ pub struct Chest {
 pub struct WallJumpDustArt {
     pub looks: [SpriteAttributes; 4],
     pub visits: [NonZeroU16; 4],
+}
+
+impl WallJumpDustArt {
+    #[must_use]
+    pub fn clip(&self) -> DustClip {
+        DustClip(EnumMap::from_fn(|look| *dust_art_row(&self.visits, look)))
+    }
+
+    #[must_use]
+    pub const fn attributes(&self, look: DustLook) -> SpriteAttributes {
+        *dust_art_row(&self.looks, look)
+    }
+}
+
+const fn dust_art_row<T>(rows: &[T; 4], look: DustLook) -> &T {
+    let [first, second, third, fourth] = rows;
+    match look {
+        DustLook::First => first,
+        DustLook::Second => second,
+        DustLook::Third => third,
+        DustLook::Fourth => fourth,
+    }
 }
 
 #[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq, Hash, serde::Deserialize)]

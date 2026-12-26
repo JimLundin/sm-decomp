@@ -138,15 +138,9 @@ impl RoomVideo {
         let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
         let mut batch = self.video.batch.shaft_sprite_scratch();
         shaft_picture::encode(&mut batch, draws, content)?;
-        self.pending_platform = platform.map(|look| {
-            let [first, second] = art.platform;
-            Platform {
-                start: place(Room(RoomTarget::ShaftPlatform)),
-                tiles: match look {
-                    AlternatingLook::First => first,
-                    AlternatingLook::Second => second,
-                },
-            }
+        self.pending_platform = platform.map(|look| Platform {
+            start: place(Room(RoomTarget::ShaftPlatform)),
+            tiles: *art.platform_tiles(look),
         });
         self.video.batch.install_shaft_sprites(&batch);
         self.sprite_pending = Sprites::Pending;

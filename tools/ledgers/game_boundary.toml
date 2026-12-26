@@ -143,7 +143,7 @@ decisions = 10
 decisions = 1
 
 ["crates/game/src/production/played/room_video.rs"]
-decisions = 10
+decisions = 8
 
 ["crates/game/src/production/played/samus.rs"]
 decisions = 4
@@ -164,7 +164,7 @@ decisions = 13
 decisions = 1
 
 ["crates/game/src/production/played/shaft/dust.rs"]
-decisions = 7
+decisions = 3
 
 ["crates/game/src/production/played/start.rs"]
 decisions = 0

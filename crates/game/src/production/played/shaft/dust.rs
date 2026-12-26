@@ -1,6 +1,5 @@
 use data::assets::samus::WallJumpDustArt;
-use enum_map::{Enum, enum_map};
-use player::appearance::{DustClip, DustLook, MissingHalfHeight};
+use player::appearance::MissingHalfHeight;
 use render::budget::Placing;
 use types::{Pair, Px};
 
@@ -21,13 +20,7 @@ pub(super) fn advance(
         .wall_jump_dust_art
         .as_ref()
         .ok_or(Fault::WallJumpDustArt)?;
-    let [first, second, third, fourth] = art.visits;
-    let clip = DustClip(enum_map! {
-        DustLook::First => first,
-        DustLook::Second => second,
-        DustLook::Third => third,
-        DustLook::Fourth => fourth,
-    });
+    let clip = art.clip();
     let drawing = player
         .touchdown_moves()
         .dust_drawing(view, clip, content)
@@ -47,8 +40,7 @@ pub(crate) fn append(
         }
         Placement::SmallSprite { left, top, look } => {
             let attributes = art
-                .and_then(|sheet| sheet.looks.get(look.into_usize()))
-                .copied()
+                .map(|sheet| sheet.attributes(look))
                 .ok_or(Fault::WallJumpDustArt)?;
             let mut draw = SpriteDraw::default();
             draw.lone(
