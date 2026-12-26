@@ -297,7 +297,7 @@ impl FixturePair {
         } else {
             self.door_slots.is_none()
         };
-        self.provider.uses_fixture_pair()
+        self.provider.is_paired_fixture()
             && slots_valid
             && self.inputs.path != self.expected.path
             && self.inputs.sha256 != self.expected.sha256
@@ -307,7 +307,7 @@ impl FixturePair {
 }
 
 impl InputProvider {
-    const fn uses_played_witnesses(self) -> bool {
+    const fn is_witness_backed(self) -> bool {
         matches!(
             self,
             Self::PlayedCeresInputs
@@ -321,7 +321,7 @@ impl InputProvider {
         )
     }
 
-    const fn uses_fixture_pair(self) -> bool {
+    const fn is_paired_fixture(self) -> bool {
         matches!(
             self,
             Self::NativeTouchdownInputs | Self::ScopedShotDrawingInputs
@@ -536,7 +536,7 @@ fn inherit_requirements(
     declarations: &[NativePacket],
     by_provider: &BTreeMap<InputProvider, FixturePair>,
 ) -> Result<(), &'static str> {
-    if case.inputs.uses_played_witnesses() {
+    if case.inputs.is_witness_backed() {
         let declared = case.played_witnesses.take();
         case.played_witnesses = Some(match (declared, shared_witnesses) {
             (None, Some(shared)) => shared.clone(),
@@ -736,12 +736,12 @@ impl Case {
             .iter()
             .chain(&case.expectations.outputs)
             .collect();
-        if case.inputs.uses_played_witnesses() != case.played_witnesses.is_some()
+        if case.inputs.is_witness_backed() != case.played_witnesses.is_some()
             || matches!(case.played_witnesses.as_ref(), Some(data) if !data.is_valid())
         {
             return Err(IndexFault::InvalidCase(case.id.clone()));
         }
-        if (case.fixture.is_some() || case.inputs.uses_fixture_pair())
+        if (case.fixture.is_some() || case.inputs.is_paired_fixture())
             && case.fixture_pair().is_err()
         {
             return Err(IndexFault::InvalidCase(case.id.clone()));
