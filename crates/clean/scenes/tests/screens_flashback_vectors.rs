@@ -586,6 +586,30 @@ fn shot_of(doc: &ShotDoc) -> ShotCandidate {
     }
 }
 
+struct Playback {
+    state: EncounterState,
+    effects: Option<Effects>,
+}
+
+impl Playback {
+    fn step(self, rules: Rules, inputs: &InputsDoc, content: &EncounterContent) -> Self {
+        let Self { mut state, .. } = self;
+        let effects = run_step(&mut state, rules, inputs, content);
+        Self { state, effects }
+    }
+
+    fn batch<'a>(
+        self,
+        steps: impl IntoIterator<Item = &'a InputsDoc>,
+        rules: Rules,
+        content: &EncounterContent,
+    ) -> Self {
+        steps.into_iter().fold(self, |playback, inputs| {
+            playback.step(rules, inputs, content)
+        })
+    }
+}
+
 fn run_step(
     state: &mut EncounterState,
     rules: Rules,
@@ -707,18 +731,14 @@ fn check(vector: &Vector, content: &EncounterContent) -> Result<(), String> {
     vector_file::check_source(&vector.id, &vector.source).expect("the case source is recognized");
     let rules = rules_of(vector.rules.as_ref());
     let unstated = StateDoc::default();
-    let mut state = state_of(vector.before.as_ref().unwrap_or(&unstated));
+    let initial = Playback {
+        state: state_of(vector.before.as_ref().unwrap_or(&unstated)),
+        effects: None,
+    };
     let empty = InputsDoc::default();
-    let effects = match (&vector.steps, &vector.inputs) {
-        (Some(steps), None) => steps.iter().fold(None, |_, inputs| {
-            run_step(&mut state, rules, inputs, content)
-        }),
-        (None, inputs) => run_step(
-            &mut state,
-            rules,
-            inputs.as_ref().unwrap_or(&empty),
-            content,
-        ),
+    let Playback { state, effects } = match (&vector.steps, &vector.inputs) {
+        (Some(steps), None) => initial.batch(steps, rules, content),
+        (None, inputs) => initial.step(rules, inputs.as_ref().unwrap_or(&empty), content),
         (Some(_), Some(_)) => return Err(format!("{}: inputs given twice", vector.id)),
     };
     let mut mismatches = Mismatches::default();
@@ -745,4 +765,53 @@ fn every_vector_passes() {
             .map(|vector| check(vector, &content)),
     )
     .expect("every vector case passes");
+}
+
+#[test]
+fn playback_batch_keeps_order_and_clears_held_effects() {
+    let content = reference_content();
+    let rules = rules_of(None);
+    let initial = || Playback {
+        state: EncounterState::before_encounter(RoomBackgroundY(0)),
+        effects: None,
+    };
+    let held = InputsDoc {
+        beat: Some(EncounterBeat::Held),
+        start_at: Some(8),
+        ..InputsDoc::default()
+    };
+    let advance = InputsDoc {
+        beat: Some(EncounterBeat::Advances),
+        ..InputsDoc::default()
+    };
+    let start = InputsDoc {
+        start_at: Some(8),
+        ..advance.clone()
+    };
+
+    let empty = initial().batch(&[], rules, &content);
+    assert_eq!(empty.state.start, PendingStart::Clear);
+    assert_eq!(empty.state.background_y, RoomBackgroundY(0));
+    assert_eq!(empty.state.brain, None);
+    assert_eq!(empty.effects, None);
+
+    let forward = initial().batch(&[held.clone(), advance], rules, &content);
+    assert_eq!(forward.state.start, PendingStart::Clear);
+    assert_eq!(forward.state.background_y, RoomBackgroundY(8));
+    assert!(forward.state.brain.is_some());
+    assert_eq!(
+        forward.effects,
+        Some(Effects {
+            missile_impact: None,
+            ring_knockback: None,
+            palette: None,
+            intro: None,
+        })
+    );
+
+    let reverse = initial().batch(&[start, held], rules, &content);
+    assert_eq!(reverse.state.start, PendingStart::Pending);
+    assert_eq!(reverse.state.background_y, RoomBackgroundY(8));
+    assert!(reverse.state.brain.is_some());
+    assert_eq!(reverse.effects, None);
 }
