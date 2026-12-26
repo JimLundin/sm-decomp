@@ -2,6 +2,7 @@ use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
 use render::budget::{self, Draw, TooManyPieces};
 use render::sprite;
 use types::Pair;
+use types::bounded::subtract_words;
 
 pub type ScreenPoint = Pair<i32>;
 
@@ -52,13 +53,23 @@ impl SpriteDraw {
     }
 
     pub fn place(&mut self, map: &Spritemap, origin: ScreenPoint) {
-        self.place_with_rows(map, origin, core::convert::identity);
+        self.place_pieces(
+            map,
+            PiecePlacement {
+                origin,
+                palette_bits: 0,
+            },
+            core::convert::identity,
+        );
     }
 
-    pub(crate) fn place_with_rows(
+    pub(crate) fn place_pieces(
         &mut self,
         map: &Spritemap,
-        origin: ScreenPoint,
+        PiecePlacement {
+            origin,
+            palette_bits,
+        }: PiecePlacement,
         row: impl Fn(i32) -> i32,
     ) {
         self.pieces
@@ -67,7 +78,10 @@ impl SpriteDraw {
                     x: origin.x.wrapping_add(i32::from(entry.x)),
                     y: row(origin.y.wrapping_add(i32::from(entry.y.cast_signed()))),
                 },
-                look: entry.attributes,
+                look: SpriteAttributes {
+                    palette: entry.attributes.palette | palette_bits,
+                    ..entry.attributes
+                },
                 placing: Placing::Mapped(entry.size),
             }));
     }
@@ -81,7 +95,12 @@ impl SpriteDraw {
     }
 }
 
+pub(crate) struct PiecePlacement {
+    pub(crate) origin: ScreenPoint,
+    pub(crate) palette_bits: u8,
+}
+
 #[must_use]
 pub fn on_screen(at: u16, camera: u16) -> i32 {
-    i32::from(at.wrapping_sub(camera).cast_signed())
+    i32::from(subtract_words(at, camera).cast_signed())
 }

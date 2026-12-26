@@ -1,6 +1,6 @@
 use super::EscapeShaft;
 use crate::exact::oam::HIDDEN_Y;
-use crate::intent::{ScreenPoint, SpriteDraw};
+use crate::intent::{PiecePlacement, ScreenPoint, SpriteDraw};
 use crate::production::played::Fault;
 use crate::production::played::station::ActorFault;
 use crate::state::video::NmiBatch;
@@ -73,9 +73,14 @@ impl BurstArt {
 #[must_use]
 pub fn burst_picture(picture: &Spritemap, origin: ScreenPoint) -> SpriteDraw {
     let mut draw = SpriteDraw::default();
-    draw.place_with_rows(picture, origin, |row| {
-        FigureRequest::burst_piece_row(row, HIDDEN_Y)
-    });
+    draw.place_pieces(
+        picture,
+        PiecePlacement {
+            origin,
+            palette_bits: 0,
+        },
+        |row| FigureRequest::burst_piece_row(row, HIDDEN_Y),
+    );
     draw
 }
 

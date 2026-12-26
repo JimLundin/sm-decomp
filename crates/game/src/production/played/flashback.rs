@@ -1,4 +1,4 @@
-use crate::intent::{SpriteDraw, on_screen};
+use crate::intent::{PiecePlacement, SpriteDraw, on_screen};
 use data::assets::flashback::Scene;
 use render::Palette;
 use scenes::flashback::{Art, BurstSize};
@@ -32,17 +32,17 @@ pub fn draw(state: &EncounterState, content: &Scene, camera: Pair<Px>) -> Sprite
             y: core::num::Wrapping(y),
         } = picture.at;
         let scenes::flashback::ImagePalette(palette) = picture.palette;
-        let next = draw.pieces.len();
-        draw.place(
+        draw.place_pieces(
             map,
-            Pair {
-                x: on_screen(x, camera_x),
-                y: on_screen(y, camera_y),
+            PiecePlacement {
+                origin: Pair {
+                    x: on_screen(x, camera_x),
+                    y: on_screen(y, camera_y),
+                },
+                palette_bits: palette,
             },
+            core::convert::identity,
         );
-        for piece in draw.pieces.iter_mut().skip(next) {
-            piece.look.palette |= palette;
-        }
     }
     draw
 }
