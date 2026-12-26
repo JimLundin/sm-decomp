@@ -32,9 +32,10 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
     let bank = effect_bank(SoundGroup::Ambient);
     let mut before = SenderCheckpoint::new(OfferCurrent::ENABLED);
     before.senders[SoundGroup::Contact].queue = queue([CueId::Land; 4]);
-    let ambient = &mut before.senders[SoundGroup::Ambient];
-    ambient.queue = queue([CueId::ShaftExplosion]);
-    ambient.progress = SenderProgress::AwaitCue(CueId::BackgroundSilence);
+    before.senders[SoundGroup::Ambient] = sound::sender::SenderState {
+        queue: queue([CueId::ShaftExplosion]),
+        progress: SenderProgress::AwaitCue(CueId::BackgroundSilence),
+    };
     before.request_lines[SoundGroup::Ambient] = Request::Cue(CueId::BackgroundSilence);
     let mut expected_after = before.clone();
     expected_after.senders[SoundGroup::Ambient].queue =
