@@ -187,10 +187,13 @@ struct HiddenRow {
 }
 
 impl HiddenRow {
-    fn range(self, table: TableSize) -> Result<Option<(u16, u16)>, &'static str> {
+    fn range(
+        self,
+        table: TableSize,
+    ) -> Result<Option<std::ops::RangeInclusive<u16>>, &'static str> {
         match (self.from, self.to) {
             (None, None) => Ok(None),
-            (Some(from), Some(to)) if from <= to && to < table.slots() => Ok(Some((from, to))),
+            (Some(from), Some(to)) if from <= to && to < table.slots() => Ok(Some(from..=to)),
             _ => Err("cleanup needs two ordered endpoints inside the table"),
         }
     }
@@ -649,7 +652,7 @@ fn check_frame(vector: &FrameVector) {
     assert_eq!(frame.refusal().is_some(), refused, "budget refusal");
     let hidden = frame
         .hidden
-        .map(|slots| (slots.first.get(), slots.last.get()));
+        .map(|slots| slots.first.get()..=slots.last.get());
     assert_eq!(hidden, vector.hidden.range(rules.slots).unwrap(), "cleanup");
     check_survivors(vector, &frame);
 }
