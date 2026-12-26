@@ -1402,10 +1402,14 @@ impl IntroUpdateAfter {
         }
     }
 }
+fn screen_origin(origin: Option<[u16; 2]>) -> ScreenOrigin {
+    ScreenOrigin(axes(origin.unwrap_or_default()))
+}
+
 fn intro_draw(r: &IntroDrawBefore) -> Result<IntroDrawAfter, String> {
     let missile = missile_content();
     let mut s = intro_state(&r.state, &missile)?;
-    let view = ScreenOrigin(axes(r.view.unwrap_or([0, 0])));
+    let view = screen_origin(r.view);
     let mut drawn = Vec::new();
     for _ in 0..r.visits {
         drawn.extend(batch_rows(intro_pictures(&mut s, view, &missile)));
@@ -1418,7 +1422,7 @@ fn intro_draw(r: &IntroDrawBefore) -> Result<IntroDrawAfter, String> {
 fn intro_presented(r: &IntroPresentationBefore) -> Result<IntroPresentationAfter, String> {
     let missile = missile_content();
     let mut s = intro_state(&r.state, &missile)?;
-    let view = ScreenOrigin(axes(r.view.unwrap_or([0, 0])));
+    let view = screen_origin(r.view);
     let IntroPresentation { first, second } = intro_presentation(&mut s, view, &missile);
     Ok(IntroPresentationAfter {
         batches: Some([batch_rows(first), batch_rows(second)]),
@@ -1968,7 +1972,7 @@ fn input(r: &InputRecord) -> UpdateInput {
         clock: r.clock.unwrap_or_default(),
         cannon: cannon(&r.cannon),
         inheritance: inheritance(&r.inheritance),
-        camera: ScreenOrigin(axes(r.camera.unwrap_or([0, 0]))),
+        camera: screen_origin(r.camera),
         room: RoomScreens(axes(r.room_screens.unwrap_or(TEST_ROOM))),
     }
 }
