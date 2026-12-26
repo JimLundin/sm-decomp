@@ -25,8 +25,10 @@ impl RoomCells {
     #[must_use]
     pub fn new(columns: u8, cells: Vec<RoomCell>) -> Option<Self> {
         let width = NonZeroU8::new(columns)?;
-        let rows_whole = cells.len().is_multiple_of(usize::from(width.get()));
-        if rows_whole && !cells.is_empty() && cells.len() <= MOST_CELLS {
+        if cells.len().is_multiple_of(usize::from(width.get()))
+            && !cells.is_empty()
+            && cells.len() <= MOST_CELLS
+        {
             Some(Self { width, cells })
         } else {
             None
