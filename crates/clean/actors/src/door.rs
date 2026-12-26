@@ -23,20 +23,40 @@ pub use program::{
     Presentation, RidleyDraw, Solidity, Visibility,
 };
 
-impl DoorKind {
-    const fn shake_layers(self) -> Option<ShakeLayers> {
-        match self {
-            Self::Door | Self::ShaftDoor => Some(ShakeLayers::Whole),
-            Self::RidleyDoor => Some(ShakeLayers::Back),
-            Self::GetawayWall => None,
-        }
-    }
+#[derive(PartialEq, Eq)]
+enum ContactParticipation {
+    Included,
+    Excluded,
+}
 
-    const fn colours_over(self, stage: Stage) -> DoorOwner {
-        if matches!((self, stage), (Self::RidleyDoor, Stage::Calm)) {
-            DoorOwner::HisDoor
-        } else {
-            DoorOwner::Doors
+struct DoorPolicy {
+    projectiles: ContactParticipation,
+    movement: ContactParticipation,
+    shake_layers: Option<ShakeLayers>,
+    calm_colours: DoorOwner,
+}
+
+impl DoorKind {
+    const fn policy(self) -> DoorPolicy {
+        match self {
+            Self::Door | Self::ShaftDoor => DoorPolicy {
+                projectiles: ContactParticipation::Included,
+                movement: ContactParticipation::Included,
+                shake_layers: Some(ShakeLayers::Whole),
+                calm_colours: DoorOwner::Doors,
+            },
+            Self::RidleyDoor => DoorPolicy {
+                projectiles: ContactParticipation::Excluded,
+                movement: ContactParticipation::Included,
+                shake_layers: Some(ShakeLayers::Back),
+                calm_colours: DoorOwner::HisDoor,
+            },
+            Self::GetawayWall => DoorPolicy {
+                projectiles: ContactParticipation::Excluded,
+                movement: ContactParticipation::Excluded,
+                shake_layers: None,
+                calm_colours: DoorOwner::Doors,
+            },
         }
     }
 }
@@ -99,7 +119,10 @@ impl CeresDoor {
     pub const fn colours(self, stage: Stage) -> DoorColours {
         DoorColours {
             colours: stage.door_colours(),
-            over: self.kind().colours_over(stage),
+            over: match stage {
+                Stage::Calm => self.kind().policy().calm_colours,
+                Stage::Escape | Stage::Getaway => DoorOwner::Doors,
+            },
         }
     }
 
@@ -126,7 +149,7 @@ impl CeresDoor {
         Some(Run {
             door: Self { cursor, ..self },
             sounds,
-            shake: self.kind().shake_layers().and_then(|layers| {
+            shake: self.kind().policy().shake_layers.and_then(|layers| {
                 inputs.escape_shake(rules).map(|shake| ShakeStart {
                     shake,
                     layers,
@@ -156,7 +179,7 @@ impl CeresDoor {
 
     #[must_use]
     pub fn shot_contact(self, rules: &Rules, program: &DoorProgram) -> Option<DoorContact> {
-        if !matches!(self.kind(), DoorKind::Door | DoorKind::ShaftDoor) {
+        if self.kind().policy().projectiles == ContactParticipation::Excluded {
             return None;
         }
         let show = self.presentation(program)?;
@@ -169,7 +192,7 @@ impl CeresDoor {
 
     #[must_use]
     pub fn blocking(self, rules: &Rules, program: &DoorProgram) -> Option<Hitbox> {
-        if self.kind() == DoorKind::GetawayWall {
+        if self.kind().policy().movement == ContactParticipation::Excluded {
             None
         } else {
             match self.presentation(program)?.solidity {

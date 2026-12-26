@@ -167,3 +167,62 @@ fn reading_a_vent_requires_authored_puffs_followed_by_rest_and_return() {
     *left_rows.steps_mut().last_mut().unwrap() = Step::Goto(StepIndex(1));
     rejected::<VentProgram>(left_rows, "invalid vent program");
 }
+
+#[test]
+fn restored_doors_keep_independent_contact_roles_and_supplied_radii() {
+    use actors::door::{CeresDoor, DoorKind, DoorVariant};
+    use actors::population::{rules::Rules, stage::Stage};
+    use collision::DoorContact;
+    use core::num::Wrapping;
+    use types::{Hitbox, Pair};
+
+    let program = door_fixture::reference();
+    let position = Pair {
+        x: Wrapping(37),
+        y: Wrapping(59),
+    };
+    let restore = |variant| {
+        let initial = CeresDoor::place(variant, position, Stage::Calm, &program).door;
+        let saved = toml::to_string(&initial).unwrap();
+        let restored: CeresDoor = toml::from_str(&saved).unwrap();
+        assert!(program.admits(restored.variant, restored.cursor));
+        restored
+    };
+    let ordinary = restore(DoorVariant::DoorLeft);
+    let ridley = restore(DoorVariant::RidleyDoor);
+    let ordinary_radius = Pair {
+        x: Wrapping(3),
+        y: Wrapping(8),
+    };
+    let ridley_radius = Pair {
+        x: Wrapping(13),
+        y: Wrapping(21),
+    };
+    let rules = Rules {
+        door_radii: EnumMap::from_fn(|kind| match kind {
+            DoorKind::Door | DoorKind::ShaftDoor => ordinary_radius,
+            DoorKind::RidleyDoor | DoorKind::GetawayWall => ridley_radius,
+        }),
+        ..Rules::default()
+    };
+
+    assert_eq!(
+        ordinary.shot_contact(&rules, &program),
+        Some(DoorContact::WithoutFigure)
+    );
+    assert_eq!(ridley.shot_contact(&rules, &program), None);
+    assert_eq!(
+        ordinary.blocking(&rules, &program),
+        Some(Hitbox {
+            centre: position,
+            radius: ordinary_radius
+        })
+    );
+    assert_eq!(
+        ridley.blocking(&rules, &program),
+        Some(Hitbox {
+            centre: position,
+            radius: ridley_radius
+        })
+    );
+}
