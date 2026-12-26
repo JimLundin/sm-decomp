@@ -1,3 +1,6 @@
+use core::num::Wrapping;
+
+use types::bounded::{add_words, subtract_words};
 use types::{Pair, Px, pixel_distance};
 
 use crate::bosses::ridley::phase::{FlightPhase, RidleyPhase};
@@ -36,23 +39,36 @@ impl TailAim {
         } else {
             return None;
         };
-        let dx = (her.x - previous_root.x).0.cast_signed();
-        let dy = (her.y + DOWN_FROM_HER - previous_root.y).0.cast_signed();
+        let Pair {
+            x: Wrapping(x),
+            y: Wrapping(y),
+        } = her;
+        let Pair {
+            x: Wrapping(root_x),
+            y: Wrapping(root_y),
+        } = previous_root;
+        let Wrapping(down_from_her) = DOWN_FROM_HER;
+        let dx = subtract_words(x, root_x).cast_signed();
+        let target_y = add_words(y, down_from_her).value.get();
+        let dy = subtract_words(target_y, root_y).cast_signed();
         let bearing = bearing(dx, dy);
-        let offset = if (FORBIDDEN_START..FORBIDDEN_END).contains(&bearing) {
+        let offset = if is_forbidden_bearing(bearing) {
             FORBIDDEN_END
         } else {
             bearing
         };
-        Some(arc.wrapping_add(offset))
+        Some(add_words(arc, offset).value.get())
     }
 
     pub(crate) fn is_valid_mark(mark: u16) -> bool {
         let bearing = mark % TURN;
-        let arc = mark.wrapping_sub(bearing);
-        matches!(arc, FORWARD_ARC | CHANCE_ARC)
-            && !(FORBIDDEN_START..FORBIDDEN_END).contains(&bearing)
+        let arc = subtract_words(mark, bearing);
+        matches!(arc, FORWARD_ARC | CHANCE_ARC) && !is_forbidden_bearing(bearing)
     }
+}
+
+fn is_forbidden_bearing(bearing: u16) -> bool {
+    (FORBIDDEN_START..FORBIDDEN_END).contains(&bearing)
 }
 
 fn bearing(dx: i16, dy: i16) -> u16 {
@@ -63,14 +79,14 @@ fn bearing(dx: i16, dy: i16) -> u16 {
         .checked_div(x.max(y) % TURN)
         .unwrap_or(u16::MAX)
         / OCTANT_DIVISOR;
-    let first_quadrant = if y >= x { u } else { RIGHT.wrapping_sub(u) };
+    let first_quadrant = if y >= x { u } else { subtract_words(RIGHT, u) };
     let reflected_across = if dx < 0 {
-        first_quadrant.wrapping_neg()
+        subtract_words(u16::MIN, first_quadrant)
     } else {
         first_quadrant
     };
     let reflected_down = if dy < 0 {
-        UP.wrapping_sub(reflected_across)
+        subtract_words(UP, reflected_across)
     } else {
         reflected_across
     };
