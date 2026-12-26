@@ -3,11 +3,12 @@ use core::ops::RangeInclusive;
 use serde::{Deserialize, Serialize};
 use types::Pair;
 
+use crate::piece::PLANE_COLUMNS;
+
 use super::figure::SpritePiece;
 use super::look::SpriteSize;
 use super::request::{SpriteClip, SpriteSpan};
 
-const PLANE_COLUMNS: u16 = 512;
 const PLANE_ROWS: RangeInclusive<i16> = 0..=255;
 const PLANE_ROW_COUNT: i16 = 256;
 const ROWS_SHOWN: RangeInclusive<i16> = -32..=223;

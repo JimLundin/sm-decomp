@@ -3,6 +3,7 @@ use types::bounded::{Bounded, Carry};
 use types::{Flip, bounded_quantity};
 
 const LAST_PICTURE: u16 = 511;
+const PICTURE_COUNT: u16 = LAST_PICTURE.strict_add(1);
 const LAST_COLOUR_ROW: u16 = 7;
 const LAST_PRIORITY: u16 = 3;
 
@@ -20,6 +21,11 @@ impl SpriteArtBase {
 
 impl SpritePicture {
     pub const FIRST: Self = Self(Bounded::LOWEST);
+
+    #[must_use]
+    pub const fn from_wrapped(value: u16) -> Self {
+        Self(Bounded::clamped(value % PICTURE_COUNT))
+    }
 }
 
 bounded_quantity! {
@@ -46,6 +52,11 @@ bounded_quantity! {
 
 impl SpritePriority {
     pub const BEHIND_ALL: Self = Self(Bounded::LOWEST);
+
+    #[must_use]
+    pub const fn from_wrapped(value: u16) -> Self {
+        Self(Bounded::from_wrapped(value))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
