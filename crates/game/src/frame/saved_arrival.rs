@@ -86,13 +86,15 @@ impl Production {
             hud,
             energy,
         } = owners(&begun).ok_or(wrong)?;
-        let (state, mut room_video) = played::State::saved_arrival(
+        let arrival = played::State::saved_arrival(
             begun,
             (cut.content, &progress),
             (current, hud, energy),
             (clock, Some(screens.enemy_staging)),
         )
         .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
+        let state = arrival.room;
+        let mut room_video = arrival.video;
         room_video.video = video;
         candidate.mode = Some(ModeState::Played(Box::new(state)));
         candidate.video = Some(VideoState::Room(Box::new(room_video)));

@@ -4,6 +4,11 @@ use render::Palettes;
 use rooms::doors::Doors;
 use types::{Pair, fixed};
 
+pub(in crate::production) struct RoomHandoff {
+    pub(in crate::production) room: State,
+    pub(in crate::production) video: super::room_video::RoomVideo,
+}
+
 impl State {
     pub(in crate::production) fn new_game(
         content: &super::Content,
@@ -13,7 +18,7 @@ impl State {
         ),
         colours: Palettes,
         clock: &mut frame::State,
-    ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
+    ) -> Result<RoomHandoff, Fault> {
         let (arrival_state, handed_on) =
             scenes::arrival::a_new_game_begins(brightness, colours.target.clone(), &content.start);
         Self::start_at(
@@ -42,7 +47,7 @@ impl State {
         clock: &mut frame::State,
         content: &super::Content,
         progress: &session::progress::Progress,
-    ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
+    ) -> Result<RoomHandoff, Fault> {
         let StartRoom {
             palettes,
             hud,
@@ -85,8 +90,8 @@ impl State {
                 .clone();
         room_video.offer_enemy_tiles(staging, enemy_tiles);
         clock.random = started.arrival.random;
-        Ok((
-            Self {
+        Ok(RoomHandoff {
+            room: Self {
                 blackout: None,
                 play_time,
                 sender: sound::SenderCheckpoint::new(sound::OfferCurrent::ENABLED),
@@ -116,8 +121,8 @@ impl State {
                 quake,
                 arrival: arrival::State::after_flight(arrival),
             },
-            room_video,
-        ))
+            video: room_video,
+        })
     }
 }
 
@@ -159,7 +164,7 @@ impl State {
         (content, progress): (&super::Content, &session::progress::Progress),
         (current, hud, energy): (render::Palette, hud::HudState, types::WholeEnergy),
         (clock, staging): (&mut frame::State, Option<super::room_video::EnemyStaging>),
-    ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
+    ) -> Result<RoomHandoff, Fault> {
         Self::start_at(
             StartRoom {
                 palettes: Palettes {

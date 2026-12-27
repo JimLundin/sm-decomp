@@ -124,9 +124,10 @@ impl RoomAdmission {
         mut clock: played::frame::State,
     ) -> Result<Production, AdmissionFault> {
         let (_, light) = initial;
-        let (room, mut video) =
-            played::State::new_game(&self.content, initial, colours, &mut clock)
-                .map_err(AdmissionFault::Played)?;
+        let arrival = played::State::new_game(&self.content, initial, colours, &mut clock)
+            .map_err(AdmissionFault::Played)?;
+        let room = arrival.room;
+        let mut video = arrival.video;
         video.video.batch.cgram = crate::exact::encode::colours::palette(displayed);
         video.video.upload_cgram();
         crate::exact::light::write(&mut video.video.batch.registers, light);
@@ -161,13 +162,15 @@ impl RoomAdmission {
             target: state.goal.colours(),
         };
         let mut clock = flight.state.frame_clock.ok_or(AdmissionFault::WrongScope)?;
-        let (room, mut video) = played::State::new_game(
+        let arrival = played::State::new_game(
             &self.content,
             (state.arrival, brightness),
             colours,
             &mut clock,
         )
         .map_err(AdmissionFault::Played)?;
+        let room = arrival.room;
+        let mut video = arrival.video;
         let mut world = flight.state.clone();
         let platform = world
             .video
