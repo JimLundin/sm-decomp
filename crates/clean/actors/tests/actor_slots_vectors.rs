@@ -41,7 +41,7 @@ struct Vector {
     take: Take,
     visit: Visit,
     before: Option<Occupancy>,
-    pass: Vec<Pass>,
+    pass: vector_file::NonEmpty<Pass>,
 }
 
 #[derive(Deserialize)]
