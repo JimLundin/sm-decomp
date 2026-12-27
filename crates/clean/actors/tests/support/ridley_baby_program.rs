@@ -41,7 +41,7 @@ impl BabyRoutineName {
     pub(crate) fn figure(self, step: Option<usize>) -> Option<BabyFigure> {
         match self {
             Self::New => {
-                assert!(step.is_none(), "a new baby has no figure");
+                assert_eq!(step, None, "a new baby has no figure");
                 None
             }
             Self::Fidget => Some(BabyFigure::Fidget(step.unwrap())),
@@ -404,7 +404,11 @@ impl RefusedBaby {
             },
             ..placed()
         };
-        assert!(round_trip(ridley, content).is_none(), "admitted {self:?}");
+        assert_eq!(
+            round_trip(ridley, content).map(|admitted| admitted.baby.position),
+            None,
+            "admitted {self:?}"
+        );
     }
 
     fn index(&self, program: &BabyProgram) -> StepIndex {
@@ -436,7 +440,11 @@ impl RefusedBaby {
             },
             ..placed()
         };
-        assert!(round_trip(ridley, content).is_none(), "admitted {self:?}");
+        assert_eq!(
+            round_trip(ridley, content).map(|admitted| admitted.baby.cursor),
+            None,
+            "admitted {self:?}"
+        );
     }
 }
 

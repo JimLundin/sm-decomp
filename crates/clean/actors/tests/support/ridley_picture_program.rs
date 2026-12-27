@@ -347,7 +347,7 @@ pub(super) fn phase(name: RidleyPhaseName, wait: Option<u8>) -> RidleyPhase {
         | RidleyPhaseName::Swoop
         | RidleyPhaseName::Waiting => panic!("unexpected picture checkpoint phase {name:?}"),
     };
-    assert!(wait.is_none(), "phase {name:?} has no wait");
+    assert_eq!(wait, None, "phase {name:?} has no wait");
     phase
 }
 
@@ -703,7 +703,11 @@ impl InvalidRow {
                     && self.hold.is_none()
                     && self.count.is_none()
             );
-            assert!(round_trip(phased, content).is_none(), "admitted {self:?}");
+            assert_eq!(
+                round_trip(phased, content).map(|admitted| admitted.picture),
+                None,
+                "admitted {self:?}"
+            );
             return;
         }
         let program = self.program.unwrap();
@@ -724,7 +728,11 @@ impl InvalidRow {
             picture: Some(RidleyPicture { program, progress }),
             ..phased
         };
-        assert!(round_trip(ridley, content).is_none(), "admitted {self:?}");
+        assert_eq!(
+            round_trip(ridley, content).map(|admitted| admitted.picture),
+            None,
+            "admitted {self:?}"
+        );
     }
     fn timed(&self, index: StepIndex) -> Option<PictureProgress> {
         let Some(hold) = Frames::new(self.hold.unwrap()) else {
@@ -884,12 +892,18 @@ pub(crate) fn check_look_ownership(mut content: RidleyContent) {
             look: Some(authored),
             ..restored
         };
-        assert!(round_trip(duplicate, &content).is_none());
+        assert_eq!(
+            round_trip(duplicate, &content).map(|admitted| admitted.look),
+            None
+        );
         let conflicting = CeresRidley {
             look: Some(RidleyLook::Wide),
             ..restored
         };
-        assert!(round_trip(conflicting, &content).is_none());
+        assert_eq!(
+            round_trip(conflicting, &content).map(|admitted| admitted.look),
+            None
+        );
     }
 
     let past_end = CeresRidley {
@@ -906,7 +920,10 @@ pub(crate) fn check_look_ownership(mut content: RidleyContent) {
         }),
         ..rising
     };
-    assert!(round_trip(past_end, &content).is_none());
+    assert_eq!(
+        round_trip(past_end, &content).map(|admitted| admitted.picture),
+        None
+    );
     assert_eq!(past_end.look(&content), None);
     assert_eq!(past_end.drawing(&content).ridley, None);
 
@@ -914,5 +931,8 @@ pub(crate) fn check_look_ownership(mut content: RidleyContent) {
         picture: None,
         ..past_end
     };
-    assert!(round_trip(without_picture, &content).is_none());
+    assert_eq!(
+        round_trip(without_picture, &content).map(|admitted| admitted.picture),
+        None
+    );
 }
