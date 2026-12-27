@@ -15,33 +15,34 @@ fn object_words(sheet: &TileSheet, layout: SheetLayout) -> Option<Vec<u16>> {
     }
 }
 
-fn overlay_words(sheet: &TileSheet, destination_words: usize) -> Option<Vec<u16>> {
+fn overlay_layout(destination_words: usize) -> Option<SheetLayout> {
     if OVERLAY_LAYOUT.count().checked_mul(TILE_WORDS)? == destination_words {
-        object_words(sheet, OVERLAY_LAYOUT)
+        Some(OVERLAY_LAYOUT)
     } else {
         None
     }
 }
 
-pub(crate) fn queue_beam(batch: &mut NmiBatch, sheet: &TileSheet) -> Option<()> {
-    let words = object_words(sheet, BEAM_LAYOUT)?;
-    queue_objects(batch, RoomTarget::BeamTiles, words);
-    Some(())
+pub(crate) enum ObjectUpload<'a> {
+    Beam(&'a TileSheet),
+    ShaftOverlay(&'a TileSheet),
 }
 
-pub(crate) fn queue_overlay(batch: &mut NmiBatch, sheet: &TileSheet) -> Option<()> {
-    let span = room_region(RoomRegion::ShaftOverlay);
-    let words = overlay_words(sheet, span.len())?;
-    queue_objects(batch, RoomTarget::ShaftOverlay, words);
-    Some(())
-}
-
-fn queue_objects(batch: &mut NmiBatch, target: RoomTarget, words: Vec<u16>) {
+pub(crate) fn queue_objects(batch: &mut NmiBatch, upload: &ObjectUpload<'_>) -> Option<()> {
+    let (sheet, target, layout) = match upload {
+        ObjectUpload::Beam(sheet) => (sheet, RoomTarget::BeamTiles, BEAM_LAYOUT),
+        ObjectUpload::ShaftOverlay(sheet) => {
+            let span = room_region(RoomRegion::ShaftOverlay);
+            (sheet, RoomTarget::ShaftOverlay, overlay_layout(span.len())?)
+        }
+    };
+    let words = object_words(sheet, layout)?;
     batch.vram.push(VramTransfer {
         to: place(Room(target)),
         step: VramStep::Row,
         words,
     });
+    Some(())
 }
 
 pub(crate) fn install_overlay(
@@ -50,7 +51,7 @@ pub(crate) fn install_overlay(
     display: super::super::display::RoomDisplay,
 ) -> Option<()> {
     let span = room_region(RoomRegion::ShaftOverlay);
-    let encoded = overlay_words(sheet, span.len())?;
+    let encoded = object_words(sheet, overlay_layout(span.len())?)?;
     let words = video.memory.vram.as_mut_slice().get_mut(span)?;
     display.stage(|| words.copy_from_slice(&encoded));
     Some(())

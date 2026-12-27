@@ -1,5 +1,6 @@
 use super::passage::{Passing, Timing};
 use super::{Content, Fault, Outputs, Rules, frame};
+use crate::exact::encode::room::shaft::ObjectUpload;
 use crate::production::played::room_video::RoomVideo;
 use crate::production::scene_mode;
 use actors::shaft::pad::PadAndCover;
@@ -270,7 +271,7 @@ impl super::State {
                     .map(|graphics| &graphics.beam)
                     .ok_or(Fault::ArrivalGraphics)?;
                 room_video
-                    .queue_beam_tiles(beam)
+                    .queue_objects(&ObjectUpload::Beam(beam))
                     .ok_or(Fault::ArrivalGraphics)?;
                 let _ = room_video.publish_room(None, display)?;
             }
@@ -315,7 +316,7 @@ impl super::State {
             .shaft
             .overlay;
         room_video
-            .queue_overlay_tiles(overlay)
+            .queue_objects(&ObjectUpload::ShaftOverlay(overlay))
             .ok_or(Fault::ArrivalGraphics)?;
         room_video.publish_room(None, display).map(|_| ())
     }

@@ -177,12 +177,8 @@ impl RoomVideo {
             .uploaded(self.video.memory.vram.as_slice())
     }
 
-    pub(super) fn queue_beam_tiles(&mut self, sheet: &TileSheet) -> Option<()> {
-        room::shaft::queue_beam(&mut self.video.batch, sheet)
-    }
-
-    pub(super) fn queue_overlay_tiles(&mut self, sheet: &TileSheet) -> Option<()> {
-        room::shaft::queue_overlay(&mut self.video.batch, sheet)
+    pub(super) fn queue_objects(&mut self, upload: &room::shaft::ObjectUpload<'_>) -> Option<()> {
+        room::shaft::queue_objects(&mut self.video.batch, upload)
     }
 
     pub(super) fn room_loaded(&mut self, door_enemy_tiles: Vec<DoorEnemyTiles>) {
