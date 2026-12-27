@@ -41,29 +41,38 @@ fn a_declared_wait_supplies_completion_without_changing_the_nmi_observations() {
         })
     );
     assert_eq!(schedule.cut(108, cut).unwrap(), cut);
-    assert!(matches!(
-        schedule.cut(107, Cut::VblankWithoutNmi),
-        Err(Outcome::DataFailure { cut: Some(107), .. })
-    ));
+    assert_eq!(
+        schedule.cut(107, Cut::VblankWithoutNmi).err(),
+        Some(Outcome::DataFailure {
+            cut: Some(107),
+            source: "lag schedule NMI boundary".into(),
+        }),
+    );
 }
 
 #[test]
 fn a_schedule_refuses_overlapping_completions_and_waits() {
     let text = EXAMPLE.replace("[308]", "[107]");
-    assert!(matches!(
-        Schedule::parse(&text),
-        Err(Outcome::DataFailure { .. })
-    ));
+    assert_eq!(
+        Schedule::parse(&text).err(),
+        Some(Outcome::DataFailure {
+            cut: None,
+            source: "lag schedule coverage".into(),
+        }),
+    );
 }
 
 #[test]
 fn a_schedule_refuses_unordered_waits() {
     let duplicate_wait = EXAMPLE.split_once("[[lag]]").unwrap().1;
     let text = format!("{EXAMPLE}\n[[lag]]{duplicate_wait}");
-    assert!(matches!(
-        Schedule::parse(&text),
-        Err(Outcome::DataFailure { .. })
-    ));
+    assert_eq!(
+        Schedule::parse(&text).err(),
+        Some(Outcome::DataFailure {
+            cut: None,
+            source: "lag schedule coverage".into(),
+        }),
+    );
 }
 
 #[test]
@@ -85,7 +94,13 @@ vents_live = 0"#;
         let schedule = Schedule::parse(&text).unwrap();
         let encoded = schedule.to_toml().unwrap();
         assert!(encoded.contains(observation));
-        assert!(Schedule::parse(&encoded).is_ok());
-        assert!(Schedule::parse(&text.replace("format = 2", "format = 1")).is_err());
+        assert_eq!(Schedule::parse(&encoded).err(), None);
+        assert_eq!(
+            Schedule::parse(&text.replace("format = 2", "format = 1")).err(),
+            Some(Outcome::DataFailure {
+                cut: None,
+                source: "lag schedule coverage".into(),
+            }),
+        );
     }
 }
