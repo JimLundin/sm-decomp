@@ -69,20 +69,16 @@ fn species_colours<'c>(
     plan: &VersionPlan,
     sets: &OwnerSets,
 ) -> Result<Vec<SpeciesColours<'c>>, RoomLoadRefusal> {
-    let species = plan
-        .species
-        .iter()
-        .map(|listed| {
-            content
-                .species
-                .get(&listed.species)
-                .map(|colours| SpeciesColours {
-                    owner: listed.owner,
-                    colours,
-                })
-                .ok_or(RoomLoadRefusal::UnknownSpecies)
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+    let species: Vec<SpeciesColours<'c>> = Result::from_iter(plan.species.iter().map(|listed| {
+        content
+            .species
+            .get(&listed.species)
+            .map(|colours| SpeciesColours {
+                owner: listed.owner,
+                colours,
+            })
+            .ok_or(RoomLoadRefusal::UnknownSpecies)
+    }))?;
     for row in &species {
         sets.holds(row.owner)
             .map_err(RoomLoadRefusal::UnknownColourOwner)?;
