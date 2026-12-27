@@ -237,6 +237,11 @@ fn span(frames: &[Frame], first: usize, last: usize) -> Option<Span<'_>> {
     })
 }
 
+struct InterruptedAddress {
+    pc: u32,
+    count: usize,
+}
+
 fn busy_report(text: &mut String, frames: &[Frame], FrameRun { first, last }: FrameRun) {
     let Some(Span {
         before,
@@ -251,12 +256,18 @@ fn busy_report(text: &mut String, frames: &[Frame], FrameRun { first, last }: Fr
         let count = pcs.entry(pc).or_default();
         *count = count.strict_add(1);
     }
-    let mut ranked: Vec<(usize, u32)> = pcs.into_iter().map(|(pc, count)| (count, pc)).collect();
-    ranked.sort_unstable_by(|a, b| b.cmp(a));
+    let mut ranked: Vec<InterruptedAddress> = pcs
+        .into_iter()
+        .map(|(pc, count)| InterruptedAddress { pc, count })
+        .collect();
+    ranked.sort_unstable_by(|a, b| match b.count.cmp(&a.count) {
+        std::cmp::Ordering::Equal => b.pc.cmp(&a.pc),
+        order @ (std::cmp::Ordering::Less | std::cmp::Ordering::Greater) => order,
+    });
     let histogram: Vec<String> = ranked
         .iter()
         .take(4)
-        .map(|(count, pc)| format!("${pc:06X}:{count}"))
+        .map(|InterruptedAddress { pc, count }| format!("${pc:06X}:{count}"))
         .collect();
     let _ = writeln!(
         text,
