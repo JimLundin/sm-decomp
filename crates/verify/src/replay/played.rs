@@ -66,6 +66,10 @@ use rooms::doors::{Doors, PassagePublication};
 use rows::ReportSeed;
 use std::path::Path;
 
+const fn wram(name: &'static str, offset: u16) -> crate::source::WramWord {
+    crate::source::WramWord { name, offset }
+}
+
 const ROOM_SEED: &[&str] = &[
     "equipped items",
     "running time at room entry",

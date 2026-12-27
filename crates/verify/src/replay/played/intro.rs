@@ -1,4 +1,5 @@
 use super::ReplaySpan;
+use super::wram;
 use crate::replay::played::ReplayStop;
 pub(crate) mod delivery;
 pub(crate) mod indexed;
@@ -201,10 +202,6 @@ const QUEUE_ENTRIES: u8 = 0x0f;
 const BINDINGS: WramWord = wram("BUTTON_BINDINGS", 0x09b2);
 const SAVED_BINDINGS: WramWord = wram("SAVED_BUTTON_BINDINGS", 0x0d82);
 const BINDING_COUNT: u16 = 7;
-
-const fn wram(name: &'static str, offset: u16) -> WramWord {
-    WramWord { name, offset }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Part {

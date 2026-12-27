@@ -1,4 +1,5 @@
 use super::ReplaySpan;
+use super::wram;
 use crate::replay::played::rows::Playback;
 use crate::replay::played::{ReplayStop, Stop};
 
@@ -129,10 +130,6 @@ const ROW_TEST_LIMIT: u16 = 0x1ff;
 
 const LABEL_LAYER: core::ops::Range<usize> = 0x5c00..0x6000;
 const LAYER_WIDTH: usize = 32;
-
-const fn wram(name: &'static str, offset: u16) -> WramWord {
-    WramWord { name, offset }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 enum Stage {
