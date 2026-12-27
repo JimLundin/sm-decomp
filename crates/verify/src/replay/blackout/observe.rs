@@ -433,8 +433,8 @@ pub(crate) fn actual(
         o.health.energy.whole.get(),
         capacity,
     ]);
-    let (oam, colours) = published_objects(video, out);
-    let live = SpritePicture::read_selected(&oam_bytes(oam), regs.objects)?;
+    let objects = published_objects(video, out);
+    let live = SpritePicture::read_selected(&oam_bytes(objects.oam), regs.objects)?;
     let vram = video.memory.vram.as_slice();
     let drawing = live.drawing(0..TIMER_END, vram)?;
     let mut fields = Vec::from([
@@ -442,7 +442,7 @@ pub(crate) fn actual(
         field("room", room),
         field("frozen-clock", scene.timer.time.0.to_le_bytes().into()),
         field("timer-drawing", drawing),
-        timer_colours(&live, vram, &colours)?,
+        timer_colours(&live, vram, &objects.colours)?,
         field(
             "battery",
             prod.battery()
@@ -456,18 +456,34 @@ pub(crate) fn actual(
         ),
     ]);
     if entry == super::Entry::Suspended {
-        fields.extend(actual_picture(state, video, (&live, &colours), out)?);
+        fields.extend(actual_picture(
+            state,
+            video,
+            (&live, &objects.colours),
+            out,
+        )?);
     }
     Ok(fields)
+}
+
+struct PublishedObjects<'a> {
+    oam: &'a Oam,
+    colours: [u16; render::PALETTE_SLOTS],
 }
 
 fn published_objects<'a>(
     video: &'a game::state::video::Video,
     out: &'a Output,
-) -> (&'a Oam, [u16; render::PALETTE_SLOTS]) {
+) -> PublishedObjects<'a> {
     match &out.dispatch {
-        Some(dispatch) => (&dispatch.oam, dispatch.colours.0.map(render::Colour::bits)),
-        None => (&video.memory.oam, video.memory.cgram.map(|colour| colour.0)),
+        Some(dispatch) => PublishedObjects {
+            oam: &dispatch.oam,
+            colours: dispatch.colours.0.map(render::Colour::bits),
+        },
+        None => PublishedObjects {
+            oam: &video.memory.oam,
+            colours: video.memory.cgram.map(|colour| colour.0),
+        },
     }
 }
 
