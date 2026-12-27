@@ -76,10 +76,21 @@ fn shaft_background_carries_across_native_fetch_cuts() {
             let prepared = source::BG_TILEMAP_BUFFER.read(&current.wram).unwrap();
             let (chunks, _) = prepared.as_chunks::<2>();
             let words: Vec<u16> = chunks.iter().copied().map(u16::from_le_bytes).collect();
-            let split = words.iter().position(|&word| word == 0x0338).unwrap();
+            let split = words
+                .iter()
+                .position(|&word| word == 0x0338)
+                .expect("prepared boundary is missing");
             assert_eq!(split, 477);
-            assert!(words.iter().take(split).all(|&word| word == 0x184e));
-            assert!(words.iter().skip(split).all(|&word| word == 0x0338));
+            assert_eq!(
+                words.iter().take(split).position(|&word| word != 0x184e),
+                None,
+                "prepared prefix relative word"
+            );
+            assert_eq!(
+                words.iter().skip(split).position(|&word| word != 0x0338),
+                None,
+                "prepared suffix relative word"
+            );
         }
     }
 }
@@ -129,8 +140,9 @@ impl BackgroundReplay {
             let (chunks, _) = shadow.as_chunks::<2>();
             let words = chunks.iter().copied().map(u16::from_le_bytes);
             let value = self.state.shadow_word().unwrap();
-            assert!(
-                words.into_iter().all(|word| word == value),
+            assert_eq!(
+                words.into_iter().position(|word| word != value),
+                None,
                 "shaft staging at {cut}"
             );
         }
