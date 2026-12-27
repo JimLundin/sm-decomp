@@ -188,21 +188,23 @@ fn actual(
     Ok(fields)
 }
 
+struct GetawayContent<'a> {
+    turn: TurnContent<'a>,
+    door_rules: actors::population::rules::Rules,
+    door_program: &'a actors::door::DoorProgram,
+}
+
 fn advance(
     state: &mut player::State,
     input: &Opportunity,
-    (content, doors, program): (
-        TurnContent<'_>,
-        &actors::population::rules::Rules,
-        &actors::door::DoorProgram,
-    ),
+    content: &GetawayContent<'_>,
     cut: u64,
 ) -> Result<player::movement::Outcome, Outcome> {
     played::samus::step_getaway(
         state,
         (&input.samus, input.getaway, &input.geometry),
-        (&input.doors, doors, program),
-        content,
+        (&input.doors, &content.door_rules, content.door_program),
+        content.turn,
     )
     .map_err(|fault| Outcome::Unsupported {
         cut: Some(cut),
@@ -239,11 +241,15 @@ pub(crate) fn run(
     let program = &movement.assets.looks.door_program;
     let movement_rules = player::movement::MovementRules::default();
     let appearance_rules = player::appearance::AppearanceRules::VANILLA;
-    let content = TurnContent {
-        movement: &movement.movement,
-        appearance: &appearance.model,
-        movement_rules: &movement_rules,
-        appearance_rules: &appearance_rules,
+    let content = GetawayContent {
+        turn: TurnContent {
+            movement: &movement.movement,
+            appearance: &appearance.model,
+            movement_rules: &movement_rules,
+            appearance_rules: &appearance_rules,
+        },
+        door_rules,
+        door_program: program,
     };
     let seed = inputs.record(start)?;
     let mut state = samus::seed(&seed.wram, appearance)?;
@@ -275,12 +281,12 @@ pub(crate) fn run(
             let input = input(&turn.previous.wram, &movement)?;
             let body = radius(&state)?;
             let null = actual(&state, appearance, body)?;
-            let publication = advance(&mut state, &input, (content, &door_rules, program), cut)?;
+            let publication = advance(&mut state, &input, &content, cut)?;
             let expected = expected(&records.record(cut)?.wram, appearance)?;
             compared(cut, &expected.fields, &actual(&state, appearance, body)?)?;
             result.record(&expected, &null, cut)?;
             restored.check(prior, saved, |_, continuation| {
-                let output = advance(continuation, &input, (content, &door_rules, program), cut)?;
+                let output = advance(continuation, &input, &content, cut)?;
                 checkpoint_matches(cut, (continuation, &state), (&output, &publication))
             })
         },
