@@ -50,7 +50,10 @@ fn authored_door_shows_keep_their_canonical_layout() {
 
     let contradictory_show = show(RidleyDraw::Separate);
     let contradictory = canonical::try_to_bytes(&contradictory_show).unwrap();
-    assert!(canonical::from_bytes::<DoorShow>(&contradictory).is_err());
+    assert_eq!(
+        canonical::from_bytes::<DoorShow>(&contradictory).err(),
+        Some(canonical::DecodeError::Refused)
+    );
 }
 
 #[test]
