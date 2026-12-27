@@ -86,12 +86,7 @@ impl<'rom> Upload<'rom> {
         }
         let start = usize::from(u16::from_le_bytes([dest_lo, dest_hi]));
         let end = start.saturating_add(count);
-        if end > 0x1_0000
-            || self
-                .blocks
-                .iter()
-                .any(|block| block.start < end && block.end() > start)
-        {
+        if end > 0x1_0000 || self.has_block_overlap(&(start..end)) {
             return Err(upload_fault());
         }
         let (chunk, rest) = tail.split_at_checked(count).ok_or_else(upload_fault)?;
