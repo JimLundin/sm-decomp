@@ -184,6 +184,12 @@ struct ExportCandidate {
 struct Refused;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+struct StartingDoorExport {
+    doors: Doors,
+    fade: PassageWork,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Received {
     Population {
         offer: PopulationOffer,
@@ -192,8 +198,7 @@ enum Received {
     Staged(ActorOwner),
     Player(PopulationEncounter),
     Export {
-        doors: Doors,
-        fade: PassageWork,
+        start: StartingDoorExport,
         inputs: OwnerInputs,
     },
 }
@@ -237,9 +242,9 @@ impl Received {
         }
     }
 
-    fn export(&self) -> Option<(Doors, PassageWork)> {
+    fn export(&self) -> Option<StartingDoorExport> {
         match self {
-            Self::Export { doors, fade, .. } => Some((doors.clone(), *fade)),
+            Self::Export { start, .. } => Some(start.clone()),
             Self::Population { .. } | Self::Staged(_) | Self::Player(_) => None,
         }
     }
@@ -360,8 +365,10 @@ impl DoorExport for Export {
         record(
             &self.log,
             Received::Export {
-                doors: doors.clone(),
-                fade,
+                start: StartingDoorExport {
+                    doors: doors.clone(),
+                    fade,
+                },
                 inputs: inputs.clone(),
             },
         );
@@ -678,7 +685,10 @@ fn check_passage(row: &PassageVector) {
         .trace
         .iter()
         .filter(|turn| *turn == "Export")
-        .map(|_| (doors_in(&row.phase), row.fade_ready))
+        .map(|_| StartingDoorExport {
+            doors: doors_in(&row.phase),
+            fade: row.fade_ready,
+        })
         .collect();
     assert_eq!(exports, expected, "{id}: the starting doors and fade");
     match result {
