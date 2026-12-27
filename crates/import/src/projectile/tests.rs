@@ -348,10 +348,10 @@ fn malformed_impact_loop_is_refused_by_layout() {
     let mut image = fixture();
     put_word(&mut image, 0x93, 0x9410, 0x8239);
     put_word(&mut image, 0x93, 0x9412, 0x9400);
-    assert!(matches!(
-        import(Lorom::new(&image)),
-        Err(error) if error == Refused::new("power beam impact", Why::Layout)
-    ));
+    assert_eq!(
+        import(Lorom::new(&image)).err(),
+        Some(Refused::new("power beam impact", Why::Layout))
+    );
 }
 
 #[test]
@@ -364,10 +364,10 @@ fn truncated_flight_clip_is_refused_as_outside_rom() {
             .checked_add(0x9205 & 0x7fff)
             .unwrap(),
     );
-    assert!(matches!(
-        import(Lorom::new(&image)),
-        Err(error) if error.why == Why::Outside
-    ));
+    assert_eq!(
+        import(Lorom::new(&image)).err().map(|error| error.why),
+        Some(Why::Outside)
+    );
 }
 
 #[test]
@@ -446,7 +446,7 @@ fn owned_content_validation_checks_references_and_complete_pose_coverage() {
 fn impact_has_no_trail_selector_and_one_pose_cannot_have_two_muzzle_heights() {
     let mut image = fixture();
     put_word(&mut image, 0x93, 0x9406, u16::MAX);
-    assert!(import(Lorom::new(&image)).is_ok());
+    assert_eq!(import(Lorom::new(&image)).err(), None);
     let duplicate = map::MAP
         .iter()
         .find(|entry| {
@@ -471,10 +471,10 @@ fn impact_has_no_trail_selector_and_one_pose_cannot_have_two_muzzle_heights() {
         .unwrap(),
         &[1],
     );
-    assert!(matches!(
-        import(Lorom::new(&image)),
-        Err(error) if error == Refused::new("power beam muzzle", Why::Layout)
-    ));
+    assert_eq!(
+        import(Lorom::new(&image)).err(),
+        Some(Refused::new("power beam muzzle", Why::Layout))
+    );
 }
 
 #[test]
