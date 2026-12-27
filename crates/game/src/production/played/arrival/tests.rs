@@ -202,11 +202,9 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     assert_eq!(output.opening_hud, Some(opening.upper_row));
     assert_eq!(state.hud.shown.energy, 81);
     assert_eq!(state.arrival.arrival.status_bar, StatusBarWait::Up);
-    assert!(
-        state.palette.target.0[192..208]
-            .iter()
-            .zip(content.start.own.0)
-            .all(|(goal, own)| *goal == own),
+    assert_eq!(
+        state.palette.target.0[192..208],
+        content.start.own.0,
         "her block's goal takes the start's own as the status bar goes up"
     );
     let published = state.hud.clone();
