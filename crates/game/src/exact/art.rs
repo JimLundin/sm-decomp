@@ -25,6 +25,20 @@ pub(crate) fn planar_words(sheet: &TileSheet) -> impl Iterator<Item = u16> {
     sheet.as_slice().iter().flat_map(planar_tile)
 }
 
+pub(super) fn write_planar_sheet<T>(
+    sheet: &TileSheet,
+    destination: &mut [T],
+    store: impl Fn(u16) -> T,
+) -> Option<()> {
+    if sheet.as_slice().len().checked_mul(TILE_WORDS)? != destination.len() {
+        return None;
+    }
+    for (word, source) in destination.iter_mut().zip(planar_words(sheet)) {
+        *word = store(source);
+    }
+    Some(())
+}
+
 pub(crate) fn planar_tile(Tile(rows): &Tile) -> impl Iterator<Item = u16> {
     let planes = rows.map(row_planes);
     let low = planes.each_ref().map(|row| row.low);

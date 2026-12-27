@@ -1,6 +1,6 @@
 use core::ops::Range;
 
-use crate::exact::art::{TILE_WORDS, planar_words};
+use crate::exact::art::{TILE_WORDS, write_planar_sheet};
 use crate::exact::vram_map::{RoomTarget, VideoLayout::Room, index};
 use crate::state::video::{NmiBatch, Video, VramStep, VramTransfer, VramWord};
 use data::assets::actors::{DoorEnemyTiles, EnemySheets, EnemyTilePatch};
@@ -126,10 +126,7 @@ impl<'a> SheetPlacement<'a> {
 
     fn write<T>(self, destination: &mut [T], store: impl Fn(u16) -> T) -> Option<()> {
         let words = destination.get_mut(self.words)?;
-        for (word, encoded) in words.iter_mut().zip(planar_words(self.sheet)) {
-            *word = store(encoded);
-        }
-        Some(())
+        write_planar_sheet(self.sheet, words, store)
     }
 }
 

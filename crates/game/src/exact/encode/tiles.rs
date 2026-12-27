@@ -1,4 +1,4 @@
-use crate::exact::art::{TILE_WORDS, cell_word, planar_words};
+use crate::exact::art::{TILE_WORDS, cell_word, planar_words, write_planar_sheet};
 use crate::exact::vram_map::{
     LandingTarget, RoomTarget, StationTarget,
     VideoLayout::{LandingLoad, RidleyWarning, Room, Station, Zebes},
@@ -43,9 +43,7 @@ pub fn warning_sheet_span(patch: &SheetPatch) -> Option<Range<usize>> {
 pub fn warning_sheet(vram: &mut [u16], patch: &SheetPatch) -> Option<Range<usize>> {
     let span = warning_sheet_span(patch)?;
     let words = vram.get_mut(span.clone())?;
-    for (word, source) in words.iter_mut().zip(planar_words(&patch.tiles)) {
-        *word = source;
-    }
+    write_planar_sheet(&patch.tiles, words, core::convert::identity)?;
     Some(span)
 }
 
