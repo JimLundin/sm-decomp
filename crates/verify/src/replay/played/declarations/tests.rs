@@ -1,4 +1,4 @@
-use super::{Admits, Listed};
+use super::{Admits, Listed, PATH};
 
 const RUN: &str = r#"movie = "any"
 [[run]]
@@ -31,9 +31,15 @@ fn an_admitted_item_names_its_issues() {
 #[test]
 fn an_item_without_an_issue_is_refused() {
     let refused = listed("[[admitted]]\nkind = \"seed-held\"\nitem = \"lag\"\nissues = []\n");
-    assert!(matches!(refused, Err(why) if why.contains("names no issue")));
+    assert_eq!(
+        refused.err(),
+        Some(format!("{PATH}: lag: an item names no issue"))
+    );
     let twice = "[[admitted]]\nkind = \"borrowed\"\nitem = \"lag\"\nissues = [1049]\n";
-    assert!(matches!(listed(&format!("{twice}{twice}")), Err(why) if why.contains("listed twice")));
+    assert_eq!(
+        listed(&format!("{twice}{twice}")).err(),
+        Some(format!("{PATH}: lag: listed twice"))
+    );
 }
 
 #[test]
@@ -51,13 +57,29 @@ fn a_masked_item_names_an_issue_or_a_domain_tag() {
     );
     let both =
         "[[admitted]]\nkind = \"masked\"\nitem = \"OAM\"\ntags = [\"E1\"]\nissues = [1049]\n";
-    assert!(listed(both).is_ok());
+    assert_eq!(
+        listed(both).unwrap().unowned(Admits::Masked, &["OAM"]),
+        Vec::<&str>::new()
+    );
     let neither = listed("[[admitted]]\nkind = \"masked\"\nitem = \"OAM\"\n");
-    assert!(matches!(neither, Err(why) if why.contains("no issue and no domain tag")));
+    assert_eq!(
+        neither.err(),
+        Some(format!(
+            "{PATH}: OAM: a masked item names no issue and no domain tag"
+        ))
+    );
     let malformed = listed("[[admitted]]\nkind = \"masked\"\nitem = \"OAM\"\ntags = [\"oam\"]\n");
-    assert!(matches!(malformed, Err(why) if why.contains("not a domain tag")));
+    assert_eq!(
+        malformed.err(),
+        Some(format!("{PATH}: OAM: a tag is not a domain tag such as E1"))
+    );
     let borrowed_tag = listed(
         "[[admitted]]\nkind = \"borrowed\"\nitem = \"lag\"\nissues = [1049]\ntags = [\"T1\"]\n",
     );
-    assert!(matches!(borrowed_tag, Err(why) if why.contains("only a masked item")));
+    assert_eq!(
+        borrowed_tag.err(),
+        Some(format!(
+            "{PATH}: lag: only a masked item may name a domain tag"
+        ))
+    );
 }
