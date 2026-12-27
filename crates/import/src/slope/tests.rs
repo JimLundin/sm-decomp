@@ -46,11 +46,26 @@ fn the_rom_holds_the_bank_log_shapes() {
         Some(Shape::Surface(surface)) => surface,
         _ => panic!("shape {shape} has the wrong kind"),
     };
-    assert!(square(0).into_iter().eq([Open, Open, Solid, Solid]));
-    assert!(square(1).into_iter().eq([Open, Solid, Open, Solid]));
-    assert!(square(2).into_iter().eq([Open, Open, Open, Solid]));
-    assert!(square(3).into_iter().eq([Open, Solid, Solid, Solid]));
-    assert!(square(4).into_iter().eq([Solid; 4]));
+    let first_difference = |actual: [types::Quarter; 4], expected: [types::Quarter; 4]| {
+        actual
+            .into_iter()
+            .zip(expected)
+            .position(|(seen, wanted)| seen != wanted)
+    };
+    assert_eq!(
+        first_difference(square(0), [Open, Open, Solid, Solid]),
+        None
+    );
+    assert_eq!(
+        first_difference(square(1), [Open, Solid, Open, Solid]),
+        None
+    );
+    assert_eq!(first_difference(square(2), [Open, Open, Open, Solid]), None);
+    assert_eq!(
+        first_difference(square(3), [Open, Solid, Solid, Solid]),
+        None
+    );
+    assert_eq!(first_difference(square(4), [Solid; 4]), None);
     let triangle = surface(0x12);
     assert!(triangle.tops.into_iter().eq((1..=0x10).rev()));
     assert!(matches!(triangle.factor, 0x00c0));
