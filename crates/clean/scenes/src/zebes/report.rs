@@ -20,9 +20,17 @@ impl SpriteDraw {
         const PARK: types::Pair<i16> = types::Pair { x: 384, y: 224 };
         let y = i32::from(self.anchor.y).strict_add(i32::from(offset.y()));
         if ROWS.contains(&y) {
+            let [_, _, high, low] = y.to_be_bytes();
+            let x = types::bounded::add_words(
+                self.anchor.x.cast_unsigned(),
+                offset.x().cast_unsigned(),
+            )
+            .value
+            .get()
+            .cast_signed();
             types::Pair {
-                x: self.anchor.x.wrapping_add(offset.x()),
-                y: self.anchor.y.wrapping_add(i16::from(offset.y())),
+                x,
+                y: i16::from_be_bytes([high, low]),
             }
         } else {
             PARK
