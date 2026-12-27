@@ -18,21 +18,64 @@ fn change_word(rom: &[u8], at: u16, value: u16) -> Result<Scene, Refused> {
 #[test]
 #[ignore = "requires the player's ROM"]
 fn each_picture_list_checks_its_own_shows_and_back_edge() {
+    struct ClipCase {
+        span: std::ops::Range<u16>,
+        record: &'static str,
+    }
+    const RING_CASE: ClipCase = ClipCase {
+        span: RING.span,
+        record: "flashback ring",
+    };
     let rom = crate::rom::test_image();
     let scene = load(Lorom::new(&rom)).unwrap();
-    for span in [BRAIN.span, RETURN.span, RING.span, SMALL.span, LARGE.span] {
-        assert!(change_word(&rom, span.start, 0).is_err());
-        assert!(change_word(&rom, span.start + 2, 0).is_err());
-        assert!(change_word(&rom, span.end - 4, 0xffff).is_err());
-        assert!(change_word(&rom, span.end - 2, span.end - 4).is_err());
+    let cases = [
+        ClipCase {
+            span: BRAIN.span,
+            record: "flashback brain",
+        },
+        ClipCase {
+            span: RETURN.span,
+            record: "flashback returning brain",
+        },
+        RING_CASE,
+        ClipCase {
+            span: SMALL.span,
+            record: "flashback small burst",
+        },
+        ClipCase {
+            span: LARGE.span,
+            record: "flashback large burst",
+        },
+    ];
+    for case in cases {
+        let span = case.span;
+        assert_eq!(
+            change_word(&rom, span.start, 0).err(),
+            Some(Refused::new(case.record, Why::Range))
+        );
+        assert_eq!(
+            change_word(&rom, span.start + 2, 0).err(),
+            Some(Refused::new(case.record, Why::Unknown))
+        );
+        assert_eq!(
+            change_word(&rom, span.end - 4, 0xffff).err(),
+            Some(Refused::new(case.record, Why::Layout))
+        );
+        assert_eq!(
+            change_word(&rom, span.end - 2, span.end - 4).err(),
+            Some(Refused::new(case.record, Why::Layout))
+        );
     }
     for start in [BRAIN.span.start, RETURN.span.start] {
         assert_eq!(
-            change_word(&rom, start, 1),
-            Err(Refused::new("flashback returning brain", Why::Layout))
+            change_word(&rom, start, 1).err(),
+            Some(Refused::new("flashback returning brain", Why::Layout))
         );
     }
-    assert!(change_word(&rom, RING.span.end - 2, RING.span.start).is_err());
+    assert_eq!(
+        change_word(&rom, RING.span.end - 2, RING.span.start).err(),
+        Some(Refused::new(RING_CASE.record, Why::Layout))
+    );
     let rows = scene.scene.ring.steps();
     let Step::Goto(first) = rows.last().unwrap() else {
         panic!("missing movement loop")
