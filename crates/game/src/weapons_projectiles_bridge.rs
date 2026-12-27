@@ -139,15 +139,10 @@ impl PowerContent {
     pub(crate) fn flying_art(
         &self,
         pictures: &[beam::PictureIntent],
-    ) -> Result<Vec<(&Spritemap, beam::ScreenCentre)>, Fault> {
+    ) -> Result<Vec<PlacedSprite<'_>>, Fault> {
         pictures
             .iter()
-            .map(|intent| {
-                Ok((
-                    sprite(&self.assets.power.sheet, intent.picture)?,
-                    intent.screen,
-                ))
-            })
+            .map(|intent| PlacedSprite::bind(&self.assets.power.sheet, intent))
             .collect()
     }
 
@@ -227,7 +222,8 @@ pub(crate) fn draw_pictures(
 ) -> Result<SpriteDraw, Fault> {
     let mut draw = SpriteDraw::default();
     for intent in pictures {
-        draw.place(sprite(sheet, intent.picture)?, screen_point(intent.screen));
+        let placed = PlacedSprite::bind(sheet, intent)?;
+        draw.place(placed.map, wide_point(placed.screen));
     }
     Ok(draw)
 }
@@ -236,11 +232,36 @@ fn sprite(sheet: &SpriteSheet, beam::PictureId(id): beam::PictureId) -> Result<&
     sheet.sprite(SpriteId(id)).ok_or(Fault::Picture)
 }
 
-pub(crate) fn screen_point(beam::ScreenCentre(point): beam::ScreenCentre) -> Pair<i32> {
-    Pair {
-        x: i32::from(point.x.cast_signed()),
-        y: i32::from(point.y.cast_signed()),
+pub(crate) struct PlacedSprite<'a> {
+    pub(crate) map: &'a Spritemap,
+    pub(crate) screen: Pair<i16>,
+}
+
+impl<'a> PlacedSprite<'a> {
+    fn bind(sheet: &'a SpriteSheet, intent: &beam::PictureIntent) -> Result<Self, Fault> {
+        Ok(Self {
+            map: sprite(sheet, intent.picture)?,
+            screen: signed_point(intent.screen),
+        })
     }
+}
+
+const fn signed_point(beam::ScreenCentre(point): beam::ScreenCentre) -> Pair<i16> {
+    Pair {
+        x: point.x.cast_signed(),
+        y: point.y.cast_signed(),
+    }
+}
+
+fn wide_point(point: Pair<i16>) -> Pair<i32> {
+    Pair {
+        x: i32::from(point.x),
+        y: i32::from(point.y),
+    }
+}
+
+pub(crate) fn screen_point(screen: beam::ScreenCentre) -> Pair<i32> {
+    wide_point(signed_point(screen))
 }
 
 fn largest_radii(

@@ -391,8 +391,8 @@ fn draw_flying(
     let used = drawing.batch.sprites;
     let pieces = art
         .iter()
-        .try_fold(0_u16, |count, (map, _)| {
-            count.checked_add(u16::try_from(map.entries.len()).ok()?)
+        .try_fold(0_u16, |count, placed| {
+            count.checked_add(u16::try_from(placed.map.entries.len()).ok()?)
         })
         .map(Pieces)
         .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
@@ -401,16 +401,12 @@ fn draw_flying(
     }
     let figures = art
         .into_iter()
-        .map(|(map, screen)| Some((map.wrapping_figure()?, screen)))
+        .map(|placed| Some((placed.map.wrapping_figure()?, placed.screen)))
         .collect::<Option<Vec<_>>>()
         .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
     let layer = SpriteLayer::SamusShots;
-    let requests = Vec::from_iter(figures.iter().map(|(figure, beam::ScreenCentre(screen))| {
-        let place = types::Pair {
-            x: screen.x.cast_signed(),
-            y: screen.y.cast_signed(),
-        };
-        SpriteDrawRequest::unclipped(layer, figure, place, Placing::Wrapping)
+    let requests = Vec::from_iter(figures.iter().map(|(figure, place)| {
+        SpriteDrawRequest::unclipped(layer, figure, *place, Placing::Wrapping)
     }));
     let placed = sprite::contribution(
         budget::Rules::REFERENCE,
