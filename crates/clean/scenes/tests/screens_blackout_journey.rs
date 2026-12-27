@@ -364,8 +364,8 @@ fn a_prepared_wait_pass_survives_a_restore() {
 
 #[test]
 fn out_of_range_values_are_refused() {
-    assert!(WaitPasses::new(0).is_none());
-    assert!(WaitPasses::new(61).is_none());
+    assert_eq!(WaitPasses::new(0), None);
+    assert_eq!(WaitPasses::new(61), None);
     assert!(toml::from_str::<BlackoutState>("x").is_err());
 }
 
