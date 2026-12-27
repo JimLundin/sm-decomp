@@ -188,10 +188,10 @@ fn the_scripts_are_read_from_their_lists() {
 fn an_instruction_the_intro_does_not_use_is_refused() {
     let mut image = scene();
     image.put(0x8c, 0x9000, &[0xb19c]);
-    assert!(matches!(
-        import(Lorom::new(&image.0)),
-        Err(error) if error == Refused::new("intro page five", Why::Unknown)
-    ));
+    assert_eq!(
+        import(Lorom::new(&image.0)).err(),
+        Some(Refused::new("intro page five", Why::Unknown))
+    );
 }
 
 #[test]
@@ -217,30 +217,30 @@ fn a_room_load_outside_its_grid_is_refused() {
 fn a_repeat_with_no_count_set_ahead_is_refused() {
     let mut image = scene();
     image.put(0x8b, 0x9000, &[0x94c3]);
-    assert!(matches!(
-        import(Lorom::new(&image.0)),
-        Err(error) if error == Refused::new("intro baby", Why::Layout)
-    ));
+    assert_eq!(
+        import(Lorom::new(&image.0)).err(),
+        Some(Refused::new("intro baby", Why::Layout))
+    );
 }
 
 #[test]
 fn a_show_with_zero_hold_is_refused() {
     let mut image = scene();
     image.put(0x8c, 0x9002, &[0]);
-    assert!(matches!(
-        import(Lorom::new(&image.0)),
-        Err(error) if error == Refused::new("intro page five", Why::Range)
-    ));
+    assert_eq!(
+        import(Lorom::new(&image.0)).err(),
+        Some(Refused::new("intro page five", Why::Range))
+    );
 }
 
 #[test]
 fn a_repeat_with_zero_count_is_refused() {
     let mut image = scene();
     image.put(0x8b, 0x9002, &[0]);
-    assert!(matches!(
-        import(Lorom::new(&image.0)),
-        Err(error) if error == Refused::new("intro baby", Why::Range)
-    ));
+    assert_eq!(
+        import(Lorom::new(&image.0)).err(),
+        Some(Refused::new("intro baby", Why::Range))
+    );
 }
 
 #[test]
@@ -254,10 +254,10 @@ fn nested_repeat_counts_are_refused() {
             0x9004,
         ],
     );
-    assert!(matches!(
-        import(Lorom::new(&image.0)),
-        Err(error) if error == Refused::new("intro baby", Why::Layout)
-    ));
+    assert_eq!(
+        import(Lorom::new(&image.0)).err(),
+        Some(Refused::new("intro baby", Why::Layout))
+    );
 }
 
 #[test]
@@ -270,20 +270,20 @@ fn a_repeat_count_is_consumed_once() {
             0x94d6, 3, 10, 0x8d53, 0x94c3, 0x9004, 10, 0x8d5a, 0x94c3, 0x900c, 0x94bc, 0x9004,
         ],
     );
-    assert!(matches!(
-        import(Lorom::new(&image.0)),
-        Err(error) if error == Refused::new("intro baby", Why::Layout)
-    ));
+    assert_eq!(
+        import(Lorom::new(&image.0)).err(),
+        Some(Refused::new("intro baby", Why::Layout))
+    );
 }
 
 #[test]
 fn an_unbounded_walk_of_only_signals_is_refused() {
     let mut image = scene();
     image.put(0x8b, 0x9000, &[10, 0x8d53, 0xb34e, 0x94bc, 0x9004]);
-    assert!(matches!(
-        import(Lorom::new(&image.0)),
-        Err(error) if error == Refused::new("intro baby", Why::Layout)
-    ));
+    assert_eq!(
+        import(Lorom::new(&image.0)).err(),
+        Some(Refused::new("intro baby", Why::Layout))
+    );
 }
 
 #[test]
@@ -298,10 +298,10 @@ fn a_repeat_can_reach_a_hold_before_its_enclosing_loop() {
     );
     assert!(import(Lorom::new(&image.0)).is_ok());
     image.put(0x8b, 0x9002, &[1]);
-    assert!(matches!(
-        import(Lorom::new(&image.0)),
-        Err(error) if error == Refused::new("intro baby", Why::Layout)
-    ));
+    assert_eq!(
+        import(Lorom::new(&image.0)).err(),
+        Some(Refused::new("intro baby", Why::Layout))
+    );
 }
 
 struct TextList {
