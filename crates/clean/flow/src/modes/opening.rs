@@ -384,25 +384,30 @@ impl<E> CutRun<'_, E> {
     }
 
     fn finish(&mut self, completion: CutEnd, result: WorkResult) -> Result<(), OpeningCutRefusal> {
-        let end = match result {
+        match result {
             WorkResult::Open if completion == CutEnd::Finished && self.active == Mode::Intro => {
-                return Err(OpeningCutRefusal::TimingCoverage);
+                Err(OpeningCutRefusal::TimingCoverage)
             }
-            WorkResult::Open => return Ok(()),
-            WorkResult::Dispatch(Some(file)) => return self.dispatch(completion, file),
-            WorkResult::Dispatch(None) => return Err(OpeningCutRefusal::UnscheduledWayOut),
-            WorkResult::Ended | WorkResult::UnscheduledWayOut => None,
-            WorkResult::WayOut(end) => Some(end),
-        };
+            WorkResult::Open => Ok(()),
+            WorkResult::Dispatch(Some(file)) => self.dispatch(completion, file),
+            WorkResult::Dispatch(None) => Err(OpeningCutRefusal::UnscheduledWayOut),
+            WorkResult::Ended | WorkResult::UnscheduledWayOut => {
+                self.finish_work(completion);
+                Ok(())
+            }
+            WorkResult::WayOut(end) => {
+                self.finish_work(completion);
+                self.transfer(end)
+            }
+        }
+    }
+
+    fn finish_work(&mut self, completion: CutEnd) {
         self.effect();
         self.state.continuation = match completion {
             CutEnd::Unfinished => Continuation::WorkEnded,
             CutEnd::Finished => Continuation::Ready,
         };
-        if let Some(ending) = end {
-            self.transfer(ending)?;
-        }
-        Ok(())
     }
 
     fn transfer(&mut self, end: ModeEnd) -> Result<(), OpeningCutRefusal> {
