@@ -1145,18 +1145,9 @@ fn flying_missile_picture(
     if body.kind == ShotKind::Beam {
         return None;
     }
-    let picture = body.picture?;
-    let screen = view.relative_centre(body.centre());
-    if screen.is_within_height() {
-        Some(PictureIntent {
-            slot,
-            picture,
-            screen,
-        })
-    } else {
-        None
-    }
+    picture_at(body, slot, &DrawView::Normal(view))
 }
+
 fn visit_puff(
     exhaust: &mut ExhaustSlot,
     position: usize,
