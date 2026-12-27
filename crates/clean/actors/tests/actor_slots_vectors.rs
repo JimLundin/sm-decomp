@@ -255,9 +255,14 @@ fn occupied_slots_are_listed_in_ascending_order() {
     };
     let mut pool = Slots::<&str, 3>::new(family);
     pool.place(["top", "middle"]);
-    let listed: Vec<_> = pool
-        .occupied()
-        .map(|(slot, name)| (slot.ordinal(), *name))
-        .collect();
-    assert_eq!(listed, [(1, "middle"), (2, "top")]);
+    let mut listed = pool.occupied();
+    let first = listed.next();
+    assert_eq!(first.map(|(slot, _)| slot.ordinal()), Some(1));
+    assert_eq!(first.map(|(_, name)| *name), Some("middle"));
+
+    let second = listed.next();
+    assert_eq!(second.map(|(slot, _)| slot.ordinal()), Some(2));
+    assert_eq!(second.map(|(_, name)| *name), Some("top"));
+
+    assert_eq!(listed.count(), 0);
 }
