@@ -44,15 +44,19 @@ fn corridor_carries_the_arrangement_selected_at_its_entrance() {
 fn upload_must_fit_without_truncation_or_conflicting_destinations() {
     let invalid = Refused::new("audio upload", Why::Layout);
 
-    assert!(matches!(Upload::parse(&[1, 0, 0, 0]), Err(error) if error == invalid));
-    assert!(matches!(
-        Upload::parse(&[2, 0, 255, 255, 0, 0, 0, 0, 0, 0]),
-        Err(error) if error == invalid
-    ));
-    assert!(matches!(
-        Upload::parse(&[1, 0, 0, 0, 1, 1, 0, 0, 0, 2, 0, 0, 0, 0]),
-        Err(error) if error == invalid
-    ));
+    assert_eq!(Upload::parse(&[1, 0, 0, 0]).err().as_ref(), Some(&invalid));
+    assert_eq!(
+        Upload::parse(&[2, 0, 255, 255, 0, 0, 0, 0, 0, 0])
+            .err()
+            .as_ref(),
+        Some(&invalid)
+    );
+    assert_eq!(
+        Upload::parse(&[1, 0, 0, 0, 1, 1, 0, 0, 0, 2, 0, 0, 0, 0])
+            .err()
+            .as_ref(),
+        Some(&invalid)
+    );
     let blocks = Upload::parse(&[2, 0, 6, 0, 1, 2, 0, 0, 0, 0]).unwrap();
     let region = blocks.slice(6..8).unwrap();
     assert_eq!(region.offset(6), Ok(513));
