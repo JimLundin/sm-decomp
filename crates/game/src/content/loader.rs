@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use actors::Species;
 use actors::colour::PaletteOwners;
 use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
+use actors::population::stage::ColourSet;
 use data::assets::Rooms;
 use data::assets::actors::{Actors, FLYBY_TILE_ROW, GETAWAY_WALLS_TILE_ROW, SpriteRow};
 use data::assets::samus::palettes::SamusPalettes;
@@ -156,10 +157,10 @@ fn actor_number(row: SpriteRow) -> ActorOwner {
 
 pub fn ceres_colours(actors: &Actors) -> Result<PopulationColourSets, ContentFault> {
     Ok(PopulationColourSets {
-        doors: EnumMap::from_array([
-            SeenColours(actors.ceres_doors.calm),
-            SeenColours(actors.ceres_doors.escape),
-        ]),
+        doors: EnumMap::from_fn(|set| match set {
+            ColourSet::Calm => SeenColours(actors.ceres_doors.calm),
+            ColourSet::Escape => SeenColours(actors.ceres_doors.escape),
+        }),
         ridley_room: RidleyRoomColours {
             baby: actors.ceres_ridley.baby.seen(),
             his_door: actors.ceres_ridley.door.seen(),
