@@ -10,6 +10,7 @@ use data::assets::ridley_warning::{
     Art, ForegroundArt, ForegroundPatch, Letter, Line, Place, SheetPatch,
 };
 use types::Pair;
+use types::bounded::add_words;
 use types::program::{Frames, Program, Step, clip};
 
 const BANK: u8 = 0xa6;
@@ -261,7 +262,7 @@ fn transfer_list<T, const N: usize>(
         .into_iter()
         .map(|expected| {
             let value = transfer(read, offset, expected, &convert)?;
-            offset = offset.wrapping_add(TRANSFER_BYTES);
+            offset = add_words(offset, TRANSFER_BYTES).value.get();
             Ok(value)
         })
         .collect::<Result<Vec<T>, Refused>>()?;
@@ -369,30 +370,30 @@ fn caption(
 }
 
 fn english(read: Reader<'_>) -> Result<EnglishScript, Refused> {
-    let rest = read.word(RomAddress::new(BANK, ENGLISH.wrapping_add(2)))?;
+    let rest = read.word(RomAddress::new(BANK, add_words(ENGLISH, 2).value.get()))?;
     if read.word(RomAddress::new(BANK, ENGLISH))? != ENGLISH_TIMING || rest != 2 {
         return Err(read.refused(Why::Layout));
     }
-    let mut cursor = ENGLISH.wrapping_add(4);
+    let mut cursor = add_words(ENGLISH, 4).value.get();
     let mut slots = Vec::new();
     for EnglishRow { destination, count } in ENGLISH_ROWS {
         if read.word(RomAddress::new(BANK, cursor))? != ENGLISH_PLACE
-            || read.word(RomAddress::new(BANK, cursor.wrapping_add(2)))? != destination
+            || read.word(RomAddress::new(BANK, add_words(cursor, 2).value.get()))? != destination
         {
             return Err(read.refused(Why::Layout));
         }
-        cursor = cursor.wrapping_add(4);
+        cursor = add_words(cursor, 4).value.get();
         for (column, &letter) in
             (0..count).zip(read.bytes(RomAddress::new(BANK, cursor), usize::from(count))?)
         {
             let glyph = english_glyph(read, letter)?;
             slots.push(Letter {
-                place: place(destination.wrapping_add(column))
+                place: place(add_words(destination, column).value.get())
                     .ok_or_else(|| read.refused(Why::Layout))?,
                 glyph,
             });
         }
-        cursor = cursor.wrapping_add(count);
+        cursor = add_words(cursor, count).value.get();
     }
     if read.word(RomAddress::new(BANK, cursor))? == 0 {
         Ok(EnglishScript {
