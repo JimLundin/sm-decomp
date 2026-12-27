@@ -61,6 +61,10 @@ struct Encoder {
 }
 
 impl Encoder {
+    fn field<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
+        value.serialize(self)
+    }
+
     fn tag(&mut self, index: u32) -> Result<(), Error> {
         match self.format {
             Format::Checkpoint => self.out.push(u8::try_from(index).map_err(|_| {
@@ -97,7 +101,7 @@ impl Counted<'_> {
 
     fn element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
         self.count = self.count.checked_add(1).ok_or_else(length_overflow)?;
-        value.serialize(&mut *self.encoder)
+        self.encoder.field(value)
     }
 
     fn end(self) -> Result<(), Error> {
@@ -283,7 +287,7 @@ impl ser::SerializeMap for Counted<'_> {
     }
 
     fn serialize_value<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
-        value.serialize(&mut *self.encoder)
+        self.encoder.field(value)
     }
 
     fn end(self) -> Result<(), Error> {
@@ -296,7 +300,7 @@ impl ser::SerializeTuple for &mut Encoder {
     type Error = Error;
 
     fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
-        value.serialize(&mut **self)
+        self.field(value)
     }
 
     fn end(self) -> Result<(), Error> {
@@ -309,7 +313,7 @@ impl ser::SerializeTupleStruct for &mut Encoder {
     type Error = Error;
 
     fn serialize_field<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
-        value.serialize(&mut **self)
+        self.field(value)
     }
 
     fn end(self) -> Result<(), Error> {
@@ -322,7 +326,7 @@ impl ser::SerializeTupleVariant for &mut Encoder {
     type Error = Error;
 
     fn serialize_field<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
-        value.serialize(&mut **self)
+        self.field(value)
     }
 
     fn end(self) -> Result<(), Error> {
@@ -345,7 +349,7 @@ impl ser::SerializeStruct for &mut Encoder {
         _key: &str,
         value: &T,
     ) -> Result<(), Error> {
-        value.serialize(&mut **self)
+        self.field(value)
     }
 
     fn skip_field(&mut self, key: &str) -> Result<(), Error> {
@@ -366,7 +370,7 @@ impl ser::SerializeStructVariant for &mut Encoder {
         _key: &str,
         value: &T,
     ) -> Result<(), Error> {
-        value.serialize(&mut **self)
+        self.field(value)
     }
 
     fn skip_field(&mut self, key: &str) -> Result<(), Error> {
