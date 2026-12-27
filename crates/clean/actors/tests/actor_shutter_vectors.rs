@@ -510,6 +510,78 @@ fn a_refused_turn_leaves_the_held_roster_untouched() {
 }
 
 #[test]
+fn restores_the_saved_roster_before_and_after_a_shutter_turn() {
+    struct Cut {
+        take: Take,
+        expected: Observed,
+    }
+
+    const EMPTY_ROOM: Observed = Observed {
+        state: Seen::Unplaced(Unplaced::Empty),
+        blocking: ShutterBlocking::Clear,
+        clicks: 0,
+        proposed: 0,
+    };
+    const OPEN_ROOM: Observed = Observed {
+        state: Seen::Shutter(ShutterState::Open),
+        blocking: ShutterBlocking::Clear,
+        clicks: 0,
+        proposed: 0,
+    };
+
+    let bank = EffectBank::new([DOOR_ROW, SHUTTER_ROW]).unwrap();
+    let mut room = Room::fixture(&bank);
+    let cuts = [
+        Cut {
+            take: Take::RefuseWouldOpen,
+            expected: Observed {
+                state: Seen::Shutter(ShutterState::Closed),
+                blocking: ShutterBlocking::Blocks,
+                clicks: 0,
+                proposed: 1,
+            },
+        },
+        Cut {
+            take: Take::ReplaceEmpty,
+            expected: EMPTY_ROOM,
+        },
+        Cut {
+            take: Take::RestoreBeforeTurn,
+            expected: Observed {
+                state: Seen::Shutter(ShutterState::Closed),
+                blocking: ShutterBlocking::Blocks,
+                clicks: 0,
+                proposed: 0,
+            },
+        },
+        Cut {
+            take: Take::Turn,
+            expected: Observed {
+                state: Seen::Shutter(ShutterState::Open),
+                blocking: ShutterBlocking::Blocks,
+                clicks: 1,
+                proposed: 1,
+            },
+        },
+        Cut {
+            take: Take::ReplaceEmpty,
+            expected: EMPTY_ROOM,
+        },
+        Cut {
+            take: Take::RestoreAfterTurn,
+            expected: OPEN_ROOM,
+        },
+        Cut {
+            take: Take::Turn,
+            expected: OPEN_ROOM,
+        },
+    ];
+    for Cut { take, expected } in cuts {
+        assert_eq!(room.take(take), expected, "after {take:?}");
+    }
+}
+
+#[test]
 fn a_passage_turn_contributes_no_box_and_no_sound() {
     let held = admit_shutters(1).expect("one Shutter is admitted");
     let passage = held.turn(HerPresence::InPassage);
