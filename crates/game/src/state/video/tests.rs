@@ -26,27 +26,30 @@ impl Memory {
 #[test]
 fn short_vram_is_rejected() {
     let source = vec![0; VRAM_WORDS - 1];
-    let input = Memory::with_words(source);
-    let bytes = input.bytes();
-    let words = input.vram;
-    assert!(matches!(
-        canonical::from_bytes::<VideoMemory>(&bytes),
-        Err(canonical::DecodeError::Refused)
-    ));
-    assert!(Vram::try_from(words).is_err());
+    check_invalid_vram(source);
 }
 
 #[test]
 fn oversized_vram_is_rejected() {
     let source = vec![0; VRAM_WORDS + 1];
+    check_invalid_vram(source);
+}
+
+fn check_invalid_vram(source: Vec<u16>) {
+    let word_count = source.len();
     let input = Memory::with_words(source);
     let bytes = input.bytes();
     let words = input.vram;
-    assert!(matches!(
-        canonical::from_bytes::<VideoMemory>(&bytes),
-        Err(canonical::DecodeError::Refused)
-    ));
-    assert!(Vram::try_from(words).is_err());
+    assert_eq!(
+        canonical::from_bytes::<VideoMemory>(&bytes).err(),
+        Some(canonical::DecodeError::Refused),
+        "canonical decode of {word_count} VRAM words",
+    );
+    assert_eq!(
+        Vram::try_from(words).ok().map(|vram| vram.as_slice().len()),
+        None,
+        "direct construction from {word_count} VRAM words",
+    );
 }
 
 #[test]
