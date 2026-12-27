@@ -51,16 +51,17 @@ impl Clip {
     }
 
     fn has_valid_marks(&self) -> bool {
-        if let Some(step) = self.marks.kick
-            && (step.before().is_none()
-                || !matches!(
-                    self.at(step),
-                    Some(program::Step::Show { .. } | program::Step::Family(Control::Again(_)))
-                ))
-        {
-            return false;
-        }
-        self.marks
+        (match self.marks.kick {
+            None => true,
+            Some(step) => {
+                step.before().is_some()
+                    && matches!(
+                        self.at(step),
+                        Some(program::Step::Show { .. } | program::Step::Family(Control::Again(_)))
+                    )
+            }
+        }) && self
+            .marks
             .fast_fall
             .into_iter()
             .chain(self.marks.rising)
