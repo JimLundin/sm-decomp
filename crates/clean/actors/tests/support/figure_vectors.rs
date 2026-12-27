@@ -60,7 +60,10 @@ fn admitted_picture_keys_select_their_authored_figures() {
             authored
         ));
     }
-    assert!(TailTipLook::new(u8::try_from(art.tips.len()).unwrap()).is_none());
+    assert_eq!(
+        TailTipLook::new(u8::try_from(art.tips.len()).unwrap()),
+        None
+    );
     for (facing, figures) in [
         (Side::Left, &art.wings.left),
         (Side::Right, &art.wings.right),
@@ -72,7 +75,7 @@ fn admitted_picture_keys_select_their_authored_figures() {
                 authored
             ));
         }
-        assert!(WingBeat::new(u8::try_from(figures.len()).unwrap()).is_none());
+        assert_eq!(WingBeat::new(u8::try_from(figures.len()).unwrap()), None);
     }
     let mut vents = vent_figures();
     for facing in [
@@ -89,9 +92,9 @@ fn admitted_picture_keys_select_their_authored_figures() {
         let beyond = u8::try_from(vents.puffs[facing].len())
             .unwrap()
             .strict_add(1);
-        assert!(PuffFigure::new(beyond).is_none());
+        assert_eq!(PuffFigure::new(beyond), None);
     }
-    assert!(PuffFigure::new(0).is_none());
+    assert_eq!(PuffFigure::new(0), None);
 }
 
 #[derive(Deserialize)]
