@@ -1,7 +1,7 @@
 use crate::audio::{
-    Content, CueId, EffectClip, EffectPartContent, EffectVoiceId, GroupState, MusicEvent,
-    PartState, Playback, ResidentMusicReply, SongMix, SongState, SoundGroup, State, TrackContent,
-    TrackPosition, TrackState,
+    Content, CueId, EffectClip, EffectPartContent, EffectPitch, EffectVoiceId, GroupState,
+    MusicEvent, PartState, PitchMotion, Playback, ResidentMusicReply, SongMix, SongState,
+    SoundGroup, State, TrackContent, TrackPosition, TrackState,
 };
 use crate::effects::{AdmittedGroup, PlayingPart};
 use crate::music::{AdmittedSong, AdmittedTrack, fractional};
@@ -151,8 +151,7 @@ impl Admission {
             && !matches!(part.loop_start, Some(start) if start >= part.spans.len())
             && part.spans.iter().all(|span| {
                 self.has_timbre(span.timbre)
-                    && !matches!(&span.motion, Some(motion)
-                        if motion.target.get() <= span.pitch.get())
+                    && allows_pitch_motion(span.pitch, span.motion.as_ref())
             })
     }
     pub(crate) fn song(
@@ -300,6 +299,10 @@ fn admit_requests(
         }
     }
 }
+const fn allows_pitch_motion(pitch: EffectPitch, motion: Option<&PitchMotion>) -> bool {
+    !matches!(motion, Some(slide) if slide.target.get() <= pitch.get())
+}
+
 fn admit_live_parts(
     parts: &[PlayingPart<'_>],
     reservations: &BTreeSet<EffectVoiceId>,
@@ -317,7 +320,7 @@ fn admit_live_parts(
         }
         previous = Some(live.voice);
         if live.cursor > part.graph.spans.len()
-            || matches!(&live.motion, Some(motion) if live.pitch.get() >= motion.target.get())
+            || !allows_pitch_motion(live.pitch, live.motion.as_ref())
             || !voices.insert(live.voice)
             || reservations.contains(&live.voice)
         {
