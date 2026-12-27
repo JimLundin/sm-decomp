@@ -309,7 +309,7 @@ pub(crate) fn return_fetch(
     }
     let slide_frames = read(0x0925)?;
     let ended = read(0x0931)? & 0x8000 != 0;
-    let awaiting_actors = !ended
+    let actors = if !ended
         && matches!(
             super::platform::actor_fetch(record),
             super::platform::ActorFetch::Clearing(_) | super::platform::ActorFetch::Graphics
@@ -317,10 +317,15 @@ pub(crate) fn return_fetch(
         && read(0x0f78)? == 0
         && read(0x0fb8)? == 0
         && read(0x0ff8)? == 0
-        && read(0x1038)? == 0;
+        && read(0x1038)? == 0
+    {
+        ReturnActors::Awaited
+    } else {
+        ReturnActors::Other
+    };
     let phase = if ended && super::finished(record) {
         Phase::Landing(WorkFrames::LOWEST)
-    } else if awaiting_actors
+    } else if matches!(actors, ReturnActors::Awaited)
         || (!ended && matches!(record.nmi(), Some(nmi) if nmi.interrupted_pc == 0x0082_e529))
     {
         Phase::Arriving {
@@ -362,14 +367,7 @@ pub(crate) fn return_fetch(
         pending_draws: 0,
         pending_music: Vec::new(),
     };
-    Ok(Some(ReturnFetch {
-        passage,
-        actors: if awaiting_actors {
-            ReturnActors::Awaited
-        } else {
-            ReturnActors::Other
-        },
-    }))
+    Ok(Some(ReturnFetch { passage, actors }))
 }
 
 pub(crate) fn version_of<'a>(
