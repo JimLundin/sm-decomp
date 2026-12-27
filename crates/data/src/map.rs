@@ -12,12 +12,12 @@ pub const MAPPED_AREAS: [Area; 7] = [
     Area::Ceres,
 ];
 pub const MAP_COLUMNS: u8 = 64;
-pub const PAGE_COLUMNS: u8 = 32;
+pub const PAGE_COLUMNS: u8 = MAP_COLUMNS / 2;
 pub const MAP_ROWS: u8 = 32;
 pub const MAP_BIT_BYTES: usize = 0x100;
 pub const MAP_PICTURE_COLUMNS: u8 = 66;
-const PAGE_BYTES: usize = 0x80;
-const ROW_BYTES: usize = 4;
+const PAGE_BYTES: usize = MAP_BIT_BYTES / 2;
+const ROW_BYTES: usize = core::mem::size_of::<u64>() / 2;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MapCells(pub [u64; 32]);
@@ -30,8 +30,8 @@ struct BitmapSlot {
 const fn bitmap_slot(byte: usize) -> BitmapSlot {
     let row = byte % PAGE_BYTES / ROW_BYTES;
     let column = (byte / PAGE_BYTES)
-        .wrapping_mul(ROW_BYTES)
-        .wrapping_add(byte % ROW_BYTES);
+        .strict_mul(ROW_BYTES)
+        .strict_add(byte % ROW_BYTES);
     BitmapSlot { row, column }
 }
 
@@ -80,7 +80,7 @@ impl AreaMap {
             None
         } else {
             self.pictures
-                .get(y.wrapping_mul(columns).wrapping_add(x))
+                .get(y.strict_mul(columns).strict_add(x))
                 .copied()
         }
     }
