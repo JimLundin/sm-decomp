@@ -101,7 +101,8 @@ fn every_registered_tileset_imports_from_the_rom() {
         assert!(tilesets.block(BRINSTAR, number).is_some());
     }
     let first = tilesets.get(CERES).unwrap().looks.first().copied();
-    let drawn_first = tilesets.block(CERES, 0) == first;
+    let drawn = tilesets.block(CERES, 0);
+    let drawn_first = drawn.is_some() && drawn == first;
     assert!(drawn_first);
 }
 
