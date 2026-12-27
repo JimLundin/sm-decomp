@@ -239,8 +239,12 @@ fn verify_owner_update(
     assert_eq!(start, State::from(vector.before), "{id} before");
     assert!(vector.inputs.is_none(), "{id} inputs");
     assert!(vector.sound.is_none(), "{id} sound");
-    assert!(vector.protection_drawn.is_none(), "{id} protection drawn");
-    assert!(vector.rules.is_none(), "{id} rules");
+    assert_eq!(vector.protection_drawn, None, "{id} protection drawn");
+    assert_eq!(
+        vector.rules.as_ref().map(|rules| rules.warning_threshold),
+        None,
+        "{id} rules"
+    );
     let update = |state| operation.apply(state);
     let updated = update(start);
     assert_eq!(update(restored(start)?), updated, "{id} restored update");
@@ -350,17 +354,20 @@ fn integration_admission_metadata_is_not_model_coverage() -> TestResult {
         assert_eq!(vector.entries, Vec::<String>::new());
         assert!(vector.after.is_none());
         assert!(vector.sound.is_none());
-        assert!(vector.rules.is_none());
+        assert_eq!(
+            vector.rules.as_ref().map(|rules| rules.warning_threshold),
+            None
+        );
         assert!(vector.continues.is_none());
-        assert!(vector.refill.is_none());
-        assert!(vector.start.is_none());
-        assert!(vector.ring_protection.is_none());
+        assert_eq!(vector.refill.map(|refill| refill.capacity), None);
+        assert_eq!(vector.start.map(|start| start.energy), None);
+        assert_eq!(vector.ring_protection.map(|ring| ring.frames), None);
         let inputs = vector
             .inputs
             .as_ref()
             .ok_or("admission evidence lacks inputs")?;
-        assert!(inputs.impact_worth.is_none());
-        assert!(vector.protection_drawn.is_none());
+        assert_eq!(inputs.impact_worth, None);
+        assert_eq!(vector.protection_drawn, None);
         assert_eq!(vector.source, Source::Constructed);
     }
     Ok(())
