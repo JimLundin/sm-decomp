@@ -513,13 +513,15 @@ fn check_malformed(vector: &AppendVector) {
 fn check_late_refusal(vector: &AppendVector) {
     let id = &vector.id;
     assert_eq!(vector.refusal, Some(Refusal::Pieces));
-    let groups = vector.groups.as_ref().unwrap();
+    let Some([upper_shape, _chest, lower_shape]) = vector.groups.as_deref() else {
+        panic!("{}: unexpected group shape", vector.id);
+    };
     let draws = check_shape(
         vector,
         picture(
-            Some(plain_map(groups[0].pieces, ObjectSize::Small)),
+            Some(plain_map(upper_shape.pieces, ObjectSize::Small)),
             Some(CHEST),
-            Some(plain_map(groups[2].pieces, ObjectSize::Small)),
+            Some(plain_map(lower_shape.pieces, ObjectSize::Small)),
         ),
     );
     let [upper, chest, lower] = draws.as_slice() else {
@@ -537,13 +539,15 @@ fn check_late_refusal(vector: &AppendVector) {
 fn check_stray(vector: &AppendVector) {
     let id = &vector.id;
     assert_eq!(vector.refusal, Some(Refusal::StrayWrite));
-    let groups = vector.groups.as_ref().unwrap();
+    let Some([_chest, lower_shape]) = vector.groups.as_deref() else {
+        panic!("{}: unexpected group shape", vector.id);
+    };
     let draws = check_shape(
         vector,
         picture(
             None,
             Some(CHEST),
-            Some(plain_map(groups[1].pieces, ObjectSize::Large)),
+            Some(plain_map(lower_shape.pieces, ObjectSize::Large)),
         ),
     );
     let placed = appended(&draws, vector.start.unwrap()).writes;
@@ -585,13 +589,15 @@ fn check_missing_step(vector: &AppendVector) {
 
 fn check_reach(vector: &AppendVector) {
     assert_eq!(vector.refusal, Some(Refusal::PastTheReach));
-    let groups = vector.groups.as_ref().unwrap();
+    let Some([_chest, lower_shape]) = vector.groups.as_deref() else {
+        panic!("{}: unexpected group shape", vector.id);
+    };
     let _ = check_shape(
         vector,
         picture(
             None,
             Some(CHEST),
-            Some(plain_map(groups[1].pieces, ObjectSize::Small)),
+            Some(plain_map(lower_shape.pieces, ObjectSize::Small)),
         ),
     );
 }
