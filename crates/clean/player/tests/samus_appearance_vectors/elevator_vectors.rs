@@ -176,7 +176,7 @@ struct MissingStepCase {
 impl MissingStepCase {
     fn check(&self, id: &str, art: &ElevatorArt<&str>) {
         for &(facing, step) in &self.missing_looks {
-            let drawing = standing_drawing((facing, step), IDENTITY_PROJECTION);
+            let drawing = standing_drawing(facing, step, IDENTITY_PROJECTION);
             let look = StandingLook {
                 side: standing_side(facing),
                 step: Step(step),
@@ -206,10 +206,7 @@ fn half<'a>(pieces: &[PlacedPiece], rows: &'a [String]) -> BodyHalf<&'a str> {
     }
 }
 
-fn standing_drawing(
-    (facing, step): (Facing, u8),
-    projection: ElevatorProjection,
-) -> ElevatorDrawing {
+fn standing_drawing(facing: Facing, step: u8, projection: ElevatorProjection) -> ElevatorDrawing {
     ElevatorDrawing::Locked {
         pose: standing_pose(facing),
         step: Step(step),
@@ -268,7 +265,8 @@ impl DrawingCase {
             ScreenPoint(pair(self.origin.map(i64::from))),
             "{id}: origin"
         );
-        let output = elevator_standing_picture(standing_drawing(self.look, projection), art)
+        let (facing, step) = self.look;
+        let output = elevator_standing_picture(standing_drawing(facing, step, projection), art)
             .expect(id)
             .expect("new body work");
         assert_eq!(output.placements, picture(&self.picture), "{id}: picture");
@@ -377,7 +375,7 @@ impl InterruptedCase {
         };
         self.check_cuts(
             id,
-            standing_drawing((Facing::Left, step), IDENTITY_PROJECTION),
+            standing_drawing(Facing::Left, step, IDENTITY_PROJECTION),
             &ElevatorArt {
                 left: pose.clone(),
                 right: pose,
