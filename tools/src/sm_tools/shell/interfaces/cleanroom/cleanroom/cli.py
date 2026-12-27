@@ -21,11 +21,17 @@ from sm_tools.shell.application.cleanroom.rules import (
     scan_path,
 )
 from sm_tools.shell.application.io import file_task, matching_files
-from sm_tools.shell.interfaces.cleanroom.launch import launch
+from sm_tools.shell.interfaces.cleanroom.launch import (
+    Lane,
+    Options,
+    Provider,
+    launch,
+)
 
 SALT_BYTES: Final = 8
 USAGE: Final = (
     "usage: cleanroom launch implementer|reviewer BRANCH PATH BASE BRIEF\n"
+    "       cleanroom launch --provider claude|codex implementer|reviewer BRANCH PATH BASE BRIEF [--write-crate crates/clean/NAME]... [--run]\n"
     "       cleanroom lexicon LOGS_DIR... -- ROUTES\n"
     "       cleanroom check [ROOT]\n"
     "       cleanroom scan [--lexicon DIR] PATH..."
@@ -53,12 +59,7 @@ def observe_sources(plain: Plain) -> None:
         plain.observer_rust(FrozenList(token.text for token in tokens))
 
 
-def build_lexicon(
-    logs: OrderedSequence[str],
-    *,
-    routes: str,
-    salt: str,
-) -> str:
+def build_lexicon(logs: OrderedSequence[str], *, routes: str, salt: str) -> str:
     plain = Plain()
     bank_logs(plain, logs)
     observe_sources(plain)
@@ -105,20 +106,58 @@ def run_scan(
     return report(found), bool(found)
 
 
+def write_crates(flags: OrderedSequence[str]) -> FrozenList[str]:
+    if len(flags) % 2 or any(flag != "--write-crate" for flag in flags[::2]):
+        raise ValueError(USAGE)
+    return FrozenList(flags[1::2])
+
+
+def run_launch(args: OrderedSequence[str]) -> tuple[str, bool]:
+    match args:
+        case ["--provider", provider, role, branch, path, base, brief, *flags]:
+            match flags:
+                case [*scope, "--run"]:
+                    execute = True
+                case scope:
+                    execute = False
+            selected = FrozenList(scope)
+            crates = write_crates(selected)
+            return launch(
+                Lane(
+                    role=Role(role),
+                    branch=branch,
+                    worktree=Path(path),
+                    base=base,
+                    brief=Path(brief),
+                ),
+                options=Options(
+                    provider=Provider(provider),
+                    crates=crates,
+                    execute=execute,
+                ),
+            )
+        case [role, branch, path, base, brief]:
+            return launch(
+                Lane(
+                    role=Role(role),
+                    branch=branch,
+                    worktree=Path(path),
+                    base=base,
+                    brief=Path(brief),
+                )
+            )
+        case _:
+            raise ValueError(USAGE)
+
+
 def run(
     args: OrderedSequence[str],
     *,
     salt: str | None = None,
 ) -> tuple[str, bool]:
     match args:
-        case ["launch", role, branch, path, base, brief]:
-            return launch(
-                Role(role),
-                branch,
-                worktree=Path(path),
-                base=base,
-                brief=Path(brief),
-            )
+        case ["launch", *arguments]:
+            return run_launch(FrozenList(arguments))
         case ["check"]:
             return run_check(Path())
         case ["check", root] if not root.startswith("--"):

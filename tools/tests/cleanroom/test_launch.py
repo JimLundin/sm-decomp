@@ -1,7 +1,8 @@
 from pathlib import Path, PurePosixPath
 from sys import executable
-from typing import Final, TypedDict
+from typing import Final, TypedDict, final
 
+import pytest
 from checks.rules.docs import doc_links
 from std.codec import Json, JsonValue, Toml
 from std.collections import (
@@ -10,14 +11,19 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
+from std.record import record
 lazy from std.collections import OrderedSet
 
 from sm_tools.core.cleanroom.confine import Role
 from sm_tools.shell.application.checkout import ROOT
 from sm_tools.shell.application.decoding import decoded
-from sm_tools.shell.application.process import output
+from sm_tools.shell.application.process import output, timed
 from sm_tools.shell.application.repository.behaviours import spec_paths
 from sm_tools.shell.interfaces.cleanroom.cleanroom.cli import USAGE
+from sm_tools.shell.interfaces.cleanroom.codex_projection import (
+    project,
+    verify_lane,
+)
 from sm_tools.shell.interfaces.cleanroom.launch import (
     CONFINED,
     Confined,
@@ -26,6 +32,35 @@ from sm_tools.shell.interfaces.cleanroom.launch import (
 from tests.checkout import indexed_checkout
 
 WORKTREE: Final = Path("/lanes/world-doors-r2")
+
+CLI: Final = "sm_tools.shell.interfaces.cleanroom.cleanroom"
+GIT: Final = "/usr/bin/git"
+
+LANE: Final = "lane/synthetic"
+CRATE: Final = "crates/clean/demo"
+VISIBLE: Final = (
+    "crates/clean/demo/Cargo.toml",
+    "crates/clean/demo/src/lib.rs",
+    "crates/clean/demo/tests/vectors.rs",
+    "crates/clean/other/src/lib.rs",
+    "crates/vector_file/src/lib.rs",
+    "scenarios/vectors/demo.toml",
+)
+SPEC: Final = "docs/behaviours/demo/spec.md"
+IMPLEMENTER: Final = ".agents/skills/implementer/SKILL.md"
+REVIEWER: Final = ".agents/skills/blind-reviewer/SKILL.md"
+HIDDEN: Final = (
+    "docs/behaviours/research/decode.md",
+    "docs/behaviours/demo/demo.decode.md",
+    "docs/behaviours/demo/demo.gaps.md",
+    "crates/game/src/lib.rs",
+    "tools/cleanroom/secret.txt",
+    "crates/oracle/examples/secret.rs",
+    "dashboard/secret.txt",
+    "movies/secret.bin",
+    "rom/secret.bin",
+)
+
 
 type Section = FrozenOrderedDict[str, JsonValue]
 
@@ -38,11 +73,14 @@ class Written(TypedDict, extra_items=JsonValue):
     permissions: Permissions
 
 
-def written(role: Role) -> bytes:
+def confined_policy() -> Confined:
     path = ROOT / CONFINED
     text = path.read_text(encoding="utf-8")
-    confined = decoded(Toml(Confined).parse(text), str(path))
-    return settings(confined, role, worktree=WORKTREE)
+    return decoded(Toml(Confined).parse(text), str(path))
+
+
+def written(role: Role) -> bytes:
+    return settings(confined_policy(), role, worktree=WORKTREE)
 
 
 def denied(role: Role) -> OrderedSequence[str]:
@@ -184,7 +222,7 @@ def test_the_usage_names_the_launch() -> None:
     help_page = output(
         executable,
         "-m",
-        "sm_tools.shell.interfaces.cleanroom.cleanroom",
+        CLI,
         "--help",
         cwd=ROOT,
     )
@@ -192,3 +230,246 @@ def test_the_usage_names_the_launch() -> None:
     assert help_page.returncode == 0
     assert help_page.stdout.decode() == f"{USAGE}\n"
     assert "cleanroom launch implementer|reviewer" in USAGE
+
+
+def environment(folder: Path) -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict((
+        ("PATH", str(folder / "bin")),
+        ("HOME", str(folder)),
+        ("GIT_CONFIG_GLOBAL", "/dev/null"),
+        ("GIT_CONFIG_NOSYSTEM", "1"),
+        ("GIT_TEMPLATE_DIR", ""),
+        ("SM_SEED_DIR", str(folder / "no-seed")),
+        ("SM_LANE_RESERVE_GB", "0"),
+        ("SM_LANE_BUILD_GB", "0"),
+    ))
+
+
+def git(*args: str, cwd: Path) -> str:
+    return (
+        output(GIT, *args, cwd=cwd, env=environment(cwd.parent), check=True)
+        .stdout.decode()
+        .strip()
+    )
+
+
+def repository(folder: Path) -> tuple[Path, str]:
+    binaries = folder / "bin"
+    binaries.mkdir()
+    (binaries / "git").symlink_to(GIT)
+    parent = folder / "parent"
+    parent.mkdir()
+    _ = git("init", "-q", cwd=parent)
+    for name in (*VISIBLE, SPEC, IMPLEMENTER, REVIEWER, *HIDDEN):
+        path = parent / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _ = path.write_text("synthetic marker\n", encoding="utf-8")
+    policy_file = parent / CONFINED
+    _ = policy_file.write_bytes((ROOT / CONFINED).read_bytes())
+    _ = git("add", ".", cwd=parent)
+    _ = git(
+        "-c",
+        "user.name=Synthetic",
+        "-c",
+        "user.email=fixture@example.invalid",
+        "commit",
+        "-qm",
+        "fixture",
+        cwd=parent,
+    )
+    return parent, git("rev-parse", "HEAD", cwd=parent)
+
+
+def checkout(folder: Path) -> tuple[Path, str]:
+    parent, base = repository(folder)
+    worktree = folder / "lane with spaces"
+    _ = git("worktree", "add", "-qb", LANE, str(worktree), base, cwd=parent)
+    return worktree, base
+
+
+@final
+@record
+class Invocation:
+    returncode: int
+    stdout: str
+    stderr: str
+
+
+def invoke(*args: str, cwd: Path) -> Invocation:
+    result = timed(
+        executable,
+        "-m",
+        CLI,
+        "launch",
+        *args,
+        cwd=cwd,
+        env=environment(cwd.parent),
+        timeout=45,
+    )
+    return Invocation(
+        returncode=result.returncode, stdout=result.stdout, stderr=result.stderr
+    )
+
+
+@pytest.mark.parametrize("role", FrozenList(Role))
+def test_codex_projects_the_shared_role_policy(
+    role: Role,
+    tmp_path: Path,
+) -> None:
+    worktree, base = checkout(tmp_path)
+    confined = confined_policy()
+    assert verify_lane(worktree, LANE, base=base) == base
+    grants = FrozenList((CRATE,)) if role is Role.IMPLEMENTER else FrozenList()
+    own = (
+        confined.implementer if role is Role.IMPLEMENTER else confined.reviewer
+    )
+    projection = project(
+        worktree,
+        role,
+        deny=FrozenList((*confined.shared, *own.deny)),
+        allow=confined.visible,
+        crates=grants,
+    )
+    assert not any(Path(item) in projection.read for item in (*HIDDEN, ".git"))
+    if role is Role.IMPLEMENTER:
+        assert Path(SPEC) in projection.read
+        assert Path(IMPLEMENTER) in projection.read
+        assert Path(REVIEWER) not in projection.read
+        assert FrozenOrderedSet(projection.write) == FrozenOrderedSet((
+            Path(CRATE) / "Cargo.toml",
+            Path(CRATE) / "src",
+            Path(CRATE) / "tests",
+        ))
+        assert all(
+            Path(item) in projection.read
+            or any(Path(item).is_relative_to(path) for path in projection.write)
+            for item in VISIBLE
+        )
+    else:
+        assert Path(REVIEWER) in projection.read
+        assert Path(SPEC) not in projection.read
+        assert Path(IMPLEMENTER) not in projection.read
+        assert not projection.write
+        assert all(Path(item) in projection.read for item in VISIBLE)
+
+
+def test_codex_refuses_untracked_content_in_a_writable_directory(
+    tmp_path: Path,
+) -> None:
+    folder, _ = checkout(tmp_path)
+    (folder / CRATE / "src/linked.rs").symlink_to(folder.parent / "parent")
+    confined = confined_policy()
+    with pytest.raises(ValueError, match="unauthorized entry"):
+        _ = project(
+            folder,
+            Role.IMPLEMENTER,
+            deny=FrozenList((
+                *confined.shared,
+                *confined.implementer.deny,
+            )),
+            allow=confined.visible,
+            crates=FrozenList((CRATE,)),
+        )
+
+
+def test_codex_stops_on_tracked_worktree_changes(tmp_path: Path) -> None:
+    worktree, base = checkout(tmp_path)
+    path = worktree / SPEC
+    _ = path.write_text("unreviewed fixture edit", encoding="utf-8")
+    with pytest.raises(ValueError, match="without tracked edits"):
+        _ = verify_lane(worktree, LANE, base=base)
+
+
+@pytest.mark.parametrize(
+    ("options", "backend_message"),
+    FrozenList((
+        (("--provider", "codex"), "install Codex CLI"),
+        ((), "install the verified"),
+    )),
+)
+def test_launch_stops_before_printing_an_operator_command_when_backend_is_missing(
+    options: OrderedSequence[str],
+    backend_message: str,
+    tmp_path: Path,
+) -> None:
+    worktree, base = checkout(tmp_path)
+    result = invoke(
+        *options,
+        "reviewer",
+        LANE,
+        str(worktree),
+        base,
+        "unused",
+        cwd=tmp_path / "parent",
+    )
+    assert result.returncode == 1, result.stderr
+    assert backend_message in result.stdout
+    assert "Operator launch command" not in result.stdout
+
+
+def test_explicit_claude_retains_the_positional_command(tmp_path: Path) -> None:
+    parent, base = repository(tmp_path)
+    worktree = tmp_path / "a lane"
+    fields = ("implementer", LANE, str(worktree), base, "a brief")
+    legacy = invoke(*fields, cwd=parent)
+    assert legacy.returncode == 0, legacy.stderr
+    assert "claude -p --settings" in legacy.stdout
+    _ = git("worktree", "remove", str(worktree), cwd=parent)
+    _ = git("branch", "-D", LANE, cwd=parent)
+    result = invoke("--provider", "claude", *fields, cwd=parent)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == legacy.stdout
+
+
+def test_positional_claude_reviewer_emits_the_guarded_launcher(
+    tmp_path: Path,
+) -> None:
+    bubblewrap = Path("/usr/bin/bwrap")
+    if not bubblewrap.is_file():
+        pytest.skip("bubblewrap is unavailable")
+    namespace = timed(
+        str(bubblewrap),
+        "--unshare-user",
+        "--unshare-pid",
+        "--unshare-ipc",
+        "--unshare-uts",
+        "--unshare-net",
+        "--ro-bind",
+        "/",
+        "/",
+        "--",
+        "/usr/bin/true",
+        env=environment(tmp_path),
+        timeout=10,
+    )
+    if namespace.returncode:
+        pytest.skip(f"bubblewrap namespaces unavailable: {namespace.stderr}")
+
+    worktree, base = checkout(tmp_path)
+    claude = tmp_path / "bin/claude"
+    _ = claude.write_text(
+        """#!/usr/bin/dash
+for argument do last="$argument"; done
+[ "$last" = "--version" ] || exit 97
+printf '%s\\n' '2.1.357 (Claude Code)'
+""",
+        encoding="utf-8",
+    )
+    claude.chmod(0o755)
+    (tmp_path / ".cargo/registry").mkdir(parents=True)
+    (
+        tmp_path
+        / ".rustup/toolchains/nightly-2026-11-25-x86_64-unknown-linux-gnu"
+    ).mkdir(parents=True)
+    result = invoke(
+        "reviewer",
+        LANE,
+        str(worktree),
+        base,
+        str(tmp_path / "reviewed clean diff"),
+        cwd=tmp_path / "parent",
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Claude blind review uses read-only tools" in result.stdout
+    assert "launch --provider claude reviewer" in result.stdout
+    assert result.stdout.rstrip().endswith("--run")
