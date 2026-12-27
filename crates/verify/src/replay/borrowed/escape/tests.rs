@@ -1,4 +1,5 @@
 use super::Origin;
+use crate::replay::result::Outcome;
 use crate::replay::{borrowed, index::Index};
 
 #[test]
@@ -16,5 +17,11 @@ fn checking_the_admitted_origin_rejects_the_other_valid_standing_contract() {
     assert!(Origin::SuspendedStanding.check(&suspended, 0).is_ok());
     suspended.borrowed.clone_from(&locked.borrowed);
     assert!(borrowed::is_valid(&suspended));
-    assert!(Origin::SuspendedStanding.check(&suspended, 0).is_err());
+    let expected = Outcome::DataFailure {
+        cut: Some(0),
+        source: "borrowed operations for the admitted escape origin".into(),
+    };
+    assert!(
+        matches!(Origin::SuspendedStanding.check(&suspended, 0), Err(error) if error == expected)
+    );
 }

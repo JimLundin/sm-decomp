@@ -1,4 +1,4 @@
-use crate::replay::index::{DoorAppend, Index, PlayedWindow};
+use crate::replay::index::{DoorAppend, Index, IndexFault, PlayedWindow};
 
 #[test]
 fn a_played_window_belongs_to_its_provider() {
@@ -16,5 +16,5 @@ fn a_played_window_belongs_to_its_provider() {
             DoorAppend { cut: 14, cursor: 4 },
         ],
     });
-    assert!(flyby.validate().is_err());
+    assert!(matches!(flyby.validate(), Err(IndexFault::InvalidCase(id)) if id == flyby.id));
 }
