@@ -3,8 +3,10 @@ use super::animation::reached;
 use super::frame_end;
 use super::records::Poses;
 use super::records::animation::{AnimationDelays, DelayList};
-use super::records::tiles::{FrameTiles, SamusTiles, TileDefinition, TileDefinitionId};
-use crate::reader::{Reader, Refused, Why};
+use super::records::tiles::{
+    FrameTiles, SamusTiles, TileDefinition, TileDefinitionId, definition_at_pointer,
+};
+use crate::reader::{Reader, Refused};
 use crate::rom::{Lorom, RomAddress};
 use data::dma::{Graphics, GraphicsRef};
 use data::pose::PoseId;
@@ -114,13 +116,8 @@ pub(in crate::samus) fn load(
             Ok(decode_definition(bytes))
         })
         .collect::<Result<Vec<_>, Refused>>()?;
-    let id = |pointer: u16| -> Result<TileDefinitionId, Refused> {
-        let index = pointers
-            .binary_search(&pointer)
-            .map_err(|_| read.refused(Why::Layout))?;
-        u16::try_from(index)
-            .map(TileDefinitionId)
-            .map_err(|_| read.refused(Why::Range))
+    let id = |pointer| -> Result<TileDefinitionId, Refused> {
+        definition_at_pointer(&pointers, pointer).map_err(|why| read.refused(why))
     };
     let frames = by_pose
         .iter()

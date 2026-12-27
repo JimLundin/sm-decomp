@@ -1,5 +1,6 @@
 use super::PoseId;
 use super::animation::AnimationFrame;
+use crate::reader::Why;
 use data::dma::GraphicsRef;
 use serde::{Deserialize, Serialize};
 
@@ -7,6 +8,16 @@ use serde::{Deserialize, Serialize};
     Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
 )]
 pub struct TileDefinitionId(pub u16);
+
+pub(in super::super) fn definition_at_pointer(
+    pointers: &[u16],
+    pointer: u16,
+) -> Result<TileDefinitionId, Why> {
+    let index = pointers.binary_search(&pointer).map_err(|_| Why::Layout)?;
+    u16::try_from(index)
+        .map(TileDefinitionId)
+        .map_err(|_| Why::Range)
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TileDefinition {
@@ -75,8 +86,7 @@ impl SamusTiles {
 
     #[must_use]
     pub fn at_pointer(&self, pointer: u16) -> Option<TileDefinitionId> {
-        let index = self.pointers.binary_search(&pointer).ok()?;
-        u16::try_from(index).ok().map(TileDefinitionId)
+        definition_at_pointer(&self.pointers, pointer).ok()
     }
 
     #[must_use]
