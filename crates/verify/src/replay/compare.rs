@@ -8,6 +8,10 @@ pub(crate) struct Observation {
     pub bytes: Vec<u8>,
 }
 
+pub(super) fn word_bytes(words: impl IntoIterator<Item = u16>) -> Vec<u8> {
+    words.into_iter().flat_map(u16::to_le_bytes).collect()
+}
+
 impl Observation {
     pub(crate) fn quantity(field: impl Into<String>, value: i64) -> Self {
         Self {

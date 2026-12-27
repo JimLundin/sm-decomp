@@ -152,16 +152,12 @@ pub(crate) fn colours(
             field: name.into(),
             bytes,
         };
-        expected.push(field(
-            crate::replay::played::colours::visible::rgb(slots, native.iter().copied())
-                .flat_map(u16::to_le_bytes)
-                .collect(),
-        ));
-        actual.push(field(
-            crate::replay::played::colours::visible::rgb(slots, played.iter().map(|word| word.0))
-                .flat_map(u16::to_le_bytes)
-                .collect(),
-        ));
+        expected.push(field(crate::replay::compare::word_bytes(
+            crate::replay::played::colours::visible::rgb(slots, native.iter().copied()),
+        )));
+        actual.push(field(crate::replay::compare::word_bytes(
+            crate::replay::played::colours::visible::rgb(slots, played.iter().map(|word| word.0)),
+        )));
     }
     Ok(())
 }

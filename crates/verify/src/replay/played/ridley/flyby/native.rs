@@ -360,7 +360,7 @@ fn offsets(scroll: [u16; 2], centre: [i16; 2]) -> [i16; 2] {
 pub(crate) fn words(field: &str, values: impl IntoIterator<Item = u16>) -> Observation {
     Observation {
         field: field.into(),
-        bytes: values.into_iter().flat_map(u16::to_le_bytes).collect(),
+        bytes: crate::replay::compare::word_bytes(values),
     }
 }
 

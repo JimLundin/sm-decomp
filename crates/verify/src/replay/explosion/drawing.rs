@@ -23,10 +23,7 @@ pub(crate) fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
     }
 }
 pub(crate) fn words(field: &str, values: impl IntoIterator<Item = u16>) -> Observation {
-    bytes(
-        field,
-        values.into_iter().flat_map(u16::to_le_bytes).collect(),
-    )
+    bytes(field, crate::replay::compare::word_bytes(values))
 }
 pub(crate) fn quantity(field: &str, value: impl Into<i64>) -> Observation {
     Observation::quantity(format!("explosion.{field}"), value.into())
@@ -99,10 +96,7 @@ pub(super) fn timers(age: u16, fade: FadeSchedule, hold: u16) -> Result<Observat
 }
 
 pub(super) fn backdrop(sky: Vec<u16>, frame: BackdropFrame) -> Result<Observation, Outcome> {
-    let mut at = sky
-        .into_iter()
-        .flat_map(u16::to_le_bytes)
-        .collect::<Vec<u8>>();
+    let mut at = crate::replay::compare::word_bytes(sky);
     at.extend(encode("explosion.sky", &frame)?);
     Ok(bytes("sky", at))
 }

@@ -28,7 +28,7 @@ const SOUND: &str = "weapons.intro-sound";
 pub(crate) fn field(name: &str, values: impl IntoIterator<Item = u16>) -> Observation {
     Observation {
         field: name.to_owned(),
-        bytes: values.into_iter().flat_map(u16::to_le_bytes).collect(),
+        bytes: crate::replay::compare::word_bytes(values),
     }
 }
 
