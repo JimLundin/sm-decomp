@@ -241,15 +241,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
         candidate: &OrdinaryCandidate,
         camera: &camera::Camera,
     ) -> Result<Self::Body, Fault> {
-        self.state.play_body_picture(
-            (
-                &candidate.player.report,
-                candidate.health,
-                camera.position(),
-            ),
-            (&candidate.enemies, self.turn.passing.timing),
-            (self.turn.inputs, self.content),
-        )
+        self.play_body_picture(candidate, camera.position())
     }
 
     fn hud(&mut self, candidate: &OrdinaryCandidate) -> Result<(HudState, FrameOutputs), Fault> {

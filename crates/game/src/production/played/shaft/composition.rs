@@ -1,5 +1,6 @@
 use crate::production::blackout::StandingFrame;
 use crate::production::played::Inputs;
+use crate::production::played::frame::{OrdinaryCandidate, OrdinaryReceivers};
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::{
     BodyPictures, Content, Fault, RoomBody, ShaftPictureSink, State, ridley_picture::Spans,
@@ -49,6 +50,36 @@ struct SampledPicture<'art> {
     draws: Vec<ShaftDraw<'art>>,
 }
 
+impl OrdinaryReceivers<'_, '_> {
+    pub(in crate::production::played) fn play_body_picture(
+        &self,
+        candidate: &OrdinaryCandidate,
+        view: Position,
+    ) -> Result<RoomBody, Fault> {
+        let route = self.turn.passing.timing.ordinary_route();
+        let opportunity = self
+            .state
+            .shaft_picture_opportunity(route, &candidate.enemies);
+        let when = route.ordinary_draw(|| samus_picture::DrawFrame::new(view, self.turn.inputs));
+        let body = self.state.ordinary_fight_body(
+            &candidate.player.report,
+            samus_picture::OrdinaryBodyFrame {
+                protection: candidate.health.protection_drawn,
+                shaft_picture: opportunity,
+                draw: when,
+            },
+            self.content,
+        )?;
+        Ok(RoomBody {
+            pictures: BodyPictures {
+                ordinary: body,
+                held: None,
+            },
+            shaft_picture: opportunity,
+        })
+    }
+}
+
 impl State {
     const fn shaft_picture_opportunity(
         &self,
@@ -60,33 +91,6 @@ impl State {
             OverlayVisit::from_turn(enemies.shaft_actors),
             self.elevator_lock(),
         )
-    }
-
-    pub(in crate::production::played) fn play_body_picture(
-        &self,
-        (her, health, view): (&player::PlayerReport, player::health::PlayedFrame, Position),
-        (enemies, timing): (&Enemies, super::super::passage::Timing),
-        (inputs, content): (&Inputs, &Content),
-    ) -> Result<RoomBody, Fault> {
-        let route = timing.ordinary_route();
-        let opportunity = self.shaft_picture_opportunity(route, enemies);
-        let when = route.ordinary_draw(|| samus_picture::DrawFrame::new(view, inputs));
-        let body = self.ordinary_fight_body(
-            her,
-            samus_picture::OrdinaryBodyFrame {
-                protection: health.protection_drawn,
-                shaft_picture: opportunity,
-                draw: when,
-            },
-            content,
-        )?;
-        Ok(RoomBody {
-            pictures: BodyPictures {
-                ordinary: body,
-                held: None,
-            },
-            shaft_picture: opportunity,
-        })
     }
 
     pub(in crate::production::played) fn assemble_play_picture(
