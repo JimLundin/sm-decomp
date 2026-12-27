@@ -296,13 +296,18 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
         .read(case.end.cut_inclusive)
         .unwrap()
         .fields;
-    assert!(compare::compare(&expected, &touched_cells::initial().unwrap()).is_err());
+    assert!(matches!(
+        compare::compare(&expected, &touched_cells::initial().unwrap()),
+        Err(compare::CompareFault::Difference(_))
+    ));
     let vanilla = retained(&admitted.actual).unwrap();
     let mut omitted = vanilla.clone();
-    assert!(omitted.inside.pop().is_some());
+    assert!(
+        matches!(omitted.inside.pop(), Some(removed) if vanilla.inside.last() == Some(&removed))
+    );
     assert!(matches!(
         compare::compare(&expected, &touched_cells::actual(&omitted).unwrap()),
-        Err(compare::CompareFault::Difference(field)) if field.starts_with("movement.inside")
+        Err(compare::CompareFault::Difference(field)) if field.strip_prefix("movement.inside") == Some(".count")
     ));
     omitted.inside.clone_from(&vanilla.inside);
     assert!(
