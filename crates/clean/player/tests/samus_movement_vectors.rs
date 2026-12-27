@@ -332,8 +332,7 @@ struct Vector {
     sprite_before_movement: Option<player::pose::Sprite>,
     #[serde(default)]
     cinematic_active: player::movement::MovementCinematic,
-    #[serde(default)]
-    frame: ParityName,
+    frame: Option<Parity>,
     pad: Vec<ButtonName>,
     jump_pressed: JumpPress,
     #[serde(default)]
@@ -361,7 +360,7 @@ impl Vector {
             items: items.into(),
             spin_turn: step.spin_turned_far,
             elevator: self.world.elevator_moving,
-            parity: self.frame.model(),
+            parity: self.frame.unwrap_or(Parity::Even),
             animation_ends: step.animation_ends,
             cannon_heading: &|_| None,
         }
@@ -385,14 +384,14 @@ impl Vector {
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 struct HitTable {
-    side: SideName,
+    side: Side,
     time: PushTime,
 }
 
 impl HitTable {
     const fn model(self) -> Hit {
         Hit {
-            side: self.side.model(),
+            side: self.side,
             push: self.time.frames,
         }
     }
@@ -419,7 +418,7 @@ impl TryFrom<u8> for PushTime {
 #[serde(deny_unknown_fields)]
 struct KnockbackTable {
     time: PushTime,
-    side: SideName,
+    side: Side,
     push: PushName,
 }
 
@@ -427,7 +426,7 @@ impl KnockbackTable {
     fn model(self) -> Knockback {
         Knockback {
             time_left: self.time.frames,
-            side: self.side.model(),
+            side: self.side,
             push: self.push.model(),
         }
     }
@@ -437,7 +436,7 @@ impl KnockbackTable {
 #[serde(deny_unknown_fields)]
 struct AfterKnockback {
     time: Option<PushTime>,
-    side: Option<SideName>,
+    side: Option<Side>,
     push: Option<PushName>,
 }
 
@@ -616,19 +615,15 @@ const fn px_or(given: Option<u16>, base: Px) -> Px {
 #[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct PoseTable {
-    body: BodyName,
+    body: Body,
     action: ActionName,
-    facing: FacingName,
+    facing: Facing,
     radius: Option<[u16; 2]>,
-    #[serde(default)]
-    aim: AimName,
-    #[serde(default)]
-    gun: GunName,
-    #[serde(default)]
-    turn: TurnName,
-    landed_from: Option<LandedFromName>,
-    #[serde(default)]
-    legs: LegsName,
+    aim: Option<Aim>,
+    gun: Option<Gun>,
+    turn: Option<Turn>,
+    landed_from: Option<LandedFrom>,
+    legs: Option<Legs>,
 }
 
 #[derive(Deserialize)]
@@ -1131,25 +1126,6 @@ fn show_aim(aim: Option<types::weapons::FiringDirection>) -> String {
 }
 
 #[derive(Deserialize, Clone, Copy)]
-enum BodyName {
-    Upright,
-    Crouched,
-    Ball,
-    SpringBall,
-}
-
-impl BodyName {
-    const fn model(self) -> Body {
-        match self {
-            Self::Upright => Body::Upright,
-            Self::Crouched => Body::Crouched,
-            Self::Ball => Body::Ball,
-            Self::SpringBall => Body::SpringBall,
-        }
-    }
-}
-
-#[derive(Deserialize, Clone, Copy)]
 enum ActionName {
     AgainstWall,
     Crouching,
@@ -1192,38 +1168,6 @@ impl ActionName {
             Self::Turning => Action::Turning(turn),
             Self::Unmorphing => Action::Unmorphing,
             Self::WallJumping => Action::WallJumping,
-        }
-    }
-}
-
-#[derive(Deserialize, Clone, Copy)]
-enum FacingName {
-    Left,
-    Right,
-    Screen,
-}
-
-impl FacingName {
-    const fn model(self) -> Facing {
-        match self {
-            Self::Left => Facing::Left,
-            Self::Right => Facing::Right,
-            Self::Screen => Facing::Screen,
-        }
-    }
-}
-
-#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
-enum SideName {
-    Left,
-    Right,
-}
-
-impl SideName {
-    const fn model(self) -> Side {
-        match self {
-            Self::Left => Side::Left,
-            Self::Right => Side::Right,
         }
     }
 }
@@ -1283,95 +1227,6 @@ impl MotionName {
             (Carry::FollowsPad, _) => Self::Follows,
             (Carry::CarriesOn, true) => Self::CarriesOn,
             (Carry::CarriesOn, false) => Self::Skids,
-        }
-    }
-}
-
-#[derive(Deserialize, Clone, Copy, Default)]
-enum AimName {
-    #[default]
-    Forward,
-    Up,
-    UpForward,
-    DownForward,
-    Down,
-}
-
-impl AimName {
-    const fn model(self) -> Aim {
-        match self {
-            Self::Forward => Aim::Forward,
-            Self::Up => Aim::Up,
-            Self::UpForward => Aim::UpForward,
-            Self::DownForward => Aim::DownForward,
-            Self::Down => Aim::Down,
-        }
-    }
-}
-
-#[derive(Deserialize, Clone, Copy, Default)]
-enum GunName {
-    Drawn,
-    #[default]
-    Stowed,
-}
-
-impl GunName {
-    const fn model(self) -> Gun {
-        match self {
-            Self::Drawn => Gun::Drawn,
-            Self::Stowed => Gun::Stowed,
-        }
-    }
-}
-
-#[derive(Deserialize, Clone, Copy, Default)]
-enum TurnName {
-    Fall,
-    #[default]
-    Ground,
-    Jump,
-    MoonwalkJump,
-}
-
-impl TurnName {
-    const fn model(self) -> Turn {
-        match self {
-            Self::Fall => Turn::Fall,
-            Self::Ground => Turn::Ground,
-            Self::Jump => Turn::Jump,
-            Self::MoonwalkJump => Turn::MoonwalkJump,
-        }
-    }
-}
-
-#[derive(Deserialize, Clone, Copy)]
-enum LandedFromName {
-    Jump,
-    Spin,
-}
-
-impl LandedFromName {
-    const fn model(self) -> LandedFrom {
-        match self {
-            Self::Jump => LandedFrom::Jump,
-            Self::Spin => LandedFrom::Spin,
-        }
-    }
-}
-
-#[derive(Deserialize, Clone, Copy, Default)]
-enum LegsName {
-    Striding,
-    #[default]
-    Together,
-}
-
-impl LegsName {
-    const fn model(self) -> Legs {
-        match self {
-            Self::Striding => Legs::Striding,
-            Self::Together => Legs::Together,
         }
     }
 }
@@ -1444,22 +1299,6 @@ impl ItemName {
             Self::SpringBall => Item::SpringBall,
             Self::VariaSuit => Item::VariaSuit,
             Self::XRayScope => Item::XRayScope,
-        }
-    }
-}
-
-#[derive(Deserialize, Clone, Copy, Default)]
-enum ParityName {
-    #[default]
-    Even,
-    Odd,
-}
-
-impl ParityName {
-    const fn model(self) -> Parity {
-        match self {
-            Self::Even => Parity::Even,
-            Self::Odd => Parity::Odd,
         }
     }
 }
@@ -1659,14 +1498,15 @@ struct SizedPose {
 
 impl PoseTable {
     fn pose(&self) -> Pose {
-        let landed_from = self.landed_from.map(LandedFromName::model);
         Pose {
-            body: self.body.model(),
-            action: self.action.model(self.turn.model(), landed_from),
-            facing: self.facing.model(),
-            aim: self.aim.model(),
-            gun: self.gun.model(),
-            legs: self.legs.model(),
+            body: self.body,
+            action: self
+                .action
+                .model(self.turn.unwrap_or(Turn::Ground), self.landed_from),
+            facing: self.facing,
+            aim: self.aim.unwrap_or(Aim::Forward),
+            gun: self.gun.unwrap_or(Gun::Stowed),
+            legs: self.legs.unwrap_or(Legs::Together),
         }
     }
 
@@ -2069,7 +1909,7 @@ fn run(vector: &Vector) -> Vec<String> {
         };
         let cannon_heading = |p| given_heading(p, step, end);
         let frame = MovementFrame {
-            parity: first_parity(vector.frame.model(), frames.len() - n),
+            parity: first_parity(vector.frame.unwrap_or(Parity::Even), frames.len() - n),
             cannon_heading: &cannon_heading,
             ..vector.movement_frame(step)
         };
@@ -2394,7 +2234,7 @@ struct ExpectedState {
     jump_held: Option<u16>,
     landed_or_ended: Option<FrameBefore>,
     knockback_time: Option<PushTime>,
-    knockback_side: Option<SideName>,
+    knockback_side: Option<Side>,
     knockback_push: Option<PushName>,
     getaway: Option<GetawaySide>,
     release_speed: Option<Observation<Fixed>>,
@@ -2465,12 +2305,7 @@ fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
             k.time_left,
             |t| t.get().to_string(),
         ),
-        part(
-            "knockback.side",
-            e.knockback_side.map(SideName::model),
-            k.side,
-            debug_value,
-        ),
+        part("knockback.side", e.knockback_side, k.side, debug_value),
         part(
             "knockback.push",
             e.knockback_push.map(PushName::model),
@@ -3622,8 +3457,8 @@ struct GetawaySuccessor {
     y: Fixed,
     down_travel: Signed,
     action: ActionName,
-    landed_from: LandedFromName,
-    facing: FacingName,
+    landed_from: LandedFrom,
+    facing: Facing,
     release_speed: Fixed,
 }
 
@@ -3641,7 +3476,7 @@ struct GetawayTable {
     speed: Fixed,
     down: Fixed,
     side: GetawaySide,
-    facing: FacingName,
+    facing: Facing,
     radius: u16,
     #[serde(default)]
     recoil: GetawayPose,
@@ -3687,7 +3522,7 @@ impl GetawayTable {
             } else {
                 Action::Still
             },
-            facing: self.facing.model(),
+            facing: self.facing,
             aim: Aim::Forward,
             gun: Gun::Stowed,
             legs: Legs::Together,
@@ -3860,10 +3695,8 @@ fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut
     let outcome = ordinary_cut(&mut samus, &frame, &mut body, &room);
     let resumed = ordinary_cut(&mut restored, &frame, &mut body, &room);
     let pose = Pose {
-        action: after
-            .action
-            .model(Turn::Ground, Some(after.landed_from.model())),
-        facing: after.facing.model(),
+        action: after.action.model(Turn::Ground, Some(after.landed_from)),
+        facing: after.facing,
         ..vector.after.pose()
     };
     assert_eq!(samus.pose, pose, "{name}: successor pose");
@@ -4955,14 +4788,14 @@ fn a_creation_or_a_stand_refuses_unknown_or_missing_parts() {
 }
 
 mod spin_end_offers {
-    use super::{ActionName, ButtonName, GunName, PoseTable, Vector, WorldTable, file, receipt};
+    use super::{ActionName, ButtonName, PoseTable, Vector, WorldTable, file, receipt};
     use enum_map::EnumMap;
     use player::appearance::{
         Appearance, AppearanceContent, AppearanceFrame, AppearanceRules, BoostSound, ButtonHold,
         Charge, Clip, Dash, DrawVerticalHeading, Figure, FramePart, Inputs, Liquid, Paces,
         PaletteOpportunity, PulseColours, update,
     };
-    use player::pose::{Action, Sprite};
+    use player::pose::{Action, Gun, Sprite};
     use render::{Colour, RowColours};
     use sound::{
         CueAllowance, CueId, CueQueue, EffectBank, EffectBankRow, EffectDisposition,
@@ -5141,7 +4974,7 @@ mod spin_end_offers {
         let next = PoseTable {
             action: ActionName::Jumping,
             radius: Some([5, 19]),
-            gun: GunName::Drawn,
+            gun: Some(Gun::Drawn),
             landed_from: None,
             ..original.next_pose.unwrap()
         };
