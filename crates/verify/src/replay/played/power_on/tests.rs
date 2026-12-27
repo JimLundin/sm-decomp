@@ -859,8 +859,8 @@ fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: 
     };
     let mut held = run.fork(cut.saturating_sub(1)).unwrap();
     let first = advance(&mut held, IntroPermission::Begin, AtFrameEnd);
-    assert!(first.intro_picture.is_none());
-    assert!(first.discovery.is_none());
+    assert_eq!(first.intro_picture, None);
+    assert_eq!(first.discovery.as_ref().map(|shown| shown.reply), None);
     assert_eq!(
         stage(held.state().unwrap()),
         (IntroStage::OutOfDiscovery, super::IntroWork::Pending)
@@ -878,11 +878,14 @@ fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: 
         stage(restored.state().unwrap()),
         (IntroStage::Text, super::IntroWork::Ready)
     );
-    assert!(direct.intro_picture.is_some());
+    assert_eq!(
+        direct.intro_picture,
+        Some(super::front_end::IntroPicturePublication)
+    );
     assert!(direct.discovery.is_some());
     let repeated = advance(&mut restored, publish, AtFrameEnd);
-    assert!(repeated.intro_picture.is_none());
-    assert!(repeated.discovery.is_none());
+    assert_eq!(repeated.intro_picture, None);
+    assert_eq!(repeated.discovery.as_ref().map(|shown| shown.reply), None);
 }
 
 #[test]
