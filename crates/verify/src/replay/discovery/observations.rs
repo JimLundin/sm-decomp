@@ -288,15 +288,13 @@ fn collect_queue_sounds(
     if head >= 16 || stop >= 16 {
         return None;
     }
-    let pending = stop.wrapping_sub(head) % 16;
-    for offset in 0..pending {
-        let slot = head.wrapping_add(offset) % 16;
-        if current
-            .wram
-            .get(queue.slots.checked_add(usize::from(slot))?)
-            .copied()?
-            == queue.code
-        {
+    for slot in super::super::ring_span(
+        usize::from(head),
+        usize::from(stop),
+        const { core::num::NonZeroUsize::new(16).unwrap() },
+        1,
+    ) {
+        if current.wram.get(queue.slots.checked_add(slot)?).copied()? == queue.code {
             events.push(OpeningCue {
                 group: queue.library,
                 byte: queue.code,

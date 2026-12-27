@@ -273,18 +273,6 @@ const MUSIC_RING_BYTES: core::num::NonZeroUsize = core::num::NonZeroUsize::new(1
 const STROKE_RING_BYTES: core::num::NonZeroUsize = core::num::NonZeroUsize::new(16).unwrap();
 const MUSIC_ENTRY_BYTES: usize = size_of::<u16>();
 
-fn ring_span(
-    first: usize,
-    tail: usize,
-    capacity: core::num::NonZeroUsize,
-    stride: usize,
-) -> impl Iterator<Item = usize> {
-    let length = tail.strict_add(capacity.get()).strict_sub(first) % capacity;
-    (0..length)
-        .step_by(stride)
-        .map(move |offset| first.strict_add(offset) % capacity)
-}
-
 pub(crate) fn music(before: &FrameRecord, after: &FrameRecord) -> Result<Option<u16>, Outcome> {
     let first = usize::from(word(&before.wram, MUSIC_TAIL)?);
     let tail = usize::from(word(&after.wram, MUSIC_TAIL)?);
@@ -295,7 +283,7 @@ pub(crate) fn music(before: &FrameRecord, after: &FrameRecord) -> Result<Option<
         return Err(data_failure(None, "native warning music cursor"));
     }
     let mut delay = None;
-    for position in ring_span(first, tail, MUSIC_RING_BYTES, MUSIC_ENTRY_BYTES) {
+    for position in super::ring_span(first, tail, MUSIC_RING_BYTES, MUSIC_ENTRY_BYTES) {
         if word(&after.wram, MUSIC_IDS.strict_add(position))? == 7 {
             delay = Some(match delay {
                 Some(_) => Err(data_failure(None, "native warning music duplicate")),
@@ -313,7 +301,7 @@ pub(crate) fn strokes(before: &FrameRecord, after: &FrameRecord) -> Result<u8, O
         return Err(data_failure(None, "native warning stroke cursor"));
     }
     let mut count = 0u8;
-    for at in ring_span(first, tail, STROKE_RING_BYTES, size_of::<u8>()) {
+    for at in super::ring_span(first, tail, STROKE_RING_BYTES, size_of::<u8>()) {
         if byte(&after.wram, STROKE_IDS.strict_add(at))? == 0x45 {
             count = count.saturating_add(1);
         }

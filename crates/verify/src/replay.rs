@@ -277,3 +277,15 @@ pub fn read_index(path: &Path) -> Result<index::IndexSnapshot, index::IndexFault
 
 #[cfg(test)]
 mod tests;
+
+fn ring_span(
+    first: usize,
+    tail: usize,
+    capacity: core::num::NonZeroUsize,
+    stride: usize,
+) -> impl Iterator<Item = usize> {
+    let length = tail.strict_add(capacity.get()).strict_sub(first) % capacity;
+    (0..length)
+        .step_by(stride)
+        .map(move |offset| first.strict_add(offset) % capacity)
+}

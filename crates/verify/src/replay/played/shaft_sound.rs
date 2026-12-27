@@ -98,12 +98,14 @@ fn expected(wram: &[u8], visit: Visit, cut: u64) -> Result<ExpectedCut, Outcome>
         0x25 => Ok(CueId::ShaftExplosion),
         _ => Err(bad()),
     };
-    let queue = (0..tail.wrapping_sub(head) % 16)
-        .map(|slot| {
-            byte(0x0666_usize.saturating_add(usize::from(head.wrapping_add(slot) % 16)))
-                .and_then(source_cue)
-        })
-        .collect::<Result<VecDeque<_>, _>>()?;
+    let queue = super::super::ring_span(
+        usize::from(head),
+        usize::from(tail),
+        const { core::num::NonZeroUsize::new(16).unwrap() },
+        1,
+    )
+    .map(|slot| byte(0x0666_usize.saturating_add(slot)).and_then(source_cue))
+    .collect::<Result<VecDeque<_>, _>>()?;
     let line = byte(0x064e)?;
     let request = if line == 0 {
         Request::Absent
