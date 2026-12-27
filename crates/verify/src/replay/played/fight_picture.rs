@@ -116,22 +116,21 @@ pub(crate) fn run(
             None => None,
         };
         let fields = frame(run)?;
+        let compare_checkpoint = |resumed: &mut super::Run<'_>| {
+            let rerun = frame(resumed).map_err(|_| Outcome::CheckpointFailure { cut })?;
+            let restored = resumed.view()?.state;
+            let live = run.view()?.state;
+            match rerun.as_slice() {
+                observed if observed == fields && restored == live => Ok(rerun),
+                _ => Err(Outcome::CheckpointFailure { cut }),
+            }
+        };
         if let Some(mut saved) = checkpoint {
-            let rerun = frame(&mut saved).map_err(|_| Outcome::CheckpointFailure { cut })?;
-            compare_checkpoint(
-                cut,
-                (&rerun, &fields),
-                (saved.view()?.state, run.view()?.state),
-            )?;
+            let _rerun = compare_checkpoint(&mut saved)?;
             result.restored(1)?;
         }
         if let Some(resumed) = &mut continuation {
-            let rerun = frame(resumed).map_err(|_| Outcome::CheckpointFailure { cut })?;
-            compare_checkpoint(
-                cut,
-                (&rerun, &fields),
-                (resumed.view()?.state, run.view()?.state),
-            )?;
+            let _rerun = compare_checkpoint(resumed)?;
         }
         if matches!(appends.first(), Some(first) if first.cut == cut) {
             continuation = Some(run.restore_room(cut)?);
@@ -147,18 +146,6 @@ pub(crate) fn run(
             "ordinary fight picture checkpoint",
         )),
         Some(_) => Ok(()),
-    }
-}
-
-fn compare_checkpoint(
-    cut: u64,
-    (rerun, fields): (&[Observation], &[Observation]),
-    (restored, live): (&super::played::State, &super::played::State),
-) -> Result<(), Outcome> {
-    if rerun != fields || restored != live {
-        Err(Outcome::CheckpointFailure { cut })
-    } else {
-        Ok(())
     }
 }
 
