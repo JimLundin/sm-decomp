@@ -96,14 +96,22 @@ fn mode(state: DiscoveryState) -> ModeState {
 fn discovery_admits_only_usable_referenced_art() {
     let mut art = scene();
     art.art.push(Spritemap::default());
-    assert!(Discovery::new(art.clone()).is_ok());
+    assert_eq!(
+        Discovery::new(art.clone())
+            .map(|admitted| admitted.maps.last().map(|map| map.entries.len())),
+        Ok(Some(0))
+    );
     art.scene.shell.spent.drawing = DrawingRef(1);
     assert_eq!(Discovery::new(art.clone()), Err("discovery picture"));
     let empty = art.art.last_mut().unwrap();
     empty
         .entries
         .resize(usize::from(u16::MAX), SpritemapEntry::default());
-    assert!(Discovery::new(art.clone()).is_ok());
+    assert_eq!(
+        Discovery::new(art.clone())
+            .map(|admitted| admitted.maps.last().map(|map| map.entries.len())),
+        Ok(Some(usize::from(u16::MAX)))
+    );
     art.art
         .last_mut()
         .unwrap()
@@ -135,7 +143,17 @@ fn discovery_checks_cast_size_hatch_markers_and_droplet_descent() {
         release_at: 4,
         ..shell()
     });
-    assert!(Discovery::new(at_limit.clone()).is_ok());
+    {
+        let admitted = Discovery::new(at_limit.clone()).unwrap();
+        assert_eq!(
+            admitted.scene().shell.scatter_at,
+            at_limit.scene.shell.scatter_at
+        );
+        assert_eq!(
+            admitted.scene().shell.release_at,
+            at_limit.scene.shell.release_at
+        );
+    }
     let late_scatter = scene_with_shell(ShellPictures {
         scatter_at: 5,
         release_at: 4,
@@ -308,10 +326,10 @@ fn discovery_restore_checks_both_groups_and_preserves_the_next_turn() {
             state: canonical::try_to_bytes(&invalid_state).unwrap(),
             ..saved.clone()
         };
-        assert!(matches!(
-            Production::restore(&invalid, run.content().clone(), rules.clone()),
-            Err(AdmissionFault::WrongScope)
-        ));
+        assert_eq!(
+            Production::restore(&invalid, run.content().clone(), rules.clone()).err(),
+            Some(AdmissionFault::WrongScope)
+        );
     }
     let mut resumed = Production::restore(&saved, run.content().clone(), rules).unwrap();
     let frame = SceneFrame::Discovery(FRAME);
@@ -331,7 +349,10 @@ fn discovery_cohort_encoding_accepts_non_clone_elements() {
     assert_eq!(canonical::try_to_bytes(&cohort).unwrap(), checkpoint);
     assert_eq!(canonical::try_identity_bytes(&cohort).unwrap(), identity);
     assert_eq!(canonical::from_bytes(&checkpoint), Ok(cohort));
-    assert!(canonical::from_bytes::<Cohort<Element, 1>>(&checkpoint).is_err());
+    assert_eq!(
+        canonical::from_bytes::<Cohort<Element, 1>>(&checkpoint),
+        Err(canonical::DecodeError::Refused)
+    );
 }
 
 #[test]
