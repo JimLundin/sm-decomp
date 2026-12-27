@@ -80,10 +80,7 @@ impl PowerOn {
             PowerOnTransition::Wait => sequence,
         };
         assert_eq!(next_sequence, self.after, "{id}: after");
-        assert!(
-            completed.insert(self.id, next_sequence).is_none(),
-            "duplicate vector ID"
-        );
+        register_completed(completed, self.id, next_sequence);
         Ok(())
     }
 }
@@ -107,10 +104,8 @@ fn passage_work_frames() -> Result<(), Box<dyn std::error::Error>> {
         assert!(!work.entries.is_empty(), "{id} has no entries");
         assert_eq!(work.source, Source::Constructed, "{id}: source");
         if let Some(previous) = &work.continues {
-            let saved = completed
-                .get(previous)
-                .ok_or_else(|| format!("{id}: continuation {previous} has not completed"))?;
-            assert_eq!(*saved, work.before, "{id}: before continues {previous}");
+            let saved = completed_continuation(&completed, id, previous)?;
+            assert_eq!(saved, work.before, "{id}: before continues {previous}");
         }
         let mut sequence: RandomSequence = toml::from_str(&toml::to_string(&work.before)?)?;
         if matches!(work.turn, PassageTurn::StartWork) {
@@ -118,10 +113,7 @@ fn passage_work_frames() -> Result<(), Box<dyn std::error::Error>> {
             assert_eq!(drawn, sequence.number, "{id}: drawn");
         }
         assert_eq!(sequence, work.after, "{id}: after");
-        assert!(
-            completed.insert(work.id, sequence).is_none(),
-            "duplicate vector ID"
-        );
+        register_completed(&mut completed, work.id, sequence);
     }
     Ok(())
 }
@@ -148,12 +140,20 @@ fn supplied_draws() -> Result<(), Box<dyn std::error::Error>> {
         };
         let mut sequence = toml::from_str(&toml::to_string(&initial)?)?;
         assert_draw(&vector, &mut sequence);
-        assert!(
-            completed.insert(vector.id, sequence).is_none(),
-            "duplicate vector ID"
-        );
+        register_completed(&mut completed, vector.id, sequence);
     }
     Ok(())
+}
+
+fn register_completed(
+    completed: &mut BTreeMap<String, RandomSequence>,
+    id: String,
+    sequence: RandomSequence,
+) {
+    assert!(
+        completed.insert(id, sequence).is_none(),
+        "duplicate vector ID"
+    );
 }
 
 fn completed_continuation(
