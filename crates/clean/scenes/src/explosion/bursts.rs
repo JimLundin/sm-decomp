@@ -17,11 +17,7 @@ pub(crate) struct Placement {
     first_picture_delay: program::Frames,
 }
 
-const fn placed(x: i16, y: i16, delay: u16) -> Placement {
-    let first_picture_delay = match program::Frames::new(delay) {
-        Some(frames) => frames,
-        None => program::Frames::ONE,
-    };
+const fn placed(x: i16, y: i16, first_picture_delay: program::Frames) -> Placement {
     Placement {
         offset: Pair {
             x: fixed_at(x),
@@ -31,13 +27,13 @@ const fn placed(x: i16, y: i16, delay: u16) -> Placement {
     }
 }
 
-const AT_ONCE: u16 = 1;
+const AT_ONCE: program::Frames = program::Frames::ONE;
 const FIRST_GROUP: [Placement; 5] = [
-    placed(16, -16, 1),
-    placed(-16, 16, 16),
-    placed(16, 16, 32),
-    placed(-16, -16, 48),
-    placed(0, 0, 64),
+    placed(16, -16, AT_ONCE),
+    placed(-16, 16, program::Frames::of::<16>()),
+    placed(16, 16, program::Frames::of::<32>()),
+    placed(-16, -16, program::Frames::of::<48>()),
+    placed(0, 0, program::Frames::of::<64>()),
 ];
 
 const MIDDLE_GROUP: [Placement; 6] = [
@@ -50,10 +46,10 @@ const MIDDLE_GROUP: [Placement; 6] = [
 ];
 
 const LAST_GROUP: [Placement; 4] = [
-    placed(8, -4, 1),
-    placed(12, 8, 4),
-    placed(-8, -10, 8),
-    placed(-12, 12, 16),
+    placed(8, -4, AT_ONCE),
+    placed(12, 8, program::Frames::of::<4>()),
+    placed(-8, -10, program::Frames::of::<8>()),
+    placed(-12, 12, program::Frames::of::<16>()),
 ];
 
 const FINAL_BURST: Placement = placed(0, 0, AT_ONCE);
