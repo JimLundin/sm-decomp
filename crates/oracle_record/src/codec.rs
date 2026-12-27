@@ -423,8 +423,11 @@ pub(crate) struct Reader<'a> {
     pub(crate) rest: &'a [u8],
 }
 
-impl Reader<'_> {
-    fn array<const N: usize>(&mut self, field: WireField) -> Result<[u8; N], CodecError> {
+impl<'a> Reader<'a> {
+    pub(super) fn array<const N: usize>(
+        &mut self,
+        field: WireField,
+    ) -> Result<[u8; N], CodecError> {
         let (&bytes, rest) = self
             .rest
             .split_first_chunk::<N>()
@@ -462,11 +465,11 @@ impl Reader<'_> {
         self.array(field).map(u64::from_le_bytes)
     }
 
-    fn len(&mut self, field: WireField) -> Result<usize, CodecError> {
+    pub(super) fn len(&mut self, field: WireField) -> Result<usize, CodecError> {
         usize::try_from(self.u32(field)?).map_err(|_| field.too_long())
     }
 
-    fn take(&mut self, field: WireField, count: usize) -> Result<&[u8], CodecError> {
+    pub(super) fn take(&mut self, field: WireField, count: usize) -> Result<&'a [u8], CodecError> {
         let (head, rest) = self
             .rest
             .split_at_checked(count)
