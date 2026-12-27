@@ -15,9 +15,11 @@ is the review's value, so report what the code tells you rather than what you gu
 ## Steps
 
 1. **Read** every file your brief lists, the code they call and the vector files their tests
-   read under `scenarios/`. Run each listed crate's tests with `cargo test -p <crate>`. A test
-   target that reads a document you can't read fails to build, so run the others by name with
-   `--test`. Done when you have opened every listed file and know how many tests ran.
+   read under `scenarios/`. If the launcher provides a shell, run each listed crate's tests
+   with `cargo test --locked --offline -p <crate>`. When a test target needs a document outside
+   your material, run the available targets by name with `--test`. If the session only has read
+   tools, use the approved brief's diff and test receipt. Done when you have opened every
+   listed file and know how many tests ran.
 2. **What it does.** In plain words, the behaviour it models as a player would see it. Done when
    every claim is marked "clear from the code" or "a guess".
 3. **The interface.** How a caller uses it and where a valid call can surprise them. Look for
@@ -36,4 +38,5 @@ is the review's value, so report what the code tells you rather than what you gu
 6. **Ten changes,** most valuable first, each with the file and item and what you would do
    instead.
 
-Leave every file as you found it: your review is your final report, in the order of the steps.
+Review the listed paths together. The brief supplies the changed-file list. Keep the workspace files
+unchanged and give your findings in your final report, in the order of the steps.

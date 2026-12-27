@@ -81,8 +81,8 @@ the root briefs the rest.
 | coordinator | runs one group's rounds as a stack: briefs and rules inside the group, stages its stack for the root to land | [coordinator](../../../.agents/skills/coordinator/SKILL.md) |
 | observer | reads the original; writes the mechanism spec before a domain's first spec, then the domain's spec naming the receiving crate's type for each exchange, the vectors, the decode notes and the reference model; answers gaps | [observer](../../../.agents/skills/observer/SKILL.md) |
 | adversary | gates a spec before a round, on its leaks, its exchanges, its mechanism and its names, and a round before it lands | [adversary](../../../.agents/skills/adversary/SKILL.md) |
-| implementer | builds the domain from the specs alone in its area crate, extending neighbouring clean crates where the rule is a row of theirs, in a worktree whose settings deny it everything outside its column | [implementer](../../../.agents/skills/implementer/SKILL.md) |
-| blind reviewer | reads the round's whole diff cold, the neighbours' edits included, confined, and reviews it as code | [blind-reviewer](../../../.agents/skills/blind-reviewer/SKILL.md) |
+| implementer | builds the domain from the specs alone in its area crate, extending neighbouring clean crates where the rule is a row of theirs, with only the material in its column | [implementer](../../../.agents/skills/implementer/SKILL.md) |
+| blind reviewer | reads the round's visible changes cold, including edits in neighbouring crates, and reviews them as code | [blind-reviewer](../../../.agents/skills/blind-reviewer/SKILL.md) |
 | integrator | wires the model into the engine with wiring only, so game gains no decision; wires its indexed replay witnesses; deletes the old code | [integrator](../../../.agents/skills/integrator/SKILL.md) |
 | engineer | changes tools, CI or docs outside a round, runs [repair lanes](#repair-lanes), maintains the implementer's development environment, or reviews an assigned architecture question | [engineering task routes](../../../AGENTS.md#start-by-task) |
 
@@ -115,9 +115,8 @@ Use `gpt-6.2-sol` for lane sub-agents unless Jim selects another model for the t
 ## Who sees what
 
 The **barrier** is the reason the clean room exists: the model is shaped by what a player sees, not
-by the original's code. The implementer and the blind reviewer each run as a Claude Code session in
-an ordinary worktree, whose settings deny reading anything outside their column. Every other role
-works in the repository.
+by the original's code. The implementer and blind reviewer run in confined sessions. Each sees
+only the material in its column. Every other role works in the repository.
 
 | Material | observer | adversary | implementer | blind reviewer | integrator | root |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: |
@@ -141,16 +140,75 @@ blind reviewer reads the same crates and vector files and its own skill, and no 
 document. Both read the manifests, `Cargo.lock` and the toolchain, lint and format configuration,
 which cargo reads.
 
-`cleanroom launch` makes each path a `Read` deny rule in the session's settings. Claude Code
-applies a `Read` deny rule to its file tools, and the Bash sandbox, which the settings turn on,
+For a Claude Code implementer, `cleanroom launch` writes the worktree's settings beside it
+with the suffix .settings.json and makes each path a `Read` deny rule in those settings.
+Claude Code applies each rule to its file tools. The settings enable the Bash sandbox, which
 enforces the same paths on every command and its child processes. The settings also block reads
 outside the worktree, so the main checkout and other lanes stay unread, refuse unsandboxed
 commands, remove WebFetch and WebSearch, and deny the git commands that print history, such as
 `git show` and `git log`. Git sees each hidden file as deleted, so the settings also deny `git add
 -A` and `git commit -a`; a session stages its files by path.
 
-The checks on the code run outside the session: the root runs them on the session's branch
-(step 7).
+The root runs the round's code checks outside the session on the lane branch (step 7).
+
+### Launch provider
+
+Omitting `--provider` selects Claude Code. The standard Claude Code implementer command
+creates the worktree and prints the command the root runs on the brief using its usual
+Claude Code configuration. The Claude Code reviewer uses the guarded launcher below.
+
+For Codex, create the linked lane worktree first with
+`lane worktree add BRANCH PATH BASE --no-issue` or its issue-claim form. The lane branch
+must be checked out at BASE with tracked and staged files clean. The Claude Code reviewer
+launch creates the lane worktree if needed. Run the corresponding preflight from the main
+checkout:
+
+```text
+cleanroom launch reviewer BRANCH PATH BASE BRIEF
+cleanroom launch --provider codex implementer BRANCH PATH BASE BRIEF --write-crate crates/clean/NAME
+cleanroom launch --provider codex reviewer BRANCH PATH BASE BRIEF
+```
+
+Repeat `--write-crate crates/clean/NAME` for each assigned Codex implementer crate.
+Both preflights require bubblewrap and the local Rust toolchain and Cargo registry
+cache used by the sandbox. Codex requires CLI 0.180.0. Claude Code review requires the
+native CLI 2.1.357.
+
+Use the same branch, base, role and brief for preflight and launch. Preflight selects
+the role's readable and writable paths and runs synthetic sandbox checks. On success,
+it prints the operator command ending in `--run`. Run that command from the main
+checkout with a dedicated API key and its trusted HTTPS API base URL supplied together
+in the operator's environment:
+
+- Codex uses `SM_CLEANROOM_OPENAI_API_KEY` and `SM_CLEANROOM_OPENAI_BASE_URL`.
+- Claude Code review uses `SM_CLEANROOM_ANTHROPIC_API_KEY` and
+  `SM_CLEANROOM_ANTHROPIC_BASE_URL`.
+
+Set the base URL authorized for the key. The guarded launcher requires both values and
+refuses an invalid base URL before starting the provider session. Use an HTTPS hostname
+with an optional API path. The launcher rejects custom ports, user information, queries
+and fragments. It isolates the provider from ambient credentials, routing and proxy
+settings. Preflight uses synthetic data and requires no live credentials. The launcher
+repeats the checks before sending the brief on standard input. Read the session's final
+response as the report.
+
+The Codex session has no Git metadata. It can write the named crates' manifests, source
+and tests in the lane worktree. New source and test files go in existing granted directories.
+Both reviewer projections mount source read-only and omit Git metadata. A Codex reviewer can
+run tests with private build and temporary output. Use `cargo test --locked --offline` in
+a Codex session. A Claude Code reviewer uses Read, Grep and Glob. The root supplies a
+clean-only diff and test results in the approved brief. The reviewer reads the current
+source and vectors and gives its report on standard output. Temporary session state and
+test outputs are removed on exit. The root checks the lane and records Codex implementer
+changes in step 7.
+
+Before using one of these launch paths for a round, test the authenticated launcher with
+a synthetic brief for that provider and role. Check that the authenticated provider starts
+with the intended tools and configuration. Exercise allowed operations and verify denied
+reads and writes through agent tools and available subprocesses. Include synthetic canaries
+outside the worktree and in Git history. Check that the reviewer can use the test results
+and report without changing source, and that the root can record an implementer's allowed
+changes. Authenticated smoke is pending for Codex and the read-only Claude Code reviewer.
 
 ## One engine, built from shared mechanisms
 
@@ -255,21 +313,22 @@ Each step names its owner, what it waits for, and its done-condition.
    starts from that branch's commit. An amendment couldn't land alone anyway: it changes what the
    landed model must do, so the model's own vector test fails on it until the round implements it.
 5. **Launch** (root): from the main checkout, `cleanroom launch implementer lane/<domain>-rN
-   PATH BASE BRIEF`, BASE being the spec's commit on the round's branch. It makes the worktree at
-   PATH on the lane branch, writes the role's settings beside it as PATH.settings.json
-   ([the deny list](#the-deny-list)), and prints the `claude -p` command that runs the session on
-   the brief. The root runs that command in the background. A new domain is named
-   `<area>-<name>`, its area from `domains.toml`, and is a module of an existing area crate: the
-   root adds its `[[model]]` entry, with that `crate`, on the round's branch before the launch.
+   PATH BASE BRIEF`, BASE being the spec's commit on the round's branch. Choose the
+   [launch provider](#launch-provider) and start its session in the background.
+   A new domain is named `<area>-<name>` with its area from `domains.toml`. It is a module of an
+   existing area crate. The root adds its `[[model]]` entry with that `crate` on the round's
+   branch before the launch.
    Done when the session reports.
 6. **Implement** (implementer, confined), in the domain's module of its area crate. Where the
    spec's rule is a row of something a neighbouring crate does, the implementer extends that
    crate's mechanism and makes both use it; where the spec marks an exchange type to add, it
-   adds it to the receiving crate first. It commits on the lane branch. Done when every vector of
-   the domain passes or is listed as a gap, every vector of each other domain the round touched
-   still passes, and `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
+   adds it to the receiving crate first. Done when every vector of the domain passes or is
+   listed as a gap, every vector of each other domain the round touched still passes,
+   and `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
    `cargo test` pass on each clean crate it changed.
-7. **Check** (root), on the lane branch:
+7. **Check** (root), on the lane branch. If the session had no Git access, inspect its
+   changes and new files. Stage only the permitted paths and commit them with the
+   `Role: implementer` trailer. Then check:
    - `git diff --name-only BASE..lane/<domain>-rN` names only manifests and Rust files under
      `src/` and `tests/` of existing clean crates, and each commit ends with `Role: implementer`;
    - `cleanroom check` passes: the code rules of [MODEL
@@ -285,9 +344,12 @@ Each step names its owner, what it waits for, and its done-condition.
    after the
    implementer's. When the spec has Parameter entries and the domain has no rule owners file in
    `tools/cleanroom/adjusted_rule_owners/`, the root commits one, with an owner for each rule.
-   A finding goes back to the implementer as a follow-up session in the same worktree: the
-   printed command again, with a brief that quotes each finding (file, line, the rule it breaks)
-   in the coding standards' words. A clippy failure is handled by its kind:
+   A finding goes back to the implementer as a follow-up session in the same worktree. Use
+   the provider's session command with a new brief quoting each finding (file, line, the rule
+   it breaks) in the coding standards' words. For a Codex follow-up, preflight again using the
+   lane's current commit as BASE after recording the previous changes. Step 7 still checks
+   the diff from the round's original base.
+   A clippy failure is handled by its kind:
    - a **mechanical** fix (a parameter by value instead of by reference, a derive, `assert_eq!`
      for `assert!(a == b)`, an import path; no item's logic changed) is the root's own commit,
      titled `[exact]` and naming the lint it answers. The round gate checks it;
@@ -295,11 +357,14 @@ Each step names its owner, what it waits for, and its done-condition.
    - an integrator never edits a clean crate. A fix it finds it needs is a finding for the root.
 8. **Blind review** (blind reviewer, confined), after 7, on a domain's first round and when the
    last round gate asked for one (MODEL §1 decision 20). The root runs `cleanroom launch reviewer
-   lane/<domain>-rN-review PATH lane/<domain>-rN BRIEF` and the command it prints. The brief
-   lists every file the round changed, the neighbours' included, and the reviewer reviews those
-   as one diff. Done on its report. The root compares the review's
-   "what the code does" with the spec: where the reviewer misread the code, the code doesn't
-   explain itself.
+   lane/<domain>-rN-review PATH lane/<domain>-rN BRIEF` using the
+   [launch provider](#launch-provider) procedure.
+   The brief lists every changed file the reviewer may read, including files in neighbouring
+   crates. For a Claude Code reviewer, include a diff limited to its material and the results
+   of the affected crates' tests. The reviewer reads those files
+   as one change. Done on its report.
+   The root compares the review's "what the code does" with the spec. If the
+   reviewer misread the code, it needs to explain itself more clearly.
 9. **Integrate** (integrator), after 7. Done when:
    - the engine runs the model through an adapter, which holds the model's State as the
      engine's, a plain value the one codec writes (MODEL §1 decisions 21 and 29); unavailable
