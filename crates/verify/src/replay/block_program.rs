@@ -125,8 +125,8 @@ fn native_block_import_runs_to_retirement() {
             look = whole_look;
             one_cell_draw(&report, look);
         } else {
-            assert!(report.written.is_empty(), "{turn}");
-            assert!(report.drawn.is_empty(), "{turn}");
+            assert_eq!(report.written.len(), 0, "{turn}");
+            assert_eq!(report.drawn.len(), 0, "{turn}");
         }
         let loaded_cell = state.cells.get(AT).unwrap();
         assert!(
@@ -142,7 +142,7 @@ fn native_block_import_runs_to_retirement() {
                 [sound::EffectOffer::usual(sound::CueId::BlockCrumbles)]
             );
         } else {
-            assert!(report.sounds.is_empty(), "{turn}");
+            assert_eq!(report.sounds.len(), 0, "{turn}");
         }
     }
 }
