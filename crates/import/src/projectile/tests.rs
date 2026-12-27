@@ -402,6 +402,15 @@ fn every_heading_and_aim_descriptor_is_named() {
 
 #[test]
 fn owned_content_validation_checks_references_and_complete_pose_coverage() {
+    fn right_frame(content: &mut Content) -> &mut Frame {
+        let [frame]: &mut [Frame; 1] = content.power.flight[FiringDirection::Right]
+            .frames
+            .as_mut_slice()
+            .try_into()
+            .unwrap();
+        frame
+    }
+
     let mut content = import(Lorom::new(&fixture())).unwrap().content;
     content.power.flight[FiringDirection::Right].end =
         ClipEnding::RepeatFrom(ClipFrame::new(1, 1).unwrap());
@@ -412,22 +421,23 @@ fn owned_content_validation_checks_references_and_complete_pose_coverage() {
     );
     content.power.flight[FiringDirection::Right].end =
         ClipEnding::RepeatFrom(ClipFrame::new(0, 1).unwrap());
-    content.power.flight[FiringDirection::Right].frames[0].picture = SpriteId(u16::MAX);
+    right_frame(&mut content).picture = SpriteId(u16::MAX);
     assert_eq!(
         validate(&content),
         Err(Refused::new("power beam flight Right", Why::Unknown)),
         "invented field equality"
     );
-    content.power.flight[FiringDirection::Right].frames[0].picture = SpriteId(0);
-    content.power.flight[FiringDirection::Right].frames[0].trail_appearance =
-        TrailAppearanceId(u16::MAX);
+    let frame = right_frame(&mut content);
+    frame.picture = SpriteId(0);
+    frame.trail_appearance = TrailAppearanceId(u16::MAX);
     assert_eq!(
         validate(&content),
         Err(Refused::new("power beam flight Right", Why::Unknown)),
         "invented field equality"
     );
-    content.power.flight[FiringDirection::Right].frames[0].trail_appearance = TrailAppearanceId(0);
-    content.muzzles.push(content.muzzles[0].clone());
+    right_frame(&mut content).trail_appearance = TrailAppearanceId(0);
+    let first_muzzle = content.muzzles.first().unwrap();
+    content.muzzles.push(first_muzzle.clone());
     assert_eq!(
         validate(&content),
         Err(Refused::new("power beam muzzle", Why::Layout)),
