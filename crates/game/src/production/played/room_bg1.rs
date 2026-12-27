@@ -220,15 +220,15 @@ fn line_looks(
     let cells = &room.blocks.cells;
     let width = usize::from(cells.width());
     let first = usize::from(start.y)
-        .wrapping_mul(width)
-        .wrapping_add(usize::from(start.x));
+        .strict_mul(width)
+        .strict_add(usize::from(start.x));
     let stride = match line {
         LineAxis::Column => width,
         LineAxis::Row => 1,
     };
     (0..usize::from(line.blocks()))
         .map(|offset| {
-            let index = first.wrapping_add(offset.wrapping_mul(stride));
+            let index = first.strict_add(offset.strict_mul(stride));
             let tile = data::level::cell::tile(cells.cells().get(index)?.look);
             let look = tilesets.block(tileset, tile.number.0)?;
             Some(oriented(tile, look))
