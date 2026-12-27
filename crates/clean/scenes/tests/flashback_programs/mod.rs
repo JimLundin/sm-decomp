@@ -62,6 +62,14 @@ fn looping<T: Row>(
     )
 }
 
+fn burst_program(rows: Vec<(BurstImage, Frames)>) -> Program<Clip<Option<ClipImage>>> {
+    looping(
+        rows.into_iter()
+            .map(|(image, frames)| show(image.image(), frames)),
+        0,
+    )
+}
+
 impl PicturePrograms {
     fn content(self) -> EncounterContent {
         EncounterContent {
@@ -78,18 +86,8 @@ impl PicturePrograms {
                     .map(|(image, hold, motion)| show(RingLook { image, motion }, hold)),
                 self.first_moving,
             ),
-            small_burst: looping(
-                self.small
-                    .into_iter()
-                    .map(|(image, frames)| show(image.image(), frames)),
-                0,
-            ),
-            large_burst: looping(
-                self.large
-                    .into_iter()
-                    .map(|(image, frames)| show(image.image(), frames)),
-                0,
-            ),
+            small_burst: burst_program(self.small),
+            large_burst: burst_program(self.large),
         }
     }
 }
