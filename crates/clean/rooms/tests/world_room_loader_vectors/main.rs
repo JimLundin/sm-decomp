@@ -1818,12 +1818,21 @@ fn sealed_now(outcome: &Outcome) -> Vec<[u16; 2]> {
         .collect()
 }
 
+enum PalettePhase<'a> {
+    Heading(&'a Palettes),
+    Showing(&'a Palettes),
+}
+
 fn check_palette(
-    (name, palette): (&str, &Palette),
+    phase: &PalettePhase<'_>,
     expected: &ColoursRecord,
     plan: Option<&VersionPlan>,
     found: &mut Found,
 ) {
+    let (name, palette) = match phase {
+        PalettePhase::Heading(palettes) => ("heading", &palettes.target),
+        PalettePhase::Showing(palettes) => ("showing", &palettes.current),
+    };
     let owners = match expected {
         ColoursRecord::Listed(owners) => owners,
         ColoursRecord::Named(Prior::Old) => {
@@ -2128,10 +2137,10 @@ fn check_colours(after: &After, outcome: &Outcome, content: &LoaderContent, foun
     let chosen = destination(outcome).map(|built| plan_of(content, built));
     let palettes = &outcome.owners.palettes;
     if let Some(heading) = &after.heading {
-        check_palette(("heading", &palettes.target), heading, chosen, found);
+        check_palette(&PalettePhase::Heading(palettes), heading, chosen, found);
     }
     if let Some(showing) = &after.showing {
-        check_palette(("showing", &palettes.current), showing, chosen, found);
+        check_palette(&PalettePhase::Showing(palettes), showing, chosen, found);
     }
     if let Some(rows) = &after.palette_rows {
         check_palette_rows(rows, palettes, found);
