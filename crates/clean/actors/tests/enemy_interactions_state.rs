@@ -302,7 +302,13 @@ fn a_cursor_hold_is_required_and_positive() -> Result<(), Box<dyn std::error::Er
     let saved = toml::to_string(&on(0, Frames::of::<2>()))?;
     assert!(saved.contains("hold = 2"));
     assert_eq!(toml::from_str::<Cursor>(&saved)?, on(0, Frames::of::<2>()));
-    assert!(toml::from_str::<Cursor>(&saved.replace("hold = 2", "hold = 0")).is_err());
-    assert!(toml::from_str::<Cursor>(&saved.replace("hold = 2", "")).is_err());
+    assert_eq!(
+        toml::from_str::<Cursor>(&saved.replace("hold = 2", "hold = 0")).ok(),
+        None
+    );
+    assert_eq!(
+        toml::from_str::<Cursor>(&saved.replace("hold = 2", "")).ok(),
+        None
+    );
     Ok(())
 }
