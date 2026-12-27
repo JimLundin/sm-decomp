@@ -18,5 +18,11 @@ fn a_kind_code_names_its_reach_size_and_direction_and_none_past_the_36() {
     assert_eq!(kind(0).unwrap().direction, QuakeDirection::Sideways);
     assert_eq!(kind(0x0A).unwrap().reach, QuakeReach::Scenery);
     assert_eq!(kind(0x0A).unwrap().direction, QuakeDirection::UpAndDown);
-    assert!(kind(0x24).is_err());
+    assert!(matches!(
+        kind(0x24),
+        Err(super::Outcome::Unsupported {
+            cut: None,
+            dependency,
+        }) if dependency == "played quake kind outside the 36"
+    ));
 }
