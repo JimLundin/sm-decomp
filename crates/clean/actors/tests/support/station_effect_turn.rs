@@ -272,15 +272,27 @@ impl After {
     }
 
     fn check_doors(&self, turn: &PopulationFrame, doors: &DoorProgram, checks: &mut Checks) {
-        let expected_doors: Vec<_> = self
+        #[derive(Debug, PartialEq, Eq)]
+        struct HeldDoor {
+            phase: actors::door::phase::Phase,
+            hold: Frames,
+        }
+
+        let expected_doors: Vec<HeldDoor> = self
             .doors
             .iter()
-            .map(|row| (phase(row.phase, row.step), wait(row.wait)))
+            .map(|row| HeldDoor {
+                phase: phase(row.phase, row.step),
+                hold: wait(row.wait),
+            })
             .collect();
-        let actual_doors: Vec<_> = turn
+        let actual_doors: Vec<HeldDoor> = turn
             .actors
             .doors()
-            .map(|door| (door.presentation(doors).unwrap().phase, door.cursor.hold))
+            .map(|door| HeldDoor {
+                phase: door.presentation(doors).unwrap().phase,
+                hold: door.cursor.hold,
+            })
             .collect();
         checks.compare("held doors", &expected_doors, &actual_doors);
         let offered_by = turn
