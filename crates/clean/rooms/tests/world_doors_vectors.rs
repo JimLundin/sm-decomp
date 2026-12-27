@@ -1343,11 +1343,27 @@ fn each_colour_requires_a_bounded_goal_and_an_observed_result() {
 goal = 0
 group = "Other"
 after = { now = 0, goal = 0 }"#;
-    let reads = |text: &str| toml::from_str::<ColourRecord>(text).is_ok();
-    assert!(reads(valid));
-    assert!(!reads(&valid.replace("0x7FFF", "0x8000")));
-    assert!(!reads(&valid.replace("0x7FFF", r#""7FFF""#)));
-    assert!(!reads(valid.split_once("after").unwrap().0));
+    let observed = toml::from_str::<ColourRecord>(valid).unwrap();
+    assert_eq!(observed.now.bits(), 32767);
+    assert_eq!(observed.goal.bits(), 0);
+    assert!(matches!(observed.group, GroupName::Other));
+    assert_eq!(observed.after.now.bits(), 0);
+    assert_eq!(observed.after.goal.bits(), 0);
+
+    let admitted_now = |text: &str| {
+        toml::from_str::<ColourRecord>(text)
+            .ok()
+            .map(|row| row.now.bits())
+    };
+    assert_eq!(admitted_now(&valid.replace("0x7FFF", "0x8000")), None);
+    assert_eq!(admitted_now(&valid.replace("0x7FFF", r#""7FFF""#)), None);
+    assert_eq!(admitted_now(valid.split_once("after").unwrap().0), None);
+    assert_eq!(
+        toml::from_str::<ColourRecord>(&valid.replacen("\ngoal = 0\n", "\ngoal = 32768\n", 1))
+            .ok()
+            .map(|row| row.goal.bits()),
+        None
+    );
 }
 
 #[test]
