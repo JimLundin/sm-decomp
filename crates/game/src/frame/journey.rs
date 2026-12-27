@@ -157,13 +157,10 @@ impl Production {
     }
 
     pub fn advance(&mut self, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
-        let station;
         let borrowed = input.borrowed;
         let phase = self.journey.as_ref().map(|run| &run.file);
-        let active_input = match (borrowed.scene, phase) {
-            (Some(SceneFrame::SavedArrival(cut)), None) => {
-                return self.start_saved_arrival(borrowed, cut);
-            }
+        match (borrowed.scene, phase) {
+            (Some(SceneFrame::SavedArrival(cut)), None) => self.start_saved_arrival(borrowed, cut),
             (Some(SceneFrame::Station { pad, passing }), Some(File::Station)) => {
                 let file = self
                     .state
@@ -171,8 +168,8 @@ impl Production {
                     .as_deref()
                     .and_then(front_end::Cartridge::started)
                     .ok_or(ProductionFault::WrongScope)?;
-                station = self.station_turn(pad, &file.profile.controls)?;
-                super::Borrowed {
+                let station = self.station_turn(pad, &file.profile.controls)?;
+                let active_input = super::Borrowed {
                     scene: Some(SceneFrame::Played(super::RoomCut {
                         frame: played::Frame {
                             inputs: &station.inputs,
@@ -183,16 +180,20 @@ impl Production {
                         pictures: played::PictureSinks::ENCODE,
                     })),
                     ..borrowed
-                }
+                };
+                self.advance_active(active_input)
             }
             (Some(SceneFrame::Station { .. } | SceneFrame::SavedArrival(_)), _) => {
-                return Err(ProductionFault::WrongScope);
+                Err(ProductionFault::WrongScope)
             }
             (_, Some(_)) if matches!(self.state.mode, Some(crate::ModeState::Played(_))) => {
-                return Err(ProductionFault::WrongScope);
+                Err(ProductionFault::WrongScope)
             }
-            _ => borrowed,
-        };
+            _ => self.advance_active(borrowed),
+        }
+    }
+
+    fn advance_active(&mut self, active_input: super::Borrowed) -> Result<Bus, ProductionFault> {
         let mut candidate = self.clone();
         let Context { content, rules, .. } = self.context.as_ref();
         let mut bus = systems::FrameWork::systems(&mut candidate.state, content, rules)
