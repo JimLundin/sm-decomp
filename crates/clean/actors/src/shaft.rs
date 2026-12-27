@@ -94,6 +94,22 @@ impl MountedVentVisit {
             participation: turn.vent()?.mounted()?.participation(),
         })
     }
+
+    fn vent_picture<'figure>(
+        &self,
+        vent: &mut MountedVent,
+        views: ShaftDrawViews,
+        (content, style): (&'figure VentContent, &impl Fn(Slot) -> VentDrawStyle),
+    ) -> Option<SpriteDrawRequest<'figure>> {
+        let request = match self.participation {
+            Participation::Ran => vent.draw(content, views.draw, || style(self.slot)),
+            Participation::Skipped => None,
+        };
+        if views.refresh.asked() {
+            vent.clock.refresh(self.participation);
+        }
+        request
+    }
 }
 
 impl<'figure> ActorPictures<'figure> {
@@ -123,34 +139,14 @@ impl<'figure> ActorPictures<'figure> {
             head.clock.refresh(Participation::Ran);
         }
         let mut vents = Vec::new();
-        for MountedVentVisit {
-            slot,
-            participation,
-        } in mounted
-        {
-            let vent = actors.mounted_vent_mut(slot)?;
-            let request = vent_picture(vent, participation, views, (content, || style(slot)));
-            vents.extend(request.map(|pending| (slot, pending)));
+        for visit in mounted {
+            let vent = actors.mounted_vent_mut(visit.slot)?;
+            let request = visit.vent_picture(vent, views, (content, &style));
+            vents.extend(request.map(|pending| (visit.slot, pending)));
         }
         Some(Self {
             overlay: picture,
             vents,
         })
     }
-}
-
-fn vent_picture<'figure>(
-    vent: &mut MountedVent,
-    turn: Participation,
-    views: ShaftDrawViews,
-    (content, style): (&'figure VentContent, impl FnOnce() -> VentDrawStyle),
-) -> Option<SpriteDrawRequest<'figure>> {
-    let request = match turn {
-        Participation::Ran => vent.draw(content, views.draw, style),
-        Participation::Skipped => None,
-    };
-    if views.refresh.asked() {
-        vent.clock.refresh(turn);
-    }
-    request
 }
