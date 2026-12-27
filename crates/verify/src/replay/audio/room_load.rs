@@ -107,7 +107,12 @@ pub(crate) fn admit(
             "ROM-selected audio and native graph disagree",
         ));
     }
-    let request_lines = enum_map::EnumMap::from_array(origin.requests);
+    let [action, ambient, contact] = origin.requests;
+    let request_lines = enum_map::EnumMap::from_fn(|group| match group {
+        SoundGroup::Action => action,
+        SoundGroup::Ambient => ambient,
+        SoundGroup::Contact => contact,
+    });
     let history = by_group(origin.history);
     let senders = by_group(origin.sender);
     let seed = &tape.seed;
