@@ -188,11 +188,10 @@ fn split_dispatch(production: &Production, first: FirstCut<'_>, end: SceneFrame<
     assert_eq!(held.music.active, front_end::Mode::Arrival);
     let saved = split.save().unwrap();
     split = split.restore_from(&saved).unwrap();
-    assert!(
-        split
-            .advance(SceneFrame::SavedArrival(first).into())
-            .is_err()
-    );
+    assert!(matches!(
+        split.advance(SceneFrame::SavedArrival(first).into()),
+        Err(game::production::ProductionFault::WrongScope)
+    ));
     assert!(
         split.save().unwrap() == saved,
         "restoration must preserve the saved checkpoint"
@@ -202,7 +201,12 @@ fn split_dispatch(production: &Production, first: FirstCut<'_>, end: SceneFrame<
     };
     assert_eq!(retired.cartridge_work, direct.cartridge_work);
     assert!(whole == split, "split dispatch must commit the same world");
-    assert!(split.advance(end.into()).is_err());
+    assert!(matches!(
+        split.advance(end.into()),
+        Err(game::production::ProductionFault::Unsupported(
+            game::production::Unsupported::FrontEnd(front_end::Fault::ModeEnd)
+        ))
+    ));
     assert!(
         whole == split,
         "the outgoing screen cannot run after dispatch"
