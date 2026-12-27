@@ -5,6 +5,7 @@ use crate::flight::state::{
     VortexProgram, VortexSprite,
 };
 use render::plane::PlanePose;
+use types::bounded::add_words;
 use types::program::Cursor;
 use types::{Fixed, Pair, Parts, fixed};
 
@@ -16,13 +17,18 @@ const DRIFT_WRAP_WIDTH: u16 = 512;
 
 impl RushSpeed {
     const fn accelerated(self) -> Self {
-        Self(self.0.wrapping_add(STAR_SPEED_RISE))
+        Self(
+            add_words(self.0.cast_unsigned(), STAR_SPEED_RISE.cast_unsigned())
+                .value
+                .get()
+                .cast_signed(),
+        )
     }
 
     fn displacement(self) -> Fixed {
         Wrapping(
             i32::from(self.0)
-                .wrapping_mul(SPEED_TO_FRACTION)
+                .strict_mul(SPEED_TO_FRACTION)
                 .cast_unsigned(),
         )
     }
