@@ -225,7 +225,12 @@ fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
         Some(Some(Pair { x: 0x40, y: 0x40 }))
     );
     write_word(&mut wram, slot + 0x1C, 301);
-    assert!(seed(&wram, &content).is_err());
+    assert_eq!(
+        seed(&wram, &content)
+            .ok()
+            .map(|found| found.map(|actor| actor.picture.map(|picture| picture.progress))),
+        None
+    );
 }
 
 #[test]
@@ -257,10 +262,20 @@ fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
     ));
     assert!(fields.contains(&Observation::quantity("ridley.baby.runs", 3)));
     write_word(&mut wram, 0x201E, 24);
-    assert!(seed(&wram, &content).is_err());
+    assert_eq!(
+        seed(&wram, &content)
+            .ok()
+            .map(|found| found.map(|actor| actor.curl)),
+        None
+    );
     write_word(&mut wram, 0x201E, 16);
     write_word(&mut wram, 0x7808, 5);
-    assert!(seed(&wram, &content).is_err());
+    assert_eq!(
+        seed(&wram, &content)
+            .ok()
+            .map(|found| found.map(|actor| actor.baby.cursor.map(|cursor| cursor.hold))),
+        None
+    );
     write_word(&mut wram, 0x7808, 3);
 
     check_fading_tail(&mut wram, slot, &content);
@@ -285,7 +300,12 @@ fn check_roar_and_removal(wram: &mut [u8], content: &RidleyContent) {
     assert_eq!(seen.flags, Shows::of(&ridley, content));
     assert_eq!(seen.picture.unwrap().runs, Some(7));
     write_word(wram, slot.strict_add(0x1C), 97);
-    assert!(seed(wram, content).is_err());
+    assert_eq!(
+        seed(wram, content)
+            .ok()
+            .map(|found| found.map(|actor| actor.picture.map(|picture| picture.progress))),
+        None
+    );
 
     write_word(wram, slot.strict_add(0x1C), 90);
     write_word(wram, slot.strict_add(0x16), 0xE983);
@@ -351,5 +371,10 @@ fn check_fading_tail(wram: &mut [u8], slot: usize, content: &RidleyContent) {
         })
     );
     write_word(wram, slot.checked_add(0x38).unwrap(), 3 * 22 + 1);
-    assert!(seed(wram, content).is_err());
+    assert_eq!(
+        seed(wram, content)
+            .ok()
+            .map(|found| found.map(|actor| actor.phase)),
+        None
+    );
 }
