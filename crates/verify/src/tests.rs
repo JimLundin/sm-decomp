@@ -1,6 +1,6 @@
 mod content;
 
-use crate::decode::directional_travel;
+use crate::decode::{DecodeError, directional_travel};
 use crate::source::{self, SlotField, WramArray, WramBlock, WramByte, WramTable, WramWord};
 use core::num::Wrapping;
 use player::movement::{Direction, TravelDistance};
@@ -50,7 +50,12 @@ fn directional_observations_preserve_sign_fraction_and_direction() {
     ] {
         assert_eq!(actual[direction], TravelDistance(Wrapping(expected)));
     }
-    assert!(directional_travel(&wram[..0x0DB9]).is_err());
+    assert_eq!(
+        directional_travel(&wram[..0x0DB9]),
+        Err(DecodeError::WramTooShort {
+            source: "SAMUS_DOWN_TRAVEL_FRACTION"
+        })
+    );
 }
 
 #[test]
@@ -74,14 +79,34 @@ fn source_reads_reject_truncation_and_preserve_endianness() {
     assert_eq!(byte.read(&complete), Ok(0x49));
     assert_eq!(word.read(&complete), Ok(0x4982));
     assert_eq!(block.read(&complete), Ok(expected_block.as_slice()));
-    assert!(byte.read(&truncated).is_err());
-    assert!(word.read(&truncated).is_err());
-    assert!(block.read(&truncated).is_err());
+    assert_eq!(
+        byte.read(&truncated),
+        Err(DecodeError::WramTooShort {
+            source: "synthetic byte"
+        })
+    );
+    assert_eq!(
+        word.read(&truncated),
+        Err(DecodeError::WramTooShort {
+            source: "synthetic word"
+        })
+    );
+    assert_eq!(
+        block.read(&truncated),
+        Err(DecodeError::WramTooShort {
+            source: "synthetic block"
+        })
+    );
     let outside = WramBlock {
         offset: u32::MAX,
         ..block
     };
-    assert!(outside.read(&complete).is_err());
+    assert_eq!(
+        outside.read(&complete),
+        Err(DecodeError::WramTooShort {
+            source: "synthetic block"
+        })
+    );
 }
 
 #[test]
@@ -104,22 +129,36 @@ fn table_and_array_readers_reject_address_wraparound() {
     put(&mut bytes, 10, 0xABCD);
     assert_eq!(table.word(field, 2).unwrap().read(&bytes), Ok(0x1234));
     assert_eq!(array.word(2).unwrap().read(&bytes), Ok(0xABCD));
-    assert!(table.word(field, u16::MAX).is_err());
-    assert!(array.word(u16::MAX).is_err());
-    assert!(
+    assert_eq!(
+        table.word(field, u16::MAX),
+        Err(DecodeError::WramTooShort {
+            source: "synthetic field"
+        })
+    );
+    assert_eq!(
+        array.word(u16::MAX),
+        Err(DecodeError::WramTooShort {
+            source: "synthetic array"
+        })
+    );
+    assert_eq!(
         WramTable {
             offset: u16::MAX,
             ..table
         }
-        .word(field, 0)
-        .is_err()
+        .word(field, 0),
+        Err(DecodeError::WramTooShort {
+            source: "synthetic field"
+        })
     );
-    assert!(
+    assert_eq!(
         WramArray {
             offset: u16::MAX,
             ..array
         }
-        .word(1)
-        .is_err()
+        .word(1),
+        Err(DecodeError::WramTooShort {
+            source: "synthetic array"
+        })
     );
 }
