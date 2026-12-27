@@ -357,33 +357,45 @@ fn strict_cannon_parser_rejects_unknown_fields_and_names() {
         toml::from_str::<CannonHistory>(text).is_ok(),
         "expected a well-formed history to read"
     );
-    assert!(
-        toml::from_str::<CannonHistory>(&format!("{text}\nunknown=1")).is_err(),
+    assert_eq!(
+        toml::from_str::<CannonHistory>(&format!("{text}\nunknown=1"))
+            .ok()
+            .map(|admitted| admitted.initial_delay),
+        None,
         "an unknown key: {refused}"
     );
-    assert!(
+    assert_eq!(
         toml::from_str::<CannonHistory>(&text.replace("kind='draw'", "kind='draw',unknown=1"))
-            .is_err(),
+            .ok()
+            .map(|admitted| admitted.steps.first().kind),
+        None,
         "an unknown step key: {refused}"
     );
-    assert!(
-        toml::from_str::<CannonHistory>(&text.replace("kind='draw'", "kind='redraw'")).is_err(),
+    assert_eq!(
+        toml::from_str::<CannonHistory>(&text.replace("kind='draw'", "kind='redraw'"))
+            .ok()
+            .map(|admitted| admitted.steps.first().kind),
+        None,
         "an unknown kind: {refused}"
     );
-    assert!(
+    assert_eq!(
         toml::from_str::<CannonHistory>(&text.replace(
             "kind='draw'",
             "kind='outside_selection',item_before='Missile',item_after='None'"
         ))
-        .is_err(),
+        .ok()
+        .map(|admitted| admitted.steps.first().item_before),
+        None,
         "an unknown item: {refused}"
     );
-    assert!(
+    assert_eq!(
         toml::from_str::<VectorFile>(&format!(
             "unknown=1\n{}",
             vector_file::read("samus-appearance").unwrap()
         ))
-        .is_err(),
+        .ok()
+        .map(|admitted| admitted.cannon_readiness.first().steps.first().kind),
+        None,
         "an unknown key of the file: {refused}"
     );
 }
@@ -429,8 +441,11 @@ fn an_out_of_range_saved_cannon_delay_is_refused() {
         text.contains("\"Two\""),
         "expected the delay of 2 saved: {text}"
     );
-    assert!(
-        toml::from_str::<Appearance>(&text.replace("\"Two\"", "\"Three\"")).is_err(),
+    assert_eq!(
+        toml::from_str::<Appearance>(&text.replace("\"Two\"", "\"Three\""))
+            .ok()
+            .map(|admitted| admitted.cannon.remaining()),
+        None,
         "expected a restored delay of 3 refused"
     );
 }
