@@ -3,6 +3,7 @@ use super::{
     INSTRUCTION, PAD, PadProgram, PadWait, SAMUS_NEW_STATE_HANDLER, SECOND_LOOK, SPRITEMAP, TIMER,
     Wrapping, X, Y, actual, expected, pad_and_cover,
 };
+use crate::replay::result::Outcome;
 
 fn write(wram: &mut [u8], at: u16, value: u16) {
     let index = usize::from(at);
@@ -26,8 +27,16 @@ fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
     write(&mut wram, ID + 0x20, COVER);
     write(&mut wram, X + 0x20, 128);
     write(&mut wram, Y + 0x20, 97);
+    let held_state = Outcome::Unsupported {
+        cut: None,
+        dependency: "her lock without the Ceres pad, or the pad without her lock".into(),
+    };
+    let pad_cursor = Outcome::Unsupported {
+        cut: None,
+        dependency: "Ceres pad's imported picture".into(),
+    };
     assert!(
-        pad_and_cover(&wram, &program).is_err(),
+        matches!(pad_and_cover(&wram, &program), Err(error) if error == held_state),
         "the pad without her lock"
     );
     write(&mut wram, SAMUS_NEW_STATE_HANDLER, HELD_HANDLER);
@@ -42,14 +51,14 @@ fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
         expected(&wram, ElevatorAtStart::Unlocked).unwrap()
     );
     write(&mut wram, HOLD + 0x22, 4);
-    assert!(pad_and_cover(&wram, &program).is_err());
+    assert!(matches!(pad_and_cover(&wram, &program), Err(error) if error == pad_cursor));
     write(&mut wram, HOLD + 0x22, 2);
     write(&mut wram, SPRITEMAP + 0x22, FIRST_LOOK);
-    assert!(pad_and_cover(&wram, &program).is_err());
+    assert!(matches!(pad_and_cover(&wram, &program), Err(error) if error == pad_cursor));
     assert_eq!(read.cover.unwrap().position.y, Wrapping(97));
     write(&mut wram, ID + 0x22, 0);
     assert!(
-        pad_and_cover(&wram, &program).is_err(),
+        matches!(pad_and_cover(&wram, &program), Err(error) if error == held_state),
         "her lock without the pad"
     );
 }
