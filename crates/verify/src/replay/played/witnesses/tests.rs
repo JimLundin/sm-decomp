@@ -1,6 +1,7 @@
 use super::Witnesses;
 use crate::replay::borrowed::Operations;
-use crate::replay::index::{Case, Index};
+use crate::replay::index::{Case, Index, IndexFault};
+use crate::replay::result::Outcome;
 use serde::Serialize;
 
 const INDEX: &str = include_str!("../../../../../../scenarios/replay/index.toml");
@@ -77,7 +78,11 @@ fn indexes_declare_every_played_witness_table() {
     use OmittedTable::{FrontEnd, RoomVideo, Shaft, Shared};
 
     let mut document = OneCaseIndex::with_case("ridley/alternate-rise-hit");
-    assert!(Index::parse(&document.text()).is_ok());
+    assert_eq!(Index::parse(&document.text()).err(), None);
+    let refusal = Outcome::DataFailure {
+        cut: None,
+        source: "played witness catalogue".into(),
+    };
     for missing in [Shared, RoomVideo, Shaft, FrontEnd] {
         let copied = document.clone();
         let partial = OneCaseIndex {
@@ -91,8 +96,16 @@ fn indexes_declare_every_played_witness_table() {
             FrontEnd => "front_end",
         };
         let text = partial.text();
-        assert!(Index::parse(&text).is_err(), "{omitted}");
-        assert!(super::parse(&text).is_err(), "{omitted}");
+        assert_eq!(
+            Index::parse(&text).err(),
+            Some(IndexFault::Syntax),
+            "{omitted}"
+        );
+        assert_eq!(
+            super::parse(&text).as_ref().err(),
+            Some(&refusal),
+            "{omitted}"
+        );
     }
 
     let mut local = document.played_witnesses.clone().unwrap();
@@ -106,8 +119,11 @@ fn indexes_declare_every_played_witness_table() {
         format: 1,
         ..document
     };
-    assert!(Index::parse(&obsolete.text()).is_err());
-    assert!(super::parse(&obsolete.text()).is_err());
+    assert_eq!(
+        Index::parse(&obsolete.text()).err(),
+        Some(IndexFault::Schema)
+    );
+    assert_eq!(super::parse(&obsolete.text()).err(), Some(refusal));
 }
 
 #[test]
@@ -116,7 +132,7 @@ fn unrelated_current_recipes_can_omit_the_shared_played_witnesses() {
         played_witnesses: None,
         ..OneCaseIndex::with_case("audio/native-control")
     };
-    assert!(Index::parse(&document.text()).is_ok());
+    assert_eq!(Index::parse(&document.text()).err(), None);
 }
 
 #[test]
@@ -136,12 +152,16 @@ fn ambient_acknowledgements_follow_the_offered_cue_and_release() {
         assert_eq!(reply(last), Request::Cue(CueId::BackgroundSilence));
         assert_eq!(reply(last + 1), Request::Absent);
     }
+    let refusal = Outcome::DataFailure {
+        cut: None,
+        source: "played witness catalogue".into(),
+    };
     for wrong in ["Door", "ShaftExplosion"] {
         let text = INDEX.replacen(
             "cue = \"BackgroundSilence\"",
             &format!("cue = \"{wrong}\""),
             1,
         );
-        assert!(super::parse(&text).is_err());
+        assert_eq!(super::parse(&text).as_ref().err(), Some(&refusal));
     }
 }
