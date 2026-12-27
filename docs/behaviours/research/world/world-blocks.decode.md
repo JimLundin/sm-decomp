@@ -896,6 +896,47 @@ The reference model is $TEMP/collab/room-world-refusals-model/model.py (local on
 to each span, in the spec's terms. On the vector file it agrees with all 58 asked spans of §9's
 vectors; a model that answers air everywhere agrees with 11.
 
+### Movement-world admission (#1755)
+
+The records above witness valid stand-in answers. Their rooms are no taller than 192 cells, so
+they do not distinguish a physical row from a wrapped movement start. The admission refusals
+are engine policy approved in [#1737](https://github.com/JimLundin/sm-decomp/issues/1737).
+The original's stand-in reactions perform a signed index adjustment and redispatch at that index
+(`$94:9411-9446`, `$94:9447-9494`). They neither validate the room on opening nor recompute the
+span's first count on redispatch. The scan's initial count and subsequent strides follow the
+`PastTheEdges` sources above. The retained movement check is from
+[Game at the frozen base](https://github.com/JimLundin/sm-decomp/blob/ea1f8787e1538079c1995cdbde15a4404abcb69b/crates/game/src/production/world.rs#L42-L92).
+The original RAM mapping above is unchanged. No new RAM field, comparison mask or expected
+observation is needed for the constructed admission cases.
+
+| Constructed vector | Movement check | Physical link check |
+| --- | --- | --- |
+| C-admission-zero | From 0, the answer leads to 1 and reach 0 ends it | 0 → 1 ends |
+| C-admission-low-chain | 0 → 1 → 2 ends in air | Same chain |
+| C-admission-low-loop | 0 → 1 → 0; report origin 0 | Would loop |
+| C-admission-loop-origin | 0 → 2 → 3 → 2; report origin 0 | Would loop at 2 |
+| C-admission-row-256 | From 255 the next span starts at 256 and reads air at 0 | 255 → 256 ends in solid |
+| C-admission-physical-loop | A fresh span starting at 256 reads air at 0 | 255 → 256 → 255 loops |
+| C-admission-wrapped-loop | 0 → 127 → 254 → 256, then the span at 256 reads the link at 0; origin 0 loops | Would end in air at 256 |
+| C-admission-row-outside | The origin at 4,095 reads air at 255 | Target 4,096 equals the storage length |
+| C-admission-row-backed | The origin at 4,095 reads air at 255 | Target 4,096 is backed solid |
+| C-admission-high-loop | 4,095 aliases 255; 4,096 cannot start a span | 4,095 → 4,096 → 4,095 loops |
+| C-admission-mixed | Origin 0 has no movement target; origin 1 enters the loop between 2 and 3 | The earlier physical fault would be the link to −1 |
+| C-admission-across-tall | The span at (0, 256) reads air at (0, 0) | Count 512 + 1 reaches backed cell 513 |
+| C-admission-down-tall | The span at (0, 256) reads air at (0, 0) | Count 512 + width 2 reaches 514, outside |
+
+For both tall-room span controls, the count starts at 1 and advances 4,095 times by the width
+of 1. Counts 4,095 and 4,096 give the final two answers. The stand-in at 4,095 has no movement
+target in either case. The final count returns outside for 4,096 backed cells and solid for 4,097
+backed cells. These are standalone span lookups. Never dispatch invalid layouts to a player turn.
+
+For integration, compare construction and serde restore against the same invented layouts.
+Keep the existing movement fault's first origin and saved-world diagnostic, and the intro
+adapter's outer layout refusal. Authored Discovery opening and cache reopening share this
+boundary. Preserve the reviewed Discovery first-turn case (cuts 1,298 and 1,299 in
+the index, both checkpointed) and its comparison counts. The selected scroll continuation's
+target-row refusal and fault order stay with that continuation.
+
 ### Authored placement and original room marks
 
 The [asset types](../../../../crates/data/src/assets)

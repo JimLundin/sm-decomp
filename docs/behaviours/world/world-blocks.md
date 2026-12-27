@@ -50,6 +50,13 @@ the `types::Block` it meets in each `types::SpanCell` answer, in span order. Out
 the one reason it refuses a span cell (`PastTheEdges`); a door mark past the room's list is solid
 to her (`DoorCells`).
 
+**Room admission.** Construction and restoration of a movement world give the block owner the
+`tilemap::RoomCells`. It supplies the physical stand-in refusal, `tilemap::RoomLinkFault` (to add
+in `tilemap`), under [StandIns](#standins). This also applies when opening or reopening the
+[flashback's room](world-room-loader.md#flashbackload). The
+[selected scroll continuation](../game/selected-room-continuation.md#ordinaryroomcontinuation)
+owns its own admission.
+
 **What samus-movement supplies.** [TouchedCells](../samus/samus-movement.md#touchedcells) gives the
 ordered `types::InsideTouch` and `types::ReachedTouch` reports. The requests use the room cells
 that answered those spans, after resolving stand-ins. Her motion also asks how each reacting cell
@@ -1048,9 +1055,9 @@ the camera brings the cell into view again.
 - **Room loading and the doors (R1, R2):** block opportunities during their respective turns;
 whether each door leads to
   another room.
-- **Room loading (R2), §9:** resolved terrain geometry. A room whose terrain cell names no shape,
-  whose stand-in names a cell outside it or whose stand-ins loop, is refused there. A room that
-  places another part's placement no part yet takes is the caller's typed Unsupported.
+- **Room loading (R2), §9:** resolved terrain geometry. A room whose terrain cell names no shape
+  is refused there. See [StandIns](#standins) for room links. A room that places another part's
+  placement no part yet takes is the caller's typed Unsupported.
 - **Her motion, §9:** the spans of her body she asks about, each named by samus-movement's
   `HerMotionAsksSpans` and handed to this domain unchanged; and a cell this domain reports outside
   the room, which the room refuses, so her frame is refused with that question and the reason
@@ -1189,12 +1196,32 @@ the rule below, and the gaps record that no observation tells it from `Air`.
 - A `StandInDown` cell of reach `r`, not 0 → it stands for the cell `r` rows down its column (up
   for `r < 0`) [C-stand-in-down]
 - A stand-in of reach 0 → it stands for none, and is air to her [C-stand-in-zero]
-- Her motion follows a stand-in to the cell it stands for, and on if that is a stand-in too, to a
-  cell of another kind or one that stands for none.
-- A stand-in that names a cell outside the room, or a chain that comes back to its start: the
-  room loader refuses the room, so
-  this domain never meets one.
-- checked: oracle (the harness's cases); constructed.
+- A span reads a stand-in whose target is outside the backed cells or cannot be given as a
+  `types::GridCell` → the movement answer gives no target
+  [C-admission-row-outside, C-admission-row-backed]. Her motion follows each stand-in answer with
+  a target until a cell of another kind or a stand-in whose answer gives no target.
+- At movement-world construction or restore, consider starting cells that fit `types::GridCell`
+  in the room's reading order. For each, read a one-cell movement span under
+  [PastTheEdges](#pasttheedges). Each stand-in answer with a movement cell starts a fresh span at
+  that cell. An outside answer, a stand-in without a movement cell or any other kind ends this
+  check for that origin.
+- Movement follows a chain that revisits a movement cell → refuse the room at the first starting
+  cell whose chain loops, including a starting cell that only leads into the loop. This check
+  takes precedence over physical link faults anywhere in the room
+  [C-admission-low-loop, C-admission-loop-origin, C-admission-wrapped-loop, C-admission-mixed].
+- All movement origins pass → check the stand-ins of the whole backed room in its reading order,
+  counting each target as above using its physical room cell. A chain that revisits a room cell
+  → physical loop refusal. A link outside the backed cells → a distinct physical outside refusal
+  [C-admission-physical-loop, C-admission-high-loop, C-admission-row-outside,
+  C-admission-down-tall].
+- Both checks pass → the links admit the room. A chain may terminate at a room cell in row 256 or
+  higher, including a target beyond the movement coordinate range
+  [C-admission-zero, C-admission-low-chain, C-admission-row-256, C-admission-row-backed,
+  C-admission-across-tall].
+- The same conditions apply when opening the flashback's room and when reopening its cached
+  movement world. A link refusal is reported as the flashback's existing layout refusal.
+- checked: oracle (stand-in answers in the harness's cases); constructed (admission, including
+  rooms taller than those in the records).
 
 ### PastTheEdges
 - kind: quirk.
@@ -1225,6 +1252,10 @@ the rule below, and the gaps record that no observation tells it from `Air`.
   `TheRoomRefuses`) [C-past-left, C-past-top, C-past-bottom]
 - Outside the room is the one reason the room refuses a cell of a span [C-span-past-the-row,
   C-door-past-the-list-span]
+- In a one-column room, the last count of a down span of 4,096 cells starting on row 1 is
+  4,096. It reaches row 4,096 if the room backs it, and is outside otherwise. The starting cell
+  must still fit `types::GridCell`
+  [C-admission-row-backed, C-admission-row-outside].
 - So a span above a wide room can count into the room: at width 144, `(0, 4095)` counts
   `255 × 144 = 36,720`, which wraps to 3,952, the cell `(64, 27)` [C-past-top-wraps]; and a
   span leftward from a row's first cell goes on at the row above's last [C-span-left-edge-left].

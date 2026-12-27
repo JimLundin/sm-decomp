@@ -4007,6 +4007,172 @@ asks = [
   { ask = { at = [1, 0], way = "Right" }, meets = [{ stands_for = "None" }] },
 ]
 
+# --- Admission on construction and restore ----------------------------------------------------
+
+# A RoomAdmission vector gives the same room to both boundaries. The listed cells override air.
+# admission is the shared outcome. MovementLoop names its first failing origin; the two physical
+# refusals distinguish the kinds of fault. Optional span_tail is a standalone room-lookup check:
+# ask gives the whole span and meets gives its final two answers without following stand-ins.
+
+# A zero reach ends the chain.
+[[vector]]
+id = "C-admission-zero"
+source = "constructed"
+kind = "RoomAdmission"
+entries = ["StandIns"]
+room = { width = 1, height = 2, cells = [
+  { at = [0, 0], kind = "StandInDown", reach = 1 },
+  { at = [0, 1], kind = "StandInDown", reach = 0 },
+] }
+admission = "Admitted"
+
+# The chain 0 to 1 to air at 2 terminates.
+[[vector]]
+id = "C-admission-low-chain"
+source = "constructed"
+kind = "RoomAdmission"
+entries = ["StandIns"]
+room = { width = 1, height = 3, cells = [
+  { at = [0, 0], kind = "StandInDown", reach = 1 },
+  { at = [0, 1], kind = "StandInDown", reach = 1 },
+] }
+admission = "Admitted"
+
+# The loop 0 to 1 to 0 is visible to both checks.
+[[vector]]
+id = "C-admission-low-loop"
+source = "constructed"
+kind = "RoomAdmission"
+entries = ["StandIns"]
+room = { width = 1, height = 2, cells = [
+  { at = [0, 0], kind = "StandInDown", reach = 1 },
+  { at = [0, 1], kind = "StandInDown", reach = -1 },
+] }
+admission = { movement_loop = [0, 0] }
+
+# Origin 0 enters the loop between 2 and 3.
+[[vector]]
+id = "C-admission-loop-origin"
+source = "constructed"
+kind = "RoomAdmission"
+entries = ["StandIns"]
+room = { width = 1, height = 4, cells = [
+  { at = [0, 0], kind = "StandInDown", reach = 2 },
+  { at = [0, 2], kind = "StandInDown", reach = 1 },
+  { at = [0, 3], kind = "StandInDown", reach = -1 },
+] }
+admission = { movement_loop = [0, 0] }
+
+# The physical link ends at solid on row 256. A fresh span there reads air at row 0.
+[[vector]]
+id = "C-admission-row-256"
+source = "constructed"
+kind = "RoomAdmission"
+entries = ["StandIns"]
+room = { width = 1, height = 257, cells = [
+  { at = [0, 255], kind = "StandInDown", reach = 1 },
+  { at = [0, 256], kind = "Solid" },
+] }
+admission = "Admitted"
+
+# Row 0 is air, but the physical links between rows 255 and 256 return to each other.
+[[vector]]
+id = "C-admission-physical-loop"
+source = "constructed"
+kind = "RoomAdmission"
+entries = ["StandIns"]
+room = { width = 1, height = 257, cells = [
+  { at = [0, 255], kind = "StandInDown", reach = 1 },
+  { at = [0, 256], kind = "StandInDown", reach = -1 },
+] }
+admission = "PhysicalLoop"
+
+# A fresh span at row 256 returns to row 0. Physically the chain ends at air on row 256.
+[[vector]]
+id = "C-admission-wrapped-loop"
+source = "constructed"
+kind = "RoomAdmission"
+entries = ["StandIns"]
+room = { width = 1, height = 257, cells = [
+  { at = [0, 0], kind = "StandInDown", reach = 127 },
+  { at = [0, 127], kind = "StandInDown", reach = 127 },
+  { at = [0, 254], kind = "StandInDown", reach = 2 },
+] }
+admission = { movement_loop = [0, 0] }
+
+# The link from row 4,095 has no backed target.
+[[vector]]
+id = "C-admission-row-outside"
+source = "constructed"
+kind = "RoomAdmission"
+entries = ["StandIns", "PastTheEdges"]
+room = { width = 1, height = 4096, cells = [
+  { at = [0, 4095], kind = "StandInDown", reach = 1 },
+] }
+admission = "PhysicalOutside"
+span_tail = { ask = { at = [0, 1], way = "Down", cells = 4096 }, meets = [{ stands_for = "None" }, "Outside"] }
+
+# The same link ends at backed solid on row 4,096, beyond the movement start range.
+[[vector]]
+id = "C-admission-row-backed"
+source = "constructed"
+kind = "RoomAdmission"
+entries = ["StandIns", "PastTheEdges"]
+room = { width = 1, height = 4097, cells = [
+  { at = [0, 4095], kind = "StandInDown", reach = 1 },
+  { at = [0, 4096], kind = "Solid" },
+] }
+admission = "Admitted"
+span_tail = { ask = { at = [0, 1], way = "Down", cells = 4096 }, meets = [{ stands_for = "None" }, "Solid"] }
+
+# Both physical cells are backed, and one is beyond the movement start range.
+[[vector]]
+id = "C-admission-high-loop"
+source = "constructed"
+kind = "RoomAdmission"
+entries = ["StandIns"]
+room = { width = 1, height = 4097, cells = [
+  { at = [0, 4095], kind = "StandInDown", reach = 1 },
+  { at = [0, 4096], kind = "StandInDown", reach = -1 },
+] }
+admission = "PhysicalLoop"
+
+# The link before row 0 is outside. Origin 1 leads into the movement loop between 2 and 3.
+[[vector]]
+id = "C-admission-mixed"
+source = "constructed"
+kind = "RoomAdmission"
+entries = ["StandIns"]
+room = { width = 1, height = 257, cells = [
+  { at = [0, 0], kind = "StandInDown", reach = -1 },
+  { at = [0, 1], kind = "StandInDown", reach = 1 },
+  { at = [0, 2], kind = "StandInDown", reach = 1 },
+  { at = [0, 3], kind = "StandInDown", reach = -1 },
+] }
+admission = { movement_loop = [0, 1] }
+
+# From (0, 256), across +1 stays in the row. Down +1 would be outside it.
+[[vector]]
+id = "C-admission-across-tall"
+source = "constructed"
+kind = "RoomAdmission"
+entries = ["StandIns"]
+room = { width = 2, height = 257, cells = [
+  { at = [0, 256], kind = "StandInAcross", reach = 1 },
+] }
+admission = "Admitted"
+
+# From the same place, down +1 leaves the room. The fresh movement span reads air at (0, 0).
+[[vector]]
+id = "C-admission-down-tall"
+source = "constructed"
+kind = "RoomAdmission"
+entries = ["StandIns"]
+room = { width = 2, height = 257, cells = [
+  { at = [0, 256], kind = "StandInDown", reach = 1 },
+] }
+admission = "PhysicalOutside"
+
 # --- Past the room's edges ---------------------------------------------------------------------
 
 # a room 4 by 3: one past the right edge of row 0 is (1, 1); one past row 1's is (0, 2)
