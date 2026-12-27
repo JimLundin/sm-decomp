@@ -38,11 +38,16 @@ impl WramByte {
 
 impl WramWord {
     pub fn read(self, wram: &[u8]) -> Result<u16, DecodeError> {
-        wram.get(usize::from(self.offset)..)
-            .and_then(|tail| tail.first_chunk().copied())
-            .map(u16::from_le_bytes)
+        read_wram_word(wram, usize::from(self.offset))
             .ok_or(DecodeError::WramTooShort { source: self.name })
     }
+}
+
+pub(super) fn read_wram_word(wram: &[u8], at: usize) -> Option<u16> {
+    wram.get(at..)
+        .and_then(<[u8]>::first_chunk)
+        .copied()
+        .map(u16::from_le_bytes)
 }
 
 pub const NMI_FRAME_COUNTER_INCLUDING_LAG: WramWord = WramWord {

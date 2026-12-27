@@ -13,11 +13,7 @@ mod tests;
 pub(crate) use observations::{Expected, load};
 
 fn word(wram: &[u8], at: usize, cut: Option<u64>) -> Result<u16, Outcome> {
-    wram.get(at..)
-        .and_then(<[u8]>::first_chunk::<2>)
-        .copied()
-        .map(u16::from_le_bytes)
-        .ok_or_else(|| data_failure(cut, "Health record field"))
+    crate::source::read_wram_word(wram, at).ok_or_else(|| data_failure(cut, "Health record field"))
 }
 
 struct EnergyWords {
