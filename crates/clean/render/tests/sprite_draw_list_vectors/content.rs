@@ -550,7 +550,7 @@ fn checked_bounds_decode_from_positional_serde_inputs() {
         span([-32768, 32767]).unwrap(),
         SpriteSpan::new(-32768, 32767).unwrap()
     );
-    assert!(span([4, 3]).is_err());
+    assert_eq!(span([4, 3]).ok(), None);
     let contact_box = |bounds: [i16; 4]| -> Result<ContactBoxOffsets, Error> {
         ContactBoxOffsets::deserialize(SeqDeserializer::new(bounds.into_iter()))
     };
@@ -558,7 +558,7 @@ fn checked_bounds_decode_from_positional_serde_inputs() {
         contact_box([3, 4, 3, 4]).unwrap(),
         ContactBoxOffsets::new(3, 4, 3, 4).unwrap()
     );
-    assert!(contact_box([-3, 2, 4, 1]).is_err());
+    assert_eq!(contact_box([-3, 2, 4, 1]).ok(), None);
 }
 
 fn plain_piece() -> SpritePiece {
@@ -644,9 +644,19 @@ fn a_maximum_figure_keeps_exact_piece_counts() {
     let geometry = ContactBoxOffsets::new(0, 0, 0, 0).unwrap();
     let mut figure = SpriteFigure::new(vec![piece; maximum], Vec::from([geometry])).unwrap();
     let oversized = vec![piece; maximum.strict_add(1)];
-    assert!(SpriteFigure::new(oversized.clone(), Vec::new()).is_none());
-    assert!(figure.replace_pieces(oversized).is_err());
+    assert_eq!(
+        SpriteFigure::new(oversized.clone(), Vec::new()).map(|admitted| admitted.count()),
+        None
+    );
+    assert_eq!(
+        figure.replace_pieces(oversized),
+        Err(render::budget::TooManyPieces)
+    );
     assert_eq!(figure.pieces().len(), maximum);
+    assert_eq!(
+        figure.pieces().iter().position(|actual| actual != &piece),
+        None
+    );
     assert_eq!(figure.contact_boxes(), &[geometry]);
 
     let layer = SpriteLayer::SceneObjects;
