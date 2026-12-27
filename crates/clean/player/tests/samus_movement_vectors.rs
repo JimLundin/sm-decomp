@@ -2010,14 +2010,6 @@ fn applied_rules(vector: &Vector) -> MovementRules {
     r.applied(MovementRules::default())
 }
 
-fn given_body(given: Option<Radius>, p: Pose, fallback: Radius, ungiven: &mut Vec<Pose>) -> Radius {
-    let Some(radius) = given else {
-        ungiven.push(p);
-        return fallback;
-    };
-    radius
-}
-
 fn given_heading(
     p: Pose,
     step: &Step,
@@ -2030,86 +2022,97 @@ fn given_heading(
     }
 }
 
+enum FrameFailure {
+    MissingBody(Pose),
+    Unmoved(Unmoved<Refusal>),
+}
+
+impl FrameFailure {
+    fn show(self, name: &str, n: usize) -> String {
+        match self {
+            Self::MissingBody(p) => format!("{name}: frame {n} reads the body of {p:?}, not given"),
+            Self::Unmoved(Unmoved::Refused(refused)) => {
+                let reason = show_refused(&refused);
+                format!("{name}: frame {n} refused: {reason}")
+            }
+            Self::Unmoved(Unmoved::UnknownPose(unknown)) => {
+                format!("{name}: frame {n} starts in {unknown:?}")
+            }
+        }
+    }
+}
+
 fn run(vector: &Vector) -> Vec<String> {
     let name = format!("{} ({})", vector.id, vector.source);
     let rules = applied_rules(vector);
     let room = room(&vector.world);
     let checked = vector.checked();
     let frames = Vec::from_iter(vector.lead_in.iter().chain([&checked]).map(step_of));
-    let mut samus = start(&vector.before, frames[0].body.pose);
+    let (checked, lead_in) = frames.split_last().expect("a checked frame");
+    let mut samus = start(&vector.before, lead_in.first().unwrap_or(checked).body.pose);
     let last_next = vector.next_pose.as_ref().map(PoseTable::sized);
-    let after_pose = vector.after.pose.as_ref().map(PoseTable::sized);
-    let mut known: Vec<SizedPose> = frames.iter().map(|frame| frame.body).collect();
-    known.extend(last_next);
-    known.extend(ending(vector));
-    let mut parity = first_parity(vector.frame.model(), frames.len());
-    let mut misses = Vec::new();
-    let mut outcome = None;
-    let mut steps = frames.into_iter().enumerate().peekable();
-    while let Some((n, step)) = steps.next() {
-        let last = steps.peek().is_none();
-        let end = match steps.peek() {
-            Some((_, next)) => Some(next.body),
-            None => last_next,
+    let after_pose = ending(vector);
+    let known: Vec<_> = frames
+        .iter()
+        .map(|frame| frame.body)
+        .chain(last_next)
+        .chain(after_pose)
+        .collect();
+    let play = |samus: &mut Samus, step: &Step, end, n| {
+        let mut missing = None;
+        let mut body = |p| match body_size(p, step, end, &known) {
+            Some(radius) => radius,
+            None => {
+                missing = missing.or(Some(p));
+                step.body.radius
+            }
         };
-        let mut ungiven = Vec::new();
-        let mut body = |p: Pose| {
-            given_body(
-                body_size(p, &step, end, &known),
-                p,
-                step.body.radius,
-                &mut ungiven,
-            )
-        };
-        let cannon_heading = |p: Pose| given_heading(p, &step, end);
+        let cannon_heading = |p| given_heading(p, step, end);
         let frame = MovementFrame {
-            parity,
+            parity: first_parity(vector.frame.model(), frames.len() - n),
             cannon_heading: &cannon_heading,
-            ..vector.movement_frame(&step)
+            ..vector.movement_frame(step)
         };
-        parity = other(parity);
-        let stepped = samus
+        let played = samus
             .moves(player::movement::MovementTurn::new(
                 &frame, &mut body, &room, &rules,
             ))
             .and_then(|moves| samus.react(moves, step.hit).map_err(Unmoved::Refused));
-        if let Some(p) = ungiven.first() {
-            misses.push(format!(
-                "{name}: frame {n} reads the body of {p:?}, not given"
-            ));
+        match missing {
+            Some(p) => Err(FrameFailure::MissingBody(p)),
+            None => played.map_err(FrameFailure::Unmoved),
+        }
+    };
+    let mut misses = Vec::new();
+    for (n, [step, next]) in frames.array_windows().enumerate() {
+        if let Err(failure) = play(&mut samus, step, Some(next.body), n) {
+            misses.push(failure.show(&name, n));
             return misses;
         }
-        match stepped {
-            Ok(frame_outcome) => outcome = Some(frame_outcome),
-            Err(Unmoved::Refused(refused)) if last => {
-                misses.extend(mismatches(&name, &vector.after, &samus, Err(&refused)));
-                return misses;
-            }
-            Err(Unmoved::Refused(refused)) => {
-                let reason = show_refused(&refused);
-                misses.push(format!("{name}: frame {n} refused: {reason}"));
-                return misses;
-            }
-            Err(Unmoved::UnknownPose(unknown)) => {
-                misses.push(format!("{name}: frame {n} starts in {unknown:?}"));
-                return misses;
-            }
-        }
-        let expected = if last && after_pose.is_some() {
-            None
-        } else {
-            end.map(|e| e.pose)
-        };
-        if misses.is_empty() && matches!(expected, Some(e) if e != samus.pose) {
-            misses.push(format!(
-                "{name}: frame {n} ends in pose {:?}, expected {expected:?}",
-                samus.pose
-            ));
+        if misses.is_empty() {
+            misses.extend(wrong_pose(&name, n, samus.pose, Some(next.body.pose)));
         }
     }
-    let played = Ok(outcome.as_ref().expect("a checked frame"));
-    misses.extend(mismatches(&name, &vector.after, &samus, played));
+    let n = lead_in.len();
+    match play(&mut samus, checked, last_next, n) {
+        Ok(outcome) => {
+            if misses.is_empty() && after_pose.is_none() {
+                misses.extend(wrong_pose(&name, n, samus.pose, last_next.map(|e| e.pose)));
+            }
+            misses.extend(mismatches(&name, &vector.after, &samus, Ok(&outcome)));
+        }
+        Err(FrameFailure::Unmoved(Unmoved::Refused(refused))) => {
+            misses.extend(mismatches(&name, &vector.after, &samus, Err(&refused)));
+        }
+        Err(failure) => misses.push(failure.show(&name, n)),
+    }
     misses
+}
+
+fn wrong_pose(name: &str, n: usize, actual: Pose, expected: Option<Pose>) -> Option<String> {
+    expected
+        .filter(|e| *e != actual)
+        .map(|_| format!("{name}: frame {n} ends in pose {actual:?}, expected {expected:?}"))
 }
 
 fn show_played(played: Result<&Outcome, &Refused<Refusal>>) -> String {
