@@ -52,7 +52,13 @@ fn picture_absence_and_the_largest_identifier_are_distinct() {
         Observation::encoded(EXHAUST, &puffs[0]).unwrap(),
         Observation::encoded(EXHAUST, &puffs[1]).unwrap()
     );
-    assert!(index(usize::from(u16::MAX) + 1).is_err());
+    assert_eq!(
+        index(usize::from(u16::MAX) + 1).err(),
+        Some(crate::replay::result::Outcome::DataFailure {
+            cut: None,
+            source: "intro missile index or count".into(),
+        })
+    );
 }
 
 #[derive(serde::Serialize)]
