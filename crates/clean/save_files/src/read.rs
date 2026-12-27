@@ -1,4 +1,5 @@
 use crate::state::{CheckPair, EncodedRun, RunSnapshot, WorkingRun};
+use types::bounded::add_words;
 use types::file_select::Slot;
 use types::supplies::Stock;
 use types::{Area, PlayTime, StationId};
@@ -14,10 +15,10 @@ pub fn integrity_pair(payload: &EncodedRun) -> CheckPair {
     let sum = payload
         .as_slice()
         .iter()
-        .fold(0_u16, |sum, &word| sum.wrapping_add(word));
+        .fold(0_u16, |sum, &word| add_words(sum, word).value.get());
     CheckPair {
         sum,
-        complement: u16::MAX.wrapping_sub(sum),
+        complement: u16::MAX.strict_sub(sum),
     }
 }
 
