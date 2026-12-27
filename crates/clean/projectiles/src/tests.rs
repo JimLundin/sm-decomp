@@ -2862,13 +2862,19 @@ fn unusual_restored_state_and_content() -> Result<(), String> {
     assert_eq!(state.count, ShotCount(CLAMP_BOUNDARY));
     assert!(toml::from_str::<InputRecord>("unknown_input = true").is_err());
     assert!(toml::from_str::<ViewAfter>("unknown_output = true").is_err());
-    assert!(toml::from_str::<BodyRecord>("clip = \"Unknown\"").is_err());
+    let negative_clip = toml::from_str::<BodyRecord>("clip = \"Unknown\"");
+    assert_eq!(negative_clip.ok().map(|record| record.clip), None);
     assert!(
         toml::from_str::<BodyRecord>("clip = { PowerBeam = { Flight = \"Unknown\" } }").is_err()
     );
-    assert!(toml::from_str::<BodyRecord>("picture = 65536").is_err());
+    let negative_picture = toml::from_str::<BodyRecord>("picture = 65536");
+    assert_eq!(negative_picture.ok().map(|record| record.picture), None);
     assert!(toml::from_str::<BodyRecord>("appearance = { PowerBeam = 65536 }").is_err());
-    assert!(toml::from_str::<BodyRecord>("appearance = \"Unknown\"").is_err());
+    let unknown_appearance = toml::from_str::<BodyRecord>("appearance = \"Unknown\"");
+    assert_eq!(
+        unknown_appearance.ok().map(|record| record.appearance),
+        None
+    );
     let limits =
         toml::from_str::<BodyRecord>("picture = 65535\nappearance = { PowerBeam = 65535 }")
             .map_err(|error| error.to_string())?;
@@ -2910,14 +2916,49 @@ fn unusual_restored_state_and_content() -> Result<(), String> {
 
 #[test]
 fn authored_structures_refuse_unknown_cases() {
-    assert!(toml::from_str::<IntroShotRecord>(r#"phase = "Unknown""#).is_err());
-    assert!(toml::from_str::<IntroShotRecord>(r#"kind = "Missile""#).is_err());
-    assert!(toml::from_str::<IntroShotRecord>(r#"kind = { Missile = "Unknown" }"#).is_err());
+    assert_eq!(
+        toml::from_str::<IntroShotRecord>(r#"phase = "Unknown""#)
+            .ok()
+            .map(|record| record.phase),
+        None
+    );
+    assert_eq!(
+        toml::from_str::<IntroShotRecord>(r#"kind = "Missile""#)
+            .ok()
+            .map(|record| record.kind),
+        None
+    );
+    assert_eq!(
+        toml::from_str::<IntroShotRecord>(r#"kind = { Missile = "Unknown" }"#)
+            .ok()
+            .map(|record| record.kind),
+        None
+    );
     assert!(toml::from_str::<IntroUpdateBefore>(r#"mode = { Update = "Hold" }"#).is_err());
-    assert!(toml::from_str::<InputRecord>(r#"mode = "Hold""#).is_err());
-    assert!(toml::from_str::<CannonRecord>(r#"aim = { Aimed = "Unknown" }"#).is_err());
-    assert!(toml::from_str::<MotionAfter>(r#"contact_axes = ["Unknown"]"#).is_err());
-    assert!(toml::from_str::<IntroUpdateAfter>(r#"sounds = [{ Fire = "Slot5" }]"#).is_err());
+    assert_eq!(
+        toml::from_str::<InputRecord>(r#"mode = "Hold""#)
+            .ok()
+            .map(|record| record.mode),
+        None
+    );
+    assert_eq!(
+        toml::from_str::<CannonRecord>(r#"aim = { Aimed = "Unknown" }"#)
+            .ok()
+            .map(|record| record.aim),
+        None
+    );
+    assert_eq!(
+        toml::from_str::<MotionAfter>(r#"contact_axes = ["Unknown"]"#)
+            .ok()
+            .map(|record| record.contact_axes),
+        None
+    );
+    assert_eq!(
+        toml::from_str::<IntroUpdateAfter>(r#"sounds = [{ Fire = "Slot5" }]"#)
+            .ok()
+            .map(|record| record.sounds),
+        None
+    );
     assert!(
         toml::from_str::<DrawBefore>(
             r#"
