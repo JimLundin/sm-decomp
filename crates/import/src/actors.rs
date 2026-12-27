@@ -247,16 +247,19 @@ const fn ceres_door_kind(parameter: u16) -> Option<ActorFamily> {
     }
 }
 
+fn graphics_species(read: Reader<'_>, at: RomAddress) -> Result<Option<SpeciesKey>, Refused> {
+    match read.word(at)? {
+        END_OF_SET => Ok(None),
+        key => Ok(Some(SpeciesKey(key))),
+    }
+}
+
 pub fn graphics_set(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<EnemyGraphics>, Refused> {
     let read = Reader::new(rom, "enemy graphics set");
     let mut set = Vec::new();
     let mut place = at;
-    loop {
-        let species = read.word(place)?;
-        if species == END_OF_SET {
-            return Ok(set);
-        }
-        let id = species_id(SpeciesKey(species)).ok_or_else(|| read.refused(Why::Unknown))?;
+    while let Some(species) = graphics_species(read, place)? {
+        let id = species_id(species).ok_or_else(|| read.refused(Why::Unknown))?;
         let [row, _] = read.word(read.advance(place, 2)?)?.to_le_bytes();
         set.push(EnemyGraphics {
             species: id,
@@ -264,6 +267,7 @@ pub fn graphics_set(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<EnemyGraphics>
         });
         place = read.advance(place, ENTRY_BYTES)?;
     }
+    Ok(set)
 }
 
 enum TilePlacement {
@@ -308,12 +312,7 @@ pub(crate) fn starting_enemy_tiles(
     }]);
     let mut next = PACKED_BYTE_START;
     let mut place = at;
-    loop {
-        let key = read.word(place)?;
-        if key == END_OF_SET {
-            return Ok(patches);
-        }
-        let species_key = SpeciesKey(key);
+    while let Some(species_key) = graphics_species(read, place)? {
         let species = crate::enemy::species(rom, species_key)?;
         let row = read.word(read.advance(place, 2)?)?;
         let transfer = GraphicsTransfer::from_word(species.tile_bytes);
@@ -331,6 +330,7 @@ pub(crate) fn starting_enemy_tiles(
         next = value.get();
         place = read.advance(place, ENTRY_BYTES)?;
     }
+    Ok(patches)
 }
 
 pub(crate) fn door_enemy_tiles(
@@ -343,12 +343,8 @@ pub(crate) fn door_enemy_tiles(
     let mut uploads = Vec::new();
     let mut next = PACKED_TILE_START;
     let mut place = at;
-    loop {
-        let key = read.word(place)?;
-        if key == END_OF_SET {
-            return Ok(uploads);
-        }
-        let species = crate::enemy::species(rom, SpeciesKey(key))?;
+    while let Some(species_key) = graphics_species(read, place)? {
+        let species = crate::enemy::species(rom, species_key)?;
         let transfer = GraphicsTransfer::from_word(species.tile_bytes);
         let source = enemy_sheet(read, species, transfer.payload_bytes, sheets)?;
         let first_tile = match transfer.placement {
@@ -369,6 +365,7 @@ pub(crate) fn door_enemy_tiles(
         });
         place = read.advance(place, ENTRY_BYTES)?;
     }
+    Ok(uploads)
 }
 
 fn enemy_sheet(
