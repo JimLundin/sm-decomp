@@ -48,9 +48,9 @@ fn frame_pointers(read: Reader<'_>, first: u16, frame: usize) -> Result<FramePoi
     )?;
     let [top_list, top_entry, bottom_list, bottom_entry] = read.array(address)?;
     let pointer = |lists, list, entry| -> Result<u16, Refused> {
-        let pointer = read.word(read.advance(lists, usize::from(list).wrapping_mul(2))?)?;
-        let offset = u16::from(entry).wrapping_mul(7);
-        Ok(pointer.wrapping_add(offset))
+        let pointer = read.word(read.advance(lists, usize::from(list).strict_mul(2))?)?;
+        let offset = u16::from(entry).strict_mul(7);
+        Ok(types::bounded::add_words(pointer, offset).value.get())
     };
     let top = pointer(TOP_LISTS, top_list, top_entry)?;
     let bottom = if bottom_list == NO_BOTTOM {
