@@ -757,6 +757,10 @@ fn both_sender_recordings_reject_extra_header_fields() {
     }
     let mixed = format!("{header}\noffer = []\nfifo = []");
     let tape = || toml::from_str::<Recording>(&mixed).unwrap();
-    assert!(tape().offers().is_err());
-    assert!(tape().fifos().is_err());
+    assert!(
+        matches!(tape().offers(), Err(Outcome::DataFailure { cut: None, source }) if source == "sender fixture schema")
+    );
+    assert!(
+        matches!(tape().fifos(), Err(Outcome::DataFailure { cut: None, source }) if source == "sender fixture schema")
+    );
 }
