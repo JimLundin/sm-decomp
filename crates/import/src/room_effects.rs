@@ -38,7 +38,7 @@ fn finite_clip<const N: usize>(
                 .clone();
             Ok(Picture { hold, sprites })
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<Picture>, Refused>>()?;
     match read.word(list.place())? {
         DELETE => pictures.try_into().map_err(|_| read.refused(Why::Layout)),
         _ => Err(read.refused(Why::Layout)),

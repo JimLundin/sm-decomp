@@ -201,7 +201,7 @@ pub fn import(rom: Lorom<'_>, ids: &[RoomId]) -> Result<World, Refused> {
                 &mut imported,
             )
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<Room>, Refused>>()?;
     World::with_enemy_sheets(
         rooms,
         imported.doorways.into_values().collect(),
@@ -349,7 +349,7 @@ fn from_decoded(
                 version: version(rom, source, entry.state, &mut imported.enemy_sheets)?,
             })
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<Conditional>, Refused>>()?;
     let mut default = version(rom, source, decoded.default, &mut imported.enemy_sheets)?;
     let width = usize::from(decoded.size.blocks_across());
     for (place, version) in conditional

@@ -97,7 +97,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
     let placements = DRAW_ORDER
         .into_iter()
         .map(|source| picture(read, source, &mut sheet))
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<DecodedDrawing>, Refused>>()?;
     let [planet, first, second, third, fourth, english, japanese] = placements.as_slice() else {
         return Err(read.refused(Why::Layout));
     };
@@ -301,7 +301,7 @@ fn effect(
             .words(read.advance(cursor, 2)?, colours_per_row)?
             .into_iter()
             .map(|bits| Colour::new(bits).ok_or_else(|| read.refused(Why::Layout)))
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<Colour>, Refused>>()?;
         let row_end = read.advance(cursor, colours_per_row.saturating_mul(2).saturating_add(2))?;
         if read.word(row_end)? != 0xc595 {
             return Err(read.refused(Why::Layout));

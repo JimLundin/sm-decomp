@@ -410,7 +410,7 @@ pub fn room_cells(rom: Lorom<'_>) -> Result<data::assets::intro::RoomCells, Refu
                 read.word(read.advance(source.start, index.saturating_mul(2))?)
                     .map(|word| data::level::Block::new(word, 0))
             })
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<data::level::Block>, Refused>>()?;
         room(record, source.grid, cells)
     };
     Ok(data::assets::intro::RoomCells {

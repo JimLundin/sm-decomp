@@ -70,7 +70,7 @@ fn looks<const N: usize>(
                 read.word(read.advance(Place::new(BANK, table), look.saturating_mul(2))?)?;
             let patches = (0..writes)
                 .map(|index| tiles(read, pointer, index.saturating_mul(DESCRIPTOR_BYTES)))
-                .collect::<Result<Vec<_>, _>>()?;
+                .collect::<Result<Vec<MapPatch>, Refused>>()?;
             let end = read.advance(
                 Place::new(BANK, pointer),
                 writes.saturating_mul(DESCRIPTOR_BYTES),
@@ -80,7 +80,7 @@ fn looks<const N: usize>(
                 _ => Err(read.refused(Why::Layout)),
             }
         })
-        .collect::<Result<Vec<_>, _>>()?
+        .collect::<Result<Vec<Vec<MapPatch>>, Refused>>()?
         .try_into()
         .map_err(|_| read.refused(Why::Layout))
 }

@@ -129,7 +129,7 @@ fn clip(
     let head = list.saturating_add(definition.parts.saturating_mul(2));
     let roots = (0..definition.parts)
         .map(|part| payload.offset(list.saturating_add(part.saturating_mul(2))))
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<usize>, Refused>>()?;
     if roots.first() != Some(&head)
         || roots
             .windows(2)

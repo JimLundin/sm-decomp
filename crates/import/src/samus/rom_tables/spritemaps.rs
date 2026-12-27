@@ -34,7 +34,7 @@ pub(in crate::samus) fn load(rom: Lorom<'_>) -> Result<SamusSpritemaps, Refused>
             read.record("Samus spritemap")
                 .spritemap(RomAddress::new(BANK, pointer))
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<data::spritemap::Spritemap>, Refused>>()?;
     let pointers = raw
         .iter()
         .map(|&pointer| {
