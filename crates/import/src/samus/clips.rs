@@ -146,14 +146,9 @@ fn imported(
 
     let rows = list
         .steps()
-        .map(|(frame, item)| {
-            let instruction = match item {
-                DelayItem::Delay(delay) => {
-                    return Ok(AppearanceProgram::show(hold(id, delay)?, None));
-                }
-                DelayItem::Instruction(instruction) => instruction,
-            };
-            Ok(program::Step::Family(match instruction {
+        .map(|(frame, item)| match item {
+            DelayItem::Delay(delay) => Ok(AppearanceProgram::show(hold(id, delay)?, None)),
+            DelayItem::Instruction(instruction) => Ok(program::Step::Family(match instruction {
                 Instruction::NoOp(_) => Control::Rest,
                 Instruction::LoopIfHealthy => Control::Breathe,
                 Instruction::AutoJumpTransition(_) => Control::EndUnlessJump,
@@ -173,7 +168,7 @@ fn imported(
                 Instruction::DrainedFalling => {
                     return Err(pose_fault(id, "clip step", Why::Layout));
                 }
-            }))
+            })),
         })
         .collect::<Result<Vec<_>, _>>()?;
     let FrameMarks {
