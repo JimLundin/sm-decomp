@@ -37,11 +37,10 @@ fn a_run_reaches_the_rows_that_continue_it_and_counts_its_cuts_on_through_them()
         chain.place(first + second + 2).unwrap(),
         super::RowPosition { index: 2, local: 2 }
     );
-    let ids: Vec<_> = chain
-        .reached
-        .iter()
-        .map(|entry| (entry.first, chain.locked(entry).unwrap().id.as_str()))
-        .collect();
+    let reached: &[super::ReachedRow; 3] = chain.reached.as_slice().try_into().unwrap();
+    let ids = reached
+        .each_ref()
+        .map(|entry| (entry.first, chain.locked(entry).unwrap().id.as_str()));
     assert_eq!(
         ids,
         [
