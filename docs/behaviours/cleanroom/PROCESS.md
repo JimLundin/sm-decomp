@@ -184,7 +184,10 @@ in the operator's environment:
 - Claude Code review uses `SM_CLEANROOM_ANTHROPIC_BASE_URL` with exactly one of
   `SM_CLEANROOM_ANTHROPIC_API_KEY` or `SM_CLEANROOM_ANTHROPIC_AUTH_TOKEN`. Both modes
   use restricted startup and the same read-only tools. API-key mode also uses `--bare`.
-  Native-token mode uses explicit discovery and background activity restrictions.
+  Native-token mode requires Linux x86_64 and native Landlock ABI 1 or later, in addition
+  to bubblewrap. It limits the tools to Read, Grep and Glob, restricts discovery and
+  background activity, and blocks process-file reads. The launcher stops if it cannot
+  establish these protections.
 
 Set the base URL authorized for the credential. The guarded launcher stops before opening
 a provider session if the credential or base URL is missing, the base URL is invalid, or
@@ -211,9 +214,9 @@ with the intended tools and configuration. Exercise allowed operations and verif
 reads and writes through agent tools and available subprocesses. Include synthetic canaries
 outside the worktree and in Git history. Check that the reviewer can use the test results
 and report without changing source, and that the root can record an implementer's allowed
-changes. Offline authentication status confirms that the isolated Claude Code client
-recognizes a synthetic native token. Authenticated smoke is pending for Codex and both
-Claude Code reviewer modes.
+changes. An offline startup using a local synthetic API confirmed that native-token
+mode starts with exactly Read, Grep and Glob. Live use still requires approval and an
+authenticated smoke for Codex and both Claude Code reviewer modes.
 
 ## One engine, built from shared mechanisms
 
