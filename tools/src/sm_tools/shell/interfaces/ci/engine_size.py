@@ -1,8 +1,10 @@
 import sys
 from pathlib import Path
 from subprocess import CalledProcessError
-from typing import Final
+from typing import Final, NotRequired, TypedDict
+lazy from collections.abc import Iterator
 
+from std.codec import JsonValue
 from std.collections import FrozenList
 from std.files import file_size
 from std.result import Err, catching, raised
@@ -17,15 +19,65 @@ from sm_tools.core.ci.engine_size import (
     sizes,
     with_rust_names,
 )
-from sm_tools.shell.application.decoding import decoded, toml_bytes
+from sm_tools.shell.application.decoding import decoded, json_bytes, toml_bytes
 from sm_tools.shell.application.io import file_task, read_bytes
 from sm_tools.shell.application.process import output
 
-BUILD: Final = ("cargo", "build", "--locked", "-q", "--release", "-p", "app")
-BINARY: Final = Path("target/release/super-metroid")
+BUILD: Final = (
+    "cargo",
+    "build",
+    "--locked",
+    "-q",
+    "--release",
+    "-p",
+    "app",
+    "--message-format=json-render-diagnostics",
+)
+BINARY_NAME: Final = "super-metroid"
 BASELINE: Final = Path("scenarios/engine-size.toml")
 USAGE: Final = "usage: engine-size [--write]"
 DEMANGLE: Final = ("c++filt", "--no-verbose", "--format=rust")
+
+
+class CargoTarget(TypedDict, extra_items=JsonValue):
+    name: str
+    kind: FrozenList[str]
+
+
+class CargoMessage(TypedDict, extra_items=JsonValue):
+    reason: str
+    target: NotRequired[CargoTarget]
+    executable: NotRequired[str | None]
+
+
+def cargo_executables(cargo_stdout: bytes) -> Iterator[Path]:
+    for line in cargo_stdout.splitlines():
+        if not line.startswith(b"{"):
+            continue
+        match decoded(json_bytes(line, CargoMessage), "Cargo build"):
+            case {
+                "reason": "compiler-artifact",
+                "target": {"name": name, "kind": ["bin"]},
+                "executable": str() as path,
+            } if name == BINARY_NAME:
+                binary = Path(path)
+                if not binary.is_absolute():
+                    message = (
+                        f"Cargo reported a non-absolute path for {BINARY_NAME}"
+                    )
+                    raise ValueError(message)
+                yield binary
+            case _:
+                pass
+
+
+def built_binary(cargo_stdout: bytes) -> Path:
+    match executables := FrozenList(cargo_executables(cargo_stdout)):
+        case [binary]:
+            return binary
+        case _:
+            message = f"Cargo reported {len(executables)} executables for {BINARY_NAME}"
+            raise ValueError(message)
 
 
 def listed(table_option: str, binary: Path) -> str:
@@ -63,16 +115,17 @@ def engine_report(binary: Path, baseline: Path, *, write: bool) -> str:
 
 def build_report(*, write: bool) -> int:
     built = output(*BUILD, capture_stderr=False)
-    return built.returncode or printed(write=write)
+    return built.returncode or printed(built.stdout, write=write)
 
 
 @catching(OSError, ValueError, CalledProcessError)
-def write_report(*, write: bool) -> None:
-    _ = sys.stdout.write(engine_report(BINARY, BASELINE, write=write))
+def write_report(cargo_stdout: bytes, *, write: bool) -> None:
+    binary = built_binary(cargo_stdout)
+    _ = sys.stdout.write(engine_report(binary, BASELINE, write=write))
 
 
-def printed(*, write: bool) -> int:
-    match result := write_report(write=write):
+def printed(cargo_stdout: bytes, *, write: bool) -> int:
+    match result := write_report(cargo_stdout, write=write):
         case Err():
             _ = sys.stderr.write(f"engine-size: {result.error}\n")
             return 1

@@ -1,7 +1,13 @@
 from dataclasses import replace
+from json import dumps
+from os import environ, pathsep
+from pathlib import Path
+from sys import executable
 from typing import Final
 
-from std.collections import FrozenList
+import pytest
+from checks.runtime.process import ProcessResult, run
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.core.ci.engine_size import (
     Elf,
@@ -18,6 +24,7 @@ from sm_tools.core.ci.engine_size import (
     sizes,
     with_rust_names,
 )
+from sm_tools.shell.interfaces.ci import engine_size
 
 SECTIONS: Final = """There are 9 section headers, starting at offset 0x1000:
 
@@ -123,3 +130,117 @@ def test_the_report_shows_each_size_against_the_baseline() -> None:
     assert "| .bss | 60 | 64 | +4 |" in text
     assert "| .rodata | 16 | 16 | +0 |" in text
     assert "| `runtime::run` | 100000 |\n" in text
+
+
+def artifact(path_text: str) -> str:
+    return (
+        '{"reason": "compiler-artifact",'
+        '"target": {"name": "super-metroid", "kind": ["bin"]},'
+        f'"executable": {dumps(path_text)}}}'
+    )
+
+
+def fake_command(path: Path, script: str) -> None:
+    _ = path.write_text(f"#!/bin/sh\n{script}", encoding="utf-8")
+    path.chmod(0o755)
+
+
+def measure(
+    tmp_path: Path, binary: Path, *, cargo_status: int
+) -> ProcessResult:
+    fake_command(
+        tmp_path / "cargo",
+        f"""printf '%s\\n' '{artifact(str(binary))}'
+printf '%s\\n' 'cargo stderr' >&2
+exit {cargo_status}
+""",
+    )
+    return run(
+        executable,
+        "-m",
+        "sm_tools.shell.interfaces.commands.engine_size",
+        "--write",
+        cwd=str(tmp_path),
+        env=FrozenOrderedDict.of({
+            **environ,
+            "PATH": pathsep.join((str(tmp_path), environ.get("PATH", ""))),
+        }),
+    )
+
+
+def baseline_in(tmp_path: Path) -> Path:
+    baseline = tmp_path / "scenarios/engine-size.toml"
+    baseline.parent.mkdir()
+    return baseline
+
+
+def test_build_report_measures_cargos_executable_with_a_stale_default(
+    tmp_path: Path,
+) -> None:
+    default = tmp_path / "target/release/super-metroid"
+    default.parent.mkdir(parents=True)
+    _ = default.write_bytes(b"stale")
+    binary = tmp_path / "external target/release/super-metroid"
+    binary.parent.mkdir(parents=True)
+    _ = binary.write_bytes(b"new binary")
+    baseline = baseline_in(tmp_path)
+    fake_command(
+        tmp_path / "readelf",
+        f"""[ "$3" = "{binary}" ] || exit 2
+if [ "$1" = "--syms" ]; then
+cat <<'SYMBOLS'
+{SYMBOLS}
+SYMBOLS
+else
+cat <<'SECTIONS'
+{SECTIONS}
+SECTIONS
+fi
+""",
+    )
+    result = measure(tmp_path, binary, cargo_status=0)
+    assert result.returncode == 0
+    assert "| File | 10 | 10 | +0 |" in result.stdout
+    assert baseline.read_text(encoding="utf-8").startswith("file = 10\n")
+
+
+def test_failed_cargo_never_writes_the_report(tmp_path: Path) -> None:
+    baseline = baseline_in(tmp_path)
+    result = measure(tmp_path, tmp_path / "super-metroid", cargo_status=101)
+    assert result.returncode == 101
+    assert "cargo stderr" in result.stderr
+    assert not result.stdout
+    assert not baseline.exists()
+
+
+def test_cargo_ignores_non_json_and_unrelated_messages() -> None:
+    stdout = "\n".join((
+        "non-JSON build output",
+        '{"reason": "compiler-artifact", "executable": null}',
+        artifact("/redirected target/release/super-metroid"),
+        '{"reason": "build-finished", "success": true}',
+    )).encode()
+    assert engine_size.built_binary(stdout) == Path(
+        "/redirected target/release/super-metroid"
+    )
+
+
+@pytest.mark.parametrize("count", FrozenList((0, 2)))
+def test_cargo_must_report_one_engine_executable(count: int) -> None:
+    output = "\n".join(
+        artifact(f"/target-{index}/release/super-metroid")
+        for index in range(count)
+    ).encode()
+
+    with pytest.raises(ValueError, match=f"reported {count} executables"):
+        _ = engine_size.built_binary(output)
+
+
+@pytest.mark.parametrize(
+    "path_text", FrozenList(("", "--help", "target/release/super-metroid"))
+)
+def test_cargo_must_report_an_absolute_engine_executable(
+    path_text: str,
+) -> None:
+    with pytest.raises(ValueError, match="reported a non-absolute path"):
+        _ = engine_size.built_binary(artifact(path_text).encode())
