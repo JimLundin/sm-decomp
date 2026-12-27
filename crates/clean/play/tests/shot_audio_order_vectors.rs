@@ -814,10 +814,35 @@ fn final_brightening() -> Doors {
     })
 }
 
-fn named(results: &[EffectOfferResult]) -> Vec<(EffectOffer, EffectDisposition)> {
+#[derive(Debug, PartialEq, Eq)]
+struct Offered {
+    offer: EffectOffer,
+    disposition: EffectDisposition,
+}
+
+impl Offered {
+    const fn joined(offer: EffectOffer) -> Self {
+        Self {
+            offer,
+            disposition: EffectDisposition::Joined,
+        }
+    }
+
+    const fn disabled(offer: EffectOffer) -> Self {
+        Self {
+            offer,
+            disposition: EffectDisposition::Disabled,
+        }
+    }
+}
+
+fn named(results: &[EffectOfferResult]) -> Vec<Offered> {
     results
         .iter()
-        .map(|report| (EffectOffer::new(report.cue, report.occasion), report.result))
+        .map(|report| Offered {
+            offer: EffectOffer::new(report.cue, report.occasion),
+            disposition: report.result,
+        })
         .collect()
 }
 
@@ -865,10 +890,7 @@ fn ordinary_held_drawing_reuses_retained_action_until_locked_preparation() {
     pad_hold.prepare_held(&mut held);
     let first = ordinary_held_offers(sender, pad_hold, &held);
     let repeated = ordinary_held_offers(first.sender, pad_hold, &held);
-    assert_eq!(
-        named(&first.offers),
-        [(STOP_SPIN, EffectDisposition::Joined)]
-    );
+    assert_eq!(named(&first.offers), [Offered::joined(STOP_SPIN)]);
     assert_eq!(named(&repeated.offers), named(&first.offers));
     assert_eq!(held, start);
 
@@ -918,9 +940,9 @@ fn quieting_gives_held_drawing_the_new_permission() {
     assert_eq!(
         named(&report.offers),
         [
-            (SAMUS_SILENCE, EffectDisposition::Joined),
-            (SILENCE, EffectDisposition::Joined),
-            (STOP_SPIN, EffectDisposition::Disabled),
+            Offered::joined(SAMUS_SILENCE),
+            Offered::joined(SILENCE),
+            Offered::disabled(STOP_SPIN),
         ]
     );
 }
@@ -962,10 +984,7 @@ fn last_brightening_draws_on_the_overrun_and_keeps_the_release_continuation_quie
     .unwrap();
     assert_eq!(
         named(&draw.offers),
-        [
-            (SHAFT, EffectDisposition::Disabled),
-            (STOP_SPIN, EffectDisposition::Disabled)
-        ],
+        [Offered::disabled(SHAFT), Offered::disabled(STOP_SPIN)],
     );
     assert_eq!(draw.sender.state().current.sounds, Sounds::Disabled);
 
@@ -993,10 +1012,7 @@ fn last_brightening_draws_on_the_overrun_and_keeps_the_release_continuation_quie
         },
         &held,
     );
-    assert_eq!(
-        named(&later.offers),
-        [(STOP_SPIN, EffectDisposition::Joined)]
-    );
+    assert_eq!(named(&later.offers), [Offered::joined(STOP_SPIN)]);
 }
 
 #[test]
@@ -1025,9 +1041,9 @@ fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
     assert_eq!(
         named(&entry.offers),
         [
-            (STOP_SPIN, EffectDisposition::Joined),
-            (SILENCE, EffectDisposition::Joined),
-            (SHAFT, EffectDisposition::Disabled)
+            Offered::joined(STOP_SPIN),
+            Offered::joined(SILENCE),
+            Offered::disabled(SHAFT)
         ]
     );
     let entry_sender = entry.sender;
@@ -1096,10 +1112,10 @@ fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
     assert_eq!(
         named(&finished.offers),
         [
-            (SHAFT, EffectDisposition::Disabled),
-            (door, EffectDisposition::Disabled),
-            (STOP_SPIN, EffectDisposition::Disabled),
-            (RESTART, EffectDisposition::Joined)
+            Offered::disabled(SHAFT),
+            Offered::disabled(door),
+            Offered::disabled(STOP_SPIN),
+            Offered::joined(RESTART)
         ]
     );
     assert_eq!(finished.sender.state().current.sounds, Sounds::Enabled);
@@ -1115,7 +1131,7 @@ fn assert_shaft_reoffer(sender: &EffectSender) {
         crossing_sound(&[SHAFT], AMBIENT_SERVICE),
     )
     .unwrap();
-    assert_eq!(named(&later.offers), [(SHAFT, EffectDisposition::Joined)]);
+    assert_eq!(named(&later.offers), [Offered::joined(SHAFT)]);
     let later_sender = later.sender;
     assert_eq!(
         later_sender.state().request_lines[SoundGroup::Ambient],
