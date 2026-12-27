@@ -943,8 +943,11 @@ fn a_scope_refusal_precedes_the_camera_on_admitted_and_held_player_visits() {
                 report,
             },
         );
-        assert!(
-            matches!(result, Err(ScrollRefusal::Unsupported(ScrollUnsupported::Place(number))) if number == PlaceNumber::new(0).unwrap())
+        assert_eq!(
+            result.as_ref().err(),
+            Some(&ScrollRefusal::Unsupported(ScrollUnsupported::Place(
+                PlaceNumber::new(0).unwrap()
+            ))),
         );
         assert_eq!(receivers.visits, [super::Visit::Pad, super::Visit::Blocks]);
     }
@@ -977,8 +980,11 @@ fn an_outside_block_request_refuses_before_camera() {
             report,
         },
     );
-    assert!(
-        matches!(result, Err(ScrollRefusal::Refused(tilemap::Refused::OutsideTheRoom(cell))) if cell == outside)
+    assert_eq!(
+        result.as_ref().err(),
+        Some(&ScrollRefusal::Refused(tilemap::Refused::OutsideTheRoom(
+            outside
+        ))),
     );
     assert_eq!(receivers.visits, [super::Visit::Pad, super::Visit::Blocks]);
     assert_eq!(carried.blocks.screens.kinds[2], ScreenKind::Closed);
@@ -1125,8 +1131,11 @@ fn an_unsupported_reacting_cell_refuses_at_installation_and_dispatch() {
     let report = player_report(&carried, &body, PlayerVisit::Admitted(Parity::Even)).unwrap();
     let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
     let result = ordinary_samples(&mut receivers, Candidate { carried, report });
-    assert!(
-        matches!(result, Err(ScrollRefusal::Unsupported(ScrollUnsupported::Cell(cell))) if cell == at_centre)
+    assert_eq!(
+        result.as_ref().err(),
+        Some(&ScrollRefusal::Unsupported(ScrollUnsupported::Cell(
+            at_centre
+        ))),
     );
     assert_eq!(receivers.visits, [super::Visit::Pad, super::Visit::Blocks]);
 }
