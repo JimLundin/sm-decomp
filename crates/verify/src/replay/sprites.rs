@@ -29,17 +29,18 @@ pub(crate) fn oam_low(bytes: &[u8]) -> Option<[OamEntry; OAM_SPRITES]> {
 }
 
 pub(crate) fn packed_oam(raw: &[u8], slots: core::ops::Range<usize>) -> Option<Vec<u8>> {
-    let (low, high) = raw.split_at_checked(512)?;
-    let (entries, _) = low
-        .get(slots.start.wrapping_mul(4)..slots.end.wrapping_mul(4))?
-        .as_chunks::<4>();
+    const LOW_ENTRY_BYTES: usize = 4;
+    let (low, high) = raw.split_at_checked(OAM_SPRITES * LOW_ENTRY_BYTES)?;
+    let (entries, _) = low.as_chunks::<LOW_ENTRY_BYTES>();
     entries
+        .get(slots.clone())?
         .iter()
-        .zip(slots)
-        .flat_map(|(entry, slot)| {
+        .enumerate()
+        .flat_map(|(offset, entry)| {
+            let slot = slots.start.strict_add(offset);
             let bits = high
                 .get(slot / 4)
-                .map(|byte| (byte >> ((slot % 4).wrapping_mul(2))) & 3);
+                .map(|byte| (byte >> ((slot % 4).strict_mul(2))) & 3);
             entry.iter().copied().map(Some).chain([bits])
         })
         .collect()
