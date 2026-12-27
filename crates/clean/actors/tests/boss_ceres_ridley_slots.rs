@@ -1082,7 +1082,7 @@ fn the_first_steam_touch_wins_in_slot_order() {
         Some((Side::Right, 5))
     );
     let later = frame.station.turns.get(2).unwrap();
-    assert!(later.vent().and_then(VentTurn::touch).is_none());
+    assert_eq!(later.vent().and_then(VentTurn::touch), None);
     assert_eq!(later.hit, None);
 }
 
@@ -1400,11 +1400,9 @@ fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
     {
         let with_baby = CeresRidley { baby, ..boss };
         let run = ridley_run(&with_baby, &content, &rules);
-        assert!(
-            run.sounds
-                .iter()
-                .copied()
-                .eq(turn_cue.map(EffectOffer::usual))
+        assert_eq!(
+            run.sounds.as_slice(),
+            turn_cue.map(EffectOffer::usual).as_slice()
         );
         assert_eq!(run.baby_picture_sound(), Some((opportunity, cry)));
         assert!(run.colours.is_some());
@@ -1426,7 +1424,7 @@ fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
         } else {
             None
         };
-        assert!(frame.sound_offers.picture.iter().copied().eq(picture));
+        assert_eq!(frame.sound_offers.picture.as_slice(), picture.as_slice());
     }
 }
 
