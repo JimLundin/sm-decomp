@@ -101,13 +101,7 @@ impl NmiBatch {
         &mut self,
         request: &SpriteDrawRequest<'_>,
     ) -> Result<(), Refusal> {
-        let placed = sprite::contribution(
-            Rules::REFERENCE,
-            &SpriteFrameOrder::only(request.layer),
-            self.sprites,
-            core::slice::from_ref(request),
-        )
-        .map_err(|error| plan_refusal(&error))?;
+        let placed = self.plan_sprite_layer(request.layer, core::slice::from_ref(request))?;
         self.append_sprite_writes(&placed)
     }
 
@@ -157,15 +151,22 @@ impl NmiBatch {
         let figures = runs
             .into_iter()
             .map(|(draw, pieces)| ArchivedFigure::prepare(draw, pieces))
-            .collect::<Option<Vec<_>>>()
+            .collect::<Option<Vec<ArchivedFigure>>>()
             .ok_or(Refusal::Pieces)?;
         let origin = Pair { x: 0, y: 0 };
-        let requests: Vec<_> = figures
-            .iter()
-            .map(|group| SpriteDrawRequest::unclipped(layer, &group.figure, origin, group.placing))
-            .collect();
+        let requests = Vec::from_iter(figures.iter().map(|group| {
+            SpriteDrawRequest::unclipped(layer, &group.figure, origin, group.placing)
+        }));
+        self.plan_sprite_layer(layer, &requests)
+    }
+
+    fn plan_sprite_layer(
+        &self,
+        layer: SpriteLayer,
+        requests: &[SpriteDrawRequest<'_>],
+    ) -> Result<SpriteContribution, Refusal> {
         let order = SpriteFrameOrder::only(layer);
-        sprite::contribution(Rules::REFERENCE, &order, self.sprites, &requests)
+        sprite::contribution(Rules::REFERENCE, &order, self.sprites, requests)
             .map_err(|error| plan_refusal(&error))
     }
 
