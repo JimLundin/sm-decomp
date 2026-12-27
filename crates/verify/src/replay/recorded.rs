@@ -163,14 +163,19 @@ struct Frames {
     last: Option<FrameRecord>,
 }
 
+struct FramePair<'a> {
+    prior: FrameRecord,
+    current: &'a FrameRecord,
+}
+
 impl Frames {
-    fn pair(&mut self, cut: u64) -> Result<(FrameRecord, &FrameRecord), Outcome> {
+    fn pair(&mut self, cut: u64) -> Result<FramePair<'_>, Outcome> {
         let prior = match self.last.take() {
             Some(frame) if frame.index.checked_add(1) == Some(cut) => frame,
             _ => preceding(&mut self.cache, cut)?,
         };
         let current = self.last.insert(record(&mut self.cache, cut)?);
-        Ok((prior, current))
+        Ok(FramePair { prior, current })
     }
 }
 
@@ -531,9 +536,9 @@ impl Inputs {
                 return tape.at(cut)?.advance(&prior.wram, content, production);
             }
             InputContext::Camera => {
-                let (prior, current) = self.frames.pair(cut)?;
-                camera::validate_step(&prior.wram, &current.wram)?;
-                let input = camera::input(&prior.wram)?;
+                let pair = self.frames.pair(cut)?;
+                camera::validate_step(&pair.prior.wram, &pair.current.wram)?;
+                let input = camera::input(&pair.prior.wram)?;
                 production.advance(FrameInput {
                     borrowed: Borrowed {
                         camera: Some(&input.frame()),
@@ -542,12 +547,12 @@ impl Inputs {
                 })
             }
             InputContext::Appearance(content) => {
-                let (prior, current) = self.frames.pair(cut)?;
-                appearance::validate_step(&prior.wram, &current.wram)?;
-                let input = appearance::input(&prior.wram, content)?;
+                let pair = self.frames.pair(cut)?;
+                appearance::validate_step(&pair.prior.wram, &pair.current.wram)?;
+                let input = appearance::input(&pair.prior.wram, content)?;
                 production.advance(FrameInput {
                     borrowed: Borrowed {
-                        appearance: Some((&input, appearance::sounds_waiting(&prior.wram)?)),
+                        appearance: Some((&input, appearance::sounds_waiting(&pair.prior.wram)?)),
                         ..Borrowed::default()
                     },
                 })
@@ -561,8 +566,8 @@ impl Inputs {
                     .into(),
             ),
             InputContext::Explosion { .. } | InputContext::Departure => {
-                let (prior, current) = self.frames.pair(cut)?;
-                let timing = super::explosion::timing(&prior, current)?;
+                let pair = self.frames.pair(cut)?;
+                let timing = super::explosion::timing(&pair.prior, pair.current)?;
                 production.advance(
                     SceneFrame::Departure(&game::production::played::departure::Input::Scene(
                         timing,
@@ -592,8 +597,8 @@ impl Expected {
                 super::colour_effects::expected(&current()?.wram, content)?
             }
             ExpectedContext::Explosion { requested } => {
-                let (prior, now) = self.frames.pair(cut)?;
-                super::explosion::scoped::expected(*requested, &prior, now)?
+                let pair = self.frames.pair(cut)?;
+                super::explosion::scoped::expected(*requested, &pair.prior, pair.current)?
             }
             ExpectedContext::Departure => super::departure::scoped::expected(&current()?)?,
         };
@@ -731,14 +736,14 @@ fn frame_pairs_follow_seeks_and_retries() -> Result<(), Outcome> {
         last: None,
     };
     for cut in [241, 242, 242, 260, 255, 256, 257] {
-        let (before, now) = frames.pair(cut)?;
-        assert_eq!((before.index, now.index), (cut - 1, cut));
+        let pair = frames.pair(cut)?;
+        assert_eq!((pair.prior.index, pair.current.index), (cut - 1, cut));
     }
     assert!(matches!(
         frames.pair(0),
         Err(Outcome::DataFailure { cut: Some(0), .. })
     ));
-    let (before, now) = frames.pair(241)?;
-    assert_eq!((before.index, now.index), (240, 241));
+    let pair = frames.pair(241)?;
+    assert_eq!((pair.prior.index, pair.current.index), (240, 241));
     Ok(())
 }
