@@ -492,22 +492,57 @@ fn checked_ranges() -> TestResult {
     assert_eq!(HealthRules::REFERENCE.warning_threshold.get(), 30);
     assert_eq!(WholeEnergy::MAX.get(), 32767);
     assert_eq!(WholeEnergy::new(32768), None);
-    assert!(toml::from_str::<HealthRules>("warning_threshold = 32768").is_err());
-    assert!(toml::from_str::<HealthRules>("warning_threshold = -1").is_err());
+    assert_eq!(
+        toml::from_str::<HealthRules>("warning_threshold = 32768")
+            .ok()
+            .map(|decoded| decoded.warning_threshold),
+        None
+    );
+    assert_eq!(
+        toml::from_str::<HealthRules>("warning_threshold = -1")
+            .ok()
+            .map(|decoded| decoded.warning_threshold),
+        None
+    );
     let state = independent_state(32767, 65535, Warning::On)?;
     let text = toml::to_string(&state)?;
-    assert!(toml::from_str::<State>(&text.replace("32767", "32768")).is_err());
+    assert_eq!(
+        toml::from_str::<State>(&text.replace("32767", "32768"))
+            .ok()
+            .map(|decoded| decoded.energy.whole),
+        None
+    );
     assert_eq!(
         ProtectionFrames::new(96).map(ProtectionFrames::get),
         Some(96)
     );
     assert_eq!(ProtectionFrames::new(97), None);
-    assert!(toml::from_str::<State>(&text.replace("protection = 0", "protection = 97")).is_err());
-    assert!(toml::from_str::<State>(&text.replace("protection = 0", "protection = -1")).is_err());
-    assert!(toml::from_str::<State>(&text.replace("protection = 0", "")).is_err());
+    assert_eq!(
+        toml::from_str::<State>(&text.replace("protection = 0", "protection = 97"))
+            .ok()
+            .map(|decoded| decoded.protection),
+        None
+    );
+    assert_eq!(
+        toml::from_str::<State>(&text.replace("protection = 0", "protection = -1"))
+            .ok()
+            .map(|decoded| decoded.protection),
+        None
+    );
+    assert_eq!(
+        toml::from_str::<State>(&text.replace("protection = 0", ""))
+            .ok()
+            .map(|decoded| decoded.protection),
+        None
+    );
     let at_grant = toml::from_str::<State>(&text.replace("protection = 0", "protection = 96"))?;
     assert_eq!(at_grant.protection, ProtectionFrames::HIT_GRANT);
-    assert!(toml::from_str::<State>(&text.replace("protection = 0", "protection = 256")).is_err());
+    assert_eq!(
+        toml::from_str::<State>(&text.replace("protection = 0", "protection = 256"))
+            .ok()
+            .map(|decoded| decoded.protection),
+        None
+    );
     assert_eq!(ProtectionFrames::ZERO.get(), 0);
     assert_eq!(ProtectionFrames::HIT_GRANT.get(), 96);
     Ok(())
