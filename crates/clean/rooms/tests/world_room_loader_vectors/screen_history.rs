@@ -433,13 +433,18 @@ impl Expected {
                 self.check_blocks(room, at);
             }
             None => {
-                assert!(
-                    self.screens.is_none()
-                        && self.below.is_none()
-                        && self.touched.is_none()
-                        && self.held_place.is_none(),
-                    "{at}: a playable room"
+                assert_eq!(
+                    self.screens.as_ref().map(Vec::len),
+                    None,
+                    "{at}: a playable room: screens"
                 );
+                assert_eq!(
+                    self.below.as_ref().map(String::len),
+                    None,
+                    "{at}: a playable room: below"
+                );
+                assert_eq!(self.touched, None, "{at}: a playable room: touched");
+                assert_eq!(self.held_place, None, "{at}: a playable room: held_place");
             }
         }
         if let Some(view) = self.view {
