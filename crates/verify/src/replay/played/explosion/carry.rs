@@ -219,21 +219,30 @@ pub(crate) fn check(
     if *progress != crate::replay::progress::decode(&record.wram)? {
         return Err(differs("progress"));
     }
-    let health = match &run.scene {
-        Scene::Station(state) => &state.model.carried.health,
-        Scene::Flight(state) => &state.health,
+    let expected_health = crate::replay::health_tail::decode(&record.wram, Some(cut))?;
+    let check_health = |health| {
+        if health == &expected_health {
+            Ok(())
+        } else {
+            Err(differs("health"))
+        }
     };
-    let settled = match &run.scene {
-        Scene::Station(state) => !matches!(state.model.scene.stage, ExplosionStage::Pending(_)),
-        Scene::Flight(state) => state.scene.stage != scenes::zebes::ZebesStage::Pending,
-    };
-    if *health != crate::replay::health_tail::decode(&record.wram, Some(cut))? {
-        return Err(differs("health"));
-    }
-    if settled && carry.landing.entrance() == Entrance::Carried {
-        match &run.scene {
-            Scene::Station(_) => super::super::cinematic::departure(record, video, cut)?,
-            Scene::Flight(_) => super::super::cinematic::zebes(record, video, cut)?,
+    match &run.scene {
+        Scene::Station(state) => {
+            check_health(&state.model.carried.health)?;
+            if !matches!(state.model.scene.stage, ExplosionStage::Pending(_))
+                && carry.landing.entrance() == Entrance::Carried
+            {
+                super::super::cinematic::departure(record, video, cut)?;
+            }
+        }
+        Scene::Flight(state) => {
+            check_health(&state.health)?;
+            if state.scene.stage != scenes::zebes::ZebesStage::Pending
+                && carry.landing.entrance() == Entrance::Carried
+            {
+                super::super::cinematic::zebes(record, video, cut)?;
+            }
         }
     }
     Ok(())
