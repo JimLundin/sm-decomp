@@ -24,15 +24,49 @@ fn a_seed_reads_its_room_as_hexadecimal() {
 
 #[test]
 fn an_unknown_field_is_refused() {
-    assert!(RoomSeeds::parse(&format!("{SEED}region = \"wram\"\n")).is_err());
-    assert!(MovieSeeds::parse(&SHARED.replace("nmi = 10", "region = 10")).is_err());
+    assert_eq!(
+        RoomSeeds::parse(&format!("{SEED}region = \"wram\"\n"))
+            .ok()
+            .map(|table| table.seed.first().map(|row| row.room_index)),
+        None
+    );
+    assert_eq!(
+        MovieSeeds::parse(&SHARED.replace("nmi = 10", "region = 10"))
+            .ok()
+            .map(|table| table.into_captures().remove("any")),
+        None
+    );
 }
 
 #[test]
 fn an_index_given_twice_is_refused_within_a_capture() {
-    assert!(RoomSeeds::parse(&format!("{SEED}\n{SEED}")).is_err());
-    assert!(MovieSeeds::parse(&SHARED.replace("room_index = 2", "room_index = 7")).is_err());
-    assert!(MovieSeeds::parse(&SHARED.replace("room_index = 9", "room_index = 7")).is_ok());
+    assert_eq!(
+        RoomSeeds::parse(&format!("{SEED}\n{SEED}"))
+            .ok()
+            .map(|table| table.seed.first().map(|row| row.room_index)),
+        None
+    );
+    assert_eq!(
+        MovieSeeds::parse(&SHARED.replace("room_index = 2", "room_index = 7"))
+            .ok()
+            .map(|table| table.into_captures().remove("any")),
+        None
+    );
+    let shared = MovieSeeds::parse(&SHARED.replace("room_index = 9", "room_index = 7")).unwrap();
+    assert_eq!(
+        shared
+            .capture("any")
+            .and_then(|rows| rows.first())
+            .map(|row| row.room_index),
+        Some(7)
+    );
+    assert_eq!(
+        shared
+            .capture("any-boundary")
+            .and_then(|rows| rows.first())
+            .map(|row| row.room_index),
+        Some(7)
+    );
 }
 
 #[test]
@@ -64,7 +98,7 @@ fn capture_projections_keep_order_membership_and_optional_nmi() {
             nmi: Some(0)
         }]
     );
-    assert!(table.capture("any-opening").is_none());
+    assert_eq!(table.capture("any-opening"), None);
 }
 
 #[test]
