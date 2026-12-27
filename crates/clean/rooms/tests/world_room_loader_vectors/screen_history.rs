@@ -586,7 +586,7 @@ fn apply_cut(
             state.blocks_turn(run, cut.touch);
         }
         None => {
-            assert!(cut.touch.is_none(), "{at}: touch needs a block turn");
+            assert_eq!(cut.touch, None, "{at}: touch needs a block turn");
         }
     }
     if let Some(centre) = cut.follow {
