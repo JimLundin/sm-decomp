@@ -485,8 +485,9 @@ fn every_refusal_boundary_leaves_everything() {
 
 #[test]
 fn palettes_restore_only_whole_and_representable() {
-    assert!(
-        Colour::new(0x8000).is_none(),
+    assert_eq!(
+        Colour::new(0x8000),
+        None,
         "expected a sixteenth bit refused"
     );
     assert!(
@@ -505,8 +506,11 @@ fn palettes_restore_only_whole_and_representable() {
         text.contains("current = [1,"),
         "expected the current bank saved: {text}"
     );
-    assert!(
-        toml::from_str::<Kept>(&text.replace("current = [1,", "current = [32768,")).is_err(),
+    assert_eq!(
+        toml::from_str::<Kept>(&text.replace("current = [1,", "current = [32768,"))
+            .ok()
+            .map(|admitted| admitted.palettes.current.0.first().copied()),
+        None,
         "expected an unrepresentable restored colour refused"
     );
 }
@@ -527,8 +531,9 @@ fn colour_sequences_restore_only_in_range() {
     for key in ["visor_delay", "visor_step", "charge_glow_position"] {
         let beyond = text.replacen(&format!("{key} = 255"), &format!("{key} = 256"), 1);
         assert_ne!(beyond, text, "expected {key} saved as 255: {text}");
-        assert!(
-            toml::from_str::<ColourSequences>(&beyond).is_err(),
+        assert_eq!(
+            toml::from_str::<ColourSequences>(&beyond).ok(),
+            None,
             "expected {key} of 256 refused"
         );
     }
