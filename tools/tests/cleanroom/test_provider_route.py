@@ -6,6 +6,7 @@ from std.result import Err, Ok
 from sm_tools.core.cleanroom.provider_route import (
     ANTHROPIC,
     OPENAI,
+    claude_credentials,
     credentials,
 )
 
@@ -66,3 +67,39 @@ def test_unsafe_routes_are_rejected_without_echoing_them() -> None:
         "https://gateway.example.invalid/v1#synthetic-key",
     ):
         assert_invalid_route(route)
+
+
+def test_claude_token_forwards_only_bearer_and_route() -> None:
+    supplied = FrozenOrderedDict[str, str | None]((
+        ("SM_CLEANROOM_ANTHROPIC_AUTH_TOKEN", FAKE_KEY),
+        ("SM_CLEANROOM_ANTHROPIC_BASE_URL", FAKE_ROUTE),
+        ("ANTHROPIC_API_KEY", "ambient-key"),
+    ))
+    assert claude_credentials(supplied) == Ok(
+        FrozenOrderedDict((
+            ("ANTHROPIC_AUTH_TOKEN", FAKE_KEY),
+            ("ANTHROPIC_BASE_URL", FAKE_ROUTE),
+        ))
+    )
+
+
+def test_claude_token_refuses_mixed_credentials() -> None:
+    supplied = FrozenOrderedDict[str, str | None]((
+        ("SM_CLEANROOM_ANTHROPIC_AUTH_TOKEN", FAKE_KEY),
+        ("SM_CLEANROOM_ANTHROPIC_API_KEY", "other-key"),
+        ("SM_CLEANROOM_ANTHROPIC_BASE_URL", FAKE_ROUTE),
+    ))
+    result = claude_credentials(supplied)
+    assert isinstance(result, Err)
+    assert "set only one" in result.error
+    assert FAKE_KEY not in result.error
+
+
+def test_claude_token_requires_a_dedicated_route() -> None:
+    supplied = FrozenOrderedDict[str, str | None]((
+        ("SM_CLEANROOM_ANTHROPIC_AUTH_TOKEN", FAKE_KEY),
+        ("ANTHROPIC_BASE_URL", FAKE_ROUTE),
+    ))
+    result = claude_credentials(supplied)
+    assert isinstance(result, Err)
+    assert "SM_CLEANROOM_ANTHROPIC_BASE_URL" in result.error

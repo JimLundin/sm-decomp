@@ -110,7 +110,13 @@ Sandbox: Final = TypedDict(
 
 
 Settings: Final = TypedDict(
-    "Settings", {"permissions": Permissions, "sandbox": Sandbox}, closed=True
+    "Settings",
+    {
+        "permissions": Permissions,
+        "sandbox": Sandbox,
+        "disableAllHooks": NotRequired[bool],
+    },
+    closed=True,
 )
 
 
@@ -146,22 +152,26 @@ def settings(confined: Confined, role: Role, *, worktree: Path) -> bytes:
         rules = denied_rules
         filesystem = Filesystem(allowRead=TOOLCHAIN)
         mode = "acceptEdits"
-    config = Settings(
-        permissions=Permissions(
-            deny=rules,
-            defaultMode=mode,
-            blockReadsOutsideWorkingDirectories=True,
-            blockWritesOutsideWorkingDirectories=True,
-        ),
-        sandbox=Sandbox(
-            filesystem=filesystem,
-            enabled=True,
-            failIfUnavailable=True,
-            allowUnsandboxedCommands=False,
-            autoAllowBashIfSandboxed=True,
-        ),
+    permissions = Permissions(
+        deny=rules,
+        defaultMode=mode,
+        blockReadsOutsideWorkingDirectories=True,
+        blockWritesOutsideWorkingDirectories=True,
     )
-    return encode(config)
+    sandbox = Sandbox(
+        filesystem=filesystem,
+        enabled=True,
+        failIfUnavailable=True,
+        allowUnsandboxedCommands=False,
+        autoAllowBashIfSandboxed=True,
+    )
+    if role is Role.REVIEWER:
+        return encode(
+            Settings(
+                permissions=permissions, sandbox=sandbox, disableAllHooks=True
+            )
+        )
+    return encode(Settings(permissions=permissions, sandbox=sandbox))
 
 
 def settings_path(worktree: Path) -> Path:

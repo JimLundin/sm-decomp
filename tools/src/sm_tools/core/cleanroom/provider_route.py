@@ -26,6 +26,37 @@ def credentials(
     return Ok(FrozenOrderedDict(((key_name, key), (route_name, route))))
 
 
+BEARER_ENV: Final = "ANTHROPIC_AUTH_TOKEN"
+CLAUDE_KEY: Final = "SM_CLEANROOM_ANTHROPIC_API_KEY"
+CLAUDE_BEARER_ENV: Final = "SM_CLEANROOM_ANTHROPIC_AUTH_TOKEN"
+CLAUDE_ROUTE: Final = "SM_CLEANROOM_ANTHROPIC_BASE_URL"
+
+
+def claude_credentials(
+    supplied: OrderedMapping[str, str | None],
+) -> Result[FrozenOrderedDict[str, str], str]:
+    token = supplied.get(CLAUDE_BEARER_ENV)
+    if not token:
+        return credentials(ANTHROPIC, supplied=supplied)
+    if supplied.get(CLAUDE_KEY):
+        return Err(f"set only one of {CLAUDE_KEY} and {CLAUDE_BEARER_ENV}")
+    route = supplied.get(CLAUDE_ROUTE)
+    if not route:
+        return Err(
+            f"set {CLAUDE_BEARER_ENV} and {CLAUDE_ROUTE} for this invocation"
+        )
+    if not valid_route(route):
+        return Err(
+            f"{CLAUDE_ROUTE} must be an HTTPS API base URL without user info, query or fragment"
+        )
+    return Ok(
+        FrozenOrderedDict[str, str]((
+            (BEARER_ENV, token),
+            ("ANTHROPIC_BASE_URL", route),
+        ))
+    )
+
+
 def valid_route(route: str) -> bool:
     return (
         fullmatch(
