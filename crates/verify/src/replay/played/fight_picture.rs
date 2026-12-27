@@ -1,6 +1,8 @@
 use core::ops::Range;
 
-use game::state::video::{Oam, ObjectSelect, Video};
+#[cfg(test)]
+use game::state::video::Oam;
+use game::state::video::{ObjectSelect, Video};
 use oracle_record::FrameRecord;
 
 use crate::replay::index::PlayedWindow;
@@ -15,7 +17,6 @@ const DOOR_CURSOR: &str = "ridley.ordinary.door-cursor";
 pub(crate) const PREPARED: &str = "ridley.ordinary.prepared-draws";
 const PUBLISHED: &str = "ridley.ordinary.published-draws";
 const SHADOW: Range<usize> = 0x0370..0x0590;
-const LOW_BYTES: usize = 512;
 
 fn image(field: &str, bytes: Vec<u8>) -> Observation {
     Observation {
@@ -41,12 +42,7 @@ fn produced(video: &Video, cursor: Option<usize>) -> Result<[Observation; 3], Ou
 pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome> {
     let bad = || data_failure(Some(seed.index), "ordinary fight prepared OAM seed");
     let image = seed.wram.get(SHADOW).ok_or_else(bad)?;
-    let (low, high) = image.split_at_checked(LOW_BYTES).ok_or_else(bad)?;
-    let high_bytes = high.try_into().map_err(|_| bad())?;
-    let prepared = Oam {
-        high: high_bytes,
-        low: crate::replay::sprites::oam_low(low).ok_or_else(bad)?,
-    };
+    let prepared = crate::replay::sprites::read_oam_packet(image).map_err(|_| bad())?;
     video.batch.oam = prepared;
     video.memory.oam = crate::replay::landing_site::oam(seed)?;
     Ok(())

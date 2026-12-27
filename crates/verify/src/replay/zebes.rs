@@ -6,7 +6,7 @@ use game::production::{Production, ProductionFault, ProductionOutputs, Unsupport
 use game::production::{SceneContent, SceneFrame};
 
 use super::light::ObservedLight;
-use game::state::video::{NmiBatch, Oam, VideoMemory, Vram};
+use game::state::video::{NmiBatch, VideoMemory, Vram};
 use oracle_record::FrameRecord;
 use render::light::FadeCount;
 use scenes::zebes::content::{StarField, SubtitleChoice};
@@ -120,22 +120,19 @@ pub(crate) fn seed_state(
         .ok_or_else(|| data_failure(Some(seed.index), "flight loading context"))?;
     let content = content(rom)?;
     let palette = super::colour_effects::seed_palette(seed, "flight initial palette")?;
-    let low_bytes = seed
+    let packet = seed
         .oam
-        .get(..512)
-        .ok_or_else(|| data_failure(Some(seed.index), "flight seed low OAM"))?;
-    let low = super::sprites::oam_low(low_bytes)
-        .ok_or_else(|| data_failure(Some(seed.index), "flight seed low OAM"))?;
-    let high = seed
-        .oam
-        .get(512..544)
-        .ok_or_else(|| data_failure(Some(seed.index), "flight seed high OAM"))?;
-    let oam = Oam {
-        low,
-        high: high
-            .try_into()
-            .map_err(|_| data_failure(Some(seed.index), "flight seed high OAM"))?,
-    };
+        .get(..super::sprites::OAM_PACKET_BYTES)
+        .unwrap_or(&seed.oam);
+    let oam = super::sprites::read_oam_packet(packet).map_err(|failure| match failure {
+        super::sprites::OamPacketError::Low => {
+            data_failure(Some(seed.index), "flight seed low OAM")
+        }
+        super::sprites::OamPacketError::High => {
+            data_failure(Some(seed.index), "flight seed high OAM")
+        }
+    })?;
+
     let flight = State::start(
         SceneSeed {
             health: super::health_tail::decode(&seed.wram, Some(seed.index))?,

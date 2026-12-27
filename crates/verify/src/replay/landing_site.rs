@@ -295,17 +295,11 @@ fn tilemap(record: &FrameRecord, address: usize) -> Result<Vec<u16>, Outcome> {
 }
 
 pub(crate) fn oam(record: &FrameRecord) -> Result<Oam, Outcome> {
-    let (low, high_bytes) = record
-        .oam
-        .split_at_checked(512)
-        .ok_or_else(|| data_failure(Some(record.index), "landing low OAM"))?;
-    let high = high_bytes
-        .try_into()
-        .map_err(|_| data_failure(Some(record.index), "landing high OAM"))?;
-    Ok(Oam {
-        low: super::sprites::oam_low(low)
-            .ok_or_else(|| data_failure(Some(record.index), "landing low OAM"))?,
-        high,
+    super::sprites::read_oam_packet(&record.oam).map_err(|failure| match failure {
+        super::sprites::OamPacketError::Low => data_failure(Some(record.index), "landing low OAM"),
+        super::sprites::OamPacketError::High => {
+            data_failure(Some(record.index), "landing high OAM")
+        }
     })
 }
 

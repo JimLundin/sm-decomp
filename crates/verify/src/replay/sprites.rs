@@ -1,6 +1,8 @@
 use super::{data_failure, result::Outcome};
 use data::level::AxisFlip;
-use game::state::video::{DisplaySettings, OAM_SPRITES, Oam, OamEntry, ObjectSelect, Registers};
+use game::state::video::{
+    DisplaySettings, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry, ObjectSelect, Registers,
+};
 use types::Pair;
 
 fn words(values: impl IntoIterator<Item = u16>) -> Vec<u8> {
@@ -15,7 +17,25 @@ pub(crate) fn oam_bytes(o: &Oam) -> Vec<u8> {
         .collect()
 }
 
-pub(crate) fn oam_low(bytes: &[u8]) -> Option<[OamEntry; OAM_SPRITES]> {
+const LOW_ENTRY_BYTES: usize = 4;
+const OAM_LOW_BYTES: usize = OAM_SPRITES * LOW_ENTRY_BYTES;
+pub(super) const OAM_PACKET_BYTES: usize = OAM_LOW_BYTES + OAM_HIGH_BYTES;
+
+pub(super) enum OamPacketError {
+    Low,
+    High,
+}
+
+pub(super) fn read_oam_packet(bytes: &[u8]) -> Result<Oam, OamPacketError> {
+    let (low_bytes, high_bytes) = bytes
+        .split_at_checked(OAM_LOW_BYTES)
+        .ok_or(OamPacketError::Low)?;
+    let high = high_bytes.try_into().map_err(|_| OamPacketError::High)?;
+    let low = oam_low(low_bytes).ok_or(OamPacketError::Low)?;
+    Ok(Oam { low, high })
+}
+
+fn oam_low(bytes: &[u8]) -> Option<[OamEntry; OAM_SPRITES]> {
     let (chunks, []) = bytes.as_chunks::<4>() else {
         return None;
     };
@@ -29,7 +49,6 @@ pub(crate) fn oam_low(bytes: &[u8]) -> Option<[OamEntry; OAM_SPRITES]> {
 }
 
 pub(crate) fn packed_oam(raw: &[u8], slots: core::ops::Range<usize>) -> Option<Vec<u8>> {
-    const LOW_ENTRY_BYTES: usize = 4;
     let (low, high) = raw.split_at_checked(OAM_SPRITES * LOW_ENTRY_BYTES)?;
     let (entries, _) = low.as_chunks::<LOW_ENTRY_BYTES>();
     entries

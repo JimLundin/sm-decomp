@@ -22,15 +22,6 @@ use std::num::Wrapping;
 use types::supplies::{Reserve, Supplies};
 use types::{Pair, WholeEnergy, file_select::Slot};
 
-fn oam(bytes: &[u8]) -> Option<Oam> {
-    let (low, high) = bytes.split_at_checked(512)?;
-    let oam = Oam {
-        high: high.try_into().ok()?,
-        low: super::super::sprites::oam_low(low)?,
-    };
-    Some(oam)
-}
-
 pub(crate) struct StartOwners {
     pub(crate) state: State,
     pub(crate) video: Box<Video>,
@@ -248,10 +239,12 @@ fn display(r: &FrameRecord) -> Result<Box<Video>, Outcome> {
     let memory = VideoMemory {
         vram,
         cgram,
-        oam: oam(&r.oam).ok_or_else(bad)?,
+        oam: crate::replay::sprites::read_oam_packet(&r.oam).map_err(|_| bad())?,
     };
     let committed = crate::ppu::registers(&r.ppu);
-    let batch_oam = oam(crate::source::OAM.read(ram).map_err(|_| bad())?).ok_or_else(bad)?;
+    let batch_oam =
+        crate::replay::sprites::read_oam_packet(crate::source::OAM.read(ram).map_err(|_| bad())?)
+            .map_err(|_| bad())?;
     let (palette, _) = crate::source::PALETTE_BUFFER
         .read(ram)
         .map_err(|_| bad())?
