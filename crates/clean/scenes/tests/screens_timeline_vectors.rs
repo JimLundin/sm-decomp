@@ -238,7 +238,7 @@ impl Fixture {
     fn from_sample(vector: &Vector) -> Self {
         let sample = &vector.before;
         assert!(sample.offered.is_empty(), "{}", vector.id);
-        assert!(sample.hand_on.is_none(), "{}", vector.id);
+        assert_eq!(sample.hand_on, None, "{}", vector.id);
         Self {
             position: vector.position(sample),
             display: sample.display(),
@@ -370,7 +370,7 @@ impl Sample {
 
 impl Vector {
     fn boot_rules(&self) -> boot::Rules {
-        assert!(self.rules.fast_step.is_none(), "{}", self.id);
+        assert_eq!(self.rules.fast_step, None, "{}", self.id);
         boot::Rules {
             hold: self.rules.hold.unwrap_or(boot::Rules::REFERENCE.hold),
             ..boot::Rules::REFERENCE
@@ -378,7 +378,7 @@ impl Vector {
     }
 
     fn title_rules(&self) -> title::Rules {
-        assert!(self.rules.hold.is_none(), "{}", self.id);
+        assert_eq!(self.rules.hold, None, "{}", self.id);
         title::Rules {
             fast_step: self
                 .rules
