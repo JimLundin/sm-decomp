@@ -31,27 +31,37 @@ fn playback_admission_checks_the_saved_phase_against_its_content() {
             content.clone(),
             Rules::default(),
         )
+        .map(|run| match &run.state().mode {
+            Some(ModeState::Intro(IntroState::Playback(selected))) => Some(*selected),
+            _ => None,
+        })
     };
     let place = TimelinePlace {
         progress: TimelineProgress(2),
         last: sample,
     };
-    assert!(admit(ScenePhase::Approach(place)).is_ok());
-    assert!(admit(ScenePhase::Watch(place)).is_ok());
-    assert!(matches!(
+    assert_eq!(
+        admit(ScenePhase::Approach(place)),
+        Ok(Some(ScenePhase::Approach(place)))
+    );
+    assert_eq!(
+        admit(ScenePhase::Watch(place)),
+        Ok(Some(ScenePhase::Watch(place)))
+    );
+    assert_eq!(
         admit(ScenePhase::Battle(place)),
         Err(AdmissionFault::Playback)
-    ));
+    );
 
     let mut invalid_pad = sample;
     invalid_pad.pressed.insert(PadAction::Fire);
-    assert!(matches!(
+    assert_eq!(
         admit(ScenePhase::Approach(TimelinePlace {
             last: invalid_pad,
             ..place
         })),
         Err(AdmissionFault::Playback)
-    ));
+    );
 }
 
 #[test]
