@@ -491,14 +491,17 @@ fn excess_fractional_loss_clears_nonzero_starting_fraction() -> TestResult {
 fn checked_ranges() -> TestResult {
     assert_eq!(HealthRules::REFERENCE.warning_threshold.get(), 30);
     assert_eq!(WholeEnergy::MAX.get(), 32767);
-    assert!(WholeEnergy::new(32768).is_none());
+    assert_eq!(WholeEnergy::new(32768), None);
     assert!(toml::from_str::<HealthRules>("warning_threshold = 32768").is_err());
     assert!(toml::from_str::<HealthRules>("warning_threshold = -1").is_err());
     let state = independent_state(32767, 65535, Warning::On)?;
     let text = toml::to_string(&state)?;
     assert!(toml::from_str::<State>(&text.replace("32767", "32768")).is_err());
-    assert!(ProtectionFrames::new(96).is_some());
-    assert!(ProtectionFrames::new(97).is_none());
+    assert_eq!(
+        ProtectionFrames::new(96).map(ProtectionFrames::get),
+        Some(96)
+    );
+    assert_eq!(ProtectionFrames::new(97), None);
     assert!(toml::from_str::<State>(&text.replace("protection = 0", "protection = 97")).is_err());
     assert!(toml::from_str::<State>(&text.replace("protection = 0", "protection = -1")).is_err());
     assert!(toml::from_str::<State>(&text.replace("protection = 0", "")).is_err());
