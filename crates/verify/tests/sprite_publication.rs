@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use data::spritemap::{SpriteAttributes, SpriteSize, SpritemapEntry};
 use game::exact::oam::Unencodable;
 use game::production::sprite_budget::Refusal;
-use game::state::video::{NmiBatch, Oam, Video};
+use game::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, Video};
 use render::budget::{Placing, Rules, SlotsUsed, TableSize};
 use render::sprite::{
     self, SpriteClip, SpriteDrawRequest, SpriteFigure, SpriteFrameOrder, SpriteLayer, SpritePiece,
@@ -223,8 +223,36 @@ fn slots<T>(map: &Slots<T>) -> impl Iterator<Item = (usize, &T)> {
         .map(|(slot, value)| (slot.parse().unwrap(), value))
 }
 
-const fn setting(oam: &Oam, i: usize) -> u8 {
-    (oam.high[i / 4] >> ((i % 4).strict_mul(2))) & 3
+const HIGH_BYTE_SLOTS: usize = OAM_SPRITES / OAM_HIGH_BYTES;
+const SETTING_BITS: usize = 2;
+const X_HIGH: u8 = 1;
+const LARGE_SPRITE: u8 = 1 << 1;
+const SETTINGS_MASK: u8 = X_HIGH | LARGE_SPRITE;
+
+struct SettingsSlot {
+    byte: usize,
+    shift: usize,
+}
+
+impl SettingsSlot {
+    fn checked(slot: usize) -> Self {
+        assert!(
+            slot < OAM_SPRITES,
+            "OAM settings slot {slot} is outside low OAM"
+        );
+        Self {
+            byte: slot / HIGH_BYTE_SLOTS,
+            shift: (slot % HIGH_BYTE_SLOTS).strict_mul(SETTING_BITS),
+        }
+    }
+
+    const fn read(self, oam: &Oam) -> u8 {
+        (oam.high[self.byte] >> self.shift) & SETTINGS_MASK
+    }
+
+    const fn merge(self, oam: &mut Oam, value: u8) {
+        oam.high[self.byte] |= value << self.shift;
+    }
 }
 
 impl Publication {
@@ -243,7 +271,11 @@ impl Publication {
             assert_eq!(shown, oam, "{id}");
         }
         for (i, &expected) in slots(&self.after_settings) {
-            assert_eq!(setting(oam, i), expected, "{id} settings {i}");
+            assert_eq!(
+                SettingsSlot::checked(i).read(oam),
+                expected,
+                "{id} settings {i}"
+            );
         }
         if let Some(bytes) = self.after_settings_bytes {
             assert_eq!(oam.high[..4], bytes, "{id}");
@@ -263,15 +295,16 @@ impl Publication {
             );
         }
         for (i, &expected) in slots(&self.final_columns) {
+            let high_x = SettingsSlot::checked(i).read(oam) & X_HIGH;
             assert_eq!(
-                u16::from_le_bytes([oam.low[i].x, setting(oam, i) & 1]),
+                u16::from_le_bytes([oam.low[i].x, high_x]),
                 expected,
                 "{id} column {i}"
             );
         }
         for (i, expected) in slots(&self.final_sizes) {
             assert_eq!(
-                if setting(oam, i) & 2 == 0 {
+                if SettingsSlot::checked(i).read(oam) & LARGE_SPRITE == 0 {
                     "small"
                 } else {
                     "large"
@@ -308,7 +341,12 @@ impl Publication {
             row.y = 200;
         }
         for (i, &value) in slots(&self.before_settings) {
-            batch.oam.high[i / 4] |= value << ((i % 4).strict_mul(2));
+            let slot = SettingsSlot::checked(i);
+            assert!(
+                value <= SETTINGS_MASK,
+                "before_settings[{i}] value {value} does not fit two bits"
+            );
+            slot.merge(&mut batch.oam, value);
         }
         if let Some(bytes) = self.before_settings_bytes {
             batch.oam.high[..4].copy_from_slice(&bytes);
