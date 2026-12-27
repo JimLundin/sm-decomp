@@ -3337,7 +3337,7 @@ fn every_firing_direction_is_published_and_checkpointed_unchanged() {
                 },
             };
             vector.after.pending_aim = Some(Observation::Present(direction));
-            assert!(run(vector).is_empty(), "{id}: {direction:?}");
+            assert_eq!(run(vector), Vec::<String>::new(), "{id}: {direction:?}");
         }
         let mut retained = AimCheckpoint {
             aim: Some(direction),
@@ -3354,7 +3354,7 @@ fn every_firing_direction_is_published_and_checkpointed_unchanged() {
                 .expect("supplied no publication case");
             vector.cannon_heading = Some(direction);
             vector.previous_cannon_heading = Some(direction);
-            assert!(run(vector).is_empty(), "{id}");
+            assert_eq!(run(vector), Vec::<String>::new(), "{id}");
         }
     }
     let empty = AimCheckpoint { aim: None };
