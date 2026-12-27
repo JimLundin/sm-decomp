@@ -540,9 +540,9 @@ fn play_with_staged(
 
 fn check_work(id: &str, row: &Work, bank: &EffectBank) {
     for step in &row.steps {
-        assert!(step.producer.is_none() || step.cue.is_none());
-        assert!(step.occasion.is_none() || step.cue.is_some());
-        assert!(step.reply.is_none() || step.service.is_some());
+        assert_eq!(step.cue.filter(|_| step.producer.is_some()), None, "{id}");
+        assert_eq!(step.occasion.filter(|_| step.cue.is_none()), None, "{id}");
+        assert_eq!(step.reply.filter(|_| step.service.is_none()), None, "{id}");
     }
 
     let before = checkpoint(
