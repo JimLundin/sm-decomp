@@ -180,13 +180,13 @@ fn exact_receipt_metadata_and_observation_atoms_are_required() {
     };
     assert!(matches!(
         baseline.check(&snapshot, &[forged]),
-        Err(BaselineFault::Metadata(_))
+        Err(BaselineFault::Metadata(id)) if id == result.id
     ));
     let mut altered = result.clone();
     altered.row.push_str("-other");
     assert!(matches!(
         baseline.check(&snapshot, &[altered]),
-        Err(BaselineFault::Metadata(_))
+        Err(BaselineFault::Metadata(id)) if id == result.id
     ));
     let validated = baseline.validated(&snapshot).unwrap();
     let selected = std::slice::from_ref(&result.id);
@@ -225,7 +225,9 @@ fn exact_receipt_metadata_and_observation_atoms_are_required() {
 #[test]
 fn boundary_credit_requires_an_unsupported_result() {
     let BaselineFixture {
-        snapshot, baseline, ..
+        snapshot,
+        baseline,
+        result: CaseResult { id, .. },
     } = fixture();
     let mut boundary = baseline;
     let floor = &mut boundary.cases[0];
@@ -236,10 +238,10 @@ fn boundary_credit_requires_an_unsupported_result() {
     };
     floor.counts = Counts::default();
     floor.observation_sha256.clear();
-    assert!(boundary.validate_index(&snapshot).is_ok());
+    assert_eq!(boundary.validate_index(&snapshot), Ok(()));
     boundary.cases[0].expected = Outcome::Pass;
-    assert!(matches!(
+    assert_eq!(
         boundary.validate_index(&snapshot),
-        Err(BaselineFault::InvalidClaim(_))
-    ));
+        Err(BaselineFault::InvalidClaim(id))
+    );
 }
