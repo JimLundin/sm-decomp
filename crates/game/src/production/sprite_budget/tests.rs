@@ -108,13 +108,25 @@ fn a_draw_at_the_reach_is_refused() {
 fn the_finish_hides_the_slots_no_draw_reached() {
     let mut batch = from(3);
     batch.finalise_oam().unwrap();
-    assert!(batch.oam.low[..3].iter().all(|entry| entry.y == 0));
-    assert!(batch.oam.low[3..].iter().all(|entry| entry.y == HIDDEN_Y));
+    let (reached, unused) = batch
+        .oam
+        .low
+        .split_at_checked(3)
+        .expect("OAM reaches the used-slot boundary");
+    for (slot, entry) in reached.iter().enumerate() {
+        assert_eq!(entry.y, 0, "retained Y at slot {slot}");
+    }
+    for (offset, entry) in unused.iter().enumerate() {
+        let slot = offset.strict_add(3);
+        assert_eq!(entry.y, HIDDEN_Y, "hidden Y at slot {slot}");
+    }
     assert_eq!(batch.sprites, SlotsUsed(0));
 
     let mut full = from(128);
     full.finalise_oam().unwrap();
-    assert!(full.oam.low.iter().all(|entry| entry.y == 0));
+    for (slot, entry) in full.oam.low.iter().enumerate() {
+        assert_eq!(entry.y, 0, "full OAM Y at slot {slot}");
+    }
 }
 
 #[test]
