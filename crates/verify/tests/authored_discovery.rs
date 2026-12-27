@@ -203,11 +203,11 @@ fn the_program_cannot_shorten_or_rewrite_the_expected_window() {
     );
     assert!(matches!(
         run(0, quick.clip.clone()),
-        Err(Outcome::DataFailure { cut: None, .. })
+        Err(Outcome::DataFailure { cut: None, source }) if source == "empty comparison schedule"
     ));
     assert!(matches!(
         run(u64::MAX, quick.clip.clone()),
-        Err(Outcome::DataFailure { cut: Some(4), .. }),
+        Err(Outcome::DataFailure { cut: Some(4), source }) if source == "cut outside recorded tape",
     ));
 }
 
