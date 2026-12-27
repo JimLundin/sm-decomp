@@ -421,18 +421,26 @@ fn validate_intro_room(
     if selection.contains(System::Movement) || selection.contains(System::Appearance) {
         return Err(AdmissionFault::WrongScope);
     }
-    if world.movement.is_none() || world.figure.is_none() {
-        return Err(AdmissionFault::MissingSystemState(System::Movement));
-    }
-    if world.appearance.is_none() {
-        return Err(AdmissionFault::MissingSystemState(System::Appearance));
-    }
-    if world.projectiles.is_none() {
-        return Err(AdmissionFault::MissingSystemState(System::Projectiles));
-    }
-    if content.appearance.is_none() {
-        return Err(AdmissionFault::MissingSystemContent(System::Appearance));
-    }
+    let _ = world
+        .movement
+        .as_ref()
+        .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
+    let _ = world
+        .figure
+        .as_ref()
+        .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
+    let _ = world
+        .appearance
+        .as_ref()
+        .ok_or(AdmissionFault::MissingSystemState(System::Appearance))?;
+    let _ = world
+        .projectiles
+        .as_ref()
+        .ok_or(AdmissionFault::MissingSystemState(System::Projectiles))?;
+    let _ = content
+        .appearance
+        .as_ref()
+        .ok_or(AdmissionFault::MissingSystemContent(System::Appearance))?;
     content
         .movement
         .as_deref()
