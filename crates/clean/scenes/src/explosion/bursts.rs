@@ -28,12 +28,20 @@ const fn placed(x: i16, y: i16, first_picture_delay: program::Frames) -> Placeme
 }
 
 const AT_ONCE: program::Frames = program::Frames::ONE;
+const FIRST_SECOND_FRAMES: u16 = 16;
+const FIRST_SECOND_DELAY: program::Frames = program::Frames::of::<FIRST_SECOND_FRAMES>();
+const FIRST_THIRD_FRAMES: u16 = 32;
+const FIRST_THIRD_DELAY: program::Frames = program::Frames::of::<FIRST_THIRD_FRAMES>();
+const FIRST_FOURTH_FRAMES: u16 = 48;
+const FIRST_FOURTH_DELAY: program::Frames = program::Frames::of::<FIRST_FOURTH_FRAMES>();
+const FIRST_FIFTH_FRAMES: u16 = 64;
+const FIRST_FIFTH_DELAY: program::Frames = program::Frames::of::<FIRST_FIFTH_FRAMES>();
 const FIRST_GROUP: [Placement; 5] = [
     placed(16, -16, AT_ONCE),
-    placed(-16, 16, program::Frames::of::<16>()),
-    placed(16, 16, program::Frames::of::<32>()),
-    placed(-16, -16, program::Frames::of::<48>()),
-    placed(0, 0, program::Frames::of::<64>()),
+    placed(-16, 16, FIRST_SECOND_DELAY),
+    placed(16, 16, FIRST_THIRD_DELAY),
+    placed(-16, -16, FIRST_FOURTH_DELAY),
+    placed(0, 0, FIRST_FIFTH_DELAY),
 ];
 
 const MIDDLE_GROUP: [Placement; 6] = [
@@ -45,11 +53,17 @@ const MIDDLE_GROUP: [Placement; 6] = [
     placed(16, 14, AT_ONCE),
 ];
 
+const LAST_SECOND_FRAMES: u16 = 4;
+const LAST_SECOND_DELAY: program::Frames = program::Frames::of::<LAST_SECOND_FRAMES>();
+const LAST_THIRD_FRAMES: u16 = 8;
+const LAST_THIRD_DELAY: program::Frames = program::Frames::of::<LAST_THIRD_FRAMES>();
+const LAST_FOURTH_FRAMES: u16 = 16;
+const LAST_FOURTH_DELAY: program::Frames = program::Frames::of::<LAST_FOURTH_FRAMES>();
 const LAST_GROUP: [Placement; 4] = [
     placed(8, -4, AT_ONCE),
-    placed(12, 8, program::Frames::of::<4>()),
-    placed(-8, -10, program::Frames::of::<8>()),
-    placed(-12, 12, program::Frames::of::<16>()),
+    placed(12, 8, LAST_SECOND_DELAY),
+    placed(-8, -10, LAST_THIRD_DELAY),
+    placed(-12, 12, LAST_FOURTH_DELAY),
 ];
 
 const FINAL_BURST: Placement = placed(0, 0, AT_ONCE);
