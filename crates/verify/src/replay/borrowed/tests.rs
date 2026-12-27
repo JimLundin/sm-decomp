@@ -16,10 +16,13 @@ fn qualifications_can_change_without_supplying_an_input() {
         .unwrap();
     case.qualifications.clear();
     case.borrowed[0].claim.clear();
-    assert!(case.validate().is_ok());
+    assert_eq!(case.validate(), Ok(()));
     case.qualifications.push("moved".to_owned());
     let _ = case.borrowed.pop();
-    assert!(case.validate().is_err());
+    assert_eq!(
+        case.validate(),
+        Err(IndexFault::InvalidCase(case.id.clone())),
+    );
 }
 
 #[test]
