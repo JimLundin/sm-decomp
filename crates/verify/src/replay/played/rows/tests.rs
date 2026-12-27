@@ -37,18 +37,23 @@ fn a_run_reaches_the_rows_that_continue_it_and_counts_its_cuts_on_through_them()
         chain.place(first + second + 2).unwrap(),
         super::RowPosition { index: 2, local: 2 }
     );
-    let ids: Vec<_> = chain
-        .reached
-        .iter()
-        .map(|entry| (entry.first, chain.locked(entry).unwrap().id.as_str()))
-        .collect();
+    assert_eq!(chain.reached.len(), 3, "reached row count");
+    let [opening, continuation, following]: &[super::ReachedRow; 3] =
+        chain.reached.as_slice().try_into().unwrap();
+    assert_eq!(opening.first, 0);
     assert_eq!(
-        ids,
-        [
-            (0, "chain-any-0003-DFD7"),
-            (first, "chain-any-0004-E021"),
-            (first + second, "chain-any-0005-E06B"),
-        ]
+        chain.locked(opening).unwrap().id.as_str(),
+        "chain-any-0003-DFD7"
+    );
+    assert_eq!(continuation.first, first);
+    assert_eq!(
+        chain.locked(continuation).unwrap().id.as_str(),
+        "chain-any-0004-E021"
+    );
+    assert_eq!(following.first, first + second);
+    assert_eq!(
+        chain.locked(following).unwrap().id.as_str(),
+        "chain-any-0005-E06B"
     );
     assert!(
         chain.place(u64::MAX - 1).is_err(),
