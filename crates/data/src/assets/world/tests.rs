@@ -62,6 +62,52 @@ fn a_room_lists_its_conditional_versions_then_its_default() {
     assert_eq!(room.version(2), None);
 }
 
+#[test]
+fn typed_conditional_choice_stays_absent_at_the_default_ordinal() {
+    use session::progress;
+
+    fn tileset(version: &Version) -> TilesetId {
+        version.tileset
+    }
+
+    let empty = Room {
+        conditional: Vec::new(),
+        ..room(rooms::CERES_RIDLEY_ROOM)
+    };
+    let base = room(rooms::CERES_RIDLEY_ROOM);
+    let populated = Room {
+        default: Version {
+            tileset: TilesetId(7),
+            ..base.default
+        },
+        ..base
+    };
+    for room in [&empty, &populated] {
+        let index = room.conditional.len();
+        let default = Some(room.default.tileset);
+        let first = room
+            .conditional
+            .first()
+            .map(|entry| tileset(&entry.version));
+
+        assert_eq!(
+            room.selected(progress::Version::Conditional(index))
+                .map(tileset),
+            None
+        );
+        assert_eq!(
+            room.selected(progress::Version::Default).map(tileset),
+            default
+        );
+        assert_eq!(room.version(index).map(tileset), default);
+        assert_eq!(
+            room.selected(progress::Version::Conditional(0))
+                .map(tileset),
+            first
+        );
+    }
+}
+
 const INTO_FALLING_TILE: Doorway = Doorway {
     id: doorways::ELEVATOR_TO_FALLING_TILE,
     room: rooms::FALLING_TILE_ROOM,
