@@ -371,9 +371,15 @@ impl State {
         let turn = play::RoomTurn::of(self.arrival.room_preparation(), &self.passage.doors);
         let mut output = turn.run(frame::RoomWork {
             state: self,
-            owners: (&mut *room_video, clock, progress),
-            frame,
-            admitted: (content, rules, sinks),
+            frame: frame::RoomTurnFrame {
+                room_video,
+                clock,
+                progress,
+                turn: frame,
+                content,
+                rules,
+                sinks,
+            },
         })?;
         sinks.display.receive((), || -> Result<(), Fault> {
             warning_drawing::publish(&mut room_video.video, output.station.warning.as_ref())?;
@@ -425,9 +431,15 @@ impl State {
 
     fn play(
         &mut self,
-        (room_video, clock, progress): (&mut RoomVideo, &mut frame::State, &mut Progress),
-        turn: Frame<'_>,
-        (content, rules, sinks): (&Content, &Rules, PictureSinks),
+        frame::RoomTurnFrame {
+            room_video,
+            clock,
+            progress,
+            turn,
+            content,
+            rules,
+            sinks,
+        }: frame::RoomTurnFrame<'_, '_>,
     ) -> Result<Outputs, Fault> {
         let Passing { timing, admitted } = turn.passing;
         let Suit::Power = turn.inputs.items.suit() else {
@@ -720,11 +732,17 @@ impl State {
 
     fn pass(
         &mut self,
-        (room_video, clock, progress): (&mut RoomVideo, &mut frame::State, &mut Progress),
-        Frame {
-            inputs, passing, ..
-        }: Frame<'_>,
-        (content, rules, sinks): (&Content, &Rules, PictureSinks),
+        frame::RoomTurnFrame {
+            room_video,
+            clock,
+            progress,
+            turn: Frame {
+                inputs, passing, ..
+            },
+            content,
+            rules,
+            sinks,
+        }: frame::RoomTurnFrame<'_, '_>,
     ) -> Result<Outputs, Fault> {
         let PassageCandidates {
             sounds,

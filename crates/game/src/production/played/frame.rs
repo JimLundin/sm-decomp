@@ -100,15 +100,19 @@ pub(super) fn draw(mut random: shared_random::RandomSequence) -> shared_random::
     random
 }
 
+pub(super) struct RoomTurnFrame<'state, 'input> {
+    pub room_video: &'state mut RoomVideo,
+    pub clock: &'state mut State,
+    pub progress: &'state mut Progress,
+    pub turn: Frame<'input>,
+    pub content: &'state Content,
+    pub rules: &'state Rules,
+    pub sinks: PictureSinks,
+}
+
 pub(super) struct RoomWork<'state, 'input> {
     pub state: &'state mut super::State,
-    pub owners: (
-        &'state mut RoomVideo,
-        &'state mut State,
-        &'state mut Progress,
-    ),
-    pub frame: Frame<'input>,
-    pub admitted: (&'state Content, &'state Rules, PictureSinks),
+    pub frame: RoomTurnFrame<'state, 'input>,
 }
 
 impl play::RoomWork for RoomWork<'_, '_> {
@@ -116,21 +120,20 @@ impl play::RoomWork for RoomWork<'_, '_> {
     type Refusal = Fault;
 
     fn preparation(self) -> Result<Self::Outcome, Self::Refusal> {
-        let (room_video, clock, progress) = self.owners;
-        let (content, rules, sinks) = self.admitted;
+        let frame = self.frame;
         self.state.prepare(
-            (room_video, clock, progress),
-            self.frame.passing,
-            (content, rules, sinks.display),
+            (frame.room_video, frame.clock, frame.progress),
+            frame.turn.passing,
+            (frame.content, frame.rules, frame.sinks.display),
         )
     }
 
     fn passage(self) -> Result<Self::Outcome, Self::Refusal> {
-        self.state.pass(self.owners, self.frame, self.admitted)
+        self.state.pass(self.frame)
     }
 
     fn play(self) -> Result<Self::Outcome, Self::Refusal> {
-        self.state.play(self.owners, self.frame, self.admitted)
+        self.state.play(self.frame)
     }
 }
 
