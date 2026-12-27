@@ -295,12 +295,10 @@ fn burst_identity(
         return previous.occurrence;
     }
     let count = &mut launched[group];
-    *count = count.saturating_add(1);
-    *slot = Some(BurstIdentity {
-        group,
-        occurrence: *count,
-    });
-    *count
+    let occurrence = count.saturating_add(1);
+    *count = occurrence;
+    *slot = Some(BurstIdentity { group, occurrence });
+    occurrence
 }
 
 fn scene(record: &FrameRecord, stage: Stage) -> Result<[Observation; 3], Outcome> {
