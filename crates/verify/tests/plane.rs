@@ -53,6 +53,13 @@ fn the_shared_plane_obeys_its_spec() -> Result<(), String> {
     Ok(())
 }
 
+fn first_difference<const N: usize>(actual: &[i16; N], expected: &[i16; N]) -> Option<usize> {
+    actual
+        .iter()
+        .zip(expected)
+        .position(|(left, right)| left != right)
+}
+
 impl TransformCase {
     fn check(&self) -> Result<(), String> {
         let (angle, zoom, x, y) = self.pose;
@@ -74,8 +81,18 @@ impl TransformCase {
         } = actual.scroll;
         let matrix = [a, b, c, d];
         let scroll = [horizontal, vertical];
-        assert!(matrix == self.matrix, "{} matrix", self.id);
-        assert!(scroll == self.scroll, "{} scroll", self.id);
+        assert_eq!(
+            first_difference(&matrix, &self.matrix),
+            None,
+            "{} matrix",
+            self.id
+        );
+        assert_eq!(
+            first_difference(&scroll, &self.scroll),
+            None,
+            "{} scroll",
+            self.id
+        );
         Ok(())
     }
 }
