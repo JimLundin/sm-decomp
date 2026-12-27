@@ -254,9 +254,7 @@ fn stop_rejected_child(child: &mut SessionChild) {
 }
 
 fn write_cleanup_diagnostic(sink: &mut impl Write, owner: &str, diagnostic: &str) {
-    if writeln!(sink, "{owner} cleanup: {diagnostic}").is_err() {
-        // Stderr may be closed during unwinding.
-    }
+    if writeln!(sink, "{owner} cleanup: {diagnostic}").is_err() {}
 }
 
 fn remove_session_directory(directory: &Path) -> io::Result<()> {
@@ -908,7 +906,6 @@ impl Lsnes {
             Ok(None) => (),
             Err(error) => report.record("check child exit before quit", error.kind()),
         }
-        // The synchronous Q write precedes the exit grace period.
         if let Err(error) = writeln!(self.requests, "Q").and_then(|()| self.requests.flush()) {
             report.record("send quit request", error.kind());
         }

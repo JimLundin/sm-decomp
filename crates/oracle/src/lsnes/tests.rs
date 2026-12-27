@@ -292,7 +292,6 @@ impl ChildScript {
     }
 
     pub(super) fn next(&mut self, operation: ChildOperation) -> io::Result<ChildAction> {
-        // A failed script assertion can itself unwind through session Drop.
         if std::thread::panicking() {
             return Ok(ChildAction::Real);
         }
@@ -416,7 +415,6 @@ mod unix {
     fn session_with_closed_input(parent: &Path) -> Lsnes {
         let directory = create_session_directory(parent, SystemTime::now()).unwrap();
         let mut command = Command::new("sh");
-        // Exec before announcing readiness so any shell-saved stdin descriptor is gone.
         let _ = command.args([
             "-c",
             r#"exec 0<&-; exec sh -c 'printf "ready\n"; exec sleep 30'"#,
