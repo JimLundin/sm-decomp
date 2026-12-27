@@ -333,6 +333,12 @@ fn widened([x, y]: [u16; 2]) -> Pair<i64> {
 }
 
 fn check_projected(vector: &AppendVector) {
+    #[derive(Debug, PartialEq, Eq)]
+    struct WrittenObject {
+        plane: [u16; 2],
+        look: SpriteLook,
+    }
+
     let id = &vector.id;
     let drawing = vector.projected_drawing();
     let rotating = drawing.rotating.unwrap();
@@ -397,11 +403,17 @@ fn check_projected(vector: &AppendVector) {
     let placed = appended(&draws, vector.start.unwrap()).writes;
     let actual = Vec::from_iter(placed.iter().map(|piece| {
         let (column, row) = piece.decoded.encoded_position();
-        ([column, u16::from(row)], piece.look)
+        WrittenObject {
+            plane: [column, u16::from(row)],
+            look: piece.look,
+        }
     }));
     let written: Vec<_> = expected
         .iter()
-        .map(|piece| (piece.plane, piece.look))
+        .map(|piece| WrittenObject {
+            plane: piece.plane,
+            look: piece.look,
+        })
         .collect();
     assert_eq!(actual, written, "{id}: positions and looks");
     let modes: Vec<Placing> = placed.iter().map(|piece| piece.mode).collect();
