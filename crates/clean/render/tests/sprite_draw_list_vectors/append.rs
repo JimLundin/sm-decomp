@@ -352,7 +352,10 @@ impl CursorRow {
                     "{id}"
                 );
             }
-            Some("InvalidCursor") => assert_eq!(finished, Err(InvalidCursor), "{id}"),
+            Some("InvalidCursor") => {
+                assert_eq!(finished, Err(InvalidCursor), "{id}");
+                assert_eq!(self.finish.hidden, None, "{id}");
+            }
             Some(word) => panic!("{id}: unknown refusal {word}"),
         }
         assert_eq!(next, SlotsUsed(self.finish.next), "{id}");
@@ -365,10 +368,8 @@ impl CursorRow {
         let empty = contribution(rules, &order, start, &[]);
         if self.accepts_empty == FixtureCheck::Yes {
             let vacant = empty.unwrap();
-            assert!(
-                vacant.writes.is_empty() && vacant.outcomes.is_empty(),
-                "{id}"
-            );
+            assert_eq!(vacant.writes.as_slice(), &[], "{id}");
+            assert_eq!(vacant.outcomes.as_slice(), &[], "{id}");
             assert_eq!(vacant.next, start, "{id}");
         } else {
             assert_eq!(
