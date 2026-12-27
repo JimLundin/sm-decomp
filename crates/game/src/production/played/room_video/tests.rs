@@ -139,7 +139,7 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
         ::std::vec::Vec::from(tiles.map(|row| row.patch)),
     );
     let mut restored_room = restore(room);
-    assert!(restored_room.staged_enemy_tiles().is_none());
+    assert_eq!(restored_room.staged_enemy_tiles().map(<[u8]>::len), None);
     restored_room.prepare_enemy_tiles(&sheets).unwrap();
     restored_room.queue_enemy_tiles().unwrap();
 
@@ -154,10 +154,10 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
     }
 
     let mut uploading_room = restore(resumed_room);
-    assert!(uploading_room.staged_enemy_tiles().is_none());
+    assert_eq!(uploading_room.staged_enemy_tiles().map(<[u8]>::len), None);
     assert!(uploading_room.queue_enemy_tiles().is_none());
     let sheet = uploading_room.uploaded_enemy_tiles().unwrap();
-    assert!(sheet.iter().all(|&word| word == 0));
+    assert_eq!(sheet.iter().position(|&word| word != 0), None);
     let serviced = uploading_room
         .publish_room(None, super::super::RoomDisplay::Encode)
         .unwrap();
@@ -177,7 +177,7 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
     let (first_word, remaining) = uploaded.split_first().unwrap();
     assert_eq!(*first_word, 0x66aa);
     let (last_word, interior) = remaining.split_last().unwrap();
-    assert!(interior.iter().all(|&word| word == 0));
+    assert_eq!(interior.iter().position(|&word| word != 0), None);
     assert_eq!(*last_word, 0x66aa);
     assert_eq!(uploading_room.video.batch.vram, Vec::<VramTransfer>::new());
 }
