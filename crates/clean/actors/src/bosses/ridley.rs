@@ -43,8 +43,8 @@ use crate::bosses::ridley::phase::{
     FlightPhase, PhaseRun, PhaseStep, RidleyPassage, RidleyPhase, RoarTurn,
 };
 use crate::bosses::ridley::picture_program::{
-    PictureAdvance, PictureProgramKind, PictureProgress, PictureSignal, RidleyPicture,
-    RidleyPictureShow, RoarPresence,
+    PictureAdvance, PictureProgramKind, PictureSignal, RidleyPicture, RidleyPictureShow,
+    RoarPresence,
 };
 use crate::bosses::ridley::roar::RidleyLook;
 use crate::bosses::ridley::tail::aim::TailAim;
@@ -361,12 +361,6 @@ impl CeresRidley {
             .showing(picture.progress)
     }
 
-    fn picture_progress(&self, program: PictureProgramKind) -> Option<PictureProgress> {
-        self.picture
-            .filter(|picture| picture.program == program)
-            .map(|picture| picture.progress)
-    }
-
     #[must_use]
     pub fn run(self, frame: RidleyFrame<'_>, setup: RidleySetup<'_>) -> RidleyRun {
         let mut run = match self.phase.run(frame.passage, setup.content, setup.rules) {
@@ -492,41 +486,34 @@ impl CeresRidley {
         setup: RidleySetup<'_>,
     ) -> RidleyRun {
         let content = setup.content;
-        let program = PictureProgramKind::Roar;
+        let program = content.pictures.selected(PictureProgramKind::Roar);
         let initial_sounds = Vec::new();
         let (wait, advance) = match turn {
             RoarTurn::Starts => (
                 RoarWait::FULL,
                 PictureAdvance {
-                    progress: content.picture_program(program).start(),
+                    picture: program.start(),
                     effects: initial_sounds,
                 },
             ),
             RoarTurn::Advances(wait) => (
                 wait,
-                match self.picture_progress(program) {
-                    Some(progress) => content.picture_program(program).advance(
-                        progress,
-                        initial_sounds,
-                        record_roar,
-                    ),
-                    None => PictureAdvance {
-                        progress: None,
-                        effects: initial_sounds,
+                match program.advance(self.picture, initial_sounds, record_roar) {
+                    Ok(advance) => advance,
+                    Err(effects) => PictureAdvance {
+                        picture: None,
+                        effects,
                     },
                 },
             ),
         };
         let PictureAdvance {
-            progress,
+            picture,
             effects: mut sounds,
         } = advance;
         let ridley = Self {
             look: None,
-            picture: progress.map(|position| RidleyPicture {
-                program,
-                progress: position,
-            }),
+            picture,
             ..self
         };
         let mut run = ridley.waking(
@@ -543,12 +530,9 @@ impl CeresRidley {
             look: None,
             picture: setup
                 .content
-                .picture_program(PictureProgramKind::Takeoff)
-                .start()
-                .map(|progress| RidleyPicture {
-                    program: PictureProgramKind::Takeoff,
-                    progress,
-                }),
+                .pictures
+                .selected(PictureProgramKind::Takeoff)
+                .start(),
             flight_tail: Some(FlightTail::comes_loose(self.position)),
             wings: self.wings.starting_takeoff(),
             ..self
@@ -666,30 +650,23 @@ impl CeresRidley {
     }
 
     fn advance_takeoff(self, content: &RidleyContent) -> Self {
-        let program = PictureProgramKind::Takeoff;
-        let Some(progress) = self.picture_progress(program) else {
-            return self;
-        };
-        let PictureAdvance {
-            progress: next,
-            effects,
-        } = content.picture_program(program).advance(
-            progress,
+        let program = content.pictures.selected(PictureProgramKind::Takeoff);
+        let Ok(PictureAdvance { picture, effects }) = program.advance(
+            self.picture,
             TakeoffMotion {
                 position: self.position,
                 phase: self.phase,
                 speed: self.speed,
             },
             TakeoffMotion::respond,
-        );
+        ) else {
+            return self;
+        };
         Self {
             position: effects.position,
             phase: effects.phase,
             speed: effects.speed,
-            picture: next.map(|position| RidleyPicture {
-                program,
-                progress: position,
-            }),
+            picture,
             ..self
         }
     }

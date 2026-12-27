@@ -101,6 +101,13 @@ impl TryFrom<RidleyPictureRows> for RidleyPictures {
 }
 
 impl RidleyPictures {
+    pub(super) const fn selected(&self, kind: PictureProgramKind) -> PictureSelection<'_> {
+        PictureSelection {
+            kind,
+            program: self.program(kind),
+        }
+    }
+
     #[must_use]
     pub fn new(roar: Program<PictureFamily>, takeoff: Program<PictureFamily>) -> Option<Self> {
         if !is_roar_sequence(&roar) {
@@ -241,7 +248,7 @@ struct HeldShow {
 }
 
 pub(super) struct PictureAdvance<T> {
-    pub(super) progress: Option<PictureProgress>,
+    pub(super) picture: Option<RidleyPicture>,
     pub(super) effects: T,
 }
 
@@ -311,48 +318,6 @@ impl RidleyPictureProgram {
         })
     }
 
-    pub(super) fn start(&self) -> Option<PictureProgress> {
-        let ran = program::run(
-            Cursor {
-                at: At::Before(StepIndex(0)),
-                hold: Frames::ONE,
-                counter: None,
-            },
-            &self.rows,
-            &mut PictureFamily,
-        );
-        self.progress_at(ran.after?)
-    }
-
-    pub(super) fn advance<T>(
-        &self,
-        progress: PictureProgress,
-        effects: T,
-        respond: impl FnMut(T, PictureSignal) -> T,
-    ) -> PictureAdvance<T> {
-        let PictureProgress::Timed(cursor) = progress else {
-            return PictureAdvance {
-                progress: Some(progress),
-                effects,
-            };
-        };
-        let ran = program::run(cursor, &self.rows, &mut PictureFamily);
-        let Some(next) = ran.after.and_then(|after| self.progress_at(after)) else {
-            return PictureAdvance {
-                progress: None,
-                effects,
-            };
-        };
-        let signals = ran.handed.into_iter().filter_map(|event| match event {
-            Event::Signal(row) => Some(*row),
-            Event::Show { .. } | Event::Spawn(_) => None,
-        });
-        PictureAdvance {
-            progress: Some(next),
-            effects: signals.fold(effects, respond),
-        }
-    }
-
     fn progress_at(&self, after: Cursor) -> Option<PictureProgress> {
         let At::On(step) = after.at else {
             return None;
@@ -363,6 +328,68 @@ impl RidleyPictureProgram {
         Some(match hold {
             PictureHold::Timed(_) => PictureProgress::Timed(after),
             PictureHold::Settled => PictureProgress::Settled,
+        })
+    }
+}
+
+pub(super) struct PictureSelection<'a> {
+    kind: PictureProgramKind,
+    program: &'a RidleyPictureProgram,
+}
+
+impl PictureSelection<'_> {
+    const fn picture(&self, progress: PictureProgress) -> RidleyPicture {
+        RidleyPicture {
+            program: self.kind,
+            progress,
+        }
+    }
+
+    pub(super) fn start(&self) -> Option<RidleyPicture> {
+        let ran = program::run(
+            Cursor {
+                at: At::Before(StepIndex(0)),
+                hold: Frames::ONE,
+                counter: None,
+            },
+            &self.program.rows,
+            &mut PictureFamily,
+        );
+        self.program
+            .progress_at(ran.after?)
+            .map(|progress| self.picture(progress))
+    }
+
+    pub(super) fn advance<T>(
+        &self,
+        picture: Option<RidleyPicture>,
+        effects: T,
+        respond: impl FnMut(T, PictureSignal) -> T,
+    ) -> Result<PictureAdvance<T>, T> {
+        let Some(prior) = picture.filter(|candidate| candidate.program == self.kind) else {
+            return Err(effects);
+        };
+        let progress = prior.progress;
+        let PictureProgress::Timed(cursor) = progress else {
+            return Ok(PictureAdvance {
+                picture: Some(self.picture(progress)),
+                effects,
+            });
+        };
+        let ran = program::run(cursor, &self.program.rows, &mut PictureFamily);
+        let Some(next) = ran.after.and_then(|after| self.program.progress_at(after)) else {
+            return Ok(PictureAdvance {
+                picture: None,
+                effects,
+            });
+        };
+        let signals = ran.handed.into_iter().filter_map(|event| match event {
+            Event::Signal(row) => Some(*row),
+            Event::Show { .. } | Event::Spawn(_) => None,
+        });
+        Ok(PictureAdvance {
+            picture: Some(self.picture(next)),
+            effects: signals.fold(effects, respond),
         })
     }
 }
