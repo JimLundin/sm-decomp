@@ -106,6 +106,12 @@ struct RepeatTarget {
     step: StepIndex,
 }
 
+enum ClipMotion {
+    Fixed(RepeatTarget),
+    Forming,
+    Moving(RepeatTarget),
+}
+
 fn read_clip<T: Row>(
     read: Reader<'_>,
     source: &ClipSource,
@@ -118,29 +124,35 @@ fn read_clip<T: Row>(
     let mut sheet = SheetBuilder::new(read);
     let mut list = FrameList::new(read, Place::new(PROGRAM_BANK, span.start), 0, ART_BANK);
     let mut rows = Vec::new();
-    let mut moving = None;
+    let mut motion = match commands {
+        MotionCommands::Fixed => ClipMotion::Fixed(RepeatTarget {
+            destination: span.start,
+            step: StepIndex(0),
+        }),
+        MotionCommands::BeginMoving => ClipMotion::Forming,
+    };
     let bad = || read.refused(Why::Layout);
     let repeat = loop {
         let at = list.place();
         if at.offset >= span.end {
             return Err(bad());
         }
-        let motion = match moving {
-            Some(_) => RingMotion::Moving,
-            None => RingMotion::Forming,
+        let frame_motion = match motion {
+            ClipMotion::Moving(_) => RingMotion::Moving,
+            ClipMotion::Fixed(_) | ClipMotion::Forming => RingMotion::Forming,
         };
         match list.entry()? {
             Entry::Frame(frame) => {
                 let hold = Frames::new(frame.duration(read)?.get()).ok_or_else(bad)?;
                 let image = clip_image(read, &mut sheet, frame.picture, rows.len())?;
-                rows.push(clip::show(look(image, motion).ok_or_else(bad)?, hold));
+                rows.push(clip::show(look(image, frame_motion).ok_or_else(bad)?, hold));
             }
             Entry::Control(BEGIN_MOVING) => {
-                let next = match (commands, &moving, rows.as_slice()) {
-                    (MotionCommands::BeginMoving, None, [_, ..]) => read.advance(at, 2),
+                let next = match (&motion, rows.as_slice()) {
+                    (ClipMotion::Forming, [_, ..]) => read.advance(at, 2),
                     _ => Err(bad()),
                 }?;
-                moving = Some(RepeatTarget {
+                motion = ClipMotion::Moving(RepeatTarget {
                     destination: next.offset,
                     step: StepIndex(rows.len()),
                 });
@@ -150,16 +162,10 @@ fn read_clip<T: Row>(
             Entry::Control(_) => return Err(bad()),
         }
     };
-    let fallback = RepeatTarget {
-        destination: span.start,
-        step: StepIndex(0),
+    let target = match motion {
+        ClipMotion::Fixed(target) | ClipMotion::Moving(target) => target,
+        ClipMotion::Forming => return Err(bad()),
     };
-    let target = match (commands, &moving) {
-        (MotionCommands::Fixed, None) => Some(&fallback),
-        (MotionCommands::BeginMoving, Some(target)) => Some(target),
-        _ => None,
-    }
-    .ok_or_else(bad)?;
     if target.step >= StepIndex(rows.len())
         || read.advance(repeat, 4)?.offset != span.end
         || read.word(read.advance(repeat, 2)?)? != target.destination
