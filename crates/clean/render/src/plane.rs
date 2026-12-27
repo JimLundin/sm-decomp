@@ -55,7 +55,7 @@ impl PlaneAngle {
         let step = if within_half <= quarter {
             within_half
         } else {
-            HALF_TURN.wrapping_sub(within_half)
+            HALF_TURN.strict_sub(within_half)
         };
         let size = match QUARTER_SINE.split_at_checked(types::bounded::byte_index(step)) {
             Some((_, [first, ..])) => *first,
@@ -64,7 +64,7 @@ impl PlaneAngle {
         if self.0 < HALF_TURN {
             size
         } else {
-            size.wrapping_neg()
+            size.strict_neg()
         }
     }
 
@@ -175,7 +175,7 @@ pub const fn transform(pose: PlanePose) -> PlaneTransform {
 
 const fn scaled(ratio: i16, zoom: PlaneZoom) -> i16 {
     let coefficient = widened(ratio)
-        .wrapping_mul(widened(zoom.get().cast_signed()))
+        .strict_mul(widened(zoom.get().cast_signed()))
         .div_euclid(widened(RATIO_ONE.cast_signed()));
     let [.., high, low] = coefficient.to_be_bytes();
     i16::from_be_bytes([high, low])
