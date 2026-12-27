@@ -237,8 +237,11 @@ fn restored_laps_cannot_bypass_the_positive_range() {
     );
     let zero_laps = text.replacen("WithBooster = 1", "WithBooster = 0", 1);
     assert_ne!(zero_laps, text, "expected one lap saved: {text}");
-    assert!(
-        toml::from_str::<Animation>(&zero_laps).is_err(),
+    assert_eq!(
+        toml::from_str::<Animation>(&zero_laps)
+            .ok()
+            .map(|admitted| admitted.laps_left),
+        None,
         "expected a restored 0 laps with the booster refused"
     );
     assert_eq!(Laps::new(0), None, "expected 0 laps refused");
@@ -284,8 +287,11 @@ fn frames_shown_are_checked_and_counted_as_shown() {
     );
     let beyond = text.replace("restart_frames = 15", "restart_frames = 127");
     assert_ne!(beyond, text, "expected restart_frames saved as 15: {text}");
-    assert!(
-        toml::from_str::<AppearanceRules>(&beyond).is_err(),
+    assert_eq!(
+        toml::from_str::<AppearanceRules>(&beyond)
+            .ok()
+            .map(|admitted| admitted.restart_frames.count()),
+        None,
         "expected a restored 127 frames refused"
     );
 }
@@ -407,7 +413,7 @@ fn played_frame_reports_the_graphical_contact_from_its_start() {
         .unwrap();
 
     assert_eq!(played.contact, Some(expected));
-    assert!(played.sound_offers.stride.is_none());
+    assert_eq!(played.sound_offers.stride, None);
     assert_eq!(state.held().contact, None);
 }
 
@@ -587,7 +593,12 @@ fn appearance_inputs_select_suit_and_spin_from_the_saved_items() {
         },
     };
     let conflicting_save = toml::to_string(&conflicting).unwrap();
-    assert!(toml::from_str::<Inputs>(&conflicting_save).is_err());
+    assert_eq!(
+        toml::from_str::<Inputs>(&conflicting_save)
+            .ok()
+            .map(|admitted| admitted.items.spin()),
+        None
+    );
 }
 
 #[test]
