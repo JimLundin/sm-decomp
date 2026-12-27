@@ -33,9 +33,15 @@ fn shot() -> beam::ShotBody {
     }
 }
 
+struct ArchivedIdentifiers<'a> {
+    clip: &'a str,
+    picture: Option<&'a str>,
+    trail_appearance: Option<&'a str>,
+}
+
 fn archived(
     body: &beam::ShotBody,
-    (clip, picture, appearance): (&str, Option<&str>, Option<&str>),
+    identifiers: &ArchivedIdentifiers<'_>,
 ) -> canonical::CheckpointBytes {
     canonical::try_to_bytes(&(
         body.kind,
@@ -45,11 +51,11 @@ fn archived(
         body.radius,
         body.damage,
         body.trail,
-        clip,
+        identifiers.clip,
         body.next_frame,
         body.remaining_hold,
-        picture,
-        appearance,
+        identifiers.picture,
+        identifiers.trail_appearance,
     ))
     .unwrap()
 }
@@ -57,7 +63,14 @@ fn archived(
 #[test]
 fn prior_projectile_identifiers_keep_the_same_checkpoint_bytes() {
     let body = shot();
-    let bytes = archived(&body, ("Flight(DownLeft)", Some("65535"), Some("65535")));
+    let bytes = archived(
+        &body,
+        &ArchivedIdentifiers {
+            clip: "Flight(DownLeft)",
+            picture: Some("65535"),
+            trail_appearance: Some("65535"),
+        },
+    );
     assert_eq!(canonical::from_bytes::<Body>(&bytes).unwrap().0, body);
     assert_eq!(canonical::try_to_bytes(&Body(body)).unwrap(), bytes);
 }
@@ -66,12 +79,28 @@ fn prior_projectile_identifiers_keep_the_same_checkpoint_bytes() {
 fn checkpoint_refuses_unknown_projectile_identifiers() {
     let body = shot();
     for ids in [
-        ("Flight(Unknown)", None, None),
-        ("Flight(DownLeft)", Some("65536"), None),
-        ("Flight(DownLeft)", None, Some("65536")),
-        ("Flight(DownLeft)", None, Some("unknown-exhaust")),
+        ArchivedIdentifiers {
+            clip: "Flight(Unknown)",
+            picture: None,
+            trail_appearance: None,
+        },
+        ArchivedIdentifiers {
+            clip: "Flight(DownLeft)",
+            picture: Some("65536"),
+            trail_appearance: None,
+        },
+        ArchivedIdentifiers {
+            clip: "Flight(DownLeft)",
+            picture: None,
+            trail_appearance: Some("65536"),
+        },
+        ArchivedIdentifiers {
+            clip: "Flight(DownLeft)",
+            picture: None,
+            trail_appearance: Some("unknown-exhaust"),
+        },
     ] {
-        assert!(canonical::from_bytes::<Body>(&archived(&body, ids)).is_err());
+        assert!(canonical::from_bytes::<Body>(&archived(&body, &ids)).is_err());
     }
 }
 
