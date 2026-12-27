@@ -143,6 +143,11 @@ fn every_append_plan_passes() {
     let order = SpriteFrameOrder::only(SpriteLayer::SceneObjects);
     for vector in &vectors {
         let mut cursor = SlotsUsed::restore(Rules::REFERENCE, vector.start).unwrap();
+        assert!(
+            !vector.groups.is_empty(),
+            "{}: groups must contain a group",
+            vector.id
+        );
         for group in &vector.groups {
             append_group(&order, &mut cursor, group, &vector.id);
         }
@@ -197,15 +202,20 @@ impl OrderedVector {
     fn check(&self) {
         let figures = figures(&self.figures);
         let offerings = Vec::from_iter(self.requests.iter().map(|row| request(row, &figures)));
-        self.check_calls(&offerings, &self.combined);
+        self.check_calls(&offerings, &self.combined, "combined");
         if let Some(separate) = &self.separate {
-            self.check_calls(&offerings, separate);
+            self.check_calls(&offerings, separate, "separate");
         }
     }
 
-    fn check_calls(&self, offerings: &[SpriteDrawRequest<'_>], calls: &[CallRow]) {
+    fn check_calls(&self, offerings: &[SpriteDrawRequest<'_>], calls: &[CallRow], field: &str) {
         let rules = rules(Some(self.slots));
         let mut cursor = SlotsUsed::restore(rules, self.start.unwrap_or(0)).unwrap();
+        assert!(
+            !calls.is_empty(),
+            "{}: {field} must contain a call",
+            self.id
+        );
         for call in calls {
             let requests = Vec::from_iter(call.requests.iter().map(|&index| offerings[index]));
             let result = contribution(rules, &self.order, cursor, &requests);
@@ -410,6 +420,11 @@ impl CursorRow {
 
 impl CursorVector {
     fn check(&self) {
+        assert!(
+            !self.cursor.is_empty(),
+            "{}: cursor must contain a row",
+            self.id
+        );
         for row in &self.cursor {
             row.check(&self.id);
         }
