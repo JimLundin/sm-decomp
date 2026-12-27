@@ -114,5 +114,11 @@ fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
         (space.get(), letter.get(), english.terminal_rest.get()),
         (5, 5, 4)
     );
-    assert!(program(read, letters, u16::MAX).is_err());
+    assert_eq!(
+        program(read, letters, u16::MAX).err(),
+        Some(crate::reader::Refused {
+            record: "warning pace".to_owned(),
+            why: Why::Range,
+        })
+    );
 }
