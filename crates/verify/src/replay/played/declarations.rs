@@ -113,17 +113,15 @@ impl Admitted {
         if !self.tags.iter().all(|tag| is_domain_tag(tag)) {
             return Err("a tag is not a domain tag such as E1");
         }
-        match self.kind {
-            Admits::Masked if self.issues.is_empty() && self.tags.is_empty() => {
-                Err("a masked item names no issue and no domain tag")
-            }
-            Admits::Borrowed | Admits::SeedHeld if !self.tags.is_empty() => {
+        match (self.kind, self.issues.as_slice(), self.tags.as_slice()) {
+            (Admits::Masked, [], []) => Err("a masked item names no issue and no domain tag"),
+            (Admits::Borrowed | Admits::SeedHeld, _, [_, ..]) => {
                 Err("only a masked item may name a domain tag")
             }
-            Admits::Borrowed | Admits::SeedHeld if self.issues.is_empty() => {
-                Err("an item names no issue")
-            }
-            Admits::Borrowed | Admits::SeedHeld | Admits::Masked => Ok(()),
+            (Admits::Borrowed | Admits::SeedHeld, [], []) => Err("an item names no issue"),
+            (Admits::Masked, [_, ..], _)
+            | (Admits::Masked, [], [_, ..])
+            | (Admits::Borrowed | Admits::SeedHeld, [_, ..], []) => Ok(()),
         }
     }
 }
