@@ -39,10 +39,10 @@ impl ClockPicture {
     }
 
     #[cfg(test)]
-    fn prepare(&mut self, figures: &Figures, picture: CountdownPicture) -> Option<()> {
-        let drawn = Self::draw(figures, picture).ok()?;
+    fn prepare(&mut self, figures: &Figures, picture: CountdownPicture) -> Result<(), Fault> {
+        let drawn = Self::draw(figures, picture)?;
         self.install(drawn, PassagePublication::Held);
-        Some(())
+        Ok(())
     }
 
     fn publish(&mut self) {
