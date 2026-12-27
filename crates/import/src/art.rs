@@ -60,7 +60,7 @@ fn planar_tile(planes: &[[[u8; 2]; TILE_SIDE]]) -> Tile {
     let Tile(mut pixels) = Tile::default();
     for (pair, plane) in planes.iter().enumerate() {
         for (row, &bits) in pixels.iter_mut().zip(plane) {
-            add_planes(row, bits, pair.wrapping_mul(2));
+            add_planes(row, bits, pair.strict_mul(2));
         }
     }
     Tile(pixels)
@@ -68,7 +68,7 @@ fn planar_tile(planes: &[[[u8; 2]; TILE_SIDE]]) -> Tile {
 
 fn add_planes(row: &mut [u8; TILE_SIDE], [low, high]: [u8; 2], position: usize) {
     for (x, pixel) in row.iter_mut().enumerate() {
-        let shift = TILE_SIDE.wrapping_sub(1).wrapping_sub(x);
+        let shift = TILE_SIDE.strict_sub(1).strict_sub(x);
         let index = ((low >> shift) & 1) | (((high >> shift) & 1) << 1);
         *pixel |= index << position;
     }
