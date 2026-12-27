@@ -583,8 +583,18 @@ fn fade_count_and_rhythm_load_only_within_the_fade_range() {
     }
     assert_eq!(FadeCount::new(AFTER_LONGEST_FADE), None);
     for outside in [-1, i64::from(AFTER_LONGEST_FADE)] {
-        assert!(toml::from_str::<Loaded<FadeCount>>(&format!("value = {outside}")).is_err());
-        assert!(toml::from_str::<RulesRow>(&format!("rhythm = {outside}")).is_err());
+        assert_eq!(
+            toml::from_str::<Loaded<FadeCount>>(&format!("value = {outside}"))
+                .ok()
+                .map(|loaded| loaded.value),
+            None
+        );
+        assert_eq!(
+            toml::from_str::<RulesRow>(&format!("rhythm = {outside}"))
+                .ok()
+                .map(|loaded| loaded.rhythm),
+            None
+        );
     }
 }
 
@@ -599,6 +609,11 @@ fn pause_frames_construct_and_load_only_from_one_to_twenty() {
     assert_eq!(PauseFrames::new(LAST_PAUSE_FRAME).unwrap().one_more(), None);
     for outside in [0, AFTER_PAUSE_END] {
         assert_eq!(PauseFrames::new(outside), None);
-        assert!(toml::from_str::<Loaded<PauseFrames>>(&format!("value = {outside}")).is_err());
+        assert_eq!(
+            toml::from_str::<Loaded<PauseFrames>>(&format!("value = {outside}"))
+                .ok()
+                .map(|loaded| loaded.value),
+            None
+        );
     }
 }
