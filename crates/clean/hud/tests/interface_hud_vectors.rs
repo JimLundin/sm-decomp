@@ -1380,16 +1380,16 @@ mod convert {
         expected: Option<&Layout>,
         pieces: &FigurePieces,
     ) -> Result<Vec<String>, String> {
-        let (actual_picture, mut problems) = match (picture, status, expected) {
-            (None, _, Some(_)) => return Err("a refused picture has no figures".into()),
-            (None, CountdownExpected::Unsupported, None) => return Ok(Vec::new()),
-            (None, CountdownExpected::Pass, None) => {
-                return Ok(vec!["the picture was refused".to_owned()]);
-            }
-            (Some(unexpected), CountdownExpected::Unsupported, _) => {
-                (unexpected, vec!["expected the picture refused".into()])
-            }
-            (Some(shown), CountdownExpected::Pass, _) => (shown, Vec::new()),
+        let Some(actual_picture) = picture else {
+            return match (status, expected) {
+                (_, Some(_)) => Err("a refused picture has no figures".into()),
+                (CountdownExpected::Unsupported, None) => Ok(Vec::new()),
+                (CountdownExpected::Pass, None) => Ok(vec!["the picture was refused".to_owned()]),
+            };
+        };
+        let mut problems = match status {
+            CountdownExpected::Unsupported => vec!["expected the picture refused".into()],
+            CountdownExpected::Pass => Vec::new(),
         };
         let laid = actual_picture.layout(pieces).map(|laid| Layout {
             figures: laid.figures.to_vec(),
@@ -1421,8 +1421,8 @@ mod convert {
 
         fn expected_layout(&self) -> Result<Option<Layout>, String> {
             let given = (self.figures.as_slice(), self.colours, self.draw.as_ref());
-            let (colours, count) = match given {
-                ([], None, None) => return Ok(None),
+            match given {
+                ([], None, None) => Ok(None),
                 (
                     [_, ..],
                     Some(colours),
@@ -1430,15 +1430,13 @@ mod convert {
                         placing: PlacingIn::Capped,
                         count,
                     }),
-                ) => (colours, count),
-                _ => return Err("a layout gives its figures, colours and draw, or none".into()),
-            };
-            let figures = self.figures.iter().map(placed_figure).collect();
-            Ok(Some(Layout {
-                figures,
-                colours,
-                draw: Draw::Capped(Pieces(count)),
-            }))
+                ) => Ok(Some(Layout {
+                    figures: self.figures.iter().map(placed_figure).collect(),
+                    colours,
+                    draw: Draw::Capped(Pieces(count)),
+                })),
+                _ => Err("a layout gives its figures, colours and draw, or none".into()),
+            }
         }
     }
 
