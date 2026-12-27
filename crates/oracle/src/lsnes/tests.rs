@@ -251,3 +251,70 @@ fn populated_log_keeps_the_last_twenty_lines_in_order() {
     std::fs::write(&path, format!("older\n0\n{tail}\n")).unwrap();
     assert_eq!(log_tail(&path), tail);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_broken_request_pipe_remains_primary_when_the_log_is_unreadable() -> Result<(), OracleError> {
+    let sandbox = super::protocol_tests::Sandbox::new();
+    let directory = create_session_directory(sandbox.path(), SystemTime::now()).unwrap();
+    std::fs::create_dir(directory.join(LUA_LOG)).unwrap();
+    let mut command = Command::new("sh");
+    let _ = command.args(["-c", "exec 0<&-; printf 'ready\\n'; exec sleep 30"]);
+    let mut session = Lsnes::launch(command, directory.clone(), None, SessionDirectory::Remove)?;
+    let ready = session
+        .replies
+        .recv_timeout(Duration::from_secs(10))
+        .unwrap();
+    assert_eq!(ready.unwrap(), "ready");
+    assert!(session.child.try_wait().unwrap().is_none());
+    let failure = match session.step(Pad(0)).unwrap_err() {
+        OracleError::Lsnes(failure) => Ok(failure),
+        other @ (OracleError::Rom | OracleError::State | OracleError::Watch) => Err(other),
+    }?;
+    assert!(matches!(
+        failure.cause,
+        Cause::Request(ref error) if error.kind() == ErrorKind::BrokenPipe
+    ));
+    assert_eq!(failure.step, 0);
+    assert_eq!(failure.pid, session.child.id());
+    assert!(failure.report.contains("Lua log:\n[unreadable:"));
+    drop(session);
+    assert!(directory.is_dir());
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn quit_timeout_forces_termination_before_removing_the_session() {
+    let sandbox = super::protocol_tests::Sandbox::new();
+    let directory = create_session_directory(sandbox.path(), SystemTime::now()).unwrap();
+    let ack = sandbox.path().join("quit");
+    let mut command = Command::new("sh");
+    let _ = command
+        .args([
+            "-c",
+            "IFS= read -r request && [ \"$request\" = Q ] || exit 1; printf quit > \"$1\"; exec sleep 30",
+            "oracle-test",
+        ])
+        .arg(&ack);
+    let session =
+        Lsnes::launch(command, directory.clone(), None, SessionDirectory::Remove).unwrap();
+    let pid = session.child.id();
+    let started = Instant::now();
+    drop(session);
+    assert_eq!(std::fs::read(ack).unwrap(), b"quit");
+    let elapsed = started.elapsed();
+    assert!(elapsed >= QUIT_TIMEOUT);
+    assert!(
+        elapsed < Duration::from_secs(20),
+        "child reached its rescue exit instead of being killed after the quit timeout ({elapsed:?})"
+    );
+    assert!(!directory.exists());
+
+    let result = Command::new("kill")
+        .args(["-0", &pid.to_string()])
+        .stderr(Stdio::null())
+        .status()
+        .unwrap();
+    assert!(!result.success(), "child {pid} is still present after Drop");
+}
