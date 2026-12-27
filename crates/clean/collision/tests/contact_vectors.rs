@@ -274,18 +274,39 @@ fn puff_edges_keep_their_contact_boundaries_across_zero() {
 #[test]
 fn vector_schema_rejects_unknown_keys_and_capabilities() {
     assert!(toml::from_str::<Suite>("vector = []\nunknown = true").is_err());
-    assert!(toml::from_str::<Shot>("kind = 'Missile'").is_err());
-    assert!(
+    assert_eq!(
+        toml::from_str::<Shot>("kind = 'Missile'")
+            .ok()
+            .map(Shot::contact),
+        None
+    );
+    assert_eq!(
         toml::from_str::<Shot>(
             "kind = 'Power'\ncentre = [0, 0]\nradius = [0, 0]\nconsumed = 'Consumed'"
         )
-        .is_ok()
+        .map(Shot::contact)
+        .unwrap(),
+        ContactShot::Power {
+            figure: Hitbox {
+                centre: Pair {
+                    x: Wrapping(0),
+                    y: Wrapping(0)
+                },
+                radius: Pair {
+                    x: Wrapping(0),
+                    y: Wrapping(0)
+                },
+            },
+            consumed: ShotConsumption::Consumed,
+        },
     );
-    assert!(
+    assert_eq!(
         toml::from_str::<Shot>(
             "kind = 'Power'\ncentre = [0, 0]\nradius = [0, 0]\nconsumed = false"
         )
-        .is_err()
+        .ok()
+        .map(Shot::contact),
+        None
     );
 }
 
@@ -299,7 +320,17 @@ enemies_time = "Running"
 processing_membership = "Present"
 protection = 0
 "#;
-    assert!(toml::from_str::<Conditions>(source).is_ok());
+    assert_eq!(
+        toml::from_str::<Conditions>(source).unwrap().facts(),
+        ContactConditions {
+            actor_updates: ActorUpdates::Enabled,
+            interactions: Interactions::Enabled,
+            samus_time: ContactTime::Running,
+            enemies_time: ContactTime::Running,
+            processing_membership: ProcessingMembership::Present,
+            protection_remaining: ProtectionFrames(0),
+        },
+    );
     for (key, case, boolean) in [
         ("actor_updates", "Enabled", "true"),
         ("interactions", "Enabled", "true"),
@@ -311,7 +342,13 @@ protection = 0
             &format!("{key} = \"{case}\""),
             &format!("{key} = {boolean}"),
         );
-        assert!(toml::from_str::<Conditions>(&old).is_err(), "{key}");
+        assert_eq!(
+            toml::from_str::<Conditions>(&old)
+                .ok()
+                .map(|parsed| parsed.facts()),
+            None,
+            "{key}"
+        );
     }
 }
 
