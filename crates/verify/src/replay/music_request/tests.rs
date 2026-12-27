@@ -121,10 +121,10 @@ fn queued_room_changes_keep_write_order_across_the_ring() {
 fn invented_names_and_room_silence_are_invalid_active_choices() {
     let mut wram = music_memory();
     write_word(&mut wram, CURRENT_TRACK, 0x80);
-    assert!(reply(&wram).is_err());
+    assert_eq!(reply(&wram).ok().map(|heard| heard.track), None);
     write_word(&mut wram, CURRENT_TRACK, 9);
     write_word(&mut wram, CURRENT_SET, 0x2e);
-    assert!(reply(&wram).is_err());
+    assert_eq!(reply(&wram).ok().map(|heard| heard.set), None);
     write_word(&mut wram, CURRENT_SET, 0x2d);
     assert_eq!(reply(&wram).unwrap().track, track_at(9).unwrap());
     assert!(
@@ -171,7 +171,12 @@ fn a_saved_countdown_keeps_the_active_command_and_waiting_order() {
         write_word(&mut bad, offset, value);
         assert!(read_state(&bad, SetUpload::Idle).is_err());
     }
-    assert!(read_state(&wram, SetUpload::InProgress).is_err());
+    assert_eq!(
+        read_state(&wram, SetUpload::InProgress)
+            .ok()
+            .map(|saved| saved.active),
+        None
+    );
 }
 
 #[test]
@@ -191,5 +196,10 @@ fn a_pending_set_load_is_distinct_from_a_queued_set() {
     let stranded = restore(&wram, SetUpload::Idle);
     assert_eq!(stranded.checkpoint().left_behind.get(), 1);
     assert!(stranded.reply().waiting.is_waiting());
-    assert!(read_state(&wram, SetUpload::InProgress).is_err());
+    assert_eq!(
+        read_state(&wram, SetUpload::InProgress)
+            .ok()
+            .map(|saved| saved.active),
+        None
+    );
 }
