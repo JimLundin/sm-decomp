@@ -118,7 +118,10 @@ fn a_pending_intro_end_cannot_resume_on_the_first_page() {
         SceneContent::Intro(Box::new(scene()), bank.into()),
         crate::production::Rules::default(),
     );
-    assert!(result.is_err());
+    assert!(matches!(
+        result,
+        Err(crate::production::AdmissionFault::WrongScope)
+    ));
 }
 
 fn held(game: &Production) -> &State {
@@ -210,7 +213,10 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
 #[test]
 fn a_japanese_setting_is_not_played() {
     let state = fading();
-    assert!(admit(Language::Japanese, state.intro, state.colours).is_err());
+    assert!(matches!(
+        admit(Language::Japanese, state.intro, state.colours),
+        Err(scenes::intro::UnsupportedLanguage(Language::Japanese))
+    ));
 }
 
 #[test]
