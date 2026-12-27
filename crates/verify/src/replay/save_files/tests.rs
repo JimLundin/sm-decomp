@@ -41,6 +41,13 @@ fn cartridge_projection_imports_nonzero_selected_cells() {
     assert_eq!(decoded.maps[Area::Crateria].as_slice()[selected], 0xac);
     assert_eq!(decoded.maps[Area::Crateria].as_slice()[unselected], 0);
     assert_eq!(decoded.maps[Area::Ceres].as_slice()[selected], 0);
+    let nonzero_cells = decoded
+        .maps
+        .values()
+        .flat_map(super::ExploredCells::as_slice)
+        .filter(|&&cell| cell != 0)
+        .count();
+    assert_eq!(nonzero_cells, 1);
 }
 
 #[test]
