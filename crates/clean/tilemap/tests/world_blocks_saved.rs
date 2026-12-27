@@ -86,24 +86,25 @@ fn packed_slopes_save_named_flags() {
 #[test]
 fn saved_terrain_rejects_boolean_quarters_and_flags() {
     for boolean in ["false", "true"] {
-        assert!(toml::from_str::<DoorMark>(&format!("door = 128\nflag = {boolean}")).is_err());
-        assert!(
-            toml::from_str::<SlopeMark>(&format!(
+        assert_eq!(
+            toml::from_str::<DoorMark>(&format!("door = 128\nflag = {boolean}"))
+                .ok()
+                .map(|door| door.flag),
+            None
+        );
+        assert_eq!(toml::from_str::<SlopeMark>(&format!(
                 "geometry.Quarters = [[{boolean}, \"Solid\"], [\"Solid\", \"Open\"]]\nflag = \"Clear\""
-            ))
-            .is_err()
-        );
-        assert!(
-            toml::from_str::<SlopeMark>(&format!(
+            )).ok().map(|slope| slope.geometry), None);
+        assert_eq!(toml::from_str::<SlopeMark>(&format!(
                 "geometry.Quarters = [[\"Open\", \"Solid\"], [\"Solid\", \"Open\"]]\nflag = {boolean}"
-            ))
-            .is_err()
-        );
-        assert!(
+            )).ok().map(|slope| slope.flag), None);
+        assert_eq!(
             toml::from_str::<PackedSlope>(&format!(
                 "shape = 4\nflip = \"None\"\nflag = {boolean}\n[at]\nx = 1\ny = 2"
             ))
-            .is_err()
+            .ok()
+            .map(|slope| slope.flag),
+            None
         );
     }
 }
@@ -247,7 +248,12 @@ fn door_declarations_keep_their_order_and_refuse_duplicate_keys() {
         },
     ] {
         let duplicate = [first.clone(), repeated];
-        assert!(loads::<DoorExits>(&saved(&duplicate)).is_err());
+        assert_eq!(
+            loads::<DoorExits>(&saved(&duplicate))
+                .ok()
+                .map(|loaded_exits| loaded_exits.iter().count()),
+            None
+        );
         assert_eq!(DoorExits::new(duplicate), Err(DuplicateDoor(first.key)));
     }
 }
@@ -303,17 +309,32 @@ fn room_cells_load_only_through_their_size_check() {
         assert_eq!(cell.mark, Mark::Number(0));
         assert_eq!(cell.look, Look::unflipped(Picture::new(0).unwrap()));
     }
-    assert!(
-        loads::<RoomCells>(&saved_room(2, 3)).is_err(),
+    assert_eq!(
+        loads::<RoomCells>(&saved_room(2, 3))
+            .ok()
+            .map(|loaded_room| loaded_room.cells().len()),
+        None,
         "no whole rows"
     );
-    assert!(
-        loads::<RoomCells>(&saved_room(0, 0)).is_err(),
+    assert_eq!(
+        loads::<RoomCells>(&saved_room(0, 0))
+            .ok()
+            .map(|loaded_room| loaded_room.width()),
+        None,
         "no cells across"
     );
-    assert!(loads::<RoomCells>(&saved_room(1, 0)).is_err(), "no cells");
-    assert!(
-        loads::<RoomCells>(&saved_room(255, 12_810)).is_err(),
+    assert_eq!(
+        loads::<RoomCells>(&saved_room(1, 0))
+            .ok()
+            .map(|loaded_room| loaded_room.cells().len()),
+        None,
+        "no cells"
+    );
+    assert_eq!(
+        loads::<RoomCells>(&saved_room(255, 12_810))
+            .ok()
+            .map(|loaded_room| loaded_room.cells().len()),
+        None,
         "past 12,800 cells"
     );
 }
@@ -624,7 +645,13 @@ fn the_screens_load_only_as_50() {
     assert!(loads::<Screens>(&saved_screens(SCREEN_COUNT - 1)).is_err());
     assert!(loads::<Screens>(&saved_screens(SCREEN_COUNT + 1)).is_err());
     let no_room = saved_screens(SCREEN_COUNT).replace("across = 1", "across = 0");
-    assert!(loads::<Screens>(&no_room).is_err(), "a room of no screens");
+    assert_eq!(
+        loads::<Screens>(&no_room)
+            .ok()
+            .map(|loaded_screens| loaded_screens.size),
+        None,
+        "a room of no screens"
+    );
 }
 
 #[test]
