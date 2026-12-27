@@ -59,8 +59,8 @@ impl StationLists {
             .filter(|&other| other > first)
             .min()
             .ok_or_else(|| read.refused(Why::Layout))?;
-        let span = end.wrapping_sub(first);
-        if span % ENTRY == 0 {
+        let span = end.strict_sub(first);
+        if span.is_multiple_of(ENTRY) {
             Ok(span / ENTRY)
         } else {
             Err(read.refused(Why::Layout))
@@ -114,7 +114,7 @@ pub fn starts(rom: Lorom<'_>) -> Result<Starts, Refused> {
 fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refused> {
     let at = read.advance(
         RomAddress::new(LIST_BANK, list),
-        usize::from(key.number).wrapping_mul(usize::from(ENTRY)),
+        usize::from(key.number).strict_mul(usize::from(ENTRY)),
     )?;
     let [room, door, _, view_x, view_y, offset_y, offset_x] = read.word_array(at)?;
     Ok(StartPlace {
@@ -126,8 +126,13 @@ fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refus
         },
         view: (view_x, view_y),
         her: (
-            view_x.wrapping_add(MIDDLE).wrapping_add(offset_x),
-            view_y.wrapping_add(offset_y),
+            types::bounded::add_words(
+                types::bounded::add_words(view_x, MIDDLE).value.get(),
+                offset_x,
+            )
+            .value
+            .get(),
+            types::bounded::add_words(view_y, offset_y).value.get(),
         ),
     })
 }
