@@ -219,11 +219,13 @@ impl Run {
         let topped = self.gain(rules.limits(gait), rules);
         self.way = ahead;
         match drift {
-            Drift::Spin => return self.spin_drift(topped, facing, pad),
-            Drift::WallJump => self.carry = Carry::CarriesOn,
-            Drift::Ground | Drift::Air | Drift::BallAir => {}
+            Drift::Spin => self.spin_drift(topped, facing, pad),
+            Drift::WallJump => {
+                self.carry = Carry::CarriesOn;
+                Stride::SpeedAndDash
+            }
+            Drift::Ground | Drift::Air | Drift::BallAir => Stride::SpeedAndDash,
         }
-        Stride::SpeedAndDash
     }
 
     const fn spin_drift(&mut self, topped: SpeedGain, facing: Facing, pad: Buttons) -> Stride {
