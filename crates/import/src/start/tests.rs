@@ -18,7 +18,12 @@ fn the_new_games_colour_row_is_her_row_of_sixteen_words() {
     put(&mut image, 0x0d_0180, &row);
     let start = super::import(Lorom::new(&image)).unwrap();
     assert_eq!(start.her_row.0[3].bits(), 0x0103);
-    assert!(super::import(Lorom::new(&image[..0x4000])).is_err());
+    assert_eq!(
+        super::import(Lorom::new(&image[..0x4000]))
+            .err()
+            .map(|error| error.why),
+        Some(super::Why::Outside)
+    );
 }
 
 const AREAS: usize = 0x44b5;
@@ -102,18 +107,38 @@ fn each_area_but_debug_lists_its_start_places_up_to_the_next_list() {
 fn a_list_that_is_not_whole_entries_or_has_no_end_is_refused() {
     let mut image = lists([0x13, 1, 2, 1, 1, 1, 2, 3]);
     put(&mut image, 0x44b7, &[0xd10b]);
-    assert!(super::starts(Lorom::new(&image)).is_err());
+    assert_eq!(
+        super::starts(Lorom::new(&image))
+            .err()
+            .map(|error| error.why),
+        Some(super::Why::Layout)
+    );
     let mut changed_image = lists([0x13, 1, 2, 1, 1, 1, 2, 3]);
     put(&mut changed_image, 0x44c3, &[FIRST]);
-    assert!(super::starts(Lorom::new(&changed_image)).is_err());
+    assert_eq!(
+        super::starts(Lorom::new(&changed_image))
+            .err()
+            .map(|error| error.why),
+        Some(super::Why::Layout)
+    );
 }
 
 #[test]
 fn a_named_start_beyond_its_list_is_refused() {
     let image = lists([0x12, 1, 2, 1, 1, 1, 2, 3]);
-    assert!(super::starts(Lorom::new(&image)).is_err());
+    assert_eq!(
+        super::starts(Lorom::new(&image))
+            .err()
+            .map(|error| error.why),
+        Some(super::Why::Unknown)
+    );
     let alternate_image = lists([0x13, 1, 2, 1, 1, 1, 0, 3]);
-    assert!(super::starts(Lorom::new(&alternate_image)).is_err());
+    assert_eq!(
+        super::starts(Lorom::new(&alternate_image))
+            .err()
+            .map(|error| error.why),
+        Some(super::Why::Layout)
+    );
 }
 
 #[test]
@@ -138,7 +163,10 @@ fn beam_source_must_match_the_published_transfer() {
     let mut image = vec![0; 0x10_0000];
     let pointer = super::RomAddress::new(0x90, 0xc3b1);
     crate::rom::write_test_words(&mut image, pointer, &[0xf200]);
-    assert!(super::beam_tiles(Lorom::new(&image)).is_ok());
+    assert!(matches!(
+        super::beam_tiles(Lorom::new(&image)),
+        Ok(sheet) if data::assets::landing_site::BEAM_LAYOUT.accepts(&sheet)
+    ));
     crate::rom::write_test_words(&mut image, pointer, &[0x8100]);
     let error = super::beam_tiles(Lorom::new(&image)).unwrap_err();
     assert_eq!(error.why, super::Why::Layout);
