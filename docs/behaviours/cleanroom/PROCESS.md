@@ -177,15 +177,18 @@ native CLI 2.1.357.
 Use the same branch, base, role and brief for preflight and launch. Preflight selects
 the role's readable and writable paths and runs synthetic sandbox checks. On success,
 it prints the operator command ending in `--run`. Run that command from the main
-checkout with a dedicated API key and its trusted HTTPS API base URL supplied together
+checkout with a dedicated credential and its trusted HTTPS API base URL supplied together
 in the operator's environment:
 
 - Codex uses `SM_CLEANROOM_OPENAI_API_KEY` and `SM_CLEANROOM_OPENAI_BASE_URL`.
-- Claude Code review uses `SM_CLEANROOM_ANTHROPIC_API_KEY` and
-  `SM_CLEANROOM_ANTHROPIC_BASE_URL`.
+- Claude Code review uses `SM_CLEANROOM_ANTHROPIC_BASE_URL` with exactly one of
+  `SM_CLEANROOM_ANTHROPIC_API_KEY` or `SM_CLEANROOM_ANTHROPIC_AUTH_TOKEN`. Both modes
+  use restricted startup and the same read-only tools. API-key mode also uses `--bare`.
+  Native-token mode uses explicit discovery and background activity restrictions.
 
-Set the base URL authorized for the key. The guarded launcher requires both values and
-refuses an invalid base URL before starting the provider session. Use an HTTPS hostname
+Set the base URL authorized for the credential. The guarded launcher stops before opening
+a provider session if the credential or base URL is missing, the base URL is invalid, or
+both Claude Code credential variables are nonempty. Use an HTTPS hostname
 with an optional API path. The launcher rejects custom ports, user information, queries
 and fragments. It isolates the provider from ambient credentials, routing and proxy
 settings. Preflight uses synthetic data and requires no live credentials. The launcher
@@ -208,7 +211,9 @@ with the intended tools and configuration. Exercise allowed operations and verif
 reads and writes through agent tools and available subprocesses. Include synthetic canaries
 outside the worktree and in Git history. Check that the reviewer can use the test results
 and report without changing source, and that the root can record an implementer's allowed
-changes. Authenticated smoke is pending for Codex and the read-only Claude Code reviewer.
+changes. Offline authentication status confirms that the isolated Claude Code client
+recognizes a synthetic native token. Authenticated smoke is pending for Codex and both
+Claude Code reviewer modes.
 
 ## One engine, built from shared mechanisms
 
