@@ -223,6 +223,7 @@ impl Sprite {
         Pair { x, y }: Pair<u8>,
         ObjectSize { width, height }: ObjectSize,
     ) -> Option<SpriteTile> {
+        const NAME_ROW_TILES: usize = 16;
         let flip_x = AxisFlip::from_mask(u16::from(self.attributes & 0x40));
         let flip_y = AxisFlip::from_mask(u16::from(self.attributes & 0x80));
         let shown_x = self.tile_x(x);
@@ -236,20 +237,19 @@ impl Sprite {
         if columns == 0 || rows == 0 {
             return None;
         }
-        let base = usize::from(settings & 7).wrapping_mul(OBJECT_BANK);
-        let name_gap =
-            (usize::from((settings >> 3) & 3).wrapping_add(1)).wrapping_mul(OBJECT_NAME_GAP);
-        let page = base.wrapping_add(usize::from(self.attributes & 1).wrapping_mul(name_gap));
-        let colour = CGRAM_OBJECT_FIRST.wrapping_add(
-            usize::from((self.attributes >> 1) & 7).wrapping_mul(render::ROW_COLOURS),
-        );
+        let base = usize::from(settings & 7).strict_mul(OBJECT_BANK);
+        let name_gap = (usize::from((settings >> 3) & 3).strict_add(1)).strict_mul(OBJECT_NAME_GAP);
+        let page = base.strict_add(usize::from(self.attributes & 1).strict_mul(name_gap));
+        let colour = CGRAM_OBJECT_FIRST
+            .strict_add(usize::from((self.attributes >> 1) & 7).strict_mul(render::ROW_COLOURS));
         let tile = usize::from(self.tile);
-        let column = tile.wrapping_add(usize::from(flipped_offset(x, width, flip_x))) & 0x0f;
+        let column =
+            tile.strict_add(usize::from(flipped_offset(x, width, flip_x))) % NAME_ROW_TILES;
         let row = tile
-            .wrapping_add(usize::from(flipped_offset(y, height, flip_y)).wrapping_mul(16))
+            .strict_add(usize::from(flipped_offset(y, height, flip_y)).strict_mul(NAME_ROW_TILES))
             & 0xf0;
-        let address = page.wrapping_add((row | column).wrapping_mul(TILE_WORDS))
-            & (game::state::video::VRAM_WORDS - 1);
+        let address =
+            page.strict_add((row | column).strict_mul(TILE_WORDS)) % game::state::video::VRAM_WORDS;
         Some(SpriteTile {
             address,
             colour,
