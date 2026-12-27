@@ -127,11 +127,12 @@ fn invented_names_and_room_silence_are_invalid_active_choices() {
     assert_eq!(reply(&wram).ok().map(|heard| heard.set), None);
     write_word(&mut wram, CURRENT_SET, 0x2d);
     assert_eq!(reply(&wram).unwrap().track, track_at(9).unwrap());
-    assert!(
+    assert_eq!(
         QueueEntry::requested(&MusicRequest::usual(MusicChange::Track(MusicTrack::new(
             "invented".into()
         ))))
-        .is_err()
+        .err(),
+        Some(crate::replay::data_failure(None, "music offer")),
     );
 }
 
@@ -169,7 +170,16 @@ fn a_saved_countdown_keeps_the_active_command_and_waiting_order() {
     ] {
         let mut bad = wram.clone();
         write_word(&mut bad, offset, value);
-        assert!(read_state(&bad, SetUpload::Idle).is_err());
+        assert_eq!(
+            read_state(&bad, SetUpload::Idle).err(),
+            Some(crate::replay::data_failure(
+                None,
+                match offset {
+                    START | NEXT => "music queue cursor",
+                    _ => "music queue state",
+                }
+            )),
+        );
     }
     assert_eq!(
         read_state(&wram, SetUpload::InProgress)
