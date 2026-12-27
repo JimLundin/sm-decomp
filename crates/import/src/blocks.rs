@@ -112,7 +112,7 @@ const fn bomb(name: &'static str, touch: u16) -> Entry {
     Entry {
         name,
         setup: BOMB_HIT,
-        plm: touch.wrapping_add(BOMB_HIT_AFTER),
+        plm: types::bounded::add_words(touch, BOMB_HIT_AFTER).value.get(),
         revealed: Revealed::None,
         touched: Some(touch),
     }
@@ -314,13 +314,18 @@ impl PatternCursor {
         Place::new(PLM_BANK, self.at)
     }
 
+    const fn step_word(&mut self) {
+        let types::bounded::Sum { value, carry: _ } = types::bounded::add_words(self.at, 2);
+        self.at = value.get();
+    }
+
     fn follow(&mut self, next: u16) {
         let [x, y] = next.to_le_bytes();
         self.offset = Pair {
             x: i16::from(x.cast_signed()),
             y: i16::from(y.cast_signed()),
         };
-        self.at = self.at.wrapping_add(2);
+        self.step_word();
     }
 
     fn line(&mut self, read: Reader<'_>) -> Result<PatternLine, Refused> {
@@ -334,12 +339,12 @@ impl PatternCursor {
         if count == 0 {
             return Err(read.refused(Why::Layout));
         }
-        self.at = self.at.wrapping_add(2);
+        self.step_word();
         let mut cells = Vec::with_capacity(usize::from(count));
         for _ in 0..count {
             let block = read.word(self.place())?;
             cells.push(pattern_cell(block).ok_or_else(|| read.refused(Why::Unknown))?);
-            self.at = self.at.wrapping_add(2);
+            self.step_word();
         }
         Ok(PatternLine {
             offset: self.offset,
@@ -408,12 +413,16 @@ enum Instruction {
     End,
 }
 
+fn read_next_word(read: Reader<'_>, location: Place) -> Result<u16, Refused> {
+    let types::bounded::Sum { value, carry: _ } = types::bounded::add_words(location.offset, 2);
+    read.word(Place::new(location.bank, value.get()))
+}
+
 impl Instruction {
     fn read(read: Reader<'_>, location: Place) -> Result<Self, Refused> {
         let word = read.word(location)?;
         if word == op::GO_TO {
-            read.word(Place::new(location.bank, location.offset.wrapping_add(2)))
-                .map(Self::Jump)
+            read_next_word(read, location).map(Self::Jump)
         } else if let Some(offer) = crate::audio::block_offer(read, location, word)? {
             Ok(Self::Advance {
                 step: Step::Signal(offer),
@@ -428,7 +437,7 @@ impl Instruction {
             Ok(Self::End)
         } else if word < INSTRUCTION {
             let hold = content_frames(word).ok_or_else(|| read.refused(Why::Range))?;
-            let draw = read.word(Place::new(location.bank, location.offset.wrapping_add(2)))?;
+            let draw = read_next_word(read, location)?;
             Ok(Self::Advance {
                 step: Step::Show {
                     shows: pattern(read, draw)?,
@@ -480,7 +489,8 @@ impl ScriptWalk {
 
     fn advance(&mut self, step: Step<Blocks>, bytes: u16) {
         self.append(step);
-        self.cursor = self.cursor.wrapping_add(bytes);
+        let types::bounded::Sum { value, carry: _ } = types::bounded::add_words(self.cursor, bytes);
+        self.cursor = value.get();
     }
 
     const fn jump(&mut self, destination: u16) {
@@ -505,7 +515,7 @@ fn script(read: Reader<'_>, at: u16) -> Result<ImportedScript, Refused> {
 }
 
 fn list(read: Reader<'_>, plm: u16) -> Result<u16, Refused> {
-    read.word(Place::new(PLM_BANK, plm.wrapping_add(2)))
+    read_next_word(read, Place::new(PLM_BANK, plm))
 }
 
 #[derive(Clone, Copy)]
