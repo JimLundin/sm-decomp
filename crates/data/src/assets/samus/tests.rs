@@ -91,8 +91,11 @@ fn samus_strip_content_round_trips_and_refuses_invalid_tiles() {
         TileSheet(vec![Tile([[16; 8]; 8])]),
     ] {
         let encoded_tiles = canonical::try_to_bytes(&sample).unwrap();
-        assert!(TileStrip::new(sample).is_none());
-        assert!(canonical::from_bytes::<TileStrip>(&encoded_tiles).is_err());
+        assert_eq!(TileStrip::new(sample), None);
+        assert_eq!(
+            canonical::from_bytes::<TileStrip>(&encoded_tiles),
+            Err(canonical::DecodeError::Refused),
+        );
     }
 }
 
@@ -184,8 +187,14 @@ fn pose_art_admission_rejects_duplicate_figure_and_id_rows() {
     let admitted = put(vec![clip.clone()], vec![other.clone()]).unwrap();
     let wire = canonical::try_to_bytes(&admitted).unwrap();
     assert_eq!(canonical::from_bytes::<SamusAssets>(&wire), Ok(admitted));
-    assert!(put(vec![clip.clone(), clip], vec![other.clone()]).is_err());
-    assert!(put(Vec::new(), vec![other.clone(), other]).is_err());
+    assert_eq!(
+        put(vec![clip.clone(), clip], vec![other.clone()]).err(),
+        Some("duplicate Samus pose art")
+    );
+    assert_eq!(
+        put(Vec::new(), vec![other.clone(), other]).err(),
+        Some("duplicate unkeyed Samus pose")
+    );
 }
 
 #[test]
