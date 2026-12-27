@@ -447,7 +447,7 @@ impl VersionSource {
         } else {
             Err(room_refusal(room, "level size", Why::Layout))
         }?;
-        let screens = usize::from(size.width).wrapping_mul(usize::from(size.height));
+        let screens = size.count();
         if state.scroll_areas.len() >= screens {
             Ok(())
         } else {

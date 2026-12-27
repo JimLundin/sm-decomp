@@ -250,8 +250,7 @@ impl Rooms {
         index: usize,
         version: &world::Version,
     ) -> Result<(), InvalidContent> {
-        let screens =
-            usize::from(u16::from(room.size.width).saturating_mul(u16::from(room.size.height)));
+        let screens = room.size.count();
         if screens == 0
             || version.level.len() != room.size.blocks()
             || version.scrolls.len() < screens

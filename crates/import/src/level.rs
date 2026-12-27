@@ -71,7 +71,7 @@ pub(crate) fn scroll_areas(
     size: Screens,
 ) -> Result<Vec<ScrollArea>, Refused> {
     let width = usize::from(size.width);
-    let screens = width.wrapping_mul(usize::from(size.height));
+    let screens = size.count();
     match ScrollSource::decode(pointer) {
         ScrollSource::Table(address) => Ok(Reader::new(rom, "scroll areas")
             .bytes(address, SCROLL_TABLE_BYTES)?

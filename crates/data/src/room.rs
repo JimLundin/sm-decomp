@@ -133,15 +133,18 @@ pub struct Screens {
 
 impl Screens {
     #[must_use]
+    pub fn count(self) -> usize {
+        usize::from(self.width).strict_mul(usize::from(self.height))
+    }
+
+    #[must_use]
     pub fn blocks_across(self) -> u16 {
-        u16::from(self.width).wrapping_mul(16)
+        u16::from(self.width).strict_mul(16)
     }
 
     #[must_use]
     pub fn blocks(self) -> usize {
-        usize::from(self.width)
-            .wrapping_mul(usize::from(self.height))
-            .wrapping_mul(256)
+        self.count().strict_mul(256)
     }
 }
 
