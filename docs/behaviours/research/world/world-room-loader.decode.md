@@ -1,8 +1,6 @@
 # The room loader: sources and harness note
 
-Companion to [the room loader](../../world/world-room-loader.md). Observer and integrator material;
-the
-implementer's export holds none of it.
+Companion to [the room loader](../../world/world-room-loader.md). Observer and integrator material.
 
 ## Sources, by entry
 

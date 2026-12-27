@@ -11,8 +11,7 @@ shaped by the **behaviour**, so a developer who reads it learns the game's rules
 
 ## Your workspace
 
-Your workspace is a worktree on your lane branch. Its settings deny you every file outside your
-material, and a denied read fails. You may read:
+Your workspace gives you the material for your role. You may read:
 - [DESIGN](../../../docs/behaviours/cleanroom/DESIGN.md): the design and the coding standards;
 - [MECHANISMS](../../../docs/behaviours/cleanroom/MECHANISMS.md): the mechanisms the models share,
   in
@@ -62,14 +61,16 @@ clean crates goes in a manifest, and your report names it.
    passes.
 6. **Check** each clean crate you changed with `cargo fmt -p <crate> --check`,
    `cargo clippy -p <crate> --all-targets -- -D warnings` and `cargo test -p <crate>`. Done when
-   all three pass. The root runs the code rules and the clean-room scan on your branch afterwards.
+   all three pass. In a Codex session, use `--locked --offline` for Clippy and tests.
+   The root runs the code rules and the clean-room scan on your branch afterwards.
 7. **Read your code as a newcomer would.** Each name says what it is and each function does one
    job. Use the Rust comment rule in DESIGN. Give source references in your report by spec entry
    id, file and item.
-8. **Commit** the manifests and the Rust files under `src/` and `tests/` of the clean crates
-   only, each message ending with the trailer `Role: implementer`. Stage each file by its path:
-   git sees every file you can't read as deleted. Leave `Cargo.lock` uncommitted. Done when
-   `git status` lists only those deletions.
+8. **Hand back** only the manifests and Rust files you changed under `src/` and `tests/` of
+   the clean crates. With Git available, stage each file by path and commit with the trailer
+   `Role: implementer`. Git shows the files you cannot read as deletions. Check that only
+   those deletions remain in `git status`. When Git is unavailable, list the changed paths
+   in your report for the root to commit. Leave `Cargo.lock` uncommitted.
 
 ## Gaps
 
@@ -80,9 +81,10 @@ later round brings the amended entry.
 
 ## Report
 
-Give the committed branch tip, the public interface you built, the checks' results and the
-number of passing vectors, your domain's and each other domain's whose crate you changed. Name each
-mechanism the model builds with, each neighbouring crate you changed and why, each module you added
-to `types`, and under Shape each thing a mechanism couldn't say, with the entry that needs it. List
-each unresolved entry under Gaps. Say whether you tried to read anything outside your material or
+Give the committed branch tip if you committed, the public interface you built, the checks'
+results and the number of passing vectors for your domain and each other domain whose crate
+you changed. Name each mechanism the model builds with, each neighbouring crate you changed
+and why, and each module you added to `types`. Under Shape, name each thing a mechanism
+couldn't say and the entry that needs it. List each unresolved entry under Gaps.
+Say whether you tried to read anything outside your material or
 used anything you remember about how the original game is programmed.

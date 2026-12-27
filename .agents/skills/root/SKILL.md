@@ -108,12 +108,11 @@ From the main checkout, with the toolchain's bin directory on `PATH`:
 1. Scan the brief with `cleanroom scan BRIEF`, and reword any `name` hit: it is usually an
    ordinary phrase that matches the lexicon.
 2. `cleanroom launch implementer lane/<domain>-rN PATH BASE BRIEF`, BASE being the spec's commit
-   on the round's branch. It makes the worktree, writes the settings beside it and prints the
-   `claude -p` command ([PROCESS](../../../docs/behaviours/cleanroom/PROCESS.md#the-deny-list)). Run
-   that
-   command in the background and read its last message as the report. Start the brief with the
-   line "Read .agents/skills/implementer/SKILL.md with the Read tool and follow it." A session
-   reads its skill file by path.
+   on the round's branch. Choose the
+   [launch provider](../../../docs/behaviours/cleanroom/PROCESS.md#launch-provider). Start its
+   session in the background and read its last message as the report. Start the brief
+   with the line "Read .agents/skills/implementer/SKILL.md and follow it." A session reads
+   its skill file by path.
 3. Check the branch ([PROCESS](../../../docs/behaviours/cleanroom/PROCESS.md#a-round), step 7). A
    round adds
    no crate: add the domain's `[[model]]` entry, with its area crate, on the round's branch
@@ -122,14 +121,17 @@ From the main checkout, with the toolchain's bin directory on `PATH`:
    with what
    it holds, how a spec states its rows and the specs that use it; the `mechanisms` suite
    refuses the branch until it is listed. Send anything that changes an item's logic back to the
-   implementer as a follow-up session: the printed command again, with the new brief.
+   implementer as a follow-up session in the same worktree with a new brief.
 
 The blind review (a domain's first round, or when the last round gate asked for one) runs after
 the check: `cleanroom launch reviewer lane/<domain>-rN-review PATH lane/<domain>-rN BRIEF`. Its
-brief is the line "Read .agents/skills/blind-reviewer/SKILL.md with the Read tool and follow it;
-it is your whole task." and the list of files the round changed.
+brief is the line "Read .agents/skills/blind-reviewer/SKILL.md and follow it. It is your whole
+task." followed by the list of changed files the reviewer may read. For Claude Code, run
+the affected crates' tests outside the session and include the test results and a diff limited
+to the reviewer's material.
 
-Delete a confined worktree and its settings file once its branch is landed or abandoned.
+Delete a confined worktree once its branch is landed or abandoned. For a Claude Code
+implementer, also delete the settings file beside its worktree.
 
 ## Lanes in flight
 

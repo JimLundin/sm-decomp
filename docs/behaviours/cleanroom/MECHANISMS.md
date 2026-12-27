@@ -5,9 +5,9 @@ its own rows. What a frame shows, in game terms, is in `crates/clean/render`; a 
 and their turns are in the area crate `actors`, and who touches whom in `collision`; the rest is
 in `crates/clean/types`. A screen's fade is rows of the screen's light, a colour cycle is rows
 of the colour effects, and a frame's draws go through the sprite budget. This list names each
-one, what it holds and how a spec states its rows. Every implementer's export carries it, and
-the `mechanisms` suite holds it to the modules of `types`, `render`, `actors` and
-`collision`.
+one, what it holds and how a spec states its rows. Implementers read it in their confined
+workspace. The `mechanisms` suite checks it against the modules of `types`, `render`, `actors`
+and `collision`.
 
 ## Building with a mechanism
 

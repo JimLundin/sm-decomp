@@ -7,7 +7,7 @@ Write the repository-side handoff for the next owner's task. Save it at
 `$TEMP/collab/<lane>/HANDOFF.md` in at most 60 lines. For a final report, send the path with the
 result. Check that the recipient can read both the note and every linked artifact under the
 [role visibility rules](../../../docs/behaviours/cleanroom/PROCESS.md#who-sees-what). A confined
-recipient receives the root's approved brief through the export procedure.
+recipient receives the root's approved brief through the confined launch.
 
 - **State** — Give the issue, stage, worktree, branch, fixed base and observed tip. Identify any uncommitted files and where they live. Link the receipt for each material claim to the revision it checked. Describe remaining proof and the reason it is pending.
 - **Next** — Name the next owner and first concrete action. Carry forward user decisions that affect this assignment, including their scope. Give the root the tracker update it needs.
