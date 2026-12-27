@@ -149,7 +149,12 @@ fn knockback_round_trips_within_its_range() {
     let encoded = toml::to_string(&saved_movement()).expect("state serializes");
     let past = encoded.replace("time_left = 45", "time_left = 46");
     assert_ne!(past, encoded, "the saved push time is written");
-    assert!(toml::from_str::<SavedMovement>(&past).is_err());
+    assert_eq!(
+        toml::from_str::<SavedMovement>(&past)
+            .ok()
+            .map(|saved| saved.samus.knockback.time_left),
+        None
+    );
 }
 
 #[test]
