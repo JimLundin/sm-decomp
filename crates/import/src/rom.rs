@@ -111,9 +111,9 @@ impl<'a> Lorom<'a> {
         if address.offset < 0x8000 {
             return Err(AddressError::NotRom(address));
         }
-        let offset = usize::from(address.bank & 0x7f)
-            .wrapping_mul(BANK_BYTES)
-            .wrapping_add(usize::from(address.offset & 0x7fff));
+        let bank = usize::from(address.bank & 0x7f);
+        let in_bank = usize::from(address.offset & 0x7fff);
+        let offset = (bank << BANK_BYTES.trailing_zeros()) | in_bank;
         if offset < self.image.len() {
             Ok(offset)
         } else {
