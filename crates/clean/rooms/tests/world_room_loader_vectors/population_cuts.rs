@@ -148,7 +148,7 @@ impl PopulationCuts {
         }
     }
 
-    fn start(&self, vectors: &[Vector], content: &LoaderContent) -> LivePassage {
+    fn start(&self, vectors: &[Vector], content: &LoaderContent, rules: &Rules) -> LivePassage {
         match (&self.load, &self.named_field_restore) {
             (Some(load), None) => {
                 assert_eq!(
@@ -161,7 +161,7 @@ impl PopulationCuts {
                     (None, Some(id)) => &vectors.iter().find(|row| row.id == *id).unwrap().before,
                     _ => panic!("{}: expected one load request", self.id),
                 };
-                load.begin((&self.id, &self.rules()), before, content)
+                load.begin((&self.id, rules), before, content)
             }
             (None, Some(saved)) => saved.restore(),
             _ => panic!("{}: expected one passage start", self.id),
@@ -608,7 +608,7 @@ fn population_draws_belong_to_the_reported_placement_cut() {
         vector_file::check_source(&row.id, &row.source).expect("the case source is recognized");
         assert!(!row.entries.is_empty(), "{}", row.id);
         let rules = row.rules();
-        let mut live = row.start(&rows.vector, &content);
+        let mut live = row.start(&rows.vector, &content, &rules);
         for (cut, input) in row.cuts.iter().enumerate() {
             live = live.cut(input, &rules, &format!("{} cut {cut}", row.id));
         }
