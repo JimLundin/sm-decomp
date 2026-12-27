@@ -269,23 +269,37 @@ pub(crate) fn state(record: &FrameRecord) -> Result<Cut, Outcome> {
     })
 }
 
+const MUSIC_RING_BYTES: core::num::NonZeroUsize = core::num::NonZeroUsize::new(16).unwrap();
+const STROKE_RING_BYTES: core::num::NonZeroUsize = core::num::NonZeroUsize::new(16).unwrap();
+const MUSIC_ENTRY_BYTES: usize = size_of::<u16>();
+
+fn ring_span(
+    first: usize,
+    tail: usize,
+    capacity: core::num::NonZeroUsize,
+    stride: usize,
+) -> impl Iterator<Item = usize> {
+    let length = tail.strict_add(capacity.get()).strict_sub(first) % capacity;
+    (0..length)
+        .step_by(stride)
+        .map(move |offset| first.strict_add(offset) % capacity)
+}
+
 pub(crate) fn music(before: &FrameRecord, after: &FrameRecord) -> Result<Option<u16>, Outcome> {
     let first = usize::from(word(&before.wram, MUSIC_TAIL)?);
     let tail = usize::from(word(&after.wram, MUSIC_TAIL)?);
     if [first, tail]
         .into_iter()
-        .any(|cursor| cursor >= 16 || !cursor.is_multiple_of(2))
+        .any(|cursor| cursor >= MUSIC_RING_BYTES.get() || !cursor.is_multiple_of(MUSIC_ENTRY_BYTES))
     {
         return Err(data_failure(None, "native warning music cursor"));
     }
-    let length = tail.wrapping_sub(first) % 16;
     let mut delay = None;
-    for offset in (0..length).step_by(2) {
-        let position = first.wrapping_add(offset) % 16;
-        if word(&after.wram, MUSIC_IDS.wrapping_add(position))? == 7 {
+    for position in ring_span(first, tail, MUSIC_RING_BYTES, MUSIC_ENTRY_BYTES) {
+        if word(&after.wram, MUSIC_IDS.strict_add(position))? == 7 {
             delay = Some(match delay {
                 Some(_) => Err(data_failure(None, "native warning music duplicate")),
-                None => word(&after.wram, MUSIC_DELAYS.wrapping_add(position)),
+                None => word(&after.wram, MUSIC_DELAYS.strict_add(position)),
             }?);
         }
     }
@@ -295,14 +309,12 @@ pub(crate) fn music(before: &FrameRecord, after: &FrameRecord) -> Result<Option<
 pub(crate) fn strokes(before: &FrameRecord, after: &FrameRecord) -> Result<u8, Outcome> {
     let first = usize::from(byte(&before.wram, STROKE_TAIL)?);
     let tail = usize::from(byte(&after.wram, STROKE_TAIL)?);
-    if first >= 16 || tail >= 16 {
+    if first >= STROKE_RING_BYTES.get() || tail >= STROKE_RING_BYTES.get() {
         return Err(data_failure(None, "native warning stroke cursor"));
     }
-    let length = tail.wrapping_sub(first) % 16;
     let mut count = 0u8;
-    for offset in 0..length {
-        let at = first.wrapping_add(offset) % 16;
-        if byte(&after.wram, STROKE_IDS.wrapping_add(at))? == 0x45 {
+    for at in ring_span(first, tail, STROKE_RING_BYTES, size_of::<u8>()) {
+        if byte(&after.wram, STROKE_IDS.strict_add(at))? == 0x45 {
             count = count.saturating_add(1);
         }
     }
