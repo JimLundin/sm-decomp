@@ -43,10 +43,14 @@ fn a_draw_names_its_placing() {
 fn a_table_is_a_multiple_of_sixteen_from_16_to_1024() {
     assert_eq!(TableSize::REFERENCE.slots(), 128);
     assert_eq!(TableSize::REFERENCE.reach(), 136);
-    assert!(TableSize::new(16).is_some());
+    assert_eq!(TableSize::new(16).map(TableSize::slots), Some(16));
     assert_eq!(TableSize::new(1024).map(TableSize::reach), Some(1088));
     for refused in [0, 8, 24 + 1, 1040] {
-        assert!(TableSize::new(refused).is_none(), "{refused}");
+        assert_eq!(
+            TableSize::new(refused).map(TableSize::slots),
+            None,
+            "{refused}"
+        );
     }
 }
 
