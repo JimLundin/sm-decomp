@@ -3,9 +3,9 @@ use crate::lock::Sha256;
 pub use crate::record::lsnes::Capture;
 use crate::record::{Beam, Cut, FrameRecord, Hit, Pad};
 use crate::{OracleError, OracleId, Start, Streams};
-use std::io::{BufRead, BufReader, ErrorKind, Seek, SeekFrom, Write};
+use std::io::{self, BufRead, BufReader, ErrorKind, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use winnow::{
@@ -59,7 +59,7 @@ impl core::fmt::Display for Cause {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Exited => write!(f, "exited"),
-            Self::Silent(waited) => write!(f, "sent no record in {}s; killed", waited.as_secs()),
+            Self::Silent(waited) => write!(f, "sent no record in {}s", waited.as_secs()),
             Self::Request(error) => write!(f, "took no request: {error}"),
             Self::Reply(error) => write!(f, "reply unreadable: {error}"),
             Self::Record(what) => write!(f, "bad record: {what}"),
@@ -86,7 +86,7 @@ impl core::fmt::Display for Failure {
 }
 
 pub struct Lsnes {
-    child: Child,
+    child: SessionChild,
     requests: ChildStdin,
     replies: Receiver<std::io::Result<String>>,
     directory: PathBuf,
@@ -123,6 +123,147 @@ const fn stream_request(streams: Streams) -> &'static str {
 enum SessionDirectory {
     Remove,
     Retain,
+}
+
+struct SessionChild {
+    process: Child,
+    #[cfg(test)]
+    script: tests::ChildScript,
+}
+
+impl SessionChild {
+    const fn new(process: Child) -> Self {
+        Self {
+            process,
+            #[cfg(test)]
+            script: tests::ChildScript::new(),
+        }
+    }
+
+    fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
+        #[cfg(test)]
+        if matches!(
+            self.script.next(tests::ChildOperation::Poll)?,
+            tests::ChildAction::Skip
+        ) {
+            return Ok(None);
+        }
+        self.process.try_wait()
+    }
+
+    fn kill(&mut self) -> io::Result<()> {
+        #[cfg(test)]
+        if matches!(
+            self.script.next(tests::ChildOperation::Kill)?,
+            tests::ChildAction::Skip
+        ) {
+            return Ok(());
+        }
+        self.process.kill()
+    }
+}
+
+#[derive(Default)]
+struct CleanupReport {
+    diagnostics: Vec<String>,
+}
+
+impl CleanupReport {
+    fn record(&mut self, operation: &str, kind: ErrorKind) {
+        self.diagnostics.push(format!("{operation}: {kind:?}"));
+    }
+
+    fn stderr(&self, pid: u32) {
+        for diagnostic in &self.diagnostics {
+            write_cleanup_diagnostic(&mut io::stderr(), &format!("lsnes (pid {pid})"), diagnostic);
+        }
+    }
+
+    fn status(&self, outcome: Option<ExitStatus>) -> String {
+        let status = match outcome {
+            Some(exit) => exit.to_string(),
+            None => "child exit unconfirmed".to_owned(),
+        };
+        if self.diagnostics.is_empty() {
+            status
+        } else {
+            format!("{status}; {}", self.diagnostics.join("; "))
+        }
+    }
+}
+
+fn poll_exit(child: &mut SessionChild, grace: Duration) -> io::Result<Option<ExitStatus>> {
+    let started = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(Some(status));
+        }
+        let remaining = grace.saturating_sub(started.elapsed());
+        if remaining.is_zero() {
+            return Ok(None);
+        }
+        std::thread::sleep(remaining.min(Duration::from_millis(20)));
+    }
+}
+
+fn force_exit(
+    child: &mut SessionChild,
+    grace: Duration,
+    report: &mut CleanupReport,
+) -> Option<ExitStatus> {
+    match child.kill() {
+        Ok(()) => match poll_exit(child, grace) {
+            Ok(Some(status)) => Some(status),
+            Ok(None) => {
+                report.record("confirm exit after kill", ErrorKind::TimedOut);
+                None
+            }
+            Err(error) => {
+                report.record("confirm exit after kill", error.kind());
+                None
+            }
+        },
+        Err(kill_error) => {
+            report.record("kill child", kill_error.kind());
+            match child.try_wait() {
+                Ok(status) => status,
+                Err(error) => {
+                    report.record("recheck exit after failed kill", error.kind());
+                    None
+                }
+            }
+        }
+    }
+}
+
+fn stop_child(child: &mut SessionChild, report: &mut CleanupReport) -> Option<ExitStatus> {
+    match child.try_wait() {
+        Ok(Some(status)) => return Some(status),
+        Ok(None) => (),
+        Err(error) => report.record("check child exit", error.kind()),
+    }
+    force_exit(child, QUIT_TIMEOUT, report)
+}
+
+fn stop_rejected_child(child: &mut SessionChild) {
+    let mut report = CleanupReport::default();
+    if stop_child(child, &mut report).is_none() {
+        report.record("child exit unconfirmed", ErrorKind::Other);
+    }
+    report.stderr(child.process.id());
+}
+
+fn write_cleanup_diagnostic(sink: &mut impl Write, owner: &str, diagnostic: &str) {
+    if writeln!(sink, "{owner} cleanup: {diagnostic}").is_err() {
+        // Stderr may be closed during unwinding.
+    }
+}
+
+fn remove_session_directory(directory: &Path) -> io::Result<()> {
+    match std::fs::remove_dir_all(directory) {
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+        result => result,
+    }
 }
 
 impl SessionDirectory {
@@ -633,7 +774,7 @@ impl Lsnes {
         trace: Option<Trace>,
         disposal: SessionDirectory,
     ) -> Result<Self, OracleError> {
-        let mut child = command
+        let mut process = command
             .current_dir(&directory)
             .env("OH_RECORD", directory.join("record.bin"))
             .env("OH_LOG", directory.join(LUA_LOG))
@@ -641,9 +782,10 @@ impl Lsnes {
             .stdout(Stdio::piped())
             .spawn()
             .map_err(|_| OracleError::Rom)?;
-        let (Some(requests), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
-            let _ = child.kill();
-            let _ = child.wait();
+        let pipes = (process.stdin.take(), process.stdout.take());
+        let mut child = SessionChild::new(process);
+        let (Some(requests), Some(stdout)) = pipes else {
+            stop_rejected_child(&mut child);
             return Err(OracleError::Rom);
         };
         let (sender, replies) = mpsc::channel();
@@ -693,30 +835,26 @@ impl Lsnes {
     }
 
     fn fail(&mut self, cause: Cause) -> OracleError {
-        let _ = self.child.kill();
+        self.disposal = SessionDirectory::Retain;
+        let mut cleanup = CleanupReport::default();
+        let status = stop_child(&mut self.child, &mut cleanup);
         OracleError::Lsnes(Failure {
             cause,
             step: self.steps,
-            pid: self.child.id(),
-            report: self.exit_report(),
+            pid: self.child.process.id(),
+            report: self.exit_report(&cleanup.status(status)),
         })
     }
 
-    fn exit_report(&mut self) -> String {
-        let status = match self.child.wait() {
-            Ok(status) => status.to_string(),
-            Err(error) => error.to_string(),
-        };
+    fn exit_report(&self, status: &str) -> String {
         let tail = |name: &str| log_tail(&self.directory.join(name));
-        let report = format!(
+        format!(
             "{status}; directory {}\nLua log:\n{}\nstderr:\n{}\nlsnes.log:\n{}",
             self.directory.display(),
             tail(LUA_LOG),
             tail(STDERR),
             tail("lsnes.log")
-        );
-        self.disposal = SessionDirectory::Retain;
-        report
+        )
     }
 
     pub fn raw(&self) -> &[u8] {
@@ -763,20 +901,45 @@ impl Lsnes {
         self.steps = self.steps.strict_add(1);
         Ok(&self.record)
     }
+
+    fn quit_child(&mut self, grace: Duration, report: &mut CleanupReport) -> Option<ExitStatus> {
+        match self.child.try_wait() {
+            Ok(Some(status)) => return Some(status),
+            Ok(None) => (),
+            Err(error) => report.record("check child exit before quit", error.kind()),
+        }
+        // The synchronous Q write precedes the exit grace period.
+        if let Err(error) = writeln!(self.requests, "Q").and_then(|()| self.requests.flush()) {
+            report.record("send quit request", error.kind());
+        }
+        match poll_exit(&mut self.child, grace) {
+            Ok(Some(status)) => Some(status),
+            Ok(None) => force_exit(&mut self.child, grace, report),
+            Err(error) => {
+                report.record("check child exit after quit", error.kind());
+                force_exit(&mut self.child, grace, report)
+            }
+        }
+    }
+
+    fn cleanup(&mut self, grace: Duration) -> CleanupReport {
+        let mut report = CleanupReport::default();
+        if self.quit_child(grace, &mut report).is_none() {
+            self.disposal = SessionDirectory::Retain;
+            report.record("child exit unconfirmed", ErrorKind::Other);
+        }
+        if matches!(self.disposal, SessionDirectory::Remove)
+            && let Err(error) = remove_session_directory(&self.directory)
+        {
+            report.record("remove session directory", error.kind());
+        }
+        report
+    }
 }
 
 impl Drop for Lsnes {
     fn drop(&mut self) {
-        let _ = writeln!(self.requests, "Q").and_then(|()| self.requests.flush());
-        let started = Instant::now();
-        while matches!(self.child.try_wait(), Ok(None)) && started.elapsed() < QUIT_TIMEOUT {
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        if matches!(self.disposal, SessionDirectory::Remove) {
-            let _ = std::fs::remove_dir_all(&self.directory);
-        }
+        self.cleanup(QUIT_TIMEOUT).stderr(self.child.process.id());
     }
 }
 

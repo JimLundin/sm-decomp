@@ -196,7 +196,7 @@ fn handle_session_request(acknowledgement: std::ffi::OsString) -> std::io::Resul
     }
 }
 
-fn test_session(parent: &Path) -> Lsnes {
+fn session_with_disposal(parent: &Path, disposal: SessionDirectory) -> Lsnes {
     let directory = create_session_directory(parent, SystemTime::now()).unwrap();
     let stderr = std::fs::File::create(directory.join(STDERR)).unwrap();
     let mut command = Command::new(std::env::current_exe().unwrap());
@@ -205,16 +205,29 @@ fn test_session(parent: &Path) -> Lsnes {
         .env_remove("RUST_TEST_NOCAPTURE")
         .env(TEST_CHILD, parent.join("quit"))
         .stderr(stderr);
-    Lsnes::launch(command, directory, None, SessionDirectory::Remove).unwrap()
+    Lsnes::launch(command, directory, None, disposal).unwrap()
+}
+
+fn test_session(parent: &Path) -> Lsnes {
+    session_with_disposal(parent, SessionDirectory::Remove)
 }
 
 #[test]
-fn successful_session_removes_its_directory() {
-    let sandbox = super::protocol_tests::Sandbox::new();
-    let session = test_session(sandbox.path());
+fn successful_quit_uses_the_session_directory_policy() {
+    let clean = super::protocol_tests::Sandbox::new();
+    drop(test_session(clean.path()));
+    assert_eq!(std::fs::read(clean.path().join("quit")).unwrap(), b"quit");
+    assert_eq!(clean.path().read_dir().unwrap().count(), 1);
+
+    let retained = super::protocol_tests::Sandbox::new();
+    let session = session_with_disposal(retained.path(), SessionDirectory::Retain);
+    let directory = session.directory.clone();
     drop(session);
-    assert_eq!(std::fs::read(sandbox.path().join("quit")).unwrap(), b"quit");
-    assert_eq!(sandbox.path().read_dir().unwrap().count(), 1);
+    assert_eq!(
+        std::fs::read(retained.path().join("quit")).unwrap(),
+        b"quit"
+    );
+    assert!(directory.metadata().unwrap().is_dir());
 }
 
 #[test]
@@ -228,7 +241,7 @@ fn failure_retains_the_session_and_distinguishes_log_states() -> Result<(), Orac
     }?;
     assert_eq!(failure.cause.to_string(), "exited");
     assert_eq!(failure.step, 0);
-    let status = session.child.wait().unwrap();
+    let status = session.child.process.wait().unwrap();
     assert_ne!(status.code(), Some(0));
     let log_error = std::fs::read(directory.join(LUA_LOG)).unwrap_err();
     assert_eq!(
@@ -252,69 +265,326 @@ fn populated_log_keeps_the_last_twenty_lines_in_order() {
     assert_eq!(log_tail(&path), tail);
 }
 
-#[cfg(unix)]
-#[test]
-fn a_broken_request_pipe_remains_primary_when_the_log_is_unreadable() -> Result<(), OracleError> {
-    let sandbox = super::protocol_tests::Sandbox::new();
-    let directory = create_session_directory(sandbox.path(), SystemTime::now()).unwrap();
-    std::fs::create_dir(directory.join(LUA_LOG)).unwrap();
-    let mut command = Command::new("sh");
-    let _ = command.args(["-c", "exec 0<&-; printf 'ready\\n'; exec sleep 30"]);
-    let mut session = Lsnes::launch(command, directory.clone(), None, SessionDirectory::Remove)?;
-    let ready = session
-        .replies
-        .recv_timeout(Duration::from_secs(10))
-        .unwrap();
-    assert_eq!(ready.unwrap(), "ready");
-    assert!(session.child.try_wait().unwrap().is_none());
-    let failure = match session.step(Pad(0)).unwrap_err() {
-        OracleError::Lsnes(failure) => Ok(failure),
-        other @ (OracleError::Rom | OracleError::State | OracleError::Watch) => Err(other),
-    }?;
-    assert!(matches!(
-        failure.cause,
-        Cause::Request(ref error) if error.kind() == ErrorKind::BrokenPipe
-    ));
-    assert_eq!(failure.step, 0);
-    assert_eq!(failure.pid, session.child.id());
-    assert!(failure.report.contains("Lua log:\n[unreadable:"));
-    drop(session);
-    assert!(directory.is_dir());
-    Ok(())
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum ChildOperation {
+    Kill,
+    Poll,
+}
+
+pub(super) enum ChildAction {
+    Real,
+    Skip,
+    Error(ErrorKind),
+}
+
+struct Call {
+    operation: ChildOperation,
+    action: ChildAction,
+}
+
+pub(super) struct ChildScript {
+    calls: Option<std::collections::VecDeque<Call>>,
+}
+
+impl ChildScript {
+    pub(super) const fn new() -> Self {
+        Self { calls: None }
+    }
+
+    pub(super) fn next(&mut self, operation: ChildOperation) -> io::Result<ChildAction> {
+        // A failed script assertion can itself unwind through session Drop.
+        if std::thread::panicking() {
+            return Ok(ChildAction::Real);
+        }
+        let Some(calls) = &mut self.calls else {
+            return Ok(ChildAction::Real);
+        };
+        let call = calls.pop_front().expect("unexpected child operation");
+        assert_eq!(call.operation, operation);
+        match call.action {
+            ChildAction::Error(kind) => Err(io::Error::from(kind)),
+            ChildAction::Real => Ok(ChildAction::Real),
+            ChildAction::Skip => Ok(ChildAction::Skip),
+        }
+    }
+
+    fn expect<const N: usize>(&mut self, calls: [Call; N]) {
+        self.calls = Some(calls.into());
+    }
+
+    fn complete(&mut self) {
+        let calls = self.calls.take().expect("missing child script");
+        assert_eq!(calls.len(), 0);
+    }
+}
+
+fn poll(action: ChildAction) -> Call {
+    Call {
+        operation: ChildOperation::Poll,
+        action,
+    }
+}
+
+fn kill(action: ChildAction) -> Call {
+    Call {
+        operation: ChildOperation::Kill,
+        action,
+    }
+}
+
+fn reap(session: &mut Lsnes) -> ExitStatus {
+    session.child.process.kill().unwrap();
+    session.child.process.wait().unwrap()
+}
+
+fn assert_cleanup(report: &CleanupReport, expected: &[&str]) {
+    assert_eq!(report.diagnostics, expected);
 }
 
 #[cfg(unix)]
-#[test]
-fn quit_timeout_forces_termination_before_removing_the_session() {
-    let sandbox = super::protocol_tests::Sandbox::new();
-    let directory = create_session_directory(sandbox.path(), SystemTime::now()).unwrap();
-    let ack = sandbox.path().join("quit");
-    let mut command = Command::new("sh");
-    let _ = command
+mod unix {
+    use super::*;
+    use ChildAction::{Error, Real, Skip};
+
+    #[test]
+    fn a_broken_request_pipe_remains_primary_when_the_log_is_unreadable() -> Result<(), OracleError>
+    {
+        let sandbox = super::protocol_tests::Sandbox::new();
+        let mut session = session_with_closed_input(sandbox.path());
+        let directory = session.directory.clone();
+        std::fs::create_dir(directory.join(LUA_LOG)).unwrap();
+        assert!(session.child.try_wait().unwrap().is_none());
+        let failure = match session.step(Pad(0)).unwrap_err() {
+            OracleError::Lsnes(failure) => Ok(failure),
+            other @ (OracleError::Rom | OracleError::State | OracleError::Watch) => Err(other),
+        }?;
+        assert!(matches!(
+            failure.cause,
+            Cause::Request(ref error) if error.kind() == ErrorKind::BrokenPipe
+        ));
+        assert_eq!(failure.step, 0);
+        assert_eq!(failure.pid, session.child.process.id());
+        assert!(failure.report.contains("Lua log:\n[unreadable:"));
+        drop(session);
+        assert!(directory.is_dir());
+        Ok(())
+    }
+
+    #[test]
+    fn quit_timeout_forces_termination_before_removing_the_session() {
+        let sandbox = super::protocol_tests::Sandbox::new();
+        let directory = create_session_directory(sandbox.path(), SystemTime::now()).unwrap();
+        let ack = sandbox.path().join("quit");
+        let mut command = Command::new("sh");
+        let _ = command
         .args([
             "-c",
             "IFS= read -r request && [ \"$request\" = Q ] || exit 1; printf quit > \"$1\"; exec sleep 30",
             "oracle-test",
         ])
         .arg(&ack);
-    let session =
-        Lsnes::launch(command, directory.clone(), None, SessionDirectory::Remove).unwrap();
-    let pid = session.child.id();
-    let started = Instant::now();
-    drop(session);
-    assert_eq!(std::fs::read(ack).unwrap(), b"quit");
-    let elapsed = started.elapsed();
-    assert!(elapsed >= QUIT_TIMEOUT);
-    assert!(
-        elapsed < Duration::from_secs(20),
-        "child reached its rescue exit instead of being killed after the quit timeout ({elapsed:?})"
-    );
-    assert!(!directory.exists());
+        let session =
+            Lsnes::launch(command, directory.clone(), None, SessionDirectory::Remove).unwrap();
+        let pid = session.child.process.id();
+        let started = Instant::now();
+        drop(session);
+        assert_eq!(std::fs::read(ack).unwrap(), b"quit");
+        let elapsed = started.elapsed();
+        assert!(elapsed >= QUIT_TIMEOUT);
+        assert!(
+            elapsed < Duration::from_secs(20),
+            "child reached its rescue exit instead of being killed after the quit timeout ({elapsed:?})"
+        );
+        assert!(!directory.exists());
 
-    let result = Command::new("kill")
-        .args(["-0", &pid.to_string()])
-        .stderr(Stdio::null())
-        .status()
-        .unwrap();
-    assert!(!result.success(), "child {pid} is still present after Drop");
+        assert_pid_absent(pid);
+    }
+
+    fn assert_pid_absent(pid: u32) {
+        let result = Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .stderr(Stdio::null())
+            .status()
+            .unwrap();
+        assert_ne!(
+            result.code(),
+            Some(0),
+            "child {pid} is still present after cleanup"
+        );
+    }
+
+    fn session_with_closed_input(parent: &Path) -> Lsnes {
+        let directory = create_session_directory(parent, SystemTime::now()).unwrap();
+        let mut command = Command::new("sh");
+        // Exec before announcing readiness so any shell-saved stdin descriptor is gone.
+        let _ = command.args([
+            "-c",
+            r#"exec 0<&-; exec sh -c 'printf "ready\n"; exec sleep 30'"#,
+        ]);
+        let session = Lsnes::launch(command, directory, None, SessionDirectory::Remove).unwrap();
+        assert_eq!(
+            session
+                .replies
+                .recv_timeout(Duration::from_secs(10))
+                .unwrap()
+                .unwrap(),
+            "ready"
+        );
+        session
+    }
+
+    #[test]
+    fn failed_kill_keeps_the_primary_request_error_and_retains_the_directory() {
+        let sandbox = protocol_tests::Sandbox::new();
+        let mut session = session_with_closed_input(sandbox.path());
+        let directory = session.directory.clone();
+        let pid = session.child.process.id();
+        session.child.script.expect([
+            poll(Real),
+            kill(Error(ErrorKind::PermissionDenied)),
+            poll(Real),
+        ]);
+
+        let step_error = session.step(Pad(0)).unwrap_err();
+        session.child.script.complete();
+        assert_ne!(reap(&mut session).code(), Some(0));
+        drop(session);
+
+        let OracleError::Lsnes(failure) = step_error else {
+            panic!("expected lsnes failure");
+        };
+        assert!(matches!(
+            failure.cause,
+            Cause::Request(ref error) if error.kind() == ErrorKind::BrokenPipe
+        ));
+        assert_eq!(failure.step, 0);
+        assert_eq!(failure.pid, pid);
+        assert_eq!(
+            failure.report.split("; directory ").next(),
+            Some("child exit unconfirmed; kill child: PermissionDenied")
+        );
+        assert!(directory.metadata().unwrap().is_dir());
+    }
+
+    #[test]
+    fn broken_quit_is_reported_and_fallback_reaps_the_child() {
+        let sandbox = protocol_tests::Sandbox::new();
+        let mut session = session_with_closed_input(sandbox.path());
+        let directory = session.directory.clone();
+        let pid = session.child.process.id();
+        let report = session.cleanup(Duration::from_secs(1));
+        assert_cleanup(&report, &["send quit request: BrokenPipe"]);
+        assert_pid_absent(pid);
+        assert_eq!(
+            directory.metadata().unwrap_err().kind(),
+            ErrorKind::NotFound
+        );
+        session.child.script.expect([poll(Real)]);
+        assert_cleanup(&session.cleanup(Duration::ZERO), &[]);
+        session.child.script.complete();
+    }
+
+    #[test]
+    fn failed_reap_confirmation_retains_the_directory() {
+        check_reap_uncertainty(
+            Real,
+            Error(ErrorKind::Interrupted),
+            "confirm exit after kill: Interrupted",
+        );
+        check_reap_uncertainty(Skip, Real, "confirm exit after kill: TimedOut");
+    }
+
+    fn check_reap_uncertainty(kill_action: ChildAction, confirm: ChildAction, expected: &str) {
+        let sandbox = protocol_tests::Sandbox::new();
+        let mut session = session_with_closed_input(sandbox.path());
+        let directory = session.directory.clone();
+        session
+            .child
+            .script
+            .expect([poll(Real), poll(Real), kill(kill_action), poll(confirm)]);
+        let report = session.cleanup(Duration::ZERO);
+        session.child.script.complete();
+        assert_ne!(reap(&mut session).code(), Some(0));
+        drop(session);
+        assert_cleanup(
+            &report,
+            &[
+                "send quit request: BrokenPipe",
+                expected,
+                "child exit unconfirmed: Other",
+            ],
+        );
+        assert!(directory.metadata().unwrap().is_dir());
+    }
+}
+
+#[test]
+fn confirmed_exit_after_kill_error_allows_cleanup() {
+    use ChildAction::{Error, Real, Skip};
+
+    let sandbox = super::protocol_tests::Sandbox::new();
+    let mut session = test_session(sandbox.path());
+    let directory = session.directory.clone();
+    let expected = reap(&mut session);
+    session.child.script.expect([
+        poll(Skip),
+        kill(Error(ErrorKind::PermissionDenied)),
+        poll(Real),
+    ]);
+    let mut report = CleanupReport::default();
+    let status = stop_child(&mut session.child, &mut report);
+    session.child.script.complete();
+    drop(session);
+    assert_eq!(status, Some(expected));
+    assert_cleanup(&report, &["kill child: PermissionDenied"]);
+    assert_eq!(
+        directory.metadata().unwrap_err().kind(),
+        ErrorKind::NotFound
+    );
+}
+
+#[test]
+fn cleanup_accepts_absence_and_reports_other_removal_errors() {
+    let sandbox = super::protocol_tests::Sandbox::new();
+    let mut session = test_session(sandbox.path());
+    assert_ne!(reap(&mut session).code(), Some(0));
+    remove_session_directory(&session.directory).unwrap();
+    assert_cleanup(&session.cleanup(Duration::ZERO), &[]);
+
+    let file = sandbox.path().join("file");
+    std::fs::write(&file, b"synthetic").unwrap();
+    session.directory = file.join("not-a-directory");
+    let expected = std::fs::remove_dir_all(&session.directory)
+        .unwrap_err()
+        .kind();
+    assert_ne!(expected, ErrorKind::NotFound);
+    assert_cleanup(
+        &session.cleanup(Duration::ZERO),
+        &[&format!("remove session directory: {expected:?}")],
+    );
+
+    let result = std::panic::catch_unwind(move || {
+        let _session = session;
+        panic!("original panic");
+    });
+    assert_eq!(
+        result.unwrap_err().downcast_ref::<&str>(),
+        Some(&"original panic")
+    );
+}
+
+#[test]
+fn cleanup_diagnostic_does_not_panic_when_the_sink_fails() {
+    struct Closed;
+    impl Write for Closed {
+        fn write(&mut self, _bytes: &[u8]) -> io::Result<usize> {
+            Err(io::Error::from(ErrorKind::BrokenPipe))
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::Error::from(ErrorKind::BrokenPipe))
+        }
+    }
+
+    write_cleanup_diagnostic(&mut Closed, "test", "report failure");
 }

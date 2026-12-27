@@ -83,7 +83,13 @@ impl Sandbox {
 
 impl Drop for Sandbox {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        if let Err(error) = super::remove_session_directory(&self.0) {
+            super::write_cleanup_diagnostic(
+                &mut std::io::stderr(),
+                "Oracle protocol sandbox",
+                &format!("remove test directory: {:?}", error.kind()),
+            );
+        }
     }
 }
 
