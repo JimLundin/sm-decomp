@@ -95,12 +95,12 @@ enum Geometry {
 
 impl Geometry {
     fn block(&self) -> Block {
-        match self {
-            Self::Floor { floor, factor } => slope(SlopeFaces::Floor, *floor, *factor),
-            Self::Ceiling { ceiling, factor } => slope(SlopeFaces::Ceiling, *ceiling, *factor),
+        match *self {
+            Self::Floor { floor, factor } => slope(SlopeFaces::Floor, floor, factor),
+            Self::Ceiling { ceiling, factor } => slope(SlopeFaces::Ceiling, ceiling, factor),
             Self::Stepped {
                 stepped: [a, b, c, d],
-            } => Block::Stepped([[*a, *b], [*c, *d]]),
+            } => Block::Stepped([[a, b], [c, d]]),
         }
     }
 }
