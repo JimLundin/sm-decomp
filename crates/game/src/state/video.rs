@@ -26,7 +26,7 @@ impl VramWord {
     }
 
     pub(crate) const fn wrapping_offset(self, words: u16) -> Self {
-        Self(self.0.wrapping_add(words))
+        Self(types::bounded::add_words(self.0, words).value.get())
     }
 }
 
@@ -366,7 +366,7 @@ pub struct UploadRequests(pub u16);
 impl UploadRequests {
     #[must_use]
     pub const fn requested(self) -> Self {
-        Self(self.0.wrapping_add(1))
+        Self(types::bounded::add_words(self.0, 1).value.get())
     }
 
     #[must_use]

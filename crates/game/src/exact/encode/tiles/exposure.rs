@@ -51,8 +51,8 @@ impl Tilemap {
         let local_row = row % SCREEN_BLOCKS;
         let local_column = column % SCREEN_BLOCKS;
         screen
-            .wrapping_offset(local_row.wrapping_mul(BLOCK_ROW_WORDS))
-            .wrapping_offset(local_column.wrapping_mul(2))
+            .wrapping_offset(local_row.strict_mul(BLOCK_ROW_WORDS))
+            .wrapping_offset(local_column.strict_mul(2))
     }
 }
 
@@ -65,7 +65,10 @@ pub fn expose(
     let front = place(Room(RoomTarget::Bg1Map));
     let (layer, base) = match target {
         ExposureTarget::Front => (&mut uploads.bg1, front),
-        ExposureTarget::Back { gap } => (&mut uploads.bg2, VramWord(front.0.wrapping_sub(gap.0))),
+        ExposureTarget::Back { gap } => (
+            &mut uploads.bg2,
+            VramWord(types::bounded::subtract_words(front.0, gap.0)),
+        ),
     };
     line_upload(layer, placed.axis).prepare(Tilemap { base }, placed.first_block, looks);
 }
@@ -111,11 +114,11 @@ impl UploadParts {
         } = tilemap.screens(at.x);
         match axis {
             LineAxis::Column => {
-                let bytes = (at.y % SCREEN_BLOCKS).wrapping_mul(BLOCK_BYTES);
+                let bytes = (at.y % SCREEN_BLOCKS).strict_mul(BLOCK_BYTES);
                 Self {
                     first: TilemapPart {
                         to: Tilemap::at(screen, at.y, at.x),
-                        bytes: axis.blocks().wrapping_mul(BLOCK_BYTES).wrapping_sub(bytes),
+                        bytes: axis.blocks().strict_mul(BLOCK_BYTES).strict_sub(bytes),
                     },
                     wrapped: TilemapPart {
                         to: Tilemap::at(screen, 0, at.x),
@@ -128,11 +131,11 @@ impl UploadParts {
                 Self {
                     first: TilemapPart {
                         to: Tilemap::at(screen, at.y, at.x),
-                        bytes: SCREEN_BLOCKS.wrapping_sub(column).wrapping_mul(BLOCK_BYTES),
+                        bytes: SCREEN_BLOCKS.strict_sub(column).strict_mul(BLOCK_BYTES),
                     },
                     wrapped: TilemapPart {
                         to: Tilemap::at(adjacent, at.y, 0),
-                        bytes: column.wrapping_add(1).wrapping_mul(BLOCK_BYTES),
+                        bytes: column.strict_add(1).strict_mul(BLOCK_BYTES),
                     },
                 }
             }
