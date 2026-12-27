@@ -9,8 +9,9 @@ restart point at the Ceres arrival and again at the escape.
 
 ## Header
 
-**Scope.** The cartridge check and startup file reads, file selection, starting a
-fresh file, both automatic saves through the flight to Zebes, and the frame of
+**Scope.** The `save_files` area crate owns the cartridge check and startup file
+reads, file selection, starting a fresh file, both automatic saves through the
+flight to Zebes, and the frame of
 work in which each of these happens on the way from file select to Ceres. The cartridge
 needs a live owner. The existing battery image codec already represents the three
 records, both checksum copies and the remaining bytes.
@@ -69,12 +70,16 @@ with requests and live owner values.
 
 ### The exact format boundary
 
+Bindings use `types::save_files::Binding`. A refused encoding carries the
+button as a typed value for the save writer and both frame routes to report.
+
 The model depends on a supplied `SaveFormat`. It has three responsibilities.
 
 1. Supply the fixed completed and incomplete marks as exact byte values. The
    model compares the current mark byte for byte and can assign the incomplete
    mark. The supplied marks are distinct. The model carries all other mark values through a read.
-2. Encode a complete `RunSnapshot` into all 814 words of an `EncodedRun`.
+2. Encode a complete `RunSnapshot` into all 814 words of an `EncodedRun`, or
+   return the typed refusal in `EncodeRun`.
    Decode those words back into a typed snapshot. An unrecognized field remains
    representable as an opaque encoded value, with its exact width and contents.
    The format supplies any pass-through values needed to preserve it when other
@@ -119,8 +124,9 @@ choice. A finished request may reach both milestones in the same frame. The
 active run becomes available only on `ChoiceLoaded`.
 
 For a save the milestones are `PayloadWritten` and `ChecksWritten`. Capture
-once, encode once, publish the selected payload and retain its checksum with
-the pending slot. On `ChecksWritten`, publish both pairs and clear the pending
+once and request encoding once. On success, publish the selected payload and
+retain its checksum with the pending slot. On `ChecksWritten`, publish both
+pairs and clear the pending
 write. A finished request may reach both milestones in the same frame. Resume
 a pending action with its completion input. No new choice, read or save runs
 between these milestones. Restoring a checkpoint after the first milestone
@@ -213,10 +219,24 @@ pending save. The platform owns finer staging progress within each milestone.
   C-select-resumes].
 - checked: oracle (R-choice). Resuming a populated slot is constructed.
 
+### EncodeRun
+
+- kind: encoding
+- summary: report whether the full run can be stored.
+- params: none
+- switch: fixed
+- A direction or action is bound to typed Start → report that Start cannot
+  be encoded, with a typed error and no payload [C-encode-start].
+- All bindings can be stored → return the complete payload with the existing
+  layout. A binding carried as an unrecognized word keeps that exact word,
+  including a raw word for Start [C-encode-bindings]. `ReadSlot` covers reading
+  a payload with unrecognized data [C-opaque-encoding].
+- checked: constructed (C-encode-start, C-encode-bindings).
+
 ### WriteFile
 
 - kind: mechanic
-- summary: save the active run at the two cutscene transitions.
+- summary: save the active run at the two cutscene transitions or report why it cannot be saved.
 - params: none
 - switch: fixed
 - The trip to Ceres ends → capture live state with the Ceres Arrival destination,
@@ -225,7 +245,26 @@ pending save. The platform owns finer staging progress within each milestone.
 - The Ceres escape fade ends → capture live state with the Zebes Flight
   destination and the current area and station. Publish the active slot's
   payload and then its checks [R-escape, C-save-C].
-- checked: oracle (R-arrival, R-escape). Saves in other slots are constructed.
+- A direct write request → check for a pending action, then for an active
+  slot, then request encoding. Use the supplied live run. A direct write
+  needs no separate run in the owner. Report the first refusal in that order,
+  including a typed encoding failure from `EncodeRun`
+  [C-write-refuses-start, C-write-refusal-order].
+- Game receives a direct write request → its existing typed binding refusal
+  takes precedence over a pending action or missing active slot
+  [C-game-write-order].
+- A new capture is refused → keep the complete prior state and battery
+  image, including the payload, both check pairs and any pending action.
+  Correcting the input and retrying the same admitted request gives the same
+  result, state and image as a fresh request with the corrected input
+  [C-write-refuses-start, C-frame-refuses-start, C-game-write-order].
+- A write already reached `PayloadWritten` → completion publishes the saved
+  pair into both copies, including after restoration. The present profile
+  can contain a binding that would fail a new capture. With the same live
+  profile after completion, the result state and image match a one-shot
+  write of the captured run [C-write-resumes-unencodable, C-save-resumes].
+- checked: oracle (R-arrival, R-escape). The typed refusal, precedence,
+  corrected retries and completion with an unencodable profile are constructed.
 
 ### MenuInspectsFiles
 
@@ -277,7 +316,19 @@ pending save. The platform owns finer staging progress within each milestone.
 - A frame of work of the arrival → no save [C-arrival-saves].
 - The arrival begun other than by the flight's hand-on (a file that begins at the arrival at
   Ceres) → no save [C-arrival-from-file].
-- checked: oracle (R-arrival-timing). Other slots and the arrival from a file are constructed.
+- For a new hand-on save → require a started run, then no pending action,
+  then an active slot, then a successful encoding. Report the first refusal
+  through the frame call. Game's cartridge frame preserves this order for
+  new saves and keeps its existing refusal representation
+  [C-frame-refusal-order, C-frame-refuses-start].
+- A frame-end report with pending work → at the first milestone leave
+  the work pending. At a finished frame complete the pending work. Both
+  reports return no new work regardless of the supplied scene or current
+  run. A frame-of-work request for hand-on checks the new save in the
+  order above and reports a pending action if the run is present
+  [C-frame-refusal-order, C-write-resumes-unencodable, C-frame-pending].
+- checked: oracle (R-arrival-timing). The frame refusal, order and pending
+  work cases are constructed.
 
 ### StartRoute
 
