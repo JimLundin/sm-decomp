@@ -65,19 +65,53 @@ fn clearance_covers_flight_and_impact_frames_on_each_axis() {
 
 #[test]
 fn the_quiet_grid_accepts_exactly_the_declared_cells_in_each_supported_dimension() {
+    struct InvalidGeometry {
+        width: u16,
+        height: u16,
+        supplied_cells: usize,
+    }
+
     let row = vec![data::level::BlockKind::default(); 255];
     for (width, height) in [(1, 255), (255, 1)] {
         assert!(QuietBeamWorld::new(width, height, &row).is_ok());
     }
-    for (width, height, count) in [
-        (0, 1, 0),
-        (1, 0, 0),
-        (256, 1, 256),
-        (1, 256, 256),
-        (1, 1, 2),
-        (2, 1, 1),
+    for InvalidGeometry {
+        width,
+        height,
+        supplied_cells,
+    } in [
+        InvalidGeometry {
+            width: 0,
+            height: 1,
+            supplied_cells: 0,
+        },
+        InvalidGeometry {
+            width: 1,
+            height: 0,
+            supplied_cells: 0,
+        },
+        InvalidGeometry {
+            width: 256,
+            height: 1,
+            supplied_cells: 256,
+        },
+        InvalidGeometry {
+            width: 1,
+            height: 256,
+            supplied_cells: 256,
+        },
+        InvalidGeometry {
+            width: 1,
+            height: 1,
+            supplied_cells: 2,
+        },
+        InvalidGeometry {
+            width: 2,
+            height: 1,
+            supplied_cells: 1,
+        },
     ] {
-        let cells = vec![data::level::BlockKind::default(); count];
+        let cells = vec![data::level::BlockKind::default(); supplied_cells];
         assert_eq!(
             QuietBeamWorld::new(width, height, &cells),
             Err(ProductionFault::Unsupported(Unsupported::BeamWorld))
