@@ -46,11 +46,9 @@ struct PlaneWords {
 }
 
 fn row_planes(row: [u8; TILE_SIDE]) -> PlaneWords {
-    let pixels = row.into_iter().enumerate();
-    let planes = pixels.fold(PlaneBytes::EMPTY, |planes, (x, pixel)| {
-        planes.with_pixel(x, pixel)
-    });
-    planes.words()
+    row.into_iter()
+        .fold(PlaneBytes::EMPTY, PlaneBytes::with_pixel)
+        .words()
 }
 
 struct PlaneBytes {
@@ -68,13 +66,12 @@ impl PlaneBytes {
         three: 0,
     };
 
-    const fn with_pixel(self, x: usize, pixel: u8) -> Self {
-        let shift = TILE_SIDE.wrapping_sub(1).wrapping_sub(x);
+    const fn with_pixel(self, pixel: u8) -> Self {
         Self {
-            zero: self.zero | ((pixel & 1) << shift),
-            one: self.one | (((pixel >> 1) & 1) << shift),
-            two: self.two | (((pixel >> 2) & 1) << shift),
-            three: self.three | (((pixel >> 3) & 1) << shift),
+            zero: (self.zero << 1) | (pixel & 1),
+            one: (self.one << 1) | ((pixel >> 1) & 1),
+            two: (self.two << 1) | ((pixel >> 2) & 1),
+            three: (self.three << 1) | ((pixel >> 3) & 1),
         }
     }
 
