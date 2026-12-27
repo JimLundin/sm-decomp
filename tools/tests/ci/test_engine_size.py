@@ -146,7 +146,10 @@ def fake_command(path: Path, script: str) -> None:
 
 
 def measure(
-    tmp_path: Path, binary: Path, *, cargo_status: int
+    tmp_path: Path,
+    binary: Path,
+    *,
+    cargo_status: int,
 ) -> ProcessResult:
     fake_command(
         tmp_path / "cargo",
