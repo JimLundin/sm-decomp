@@ -71,7 +71,7 @@ fn a_constructed_sender_uses_the_authored_group_for_its_bank() {
         },
         ..candidate
     };
-    assert!(alternate.validate().is_ok());
+    assert_eq!(alternate.validate(), Ok(()));
     assert!(crate::replay::run(&alternate, &crate::replay::Sources::default()).passed());
 }
 
@@ -99,12 +99,21 @@ fn native_packets_remain_attached_to_cases_extracted_from_the_index() {
         native_packet: standalone.native_packet,
         ..constructed
     };
-    assert!(with_packet.validate().is_err());
+    {
+        let result = with_packet.validate();
+        assert!(
+            matches!(&result, Err(IndexFault::InvalidCase(id)) if id == &with_packet.id),
+            "{result:?}"
+        );
+    }
 
     let mut document: super::IndexDocument = toml::from_str(INDEX).unwrap();
     let packets = document.native_packet.as_mut().unwrap();
     packets.push(packets.first().unwrap().clone());
-    assert!(Index::try_from(document).is_err());
+    assert_eq!(
+        Index::try_from(document).map(|_| ()),
+        Err(super::INVALID_NATIVE_PACKET)
+    );
 }
 
 #[test]
@@ -135,9 +144,13 @@ fn witnessed_records_require_an_explicit_source_after_renaming() {
         .filter(|case| case.expectations.provider == super::ExpectedProvider::WitnessedRecordCache)
     {
         case.id.0.push_str("-reissued");
-        assert!(case.validate().is_ok());
+        assert_eq!(case.validate(), Ok(()));
         case.ordinary_witness = None;
-        assert!(case.validate().is_err());
+        let result = case.validate();
+        assert!(
+            matches!(&result, Err(IndexFault::InvalidCase(id)) if id == &case.id),
+            "{result:?}"
+        );
     }
 }
 
@@ -168,13 +181,19 @@ fn shared_fixture_pairs_travel_with_selected_cases() {
             ..original
         }
     };
-    assert!(wrong.validate().is_err());
+    {
+        let result = wrong.validate();
+        assert!(
+            matches!(&result, Err(IndexFault::InvalidCase(id)) if id == &wrong.id),
+            "{result:?}"
+        );
+    }
 
     let standalone = super::Case {
         operations: first.operations.clone(),
         ..toml::from_str(&toml::to_string(&first).unwrap()).unwrap()
     };
-    assert!(standalone.validate().is_ok());
+    assert_eq!(standalone.validate(), Ok(()));
     assert_eq!(
         standalone.fixture.unwrap().expected.sha256,
         pair.expected.sha256
@@ -188,7 +207,11 @@ fn shared_fixture_pairs_travel_with_selected_cases() {
         "dir/sub/file",
     ] {
         first.fixture.as_mut().unwrap().expected.path = path.to_owned();
-        assert!(first.validate().is_err(), "{path}");
+        let result = first.validate();
+        assert!(
+            matches!(&result, Err(IndexFault::InvalidCase(id)) if id == &first.id),
+            "{path}: {result:?}"
+        );
     }
 }
 
@@ -196,18 +219,24 @@ fn shared_fixture_pairs_travel_with_selected_cases() {
 fn shared_fixtures_have_one_valid_declaration_per_provider() {
     let mut doc: super::IndexDocument = toml::from_str(INDEX).unwrap();
     doc.fixture.push(doc.fixture.first().unwrap().clone());
-    assert!(Index::try_from(doc).is_err());
+    assert_eq!(
+        Index::try_from(doc).map(|_| ()),
+        Err("invalid or duplicate provider fixture")
+    );
     let mut index_document: super::IndexDocument = toml::from_str(INDEX).unwrap();
     index_document.fixture.first_mut().unwrap().inputs.sha256 = "uncounted".to_owned();
-    assert!(Index::try_from(index_document).is_err());
+    assert_eq!(
+        Index::try_from(index_document).map(|_| ()),
+        Err("invalid or duplicate provider fixture")
+    );
 }
 
 #[test]
 fn unknown_keys_are_rejected() {
-    assert!(matches!(
-        Index::parse(&format!("extra = true\n{INDEX}")),
+    assert_eq!(
+        Index::parse(&format!("extra = true\n{INDEX}")).map(|_| ()),
         Err(IndexFault::Syntax)
-    ));
+    );
 }
 
 #[test]
