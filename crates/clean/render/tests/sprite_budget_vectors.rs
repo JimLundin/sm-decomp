@@ -83,6 +83,18 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("sprite-budget").expect("the vector file reads")
 }
 
+impl StateRow {
+    fn cursor(&self, rules: Rules, phase: &str) -> Result<SlotsUsed, String> {
+        SlotsUsed::restore(rules, self.used).map_err(|_| {
+            format!(
+                "{phase}: used {} exceeds reach {}",
+                self.used,
+                rules.slots.reach()
+            )
+        })
+    }
+}
+
 fn rules_of(vector: &Vector) -> Rules {
     let Some(row) = vector.rules.as_ref() else {
         return Rules::REFERENCE;
@@ -156,10 +168,15 @@ fn run_finish(rules: Rules, used: &mut SlotsUsed, hidden: &HiddenRow) -> Result<
 }
 
 fn run_refused_draw(rules: Rules, used: &mut SlotsUsed, request: Draw) -> Result<(), String> {
-    let Ok(drawn) = draw(rules, used, request) else {
-        return Ok(());
-    };
-    Err(format!("{request:?}: expected refused, got {drawn:?}"))
+    let before = *used;
+    match draw(rules, used, request) {
+        Ok(drawn) => Err(format!("{request:?}: expected refused, got {drawn:?}")),
+        Err(_) if *used == before => Ok(()),
+        Err(_) => Err(format!(
+            "{request:?}: refusal changed used from {} to {}",
+            before.0, used.0
+        )),
+    }
 }
 
 fn run_step(rules: Rules, used: &mut SlotsUsed, step: &Step) -> Result<(), String> {
@@ -189,11 +206,11 @@ fn run_step(rules: Rules, used: &mut SlotsUsed, step: &Step) -> Result<(), Strin
 
 fn run(vector: &Vector) -> Result<(), String> {
     let rules = rules_of(vector);
-    let mut used = SlotsUsed(vector.before.used);
+    let mut used = vector.before.cursor(rules, "before")?;
     for (number, step) in vector.steps.iter().enumerate() {
         run_step(rules, &mut used, step).map_err(|e| format!("step {number}: {e}"))?;
     }
-    if used == SlotsUsed(vector.after.used) {
+    if used == vector.after.cursor(rules, "after")? {
         Ok(())
     } else {
         Err(format!(
