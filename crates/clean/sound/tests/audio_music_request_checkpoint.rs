@@ -64,9 +64,9 @@ fn construction_and_loading_check_the_total_and_the_active_change() {
         },
         MusicCheckpointError::FullWaitingBeforeService,
     );
-    assert!(MusicQueueSize::new(9).is_none());
-    assert!(MusicPassesLeft::new(0).is_none());
-    assert!(MusicPassesLeft::new(32_769).is_none());
+    assert_eq!(MusicQueueSize::new(9), None);
+    assert_eq!(MusicPassesLeft::new(0), None);
+    assert_eq!(MusicPassesLeft::new(32_769), None);
 }
 
 #[test]
