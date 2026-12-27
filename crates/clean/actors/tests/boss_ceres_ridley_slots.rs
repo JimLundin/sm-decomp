@@ -278,14 +278,15 @@ fn the_family_refuses_an_unadmitted_population() {
         ),
         ("over capacity", doors(STATION_SLOTS + 1).collect()),
     ] {
-        assert!(
+        assert_eq!(
             answer_population(
                 &population(entries),
                 CALM,
                 &colour_sets(),
                 &door_fixture::reference()
             )
-            .is_none(),
+            .map(|(placement, _)| placement.actors.occupied().count()),
+            None,
             "{name}"
         );
     }
@@ -882,8 +883,11 @@ fn a_saved_roster_the_slots_cannot_hold_is_refused() {
     ];
     for roster in refused {
         let saved = toml::to_string(&roster).unwrap();
-        assert!(
-            toml::from_str::<StationActors>(&saved).is_err(),
+        assert_eq!(
+            toml::from_str::<StationActors>(&saved)
+                .ok()
+                .map(|actors| actors.occupied().count()),
+            None,
             "{roster:?}"
         );
     }
@@ -908,8 +912,11 @@ fn a_saved_roster_the_slots_cannot_hold_is_refused() {
         "head = \"Ridley\"\nrest = []\n",
         "head = \"Lights\"\n",
     ] {
-        assert!(
-            toml::from_str::<StationActors>(incompatible).is_err(),
+        assert_eq!(
+            toml::from_str::<StationActors>(incompatible)
+                .ok()
+                .map(|actors| actors.occupied().count()),
+            None,
             "{incompatible}"
         );
     }
