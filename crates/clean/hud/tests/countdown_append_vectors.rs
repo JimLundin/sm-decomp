@@ -323,6 +323,12 @@ fn check_answer(vector: &CountdownVector, run: &Run, problems: &mut Vec<String>)
     }
 }
 
+#[derive(Debug, PartialEq)]
+struct RequestPicture {
+    request: render::sprite::SpriteRequestIndex,
+    picture: SpritePicture,
+}
+
 fn check_placed(
     vector: &CountdownVector,
     placed: &render::sprite::SpriteContribution,
@@ -359,16 +365,22 @@ fn check_placed(
     same("unshown", vector.unshown, &unshown, problems);
     same("next", vector.next, &placed.next.0, problems);
     if let Some(names) = &vector.layout {
-        let expected: Vec<(usize, SpritePicture)> = names
+        let expected: Vec<RequestPicture> = names
             .iter()
-            .map(|expected| identity(expected.figure))
             .enumerate()
+            .map(|(request, expected)| RequestPicture {
+                request: render::sprite::SpriteRequestIndex(request),
+                picture: identity(expected.figure),
+            })
             .take(placed.writes.len())
             .collect();
-        let written: Vec<(usize, SpritePicture)> = placed
+        let written: Vec<RequestPicture> = placed
             .writes
             .iter()
-            .map(|piece| (piece.request.0, piece.look.picture))
+            .map(|piece| RequestPicture {
+                request: piece.request,
+                picture: piece.look.picture,
+            })
             .collect();
         same(
             "written figures in layout order",
