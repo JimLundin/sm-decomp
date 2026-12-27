@@ -503,9 +503,11 @@ fn the_drawn_energy_restores_only_in_range() {
         text.contains("drawn_energy = 32767"),
         "expected the energy her drawing keeps saved: {text}"
     );
-    assert!(
+    assert_eq!(
         toml::from_str::<Appearance>(&text.replace("drawn_energy = 32767", "drawn_energy = 32768"))
-            .is_err(),
+            .ok()
+            .map(|restored| restored.drawn_energy),
+        None,
         "expected an energy of 32768 refused"
     );
 }
@@ -521,8 +523,11 @@ fn the_hurt_count_restores_only_in_range() {
         text.contains("hurt_count = 59"),
         "expected the hurt count saved: {text}"
     );
-    assert!(
-        toml::from_str::<Appearance>(&text.replace("hurt_count = 59", "hurt_count = 60")).is_err(),
+    assert_eq!(
+        toml::from_str::<Appearance>(&text.replace("hurt_count = 59", "hurt_count = 60"))
+            .ok()
+            .map(|restored| restored.hurt_count),
+        None,
         "expected a hurt count of 60 refused"
     );
     assert_eq!(HurtCount::new(60), None, "expected 60 refused");
