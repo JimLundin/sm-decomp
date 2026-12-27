@@ -202,20 +202,20 @@ fn the_scene_is_read_where_its_code_holds_it() {
 fn other_code_where_a_placement_is_read_is_refused() {
     let mut image = scene();
     image.put(0x8b, 0xbe35, &[0xea]);
-    assert!(matches!(
-        import(Lorom::new(&image.0)),
-        Err(error) if error == Refused::new("Ceres flight turn", Why::Unknown)
-    ));
+    assert_eq!(
+        import(Lorom::new(&image.0)).err(),
+        Some(Refused::new("Ceres flight turn", Why::Unknown))
+    );
 }
 
 #[test]
 fn other_code_after_a_drift_is_refused() {
     let mut image = scene();
     image.put(0x8b, 0xbfd6, &[0xea]);
-    assert!(matches!(
-        import(Lorom::new(&image.0)),
-        Err(error) if error == Refused::new("Ceres flight vortex", Why::Unknown)
-    ));
+    assert_eq!(
+        import(Lorom::new(&image.0)).err(),
+        Some(Refused::new("Ceres flight vortex", Why::Unknown))
+    );
 }
 
 #[test]
@@ -233,9 +233,9 @@ fn the_vortex_program_refuses_a_zero_hold_or_wrong_loop_target() {
     for (offset, value, why) in [(0xcc5b, 0_u16, Why::Range), (0xcc61, 0xcc5b, Why::Layout)] {
         let mut image = scene();
         image.put(0x8b, offset, &value.to_le_bytes());
-        assert!(matches!(
-            import(Lorom::new(&image.0)),
-            Err(error) if error == Refused::new("Ceres flight vortex program", why)
-        ));
+        assert_eq!(
+            import(Lorom::new(&image.0)).err(),
+            Some(Refused::new("Ceres flight vortex program", why))
+        );
     }
 }
