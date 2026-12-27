@@ -173,24 +173,27 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
         .find(|entry| entry.key.action == Action::Leaping)
         .unwrap()
         .key;
-    let mut blast = Some(());
-    let mut deferred = Some((previous, ()));
+    let mut blast = Some(11u8);
+    let mut deferred = Some((previous, 29u16));
     start.deferred_motion.discard_blast_lift(&mut blast);
     start.deferred_motion.discard_pose(&mut deferred);
-    assert!(blast.is_none() && deferred.is_none());
+    assert_eq!(blast, None);
+    assert_eq!(deferred, None);
 
     let first = advance(&mut her);
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
     assert_eq!(her.movement.position.y.pixel(), Wrapping(75));
     assert!(first.travelled[Direction::Down].0 < types::px(Wrapping(5)));
     assert!(first.floor_response.is_none());
-    let mut pending_blast = Some(());
-    let mut leap = Some((backward_leap, ()));
-    let mut other = Some((previous, ()));
+    let mut pending_blast = Some(37u8);
+    let mut leap = Some((backward_leap, 53u16));
+    let mut other = Some((previous, 71u16));
     first.deferred_motion.discard_blast_lift(&mut pending_blast);
     first.deferred_motion.discard_pose(&mut leap);
     first.deferred_motion.discard_pose(&mut other);
-    assert!(pending_blast.is_some() && leap.is_none() && other.is_some());
+    assert_eq!(pending_blast, Some(37));
+    assert_eq!(leap, None);
+    assert_eq!(other, Some((previous, 71)));
     let floor_y = her.movement.position.y;
     let saved = canonical::try_to_bytes(&her).unwrap();
     let mut resumed = canonical::from_bytes(&saved).unwrap();
