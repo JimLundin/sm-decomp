@@ -108,8 +108,8 @@ fn saved_terrain_rejects_boolean_quarters_and_flags() {
     }
 }
 
-fn loads<T: DeserializeOwned>(text: &str) -> bool {
-    toml::from_str::<Saved<T>>(text).is_ok()
+fn loads<T: DeserializeOwned>(text: &str) -> Result<T, toml::de::Error> {
+    toml::from_str::<Saved<T>>(text).map(|saved| saved.value)
 }
 
 fn solid(picture: u16) -> RoomCell {
@@ -247,7 +247,7 @@ fn door_declarations_keep_their_order_and_refuse_duplicate_keys() {
         },
     ] {
         let duplicate = [first.clone(), repeated];
-        assert!(!loads::<DoorExits>(&saved(&duplicate)));
+        assert!(loads::<DoorExits>(&saved(&duplicate)).is_err());
         assert_eq!(DoorExits::new(duplicate), Err(DuplicateDoor(first.key)));
     }
 }
@@ -294,12 +294,26 @@ fn saved_room(width: u8, count: usize) -> String {
 
 #[test]
 fn room_cells_load_only_through_their_size_check() {
-    assert!(loads::<RoomCells>(&saved_room(2, 4)));
-    assert!(!loads::<RoomCells>(&saved_room(2, 3)), "no whole rows");
-    assert!(!loads::<RoomCells>(&saved_room(0, 0)), "no cells across");
-    assert!(!loads::<RoomCells>(&saved_room(1, 0)), "no cells");
+    let room = loads::<RoomCells>(&saved_room(2, 4)).unwrap();
+    assert_eq!(room.width(), 2);
+    assert_eq!(room.height(), 2);
+    assert_eq!(room.cells().len(), 4);
+    for cell in room.cells() {
+        assert_eq!(cell.kind, CellKind::Solid);
+        assert_eq!(cell.mark, Mark::Number(0));
+        assert_eq!(cell.look, Look::unflipped(Picture::new(0).unwrap()));
+    }
     assert!(
-        !loads::<RoomCells>(&saved_room(255, 12_810)),
+        loads::<RoomCells>(&saved_room(2, 3)).is_err(),
+        "no whole rows"
+    );
+    assert!(
+        loads::<RoomCells>(&saved_room(0, 0)).is_err(),
+        "no cells across"
+    );
+    assert!(loads::<RoomCells>(&saved_room(1, 0)).is_err(), "no cells");
+    assert!(
+        loads::<RoomCells>(&saved_room(255, 12_810)).is_err(),
         "past 12,800 cells"
     );
 }
@@ -313,7 +327,7 @@ fn a_surface_depth_loads_only_through_its_check() {
         assert_eq!(round_trip(depth), depth);
     }
     assert_eq!(SurfaceDepth::new(32), None);
-    assert!(!loads::<SurfaceDepth>("value = 32"));
+    assert_eq!(loads::<SurfaceDepth>("value = 32").ok(), None);
 }
 
 fn saved<T: Serialize>(value: T) -> String {
@@ -332,17 +346,22 @@ fn a_hold_loads_only_as_1_to_65535_frames() {
     let most = Frames::new(u16::MAX).expect("the longest hold");
     assert_eq!(round_trip(most), most);
     assert_eq!(round_trip(Frames::ONE), Frames::ONE);
-    assert!(loads::<Frames>("value = 32768"), "past the content's bound");
-    assert!(!loads::<Frames>("value = 0"));
-    assert!(!loads::<Frames>("value = 65536"));
+    assert_eq!(
+        loads::<Frames>("value = 32768")
+            .map(Frames::get)
+            .expect("past the content's bound"),
+        32_768
+    );
+    assert_eq!(loads::<Frames>("value = 0").ok(), None);
+    assert_eq!(loads::<Frames>("value = 65536").ok(), None);
 }
 
 #[test]
 fn a_repeat_count_loads_only_as_1_to_65535_times() {
     let most = Times::new(u16::MAX).expect("the most times");
     assert_eq!(round_trip(most), most);
-    assert!(!loads::<Times>("value = 0"));
-    assert!(!loads::<Times>("value = 65536"));
+    assert_eq!(loads::<Times>("value = 0").ok(), None);
+    assert_eq!(loads::<Times>("value = 65536").ok(), None);
 }
 
 struct PlaceSeed {
@@ -530,10 +549,21 @@ fn a_full_pool_reuses_the_ended_scripts_place_on_the_next_frame_after_restore() 
 fn a_room_size_in_screens_loads_only_through_its_check() {
     let largest = ScreensSize::new(5, 10).expect("50 screens");
     assert_eq!(round_trip(largest), largest);
-    assert!(loads::<ScreensSize>("value = { across = 50, down = 1 }"));
-    assert!(!loads::<ScreensSize>("value = { across = 0, down = 1 }"));
-    assert!(!loads::<ScreensSize>("value = { across = 1, down = 0 }"));
-    assert!(!loads::<ScreensSize>("value = { across = 17, down = 3 }"));
+    let size = loads::<ScreensSize>("value = { across = 50, down = 1 }").unwrap();
+    assert_eq!(size.across(), 50);
+    assert_eq!(size.down(), 1);
+    assert_eq!(
+        loads::<ScreensSize>("value = { across = 0, down = 1 }").ok(),
+        None
+    );
+    assert_eq!(
+        loads::<ScreensSize>("value = { across = 1, down = 0 }").ok(),
+        None
+    );
+    assert_eq!(
+        loads::<ScreensSize>("value = { across = 17, down = 3 }").ok(),
+        None
+    );
 }
 
 #[test]
@@ -555,9 +585,9 @@ fn a_place_number_refuses_numbers_past_the_pool_without_wrapping() {
     assert_eq!(PAST_LAST, None);
     assert_eq!(PlaceNumber::new(256), None);
     assert_eq!(PlaceNumber::new(295), None);
-    assert!(!loads::<PlaceNumber>("value = 40"));
-    assert!(!loads::<PlaceNumber>("value = 256"));
-    assert!(!loads::<PlaceNumber>("value = 295"));
+    assert_eq!(loads::<PlaceNumber>("value = 40").ok(), None);
+    assert_eq!(loads::<PlaceNumber>("value = 256").ok(), None);
+    assert_eq!(loads::<PlaceNumber>("value = 295").ok(), None);
 }
 
 fn saved_places(count: usize) -> String {
@@ -566,9 +596,14 @@ fn saved_places(count: usize) -> String {
 
 #[test]
 fn the_places_load_only_as_40() {
-    assert!(loads::<Places>(&saved_places(PLACE_COUNT)));
-    assert!(!loads::<Places>(&saved_places(PLACE_COUNT - 1)));
-    assert!(!loads::<Places>(&saved_places(PLACE_COUNT + 1)));
+    let places = loads::<Places>(&saved_places(PLACE_COUNT))
+        .map_err(|_| "valid place table refused")
+        .unwrap();
+    for place in &places {
+        assert!(matches!(place, Place::Free), "expected a free place");
+    }
+    assert!(loads::<Places>(&saved_places(PLACE_COUNT - 1)).is_err());
+    assert!(loads::<Places>(&saved_places(PLACE_COUNT + 1)).is_err());
 }
 
 fn saved_screens(count: usize) -> String {
@@ -578,11 +613,18 @@ fn saved_screens(count: usize) -> String {
 
 #[test]
 fn the_screens_load_only_as_50() {
-    assert!(loads::<Screens>(&saved_screens(SCREEN_COUNT)));
-    assert!(!loads::<Screens>(&saved_screens(SCREEN_COUNT - 1)));
-    assert!(!loads::<Screens>(&saved_screens(SCREEN_COUNT + 1)));
+    let screens = loads::<Screens>(&saved_screens(SCREEN_COUNT))
+        .map_err(|_| "valid screen table refused")
+        .unwrap();
+    assert_eq!(screens.size.across(), 1);
+    assert_eq!(screens.size.down(), 1);
+    for kind in screens.kinds {
+        assert_eq!(kind, ScreenKind::Closed);
+    }
+    assert!(loads::<Screens>(&saved_screens(SCREEN_COUNT - 1)).is_err());
+    assert!(loads::<Screens>(&saved_screens(SCREEN_COUNT + 1)).is_err());
     let no_room = saved_screens(SCREEN_COUNT).replace("across = 1", "across = 0");
-    assert!(!loads::<Screens>(&no_room), "a room of no screens");
+    assert!(loads::<Screens>(&no_room).is_err(), "a room of no screens");
 }
 
 #[test]
