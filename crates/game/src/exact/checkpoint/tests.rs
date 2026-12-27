@@ -121,11 +121,12 @@ fn work_frames_past_the_last_frame_are_refused() {
     let past_the_slide =
         canonical::try_to_bytes(&u8::try_from(rooms::doors::LAST_BEFORE_THE_SLIDE + 1).unwrap())
             .unwrap();
-    assert!(
+    assert_eq!(
         canonical::from_bytes::<rooms::doors::WorkFrames<{ rooms::doors::LAST_BEFORE_THE_SLIDE }>>(
             &past_the_slide
         )
-        .is_err()
+        .err(),
+        Some(canonical::DecodeError::Refused)
     );
 }
 
