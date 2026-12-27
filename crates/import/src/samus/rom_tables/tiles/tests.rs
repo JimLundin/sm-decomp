@@ -73,7 +73,10 @@ fn the_parts_constructor_keeps_definitions_seven_bytes_apart() {
 fn the_parts_constructor_refuses_a_pointer_past_the_word_range() {
     let count = usize::from(u16::MAX) / 7 + 1;
     let mut definitions = vec![TileDefinition::default(); count];
-    assert!(SamusTiles::new(Vec::new(), definitions.clone()).is_some());
+    assert_eq!(
+        SamusTiles::new(Vec::new(), definitions.clone()).map(|tables| tables.definition_count()),
+        Some(count)
+    );
     definitions.push(TileDefinition::default());
     assert_eq!(SamusTiles::new(Vec::new(), definitions), None);
 }
