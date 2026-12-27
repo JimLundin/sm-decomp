@@ -281,13 +281,11 @@ pub(super) fn check_native_publication_rollback(
     .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
     let before = refused.save().map_err(fail)?;
     let frame = SceneFrame::Departure(input);
-    assert!(
-        matches!(
-            refused.advance(frame.into()),
-            Err(ProductionFault::Unsupported(Unsupported::Blackout(
-                Fault::StandingPicture
-            )))
-        ),
+    assert_eq!(
+        refused.advance(frame.into()).err(),
+        Some(ProductionFault::Unsupported(Unsupported::Blackout(
+            Fault::StandingPicture,
+        ))),
         "late publication at cut {cut}",
     );
     assert!(
