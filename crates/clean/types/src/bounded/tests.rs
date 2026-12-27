@@ -108,7 +108,7 @@ fn a_range_past_its_storage_holds_no_value() {
     assert_eq!(PastTheByte::new(255), None);
     assert_eq!(ZeroInAPositiveWord::new(1), None);
     assert_eq!(ZeroInAPositiveWord::new(5), None);
-    assert!(load_byte::<PastTheByte>(0).is_err());
+    assert_eq!(load_byte::<PastTheByte>(0).ok(), None);
 }
 
 #[test]
@@ -174,16 +174,17 @@ fn a_named_constant_is_its_number() {
 fn loading_admits_the_range_and_refuses_the_rest() {
     assert_eq!(load_byte::<Byte>(255).unwrap(), Byte::HIGHEST);
     assert_eq!(load_byte::<ThreeToNine>(9).unwrap(), ThreeToNine::HIGHEST);
-    assert!(load_byte::<ThreeToNine>(2).is_err());
-    assert!(load_byte::<ThreeToNine>(10).is_err());
-    assert!(
-        load_word::<Byte>(256).is_err(),
+    assert_eq!(load_byte::<ThreeToNine>(2).ok(), None);
+    assert_eq!(load_byte::<ThreeToNine>(10).ok(), None);
+    assert_eq!(
+        load_word::<Byte>(256).ok(),
+        None,
         "a byte loads no word past 255"
     );
     assert_eq!(load_word::<Word>(u16::MAX).unwrap(), Word::HIGHEST);
-    assert!(load_word::<Bounded<u16, 0, 32_768>>(32_769).is_err());
+    assert_eq!(load_word::<Bounded<u16, 0, 32_768>>(32_769).ok(), None);
     assert_eq!(load_word::<PositiveWord>(1).unwrap(), PositiveWord::LOWEST);
-    assert!(load_word::<PositiveWord>(0).is_err());
+    assert_eq!(load_word::<PositiveWord>(0).ok(), None);
 }
 
 #[test]
@@ -219,12 +220,12 @@ fn a_declared_quantity_checks_converts_and_saves_as_its_range() {
     assert_eq!(Declared::try_from(10).map(Declared::get).ok(), None);
     assert_eq!(Declared::try_from(3).map(u8::from), Ok(3));
     assert_eq!(load_byte::<Declared>(4).map(Declared::get).ok(), Some(4));
-    assert!(load_byte::<Declared>(10).is_err());
+    assert_eq!(load_byte::<Declared>(10).ok(), None);
     assert!(
         load_word::<Declared>(4).is_ok(),
         "a saved word within the byte loads"
     );
-    assert!(load_word::<Declared>(260).is_err());
+    assert_eq!(load_word::<Declared>(260).ok(), None);
 }
 
 bounded_end_steps! {
@@ -251,13 +252,13 @@ fn play_time_parts_refuse_the_first_value_after_rollover() {
     use crate::{PlayFrames, PlayHours, PlayMinutes, PlaySeconds};
 
     assert_eq!(load_byte::<PlayHours>(99).unwrap(), PlayHours::MAX);
-    assert!(load_byte::<PlayHours>(100).is_err());
+    assert_eq!(load_byte::<PlayHours>(100).ok(), None);
     assert_eq!(load_byte::<PlayMinutes>(59).unwrap(), PlayMinutes::MAX);
-    assert!(load_byte::<PlayMinutes>(60).is_err());
+    assert_eq!(load_byte::<PlayMinutes>(60).ok(), None);
     assert_eq!(load_byte::<PlaySeconds>(59).unwrap(), PlaySeconds::MAX);
-    assert!(load_byte::<PlaySeconds>(60).is_err());
+    assert_eq!(load_byte::<PlaySeconds>(60).ok(), None);
     assert_eq!(load_byte::<PlayFrames>(59).unwrap(), PlayFrames::MAX);
-    assert!(load_byte::<PlayFrames>(60).is_err());
+    assert_eq!(load_byte::<PlayFrames>(60).ok(), None);
 }
 
 #[test]
@@ -270,8 +271,8 @@ fn a_span_includes_both_endpoints_even_across_the_pixel_wrap() {
         SpanLength::ONE
     );
     assert_eq!(SpanLength::across(Wrapping(16), Wrapping(15)).get(), 4096);
-    assert!(load_word::<SpanLength>(0).is_err());
-    assert!(load_word::<SpanLength>(4097).is_err());
+    assert_eq!(load_word::<SpanLength>(0).ok(), None);
+    assert_eq!(load_word::<SpanLength>(4097).ok(), None);
 }
 
 #[test]
