@@ -1325,7 +1325,7 @@ fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<LetterObse
             .ok_or_else(|| data_failure(None, "played flight label layer"))
     }
     let (before, after) = (layer(previous)?, layer(current)?);
-    let tiles = before
+    Ok(before
         .iter()
         .zip(after)
         .zip(0_u32..)
@@ -1333,16 +1333,14 @@ fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<LetterObse
             old.iter()
                 .zip(new)
                 .zip(0_u32..)
-                .map(move |((old_cell, new_cell), column)| (row, column, old_cell, new_cell))
-        });
-    Ok(tiles
-        .filter(|(_, _, old, new)| old != new)
-        .filter_map(|(row, column, _, &new)| {
-            import::flight::letter(new).map(|letter| LetterObservation {
-                row,
-                column,
-                letter,
-            })
+                .filter(|((old_cell, new_cell), _)| old_cell != new_cell)
+                .filter_map(move |((_, &new_cell), column)| {
+                    import::flight::letter(new_cell).map(|letter| LetterObservation {
+                        row,
+                        column,
+                        letter,
+                    })
+                })
         })
         .collect())
 }
