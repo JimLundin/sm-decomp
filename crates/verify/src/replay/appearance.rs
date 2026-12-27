@@ -390,19 +390,27 @@ pub(crate) fn activities(wram: &[u8]) -> Result<Set<Activity>, Outcome> {
         .collect()
 }
 
-pub(crate) fn suit_and_grapple(wram: &[u8]) -> Result<(Suit, GrappleActivity), Outcome> {
+pub(super) struct PoseInputs {
+    pub(super) suit: Suit,
+    pub(super) grapple: GrappleActivity,
+}
+
+pub(super) fn suit_and_grapple(wram: &[u8]) -> Result<PoseInputs, Outcome> {
     if word(wram, 0x0a74)? != 0 {
         return Err(data_failure(None, "observed suit selection"));
     }
     if word(wram, 0x0d32)? == 0xc4f0 {
-        Ok((Suit::Power, GrappleActivity::Dormant))
+        Ok(PoseInputs {
+            suit: Suit::Power,
+            grapple: GrappleActivity::Dormant,
+        })
     } else {
         Err(data_failure(None, "observed grapple activity"))
     }
 }
 
 pub(crate) fn hurt(wram: &[u8]) -> Result<PulseObservations, Outcome> {
-    let (suit, grapple) = suit_and_grapple(wram)?;
+    let PoseInputs { suit, grapple } = suit_and_grapple(wram)?;
     Ok(PulseObservations {
         suit: Reading::Read(suit),
         grapple: Reading::Read(grapple),

@@ -125,9 +125,9 @@ impl HeldTurn {
         ))
     }
 
-    pub(crate) fn for_turn(
+    pub(super) fn for_turn(
         &self,
-        (suit, grapple): (types::suit::Suit, player::appearance::GrappleActivity),
+        appearance::PoseInputs { suit, grapple }: appearance::PoseInputs,
         camera_frame: CameraFrame,
     ) -> Inputs {
         Inputs {
