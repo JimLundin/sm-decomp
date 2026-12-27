@@ -3,6 +3,23 @@
 # deny rule, which Claude Code also gives the Bash sandbox. The manifests, Cargo.lock,
 # rust-toolchain.toml, clippy.toml, rustfmt.toml and .config stay readable: cargo reads them.
 
+# Codex only mounts these tracked path families in addition to applying the role's denies.
+visible = [
+    ".config/**",
+    ".agents/skills/implementer/**",
+    ".agents/skills/blind-reviewer/**",
+    "Cargo.lock",
+    "Cargo.toml",
+    "clippy.toml",
+    "rust-toolchain.toml",
+    "rustfmt.toml",
+    "crates/*/Cargo.toml",
+    "crates/clean/**",
+    "crates/vector_file/**",
+    "docs/behaviours/**",
+    "scenarios/vectors/**",
+]
+
 # Denied to both roles.
 shared = [
     ".agents/skills/adversary",
