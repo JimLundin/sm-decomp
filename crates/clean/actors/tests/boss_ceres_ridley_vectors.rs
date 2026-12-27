@@ -1346,7 +1346,7 @@ fn ridley_content(row: &ContentRow) -> RidleyContent {
         baby_sets: enum_map! { _ => SeenColours::BLACK },
         eye_steps: FadeSets::new(eye_steps).expect("the eye has at least one step"),
         body_sets: FadeSets::new(body_sets).expect("the body has at least one set"),
-        flyby: flyby_content(1),
+        flyby: flyby_content(flyby_path("stand-in flyby", 1, 0, None)),
         getaway: GetawayContent {
             left_wall: point([12, 34]),
             right_wall: point([210, 56]),
@@ -2184,20 +2184,45 @@ fn getaway_row(state: GetawayState) -> GetawayRow {
     }
 }
 
-fn flyby_content(length: usize) -> FlybyContent {
-    assert!(length >= 1);
-    let first = FlybyFrame {
+fn flyby_path(
+    id: &str,
+    length: usize,
+    shown: usize,
+    picture_override: Option<&PictureRow>,
+) -> FlybyPath {
+    assert!(length >= 1, "{id}: the flyby path requires a first frame");
+    let ordinary = FlybyFrame {
         shift: signed_pair([0, 0]),
         zoom: FlybyZoom::new(256).unwrap(),
     };
+    let frame = match picture_override {
+        Some(picture) => {
+            let shift = signed_pair(picture.shift);
+            let zoom = match FlybyZoom::new(picture.zoom) {
+                Some(zoom) => zoom,
+                None => panic!("{id}: invalid picture override zoom {}", picture.zoom),
+            };
+            let frame = FlybyFrame { shift, zoom };
+            assert!(
+                shown < length,
+                "{id}: picture override shown {shown} is outside flyby length {length}"
+            );
+            frame
+        }
+        None => ordinary,
+    };
+    FlybyPath {
+        first: if shown == 0 { frame } else { ordinary },
+        rest: (1..length)
+            .map(|index| if index == shown { frame } else { ordinary })
+            .collect(),
+    }
+}
+
+fn flyby_content(path: FlybyPath) -> FlybyContent {
     FlybyContent {
-        path: FlybyPath {
-            first,
-            rest: Vec::from_iter(std::iter::repeat_n(first, length.saturating_sub(1))),
-        },
-        body_shades: core::array::from_fn(|shade| {
-            [numbered_colour(u16::try_from(shade).unwrap()); 15]
-        }),
+        path,
+        body_shades: core::array::from_fn(flyby_shade),
         baby_looks: enum_map! {
             FlybyBabyLook::First => Picture::new(11).unwrap(),
             FlybyBabyLook::Middle => Picture::new(12).unwrap(),
@@ -2210,6 +2235,42 @@ fn flyby_content(length: usize) -> FlybyContent {
     }
 }
 
+fn flyby_shade(shade: usize) -> [Colour; 15] {
+    let colour = numbered_colour(u16::try_from(shade).unwrap());
+    core::array::from_fn(|_| colour)
+}
+
+fn getaway_sound(offer: EffectOffer) -> GetawaySoundRow {
+    let result = support::effects::resolve(offer, CueId::RidleyGetaway);
+    assert_eq!(
+        (result.queue, result.allowance.cues()),
+        (SoundGroup::Ambient, 6)
+    );
+    GetawaySoundRow::Getaway
+}
+
+fn flyby_baby_look(content: &FlybyContent, art: Picture) -> BabyLookRow {
+    let (look, _) = content
+        .baby_looks
+        .iter()
+        .find(|&(_, &picture)| picture == art)
+        .unwrap();
+    match look {
+        FlybyBabyLook::First => BabyLookRow::First,
+        FlybyBabyLook::Middle => BabyLookRow::Middle,
+        FlybyBabyLook::Third => BabyLookRow::Third,
+    }
+}
+
+fn flyby_wing_look(content: &FlybyContent, art: Picture) -> FlybyWingBeat {
+    let (look, _) = content
+        .wing_looks
+        .iter()
+        .find(|&(_, &picture)| picture == art)
+        .unwrap();
+    look
+}
+
 fn effects_row(
     effects: actors::bosses::ridley::flyby::GetawayEffects,
     content: &FlybyContent,
@@ -2217,14 +2278,7 @@ fn effects_row(
     let transform = effects.view.transform();
     let room = GetawayEffectsRow {
         stage: effects.stage,
-        sound: effects.sound.map(|offer| {
-            let result = support::effects::resolve(offer, CueId::RidleyGetaway);
-            assert_eq!(
-                (result.queue, result.allowance.cues()),
-                (SoundGroup::Ambient, 6)
-            );
-            GetawaySoundRow::Getaway
-        }),
+        sound: effects.sound.map(getaway_sound),
         push: effects
             .push
             .map(|actors::bosses::ridley::getaway::progress::OutOfTheWay| PushRow::OutOfTheWay),
@@ -2253,81 +2307,51 @@ fn effects_row(
         baby_look: None,
         wing_look: None,
     };
-    if let GetawayView::Flyby {
-        zoom,
-        body_colours,
-        baby_look: baby_art,
-        wing_look: wing_art,
-        ..
-    } = effects.view
-    {
-        let shade = Some(
-            u16::try_from(
-                content
-                    .body_shades
-                    .iter()
-                    .position(|colours| *colours == body_colours)
-                    .unwrap(),
-            )
-            .unwrap(),
-        );
-        let baby_look = baby_art.map(|art| {
-            let (look, _) = content
-                .baby_looks
-                .iter()
-                .find(|(_, picture)| **picture == art)
-                .unwrap();
-            match look {
-                FlybyBabyLook::First => BabyLookRow::First,
-                FlybyBabyLook::Middle => BabyLookRow::Middle,
-                FlybyBabyLook::Third => BabyLookRow::Third,
-            }
-        });
-        let wing_look = wing_art.map(|art| {
-            content
-                .wing_looks
-                .iter()
-                .find(|(_, picture)| **picture == art)
-                .unwrap()
-                .0
-        });
-        GetawayEffectsRow {
-            plane: PlaneRow::Flyby,
-            zoom: Some(zoom.units()),
-            shade,
+    flyby_effects_row(room, effects.view, content)
+}
+
+fn flyby_effects_row(
+    room: GetawayEffectsRow,
+    view: GetawayView,
+    content: &FlybyContent,
+) -> GetawayEffectsRow {
+    match view {
+        GetawayView::Room => room,
+        GetawayView::Flyby {
+            zoom,
+            body_colours,
             baby_look,
             wing_look,
-            ..room
+            ..
+        } => {
+            let shade_index = content
+                .body_shades
+                .iter()
+                .position(|colours| colours == &body_colours)
+                .unwrap();
+            let shade = u16::try_from(shade_index).unwrap();
+            GetawayEffectsRow {
+                plane: PlaneRow::Flyby,
+                zoom: Some(zoom.units()),
+                shade: Some(shade),
+                baby_look: baby_look.map(|art| flyby_baby_look(content, art)),
+                wing_look: wing_look.map(|art| flyby_wing_look(content, art)),
+                ..room
+            }
         }
-    } else {
-        room
     }
 }
 
-fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
-    let input = vector.getaway.as_ref().unwrap();
+fn restore_getaway(vector: &Vector, input: &GetawayRow) -> GetawayState {
     let state = flyby_state(input);
     assert_eq!(&getaway_row(state), input, "{}: flyby input", vector.id);
     let saved = toml::to_string(&state).unwrap();
     let restored = toml::from_str::<GetawayState>(&saved).unwrap();
     assert_eq!(restored, state, "{}: restored flyby", vector.id);
-    let reference = ridley_content(&stand_in_content());
-    let mut content = RidleyContent {
-        flyby: flyby_content(vector.length.unwrap_or(112)),
-        ..reference
-    };
-    let shown = input.shown.unwrap_or(0);
-    if let Some(picture) = &vector.picture {
-        let frame = FlybyFrame {
-            shift: signed_pair(picture.shift),
-            zoom: FlybyZoom::new(picture.zoom).unwrap(),
-        };
-        if shown == 0 {
-            content.flyby.path.first = frame;
-        } else {
-            content.flyby.path.rest[shown.saturating_sub(1)] = frame;
-        }
-    }
+    restored
+}
+
+fn run_getaway(vector: &Vector, restored: GetawayState, content: &RidleyContent) -> RidleyRun {
     let placed = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .unwrap()
         .ridley;
@@ -2335,14 +2359,31 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
         phase: RidleyPhase::Getaway(restored),
         ..placed
     };
-    let run = ridley.run(
+    ridley.run(
         frame(vector.finished.unwrap(), 0, None, vector.fight()),
         RidleySetup {
-            content: &content,
+            content,
             rules: &Rules::default(),
             door_program: &door_fixture::reference(),
         },
+    )
+}
+
+fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
+    let input = vector.getaway.as_ref().unwrap();
+    let restored = restore_getaway(vector, input);
+    let reference = ridley_content(&stand_in_content());
+    let path = flyby_path(
+        &vector.id,
+        vector.length.unwrap_or(112),
+        input.shown.unwrap_or(0),
+        vector.picture.as_ref(),
     );
+    let content = RidleyContent {
+        flyby: flyby_content(path),
+        ..reference
+    };
+    let run = run_getaway(vector, restored, &content);
     let RidleyPhase::Getaway(getaway) = run.ridley.phase else {
         panic!("{}: lost the flyby state", vector.id)
     };
@@ -2358,12 +2399,13 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
     let effects = effects_row(run.getaway.unwrap(), &content.flyby);
     let expected_effects = vector.effects.as_ref().unwrap();
     if &actual == expected && &effects == expected_effects {
-        return None;
+        None
+    } else {
+        Some(format!(
+            "{}: expected {expected:?}, {expected_effects:?}; got {actual:?}, {effects:?}",
+            vector.id
+        ))
     }
-    Some(format!(
-        "{}: expected {expected:?}, {expected_effects:?}; got {actual:?}, {effects:?}",
-        vector.id
-    ))
 }
 
 fn check_warning(
