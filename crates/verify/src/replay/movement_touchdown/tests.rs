@@ -56,12 +56,12 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
             },
             ..opportunity(&inputs, asking)
         };
-        assert!(matches!(
-            admitted.production.advance(wrong_figure.into()),
-            Err(ProductionFault::Unsupported(
+        assert_eq!(
+            admitted.production.advance(wrong_figure.into()).err(),
+            Some(ProductionFault::Unsupported(
                 Unsupported::MovementTouchdownCurrent
             ))
-        ));
+        );
         assert!(
             admitted.production.save().unwrap() == before,
             "incoherent figure rolled back"
@@ -101,12 +101,12 @@ fn graphics_refusal_rolls_back_the_contact_visit() {
         };
         let mut candidate = admitted.production.clone();
         let before = candidate.save().unwrap();
-        assert!(matches!(
-            candidate.advance(unsupported.into()),
-            Err(ProductionFault::Unsupported(
+        assert_eq!(
+            candidate.advance(unsupported.into()).err(),
+            Some(ProductionFault::Unsupported(
                 Unsupported::MovementTouchdownAir
             ))
-        ));
+        );
         assert_eq!(candidate.save().unwrap(), before);
 
         let mut direct = admitted.production;
@@ -148,7 +148,7 @@ fn graphics_and_contact_obey_separate_permissions() {
         let mut owner = admitted.production.clone();
         let no_floor = opportunity(&inputs, &open);
         let no_contact = advance_without_enqueue(&mut owner, no_floor);
-        assert!(no_contact.movement.floor_response.is_none());
+        assert_eq!(no_contact.movement.floor_response, None);
         assert_eq!(
             no_contact.movement.touchdown_graphics,
             TouchdownGraphics::Held
