@@ -1,6 +1,6 @@
 use super::super::background::{BackgroundPixel, HEIGHT, TiledLayer, WIDTH};
 use super::{ComparedField, Fields, Lane, Outcome, RoomVideo};
-use crate::replay::played::cinematic::lit;
+use crate::replay::played::cinematic::{art::AffineSample, lit};
 use crate::replay::sprites::{SpriteInk, SpritePicture, SpriteTile, oam_bytes, read_tile};
 use crate::replay::{compare::encode, data_failure, shaft_entry::small_tiled_room};
 use data::assets::art::{BackgroundPriority, TILE_SIDE};
@@ -292,11 +292,11 @@ fn compare_affine_plane(
 
 fn texel(art: Art<'_>, [x, y]: [usize; 2]) -> Result<Option<render::Colour>, Outcome> {
     let bad = || data_failure(None, "shaft affine art");
-    let pixel = texel_address(art.vram, [x, y]).ok_or_else(bad)?;
-    let index = art.vram.get(pixel).ok_or_else(bad)?.to_le_bytes()[1];
-    ink(art.cgram, 0, index)
+    let sample = AffineSample::fetch(art.vram, AFFINE_SIDE / TILE_SIDE, [x, y]).ok_or_else(bad)?;
+    ink(art.cgram, 0, sample.index)
 }
 
+#[cfg(test)]
 fn texel_address(art: &[u16], [x, y]: [usize; 2]) -> Option<usize> {
     let width = AFFINE_SIDE / TILE_SIDE;
     let entry = (y / TILE_SIDE).strict_mul(width).strict_add(x / TILE_SIDE);

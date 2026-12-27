@@ -2,7 +2,7 @@ use super::{
     FLYBY_COLOURS, FrameRecord, MAP_SIDE, Observation, Outcome, Registers, TILES, affine_scroll,
     data_failure, offsets, words,
 };
-use crate::replay::played::cinematic::art::PlaneRow;
+use crate::replay::played::cinematic::art::{AffineSample, PlaneRow};
 use crate::replay::played::colours::visible::{self, Sample};
 
 const MAP_WORDS: usize = 128 * 128;
@@ -60,15 +60,10 @@ impl Picture {
     ) -> Result<(), Outcome> {
         let side = usize::from(MAP_SIDE);
         let bad = || data_failure(None, "Ridley flyby affine drawing");
-        for [x, y] in (0..256).filter_map(|column| row.point(column)) {
-            let cell = (y / 8).strict_mul(side).strict_add(x / 8);
-            let tile = usize::from(page.get(cell).ok_or_else(bad)?.to_le_bytes()[0]);
-            let texel = tile
-                .strict_mul(64)
-                .strict_add((y % 8).strict_mul(8))
-                .strict_add(x % 8);
-            let colour = usize::from(page.get(texel).ok_or_else(bad)?.to_le_bytes()[1]);
-            *reached.get_mut(cell).ok_or_else(bad)? = Sample::Fetched;
+        for point in (0..256).filter_map(|column| row.point(column)) {
+            let sample = AffineSample::fetch(page, side, point).ok_or_else(bad)?;
+            let colour = usize::from(sample.index);
+            *reached.get_mut(sample.cell).ok_or_else(bad)? = Sample::Fetched;
             self.mark_colour(colour);
         }
         Ok(())

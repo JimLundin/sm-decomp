@@ -1,6 +1,7 @@
 use super::super::background::{HEIGHT, TiledLayer, WIDTH};
 use super::{Layer, Registers, SpritePicture, VideoWords, lit, oam_bytes};
 use crate::replay::{data_failure, result::Outcome};
+use data::assets::art::TILE_SIDE;
 use game::state::video::{CgramWord, OAM_SPRITES, Video};
 use oracle_record::FrameRecord;
 
@@ -171,18 +172,33 @@ impl PlaneRow {
     }
 }
 
-pub(super) fn affine_index(page: &[u16], [x, y]: [usize; 2]) -> Result<usize, Outcome> {
-    let read = |at: usize| {
-        page.get(at)
-            .ok_or_else(|| data_failure(None, "departure plane drawing"))
-    };
-    let cell = (y / 8).strict_mul(128).strict_add(x / 8);
-    let tile = usize::from(read(cell)?.to_le_bytes()[0]);
-    let pixel = tile
-        .strict_mul(64)
-        .strict_add((y % 8).strict_mul(8))
-        .strict_add(x % 8);
-    Ok(usize::from(read(pixel)?.to_le_bytes()[1]))
+pub(in crate::replay::played) struct AffineSample {
+    pub(in crate::replay::played) cell: usize,
+    pub(in crate::replay::played) index: u8,
+}
+
+impl AffineSample {
+    pub(in crate::replay::played) fn fetch(
+        page: &[u16],
+        width: usize,
+        [x, y]: [usize; 2],
+    ) -> Option<Self> {
+        const TILE_WORDS: usize = TILE_SIDE.strict_mul(TILE_SIDE);
+        let cell = (y / TILE_SIDE).strict_mul(width).strict_add(x / TILE_SIDE);
+        let [tile, _] = page.get(cell)?.to_le_bytes();
+        let pixel = usize::from(tile)
+            .strict_mul(TILE_WORDS)
+            .strict_add((y % TILE_SIDE).strict_mul(TILE_SIDE))
+            .strict_add(x % TILE_SIDE);
+        let [_, index] = page.get(pixel)?.to_le_bytes();
+        Some(Self { cell, index })
+    }
+}
+
+pub(super) fn affine_index(page: &[u16], point: [usize; 2]) -> Result<usize, Outcome> {
+    let bad = || data_failure(None, "departure plane drawing");
+    let sample = AffineSample::fetch(page, 128, point).ok_or_else(bad)?;
+    Ok(usize::from(sample.index))
 }
 
 fn compare_tiles(
