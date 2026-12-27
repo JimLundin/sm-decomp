@@ -162,10 +162,16 @@ fn wings(
     )
 }
 
-fn simple(read: Reader<'_>, at: Place, count: usize) -> Result<SpriteFigure, Refused> {
-    if usize::from(read.word(at)?) != count {
-        return Err(read.refused(Why::Layout));
+fn require_header_count(read: Reader<'_>, at: Place, expected: usize) -> Result<(), Refused> {
+    if usize::from(read.word(at)?) == expected {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Layout))
     }
+}
+
+fn simple(read: Reader<'_>, at: Place, count: usize) -> Result<SpriteFigure, Refused> {
+    require_header_count(read, at, count)?;
     actor_figure(read, &read.spritemap(at)?, Vec::new())
 }
 
@@ -183,9 +189,7 @@ fn extended(
     count: usize,
     contacts: &mut ContactFamily,
 ) -> Result<Vec<BodyPart>, Refused> {
-    if usize::from(read.word(at)?) != count {
-        return Err(read.refused(Why::Layout));
-    }
+    require_header_count(read, at, count)?;
     (0..count)
         .map(|index| {
             let (offset, figure) = contacts.part(read, at, index)?;
