@@ -50,9 +50,11 @@ the `types::Block` it meets in each `types::SpanCell` answer, in span order. Out
 the one reason it refuses a span cell (`PastTheEdges`); a door mark past the room's list is solid
 to her (`DoorCells`).
 
-**Room admission.** Construction and restoration of a movement world give the block owner the
-`tilemap::RoomCells`. It supplies the physical stand-in refusal, `tilemap::RoomLinkFault` (to add
-in `tilemap`), under [StandIns](#standins). This also applies when opening or reopening the
+**Room admission.** The movement-world caller owns the first movement check at construction
+and restoration and keeps its existing saved-world diagnostic for a movement loop. If that check
+passes, the caller supplies its `tilemap::RoomCells` to the block owner, `tilemap`. The block owner
+returns any physical stand-in refusal as `tilemap::RoomLinkFault` (to add in `tilemap`), under
+[StandIns](#standins). The caller uses its existing layout refusal when opening or reopening the
 [flashback's room](world-room-loader.md#flashbackload). The
 [selected scroll continuation](../game/selected-room-continuation.md#ordinaryroomcontinuation)
 owns its own admission.
@@ -1200,28 +1202,31 @@ the rule below, and the gaps record that no observation tells it from `Air`.
   `types::GridCell` → the movement answer gives no target
   [C-admission-row-outside, C-admission-row-backed]. Her motion follows each stand-in answer with
   a target until a cell of another kind or a stand-in whose answer gives no target.
-- At movement-world construction or restore, consider starting cells that fit `types::GridCell`
-  in the room's reading order. For each, read a one-cell movement span under
+- At movement-world construction or restore, the caller checks starting cells that fit
+  `types::GridCell` in the room's reading order. For each it reads a one-cell movement span under
   [PastTheEdges](#pasttheedges). Each stand-in answer with a movement cell starts a fresh span at
-  that cell. An outside answer, a stand-in without a movement cell or any other kind ends this
-  check for that origin.
+  that cell. An outside answer, a stand-in without a movement cell or any other kind → end the
+  movement check for that origin [C-admission-mixed, C-admission-zero, C-admission-low-chain,
+  C-admission-row-256].
 - Movement follows a chain that revisits a movement cell → refuse the room at the first starting
   cell whose chain loops, including a starting cell that only leads into the loop. This check
   takes precedence over physical link faults anywhere in the room
   [C-admission-low-loop, C-admission-loop-origin, C-admission-wrapped-loop, C-admission-mixed].
-- All movement origins pass → check the stand-ins of the whole backed room in its reading order,
-  counting each target as above using its physical room cell. A chain that revisits a room cell
-  → physical loop refusal. A link outside the backed cells → a distinct physical outside refusal
+- All movement origins pass → the caller asks `tilemap` to check the stand-ins of the whole
+  backed room in its reading order, counting each target as above using its physical room cell.
+  A chain that revisits a room cell → physical loop refusal. A link outside the backed cells
+  → a distinct physical outside refusal
   [C-admission-physical-loop, C-admission-high-loop, C-admission-row-outside,
   C-admission-down-tall].
 - Both checks pass → the links admit the room. A chain may terminate at a room cell in row 256 or
   higher, including a target beyond the movement coordinate range
   [C-admission-zero, C-admission-low-chain, C-admission-row-256, C-admission-row-backed,
   C-admission-across-tall].
-- The same conditions apply when opening the flashback's room and when reopening its cached
-  movement world. A link refusal is reported as the flashback's existing layout refusal.
-- checked: oracle (stand-in answers in the harness's cases); constructed (admission, including
-  rooms taller than those in the records).
+- Opening the flashback's room or reopening its cached movement world encounters a link refusal
+  → the caller reports its existing layout refusal.
+- checked: oracle (stand-in answers in the harness's cases); constructed (link admission,
+  including rooms taller than those in the records). Game integration checks opening and cache
+  reopening and their layout refusals.
 
 ### PastTheEdges
 - kind: quirk.
@@ -1232,7 +1237,8 @@ the rule below, and the gaps record that no observation tells it from `Air`.
 - switch: none.
 - Her motion asks about one span at a time: its first cell `(x, y)`, each 0 to 4,095 (a pixel
   position, 0 to 65,535, divided by 16, so a position left of the room or above it counts down
-  from 4,095); the way it steps; and its length.
+  from 4,095); the way it steps; and its `types::SpanLength`, 1 to 4,096 cells
+  [C-admission-row-backed, C-admission-row-outside].
 - A room is 1 to 255 cells across; a cell of the room has the count `y × width + x`, row by row
   from the top, each row left to right.
 - The span's first cell → the count `((y mod 256) × width + x) mod 32,768` [C-past-right,
