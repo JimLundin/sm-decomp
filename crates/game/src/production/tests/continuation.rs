@@ -355,7 +355,17 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
             },
         })
         .unwrap();
-    assert!(bus.appearance.is_some());
+    assert_eq!(
+        bus.appearance,
+        Some(player::appearance::FrameOutputs {
+            contact: None,
+            dry_colours: None,
+            her_colours: None,
+            hurt_colours: None,
+            sounds: player::appearance::PlayerSoundOffers::NONE,
+            passage_entry: None,
+        }),
+    );
     assert_eq!(bus.progress, Some(session::progress::Asked::Nothing));
     let world = production.world();
     assert_eq!(world.progress.as_ref().unwrap().zebetites.get(), 1);
