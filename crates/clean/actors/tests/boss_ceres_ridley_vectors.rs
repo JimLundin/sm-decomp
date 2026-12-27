@@ -3093,7 +3093,7 @@ fn ribs_clock_round_trips_and_checks_its_wait() {
         "beat = 'Closing'",
         "remaining = 1",
     ] {
-        assert!(toml::from_str::<FightRibs>(invalid).is_err(), "{invalid}");
+        assert_eq!(toml::from_str::<FightRibs>(invalid).ok(), None, "{invalid}");
     }
 }
 
@@ -3171,7 +3171,11 @@ fn wing_save_rejects_out_of_range_or_incomplete_clocks() {
         "beat = 9",
         "remaining = 32",
     ] {
-        assert!(toml::from_str::<FightWings>(invalid).is_err(), "{invalid}");
+        assert_eq!(
+            toml::from_str::<FightWings>(invalid).ok(),
+            None,
+            "{invalid}"
+        );
     }
 }
 
