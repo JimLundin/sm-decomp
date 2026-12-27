@@ -210,10 +210,20 @@ fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
     assert_eq!(flying.hover_runs.get(), 5);
     for subposition in [slot + 0x04, slot + 0x08] {
         write_word(&mut wram, subposition, 0x4001);
-        assert!(seed(&wram, &content).is_err());
+        assert_eq!(
+            seed(&wram, &content)
+                .ok()
+                .map(|found| found.map(|actor| actor.fraction)),
+            None
+        );
         write_word(&mut wram, subposition, 0x4000);
     }
-    assert!(seed(&wram, &content).is_ok());
+    assert_eq!(
+        seed(&wram, &content)
+            .ok()
+            .map(|found| found.map(|actor| actor.fraction)),
+        Some(Some(Pair { x: 0x40, y: 0x40 }))
+    );
     write_word(&mut wram, slot + 0x1C, 301);
     assert!(seed(&wram, &content).is_err());
 }
