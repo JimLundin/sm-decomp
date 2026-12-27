@@ -45,7 +45,7 @@ fn shaft_grid_projection_checks_the_resolved_mark_even_after_a_seal() {
             ..mark
         },
     ] {
-        assert!(
+        assert_eq!(
             live_grid(
                 &state,
                 &admit(RoomCell {
@@ -54,7 +54,11 @@ fn shaft_grid_projection_checks_the_resolved_mark_even_after_a_seal() {
                 }),
                 &slopes
             )
-            .is_err()
+            .err(),
+            Some(crate::replay::result::Outcome::DataFailure {
+                cut: None,
+                source: "shaft packed slope geometry or flag".into(),
+            })
         );
     }
 }
