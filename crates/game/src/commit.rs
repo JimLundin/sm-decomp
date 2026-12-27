@@ -128,14 +128,8 @@ impl Video {
         let transfers = standing
             .and_then(|art| strips.uploads(art))
             .ok_or(missing)?;
-        self.publish_samus_strip(SAMUS_TOP.first, transfers.upper_first);
-        if let Some(strip) = transfers.upper_second {
-            self.publish_samus_strip(SAMUS_TOP.second, strip);
-        }
-        self.publish_samus_strip(SAMUS_BOTTOM.first, transfers.lower_first);
-        if let Some(strip) = transfers.lower_second {
-            self.publish_samus_strip(SAMUS_BOTTOM.second, strip);
-        }
+        self.publish_strip_pair(&SAMUS_TOP, transfers.upper_first, transfers.upper_second);
+        self.publish_strip_pair(&SAMUS_BOTTOM, transfers.lower_first, transfers.lower_second);
         Ok(strips)
     }
 
@@ -144,15 +138,23 @@ impl Video {
         let lookup = |id @ TilesId(index)| uploads.get(usize::from(index)).ok_or(id);
         let top = queued.top.map(lookup).transpose()?;
         let bottom = queued.bottom.map(lookup).transpose()?;
-        self.publish_samus_half(&SAMUS_TOP, top);
-        self.publish_samus_half(&SAMUS_BOTTOM, bottom);
+        if let Some(upload) = top {
+            self.publish_strip_pair(&SAMUS_TOP, &upload.first, upload.second.as_ref());
+        }
+        if let Some(upload) = bottom {
+            self.publish_strip_pair(&SAMUS_BOTTOM, &upload.first, upload.second.as_ref());
+        }
         Ok(())
     }
 
-    fn publish_samus_half(&mut self, to: &StripTargets, upload: Option<&TileUpload>) {
-        let Some(pending) = upload else { return };
-        self.publish_samus_strip(to.first, &pending.first);
-        if let Some(strip) = &pending.second {
+    fn publish_strip_pair(
+        &mut self,
+        to: &StripTargets,
+        first: &TileStrip,
+        second: Option<&TileStrip>,
+    ) {
+        self.publish_samus_strip(to.first, first);
+        if let Some(strip) = second {
             self.publish_samus_strip(to.second, strip);
         }
     }
