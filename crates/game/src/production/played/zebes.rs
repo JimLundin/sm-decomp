@@ -157,7 +157,9 @@ impl State {
         );
         self.play_colours(&content.art.effects, scene.requests.colour_effect, frame)?;
         if cut.finished() {
-            clock.finished_frames = clock.finished_frames.wrapping_add(1);
+            clock.finished_frames = types::bounded::add_words(clock.finished_frames, 1)
+                .value
+                .get();
             self.draw(content, &scene)?;
             let _ = scene
                 .requests

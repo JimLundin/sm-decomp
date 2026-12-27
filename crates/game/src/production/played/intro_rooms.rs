@@ -608,7 +608,7 @@ fn advance_scoped(
         return Ok(None);
     }
     let turn = state.first_turn(input, super::frame::parity(*finished_frames), environment)?;
-    *finished_frames = finished_frames.wrapping_add(1);
+    *finished_frames = types::bounded::add_words(*finished_frames, 1).value.get();
     Ok(Some(turn))
 }
 
