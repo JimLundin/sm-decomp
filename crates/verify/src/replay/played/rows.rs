@@ -65,14 +65,16 @@ impl<'a> Chain<'a> {
         let mut row = self
             .locked(&current)
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-        while cut >= current.end(row) {
+        while let end = current.end(row)
+            && cut >= end
+        {
             let following = self
                 .seeds
                 .following(self.lock, row)
                 .map_err(|_| data_failure(Some(cut), "played seed frames"))?
                 .ok_or_else(|| data_failure(Some(cut), "played row continuing the last row"))?;
             current = ReachedRow {
-                first: current.end(row),
+                first: end,
                 index: following,
             };
             self.reached.push(current);
