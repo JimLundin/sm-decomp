@@ -75,37 +75,59 @@ fixes = ["fix-a"]
 
 #[test]
 fn the_reader_is_strict() {
-    let cases: [(&str, &str, ErrorKind); 8] = [
-        ("format = 2", "format = 3", ErrorKind::Format(3)),
-        (
-            "frames = 1500\n",
-            "frames = 1500\nticks = 1490\n",
-            ErrorKind::InvalidToml,
-        ),
-        (
-            "frames = 1500\n",
-            "frames = 1500\nframes = 1500\n",
-            ErrorKind::InvalidToml,
-        ),
-        (
-            "fixes = [\"fix-a\"] }",
-            "fixes = [\"fix-a\"], patches = [] }",
-            ErrorKind::InvalidToml,
-        ),
-        ("pads = \"3333", "pads = \"333X", ErrorKind::BadSha256),
-        ("frames = 1500\n", "", ErrorKind::InvalidToml),
-        (
-            "start = \"capture-a:3\"",
-            "start = \"capture-a\"",
-            ErrorKind::BadStart,
-        ),
-        (
-            "id = \"row-beta\"",
-            "id = \"row-alpha\"",
-            ErrorKind::DuplicateRow(RowId("row-alpha".to_owned())),
-        ),
+    struct InvalidEdit {
+        source: &'static str,
+        replacement: &'static str,
+        expected: ErrorKind,
+    }
+    let cases: [InvalidEdit; 8] = [
+        InvalidEdit {
+            source: "format = 2",
+            replacement: "format = 3",
+            expected: ErrorKind::Format(3),
+        },
+        InvalidEdit {
+            source: "frames = 1500\n",
+            replacement: "frames = 1500\nticks = 1490\n",
+            expected: ErrorKind::InvalidToml,
+        },
+        InvalidEdit {
+            source: "frames = 1500\n",
+            replacement: "frames = 1500\nframes = 1500\n",
+            expected: ErrorKind::InvalidToml,
+        },
+        InvalidEdit {
+            source: "fixes = [\"fix-a\"] }",
+            replacement: "fixes = [\"fix-a\"], patches = [] }",
+            expected: ErrorKind::InvalidToml,
+        },
+        InvalidEdit {
+            source: "pads = \"3333",
+            replacement: "pads = \"333X",
+            expected: ErrorKind::BadSha256,
+        },
+        InvalidEdit {
+            source: "frames = 1500\n",
+            replacement: "",
+            expected: ErrorKind::InvalidToml,
+        },
+        InvalidEdit {
+            source: "start = \"capture-a:3\"",
+            replacement: "start = \"capture-a\"",
+            expected: ErrorKind::BadStart,
+        },
+        InvalidEdit {
+            source: "id = \"row-beta\"",
+            replacement: "id = \"row-alpha\"",
+            expected: ErrorKind::DuplicateRow(RowId("row-alpha".to_owned())),
+        },
     ];
-    for (from, to, expected) in cases {
+    for InvalidEdit {
+        source: from,
+        replacement: to,
+        expected,
+    } in cases
+    {
         assert!(FIXTURE.contains(from), "{from}");
         assert_eq!(error(&FIXTURE.replacen(from, to, 1)), expected, "{to}");
     }
