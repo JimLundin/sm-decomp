@@ -157,7 +157,7 @@ fn identity_keeps_high_variant_indices_distinct() {
     let lower = Variant(255);
     let higher = Variant(256);
     assert_eq!(try_to_bytes(&lower).unwrap().as_slice(), [255]);
-    assert!(try_to_bytes(&higher).is_err());
+    assert_eq!(try_to_bytes(&higher).ok(), None);
     assert_eq!(
         try_identity_bytes(&lower).unwrap().as_slice(),
         [255, 0, 0, 0]
@@ -188,8 +188,8 @@ fn checkpoint_refuses_overwide_collection_lengths() {
         }
     }
 
-    assert!(try_to_bytes(&Collection::Sequence).is_err());
-    assert!(try_to_bytes(&Collection::Map).is_err());
+    assert_eq!(try_to_bytes(&Collection::Sequence).ok(), None);
+    assert_eq!(try_to_bytes(&Collection::Map).ok(), None);
 }
 
 #[test]
@@ -221,10 +221,10 @@ fn decode_rejects_bad_bytes() {
 
 #[test]
 fn booleans_are_refused() {
-    assert!(try_to_bytes(&false).is_err());
-    assert!(try_to_bytes(&true).is_err());
-    assert!(try_identity_bytes(&false).is_err());
-    assert!(try_identity_bytes(&true).is_err());
+    assert_eq!(try_to_bytes(&false).ok(), None);
+    assert_eq!(try_to_bytes(&true).ok(), None);
+    assert_eq!(try_identity_bytes(&false).ok(), None);
+    assert_eq!(try_identity_bytes(&true).ok(), None);
     for byte in [0, 1, 2] {
         assert_eq!(
             from_raw_bytes::<bool>(&[byte]),
@@ -382,8 +382,8 @@ fn a_skipped_field_is_refused_by_the_fallible_encoder() {
         before: 7,
         note: None,
     };
-    assert!(try_to_bytes(&skipped).is_err());
-    assert!(try_identity_bytes(&skipped).is_err());
+    assert_eq!(try_to_bytes(&skipped).ok(), None);
+    assert_eq!(try_identity_bytes(&skipped).ok(), None);
     assert_eq!(try_to_bytes(&()).unwrap().as_slice(), []);
 }
 
