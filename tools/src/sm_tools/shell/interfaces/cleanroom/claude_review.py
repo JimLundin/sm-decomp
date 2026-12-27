@@ -31,6 +31,7 @@ from sm_tools.shell.application.process import (
     installed_program,
     timed,
 )
+from sm_tools.shell.interfaces.cleanroom.claude_landlock import LANDLOCK
 from sm_tools.shell.interfaces.cleanroom.codex_launch import (
     CLAUDE,
     CLAUDE_SETTINGS,
@@ -62,6 +63,7 @@ TOKEN_ENV: Final = FrozenOrderedDict[str, str]((
     ("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"),
     ("CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL", "1"),
     ("SHELL", "/usr/bin/false"),
+    ("ENABLE_TOOL_SEARCH", "false"),
 ))
 KEY_COMMAND: Final = FrozenList((*COMMAND, "--bare"))
 TOKEN_COMMAND: Final = FrozenList((
@@ -70,7 +72,7 @@ TOKEN_COMMAND: Final = FrozenList((
     "--mcp-config",
     '{"mcpServers":{}}',
 ))
-TOKEN_MOUNTS: Final = ("--tmpfs", "/proc")
+TOKEN_GUARD: Final = ("/usr/bin/python3", "-I", "-c", LANDLOCK)
 VERIFY: Final = r"""
 from pathlib import Path
 
@@ -163,21 +165,54 @@ def verify_token(arguments: OrderedSequence[str]) -> None:
     enclosure = (
         *arguments,
         "--unshare-net",
-        *TOKEN_MOUNTS,
         "--remount-ro",
         "/",
         *NAMESPACE_END,
     )
     env = reviewer_env() | TOKEN_ENV
-    probe = VERIFY + '\nassert not Path("/proc/self/environ").exists()\n'
+    probe = (
+        VERIFY
+        + r"""
+import os
+from errno import EACCES, ENOENT
+
+fd = os.open("/workspace", os.O_PATH | os.O_CLOEXEC)
+assert os.readlink(f"/proc/self/fd/{fd}") == "/workspace"
+os.close(fd)
+pid = os.getpid()
+for path in (
+    "/proc/self/environ", "/proc/thread-self/environ", "/proc/self/mem",
+    f"/proc/{pid}/environ", f"/proc/{pid}/task/{pid}/environ",
+    "/proc/self/root/proc/self/environ", "/dev/fd/3",
+):
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except OSError as failure:
+        assert failure.errno in {EACCES, ENOENT}
+    else:
+        os.close(fd)
+        raise AssertionError("process data or inherited descriptor was readable")
+"""
+    )
     access = timed(
-        *enclosure, "/usr/bin/python3", "-c", probe, timeout=15, env=env
+        *enclosure,
+        *TOKEN_GUARD,
+        "/usr/bin/python3",
+        "-c",
+        probe,
+        timeout=15,
+        env=env,
     )
     if access.returncode:
-        message = "bearer-token reviewer source or process isolation could not be verified"
+        message = "bearer-token reviewer requires Linux x86-64 and working Landlock source and process isolation"
         raise ValueError(message)
     version = timed(
-        *enclosure, *TOKEN_COMMAND, "--version", timeout=15, env=env
+        *enclosure,
+        *TOKEN_GUARD,
+        *TOKEN_COMMAND,
+        "--version",
+        timeout=15,
+        env=env,
     )
     if version.returncode or version.stdout.strip() != VERSION:
         message = "bearer-token reviewer flags are unavailable"
@@ -190,7 +225,14 @@ def verify_token_status(
     *,
     env: OrderedMapping[str, str],
 ) -> None:
-    auth_status = (*enclosure, CLAUDE, "--restricted", "auth", "status")
+    auth_status = (
+        *enclosure,
+        *TOKEN_GUARD,
+        CLAUDE,
+        "--restricted",
+        "auth",
+        "status",
+    )
     empty = timed(*auth_status, env=env, timeout=15)
     if empty.returncode != 1 or '"authMethod": "none"' not in empty.stdout:
         message = (
@@ -218,6 +260,7 @@ def verify_token_fixture(
     scratch: Path,
 ) -> None:
     fixture = scratch / "fixture"
+    ensure_directory(fixture)
     projection = fixture_projection(fixture, writable=False)
     ensure_directory(fixture / ".claude")
     write_text(fixture / "CLAUDE.md", "synthetic startup sentinel")
@@ -250,12 +293,11 @@ def run_reviewer(
             verify_token_fixture(runtime, settings, scratch=scratch)
             arguments = (
                 *isolated,
-                *TOKEN_MOUNTS,
                 "--remount-ro",
                 "/",
                 *NAMESPACE_END,
             )
-            command = TOKEN_COMMAND
+            command = FrozenList((*TOKEN_GUARD, *TOKEN_COMMAND))
             env = reviewer_env() | TOKEN_ENV | selected
         else:
             arguments = (*isolated, "--remount-ro", "/", *NAMESPACE_END)
