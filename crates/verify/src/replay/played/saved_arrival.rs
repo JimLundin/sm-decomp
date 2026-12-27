@@ -286,8 +286,8 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() -> Result<(), Outcome
     let SelectedRun {
         snapshot: loaded, ..
     } = arrival.exercise(standard_bg3, &saved, LanguageChoice::Keep)?;
-    assert!(
-        loaded.profile.energy == invented.profile.energy,
+    assert_eq!(
+        loaded.profile.energy, invented.profile.energy,
         "reloaded energy matches the saved control"
     );
     assert_eq!(loaded.profile.controls, invented.profile.controls);
@@ -621,8 +621,9 @@ fn check_first_room(
     standard_bg3: &[u16],
 ) {
     let expected = &saved.expected;
-    assert!(
-        room(production).health.energy.whole.get() == expected.profile.energy.count,
+    assert_eq!(
+        room(production).health.energy.whole.get(),
+        expected.profile.energy.count,
         "saved energy"
     );
     assert_eq!(
@@ -631,8 +632,9 @@ fn check_first_room(
         "saved play time"
     );
     let progress = production.state().progress.as_ref().unwrap();
-    assert!(
-        progress.inventory.supplies.energy_capacity.get() == expected.profile.energy.capacity,
+    assert_eq!(
+        progress.inventory.supplies.energy_capacity.get(),
+        expected.profile.energy.capacity,
         "saved capacity"
     );
     assert_eq!(
@@ -799,8 +801,9 @@ fn continue_in_rooms(
                 room(production).hud.explored == before_hud,
                 "saved Ceres map"
             );
-            assert!(
-                room(production).hud.shown.energy == saved.expected.profile.energy.count,
+            assert_eq!(
+                room(production).hud.shown.energy,
+                saved.expected.profile.energy.count,
                 "saved HUD energy"
             );
             tests::diagnostic(format_args!("SAVED ARRIVAL hud room cut {cut}"));
