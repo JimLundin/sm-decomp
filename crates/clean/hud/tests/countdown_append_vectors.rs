@@ -29,7 +29,7 @@ fn the_ten_digits_are_the_countdown_indices() {
         assert_eq!(Digit::from_usize(usize::from(index)), digit);
         assert_eq!(digit.into_usize(), usize::from(index));
     }
-    assert!(Digit::new(10).is_none());
+    assert_eq!(Digit::new(10), None);
     assert_eq!(Digit::from_usize(10).value(), 0);
 }
 
