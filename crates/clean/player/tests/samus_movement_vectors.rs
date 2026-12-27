@@ -1886,8 +1886,8 @@ fn run(vector: &Vector) -> Vec<String> {
     let name = format!("{} ({})", vector.id, vector.source);
     let rules = applied_rules(vector);
     let room = room(&vector.world);
-    let checked = vector.checked();
-    let frames = Vec::from_iter(vector.lead_in.iter().chain([&checked]).map(step_of));
+    let checked_table = vector.checked();
+    let frames = Vec::from_iter(vector.lead_in.iter().chain([&checked_table]).map(step_of));
     let (checked, lead_in) = frames.split_last().expect("a checked frame");
     let mut samus = start(&vector.before, lead_in.first().unwrap_or(checked).body.pose);
     let last_next = vector.next_pose.as_ref().map(PoseTable::sized);
@@ -1898,7 +1898,8 @@ fn run(vector: &Vector) -> Vec<String> {
         .chain(last_next)
         .chain(after_pose)
         .collect();
-    let play = |samus: &mut Samus, step: &Step, end, n| {
+    let initial_parity = first_parity(vector.frame.unwrap_or(Parity::Even), frames.len());
+    let play = |player: &mut Samus, step: &Step, end, n| {
         let mut missing = None;
         let mut body = |p| match body_size(p, step, end, &known) {
             Some(radius) => radius,
@@ -1909,15 +1910,19 @@ fn run(vector: &Vector) -> Vec<String> {
         };
         let cannon_heading = |p| given_heading(p, step, end);
         let frame = MovementFrame {
-            parity: first_parity(vector.frame.unwrap_or(Parity::Even), frames.len() - n),
+            parity: if n % 2 == 0 {
+                initial_parity
+            } else {
+                other(initial_parity)
+            },
             cannon_heading: &cannon_heading,
             ..vector.movement_frame(step)
         };
-        let played = samus
+        let played = player
             .moves(player::movement::MovementTurn::new(
                 &frame, &mut body, &room, &rules,
             ))
-            .and_then(|moves| samus.react(moves, step.hit).map_err(Unmoved::Refused));
+            .and_then(|moves| player.react(moves, step.hit).map_err(Unmoved::Refused));
         match missing {
             Some(p) => Err(FrameFailure::MissingBody(p)),
             None => played.map_err(FrameFailure::Unmoved),
