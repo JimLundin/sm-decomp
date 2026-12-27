@@ -1,3 +1,4 @@
+use super::ReplaySpan;
 use super::lag_schedule::{ModelWork, PagePublication};
 use crate::replay::played::ReplayStop;
 use game::production::escape_departure;
@@ -7,7 +8,7 @@ pub(super) mod shaft;
 
 use super::{
     Report, Stop,
-    rows::{ReportSeed, Rows, SeededCuts},
+    rows::{Rows, SeededCuts},
 };
 use crate::replay::index::Checkpoints;
 use crate::replay::landing_site::opening_work;
@@ -23,16 +24,13 @@ pub(crate) const MASKED: &[&str] = &[
     "flash scanline composition (E3)",
 ];
 
-pub(crate) fn play(
+pub(super) fn play(
     rows: &mut Rows<'_>,
     path: &Path,
     previous: FrameRecord,
-    (row, start, end): (&str, u64, u64),
+    span: &ReplaySpan<'_>,
 ) -> Result<Report, Outcome> {
-    let window = SeededCuts {
-        seed: previous,
-        cuts: start.saturating_add(1)..=end,
-    };
+    let window = span.seeded(previous);
     let (replayed, seed_held) = if shaft::starts(&window.seed)?.is_some() {
         let (shaft, assets) = shaft::seed(path, &window.seed)?;
         let replayed = through_shaft((shaft, assets), rows, window)?;
@@ -51,15 +49,7 @@ pub(crate) fn play(
         )?;
         (replayed, STATION_SEED)
     };
-    Ok(rows.report(
-        ReportSeed {
-            row,
-            start,
-            seed_held,
-        },
-        replayed.held,
-        replayed.stop,
-    ))
+    Ok(rows.report(span.report_seed(seed_held), replayed.held, replayed.stop))
 }
 
 const SHAFT: &str = "shaft departure timing for the save and publication";

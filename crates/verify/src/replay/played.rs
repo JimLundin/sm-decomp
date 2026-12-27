@@ -218,6 +218,33 @@ pub fn play_scheduled(
     )
 }
 
+struct ReplaySpan<'a> {
+    row: &'a str,
+    start: u64,
+    end: u64,
+}
+
+impl ReplaySpan<'_> {
+    const fn following(&self) -> std::ops::RangeInclusive<u64> {
+        self.start.saturating_add(1)..=self.end
+    }
+
+    const fn report_seed(&self, seed_held: &'static [&'static str]) -> ReportSeed<'_> {
+        ReportSeed {
+            row: self.row,
+            start: self.start,
+            seed_held,
+        }
+    }
+
+    const fn seeded(&self, seed: FrameRecord) -> rows::SeededCuts {
+        rows::SeededCuts {
+            seed,
+            cuts: self.following(),
+        }
+    }
+}
+
 pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report, Outcome> {
     let lock = read_lock(sources)?;
     let mut rows = open_rows(sources, &lock, row)?;
@@ -241,29 +268,26 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
             },
         );
     }
+    let span = ReplaySpan { row, start, end };
     if explosion::shaft_starts(&seed)?.is_some() {
-        return explosion::play(&mut rows, &sources.rom, seed, (row, start, end));
+        return explosion::play(&mut rows, &sources.rom, seed, &span);
     }
     if let Some(before) = start.checked_sub(1)
         && super::explosion::opening(&seed)? == super::explosion::Opening::Pending
         && super::explosion::opening_pointer(&rows.record(before)?)?
             == super::explosion::Opening::Elsewhere
     {
-        return explosion::play(&mut rows, &sources.rom, seed, (row, start, end));
+        return explosion::play(&mut rows, &sources.rom, seed, &span);
     }
     if flight::start(&seed.wram).map_err(|outcome| at(start, outcome))? == flight::Start::Begins {
-        return flight::play(&mut rows, &sources.rom, &seed, (row, start, end));
+        return flight::play(&mut rows, &sources.rom, &seed, &span);
     }
     if let Some(part) = intro::starts(&seed.wram).map_err(|outcome| at(start, outcome))? {
         return intro::play(
             &mut rows,
             &sources.rom,
             part,
-            intro::Origin {
-                row,
-                span: start..=end,
-                seed,
-            },
+            intro::Origin { span: &span, seed },
         );
     }
     play_ordinary(

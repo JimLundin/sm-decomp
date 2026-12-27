@@ -1,10 +1,11 @@
+use super::ReplaySpan;
 use crate::replay::played::rows::Playback;
 use crate::replay::played::{ReplayStop, Stop};
 
 use super::{
     Report, arrival, frame,
     lag_schedule::ModelWork,
-    rows::{ReportSeed, Rows, SeededCuts},
+    rows::{Rows, SeededCuts},
     word,
 };
 use crate::replay::compare::{CompareFault, Observation, ObservationLanes, compare};
@@ -181,31 +182,15 @@ pub(crate) fn start(wram: &[u8]) -> Result<Start, Outcome> {
     }
 }
 
-pub(crate) fn play(
+pub(super) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
     seed: &FrameRecord,
-    (row, start, end): (&str, u64, u64),
+    span: &ReplaySpan<'_>,
 ) -> Result<Report, Outcome> {
     let next = seeded(seed)?;
-    let ReplayStop { held, stop } = through(
-        next,
-        rows,
-        rom,
-        SeededCuts {
-            seed: seed.clone(),
-            cuts: start.saturating_add(1)..=end,
-        },
-    )?;
-    Ok(rows.report(
-        ReportSeed {
-            row,
-            start,
-            seed_held: SEED_HELD,
-        },
-        held,
-        stop,
-    ))
+    let ReplayStop { held, stop } = through(next, rows, rom, span.seeded(seed.clone()))?;
+    Ok(rows.report(span.report_seed(SEED_HELD), held, stop))
 }
 
 pub(crate) fn restored<T: serde::Serialize + PartialEq, Saved: serde::de::DeserializeOwned>(

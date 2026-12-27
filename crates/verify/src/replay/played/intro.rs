@@ -1,13 +1,10 @@
+use super::ReplaySpan;
 use crate::replay::played::ReplayStop;
 pub(crate) mod delivery;
 pub(crate) mod indexed;
 
 use super::platform::{Controller, finished, polled};
-use super::{
-    Report, Stop,
-    rows::{ReportSeed, Rows},
-    word,
-};
+use super::{Report, Stop, rows::Rows, word};
 use crate::replay::compare::{Observation, ObservationLanes};
 use crate::replay::music_request::{self, QueueCommand};
 use crate::replay::readers::ExpectedCut;
@@ -332,20 +329,18 @@ const fn script_stage(function: u16) -> Option<IntroStage> {
     }
 }
 
-pub(crate) struct Origin<'a> {
-    pub(crate) row: &'a str,
-    pub(crate) span: RangeInclusive<u64>,
-    pub(crate) seed: FrameRecord,
+pub(super) struct Origin<'a> {
+    pub(super) span: &'a ReplaySpan<'a>,
+    pub(super) seed: FrameRecord,
 }
 
-pub(crate) fn play(
+pub(super) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
     part: Part,
-    Origin { row, span, seed }: Origin<'_>,
+    Origin { span, seed }: Origin<'_>,
 ) -> Result<Report, Outcome> {
-    let &start = span.start();
-    let &end = span.end();
+    let start = span.start;
     let Scenes {
         content,
         mut reading,
@@ -355,11 +350,7 @@ pub(crate) fn play(
     } else {
         SEED_HELD
     };
-    let report_seed = ReportSeed {
-        row,
-        start,
-        seed_held,
-    };
+    let report_seed = span.report_seed(seed_held);
     let admitted = word(&seed.wram, LANGUAGE).and_then(|language| {
         let selected_language = match language {
             0 => Language::English,
@@ -400,7 +391,7 @@ pub(crate) fn play(
         rom,
         Playback {
             seed,
-            cuts: start.saturating_add(1)..=end,
+            cuts: span.following(),
             controller,
         },
     )?;
