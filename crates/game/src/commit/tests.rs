@@ -127,10 +127,11 @@ const EXPECTED_STRIPS: [ExpectedStrip; 4] = [
 
 #[test]
 fn samus_halves_publish_both_parts() {
-    let mut video = video_with_uploads(SamusTileUploads {
+    let queued = SamusTileUploads {
         top: Some(TilesId(0)),
         bottom: Some(TilesId(0)),
-    });
+    };
+    let mut video = video_with_uploads(queued);
     video.transfer_samus_tiles(&samus_tiles(Some(2))).unwrap();
     for expected in &EXPECTED_STRIPS {
         let span = expected
@@ -144,7 +145,7 @@ fn samus_halves_publish_both_parts() {
             expected.destination
         );
     }
-    assert!(video.batch.samus_tiles.top.is_some());
+    assert_eq!(video.batch.samus_tiles, queued);
 }
 
 #[test]
