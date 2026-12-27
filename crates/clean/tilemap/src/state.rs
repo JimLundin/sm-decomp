@@ -147,9 +147,7 @@ pub enum ScrollUnsupported {
 
 impl State {
     pub fn admit_scroll(&self, content: &RoomContent) -> Result<(), ScrollUnsupported> {
-        if let Some(unsupported) = self.unsupported_scroll_state(content) {
-            return Err(unsupported);
-        }
+        self.admit_scroll_state(content)?;
         admit_scroll_places(&self.places)?;
         check_stand_ins(&self.cells)?;
         let unsupported = self
@@ -162,10 +160,10 @@ impl State {
                 let at = self.cells.cell_at(count)?;
                 self.unsupported_scroll_cell(at, cell)
             });
-        if let Some(refusal) = unsupported {
-            return Err(refusal);
+        match unsupported {
+            Some(refusal) => Err(refusal),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     pub fn step_scroll(
@@ -194,9 +192,8 @@ impl State {
                 ScrollUnsupported::OtherTransfers,
             ));
         }
-        if let Some(unsupported) = self.unsupported_scroll_state(content) {
-            return Err(ScrollRefusal::Unsupported(unsupported));
-        }
+        self.admit_scroll_state(content)
+            .map_err(ScrollRefusal::Unsupported)?;
         for &request in frame.requests {
             self.admit_scroll_request(request)?;
         }
@@ -225,11 +222,14 @@ impl State {
         Ok(())
     }
 
-    fn unsupported_scroll_state(&self, content: &RoomContent) -> Option<ScrollUnsupported> {
+    fn admit_scroll_state(&self, content: &RoomContent) -> Result<(), ScrollUnsupported> {
         if content.reactions.is_empty() {
-            self.unsupported_scroll_place()
+            match self.unsupported_scroll_place() {
+                Some(unsupported) => Err(unsupported),
+                None => Ok(()),
+            }
         } else {
-            Some(ScrollUnsupported::ReactionContent)
+            Err(ScrollUnsupported::ReactionContent)
         }
     }
 
