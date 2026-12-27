@@ -3369,7 +3369,14 @@ fn firing_content_and_expectations_are_strict() {
         assert!(toml::from_str::<Vector>(&format!("{known}{field} = \"Upward\"\n")).is_err());
     }
     for invalid in [r#""none""#, r#""Right""#, r#"{ Present = "Upward" }"#] {
-        assert!(toml::from_str::<After>(&format!("pending_aim = {invalid}")).is_err());
+        assert_eq!(
+            toml::from_str::<After>(&format!("pending_aim = {invalid}"))
+                .ok()
+                .map(|admitted| admitted
+                    .pending_aim
+                    .map(Option::<types::weapons::FiringDirection>::from)),
+            None
+        );
     }
 }
 
@@ -3504,7 +3511,12 @@ fn new_output_tables_and_names_are_strict() {
         "kind = \"UprightTouchdown\"\nspeed = { sign = \"Positive\", size = 0x0001_1000 }\nbogus = 1",
         "kind = \"Landed\"\nspeed = { sign = \"Positive\", size = 0x0001_1000 }",
     ] {
-        assert!(toml::from_str::<FloorTable>(text).is_err());
+        assert_eq!(
+            toml::from_str::<FloorTable>(text)
+                .ok()
+                .map(|admitted| admitted.speed.size),
+            None
+        );
     }
     let known = with_unknown_key(EVERY_TABLE, TABLES, None);
     for field in [
