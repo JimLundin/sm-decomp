@@ -144,7 +144,8 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
     );
     let mut wrong = pack.clone();
     for hold in [0, 11, 128, u8::MAX] {
-        wrong.replacements[0].hold = hold;
+        let hold_edit = only_replacement_mut(&mut wrong);
+        hold_edit.hold = hold;
         std::fs::write(&look, canonical::try_to_bytes(&wrong).unwrap().as_slice()).unwrap();
         assert_eq!(
             Production::load(&base, Some(&look)).err(),
@@ -159,12 +160,15 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
         .find(|&step| matches!(clip.at(step), Some(types::program::Step::Family(_))))
         .expect("imported standing clip has a control row");
     let mut control = pack.clone();
-    control.replacements[0].target.step = row;
+    let control_edit = only_replacement_mut(&mut control);
+    control_edit.target.step = row;
     std::fs::write(&look, canonical::try_to_bytes(&control).unwrap().as_slice()).unwrap();
+    let [installed_control]: &[Replacement; 1] =
+        control.replacements.as_slice().try_into().unwrap();
     assert_eq!(
         Production::load(&base, Some(&look)).err(),
         Some(game::content::LoadFault::Look(Fault::ControlStep(
-            control.replacements[0].target.clone()
+            installed_control.target.clone()
         )))
     );
     AppearanceInstallation {
@@ -173,22 +177,33 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
     }
 }
 
+fn only_replacement_mut(pack: &mut Pack) -> &mut Replacement {
+    match pack.replacements.as_mut_slice() {
+        [replacement] => replacement,
+        _ => panic!("expected exactly one appearance replacement"),
+    }
+}
+
 fn reject_pack_edits(run: &mut Production, pack: &Pack) {
     let before = run.clone();
     let mut wrong = pack.clone();
-    let change = wrong.replacements[0].clone();
-    wrong.replacements[0].hold = 11;
+    let hold_edit = only_replacement_mut(&mut wrong);
+    let change = hold_edit.clone();
+    hold_edit.hold = 11;
     assert_eq!(
         run.switch_look(Some(&wrong)),
         Err(Fault::ChangedHold(change.target.clone()))
     );
-    wrong.replacements[0] = change.clone();
+    let edit_to_reset = only_replacement_mut(&mut wrong);
+    *edit_to_reset = change.clone();
     wrong.replacements.push(change.clone());
     assert_eq!(
         run.switch_look(Some(&wrong)),
         Err(Fault::Duplicate(change.target))
     );
-    wrong.replacements[0].picture.figure = "missing".into();
+    let [picture_edit, _duplicate]: &mut [Replacement; 2] =
+        wrong.replacements.as_mut_slice().try_into().unwrap();
+    picture_edit.picture.figure = "missing".into();
     assert_eq!(
         run.switch_look(Some(&wrong)),
         Err(Fault::UnknownFigure("missing".into()))
