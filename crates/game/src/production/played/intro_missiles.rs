@@ -169,14 +169,16 @@ impl Prepared {
         state: &mut projectiles::State,
         owners: &mut Owners<'_>,
     ) -> Result<projectiles::IntroFightUpdate, Fault> {
-        let mut supplies = Supply {
+        let initial_supply = Supply {
             stock: *owners.stock,
             selection: *owners.selection,
             protection: *owners.protection,
         };
-        for report in &self.output.events {
-            supplies.apply(report)?;
-        }
+        let supplies = self
+            .output
+            .events
+            .iter()
+            .try_fold(initial_supply, Supply::apply)?;
         let Supply {
             stock,
             selection,
@@ -197,20 +199,26 @@ struct Supply {
 }
 
 impl Supply {
-    fn apply(&mut self, event: &projectiles::Event) -> Result<(), Fault> {
-        match event {
-            projectiles::Event::MissileDebit => {
-                self.stock = self.stock.spent_one().ok_or(Fault::Applicability)?;
-            }
-            projectiles::Event::ClearSelection => self.selection = Selection::None,
-            projectiles::Event::Protection(hold) => self.protection = hold.0,
+    fn apply(self, event: &projectiles::Event) -> Result<Self, Fault> {
+        Ok(match event {
+            projectiles::Event::MissileDebit => Self {
+                stock: self.stock.spent_one().ok_or(Fault::Applicability)?,
+                ..self
+            },
+            projectiles::Event::ClearSelection => Self {
+                selection: Selection::None,
+                ..self
+            },
+            projectiles::Event::Protection(hold) => Self {
+                protection: hold.0,
+                ..self
+            },
             projectiles::Event::PendingAimConsumed
             | projectiles::Event::PuffRequest { .. }
             | projectiles::Event::Trail { .. }
             | projectiles::Event::FireSound { .. }
-            | projectiles::Event::ImpactSound { .. } => {}
-        }
-        Ok(())
+            | projectiles::Event::ImpactSound { .. } => self,
+        })
     }
 }
 
