@@ -736,8 +736,12 @@ fn vectors_require_an_observation_or_only_a_refusal() {
 #[test]
 fn sprite_progress_requires_current_bounded_fields() {
     let length = Bytes(6);
-    assert!(SpriteProgress::new(length, Bytes(7)).is_none());
-    let full = LoadPhase::Sprites(SpriteProgress::new(length, length).unwrap());
+    assert_eq!(SpriteProgress::new(length, Bytes(7)), None);
+    let progress = SpriteProgress::new(length, length).unwrap();
+    let upload = progress.upload();
+    assert_eq!(upload.length, length);
+    assert_eq!(upload.accepted, length);
+    let full = LoadPhase::Sprites(progress);
     assert_ne!(full, LoadPhase::Ready);
     let saved = toml::to_string(&full).unwrap();
     assert_eq!(toml::from_str::<LoadPhase>(&saved).unwrap(), full);
