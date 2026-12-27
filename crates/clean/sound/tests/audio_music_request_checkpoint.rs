@@ -91,7 +91,12 @@ fn loading_requires_the_current_set() {
         "active = { LoadingSet = \"ceres\" }",
     );
     assert_ne!(duplicate, encoded);
-    assert!(toml::from_str::<MusicRequestCheckpoint>(&duplicate).is_err());
+    assert_eq!(
+        toml::from_str::<MusicRequestCheckpoint>(&duplicate)
+            .ok()
+            .map(|saved| saved.active),
+        None
+    );
 
     let without_set = MusicRequestCheckpoint {
         set: None,
@@ -111,15 +116,22 @@ fn loading_rejects_incomplete_or_inconsistent_progress() {
         "{ Counting = { change = \"Silence\", remaining = 1, loading = true } }",
         "{ LoadingSet = { Track = { Place = 1 } } }",
     ] {
-        assert!(
+        assert_eq!(
             toml::from_str::<MusicRequestCheckpoint>(&format!("active = {active}\n{empty}"))
-                .is_err(),
+                .ok()
+                .map(|saved| saved.active),
+            None,
             "{active}",
         );
     }
     let excess_queue = empty.replace("left_behind = 0", "left_behind = 9");
     assert_ne!(excess_queue, empty);
-    assert!(toml::from_str::<MusicRequestCheckpoint>(&excess_queue).is_err());
+    assert_eq!(
+        toml::from_str::<MusicRequestCheckpoint>(&excess_queue)
+            .ok()
+            .map(|saved| saved.left_behind),
+        None
+    );
 }
 
 #[test]
