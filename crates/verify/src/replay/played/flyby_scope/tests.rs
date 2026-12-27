@@ -152,7 +152,7 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let content = ordinary::Content::load(&sources.rom).unwrap();
-    let (baby, wings) = cartridge_patches(content.rom.lorom());
+    let patches = cartridge_patches(content.rom.lorom());
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "samus-ceres-push").unwrap();
     let seed = rows.record(1156).unwrap();
@@ -183,11 +183,11 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
             let live = run.view()?.video.video.memory.vram.as_slice();
             if finished.is_multiple_of(4) {
                 shown_baby |= 1 << baby_look;
-                compare_patches(&baby[baby_look], live, initial, turn.cut);
+                compare_patches(&patches.baby[baby_look], live, initial, turn.cut);
             }
             if finished.is_multiple_of(8) {
                 shown_wings |= 1 << wing_look;
-                compare_patches(&wings[wing_look], live, initial, turn.cut);
+                compare_patches(&patches.wings[wing_look], live, initial, turn.cut);
             }
             Ok(())
         },
@@ -196,23 +196,44 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
     assert_eq!([shown_baby, shown_wings], [0b111, 0b11]);
 }
 
-fn compare_patches(patches: &[(usize, &[u8])], live: &[u16], initial: &[u16], cut: u64) {
-    for &(start, tiles) in patches {
+fn compare_patches(patches: &[TilePatch<'_>], live: &[u16], initial: &[u16], cut: u64) {
+    for &TilePatch { start, tiles } in patches {
         let span = start..start.checked_add(tiles.len()).unwrap();
-        assert!(
-            live[span.clone()]
-                .iter()
-                .zip(&initial[span])
-                .zip(tiles)
-                .all(|((&word, &entry), &tile)| word == ((entry & 0xff00) | u16::from(tile))),
-            "cartridge tile patch and retained upper lane at cut {cut}"
-        );
+        let current_words = live
+            .get(span.clone())
+            .expect("live flyby patch outside VRAM");
+        let initial_words = initial.get(span).expect("initial flyby patch outside VRAM");
+        let words = current_words.iter().zip(initial_words).zip(tiles);
+        if let Some((offset, ((&word, _), &tile))) = words
+            .enumerate()
+            .find(|&(_, ((&word, &entry), &tile))| word != ((entry & 0xff00) | u16::from(tile)))
+        {
+            let lane = patch_lane(word, tile);
+            let address = start.strict_add(offset);
+            panic!("flyby patch {lane} mismatch at word {address}, cut {cut}");
+        }
     }
 }
 
-type Patches<'a> = Vec<Vec<(usize, &'a [u8])>>;
+fn patch_lane(word: u16, tile: u8) -> &'static str {
+    if word.to_le_bytes()[0] == tile {
+        "retained high byte"
+    } else {
+        "tile byte"
+    }
+}
 
-fn cartridge_patches(rom: import::rom::Lorom<'_>) -> (Patches<'_>, Patches<'_>) {
+struct TilePatch<'a> {
+    start: usize,
+    tiles: &'a [u8],
+}
+
+struct Patches<'a> {
+    baby: Vec<Vec<TilePatch<'a>>>,
+    wings: Vec<Vec<TilePatch<'a>>>,
+}
+
+fn cartridge_patches(rom: import::rom::Lorom<'_>) -> Patches<'_> {
     use import::rom::RomAddress;
 
     let looks = |table: u16, count: u16, patches: u16| {
@@ -226,10 +247,13 @@ fn cartridge_patches(rom: import::rom::Lorom<'_>) -> (Patches<'_>, Patches<'_>) 
             })
             .collect()
     };
-    (looks(0xacda, 3, 2), looks(0xad45, 2, 6))
+    Patches {
+        baby: looks(0xacda, 3, 2),
+        wings: looks(0xad45, 2, 6),
+    }
 }
 
-fn cartridge_patch(rom: import::rom::Lorom<'_>, address: u16) -> (usize, &[u8]) {
+fn cartridge_patch(rom: import::rom::Lorom<'_>, address: u16) -> TilePatch<'_> {
     use import::rom::RomAddress;
     let row = rom.read(RomAddress::new(0xa6, address), 9).unwrap();
     let [kind, low, high, bank, len_lo, len_hi, cell_lo, cell_hi, end]: [u8; 9] =
@@ -238,5 +262,8 @@ fn cartridge_patch(rom: import::rom::Lorom<'_>, address: u16) -> (usize, &[u8]) 
     let source = RomAddress::new(bank, u16::from_le_bytes([low, high]));
     let bytes = usize::from(u16::from_le_bytes([len_lo, len_hi]));
     let cell = usize::from(u16::from_le_bytes([cell_lo, cell_hi]));
-    (cell, rom.read(source, bytes).unwrap())
+    TilePatch {
+        start: cell,
+        tiles: rom.read(source, bytes).unwrap(),
+    }
 }
