@@ -308,8 +308,14 @@ impl Expect {
     }
 }
 
+impl FixtureName {
+    fn scroll_fixture(&self, selected: Option<&Self>) -> ScrollVector {
+        vector(&selected.unwrap_or(self).0)
+    }
+}
+
 fn check_player(label: &str, default: &FixtureName, case: &PlayerCase) {
-    let fixture = vector(&case.fixture.as_ref().unwrap_or(default).0);
+    let fixture = default.scroll_fixture(case.fixture.as_ref());
     let initial = fixture.start();
     let InitialRoom {
         installed,
@@ -437,7 +443,7 @@ fn waiting_checkpoint(
 }
 
 fn check_geometry(label: &str, default: &FixtureName, case: &GeometryCase) {
-    let mut fixture = vector(&case.fixture.as_ref().unwrap_or(default).0);
+    let mut fixture = default.scroll_fixture(case.fixture.as_ref());
     if let Some(cell) = case.scroll_cell {
         fixture.room.scroll.as_mut().unwrap().cell = cell;
     }
@@ -523,7 +529,7 @@ struct UnmountedScroll {
 }
 
 fn check_places(label: &str, default: &FixtureName, case: &PlacesCase) {
-    let mut fixture = vector(&default.0);
+    let mut fixture = default.scroll_fixture(None);
     let placement = fixture.room.scroll.take().unwrap();
     let unmounted = UnmountedScroll { fixture, placement };
     for &origin in &case.origins {
@@ -629,7 +635,7 @@ fn assert_places_refusal(label: &str, case: &PlacesCase, actual: Result<(), Scro
 }
 
 fn check_inside(label: &str, default: &FixtureName, case: &InsideCase) {
-    let mut fixture = vector(&case.fixture.as_ref().unwrap_or(default).0);
+    let mut fixture = default.scroll_fixture(case.fixture.as_ref());
     if let Some(screens) = &case.screens {
         fixture.room.screens.clone_from(screens);
     }
