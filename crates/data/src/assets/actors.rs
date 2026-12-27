@@ -118,8 +118,8 @@ pub struct CeresDoorColours {
 impl Default for CeresDoorColours {
     fn default() -> Self {
         Self {
-            calm: [Colour::BLACK; VISIBLE_ROW_COLOURS],
-            escape: [Colour::BLACK; VISIBLE_ROW_COLOURS],
+            calm: std::array::repeat(Colour::BLACK),
+            escape: std::array::repeat(Colour::BLACK),
         }
     }
 }
@@ -134,7 +134,7 @@ pub struct BeaconColours {
 impl Default for BeaconColours {
     fn default() -> Self {
         Self {
-            sets: [[Colour::BLACK; Self::SHADES]; Self::STEPS],
+            sets: std::array::repeat(std::array::repeat(Colour::BLACK)),
         }
     }
 }
@@ -169,10 +169,10 @@ impl Default for CeresRidleyColours {
         Self {
             door: BLACK_ROW,
             baby: BLACK_ROW,
-            rest: [Colour::BLACK; VISIBLE_ROW_COLOURS],
-            glow1: [Colour::BLACK; VISIBLE_ROW_COLOURS],
-            glow2: [Colour::BLACK; VISIBLE_ROW_COLOURS],
-            glow3: [Colour::BLACK; VISIBLE_ROW_COLOURS],
+            rest: std::array::repeat(Colour::BLACK),
+            glow1: std::array::repeat(Colour::BLACK),
+            glow2: std::array::repeat(Colour::BLACK),
+            glow3: std::array::repeat(Colour::BLACK),
             eye_steps: Vec::new(),
             body_sets: Vec::new(),
             getaway: Getaway::default(),
@@ -197,8 +197,8 @@ impl Default for Getaway {
         Self {
             left_wall: unset,
             right_wall: unset,
-            body_colours: [Colour::BLACK; 15],
-            wall_colours: [Colour::BLACK; 8],
+            body_colours: std::array::repeat(Colour::BLACK),
+            wall_colours: std::array::repeat(Colour::BLACK),
         }
     }
 }
