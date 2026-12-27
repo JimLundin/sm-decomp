@@ -323,7 +323,12 @@ fn check(vector: &Vector) {
     let mut room = Room::fixture(&bank);
     let observed: Vec<Observed> = vector.takes.iter().map(|&take| room.take(take)).collect();
     let proposed: &[usize] = vector.proposed_clicks.as_deref().unwrap_or(&vector.clicks);
-    let expected: Vec<Observed> = (0..vector.takes.len())
+    let takes = vector.takes.len();
+    assert_eq!(vector.states.len(), takes, "{id}: states per take");
+    assert_eq!(vector.blocking.len(), takes, "{id}: blocking per take");
+    assert_eq!(vector.clicks.len(), takes, "{id}: clicks per take");
+    assert_eq!(proposed.len(), takes, "{id}: proposed clicks per take");
+    let expected: Vec<Observed> = (0..takes)
         .map(|at| Observed {
             state: vector.states[at],
             blocking: vector.blocking[at],
