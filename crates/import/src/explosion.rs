@@ -78,6 +78,43 @@ impl Drawings<'_> {
     }
 }
 
+enum BurstPasses {
+    Once,
+    Repeat(NonZeroU8),
+}
+
+impl BurstPasses {
+    const fn count(&self) -> u8 {
+        match self {
+            Self::Once => 1,
+            Self::Repeat(passes) => passes.get(),
+        }
+    }
+}
+
+struct BurstHead {
+    first: Place,
+    passes: BurstPasses,
+}
+
+impl BurstHead {
+    fn read(read: Reader<'_>, at: Place) -> Result<Self, Refused> {
+        if read.word(at)? == 0x94d6 {
+            let first = read.advance(at, 4)?;
+            let passes = positive(read, read.word(read.advance(at, 2)?)?)?;
+            Ok(Self {
+                first,
+                passes: BurstPasses::Repeat(passes),
+            })
+        } else {
+            Ok(Self {
+                first: at,
+                passes: BurstPasses::Once,
+            })
+        }
+    }
+}
+
 fn track(
     art: &mut Drawings<'_>,
     name: &str,
@@ -86,19 +123,10 @@ fn track(
 ) -> Result<BurstTrack, Refused> {
     let record = format!("station burst track {name}");
     let read = art.read.record(&record);
-    let list_place = Place::new(SCENE, list);
-    let mut at = list_place;
-    let repeats = read.word(at)? == 0x94d6;
-    let passes = if repeats {
-        at = read.advance(at, 4)?;
-        positive(read, read.word(read.advance(list_place, 2)?)?)?
-    } else {
-        NonZeroU8::MIN
-    };
+    let head = BurstHead::read(read, Place::new(SCENE, list))?;
     let mut steps = Vec::new();
-    let first = at;
     let mut duration = 0u32;
-    let mut frames = FrameList::new(read, at, 0, ART_BANK);
+    let mut frames = FrameList::new(read, head.first, 0, ART_BANK);
     while let Entry::Frame(frame) = frames.entry()? {
         let hold = positive(read, frame.hold)?;
         duration = duration.saturating_add(u32::from(hold.get()));
@@ -114,23 +142,25 @@ fn track(
             return Err(read.refused(Why::Range));
         }
     }
-    let mut location = frames.place();
-    if repeats
-        && (read.word(location)? != 0x94c3
-            || read.word(read.advance(location, 2)?)? != first.offset)
-    {
-        return Err(read.refused(Why::Layout));
-    }
-    if repeats {
-        location = read.advance(location, 4)?;
-    }
+    let location = match &head.passes {
+        BurstPasses::Once => frames.place(),
+        BurstPasses::Repeat(_) => {
+            let location = frames.place();
+            if read.word(location)? != 0x94c3
+                || read.word(read.advance(location, 2)?)? != head.first.offset
+            {
+                return Err(read.refused(Why::Layout));
+            }
+            read.advance(location, 4)?
+        }
+    };
     if steps.is_empty()
-        || duration.saturating_mul(u32::from(passes.get())) > 32_767
+        || duration.saturating_mul(u32::from(head.passes.count())) > 32_767
         || read.word(location)? != 0x9438
     {
         return Err(read.refused(Why::Layout));
     }
-    if repeats {
+    if let BurstPasses::Repeat(passes) = head.passes {
         steps.push(Step::Repeat {
             from: StepIndex(0),
             times: Times::new(u16::from(passes.get())).ok_or_else(|| read.refused(Why::Range))?,
