@@ -361,10 +361,11 @@ fn published_pictures_follow_compositing_order() {
             .collect::<Vec<SpritePictureRef>>()
     };
     assert_eq!(drawn(&scene), expected);
+    let caption = scene.caption;
     let english_only = ZebesScene {
         caption: CaptionContent {
             japanese: None,
-            ..scene.caption
+            ..caption
         },
         ..scene
     };
@@ -383,10 +384,11 @@ fn sliding_planet_publishes_signed_whole_pixel_anchor() {
         (quarter_pixel + 1, 0),
         (quarter_pixel, 0),
     ] {
+        let start = zero.position;
         let motion = PictureMotion {
             position: Pair {
-                y: zero.position.y.with_sub(before_subpixel),
-                ..zero.position
+                y: start.y.with_sub(before_subpixel),
+                ..start
             },
             ..zero
         };
@@ -426,10 +428,11 @@ fn load() -> VectorFile {
 }
 
 fn run(sample: &ZebesScene, vector: &Vector) {
+    let planet = sample.planet;
     let scene = ZebesScene {
         planet: PlanetPictures {
-            last_field: vector.last_field.unwrap_or(sample.planet.last_field),
-            ..sample.planet
+            last_field: vector.last_field.unwrap_or(planet.last_field),
+            ..planet
         },
         ..*sample
     };
@@ -590,17 +593,19 @@ fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
     let scene = file.scene;
     let mut state = ZebesState::pending();
     let subtitles = SubtitleChoice::WithJapanese;
+    let ZebesScene { pages, planet, .. } = scene;
+    let shipped_planet = planet.planet;
     let next_pack = ZebesScene {
         pages: DrawingPages {
             ship_origin: point([-17, 23]),
-            ..scene.pages
+            ..pages
         },
         planet: PlanetPictures {
             planet: PlacedPicture {
                 picture: SpritePictureRef(22),
-                ..scene.planet.planet
+                ..shipped_planet
             },
-            ..scene.planet
+            ..planet
         },
         ..scene
     };

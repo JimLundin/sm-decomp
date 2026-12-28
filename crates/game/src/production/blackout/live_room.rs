@@ -131,7 +131,7 @@ impl LiveRoom {
                 timer_sprites: sprites(&room_video.clock_picture.prepared),
             },
         };
-        let _ = grant.complete(result);
+        let _ = grant.complete(&mut scene, result);
         self.scene = prepare_light(cut, scene, room_video, clock)?.encode(room_video, display);
         self.standing = Some(standing);
         if self.awaits_blank() {
