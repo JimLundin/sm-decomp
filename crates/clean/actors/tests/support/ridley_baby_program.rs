@@ -1,7 +1,8 @@
 use crate::Admission;
 use actors::ColourRun;
 use actors::bosses::ridley::baby::{
-    Baby, BabyChoice, BabyColours, BabyFamily, BabyFigure, BabyLook, BabyProgram, BabySignal,
+    Baby, BabyChoice, BabyColours, BabyFamily, BabyFigure, BabyLook, BabyProgram, BabyShow,
+    BabySignal,
 };
 use actors::bosses::ridley::colours::RidleyColours;
 use actors::bosses::ridley::flight::Fight;
@@ -9,7 +10,7 @@ use actors::bosses::ridley::getaway::progress::GetawayState;
 use actors::bosses::ridley::outcome::RidleyOutcome;
 use actors::bosses::ridley::phase::{CoastRuns, RidleyPassage, RidleyPhase};
 use actors::bosses::ridley::waking::RidleyContent;
-use actors::bosses::ridley::{CeresRidley, Drawn, RidleyRun, RidleySetup};
+use actors::bosses::ridley::{CeresRidley, Drawn, RidleyFrame, RidleyRun, RidleySetup};
 use actors::clock::Participation;
 use actors::door::DoorProgram;
 use actors::population::rules::Rules;
@@ -84,27 +85,39 @@ struct AuthoredShow {
 impl AuthoredShow {
     fn edit(&self, rows: &mut Program<BabyFamily>) {
         let figure = self.routine.figure(Some(self.step)).unwrap();
-        let StepIndex(index) = named_show(figure, rows);
-        let Step::Show { shows, hold } = &mut rows.steps_mut()[index] else {
+        let at = named_show(figure, rows);
+        let Some(&Step::Show {
+            shows: BabyShow {
+                figure: shown,
+                look,
+            },
+            hold,
+        }) = rows.step(at)
+        else {
             panic!("an authored row names a show");
         };
-        if let Some(look) = self.look {
-            shows.look = look;
-        }
-        if let Some(frames) = self.hold {
-            *hold = frames;
-        }
-        let Some(colour) = self.colour else {
-            return;
+        let edited = Step::Show {
+            shows: BabyShow {
+                figure: shown,
+                look: self.look.unwrap_or(look),
+            },
+            hold: self.hold.unwrap_or(hold),
         };
-        assert!(matches!(figure, BabyFigure::Glow(_)));
-        let Step::Signal(BabySignal::Colours(entrance)) =
-            &mut rows.steps_mut()[index.checked_sub(1).unwrap()]
-        else {
-            panic!("a glow show follows its colour signal");
-        };
-        *entrance = colour;
+
+        *rows.step_mut(at).unwrap() = edited;
+        if let Some(colour) = self.colour {
+            assert!(matches!(figure, BabyFigure::Glow(_)));
+            let StepIndex(index) = at;
+            recolour_entrance(rows, StepIndex(index.checked_sub(1).unwrap()), colour);
+        }
     }
+}
+
+fn recolour_entrance(rows: &mut Program<BabyFamily>, entrance: StepIndex, colour: BabyColours) {
+    let Some(Step::Signal(BabySignal::Colours(_))) = rows.step(entrance) else {
+        panic!("a glow show follows its colour signal");
+    };
+    *rows.step_mut(entrance).unwrap() = Step::Signal(BabySignal::Colours(colour));
 }
 
 #[derive(Deserialize)]
@@ -205,6 +218,15 @@ struct BabyAfter {
     boss_phase: Option<BossPhase>,
 }
 
+fn baby_cry(offer: EffectOffer) -> BabyEvent {
+    let result = super::effects::resolve(offer, CueId::CeresBabyCry);
+    assert_eq!(
+        (result.queue, result.allowance.cues()),
+        (SoundGroup::Contact, 6)
+    );
+    BabyEvent::Cry
+}
+
 impl BabyAfter {
     fn check(
         &self,
@@ -224,14 +246,7 @@ impl BabyAfter {
         let events = run
             .into_iter()
             .filter_map(|turn_result| turn_result.baby_cry)
-            .map(|offer| {
-                let result = super::effects::resolve(offer, CueId::CeresBabyCry);
-                assert_eq!(
-                    (result.queue, result.allowance.cues()),
-                    (SoundGroup::Contact, 6)
-                );
-                BabyEvent::Cry
-            })
+            .map(baby_cry)
             .chain(colours.map(BabyEvent::Colours))
             .collect();
         let actual = Self {
@@ -281,8 +296,9 @@ impl BabyAfter {
             .flat_map(|turn_result| turn_result.colour_runs(content, PALETTE_OWNERS))
             .filter(|&(owner, _)| owner == RidleyColours::Baby)
             .map(|(_, colour_run)| colour_run);
-        assert!(
-            actual.eq(expected),
+        assert_eq!(
+            Vec::from_iter(actual),
+            Vec::from_iter(expected),
             "{id} cut {cut}: the baby's palette run"
         );
     }
@@ -299,12 +315,15 @@ struct Opportunity {
 
 impl Opportunity {
     fn run(&self, ridley: CeresRidley, cut: usize, setup: RidleySetup<'_>) -> Option<RidleyRun> {
-        if self.advance == Some(Participation::Skipped) {
-            return None;
+        match self.advance {
+            Some(Participation::Skipped) => None,
+            Some(Participation::Ran) | None => Some(self.offered(ridley, cut, setup)),
         }
+    }
+
+    fn offered(&self, ridley: CeresRidley, cut: usize, setup: RidleySetup<'_>) -> RidleyRun {
         let random = self.random.unwrap_or_default();
-        let mut selected_ridley = ridley;
-        let mut frame = frame(
+        let base = frame(
             cut.try_into().unwrap(),
             random,
             None,
@@ -313,11 +332,20 @@ impl Opportunity {
                 hits_taken: 0,
             },
         );
-        if let Some(body) = self.body {
-            selected_ridley.position = point(body);
-            frame.passage = RidleyPassage::UnderWay;
+        match self.body {
+            Some(body) => {
+                let moved = CeresRidley {
+                    position: point(body),
+                    ..ridley
+                };
+                let frame = RidleyFrame {
+                    passage: RidleyPassage::UnderWay,
+                    ..base
+                };
+                moved.run(frame, setup)
+            }
+            None => ridley.run(base, setup),
         }
-        Some(selected_ridley.run(frame, setup))
     }
 }
 
@@ -401,34 +429,37 @@ impl RefusedBaby {
     }
 
     fn check_new(&self, content: &RidleyContent) {
-        if let Some(hold) = self.hold {
-            let saved = format!("hold = {hold}");
-            assert_ne!(
-                toml::from_str::<Baby>(&saved).err(),
-                None,
-                "admitted {self:?}"
-            );
-        } else {
-            let ridley = CeresRidley {
-                baby: Baby {
-                    position: Some(point(self.position.unwrap())),
-                    ..Baby::NEW
-                },
-                ..placed()
-            };
-            assert_eq!(
-                round_trip(ridley, content).map(|admitted| admitted.baby.position),
-                None,
-                "admitted {self:?}"
-            );
+        match self.hold {
+            Some(hold) => {
+                let saved = format!("hold = {hold}");
+                assert_ne!(
+                    toml::from_str::<Baby>(&saved).err(),
+                    None,
+                    "admitted {self:?}"
+                );
+            }
+            None => {
+                let ridley = CeresRidley {
+                    baby: Baby {
+                        position: Some(point(self.position.unwrap())),
+                        ..Baby::NEW
+                    },
+                    ..placed()
+                };
+                assert_eq!(
+                    round_trip(ridley, content).map(|admitted| admitted.baby.position),
+                    None,
+                    "admitted {self:?}"
+                );
+            }
         }
     }
 
     fn index(&self, program: &BabyProgram) -> StepIndex {
-        let Some(row) = &self.row else {
-            return self.figure().step(program).unwrap();
-        };
-        row.index(program)
+        match &self.row {
+            Some(row) => row.index(program),
+            None => self.figure().step(program).unwrap(),
+        }
     }
 
     fn check_cursor(&self, content: &RidleyContent) {
@@ -643,14 +674,18 @@ pub(crate) struct BabyProgramVector {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 enum BabyCase {
-    Trace {
-        before: SavedBaby,
-        boss: Option<BossStart>,
-        steps: vector_file::NonEmpty<Opportunity>,
-        restore_after: vector_file::NonEmpty<usize>,
-    },
+    Trace(BabyTrace),
     Invalid(vector_file::NonEmpty<RefusedBaby>),
     Content(vector_file::NonEmpty<BabyEdit>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BabyTrace {
+    before: SavedBaby,
+    boss: Option<BossStart>,
+    steps: vector_file::NonEmpty<Opportunity>,
+    restore_after: vector_file::NonEmpty<usize>,
 }
 
 fn placed() -> CeresRidley {
@@ -673,25 +708,39 @@ fn with_palette(reference: &RidleyContent) -> RidleyContent {
 
 impl BabyProgramVector {
     pub(crate) fn check(&self, reference: &RidleyContent, doors: &DoorProgram, rules: &Rules) {
-        let mut content = with_palette(reference);
+        let palette = with_palette(reference);
         let mut rows = reference.baby_program.rows().clone();
         for row in &self.authored {
             row.edit(&mut rows);
         }
-        content.baby_program = BabyProgram::new(rows).unwrap();
-        let BabyCase::Trace {
+        let content = RidleyContent {
+            baby_program: BabyProgram::new(rows).unwrap(),
+            ..palette
+        };
+        match &self.case {
+            BabyCase::Invalid(invalid) => check_invalid(invalid, &content),
+            BabyCase::Content(edits) => check_content_edits(edits),
+            BabyCase::Trace(trace) => trace.check(
+                &self.id,
+                RidleySetup {
+                    content: &content,
+                    rules,
+                    door_program: doors,
+                },
+            ),
+        }
+    }
+}
+
+impl BabyTrace {
+    fn check(&self, id: &str, turn_content: RidleySetup<'_>) {
+        let Self {
             before,
             boss,
             steps,
             restore_after,
-        } = &self.case
-        else {
-            return match &self.case {
-                BabyCase::Invalid(invalid) => check_invalid(invalid, &content),
-                BabyCase::Content(edits) => check_content_edits(edits),
-                BabyCase::Trace { .. } => (),
-            };
-        };
+        } = self;
+        let content = turn_content.content;
         let with_baby = CeresRidley {
             baby: before.admitted(&content.baby_program),
             ..placed()
@@ -701,13 +750,8 @@ impl BabyProgramVector {
             None => with_baby,
         };
         let mut ridley = initial;
-        let turn_content = RidleySetup {
-            content: &content,
-            rules,
-            door_program: doors,
-        };
         let mut trace = RidleyTrace {
-            id: &self.id,
+            id,
             initial,
             turns: Vec::new(),
         };
@@ -722,18 +766,15 @@ impl BabyProgramVector {
                 after: ridley,
                 receipt: run,
             };
-            turn.after.check(
-                &record,
-                turn_content.content,
-                PlaybackCut { id: &self.id, cut },
-            );
+            turn.after
+                .check(&record, turn_content.content, PlaybackCut { id, cut });
             trace.turns.push(record);
         }
         let replay_turn = |turn: &Opportunity, current, step: usize| {
             turn.run(current, step.strict_add(1), turn_content)
         };
         for &start in restore_after {
-            trace.check_replay(start, &content, replay_turn);
+            trace.check_replay(start, content, replay_turn);
         }
     }
 }
