@@ -18,7 +18,7 @@ struct Decoder<'a> {
     rest: &'a [u8],
 }
 
-impl<'a> Decoder<'a> {
+impl Decoder<'_> {
     fn take<const N: usize>(&mut self) -> Result<[u8; N], DecodeError> {
         let (&bytes, rest) = self
             .rest
@@ -28,7 +28,7 @@ impl<'a> Decoder<'a> {
         Ok(bytes)
     }
 
-    fn take_slice(&mut self, len: usize) -> Result<&'a [u8], DecodeError> {
+    fn take_slice(&mut self, len: usize) -> Result<&[u8], DecodeError> {
         let (bytes, rest) = self
             .rest
             .split_at_checked(len)
