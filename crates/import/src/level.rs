@@ -11,10 +11,10 @@ pub struct Level {
 
 pub(crate) fn decode(bytes: &[u8]) -> Result<Level, Refused> {
     let layout = || Refused::new("level blocks", Why::Layout);
-    let (size, rest) = bytes
+    let (&size, rest) = bytes
         .split_first_chunk::<2>()
         .ok_or_else(|| Refused::new("level size", Why::Layout))?;
-    let length = u16::from_le_bytes(*size);
+    let length = u16::from_le_bytes(size);
     if length & 1 != 0 {
         return Err(Refused::new("level size", Why::Range));
     }

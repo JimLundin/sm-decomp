@@ -124,10 +124,10 @@ pub struct LevelData {
 impl LevelData {
     #[must_use]
     pub const fn layer1_bytes(&self) -> Option<u16> {
-        let [low, high, ..] = self.bytes.as_slice() else {
+        let &[low, high, ..] = self.bytes.as_slice() else {
             return None;
         };
-        Some(u16::from_le_bytes([*low, *high]))
+        Some(u16::from_le_bytes([low, high]))
     }
 }
 
