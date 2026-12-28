@@ -434,7 +434,7 @@ fn check_placement(
         random: placed_random.number,
     };
     let colours = game::content::loader::ceres_colours(&rooms.actors).map_err(|_| unknown())?;
-    let Some((placing, reply)) = actors::answer_population(
+    let (placing, reply) = actors::answer_population(
         &population,
         actors::population::roster::StationProgress {
             stage: Stage::Escape,
@@ -443,9 +443,8 @@ fn check_placement(
         },
         &colours,
         &assets.looks.door_program,
-    ) else {
-        panic!("shaft population unsupported");
-    };
+    )
+    .expect("shaft population unsupported");
     for _ in 0..reply.draws {
         let _ = shared_random::advance_random(&mut placed_random);
     }

@@ -105,7 +105,7 @@ fn expected(wram: &[u8], visit: Visit, cut: u64) -> Result<ExpectedCut, Outcome>
         1,
     )
     .map(|slot| byte(0x0666_usize.saturating_add(slot)).and_then(source_cue))
-    .collect::<Result<VecDeque<_>, _>>()?;
+    .collect::<Result<VecDeque<CueId>, Outcome>>()?;
     let line = byte(0x064e)?;
     let request = if line == 0 {
         Request::Absent
@@ -225,9 +225,9 @@ fn compare_sender<'content>(
     result: &mut runner::Receipt,
 ) -> Result<Visit, Outcome> {
     let cut = turn.cut;
-    if live.witnesses.shaft()?.sound(turn.place).is_none() {
+    let Some(_) = live.witnesses.shaft()?.sound(turn.place) else {
         return Err(data_failure(Some(cut), "shaft sender reply trace"));
-    }
+    };
     let visit = super::shaft_native::sound_visit(turn.previous, turn.current)?;
     let observed = expected(&turn.current.wram, visit, cut)?;
     compared(
