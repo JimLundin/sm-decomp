@@ -1,7 +1,15 @@
 use std::time::{Duration, Instant};
 
-pub fn measured<T>(run: impl FnOnce() -> T) -> (T, Duration) {
+pub struct Measured<T> {
+    pub result: T,
+    pub duration: Duration,
+}
+
+pub fn measured<T>(run: impl FnOnce() -> T) -> Measured<T> {
     let started = Instant::now();
     let result = run();
-    (result, started.elapsed())
+    Measured {
+        result,
+        duration: started.elapsed(),
+    }
 }

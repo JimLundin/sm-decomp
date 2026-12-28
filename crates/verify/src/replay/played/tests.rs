@@ -890,7 +890,10 @@ fn reviewed_runs_hold() -> Result<(), String> {
         .build()
         .unwrap();
     let review = |run: &Listing| {
-        let (observed, duration) = crate::timing::measured(|| {
+        let crate::timing::Measured {
+            result: observed,
+            duration,
+        } = crate::timing::measured(|| {
             let played = super::play(&sources, &run.row, run.start, run.end);
             review_run(&listed, run, played)
         });

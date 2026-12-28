@@ -189,15 +189,14 @@ impl Sprite {
     }
 
     fn fetch(&mut self, row: u8, available: usize) -> usize {
-        let (mask, remaining) = (0..self.size.width / TILE_PIXELS)
+        let fetched_columns = (0..self.size.width / TILE_PIXELS)
             .filter(|&column| {
                 self.x == -SCREEN_WIDTH
                     || (LEFTMOST_TILE_X..SCREEN_WIDTH).contains(&self.tile_x(column))
             })
-            .take(available)
-            .fold((0u8, available), |(mask, remaining), column| {
-                (mask | (1 << column), remaining.saturating_sub(1))
-            });
+            .take(available);
+        let remaining = available.saturating_sub(fetched_columns.clone().count());
+        let mask = fetched_columns.fold(0u8, |mask, column| mask | (1 << column));
         if let Some(fetched) = self
             .fetched
             .get_mut(usize::from(self.rows.source(row.wrapping_sub(self.y))))
