@@ -2,7 +2,7 @@ pub(crate) mod lock;
 #[cfg(test)]
 mod tests;
 
-use std::{collections::BTreeSet, path::Path};
+use std::path::Path;
 
 use serde::{Deserialize, de::IgnoredAny};
 
@@ -39,12 +39,28 @@ impl Listed {
             run.validate()
                 .map_err(|why| format!("{PATH}: {}: {why}", run.name()))?;
         }
-        let mut items = BTreeSet::new();
-        for admitted in &self.admitted {
-            validate_admission(admitted, &mut items)
-                .map_err(|why| format!("{PATH}: {}: {why}", admitted.item))?;
+        for (at, admitted) in self.admitted.iter().enumerate() {
+            self.validate_admission(at, admitted)?;
         }
         Ok(self)
+    }
+
+    fn validate_admission(&self, at: usize, admitted: &Admitted) -> Result<(), String> {
+        admitted
+            .validate()
+            .map_err(|why| admission_error(admitted, why))?;
+        if self.has_earlier(at, admitted) {
+            Err(admission_error(admitted, "listed twice"))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn has_earlier(&self, at: usize, admitted: &Admitted) -> bool {
+        self.admitted
+            .iter()
+            .take(at)
+            .any(|earlier| earlier.kind == admitted.kind && earlier.item == admitted.item)
     }
 
     #[cfg(test)]
@@ -74,16 +90,8 @@ impl Listed {
     }
 }
 
-fn validate_admission<'a>(
-    item: &'a Admitted,
-    kept: &mut BTreeSet<(Admits, &'a str)>,
-) -> Result<(), &'static str> {
-    item.validate()?;
-    if kept.insert((item.kind, item.item.as_str())) {
-        Ok(())
-    } else {
-        Err("listed twice")
-    }
+fn admission_error(admitted: &Admitted, why: &str) -> String {
+    format!("{PATH}: {}: {why}", admitted.item)
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord)]

@@ -80,16 +80,15 @@ pub(super) fn seed_with_roster(
                 ))
             } else {
                 Ok(())
-            }?;
+            }
         }
-        Roster::HeldBoxes if matches!(first_door, Some(door) if roster.iter().any(|&held| held > door)) =>
-        {
-            return Err(refuse(
+        Roster::HeldBoxes if matches!(first_door, Some(door) if roster.iter().any(|&held| held > door)) => {
+            Err(refuse(
                 "played seed holds an actor box in a slot after a Ceres door's",
-            ));
+            ))
         }
-        Roster::HeldBoxes => {}
-    }
+        Roster::HeldBoxes => Ok(()),
+    }?;
     let doors = slots
         .into_iter()
         .map(|slot| ceres::seed(seed, slot, program))
