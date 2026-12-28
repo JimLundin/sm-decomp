@@ -955,9 +955,12 @@ fn restore_checkpoint(
     continuation: super::Continuation,
 ) -> Result<crate::production::Production, crate::production::AdmissionFault> {
     world.mode = Some(crate::ModeState::FrontEnd(Box::new(continuation)));
-    let mut saved = opening.save().expect("save the opening checkpoint");
-    saved.state =
-        crate::exact::checkpoint::save_world(world).expect("encode the checkpoint test world");
+    let opened = opening.save().expect("save the opening checkpoint");
+    let saved = crate::production::SavedProduction {
+        state: crate::exact::checkpoint::save_world(world)
+            .expect("encode the checkpoint test world"),
+        ..opened
+    };
     opening.restore_from(&saved)
 }
 

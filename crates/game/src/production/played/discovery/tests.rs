@@ -55,23 +55,23 @@ fn scene_with_shell(shell: ShellPictures) -> Scene {
                 show(sprite, Frames::ONE),
                 Step::Goto(StepIndex(0)),
             ])),
-            fragments: vec![
+            fragments: Vec::from_iter(core::iter::repeat_n(
                 FragmentContent {
                     sprite,
                     anchor: home,
                     drift: Offset(0),
                     track: track.clone(),
-                };
-                MOST_FRAGMENTS
-            ],
-            droplets: vec![
+                },
+                MOST_FRAGMENTS,
+            )),
+            droplets: Vec::from_iter(core::iter::repeat_n(
                 DropletContent {
                     sprite,
                     drift: Offset(0),
                     track,
-                };
-                MOST_DROPLETS
-            ],
+                },
+                MOST_DROPLETS,
+            )),
             splash: hatch_program(),
             hatch_sound: EffectOffer::usual(CueId::DiscoveryHatch),
             cry_sound: EffectOffer::usual(CueId::DiscoveryCry),
@@ -177,16 +177,18 @@ fn discovery_checks_cast_size_hatch_markers_and_droplet_descent() {
 #[test]
 fn discovery_droplet_repeats_the_final_descent_at_saturation() {
     let mut art = scene();
-    let mut steps = vec![Offset(0); usize::from(u16::MAX) + 2];
-    *steps.last_mut().unwrap() = Offset(65_536);
-    art.scene.droplets.first_mut().unwrap().track = Track::new(steps.clone()).unwrap();
+    let full_descent = |level: usize| {
+        Track::new(Vec::from_iter(
+            core::iter::repeat_n(Offset(0), level).chain([Offset(65_536)]),
+        ))
+        .unwrap()
+    };
+    art.scene.droplets.first_mut().unwrap().track = full_descent(usize::from(u16::MAX) + 1);
     assert_eq!(
         Discovery::new(art.clone()),
         Err("discovery droplet descent")
     );
-    let _ = steps.pop();
-    *steps.last_mut().unwrap() = Offset(65_536);
-    art.scene.droplets.first_mut().unwrap().track = Track::new(steps).unwrap();
+    art.scene.droplets.first_mut().unwrap().track = full_descent(usize::from(u16::MAX));
     let discovery = Discovery::new(art).unwrap();
     let mut state = DiscoveryState {
         order: DiscoveryOrder::SceneFirst,
@@ -217,11 +219,13 @@ fn discovery_droplet_repeats_the_final_descent_at_saturation() {
 fn discovery_fragment_finishes_at_the_largest_finite_track_length() {
     let mut art = scene();
     let track_len = usize::from(u16::MAX);
-    art.scene.fragments.first_mut().unwrap().track =
-        Track::new(vec![Offset(0); track_len + 1]).unwrap();
+    art.scene.fragments.first_mut().unwrap().track = Track::new(Vec::from_iter(
+        core::iter::repeat_n(Offset(0), track_len + 1),
+    ))
+    .unwrap();
     assert_eq!(Discovery::new(art.clone()), Err("discovery fragment track"));
     art.scene.fragments.first_mut().unwrap().track =
-        Track::new(vec![Offset(0); track_len]).unwrap();
+        Track::new(Vec::from_iter(core::iter::repeat_n(Offset(0), track_len))).unwrap();
     let place = art.scene.home;
     let discovery = Discovery::new(art).unwrap();
     let mut state = DiscoveryState {
