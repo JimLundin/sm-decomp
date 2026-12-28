@@ -118,7 +118,10 @@ pub(crate) fn check_receivers(
         pack,
     } = installations(&fixture.content.assets);
     let at = |cut| &rows.samples[&cut].as_ref().unwrap().saved;
-    assert_eq!(plain.save().unwrap(), mounted.save().unwrap());
+    assert!(
+        plain.save().unwrap() == mounted.save().unwrap(),
+        "plain and mounted saves"
+    );
     let reference = production::played::front_end::Rules::REFERENCE;
     let power_on = reference.power_on;
     let wrong = production::played::front_end::Rules {
@@ -162,23 +165,47 @@ pub(crate) fn check_receivers(
         .frame(look(STANDING))
         .unwrap()
         .clone();
-    assert_ne!(original, expected);
-    assert_eq!(shown(&mounted.restore_from(saved).unwrap()), expected);
+    assert!(original != expected, "standing and crouching station looks");
+    assert!(
+        shown(&mounted.restore_from(saved).unwrap()) == expected,
+        "mounted restore shows the replacement"
+    );
     active.switch_look(Some(&pack)).unwrap();
-    assert_eq!(shown(&active), expected);
-    assert_eq!(active.save().unwrap(), *saved);
+    assert!(
+        shown(&active) == expected,
+        "switched look shows the replacement"
+    );
+    assert!(
+        active.save().unwrap() == *saved,
+        "switched look keeps the save"
+    );
     let invalid = changed_hold(&pack);
     assert_eq!(
         active.switch_look(Some(&invalid)),
         Err(Fault::ChangedHold(invalid.replacements[0].target.clone()))
     );
-    assert_eq!(shown(&active), expected);
-    assert_eq!(shown(&active.restore_from(saved).unwrap()), expected);
+    assert!(
+        shown(&active) == expected,
+        "refused look keeps the replacement"
+    );
+    assert!(
+        shown(&active.restore_from(saved).unwrap()) == expected,
+        "restore keeps the replacement"
+    );
     active.switch_look(None).unwrap();
-    assert_eq!(shown(&active), original);
+    assert!(
+        shown(&active) == original,
+        "cleared look shows the original"
+    );
     mounted.switch_look(None).unwrap();
-    assert_eq!(shown(&mounted.restore_from(saved).unwrap()), original);
-    assert_eq!(active.save().unwrap(), *saved);
+    assert!(
+        shown(&mounted.restore_from(saved).unwrap()) == original,
+        "cleared mounted restore shows the original"
+    );
+    assert!(
+        active.save().unwrap() == *saved,
+        "cleared look keeps the save"
+    );
     check_station_picture(fixture, &plain.restore_from(at(10_769)).unwrap(), &pack)?;
     Ok(active)
 }
@@ -226,8 +253,12 @@ fn check_station_picture(
             };
             let _ = plain.advance(input.into()).unwrap();
             let changed = switched.advance(input.into()).unwrap();
-            assert_eq!(changed, restored.advance(input.into()).unwrap());
-            assert_eq!(switched, restored);
+            assert!(
+                changed == restored.advance(input.into()).unwrap(),
+                "restored station output at cut {}",
+                turn.cut
+            );
+            assert!(switched == restored, "restored station at cut {}", turn.cut);
             let base = played::room(&plain)?;
             let other = played::room(&switched)?;
             assert_eq!(base.clock, other.clock);
@@ -245,7 +276,10 @@ fn check_station_picture(
                 );
                 let saved = switched.save().unwrap();
                 restored = restored.restore_from(&saved).unwrap();
-                assert_eq!(plain.restore_from(&saved).unwrap().save().unwrap(), saved);
+                assert!(
+                    plain.restore_from(&saved).unwrap().save().unwrap() == saved,
+                    "fresh receiver save at look cut {LOOK_CUT}"
+                );
             } else {
                 assert!(
                     base_video.memory.oam == other_video.memory.oam,
