@@ -29,10 +29,16 @@ impl Going {
     fn towards(camera: Px, aim: Px) -> Option<Self> {
         if aim == camera {
             None
-        } else if before(aim, camera) {
-            Some(Self::Back)
         } else {
-            Some(Self::Forward)
+            Some(Self::side(camera, aim))
+        }
+    }
+
+    const fn side(camera: Px, aim: Px) -> Self {
+        if before(aim, camera) {
+            Self::Back
+        } else {
+            Self::Forward
         }
     }
 

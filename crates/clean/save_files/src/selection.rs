@@ -30,9 +30,9 @@ pub const fn selection_of(slot: Slot) -> RememberedSelection {
 
 #[must_use]
 pub fn initial_cursor(selection: RememberedSelection) -> Slot {
-    let check_passes = selection.slot_word & selection.check_word == 0;
-    match numbered_slot(selection.slot_word) {
-        Some(slot) if check_passes => slot,
-        Some(_) | None => Slot::First,
+    if selection.slot_word & selection.check_word == 0 {
+        numbered_slot(selection.slot_word).unwrap_or(Slot::First)
+    } else {
+        Slot::First
     }
 }

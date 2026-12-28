@@ -252,9 +252,15 @@ impl Line {
     fn ease_out(&self, c: Px, found: Px, frame: &Frame) -> Px {
         let eased = self.push_ahead(found);
         let next = next_edge(c);
-        if !exceeds(next, eased) {
+        if exceeds(next, eased) {
+            self.past_edge(eased, frame)
+        } else {
             next
-        } else if self.is_next_closed(eased, frame) {
+        }
+    }
+
+    fn past_edge(&self, eased: Px, frame: &Frame) -> Px {
+        if self.is_next_closed(eased, frame) {
             edge(eased)
         } else {
             eased
