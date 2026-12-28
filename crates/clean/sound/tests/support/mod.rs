@@ -35,22 +35,22 @@ const fn fixture_part(cursor: usize, instruction: u8, voice: EffectVoiceId) -> P
         motion: None,
     })
 }
-fn effect_fixture(row: &EffectRow) -> EffectFixture {
-    let group = row.group;
-    let motion = &row.motion;
-    let cue = match (motion, group) {
+fn fixture_cue(row: &EffectRow) -> CueId {
+    match (&row.motion, row.group) {
         (Some(_), _) => CueId::Door,
         (None, SoundGroup::Action) => CueId::PlainSpin,
         (None, SoundGroup::Ambient) => CueId::BackgroundSilence,
         (None, SoundGroup::Contact) => CueId::Footstep,
-    };
-    let part = EffectPartContent {
+    }
+}
+fn fixture_part_content(row: &EffectRow) -> EffectPartContent {
+    EffectPartContent {
         spans: Vec::from_iter(std::iter::repeat_n(
             EffectSpan {
                 duration: row.duration,
                 pitch: row.pitch,
                 timbre: TimbreId(0),
-                motion: motion.clone(),
+                motion: row.motion.clone(),
             },
             row.intro_parts.saturating_add(row.loop_parts).max(1),
         )),
@@ -59,17 +59,10 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
         } else {
             None
         },
-    };
-    let parts = if motion.is_some() || row.first_part == FirstPart::Finished {
-        2
-    } else {
-        1
-    };
-    let mut history = release_fixture(
-        &row.release,
-        if group == SoundGroup::Contact { 2 } else { 1 },
-    );
-    let playback = match row.prepared_remaining {
+    }
+}
+fn fixture_playback(row: &EffectRow, cue: CueId, history: &mut ReleaseHistory) -> Playback {
+    match row.prepared_remaining {
         Some(remaining) => Playback::Active {
             cue,
             parts: Vec::from([
@@ -88,7 +81,22 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
                 Playback::Prepared { cue }
             }
         }
+    }
+}
+fn effect_fixture(row: &EffectRow) -> EffectFixture {
+    let group = row.group;
+    let cue = fixture_cue(row);
+    let part = fixture_part_content(row);
+    let parts = if row.motion.is_some() || row.first_part == FirstPart::Finished {
+        2
+    } else {
+        1
     };
+    let mut history = release_fixture(
+        &row.release,
+        if group == SoundGroup::Contact { 2 } else { 1 },
+    );
+    let playback = fixture_playback(row, cue, &mut history);
     EffectFixture {
         group,
         cue,
@@ -163,30 +171,7 @@ pub(crate) fn effect_vector(row: &EffectRow, mix: &SongMix) {
     let id = &row.id;
     for (identity, part) in active_parts(&audio.playback).iter().enumerate() {
         if let PartState::Live(live) = part {
-            agree(id, "after_pitch", row.after_pitch, live.pitch.get());
-            agree(id, "after_fraction", row.after_fraction, live.fraction);
-            agree(
-                id,
-                "after_instruction",
-                row.after_instruction,
-                live.instruction,
-            );
-            agree(
-                id,
-                "after_release",
-                row.after_release,
-                audio
-                    .history
-                    .get(identity)
-                    .expect("a release memory for each part")
-                    .remaining(),
-            );
-            agree(
-                id,
-                "after_span",
-                row.after_span,
-                live.cursor.saturating_sub(1),
-            );
+            check_live_part(row, audio, identity, live);
         }
     }
     if let Some(expected) = &row.after_voices {
@@ -198,6 +183,33 @@ pub(crate) fn effect_vector(row: &EffectRow, mix: &SongMix) {
         "after_owned",
         row.after_owned,
         audio.playback.owned_voices().len(),
+    );
+}
+fn check_live_part(row: &EffectRow, audio: &GroupState, identity: usize, live: &LivePart) {
+    let id = &row.id;
+    agree(id, "after_pitch", row.after_pitch, live.pitch.get());
+    agree(id, "after_fraction", row.after_fraction, live.fraction);
+    agree(
+        id,
+        "after_instruction",
+        row.after_instruction,
+        live.instruction,
+    );
+    agree(
+        id,
+        "after_release",
+        row.after_release,
+        audio
+            .history
+            .get(identity)
+            .expect("a release memory for each part")
+            .remaining(),
+    );
+    agree(
+        id,
+        "after_span",
+        row.after_span,
+        live.cursor.saturating_sub(1),
     );
 }
 #[test]
@@ -239,13 +251,7 @@ fn shaft_explosion_plays_one_finite_ambient_part() {
         }
     );
 }
-pub(crate) fn staged_vector(row: &StagedRow, mix: &SongMix) {
-    let group = SoundGroup::Contact;
-    let playing = if row.protection == StagedProtection::Protected {
-        CueId::Door
-    } else {
-        CueId::Footstep
-    };
+fn staged_content() -> Content {
     let clip = EffectClip {
         parts: Vec::from([EffectPartContent {
             spans: Vec::from([EffectSpan {
@@ -257,16 +263,16 @@ pub(crate) fn staged_vector(row: &StagedRow, mix: &SongMix) {
             loop_start: None,
         }]),
     };
-    let content = content(
+    content(
         BTreeMap::from([(CueId::Footstep, clip.clone()), (CueId::Door, clip)]),
         Vec::new(),
-    );
-    let staged = row.staged;
-    let mut state = fresh_state(silent_song(mix));
-    state.groups[group] = GroupState {
+    )
+}
+fn staged_group(row: &StagedRow, playing: CueId) -> GroupState {
+    GroupState {
         history: Vec::from_iter(std::iter::repeat_n(ReleaseMemory::Inactive, 2)),
         handled: row.handled,
-        staged,
+        staged: row.staged,
         reply: Request::Absent,
         playback: Playback::Active {
             cue: playing,
@@ -279,7 +285,19 @@ pub(crate) fn staged_vector(row: &StagedRow, mix: &SongMix) {
                 motion: None,
             })]),
         },
+    }
+}
+pub(crate) fn staged_vector(row: &StagedRow, mix: &SongMix) {
+    let group = SoundGroup::Contact;
+    let playing = if row.protection == StagedProtection::Protected {
+        CueId::Door
+    } else {
+        CueId::Footstep
     };
+    let content = staged_content();
+    let staged = row.staged;
+    let mut state = fresh_state(silent_song(mix));
+    state.groups[group] = staged_group(row, playing);
     state.sender.request_lines[group] = staged;
     play(&mut state, &content, &[], ONE_EFFECT_TURN);
     let audio = &state.groups[group];
