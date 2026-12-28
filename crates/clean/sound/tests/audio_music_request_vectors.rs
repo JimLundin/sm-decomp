@@ -295,14 +295,18 @@ fn offers(
 }
 
 fn ranges(passes: &[usize]) -> Vec<[usize; 2]> {
-    let mut joined: Vec<[usize; 2]> = Vec::new();
-    for &pass in passes {
-        match joined.last_mut() {
-            Some(last) if last[1].checked_add(1) == Some(pass) => last[1] = pass,
-            _ => joined.push([pass, pass]),
+    passes
+        .iter()
+        .fold(Vec::new(), |joined, &pass| joined_pass(joined, pass))
+}
+
+fn joined_pass(joined: Vec<[usize; 2]>, pass: usize) -> Vec<[usize; 2]> {
+    match joined.split_last() {
+        Some((&[start, end], before)) if end.checked_add(1) == Some(pass) => {
+            before.iter().copied().chain([[start, pass]]).collect()
         }
+        _ => joined.into_iter().chain([[pass, pass]]).collect(),
     }
-    joined
 }
 
 fn check_scheduled_passes(vector: &Vector, passes: usize) {
@@ -320,7 +324,11 @@ fn check_scheduled_passes(vector: &Vector, passes: usize) {
     );
 }
 
-fn run_passes(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) {
+fn run_passes(
+    vector: &Vector,
+    mut music: MusicRequestState,
+    bank: &MusicBank,
+) -> MusicRequestState {
     let passes = vector.passes.unwrap_or(1);
     check_scheduled_passes(vector, passes);
     let mut observed = PassObservations::default();
@@ -337,7 +345,7 @@ fn run_passes(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) 
         }
         for ask in vector.asks.iter().filter(|ask| ask.pass == pass) {
             observed.dispositions.extend(offers(
-                music,
+                &mut music,
                 bank,
                 &ask.requests,
                 ask.demo.unwrap_or(DemoPlayback::Inactive),
@@ -351,6 +359,7 @@ fn run_passes(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) 
         }
     }
     observed.check(vector);
+    music
 }
 
 impl PassObservations {
@@ -414,76 +423,80 @@ fn assert_sample(sample: Option<&MusicReply>, expected: Option<&ReplyRow>, at: &
     }
 }
 
-fn restore_cut(music: &mut MusicRequestState, sample: &mut Option<MusicReply>, bank: &MusicBank) {
-    let restored = bank
-        .restore(round_trip(&music.checkpoint()))
-        .expect("the receiving bank admits the saved music");
-    assert_eq!(*music, restored);
-    *music = restored;
-    *sample = sample.as_ref().map(round_trip);
+struct CutRun {
+    music: MusicRequestState,
+    sample: Option<MusicReply>,
 }
 
-fn sample_work(
-    cut: &Cut,
-    music: &MusicRequestState,
-    sample: &mut Option<MusicReply>,
-    row: Option<&Work>,
-) {
-    *sample = Some(music.reply());
-    assert_eq!(row.is_some(), cut.work.is_some(), "one row for each work");
-    assert_sample(
-        sample.as_ref(),
-        row.and_then(|work| work.during_work.as_ref()),
-        "admitted work",
-    );
+impl CutRun {
+    fn restore(&mut self, bank: &MusicBank) {
+        let restored = bank
+            .restore(round_trip(&self.music.checkpoint()))
+            .expect("the receiving bank admits the saved music");
+        assert_eq!(self.music, restored);
+        self.music = restored;
+        self.sample = self.sample.as_ref().map(round_trip);
+    }
+
+    fn sample_work(&mut self, cut: &Cut, row: Option<&Work>) {
+        self.sample = Some(self.music.reply());
+        assert_eq!(row.is_some(), cut.work.is_some(), "one row for each work");
+        assert_sample(
+            self.sample.as_ref(),
+            row.and_then(|work| work.during_work.as_ref()),
+            "admitted work",
+        );
+    }
 }
 
-fn run_cut(
-    cut: &Cut,
-    music: &mut MusicRequestState,
-    sample: &mut Option<MusicReply>,
-    bank: &MusicBank,
-) -> CutResult {
+fn run_cut(run: &mut CutRun, cut: &Cut, bank: &MusicBank) -> CutResult {
     if matches!(cut.restore, Some(Restore::Restore)) {
-        restore_cut(music, sample, bank);
+        run.restore(bank);
     }
     let mut work_rows = cut.work.iter().flatten();
     let requested = cut.requested.as_ref().unwrap_or(&cut.opportunities);
     let mut result = CutResult::default();
     for &step in requested {
-        if music.set_loading().is_some() && step != Opportunity::SetLoaded {
+        if run.music.set_loading().is_some() && step != Opportunity::SetLoaded {
             continue;
         }
         result.admitted.push(step);
         match step {
-            Opportunity::Service => result.selections.extend(music.service()),
-            Opportunity::SetLoaded => music.complete_set_load().expect("a pending set load"),
+            Opportunity::Service => result.selections.extend(run.music.service()),
+            Opportunity::SetLoaded => run.music.complete_set_load().expect("a pending set load"),
             Opportunity::Work => {
                 let row = work_rows.next();
-                sample_work(cut, music, sample, row);
+                run.sample_work(cut, row);
                 let requests = match row {
                     Some(work) => work.offers.as_slice(),
                     None => cut.offers.as_slice(),
                 };
-                result
-                    .dispositions
-                    .extend(offers(music, bank, requests, DemoPlayback::Inactive));
+                result.dispositions.extend(offers(
+                    &mut run.music,
+                    bank,
+                    requests,
+                    DemoPlayback::Inactive,
+                ));
             }
-            Opportunity::Effects => result.effects.push(music.effect_step()),
+            Opportunity::Effects => result.effects.push(run.music.effect_step()),
         }
     }
     assert_eq!(work_rows.count(), 0, "all work rows are used");
     result
 }
 
-fn run_cuts(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) {
-    let mut sample = None;
+fn run_cuts(vector: &Vector, music: MusicRequestState, bank: &MusicBank) -> MusicRequestState {
+    let mut run = CutRun {
+        music,
+        sample: None,
+    };
     for (index, cut) in vector.cut.iter().enumerate() {
         let at = format!("{}: cut {index}", vector.id);
-        run_cut(cut, music, &mut sample, bank).check(cut, &at);
-        assert_sample(sample.as_ref(), cut.during_work.as_ref(), &at);
-        check_cut_reply(cut, music, bank, &at);
+        run_cut(&mut run, cut, bank).check(cut, &at);
+        assert_sample(run.sample.as_ref(), cut.during_work.as_ref(), &at);
+        check_cut_reply(cut, &run.music, bank, &at);
     }
+    run.music
 }
 
 fn check_cut_reply(cut: &Cut, music: &MusicRequestState, bank: &MusicBank, at: &str) {
@@ -604,7 +617,7 @@ fn run_checkpoint(vector: &Vector, bank: &MusicBank) {
 }
 
 fn play_vector(vector: &Vector, bank: &MusicBank, before: MusicRequestState) {
-    let mut music = {
+    let music = {
         if matches!(vector.power_on, Some(PowerOn::PowerOn)) {
             assert_eq!(before, MusicRequestState::POWER_ON);
             let normalized = MusicRequestState::POWER_ON;
@@ -614,18 +627,18 @@ fn play_vector(vector: &Vector, bank: &MusicBank, before: MusicRequestState) {
             before
         }
     };
-    if vector.cut.is_empty() {
-        run_passes(vector, &mut music, bank);
+    let played = if vector.cut.is_empty() {
+        run_passes(vector, music, bank)
     } else {
-        run_cuts(vector, &mut music, bank);
-    }
+        run_cuts(vector, music, bank)
+    };
     let after = vector
         .after
         .as_ref()
         .expect("the ending state")
         .checkpoint();
     assert_eq!(
-        music.checkpoint(),
+        played.checkpoint(),
         after.expect("a complete ending state"),
         "{}",
         vector.id
