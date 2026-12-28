@@ -336,7 +336,7 @@ impl<K, A: Copy> Row<K, A> {
         let Some(hit) = self
             .hits
             .iter()
-            .find(|hit| hit.by.contains(&by) && hit.on.includes(body))
+            .find(|hit| hit.by.contains(&by) && hit.on.is_striking(body))
         else {
             return Response::Ignored;
         };
@@ -348,10 +348,18 @@ impl<A: Copy> TouchRule<A> {
     fn respond(&self, way: Way, moving: Set<Motion>, capacity: ReactionCapacity) -> Response<A> {
         match (self, capacity) {
             (Self::Reacts { .. }, ReactionCapacity::Full) => Response::LetsHerThrough,
-            (Self::Reacts { when, act }, _) if when.can_start(way, moving) => {
-                Response::Act(act.to_owned())
+            (Self::Reacts { when, act }, ReactionCapacity::Available) => {
+                Self::started(when, act, way, moving)
             }
-            (Self::ByBody | Self::Reacts { .. }, _) => Response::Ignored,
+            (Self::ByBody, _) => Response::Ignored,
+        }
+    }
+
+    fn started(when: &Starter, act: &A, way: Way, moving: Set<Motion>) -> Response<A> {
+        if when.can_start(way, moving) {
+            Response::Act(act.to_owned())
+        } else {
+            Response::Ignored
         }
     }
 }
@@ -369,7 +377,7 @@ impl Starter {
 
 impl Bodies {
     #[must_use]
-    pub const fn includes(self, body: ReactingBody) -> bool {
+    pub const fn is_striking(self, body: ReactingBody) -> bool {
         matches!(
             (self, body),
             (Self::Either, _) | (Self::BlockOnly, ReactingBody::Block)
