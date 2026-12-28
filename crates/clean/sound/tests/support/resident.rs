@@ -4,7 +4,7 @@ use super::{
 };
 fn is_restart_cut(before: &SongState) -> bool {
     let first = before.tracks.first().expect("first resident track");
-    first.note.0.get() == 1 && first.position == TrackPosition::Root { cursor: 1 }
+    first.note.turns() == 1 && first.position == TrackPosition::Root { cursor: 1 }
 }
 pub(crate) fn resident_vector(row: &ResidentRow, mix: &SongMix) {
     let SongFixture {
