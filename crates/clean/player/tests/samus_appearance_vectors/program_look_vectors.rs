@@ -135,10 +135,11 @@ impl<'a> Labels<'a> {
     }
 }
 
-fn by_step(rows: &ClipArt, labels: &Labels<'_>) -> impl Iterator<Item = (Step, MountedFrame)> {
+fn by_step(rows: &ClipArt, labels: &Labels<'_>) -> Vec<(Step, MountedFrame)> {
     rows.by_step
         .iter()
         .map(|(&step, art)| (step, labels.frame(art)))
+        .collect()
 }
 
 impl BodyContent for VectorContent<'_> {
