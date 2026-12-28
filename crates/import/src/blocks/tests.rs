@@ -148,7 +148,7 @@ fn an_empty_pattern_line_is_refused() {
 #[ignore = "requires the player's ROM"]
 fn the_games_reactions_import_with_their_marks() {
     let rom = crate::rom::required_rom();
-    let (reactions, places) = load_with_places(rom.lorom()).unwrap();
+    let super::PlacedReactions { reactions, places } = load_with_places(rom.lorom()).unwrap();
     assert_eq!(reactions.all().len(), ENTRIES.len());
     for (index, reaction) in reactions.all().iter().enumerate() {
         let id = ReactionId(u16::try_from(index).unwrap());
