@@ -239,7 +239,7 @@ enum Gone {
     Caret,
 }
 
-#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
 enum ScriptKey {
     Page1,
@@ -362,22 +362,55 @@ fn sets(part: Option<&SetsOfDissolve>) -> DissolveSets {
     }
 }
 
-fn add_script(content: &mut IntroContent, name: &ScriptKey, script: &Script) {
-    let destination = match name {
-        ScriptKey::Page1 => &mut content.pages[PageScript::One],
-        ScriptKey::Page2 => &mut content.pages[PageScript::Two],
-        ScriptKey::Page3 => &mut content.pages[PageScript::Three],
-        ScriptKey::Page4 => &mut content.pages[PageScript::Four],
-        ScriptKey::Page5 => &mut content.pages[PageScript::Five],
-        ScriptKey::Page6 => &mut content.pages[PageScript::Six],
-        ScriptKey::Eyes => &mut content.eyes[EyesScript::Blinking],
-        ScriptKey::EyesSix => &mut content.eyes[EyesScript::Staring],
-        ScriptKey::Baby => &mut content.baby[BabyScript::Examination],
-        ScriptKey::Delivery => &mut content.baby[BabyScript::Delivery],
-        ScriptKey::CaretSteady => &mut content.caret[CaretScript::Steady],
-        ScriptKey::CaretBlink => &mut content.caret[CaretScript::Blinking],
-    };
-    destination.clone_from(script);
+fn scripted(scene: Option<&Scene>, key: ScriptKey) -> Script {
+    match scene
+        .and_then(|given| given.scripts.as_ref())
+        .and_then(|scripts| scripts.get(&key))
+    {
+        Some(script) => script.clone(),
+        None => Program(Vec::new()),
+    }
+}
+
+const fn page_key(page: PageScript) -> ScriptKey {
+    match page {
+        PageScript::One => ScriptKey::Page1,
+        PageScript::Two => ScriptKey::Page2,
+        PageScript::Three => ScriptKey::Page3,
+        PageScript::Four => ScriptKey::Page4,
+        PageScript::Five => ScriptKey::Page5,
+        PageScript::Six => ScriptKey::Page6,
+    }
+}
+
+const fn eyes_key(eyes: EyesScript) -> ScriptKey {
+    match eyes {
+        EyesScript::Blinking => ScriptKey::Eyes,
+        EyesScript::Staring => ScriptKey::EyesSix,
+    }
+}
+
+const fn baby_key(baby: BabyScript) -> ScriptKey {
+    match baby {
+        BabyScript::Examination => ScriptKey::Baby,
+        BabyScript::Delivery => ScriptKey::Delivery,
+    }
+}
+
+const fn caret_key(caret: CaretScript) -> ScriptKey {
+    match caret {
+        CaretScript::Steady => ScriptKey::CaretSteady,
+        CaretScript::Blinking => ScriptKey::CaretBlink,
+    }
+}
+
+fn authored_sets(given: Option<&Sets>, kind: Dissolve) -> Option<&SetsOfDissolve> {
+    given.and_then(|table| match kind {
+        Dissolve::ToScene => table.to_scene.as_ref(),
+        Dissolve::ToText => table.to_text.as_ref(),
+        Dissolve::IntoFight => table.into_fight.as_ref(),
+        Dissolve::OutOfFight => table.out_of_fight.as_ref(),
+    })
 }
 
 fn full(scene: &Scene) -> Palette {
@@ -389,59 +422,32 @@ fn full(scene: &Scene) -> Palette {
 }
 
 fn content(scene: Option<&Scene>) -> IntroContent {
-    let mut scripts = IntroContent {
-        pages: EnumMap::from_fn(|_| Program(Vec::new())),
-        eyes: EnumMap::from_fn(|_| Program(Vec::new())),
-        baby: EnumMap::from_fn(|_| Program(Vec::new())),
-        caret: EnumMap::from_fn(|_| Program(Vec::new())),
-        full: ALL_BLACK,
-        sets: EnumMap::from_fn(|_| no_sets()),
-        text: Vec::new(),
-        caret_colours: Vec::new(),
-        caret_home: Pair {
-            x: Wrapping(0),
-            y: Wrapping(0),
-        },
-    };
-    let Some(provided) = scene else {
-        return scripts;
-    };
-    for (name, steps) in provided.scripts.iter().flatten() {
-        add_script(&mut scripts, name, steps);
-    }
-    let given = provided.sets.as_ref();
-    for kind in [
-        Dissolve::ToScene,
-        Dissolve::ToText,
-        Dissolve::IntoFight,
-        Dissolve::OutOfFight,
-    ] {
-        let authored = given.and_then(|table| match kind {
-            Dissolve::ToScene => table.to_scene.as_ref(),
-            Dissolve::ToText => table.to_text.as_ref(),
-            Dissolve::IntoFight => table.into_fight.as_ref(),
-            Dissolve::OutOfFight => table.out_of_fight.as_ref(),
-        });
-        scripts.sets[kind] = sets(authored);
-    }
-    let text = given.and_then(|sets| sets.text.clone()).unwrap_or_default();
-    let full = full(provided);
-    let caret_colours = provided
-        .caret_colours
+    let given = scene.and_then(|provided| provided.sets.as_ref());
+    let caret_colours = scene
+        .and_then(|provided| provided.caret_colours.as_ref())
         .iter()
         .flat_map(|rows| &rows.0)
         .map(|(&index, &colour)| IndexedColour { index, colour })
         .collect();
-    let [x, y] = provided.caret_home.unwrap_or_default();
+    let [x, y] = scene
+        .and_then(|provided| provided.caret_home)
+        .unwrap_or_default();
     IntroContent {
-        text,
-        full,
+        pages: EnumMap::from_fn(|page| scripted(scene, page_key(page))),
+        eyes: EnumMap::from_fn(|eyes| scripted(scene, eyes_key(eyes))),
+        baby: EnumMap::from_fn(|baby| scripted(scene, baby_key(baby))),
+        caret: EnumMap::from_fn(|caret| scripted(scene, caret_key(caret))),
+        full: match scene {
+            Some(provided) => full(provided),
+            None => ALL_BLACK,
+        },
+        sets: EnumMap::from_fn(|kind| sets(authored_sets(given, kind))),
+        text: given.and_then(|sets| sets.text.clone()).unwrap_or_default(),
         caret_colours,
         caret_home: Pair {
             x: Wrapping(x),
             y: Wrapping(y),
         },
-        ..scripts
     }
 }
 
@@ -511,13 +517,15 @@ fn check_scripts(failures: &mut Failures, after: &Part, state: &IntroState) {
 }
 
 fn check_caret(failures: &mut Failures, after: &Part, state: &IntroState) {
-    let Some(expected) = &after.caret else {
-        return;
-    };
-    let Some(caret) = state.caret else {
-        failures.missing("caret");
-        return;
-    };
+    if let Some(expected) = &after.caret {
+        match state.caret {
+            None => failures.missing("caret"),
+            Some(caret) => check_caret_place(failures, expected, caret),
+        }
+    }
+}
+
+fn check_caret_place(failures: &mut Failures, expected: &Placed<CaretScript>, caret: Caret) {
     failures.check("caret x", expected.x.map(Wrapping), caret.place.x);
     failures.check("caret y", expected.y.map(Wrapping), caret.place.y);
     let script = expected.script;
@@ -575,12 +583,19 @@ fn check_shown(
 ) {
     if shown.0.is_empty() {
         failures.check("colours taken", Some(false), report.colours.is_some());
-        return;
+    } else {
+        match &report.colours {
+            None => failures.missing("colours shown"),
+            Some(palette) => check_shown_palette(failures, shown, palette),
+        }
     }
-    let Some(palette) = &report.colours else {
-        failures.missing("colours shown");
-        return;
-    };
+}
+
+fn check_shown_palette(
+    failures: &mut Failures,
+    shown: &vector_file::Indexed<Colour>,
+    palette: &Palette,
+) {
     for (&key, &colour) in &shown.0 {
         let actual = palette.0[usize::from(key)];
         failures.check(&format!("shown {key}"), Some(colour), actual);
