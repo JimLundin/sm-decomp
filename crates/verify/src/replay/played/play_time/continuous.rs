@@ -60,11 +60,11 @@ struct RowBounds {
     last: u64,
 }
 
-fn bind_rows<'a>(
-    pinned_rows: &'a [PinnedRow],
+fn bind_rows(
+    pinned_rows: &[PinnedRow],
     sources: &Sources,
     lock: &Lock,
-) -> BTreeMap<&'a str, RowBounds> {
+) -> BTreeMap<String, RowBounds> {
     let root = sources.lock.ancestors().nth(3).unwrap();
     let mut rows = open_rows(sources, lock, BOOT).unwrap();
     let mut seeds = crate::replay::seeds::Seeds::new(root);
@@ -89,7 +89,7 @@ fn bind_rows<'a>(
         previous_end = Some(last);
         assert!(
             bounds
-                .insert(pinned.id.as_str(), RowBounds { first, last })
+                .insert(pinned.id.clone(), RowBounds { first, last })
                 .is_none()
         );
     }
