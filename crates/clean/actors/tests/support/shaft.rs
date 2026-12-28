@@ -313,6 +313,14 @@ impl OverlayVector {
         }
     }
 
+    fn lights(&self) -> LightsInputs {
+        LightsInputs {
+            stage: self.stage(),
+            finished_frames: self.input.count.unwrap_or(0),
+            fade_steps_taken: FadeSteps::new(self.input.fade_steps.unwrap_or(0)).unwrap(),
+        }
+    }
+
     fn turn(&self, anchor: Pair<Px>) -> OverlayObservation {
         let phase = self.before.as_ref().unwrap().phase();
         let picture = match phase {
@@ -337,11 +345,7 @@ impl OverlayVector {
         let mut random = self.input.drawn_random;
         let turn = turn_shaft_overlay(
             &mut overlay,
-            LightsInputs {
-                stage: self.stage(),
-                finished_frames: self.input.count.unwrap_or(0),
-                fade_steps_taken: FadeSteps::new(self.input.fade_steps.unwrap_or(0)).unwrap(),
-            },
+            self.lights(),
             || random.take().expect("only a due burst may draw"),
             (&program, &Rules::default()),
         );
@@ -559,6 +563,27 @@ struct ProjectionInput {
 }
 
 impl ProjectionVector {
+    fn view(&self) -> ShaftView {
+        let ProjectionInput {
+            diagonal,
+            cross,
+            pivot,
+            ..
+        } = self.input;
+        ShaftView {
+            pivot: point(pivot),
+            matrix: [diagonal, cross, cross.wrapping_neg(), diagonal],
+        }
+    }
+
+    fn camera(&self, anchor: Pair<Px>) -> Pair<Px> {
+        if self.input.participation == Participation::Ran {
+            anchor
+        } else {
+            point([1000, 1000])
+        }
+    }
+
     pub(crate) fn check(&self) {
         let anchor = point(self.input.anchor);
         let fresh = MountedVent::new(Vent::place(VentFacing::Left, anchor, 0));
@@ -568,22 +593,9 @@ impl ProjectionVector {
             offset: restore(&VentDrawOffset(Pair { x, y })),
             ..fresh
         };
-        let ProjectionInput {
-            diagonal,
-            cross,
-            pivot,
-            participation: expected_participation,
-            ..
-        } = self.input;
-        let view = ShaftView {
-            pivot: point(pivot),
-            matrix: [diagonal, cross, cross.wrapping_neg(), diagonal],
-        };
-        let camera = if expected_participation == Participation::Ran {
-            anchor
-        } else {
-            point([1000, 1000])
-        };
+        let expected_participation = self.input.participation;
+        let view = self.view();
+        let camera = self.camera(anchor);
         let participation = vent.run((camera, view), None, (&vent_content(), &Rules::default()));
         let expected = if expected_participation == Participation::Ran {
             MountedVentParticipation::Ran { touch: None }
