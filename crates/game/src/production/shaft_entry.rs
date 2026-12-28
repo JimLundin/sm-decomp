@@ -35,14 +35,12 @@ pub enum Haze {
     Red,
 }
 
-impl TryFrom<HazeColour> for Haze {
-    type Error = super::room_loading::LoadFault;
-
-    fn try_from(colour: HazeColour) -> Result<Self, Self::Error> {
+impl Haze {
+    const fn of_colour(colour: HazeColour) -> Result<Self, super::room_loading::LoadFault> {
         match colour {
             HazeColour::Blue => Ok(Self::Ordinary),
             HazeColour::Red => Ok(Self::Red),
-            HazeColour::Green => Err(Self::Error::HazeColour(colour)),
+            HazeColour::Green => Err(super::room_loading::LoadFault::HazeColour(colour)),
         }
     }
 }
@@ -160,7 +158,7 @@ impl State {
         Ok(Self {
             packed_slopes,
             placement,
-            haze: haze.map(Haze::try_from).transpose()?.unwrap_or_default(),
+            haze: haze.map(Haze::of_colour).transpose()?.unwrap_or_default(),
             displayed: Mode7::default(),
             view,
         })
