@@ -158,16 +158,18 @@ impl OfferAdmission {
     }
 }
 
-type OfferRow = (CueId, EffectOccasion);
-type ReceiptRow = (
-    CueId,
-    EffectOccasion,
-    SoundGroup,
-    CueAllowance,
-    sound::SoundsWaiting,
-    sound::OfferPermission,
-    EffectDisposition,
-);
+#[derive(Clone, Copy, Debug, Deserialize)]
+struct ActorOffer {
+    _actor: u16,
+    cue: CueId,
+    moment: ActorMoment,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+struct ServiceWrite {
+    group: SoundGroup,
+    write: Request,
+}
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 enum PassageCut {
@@ -262,11 +264,11 @@ struct RoomOrderVector {
     #[serde(default)]
     before_progress: std::collections::BTreeMap<SoundGroup, sound::SenderProgress>,
     #[serde(default)]
-    actor_turn: Vec<OfferRow>,
+    actor_turn: Vec<EffectOffer>,
     #[serde(default)]
-    actor_offers: Vec<(u16, CueId, ActorMoment)>,
+    actor_offers: Vec<ActorOffer>,
     #[serde(default)]
-    late_room: Vec<OfferRow>,
+    late_room: Vec<EffectOffer>,
     cry_at_picture: Option<ActorMoment>,
     #[serde(default)]
     discard_picture: ActorPicture,
@@ -287,9 +289,9 @@ struct RoomOrderVector {
     #[serde(default)]
     hurt_palette: HurtPalette,
     #[serde(default)]
-    offers: Vec<ReceiptRow>,
+    offers: Vec<sound::EffectOfferResult>,
     #[serde(default)]
-    writes: Vec<(SoundGroup, Request)>,
+    writes: Vec<ServiceWrite>,
     refusal: Option<EffectRefusal>,
     #[serde(default)]
     after: std::collections::BTreeMap<SoundGroup, sound::CueQueue>,

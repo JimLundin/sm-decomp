@@ -24,16 +24,16 @@ use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
 use rooms::doors::{Doors, PassageSounds, PassageWork};
 use sound::{
     CueAllowance, CueId, EffectBank, EffectBankRow, EffectBatch, EffectOccasion, EffectOffer,
-    EffectRefusal, EffectSender, OfferCurrent, PopulationSoundOffers, Request, SenderCheckpoint,
-    SenderProgress, SenderState, SoundGroup, Sounds,
+    EffectRefusal, EffectSender, EffectServiceResult, OfferCurrent, PopulationSoundOffers, Request,
+    SenderCheckpoint, SenderProgress, SenderState, SoundGroup, Sounds,
 };
 use types::item_controls::ItemControlOutcome;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
 use types::{Buttons, Facing, Item, Look, Pair, Parity, Picture, WholeEnergy, ZERO, program};
 
 use super::{
-    ActorMoment, PassageCut, ReceiptRow, RoomOrderVector, Source, final_brightening, passage,
-    passage_cut, vectors,
+    ActorMoment, PassageCut, RoomOrderVector, Source, final_brightening, passage, passage_cut,
+    vectors,
 };
 use crate::clip_inputs::Clips;
 
@@ -127,11 +127,10 @@ impl PopulationTurn for ActorOffers {
 }
 
 fn actor_offers(row: &RoomOrderVector) -> PopulationSoundOffers {
-    let convert = |&(cue, occasion)| EffectOffer::new(cue, occasion);
     let mut sounds = PopulationSoundOffers {
-        turns: row.actor_turn.iter().map(convert).collect(),
+        turns: row.actor_turn.clone(),
         picture: Vec::new(),
-        late_room: row.late_room.iter().map(convert).collect(),
+        late_room: row.late_room.clone(),
     };
     if let Some(moment) = row.cry_at_picture {
         let offers = match moment {
@@ -606,24 +605,6 @@ fn crossing(row: &RoomOrderVector, cut: PassageCut, sender: &EffectSender) -> Ro
     .unwrap()
 }
 
-fn receipt_rows(report: &RoomSoundReport) -> Vec<ReceiptRow> {
-    report
-        .offers
-        .iter()
-        .map(|offer| {
-            (
-                offer.cue,
-                offer.occasion,
-                offer.queue,
-                offer.allowance,
-                offer.waiting,
-                offer.permission,
-                offer.result,
-            )
-        })
-        .collect()
-}
-
 fn line_rows(state: &SenderCheckpoint) -> BTreeMap<SoundGroup, CueId> {
     state
         .request_lines
@@ -717,11 +698,11 @@ fn completed_state(
 ) -> SenderCheckpoint {
     let id = &row.id;
     let outcome = report.expect(id);
-    assert_eq!(receipt_rows(&outcome), row.offers, "{id}: ordered offers");
+    assert_eq!(outcome.offers, row.offers, "{id}: ordered offers");
     let writes = Vec::from_iter(
         SoundGroup::IN_TURN_ORDER
             .iter()
-            .filter_map(|&group| outcome.writes[group].map(|write| (group, write))),
+            .filter_map(|&group| service_write(outcome.writes, group)),
     );
     assert_eq!(writes, row.writes, "{id}: service writes");
     let after = outcome.sender.into_state();
@@ -733,15 +714,19 @@ fn completed_state(
     after
 }
 
+fn service_write(writes: EffectServiceResult, group: SoundGroup) -> Option<super::ServiceWrite> {
+    writes[group].map(|write| super::ServiceWrite { group, write })
+}
+
 fn actor_sound_moments(row: &mut RoomOrderVector) {
-    for &(_, cue, moment) in &row.actor_offers {
+    for &super::ActorOffer { cue, moment, .. } in &row.actor_offers {
         match moment {
-            ActorMoment::ActorTurn => row.actor_turn.push((cue, EffectOccasion::Usual)),
+            ActorMoment::ActorTurn => row.actor_turn.push(EffectOffer::usual(cue)),
             ActorMoment::ActorPicture => {
                 assert_eq!(cue, CueId::CeresBabyCry);
                 row.cry_at_picture = Some(moment);
             }
-            ActorMoment::LateRoom => row.late_room.push((cue, EffectOccasion::Usual)),
+            ActorMoment::LateRoom => row.late_room.push(EffectOffer::usual(cue)),
         }
     }
 }
@@ -758,7 +743,7 @@ fn recorded_receipts_run_with_their_stated_owner_opportunities() {
     {
         match row.id.as_str() {
             "R-door-then-land" => {
-                row.actor_turn.push((CueId::Door, EffectOccasion::Usual));
+                row.actor_turn.push(EffectOffer::usual(CueId::Door));
                 row.touchdown = Some(CueId::Land);
                 assert_receipts(&row, &ordinary(&row, &sender).unwrap());
             }
@@ -795,12 +780,7 @@ fn assert_actor_cues(report: &RoomSoundReport) {
 }
 
 fn assert_receipts(row: &RoomOrderVector, report: &RoomSoundReport) {
-    assert_eq!(
-        receipt_rows(report),
-        row.offers,
-        "{}: ordered offers",
-        row.id
-    );
+    assert_eq!(report.offers, row.offers, "{}: ordered offers", row.id);
     if let Some(permission) = row.permission_after {
         assert_eq!(
             report.sender.state().current.sounds,
