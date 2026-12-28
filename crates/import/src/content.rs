@@ -129,10 +129,7 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
     let rom = image.lorom();
     let rooms = rom.rooms()?;
     let station = required_station(&rooms)?;
-    let intro::PlacedScene {
-        scene: intro,
-        places: intro_places,
-    } = intro::import_with_places(rom)?;
+    let placed_intro = intro::import_with_places(rom)?;
     let projectile::Imported { content, places } = projectile::import(rom)?;
     let samus = samus::read_tables(rom)?;
     let paces = samus::rom_tables::animation::paces(rom)?;
@@ -142,7 +139,7 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
         start: start::import(rom)?,
         rooms,
         save: save_files::load(rom)?,
-        scenes: rom.scenes(intro)?,
+        scenes: rom.scenes(placed_intro.scene)?,
         samus_body: samus_art.body,
         samus_poses: samus::pose_content(&samus.poses)?,
         standing_samus: samus_art.standing,
@@ -163,7 +160,7 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
     };
     Ok((
         assets,
-        Places::imported(intro_places, places, samus_sources),
+        Places::imported(placed_intro.places, places, samus_sources),
     ))
 }
 

@@ -683,7 +683,14 @@ fn special_bombed(read: Reader<'_>, area: u16) -> Result<[OtherMetAs; BTS_KEY_CO
 }
 
 fn bombed_family(plm: Option<u16>) -> OtherMetAs {
-    if NOTHING.iter().any(|&kind| plm == Some(kind)) {
+    match plm {
+        Some(kind) => bombed_kind(kind),
+        None => OtherMetAs::NoFamily,
+    }
+}
+
+fn bombed_kind(kind: u16) -> OtherMetAs {
+    if NOTHING.contains(&kind) {
         OtherMetAs::Crumble
     } else {
         OtherMetAs::NoFamily
@@ -727,7 +734,14 @@ fn inside(read: Reader<'_>, area: u16) -> Result<[Inside; BTS_KEY_COUNT], Refuse
 }
 
 fn inside_place(plm: Option<u16>) -> Inside {
-    if INSIDE_NOTHING.iter().any(|&kind| plm == Some(kind)) {
+    match plm {
+        Some(kind) => inside_kind(kind),
+        None => Inside::HoldsNoPlace,
+    }
+}
+
+fn inside_kind(kind: u16) -> Inside {
+    if INSIDE_NOTHING.contains(&kind) {
         Inside::HoldsPlace
     } else {
         Inside::HoldsNoPlace
