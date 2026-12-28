@@ -141,9 +141,10 @@ impl PowerContent {
         &self,
         pictures: &[projectiles::PictureIntent],
     ) -> Result<Vec<PlacedSprite<'_>>, Fault> {
+        let sheet = &self.assets.power.sheet;
         pictures
             .iter()
-            .map(|intent| PlacedSprite::bind(&self.assets.power.sheet, intent))
+            .map(|intent| PlacedSprite::bind(sheet, intent.picture, intent.screen))
             .collect()
     }
 
@@ -227,7 +228,7 @@ pub(crate) fn draw_pictures(
 ) -> Result<SpriteDraw, Fault> {
     let mut draw = SpriteDraw::default();
     for intent in pictures {
-        let placed = PlacedSprite::bind(sheet, intent)?;
+        let placed = PlacedSprite::bind(sheet, intent.picture, intent.screen)?;
         draw.place(placed.map, wide_point(placed.screen));
     }
     Ok(draw)
@@ -245,11 +246,15 @@ pub(crate) struct PlacedSprite<'a> {
     pub(crate) screen: Pair<i16>,
 }
 
-impl<'a> PlacedSprite<'a> {
-    fn bind(sheet: &'a SpriteSheet, intent: &projectiles::PictureIntent) -> Result<Self, Fault> {
-        Ok(Self {
-            map: sprite(sheet, intent.picture)?,
-            screen: signed_point(intent.screen),
+impl PlacedSprite<'_> {
+    fn bind(
+        sheet: &SpriteSheet,
+        picture: projectiles::PictureId,
+        screen: projectiles::ScreenCentre,
+    ) -> Result<PlacedSprite<'_>, Fault> {
+        Ok(PlacedSprite {
+            map: sprite(sheet, picture)?,
+            screen: signed_point(screen),
         })
     }
 }
