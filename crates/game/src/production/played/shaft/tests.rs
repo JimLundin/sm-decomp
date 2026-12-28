@@ -137,13 +137,19 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
         Some(3)
     );
     let first = data::assets::actors::BeaconColours::FIRST;
-    assert_eq!(shaft.palette.current.0[first - 1], render::Colour::BLACK);
+    assert_eq!(
+        shaft.palette.current.0.get(first - 1),
+        Some(&render::Colour::BLACK)
+    );
     assert!(
         shaft.palette.current.0[first..first + 6]
             .iter()
             .all(|colour| colour.bits() == 4)
     );
-    assert_eq!(shaft.palette.current.0[first + 6], render::Colour::BLACK);
+    assert_eq!(
+        shaft.palette.current.0.get(first + 6),
+        Some(&render::Colour::BLACK)
+    );
     assert_eq!(clock.finished_frames, 25);
     assert_eq!(
         play_with(
@@ -212,10 +218,18 @@ fn shaft_room() -> RoomSnapshot {
     )
     .overlay;
     set_station_head(&mut room.station.actors, &HeadActor::Overlay(overlay));
-    room.station.stage = Stage::Escape;
-    room.station.escape_shaft = Some(EscapeShaft::place(&room.passage.room.entry.view).unwrap());
+    let escape_shaft = Some(EscapeShaft::place(&room.passage.room.entry.view).unwrap());
+    let station = room.station;
+    let escaping = crate::production::played::State {
+        station: crate::production::played::station::State {
+            stage: Stage::Escape,
+            escape_shaft,
+            ..station
+        },
+        ..room
+    };
     RoomSnapshot {
-        room,
+        room: escaping,
         video: Box::default(),
         cartridge: None,
         clock: clock(),

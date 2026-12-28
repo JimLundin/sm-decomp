@@ -116,8 +116,10 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
         99,
         Vec::from([far_door()]),
     );
-    let mut shaft = super::shaft::EscapeShaft::place(&room.passage.room.entry.view).unwrap();
-    shaft.locked = ElevatorAtStart::Locked;
+    let shaft = super::shaft::EscapeShaft {
+        locked: ElevatorAtStart::Locked,
+        ..super::shaft::EscapeShaft::place(&room.passage.room.entry.view).unwrap()
+    };
     room.station.escape_shaft = Some(shaft);
     let position = room.samus.movement.position;
     let data = content();

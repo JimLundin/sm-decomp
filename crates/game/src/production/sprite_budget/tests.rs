@@ -49,7 +49,7 @@ fn a_capped_picture_loses_the_pieces_past_a_full_table() {
         .draw_sprites(Placing::Capped, &pieces(3, SMALL))
         .unwrap();
     assert_eq!(batch.oam.low[127].tile, 1);
-    assert_eq!(batch.oam.low[0], OamEntry::default());
+    assert_eq!(batch.oam.low.first(), Some(&OamEntry::default()));
     assert_eq!(batch.sprites, SlotsUsed(128));
 }
 

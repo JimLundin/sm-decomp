@@ -116,8 +116,10 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
     use actors::clock::ActorClock;
 
     let mut room = state(Vec::new());
-    let mut content = content();
-    content.ridley_picture = Some(art());
+    let content = crate::production::played::Content {
+        ridley_picture: Some(art()),
+        ..content()
+    };
     let placed = CeresRidley::place(RidleyOutcome::Undefeated)
         .unwrap()
         .ridley;

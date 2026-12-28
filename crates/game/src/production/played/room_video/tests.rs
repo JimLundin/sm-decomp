@@ -86,9 +86,15 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
         restored_room.standard_objects(),
         Some(StandardObjects::Loading)
     );
-    assert_eq!(restored_room.video.memory.vram.as_slice()[start], 0xbeef);
+    assert_eq!(
+        restored_room.video.memory.vram.as_slice().get(start),
+        Some(&0xbeef)
+    );
     assert_eq!(restored_room.standard_bg3().unwrap(), vec![0x00ff; 0x800]);
-    assert_eq!(restored_room.video.memory.vram.as_slice()[0x4800], 0x4567);
+    assert_eq!(
+        restored_room.video.memory.vram.as_slice().get(0x4800),
+        Some(&0x4567)
+    );
     restored_room
         .finish_standard_objects(&graphics.sprites)
         .unwrap();
@@ -385,7 +391,7 @@ fn flyby_holds_pending_affine_patches_in_a_checkpoint() {
         wing_look: None,
     };
     room.prepare_flyby(flyby, Some(&art)).unwrap();
-    assert_eq!(room.video.memory.vram.as_slice()[cell], 0x3412);
+    assert_eq!(room.video.memory.vram.as_slice().get(cell), Some(&0x3412));
     let mut restored: RoomVideo =
         canonical::from_bytes(&canonical::try_to_bytes(&room).unwrap()).unwrap();
     restored.video.batch.registers.scroll[0] = crate::state::video::Scroll::default();
@@ -393,7 +399,7 @@ fn flyby_holds_pending_affine_patches_in_a_checkpoint() {
     room.publish_flyby().unwrap();
     assert_eq!(restored, room);
     let video = &restored.video;
-    assert_eq!(video.memory.vram.as_slice()[cell], 0x3456);
+    assert_eq!(video.memory.vram.as_slice().get(cell), Some(&0x3456));
     assert_eq!(video.committed.mode, crate::state::video::BgMode::AFFINE);
     assert_eq!(video.published.mode, crate::state::video::BgMode::TILED);
     assert_eq!(
@@ -406,7 +412,10 @@ fn flyby_holds_pending_affine_patches_in_a_checkpoint() {
         .unwrap();
     restored.publish_flyby().unwrap();
     let restored_video = &restored.video;
-    assert_eq!(restored_video.memory.vram.as_slice()[cell], 0x3456);
+    assert_eq!(
+        restored_video.memory.vram.as_slice().get(cell),
+        Some(&0x3456)
+    );
     assert_eq!(
         restored_video.committed.mode,
         crate::state::video::BgMode::TILED

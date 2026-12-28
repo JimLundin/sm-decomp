@@ -75,14 +75,17 @@ fn quiet_quake_prepares_back_scroll_and_absent_output_holds_it() {
 fn passage_checkpoint_keeps_the_last_serviced_blocks() {
     let initial = state(Vec::new());
     let serviced = Pair { x: 1, y: -2 };
-    let mut played = State {
+    let played = State {
         exposure: camera::ExposureState { serviced },
         ..initial
     };
     let saved = played.passage_checkpoint().unwrap();
-    played.exposure = ::camera::ExposureState::filled(ViewPosition(played.camera.position()));
-    played.restore_passage(&saved).unwrap();
-    assert_eq!(played.exposure.serviced, serviced);
+    let mut refilled = State {
+        exposure: ::camera::ExposureState::filled(ViewPosition(played.camera.position())),
+        ..played
+    };
+    refilled.restore_passage(&saved).unwrap();
+    assert_eq!(refilled.exposure.serviced, serviced);
 }
 
 pub(super) fn figure() -> Figure {

@@ -141,5 +141,5 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
         ]
     );
     assert_eq!(batch.sprites, SlotsUsed(5));
-    assert_eq!(batch.oam.high[0], 0b1100_1100);
+    assert_eq!(batch.oam.high.first(), Some(&0b1100_1100));
 }
