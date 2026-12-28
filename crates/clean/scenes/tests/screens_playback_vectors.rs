@@ -279,9 +279,9 @@ fn scene_pad(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> Sce
     let invented_own = invented.get(&vector.id);
     let chosen = vector.content.as_ref().or(invented_own);
     let pick = |own: Option<&Vec<HoldRecord>>, standard: &Option<Vec<HoldRecord>>| {
-        let Some(holds) = own.or(standard.as_ref()) else {
-            panic!("the default invents every timeline");
-        };
+        let holds = own
+            .or(standard.as_ref())
+            .expect("the default invents every timeline");
         timeline(&vector.id, holds)
     };
     match ScenePad::new(
