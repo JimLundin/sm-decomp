@@ -156,7 +156,7 @@ pub(crate) struct OverlayVector {
     output: OverlayOutput,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(tag = "phase", deny_unknown_fields)]
 enum OverlayPhaseRow {
     Opening,
@@ -295,7 +295,7 @@ impl OverlayVector {
     }
 
     fn place(&self, anchor: Pair<Px>) -> OverlayObservation {
-        assert!(self.before.is_none());
+        assert_eq!(self.before, None);
         let placed = place_shaft_overlay(self.stage(), anchor);
         assert_eq!(placed.door_colours.over, DoorOwner::Doors);
         let actors::shaft::overlay::OverlaySpriteUpload = placed.upload;
