@@ -12,19 +12,19 @@ enum Pass {
     RootCompleted,
 }
 #[derive(Clone, Debug)]
-pub(crate) struct AdmittedTrack<'a> {
+pub(crate) struct AdmittedTrack {
     pub(crate) state: TrackState,
-    pub(crate) graph: &'a TrackContent,
+    pub(crate) graph: TrackContent,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct AdmittedSong<'a> {
-    pub(crate) tracks: Vec<AdmittedTrack<'a>>,
+pub(crate) struct AdmittedSong {
+    pub(crate) tracks: Vec<AdmittedTrack>,
     pub(crate) mix: SongMix,
 }
 
-impl From<AdmittedSong<'_>> for SongState {
-    fn from(song: AdmittedSong<'_>) -> Self {
+impl From<AdmittedSong> for SongState {
+    fn from(song: AdmittedSong) -> Self {
         Self {
             tracks: song.tracks.into_iter().map(|track| track.state).collect(),
             mix: song.mix,
@@ -32,11 +32,11 @@ impl From<AdmittedSong<'_>> for SongState {
     }
 }
 
-pub(crate) fn turn(song: &mut AdmittedSong<'_>) {
+pub(crate) fn turn(song: &mut AdmittedSong) {
     let AdmittedSong { tracks, mix } = song;
     if tracks
         .iter_mut()
-        .any(|track| track.state.progress(track.graph, mix) == Pass::RootCompleted)
+        .any(|track| track.state.progress(&track.graph, mix) == Pass::RootCompleted)
     {
         restart(tracks, mix);
     }
@@ -45,7 +45,7 @@ pub(crate) fn turn(song: &mut AdmittedSong<'_>) {
     }
 }
 
-fn restart(tracks: &mut [AdmittedTrack<'_>], mix: &mut SongMix) {
+fn restart(tracks: &mut [AdmittedTrack], mix: &mut SongMix) {
     for AdmittedTrack { state, graph } in tracks {
         state.restart(graph, mix);
     }

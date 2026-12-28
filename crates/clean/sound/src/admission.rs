@@ -75,12 +75,12 @@ impl Admission {
         }
     }
 
-    pub(crate) fn driver<'a>(
+    pub(crate) fn driver(
         sender: &SenderCheckpoint,
         groups: EnumMap<SoundGroup, GroupState>,
         reservations: &BTreeSet<EffectVoiceId>,
-        content: &'a Content,
-    ) -> Result<EnumMap<SoundGroup, AdmittedGroup<'a>>, Inadmissible> {
+        content: &Content,
+    ) -> Result<EnumMap<SoundGroup, AdmittedGroup>, Inadmissible> {
         sender
             .check_senders(&content.effect_bank)
             .map_err(|_| Inadmissible::SenderGroup)?;
@@ -163,40 +163,39 @@ impl Admission {
         self,
         song: SongState,
         content: &[TrackContent],
-    ) -> Result<AdmittedSong<'_>, Inadmissible> {
-        let mut tracks = Vec::with_capacity(content.len());
+    ) -> Result<AdmittedSong, Inadmissible> {
         self.check_mix(&song.mix)?;
-        self.match_tracks(song.tracks, content, |state, graph| {
-            tracks.push(AdmittedTrack { state, graph });
-        })?;
-        Ok(AdmittedSong {
-            tracks,
-            mix: song.mix,
-        })
+        let mut graphs = content.iter();
+        let tracks = song
+            .tracks
+            .into_iter()
+            .map(|state| self.admit_track(state, graphs.next()))
+            .collect::<Result<Vec<AdmittedTrack>, Inadmissible>>()?;
+        match graphs.next() {
+            None => Ok(AdmittedSong {
+                tracks,
+                mix: song.mix,
+            }),
+            Some(_) => Err(Inadmissible::SavedSong),
+        }
     }
 
     fn check_song(self, song: &SongState, content: &[TrackContent]) -> Result<(), Inadmissible> {
-        self.check_mix(&song.mix)?;
-        self.match_tracks(&song.tracks, content, |_, _| {})
+        let _ = self.song(song.clone(), content)?;
+        Ok(())
     }
 
-    fn match_tracks<'a, T: std::borrow::Borrow<TrackState>>(
+    fn admit_track(
         self,
-        states: impl IntoIterator<Item = T>,
-        graphs: &'a [TrackContent],
-        mut accept: impl FnMut(T, &'a TrackContent),
-    ) -> Result<(), Inadmissible> {
-        let mut graph_iter = graphs.iter();
-        for state in states {
-            let graph = graph_iter.next().ok_or(Inadmissible::SavedSong)?;
-            self.check_track(state.borrow(), graph)?;
-            accept(state, graph);
-        }
-
-        match graph_iter.next() {
-            None => Ok(()),
-            Some(_) => Err(Inadmissible::SavedSong),
-        }
+        state: TrackState,
+        next: Option<&TrackContent>,
+    ) -> Result<AdmittedTrack, Inadmissible> {
+        let graph = next.ok_or(Inadmissible::SavedSong)?;
+        self.check_track(&state, graph)?;
+        Ok(AdmittedTrack {
+            state,
+            graph: graph.clone(),
+        })
     }
     fn check_track(self, track: &TrackState, graph: &TrackContent) -> Result<(), Inadmissible> {
         if !self.has_timbre(track.timbre) || !is_positioned(&track.position, graph) {
@@ -314,7 +313,7 @@ const fn allows_pitch_motion(pitch: EffectPitch, motion: Option<&PitchMotion>) -
 }
 
 fn admit_live_parts(
-    parts: &[PlayingPart<'_>],
+    parts: &[PlayingPart],
     reservations: &BTreeSet<EffectVoiceId>,
     voices: &mut BTreeSet<EffectVoiceId>,
 ) -> Result<(), Inadmissible> {
@@ -331,7 +330,7 @@ fn admit_live_parts(
 
 fn admit_live_part(
     previous: Option<EffectVoiceId>,
-    part: &PlayingPart<'_>,
+    part: &PlayingPart,
     live: &LivePart,
     voices: &mut BTreeSet<EffectVoiceId>,
 ) -> Result<EffectVoiceId, Inadmissible> {
@@ -342,7 +341,7 @@ fn admit_live_part(
 }
 
 fn admit_live_voice(
-    part: &PlayingPart<'_>,
+    part: &PlayingPart,
     live: &LivePart,
     voices: &mut BTreeSet<EffectVoiceId>,
 ) -> Result<EffectVoiceId, Inadmissible> {

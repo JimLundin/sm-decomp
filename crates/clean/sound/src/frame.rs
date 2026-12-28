@@ -92,14 +92,14 @@ pub struct AudioFrameReport {
 #[derive(Clone, Debug)]
 pub struct AudioPlayback<'a> {
     content: &'a Content,
-    state: LiveState<'a>,
+    state: LiveState,
 }
 
 #[derive(Clone, Debug)]
-struct LiveState<'a> {
+struct LiveState {
     sender: SenderCheckpoint,
-    groups: EnumMap<SoundGroup, AdmittedGroup<'a>>,
-    song: AdmittedSong<'a>,
+    groups: EnumMap<SoundGroup, AdmittedGroup>,
+    song: AdmittedSong,
     music_reply: ResidentMusicReply,
     resident_music_reply: ResidentMusicReply,
     reservations: BTreeSet<EffectVoiceId>,
@@ -233,8 +233,8 @@ impl<'a> AudioPlayback<'a> {
     }
 }
 
-impl From<LiveState<'_>> for State {
-    fn from(state: LiveState<'_>) -> Self {
+impl From<LiveState> for State {
+    fn from(state: LiveState) -> Self {
         Self {
             sender: state.sender,
             groups: state.groups.map(|_, group| group.into()),
@@ -246,10 +246,10 @@ impl From<LiveState<'_>> for State {
     }
 }
 
-impl<'a> LiveState<'a> {
+impl LiveState {
     fn advance(
         &mut self,
-        content: &'a Content,
+        content: &Content,
         cadence: FrameCadence,
     ) -> Result<EffectServiceResult, AudioFrameError> {
         let EffectTurnPlan {
@@ -274,17 +274,13 @@ impl<'a> LiveState<'a> {
         Ok(service)
     }
 
-    fn effect_turns(
-        &mut self,
-        content: &'a Content,
-        turns: TurnCount,
-    ) -> Result<(), AudioFrameError> {
+    fn effect_turns(&mut self, content: &Content, turns: TurnCount) -> Result<(), AudioFrameError> {
         for _ in 0..turns.get() {
             self.effect_turn(content)?;
         }
         Ok(())
     }
-    fn effect_turn(&mut self, content: &'a Content) -> Result<(), AudioFrameError> {
+    fn effect_turn(&mut self, content: &Content) -> Result<(), AudioFrameError> {
         for group in SoundGroup::IN_TURN_ORDER {
             let occupied = self.occupied_beyond(group);
             let audio = &mut self.groups[group];
