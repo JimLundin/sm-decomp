@@ -88,23 +88,19 @@ impl BabyProgram {
         deserializer: D,
     ) -> Result<Program<BabyFamily>, D::Error> {
         Self::new(Program::deserialize(deserializer)?)
-            .map(|program| program.0)
+            .map(|Self(rows)| rows)
             .ok_or_else(|| serde::de::Error::custom("invalid baby program"))
     }
 
     #[must_use]
     pub fn new(rows: Program<BabyFamily>) -> Option<Self> {
         let program = Self(rows);
-        if !has_valid_rows(program.rows()) || !program.can_follow_cursor(INITIAL_ENTRANCE.at, None)
-        {
-            return None;
-        }
-        let expected = (0..FIDGET_SHOWS)
+        let mut expected = (0..FIDGET_SHOWS)
             .map(BabyFigure::Fidget)
             .chain((0..GLOW_SHOWS).map(BabyFigure::Glow));
-        if expected
-            .into_iter()
-            .all(|figure| program.can_admit_show(figure))
+        if has_valid_rows(program.rows())
+            && program.can_follow_cursor(INITIAL_ENTRANCE.at, None)
+            && expected.all(|figure| program.can_admit_show(figure))
         {
             Some(program)
         } else {
@@ -122,13 +118,17 @@ impl BabyProgram {
     }
 
     fn can_follow_cursor(&self, at: At, from: Option<BabyFigure>) -> bool {
-        [EVEN, ODD].into_iter().all(|random| {
-            let ran = self.play(entrance(at), random);
-            let next = ran.after.and_then(|cursor| self.rows().showing(cursor));
-            let expected = expected_entrance(from, random);
-            matches!(next, Some(show) if show.figure == expected.figure)
-                && expected.arrival.has_matching_signals(signals(ran.handed))
-        })
+        [EVEN, ODD]
+            .into_iter()
+            .all(|random| self.can_enter(at, from, random))
+    }
+
+    fn can_enter(&self, at: At, from: Option<BabyFigure>, random: u16) -> bool {
+        let ran = self.play(entrance(at), random);
+        let next = ran.after.and_then(|cursor| self.rows().showing(cursor));
+        let expected = expected_entrance(from, random);
+        matches!(next, Some(show) if show.figure == expected.figure)
+            && expected.arrival.has_matching_signals(signals(ran.handed))
     }
 
     fn play(&self, cursor: Cursor, random: u16) -> program::Ran<'_, BabyFamily> {
@@ -136,13 +136,15 @@ impl BabyProgram {
     }
 }
 
+const fn is_baby_step(row: &Step<BabyFamily>) -> bool {
+    matches!(
+        row,
+        Step::Show { .. } | Step::Family(_) | Step::Goto(_) | Step::Signal(_)
+    )
+}
+
 fn has_valid_rows(rows: &Program<BabyFamily>) -> bool {
-    let allowed = rows.steps().iter().all(|row| {
-        matches!(
-            row,
-            Step::Show { .. } | Step::Family(_) | Step::Goto(_) | Step::Signal(_)
-        )
-    });
+    let allowed = rows.steps().iter().all(is_baby_step);
     let choices = rows
         .steps()
         .iter()

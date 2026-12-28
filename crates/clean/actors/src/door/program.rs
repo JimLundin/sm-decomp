@@ -281,29 +281,32 @@ impl DoorProgram {
     }
 
     fn can_admit_turns(&self) -> bool {
-        self.entries.iter().all(|(variant, &entry)| {
-            self.admits_entrance(variant, At::Before(entry), Phase::Placed)
-                && self
-                    .rows
-                    .steps()
-                    .iter()
-                    .enumerate()
-                    .all(|(index, row)| match row {
-                        Step::Show { shows, .. } if shows.can_show(variant) => self
-                            .admits_entrance(
-                                variant,
-                                At::On(StepIndex(index)),
-                                shows.presentation.phase,
-                            ),
-                        Step::Show { .. }
-                        | Step::Goto(_)
-                        | Step::Repeat { .. }
-                        | Step::Signal(_)
-                        | Step::Spawn(_)
-                        | Step::Family(_)
-                        | Step::End => true,
-                    })
-        })
+        self.entries
+            .iter()
+            .all(|(variant, &entry)| self.can_admit_variant(variant, entry))
+    }
+
+    fn can_admit_variant(&self, variant: DoorVariant, entry: StepIndex) -> bool {
+        self.admits_entrance(variant, At::Before(entry), Phase::Placed)
+            && self
+                .rows
+                .steps()
+                .iter()
+                .enumerate()
+                .all(|(index, row)| match row {
+                    Step::Show { shows, .. } if shows.can_show(variant) => self.admits_entrance(
+                        variant,
+                        At::On(StepIndex(index)),
+                        shows.presentation.phase,
+                    ),
+                    Step::Show { .. }
+                    | Step::Goto(_)
+                    | Step::Repeat { .. }
+                    | Step::Signal(_)
+                    | Step::Spawn(_)
+                    | Step::Family(_)
+                    | Step::End => true,
+                })
     }
 
     fn admits_entrance(&self, variant: DoorVariant, at: At, phase: Phase) -> bool {
@@ -359,18 +362,14 @@ impl DoorProgram {
         variant: DoorVariant,
         cursor: Cursor,
     ) -> Option<&Presentation> {
-        if cursor.counter.is_some() {
-            None
-        } else {
-            match cursor.at {
-                At::Before(at) if at == self.entry(variant) => Some(&PLACED),
-                At::Before(_) => None,
-                At::On(_) => self
-                    .rows
-                    .showing(cursor)
-                    .filter(|show| show.can_show(variant))
-                    .map(|show| &show.presentation),
-            }
+        match (cursor.counter, cursor.at) {
+            (None, At::Before(at)) if at == self.entry(variant) => Some(&PLACED),
+            (Some(_), _) | (None, At::Before(_)) => None,
+            (None, At::On(_)) => self
+                .rows
+                .showing(cursor)
+                .filter(|show| show.can_show(variant))
+                .map(|show| &show.presentation),
         }
     }
 }

@@ -7,7 +7,7 @@ use types::program::{Cursor, Frames, Program, Step};
 
 use crate::shaft::picture::{
     Displacement, DrawView, EFFECT_SLOT_COUNT, EffectSlot, FigureId, FigureRequest, PreScrollView,
-    RoomPoint, ShaftPictureOrder,
+    RoomPoint, ScreenPoint, ShaftPictureOrder,
 };
 use crate::slots::{self, Placement, Slots, TurnOrder, Turned};
 
@@ -47,6 +47,10 @@ impl EffectClip {
     fn figure(&self, cursor: Cursor) -> Option<FigureId> {
         self.0.showing(cursor).copied()
     }
+
+    fn can_admit(&self, cursor: Cursor) -> bool {
+        clip::admits(cursor, &self.0)
+    }
 }
 
 pub type EffectClips = enum_map::EnumMap<BurstKind, EffectClip>;
@@ -58,8 +62,22 @@ pub struct ActiveEffect {
 }
 
 impl ActiveEffect {
+    fn picture(
+        &self,
+        slot: slots::Slot,
+        origin: ScreenPoint,
+        clips: &EffectClips,
+    ) -> Option<FigureRequest> {
+        let figure = clips[self.burst.kind].figure(self.cursor)?;
+        Some(FigureRequest {
+            figure,
+            origin,
+            order: ShaftPictureOrder::Effect(Reverse(EffectSlot::new(slot.index())?)),
+        })
+    }
+
     fn advance(self, view: PreScrollView, clip: &EffectClip) -> Option<Self> {
-        let origin = self.burst.centre.relative_to(view.0);
+        let origin = view.on_screen(self.burst.centre);
         if !(0..=LIFETIME_MAX).contains(&origin.x) || !(0..=LIFETIME_MAX).contains(&origin.y) {
             None
         } else {
@@ -97,7 +115,8 @@ impl From<EffectPlaces> for EffectSlots {
 
 impl From<EffectSlots> for EffectPlaces {
     fn from(slots: EffectSlots) -> Self {
-        *slots.places()
+        let &places = slots.places();
+        places
     }
 }
 
@@ -111,7 +130,7 @@ impl EffectSlots {
     pub fn admitted_by(&self, clips: &EffectClips) -> bool {
         self.0
             .occupied()
-            .all(|(_, effect)| clip::admits(effect.cursor, &clips[effect.burst.kind].0))
+            .all(|(_, effect)| clips[effect.burst.kind].can_admit(effect.cursor))
     }
 
     pub fn accept(&mut self, bursts: impl IntoIterator<Item = Burst>) {
@@ -126,24 +145,17 @@ impl EffectSlots {
             .take_turns(|_, effect| Turned::alone(effect.advance(view, &clips[effect.burst.kind])));
     }
 
-    pub fn pictures<'a>(
-        &'a self,
+    pub fn pictures(
+        &self,
         view: DrawView,
         shake: Displacement,
-        clips: &'a EffectClips,
-    ) -> impl Iterator<Item = FigureRequest> + 'a {
+        clips: &EffectClips,
+    ) -> impl Iterator<Item = FigureRequest> {
+        let place = move |centre| view.on_screen(centre) + shake;
         self.0
             .occupied()
             .rev()
-            .filter_map(move |(slot, effect)| {
-                let figure = clips[effect.burst.kind].figure(effect.cursor)?;
-                let origin = effect.burst.centre.relative_to(view.0) + shake;
-                Some(FigureRequest {
-                    figure,
-                    origin,
-                    order: ShaftPictureOrder::Effect(Reverse(EffectSlot::new(slot.index())?)),
-                })
-            })
+            .filter_map(move |(at, effect)| effect.picture(at, place(effect.burst.centre), clips))
             .filter(|request| request.origin.is_in_picture())
     }
 }

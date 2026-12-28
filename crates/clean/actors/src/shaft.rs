@@ -55,14 +55,14 @@ impl ActorDrawVisit {
         };
         FigureRequest {
             figure: self.figure,
-            origin: self.centre.relative_to(view.0) + shift,
+            origin: view.on_screen(self.centre) + shift,
             order: ShaftPictureOrder::Overlay,
         }
     }
 }
 
 fn is_overlay_visible(centre: RoomPoint, radius: u16, view: PreScrollView) -> bool {
-    let relative = centre.relative_to(view.0);
+    let relative = view.on_screen(centre);
     let extent = i32::from(radius);
     (extent.saturating_neg()..=OVERLAY_RIGHT.saturating_add(extent))
         .contains(&i32::from(relative.x))

@@ -106,15 +106,10 @@ impl ShaftOverlay {
         let Some(cursor) = self.picture else {
             return self.phase == ShaftOverlayPhase::Hidden;
         };
-        if self.phase == ShaftOverlayPhase::Hidden || !clip::admits(cursor, program.rows()) {
-            return false;
-        }
-        match cursor.at {
-            At::Before(_) => {
-                self.phase == ShaftOverlayPhase::Opening && self.clock == ActorClock::PLACED
-            }
-            At::On(_) => true,
-        }
+        self.phase != ShaftOverlayPhase::Hidden
+            && clip::admits(cursor, program.rows())
+            && (matches!(cursor.at, At::On(_))
+                || (self.phase == ShaftOverlayPhase::Opening && self.clock == ActorClock::PLACED))
     }
 
     #[must_use]

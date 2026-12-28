@@ -215,10 +215,12 @@ impl ActorTurn {
 
     #[must_use]
     pub const fn drew(&self) -> Option<u16> {
-        if let ActorAction::Overlay { drew, .. } = self.action {
-            drew
-        } else {
-            None
+        match self.action {
+            ActorAction::Overlay { drew, .. } => drew,
+            ActorAction::Door { .. }
+            | ActorAction::Ridley { .. }
+            | ActorAction::Warning { .. }
+            | ActorAction::Vent(_) => None,
         }
     }
 
@@ -238,19 +240,23 @@ impl ActorTurn {
 
     #[must_use]
     pub const fn placed(&self) -> Option<PlacedWalls> {
-        if let ActorAction::Ridley { placed, .. } = self.action {
-            placed
-        } else {
-            None
+        match self.action {
+            ActorAction::Ridley { placed, .. } => placed,
+            ActorAction::Door { .. }
+            | ActorAction::Warning { .. }
+            | ActorAction::Overlay { .. }
+            | ActorAction::Vent(_) => None,
         }
     }
 
     #[must_use]
     pub const fn vent(&self) -> Option<VentTurn> {
-        if let ActorAction::Vent(turn) = self.action {
-            Some(turn)
-        } else {
-            None
+        match self.action {
+            ActorAction::Vent(turn) => Some(turn),
+            ActorAction::Door { .. }
+            | ActorAction::Ridley { .. }
+            | ActorAction::Warning { .. }
+            | ActorAction::Overlay { .. } => None,
         }
     }
 
@@ -477,11 +483,16 @@ impl ActorsFrame {
         if let Some(random) = turn.drew() {
             self.random = random;
         }
-        let arrivals = if let ActorAction::Ridley { flyby, placed, .. } = &mut turn.action {
-            self.flyby = self.flyby.or(*flyby);
-            self.place_walls(placed, free)
-        } else {
-            None
+        let arrivals = match &mut turn.action {
+            ActorAction::Ridley { flyby, placed, .. } => {
+                let requests = flyby.as_ref().copied();
+                self.flyby = self.flyby.or(requests);
+                self.place_walls(placed, free)
+            }
+            ActorAction::Door { .. }
+            | ActorAction::Warning { .. }
+            | ActorAction::Overlay { .. }
+            | ActorAction::Vent(_) => None,
         };
         self.turns.push(ActorTurn { hit, ..turn });
         arrivals
@@ -516,10 +527,9 @@ fn admit(roster: &[StationActor]) -> Result<(), RosterRefused> {
         .iter()
         .any(|actor| matches!(actor, StationActor::Head(_)))
     {
-        Err(if head.is_some() {
-            RosterRefused::SecondHead
-        } else {
-            RosterRefused::LateHead
+        Err(match head {
+            Some(_) => RosterRefused::SecondHead,
+            None => RosterRefused::LateHead,
         })
     } else if let Some(HeadActor::Warning { last, .. }) = head
         && !last.phase.warning_ready()

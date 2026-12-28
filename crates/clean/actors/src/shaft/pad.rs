@@ -27,9 +27,11 @@ impl PadProgram {
         deserializer: D,
     ) -> Result<Program<Clip<AlternatingLook>>, D::Error> {
         let rows = Program::deserialize(deserializer)?;
-        if let Some((Step::Goto(FIRST_ROW), shows @ [_, ..])) = rows.steps().split_last()
-            && shows.iter().all(|row| matches!(row, Step::Show { .. }))
-        {
+        if matches!(
+            rows.steps().split_last(),
+            Some((Step::Goto(FIRST_ROW), shows @ [_, ..]))
+                if shows.iter().all(|row| matches!(row, Step::Show { .. }))
+        ) {
             Ok(rows)
         } else {
             Err(serde::de::Error::custom("invalid pad program"))

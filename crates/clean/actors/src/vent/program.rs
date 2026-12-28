@@ -77,30 +77,36 @@ pub enum VentPicture {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VentProgram(#[serde(deserialize_with = "VentProgram::read_rows")] Program<VentFamily>);
 
-impl VentProgram {
-    fn read_rows<'de, D: serde::Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Program<VentFamily>, D::Error> {
-        let rows = Program::deserialize(deserializer)?;
-        if let [
+const fn is_puff_row(row: &Step<VentFamily>) -> bool {
+    matches!(
+        row,
+        Step::Show {
+            shows: VentImage::Puff(_),
+            hold: VentHold::Authored(_),
+        }
+    )
+}
+
+fn has_vent_rows(steps: &[Step<VentFamily>]) -> bool {
+    matches!(
+        steps,
+        [
             visible @ ..,
             Step::Show {
                 shows: VentImage::Hidden,
                 hold: VentHold::Rest,
             },
             Step::Goto(FIRST_SHOW),
-        ] = rows.steps()
-            && visible.len() == PUFF_FIGURES
-            && visible.iter().all(|row| {
-                matches!(
-                    row,
-                    Step::Show {
-                        shows: VentImage::Puff(_),
-                        hold: VentHold::Authored(_),
-                    }
-                )
-            })
-        {
+        ] if visible.len() == PUFF_FIGURES && visible.iter().all(is_puff_row)
+    )
+}
+
+impl VentProgram {
+    fn read_rows<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Program<VentFamily>, D::Error> {
+        let rows = Program::deserialize(deserializer)?;
+        if has_vent_rows(rows.steps()) {
             Ok(rows)
         } else {
             Err(serde::de::Error::custom("invalid vent program"))

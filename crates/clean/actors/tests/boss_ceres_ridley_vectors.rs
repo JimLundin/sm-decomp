@@ -642,16 +642,24 @@ const fn colours_name(colours: ColourSet) -> ColoursName {
 
 fn rules(row: &RulesRow) -> Rules {
     let reference = Rules::default();
+    let Rules {
+        reach,
+        small,
+        strong,
+        floor,
+        pad_wait: reference_wait,
+        ..
+    } = reference;
     Rules {
-        reach: row.reach.unwrap_or(reference.reach),
+        reach: row.reach.unwrap_or(reach),
         strong_below: row.strong_below.unwrap_or(reference.strong_below),
         tail_reach: row.tail_reach.unwrap_or(reference.tail_reach),
         poll: row.poll.map(wait).or(reference.poll),
         hold: row.hold.map(wait).or(reference.hold),
-        small: row.small.map(shake).unwrap_or(reference.small),
-        strong: row.strong.map(shake).unwrap_or(reference.strong),
-        pad_wait: row.wait.map(pad_wait).unwrap_or(reference.pad_wait),
-        floor: row.floor.map(Wrapping).unwrap_or(reference.floor),
+        small: row.small.map(shake).unwrap_or(small),
+        strong: row.strong.map(shake).unwrap_or(strong),
+        pad_wait: row.wait.map(pad_wait).unwrap_or(reference_wait),
+        floor: row.floor.map(Wrapping).unwrap_or(floor),
         rhythm: match row.rhythm {
             Some(frames) => num::NonZeroU16::new(frames).expect("a rhythm is at least 1 frame"),
             None => reference.rhythm,
@@ -892,7 +900,7 @@ fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
         cover: state.cover.map(|cover| point_row(cover.position)),
         drawn: expected.drawn.as_ref().map(|_| drawn_row(step.figures)),
     };
-    if actual == *expected {
+    if &actual == expected {
         None
     } else {
         Some(format!(
@@ -929,7 +937,7 @@ fn check_lights(vector: &Vector, expected: &LightsAfter) -> Option<String> {
         step: lights.beacon.map(BeaconStep::place),
         platform: lights.platform.map(look_turn_name),
     };
-    if actual == *expected {
+    if &actual == expected {
         None
     } else {
         Some(format!(
@@ -1708,7 +1716,7 @@ fn check_ridley(vector: &Vector, expected: &RidleyAfter) -> Option<String> {
     } else {
         ridley_run(vector)
     };
-    if actual == *expected {
+    if &actual == expected {
         None
     } else {
         Some(format!(
@@ -2924,7 +2932,7 @@ impl FightPictureVector {
             ..restored
         };
         if let Some(id) = &self.tail_case {
-            let seed = vectors.iter().find(|vector| vector.id == *id).unwrap();
+            let seed = vectors.iter().find(|vector| &vector.id == id).unwrap();
             let with_tail = CeresRidley {
                 flight_tail: seed.flight_tail.as_ref().map(FlightTailRow::shape),
                 curl: curl(seed, seed.ridley.as_ref().unwrap()),

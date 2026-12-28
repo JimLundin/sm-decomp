@@ -17,11 +17,13 @@ pub struct RoomPoint {
 }
 
 impl From<types::Pair<types::Px>> for RoomPoint {
-    fn from(point: types::Pair<types::Px>) -> Self {
-        Self {
-            x: point.x.0,
-            y: point.y.0,
-        }
+    fn from(
+        types::Pair {
+            x: core::num::Wrapping(x),
+            y: core::num::Wrapping(y),
+        }: types::Pair<types::Px>,
+    ) -> Self {
+        Self { x, y }
     }
 }
 
@@ -41,10 +43,20 @@ impl RoomPoint {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PreScrollView(pub RoomPoint);
 
+impl PreScrollView {
+    pub(crate) const fn on_screen(self, point: RoomPoint) -> ScreenPoint {
+        point.relative_to(self.0)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DrawView(pub RoomPoint);
 
 impl DrawView {
+    pub(crate) const fn on_screen(self, point: RoomPoint) -> ScreenPoint {
+        point.relative_to(self.0)
+    }
+
     pub(crate) fn mounted_origin(
         self,
         mount: RoomPoint,
@@ -55,7 +67,7 @@ impl DrawView {
             dx: clock.spend_shake(),
             dy: 0,
         };
-        let origin = mount.relative_to(self.0) + offset + shake;
+        let origin = self.on_screen(mount) + offset + shake;
         if origin.is_in_picture() {
             Some(origin)
         } else {
