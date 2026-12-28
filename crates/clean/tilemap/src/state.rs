@@ -59,7 +59,7 @@ impl State {
                 let _ = self.places.take(Place::OtherPart);
             }
             Placement::Scroll { cell, changes } => self.mount_scroll(*cell, changes),
-            Placement::StandIn { cell, way, reach } => self.mount_stand_in(*cell, *way, *reach),
+            &Placement::StandIn { cell, way, reach } => self.mount_stand_in(cell, way, reach),
         }
     }
 
@@ -301,7 +301,7 @@ fn stand_in_refusal(
     let mut count = origin;
     loop {
         let visit = visited.get_mut(count)?;
-        if *visit == Some(origin) {
+        if visit.as_ref() == Some(&origin) {
             return Some(ScrollUnsupported::StandInCycle(cells.cell_at(count)?));
         }
         if visit.is_some() {
@@ -441,7 +441,7 @@ impl RoomCells {
 
 const fn marked_nothing_row(means: &MarkMeaning) -> Option<MetAs> {
     match means {
-        MarkMeaning::Nothing(met_as) => Some(*met_as),
+        &MarkMeaning::Nothing(met_as) => Some(met_as),
         MarkMeaning::Other(OtherMetAs::Crumble) => Some(MetAs::Crumble),
         MarkMeaning::Other(OtherMetAs::NoFamily)
         | MarkMeaning::Reaction(_)
@@ -452,7 +452,7 @@ const fn marked_nothing_row(means: &MarkMeaning) -> Option<MetAs> {
 
 const fn room_number(mark: &Mark) -> u8 {
     match mark {
-        Mark::Number(number) | Mark::Reacting(ReactingMark { number, .. }) => *number,
+        &Mark::Number(number) | &Mark::Reacting(ReactingMark { number, .. }) => number,
         Mark::Door(_) | Mark::Slope(_) | Mark::Reach(_) => 0,
     }
 }

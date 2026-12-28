@@ -265,7 +265,7 @@ impl Running {
         for event in ran.handed {
             match event {
                 program::Event::Show { shows, .. } => room.show(shows, self.cell),
-                program::Event::Signal(offer) => room.report.sounds.push(*offer),
+                program::Event::Signal(&offer) => room.report.sounds.push(offer),
                 program::Event::Spawn(_) => (),
             }
         }
@@ -302,8 +302,8 @@ struct Regrowth {
 }
 
 impl Owner<Blocks> for Turn<'_, '_> {
-    fn frames(&self, hold: &Frames) -> Frames {
-        *hold
+    fn frames(&self, &hold: &Frames) -> Frames {
+        hold
     }
 
     fn carry_out(&mut self, own: &OwnStep) -> Flow {
@@ -382,8 +382,8 @@ impl Room<'_> {
             .iter()
             .enumerate()
             .filter_map(|(along, cell)| Some((line.direction.advance(first, along)?, cell)));
-        for (at, cell) in placed {
-            let _ = self.write(at, &RoomCellEdit::Show(*cell));
+        for (at, &cell) in placed {
+            let _ = self.write(at, &RoomCellEdit::Show(cell));
         }
         Some(Line {
             first,

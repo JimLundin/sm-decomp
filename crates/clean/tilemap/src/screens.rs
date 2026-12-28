@@ -143,10 +143,7 @@ impl Screens {
         preceding: Option<&Self>,
     ) -> Self {
         match at_start {
-            ScreensAtStart::Table(kinds) => Self {
-                size,
-                kinds: *kinds,
-            },
+            &ScreensAtStart::Table(kinds) => Self { size, kinds },
             ScreensAtStart::Preset(own) => Self::with_preset(size, own, preceding),
         }
     }

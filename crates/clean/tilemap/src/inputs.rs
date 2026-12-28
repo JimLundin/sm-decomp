@@ -75,7 +75,7 @@ impl Placement {
     #[must_use]
     pub const fn cell(&self) -> Option<Cell> {
         match self {
-            Self::Scroll { cell, .. } | Self::StandIn { cell, .. } => Some(*cell),
+            &Self::Scroll { cell, .. } | &Self::StandIn { cell, .. } => Some(cell),
             Self::OtherPart => None,
         }
     }
