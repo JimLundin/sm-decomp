@@ -118,19 +118,22 @@ fn title_holds_open_at_zero_ends_and_refuses_a_way_out_across_two_ends() {
     assert_eq!(title.screen, ScreenLight::BLACK);
     assert_eq!(services(&report), 1);
     assert_eq!(effects(&report), 0);
-    let before = (state.clone(), title);
+    let state_before = state.clone();
+    let title_before = title;
     assert_eq!(
         title_cut(&mut state, &mut title, two()),
         Err(OpeningCutFailure::Opening(OpeningCutRefusal::SceneWayOut))
     );
-    assert_eq!((state.clone(), title), before);
+    assert_eq!(state, state_before);
+    assert_eq!(title, title_before);
     let title_report = title_cut(&mut state, &mut title, one()).unwrap();
     assert_eq!(title.stage, TitleStage::OpeningPlays);
     assert_eq!(services(&title_report), 0);
     assert_eq!(effects(&title_report), 1);
     let mut restored_state = restore_music(&state);
     let mut restored_title = restore(&title);
-    let prior = (restored_state.clone(), restored_title);
+    let prior_state = restored_state.clone();
+    let prior_title = restored_title;
     assert_eq!(
         title_cut(
             &mut restored_state,
@@ -141,7 +144,8 @@ fn title_holds_open_at_zero_ends_and_refuses_a_way_out_across_two_ends() {
             OpeningCutRefusal::UnscheduledWayOut
         ))
     );
-    assert_eq!((restored_state, restored_title), prior);
+    assert_eq!(restored_state, prior_state);
+    assert_eq!(restored_title, prior_title);
 }
 
 fn title_cut(
@@ -349,18 +353,19 @@ fn assert_dispatch(DispatchCase { way_out, recipient }: DispatchCase) {
         screen: ScreenLight::BLACK,
         settings: Settings::default(),
     };
-    let before = (state.clone(), options);
+    let mut prior_state = state.clone();
+    let prior_options = options;
     assert_eq!(
         options_cut(&mut state, &mut options, two()),
         Err(OpeningCutFailure::Opening(OpeningCutRefusal::SceneWayOut))
     );
-    assert_eq!((state.clone(), options), before);
+    assert_eq!(state, prior_state);
+    assert_eq!(options, prior_options);
 
     let report = options_cut(&mut state, &mut options, one()).unwrap();
     assert_dispatch_events(&report, recipient, FirstWork::FollowingCut, 1);
     assert_eq!(state.pass(), OpeningMusicPass::AwaitingPass);
 
-    let (mut prior_state, prior_options) = before;
     let mut restored_options = restore(&prior_options);
     let resumed_report = options_cut(
         &mut prior_state,
@@ -471,14 +476,16 @@ fn options_refuses_unsupported_dispatch_after_restore() {
     };
     let mut restored_options = restore(&options);
     let mut restored_state = restore_music(&state);
-    let before = (restored_state.clone(), restored_options);
+    let state_before = restored_state.clone();
+    let options_before = restored_options;
     assert_eq!(
         options_cut(&mut restored_state, &mut restored_options, one()),
         Err(OpeningCutFailure::Opening(
             OpeningCutRefusal::UnscheduledWayOut
         ))
     );
-    assert_eq!((restored_state, restored_options), before);
+    assert_eq!(restored_state, state_before);
+    assert_eq!(restored_options, options_before);
 }
 
 fn options_cut(

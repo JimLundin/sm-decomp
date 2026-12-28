@@ -246,14 +246,12 @@ enum Unsupported {
     InvalidContinuation,
 }
 
-impl From<&Unsupported> for OpeningCutRefusal {
-    fn from(unsupported: &Unsupported) -> Self {
-        match unsupported {
-            Unsupported::TimingCoverage => Self::TimingCoverage,
-            Unsupported::SceneWayOut => Self::SceneWayOut,
-            Unsupported::UnscheduledWayOut => Self::UnscheduledWayOut,
-            Unsupported::InvalidContinuation => Self::InvalidContinuation,
-        }
+const fn refusal_of(unsupported: &Unsupported) -> OpeningCutRefusal {
+    match unsupported {
+        Unsupported::TimingCoverage => OpeningCutRefusal::TimingCoverage,
+        Unsupported::SceneWayOut => OpeningCutRefusal::SceneWayOut,
+        Unsupported::UnscheduledWayOut => OpeningCutRefusal::UnscheduledWayOut,
+        Unsupported::InvalidContinuation => OpeningCutRefusal::InvalidContinuation,
     }
 }
 
@@ -434,7 +432,7 @@ impl OpeningVector {
         };
         assert_eq!(
             Some(refusal),
-            cut.unsupported.as_ref().map(OpeningCutRefusal::from),
+            cut.unsupported.as_ref().map(refusal_of),
             "{}",
             self.id
         );
@@ -501,7 +499,7 @@ impl Cut {
             Err(OpeningCutFailure::Opening(error)) => {
                 assert_eq!(
                     Some(error),
-                    self.unsupported.as_ref().map(OpeningCutRefusal::from),
+                    self.unsupported.as_ref().map(refusal_of),
                     "{at}"
                 );
                 assert_eq!(*journey, before, "{at}: rejected cut changed state");
