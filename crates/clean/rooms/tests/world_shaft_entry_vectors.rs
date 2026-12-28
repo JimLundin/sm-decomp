@@ -260,22 +260,21 @@ fn passage_cut(lines_end: rooms::doors::PassageLineEffects) -> Report {
     }
 }
 
-fn view_after(setup: Setup, view: RoomView) -> RoomView {
+fn view_after(setup: Setup, view: RoomView) -> Option<RoomView> {
     match setup {
-        Setup::ShaftView => after_door_setup(view, DoorRule::ToCeresElevatorShaft),
-        Setup::LinesEnd => {
-            after_passage_cut(view, &passage_cut(rooms::doors::PassageLineEffects::End))
-        }
-        Setup::LinesHeld => after_passage_cut(
+        Setup::ShaftView => Some(after_door_setup(view, DoorRule::ToCeresElevatorShaft)),
+        Setup::LinesEnd => Some(after_passage_cut(
+            view,
+            &passage_cut(rooms::doors::PassageLineEffects::End),
+        )),
+        Setup::LinesHeld => Some(after_passage_cut(
             view,
             &passage_cut(rooms::doors::PassageLineEffects::Continue),
-        ),
-        Setup::StartLinesEnd => split_ended(view),
-        Setup::RoomLoaded => affine_off(view),
-        Setup::ShaftExit => after_door_setup(view, DoorRule::FromCeresElevatorShaft),
-        Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => {
-            panic!("{setup:?} is not a view step")
-        }
+        )),
+        Setup::StartLinesEnd => Some(split_ended(view)),
+        Setup::RoomLoaded => Some(affine_off(view)),
+        Setup::ShaftExit => Some(after_door_setup(view, DoorRule::FromCeresElevatorShaft)),
+        Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => None,
     }
 }
 
@@ -284,8 +283,10 @@ fn run_view(vector: &Vector) {
     let after = vector.after.as_view().expect("a view record");
     assert_eq!(vector.input.door_top, None);
     assert_eq!(vector.input.then, None);
-    let view = view_after(vector.input.setup, before.view());
-    assert_eq!(view, after.view(), "{}", vector.id);
+    let setup = vector.input.setup;
+    let view = view_after(setup, before.view());
+    assert_ne!(view, None, "{setup:?} is not a view step");
+    assert_eq!(view, Some(after.view()), "{}", vector.id);
     assert_eq!(before.carried(), after.carried(), "{}", vector.id);
 }
 
@@ -341,13 +342,7 @@ fn run_door(vector: &Vector) {
         Some(_) => Some(HazeRecord::Placed),
         None => before.haze,
     };
-    let placement = match (vector.input.then, version) {
-        (None, Some(_)) => placement_before_scripts,
-        (None, None) | (Some(Setup::RunBlockScripts), _) => {
-            block_script_turn(placement_before_scripts)
-        }
-        (Some(other), _) => panic!("{other:?} can't follow a setup"),
-    };
+    let placement = after_scripts(vector.input.then, version, placement_before_scripts);
     assert_eq!(grid, grid_of(&after.cells), "{} cells", vector.id);
     assert_eq!(
         PlacementPresence::of(placement),
@@ -356,6 +351,20 @@ fn run_door(vector: &Vector) {
         vector.id
     );
     assert_eq!(haze, after.haze, "{} haze", vector.id);
+}
+
+fn after_scripts(
+    then: Option<Setup>,
+    version: Option<ShaftVersion>,
+    placement: DoorPlacement,
+) -> DoorPlacement {
+    let followed = match (then, version) {
+        (None, Some(_)) => Some(placement),
+        (None, None) | (Some(Setup::RunBlockScripts), _) => Some(block_script_turn(placement)),
+        (Some(_), _) => None,
+    };
+    assert_ne!(followed, None, "{then:?} can't follow a setup");
+    followed.expect("a setup that can follow")
 }
 
 #[test]
@@ -440,7 +449,7 @@ impl GetawayShaft {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct ShaftObservation {
     view: RoomView,
     placement: DoorPlacement,
@@ -467,23 +476,25 @@ fn enter_shaft(view: RoomView, grid: &mut RoomCells) -> ShaftObservation {
 
 impl ShaftObservation {
     fn advance(self, id: &str, grid: &mut RoomCells) -> Self {
-        match id {
-            "R-entry-setup" => enter_shaft(self.view, grid),
-            "R-placement-retired" => Self {
+        let next = match id {
+            "R-entry-setup" => Some(enter_shaft(self.view, grid)),
+            "R-placement-retired" => Some(Self {
                 placement: block_script_turn(self.placement),
                 ..self
-            },
-            "R-exit-split-ends" => Self {
+            }),
+            "R-exit-split-ends" => Some(Self {
                 view: split_ended(self.view),
                 ..self
-            },
-            "R-exit-built" => Self {
+            }),
+            "R-exit-built" => Some(Self {
                 view: after_door_setup(affine_off(self.view), DoorRule::FromCeresElevatorShaft),
                 ..self
-            },
-            "R-exit-setup" => self,
-            other => panic!("unknown observation {other}"),
-        }
+            }),
+            "R-exit-setup" => Some(self),
+            _ => None,
+        };
+        assert_ne!(next, None, "unknown observation {id}");
+        next.expect("a known observation")
     }
 
     fn check(self, record: &Observation, shaft: &GetawayShaft) {
