@@ -713,9 +713,13 @@ fn reacting_kind(name: &str) -> Option<ReactingKind> {
 }
 
 fn kind(name: &str) -> CellKind {
-    if let Some(reacting) = reacting_kind(name) {
-        return CellKind::Reacting(reacting);
+    match reacting_kind(name) {
+        Some(reacting) => CellKind::Reacting(reacting),
+        None => plain_kind(name),
     }
+}
+
+fn plain_kind(name: &str) -> CellKind {
     match name {
         "Air" => CellKind::Air,
         "AirWithSpikes" => CellKind::AirWithSpikes,
@@ -1850,33 +1854,35 @@ fn depths(row: [u8; 16]) -> [num::Wrapping<u16>; 16] {
 }
 
 fn met(row: &MetRow) -> Result<Block, MotionRefusal> {
-    let block = match row {
+    match row {
         MetRow::Word(word) => match word {
-            MetWord::Air => Block::Air,
-            MetWord::Solid => Block::Solid,
-            MetWord::Answered => Block::Answered,
-            MetWord::Outside => return Err(MotionRefusal::Outside),
+            MetWord::Air => Ok(Block::Air),
+            MetWord::Solid => Ok(Block::Solid),
+            MetWord::Answered => Ok(Block::Answered),
+            MetWord::Outside => Err(MotionRefusal::Outside),
         },
         MetRow::Stepped(step) => {
             let [upper_left, upper_right, lower_left, lower_right] = step.stepped;
-            Block::Stepped([[upper_left, upper_right], [lower_left, lower_right]])
+            Ok(Block::Stepped([
+                [upper_left, upper_right],
+                [lower_left, lower_right],
+            ]))
         }
-        MetRow::Floor(floor) => Block::Slope(Slope {
+        MetRow::Floor(floor) => Ok(Block::Slope(Slope {
             faces: SlopeFaces::Floor,
             depth: depths(floor.floor),
             factor: SlopeFactor(floor.factor),
-        }),
-        MetRow::Ceiling(ceiling) => Block::Slope(Slope {
+        })),
+        MetRow::Ceiling(ceiling) => Ok(Block::Slope(Slope {
             faces: SlopeFaces::Ceiling,
             depth: depths(ceiling.ceiling),
             factor: SlopeFactor(ceiling.factor),
-        }),
-        MetRow::StandsFor(substitute) => Block::StandsFor(match &substitute.stands_for {
+        })),
+        MetRow::StandsFor(substitute) => Ok(Block::StandsFor(match &substitute.stands_for {
             &StandsForTarget::Cell(at) => Some(at),
             StandsForTarget::Word(NoTarget::None) => None,
-        }),
-    };
-    Ok(block)
+        })),
+    }
 }
 
 fn check_motion(reactions: &Reactions, vector: &MotionVector) -> Vec<String> {

@@ -358,26 +358,26 @@ fn needed<T>(field: Option<T>, phase: PhaseName, name: &str) -> T {
 fn phase(record: &PassageRecord) -> Option<Phase> {
     let t = || FadeTime(needed(record.t, record.phase, "t"));
     let n = || needed(record.n, record.phase, "n");
-    Some(match record.phase {
-        PhaseName::Play => return None,
-        PhaseName::Arriving => Phase::Arriving {
+    match record.phase {
+        PhaseName::Play => None,
+        PhaseName::Arriving => Some(Phase::Arriving {
             placed: needed(record.placed, record.phase, "placed"),
             n: WorkFrames::new(n()).expect("n is 0 to 2"),
-        },
-        PhaseName::BeforeTheSlide => {
-            Phase::BeforeTheSlide(WorkFrames::new(n()).expect("n is 0 to 2"))
-        }
-        PhaseName::Brightening => Phase::Brightening(t()),
-        PhaseName::Darkening => Phase::Darkening(t()),
-        PhaseName::Landing => Phase::Landing(WorkFrames::new(n()).expect("n is 0 to 1")),
-        PhaseName::Music => Phase::Music {
+        }),
+        PhaseName::BeforeTheSlide => Some(Phase::BeforeTheSlide(
+            WorkFrames::new(n()).expect("n is 0 to 2"),
+        )),
+        PhaseName::Brightening => Some(Phase::Brightening(t())),
+        PhaseName::Darkening => Some(Phase::Darkening(t())),
+        PhaseName::Landing => Some(Phase::Landing(WorkFrames::new(n()).expect("n is 0 to 1"))),
+        PhaseName::Music => Some(Phase::Music {
             started: needed(record.started, record.phase, "started"),
-        },
-        PhaseName::Quieting => Phase::Quieting {
+        }),
+        PhaseName::Quieting => Some(Phase::Quieting {
             asked: needed(record.asked, record.phase, "asked"),
-        },
-        PhaseName::Squaring => Phase::Squaring,
-    })
+        }),
+        PhaseName::Squaring => Some(Phase::Squaring),
+    }
 }
 
 fn passage_doors(record: &PassageRecord) -> Doors {
