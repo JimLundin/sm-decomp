@@ -5,7 +5,7 @@ use actors::bosses::ridley::fight::WingBeat;
 use actors::bosses::ridley::fight::picture::{
     FightColours, FightParts, FightPictureStage, TailIntent, TailTipLook, WingIntent,
 };
-use actors::bosses::ridley::picture::BodyView;
+use actors::bosses::ridley::picture::{BodyDraw, BodyView};
 use actors::bosses::ridley::picture::{BodyShake, BodyShakeFrames, HisPicture, RoomAsDrawn};
 use actors::bosses::ridley::roar::RidleyLook;
 use actors::door::phase::Phase;
@@ -22,9 +22,9 @@ use core::num::Wrapping;
 use render::budget::{self, Placement, Placing, SlotsUsed, TableSize};
 use render::piece::PieceOffset;
 use render::sprite::{
-    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteFigure, SpriteFrameOrder,
-    SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece, SpritePriority,
-    SpriteRank, SpriteSize, contribution, frame,
+    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteDrawRequest, SpriteFigure,
+    SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece,
+    SpritePriority, SpriteRank, SpriteSize, contribution, frame,
 };
 use serde::Deserialize;
 use types::ceres_shaft::ShaftView;
@@ -296,8 +296,9 @@ impl SteamVector {
             self.check_case(&content, case);
         }
         let replacement = &self.look_replacement;
-        let selected = &mut content.figures.puffs[replacement.facing]
-            [usize::from(replacement.index.get().strict_sub(1))];
+        let selected = content.figures.puffs[replacement.facing]
+            .get_mut(usize::from(replacement.index.get().strict_sub(1)))
+            .expect("the replaced puff figure exists");
         let boxes = selected.contact_boxes().to_vec();
         selected
             .replace_pieces(puff_pieces(&replacement.pieces))
@@ -699,33 +700,44 @@ impl WindowVector {
     }
 }
 
+fn origin_draw(picture: HisPicture, art: &RidleyArt) -> BodyDraw<'_> {
+    picture.body_draw(
+        art,
+        BodyView {
+            view: crate::point([0, 0]),
+            depth: ACTOR_DEPTH,
+        },
+        NO_SHAKE,
+    )
+}
+
+fn first_emptied(rest: &[BodyPart]) -> Vec<BodyPart> {
+    rest.iter()
+        .enumerate()
+        .map(|(index, part)| emptied_part(index, part))
+        .collect()
+}
+
+fn emptied_part(index: usize, part: &BodyPart) -> BodyPart {
+    if index == 0 {
+        BodyPart {
+            figure: SpriteFigure::new(Vec::new(), part.figure.contact_boxes().to_vec()).unwrap(),
+            ..part.clone()
+        }
+    } else {
+        part.clone()
+    }
+}
+
 impl PartDrawVector {
-    fn check(&self) {
-        let rest: Vec<BodyPart> = self.parts.iter().map(PartRow::body_part).collect();
-        let mut art = rest_art(&rest);
-        let picture = picture_at(self.origin);
-        let draw = picture.body_draw(
-            &art,
-            BodyView {
-                view: crate::point([0, 0]),
-                depth: ACTOR_DEPTH,
-            },
-            NO_SHAKE,
-        );
-        assert_eq!(
-            Vec::from_iter(
-                draw.requests
-                    .iter()
-                    .map(|request| request.figure.contact_boxes())
-            ),
-            Vec::from_iter(self.parts.iter().map(|part| part.boxes.as_slice()))
-        );
-        let order = SpriteFrameOrder::only(ACTOR_LAYER);
-        let budget = budget::Rules {
-            slots: TableSize::new(16).unwrap(),
-        };
+    fn check_runs(
+        &self,
+        requests: &[SpriteDrawRequest<'_>],
+        budget: budget::Rules,
+        order: &SpriteFrameOrder,
+    ) {
         for run in &self.runs {
-            let result = contribution(budget, &order, run.start, &draw.requests).unwrap();
+            let result = contribution(budget, order, run.start, requests).unwrap();
             assert_eq!(
                 result.writes.iter().map(drawn_point).collect::<Vec<_>>(),
                 self.points
@@ -738,17 +750,28 @@ impl PartDrawVector {
             assert_eq!(destinations, run.destinations);
             assert_eq!(result.next, run.next);
         }
-        drop(draw);
-        let figure = &mut art.bodies[RidleyLook::Rest][0].figure;
-        figure.replace_pieces(Vec::new()).unwrap();
-        let body_draw = picture.body_draw(
-            &art,
-            BodyView {
-                view: crate::point([0, 0]),
-                depth: ACTOR_DEPTH,
-            },
-            NO_SHAKE,
+    }
+
+    fn check(&self) {
+        let rest: Vec<BodyPart> = self.parts.iter().map(PartRow::body_part).collect();
+        let art = rest_art(&rest);
+        let picture = picture_at(self.origin);
+        let draw = origin_draw(picture, &art);
+        assert_eq!(
+            Vec::from_iter(
+                draw.requests
+                    .iter()
+                    .map(|request| request.figure.contact_boxes())
+            ),
+            Vec::from_iter(self.parts.iter().map(|part| part.boxes.as_slice()))
         );
+        let order = SpriteFrameOrder::only(ACTOR_LAYER);
+        let budget = budget::Rules {
+            slots: TableSize::new(16).unwrap(),
+        };
+        self.check_runs(&draw.requests, budget, &order);
+        let emptied = rest_art(&first_emptied(&rest));
+        let body_draw = origin_draw(picture, &emptied);
         assert_eq!(
             body_draw
                 .requests
