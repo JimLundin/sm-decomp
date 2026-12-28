@@ -21,7 +21,9 @@ use types::Pair;
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 
 use super::population::PALETTE_OWNERS;
-use super::ridley_picture_program::{RecordedTurn, after_turn, check_replay, round_trip};
+use super::ridley_picture_program::{
+    PlaybackCut, RecordedTurn, RidleyTrace, after_turn, round_trip,
+};
 use super::source::Source;
 use crate::{frame, point, point_row};
 
@@ -207,8 +209,9 @@ impl BabyAfter {
         &self,
         record: &RecordedTurn<Opportunity>,
         content: &RidleyContent,
-        (id, cut): (&str, usize),
+        site: PlaybackCut<'_>,
     ) {
+        let PlaybackCut { id, cut } = site;
         let ridley = record.after;
         let run = record.receipt.as_ref();
         let baby = ridley.baby;
@@ -241,15 +244,16 @@ impl BabyAfter {
             boss_phase: self.boss_phase.map(|_| BossPhase::observed(ridley.phase)),
         };
         assert_eq!(&actual, self, "{id} cut {cut}: held baby");
-        self.check_picture(record, content, (id, cut));
+        self.check_picture(record, content, site);
     }
 
     fn check_picture(
         &self,
         record: &RecordedTurn<Opportunity>,
         content: &RidleyContent,
-        (id, cut): (&str, usize),
+        site: PlaybackCut<'_>,
     ) {
+        let PlaybackCut { id, cut } = site;
         let drawing = self
             .look
             .zip(self.position)
@@ -666,15 +670,18 @@ impl BabyProgramVector {
             row.edit(&mut rows);
         }
         content.baby_program = BabyProgram::new(rows).unwrap();
-        let (before, boss, steps, restore_after) = match &self.case {
-            BabyCase::Trace {
-                before,
-                boss,
-                steps,
-                restore_after,
-            } => (before, boss, steps, restore_after),
-            BabyCase::Invalid(invalid) => return check_invalid(invalid, &content),
-            BabyCase::Content(edits) => return check_content_edits(edits),
+        let BabyCase::Trace {
+            before,
+            boss,
+            steps,
+            restore_after,
+        } = &self.case
+        else {
+            return match &self.case {
+                BabyCase::Invalid(invalid) => check_invalid(invalid, &content),
+                BabyCase::Content(edits) => check_content_edits(edits),
+                BabyCase::Trace { .. } => (),
+            };
         };
         let with_baby = CeresRidley {
             baby: before.admitted(&content.baby_program),
@@ -690,7 +697,11 @@ impl BabyProgramVector {
             rules,
             door_program: doors,
         };
-        let mut turns = Vec::new();
+        let mut trace = RidleyTrace {
+            id: &self.id,
+            initial,
+            turns: Vec::new(),
+        };
         for (index, turn) in steps.iter().enumerate() {
             let cut = index.saturating_add(1);
             assert_eq!(turn.body.is_none(), boss.is_some());
@@ -702,17 +713,18 @@ impl BabyProgramVector {
                 after: ridley,
                 receipt: run,
             };
-            turn.after
-                .check(&record, turn_content.content, (&self.id, cut));
-            turns.push(record);
-        }
-        for &start in restore_after {
-            check_replay(
-                (&self.id, start),
-                (initial, &turns),
-                &content,
-                |turn, current, step| turn.run(current, step.strict_add(1), turn_content),
+            turn.after.check(
+                &record,
+                turn_content.content,
+                PlaybackCut { id: &self.id, cut },
             );
+            trace.turns.push(record);
+        }
+        let replay_turn = |turn: &Opportunity, current, step: usize| {
+            turn.run(current, step.strict_add(1), turn_content)
+        };
+        for &start in restore_after {
+            trace.check_replay(start, &content, replay_turn);
         }
     }
 }

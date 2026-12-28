@@ -495,7 +495,8 @@ impl Snapshot {
 }
 
 impl RecordedTurn<'_, TurnRow> {
-    fn check(&self, before: CeresRidley, content: &RidleyContent, (id, step): (&str, usize)) {
+    fn check(&self, before: CeresRidley, content: &RidleyContent, site: PlaybackCut<'_>) {
+        let PlaybackCut { id, cut: step } = site;
         let ridley = self.after;
         let run = self.receipt.as_ref();
         let expected = &self.row.after;
@@ -649,34 +650,50 @@ pub(super) struct RecordedTurn<'a, T> {
     pub receipt: Option<RidleyRun>,
 }
 
-pub(super) fn check_replay<T>(
-    (id, start): (&str, usize),
-    (initial, turns): (CeresRidley, &[RecordedTurn<'_, T>]),
-    content: &RidleyContent,
-    mut turn: impl FnMut(&T, CeresRidley, usize) -> Option<RidleyRun>,
-) {
-    let (past, remaining) = turns
-        .split_at_checked(start)
-        .expect("the checkpoint cut exists");
-    let checkpoint = match past.last() {
-        Some(last) => last.after,
-        None => initial,
-    };
-    let mut ridley = round_trip(checkpoint, content).expect("an admitted checkpoint");
-    assert_eq!(ridley, checkpoint, "{id} checkpoint {start}");
-    for (offset, record) in remaining.iter().enumerate() {
-        let step = start.strict_add(offset);
-        let run = turn(record.row, ridley, step);
-        ridley = after_turn(ridley, run.as_ref());
-        let cut = step.strict_add(1);
-        assert_eq!(
-            ridley, record.after,
-            "{id} checkpoint {start}, cut {cut}: actor"
-        );
-        assert_eq!(
-            run, record.receipt,
-            "{id} checkpoint {start}, cut {cut}: receipt"
-        );
+#[derive(Clone, Copy)]
+pub(super) struct PlaybackCut<'a> {
+    pub id: &'a str,
+    pub cut: usize,
+}
+
+pub(super) struct RidleyTrace<'a, T> {
+    pub id: &'a str,
+    pub initial: CeresRidley,
+    pub turns: Vec<RecordedTurn<'a, T>>,
+}
+
+impl<T> RidleyTrace<'_, T> {
+    pub(super) fn check_replay(
+        &self,
+        start: usize,
+        content: &RidleyContent,
+        mut turn: impl FnMut(&T, CeresRidley, usize) -> Option<RidleyRun>,
+    ) {
+        let id = self.id;
+        let (past, remaining) = self
+            .turns
+            .split_at_checked(start)
+            .expect("the checkpoint cut exists");
+        let checkpoint = match past.last() {
+            Some(last) => last.after,
+            None => self.initial,
+        };
+        let mut ridley = round_trip(checkpoint, content).expect("an admitted checkpoint");
+        assert_eq!(ridley, checkpoint, "{id} checkpoint {start}");
+        for (offset, record) in remaining.iter().enumerate() {
+            let step = start.strict_add(offset);
+            let run = turn(record.row, ridley, step);
+            ridley = after_turn(ridley, run.as_ref());
+            let cut = step.strict_add(1);
+            assert_eq!(
+                ridley, record.after,
+                "{id} checkpoint {start}, cut {cut}: actor"
+            );
+            assert_eq!(
+                run, record.receipt,
+                "{id} checkpoint {start}, cut {cut}: receipt"
+            );
+        }
     }
 }
 
@@ -788,14 +805,17 @@ impl PictureProgramVector {
             .expect("admitted authored content"),
             ..reference.clone()
         };
-        let (before, restore_after, steps) = match &self.case {
-            PictureCase::Trace {
-                before,
-                restore_after,
-                steps,
-            } => (before, restore_after, steps),
-            PictureCase::Invalid(rows) => return check_invalid(rows, &content),
-            PictureCase::Content(edits) => return check_content_edits(edits),
+        let PictureCase::Trace {
+            before,
+            restore_after,
+            steps,
+        } = &self.case
+        else {
+            return match &self.case {
+                PictureCase::Invalid(rows) => check_invalid(rows, &content),
+                PictureCase::Content(edits) => check_content_edits(edits),
+                PictureCase::Trace { .. } => (),
+            };
         };
         let initial = before.actor(&content);
         let mut prior = initial;
@@ -804,7 +824,11 @@ impl PictureProgramVector {
             rules,
             door_program: doors,
         };
-        let mut turns = Vec::new();
+        let mut trace = RidleyTrace {
+            id: &self.id,
+            initial,
+            turns: Vec::new(),
+        };
         for (step, row) in steps.iter().enumerate() {
             let run = row.run(prior, step, turn_content);
             let ridley = after_turn(prior, run.as_ref());
@@ -813,23 +837,26 @@ impl PictureProgramVector {
                 after: ridley,
                 receipt: run,
             };
-            record.check(prior, &content, (&self.id, step.saturating_add(1)));
+            record.check(
+                prior,
+                &content,
+                PlaybackCut {
+                    id: &self.id,
+                    cut: step.saturating_add(1),
+                },
+            );
             assert!(
                 record.receipt.is_some() || ridley == prior,
                 "{} turn {}: a pause preserves the full actor",
                 self.id,
                 step.saturating_add(1)
             );
-            turns.push(record);
+            trace.turns.push(record);
             prior = ridley;
         }
+        let replay_turn = |row: &TurnRow, ridley, step| row.run(ridley, step, turn_content);
         for &start in restore_after {
-            check_replay(
-                (&self.id, start),
-                (initial, &turns),
-                &content,
-                |row, ridley, step| row.run(ridley, step, turn_content),
-            );
+            trace.check_replay(start, &content, replay_turn);
         }
     }
 
