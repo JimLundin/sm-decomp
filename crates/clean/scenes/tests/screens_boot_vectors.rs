@@ -264,23 +264,33 @@ fn every_vector_passes() {
 
 fn check_vector(vector: Vector) {
     let rules = rules(&vector.rules);
-    let mut restored = state(&vector.before, rules);
-    let mut steps = vector.steps.into_iter().peekable();
-    while let Some(opportunity) = steps.next() {
-        let actual = step(rules, restored, frame(opportunity.work, opportunity.upload));
-        check_outcome(actual, &opportunity.after, rules, &vector.id);
-        if steps.peek().is_none() {
-            return;
-        }
-        let state = match actual {
-            Outcome::PowerOn(state) => state,
-            Outcome::TitleBegins { .. } => {
-                panic!("{}: the series continues after leaving boot", vector.id)
-            }
-        };
-        let checkpoint = toml::to_string(&state).unwrap();
-        restored = toml::from_str(&checkpoint).unwrap();
+    let start = state(&vector.before, rules);
+    let steps = Vec::from_iter(vector.steps);
+    if let Some((last, leading)) = steps.split_last() {
+        let restored = leading.iter().fold(start, |restored, opportunity| {
+            continued(rules, restored, opportunity, &vector.id)
+        });
+        let actual = step(rules, restored, frame(last.work, last.upload));
+        check_outcome(actual, &last.after, rules, &vector.id);
     }
+}
+
+fn continued(
+    rules: Rules,
+    restored: PowerOnState,
+    opportunity: &Opportunity,
+    id: &str,
+) -> PowerOnState {
+    let actual = step(rules, restored, frame(opportunity.work, opportunity.upload));
+    check_outcome(actual, &opportunity.after, rules, id);
+    let state = match actual {
+        Outcome::PowerOn(state) => state,
+        Outcome::TitleBegins { .. } => {
+            panic!("{id}: the series continues after leaving boot")
+        }
+    };
+    let checkpoint = toml::to_string(&state).unwrap();
+    toml::from_str(&checkpoint).unwrap()
 }
 
 #[test]
