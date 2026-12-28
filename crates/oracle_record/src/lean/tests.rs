@@ -110,21 +110,18 @@ fn retired_versions_and_unknown_memory_tags_are_refused() {
         .split_first_chunk::<10>()
         .expect("header and body length");
     assert_eq!(body.first_chunk(), Some(b"SMFR\x03"));
-    let mut retired = whole.clone();
-    *retired.get_mut(LEAN_VERSION).expect("lean version") = 1;
+    let retired = crate::with_byte(whole, LEAN_VERSION, 1).expect("lean version");
     assert_eq!(
         decode(&retired, &mut Memories::default()).map(|_| ()),
         Err(CodecError::BadVersion(1))
     );
-    let mut old_record = whole.clone();
-    *old_record.get_mut(FRAME_VERSION).expect("frame version") = 2;
+    let old_record = crate::with_byte(whole, FRAME_VERSION, 2).expect("frame version");
     assert_eq!(
         decode(&old_record, &mut Memories::default()).map(|_| ()),
         Err(CodecError::BadVersion(2))
     );
     for tag in [0, 1, b'?'] {
-        let mut unknown = whole.clone();
-        *unknown.get_mut(KIND).expect("memory kind") = tag;
+        let unknown = crate::with_byte(whole, KIND, tag).expect("memory kind");
         assert_eq!(
             decode(&unknown, &mut Memories::default()).map(|_| ()),
             Err(CodecError::BadTag { field: "kind", tag })

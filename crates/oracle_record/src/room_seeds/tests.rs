@@ -17,9 +17,10 @@ capture.any = { room_index = 2, nmi = 10 }
 #[test]
 fn a_seed_reads_its_room_as_hexadecimal() {
     let table = RoomSeeds::parse(SEED).unwrap();
-    assert_eq!(table.seed[0].room_index, 7);
-    assert_eq!(table.seed[0].room, Room(0xABCD));
-    assert_eq!(table.seed[0].movie_frame, 40);
+    let first = table.seed.first().expect("the table holds a seed");
+    assert_eq!(first.room_index, 7);
+    assert_eq!(first.room, Room(0xABCD));
+    assert_eq!(first.movie_frame, 40);
 }
 
 #[test]
