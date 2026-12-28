@@ -179,8 +179,7 @@ fn the_intro_begins_dark_and_lends_the_equipment_on_its_first_frame() {
 fn the_fight_start_requires_its_room_to_run() {
     let mut game = player(intro_start(IntroStage::PageOneWaits));
     let before = game.clone();
-    let mut pressed = types::Set::default();
-    pressed.insert(types::ControllerButton::A);
+    let pressed = types::set_of([types::ControllerButton::A]);
     assert_eq!(
         play(&mut game, FrameEnd::OneFinished(pressed)),
         Err(ProductionFault::Unsupported(Unsupported::Intro(
@@ -211,9 +210,13 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
     );
     let _ = room.finish(EncounterReplies::QUIET);
 
-    state.intro.stage = IntroStage::OutOfFight;
-    state.intro.dissolve = 1;
-    let frame_room = begin_frame(&mut state.intro, AdvancePress::None, &NONE_WAITS, script);
+    let entered = state.intro;
+    let mut out_of_fight = IntroState {
+        stage: IntroStage::OutOfFight,
+        dissolve: 1,
+        ..entered
+    };
+    let frame_room = begin_frame(&mut out_of_fight, AdvancePress::None, &NONE_WAITS, script);
     assert_eq!(frame_room.state().dissolve, 0);
     assert_eq!(frame_room.state().fight, FightVisibility::InFront);
     assert_eq!(
@@ -221,7 +224,7 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
         [FlashbackRequest::HideFightSamusAndShots]
     );
     let report = frame_room.finish(EncounterReplies::QUIET);
-    assert_eq!(state.intro.fight, FightVisibility::Hidden);
+    assert_eq!(out_of_fight.fight, FightVisibility::Hidden);
     assert_ne!(
         report.events.iter().position(
             |event| event == &IntroEvent::Flashback(FlashbackRequest::HideFightSamusAndShots)
