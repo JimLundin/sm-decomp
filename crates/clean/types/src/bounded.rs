@@ -309,13 +309,11 @@ impl Difference {
 const WORD_MAX: u16 = u16::MAX;
 
 #[must_use]
-#[inline]
 pub const fn subtract_words(left: u16, right: u16) -> u16 {
     Bounded(left).subtract(Bounded(right)).modular_value().get()
 }
 
 impl Bounded<u16, 0, WORD_MAX> {
-    #[inline]
     const fn subtract(self, other: Self) -> Difference {
         let left = self.get();
         let right = other.get();
@@ -329,7 +327,6 @@ impl Bounded<u16, 0, WORD_MAX> {
 }
 
 #[must_use]
-#[inline]
 pub const fn add_words(left: u16, right: u16) -> Sum<WORD_MAX> {
     Bounded(left).add_with_overflow(Bounded(right))
 }

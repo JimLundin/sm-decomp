@@ -134,7 +134,8 @@ impl Expected {
 }
 
 pub fn decode(bytes: &[u8], record: &mut FrameRecord) -> Result<(), RawError> {
-    decode_packet(bytes, record, Expected::Any).map(|_| ())
+    let _ = decode_packet(bytes, record, Expected::Any)?;
+    Ok(())
 }
 
 pub fn decode_selected(
@@ -143,7 +144,8 @@ pub fn decode_selected(
     capture: Capture,
     streams: Option<Streams>,
 ) -> Result<(), RawError> {
-    decode_packet(bytes, record, Expected::Selected { capture, streams }).map(|_| ())
+    let _ = decode_packet(bytes, record, Expected::Selected { capture, streams })?;
+    Ok(())
 }
 
 struct Header {

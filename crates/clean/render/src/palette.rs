@@ -188,7 +188,8 @@ impl ShownColours {
 
 impl OwnerSets {
     pub fn holds(&self, owner: ColourOwner) -> Result<(), NoOwnerSet> {
-        self.shown(owner).map(|_| ())
+        let _ = self.shown(owner)?;
+        Ok(())
     }
 
     fn shown(&self, owner: ColourOwner) -> Result<ShownColours, NoOwnerSet> {

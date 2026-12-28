@@ -106,7 +106,7 @@ impl<E> CutRun<'_, E> {
                 Ok(())
             }
             Continuation::FlightFinished => {
-                self.state.continuation = Continuation::Ready;
+                self.continue_as(Continuation::Ready);
                 self.admit(self.route(ModeEnd::CeresFlightFinished)?);
                 Ok(())
             }
@@ -393,7 +393,7 @@ impl<E> CutRun<'_, E> {
     ) -> Result<(), OpeningCutFailure<E>> {
         let permissions = self.intro_permissions(cut, completion)?;
         if completion == CutEnd::Finished {
-            self.state.continuation = Continuation::Ready;
+            self.continue_as(Continuation::Ready);
         }
         if cut.recipient == OpeningRecipient::Intro(Publication::Pending)
             && permissions.publication.offered()
@@ -446,12 +446,16 @@ impl<E> CutRun<'_, E> {
         }
     }
 
+    const fn continue_as(&mut self, continuation: Continuation) {
+        self.state.continuation = continuation;
+    }
+
     fn finish_work(&mut self, completion: CutEnd) {
         self.effect();
-        self.state.continuation = match completion {
+        self.continue_as(match completion {
             CutEnd::Unfinished => Continuation::WorkEnded,
             CutEnd::Finished => Continuation::Ready,
-        };
+        });
     }
 
     fn transfer(&mut self, end: ModeEnd) -> Result<(), OpeningCutRefusal> {
@@ -469,12 +473,12 @@ impl<E> CutRun<'_, E> {
             }
             _ => Err(OpeningCutRefusal::WrongReport),
         }?;
-        self.state.continuation = continuation;
+        self.continue_as(continuation);
         Ok(())
     }
 
     fn dispatch(&mut self, completion: CutEnd, file: FileBegins) -> Result<(), OpeningCutRefusal> {
-        self.state.continuation = Continuation::OptionsDispatched(file);
+        self.continue_as(Continuation::OptionsDispatched(file));
         self.retire_dispatch(completion);
         self.transfer(file_start_end(file))
     }
@@ -482,13 +486,13 @@ impl<E> CutRun<'_, E> {
     fn retire_dispatch(&mut self, completion: CutEnd) {
         if completion == CutEnd::Finished {
             self.effect();
-            self.state.continuation = Continuation::Ready;
+            self.continue_as(Continuation::Ready);
         }
     }
 
     fn retire_intro(&mut self, completion: CutEnd) -> Result<(), OpeningCutRefusal> {
         if completion == CutEnd::Finished {
-            self.state.continuation = Continuation::Ready;
+            self.continue_as(Continuation::Ready);
             self.transfer(ModeEnd::IntroFinished)?;
         }
         Ok(())
@@ -500,7 +504,7 @@ impl<E> CutRun<'_, E> {
         completion: CutEnd,
     ) -> Result<OpeningMusicWork, OpeningCutRefusal> {
         if self.state.continuation == Continuation::Ready {
-            self.state.continuation = Continuation::Open;
+            self.continue_as(Continuation::Open);
             self.events
                 .push(OpeningEvent::Service(self.state.music.service()));
         }

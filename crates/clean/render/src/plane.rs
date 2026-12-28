@@ -41,7 +41,6 @@ impl PlaneAngle {
     }
 
     #[must_use]
-    #[inline]
     pub const fn sine(self) -> i16 {
         match SINE.split_at_checked(types::bounded::byte_index(self.0)) {
             Some((_, &[coefficient, ..])) => coefficient,
@@ -69,7 +68,6 @@ impl PlaneAngle {
     }
 
     #[must_use]
-    #[inline]
     pub const fn cosine(self) -> i16 {
         self.turned(QUARTER_TURN).sine()
     }

@@ -206,21 +206,17 @@ struct Hits {
 }
 
 fn parse_hits(path: &Path, text: &str) -> Result<Hits, CacheError> {
-    let malformed = |line: usize| CacheError::Malformed {
-        path: path.to_owned(),
-        line,
-    };
     let mut lines = text.lines().enumerate();
     let watched = lines
         .next()
         .and_then(|(_, line)| line.strip_prefix("# watched "))
-        .ok_or_else(|| malformed(1))?
+        .ok_or_else(|| malformed(path, 1))?
         .split(',')
-        .map(|pc| u32::from_str_radix(pc, 16).map_err(|_| malformed(1)))
+        .map(|pc| u32::from_str_radix(pc, 16).map_err(|_| malformed(path, 1)))
         .collect::<Result<Vec<u32>, CacheError>>()?;
     let mut hits: BTreeMap<u64, Vec<Hit>> = BTreeMap::new();
     for (number, line) in lines.filter(|(_, line)| !line.starts_with('#')) {
-        let bad = || malformed(number.saturating_add(1));
+        let bad = || malformed(path, number.saturating_add(1));
         let HitRow { frame, hit } = HitRow::parse(line).ok_or_else(bad)?;
         hits.entry(frame).or_default().push(hit);
     }
