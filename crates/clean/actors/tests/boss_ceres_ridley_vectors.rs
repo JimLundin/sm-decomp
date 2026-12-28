@@ -1152,12 +1152,12 @@ impl RidleyAfter {
     fn with_run_observations(self, run: &RidleyRun, content: &RidleyContent) -> Self {
         let ridley = run.ridley;
         Self {
-            tangible: Some(if ridley.phase.tangible() {
+            tangible: Some(if ridley.phase.is_tangible() {
                 ContactBody::Touchable
             } else {
                 ContactBody::Untouchable
             }),
-            moving: Some(if ridley.phase.moving() {
+            moving: Some(if ridley.phase.is_moving() {
                 Motion::Moving
             } else {
                 Motion::Still
@@ -2561,7 +2561,7 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
     };
     assert_eq!(run.sounds, []);
     assert_eq!((run.hit, run.shake), (None, None));
-    assert!(!run.ridley.phase.tangible());
+    assert!(!run.ridley.phase.is_tangible());
     let drawing = run.ridley.drawing(&content);
     assert_eq!(
         (drawing.ridley, drawing.baby, drawing.tail),

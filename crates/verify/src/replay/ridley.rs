@@ -141,12 +141,12 @@ impl Shows {
     fn of(ridley: &CeresRidley, content: &RidleyContent) -> Self {
         let phase = ridley.phase;
         Self {
-            contact: if phase.tangible() || has_flyby_body(phase) {
+            contact: if phase.is_tangible() || has_flyby_body(phase) {
                 BodyContact::Tangible
             } else {
                 BodyContact::Intangible
             },
-            motion: if phase.moving() || has_flyby_body(phase) {
+            motion: if phase.is_moving() || has_flyby_body(phase) {
                 BodyMotion::Moving
             } else {
                 BodyMotion::Still
@@ -387,7 +387,7 @@ fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Tail>, Outcome> 
 }
 
 fn tail_segment(wram: &[u8], phase: RidleyPhase, segment: u16) -> Result<Tail, Outcome> {
-    if phase.tail_at_rest() || phase.moving() || has_flyby_body(phase) {
+    if phase.is_tail_resting() || phase.is_moving() || has_flyby_body(phase) {
         let x = TAIL_SEGMENT_X.wrapping_add(segment.wrapping_mul(TAIL_SEGMENT_STRIDE));
         let word = |offset| {
             read(
@@ -871,7 +871,7 @@ pub(crate) fn expected(wram: &[u8], content: &RidleyContent) -> Result<Vec<Obser
     let seen = presentation(wram, index, cut.phase, content)?;
     let tail = tail_segments(wram, cut.phase)?;
     let mut fields = observations(placed, &cut, seen, &tail)?;
-    if (cut.phase.tail_at_rest() || cut.phase.moving())
+    if (cut.phase.is_tail_resting() || cut.phase.is_moving())
         && let Some(flight) = cut.flight_tail
     {
         fields.extend(places(&flight.segments.map(|segment| segment.place)));

@@ -542,7 +542,7 @@ fn admit(roster: &[StationActor]) -> Result<(), RosterRefused> {
             None => RosterRefused::LateHead,
         })
     } else if let Some(HeadActor::Warning { last, .. }) = head
-        && !last.phase.warning_ready()
+        && !last.phase.is_warning_ready()
     {
         Err(RosterRefused::WarningBeforeReturn)
     } else if !matches!(head, Some(HeadActor::Overlay(_)))
@@ -615,7 +615,8 @@ impl StationActors {
 
     #[must_use]
     pub fn ridley_for_turn(&self) -> Option<&CeresRidley> {
-        self.ridley().filter(|ridley| !ridley.phase.warning_ready())
+        self.ridley()
+            .filter(|ridley| !ridley.phase.is_warning_ready())
     }
 
     #[must_use]
@@ -646,7 +647,7 @@ impl StationActors {
     pub fn warning_for_turn(&self) -> Option<WarningState> {
         self.warning().or_else(|| {
             self.ridley()
-                .filter(|ridley| ridley.phase.warning_ready())
+                .filter(|ridley| ridley.phase.is_warning_ready())
                 .map(|_| WarningState::ready())
         })
     }
@@ -736,7 +737,7 @@ impl StationActors {
     fn advance_to_warning(&mut self) {
         if let Some(head) = self.head_mut()
             && let &mut HeadActor::Ridley(last) = head
-            && last.phase.warning_ready()
+            && last.phase.is_warning_ready()
         {
             *head = HeadActor::Warning {
                 state: WarningState::ready(),
