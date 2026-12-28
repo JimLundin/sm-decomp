@@ -58,13 +58,22 @@ enum Stroke {
 }
 
 #[derive(Deserialize)]
-struct CellRow(u16, u16, String, Frames, Stroke);
+struct CellRow {
+    x: u16,
+    y: u16,
+    name: String,
+    hold: Frames,
+    stroke: Stroke,
+}
 
 impl CellRow {
     fn show(&self, names: &mut Vec<String>) -> Step<clip::Clip<WarningEnglishCell>> {
-        let &Self(x, y, ref name, hold, ref stroke) = self;
-        let cell = Pair { x, y };
-        let selected = match stroke {
+        let cell = Pair {
+            x: self.x,
+            y: self.y,
+        };
+        let name = &self.name;
+        let selected = match self.stroke {
             Stroke::NoStroke => None,
             Stroke::Stroke => Some(WarningStroke),
         };
@@ -80,15 +89,27 @@ impl CellRow {
                 stroke: selected,
             }
         };
-        clip::show(shows, hold)
+        clip::show(shows, self.hold)
     }
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
-struct AfterCut(u16, super::PhaseName, u16, usize, u16, i32);
+struct AfterCut {
+    cut: u16,
+    phase: super::PhaseName,
+    subtitle_hold: u16,
+    consumed: usize,
+    cell_hold: u16,
+    early_end: i32,
+}
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
-struct GlyphOnCut(usize, u16, u16, String);
+struct GlyphOnCut {
+    cut: usize,
+    x: u16,
+    y: u16,
+    name: String,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct ForegroundTile {
@@ -279,7 +300,7 @@ impl ProgramVector {
 
     fn check_observations(&self, trace: &[Frame<'_>], names: &[String]) {
         for expected in &self.after {
-            let &AfterCut(cut, ..) = expected;
+            let cut = expected.cut;
             let phase = trace
                 .get(usize::from(cut))
                 .expect("the observed cut is traced")
@@ -295,15 +316,13 @@ impl ProgramVector {
             );
         }
         let tiles = &trace.last().unwrap().after.foreground;
-        for &GlyphRow(x, y, ref name) in &self.last_tiles {
-            let tile = tiles
-                .iter()
-                .find(|tile| tile.cell == Pair { x, y })
-                .unwrap();
+        for row in &self.last_tiles {
+            let cell = Pair { x: row.x, y: row.y };
+            let tile = tiles.iter().find(|tile| tile.cell == cell).unwrap();
             let actual = names
                 .get(usize::from(tile.glyph.picture.index()))
                 .expect("the tile glyph is named");
-            assert_eq!(name, actual, "{} tile ({x}, {y})", self.id);
+            assert_eq!(&row.name, actual, "{} tile ({}, {})", self.id, row.x, row.y);
         }
     }
 
@@ -330,36 +349,52 @@ impl ProgramVector {
         assert_eq!(starts, self.start_on, "{} starts", self.id);
     }
 
+    fn finished(&self, cut: u16, phase: super::PhaseName) -> AfterCut {
+        AfterCut {
+            cut,
+            phase,
+            subtitle_hold: 0,
+            consumed: self.cells.len(),
+            cell_hold: 0,
+            early_end: -1,
+        }
+    }
+
     fn progress(&self, cut: u16, phase: WarningPhase) -> AfterCut {
         use super::PhaseName;
         match phase {
             WarningPhase::SubtitleWait { subtitle, english } => {
                 let super::CellProgress { consumed, hold } = cell_progress(english);
-                AfterCut(
+                AfterCut {
                     cut,
-                    PhaseName::SubtitleWait,
-                    subtitle.hold.get(),
+                    phase: PhaseName::SubtitleWait,
+                    subtitle_hold: subtitle.hold.get(),
                     consumed,
-                    hold,
-                    -1,
-                )
+                    cell_hold: hold,
+                    early_end: -1,
+                }
             }
             WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
                 let super::CellProgress { consumed, hold } = cell_progress(english);
-                AfterCut(cut, PhaseName::Typing, 0, consumed, hold, -1)
+                AfterCut {
+                    cut,
+                    phase: PhaseName::Typing,
+                    subtitle_hold: 0,
+                    consumed,
+                    cell_hold: hold,
+                    early_end: -1,
+                }
             }
-            WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => AfterCut(
+            WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => AfterCut {
                 cut,
-                PhaseName::Typing,
-                0,
-                self.cells.len(),
-                0,
-                i32::from(rest.get()),
-            ),
-            WarningPhase::EscapeReady => {
-                AfterCut(cut, PhaseName::EscapeReady, 0, self.cells.len(), 0, -1)
-            }
-            WarningPhase::Escape => AfterCut(cut, PhaseName::Escape, 0, self.cells.len(), 0, -1),
+                phase: PhaseName::Typing,
+                subtitle_hold: 0,
+                consumed: self.cells.len(),
+                cell_hold: 0,
+                early_end: i32::from(rest.get()),
+            },
+            WarningPhase::EscapeReady => self.finished(cut, PhaseName::EscapeReady),
+            WarningPhase::Escape => self.finished(cut, PhaseName::Escape),
             WarningPhase::WarningReady | WarningPhase::SettingArt(_) | WarningPhase::Heading(_) => {
                 panic!("{} got {phase:?} on cut {cut}", self.id)
             }
@@ -367,15 +402,14 @@ impl ProgramVector {
     }
 }
 
-fn glyph_on_cut(cut: usize, GlyphRow(x, y, name): GlyphRow) -> GlyphOnCut {
-    GlyphOnCut(cut, x, y, name)
+fn glyph_on_cut(cut: usize, GlyphRow { x, y, name }: GlyphRow) -> GlyphOnCut {
+    GlyphOnCut { cut, x, y, name }
 }
 
 fn named_glyph(row: &GlyphRow, names: &mut Vec<String>) -> PositionedGlyph {
-    let &GlyphRow(x, y, ref name) = row;
     PositionedGlyph {
-        cell: Pair { x, y },
-        glyph: named_look(name, names),
+        cell: Pair { x: row.x, y: row.y },
+        glyph: named_look(&row.name, names),
     }
 }
 
