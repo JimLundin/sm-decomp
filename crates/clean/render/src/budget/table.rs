@@ -41,17 +41,11 @@ impl TableSize {
 
     #[must_use]
     pub const fn reaches_the_end(self, SlotsUsed(used): SlotsUsed, Pieces(pieces): Pieces) -> bool {
-        match used.checked_add(pieces) {
-            Some(end) => end >= self.slots(),
-            None => true,
-        }
+        used.saturating_add(pieces) >= self.slots()
     }
 
-    #[must_use]
-    pub(crate) fn wrapped(self, SlotsUsed(used): SlotsUsed, ahead: u16) -> SlotIndex {
-        let Self(length) = self;
-        let from = used % length;
-        SlotIndex(from.strict_add(ahead % length) % length)
+    pub(super) fn wrapped(self, cursor: u16) -> u16 {
+        cursor % self.0
     }
 
     pub(crate) const fn next(self, SlotsUsed(used): SlotsUsed) -> Next {

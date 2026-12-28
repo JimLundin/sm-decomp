@@ -20,17 +20,21 @@ impl SlotsUsed {
         rules: Rules,
         mode: Placing,
     ) -> Result<Option<Placement>, PastTheReach> {
-        let placement = match (rules.slots.next(*self), mode) {
-            (Next::Free(slot), _) => Placement::Slot(slot),
-            (Next::PastTheEnd(_) | Next::AtTheReach, Placing::Capped) => return Ok(None),
-            (Next::PastTheEnd(setting), _) => Placement::Beyond(setting),
-            (Next::AtTheReach, _) => return Err(PastTheReach),
-        };
-        *self = match mode {
-            Placing::Wrapping => Self(rules.slots.wrapped(*self, 1).get()),
-            Placing::Capped | Placing::Lone => Self(self.0.strict_add(1)),
-        };
-        Ok(Some(placement))
+        let raw = self.0;
+        let placement = match (rules.slots.next(Self(raw)), mode) {
+            (Next::Free(slot), _) => Ok(Some(Placement::Slot(slot))),
+            (Next::PastTheEnd(_) | Next::AtTheReach, Placing::Capped) => Ok(None),
+            (Next::PastTheEnd(setting), _) => Ok(Some(Placement::Beyond(setting))),
+            (Next::AtTheReach, _) => Err(PastTheReach),
+        }?;
+        if placement.is_some() {
+            let advanced = raw.strict_add(1);
+            self.0 = match mode {
+                Placing::Wrapping => rules.slots.wrapped(advanced),
+                Placing::Capped | Placing::Lone => advanced,
+            };
+        }
+        Ok(placement)
     }
 
     pub const fn restore(rules: Rules, raw: u16) -> Result<Self, InvalidCursor> {
