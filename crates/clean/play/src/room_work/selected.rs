@@ -8,8 +8,11 @@ pub struct SelectedSystems<Turn> {
     pub projectiles: Option<Turn>,
 }
 
+/// The number of systems a room-work turn selects, one per field of [`SelectedSystems`].
+const SYSTEMS: usize = 6;
+
 impl<Turn> SelectedSystems<Turn> {
-    pub fn in_order(self) -> core::iter::Flatten<core::array::IntoIter<Option<Turn>, 6>> {
+    pub fn in_order(self) -> core::iter::Flatten<core::array::IntoIter<Option<Turn>, SYSTEMS>> {
         [
             self.movement,
             self.appearance,
