@@ -8,7 +8,7 @@ use super::{
     word,
 };
 use crate::replay::compare::{CompareFault, Observation, compare};
-use crate::replay::flashback::expected as encounter_picture;
+use crate::replay::flashback;
 use crate::replay::light::ObservedLight;
 use crate::replay::played::ReplayStop;
 use crate::replay::{data_failure, result::Outcome, unencodable};
@@ -18,7 +18,7 @@ use ::save_files::RunSnapshot;
 use front_end::{Cartridge, CheckpointContent, FrameInput, Rules};
 use game::exact::save_files::{Format, profile_bytes};
 use game::production::Production;
-use game::production::played::{discovery::CutEnd, frame::State as FrameClock, front_end};
+use game::production::played::{discovery::CutEnd, front_end};
 use game::state::video::Registers;
 use oracle_record::{ApuAccess, ApuAccessKind, FrameRecord};
 use render::light::ScreenLight;
@@ -237,7 +237,7 @@ impl<'a> ObservedCut<'a> {
 #[derive(Clone, Copy)]
 struct IntroFrame<'a> {
     intro: &'a front_end::PlayingIntro,
-    counts: FrameClock,
+    counts: game::production::played::frame::State,
 }
 
 struct Run {
@@ -249,7 +249,7 @@ struct Run {
     row: String,
     admitted: Arc<CheckpointContent>,
     scenes: Scenes,
-    encounter_picture: encounter_picture::Expectations,
+    encounter_picture: flashback::expected::Expectations,
     missile_observations: crate::replay::intro_missiles::Expected,
     discovery_observations: crate::replay::discovery::Played,
     ended: Option<u64>,
@@ -415,7 +415,7 @@ impl Run {
             row: row.to_owned(),
             admitted: shared,
             scenes,
-            encounter_picture: encounter_picture::Expectations::new(image.lorom())?,
+            encounter_picture: flashback::expected::Expectations::new(image.lorom())?,
             missile_observations: crate::replay::intro_missiles::Expected::load(image.lorom())?,
             discovery_observations: crate::replay::discovery::Played::default(),
             ended: None,
@@ -431,19 +431,10 @@ impl Run {
         observed: ObservedCut<'_>,
     ) -> Option<Vec<scenes::intro::CutPermissions>> {
         let intro = self.timing.intro_permissions();
-        if !intro.covers(&self.row, observed.cut) {
-            return None;
-        }
-        let declarations = intro.declarations(observed.cut);
-        if observed.finished() && declarations.is_empty() {
-            None
+        if intro.covers(&self.row, observed.cut) {
+            declared_permissions(intro.declarations(observed.cut), observed)
         } else {
-            Some(
-                declarations
-                    .into_iter()
-                    .map(super::witnesses::IntroPermission::permissions)
-                    .collect(),
-            )
+            None
         }
     }
 
@@ -460,14 +451,7 @@ impl Run {
             } else {
                 DriverUpload::Continuing
             };
-        if upload == DriverUpload::Ended
-            && !matches!(before, front_end::State::PowerOn(power_on) if power_on.position == SOUND_LOADING)
-        {
-            return Err(data_failure(
-                Some(cut),
-                "power-on upload end outside the load",
-            ));
-        }
+        admit_upload(&before, upload, cut)?;
         let pressed = screens::pressed(self.controller);
         let work = match before {
             front_end::State::PowerOn(_) => u16::from(observed.finished()),
@@ -577,12 +561,15 @@ impl Run {
     }
 
     fn admit_queues(&mut self, observed: ObservedCut<'_>) -> Result<(), Outcome> {
-        if self.queues.is_some() {
-            return Ok(());
+        match self.queues {
+            Some(_) => {}
+            None => {
+                self.queues = Some(
+                    Queues::read(observed.previous)
+                        .map_err(|outcome| super::at(observed.cut, outcome))?,
+                );
+            }
         }
-        self.queues = Some(
-            Queues::read(observed.previous).map_err(|outcome| super::at(observed.cut, outcome))?,
-        );
         Ok(())
     }
 
@@ -649,27 +636,37 @@ impl Run {
         report: &front_end::FrameReport,
         observed: ObservedCut<'_>,
     ) -> Result<(), Outcome> {
-        if !self
-            .timing
-            .intro_permissions()
-            .covers(&self.row, observed.cut)
-        {
-            return Ok(());
+        let intro = self.timing.intro_permissions();
+        let boundary =
+            intro_picture_boundary(observed.cut).filter(|_| intro.covers(&self.row, observed.cut));
+        if let Some(expected) = boundary {
+            Self::compare_intro_picture(report, observed, expected)?;
+            self.compare_intro_encounter(observed)?;
         }
-        let Some(expected) = intro_picture_boundary(observed.cut) else {
-            return Ok(());
-        };
-        let cut = observed.cut;
+        Ok(())
+    }
+
+    fn compare_intro_picture(
+        report: &front_end::FrameReport,
+        observed: ObservedCut<'_>,
+        expected: IntroPicture,
+    ) -> Result<(), Outcome> {
         let actual = match report.intro_picture {
             Some(_) => IntroPicture::Published,
             None => IntroPicture::Held,
         };
-        if actual != expected {
-            return Err(Outcome::Difference {
-                cut,
+        if actual == expected {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
+                cut: observed.cut,
                 field: "front-end.intro-picture-publication".into(),
-            });
+            })
         }
+    }
+
+    fn compare_intro_encounter(&self, observed: ObservedCut<'_>) -> Result<(), Outcome> {
+        let cut = observed.cut;
         let front_end::State::Screens(front_end::Screens {
             screen: front_end::Screen::Intro(intro),
             ..
@@ -682,21 +679,32 @@ impl Run {
             .battle
             .as_ref()
             .ok_or(Outcome::CheckpointFailure { cut })?;
-        let draw = encounter_picture::draw(&battle.encounter_draw)
+        let draw = flashback::expected::draw(&battle.encounter_draw)
             .map_err(crate::replay::sprite_refusal(Some(cut)))?;
         let native = self
             .encounter_picture
             .oam(&observed.record.oam)
             .ok_or_else(|| data_failure(Some(cut), "intro encounter drawing"))?;
-        if native != draw {
-            return Err(Outcome::Difference {
+        if native == draw {
+            let composite =
+                super::intro::flashback_composite_row(observed.record, &intro.scene.colours)?;
+            differs(&[composite.expected], &[composite.actual], cut)
+        } else {
+            Err(Outcome::Difference {
                 cut,
                 field: "front-end.intro-encounter-draw".into(),
-            });
+            })
         }
-        let composite =
-            super::intro::flashback_composite_row(observed.record, &intro.scene.colours)?;
-        differs(&[composite.expected], &[composite.actual], cut)
+    }
+
+    fn compare_pad(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+        let held = word(&record.wram, source::JOYPAD1_LASTKEYS)?;
+        let pressed = word(&record.wram, source::JOYPAD1_NEWKEYS)?;
+        if held == self.controller.held && pressed == self.controller.pressed {
+            Ok(())
+        } else {
+            Err(data_failure(Some(cut), "played pad alignment"))
+        }
     }
 
     fn compare_screens(
@@ -706,13 +714,8 @@ impl Run {
     ) -> Result<(), Outcome> {
         let ObservedCut { record, cut, .. } = observed;
         self.controller = self.controller.read(record);
-        if polled(record)
-            && (
-                word(&record.wram, source::JOYPAD1_LASTKEYS)?,
-                word(&record.wram, source::JOYPAD1_NEWKEYS)?,
-            ) != (self.controller.held, self.controller.pressed)
-        {
-            return Err(data_failure(Some(cut), "played pad alignment"));
+        if polled(record) {
+            self.compare_pad(record, cut)?;
         }
         let sound_queues = if matches!(after.screen, front_end::Screen::Intro(_))
             && super::intro::delivery::selected_picture(&record.wram)?
@@ -758,7 +761,7 @@ impl Run {
     fn compare_intro_random(
         &self,
         observed: ObservedCut<'_>,
-        counts: FrameClock,
+        counts: game::production::played::frame::State,
         pairs: &mut screens::Pairs,
     ) -> Result<(), Outcome> {
         if self
@@ -922,6 +925,35 @@ impl Run {
             pairs.actual.extend(missiles.actual);
         }
         Ok(())
+    }
+}
+
+fn admit_upload(before: &front_end::State, upload: DriverUpload, cut: u64) -> Result<(), Outcome> {
+    if upload == DriverUpload::Ended
+        && !matches!(before, front_end::State::PowerOn(power_on) if power_on.position == SOUND_LOADING)
+    {
+        Err(data_failure(
+            Some(cut),
+            "power-on upload end outside the load",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+fn declared_permissions(
+    declarations: Vec<super::witnesses::IntroPermission>,
+    observed: ObservedCut<'_>,
+) -> Option<Vec<scenes::intro::CutPermissions>> {
+    if observed.finished() && declarations.is_empty() {
+        None
+    } else {
+        Some(
+            declarations
+                .into_iter()
+                .map(super::witnesses::IntroPermission::permissions)
+                .collect(),
+        )
     }
 }
 
