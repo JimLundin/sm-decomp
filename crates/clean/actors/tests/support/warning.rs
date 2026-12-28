@@ -126,8 +126,8 @@ impl WarningRow {
         }
     }
 
-    fn record(state: WarningState, lettering: &CompactLettering) -> Self {
-        let blank = Self {
+    const fn blank(state: WarningState) -> Self {
+        Self {
             phase: PhaseName::WarningReady,
             glow: state.glow.get(),
             loaded: None,
@@ -136,7 +136,26 @@ impl WarningRow {
             wait: None,
             beat: None,
             typing: None,
-        };
+        }
+    }
+
+    const fn named(self, phase: PhaseName) -> Self {
+        Self { phase, ..self }
+    }
+
+    fn early_end(self, rest: WarningTerminalRest, lettering: &CompactLettering) -> Self {
+        Self {
+            phase: PhaseName::Typing,
+            consumed: Some(lettering.english.cells.steps().len().saturating_sub(1)),
+            wait: Some(rest.get()),
+            beat: lettering.silent_after.last().copied(),
+            typing: Some(TypingProgress::EarlyEnd),
+            ..self
+        }
+    }
+
+    fn record(state: WarningState, lettering: &CompactLettering) -> Self {
+        let blank = Self::blank(state);
         match state.phase {
             WarningPhase::WarningReady => blank,
             WarningPhase::SettingArt(progress) => Self {
@@ -158,27 +177,14 @@ impl WarningRow {
                 }
                 .with_english(english, lettering)
             }
-            WarningPhase::Typing(WarningTypingProgress::Running(english)) => Self {
-                phase: PhaseName::Typing,
-                ..blank
+            WarningPhase::Typing(WarningTypingProgress::Running(english)) => blank
+                .named(PhaseName::Typing)
+                .with_english(english, lettering),
+            WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => {
+                blank.early_end(rest, lettering)
             }
-            .with_english(english, lettering),
-            WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => Self {
-                phase: PhaseName::Typing,
-                consumed: Some(lettering.english.cells.steps().len().saturating_sub(1)),
-                wait: Some(rest.get()),
-                beat: lettering.silent_after.last().copied(),
-                typing: Some(TypingProgress::EarlyEnd),
-                ..blank
-            },
-            WarningPhase::EscapeReady => Self {
-                phase: PhaseName::EscapeReady,
-                ..blank
-            },
-            WarningPhase::Escape => Self {
-                phase: PhaseName::Escape,
-                ..blank
-            },
+            WarningPhase::EscapeReady => blank.named(PhaseName::EscapeReady),
+            WarningPhase::Escape => blank.named(PhaseName::Escape),
         }
     }
 
