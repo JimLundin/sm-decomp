@@ -28,7 +28,7 @@ const GROUND_TURNS: &[Action] = &[
     Action::Turning(Turn::Ground),
     Action::Turning(Turn::MoonwalkJump),
 ];
-pub(crate) static ENTERING: &[Entering] = &[
+pub(crate) const ENTERING: &[Entering] = &[
     Entering {
         into: PoseSet::doing(BODY_CROUCHED, &[Action::Unmorphing]),
         from: Part::AnyBut(&[Action::Unmorphing]),
@@ -49,7 +49,7 @@ pub(crate) static ENTERING: &[Entering] = &[
     },
 ];
 
-pub(crate) static CLASSES: &[Class] = &[
+pub(crate) const CLASSES: &[Class] = &[
     Class {
         poses: PoseSet::doing(BODY_CROUCHED, &[Action::Crouching, Action::Unmorphing]),
         is: &SHAPING,

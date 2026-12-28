@@ -284,17 +284,17 @@ fn row_after(outputs: &FrameOutputs, id: &str) -> Fixture {
     let taken = FIXTURES
         .into_iter()
         .find(|&fixture| row(red_level(fixture)) == colours);
-    let Some(fixture) = taken else {
-        panic!("{id}: expected her row to take a fixture, found {colours:?}");
-    };
-    fixture
+    match taken {
+        Some(fixture) => fixture,
+        None => panic!("{id}: expected her row to take a fixture, found {colours:?}"),
+    }
 }
 
 fn hurt_count(frames: u8) -> HurtCount {
-    let Some(count) = HurtCount::new(frames) else {
-        panic!("expected a hurt count of 0 to 59, found {frames}");
-    };
-    count
+    match HurtCount::new(frames) {
+        Some(count) => count,
+        None => panic!("expected a hurt count of 0 to 59, found {frames}"),
+    }
 }
 
 fn check_sounds(vector: &HurtVector, outputs: &FrameOutputs) {

@@ -289,10 +289,10 @@ impl NamedMemory {
 }
 
 fn cannon_delay(frames: u8) -> CannonDelay {
-    let Some(delay) = CannonDelay::new(frames) else {
-        panic!("expected a cannon delay of 0 to 2 frames, found {frames}");
-    };
-    delay
+    match CannonDelay::new(frames) {
+        Some(delay) => delay,
+        None => panic!("expected a cannon delay of 0 to 2 frames, found {frames}"),
+    }
 }
 
 #[derive(Deserialize)]
@@ -462,24 +462,24 @@ const fn upright(action: Action) -> Figure {
 }
 
 fn hold(frames: u8) -> Hold {
-    let Some(hold) = Hold::new(frames) else {
-        panic!("expected a hold of 1 to 127 frames, found {frames}");
-    };
-    hold
+    match Hold::new(frames) {
+        Some(hold) => hold,
+        None => panic!("expected a hold of 1 to 127 frames, found {frames}"),
+    }
 }
 
 fn shown(frames: u8) -> ShownFrames {
-    let Some(shown) = ShownFrames::new(frames) else {
-        panic!("expected 1 to 126 frames shown, found {frames}");
-    };
-    shown
+    match ShownFrames::new(frames) {
+        Some(shown) => shown,
+        None => panic!("expected 1 to 126 frames shown, found {frames}"),
+    }
 }
 
 fn slowdown(frames: u8) -> ClipSlowdown {
-    let Some(slowdown) = ClipSlowdown::new(frames) else {
-        panic!("expected a slowdown of 0 to 3 frames, found {frames}");
-    };
-    slowdown
+    match ClipSlowdown::new(frames) {
+        Some(slowdown) => slowdown,
+        None => panic!("expected a slowdown of 0 to 3 frames, found {frames}"),
+    }
 }
 
 fn rules(given: &RulesTable) -> AppearanceRules {
@@ -512,10 +512,10 @@ fn rules(given: &RulesTable) -> AppearanceRules {
 }
 
 fn stage_laps(count: u8) -> Laps {
-    let Some(laps) = Laps::new(count) else {
-        panic!("expected a stage of 1 lap or more, found {count}");
-    };
-    laps
+    match Laps::new(count) {
+        Some(laps) => laps,
+        None => panic!("expected a stage of 1 lap or more, found {count}"),
+    }
 }
 
 fn clip(table: &ClipTable, frames: impl IntoIterator<Item = (Step, MountedFrame)>) -> Clip {
@@ -567,10 +567,10 @@ const UNTOUCHED_COLOURS: ColourSequences = ColourSequences {
 };
 
 fn whole_energy(count: u16) -> WholeEnergy {
-    let Some(energy) = WholeEnergy::new(count) else {
-        panic!("expected an energy of 0 to 32767, found {count}");
-    };
-    energy
+    match WholeEnergy::new(count) {
+        Some(energy) => energy,
+        None => panic!("expected an energy of 0 to 32767, found {count}"),
+    }
 }
 
 fn initialized() -> Appearance {
@@ -714,10 +714,10 @@ struct Library {
 
 impl Library {
     fn clip(&self, name: &str) -> &Clip {
-        let Some(clip) = self.clips.get(name) else {
-            panic!("expected a clip named {name}");
-        };
-        clip
+        match self.clips.get(name) {
+            Some(clip) => clip,
+            None => panic!("expected a clip named {name}"),
+        }
     }
 
     const fn without_clips(&self) -> VectorContent<'_> {
@@ -800,17 +800,17 @@ fn inputs(given: &VectorInputs) -> Inputs {
 }
 
 fn sounds_waiting(count: u8) -> SoundsWaiting {
-    let Some(waiting) = SoundsWaiting::new(count) else {
-        panic!("expected 0 to 15 sounds waiting, found {count}");
-    };
-    waiting
+    match SoundsWaiting::new(count) {
+        Some(waiting) => waiting,
+        None => panic!("expected 0 to 15 sounds waiting, found {count}"),
+    }
 }
 
 fn charge(frames: u16) -> Charge {
-    let Some(charge) = Charge::new(frames) else {
-        panic!("expected a charge of 0 to 32767 frames, found {frames}");
-    };
-    charge
+    match Charge::new(frames) {
+        Some(charge) => charge,
+        None => panic!("expected a charge of 0 to 32767 frames, found {frames}"),
+    }
 }
 
 enum ClipRole {

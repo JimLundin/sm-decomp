@@ -294,11 +294,12 @@ impl Samus {
             };
         }
         let forward = seen(frame.pad, start.pose.facing).any(FORWARD);
-        self.knockback.start_push(if recoil == Recoil::Recoils && forward {
-            Push::Down
-        } else {
-            Push::Up
-        });
+        self.knockback
+            .start_push(if recoil == Recoil::Recoils && forward {
+                Push::Down
+            } else {
+                Push::Up
+            });
         let taken = if recoil == Recoil::Recoils {
             Selection::only(recoiling(start.pose.facing))
         } else {

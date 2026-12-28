@@ -318,6 +318,23 @@ impl Axis {
         Moved { to, ..moved }
     }
 
+    fn shorten(&mut self, block: Block) {
+        let Block::Slope(slope) = block else {
+            return;
+        };
+        if self.probe != Probe::Walk || slope.faces != SlopeFaces::Floor {
+            return;
+        }
+        let cut = if is_positive_heading(self.heading) {
+            self.dist.to_8_8()
+        } else {
+            -(-self.dist).to_8_8()
+        };
+        let Wrapping(distance) = cut;
+        let types::SlopeFactor(factor) = slope.factor;
+        self.dist = Wrapping(u32::from(distance)) * Wrapping(u32::from(factor));
+    }
+
     fn unblocked(&self) -> Moved {
         let moved = self.put(self.ahead(self.to().pixel()), self.to().sub(), None);
         Moved {
@@ -491,23 +508,6 @@ impl<W: World> MovementTurn<'_, W> {
             .collect()
     }
 
-    fn shorten(a: &mut Axis, block: Block) {
-        let Block::Slope(slope) = block else {
-            return;
-        };
-        if a.probe != Probe::Walk || slope.faces != SlopeFaces::Floor {
-            return;
-        }
-        let cut = if is_positive_heading(a.heading) {
-            a.dist.to_8_8()
-        } else {
-            -(-a.dist).to_8_8()
-        };
-        let Wrapping(distance) = cut;
-        let types::SlopeFactor(factor) = slope.factor;
-        a.dist = Wrapping(u32::from(distance)) * Wrapping(u32::from(factor));
-    }
-
     fn enemies(&self, a: &Axis) -> Option<Moved> {
         self.world.solid_enemies().iter().find_map(|&e| a.enemy(e))
     }
@@ -543,8 +543,11 @@ impl<W: World> MovementTurn<'_, W> {
         Ok(Moved { to, ..moved })
     }
 
-    fn terrain_move(&mut self, mut a: Axis) -> Asked<Moved, W> {
-        a.terrain_target = Some(a.to());
+    fn terrain_move(&mut self, aimed: Axis) -> Asked<Moved, W> {
+        let mut a = Axis {
+            terrain_target: Some(aimed.to()),
+            ..aimed
+        };
         let stopped = if a.probe == Probe::Enemies {
             None
         } else {
@@ -598,7 +601,7 @@ impl<W: World> MovementTurn<'_, W> {
             room_cell,
         };
         self.reached.push(reached);
-        Self::shorten(axis, block);
+        axis.shorten(block);
         if matches!(block, Block::Answered) && self.touch(reached)? == TouchPassage::Open {
             return Ok(None);
         }
@@ -610,10 +613,12 @@ impl<W: World> MovementTurn<'_, W> {
         Ok(axis.stop(block, across))
     }
 
-    pub(crate) fn sideways(&mut self, mut axis: Axis) -> Asked<Moved, W> {
+    pub(crate) fn sideways(&mut self, axis: Axis) -> Asked<Moved, W> {
         let limit = fixed(self.rules.move_limit, axis.dist.sub());
-        axis.dist = axis.dist.min(limit);
-        self.go(axis)
+        self.go(Axis {
+            dist: axis.dist.min(limit),
+            ..axis
+        })
     }
 
     pub(crate) fn probe_vertical(&mut self, axis: Axis) -> Asked<Moved, W> {
