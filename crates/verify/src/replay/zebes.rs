@@ -493,10 +493,10 @@ pub(crate) fn expected(
     };
     let stage = stage(current, flow)?;
     let route = match flow {
-        SCENE_FLOW => Route::Flight,
-        LOADING_FLOW => Route::Loading,
-        _ => return Err(data_failure(Some(current.index), "flight observed route")),
-    };
+        SCENE_FLOW => Ok(Route::Flight),
+        LOADING_FLOW => Ok(Route::Loading),
+        _ => Err(data_failure(Some(current.index), "flight observed route")),
+    }?;
     let start = destination(w(DESTINATION)?)
         .ok_or_else(|| data_failure(Some(current.index), "flight observed destination"))?;
     let mut semantics = Vec::from([
