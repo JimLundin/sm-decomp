@@ -216,13 +216,15 @@ exact!(
 );
 impl<T: Expect> Expect for [T] {
     fn check(&self, actual: &Self, path: &str) -> Result<(), String> {
-        if self.len() != actual.len() {
-            return Err(format!(
+        if self.len() == actual.len() {
+            Ok(())
+        } else {
+            Err(format!(
                 "{path} expected {} items actual {}",
                 self.len(),
                 actual.len()
-            ));
-        }
+            ))
+        }?;
         for (i, (e, a)) in self.iter().zip(actual).enumerate() {
             e.check(a, &format!("{path}[{i}]"))?;
         }
@@ -2112,13 +2114,7 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
         .ok_or("the spawned shot has no body")?;
     let protection = events
         .iter()
-        .find_map(|e| {
-            if let Event::Protection(n) = e {
-                Some(n.0)
-            } else {
-                None
-            }
-        })
+        .find_map(intro_protection)
         .ok_or("missing protection request")?;
     Ok(SpawnAfter {
         launch: Some(CannonLaunch::Spawned(slot_number(s))),
@@ -2537,8 +2533,10 @@ fn draw_view(r: &DrawBefore, s: &State) -> Result<DrawView, String> {
                 .iter()
                 .any(|(slot, shot)| shot.body().is_some() && !transformed.contains_key(&slot))
             {
-                return Err("missing transformed centre".into());
-            }
+                Err("missing transformed centre".to_owned())
+            } else {
+                Ok(())
+            }?;
             let centres = EnumMap::from_fn(|slot| match transformed.get(&slot) {
                 Some(&centre) => ScreenCentre(axes(centre)),
                 None => ScreenCentre(Pair { x: 0, y: 0 }),
