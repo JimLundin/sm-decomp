@@ -365,11 +365,11 @@ impl OrdinaryRoom for OrdinaryReceivers {
         Ok(Camera { subject })
     }
 
-    fn body(&mut self, candidate: &Candidate, camera: &Camera) -> Result<Body, Refused> {
+    fn body(&mut self, candidate: &Candidate, &camera: &Camera) -> Result<Body, Refused> {
         self.visit(Visit::Body, Some(candidate.sample))?;
         Ok(Body {
             report: candidate.sample.earlier_report,
-            camera: *camera,
+            camera,
         })
     }
 
@@ -413,13 +413,13 @@ impl OrdinaryRoom for OrdinaryReceivers {
     fn door(
         &mut self,
         candidate: &Candidate,
-        camera: &Camera,
+        &camera: &Camera,
         hud_state: &HudState,
     ) -> Result<Exports, Refused> {
         self.visit(Visit::Door, Some(candidate.sample))?;
         self.door_read = Some(DoorRead {
             candidate: candidate.sample,
-            camera: *camera,
+            camera,
             hud_state: hud_state.clone(),
         });
         Ok(door_exports())
@@ -744,7 +744,7 @@ fn a_refusal_at_each_ordinary_receiver_withholds_every_later_one() {
             let run = run_ordinary(player, Some(refused));
             let stop = order
                 .iter()
-                .position(|visit| *visit == refused)
+                .position(|visit| visit == &refused)
                 .expect("expected each fallible receiver in the full order");
             assert_eq!(
                 run.room.visits(),

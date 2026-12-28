@@ -67,6 +67,7 @@ impl TrackPosition {
                 cursor: cursor.saturating_add(1),
             },
             Self::Repeated {
+
                 phrase,
                 cursor,
                 remaining,
@@ -213,6 +214,7 @@ impl TrackState {
                 duration,
                 articulation,
             } => self.set_timing(*duration, articulation.as_ref()),
+
             &MusicEvent::Tone(pitch) => self.pitch = pitch,
             &MusicEvent::Loudness(value) => self.loudness = Loudness(fractional(value)),
             &MusicEvent::Ramp { turns, target } => {
@@ -222,17 +224,12 @@ impl TrackState {
             &MusicEvent::Offset(offset) => self.offset = offset,
             &MusicEvent::MasterLoudness(value) => mix.master = Loudness(fractional(value)),
             &MusicEvent::Percussion(set) => mix.percussion = set,
-            MusicEvent::EchoMix {
-                voices,
+            &MusicEvent::EchoMix {
+                ref voices,
                 left,
                 right,
-            } => mix.set_echo_mix(
-                voices,
-                EchoLevels {
-                    left: *left,
-                    right: *right,
-                },
-            ),
+            } => mix.set_echo_mix(voices, EchoLevels { left, right }),
+
             &MusicEvent::EchoSpace {
                 delay,
                 feedback,

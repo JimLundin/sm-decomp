@@ -125,8 +125,9 @@ impl RoomSound {
         hud: &[HudEvent],
         offers: OrdinarySoundOffers,
     ) -> Result<RoomSoundReport, EffectRefusal> {
-        let hud_clicks = hud.iter().filter_map(|event| match *event {
-            HudEvent::Click(offer) => Some(offer),
+        let hud_clicks = hud.iter().filter_map(|event| match event {
+            &HudEvent::Click(offer) => Some(offer),
+
             HudEvent::Switched { .. } => None,
         });
         offer_all(

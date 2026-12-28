@@ -500,9 +500,9 @@ fn intro_choices(graph: &TrackContent) -> IntroChoices {
                 duration: duration.0.get(),
                 ..choices
             },
-            MusicEvent::Ramp { turns, target } => IntroChoices {
+            &MusicEvent::Ramp { turns, target } => IntroChoices {
                 ramp_length: turns.get(),
-                ramp_target: *target,
+                ramp_target: target,
                 ..choices
             },
             MusicEvent::Tone(_)
@@ -602,15 +602,15 @@ fn check_choice(id: &str, event: &MusicEvent, declared: &Choices<'_>) {
         MusicEvent::Timbre(v) => agree(id, "value", declared.value, v.0),
         MusicEvent::Offset(_) => agree(id, "value", declared.value, 0),
         &MusicEvent::Percussion(v) => agree(id, "value", declared.value, v),
-        MusicEvent::EchoMix {
-            voices: selected,
+        &MusicEvent::EchoMix {
+            voices: ref selected,
             left,
             right,
         } => {
             let declared_voices = declared.voices.expect("echo-mix voices");
             assert_eq!(selected, declared_voices, "{id} voices");
-            agree(id, "left", declared.left, *left);
-            agree(id, "right", declared.right, *right);
+            agree(id, "left", declared.left, left);
+            agree(id, "right", declared.right, right);
         }
         &MusicEvent::EchoSpace {
             delay,

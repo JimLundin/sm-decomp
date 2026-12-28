@@ -689,7 +689,7 @@ impl WallJump {
 
 impl AppearanceContent for WallJump {
     fn clip(&self, figure: &Figure) -> Option<&Clip> {
-        if *figure == self.figure {
+        if figure == &self.figure {
             Some(&self.clip)
         } else {
             None

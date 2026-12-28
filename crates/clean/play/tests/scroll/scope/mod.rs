@@ -588,7 +588,7 @@ fn install_scroll_places(carried: &mut Carried, case: &PlacesCase, placement: &P
             .blocks
             .places
             .iter()
-            .rposition(|place| *place == Place::Free)
+            .rposition(|place| place == &Place::Free)
             .expect("each authored scroll needs a place");
         let scroll = Placement::Scroll {
             cell: xy(row.cell),
@@ -612,7 +612,7 @@ fn install_scroll_places(carried: &mut Carried, case: &PlacesCase, placement: &P
         .0
         .iter_mut()
         .rev()
-        .filter(|place| **place == Place::Free)
+        .filter(|place| matches!(place, Place::Free))
         .take(case.reserved)
     {
         *place = Place::HeldUntilRun;
