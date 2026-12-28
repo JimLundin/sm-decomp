@@ -309,6 +309,17 @@ fn hurt_offer(cue: CueId) -> EffectOffer {
     }
 }
 
+const SPIN_RESTARTS: [CueId; 3] = [CueId::PlainSpin, CueId::SpaceJump, CueId::ScrewAttack];
+
+fn hurt_offer(cue: CueId) -> EffectOffer {
+    if cue == CueId::Hurt {
+        EffectOffer::usual(cue)
+    } else {
+        assert_ne!(SPIN_RESTARTS.iter().position(|&spin| spin == cue), None);
+        EffectOffer::new(cue, EffectOccasion::HurtSpinRestart)
+    }
+}
+
 fn check_sounds(vector: &HurtVector, outputs: &FrameOutputs) {
     let id = &vector.id;
     let expected: Vec<EffectOffer> = vector
