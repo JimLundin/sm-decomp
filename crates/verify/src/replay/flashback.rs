@@ -190,7 +190,7 @@ fn an_observed_actor_turn_survives_a_held_input_clock() -> Result<(), Outcome> {
     assert!(
         !inputs::timing(&pending, &current, first_turn, inputs::CutPhase::Ongoing)
             .unwrap()
-            .takes_turn()
+            .is_actor_turn()
     );
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let native = expected::Expectations::new(rom.lorom()).unwrap();

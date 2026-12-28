@@ -41,7 +41,7 @@ pub(crate) struct Timing {
 }
 
 impl Timing {
-    pub(crate) const fn takes_turn(self) -> bool {
+    pub(crate) const fn is_actor_turn(self) -> bool {
         matches!(self.permission, Permission::Actor)
     }
 }
@@ -59,17 +59,31 @@ pub(crate) fn timing(
     phase: CutPhase,
 ) -> Result<Timing, Outcome> {
     if phase == CutPhase::Setup {
-        if super::super::played::platform::finished(current)
-            || word(current, 0x1a57) == 0
-            || word(current, 0x1f51) != 0xb250
-        {
-            return Err(data_failure(Some(cut), "flashback interrupted setup"));
-        }
-        return Ok(Timing {
+        setup_timing(current, cut)
+    } else {
+        running_timing(previous, current, cut)
+    }
+}
+
+fn setup_timing(current: &FrameRecord, cut: u64) -> Result<Timing, Outcome> {
+    if super::super::played::platform::finished(current)
+        || word(current, 0x1a57) == 0
+        || word(current, 0x1f51) != 0xb250
+    {
+        Err(data_failure(Some(cut), "flashback interrupted setup"))
+    } else {
+        Ok(Timing {
             permission: Permission::Start,
             finished: CutEnd::Unfinished,
-        });
+        })
     }
+}
+
+fn running_timing(
+    previous: &FrameRecord,
+    current: &FrameRecord,
+    cut: u64,
+) -> Result<Timing, Outcome> {
     let actor = word(current, CINEMATIC_FRAME) != word(previous, CINEMATIC_FRAME);
     let finished = super::super::played::platform::finished(current);
     if finished != (word(current, FRAME_COUNT) != word(previous, FRAME_COUNT))
@@ -153,42 +167,45 @@ impl Inputs {
     ) -> Result<(), Outcome> {
         let work = match timing.permission {
             Permission::Start => Work::Start(self.background_y),
-            Permission::Actor => Work::Turn {
-                parity: if word(current, CINEMATIC_FRAME) & 1 == 0 {
-                    Parity::Even
-                } else {
-                    Parity::Odd
-                },
-                dissolve: if word(current, RETURN_DISSOLVE) == 0 {
-                    ReturnDissolve::ReachesZero
-                } else {
-                    ReturnDissolve::Continuing
-                },
-                play: RoomPlay {
-                    samus_x: Wrapping(word(current, SAMUS_X)),
-                    shots: match &self.last_actor {
-                        Some(history) => missiles(history, current, cut)?,
-                        None => missiles(&MissileHistory::read(previous), current, cut)?,
-                    },
-                },
-            },
+            Permission::Actor => self.turn(previous, current, cut)?,
             Permission::Held => Work::Held,
         };
-        let camera = match timing.finished {
-            CutEnd::Finished => Some(Pair {
-                x: Wrapping(word(current, 0x0911)),
-                y: Wrapping(word(current, 0x0915)),
-            }),
-            CutEnd::Unfinished => None,
-        };
+        let camera = finished_camera(timing.finished, current);
         self.tape.push(RecordedCut {
             input: Input { work, camera },
             reached,
         });
-        if timing.takes_turn() {
+        if timing.is_actor_turn() {
             self.last_actor = Some(MissileHistory::read(current));
         }
         Ok(())
+    }
+
+    fn turn(
+        &self,
+        previous: &FrameRecord,
+        current: &FrameRecord,
+        cut: u64,
+    ) -> Result<Work, Outcome> {
+        Ok(Work::Turn {
+            parity: if word(current, CINEMATIC_FRAME) & 1 == 0 {
+                Parity::Even
+            } else {
+                Parity::Odd
+            },
+            dissolve: if word(current, RETURN_DISSOLVE) == 0 {
+                ReturnDissolve::ReachesZero
+            } else {
+                ReturnDissolve::Continuing
+            },
+            play: RoomPlay {
+                samus_x: Wrapping(word(current, SAMUS_X)),
+                shots: match &self.last_actor {
+                    Some(history) => missiles(history, current, cut)?,
+                    None => missiles(&MissileHistory::read(previous), current, cut)?,
+                },
+            },
+        })
     }
 
     pub(super) fn reached_colours(&self, cut: u64) -> Result<Option<Reached>, Outcome> {
@@ -226,12 +243,23 @@ impl Inputs {
     }
 }
 
+fn finished_camera(finished: CutEnd, current: &FrameRecord) -> Option<Pair<Px>> {
+    match finished {
+        CutEnd::Finished => Some(Pair {
+            x: Wrapping(word(current, 0x0911)),
+            y: Wrapping(word(current, 0x0915)),
+        }),
+        CutEnd::Unfinished => None,
+    }
+}
+
 fn centre(record: &FrameRecord, slot: usize) -> u32 {
     (u32::from(word(record, SHOT_X.saturating_add(slot))) << 16)
         | u32::from(word(record, SHOT_SUB_X.saturating_add(slot)))
 }
 
 struct MissileMotion {
+    id: ShotId,
     x: u32,
     velocity: i32,
 }
@@ -268,7 +296,11 @@ impl RecordedMissile {
                 Some(cut),
                 "flashback missile candidate alignment",
             )),
-            RecordedMotion::Flight { x, velocity } => Ok(Some(MissileMotion { x, velocity })),
+            RecordedMotion::Flight { x, velocity } => Ok(Some(MissileMotion {
+                id: self.id,
+                x,
+                velocity,
+            })),
         }
     }
 }
@@ -316,44 +348,61 @@ fn missiles(
         .stock
         .checked_sub(word(current, MISSILES))
         .ok_or_else(bad)?;
-    let born = match debit {
-        0 => None,
-        1 if history.pose == 2 => Some(
-            history
-                .shots
-                .iter()
-                .find(|shot| shot.damage == 0)
-                .ok_or_else(bad)?
-                .id,
-        ),
-        _ => return Err(bad()),
-    };
-    let mut shots = Vec::new();
-    for prior in history.shots.iter().rev() {
-        let id = prior.id;
-        let candidate = if born == Some(id) {
-            Some(MissileMotion {
-                x: u32::from(history.x.wrapping_sub(11)) << 16,
-                velocity: -256,
-            })
-        } else {
-            prior.motion(cut)?
-        };
-        let Some(MissileMotion { x, velocity }) = candidate else {
-            continue;
-        };
-        let next_x = x.wrapping_add_signed(velocity << 8);
-        let ShotId(number) = id;
-        let slot = usize::from(number).saturating_mul(2);
-        if next_x != centre(current, slot) {
-            return Err(bad());
-        }
+    let born = match (debit, history.pose) {
+        (0, _) => Ok(None),
+        (1, 2) => history
+            .shots
+            .iter()
+            .find(|shot| shot.damage == 0)
+            .map(|shot| Some(shot.id))
+            .ok_or_else(bad),
+        _ => Err(bad()),
+    }?;
+    history
+        .shots
+        .iter()
+        .rev()
+        .filter_map(|prior| prior_motion(prior, born, history.x, cut).transpose())
+        .map(|motion| motion.and_then(|flight| advanced_shot(flight, current, cut)))
+        .collect()
+}
+
+fn prior_motion(
+    prior: &RecordedMissile,
+    born: Option<ShotId>,
+    launch_x: u16,
+    cut: u64,
+) -> Result<Option<MissileMotion>, Outcome> {
+    if born == Some(prior.id) {
+        Ok(Some(MissileMotion {
+            id: prior.id,
+            x: u32::from(launch_x.wrapping_sub(11)) << 16,
+            velocity: -256,
+        }))
+    } else {
+        prior.motion(cut)
+    }
+}
+
+fn advanced_shot(
+    MissileMotion { id, x, velocity }: MissileMotion,
+    current: &FrameRecord,
+    cut: u64,
+) -> Result<ShotCandidate, Outcome> {
+    let next_x = x.wrapping_add_signed(velocity << 8);
+    let ShotId(number) = id;
+    let slot = usize::from(number).saturating_mul(2);
+    if next_x == centre(current, slot) {
         let [_, _, lo, hi] = next_x.to_le_bytes();
-        shots.push(ShotCandidate {
+        Ok(ShotCandidate {
             id,
             kind: ShotKind::Missile,
             x: Wrapping(u16::from_le_bytes([lo, hi])),
-        });
+        })
+    } else {
+        Err(data_failure(
+            Some(cut),
+            "flashback missile candidate alignment",
+        ))
     }
-    Ok(shots)
 }
