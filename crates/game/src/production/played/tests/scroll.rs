@@ -334,12 +334,13 @@ fn room_entry_and_restore_require_the_grid_to_span_the_same_screens_as_the_camer
             cells: 512,
         },
     ] {
-        let mut snapshot = entry.restore(&valid).unwrap();
-        let RoomSnapshot { room, .. } = &mut snapshot;
-        let blocks = &mut room.passage.room.blocks;
-        blocks.cells = extent.air();
-        blocks.places = tilemap::Places::default();
-        rejected(&entry, snapshot, &AdmissionFault::Played(Fault::CameraTurn));
+        let snapshot = entry.restore(&valid).unwrap();
+        let mismatched = with_room_blocks(snapshot, ScrollBlocks::Grid(extent));
+        rejected(
+            &entry,
+            mismatched,
+            &AdmissionFault::Played(Fault::CameraTurn),
+        );
     }
     let mut restored = entry.admit(entry.restore(&valid).unwrap()).unwrap();
     assert_eq!(restored.save().unwrap(), valid);
@@ -371,13 +372,62 @@ fn rejected(entry: &RoomAdmission, snapshot: RoomSnapshot, expected: &AdmissionF
     assert_eq!(&entry.admit(snapshot).unwrap_err(), expected);
 }
 
+enum ScrollBlocks {
+    Grid(GridExtent),
+    Place { before: Place, after: Place },
+}
+
+fn with_room_blocks(snapshot: RoomSnapshot, change: ScrollBlocks) -> RoomSnapshot {
+    let RoomSnapshot { room, .. } = snapshot;
+    let State { passage, .. } = room;
+    let passage::State { room: loaded, .. } = passage;
+    let passage::Room { blocks, .. } = loaded;
+    RoomSnapshot {
+        room: State {
+            passage: passage::State {
+                room: passage::Room {
+                    blocks: match change {
+                        ScrollBlocks::Grid(extent) => tilemap::State {
+                            cells: extent.air(),
+                            places: tilemap::Places::default(),
+                            ..blocks
+                        },
+                        ScrollBlocks::Place { before, after } => tilemap::State {
+                            places: replace_first_place(blocks.places, &before, &after),
+                            ..blocks
+                        },
+                    },
+                    ..loaded
+                },
+                ..passage
+            },
+            ..room
+        },
+        ..snapshot
+    }
+}
+
+fn replace_first_place(places: tilemap::Places, before: &Place, after: &Place) -> tilemap::Places {
+    let index = places
+        .iter()
+        .position(|place| place == before)
+        .expect("expected scroll fixture placement");
+    let changed: Vec<Place> = Vec::from(places)
+        .into_iter()
+        .enumerate()
+        .map(|(slot, place)| if slot == index { after.clone() } else { place })
+        .collect();
+    tilemap::Places::try_from(changed).unwrap()
+}
+
 #[test]
-fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
+fn room_entry_and_restore_reject_an_untouched_stand_in_cycle() {
     use tilemap::ScrollUnsupported;
     use types::room_cell::StandInWay;
+
     let entry = admission(&WITH_TOUCH);
-    let mut game = install(start(), &WITH_TOUCH);
-    let mut cycle = RoomAdmission::into_room(game.clone()).unwrap();
+    let game = install(start(), &WITH_TOUCH);
+    let mut cycle = RoomAdmission::into_room(game).unwrap();
     let origin = Pair { x: 0, y: 22 };
     let RoomSnapshot {
         room: cycle_room, ..
@@ -400,57 +450,60 @@ fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
         ])
         .unwrap();
     invalid_snapshot(&entry, cycle, ScrollUnsupported::StandInCycle(origin));
+}
 
-    let mut orphan = RoomAdmission::into_room(game.clone()).unwrap();
-    let RoomSnapshot {
-        room: orphan_room, ..
-    } = &mut orphan;
-    let free = orphan_room
+#[test]
+fn room_entry_and_restore_reject_a_reservation_without_a_pending_scroll() {
+    let entry = admission(&WITH_TOUCH);
+    let game = install(start(), &WITH_TOUCH);
+    let room = RoomAdmission::into_room(game).unwrap();
+    let orphan = with_room_blocks(
+        room,
+        ScrollBlocks::Place {
+            before: Place::Free,
+            after: Place::HeldUntilRun,
+        },
+    );
+    invalid_snapshot(&entry, orphan, tilemap::ScrollUnsupported::PendingPlacement);
+}
+
+#[test]
+fn room_entry_and_restore_reject_missing_and_duplicate_pending_scroll_places() {
+    use tilemap::ScrollUnsupported;
+
+    let entry = admission(&WITH_TOUCH);
+    let mut game = install(start(), &WITH_TOUCH);
+    let _ = advance(&mut game, Run::Paused);
+    let pending = RoomAdmission::into_room(game).unwrap();
+    let scroll = pending
+        .room
         .passage
         .room
         .blocks
         .places
-        .0
-        .iter_mut()
-        .find(|place| **place == Place::Free)
-        .unwrap();
-    *free = Place::HeldUntilRun;
-    invalid_snapshot(&entry, orphan, ScrollUnsupported::PendingPlacement);
-
-    let _ = advance(&mut game, Run::Paused);
-    let mut pending = RoomAdmission::into_room(game).unwrap();
-    let RoomSnapshot {
-        room: pending_room, ..
-    } = &mut pending;
-    let places = &mut pending_room.passage.room.blocks.places.0;
-    let scroll = places
         .iter()
         .find(|place| matches!(place, Place::Scroll(_)))
         .unwrap()
         .clone();
-    let held = places
-        .iter_mut()
-        .find(|place| **place == Place::HeldUntilRun)
-        .unwrap();
-    *held = Place::Free;
-    invalid_snapshot(&entry, pending.clone(), ScrollUnsupported::PendingPlacement);
-    let RoomSnapshot {
-        room: duplicate_room,
-        ..
-    } = &mut pending;
-    let free_slot = duplicate_room
-        .passage
-        .room
-        .blocks
-        .places
-        .0
-        .iter_mut()
-        .find(|place| **place == Place::Free)
-        .unwrap();
-    *free_slot = scroll;
+    let missing = with_room_blocks(
+        pending,
+        ScrollBlocks::Place {
+            before: Place::HeldUntilRun,
+            after: Place::Free,
+        },
+    );
+    invalid_snapshot(&entry, missing.clone(), ScrollUnsupported::PendingPlacement);
+
+    let duplicate = with_room_blocks(
+        missing,
+        ScrollBlocks::Place {
+            before: Place::Free,
+            after: scroll,
+        },
+    );
     invalid_snapshot(
         &entry,
-        pending,
+        duplicate,
         ScrollUnsupported::DuplicatePlacement(Pair { x: 7, y: 23 }),
     );
 }
