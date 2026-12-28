@@ -75,11 +75,18 @@ fn an_early_difference_keeps_the_matching_prefix_digest() {
     assert_eq!(partial.digest(), complete.observation_sha256);
 }
 
+fn executed_checkpoint(
+    admitted: &mut crate::replay::readers::AdmittedCase,
+    cut: u64,
+) -> super::CutCheckpoint {
+    let _ = admitted.execute(cut).unwrap();
+    super::capture_checkpoint(&admitted.production, &admitted.actual, cut).unwrap()
+}
+
 #[test]
 fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
     use super::{capture_checkpoint, verify_checkpoints};
     use crate::replay::readers::ActualReader;
-    use crate::replay::result::Counts;
 
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let find = |name| {
@@ -107,11 +114,7 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
     )
     .unwrap();
     let alternative = admission::admit(&other, &sources).unwrap();
-    let mut checkpoints = Vec::new();
-    for cut in 0..3 {
-        let _ = admitted.execute(cut).unwrap();
-        checkpoints.push(capture_checkpoint(&admitted.production, &admitted.actual, cut).unwrap());
-    }
+    let checkpoints = [0, 1, 2].map(|cut| executed_checkpoint(&mut admitted, cut));
     let mut proof = super::ScheduledReplay {
         schedule: Vec::from([0, 1, 2]),
         ..super::ScheduledReplay::from_admission(admitted)
@@ -119,11 +122,8 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
     let mut result = super::Receipt::default();
     verify_checkpoints(&mut proof, &checkpoints, None, &mut result).unwrap();
     assert_eq!(result.counts.restorations, 3);
-    let saved = checkpoints
-        .get(1)
-        .expect("the middle checkpoint")
-        .saved
-        .clone();
+    let [first, second, last] = &checkpoints;
+    let saved = second.saved.clone();
     for middle in [
         capture_checkpoint(&alternative.production, &proof.actual, 1).unwrap(),
         super::CutCheckpoint {
@@ -132,16 +132,16 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
             actual: ActualReader::SenderOffer(sound::SoundGroup::Action, None),
         },
     ] {
-        checkpoints[1] = middle;
-        result.counts = Counts::default();
+        let divergent = [first.clone(), middle, last.clone()];
+        let mut fresh = super::Receipt::default();
         assert_eq!(
-            verify_checkpoints(&mut proof, &checkpoints, None, &mut result),
+            verify_checkpoints(&mut proof, &divergent, None, &mut fresh),
             Err(Outcome::Difference {
                 cut: 2,
                 field: "sender.queue".to_owned()
             })
         );
-        assert_eq!(result.counts.restorations, 1);
+        assert_eq!(fresh.counts.restorations, 1);
     }
 }
 
