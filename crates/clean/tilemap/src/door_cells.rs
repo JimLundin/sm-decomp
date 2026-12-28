@@ -21,9 +21,14 @@ pub enum DoorRefusal {
 
 impl DoorContact {
     pub(crate) fn at(cell: &RoomCell, content: &RoomContent) -> Result<Self, DoorRefusal> {
-        if cell.kind != CellKind::Door {
-            return Ok(Self::NotDoor);
+        if cell.kind == CellKind::Door {
+            Self::at_door(cell, content)
+        } else {
+            Ok(Self::NotDoor)
         }
+    }
+
+    fn at_door(cell: &RoomCell, content: &RoomContent) -> Result<Self, DoorRefusal> {
         let Mark::Door(mark) = cell.mark else {
             return Err(DoorRefusal::MissingMark);
         };

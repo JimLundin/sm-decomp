@@ -289,10 +289,16 @@ impl Passage {
         PassageChange { scene, report }: PassageChange<'_>,
         rules: &Rules,
     ) -> Phase {
-        if let Some(next) = n.successor() {
-            self.hold_before_slide(scene, report, rules);
-            return Phase::BeforeTheSlide(next);
+        match n.successor() {
+            Some(next) => {
+                self.hold_before_slide(scene, report, rules);
+                Phase::BeforeTheSlide(next)
+            }
+            None => self.start_the_slide(scene, report, rules),
         }
+    }
+
+    fn start_the_slide(&mut self, scene: &mut Scene, report: &mut Report, rules: &Rules) -> Phase {
         match self.arrival {
             Some(arrival) => {
                 let departure = setting_off(arrival, scene.camera);
@@ -412,11 +418,13 @@ fn arrive(
     palettes: &mut Palettes,
     inputs: &Inputs,
 ) -> Phase {
-    let Some(next) = n.successor() else {
-        light_visor(palettes, &inputs.groups);
-        return Phase::Landing(WorkFrames::LOWEST);
-    };
-    Phase::Arriving { placed, n: next }
+    match n.successor() {
+        Some(next) => Phase::Arriving { placed, n: next },
+        None => {
+            light_visor(palettes, &inputs.groups);
+            Phase::Landing(WorkFrames::LOWEST)
+        }
+    }
 }
 
 fn music(started: ArrivalMusic, her: &mut Position, inputs: &Inputs, report: &mut Report) -> Phase {

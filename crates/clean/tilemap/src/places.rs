@@ -33,12 +33,13 @@ impl PlaceNumber {
     #[must_use]
     pub const fn new(number: usize) -> Option<Self> {
         if number >= PLACE_COUNT {
-            return None;
-        }
-        let [low, ..] = number.to_le_bytes();
-        match PlaceRange::new(low) {
-            Some(place) => Some(Self(place)),
-            None => None,
+            None
+        } else {
+            let [low, ..] = number.to_le_bytes();
+            match PlaceRange::new(low) {
+                Some(place) => Some(Self(place)),
+                None => None,
+            }
         }
     }
 
