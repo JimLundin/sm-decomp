@@ -42,12 +42,12 @@ fn scene() -> Scene {
         vortex: Program(Vec::from([Step::End])),
         looks: SpriteLooks {
             rushing_stars: SpriteFigure::EMPTY,
-            drifting: enum_map::EnumMap::from_fn(|_| SpriteFigure::EMPTY),
-            vortex: enum_map::EnumMap::from_fn(|_| SpriteFigure::EMPTY),
+            drifting: enum_map::EnumMap::from_array(std::array::repeat(SpriteFigure::EMPTY)),
+            vortex: enum_map::EnumMap::from_array(std::array::repeat(SpriteFigure::EMPTY)),
         },
         colours: SpriteColourRows {
             rushing_stars: SpriteColourRow::FIRST,
-            drifting: enum_map::EnumMap::from_fn(|_| SpriteColourRow::FIRST),
+            drifting: enum_map::EnumMap::from_array(std::array::repeat(SpriteColourRow::FIRST)),
             vortex: SpriteColourRow::FIRST,
         },
     }
