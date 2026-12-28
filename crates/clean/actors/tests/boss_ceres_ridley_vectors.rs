@@ -1052,6 +1052,11 @@ struct RidleyRow {
 }
 
 impl RidleyRow {
+    fn fraction_pair(&self) -> Pair<u8> {
+        let [x, y] = self.fraction.unwrap_or_default();
+        Pair { x, y }
+    }
+
     const fn cells(&self) -> PhaseCells {
         PhaseCells {
             wait: self.wait,
@@ -1582,8 +1587,6 @@ fn baby(vector: &Vector, program: &BabyProgram) -> Baby {
 
 fn ridley(vector: &Vector, content: &RidleyContent) -> CeresRidley {
     let row = vector.ridley.as_ref().expect("a run starts from his state");
-    let [fraction_x, fraction_y] = row.fraction.unwrap_or_default();
-    let [speed_x, speed_y] = row.speed.unwrap_or_default();
     let phase = ridley_phase(row);
     let picture = row.show.as_ref().map(|show| show.picture(content));
     let observed_look = row.look.map(ridley_look);
@@ -1592,14 +1595,8 @@ fn ridley(vector: &Vector, content: &RidleyContent) -> CeresRidley {
         phase,
         look: observed_look.filter(|_| picture.is_none()),
         position: point(row.position),
-        fraction: Pair {
-            x: fraction_x,
-            y: fraction_y,
-        },
-        speed: Pair {
-            x: Wrapping(speed_x),
-            y: Wrapping(speed_y),
-        },
+        fraction: row.fraction_pair(),
+        speed: picture_speed(row.speed.unwrap_or_default()),
         picture,
         hover_runs: HoverRuns::new(row.hover_runs.unwrap_or(0))
             .expect("his hover's runs are 0 to 123"),
@@ -2601,19 +2598,23 @@ fn check(vector: &Vector, reference: &WarningReference) -> Option<String> {
     }
 }
 
-#[test]
-fn takeoff_hit_reads_the_new_tip() {
+fn settled_roar() -> CeresRidley {
     let placed = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .expect("unbeaten Ridley is placed")
         .ridley;
-    let ridley = CeresRidley {
+    CeresRidley {
         phase: RidleyPhase::Roaring {
             wait: RoarWait::new(0).expect("the roar is over"),
         },
         curl: TailCurl::new(23).expect("tight curl"),
         picture: Some(ROAR_SETTLED),
         ..placed
-    };
+    }
+}
+
+#[test]
+fn takeoff_hit_reads_the_new_tip() {
+    let ridley = settled_roar();
     let her = Her {
         position: point([246, 174]),
         body: point([5, 12]),
@@ -2635,8 +2636,11 @@ fn takeoff_hit_reads_the_new_tip() {
     );
     assert_eq!(run.ridley.curl.get(), 8);
     assert_eq!(
-        run.tail_places.expect("take-off reports places")[TAIL_SEGMENTS - 1],
-        point([228, 174])
+        run.tail_places
+            .expect("take-off reports places")
+            .last()
+            .copied(),
+        Some(point([228, 174]))
     );
     assert_eq!(
         run.hit.map(hit_row),
