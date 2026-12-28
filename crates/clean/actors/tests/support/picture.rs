@@ -1,6 +1,6 @@
 use actors::bosses::ridley::picture::BodyView;
 use core::num::Wrapping;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use actors::ColourRun;
 use actors::bosses::ridley::art::{
@@ -109,7 +109,8 @@ fn sprite_figure(rows: &[PieceRow], names: &[&str]) -> SpriteFigure {
 pub(crate) fn signed_figure(rows: &[(i16, i8, String)], names: &[&str]) -> SpriteFigure {
     let look_index: Vec<PieceRow> = rows
         .iter()
-        .map(|(x, y, name)| PieceRow::Plain(x.rem_euclid(512).cast_unsigned(), *y, name.clone()))
+        .cloned()
+        .map(|(x, y, name)| PieceRow::Plain(x.rem_euclid(512).cast_unsigned(), y, name))
         .collect();
     sprite_figure(&look_index, names)
 }
@@ -309,35 +310,41 @@ impl NamedFigure {
     }
 }
 
+fn named_tip(look: usize) -> NamedFigure {
+    let wing_beat = u8::try_from(look).unwrap();
+    NamedFigure::new(
+        format!("Tip{wing_beat}"),
+        PictureFigure::Tip(TailTipLook::new(wing_beat).unwrap()),
+    )
+}
+
+fn named_wing(facing: Side, beat: usize) -> NamedFigure {
+    let first_beat = WingBeat::new(u8::try_from(beat).unwrap()).unwrap();
+    let figure = PictureFigure::Wings {
+        facing,
+        beat: first_beat,
+    };
+    NamedFigure::new(figure_name(figure), figure)
+}
+
+fn named_baby(look: BabyLook) -> NamedFigure {
+    NamedFigure::new(
+        figure_name(PictureFigure::Baby(look)),
+        PictureFigure::Baby(look),
+    )
+}
+
 fn figure_names() -> Vec<NamedFigure> {
-    let tips = (0..TIP_LOOKS).map(|look| {
-        let wing_beat = u8::try_from(look).unwrap();
-        NamedFigure::new(
-            format!("Tip{wing_beat}"),
-            PictureFigure::Tip(TailTipLook::new(wing_beat).unwrap()),
-        )
-    });
+    let tips = (0..TIP_LOOKS).map(named_tip);
     let links = [
         NamedFigure::new("Outer".to_owned(), PictureFigure::Link(LinkFigure::Outer)),
         NamedFigure::new("Middle".to_owned(), PictureFigure::Link(LinkFigure::Middle)),
         NamedFigure::new("Base".to_owned(), PictureFigure::Link(LinkFigure::Base)),
     ];
-    let wings = [Side::Left, Side::Right].into_iter().flat_map(|facing| {
-        (0..WING_BEATS).map(move |beat| {
-            let first_beat = WingBeat::new(u8::try_from(beat).unwrap()).unwrap();
-            let figure = PictureFigure::Wings {
-                facing,
-                beat: first_beat,
-            };
-            NamedFigure::new(figure_name(figure), figure)
-        })
-    });
-    let babies = [BabyLook::First, BabyLook::Second, BabyLook::Third].map(|look| {
-        NamedFigure::new(
-            figure_name(PictureFigure::Baby(look)),
-            PictureFigure::Baby(look),
-        )
-    });
+    let wings = [Side::Left, Side::Right]
+        .into_iter()
+        .flat_map(|facing| (0..WING_BEATS).map(move |beat| named_wing(facing, beat)));
+    let babies = [BabyLook::First, BabyLook::Second, BabyLook::Third].map(named_baby);
     tips.chain(links)
         .chain(wings)
         .chain(babies)
@@ -471,9 +478,13 @@ fn picture_art(vector: &PictureVector, names: &[&str]) -> RidleyArt {
 
 impl PictureVector {
     pub(crate) fn check(&self) -> Option<String> {
-        if let Some(shown) = &self.colours {
-            return self.check_colours(shown);
+        match &self.colours {
+            Some(shown) => self.check_colours(shown),
+            None => self.check_picture(),
         }
+    }
+
+    fn check_picture(&self) -> Option<String> {
         let actual = self.picture();
         let expected = self.after.clone().with_plane_coordinates();
         if actual == expected {
@@ -529,21 +540,22 @@ impl PictureVector {
     fn picture(&self) -> PictureAfter {
         let figures = figure_names();
         for name in self.figures.keys() {
-            assert!(
-                figures.iter().any(|known| &known.name == name),
+            assert_ne!(
+                figures.iter().position(|known| &known.name == name),
+                None,
                 "{}: no figure {name}",
                 self.id
             );
         }
-        let mut names: Vec<&str> = self
+        let looks: BTreeSet<&str> = self
             .figures
             .values()
             .flatten()
             .chain(self.bodies.values().flatten().flat_map(|part| &part.pieces))
             .map(PieceRow::look)
             .collect();
-        names.sort_unstable();
-        names.dedup();
+        let names = Vec::from_iter(looks);
+
         let art = picture_art(self, &names);
         self.draws(&art, &names)
     }

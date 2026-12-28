@@ -14,6 +14,7 @@ use actors::shaft::picture::{
     ShaftPictureOpportunity, ShaftPictureOrder, ShaftRoomWork, ShaftRoute,
 };
 use actors::shaft::{ActorDrawVisit, ActorPictures, ShaftDrawViews};
+use actors::slots::Slot;
 use actors::vent::figures::VentDrawStyle;
 use actors::vent::puff::VentFacing;
 use actors::vent::{MountedVent, Vent, VentContent, VentDrawOffset, VentPhase, VentTurn};
@@ -21,8 +22,8 @@ use enum_map::enum_map;
 use render::budget::Placing;
 use render::piece::PieceOffset;
 use render::sprite::{
-    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteFigure, SpriteLook,
-    SpritePicture, SpritePiece, SpritePriority, SpriteRank, SpriteSize,
+    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteDrawRequest, SpriteFigure,
+    SpriteLook, SpritePicture, SpritePiece, SpritePriority, SpriteRank, SpriteSize,
 };
 use serde::Deserialize;
 use types::ceres_shaft::ShaftView;
@@ -218,21 +219,22 @@ fn projected(pool: &EffectSlots) -> Vec<ProjectedSlot> {
         .iter()
         .copied()
         .enumerate()
-        .filter_map(|(slot, effect)| {
-            let active_effect = effect?;
-            let frame = match active_effect.cursor.at {
-                At::Before(_) => None,
-                At::On(StepIndex(index)) => Some(index),
-            };
-            Some(ProjectedSlot {
-                slot,
-                kind: active_effect.burst.kind,
-                centre: active_effect.burst.centre,
-                frame,
-                remaining: frame.map(|_| active_effect.cursor.hold),
-            })
-        })
+        .filter_map(|(slot, effect)| effect.map(|active| projected_slot(slot, active)))
         .collect()
+}
+
+fn projected_slot(slot: usize, active_effect: ActiveEffect) -> ProjectedSlot {
+    let frame = match active_effect.cursor.at {
+        At::Before(_) => None,
+        At::On(StepIndex(index)) => Some(index),
+    };
+    ProjectedSlot {
+        slot,
+        kind: active_effect.burst.kind,
+        centre: active_effect.burst.centre,
+        frame,
+        remaining: frame.map(|_| active_effect.cursor.hold),
+    }
 }
 
 fn expected_slots(rows: &[OccupiedSlot]) -> Vec<ProjectedSlot> {
@@ -511,17 +513,26 @@ fn resolve_vents(
         .unwrap()
         .vents
         .into_iter()
-        .map(|(at, request)| {
-            let figure = request.figure.pieces()[0].look.picture.get();
-            ShaftContribution::Sprite {
-                order: ShaftPictureOrder::Vent(at),
-                draw: Picture {
-                    figure: FigureId(figure),
-                    place: request.place,
-                },
-            }
-        })
+        .map(|(at, request)| vent_contribution(at, &request))
         .collect()
+}
+
+fn vent_contribution(at: Slot, request: &SpriteDrawRequest<'_>) -> ShaftContribution<Picture> {
+    let figure = request
+        .figure
+        .pieces()
+        .first()
+        .expect("a vent figure has a piece")
+        .look
+        .picture
+        .get();
+    ShaftContribution::Sprite {
+        order: ShaftPictureOrder::Vent(at),
+        draw: Picture {
+            figure: FigureId(figure),
+            place: request.place,
+        },
+    }
 }
 
 fn actor_requests(vector: &Vector) -> Vec<ShaftContribution<Picture>> {
@@ -529,11 +540,14 @@ fn actor_requests(vector: &Vector) -> Vec<ShaftContribution<Picture>> {
         vent_clock,
         mut pictures,
     } = vector.vent_requests();
-    let overlay_clock = vector.overlay_actor.as_ref().map(|actor| {
-        let OverlayVisitObservation { clock, request } = vector.overlay_request(actor);
-        pictures.extend(request.map(sprite_contribution));
-        clock
-    });
+    let overlay_clock = match vector.overlay_actor.as_ref() {
+        Some(actor) => {
+            let OverlayVisitObservation { clock, request } = vector.overlay_request(actor);
+            pictures.extend(request.map(sprite_contribution));
+            Some(clock)
+        }
+        None => None,
+    };
     if let Some(expected) = vector.after.actor {
         assert_eq!(
             overlay_clock.unwrap_or(vent_clock),
@@ -560,13 +574,9 @@ fn check_picture(vector: &Vector, mut requests: Vec<ShaftContribution<Picture>>)
         ElevatorAtStart::Unlocked,
     );
     let composed = opportunity.compose(requests.into_iter().chain(body));
-    assert!(
-        matches!(composed, ShaftPicture::Prepare(_)),
-        "{} expected a preparation",
-        vector.id
-    );
-    let ShaftPicture::Prepare(ordered) = composed else {
-        return;
+    let ordered = match composed {
+        ShaftPicture::Prepare(ordered) => ordered,
+        ShaftPicture::Hold => panic!("{} expected a preparation", vector.id),
     };
     let actual = Vec::from_iter(ordered.into_iter().map(|row| match row {
         ShaftContribution::Sprite { draw, .. } | ShaftContribution::HorizontalDust(draw) => {
@@ -616,8 +626,9 @@ fn overlay_visit_survives_scrolling_without_rechecking_the_picture_window() {
 }
 
 pub(crate) fn run(vector: &Vector) {
-    assert!(matches!(vector.source, Source::Constructed));
-    assert!(!matches!(vector.observation.as_deref(), Some("")));
+    assert_eq!(vector.source, Source::Constructed);
+    assert_ne!(vector.observation.as_deref(), Some(""));
+
     let clips: EffectClips = enum_map! {
         BurstKind::Smoke => clip(&vector.clips.smoke),
         BurstKind::SmallExplosion => clip(&vector.clips.small_explosion),
