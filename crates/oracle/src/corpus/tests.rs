@@ -1,11 +1,11 @@
-use super::{InputPin, Pad, RowError, Sha256, Sources};
+use super::{InputPin, Pad, Row, RowError, Sha256, Sources};
 use crate::lock::{FrameCount, Lock};
 
 #[test]
 fn a_row_reads_the_pinned_native_seed_and_pads_without_movies() {
     const FORMAT2_TEXT: &str = include_str!("../../../verify/src/lock/format2.toml");
-    let mut lock = Lock::parse(FORMAT2_TEXT).expect("the fixture parses");
-    let row = &mut lock.rows[0];
+    let lock = Lock::parse(FORMAT2_TEXT).expect("the fixture parses");
+    let fixture_row = lock.rows.into_iter().next().expect("the fixture has a row");
     let bundle = std::env::temp_dir().join(format!("oracle-corpus-sources-{}", std::process::id()));
     let seed_dir = bundle.join("seeds/capture-a");
     let pads_dir = bundle.join("pads");
@@ -19,35 +19,40 @@ fn a_row_reads_the_pinned_native_seed_and_pads_without_movies() {
     std::fs::write(seed_dir.join("0003.lss"), state).unwrap();
     std::fs::write(&words_path, words).unwrap();
     std::fs::write(&pad_path, pads).unwrap();
-    row.seed_record = Some(Sha256::of(state));
-    row.seed_words = Some(Sha256::of(words));
-    row.pads = Sha256::of(pads);
-    row.frames = FrameCount(1);
+    let row = Row {
+        seed_record: Some(Sha256::of(state)),
+        seed_words: Some(Sha256::of(words)),
+        pads: Sha256::of(pads),
+        frames: FrameCount(1),
+        ..fixture_row
+    };
 
-    let sources = Sources::read(&bundle, row).unwrap();
+    let sources = Sources::read(&bundle, &row).unwrap();
     assert_eq!(sources.pads, [Pad(0), Pad(1)]);
     assert_eq!(sources.seed.unwrap().words[0].offset, 0x12);
 
-    row.frames = FrameCount(2);
+    let two_frames = Row {
+        frames: FrameCount(2),
+        ..row.clone()
+    };
     assert!(matches!(
-        Sources::read(&bundle, row),
+        Sources::read(&bundle, &two_frames),
         Err(RowError::Source(_))
     ));
-    row.frames = FrameCount(1);
     std::fs::write(&pad_path, b"0000\n0002\n").unwrap();
     assert!(matches!(
-        Sources::read(&bundle, row),
+        Sources::read(&bundle, &row),
         Err(RowError::Pin(InputPin::Pads))
     ));
     std::fs::write(&pad_path, pads).unwrap();
     std::fs::remove_file(&words_path).unwrap();
     assert!(matches!(
-        Sources::read(&bundle, row),
+        Sources::read(&bundle, &row),
         Err(RowError::Pin(InputPin::SeedWords))
     ));
     std::fs::write(seed_dir.join("0003.lss"), b"another state").unwrap();
     assert!(matches!(
-        Sources::read(&bundle, row),
+        Sources::read(&bundle, &row),
         Err(RowError::Pin(InputPin::Seed))
     ));
     std::fs::remove_dir_all(bundle).unwrap();

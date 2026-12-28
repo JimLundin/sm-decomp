@@ -30,8 +30,9 @@ fn the_writer_and_reader_agree_on_lean_v3_keys_deltas_and_pins() {
         ..blank
     };
     writer.push(&first_frame).unwrap();
-    let mut wram = first_frame.wram;
-    wram[0x1234] = 0x5A;
+    let wram = crate::with_byte(&first_frame.wram, 0x1234, 0x5A)
+        .expect("a work-RAM byte")
+        .into_boxed_slice();
     let mut record = crate::FrameRecord {
         index: 1,
         wram,
