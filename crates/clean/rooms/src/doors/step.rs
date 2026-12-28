@@ -151,7 +151,7 @@ impl Passage {
         }
 
         let turn_ready = if self.phase.should_await_slide() {
-            self.slide_ended(rules)
+            self.has_slide_ended(rules)
         } else {
             inputs.turn_ready == PassageWork::Ready
         };
@@ -209,7 +209,7 @@ impl Passage {
     }
 
     fn keep_sliding(&mut self, scene: &mut Scene, report: &mut Report, rules: &Rules) {
-        if !self.slide_ended(rules) {
+        if !self.has_slide_ended(rules) {
             self.slide(scene, report, rules);
         }
     }
@@ -383,7 +383,7 @@ impl Passage {
         }
     }
 
-    fn slide_ended(&self, rules: &Rules) -> bool {
+    fn has_slide_ended(&self, rules: &Rules) -> bool {
         let Some(arrival) = self.arrival else {
             return true;
         };

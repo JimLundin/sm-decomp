@@ -4,7 +4,7 @@ use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
 use actors::population::roster::{RoomActor, StationActor, StationProgress};
 use actors::population::stage::{ColourSet, Stage};
 use actors::vent::{FirstPuffWait, VentPhase};
-use actors::{PopulationPlacement, answer_population};
+use actors::{Population, PopulationPlacement, PopulationReply, answer_population};
 use enum_map::EnumMap;
 use play::{LoadedPassageRoom, RoomSequences, passage_load_handoff};
 use rooms::doors::{
@@ -651,6 +651,25 @@ struct PlacedPopulation {
     family_seed: RandomNumber,
 }
 
+impl PlacedPopulation {
+    fn answer(
+        population: &Population,
+        station: StationProgress,
+    ) -> Option<(Self, PopulationReply)> {
+        let (placed, reply) = answer_population(
+            population,
+            station,
+            &colour_sets(),
+            &placement_doors::program(),
+        )?;
+        let placement = Self {
+            placed,
+            family_seed: population.random,
+        };
+        Some((placement, reply))
+    }
+}
+
 struct LoadedRoom {
     built: RoomEntry,
     population: PlacedPopulation,
@@ -682,19 +701,7 @@ fn load_room(
         let resolved = turn.resolve(
             (&carried.palettes, carried.random),
             rooms::ceres_setup::haze_colour(ridley),
-            |population| {
-                let (placed, reply) = answer_population(
-                    population,
-                    station,
-                    &colour_sets(),
-                    &placement_doors::program(),
-                )?;
-                let placement = PlacedPopulation {
-                    placed,
-                    family_seed: population.random,
-                };
-                Some((placement, reply))
-            },
+            |population| PlacedPopulation::answer(population, station),
         )?;
         let (parts, population) = resolved.expect("a passage installs a whole room");
         let built = RoomEntry::build(parts, Some(&held.blocks.screens), held.view);
