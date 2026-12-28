@@ -928,7 +928,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     let actors = run.admitted.scenes.actors.as_ref().unwrap();
     let art = actors.discovery.as_ref().unwrap();
     let mut controller = super::Controller::seeded(&previous.wram).unwrap();
-    let mut witness = discovery::PlayedWitness::default();
+    let mut witness = discovery::PlayedWitness::new(art.clone(), run.effects.clone(), caret_figure);
     let mut restored: Vec<Production> = Vec::new();
     let mut restored_release = None;
     let mut recorded_interruptions = 0;
@@ -968,17 +968,14 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             .check(
                 &previous,
                 &current,
-                discovery::WitnessFrame {
-                    state: discovery.encounter(),
-                    scene: art,
-                    bank: &run.effects,
-                    report: &report,
-                    caret_figure: &caret_figure,
+                &discovery::WitnessFrame {
+                    state: discovery.encounter().clone(),
+                    report,
                     cut,
                 },
             )
             .unwrap();
-        recorded_interruptions += usize::from(!discovery::completed(&previous, &current));
+        recorded_interruptions += usize::from(!discovery::has_completed_cut(&previous, &current));
         if !finished {
             restored.push(super::super::restored_production(&run.production, cut).unwrap());
         }

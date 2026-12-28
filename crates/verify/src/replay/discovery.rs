@@ -34,20 +34,29 @@ fn word(r: &FrameRecord, at: usize) -> u16 {
     u16::from_le_bytes(bytes)
 }
 
-pub(crate) fn completed(previous: &FrameRecord, current: &FrameRecord) -> bool {
+pub(crate) fn has_completed_cut(previous: &FrameRecord, current: &FrameRecord) -> bool {
     word(current, 0x05b6) != word(previous, 0x05b6)
 }
 
 fn input(previous: &FrameRecord, current: &FrameRecord) -> Frame {
-    let stage = word(current, 0x1f51);
-    let request = if stage == 0xb250 && stage != word(previous, 0x1f51) {
-        Some(DiscoveryRequest::StartDiscovery)
-    } else if stage == 0xb3f4 && word(current, 0x1a4b) == 0 {
-        Some(DiscoveryRequest::FinishDiscovery)
-    } else {
-        None
+    let request = match word(current, 0x1f51) {
+        0xb250 => {
+            if word(previous, 0x1f51) == 0xb250 {
+                None
+            } else {
+                Some(DiscoveryRequest::StartDiscovery)
+            }
+        }
+        0xb3f4 => {
+            if word(current, 0x1a4b) == 0 {
+                Some(DiscoveryRequest::FinishDiscovery)
+            } else {
+                None
+            }
+        }
+        _ => None,
     };
-    let cut = if completed(previous, current) {
+    let cut = if has_completed_cut(previous, current) {
         CutEnd::Finished
     } else {
         CutEnd::Unfinished
@@ -71,57 +80,67 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         return Err(data_failure(None, "discovery sources"));
     };
     let window = case.cache_window()?;
-    let &first = window.cuts.start();
     let lock = super::read_lock(sources)?;
     let content = super::cartridge::load(&sources.rom)?;
     let assets = content.scenes.discovery;
     let scene =
         Discovery::new(assets).map_err(|_| data_failure(None, "discovery scene admission"))?;
     let records = intro_sources::origin(case, sources, &lock)?;
-    let seed = &records.seed;
+    require_dormant_origin(&records.seed, window.origin)?;
+    let native = native_cuts(records, segments, window.cuts.clone())?;
+    admit_cuts(
+        DiscoverySetup::full(scene, content.sound.content.effect_bank),
+        window.cuts,
+        native.inputs,
+        native.expected,
+    )
+}
+
+/// The authored inputs and the native observations read from one recorded run.
+struct NativeCuts {
+    inputs: Vec<Frame>,
+    expected: Vec<ExpectedCut>,
+}
+
+fn native_cuts(
+    records: intro_sources::RecordedRun<'_>,
+    segments: &[intro_sources::Segment],
+    cuts: std::ops::RangeInclusive<u64>,
+) -> Result<NativeCuts, Outcome> {
+    let &first = cuts.start();
+    let mut inputs = Vec::new();
+    let mut expected = Vec::new();
+    let mut native = observations::Native::default();
+    intro_sources::visit(records, segments, cuts, |cut, previous, current| {
+        let frame = input(previous, current);
+        if (frame.request == Some(DiscoveryRequest::StartDiscovery)) == (cut == first) {
+            Ok(())
+        } else {
+            Err(data_failure(Some(cut), "discovery room opening"))
+        }?;
+        inputs.push(frame);
+        expected.push(
+            native
+                .at(previous, current)
+                .transpose()?
+                .ok_or_else(|| data_failure(Some(cut), "discovery native observations"))?,
+        );
+        Ok(())
+    })?;
+    Ok(NativeCuts { inputs, expected })
+}
+
+fn require_dormant_origin(seed: &FrameRecord, origin: u64) -> Result<(), Outcome> {
     if seed.wram.len() != 0x2_0000
         || super::played::intro::waiting_room(&seed.wram)? != Some(Start::Discovery)
         || word(seed, 0x1a57) != 0
         || word(seed, 0x1b39) != 0
         || word(seed, 0x1b37) != 0
     {
-        Err(data_failure(
-            Some(window.origin),
-            "dormant discovery origin",
-        ))
+        Err(data_failure(Some(origin), "dormant discovery origin"))
     } else {
         Ok(())
-    }?;
-    let mut inputs = Vec::new();
-    let mut expected = Vec::new();
-    let mut native = observations::Native::default();
-    intro_sources::visit(
-        records,
-        segments,
-        window.cuts.clone(),
-        |cut, previous, current| {
-            let frame = input(previous, current);
-            if (frame.request == Some(DiscoveryRequest::StartDiscovery)) == (cut == first) {
-                Ok(())
-            } else {
-                Err(data_failure(Some(cut), "discovery room opening"))
-            }?;
-            inputs.push(frame);
-            expected.push(
-                native
-                    .at(previous, current)
-                    .transpose()?
-                    .ok_or_else(|| data_failure(Some(cut), "discovery native observations"))?,
-            );
-            Ok(())
-        },
-    )?;
-    admit_cuts(
-        DiscoverySetup::full(scene, content.sound.content.effect_bank),
-        window.cuts,
-        inputs,
-        expected,
-    )
+    }
 }
 
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
@@ -137,6 +156,12 @@ pub enum EggStage {
 pub struct HatchObservation {
     pub egg: EggStage,
     pub reply: DiscoveryReply,
+}
+
+/// One authored hatch list, named for the refusal when it outlasts the replay.
+struct Surplus {
+    count: usize,
+    source: String,
 }
 
 pub fn replay_hatch(
@@ -160,13 +185,19 @@ pub fn replay_hatch(
         &mut receipt,
     )?;
     let surplus = [
-        (input_count, "surplus authored hatch input"),
-        (expected.len(), "surplus authored hatch observation"),
+        Surplus {
+            count: input_count,
+            source: "surplus authored hatch input".to_owned(),
+        },
+        Surplus {
+            count: expected.len(),
+            source: "surplus authored hatch observation".to_owned(),
+        },
     ]
     .into_iter()
-    .find(|&(count, _)| count > receipt.counts.cuts);
+    .find(|surplus| surplus.count > receipt.counts.cuts);
     match surplus {
-        Some((_, source)) => Err(data_failure(last.checked_add(1), source)),
+        Some(Surplus { source, .. }) => Err(data_failure(last.checked_add(1), &source)),
         None => Ok(receipt.counts),
     }
 }
@@ -368,37 +399,46 @@ fn actual_fields(
     Ok(fields)
 }
 
+/// One played discovery frame: the owned state after it and the report it produced.
 #[cfg(test)]
-#[derive(Clone, Copy)]
-pub(crate) struct WitnessFrame<'a> {
-    pub state: &'a DiscoveryState,
-    pub scene: &'a Discovery,
-    pub bank: &'a sound::EffectBank,
-    pub report: &'a game::production::played::front_end::FrameReport,
-    pub caret_figure: &'a render::sprite::SpriteFigure,
+pub(crate) struct WitnessFrame {
+    pub state: DiscoveryState,
+    pub report: game::production::played::front_end::FrameReport,
     pub cut: u64,
 }
 
+/// The content a played discovery witness compares against, owned for the whole run.
 #[cfg(test)]
-#[derive(Default)]
-pub(crate) struct PlayedWitness(observations::Native);
+pub(crate) struct PlayedWitness {
+    native: observations::Native,
+    scene: Discovery,
+    bank: std::sync::Arc<sound::EffectBank>,
+    caret_figure: render::sprite::SpriteFigure,
+}
 
 #[cfg(test)]
 impl PlayedWitness {
+    pub(crate) fn new(
+        scene: Discovery,
+        bank: std::sync::Arc<sound::EffectBank>,
+        caret_figure: render::sprite::SpriteFigure,
+    ) -> Self {
+        Self {
+            native: observations::Native::default(),
+            scene,
+            bank,
+            caret_figure,
+        }
+    }
+
     pub(crate) fn check(
         &mut self,
         previous: &FrameRecord,
         current: &FrameRecord,
-        frame: WitnessFrame<'_>,
+        frame: &WitnessFrame,
     ) -> Result<(), Outcome> {
-        let WitnessFrame {
-            state,
-            scene,
-            bank,
-            report,
-            caret_figure,
-            cut,
-        } = frame;
+        let WitnessFrame { state, report, .. } = frame;
+        let cut = frame.cut;
         let publication = report.discovery.as_ref();
         let expected_offers = publication
             .into_iter()
@@ -406,14 +446,14 @@ impl PlayedWitness {
         let sent = report.sounds.iter().filter_map(discovery_offer);
         assert!(sent.eq(expected_offers), "discovery sent sounds at {cut}");
         let expected = self
-            .0
+            .native
             .at(previous, current)
             .transpose()?
             .ok_or_else(|| data_failure(Some(cut), "native discovery cut"))?;
-        let actual = actual_fields(state, scene, publication, bank)?;
+        let actual = actual_fields(state, &self.scene, publication, &self.bank)?;
         super::compared(cut, &expected.fields, &actual)?;
         if let Some(picture) = publication {
-            observations::check_caret(cut, current, picture, caret_figure)?;
+            observations::check_caret(cut, current, picture, &self.caret_figure)?;
         }
         Ok(())
     }
@@ -423,15 +463,14 @@ impl PlayedWitness {
 const fn discovery_offer(
     offer: &game::production::played::front_end::Sound,
 ) -> Option<sound::EffectOffer> {
-    let game::production::played::front_end::Sound::Effect(effect) = offer else {
-        return None;
-    };
-    if matches!(
-        effect.cue,
-        sound::CueId::DiscoveryHatch | sound::CueId::DiscoveryCry
-    ) {
-        Some(*effect)
-    } else {
-        None
+    use game::production::played::front_end::Sound;
+    match offer {
+        &Sound::Effect(
+            effect @ sound::EffectOffer {
+                cue: sound::CueId::DiscoveryHatch | sound::CueId::DiscoveryCry,
+                ..
+            },
+        ) => Some(effect),
+        Sound::Effect(_) | Sound::Music(_) => None,
     }
 }

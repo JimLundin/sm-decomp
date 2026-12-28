@@ -74,33 +74,36 @@ impl Baseline {
         self.validated(snapshot).map(|_| ())
     }
 
-    pub fn validated<'a>(
-        &'a self,
-        snapshot: &'a IndexSnapshot,
-    ) -> Result<ValidatedBaseline<'a>, BaselineFault> {
+    pub fn validated(&self, snapshot: &IndexSnapshot) -> Result<ValidatedBaseline, BaselineFault> {
         if self.format != 1 || self.index_sha256 != snapshot.sha256() {
             Err(BaselineFault::IndexPin)
         } else {
             Ok(())
         }?;
         let index = snapshot.index();
-        let cases: BTreeMap<_, _> = index.cases.iter().map(|case| (&case.id, case)).collect();
-        let mut floors = BTreeMap::new();
-        for floor in &self.cases {
-            insert_floor(&mut floors, &cases, floor)?;
-        }
-        if let Some(case) = index
+        let cases = index
             .cases
             .iter()
-            .find(|case| !floors.contains_key(&case.id))
-        {
-            return Err(BaselineFault::MissingCase(case.id.clone()));
+            .map(|case| (&case.id, case))
+            .collect::<BTreeMap<&CaseId, &Case>>();
+        let floors = self.floors(&cases)?;
+        let unfloored = index
+            .cases
+            .iter()
+            .find(|case| !floors.contains_key(&case.id));
+        match unfloored {
+            Some(case) => Err(BaselineFault::MissingCase(case.id.clone())),
+            None => ValidatedBaseline::nonempty(floors),
         }
-        if floors.is_empty() {
-            Err(BaselineFault::Empty)
-        } else {
-            Ok(ValidatedBaseline { floors })
-        }
+    }
+
+    fn floors(
+        &self,
+        cases: &BTreeMap<&CaseId, &Case>,
+    ) -> Result<BTreeMap<CaseId, CaseFloor>, BaselineFault> {
+        self.cases
+            .iter()
+            .try_fold(BTreeMap::new(), |map, one| with_floor(map, cases, one))
     }
 
     pub fn check(
@@ -122,14 +125,18 @@ impl Baseline {
     }
 }
 
-type Floors<'a> = BTreeMap<&'a CaseId, (&'a Case, &'a Floor)>;
+/// A baseline floor with the indexed case it was validated against.
+struct CaseFloor {
+    case: Case,
+    floor: Floor,
+}
 
-fn insert_floor<'a>(
-    floors: &mut Floors<'a>,
-    cases: &BTreeMap<&CaseId, &'a Case>,
-    floor: &'a Floor,
-) -> Result<(), BaselineFault> {
-    let Entry::Vacant(entry) = floors.entry(&floor.id) else {
+fn with_floor(
+    mut floors: BTreeMap<CaseId, CaseFloor>,
+    cases: &BTreeMap<&CaseId, &Case>,
+    floor: &Floor,
+) -> Result<BTreeMap<CaseId, CaseFloor>, BaselineFault> {
+    let Entry::Vacant(entry) = floors.entry(floor.id.clone()) else {
         return Err(BaselineFault::DuplicateCase(floor.id.clone()));
     };
     let case = cases
@@ -141,8 +148,11 @@ fn insert_floor<'a>(
     } else {
         Err(BaselineFault::InvalidClaim(floor.id.clone()))
     }?;
-    let _ = entry.insert((case, floor));
-    Ok(())
+    let _ = entry.insert(CaseFloor {
+        case: case.clone(),
+        floor: floor.clone(),
+    });
+    Ok(floors)
 }
 
 fn is_valid_floor(floor: &Floor) -> bool {
@@ -157,11 +167,36 @@ fn is_valid_floor(floor: &Floor) -> bool {
     }
 }
 
-pub struct ValidatedBaseline<'a> {
-    floors: Floors<'a>,
+pub struct ValidatedBaseline {
+    floors: BTreeMap<CaseId, CaseFloor>,
 }
 
-impl ValidatedBaseline<'_> {
+/// The results read so far against a validated baseline.
+struct Readings {
+    ids: BTreeSet<CaseId>,
+    summary: Summary,
+    changed: Vec<Observed>,
+}
+
+impl Readings {
+    fn unchanged(self) -> Result<Summary, BaselineFault> {
+        if self.changed.is_empty() {
+            Ok(self.summary)
+        } else {
+            Err(BaselineFault::Digest(self.changed))
+        }
+    }
+}
+
+impl ValidatedBaseline {
+    fn nonempty(floors: BTreeMap<CaseId, CaseFloor>) -> Result<Self, BaselineFault> {
+        if floors.is_empty() {
+            Err(BaselineFault::Empty)
+        } else {
+            Ok(Self { floors })
+        }
+    }
+
     pub fn check_selected(
         &self,
         selected: &[CaseId],
@@ -172,23 +207,40 @@ impl ValidatedBaseline<'_> {
         } else {
             Ok(())
         }?;
-        let expected_ids = unique_ids(selected)?;
-        let mut ids = BTreeSet::new();
-        let mut summary = Summary::default();
-        let mut changed = Vec::new();
-        for result in results {
-            insert_id(&mut ids, &result.id)?;
-            let reading = check_floor(&self.floors, &expected_ids, result)?;
-            changed.extend(summary.record(reading));
+        let expected_ids = selected.iter().try_fold(BTreeSet::new(), with_id)?;
+        let read = results.iter().try_fold(
+            Readings {
+                ids: BTreeSet::new(),
+                summary: Summary::default(),
+                changed: Vec::new(),
+            },
+            |read, result| self.read(read, &expected_ids, result),
+        )?;
+        match expected_ids.difference(&read.ids).next() {
+            Some(id) => Err(BaselineFault::MissingCase(id.clone())),
+            None => read.unchanged(),
         }
-        if let Some(&id) = expected_ids.difference(&ids).next() {
-            return Err(BaselineFault::MissingCase(id.clone()));
-        }
-        if changed.is_empty() {
-            Ok(summary)
-        } else {
-            Err(BaselineFault::Digest(changed))
-        }
+    }
+
+    fn read(
+        &self,
+        read: Readings,
+        expected_ids: &BTreeSet<CaseId>,
+        result: &CaseResult,
+    ) -> Result<Readings, BaselineFault> {
+        let ids = with_id(read.ids, &result.id)?;
+        let reading = check_floor(&self.floors, expected_ids, result)?;
+        let mut summary = read.summary;
+        let changed = read
+            .changed
+            .into_iter()
+            .chain(summary.record(reading))
+            .collect();
+        Ok(Readings {
+            ids,
+            summary,
+            changed,
+        })
     }
 }
 
@@ -215,25 +267,17 @@ impl Summary {
     }
 }
 
-fn insert_id<'a>(ids: &mut BTreeSet<&'a CaseId>, id: &'a CaseId) -> Result<(), BaselineFault> {
-    if ids.insert(id) {
-        Ok(())
+fn with_id(mut ids: BTreeSet<CaseId>, id: &CaseId) -> Result<BTreeSet<CaseId>, BaselineFault> {
+    if ids.insert(id.clone()) {
+        Ok(ids)
     } else {
         Err(BaselineFault::DuplicateCase(id.clone()))
     }
 }
 
-fn unique_ids(selected: &[CaseId]) -> Result<BTreeSet<&CaseId>, BaselineFault> {
-    let mut ids = BTreeSet::new();
-    for id in selected {
-        insert_id(&mut ids, id)?;
-    }
-    Ok(ids)
-}
-
 fn check_floor(
-    floors: &Floors<'_>,
-    expected_ids: &BTreeSet<&CaseId>,
+    floors: &BTreeMap<CaseId, CaseFloor>,
+    expected_ids: &BTreeSet<CaseId>,
     result: &CaseResult,
 ) -> Result<FloorReading, BaselineFault> {
     if expected_ids.contains(&result.id) {
@@ -241,7 +285,7 @@ fn check_floor(
     } else {
         Err(BaselineFault::MissingCase(result.id.clone()))
     }?;
-    let (case, floor) = floors
+    let CaseFloor { case, floor } = floors
         .get(&result.id)
         .ok_or_else(|| BaselineFault::MissingCase(result.id.clone()))?;
     if has_matching_metadata(case, result) {
