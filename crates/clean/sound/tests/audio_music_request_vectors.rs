@@ -534,62 +534,69 @@ fn run(vector: &Vector) {
         vector.id
     );
     let bank = bank(vector.bank.as_deref());
-    if let Some(wanted) = &vector.bank_refused {
-        assert_eq!(&bank.expect_err("bank is refused"), wanted, "{}", vector.id);
-        return;
+    match (&vector.bank_refused, &vector.offer_refused) {
+        (Some(wanted), _) => {
+            assert_eq!(&bank.expect_err("bank is refused"), wanted, "{}", vector.id);
+        }
+        (None, Some(wanted)) => {
+            assert_eq!(
+                &refusal(
+                    &bank.expect("an admitted bank"),
+                    vector.offer.as_ref().expect("an offer to refuse")
+                ),
+                wanted,
+                "{}",
+                vector.id
+            );
+        }
+        (None, None) => run_checkpoint(vector, &bank.expect("an admitted bank")),
     }
-    let admitted_bank = bank.expect("an admitted bank");
-    if let Some(wanted) = &vector.offer_refused {
-        assert_eq!(
-            &refusal(
-                &admitted_bank,
-                vector.offer.as_ref().expect("an offer to refuse")
-            ),
-            wanted,
-            "{}",
-            vector.id
-        );
-        return;
+}
+
+fn checkpoint_refusal(reason: MusicCheckpointError) -> String {
+    match reason {
+        MusicCheckpointError::Selection(error) => format!("{error:?}"),
+        rejected @ (MusicCheckpointError::Capacity
+        | MusicCheckpointError::FullWaitingBeforeService
+        | MusicCheckpointError::LoadingWithoutCurrentSet) => format!("{rejected:?}"),
     }
+}
+
+fn run_checkpoint(vector: &Vector, bank: &MusicBank) {
     let before = vector
         .before
         .as_ref()
         .expect("the starting state")
         .checkpoint()
-        .and_then(|checkpoint| {
-            admitted_bank
-                .restore(checkpoint)
-                .map_err(|reason| match reason {
-                    MusicCheckpointError::Selection(error) => format!("{error:?}"),
-                    rejected @ (MusicCheckpointError::Capacity
-                    | MusicCheckpointError::FullWaitingBeforeService
-                    | MusicCheckpointError::LoadingWithoutCurrentSet) => format!("{rejected:?}"),
-                })
-        });
-    if let Some(wanted) = &vector.refused {
-        assert_eq!(
-            &before.expect_err("state is refused"),
-            wanted,
-            "{}",
-            vector.id
-        );
-        return;
+        .and_then(|checkpoint| bank.restore(checkpoint).map_err(checkpoint_refusal));
+    match &vector.refused {
+        Some(wanted) => {
+            assert_eq!(
+                &before.expect_err("state is refused"),
+                wanted,
+                "{}",
+                vector.id
+            );
+        }
+        None => play_vector(vector, bank, before.expect("an admitted starting state")),
     }
+}
+
+fn play_vector(vector: &Vector, bank: &MusicBank, before: MusicRequestState) {
     let mut music = {
-        let music = before.expect("an admitted starting state");
         if matches!(vector.power_on, Some(PowerOn::PowerOn)) {
-            assert_eq!(music, MusicRequestState::POWER_ON);
+            assert_eq!(before, MusicRequestState::POWER_ON);
             let normalized = MusicRequestState::POWER_ON;
-            drop(music);
+            drop(before);
             normalized
         } else {
-            music
+            before
         }
     };
     if vector.cut.is_empty() {
-        run_passes(vector, &mut music, &admitted_bank);
+        run_passes(vector, &mut music, bank);
     } else {
-        run_cuts(vector, &mut music, &admitted_bank);
+        run_cuts(vector, &mut music, bank);
     }
     let after = vector
         .after
