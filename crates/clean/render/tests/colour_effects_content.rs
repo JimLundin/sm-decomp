@@ -45,43 +45,43 @@ fn colour_admission_cases() -> [ColourAdmissionCase; 11] {
         ColourAdmissionCase {
             id: "C-program-ends",
             width: 254,
-            steps: vec![show(1, &[1, 2]), Step::End],
+            steps: Vec::from([show(1, &[1, 2]), Step::End]),
             expected: Ok(()),
         },
         ColourAdmissionCase {
             id: "C-program-loops",
             width: 255,
-            steps: vec![show(65_535, &[1]), Step::Goto(StepIndex(0))],
+            steps: Vec::from([show(65_535, &[1]), Step::Goto(StepIndex(0))]),
             expected: Ok(()),
         },
         ColourAdmissionCase {
             id: "C-program-missing-end",
             width: 0,
-            steps: vec![show(1, &[1])],
+            steps: Vec::from([show(1, &[1])]),
             expected: Err(InvalidEnding),
         },
         ColourAdmissionCase {
             id: "C-program-late-loop",
             width: 0,
-            steps: vec![show(1, &[1]), show(2, &[2]), Step::Goto(StepIndex(1))],
+            steps: Vec::from([show(1, &[1]), show(2, &[2]), Step::Goto(StepIndex(1))]),
             expected: Err(InvalidEnding),
         },
         ColourAdmissionCase {
             id: "C-program-interleaves-ends",
             width: 0,
-            steps: vec![show(1, &[1]), Step::End, show(1, &[2]), Step::End],
+            steps: Vec::from([show(1, &[1]), Step::End, show(1, &[2]), Step::End]),
             expected: Err(NonShowRow),
         },
         ColourAdmissionCase {
             id: "C-program-empty-show",
             width: 0,
-            steps: vec![show(1, &[]), Step::End],
+            steps: Vec::from([show(1, &[]), Step::End]),
             expected: Err(NoColours),
         },
         ColourAdmissionCase {
             id: "C-program-past-palette",
             width: 255,
-            steps: vec![show(1, &[1, 2]), Step::End],
+            steps: Vec::from([show(1, &[1, 2]), Step::End]),
             expected: Err(PastTheLastColour),
         },
         ColourAdmissionCase {
@@ -105,14 +105,14 @@ fn colour_admission_cases() -> [ColourAdmissionCase; 11] {
         ColourAdmissionCase {
             id: "a clip cannot repeat with a count",
             width: 0,
-            steps: vec![
+            steps: Vec::from([
                 show(1, &[1]),
                 Step::Repeat {
                     from: StepIndex(0),
                     times: Times::new(2).unwrap(),
                 },
                 Step::End,
-            ],
+            ]),
             expected: Err(NonShowRow),
         },
     ]
