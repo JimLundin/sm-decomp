@@ -55,7 +55,8 @@ impl State {
         }
     }
 
-    pub(super) const fn room_preparation(&self) -> types::RoomPreparation {
+    #[must_use]
+    pub const fn room_preparation(&self) -> types::RoomPreparation {
         self.arrival.room_preparation()
     }
 

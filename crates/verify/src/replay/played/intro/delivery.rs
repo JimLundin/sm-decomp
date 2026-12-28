@@ -250,50 +250,82 @@ fn publications_for(
     }
 }
 
+const TEXT_UPDATES: super::WramWord = super::wram("CINEMATIC_TEXT_UPDATE", 0x19f3);
+
 fn confirm_publications(events: &[IntroEvent], wram: &[u8]) -> Result<(), Outcome> {
-    const MAIN: usize = 0x69;
-    const SUB: usize = 0x6b;
-    const TEXT_UPDATES: super::WramWord = super::wram("CINEMATIC_TEXT_UPDATE", 0x19f3);
     for &event in events {
-        let holds = match event {
-            IntroEvent::Layout(layout) => {
-                let (main, sub) = match layout {
-                    PictureLayout::SplitBlend => (6, 17),
-                    PictureLayout::PlainScene | PictureLayout::PlainFight => (21, 0),
-                    PictureLayout::PlainText => (22, 0),
-                };
-                (wram.get(MAIN), wram.get(SUB)) == (Some(&main), Some(&sub))
-            }
-            IntroEvent::PictureSelected(scene) => {
-                let selected = match scene {
-                    ScenePicture::Discovery => 0x54,
-                    ScenePicture::Delivery => 0x58,
-                    ScenePicture::Examination => 0x5c,
-                };
-                word(wram, SCENE_TILEMAP)? & 0xff == selected
-            }
-            IntroEvent::TextUpdates(tiles) => {
-                (word(wram, TEXT_UPDATES)? & 0x8000 != 0) == (tiles == TextTiles::Resumed)
-            }
-            IntroEvent::Discovery(DiscoveryRequest::StartDiscovery) => {
-                word(wram, super::FIGHT_VISIBILITY)? != 0
-            }
-            IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery) => {
-                word(wram, super::FIGHT_VISIBILITY)? == 0
-            }
-            IntroEvent::TextCleared
-            | IntroEvent::Effect(_)
-            | IntroEvent::EquipmentSet(_)
-            | IntroEvent::Flashback(_)
-            | IntroEvent::FlashingLightsBegin => true,
-        };
-        if holds {
-            Ok(())
-        } else {
-            Err(data_failure(None, "delivery publication mirror"))
-        }?;
+        confirm_publication(event, wram)?;
     }
     Ok(())
+}
+
+fn confirm_publication(event: IntroEvent, wram: &[u8]) -> Result<(), Outcome> {
+    let mirror = || data_failure(None, "delivery publication mirror");
+    match event {
+        IntroEvent::Layout(layout) => {
+            let Blend { main, sub } = blend(layout);
+            if wram.get(0x69) == Some(&main) && wram.get(0x6b) == Some(&sub) {
+                Ok(())
+            } else {
+                Err(mirror())
+            }
+        }
+        IntroEvent::PictureSelected(scene) => {
+            if selected_picture(wram)? == Some(scene) {
+                Ok(())
+            } else {
+                Err(mirror())
+            }
+        }
+        IntroEvent::TextUpdates(tiles) => {
+            if text_tiles(word(wram, TEXT_UPDATES)?) == tiles {
+                Ok(())
+            } else {
+                Err(mirror())
+            }
+        }
+        IntroEvent::Discovery(request) => {
+            if discovery(word(wram, super::FIGHT_VISIBILITY)?) == request {
+                Ok(())
+            } else {
+                Err(mirror())
+            }
+        }
+        IntroEvent::TextCleared
+        | IntroEvent::Effect(_)
+        | IntroEvent::EquipmentSet(_)
+        | IntroEvent::Flashback(_)
+        | IntroEvent::FlashingLightsBegin => Ok(()),
+    }
+}
+
+struct Blend {
+    main: u8,
+    sub: u8,
+}
+
+const fn blend(layout: PictureLayout) -> Blend {
+    match layout {
+        PictureLayout::SplitBlend => Blend { main: 6, sub: 17 },
+        PictureLayout::PlainScene | PictureLayout::PlainFight => Blend { main: 21, sub: 0 },
+        PictureLayout::PlainText => Blend { main: 22, sub: 0 },
+    }
+}
+
+const fn discovery(visibility: u16) -> DiscoveryRequest {
+    if visibility == 0 {
+        DiscoveryRequest::FinishDiscovery
+    } else {
+        DiscoveryRequest::StartDiscovery
+    }
+}
+
+const fn text_tiles(updates: u16) -> TextTiles {
+    if updates & 0x8000 == 0 {
+        TextTiles::Paused
+    } else {
+        TextTiles::Resumed
+    }
 }
 
 fn publications(
