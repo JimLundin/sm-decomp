@@ -276,7 +276,11 @@ impl DoorEdit {
         let mut fixture = reference_rows();
         self.apply(&mut fixture);
         if let Some(admitted) = self.admission() {
-            assert_eq!(admission(fixture.admit().map(drop)), admitted, "{self:?}");
+            assert_eq!(
+                program_admission(fixture.admit().as_ref()),
+                admitted,
+                "{self:?}"
+            );
         }
     }
 
@@ -518,20 +522,23 @@ struct PresentationInput {
     ridley_draw: RidleyDraw,
 }
 
-const fn admission(outcome: Option<()>) -> Admission {
-    match outcome {
-        Some(()) => Admission::Admitted,
+const fn program_admission(program: Option<&DoorProgram>) -> Admission {
+    match program {
+        Some(_) => Admission::Admitted,
+        None => Admission::Refused,
+    }
+}
+
+const fn show_admission(show: Option<DoorShow>) -> Admission {
+    match show {
+        Some(_) => Admission::Admitted,
         None => Admission::Refused,
     }
 }
 
 fn check_ridley_draw(shows: DoorShow, draw: RidleyDraw, admitted: Admission) {
     let edited = DoorShow::new(shows.variant(), shows.presentation(), draw);
-    assert_eq!(
-        admission(edited.map(drop)),
-        admitted,
-        "{shows:?} with {draw:?}"
-    );
+    assert_eq!(show_admission(edited), admitted, "{shows:?} with {draw:?}");
 
     let presentation = shows.presentation();
     let authored = ShowInput {
@@ -546,7 +553,7 @@ fn check_ridley_draw(shows: DoorShow, draw: RidleyDraw, admitted: Admission) {
     };
     let text = toml::to_string(&authored).unwrap();
     assert_eq!(
-        admission(toml::from_str::<DoorShow>(&text).ok().map(drop)),
+        show_admission(toml::from_str::<DoorShow>(&text).ok()),
         admitted,
         "{shows:?} with {draw:?} through deserialization"
     );
@@ -1196,12 +1203,19 @@ fn power_shots_have_no_answer_for_unsupported_doors_or_an_invalid_cursor() {
     assert_eq!(ridley_door.shot_contact(&rules, &program), None);
     let wall = CeresDoor::place(DoorVariant::WallLeft, position, Stage::Getaway, &program).door;
     assert_eq!(wall.shot_contact(&rules, &program), None);
-    let mut door = CeresDoor::place(DoorVariant::DoorRight, position, Stage::Calm, &program).door;
+    let placed = CeresDoor::place(DoorVariant::DoorRight, position, Stage::Calm, &program).door;
     assert_eq!(
-        door.shot_contact(&rules, &program),
+        placed.shot_contact(&rules, &program),
         Some(DoorContact::WithoutFigure)
     );
-    door.cursor.at = At::On(program.entry(door.variant));
+    let placed_cursor = placed.cursor;
+    let door = CeresDoor {
+        cursor: Cursor {
+            at: At::On(program.entry(placed.variant)),
+            ..placed_cursor
+        },
+        ..placed
+    };
     assert_eq!(
         Some(door.cursor).filter(|&cursor| program.admits(door.variant, cursor)),
         None
