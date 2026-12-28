@@ -16,41 +16,58 @@ struct SavedMovement {
     distances: TravelledDistances,
 }
 
+const SAVED_RUN: Run = Run {
+    speed: Wrapping(0x0002_6000),
+    way: Side::Left,
+    carry: Carry::CarriesOn,
+    dash: Wrapping(0x0001_7000),
+    dashing: Dashing::On,
+};
+
+const SAVED_VERTICAL: Vertical = Vertical {
+    speed: Wrapping(0xFFFF_C000),
+    phase: Phase::Rising,
+    bounces: Bounces::Twice,
+};
+
+const SAVED_POSE: player::pose::Pose = player::pose::Pose {
+    body: Body::SpringBall,
+    action: Action::Falling,
+    facing: Facing::Left,
+    aim: Aim::Forward,
+    gun: Gun::Stowed,
+    legs: Legs::Together,
+};
+
+const PRIOR_POSE: player::pose::Pose = player::pose::Pose {
+    body: Body::Upright,
+    action: Action::Still,
+    facing: Facing::Right,
+    aim: Aim::Forward,
+    gun: Gun::Stowed,
+    legs: Legs::Together,
+};
+
+const fn saved_travel(direction: Direction) -> TravelDistance {
+    TravelDistance(Wrapping(match direction {
+        Direction::Down => 0x0001_2000,
+        Direction::Left => 0xFFFF_C000,
+        Direction::Right => 0x0003_E000,
+        Direction::Up => 0xFFFD_8000,
+    }))
+}
+
 fn saved_movement() -> SavedMovement {
-    let prior = player::pose::Pose {
-        body: Body::Upright,
-        action: Action::Still,
-        facing: Facing::Right,
-        aim: Aim::Forward,
-        gun: Gun::Stowed,
-        legs: Legs::Together,
-    };
+    let prior = PRIOR_POSE;
     SavedMovement {
         samus: Samus {
             position: Position {
                 x: Wrapping(0x0106_8000),
                 y: Wrapping(0x0100_C000),
             },
-            run: Run {
-                speed: Wrapping(0x0002_6000),
-                way: Side::Left,
-                carry: Carry::CarriesOn,
-                dash: Wrapping(0x0001_7000),
-                dashing: Dashing::On,
-            },
-            vertical: Vertical {
-                speed: Wrapping(0xFFFF_C000),
-                phase: Phase::Rising,
-                bounces: Bounces::Twice,
-            },
-            pose: player::pose::Pose {
-                body: Body::SpringBall,
-                action: Action::Falling,
-                facing: Facing::Left,
-                aim: Aim::Forward,
-                gun: Gun::Stowed,
-                legs: Legs::Together,
-            },
+            run: SAVED_RUN,
+            vertical: SAVED_VERTICAL,
+            pose: SAVED_POSE,
             choices: Choices {
                 latest: prior,
                 before: Some(player::pose::Pose {
@@ -74,14 +91,7 @@ fn saved_movement() -> SavedMovement {
             pending_proposal: None,
         },
         distances: TravelledDistances {
-            travels: DirectionalTravels::from_fn(|direction| {
-                TravelDistance(Wrapping(match direction {
-                    Direction::Down => 0x0001_2000,
-                    Direction::Left => 0xFFFF_C000,
-                    Direction::Right => 0x0003_E000,
-                    Direction::Up => 0xFFFD_8000,
-                }))
-            }),
+            travels: DirectionalTravels::from_fn(saved_travel),
         },
     }
 }
