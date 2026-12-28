@@ -2,7 +2,7 @@ use std::cmp::Reverse;
 
 use actors::shaft::picture::{
     BodyChoice, EffectSlot, ElevatorAtStart, OverlayVisit, ShaftContribution, ShaftPicture,
-    ShaftPictureOpportunity, ShaftPictureOrder, ShaftRoomWork, ShaftRoute,
+    ShaftPictureOpportunity, ShaftPictureOrder, ShaftPreparation, ShaftRoomWork, ShaftRoute,
 };
 use serde::Deserialize;
 
@@ -75,6 +75,23 @@ const fn sprite<T, H>(order: ShaftPictureOrder, draw: T) -> ShaftContribution<T,
     ShaftContribution::Sprite { order, draw }
 }
 
+fn prepared_dust(preparation: ShaftPreparation) -> DustVisit {
+    if preparation.dust_visit() {
+        DustVisit::Visited
+    } else {
+        DustVisit::Skipped
+    }
+}
+
+fn vent_sprite(position: usize, art: &str) -> Option<ShaftContribution<&str>> {
+    super::shaft::station_slot(position).map(|slot| sprite(ShaftPictureOrder::Vent(slot), art))
+}
+
+fn effect_sprite(slot: usize, art: &str) -> ShaftContribution<&str> {
+    let effect_slot = EffectSlot::new(slot).expect("vector effect slot is in range");
+    sprite(ShaftPictureOrder::Effect(Reverse(effect_slot)), art)
+}
+
 impl Input {
     fn opportunity(&self) -> ShaftPictureOpportunity {
         let route = match self.route {
@@ -115,18 +132,14 @@ impl Input {
         ]
         .into_iter()
         .filter_map(|OwnerRow { order, sprite: art }| Some(sprite(order, art?)));
-        let actors = self.vents.iter().filter_map(|(position, art)| {
-            let slot = super::shaft::station_slot(*position)?;
-            Some(sprite(ShaftPictureOrder::Vent(slot), art.as_str()))
-        });
-        let bursts = self.effects.iter().filter_map(|(slot, art)| {
-            let effect_slot = EffectSlot::new(*slot);
-            assert_ne!(effect_slot, None, "vector effect slot is in range");
-            Some(sprite(
-                ShaftPictureOrder::Effect(Reverse(effect_slot?)),
-                art.as_str(),
-            ))
-        });
+        let actors = self
+            .vents
+            .iter()
+            .filter_map(|(position, art)| vent_sprite(*position, art));
+        let bursts = self
+            .effects
+            .iter()
+            .map(|(slot, art)| effect_sprite(*slot, art));
         let dust = self.dust.as_deref().map(|art| match art {
             "horizontal-only" => ShaftContribution::HorizontalDust(art),
             _ => sprite(ShaftPictureOrder::Dust, art),
@@ -145,12 +158,8 @@ impl Vector {
         assert_ne!(self.entries.len(), 0, "{} entries", self.id);
         let opportunity = self.input.opportunity();
         let dust_visit = match opportunity {
-            ShaftPictureOpportunity::Prepare(preparation) if preparation.dust_visit() => {
-                DustVisit::Visited
-            }
-            ShaftPictureOpportunity::Hold | ShaftPictureOpportunity::Prepare(_) => {
-                DustVisit::Skipped
-            }
+            ShaftPictureOpportunity::Prepare(preparation) => prepared_dust(preparation),
+            ShaftPictureOpportunity::Hold => DustVisit::Skipped,
         };
         let picture = opportunity.compose(self.input.contributions());
         assert_eq!(dust_visit, self.after.dust_visit, "{} dust_visit", self.id);
@@ -201,9 +210,13 @@ fn passage_selects_the_starting_lock_and_hold_does_not_visit_contributors() {
         OverlayVisit::Visited,
         ElevatorAtStart::Locked,
     );
-    let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
-        panic!("passage with an overlay turn prepares independently of ordinary room work");
+    let preparation = match opportunity {
+        ShaftPictureOpportunity::Prepare(preparation) => preparation,
+        ShaftPictureOpportunity::Hold => {
+            panic!("passage with an overlay turn prepares independently of ordinary room work")
+        }
     };
+
     assert_eq!(preparation.body_choice(), BodyChoice::Standing);
     assert!(preparation.includes(ShaftPictureOrder::Body(BodyChoice::Standing)));
     assert!(!preparation.includes(ShaftPictureOrder::Body(BodyChoice::Ordinary)));
