@@ -134,20 +134,31 @@ pub(crate) fn colours(
     video: &Video,
     (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
 ) -> Result<(), Outcome> {
-    if word(&record.wram, 0x0fa8)? != 0xaa11 || word(&record.wram, 0x0f78)? != 0xe13f {
-        return Ok(());
+    if word(&record.wram, 0x0fa8)? == 0xaa11 && word(&record.wram, 0x0f78)? == 0xe13f {
+        room_colours(record, video, expected, actual)
+    } else {
+        Ok(())
     }
-    let room = |mode: game::state::video::BgMode| {
-        let view = if mode.is_mode7() {
-            BackdropView::Flyby
-        } else {
-            BackdropView::Room
-        };
-        Observation::encoded("ridley.backdrop.room-view", &view)
+}
+
+fn room_view(mode: game::state::video::BgMode) -> Result<Observation, Outcome> {
+    let view = if mode.is_mode7() {
+        BackdropView::Flyby
+    } else {
+        BackdropView::Room
     };
+    Observation::encoded("ridley.backdrop.room-view", &view)
+}
+
+fn room_colours(
+    record: &FrameRecord,
+    video: &Video,
+    expected: &mut Vec<Observation>,
+    actual: &mut Vec<Observation>,
+) -> Result<(), Outcome> {
     let [mode, _] = word(&record.wram, 0x07ec)?.to_le_bytes();
-    expected.push(room(game::state::video::BgMode(mode))?);
-    actual.push(room(video.committed.mode)?);
+    expected.push(room_view(game::state::video::BgMode(mode))?);
+    actual.push(room_view(video.committed.mode)?);
 
     let shown = crate::replay::played::colours::visible::shown(record)?;
     for WallColourStrip {
