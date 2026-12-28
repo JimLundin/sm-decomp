@@ -1412,29 +1412,36 @@ fn table(wram: &[u8], table: WramWord, index: u16) -> Result<u16, Outcome> {
 }
 
 fn colours(wram: &[u8]) -> Result<FadingColours, Outcome> {
-    let mut colours = FadingColours::still_black();
+    let colours = (0..=u8::MAX)
+        .map(|slot| fading_colour(wram, u16::from(slot)))
+        .collect::<Result<Vec<FadingColour>, Outcome>>()?;
+    FadingColours::try_from(colours).map_err(|_| data_failure(None, "played intro fade"))
+}
+
+fn fading_colour(wram: &[u8], index: u16) -> Result<FadingColour, Outcome> {
+    use scenes::intro::state::FadeChannel;
     let FadeChannels { red, green, blue } = &FADE_CHANNELS;
-    for (slot, colour) in &mut colours.0 {
-        let index = u16::from(slot);
-        let r = red.read(wram, index)?;
-        let g = green.read(wram, index)?;
-        let b = blue.read(wram, index)?;
-        *colour = FadingColour {
-            red: scenes::intro::state::FadeChannel::from_words(r.level, r.step),
-            green: scenes::intro::state::FadeChannel::from_words(g.level, g.step),
-            blue: scenes::intro::state::FadeChannel::from_words(b.level, b.step),
-        };
-    }
-    Ok(colours)
+    let r = red.read(wram, index)?;
+    let g = green.read(wram, index)?;
+    let b = blue.read(wram, index)?;
+    Ok(FadingColour {
+        red: FadeChannel::from_words(r.level, r.step),
+        green: FadeChannel::from_words(g.level, g.step),
+        blue: FadeChannel::from_words(b.level, b.step),
+    })
 }
 
 fn shown(wram: &[u8]) -> Result<Palette, Outcome> {
-    let mut palette = Palette([Colour::BLACK; render::PALETTE_SLOTS]);
-    for (colour, index) in palette.0.iter_mut().zip(0_u16..) {
-        *colour = Colour::new(table(wram, SHOWN_COLOURS, index)?)
-            .ok_or_else(|| data_failure(None, "played intro colours"))?;
-    }
-    Ok(palette)
+    let colours = (0_u16..)
+        .take(render::PALETTE_SLOTS)
+        .map(|index| shown_colour(wram, index))
+        .collect::<Result<Vec<Colour>, Outcome>>()?;
+    Palette::try_from(colours).map_err(|_| data_failure(None, "played intro colours"))
+}
+
+fn shown_colour(wram: &[u8], index: u16) -> Result<Colour, Outcome> {
+    Colour::new(table(wram, SHOWN_COLOURS, index)?)
+        .ok_or_else(|| data_failure(None, "played intro colours"))
 }
 
 fn glows(wram: &[u8]) -> Result<Glows, Outcome> {
@@ -1603,25 +1610,25 @@ fn flashback_outputs(
     else {
         return Err(data_failure(None, "flashback preceding finished stage"));
     };
-    let events: &[IntroEvent] = match (before, state.stage) {
-        (PageOneWaits, IntoFight) => &[
+    let events: &[IntroEvent] = match (before, state.stage, count) {
+        (PageOneWaits, IntoFight, _) => &[
             IntroEvent::Flashback(FlashbackRequest::StartZebesFight),
             IntroEvent::Layout(SplitBlend),
         ],
-        (IntoFight, Fight) => &[
+        (IntoFight, Fight, _) => &[
             IntroEvent::TextCleared,
             IntroEvent::Layout(PlainFight),
             IntroEvent::FlashingLightsBegin,
         ],
-        (Fight, PageTwoPending) => &[IntroEvent::TextUpdates(TextTiles::Paused)],
-        (PageTwoPending, OutOfFight) => &[
+        (Fight, PageTwoPending, _) => &[IntroEvent::TextUpdates(TextTiles::Paused)],
+        (PageTwoPending, OutOfFight, _) => &[
             IntroEvent::Layout(SplitBlend),
             IntroEvent::TextUpdates(TextTiles::Resumed),
         ],
-        (OutOfFight, OutOfFight) if count == 1 => &[IntroEvent::Flashback(
+        (OutOfFight, OutOfFight, 1) => &[IntroEvent::Flashback(
             FlashbackRequest::HideFightSamusAndShots,
         )],
-        (OutOfFight, Text) => &[IntroEvent::Layout(PlainText)],
+        (OutOfFight, Text, _) => &[IntroEvent::Layout(PlainText)],
         _ => &[],
     };
     let publishes = matches!(
@@ -1658,43 +1665,35 @@ const fn is_slow_fading(stage: IntroStage) -> bool {
 }
 
 const fn should_compare_dissolve(part: Part, stage: IntroStage) -> bool {
-    match stage {
-        IntroStage::ToScene
-        | IntroStage::ToText
-        | IntroStage::PageOneLoads
-        | IntroStage::PageOneBrightens
-        | IntroStage::PageOneWaits
-        | IntroStage::IntoFight
-        | IntroStage::Fight
-        | IntroStage::PageTwoPending
-        | IntroStage::OutOfFight
-        | IntroStage::PageTwoWaits
-        | IntroStage::IntoDiscovery
-        | IntroStage::Discovery
-        | IntroStage::PageThreePending
-        | IntroStage::OutOfDiscovery
-        | IntroStage::PageThreeWaits
-        | IntroStage::IntoDelivery
-        | IntroStage::Delivery
-        | IntroStage::PageFourPending
-        | IntroStage::OutOfDelivery
-        | IntroStage::PageFourWaits => true,
-        IntroStage::Text => !matches!(part, Part::LastPages),
-        IntroStage::Begins
-        | IntroStage::OpeningLoads
-        | IntroStage::OpeningBrightens
-        | IntroStage::OpeningPause
-        | IntroStage::FirstTune
-        | IntroStage::SecondTuneLoads
-        | IntroStage::SecondTune
-        | IntroStage::OpeningDarkens
-        | IntroStage::PageOneMadeReady
-        | IntroStage::Scene
-        | IntroStage::ToPageFive
-        | IntroStage::WaitingForPress
-        | IntroStage::FadingOut
-        | IntroStage::Done => false,
-    }
+    matches!(
+        (stage, part),
+        (
+            IntroStage::ToScene
+                | IntroStage::ToText
+                | IntroStage::PageOneLoads
+                | IntroStage::PageOneBrightens
+                | IntroStage::PageOneWaits
+                | IntroStage::IntoFight
+                | IntroStage::Fight
+                | IntroStage::PageTwoPending
+                | IntroStage::OutOfFight
+                | IntroStage::PageTwoWaits
+                | IntroStage::IntoDiscovery
+                | IntroStage::Discovery
+                | IntroStage::PageThreePending
+                | IntroStage::OutOfDiscovery
+                | IntroStage::PageThreeWaits
+                | IntroStage::IntoDelivery
+                | IntroStage::Delivery
+                | IntroStage::PageFourPending
+                | IntroStage::OutOfDelivery
+                | IntroStage::PageFourWaits,
+            _,
+        ) | (
+            IntroStage::Text,
+            Part::Opening | Part::Flashback | Part::Delivery
+        )
+    )
 }
 
 fn brightness(brightness: ScreenLight) -> Result<Vec<Observation>, Outcome> {
@@ -1759,8 +1758,13 @@ fn glow_words(glow: Glow) -> [u16; 4] {
 }
 
 fn glows_observed(glows: &Glows) -> Observation {
-    let mut parts: Vec<[u16; 4]> = glows.as_slice().iter().copied().map(glow_words).collect();
-    parts.sort_unstable();
+    let parts = glows
+        .as_slice()
+        .iter()
+        .copied()
+        .map(glow_words)
+        .collect::<std::collections::BinaryHeap<[u16; 4]>>()
+        .into_sorted_vec();
     Observation {
         field: "intro.glows".to_owned(),
         bytes: parts
@@ -1780,7 +1784,30 @@ const fn position(place: Option<Pair<Px>>) -> [Option<Px>; 2] {
 
 fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
     let state = view.state;
-    let quantity = Observation::quantity;
+    let scene = scene_observations(view)?;
+    let places = place_observations(view)?;
+    let turn = [
+        glows_observed(&state.glows),
+        Observation::encoded("intro.click-turn", &state.click)?,
+    ];
+    let brightness = brightness(state.brightness)?;
+    let fade = if state.stage == IntroStage::FadingOut || is_slow_fading(state.stage) {
+        Some(state.fade)
+    } else {
+        None
+    };
+    let fade_count = Observation::encoded("intro.fade-count", &fade)?;
+    Ok(scene
+        .into_iter()
+        .chain(places)
+        .chain(turn)
+        .chain(brightness)
+        .chain([fade_count])
+        .collect())
+}
+
+fn scene_observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
+    let state = view.state;
     let wait = if is_waiting(state.stage) {
         Some(state.wait)
     } else {
@@ -1791,15 +1818,30 @@ fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
     } else {
         None
     };
-    let mut fields = Vec::from([
+    let progress = [
         Observation::encoded("intro.stage", &Some(state.stage))?,
         Observation::encoded("intro.wait", &wait)?,
         Observation::encoded("intro.dissolve", &dissolve)?,
-    ]);
-    if view.part != Part::Opening
+    ];
+    let figure = match view.part {
+        Part::Flashback => Observation::encoded("intro.fight-visible", &state.fight)?,
+        Part::Opening | Part::Delivery | Part::LastPages => {
+            Observation::quantity("intro.height", i64::from(state.height))
+        }
+    };
+    Ok(progress
+        .into_iter()
+        .chain(colour_observations(view))
+        .chain([figure])
+        .collect())
+}
+
+fn colour_observations(view: &View<'_>) -> Vec<Observation> {
+    let state = view.state;
+    let fading = if view.part != Part::Opening
         && !(view.part == Part::Flashback && state.stage == IntroStage::PageOneWaits)
     {
-        fields.push(Observation {
+        Some(Observation {
             field: "intro.colours".to_owned(),
             bytes: state
                 .colours
@@ -1809,10 +1851,12 @@ fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
                 .flat_map(|(_, colour)| colour.levels().into_iter().chain(colour.steps()))
                 .flat_map(u16::to_le_bytes)
                 .collect(),
-        });
-    }
-    if view.part == Part::LastPages {
-        fields.push(Observation {
+        })
+    } else {
+        None
+    };
+    let shown = if view.part == Part::LastPages {
+        Some(Observation {
             field: "intro.colours-shown".to_owned(),
             bytes: view
                 .colours
@@ -1822,38 +1866,36 @@ fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
                 .filter(|&(slot, _)| super::colours::is_slot_shown(slot))
                 .flat_map(|(_, colour)| colour.bits().to_le_bytes())
                 .collect(),
-        });
-    }
-    fields.push(match view.part {
-        Part::Flashback => Observation::encoded("intro.fight-visible", &state.fight)?,
-        Part::Opening | Part::Delivery | Part::LastPages => {
-            quantity("intro.height", i64::from(state.height))
-        }
-    });
-    let [baby_x, baby_y] = position(state.baby.map(|baby| baby.place));
-    fields.push(Observation::encoded("intro.baby.y", &baby_y)?);
-    if view.part == Part::Delivery {
-        fields.extend([
-            quantity("intro.pan", i64::from(u16::from(state.pan))),
-            Observation::encoded("intro.baby.x", &baby_x)?,
-        ]);
-    }
-    fields.extend(scripts(state)?);
-    let [caret_x, caret_y] = position(state.caret.map(|caret| caret.place));
-    fields.extend([
-        Observation::encoded("intro.caret.x", &caret_x)?,
-        Observation::encoded("intro.caret.y", &caret_y)?,
-    ]);
-    fields.push(glows_observed(&state.glows));
-    fields.push(Observation::encoded("intro.click-turn", &state.click)?);
-    fields.extend(brightness(state.brightness)?);
-    let fade = if state.stage == IntroStage::FadingOut || is_slow_fading(state.stage) {
-        Some(state.fade)
+        })
     } else {
         None
     };
-    fields.push(Observation::encoded("intro.fade-count", &fade)?);
-    Ok(fields)
+    fading.into_iter().chain(shown).collect()
+}
+
+fn place_observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
+    let state = view.state;
+    let [baby_x, baby_y] = position(state.baby.map(|baby| baby.place));
+    let baby = Observation::encoded("intro.baby.y", &baby_y)?;
+    let delivered = if view.part == Part::Delivery {
+        Vec::from([
+            Observation::quantity("intro.pan", i64::from(u16::from(state.pan))),
+            Observation::encoded("intro.baby.x", &baby_x)?,
+        ])
+    } else {
+        Vec::new()
+    };
+    let scripts = scripts(state)?;
+    let [caret_x, caret_y] = position(state.caret.map(|caret| caret.place));
+    let caret = [
+        Observation::encoded("intro.caret.x", &caret_x)?,
+        Observation::encoded("intro.caret.y", &caret_y)?,
+    ];
+    Ok(std::iter::once(baby)
+        .chain(delivered)
+        .chain(scripts)
+        .chain(caret)
+        .collect())
 }
 
 #[cfg(test)]
