@@ -354,16 +354,16 @@ fn hud_events(select: SelectButton, energy: WholeEnergy) -> Vec<hud::HudEvent> {
     let plain = Look::unflipped(picture);
     let art = HudPictures {
         blank: picture,
-        digits: [plain; 10],
+        digits: std::array::repeat(plain),
         full_tank: plain,
         empty_tank: plain,
-        reserve_sign: [[plain; 2]; 3],
+        reserve_sign: std::array::repeat(std::array::repeat(plain)),
         icons: Icons {
-            missiles: [[plain; 3]; 2],
-            super_missiles: [[plain; 2]; 2],
-            power_bombs: [[plain; 2]; 2],
-            grapple_beam: [[plain; 2]; 2],
-            x_ray_scope: [[plain; 2]; 2],
+            missiles: std::array::repeat(std::array::repeat(plain)),
+            super_missiles: std::array::repeat(std::array::repeat(plain)),
+            power_bombs: std::array::repeat(std::array::repeat(plain)),
+            grapple_beam: std::array::repeat(std::array::repeat(plain)),
+            x_ray_scope: std::array::repeat(std::array::repeat(plain)),
         },
         map_blank: plain,
         diagonal: picture,
