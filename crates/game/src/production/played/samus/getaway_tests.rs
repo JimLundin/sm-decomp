@@ -64,9 +64,7 @@ impl GetawayFixture {
 
 #[test]
 fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position() {
-    let mut her = tests::state(Vec::new()).samus;
-    her.movement.position.x = fixed(Wrapping(127), 0x8000);
-    her.movement.run.speed = types::px(Wrapping(3));
+    let mut her = running_start();
     let inputs = tests::inputs(button::RIGHT);
     let fixture = GetawayFixture::new();
     let mut ordinary = her.clone();
@@ -284,6 +282,50 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
 }
 
+fn running_start() -> player::State {
+    let start = tests::state(Vec::new()).samus;
+    let position = start.movement.position;
+    let run = start.movement.run;
+    moved(
+        &start,
+        types::Pair {
+            x: fixed(Wrapping(127), 0x8000),
+            ..position
+        },
+        player::movement::Run {
+            speed: types::px(Wrapping(3)),
+            ..run
+        },
+    )
+}
+
+fn dashing_start() -> player::State {
+    let start = tests::state(Vec::new()).samus;
+    let position = start.movement.position;
+    let run = start.movement.run;
+    let dashing = player::movement::Run {
+        dash: fixed(Wrapping(0), 0x8000),
+        ..run
+    };
+    moved(&start, position, dashing)
+}
+
+fn moved(
+    her: &player::State,
+    position: types::Position,
+    run: player::movement::Run,
+) -> player::State {
+    let movement = her.movement;
+    player::State {
+        movement: player::movement::Samus {
+            position,
+            run,
+            ..movement
+        },
+        ..her.clone()
+    }
+}
+
 fn leftward(pixels: u16) -> types::Fixed {
     ZERO - types::px(Wrapping(pixels))
 }
@@ -304,15 +346,18 @@ const fn recoiling_figure() -> player::appearance::Figure {
 
 #[test]
 fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
-    let mut her = tests::state(Vec::new()).samus;
-    her.movement.run.dash = fixed(Wrapping(0), 0x8000);
+    let mut her = dashing_start();
     her.movement.request_getaway();
     let inputs = tests::inputs(types::Buttons::default());
     let fixture = GetawayFixture::new();
     let _ = fixture.step(&mut her, &inputs, NO_PASS).unwrap();
     let x_before = her.movement.position.x;
-    let mut at_block = her.clone();
-    at_block.movement.position.x = fixed(Wrapping(107), 0x8000);
+    let shifted = her.movement.position;
+    let block_position = types::Pair {
+        x: fixed(Wrapping(107), 0x8000),
+        ..shifted
+    };
+    let mut at_block = moved(&her, block_position, her.movement.run);
     let with_room_carry = GetawayInputs {
         slowdown: player::movement::GetawaySlowdown::new(1).unwrap(),
         carry: fixed(Wrapping(2), 0x4000),
