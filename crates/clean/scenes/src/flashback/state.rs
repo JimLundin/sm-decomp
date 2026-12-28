@@ -33,6 +33,13 @@ impl FlashBeats {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClipImage(pub u8);
 
+impl ClipImage {
+    #[must_use]
+    pub fn picture_index(self) -> Option<usize> {
+        self.0.checked_sub(1).map(usize::from)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PriorHits(pub u8);
 

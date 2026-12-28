@@ -193,11 +193,10 @@ impl PowerBeam {
 
     fn validate_clip_links(&self, id: ClipId, clip: &Clip) -> Result<(), Invalid> {
         if !clip.is_sheet_compatible(&self.sheet)
-            || clip.frames.iter().any(|frame| {
-                self.trails
-                    .get(usize::from(frame.trail_appearance.0))
-                    .is_none()
-            })
+            || clip
+                .frames
+                .iter()
+                .any(|frame| self.trails.get(frame.trail_appearance.index()).is_none())
         {
             Err(Invalid::ClipLink(id))
         } else {
