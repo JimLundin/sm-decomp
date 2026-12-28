@@ -100,15 +100,26 @@ pub fn import(rom: Lorom<'_>) -> Result<NewGame, Refused> {
 pub fn starts(rom: Lorom<'_>) -> Result<Starts, Refused> {
     let read = Reader::new(rom, "load station lists");
     let lists = StationLists::read(read)?;
-    let mut places = Vec::new();
-    for &StationList { area, first } in &lists.areas {
-        let area_places = (0..lists.count(first, read)?)
-            .map(|number| place(read, StartKey { area, number }, first))
-            .collect::<Result<Vec<StartPlace>, Refused>>()?;
-        places.extend(area_places);
-    }
+    let places = lists
+        .areas
+        .iter()
+        .map(|list| area_places(read, &lists, list))
+        .collect::<Result<Vec<Vec<StartPlace>>, Refused>>()?
+        .into_iter()
+        .flatten()
+        .collect();
     let named = Vec::from(NAMED);
     Starts::new(places, named).map_err(|_| read.refused(Why::Unknown))
+}
+
+fn area_places(
+    read: Reader<'_>,
+    lists: &StationLists,
+    &StationList { area, first }: &StationList,
+) -> Result<Vec<StartPlace>, Refused> {
+    (0..lists.count(first, read)?)
+        .map(|number| place(read, StartKey { area, number }, first))
+        .collect()
 }
 
 fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refused> {
@@ -158,9 +169,18 @@ pub fn hud(
         return Ok(None);
     };
     let loaded = crate::room::decode(rom, key).map_err(|error| error.in_record("opening HUD"))?;
-    if loaded.area != data::room::Area::Ceres {
-        return Ok(None);
+    if loaded.area == data::room::Area::Ceres {
+        ceres_hud(rom, &loaded, start)
+    } else {
+        Ok(None)
     }
+}
+
+fn ceres_hud(
+    rom: Lorom<'_>,
+    loaded: &crate::room::Room,
+    start: &StartPlace,
+) -> Result<Option<data::assets::start::Hud>, Refused> {
     let read = Reader::new(rom, "opening HUD frame");
     let frame = opening_frame(read)?;
     let Some(masks) = map_masks(read.record("opening HUD preview masks"), &loaded.default)? else {
@@ -168,45 +188,81 @@ pub fn hud(
     };
     Ok(Some(data::assets::start::Hud {
         frame,
-        preview: preview(rom, &loaded, start, masks)?,
+        preview: preview(rom, loaded, start, masks)?,
     }))
 }
+
+const ELEVATOR_FX: u8 = 0x2a;
 
 fn map_masks(
     read: Reader<'_>,
     state: &crate::room::RoomState,
 ) -> Result<Option<[u16; 3]>, Refused> {
-    const ELEVATOR_FX: u8 = 0x2a;
+    let fx_type = read.byte(read.advance(state.fx, 9)?)?;
+    if fx_type == ELEVATOR_FX {
+        elevator_masks(read, state, fx_type)
+    } else {
+        Ok(None)
+    }
+}
+
+fn elevator_masks(
+    read: Reader<'_>,
+    state: &crate::room::RoomState,
+    fx_type: u8,
+) -> Result<Option<[u16; 3]>, Refused> {
     const FX_SCRIPT_BANK: RomAddress = RomAddress::new(0x89, 0xac45);
     const FX_ENTRIES: RomAddress = RomAddress::new(0x83, 0xac18);
     const REGISTER_FX: [u8; 4] = [0x22, 0x35, 0x84, 0x88];
-    let fx_type = read.byte(read.advance(state.fx, 9)?)?;
-    if fx_type != ELEVATOR_FX {
-        return Ok(None);
-    }
     let bank = read.byte(FX_SCRIPT_BANK)?;
     let entry = RomAddress::new(
         bank,
         read.word(read.advance(FX_ENTRIES, usize::from(fx_type))?)?,
     );
-    if read.bytes(entry, REGISTER_FX.len())? != REGISTER_FX {
-        return Ok(None);
+    if read.bytes(entry, REGISTER_FX.len())? == REGISTER_FX {
+        enemy_masks(read, state, bank)
+    } else {
+        Ok(None)
     }
+}
 
-    let mut graphics = state.enemy_set;
-    let mut last_bank = None;
-    loop {
-        let enemy = read.word(graphics)?;
-        if enemy == u16::MAX {
-            break;
-        }
-        last_bank = Some(read.byte(read.advance(RomAddress::new(0xa0, enemy), 0x38)?)?);
-        let Some(next) = graphics.advance(4) else {
+struct GraphicsWalk {
+    cursor: Option<RomAddress>,
+}
+
+impl GraphicsWalk {
+    fn step(&mut self, read: Reader<'_>) -> Result<Option<u8>, Refused> {
+        let Some(graphics) = self.cursor else {
             return Ok(None);
         };
-        graphics = next;
+        let enemy = read.word(graphics)?;
+        if enemy == u16::MAX {
+            Ok(None)
+        } else {
+            let bank = read.byte(read.advance(RomAddress::new(0xa0, enemy), 0x38)?)?;
+            self.cursor = graphics.advance(4);
+            Ok(Some(bank))
+        }
     }
-    Ok(last_bank.map(|last| [u16::from(bank) << 8, u16::from(last), graphics.offset]))
+}
+
+fn enemy_masks(
+    read: Reader<'_>,
+    state: &crate::room::RoomState,
+    bank: u8,
+) -> Result<Option<[u16; 3]>, Refused> {
+    let mut walk = GraphicsWalk {
+        cursor: Some(state.enemy_set),
+    };
+    let banks = std::iter::repeat(())
+        .scan(&mut walk, |turn, ()| turn.step(read).transpose())
+        .collect::<Result<Vec<u8>, Refused>>()?;
+    Ok(match (walk.cursor, banks.last()) {
+        (Some(graphics), Some(&last)) => {
+            Some([u16::from(bank) << 8, u16::from(last), graphics.offset])
+        }
+        _ => None,
+    })
 }
 
 fn preview(
