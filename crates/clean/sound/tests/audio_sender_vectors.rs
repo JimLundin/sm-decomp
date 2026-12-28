@@ -119,8 +119,12 @@ struct Step {
 }
 
 impl Step {
-    fn composed_offers(&self) -> impl Iterator<Item = EffectOffer> + '_ {
-        self.producer.iter().flat_map(Producer::offers).copied()
+    fn composed_offers(&self) -> Vec<EffectOffer> {
+        self.producer
+            .iter()
+            .flat_map(Producer::offers)
+            .copied()
+            .collect()
     }
 }
 
@@ -355,9 +359,9 @@ fn a_cues_occasions_share_one_checked_queue() {
         ([usual, usual], EffectBankError::DuplicateOccasion),
     ] {
         assert_eq!(EffectBank::new(rows), Err(error));
-        let saved = toml::to_string(&BTreeMap::from([("bank", rows)])).unwrap();
+        let saved = toml::to_string(&SavedBank { bank: rows }).unwrap();
         assert_ne!(
-            toml::from_str::<BTreeMap<String, EffectBank>>(&saved).err(),
+            toml::from_str::<SavedBank<EffectBank>>(&saved).err(),
             None,
             "invalid effect bank"
         );
@@ -365,12 +369,17 @@ fn a_cues_occasions_share_one_checked_queue() {
     check_land_bank(usual, touchdown);
 }
 
+#[derive(serde::Serialize, Deserialize)]
+struct SavedBank<Bank> {
+    bank: Bank,
+}
+
 fn check_land_bank(usual: EffectBankRow, touchdown: EffectBankRow) {
     let bank = EffectBank::new([touchdown, usual]).unwrap();
     assert_eq!(EffectBank::new([usual, touchdown]), Ok(bank.clone()));
-    let saved = toml::to_string(&BTreeMap::from([("bank", bank.clone())])).unwrap();
-    let decoded: BTreeMap<String, EffectBank> = toml::from_str(&saved).unwrap();
-    let restored = decoded.get("bank").unwrap();
+    let saved = toml::to_string(&SavedBank { bank: bank.clone() }).unwrap();
+    let decoded: SavedBank<EffectBank> = toml::from_str(&saved).unwrap();
+    let restored = &decoded.bank;
     assert_eq!(restored, &bank);
     assert_eq!(
         restored.resolve(EffectOffer::usual(CueId::Land)),
@@ -438,6 +447,7 @@ fn work_step(step: &Step, work: &mut Vec<SenderWork>) {
     }
     work.extend(
         step.composed_offers()
+            .into_iter()
             .map(EffectWork::Offer)
             .map(SenderWork::from),
     );
@@ -559,7 +569,11 @@ const fn empty_song() -> SongState {
 }
 
 fn staged_groups(row: &Work) -> EnumMap<SoundGroup, GroupState> {
-    EnumMap::from_fn(|group| GroupState {
+    EnumMap::from_array(SoundGroup::IN_TURN_ORDER.map(|group| staged_group(row, group)))
+}
+
+fn staged_group(row: &Work, group: SoundGroup) -> GroupState {
+    GroupState {
         history: std::iter::repeat_n(
             ReleaseMemory::Inactive,
             if group == SoundGroup::Contact { 2 } else { 1 },
@@ -574,7 +588,7 @@ fn staged_groups(row: &Work) -> EnumMap<SoundGroup, GroupState> {
             .unwrap_or(Request::Absent),
         reply: Request::Absent,
         playback: Playback::Empty,
-    })
+    }
 }
 
 fn invented_state(
