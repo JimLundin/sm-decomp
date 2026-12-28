@@ -257,11 +257,10 @@ impl Clip {
 
     #[must_use]
     pub fn hold(&self, step: Step) -> Option<Hold> {
-        if let &program::Step::Show { hold, .. } = self.at(step)? {
-            Some(hold)
-        } else {
-            None
-        }
+        let &program::Step::Show { hold, .. } = self.at(step)? else {
+            return None;
+        };
+        Some(hold)
     }
 
     fn is_control(&self, step: Step) -> bool {

@@ -347,6 +347,17 @@ fn pulsed(kept: &Kept) -> Kept {
 }
 
 impl ColourVectors {
+    fn shared_state(&self, history: &History) -> ObservedPaletteState {
+        let shared = "expected `observed` to change only shared observations";
+        assert_eq!(
+            history.observed.pose_after, None,
+            "{}: {shared}",
+            history.id
+        );
+        assert_eq!(history.observed.items, None, "{}: {shared}", history.id);
+        self.observed_palette_state(history, &ObservationChanges::default())
+    }
+
     fn replayed(&self, start: Palettes, updates: &[PaletteUpdate]) -> Palettes {
         updates
             .iter()
@@ -387,19 +398,8 @@ fn check_quiet(before: &Kept, after: &Kept, outputs: &FrameOutputs, id: &str) {
 
 fn run_history(vectors: &ColourVectors, history: &History, library: &Library) {
     let id = &history.id;
-    let ObservedPaletteState {
-        opportunity,
-        hurt_count,
-    } = {
-        assert_eq!(
-            (&history.observed.pose_after, &history.observed.items),
-            (&None, &None),
-            "{}: expected `observed` to change only shared observations",
-            history.id
-        );
-        vectors.observed_palette_state(history, &ObservationChanges::default())
-    };
-    let before = start(vectors, history, hurt_count);
+    let observed = vectors.shared_state(history);
+    let before = start(vectors, history, observed.hurt_count);
     let expected_palettes = vectors.replayed(before.palettes.clone(), &history.palette_updates);
     let inputs = frame_inputs(history.pose_after, &history.items);
     let ColourFrame { after, outputs } = play_frame(
@@ -408,7 +408,7 @@ fn run_history(vectors: &ColourVectors, history: &History, library: &Library) {
             palettes: expected_palettes.clone(),
         },
         &AppearanceFrame {
-            palette: opportunity,
+            palette: observed.opportunity,
             ..frame(&inputs, Set::default())
         },
         library,
