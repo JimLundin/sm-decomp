@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use types::room_cell::{
     CellKind, DoorPlace, Mark, ReactionName, RoomMarkFlag, ShapeNumber, SlopeMark, TerrainGeometry,
 };
-use types::{Cell, DoorwayId, Flip, Quarter, Slope, SlopeFaces, SlopeFactor, bounded_quantity};
+use types::{Cell, DoorwayId, Flip, Px, Quarter, Slope, SlopeFaces, SlopeFactor, bounded_quantity};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomContent {
@@ -200,21 +200,25 @@ impl SlopeShape {
 }
 
 fn orient_surface(depths: [SurfaceDepth; 16], factor: SlopeFactor, flip: Flip) -> TerrainGeometry {
-    let across = matches!(flip, Flip::Across | Flip::Both);
-    let down = matches!(flip, Flip::Down | Flip::Both);
-    let mut depth = depths.map(|depth| num::Wrapping(u16::from(depth.get().min(FAR_PAST))));
-    if across {
-        depth.reverse();
-    }
+    let near = depths.map(|depth| num::Wrapping(u16::from(depth.get().min(FAR_PAST))));
+    let depth = match flip {
+        Flip::Across | Flip::Both => reversed(near),
+        Flip::None | Flip::Down => near,
+    };
+    let faces = match flip {
+        Flip::Down | Flip::Both => SlopeFaces::Ceiling,
+        Flip::None | Flip::Across => SlopeFaces::Floor,
+    };
     TerrainGeometry::Surface(Slope {
-        faces: if down {
-            SlopeFaces::Ceiling
-        } else {
-            SlopeFaces::Floor
-        },
+        faces,
         depth,
         factor,
     })
+}
+
+const fn reversed(mut depth: [Px; 16]) -> [Px; 16] {
+    depth.reverse();
+    depth
 }
 
 const fn orient_quarters(

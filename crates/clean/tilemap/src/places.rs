@@ -81,6 +81,10 @@ impl Places {
     pub(crate) fn at(&self, place: PlaceNumber) -> Option<&Place> {
         self.0.get(place.get())
     }
+
+    fn into_vec(self) -> Vec<Place> {
+        self.0.into()
+    }
 }
 
 impl<'a> IntoIterator for &'a Places {
@@ -94,7 +98,7 @@ impl<'a> IntoIterator for &'a Places {
 
 impl From<Places> for Vec<Place> {
     fn from(places: Places) -> Self {
-        places.0.into()
+        places.into_vec()
     }
 }
 
@@ -198,14 +202,11 @@ impl Places {
     }
 
     fn mark_touched(&mut self, cell: Cell) {
-        let scrolls_at_cell = self.0.iter_mut().filter_map(|place| match place {
-            Place::Scroll(scroll) if scroll.cell == cell => Some(scroll),
-            Place::Free
-            | Place::Running(_)
-            | Place::Scroll(_)
-            | Place::OtherPart
-            | Place::HeldUntilRun => None,
-        });
+        let scrolls_at_cell = self
+            .0
+            .iter_mut()
+            .filter_map(scroll_mut)
+            .filter(|scroll| scroll.cell == cell);
         for scroll in scrolls_at_cell {
             scroll.touch();
         }
@@ -291,13 +292,17 @@ impl Running {
 
 fn first_step(reaction: &Reaction, start: Start) -> StepIndex {
     let first = StepIndex(0);
-    let begins_with_sound = matches!(
-        reaction.scripts[start.script].0.first(),
-        Some(program::Step::Signal(_))
-    );
-    match start.from {
-        FirstStep::PastLeadingSound if begins_with_sound => first.next(),
-        FirstStep::First | FirstStep::PastLeadingSound => first,
+    let leading = reaction.scripts[start.script].steps().first();
+    match (start.from, leading) {
+        (FirstStep::PastLeadingSound, Some(program::Step::Signal(_))) => first.next(),
+        (FirstStep::First | FirstStep::PastLeadingSound, _) => first,
+    }
+}
+
+const fn scroll_mut(place: &mut Place) -> Option<&mut ScrollReaction> {
+    match place {
+        Place::Scroll(scroll) => Some(scroll),
+        Place::Free | Place::Running(_) | Place::OtherPart | Place::HeldUntilRun => None,
     }
 }
 
