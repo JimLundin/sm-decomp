@@ -50,8 +50,8 @@ fn each_entry_decodes_to_its_kind_and_a_shared_list_once() {
         ]
     );
     assert_eq!(
-        (decoded.plms.entries[0].x, decoded.plms.entries[0].y),
-        (31, 43)
+        decoded.plms.entries.first().map(|entry| (entry.x, entry.y)),
+        Some((31, 43))
     );
     assert_eq!(decoded.plms.scroll_changes.len(), 1);
     assert_eq!(
@@ -83,13 +83,16 @@ fn an_unmodelled_plm_keeps_its_id_and_argument_and_a_byte_no_area_has_is_kept() 
     let rom = image(&[0x48, 0xc8, 1, 2, 0x34, 0x12, 0, 0], &[]);
     let decoded = population_at(&rom);
     assert_eq!(
-        decoded.entries[0].kind,
-        PlmKind::Unmodelled {
+        decoded.entries.first().map(|entry| entry.kind),
+        Some(PlmKind::Unmodelled {
             id: 0xc848,
             argument: 0x1234
-        }
+        })
     );
-    assert_eq!(decoded.entries[0].kind.id(), 0xc848);
+    assert_eq!(
+        decoded.entries.first().map(|entry| entry.kind.id()),
+        Some(0xc848)
+    );
     let alternate = image(
         &[0x03, 0xb7, 0, 0, 0x00, 0x90, 0, 0],
         &[(0x9000, &[13, 3, 0x80])],

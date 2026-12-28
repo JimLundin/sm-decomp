@@ -60,7 +60,10 @@ fn the_spritemaps_decode_as_the_bank_logs_say() {
             .position(|sprite| sprite.entries.len() > 26),
         None
     );
-    assert_eq!(maps.offsets.landing[..4], [3, 6, 0, 0]);
-    assert_eq!(maps.offsets.transition[..4], [-8, 0, -8, 0]);
-    assert_eq!(maps.offsets.drained[..3], [7, 5, -8]);
+    assert_eq!(maps.offsets.landing.get(..4), Some([3, 6, 0, 0].as_slice()));
+    assert_eq!(
+        maps.offsets.transition.get(..4),
+        Some([-8, 0, -8, 0].as_slice())
+    );
+    assert_eq!(maps.offsets.drained.get(..3), Some([7, 5, -8].as_slice()));
 }

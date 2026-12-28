@@ -184,7 +184,13 @@ fn invisible_parts_keep_their_point_and_recoloured_art_requires_a_blank_row() {
         .unwrap()
         .figure()
         .unwrap();
-    assert_eq!(authored.pieces()[0].look.colour_row.get(), 1);
+    assert_eq!(
+        authored
+            .pieces()
+            .first()
+            .map(|piece| piece.look.colour_row.get()),
+        Some(1)
+    );
     assert_eq!(
         ContactFamily::default().part(nonzero, AT, 0),
         Err(nonzero.refused(Why::Layout))
