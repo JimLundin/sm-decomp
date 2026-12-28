@@ -795,21 +795,35 @@ impl MusicRequestState {
     }
 
     fn offer(&mut self, request: PreparedMusicRequest, demo: DemoPlayback) -> MusicOfferResult {
-        if demo == DemoPlayback::Active {
-            return MusicOfferResult::IgnoredInDemo;
+        match demo {
+            DemoPlayback::Active => MusicOfferResult::IgnoredInDemo,
+            DemoPlayback::Inactive => self.offer_outside_demo(request),
         }
+    }
+
+    fn offer_outside_demo(&mut self, request: PreparedMusicRequest) -> MusicOfferResult {
         let playable = self.0.playable_count();
         if playable == usize::from(CAPACITY) {
             self.discard_waiting(MusicQueueSize::FULL.one_fewer());
-            return MusicOfferResult::Lost;
+            MusicOfferResult::Lost
+        } else {
+            self.offer_with_room(request, playable)
         }
+    }
+
+    fn offer_with_room(
+        &mut self,
+        request: PreparedMusicRequest,
+        playable: usize,
+    ) -> MusicOfferResult {
         if playable == usize::from(QUEUE_DROP_THRESHOLD)
             && request.admission == MusicAdmission::DropAtSeven
         {
-            return MusicOfferResult::Dropped;
+            MusicOfferResult::Dropped
+        } else {
+            self.take_a_place(request.waiting);
+            MusicOfferResult::Joined
         }
-        self.take_a_place(request.waiting);
-        MusicOfferResult::Joined
     }
 
     #[must_use]
@@ -835,13 +849,29 @@ impl MusicRequestState {
     }
 
     pub fn service(&mut self) -> Option<MusicSelection> {
-        if self.set_loading().is_some() {
-            return None;
+        match self.set_loading() {
+            Some(_) => None,
+            None => self.count_active(),
         }
-        let Some(ActiveMusicChange::Counting { change, remaining }) = self.0.active.take() else {
-            self.start_oldest();
-            return None;
-        };
+    }
+
+    fn count_active(&mut self) -> Option<MusicSelection> {
+        match self.0.active.take() {
+            Some(ActiveMusicChange::Counting { change, remaining }) => {
+                self.count_down(change, remaining)
+            }
+            None | Some(ActiveMusicChange::LoadingSet) => {
+                self.start_oldest();
+                None
+            }
+        }
+    }
+
+    fn count_down(
+        &mut self,
+        change: SelectedMusic,
+        remaining: MusicPassesLeft,
+    ) -> Option<MusicSelection> {
         match remaining.less_one() {
             Some(next) => {
                 self.0.active = Some(ActiveMusicChange::Counting {
