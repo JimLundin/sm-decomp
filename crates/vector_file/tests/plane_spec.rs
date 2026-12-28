@@ -47,10 +47,14 @@ fn every_behaviour_spec_reads() {
         else {
             continue;
         };
-        assert!(specs.insert(domain.to_owned()), "duplicate spec {domain}");
+        assert_eq!(
+            specs.replace(domain.to_owned()),
+            None,
+            "duplicate spec {domain}"
+        );
         let found = entries(&fs::read_to_string(&path).unwrap());
-        assert!(found.is_ok(), "{name}: {}", found.unwrap_err());
+        assert_eq!(found.as_ref().err(), None, "{name}");
         read += usize::from(!found.unwrap().is_empty());
     }
-    assert!(read > 0, "no spec with entries in {}", folder.display());
+    assert_ne!(read, 0, "no spec with entries in {}", folder.display());
 }

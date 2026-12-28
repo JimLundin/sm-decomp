@@ -55,10 +55,10 @@ const fn blocks([x, y]: [i16; 2]) -> RoomBlock {
 }
 
 fn required<T>(value: Option<T>, at: &str, needed: &str) -> T {
-    let Some(required) = value else {
-        panic!("{at}: {needed}");
-    };
-    required
+    match value {
+        Some(required) => required,
+        None => panic!("{at}: {needed}"),
+    }
 }
 
 fn service(cut: &Cut, at: &str) -> ViewPosition {

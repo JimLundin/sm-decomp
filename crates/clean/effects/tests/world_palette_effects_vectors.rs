@@ -275,7 +275,11 @@ fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
 fn every_vector_passes() {
     let file = read_file();
     let effects = Effects::new(&file.effects);
-    assert!(!effects.names.contains_key("Missing"));
+    assert_eq!(
+        effects.names.get("Missing"),
+        None,
+        "no effect is named Missing"
+    );
     let _ =
         vector_file::check_cases(file.vector.iter().map(|vector| {
             run(&effects, vector).map_err(|error| format!("{}: {error}", vector.id))

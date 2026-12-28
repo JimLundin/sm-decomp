@@ -159,24 +159,25 @@ fn checkpoint_loading_checks_energy_and_zebetite_bounds() {
     let above_zebetites = i64::from(ZebetiteCount::ALL.get()) + 1;
     for (tables, key, bound) in [
         (
-            &["inventory", "supplies"][..],
+            ["inventory", "supplies"].as_slice(),
             "energy_capacity",
             above_energy,
         ),
         (
-            &["inventory", "supplies", "reserve"][..],
+            ["inventory", "supplies", "reserve"].as_slice(),
             "capacity",
             above_energy,
         ),
         (
-            &["inventory", "supplies", "reserve"][..],
+            ["inventory", "supplies", "reserve"].as_slice(),
             "energy",
             above_energy,
         ),
-        (&[][..], "zebetites", above_zebetites),
+        ([].as_slice(), "zebetites", above_zebetites),
     ] {
-        let Some(invalid) = with_integer(&checkpoint, tables, key, bound) else {
-            panic!("no {tables:?} {key} in the checkpoint:\n{checkpoint}");
+        let invalid = match with_integer(&checkpoint, tables, key, bound) {
+            Some(invalid) => invalid,
+            None => panic!("no {tables:?} {key} in the checkpoint:\n{checkpoint}"),
         };
         assert_ne!(
             toml::from_str::<Progress>(&invalid).err(),

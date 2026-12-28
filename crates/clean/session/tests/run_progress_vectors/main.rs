@@ -344,9 +344,10 @@ fn duplicate_members_fail_to_read() {
         ),
     ];
     for text in &duplicate {
-        let Err(error) = read(text) else {
-            panic!("duplicate members read:\n{text}");
+        let error = match read(text) {
+            Err(error) => error,
+            Ok(_) => panic!("duplicate members read:\n{text}"),
         };
-        assert!(error.to_string().contains("duplicate member"), "{error}");
+        assert_ne!(error.to_string().find("duplicate member"), None, "{error}");
     }
 }

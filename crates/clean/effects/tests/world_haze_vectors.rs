@@ -69,13 +69,13 @@ struct Snapshot {
 }
 
 impl Snapshot {
-    const fn restore(self) -> Result<HazeState, &'static str> {
+    fn restore(self) -> Result<HazeState, &'static str> {
         let fade = match (self.fade, self.peak) {
-            (FadeName::Brightening, Some(peak)) => HazeFade::Brightening(peak),
-            (FadeName::Steady, None) => HazeFade::Steady,
-            (FadeName::Brightening, None) => return Err("brightening requires a peak"),
-            (FadeName::Steady, Some(_)) => return Err("steady must not carry a peak"),
-        };
+            (FadeName::Brightening, Some(peak)) => Ok(HazeFade::Brightening(peak)),
+            (FadeName::Steady, None) => Ok(HazeFade::Steady),
+            (FadeName::Brightening, None) => Err("brightening requires a peak"),
+            (FadeName::Steady, Some(_)) => Err("steady must not carry a peak"),
+        }?;
         Ok(HazeState {
             colour: self.colour,
             fade,

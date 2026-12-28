@@ -149,6 +149,12 @@ const fn figure(centre: [u16; 2], radius: [u16; 2]) -> Hitbox {
     }
 }
 
+fn consume(shots: &mut [ContactShot], index: usize) {
+    if let Some(ContactShot::Power { consumed, .. }) = shots.get_mut(index) {
+        *consumed = ShotConsumption::Consumed;
+    }
+}
+
 fn run_vector(vector: &Vector) {
     let mut shots = vector.shots.map(Shot::contact);
     let door = vector.door.contact();
@@ -157,18 +163,17 @@ fn run_vector(vector: &Vector) {
     let repeats = vector.repeat.unwrap_or(std::num::NonZeroUsize::MIN).get();
     for _ in 0..repeats {
         let selected = consumption(facts, door, count, shots.into_iter().enumerate());
-        let Some(index) = selected else {
-            assert_eq!(vector.after.slot, -1, "{} consumption", vector.id);
-            continue;
-        };
-        assert_eq!(
-            i16::try_from(index),
-            Ok(vector.after.slot),
-            "{} consumption",
-            vector.id
-        );
-        if let Some(ContactShot::Power { consumed, .. }) = shots.get_mut(index) {
-            *consumed = ShotConsumption::Consumed;
+        match selected {
+            None => assert_eq!(vector.after.slot, -1, "{} consumption", vector.id),
+            Some(index) => {
+                assert_eq!(
+                    i16::try_from(index),
+                    Ok(vector.after.slot),
+                    "{} consumption",
+                    vector.id
+                );
+                consume(&mut shots, index);
+            }
         }
     }
     assert_eq!(vector.source, Source::Constructed);

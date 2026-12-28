@@ -215,8 +215,13 @@ impl SamusShape {
 
     fn reading(&self, before: Reading) -> Reading {
         if self.motion == MotionGate::Held {
-            return before;
+            before
+        } else {
+            self.moved_reading()
         }
+    }
+
+    fn moved_reading(&self) -> Reading {
         let turned = [self.skid, self.moonwalk, self.push].contains(&Travel::Backwards);
         let backwards = if self.leap == Travel::Backwards {
             !turned
@@ -357,18 +362,16 @@ fn run(v: Vector) -> Result<(), String> {
 fn run_distance(v: &DistanceVector) -> Result<(), String> {
     match v.source {
         Source::Recorded => {
-            assert!(
-                v.row.is_some() && v.frame.is_some(),
+            assert_ne!(
+                v.row.as_ref().zip(v.frame),
+                None,
                 "{}: recorded observation identified",
                 v.id
             );
         }
         Source::Constructed => {
-            assert!(
-                v.row.is_none() && v.frame.is_none(),
-                "{}: constructed receipt",
-                v.id
-            );
+            assert_eq!(v.row, None, "{}: constructed receipt", v.id);
+            assert_eq!(v.frame, None, "{}: constructed receipt", v.id);
         }
     }
     let zero = fixed(num::Wrapping(0), 0);
@@ -596,10 +599,10 @@ const REFUSED_EDITS: &[TextEdit] = &[
 
 #[test]
 fn a_key_or_a_name_the_shape_doesnt_know_fails_the_read() {
-    let reads = |text: &str| toml::from_str::<VectorFile>(text).is_ok();
-    assert!(reads(ONE), "the vector reads as it stands");
+    let refusal = |text: &str| toml::from_str::<VectorFile>(text).err();
+    assert_eq!(refusal(ONE), None, "the vector reads as it stands");
     for TextEdit { from, to } in REFUSED_EDITS {
-        assert!(!reads(&ONE.replacen(from, to, 1)), "{to} reads");
+        assert_ne!(refusal(&ONE.replacen(from, to, 1)), None, "{to} reads");
     }
 }
 

@@ -91,8 +91,9 @@ fn a_cited_name_the_spec_lacks_fails() {
 fn a_kind_word_outside_the_five_fails() {
     let spec = SPEC.replace("- kind: timing, output", "- kind: timing, handoff");
     let error = check(&spec, &["DoorOpens", "SoundCue"]).unwrap_err();
-    assert!(
-        error.contains("SoundCue: `kind: timing, handoff` is outside"),
+    assert_ne!(
+        error.find("SoundCue: `kind: timing, handoff` is outside"),
+        None,
         "{error}"
     );
 }
@@ -101,15 +102,20 @@ fn a_kind_word_outside_the_five_fails() {
 fn a_missing_switch_line_fails() {
     let spec = SPEC.replace("- switch: Fixed\n", "");
     let error = check(&spec, &["DoorOpens", "SoundCue"]).unwrap_err();
-    assert!(error.ends_with("SoundCue: no `- switch:` line"), "{error}");
+    assert_ne!(
+        error.strip_suffix("SoundCue: no `- switch:` line"),
+        None,
+        "{error}"
+    );
 }
 
 #[test]
 fn a_repeated_id_fails() {
     let spec = SPEC.replace("### SoundCue", "### DoorOpens");
     let error = check(&spec, &["DoorOpens"]).unwrap_err();
-    assert!(
-        error.contains("DoorOpens: repeats the entry at line 10"),
+    assert_ne!(
+        error.find("DoorOpens: repeats the entry at line 10"),
+        None,
         "{error}"
     );
 }
@@ -118,8 +124,9 @@ fn a_repeated_id_fails() {
 fn a_checked_line_outside_the_schema_fails() {
     let spec = SPEC.replace("- checked: constructed.", "- checked: harness (S1).");
     let error = entries(&spec).unwrap_err();
-    assert!(
-        error.contains("SoundCue: `checked: harness (S1).` is outside"),
+    assert_ne!(
+        error.find("SoundCue: `checked: harness (S1).` is outside"),
+        None,
         "{error}"
     );
 }
