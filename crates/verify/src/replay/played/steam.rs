@@ -84,10 +84,9 @@ struct Reading {
 
 impl Reading {
     const fn puff(&self) -> Option<PuffFigure> {
-        if let Picture::Puff { figure, .. } = self.picture {
-            Some(figure)
-        } else {
-            None
+        match self.picture {
+            Picture::Puff { figure, .. } => Some(figure),
+            Picture::Placed(_) | Picture::Waiting(_) | Picture::Rest(_) => None,
         }
     }
 
@@ -257,7 +256,7 @@ pub(crate) fn station(
 }
 
 fn state(vents: impl Iterator<Item = Result<Reading, Outcome>>) -> Result<Observation, Outcome> {
-    let readings = vents.collect::<Result<Vec<_>, _>>()?;
+    let readings = vents.collect::<Result<Vec<Reading>, Outcome>>()?;
     Observation::encoded("steam.vents", &readings)
 }
 

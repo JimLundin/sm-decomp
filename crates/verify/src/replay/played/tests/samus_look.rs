@@ -446,21 +446,24 @@ fn check_oam(
             .unwrap();
     }
     let span = base_span.start..usize::from(expected.sprites.0);
-    let expected_pieces = || pieces(&expected.oam, span.clone());
-    assert!(
-        !expected_pieces().eq(pieces(&live.video.video.batch.oam, base_span)),
+    let expected_pieces = pieces(&expected.oam, span.clone());
+    assert_ne!(
+        expected_pieces,
+        pieces(&live.video.video.batch.oam, base_span),
         "the replacement must change the Samus body"
     );
     assert_eq!(
         mounted_span, span,
         "replacement pending Samus OAM span at cut {LOOK_CUT}"
     );
-    assert!(
-        expected_pieces().eq(pieces(&video(pending)?.batch.oam, span.clone())),
+    assert_eq!(
+        expected_pieces,
+        pieces(&video(pending)?.batch.oam, span.clone()),
         "replacement pending Samus OAM at cut {LOOK_CUT}"
     );
-    assert!(
-        expected_pieces().eq(pieces(&video(mounted)?.memory.oam, span)),
+    assert_eq!(
+        expected_pieces,
+        pieces(&video(mounted)?.memory.oam, span),
         "replacement published Samus OAM at cut {LOOK_CUT}"
     );
     Ok(())
@@ -573,20 +576,22 @@ fn video<'a>(run: &'a Run<'_>) -> Result<&'a Video, Outcome> {
     Ok(&run.view()?.video.video)
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 struct SpriteObservation {
     entry: OamEntry,
     high_bits: u8,
 }
 
-fn pieces(oam: &Oam, span: Range<usize>) -> impl Iterator<Item = SpriteObservation> + '_ {
-    span.map(|slot| {
-        let shift = (slot % 4).wrapping_mul(2);
-        SpriteObservation {
-            entry: oam.low[slot],
-            high_bits: (oam.high[slot / 4] >> shift) & 3,
-        }
-    })
+fn pieces(oam: &Oam, span: Range<usize>) -> Vec<SpriteObservation> {
+    span.map(|slot| piece(oam, slot)).collect()
+}
+
+fn piece(oam: &Oam, slot: usize) -> SpriteObservation {
+    let shift = (slot % 4).wrapping_mul(2);
+    SpriteObservation {
+        entry: oam.low[slot],
+        high_bits: (oam.high[slot / 4] >> shift) & 3,
+    }
 }
 
 fn vram(video: &Video) -> &[u16] {
