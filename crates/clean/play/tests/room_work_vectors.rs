@@ -251,31 +251,26 @@ impl RoomWork for RefusedTurn {
     }
 }
 
-fn room_case(vector: &RoomVector) -> Result<(), String> {
+fn room_case(vector: &RoomVector) {
+    let id = &vector.id;
     let turn = RoomTurn::of(vector.arriving, &vector.crossing.doors());
-    let chosen = format!("{turn:?}");
-    if chosen != vector.turn {
-        return Err(format!(
-            "{}: chose {chosen}, not {}",
-            vector.id, vector.turn
-        ));
-    }
-    if turn.run(ChosenTurn) != Ok(turn) {
-        return Err(format!("{}: the port ran another turn", vector.id));
-    }
-    if turn.run(RefusedTurn) != Err(turn) {
-        return Err(format!(
-            "{}: the port's refusal was not returned",
-            vector.id
-        ));
-    }
-    Ok(())
+    assert_eq!(format!("{turn:?}"), vector.turn, "{id}: chosen turn");
+    assert_eq!(
+        turn.run(ChosenTurn),
+        Ok(turn),
+        "{id}: the port ran another turn"
+    );
+    assert_eq!(
+        turn.run(RefusedTurn),
+        Err(turn),
+        "{id}: the port's refusal was not returned"
+    );
 }
 
 #[test]
 fn room_turns_visit_the_chosen_turn_once() -> Result<(), String> {
     for vector in &vectors()?.frame_room {
-        room_case(vector)?;
+        room_case(vector);
     }
     Ok(())
 }
@@ -306,12 +301,7 @@ fn opening_case(vector: &ClockVector, work: WorkStart) -> Result<(), String> {
     let start = supplied.unwrap_or(CARRIED);
     let expected = drawn(start, vector.draws_per_cut.unwrap_or_default());
     let opening = sequences.opening(work);
-    if opening != expected {
-        return Err(format!(
-            "{}: opened at {opening:?}, not {expected:?}",
-            vector.id
-        ));
-    }
+    assert_eq!(opening, expected, "{}: opening", vector.id);
     if vector.retain_supplied_sequence == Some(SequenceRetention::Retained) && opening != SUPPLIED {
         Err(format!("{}: the supplied sequence was not kept", vector.id))
     } else {
@@ -335,9 +325,7 @@ fn counts_case(
         .after
         .ok_or_else(|| format!("{}: a completion needs after", vector.id))?;
     let counted = before.after(finishing);
-    if counted != counts(after) {
-        return Err(format!("{}: counted {counted:?}, not {after:?}", vector.id));
-    }
+    assert_eq!(counted, counts(after), "{}: counted", vector.id);
     Ok(counted)
 }
 
