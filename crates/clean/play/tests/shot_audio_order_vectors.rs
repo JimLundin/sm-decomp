@@ -382,11 +382,9 @@ fn consumes(index: u8) -> Option<ShotSlot> {
     }
 }
 
-type ShotResult = Result<ShotWorkReport<ContactReceipt, Drawing>, Refused>;
-
 struct ShotRun {
     owner: Owner,
-    result: ShotResult,
+    result: Result<ShotWorkReport<ContactReceipt, Drawing>, Refused>,
 }
 
 fn run_shot(contacts: &[u8], draw: Option<ShotDraw>, refusal: Option<Refused>) -> ShotRun {

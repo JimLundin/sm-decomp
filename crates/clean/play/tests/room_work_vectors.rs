@@ -383,10 +383,13 @@ fn passage_clock_case(
     let CarriedClock {
         random: before,
         counts: before_counts,
-    } = continued.unwrap_or(CarriedClock {
-        random: expected_random,
-        counts: expected_counts,
-    });
+    } = match continued {
+        Some(carried) => carried,
+        None => CarriedClock {
+            random: expected_random,
+            counts: expected_counts,
+        },
+    };
     assert_eq!(
         before, expected_random,
         "{id}: carried sequence before this cut"
