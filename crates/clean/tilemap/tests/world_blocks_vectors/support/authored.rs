@@ -345,24 +345,22 @@ impl DoorsRow {
         out: &mut Vec<String>,
     ) {
         for &ContactRow { at, block, .. } in expected {
-            differ(
+            out.extend(differ(
                 &format!("collision {at:?}"),
                 &live_block(live.cells, live.content, at),
                 &Ok(block.expected()),
-                out,
-            );
+            ));
         }
         let reached = expected.iter().map(|check| check.at.pair());
         let contacts: Vec<DoorContact> = expected
             .iter()
             .map(|check| self.expected_contact(check.at, Some(check)))
             .collect();
-        differ(
+        out.extend(differ(
             "ordered contacts",
             &live.door_contacts(reached),
             &Ok(contacts),
-            out,
-        );
+        ));
     }
 
     fn check_unlisted(&self, cells: &RoomCells, content: &RoomContent) {
@@ -605,12 +603,11 @@ impl<'r> DoorRun<'r> {
             .map(VectorPoint::from)
             .map(|at| self.row.expected_contact(at, self.answer_at(at)))
             .collect();
-        differ(
+        out.extend(differ(
             &format!("{} ordered contacts", row.approach),
             &actual,
             &expected,
-            out,
-        );
+        ));
         actual
     }
 
@@ -626,24 +623,22 @@ impl<'r> DoorRun<'r> {
             .map(VectorPoint::from)
             .filter(|&at| self.row.placement_at(at).is_some())
             .collect();
-        differ(
+        out.extend(differ(
             &format!("{} reached footprint", row.approach),
             &footprint,
             &row.reached,
-            out,
-        );
+        ));
         let blocked = row
             .reached
             .iter()
             .copied()
             .filter_map(|at| self.answer_at(at))
             .any(|answer| matches!(answer.block, ContactBlock::Solid));
-        differ(
+        out.extend(differ(
             &format!("{} blocked", row.approach),
             &(reach.end == ApproachEnd::Blocked),
             &blocked,
-            out,
-        );
+        ));
     }
 
     fn reopened(&self, stage: &DoorStage, fresh: RoomCells) -> SavedDoorRoom {
@@ -896,12 +891,11 @@ impl TerrainRoomRow {
         let content = RoomContent::default();
         let mut out = Vec::new();
         for check in &checks.geometry {
-            differ(
+            out.extend(differ(
                 &format!("geometry {:?}", check.at),
                 &live_block(&loaded, &content, check.at),
                 &met(&check.meets),
-                &mut out,
-            );
+            ));
         }
         for probe in &checks.probe {
             probe.check(&loaded, &content);
@@ -923,22 +917,20 @@ fn check_stages(
         let at = stage.apply(&mut room);
         if let Some(fresh) = &stage.fresh {
             room = row.prepare().unwrap();
-            differ(
+            out.extend(differ(
                 "fresh geometry",
                 &live_block(&room, content, at),
                 &met(&fresh.meets),
-                &mut out,
-            );
+            ));
         }
         if stage.restore.is_some() {
             restore(&mut room, checkpoint.as_deref().unwrap());
         }
-        differ(
+        out.extend(differ(
             "live geometry",
             &live_block(&room, content, at),
             &met(&stage.meets),
-            &mut out,
-        );
+        ));
         if stage.movement.is_some() {
             checks.movement.check(&room, content);
         }

@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt::{Debug, Formatter};
 
 use core::num;
@@ -15,9 +15,9 @@ use tilemap::{
     Answer, Bodies, Change, DoorExits, DoorLeads, DrawLimits, Family, FirstStep, Frame, HitBy,
     HitRule, HoldUntilRun, Line, Meeting, Motion, MotionRefusal, OtherDraw, OtherParts,
     PLACE_COUNT, Place, PlaceNumber, Placement, Places, Refused, Report, Request, RoomCells,
-    RoomContent, Row, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens, ScreensAtStart,
-    ScreensSize, Script, ScrollReaction, SlopeShape, SpanWay, Start, Starter, State, SurfaceDepth,
-    TouchRule, Touched, View,
+    RoomContent, RoomWorld, Row, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens,
+    ScreensAtStart, ScreensSize, Script, ScrollReaction, SlopeShape, SpanWay, Start, Starter,
+    State, SurfaceDepth, TouchRule, Touched, View,
 };
 use types::program::{self, At, Cursor, Frames, Program, StepIndex};
 use types::room_cell::{
@@ -616,11 +616,13 @@ impl<'de> Deserialize<'de> for ByBody {
 
 fn parse() -> VectorFile {
     let file: VectorFile = vector_file::load("world-blocks").expect("the vector file reads");
-    let mut ids = BTreeSet::new();
-    for vector in &file.vector {
-        let id = vector.id();
-        assert!(ids.insert(id), "duplicate vector id {id}");
-    }
+    let ids: Vec<&str> = file.vector.iter().map(VectorRow::id).collect();
+    let duplicates: Vec<&str> = ids
+        .iter()
+        .copied()
+        .filter(|&id| ids.iter().filter(|&&other| other == id).count() > 1)
+        .collect();
+    assert_eq!(duplicates, Vec::<&str>::new(), "duplicate vector ids");
     file
 }
 
@@ -1099,8 +1101,9 @@ fn rules(given: Option<&RulesRow>) -> Rules {
 
 fn named(reactions: &Reactions, name: &str) -> ReactionName {
     let reaction_name = ReactionName(name.to_owned());
-    assert!(
-        reactions.contains_key(&reaction_name),
+    assert_ne!(
+        reactions.get(&reaction_name),
+        None,
         "unknown reaction {}",
         reaction_name.0
     );
@@ -1193,8 +1196,9 @@ fn room_cell(names: &Names, row: &CellRow) -> RoomCell {
         look: row.look.unwrap_or_default(),
     };
     if let Mark::Reacting(reacting) = &cell.mark {
-        assert!(
-            !(reacting.means == MarkMeaning::Scroll && reacting.inside == Inside::HoldsPlace),
+        assert_ne!(
+            (&reacting.means, &reacting.inside),
+            (&MarkMeaning::Scroll, &Inside::HoldsPlace),
             "a scroll cell holding a place when she is inside it at {:?}",
             row.at
         );
@@ -1317,7 +1321,7 @@ fn scroll(row: &ScrollRow) -> Place {
 
 fn put(places: &mut Places, number: usize, place: Place) {
     let slot = &mut places.0[number];
-    assert_eq!(*slot, Place::Free, "place {number} given twice");
+    assert_eq!(slot, &Place::Free, "place {number} given twice");
     *slot = place;
 }
 
@@ -1369,8 +1373,9 @@ fn screens(rows: Option<&Vec<String>>, run_after: Option<&String>) -> Screens {
         [first, ..] => first.len(),
         [] => 1,
     };
-    assert!(
-        screen_rows.iter().all(|row| row.len() == across),
+    assert_eq!(
+        screen_rows.iter().find(|row| row.len() != across),
+        None,
         "screens rows of equal length"
     );
     let down = screen_rows.len().max(1);
@@ -1795,18 +1800,20 @@ fn run_drawing_frame(
 
 fn check_drawing(rules: &Rules, vector: &DrawingVector) -> Vec<String> {
     let labels = labels(vector);
-    let mut out = Vec::new();
-    for (number, DrawCheck { frame, after }) in vector.frames.iter().enumerate() {
-        let drawn = run_drawing_frame(rules, &labels, frame);
-        let expected = after.lines().map(|rows| lines(&labels, rows));
-        differ(
-            &format!("frame {number} drawn"),
-            &drawn.ok(),
-            &expected,
-            &mut out,
-        );
+    vector
+        .frames
+        .iter()
+        .enumerate()
+        .filter_map(|(number, check)| check.difference(rules, &labels, number))
+        .collect()
+}
+
+impl DrawCheck {
+    fn difference(&self, rules: &Rules, labels: &Labels, number: usize) -> Option<String> {
+        let drawn = run_drawing_frame(rules, labels, &self.frame);
+        let expected = self.after.lines().map(|rows| lines(labels, rows));
+        differ(&format!("frame {number} drawn"), &drawn.ok(), &expected)
     }
-    out
 }
 
 fn slope_shape(row: &SlopeRow) -> SlopeShape {
@@ -1903,41 +1910,67 @@ fn check_motion(reactions: &Reactions, vector: &MotionVector) -> Vec<String> {
     };
     let cells = room_cells(&names, &room.cells, size);
     let world = authored::world(&cells, &content);
-    let mut out = Vec::new();
-    for (number, MotionCheck { ask, meets }) in vector.asks.iter().enumerate() {
-        let span = span(ask);
+    vector
+        .asks
+        .iter()
+        .enumerate()
+        .filter_map(|(number, check)| check.difference(&world, number))
+        .collect()
+}
+
+impl MotionCheck {
+    fn difference(&self, world: &RoomWorld, number: usize) -> Option<String> {
+        let span = span(&self.ask);
         let mut answer = world.span(span);
         let actual = Vec::from_iter((0..span.length.get()).map(|_| answer().map(|met| met.block)));
-        let expected = Vec::from_iter(meets.iter().map(met));
-        differ(&format!("ask {number} meets"), &actual, &expected, &mut out);
+        let expected = Vec::from_iter(self.meets.iter().map(met));
+        differ(&format!("ask {number} meets"), &actual, &expected)
     }
-    out
 }
 
-fn differ<T: PartialEq + Debug>(field: &str, actual: &T, expected: &T, out: &mut Vec<String>) {
-    if actual != expected {
-        out.push(format!(
+fn differ<T: PartialEq + Debug>(field: &str, actual: &T, expected: &T) -> Option<String> {
+    if actual == expected {
+        None
+    } else {
+        Some(format!(
             "  {field}: expected {expected:?}\n  {field}:   actual {actual:?}"
-        ));
+        ))
     }
 }
 
-fn differ_cells(actual: &RoomCells, expected: &RoomCells, out: &mut Vec<String>) {
-    differ("room width", &actual.width(), &expected.width(), out);
-    differ("room height", &actual.height(), &expected.height(), out);
+fn cell_differences(actual: &RoomCells, expected: &RoomCells) -> Vec<String> {
     let width = usize::from(actual.width());
-    for (count, got) in actual.cells().iter().enumerate() {
-        differ(
-            &format!(
-                "cell ({:?}, {:?})",
-                count.checked_rem(width),
-                count.checked_div(width)
-            ),
-            &Some(got),
-            &expected.cells().get(count),
-            out,
-        );
-    }
+    [
+        differ("room width", &actual.width(), &expected.width()),
+        differ("room height", &actual.height(), &expected.height()),
+    ]
+    .into_iter()
+    .chain(
+        actual
+            .cells()
+            .iter()
+            .enumerate()
+            .map(|(count, got)| cell_difference(width, count, got, expected)),
+    )
+    .flatten()
+    .collect()
+}
+
+fn cell_difference(
+    width: usize,
+    count: usize,
+    got: &RoomCell,
+    expected: &RoomCells,
+) -> Option<String> {
+    differ(
+        &format!(
+            "cell ({:?}, {:?})",
+            count.checked_rem(width),
+            count.checked_div(width)
+        ),
+        &Some(got),
+        &expected.cells().get(count),
+    )
 }
 
 fn check(rules: &Rules, reactions: &Reactions, vector: &Vector) -> Vec<String> {
@@ -1952,32 +1985,27 @@ fn check(rules: &Rules, reactions: &Reactions, vector: &Vector) -> Vec<String> {
         state: expected,
         report: expected_report,
     } = after(reactions, vector);
-    let mut out = Vec::new();
-    differ_cells(&state.cells, &expected.cells, &mut out);
-    for (number, (got, want)) in state.places.iter().zip(expected.places.iter()).enumerate() {
-        differ(&format!("place {number}"), got, want, &mut out);
-    }
-    differ("screens", &state.screens, &expected.screens, &mut out);
-    differ(
-        "answers",
-        &report.answers,
-        &expected_report.answers,
-        &mut out,
-    );
-    differ(
-        "written",
-        &report.written,
-        &expected_report.written,
-        &mut out,
-    );
-    differ("sounds", &report.sounds, &expected_report.sounds, &mut out);
-    differ(
-        "saved and loaded",
-        &round_trip_save(&state),
-        &state,
-        &mut out,
-    );
-    out
+    let places = state
+        .places
+        .iter()
+        .zip(expected.places.iter())
+        .enumerate()
+        .filter_map(|(number, (got, want))| differ(&format!("place {number}"), got, want));
+    cell_differences(&state.cells, &expected.cells)
+        .into_iter()
+        .chain(places)
+        .chain(
+            [
+                differ("screens", &state.screens, &expected.screens),
+                differ("answers", &report.answers, &expected_report.answers),
+                differ("written", &report.written, &expected_report.written),
+                differ("sounds", &report.sounds, &expected_report.sounds),
+                differ("saved and loaded", &round_trip_save(&state), &state),
+            ]
+            .into_iter()
+            .flatten(),
+        )
+        .collect()
 }
 
 fn round_trip_save(state: &State) -> State {
