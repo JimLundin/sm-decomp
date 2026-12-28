@@ -642,8 +642,12 @@ fn a_maximum_figure_keeps_exact_piece_counts() {
     let piece = plain_piece();
     let maximum = usize::from(u16::MAX);
     let geometry = ContactBoxOffsets::new(0, 0, 0, 0).unwrap();
-    let mut figure = SpriteFigure::new(vec![piece; maximum], Vec::from([geometry])).unwrap();
-    let oversized = vec![piece; maximum.strict_add(1)];
+    let mut figure = SpriteFigure::new(
+        std::iter::repeat_n(piece, maximum).collect(),
+        Vec::from([geometry]),
+    )
+    .unwrap();
+    let oversized = std::iter::repeat_n(piece, maximum.strict_add(1)).collect::<Vec<SpritePiece>>();
     assert_eq!(
         SpriteFigure::new(oversized.clone(), Vec::new()).map(|admitted| admitted.count()),
         None
