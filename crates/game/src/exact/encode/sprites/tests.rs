@@ -55,7 +55,7 @@ fn drawn(pieces: Vec<SpritePiece>, from: u16) -> NmiBatch {
 #[test]
 fn a_spritemap_places_its_pieces_by_their_offsets() {
     let map = Spritemap {
-        entries: vec![
+        entries: Vec::from([
             SpritemapEntry {
                 x: -7,
                 y: 0xF8,
@@ -68,7 +68,7 @@ fn a_spritemap_places_its_pieces_by_their_offsets() {
                 size: SpriteSize::Small,
                 attributes: look(0x21, 0, 0),
             },
-        ],
+        ]),
     };
     let mut draw = SpriteDraw::default();
     draw.place(&map, Pair { x: 3, y: 0x80 });
@@ -81,7 +81,10 @@ fn a_spritemap_places_its_pieces_by_their_offsets() {
 fn mapped_pieces_write_from_the_count_with_their_high_bits() {
     let large = Placing::Mapped(SpriteSize::Large);
     let small = Placing::Mapped(SpriteSize::Small);
-    let drawn = drawn(vec![piece(-4, 0x78, large), piece(13, 0x185, small)], 3);
+    let drawn = drawn(
+        Vec::from([piece(-4, 0x78, large), piece(13, 0x185, small)]),
+        3,
+    );
     assert_eq!(
         [drawn.oam.low[3], drawn.oam.low[4]],
         [
@@ -107,14 +110,14 @@ fn mapped_pieces_write_from_the_count_with_their_high_bits() {
 #[test]
 fn a_far_piece_wraps_its_x_at_512() {
     let small = Placing::Mapped(SpriteSize::Small);
-    let drawn = drawn(vec![piece(512 + 20, 256 + 7, small)], 0);
+    let drawn = drawn(Vec::from([piece(512 + 20, 256 + 7, small)]), 0);
     assert_eq!((drawn.oam.low[0].x, drawn.oam.low[0].y), (20, 7));
     assert_eq!(drawn.oam.high[0], 0);
 }
 
 #[test]
 fn a_lone_sprite_keeps_the_low_table_only() {
-    let lone = drawn(vec![piece(0x105, 9, Placing::Lone)], 0);
+    let lone = drawn(Vec::from([piece(0x105, 9, Placing::Lone)]), 0);
     assert_eq!((lone.oam.low[0].x, lone.oam.low[0].y), (5, 9));
     assert_eq!(lone.oam.high[0], 0);
 }

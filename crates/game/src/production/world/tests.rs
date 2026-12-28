@@ -18,9 +18,9 @@ fn reaching(way: StandInWay, reach: i8) -> types::room_cell::RoomCell {
 #[test]
 fn a_stand_in_chain_that_loops_is_refused() {
     let across = StandInWay::Across;
-    let looped = world(2, vec![reaching(across, 1), reaching(across, -1)]);
+    let looped = world(2, Vec::from([reaching(across, 1), reaching(across, -1)]));
     assert_eq!(looped, Err(WorldFault::StandInLoop(Pair { x: 0, y: 0 })));
-    let ended = world(2, vec![reaching(across, 1), cell(CellKind::Solid)]).unwrap();
+    let ended = world(2, Vec::from([reaching(across, 1), cell(CellKind::Solid)])).unwrap();
     assert_eq!(
         ended.one(Pair { x: 0, y: 0 }),
         Ok(Block::StandsFor(GridCell::new(1, 0)))
@@ -35,9 +35,9 @@ fn a_saved_world_loads_only_through_its_stand_in_check() {
         content: content(),
         enemies: Vec::new(),
     };
-    let looped = saved(vec![reaching(across, 1), reaching(across, -1)]);
+    let looped = saved(Vec::from([reaching(across, 1), reaching(across, -1)]));
     assert!(MovementWorld::try_from(looped).is_err());
-    let ended = saved(vec![reaching(across, 1), cell(CellKind::Solid)]);
+    let ended = saved(Vec::from([reaching(across, 1), cell(CellKind::Solid)]));
     let world = MovementWorld::try_from(ended).unwrap();
     assert_eq!(
         MovementWorld::try_from(SavedWorld::from(world.clone())),
@@ -65,12 +65,12 @@ fn answers(world: &MovementWorld, span: Span) -> Vec<Result<Block, MotionRefusal
 fn a_span_past_a_rows_end_reads_the_next_rows_and_past_the_cells_is_refused() {
     let world = world(
         2,
-        vec![
+        Vec::from([
             cell(CellKind::Air),
             cell(CellKind::Air),
             cell(CellKind::Solid),
             cell(CellKind::Air),
-        ],
+        ]),
     )
     .unwrap();
     let across = span(1, 0, types::SpanWay::Right, 2);
@@ -95,7 +95,7 @@ fn a_touch_of_an_answered_cell_is_refused() {
         reacts_to: ReactsTo::Bombs,
         body: ReactingBody::Block,
     });
-    let world = world(1, vec![cell(bomb_block)]).unwrap();
+    let world = world(1, Vec::from([cell(bomb_block)])).unwrap();
     let at = Pair { x: 0, y: 0 };
     assert_eq!(world.one(at), Ok(Block::Answered));
     assert_eq!(
