@@ -393,8 +393,8 @@ impl Actors {
                 .collect(),
         };
         let effects = battle.encounter_turn(turn, &play, &content.encounter.scene);
-        if let Some(hit) = effects.missile_impact {
-            apply_impact(&mut room.actor.shots, hit.0, &content.missiles)?;
+        if let Some(flashback::ShotId(hit)) = effects.missile_impact {
+            apply_impact(&mut room.actor.shots, hit, &content.missiles)?;
         }
         if visible {
             room.actor.health.protection = room

@@ -53,14 +53,17 @@ impl State {
         finishing: Finishing,
         random: shared_random::RandomSequence,
     ) -> Self {
-        let counts = RoomCounts {
+        let RoomCounts {
+            frame,
+            finished: FinishedFrames(finished_frames),
+        } = RoomCounts {
             frame: self.count,
             finished: FinishedFrames(self.finished_frames),
         }
         .after(finishing);
         Self {
-            count: counts.frame,
-            finished_frames: counts.finished.0,
+            count: frame,
+            finished_frames,
             random,
         }
     }
@@ -100,22 +103,22 @@ pub(super) fn draw(mut random: shared_random::RandomSequence) -> shared_random::
     random
 }
 
-pub(super) struct RoomTurnFrame<'state, 'input> {
-    pub room_video: &'state mut RoomVideo,
-    pub clock: &'state mut State,
-    pub progress: &'state mut Progress,
-    pub turn: Frame<'input>,
-    pub content: &'state Content,
-    pub rules: &'state Rules,
+pub(super) struct RoomTurnFrame<'a> {
+    pub room_video: &'a mut RoomVideo,
+    pub clock: &'a mut State,
+    pub progress: &'a mut Progress,
+    pub turn: Frame<'a>,
+    pub content: &'a Content,
+    pub rules: &'a Rules,
     pub sinks: PictureSinks,
 }
 
-pub(super) struct RoomWork<'state, 'input> {
-    pub state: &'state mut super::State,
-    pub frame: RoomTurnFrame<'state, 'input>,
+pub(super) struct RoomWork<'a> {
+    pub state: &'a mut super::State,
+    pub frame: RoomTurnFrame<'a>,
 }
 
-impl play::RoomWork for RoomWork<'_, '_> {
+impl play::RoomWork for RoomWork<'_> {
     type Outcome = Outputs;
     type Refusal = Fault;
 
@@ -146,9 +149,9 @@ pub(super) struct OrdinaryCandidate {
     pub palette: Palettes,
 }
 
-pub(super) struct OrdinaryReceivers<'a, 'input> {
+pub(super) struct OrdinaryReceivers<'a> {
     pub state: &'a mut super::State,
-    pub turn: Frame<'input>,
+    pub turn: Frame<'a>,
     pub clock: State,
     pub progress: &'a Progress,
     pub content: &'a Content,
@@ -166,7 +169,7 @@ const fn camera_subject(
     }
 }
 
-impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
+impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
     type Candidate = OrdinaryCandidate;
     type Camera = camera::Camera;
     type CameraSubject = camera::Samus;
@@ -248,18 +251,21 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
     }
 
     fn hud(&mut self, candidate: &OrdinaryCandidate) -> Result<(HudState, FrameOutputs), Fault> {
+        let &hud = self.turn.hud;
         self.state.hud_frame(
-            (self.clock, self.progress),
-            (
-                self.turn.hud,
-                super::hud::PostMoveHud {
+            super::hud::HudTurn {
+                clock: self.clock,
+                supplies: self.progress.inventory.supplies,
+                hud,
+                after: super::hud::PostMoveHud {
                     pose: candidate.movement.pose,
                     position_before_pose_fit: candidate.player.early_map_position,
                     energy: candidate.health.state.energy.whole,
                     countdown_start: warning::countdown_start(candidate.enemies.warning.as_ref())?,
                 },
-            ),
-            (self.content, self.rules),
+            },
+            self.content,
+            self.rules,
         )
     }
 
