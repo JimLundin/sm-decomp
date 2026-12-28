@@ -158,6 +158,19 @@ pub struct Production {
 }
 
 impl Production {
+    fn commit(&mut self, next: Self) {
+        let Self {
+            journey,
+            state,
+            selection,
+            context,
+        } = next;
+        self.journey = journey;
+        self.state = state;
+        self.selection = selection;
+        self.context = context;
+    }
+
     pub fn admit(
         (state, selection): (Box<State>, Selection),
         content: Content,

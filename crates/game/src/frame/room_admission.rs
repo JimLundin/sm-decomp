@@ -66,7 +66,10 @@ pub struct RoomAdmission {
 impl Production {
     pub fn switch_look(&mut self, pack: Option<&looks::Pack>) -> Result<(), looks::Fault> {
         match &mut self.journey {
-            Some(journey) => journey.switch_look(pack, &mut self.context),
+            Some(journey) => {
+                self.context = journey.switch_look(pack, &self.context)?;
+                Ok(())
+            }
             None => switch_context_look(&mut self.context, pack),
         }
     }
@@ -326,8 +329,9 @@ impl Production {
             played: None,
             ..self.context.rules.clone()
         };
-        *self = Self::admit_world(admitted, self.selection, loaded_content, production_rules)
+        let next = Self::admit_world(admitted, self.selection, loaded_content, production_rules)
             .map_err(ShaftAdmissionFault::Admission)?;
+        self.commit(next);
         Ok(())
     }
 }
