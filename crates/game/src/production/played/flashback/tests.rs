@@ -43,40 +43,50 @@ fn scene(brain: Vec<Step<Clip<ClipImage>>>) -> Scene {
     }
 }
 
-#[test]
-fn flashback_admits_a_looping_brain_that_can_continue_after_restore() {
-    let rules = Rules::default();
-    let admit = |brain| {
-        let art = scene(brain);
-        let bytes = canonical::try_to_bytes(&art).unwrap();
-        Production::admit_scene(
-            ModeState::Intro(IntroState::Flashback(Box::new(
-                EncounterState::before_encounter(RoomBackgroundY(0)),
-            ))),
-            SceneContent::Flashback(Box::new(canonical::from_bytes(&bytes).unwrap())),
-            rules.clone(),
-        )
-    };
+fn admit(brain: Vec<Step<Clip<ClipImage>>>, rules: &Rules) -> Result<Production, AdmissionFault> {
+    let art = scene(brain);
+    let bytes = canonical::try_to_bytes(&art).unwrap();
+    Production::admit_scene(
+        ModeState::Intro(IntroState::Flashback(Box::new(
+            EncounterState::before_encounter(RoomBackgroundY(0)),
+        ))),
+        SceneContent::Flashback(Box::new(canonical::from_bytes(&bytes).unwrap())),
+        rules.clone(),
+    )
+}
+
+fn unplayable_brains() -> [Vec<Step<Clip<ClipImage>>>; 5] {
     let picture = show(ClipImage(1), Frames::ONE);
     let loop_back = Step::Goto(StepIndex(0));
-    for invalid in [
+    [
         Vec::new(),
         Vec::from([loop_back.clone()]),
         Vec::from([picture.clone(), Step::End]),
         Vec::from([picture.clone(), Step::Goto(StepIndex(1))]),
         Vec::from([
-            picture.clone(),
+            picture,
             Step::Repeat {
                 from: StepIndex(0),
                 times: Times::new(2).unwrap(),
             },
-            loop_back.clone(),
+            loop_back,
         ]),
-    ] {
-        assert_eq!(admit(invalid).err(), Some(AdmissionFault::WrongScope));
-    }
+    ]
+}
 
-    let mut direct = admit(Vec::from([picture.clone(), picture, loop_back])).unwrap();
+#[test]
+fn flashback_admits_a_looping_brain_that_can_continue_after_restore() {
+    let rules = Rules::default();
+    for invalid in unplayable_brains() {
+        assert_eq!(
+            admit(invalid, &rules).err(),
+            Some(AdmissionFault::WrongScope)
+        );
+    }
+    let picture = show(ClipImage(1), Frames::ONE);
+    let loop_back = Step::Goto(StepIndex(0));
+
+    let mut direct = admit(Vec::from([picture.clone(), picture, loop_back]), &rules).unwrap();
     let start = SceneFrame::Flashback(Cut {
         phase: Phase::Start(RoomBackgroundY(0)),
         drawing: None,

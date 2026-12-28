@@ -365,25 +365,19 @@ fn an_unpublished_departure_cannot_be_admitted_as_finished() {
     );
 }
 
-fn standing_art() -> data::assets::samus::body::Standing {
+fn strip(count: usize) -> data::assets::samus::TileStrip {
     use data::assets::art::{Tile, TileSheet};
-    use data::assets::samus::TileStrip;
-    use data::assets::samus::body::{Standing, StandingStripId};
-    use player::appearance::{
-        ArtDisplacement, BodyHalf, BodyPiece, ElevatorArt, ObjectSize, ObjectStyle,
-        StandingPoseArt, StandingStepArt, Step,
-    };
-    use types::Pair;
+    let mut tile = Tile::default();
+    for pixel in tile.0[0].iter_mut().rev().take(count) {
+        *pixel = 1;
+    }
+    data::assets::samus::TileStrip::new(TileSheet(Vec::from([tile]))).unwrap()
+}
 
-    let strip = |count| {
-        let mut tile = Tile::default();
-        for pixel in tile.0[0].iter_mut().rev().take(count) {
-            *pixel = 1;
-        }
-        TileStrip::new(TileSheet(Vec::from([tile]))).unwrap()
-    };
-    let piece = BodyPiece {
-        position: Pair { x: -3, y: -4 },
+const fn standing_piece() -> player::appearance::BodyPiece {
+    use player::appearance::{BodyPiece, ObjectSize, ObjectStyle};
+    BodyPiece {
+        position: types::Pair { x: -3, y: -4 },
         style: ObjectStyle {
             tile: 7,
             palette: 3,
@@ -391,7 +385,15 @@ fn standing_art() -> data::assets::samus::body::Standing {
             priority: 2,
             flip: types::Flip::Across,
         },
+    }
+}
+
+fn standing_art() -> data::assets::samus::body::Standing {
+    use data::assets::samus::body::{Standing, StandingStripId};
+    use player::appearance::{
+        ArtDisplacement, BodyHalf, ElevatorArt, StandingPoseArt, StandingStepArt, Step,
     };
+    let piece = standing_piece();
     let standing = StandingPoseArt {
         displacement: ArtDisplacement(-2),
         steps: [(
@@ -612,22 +614,9 @@ struct StandingRefusal {
     expected: Fault,
 }
 
-#[test]
-fn unsupported_standing_looks_leave_the_room_unchanged() {
+fn standing_refusals() -> [StandingRefusal; 2] {
     use player::appearance::Step;
     use player::pose::{Aim, Pose};
-
-    let Pending {
-        mut state,
-        mut video,
-        mut cartridge,
-        mut clock,
-        content,
-    } = pending_standing();
-    let before = state.clone();
-    let prior_video = video.clone();
-    let prior_cartridge = cartridge.clone();
-    let prior_clock = clock;
     let frame = standing_frame();
     let wrong_aim = StandingFrame {
         pose: Pose {
@@ -640,7 +629,7 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
         step: Step(1),
         ..frame
     };
-    for StandingRefusal { standing, expected } in [
+    [
         StandingRefusal {
             standing: wrong_aim,
             expected: Fault::StandingPose,
@@ -649,7 +638,23 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
             standing: missing_step,
             expected: Fault::StandingArt,
         },
-    ] {
+    ]
+}
+
+#[test]
+fn unsupported_standing_looks_leave_the_room_unchanged() {
+    let Pending {
+        mut state,
+        mut video,
+        mut cartridge,
+        mut clock,
+        content,
+    } = pending_standing();
+    let before = state.clone();
+    let prior_video = video.clone();
+    let prior_cartridge = cartridge.clone();
+    let prior_clock = clock;
+    for StandingRefusal { standing, expected } in standing_refusals() {
         let result = state.advance(
             (&mut video, &mut cartridge, &mut clock),
             Cut {
