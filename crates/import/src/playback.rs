@@ -35,22 +35,31 @@ fn timeline(
     entries: u16,
     stop: Stop,
 ) -> Result<Vec<PadHold>, Refused> {
-    let mut holds = Vec::with_capacity(usize::from(entries));
+    let walking_left_at = match stop {
+        Stop::WalkingLeft => Some(entries.saturating_sub(1)),
+        Stop::AnyInput => None,
+    };
+    (0..entries)
+        .map(|entry| timeline_hold(read, start, walking_left_at, entry))
+        .collect()
+}
 
-    for entry in 0..entries {
-        let at = Place {
-            bank: 0x91,
-            offset: start.wrapping_add(entry.wrapping_mul(6)),
-        };
-        let stop_at_entry = if stop == Stop::WalkingLeft && entry == entries.saturating_sub(1) {
-            Stop::WalkingLeft
-        } else {
-            Stop::AnyInput
-        };
-        holds.push(read_hold(read, at, stop_at_entry)?);
-    }
-
-    Ok(holds)
+fn timeline_hold(
+    read: Reader<'_>,
+    start: u16,
+    walking_left_at: Option<u16>,
+    entry: u16,
+) -> Result<PadHold, Refused> {
+    let at = Place {
+        bank: 0x91,
+        offset: start.wrapping_add(entry.wrapping_mul(6)),
+    };
+    let stop = if walking_left_at == Some(entry) {
+        Stop::WalkingLeft
+    } else {
+        Stop::AnyInput
+    };
+    read_hold(read, at, stop)
 }
 
 fn read_hold(read: Reader, at: Place, stop: Stop) -> Result<PadHold, Refused> {

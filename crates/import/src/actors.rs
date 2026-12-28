@@ -180,31 +180,11 @@ fn beacon(rom: Lorom<'_>) -> Result<BeaconColours, Refused> {
 
 pub fn room_population(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<PopulationEntry>, Refused> {
     let population = crate::enemy::population(rom, at)?;
-    let mut entries = Vec::with_capacity(population.placements.len());
-    for placed in population.placements {
-        let family = match placed.species {
-            CERES_DOOR_PLACE => ceres_door_kind(placed.parameter_1)
-                .ok_or_else(|| Refused::new("Ceres door kind", Why::Unknown))?,
-            CERES_RIDLEY_PLACE => ActorFamily::Ridley,
-            CERES_STEAM_PLACE => ActorFamily::Vent(vent_mount(placed.parameter_1)?),
-            key => ActorFamily::Other {
-                species: world::Species(
-                    species_id(key)
-                        .ok_or_else(|| Refused::new("population species", Why::Unknown))?
-                        .0,
-                ),
-                parameters: [placed.parameter_1, placed.parameter_2],
-            },
-        };
-        entries.push(PopulationEntry {
-            family,
-            place: Pair {
-                x: Wrapping(placed.x),
-                y: Wrapping(placed.y),
-            },
-        });
-    }
-
+    let entries = population
+        .placements
+        .into_iter()
+        .map(population_entry)
+        .collect::<Result<Vec<PopulationEntry>, Refused>>()?;
     match entries
         .iter()
         .filter(|e| e.family == ActorFamily::Ridley)
@@ -213,6 +193,30 @@ pub fn room_population(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<PopulationE
         Some(_) => Err(Refused::new("Ceres Ridley placements", Why::Layout)),
         None => Ok(entries),
     }
+}
+
+fn population_entry(placed: crate::enemy::Placement) -> Result<PopulationEntry, Refused> {
+    let family = match placed.species {
+        CERES_DOOR_PLACE => ceres_door_kind(placed.parameter_1)
+            .ok_or_else(|| Refused::new("Ceres door kind", Why::Unknown))?,
+        CERES_RIDLEY_PLACE => ActorFamily::Ridley,
+        CERES_STEAM_PLACE => ActorFamily::Vent(vent_mount(placed.parameter_1)?),
+        key => ActorFamily::Other {
+            species: world::Species(
+                species_id(key)
+                    .ok_or_else(|| Refused::new("population species", Why::Unknown))?
+                    .0,
+            ),
+            parameters: [placed.parameter_1, placed.parameter_2],
+        },
+    };
+    Ok(PopulationEntry {
+        family,
+        place: Pair {
+            x: Wrapping(placed.x),
+            y: Wrapping(placed.y),
+        },
+    })
 }
 
 fn species_id(key: SpeciesKey) -> Option<SpeciesId> {
