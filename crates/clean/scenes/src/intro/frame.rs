@@ -1,4 +1,6 @@
-use crate::intro::state::{Baby, Caret, IntroStage, IntroState, RoomTurnCheckpoint, ScriptPlace};
+use crate::intro::state::{
+    Baby, Caret, IntroStage, IntroState, PageScript, RoomTurnCheckpoint, ScriptPlace,
+};
 use render::light::Progress;
 use serde::{Deserialize, Serialize};
 use sound::MusicReply;
@@ -426,9 +428,17 @@ impl IntroState {
     }
 
     fn page_frame(&mut self, context: ScriptContext<'_>, report: &mut IntroReport) {
-        let Some(page) = self.page else {
-            return;
-        };
+        if let Some(page) = self.page {
+            self.walk_page(page, context, report);
+        }
+    }
+
+    fn walk_page(
+        &mut self,
+        page: ScriptPlace<PageScript>,
+        context: ScriptContext<'_>,
+        report: &mut IntroReport,
+    ) {
         let script = &context.content.pages[page.script];
         let ran = walk(page.cursor, script);
         let next = ran.after.map(|cursor| page.with_cursor(cursor));

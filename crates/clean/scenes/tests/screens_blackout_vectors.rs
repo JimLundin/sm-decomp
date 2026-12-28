@@ -700,18 +700,19 @@ fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
         };
         assert_eq!(wanted, actual, "{id}: hud");
     }
-    let Some(status) = bar else { return };
-    check(id, "hud_energy", after.hud_energy, &status.energy.get());
-    let StatusBarFrames(hud_frame) = status.frame;
-    check(id, "hud_frame", after.hud_frame, &hud_frame);
-    let FinishedPasses(hud_finished) = status.finished;
-    check(id, "hud_finished", after.hud_finished, &hud_finished);
-    check(id, "hud_events", after.hud_events.as_ref(), &&status.events);
-    if let Some(want) = &after.hud_carried {
-        check_ordinary(id, want, &status.ordinary);
-    }
-    if let Some(want) = &after.hud_supplies {
-        want.check(id, &status.supplies);
+    if let Some(status) = bar {
+        check(id, "hud_energy", after.hud_energy, &status.energy.get());
+        let StatusBarFrames(hud_frame) = status.frame;
+        check(id, "hud_frame", after.hud_frame, &hud_frame);
+        let FinishedPasses(hud_finished) = status.finished;
+        check(id, "hud_finished", after.hud_finished, &hud_finished);
+        check(id, "hud_events", after.hud_events.as_ref(), &&status.events);
+        if let Some(want) = &after.hud_carried {
+            check_ordinary(id, want, &status.ordinary);
+        }
+        if let Some(want) = &after.hud_supplies {
+            want.check(id, &status.supplies);
+        }
     }
 }
 
