@@ -102,14 +102,22 @@ struct Effects {
     names: BTreeMap<String, ColourEffectRef>,
 }
 
+fn reference_at(index: usize) -> ColourEffectRef {
+    ColourEffectRef(u16::try_from(index).unwrap())
+}
+
 const MISSING: ColourEffectRef = ColourEffectRef(u16::MAX);
 
 impl Effects {
     fn new(rows: &BTreeMap<String, EffectRow>) -> Self {
         let mut content = EffectContent::new();
-        let mut names = BTreeMap::new();
-        for (index, (name, row)) in rows.iter().enumerate() {
-            let reference = ColourEffectRef(u16::try_from(index).unwrap());
+        let names = rows
+            .keys()
+            .enumerate()
+            .map(|(index, name)| (name.clone(), reference_at(index)))
+            .collect();
+        for (index, row) in rows.values().enumerate() {
+            let reference = reference_at(index);
             let shows = row
                 .samples
                 .iter()
@@ -121,7 +129,6 @@ impl Effects {
             let program = Program(shows.chain([ending]).collect());
             let effect = ColourEffect::new(row.first, program).unwrap();
             let _ = content.insert(reference, effect);
-            let _ = names.insert(name.clone(), reference);
         }
         Self { content, names }
     }
