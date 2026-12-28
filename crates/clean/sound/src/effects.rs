@@ -51,38 +51,52 @@ pub(crate) enum EffectTurnError {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct PlayingPart<'a> {
+pub(crate) struct PlayingPart {
     pub state: PartState,
-    pub graph: &'a EffectPartContent,
+    pub graph: EffectPartContent,
     release: ReleaseMemory,
 }
 
 #[derive(Clone, Debug)]
-enum Current<'a> {
+enum Current {
     Empty,
-    Prepared {
-        cue: CueId,
-        clip: &'a EffectClip,
-    },
-    Active {
-        cue: CueId,
-        parts: Vec<PlayingPart<'a>>,
-    },
+    Prepared { cue: CueId },
+    Active { cue: CueId, parts: Vec<PlayingPart> },
+}
+
+impl Current {
+    fn releases(&self) -> Vec<ReleaseMemory> {
+        match self {
+            Self::Active { parts, .. } => parts.iter().map(|part| part.release).collect(),
+            Self::Empty | Self::Prepared { .. } => Vec::new(),
+        }
+    }
+
+    fn into_playback(self) -> Playback {
+        match self {
+            Self::Empty => Playback::Empty,
+            Self::Prepared { cue, .. } => Playback::Prepared { cue },
+            Self::Active { cue, parts } => Playback::Active {
+                cue,
+                parts: parts.into_iter().map(|part| part.state).collect(),
+            },
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct AdmittedGroup<'a> {
+pub(crate) struct AdmittedGroup {
     handled: Request,
     staged: Request,
     pub(crate) reply: Request,
-    current: Current<'a>,
+    current: Current,
     dormant: Vec<ReleaseMemory>,
 }
 
-impl<'a> AdmittedGroup<'a> {
+impl AdmittedGroup {
     pub(crate) fn restore(
         saved: GroupState,
-        clips: &'a BTreeMap<CueId, EffectClip>,
+        clips: &BTreeMap<CueId, EffectClip>,
     ) -> Result<Self, Inadmissible> {
         let GroupState {
             history,
@@ -94,10 +108,7 @@ impl<'a> AdmittedGroup<'a> {
         let mut events = history.into_iter();
         let current = match playback {
             Playback::Empty => Current::Empty,
-            Playback::Prepared { cue } => Current::Prepared {
-                cue,
-                clip: clips.get(&cue).ok_or(Inadmissible::PreparedCue)?,
-            },
+            Playback::Prepared { cue } => prepared(clips, cue)?,
             Playback::Active { cue, parts } => {
                 let clip = clips.get(&cue).ok_or(Inadmissible::LiveCue)?;
                 let paired = pair(parts, clip, &mut events).ok_or(Inadmissible::LivePartShape)?;
@@ -113,58 +124,59 @@ impl<'a> AdmittedGroup<'a> {
         })
     }
 
-    pub(crate) fn active(&self) -> &[PlayingPart<'a>] {
+    pub(crate) fn active(&self) -> &[PlayingPart] {
         match &self.current {
             Current::Active { parts, .. } => parts,
             Current::Empty | Current::Prepared { .. } => &[],
         }
     }
 
-    pub(crate) fn owned_voices(&self) -> impl Iterator<Item = EffectVoiceId> {
-        self.active().iter().filter_map(|part| match &part.state {
-            PartState::Live(live) => Some(live.voice),
-            PartState::Finished => None,
-        })
+    pub(crate) fn owned_voices(&self) -> Vec<EffectVoiceId> {
+        self.active()
+            .iter()
+            .filter_map(|part| match &part.state {
+                PartState::Live(live) => Some(live.voice),
+                PartState::Finished => None,
+            })
+            .collect()
     }
 
     fn is_protected(&self) -> bool {
         match &self.current {
-            &Current::Prepared { cue, .. } => cue == CueId::Door,
-            &Current::Active { cue, .. } => {
-                cue == CueId::Door && self.owned_voices().next().is_some()
-            }
+            &Current::Prepared { cue } => cue == CueId::Door,
+            &Current::Active { cue, .. } => cue == CueId::Door && !self.owned_voices().is_empty(),
             Current::Empty => false,
         }
     }
 
-    fn prepare(&mut self, cue: CueId, clip: &'a EffectClip) {
-        let previous = core::mem::replace(&mut self.current, Current::Prepared { cue, clip });
-        if let Current::Active { parts, .. } = previous {
-            self.dormant = parts
-                .into_iter()
-                .map(|part| part.release)
-                .chain(core::mem::take(&mut self.dormant))
-                .collect();
+    fn prepare(
+        &mut self,
+        clips: &BTreeMap<CueId, EffectClip>,
+        cue: CueId,
+    ) -> Result<(), EffectTurnError> {
+        if clips.contains_key(&cue) {
+            let previous = core::mem::replace(&mut self.current, Current::Prepared { cue });
+            self.dormant = [previous.releases(), core::mem::take(&mut self.dormant)].concat();
+            Ok(())
+        } else {
+            Err(EffectTurnError::MissingClip(cue))
         }
     }
 
     pub(crate) fn turn(
         &mut self,
-        clips: &'a BTreeMap<CueId, EffectClip>,
+        clips: &BTreeMap<CueId, EffectClip>,
         occupied: OccupiedVoices,
         echo_voices: &mut BTreeSet<VoiceId>,
     ) -> Result<(), EffectTurnError> {
         match self.acknowledge_request() {
-            Some(cue) => {
-                let clip = clips.get(&cue).ok_or(EffectTurnError::MissingClip(cue))?;
-                self.prepare(cue, clip);
-            }
+            Some(cue) => self.prepare(clips, cue),
             None => {
-                self.activate(occupied, echo_voices)?;
+                self.activate(clips, occupied, echo_voices)?;
                 self.advance_parts();
+                Ok(())
             }
         }
-        Ok(())
     }
 
     fn acknowledge_request(&mut self) -> Option<CueId> {
@@ -180,11 +192,9 @@ impl<'a> AdmittedGroup<'a> {
     }
 
     fn advance_parts(&mut self) {
-        let Current::Active { parts, .. } = &mut self.current else {
-            return;
-        };
-        for part in parts {
-            part.advance();
+        match &mut self.current {
+            Current::Active { parts, .. } => advance_all(parts),
+            Current::Empty | Current::Prepared { .. } => {}
         }
     }
 
@@ -195,10 +205,12 @@ impl<'a> AdmittedGroup<'a> {
 
     fn activate(
         &mut self,
+        clips: &BTreeMap<CueId, EffectClip>,
         occupied: OccupiedVoices,
         echo_voices: &mut BTreeSet<VoiceId>,
     ) -> Result<(), EffectTurnError> {
-        if let Current::Prepared { cue, clip } = self.current {
+        if let Current::Prepared { cue } = self.current {
+            let clip = clips.get(&cue).ok_or(EffectTurnError::MissingClip(cue))?;
             let states = allocate(clip.parts.len(), occupied, echo_voices)
                 .ok_or(EffectTurnError::InsufficientVoices(cue))?;
             let mut history = core::mem::take(&mut self.dormant).into_iter();
@@ -211,29 +223,11 @@ impl<'a> AdmittedGroup<'a> {
     }
 }
 
-impl From<AdmittedGroup<'_>> for GroupState {
-    fn from(group: AdmittedGroup<'_>) -> Self {
-        let (playback, mut history) = match group.current {
-            Current::Empty => (Playback::Empty, Vec::new()),
-            Current::Prepared { cue, .. } => (Playback::Prepared { cue }, Vec::new()),
-            Current::Active { cue, parts } => {
-                let (components, history) = parts
-                    .into_iter()
-                    .map(|part| (part.state, part.release))
-                    .unzip();
-                (
-                    Playback::Active {
-                        cue,
-                        parts: components,
-                    },
-                    history,
-                )
-            }
-        };
-        history.extend(group.dormant);
+impl From<AdmittedGroup> for GroupState {
+    fn from(group: AdmittedGroup) -> Self {
         Self {
-            history,
-            playback,
+            history: [group.current.releases(), group.dormant].concat(),
+            playback: group.current.into_playback(),
             handled: group.handled,
             staged: group.staged,
             reply: group.reply,
@@ -241,25 +235,47 @@ impl From<AdmittedGroup<'_>> for GroupState {
     }
 }
 
-fn pair<'a>(
+fn pair(
     states: Vec<PartState>,
-    clip: &'a EffectClip,
-    history: &mut impl Iterator<Item = ReleaseMemory>,
-) -> Option<Vec<PlayingPart<'a>>> {
+    clip: &EffectClip,
+    history: &mut std::vec::IntoIter<ReleaseMemory>,
+) -> Option<Vec<PlayingPart>> {
     let mut graphs = clip.parts.iter();
-    let mut parts = Vec::with_capacity(states.len());
-    for state in states {
-        parts.push(PlayingPart {
-            state,
-            graph: graphs.next()?,
-            release: history.next()?,
-        });
-    }
+    let parts = states
+        .into_iter()
+        .map(|state| play_part(state, &mut graphs, history))
+        .collect::<Option<Vec<PlayingPart>>>()?;
 
     match graphs.next() {
         Some(_) => None,
         None => Some(parts),
     }
+}
+
+fn advance_all(parts: &mut [PlayingPart]) {
+    for part in parts {
+        part.advance();
+    }
+}
+
+fn prepared(clips: &BTreeMap<CueId, EffectClip>, cue: CueId) -> Result<Current, Inadmissible> {
+    if clips.contains_key(&cue) {
+        Ok(Current::Prepared { cue })
+    } else {
+        Err(Inadmissible::PreparedCue)
+    }
+}
+
+fn play_part(
+    state: PartState,
+    graphs: &mut core::slice::Iter<'_, EffectPartContent>,
+    history: &mut std::vec::IntoIter<ReleaseMemory>,
+) -> Option<PlayingPart> {
+    Some(PlayingPart {
+        state,
+        graph: graphs.next()?.clone(),
+        release: history.next()?,
+    })
 }
 
 fn allocate(
@@ -288,7 +304,7 @@ enum PartStep {
     NextSpan,
 }
 
-impl PlayingPart<'_> {
+impl PlayingPart {
     fn advance(&mut self) {
         let PartState::Live(live) = &mut self.state else {
             return;
