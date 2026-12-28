@@ -18,8 +18,8 @@ use sound::{CueId, EffectOccasion, EffectOffer};
 use types::save_files::{Binding, Control, default_controls};
 use types::{
     Block, Buttons, Cell, ControllerButton, Facing, Fixed, GridCell, Heading, Hitbox, InsidePoint,
-    Item, Pair, Parity, Parts, Position, Px, Radius, Set, Side, Slope, SlopeFaces, Span, SpanCell,
-    SpanWay, Touch, Way, World, ZERO, button, fixed,
+    InsideTouch, Item, Pair, Parity, Parts, Position, Px, Radius, Set, Side, Slope, SlopeFaces,
+    Span, SpanCell, SpanWay, Touch, Way, World, ZERO, button, fixed,
 };
 
 struct MovementReceipt {
@@ -969,15 +969,20 @@ fn compared_new_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
     ])
 }
 
+fn expected_sounds_text(list: &[TouchdownCueName]) -> String {
+    format!(
+        "{:?}",
+        list.iter().copied().map(expected_sound).collect::<Vec<_>>()
+    )
+}
+
 fn compared_touchdown_requests(after: &After, offers: &[EffectOffer]) -> Compared {
     Compared::new(
         "touchdown_requests",
-        after.touchdown_requests.as_ref().map(|list| {
-            format!(
-                "{:?}",
-                list.iter().copied().map(expected_sound).collect::<Vec<_>>()
-            )
-        }),
+        after
+            .touchdown_requests
+            .as_deref()
+            .map(expected_sounds_text),
         format!("{offers:?}"),
     )
 }
@@ -1007,15 +1012,7 @@ struct DistanceMap {
 
 impl DistanceMap {
     fn model(&self) -> DirectionalTravels {
-        DirectionalTravels::from_fn(|direction| {
-            let signed = match direction {
-                Direction::Left => self.left,
-                Direction::Right => self.right,
-                Direction::Up => self.up,
-                Direction::Down => self.down,
-            };
-            TravelDistance(signed.value())
-        })
+        travels([self.down, self.left, self.right, self.up])
     }
 }
 
@@ -1080,13 +1077,13 @@ impl DirectionName {
     }
 }
 
-#[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 enum Sign {
     Positive,
     Negative,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Signed {
     sign: Sign,
@@ -1251,7 +1248,7 @@ impl MotionName {
     }
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "snake_case")]
 enum ButtonName {
     #[serde(alias = "AimDown")]
@@ -1564,12 +1561,10 @@ impl Room {
         if let Some(answer) = self.blocks.iter().find(|answer| answer.cell == cell) {
             return Ok(answer.block);
         }
-        let from = |index: u16, face: Option<u32>| matches!(face, Some(surface) if u32::from(index).wrapping_mul(16) >= surface);
-        let above = |index: u16, face: Option<u32>| matches!(face, Some(surface) if u32::from(index).wrapping_add(1).wrapping_mul(16) <= surface);
         Ok(
-            if from(cell.y, self.floor_top)
-                || from(cell.x, self.wall_right)
-                || above(cell.y, self.ceiling_bottom)
+            if is_from_face(cell.y, self.floor_top)
+                || is_from_face(cell.x, self.wall_right)
+                || is_above_face(cell.y, self.ceiling_bottom)
             {
                 Block::Solid
             } else {
@@ -1577,6 +1572,14 @@ impl Room {
             },
         )
     }
+}
+
+fn is_from_face(index: u16, face: Option<u32>) -> bool {
+    matches!(face, Some(surface) if u32::from(index).wrapping_mul(16) >= surface)
+}
+
+fn is_above_face(index: u16, face: Option<u32>) -> bool {
+    matches!(face, Some(surface) if u32::from(index).wrapping_add(1).wrapping_mul(16) <= surface)
 }
 
 impl World for Room {
@@ -1611,15 +1614,17 @@ const fn corner([x, y]: [u16; 2]) -> Cell {
     }
 }
 
+fn slope_depth(n: u16, faces: SlopeFaces) -> Wrapping<u16> {
+    assert_eq!(n.min(17), n, "surface row {n}");
+    Wrapping(if faces == SlopeFaces::Ceiling && n <= 15 {
+        15_u16.saturating_sub(n)
+    } else {
+        n
+    })
+}
+
 fn slope(table: &SlopeTable, faces: SlopeFaces) -> SpanCell {
-    let depth = table.surface.map(|n| {
-        assert!(n <= 17, "surface row {n}");
-        Wrapping(if faces == SlopeFaces::Ceiling && n <= 15 {
-            15_u16.saturating_sub(n)
-        } else {
-            n
-        })
-    });
+    let depth = table.surface.map(|n| slope_depth(n, faces));
     let factor = table.factor.unwrap_or(types::SlopeFactor(0x100));
     SpanCell {
         cell: corner(table.block),
@@ -1638,14 +1643,16 @@ fn stepped(table: &SteppedTable) -> SpanCell {
     }
 }
 
+fn table_cell(c: &CellTable) -> SpanCell {
+    let names = c.names.map(|n| GridCell::holding(px_pair(n)));
+    SpanCell {
+        cell: corner(c.block),
+        block: c.kind.model(names),
+    }
+}
+
 fn room(world: &WorldTable) -> Room {
-    let cells = world.cells.iter().map(|c| {
-        let names = c.names.map(|n| GridCell::holding(px_pair(n)));
-        SpanCell {
-            cell: corner(c.block),
-            block: c.kind.model(names),
-        }
-    });
+    let cells = world.cells.iter().map(table_cell);
     let floors = match &world.slope_floor {
         Some(OneOrMore::One(one)) => core::slice::from_ref(one),
         Some(OneOrMore::More(more)) => more.as_slice(),
@@ -2077,10 +2084,11 @@ fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
         .iter()
         .find(|s| s.id == "R-discovery-ordinary-pose")
         .expect("the discovery release's pose step");
-    assert!(
-        step.pad.is_empty()
-            && step.pressed.is_empty()
-            && step.jump_pressed == JumpPress::NotPressed,
+    assert_eq!(step.pad, [], "the release reads a neutral pad");
+    assert_eq!(step.pressed, [], "the release reads a neutral pad");
+    assert_eq!(
+        step.jump_pressed,
+        JumpPress::NotPressed,
         "the release reads a neutral pad"
     );
     let met = step.met.stimulus().contact();
@@ -2227,10 +2235,6 @@ impl Compared {
         }
     }
 
-    fn is_match(&self) -> bool {
-        self.expected.is_none() || self.expected.as_ref() == Some(&self.actual)
-    }
-
     fn mismatch(self, case: Option<&str>) -> Option<String> {
         let mismatch = self.expected.filter(|expected| expected != &self.actual)?;
         Some(match case {
@@ -2302,9 +2306,12 @@ fn her_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
             speed_y(samus.vertical.speed),
             Signed::show,
         ),
-        part("bounces", e.bounces, bounces(samus.vertical.bounces), |n| {
-            n.to_string()
-        }),
+        part(
+            "bounces",
+            e.bounces,
+            bounces(samus.vertical.bounces),
+            bounce_text,
+        ),
         part("dashing", e.dashing, samus.run.dashing, debug_value),
         part("falling", e.falling, falling, debug_value),
         part("motion", e.motion, motion, debug_value),
@@ -2315,9 +2322,12 @@ fn her_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
 fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
     let k = samus.knockback;
     Vec::from([
-        part("jump_held", e.jump_held, samus.jump_held.frames.0, |n| {
-            n.to_string()
-        }),
+        part(
+            "jump_held",
+            e.jump_held,
+            samus.jump_held.frames.0,
+            held_frames_text,
+        ),
         part(
             "landed_or_ended",
             e.landed_or_ended,
@@ -2328,7 +2338,7 @@ fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
             "knockback.time",
             e.knockback_time.map(|t| t.frames),
             k.time_left,
-            |t| t.get().to_string(),
+            push_frames_text,
         ),
         part("knockback.side", e.knockback_side, k.side, debug_value),
         part(
@@ -2364,6 +2374,30 @@ fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
     ])
 }
 
+fn bounce_text(count: u8) -> String {
+    count.to_string()
+}
+
+fn held_frames_text(frames: u16) -> String {
+    frames.to_string()
+}
+
+fn push_frames_text(frames: PushFrames) -> String {
+    frames.get().to_string()
+}
+
+fn inside_cell_text(visit: &InsideTable) -> String {
+    cell_text(visit.cell)
+}
+
+fn inside_point_text(visit: &InsideTable) -> String {
+    format!("{:?}", visit.point)
+}
+
+fn touched_point_text(visit: &InsideTouch) -> String {
+    format!("{:?}", visit.point)
+}
+
 fn cell_text([x, y]: [u16; 2]) -> String {
     format!("[{x}, {y}]")
 }
@@ -2392,25 +2426,25 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
         Compared::new(
             "reached",
             after.reached.as_ref().map(|r| listed(r, touch_text)),
-            listed(&outcome.reached_touches().collect::<Vec<Touch>>(), |&t| {
-                show_touch(t)
-            }),
+            outcome
+                .reached_touches()
+                .map(show_touch)
+                .collect::<Vec<String>>()
+                .join("; "),
         ),
         Compared::new(
             "inside",
-            after
-                .inside
-                .as_ref()
-                .map(|i| listed(i, |visit| cell_text(visit.cell))),
-            listed(&Vec::from_iter(outcome.inside_cells()), |&c| show_cell(c)),
+            after.inside.as_ref().map(|i| listed(i, inside_cell_text)),
+            outcome
+                .inside_cells()
+                .map(show_cell)
+                .collect::<Vec<String>>()
+                .join("; "),
         ),
         Compared::new(
             "inside points",
-            after
-                .inside
-                .as_ref()
-                .map(|i| listed(i, |visit| format!("{:?}", visit.point))),
-            listed(&outcome.inside, |visit| format!("{:?}", visit.point)),
+            after.inside.as_ref().map(|i| listed(i, inside_point_text)),
+            listed(&outcome.inside, touched_point_text),
         ),
         part(
             "wall_test",
@@ -2495,25 +2529,34 @@ const TRAVEL_DISPLAY_ROWS: &[TravelDisplayRow; 4] = &[
     },
 ];
 
+impl TravelDisplayRow {
+    fn compared(
+        &self,
+        expected: Option<&DirectionalTravels>,
+        actual: &DirectionalTravels,
+    ) -> Compared {
+        let direction = self.heading;
+        Compared::new(
+            self.case_name,
+            expected.map(|e| speed_y(e[direction].0).show()),
+            speed_y(actual[direction].0).show(),
+        )
+    }
+}
+
 fn compared_travels(expected: Option<&DistanceMap>, actual: &DirectionalTravels) -> Vec<Compared> {
     let expected_map = expected.map(DistanceMap::model);
     TRAVEL_DISPLAY_ROWS
         .iter()
-        .map(
-            |&TravelDisplayRow {
-                 case_name: name,
-                 heading: direction,
-             }| {
-                Compared::new(
-                    name,
-                    expected_map
-                        .as_ref()
-                        .map(|e| speed_y(e[direction].0).show()),
-                    speed_y(actual[direction].0).show(),
-                )
-            },
-        )
+        .map(|row| row.compared(expected_map.as_ref(), actual))
         .collect()
+}
+
+fn history_miss(history: &DistanceHistory, comparison: &Compared) -> String {
+    format!(
+        "{} ({}): {} expected {:?}, actual {}",
+        history.id, history.source, comparison.field, comparison.expected, comparison.actual
+    )
 }
 
 #[test]
@@ -2538,16 +2581,7 @@ fn every_distance_history() {
         let differ = travels
             .into_iter()
             .filter(|comparison| comparison.expected.as_ref() != Some(&comparison.actual));
-        misses.extend(differ.map(|comparison| {
-            format!(
-                "{} ({}): {} expected {:?}, actual {}",
-                history.id,
-                history.source,
-                comparison.field,
-                comparison.expected,
-                comparison.actual
-            )
-        }));
+        misses.extend(differ.map(|comparison| history_miss(history, &comparison)));
     }
     assert_eq!(
         misses.len(),
@@ -3336,29 +3370,30 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
         travels: outcome.travelled,
     };
     assert_eq!(next_firing.travels, outcome.travelled);
-    let matches = |out: &Outcome| {
-        compared_new_outputs(&vector.after, out)
-            .iter()
-            .all(Compared::is_match)
-    };
-    assert!(matches(&outcome));
+    assert_eq!(
+        compared_new_outputs(&vector.after, &outcome)
+            .into_iter()
+            .find_map(|compared| compared.mismatch(None)),
+        None
+    );
     let requests = &outcome.touchdown_requests;
-    let matches_requests =
-        |offers: &[EffectOffer]| compared_touchdown_requests(&vector.after, offers).is_match();
+    let mismatched_requests =
+        |offers: &[EffectOffer]| compared_touchdown_requests(&vector.after, offers).mismatch(None);
     for (index, offer) in requests.iter().copied().enumerate() {
         let wrong_cue = requests_with_replacement(
             requests,
             index,
             EffectOffer::new(CueId::Footstep, offer.occasion),
         );
-        assert!(!matches_requests(&wrong_cue), "wrong cue must fail");
+        assert_ne!(mismatched_requests(&wrong_cue), None, "wrong cue must fail");
         let wrong_occasion = requests_with_replacement(
             requests,
             index,
             EffectOffer::new(offer.cue, EffectOccasion::HurtSpinRestart),
         );
-        assert!(
-            !matches_requests(&wrong_occasion),
+        assert_ne!(
+            mismatched_requests(&wrong_occasion),
+            None,
             "wrong occasion must fail"
         );
     }
@@ -3704,23 +3739,29 @@ fn place_solid(
     }
 }
 
+/// Travels listed in `Direction` order: down, left, right, up.
+fn travels([down, left, right, up]: [Signed; 4]) -> DirectionalTravels {
+    DirectionalTravels::from_array([down, left, right, up].map(signed_travel))
+}
+
+fn signed_travel(signed: Signed) -> TravelDistance {
+    TravelDistance(signed.value())
+}
+
 fn getaway_travels(table: Option<[Signed; 4]>) -> DirectionalTravels {
-    let Some([left, right, up, down]) = table else {
-        return TravelledDistances::fresh().travels;
-    };
-    enum_map::enum_map! {
-        Direction::Left => TravelDistance(left.value()),
-        Direction::Right => TravelDistance(right.value()),
-        Direction::Up => TravelDistance(up.value()),
-        Direction::Down => TravelDistance(down.value()),
+    match table {
+        Some([left, right, up, down]) => travels([down, left, right, up]),
+        None => TravelledDistances::fresh().travels,
     }
 }
 
 fn down_only(distance: TravelDistance) -> DirectionalTravels {
-    enum_map::enum_map! {
-        Direction::Left | Direction::Right | Direction::Up => TravelDistance::ZERO,
-        Direction::Down => distance,
-    }
+    DirectionalTravels::from_array([
+        distance,
+        TravelDistance::ZERO,
+        TravelDistance::ZERO,
+        TravelDistance::ZERO,
+    ])
 }
 
 fn getaway_frame() -> MovementFrame<'static> {
@@ -4043,7 +4084,7 @@ struct GetawayHistory {
     turns: vector_file::NonEmpty<HistoryTurn>,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
 enum HistoryPose {
     Crouching,
     Falling,
@@ -4109,7 +4150,7 @@ enum ReleaseHeading {
     Down,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct WithoutHandoff {
     visible_pose: HistoryPose,
@@ -4398,7 +4439,7 @@ radius = 21
         }
     }
     assert_eq!(checkpoint, None, "{name}: checkpoint has no continuation");
-    assert!(comparison.is_none(), "{name}: missing handoff comparison");
+    assert_eq!(comparison, None, "{name}: missing handoff comparison");
 }
 
 #[test]
@@ -4688,21 +4729,29 @@ fn failing(id: &str, source: &str, fields: Vec<Compared>) -> Option<String> {
     }
 }
 
+fn failed_creation(vector: &CreatedVector) -> Option<String> {
+    let [x, y] = vector.creation.position;
+    let place = Position { x, y };
+    let made = Samus::appears(place, vector.creation.standing_facing());
+    let fields = vector
+        .after
+        .compared(&made.samus, made.last_draw, &made.travelled);
+    failing(&vector.id, &vector.source, fields)
+}
+
+fn failed_stand(vector: &StoodVector) -> Option<String> {
+    let mut samus = vector.before.samus();
+    samus.stand_still_facing_left();
+    let fields = vector
+        .after
+        .compared(&samus, vector.before.last_draw(), &vector.before.travels());
+    failing(&vector.id, &vector.source, fields)
+}
+
 #[test]
 fn every_creation() {
     let creations = file().created;
-    let failed: Vec<String> = creations
-        .iter()
-        .filter_map(|vector| {
-            let [x, y] = vector.creation.position;
-            let place = Position { x, y };
-            let made = Samus::appears(place, vector.creation.standing_facing());
-            let fields = vector
-                .after
-                .compared(&made.samus, made.last_draw, &made.travelled);
-            failing(&vector.id, &vector.source, fields)
-        })
-        .collect();
+    let failed: Vec<String> = creations.iter().filter_map(failed_creation).collect();
     assert_eq!(
         failed.len(),
         0,
@@ -4716,18 +4765,7 @@ fn every_creation() {
 #[test]
 fn every_stand() {
     let stands = file().stood;
-    let failed: Vec<String> = stands
-        .iter()
-        .filter_map(|vector| {
-            let mut samus = vector.before.samus();
-            samus.stand_still_facing_left();
-            let fields =
-                vector
-                    .after
-                    .compared(&samus, vector.before.last_draw(), &vector.before.travels());
-            failing(&vector.id, &vector.source, fields)
-        })
-        .collect();
+    let failed: Vec<String> = stands.iter().filter_map(failed_stand).collect();
     assert_eq!(
         failed.len(),
         0,
