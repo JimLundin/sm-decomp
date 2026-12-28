@@ -3,7 +3,7 @@ use super::{
     LEFT_CLOSED_FIGURE, Lorom, PASSABLE, Phase, Place, Presentation, QUARTERS, RELEASE,
     RIGHT_CLOSED_ENTRY, Reader, RidleyDraw, SOLID, Side, Solidity, VISIBLE, Visibility, Why,
 };
-use crate::rom::{Rom, write_test_words};
+use crate::rom::{Rom, TestPatch, blank_image, patched_image};
 
 #[test]
 fn authored_door_shows_keep_their_canonical_layout() {
@@ -58,22 +58,34 @@ fn authored_door_shows_keep_their_canonical_layout() {
 
 #[test]
 fn the_boss_lock_rejects_a_return_to_the_show_operand() {
-    let mut image = vec![0; Rom::SIZE];
     let at = Place::new(BANK, FIRST);
     let lock = at.advance(0x24).unwrap();
-    let mut words = ::std::vec::Vec::from([PASSABLE, HIDE, 17, LEFT_CLOSED_FIGURE, SOLID, VISIBLE]);
-    for _ in QUARTERS {
-        words.extend([19, LEFT_CLOSED_FIGURE]);
-    }
-    words.extend([BORROW, 23, LEFT_CLOSED_FIGURE, HIDE, 29, LEFT_CLOSED_FIGURE]);
-    words.extend([IF_ALIVE, lock.offset, RELEASE, GOTO, RIGHT_CLOSED_ENTRY]);
-    write_test_words(&mut image, Place::new(BANK, LEFT_CLOSED_FIGURE), &[1]);
-    write_test_words(&mut image, at, &words);
+    let words: Vec<u16> = [PASSABLE, HIDE, 17, LEFT_CLOSED_FIGURE, SOLID, VISIBLE]
+        .into_iter()
+        .chain(
+            QUARTERS
+                .map(|_| [19, LEFT_CLOSED_FIGURE])
+                .into_iter()
+                .flatten(),
+        )
+        .chain([BORROW, 23, LEFT_CLOSED_FIGURE, HIDE, 29, LEFT_CLOSED_FIGURE])
+        .chain([IF_ALIVE, lock.offset, RELEASE, GOTO, RIGHT_CLOSED_ENTRY])
+        .collect();
+    let image = blank_image(
+        Rom::SIZE,
+        &[
+            TestPatch::words(Place::new(BANK, LEFT_CLOSED_FIGURE), &[1]),
+            TestPatch::words(at, &words),
+        ],
+    );
     let mut list = DoorList::new(Reader::new(Lorom::new(&image), "test door"), FIRST);
     list.ridley().unwrap();
 
     let target = lock.advance(6).unwrap();
-    write_test_words(&mut image, target, &[lock.advance(2).unwrap().offset]);
-    let mut second_list = DoorList::new(Reader::new(Lorom::new(&image), "test door"), FIRST);
+    let returning = patched_image(
+        &image,
+        &[TestPatch::words(target, &[lock.advance(2).unwrap().offset])],
+    );
+    let mut second_list = DoorList::new(Reader::new(Lorom::new(&returning), "test door"), FIRST);
     assert_eq!(second_list.ridley().unwrap_err().why, Why::Layout);
 }

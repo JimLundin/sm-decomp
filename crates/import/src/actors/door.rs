@@ -124,9 +124,9 @@ struct DoorList<'a> {
     rows: Vec<Row>,
 }
 
-impl<'a> DoorList<'a> {
-    const fn new(read: Reader<'a>, first: u16) -> Self {
-        Self {
+impl DoorList<'_> {
+    const fn new(read: Reader<'_>, first: u16) -> DoorList<'_> {
+        DoorList {
             read,
             source: FrameList::new(read, Place::new(BANK, first), 0, BANK),
             labels: BTreeMap::new(),
@@ -348,30 +348,32 @@ impl<'a> DoorList<'a> {
         Ok(())
     }
 
-    fn finish(self, entries: EnumMap<DoorVariant, StepIndex>) -> Result<DoorProgram, Refused> {
-        let resolve = |native| {
-            self.labels
-                .get(&native)
-                .copied()
-                .ok_or_else(|| self.read.refused(Why::Layout))
-        };
-        let rows = self
-            .rows
+    fn finish(mut self, entries: EnumMap<DoorVariant, StepIndex>) -> Result<DoorProgram, Refused> {
+        let rows = core::mem::take(&mut self.rows)
             .into_iter()
             .enumerate()
-            .map(|(index, row)| {
-                Ok(match row {
-                    Row::Typed(step) => step,
-                    Row::Jump(target) => Step::Goto(resolve(target)?),
-                    Row::Branch(when, target) => Step::Family(DoorChoice {
-                        when,
-                        then: StepIndex(index).next(),
-                        otherwise: resolve(target)?,
-                    }),
-                })
-            })
-            .collect::<Result<_, Refused>>()?;
+            .map(|(index, row)| self.step(StepIndex(index), row))
+            .collect::<Result<Vec<Step<DoorFamily>>, Refused>>()?;
         DoorProgram::new(entries, Program(rows)).ok_or_else(|| self.read.refused(Why::Layout))
+    }
+
+    fn step(&self, index: StepIndex, row: Row) -> Result<Step<DoorFamily>, Refused> {
+        Ok(match row {
+            Row::Typed(step) => step,
+            Row::Jump(target) => Step::Goto(self.label(target)?),
+            Row::Branch(when, target) => Step::Family(DoorChoice {
+                when,
+                then: index.next(),
+                otherwise: self.label(target)?,
+            }),
+        })
+    }
+
+    fn label(&self, native: u16) -> Result<StepIndex, Refused> {
+        self.labels
+            .get(&native)
+            .copied()
+            .ok_or_else(|| self.read.refused(Why::Layout))
     }
 }
 
@@ -380,24 +382,42 @@ const fn facing(facing: Side, look: FigureLook) -> Figure {
 }
 
 fn figure_key(read: Reader<'_>, pointer: u16) -> Result<Option<Figure>, Refused> {
+    match figure_look(pointer) {
+        Some(figure) => checked_figure(read, pointer, figure).map(Some),
+        None => empty_figure(read, pointer),
+    }
+}
+
+fn empty_figure(read: Reader<'_>, pointer: u16) -> Result<Option<Figure>, Refused> {
+    match pointer {
+        0x804d => match read.word(Place::new(0xa0, pointer))? {
+            0 => Ok(None),
+            _ => Err(read.refused(Why::Layout)),
+        },
+        _ => Err(read.refused(Why::Unknown)),
+    }
+}
+
+const fn figure_look(pointer: u16) -> Option<Figure> {
     use FigureLook::{Ajar1, Ajar2, Ajar3, Closed, Open};
-    let figure = match pointer {
-        0x804d if read.word(Place::new(0xa0, pointer))? == 0 => return Ok(None),
-        0x804d => return Err(read.refused(Why::Layout)),
-        LEFT_CLOSED_FIGURE => facing(Side::Left, Closed),
-        0xf989 => facing(Side::Left, Ajar1),
-        0xf9b3 => facing(Side::Left, Ajar2),
-        0xf9d3 => facing(Side::Left, Ajar3),
-        0xf9f3 => facing(Side::Left, Open),
-        0xface => facing(Side::Left, FigureLook::Side),
-        0xfa13 => facing(Side::Right, Closed),
-        0xfa3d => facing(Side::Right, Ajar1),
-        0xfa67 => facing(Side::Right, Ajar2),
-        0xfa87 => facing(Side::Right, Ajar3),
-        0xfaa7 => facing(Side::Right, Open),
-        0xfb2f => facing(Side::Right, FigureLook::Side),
-        _ => return Err(read.refused(Why::Unknown)),
-    };
+    match pointer {
+        LEFT_CLOSED_FIGURE => Some(facing(Side::Left, Closed)),
+        0xf989 => Some(facing(Side::Left, Ajar1)),
+        0xf9b3 => Some(facing(Side::Left, Ajar2)),
+        0xf9d3 => Some(facing(Side::Left, Ajar3)),
+        0xf9f3 => Some(facing(Side::Left, Open)),
+        0xface => Some(facing(Side::Left, FigureLook::Side)),
+        0xfa13 => Some(facing(Side::Right, Closed)),
+        0xfa3d => Some(facing(Side::Right, Ajar1)),
+        0xfa67 => Some(facing(Side::Right, Ajar2)),
+        0xfa87 => Some(facing(Side::Right, Ajar3)),
+        0xfaa7 => Some(facing(Side::Right, Open)),
+        0xfb2f => Some(facing(Side::Right, FigureLook::Side)),
+        _ => None,
+    }
+}
+
+fn checked_figure(read: Reader<'_>, pointer: u16, figure: Figure) -> Result<Figure, Refused> {
     let place = Place::new(BANK, pointer);
     let count = usize::from(read.word(place)?);
     if (1..=32).contains(&count) {
@@ -409,7 +429,7 @@ fn figure_key(read: Reader<'_>, pointer: u16) -> Result<Option<Figure>, Refused>
         read.advance(place, 2)?,
         count.saturating_mul(crate::spritemap::ENTRY_BYTES),
     )?;
-    Ok(Some(figure))
+    Ok(figure)
 }
 
 #[cfg(test)]

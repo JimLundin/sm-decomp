@@ -4,38 +4,34 @@ use super::{
     Reader, Refused, Runs, Script, StandInWay, Step, Why, first_wait, load_with_places, op, script,
     whole_look,
 };
+use crate::rom::{RomAddress, TestPatch, blank_image};
 use data::assets::audio::{CueId, EffectOffer};
 use data::level::{BlockKind, BombableBts, PlmChoice};
 use data::room::Area;
 
-fn file(bank: u8, offset: u16) -> usize {
-    (usize::from(bank & 0x7f) << 15) | usize::from(offset & 0x7fff)
+fn put(offset: u16, values: &[u16]) -> TestPatch {
+    TestPatch::words(RomAddress::new(PLM_BANK, offset), values)
 }
 
-fn put(image: &mut [u8], offset: u16, bytes: &[u8]) {
-    crate::rom::write_test_bytes(image, file(PLM_BANK, offset), bytes);
-}
-
-fn words(values: &[u16]) -> Vec<u8> {
-    values.iter().flat_map(|word| word.to_le_bytes()).collect()
+fn invented_with(changes: Vec<TestPatch>) -> Vec<u8> {
+    let patches: Vec<TestPatch> = [
+        put(0x9000, &[op::GO_TO, 0x9100]),
+        put(0x9100, &[3, 0x9200, op::REGROW[0], op::END]),
+        put(
+            0x9200,
+            &[
+                0x0002, 0x0412, 0xb013, 0xff00, 0x8002, 0xd014, 0xcc15, DRAW_END,
+            ],
+        ),
+    ]
+    .into_iter()
+    .chain(changes)
+    .collect();
+    blank_image(0x30_0000, &patches)
 }
 
 fn invented() -> Vec<u8> {
-    let mut image = vec![0; 0x30_0000];
-    put(&mut image, 0x9000, &words(&[op::GO_TO, 0x9100]));
-    put(
-        &mut image,
-        0x9100,
-        &words(&[3, 0x9200, op::REGROW[0], op::END]),
-    );
-    put(
-        &mut image,
-        0x9200,
-        &words(&[
-            0x0002, 0x0412, 0xb013, 0xff00, 0x8002, 0xd014, 0xcc15, DRAW_END,
-        ]),
-    );
-    image
+    invented_with(Vec::new())
 }
 
 #[test]
@@ -103,15 +99,20 @@ fn a_list_reads_as_its_steps_its_go_to_followed() {
 
 #[test]
 fn a_show_of_no_frames_and_a_list_that_loops_are_refused() {
-    let mut image = invented();
-    put(&mut image, 0x9100, &words(&[0, 0x9200]));
+    let empty = invented_with(Vec::from([put(0x9100, &[0, 0x9200])]));
     assert_eq!(
-        script(Reader::new(Lorom::new(&image), "test block script"), 0x9100),
+        script(Reader::new(Lorom::new(&empty), "test block script"), 0x9100),
         Err(Refused::new("test block script", Why::Range))
     );
-    put(&mut image, 0x9100, &words(&[op::GO_TO, 0x9000]));
+    let looping = invented_with(Vec::from([
+        put(0x9100, &[0, 0x9200]),
+        put(0x9100, &[op::GO_TO, 0x9000]),
+    ]));
     assert_eq!(
-        script(Reader::new(Lorom::new(&image), "test block script"), 0x9000),
+        script(
+            Reader::new(Lorom::new(&looping), "test block script"),
+            0x9000
+        ),
         Err(Refused::new("test block script", Why::Layout))
     );
 }
@@ -119,14 +120,13 @@ fn a_show_of_no_frames_and_a_list_that_loops_are_refused() {
 #[test]
 fn imported_first_wait_uses_the_same_range_as_a_show() {
     let address = 0x9300;
-    let mut image = invented();
     for (wait, expected) in [
         (0, Err(Refused::new("test first wait", Why::Range))),
         (1, Ok(Frames::ONE)),
         (32767, Ok(Frames::new(32767).unwrap())),
         (32768, Err(Refused::new("test first wait", Why::Range))),
     ] {
-        put(&mut image, address, &words(&[wait]));
+        let image = invented_with(Vec::from([put(address, &[wait])]));
         let read = Reader::new(Lorom::new(&image), "test first wait");
         assert_eq!(first_wait(read, Some(address)), expected);
         assert_eq!(first_wait(read, None), Ok(Frames::ONE));
@@ -135,8 +135,7 @@ fn imported_first_wait_uses_the_same_range_as_a_show() {
 
 #[test]
 fn an_empty_pattern_line_is_refused() {
-    let mut image = invented();
-    put(&mut image, 0x9200, &words(&[COLUMN, DRAW_END]));
+    let image = invented_with(Vec::from([put(0x9200, &[COLUMN, DRAW_END])]));
     let read = Reader::new(Lorom::new(&image), "test block script");
     assert_eq!(
         script(read, 0x9000),

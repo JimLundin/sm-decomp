@@ -1,9 +1,8 @@
 use super::{Lorom, TABLE, Why, import};
-use crate::rom::write_test_words;
+use crate::rom::{TestPatch, blank_image};
 
 #[test]
 fn rib_sources_must_match_every_published_transfer() {
-    let mut image = vec![0; 0x20_0000];
     let entries = [
         20,
         0x9840,
@@ -19,14 +18,31 @@ fn rib_sources_must_match_every_published_transfer() {
         0xb900,
         TABLE.offset,
     ];
-    write_test_words(&mut image, TABLE, &entries);
+    let image = blank_image(0x20_0000, &[TestPatch::words(TABLE, &entries)]);
     assert_eq!(import(Lorom::new(&image)).err(), None);
     for index in [1, 2, 4, 5, 7, 8] {
-        let mut changed = entries;
-        changed[index] = 0x8100;
-        changed[10] = changed[4];
-        changed[11] = changed[5];
-        write_test_words(&mut image, TABLE, &changed);
-        assert_eq!(import(Lorom::new(&image)).unwrap_err().why, Why::Layout);
+        let changed: Vec<u16> = (0..entries.len())
+            .map(|slot| changed_entry(&entries, index, slot))
+            .collect::<Option<Vec<u16>>>()
+            .unwrap();
+        let changed_image = blank_image(0x20_0000, &[TestPatch::words(TABLE, &changed)]);
+        assert_eq!(
+            import(Lorom::new(&changed_image)).unwrap_err().why,
+            Why::Layout
+        );
+    }
+}
+
+/// The entry at `slot` once `index` points elsewhere, where slots 10 and 11 repeat slots 4 and 5.
+fn changed_entry(entries: &[u16], index: usize, slot: usize) -> Option<u16> {
+    let source = match slot {
+        10 => 4,
+        11 => 5,
+        other => other,
+    };
+    if source == index {
+        Some(0x8100)
+    } else {
+        entries.get(source).copied()
     }
 }
