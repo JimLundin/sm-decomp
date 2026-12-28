@@ -146,13 +146,41 @@ pub fn replay_hatch(
     expected: &[HatchObservation],
 ) -> Result<super::result::Counts, Outcome> {
     if last == 0 {
-        return Err(data_failure(None, "empty comparison schedule"));
-    }
+        Err(data_failure(None, "empty comparison schedule"))
+    } else {
+        Ok(())
+    }?;
     let input_count = inputs.len();
-    let first_missing = u64::try_from(input_count.min(expected.len()))
+    let admitted = hatch_admission(scene, last, inputs, expected)?;
+    let mut receipt = super::runner::Receipt::default();
+    super::runner::run_schedule(
+        admitted,
+        super::index::Checkpoints::Required,
+        None,
+        &mut receipt,
+    )?;
+    let surplus = [
+        (input_count, "surplus authored hatch input"),
+        (expected.len(), "surplus authored hatch observation"),
+    ]
+    .into_iter()
+    .find(|&(count, _)| count > receipt.counts.cuts);
+    match surplus {
+        Some((_, source)) => Err(data_failure(last.checked_add(1), source)),
+        None => Ok(receipt.counts),
+    }
+}
+
+fn hatch_admission(
+    scene: Discovery,
+    last: u64,
+    inputs: Vec<Frame>,
+    expected: &[HatchObservation],
+) -> Result<readers::AdmittedCase, Outcome> {
+    let first_missing = u64::try_from(inputs.len().min(expected.len()))
         .map_err(|_| data_failure(None, "hatch comparison schedule length"))?
         .saturating_add(1);
-    let admitted = admit_cuts(
+    admit_cuts(
         DiscoverySetup::hatch(scene),
         1..=last.min(first_missing),
         inputs,
@@ -161,23 +189,7 @@ pub fn replay_hatch(
             .copied()
             .map(HatchObservation::cut)
             .collect::<Result<Vec<ExpectedCut>, Outcome>>()?,
-    )?;
-    let mut receipt = super::runner::Receipt::default();
-    super::runner::run_schedule(
-        admitted,
-        super::index::Checkpoints::Required,
-        None,
-        &mut receipt,
-    )?;
-    for (count, source) in [
-        (input_count, "surplus authored hatch input"),
-        (expected.len(), "surplus authored hatch observation"),
-    ] {
-        if count > receipt.counts.cuts {
-            return Err(data_failure(last.checked_add(1), source));
-        }
-    }
-    Ok(receipt.counts)
+    )
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -257,28 +269,39 @@ impl Played {
         if room_in_front(previous)? != Some(Start::Discovery)
             && room_in_front(current)? != Some(Start::Discovery)
         {
-            return Ok(super::compare::ObservationLanes {
+            Ok(super::compare::ObservationLanes {
                 expected: Vec::new(),
                 actual: Vec::new(),
-            });
+            })
+        } else {
+            self.discovery_lanes(previous, current, encounter)
         }
+    }
+
+    fn discovery_lanes(
+        &mut self,
+        previous: &FrameRecord,
+        current: &FrameRecord,
+        (state, scene): (Option<&DiscoveryState>, Option<&Discovery>),
+    ) -> Result<super::compare::ObservationLanes<Vec<Observation>>, Outcome> {
         let expected = self
             .0
             .compared_state(previous, current)
             .ok_or_else(|| data_failure(None, "played discovery native observations"))?
             .fields()?;
-        if !super::played::platform::finished(current) {
-            return Ok(super::compare::ObservationLanes {
+        if super::played::platform::finished(current) {
+            let dormant = DiscoveryState::dormant();
+            let actual =
+                observations::state(state.unwrap_or(&dormant), scene.map(Discovery::scene))
+                    .ok_or_else(|| data_failure(None, "played discovery picture position"))?
+                    .fields()?;
+            Ok(super::compare::ObservationLanes { expected, actual })
+        } else {
+            Ok(super::compare::ObservationLanes {
                 expected: Vec::new(),
                 actual: Vec::new(),
-            });
+            })
         }
-        let (state, scene) = encounter;
-        let dormant = DiscoveryState::dormant();
-        let actual = observations::state(state.unwrap_or(&dormant), scene.map(Discovery::scene))
-            .ok_or_else(|| data_failure(None, "played discovery picture position"))?
-            .fields()?;
-        Ok(super::compare::ObservationLanes { expected, actual })
     }
 }
 

@@ -1,6 +1,6 @@
 use super::{Outcome, data_failure, digits, production, word};
 use crate::replay::{health_tail, hud, save_files::Capture};
-use ::save_files::{BatteryImage, PendingAction, Stored};
+use ::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState, Stored, WorkingRun};
 use data::assets::shaft::PlatformTile;
 use game::exact::save_files::Format;
 use game::production::blackout::{Owners, Platform, State};
@@ -38,59 +38,115 @@ pub(crate) struct StartOwners {
     pub(crate) clock: game::production::played::frame::State,
 }
 
+fn start_fault(r: &FrameRecord) -> Outcome {
+    data_failure(Some(r.index), "blackout start owners")
+}
+
+struct StartPicture {
+    video: Video,
+    platform: Option<Platform>,
+}
+
+fn screen_light(n: u8) -> ScreenLight {
+    match Level::new(n).filter(|&level| level != Level::BLACK) {
+        Some(level) => ScreenLight::Lit(level),
+        None => ScreenLight::BLACK,
+    }
+}
+
+fn timer_sprites(o: &Oam) -> Vec<TimerSprite> {
+    o.low
+        .iter()
+        .take(17)
+        .map(|e| TimerSprite(u16::from_le_bytes([e.tile, e.attributes])))
+        .collect()
+}
+
+fn active_slot(r: &FrameRecord) -> Result<Slot, Outcome> {
+    match word(&r.wram, 0x952)? {
+        0 => Ok(Slot::First),
+        1 => Ok(Slot::Second),
+        2 => Ok(Slot::Third),
+        _ => Err(start_fault(r)),
+    }
+}
+
+fn start_files(
+    r: &FrameRecord,
+    format: &Format,
+    capture: &Capture,
+    slot: Slot,
+) -> Result<SaveFilesState, Outcome> {
+    let battery = BatteryImage::new(r.sram.to_vec()).ok_or_else(|| start_fault(r))?;
+    let powered = production::save_files::power_on(format, &battery);
+    Ok(SaveFilesState {
+        active: Some(slot),
+        pending: PendingAction::Idle,
+        working: WorkingRun {
+            profile: capture.profile.clone(),
+            maps: capture.maps.clone(),
+        },
+        ..powered
+    })
+}
+
+fn suspended_picture(
+    r: &FrameRecord,
+    rom: Lorom<'_>,
+    shown: Video,
+) -> Result<StartPicture, Outcome> {
+    let ram = &r.wram;
+    let batch = shown.batch;
+    let video = Video {
+        batch: NmiBatch {
+            vram: uploads(r)?,
+            ..batch
+        },
+        ..shown
+    };
+    if word(ram, 0x334)? != 9 || word(ram, 0x2d4)? != 4 || super::byte(ram, 0x2d0)? != 128 {
+        Err(start_fault(r))
+    } else {
+        Ok(())
+    }?;
+    let source = RomAddress::new(super::byte(ram, 0x2d3)?, word(ram, 0x2d1)?);
+    let platform = Platform {
+        start: VramWord(word(ram, 0x2d6)?),
+        tiles: <[u8; 4]>::try_from(rom.read(source, 4).map_err(|_| start_fault(r))?)
+            .map_err(|_| start_fault(r))?
+            .map(PlatformTile),
+    };
+    Ok(StartPicture {
+        video,
+        platform: Some(platform),
+    })
+}
+
 pub(crate) fn read(
     r: &FrameRecord,
     rom: Lorom<'_>,
     format: &Format,
     entry: super::Entry,
 ) -> Result<StartOwners, Outcome> {
-    let bad = || data_failure(Some(r.index), "blackout start owners");
     let ram = &r.wram;
-    let light = |n| {
-        let Some(level) = Level::new(n).filter(|&level| level != Level::BLACK) else {
-            return ScreenLight::BLACK;
-        };
-        ScreenLight::Lit(level)
+    let capture = Capture::from_record(r).ok_or_else(|| start_fault(r))?;
+    let slot = active_slot(r)?;
+    let files = start_files(r, format, &capture, slot)?;
+    let decoded = format.decode(&files.cartridge.slots[slot].payload);
+    let run = RunSnapshot {
+        profile: capture.profile,
+        progress: capture.progress,
+        maps: capture.maps,
+        ..decoded
     };
-    let timer_sprites = |o: &Oam| {
-        o.low
-            .iter()
-            .take(17)
-            .map(|e| TimerSprite(u16::from_le_bytes([e.tile, e.attributes])))
-            .collect()
-    };
-    let capture = Capture::from_record(r).ok_or_else(bad)?;
-    let battery = BatteryImage::new(r.sram.to_vec()).ok_or_else(bad)?;
-    let mut files = production::save_files::power_on(format, &battery);
-    let slot = match word(ram, 0x952)? {
-        0 => Ok(Slot::First),
-        1 => Ok(Slot::Second),
-        2 => Ok(Slot::Third),
-        _ => Err(bad()),
-    }?;
-    files.active = Some(slot);
-    files.pending = PendingAction::Idle;
-    let mut run = format.decode(&files.cartridge.slots[slot].payload);
-    run.profile = capture.profile;
-    run.progress = capture.progress;
-    run.maps = capture.maps;
-    files.working.profile = run.profile.clone();
-    files.working.maps = run.maps.clone();
-    let mut video = display(r)?;
-    let platform = if entry == super::Entry::Suspended {
-        video.batch.vram = uploads(r)?;
-        if word(ram, 0x334)? != 9 || word(ram, 0x2d4)? != 4 || super::byte(ram, 0x2d0)? != 128 {
-            return Err(bad());
-        }
-        let source = RomAddress::new(super::byte(ram, 0x2d3)?, word(ram, 0x2d1)?);
-        Some(Platform {
-            start: VramWord(word(ram, 0x2d6)?),
-            tiles: <[u8; 4]>::try_from(rom.read(source, 4).map_err(|_| bad())?)
-                .map_err(|_| bad())?
-                .map(PlatformTile),
-        })
+    let shown = display(r)?;
+    let StartPicture { video, platform } = if entry == super::Entry::Suspended {
+        suspended_picture(r, rom, shown)?
     } else {
-        None
+        StartPicture {
+            video: shown,
+            platform: None,
+        }
     };
     let scene = BlackoutState {
         phase: if entry == super::Entry::Suspended {
@@ -100,17 +156,17 @@ pub(crate) fn read(
                 8 => Ok(BlackoutPhase::Shaft),
                 32 => Ok(BlackoutPhase::Hold(
                     scenes::blackout::WaitPasses::new(
-                        u8::try_from(word(ram, 0xaa0)?).map_err(|_| bad())?,
+                        u8::try_from(word(ram, 0xaa0)?).map_err(|_| start_fault(r))?,
                     )
-                    .ok_or_else(bad)?,
+                    .ok_or_else(|| start_fault(r))?,
                 )),
                 33 => Ok(BlackoutPhase::Fade),
-                _ => Err(bad()),
+                _ => Err(start_fault(r)),
             }?
         },
-        light: light(super::byte(ram, 0x51)? & 15),
+        light: screen_light(super::byte(ram, 0x51)? & 15),
         published: BlackoutPicture {
-            light: light(r.ppu.inidisp & 15),
+            light: screen_light(r.ppu.inidisp & 15),
             timer_sprites: timer_sprites(&video.memory.oam),
         },
         pass: if entry == super::Entry::Suspended {
@@ -140,7 +196,7 @@ pub(crate) fn read(
     };
     Ok(StartOwners {
         state,
-        video,
+        video: Box::new(video),
         cartridge: Box::new(Cartridge::from_saved_state(files)),
         clock: crate::replay::played::frame::seed(ram)?,
     })
@@ -152,11 +208,10 @@ pub(crate) struct EntryHud {
 }
 
 pub(crate) fn stock_and_room(r: &FrameRecord) -> Result<EntryHud, Outcome> {
-    let bad = || data_failure(Some(r.index), "blackout stock and room name");
     let room = data::room::RoomKey::from_room_pointer(word(&r.wram, 0x079b)?);
     let name = import::world::id(room)
         .and_then(data::assets::world::rooms::name)
-        .ok_or_else(bad)?;
+        .ok_or_else(|| data_failure(Some(r.index), "blackout stock and room name"))?;
     Ok(EntryHud {
         stock: StatusBarStock(word(&r.wram, 0x09a2)?),
         room: RoomName(name.to_owned()),
@@ -164,9 +219,9 @@ pub(crate) fn stock_and_room(r: &FrameRecord) -> Result<EntryHud, Outcome> {
 }
 
 pub(crate) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
-    let bad = || data_failure(Some(r.index), "blackout ordinary HUD inputs");
     let ram = &r.wram;
-    let capture = Capture::from_record(r).ok_or_else(bad)?;
+    let capture = Capture::from_record(r)
+        .ok_or_else(|| data_failure(Some(r.index), "blackout ordinary HUD inputs"))?;
     let facing = hud::facing(ram)?;
     let EntryHud { stock, room } = stock_and_room(r)?;
     Ok(OrdinaryHudInputs {
@@ -233,7 +288,7 @@ fn transfer(ram: &[u8], [ll, lh, sl, sh, bank, dl, dh]: [u8; 7]) -> Option<VramT
     })
 }
 
-fn display(r: &FrameRecord) -> Result<Box<Video>, Outcome> {
+fn display(r: &FrameRecord) -> Result<Video, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout video origin");
     let ram = &r.wram;
     let vram = Vram::try_from(r.vram.to_vec()).map_err(|_| bad())?;
@@ -260,7 +315,7 @@ fn display(r: &FrameRecord) -> Result<Box<Video>, Outcome> {
         Some(&bytes) => CgramWord(u16::from_le_bytes(bytes)),
         None => CgramWord::default(),
     });
-    Ok(Box::new(Video {
+    Ok(Video {
         memory,
         committed,
         published: Registers::default(),
@@ -271,7 +326,7 @@ fn display(r: &FrameRecord) -> Result<Box<Video>, Outcome> {
             ..NmiBatch::default()
         },
         nmi_requested: NmiRequest::default(),
-    }))
+    })
 }
 
 pub(crate) fn supplies(r: &FrameRecord) -> Result<Supplies, Outcome> {

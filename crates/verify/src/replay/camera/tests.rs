@@ -1,4 +1,4 @@
-use super::{Observation, Outcome, expected, initial, seed, validate_step};
+use super::{Observation, expected, initial, seed, validate_step};
 use crate::replay::compare::{CompareFault, compare};
 use crate::replay::tests::write_word;
 
@@ -57,9 +57,14 @@ fn changing_borrowed_producer_rejects_but_camera_outputs_do_not_admit_inputs() {
         "validate_step(&prior, &current) must be accepted"
     );
     write_word(&mut current, 0x0af6, 43);
-    assert!(matches!(
+    assert_eq!(
         validate_step(&prior, &current),
-        Err(Outcome::Unsupported { .. })
-    ));
-    assert!(matches!(expected(&[]), Err(Outcome::DataFailure { .. })));
+        Err(super::unsupported(
+            "camera unchanged borrowed movement and room producers"
+        ))
+    );
+    assert_eq!(
+        expected(&[]),
+        Err(crate::replay::data_failure(None, "camera record word"))
+    );
 }
