@@ -77,9 +77,12 @@ impl HudState {
         supplies: &Supplies,
     ) {
         let now = energy.get();
-        if mem::replace(&mut self.shown.energy, now) == now {
-            return;
+        if mem::replace(&mut self.shown.energy, now) != now {
+            self.draw_energy(pictures, now, supplies);
         }
+    }
+
+    fn draw_energy(&mut self, pictures: &HudPictures, now: u16, supplies: &Supplies) {
         self.draw_number(pictures, &ENERGY_DIGITS, now);
         let full_tank = Tile::new(pictures.full_tank, FULL_TANK_COLOURS);
         let empty_tank = Tile::new(pictures.empty_tank, EMPTY_TANK_COLOURS);

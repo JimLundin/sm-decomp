@@ -471,24 +471,22 @@ fn check(vector: &CountdownVector) -> Vec<String> {
     let content = Content::of(vector);
     check_layout(vector, &content, &mut problems);
     check_cuts(vector, &content, &mut problems);
-    if vector.cuts.is_some() {
-        return problems;
-    }
-    let kind = vector.picture.unwrap_or(PictureKind::Shown);
-    let from = SlotsUsed(vector.start.unwrap_or(0));
-    let run = run(picture_of(kind, vector), &content, from);
-    check_reads(kind, &run, &mut problems);
-    check_answer(vector, &run, &mut problems);
-    if let (Some(before), Some(expected)) = (&vector.prepared_before, &vector.prepared) {
-        let after = prepared_after(before, &run.answer);
-        same(
-            "prepared",
-            Some(Some(expected.clone())),
-            &after,
-            &mut problems,
-        );
+    if vector.cuts.is_none() {
+        check_picture(vector, &content, &mut problems);
     }
     problems
+}
+
+fn check_picture(vector: &CountdownVector, content: &Content, problems: &mut Vec<String>) {
+    let kind = vector.picture.unwrap_or(PictureKind::Shown);
+    let from = SlotsUsed(vector.start.unwrap_or(0));
+    let run = run(picture_of(kind, vector), content, from);
+    check_reads(kind, &run, problems);
+    check_answer(vector, &run, problems);
+    if let (Some(before), Some(expected)) = (&vector.prepared_before, &vector.prepared) {
+        let after = prepared_after(before, &run.answer);
+        same("prepared", Some(Some(expected.clone())), &after, problems);
+    }
 }
 
 #[test]

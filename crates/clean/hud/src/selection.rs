@@ -34,28 +34,34 @@ impl Selection {
         stock: StockAtStart,
     ) -> (ItemControlOutcome, Option<HudEvent>) {
         if decision == ItemControls::Skipped {
-            return (ItemControlOutcome::Skipped, None);
+            (ItemControlOutcome::Skipped, None)
+        } else {
+            let before = self.item();
+            let eligibility = she_can_switch(moved_by, controls.facing);
+            let switched = match eligibility {
+                ItemSwitchEligibility::CanSwitch => self.respond_to_controls(controls, stock),
+                ItemSwitchEligibility::CannotSwitch => None,
+            };
+            let answer = ItemControlAnswer {
+                eligibility,
+                before,
+                after: self.item(),
+            };
+            (ItemControlOutcome::Ran(answer), switched)
         }
-        let before = self.item();
-        let eligibility = she_can_switch(moved_by, controls.facing);
-        let switched = match eligibility {
-            ItemSwitchEligibility::CanSwitch => self.respond_to_controls(controls, stock),
-            ItemSwitchEligibility::CannotSwitch => None,
-        };
-        let answer = ItemControlAnswer {
-            eligibility,
-            before,
-            after: self.item(),
-        };
-        (ItemControlOutcome::Ran(answer), switched)
     }
 
     fn respond_to_controls(&mut self, controls: Controls, stock: StockAtStart) -> Option<HudEvent> {
         match (controls.cancel, controls.select) {
-            (CancelButton::Pressed, _) => self.apply_drop(Dropped::Selection),
-            (cancel, SelectButton::Pressed) => self.cycle(stock, cancel),
-            (_, SelectButton::NotPressed) => return None,
+            (CancelButton::Pressed, _) => {
+                self.apply_drop(Dropped::Selection);
+                Some(HudEvent::Switched { item: self.item() })
+            }
+            (cancel, SelectButton::Pressed) => {
+                self.cycle(stock, cancel);
+                Some(HudEvent::Switched { item: self.item() })
+            }
+            (_, SelectButton::NotPressed) => None,
         }
-        Some(HudEvent::Switched { item: self.item() })
     }
 }

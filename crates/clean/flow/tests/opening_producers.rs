@@ -454,11 +454,11 @@ fn assert_following_cut(mut state: OpeningMusicState, recipient: OpeningRecipien
         assert_eq!(services(&report.cut), 1);
         assert_eq!(effects(&report.cut), 1);
         assert_eq!(report.completed, 1);
-        return;
+    } else {
+        let report = play(&mut state, ordinary(recipient, one()), unexpected_work).unwrap();
+        assert_eq!(report.active, recipient.mode());
+        assert_eq!(report.events, Vec::new());
     }
-    let report = play(&mut state, ordinary(recipient, one()), unexpected_work).unwrap();
-    assert_eq!(report.active, recipient.mode());
-    assert_eq!(report.events, Vec::new());
 }
 
 #[test]

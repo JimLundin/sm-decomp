@@ -62,24 +62,25 @@ pub fn take_opening_cut<E>(
 ) -> Result<OpeningCutReport, OpeningCutFailure<E>> {
     let active = cut.recipient.mode();
     if matches!(cut.recipient, OpeningRecipient::Outside(_)) && active.is_opening() {
-        return Err(OpeningCutRefusal::InvalidContinuation.into());
+        Err(OpeningCutRefusal::InvalidContinuation.into())
+    } else {
+        state.validate(active, context.bank)?;
+        let mut run = CutRun {
+            state: state.clone(),
+            context,
+            active,
+            events: Vec::new(),
+            produce: &mut work,
+        };
+        run.take(cut)?;
+        let reply = run.state.music.reply();
+        *state = run.state;
+        Ok(OpeningCutReport {
+            active: run.active,
+            reply,
+            events: run.events,
+        })
     }
-    state.validate(active, context.bank)?;
-    let mut run = CutRun {
-        state: state.clone(),
-        context,
-        active,
-        events: Vec::new(),
-        produce: &mut work,
-    };
-    run.take(cut)?;
-    let reply = run.state.music.reply();
-    *state = run.state;
-    Ok(OpeningCutReport {
-        active: run.active,
-        reply,
-        events: run.events,
-    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -126,13 +127,21 @@ impl<E> CutRun<'_, E> {
             recipient,
             OpeningRecipient::PowerOn | OpeningRecipient::Outside(_)
         ) {
-            return Ok(());
+            Ok(())
+        } else {
+            self.take_admitted(OpeningCut { recipient, ..cut })
         }
-        if has_unscheduled_exit(recipient) {
-            return Err(OpeningCutRefusal::UnscheduledWayOut.into());
-        }
+    }
 
-        let admitted_cut = OpeningCut { recipient, ..cut };
+    fn take_admitted(&mut self, admitted_cut: OpeningCut<'_>) -> Result<(), OpeningCutFailure<E>> {
+        if has_unscheduled_exit(admitted_cut.recipient) {
+            Err(OpeningCutRefusal::UnscheduledWayOut.into())
+        } else {
+            self.take_frames(admitted_cut)
+        }
+    }
+
+    fn take_frames(&mut self, admitted_cut: OpeningCut<'_>) -> Result<(), OpeningCutFailure<E>> {
         match admitted_cut.frames {
             FrameEnd::TwoFinished([first, last]) => {
                 self.opportunity(admitted_cut, FrameEnd::OneFinished(first))?;
@@ -158,14 +167,20 @@ impl<E> CutRun<'_, E> {
             return Err(OpeningCutRefusal::WrongReport.into());
         };
         if progress == BootProgress::Running {
-            return Ok(OpeningRecipient::PowerOn);
+            Ok(OpeningRecipient::PowerOn)
+        } else {
+            self.settle_boot()
         }
+    }
+
+    fn settle_boot(&mut self) -> Result<OpeningRecipient, OpeningCutFailure<E>> {
         let entry = self.route(ModeEnd::BootSettled)?;
-        if entry.opportunity.first_work != FirstWork::ReportCut {
-            return Err(OpeningCutRefusal::TimingCoverage.into());
+        if entry.opportunity.first_work == FirstWork::ReportCut {
+            self.admit(entry);
+            Ok(OpeningRecipient::Title(TitleStage::Begun))
+        } else {
+            Err(OpeningCutRefusal::TimingCoverage.into())
         }
-        self.admit(entry);
-        Ok(OpeningRecipient::Title(TitleStage::Begun))
     }
 
     fn check_timing(&self, cut: OpeningCut<'_>) -> Result<(), OpeningCutRefusal> {
@@ -224,8 +239,18 @@ impl<E> CutRun<'_, E> {
     ) -> Result<(), OpeningCutFailure<E>> {
         let intro = self.intro_permissions(cut, frame.cut())?;
         if self.service(cut.load, frame.cut())? == OpeningMusicWork::WaitingForSet {
-            return Ok(());
+            Ok(())
+        } else {
+            self.advance_available(cut, frame, intro)
         }
+    }
+
+    fn advance_available(
+        &mut self,
+        cut: OpeningCut<'_>,
+        frame: FrameEnd,
+        intro: CutPermissions,
+    ) -> Result<(), OpeningCutFailure<E>> {
         let request = self.scene_work(cut, frame, intro);
         let result = match request.as_ref() {
             Some(pending) => self.advance_scene(pending)?,
@@ -431,17 +456,17 @@ impl<E> CutRun<'_, E> {
         let entry = self.route(end)?;
         let continuation = match (entry.opportunity.admission, self.state.continuation, end) {
             (Admission::ReportCut, Continuation::WorkEnded, ModeEnd::IntroFinished) => {
-                Continuation::IntroPublished
+                Ok(Continuation::IntroPublished)
             }
             (Admission::FollowingCut, Continuation::Ready, ModeEnd::CeresFlightFinished) => {
-                Continuation::FlightFinished
+                Ok(Continuation::FlightFinished)
             }
-            (Admission::ReportCut, _, _) => {
+            (Admission::ReportCut, unchanged, _) => {
                 self.admit(entry);
-                return Ok(());
+                Ok(unchanged)
             }
-            _ => return Err(OpeningCutRefusal::WrongReport),
-        };
+            _ => Err(OpeningCutRefusal::WrongReport),
+        }?;
         self.state.continuation = continuation;
         Ok(())
     }

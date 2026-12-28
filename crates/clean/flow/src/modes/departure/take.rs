@@ -18,12 +18,27 @@ pub fn finish_scene_cut<Health, Sprites>(
     done: WorkDone,
 ) -> CutTaken<Health, Sprites> {
     let before = *state;
-    let transition = match scheduled.taker {
-        Taker::Station { cuts, stage } => station_takes(before, cuts, stage, done.end()),
-        Taker::FlightStarts(hands_on) => flight_starts(before, done.end(), hands_on),
-        Taker::Flight(destination) => flight_takes(before, destination, done),
-        Taker::Refused => return CutTaken::Refused,
-    };
+    match scheduled.taker {
+        Taker::Station { cuts, stage } => commit(
+            state,
+            random,
+            station_takes(before, cuts, stage, done.end()),
+        ),
+        Taker::FlightStarts(hands_on) => {
+            commit(state, random, flight_starts(before, done.end(), hands_on))
+        }
+        Taker::Flight(destination) => {
+            commit(state, random, flight_takes(before, destination, done))
+        }
+        Taker::Refused => CutTaken::Refused,
+    }
+}
+
+fn commit<Health, Sprites>(
+    state: &mut DepartureState,
+    random: &mut RandomSequence,
+    transition: DepartureTransition<Health, Sprites>,
+) -> CutTaken<Health, Sprites> {
     let DepartureTransition { next, taken } = transition;
     *state = next;
     if taken.draw() == RandomDraw::Drawn {
@@ -136,18 +151,28 @@ pub const fn take_loader_cut<Health, Sprites>(
     let DepartureScene::Loading { destination, load } = state.scene else {
         return CutTaken::Refused;
     };
-    let taken = match (work, load, state.next_cut) {
+    match (work, load, state.next_cut) {
         (LoaderWork::Open, LoadStage::Waiting, NextCut::BeginsNewWork) => {
-            CutTaken::LoaderOpens(LandingLoadEntry {
+            let taken = CutTaken::LoaderOpens(LandingLoadEntry {
                 start: destination,
                 entry_door: state.entry_door,
-            })
+            });
+            open_load(state, destination, taken)
         }
-        (LoaderWork::Continue, LoadStage::Opened, _) => CutTaken::LoaderContinues,
+        (LoaderWork::Continue, LoadStage::Opened, _) => {
+            open_load(state, destination, CutTaken::LoaderContinues)
+        }
         (LoaderWork::Open, LoadStage::Waiting, NextCut::ContinuesWork)
         | (LoaderWork::Open, LoadStage::Opened, _)
-        | (LoaderWork::Continue, LoadStage::Waiting, _) => return CutTaken::Refused,
-    };
+        | (LoaderWork::Continue, LoadStage::Waiting, _) => CutTaken::Refused,
+    }
+}
+
+const fn open_load<Health, Sprites>(
+    state: &mut DepartureState,
+    destination: NamedStart,
+    taken: CutTaken<Health, Sprites>,
+) -> CutTaken<Health, Sprites> {
     *state = DepartureState {
         scene: DepartureScene::Loading {
             destination,
