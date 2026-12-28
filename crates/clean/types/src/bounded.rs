@@ -252,7 +252,8 @@ impl<const MAX: u16> Bounded<u8, 0, MAX> {
     #[must_use]
     pub const fn joined(self, other: Self) -> Self {
         let () = Self::LOW_BITS;
-        Self(self.0 | other.0)
+        let Self(bits) = other;
+        Self(self.0 | bits)
     }
 }
 

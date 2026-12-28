@@ -155,8 +155,8 @@ fn check_mismatched_delta(fault: DeltaFault) -> Result<(), String> {
     let bad = Frame(1);
     let next = Frame(2);
     let key = u64::try_from(lean::KEY_INTERVAL).expect("key interval");
-    let after_key = Frame(key.saturating_add(1));
-    let row = row(after_key.0.saturating_add(1)).expect("invented row pins");
+    let after = key.saturating_add(1);
+    let row = row(after.saturating_add(1)).expect("invented row pins");
     let root = std::env::temp_dir().join(format!("oracle-record-bad-link-{}", std::process::id()));
     lean_tier(&root, &row, row.frames.count()).expect("invented records");
     let mut cache = Cache::open(&root, &row).expect("the cache opens");
@@ -173,7 +173,7 @@ fn check_mismatched_delta(fault: DeltaFault) -> Result<(), String> {
     let sought = cache.record(next);
     let walked = Vec::from_iter(cache.records().take(3));
     let past_broken = cache
-        .record(after_key)
+        .record(Frame(after))
         .expect("the next key starts an independent interval");
     let recovered = cache.record(Frame(0)).expect("recover at a valid record");
     drop(cache);
@@ -187,7 +187,7 @@ fn check_mismatched_delta(fault: DeltaFault) -> Result<(), String> {
     };
     check_mismatch(first, bad)?;
     check_mismatch(second, bad)?;
-    check_frame(&past_broken, after_key.0);
+    check_frame(&past_broken, after);
     check_frame(&recovered, 0);
     Ok(())
 }
@@ -205,8 +205,9 @@ fn check_mismatch(error: &CacheError, expected: Frame) -> Result<(), String> {
 
 #[test]
 fn a_key_record_cannot_borrow_memory_from_an_earlier_read() -> Result<(), String> {
-    let key = Frame(u64::try_from(lean::KEY_INTERVAL).expect("key interval"));
-    let row = row(key.0.saturating_add(1)).expect("invented row pins");
+    let interval = u64::try_from(lean::KEY_INTERVAL).expect("key interval");
+    let key = Frame(interval);
+    let row = row(interval.saturating_add(1)).expect("invented row pins");
     let root = std::env::temp_dir().join(format!("oracle-record-bad-key-{}", std::process::id()));
     lean_tier(&root, &row, row.frames.count()).expect("invented records");
     let mut cache = Cache::open(&root, &row).expect("the cache opens");
@@ -219,7 +220,7 @@ fn a_key_record_cannot_borrow_memory_from_an_earlier_read() -> Result<(), String
     let _ = cache.record(Frame(0)).expect("intact first record");
     let seek = cache.record(key);
     let _ = cache
-        .record(Frame(key.0.saturating_sub(1)))
+        .record(Frame(interval.saturating_sub(1)))
         .expect("intact predecessor");
     let next = cache.record(key);
     drop(cache);

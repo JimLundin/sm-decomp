@@ -144,7 +144,10 @@ const fn coloured(own: SpriteColourRow, colours: SpriteColours) -> SpriteColourR
     match colours {
         SpriteColours::Own => own,
         SpriteColours::Replaced(row) => row,
-        SpriteColours::Joined(row) => SpriteColourRow(own.0.joined(row.0)),
+        SpriteColours::Joined(SpriteColourRow(joined)) => {
+            let SpriteColourRow(row) = own;
+            SpriteColourRow(row.joined(joined))
+        }
     }
 }
 

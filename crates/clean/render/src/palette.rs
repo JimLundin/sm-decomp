@@ -54,7 +54,8 @@ impl TryFrom<Vec<Colour>> for Palette {
 
 impl From<Palette> for Vec<Colour> {
     fn from(palette: Palette) -> Self {
-        Self::from(palette.0)
+        let Palette(colours) = palette;
+        Self::from(colours)
     }
 }
 

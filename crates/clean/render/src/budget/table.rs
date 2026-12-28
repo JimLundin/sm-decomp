@@ -96,6 +96,16 @@ pub enum Placement {
     Beyond(SettingIndex),
 }
 
+impl Placement {
+    #[must_use]
+    pub const fn slot(self) -> Option<SlotIndex> {
+        match self {
+            Self::Slot(slot) => Some(slot),
+            Self::Beyond(_) => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Next {
     Free(SlotIndex),

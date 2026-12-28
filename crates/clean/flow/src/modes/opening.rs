@@ -338,7 +338,9 @@ impl<E> CutRun<'_, E> {
             ) => Ok(file_work(file_report.frame, way_out)),
             (OpeningSceneWork::Options(_), OpeningWorkReport::Options(work)) => Ok(match work {
                 OptionsWork::Stepped(way_out) => options_work(way_out),
-                OptionsWork::Dispatched(piece) => WorkResult::Dispatch(piece.0.file_begins()),
+                OptionsWork::Dispatched(options::NextPiece(piece)) => {
+                    WorkResult::Dispatch(piece.file_begins())
+                }
             }),
             (OpeningSceneWork::OptionsLoad, OpeningWorkReport::OptionsLoad(ended)) => {
                 Ok(load_work(ended))

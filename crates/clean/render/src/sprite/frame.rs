@@ -119,12 +119,11 @@ pub fn contribution(
         .checked(rules)
         .map_err(SpriteContributionRefused::InvalidCursor)?;
     let planned = plan(rules, order, used, requests);
-    if refusal(&planned.outcomes).is_some() {
-        Err(SpriteContributionRefused::PastTheReach {
+    match refusal(&planned.outcomes) {
+        Some(PastTheReach) => Err(SpriteContributionRefused::PastTheReach {
             outcomes: planned.outcomes,
-        })
-    } else {
-        Ok(planned)
+        }),
+        None => Ok(planned),
     }
 }
 

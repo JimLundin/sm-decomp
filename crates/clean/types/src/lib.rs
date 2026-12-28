@@ -29,7 +29,8 @@ pub type Px = Wrapping<u16>;
 
 #[must_use]
 pub fn fixed(pixel: Px, sub: u16) -> Fixed {
-    Wrapping(u32::from(pixel.0) << PIXEL_BITS | u32::from(sub))
+    let Wrapping(whole) = pixel;
+    Wrapping(u32::from(whole) << PIXEL_BITS | u32::from(sub))
 }
 
 #[must_use]
@@ -56,10 +57,12 @@ impl Parts for Fixed {
         (u16::from_be_bytes([a, b]), u16::from_be_bytes([c, d]))
     }
     fn pixel(self) -> Px {
-        Wrapping(self.words().0)
+        let (pixel, _) = self.words();
+        Wrapping(pixel)
     }
     fn sub(self) -> u16 {
-        self.words().1
+        let (_, sub) = self.words();
+        sub
     }
     fn to_8_8(self) -> Px {
         let (pixel, sub) = self.words();
@@ -280,12 +283,14 @@ impl Buttons {
 
     #[must_use]
     pub const fn intersection(self, other: Self) -> Self {
-        Self(self.0 & other.0)
+        let Self(bits) = other;
+        Self(self.0 & bits)
     }
 
     #[must_use]
     pub const fn any(self, these: Self) -> bool {
-        self.intersection(these).0 != 0
+        let Self(shared) = self.intersection(these);
+        shared != 0
     }
 }
 
@@ -355,9 +360,13 @@ impl GridCell {
 
     #[must_use]
     pub const fn holding(at: Pair<Px>) -> Self {
+        let Pair {
+            x: Wrapping(x),
+            y: Wrapping(y),
+        } = at;
         Self {
-            x: at.x.0 >> CELL_BITS,
-            y: at.y.0 >> CELL_BITS,
+            x: x >> CELL_BITS,
+            y: y >> CELL_BITS,
         }
     }
 

@@ -553,7 +553,8 @@ impl Cache {
     }
 
     pub fn record(&mut self, frame: Frame) -> Result<FrameRecord, CacheError> {
-        let position = usize::try_from(frame.0)
+        let Frame(index) = frame;
+        let position = usize::try_from(index)
             .ok()
             .filter(|&position| position < self.entries.len())
             .ok_or(CacheError::OutOfRange(frame))?;
@@ -595,7 +596,8 @@ impl Cache {
         }
         let mut record = last.ok_or(CacheError::OutOfRange(entry.frame))?;
         records.at = Some(position);
-        if let Some(hits) = self.hits.get(&entry.frame.0) {
+        let Frame(frame) = entry.frame;
+        if let Some(hits) = self.hits.get(&frame) {
             record.hits.clone_from(hits);
         }
         Ok(record)

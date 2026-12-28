@@ -413,10 +413,10 @@ fn check_writes(
 }
 
 fn ordinary_slot(placement: Placement) -> u16 {
-    let Placement::Slot(slot) = placement else {
-        panic!("a surviving point has an ordinary slot");
-    };
-    slot.get()
+    placement
+        .slot()
+        .expect("a surviving point has an ordinary slot")
+        .get()
 }
 
 fn check_survivors(vector: &FrameVector, frame: &SpriteFrame) {
@@ -642,8 +642,9 @@ fn check_write_outcomes(
     for (index, (&outcome, count)) in outcomes.iter().zip(written).enumerate() {
         let expected = match outcome {
             SpriteRequestOutcome::Admitted {
-                written: amount, ..
-            } => amount.0,
+                written: Pieces(amount),
+                ..
+            } => amount,
             SpriteRequestOutcome::MissingLayer | SpriteRequestOutcome::OutsideWindow => 0,
         };
         assert_eq!(count, expected, "{id}: writes for request {index}");

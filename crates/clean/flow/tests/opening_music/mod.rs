@@ -238,7 +238,7 @@ impl Sample {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 enum Unsupported {
     TimingCoverage,
     SceneWayOut,
@@ -486,10 +486,10 @@ impl Cut {
                 Ok::<_, Infallible>(row.report(reached, &mut staged, at))
             },
         );
-        assert!(work.next().is_none(), "{at}: unreached fixture work");
+        assert_eq!(work.len(), 0, "{at}: unreached fixture work");
         let reply = match result {
             Ok(report) => {
-                assert!(self.unsupported.is_none(), "{at}: expected refusal");
+                assert_eq!(self.unsupported, None, "{at}: expected refusal");
                 self.check_events(&report, at);
                 journey.active = report.active;
                 journey.scene = staged;
@@ -840,10 +840,9 @@ impl Expected {
                 "{at}: queue"
             );
         }
-        let actual_loading = if music.set_loading().is_some() {
-            SetLoad::LoadingSet
-        } else {
-            SetLoad::Ready
+        let actual_loading = match music.set_loading() {
+            Some(_) => SetLoad::LoadingSet,
+            None => SetLoad::Ready,
         };
         if let Some(loading) = self.loading {
             assert_eq!(actual_loading, loading, "{at}: loading");

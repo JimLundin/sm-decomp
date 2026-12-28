@@ -199,7 +199,8 @@ fn encode_into(
     out.push(VERSION);
     write_u64(out, record.index);
     write_u32(out, record.video_frame);
-    write_u16(out, record.pad.0);
+    let Pad(pad) = record.pad;
+    write_u16(out, pad);
     match record.cut {
         Cut::NmiReturn(nmi) => {
             out.push(0);
@@ -609,11 +610,17 @@ impl Reader<'_> {
     }
 
     fn dma(&mut self) -> Result<[[u8; 11]; 8], CodecError> {
-        let mut dma = [[0; 11]; 8];
-        for channel in &mut dma {
-            *channel = self.array(WireField::Ppu)?;
-        }
-        Ok(dma)
+        let field = WireField::Ppu;
+        Ok([
+            self.array(field)?,
+            self.array(field)?,
+            self.array(field)?,
+            self.array(field)?,
+            self.array(field)?,
+            self.array(field)?,
+            self.array(field)?,
+            self.array(field)?,
+        ])
     }
 
     pub(crate) fn captured_ppu(&mut self) -> Result<PpuRegisters, CodecError> {
