@@ -131,8 +131,18 @@ fn build(
     let Pair { x: across, y: down } = room.size;
     let own_screens = usize::from(across).saturating_mul(usize::from(down));
     if matches!(&plan.screens, ScreensAtStart::Preset(own) if own.len() != own_screens) {
-        return Err(RoomLoadRefusal::ScreensNotRoomSize);
+        Err(RoomLoadRefusal::ScreensNotRoomSize)
+    } else {
+        build_sized(room, plan, content)
     }
+}
+
+fn build_sized(
+    room: &RoomPlan,
+    plan: &VersionPlan,
+    content: &LoaderPlans,
+) -> Result<BuiltRoom, RoomLoadRefusal> {
+    let Pair { x: across, y: down } = room.size;
     let size = Pair {
         x: usize::from(across),
         y: usize::from(down),
@@ -182,17 +192,18 @@ fn door_cells(
             matches!(contact, DoorContact::NoPassage(place) | DoorContact::Passage { place, .. } if place == exit.key)
         )
     ) {
-        return Err(RoomLoadRefusal::ExitWithoutDoorCell);
+        Err(RoomLoadRefusal::ExitWithoutDoorCell)
+    } else {
+        let dark_beyond = |exit| {
+            content
+                .doorways
+                .get(&exit)
+                .map(|doorway| doorway.items_dark)
+                .ok_or(RoomLoadRefusal::ExitToUnknownDoorway(exit))
+        };
+        contacts
+            .into_iter()
+            .filter_map(|row| DoorCell::from_contact(row.cell, row.contact, dark_beyond).transpose())
+            .collect()
     }
-    let dark_beyond = |exit| {
-        content
-            .doorways
-            .get(&exit)
-            .map(|doorway| doorway.items_dark)
-            .ok_or(RoomLoadRefusal::ExitToUnknownDoorway(exit))
-    };
-    contacts
-        .into_iter()
-        .filter_map(|row| DoorCell::from_contact(row.cell, row.contact, dark_beyond).transpose())
-        .collect()
 }

@@ -51,13 +51,18 @@ impl<'c> LoadTurn<'c> {
         haze_colour: HazeColour,
         families: impl FnOnce(&Population) -> Option<(P, PopulationReply)>,
     ) -> Result<Option<(RoomParts<'c>, P)>, RoomLoadRefusal> {
-        let entering = match self.load {
-            RoomLoad::Passage { doorway, .. } => RoomAndEntrance::through(doorway, self.content)?,
+        let ready = match self.load {
+            RoomLoad::Passage { doorway, .. } => {
+                Some(RoomAndEntrance::through(doorway, self.content)?)
+            }
             RoomLoad::Start {
                 request,
                 preface: LoadPhase::Ready,
-            } => RoomAndEntrance::start(request, self.content)?,
-            RoomLoad::Start { .. } => return Ok(None),
+            } => Some(RoomAndEntrance::start(request, self.content)?),
+            RoomLoad::Start { .. } => None,
+        };
+        let Some(entering) = ready else {
+            return Ok(None);
         };
         let chosen = entering.choose(self.content, self.owner_sets, self.run)?;
         let Palettes {

@@ -92,8 +92,13 @@ fn validate_population_coverage(plan: &VersionPlan) -> Result<(), RoomLoadRefusa
         .iter()
         .any(|placement| matches!(placement, Placement::OtherPart))
     {
-        return Err(RoomLoadRefusal::PartNotTaken);
+        Err(RoomLoadRefusal::PartNotTaken)
+    } else {
+        validate_family_coverage(plan)
     }
+}
+
+fn validate_family_coverage(plan: &VersionPlan) -> Result<(), RoomLoadRefusal> {
     if plan
         .population
         .iter()
