@@ -251,7 +251,7 @@ pub(super) fn compare(
             compare_shaft_bg2_scroll(&room.video, frame.current, frame.cut)?;
         }
     }
-    if frame.witnesses.front_end()?.hud_visible(frame.place) {
+    if frame.witnesses.front_end()?.is_hud_visible(frame.place) {
         compare_arrival_hud(&room.video, frame.current, frame.cut)?;
     }
     compare_standard_art(room, frame, trace)?;

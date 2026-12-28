@@ -36,15 +36,15 @@ pub(super) struct EarlyMap {
 }
 
 impl RowWindow {
-    pub(crate) fn covers(&self, row: &str, first: u64, last: u64) -> bool {
+    pub(crate) fn is_covering(&self, row: &str, first: u64, last: u64) -> bool {
         self.row == row && self.first <= first && first <= last && last <= self.last
     }
 
     pub(crate) fn contains(&self, place: RowLocation<&str>) -> bool {
-        self.covers(place.row, place.local_cut, place.local_cut)
+        self.is_covering(place.row, place.local_cut, place.local_cut)
     }
 
-    fn overlaps(&self, other: &Self) -> bool {
+    fn is_overlapping(&self, other: &Self) -> bool {
         self.row == other.row && self.first.max(other.first) <= self.last.min(other.last)
     }
 
@@ -125,7 +125,7 @@ impl FrontEnd {
         }
     }
 
-    pub(crate) fn hud_visible(&self, place: RowLocation<&str>) -> bool {
+    pub(crate) fn is_hud_visible(&self, place: RowLocation<&str>) -> bool {
         self.opening_hud.contains(place)
     }
 }
@@ -373,7 +373,7 @@ impl IntroPermissions {
         (self.first_eligible..=self.last_intro_work).contains(&cut)
     }
 
-    pub(super) fn covers(&self, row: &str, cut: u64) -> bool {
+    pub(super) fn is_covering(&self, row: &str, cut: u64) -> bool {
         self.row == row && self.is_cut_eligible(cut)
     }
 
