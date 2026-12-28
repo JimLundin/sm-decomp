@@ -1,7 +1,7 @@
 use core::num;
 
 use crate::progress::supply::Supply;
-use enum_map::{EnumMap, enum_map};
+use enum_map::EnumMap;
 use types::Beam;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -14,19 +14,25 @@ impl Rules {
     #[must_use]
     pub fn reference() -> Self {
         Self {
-            switches_off: enum_map! {
-                Beam::Charge => Vec::new(),
-                Beam::Ice => Vec::new(),
-                Beam::Plasma => Vec::from([Beam::Spazer]),
-                Beam::Spazer => Vec::from([Beam::Plasma]),
-                Beam::Wave => Vec::new(),
-            },
-            divisors: enum_map! {
-                Supply::Energy => BY_TANK,
-                Supply::Reserve => BY_TANK,
-                Supply::Ammo(_) => BY_AMMO,
-            },
+            switches_off: EnumMap::from_fn(reference_switches_off),
+            divisors: EnumMap::from_fn(reference_divisor),
         }
+    }
+}
+
+fn reference_switches_off(beam: Beam) -> Vec<Beam> {
+    match beam {
+        Beam::Charge | Beam::Ice | Beam::Wave => Vec::new(),
+        Beam::Plasma => Vec::from([Beam::Spazer]),
+        Beam::Spazer => Vec::from([Beam::Plasma]),
+    }
+}
+
+const fn reference_divisor(supply: Supply) -> num::NonZeroU16 {
+    match supply {
+        Supply::Energy | Supply::Reserve => BY_TANK,
+
+        Supply::Ammo(_) => BY_AMMO,
     }
 }
 

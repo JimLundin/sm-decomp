@@ -1,7 +1,7 @@
 use core::num;
 use std::collections::BTreeSet;
 
-use enum_map::enum_map;
+use enum_map::EnumMap;
 use session::progress::{
     Ammo, DoorId, Inventory, LocationId, MapStatus, Progress, Remembered, Report, Reserve,
     ReserveMode, Rules, Stock, Supplies, WholeEnergy, ZebetiteCount,
@@ -25,40 +25,68 @@ fn populated_progress() -> Progress {
                     capacity: SAVED_RESERVE_CAPACITY,
                     mode: ReserveMode::Manual,
                 },
-                ammunition: enum_map! {
-                    Ammo::Missiles => Stock {
-                        count: 7,
-                        capacity: 3,
-                    },
-                    Ammo::SuperMissiles => Stock {
-                        count: 0,
-                        capacity: u16::MAX,
-                    },
-                    Ammo::PowerBombs => Stock {
-                        count: u16::MAX,
-                        capacity: 0,
-                    },
-                },
+                ammunition: EnumMap::from_fn(saved_stock),
             },
         },
         events: set_of([Event::TourianOpen]),
         zebetites: ZebetiteCount::ALL,
-        defeated: enum_map! {
-            Area::Ceres => set_of([BossKind::MainBoss]),
-            _ => Set::default(),
-        },
+        defeated: EnumMap::from_fn(defeated_in),
         emptied: Remembered([LocationId(15), LocationId(3)].into()),
         opened: Remembered([DoorId(9), DoorId(4)].into()),
-        maps: enum_map! {
-            Area::Tourian => MapStatus::OnArrival,
-            Area::Norfair => MapStatus::Downloaded,
-            _ => MapStatus::default(),
-        },
-        stations: enum_map! {
-            Area::Crateria => [StationId(3), StationId(0)].into(),
-            _ => BTreeSet::new(),
-        },
+        maps: EnumMap::from_fn(map_in),
+        stations: EnumMap::from_fn(stations_in),
         items_placed: num::Wrapping(u16::MAX),
+    }
+}
+
+const fn saved_stock(ammo: Ammo) -> Stock {
+    match ammo {
+        Ammo::Missiles => Stock {
+            count: 7,
+            capacity: 3,
+        },
+        Ammo::SuperMissiles => Stock {
+            count: 0,
+            capacity: u16::MAX,
+        },
+        Ammo::PowerBombs => Stock {
+            count: u16::MAX,
+            capacity: 0,
+        },
+    }
+}
+
+fn defeated_in(area: Area) -> Set<BossKind> {
+    match area {
+        Area::Ceres => set_of([BossKind::MainBoss]),
+        Area::Brinstar
+        | Area::Crateria
+        | Area::Maridia
+        | Area::Norfair
+        | Area::Tourian
+        | Area::WreckedShip => Set::default(),
+    }
+}
+
+fn map_in(area: Area) -> MapStatus {
+    match area {
+        Area::Tourian => MapStatus::OnArrival,
+        Area::Norfair => MapStatus::Downloaded,
+        Area::Brinstar | Area::Ceres | Area::Crateria | Area::Maridia | Area::WreckedShip => {
+            MapStatus::default()
+        }
+    }
+}
+
+fn stations_in(area: Area) -> BTreeSet<StationId> {
+    match area {
+        Area::Crateria => [StationId(3), StationId(0)].into(),
+        Area::Brinstar
+        | Area::Ceres
+        | Area::Maridia
+        | Area::Norfair
+        | Area::Tourian
+        | Area::WreckedShip => BTreeSet::new(),
     }
 }
 

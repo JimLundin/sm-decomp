@@ -153,7 +153,7 @@ impl ColourEffectsState {
     #[must_use]
     pub fn all_free(places: num::NonZeroU8) -> Self {
         Self {
-            places: vec![Place::Free; usize::from(places.get())],
+            places: std::iter::repeat_n(Place::Free, usize::from(places.get())).collect(),
         }
     }
 }
