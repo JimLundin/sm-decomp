@@ -855,32 +855,7 @@ impl SteamProgramVector {
         (steps, restores): (&[TurnRow], &[usize]),
         content: &VentContent,
     ) {
-        let first_vent_slot = u8::from(before.mounted == VentPlacement::Shaft);
-        let at = steps
-            .iter()
-            .find_map(|step| {
-                step.replacement
-                    .as_ref()
-                    .map(|replacement| replacement.slot)
-            })
-            .unwrap_or(first_vent_slot);
-        let slot = StationActors::slot(at).unwrap();
-        let actors = before.roster(slot, &content.programs);
-        let rotation = Self::rotation(before, steps);
-        let mut room = Room {
-            actors,
-            station: StationProgress {
-                stage: if before.mounted == VentPlacement::Shaft {
-                    Stage::Escape
-                } else {
-                    Stage::Calm
-                },
-                ridley: RidleyOutcome::Undefeated,
-            },
-            at: slot,
-            rotation,
-            random: RandomNumber(0),
-        };
+        let mut room = Self::opening_room(before, steps, &content.programs);
         let mut checkpoints = restores.iter().copied().peekable();
         for (index, step) in steps.iter().enumerate() {
             room.receive_view(step);
@@ -900,6 +875,34 @@ impl SteamProgramVector {
             self.id
         );
     }
+    fn opening_room(before: &SavedVent, steps: &[TurnRow], programs: &VentPrograms) -> Room {
+        let first_vent_slot = u8::from(before.mounted == VentPlacement::Shaft);
+        let at = steps
+            .iter()
+            .find_map(|step| {
+                step.replacement
+                    .as_ref()
+                    .map(|replacement| replacement.slot)
+            })
+            .unwrap_or(first_vent_slot);
+        let slot = StationActors::slot(at).unwrap();
+        let actors = before.roster(slot, programs);
+        let rotation = Self::rotation(before, steps);
+        Room {
+            actors,
+            station: StationProgress {
+                stage: match before.mounted {
+                    VentPlacement::Shaft => Stage::Escape,
+                    VentPlacement::Floor => Stage::Calm,
+                },
+                ridley: RidleyOutcome::Undefeated,
+            },
+            at: slot,
+            rotation,
+            random: RandomNumber(0),
+        }
+    }
+
     fn rotation(before: &SavedVent, steps: &[TurnRow]) -> Option<ShaftRotation> {
         if before.mounted == VentPlacement::Floor {
             None
