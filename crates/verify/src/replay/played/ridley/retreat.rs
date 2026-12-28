@@ -50,9 +50,14 @@ const fn is_retreat_phase(phase: RidleyPhase) -> bool {
 pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
     let wram = &record.wram;
     let phase = word(wram, 0x0fa8)?;
-    if !matches!(phase, 0xa971 | 0xa9a0 | 0xaa11) || word(wram, 0x0f78)? != 0xe13f {
-        return Ok(Vec::new());
+    if matches!(phase, 0xa971 | 0xa9a0 | 0xaa11) && word(wram, 0x0f78)? == 0xe13f {
+        native_fields(wram)
+    } else {
+        Ok(Vec::new())
     }
+}
+
+fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     let walls = ceres::doors(wram)?
         .into_iter()
         .map(|slot| ceres::placed_wall(wram, slot))
@@ -81,8 +86,16 @@ pub(crate) fn actual(
     run: Option<&RidleyRun>,
 ) -> Result<Vec<Observation>, Outcome> {
     if matches!(run, Some(current) if !is_retreat_phase(current.ridley.phase)) {
-        return Ok(Vec::new());
+        Ok(Vec::new())
+    } else {
+        played_fields(own, run)
     }
+}
+
+fn played_fields(
+    own: &played::State,
+    run: Option<&RidleyRun>,
+) -> Result<Vec<Observation>, Outcome> {
     let tail = if has_retreat_backdrop(own, run) {
         RetreatTail::Resting
     } else {

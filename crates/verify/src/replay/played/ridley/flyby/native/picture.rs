@@ -27,11 +27,15 @@ impl Picture {
         record: &FrameRecord,
         display: &Registers,
     ) -> Result<Self, Outcome> {
-        let mut picture = Self::default();
-        if !display.mode.is_mode7() {
-            return Ok(picture);
+        if display.mode.is_mode7() {
+            Self::read_affine(record, display)
+        } else {
+            Ok(Self::default())
         }
+    }
 
+    fn read_affine(record: &FrameRecord, display: &Registers) -> Result<Self, Outcome> {
+        let mut picture = Self::default();
         let bad = || data_failure(Some(record.index), "Ridley flyby affine drawing");
         let page = record.vram.get(..MAP_WORDS).ok_or_else(bad)?;
         let offsets = offsets(affine_scroll(record)?, display.mode7.centre).map(i32::from);

@@ -143,10 +143,15 @@ enum RunAfterPush {
 
 fn phase_after_push(before: &Samus, after: &Samus, run: RunAfterPush) -> Phase {
     let phase = after.vertical.phase;
-    if before.pose.action != Action::Recoiling || after.vertical.speed != ZERO {
-        return phase;
+    if before.pose.action == Action::Recoiling && after.vertical.speed == ZERO {
+        recoil_phase(before, after, run)
+    } else {
+        phase
     }
+}
 
+fn recoil_phase(before: &Samus, after: &Samus, run: RunAfterPush) -> Phase {
+    let phase = after.vertical.phase;
     match (after.pose.action, after.knockback.push, phase) {
         (Action::Recoiling, None, Phase::GroundFalling)
             if before.knockback.time_left == PushFrames::NONE
@@ -186,7 +191,7 @@ fn run(run: &player::movement::Run) -> Result<Observation, Outcome> {
         dash,
         dashing,
     } = run;
-    let next_way = if *carry == player::movement::Carry::CarriesOn {
+    let next_way = if carry == &player::movement::Carry::CarriesOn {
         Some(way)
     } else {
         None
