@@ -150,12 +150,12 @@ impl Measurements {
     }
 
     fn report_hdma(&self, text: &mut String) {
-        let mut ends: Vec<u16> = self
+        let ends: Vec<u16> = self
             .frames
             .iter()
             .filter_map(|frame| frame.hdma_end)
-            .collect();
-        ends.sort_unstable();
+            .collect::<std::collections::BinaryHeap<u16>>()
+            .into_sorted_vec();
         if let (Some(min), Some(median), Some(max)) =
             (ends.first(), ends.get(ends.len() / 2), ends.last())
         {

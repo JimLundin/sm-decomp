@@ -1,6 +1,5 @@
 use crate::Streams;
 use std::collections::BTreeMap;
-use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
@@ -97,10 +96,12 @@ impl Ladder {
         let _ = std::fs::copy(state, &state_path)
             .map_err(|error| format!("{}: {error}", state.display()))?;
         let _ = self.rungs.insert(frame, hex(&Sha256::digest(record)));
-        let mut listed = String::new();
-        for (at, sha) in &self.rungs {
-            let _ = writeln!(listed, "{at} {sha}");
-        }
+        let listed = self
+            .rungs
+            .iter()
+            .map(|(at, sha)| format!("{at} {sha}\n"))
+            .collect::<Vec<String>>()
+            .concat();
         let manifest = self.directory.join(MANIFEST);
         std::fs::write(
             &manifest,
@@ -202,11 +203,11 @@ pub fn differences(left: &[u8], right: &[u8]) -> Vec<(&'static str, usize)> {
 }
 
 pub fn hex(bytes: &[u8]) -> String {
-    let mut result = String::new();
-    for byte in bytes {
-        let _ = write!(result, "{byte:02x}");
-    }
-    result
+    bytes
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<Vec<String>>()
+        .concat()
 }
 
 #[cfg(test)]
