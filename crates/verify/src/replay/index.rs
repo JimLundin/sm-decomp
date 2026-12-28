@@ -263,16 +263,25 @@ impl FixtureFile {
         &self,
         root: &Path,
     ) -> Result<T, super::result::Outcome> {
-        let failure = |reason| super::data_failure(None, &format!("{} {reason}", self.path));
-        if !self.is_valid() {
-            return Err(failure("fixture reference"));
+        if self.is_valid() {
+            toml::from_str(&self.pinned_text(root)?).map_err(|_| self.failure("fixture schema"))
+        } else {
+            Err(self.failure("fixture reference"))
         }
-        let text =
-            std::fs::read_to_string(root.join(&self.path)).map_err(|_| failure("fixture file"))?;
-        if crate::lock::Sha256::of(text.as_bytes()).to_string() != self.sha256 {
-            return Err(failure("fixture pin"));
+    }
+
+    fn pinned_text(&self, root: &Path) -> Result<String, super::result::Outcome> {
+        let text = std::fs::read_to_string(root.join(&self.path))
+            .map_err(|_| self.failure("fixture file"))?;
+        if crate::lock::Sha256::of(text.as_bytes()).to_string() == self.sha256 {
+            Ok(text)
+        } else {
+            Err(self.failure("fixture pin"))
         }
-        toml::from_str(&text).map_err(|_| failure("fixture schema"))
+    }
+
+    fn failure(&self, reason: &str) -> super::result::Outcome {
+        super::data_failure(None, &format!("{} {reason}", self.path))
     }
 }
 
@@ -470,7 +479,7 @@ impl TryFrom<IndexDocument> for Index {
             .collect::<Option<Vec<Case>>>()
             .ok_or("invalid case or borrowed input operation")?;
         for case in &mut cases {
-            inherit_requirements(case, shared_witnesses.as_ref(), &declarations, &by_provider)?;
+            case.inherit_requirements(shared_witnesses.as_ref(), &declarations, &by_provider)?;
         }
         Ok(Self {
             format: doc.format,
@@ -485,13 +494,21 @@ impl TryFrom<IndexDocument> for Index {
 fn fixture_pairs(
     pairs: Vec<FixturePair>,
 ) -> Result<BTreeMap<InputProvider, FixturePair>, &'static str> {
-    let mut by_provider = BTreeMap::new();
-    for pair in pairs {
-        if !pair.is_valid() || by_provider.insert(pair.provider, pair).is_some() {
-            return Err("invalid or duplicate provider fixture");
-        }
+    pairs
+        .into_iter()
+        .try_fold(BTreeMap::new(), admit_pair)
+        .ok_or("invalid or duplicate provider fixture")
+}
+
+fn admit_pair(
+    mut by_provider: BTreeMap<InputProvider, FixturePair>,
+    pair: FixturePair,
+) -> Option<BTreeMap<InputProvider, FixturePair>> {
+    if pair.is_valid() && by_provider.insert(pair.provider, pair).is_none() {
+        Some(by_provider)
+    } else {
+        None
     }
-    Ok(by_provider)
 }
 
 enum PacketRoles {
@@ -505,9 +522,14 @@ const INVALID_NATIVE_PACKET: &str = "invalid or duplicate native packet";
 
 impl PacketRoles {
     fn admitting(self, packet: &NativePacket) -> Option<Self> {
-        if !packet.is_valid() {
-            return None;
+        if packet.is_valid() {
+            self.admitting_valid(packet)
+        } else {
+            None
         }
+    }
+
+    const fn admitting_valid(self, packet: &NativePacket) -> Option<Self> {
         match (self, packet) {
             (Self::Empty, NativePacket::Sender(_)) => Some(Self::Sender),
             (Self::Empty, NativePacket::Audio(_)) => Some(Self::Audio),
@@ -530,30 +552,35 @@ fn validate_native_packets(packets: &[NativePacket]) -> Result<(), &'static str>
     }
 }
 
-fn inherit_requirements(
-    case: &mut Case,
-    shared_witnesses: Option<&Witnesses>,
-    declarations: &[NativePacket],
-    by_provider: &BTreeMap<InputProvider, FixturePair>,
-) -> Result<(), &'static str> {
-    if case.inputs.is_witness_backed() {
-        let declared = case.played_witnesses.take();
-        case.played_witnesses = Some(match (declared, shared_witnesses) {
-            (None, Some(shared)) => shared.clone(),
-            (witnesses, _) => Witnesses::resolve(witnesses)?,
-        });
+impl Case {
+    fn inherit_requirements(
+        &mut self,
+        shared_witnesses: Option<&Witnesses>,
+        declarations: &[NativePacket],
+        by_provider: &BTreeMap<InputProvider, FixturePair>,
+    ) -> Result<(), &'static str> {
+        if self.inputs.is_witness_backed() {
+            let declared = self.played_witnesses.take();
+            self.played_witnesses = Some(match (declared, shared_witnesses) {
+                (None, Some(shared)) => shared.clone(),
+                (witnesses, _) => Witnesses::resolve(witnesses)?,
+            });
+        }
+        let declared_packet = self.native_packet.take();
+        self.native_packet = declared_packet.or_else(|| self.inherited_packet(declarations));
+        self.fixture = self
+            .fixture
+            .take()
+            .or_else(|| by_provider.get(&self.inputs).cloned());
+        Ok(())
     }
-    case.native_packet = case.native_packet.take().or_else(|| {
+
+    fn inherited_packet(&self, declarations: &[NativePacket]) -> Option<NativePacket> {
         declarations
             .iter()
-            .find(|packet| packet.applies_to(case))
+            .find(|packet| packet.applies_to(self))
             .cloned()
-    });
-    case.fixture = case
-        .fixture
-        .take()
-        .or_else(|| by_provider.get(&case.inputs).cloned());
-    Ok(())
+    }
 }
 
 #[derive(Debug)]
@@ -821,10 +848,7 @@ impl Index {
             || self.engine_api != "production-v1"
             || self.observation_schema != "semantic-v1"
         {
-            return Err(IndexFault::Schema);
-        }
-        if self.cases.is_empty() {
-            Err(IndexFault::Empty)
+            Err(IndexFault::Schema)
         } else {
             validate_cases(&self.cases)
         }
@@ -836,10 +860,11 @@ impl Index {
         rule: Option<&str>,
         kind: Option<CaseKind>,
     ) -> Result<Vec<&Case>, IndexFault> {
-        let mut unique = BTreeSet::new();
-        for id in ids {
-            validate_selection(id, &mut unique, &self.cases)?;
-        }
+        let cases = &self.cases;
+        let unique = ids
+            .iter()
+            .try_fold(BTreeSet::new(), |set, id| select_id(set, id, cases))?;
+
         let selected: Vec<&Case> = self
             .cases
             .iter()
@@ -858,26 +883,44 @@ impl Index {
 }
 
 fn validate_cases(cases: &[Case]) -> Result<(), IndexFault> {
-    let mut ids = BTreeSet::new();
-    for case in cases {
-        if !ids.insert(&case.id) {
-            return Err(IndexFault::DuplicateCase(case.id.clone()));
-        }
-        case.validate()?;
+    if cases.is_empty() {
+        Err(IndexFault::Empty)
+    } else {
+        cases
+            .iter()
+            .try_fold(BTreeSet::new(), admit_case)
+            .and(Ok(()))
     }
-    Ok(())
 }
 
-fn validate_selection<'a>(
-    id: &'a CaseId,
-    unique: &mut BTreeSet<&'a CaseId>,
-    cases: &[Case],
-) -> Result<(), IndexFault> {
-    if !unique.insert(id) {
-        return Err(IndexFault::DuplicateSelection(id.clone()));
+fn admit_case(mut ids: BTreeSet<CaseId>, case: &Case) -> Result<BTreeSet<CaseId>, IndexFault> {
+    if ids.insert(case.id.clone()) {
+        case.validate()?;
+        Ok(ids)
+    } else {
+        Err(IndexFault::DuplicateCase(case.id.clone()))
     }
+}
+
+fn select_id(
+    mut unique: BTreeSet<CaseId>,
+    id: &CaseId,
+    cases: &[Case],
+) -> Result<BTreeSet<CaseId>, IndexFault> {
+    if unique.insert(id.clone()) {
+        known_selection(unique, id, cases)
+    } else {
+        Err(IndexFault::DuplicateSelection(id.clone()))
+    }
+}
+
+fn known_selection(
+    unique: BTreeSet<CaseId>,
+    id: &CaseId,
+    cases: &[Case],
+) -> Result<BTreeSet<CaseId>, IndexFault> {
     if cases.iter().any(|case| &case.id == id) {
-        Ok(())
+        Ok(unique)
     } else {
         Err(IndexFault::UnknownCase(id.clone()))
     }
