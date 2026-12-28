@@ -1,4 +1,4 @@
-use super::{Approach, DoorCase, Motion, Transition, cell, position, replace};
+use super::{Approach, DoorCase, Motion, Redirect, Transition, cell, position, replace};
 use crate::replay::authored_rooms::{load, loader};
 use game::production::RoomSnapshot;
 use game::production::played::room_video::RoomVideo;
@@ -103,14 +103,19 @@ impl Scenario {
     }
 
     fn restore(&self, state: &played::State) -> played::State {
-        let mut fresh = state.clone();
+        let receiver = state.clone();
         let content = self.admitted.content();
-        fresh.passage.room = load(&content.rooms, &content.door_program).unwrap();
-        fresh.passage.doors = Doors::Play;
-        fresh.passage.station = self.source.passage.station;
-        fresh.passage.map_room = self.source.passage.map_room;
-        fresh.samus = self.source.samus.clone();
-        fresh.camera = self.source.camera;
+        let mut fresh = played::State {
+            passage: played::passage::State {
+                room: load(&content.rooms, &content.door_program).unwrap(),
+                doors: Doors::Play,
+                station: self.source.passage.station,
+                map_room: self.source.passage.map_room,
+            },
+            samus: self.source.samus.clone(),
+            camera: self.source.camera,
+            ..receiver
+        };
         fresh.palette.clone_from(&self.source.palette);
         fresh
             .restore_passage(&state.passage_checkpoint().unwrap())
@@ -214,6 +219,15 @@ struct PlacementOrigin {
 }
 
 impl DoorCase {
+    fn content(&self, seed: played::Content, redirect: Option<&Redirect>) -> played::Content {
+        let rooms = self.rooms(seed.rooms, redirect);
+        played::Content {
+            loader: loader(&rooms).unwrap(),
+            rooms,
+            ..seed
+        }
+    }
+
     fn check_placement(
         &self,
         live: &played::State,
@@ -301,7 +315,7 @@ fn passing() -> played::passage::Passing {
 }
 
 pub(crate) fn run(case: &DoorCase) {
-    let (mut source, clock, mut content, rules, seed_input, hud) =
+    let (mut source, clock, content, rules, seed_input, hud) =
         crate::replay::played::authored_play();
     source.station.actors.leave();
     assert!(source.station.actors.vents().next().is_none());
@@ -315,9 +329,7 @@ pub(crate) fn run(case: &DoorCase) {
         pressed: button::RIGHT,
         ..seed_input
     };
-    content.rooms = case.rooms(content.rooms, None);
-    content.loader = loader(&content.rooms).unwrap();
-    let admitted = RoomAdmission::new(content, rules).unwrap();
+    let admitted = RoomAdmission::new(case.content(content, None), rules).unwrap();
     let mut scenario = Scenario {
         source,
         clock,
@@ -331,9 +343,7 @@ pub(crate) fn run(case: &DoorCase) {
 
     for stage in &case.stage {
         if let Some(redirect) = &stage.redirect {
-            let mut redirected = scenario.admitted.content().clone();
-            redirected.rooms = case.rooms(redirected.rooms, Some(redirect));
-            redirected.loader = loader(&redirected.rooms).unwrap();
+            let redirected = case.content(scenario.admitted.content().clone(), Some(redirect));
             scenario.admitted =
                 RoomAdmission::new(redirected, scenario.admitted.rules().clone()).unwrap();
             origin = scenario.fresh();
