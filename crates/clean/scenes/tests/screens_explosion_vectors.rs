@@ -655,16 +655,16 @@ fn subject_name(subject: DrawSubject) -> String {
     }
 }
 
-fn subject_drawing<'scene>(
+fn subject_drawing(
     subject: DrawSubject,
     state: &ExplosionState,
-    scene: &'scene ExplosionScene,
-) -> &'scene SpriteDrawing {
+    scene: &ExplosionScene,
+) -> SpriteDrawing {
     let sky = &scene.sky;
     match subject {
-        DrawSubject::LargeAsteroids => &sky.asteroids[AsteroidField::Large].drawing,
-        DrawSubject::SmallAsteroids => &sky.asteroids[AsteroidField::Small].drawing,
-        DrawSubject::Backdrop(frame) => &sky.backdrop.drawings[frame],
+        DrawSubject::LargeAsteroids => sky.asteroids[AsteroidField::Large].drawing.clone(),
+        DrawSubject::SmallAsteroids => sky.asteroids[AsteroidField::Small].drawing.clone(),
+        DrawSubject::Backdrop(frame) => sky.backdrop.drawings[frame].clone(),
         DrawSubject::Burst(id) => {
             let burst = state.bursts.iter().find(|burst| burst.id == id).unwrap();
             let Some(BurstShow::Drawing(drawing)) =
@@ -672,7 +672,7 @@ fn subject_drawing<'scene>(
             else {
                 panic!("described burst must have a live drawing");
             };
-            drawing
+            drawing.clone()
         }
     }
 }

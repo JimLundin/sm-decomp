@@ -445,8 +445,8 @@ fn run_frame(vector: &Vector, mut state: ArrivalState) -> Vec<String> {
     state_wrong
         .into_iter()
         .flatten()
-        .chain(palette_mismatches("goal", &expected_goal, goal_now))
-        .chain(output_mismatches(output, &report, goal_now))
+        .chain(palette_mismatches("goal", &expected_goal, &goal_now))
+        .chain(output_mismatches(output, &report, &goal_now))
         .collect()
 }
 
@@ -468,11 +468,11 @@ fn state_mismatches(
     [after_wrong, brightness_wrong]
 }
 
-fn goal_now<'a>(report: &'a ArrivalReport, goal_before: &'a Palette) -> &'a Palette {
-    let Some(up) = report.status_bar_up.as_ref() else {
-        return goal_before;
-    };
-    &up.goal
+fn goal_now(report: &ArrivalReport, goal_before: &Palette) -> Palette {
+    match report.status_bar_up.as_ref() {
+        Some(up) => up.goal.clone(),
+        None => goal_before.clone(),
+    }
 }
 
 fn run(vector: &Vector) -> Vec<String> {
