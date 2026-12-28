@@ -27,19 +27,17 @@ pub(super) const fn prepare(
     }
 }
 
-impl PlaneRegisters {
-    pub(super) const fn in_registers(&self, registers: Registers) -> Registers {
-        let [_, second, third, fourth] = registers.scroll;
-        Registers {
-            mode7: self.mode7,
-            scroll: [self.scroll, second, third, fourth],
-            ..registers
-        }
+impl Registers {
+    pub(super) const fn show_plane(&mut self, plane: &PlaneRegisters) {
+        let [_, second, third, fourth] = self.scroll;
+        self.mode7 = plane.mode7;
+        self.scroll = [plane.scroll, second, third, fourth];
     }
 }
 
 pub const fn write(registers: &mut Registers, transform: PlaneTransform, origin: Pair<i16>) {
-    *registers = prepare(transform, origin, registers.mode7.select).in_registers(*registers);
+    let plane = prepare(transform, origin, registers.mode7.select);
+    registers.show_plane(&plane);
 }
 
 pub(crate) const fn room_affine(video: &mut Video, prepared: Mode7, displayed: Mode7) {
