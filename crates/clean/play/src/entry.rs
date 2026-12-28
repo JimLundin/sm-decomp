@@ -4,7 +4,7 @@ use rooms::loader::{RoomArrival, RoomParts, VersionSetup};
 use rooms::shaft_entry::door::{RoomSetup, start_room_setup};
 use rooms::shaft_entry::state::RoomView;
 use rooms::shaft_entry::view::{affine_off, after_door_setup, split_ended};
-use tilemap::{PackedSlopes, RoomContent, Screens};
+use tilemap::{PackedSlopes, RoomCells, RoomContent, Screens};
 use types::{Area, Pair, Set, set_of};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, types::serde::Deserialize)]
@@ -66,33 +66,15 @@ impl RoomEntry {
             door,
             arrival,
         } = parts;
-        let mut let_go = set_of([
-            Belonging::AnimatedTiles,
-            Belonging::BlockPlaces,
-            Belonging::ColourEffects,
-            Belonging::Projectiles,
-            Belonging::Shots,
-        ]);
-        let split_view = match arrival.completion {
-            Some(_) => initial_view,
-            None => {
-                let ended = split_ended(initial_view);
-                let_go.insert(Belonging::LineEffects);
-                ended
-            }
-        };
+        let mut let_go = released_on_entry();
+        let split_view = entry_split_view(initial_view, &arrival, &mut let_go);
         let affine_view = affine_off(split_view);
         let mut blocks = geometry.start_blocks(preceding_screens);
         let view = match door {
             Some(rule) => after_door_setup(affine_view, rule),
             None => affine_view,
         };
-        let setup = match plan.setup {
-            VersionSetup::Nothing => None,
-            VersionSetup::Shaft { version, door_top } => {
-                start_room_setup(version, door_top, &mut blocks.cells)
-            }
-        };
+        let setup = version_setup(plan.setup, &mut blocks.cells);
         Self {
             cap_behind_her: arrival
                 .completion
@@ -111,5 +93,37 @@ impl RoomEntry {
             let_go,
             setup,
         }
+    }
+}
+
+fn released_on_entry() -> Set<Belonging> {
+    set_of([
+        Belonging::AnimatedTiles,
+        Belonging::BlockPlaces,
+        Belonging::ColourEffects,
+        Belonging::Projectiles,
+        Belonging::Shots,
+    ])
+}
+
+fn entry_split_view(
+    initial_view: RoomView,
+    arrival: &RoomArrival,
+    let_go: &mut Set<Belonging>,
+) -> RoomView {
+    match arrival.completion {
+        Some(_) => initial_view,
+        None => {
+            let ended = split_ended(initial_view);
+            let_go.insert(Belonging::LineEffects);
+            ended
+        }
+    }
+}
+
+fn version_setup(setup: VersionSetup, cells: &mut RoomCells) -> Option<RoomSetup> {
+    match setup {
+        VersionSetup::Nothing => None,
+        VersionSetup::Shaft { version, door_top } => start_room_setup(version, door_top, cells),
     }
 }
