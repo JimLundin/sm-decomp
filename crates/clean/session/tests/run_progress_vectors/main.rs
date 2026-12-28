@@ -8,8 +8,8 @@ use std::fmt::Debug;
 use enum_map::enum_map;
 
 use session::progress::{
-    Asked, Condition, EnteredRoom, Inventory, Progress, Reserve, Rules, Stock, Supplies, Version,
-    WholeEnergy,
+    Ammo, Asked, Condition, EnteredRoom, Inventory, Progress, Reserve, Rules, Stock, Supplies,
+    Version, WholeEnergy,
 };
 use support::{
     Answers, Asks, Check, DoorMemory, ItemLocation, MapKnowledge, State, Vector, VectorFile,
@@ -79,65 +79,65 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
     }
 }
 
-fn differ<T: PartialEq + Debug>(out: &mut Vec<String>, field: &str, actual: &T, expected: &T) {
-    if actual != expected {
-        out.push(format!("{field}: expected {expected:?}, actual {actual:?}"));
+fn difference<T: PartialEq + Debug>(field: &str, actual: &T, expected: &T) -> Option<String> {
+    if actual == expected {
+        None
+    } else {
+        Some(format!("{field}: expected {expected:?}, actual {actual:?}"))
     }
 }
 
+fn ammo_difference(ammo: Ammo, stock: Stock, expected: &Supplies) -> Option<String> {
+    difference(
+        &format!("ammunition.{ammo:?}"),
+        &stock,
+        &expected.ammunition[ammo],
+    )
+}
+
 fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
-    let mut out = Vec::new();
     let a = &actual.inventory;
     let e = &expected.inventory;
-    let o = &mut out;
-    differ(o, "items", &a.items, &e.items);
-    differ(o, "equipped", &a.items_switched_on, &e.items_switched_on);
-    differ(o, "beams", &a.beams, &e.beams);
-    differ(
-        o,
-        "beams_equipped",
-        &a.beams_switched_on,
-        &e.beams_switched_on,
-    );
-    differ(
-        o,
-        "energy_capacity",
-        &a.supplies.energy_capacity,
-        &e.supplies.energy_capacity,
-    );
-    differ(o, "reserve", &a.supplies.reserve, &e.supplies.reserve);
-    for (ammo, stock) in &a.supplies.ammunition {
-        differ(
-            o,
-            &format!("ammunition.{ammo:?}"),
-            stock,
-            &e.supplies.ammunition[ammo],
-        );
-    }
+    let ammunition = a
+        .supplies
+        .ammunition
+        .iter()
+        .map(|(ammo, &stock)| ammo_difference(ammo, stock, &e.supplies));
     let observed = actual;
     let wanted = expected;
-    differ(&mut out, "events", &observed.events, &wanted.events);
-    differ(
-        &mut out,
-        "zebetites",
-        &observed.zebetites,
-        &wanted.zebetites,
-    );
-    differ(&mut out, "defeated", &observed.defeated, &wanted.defeated);
-    differ(&mut out, "emptied", &observed.emptied, &wanted.emptied);
-    differ(&mut out, "opened", &observed.opened, &wanted.opened);
-    differ(&mut out, "maps", &observed.maps, &wanted.maps);
-    differ(&mut out, "stations", &observed.stations, &wanted.stations);
-    differ(
-        &mut out,
-        "items_placed",
-        &observed.items_placed,
-        &wanted.items_placed,
-    );
-    if out.is_empty() {
-        differ(&mut out, "progress", actual, expected);
+    let fields: Vec<String> = [
+        difference("items", &a.items, &e.items),
+        difference("equipped", &a.items_switched_on, &e.items_switched_on),
+        difference("beams", &a.beams, &e.beams),
+        difference("beams_equipped", &a.beams_switched_on, &e.beams_switched_on),
+        difference(
+            "energy_capacity",
+            &a.supplies.energy_capacity,
+            &e.supplies.energy_capacity,
+        ),
+        difference("reserve", &a.supplies.reserve, &e.supplies.reserve),
+    ]
+    .into_iter()
+    .chain(ammunition)
+    .chain([
+        difference("events", &observed.events, &wanted.events),
+        difference("zebetites", &observed.zebetites, &wanted.zebetites),
+        difference("defeated", &observed.defeated, &wanted.defeated),
+        difference("emptied", &observed.emptied, &wanted.emptied),
+        difference("opened", &observed.opened, &wanted.opened),
+        difference("maps", &observed.maps, &wanted.maps),
+        difference("stations", &observed.stations, &wanted.stations),
+        difference("items_placed", &observed.items_placed, &wanted.items_placed),
+    ])
+    .flatten()
+    .collect();
+    if fields.is_empty() {
+        difference("progress", actual, expected)
+            .into_iter()
+            .collect()
+    } else {
+        fields
     }
-    out
 }
 
 fn case_result(vector: &Vector) -> Result<(), String> {
@@ -156,15 +156,16 @@ fn run(vector: &Vector) -> Vec<String> {
         } => {
             let mut progress = before;
             let actual = progress.apply(&rules, &reports);
-            let mut out = differences(&progress, &after);
-            differ(&mut out, "fill_energy", &actual, &asked);
-            out
+            differences(&progress, &after)
+                .into_iter()
+                .chain(difference("fill_energy", &actual, &asked))
+                .collect()
         }
         Check::Asks { asks, answers } => {
-            let mut out = Vec::new();
             let answers_given = answer(asks, &before, vector.area, &rules);
-            differ(&mut out, "answers", &answers_given, answers);
-            out
+            difference("answers", &answers_given, answers)
+                .into_iter()
+                .collect()
         }
     }
 }
