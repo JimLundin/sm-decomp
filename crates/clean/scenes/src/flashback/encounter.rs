@@ -40,7 +40,7 @@ pub fn admits(state: &EncounterState, content: &EncounterContent) -> bool {
 }
 
 fn is_show_admitted<T: Row>(cursor: Cursor, program: &Program<Clip<T>>) -> bool {
-    matches!(cursor.at, At::On(_)) && types::program::clip::admits(cursor, program)
+    matches!(cursor.at, At::On(_)) && types::program::clip::is_admitted(cursor, program)
 }
 
 pub const fn admit_start(state: &mut EncounterState, background_y: RoomBackgroundY) {

@@ -581,15 +581,12 @@ impl Cache {
             records.memories = lean::Memories::default();
             position.saturating_sub(position % lean::KEY_INTERVAL)
         };
-        let mut last = None;
-        for part in self
+        let last = self
             .entries
             .iter()
             .take(position.saturating_add(1))
             .skip(first)
-        {
-            last = Some(records.read(part, bytes)?);
-        }
+            .try_fold(None, |_, part| records.read(part, bytes).map(Some))?;
         let mut record = last.ok_or(CacheError::OutOfRange(entry.frame))?;
         records.at = Some(position);
         let Frame(frame) = entry.frame;

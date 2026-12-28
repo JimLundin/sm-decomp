@@ -498,7 +498,7 @@ impl Approach {
             ..start.pose
         };
         let choices = player::movement::Choices::starting_in(pose);
-        let way = if motion.speed_x.negative() {
+        let way = if motion.speed_x.has_sign_bit() {
             types::Side::Left
         } else {
             types::Side::Right

@@ -103,7 +103,7 @@ pub(crate) fn is_valid(place: BurstPlace, cursor: Cursor, content: &EncounterCon
         At::Before(_) => {
             cursor.at == START.at && cursor.counter.is_none() && cursor.hold <= start.delay
         }
-        At::On(_) => types::program::clip::admits(cursor, content.burst(start.size)),
+        At::On(_) => types::program::clip::is_admitted(cursor, content.burst(start.size)),
     }
 }
 

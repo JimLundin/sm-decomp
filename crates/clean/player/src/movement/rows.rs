@@ -26,12 +26,12 @@ pub(crate) const fn seen(pad: Buttons, facing: Facing) -> Buttons {
             back: LEFT,
         },
     };
-    let forward = if pad.any(directions.forward) {
+    let forward = if pad.has_any(directions.forward) {
         FORWARD
     } else {
         Buttons(0)
     };
-    let back = if pad.any(directions.back) {
+    let back = if pad.has_any(directions.back) {
         BACK
     } else {
         Buttons(0)

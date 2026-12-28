@@ -2,10 +2,9 @@ use std::collections::BTreeMap;
 
 use render::budget::{Placing, Rules};
 use render::sprite::{
-    SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDecodedPlace,
-    SpriteDrawRequest, SpriteFigure, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture,
-    SpritePiece, SpritePlacedPiece, SpritePriority, SpriteRank, SpriteRequestOutcome, SpriteSize,
-    SpriteSpan, SpriteWindow, frame,
+    SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
+    SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece,
+    SpritePriority, SpriteRank, SpriteRequestOutcome, SpriteSize, SpriteSpan, SpriteWindow, frame,
 };
 use serde::de::DeserializeOwned;
 use serde::de::value::{Error, SeqDeserializer};
@@ -139,9 +138,12 @@ impl WindowRow {
             "{id}: {:?}",
             self.window
         );
-        let Ok(window) = decoded else {
-            return;
-        };
+        if let Ok(window) = decoded {
+            self.check_admitted(id, window);
+        }
+    }
+
+    fn check_admitted(&self, id: &str, window: SpriteWindow) {
         let (x, y) = self.origin;
         let layer = SpriteLayer::SceneObjects;
         let empty = SpriteFigure::EMPTY;
@@ -508,9 +510,7 @@ impl MultipartContent {
 }
 
 fn projected_point(write: &SpritePlacedPiece) -> DrawPoint {
-    let SpriteDecodedPlace::Point(point) = write.decoded else {
-        panic!("a surviving point");
-    };
+    let point = write.decoded.point().expect("a surviving point");
     DrawPoint {
         x: point.x,
         y: point.y,

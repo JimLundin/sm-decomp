@@ -217,13 +217,9 @@ impl Palette {
     pub const BLACK: Self = Self([Colour::BLACK; PALETTE_SLOTS]);
 
     pub fn replace_sprite_row(&mut self, set: SpriteSet, colours: RowColours) {
-        if let Some(row) = self
-            .0
-            .as_chunks_mut::<ROW_COLOURS>()
-            .0
-            .get_mut(sprite_row(set))
-        {
-            *row = colours.colours();
+        let (rows, _) = self.0.as_chunks_mut::<ROW_COLOURS>();
+        if let Some(row) = rows.get_mut(sprite_row(set)) {
+            row.copy_from_slice(&colours.colours());
         }
     }
 

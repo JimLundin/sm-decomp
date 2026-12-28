@@ -34,7 +34,7 @@ impl RecordedFire {
         mode: types::weapons::UpdateMode,
     ) -> Self {
         Self {
-            held: if pad.held.any(button::SHOOT) {
+            held: if pad.held.has_any(button::SHOOT) {
                 ShootButton::Held
             } else {
                 ShootButton::Up
@@ -46,7 +46,7 @@ impl RecordedFire {
     }
 
     pub(super) const fn pressed_in(pressed: types::Buttons) -> ShootPress {
-        if pressed.any(button::SHOOT) {
+        if pressed.has_any(button::SHOOT) {
             ShootPress::New
         } else {
             ShootPress::None

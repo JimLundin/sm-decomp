@@ -12,13 +12,21 @@ fn beam_fills_only_the_visible_colours_of_its_sprite_row() {
     let old = Colour::new(31).unwrap();
     let colours: [Colour; 15] =
         core::array::from_fn(|i| Colour::new(u16::try_from(i).unwrap()).unwrap());
-    let mut palette = Palette([old; PALETTE_SLOTS]);
-    let mut expected = palette.clone();
-    expected.0[225..240].copy_from_slice(&colours);
+    let mut palette = palette_of(core::iter::repeat_n(old, PALETTE_SLOTS).collect());
+    let expected = palette_of(
+        core::iter::repeat_n(old, 225)
+            .chain(colours)
+            .chain(core::iter::repeat_n(old, PALETTE_SLOTS - 240))
+            .collect(),
+    );
 
     palette.lay(&sets, ColourOwner::Beam, &colours).unwrap();
 
     assert_eq!(palette, expected);
+}
+
+fn palette_of(slots: Vec<Colour>) -> Palette {
+    Palette(slots.try_into().expect("a whole palette"))
 }
 
 #[test]

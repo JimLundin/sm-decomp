@@ -41,7 +41,7 @@ pub fn run<T: super::Row>(cursor: Cursor, clip: &Program<Clip<T>>) -> Ran<'_, Cl
 }
 
 #[must_use]
-pub fn admits<T: super::Row>(cursor: Cursor, clip: &Program<Clip<T>>) -> bool {
+pub fn is_admitted<T: super::Row>(cursor: Cursor, clip: &Program<Clip<T>>) -> bool {
     match cursor.at {
         At::Before(_) => cursor == START,
         At::On(step) => {

@@ -1,3 +1,5 @@
+use core::ops::RangeInclusive;
+
 use render::budget::{
     Draw, Pieces, Placing, Rules, SlotsUsed, TableSize, begin_frame, draw, picture_draws,
 };
@@ -57,14 +59,19 @@ fn a_table_is_a_multiple_of_sixteen_from_16_to_1024() {
 #[test]
 fn a_picture_reaches_the_end_from_the_last_slot_on() {
     let table = TableSize::REFERENCE;
-    let reaches = |pieces| table.reaches_the_end(SlotsUsed(100), Pieces(pieces));
-    assert!(!reaches(27));
-    assert!(reaches(28));
-    assert!(reaches(29));
-    assert!(table.reaches_the_end(SlotsUsed(table.reach()), Pieces(u16::MAX)));
+    assert_eq!(reaching(table, SlotsUsed(100), 27..=29), [28, 29]);
+    assert_eq!(
+        reaching(table, SlotsUsed(table.reach()), u16::MAX..=u16::MAX),
+        [u16::MAX]
+    );
     let small = TableSize::new(16).unwrap();
-    assert!(!small.reaches_the_end(SlotsUsed(0), Pieces(15)));
-    assert!(small.reaches_the_end(SlotsUsed(0), Pieces(16)));
+    assert_eq!(reaching(small, SlotsUsed(0), 15..=16), [16]);
+}
+
+fn reaching(table: TableSize, used: SlotsUsed, pieces: RangeInclusive<u16>) -> Vec<u16> {
+    pieces
+        .filter(|&count| table.is_end_reached(used, Pieces(count)))
+        .collect()
 }
 
 #[test]
@@ -85,8 +92,9 @@ fn a_picture_s_lone_pieces_each_take_a_lone_draw() {
         [Draw::Capped(Pieces(2)), Draw::Lone, Draw::Capped(Pieces(1))]
     );
     let lone = picture_draws(Placing::Lone, &pieces, |&piece| piece == Placing::Lone).unwrap();
-    assert!(
+    assert_eq!(
         lone.iter()
-            .all(|(draw, run)| *draw == Draw::Lone && run.len() == 1)
+            .position(|(draw, run)| draw != &Draw::Lone || run.len() != 1),
+        None
     );
 }

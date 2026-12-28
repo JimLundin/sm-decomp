@@ -429,7 +429,7 @@ fn draw_flying(
         .try_fold(0_u16, add_pieces)
         .map(Pieces)
         .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
-    if budget::Rules::REFERENCE.slots.reaches_the_end(used, pieces) {
+    if budget::Rules::REFERENCE.slots.is_end_reached(used, pieces) {
         return Err(unsupported(Unsupported::BeamDrawing));
     }
     let figures = art

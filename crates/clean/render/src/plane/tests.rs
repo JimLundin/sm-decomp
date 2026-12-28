@@ -1,4 +1,4 @@
-use core::{f64::consts::TAU, num};
+use core::{cmp::Ordering, f64::consts::TAU, num};
 
 use serde::Deserialize;
 use serde::de::value::{Error, U16Deserializer};
@@ -37,7 +37,8 @@ fn plane_zoom_stays_in_range() {
     assert_eq!(PlaneZoom::NONE.shifted(1).get(), 1);
     assert_eq!(PlaneZoom::AT_SIZE.shifted(-16).get(), 240);
     assert_eq!(PlaneZoom::AT_SIZE.shifted(16).get(), 272);
-    assert!(PlaneZoom::NONE < PlaneZoom::AT_SIZE && PlaneZoom::AT_SIZE < highest);
+    assert_eq!(PlaneZoom::NONE.cmp(&PlaneZoom::AT_SIZE), Ordering::Less);
+    assert_eq!(PlaneZoom::AT_SIZE.cmp(&highest), Ordering::Less);
 
     for number in [0, 256, 32_767] {
         let restored = PlaneZoom::deserialize(U16Deserializer::<Error>::new(number));
@@ -258,7 +259,10 @@ fn all_angle_and_zoom_combinations_obey_the_matrix_rule() {
                 [a, b, c, d].map(i32::from),
                 [diagonal, across, -across, diagonal]
             );
-            assert!([a, b, c, d].into_iter().all(|entry| entry != i16::MIN));
+            assert_eq!(
+                [a, b, c, d].into_iter().position(|entry| entry == i16::MIN),
+                None
+            );
         }
     }
 }

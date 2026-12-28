@@ -44,7 +44,7 @@ enum SpeedGain {
 }
 
 pub(crate) fn can_build_dash(gait: Gait, pad: Buttons) -> bool {
-    gait == Gait::Running && pad.any(RUN)
+    gait == Gait::Running && pad.has_any(RUN)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -198,7 +198,7 @@ impl Run {
     }
 
     fn leap(&mut self, pad: Buttons, rules: &MovementRules) -> Stride {
-        if pad.any(SIDES) {
+        if pad.has_any(SIDES) {
             let _ = self.gain(rules.leap, rules);
             Stride::SpeedAndDash
         } else {
@@ -222,7 +222,7 @@ impl Run {
         {
             return self.brake(drift, facing, t);
         }
-        let let_go = self.carry != Carry::CarriesOn && !pad.any(SIDES);
+        let let_go = self.carry != Carry::CarriesOn && !pad.has_any(SIDES);
         if let_go && drift == Drift::Air {
             self.speed = ZERO;
             return Stride::Nothing;
@@ -243,7 +243,7 @@ impl Run {
     }
 
     const fn spin_drift(&mut self, topped: SpeedGain, facing: Facing, pad: Buttons) -> Stride {
-        if matches!(topped, SpeedGain::Capped) || seen(pad, facing).any(FORWARD) {
+        if matches!(topped, SpeedGain::Capped) || seen(pad, facing).has_any(FORWARD) {
             self.way = Side::of(facing);
             self.carry = Carry::CarriesOn;
             Stride::SpeedAndDash

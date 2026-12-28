@@ -39,10 +39,10 @@ impl<T> WarningContent<'_, T> {
                 self.subtitle
                     .iter()
                     .any(|program| program.can_resume(subtitle))
-                    && clip::admits(english, &self.english.cells)
+                    && clip::is_admitted(english, &self.english.cells)
             }
             WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
-                clip::admits(english, &self.english.cells)
+                clip::is_admitted(english, &self.english.cells)
             }
             WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => {
                 self.subtitle.is_some() && rest <= self.english.terminal_rest

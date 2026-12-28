@@ -192,8 +192,8 @@ impl Reading<'_> {
         let pose = self.pose;
         let moment = self.moment;
         match test {
-            Test::Held(b) => seen(moment.pad, pose.facing).any(b),
-            Test::Pressed(b) => seen(moment.pressed, pose.facing).any(b),
+            Test::Held(b) => seen(moment.pad, pose.facing).has_any(b),
+            Test::Pressed(b) => seen(moment.pressed, pose.facing).has_any(b),
             Test::Not(t) => !self.is_test_met(t),
             Test::Aimed(aims) => aims.contains(&pose.aim),
             Test::Gun(gun) => pose.gun == gun,

@@ -55,7 +55,7 @@ const fn is_positive_heading(h: Heading) -> bool {
 }
 
 pub(crate) fn vertical_heading(by: Fixed) -> Heading {
-    if by.negative() {
+    if by.has_sign_bit() {
         Heading::Up
     } else {
         Heading::Down
@@ -332,7 +332,7 @@ impl Axis {
         } else {
             Stop::Flat
         };
-        let centre = self.heading.vertical() && k == cell(self.across.pixel());
+        let centre = self.heading.is_vertical() && k == cell(self.across.pixel());
         match block {
             Block::Solid | Block::Answered => Some(self.flush(IN_CELL, Stop::Flat)),
             Block::Stepped(q) if self.has_quarter_contact(q, k) => {
@@ -605,7 +605,7 @@ impl<W: World> MovementTurn<'_, W> {
         if matches!(block, Block::Answered) && self.touch(reached)? == TouchPassage::Open {
             return Ok(None);
         }
-        let across = if axis.heading.vertical() {
+        let across = if axis.heading.is_vertical() {
             cell.x()
         } else {
             cell.y()

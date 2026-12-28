@@ -49,41 +49,29 @@ fn sample() -> FrameRecord {
     }
 }
 
-fn is_equal(a: &FrameRecord, b: &FrameRecord) -> bool {
-    a.index == b.index
-        && a.video_frame == b.video_frame
-        && a.pad == b.pad
-        && a.cut == b.cut
-        && a.joypad_reads == b.joypad_reads
-        && a.wait_entry == b.wait_entry
-        && a.scan == b.scan
-        && a.cpu == b.cpu
-        && a.wram == b.wram
-        && a.vram == b.vram
-        && a.cgram == b.cgram
-        && a.oam == b.oam
-        && a.sram == b.sram
-        && a.ppu == b.ppu
-        && a.apu_log == b.apu_log
-        && a.hits == b.hits
+fn encoded(record: &FrameRecord) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    encode(record, &mut bytes).expect("sample record encodes");
+    bytes
 }
 
 #[test]
 fn a_record_decodes_to_itself() {
     let record = sample();
-    let mut bytes = Vec::new();
-    encode(&record, &mut bytes).expect("sample record encodes");
-    assert!(is_equal(&decode(&bytes).expect("record decodes"), &record));
+    let bytes = encoded(&record);
+    assert_eq!(decode(&bytes).expect("record decodes"), record);
 }
 
 #[test]
 fn short_and_long_bytes_are_refused() {
-    let mut bytes = Vec::new();
-    encode(&sample(), &mut bytes).expect("sample record encodes");
+    let bytes = encoded(&sample());
     let (_, short) = bytes.split_last().expect("encoded sample is nonempty");
-    assert!(matches!(decode(short), Err(CodecError::Truncated(_))));
-    bytes.push(0);
-    assert_eq!(decode(&bytes).map(|_| ()), Err(CodecError::Trailing(1)));
+    assert_eq!(
+        decode(short).map(|_| ()),
+        Err(CodecError::Truncated("hit peek"))
+    );
+    let longer = [bytes.as_slice(), &[0]].concat();
+    assert_eq!(decode(&longer).map(|_| ()), Err(CodecError::Trailing(1)));
     assert_eq!(decode(b"NOPE").map(|_| ()), Err(CodecError::BadMagic));
     let other_version = crate::with_byte(&bytes, 4, 2).expect("version");
     assert_eq!(
@@ -94,10 +82,11 @@ fn short_and_long_bytes_are_refused() {
 
 #[test]
 fn named_frame_tags_and_apu_ports_are_checked() {
-    let mut record = sample();
-    record.hits.clear();
-    let mut bytes = Vec::new();
-    encode(&record, &mut bytes).expect("sample record encodes");
+    let record = FrameRecord {
+        hits: Vec::new(),
+        ..sample()
+    };
+    let bytes = encoded(&record);
     let nmi_kind = 20;
     let pad_poll = 25;
     let scan = 35;

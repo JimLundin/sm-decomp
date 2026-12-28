@@ -53,7 +53,7 @@ struct LineOffer {
     lines: Vec<(LineAxis, EdgeDistance, [i16; 2])>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum BackOffer {
     ShaftSlide {
@@ -110,8 +110,8 @@ impl LineOffer {
 }
 
 impl BackOffer {
-    fn model(&self) -> Option<BackPreparation> {
-        match *self {
+    fn model(self) -> Option<BackPreparation> {
+        match self {
             Self::ShaftSlide { view } => Some(BackPreparation::ShaftSlide(position(view))),
             Self::Ordinary { view, quake } => quake.map(|[x, y]| BackPreparation::Ordinary {
                 view: position(view),
@@ -133,7 +133,7 @@ fn picture_cut(cut: &Cut) -> PictureCut {
         shaft_departure: cut.shaft_departure.map(|start| ShaftDeparture {
             aligned_start: position(start),
         }),
-        back: cut.back_preparation.as_ref().and_then(BackOffer::model),
+        back: cut.back_preparation.and_then(BackOffer::model),
     }
 }
 

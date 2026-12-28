@@ -1,5 +1,5 @@
 use super::{CodecError, FrameRecord, Memories, MemoryRecord, decode, encode};
-use crate::Pad;
+use crate::{CpuRegisters, Cut, Pad, PpuRegisters};
 
 fn record(index: u64, change: u8) -> FrameRecord {
     let wram = (0..0x2_0000)
@@ -17,17 +17,33 @@ fn record(index: u64, change: u8) -> FrameRecord {
     }
 }
 
-fn is_same_lean(a: &FrameRecord, b: &FrameRecord) -> bool {
-    a.index == b.index
-        && a.cut == b.cut
-        && a.pad == b.pad
-        && a.cpu == b.cpu
-        && a.ppu == b.ppu
-        && a.wram == b.wram
-        && a.vram == b.vram
-        && a.cgram == b.cgram
-        && a.oam == b.oam
-        && a.sram == b.sram
+#[derive(Debug, PartialEq)]
+struct Lean {
+    index: u64,
+    cut: Cut,
+    pad: Pad,
+    cpu: CpuRegisters,
+    ppu: PpuRegisters,
+    wram: Vec<u8>,
+    vram: Vec<u16>,
+    cgram: Vec<u16>,
+    oam: Vec<u8>,
+    sram: Vec<u8>,
+}
+
+fn lean(record: &FrameRecord) -> Lean {
+    Lean {
+        index: record.index,
+        cut: record.cut,
+        pad: record.pad,
+        cpu: record.cpu,
+        ppu: record.ppu,
+        wram: record.wram.to_vec(),
+        vram: record.vram.to_vec(),
+        cgram: record.cgram.to_vec(),
+        oam: record.oam.to_vec(),
+        sram: record.sram.to_vec(),
+    }
 }
 
 fn chain(records: &[FrameRecord]) -> Vec<Vec<u8>> {
@@ -56,17 +72,18 @@ fn a_chain_decodes_to_its_records() {
     let mut memories = Memories::default();
     for (bytes, record) in encoded.iter().zip(&records) {
         let decoded = decode(bytes, &mut memories);
-        assert!(is_same_lean(&decoded.expect("record decodes"), record));
+        assert_eq!(lean(&decoded.expect("record decodes")), lean(record));
     }
     let whole = match encoded.first() {
         Some(bytes) => bytes.len(),
         None => 0,
     };
-    assert!(
+    assert_eq!(
         encoded
             .iter()
             .skip(1)
-            .all(|bytes| bytes.len() * 100 < whole)
+            .position(|bytes| bytes.len() * 100 >= whole),
+        None
     );
 }
 
@@ -86,10 +103,10 @@ fn short_and_long_bytes_are_refused() {
     let encoded = chain(&[record(0, 0)]);
     let mut bytes = encoded.into_iter().next().expect("encoded sample");
     let (_, short) = bytes.split_last().expect("encoded sample is nonempty");
-    assert!(matches!(
-        decode(short, &mut Memories::default()),
-        Err(CodecError::Truncated(_))
-    ));
+    assert_eq!(
+        decode(short, &mut Memories::default()).map(|_| ()),
+        Err(CodecError::Truncated("memories"))
+    );
     bytes.push(0);
     assert_eq!(
         decode(&bytes, &mut Memories::default()).map(|_| ()),

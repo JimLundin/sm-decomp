@@ -99,6 +99,14 @@ fn effects(report: &OpeningCutReport) -> usize {
         .count()
 }
 
+fn admissions(report: &OpeningCutReport) -> usize {
+    report
+        .events
+        .iter()
+        .filter(|event| matches!(event, OpeningEvent::Admitted(_)))
+        .count()
+}
+
 fn services(report: &OpeningCutReport) -> usize {
     report
         .events
@@ -390,10 +398,8 @@ fn assert_dispatch(DispatchCase { way_out, recipient }: DispatchCase) {
         report: retired_report,
     } = held_then_retired(restored_state, recipient);
     assert_eq!(retired_report.active, recipient.mode());
-    assert!(matches!(
-        retired_report.events.as_slice(),
-        [OpeningEvent::Effects(_)]
-    ));
+    assert_eq!(retired_report.events.len(), 1);
+    assert_eq!(effects(&retired_report), 1);
     assert_eq!(retired_state.pass(), OpeningMusicPass::AwaitingPass);
     assert_following_cut(retired_state, recipient);
 }
@@ -586,10 +592,8 @@ fn final_intro_publication_before_its_end_keeps_the_outgoing_owner() {
         OpeningRecipient::Intro(restored_intro.publication()),
     );
     assert_eq!(retired_report.active, Mode::FlightToCeres);
-    assert!(matches!(
-        retired_report.events.as_slice(),
-        [OpeningEvent::Admitted(_)]
-    ));
+    assert_eq!(retired_report.events.len(), 1);
+    assert_eq!(admissions(&retired_report), 1);
     assert_eq!(retired_state.pending_end(), None);
     flight_service(&mut retired_state);
 }

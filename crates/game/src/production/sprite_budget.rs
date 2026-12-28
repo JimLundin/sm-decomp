@@ -29,7 +29,7 @@ impl NmiBatch {
         };
         Rules::REFERENCE
             .slots
-            .reaches_the_end(self.sprites, Pieces(pieces))
+            .is_end_reached(self.sprites, Pieces(pieces))
     }
 
     pub fn draw_sprites(&mut self, placing: Placing, draw: &SpriteDraw) -> Result<(), Refusal> {

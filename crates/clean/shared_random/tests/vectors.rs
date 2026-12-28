@@ -97,17 +97,22 @@ fn all_vectors() -> Result<Vectors, Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn passage_work_frames() -> Result<(), Box<dyn std::error::Error>> {
+fn passage_work_frames() {
     let mut completed = BTreeMap::<String, RandomSequence>::new();
-    for work in all_vectors()?.passage_work {
+    for work in all_vectors()
+        .expect("read the shared random vectors")
+        .passage_work
+    {
         let id = &work.id;
         assert_ne!(work.entries.len(), 0, "{id} has no entries");
         assert_eq!(work.source, Source::Constructed, "{id}: source");
         if let Some(previous) = &work.continues {
-            let saved = completed_continuation(&completed, id, previous)?;
+            let saved = completed_continuation(&completed, id, previous).unwrap();
             assert_eq!(saved, work.before, "{id}: before continues {previous}");
         }
-        let mut sequence: RandomSequence = toml::from_str(&toml::to_string(&work.before)?)?;
+        let mut sequence: RandomSequence =
+            toml::from_str(&toml::to_string(&work.before).expect("save the sequence"))
+                .expect("restore the sequence");
         if matches!(work.turn, PassageTurn::StartWork) {
             let drawn = work_start_draw(&mut sequence);
             assert_eq!(drawn, sequence.number, "{id}: drawn");
@@ -115,34 +120,37 @@ fn passage_work_frames() -> Result<(), Box<dyn std::error::Error>> {
         assert_eq!(sequence, work.after, "{id}: after");
         register_completed(&mut completed, work.id, sequence);
     }
-    Ok(())
 }
 
 #[test]
-fn supplied_draws() -> Result<(), Box<dyn std::error::Error>> {
+fn supplied_draws() {
     let mut completed = BTreeMap::<String, RandomSequence>::new();
-    let vectors = all_vectors()?;
+    let vectors = all_vectors().expect("read the shared random vectors");
     for vector in vectors.power_on_reset {
-        vector.check_transition(&mut completed, PowerOnTransition::Reset)?;
+        vector
+            .check_transition(&mut completed, PowerOnTransition::Reset)
+            .expect("a reset vector holds");
     }
     for vector in vectors.power_on_wait {
-        vector.check_transition(&mut completed, PowerOnTransition::Wait)?;
+        vector
+            .check_transition(&mut completed, PowerOnTransition::Wait)
+            .expect("a wait vector holds");
     }
     for vector in vectors.vector {
         let initial = match &vector.continues {
             None => vector.before,
             Some(previous) => {
-                let saved = completed_continuation(&completed, &vector.id, previous)?;
+                let saved = completed_continuation(&completed, &vector.id, previous).unwrap();
                 let mut carried = saved;
                 assert_draw(&vector, &mut carried);
                 saved
             }
         };
-        let mut sequence = toml::from_str(&toml::to_string(&initial)?)?;
+        let mut sequence = toml::from_str(&toml::to_string(&initial).expect("save the sequence"))
+            .expect("restore the sequence");
         assert_draw(&vector, &mut sequence);
         register_completed(&mut completed, vector.id, sequence);
     }
-    Ok(())
 }
 
 fn register_completed(
@@ -172,6 +180,10 @@ fn assert_draw(vector: &Vector, sequence: &mut RandomSequence) {
     assert_eq!(drawn, vector.drawn, "{id}: drawn");
 }
 
+fn has_entry(entries: &[String], name: &str) -> bool {
+    entries.iter().any(|entry| entry == name)
+}
+
 const ADVANCE_ORACLE_IDS: [&str; 6] = [
     "R-first",
     "R-adjacent",
@@ -182,15 +194,13 @@ const ADVANCE_ORACLE_IDS: [&str; 6] = [
 ];
 
 #[test]
-fn recorded_vectors_check_reset_and_advance() -> Result<(), Box<dyn std::error::Error>> {
-    let vectors = all_vectors()?;
+fn recorded_vectors_check_reset_and_advance() {
+    let vectors = all_vectors().expect("read the shared random vectors");
     let name = "PowerOnRandomReset";
     let oracle_ids: Vec<&str> = vectors
         .power_on_reset
         .iter()
-        .filter(|vector| {
-            vector.source == Source::Recorded && vector.entries.iter().any(|entry| entry == name)
-        })
+        .filter(|vector| vector.source == Source::Recorded && has_entry(&vector.entries, name))
         .map(|vector| vector.id.as_str())
         .collect();
     assert_eq!(
@@ -204,8 +214,7 @@ fn recorded_vectors_check_reset_and_advance() -> Result<(), Box<dyn std::error::
         .vector
         .iter()
         .filter(|vector| {
-            vector.source == Source::Recorded
-                && vector.entries.iter().any(|entry| entry == entry_name)
+            vector.source == Source::Recorded && has_entry(&vector.entries, entry_name)
         })
         .map(|vector| vector.id.as_str())
         .collect();
@@ -216,5 +225,4 @@ fn recorded_vectors_check_reset_and_advance() -> Result<(), Box<dyn std::error::
     for vector in &vectors.vector {
         assert_ne!(vector.entries.len(), 0, "{} has no entries", vector.id);
     }
-    Ok(())
 }

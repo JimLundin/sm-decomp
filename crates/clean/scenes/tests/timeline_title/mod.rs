@@ -58,7 +58,7 @@ pub(crate) fn advance(
             *countdown = Some(left);
             if left == DemoCountdown::RAN_OUT {
                 TimelinePhaseProgress::GoTo(DEMO_BEGINS)
-            } else if opportunity.pressed.intersects(&buttons) {
+            } else if opportunity.pressed.has_common_member(&buttons) {
                 display.fade_count = leave.begins();
                 TimelinePhaseProgress::Done
             } else {

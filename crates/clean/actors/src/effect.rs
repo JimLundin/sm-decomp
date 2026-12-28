@@ -49,7 +49,7 @@ impl EffectClip {
     }
 
     fn can_admit(&self, cursor: Cursor) -> bool {
-        clip::admits(cursor, &self.0)
+        clip::is_admitted(cursor, &self.0)
     }
 }
 

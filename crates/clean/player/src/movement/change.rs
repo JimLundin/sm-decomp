@@ -89,7 +89,7 @@ impl Samus {
         if met == Met::Floor
             && situation.footing == Footing::Ball
             && moves.start.pose.body == Body::SpringBall
-            && t.frame.pad.any(types::button::JUMP)
+            && t.frame.pad.has_any(types::button::JUMP)
         {
             Some(Contact::Hop)
         } else {
@@ -329,7 +329,7 @@ pub(crate) fn transition_firing_aim(
     }
     if new.body == Body::Upright
         && new.action == Action::Jumping
-        && frame.pressed.any(types::button::SHOOT)
+        && frame.pressed.has_any(types::button::SHOOT)
     {
         return (frame.cannon_heading)(new);
     }

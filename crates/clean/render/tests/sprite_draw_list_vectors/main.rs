@@ -213,7 +213,7 @@ struct SurvivorRow {
     picture: SpritePicture,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(untagged)]
 enum OutcomeRow {
     Counts(u16, u16, u16, u16),
@@ -221,8 +221,8 @@ enum OutcomeRow {
 }
 
 impl OutcomeRow {
-    const fn outcome(&self) -> SpriteRequestOutcome {
-        match *self {
+    const fn outcome(self) -> SpriteRequestOutcome {
+        match self {
             Self::Counts(clipped, written, capped, refused) => {
                 counts(clipped, written, capped, refused)
             }
@@ -611,7 +611,7 @@ fn expected_outcomes(
     }
     match &vector.outcomes {
         ExpectedOutcomes::Explicit { rows } if rows.len() == requests.len() => {
-            Ok(rows.iter().map(OutcomeRow::outcome).collect())
+            Ok(rows.iter().copied().map(OutcomeRow::outcome).collect())
         }
         ExpectedOutcomes::Explicit { rows } => Err(OutcomeFault::WrongOutcomeCount {
             requests: requests.len(),
@@ -628,18 +628,18 @@ fn check_write_outcomes(
     id: &str,
 ) {
     assert_eq!(outcomes.len(), requests, "{id}: one outcome per request");
-    let mut written = vec![0_u16; requests];
     for &SpritePlacedPiece {
         request: SpriteRequestIndex(request),
         ..
     } in writes
     {
-        let Some(count) = written.get_mut(request) else {
-            panic!("{id}: no outcome for write's request {request}");
-        };
-        *count = count.strict_add(1);
+        assert_ne!(
+            outcomes.get(request),
+            None,
+            "{id}: no outcome for write's request {request}"
+        );
     }
-    for (index, (&outcome, count)) in outcomes.iter().zip(written).enumerate() {
+    for (index, &outcome) in outcomes.iter().enumerate() {
         let expected = match outcome {
             SpriteRequestOutcome::Admitted {
                 written: Pieces(amount),
@@ -647,7 +647,15 @@ fn check_write_outcomes(
             } => amount,
             SpriteRequestOutcome::MissingLayer | SpriteRequestOutcome::OutsideWindow => 0,
         };
-        assert_eq!(count, expected, "{id}: writes for request {index}");
+        let count = writes
+            .iter()
+            .filter(|piece| piece.request == SpriteRequestIndex(index))
+            .count();
+        assert_eq!(
+            count,
+            usize::from(expected),
+            "{id}: writes for request {index}"
+        );
     }
 }
 

@@ -234,7 +234,7 @@ fn authored_samus(frame: &Movement) -> Samus {
     let run = match frame.before.speed_x {
         Some(speed) => player::movement::Run {
             speed: speed.size(),
-            way: if speed.negative() {
+            way: if speed.has_sign_bit() {
                 Side::Left
             } else {
                 Side::Right

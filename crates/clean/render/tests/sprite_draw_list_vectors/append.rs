@@ -58,11 +58,10 @@ impl InputPiece {
         } else {
             column.cast_signed()
         };
-        let extent = match size {
-            0 => SpriteSize::Small,
-            1 => SpriteSize::Large,
-            _ => panic!("a piece's size bit is zero or one"),
-        };
+        let extent = [SpriteSize::Small, SpriteSize::Large]
+            .get(usize::from(size))
+            .copied()
+            .expect("a piece's size bit is zero or one");
         SpritePiece {
             offset: PieceOffset::new(x, row.cast_signed()).expect("a point on the plane"),
             look: SpriteLook {
@@ -81,7 +80,7 @@ fn hidden_range(slots: HiddenSlots) -> [u16; 2] {
 }
 
 fn outcomes(rows: &[OutcomeRow]) -> Vec<SpriteRequestOutcome> {
-    rows.iter().map(OutcomeRow::outcome).collect()
+    rows.iter().copied().map(OutcomeRow::outcome).collect()
 }
 
 impl FigureRun {
@@ -100,7 +99,14 @@ impl GroupRow {
     fn figures(&self, id: &str) -> Vec<FigureRun> {
         let total = self.runs.iter().map(|(_, count)| count).sum();
         let parts = self.pieces.as_deref().unwrap_or_default();
-        assert!(self.pieces.is_none() || parts.len() == total, "{id}");
+        assert_eq!(
+            self.pieces
+                .as_ref()
+                .map(Vec::len)
+                .filter(|&len| len != total),
+            None,
+            "{id}"
+        );
         let mut pieces = parts.iter().copied().chain(core::iter::repeat(PLAIN));
         self.runs
             .iter()

@@ -57,12 +57,14 @@ impl SpriteFrame {
         let hidden = self.hidden;
         last_ordinary_writes(&self.writes)
             .into_iter()
-            .filter(move |(slot, write)| {
-                matches!(write.decoded, SpriteDecodedPlace::Point(_))
-                    && !matches!(hidden, Some(slots) if slots.has_slot(*slot))
-            })
+            .filter(move |&(slot, write)| is_shown_point(hidden, slot, write))
             .map(|(_, write)| write)
     }
+}
+
+fn is_shown_point(hidden: Option<HiddenSlots>, slot: SlotIndex, write: &SpritePlacedPiece) -> bool {
+    matches!(write.decoded, SpriteDecodedPlace::Point(_))
+        && !matches!(hidden, Some(slots) if slots.has_slot(slot))
 }
 
 fn last_ordinary_writes(writes: &[SpritePlacedPiece]) -> BTreeMap<SlotIndex, &SpritePlacedPiece> {

@@ -116,8 +116,7 @@ fn check_stream_choices(packets: &[StreamPacket], sample: &StreamPacket) {
 
 #[test]
 fn legacy_headers_and_tags_are_refused() {
-    let mut bytes = [0; HEADER];
-    bytes[..4].copy_from_slice(b"OHR1");
+    let bytes = [b"OHR1".as_slice(), &[0; HEADER - 4]].concat();
     assert_eq!(
         decode(&bytes, &mut blank()),
         Err(RawError::NoHeader(HEADER))
@@ -208,11 +207,14 @@ fn optional_streams_are_exact_and_bare_records_clear_observations() {
             Err(RawError::TrailingStreams(1))
         );
     }
-    for bytes in [&ppu[..ppu.len() - 1], &apu[..apu.len() - 1]] {
-        assert!(matches!(
+    for (stream, length) in [(&ppu, 150), (&apu, 157)] {
+        let bytes = stream
+            .get(..stream.len() - 1)
+            .expect("a stream holds a byte");
+        assert_eq!(
             decode(bytes, &mut record),
-            Err(RawError::StreamsCutShort(_))
-        ));
+            Err(RawError::StreamsCutShort(length))
+        );
     }
     for RejectedApuSample { sample, expected } in [
         RejectedApuSample {

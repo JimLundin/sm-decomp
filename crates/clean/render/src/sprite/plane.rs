@@ -32,6 +32,14 @@ pub enum SpriteDecodedPlace {
 
 impl SpriteDecodedPlace {
     #[must_use]
+    pub const fn point(self) -> Option<Pair<i16>> {
+        match self {
+            Self::Point(point) => Some(point),
+            Self::Parked | Self::Sunk { .. } => None,
+        }
+    }
+
+    #[must_use]
     pub const fn encoded_position(self) -> (u16, u8) {
         let PlanePosition { column, row } = match self {
             Self::Point(point) => PlanePosition {

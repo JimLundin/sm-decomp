@@ -47,7 +47,7 @@ pub trait Parts {
     fn sub(self) -> u16;
     fn to_8_8(self) -> Px;
     fn with_sub(self, sub: u16) -> Fixed;
-    fn negative(self) -> bool;
+    fn has_sign_bit(self) -> bool;
     fn size(self) -> Fixed;
 }
 
@@ -71,11 +71,11 @@ impl Parts for Fixed {
     fn with_sub(self, sub: u16) -> Fixed {
         fixed(self.pixel(), sub)
     }
-    fn negative(self) -> bool {
+    fn has_sign_bit(self) -> bool {
         self.0.cast_signed() < 0
     }
     fn size(self) -> Fixed {
-        if self.negative() { -self } else { self }
+        if self.has_sign_bit() { -self } else { self }
     }
 }
 
@@ -144,7 +144,7 @@ impl Pair<Px> {
 impl<T: Copy> Pair<T> {
     #[must_use]
     pub const fn along(self, h: Heading) -> (T, T) {
-        if h.vertical() {
+        if h.is_vertical() {
             (self.y, self.x)
         } else {
             (self.x, self.y)
@@ -153,7 +153,7 @@ impl<T: Copy> Pair<T> {
 
     #[must_use]
     pub const fn from_along(h: Heading, along: T, across: T) -> Self {
-        if h.vertical() {
+        if h.is_vertical() {
             Self {
                 x: across,
                 y: along,
@@ -181,7 +181,7 @@ pub enum Heading {
 
 impl Heading {
     #[must_use]
-    pub const fn vertical(self) -> bool {
+    pub const fn is_vertical(self) -> bool {
         matches!(self, Self::Up | Self::Down)
     }
 }
@@ -283,7 +283,7 @@ impl Buttons {
     }
 
     #[must_use]
-    pub const fn any(self, these: Self) -> bool {
+    pub const fn has_any(self, these: Self) -> bool {
         let Self(shared) = self.intersection(these);
         shared != 0
     }
@@ -637,7 +637,7 @@ impl<K: Enum> Set<K> {
     }
 
     #[must_use]
-    pub fn intersects(&self, other: &Self) -> bool {
+    pub fn has_common_member(&self, other: &Self) -> bool {
         self.members().any(|member| other.contains(member))
     }
 

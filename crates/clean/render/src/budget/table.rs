@@ -40,7 +40,7 @@ impl TableSize {
     }
 
     #[must_use]
-    pub const fn reaches_the_end(self, SlotsUsed(used): SlotsUsed, Pieces(pieces): Pieces) -> bool {
+    pub const fn is_end_reached(self, SlotsUsed(used): SlotsUsed, Pieces(pieces): Pieces) -> bool {
         used.saturating_add(pieces) >= self.slots()
     }
 

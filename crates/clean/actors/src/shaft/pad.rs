@@ -56,7 +56,7 @@ impl PadProgram {
 
     #[must_use]
     pub fn admits(&self, cursor: Cursor) -> bool {
-        clip::admits(cursor, &self.0)
+        clip::is_admitted(cursor, &self.0)
     }
 }
 
