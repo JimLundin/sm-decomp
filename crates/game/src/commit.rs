@@ -9,6 +9,10 @@ use data::assets::samus::{TileStrip, TileUpload, TilesId, body::Standing};
 const VRAM_ADDRESS_MASK: usize = VRAM_WORDS - 1;
 
 impl NmiBatch {
+    pub(crate) fn stage_palette(&mut self, displayed: &render::Palette) {
+        self.cgram = crate::exact::encode::colours::palette(displayed);
+    }
+
     const fn restart_display(&mut self, next: Registers) {
         self.registers = next;
         self.restart_sprites();
