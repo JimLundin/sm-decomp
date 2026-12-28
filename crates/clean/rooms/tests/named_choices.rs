@@ -16,13 +16,16 @@ struct Choice<T> {
 }
 
 struct WireChoice<T> {
-    name: &'static str,
+    name: String,
     expected: T,
 }
 
 impl<T> WireChoice<T> {
-    const fn expecting(name: &'static str, expected: T) -> Self {
-        Self { name, expected }
+    fn expecting(name: &str, expected: T) -> Self {
+        Self {
+            name: name.to_owned(),
+            expected,
+        }
     }
 }
 

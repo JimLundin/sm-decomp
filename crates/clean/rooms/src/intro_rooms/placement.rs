@@ -33,7 +33,7 @@ const fn spot(start: RoomStart) -> Spot {
     }
 }
 
-pub fn place_samus_in_intro_room(samus: &mut IntroActor, start: RoomStart) {
+pub fn place_samus(samus: &mut IntroActor, start: RoomStart) {
     samus.stand_at(&spot(start));
 }
 
