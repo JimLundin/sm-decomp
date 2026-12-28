@@ -122,7 +122,7 @@ impl ShaftDraw {
             .tiles(self.slots.clone())
             .iter()
             .map(|tile| self.tile(tile, art))
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<TilePicture>, Outcome>>()?;
         encode(self.field, &SpriteDrawing { placements, tiles })
     }
 

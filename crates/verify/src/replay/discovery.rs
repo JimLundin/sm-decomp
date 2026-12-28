@@ -156,7 +156,7 @@ pub fn replay_hatch(
             .iter()
             .copied()
             .map(HatchObservation::cut)
-            .collect::<Result<Vec<_>, _>>()?,
+            .collect::<Result<Vec<ExpectedCut>, Outcome>>()?,
     )?;
     let mut receipt = super::runner::Receipt::default();
     super::runner::run_schedule(
@@ -332,7 +332,7 @@ fn actual_fields(
         .into_iter()
         .flat_map(|o| &o.sounds)
         .map(|&offer| super::sender_offer::opening(bank, offer))
-        .collect::<Result<Vec<_>, _>>()?
+        .collect::<Result<Vec<super::sender_offer::OpeningCue>, Outcome>>()?
         .into_iter();
     let status = PublicationStatus::observed(output);
     fields.extend(observations::effects(sounds, status.reply, status.room)?);

@@ -89,7 +89,7 @@ pub(super) fn seed_with_roster(
     let doors = slots
         .into_iter()
         .map(|slot| ceres::seed(seed, slot, program))
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<actors::door::CeresDoor>, Outcome>>()?;
     if active_roster == Roster::CeresDoors
         && return_fetch.is_none()
         && !doors

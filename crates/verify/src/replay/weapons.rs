@@ -192,7 +192,7 @@ pub(crate) fn ordinary_input(
         .map(|(occurrence, slot)| {
             opportunity(wram, occurrence, usize::from(slot), content.door_radius)
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<DoorOpportunity>, Outcome>>()?;
     Ok(Input {
         update,
         world,

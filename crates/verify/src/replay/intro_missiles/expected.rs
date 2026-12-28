@@ -49,7 +49,7 @@ impl Expected {
                     .get(),
                 )
             })
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<u16>, Outcome>>()?;
         let pieces = rom_word(rom, SPRITES, flight)?;
         let mut missile_oam_attributes = puff_pictures.clone();
         missile_oam_attributes.extend(
@@ -63,7 +63,7 @@ impl Expected {
                             .get(),
                     )
                 })
-                .collect::<Result<Vec<_>, _>>()?,
+                .collect::<Result<Vec<u16>, Outcome>>()?,
         );
         Ok(Self {
             shot_pictures,

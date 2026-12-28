@@ -145,7 +145,7 @@ impl Queues {
             .into_iter()
             .filter(|&group| group != SoundGroup::Ambient || queues == SoundQueues::All)
             .flat_map(|group| queue_entries(record, group, self.end(group), now.end(group)));
-        let mut added = effects.collect::<Result<Vec<_>, _>>()?;
+        let mut added = effects.collect::<Result<Vec<QueuedSound>, Outcome>>()?;
         added.sort_unstable();
         Ok(added)
     }
