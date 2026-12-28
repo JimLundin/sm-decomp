@@ -358,7 +358,7 @@ fn integration_admission_metadata_is_not_model_coverage() -> TestResult {
             vector.rules.as_ref().map(|rules| rules.warning_threshold),
             None
         );
-        assert!(vector.continues.is_none());
+        assert_eq!(vector.continues, None);
         assert_eq!(vector.refill.map(|refill| refill.capacity), None);
         assert_eq!(vector.start.map(|start| start.energy), None);
         assert_eq!(vector.ring_protection.map(|ring| ring.frames), None);

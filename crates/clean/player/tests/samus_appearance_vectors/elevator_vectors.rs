@@ -236,16 +236,15 @@ fn art(vectors: &vector_file::NonEmpty<ElevatorVector>) -> ElevatorArt<&str> {
             Side::Right => &mut art.right,
         };
         pose.displacement = ArtDisplacement(case.vertical_displacement);
-        assert!(
-            pose.steps
-                .insert(
-                    Step(step),
-                    StandingStepArt {
-                        upper: half(&case.upper, &case.upper_rows),
-                        lower: half(&case.lower, &case.lower_rows),
-                    }
-                )
-                .is_none()
+        assert_eq!(
+            pose.steps.insert(
+                Step(step),
+                StandingStepArt {
+                    upper: half(&case.upper, &case.upper_rows),
+                    lower: half(&case.lower, &case.lower_rows),
+                }
+            ),
+            None
         );
     }
     art

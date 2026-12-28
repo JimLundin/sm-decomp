@@ -104,5 +104,5 @@ fn a_span_of_4096_cells_costs_the_cells_she_reads() {
     let read = first_step(&SolidRoom {
         one_cell_row: Some(row),
     });
-    assert!(read.is_ok(), "{read:?}");
+    assert_eq!(read.as_ref().err(), None, "{read:?}");
 }

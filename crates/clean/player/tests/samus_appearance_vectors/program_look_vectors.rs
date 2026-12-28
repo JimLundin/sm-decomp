@@ -350,8 +350,9 @@ fn assert_same_playback(base: &Clip, replacement: &Clip) {
 fn replace(clip: &mut Clip, rows: Option<&ClipArt>, labels: &Labels<'_>, name: &str) {
     if let Some(available) = rows {
         for (step, frame) in by_step(available, labels) {
-            assert!(
-                clip.replace_frame(step, frame).is_some(),
+            assert_ne!(
+                clip.replace_frame(step, frame),
+                None,
                 "expected a base frame at {name} {step:?}"
             );
         }
@@ -532,7 +533,7 @@ fn saved_progress_rejects_out_of_range_and_unrelated_cursor_state() {
         },
     ];
     for cursor in impossible {
-        assert!(ClipProgress::try_from(cursor).is_err(), "{cursor:?}");
+        assert_ne!(ClipProgress::try_from(cursor).err(), None, "{cursor:?}");
         let before = untouched().animation;
         let raw = RawAnimation {
             progress: cursor,
@@ -584,8 +585,8 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
         Some(mounted.clone())
     );
     assert_eq!(clip.frame(terminal), Some(&replacement));
-    assert!(clip.frame(Step::FIRST).is_none());
-    assert!(clip.replace_frame(terminal, mounted).is_some());
+    assert_eq!(clip.frame(Step::FIRST), None);
+    assert_ne!(clip.replace_frame(terminal, mounted), None);
 
     let given = VectorInputs {
         pose: super::upright(player::pose::Action::Falling),

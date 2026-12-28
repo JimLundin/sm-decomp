@@ -509,8 +509,9 @@ fn every_drawn_energy_frame_passes() {
 fn the_drawn_energy_restores_only_in_range() {
     let state = Appearance::initialized(WholeEnergy::MAX);
     let text = toml::to_string(&state).expect("expected the State to save");
-    assert!(
-        text.contains("drawn_energy = 32767"),
+    assert_ne!(
+        text.find("drawn_energy = 32767"),
+        None,
         "expected the energy her drawing keeps saved: {text}"
     );
     assert_eq!(
@@ -529,8 +530,9 @@ fn the_hurt_count_restores_only_in_range() {
         ..Appearance::initialized(WholeEnergy::ZERO)
     };
     let text = toml::to_string(&state).expect("expected the State to save");
-    assert!(
-        text.contains("hurt_count = 59"),
+    assert_ne!(
+        text.find("hurt_count = 59"),
+        None,
         "expected the hurt count saved: {text}"
     );
     assert_eq!(

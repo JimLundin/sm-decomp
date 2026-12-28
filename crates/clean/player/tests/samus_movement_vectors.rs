@@ -134,10 +134,11 @@ fn position_after_moves_is_compared_apart_from_the_step() {
         },
         ..vector.clone()
     };
-    assert!(
+    assert_ne!(
         run(&wrong_position)
             .iter()
-            .any(|m| m.contains("position_after_moves")),
+            .position(|m| m.contains("position_after_moves")),
+        None,
         "her final position passed as her position after her moves"
     );
 }
@@ -2148,7 +2149,7 @@ fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
     assert_eq!(kept.proposal().map(|p| p.map(proposed)), Ok(expected));
 
     let earlier = toml::to_string(&entered).unwrap();
-    assert!(!earlier.contains("pending_proposal"), "{earlier}");
+    assert_eq!(earlier.find("pending_proposal"), None, "{earlier}");
     assert_eq!(
         restored_samus(&entered),
         entered,
@@ -2690,7 +2691,7 @@ fn a_stepped_block_has_two_rows_of_two_known_quarters() {
         r#"[["Open", "Solid"]]"#,
         r#"[["Solid", "Other"], ["Open", "Solid"]]"#,
     ] {
-        assert!(read(refused).is_err(), "{refused:?} read as quarters");
+        assert_ne!(read(refused).err(), None, "{refused:?} read as quarters");
     }
 }
 
@@ -2848,8 +2849,9 @@ fn a_vector_missing_a_body_is_refused() {
     let missing: Vector =
         toml::from_str(&format!("{C_WALL_UNTIL_NEXT_POSE}after = {{}}\n")).expect("it reads");
     let misses = run(&missing);
-    assert!(
-        misses.iter().any(|m| m.contains("not given")),
+    assert_ne!(
+        misses.iter().position(|m| m.contains("not given")),
+        None,
         "refused for no body: {misses:?}"
     );
 }
@@ -3159,10 +3161,7 @@ after = { pose = { body = "Upright", action = "TakingOff", facing = "Right" } }
 "#,
     )
     .expect("the step reads");
-    assert!(
-        run_pose_step(&step).is_some(),
-        "a radius in a pose step passed"
-    );
+    assert_ne!(run_pose_step(&step), None, "a radius in a pose step passed");
 }
 
 #[test]
@@ -3354,7 +3353,7 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
     assert_eq!(transport[0], *transport.last().unwrap());
     assert_eq!(transport.len(), outcome.touchdown_requests.len() + 1);
     assert_eq!(outcome.touchdown_graphics, TouchdownGraphics::Published);
-    assert!(outcome.floor_response.is_some());
+    assert_ne!(outcome.floor_response, None);
 }
 
 #[test]
@@ -4104,10 +4103,7 @@ struct WithoutHandoff {
 
 impl WithoutHandoff {
     fn check(&self, start: Samus, play: impl FnOnce(&mut Samus) -> Outcome, name: &str) {
-        assert!(
-            start.getaway_release_speed.is_some(),
-            "{name}: release handoff"
-        );
+        assert_ne!(start.getaway_release_speed, None, "{name}: release handoff");
         let mut samus = Samus {
             getaway_release_speed: None,
             ..start
@@ -4383,10 +4379,7 @@ radius = 21
             checkpoint = Some(reloaded);
         }
     }
-    assert!(
-        checkpoint.is_none(),
-        "{name}: checkpoint has no continuation"
-    );
+    assert_eq!(checkpoint, None, "{name}: checkpoint has no continuation");
     assert!(comparison.is_none(), "{name}: missing handoff comparison");
 }
 
@@ -4851,8 +4844,9 @@ fn a_creation_or_a_stand_refuses_unknown_or_missing_parts() {
         );
     }
     let made: CreatedVector = toml::from_str(&known).unwrap();
-    assert!(
-        made.after.choices.before.pose().is_some(),
+    assert_ne!(
+        made.after.choices.before.pose(),
+        None,
         "an earlier pose read"
     );
 }
@@ -4975,7 +4969,7 @@ mod spin_end_offers {
                 sprite,
             };
             let moved = receipt(&frame);
-            assert!(moved.outcome.floor_response.is_some());
+            assert_ne!(moved.outcome.floor_response, None);
             let after = Figure {
                 pose: moved.state.pose,
                 sprite: moved.outcome.sprite,
@@ -5007,7 +5001,7 @@ mod spin_end_offers {
             sprite: Sprite::Plain,
         };
         let moved = receipt(&frame);
-        assert!(moved.outcome.floor_response.is_some());
+        assert_ne!(moved.outcome.floor_response, None);
         let after = Figure {
             pose: moved.state.pose,
             sprite: moved.outcome.sprite,
@@ -5066,7 +5060,7 @@ mod spin_end_offers {
             sprite: Sprite::Plain,
         };
         let moved = receipt(&air);
-        assert!(moved.outcome.floor_response.is_none());
+        assert_eq!(moved.outcome.floor_response, None);
         assert_eq!(moved.outcome.touchdown_requests, []);
         assert_eq!(moved.state.pose.action, Action::Jumping);
         let after = Figure {

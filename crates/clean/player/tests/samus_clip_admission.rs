@@ -325,10 +325,11 @@ fn reading_a_clip_rejects_control_art_at_non_control_positions() {
         })
         .unwrap();
         let error = toml::from_str::<Clip>(&saved).unwrap_err();
-        assert!(
+        assert_ne!(
             error
                 .message()
-                .contains("mounted control frame must name an appearance control"),
+                .find("mounted control frame must name an appearance control"),
+            None,
             "{error}"
         );
     }

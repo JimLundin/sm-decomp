@@ -363,8 +363,9 @@ fn run_history(vectors: &ColourVectors, history: &History, library: &Library) {
         opportunity,
         hurt_count,
     } = {
-        assert!(
-            history.observed.pose_after.is_none() && history.observed.items.is_none(),
+        assert_eq!(
+            (&history.observed.pose_after, &history.observed.items),
+            (&None, &None),
             "{}: expected `observed` to change only shared observations",
             history.id
         );
@@ -492,20 +493,23 @@ fn palettes_restore_only_whole_and_representable() {
         None,
         "expected a sixteenth bit refused"
     );
-    assert!(
-        Palette::try_from(vec![Colour::BLACK; PALETTE_SLOTS - 1]).is_err(),
+    assert_ne!(
+        Palette::try_from(vec![Colour::BLACK; PALETTE_SLOTS - 1]).err(),
+        None,
         "expected 255 colours refused"
     );
-    assert!(
-        Palette::try_from(vec![Colour::BLACK; PALETTE_SLOTS + 1]).is_err(),
+    assert_ne!(
+        Palette::try_from(vec![Colour::BLACK; PALETTE_SLOTS + 1]).err(),
+        None,
         "expected 257 colours refused"
     );
     let AppearanceVectors { file, .. } = read_file();
     let vectors = &file.ordinary_dry_colours;
     let kept = start(vectors, vectors.history.first(), HurtCount::NONE);
     let text = toml::to_string(&kept).expect("expected the State and palettes to save");
-    assert!(
-        text.contains("current = [1,"),
+    assert_ne!(
+        text.find("current = [1,"),
+        None,
         "expected the current bank saved: {text}"
     );
     assert_eq!(
