@@ -450,7 +450,7 @@ fn turning_shaft(
     let mut shaft = EscapeShaft::place(view).unwrap();
     assert_eq!(shaft.rotation.next, index);
     shaft.rotation.mode = actors::shaft::rotation::ShaftRotationMode::Turning;
-    room.station.escape_shaft = Some(shaft);
+    room.station.open_shaft(shaft);
     room.passage.room.entry.displayed.matrix = [8, 1, -1, 8];
     live
 }
