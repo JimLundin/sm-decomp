@@ -260,15 +260,17 @@ impl PictureEvent {
     fn signal_index(self, rows: &[Step<PictureFamily>]) -> StepIndex {
         StepIndex(
             rows.iter()
-                .position(|step| {
-                    matches!(
-                        (self, step),
-                        (Self::Lift, Step::Signal(PictureSignal::Lift(_)))
-                            | (Self::Hop, Step::Signal(PictureSignal::Hop(_)))
-                            | (Self::Cue, Step::Signal(PictureSignal::Roar))
-                    )
-                })
+                .position(|step| self.is_signalled_by(step))
                 .unwrap(),
+        )
+    }
+
+    const fn is_signalled_by(self, step: &Step<PictureFamily>) -> bool {
+        matches!(
+            (self, step),
+            (Self::Lift, Step::Signal(PictureSignal::Lift(_)))
+                | (Self::Hop, Step::Signal(PictureSignal::Hop(_)))
+                | (Self::Cue, Step::Signal(PictureSignal::Roar))
         )
     }
 }
@@ -434,9 +436,12 @@ fn settled_at(rows: &Program<PictureFamily>, index: StepIndex) -> PictureProgres
 
 impl AuthoredRow {
     fn edit(&self, rows: &mut Program<PictureFamily>) {
-        let StepIndex(index) = step_index(self.program, self.row, rows.steps());
-        let row = &mut rows.steps_mut()[index];
-        let Step::Show { shows, hold } = *row else {
+        let at = step_index(self.program, self.row, rows.steps());
+        let Some(&Step::Show {
+            shows: RidleyPictureShow { look, roaring },
+            hold,
+        }) = rows.step(at)
+        else {
             panic!("an authored row names a show")
         };
         let chosen_hold = match self.hold {
@@ -446,28 +451,50 @@ impl AuthoredRow {
             }
             None => hold,
         };
-        *row = Step::Show {
-            shows: RidleyPictureShow {
-                look: self.look.unwrap_or(shows.look),
-                roaring: shows.roaring,
+        replace_row(
+            rows,
+            at,
+            Step::Show {
+                shows: RidleyPictureShow {
+                    look: self.look.unwrap_or(look),
+                    roaring,
+                },
+                hold: chosen_hold,
             },
-            hold: chosen_hold,
-        };
-        self.edit_entrance(rows, index);
+        );
+        self.edit_entrance(rows, at);
     }
 
-    fn edit_entrance(&self, rows: &mut Program<PictureFamily>, index: usize) {
+    fn edit_entrance(&self, rows: &mut Program<PictureFamily>, show: StepIndex) {
         if let Some([x, y]) = self.hop {
-            let row = &mut rows.steps_mut()[index.checked_sub(1).unwrap()];
-            assert!(matches!(row, Step::Signal(PictureSignal::Hop(_))));
-            *row = Step::Signal(PictureSignal::Hop(Pair { x, y }));
+            let entrance = row_before(show);
+            assert!(matches!(
+                rows.step(entrance),
+                Some(Step::Signal(PictureSignal::Hop(_)))
+            ));
+            replace_row(
+                rows,
+                entrance,
+                Step::Signal(PictureSignal::Hop(Pair { x, y })),
+            );
         }
         if let Some(speed) = self.lift_speed {
-            let row = &mut rows.steps_mut()[index.checked_sub(1).unwrap()];
-            assert!(matches!(row, Step::Signal(PictureSignal::Lift(_))));
-            *row = Step::Signal(PictureSignal::Lift(speed));
+            let entrance = row_before(show);
+            assert!(matches!(
+                rows.step(entrance),
+                Some(Step::Signal(PictureSignal::Lift(_)))
+            ));
+            replace_row(rows, entrance, Step::Signal(PictureSignal::Lift(speed)));
         }
     }
+}
+
+fn row_before(StepIndex(index): StepIndex) -> StepIndex {
+    StepIndex(index.checked_sub(1).unwrap())
+}
+
+fn replace_row(rows: &mut Program<PictureFamily>, at: StepIndex, row: Step<PictureFamily>) {
+    *rows.step_mut(at).expect("the edited row exists") = row;
 }
 
 impl Snapshot {
