@@ -86,10 +86,10 @@ impl State {
         content: &RoomContent,
         frame: Frame,
     ) -> Result<Report, Refused> {
-        if let Some(refused) = frame.refusal(&self.cells, &self.places) {
-            return Err(refused);
+        match frame.refusal(&self.cells, &self.places) {
+            Some(refused) => Err(refused),
+            None => self.apply_frame(rules, content, frame),
         }
-        self.apply_frame(rules, content, frame)
     }
 
     fn apply_frame(
@@ -217,9 +217,10 @@ impl State {
         if is_reacting(tile)
             && let Some(unsupported) = self.unsupported_scroll_cell(cell, tile)
         {
-            return Err(ScrollRefusal::Unsupported(unsupported));
+            Err(ScrollRefusal::Unsupported(unsupported))
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 
     fn admit_scroll_state(&self, content: &RoomContent) -> Result<(), ScrollUnsupported> {
@@ -374,7 +375,7 @@ fn answer_request(
         Meeting::Inside(_) => ReactionContact::Inside,
     };
     Ok(publish(match (meeting, means) {
-        (Meeting::Inside(_), _) if body == ReactingBody::Air && *inside == Inside::HoldsPlace => {
+        (Meeting::Inside(_), _) if body == ReactingBody::Air && inside == &Inside::HoldsPlace => {
             let _ = places.hold_until_run();
             Answer::by_body(body)
         }

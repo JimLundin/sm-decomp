@@ -526,7 +526,7 @@ fn shown_by(palette: &Palette, owner: ColourOwner) -> Vec<Colour> {
 fn layered(owner: ColourOwner, layers: &[String]) -> Vec<Colour> {
     let mut palette = old_palette();
     let sets = owner_sets();
-    for name in layers.iter().filter(|name| *name != OLD) {
+    for name in layers.iter().filter(|&name| name != OLD) {
         let laid = if GLOWS.contains(&name.as_str()) {
             glow(name)
         } else {
@@ -1427,7 +1427,7 @@ fn sealed_setup(seal_top: Option<[u16; 2]>) -> VersionSetup {
 }
 
 fn with_hazy(content: &LoaderContent, setup: &HazeSetupRecord) -> LoaderContent {
-    let mut plans = (**content).clone();
+    let mut plans = LoaderPlans::clone(content);
     let hazy = faulty(VersionPlan {
         setup: sealed_setup(setup.seal_top),
         haze: setup.places_haze,
@@ -2185,7 +2185,7 @@ fn check_haze(after: &After, outcome: &Outcome, found: &mut Found) {
 
 fn vector_content<'c>(vector: &Vector, content: &'c LoaderContent) -> Cow<'c, LoaderContent> {
     if vector.before.family_reply_set.is_some() {
-        let mut plans = (**content).clone();
+        let mut plans = LoaderPlans::clone(content);
         let steel = plans.tilesets.get_mut(&STEEL).unwrap();
         steel.colours.0[FAMILY_TILE_ROW] = RowColours(fixture_colours(14_000));
         let _ = plans

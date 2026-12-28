@@ -157,7 +157,7 @@ impl PopulationCuts {
                 );
                 let before = match (&load.before, &load.vector) {
                     (Some(before), None) => before,
-                    (None, Some(id)) => &vectors.iter().find(|row| row.id == *id).unwrap().before,
+                    (None, Some(id)) => &vectors.iter().find(|row| &row.id == id).unwrap().before,
                     _ => panic!("{}: expected one load request", self.id),
                 };
                 load.begin((&self.id, &self.rules()), before, content)

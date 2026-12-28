@@ -42,35 +42,7 @@ pub fn open(
     content: &LandingContent,
     stored: &EnumMap<Area, ExploredMap>,
 ) -> Opening {
-    if state.destination != NamedStart::LandingSite {
-        return Opening::OtherLoad;
-    }
-    if state.phase != LoadPhase::Pending
-        || required_map_cells(rules.first_map) != Some(state.first_map.cells().len())
-        || required_map_cells(rules.second_map) != Some(state.second_map.cells().len())
-    {
-        return Opening::Refused;
-    }
-    state.selection = rules.arrival;
-    state.explored = stored[rules.arrival.area].clone();
-    state.colours.backdrop = rules.backdrop;
-    fill(&mut state.first_map, rules.first_map, content);
-    fill(&mut state.second_map, rules.second_map, content);
-    let hud_length = content.lengths[UploadContent::HudGraphics];
-    let hud = Upload {
-        content: UploadContent::HudGraphics,
-        destination: UploadDestination::HudPage,
-        length: hud_length,
-        accepted: hud_length,
-    };
-    state.finished.push(hud.content);
-    state.phase = LoadPhase::Sprites(SpriteProgress::started(
-        content.lengths[UploadContent::SpriteGraphics],
-    ));
-    Opening::Began {
-        hud,
-        view: LandingView::Loading,
-    }
+    state.open(rules, content, stored)
 }
 
 pub fn accept(
@@ -78,29 +50,92 @@ pub fn accept(
     content: &LandingContent,
     bytes: Bytes,
 ) -> Result<Acceptance, Unsupported> {
-    let LoadPhase::Sprites(progress) = state.phase else {
-        return Ok(Acceptance::Refused);
-    };
-    let Some(next) = progress.accepting(bytes) else {
-        return Ok(Acceptance::Refused);
-    };
-    if next.upload().accepted > content.readable_sprites {
-        return Err(Unsupported);
-    }
-    state.phase = LoadPhase::Sprites(next);
-    Ok(Acceptance::Accepted)
+    state.accept(content, bytes)
 }
 
 pub fn drain(state: &mut LandingLoadState) -> Drain {
-    let LoadPhase::Sprites(progress) = state.phase else {
-        return Drain::Refused;
-    };
-    if !progress.is_fully_accepted() {
-        return Drain::Refused;
+    state.drain()
+}
+
+impl LandingLoadState {
+    fn open(
+        &mut self,
+        rules: &Rules,
+        content: &LandingContent,
+        stored: &EnumMap<Area, ExploredMap>,
+    ) -> Opening {
+        if self.destination != NamedStart::LandingSite {
+            return Opening::OtherLoad;
+        }
+        if self.phase != LoadPhase::Pending
+            || required_map_cells(rules.first_map) != Some(self.first_map.cells().len())
+            || required_map_cells(rules.second_map) != Some(self.second_map.cells().len())
+        {
+            Opening::Refused
+        } else {
+            self.begin(rules, content, stored)
+        }
     }
-    state.finished.push(progress.upload().content);
-    state.phase = LoadPhase::Ready;
-    Drain::Ready
+
+    fn begin(
+        &mut self,
+        rules: &Rules,
+        content: &LandingContent,
+        stored: &EnumMap<Area, ExploredMap>,
+    ) -> Opening {
+        self.selection = rules.arrival;
+        self.explored = stored[rules.arrival.area].clone();
+        self.colours.backdrop = rules.backdrop;
+        fill(&mut self.first_map, rules.first_map, content);
+        fill(&mut self.second_map, rules.second_map, content);
+        let hud_length = content.lengths[UploadContent::HudGraphics];
+        let hud = Upload {
+            content: UploadContent::HudGraphics,
+            destination: UploadDestination::HudPage,
+            length: hud_length,
+            accepted: hud_length,
+        };
+        self.finished.push(hud.content);
+        self.phase = LoadPhase::Sprites(SpriteProgress::started(
+            content.lengths[UploadContent::SpriteGraphics],
+        ));
+        Opening::Began {
+            hud,
+            view: LandingView::Loading,
+        }
+    }
+
+    fn accept(
+        &mut self,
+        content: &LandingContent,
+        bytes: Bytes,
+    ) -> Result<Acceptance, Unsupported> {
+        let LoadPhase::Sprites(progress) = self.phase else {
+            return Ok(Acceptance::Refused);
+        };
+        let Some(next) = progress.accepting(bytes) else {
+            return Ok(Acceptance::Refused);
+        };
+        if next.upload().accepted > content.readable_sprites {
+            Err(Unsupported)
+        } else {
+            self.phase = LoadPhase::Sprites(next);
+            Ok(Acceptance::Accepted)
+        }
+    }
+
+    fn drain(&mut self) -> Drain {
+        let LoadPhase::Sprites(progress) = self.phase else {
+            return Drain::Refused;
+        };
+        if progress.is_fully_accepted() {
+            self.finished.push(progress.upload().content);
+            self.phase = LoadPhase::Ready;
+            Drain::Ready
+        } else {
+            Drain::Refused
+        }
+    }
 }
 
 fn required_map_cells(runs: &[Run]) -> Option<usize> {

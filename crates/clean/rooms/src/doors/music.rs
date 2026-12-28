@@ -24,7 +24,7 @@ impl RoomMusic {
         let heard = self.track.as_ref()?;
         let change = match heard {
             MusicHeard::Silence => Some(MusicChange::Silence),
-            MusicHeard::Track(_) if self.set == current.set && *heard == current.track => None,
+            MusicHeard::Track(_) if self.set == current.set && heard == &current.track => None,
             MusicHeard::Track(track) => Some(MusicChange::SelectedTrack(track.clone())),
         }?;
         Some(MusicRequest {
