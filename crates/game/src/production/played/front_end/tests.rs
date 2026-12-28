@@ -516,19 +516,19 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
     );
 }
 
+fn choosing(cursor: scenes::file_select::MenuItem) -> scenes::file_select::FileSelectStage {
+    use scenes::file_select::{CopyAndClear, FileSelectStage, MenuPhase, MenuState};
+    FileSelectStage::Menu(MenuState {
+        phase: MenuPhase::Choosing,
+        cursor,
+        copy_and_clear: CopyAndClear::Offered,
+        fade_wait: render::light::FadeCount::ONE,
+    })
+}
+
 #[test]
 fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
-    use scenes::file_select::FrameOfWork;
-    use scenes::file_select::{CopyAndClear, MenuItem, MenuPhase};
-    use scenes::file_select::{FileSelectStage, FileSelectState, MenuState};
-    let choosing = |cursor| {
-        FileSelectStage::Menu(MenuState {
-            phase: MenuPhase::Choosing,
-            cursor,
-            copy_and_clear: CopyAndClear::Offered,
-            fade_wait: render::light::FadeCount::ONE,
-        })
-    };
+    use scenes::file_select::{FileSelectState, FrameOfWork, MenuItem};
     let mut clock = Some(fixture_clock());
     let mut state = on_screen(Screen::FileSelect(super::FileSelect {
         menu: FileSelectState {
@@ -689,13 +689,10 @@ fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
     assert_eq!(state, before, "a refused frame changes nothing");
 }
 
-#[test]
-fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
-    use crate::exact::save_files::Format;
+fn ceres_arrival_cartridge(format: &crate::exact::save_files::Format) -> super::Cartridge {
     use ::save_files::{BatteryImage, EncodedRun};
     use save_files::SaveFormat;
-    let format = Format::test_format();
-    let seed = crate::production::save_files::power_on(&format, &BatteryImage::zeroed());
+    let seed = crate::production::save_files::power_on(format, &BatteryImage::zeroed());
     let decoded = format.decode(&EncodedRun::zeroed());
     let restart = decoded.restart;
     let run = RunSnapshot {
@@ -705,10 +702,26 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
         },
         ..decoded
     };
-    let mut cartridge = super::Cartridge::from_saved_state(::save_files::SaveFilesState {
+    super::Cartridge::from_saved_state(::save_files::SaveFilesState {
         run: Some(run),
         ..seed
-    });
+    })
+}
+
+fn options_frame(pressed: Set<ControllerButton>, content: &Content) -> super::CartridgeFrame<'_> {
+    super::CartridgeFrame {
+        end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
+        in_flight: pressed,
+        rules: &Rules::REFERENCE,
+        content,
+        intro: flow::modes::IntroCutTiming::Ordinary,
+    }
+}
+
+#[test]
+fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
+    let format = crate::exact::save_files::Format::test_format();
+    let mut cartridge = ceres_arrival_cartridge(&format);
     assert_eq!(
         cartridge.file_start().map(|file| file.begins),
         Some(FileBegins::CeresArrival)
@@ -722,13 +735,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
             .step_with_cartridge_report(
                 (&mut cartridge, &mut clock),
                 &format,
-                &super::CartridgeFrame {
-                    end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
-                    in_flight: pressed,
-                    rules: &Rules::REFERENCE,
-                    content: &content,
-                    intro: flow::modes::IntroCutTiming::Ordinary,
-                },
+                &options_frame(pressed, &content),
             )
             .unwrap();
         if report.music.active == super::Mode::Arrival {
@@ -835,23 +842,23 @@ fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
     assert_eq!(run.cartridge.started().unwrap().profile.settings, moonwalk);
 }
 
-#[test]
-fn the_arrival_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
-    use crate::exact::save_files::{Format, Unencodable};
+fn rebound_after_refusal(
+    format: &crate::exact::save_files::Format,
+    hands_on: save_files::FrameOfWork,
+) -> super::Cartridge {
+    use crate::exact::save_files::Unencodable;
     use crate::production::save_files::Fault as SaveFault;
     use ::save_files::{BatteryImage, EncodedRun};
-    use save_files::{FlightFrame, FrameOfWork, SaveFormat};
+    use save_files::SaveFormat;
     use types::save_files::{Binding, Control};
-    let format = Format::test_format();
-    let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
+    let mut cartridge = super::Cartridge::power_on(format, &BatteryImage::zeroed());
     cartridge.state.active = Some(Slot::First);
     let mut run = format.decode(&EncodedRun::zeroed());
     run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::Start);
     cartridge.state.run = Some(run.clone());
     let before = cartridge.clone();
-    let hands_on = FrameOfWork::Flight(FlightFrame::HandsOn);
     assert_eq!(
-        cartridge.frame_end(&format, hands_on, scenes::cut::CutEnd::Finished),
+        cartridge.frame_end(format, hands_on, scenes::cut::CutEnd::Finished),
         Err(Fault::Cartridge(SaveFault::Unencodable(Unencodable(
             ControllerButton::Start
         ))))
@@ -859,6 +866,15 @@ fn the_arrival_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
     assert_eq!(cartridge, before, "a refused save changes nothing");
     run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::X);
     cartridge.state.run = Some(run);
+    cartridge
+}
+
+#[test]
+fn the_arrival_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
+    use save_files::{FlightFrame, FrameOfWork};
+    let format = crate::exact::save_files::Format::test_format();
+    let hands_on = FrameOfWork::Flight(FlightFrame::HandsOn);
+    let mut cartridge = rebound_after_refusal(&format, hands_on);
     let mut continuous = cartridge.clone();
     continuous
         .frame_end(&format, hands_on, scenes::cut::CutEnd::Finished)
@@ -953,7 +969,6 @@ fn boot_checkpoints_require_a_reachable_timeline_position() {
     use crate::production::AdmissionFault;
     use scenes::boot::{LogoHoldFrames, PowerOnState};
     use types::program::{At, Cursor, Frames, StepIndex};
-
     let opening = power_on_production();
     let restore = |position| {
         let state = State::PowerOn(PowerOnState {
