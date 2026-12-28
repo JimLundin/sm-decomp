@@ -72,7 +72,7 @@ fn rejects_invalid_arrival_preparation_atomically() {
 #[test]
 fn rejects_an_invalid_restored_transfer_cursor_without_queueing() {
     let uploads = EnemyUploads::Staged {
-        source: vec![0; ENEMY_SHEET_BYTES].into_boxed_slice(),
+        source: std::iter::repeat_n(0, ENEMY_SHEET_BYTES).collect(),
         queued: 1,
     };
     let mut restored: EnemyUploads =
@@ -182,7 +182,7 @@ fn check_placement(
 ) {
     let page = super::index(super::Room(super::RoomTarget::SpritePage));
     let mut staged = staged(requests);
-    let mut words = vec![0x369c; page.checked_add(64).unwrap()];
+    let mut words: Vec<u16> = std::iter::repeat_n(0x369c, page.checked_add(64).unwrap()).collect();
     assert_eq!(staged.prepare(sheets), Some(()));
     assert_eq!(
         install_tiles(&mut words, &direct(requests), sheets, RoomDisplay::Encode),
@@ -293,7 +293,7 @@ fn check_late_refusal(sheets: &EnemySheets, last: TileRef, prior: &[u16]) {
 #[test]
 fn late_sheet_refusal_preserves_waiting_plan_and_direct_memory() {
     let page = super::index(super::Room(super::RoomTarget::SpritePage));
-    let prior = vec![0x1734; page.checked_add(64).unwrap()];
+    let prior: Vec<u16> = std::iter::repeat_n(0x1734, page.checked_add(64).unwrap()).collect();
     check_late_refusal(&trial_sheets(Tile(repeat([19; 8]))), TileRef(3), &prior);
     check_late_refusal(
         &trial_sheets(Tile(repeat([6; 8]))),

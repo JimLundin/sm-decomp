@@ -64,7 +64,7 @@ fn a_frame_without_turns_or_service_only_queues_its_offers() {
         .unwrap()
         .audio
         .unwrap();
-    assert!(report.service.values().all(Option::is_none));
+    assert_eq!(report.service.values().flatten().next(), None);
     let state = production.transport().unwrap();
     assert_eq!(
         state.sender.senders[SoundGroup::Contact]
@@ -201,11 +201,12 @@ fn held_service_reports_each_clear_and_the_rejected_offer() {
         .audio
         .unwrap();
     assert_eq!(report.offers[0].result, EffectDisposition::Disabled);
-    assert!(
+    assert_eq!(
         report
             .service
             .values()
-            .all(|write| *write == Some(Request::Absent))
+            .find(|write| !matches!(write, Some(Request::Absent))),
+        None
     );
     let state = production.transport().unwrap();
     assert_eq!(

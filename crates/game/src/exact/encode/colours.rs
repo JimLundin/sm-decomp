@@ -2,8 +2,8 @@ use crate::state::video::{CgramWord, ColourCoverage, ColourWrite, FixedColour};
 use render::{Colour, PALETTE_SLOTS, Palette};
 
 #[must_use]
-pub fn palette(palette: &Palette) -> [CgramWord; PALETTE_SLOTS] {
-    palette.0.map(|colour| CgramWord(colour.bits()))
+pub fn palette(&Palette(colours): &Palette) -> [CgramWord; PALETTE_SLOTS] {
+    colours.map(|colour| CgramWord(colour.bits()))
 }
 
 pub(crate) fn read_palette(words: &[CgramWord; PALETTE_SLOTS]) -> Option<Palette> {
