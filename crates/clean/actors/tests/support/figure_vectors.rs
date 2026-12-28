@@ -29,7 +29,7 @@ use render::sprite::{
 use serde::Deserialize;
 use types::ceres_shaft::ShaftView;
 use types::program::Frames;
-use types::{ContactBoxOffsets, Flip, Hitbox, Pair, Side};
+use types::{ContactBoxOffsets, Flip, Hitbox, Pair, Px, Side};
 use vector_file::NonEmpty;
 
 use super::picture::empty_art;
@@ -49,10 +49,10 @@ fn admitted_picture_keys_select_their_authored_figures() {
     };
     for (index, authored) in art.tips.iter().enumerate() {
         let look = TailTipLook::new(u8::try_from(index).unwrap()).unwrap();
-        assert!(core::ptr::eq(
-            art.figure(PictureFigure::Tip(look)),
-            authored
-        ));
+        assert_eq!(
+            core::ptr::from_ref(art.figure(PictureFigure::Tip(look))),
+            core::ptr::from_ref(authored)
+        );
     }
     assert_eq!(
         TailTipLook::new(u8::try_from(art.tips.len()).unwrap()),
@@ -64,10 +64,10 @@ fn admitted_picture_keys_select_their_authored_figures() {
     ] {
         for (index, authored) in figures.iter().enumerate() {
             let beat = WingBeat::new(u8::try_from(index).unwrap()).unwrap();
-            assert!(core::ptr::eq(
-                art.figure(PictureFigure::Wings { facing, beat }),
-                authored
-            ));
+            assert_eq!(
+                core::ptr::from_ref(art.figure(PictureFigure::Wings { facing, beat })),
+                core::ptr::from_ref(authored)
+            );
         }
         assert_eq!(WingBeat::new(u8::try_from(figures.len()).unwrap()), None);
     }
@@ -81,7 +81,10 @@ fn admitted_picture_keys_select_their_authored_figures() {
         vents.puffs[facing] = core::array::from_fn(point_figure);
         for (index, authored) in vents.puffs[facing].iter().enumerate() {
             let look = PuffFigure::new(u8::try_from(index).unwrap().strict_add(1)).unwrap();
-            assert!(core::ptr::eq(vents.puff(facing, look), authored));
+            assert_eq!(
+                core::ptr::from_ref(vents.puff(facing, look)),
+                core::ptr::from_ref(authored)
+            );
         }
         let beyond = u8::try_from(vents.puffs[facing].len())
             .unwrap()
@@ -301,14 +304,15 @@ impl SteamVector {
         );
     }
 
-    fn check_case(&self, content: &VentContent, case: &SteamCase) {
-        let position = crate::point(self.at);
-        let camera = crate::point(self.camera);
-        let her = Her {
+    fn her(&self) -> Her {
+        Her {
             position: crate::point(self.her.position),
             body: crate::point(self.her.body),
             protection: self.her.protection,
-        };
+        }
+    }
+
+    fn pivot(&self) -> Pair<Px> {
         let [dx, dy] = self.drawing_offset;
         let pivot_axis = |anchor: u16, offset: i32| {
             u16::try_from(i32::from(anchor).strict_add(offset.strict_mul(2))).unwrap()
@@ -316,8 +320,16 @@ impl SteamVector {
         let Pair {
             x: Wrapping(x),
             y: Wrapping(y),
-        } = position;
-        let pivot = crate::point([pivot_axis(x, dx), pivot_axis(y, dy)]);
+        } = crate::point(self.at);
+        crate::point([pivot_axis(x, dx), pivot_axis(y, dy)])
+    }
+
+    fn check_case(&self, content: &VentContent, case: &SteamCase) {
+        let position = crate::point(self.at);
+        let camera = crate::point(self.camera);
+        let her = self.her();
+        let [dx, dy] = self.drawing_offset;
+        let pivot = self.pivot();
         let cursor = |saved: &PuffCursorRow| {
             content
                 .programs
@@ -343,23 +355,32 @@ impl SteamVector {
         assert_eq!(u8::from(touch.is_some()), case.hit_count);
         assert_eq!(vent.offset.0, Pair { x: dx, y: dy });
         assert_eq!(vent.vent.phase, VentPhase::Playing(cursor(&case.remaining)));
-        let request = vent
-            .draw(content, DrawView(camera.into()), || VENT_STYLE)
-            .unwrap();
-        assert!(core::ptr::eq(
-            request.figure,
-            content.figures.puff(case.facing, case.figure)
-        ));
-        let frame = frame(
-            budget::Rules::REFERENCE,
-            &SpriteFrameOrder::only(ACTOR_LAYER),
-            &[request],
-        );
-        assert_eq!(
-            frame.writes.iter().map(drawn_point).collect::<Vec<_>>(),
-            [case.draw]
-        );
+        check_steam_draw(&mut vent, content, case, camera);
     }
+}
+
+fn check_steam_draw(
+    vent: &mut MountedVent,
+    content: &VentContent,
+    case: &SteamCase,
+    camera: Pair<Px>,
+) {
+    let request = vent
+        .draw(content, DrawView(camera.into()), || VENT_STYLE)
+        .unwrap();
+    assert_eq!(
+        core::ptr::from_ref(request.figure),
+        core::ptr::from_ref(content.figures.puff(case.facing, case.figure))
+    );
+    let frame = frame(
+        budget::Rules::REFERENCE,
+        &SpriteFrameOrder::only(ACTOR_LAYER),
+        &[request],
+    );
+    assert_eq!(
+        frame.writes.iter().map(drawn_point).collect::<Vec<_>>(),
+        [case.draw]
+    );
 }
 
 #[derive(Deserialize)]
@@ -450,14 +471,13 @@ impl DoorVector {
         let [movement_box] = blocking
             .as_array()
             .expect("only the placed door blocks movement");
-        let shot_target = match door.shot_contact(&adjusted, program) {
-            Some(DoorContact::Box(shot_target)) => shot_target,
-            Some(DoorContact::Passable | DoorContact::WithoutFigure) | None => {
-                panic!("the door is solid")
-            }
-        };
+        assert_eq!(
+            door.shot_contact(&adjusted, program),
+            Some(DoorContact::Box(hitbox)),
+            "the door is solid"
+        );
         assert_eq!(*movement_box, hitbox);
-        assert_eq!(shot_target, hitbox);
+        let shot_target = hitbox;
         for shot in &self.shots {
             let figure = Hitbox {
                 centre: crate::point(shot.centre),
@@ -715,7 +735,13 @@ impl PartDrawVector {
             self.parts.first().boxes
         );
         let rendered = frame(budget, &order, &body_draw.requests);
-        assert!(rendered.writes.iter().all(|piece| piece.request.0 != 0));
+        assert_eq!(
+            rendered
+                .writes
+                .iter()
+                .position(|piece| piece.request.0 == 0),
+            None
+        );
     }
 }
 

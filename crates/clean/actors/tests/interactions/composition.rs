@@ -210,20 +210,39 @@ fn passage_selects_the_starting_lock_and_hold_does_not_visit_contributors() {
         OverlayVisit::Visited,
         ElevatorAtStart::Locked,
     );
-    let preparation = match opportunity {
-        ShaftPictureOpportunity::Prepare(preparation) => preparation,
-        ShaftPictureOpportunity::Hold => {
-            panic!("passage with an overlay turn prepares independently of ordinary room work")
-        }
-    };
+    let preparation = ShaftPreparation::Passage(BodyChoice::Standing);
+    assert_eq!(
+        opportunity,
+        ShaftPictureOpportunity::Prepare(preparation),
+        "passage with an overlay turn prepares independently of ordinary room work"
+    );
 
     assert_eq!(preparation.body_choice(), BodyChoice::Standing);
-    assert!(preparation.includes(ShaftPictureOrder::Body(BodyChoice::Standing)));
-    assert!(!preparation.includes(ShaftPictureOrder::Body(BodyChoice::Ordinary)));
-    assert!(preparation.includes(ShaftPictureOrder::HeldBody));
-    assert!(!preparation.includes(ShaftPictureOrder::Countdown));
-    assert!(!preparation.dust_visit());
+    let orders = [
+        ShaftPictureOrder::Body(BodyChoice::Standing),
+        ShaftPictureOrder::Body(BodyChoice::Ordinary),
+        ShaftPictureOrder::HeldBody,
+        ShaftPictureOrder::Countdown,
+    ];
+    assert_eq!(
+        orders
+            .into_iter()
+            .filter(|&order| preparation.includes(order))
+            .collect::<Vec<_>>(),
+        [
+            ShaftPictureOrder::Body(BodyChoice::Standing),
+            ShaftPictureOrder::HeldBody
+        ]
+    );
+    assert_eq!(
+        Some(preparation).filter(|prepared| prepared.dust_visit()),
+        None
+    );
 
+    check_idle_hold();
+}
+
+fn check_idle_hold() {
     let held = ShaftPictureOpportunity::for_turn(
         ShaftRoute::Passage,
         OverlayVisit::Skipped,
