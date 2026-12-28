@@ -298,6 +298,14 @@ struct SamusAssetRows {
     chest: Chest,
 }
 
+const fn art_figure(art: &PoseArt) -> Figure {
+    art.figure
+}
+
+const fn unkeyed_id(pose: &Unkeyed) -> PoseId {
+    pose.id
+}
+
 impl TryFrom<SamusAssetRows> for SamusAssets {
     type Error = &'static str;
 
@@ -314,9 +322,9 @@ impl SamusAssets {
         chest: Chest,
     ) -> Result<Self, &'static str> {
         let by_figure =
-            super::positions(&clips, |clip| clip.figure).map_err(|_| "duplicate Samus pose art")?;
-        let by_id = super::positions(&unkeyed, |pose| pose.id)
-            .map_err(|_| "duplicate unkeyed Samus pose")?;
+            super::positions(&clips, art_figure).map_err(|_| "duplicate Samus pose art")?;
+        let by_id =
+            super::positions(&unkeyed, unkeyed_id).map_err(|_| "duplicate unkeyed Samus pose")?;
         Ok(Self {
             sheet,
             clips,

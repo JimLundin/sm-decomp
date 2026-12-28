@@ -19,10 +19,14 @@ pub struct SamusPalettes {
     pub beams: Vec<BeamPalette>,
 }
 
+const fn black_suit(_: Suit) -> RowColours {
+    BLACK_ROW
+}
+
 impl Default for SamusPalettes {
     fn default() -> Self {
         Self {
-            suits: EnumMap::from_fn(|_| BLACK_ROW),
+            suits: EnumMap::from_fn(black_suit),
             hurt: BLACK_ROW,
             cinematic_grey: BLACK_ROW,
             beams: Vec::new(),

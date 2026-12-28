@@ -106,6 +106,10 @@ pub struct FigureClip {
     pub clip: Clip,
 }
 
+const fn clip_figure(entry: &FigureClip) -> Figure {
+    entry.figure
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "ClipRows")]
 pub struct Clips {
@@ -141,7 +145,7 @@ impl FigureClip {
 
 impl Clips {
     pub fn new(figures: Vec<FigureClip>, paces: Paces) -> Result<Self, Figure> {
-        let by_figure = super::super::positions(&figures, |entry| entry.figure)?;
+        let by_figure = super::super::positions(&figures, clip_figure)?;
         Ok(Self {
             figures,
             paces,

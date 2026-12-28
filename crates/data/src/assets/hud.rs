@@ -23,11 +23,15 @@ pub struct HudPictures {
 
 #[must_use]
 pub fn passage_colour_groups() -> [ColourGroup; render::PALETTE_SLOTS] {
-    std::array::from_fn(|index| match index {
+    std::array::from_fn(passage_colour_group)
+}
+
+const fn passage_colour_group(index: usize) -> ColourGroup {
+    match index {
         9 | 10 | 13 | 14 | 17..=19 | 29 => ColourGroup::Lit,
         20..=23 | 28 => ColourGroup::Icon,
         209 | 210 | 212 | 221 => ColourGroup::Timer,
         196 => ColourGroup::Visor,
         _ => ColourGroup::Other,
-    })
+    }
 }

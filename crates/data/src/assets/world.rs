@@ -263,6 +263,14 @@ pub enum Inconsistent {
     MissingEnemySheet(RoomId, EnemyTileSource),
 }
 
+const fn room_id(room: &Room) -> RoomId {
+    room.id
+}
+
+const fn doorway_id(doorway: &Doorway) -> DoorwayId {
+    doorway.id
+}
+
 fn repeated<T, K: Copy + PartialEq>(items: &[T], key: impl Fn(&T) -> K) -> Option<K> {
     items
         .iter()
@@ -297,11 +305,11 @@ impl World {
             doorways,
             enemy_sheets,
         } = self;
-        match repeated(rooms, |room| room.id) {
+        match repeated(rooms, room_id) {
             Some(id) => Err(Inconsistent::RepeatedRoom(id)),
             None => Ok(()),
         }?;
-        match repeated(doorways, |doorway| doorway.id) {
+        match repeated(doorways, doorway_id) {
             Some(id) => Err(Inconsistent::RepeatedDoorway(id)),
             None => Ok(()),
         }?;

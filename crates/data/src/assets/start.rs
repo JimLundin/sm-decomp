@@ -98,10 +98,13 @@ fn name_place(
     }
 }
 
+const fn place_key(place: &StartPlace) -> StartKey {
+    place.key
+}
+
 impl Starts {
     pub fn new(places: Vec<StartPlace>, named: Vec<NamedStartRow>) -> Result<Self, InvalidContent> {
-        let by_place =
-            super::positions(&places, |place| place.key).map_err(InvalidContent::Start)?;
+        let by_place = super::positions(&places, place_key).map_err(InvalidContent::Start)?;
         let by_name = named_places(&named, &by_place)?;
         Ok(Self {
             places,

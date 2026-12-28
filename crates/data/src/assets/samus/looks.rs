@@ -14,7 +14,11 @@ pub const FIGURES: Registry<Figure> = Registry::new(
         "samus.crouching.right",
         "samus.crouching.left",
     ],
-    |index| Figure {
+    still_figure,
+);
+
+const fn still_figure(index: u16) -> Figure {
+    Figure {
         sprite: Sprite::Plain,
         pose: Pose {
             body: if index < 2 {
@@ -32,8 +36,8 @@ pub const FIGURES: Registry<Figure> = Registry::new(
             gun: Gun::Stowed,
             legs: Legs::Together,
         },
-    },
-);
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NamedStep {
