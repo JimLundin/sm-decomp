@@ -261,6 +261,7 @@ struct Seen {
     candidate: Option<Sample>,
 }
 
+#[derive(Debug, PartialEq)]
 struct DoorRead {
     candidate: Sample,
     camera: Camera,
@@ -578,7 +579,7 @@ fn check_ordinary(row: &OrdinaryVector, player: PlayerTurn) {
                 Some(&refused),
                 "{id}: no visit after the refusal"
             );
-            assert!(run.room.door_read.is_none(), "{id}: doorway withheld");
+            assert_eq!(run.room.door_read, None, "{id}: doorway withheld");
         }
         None => check_completed(id, player, &run),
     }

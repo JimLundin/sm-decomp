@@ -1040,7 +1040,15 @@ fn a_pending_trigger_runs_while_both_player_and_camera_time_are_held() {
     assert_eq!(resumed.camera.position(), stopped_at);
     assert_eq!(resumed.blocks.screens.kinds[2], ScreenKind::Open);
     assert_eq!(held.requests, []);
-    assert!(!resumed.blocks.places.0.contains(&Place::HeldUntilRun));
+    assert_eq!(
+        resumed
+            .blocks
+            .places
+            .0
+            .iter()
+            .position(|place| place == &Place::HeldUntilRun),
+        None
+    );
 }
 
 #[test]
