@@ -193,24 +193,30 @@ const BOOSTED_RUNNING_DELAYS: RomAddress = RomAddress::new(0x91, 0xB5DE);
 
 const PACE_LIMIT: usize = 0x20;
 
+fn pace(reader: Reader<'_>, pointer: RomAddress) -> Result<Vec<u8>, Refused> {
+    let list = reader.tail(RomAddress::new(LIST_BANK, reader.word(pointer)?))?;
+    Ok(list
+        .iter()
+        .take(PACE_LIMIT)
+        .take_while(|&&byte| (byte & 0x80) == 0)
+        .copied()
+        .collect())
+}
+
+fn boosted_pace(read: Reader<'_>, index: usize) -> Result<Vec<u8>, Refused> {
+    let name = format!("Samus boosted running pace {index}");
+    let record_reader = read.record(&name);
+    let pointer = record_reader.advance(BOOSTED_RUNNING_DELAYS, index.wrapping_mul(2))?;
+    pace(record_reader, pointer)
+}
+
 pub fn paces(rom: Lorom<'_>) -> Result<RunPaces, Refused> {
     let read = Reader::new(rom, "Samus running pace");
-    let pace = |reader: Reader<'_>, pointer| -> Result<Vec<u8>, Refused> {
-        let list = reader.tail(RomAddress::new(LIST_BANK, reader.word(pointer)?))?;
-        Ok(list
-            .iter()
-            .take(PACE_LIMIT)
-            .take_while(|&&byte| (byte & 0x80) == 0)
-            .copied()
-            .collect())
-    };
-    let mut boosted: [Vec<u8>; BOOST_STAGES] = Default::default();
-    for (index, slot) in boosted.iter_mut().enumerate() {
-        let name = format!("Samus boosted running pace {index}");
-        let record_reader = read.record(&name);
-        let pointer = record_reader.advance(BOOSTED_RUNNING_DELAYS, index.wrapping_mul(2))?;
-        *slot = pace(record_reader, pointer)?;
-    }
+    let boosted = (0..BOOST_STAGES)
+        .map(|index| boosted_pace(read, index))
+        .collect::<Result<Vec<Vec<u8>>, Refused>>()?
+        .try_into()
+        .map_err(|_| read.refused(Why::Layout))?;
     Ok(RunPaces {
         plain: pace(read, RUNNING_DELAYS)?,
         boosted,
