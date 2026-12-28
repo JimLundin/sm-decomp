@@ -201,7 +201,7 @@ impl<'a> SceneReader<'a> {
         let first = self.read_frame(&mut list)?;
         let rest = (1..count)
             .map(|_| self.read_frame(&mut list))
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<Vec<Frame>, Refused>>()?;
         let clip = Clip { first, rest };
         let _ = duration(self.read, &clip)?;
         Ok(clip)

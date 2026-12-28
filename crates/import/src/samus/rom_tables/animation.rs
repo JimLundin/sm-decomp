@@ -163,7 +163,7 @@ pub fn delays(rom: Lorom<'_>, poses: &Poses) -> Result<AnimationDelays, Refused>
             let pose = PoseId(index);
             list_at(record_reader, pointer, reached(poses, pose))
         })
-        .collect::<Result<_, _>>()?;
+        .collect::<Result<Vec<DelayList>, Refused>>()?;
     let running = list_at(
         read.record("Samus running animation delays"),
         RUNNING_DELAYS,

@@ -43,7 +43,7 @@ pub fn load(rom: Lorom<'_>) -> Result<AreaMaps, Refused> {
                     .and_then(|&word| crate::hud::look(word))
                     .ok_or_else(|| read.refused(Why::Layout))
             })
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<Vec<data::assets::start::Look>, Refused>>()?;
         let bitmap_record = format!("{area:?} map station bitmap");
         let bitmap_reader = read.record(&bitmap_record);
         let pointer_entry = bitmap_reader.advance(

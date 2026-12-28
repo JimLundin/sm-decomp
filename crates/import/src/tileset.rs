@@ -72,7 +72,7 @@ pub fn import(rom: Lorom<'_>, world: &World) -> Result<Tilesets, Refused> {
                 block_source: block_source(world, id)?,
             })
         })
-        .collect::<Result<_, _>>()?;
+        .collect::<Result<Vec<Tileset>, Refused>>()?;
     Ok(Tilesets { shared, sets })
 }
 

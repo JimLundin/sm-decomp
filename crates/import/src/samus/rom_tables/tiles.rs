@@ -115,7 +115,7 @@ pub(in crate::samus) fn load(
             let bytes = read.array(address)?;
             Ok(decode_definition(bytes))
         })
-        .collect::<Result<Vec<_>, Refused>>()?;
+        .collect::<Result<Vec<TileDefinition>, Refused>>()?;
     let id = |pointer| -> Result<TileDefinitionId, Refused> {
         definition_at_pointer(&pointers, pointer).map_err(|why| read.refused(why))
     };
@@ -130,9 +130,9 @@ pub(in crate::samus) fn load(
                         bottom: frame.bottom.map(id).transpose()?,
                     })
                 })
-                .collect::<Result<Vec<_>, Refused>>()
+                .collect::<Result<Vec<FrameTiles>, Refused>>()
         })
-        .collect::<Result<_, _>>()?;
+        .collect::<Result<Vec<Vec<FrameTiles>>, Refused>>()?;
     Ok(SamusTiles::with_pointers(frames, pointers, definitions))
 }
 
