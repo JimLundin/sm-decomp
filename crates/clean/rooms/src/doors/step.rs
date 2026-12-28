@@ -349,7 +349,13 @@ impl Passage {
     fn hold_before_slide(&mut self, scene: &mut Scene, report: &mut Report, rules: &Rules) {
         if self.should_request_room() {
             report.ask_load(self.door.doorway);
-        } else if matches!(self.arrival, Some(arrival) if arrival.way == Heading::Up) {
+        } else {
+            self.slide_up(scene, report, rules);
+        }
+    }
+
+    fn slide_up(&mut self, scene: &mut Scene, report: &mut Report, rules: &Rules) {
+        if matches!(self.arrival, Some(arrival) if arrival.way == Heading::Up) {
             self.slide(scene, report, rules);
         }
     }

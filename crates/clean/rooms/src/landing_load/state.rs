@@ -152,9 +152,12 @@ impl<'de> Deserialize<'de> for SpriteProgress {
         }
 
         let Progress { length, accepted } = Progress::deserialize(deserializer)?;
-        Self::new(length, accepted).ok_or_else(|| {
-            serde::de::Error::custom("accepted sprite bytes exceed the upload length")
-        })
+        match Self::new(length, accepted) {
+            Some(progress) => Ok(progress),
+            None => Err(serde::de::Error::custom(
+                "accepted sprite bytes exceed the upload length",
+            )),
+        }
     }
 }
 
