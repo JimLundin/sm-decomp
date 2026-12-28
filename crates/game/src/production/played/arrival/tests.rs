@@ -60,6 +60,19 @@ impl ArrivalCut {
         }
     }
 
+    fn prepare(
+        &mut self,
+        state: &mut crate::production::played::State,
+        passing: &Passing,
+        content: &Content,
+    ) -> Result<Outputs, Fault> {
+        state.prepare(
+            (&mut self.room_video, &mut self.clock, &self.progress),
+            passing,
+            (content, &rules(), super::super::RoomDisplay::Encode),
+        )
+    }
+
     fn step(
         &mut self,
         state: &mut crate::production::played::State,
@@ -143,46 +156,42 @@ fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finis
 
 #[test]
 fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing() {
-    let mut state = preparing(StatusBarWait::NotBegun);
-    let mut room_video = RoomVideo::default();
-    let progress = Progress::default();
-    let mut clock = arrival_clock();
-    let mut content = content();
-    state.health.energy.whole = types::WholeEnergy::new(81).unwrap();
-    let rules = rules();
-    let mut passing = with_readiness(Readiness::FinalMusicWait);
-    assert!(
-        state
-            .prepare(
-                (&mut room_video, &mut clock, &progress),
-                &passing,
-                (&content, &rules, super::super::RoomDisplay::Encode)
-            )
+    let preparing = preparing(StatusBarWait::NotBegun);
+    let mut cut = ArrivalCut::new();
+    let content = content();
+    let health = preparing.health;
+    let energy = health.energy;
+    let mut state = crate::production::played::State {
+        health: player::health::State {
+            energy: player::health::EnergyAmount {
+                whole: types::WholeEnergy::new(81).unwrap(),
+                ..energy
+            },
+            ..health
+        },
+        ..preparing
+    };
+    let music_wait = with_readiness(Readiness::FinalMusicWait);
+    assert_eq!(
+        cut.prepare(&mut state, &music_wait, &content)
             .unwrap()
-            .opening_hud
-            .is_none()
+            .opening_hud,
+        None,
+        "the final music wait shows no opening HUD"
     );
-    passing.admitted.start = Readiness::NotYet;
+    let passing = with_readiness(Readiness::NotYet);
     for _ in 0..19 {
-        assert!(
-            state
-                .prepare(
-                    (&mut room_video, &mut clock, &progress),
-                    &passing,
-                    (&content, &rules, super::super::RoomDisplay::Encode)
-                )
+        assert_eq!(
+            cut.prepare(&mut state, &passing, &content)
                 .unwrap()
-                .opening_hud
-                .is_none()
+                .opening_hud,
+            None,
+            "an unready start shows no opening HUD"
         );
     }
     let before = state.clone();
     assert_eq!(
-        state.prepare(
-            (&mut room_video, &mut clock, &progress),
-            &passing,
-            (&content, &rules, super::super::RoomDisplay::Encode)
-        ),
+        cut.prepare(&mut state, &passing, &content),
         Err(super::Fault::HudStartup)
     );
     assert_eq!(state, before);
@@ -192,45 +201,34 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
         upper_row: repeat(tile),
         lower_rows: hud::HudGrid::filled(tile),
     };
-    content.opening_hud = Some((opening, repeat(repeat(hud::PreviewCell::Empty))));
-    let output = state
-        .prepare(
-            (&mut room_video, &mut clock, &progress),
-            &passing,
-            (&content, &rules, super::super::RoomDisplay::Encode),
-        )
-        .unwrap();
+    let with_opening = Content {
+        opening_hud: Some((opening, repeat(repeat(hud::PreviewCell::Empty)))),
+        ..content
+    };
+    let output = cut.prepare(&mut state, &passing, &with_opening).unwrap();
     assert_eq!(output.opening_hud, Some(opening.upper_row));
     assert_eq!(state.hud.shown.energy, 81);
     assert_eq!(state.arrival.arrival.status_bar, StatusBarWait::Up);
     assert_eq!(
         state.palette.target.0[192..208],
-        content.start.own.0,
+        with_opening.start.own.0,
         "her block's goal takes the start's own as the status bar goes up"
     );
     let published = state.hud.clone();
-    assert!(
-        state
-            .prepare(
-                (&mut room_video, &mut clock, &progress),
-                &passing,
-                (&content, &rules, super::super::RoomDisplay::Encode)
-            )
+    assert_eq!(
+        cut.prepare(&mut state, &passing, &with_opening)
             .unwrap()
-            .opening_hud
-            .is_none()
+            .opening_hud,
+        None,
+        "the opening HUD is published once"
     );
-    passing.admitted.start = Readiness::Ready;
-    assert!(
-        state
-            .prepare(
-                (&mut room_video, &mut clock, &progress),
-                &passing,
-                (&content, &rules, super::super::RoomDisplay::Encode)
-            )
+    let ready = with_readiness(Readiness::Ready);
+    assert_eq!(
+        cut.prepare(&mut state, &ready, &with_opening)
             .unwrap()
-            .opening_hud
-            .is_none()
+            .opening_hud,
+        None,
+        "a ready start does not publish the opening HUD again"
     );
     assert_eq!(state.hud, published);
 }
@@ -275,15 +273,13 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     assert_eq!(arriving.samus.movement.pose.facing, types::Facing::Screen);
     assert!(arriving.station.pad_and_cover.holds_her());
     let screen = arriving.palette.current.0;
-    assert!(
-        screen[191..193]
-            .iter()
-            .all(|colour| colour.bits() == 0x7fff)
+    assert_eq!(
+        Vec::from_iter(screen[191..193].iter().map(|colour| colour.bits())),
+        [0x7fff; 2]
     );
-    assert!(
-        screen[193..208]
-            .iter()
-            .all(|colour| colour.bits() == 0x0123)
+    assert_eq!(
+        Vec::from_iter(screen[193..208].iter().map(|colour| colour.bits())),
+        [0x0123; 15]
     );
     assert_eq!(screen[223], render::Colour::BLACK);
     assert_eq!(
@@ -323,7 +319,7 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     };
     let mut arriving = preparing(StatusBarWait::Up);
     let mut cut = ArrivalCut::new();
-    let mut passing = with_readiness(Readiness::Ready);
+    let passing = with_readiness(Readiness::Ready);
     let mut step = |state: &mut crate::production::played::State, crossing: &Passing| {
         cut.step(
             state,
@@ -338,17 +334,17 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     let _ = step(&mut arriving, &passing).unwrap();
     assert!(arriving.station.pad_and_cover.holds_her());
     let created = arriving.samus.movement.pose;
-    passing.admitted.start = Readiness::NotYet;
+    let not_yet = with_readiness(Readiness::NotYet);
     let mut held = 1;
     while arriving.station.pad_and_cover.holds_her() {
         assert!(held < 600, "the pad lets her go");
-        let _ = step(&mut arriving, &passing).unwrap();
+        let _ = step(&mut arriving, &not_yet).unwrap();
         assert_eq!(arriving.samus.movement.pose, created, "her moves don't run");
         held += 1;
     }
     let before = arriving.clone();
     assert_eq!(
-        step(&mut arriving, &passing),
+        step(&mut arriving, &not_yet),
         Err(crate::production::played::Fault::Player(
             player::Unplayed::Body(created)
         ))

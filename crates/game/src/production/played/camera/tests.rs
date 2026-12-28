@@ -21,19 +21,23 @@ fn a_held_frame_reads_her_as_her_motion_last_left_her() {
         travel: Travel::Backwards,
         ascent: Ascent::Rising,
     };
+    let samus = initial.samus.movement.position;
+    let station = initial.station;
     let mut state = super::super::State {
         camera: restored(initial.camera, LeadSetting::Ahead, last_read),
+        station: crate::production::played::station::State {
+            pad_and_cover: PadAndCover::arrival(
+                Pair {
+                    x: samus.x.pixel(),
+                    y: samus.y.pixel(),
+                },
+                &rules().ceres,
+            )
+            .pad_and_cover,
+            ..station
+        },
         ..initial
     };
-    let samus = state.samus.movement.position;
-    state.station.pad_and_cover = PadAndCover::arrival(
-        Pair {
-            x: samus.x.pixel(),
-            y: samus.y.pixel(),
-        },
-        &rules().ceres,
-    )
-    .pad_and_cover;
 
     let output = play(&mut state, types::button::RIGHT, Stage::Calm).unwrap();
     assert_eq!(output.movement, None, "output.movement must be None");

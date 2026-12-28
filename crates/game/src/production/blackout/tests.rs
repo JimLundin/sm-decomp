@@ -157,7 +157,11 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
             .advance((&mut video, &mut cartridge, &mut clock), cut, &content)
             .unwrap();
         assert_eq!(report.dispatch, None, "report.dispatch must be None");
-        assert!(state.validate((Some(&video), &cartridge), &content).is_ok());
+        assert_eq!(
+            state.validate((Some(&video), &cartridge), &content).err(),
+            None,
+            "the advanced state must validate"
+        );
         let bytes = canonical::try_to_bytes(&state).unwrap();
         assert_eq!(canonical::from_bytes::<State>(&bytes).unwrap(), state);
     }
@@ -172,7 +176,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         state.owners.scene.published.timer_sprites,
         [TimerSprite(31)]
     );
-    assert!(
+    assert_eq!(
         state
             .advance(
                 (&mut video, &mut cartridge, &mut clock),
@@ -184,8 +188,9 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
                 &content
             )
             .unwrap()
-            .dispatch
-            .is_none()
+            .dispatch,
+        None,
+        "an interrupted cut must not dispatch"
     );
     let mut invalid = video.clone();
     invalid.memory.cgram.last_mut().unwrap().0 = 0x8000;
@@ -202,12 +207,13 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         .dispatch
         .unwrap();
     assert_eq!(dispatch.colours.0.last(), Some(&grey));
-    assert!(
+    assert_eq!(
         state
             .advance((&mut video, &mut cartridge, &mut clock), new, &content)
             .unwrap()
-            .dispatch
-            .is_none()
+            .dispatch,
+        None,
+        "an unchanged picture must not dispatch again"
     );
 }
 

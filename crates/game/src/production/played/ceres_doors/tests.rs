@@ -42,14 +42,15 @@ fn opening_ends(placement: DoorPlacement) -> CeresDoor {
 fn a_door_that_opens_this_frame_still_blocks_her_moves() {
     let mut blocked = state(Vec::from([opening_ends(DoorPlacement::NearSamus)]));
     let _ = play(&mut blocked, types::button::RIGHT, Stage::Calm).unwrap();
-    assert!(
+    assert_eq!(
         blocked
             .station
             .doors()
             .next()
             .unwrap()
-            .blocking(&rules().ceres, &content().door_program)
-            .is_none()
+            .blocking(&rules().ceres, &content().door_program),
+        None,
+        "the door has opened by the end of the frame"
     );
     let mut open = state(Vec::from([DoorPlacement::NearSamus.door(Phase::Open, 2)]));
     let _ = play(&mut open, types::button::RIGHT, Stage::Calm).unwrap();
@@ -125,11 +126,22 @@ fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
     use crate::production::played::room_video::RoomVideo;
     use session::progress::Progress;
 
-    let mut room = state_at_stage(
+    let staged = state_at_stage(
         Vec::from([opening_ends(DoorPlacement::NearSamus)]),
         Stage::Escape,
     );
-    room.samus.figure.sprite = player::pose::Sprite::OtherSuit;
+    let samus = staged.samus;
+    let figure = samus.figure;
+    let mut room = crate::production::played::State {
+        samus: player::State {
+            figure: player::appearance::Figure {
+                sprite: player::pose::Sprite::OtherSuit,
+                ..figure
+            },
+            ..samus
+        },
+        ..staged
+    };
     let mut video = RoomVideo::default();
     let mut clock = clock();
     let mut progress = Progress::default();
