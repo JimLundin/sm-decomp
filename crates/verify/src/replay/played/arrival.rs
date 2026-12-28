@@ -130,12 +130,14 @@ impl Preparation {
 
     pub(super) fn at(&self, place: RowLocation<&str>, cut: u64) -> Result<Readiness, Outcome> {
         let row = place.row;
-        if row != self.row {
-            return Err(Outcome::Unsupported {
+        if row == self.row {
+            Ok(())
+        } else {
+            Err(Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("room preparation timing for {row}"),
-            });
-        }
+            })
+        }?;
         let Some(&(_, work)) = self.work.iter().find(|&&(at, _)| at == place.local_cut) else {
             return Ok(Readiness::NotYet);
         };

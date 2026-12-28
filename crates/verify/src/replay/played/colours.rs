@@ -47,9 +47,11 @@ pub(super) fn compare_publication(
 ) -> Result<(), Outcome> {
     let native = current.cgram.iter().copied();
     let actual = published.iter().map(|&CgramWord(word)| word);
-    if current.cgram.len() != published.len() {
-        return Err(data_failure(Some(cut), "displayed room colours"));
-    }
+    if current.cgram.len() == published.len() {
+        Ok(())
+    } else {
+        Err(data_failure(Some(cut), "displayed room colours"))
+    }?;
     if native
         .clone()
         .zip(actual.clone())

@@ -108,11 +108,15 @@ pub(crate) struct Admitted {
 impl Admitted {
     fn validate(&self) -> Result<(), &'static str> {
         if self.item.is_empty() {
-            return Err("an item has no text");
-        }
-        if !self.tags.iter().all(|tag| is_domain_tag(tag)) {
-            return Err("a tag is not a domain tag such as E1");
-        }
+            Err("an item has no text")
+        } else {
+            Ok(())
+        }?;
+        if self.tags.iter().all(|tag| is_domain_tag(tag)) {
+            Ok(())
+        } else {
+            Err("a tag is not a domain tag such as E1")
+        }?;
         match (self.kind, self.issues.as_slice(), self.tags.as_slice()) {
             (Admits::Masked, [], []) => Err("a masked item names no issue and no domain tag"),
             (Admits::Borrowed | Admits::SeedHeld, _, [_, ..]) => {

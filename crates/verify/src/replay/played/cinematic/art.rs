@@ -37,9 +37,11 @@ pub(super) fn check(
             palette: palette.as_slice(),
         },
     };
-    if rgb(words.original.palette, 0)? != rgb(words.produced.palette, 0)? {
-        return Err(differs("backdrop"));
-    }
+    if rgb(words.original.palette, 0)? == rgb(words.produced.palette, 0)? {
+        Ok(())
+    } else {
+        Err(differs("backdrop"))
+    }?;
     if native.main_screen.contains(Layer::Bg1) {
         if native.mode.is_mode7() {
             compare_affine(native, words, cut)?;
@@ -57,15 +59,19 @@ pub(super) fn check(
         let actual = SpritePicture::published(&oam_bytes(&video.memory.oam), &video.committed)?;
         let all = 0..OAM_SPRITES;
         if expected.drawing(all.clone(), words.original.vram)?
-            != actual.drawing(all.clone(), words.produced.vram)?
+            == actual.drawing(all.clone(), words.produced.vram)?
         {
-            return Err(differs("sprite-art"));
-        }
+            Ok(())
+        } else {
+            Err(differs("sprite-art"))
+        }?;
         if expected.colours(all.clone(), words.original.vram, words.original.palette)?
-            != actual.colours(all, words.produced.vram, words.produced.palette)?
+            == actual.colours(all, words.produced.vram, words.produced.palette)?
         {
-            return Err(differs("sprite-colours"));
-        }
+            Ok(())
+        } else {
+            Err(differs("sprite-colours"))
+        }?;
     }
     Ok(())
 }

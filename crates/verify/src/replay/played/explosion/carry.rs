@@ -193,13 +193,17 @@ pub(crate) fn check(
         cut,
         field: format!("departure.{field}"),
     };
-    if clock.random.number != shared_random::RandomNumber(word(record, 0x05e5)?) {
-        return Err(differs("random"));
-    }
+    if clock.random.number == shared_random::RandomNumber(word(record, 0x05e5)?) {
+        Ok(())
+    } else {
+        Err(differs("random"))
+    }?;
     let RecordedRoom { placement, shadow } = room(record)?;
-    if run.departure.entry_door != placement.door {
-        return Err(differs("entry-door"));
-    }
+    if run.departure.entry_door == placement.door {
+        Ok(())
+    } else {
+        Err(differs("entry-door"))
+    }?;
     let room = carry.room.clone();
     let actual_room = Room {
         station: if carry.landing.entrance() == Entrance::LandingSite {
@@ -214,11 +218,15 @@ pub(crate) fn check(
         || Some(placement.maps) != carry.landing.maps()
         || shadow != carry.landing.shadow()
     {
-        return Err(differs("room-map"));
-    }
-    if progress != &crate::replay::progress::decode(&record.wram)? {
-        return Err(differs("progress"));
-    }
+        Err(differs("room-map"))
+    } else {
+        Ok(())
+    }?;
+    if progress == &crate::replay::progress::decode(&record.wram)? {
+        Ok(())
+    } else {
+        Err(differs("progress"))
+    }?;
     let expected_health = crate::replay::health_tail::decode(&record.wram, Some(cut))?;
     let check_health = |health| {
         if health == &expected_health {

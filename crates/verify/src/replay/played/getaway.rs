@@ -31,8 +31,10 @@ struct Opportunity {
 fn input(wram: &[u8], content: &ordinary::Content) -> Result<Opportunity, Outcome> {
     let borrowed = movement::borrowed(wram, wram, content)?;
     if borrowed.is_in_cinematic() || borrowed.is_riding_elevator() {
-        return Err(data_failure(None, "scoped dry room movement"));
-    }
+        Err(data_failure(None, "scoped dry room movement"))
+    } else {
+        Ok(())
+    }?;
     let seed = ordinary::HeldTurn::seed(wram, borrowed.items)?.at_seed(wram)?;
     let inputs = Inputs {
         held: borrowed.held,
@@ -257,9 +259,11 @@ pub(crate) fn run(
     };
     let seed = inputs.record(start)?;
     let mut state = samus::seed(&seed.wram, appearance)?;
-    if movement::getaway(&seed.wram)? != Getaway::Idle {
-        return Err(data_failure(Some(start), "getaway seed before arming"));
-    }
+    if movement::getaway(&seed.wram)? == Getaway::Idle {
+        Ok(())
+    } else {
+        Err(data_failure(Some(start), "getaway seed before arming"))
+    }?;
     let radius = |current: &player::State| {
         movement
             .movement

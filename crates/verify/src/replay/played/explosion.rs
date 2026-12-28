@@ -121,9 +121,11 @@ pub(super) fn through(
     let mut held = 0_u64;
     for cut in cuts {
         let current = rows.record(cut)?;
-        if current.video_frame != previous.video_frame.wrapping_add(1) {
-            return Err(data_failure(Some(cut), "departure row join"));
-        }
+        if current.video_frame == previous.video_frame.wrapping_add(1) {
+            Ok(())
+        } else {
+            Err(data_failure(Some(cut), "departure row join"))
+        }?;
         let observed = crate::replay::departure::ReceivingCut {
             previous: &previous,
             current: &current,

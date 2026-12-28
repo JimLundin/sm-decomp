@@ -276,9 +276,11 @@ fn confirm_publications(events: &[IntroEvent], wram: &[u8]) -> Result<(), Outcom
             | IntroEvent::Flashback(_)
             | IntroEvent::FlashingLightsBegin => true,
         };
-        if !holds {
-            return Err(data_failure(None, "delivery publication mirror"));
-        }
+        if holds {
+            Ok(())
+        } else {
+            Err(data_failure(None, "delivery publication mirror"))
+        }?;
     }
     Ok(())
 }
@@ -453,8 +455,10 @@ fn advance_and_restore(
         frame_fault(intro_fault)
     })?;
     if restored.advance(scene_input.into()).as_ref() != Ok(&output) || &restored != live {
-        return Err(failure());
-    }
+        Err(failure())
+    } else {
+        Ok(())
+    }?;
     let Some(SceneOutputs::Intro(report)) = output.scene else {
         return Err(data_failure(Some(cut), "delivery scene receipt"));
     };

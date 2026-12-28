@@ -188,11 +188,13 @@ pub(crate) fn check_cartridge(
     let image = production
         .battery()
         .ok_or_else(|| data_failure(Some(cut), "departure cartridge"))?;
-    if image.as_slice() != current.sram.as_ref() {
-        return Err(Outcome::Difference {
+    if image.as_slice() == current.sram.as_ref() {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
             cut,
             field: "departure.cartridge".into(),
-        });
-    }
+        })
+    }?;
     Ok(())
 }
