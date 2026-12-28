@@ -619,7 +619,11 @@ fn check_carried(vector: &SavedVector, begun: &SavedArrivalBegun) {
             "{id}: remembered map"
         );
         let ceres = run.maps[Area::Ceres].as_slice();
-        assert!(ceres.iter().all(|&cell| cell == 0), "{id}: Ceres's map");
+        assert_eq!(
+            ceres.iter().position(|&cell| cell != 0),
+            None,
+            "{id}: Ceres's map"
+        );
     }
     if let Some(word) = vector.carried.as_ref().and_then(|row| row.retained_word) {
         assert_eq!(run.profile.retained.0, [word], "{id}: retained word");
@@ -689,10 +693,11 @@ fn check_progression(vector: &SavedVector, begun: &SavedArrivalBegun, work_count
         Light::Full,
         "{id}: play begins at full light"
     );
-    assert!(
+    assert_eq!(
         fading
             .iter()
-            .all(|&light| Light::of(light) == Light::BelowFull),
+            .position(|&light| Light::of(light) != Light::BelowFull),
+        None,
         "{id}"
     );
     let Some(row) = &vector.completion else {

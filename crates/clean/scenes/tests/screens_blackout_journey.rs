@@ -398,7 +398,7 @@ fn saved_ordinary_hud_names_minimap_turn_and_power() {
             ("mini_map_power", format!("{mini_map_power:?}")),
         ] {
             let named = format!("{field} = \"{value}\"");
-            assert!(encoded.contains(&named));
+            assert_ne!(encoded.find(&named), None);
             let former = encoded.replace(&named, &format!("{field} = true"));
             assert_ne!(
                 toml::from_str::<OrdinaryHudInputs>(&former).err(),

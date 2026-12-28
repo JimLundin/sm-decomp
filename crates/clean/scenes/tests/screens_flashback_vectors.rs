@@ -552,7 +552,7 @@ fn flash_row_doc(write: FlashRow) -> FlashRowDoc {
     };
     match write.colours {
         FlashContents::Fill(colour) => {
-            assert!(row.0.iter().all(|&entry| entry == colour));
+            assert_eq!(row.0.iter().position(|&entry| entry != colour), None);
             FlashRowDoc {
                 fill: Some(colour.channels()),
                 ..description

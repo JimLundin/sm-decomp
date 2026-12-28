@@ -1079,12 +1079,13 @@ fn held_draws_uses_the_scene_tracks_to_admit_the_cursor() {
     };
     let station = restore_station(700, ::std::vec::Vec::from([burst]));
 
-    assert!(
+    assert_ne!(
         scene
             .held_draws(&station.scene)
             .unwrap()
             .iter()
-            .any(|draw| draw.subject == DrawSubject::Burst(burst.id))
+            .position(|draw| draw.subject == DrawSubject::Burst(burst.id)),
+        None
     );
     assert_eq!(
         other_scene.held_draws(&station.scene),
@@ -1188,11 +1189,12 @@ fn an_authored_blank_holds_while_drifting_then_ends() {
             report.picture, None,
             "the sky should publish even when the burst is blank"
         );
-        assert!(
-            !report
+        assert_eq!(
+            report
                 .draws
                 .iter()
-                .any(|draw| matches!(draw.subject, DrawSubject::Burst(_)))
+                .position(|draw| matches!(draw.subject, DrawSubject::Burst(_))),
+            None
         );
     };
 
@@ -1223,7 +1225,14 @@ fn an_authored_blank_holds_while_drifting_then_ends() {
     assert_eq!(held_burst.cursor.hold, program::Frames::ONE);
 
     advance(&mut station);
-    assert!(!station.scene.bursts.iter().any(|live| live.id == burst.id));
+    assert_eq!(
+        station
+            .scene
+            .bursts
+            .iter()
+            .position(|live| live.id == burst.id),
+        None
+    );
 }
 
 #[test]

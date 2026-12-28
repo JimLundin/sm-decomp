@@ -314,8 +314,8 @@ fn leaving_snapshots_keep_their_numeric_count() {
             }
         );
         let saved = toml::to_string(&state).unwrap();
-        assert!(saved.contains("countdown = 899"), "{saved}");
-        assert!(saved.contains(&format!("next_dim = {count}")), "{saved}");
+        assert_ne!(saved.find("countdown = 899"), None, "{saved}");
+        assert_ne!(saved.find(&format!("next_dim = {count}")), None, "{saved}");
         assert_eq!(toml::from_str::<TitleState>(&saved).unwrap(), state);
     }
 

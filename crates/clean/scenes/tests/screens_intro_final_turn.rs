@@ -56,12 +56,27 @@ fn the_discovery_finish_reaches_its_final_turn() {
     let [requests] = room.heard.as_slice() else {
         panic!("one turn was taken: {:?}", room.heard);
     };
-    assert!(requests.contains(&finish), "{requests:?}");
-    assert!(events.contains(&IntroCutEvent::Scene(finish)));
-    assert!(events.contains(&IntroCutEvent::RoomTurned(IntroRoomTurn::Discovery)));
-    assert!(
+    assert_ne!(
+        requests.iter().position(|seen| seen == &finish),
+        None,
+        "{requests:?}"
+    );
+    assert_ne!(
         events
             .iter()
-            .any(|event| matches!(event, IntroCutEvent::Published(_)))
+            .position(|seen| seen == &IntroCutEvent::Scene(finish)),
+        None
+    );
+    assert_ne!(
+        events
+            .iter()
+            .position(|seen| seen == &IntroCutEvent::RoomTurned(IntroRoomTurn::Discovery)),
+        None
+    );
+    assert_ne!(
+        events
+            .iter()
+            .position(|event| matches!(event, IntroCutEvent::Published(_))),
+        None
     );
 }
