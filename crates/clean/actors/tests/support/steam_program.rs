@@ -296,10 +296,10 @@ impl Observed {
 
     fn add_draw(&mut self, request: SpriteDrawRequest<'_>, vent: &Vent, content: &VentContent) {
         let figure = self.figure.expect("the draw names the outgoing figure");
-        assert!(core::ptr::eq(
-            request.figure,
-            content.figures.puff(vent.facing, figure)
-        ));
+        assert_eq!(
+            core::ptr::from_ref(request.figure),
+            core::ptr::from_ref(content.figures.puff(vent.facing, figure))
+        );
         self.draw_figure = Some(figure);
         self.draw_origin = Some([request.place.x, request.place.y]);
         let picture = frame(
@@ -379,17 +379,22 @@ impl Room {
             random: self.random,
         };
         let saved: Checkpoint = toml::from_str(&toml::to_string(&before).unwrap()).unwrap();
-        assert!(
-            saved
-                .actors
-                .accepts_shaft(saved.station.stage, saved.rotation.as_ref())
+        let actors = Some(&saved.actors);
+        assert_eq!(
+            actors.filter(|kept| kept.accepts_shaft(saved.station.stage, saved.rotation.as_ref())),
+            actors
         );
-        assert!(saved.actors.vents_admitted(programs));
-        assert!(saved.actors.overlay_admitted(&reference_overlay_program()));
-        assert!(
-            saved
-                .actors
-                .doors_admitted(&crate::door_fixture::reference())
+        assert_eq!(
+            actors.filter(|admitted| admitted.vents_admitted(programs)),
+            actors
+        );
+        assert_eq!(
+            actors.filter(|admitted| admitted.overlay_admitted(&reference_overlay_program())),
+            actors
+        );
+        assert_eq!(
+            actors.filter(|admitted| admitted.doors_admitted(&crate::door_fixture::reference())),
+            actors
         );
         assert_eq!(saved, before);
         self.actors = saved.actors;
@@ -400,7 +405,12 @@ impl Room {
 
     fn replace(&mut self, replacement: &Replacement) {
         assert_eq!(self.at.ordinal(), replacement.slot);
-        assert!(matches!(self.vent(), RoomActor::MountedVent(_)));
+        assert_ne!(
+            self.actors
+                .mounted_vents()
+                .find(|&(slot, _)| slot == self.at),
+            None
+        );
         let place = point(replacement.anchor);
         let population = replacement.population();
         let (placed, reply) = answer_population(
@@ -652,7 +662,7 @@ fn floor_request(offered: OfferedVent, content: &VentContent) -> Option<SpriteDr
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InvalidRestore {
     phase: PhaseName,
@@ -731,7 +741,8 @@ impl InvalidRestore {
         if self.at == SavedAt::Fresh {
             assert_eq!(self.row, None);
             assert_eq!(self.repeat, None);
-            assert!(matches!(self.phase, PhaseName::Placed | PhaseName::Waiting));
+            assert_ne!(self.phase, PhaseName::Puffing);
+            assert_ne!(self.phase, PhaseName::Resting);
             return u8::try_from(self.hold)
                 .ok()
                 .and_then(FirstPuffWait::new)
@@ -837,16 +848,16 @@ impl SteamProgramVector {
     }
 
     fn check_invalid(&self, invalid: &[InvalidRestore], programs: &VentPrograms) {
-        for row in invalid {
-            assert!(
-                !row.is_vent_restorable(programs),
-                "{} admitted {:?} {:?} {:?}",
-                self.id,
-                row.phase,
-                row.at,
-                row.row
-            );
-        }
+        let admitted: Vec<&InvalidRestore> = invalid
+            .iter()
+            .filter(|row| row.is_vent_restorable(programs))
+            .collect();
+        assert_eq!(
+            admitted,
+            Vec::<&InvalidRestore>::new(),
+            "{} admitted",
+            self.id
+        );
     }
 
     fn check_playback(
