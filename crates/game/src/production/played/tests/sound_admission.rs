@@ -119,18 +119,20 @@ fn sound_start(start: SoundStart) -> State {
     match start {
         SoundStart::OnPad => {
             let her = room.samus.movement.position;
-            room.station.pad_and_cover = actors::shaft::pad::PadAndCover::arrival(
-                Pair {
-                    x: her.x.pixel(),
-                    y: her.y.pixel(),
-                },
-                &rules().ceres,
-            )
-            .pad_and_cover;
+            room.station.place_pad(
+                actors::shaft::pad::PadAndCover::arrival(
+                    Pair {
+                        x: her.x.pixel(),
+                        y: her.y.pixel(),
+                    },
+                    &rules().ceres,
+                )
+                .pad_and_cover,
+            );
             room.health.energy.whole = types::WholeEnergy::new(29).unwrap();
         }
         SoundStart::Crossing => {
-            room.passage.doors = Doors::Passing(doorway());
+            room.passage.replace_doors(Doors::Passing(doorway()));
         }
     }
     room.samus.appearance.kept_action = Action::Spinning;
@@ -245,10 +247,10 @@ fn quieting_orders_both_silences_before_the_disabled_draw() {
 fn brightening_draws_once_at_work_start_and_releases_on_completion() {
     let mut room = sound_start(SoundStart::Crossing);
     room.sender.current.sounds = Sounds::Disabled;
-    room.passage.doors = Doors::Passing(Passage {
+    room.passage.replace_doors(Doors::Passing(Passage {
         phase: Phase::Brightening(FadeTime(14)),
         ..doorway()
-    });
+    }));
     let mut game = begin(room);
     let draw = advance(&mut game, &held_passage(), RoomDisplay::Discard).unwrap();
     assert_eq!(draw.effects, [suppressed_spin(0)]);

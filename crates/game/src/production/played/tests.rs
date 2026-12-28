@@ -585,7 +585,7 @@ pub(super) fn play_with(
 ) -> Result<Outputs, Fault> {
     let mut room_video = super::room_video::RoomVideo::default();
     let mut progress = Progress::default();
-    state.station.stage = ceres;
+    state.station.enter_stage(ceres);
     state.step(
         (&mut room_video, clock, &mut progress),
         Frame {
@@ -916,6 +916,22 @@ fn with_floor(start: State) -> State {
             ..passage
         },
         ..start
+    }
+}
+
+impl station::State {
+    pub(crate) const fn enter_stage(&mut self, stage: Stage) {
+        self.stage = stage;
+    }
+
+    pub(crate) fn place_pad(&mut self, pad: actors::shaft::pad::PadAndCover) {
+        self.pad_and_cover = pad;
+    }
+}
+
+impl passage::State {
+    pub(crate) fn replace_doors(&mut self, doors: Doors) {
+        self.doors = doors;
     }
 }
 
@@ -1490,7 +1506,7 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
             mut video,
             mut content,
         } = supplementary_fixture(actor);
-        state.station.stage = Stage::Escape;
+        state.station.enter_stage(Stage::Escape);
         let mut plans = content.loader.into_plans();
         let plan = plans.rooms.get_mut(&state.passage.room.id).unwrap();
         plan.area = area;
