@@ -74,7 +74,10 @@ fn a_constructed_sender_uses_the_authored_group_for_its_bank() {
         ..candidate
     };
     assert_eq!(alternate.validate(), Ok(()));
-    assert!(crate::replay::run(&alternate, &crate::replay::Sources::default()).passed());
+    assert_eq!(
+        crate::replay::run(&alternate, &crate::replay::Sources::default()).outcome,
+        crate::replay::result::Outcome::Pass
+    );
 }
 
 #[test]
@@ -116,17 +119,21 @@ fn native_packets_remain_attached_to_cases_extracted_from_the_index() {
     );
 }
 
+fn is_packet_kind(kind: &str, packet: &super::NativePacket) -> bool {
+    matches!(
+        (kind, packet),
+        ("sender", super::NativePacket::Sender(_)) | ("audio", super::NativePacket::Audio(_))
+    )
+}
+
 #[test]
 fn current_indexes_require_each_consumed_native_declaration() {
     for kind in ["sender", "audio"] {
         let mut doc: super::IndexDocument = toml::from_str(INDEX).unwrap();
-        doc.native_packet.as_mut().unwrap().retain(|packet| {
-            !matches!(
-                (kind, packet),
-                ("sender", super::NativePacket::Sender(_))
-                    | ("audio", super::NativePacket::Audio(_))
-            )
-        });
+        doc.native_packet
+            .as_mut()
+            .unwrap()
+            .retain(|packet| !is_packet_kind(kind, packet));
         assert_eq!(
             Index::try_from(doc)
                 .and_then(|index| index.validate().map_err(|_| "invalid index"))
@@ -140,17 +147,51 @@ fn current_indexes_require_each_consumed_native_declaration() {
 #[test]
 fn witnessed_records_require_an_explicit_source_after_renaming() {
     let index = Index::parse(INDEX).unwrap();
-    for mut case in index
+    for case in index
         .cases
         .into_iter()
         .filter(|case| case.expectations.provider == super::ExpectedProvider::WitnessedRecordCache)
     {
-        case.id.0.push_str("-reissued");
-        assert_eq!(case.validate(), Ok(()));
-        case.ordinary_witness = None;
+        let reissued = super::Case {
+            id: super::CaseId(format!("{}-reissued", case.id.as_str())),
+            ..case
+        };
+        assert_eq!(reissued.validate(), Ok(()));
+        let unwitnessed = super::Case {
+            ordinary_witness: None,
+            ..reissued
+        };
         assert_eq!(
-            case.validate(),
-            Err(IndexFault::InvalidCase(case.id.clone()))
+            unwitnessed.validate(),
+            Err(IndexFault::InvalidCase(unwitnessed.id))
+        );
+    }
+}
+
+fn refuse_expected_paths(case: &super::Case) {
+    let pair = case.fixture.clone().unwrap();
+    for path in [
+        "",
+        "expected.toml",
+        "../expected.toml",
+        "fixture/..",
+        "/outside/file",
+        "dir/sub/file",
+    ] {
+        let moved = super::Case {
+            fixture: Some(super::FixturePair {
+                expected: super::FixtureFile {
+                    path: path.to_owned(),
+                    ..pair.expected.clone()
+                },
+                ..pair.clone()
+            }),
+            ..case.clone()
+        };
+        assert_eq!(
+            moved.validate(),
+            Err(IndexFault::InvalidCase(moved.id)),
+            "{path}"
         );
     }
 }
@@ -162,7 +203,7 @@ fn shared_fixture_pairs_travel_with_selected_cases() {
         .cases
         .iter()
         .filter(|case| case.inputs == super::InputProvider::NativeTouchdownInputs);
-    let mut first = touchdown.next().unwrap().clone();
+    let first = touchdown.next().unwrap().clone();
     let second = touchdown.next().unwrap();
     let pair = first.fixture.as_ref().unwrap();
     assert_eq!(
@@ -193,21 +234,7 @@ fn shared_fixture_pairs_travel_with_selected_cases() {
         standalone.fixture.unwrap().expected.sha256,
         pair.expected.sha256
     );
-    for path in [
-        "",
-        "expected.toml",
-        "../expected.toml",
-        "fixture/..",
-        "/outside/file",
-        "dir/sub/file",
-    ] {
-        first.fixture.as_mut().unwrap().expected.path = path.to_owned();
-        assert_eq!(
-            first.validate(),
-            Err(IndexFault::InvalidCase(first.id.clone())),
-            "{path}"
-        );
-    }
+    refuse_expected_paths(&first);
 }
 
 #[test]
@@ -266,6 +293,35 @@ fn public_recipe_cannot_borrow_undeclared_inputs_or_start_at_its_end() {
     assert_eq!(case.validate(), Err(IndexFault::InvalidCase(case.id)));
 }
 
+fn misspelled(name: &str, flag: &str) -> String {
+    if name == flag {
+        format!("{name}s")
+    } else {
+        name.to_owned()
+    }
+}
+
+fn with_misspelled(case: &super::Case, flag: &str) -> super::Case {
+    super::Case {
+        expectations: super::Expectations {
+            fields: case
+                .expectations
+                .fields
+                .iter()
+                .map(|name| misspelled(name, flag))
+                .collect(),
+            outputs: case
+                .expectations
+                .outputs
+                .iter()
+                .map(|name| misspelled(name, flag))
+                .collect(),
+            ..case.expectations.clone()
+        },
+        ..case.clone()
+    }
+}
+
 #[test]
 fn a_misspelled_flag_name_fails_the_reader_that_checks_it() {
     use crate::replay::{blackout, movement, played::indexed, result::Outcome};
@@ -273,38 +329,29 @@ fn a_misspelled_flag_name_fails_the_reader_that_checks_it() {
     for (id, known, flag) in [
         (
             "blackout/pending-room-publication",
-            &blackout::NAMES[..],
+            blackout::NAMES.as_slice(),
             blackout::PLATFORM_TILES,
         ),
         (
             "ridley/alternate-offscreen-retreat",
-            &indexed::TAIL_NAMES[..],
+            indexed::TAIL_NAMES.as_slice(),
             indexed::RETREAT_BODY,
         ),
         (
             "movement/escape-leap-landing",
-            &movement::NAMES[..],
+            movement::NAMES.as_slice(),
             movement::LANDING_FLOOR,
         ),
     ] {
-        let mut case = index
+        let case = index
             .cases
             .iter()
             .find(|case| case.id.as_str() == id)
-            .unwrap()
-            .clone();
+            .unwrap();
         assert!(case.checked_expectations(known).unwrap().declares(flag));
-        let expectations = &mut case.expectations;
-        for name in expectations
-            .fields
-            .iter_mut()
-            .chain(&mut expectations.outputs)
-            .filter(|name| name.as_str() == flag)
-        {
-            *name = format!("{name}s");
-        }
+        let misspelled = with_misspelled(case, flag);
         assert_eq!(
-            case.checked_expectations(known).unwrap_err(),
+            misspelled.checked_expectations(known).unwrap_err(),
             Outcome::DataFailure {
                 cut: None,
                 source: format!("declared field {flag}s is unknown to its reader"),

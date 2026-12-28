@@ -751,55 +751,66 @@ impl Case {
     }
 
     pub fn validate(&self) -> Result<(), IndexFault> {
-        let case = self;
-        let declared = case
+        let declared = self
             .expectations
             .fields
             .len()
-            .strict_add(case.expectations.outputs.len());
-        let unique: BTreeSet<&String> = case
+            .strict_add(self.expectations.outputs.len());
+        if self.has_invalid_sources()
+            || self.has_invalid_identity(declared)
+            || self.has_invalid_scope()
+        {
+            Err(IndexFault::InvalidCase(self.id.clone()))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn has_invalid_sources(&self) -> bool {
+        self.inputs.is_witness_backed() != self.played_witnesses.is_some()
+            || matches!(self.played_witnesses.as_ref(), Some(data) if !data.is_valid())
+            || ((self.fixture.is_some() || self.inputs.is_paired_fixture())
+                && self.fixture_pair().is_err())
+            || matches!(
+                self.native_packet.as_ref(),
+                Some(packet) if !packet.applies_to(self) || !packet.is_valid()
+            )
+            || (self.inputs == InputProvider::NativeFrameInputs
+                && self.audio_declaration().is_err())
+            || matches!(self.intro_join.as_ref(), Some(join) if !join.is_valid(self))
+            || (self.expectations.projection.is_some()
+                && self.inputs != InputProvider::NativeSearchInputs)
+            || matches!(self.expectations.played.as_ref(), Some(window) if !window.is_for(self.inputs))
+    }
+
+    fn has_invalid_identity(&self, declared: usize) -> bool {
+        let unique: BTreeSet<&String> = self
             .expectations
             .fields
             .iter()
-            .chain(&case.expectations.outputs)
+            .chain(&self.expectations.outputs)
             .collect();
-        if case.inputs.is_witness_backed() != case.played_witnesses.is_some()
-            || matches!(case.played_witnesses.as_ref(), Some(data) if !data.is_valid())
-            || ((case.fixture.is_some() || case.inputs.is_paired_fixture())
-                && case.fixture_pair().is_err())
-            || matches!(
-                case.native_packet.as_ref(),
-                Some(packet) if !packet.applies_to(case) || !packet.is_valid()
-            )
-            || (case.inputs == InputProvider::NativeFrameInputs
-                && case.audio_declaration().is_err())
-            || matches!(case.intro_join.as_ref(), Some(join) if !join.is_valid(case))
-            || (case.expectations.projection.is_some()
-                && case.inputs != InputProvider::NativeSearchInputs)
-            || matches!(case.expectations.played.as_ref(), Some(window) if !window.is_for(case.inputs))
-            || case.id.as_str().is_empty()
-            || case.description.trim().is_empty()
-            || case.description.contains(['\r', '\n'])
-            || case.row.is_empty()
-            || (case.rules.is_empty() && case.inputs != InputProvider::Unavailable)
-            || case.profile != "reference"
-            || case.responsibilities.is_empty()
-            || (declared == 0 && case.inputs != InputProvider::Unavailable)
+        self.id.as_str().is_empty()
+            || self.description.trim().is_empty()
+            || self.description.contains(['\r', '\n'])
+            || self.row.is_empty()
+            || (self.rules.is_empty() && self.inputs != InputProvider::Unavailable)
+            || self.profile != "reference"
+            || self.responsibilities.is_empty()
+            || (declared == 0 && self.inputs != InputProvider::Unavailable)
             || unique.len() != declared
-            || !case.is_start_admitted()
-            || !case.has_consistent_scope()
-            || !super::borrowed::is_valid(case)
-            || case.borrowed.iter().any(|borrowed| {
+    }
+
+    fn has_invalid_scope(&self) -> bool {
+        !self.is_start_admitted()
+            || !self.has_consistent_scope()
+            || !super::borrowed::is_valid(self)
+            || self.borrowed.iter().any(|borrowed| {
                 borrowed.fields.is_empty()
                     || [&borrowed.dependency, &borrowed.provider, &borrowed.phase]
                         .into_iter()
                         .any(String::is_empty)
             })
-        {
-            Err(IndexFault::InvalidCase(case.id.clone()))
-        } else {
-            Ok(())
-        }
     }
 
     #[must_use]
