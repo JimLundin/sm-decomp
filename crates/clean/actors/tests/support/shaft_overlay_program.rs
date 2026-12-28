@@ -122,24 +122,33 @@ struct RawCursor {
 
 impl PictureRow {
     fn saved(self) -> Result<Option<Cursor>, u16> {
-        let raw = match self {
+        match self {
             Self::Before { row, hold, repeat } => RawCursor {
                 at: At::Before(StepIndex(row)),
                 hold_ticks: hold,
                 counter: repeat,
-            },
+            }
+            .cursor()
+            .map(Some),
             Self::On { row, hold, repeat } => RawCursor {
                 at: At::On(StepIndex(row)),
                 hold_ticks: hold,
                 counter: repeat,
-            },
-            Self::Retired => return Ok(None),
-        };
-        Ok(Some(Cursor {
-            at: raw.at,
-            hold: Frames::new(raw.hold_ticks).ok_or(raw.hold_ticks)?,
-            counter: raw.counter,
-        }))
+            }
+            .cursor()
+            .map(Some),
+            Self::Retired => Ok(None),
+        }
+    }
+}
+
+impl RawCursor {
+    fn cursor(self) -> Result<Cursor, u16> {
+        Ok(Cursor {
+            at: self.at,
+            hold: Frames::new(self.hold_ticks).ok_or(self.hold_ticks)?,
+            counter: self.counter,
+        })
     }
 }
 
@@ -323,36 +332,44 @@ impl OverlayProgramVector {
     pub(crate) fn check(&self) {
         let program = OverlayProgram::new(self.program.figure.into(), self.program.hold);
         let anchor = point(self.anchor);
-        let (before, steps) = match &self.case {
-            OverlayCase::Trace { before, steps } => (before, steps),
-            OverlayCase::Reject(rows) => return check_rejections(rows, &program, anchor),
-        };
-        let door_program = crate::door_fixture::reference();
-        let trace = OverlayTrace {
-            door_program,
-            program,
-            anchor,
-        };
-        let mut actors = before.as_ref().map(|prior| {
-            let saved = round_trip(&roster(prior.saved(anchor).unwrap()));
-            assert!(
-                saved.overlay_admitted(&trace.program),
-                "{}: before",
-                self.id
-            );
-            saved
-        });
+        match &self.case {
+            OverlayCase::Trace { before, steps } => {
+                let trace = OverlayTrace {
+                    door_program: crate::door_fixture::reference(),
+                    program,
+                    anchor,
+                };
+                trace.check(&self.id, before.as_ref(), steps);
+            }
+            OverlayCase::Reject(rows) => check_rejections(rows, &program, anchor),
+        }
+    }
+}
+
+impl OverlayTrace {
+    fn admitted_before(&self, prior: &OverlayRow, id: &str) -> StationActors {
+        let saved = round_trip(&roster(prior.saved(self.anchor).unwrap()));
+        assert!(saved.overlay_admitted(&self.program), "{id}: before");
+        saved
+    }
+
+    fn check(
+        &self,
+        id: &str,
+        before: Option<&OverlayRow>,
+        steps: &vector_file::NonEmpty<OverlayRow>,
+    ) {
+        let mut actors = before.map(|prior| self.admitted_before(prior, id));
         for (index, row) in steps.iter().enumerate() {
-            let observation = step(row, &mut actors, &trace);
+            let observation = step(row, &mut actors, self);
             let current = actors.as_ref().unwrap();
             let &overlay = current.overlay().unwrap();
             assert_eq!(
                 overlay,
-                row.saved(anchor).unwrap(),
-                "{}: cut {index}",
-                self.id
+                row.saved(self.anchor).unwrap(),
+                "{id}: cut {index}"
             );
-            row.check_figure(overlay.figure(&trace.program));
+            row.check_figure(overlay.figure(&self.program));
             row.check_turn(observation);
             let doors: Vec<DoorVariant> = current.doors().map(|door| door.variant).collect();
             assert_eq!(
@@ -377,15 +394,13 @@ fn check_rejections(
 }
 
 fn check_rejected(row: &OverlayRow, program: &OverlayProgram, anchor: Pair<Px>) {
-    let overlay = match row.saved(anchor) {
-        Ok(overlay) => overlay,
-        Err(hold) => {
-            assert_eq!(hold, 0);
-            return;
+    match row.saved(anchor) {
+        Ok(overlay) => {
+            let saved = round_trip(&roster(overlay));
+            assert!(!saved.overlay_admitted(program), "{overlay:?}");
         }
-    };
-    let saved = round_trip(&roster(overlay));
-    assert!(!saved.overlay_admitted(program), "{overlay:?}");
+        Err(hold) => assert_eq!(hold, 0),
+    }
 }
 
 fn step(
