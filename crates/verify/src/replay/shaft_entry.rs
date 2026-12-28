@@ -32,16 +32,20 @@ fn word(wram: &[u8], offset: u16) -> Result<u16, Outcome> {
 }
 
 fn active_program(wram: &[u8], positions: &[u16]) -> Result<Option<u16>, Outcome> {
-    for slot in (0u16..12).step_by(2) {
-        if word(wram, 0x18b4_u16.saturating_add(slot))? == 0 {
-            continue;
-        }
+    (0u16..12)
+        .step_by(2)
+        .map(|slot| program_at(wram, slot, positions))
+        .find_map(Result::transpose)
+        .transpose()
+}
+
+fn program_at(wram: &[u8], slot: u16, positions: &[u16]) -> Result<Option<u16>, Outcome> {
+    if word(wram, 0x18b4_u16.saturating_add(slot))? == 0 {
+        Ok(None)
+    } else {
         let position = word(wram, 0x18cc_u16.saturating_add(slot))?;
-        if positions.contains(&position) {
-            return Ok(Some(position));
-        }
+        Ok(Some(position).filter(|found| positions.contains(found)))
     }
-    Ok(None)
 }
 
 #[derive(Clone, Copy)]

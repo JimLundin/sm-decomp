@@ -296,14 +296,19 @@ pub(crate) fn music(before: &FrameRecord, after: &FrameRecord) -> Result<Option<
         .into_iter()
         .any(|cursor| cursor >= MUSIC_RING_BYTES.get() || !cursor.is_multiple_of(MUSIC_ENTRY_BYTES))
     {
-        return Err(data_failure(None, "native warning music cursor"));
+        Err(data_failure(None, "native warning music cursor"))
+    } else {
+        music_delay(&after.wram, first, tail)
     }
+}
+
+fn music_delay(wram: &[u8], first: usize, tail: usize) -> Result<Option<u16>, Outcome> {
     let mut delay = None;
     for position in super::ring_span(first, tail, MUSIC_RING_BYTES, MUSIC_ENTRY_BYTES) {
-        if word(&after.wram, MUSIC_IDS.strict_add(position))? == 7 {
+        if word(wram, MUSIC_IDS.strict_add(position))? == 7 {
             delay = Some(match delay {
                 Some(_) => Err(data_failure(None, "native warning music duplicate")),
-                None => word(&after.wram, MUSIC_DELAYS.strict_add(position)),
+                None => word(wram, MUSIC_DELAYS.strict_add(position)),
             }?);
         }
     }
@@ -314,15 +319,20 @@ pub(crate) fn strokes(before: &FrameRecord, after: &FrameRecord) -> Result<u8, O
     let first = usize::from(byte(&before.wram, STROKE_TAIL)?);
     let tail = usize::from(byte(&after.wram, STROKE_TAIL)?);
     if first >= STROKE_RING_BYTES.get() || tail >= STROKE_RING_BYTES.get() {
-        return Err(data_failure(None, "native warning stroke cursor"));
+        Err(data_failure(None, "native warning stroke cursor"))
+    } else {
+        stroke_count(&after.wram, first, tail)
     }
-    let mut count = 0u8;
-    for at in super::ring_span(first, tail, STROKE_RING_BYTES, size_of::<u8>()) {
-        if byte(&after.wram, STROKE_IDS.strict_add(at))? == 0x45 {
-            count = count.saturating_add(1);
-        }
-    }
-    Ok(count)
+}
+
+fn stroke_count(wram: &[u8], first: usize, tail: usize) -> Result<u8, Outcome> {
+    let ids = super::ring_span(first, tail, STROKE_RING_BYTES, size_of::<u8>())
+        .map(|at| byte(wram, STROKE_IDS.strict_add(at)))
+        .collect::<Result<Vec<u8>, Outcome>>()?;
+    Ok(ids
+        .into_iter()
+        .filter(|&id| id == 0x45)
+        .fold(0u8, |count, _| count.saturating_add(1)))
 }
 
 #[test]

@@ -167,16 +167,17 @@ pub(crate) fn run(
     admitted: AdmittedCase,
     result: &mut Receipt,
 ) -> Result<(), Outcome> {
-    if admitted.schedule.last() != Some(&case.end.cut_inclusive) {
-        return Err(data_failure(None, "complete declared comparison schedule"));
+    if admitted.schedule.last() == Some(&case.end.cut_inclusive) {
+        let origin = origin_checkpoint(
+            case,
+            &admitted.inputs,
+            &admitted.production,
+            &admitted.actual,
+        )?;
+        run_schedule(admitted, case.checkpoints, origin, result)
+    } else {
+        Err(data_failure(None, "complete declared comparison schedule"))
     }
-    let origin = origin_checkpoint(
-        case,
-        &admitted.inputs,
-        &admitted.production,
-        &admitted.actual,
-    )?;
-    run_schedule(admitted, case.checkpoints, origin, result)
 }
 
 struct ScheduledReplay {

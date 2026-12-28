@@ -203,11 +203,20 @@ impl InputCut {
         content: &weapons::Content,
         production: &mut game::production::Production,
     ) -> Result<game::production::ProductionOutputs, Outcome> {
-        let cut = self.cut;
         let input = self.ordinary(wram, content)?;
-        if !self.scoped_insertion_cursor_bytes.is_multiple_of(4) {
-            return Err(data_failure(Some(cut), "scoped shot insertion cursor"));
+        if self.scoped_insertion_cursor_bytes.is_multiple_of(4) {
+            self.advance_drawn(&input, production)
+        } else {
+            Err(data_failure(Some(self.cut), "scoped shot insertion cursor"))
         }
+    }
+
+    fn advance_drawn(
+        &self,
+        input: &weapons::Input,
+        production: &mut game::production::Production,
+    ) -> Result<game::production::ProductionOutputs, Outcome> {
+        let cut = self.cut;
         let [x, y] = self.draw_camera;
         let batch = NmiBatch {
             sprites: SlotsUsed(self.scoped_insertion_cursor_bytes / 4),
