@@ -376,17 +376,31 @@ impl SenderCheckpoint {
     fn serve(&mut self, group: SoundGroup, reply: Request) -> Option<Request> {
         let write = self.senders[group].serve(reply);
         if let Some(request) = write {
-            self.request_lines[group] = request;
+            self.write_line(group, request);
         }
         write
     }
 
+    fn write_line(&mut self, group: SoundGroup, request: Request) {
+        self.request_lines = self
+            .request_lines
+            .map(|key, line| if key == group { request } else { line });
+    }
+
     pub(crate) fn service(&mut self, opportunity: EffectService) -> EffectServiceResult {
-        let mut writes = EnumMap::default();
-        for group in SoundGroup::IN_TURN_ORDER {
-            writes[group] = self.service_group(group, opportunity);
-        }
-        writes
+        let unwritten = EffectServiceResult::default();
+        SoundGroup::IN_TURN_ORDER
+            .into_iter()
+            .fold(unwritten, |map, key| self.served(map, key, opportunity))
+    }
+
+    fn served(
+        &mut self,
+        writes: EffectServiceResult,
+        group: SoundGroup,
+        opportunity: EffectService,
+    ) -> EffectServiceResult {
+        written(writes, group, self.service_group(group, opportunity))
     }
 
     fn service_group(&mut self, group: SoundGroup, opportunity: EffectService) -> Option<Request> {
@@ -394,7 +408,7 @@ impl SenderCheckpoint {
             EffectService::Ordinary(replies) => self.serve(group, replies[group]),
             EffectService::Held => {
                 self.senders[group].interrupt_delivery();
-                self.request_lines[group] = Request::Absent;
+                self.write_line(group, Request::Absent);
                 Some(Request::Absent)
             }
             EffectService::Withheld => None,
@@ -561,7 +575,7 @@ impl EffectSender {
             batch.apply(step)?;
         }
         let (sender, reports) = batch.finish();
-        *self = sender;
+        self.state = sender.state;
         Ok(reports)
     }
 }
@@ -611,15 +625,22 @@ impl EffectBatch {
         reply: Request,
     ) -> Result<EffectServiceResult, EffectRefusal> {
         reply.check(&self.sender.bank, group)?;
-        let mut writes = EffectServiceResult::default();
-        writes[group] = self.sender.state.serve(group, reply);
-        Ok(writes)
+        let write = self.sender.state.serve(group, reply);
+        Ok(written(EffectServiceResult::default(), group, write))
     }
 
     #[must_use]
     pub fn finish(self) -> (EffectSender, Vec<EffectOfferResult>) {
         (self.sender, self.offers)
     }
+}
+
+fn written(
+    writes: EffectServiceResult,
+    group: SoundGroup,
+    write: Option<Request>,
+) -> EffectServiceResult {
+    writes.map(|key, slot| if key == group { write } else { slot })
 }
 
 const fn clear_delay() -> SenderProgress {
