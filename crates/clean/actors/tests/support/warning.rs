@@ -227,7 +227,11 @@ fn cell_progress(cursor: Cursor) -> CellProgress {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-struct GlyphRow(u16, u16, String);
+struct GlyphRow {
+    x: u16,
+    y: u16,
+    name: String,
+}
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -520,14 +524,22 @@ fn record_words(
             }
             WarningPalette::English => {
                 assert_eq!(write.palette.number(), 5);
-                let [letter] = <&[_; 1]>::try_from(write.cells).expect("expected one letter");
-                let name = glyph_names
-                    .get(usize::from(letter.glyph.picture.index()))
-                    .expect("the letter glyph is named");
-                assert_eq!(letter.glyph, Look::unflipped(letter.glyph.picture));
-                row.glyph = Some(GlyphRow(letter.cell.x, letter.cell.y, name.clone()));
+                row.glyph = Some(english_letter(write.cells, glyph_names));
             }
         }
+    }
+}
+
+fn english_letter(cells: &[PositionedGlyph], glyph_names: &[String]) -> GlyphRow {
+    let [letter] = cells.as_array::<1>().expect("expected one letter");
+    let name = glyph_names
+        .get(usize::from(letter.glyph.picture.index()))
+        .expect("the letter glyph is named");
+    assert_eq!(letter.glyph, Look::unflipped(letter.glyph.picture));
+    GlyphRow {
+        x: letter.cell.x,
+        y: letter.cell.y,
+        name: name.clone(),
     }
 }
 
