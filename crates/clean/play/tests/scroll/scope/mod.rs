@@ -274,7 +274,13 @@ fn visit(
 fn changed_kind(installed: &Installed, carried: &Carried) -> ScreenKind {
     let change = installed.scroll.unwrap().change;
     let index = screen_index(&carried.blocks.screens, change.screen);
-    carried.blocks.screens.kinds[index]
+    carried
+        .blocks
+        .screens
+        .kinds
+        .get(index)
+        .copied()
+        .expect("the changed screen is in the room")
 }
 
 impl Expect {
@@ -376,15 +382,15 @@ fn check_player(label: &str, default: &FixtureName, case: &PlayerCase) {
     if case.expect.result == ResultKind::Visits {
         let completed = visit(&mut receivers, carried, prepared.expect(label), label);
         case.expect.completed(label, &completed, &receivers);
-        return;
+    } else {
+        assert_player_refusal(label, case, &prepared);
+        assert_eq!(receivers.visits, [], "{label}");
+        assert_eq!(
+            carried.blocks.screens.kinds[2],
+            ScreenKind::Closed,
+            "{label}"
+        );
     }
-    assert_player_refusal(label, case, &prepared);
-    assert_eq!(receivers.visits, [], "{label}");
-    assert_eq!(
-        carried.blocks.screens.kinds[2],
-        ScreenKind::Closed,
-        "{label}"
-    );
 }
 
 fn pad_button(pad: &Pad) -> Buttons {
@@ -466,32 +472,53 @@ fn check_geometry_origin(label: &str, fixture: &ScrollVector, case: &GeometryCas
     let at_origin = origin.carry(carried);
     let admitted = at_origin.blocks.admit_scroll(&no_reactions());
     match case.expect.result {
-        ResultKind::Visits => admitted.expect(label),
+        ResultKind::Visits => {
+            admitted.expect(label);
+            let admitted_room = InitialRoom {
+                installed,
+                carried: at_origin,
+                body,
+            };
+            complete_geometry(label, case, admitted_room);
+        }
         ResultKind::StandIn => {
             assert_redirect_refusal(label, case, admitted, &at_origin);
             case.expect.retained(label, &installed, &at_origin);
-            return;
         }
         ResultKind::StandInCycle => {
             assert!(
                 matches!(admitted, Err(ScrollUnsupported::StandInCycle(_))),
                 "{label}: {admitted:?}"
             );
-            return;
         }
         other @ (ResultKind::Movement
         | ResultKind::DuplicatePlacement
         | ResultKind::PendingPlacement
         | ResultKind::Inside) => panic!("{label}: unexpected geometry result {other:?}"),
     }
+}
+
+fn complete_geometry(label: &str, case: &GeometryCase, admitted: InitialRoom) {
+    let InitialRoom {
+        installed,
+        carried,
+        body,
+    } = admitted;
     if let Some(target) = case.expect.target {
-        check_redirect_target(label, &at_origin, case.stand_ins[0].cell, target);
+        check_redirect_target(label, &carried, first_stand_in(case), target);
     }
-    let inputs = player_inputs(&at_origin, Parity::Even);
-    let report = report(&at_origin, &body, Some(&inputs)).expect(label);
-    let mut receivers = Receivers::new(&installed, at_origin.camera, Run::Runs);
-    let completed = visit(&mut receivers, at_origin, report, label);
+    let inputs = player_inputs(&carried, Parity::Even);
+    let report = report(&carried, &body, Some(&inputs)).expect(label);
+    let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
+    let completed = visit(&mut receivers, carried, report, label);
     case.expect.completed(label, &completed, &receivers);
+}
+
+fn first_stand_in(case: &GeometryCase) -> [u16; 2] {
+    case.stand_ins
+        .first()
+        .expect("a redirect case mounts a stand-in")
+        .cell
 }
 
 fn assert_redirect_refusal(
@@ -506,22 +533,21 @@ fn assert_redirect_refusal(
         Err(ScrollUnsupported::StandIn(xy(target))),
         "{label}"
     );
-    check_redirect_target(label, carried, case.stand_ins[0].cell, target);
+    check_redirect_target(label, carried, first_stand_in(case), target);
 }
 
 fn check_redirect_target(label: &str, carried: &Carried, from: [u16; 2], target: [u16; 2]) {
-    if from[1] >= 256 {
-        return;
+    if from[1] < 256 {
+        let content = no_reactions();
+        let room = room_world(carried, &content);
+        let first = GridCell::try_from(xy(from)).unwrap();
+        let answer = (room.span(Span::one(first)))().unwrap();
+        assert_eq!(
+            answer.block,
+            types::Block::StandsFor(Some(GridCell::try_from(xy(target)).unwrap())),
+            "{label}"
+        );
     }
-    let content = no_reactions();
-    let room = room_world(carried, &content);
-    let first = GridCell::try_from(xy(from)).unwrap();
-    let answer = (room.span(Span::one(first)))().unwrap();
-    assert_eq!(
-        answer.block,
-        types::Block::StandsFor(Some(GridCell::try_from(xy(target)).unwrap())),
-        "{label}"
-    );
 }
 
 struct UnmountedScroll {
@@ -563,12 +589,26 @@ fn check_places_origin(
     };
     let restored_state = origin.carry(carried);
     let admitted = restored_state.blocks.admit_scroll(&no_reactions());
-    if case.expect.result != ResultKind::Visits {
+    if case.expect.result == ResultKind::Visits {
+        admitted.expect(label);
+        let admitted_room = InitialRoom {
+            installed,
+            carried: restored_state,
+            body,
+        };
+        complete_places(label, case, admitted_room);
+    } else {
         assert_places_refusal(label, case, admitted);
         case.expect.retained(label, &installed, &restored_state);
-        return;
     }
-    admitted.expect(label);
+}
+
+fn complete_places(label: &str, case: &PlacesCase, admitted: InitialRoom) {
+    let InitialRoom {
+        installed,
+        carried: restored_state,
+        body,
+    } = admitted;
     let inputs = case
         .player
         .unwrap_or(PlayerVisit::Admitted(Parity::Even))
@@ -661,10 +701,16 @@ fn check_inside(label: &str, default: &FixtureName, case: &InsideCase) {
     if case.expect.result == ResultKind::Inside {
         assert_inside_refusal(label, &carried, &body, &guarded);
         case.expect.retained(label, &installed, &carried);
-        return;
+    } else {
+        let report = guarded.expect(label);
+        complete_inside(label, case, &installed, Candidate { carried, report });
     }
-    let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
-    let completed = visit(&mut receivers, carried, guarded.expect(label), label);
+}
+
+fn complete_inside(label: &str, case: &InsideCase, installed: &Installed, candidate: Candidate) {
+    let Candidate { carried, report } = candidate;
+    let mut receivers = Receivers::new(installed, carried.camera, Run::Runs);
+    let completed = visit(&mut receivers, carried, report, label);
     case.expect.completed(label, &completed, &receivers);
     let target = xy(case.expect.target.unwrap());
     assert!(
