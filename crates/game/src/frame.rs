@@ -347,8 +347,18 @@ pub(super) fn validate(
     rules: &Rules,
 ) -> Result<(), AdmissionFault> {
     if selection.is_empty() {
-        return Err(AdmissionFault::EmptySelection);
+        Err(AdmissionFault::EmptySelection)
+    } else {
+        validate_selected(world, selection, content, rules)
     }
+}
+
+fn validate_selected(
+    world: &State,
+    selection: Selection,
+    content: &Content,
+    rules: &Rules,
+) -> Result<(), AdmissionFault> {
     for system in selection.members() {
         match system {
             System::Movement => require(system, world.movement.as_ref(), content.movement.as_ref()),
@@ -373,9 +383,9 @@ pub(super) fn validate(
         && selection.contains(System::Movement)
     {
         movement.validate()?;
-        if movement.pose(samus.pose).is_none() {
-            return Err(AdmissionFault::MissingPose(samus.pose));
-        }
+        let _ = movement
+            .pose(samus.pose)
+            .ok_or(AdmissionFault::MissingPose(samus.pose))?;
     }
     if let Some(audio) = content.audio.as_deref()
         && let Some(state) = world.audio.as_deref()
@@ -398,14 +408,32 @@ pub(super) fn validate(
         let movement = world
             .movement
             .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
-        if !selection.contains(System::Movement) || !selection.contains(System::Audio) {
-            return Err(AdmissionFault::WrongScope);
-        }
-        if figure.pose != movement.pose {
-            return Err(AdmissionFault::MovementTouchdownFigure);
-        }
+        check_figure(selection, figure.pose, movement.pose)?;
     }
     Ok(())
+}
+
+fn check_figure(
+    selection: Selection,
+    figure: player::pose::Pose,
+    movement: player::pose::Pose,
+) -> Result<(), AdmissionFault> {
+    if selection.contains(System::Movement) && selection.contains(System::Audio) {
+        check_touchdown(figure, movement)
+    } else {
+        Err(AdmissionFault::WrongScope)
+    }
+}
+
+fn check_touchdown(
+    figure: player::pose::Pose,
+    movement: player::pose::Pose,
+) -> Result<(), AdmissionFault> {
+    if figure == movement {
+        Ok(())
+    } else {
+        Err(AdmissionFault::MovementTouchdownFigure)
+    }
 }
 
 fn has_intro_room(selection: Selection, mode: Option<&ModeState>) -> bool {
@@ -419,8 +447,13 @@ fn validate_intro_room(
     content: &Content,
 ) -> Result<(), AdmissionFault> {
     if selection.contains(System::Movement) || selection.contains(System::Appearance) {
-        return Err(AdmissionFault::WrongScope);
+        Err(AdmissionFault::WrongScope)
+    } else {
+        require_intro_parts(world, content)
     }
+}
+
+fn require_intro_parts(world: &State, content: &Content) -> Result<(), AdmissionFault> {
     let _ = world
         .movement
         .as_ref()
@@ -777,14 +810,15 @@ impl<'a> FrameWork<'a> {
         borrowed: Borrowed<'_>,
     ) -> Result<Bus, ProductionFault> {
         if matches!(borrowed.movement_audio, MovementAudioWork::Touchdown(_))
-            != (self.world.figure.is_some() && !has_intro_room(selection, self.world.mode.as_ref()))
+            == (self.world.figure.is_some() && !has_intro_room(selection, self.world.mode.as_ref()))
         {
-            return Err(ProductionFault::WrongScope);
+            let selected = Self::selected(selection);
+            let mut bus = Bus::default();
+            selected.visit(|system| self.step(system, borrowed, &mut bus))?;
+            Ok(bus)
+        } else {
+            Err(ProductionFault::WrongScope)
         }
-        let selected = Self::selected(selection);
-        let mut bus = Bus::default();
-        selected.visit(|system| self.step(system, borrowed, &mut bus))?;
-        Ok(bus)
     }
 
     fn selected(selection: Selection) -> flow::SelectedFrame<System> {
@@ -878,17 +912,18 @@ impl<'a> FrameWork<'a> {
         if let Some(figure) = self.world.figure.as_ref()
             && frame.inputs.sprite_before_movement != figure.sprite
         {
-            return Err(ProductionFault::Unsupported(
+            Err(ProductionFault::Unsupported(
                 Unsupported::MovementTouchdownCurrent,
-            ));
+            ))
+        } else {
+            movement::advance_scoped(
+                state,
+                (content, &self.rules.movement),
+                &frame.inputs,
+                &frame.world.room(),
+            )?
+            .map_err(ProductionFault::Movement)
         }
-        movement::advance_scoped(
-            state,
-            (content, &self.rules.movement),
-            &frame.inputs,
-            &frame.world.room(),
-        )?
-        .map_err(ProductionFault::Movement)
     }
 
     fn step_audio(
