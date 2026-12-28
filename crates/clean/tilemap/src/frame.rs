@@ -25,7 +25,7 @@ pub enum Refused {
 impl Frame<'_> {
     #[must_use]
     pub fn refusal(&self, cells: &RoomCells, places: &Places) -> Option<Refused> {
-        let outside = self.requests.iter().find_map(|request| match *request {
+        let outside = self.requests.iter().find_map(|&request| match request {
             Request::Meets { cell, .. } if cells.get(cell).is_none() => {
                 Some(Refused::OutsideTheRoom(cell))
             }

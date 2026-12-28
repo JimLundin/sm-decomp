@@ -66,7 +66,7 @@ impl RoomCells {
     }
 
     pub(crate) fn stands_for(&self, count: usize, way: StandInWay, mark: &Mark) -> Option<Cell> {
-        let Mark::Reach(reach) = *mark else {
+        let &Mark::Reach(reach) = mark else {
             return None;
         };
         if reach == 0 {

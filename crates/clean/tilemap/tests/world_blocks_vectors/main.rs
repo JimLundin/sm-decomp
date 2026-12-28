@@ -1862,7 +1862,7 @@ fn met(row: &MetRow) -> Result<Block, MotionRefusal> {
             factor: SlopeFactor(ceiling.factor),
         }),
         MetRow::StandsFor(substitute) => Block::StandsFor(match &substitute.stands_for {
-            StandsForTarget::Cell(at) => Some(*at),
+            &StandsForTarget::Cell(at) => Some(at),
             StandsForTarget::Word(NoTarget::None) => None,
         }),
     };

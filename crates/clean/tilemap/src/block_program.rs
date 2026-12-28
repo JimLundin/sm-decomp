@@ -117,13 +117,13 @@ impl Reaction {
 
 fn check_show_holds(script: Script, program: &Program<Blocks>) -> Result<(), ContentRefusal> {
     for (index, step) in program.steps().iter().enumerate() {
-        if let Step::Show { hold, .. } = step
+        if let &Step::Show { hold, .. } = step
             && content_frames(hold.get()).is_none()
         {
             return Err(ContentRefusal::ShowHold {
                 script,
                 show: StepIndex(index),
-                hold: *hold,
+                hold,
             });
         }
     }
