@@ -100,7 +100,8 @@ impl Samus {
     ) -> Result<MovementMoves<'a, W>, Unmoved<W::Reason>> {
         let bounds = self.bounds(&mut tick);
         let inside = tick.inside(bounds)?;
-        let mut her = *self;
+        let &start = self;
+        let mut her = start;
         let MovementSelection { made, selection } = match self.getaway {
             Getaway::Idle => {
                 let situation = classify(self.pose)?;
@@ -125,7 +126,7 @@ impl Samus {
         };
         Ok(MovementMoves {
             tick,
-            start: *self,
+            start,
             her,
             made,
             selection,
