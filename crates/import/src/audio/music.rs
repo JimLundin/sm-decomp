@@ -250,7 +250,7 @@ impl Tracks<'_> {
         if delay > 15
             || feedback > 127
             || filter != 0
-            || *self.echo_delay.get_or_insert(delay) != delay
+            || self.echo_delay.get_or_insert(delay) != &delay
         {
             Err(track_fault())
         } else {
