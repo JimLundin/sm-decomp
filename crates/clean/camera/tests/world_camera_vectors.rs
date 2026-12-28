@@ -118,7 +118,7 @@ enum Operation {
     Initialize,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Source {
     Constructed,
@@ -286,8 +286,9 @@ fn run(v: Vector) -> Result<(), String> {
         after,
         rules,
     } = v;
-    assert!(
-        matches!(source, Source::Constructed),
+    assert_eq!(
+        source,
+        Source::Constructed,
         "{id}: full frames are constructed"
     );
     let CameraRoom {
@@ -439,8 +440,9 @@ fn run_distance(v: &DistanceVector) -> Result<(), String> {
 }
 
 fn run_lead(v: &LeadVector) -> Result<(), String> {
-    assert!(
-        matches!(v.source, Source::Constructed),
+    assert_eq!(
+        v.source,
+        Source::Constructed,
         "{}: lead cases are constructed",
         v.id
     );
