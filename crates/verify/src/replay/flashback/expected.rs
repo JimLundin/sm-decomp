@@ -227,22 +227,27 @@ fn has_pending_start(word: impl Fn(usize) -> u16) -> bool {
 
 pub(crate) fn decode(record: &FrameRecord, start: PendingStart) -> Option<EncounterState> {
     let w = |address| word(record, address);
-    let background_y = RoomBackgroundY(w(BACKGROUND_Y).cast_signed());
-    if start == PendingStart::Pending && !has_pending_start(w) {
-        return None;
-    }
-    let mut state = EncounterState {
+    let state = EncounterState {
         start,
-        background_y,
+        background_y: RoomBackgroundY(w(BACKGROUND_Y).cast_signed()),
         brain: None,
         next_pair: None,
         rings: enum_map::EnumMap::default(),
         bursts: enum_map::EnumMap::default(),
     };
-    if start == PendingStart::Pending {
-        return Some(state);
+    match start {
+        PendingStart::Pending => {
+            if has_pending_start(w) {
+                Some(state)
+            } else {
+                None
+            }
+        }
+        PendingStart::Clear => decode_slots(state, record),
     }
+}
 
+fn decode_slots(mut state: EncounterState, record: &FrameRecord) -> Option<EncounterState> {
     for slot in 0..15_u8 {
         decode_slot(&mut state, record, slot)?;
     }
@@ -328,35 +333,44 @@ fn decode_slot(state: &mut EncounterState, record: &FrameRecord, slot: u8) -> Op
     Some(())
 }
 
-fn brain(at: impl Fn(usize) -> u16, hold: Frames) -> Option<Brain> {
+fn brain(at: impl Fn(usize) -> u16 + Copy, hold: Frames) -> Option<Brain> {
     let progress = at(0x1b7d);
-    if (at(0x1a7d), at(0x1a9d), at(0x1abd)) != (56, 111, 0xe00) {
-        return None;
+    if at(0x1a7d) == 56 && at(0x1a9d) == 111 && at(0x1abd) == 0xe00 {
+        placed_brain(at, brain_phase(at(0x1b3d), progress)?, hold)
+    } else {
+        None
     }
-    let phase = match at(0x1b3d) {
-        0xb786 => BrainPhase::Endures {
+}
+
+fn brain_phase(routine: u16, progress: u16) -> Option<BrainPhase> {
+    match routine {
+        0xb786 => Some(BrainPhase::Endures {
             hits: PriorHits(u8::try_from(progress).ok()?),
-        },
-        0xb80f => BrainPhase::Shaking {
+        }),
+        0xb80f => Some(BrainPhase::Shaking {
             elapsed: ShakeBeats(progress),
-        },
-        0xb82e => BrainPhase::Returning,
-        _ => return None,
-    };
+        }),
+        0xb82e => Some(BrainPhase::Returning),
+        _ => None,
+    }
+}
+
+fn placed_brain(at: impl Fn(usize) -> u16, phase: BrainPhase, hold: Frames) -> Option<Brain> {
     let base = if phase == BrainPhase::Returning {
         0xcb23
     } else {
         0xcb09
     };
     let index = usize::from(at(SCRIPT).checked_sub(base)? / 4);
-    if BRAIN_PICTURES.images.get(index) != Some(&at(PICTURE)) {
-        return None;
+    if BRAIN_PICTURES.images.get(index) == Some(&at(PICTURE)) {
+        Some(Brain {
+            phase,
+            flash: FlashBeats::new(u8::try_from(at(BOSS_FLASH)).ok()?)?,
+            breath: shown(index, hold),
+        })
+    } else {
+        None
     }
-    Some(Brain {
-        phase,
-        flash: FlashBeats::new(u8::try_from(at(BOSS_FLASH)).ok()?)?,
-        breath: shown(index, hold),
-    })
 }
 
 const fn shown(step: usize, hold: Frames) -> Cursor {
@@ -383,32 +397,65 @@ enum Flash {
 }
 
 fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<EffectFields> {
+    Some(EffectFields {
+        missile_impact: missile_impact(previous, current).ok()?,
+        ring_knockback: ring_knockback(previous, current).ok()?,
+        flash: flash(previous, current),
+        intro: fight_cue(previous, current).ok()?,
+    })
+}
+
+struct Unmatched;
+
+const fn is_impact(kind: u16) -> bool {
+    kind & 0x0fff == 0x0800
+}
+
+fn is_new_impact(previous: &FrameRecord, current: &FrameRecord, slot: u8) -> bool {
+    let address = 0x0c18_usize.saturating_add(usize::from(slot).saturating_mul(2));
+    !is_impact(word(previous, address)) && is_impact(word(current, address))
+}
+
+fn missile_impact(
+    previous: &FrameRecord,
+    current: &FrameRecord,
+) -> Result<Option<ShotId>, Unmatched> {
+    let mut hits = (0..5_u8).filter(|&slot| is_new_impact(previous, current, slot));
+    let first = hits.next().map(ShotId);
+    match hits.next() {
+        None => Ok(first),
+        Some(_) => Err(Unmatched),
+    }
+}
+
+fn ring_knockback(
+    previous: &FrameRecord,
+    current: &FrameRecord,
+) -> Result<Option<RingKnockback>, Unmatched> {
     let p = |address| word(previous, address);
     let c = |address| word(current, address);
-    let impact = |kind: u16| kind & 0x0fff == 0x0800;
-    let mut hits = (0..5_u8).filter(|&slot| {
-        let address = 0x0c18_usize.saturating_add(usize::from(slot).saturating_mul(2));
-        !impact(p(address)) && impact(c(address))
-    });
-    let missile_impact = hits.next().map(ShotId);
-    if hits.next().is_some() {
-        return None;
-    }
-
-    let ring_knockback = if c(0x18aa) == 11 {
-        if c(0x18a8) != 11 || c(0x0a54) != 1 || p(0x09c2) != c(0x09c2) || p(0x09c6) != c(0x09c6) {
-            return None;
+    match c(0x18aa) {
+        11 => {
+            if c(0x18a8) == 11 && c(0x0a54) == 1 && p(0x09c2) == c(0x09c2) && p(0x09c6) == c(0x09c6)
+            {
+                Ok(Some(RingKnockback {
+                    direction: Side::Right,
+                    invincible_beats: 11,
+                    knockback_beats: 11,
+                }))
+            } else {
+                Err(Unmatched)
+            }
         }
-        Some(game::production::played::flashback::RingKnockback {
-            direction: Side::Right,
-            invincible_beats: 11,
-            knockback_beats: 11,
-        })
-    } else {
-        None
-    };
+        _ => Ok(None),
+    }
+}
+
+fn flash(previous: &FrameRecord, current: &FrameRecord) -> Flash {
+    let p = |address| word(previous, address);
+    let c = |address| word(current, address);
     let remaining = c(BOSS_FLASH);
-    let flash = if c(SCRIPT) == 0 {
+    if c(SCRIPT) == 0 {
         Flash::None
     } else if (1..8).contains(&remaining) && remaining & 1 == 1 {
         Flash::White
@@ -416,8 +463,12 @@ fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<Eff
         Flash::Normal
     } else {
         Flash::None
-    };
+    }
+}
 
+fn fight_cue(previous: &FrameRecord, current: &FrameRecord) -> Result<Option<FightCue>, Unmatched> {
+    let p = |address| word(previous, address);
+    let c = |address| word(current, address);
     let stage_cue = if c(STAGE) == PAGE_TWO_PENDING && p(STAGE) != PAGE_TWO_PENDING {
         Some(FightCue::CuePageTwo)
     } else {
@@ -429,13 +480,8 @@ fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<Eff
         None
     };
     match (stage_cue, visibility_cue) {
-        (cue, None) | (None, cue) => Some(EffectFields {
-            missile_impact,
-            ring_knockback,
-            flash,
-            intro: cue,
-        }),
-        (Some(_), Some(_)) => None,
+        (cue, None) | (None, cue) => Ok(cue),
+        (Some(_), Some(_)) => Err(Unmatched),
     }
 }
 
