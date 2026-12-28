@@ -271,8 +271,13 @@ impl Passage {
         if self.arrival.is_none() && doorway.is_some() {
             self.arrival = doorway;
             report.lines_end = PassageLineEffects::End;
-            return Phase::Squaring;
+            Phase::Squaring
+        } else {
+            self.creep(camera)
         }
+    }
+
+    fn creep(&self, camera: &mut Position) -> Phase {
         let Some(arrival) = self.arrival else {
             return Phase::Squaring;
         };
