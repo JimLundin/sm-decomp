@@ -28,6 +28,10 @@ impl MusicPasses {
     pub const fn of<const PASSES: u16>() -> Self {
         Self(Bounded::constant::<PASSES>())
     }
+
+    const fn left(self) -> MusicPassesLeft {
+        MusicPassesLeft(self.0.widened())
+    }
 }
 
 bounded_quantity! {
@@ -36,7 +40,7 @@ bounded_quantity! {
 
 impl From<MusicPasses> for MusicPassesLeft {
     fn from(passes: MusicPasses) -> Self {
-        Self(passes.0.widened())
+        passes.left()
     }
 }
 

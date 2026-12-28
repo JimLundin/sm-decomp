@@ -288,9 +288,9 @@ fn progress_vector(row: &ProgressRow, fixture_mix: &SongMix) {
     let id = &row.id;
     let turn = music_turn(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix), None);
     let before = turn.before.tracks.first().expect("first saved track");
-    assert_eq!(before.note.0.get(), row.note, "{id} note");
+    assert_eq!(before.note.turns(), row.note, "{id} note");
     assert_eq!(before.release, row.gate, "{id} gate");
-    assert_eq!(before.duration.0.get(), row.duration, "{id} duration");
+    assert_eq!(before.duration.turns(), row.duration, "{id} duration");
     assert_eq!(before.articulation, row.ratio, "{id} ratio");
     check_choices(
         id,
@@ -302,7 +302,7 @@ fn progress_vector(row: &ProgressRow, fixture_mix: &SongMix) {
         },
     );
     let track = turn.state.song.tracks.first().expect("first played track");
-    assert_eq!(track.note.0.get(), row.after_note, "{id}");
+    assert_eq!(track.note.turns(), row.after_note, "{id}");
     assert_eq!(track.release, row.after_gate, "{id}");
 }
 struct PhraseCursor {
@@ -331,7 +331,7 @@ fn phrase_vector(row: &PhraseRow, fixture_mix: &SongMix) {
         PhrasePosition::RepeatStart
     };
     assert_eq!(row.after_position, position, "{id}");
-    assert_eq!(track.note.0.get(), row.after_note, "{id}");
+    assert_eq!(track.note.turns(), row.after_note, "{id}");
     assert_eq!(track.release, row.after_release, "{id}");
     assert_eq!(track.pitch.get(), row.after_pitch, "{id}");
 }
@@ -365,7 +365,7 @@ fn restart_vector(row: &RestartRow, fixture_mix: &SongMix) {
         panic!("{id}: expected two saved tracks");
     };
     assert_eq!(row.root_completed, 0, "{id}");
-    assert_eq!(second.note.0.get(), row.other_note_remaining, "{id}");
+    assert_eq!(second.note.turns(), row.other_note_remaining, "{id}");
     assert_eq!(repeats(second), row.other_repeat_remaining, "{id}");
     assert_eq!(ramp_turns(second), row.other_ramp_remaining, "{id}");
     assert_eq!(turn.before.mix.master.0, row.master_loudness, "{id}");
@@ -385,8 +385,8 @@ fn restart_vector(row: &RestartRow, fixture_mix: &SongMix) {
     let Some([first_track, second_track]) = song.tracks.first_chunk() else {
         panic!("{id}: expected two played tracks");
     };
-    assert_eq!(first_track.note.0.get(), row.after_first_note, "{id}");
-    assert_eq!(second_track.note.0.get(), row.after_second_note, "{id}");
+    assert_eq!(first_track.note.turns(), row.after_first_note, "{id}");
+    assert_eq!(second_track.note.turns(), row.after_second_note, "{id}");
     assert_eq!(first_track.loudness.0, row.after_first_volume, "{id}");
     assert_eq!(second_track.loudness.0, row.after_second_volume, "{id}");
     assert_eq!(
@@ -500,7 +500,7 @@ fn intro_choices(graph: &TrackContent) -> IntroChoices {
         .take_while(|event| !matches!(intro_boundary(event), Some(IntroBoundary::Sound)))
         .fold(IntroChoices::default(), |choices, event| match event {
             MusicEvent::Timing { duration, .. } => IntroChoices {
-                duration: duration.0.get(),
+                duration: duration.turns(),
                 ..choices
             },
             &MusicEvent::Ramp { turns, target } => IntroChoices {
@@ -534,7 +534,7 @@ fn check_control(row: &ControlRow, song: &SongState) {
         }
         ControlKind::Articulation => {
             assert_eq!(Some(u16::from(track.strength)), after, "{id}");
-            assert_eq!(Some(track.duration.0.get()), row.duration, "{id}");
+            assert_eq!(Some(track.duration.turns()), row.duration, "{id}");
             assert_eq!(Some(track.articulation), row.ratio, "{id}");
         }
         ControlKind::PercussionChoice => assert_eq!(Some(song.mix.percussion), after, "{id}"),
@@ -592,7 +592,7 @@ fn check_choice(id: &str, event: &MusicEvent, declared: &Choices<'_>) {
             duration,
             articulation,
         } => {
-            agree(id, "duration", declared.duration, duration.0.get());
+            agree(id, "duration", declared.duration, duration.turns());
             if let Some(choice) = articulation {
                 agree(id, "ratio", declared.ratio, choice.ratio);
                 agree(id, "value", declared.value, u16::from(choice.strength));

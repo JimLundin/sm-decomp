@@ -14,6 +14,18 @@ use std::num::NonZeroU8;
 pub struct MusicTurns(pub NonZeroU8);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EffectTurns(pub NonZeroU8);
+impl MusicTurns {
+    #[must_use]
+    pub const fn turns(self) -> u8 {
+        self.0.get()
+    }
+}
+impl EffectTurns {
+    #[must_use]
+    pub const fn turns(self) -> u8 {
+        self.0.get()
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Loudness(pub u16);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

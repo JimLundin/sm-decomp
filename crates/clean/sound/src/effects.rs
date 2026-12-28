@@ -358,7 +358,7 @@ impl LivePart {
 
     fn start_span(&mut self, index: usize, span: &EffectSpan) {
         self.cursor = index.saturating_add(1);
-        self.instruction = span.duration.0.get();
+        self.instruction = span.duration.turns();
         self.pitch = span.pitch;
         self.fraction = 0;
         self.motion.clone_from(&span.motion);
