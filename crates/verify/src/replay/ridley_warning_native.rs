@@ -123,17 +123,13 @@ pub(crate) enum TextCell {
     Blank(usize),
 }
 
+struct TransferWindow {
+    start_address: u16,
+    record_count: usize,
+}
+
 pub(crate) fn transfers(rom: import::rom::Lorom<'_>) -> Option<Vec<std::ops::Range<usize>>> {
-    use import::rom::RomAddress;
-    struct TransferWindow {
-        start_address: u16,
-        record_count: usize,
-    }
-    let mut transfers = Vec::new();
-    for TransferWindow {
-        start_address,
-        record_count,
-    } in [
+    let spans = [
         TransferWindow {
             start_address: 0xc4cb,
             record_count: 7,
@@ -142,19 +138,29 @@ pub(crate) fn transfers(rom: import::rom::Lorom<'_>) -> Option<Vec<std::ops::Ran
             start_address: 0xc4fe,
             record_count: 8,
         },
-    ] {
-        let table = rom
-            .read(
-                RomAddress::new(0xa6, start_address),
-                record_count.checked_mul(7)?,
-            )
-            .ok()?;
-        let (chunks, _) = table.as_chunks::<7>();
-        for &row in chunks {
-            transfers.push(transfer_span(row)?);
-        }
-    }
-    Some(transfers)
+    ]
+    .into_iter()
+    .map(|window| window_transfers(rom, window))
+    .collect::<Option<Vec<Vec<std::ops::Range<usize>>>>>()?;
+    Some(Vec::from_iter(spans.into_iter().flatten()))
+}
+
+fn window_transfers(
+    rom: import::rom::Lorom<'_>,
+    TransferWindow {
+        start_address,
+        record_count,
+    }: TransferWindow,
+) -> Option<Vec<std::ops::Range<usize>>> {
+    use import::rom::RomAddress;
+    let table = rom
+        .read(
+            RomAddress::new(0xa6, start_address),
+            record_count.checked_mul(7)?,
+        )
+        .ok()?;
+    let (chunks, _) = table.as_chunks::<7>();
+    chunks.iter().map(|&row| transfer_span(row)).collect()
 }
 
 fn transfer_span([lo, hi, _, _, _, dest_lo, dest_hi]: [u8; 7]) -> Option<std::ops::Range<usize>> {
@@ -168,18 +174,15 @@ fn transfer_span([lo, hi, _, _, _, dest_lo, dest_hi]: [u8; 7]) -> Option<std::op
     }
 }
 
+struct TextCommand {
+    byte_offset: usize,
+    character_count: usize,
+}
+
 pub(crate) fn text_cells(rom: import::rom::Lorom<'_>) -> Option<Vec<TextCell>> {
     use import::rom::RomAddress;
-    struct TextCommand {
-        byte_offset: usize,
-        character_count: usize,
-    }
     let encoded = rom.read(RomAddress::new(0xa6, 0xc450), 76).ok()?;
-    let mut cells = Vec::new();
-    for TextCommand {
-        byte_offset,
-        character_count,
-    } in [
+    let commands = [
         TextCommand {
             byte_offset: 4,
             character_count: 22,
@@ -192,20 +195,33 @@ pub(crate) fn text_cells(rom: import::rom::Lorom<'_>) -> Option<Vec<TextCell>> {
             byte_offset: 52,
             character_count: 18,
         },
-    ] {
-        let block = encoded.get(byte_offset..)?;
-        let [13, 0, low, high, letters @ ..] = block else {
-            return None;
-        };
-        let start = usize::from(u16::from_le_bytes([*low, *high]));
-        for (position, byte) in (start..).zip(letters.get(..character_count)?) {
-            cells.push(match byte {
+    ]
+    .into_iter()
+    .map(|command| command_cells(encoded, command))
+    .collect::<Option<Vec<Vec<TextCell>>>>()?;
+    Some(Vec::from_iter(commands.into_iter().flatten()))
+}
+
+fn command_cells(
+    encoded: &[u8],
+    TextCommand {
+        byte_offset,
+        character_count,
+    }: TextCommand,
+) -> Option<Vec<TextCell>> {
+    let block = encoded.get(byte_offset..)?;
+    let Some((&[13, 0, low, high], letters)) = block.split_first_chunk::<4>() else {
+        return None;
+    };
+    let start = usize::from(u16::from_le_bytes([low, high]));
+    Some(Vec::from_iter(
+        (start..)
+            .zip(letters.get(..character_count)?)
+            .map(|(position, byte)| match byte {
                 b' ' => TextCell::Blank(position),
                 _ => TextCell::Letter(position),
-            });
-        }
-    }
-    Some(cells)
+            }),
+    ))
 }
 
 fn phase(wram: &[u8]) -> Result<Phase, Outcome> {

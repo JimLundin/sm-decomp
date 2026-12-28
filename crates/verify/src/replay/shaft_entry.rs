@@ -460,12 +460,13 @@ fn recorded_cells(
 }
 
 fn grid(width: u16, cells: impl IntoIterator<Item = ([u8; 2], u8)>) -> Vec<u8> {
-    let mut grid = width.to_le_bytes().to_vec();
-    for (word, mark) in cells {
-        grid.extend(word);
-        grid.push(mark);
-    }
-    grid
+    Vec::from_iter(
+        width.to_le_bytes().into_iter().chain(
+            cells
+                .into_iter()
+                .flat_map(|([low, high], mark)| [low, high, mark]),
+        ),
+    )
 }
 
 fn live_grid(
@@ -473,21 +474,35 @@ fn live_grid(
     cells: &tilemap::RoomCells,
     slopes: &tilemap::SlopeShapes,
 ) -> Result<Vec<u8>, Outcome> {
-    let mut bytes = u16::from(cells.width()).to_le_bytes().to_vec();
-    for (at, cell) in cells.iter_cells() {
-        let source = state
-            .packed_slopes
-            .0
-            .iter()
-            .find(|slope| slope.at == at)
-            .map(|slope| Slope::packed(slope.shape.0, slope.flip, slope.flag));
-        verify_slope(slopes, &cell.mark, source)?;
-        let mark = cell::packed_mark(&cell.mark, source)
-            .ok_or_else(|| data_failure(None, "shaft cell mark"))?;
-        bytes.extend(cell::word(cell.kind, cell.look).to_le_bytes());
-        bytes.push(mark);
-    }
-    Ok(bytes)
+    let packed = cells
+        .iter_cells()
+        .map(|(at, cell)| live_cell(state, slopes, at, cell))
+        .collect::<Result<Vec<[u8; 3]>, Outcome>>()?;
+    Ok(Vec::from_iter(
+        u16::from(cells.width())
+            .to_le_bytes()
+            .into_iter()
+            .chain(packed.into_iter().flatten()),
+    ))
+}
+
+fn live_cell(
+    state: &State,
+    slopes: &tilemap::SlopeShapes,
+    at: types::Cell,
+    cell: &types::room_cell::RoomCell,
+) -> Result<[u8; 3], Outcome> {
+    let source = state
+        .packed_slopes
+        .0
+        .iter()
+        .find(|slope| slope.at == at)
+        .map(|slope| Slope::packed(slope.shape.0, slope.flip, slope.flag));
+    verify_slope(slopes, &cell.mark, source)?;
+    let mark = cell::packed_mark(&cell.mark, source)
+        .ok_or_else(|| data_failure(None, "shaft cell mark"))?;
+    let [low, high] = cell::word(cell.kind, cell.look).to_le_bytes();
+    Ok([low, high, mark])
 }
 
 fn verify_slope(

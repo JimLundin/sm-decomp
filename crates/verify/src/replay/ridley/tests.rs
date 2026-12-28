@@ -201,10 +201,10 @@ fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
         }) if cursor.hold.get() == 299
     ));
     let fields = expected(&wram, &content).unwrap();
-    let wanted = Observation::encoded("ridley.takeoff.figure", &Some(2_usize)).unwrap();
-    assert_eq!(fields.iter().find(|&field| field == &wanted), Some(&wanted));
-    let wanted = Observation::quantity("ridley.takeoff.runs", 2);
-    assert_eq!(fields.iter().find(|&field| field == &wanted), Some(&wanted));
+    let figure = Observation::encoded("ridley.takeoff.figure", &Some(2_usize)).unwrap();
+    assert_eq!(fields.iter().find(|&field| field == &figure), Some(&figure));
+    let runs = Observation::quantity("ridley.takeoff.runs", 2);
+    assert_eq!(fields.iter().find(|&field| field == &runs), Some(&runs));
     assert_eq!(flying.fraction, Pair { x: 0x40, y: 0 });
     assert_eq!(flying.speed.y, Wrapping(-352));
     assert_eq!(flying.hover_runs.get(), 5);
@@ -257,10 +257,13 @@ fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
     assert_eq!(tail, vec![None; 7]);
     let fields = expected(&wram, &content).unwrap();
     assert_eq!(fields.len(), 29);
-    let wanted = Observation::encoded("ridley.baby.routine", &Some(BabyFigure::Glow(2))).unwrap();
-    assert_eq!(fields.iter().find(|&field| field == &wanted), Some(&wanted));
-    let wanted = Observation::quantity("ridley.baby.runs", 3);
-    assert_eq!(fields.iter().find(|&field| field == &wanted), Some(&wanted));
+    let routine = Observation::encoded("ridley.baby.routine", &Some(BabyFigure::Glow(2))).unwrap();
+    assert_eq!(
+        fields.iter().find(|&field| field == &routine),
+        Some(&routine)
+    );
+    let runs = Observation::quantity("ridley.baby.runs", 3);
+    assert_eq!(fields.iter().find(|&field| field == &runs), Some(&runs));
     write_word(&mut wram, 0x201E, 24);
     assert_eq!(
         seed(&wram, &content)
@@ -311,20 +314,23 @@ fn check_roar_and_removal(wram: &mut [u8], content: &RidleyContent) {
     write_word(wram, slot.strict_add(0x16), 0xE983);
     write_word(wram, 0x781E, 0);
     let fields = expected(wram, content).unwrap();
-    let wanted = Observation::encoded("ridley.look", &Some(RidleyLook::Rest)).unwrap();
-    assert_eq!(fields.iter().find(|&field| field == &wanted), Some(&wanted));
-    let wanted = Observation::encoded("ridley.roaring", &RoarActivity::Quiet).unwrap();
-    assert_eq!(fields.iter().find(|&field| field == &wanted), Some(&wanted));
-    let actual_fields = actual(Some(&ridley), content).unwrap();
-    let wanted = Observation::encoded("ridley.look", &Some(RidleyLook::Wide)).unwrap();
+    let rest_look = Observation::encoded("ridley.look", &Some(RidleyLook::Rest)).unwrap();
     assert_eq!(
-        actual_fields.iter().find(|&field| field == &wanted),
-        Some(&wanted)
+        fields.iter().find(|&field| field == &rest_look),
+        Some(&rest_look)
     );
-    let wanted = Observation::encoded("ridley.roaring", &RoarActivity::Roaring).unwrap();
+    let quiet = Observation::encoded("ridley.roaring", &RoarActivity::Quiet).unwrap();
+    assert_eq!(fields.iter().find(|&field| field == &quiet), Some(&quiet));
+    let actual_fields = actual(Some(&ridley), content).unwrap();
+    let wide_look = Observation::encoded("ridley.look", &Some(RidleyLook::Wide)).unwrap();
     assert_eq!(
-        actual_fields.iter().find(|&field| field == &wanted),
-        Some(&wanted)
+        actual_fields.iter().find(|&field| field == &wide_look),
+        Some(&wide_look)
+    );
+    let roaring = Observation::encoded("ridley.roaring", &RoarActivity::Roaring).unwrap();
+    assert_eq!(
+        actual_fields.iter().find(|&field| field == &roaring),
+        Some(&roaring)
     );
 
     write_word(wram, slot.strict_add(0x1A), 0xE6AC);
@@ -338,15 +344,15 @@ fn check_roar_and_removal(wram: &mut [u8], content: &RidleyContent) {
         })
     );
     let expected_fields = expected(wram, content).unwrap();
-    let wanted = Observation::encoded("ridley.figure", &Some(5_usize)).unwrap();
+    let figure = Observation::encoded("ridley.figure", &Some(5_usize)).unwrap();
     assert_eq!(
-        expected_fields.iter().find(|&field| field == &wanted),
-        Some(&wanted)
+        expected_fields.iter().find(|&field| field == &figure),
+        Some(&figure)
     );
-    let wanted = Observation::quantity("ridley.figure.runs", 0);
+    let runs = Observation::quantity("ridley.figure.runs", 0);
     assert_eq!(
-        expected_fields.iter().find(|&field| field == &wanted),
-        Some(&wanted)
+        expected_fields.iter().find(|&field| field == &runs),
+        Some(&runs)
     );
 
     write_word(wram, slot, 0);

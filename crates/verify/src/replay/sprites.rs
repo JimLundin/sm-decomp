@@ -288,23 +288,34 @@ impl Sprite {
         }
     }
 
-    fn append_drawing(
-        &self,
-        settings: u8,
-        vram: &[u16],
-        drawing: &mut Vec<u8>,
-    ) -> Result<(), Outcome> {
-        let mut pixels = Vec::new();
-        for tile in self.tiles(settings) {
-            tile.append_drawing(&read_tile(vram, tile.address)?, &mut pixels);
+    fn draw(&self) -> Vec<u8> {
+        let rows = self.fetched.iter().take(usize::from(self.size.height));
+        Vec::from_iter(
+            self.placement()
+                .into_iter()
+                .chain([self.tile, self.attributes])
+                .chain(rows.copied()),
+        )
+    }
+
+    fn drawing(&self, settings: u8, vram: &[u16]) -> Result<Vec<u8>, Outcome> {
+        let tiles = self
+            .tiles(settings)
+            .map(|tile| read_tile(vram, tile.address).map(|art| tile.drawing(&art)))
+            .collect::<Result<Vec<Vec<u8>>, Outcome>>()?;
+        let pixels = Vec::from_iter(tiles.into_iter().flatten());
+        if pixels.is_empty() {
+            Ok(Vec::new())
+        } else {
+            let size = u16::try_from(pixels.len())
+                .map_err(|_| data_failure(None, "object picture size"))?;
+            Ok(Vec::from_iter(
+                self.placement()
+                    .into_iter()
+                    .chain(words([size]))
+                    .chain(pixels),
+            ))
         }
-        if !pixels.is_empty() {
-            drawing.extend(self.placement());
-            drawing.extend(words([u16::try_from(pixels.len())
-                .map_err(|_| data_failure(None, "object picture size"))?]));
-            drawing.extend(pixels);
-        }
-        Ok(())
     }
 }
 
@@ -412,11 +423,12 @@ impl SpriteTile {
             })
     }
 
-    fn append_drawing(&self, art: &data::assets::art::Tile, drawing: &mut Vec<u8>) {
+    fn drawing(&self, art: &data::assets::art::Tile) -> Vec<u8> {
         let shown: Vec<u8> = self.pixels(art).collect();
         if shown.iter().any(|&index| index != 0) {
-            drawing.extend(self.coverage());
-            drawing.extend(shown);
+            Vec::from_iter(self.coverage().into_iter().chain(shown))
+        } else {
+            Vec::new()
         }
     }
 
@@ -553,13 +565,7 @@ impl SpritePicture {
     }
 
     pub(super) fn draws(&self) -> Vec<u8> {
-        let mut bytes = Vec::new();
-        for sprite in &self.sprites {
-            bytes.extend(sprite.placement());
-            bytes.extend([sprite.tile, sprite.attributes]);
-            bytes.extend(sprite.fetched.iter().take(usize::from(sprite.size.height)));
-        }
-        bytes
+        self.sprites.iter().flat_map(Sprite::draw).collect()
     }
 
     pub(super) fn placements(&self, slots: core::ops::Range<usize>) -> Vec<u8> {
@@ -606,11 +612,11 @@ impl SpritePicture {
         slots: core::ops::Range<usize>,
         vram: &[u16],
     ) -> Result<Vec<u8>, Outcome> {
-        let mut drawing = Vec::new();
-        for sprite in self.displayed(slots) {
-            sprite.append_drawing(self.objects, vram, &mut drawing)?;
-        }
-        Ok(drawing)
+        let drawn = self
+            .displayed(slots)
+            .map(|sprite| sprite.drawing(self.objects, vram))
+            .collect::<Result<Vec<Vec<u8>>, Outcome>>()?;
+        Ok(Vec::from_iter(drawn.into_iter().flatten()))
     }
 
     pub(super) fn colours(
@@ -619,11 +625,12 @@ impl SpritePicture {
         vram: &[u16],
         cgram: &[u16],
     ) -> Result<Vec<u8>, Outcome> {
-        let mut colours = Vec::new();
-        for tile in self.tiles(slots) {
-            colours.extend(tile.colours(&read_tile(vram, tile.address)?, cgram)?);
-        }
-        Ok(colours)
+        let colours = self
+            .tiles(slots)
+            .iter()
+            .map(|tile| read_tile(vram, tile.address).and_then(|art| tile.colours(&art, cgram)))
+            .collect::<Result<Vec<Vec<u8>>, Outcome>>()?;
+        Ok(Vec::from_iter(colours.into_iter().flatten()))
     }
 }
 

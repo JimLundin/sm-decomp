@@ -76,18 +76,20 @@ pub(crate) enum FieldRole {
 
 impl ExpectedCut {
     pub(crate) fn select(
-        mut fields: Vec<Observation>,
+        all_fields: Vec<Observation>,
         role: impl Fn(&str) -> Option<FieldRole>,
     ) -> Self {
-        let mut semantics = Vec::new();
-        fields.retain(|field| match role(&field.field) {
-            Some(FieldRole::Semantic) => {
-                semantics.push(field.clone());
-                true
-            }
-            Some(FieldRole::Output) => true,
-            None => false,
-        });
+        let fields = Vec::from_iter(
+            all_fields
+                .into_iter()
+                .filter(|field| role(&field.field).is_some()),
+        );
+        let semantics = Vec::from_iter(
+            fields
+                .iter()
+                .filter(|field| matches!(role(&field.field), Some(FieldRole::Semantic)))
+                .cloned(),
+        );
         Self {
             semantic_count: semantics.len(),
             output_count: fields.len().saturating_sub(semantics.len()),
