@@ -30,21 +30,28 @@ fn frame_of_play(
     outputs.hud.unwrap()
 }
 
-#[test]
-fn the_doors_read_the_countdown_started_by_the_hud() {
+fn timer_activity(seed: State) -> types::Membership {
     use super::super::tests::play;
     use actors::population::stage::Stage;
     use rooms::doors::{Activity, Door, Doors, ItemVisibility, Passage};
 
-    fn timer_activity(mut room: State) -> types::Membership {
-        room.passage.doors = Doors::Passing(Passage::through(Door {
-            doorway: types::DoorwayId(0),
-            items_dark: ItemVisibility::Visible,
-        }));
-        let turn = play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
-        turn.doors.runs.membership(Activity::Timer)
-    }
+    let passage = seed.passage;
+    let mut room = State {
+        passage: super::super::passage::State {
+            doors: Doors::Passing(Passage::through(Door {
+                doorway: types::DoorwayId(0),
+                items_dark: ItemVisibility::Visible,
+            })),
+            ..passage
+        },
+        ..seed
+    };
+    let turn = play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
+    turn.doors.runs.membership(Activity::Timer)
+}
 
+#[test]
+fn the_doors_read_the_countdown_started_by_the_hud() {
     let played = state(Vec::new());
     assert_eq!(timer_activity(played.clone()), types::Membership::Absent);
     let seed = post_move(&played, &played.samus.movement);
@@ -165,7 +172,7 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
     use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
     use types::ceres_shaft::ShaftView;
 
-    let mut played = state(Vec::new());
+    let played = state(Vec::new());
     let after = played.samus.movement;
     let anchor = Pair {
         x: std::num::Wrapping(0),
@@ -189,8 +196,15 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
         (ElevatorAtStart::Unlocked, hud::MovedBy::Player),
         (ElevatorAtStart::Locked, hud::MovedBy::Elevator),
     ] {
-        played.station.escape_shaft = Some(shaft(locked));
-        assert_eq!(inputs_after(&played, &after).moved_by, moved_by);
+        let station = played.station.clone();
+        let locked_room = State {
+            station: super::super::station::State {
+                escape_shaft: Some(shaft(locked)),
+                ..station
+            },
+            ..played.clone()
+        };
+        assert_eq!(inputs_after(&locked_room, &after).moved_by, moved_by);
     }
 }
 
