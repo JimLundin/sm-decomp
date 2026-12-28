@@ -638,24 +638,24 @@ impl Run {
         observed: ObservedCut<'_>,
         checkpoint: Option<u64>,
     ) -> Result<TurnResult, Outcome> {
+        let ObservedCut { record, cut, .. } = observed;
         let before = self.state()?.clone();
-        let upload = driver_upload(&before, observed.record);
-        admit_upload(&before, upload, observed.cut)?;
-        let pressed = screens::pressed(self.controller);
+        let upload =
+            if matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log) {
+                DriverUpload::Ended
+            } else {
+                DriverUpload::Continuing
+            };
+        admit_upload(&before, upload, cut)?;
         let work = self.finished_work(&before, observed)?;
-        let frame = FrameInput {
-            load: self.timing.load(&self.row, observed.cut),
-            work_end: self.timing.work_end(&self.row, observed.cut),
-            work: frame_work(work, pressed),
-            upload,
-        };
+        let frame = self.frame_input(cut, work, upload);
         let timing = self.intro_permissions(observed);
         let window = self.music_window(&before, observed, work)?;
         let profile = self.profile_work()?;
         let report = self.advance(
             front_end::Cut {
                 end: frame,
-                in_flight: pressed,
+                in_flight: screens::pressed(self.controller),
                 intro: intro_timing(timing.as_deref()),
             },
             observed,
@@ -672,6 +672,15 @@ impl Run {
                 sound_requests: report.sounds.len(),
             },
         })
+    }
+
+    fn frame_input(&self, cut: u64, work: u16, upload: DriverUpload) -> FrameInput {
+        FrameInput {
+            load: self.timing.load(&self.row, cut),
+            work_end: self.timing.work_end(&self.row, cut),
+            work: frame_work(work, screens::pressed(self.controller)),
+            upload,
+        }
     }
 
     fn profile_work(&self) -> Result<ProfileWork, Outcome> {
@@ -1218,14 +1227,6 @@ fn differs(expected: &[Observation], actual: &[Observation], cut: u64) -> Result
             data_failure(Some(cut), "played comparison schema")
         }
     })
-}
-
-fn driver_upload(before: &front_end::State, record: &FrameRecord) -> DriverUpload {
-    if matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log) {
-        DriverUpload::Ended
-    } else {
-        DriverUpload::Continuing
-    }
 }
 
 const fn frame_work(

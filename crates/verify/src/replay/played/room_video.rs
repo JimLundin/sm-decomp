@@ -131,11 +131,8 @@ fn arrival_strips(rom: import::rom::Lorom<'_>) -> [ArrivalStrip; 2] {
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<(), Outcome> {
     use super::rows::Turn;
-    use game::production::RoomAdmission;
-    use std::sync::Arc;
 
     const CUT: u64 = 86;
-    const FIELD: &str = "room-video.beam-tiles";
     let fixture = super::tests::RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
     let controller = seed_controller(&seed)?;
@@ -154,7 +151,7 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
         place: place.borrowed(),
     };
     let mut alternate = run.clone();
-    let mut faulty = run.clone();
+    let faulty = run.clone();
     let baseline = turn.fields(&mut run)?;
     compare_beam_upload(&run.view()?.video.video, &current, CUT)?;
 
@@ -170,7 +167,18 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
         "same observations with a different channel byte"
     );
     assert!(Turn::is_same_room(&alternate, &run));
+    check_changed_beam_art(faulty, &turn)
+}
 
+#[cfg(test)]
+fn check_changed_beam_art(
+    mut faulty: super::Run<'_>,
+    turn: &super::rows::Turn<'_>,
+) -> Result<(), Outcome> {
+    use game::production::RoomAdmission;
+    use std::sync::Arc;
+
+    const FIELD: &str = "room-video.beam-tiles";
     let mut changed = faulty.played.content().clone();
     let graphics = Arc::make_mut(changed.graphics.as_mut().unwrap());
     graphics.beam.0[0].0[0][0] ^= 1;
@@ -179,9 +187,9 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
     faulty.production = faulty.played.admit(snapshot).unwrap();
     let _ = turn.fields(&mut faulty)?;
     assert_eq!(
-        compare_beam_upload(&faulty.view()?.video.video, &current, CUT),
+        compare_beam_upload(&faulty.view()?.video.video, turn.current, turn.cut),
         Err(Outcome::Difference {
-            cut: CUT,
+            cut: turn.cut,
             field: FIELD.into()
         }),
     );
