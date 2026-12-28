@@ -23,7 +23,6 @@ use support::records::{
     PhrasePosition, PhraseRow, ProgressRow, RampRow, ResidentRow, RestartRow, SenderRow,
     StagedProtection, StagedRow, TrackFixture, Vectors, vectors,
 };
-use vector_file::NonEmpty;
 const ONE_EFFECT_TURN: FrameCadence = FrameCadence {
     effects: EffectCadence::AroundService {
         before: TurnCount::ZERO,
@@ -671,16 +670,8 @@ fn admission_vector(row: &AdmissionRow) {
     };
     assert_eq!(admission, row.admission, "{}", row.id);
 }
-fn each<'a, R>(
-    seen: &mut BTreeSet<&'a str>,
-    rows: &'a NonEmpty<R>,
-    id: fn(&R) -> &str,
-    check: impl Fn(&R),
-) {
-    for row in rows {
-        assert!(seen.insert(id(row)), "duplicate vector id");
-        check(row);
-    }
+fn register_id<'a>(seen: &mut BTreeSet<&'a str>, id: &'a str) {
+    assert!(seen.insert(id), "duplicate vector id");
 }
 #[test]
 fn every_vector_runs_through_the_model() {
@@ -688,80 +679,65 @@ fn every_vector_runs_through_the_model() {
     assert_eq!(root.schema, "audio-transport-frames-v2");
     let mix = &root.fixture_mix;
     let mut seen = BTreeSet::new();
-    each(&mut seen, &root.sender, |r| &r.id, sender_vector);
-    each(&mut seen, &root.offer, |r| &r.id, offer_vector);
-    each(
-        &mut seen,
-        &root.phrase,
-        |r| &r.id,
-        |r| phrase_vector(r, mix),
-    );
-    each(&mut seen, &root.ramp, |r| &r.id, |r| ramp_vector(r, mix));
-    each(
-        &mut seen,
-        &root.restart,
-        |r| &r.id,
-        |r| restart_vector(r, mix),
-    );
-    each(
-        &mut seen,
-        &root.progress,
-        |r| &r.id,
-        |r| progress_vector(r, mix),
-    );
-    each(
-        &mut seen,
-        &root.staged,
-        |r| &r.id,
-        |r| support::staged_vector(r, mix),
-    );
-    each(
-        &mut seen,
-        &root.control,
-        |r| &r.id,
-        |r| control_vector(r, mix),
-    );
-    each(
-        &mut seen,
-        &root.effect,
-        |r| &r.id,
-        |r| support::effect_vector(r, mix),
-    );
-    each(
-        &mut seen,
-        &root.inactive_ramp,
-        |r| &r.id,
-        |r| inactive_vector(r, mix),
-    );
-    each(
-        &mut seen,
-        &root.content_admission,
-        |r| &r.id,
-        admission_vector,
-    );
-    each(
-        &mut seen,
-        &root.resident_reply,
-        |r| &r.id,
-        |r| support::resident_vector(r, mix),
-    );
-    each(
-        &mut seen,
-        &root.effect_history,
-        |r| &r.id,
-        |r| support::history_vector(r, &root),
-    );
-    each(
-        &mut seen,
-        &root.effect_echo,
-        |r| &r.id,
-        |r| support::echo_vector(r, &root),
-    );
-    each(
-        &mut seen,
-        &root.frame,
-        |r| &r.id,
-        |r| support::frame_vector(r, mix),
-    );
+    for row in &root.sender {
+        register_id(&mut seen, &row.id);
+        sender_vector(row);
+    }
+    for row in &root.offer {
+        register_id(&mut seen, &row.id);
+        offer_vector(row);
+    }
+    for row in &root.phrase {
+        register_id(&mut seen, &row.id);
+        phrase_vector(row, mix);
+    }
+    for row in &root.ramp {
+        register_id(&mut seen, &row.id);
+        ramp_vector(row, mix);
+    }
+    for row in &root.restart {
+        register_id(&mut seen, &row.id);
+        restart_vector(row, mix);
+    }
+    for row in &root.progress {
+        register_id(&mut seen, &row.id);
+        progress_vector(row, mix);
+    }
+    for row in &root.staged {
+        register_id(&mut seen, &row.id);
+        support::staged_vector(row, mix);
+    }
+    for row in &root.control {
+        register_id(&mut seen, &row.id);
+        control_vector(row, mix);
+    }
+    for row in &root.effect {
+        register_id(&mut seen, &row.id);
+        support::effect_vector(row, mix);
+    }
+    for row in &root.inactive_ramp {
+        register_id(&mut seen, &row.id);
+        inactive_vector(row, mix);
+    }
+    for row in &root.content_admission {
+        register_id(&mut seen, &row.id);
+        admission_vector(row);
+    }
+    for row in &root.resident_reply {
+        register_id(&mut seen, &row.id);
+        support::resident_vector(row, mix);
+    }
+    for row in &root.effect_history {
+        register_id(&mut seen, &row.id);
+        support::history_vector(row, &root);
+    }
+    for row in &root.effect_echo {
+        register_id(&mut seen, &row.id);
+        support::echo_vector(row, &root);
+    }
+    for row in &root.frame {
+        register_id(&mut seen, &row.id);
+        support::frame_vector(row, mix);
+    }
     assert_eq!(seen.len(), 82);
 }
