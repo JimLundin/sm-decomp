@@ -5,17 +5,88 @@ use crate::source::{self, SlotField, WramArray, WramBlock, WramByte, WramTable, 
 use core::num::Wrapping;
 use player::movement::{Direction, TravelDistance};
 
-fn put(wram: &mut [u8], offset: usize, value: u16) {
-    wram[offset..offset.saturating_add(2)].copy_from_slice(&value.to_le_bytes());
+struct Word {
+    offset: usize,
+    value: u16,
+}
+
+impl Word {
+    fn byte(&self, at: usize) -> Option<u8> {
+        at.checked_sub(self.offset)
+            .and_then(|index| self.value.to_le_bytes().get(index).copied())
+    }
+}
+
+const TRAVEL_WORDS: [Word; 8] = [
+    Word {
+        offset: 0x0DAA,
+        value: 0xFFFF,
+    },
+    Word {
+        offset: 0x0DAC,
+        value: 0x8000,
+    },
+    Word {
+        offset: 0x0DAE,
+        value: 2,
+    },
+    Word {
+        offset: 0x0DB0,
+        value: 0x2345,
+    },
+    Word {
+        offset: 0x0DB2,
+        value: 0xFFFE,
+    },
+    Word {
+        offset: 0x0DB4,
+        value: 0xFFFF,
+    },
+    Word {
+        offset: 0x0DB6,
+        value: 0,
+    },
+    Word {
+        offset: 0x0DB8,
+        value: 1,
+    },
+];
+
+fn byte_at(words: &[Word], at: usize) -> u8 {
+    words
+        .iter()
+        .rev()
+        .find_map(|word| word.byte(at))
+        .unwrap_or(0)
+}
+
+fn filled(length: usize, words: &[Word]) -> Vec<u8> {
+    (0..length).map(|at| byte_at(words, at)).collect()
 }
 
 #[test]
 fn movement_position_sources_read_independently_placed_words() {
-    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x10000));
-    put(&mut wram, 0x0AF6, 0x1234);
-    put(&mut wram, 0x0AF8, 0x5678);
-    put(&mut wram, 0x0AFA, 0x9ABC);
-    put(&mut wram, 0x0AFC, 0xDEF0);
+    let wram = filled(
+        0x10000,
+        &[
+            Word {
+                offset: 0x0AF6,
+                value: 0x1234,
+            },
+            Word {
+                offset: 0x0AF8,
+                value: 0x5678,
+            },
+            Word {
+                offset: 0x0AFA,
+                value: 0x9ABC,
+            },
+            Word {
+                offset: 0x0AFC,
+                value: 0xDEF0,
+            },
+        ],
+    );
     for (source, expected) in [
         (source::SAMUS_X_POS, 0x1234),
         (source::SAMUS_X_SUBPOS, 0x5678),
@@ -28,19 +99,7 @@ fn movement_position_sources_read_independently_placed_words() {
 
 #[test]
 fn directional_observations_preserve_sign_fraction_and_direction() {
-    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x10000));
-    for (offset, value) in [
-        (0x0DAA, 0xFFFF),
-        (0x0DAC, 0x8000),
-        (0x0DAE, 2),
-        (0x0DB0, 0x2345),
-        (0x0DB2, 0xFFFE),
-        (0x0DB4, 0xFFFF),
-        (0x0DB6, 0),
-        (0x0DB8, 1),
-    ] {
-        put(&mut wram, offset, value);
-    }
+    let wram = filled(0x10000, &TRAVEL_WORDS);
     let actual = directional_travel(&wram).unwrap();
     for (direction, expected) in [
         (Direction::Left, 0xFFFF_8000),
@@ -124,9 +183,19 @@ fn table_and_array_readers_reject_address_wraparound() {
         name: "synthetic array",
         offset: 6,
     };
-    let mut bytes = [0; 20];
-    put(&mut bytes, 16, 0x1234);
-    put(&mut bytes, 10, 0xABCD);
+    let bytes = filled(
+        20,
+        &[
+            Word {
+                offset: 16,
+                value: 0x1234,
+            },
+            Word {
+                offset: 10,
+                value: 0xABCD,
+            },
+        ],
+    );
     assert_eq!(table.word(field, 2).unwrap().read(&bytes), Ok(0x1234));
     assert_eq!(array.word(2).unwrap().read(&bytes), Ok(0xABCD));
     assert_eq!(
