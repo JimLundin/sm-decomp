@@ -31,6 +31,7 @@ use sound::{
 };
 use types::{DoorwayId, Facing, Pair, WholeEnergy, ZERO, program};
 
+mod clip_inputs;
 mod sound_motion;
 
 mod room_order;

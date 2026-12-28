@@ -4,14 +4,13 @@ use core::num::Wrapping;
 use enum_map::EnumMap;
 use play::{EarlyMiniMap, Player, PlayerTurn, RunningFrame};
 use player::appearance::{
-    Animation, AppearanceContent, AppearanceProgram, AppearanceRules, BoostSound, BoostStage,
-    Charge, Clip, ClipMarks, ClipProgress, Control, Figure, Frames, Hold, Laps, LapsLeft, Liquid,
-    Pace, Paces, PulseColours, PulseObservations, Reading, Step,
+    Animation, AppearanceProgram, AppearanceRules, BoostSound, BoostStage, Charge, Clip, ClipMarks,
+    ClipProgress, Control, Figure, Frames, Hold, Laps, LapsLeft, Liquid, Pace, Paces,
+    PulseObservations, Reading, Step,
 };
 use player::movement::{FloorResponse, FloorResponseKind, GetawaySlowdown, MovementRules};
 use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite};
 use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
-use render::{Colour, RowColours};
 use serde::Deserialize;
 use sound::{
     CueAllowance, CueId, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion, EffectOffer,
@@ -21,7 +20,10 @@ use std::iter::repeat_n;
 use types::item_controls::ItemControlOutcome;
 use types::{Buttons, Facing, Item, Pair, Position, Set, VerticalSpeed, WholeEnergy, ZERO, set_of};
 
+mod clip_inputs;
 mod sound_motion;
+
+use clip_inputs::Clips;
 use sound_motion::{Floor, falling_runner, falling_spinner, with_boost};
 
 #[derive(Deserialize)]
@@ -254,12 +256,6 @@ fn hold(frames: u8) -> Hold {
     Hold::new(frames).expect("expected a hold of 1 to 127 frames")
 }
 
-struct Clips {
-    stride: Option<Clip>,
-    paces: Paces,
-    pulse_colours: PulseColours,
-}
-
 impl Clips {
     fn content<'a>(
         &'a self,
@@ -274,21 +270,15 @@ impl Clips {
         }
     }
 
-    fn of(stride: Option<Clip>) -> Self {
-        let pace = || Pace(Vec::from([hold(3), hold(3)]));
-        let black = RowColours([Colour::BLACK; 16]);
-        Self {
-            stride,
-            paces: Paces {
-                plain: pace(),
-                boosted: EnumMap::from_fn(|_| pace()),
+    fn of(clip: Option<Clip>) -> Self {
+        let pace = Pace(Vec::from([hold(3), hold(3)]));
+        Self::new(
+            clip,
+            Paces {
+                boosted: EnumMap::from_fn(|_| pace.clone()),
+                plain: pace,
             },
-            pulse_colours: PulseColours {
-                hurt: black,
-                suits: EnumMap::from_fn(|_| black),
-                cinematic_grey: black,
-            },
-        }
+        )
     }
 
     fn striding() -> Self {
@@ -304,20 +294,6 @@ impl Clips {
 
     fn missing() -> Self {
         Self::of(None)
-    }
-}
-
-impl AppearanceContent for Clips {
-    fn clip(&self, _: &Figure) -> Option<&Clip> {
-        self.stride.as_ref()
-    }
-
-    fn paces(&self) -> &Paces {
-        &self.paces
-    }
-
-    fn pulse_colours(&self) -> &PulseColours {
-        &self.pulse_colours
     }
 }
 
@@ -706,13 +682,7 @@ fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
 
     let contact = Step(1);
     let mut clips = Clips::striding();
-    let _ = clips
-        .stride
-        .as_mut()
-        .unwrap()
-        .marks
-        .contacts
-        .insert(contact);
+    let _ = clips.clip.as_mut().unwrap().marks.contacts.insert(contact);
     let stage_two_hold = hold(9);
     let stage_three_hold = hold(4);
     clips.paces.boosted[BoostStage::Stage2] = Pace(vec![stage_two_hold, hold(3)]);

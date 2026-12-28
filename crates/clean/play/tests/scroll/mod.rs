@@ -1,4 +1,5 @@
 use super::{Source, at, door_exports, energy, hud_outputs, hud_state};
+use crate::clip_inputs::Clips;
 
 pub(crate) mod scope;
 use core::num::Wrapping;
@@ -6,13 +7,12 @@ use enum_map::EnumMap;
 use hud::{FrameOutputs, HudState};
 use play::{EarlyMiniMap, OrdinaryRoom, Player, RunningFrame, ordinary_doors, ordinary_samples};
 use player::appearance::{
-    AppearanceContent, AppearanceProgram, AppearanceRules, BoostSound, Charge, Clip, ClipMarks,
-    Control, Figure, Hold, Liquid, Pace, Paces, PulseColours, PulseObservations, Reading, Step,
+    AppearanceProgram, AppearanceRules, BoostSound, Charge, Clip, ClipMarks, Control, Figure, Hold,
+    Liquid, Pace, Paces, PulseObservations, Reading, Step,
 };
 use player::movement::{Choices, Dashing, GetawaySlowdown, JumpButton, MovementRules, Phase};
 use player::pose::{Action, Pose};
 use player::{HerPoses, PlayerContent, PlayerFrame, PlayerReport, Unplayed};
-use render::{Colour, RowColours};
 use rooms::doors::Exports;
 use serde::{Deserialize, Serialize};
 use sound::SoundsWaiting;
@@ -364,48 +364,23 @@ impl HerPoses for BodySize {
     }
 }
 
-struct Clips {
-    drawn: Clip,
-    paces: Paces,
-    colours: PulseColours,
-}
-
-impl Clips {
-    fn still() -> Self {
-        let hold = Hold::new(8).unwrap();
-        let pace = || Pace(::std::vec::Vec::from([hold]));
-        let black = RowColours([Colour::BLACK; 16]);
-        Self {
-            drawn: Clip::new(
-                types::program::Program(vec![
-                    AppearanceProgram::show(hold, None),
-                    types::program::Step::Family(Control::Again(Step::FIRST)),
-                ]),
-                ClipMarks::default(),
-            ),
-            paces: Paces {
-                plain: pace(),
-                boosted: EnumMap::from_fn(|_| pace()),
-            },
-            colours: PulseColours {
-                hurt: black,
-                suits: EnumMap::from_fn(|_| black),
-                cinematic_grey: black,
-            },
-        }
-    }
-}
-
-impl AppearanceContent for Clips {
-    fn clip(&self, _: &Figure) -> Option<&Clip> {
-        Some(&self.drawn)
-    }
-    fn paces(&self) -> &Paces {
-        &self.paces
-    }
-    fn pulse_colours(&self) -> &PulseColours {
-        &self.colours
-    }
+fn still_clip() -> Clips {
+    let hold = Hold::new(8).unwrap();
+    let clip = Clip::new(
+        types::program::Program(vec![
+            AppearanceProgram::show(hold, None),
+            types::program::Step::Family(Control::Again(Step::FIRST)),
+        ]),
+        ClipMarks::default(),
+    );
+    let pace = Pace(Vec::from([hold]));
+    Clips::new(
+        Some(clip),
+        Paces {
+            boosted: EnumMap::from_fn(|_| pace.clone()),
+            plain: pace,
+        },
+    )
 }
 
 fn player_report(
@@ -466,7 +441,7 @@ fn movement_report(
             world,
             content: PlayerContent {
                 movement: body,
-                appearance: &Clips::still(),
+                appearance: &still_clip(),
                 movement_rules: &MovementRules::default(),
                 appearance_rules: &AppearanceRules::VANILLA,
             },

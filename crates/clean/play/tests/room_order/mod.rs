@@ -14,14 +14,13 @@ use play::{
     PopulationTurn, RoomSound, RoomSoundReport, Running, RunningCut, RunningFrame, ScheduledTurn,
 };
 use player::appearance::{
-    Animation, Appearance, AppearanceContent, AppearanceProgram, AppearanceRules, BoostSound,
-    BoostStage, ButtonHold, Charge, Clip, ClipMarks, ClipProgress, Control, Figure, Frames, Hold,
-    HurtCount, Laps, LapsLeft, Liquid, Pace, Paces, PulseColours, PulseObservations, Reading, Step,
+    Animation, Appearance, AppearanceProgram, AppearanceRules, BoostSound, BoostStage, ButtonHold,
+    Charge, Clip, ClipMarks, ClipProgress, Control, Frames, Hold, HurtCount, Laps, LapsLeft,
+    Liquid, Pace, Paces, PulseObservations, Reading, Step,
 };
 use player::health::{self, HealthRules, Impact};
 use player::movement::{GetawaySlowdown, MovementRules};
 use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
-use render::{Colour, RowColours};
 use rooms::doors::{Doors, PassageSounds, PassageWork};
 use sound::{
     CueAllowance, CueId, EffectBank, EffectBankRow, EffectBatch, EffectOccasion, EffectOffer,
@@ -36,6 +35,7 @@ use super::{
     ActorMoment, PassageCut, ReceiptRow, RoomOrderVector, Source, final_brightening, passage,
     passage_cut, vectors,
 };
+use crate::clip_inputs::Clips;
 
 use super::sound_motion::{Floor, falling_runner, falling_spinner};
 
@@ -185,58 +185,32 @@ impl EncounteredPlayerTurn for Motion<'_> {
     }
 }
 
-struct Clips {
-    clip: Clip,
-    paces: Paces,
-    colours: PulseColours,
-}
-
-impl Clips {
-    fn new(boost: Option<&super::Boost>) -> Self {
-        let hold = |n| Hold::new(n).unwrap();
-        let shown = || AppearanceProgram::show(hold(1), None);
-        let mut marks = ClipMarks::default();
-        if matches!(boost, Some(stride) if stride.marked_stride == super::StrideMark::Marked) {
-            let _ = marks.contacts.insert(Step(1));
-        }
-        let clip = Clip::new(
-            program::Program(vec![
-                shown(),
-                shown(),
-                program::Step::Family(Control::Again(Step::FIRST)),
-            ]),
-            marks,
-        );
-        let boosted = match boost {
-            Some(super::Boost { first_holds, .. }) => *first_holds,
-            None => [3; 5],
-        };
-        let colour = RowColours([Colour::BLACK; 16]);
-        Self {
-            clip,
-            paces: Paces {
-                plain: Pace(vec![hold(3); 2]),
-                boosted: EnumMap::from_array(boosted.map(|first| Pace(vec![hold(first), hold(3)]))),
-            },
-            colours: PulseColours {
-                hurt: colour,
-                suits: EnumMap::from_fn(|_| colour),
-                cinematic_grey: colour,
-            },
-        }
+fn running_clips(boost: Option<&super::Boost>) -> Clips {
+    let hold = |n| Hold::new(n).unwrap();
+    let shown = || AppearanceProgram::show(hold(1), None);
+    let mut marks = ClipMarks::default();
+    if matches!(boost, Some(stride) if stride.marked_stride == super::StrideMark::Marked) {
+        let _ = marks.contacts.insert(Step(1));
     }
-}
-
-impl AppearanceContent for Clips {
-    fn clip(&self, _: &Figure) -> Option<&Clip> {
-        Some(&self.clip)
-    }
-    fn paces(&self) -> &Paces {
-        &self.paces
-    }
-    fn pulse_colours(&self) -> &PulseColours {
-        &self.colours
-    }
+    let clip = Clip::new(
+        program::Program(vec![
+            shown(),
+            shown(),
+            program::Step::Family(Control::Again(Step::FIRST)),
+        ]),
+        marks,
+    );
+    let boosted = match boost {
+        Some(super::Boost { first_holds, .. }) => *first_holds,
+        None => [3; 5],
+    };
+    Clips::new(
+        Some(clip),
+        Paces {
+            plain: Pace(vec![hold(3); 2]),
+            boosted: EnumMap::from_array(boosted.map(|first| Pace(vec![hold(first), hold(3)]))),
+        },
+    )
 }
 
 struct PlayerFixture {
@@ -452,7 +426,7 @@ fn ordinary(
         floor,
         inputs,
     } = motion(row, &start, energy);
-    let clips = Clips::new(row.boost.as_ref());
+    let clips = running_clips(row.boost.as_ref());
     let appearance_rules = match &row.boost {
         Some(boost) => AppearanceRules {
             laps_per_stage: EnumMap::from_array(boost.laps.map(|value| Laps::new(value).unwrap())),
@@ -580,7 +554,7 @@ fn crossing(row: &RoomOrderVector, cut: PassageCut, sender: &EffectSender) -> Ro
             progress: state.appearance.animation.progress,
             shoot_held: ButtonHold::Released,
             charge: Charge::new(0).unwrap(),
-            content: &Clips::new(None),
+            content: &running_clips(None),
         }),
     )
     .unwrap()

@@ -30,6 +30,7 @@ struct VectorFile {
     _recorded: IgnoredAny,
 }
 
+mod clip_inputs;
 mod passage_fixture;
 mod scroll;
 
