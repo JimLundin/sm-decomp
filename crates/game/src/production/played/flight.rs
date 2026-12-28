@@ -88,19 +88,9 @@ impl Journey {
         let Stage::Flight(mut state) = self.stage else {
             return Err(Fault::RoomBegun);
         };
-        let timing = OpeningCut {
-            recipient: OpeningRecipient::FlightToCeres,
-            frames: cut.end,
-            intro: IntroCutTiming::Ordinary,
-            work: OpeningWorkTiming::AtFrameEnd,
-            load: cut.load,
-        };
-        let context = OpeningMusicContext {
-            bank,
-            demo: DemoPlayback::Inactive,
-        };
+        let context = Self::flight_context(bank);
         let mut report = None;
-        let flow = take_opening_cut(opening, timing, context, |work| {
+        let flow = take_opening_cut(opening, Self::flight_timing(&cut), context, |work| {
             let music = flight_music(work)?;
             let finished = scene.step(&mut state, music);
             let flight_report = OpeningWorkReport::from_flight(&finished);
@@ -128,6 +118,23 @@ impl Journey {
             scene: report,
             music: flow,
         })
+    }
+
+    const fn flight_context(bank: &MusicBank) -> OpeningMusicContext<'_> {
+        OpeningMusicContext {
+            bank,
+            demo: DemoPlayback::Inactive,
+        }
+    }
+
+    const fn flight_timing(cut: &Cut) -> OpeningCut<'_> {
+        OpeningCut {
+            recipient: OpeningRecipient::FlightToCeres,
+            frames: cut.end,
+            intro: IntroCutTiming::Ordinary,
+            work: OpeningWorkTiming::AtFrameEnd,
+            load: cut.load,
+        }
     }
 
     fn takes_flight_draw(&mut self, report: Option<&FlightReport>) -> bool {
