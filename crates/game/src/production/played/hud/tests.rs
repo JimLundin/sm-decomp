@@ -54,9 +54,14 @@ fn the_doors_read_the_countdown_started_by_the_hud() {
     };
     let (hud, _) = played
         .hud_frame(
-            (clock(), &session::progress::Progress::default()),
-            (&hud_frame(), after),
-            (&content(), &rules()),
+            super::HudTurn {
+                clock: clock(),
+                supplies: session::progress::Progress::default().inventory.supplies,
+                hud: hud_frame(),
+                after,
+            },
+            &content(),
+            &rules(),
         )
         .unwrap();
     assert!(has_timer_activity(State { hud, ..played }));
@@ -106,9 +111,13 @@ fn post_move(played: &State, after: &player::movement::Samus) -> super::PostMove
 
 fn inputs_after(played: &State, after: &player::movement::Samus) -> hud::FrameInputs {
     super::hud_inputs(
-        &hud_frame(),
-        (played, clock(), &session::progress::Progress::default()),
-        post_move(played, after),
+        played,
+        super::HudTurn {
+            clock: clock(),
+            supplies: session::progress::Progress::default().inventory.supplies,
+            hud: hud_frame(),
+            after: post_move(played, after),
+        },
     )
 }
 
@@ -177,13 +186,18 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
     }
 }
 
-fn hud_frame_of(played: &State, hud: &HudFrame) -> Result<(), super::super::Fault> {
+fn hud_frame_of(played: &State, hud: HudFrame) -> Result<(), super::super::Fault> {
     let samus = played.samus.movement;
     played
         .hud_frame(
-            (clock(), &session::progress::Progress::default()),
-            (hud, post_move(played, &samus)),
-            (&content(), &rules()),
+            super::HudTurn {
+                clock: clock(),
+                supplies: session::progress::Progress::default().inventory.supplies,
+                hud,
+                after: post_move(played, &samus),
+            },
+            &content(),
+            &rules(),
         )
         .map(|_| ())
 }
@@ -195,7 +209,7 @@ fn selected() -> hud::Selection {
 #[test]
 fn a_frame_with_a_selection_a_drop_could_clear_is_refused() {
     let played = state(Vec::new());
-    assert_eq!(hud_frame_of(&played, &hud_frame()), Ok(()));
+    assert_eq!(hud_frame_of(&played, hud_frame()), Ok(()));
     let shown = played.hud;
     let selecting = State {
         hud: hud::HudState {
@@ -205,7 +219,7 @@ fn a_frame_with_a_selection_a_drop_could_clear_is_refused() {
         ..played
     };
     assert_eq!(
-        hud_frame_of(&selecting, &hud_frame()),
+        hud_frame_of(&selecting, hud_frame()),
         Err(super::super::Fault::HudInput(UnproducedInput::Drop))
     );
 }
@@ -216,7 +230,7 @@ fn a_frame_with_the_grapple_beam_on_is_refused() {
     let mut hud = hud_frame();
     hud.stock_at_start.equipped.insert(types::Item::GrappleBeam);
     assert_eq!(
-        hud_frame_of(&played, &hud),
+        hud_frame_of(&played, hud),
         Err(super::super::Fault::HudInput(UnproducedInput::GrappleBeam))
     );
 }
