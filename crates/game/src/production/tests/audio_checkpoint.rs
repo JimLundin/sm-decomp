@@ -63,7 +63,7 @@ fn check_rejected_pitch(
     }: PitchValues,
 ) {
     let production = admit(state, content.clone());
-    let mut saved = production.save().unwrap();
+    let saved = production.save().unwrap();
     let alternate_save = admit(alternate, content).save().unwrap();
     let mut bytes = saved.state.into_vec();
     let alternate_bytes = alternate_save.state.as_slice();
@@ -80,9 +80,12 @@ fn check_rejected_pitch(
     };
     assert_eq!((old, new), (boundary, neighbour));
     bytes[offset] = invalid;
-    saved.state = canonical::CheckpointBytes::from_raw(bytes);
+    let refused = crate::production::SavedProduction {
+        state: canonical::CheckpointBytes::from_raw(bytes),
+        ..saved
+    };
     assert_eq!(
-        production.restore_from(&saved).map(|_| ()),
+        production.restore_from(&refused).map(|_| ()),
         Err(AdmissionFault::Checkpoint(canonical::DecodeError::Refused)),
         "restore must refuse pitch {invalid}"
     );

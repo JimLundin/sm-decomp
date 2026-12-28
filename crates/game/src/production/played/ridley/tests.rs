@@ -38,12 +38,10 @@ fn body(high: u16) -> BodyColours {
 }
 
 fn ridley(phase: RidleyPhase) -> CeresRidley {
-    CeresRidley {
-        phase,
-        ..CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
-            .unwrap()
-            .ridley
-    }
+    let placed = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
+        .unwrap()
+        .ridley;
+    CeresRidley { phase, ..placed }
 }
 
 fn her(position: Pair<Px>) -> Her {

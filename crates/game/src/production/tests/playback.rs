@@ -5,7 +5,6 @@ use scenes::playback::{
     PadAction, PadSample, ScenePhase, TimelineFault, TimelinePlace, TimelineProgress,
 };
 
-use crate::production::playback::Content as PlaybackContent;
 use crate::production::{AdmissionFault, Production, Rules, SceneContent};
 use crate::{IntroState, ModeState};
 
@@ -135,9 +134,12 @@ fn playback_refuses_invalid_timelines_after_asset_decode() {
             TimelineFault::TooLong,
         ),
     ] {
-        assert_eq!(PlaybackContent::try_from(decoded(&pad)), Err(fault));
+        assert_eq!(
+            crate::production::playback::Content::try_from(decoded(&pad)),
+            Err(fault)
+        );
     }
-    let accepted = PlaybackContent::try_from(decoded(&valid)).unwrap();
+    let accepted = crate::production::playback::Content::try_from(decoded(&valid)).unwrap();
     assert_eq!(
         canonical::try_identity_bytes(&accepted).unwrap(),
         canonical::try_identity_bytes(&valid).unwrap()

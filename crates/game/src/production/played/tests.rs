@@ -628,11 +628,12 @@ pub(super) fn passing() -> Passing {
 
 fn held_passage() -> Passing {
     let ready = passing();
+    let timing = ready.timing;
     Passing {
         timing: Timing {
             work_done: rooms::doors::PassageWork::Pending,
             publishes: rooms::doors::PassagePublication::Held,
-            ..ready.timing
+            ..timing
         },
         ..ready
     }
@@ -640,10 +641,11 @@ fn held_passage() -> Passing {
 
 fn completing_passage() -> Passing {
     let ready = passing();
+    let timing = ready.timing;
     Passing {
         timing: Timing {
             work_begun: session::modes::WorkStart::Continues,
-            ..ready.timing
+            ..timing
         },
         ..ready
     }
@@ -1134,11 +1136,11 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
 
 pub(super) fn set_station_head(
     actors: &mut actors::population::roster::StationActors,
-    head: &actors::population::roster::HeadActor,
+    &head: &actors::population::roster::HeadActor,
 ) {
     use actors::population::roster::StationActor;
     let rest = actors.room_actors().copied().map(StationActor::Room);
-    let roster = core::iter::once(StationActor::Head(Box::new(*head)))
+    let roster = core::iter::once(StationActor::Head(Box::new(head)))
         .chain(rest)
         .collect();
     actors.replace(roster).unwrap();
@@ -1271,8 +1273,6 @@ fn advance_shutter(
 
 #[test]
 fn selected_population_commits_the_supplementary_turn_once() {
-    use player::appearance::AppearanceContent as _;
-
     let fixture = actors::PopulationEntry {
         family: actors::ActorFamily::Shutter,
         place: Pair {
@@ -1322,13 +1322,10 @@ fn selected_population_commits_the_supplementary_turn_once() {
     let mut live = admit(room.clone(), video.clone(), content.clone());
     let incomplete = {
         let base = content;
+        let paces = player::appearance::AppearanceContent::paces(&base.appearance).clone();
+        let &pulse_colours = player::appearance::AppearanceContent::pulse_colours(&base.appearance);
         Content {
-            appearance: AppearanceContent::new(
-                Vec::new(),
-                base.appearance.paces().clone(),
-                *base.appearance.pulse_colours(),
-            )
-            .unwrap(),
+            appearance: AppearanceContent::new(Vec::new(), paces, pulse_colours).unwrap(),
             ..base
         }
     };

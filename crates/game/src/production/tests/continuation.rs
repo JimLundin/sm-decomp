@@ -163,8 +163,7 @@ struct AnimationFixture {
 }
 
 fn animation() -> AnimationFixture {
-    use player::appearance as animation;
-    let figure = animation::Figure {
+    let figure = player::appearance::Figure {
         pose: super::fixtures::samus().pose,
         sprite: player::pose::Sprite::Plain,
     };
@@ -173,26 +172,26 @@ fn animation() -> AnimationFixture {
             AppearanceContent::new(
                 Vec::from([FigureClip {
                     figure,
-                    clip: animation::Clip::new(
+                    clip: player::appearance::Clip::new(
                         types::program::Program(Vec::from([
-                            animation::AppearanceProgram::show(
-                                animation::Hold::new(4).unwrap(),
+                            player::appearance::AppearanceProgram::show(
+                                player::appearance::Hold::new(4).unwrap(),
                                 None,
                             ),
-                            animation::AppearanceProgram::show(
-                                animation::Hold::new(6).unwrap(),
+                            player::appearance::AppearanceProgram::show(
+                                player::appearance::Hold::new(6).unwrap(),
                                 None,
                             ),
-                            types::program::Step::Family(animation::Control::Again(
-                                animation::Step::FIRST,
+                            types::program::Step::Family(player::appearance::Control::Again(
+                                player::appearance::Step::FIRST,
                             )),
                         ])),
-                        animation::ClipMarks::default(),
+                        player::appearance::ClipMarks::default(),
                     ),
                 }]),
-                animation::Paces {
-                    plain: animation::Pace(Vec::new()),
-                    boosted: enum_map::EnumMap::from_fn(|_| animation::Pace(Vec::new())),
+                player::appearance::Paces {
+                    plain: player::appearance::Pace(Vec::new()),
+                    boosted: enum_map::EnumMap::from_fn(|_| player::appearance::Pace(Vec::new())),
                 },
                 crate::production::pulse_colours(
                     &data::assets::samus::palettes::SamusPalettes::default(),
@@ -203,14 +202,17 @@ fn animation() -> AnimationFixture {
         ..Content::default()
     };
     let rules = ProductionRules::default();
-    let state = animation::Appearance {
-        animation: animation::Animation {
-            progress: animation::ClipProgress::new(animation::Step::FIRST, animation::Frames(3)),
+    let state = player::appearance::Appearance {
+        animation: player::appearance::Animation {
+            progress: player::appearance::ClipProgress::new(
+                player::appearance::Step::FIRST,
+                player::appearance::Frames(3),
+            ),
             stage: player::appearance::BoostStage::Stage0,
-            laps_left: animation::LapsLeft::WithoutBooster,
+            laps_left: player::appearance::LapsLeft::WithoutBooster,
         },
         kept_action: player::pose::Action::Spinning,
-        ..animation::Appearance::initialized(types::WholeEnergy::new(99).unwrap())
+        ..player::appearance::Appearance::initialized(types::WholeEnergy::new(99).unwrap())
     };
     let production = Production::admit(
         (
@@ -224,30 +226,30 @@ fn animation() -> AnimationFixture {
         rules.clone(),
     )
     .unwrap();
-    let inputs = animation::Inputs {
+    let inputs = player::appearance::Inputs {
         figure,
         figure_after: figure,
         moves: types::Set::default(),
-        dash: animation::Dash::Off,
-        run_held: animation::ButtonHold::Released,
-        heading_down: animation::DrawVerticalHeading::Down,
+        dash: player::appearance::Dash::Off,
+        run_held: player::appearance::ButtonHold::Released,
+        heading_down: player::appearance::DrawVerticalHeading::Down,
         vertical_speed: Wrapping(0),
         energy: types::WholeEnergy::new(99).unwrap(),
         items: types::Set::default().into(),
-        liquid: animation::Liquid::NONE,
+        liquid: player::appearance::Liquid::NONE,
         activities: types::Set::default(),
-        shoot_held: animation::ButtonHold::Released,
-        charge: animation::Charge::new(0).unwrap(),
+        shoot_held: player::appearance::ButtonHold::Released,
+        charge: player::appearance::Charge::new(0).unwrap(),
     };
     AnimationFixture {
         production,
         content,
         rules,
-        frame: animation::AppearanceFrame {
+        frame: player::appearance::AppearanceFrame {
             inputs,
-            parts: types::set_of([animation::FramePart::Movement]),
+            parts: types::set_of([player::appearance::FramePart::Movement]),
             item_controls: types::item_controls::ItemControlOutcome::Skipped,
-            palette: animation::PaletteOpportunity::Absent,
+            palette: player::appearance::PaletteOpportunity::Absent,
         },
     }
 }
@@ -260,9 +262,9 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         rules,
         frame,
     } = animation();
-    let Ok(bus) = production.advance(appearance_frame(&frame)) else {
-        panic!("appearance outputs")
-    };
+    let bus = production
+        .advance(appearance_frame(&frame))
+        .expect("appearance outputs");
     assert_eq!(
         bus.appearance.unwrap().sounds,
         player::PlayerSoundOffers::NONE

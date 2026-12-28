@@ -9,9 +9,12 @@ use actors::door::{CeresDoor, DoorVariant};
 use actors::population::stage::Stage;
 use core::num::Wrapping;
 use effects::quake::{QuakeDirection, QuakeReach};
-use types::{Pair, Parts as _};
+use types::{Pair, Parts};
 
 fn flying(phase: FlightPhase, position: Pair<i16>, speed: Pair<i16>) -> CeresRidley {
+    let placed = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
+        .unwrap()
+        .ridley;
     CeresRidley {
         phase: RidleyPhase::InFlight(phase),
         position: Pair {
@@ -23,9 +26,7 @@ fn flying(phase: FlightPhase, position: Pair<i16>, speed: Pair<i16>) -> CeresRid
             x: Wrapping(speed.x),
             y: Wrapping(speed.y),
         },
-        ..CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
-            .unwrap()
-            .ridley
+        ..placed
     }
 }
 

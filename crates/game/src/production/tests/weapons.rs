@@ -6,8 +6,7 @@ use crate::production::weapons::ActorSlotIdentity;
 use crate::production::weapons::{ActorOccurrence, DoorOpportunity, Opportunity, QuietBeamWorld};
 
 use crate::weapons_projectiles_bridge::PowerContent;
-use data::assets::{projectile as asset, samus};
-use projectiles as beam;
+use data::assets::{projectile, samus};
 use std::num::Wrapping;
 use types::weapons::FiringDirection;
 
@@ -15,22 +14,22 @@ fn content() -> PowerContent {
     PowerContent::new(assets()).unwrap()
 }
 
-fn assets() -> asset::Content {
-    let clip = clip(beam::ClipEnding::RepeatFrom(
-        beam::ClipFrame::new(0, 1).unwrap(),
+fn assets() -> projectile::Content {
+    let clip = clip(projectiles::ClipEnding::RepeatFrom(
+        projectiles::ClipFrame::new(0, 1).unwrap(),
     ));
     let flight = enum_map::EnumMap::from_fn(|_| clip.clone());
-    asset::Content {
-        power: asset::PowerBeam {
+    projectile::Content {
+        power: projectile::PowerBeam {
             sheet: sheet(),
             flight,
-            impact: asset::Clip {
-                end: beam::ClipEnding::Remove,
+            impact: projectile::Clip {
+                end: projectiles::ClipEnding::Remove,
                 ..clip
             },
-            damage: beam::Damage::try_from(8).unwrap(),
-            trails: Vec::from([asset::TrailAppearance::Inactive]),
-            trail_presentation: asset::TrailPresentation::EndsImmediately,
+            damage: projectiles::Damage::try_from(8).unwrap(),
+            trails: Vec::from([projectile::TrailAppearance::Inactive]),
+            trail_presentation: projectile::TrailPresentation::EndsImmediately,
         },
         muzzles: Vec::new(),
     }
@@ -40,12 +39,12 @@ fn assets() -> asset::Content {
 fn clearance_covers_flight_and_impact_frames_on_each_axis() {
     let mut source = assets();
     let clip = &mut source.power.flight[FiringDirection::Left];
-    clip.frames.first_mut().unwrap().radius.x = beam::Radius(7);
+    clip.frames.first_mut().unwrap().radius.x = projectiles::Radius(7);
     let impact = &mut source.power.impact.frames;
-    impact.push(asset::Frame {
+    impact.push(projectile::Frame {
         radius: types::Pair {
-            x: beam::Radius(1),
-            y: beam::Radius(11),
+            x: projectiles::Radius(1),
+            y: projectiles::Radius(11),
         },
         ..impact.first().copied().unwrap()
     });
@@ -53,8 +52,8 @@ fn clearance_covers_flight_and_impact_frames_on_each_axis() {
     assert_eq!(
         content.largest_radius(),
         types::Pair {
-            x: beam::Radius(7),
-            y: beam::Radius(11)
+            x: projectiles::Radius(7),
+            y: projectiles::Radius(11)
         }
     );
     assert_eq!(
@@ -126,16 +125,16 @@ fn the_quiet_grid_accepts_exactly_the_declared_cells_in_each_supported_dimension
     }
 }
 
-fn clip(end: beam::ClipEnding) -> asset::Clip {
-    asset::Clip {
-        frames: Vec::from([asset::Frame {
-            hold: beam::FrameHold::try_from(3).unwrap(),
+fn clip(end: projectiles::ClipEnding) -> projectile::Clip {
+    projectile::Clip {
+        frames: Vec::from([projectile::Frame {
+            hold: projectiles::FrameHold::try_from(3).unwrap(),
             picture: samus::SpriteId(0),
             radius: types::Pair {
-                x: beam::Radius(2),
-                y: beam::Radius(2),
+                x: projectiles::Radius(2),
+                y: projectiles::Radius(2),
             },
-            trail_appearance: asset::TrailAppearanceId(0),
+            trail_appearance: projectile::TrailAppearanceId(0),
         }]),
         end,
     }
@@ -153,11 +152,11 @@ fn sheet() -> samus::SpriteSheet {
 #[test]
 fn shared_directions_name_each_weapons_flight_clip() {
     let content = content();
-    for direction in asset::FLIGHT_HEADINGS {
+    for direction in projectile::FLIGHT_HEADINGS {
         let clip = &content.model().flying_clips[direction];
         assert_eq!(
             *clip,
-            beam::ClipId::PowerBeam(beam::PowerClipId::Flight(direction))
+            projectiles::ClipId::PowerBeam(projectiles::PowerClipId::Flight(direction))
         );
         assert_ne!(content.model().clips.get(clip), None, "{clip:?} is a clip");
     }
@@ -166,48 +165,52 @@ fn shared_directions_name_each_weapons_flight_clip() {
 #[test]
 fn an_end_cursor_can_finish_a_clip_but_cannot_be_its_repeat_target() {
     use crate::weapons_projectiles_bridge::{Fault, projectile_clip};
-    let end = beam::ClipFrame::new(1, 1).unwrap();
+    let end = projectiles::ClipFrame::new(1, 1).unwrap();
     let mut state = state(128, 2);
-    let beam::ShotState::Flying { body, .. } = &mut state.slots[beam::ShotSlot::Slot0] else {
+    let projectiles::ShotState::Flying { body, .. } =
+        &mut state.slots[projectiles::ShotSlot::Slot0]
+    else {
         panic!("expected a Flying shot in slot zero")
     };
     body.next_frame = end;
     assert_eq!(content().validate_state(&state), Ok(()));
-    let repeat = clip(beam::ClipEnding::RepeatFrom(end));
+    let repeat = clip(projectiles::ClipEnding::RepeatFrom(end));
     assert_eq!(
         projectile_clip(&repeat, &sheet(), |_| Ok(None)),
         Err(Fault::Content)
     );
 }
 
-fn state(x: u16, radius: u8) -> beam::State {
-    let mut state = beam::State {
-        count: beam::ShotCount(1),
-        ..beam::State::newly_created()
+fn state(x: u16, radius: u8) -> projectiles::State {
+    let mut state = projectiles::State {
+        count: projectiles::ShotCount(1),
+        ..projectiles::State::newly_created()
     };
-    state.slots[beam::ShotSlot::Slot0] = beam::ShotState::Flying {
-        consumed: beam::ShotConsumption::Available,
-        body: beam::ShotBody {
-            kind: beam::ShotKind::Beam,
+    state.slots[projectiles::ShotSlot::Slot0] = projectiles::ShotState::Flying {
+        consumed: projectiles::ShotConsumption::Available,
+        body: projectiles::ShotBody {
+            kind: projectiles::ShotKind::Beam,
             position: types::Pair {
-                x: beam::FixedPosition::from_parts(x, beam::PixelFraction(0)),
-                y: beam::FixedPosition::from_parts(128, beam::PixelFraction(0)),
+                x: projectiles::FixedPosition::from_parts(x, projectiles::PixelFraction(0)),
+                y: projectiles::FixedPosition::from_parts(128, projectiles::PixelFraction(0)),
             },
             heading: FiringDirection::Right,
             speed: types::Pair {
-                x: beam::BeamSpeed(1024),
-                y: beam::BeamSpeed(0),
+                x: projectiles::BeamSpeed(1024),
+                y: projectiles::BeamSpeed(0),
             },
             radius: types::Pair {
-                x: beam::Radius(radius),
-                y: beam::Radius(radius),
+                x: projectiles::Radius(radius),
+                y: projectiles::Radius(radius),
             },
-            damage: beam::Damage::new(8).unwrap(),
-            trail: beam::WrappingTimer(1),
-            clip: beam::ClipId::PowerBeam(beam::PowerClipId::Flight(FiringDirection::Right)),
-            next_frame: beam::ClipFrame::new(0, 1).unwrap(),
-            remaining_hold: beam::WrappingTimer(1),
-            picture: Some(beam::PictureId(0)),
+            damage: projectiles::Damage::new(8).unwrap(),
+            trail: projectiles::WrappingTimer(1),
+            clip: projectiles::ClipId::PowerBeam(projectiles::PowerClipId::Flight(
+                FiringDirection::Right,
+            )),
+            next_frame: projectiles::ClipFrame::new(0, 1).unwrap(),
+            remaining_hold: projectiles::WrappingTimer(1),
+            picture: Some(projectiles::PictureId(0)),
             trail_appearance: None,
         },
     };
@@ -216,17 +219,17 @@ fn state(x: u16, radius: u8) -> beam::State {
 
 #[test]
 fn flying_shot_retains_the_saved_consumption_tags() {
-    use beam::ShotConsumption;
+    use projectiles::ShotConsumption;
 
     let state = state(128, 2);
-    let body = state.slots[beam::ShotSlot::Slot0].body().unwrap();
+    let body = state.slots[projectiles::ShotSlot::Slot0].body().unwrap();
     let mut saved = Vec::from([1]);
     saved.extend_from_slice(canonical::try_to_bytes(body).unwrap().as_slice());
     for (tag, consumed) in [
         (0, ShotConsumption::Available),
         (1, ShotConsumption::Consumed),
     ] {
-        let flying = beam::ShotState::Flying {
+        let flying = projectiles::ShotState::Flying {
             body: body.clone(),
             consumed,
         };
@@ -237,47 +240,50 @@ fn flying_shot_retains_the_saved_consumption_tags() {
     }
 }
 
-fn input() -> beam::UpdateInput {
+fn input() -> projectiles::UpdateInput {
     update(
         types::weapons::UpdateMode::ShotsOnly,
-        cannon(beam::MuzzleAim::Forbidden),
+        cannon(projectiles::MuzzleAim::Forbidden),
     )
 }
 
-fn update(mode: types::weapons::UpdateMode, cannon: beam::CannonInput) -> beam::UpdateInput {
-    beam::UpdateInput {
+fn update(
+    mode: types::weapons::UpdateMode,
+    cannon: projectiles::CannonInput,
+) -> projectiles::UpdateInput {
+    projectiles::UpdateInput {
         mode,
-        clock: beam::CannonClock::Running,
+        clock: projectiles::CannonClock::Running,
         cannon,
-        inheritance: beam::Inheritance::stationary(),
-        camera: beam::ScreenOrigin(types::Pair { x: 0, y: 0 }),
-        room: beam::RoomScreens(types::Pair { x: 1, y: 1 }),
+        inheritance: projectiles::Inheritance::stationary(),
+        camera: projectiles::ScreenOrigin(types::Pair { x: 0, y: 0 }),
+        room: projectiles::RoomScreens(types::Pair { x: 1, y: 1 }),
     }
 }
 
-fn cannon(aim: beam::MuzzleAim) -> beam::CannonInput {
-    beam::CannonInput {
-        shoot: beam::ShootButton::Up,
-        new_press: beam::ShootPress::None,
-        previous_new_press: beam::ShootPress::None,
-        muzzle: beam::Muzzle {
+fn cannon(aim: projectiles::MuzzleAim) -> projectiles::CannonInput {
+    projectiles::CannonInput {
+        shoot: projectiles::ShootButton::Up,
+        new_press: projectiles::ShootPress::None,
+        previous_new_press: projectiles::ShootPress::None,
+        muzzle: projectiles::Muzzle {
             aim,
             lift: 0,
-            stationary: enum_map::EnumMap::from_fn(|_| beam::Offset { x: 0, y: 0 }),
-            moving: enum_map::EnumMap::from_fn(|_| beam::Offset { x: 0, y: 0 }),
+            stationary: enum_map::EnumMap::from_fn(|_| projectiles::Offset { x: 0, y: 0 }),
+            moving: enum_map::EnumMap::from_fn(|_| projectiles::Offset { x: 0, y: 0 }),
         },
-        previous_muzzle: beam::MuzzleAim::Forbidden,
-        muzzle_motion: beam::MuzzleMotion::Stationary,
+        previous_muzzle: projectiles::MuzzleAim::Forbidden,
+        muzzle_motion: projectiles::MuzzleMotion::Stationary,
         pending_aim: None,
         centre: centre(128),
     }
 }
 
-const fn centre(x: u16) -> beam::SamusCentre {
-    beam::SamusCentre(types::Pair { x, y: 128 })
+const fn centre(x: u16) -> projectiles::SamusCentre {
+    projectiles::SamusCentre(types::Pair { x, y: 128 })
 }
 
-fn firing(cannon: beam::CannonInput) -> beam::UpdateInput {
+fn firing(cannon: projectiles::CannonInput) -> projectiles::UpdateInput {
     update(types::weapons::UpdateMode::CannonAndShots, cannon)
 }
 
@@ -305,8 +311,8 @@ fn ordinary_world(bottom: data::level::BlockKind) -> QuietBeamWorld {
 
 #[test]
 fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
-    use beam::{ContactResponse, ShotState};
     use data::level::{BlockKind, Bts};
+    use projectiles::{ContactResponse, ShotState};
     for (bottom, response) in [
         (BlockKind::default(), ContactResponse::Passes),
         (BlockKind::Solid(Bts(0)), ContactResponse::Blocks),
@@ -328,15 +334,15 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
             panic!("projectile contact")
         };
         let held = production.world().projectiles.as_deref().unwrap();
-        let first = &held.slots[beam::ShotSlot::Slot0];
+        let first = &held.slots[projectiles::ShotSlot::Slot0];
         if response == ContactResponse::Blocks {
             assert!(matches!(first, ShotState::Impact { .. }));
             assert!(matches!(
                 output.events.as_slice(),
                 [
-                    beam::Event::Trail { .. },
-                    beam::Event::ImpactSound {
-                        slot: beam::ShotSlot::Slot0,
+                    projectiles::Event::Trail { .. },
+                    projectiles::Event::ImpactSound {
+                        slot: projectiles::ShotSlot::Slot0,
                         ..
                     }
                 ]
@@ -345,7 +351,7 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
             assert!(matches!(first, ShotState::Flying { .. }));
             assert!(matches!(
                 output.events.as_slice(),
-                [beam::Event::Trail { .. }]
+                [projectiles::Event::Trail { .. }]
             ));
         }
     }
@@ -355,11 +361,11 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
 fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
     use data::level::{BlockKind, Bts};
 
-    let input = firing(beam::CannonInput {
-        shoot: beam::ShootButton::Held,
+    let input = firing(projectiles::CannonInput {
+        shoot: projectiles::ShootButton::Held,
         pending_aim: Some(FiringDirection::Right),
         centre: centre(160),
-        ..cannon(beam::MuzzleAim::Forbidden)
+        ..cannon(projectiles::MuzzleAim::Forbidden)
     });
     let contacts = [opportunity(0, door(132))];
     let advance = |production: &mut Production, world: &QuietBeamWorld| {
@@ -384,8 +390,8 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
         let mut refused = cells;
         refused[refused_cell] = BlockKind::SpecialAir(Bts(0));
         let refused_world = QuietBeamWorld::new(16, 16, &refused).unwrap();
-        let initial = beam::State {
-            cooldown: beam::ShotCooldown(1),
+        let initial = projectiles::State {
+            cooldown: projectiles::ShotCooldown(1),
             ..state(128, 2)
         };
         let ProjectileFixture {
@@ -413,30 +419,33 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
         assert!(matches!(
             output.events.as_slice(),
             [
-                beam::Event::FireSound {
-                    slot: beam::ShotSlot::Slot1,
+                projectiles::Event::FireSound {
+                    slot: projectiles::ShotSlot::Slot1,
                     ..
                 },
-                beam::Event::Protection(collision::ProtectionFrames(10)),
-                beam::Event::PendingAimConsumed,
-                beam::Event::ImpactSound {
-                    slot: beam::ShotSlot::Slot1,
+                projectiles::Event::Protection(collision::ProtectionFrames(10)),
+                projectiles::Event::PendingAimConsumed,
+                projectiles::Event::ImpactSound {
+                    slot: projectiles::ShotSlot::Slot1,
                     ..
                 },
-                beam::Event::Trail {
-                    slot: beam::ShotSlot::Slot0,
+                projectiles::Event::Trail {
+                    slot: projectiles::ShotSlot::Slot0,
                     ..
                 }
             ]
         ));
         assert_eq!(output.contacts.len(), 1);
-        assert_eq!(output.contacts[0].consumed, Some(beam::ShotSlot::Slot0));
+        assert_eq!(
+            output.contacts[0].consumed,
+            Some(projectiles::ShotSlot::Slot0)
+        );
         let held = production.world().projectiles.as_deref().unwrap();
-        assert_eq!(held.count, beam::ShotCount(2));
-        assert_eq!(held.cooldown, beam::ShotCooldown(25));
+        assert_eq!(held.count, projectiles::ShotCount(2));
+        assert_eq!(held.cooldown, projectiles::ShotCooldown(25));
         assert!(matches!(
-            held.slots[beam::ShotSlot::Slot1],
-            beam::ShotState::Impact { .. }
+            held.slots[projectiles::ShotSlot::Slot1],
+            projectiles::ShotState::Impact { .. }
         ));
     }
 }
@@ -448,15 +457,15 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     use data::level::{BlockKind, Bts};
     use types::supplies::Stock;
 
-    let art = asset::IntroMissile {
+    let art = projectile::IntroMissile {
         sheet: sheet(),
-        flight: clip(beam::ClipEnding::RepeatFrom(
-            beam::ClipFrame::new(0, 1).unwrap(),
+        flight: clip(projectiles::ClipEnding::RepeatFrom(
+            projectiles::ClipFrame::new(0, 1).unwrap(),
         )),
-        impact: clip(beam::ClipEnding::Remove),
-        damage: beam::Damage::try_from(37).unwrap(),
-        exhaust_offset: asset::Offset { x: 0, y: 0 },
-        exhaust: Vec::from([asset::ExhaustFrame {
+        impact: clip(projectiles::ClipEnding::Remove),
+        damage: projectiles::Damage::try_from(37).unwrap(),
+        exhaust_offset: projectile::Offset { x: 0, y: 0 },
+        exhaust: Vec::from([projectile::ExhaustFrame {
             hold: 1.try_into().unwrap(),
             look: data::spritemap::SpriteAttributes::default(),
         }]),
@@ -469,7 +478,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     };
     let rules = ProductionRules::default();
     let start = State {
-        projectiles: Some(Box::new(beam::State::newly_created())),
+        projectiles: Some(Box::new(projectiles::State::newly_created())),
         mode: Some(ModeState::Intro(IntroState::Missiles(Box::new(
             intro_missile_scope::State {
                 stock: Stock {
@@ -492,17 +501,17 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
         rules.clone(),
     )
     .unwrap();
-    let input = firing(beam::CannonInput {
-        shoot: beam::ShootButton::Held,
-        new_press: beam::ShootPress::New,
-        ..cannon(beam::MuzzleAim::Aimed(FiringDirection::Left))
+    let input = firing(projectiles::CannonInput {
+        shoot: projectiles::ShootButton::Held,
+        new_press: projectiles::ShootPress::New,
+        ..cannon(projectiles::MuzzleAim::Aimed(FiringDirection::Left))
     });
     let mut cells = [BlockKind::default(); 256];
     cells[8 * 16 + 7] = BlockKind::SpecialAir(Bts(0));
     let refused_world = QuietBeamWorld::new(16, 16, &cells).unwrap();
     let turn = intro_missile_scope::Turn {
         update: &input,
-        release: beam::MissileRelease::Allowed,
+        release: projectiles::MissileRelease::Allowed,
         world: &refused_world,
         contact: &|_| panic!("encounter contact after refused terrain"),
     };
@@ -551,7 +560,7 @@ struct ProjectileFixture {
     rules: ProductionRules,
 }
 
-fn admit(state: beam::State) -> ProjectileFixture {
+fn admit(state: projectiles::State) -> ProjectileFixture {
     let content = Content {
         projectiles: Some(ProjectileContent::Ordinary(Box::new(content()))),
         ..Content::default()
@@ -648,28 +657,30 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
             .collect::<Vec<_>>(),
         [
             None,
-            Some(beam::ShotSlot::Slot0),
+            Some(projectiles::ShotSlot::Slot0),
             None,
-            Some(beam::ShotSlot::Slot0)
+            Some(projectiles::ShotSlot::Slot0)
         ]
     );
     assert_eq!(
         output.events,
-        Vec::from([beam::Event::Trail {
-            slot: beam::ShotSlot::Slot0,
+        Vec::from([projectiles::Event::Trail {
+            slot: projectiles::ShotSlot::Slot0,
             position: types::Pair {
-                x: beam::FixedPosition::from_parts(128, beam::PixelFraction(0)),
-                y: beam::FixedPosition::from_parts(128, beam::PixelFraction(0))
+                x: projectiles::FixedPosition::from_parts(128, projectiles::PixelFraction(0)),
+                y: projectiles::FixedPosition::from_parts(128, projectiles::PixelFraction(0))
             },
-            picture: Some(beam::PictureId(0)),
+            picture: Some(projectiles::PictureId(0)),
             appearance: None
         }])
     );
     let held = production.world().projectiles.as_deref().unwrap();
-    let beam::ShotState::Flying { body, consumed } = &held.slots[beam::ShotSlot::Slot0] else {
+    let projectiles::ShotState::Flying { body, consumed } =
+        &held.slots[projectiles::ShotSlot::Slot0]
+    else {
         panic!("retained shot");
     };
-    assert_eq!(*consumed, beam::ShotConsumption::Consumed);
+    assert_eq!(*consumed, projectiles::ShotConsumption::Consumed);
     assert_eq!(body.position.x.integer(), 132);
     let mut restored = Production::restore(&production.save().unwrap(), content, rules).unwrap();
     let next = production
@@ -696,8 +707,8 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
     assert_eq!(production.state(), restored.state());
     let shots = production.world().projectiles.as_deref().unwrap();
     assert!(matches!(
-        shots.slots[beam::ShotSlot::Slot0],
-        beam::ShotState::Free { .. }
+        shots.slots[projectiles::ShotSlot::Slot0],
+        projectiles::ShotState::Free { .. }
     ));
     assert_eq!(shots.count.0, 0);
 }
@@ -711,14 +722,14 @@ fn callback_suppressed_outside_and_oversized_spans_refuse_before_any_publication
         (128, 200, Unsupported::BeamSpan),
     ] {
         assert!(
-            !beam::edge_geometry(
+            !projectiles::edge_geometry(
                 types::Pair { x, y: 128 },
                 types::Pair {
-                    x: beam::Radius(radius),
-                    y: beam::Radius(radius)
+                    x: projectiles::Radius(radius),
+                    y: projectiles::Radius(radius)
                 },
-                beam::BeamSpeed(1024),
-                beam::Axis::Horizontal,
+                projectiles::BeamSpeed(1024),
+                projectiles::Axis::Horizontal,
             )
             .requested(1)
         );
@@ -763,12 +774,12 @@ fn post_update_continuation_failure_discards_movement_and_trail_publication() {
 fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
     let ProjectileFixture { mut production, .. } = admit(state(128, 2));
     let world = world();
-    let input = beam::UpdateInput {
-        room: beam::RoomScreens(types::Pair { x: 2, y: 1 }),
+    let input = projectiles::UpdateInput {
+        room: projectiles::RoomScreens(types::Pair { x: 2, y: 1 }),
         ..input()
     };
     let saved = production.save().unwrap();
-    let advance = |run: &mut Production, given: &beam::UpdateInput| {
+    let advance = |run: &mut Production, given: &projectiles::UpdateInput| {
         run.advance(
             Opportunity {
                 input: given,
@@ -785,10 +796,10 @@ fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
     assert_eq!(production.save().unwrap(), saved);
     let base_cannon = input.cannon;
     let base_muzzle = base_cannon.muzzle;
-    let outside = firing(beam::CannonInput {
-        shoot: beam::ShootButton::Held,
-        muzzle: beam::Muzzle {
-            aim: beam::MuzzleAim::Aimed(FiringDirection::Right),
+    let outside = firing(projectiles::CannonInput {
+        shoot: projectiles::ShootButton::Held,
+        muzzle: projectiles::Muzzle {
+            aim: projectiles::MuzzleAim::Aimed(FiringDirection::Right),
             ..base_muzzle
         },
         centre: centre(255),
@@ -821,8 +832,11 @@ fn wrapping_flying_picture_refuses_the_entire_opportunity() {
                 contacts: &[opportunity(0, door(132))],
             },
             drawing: Some(FlyingDraw {
-                phase: beam::FlickerPhase::Odd,
-                view: &beam::DrawView::Normal(beam::ScreenOrigin(types::Pair { x: 0, y: 0 })),
+                phase: projectiles::FlickerPhase::Odd,
+                view: &projectiles::DrawView::Normal(projectiles::ScreenOrigin(types::Pair {
+                    x: 0,
+                    y: 0,
+                })),
                 batch: &batch,
             }),
         }

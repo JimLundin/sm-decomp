@@ -118,6 +118,9 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
     let mut room = state(Vec::new());
     let mut content = content();
     content.ridley_picture = Some(art());
+    let placed = CeresRidley::place(RidleyOutcome::Undefeated)
+        .unwrap()
+        .ridley;
     let ridley = CeresRidley {
         clock: ActorClock { count: 1, shake: 2 },
         phase: RidleyPhase::InFlight(FlightPhase::Hovering),
@@ -126,9 +129,7 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
             x: Wrapping(100),
             y: Wrapping(40),
         },
-        ..CeresRidley::place(RidleyOutcome::Undefeated)
-            .unwrap()
-            .ridley
+        ..placed
     };
     let mut enabled = Enemies::none(room.quake);
     crate::production::played::tests::set_station_head(
