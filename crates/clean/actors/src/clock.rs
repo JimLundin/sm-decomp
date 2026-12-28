@@ -32,6 +32,10 @@ impl ActorClock {
         }
     }
 
+    pub(crate) const fn hold_shake(&mut self, frames_left: u16) {
+        self.shake = frames_left;
+    }
+
     pub(crate) const fn spend_shake(&mut self) -> i16 {
         if self.shake == 0 {
             0

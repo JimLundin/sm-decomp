@@ -865,15 +865,19 @@ fn check_door(vector: &Vector, &expected: &After) -> Option<String> {
         ]),
         []
     );
-    let (actual, wanted) = if matches!(vector.placing, PlacementVisit::Place) {
-        let expected_after = After {
-            over: Some(expected.over.unwrap_or(DoorOwner::Doors)),
-            ..expected
-        };
-        (placed(vector), expected_after)
-    } else {
-        (run(vector), expected)
-    };
+    match vector.placing {
+        PlacementVisit::Place => {
+            let expected_after = After {
+                over: Some(expected.over.unwrap_or(DoorOwner::Doors)),
+                ..expected
+            };
+            door_mismatch(vector, placed(vector), expected_after)
+        }
+        PlacementVisit::Turn => door_mismatch(vector, run(vector), expected),
+    }
+}
+
+fn door_mismatch(vector: &Vector, actual: After, wanted: After) -> Option<String> {
     if actual == wanted {
         None
     } else {
@@ -3322,14 +3326,14 @@ impl FightRibsVector {
         } else {
             placed.phase
         };
-        let (ribs, reveal) = match self.turn {
+        match self.turn {
             RibTurn::Placed => {
                 assert_eq!(
                     self.before, None,
                     "{}: placement has no prior clock",
                     self.id
                 );
-                (placed.ribs, None)
+                self.check_after(placed.ribs, None);
             }
             RibTurn::Hold | RibTurn::Animate => {
                 let ridley = CeresRidley {
@@ -3338,9 +3342,12 @@ impl FightRibsVector {
                     ..placed
                 };
                 let run = picture_turn(ridley, FightPictureInputs::LEFT_UNHURT);
-                (run.ridley.ribs, run.rib_reveal)
+                self.check_after(run.ridley.ribs, run.rib_reveal);
             }
-        };
+        }
+    }
+
+    fn check_after(&self, ribs: FightRibs, reveal: Option<RibLook>) {
         assert_eq!(ribs, saved_ribs(self.after), "{}: clock", self.id);
         assert_eq!(reveal, self.reveal, "{}: reveal", self.id);
     }
