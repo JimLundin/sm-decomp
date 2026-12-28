@@ -669,16 +669,19 @@ fn owner_sets() -> OwnerSets {
     fixture_owner_sets(None)
 }
 
+fn sprite_set(number: u8) -> SpriteSet {
+    SpriteSet::new(number).unwrap()
+}
+
 fn fixture_owner_sets(reply: Option<FamilyReplySet>) -> OwnerSets {
-    let set = |number| SpriteSet::new(number).unwrap();
     OwnerSets {
-        beam: set(BEAM_SET),
-        suit: set(SUIT_SET),
-        flashing: set(FLASHING_SET),
-        common: set(COMMON_SET),
+        beam: sprite_set(BEAM_SET),
+        suit: sprite_set(SUIT_SET),
+        flashing: sprite_set(FLASHING_SET),
+        common: sprite_set(COMMON_SET),
         actors_by_number: ACTOR_OWNERS
             .iter()
-            .map(|row| ActorSet::Sprite(set(row.number)))
+            .map(|row| ActorSet::Sprite(sprite_set(row.number)))
             .chain(reply.map(FamilyReplySet::actor_set))
             .collect(),
     }
@@ -914,14 +917,16 @@ fn room_music(set: &str, track: &str) -> RoomMusic {
     }
 }
 
+fn escape_screen(i: usize) -> ScreenKind {
+    if i % 3 == 0 {
+        ScreenKind::Closed
+    } else {
+        ScreenKind::Open
+    }
+}
+
 fn escape_screens() -> [ScreenKind; SCREEN_COUNT] {
-    core::array::from_fn(|i| {
-        if i % 3 == 0 {
-            ScreenKind::Closed
-        } else {
-            ScreenKind::Open
-        }
-    })
+    core::array::from_fn(escape_screen)
 }
 
 fn escape() -> VersionPlan {
@@ -1508,11 +1513,15 @@ fn owners() -> Owners {
     owners_with_palettes(held_palettes())
 }
 
-fn owners_with_palettes(palettes: Palettes) -> Owners {
-    let places = Places(core::array::from_fn(|slot| match slot {
+const fn held_place(slot: usize) -> Place {
+    match slot {
         0 | 1 => Place::OtherPart,
         _ => Place::Free,
-    }));
+    }
+}
+
+fn owners_with_palettes(palettes: Palettes) -> Owners {
+    let places = Places(core::array::from_fn(held_place));
     Owners {
         blocks: tilemap::State {
             cells: cells(CellPictures::Old),
@@ -1872,15 +1881,17 @@ fn screens_expected(record: &ScreensRecord) -> Screens {
     }
 }
 
+fn scroll_placed(place: &Place) -> Option<PlacedAt> {
+    match place {
+        Place::Scroll(scroll) => Some(PlacedAt::Scroll(scroll.cell)),
+        Place::Free | Place::Running(_) | Place::OtherPart | Place::HeldUntilRun => None,
+    }
+}
+
 fn placements_now(outcome: &Outcome) -> Vec<PlacedAt> {
     let blocks = &outcome.owners.blocks;
     let Places(places) = &blocks.places;
-    let scrolls = places.iter().rev().filter_map(|place| {
-        let Place::Scroll(scroll) = place else {
-            return None;
-        };
-        Some(PlacedAt::Scroll(scroll.cell))
-    });
+    let scrolls = places.iter().rev().filter_map(scroll_placed);
     let stand_ins = blocks
         .cells
         .iter_cells()
@@ -1898,51 +1909,35 @@ fn sealed_now(outcome: &Outcome) -> Vec<[u16; 2]> {
         .collect()
 }
 
-enum PalettePhase<'a> {
-    Heading(&'a Palettes),
-    Showing(&'a Palettes),
-}
-
-impl PalettePhase<'_> {
-    const fn name(&self) -> &str {
-        match self {
-            PalettePhase::Heading(_) => "heading",
-            PalettePhase::Showing(_) => "showing",
-        }
-    }
-
-    const fn palette(&self) -> &Palette {
-        match self {
-            PalettePhase::Heading(palettes) => &palettes.target,
-            PalettePhase::Showing(palettes) => &palettes.current,
-        }
-    }
+struct ShownPalette {
+    phase: String,
+    palette: Palette,
 }
 
 fn check_palette(
-    phase: &PalettePhase<'_>,
+    shown: &ShownPalette,
     expected: &ColoursRecord,
     plan: Option<&VersionPlan>,
     found: &mut Found,
 ) {
     match expected {
-        ColoursRecord::Listed(owners) => check_owner_rows(phase, owners, plan, found),
+        ColoursRecord::Listed(owners) => check_owner_rows(shown, owners, plan, found),
         ColoursRecord::Named(Prior::Old) => {
-            let Palette(held) = phase.palette();
+            let Palette(held) = &shown.palette;
             let Palette(old) = old_palette();
-            found.check(&format!("{} every set", phase.name()), &old, held);
+            found.check(&format!("{} every set", shown.phase), &old, held);
         }
     }
 }
 
 fn check_owner_rows(
-    phase: &PalettePhase<'_>,
+    shown: &ShownPalette,
     owners: &BTreeMap<String, RowRecord>,
     plan: Option<&VersionPlan>,
     found: &mut Found,
 ) {
-    let name = phase.name();
-    let palette = phase.palette();
+    let name = &shown.phase;
+    let palette = &shown.palette;
     for (key, record) in owners {
         let layers = match record {
             RowRecord::One(layer_name) => core::slice::from_ref(layer_name),
@@ -2243,10 +2238,18 @@ fn check_colours(after: &After, outcome: &Outcome, content: &LoaderContent, foun
     let chosen = destination(outcome).map(|built| plan_of(content, built));
     let palettes = &outcome.owners.palettes;
     if let Some(heading) = &after.heading {
-        check_palette(&PalettePhase::Heading(palettes), heading, chosen, found);
+        let shown = ShownPalette {
+            phase: "heading".to_owned(),
+            palette: palettes.target.clone(),
+        };
+        check_palette(&shown, heading, chosen, found);
     }
     if let Some(showing) = &after.showing {
-        check_palette(&PalettePhase::Showing(palettes), showing, chosen, found);
+        let shown = ShownPalette {
+            phase: "showing".to_owned(),
+            palette: palettes.current.clone(),
+        };
+        check_palette(&shown, showing, chosen, found);
     }
     if let Some(rows) = &after.palette_rows {
         check_palette_rows(rows, palettes, found);
@@ -2288,11 +2291,11 @@ fn check_haze(after: &After, outcome: &Outcome, found: &mut Found) {
     }
 }
 
-fn vector_content<'c>(vector: &Vector, content: &'c LoaderContent) -> Cow<'c, LoaderContent> {
+fn changed_content(vector: &Vector, content: &LoaderContent) -> Option<LoaderContent> {
     match (&vector.before.family_reply_set, &vector.before.haze_setup) {
-        (Some(_), _) => Cow::Owned(with_family_reply(content)),
-        (None, Some(setup)) => Cow::Owned(with_hazy(content, setup)),
-        (None, None) => Cow::Borrowed(content),
+        (Some(_), _) => Some(with_family_reply(content)),
+        (None, Some(setup)) => Some(with_hazy(content, setup)),
+        (None, None) => None,
     }
 }
 
@@ -2328,15 +2331,21 @@ fn vectors() -> Vec<Vector> {
 #[test]
 fn every_vector_passes() {
     let content = content();
-    let _ = vector_file::check_cases(vectors().iter().map(|vector| {
-        vector_file::check_source(&vector.id, &vector.source)
-            .expect("the case source is recognized");
-        assert_ne!(vector.entries.len(), 0, "{}", vector.id);
-        let case_content = vector_content(vector, &content);
-        let outcome = run(vector, &case_content);
-        vector_file::case_result(&vector.id, &differences(vector, &outcome, &case_content))
-    }))
+    let _ = vector_file::check_cases(
+        vectors()
+            .iter()
+            .map(|vector| vector_result(vector, &content)),
+    )
     .expect("every vector case passes");
+}
+
+fn vector_result(vector: &Vector, content: &LoaderContent) -> Result<(), String> {
+    vector_file::check_source(&vector.id, &vector.source).expect("the case source is recognized");
+    assert_ne!(vector.entries.len(), 0, "{}", vector.id);
+    let changed = changed_content(vector, content);
+    let case_content = changed.as_ref().unwrap_or(content);
+    let outcome = run(vector, case_content);
+    vector_file::case_result(&vector.id, &differences(vector, &outcome, case_content))
 }
 
 #[test]
