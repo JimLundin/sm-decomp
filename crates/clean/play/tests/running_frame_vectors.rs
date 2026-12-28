@@ -738,10 +738,11 @@ fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
     let touchdown = live.outcome.unwrap().touchdown_requests;
     assert_eq!(touchdown, [EffectOffer::usual(CueId::Land)]);
     let (next, reports) = sound.finish();
-    assert!(
+    assert_eq!(
         reports
             .iter()
-            .all(|report| report.result == EffectDisposition::Joined)
+            .find(|report| report.result != EffectDisposition::Joined),
+        None
     );
     assert_eq!(
         reports

@@ -445,7 +445,9 @@ fn ordinary(
         inputs,
     };
     let ready = matches!(start, PlayerStart::FallingSpin | PlayerStart::FallingRun);
-    assert!(row.player_held != super::PlayerWork::Held || !ready);
+    if ready {
+        assert_ne!(row.player_held, super::PlayerWork::Held);
+    }
     let mut actors = actor_offers(row);
     let late = PopulationSoundOffers {
         late_room: core::mem::take(&mut actors.late_room),

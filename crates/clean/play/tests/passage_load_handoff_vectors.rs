@@ -282,8 +282,9 @@ fn each_door_export_hands_its_load_to_the_requesting_doorway() {
 
         assert_eq!(visits.len(), row.loader_calls, "{id}: loader calls");
         let received = row.loader_receives.map(doorway);
-        assert!(
-            visits.iter().all(|&visit| Some(visit) == received),
+        assert_eq!(
+            visits.iter().find(|&&visit| Some(visit) != received),
+            None,
             "{id}: the loader received {visits:?}"
         );
         assert_eq!(outcome, expected(row.result), "{id}: result");
