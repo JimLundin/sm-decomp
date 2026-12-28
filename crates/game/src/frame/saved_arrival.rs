@@ -24,6 +24,35 @@ pub struct Started {
     pub room: Box<RoomOutput>,
 }
 
+fn arrival_scope(
+    opening: &front_end::CheckpointContent,
+    cut: &FirstCut<'_>,
+    selection: super::Selection,
+) -> Result<(), ProductionFault> {
+    if opening.format != cut.content.cartridge_format
+        || !cut.frame.passing.timing.work_begun.began()
+        || !selection.contains(System::Scene)
+    {
+        Err(ProductionFault::WrongScope)
+    } else {
+        Ok(())
+    }
+}
+
+fn started_run(
+    cartridge: &front_end::Cartridge,
+    effective: &::save_files::RunSnapshot,
+) -> Result<(), ProductionFault> {
+    if cartridge.state.active.is_none()
+        || cartridge.state.pending != ::save_files::PendingAction::Idle
+        || cartridge.started() != Some(effective)
+    {
+        Err(ProductionFault::WrongScope)
+    } else {
+        Ok(())
+    }
+}
+
 impl Production {
     pub(super) fn start_saved_arrival<'a>(
         &mut self,
@@ -35,21 +64,16 @@ impl Production {
         let Some(SceneContent::FrontEnd(opening)) = &self.context.content.scene else {
             return Err(wrong);
         };
-        if opening.format != cut.content.cartridge_format
-            || !cut.frame.passing.timing.work_begun.began()
-            || !self.selection.contains(System::Scene)
-        {
-            return Err(wrong);
-        }
+        arrival_scope(opening, &cut, self.selection)?;
         let Some(ModeState::FrontEnd(front)) = candidate.mode.take() else {
             return Err(wrong);
         };
         let front_end::State::Screens(screens) = front.state else {
             return Err(wrong);
         };
-        if screens.opening.pass() != flow::modes::OpeningMusicPass::AwaitingPass {
+        let flow::modes::OpeningMusicPass::AwaitingPass = screens.opening.pass() else {
             return Err(wrong);
-        }
+        };
         let front_end::Screen::SavedArrival(pending) = screens.screen else {
             return Err(wrong);
         };
@@ -58,12 +82,7 @@ impl Production {
         let settings = pending.start.settings;
         let mut effective = selected.clone();
         effective.profile.settings = settings;
-        if cartridge.state.active.is_none()
-            || cartridge.state.pending != ::save_files::PendingAction::Idle
-            || cartridge.started() != Some(&effective)
-        {
-            return Err(wrong);
-        }
+        started_run(cartridge, &effective)?;
         let mut video = candidate
             .video
             .take()
