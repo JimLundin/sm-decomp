@@ -1,7 +1,7 @@
 use super::{
-    ColourGroup, Content, Fault, Figure, HudFrame, Inputs, Outputs, PALETTE_SLOTS, Palettes,
-    Passing, PictureSinks, Progress, RoomDisplay, RoomVideo, Rules, State, Timing, UnproducedInput,
-    arrival, frame, front_end, passage, station,
+    ColourGroup, Content, Fault, Figure, HudFrame, Inputs, Outputs, Palettes, Passing,
+    PictureSinks, Progress, RoomDisplay, RoomVideo, Rules, State, Timing, UnproducedInput, arrival,
+    frame, front_end, passage, station,
 };
 use crate::production::FigureClip;
 use crate::production::RoomSnapshot;
@@ -15,13 +15,14 @@ use ::hud;
 use actors::door::CeresDoor;
 use actors::population::stage::Stage;
 use core::num::Wrapping;
-use data::assets::art::{TILE_SIDE, Tile};
-use data::assets::ridley_ribs::{self, STRIP_TILES};
+use data::assets::art::Tile;
+use data::assets::ridley_ribs;
 use data::assets::samus::PoseContent;
 use hud::{
     CancelButton, CountdownRuns, FrameCount, HerMap, HudPictures, SelectButton, StockAtStart,
 };
 use rooms::doors::Doors;
+use std::array::repeat;
 use types::{Pair, Set};
 
 pub(super) const MUSIC_READY: sound::MusicReply = sound::MusicReply {
@@ -157,8 +158,8 @@ pub(super) fn state_at_stage(doors: Vec<CeresDoor>, stage: Stage) -> State {
             },
         },
         palette: Palettes {
-            current: render::Palette([render::Colour::BLACK; PALETTE_SLOTS]),
-            target: render::Palette([render::Colour::BLACK; PALETTE_SLOTS]),
+            current: render::Palette::BLACK,
+            target: render::Palette::BLACK,
         },
         health: player::health::State {
             energy: player::health::EnergyAmount {
@@ -475,7 +476,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
             crate::production::pulse_colours(palettes),
         )
         .unwrap(),
-        colour_groups: [ColourGroup::Other; PALETTE_SLOTS],
+        colour_groups: repeat(ColourGroup::Other),
         rooms,
         hud: hud_pictures(),
         opening_hud: None,
@@ -490,7 +491,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
                 y: Wrapping(0),
             },
             station: types::StationId(0),
-            own: render::RowColours([render::Colour::new(0x0123).unwrap(); 16]),
+            own: render::RowColours(repeat(render::Colour::new(0x0123).unwrap())),
         },
         ridley: ridley_content(),
         ridley_flyby_art: None,
@@ -500,9 +501,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
 }
 
 fn ribs_art() -> ridley_ribs::Art {
-    let strips = |top, bottom| {
-        [top, bottom].map(|pixel| [Tile([[pixel; TILE_SIDE]; TILE_SIDE]); STRIP_TILES])
-    };
+    let strips = |top, bottom| [top, bottom].map(|pixel| repeat(Tile(repeat(repeat(pixel)))));
     ridley_ribs::Art {
         closed: strips(1, 2),
         partly_open: strips(3, 4),
@@ -534,15 +533,15 @@ fn clock_figures() -> data::assets::countdown::Figures {
 
 fn hud_pictures() -> HudPictures {
     let look = hud::Look::unflipped(hud::Picture::new(0).unwrap());
-    let icon = [[look; 2]; 2];
+    let icon = repeat(repeat(look));
     HudPictures {
         blank: look.picture,
-        digits: [look; 10],
+        digits: repeat(look),
         full_tank: look,
         empty_tank: look,
-        reserve_sign: [[look; 2]; 3],
+        reserve_sign: repeat(repeat(look)),
         icons: hud::Icons {
-            missiles: [[look; 3]; 2],
+            missiles: repeat(repeat(look)),
             super_missiles: icon,
             power_bombs: icon,
             grapple_beam: icon,
@@ -1482,13 +1481,13 @@ fn supplementary_fixture(fixture: Option<actors::PopulationEntry>) -> Supplement
         .beams
         .insert(rooms::loader::BeamColours {
             switched_on: types::Set::default(),
-            colours: render::SeenColours([render::Colour::BLACK; render::SEEN_COLOURS]),
+            colours: render::SeenColours::BLACK,
         })
         .unwrap();
     let _ = plans.tilesets.insert(
         rooms::loader::TilesetId(0),
         rooms::loader::Tileset {
-            colours: render::TileColours([render::RowColours([render::Colour::BLACK; 16]); 8]),
+            colours: render::TileColours(repeat(render::RowColours(repeat(render::Colour::BLACK)))),
         },
     );
     plans
