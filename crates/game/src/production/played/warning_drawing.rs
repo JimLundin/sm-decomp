@@ -28,8 +28,8 @@ pub struct TextColours {
 impl Default for TextColours {
     fn default() -> Self {
         Self {
-            live: [[Colour::BLACK; 3]; 2],
-            published: [[Colour::BLACK; 3]; 2],
+            live: std::array::repeat(std::array::repeat(Colour::BLACK)),
+            published: std::array::repeat(std::array::repeat(Colour::BLACK)),
         }
     }
 }

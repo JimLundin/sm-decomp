@@ -48,7 +48,7 @@ pub struct Oam {
 impl Default for Oam {
     fn default() -> Self {
         Self {
-            low: [OamEntry::default(); OAM_SPRITES],
+            low: std::array::repeat(OamEntry::default()),
             high: [0; OAM_HIGH_BYTES],
         }
     }
@@ -99,7 +99,7 @@ impl Default for VideoMemory {
     fn default() -> Self {
         Self {
             vram: Vram::default(),
-            cgram: [CgramWord::default(); CGRAM_COLOURS],
+            cgram: std::array::repeat(CgramWord::default()),
             oam: Oam::default(),
         }
     }
@@ -406,8 +406,8 @@ pub struct RowUpload {
 impl Default for RowUpload {
     fn default() -> Self {
         Self {
-            top: [Cell::default(); ROW_WORDS],
-            bottom: [Cell::default(); ROW_WORDS],
+            top: std::array::repeat(Cell::default()),
+            bottom: std::array::repeat(Cell::default()),
             first: TilemapPart::default(),
             wrapped: TilemapPart::default(),
             requests: UploadRequests::default(),
@@ -479,10 +479,10 @@ impl Default for NmiBatch {
     fn default() -> Self {
         Self {
             registers: Registers::default(),
-            fixed_colour: [ColourWrite::default(); 3],
+            fixed_colour: std::array::repeat(ColourWrite::default()),
             oam: Oam::default(),
             sprites: NO_SLOTS,
-            cgram: [CgramWord::default(); CGRAM_COLOURS],
+            cgram: std::array::repeat(CgramWord::default()),
             vram: Vec::new(),
             samus_tiles: SamusTileUploads::default(),
             standing_strips: StandingStrips::default(),
