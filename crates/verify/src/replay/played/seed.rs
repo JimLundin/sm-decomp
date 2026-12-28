@@ -165,15 +165,25 @@ pub(super) fn room(
     world: &world::World,
 ) -> Result<RecordedRoom, Outcome> {
     let seed = &record.wram;
-    let unsupported = word(seed, source::CINEMATIC_ACTIVE)? != 0
+    if word(seed, source::CINEMATIC_ACTIVE)? != 0
         || word(seed, source::ELEVATOR_STATUS)? != 0
-        || crate::replay::camera::time(seed)? == ::camera::CameraTime::Stopped;
-    if unsupported {
-        return Err(Outcome::Unsupported {
+        || crate::replay::camera::time(seed)? == ::camera::CameraTime::Stopped
+    {
+        Err(Outcome::Unsupported {
             cut: None,
             dependency: "played seed outside ordinary play".into(),
-        });
+        })
+    } else {
+        ordinary_room(record, content, world)
     }
+}
+
+fn ordinary_room(
+    record: &oracle_record::FrameRecord,
+    content: &ordinary::Content,
+    world: &world::World,
+) -> Result<RecordedRoom, Outcome> {
+    let seed = &record.wram;
     let items = movement::items(word(seed, source::EQUIPPED_ITEMS)?);
     let inside_contents =
         return_fetch(record, world)?.filter(|candidate| candidate.actors == ReturnActors::Awaited);
@@ -287,28 +297,46 @@ pub(crate) fn return_fetch(
     record: &oracle_record::FrameRecord,
     world: &world::World,
 ) -> Result<Option<ReturnFetch>, Outcome> {
-    use data::assets::world::{doorways::RIDLEY_TO_ESCAPE_58, rooms::CERES_RIDLEY_ROOM};
-    use rooms::doors::{Passage, Phase, WorkFrames};
-
-    let wram = &record.wram;
-    let read = |offset| {
-        word(
-            wram,
-            source::WramWord {
-                name: "return passage",
-                offset,
-            },
-        )
-    };
+    let read = |offset| return_word(&record.wram, offset);
     if read(0x0998)? != 11 || read(0x099c)? != 0xe4a9 {
-        return Ok(None);
+        Ok(None)
+    } else {
+        at_return_door(record, world)
     }
-    let pointer = import::world::doorway(RomAddress::new(0x83, read(0x078d)?));
-    if pointer != Some(RIDLEY_TO_ESCAPE_58) {
-        return Ok(None);
+}
+
+fn return_word(wram: &[u8], offset: u16) -> Result<u16, Outcome> {
+    word(
+        wram,
+        source::WramWord {
+            name: "return passage",
+            offset,
+        },
+    )
+}
+
+fn at_return_door(
+    record: &oracle_record::FrameRecord,
+    world: &world::World,
+) -> Result<Option<ReturnFetch>, Outcome> {
+    use data::assets::world::doorways::RIDLEY_TO_ESCAPE_58;
+
+    let pointer = import::world::doorway(RomAddress::new(0x83, return_word(&record.wram, 0x078d)?));
+    if pointer == Some(RIDLEY_TO_ESCAPE_58) {
+        return_phase(record, world)
+    } else {
+        Ok(None)
     }
+}
+
+fn return_phase(
+    record: &oracle_record::FrameRecord,
+    world: &world::World,
+) -> Result<Option<ReturnFetch>, Outcome> {
+    let read = |offset| return_word(&record.wram, offset);
     let slide_frames = read(0x0925)?;
-    let ended = read(0x0931)? & 0x8000 != 0;
+    let slide_status = read(0x0931)?;
+    let ended = slide_status & 0x8000 != 0;
     let actors = if !ended
         && matches!(
             super::platform::actor_fetch(record),
@@ -323,32 +351,87 @@ pub(crate) fn return_fetch(
     } else {
         ReturnActors::Other
     };
-    let phase = if ended && super::finished(record) {
-        Phase::Landing(WorkFrames::LOWEST)
+    let Some(phase) = return_phase_of(record, slide_status, actors) else {
+        return Ok(None);
+    };
+    return_passage(
+        record,
+        world,
+        ReturnStart {
+            phase,
+            slide_frames,
+        },
+        actors,
+    )
+    .map(Some)
+}
+
+const fn return_phase_of(
+    record: &oracle_record::FrameRecord,
+    slide_status: u16,
+    actors: ReturnActors,
+) -> Option<rooms::doors::Phase> {
+    use rooms::doors::{Phase, WorkFrames};
+
+    let ended = slide_status & 0x8000 != 0;
+    if ended && super::finished(record) {
+        Some(Phase::Landing(WorkFrames::LOWEST))
     } else if matches!(actors, ReturnActors::Awaited)
         || (!ended && matches!(record.nmi(), Some(nmi) if nmi.interrupted_pc == 0x0082_e529))
     {
-        Phase::Arriving {
+        Some(Phase::Arriving {
             placed: rooms::doors::ArrivalPlacement::Placed,
             n: WorkFrames::HIGHEST,
-        }
+        })
     } else {
-        return Ok(None);
-    };
+        None
+    }
+}
+
+struct ReturnStart {
+    phase: rooms::doors::Phase,
+    slide_frames: u16,
+}
+
+fn return_passage(
+    record: &oracle_record::FrameRecord,
+    world: &world::World,
+    start: ReturnStart,
+    actors: ReturnActors,
+) -> Result<ReturnFetch, Outcome> {
+    use data::assets::world::{doorways::RIDLEY_TO_ESCAPE_58, rooms::CERES_RIDLEY_ROOM};
+
+    let read = |offset| return_word(&record.wram, offset);
     let bad = || data_failure(Some(record.index), "played return passage seed");
     let from = world.room(CERES_RIDLEY_ROOM).ok_or_else(bad)?;
     let through = world.doorway(RIDLEY_TO_ESCAPE_58).ok_or_else(bad)?;
     let here = import::world::id(RoomKey::from_room_pointer(read(0x079b)?));
-    if here != Some(through.room) || read(0x093f)? != 2 {
-        return Err(bad());
-    }
-    if !from
-        .doors
-        .iter()
-        .any(|door| door.exit == world::Door::To(RIDLEY_TO_ESCAPE_58))
+    if here != Some(through.room)
+        || read(0x093f)? != 2
+        || !from
+            .doors
+            .iter()
+            .any(|door| door.exit == world::Door::To(RIDLEY_TO_ESCAPE_58))
     {
-        return Err(bad());
+        Err(bad())
+    } else {
+        returning(record, world, start, actors)
     }
+}
+
+fn returning(
+    record: &oracle_record::FrameRecord,
+    world: &world::World,
+    ReturnStart {
+        phase,
+        slide_frames,
+    }: ReturnStart,
+    actors: ReturnActors,
+) -> Result<ReturnFetch, Outcome> {
+    use data::assets::world::doorways::RIDLEY_TO_ESCAPE_58;
+    use rooms::doors::Passage;
+
+    let read = |offset| return_word(&record.wram, offset);
     let door = rooms::doors::Door {
         doorway: types::DoorwayId(RIDLEY_TO_ESCAPE_58.0),
         items_dark: if (read(0x07b3)? | read(0x07b1)?) & 1 == 0 {
@@ -357,7 +440,8 @@ pub(crate) fn return_fetch(
             ItemVisibility::Dark
         },
     };
-    let arrival = room_loading::arrival(world, RIDLEY_TO_ESCAPE_58).map_err(|_| bad())?;
+    let arrival = room_loading::arrival(world, RIDLEY_TO_ESCAPE_58)
+        .map_err(|_| data_failure(Some(record.index), "played return passage seed"))?;
     let passage = Passage {
         phase,
         door,
@@ -367,7 +451,7 @@ pub(crate) fn return_fetch(
         pending_draws: 0,
         pending_music: Vec::new(),
     };
-    Ok(Some(ReturnFetch { passage, actors }))
+    Ok(ReturnFetch { passage, actors })
 }
 
 pub(crate) fn version_of<'a>(
