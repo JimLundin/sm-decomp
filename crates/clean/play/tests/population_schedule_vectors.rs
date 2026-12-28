@@ -95,10 +95,10 @@ fn vectors() -> VectorFile {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct RandomMarker(Vec<&'static str>);
+struct RandomMarker(Vec<String>);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct PaletteMarker(Vec<&'static str>);
+struct PaletteMarker(Vec<String>);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct OwnerInputs {
@@ -129,18 +129,18 @@ impl Operation {
     fn apply(self, inputs: &mut OwnerInputs) {
         match self {
             Self::Actors => {
-                inputs.random.0.push(ACTORS_RANDOM);
-                inputs.palette.0.push(ACTORS_PALETTE);
+                inputs.random.0.push(ACTORS_RANDOM.to_owned());
+                inputs.palette.0.push(ACTORS_PALETTE.to_owned());
             }
-            Self::Export => inputs.palette.0.push(EXPORT_PALETTE),
+            Self::Export => inputs.palette.0.push(EXPORT_PALETTE.to_owned()),
         }
     }
 }
 
 fn carried() -> OwnerInputs {
     OwnerInputs {
-        random: RandomMarker(Vec::from(["carried random"])),
-        palette: PaletteMarker(Vec::from(["carried colours"])),
+        random: RandomMarker(Vec::from(["carried random".to_owned()])),
+        palette: PaletteMarker(Vec::from(["carried colours".to_owned()])),
     }
 }
 
@@ -212,11 +212,11 @@ enum Received {
 }
 
 impl Received {
-    fn traced(&self) -> Option<&'static str> {
+    fn traced(&self) -> Option<String> {
         match self {
             Self::Population { offer, .. } => Some(opportunity_traced(offer.opportunity)),
-            Self::Player(_) => Some("Player"),
-            Self::Export { .. } => Some("Export"),
+            Self::Player(_) => Some("Player".to_owned()),
+            Self::Export { .. } => Some("Export".to_owned()),
             Self::Staged(_) => None,
         }
     }
@@ -258,12 +258,13 @@ impl Received {
     }
 }
 
-const fn opportunity_traced(opportunity: PopulationOpportunity) -> &'static str {
+fn opportunity_traced(opportunity: PopulationOpportunity) -> String {
     match opportunity {
         PopulationOpportunity::BeforePlayer => "PopulationBeforePlayer",
         PopulationOpportunity::BeforeExport => "PopulationBeforeExport",
         PopulationOpportunity::AfterExport => "PopulationAfterExport",
     }
+    .to_owned()
 }
 
 fn record(log: &Sender<Received>, received: Received) {
@@ -446,7 +447,7 @@ fn encounter_named(name: &str) -> PopulationEncounter {
     }
 }
 
-fn traced(log: &[Received]) -> Vec<&'static str> {
+fn traced(log: &[Received]) -> Vec<String> {
     log.iter().filter_map(Received::traced).collect()
 }
 
