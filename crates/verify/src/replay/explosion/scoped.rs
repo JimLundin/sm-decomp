@@ -9,7 +9,8 @@ use game::production::played::departure::Scene;
 use game::production::played::explosion::Output;
 use oracle_record::FrameRecord;
 use scenes::explosion::state::{
-    AsteroidField, BackdropFrame, BurstGroup, BurstShow, ExplosionScene, ExplosionStage,
+    AsteroidField, BackdropFrame, BurstGroup, BurstShow, DrawingReference, ExplosionScene,
+    ExplosionStage, SkyContent,
 };
 use scenes::explosion::{DrawSubject, SceneDrawDescription, SceneEvent};
 use types::Pair;
@@ -92,42 +93,66 @@ fn native_draws(record: &FrameRecord) -> Result<Vec<DrawObservation>, Outcome> {
         .collect()
 }
 
+fn slot_word(record: &FrameRecord, slot: usize, base: usize) -> Result<u16, Outcome> {
+    word(record, base.saturating_add(slot.saturating_mul(2)))
+}
+
 fn native_draw(record: &FrameRecord, slot: usize) -> Result<Option<DrawObservation>, Outcome> {
-    let at = |base: usize| word(record, base.saturating_add(slot.saturating_mul(2)));
-    let picture = at(PICTURES)?;
-    if picture == 0 {
-        return Ok(None);
+    match slot_word(record, slot, PICTURES)? {
+        0 => Ok(None),
+        picture => shown_draw(record, slot, picture),
     }
+}
+
+fn shown_draw(
+    record: &FrameRecord,
+    slot: usize,
+    picture: u16,
+) -> Result<Option<DrawObservation>, Outcome> {
     let draw = match slot {
-        15 => Draw::LargeAsteroids,
-        1 => Draw::SmallAsteroids,
-        0 => Draw::Backdrop(match picture {
-            BACKDROP_FIRST => BackdropFrame::First,
-            BACKDROP_SECOND => BackdropFrame::Second,
-            _ => return Err(data_failure(Some(record.index), "native station backdrop")),
-        }),
-        _ => {
-            let pointer = at(TRACKS)?;
-            if SPAWNER.contains(&pointer) {
-                return Ok(None);
-            }
-            let burst = track(pointer, at(TIMERS)?, at(PASSES)?)
-                .ok_or_else(|| data_failure(Some(record.index), "native station burst track"))?;
-            let sample_picture = sample(burst.group, picture)
-                .ok_or_else(|| data_failure(Some(record.index), "native station burst picture"))?;
-            Draw::Burst {
-                group: burst.group,
-                picture: sample_picture,
-            }
-        }
+        15 => Some(Draw::LargeAsteroids),
+        1 => Some(Draw::SmallAsteroids),
+        0 => Some(Draw::Backdrop(backdrop(record, picture)?)),
+        _ => burst_draw(record, slot, picture)?,
     };
-    Ok(Some(DrawObservation {
-        subject: draw,
-        place: Pair {
-            x: at(XS)?,
-            y: at(YS)?,
-        },
-    }))
+    match draw {
+        Some(subject) => Ok(Some(DrawObservation {
+            subject,
+            place: Pair {
+                x: slot_word(record, slot, XS)?,
+                y: slot_word(record, slot, YS)?,
+            },
+        })),
+        None => Ok(None),
+    }
+}
+
+fn backdrop(record: &FrameRecord, picture: u16) -> Result<BackdropFrame, Outcome> {
+    match picture {
+        BACKDROP_FIRST => Ok(BackdropFrame::First),
+        BACKDROP_SECOND => Ok(BackdropFrame::Second),
+        _ => Err(data_failure(Some(record.index), "native station backdrop")),
+    }
+}
+
+fn burst_draw(record: &FrameRecord, slot: usize, picture: u16) -> Result<Option<Draw>, Outcome> {
+    let pointer = slot_word(record, slot, TRACKS)?;
+    if SPAWNER.contains(&pointer) {
+        Ok(None)
+    } else {
+        let burst = track(
+            pointer,
+            slot_word(record, slot, TIMERS)?,
+            slot_word(record, slot, PASSES)?,
+        )
+        .ok_or_else(|| data_failure(Some(record.index), "native station burst track"))?;
+        let sample_picture = sample(burst.group, picture)
+            .ok_or_else(|| data_failure(Some(record.index), "native station burst picture"))?;
+        Ok(Some(Draw::Burst {
+            group: burst.group,
+            picture: sample_picture,
+        }))
+    }
 }
 
 #[derive(Clone, Copy, serde::Serialize)]
@@ -185,35 +210,69 @@ fn draw_observation(
 
 fn drawing_id(draw: &SceneDrawDescription, scene: &ExplosionScene) -> Option<Draw> {
     let sky = &scene.sky;
-    let (drawing, id) = match draw.subject {
-        DrawSubject::LargeAsteroids => (
-            &sky.asteroids[AsteroidField::Large].drawing,
+    match draw.subject {
+        DrawSubject::LargeAsteroids => sky_draw(
+            draw,
+            sky,
+            &sky.asteroids[AsteroidField::Large].drawing.reference,
             Draw::LargeAsteroids,
         ),
-        DrawSubject::SmallAsteroids => (
-            &sky.asteroids[AsteroidField::Small].drawing,
+        DrawSubject::SmallAsteroids => sky_draw(
+            draw,
+            sky,
+            &sky.asteroids[AsteroidField::Small].drawing.reference,
             Draw::SmallAsteroids,
         ),
-        DrawSubject::Backdrop(frame) => (&sky.backdrop.drawings[frame], Draw::Backdrop(frame)),
-        DrawSubject::Burst(id) => {
-            let track = &scene.tracks[id.group];
-            let mut samples = track.program().steps().iter().enumerate().filter(|(_, step)| matches!(step, Step::Show { shows: BurstShow::Drawing(art), .. } if art.reference == draw.drawing));
-            let (index, _) = samples.next()?;
-            if samples.next().is_some() || draw.colours != track.palette {
-                return None;
-            }
-            let shown = u16::try_from(index.checked_add(1)?).ok()?;
-            return Some(Draw::Burst {
-                group: id.group,
-                picture: shown,
-            });
-        }
-    };
-    if drawing.reference != draw.drawing || draw.colours != sky.palette {
+        DrawSubject::Backdrop(frame) => sky_draw(
+            draw,
+            sky,
+            &sky.backdrop.drawings[frame].reference,
+            Draw::Backdrop(frame),
+        ),
+        DrawSubject::Burst(id) => burst_id(draw, scene, id.group),
+    }
+}
+
+fn sky_draw(
+    draw: &SceneDrawDescription,
+    sky: &SkyContent,
+    reference: &DrawingReference,
+    id: Draw,
+) -> Option<Draw> {
+    if reference != &draw.drawing || draw.colours != sky.palette {
         None
     } else {
         Some(id)
     }
+}
+
+fn burst_id(
+    draw: &SceneDrawDescription,
+    scene: &ExplosionScene,
+    group: BurstGroup,
+) -> Option<Draw> {
+    let track = &scene.tracks[group];
+    let mut samples = track.program().steps().iter().enumerate().filter(|(_, step)| matches!(step, Step::Show { shows: BurstShow::Drawing(art), .. } if art.reference == draw.drawing));
+    let (index, _) = samples.next()?;
+    if samples.next().is_some() || draw.colours != track.palette {
+        None
+    } else {
+        let shown = u16::try_from(index.checked_add(1)?).ok()?;
+        Some(Draw::Burst {
+            group,
+            picture: shown,
+        })
+    }
+}
+
+fn draw_observations(
+    descriptions: &[SceneDrawDescription],
+    scene: &ExplosionScene,
+) -> Result<Vec<DrawObservation>, Outcome> {
+    descriptions
+        .iter()
+        .map(|draw| draw_observation(draw, scene))
+        .collect()
 }
 
 pub(crate) fn actual(
@@ -244,30 +303,23 @@ pub(crate) fn actual(
         .flat_map(|observed| &observed.scene.events)
         .filter_map(colour_request)
         .collect();
-    let held;
-    let descriptions = match output {
-        Some(observed) => &observed.scene.draws,
-        None => {
-            held = content
+    let drawn = match output {
+        Some(observed) => draw_observations(&observed.scene.draws, &content.scene)?,
+        None => draw_observations(
+            &content
                 .scene
                 .held_draws(scene)
-                .map_err(|_| data_failure(None, "held station draws"))?;
-            &held
-        }
+                .map_err(|_| data_failure(None, "held station draws"))?,
+            &content.scene,
+        )?,
     };
-    let drawn = descriptions
-        .iter()
-        .map(|draw| draw_observation(draw, &content.scene))
-        .collect::<Result<Vec<DrawObservation>, Outcome>>()?;
-    let draws_published = if matches!(output, Some(observed) if observed.scene.picture.is_some()) {
-        Publication::HandedOver
-    } else {
-        Publication::Held
+    let draws_published = match output.map(|observed| observed.scene.picture.as_ref()) {
+        Some(Some(_)) => Publication::HandedOver,
+        Some(None) | None => Publication::Held,
     };
-    let plane_handed_over = if matches!(output, Some(observed) if observed.plane().is_some()) {
-        Publication::HandedOver
-    } else {
-        Publication::Held
+    let plane_handed_over = match output.map(Output::plane) {
+        Some(Some(_)) => Publication::HandedOver,
+        Some(None) | None => Publication::Held,
     };
     Ok(Vec::from([
         Observation::encoded("explosion.stage", &stage)?,
