@@ -903,8 +903,9 @@ fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
     let program = pad_fixture::reference();
     let step = pad_step(vector, &program);
     let state = step.pad_and_cover;
+    let Wrapping(her_y) = step.her_y.pixel();
     let actual = ShaftAfter {
-        her_y: step.her_y.pixel().0,
+        her_y,
         her_fraction: step.her_y.sub(),
         held: if state.holds_her() {
             PadHold::Holds
@@ -2204,10 +2205,15 @@ fn getaway_row(state: GetawayState) -> GetawayRow {
         GetawayState::GetawayReady(beats) => {
             GetawayRow::at(GetawayPhaseRow::GetawayReady).with_beats(beats)
         }
-        GetawayState::FlyingPast(progress) => GetawayRow {
+        GetawayState::FlyingPast(
+            progress @ FlybyProgress {
+                turn: FlybyTurn(turn),
+                ..
+            },
+        ) => GetawayRow {
             shown: Some(progress.shown.get()),
             position: Some([progress.scroll.x, progress.scroll.y]),
-            turn: Some(progress.turn.0),
+            turn: Some(turn),
             ..GetawayRow::at(GetawayPhaseRow::FlyingPast).with_beats(progress.beats)
         },
         GetawayState::WarningReady => GetawayRow::at(GetawayPhaseRow::WarningReady),
