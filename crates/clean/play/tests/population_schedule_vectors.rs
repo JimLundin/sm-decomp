@@ -187,7 +187,9 @@ struct ExportCandidate {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Refused;
+enum Refused {
+    Owner,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct StartingDoorExport {
@@ -287,7 +289,7 @@ impl Answer {
     fn give<T>(self, candidate: T) -> Result<T, Refused> {
         match self {
             Self::Accepts => Ok(candidate),
-            Self::Refuses => Err(Refused),
+            Self::Refuses => Err(Refused::Owner),
         }
     }
 }
@@ -613,8 +615,8 @@ fn assert_running_candidates(
 fn assert_running_refusal(row: &RunningVector, refusal: RunningRefusal<Refused, Refused>) {
     let id = &row.id;
     let expected = match row.refused.as_deref() {
-        Some("Population") => RunningRefusal::Population(Refused),
-        Some("Player") => RunningRefusal::Player(Refused),
+        Some("Population") => RunningRefusal::Population(Refused::Owner),
+        Some("Player") => RunningRefusal::Player(Refused::Owner),
         other => panic!("{id}: unexpected refusing owner {other:?}"),
     };
     assert_eq!(refusal, expected, "{id}: the refusing owner");
@@ -732,8 +734,8 @@ fn assert_passage_candidates(
 fn assert_passage_refusal(row: &PassageVector, refusal: PassageRefusal<Refused, Refused>) {
     let id = &row.id;
     let expected = match row.refused.as_deref() {
-        Some("Population") => PassageRefusal::Population(Refused),
-        Some("Export") => PassageRefusal::Export(Refused),
+        Some("Population") => PassageRefusal::Population(Refused::Owner),
+        Some("Export") => PassageRefusal::Export(Refused::Owner),
         other => panic!("{id}: unexpected refusing owner {other:?}"),
     };
     assert_eq!(refusal, expected, "{id}: the refusing owner");
