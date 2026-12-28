@@ -6,14 +6,14 @@ use offer_bank::{opening_bank, opening_rows};
 use serde::Deserialize;
 use sound::frame::{AudioPlayback, EffectCadence, FrameCadence, TurnCount};
 use sound::{
-    Admission, Content, CueAllowance, CueId, CueQueue, DemoPlayback, EchoWrites, EffectBank,
-    EffectBankRow, EffectClip, EffectOccasion, EffectOffer, EffectPartContent, EffectPitch,
-    EffectSender, EffectSpan, EffectTurns, EffectVoiceId, EffectWork, ExplosionSuppression,
-    GroupState, Inadmissible, LivePart, MusicEvent, MusicTurns, MusicalPitch, OfferCurrent,
-    PartState, PitchMotion, PitchOffset, Playback, ReleaseHistory, ReleaseMemory, Request,
-    ResidentMusicReply, SenderCheckpoint, SenderProgress, SenderState, SenderWork, SongMix,
-    SongState, SoundGroup, Sounds, State, TimbreId, TrackContent, TrackPosition, TrackState,
-    VoiceId, ramp_from,
+    Admission, Articulation, Content, CueAllowance, CueId, CueQueue, DemoPlayback, EchoWrites,
+    EffectBank, EffectBankRow, EffectClip, EffectOccasion, EffectOffer, EffectPartContent,
+    EffectPitch, EffectSender, EffectSpan, EffectTurns, EffectVoiceId, EffectWork,
+    ExplosionSuppression, GroupState, Inadmissible, LivePart, MusicEvent, MusicTurns, MusicalPitch,
+    OfferCurrent, PartState, PitchMotion, PitchOffset, Playback, ReleaseHistory, ReleaseMemory,
+    Request, ResidentMusicReply, SenderCheckpoint, SenderProgress, SenderState, SenderWork,
+    SongMix, SongState, SoundGroup, Sounds, State, TimbreId, TrackContent, TrackPosition,
+    TrackState, VoiceId, ramp_from,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU8;
@@ -387,7 +387,10 @@ fn restart_vector(row: &RestartRow, fixture_mix: &SongMix) {
         row.intro_second_duration,
         "{id}"
     );
-    let song = &turn.state.song;
+    check_restarted_song(row, &turn.state.song);
+}
+fn check_restarted_song(row: &RestartRow, song: &SongState) {
+    let id = &row.id;
     let Some([first_track, second_track]) = song.tracks.first_chunk() else {
         panic!("{id}: expected two played tracks");
     };
@@ -414,24 +417,31 @@ fn restart_vector(row: &RestartRow, fixture_mix: &SongMix) {
     assert_eq!(song.mix.master.0, row.after_master_loudness, "{id}");
 }
 fn control_vector(row: &ControlRow, fixture_mix: &SongMix) {
-    let id = &row.id;
     if matches!(row.filter, Some(filter) if filter != 0) {
-        let SongFixture {
-            state: before,
-            graphs,
-        } = song(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix));
-        let content = content(BTreeMap::new(), graphs);
-        let admission = Admission {
-            timbres: 2,
-            echo_delay: 2,
-        };
-        assert_eq!(
-            AudioPlayback::restore(&content, admission, fresh_state(before), None).unwrap_err(),
-            Inadmissible::SongGraph,
-            "{id}"
-        );
-        return;
+        refuse_filtered_control(row, fixture_mix);
+    } else {
+        play_control(row, fixture_mix);
     }
+}
+fn refuse_filtered_control(row: &ControlRow, fixture_mix: &SongMix) {
+    let id = &row.id;
+    let SongFixture {
+        state: before,
+        graphs,
+    } = song(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix));
+    let content = content(BTreeMap::new(), graphs);
+    let admission = Admission {
+        timbres: 2,
+        echo_delay: 2,
+    };
+    assert_eq!(
+        AudioPlayback::restore(&content, admission, fresh_state(before), None).unwrap_err(),
+        Inadmissible::SongGraph,
+        "{id}"
+    );
+}
+fn play_control(row: &ControlRow, fixture_mix: &SongMix) {
+    let id = &row.id;
     let turn = music_turn(
         &row.tracks,
         row.mix.as_ref().unwrap_or(fixture_mix),
@@ -594,13 +604,7 @@ fn check_choice(id: &str, event: &MusicEvent, declared: &Choices<'_>) {
         MusicEvent::Timing {
             duration,
             articulation,
-        } => {
-            agree(id, "duration", declared.duration, duration.turns());
-            if let Some(choice) = articulation {
-                agree(id, "ratio", declared.ratio, choice.ratio);
-                agree(id, "value", declared.value, u16::from(choice.strength));
-            }
-        }
+        } => check_timing(id, declared, duration.turns(), articulation.as_ref()),
         &MusicEvent::Ramp { turns, target } => {
             agree(id, "target", declared.target, target);
             agree(id, "length", declared.length, turns.get());
@@ -616,12 +620,7 @@ fn check_choice(id: &str, event: &MusicEvent, declared: &Choices<'_>) {
             voices: ref selected,
             left,
             right,
-        } => {
-            let declared_voices = declared.voices.expect("echo-mix voices");
-            assert_eq!(selected, declared_voices, "{id} voices");
-            agree(id, "left", declared.left, left);
-            agree(id, "right", declared.right, right);
-        }
+        } => check_echo_mix(id, declared, selected, [left, right]),
         &MusicEvent::EchoSpace {
             delay,
             feedback,
@@ -636,6 +635,29 @@ fn check_choice(id: &str, event: &MusicEvent, declared: &Choices<'_>) {
         | MusicEvent::Repeat { .. }
         | MusicEvent::Complete => {}
     }
+}
+fn check_timing(
+    id: &str,
+    declared: &Choices<'_>,
+    duration: u8,
+    articulation: Option<&Articulation>,
+) {
+    agree(id, "duration", declared.duration, duration);
+    if let Some(choice) = articulation {
+        agree(id, "ratio", declared.ratio, choice.ratio);
+        agree(id, "value", declared.value, u16::from(choice.strength));
+    }
+}
+fn check_echo_mix(
+    id: &str,
+    declared: &Choices<'_>,
+    selected: &BTreeSet<VoiceId>,
+    [left, right]: [u8; 2],
+) {
+    let declared_voices = declared.voices.expect("echo-mix voices");
+    assert_eq!(selected, declared_voices, "{id} voices");
+    agree(id, "left", declared.left, left);
+    agree(id, "right", declared.right, right);
 }
 fn inactive_vector(row: &InactiveRampRow, fixture_mix: &SongMix) {
     assert_ne!(row.first_target, row.second_target);
