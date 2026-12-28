@@ -229,17 +229,22 @@ pub(crate) fn compare_live_written(
     compare_range(current, video, usize::from(PREFIX_SLOTS)..*retained)
 }
 
+fn puff_pieces(
+    art: &actors::vent::figures::VentFigures,
+    &ObservedPuff { facing, figure, .. }: &ObservedPuff,
+) -> usize {
+    art.puff(facing, figure).pieces().len()
+}
+
 pub(crate) fn live_end(
     previous: &FrameRecord,
     current: &FrameRecord,
     art: &actors::vent::figures::VentFigures,
 ) -> Result<usize, Outcome> {
     let observed = observed_draws(previous, current)?;
-    let written = observed.into_iter().fold(
-        usize::from(PREFIX_SLOTS),
-        |total, ObservedPuff { facing, figure, .. }| {
-            total.saturating_add(art.puff(facing, figure).pieces().len())
-        },
-    );
+    let written = observed
+        .iter()
+        .map(|puff| puff_pieces(art, puff))
+        .fold(usize::from(PREFIX_SLOTS), usize::saturating_add);
     Ok(written)
 }

@@ -197,14 +197,20 @@ impl Witnesses {
             && self.ordinary.iter().all(RowWindow::is_valid)
             && self.early_map.window.is_valid()
             && self.early_map.expected.is_valid()
-            && self.samus_body.iter().enumerate().all(|(index, trace)| {
-                trace.is_valid()
-                    && self
-                        .samus_body
-                        .iter()
-                        .take(index)
-                        .all(|other| trace.is_disjoint(other))
-            })
+            && self
+                .samus_body
+                .iter()
+                .enumerate()
+                .all(|(index, trace)| self.is_separate_trace(index, trace))
+    }
+
+    fn is_separate_trace(&self, index: usize, trace: &BodyTrace) -> bool {
+        trace.is_valid()
+            && self
+                .samus_body
+                .iter()
+                .take(index)
+                .all(|other| trace.is_disjoint(other))
     }
 
     pub(crate) fn room_video(&self) -> Result<&super::room_video::RoomVideoWitnesses, Outcome> {
@@ -336,17 +342,26 @@ impl IntroPermissions {
         !self.row.is_empty()
             && self.first_eligible > 0
             && self.first_eligible <= self.last_intro_work
-            && self.empty_holds.iter().all(|&[first, last]| {
-                self.is_cut_eligible(first) && self.is_cut_eligible(last) && first <= last
-            })
+            && self
+                .empty_holds
+                .iter()
+                .all(|&hold| self.is_hold_eligible(hold))
             && self.empty_holds.is_sorted_by(|a, b| a[1] < b[0])
             && self
                 .groups()
                 .iter()
-                .all(|IntroPermissionGroup { cuts, .. }| {
-                    cuts.is_sorted_by(PartialOrd::lt)
-                        && cuts.iter().all(|&cut| self.is_cut_eligible(cut))
-                })
+                .all(|group| self.is_group_eligible(group))
+    }
+
+    fn is_hold_eligible(&self, [first, last]: [u64; 2]) -> bool {
+        self.is_cut_eligible(first) && self.is_cut_eligible(last) && first <= last
+    }
+
+    fn is_group_eligible(
+        &self,
+        IntroPermissionGroup { cuts, .. }: &IntroPermissionGroup<'_>,
+    ) -> bool {
+        cuts.is_sorted_by(PartialOrd::lt) && cuts.iter().all(|&cut| self.is_cut_eligible(cut))
     }
 
     const fn groups(&self) -> [IntroPermissionGroup<'_>; 4] {

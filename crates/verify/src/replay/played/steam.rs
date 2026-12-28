@@ -11,18 +11,18 @@ use crate::source::{self, SlotField};
 const SPECIES: u16 = 0xe1ff;
 
 pub(crate) fn slots(wram: &[u8]) -> Result<Vec<u16>, Outcome> {
-    (0..32)
-        .filter_map(|slot| {
-            match source::ENEMY_DATA
-                .word(source::ENEMY_SPECIES, slot)
-                .and_then(|field| field.read(wram))
-            {
-                Ok(SPECIES) => Some(Ok(slot)),
-                Ok(_) => None,
-                Err(_) => Some(Err(data_failure(None, "steam vent slot"))),
-            }
-        })
-        .collect()
+    (0..32).filter_map(|slot| vent_slot(wram, slot)).collect()
+}
+
+fn vent_slot(wram: &[u8], slot: u16) -> Option<Result<u16, Outcome>> {
+    match source::ENEMY_DATA
+        .word(source::ENEMY_SPECIES, slot)
+        .and_then(|field| field.read(wram))
+    {
+        Ok(SPECIES) => Some(Ok(slot)),
+        Ok(_) => None,
+        Err(_) => Some(Err(data_failure(None, "steam vent slot"))),
+    }
 }
 
 pub(super) struct SlottedVent {
