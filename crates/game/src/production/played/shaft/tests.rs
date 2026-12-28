@@ -68,7 +68,7 @@ fn restoring_the_escape_requires_the_overlay_and_its_shaft_together() {
     };
     let mut room = state(Vec::new());
     set_station_head(&mut room.station.actors, &HeadActor::Lights);
-    assert!(restore(&room).is_ok());
+    assert_eq!(restore(&room).err(), None, "the room must restore");
 
     room.station.stage = Stage::Escape;
     let refused = || {

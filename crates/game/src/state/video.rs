@@ -83,7 +83,7 @@ impl TryFrom<Vec<u16>> for Vram {
 
 impl Default for Vram {
     fn default() -> Self {
-        Self(vec![0; VRAM_WORDS])
+        Self(Vec::from_iter(std::iter::repeat_n(0, VRAM_WORDS)))
     }
 }
 

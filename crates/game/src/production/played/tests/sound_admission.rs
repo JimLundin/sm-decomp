@@ -403,7 +403,7 @@ fn room_save_uses_effect_rows_independently_of_their_order() {
         admission.restore(&saved).err(),
         Some(AdmissionFault::ContentChanged)
     );
-    assert!(
+    assert_eq!(
         admission
             .admit(RoomSnapshot {
                 room,
@@ -412,6 +412,8 @@ fn room_save_uses_effect_rows_independently_of_their_order() {
                 clock: clock(),
                 progress
             })
-            .is_ok()
+            .err(),
+        None,
+        "the room snapshot must be admitted"
     );
 }

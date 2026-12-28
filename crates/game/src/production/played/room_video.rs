@@ -334,7 +334,10 @@ impl super::State {
             return None;
         }
         Some(super::landing_site::ShadowTilemaps {
-            bg1: vec![self.room_tiles.shadow_word()?; SHADOW_WORDS],
+            bg1: Vec::from_iter(std::iter::repeat_n(
+                self.room_tiles.shadow_word()?,
+                SHADOW_WORDS,
+            )),
             bg2: room_video.shaft_bg2_shadow()?.to_vec(),
         })
     }

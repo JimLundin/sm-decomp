@@ -71,9 +71,13 @@ fn the_quiet_grid_accepts_exactly_the_declared_cells_in_each_supported_dimension
         supplied_cells: usize,
     }
 
-    let row = vec![data::level::BlockKind::default(); 255];
+    let row = Vec::from_iter(std::iter::repeat_n(data::level::BlockKind::default(), 255));
     for (width, height) in [(1, 255), (255, 1)] {
-        assert!(QuietBeamWorld::new(width, height, &row).is_ok());
+        assert_eq!(
+            QuietBeamWorld::new(width, height, &row).err(),
+            None,
+            "a {width}x{height} grid must be accepted"
+        );
     }
     for InvalidGeometry {
         width,
@@ -111,7 +115,10 @@ fn the_quiet_grid_accepts_exactly_the_declared_cells_in_each_supported_dimension
             supplied_cells: 1,
         },
     ] {
-        let cells = vec![data::level::BlockKind::default(); supplied_cells];
+        let cells = Vec::from_iter(std::iter::repeat_n(
+            data::level::BlockKind::default(),
+            supplied_cells,
+        ));
         assert_eq!(
             QuietBeamWorld::new(width, height, &cells),
             Err(ProductionFault::Unsupported(Unsupported::BeamWorld))
@@ -152,7 +159,7 @@ fn shared_directions_name_each_weapons_flight_clip() {
             *clip,
             beam::ClipId::PowerBeam(beam::PowerClipId::Flight(direction))
         );
-        assert!(content.model().clips.contains_key(clip));
+        assert_ne!(content.model().clips.get(clip), None, "{clip:?} is a clip");
     }
 }
 
@@ -275,7 +282,12 @@ fn firing(cannon: beam::CannonInput) -> beam::UpdateInput {
 }
 
 fn world() -> QuietBeamWorld {
-    QuietBeamWorld::new(16, 16, &vec![data::level::BlockKind::default(); 256]).unwrap()
+    QuietBeamWorld::new(
+        16,
+        16,
+        &Vec::from_iter(std::iter::repeat_n(data::level::BlockKind::default(), 256)),
+    )
+    .unwrap()
 }
 
 fn ordinary_world(bottom: data::level::BlockKind) -> QuietBeamWorld {

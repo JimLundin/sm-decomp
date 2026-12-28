@@ -258,7 +258,7 @@ pub(super) fn world() -> data::assets::world::World {
     let here = data::assets::world::rooms::CERES_ELEVATOR_ROOM;
     let version = Version {
         music: data::assets::music::room_music(0, 0).unwrap(),
-        level: vec![data::level::Block::default(); 256],
+        level: Vec::from_iter(std::iter::repeat_n(data::level::Block::default(), 256)),
         scrolls: ::std::vec::Vec::from([data::level::ScrollArea::Green]),
         tileset: rooms::loader::TilesetId(0),
         back: Back::Level,
@@ -1334,10 +1334,12 @@ fn selected_population_commits_the_supplementary_turn_once() {
     };
     let mut refused = admit(room, video, incomplete);
     let before = refused.save().unwrap();
-    assert!(
+    assert_ne!(
         refused
             .advance(crate::production::SceneFrame::Played(cut(&inputs).into()).into())
-            .is_err()
+            .err(),
+        None,
+        "the refused production must refuse the cut"
     );
     assert_eq!(refused.save().unwrap(), before);
     let saved = live.save().unwrap();
@@ -1396,16 +1398,18 @@ fn ordinary_loading_distinguishes_empty_and_unknown_populations() {
         control.station.supplementary,
         actors::SupplementaryActors::empty()
     );
-    assert!(matches!(
-        unknown.load_whole_at_seed(
-            (&mut unknown_video, clock(), &progress),
-            types::DoorwayId(0),
-            (&unknown_content, &rules),
-        ),
-        Err(super::Fault::RoomLoad(
+    assert_eq!(
+        unknown
+            .load_whole_at_seed(
+                (&mut unknown_video, clock(), &progress),
+                types::DoorwayId(0),
+                (&unknown_content, &rules),
+            )
+            .err(),
+        Some(super::Fault::RoomLoad(
             rooms::RoomLoadRefusal::FamilyNotTaken
         ))
-    ));
+    );
 }
 
 #[test]
@@ -1554,10 +1558,10 @@ fn a_late_seed_refusal_keeps_the_previous_room_and_video_for_retry() {
             (content, &rules()),
         )
     };
-    assert!(matches!(
-        load(&mut state, &mut video, &rejected),
-        Err(Fault::FamiliesDrawAtSeed)
-    ));
+    assert_eq!(
+        load(&mut state, &mut video, &rejected).err(),
+        Some(Fault::FamiliesDrawAtSeed)
+    );
     assert_eq!(state, before);
     assert_eq!(video, original_video);
     let accepted = supplementary_fixture(None).content;

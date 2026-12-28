@@ -126,10 +126,12 @@ fn the_eyes_step_shows_after_his_black_body_on_his_palette() {
     let phase = RidleyPhase::EyeFading {
         steps: NonZeroU16::MIN,
     };
-    assert!(matches!(
+    assert_eq!(
         ran(phase, &mut palette),
-        Ok(RidleyPhase::EyeFading { steps }) if steps.get() == 2
-    ));
+        Ok(RidleyPhase::EyeFading {
+            steps: NonZeroU16::new(2).expect("two steps")
+        })
+    );
     let mut shown = unlit().current.0;
     shown[HIS + 1..HIS + 12].fill(Colour::BLACK);
     shown[HIS + 12..HIS + 15].copy_from_slice(&[colour(0x201), colour(0x202), colour(0x203)]);

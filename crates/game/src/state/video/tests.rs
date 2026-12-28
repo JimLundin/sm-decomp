@@ -25,13 +25,13 @@ impl Memory {
 
 #[test]
 fn short_vram_is_rejected() {
-    let source = vec![0; VRAM_WORDS - 1];
+    let source = Vec::from_iter(std::iter::repeat_n(0, VRAM_WORDS - 1));
     check_invalid_vram(source);
 }
 
 #[test]
 fn oversized_vram_is_rejected() {
-    let source = vec![0; VRAM_WORDS + 1];
+    let source = Vec::from_iter(std::iter::repeat_n(0, VRAM_WORDS + 1));
     check_invalid_vram(source);
 }
 

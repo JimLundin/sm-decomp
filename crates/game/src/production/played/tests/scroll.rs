@@ -594,10 +594,14 @@ fn a_passage_refuses_a_grid_smaller_than_its_destination_before_replacing_the_ro
     let inconsistent = RoomAdmission::new(prepared, entry.rules().clone()).unwrap();
     let mut live = inconsistent.admit(snapshot).unwrap();
     let source = live.save().unwrap();
-    assert!(live.restore_from(&source).is_ok(), "source is restorable");
+    assert_eq!(
+        live.restore_from(&source).err(),
+        None,
+        "source is restorable"
+    );
     assert_eq!(
         refused(&mut live, &inputs(types::Buttons::default()), &hud_frame()),
         Fault::CameraTurn,
     );
-    assert!(live.restore_from(&source).is_ok());
+    assert_eq!(live.restore_from(&source).err(), None, "source restores");
 }

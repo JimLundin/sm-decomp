@@ -19,8 +19,8 @@ fn playback_admission_checks_the_saved_phase_against_its_content() {
     let content = SceneContent::Playback(
         ScenePad {
             battle: Vec::from([hold]),
-            approach: vec![hold; 2],
-            watch: vec![hold; 3],
+            approach: Vec::from_iter(std::iter::repeat_n(hold, 2)),
+            watch: Vec::from_iter(std::iter::repeat_n(hold, 3)),
         }
         .try_into()
         .unwrap(),
@@ -123,13 +123,13 @@ fn playback_refuses_invalid_timelines_after_asset_decode() {
         ),
         (
             ScenePad {
-                battle: vec![
+                battle: Vec::from_iter(std::iter::repeat_n(
                     PadHold {
                         turns: NonZeroU16::MAX,
                         ..hold
-                    };
-                    usize::from(u16::MAX) + 3
-                ],
+                    },
+                    usize::from(u16::MAX) + 3,
+                )),
                 ..valid.clone()
             },
             TimelineFault::TooLong,
@@ -163,8 +163,8 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
                 turns: NonZeroU16::new(3).unwrap(),
                 ..hold
             }]),
-            approach: vec![hold; 3],
-            watch: vec![hold; 3],
+            approach: Vec::from_iter(std::iter::repeat_n(hold, 3)),
+            watch: Vec::from_iter(std::iter::repeat_n(hold, 3)),
         }
         .try_into()
         .unwrap(),

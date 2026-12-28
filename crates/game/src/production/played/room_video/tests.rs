@@ -103,10 +103,9 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
         Some(StandardObjects::Published)
     );
     let previous = restored_room.clone();
-    assert!(
-        restored_room
-            .finish_standard_objects(&graphics.sprites)
-            .is_none()
+    assert_eq!(
+        restored_room.finish_standard_objects(&graphics.sprites),
+        None
     );
     assert_eq!(restored_room, previous);
 }
@@ -330,7 +329,11 @@ fn restoring_and_finishing_a_pending_picture_share_the_physical_reach() {
     room.video.batch.sprites = SlotsUsed(reach.strict_add(1));
     let before = room.clone();
     let invalid = canonical::try_to_bytes(&room).unwrap();
-    assert!(canonical::from_bytes::<RoomVideo>(&invalid).is_err());
+    assert_eq!(
+        canonical::from_bytes::<RoomVideo>(&invalid).ok(),
+        None,
+        "the invalid room video must be refused"
+    );
     assert!(!room.video.valid_image());
     assert_eq!(
         room.publish_sprites(),

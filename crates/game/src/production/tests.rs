@@ -91,7 +91,13 @@ pub(super) fn stimuli() -> MovementInputs {
 }
 
 pub(super) fn empty_world() -> world::MovementWorld {
-    terrain(32, vec![types::room_cell::CellKind::Air; 32 * 32])
+    terrain(
+        32,
+        Vec::from_iter(std::iter::repeat_n(
+            types::room_cell::CellKind::Air,
+            32 * 32,
+        )),
+    )
 }
 
 pub(super) fn cell(kind: types::room_cell::CellKind) -> types::room_cell::RoomCell {
@@ -419,7 +425,10 @@ pub(super) fn screens() -> tilemap::Screens {
 fn the_rooms_refusal_reaches_the_caller_and_leaves_her_state() {
     let MovementFixture { mut production, .. } = movement();
     let before = production.clone();
-    let world = terrain(32, vec![types::room_cell::CellKind::Air; 32]);
+    let world = terrain(
+        32,
+        Vec::from_iter(std::iter::repeat_n(types::room_cell::CellKind::Air, 32)),
+    );
     let refused = production.advance(movement_frame(stimuli(), &world));
     let Err(ProductionFault::Movement(player::movement::Unmoved::Refused(reason))) = refused else {
         panic!("a refused frame: {refused:?}");

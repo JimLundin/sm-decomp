@@ -184,7 +184,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
     assert_eq!(her.movement.position.y.pixel(), Wrapping(75));
     assert!(first.travelled[Direction::Down].0 < types::px(Wrapping(5)));
-    assert!(first.floor_response.is_none());
+    assert_eq!(first.floor_response, None);
     let mut pending_blast = Some(37u8);
     let mut leap = Some((backward_leap, 53u16));
     let mut other = Some((previous, 71u16));
@@ -274,7 +274,11 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
         matches!(fault, Err(Fault::Player(player::Unplayed::Clip(missing_figure))) if missing_figure.pose.action == Action::Recoiling)
     );
     assert_eq!(her, saved);
-    assert!(fixture.step(&mut her, &inputs, NO_PASS).is_ok());
+    assert_eq!(
+        fixture.step(&mut her, &inputs, NO_PASS).err(),
+        None,
+        "the step must be accepted"
+    );
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
 }
 

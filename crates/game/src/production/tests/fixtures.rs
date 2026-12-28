@@ -110,12 +110,12 @@ pub(in crate::production) fn audio_content() -> crate::production::audio::Conten
             ])
             .unwrap(),
             effects: BTreeMap::from([(CueId::Beam, clip.clone()), (CueId::Land, clip)]),
-            tracks: vec![
+            tracks: Vec::from_iter(std::iter::repeat_n(
                 TrackContent {
-                    phrases: Vec::from([Vec::from([MusicEvent::Sustain, MusicEvent::Complete])])
-                };
-                2
-            ],
+                    phrases: Vec::from([Vec::from([MusicEvent::Sustain, MusicEvent::Complete])]),
+                },
+                2,
+            )),
         },
         1,
         2,
@@ -156,7 +156,7 @@ pub(in crate::production) fn song(master: u16) -> SongState {
         strength: 64,
     };
     SongState {
-        tracks: vec![track; 2],
+        tracks: Vec::from_iter(std::iter::repeat_n(track, 2)),
         mix: SongMix {
             master: Loudness(master),
             percussion: 0,
@@ -195,7 +195,7 @@ fn saved_action(pitch: EffectPitch) -> GroupState {
 
 fn group(parts: usize) -> GroupState {
     GroupState {
-        history: vec![ReleaseMemory::Inactive; parts],
+        history: Vec::from_iter(std::iter::repeat_n(ReleaseMemory::Inactive, parts)),
         handled: Request::Absent,
         staged: Request::Absent,
         reply: Request::Absent,
