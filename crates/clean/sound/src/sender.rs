@@ -293,7 +293,8 @@ impl SenderState {
     }
 
     fn deliver(&mut self) -> Option<Request> {
-        match self.queue.0.pop_front() {
+        let CueQueue(cues) = &mut self.queue;
+        match cues.pop_front() {
             Some(cue) => {
                 self.progress = SenderProgress::AwaitCue(cue);
                 Some(Request::Cue(cue))

@@ -290,9 +290,8 @@ impl TryFrom<Vec<EffectBankRow>> for EffectBank {
 }
 
 impl From<EffectBank> for Vec<EffectBankRow> {
-    fn from(bank: EffectBank) -> Self {
-        bank.0
-            .iter()
+    fn from(EffectBank(cues): EffectBank) -> Self {
+        cues.iter()
             .flat_map(|(&cue, definition)| definition.bank_rows(cue))
             .collect()
     }
