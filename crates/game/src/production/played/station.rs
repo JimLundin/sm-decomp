@@ -188,6 +188,12 @@ pub(super) struct OwnerInputs {
     pub(super) palette: Palettes,
 }
 
+impl OwnerInputs {
+    const fn resume_random(&mut self, number: shared_random::RandomNumber) {
+        self.random = shared_random::RandomSequence { number };
+    }
+}
+
 struct EnemyVisit {
     running: Running,
     position: Position,
@@ -438,7 +444,7 @@ impl Population<'_> {
             position,
             scope,
         }: EnemyVisit,
-        OwnerInputs { random, palette }: &mut OwnerInputs,
+        owners: &mut OwnerInputs,
     ) -> Result<PopulationReceipt<Enemies, Deferred>, Fault> {
         let room = self.state;
         let clock = self.clock;
@@ -453,9 +459,9 @@ impl Population<'_> {
             presence,
             progress: progress_at(station.stage, self.progress),
             shake_frames_left: room.quake.remaining().0,
-            random: random.number.0,
+            random: owners.random.number.0,
         };
-        let ridley = self.ridley_turn(ridley_passage, running.contact.as_ref(), *random)?;
+        let ridley = self.ridley_turn(ridley_passage, running.contact.as_ref(), owners.random)?;
         let warning = station
             .actors
             .warning_for_turn()
@@ -498,7 +504,7 @@ impl Population<'_> {
                 .escape_shaft
                 .as_ref()
                 .map(|shaft| shaft.rotation.view),
-            drawn: random.number.next_draw().word(),
+            drawn: owners.random.number.next_draw().word(),
         };
         let population = take_population_turn(
             (&station.actors, &station.supplementary),
@@ -508,7 +514,7 @@ impl Population<'_> {
         )
         .ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
         let frame = &population.station;
-        random.number = shared_random::RandomNumber(frame.random);
+        owners.resume_random(shared_random::RandomNumber(frame.random));
         let mut quake = room.quake;
         if let Some(under_way) = frame.shake {
             effects::quake::start_or_stop(&mut quake, ceres_doors::order(under_way.start)?);
@@ -522,7 +528,7 @@ impl Population<'_> {
                 content.shaft_burst_art.as_ref(),
             )?;
         }
-        show_colours(&population, warning.as_ref(), content, palette)?;
+        show_colours(&population, warning.as_ref(), content, &mut owners.palette)?;
         Enemies {
             ridley,
             warning,

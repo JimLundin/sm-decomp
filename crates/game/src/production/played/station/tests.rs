@@ -36,7 +36,7 @@ fn his_room(ridley: CeresRidley, energy: u16, doors: Vec<CeresDoor>) -> State {
         &mut room.station.actors,
         &actors::population::roster::HeadActor::Ridley(ridley),
     );
-    room.health.energy.whole = types::WholeEnergy::new(energy).unwrap();
+    room.hold_whole_energy(types::WholeEnergy::new(energy).unwrap());
     room
 }
 

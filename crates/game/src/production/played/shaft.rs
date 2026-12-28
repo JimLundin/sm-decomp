@@ -187,7 +187,7 @@ impl station::State {
         let step = self
             .pad_and_cover
             .run(samus.position.y, &rules.ceres, program);
-        samus.position.y = step.her_y;
+        samus.place_at_height(step.her_y);
         step.pad_and_cover
     }
 }

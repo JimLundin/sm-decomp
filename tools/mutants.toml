@@ -539,7 +539,7 @@ name = "played-pad-carry-dropped"
 rule = "boss-ceres-ridley/PadCarries"
 responsibility = "played"
 file = "crates/game/src/production/played/shaft.rs"
-before = "samus.position.y = step.her_y;"
+before = "samus.place_at_height(step.her_y);"
 after = "drop(step.her_y);"
 case = "chain-any-0001-DF45/0-41"
 
@@ -2455,8 +2455,8 @@ name = "played-boot-loses-tiled-shaft-hud-mode"
 rule = "world-shaft-entry/ShaftViewStarts"
 responsibility = "played"
 file = "crates/game/src/production/played/start.rs"
-before = "        started.room.entry.view.hud = crate::state::video::BgMode::TILED;"
-after = "        started.room.entry.view.hud = crate::state::video::BgMode::default();"
+before = '''            .show_hud(crate::state::video::BgMode::TILED);'''
+after = '''            .show_hud(crate::state::video::BgMode::default());'''
 case = "any-power-on/0-13017"
 
 [[fault]]
@@ -3153,9 +3153,9 @@ name = "shaft-pad-picture-held"
 rule = "boss-ceres-ridley/PadFlickers"
 responsibility = "played"
 file = "crates/game/src/production/played/shaft.rs"
-before = '''        samus.position.y = step.her_y;
+before = '''        samus.place_at_height(step.her_y);
         step.pad_and_cover'''
-after = '''        samus.position.y = step.her_y;
+after = '''        samus.place_at_height(step.her_y);
         let mut carried = step.pad_and_cover;
         if let (Some(previous), Some(next)) = (self.pad_and_cover.pad, &mut carried.pad) {
             next.cursor = previous.cursor;

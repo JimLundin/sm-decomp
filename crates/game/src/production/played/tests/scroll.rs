@@ -552,7 +552,7 @@ fn refused_player_inputs_preserve_the_turn_and_an_ordinary_retry_still_touches()
 fn a_large_inside_sample_is_refused_before_it_can_alias_room_cells() {
     let mut snapshot = RoomAdmission::into_room(install(start(), &WITH_TOUCH)).unwrap();
     let RoomSnapshot { room, .. } = &mut snapshot;
-    room.samus.movement.position = at(4096, 355);
+    room.samus.movement.place(at(4096, 355));
     let mut game = admission(&WITH_TOUCH).admit(snapshot).unwrap();
     let reason = refused(&mut game, &inputs(types::Buttons::default()), &hud_frame());
     let Fault::Player(player::Unplayed::Refused(player::movement::Refused {

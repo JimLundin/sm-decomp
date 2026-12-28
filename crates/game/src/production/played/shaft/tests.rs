@@ -35,7 +35,9 @@ fn while_the_pad_holds_her_her_moves_and_animation_dont_run_and_it_sets_her_heig
     held.station.place_pad(on_the_pad(
         actors::shaft::pad::wait::PadWait::new(1).unwrap(),
     ));
-    held.samus.movement.position.y = types::fixed(Wrapping(71), 0);
+    held.samus
+        .movement
+        .place_at_height(types::fixed(Wrapping(71), 0));
     let starting_x = held.samus.movement.position.x;
     let starting_appearance = held.samus.appearance;
     let outputs = play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();

@@ -33,15 +33,42 @@ pub struct Room {
     pub music: RoomMusic,
 }
 
-pub struct RoomCheckpoint(canonical::CheckpointBytes);
+pub struct RoomCheckpoint {
+    bytes: canonical::CheckpointBytes,
+}
 
 impl Room {
     pub fn checkpoint(&self) -> Result<RoomCheckpoint, canonical::EncodeError> {
-        canonical::try_to_bytes(self).map(RoomCheckpoint)
+        canonical::try_to_bytes(self).map(|bytes| RoomCheckpoint { bytes })
+    }
+
+    const fn uploaded(&mut self, tileset: TilesetId) {
+        self.tileset = Some(tileset);
     }
 
     pub fn restore(&mut self, checkpoint: &RoomCheckpoint) -> Result<(), canonical::DecodeError> {
-        *self = canonical::from_bytes(&checkpoint.0)?;
+        let Self {
+            id,
+            area,
+            entered_through,
+            tileset,
+            entry,
+            blocks,
+            content,
+            enemies,
+            camera,
+            music,
+        } = canonical::from_bytes(&checkpoint.bytes)?;
+        self.id = id;
+        self.area = area;
+        self.entered_through = entered_through;
+        self.tileset = tileset;
+        self.entry = entry;
+        self.blocks = blocks;
+        self.content = content;
+        self.enemies = enemies;
+        self.camera = camera;
+        self.music = music;
         Ok(())
     }
 }
@@ -194,10 +221,7 @@ impl super::State {
         &mut self,
         checkpoint: &PassageCheckpoint,
     ) -> Result<(), canonical::DecodeError> {
-        self.passage.room.restore(&checkpoint.room)?;
-        self.passage.doors.clone_from(&checkpoint.doors);
-        self.passage.station = checkpoint.station;
-        self.passage.map_room = checkpoint.map_room;
+        self.passage.restore(checkpoint)?;
         self.samus = checkpoint.samus.clone();
         self.camera = checkpoint.camera;
         self.exposure = checkpoint.exposure;
@@ -207,6 +231,22 @@ impl super::State {
 }
 
 impl State {
+    fn finish(&mut self, doors: Doors, report: &rooms::doors::Report) {
+        self.doors = doors;
+        self.room.entry.cut_after_passage(report);
+        if report.runs.contains(rooms::doors::Activity::Blocks) {
+            self.room.entry.run_blocks();
+        }
+    }
+
+    fn restore(&mut self, checkpoint: &PassageCheckpoint) -> Result<(), canonical::DecodeError> {
+        self.room.restore(&checkpoint.room)?;
+        self.doors.clone_from(&checkpoint.doors);
+        self.station = checkpoint.station;
+        self.map_room = checkpoint.map_room;
+        Ok(())
+    }
+
     #[must_use]
     pub const fn held(&self) -> Option<types::DoorwayId> {
         self.doors.doorway()
@@ -318,12 +358,7 @@ impl super::State {
     }
 
     pub(super) fn finish_passage(&mut self, doors: Doors, report: &rooms::doors::Report) {
-        self.passage.doors = doors;
-        let view = &mut self.passage.room.entry.view.room;
-        *view = rooms::shaft_entry::view::after_passage_cut(*view, report);
-        if report.runs.contains(rooms::doors::Activity::Blocks) {
-            self.passage.room.entry.run_blocks();
-        }
+        self.passage.finish(doors, report);
     }
 
     pub fn load_whole_at_seed(
@@ -366,9 +401,12 @@ impl super::State {
             content,
             display: video.display,
         };
-        let super::station::OwnerInputs { palette, random } = owners;
         let ready = play::passage_load_handoff(load, |doorway| {
-            let mut ready = self.next_room(doorway, (progress, content), (palette, *random))?;
+            let mut ready = self.next_room(
+                doorway,
+                (progress, content),
+                (&owners.palette, owners.random),
+            )?;
             Ok(play::LoadedPassageRoom {
                 completion: ready.loaded.arrival.completion.take(),
                 output: ready,
@@ -376,16 +414,7 @@ impl super::State {
         })
         .map_err(|refusal| refusal.fold(std::convert::identity, Fault::RoomLoadCompletion))?;
         let taken = if let Some(current) = ready {
-            let InstalledPassage {
-                taken,
-                palette: colours,
-                random: sequence,
-            } = self.passage.install(current, &mut tiles)?;
-            *palette = colours;
-            *random = sequence;
-            tiles.tileset(taken.uploads)?;
-            self.passage.room.tileset = Some(taken.uploads);
-            Some(taken)
+            Some(self.take_passage(current, &mut tiles, owners)?)
         } else {
             self.finish_shaft_background(&mut tiles, video.shaft_background)?;
             None
@@ -393,6 +422,23 @@ impl super::State {
         if video.enemy_tiles == EnemyTileTransfer::Published {
             tiles.door_tiles()?;
         }
+        Ok(taken)
+    }
+
+    fn take_passage(
+        &mut self,
+        current: PassageArrival,
+        tiles: &mut PassageTiles<'_>,
+        owners: &mut super::station::OwnerInputs,
+    ) -> Result<Taken, Fault> {
+        let InstalledPassage {
+            taken,
+            palette: colours,
+            random: sequence,
+        } = self.passage.install(current, tiles)?;
+        owners.carry(colours, sequence);
+        tiles.tileset(taken.uploads)?;
+        self.passage.room.uploaded(taken.uploads);
         Ok(taken)
     }
 
@@ -428,6 +474,13 @@ impl super::State {
             loaded: ready.carried_into(here).map_err(Fault::Load)?,
             enemy_tiles: version.door_enemy_tiles.clone(),
         })
+    }
+}
+
+impl super::station::OwnerInputs {
+    const fn carry(&mut self, palette: Palettes, random: shared_random::RandomSequence) {
+        self.palette = palette;
+        self.random = random;
     }
 }
 
@@ -507,7 +560,7 @@ impl LoadedRoom {
 
 pub fn load(
     turn: &LoadTurn<'_>,
-    (screens, mut view): (Option<&tilemap::Screens>, shaft_entry::View),
+    (screens, before): (Option<&tilemap::Screens>, shaft_entry::View),
     carry: (&Palettes, shared_random::RandomSequence),
     (ceres_colours, door_program, stage): (
         &actors::population::placing::PopulationColourSets,
@@ -524,10 +577,13 @@ pub fn load(
         )
         .map_err(Fault::RoomLoad)?
         .ok_or(Fault::NewGame)?;
-    let built = play::RoomEntry::build(parts, screens, view.room);
+    let built = play::RoomEntry::build(parts, screens, before.room);
     admit_blocks(&built.blocks, &built.content)?;
     let arrival = built.arrival;
-    view.room = built.view;
+    let view = shaft_entry::View {
+        room: built.view,
+        ..before
+    };
     let entry = shaft_entry::State::loaded(view, built.slopes, built.setup, arrival.haze)
         .map_err(Fault::Load)?;
     Ok(LoadedRoom {

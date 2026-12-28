@@ -129,13 +129,13 @@ fn sound_start(start: SoundStart) -> State {
                 )
                 .pad_and_cover,
             );
-            room.health.energy.whole = types::WholeEnergy::new(29).unwrap();
+            room.hold_whole_energy(types::WholeEnergy::new(29).unwrap());
         }
         SoundStart::Crossing => {
             room.passage.replace_doors(Doors::Passing(doorway()));
         }
     }
-    room.samus.appearance.kept_action = Action::Spinning;
+    room.samus.appearance.prepare_action(Action::Spinning);
     room
 }
 
@@ -215,7 +215,8 @@ fn low_energy_precedes_held_drawing_even_with_display_discarded() {
         assert_eq!(out.effect_writes, EnumMap::default());
     }
     let mut room = sound_start(SoundStart::OnPad);
-    room.samus.appearance.kept_action = room.samus.figure.pose.action;
+    let action = room.samus.figure.pose.action;
+    room.samus.appearance.prepare_action(action);
     let control = advance(&mut begin(room), &passing(), RoomDisplay::Encode).unwrap();
     assert_eq!(control.effects, [warning]);
 }

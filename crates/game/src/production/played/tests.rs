@@ -983,10 +983,10 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
 
     let mut fixture = RoomFixture::new(clock(), || {
         let mut room = grounded();
-        room.samus.movement.jump_held = JumpHeld {
+        room.samus.movement.hold_jump(JumpHeld {
             frames: Wrapping(5),
             before: FrameBefore::LandedOrEnded,
-        };
+        });
         room
     });
     let input = Inputs {
@@ -1209,6 +1209,19 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
         outputs
     );
     assert_eq!(restored.save().unwrap(), expected);
+}
+
+impl State {
+    pub(crate) const fn hold_whole_energy(&mut self, whole: types::WholeEnergy) {
+        let health = self.health;
+        self.health = player::health::State {
+            energy: player::health::EnergyAmount {
+                whole,
+                fraction: health.energy.fraction,
+            },
+            ..health
+        };
+    }
 }
 
 pub(super) fn set_station_head(

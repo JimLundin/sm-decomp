@@ -135,7 +135,7 @@ fn getaway_radii(previous: player::pose::Pose) -> crate::production::MovementCon
 #[test]
 fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let mut her = tests::state(Vec::new()).samus;
-    her.movement.position.y = fixed(Wrapping(74), 0x8000);
+    her.movement.place_at_height(fixed(Wrapping(74), 0x8000));
     let inputs = tests::inputs(button::RIGHT);
     let geometry = corner_terrain();
     let previous = her.movement.pose;
