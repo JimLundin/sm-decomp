@@ -21,23 +21,21 @@ use oracle_record::{Cut, FrameRecord};
 use shared_random::{RandomNumber, RandomSequence};
 use types::NamedStart;
 
-pub(crate) fn placement(
-    record: &FrameRecord,
-) -> Result<(Placement, Option<types::DoorwayId>), Outcome> {
+pub(crate) fn placement(record: &FrameRecord) -> Result<RecordedRoom, Outcome> {
     let room = word(record, 0x079b)?;
     let camera = [word(record, 0x0911)?, word(record, 0x0915)?];
     let samus = [word(record, 0x0af6)?, word(record, 0x0afa)?];
     let bad = || data_failure(Some(record.index), "departure room placement");
     let room_id =
         import::world::id(data::room::RoomKey::from_room_pointer(room)).ok_or_else(bad)?;
-    Ok((
-        Placement {
+    Ok(RecordedRoom {
+        placement: Placement {
             room: room_id,
             camera,
             samus,
         },
-        entry_door(record)?,
-    ))
+        entry_door: entry_door(record)?,
+    })
 }
 
 pub(crate) fn entry_door(record: &FrameRecord) -> Result<Option<types::DoorwayId>, Outcome> {
@@ -139,32 +137,67 @@ struct FlightOrigin {
 }
 
 fn flight_origin(rows: &mut Rows<'_>, departure: u64) -> Result<FlightOrigin, Outcome> {
-    let mut previous = rows.record(0)?;
-    let mut crateria = None;
-    for cut in 1..=departure {
-        if super::blackout::elevator_room(&previous)? == super::blackout::Room::Elevator
-            && explosion::shaft_starts(&previous)?.is_some()
-        {
-            crateria = Some(map(&previous, 0xcd52, 0xd908)?);
-        }
-        let current = rows.successor(cut, &previous)?;
-        if super::zebes::entry(&current)? == super::zebes::Entry::BlankHandoff
-            && super::zebes::entry(&previous)? == super::zebes::Entry::Elsewhere
-        {
-            let region =
-                crateria.ok_or_else(|| data_failure(Some(cut), "landing prior shaft map"))?;
-            return Ok(FlightOrigin {
-                cut,
-                record: current,
-                crateria: region,
-            });
-        }
-        previous = current;
+    let start = OriginSearch::Searching {
+        previous: rows.record(0)?,
+        crateria: None,
+    };
+    match (1..=departure).try_fold(start, |search, cut| search.step(rows, cut))? {
+        OriginSearch::Found(origin) => Ok(origin),
+        OriginSearch::Searching { .. } => Err(data_failure(
+            Some(departure),
+            "landing station-to-flight handoff",
+        )),
     }
-    Err(data_failure(
-        Some(departure),
-        "landing station-to-flight handoff",
-    ))
+}
+
+enum OriginSearch {
+    Searching {
+        previous: FrameRecord,
+        crateria: Option<ExploredMap>,
+    },
+    Found(FlightOrigin),
+}
+
+impl OriginSearch {
+    fn step(self, rows: &mut Rows<'_>, cut: u64) -> Result<Self, Outcome> {
+        match self {
+            Self::Searching { previous, crateria } => {
+                search_cut(rows, cut, &previous, crateria.as_ref())
+            }
+            found @ Self::Found(_) => Ok(found),
+        }
+    }
+}
+
+fn search_cut(
+    rows: &mut Rows<'_>,
+    cut: u64,
+    previous: &FrameRecord,
+    crateria: Option<&ExploredMap>,
+) -> Result<OriginSearch, Outcome> {
+    let shaft_map = if super::blackout::elevator_room(previous)? == super::blackout::Room::Elevator
+        && explosion::shaft_starts(previous)?.is_some()
+    {
+        Some(map(previous, 0xcd52, 0xd908)?)
+    } else {
+        crateria.copied()
+    };
+    let current = rows.successor(cut, previous)?;
+    if super::zebes::entry(&current)? == super::zebes::Entry::BlankHandoff
+        && super::zebes::entry(previous)? == super::zebes::Entry::Elsewhere
+    {
+        let region = shaft_map.ok_or_else(|| data_failure(Some(cut), "landing prior shaft map"))?;
+        Ok(OriginSearch::Found(FlightOrigin {
+            cut,
+            record: current,
+            crateria: region,
+        }))
+    } else {
+        Ok(OriginSearch::Searching {
+            previous: current,
+            crateria: shaft_map,
+        })
+    }
 }
 
 struct CarriedFlight {
@@ -263,28 +296,7 @@ fn carry_flight(
     let Some(escape_departure::State::Zebes(state)) = production.escape() else {
         return Err(missing());
     };
-    loading_landing(state.flow, departure)?;
-    let current_area = Area::try_from(byte(&last, 0x079f)?)
-        .map_err(|_| data_failure(Some(departure), "landing departure area"))?;
-    let (placement, entry_door) = placement(&last)?;
-    let run = Run {
-        flow: state.flow,
-        health: state.health,
-        previous_entrance: word(&last, 0x078b)?,
-        placement,
-        entry_door,
-        loader: State::new(
-            current_area,
-            AreaMaps {
-                active: map(&last, 0x07f7, 0x0789)?,
-                crateria,
-            },
-            ShadowTilemaps {
-                bg1: tilemap(&last, 0x4000)?,
-                bg2: tilemap(&last, 0x3000)?,
-            },
-        ),
-    };
+    let run = landing_run(state, &last, &crateria, departure)?;
     let world = production.world();
     let carried_clock = world.frame_clock.ok_or_else(missing)?;
     let clock = game::production::played::frame::State {
@@ -302,6 +314,39 @@ fn carry_flight(
             ..game::State::default()
         },
         last,
+    })
+}
+
+fn landing_run(
+    state: &game::production::played::zebes::State,
+    last: &FrameRecord,
+    &crateria: &ExploredMap,
+    departure: u64,
+) -> Result<Run, Outcome> {
+    loading_landing(state.flow, departure)?;
+    let current_area = Area::try_from(byte(last, 0x079f)?)
+        .map_err(|_| data_failure(Some(departure), "landing departure area"))?;
+    let RecordedRoom {
+        placement,
+        entry_door,
+    } = placement(last)?;
+    Ok(Run {
+        flow: state.flow,
+        health: state.health,
+        previous_entrance: word(last, 0x078b)?,
+        placement,
+        entry_door,
+        loader: State::new(
+            current_area,
+            AreaMaps {
+                active: map(last, 0x07f7, 0x0789)?,
+                crateria,
+            },
+            ShadowTilemaps {
+                bg1: tilemap(last, 0x4000)?,
+                bg2: tilemap(last, 0x3000)?,
+            },
+        ),
     })
 }
 
@@ -386,10 +431,14 @@ fn values(field: &str, bytes: Vec<u8>) -> Observation {
     }
 }
 
-fn packed(field: &str, words: impl IntoIterator<Item = u16>) -> Observation {
+fn tilemaps(bg2: &[u16], bg1: &[u16]) -> Observation {
     values(
-        field,
-        words.into_iter().flat_map(u16::to_le_bytes).collect(),
+        "landing.tilemaps",
+        bg2.iter()
+            .chain(bg1)
+            .copied()
+            .flat_map(u16::to_le_bytes)
+            .collect(),
     )
 }
 
@@ -458,9 +507,9 @@ impl ObservedEntrance {
 }
 
 #[derive(serde::Serialize)]
-struct RecordedRoom {
-    placement: Placement,
-    entry_door: Option<types::DoorwayId>,
+pub(crate) struct RecordedRoom {
+    pub(crate) placement: Placement,
+    pub(crate) entry_door: Option<types::DoorwayId>,
 }
 
 #[derive(serde::Serialize)]
@@ -475,6 +524,29 @@ struct CarriedReading {
 }
 
 impl CarriedReading {
+    fn played(
+        run: &Run,
+        clock: game::production::played::frame::State,
+        progress: &session::progress::Progress,
+    ) -> Self {
+        let loader = &run.loader;
+        Self {
+            flow: RecordedValue::Known(run.flow),
+            finished_frames: clock.finished_frames,
+            energy: run.health.energy.whole.get(),
+            capacity: progress.inventory.supplies.energy_capacity.get(),
+            area: RecordedValue::Known(loader.area()),
+            entrance: match loader.entrance() {
+                Entrance::Carried => ObservedEntrance::recorded(run.previous_entrance),
+                Entrance::LandingSite => ObservedEntrance::LandingSite,
+            },
+            room: RecordedRoom {
+                placement: run.placement,
+                entry_door: run.entry_door,
+            },
+        }
+    }
+
     fn recorded(record: &FrameRecord) -> Result<Self, Outcome> {
         let flow = word(record, 0x0998)?;
         let target = word(record, 0xd914)?;
@@ -483,11 +555,13 @@ impl CarriedReading {
         let capacity = word(record, 0x09c4)?;
         let area = word(record, 0x079f)?;
         let entrance = word(record, 0x078b)?;
-        let area_index = u8::try_from(area)
+        let area_index = match u8::try_from(area)
             .ok()
             .and_then(|value| Area::try_from(value).ok())
-            .map(RecordedValue::Known)
-            .unwrap_or(RecordedValue::Unrecognized(area));
+        {
+            Some(known) => RecordedValue::Known(known),
+            None => RecordedValue::Unrecognized(area),
+        };
         let destination = super::zebes::destination(target);
         Ok(Self {
             flow: match (flow, destination) {
@@ -500,13 +574,7 @@ impl CarriedReading {
             capacity,
             area: area_index,
             entrance: ObservedEntrance::recorded(entrance),
-            room: {
-                let (placement, entry_door) = placement(record)?;
-                RecordedRoom {
-                    placement,
-                    entry_door,
-                }
-            },
+            room: placement(record)?,
         })
     }
 }
@@ -541,10 +609,6 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
     let video = production
         .video()
         .ok_or_else(|| data_failure(None, "landing video"))?;
-    let entrance = match loader.entrance() {
-        Entrance::Carried => ObservedEntrance::recorded(run.previous_entrance),
-        Entrance::LandingSite => ObservedEntrance::LandingSite,
-    };
     if run.flow.destination() == NamedStart::Elsewhere {
         Err(data_failure(None, "a destination without a word"))
     } else {
@@ -552,26 +616,12 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
             Observation::quantity("landing.random", i64::from(clock.random.number.0)),
             Observation::unframed(
                 "landing.carried",
-                &CarriedReading {
-                    flow: RecordedValue::Known(run.flow),
-                    finished_frames: clock.finished_frames,
-                    energy: run.health.energy.whole.get(),
-                    capacity: progress.inventory.supplies.energy_capacity.get(),
-                    area: RecordedValue::Known(loader.area()),
-                    entrance,
-                    room: RecordedRoom {
-                        placement: run.placement,
-                        entry_door: run.entry_door,
-                    },
-                },
+                &CarriedReading::played(run, clock, progress),
             )?,
             values("landing.map", played_map_bytes(&maps)?),
             upload(loader.phase())?,
             light(&video.committed),
-            packed(
-                "landing.tilemaps",
-                shadow.bg2.iter().copied().chain(shadow.bg1.iter().copied()),
-            ),
+            tilemaps(&shadow.bg2, &shadow.bg1),
         ]))
     }
 }
@@ -633,12 +683,7 @@ fn expected(arrival: &FrameRecord, accepted: Bytes) -> Result<ExpectedCut, Outco
         state,
         Vec::from([
             light(&crate::ppu::registers(&arrival.ppu)),
-            packed(
-                "landing.tilemaps",
-                tilemap(arrival, 0x3000)?
-                    .into_iter()
-                    .chain(tilemap(arrival, 0x4000)?),
-            ),
+            tilemaps(&tilemap(arrival, 0x3000)?, &tilemap(arrival, 0x4000)?),
         ]),
     ))
 }
