@@ -51,7 +51,7 @@ pub fn entries(spec: &str) -> Result<Vec<Entry>, String> {
         let Some(kind) = block.field("kind") else {
             continue;
         };
-        if let Some(first) = first_lines.insert(block.id, block.line) {
+        if let Some(first) = first_lines.insert(block.id.clone(), block.line) {
             errors.push(block.fault(&format!("repeats the entry at line {first}")));
         }
         match block.entry(kind) {
@@ -181,20 +181,20 @@ impl<'de> Visitor<'de> for Citations<'_> {
     }
 }
 
-struct Block<'a> {
-    id: &'a str,
+struct Block {
+    id: String,
     line: usize,
-    bullets: Vec<Bullet<'a>>,
+    bullets: Vec<Bullet>,
 }
 
-struct Bullet<'a> {
-    field: &'a str,
+struct Bullet {
+    field: String,
     value: String,
     line: usize,
 }
 
-impl<'a> Block<'a> {
-    fn field(&self, field: &str) -> Option<&Bullet<'a>> {
+impl Block {
+    fn field(&self, field: &str) -> Option<&Bullet> {
         self.bullets
             .iter()
             .find(|bullet| bullet.field.eq_ignore_ascii_case(field))
@@ -205,14 +205,14 @@ impl<'a> Block<'a> {
     }
 
     fn pascal_id(&self) -> Result<(), String> {
-        if is_pascal_case(self.id) {
+        if is_pascal_case(&self.id) {
             Ok(())
         } else {
             Err(self.fault("the id isn't `UpperCamelCase`"))
         }
     }
 
-    fn entry(&self, kind: &Bullet<'a>) -> Result<Entry, String> {
+    fn entry(&self, kind: &Bullet) -> Result<Entry, String> {
         self.pascal_id()?;
         let required = |field: &str| {
             self.field(field)
@@ -222,7 +222,7 @@ impl<'a> Block<'a> {
         let switch = required("switch")?;
         let checked = required("checked")?;
         Ok(Entry {
-            id: self.id.to_owned(),
+            id: self.id.clone(),
             summary: summary.value.clone(),
             kinds: self.read(kind, kinds)?,
             switch: self.read(switch, switch_of)?,
@@ -230,15 +230,11 @@ impl<'a> Block<'a> {
         })
     }
 
-    fn read<T>(
-        &self,
-        bullet: &Bullet<'_>,
-        word: impl FnOnce(&str) -> Option<T>,
-    ) -> Result<T, String> {
+    fn read<T>(&self, bullet: &Bullet, word: impl FnOnce(&str) -> Option<T>) -> Result<T, String> {
         word(&plain(&bullet.value)).ok_or_else(|| self.outside_schema(bullet))
     }
 
-    fn outside_schema(&self, bullet: &Bullet<'_>) -> String {
+    fn outside_schema(&self, bullet: &Bullet) -> String {
         format!(
             "line {}: {}: `{}: {}` is outside the schema",
             bullet.line, self.id, bullet.field, bullet.value
@@ -246,8 +242,8 @@ impl<'a> Block<'a> {
     }
 }
 
-fn blocks(spec: &str) -> Vec<Block<'_>> {
-    let mut blocks: Vec<Block<'_>> = Vec::new();
+fn blocks(spec: &str) -> Vec<Block> {
+    let mut blocks: Vec<Block> = Vec::new();
     let advance = |place, (index, text)| {
         let line = usize::strict_add(index, 1);
         let transition = Place::code_transition(place, text);
@@ -257,7 +253,7 @@ fn blocks(spec: &str) -> Vec<Block<'_>> {
         let mut block = blocks.last_mut().filter(|_| place != Place::Outside);
         if let Some(id) = text.strip_prefix("### ") {
             blocks.push(Block {
-                id: id.trim(),
+                id: id.trim().to_owned(),
                 line,
                 bullets: Vec::new(),
             });
@@ -323,11 +319,11 @@ impl Place {
     }
 }
 
-fn bullet(line: usize, text: &str) -> Option<Bullet<'_>> {
+fn bullet(line: usize, text: &str) -> Option<Bullet> {
     let (field, value) = text.strip_prefix("- ")?.split_once(':')?;
     if field.chars().all(|c| c.is_ascii_alphabetic()) {
         Some(Bullet {
-            field,
+            field: field.to_owned(),
             value: value.trim().to_owned(),
             line,
         })
