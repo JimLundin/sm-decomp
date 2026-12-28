@@ -1628,26 +1628,41 @@ fn ridley(vector: &Vector, content: &RidleyContent) -> CeresRidley {
 }
 
 fn flight_after(run: &RidleyRun, vector: &Vector, content: &RidleyContent) -> RidleyAfter {
-    let ridley = run.ridley;
-    let RidleyPhaseRow { phase, cells } = ridley_phase_row(ridley.phase);
-    let tail_damage = match (vector.flight_tail_after.as_ref(), ridley.phase) {
+    let RidleyPhaseRow { phase, .. } = ridley_phase_row(run.ridley.phase);
+    let tail_damage = flight_tail_damage(vector, run.ridley.phase);
+    match (tail_damage, run.ridley.phase) {
+        (None, RidleyPhase::FakeRetreat | RidleyPhase::Retreating) => RidleyAfter {
+            phase: Some(phase),
+            ..RidleyAfter::default()
+        },
+        _ => flight_observed(run, vector, content, tail_damage),
+    }
+}
+
+fn flight_tail_damage(vector: &Vector, phase: RidleyPhase) -> Option<u16> {
+    match (vector.flight_tail_after.as_ref(), phase) {
         (
             Some(_),
             RidleyPhase::Retreating | RidleyPhase::CoastingAbove(_) | RidleyPhase::GETAWAY_START,
         ) => Some(actors::bosses::ridley::tail::TAIL_DAMAGE),
         _ => None,
-    };
-    if tail_damage.is_none()
-        && matches!(
-            ridley.phase,
-            RidleyPhase::FakeRetreat | RidleyPhase::Retreating
-        )
-    {
-        return RidleyAfter {
-            phase: Some(phase),
-            ..RidleyAfter::default()
-        };
     }
+}
+
+const BACKDROP_PALETTES: [BackdropPalette; 3] = [
+    BackdropPalette::BackgroundBody,
+    BackdropPalette::BackgroundWalls,
+    BackdropPalette::SpriteWalls,
+];
+
+fn flight_observed(
+    run: &RidleyRun,
+    vector: &Vector,
+    content: &RidleyContent,
+    tail_damage: Option<u16>,
+) -> RidleyAfter {
+    let ridley = run.ridley;
+    let RidleyPhaseRow { phase, cells } = ridley_phase_row(ridley.phase);
     let roar = observed_figure(&ridley, PictureProgramKind::Roar, content);
     let takeoff = observed_figure(&ridley, PictureProgramKind::Takeoff, content);
     RidleyAfter {
@@ -1666,34 +1681,34 @@ fn flight_after(run: &RidleyRun, vector: &Vector, content: &RidleyContent) -> Ri
         held: ridley.baby.position.map(point_row),
         bound: run.bound.map(bound_name),
         shake: run.shake.map(flight_shake_row),
-        whip: vector.flight_tail_after.as_ref().map(|_| {
-            if run.sounds.contains(&EffectOffer::usual(CueId::TailSwish)) {
-                TailAudio::Swish
-            } else {
-                TailAudio::Quiet
-            }
-        }),
+        whip: vector.flight_tail_after.as_ref().map(|_| tail_audio(run)),
         hit: run.hit.map(|hit| HitRow {
             worth: tail_damage,
             ..hit_row(hit)
         }),
         coast_runs: cells.coast_runs,
-        walls: run.backdrop.map(|backdrop| {
-            [
-                backdrop.left_wall.door.facing(),
-                backdrop.right_wall.door.facing(),
-            ]
-        }),
-        colours: run.backdrop.map(|_| {
-            RidleyColoursRow::Backdrop([
-                BackdropPalette::BackgroundBody,
-                BackdropPalette::BackgroundWalls,
-                BackdropPalette::SpriteWalls,
-            ])
-        }),
+        walls: run.backdrop.map(backdrop_facings),
+        colours: run
+            .backdrop
+            .map(|_| RidleyColoursRow::Backdrop(BACKDROP_PALETTES)),
         ..RidleyAfter::default()
     }
     .with_run_observations(run, content)
+}
+
+fn tail_audio(run: &RidleyRun) -> TailAudio {
+    if run.sounds.contains(&EffectOffer::usual(CueId::TailSwish)) {
+        TailAudio::Swish
+    } else {
+        TailAudio::Quiet
+    }
+}
+
+fn backdrop_facings(backdrop: actors::bosses::ridley::getaway::GetawayBackdrop) -> [Side; 2] {
+    [
+        backdrop.left_wall.door.facing(),
+        backdrop.right_wall.door.facing(),
+    ]
 }
 
 fn check_backdrop(
@@ -1727,7 +1742,16 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
     );
     let stand_in = stand_in_content();
     let content = ridley_content(vector.content.as_ref().unwrap_or(&stand_in));
-    let run = ridley(vector, &content).run(
+    let run = run_ridley_vector(vector, &content);
+    if vector.has_flight_fields() {
+        checked_flight_after(&run, vector, &content)
+    } else {
+        baby_run_after(&run, vector, &content)
+    }
+}
+
+fn run_ridley_vector(vector: &Vector, content: &RidleyContent) -> RidleyRun {
+    ridley(vector, content).run(
         actors::bosses::ridley::RidleyFrame {
             random: vector.random(),
             her: vector.hitter_her().as_ref(),
@@ -1737,20 +1761,24 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
             picture: FightPictureInputs::LEFT_UNHURT,
         },
         RidleySetup {
-            content: &content,
+            content,
             rules: &rules(&vector.rules),
             door_program: &door_fixture::reference(),
         },
-    );
-    if vector.has_flight_fields() {
-        if let Some(expected) = &vector.flight_tail_after {
-            check_tail_run(vector, &run, expected);
-        }
-        if let Some(backdrop) = run.backdrop {
-            check_backdrop(backdrop, &content.getaway);
-        }
-        return flight_after(&run, vector, &content);
+    )
+}
+
+fn checked_flight_after(run: &RidleyRun, vector: &Vector, content: &RidleyContent) -> RidleyAfter {
+    if let Some(expected) = &vector.flight_tail_after {
+        check_tail_run(vector, run, expected);
     }
+    if let Some(backdrop) = run.backdrop {
+        check_backdrop(backdrop, &content.getaway);
+    }
+    flight_after(run, vector, content)
+}
+
+fn baby_run_after(run: &RidleyRun, vector: &Vector, content: &RidleyContent) -> RidleyAfter {
     let part_3 = RidleyAfter {
         cry: Some(
             if run.baby_cry == Some(EffectOffer::usual(CueId::CeresBabyCry)) {
@@ -1760,11 +1788,20 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
             },
         ),
         colours: run.colours.map(RidleyColoursRow::Baby),
-        ..ridley_after(run.ridley, &content)
+        ..ridley_after(run.ridley, content)
     };
-    if vector.content.is_none() {
-        return part_3;
+    match vector.content {
+        None => part_3,
+        Some(_) => content_run_after(run, vector, content, part_3),
     }
+}
+
+fn content_run_after(
+    run: &RidleyRun,
+    vector: &Vector,
+    content: &RidleyContent,
+    part_3: RidleyAfter,
+) -> RidleyAfter {
     let part_4a = RidleyAfter {
         eye_colours: run
             .eye_colours
@@ -1774,11 +1811,11 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
             .map(|BodyColours([colour, ..])| colour.bits()),
         ..part_3
     }
-    .with_run_observations(&run, &content);
+    .with_run_observations(run, content);
     if vector.has_tail_expectation() {
         RidleyAfter {
             curl: Some(run.ridley.curl.get()),
-            tail: run.ridley.drawing(&content).tail.map(point_row),
+            tail: run.ridley.drawing(content).tail.map(point_row),
             hit: run.hit.map(hit_row),
             ..part_4a
         }
@@ -2730,7 +2767,7 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     let effects = run.getaway.unwrap();
     let getaway = EffectOffer::usual(CueId::RidleyGetaway);
     assert_eq!(effects.sound, Some(getaway));
-    assert!(matches!(effects.view, GetawayView::Flyby { .. }));
+    assert_ne!(effects.view, GetawayView::Room);
     let inputs = Inputs {
         stage: effects.stage.unwrap(),
         her: point([0, 0]),
@@ -3004,26 +3041,47 @@ impl FightPictureVector {
 
     fn check_run(&self, restored: CeresRidley, vectors: &[Vector]) -> FightPictureResult {
         let picture = self.inputs();
-        if let Some(before) = &self.body_before {
-            let run = self.run_body(restored, before, vectors);
-            self.check_body_after(&run);
-            return FightPictureResult {
-                wings: run.ridley.wings,
-                parts: run.parts,
-                refresh: run.hurt_refresh,
-            };
+        match (&self.body_before, self.takeoff, self.placed) {
+            (Some(before), _, _) => self.check_body_run(restored, before, vectors),
+            (None, PictureTakeoff::Takeoff, _) => self.check_takeoff(restored),
+            (None, PictureTakeoff::Ordinary, PlacementVisit::Place) => {
+                self.check_placed_run(restored)
+            }
+            (None, PictureTakeoff::Ordinary, PlacementVisit::Turn) => {
+                self.check_still_run(restored, picture)
+            }
         }
-        if self.takeoff == PictureTakeoff::Takeoff {
-            return self.check_takeoff(restored);
+    }
+
+    fn check_body_run(
+        &self,
+        restored: CeresRidley,
+        before: &SavedPictureBody,
+        vectors: &[Vector],
+    ) -> FightPictureResult {
+        let run = self.run_body(restored, before, vectors);
+        self.check_body_after(&run);
+        FightPictureResult {
+            wings: run.ridley.wings,
+            parts: run.parts,
+            refresh: run.hurt_refresh,
         }
-        if matches!(self.placed, PlacementVisit::Place) {
-            assert_eq!(self.before, None, "self.before must be None");
-            return FightPictureResult {
-                wings: restored.wings,
-                parts: None,
-                refresh: None,
-            };
+    }
+
+    fn check_placed_run(&self, restored: CeresRidley) -> FightPictureResult {
+        assert_eq!(self.before, None, "self.before must be None");
+        FightPictureResult {
+            wings: restored.wings,
+            parts: None,
+            refresh: None,
         }
+    }
+
+    fn check_still_run(
+        &self,
+        restored: CeresRidley,
+        picture: FightPictureInputs,
+    ) -> FightPictureResult {
         let wings = match self.speed {
             Some(speed) => restored.wings.ran(picture_speed(speed)),
             None => restored.wings,
@@ -3044,14 +3102,15 @@ impl FightPictureVector {
     }
 
     fn tail_intent(&self) -> Option<TailIntent> {
-        if let Some(place) = self.rest {
-            return Some(TailIntent::resting(point(place)));
+        match self.rest {
+            Some(place) => Some(TailIntent::resting(point(place))),
+            None => self
+                .places
+                .zip(self.angles)
+                .map(|(places, [penultimate, last])| {
+                    TailIntent::linked(places.map(point), TailAngle(penultimate), TailAngle(last))
+                }),
         }
-        self.places
-            .zip(self.angles)
-            .map(|(places, [penultimate, last])| {
-                TailIntent::linked(places.map(point), TailAngle(penultimate), TailAngle(last))
-            })
     }
 
     fn run_body(
@@ -3155,9 +3214,12 @@ impl FightPictureVector {
     }
 
     fn check_order(&self, restored: CeresRidley) {
-        let Some(stage) = self.stage else {
-            return;
-        };
+        if let Some(stage) = self.stage {
+            self.check_stage_order(restored, stage);
+        }
+    }
+
+    fn check_stage_order(&self, restored: CeresRidley, stage: PictureStage) {
         let ridley = CeresRidley {
             phase: match stage {
                 PictureStage::BeforeOrdinaryAnimation => RidleyPhase::Holding,
@@ -3830,6 +3892,26 @@ struct SeenDoor {
     door: CeresDoor,
 }
 
+fn check_door_rows(
+    checks: &mut Checks<'_>,
+    expected: &[DoorLeftRow],
+    actors: &StationActors,
+    turns: &[ActorTurn],
+) {
+    let doors: Vec<SeenDoor> = actors
+        .occupied()
+        .filter_map(|(slot, actor)| match actor {
+            &StationActor::Room(RoomActor::Door(door)) => Some(SeenDoor { slot, door }),
+            StationActor::Room(RoomActor::Vent(_) | RoomActor::MountedVent(_))
+            | StationActor::Head(_) => None,
+        })
+        .collect();
+    checks.compare("doors", &expected.len(), &doors.len());
+    for (seen, row) in doors.iter().zip(expected) {
+        checks.compare_door(row, seen, turns);
+    }
+}
+
 struct Checks<'a> {
     id: &'a str,
     failures: Vec<String>,
@@ -4228,9 +4310,13 @@ impl StationVector {
     }
 
     fn run(&self, actors: &StationActors, start: &FrameStart) -> Option<StationAdvance> {
-        if self.runs == Some(StationWork::Held) {
-            return None;
+        match self.runs {
+            Some(StationWork::Held) => None,
+            Some(StationWork::Runs) | None => Some(self.advance(actors, start)),
         }
+    }
+
+    fn advance(&self, actors: &StationActors, start: &FrameStart) -> StationAdvance {
         let after_draw = self.after.random;
         let quiet = OwnTurnRow::default();
         let frame = actors.take_turns_with(
@@ -4247,10 +4333,10 @@ impl StationVector {
             },
         );
         let (candidate, observed_frame) = frame.expect("each fixture provides the non-door result");
-        Some(StationAdvance {
+        StationAdvance {
             actors: candidate,
             frame: observed_frame,
-        })
+        }
     }
 
     fn check(&self) -> Vec<String> {
@@ -4314,20 +4400,8 @@ impl StationVector {
     }
 
     fn check_doors(&self, checks: &mut Checks<'_>, actors: &StationActors, turns: &[ActorTurn]) {
-        let Some(expected) = &self.after.doors else {
-            return;
-        };
-        let doors: Vec<SeenDoor> = actors
-            .occupied()
-            .filter_map(|(slot, actor)| match actor {
-                &StationActor::Room(RoomActor::Door(door)) => Some(SeenDoor { slot, door }),
-                StationActor::Room(RoomActor::Vent(_) | RoomActor::MountedVent(_))
-                | StationActor::Head(_) => None,
-            })
-            .collect();
-        checks.compare("doors", &expected.len(), &doors.len());
-        for (seen, row) in doors.iter().zip(expected) {
-            checks.compare_door(row, seen, turns);
+        if let Some(expected) = &self.after.doors {
+            check_door_rows(checks, expected, actors, turns);
         }
     }
 
@@ -4350,10 +4424,13 @@ impl StationVector {
         frame: Option<&ActorsFrame>,
         start: &FrameStart,
     ) {
-        let Some(observed) = frame else {
-            self.check_progress(checks, start.progress, start.random);
-            return;
-        };
+        match frame {
+            None => self.check_progress(checks, start.progress, start.random),
+            Some(observed) => self.check_observed(checks, observed),
+        }
+    }
+
+    fn check_observed(&self, checks: &mut Checks<'_>, observed: &ActorsFrame) {
         self.check_progress(checks, observed.progress, observed.random);
         let after = &self.after;
         let shake = after.shake.map(|row| ShakeUnderWay {

@@ -179,7 +179,7 @@ impl StationEffectVector {
             self.id
         );
         assert_eq!(
-            admitted.filter(|actors| actors.doors_admitted(doors)),
+            admitted.filter(|actors| actors.can_restore_doors(doors)),
             admitted,
             "{}: door restore",
             self.id

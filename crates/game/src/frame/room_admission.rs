@@ -604,7 +604,7 @@ fn station_admitted(
 ) -> Result<(), AdmissionFault> {
     let actors = &state.station.actors;
     if !state.station.is_shaft_consistent()
-        || !actors.doors_admitted(&content.door_program)
+        || !actors.can_restore_doors(&content.door_program)
         || !actors.can_restore_vents(&content.vent_content.programs)
         || !actors.is_overlay_admitted(&content.overlay_program)
         || !actors.has_restorable_ridley(&content.ridley)

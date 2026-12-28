@@ -661,14 +661,20 @@ impl StationActors {
 
     #[must_use]
     pub fn can_accept_shaft(&self, stage: Stage, rotation: Option<&ShaftRotation>) -> bool {
-        if self.mounted_vents().next().is_some() && (stage != Stage::Escape || rotation.is_none()) {
-            false
-        } else {
-            match rotation {
-                Some(_) => self.overlay().is_some(),
-                None => stage != Stage::Escape || !self.has_lights(),
-            }
-        }
+        self.can_mount_vents(stage, rotation) && self.can_hold_rotation(stage, rotation)
+    }
+
+    fn can_hold_rotation(&self, stage: Stage, rotation: Option<&ShaftRotation>) -> bool {
+        (rotation.is_some() && self.overlay().is_some())
+            || (rotation.is_none() && self.can_light_unrotated(stage))
+    }
+
+    fn can_mount_vents(&self, stage: Stage, rotation: Option<&ShaftRotation>) -> bool {
+        self.mounted_vents().next().is_none() || (stage == Stage::Escape && rotation.is_some())
+    }
+
+    fn can_light_unrotated(&self, stage: Stage) -> bool {
+        stage != Stage::Escape || !self.has_lights()
     }
 
     #[must_use]
@@ -743,7 +749,7 @@ impl StationActors {
     }
 
     #[must_use]
-    pub fn doors_admitted(&self, program: &DoorProgram) -> bool {
+    pub fn can_restore_doors(&self, program: &DoorProgram) -> bool {
         self.doors()
             .all(|door| program.admits(door.variant, door.cursor))
     }

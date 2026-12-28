@@ -435,7 +435,7 @@ impl Room {
             actors
         );
         assert_eq!(
-            actors.filter(|admitted| admitted.doors_admitted(&crate::door_fixture::reference())),
+            actors.filter(|admitted| admitted.can_restore_doors(&crate::door_fixture::reference())),
             actors
         );
         assert_eq!(saved, before);
