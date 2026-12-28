@@ -148,9 +148,11 @@ fn clip(
             Some(&next) => next,
             None => payload_end,
         };
-        if root != end {
-            return Err(cue_fault());
-        }
+        if root == end {
+            Ok(())
+        } else {
+            Err(cue_fault())
+        }?;
         let DecodedPart { content, end: next } = part(
             Reader {
                 region: payload.slice(root..limit)?,

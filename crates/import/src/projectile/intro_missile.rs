@@ -22,16 +22,20 @@ pub fn import_intro_missile(rom: Lorom<'_>) -> Result<IntroMissile, Refused> {
     let flight = pool
         .read_clip(flight_reader, LEFT_FLIGHT, &TrailSource::IntroMissile)?
         .clip;
-    if !matches!(flight.end, ClipEnding::RepeatFrom(_)) {
-        return Err(flight_reader.refused(Why::Layout));
-    }
+    if matches!(flight.end, ClipEnding::RepeatFrom(_)) {
+        Ok(())
+    } else {
+        Err(flight_reader.refused(Why::Layout))
+    }?;
     let impact_reader = flight_reader.record("intro missile impact");
     let impact = pool
         .read_clip(impact_reader, IMPACT, &TrailSource::IntroMissile)?
         .clip;
-    if impact.end != ClipEnding::Remove {
-        return Err(impact_reader.refused(Why::Layout));
-    }
+    if impact.end == ClipEnding::Remove {
+        Ok(())
+    } else {
+        Err(impact_reader.refused(Why::Layout))
+    }?;
     let exhaust_reader = impact_reader.record("intro missile exhaust");
     if exhaust_reader.word(Place::new(TRAIL_CODE, EMPTY_EXHAUST))? != 0 {
         Err(exhaust_reader.refused(Why::Layout))
@@ -57,8 +61,10 @@ fn exhaust(read: Reader<'_>) -> Result<Vec<ExhaustFrame>, Refused> {
             None => return Ok(frames),
         };
         if hold.get() > i16::MAX.unsigned_abs() {
-            return Err(read.refused(Why::Layout));
-        }
+            Err(read.refused(Why::Layout))
+        } else {
+            Ok(())
+        }?;
         let look = SpriteAttributes::from_word(read.word(read.advance(pointer, 2)?)?);
         frames.push(ExhaustFrame { hold, look });
         pointer = read.advance(pointer, 4)?;

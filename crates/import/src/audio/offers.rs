@@ -86,9 +86,7 @@ pub(super) const fn native_alias(cue: CueId) -> CueAlias {
 
 pub(super) fn decode(rom: Lorom<'_>) -> Result<EffectBank, Refused> {
     let cues = EnumMap::from_fn(cue_source);
-    if index_cues(&cues).is_none() {
-        return Err(Refused::new("effect aliases", Why::Layout));
-    }
+    let _ = index_cues(&cues).ok_or_else(|| Refused::new("effect aliases", Why::Layout))?;
     let mut rows = Vec::new();
     for (cue, entry) in &cues {
         let record = format!("effect offers {cue:?}");
@@ -108,21 +106,23 @@ fn add_rows(
 ) -> Result<(), Refused> {
     let alias = native_alias(cue);
     let row = |occasion, allowance| EffectBankRow::new(cue, alias.group, occasion, allowance);
-    match *source {
-        Source::Calls {
+    match source {
+        &Source::Calls {
             occasion,
             addresses,
             load,
         } => rows.push(row(occasion, call_allowance(read, alias, addresses, load)?)),
-        Source::SpinRestart(at) => {
+        &Source::SpinRestart(at) => {
             let allowance = read_call(read, alias, at, Load::Immediate)?;
-            if allowance != CueAllowance::Nine {
-                return Err(read.refused(Why::Layout));
-            }
+            if allowance == CueAllowance::Nine {
+                Ok(())
+            } else {
+                Err(read.refused(Why::Layout))
+            }?;
             rows.push(row(EffectOccasion::PassageSpinRestart, allowance));
             rows.push(row(EffectOccasion::HurtSpinRestart, CueAllowance::Six));
         }
-        Source::Block {
+        &Source::Block {
             occasion,
             opcode,
             scripts,
@@ -144,14 +144,18 @@ fn block_allowance(
     scripts: &[u16],
 ) -> Result<CueAllowance, Refused> {
     let Enqueue { group, allowance } = block_dispatch(read, opcode)?;
-    if group != alias.group {
-        return Err(read.refused(Why::Layout));
-    }
+    if group == alias.group {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Layout))
+    }?;
     for &script in scripts {
         let at = Place::new(BLOCK_BANK, script);
         if read.word(at)? != opcode || block_number(read, at)? != alias.byte {
-            return Err(read.refused(Why::Unknown));
-        }
+            Err(read.refused(Why::Unknown))
+        } else {
+            Ok(())
+        }?;
     }
     Ok(allowance)
 }
@@ -190,18 +194,22 @@ const ALLOWANCE_LOAD: usize = 6;
 
 fn read_enqueue(read: Reader<'_>, at: Place) -> Result<Enqueue, Refused> {
     let [opcode, low, high, bank] = read.array(at)?;
-    if opcode != CALL_LONG || bank != QUEUE_BANK {
-        return Err(read.refused(Why::Unknown));
-    }
+    if opcode == CALL_LONG && bank == QUEUE_BANK {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Unknown))
+    }?;
     let target = address_from_long([low, high, bank]);
     let QueueEntry { group, .. } = QUEUE_ENTRIES
         .into_iter()
         .find(|entry| matches!(target.offset.checked_sub(entry.start), Some(relative) if ALLOWANCE_ENTRIES.contains(&relative)))
         .ok_or_else(|| read.refused(Why::Unknown))?;
     let [instruction, count] = read.array(read.advance(target, ALLOWANCE_LOAD)?)?;
-    if instruction != LOAD_IMMEDIATE {
-        return Err(read.refused(Why::Unknown));
-    }
+    if instruction == LOAD_IMMEDIATE {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Unknown))
+    }?;
     let allowance = CueAllowance::from_count(count).map_err(|_| read.refused(Why::Range))?;
     Ok(Enqueue { group, allowance })
 }
@@ -225,16 +233,20 @@ fn read_call(
     let cue = match load {
         Load::Immediate => read.operand(before(read, call, 3)?, LOAD_IMMEDIATE)?,
         Load::BeforeStore => {
-            if read.byte(before(read, call, 4)?)? != STORE_LONG {
-                return Err(read.refused(Why::Unknown));
-            }
+            if read.byte(before(read, call, 4)?)? == STORE_LONG {
+                Ok(())
+            } else {
+                Err(read.refused(Why::Unknown))
+            }?;
             read.operand(before(read, call, 7)?, LOAD_IMMEDIATE)?
         }
         Load::IndexedPowerBeam => {
             let table = read.operand(before(read, call, 3)?, LOAD_INDEXED_Y)?;
-            if table != 0xc28f {
-                return Err(read.refused(Why::Unknown));
-            }
+            if table == 0xc28f {
+                Ok(())
+            } else {
+                Err(read.refused(Why::Unknown))
+            }?;
             read.word(Place::new(bank, table))?
         }
     };
@@ -257,9 +269,11 @@ fn call_allowance(
         .ok_or_else(|| read.refused(Why::Layout))?;
     let allowance = read_call(read, alias, first, load)?;
     for &address in rest {
-        if read_call(read, alias, address, load)? != allowance {
-            return Err(read.refused(Why::Layout));
-        }
+        if read_call(read, alias, address, load)? == allowance {
+            Ok(())
+        } else {
+            Err(read.refused(Why::Layout))
+        }?;
     }
     Ok(allowance)
 }
@@ -287,21 +301,26 @@ pub(crate) fn block_offer(
     at: Place,
     opcode: u16,
 ) -> Result<Option<EffectOffer>, Refused> {
-    if !(FIRST_BLOCK_SOUND..=LAST_BLOCK_SOUND).contains(&opcode)
-        || !opcode
+    if (FIRST_BLOCK_SOUND..=LAST_BLOCK_SOUND).contains(&opcode)
+        && opcode
             .saturating_sub(FIRST_BLOCK_SOUND)
             .is_multiple_of(BLOCK_SOUND_STRIDE)
     {
-        return Ok(None);
+        bound_block_offer(read, at, opcode).map(Some)
+    } else {
+        Ok(None)
     }
+}
+
+fn bound_block_offer(read: Reader<'_>, at: Place, opcode: u16) -> Result<EffectOffer, Refused> {
     let Enqueue { group, .. } = block_dispatch(read, opcode)?;
     let byte = block_number(read, at)?;
     let cue = cue_for_native(group, byte).ok_or_else(|| read.refused(Why::Unknown))?;
     cue_source(cue)
         .sources
         .iter()
-        .find_map(|binding| match *binding {
-            Source::Block {
+        .find_map(|binding| match binding {
+            &Source::Block {
                 occasion,
                 opcode: bound_opcode,
                 ..
@@ -311,7 +330,6 @@ pub(crate) fn block_offer(
             | Source::SpinRestart(_)
             | Source::Shutter => None,
         })
-        .map(Some)
         .ok_or_else(|| read.refused(Why::Unknown))
 }
 

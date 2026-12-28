@@ -130,9 +130,11 @@ fn figure(
     at: Place,
     family: &mut ContactFamily,
 ) -> Result<SpriteFigure, Refused> {
-    if read.byte(at)? != 1 {
-        return Err(read.refused(Why::Layout));
-    }
+    if read.byte(at)? == 1 {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Layout))
+    }?;
     let (offset, figure) = family.part(read, at, 0)?;
     if offset.x != 0 || offset.y != 0 {
         Err(read.refused(Why::Layout))

@@ -77,9 +77,11 @@ impl Rom {
     pub const SHA256: [u8; 32] = data::cache::ROM_SHA256;
 
     pub fn new(image: Vec<u8>) -> Result<Self, RomError> {
-        if image.len() != Self::SIZE {
-            return Err(RomError::Size(image.len()));
-        }
+        if image.len() == Self::SIZE {
+            Ok(())
+        } else {
+            Err(RomError::Size(image.len()))
+        }?;
         let hash: [u8; 32] = Sha256::digest(&image).into();
         if hash == Self::SHA256 {
             Ok(Self {
@@ -109,8 +111,10 @@ impl<'a> Lorom<'a> {
 
     pub fn file_offset(self, address: RomAddress) -> Result<usize, AddressError> {
         if address.offset < 0x8000 {
-            return Err(AddressError::NotRom(address));
-        }
+            Err(AddressError::NotRom(address))
+        } else {
+            Ok(())
+        }?;
         let bank = usize::from(address.bank & 0x7f);
         let in_bank = usize::from(address.offset & 0x7fff);
         let offset = (bank << BANK_BYTES.trailing_zeros()) | in_bank;

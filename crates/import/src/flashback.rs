@@ -50,9 +50,11 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let normal_palette = read.palette(Place::new(ART_BANK, NORMAL_BOSS))?;
     let brain = read_clip(read.record("flashback brain"), &BRAIN, |image, _| image)?;
     let returning = read.record("flashback returning brain");
-    if read_clip(returning, &RETURN, |image, _| image)? != brain {
-        return Err(returning.refused(Why::Layout));
-    }
+    if read_clip(returning, &RETURN, |image, _| image)? == brain {
+        Ok(())
+    } else {
+        Err(returning.refused(Why::Layout))
+    }?;
     let DecodedClip {
         program: ring,
         art: ring_art,
@@ -135,8 +137,10 @@ fn read_clip<T: Row>(
     let repeat = loop {
         let at = list.place();
         if at.offset >= span.end {
-            return Err(bad());
-        }
+            Err(bad())
+        } else {
+            Ok(())
+        }?;
         let frame_motion = match motion {
             ClipMotion::Moving(_) => RingMotion::Moving,
             ClipMotion::Fixed(_) | ClipMotion::Forming => RingMotion::Forming,

@@ -337,8 +337,10 @@ impl PatternCursor {
         };
         let [count, _] = header.to_le_bytes();
         if count == 0 {
-            return Err(read.refused(Why::Layout));
-        }
+            Err(read.refused(Why::Layout))
+        } else {
+            Ok(())
+        }?;
         self.step_word();
         let mut cells = Vec::with_capacity(usize::from(count));
         for _ in 0..count {
