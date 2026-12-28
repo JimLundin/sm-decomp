@@ -197,7 +197,7 @@ pub(crate) fn projectile_clip(
             })
         })
         .collect::<Result<Vec<projectiles::Frame>, Fault>>()?;
-    if clip.end.fits(frames.len()) {
+    if clip.end.can_fit(frames.len()) {
         Ok(projectiles::Clip {
             frames,
             ending: clip.end,

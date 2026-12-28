@@ -353,7 +353,7 @@ fn update(
     world.validate_room(input.room)?;
     world.check_shots(state, largest, rules.acceleration)?;
     if input.mode == types::weapons::UpdateMode::CannonAndShots
-        && input.clock.running()
+        && input.clock.is_running()
         && input.cannon.is_firing()
         && let Some((heading, projectiles::SamusCentre(centre))) =
             projectiles::cannon_origin(&input.cannon)
