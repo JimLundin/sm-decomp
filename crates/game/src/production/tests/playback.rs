@@ -190,7 +190,10 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
 
     let start = SceneFrame::Playback(playback::Cut {
         start: Some(playback::SceneStart::Battle),
-        actor: Some((playback::WholeX(0), playback::CrossfadeCount(0))),
+        actor: Some(playback::TurnReadings {
+            samus_x: playback::WholeX(0),
+            crossfade: playback::CrossfadeCount(0),
+        }),
     });
     let bus = production.advance(start.into()).unwrap();
     let Some(SceneOutputs::Playback(report)) = bus.scene else {
@@ -207,7 +210,10 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
     let mut restored = Production::restore(&saved, content, rules).unwrap();
     let step = SceneFrame::Playback(playback::Cut {
         start: None,
-        actor: Some((playback::WholeX(0), playback::CrossfadeCount(0))),
+        actor: Some(playback::TurnReadings {
+            samus_x: playback::WholeX(0),
+            crossfade: playback::CrossfadeCount(0),
+        }),
     });
     let direct = production.advance(step.into()).unwrap();
     assert_eq!(restored.advance(step.into()), Ok(direct.clone()));

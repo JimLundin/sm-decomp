@@ -1,8 +1,9 @@
 use data::assets::playback;
 pub use scenes::playback::{
-    ActorTurn as TurnReport, Authority, CrossfadeCount, DemoPad, Handoff, SceneStart, WholeX,
+    ActorTurn as TurnReport, Authority, CrossfadeCount, DemoPad, Handoff, SceneStart, TurnReadings,
+    WholeX,
 };
-use scenes::playback::{PadAction, ScenePad, ScenePhase, TimelineFault, TurnReadings};
+use scenes::playback::{PadAction, ScenePad, ScenePhase, TimelineFault};
 use types::{Buttons, Set, button};
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -64,7 +65,7 @@ fn start(phase: &mut ScenePhase, content: &Content, scene: SceneStart) -> Option
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cut {
     pub start: Option<SceneStart>,
-    pub actor: Option<(WholeX, CrossfadeCount)>,
+    pub actor: Option<TurnReadings>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,7 +79,7 @@ pub(super) fn advance(phase: &mut ScenePhase, content: &Content, cut: Cut) -> Cu
         start: cut.start.and_then(|scene| start(phase, content, scene)),
         actor: cut
             .actor
-            .map(|(x, fade)| actor_turn(phase, content, x, fade)),
+            .map(|readings| content.actor_turn(phase, readings)),
     }
 }
 

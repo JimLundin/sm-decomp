@@ -94,7 +94,9 @@ fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way()
 #[test]
 fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_length() {
     use actors::population::stage::{Shake, ShakeLayers, ShakeMotion, ShakeStart};
-    use effects::quake::{QuakeDirection, QuakeDuration, QuakeReach, ShakeOrder};
+    use effects::quake::{
+        QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize, ShakeOrder,
+    };
     let start = |strength, layers| ShakeStart {
         shake: Shake {
             strength,
@@ -103,13 +105,20 @@ fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_le
         layers,
         motion: ShakeMotion::Diagonal,
     };
-    let Ok(ShakeOrder::Start { kind, frames }) = super::order(start(3, ShakeLayers::Back)) else {
-        panic!("a 3 px shake starts");
-    };
-    assert_eq!(kind.reach, QuakeReach::Back);
-    assert_eq!(kind.size.pixels(), 3);
-    assert_eq!(kind.direction, QuakeDirection::Diagonal);
-    assert_eq!(frames, QuakeDuration(4));
+    let size = QuakeSize::new(3).expect("a 3 px size");
+    assert_eq!(size.pixels(), 3);
+    assert_eq!(
+        super::order(start(3, ShakeLayers::Back)),
+        Ok(ShakeOrder::Start {
+            kind: QuakeKind {
+                reach: QuakeReach::Back,
+                size,
+                direction: QuakeDirection::Diagonal,
+            },
+            frames: QuakeDuration(4),
+        }),
+        "a 3 px shake starts"
+    );
     for strength in [0, 4, 256] {
         assert_eq!(
             super::order(start(strength, ShakeLayers::Whole)),

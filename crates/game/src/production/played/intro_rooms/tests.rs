@@ -74,10 +74,10 @@ fn movement_uses_the_fight_rooms_opened_marks() {
     let first = Cell { x: 0, y: 0 };
 
     let before_opening = super::world(content.opened.fight.clone(), &content.slopes).unwrap();
-    assert!(matches!(
+    assert_eq!(
         before_opening.one(first),
-        Ok(Block::StandsFor(Some(_)))
-    ));
+        Ok(Block::StandsFor(types::GridCell::new(1, 0)))
+    );
 
     let opened = content.open(super::Start::Fight, &mut actor).unwrap();
     assert_eq!(opened.one(first), Ok(Block::StandsFor(None)));

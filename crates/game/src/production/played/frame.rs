@@ -13,6 +13,7 @@ use player::health::PlayedFrame;
 use player::movement::{JumpButton, Samus};
 use render::Palettes;
 use rooms::doors::{Exports, Finishing, Report};
+use scenes::blackout::FinishedPasses;
 use sound::EffectSender;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -66,6 +67,25 @@ impl State {
             finished_frames,
             random,
         }
+    }
+
+    pub(super) const fn advance(
+        &mut self,
+        finishing: Finishing,
+        random: shared_random::RandomSequence,
+    ) {
+        let Self {
+            count,
+            finished_frames,
+            random: next,
+        } = self.after(finishing, random);
+        self.count = count;
+        self.finished_frames = finished_frames;
+        self.random = next;
+    }
+
+    pub(super) const fn finish_passes(&mut self, FinishedPasses(finished): FinishedPasses) {
+        self.finished_frames = finished;
     }
 }
 

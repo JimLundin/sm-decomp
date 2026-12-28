@@ -618,7 +618,7 @@ impl State {
         random: shared_random::RandomSequence,
     ) {
         let shaft_publication = self.station.escape_shaft.as_ref().map(|_| timing.publishes);
-        *clock = clock.after(finishing.after_shaft_publication(shaft_publication), random);
+        clock.advance(finishing.after_shaft_publication(shaft_publication), random);
         self.play_time = session::play_time::after_work(
             self.play_time,
             self.health.energy.whole,
@@ -826,7 +826,7 @@ impl State {
         sinks
             .display
             .stage(|| self.prepare_room_palette(room_video, passing.timing));
-        *clock = clock.after(report.finishing, owners.random);
+        clock.advance(report.finishing, owners.random);
         room_video.install_clock(clock_picture, passing.timing.publishes);
         let _ = self.hud.out_of_play(&out_of_play);
         self.finish_passage(doors, &report);

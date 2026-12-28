@@ -572,7 +572,7 @@ impl Scoped {
             },
             room: std::mem::take(&mut self.room),
         };
-        let turn = advance_scoped(&mut state, &mut self.finished_frames, input, environment)?;
+        let turn = self.advance_scoped(&mut state, input, environment)?;
         self.room = state.room;
         let Actor {
             samus: player,
@@ -593,23 +593,31 @@ impl Scoped {
     }
 }
 
-fn advance_scoped(
-    state: &mut State<()>,
-    finished_frames: &mut u16,
-    input: Opportunity,
-    environment: RoomMotion<'_>,
-) -> Result<Option<FirstTurn>, Fault> {
-    if let Some(start) = input.start {
-        state.start(start, environment.content, environment.motion.appearance)?;
-    } else {
-        state.continues();
-    }
-    if input.cut.is_unfinished() {
-        Ok(None)
-    } else {
-        let turn = state.first_turn(input, super::frame::parity(*finished_frames), environment)?;
-        *finished_frames = types::bounded::add_words(*finished_frames, 1).value.get();
-        Ok(Some(turn))
+impl Scoped {
+    fn advance_scoped(
+        &mut self,
+        state: &mut State<()>,
+        input: Opportunity,
+        environment: RoomMotion<'_>,
+    ) -> Result<Option<FirstTurn>, Fault> {
+        if let Some(start) = input.start {
+            state.start(start, environment.content, environment.motion.appearance)?;
+        } else {
+            state.continues();
+        }
+        if input.cut.is_unfinished() {
+            Ok(None)
+        } else {
+            let turn = state.first_turn(
+                input,
+                super::frame::parity(self.finished_frames),
+                environment,
+            )?;
+            self.finished_frames = types::bounded::add_words(self.finished_frames, 1)
+                .value
+                .get();
+            Ok(Some(turn))
+        }
     }
 }
 
