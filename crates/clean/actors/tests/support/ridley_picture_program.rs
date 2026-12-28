@@ -233,10 +233,10 @@ impl PictureEdit {
         let entrance = |program: &Program<PictureFamily>, row| {
             let StepIndex(show) = step_index(self.program, row, program.steps());
             let index = show.checked_sub(1).unwrap();
-            assert!(matches!(
-                program.steps().get(index),
-                Some(Step::Signal(PictureSignal::Hop(_)))
-            ));
+            assert_eq!(
+                program.steps().get(index).and_then(signalled_event),
+                Some(PictureEvent::Hop)
+            );
             index
         };
         let entrance_row = entrance(rows, from);
@@ -260,18 +260,23 @@ impl PictureEvent {
     fn signal_index(self, rows: &[Step<PictureFamily>]) -> StepIndex {
         StepIndex(
             rows.iter()
-                .position(|step| self.is_signalled_by(step))
+                .position(|step| signalled_event(step) == Some(self))
                 .unwrap(),
         )
     }
+}
 
-    const fn is_signalled_by(self, step: &Step<PictureFamily>) -> bool {
-        matches!(
-            (self, step),
-            (Self::Lift, Step::Signal(PictureSignal::Lift(_)))
-                | (Self::Hop, Step::Signal(PictureSignal::Hop(_)))
-                | (Self::Cue, Step::Signal(PictureSignal::Roar))
-        )
+const fn signalled_event(step: &Step<PictureFamily>) -> Option<PictureEvent> {
+    match step {
+        Step::Signal(PictureSignal::Lift(_)) => Some(PictureEvent::Lift),
+        Step::Signal(PictureSignal::Hop(_)) => Some(PictureEvent::Hop),
+        Step::Signal(PictureSignal::Roar) => Some(PictureEvent::Cue),
+        Step::Show { .. }
+        | Step::Goto(_)
+        | Step::Repeat { .. }
+        | Step::Spawn(_)
+        | Step::Family(_)
+        | Step::End => None,
     }
 }
 
@@ -424,29 +429,28 @@ impl ShowRow {
 }
 
 fn settled_at(rows: &Program<PictureFamily>, index: StepIndex) -> PictureProgress {
-    assert!(matches!(
-        rows.step(index),
-        Some(Step::Show {
-            hold: PictureHold::Settled,
-            ..
-        })
-    ));
+    assert_eq!(
+        rows.step(index)
+            .and_then(HeldPicture::read)
+            .map(|held| held.hold),
+        Some(PictureHold::Settled)
+    );
     PictureProgress::Settled
 }
 
 impl AuthoredRow {
     fn edit(&self, rows: &mut Program<PictureFamily>) {
         let at = step_index(self.program, self.row, rows.steps());
-        let Some(&Step::Show {
+        let HeldPicture {
             shows: RidleyPictureShow { look, roaring },
             hold,
-        }) = rows.step(at)
-        else {
-            panic!("an authored row names a show")
-        };
+        } = rows
+            .step(at)
+            .and_then(HeldPicture::read)
+            .expect("an authored row names a show");
         let chosen_hold = match self.hold {
             Some(frames) => {
-                assert!(matches!(hold, PictureHold::Timed(_)));
+                assert_ne!(hold, PictureHold::Settled);
                 PictureHold::Timed(Frames::new(frames).unwrap())
             }
             None => hold,
@@ -468,10 +472,10 @@ impl AuthoredRow {
     fn edit_entrance(&self, rows: &mut Program<PictureFamily>, show: StepIndex) {
         if let Some([x, y]) = self.hop {
             let entrance = row_before(show);
-            assert!(matches!(
-                rows.step(entrance),
-                Some(Step::Signal(PictureSignal::Hop(_)))
-            ));
+            assert_eq!(
+                rows.step(entrance).and_then(signalled_event),
+                Some(PictureEvent::Hop)
+            );
             replace_row(
                 rows,
                 entrance,
@@ -480,10 +484,10 @@ impl AuthoredRow {
         }
         if let Some(speed) = self.lift_speed {
             let entrance = row_before(show);
-            assert!(matches!(
-                rows.step(entrance),
-                Some(Step::Signal(PictureSignal::Lift(_)))
-            ));
+            assert_eq!(
+                rows.step(entrance).and_then(signalled_event),
+                Some(PictureEvent::Lift)
+            );
             replace_row(rows, entrance, Step::Signal(PictureSignal::Lift(speed)));
         }
     }
@@ -911,6 +915,33 @@ impl PictureTrace {
     }
 }
 
+#[derive(Clone, Copy)]
+struct HeldPicture {
+    shows: RidleyPictureShow,
+    hold: PictureHold,
+}
+
+impl HeldPicture {
+    const fn read(step: &Step<PictureFamily>) -> Option<Self> {
+        match step {
+            &Step::Show { shows, hold } => Some(Self { shows, hold }),
+            Step::Goto(_)
+            | Step::Repeat { .. }
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::Family(_)
+            | Step::End => None,
+        }
+    }
+
+    const fn step(self) -> Step<PictureFamily> {
+        Step::Show {
+            shows: self.shows,
+            hold: self.hold,
+        }
+    }
+}
+
 struct LookOwnershipCase {
     progress: PictureProgress,
     authored: RidleyLook,
@@ -918,22 +949,16 @@ struct LookOwnershipCase {
 
 pub(crate) fn check_look_ownership(mut content: RidleyContent) {
     let program = PictureProgramKind::Takeoff;
-    let mut rows = ridley_fixture::rows(program);
-    let Some(Step::Show {
-        shows,
-        hold: PictureHold::Settled,
-    }) = rows.steps_mut().last_mut()
-    else {
-        panic!("the takeoff ends with a settled show");
-    };
-    shows.look = RidleyLook::TakeOff2;
-    content.pictures =
-        RidleyPictures::new(ridley_fixture::rows(PictureProgramKind::Roar), rows).unwrap();
+    content.pictures = RidleyPictures::new(
+        ridley_fixture::rows(PictureProgramKind::Roar),
+        settled_takeoff(),
+    )
+    .unwrap();
     let rising = CeresRidley {
         phase: RidleyPhase::InFlight(FlightPhase::Rising),
         ..placed()
     };
-    for LookOwnershipCase { progress, authored } in [
+    for case in [
         LookOwnershipCase {
             progress: ShowRow {
                 program,
@@ -949,32 +974,69 @@ pub(crate) fn check_look_ownership(mut content: RidleyContent) {
             authored: RidleyLook::TakeOff2,
         },
     ] {
-        let ridley = CeresRidley {
-            picture: Some(RidleyPicture { program, progress }),
-            ..rising
-        };
-        let restored = round_trip(ridley, &content).unwrap();
-        assert_eq!(restored.look, None);
-        assert_eq!(restored.look(&content), Some(authored));
-
-        let duplicate = CeresRidley {
-            look: Some(authored),
-            ..restored
-        };
-        assert_eq!(
-            round_trip(duplicate, &content).map(|admitted| admitted.look),
-            None
-        );
-        let conflicting = CeresRidley {
-            look: Some(RidleyLook::Wide),
-            ..restored
-        };
-        assert_eq!(
-            round_trip(conflicting, &content).map(|admitted| admitted.look),
-            None
-        );
+        check_restored_look(case, rising, &content);
     }
+    check_past_end(rising, &content);
+}
 
+fn settled_takeoff() -> Program<PictureFamily> {
+    let mut rows = ridley_fixture::rows(PictureProgramKind::Takeoff);
+    let HeldPicture { shows, hold } = rows
+        .steps()
+        .last()
+        .and_then(HeldPicture::read)
+        .filter(|held| held.hold == PictureHold::Settled)
+        .expect("the takeoff ends with a settled show");
+    let last = StepIndex(rows.steps().len().saturating_sub(1));
+    replace_row(
+        &mut rows,
+        last,
+        HeldPicture {
+            shows: RidleyPictureShow {
+                look: RidleyLook::TakeOff2,
+                ..shows
+            },
+            hold,
+        }
+        .step(),
+    );
+    rows
+}
+
+fn check_restored_look(
+    LookOwnershipCase { progress, authored }: LookOwnershipCase,
+    rising: CeresRidley,
+    content: &RidleyContent,
+) {
+    let program = PictureProgramKind::Takeoff;
+    let ridley = CeresRidley {
+        picture: Some(RidleyPicture { program, progress }),
+        ..rising
+    };
+    let restored = round_trip(ridley, content).unwrap();
+    assert_eq!(restored.look, None);
+    assert_eq!(restored.look(content), Some(authored));
+
+    let duplicate = CeresRidley {
+        look: Some(authored),
+        ..restored
+    };
+    assert_eq!(
+        round_trip(duplicate, content).map(|admitted| admitted.look),
+        None
+    );
+    let conflicting = CeresRidley {
+        look: Some(RidleyLook::Wide),
+        ..restored
+    };
+    assert_eq!(
+        round_trip(conflicting, content).map(|admitted| admitted.look),
+        None
+    );
+}
+
+fn check_past_end(rising: CeresRidley, content: &RidleyContent) {
+    let program = PictureProgramKind::Takeoff;
     let past_end = CeresRidley {
         look: Some(RidleyLook::Wide),
         picture: Some(RidleyPicture {
@@ -990,18 +1052,18 @@ pub(crate) fn check_look_ownership(mut content: RidleyContent) {
         ..rising
     };
     assert_eq!(
-        round_trip(past_end, &content).map(|admitted| admitted.picture),
+        round_trip(past_end, content).map(|admitted| admitted.picture),
         None
     );
-    assert_eq!(past_end.look(&content), None);
-    assert_eq!(past_end.drawing(&content).ridley, None);
+    assert_eq!(past_end.look(content), None);
+    assert_eq!(past_end.drawing(content).ridley, None);
 
     let without_picture = CeresRidley {
         picture: None,
         ..past_end
     };
     assert_eq!(
-        round_trip(without_picture, &content).map(|admitted| admitted.picture),
+        round_trip(without_picture, content).map(|admitted| admitted.picture),
         None
     );
 }
