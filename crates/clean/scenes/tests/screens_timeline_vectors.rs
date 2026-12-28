@@ -61,7 +61,7 @@ struct Rules {
 #[serde(deny_unknown_fields)]
 struct Sample {
     at: Place,
-    light: (LightKind, Level),
+    light: LightRow,
     fade_count: Option<FadeCount>,
     hold_left: Option<LogoHoldFrames>,
     demo_countdown: Option<DemoCountdown>,
@@ -98,6 +98,21 @@ enum Place {
 enum LightKind {
     Blank,
     Lit,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+struct LightRow {
+    kind: LightKind,
+    level: Level,
+}
+
+impl LightRow {
+    const fn light(self) -> ScreenLight {
+        match self.kind {
+            LightKind::Blank => ScreenLight::Blank(self.level),
+            LightKind::Lit => ScreenLight::Lit(self.level),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -354,12 +369,8 @@ fn title_exit(cue: timeline_title::Cue) -> Exit {
 
 impl Sample {
     const fn display(&self) -> TimelineLight {
-        let (kind, level) = self.light;
         TimelineLight {
-            light: match kind {
-                LightKind::Blank => ScreenLight::Blank(level),
-                LightKind::Lit => ScreenLight::Lit(level),
-            },
+            light: self.light.light(),
             fade_count: match self.fade_count {
                 Some(count) => count,
                 None => FadeCount::ZERO,

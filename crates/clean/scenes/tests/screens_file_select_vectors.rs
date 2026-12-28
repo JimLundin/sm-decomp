@@ -3,6 +3,8 @@
 mod menu_offers;
 mod support;
 
+use std::fmt;
+
 use render::light::{FadeCount, Level, ScreenLight};
 use scenes::file_select::{
     Beginning, FileSelectReport, FrameOfWork, Rules, SaveMemory, UnsupportedWayOut,
@@ -31,7 +33,7 @@ struct Vector {
     rules: Option<RulesOverride>,
     before: Option<Before>,
     title: Option<String>,
-    title_screen: Option<(String, u8)>,
+    title_screen: Option<ScreenRow>,
     finished: u8,
     pressed: Option<Vec<Vec<String>>>,
     input: Option<SaveAnswer>,
@@ -50,7 +52,7 @@ struct RulesOverride {
 struct Before {
     stage: String,
     load_step: Option<u8>,
-    screen: (String, u8),
+    screen: ScreenRow,
     cursor: Option<String>,
     copy_and_clear: Option<CopyAndClear>,
     fade_wait: Option<u16>,
@@ -63,7 +65,7 @@ struct Before {
 struct After {
     stage: Option<String>,
     load_step: Option<u8>,
-    screen: Option<(String, u8)>,
+    screen: Option<ScreenRow>,
     cursor: Option<String>,
     copy_and_clear: Option<CopyAndClear>,
     fade_wait: Option<u16>,
@@ -104,7 +106,7 @@ impl SaveMemory for SaveAnswer {
 struct Flat {
     stage: String,
     load_step: Option<u8>,
-    screen: (String, u8),
+    screen: ScreenRow,
     cursor: Option<String>,
     copy_and_clear: Option<CopyAndClear>,
     fade_wait: Option<u16>,
@@ -156,12 +158,42 @@ fn item_name(item: MenuItem) -> String {
     }
 }
 
-fn screen((kind, level): &(String, u8)) -> ScreenLight {
-    let brightness = Level::new(*level).expect("a level 0 to 15");
-    match kind.as_str() {
-        "blank" => ScreenLight::Blank(brightness),
-        "lit" => ScreenLight::Lit(brightness),
-        other => panic!("unknown screen {other}"),
+#[derive(Deserialize, PartialEq, Eq)]
+struct ScreenRow {
+    light: String,
+    level: u8,
+}
+
+impl fmt::Debug for ScreenRow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("")
+            .field(&self.light)
+            .field(&self.level)
+            .finish()
+    }
+}
+
+impl ScreenRow {
+    fn screen(&self) -> ScreenLight {
+        let brightness = Level::new(self.level).expect("a level 0 to 15");
+        match self.light.as_str() {
+            "blank" => ScreenLight::Blank(brightness),
+            "lit" => ScreenLight::Lit(brightness),
+            other => panic!("unknown screen {other}"),
+        }
+    }
+
+    fn of(screen: ScreenLight) -> Self {
+        match screen {
+            ScreenLight::Blank(level) => Self {
+                light: "blank".to_owned(),
+                level: level.get(),
+            },
+            ScreenLight::Lit(level) => Self {
+                light: "lit".to_owned(),
+                level: level.get(),
+            },
+        }
     }
 }
 
@@ -198,13 +230,6 @@ impl MenuPhaseObservation {
             MenuPhase::Leaving => Self::stage("leaving".to_owned()),
             MenuPhase::Out(way) => Self::stage(way_out_name(way)),
         }
-    }
-}
-
-fn screen_flat(screen: ScreenLight) -> (String, u8) {
-    match screen {
-        ScreenLight::Blank(level) => ("blank".to_owned(), level.get()),
-        ScreenLight::Lit(level) => ("lit".to_owned(), level.get()),
     }
 }
 
@@ -295,7 +320,7 @@ fn state(before: &Before) -> FileSelectState {
     };
     FileSelectState {
         stage,
-        screen: screen(&before.screen),
+        screen: before.screen.screen(),
     }
 }
 
@@ -321,7 +346,7 @@ fn title_stage(name: &str) -> TitleStage {
 }
 
 fn flat(model: FileSelectState) -> Flat {
-    let screen = screen_flat(model.screen);
+    let screen = ScreenRow::of(model.screen);
     let menu = match model.stage {
         FileSelectStage::Loading(step) => {
             return Flat {
@@ -513,7 +538,11 @@ fn run_from(vector: &Vector, before: &Before, save: &SaveAnswer) -> Vec<String> 
 fn run_from_title(vector: &Vector, title: &str, save: &SaveAnswer) -> Vec<String> {
     let title_state = TitleState {
         stage: title_stage(title),
-        screen: screen(vector.title_screen.as_ref().expect("the title's screen")),
+        screen: vector
+            .title_screen
+            .as_ref()
+            .expect("the title's screen")
+            .screen(),
     };
     let beginning = begin_after_title(&title_state, frame_end_of(vector), save, &rules(vector));
     match (

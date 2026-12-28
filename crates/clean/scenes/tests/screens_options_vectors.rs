@@ -4,6 +4,8 @@ mod menu_frames;
 mod menu_offers;
 mod support;
 
+use std::fmt;
+
 use render::light::{FadeCount, Level, ScreenLight};
 use scenes::file_select::{self, CopyAndClear, MenuItem, MenuPhase};
 use scenes::file_select::{FileSelectStage, MenuState};
@@ -78,7 +80,7 @@ struct After {
     requests: Vec<String>,
     stage: Option<String>,
     load_step: Option<LoadStep>,
-    screen: Option<(String, u8)>,
+    screen: Option<ScreenRow>,
     cursor: Option<String>,
     mosaic: Option<u8>,
     begins: Option<String>,
@@ -117,7 +119,7 @@ struct Input {
 struct Before {
     stage: String,
     load_step: Option<LoadStep>,
-    screen: (String, u8),
+    screen: ScreenRow,
     cursor: Option<String>,
     mosaic: Option<u8>,
     begins: Option<String>,
@@ -137,11 +139,28 @@ fn level(number: u8) -> Level {
     Level::new(number).expect("a level 0 to 15")
 }
 
-fn screen((light, number): &(String, u8)) -> ScreenLight {
-    match light.as_str() {
-        "blank" => ScreenLight::Blank(level(*number)),
-        "lit" => ScreenLight::Lit(level(*number)),
-        other => panic!("unknown screen {other}"),
+#[derive(Deserialize, PartialEq, Eq)]
+struct ScreenRow {
+    light: String,
+    level: u8,
+}
+
+impl fmt::Debug for ScreenRow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("")
+            .field(&self.light)
+            .field(&self.level)
+            .finish()
+    }
+}
+
+impl ScreenRow {
+    fn screen(&self) -> ScreenLight {
+        match self.light.as_str() {
+            "blank" => ScreenLight::Blank(level(self.level)),
+            "lit" => ScreenLight::Lit(level(self.level)),
+            other => panic!("unknown screen {other}"),
+        }
     }
 }
 
@@ -320,7 +339,7 @@ fn frame_end(vector: &Vector) -> FrameEnd {
 fn before_state(before: &Before) -> OptionsState {
     OptionsState {
         stage: before_stage(before),
-        screen: screen(&before.screen),
+        screen: before.screen.screen(),
         settings: Settings {
             language: before.language,
             weapon_reset: before.weapon_reset,
@@ -359,7 +378,10 @@ fn observed(state: OptionsState) -> After {
     };
     let settings = state.settings;
     let common = After {
-        screen: Some((light.to_owned(), shown.get())),
+        screen: Some(ScreenRow {
+            light: light.to_owned(),
+            level: shown.get(),
+        }),
         language: Some(settings.language),
         moonwalk: Some(settings.moonwalk),
         weapon_reset: Some(settings.weapon_reset),

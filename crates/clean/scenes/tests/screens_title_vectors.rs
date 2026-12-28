@@ -40,7 +40,7 @@ struct RuleOverrides {
 #[serde(deny_unknown_fields)]
 struct Before {
     stage: String,
-    screen: (String, u8),
+    screen: ScreenRow,
     countdown: Option<u16>,
     next_dim: Option<FadeCount>,
 }
@@ -49,7 +49,7 @@ struct Before {
 #[serde(deny_unknown_fields)]
 struct After {
     stage: Option<String>,
-    screen: Option<(String, u8)>,
+    screen: Option<ScreenRow>,
     countdown: Option<u16>,
     next_dim: Option<FadeCount>,
     #[serde(default)]
@@ -80,12 +80,24 @@ fn rules(overrides: &RuleOverrides) -> Rules {
     }
 }
 
-fn screen((light, level): &(String, u8)) -> ScreenLight {
-    let brightness = Level::new(*level).unwrap();
-    match light.as_str() {
-        "blank" => ScreenLight::Blank(brightness),
-        "lit" => ScreenLight::Lit(brightness),
-        other => panic!("unknown screen {other}"),
+#[derive(Deserialize)]
+struct ScreenRow {
+    light: String,
+    level: u8,
+}
+
+impl ScreenRow {
+    fn screen(&self) -> ScreenLight {
+        let brightness = Level::new(self.level).unwrap();
+        match self.light.as_str() {
+            "blank" => ScreenLight::Blank(brightness),
+            "lit" => ScreenLight::Lit(brightness),
+            other => panic!("unknown screen {other}"),
+        }
+    }
+
+    fn described(&self) -> String {
+        format!("({:?}, {})", self.light, self.level)
     }
 }
 
@@ -150,7 +162,7 @@ fn frame_end(vector: &Vector) -> FrameEnd {
 fn mismatches(vector: &Vector) -> Vec<String> {
     let before = TitleState {
         stage: stage(&vector.before),
-        screen: screen(&vector.before.screen),
+        screen: vector.before.screen.screen(),
     };
     let outcome = end_frame(before, rules(&vector.rules), &frame_end(vector));
     match (outcome, vector.after.support) {
@@ -189,8 +201,8 @@ fn state_mismatches(after: &After, report: &TitleReport) -> [Option<String>; 5] 
         after
             .screen
             .as_ref()
-            .filter(|&expected| screen(expected) != state.screen)
-            .map(|expected| format!("screen {expected:?} != {:?}", state.screen)),
+            .filter(|expected| expected.screen() != state.screen)
+            .map(|expected| format!("screen {} != {:?}", expected.described(), state.screen)),
         after
             .countdown
             .filter(|&expected| Some(expected) != state.stage.countdown().map(DemoCountdown::get))
