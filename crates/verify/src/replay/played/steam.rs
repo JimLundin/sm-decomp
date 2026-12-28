@@ -167,18 +167,16 @@ fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
         list,
         first_figure,
     } = match (read(source::ENEMY_PARAMETER_1)?, place) {
-        (0, _) => VentEncoding::UP,
-        (1, _) | (4, Place::TurningShaft) => VentEncoding::LEFT,
-        (2, _) => VentEncoding::DOWN,
-        (3, _) | (5, Place::TurningShaft) => VentEncoding::RIGHT,
-        (4 | 5, _) => {
-            return Err(Outcome::Unsupported {
-                cut: None,
-                dependency: "steam vents on the turning shaft".into(),
-            });
-        }
-        _ => return Err(bad()),
-    };
+        (0, _) => Ok(VentEncoding::UP),
+        (1, _) | (4, Place::TurningShaft) => Ok(VentEncoding::LEFT),
+        (2, _) => Ok(VentEncoding::DOWN),
+        (3, _) | (5, Place::TurningShaft) => Ok(VentEncoding::RIGHT),
+        (4 | 5, _) => Err(Outcome::Unsupported {
+            cut: None,
+            dependency: "steam vents on the turning shaft".into(),
+        }),
+        _ => Err(bad()),
+    }?;
     let instruction = read(source::ENEMY_INSTRUCTION)?;
     let figure = read(source::ENEMY_SPRITEMAP)?;
     let wait = || {
@@ -187,19 +185,19 @@ fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
     };
     let hold = || Frames::new(read(source::ENEMY_INSTRUCTION_TIMER)?).ok_or_else(bad);
     let picture = match instruction.checked_sub(list) {
-        Some(0) if figure == 0x804f => Picture::Placed(wait()?),
-        Some(6) => Picture::Waiting(wait()?),
-        Some(0x12) if figure == first_figure => Picture::Rest(hold()?),
+        Some(0) if figure == 0x804f => Ok(Picture::Placed(wait()?)),
+        Some(6) => Ok(Picture::Waiting(wait()?)),
+        Some(0x12) if figure == first_figure => Ok(Picture::Rest(hold()?)),
         Some(offset @ 0x18..=0x30) if offset.is_multiple_of(4) => {
             let row = usize::from(offset.wrapping_sub(0x14) / 4);
-            Picture::Puff {
+            Ok(Picture::Puff {
                 row,
                 figure: puff_figure(figure, first_figure).ok_or_else(bad)?,
                 hold: hold()?,
-            }
+            })
         }
-        _ => return Err(bad()),
-    };
+        _ => Err(bad()),
+    }?;
     let visible = matches!(picture, Picture::Placed(_) | Picture::Puff { .. });
     if (read(source::ENEMY_PROPERTIES)? & 0x0500 == 0) == visible {
         Ok(Reading {

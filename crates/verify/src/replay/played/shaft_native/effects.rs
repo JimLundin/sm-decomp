@@ -189,7 +189,7 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
         <[u8; 4]>::try_from(rom.lorom().read(RomAddress::new(0xa6, address), 4).unwrap()).unwrap()
     });
     let decoded = platform_rom.map(|row| row.map(PlatformTile));
-    assert!(art.platform == decoded, "both platform looks match ROM");
+    assert_eq!(art.platform, decoded, "both platform looks match ROM");
     let beacon = &assets.rooms.actors.beacon;
     let show_beacon = |cut: &FrameRecord, request: Lights| {
         let step = request.beacon.unwrap();
@@ -219,8 +219,9 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     let published = hall.record(240).unwrap();
     let request = lights(&previous).unwrap();
     show_beacon(&actor, request);
-    assert!(
-        platform(&previous) == platform(&actor),
+    assert_eq!(
+        platform(&previous),
+        platform(&actor),
         "interrupted platform tiles"
     );
     show_platform(&actor, &published, request);

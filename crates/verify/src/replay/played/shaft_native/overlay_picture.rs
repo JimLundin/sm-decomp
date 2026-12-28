@@ -47,13 +47,18 @@ struct Picture {
 }
 
 fn observed(wram: &[u8], slot: ceres::Slot) -> Result<Picture, Outcome> {
-    let read = |field| ceres::word(wram, slot, field);
-    if read(ENEMY_PROPERTIES)? & HIDDEN != 0 {
-        return Ok(Picture {
+    if ceres::word(wram, slot, ENEMY_PROPERTIES)? & HIDDEN != 0 {
+        Ok(Picture {
             cursor: None,
             figure: None,
-        });
+        })
+    } else {
+        shown(wram, slot)
     }
+}
+
+fn shown(wram: &[u8], slot: ceres::Slot) -> Result<Picture, Outcome> {
+    let read = |field| ceres::word(wram, slot, field);
     let at = match read(ENEMY_INSTRUCTION)? {
         ENTRY => Ok(At::Before(FIRST_ROW)),
         LOOP => Ok(At::On(FIRST_ROW)),

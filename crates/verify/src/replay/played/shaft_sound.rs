@@ -113,12 +113,14 @@ fn expected(wram: &[u8], visit: Visit, cut: u64) -> Result<ExpectedCut, Outcome>
         Request::Cue(source_cue(line)?)
     };
     let progress = match byte(0x064a)? {
-        0 => SenderProgress::Ready,
-        1 => SenderProgress::AwaitCue(source_cue(line)?),
-        2 => SenderProgress::ClearDelay(NonZeroU8::new(byte(0x0651)?).ok_or_else(bad)?),
-        3 => SenderProgress::AwaitClear,
-        _ => return Err(bad()),
-    };
+        0 => Ok(SenderProgress::Ready),
+        1 => Ok(SenderProgress::AwaitCue(source_cue(line)?)),
+        2 => Ok(SenderProgress::ClearDelay(
+            NonZeroU8::new(byte(0x0651)?).ok_or_else(bad)?,
+        )),
+        3 => Ok(SenderProgress::AwaitClear),
+        _ => Err(bad()),
+    }?;
     let sounds = permission(wram)?;
     let offer = if visit == Visit::None {
         None

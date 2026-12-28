@@ -155,17 +155,15 @@ fn project(
             palette.extend(scene.colours(slot, vram, cgram)?);
         }
     }
-    let mut fields = Vec::from([Observation {
+    let drawn = Observation {
         field: phase.field().into(),
         bytes: art,
-    }]);
-    if let Some(observed) = colours {
-        fields.push(Observation {
-            field: "ridley.warning.clock.colours".into(),
-            bytes: observed,
-        });
-    }
-    Ok(fields)
+    };
+    let coloured = colours.map(|observed| Observation {
+        field: "ridley.warning.clock.colours".into(),
+        bytes: observed,
+    });
+    Ok(core::iter::once(drawn).chain(coloured).collect())
 }
 
 enum PictureMemory {
@@ -229,19 +227,9 @@ fn compose(
     result: &[PackedPiece],
 ) -> Result<ComposedClock, Outcome> {
     let bad = || data_failure(None, "Ceres countdown object slot");
-    let mut selected = Vec::new();
     let mut pieces = result.iter().copied().map(Piece::from_packed);
     for &slot in original {
-        let target = context.get_mut(slot).ok_or_else(bad)?;
-        match pieces.next() {
-            Some(piece) => {
-                *target = piece;
-                selected.push(slot);
-            }
-            None => {
-                *target = HIDDEN;
-            }
-        }
+        *context.get_mut(slot).ok_or_else(bad)? = pieces.next().unwrap_or(HIDDEN);
     }
 
     let after = original
@@ -250,10 +238,15 @@ fn compose(
         .unwrap_or_default();
     let extra = pieces.len().min(OAM_SPRITES.saturating_sub(after));
     let _ = context.splice(after..after, pieces.take(extra));
-    selected.extend(after..after.strict_add(extra));
+    let slots = original
+        .iter()
+        .copied()
+        .take(result.len())
+        .chain(after..after.strict_add(extra))
+        .collect();
     Ok(ComposedClock {
         image: encode(context)?,
-        slots: selected,
+        slots,
     })
 }
 

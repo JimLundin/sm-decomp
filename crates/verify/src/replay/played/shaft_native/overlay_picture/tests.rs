@@ -20,7 +20,7 @@ fn put(wram: &mut [u8], field: SlotField, value: u16) {
 fn overlay_seed_checks_fresh_and_held_native_pictures() -> Result<(), Outcome> {
     let mut wram = vec![0; 0x2000];
     let program = OverlayProgram::new(FigureId(1), Frames::of::<3>());
-    assert!(seed(&wram, &program)?.is_none());
+    assert_eq!(seed(&wram, &program)?, None);
 
     for (field, value) in [
         (source::ENEMY_SPECIES, 0xe23f),

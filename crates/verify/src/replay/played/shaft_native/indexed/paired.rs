@@ -492,8 +492,8 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
             right.video.standard_objects(),
             run.view()?.video.standard_objects()
         );
-        assert!(
-            right.video.video.memory == initial,
+        assert_eq!(
+            right.video.video.memory, initial,
             "discarded Arrival picture at {cut}"
         );
         if cut < 192 {
@@ -505,7 +505,7 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
         cursor.finish(current);
     }
     assert!(!run.view()?.state.arrival.preparing());
-    assert!(run.view()?.video.standard_objects().is_some());
+    assert_ne!(run.view()?.video.standard_objects(), None);
     let published_tiles = run.view()?.video.video.memory.vram != initial.vram;
     assert!(published_tiles);
     assert_ne!(run.view()?.video.video.committed.brightness, initial_light);
@@ -571,7 +571,7 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
         cursor.finish(current);
     }
     let pair = run.paired_gameplay.as_ref().expect("live Blackout pair");
-    assert!(run.view()?.state.blackout.is_some());
+    assert_ne!(run.view()?.state.blackout, None);
     assert_eq!(
         room(&pair.right)?.state.blackout,
         run.view()?.state.blackout

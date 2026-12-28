@@ -52,13 +52,16 @@ enum MapState {
 }
 
 fn decode_slot(record: &FrameRecord, index: usize) -> Result<Option<ObservedEffect>, Outcome> {
+    match EFFECT_SLOTS.header(record, index)? {
+        EffectHeader::Vacant => Ok(None),
+        EffectHeader::Burst => decode_burst(record, index),
+        EffectHeader::Foreign => Err(data_failure(Some(record.index), "shaft effect slot")),
+    }
+}
+
+fn decode_burst(record: &FrameRecord, index: usize) -> Result<Option<ObservedEffect>, Outcome> {
     let read = |field| EFFECT_SLOTS.read(record, index, field);
     let bad = || data_failure(Some(record.index), "shaft effect slot");
-    match EFFECT_SLOTS.header(record, index)? {
-        EffectHeader::Vacant => return Ok(None),
-        EffectHeader::Burst => (),
-        EffectHeader::Foreign => return Err(bad()),
-    }
     let cursor = read(EFFECT_SLOTS.cursor)?;
     let (kind, first) = match cursor {
         0xe138..=0xe150 => Ok((BurstKind::SmallExplosion, 0xe138)),
@@ -146,12 +149,14 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
                 compare(&fields, &replayed).is_ok(),
                 "restored effect observations at {cut}"
             );
-            assert!(
-                run.view()?.state.station == resumed.view()?.state.station,
+            assert_eq!(
+                run.view()?.state.station,
+                resumed.view()?.state.station,
                 "restored shaft owners at {cut}"
             );
-            assert!(
-                run.view()?.video == resumed.view()?.video,
+            assert_eq!(
+                run.view()?.video,
+                resumed.view()?.video,
                 "restored pending and published video at {cut}"
             );
         }
@@ -187,12 +192,12 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
     let bytes = canonical::try_to_bytes(&shaft.effects).unwrap();
     let mut snapshot = game::production::RoomAdmission::into_room(run.production.clone()).unwrap();
     snapshot.room.station.actors.leave();
-    assert!(matches!(
-        run.played.admit(snapshot),
-        Err(game::production::AdmissionFault::Played(Fault::Actor(
+    assert_eq!(
+        run.played.admit(snapshot).err(),
+        Some(game::production::AdmissionFault::Played(Fault::Actor(
             ActorFault::STATION_STATE
         )))
-    ));
+    );
     let mut continuation = run.restore_room(cut).unwrap();
     continuation.edit_room(
         |game::production::RoomSnapshot {

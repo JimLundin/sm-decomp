@@ -59,7 +59,7 @@ fn mounted_vent_offers_distinguish_skipped_from_held() {
         1..=241,
         |run, outputs, turn| match turn.cut {
             239 | 241 => {
-                assert!(run.view()?.state.station.escape_shaft.is_some());
+                assert_ne!(run.view()?.state.station.escape_shaft, None);
                 assert_ne!(
                     outputs.station.actor_pass, None,
                     "outputs.station.actor_pass must not be None"
