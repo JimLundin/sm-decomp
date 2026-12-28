@@ -9,8 +9,8 @@ use super::{
     decode, door_rule, doorway, from_decoded, has_mounted_vents, id, import, item_lighting, key,
     native_room, room, room_refusal, tileset_index, version, version_places, world,
 };
-use data::assets::tilesets::{self, TILESETS as REGISTERED_TILESETS};
-use data::assets::world::doorways::{self, DOORWAYS as REGISTERED_DOORWAYS};
+use data::assets::tilesets;
+use data::assets::world::doorways;
 use data::assets::world::rooms::{ROOMS, name};
 use data::assets::world::{BossKind, Event, Set};
 
@@ -21,18 +21,19 @@ fn every_registered_room_has_one_place() {
         assert_eq!(key(room).and_then(id), Some(room), "{label}");
     }
     for (place, entry) in PLACES.iter().enumerate() {
-        assert!(
+        assert_eq!(
             PLACES
                 .iter()
                 .take(place)
-                .all(|previous| previous.address != entry.address)
+                .position(|previous| previous.address == entry.address),
+            None
         );
     }
 }
 
 #[test]
 fn every_registered_doorway_and_tileset_has_one_place() {
-    for id in REGISTERED_DOORWAYS.ids() {
+    for id in doorways::DOORWAYS.ids() {
         let label = doorways::name(id).unwrap();
         let places = Vec::from_iter(DOORWAYS.iter().filter(|entry| entry.id == id));
         assert_eq!(places.len(), 1, "{label}");
@@ -44,8 +45,8 @@ fn every_registered_doorway_and_tileset_has_one_place() {
             Some(id)
         );
     }
-    assert_eq!(DOORWAYS.len(), REGISTERED_DOORWAYS.names().len());
-    for id in REGISTERED_TILESETS.ids() {
+    assert_eq!(DOORWAYS.len(), doorways::DOORWAYS.names().len());
+    for id in tilesets::TILESETS.ids() {
         let label = tilesets::name(id).unwrap();
         let index = tileset_index(id);
         assert_ne!(index, None, "{label}");
@@ -57,7 +58,7 @@ fn every_registered_doorway_and_tileset_has_one_place() {
             1
         );
     }
-    assert_eq!(TILESETS.len(), REGISTERED_TILESETS.names().len());
+    assert_eq!(TILESETS.len(), tilesets::TILESETS.names().len());
 }
 
 #[test]
@@ -351,13 +352,18 @@ fn imported_room_lighting_survives_unrelated_header_flags() {
         .unwrap()
     };
     let lit = imported(0);
-    let mut dark = imported(1);
+    let dark = imported(1);
     assert_eq!(lit.item_lighting, world::ItemLighting::Lit);
     assert_eq!(dark.item_lighting, world::ItemLighting::Dark);
     assert_eq!(imported(0xfe), lit);
     assert_eq!(imported(0xff), dark);
-    dark.item_lighting = world::ItemLighting::Lit;
-    assert_eq!(dark, lit);
+    assert_eq!(
+        Room {
+            item_lighting: world::ItemLighting::Lit,
+            ..dark
+        },
+        lit
+    );
 }
 
 #[test]
@@ -586,11 +592,12 @@ fn the_imported_shafts_escape_holds_mounted_vents_and_every_way_in_runs_its_entr
     assert_eq!(mounted, [CERES_ELEVATOR_ROOM]);
     assert_eq!(check_mounted_vents(&world, &starts), Ok(()));
     let ridley = world.room(CERES_RIDLEY_ROOM).unwrap();
-    assert!(
+    assert_ne!(
         std::iter::once(&ridley.default)
             .chain(ridley.conditional.iter().map(|entry| &entry.version))
             .flat_map(|version| &version.population)
-            .any(|entry| entry.family == world::ActorFamily::Ridley)
+            .position(|entry| entry.family == world::ActorFamily::Ridley),
+        None
     );
 }
 
@@ -740,11 +747,13 @@ fn room_configuration_selects_tile_admission() {
     )
     .unwrap();
     assert_eq!(passage.starting_enemy_tiles.as_slice(), []);
-    let [upload] = passage.door_enemy_tiles.as_slice() else {
-        panic!("expected a single passage upload");
-    };
-    assert_eq!(upload.source, species);
-    assert_eq!(upload.first_sprite_tile.0, 0x100);
+    assert_eq!(
+        passage.door_enemy_tiles.as_slice(),
+        [data::assets::actors::DoorEnemyTiles {
+            first_sprite_tile: data::assets::art::TileRef(0x100),
+            source: species,
+        }]
+    );
     assert_eq!(sheets.get(&species), Some(&cached));
     assert_eq!(sheets.get(&EnemyTileSource::Common), Some(&cached));
 }
@@ -849,7 +858,7 @@ fn selected_reader_refusal_precedes_population() {
     let normal = synthetic.decoded();
     let species = EnemyTileSource::Species(MORPH_BALL_EYE);
     let _ = sheets.insert(species, TileSheet::default());
-    assert!(version(image, source, normal, &mut sheets).is_ok());
+    assert_eq!(version(image, source, normal, &mut sheets).err(), None);
 
     let mut unknown_species = synthetic;
     crate::rom::write_test_words(&mut unknown_species.image, unknown_species.set, &[1]);
