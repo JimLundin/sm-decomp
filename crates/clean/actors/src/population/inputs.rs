@@ -28,12 +28,17 @@ impl Inputs {
     #[must_use]
     pub const fn escape_shake(&self, rules: &Rules) -> Option<Shake> {
         if !matches!(self.stage, Stage::Escape) || self.shake_frames_left != 0 {
-            return None;
-        }
-        if self.random & LOW_12_BITS < rules.strong_below {
-            Some(rules.strong)
+            None
         } else {
-            Some(rules.small)
+            Some(self.shake_strength(rules))
+        }
+    }
+
+    const fn shake_strength(&self, rules: &Rules) -> Shake {
+        if self.random & LOW_12_BITS < rules.strong_below {
+            rules.strong
+        } else {
+            rules.small
         }
     }
 }
