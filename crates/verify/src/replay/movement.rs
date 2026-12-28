@@ -30,10 +30,11 @@ fn unsupported(dependency: &str) -> Outcome {
 }
 
 pub(crate) fn seed(wram: &[u8]) -> Result<Samus, Outcome> {
-    if getaway(wram)? != player::movement::Getaway::Idle {
-        return Err(unsupported("movement seed inside a getaway shove"));
+    if getaway(wram)? == player::movement::Getaway::Idle {
+        observed_state(wram)
+    } else {
+        Err(unsupported("movement seed inside a getaway shove"))
     }
-    observed_state(wram)
 }
 
 struct HorizontalMotion {
@@ -153,11 +154,7 @@ pub(crate) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
         },
         pose,
         choices,
-        seat: match word(wram, source::SAMUS_SLOPE_ADJUSTED)? {
-            0 => Seat::Unseated,
-            1 => Seat::Seated,
-            _ => return Err(data_failure(None, "movement slope seat")),
-        },
+        seat: seat(word(wram, source::SAMUS_SLOPE_ADJUSTED)?)?,
         jump_held: jump_held(wram)?,
         knockback,
         getaway: getaway(wram)?,
@@ -464,11 +461,19 @@ pub(crate) fn input_at(
     })
 }
 
+fn seat(adjusted: u16) -> Result<Seat, Outcome> {
+    match adjusted {
+        0 => Ok(Seat::Unseated),
+        1 => Ok(Seat::Seated),
+        _ => Err(data_failure(None, "movement slope seat")),
+    }
+}
+
 const fn observed_laps(laps: u8) -> player::appearance::LapsLeft {
-    let Some(count) = player::appearance::Laps::new(laps) else {
-        return player::appearance::LapsLeft::WithoutBooster;
-    };
-    player::appearance::LapsLeft::WithBooster(count)
+    match player::appearance::Laps::new(laps) {
+        Some(count) => player::appearance::LapsLeft::WithBooster(count),
+        None => player::appearance::LapsLeft::WithoutBooster,
+    }
 }
 
 fn world(wram: &[u8], content: &Content) -> Result<MovementWorld, Outcome> {
@@ -476,48 +481,60 @@ fn world(wram: &[u8], content: &Content) -> Result<MovementWorld, Outcome> {
 }
 
 pub(crate) fn roster_slots(wram: &[u8]) -> Result<Vec<u16>, Outcome> {
-    let mut slots = Vec::new();
-    for occurrence in 0..=32 {
-        let index = source::INTERACTIVE_ENEMY_INDICES
-            .word(occurrence)
-            .and_then(|field| field.read(wram))
-            .map_err(|_| data_failure(None, "prior-cut interactive roster observation"))?;
-        if index == u16::MAX {
-            return Ok(slots);
-        }
-        if occurrence == 32 || !index.is_multiple_of(64) || index >= 2048 {
-            return Err(data_failure(
-                None,
-                "prior-cut interactive roster slot or termination",
-            ));
-        }
-        slots.push(index / 64);
+    (0..=32)
+        .map(|occurrence| roster_slot(wram, occurrence))
+        .map_while(Result::transpose)
+        .collect()
+}
+
+fn roster_slot(wram: &[u8], occurrence: u16) -> Result<Option<u16>, Outcome> {
+    let index = source::INTERACTIVE_ENEMY_INDICES
+        .word(occurrence)
+        .and_then(|field| field.read(wram))
+        .map_err(|_| data_failure(None, "prior-cut interactive roster observation"))?;
+    if index == u16::MAX {
+        Ok(None)
+    } else {
+        occupied_slot(index, occurrence).map(Some)
     }
-    Err(data_failure(
-        None,
-        "prior-cut interactive roster termination",
-    ))
+}
+
+fn occupied_slot(index: u16, occurrence: u16) -> Result<u16, Outcome> {
+    if occurrence == 32 || !index.is_multiple_of(64) || index >= 2048 {
+        Err(data_failure(
+            None,
+            "prior-cut interactive roster slot or termination",
+        ))
+    } else {
+        Ok(index / 64)
+    }
 }
 
 pub(crate) fn enemy_roster(wram: &[u8]) -> Result<Vec<types::Hitbox>, Outcome> {
-    let mut boxes = Vec::new();
-    for slot in roster_slots(wram)? {
-        let read = |field| {
-            source::ENEMY_DATA
-                .word(field, slot)
-                .and_then(|source| source.read(wram))
-                .map_err(|_| data_failure(None, "enemy geometry observation"))
-        };
-        if read(source::ENEMY_SPECIES)? == 0 {
-            return Err(data_failure(
-                None,
-                "prior-cut interactive roster occupied slot",
-            ));
-        }
+    roster_slots(wram)?
+        .into_iter()
+        .map(|slot| enemy_hitbox(wram, slot))
+        .filter_map(Result::transpose)
+        .collect()
+}
+
+fn enemy_hitbox(wram: &[u8], slot: u16) -> Result<Option<types::Hitbox>, Outcome> {
+    let read = |field| {
+        source::ENEMY_DATA
+            .word(field, slot)
+            .and_then(|source| source.read(wram))
+            .map_err(|_| data_failure(None, "enemy geometry observation"))
+    };
+    if read(source::ENEMY_SPECIES)? == 0 {
+        Err(data_failure(
+            None,
+            "prior-cut interactive roster occupied slot",
+        ))
+    } else {
         let observed_solid = (read(source::ENEMY_PROPERTIES)? & 0x8000) != 0;
         let observed_frozen = read(source::ENEMY_FROZEN_TIMER)? != 0;
-        if observed_solid || observed_frozen {
-            boxes.push(types::Hitbox {
+        Ok(if observed_solid || observed_frozen {
+            Some(types::Hitbox {
                 centre: types::Pair {
                     x: Wrapping(read(source::ENEMY_X_POS)?),
                     y: Wrapping(read(source::ENEMY_Y_POS)?),
@@ -526,10 +543,11 @@ pub(crate) fn enemy_roster(wram: &[u8]) -> Result<Vec<types::Hitbox>, Outcome> {
                     x: Wrapping(read(source::ENEMY_X_RADIUS)?),
                     y: Wrapping(read(source::ENEMY_Y_RADIUS)?),
                 },
-            });
-        }
+            })
+        } else {
+            None
+        })
     }
-    Ok(boxes)
 }
 
 pub(crate) fn refused(refused: &player::movement::Refused<tilemap::MotionRefusal>) -> String {
@@ -566,8 +584,18 @@ fn level_cells(wram: &[u8], content: &Content) -> Result<MovementEntry, Outcome>
     let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
     let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;
     if width > 255 {
-        return Err(unsupported("movement wrapped level addressing"));
+        Err(unsupported("movement wrapped level addressing"))
+    } else {
+        sized_level_cells(wram, content, width, height)
     }
+}
+
+fn sized_level_cells(
+    wram: &[u8],
+    content: &Content,
+    width: u16,
+    height: u16,
+) -> Result<MovementEntry, Outcome> {
     let count = usize::from(width)
         .checked_mul(usize::from(height))
         .ok_or_else(|| data_failure(None, "level observation size"))?;
@@ -639,7 +667,7 @@ impl Expected {
         let semantics = expected(wram, &self.selection.fields)?;
         let mut fields = semantics.clone();
         if outputs_selected {
-            self.append_outputs(&mut fields, wram)?;
+            fields.extend(self.outputs(wram)?);
         }
         Ok(super::readers::ExpectedCut {
             fields,
@@ -654,19 +682,30 @@ impl Expected {
         })
     }
 
-    fn append_outputs(&self, fields: &mut Vec<Observation>, wram: &[u8]) -> Result<(), Outcome> {
-        let Some(super::recorded::Witness::WallCells { wall, reached, .. }) = &self.witness else {
-            fields.extend(expected(wram, &self.selection.outputs)?);
-            return Ok(());
-        };
-        for output in &self.selection.outputs {
-            match output.as_str() {
-                WALL_TEST => fields.push(self::wall(*wall)?),
-                REACHED => fields.push(self::reached(reached.iter().copied())?),
-                _ => fields.extend(expected(wram, std::slice::from_ref(output))?),
-            }
+    fn outputs(&self, wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
+        match &self.witness {
+            Some(super::recorded::Witness::WallCells { wall, reached, .. }) => self
+                .selection
+                .outputs
+                .iter()
+                .map(|output| wall_output(wram, output, *wall, reached))
+                .collect::<Result<Vec<Vec<Observation>>, Outcome>>()
+                .map(|parts| parts.concat()),
+            _ => expected(wram, &self.selection.outputs),
         }
-        Ok(())
+    }
+}
+
+fn wall_output(
+    wram: &[u8],
+    output: &str,
+    wall: player::movement::WallTest,
+    reached: &[types::Touch],
+) -> Result<Vec<Observation>, Outcome> {
+    match output {
+        WALL_TEST => Ok(Vec::from([self::wall(wall)?])),
+        REACHED => Ok(Vec::from([self::reached(reached.iter().copied())?])),
+        _ => expected(wram, std::slice::from_ref(&output)),
     }
 }
 

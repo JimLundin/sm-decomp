@@ -20,6 +20,7 @@ use game::production::{
 };
 
 use hud::{Ammo, Selectable, Selection};
+use oracle_record::FrameRecord;
 use player::pose::Pose;
 use scenes::intro::state::FightVisibility;
 use types::options::SpecialSetting;
@@ -42,15 +43,72 @@ fn expected(record: &oracle_record::FrameRecord) -> Result<ExpectedCut, Outcome>
     })
 }
 
+fn interrupted_setup(
+    seed: &FrameRecord,
+    pending: &FrameRecord,
+    done: &FrameRecord,
+    starting_room: intro_rooms::Start,
+) -> Result<(), Outcome> {
+    if super::played::intro::waiting_room(&seed.wram)? != Some(starting_room)
+        || !finished(seed)
+        || finished(pending)
+        || !finished(done)
+    {
+        Err(data_failure(
+            Some(seed.index),
+            "intro page and interrupted setup",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+fn consecutive_video(
+    seed: &FrameRecord,
+    pending: &FrameRecord,
+    done: &FrameRecord,
+) -> Result<(), Outcome> {
+    if [pending.video_frame, done.video_frame]
+        == [
+            seed.video_frame.wrapping_add(1),
+            seed.video_frame.wrapping_add(2),
+        ]
+    {
+        Ok(())
+    } else {
+        Err(data_failure(None, "intro room consecutive video cuts"))
+    }
+}
+
+fn latched_press(seed: &FrameRecord, starting_room: intro_rooms::Start) -> Result<(), Outcome> {
+    if starting_room == intro_rooms::Start::Fight {
+        let latch = Controller::seeded(&seed.wram)?;
+        if polled(seed) && latch.held == seed.pad.0 && latch.pressed != 0 {
+            Ok(())
+        } else {
+            Err(data_failure(Some(seed.index), "intro fight latched press"))
+        }
+    } else {
+        Ok(())
+    }
+}
+
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
-    let Some(Join::Room {
-        scene: start,
-        records,
-    }) = &case.intro_join
-    else {
-        return Err(data_failure(None, "intro room sources"));
-    };
-    let &starting_room = start;
+    match &case.intro_join {
+        Some(Join::Room { scene, records }) => {
+            let &starting_room = scene;
+            admit_room(case, sources, starting_room, records)
+        }
+        _ => Err(data_failure(None, "intro room sources")),
+    }
+}
+
+fn admit_room(
+    case: &Case,
+    sources: &Sources,
+    starting_room: intro_rooms::Start,
+    records: &intro_sources::Segment,
+) -> Result<AdmittedCase, Outcome> {
     let lock = super::read_lock(sources)?;
     let intro_sources::RecordedRun { mut rows, seed } =
         intro_sources::origin(case, sources, &lock)?;
@@ -61,31 +119,10 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let last = records.qualify(&mut rows, first)?;
     let pending = rows.record(first)?;
     let done = rows.record(last)?;
-    if super::played::intro::waiting_room(&seed.wram)? != Some(starting_room)
-        || !finished(&seed)
-        || finished(&pending)
-        || !finished(&done)
-    {
-        return Err(data_failure(
-            Some(origin),
-            "intro page and interrupted setup",
-        ));
-    }
-    if [pending.video_frame, done.video_frame]
-        != [
-            seed.video_frame.wrapping_add(1),
-            seed.video_frame.wrapping_add(2),
-        ]
-    {
-        return Err(data_failure(None, "intro room consecutive video cuts"));
-    }
+    interrupted_setup(&seed, &pending, &done, starting_room)?;
+    consecutive_video(&seed, &pending, &done)?;
+    latched_press(&seed, starting_room)?;
     let previous = &seed.wram;
-    if starting_room == intro_rooms::Start::Fight {
-        let latch = Controller::seeded(previous)?;
-        if !polled(&seed) || latch.held != seed.pad.0 || latch.pressed == 0 {
-            return Err(data_failure(Some(origin), "intro fight latched press"));
-        }
-    }
     let clock = word(previous, source::NMI_FRAME_COUNTER_WORD)?;
     let imported = super::ordinary::Content::load(&sources.rom)?;
     let rooms = room_content(&imported.assets)?;
@@ -167,12 +204,7 @@ pub(crate) fn actor(
         health: health_tail::decode(wram, None)?,
         shots: Box::new(shots),
         carry: intro_rooms::ActorCarry {
-            selection: match observed.selected {
-                ObservedSelection::Recognized(selection) => selection,
-                ObservedSelection::Unrecognized(_) => {
-                    return Err(data_failure(None, "intro room prior item selection"));
-                }
-            },
+            selection: observed.selected.recognized()?,
             demo: observed.demo,
         },
         turns: player::intro_turns::IntroTurnsState {
@@ -327,6 +359,15 @@ fn clock(count: u16) -> Observation {
 enum ObservedSelection {
     Recognized(Selection),
     Unrecognized(u16),
+}
+
+impl ObservedSelection {
+    fn recognized(self) -> Result<Selection, Outcome> {
+        match self {
+            Self::Recognized(selection) => Ok(selection),
+            Self::Unrecognized(_) => Err(data_failure(None, "intro room prior item selection")),
+        }
+    }
 }
 
 impl ObservedSelection {
