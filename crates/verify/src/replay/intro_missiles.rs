@@ -54,29 +54,31 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let seed = seed(&origin)?;
     let world = super::weapons::terrain(&origin.wram)?;
     let schedule: Vec<u64> = (first..=case.end.cut_inclusive).collect();
-    let mut inputs = Inputs::new(inputs::Demo::load(rom)?, world, first);
+    let tape = Inputs::new(inputs::Demo::load(rom)?, world, first);
     let observations = Expected::load(rom)?;
-    let mut expected = Vec::with_capacity(schedule.len());
-    let mut previous = None;
-    let mut boundary = BattleBoundary::Ongoing;
-    for record in std::iter::once(Ok(origin)).chain(schedule.iter().skip(1).copied().map(read)) {
-        let frame = record?;
-        if matches!(boundary, BattleBoundary::Ended) {
-            return Err(data_failure(Some(frame.index), "missile battle ended"));
-        }
-        if let Some(prior) = previous.as_ref()
-            && inputs::visibility(prior)? == FightVisibility::Hidden
-            && inputs::visibility(&frame)? == FightVisibility::Hidden
-        {
-            boundary = BattleBoundary::Ended;
-        }
-        inputs.read(previous.as_ref(), &frame, &content)?;
-        expected.push(observations.read(previous.as_ref(), &frame)?);
-        previous = Some(frame);
-    }
+    let start = Recording {
+        inputs: tape,
+        expected: Vec::with_capacity(schedule.len()),
+        previous: None,
+        boundary: BattleBoundary::Ongoing,
+        content,
+        observations,
+    };
+    let opening = start.record(origin)?;
+    let Recording {
+        inputs,
+        expected,
+        content: weapon,
+        ..
+    } = schedule
+        .iter()
+        .skip(1)
+        .copied()
+        .map(read)
+        .try_fold(opening, |state, cut| state.record(cut?))?;
 
     let production_content = game::production::Content {
-        projectiles: Some(ProjectileContent::IntroMissiles(Box::new(content))),
+        projectiles: Some(ProjectileContent::IntroMissiles(Box::new(weapon))),
         ..game::production::Content::default()
     };
     let production = Production::admit_world(
@@ -98,6 +100,56 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
 enum BattleBoundary {
     Ongoing,
     Ended,
+}
+
+struct Recording {
+    inputs: Inputs,
+    expected: Vec<readers::ExpectedCut>,
+    previous: Option<FrameRecord>,
+    boundary: BattleBoundary,
+    content: Content,
+    observations: Expected,
+}
+
+impl Recording {
+    fn record(mut self, frame: FrameRecord) -> Result<Self, Outcome> {
+        let boundary = match self.boundary {
+            BattleBoundary::Ended => Err(data_failure(Some(frame.index), "missile battle ended")),
+            BattleBoundary::Ongoing => boundary_after(self.previous.as_ref(), &frame),
+        }?;
+        self.inputs
+            .read(self.previous.as_ref(), &frame, &self.content)?;
+        self.expected
+            .push(self.observations.read(self.previous.as_ref(), &frame)?);
+        Ok(Self {
+            inputs: self.inputs,
+            expected: self.expected,
+            previous: Some(frame),
+            boundary,
+            content: self.content,
+            observations: self.observations,
+        })
+    }
+}
+
+fn boundary_after(
+    previous: Option<&FrameRecord>,
+    frame: &FrameRecord,
+) -> Result<BattleBoundary, Outcome> {
+    match previous {
+        Some(prior) => hidden_twice(prior, frame),
+        None => Ok(BattleBoundary::Ongoing),
+    }
+}
+
+fn hidden_twice(prior: &FrameRecord, frame: &FrameRecord) -> Result<BattleBoundary, Outcome> {
+    if inputs::visibility(prior)? == FightVisibility::Hidden
+        && inputs::visibility(frame)? == FightVisibility::Hidden
+    {
+        Ok(BattleBoundary::Ended)
+    } else {
+        Ok(BattleBoundary::Ongoing)
+    }
 }
 
 fn seed(frame: &FrameRecord) -> Result<game::State, Outcome> {
