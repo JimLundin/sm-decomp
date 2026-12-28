@@ -259,11 +259,12 @@ enum RoomPicture {
 impl RoomPicture {
     const fn read(mode: BgMode) -> Self {
         if mode.is_mode7() {
-            return Self::Flyby;
-        }
-        match BgMode(mode.0 & 15) {
-            BgMode::TILED => Self::Room,
-            BgMode(value) => Self::Unrecognized(value),
+            Self::Flyby
+        } else {
+            match BgMode(mode.0 & 15) {
+                BgMode::TILED => Self::Room,
+                BgMode(value) => Self::Unrecognized(value),
+            }
         }
     }
 }

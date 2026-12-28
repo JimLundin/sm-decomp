@@ -95,7 +95,10 @@ fn bind_rows<'a>(
     }
 
     for pinned in pinned_rows {
-        let RowBounds { first, last } = bounds[pinned.id.as_str()];
+        let RowBounds { first, last } = bounds
+            .get(pinned.id.as_str())
+            .copied()
+            .expect("bounds of a pinned row");
         let [start, end] = pinned.cuts;
         assert_eq!(
             rows.place(first).unwrap(),
@@ -121,7 +124,12 @@ fn check(end: End) {
     let sources = tests::sources();
     let lock = read_lock(&sources).unwrap();
     let bounds = bind_rows(&fixture.row, &sources, &lock);
-    let first = bounds[fixture.row[0].id.as_str()].first;
+    let first = fixture
+        .row
+        .first()
+        .and_then(|row| bounds.get(row.id.as_str()))
+        .expect("bounds of the first pinned row")
+        .first;
     let carry = fixture
         .case
         .iter()
@@ -133,7 +141,10 @@ fn check(end: End) {
             let RowBounds {
                 first: first_cut,
                 last,
-            } = bounds[span.row.as_str()];
+            } = bounds
+                .get(span.row.as_str())
+                .copied()
+                .expect("bounds of a case row");
             let [low, high] = span.cuts;
             assert!(
                 low <= high && high <= last.checked_sub(first_cut).unwrap(),
@@ -142,9 +153,11 @@ fn check(end: End) {
             );
         }
     }
-    let held_span = &carry.spans[0];
+    let held_span = carry.spans.first().expect("first carry span");
     let [_, carry_last_cut] = held_span.cuts;
-    let carry_cut = bounds[held_span.row.as_str()]
+    let carry_cut = bounds
+        .get(held_span.row.as_str())
+        .expect("bounds of the carry row")
         .first
         .checked_add(carry_last_cut)
         .unwrap();
@@ -181,7 +194,10 @@ fn check(end: End) {
         .iter()
         .flat_map(|case| case.spans.iter().map(move |span| (&case.id, span)));
     for (id, span) in spans {
-        let row_start = bounds[span.row.as_str()].first;
+        let row_start = bounds
+            .get(span.row.as_str())
+            .expect("bounds of a span row")
+            .first;
         let [authored_start, authored_end] = span.cuts;
         let first_cut = row_start.checked_add(authored_start).unwrap();
         if first_cut > last {
