@@ -35,14 +35,12 @@ struct Record {
 impl Record {
     fn state(self) -> Result<State, String> {
         let shake = match (num::NonZeroU16::new(self.remaining), self.kind) {
-            (Some(remaining), Some(kind)) => Some(Shake { kind, remaining }),
-            (None, None) => None,
-            (Some(_), None) | (None, Some(_)) => {
-                return Err(format!(
-                    "a kind is present exactly while frames are left: {self:?}"
-                ));
-            }
-        };
+            (Some(remaining), Some(kind)) => Ok(Some(Shake { kind, remaining })),
+            (None, None) => Ok(None),
+            (Some(_), None) | (None, Some(_)) => Err(format!(
+                "a kind is present exactly while frames are left: {self:?}"
+            )),
+        }?;
         Ok(State {
             phase: QuakePhase(self.phase),
             shake,

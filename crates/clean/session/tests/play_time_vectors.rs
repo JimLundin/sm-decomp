@@ -69,15 +69,18 @@ fn start_clock(
     vector: &Vector,
     completed: &HashMap<String, PlayTime>,
 ) -> Result<Clock, Box<dyn Error>> {
-    if let Some(previous) = &vector.continues {
-        let snapshot = completed
-            .get(previous)
-            .ok_or_else(|| format!("{}: no completed vector {previous}", vector.id))?;
-        let saved = toml::to_string(snapshot)?;
-        return Ok(Clock::restore(toml::from_str(&saved)?));
+    match &vector.continues {
+        Some(previous) => {
+            let snapshot = completed
+                .get(previous)
+                .ok_or_else(|| format!("{}: no completed vector {previous}", vector.id))?;
+            let saved = toml::to_string(snapshot)?;
+            Ok(Clock::restore(toml::from_str(&saved)?))
+        }
+        None => {
+            let mut clock = Clock::restore(vector.after);
+            clock.set(vector.before);
+            Ok(clock)
+        }
     }
-
-    let mut clock = Clock::restore(vector.after);
-    clock.set(vector.before);
-    Ok(clock)
 }
