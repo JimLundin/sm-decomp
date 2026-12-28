@@ -171,7 +171,10 @@ impl Departure {
         let original_references = &ZEBES_PICTURE_SOURCES;
         assert_eq!(zebes.art.pictures.len(), original_references.len());
         for (
-            (reference, drawing),
+            data::assets::zebes::ZebesPicture {
+                id: reference,
+                art: drawing,
+            },
             &OriginalZebesPicture {
                 id,
                 pointer: original,

@@ -42,14 +42,14 @@ pub const STATION_SPRITE_LAYOUT: SheetLayout =
 
 impl StationMap {
     #[must_use]
-    pub const fn fits_page(&self) -> bool {
+    pub const fn can_fit_page(&self) -> bool {
         self.drawing.len() <= AFFINE_PAGE_CELLS
     }
 }
 
 impl Art {
     pub(crate) fn validate(&self) -> Result<(), super::InvalidContent> {
-        if !self.station_map.fits_page()
+        if !self.station_map.can_fit_page()
             || self.ship_front.len() != AFFINE_DRAWING_CELLS
             || self.empty_map.len() != AFFINE_DRAWING_CELLS
         {
@@ -60,8 +60,8 @@ impl Art {
     }
 
     fn validate_tiles(&self) -> Result<(), super::InvalidContent> {
-        if STATION_PLANE_LAYOUT.accepts(&self.plane_tiles)
-            && STATION_SPRITE_LAYOUT.accepts(&self.sprite_tiles)
+        if STATION_PLANE_LAYOUT.can_accept(&self.plane_tiles)
+            && STATION_SPRITE_LAYOUT.can_accept(&self.sprite_tiles)
         {
             Ok(())
         } else {

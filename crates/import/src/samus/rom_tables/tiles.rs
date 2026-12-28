@@ -157,7 +157,10 @@ pub fn graphics(rom: Lorom<'_>, banks: std::ops::RangeInclusive<u8>) -> Result<G
     let selected_banks = banks
         .map(|bank| {
             let bytes = read.bytes(RomAddress::new(bank, ROM_HALF), BANK_BYTES)?;
-            Ok((bank, bytes.to_vec()))
+            Ok(data::dma::GraphicsBank {
+                bank,
+                bytes: bytes.to_vec(),
+            })
         })
         .collect::<Result<_, Refused>>()?;
     Ok(Graphics::new(selected_banks))

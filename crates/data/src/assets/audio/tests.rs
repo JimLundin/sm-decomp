@@ -44,29 +44,51 @@ fn land_audio() -> ResidentAudio {
     }
 }
 
+#[derive(Clone, serde::Serialize)]
+struct AliasRow {
+    name: String,
+    alias: CueAlias,
+}
+
+#[derive(serde::Serialize)]
+struct ResidentAudioWire {
+    content: Content,
+    music_reply: ResidentMusicReply,
+    echo_delay: u8,
+    instruments: Vec<super::Instrument>,
+    samples: Vec<super::SampleSource>,
+    aliases: Vec<AliasRow>,
+}
+
+fn land_row(byte: u8) -> AliasRow {
+    AliasRow {
+        name: "Land".to_owned(),
+        alias: contact_alias(byte),
+    }
+}
+
 #[test]
 fn resident_audio_refuses_identical_and_conflicting_alias_declarations() {
-    let alias = contact_alias;
     let audio = land_audio();
-    let wire = |rows: &[(&str, CueAlias)]| {
-        canonical::try_to_bytes(&(
-            &audio.content,
-            &audio.music_reply,
-            audio.echo_delay,
-            &audio.instruments,
-            &audio.samples,
-            rows,
-        ))
+    let wire = |aliases: Vec<AliasRow>| {
+        canonical::try_to_bytes(&ResidentAudioWire {
+            content: audio.content.clone(),
+            music_reply: audio.music_reply.clone(),
+            echo_delay: audio.echo_delay,
+            instruments: audio.instruments.clone(),
+            samples: audio.samples.clone(),
+            aliases,
+        })
         .unwrap()
     };
-    let single = wire(&[("Land", alias(1))]);
+    let single = wire(Vec::from([land_row(1)]));
     assert_eq!(canonical::try_to_bytes(&audio).unwrap(), single);
     assert_eq!(
         canonical::from_bytes::<ResidentAudio>(&single).as_ref(),
         Ok(&audio)
     );
     for (first, second) in [(1, 1), (1, 2), (2, 1)] {
-        let repeated = wire(&[("Land", alias(first)), ("Land", alias(second))]);
+        let repeated = wire(Vec::from([land_row(first), land_row(second)]));
         assert_eq!(
             canonical::from_bytes::<ResidentAudio>(&repeated),
             Err(canonical::DecodeError::Refused)

@@ -319,7 +319,7 @@ impl Sprite {
 }
 
 const fn flipped_offset(at: u8, width: u8, flipped: AxisFlip) -> u8 {
-    if flipped.reversed() {
+    if flipped.is_reversed() {
         width.wrapping_sub(1).wrapping_sub(at)
     } else {
         at

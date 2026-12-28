@@ -128,6 +128,6 @@ fn imports_the_six_actor_program_families_with_their_content() {
             .shaft
             .overlays
             .iter()
-            .any(|(key, art)| key == shows && !art.pieces().is_empty())
+            .any(|row| &row.figure == shows && !row.drawing.pieces().is_empty())
     );
 }

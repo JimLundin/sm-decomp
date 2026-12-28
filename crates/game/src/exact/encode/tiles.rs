@@ -194,9 +194,9 @@ pub fn station_pages(
     graphics: &TileSheet,
     sprites: &TileSheet,
 ) -> Option<()> {
-    if !map.fits_page()
-        || !STATION_PLANE_LAYOUT.accepts(graphics)
-        || !STATION_SPRITE_LAYOUT.accepts(sprites)
+    if !map.can_fit_page()
+        || !STATION_PLANE_LAYOUT.can_accept(graphics)
+        || !STATION_SPRITE_LAYOUT.can_accept(sprites)
     {
         None
     } else {

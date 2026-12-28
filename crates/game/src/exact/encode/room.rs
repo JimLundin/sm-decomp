@@ -100,7 +100,7 @@ pub(crate) fn finish_standard_objects(
     sheet: &TileSheet,
     display: super::display::RoomDisplay,
 ) -> Option<()> {
-    if OBJECT_LAYOUT.accepts(sheet) {
+    if OBJECT_LAYOUT.can_accept(sheet) {
         display
             .stage(|| video.install_row(place(Room(RoomTarget::SpritePage)), planar_words(sheet)));
         Some(())

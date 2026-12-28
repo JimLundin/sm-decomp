@@ -51,7 +51,7 @@ impl MissingArt {
                     .zebes
                     .art
                     .pictures
-                    .retain(|&(id, _)| id != planet);
+                    .retain(|row| row.id != planet);
             }
         }
     }

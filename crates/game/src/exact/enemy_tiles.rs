@@ -95,7 +95,7 @@ impl<'a> SheetPlacement<'a> {
         base_word: usize,
         available_words: usize,
     ) -> Option<Self> {
-        if sheet.fits_4bpp() {
+        if sheet.is_4bpp() {
             let start = base_word.checked_add(usize::from(first_tile).checked_mul(TILE_WORDS)?)?;
             let end = start.checked_add(sheet.as_slice().len().checked_mul(TILE_WORDS)?)?;
             Self {

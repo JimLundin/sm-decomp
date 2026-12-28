@@ -128,18 +128,8 @@ fn every_block_type_is_its_room_cell_and_back() {
 fn assert_nonreacting_roundtrip(word: u16, bts: u8) {
     use types::room_cell::{Mark, SlopeMark, TerrainGeometry};
     let block = Block::new(word, bts);
-    let (resolved, slope) = match block.kind {
-        BlockKind::Slope(slope) => (
-            Some(Mark::Slope(SlopeMark {
-                geometry: TerrainGeometry::Quarters([[types::Quarter::Open; 2]; 2]),
-                flag: if bts & 32 != 0 {
-                    RoomMarkFlag::Set
-                } else {
-                    RoomMarkFlag::Clear
-                },
-            })),
-            Some(slope),
-        ),
+    let slope = match block.kind {
+        BlockKind::Slope(slope) => Some(slope),
         BlockKind::Air(_)
         | BlockKind::SpikeAir(_)
         | BlockKind::SpecialAir(_)
@@ -154,8 +144,17 @@ fn assert_nonreacting_roundtrip(word: u16, bts: u8) {
         | BlockKind::Shootable(_)
         | BlockKind::VerticalExtension(_)
         | BlockKind::Grapple(_)
-        | BlockKind::Bombable(_) => (None, None),
+        | BlockKind::Bombable(_) => None,
     };
+    let mark = Mark::Slope(SlopeMark {
+        geometry: TerrainGeometry::Quarters([[types::Quarter::Open; 2]; 2]),
+        flag: if bts & 32 != 0 {
+            RoomMarkFlag::Set
+        } else {
+            RoomMarkFlag::Clear
+        },
+    });
+    let resolved = slope.and(Some(mark));
     let cell = cell::room_cell(block, resolved).unwrap();
     assert_eq!(cell::word(cell.kind, cell.look), word);
     assert_eq!(cell::packed_mark(&cell.mark, slope), Some(bts));

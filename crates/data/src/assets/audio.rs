@@ -137,16 +137,14 @@ pub struct SampleSource {
 
 pub type CueAliases = BTreeMap<String, CueAlias>;
 
-fn add_alias<'de, A: MapAccess<'de>>(
+fn vacant_alias(
     aliases: &mut CueAliases,
     name: String,
-    map: &mut A,
-) -> Result<(), A::Error> {
-    let Entry::Vacant(slot) = aliases.entry(name) else {
-        return Err(A::Error::custom("duplicate cue alias name"));
-    };
-    let _ = slot.insert(map.next_value()?);
-    Ok(())
+) -> Option<std::collections::btree_map::VacantEntry<'_, String, CueAlias>> {
+    match aliases.entry(name) {
+        Entry::Vacant(slot) => Some(slot),
+        Entry::Occupied(_) => None,
+    }
 }
 
 struct Aliases;
@@ -161,7 +159,9 @@ impl<'de> Visitor<'de> for Aliases {
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
         let mut aliases = CueAliases::new();
         while let Some(name) = map.next_key::<String>()? {
-            add_alias(&mut aliases, name, &mut map)?;
+            let slot = vacant_alias(&mut aliases, name)
+                .ok_or_else(|| A::Error::custom("duplicate cue alias name"))?;
+            let _ = slot.insert(map.next_value()?);
         }
         Ok(aliases)
     }

@@ -8,7 +8,7 @@ const EFFECTS_SHADOW_WORD: u16 = 0x184e;
 const BACKGROUND_SHADOW_WORD: u16 = 0x0338;
 
 fn object_words(sheet: &TileSheet, layout: SheetLayout) -> Option<Vec<u16>> {
-    if layout.accepts(sheet) {
+    if layout.can_accept(sheet) {
         Some(planar_words(sheet).collect())
     } else {
         None

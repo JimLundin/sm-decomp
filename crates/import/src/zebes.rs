@@ -185,7 +185,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
             zebes_tiles,
             pictures: placements
                 .into_iter()
-                .map(|drawing| (drawing.placement.picture, drawing.map))
+                .map(DecodedDrawing::picture)
                 .collect(),
             effects,
             navigation_light: light.reference,
@@ -216,6 +216,15 @@ pub fn navigation_light(rom: Lorom<'_>) -> Result<NavigationLight, Refused> {
 struct DecodedDrawing {
     placement: PlacedPicture,
     map: Spritemap,
+}
+
+impl DecodedDrawing {
+    fn picture(self) -> data::assets::zebes::ZebesPicture {
+        data::assets::zebes::ZebesPicture {
+            id: self.placement.picture,
+            art: self.map,
+        }
+    }
 }
 
 fn picture(

@@ -251,11 +251,11 @@ fn oriented(tile: Tile, look: BlockLook) -> BlockLook {
         flip_y: cell.flip_y.combined(tile.y_flip),
         ..cell
     });
-    if tile.x_flip.reversed() {
+    if tile.x_flip.is_reversed() {
         core::mem::swap(&mut tl, &mut tr);
         core::mem::swap(&mut bl, &mut br);
     }
-    if tile.y_flip.reversed() {
+    if tile.y_flip.is_reversed() {
         core::mem::swap(&mut tl, &mut bl);
         core::mem::swap(&mut tr, &mut br);
     }

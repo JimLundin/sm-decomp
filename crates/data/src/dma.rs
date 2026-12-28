@@ -22,21 +22,27 @@ impl From<RomAddress> for GraphicsRef {
 }
 
 #[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct GraphicsBank {
+    pub bank: u8,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Graphics {
-    banks: Vec<(u8, Vec<u8>)>,
+    banks: Vec<GraphicsBank>,
 }
 
 const ROM_HALF: u16 = 0x8000;
 
 impl Graphics {
     #[must_use]
-    pub const fn new(banks: Vec<(u8, Vec<u8>)>) -> Self {
+    pub const fn new(banks: Vec<GraphicsBank>) -> Self {
         Self { banks }
     }
 
     #[must_use]
     pub fn bytes(&self, from: GraphicsRef, count: usize) -> Option<&[u8]> {
-        let (_, bytes) = self.banks.iter().find(|&&(bank, _)| bank == from.bank)?;
+        let GraphicsBank { bytes, .. } = self.banks.iter().find(|row| row.bank == from.bank)?;
         let start = usize::from(from.offset.checked_sub(ROM_HALF)?);
         bytes.get(start..start.checked_add(count)?)
     }

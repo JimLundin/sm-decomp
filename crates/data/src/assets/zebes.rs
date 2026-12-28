@@ -16,9 +16,15 @@ pub struct Art {
     pub ship_map: Vec<AffineTileIndex>,
     pub flat_map: Vec<Cell>,
     pub zebes_tiles: TileSheet,
-    pub pictures: Vec<(SpritePictureRef, Spritemap)>,
+    pub pictures: Vec<ZebesPicture>,
     pub effects: EffectContent,
     pub navigation_light: ColourEffectRef,
+}
+
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+pub struct ZebesPicture {
+    pub id: SpritePictureRef,
+    pub art: Spritemap,
 }
 
 const ZEBES_TILE_LAYOUT: SheetLayout =
@@ -27,8 +33,8 @@ const ZEBES_TILE_LAYOUT: SheetLayout =
 impl Art {
     #[must_use]
     pub fn picture(&self, picture: SpritePictureRef) -> Option<&Spritemap> {
-        let mut matches = self.pictures.iter().filter(|&&(id, _)| id == picture);
-        let (_, art) = matches.next()?;
+        let mut matches = self.pictures.iter().filter(|row| row.id == picture);
+        let ZebesPicture { art, .. } = matches.next()?;
         if art.entries.is_empty() || matches.next().is_some() {
             None
         } else {
@@ -47,7 +53,7 @@ impl Art {
     }
 
     fn validate_tiles(&self) -> Result<(), super::InvalidContent> {
-        if ZEBES_TILE_LAYOUT.accepts(&self.zebes_tiles) {
+        if ZEBES_TILE_LAYOUT.can_accept(&self.zebes_tiles) {
             Ok(())
         } else {
             Err(super::InvalidContent::ZebesTiles)

@@ -135,16 +135,19 @@ fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refus
             NO_DOOR => None,
             address => crate::world::doorway(RomAddress::new(data::room::DOOR_BANK, address)),
         },
-        view: (view_x, view_y),
-        her: (
-            types::bounded::add_words(
+        view: types::Pair {
+            x: view_x,
+            y: view_y,
+        },
+        her: types::Pair {
+            x: types::bounded::add_words(
                 types::bounded::add_words(view_x, MIDDLE).value.get(),
                 offset_x,
             )
             .value
             .get(),
-            types::bounded::add_words(view_y, offset_y).value.get(),
-        ),
+            y: types::bounded::add_words(view_y, offset_y).value.get(),
+        },
     })
 }
 
@@ -277,12 +280,11 @@ fn preview(
     let maps = crate::map::load(rom).map_err(|error| error.in_record("opening HUD"))?;
     let area = types::Area::try_from(loaded.area).map_err(|_| read.refused(Why::Layout))?;
     let map = maps.get(area);
-    let (horizontal_pixels, vertical_pixels) = start.her;
     let left = usize::from(loaded.map_position.x)
-        .saturating_add(usize::from(horizontal_pixels / 256))
+        .saturating_add(usize::from(start.her.x / 256))
         .checked_sub(2)
         .ok_or_else(|| read.refused(Why::Layout))?;
-    let top = usize::from(loaded.map_position.y).saturating_add(usize::from(vertical_pixels / 256));
+    let top = usize::from(loaded.map_position.y).saturating_add(usize::from(start.her.y / 256));
     let columns = usize::from(PAGE_COLUMNS);
     let mut preview = std::array::repeat(std::array::repeat(None));
     let visible = preview

@@ -170,7 +170,7 @@ impl RoomGraphics {
         } = self;
         standard.validate()?;
 
-        if landing_site::BEAM_LAYOUT.accepts(beam) {
+        if landing_site::BEAM_LAYOUT.can_accept(beam) {
             check_shaft(shaft, shaft_effects)
         } else {
             Err(InvalidContent::ArrivalBeam)
@@ -309,7 +309,7 @@ fn check_reactions(reactions: &blocks::Reactions) -> Result<(), InvalidContent> 
 }
 
 fn check_shaft(shaft: &shaft::Shaft, effects: &[art::Cell]) -> Result<(), InvalidContent> {
-    if shaft::OVERLAY_LAYOUT.accepts(&shaft.overlay) {
+    if shaft::OVERLAY_LAYOUT.can_accept(&shaft.overlay) {
         check_shaft_effects(effects)
     } else {
         Err(InvalidContent::ShaftOverlayTiles)

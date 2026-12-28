@@ -84,7 +84,7 @@ pub struct TileSheet(pub Vec<Tile>);
 
 impl Tile {
     #[must_use]
-    pub fn fits_4bpp(&self) -> bool {
+    pub fn is_4bpp(&self) -> bool {
         self.0.iter().flatten().all(|&pixel| pixel < 16)
     }
 }
@@ -96,8 +96,8 @@ impl TileSheet {
     }
 
     #[must_use]
-    pub fn fits_4bpp(&self) -> bool {
-        self.0.iter().all(Tile::fits_4bpp)
+    pub fn is_4bpp(&self) -> bool {
+        self.0.iter().all(Tile::is_4bpp)
     }
 }
 
@@ -118,13 +118,13 @@ impl SheetLayout {
     }
 
     #[must_use]
-    pub fn accepts(self, sheet: &TileSheet) -> bool {
+    pub fn can_accept(self, sheet: &TileSheet) -> bool {
         let tiles = sheet.as_slice();
         tiles.len() == self.count
             && match self.format {
                 TileFormat::Unrestricted => true,
                 TileFormat::Indexed2 => tiles.iter().all(Tile::is_2bpp),
-                TileFormat::Indexed4 => sheet.fits_4bpp(),
+                TileFormat::Indexed4 => sheet.is_4bpp(),
             }
     }
 }
@@ -207,13 +207,17 @@ impl Cell {
             BackgroundPriority::Behind => 0,
             BackgroundPriority::Front => PRIORITY_BIT,
         };
-        let flip_x = self.flip_x.reversed();
-        let flip_y = self.flip_y.reversed();
-        (tile & TILE_BITS)
-            | (palette << PALETTE_SHIFT)
-            | priority
-            | if flip_x { FLIP_X_BIT } else { 0 }
-            | if flip_y { FLIP_Y_BIT } else { 0 }
+        let flip_x = if self.flip_x.is_reversed() {
+            FLIP_X_BIT
+        } else {
+            0
+        };
+        let flip_y = if self.flip_y.is_reversed() {
+            FLIP_Y_BIT
+        } else {
+            0
+        };
+        (tile & TILE_BITS) | (palette << PALETTE_SHIFT) | priority | flip_x | flip_y
     }
 
     #[must_use]

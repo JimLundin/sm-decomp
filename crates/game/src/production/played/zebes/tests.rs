@@ -171,14 +171,20 @@ fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
         },
         requests: scenes::zebes::report::Requests::NONE,
     };
-    let valid = (
-        reached,
-        data::spritemap::Spritemap {
+    let valid = data::assets::zebes::ZebesPicture {
+        id: reached,
+        art: data::spritemap::Spritemap {
             entries: Vec::from_iter([data::spritemap::SpritemapEntry::default()]),
         },
-    );
-    let empty = (reached, data::spritemap::Spritemap::default());
-    let unused = (unused_key, data::spritemap::Spritemap::default());
+    };
+    let empty = data::assets::zebes::ZebesPicture {
+        id: reached,
+        art: data::spritemap::Spritemap::default(),
+    };
+    let unused = data::assets::zebes::ZebesPicture {
+        id: unused_key,
+        art: data::spritemap::Spritemap::default(),
+    };
     let with_pictures = |pictures| Zebes {
         art: data::assets::zebes::Art {
             pictures,

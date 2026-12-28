@@ -190,7 +190,7 @@ pub fn flashback_rooms(
 }
 
 fn start_place(place: &data::assets::start::StartPlace) -> StartPlacePlan {
-    let whole = |(x, y)| Pair {
+    let whole = |Pair { x, y }| Pair {
         x: types::fixed(core::num::Wrapping(x), 0),
         y: types::fixed(core::num::Wrapping(y), 0),
     };
