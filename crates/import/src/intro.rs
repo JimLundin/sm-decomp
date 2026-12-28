@@ -2,7 +2,7 @@ use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use core::num::Wrapping;
 use data::assets::intro::{GridSize, Palette, Scene};
-use enum_map::{EnumMap, enum_map};
+use enum_map::EnumMap;
 use scenes::intro::state::IntroPaletteSlot;
 use scenes::intro::state::{
     BabyScript, CaretScript, EyesScript, IntroPictures, Letter, PageScript, PictureName, Script,
@@ -92,11 +92,11 @@ struct ListLocations {
 }
 
 impl ListLocations {
-    fn with_script<S>(self, script: S) -> ListPlaces<S> {
+    fn with_script<S>(&self, script: S) -> ListPlaces<S> {
         ListPlaces {
             script,
             start: self.start,
-            after: self.after,
+            after: self.after.clone(),
         }
     }
 }
@@ -142,12 +142,6 @@ pub struct Places {
 struct ImportedList {
     script: Script,
     places: ListLocations,
-}
-
-impl ImportedList {
-    fn into_places(self) -> ListLocations {
-        self.places
-    }
 }
 
 struct Lists {
@@ -203,98 +197,49 @@ fn lists(rom: Lorom<'_>) -> Result<Lists, Refused> {
     })
 }
 
+impl Lists {
+    fn places(&self) -> Places {
+        Places {
+            pages: [
+                self.one.places.with_script(PageScript::One),
+                self.two.places.with_script(PageScript::Two),
+                self.three.places.with_script(PageScript::Three),
+                self.four.places.with_script(PageScript::Four),
+                self.five.places.with_script(PageScript::Five),
+                self.six.places.with_script(PageScript::Six),
+            ],
+            eyes: [
+                self.eyes_blinking.places.with_script(EyesScript::Blinking),
+                self.eyes_staring.places.with_script(EyesScript::Staring),
+            ],
+            baby: self.baby.places.with_script(BabyScript::Examination),
+            delivery: self.delivery.places.with_script(BabyScript::Delivery),
+            caret: [
+                self.caret_steady.places.with_script(CaretScript::Steady),
+                self.caret_blinking
+                    .places
+                    .with_script(CaretScript::Blinking),
+            ],
+        }
+    }
+}
+
 pub fn list_places(rom: Lorom<'_>) -> Result<Places, Refused> {
-    let Lists {
-        one,
-        two,
-        three,
-        four,
-        five,
-        six,
-        eyes_blinking,
-        eyes_staring,
-        baby,
-        delivery,
-        caret_steady,
-        caret_blinking,
-    } = lists(rom)?;
-    Ok(Places {
-        pages: [
-            one.into_places().with_script(PageScript::One),
-            two.into_places().with_script(PageScript::Two),
-            three.into_places().with_script(PageScript::Three),
-            four.into_places().with_script(PageScript::Four),
-            five.into_places().with_script(PageScript::Five),
-            six.into_places().with_script(PageScript::Six),
-        ],
-        eyes: [
-            eyes_blinking
-                .into_places()
-                .with_script(EyesScript::Blinking),
-            eyes_staring.into_places().with_script(EyesScript::Staring),
-        ],
-        baby: baby.into_places().with_script(BabyScript::Examination),
-        delivery: delivery.into_places().with_script(BabyScript::Delivery),
-        caret: [
-            caret_steady.into_places().with_script(CaretScript::Steady),
-            caret_blinking
-                .into_places()
-                .with_script(CaretScript::Blinking),
-        ],
-    })
+    lists(rom).map(|lists| lists.places())
 }
 
 pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
-    import_with_places(rom).map(|(scene, _)| scene)
+    import_with_places(rom).map(|placed| placed.scene)
 }
 
-pub(crate) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refused> {
-    let Lists {
-        one,
-        two,
-        three,
-        four,
-        five,
-        six,
-        eyes_blinking,
-        eyes_staring,
-        baby,
-        delivery,
-        caret_steady,
-        caret_blinking,
-    } = lists(rom)?;
-    let places = Places {
-        pages: [
-            one.places.with_script(PageScript::One),
-            two.places.with_script(PageScript::Two),
-            three.places.with_script(PageScript::Three),
-            four.places.with_script(PageScript::Four),
-            five.places.with_script(PageScript::Five),
-            six.places.with_script(PageScript::Six),
-        ],
-        eyes: [
-            eyes_blinking.places.with_script(EyesScript::Blinking),
-            eyes_staring.places.with_script(EyesScript::Staring),
-        ],
-        baby: baby.places.with_script(BabyScript::Examination),
-        delivery: delivery.places.with_script(BabyScript::Delivery),
-        caret: [
-            caret_steady.places.with_script(CaretScript::Steady),
-            caret_blinking.places.with_script(CaretScript::Blinking),
-        ],
-    };
-    let one_script = one.script;
-    let two_script = two.script;
-    let three_script = three.script;
-    let four_script = four.script;
-    let five_script = five.script;
-    let six_script = six.script;
-    let eyes_blinking_script = eyes_blinking.script;
-    let eyes_staring_script = eyes_staring.script;
-    let baby_script = baby.script;
-    let delivery_script = delivery.script;
-    let caret_steady_script = caret_steady.script;
-    let caret_blinking_script = caret_blinking.script;
+pub(crate) struct PlacedScene {
+    pub(crate) scene: Scene,
+    pub(crate) places: Places,
+}
+
+pub(crate) fn import_with_places(rom: Lorom<'_>) -> Result<PlacedScene, Refused> {
+    let lists = lists(rom)?;
+    let places = lists.places();
     let SceneArt {
         full,
         caret_colours,
@@ -303,16 +248,16 @@ pub(crate) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refu
     let [x, y] = CARET_HOME;
     let scene = IntroContent {
         pages: EnumMap::from_array([
-            one_script,
-            two_script,
-            three_script,
-            four_script,
-            five_script,
-            six_script,
+            lists.one.script,
+            lists.two.script,
+            lists.three.script,
+            lists.four.script,
+            lists.five.script,
+            lists.six.script,
         ]),
-        eyes: EnumMap::from_array([eyes_blinking_script, eyes_staring_script]),
-        baby: EnumMap::from_array([delivery_script, baby_script]),
-        caret: EnumMap::from_array([caret_steady_script, caret_blinking_script]),
+        eyes: EnumMap::from_array([lists.eyes_blinking.script, lists.eyes_staring.script]),
+        baby: EnumMap::from_array([lists.delivery.script, lists.baby.script]),
+        caret: EnumMap::from_array([lists.caret_steady.script, lists.caret_blinking.script]),
         full,
         sets: dissolve_sets(),
         text: slots(&TEXT_COLOURS),
@@ -322,13 +267,13 @@ pub(crate) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refu
             y: Wrapping(y),
         },
     };
-    Ok((
-        Scene {
+    Ok(PlacedScene {
+        scene: Scene {
             scene,
             art: caret_figure,
         },
         places,
-    ))
+    })
 }
 
 struct SceneArt {
@@ -367,31 +312,36 @@ fn slots(ranges: &[core::ops::Range<u8>]) -> Vec<IntroPaletteSlot> {
         .collect()
 }
 
+fn fight_slots() -> Vec<IntroPaletteSlot> {
+    FIGHT_COLOURS
+        .into_iter()
+        .flatten()
+        .map(IntroPaletteSlot)
+        .collect()
+}
+
 fn dissolve_sets() -> EnumMap<Dissolve, DissolveSets> {
-    let fight = || {
-        FIGHT_COLOURS
-            .into_iter()
-            .flatten()
-            .map(IntroPaletteSlot)
-            .collect()
-    };
-    enum_map! {
+    EnumMap::from_fn(dissolve_set)
+}
+
+fn dissolve_set(dissolve: Dissolve) -> DissolveSets {
+    match dissolve {
         Dissolve::IntoFight => DissolveSets {
-        dims: slots(&FRAMED_TEXT),
-        brightens: fight(),
-    },
+            dims: slots(&FRAMED_TEXT),
+            brightens: fight_slots(),
+        },
         Dissolve::OutOfFight => DissolveSets {
-        dims: fight(),
-        brightens: slots(&TEXT_COLOURS),
-    },
+            dims: fight_slots(),
+            brightens: slots(&TEXT_COLOURS),
+        },
         Dissolve::ToScene => DissolveSets {
-        dims: slots(&FRAMED_TEXT),
-        brightens: slots(&PICTURE_COLOURS),
-    },
+            dims: slots(&FRAMED_TEXT),
+            brightens: slots(&PICTURE_COLOURS),
+        },
         Dissolve::ToText => DissolveSets {
-        dims: slots(&PICTURE_COLOURS),
-        brightens: slots(&TEXT_COLOURS),
-    },
+            dims: slots(&PICTURE_COLOURS),
+            brightens: slots(&TEXT_COLOURS),
+        },
     }
 }
 
@@ -486,65 +436,129 @@ impl DecodedStep {
     }
 }
 
-fn script(read: Reader<'_>, start: Place, list: List) -> Result<ImportedList, Refused> {
-    let mut steps = Vec::new();
-    let mut after = Vec::new();
-    let mut control = ScriptControl::default();
-    let mut here = start;
-    while steps.len() < MAX_STEPS {
-        let first = read.word(here)?;
-        let DecodedStep { step, bytes } = if first & INSTRUCTION == 0 {
-            let hold = Frames::new(first).ok_or_else(|| read.refused(Why::Range))?;
-            let length = match list {
-                List::Text => 6,
-                List::Sprite => 4,
-            };
-            let shows = match list {
-                List::Text => text_drawing(read, here)?,
-                List::Sprite => sprite_picture(read, here)?,
-            };
-            let step = Step::Show { shows, hold };
-            after.push(AfterStep {
-                pointer: read.advance(here, length)?.offset,
-                step: StepIndex(steps.len()),
-            });
-            DecodedStep::emit(step, length)
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Progress {
+    Reading,
+    Complete,
+    Unfinished,
+}
+
+struct ScriptWalk {
+    list: List,
+    start: Place,
+    here: Place,
+    steps: Vec<Step<IntroPictures>>,
+    after: Vec<AfterStep>,
+    control: ScriptControl,
+    progress: Progress,
+}
+
+impl ScriptWalk {
+    fn turn(&mut self, read: Reader<'_>) -> Option<Result<(), Refused>> {
+        if self.progress == Progress::Reading && self.steps.len() < MAX_STEPS {
+            Some(self.take_turn(read))
         } else {
-            control.step(
-                read,
-                here,
-                Instruction {
-                    list,
-                    opcode: first,
-                },
-            )?
-        };
+            None
+        }
+    }
+
+    fn take_turn(&mut self, read: Reader<'_>) -> Result<(), Refused> {
+        let first = read.word(self.here)?;
+        let DecodedStep { step, bytes } = self.decode(read, first)?;
         let ends = matches!(step, Some(Step::End | Step::Goto(_)));
-        if let Some(Step::Goto(to)) = step
-            && !has_loop_hold(&steps, to)
-        {
-            return Err(read.refused(Why::Layout));
-        }
+        self.check_goto(read, step.as_ref())?;
         if let Some(current) = step {
-            control.addresses.push(here.offset);
-            steps.push(current);
-        }
-        if ends && control.count.is_none() {
-            let places = ListLocations {
-                start: start.offset,
-                after,
-            };
-            return Ok(ImportedList {
-                script: Program(steps),
-                places,
-            });
+            self.control.addresses.push(self.here.offset);
+            self.steps.push(current);
         }
         if ends {
-            break;
+            self.end();
+        } else {
+            self.here = read.advance(self.here, bytes)?;
         }
-        here = read.advance(here, bytes)?;
+        Ok(())
     }
-    Err(read.refused(Why::Layout))
+
+    fn decode(&mut self, read: Reader<'_>, first: u16) -> Result<DecodedStep, Refused> {
+        let instruction = Instruction {
+            list: self.list,
+            opcode: first,
+        };
+        if first & INSTRUCTION == 0 {
+            self.show(read, first)
+        } else {
+            self.control.step(read, self.here, instruction)
+        }
+    }
+
+    const fn end(&mut self) {
+        self.progress = match self.control.count {
+            None => Progress::Complete,
+            Some(_) => Progress::Unfinished,
+        };
+    }
+
+    fn show(&mut self, read: Reader<'_>, first: u16) -> Result<DecodedStep, Refused> {
+        let hold = Frames::new(first).ok_or_else(|| read.refused(Why::Range))?;
+        let length = match self.list {
+            List::Text => 6,
+            List::Sprite => 4,
+        };
+        let shows = match self.list {
+            List::Text => text_drawing(read, self.here)?,
+            List::Sprite => sprite_picture(read, self.here)?,
+        };
+        let step = Step::Show { shows, hold };
+        self.after.push(AfterStep {
+            pointer: read.advance(self.here, length)?.offset,
+            step: StepIndex(self.steps.len()),
+        });
+        Ok(DecodedStep::emit(step, length))
+    }
+
+    fn check_goto(
+        &self,
+        read: Reader<'_>,
+        step: Option<&Step<IntroPictures>>,
+    ) -> Result<(), Refused> {
+        let Some(&Step::Goto(to)) = step else {
+            return Ok(());
+        };
+        if has_loop_hold(&self.steps, to) {
+            Ok(())
+        } else {
+            Err(read.refused(Why::Layout))
+        }
+    }
+
+    fn finish(self, read: Reader<'_>) -> Result<ImportedList, Refused> {
+        match self.progress {
+            Progress::Complete => Ok(ImportedList {
+                script: Program(self.steps),
+                places: ListLocations {
+                    start: self.start.offset,
+                    after: self.after,
+                },
+            }),
+            Progress::Reading | Progress::Unfinished => Err(read.refused(Why::Layout)),
+        }
+    }
+}
+
+fn script(read: Reader<'_>, start: Place, list: List) -> Result<ImportedList, Refused> {
+    let mut walk = ScriptWalk {
+        list,
+        start,
+        here: start,
+        steps: Vec::new(),
+        after: Vec::new(),
+        control: ScriptControl::default(),
+        progress: Progress::Reading,
+    };
+    std::iter::repeat(())
+        .scan(&mut walk, |state, ()| state.turn(read))
+        .collect::<Result<(), Refused>>()?;
+    walk.finish(read)
 }
 
 #[derive(Default)]
@@ -570,14 +584,16 @@ impl ScriptControl {
     fn set_count(&mut self, read: Reader<'_>, here: Place) -> Result<(), Refused> {
         let times = Times::new(read.word(read.advance(here, 2)?)?)
             .ok_or_else(|| read.refused(Why::Range))?;
-        if self.count.is_some() {
-            return Err(read.refused(Why::Layout));
+        match self.count {
+            Some(_) => Err(read.refused(Why::Layout)),
+            None => {
+                self.count = Some(LoopCount {
+                    set_at: here.offset,
+                    times,
+                });
+                Ok(())
+            }
         }
-        self.count = Some(LoopCount {
-            set_at: here.offset,
-            times,
-        });
-        Ok(())
     }
 
     fn step(
@@ -586,42 +602,63 @@ impl ScriptControl {
         here: Place,
         Instruction { list, opcode }: Instruction,
     ) -> Result<DecodedStep, Refused> {
-        let decoded = match (list, opcode) {
-            (
-                List::Text,
-                PAGE_ONE_BEGINS | PAGE_TWO_BEGINS | PAGE_THREE_BEGINS | PAGE_FOUR_BEGINS
-                | JAPANESE_PAGE_FIVE | JAPANESE_PAGE_SIX,
-            ) => DecodedStep::skip(2),
-            (List::Text, PAGE_THREE_ENDS) => DecodedStep::signal(Signal::WaitForDelivery),
-            (List::Text, PAGE_FOUR_ENDS) => DecodedStep::signal(Signal::WaitForExamination),
-            (List::Text, PAGE_TWO_ENDS) => DecodedStep::signal(Signal::WaitForDiscovery),
-            (List::Text, PAGE_ONE_ENDS) => DecodedStep::signal(Signal::WaitForPressThenFight),
-            (List::Text, CARET_TO_BLINK) => DecodedStep::signal(Signal::CaretBlinks),
-            (List::Text, WAIT_FOR_PRESS) => DecodedStep::signal(Signal::WaitForPress),
-            (List::Text, FINISH) => DecodedStep::signal(Signal::Finish),
-            (List::Text, DELETE) => DecodedStep::emit(Step::End, 2),
-            (List::Text, TEXT_GO_TO) | (List::Sprite, SPRITE_GO_TO) => {
-                let to = self.index_of(read, read.word(read.advance(here, 2)?)?)?;
-                DecodedStep::emit(Step::Goto(to), 4)
-            }
-            (List::Sprite, SET_COUNT) => {
-                self.set_count(read, here)?;
-                DecodedStep::skip(4)
-            }
-            (List::Sprite, COUNTDOWN_BRANCH) => {
-                let target = read.word(read.advance(here, 2)?)?;
-                let times = match self.count.take() {
-                    Some(LoopCount { set_at, times }) if set_at < target => times,
-                    _ => return Err(read.refused(Why::Layout)),
-                };
-                let from = self.index_of(read, target)?;
-                DecodedStep::emit(Step::Repeat { from, times }, 4)
-            }
-            (List::Sprite, START_PAGE_FOUR) => DecodedStep::signal(Signal::PageFour),
-            (List::Sprite, START_PAGE_FIVE) => DecodedStep::signal(Signal::PageFive),
-            _ => return Err(read.refused(Why::Unknown)),
-        };
-        Ok(decoded)
+        match list {
+            List::Text => self.text_step(read, here, opcode),
+            List::Sprite => self.sprite_step(read, here, opcode),
+        }
+    }
+
+    fn text_step(
+        &self,
+        read: Reader<'_>,
+        here: Place,
+        opcode: u16,
+    ) -> Result<DecodedStep, Refused> {
+        match opcode {
+            PAGE_ONE_BEGINS | PAGE_TWO_BEGINS | PAGE_THREE_BEGINS | PAGE_FOUR_BEGINS
+            | JAPANESE_PAGE_FIVE | JAPANESE_PAGE_SIX => Ok(DecodedStep::skip(2)),
+            PAGE_THREE_ENDS => Ok(DecodedStep::signal(Signal::WaitForDelivery)),
+            PAGE_FOUR_ENDS => Ok(DecodedStep::signal(Signal::WaitForExamination)),
+            PAGE_TWO_ENDS => Ok(DecodedStep::signal(Signal::WaitForDiscovery)),
+            PAGE_ONE_ENDS => Ok(DecodedStep::signal(Signal::WaitForPressThenFight)),
+            CARET_TO_BLINK => Ok(DecodedStep::signal(Signal::CaretBlinks)),
+            WAIT_FOR_PRESS => Ok(DecodedStep::signal(Signal::WaitForPress)),
+            FINISH => Ok(DecodedStep::signal(Signal::Finish)),
+            DELETE => Ok(DecodedStep::emit(Step::End, 2)),
+            TEXT_GO_TO => self.goto(read, here),
+            _ => Err(read.refused(Why::Unknown)),
+        }
+    }
+
+    fn sprite_step(
+        &mut self,
+        read: Reader<'_>,
+        here: Place,
+        opcode: u16,
+    ) -> Result<DecodedStep, Refused> {
+        match opcode {
+            SPRITE_GO_TO => self.goto(read, here),
+            SET_COUNT => self.set_count(read, here).map(|()| DecodedStep::skip(4)),
+            COUNTDOWN_BRANCH => self.countdown(read, here),
+            START_PAGE_FOUR => Ok(DecodedStep::signal(Signal::PageFour)),
+            START_PAGE_FIVE => Ok(DecodedStep::signal(Signal::PageFive)),
+            _ => Err(read.refused(Why::Unknown)),
+        }
+    }
+
+    fn goto(&self, read: Reader<'_>, here: Place) -> Result<DecodedStep, Refused> {
+        let to = self.index_of(read, read.word(read.advance(here, 2)?)?)?;
+        Ok(DecodedStep::emit(Step::Goto(to), 4))
+    }
+
+    fn countdown(&mut self, read: Reader<'_>, here: Place) -> Result<DecodedStep, Refused> {
+        let target = read.word(read.advance(here, 2)?)?;
+        let times = match self.count.take() {
+            Some(LoopCount { set_at, times }) if set_at < target => Ok(times),
+            _ => Err(read.refused(Why::Layout)),
+        }?;
+        let from = self.index_of(read, target)?;
+        Ok(DecodedStep::emit(Step::Repeat { from, times }, 4))
     }
 }
 
