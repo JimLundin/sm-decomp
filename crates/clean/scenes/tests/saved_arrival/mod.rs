@@ -519,26 +519,25 @@ fn check_profile(id: &str, expected: Option<ProfileRow>, got: &PlayerProfile) {
 }
 
 fn check_pending(vector: &SavedVector, entry: &SavedArrival) {
-    let Some(row) = &vector.expected_pending else {
-        return;
-    };
-    let id = &vector.id;
-    assert_eq!(
-        entry.light,
-        ScreenLight::BLACK,
-        "{id}: the blank screen kept"
-    );
-    let run = &entry.start.run;
-    let restart = row.restart.restart(Destination::CeresArrival);
-    assert_eq!(run.restart, restart, "{id}: restart");
-    check_settings(
-        id,
-        "stored",
-        Some(row.stored_settings),
-        run.profile.settings,
-    );
-    check_settings(id, "final", Some(row.final_settings), entry.start.settings);
-    check_profile(id, Some(row.profile), &run.profile);
+    if let Some(row) = &vector.expected_pending {
+        let id = &vector.id;
+        assert_eq!(
+            entry.light,
+            ScreenLight::BLACK,
+            "{id}: the blank screen kept"
+        );
+        let run = &entry.start.run;
+        let restart = row.restart.restart(Destination::CeresArrival);
+        assert_eq!(run.restart, restart, "{id}: restart");
+        check_settings(
+            id,
+            "stored",
+            Some(row.stored_settings),
+            run.profile.settings,
+        );
+        check_settings(id, "final", Some(row.final_settings), entry.start.settings);
+        check_profile(id, Some(row.profile), &run.profile);
+    }
 }
 
 fn check_refused(vector: &SavedVector, before: OptionsState, returned: &SavedStart) {
@@ -561,38 +560,37 @@ const fn bar(row: BarRow) -> StatusBarWait {
 }
 
 fn check_begin(vector: &SavedVector, begun: &SavedArrivalBegun) {
-    let Some(row) = &vector.begin else {
-        return;
-    };
-    let id = &vector.id;
-    let expected = ArrivalState {
-        stage: row.stage,
-        brightness: screen(row.screen, row.level),
-        count: row.count,
-        status_bar: bar(row.bar),
-    };
-    assert_eq!(begun.state, expected, "{id}: the arrival begins");
-    assert_eq!(begun.station.area, row.area, "{id}: area");
-    assert_eq!(begun.station.station, row.station, "{id}: station");
-    assert_eq!(
-        begun.start.station, row.station,
-        "{id}: the start's station"
-    );
-    assert_eq!(
-        begun.station.destination, row.start,
-        "{id}: the station request"
-    );
-    assert_eq!(begun.countdown, row.countdown, "{id}: countdown");
-    let PictureRow::GameplayPreparation = row.picture;
-    let content = station_content();
-    assert_eq!(begun.start.place, content.place, "{id}: her place");
-    assert_eq!(
-        begun.start.prior_centre, content.place,
-        "{id}: prior centre"
-    );
-    assert_eq!(begun.start.remembered, content.place, "{id}: remembered");
-    assert_eq!(begun.start.view, content.view, "{id}: view");
-    assert_eq!(begun.start.facing, Facing::Screen, "{id}: facing");
+    if let Some(row) = &vector.begin {
+        let id = &vector.id;
+        let expected = ArrivalState {
+            stage: row.stage,
+            brightness: screen(row.screen, row.level),
+            count: row.count,
+            status_bar: bar(row.bar),
+        };
+        assert_eq!(begun.state, expected, "{id}: the arrival begins");
+        assert_eq!(begun.station.area, row.area, "{id}: area");
+        assert_eq!(begun.station.station, row.station, "{id}: station");
+        assert_eq!(
+            begun.start.station, row.station,
+            "{id}: the start's station"
+        );
+        assert_eq!(
+            begun.station.destination, row.start,
+            "{id}: the station request"
+        );
+        assert_eq!(begun.countdown, row.countdown, "{id}: countdown");
+        let PictureRow::GameplayPreparation = row.picture;
+        let content = station_content();
+        assert_eq!(begun.start.place, content.place, "{id}: her place");
+        assert_eq!(
+            begun.start.prior_centre, content.place,
+            "{id}: prior centre"
+        );
+        assert_eq!(begun.start.remembered, content.place, "{id}: remembered");
+        assert_eq!(begun.start.view, content.view, "{id}: view");
+        assert_eq!(begun.start.facing, Facing::Screen, "{id}: facing");
+    }
 }
 
 fn check_carried(vector: &SavedVector, begun: &SavedArrivalBegun) {
@@ -700,34 +698,33 @@ fn check_progression(vector: &SavedVector, begun: &SavedArrivalBegun, work_count
         None,
         "{id}"
     );
-    let Some(row) = &vector.completion else {
-        return;
-    };
-    let [handon] = &row.handons;
-    let [before, at, after] = row.lights;
-    let preceding = fading.last().expect("play follows the fade");
-    for (sample, cut, actual) in [
-        (before, handon.cut.checked_sub(1), preceding),
-        (at, Some(handon.cut), last),
-        (after, handon.cut.checked_add(1), &after_handoff),
-    ] {
+    if let Some(row) = &vector.completion {
+        let [handon] = &row.handons;
+        let [before, at, after] = row.lights;
+        let preceding = fading.last().expect("play follows the fade");
+        for (sample, cut, actual) in [
+            (before, handon.cut.checked_sub(1), preceding),
+            (at, Some(handon.cut), last),
+            (after, handon.cut.checked_add(1), &after_handoff),
+        ] {
+            assert_eq!(
+                Some(sample.cut),
+                cut,
+                "{id}: expected a cut beside the hand-on"
+            );
+            assert_eq!(
+                Light::of(*actual),
+                sample.light,
+                "{id}: cut {} light",
+                sample.cut
+            );
+        }
         assert_eq!(
-            Some(sample.cut),
-            cut,
-            "{id}: expected a cut beside the hand-on"
+            begun.station.destination, handon.room,
+            "{id}: the room handed on"
         );
-        assert_eq!(
-            Light::of(*actual),
-            sample.light,
-            "{id}: cut {} light",
-            sample.cut
-        );
+        assert_eq!(work_count, row.work_count, "{id}: receiver starts");
     }
-    assert_eq!(
-        begun.station.destination, handon.room,
-        "{id}: the room handed on"
-    );
-    assert_eq!(work_count, row.work_count, "{id}: receiver starts");
 }
 
 struct Receiver {
