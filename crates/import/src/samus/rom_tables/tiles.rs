@@ -3,9 +3,7 @@ use super::animation::reached;
 use super::frame_end;
 use super::records::Poses;
 use super::records::animation::{AnimationDelays, DelayList};
-use super::records::tiles::{
-    FrameTiles, SamusTiles, TileDefinition, TileDefinitionId, definition_at_pointer,
-};
+use super::records::tiles::{FrameTiles, SamusTiles, TileDefinition, definition_at_pointer};
 use crate::reader::{Reader, Refused};
 use crate::rom::{Lorom, RomAddress};
 use data::dma::{Graphics, GraphicsRef};
@@ -88,52 +86,70 @@ pub(in crate::samus) fn load(
     poses: &Poses,
 ) -> Result<SamusTiles, Refused> {
     let read = Reader::new(rom, "Samus tile definitions");
-    let mut by_pose = Vec::with_capacity(usize::from(POSE_COUNT));
-    for index in 0..POSE_COUNT {
-        let first = read
-            .word(read.advance(ANIMATION_DEFINITIONS, usize::from(index).wrapping_mul(2))?)
-            .map_err(|error| error.in_record(&format!("pose {index}")))?;
-        let pose = PoseId(index);
-        let listed = delays.of(pose).map(DelayList::len).unwrap_or_default();
-        let count = listed.max(reached(poses, pose).map(frame_end).unwrap_or_default());
-        let frames: Vec<FramePointers> = (0..count)
-            .map_while(|frame| readable_pointers(read, first, frame))
-            .collect();
-        by_pose.push(frames);
-    }
-    let mut pointers: Vec<u16> = by_pose
+    let by_pose = (0..POSE_COUNT)
+        .map(|index| pose_pointers(read, delays, poses, index))
+        .collect::<Result<Vec<Vec<FramePointers>>, Refused>>()?;
+    let pointers: Vec<u16> = by_pose
         .iter()
         .flatten()
         .flat_map(|frame| std::iter::once(frame.top).chain(frame.bottom))
+        .collect::<std::collections::BTreeSet<u16>>()
+        .into_iter()
         .collect();
-    pointers.sort_unstable();
-    pointers.dedup();
     let definitions = pointers
         .iter()
-        .map(|&pointer| {
-            let address = RomAddress::new(BANK, pointer);
-            let bytes = read.array(address)?;
-            Ok(decode_definition(bytes))
-        })
+        .map(|&pointer| definition(read, pointer))
         .collect::<Result<Vec<TileDefinition>, Refused>>()?;
-    let id = |pointer| -> Result<TileDefinitionId, Refused> {
-        definition_at_pointer(&pointers, pointer).map_err(|why| read.refused(why))
-    };
     let frames = by_pose
         .iter()
-        .map(|frames| {
-            frames
-                .iter()
-                .map(|frame| {
-                    Ok(FrameTiles {
-                        top: id(frame.top)?,
-                        bottom: frame.bottom.map(id).transpose()?,
-                    })
-                })
-                .collect::<Result<Vec<FrameTiles>, Refused>>()
-        })
+        .map(|frames| pose_tiles(read, &pointers, frames))
         .collect::<Result<Vec<Vec<FrameTiles>>, Refused>>()?;
     Ok(SamusTiles::with_pointers(frames, pointers, definitions))
+}
+
+fn pose_pointers(
+    read: Reader<'_>,
+    delays: &AnimationDelays,
+    poses: &Poses,
+    index: u16,
+) -> Result<Vec<FramePointers>, Refused> {
+    let first = read
+        .word(read.advance(ANIMATION_DEFINITIONS, usize::from(index).wrapping_mul(2))?)
+        .map_err(|error| error.in_record(&format!("pose {index}")))?;
+    let pose = PoseId(index);
+    let listed = delays.of(pose).map(DelayList::len).unwrap_or_default();
+    let count = listed.max(reached(poses, pose).map(frame_end).unwrap_or_default());
+    Ok((0..count)
+        .map_while(|frame| readable_pointers(read, first, frame))
+        .collect())
+}
+
+fn definition(read: Reader<'_>, pointer: u16) -> Result<TileDefinition, Refused> {
+    read.array(RomAddress::new(BANK, pointer))
+        .map(decode_definition)
+}
+
+fn pose_tiles(
+    read: Reader<'_>,
+    pointers: &[u16],
+    frames: &[FramePointers],
+) -> Result<Vec<FrameTiles>, Refused> {
+    frames
+        .iter()
+        .map(|frame| frame_tiles(read, pointers, frame))
+        .collect()
+}
+
+fn frame_tiles(
+    read: Reader<'_>,
+    pointers: &[u16],
+    frame: &FramePointers,
+) -> Result<FrameTiles, Refused> {
+    let id = |pointer| definition_at_pointer(pointers, pointer).map_err(|why| read.refused(why));
+    Ok(FrameTiles {
+        top: id(frame.top)?,
+        bottom: frame.bottom.map(id).transpose()?,
+    })
 }
 
 pub fn graphics(rom: Lorom<'_>, banks: std::ops::RangeInclusive<u8>) -> Result<Graphics, Refused> {

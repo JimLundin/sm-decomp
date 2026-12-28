@@ -1,8 +1,9 @@
 use super::{
-    FrameTiles, GRAPHICS_BANKS, POSE_COUNT, PoseId, SamusTiles, TileDefinition, TileDefinitionId,
-    decode_definition, load,
+    FrameTiles, GRAPHICS_BANKS, POSE_COUNT, PoseId, SamusTiles, TileDefinition, decode_definition,
+    load,
 };
 use crate::samus::rom_tables::records::animation::AnimationFrame;
+use crate::samus::rom_tables::records::tiles::TileDefinitionId;
 use data::dma::{Graphics, GraphicsRef};
 
 #[test]

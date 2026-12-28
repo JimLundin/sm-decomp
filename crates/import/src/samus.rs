@@ -59,23 +59,25 @@ pub(crate) struct ImportedArt {
 pub(crate) fn pose_content(poses: &Poses) -> Result<Vec<PoseContent>, Refused> {
     map::MAP
         .iter()
-        .map(|entry| {
-            let definition = poses
-                .get(entry.id)
-                .ok_or_else(|| Refused::new("selectable pose content", Why::Unknown))?;
-            Ok(PoseContent {
-                pose: entry.key,
-                radius: types::Radius {
-                    x: Wrapping(5),
-                    y: Wrapping(u16::from(definition.y_radius)),
-                },
-                cannon_heading: match definition.shot {
-                    Shot::Fires(direction) => Some(direction),
-                    Shot::Withheld(_) => None,
-                },
-            })
-        })
+        .map(|entry| entry_content(poses, entry))
         .collect()
+}
+
+fn entry_content(poses: &Poses, entry: &map::Entry) -> Result<PoseContent, Refused> {
+    let definition = poses
+        .get(entry.id)
+        .ok_or_else(|| Refused::new("selectable pose content", Why::Unknown))?;
+    Ok(PoseContent {
+        pose: entry.key,
+        radius: types::Radius {
+            x: Wrapping(5),
+            y: Wrapping(u16::from(definition.y_radius)),
+        },
+        cannon_heading: match definition.shot {
+            Shot::Fires(direction) => Some(direction),
+            Shot::Withheld(_) => None,
+        },
+    })
 }
 
 struct StandingArt {
@@ -130,8 +132,7 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
     let clips = map::MAP
         .iter()
         .map(|entry| {
-            let frames = frames(tables, entry.id, &mut pools)?;
-            Ok(PoseArt {
+            frames(tables, entry.id, &mut pools).map(|frames| PoseArt {
                 figure: entry.figure(),
                 frames,
             })
@@ -139,17 +140,8 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
         .collect::<Result<Vec<PoseArt>, Refused>>()?;
     let unkeyed = (0..POSE_COUNT)
         .map(PoseId)
-        .filter(|&id| {
-            map::key_of(id).is_none()
-                && tables.poses.get(id).is_some()
-                && tables.delays.of(id).is_some()
-        })
-        .map(|id| {
-            Ok(Unkeyed {
-                id,
-                frames: frames(tables, id, &mut pools)?,
-            })
-        })
+        .filter(|&id| is_unkeyed(tables, id))
+        .map(|id| frames(tables, id, &mut pools).map(|frames| Unkeyed { id, frames }))
         .collect::<Result<Vec<Unkeyed>, Refused>>()?;
     SamusAssets::new(
         SpriteSheet {
@@ -161,6 +153,10 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
         CHEST,
     )
     .map_err(|fault| Refused::new(fault, Why::Layout))
+}
+
+fn is_unkeyed(tables: &Tables, id: PoseId) -> bool {
+    map::key_of(id).is_none() && tables.poses.get(id).is_some() && tables.delays.of(id).is_some()
 }
 
 fn checked_uploads(tables: &Tables) -> Result<Vec<TileUpload>, Refused> {
