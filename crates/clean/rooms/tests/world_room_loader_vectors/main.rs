@@ -581,70 +581,207 @@ fn cells(name: CellPictures) -> RoomCells {
     RoomCells::new(COLUMNS, cells).unwrap()
 }
 
-struct NamedNumber<T> {
+struct NamedNumber {
     name: &'static str,
-    number: T,
+    number: u16,
 }
 
-impl<T> NamedNumber<T> {
-    const fn new(name: &'static str, number: T) -> Self {
-        Self { name, number }
-    }
+struct NamedSet {
+    name: &'static str,
+    number: u8,
 }
 
-const ROOMS: [NamedNumber<u16>; 22] = [
-    NamedNumber::new("Hall", 1),
-    NamedNumber::new("BadTiles", 2),
-    NamedNumber::new("BadSpecies", 3),
-    NamedNumber::new("BadScreens", 4),
-    NamedNumber::new("BadPlace", 5),
-    NamedNumber::new("BadExit", 6),
-    NamedNumber::new("Vast", 7),
-    NamedNumber::new("BadPart", 8),
-    NamedNumber::new("BadFamily", 9),
-    NamedNumber::new("Attic", 10),
-    NamedNumber::new("Flat", 11),
-    NamedNumber::new("BadSlope", 12),
-    NamedNumber::new("FarSlope", 13),
-    NamedNumber::new("MarklessDoor", 14),
-    NamedNumber::new("UnlistedDoor", 15),
-    NamedNumber::new("ExitNowhere", 16),
-    NamedNumber::new("BadAnswer", 17),
-    NamedNumber::new("FarBoth", 18),
-    NamedNumber::new("MixedDoors", 19),
-    NamedNumber::new("BadOwner", 20),
-    NamedNumber::new("BadGlow", 21),
-    NamedNumber::new("Hazy", 22),
+const ROOMS: &[NamedNumber; 22] = &[
+    NamedNumber {
+        name: "Hall",
+        number: 1,
+    },
+    NamedNumber {
+        name: "BadTiles",
+        number: 2,
+    },
+    NamedNumber {
+        name: "BadSpecies",
+        number: 3,
+    },
+    NamedNumber {
+        name: "BadScreens",
+        number: 4,
+    },
+    NamedNumber {
+        name: "BadPlace",
+        number: 5,
+    },
+    NamedNumber {
+        name: "BadExit",
+        number: 6,
+    },
+    NamedNumber {
+        name: "Vast",
+        number: 7,
+    },
+    NamedNumber {
+        name: "BadPart",
+        number: 8,
+    },
+    NamedNumber {
+        name: "BadFamily",
+        number: 9,
+    },
+    NamedNumber {
+        name: "Attic",
+        number: 10,
+    },
+    NamedNumber {
+        name: "Flat",
+        number: 11,
+    },
+    NamedNumber {
+        name: "BadSlope",
+        number: 12,
+    },
+    NamedNumber {
+        name: "FarSlope",
+        number: 13,
+    },
+    NamedNumber {
+        name: "MarklessDoor",
+        number: 14,
+    },
+    NamedNumber {
+        name: "UnlistedDoor",
+        number: 15,
+    },
+    NamedNumber {
+        name: "ExitNowhere",
+        number: 16,
+    },
+    NamedNumber {
+        name: "BadAnswer",
+        number: 17,
+    },
+    NamedNumber {
+        name: "FarBoth",
+        number: 18,
+    },
+    NamedNumber {
+        name: "MixedDoors",
+        number: 19,
+    },
+    NamedNumber {
+        name: "BadOwner",
+        number: 20,
+    },
+    NamedNumber {
+        name: "BadGlow",
+        number: 21,
+    },
+    NamedNumber {
+        name: "Hazy",
+        number: 22,
+    },
 ];
-const DOORWAYS: [NamedNumber<u16>; 7] = [
-    NamedNumber::new("IntoShaft", 1),
-    NamedNumber::new("FromVault", 2),
-    NamedNumber::new("IntoVast", 3),
-    NamedNumber::new("IntoAttic", 4),
-    NamedNumber::new("IntoCellar", 5),
-    NamedNumber::new("Nowhere", 6),
-    NamedNumber::new("IntoHazy", 7),
+const DOORWAYS: &[NamedNumber; 7] = &[
+    NamedNumber {
+        name: "IntoShaft",
+        number: 1,
+    },
+    NamedNumber {
+        name: "FromVault",
+        number: 2,
+    },
+    NamedNumber {
+        name: "IntoVast",
+        number: 3,
+    },
+    NamedNumber {
+        name: "IntoAttic",
+        number: 4,
+    },
+    NamedNumber {
+        name: "IntoCellar",
+        number: 5,
+    },
+    NamedNumber {
+        name: "Nowhere",
+        number: 6,
+    },
+    NamedNumber {
+        name: "IntoHazy",
+        number: 7,
+    },
 ];
-const SPECIES: [NamedNumber<u16>; 8] = [
-    NamedNumber::new("Drone", 1),
-    NamedNumber::new("Vent", 2),
-    NamedNumber::new("Hatch", 3),
-    NamedNumber::new("Lamp", 4),
-    NamedNumber::new("Crawler", 5),
-    NamedNumber::new("Ghost", 6),
-    NamedNumber::new("Wisp", 7),
-    NamedNumber::new("Flare", 8),
+const SPECIES: &[NamedNumber; 8] = &[
+    NamedNumber {
+        name: "Drone",
+        number: 1,
+    },
+    NamedNumber {
+        name: "Vent",
+        number: 2,
+    },
+    NamedNumber {
+        name: "Hatch",
+        number: 3,
+    },
+    NamedNumber {
+        name: "Lamp",
+        number: 4,
+    },
+    NamedNumber {
+        name: "Crawler",
+        number: 5,
+    },
+    NamedNumber {
+        name: "Ghost",
+        number: 6,
+    },
+    NamedNumber {
+        name: "Wisp",
+        number: 7,
+    },
+    NamedNumber {
+        name: "Flare",
+        number: 8,
+    },
 ];
-const ACTOR_OWNERS: [NamedNumber<u8>; 9] = [
-    NamedNumber::new("DroneOwner", D_SET),
-    NamedNumber::new("VentOwner", V_SET),
-    NamedNumber::new("HatchOwner", V_SET),
-    NamedNumber::new("LampOwner", L_SET),
-    NamedNumber::new("GhostOwner", L_SET),
-    NamedNumber::new("CrawlerOwner", L_SET),
-    NamedNumber::new("WispOwner", L_SET),
-    NamedNumber::new("MixedDroneOwner", SUIT_SET),
-    NamedNumber::new("FlareOwner", L_SET),
+const ACTOR_OWNERS: &[NamedSet; 9] = &[
+    NamedSet {
+        name: "DroneOwner",
+        number: D_SET,
+    },
+    NamedSet {
+        name: "VentOwner",
+        number: V_SET,
+    },
+    NamedSet {
+        name: "HatchOwner",
+        number: V_SET,
+    },
+    NamedSet {
+        name: "LampOwner",
+        number: L_SET,
+    },
+    NamedSet {
+        name: "GhostOwner",
+        number: L_SET,
+    },
+    NamedSet {
+        name: "CrawlerOwner",
+        number: L_SET,
+    },
+    NamedSet {
+        name: "WispOwner",
+        number: L_SET,
+    },
+    NamedSet {
+        name: "MixedDroneOwner",
+        number: SUIT_SET,
+    },
+    NamedSet {
+        name: "FlareOwner",
+        number: L_SET,
+    },
 ];
 const STRAY_OWNER: &str = "StrayOwner";
 const FLASHING_SET: u8 = 0;
@@ -775,7 +912,7 @@ const RUST: TilesetId = TilesetId(2);
 const GLASS: TilesetId = TilesetId(3);
 const DOOR_TOP: [u16; 2] = [31, 8];
 
-fn named_number(table: &[NamedNumber<u16>], name: &str) -> u16 {
+fn named_number(table: &[NamedNumber], name: &str) -> u16 {
     let found = table
         .iter()
         .find(|row| row.name == name)
@@ -785,15 +922,15 @@ fn named_number(table: &[NamedNumber<u16>], name: &str) -> u16 {
 }
 
 fn room_id(name: &str) -> RoomId {
-    RoomId(named_number(&ROOMS, name))
+    RoomId(named_number(ROOMS, name))
 }
 
 fn doorway(name: &str) -> DoorwayId {
-    DoorwayId(named_number(&DOORWAYS, name))
+    DoorwayId(named_number(DOORWAYS, name))
 }
 
 fn species(name: &str) -> Species {
-    Species(named_number(&SPECIES, name))
+    Species(named_number(SPECIES, name))
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -1118,12 +1255,15 @@ fn stand_in(at: [u16; 2]) -> Vec<Placement> {
 }
 
 struct NamedRoomPlan {
-    name: &'static str,
+    name: String,
     plan: RoomPlan,
 }
 
-fn named_room(name: &'static str, plan: RoomPlan) -> NamedRoomPlan {
-    NamedRoomPlan { name, plan }
+fn named_room(name: &str, plan: RoomPlan) -> NamedRoomPlan {
+    NamedRoomPlan {
+        name: name.to_owned(),
+        plan,
+    }
 }
 
 fn door_faults() -> Vec<NamedRoomPlan> {
@@ -1434,7 +1574,7 @@ fn plans() -> LoaderPlans {
         .chain(door_faults())
         .chain(slope_faults())
         .chain(species_faults())
-        .map(|row| (room_id(row.name), row.plan))
+        .map(|row| (room_id(&row.name), row.plan))
         .collect();
     let named_starts = named_starts();
     LoaderPlans {
@@ -2361,7 +2501,7 @@ fn prepared_geometry_refuses_only_the_selected_version_in_load_order() {
         .into_iter()
         .find(|vector| vector.id == "RL-passage-whole")
         .unwrap();
-    let prepared = with_preset_hall_screens(content());
+    let prepared = with_preset_screens(content());
     assert_eq!(run(&vector, &prepared).seen.refused, None);
 
     let updated = with_hall_crawlers(prepared);
@@ -2370,6 +2510,14 @@ fn prepared_geometry_refuses_only_the_selected_version_in_load_order() {
         Some(RoomLoadRefusal::FamilyNotTaken)
     );
 
+    let after_ridley = icy_after_ridley(vector, &updated);
+    assert_eq!(
+        run(&after_ridley, &with_glass_hall(updated)).seen.refused,
+        Some(RoomLoadRefusal::UnknownTileset)
+    );
+}
+
+fn icy_after_ridley(vector: Vector, updated: &LoaderContent) -> Vector {
     let whole = vector.before;
     let icy = Vector {
         before: Before {
@@ -2379,7 +2527,7 @@ fn prepared_geometry_refuses_only_the_selected_version_in_load_order() {
         ..vector
     };
     assert_eq!(
-        run(&icy, &updated).seen.refused,
+        run(&icy, updated).seen.refused,
         Some(RoomLoadRefusal::NoBeamColours)
     );
     let icy_before = icy.before;
@@ -2391,17 +2539,13 @@ fn prepared_geometry_refuses_only_the_selected_version_in_load_order() {
         ..icy
     };
     assert_eq!(
-        run(&after_ridley, &updated).seen.refused,
+        run(&after_ridley, updated).seen.refused,
         Some(RoomLoadRefusal::ScreensNotRoomSize)
     );
-
-    assert_eq!(
-        run(&after_ridley, &with_glass_hall(updated)).seen.refused,
-        Some(RoomLoadRefusal::UnknownTileset)
-    );
+    after_ridley
 }
 
-fn with_preset_hall_screens(content: LoaderContent) -> LoaderContent {
+fn with_preset_screens(content: LoaderContent) -> LoaderContent {
     let mut plans = content.into_plans();
     let room = plans.rooms.get_mut(&room_id("Hall")).unwrap();
     room.versions[0].plan.screens = ScreensAtStart::Preset(Vec::new());
