@@ -122,20 +122,13 @@ impl<T, const N: usize> Slots<T, N> {
             let mut occupied = self.occupied().map(|(slot, _)| slot);
             core::array::from_fn(|_| occupied.next())
         };
-        let visits = scheduled.into_iter().flatten();
-        match self.family.turns {
-            TurnOrder::Ascending => self.visit(visits, &mut turn),
-            TurnOrder::Descending => self.visit(visits.rev(), &mut turn),
-        }
-    }
-
-    fn visit<A: IntoIterator<Item = T>>(
-        &mut self,
-        visits: impl Iterator<Item = Slot>,
-        turn: &mut impl FnMut(Slot, T) -> Turned<T, A>,
-    ) {
-        for slot in visits {
-            self.visit_slot(slot, turn);
+        let order = self.family.turns;
+        let mut visits = scheduled.into_iter().flatten();
+        while let Some(slot) = match order {
+            TurnOrder::Ascending => visits.next(),
+            TurnOrder::Descending => visits.next_back(),
+        } {
+            self.visit_slot(slot, &mut turn);
         }
     }
 
