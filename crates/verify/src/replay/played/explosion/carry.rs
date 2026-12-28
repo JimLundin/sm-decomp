@@ -56,7 +56,10 @@ fn departure_placement(record: &FrameRecord) -> Result<DeparturePlacement, Outco
         .ok()
         .and_then(|id| Area::try_from(id).ok())
         .ok_or_else(|| data_failure(Some(record.index), "departure area"))?;
-    let (placement, door) = crate::replay::landing_site::placement(record)?;
+    let crate::replay::landing_site::RecordedRoom {
+        placement,
+        entry_door: door,
+    } = crate::replay::landing_site::placement(record)?;
     Ok(DeparturePlacement {
         room: Room {
             placement,
