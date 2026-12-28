@@ -121,6 +121,17 @@ struct HudCursor {
 }
 
 impl HudCursor {
+    fn origin(wram: &[u8]) -> Result<Self, Outcome> {
+        Ok(Self {
+            countdown: CountdownInputs {
+                runs: hud::countdown_runs(wram, wram)?,
+                start: None,
+                finished: hud::finished_frames(wram)?,
+            },
+            counts: hud::stock_at_start(wram)?.counts,
+        })
+    }
+
     fn after(self, ammunition: EnumMap<Ammo, Stock>) -> Self {
         let counts = ammunition.map(stock_count);
         let CountdownInputs {
@@ -150,6 +161,20 @@ pub(crate) fn load(
         wram: origin_wram,
     } = origin;
     let source: HudOperands = file.read(native)?;
+    schedule(&source, window, origin_pin)?;
+    let empty = HudTape {
+        cursor: HudCursor::origin(origin_wram)?,
+        frames: Vec::with_capacity(source.opportunity.len()),
+    };
+    let initial = hud::status(origin_wram)?;
+    let HudTape { frames, .. } = source
+        .opportunity
+        .into_iter()
+        .try_fold(empty, |tape, observed| tape.read(observed, initial))?;
+    Ok(frames)
+}
+
+fn schedule(source: &HudOperands, window: &Window<'_>, origin_pin: &str) -> Result<(), Outcome> {
     if source.format != "ceres-health-hud-operands-v2"
         || source.row != window.row
         || source.initial_cut != window.origin
@@ -165,23 +190,24 @@ pub(crate) fn load(
             "Health HUD origin or schedule",
         ))
     } else {
-        let opportunities = source.opportunity;
-        let mut cursor = HudCursor {
-            countdown: CountdownInputs {
-                runs: hud::countdown_runs(origin_wram, origin_wram)?,
-                start: None,
-                finished: hud::finished_frames(origin_wram)?,
-            },
-            counts: hud::stock_at_start(origin_wram)?.counts,
-        };
-        let initial = hud::status(origin_wram)?;
-        let mut frames = Vec::with_capacity(opportunities.len());
-        for observed in opportunities {
-            let frame = inputs(observed, cursor.counts, cursor.countdown, initial)?;
-            cursor = cursor.after(frame.supplies.ammunition);
-            frames.push(frame);
-        }
-        Ok(frames)
+        Ok(())
+    }
+}
+
+struct HudTape {
+    cursor: HudCursor,
+    frames: Vec<FrameInputs>,
+}
+
+impl HudTape {
+    fn read(mut self, observed: Opportunity, initial: hud::HudStatus) -> Result<Self, Outcome> {
+        let frame = inputs(observed, self.cursor.counts, self.cursor.countdown, initial)?;
+        let cursor = self.cursor.after(frame.supplies.ammunition);
+        self.frames.push(frame);
+        Ok(Self {
+            cursor,
+            frames: self.frames,
+        })
     }
 }
 
@@ -205,92 +231,128 @@ fn inputs(
         map,
         status,
     } = observed;
-    let TapeStatus {
-        energy_capacity,
-        reserve_mode,
-        reserve_energy,
-        missiles,
-        super_missiles,
-        power_bombs,
-        muted_by: Absent::None,
-        collected: Absent::None,
-        dropped_before,
-        dropped_after,
-    } = status;
-    if data::room::Area::try_from(map.area) != Ok(data::room::Area::Ceres) {
-        return Err(data_failure(
-            Some(end_cut),
-            "Health tail HUD frame premises",
-        ));
-    }
-    if controls.item_switch != ItemSwitchEligibility::CanSwitch {
-        return Err(data_failure(Some(end_cut), "Health tail HUD who moves her"));
-    }
-    let stock = |[count, capacity]: [u16; 2]| Stock { count, capacity };
-    let whole = |count| {
-        WholeEnergy::new(count).ok_or_else(|| data_failure(Some(end_cut), "Health tail HUD energy"))
-    };
-    let pair = |[x, y]: [u16; 2]| Pair { x, y };
-    let [x, y] = map.room_cell;
-    let mut equipped = types::Set::default();
-    if controls.grapple_beam == Possession::Owned {
-        equipped.insert(types::Item::GrappleBeam);
-    }
-    if controls.x_ray_scope == Possession::Owned {
-        equipped.insert(types::Item::XRayScope);
-    }
+    premises(&map, &controls, end_cut)?;
     Ok(FrameInputs {
         frame: FrameCount(frame_count),
         stock_at_start: StockAtStart {
             counts: counts_at_start,
-            equipped,
+            equipped: equipped(&controls),
         },
         moved_by: MovedBy::Player,
-        controls: Controls {
-            select: match controls.select {
-                Select::NotPressed => SelectButton::NotPressed,
-                Select::Pressed => SelectButton::Pressed,
-            },
-            cancel: match controls.cancel {
-                Cancel::NotPressed => CancelButton::NotPressed,
-                Cancel::Pressed => CancelButton::Pressed,
-                Cancel::Held => CancelButton::Held,
-            },
-            facing: Facing::Left,
-        },
-        mini_map: MiniMapInputs {
-            runs: map.runs,
-            turned_on: map.turned_on,
-            position: pair(map.position),
-            room: Room {
-                cell: Pair { x, y },
-                blocks: pair(map.room_blocks),
-            },
-            map_collected: map.map_collected,
-        },
+        controls: buttons(&controls),
+        mini_map: mini_map(&map),
         energy,
-        supplies: Supplies {
-            energy_capacity: whole(energy_capacity)?,
-            reserve: Reserve {
-                energy: whole(reserve_energy)?,
-                capacity: origin.reserve.capacity,
-                mode: match reserve_mode {
-                    Refill::Auto => ReserveMode::Automatic,
-                    Refill::Manual => ReserveMode::Manual,
-                },
-            },
-            ammunition: enum_map::enum_map! {
-                Ammo::Missiles => stock(missiles),
-                Ammo::SuperMissiles => stock(super_missiles),
-                Ammo::PowerBombs => stock(power_bombs),
-            },
-        },
+        supplies: supplies(&status, origin.reserve.capacity, end_cut)?,
         mother_brain_falls: map.mother_brain_falls,
         collected: None,
         click_context: ClickContext::Unrestricted,
-        dropped_before_status_bar: dropped(dropped_before),
-        dropped_after_status_bar: dropped(dropped_after),
+        dropped_before_status_bar: dropped(status.dropped_before),
+        dropped_after_status_bar: dropped(status.dropped_after),
         countdown,
+    })
+}
+
+fn premises(map: &MapPremises, controls: &TapeControls, end_cut: u64) -> Result<(), Outcome> {
+    if data::room::Area::try_from(map.area) == Ok(data::room::Area::Ceres) {
+        mover(controls, end_cut)
+    } else {
+        Err(data_failure(
+            Some(end_cut),
+            "Health tail HUD frame premises",
+        ))
+    }
+}
+
+fn mover(controls: &TapeControls, end_cut: u64) -> Result<(), Outcome> {
+    if controls.item_switch == ItemSwitchEligibility::CanSwitch {
+        Ok(())
+    } else {
+        Err(data_failure(Some(end_cut), "Health tail HUD who moves her"))
+    }
+}
+
+fn equipped(controls: &TapeControls) -> types::Set<types::Item> {
+    [
+        owned(controls.grapple_beam, types::Item::GrappleBeam),
+        owned(controls.x_ray_scope, types::Item::XRayScope),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+const fn buttons(controls: &TapeControls) -> Controls {
+    Controls {
+        select: match controls.select {
+            Select::NotPressed => SelectButton::NotPressed,
+            Select::Pressed => SelectButton::Pressed,
+        },
+        cancel: match controls.cancel {
+            Cancel::NotPressed => CancelButton::NotPressed,
+            Cancel::Pressed => CancelButton::Pressed,
+            Cancel::Held => CancelButton::Held,
+        },
+        facing: Facing::Left,
+    }
+}
+
+const fn owned(possession: Possession, item: types::Item) -> Option<types::Item> {
+    match possession {
+        Possession::Owned => Some(item),
+        Possession::Missing => None,
+    }
+}
+
+const fn stock([count, capacity]: [u16; 2]) -> Stock {
+    Stock { count, capacity }
+}
+
+const fn pair([x, y]: [u16; 2]) -> Pair<u16> {
+    Pair { x, y }
+}
+
+fn mini_map(map: &MapPremises) -> MiniMapInputs {
+    let [x, y] = map.room_cell;
+    MiniMapInputs {
+        runs: map.runs,
+        turned_on: map.turned_on,
+        position: pair(map.position),
+        room: Room {
+            cell: Pair { x, y },
+            blocks: pair(map.room_blocks),
+        },
+        map_collected: map.map_collected,
+    }
+}
+
+fn supplies(
+    status: &TapeStatus,
+    reserve_capacity: WholeEnergy,
+    end_cut: u64,
+) -> Result<Supplies, Outcome> {
+    let TapeStatus {
+        muted_by: Absent::None,
+        collected: Absent::None,
+        ..
+    } = status;
+    let whole = |count| {
+        WholeEnergy::new(count).ok_or_else(|| data_failure(Some(end_cut), "Health tail HUD energy"))
+    };
+    Ok(Supplies {
+        energy_capacity: whole(status.energy_capacity)?,
+        reserve: Reserve {
+            energy: whole(status.reserve_energy)?,
+            capacity: reserve_capacity,
+            mode: match status.reserve_mode {
+                Refill::Auto => ReserveMode::Automatic,
+                Refill::Manual => ReserveMode::Manual,
+            },
+        },
+        ammunition: EnumMap::from_array([
+            stock(status.missiles),
+            stock(status.super_missiles),
+            stock(status.power_bombs),
+        ]),
     })
 }
 
