@@ -200,7 +200,7 @@ impl PreparedMap {
 
     #[must_use]
     pub fn filled(cell: MapCell) -> Self {
-        Self(vec![cell; MAP_CELLS])
+        Self(std::iter::repeat_n(cell, MAP_CELLS).collect())
     }
 
     #[must_use]

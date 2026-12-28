@@ -5,7 +5,7 @@ use actors::population::roster::{RoomActor, StationActor, StationProgress};
 use actors::population::stage::{ColourSet, Stage};
 use actors::vent::VentPhase;
 use actors::{PopulationPlacement, answer_population};
-use enum_map::enum_map;
+use enum_map::EnumMap;
 use play::{LoadedPassageRoom, RoomSequences, passage_load_handoff};
 use rooms::doors::{
     Arrival, ArrivalPlacement, Axis, ColourGroup, ContentsOpportunity, ContentsProgress, Door,
@@ -372,6 +372,12 @@ impl NamedFieldRestore {
     }
 }
 
+const fn door_colours(set: ColourSet) -> SeenColours {
+    match set {
+        ColourSet::Calm | ColourSet::Escape => SeenColours::BLACK,
+    }
+}
+
 fn colour_sets() -> PopulationColourSets {
     let actor_owner = |name| {
         let ColourOwner::Actor(owner) = owner(name) else {
@@ -380,10 +386,7 @@ fn colour_sets() -> PopulationColourSets {
         owner
     };
     PopulationColourSets {
-        doors: enum_map! {
-            ColourSet::Calm => SeenColours::BLACK,
-            ColourSet::Escape => SeenColours::BLACK,
-        },
+        doors: EnumMap::from_fn(door_colours),
         ridley_room: RidleyRoomColours {
             baby: SeenColours::BLACK,
             his_door: SeenColours::BLACK,
