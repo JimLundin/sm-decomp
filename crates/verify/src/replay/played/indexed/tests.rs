@@ -20,5 +20,8 @@ fn a_played_window_belongs_to_its_provider() {
             DoorAppend { cut: 14, cursor: 4 },
         ],
     });
-    assert!(matches!(flyby.validate(), Err(IndexFault::InvalidCase(id)) if id == flyby.id));
+    assert_eq!(
+        flyby.validate().err(),
+        Some(IndexFault::InvalidCase(flyby.id))
+    );
 }

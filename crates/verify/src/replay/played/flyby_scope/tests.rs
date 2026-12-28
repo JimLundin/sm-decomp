@@ -132,14 +132,16 @@ impl HeldFlyby {
         };
         let turn = find("ridley.flyby.turn");
         if let Some(previous) = &self.previous {
-            assert!(held.contains(&previous.tile));
-            assert!(held.contains(&previous.turn));
+            assert_ne!(held.iter().position(|field| field == &previous.tile), None);
+            assert_ne!(held.iter().position(|field| field == &previous.turn), None);
             self.turns_changed = self
                 .turns_changed
                 .saturating_add(usize::from(previous.turn != turn));
         }
-        assert!(held.contains(&ridley::flyby::SoundOffer::Quiet.observation()?));
-        assert!(held.contains(&ridley::flyby::PushOffer::Unchanged.observation()?));
+        let quiet = ridley::flyby::SoundOffer::Quiet.observation()?;
+        assert_ne!(held.iter().position(|field| field == &quiet), None);
+        let unchanged = ridley::flyby::PushOffer::Unchanged.observation()?;
+        assert_ne!(held.iter().position(|field| field == &unchanged), None);
         self.previous = Some(FlybyPicture {
             tile: find("ridley.flyby.tiles.0"),
             turn,

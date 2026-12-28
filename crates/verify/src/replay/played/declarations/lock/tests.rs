@@ -179,10 +179,8 @@ fn the_committed_runs_agree_with_the_lock() {
     let mut listed = |listed: Listed| super::listed(&lock, &mut seeds, &listed.validated()?, "any");
     let runs = super::runs(&root, &mut Seeds::new(&root), "any");
     assert_eq!(Listed::parse(&text).and_then(&mut listed), runs);
-    assert!(
-        matches!(&runs, Ok(loaded) if !loaded.is_empty()),
-        "{runs:?}"
-    );
+    assert_eq!(runs.as_ref().err(), None, "{runs:?}");
+    assert_ne!(runs.as_ref().map(Vec::len), Ok(0), "{runs:?}");
     let count = Listed::parse(&text).unwrap().run.len();
     assert_eq!(runs.as_ref().map(Vec::len), Ok(count));
     for fault in [
