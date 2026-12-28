@@ -660,15 +660,24 @@ struct ObservedFrame {
     outputs: FrameOutputs,
 }
 
-fn play_observing(
+#[derive(Clone, Copy)]
+struct Waiting {
     state: Appearance,
-    (frame, waiting): (&AppearanceFrame, SoundsWaiting),
+    sounds: SoundsWaiting,
+}
+
+fn play_observing(
+    waiting: Waiting,
+    frame: &AppearanceFrame,
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
 ) -> ObservedFrame {
     let (after, outputs) = update(
-        kept(state),
-        (frame, player::appearance::BoostSound::Observed(waiting)),
+        kept(waiting.state),
+        (
+            frame,
+            player::appearance::BoostSound::Observed(waiting.sounds),
+        ),
         content,
         rules,
     )
@@ -685,7 +694,11 @@ fn play(
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
 ) -> ObservedFrame {
-    play_observing(state, (frame, SoundsWaiting::NONE), content, rules)
+    let waiting = Waiting {
+        state,
+        sounds: SoundsWaiting::NONE,
+    };
+    play_observing(waiting, frame, content, rules)
 }
 
 struct FigureClip<'a> {
@@ -836,10 +849,12 @@ enum ClipRole {
 
 fn moving_content<'a>(id: &str, given: &VectorInputs, library: &'a Library) -> VectorContent<'a> {
     let inputs = inputs(given);
-    assert!(
-        inputs.figure != inputs.figure_after || given.clip_after.is_none(),
-        "{id}: expected one clip for one figure"
-    );
+    if inputs.figure == inputs.figure_after {
+        assert_eq!(
+            given.clip_after, None,
+            "{id}: expected one clip for one figure"
+        );
+    }
     let following_name = given.clip_after.as_deref().or(given.clip.as_deref());
     let starting_name = given.clip.as_deref();
     let clips = [ClipRole::Starting, ClipRole::Following]
@@ -893,8 +908,11 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
         vector.id
     );
     let ObservedFrame { after, outputs } = play_observing(
-        before,
-        (&frame, sounds_waiting(given.sounds_waiting)),
+        Waiting {
+            state: before,
+            sounds: sounds_waiting(given.sounds_waiting),
+        },
+        &frame,
         &content,
         &rules(&vector.rules),
     );
@@ -939,6 +957,15 @@ fn every_vector_passes() {
     assert_eq!(count, file.vector.len());
 }
 
+fn fixed_entries(vector: &Vector) -> Vec<String> {
+    vector
+        .entries
+        .iter()
+        .filter(|entry| !PARAMETERS.contains(&entry.as_str()))
+        .map(|entry| format!("{}: {entry}", vector.id))
+        .collect()
+}
+
 #[test]
 fn every_adjusted_vector_exercises_parameters() {
     let AppearanceVectors { file, .. } = read_file();
@@ -946,13 +973,7 @@ fn every_adjusted_vector_exercises_parameters() {
         .vector
         .iter()
         .filter(|vector| rules(&vector.rules) != AppearanceRules::VANILLA)
-        .flat_map(|vector| {
-            vector
-                .entries
-                .iter()
-                .filter(|entry| !PARAMETERS.contains(&entry.as_str()))
-                .map(|entry| format!("{}: {entry}", vector.id))
-        })
+        .flat_map(fixed_entries)
         .collect();
     assert_eq!(
         fixed.len(),
@@ -1020,22 +1041,21 @@ fn part_of(kind: OpportunityKind) -> FramePart {
 }
 
 fn check_contact(outputs: &FrameOutputs, frame: &AppearanceFrame, at_start: Animation, id: &str) {
-    let Some(contact) = outputs.contact else {
-        return;
-    };
-    assert_eq!(
-        contact.figure.pose.action,
-        Action::Running,
-        "{id}: expected the contact of a run"
-    );
-    assert_eq!(
-        contact.figure, frame.inputs.figure,
-        "{id}: expected the contact's figure to be hers as the frame starts"
-    );
-    assert_eq!(
-        contact.progress, at_start.progress,
-        "{id}: expected the contact's progress to be hers as the frame starts"
-    );
+    if let Some(contact) = outputs.contact {
+        assert_eq!(
+            contact.figure.pose.action,
+            Action::Running,
+            "{id}: expected the contact of a run"
+        );
+        assert_eq!(
+            contact.figure, frame.inputs.figure,
+            "{id}: expected the contact's figure to be hers as the frame starts"
+        );
+        assert_eq!(
+            contact.progress, at_start.progress,
+            "{id}: expected the contact's progress to be hers as the frame starts"
+        );
+    }
 }
 
 fn run_opportunity(vector: &OpportunityVector, library: &Library) {
@@ -1046,8 +1066,11 @@ fn run_opportunity(vector: &OpportunityVector, library: &Library) {
     let frame = frame(given, set_of([part]));
     let content = moving_content(id, given, library);
     let ObservedFrame { after, outputs } = play_observing(
-        before,
-        (&frame, sounds_waiting(given.sounds_waiting)),
+        Waiting {
+            state: before,
+            sounds: sounds_waiting(given.sounds_waiting),
+        },
+        &frame,
         &content,
         &AppearanceRules::VANILLA,
     );
@@ -1099,7 +1122,11 @@ fn frame_parts(names: &[PartName], id: &str) -> Set<FramePart> {
     let mut parts = Set::<FramePart>::default();
     for &name in names {
         let part = frame_part(name);
-        assert!(!parts.contains(part), "{id}: expected {part:?} once");
+        assert_eq!(
+            parts.membership(part),
+            types::Membership::Absent,
+            "{id}: expected {part:?} once"
+        );
         parts.insert(part);
     }
     parts
@@ -1116,8 +1143,11 @@ fn run_work(work: &AppearanceWork, library: &Library) {
     let unnamed = Appearance::initialized(whole_energy(work.inputs.energy));
     let before = before_state(&work.before, unnamed);
     let ObservedFrame { after, outputs } = play_observing(
-        before,
-        (&frame, sounds_waiting(work.inputs.sounds_waiting)),
+        Waiting {
+            state: before,
+            sounds: sounds_waiting(work.inputs.sounds_waiting),
+        },
+        &frame,
         &content,
         &AppearanceRules::VANILLA,
     );

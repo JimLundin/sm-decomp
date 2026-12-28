@@ -157,6 +157,16 @@ struct MountedClip {
     replacement: Clip,
 }
 
+impl MountedClip {
+    fn new(figure: Figure, [original, replacement]: [Clip; 2]) -> Self {
+        Self {
+            figure,
+            original,
+            replacement,
+        }
+    }
+}
+
 struct MountedLooks<'a> {
     base: VectorContent<'a>,
     alternate: VectorContent<'a>,
@@ -220,28 +230,10 @@ impl ProgramLookVector {
                 .chain(self.replacement.values())
                 .flat_map(|rows| rows.by_step.values()),
         );
-        let mut mounted_clips = Vec::new();
-        for (name, figure) in figures {
-            let table = self
-                .clips
-                .get(name)
-                .or_else(|| tables.get(name))
-                .expect("expected a defined clip");
-            let mounted = self
-                .base
-                .get(name)
-                .into_iter()
-                .flat_map(|rows| by_step(rows, &labels));
-            let original = clip(table, mounted);
-            let mut adjusted = original.clone();
-            replace(&mut adjusted, self.replacement.get(name), &labels, name);
-            assert_same_playback(&original, &adjusted);
-            mounted_clips.push(MountedClip {
-                figure,
-                original,
-                replacement: adjusted,
-            });
-        }
+        let mounted_clips: Vec<MountedClip> = figures
+            .into_iter()
+            .map(|(name, figure)| MountedClip::new(figure, self.mount(name, tables, &labels)))
+            .collect();
         let looks = MountedLooks {
             base: VectorContent {
                 clips: mounted_clips
@@ -262,6 +254,29 @@ impl ProgramLookVector {
         self.check_histories(&looks)
     }
 
+    fn mount(
+        &self,
+        name: &str,
+        tables: &BTreeMap<String, ClipTable>,
+        labels: &Labels,
+    ) -> [Clip; 2] {
+        let table = self
+            .clips
+            .get(name)
+            .or_else(|| tables.get(name))
+            .expect("expected a defined clip");
+        let mounted = self
+            .base
+            .get(name)
+            .into_iter()
+            .flat_map(|rows| by_step(rows, labels));
+        let original = clip(table, mounted);
+        let mut adjusted = original.clone();
+        replace(&mut adjusted, self.replacement.get(name), labels, name);
+        assert_same_playback(&original, &adjusted);
+        [original, adjusted]
+    }
+
     fn check_histories(&self, looks: &MountedLooks<'_>) -> usize {
         let initial = SavedCut {
             state: before_state(&self.before, untouched()),
@@ -269,15 +284,7 @@ impl ProgramLookVector {
             art: [&self.initial_base, &self.initial_look],
         };
         looks.check_art(initial.figure, initial.state, initial.art);
-        let mut uninterrupted: Vec<PlayedCut<'_>> = Vec::new();
-        for input in &self.cut {
-            let state = match uninterrupted.last() {
-                None => initial.state,
-                Some(cut) => cut.observed.after,
-            };
-            let observed = input.play(state, looks, &self.id);
-            uninterrupted.push(PlayedCut { input, observed });
-        }
+        let uninterrupted = self.played(initial.state, looks);
         let saved_cuts = uninterrupted.iter().map(|cut| SavedCut {
             state: cut.observed.after,
             figure: inputs(&cut.input.inputs).figure_after,
@@ -293,20 +300,7 @@ impl ProgramLookVector {
             },
         ) in cuts.enumerate()
         {
-            let resumed = kept(save);
-            assert_eq!(
-                resumed, save,
-                "{} ({}): state at cut {resume}",
-                self.id, self.source
-            );
-            assert_eq!(
-                resumed.animation.progress.step(),
-                save.animation.progress.step()
-            );
-            assert_eq!(
-                resumed.animation.progress.time_left(),
-                save.animation.progress.time_left()
-            );
+            let resumed = self.resumed(resume, save);
             looks.check_art(figure, resumed, art);
             let tail = uninterrupted
                 .get(resume..)
@@ -314,6 +308,37 @@ impl ProgramLookVector {
             self.resume(resumed, looks, tail);
         }
         self.cut.len()
+    }
+
+    fn played(&self, initial: Appearance, looks: &MountedLooks<'_>) -> Vec<PlayedCut<'_>> {
+        let mut uninterrupted: Vec<PlayedCut<'_>> = Vec::new();
+        for input in &self.cut {
+            let state = match uninterrupted.last() {
+                None => initial,
+                Some(cut) => cut.observed.after,
+            };
+            let observed = input.play(state, looks, &self.id);
+            uninterrupted.push(PlayedCut { input, observed });
+        }
+        uninterrupted
+    }
+
+    fn resumed(&self, resume: usize, save: Appearance) -> Appearance {
+        let resumed = kept(save);
+        assert_eq!(
+            resumed, save,
+            "{} ({}): state at cut {resume}",
+            self.id, self.source
+        );
+        assert_eq!(
+            resumed.animation.progress.step(),
+            save.animation.progress.step()
+        );
+        assert_eq!(
+            resumed.animation.progress.time_left(),
+            save.animation.progress.time_left()
+        );
+        resumed
     }
 
     fn resume(&self, mut state: Appearance, looks: &MountedLooks<'_>, tail: &[PlayedCut<'_>]) {
@@ -551,15 +576,10 @@ fn saved_progress_rejects_out_of_range_and_unrelated_cursor_state() {
     }
 }
 
-#[test]
-fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
-    use player::appearance::{
-        AppearanceProgram, ClipMarks, ClipProgress, Control, FramePart, Frames,
-    };
+fn terminal_clip(terminal: Step) -> Clip {
+    use player::appearance::{AppearanceProgram, ClipMarks, Control};
     use types::program::{self, Program};
 
-    let AppearanceVectors { library, .. } = read_file();
-    let terminal = Step(u8::MAX);
     let picture = StepPicture {
         displacement: ArtDisplacement(0),
         upper: None,
@@ -592,6 +612,16 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
     assert_eq!(clip.frame(terminal), Some(&replacement));
     assert_eq!(clip.frame(Step::FIRST), None);
     assert_ne!(clip.replace_frame(terminal, mounted), None);
+    clip
+}
+
+#[test]
+fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
+    use player::appearance::{ClipProgress, FramePart, Frames};
+
+    let AppearanceVectors { library, .. } = read_file();
+    let terminal = Step(u8::MAX);
+    let clip = terminal_clip(terminal);
 
     let given = VectorInputs {
         pose: super::upright(player::pose::Action::Falling),
@@ -716,9 +746,15 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
         },
         labels,
     };
-    let mut state = untouched();
-    state.animation.progress = ClipProgress::new(Step::FIRST, Frames(2));
-    state = kept(state);
+    let start = untouched();
+    let animation = start.animation;
+    let mut state = kept(Appearance {
+        animation: player::appearance::Animation {
+            progress: ClipProgress::new(Step::FIRST, Frames(2)),
+            ..animation
+        },
+        ..start
+    });
     looks.check_art(figure, state, [&base_art, &new_art]);
     for (step, left, replacement, sound) in [
         (Step::FIRST, 1, &new_art, None),
