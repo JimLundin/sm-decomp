@@ -174,7 +174,8 @@ impl ProgramVector {
             english: &english,
             glow_palettes: &glow_palettes(),
         };
-        let start = self.start(heading[0], &mut names);
+        let [heading_glyph] = heading;
+        let start = self.start(heading_glyph, &mut names);
         let trace = self.run_from(0, start, &content);
         self.check_observations(&trace, &names);
         let effects = Vec::from_iter(

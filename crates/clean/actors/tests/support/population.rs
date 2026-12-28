@@ -10,7 +10,6 @@ use actors::{
     ActorFamily, ColourRun, Population, PopulationEntry, PopulationReply, answer_population,
 };
 use core::num::Wrapping;
-use enum_map::enum_map;
 use render::{ActorOwner, Colour, ColourOwner, SEEN_COLOURS, SeenColours};
 use serde::Deserialize;
 use shared_random::RandomNumber;
@@ -205,12 +204,16 @@ fn seen_set(base: u16) -> SeenColours {
     SeenColours(colours_from(base, length).try_into().expect("a whole set"))
 }
 
+fn door_set(set: ColourSet) -> SeenColours {
+    match set {
+        ColourSet::Calm => seen_set(CALM_BASE),
+        ColourSet::Escape => seen_set(ESCAPE_BASE),
+    }
+}
+
 pub(super) fn colour_sets() -> PopulationColourSets {
     PopulationColourSets {
-        doors: enum_map! {
-            ColourSet::Calm => seen_set(CALM_BASE),
-            ColourSet::Escape => seen_set(ESCAPE_BASE),
-        },
+        doors: enum_map::EnumMap::from_fn(door_set),
         ridley_room: RidleyRoomColours {
             baby: seen_set(BABY_BASE),
             his_door: seen_set(DOOR_BASE),
@@ -328,9 +331,10 @@ fn expected_run(row: &ReplyRow, sets: &PopulationColourSets) -> ColourRun {
         (ColoursName::RoomContent, owner) => panic!("no room content for {owner:?}"),
         (ColoursName::Black, _) => SeenColours::BLACK,
     };
+    let SeenColours(seen) = colours;
     ColourRun {
         over: row.over.owner(),
-        colours: colours.0.to_vec(),
+        colours: seen.to_vec(),
     }
 }
 
@@ -413,46 +417,47 @@ impl PopulationVector {
 
 impl ObservedPlacement {
     fn check(self, vector: &PopulationVector, sets: &PopulationColourSets) -> Vec<String> {
-        let Self {
-            support,
-            placed,
-            stage,
-            draws,
-            held,
-            colours,
-        } = self;
-        let mut failures = Vec::new();
-        let mut differ = |what: &str, expected: String, found: String| {
-            failures.extend(difference(&vector.id, what, &expected, &found));
-        };
         let after = &vector.after;
-        differ(
-            "support",
-            format!("{:?}", after.support),
-            format!("{support:?}"),
-        );
-        differ(
-            "placed",
-            format!("{:?}", after.placed),
-            format!("{placed:?}"),
-        );
-        if let Some(expected) = after.stage {
+        let differ = |what: &str, expected: String, found: String| {
+            difference(&vector.id, what, &expected, &found)
+        };
+        let expected_stage = after
+            .stage
+            .map(|expected| format!("{:?}", expected.stage()));
+        let expected_draws = after.draws.map(|expected| format!("{expected}"));
+        let expected_reply = after.reply.as_deref().map(|rows| expected_runs(rows, sets));
+        let found_stage = format!("{:?}", self.stage);
+        let found_draws = format!("{}", self.draws);
+        let found_reply = format!("{:?}", self.colours);
+        [
             differ(
-                "stage",
-                format!("{:?}", expected.stage()),
-                format!("{stage:?}"),
-            );
-        }
-        if let Some(expected) = after.draws {
-            differ("draws", format!("{expected}"), format!("{draws}"));
-        }
-        differ("held", format!("{:?}", after.held), format!("{held:?}"));
-        if let Some(rows) = &after.reply {
-            let expected: Vec<ColourRun> = rows.iter().map(|row| expected_run(row, sets)).collect();
-            differ("reply", format!("{expected:?}"), format!("{colours:?}"));
-        }
-        failures
+                "support",
+                format!("{:?}", after.support),
+                format!("{:?}", self.support),
+            ),
+            differ(
+                "placed",
+                format!("{:?}", after.placed),
+                format!("{:?}", self.placed),
+            ),
+            expected_stage.and_then(|expected| differ("stage", expected, found_stage)),
+            expected_draws.and_then(|expected| differ("draws", expected, found_draws)),
+            differ(
+                "held",
+                format!("{:?}", after.held),
+                format!("{:?}", self.held),
+            ),
+            expected_reply.and_then(|expected| differ("reply", expected, found_reply)),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
+}
+
+fn expected_runs(rows: &[ReplyRow], sets: &PopulationColourSets) -> String {
+    let expected: Vec<ColourRun> = rows.iter().map(|row| expected_run(row, sets)).collect();
+    format!("{expected:?}")
 }
 
 fn difference(id: &str, what: &str, expected: &str, found: &str) -> Option<String> {
