@@ -382,26 +382,29 @@ fn fight_wings(wram: &[u8]) -> Result<FightWings, Outcome> {
 
 fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Tail>, Outcome> {
     (0..TAIL_SEGMENTS)
-        .map(|segment| {
-            if !phase.tail_at_rest() && !phase.moving() && !has_flyby_body(phase) {
-                return Ok(None);
-            }
-            let x = TAIL_SEGMENT_X.wrapping_add(segment.wrapping_mul(TAIL_SEGMENT_STRIDE));
-            let word = |offset| {
-                read(
-                    wram,
-                    WramWord {
-                        name: "CERES_RIDLEY_TAIL_SEGMENT",
-                        offset,
-                    },
-                )
-            };
-            Ok(Some(Pair {
-                x: Wrapping(word(x)?),
-                y: Wrapping(word(x.wrapping_add(2))?),
-            }))
-        })
+        .map(|segment| tail_segment(wram, phase, segment))
         .collect()
+}
+
+fn tail_segment(wram: &[u8], phase: RidleyPhase, segment: u16) -> Result<Tail, Outcome> {
+    if phase.tail_at_rest() || phase.moving() || has_flyby_body(phase) {
+        let x = TAIL_SEGMENT_X.wrapping_add(segment.wrapping_mul(TAIL_SEGMENT_STRIDE));
+        let word = |offset| {
+            read(
+                wram,
+                WramWord {
+                    name: "CERES_RIDLEY_TAIL_SEGMENT",
+                    offset,
+                },
+            )
+        };
+        Ok(Some(Pair {
+            x: Wrapping(word(x)?),
+            y: Wrapping(word(x.wrapping_add(2))?),
+        }))
+    } else {
+        Ok(None)
+    }
 }
 
 type Tail = Option<Pair<Px>>;

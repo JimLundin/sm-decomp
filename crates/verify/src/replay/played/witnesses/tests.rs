@@ -21,7 +21,12 @@ struct OneCaseIndex {
 impl OneCaseIndex {
     fn with_case(id: &str) -> Self {
         let index = Index::parse(INDEX).unwrap();
-        let borrowed = index.cases[0].operations.clone();
+        let borrowed = index
+            .cases
+            .first()
+            .expect("the indexed case")
+            .operations
+            .clone();
         let case = index
             .cases
             .into_iter()
@@ -113,7 +118,7 @@ fn indexes_declare_every_played_witness_table() {
     local.room_video.as_mut().unwrap().overlay_pieces = 10;
     document.case[0].played_witnesses = Some(local);
     let index = Index::parse(&document.text()).unwrap();
-    let resolved = super::selected(&index.cases[0]).unwrap();
+    let resolved = super::selected(index.cases.first().expect("the indexed case")).unwrap();
     assert_eq!(resolved.room_video().unwrap().overlay_pieces, 10);
 
     let obsolete = OneCaseIndex {

@@ -113,10 +113,14 @@ impl Recording {
 impl SenderPacket {
     fn offers(&self, path: &Path) -> Result<Vec<NativeOffer>, Outcome> {
         let header: Recording = self.inputs.read(path)?;
-        if !header.is_valid(self) {
-            return Err(data_failure(None, "native Contact ingress header"));
+        if header.is_valid(self) {
+            header.offers().and_then(|offers| self.windowed(offers))
+        } else {
+            Err(data_failure(None, "native Contact ingress header"))
         }
-        let offers = header.offers()?;
+    }
+
+    fn windowed(&self, offers: Vec<NativeOffer>) -> Result<Vec<NativeOffer>, Outcome> {
         if offers.len() == self.windows {
             Ok(offers)
         } else {
@@ -635,12 +639,22 @@ pub(crate) fn verify_report(
 ) -> Result<(), Outcome> {
     let summary = report.ok_or_else(|| data_failure(Some(cut), "sender offer output"))?;
     if summary.service.values().any(Option::is_some) {
-        return Err(Outcome::Difference {
+        Err(Outcome::Difference {
             cut,
             field: "sender.service".to_owned(),
-        });
+        })
+    } else {
+        verify_offer(&summary, group, observed, cut)
     }
-    if matches!(observed, Some(expected) if !expected.is_expected_offer(group, &summary)) {
+}
+
+fn verify_offer(
+    summary: &AudioFrameReport,
+    group: SoundGroup,
+    observed: Option<ObservedOffer>,
+    cut: u64,
+) -> Result<(), Outcome> {
+    if matches!(observed, Some(expected) if !expected.is_expected_offer(group, summary)) {
         Err(Outcome::Difference {
             cut,
             field: "sender.offer".to_owned(),

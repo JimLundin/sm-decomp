@@ -106,16 +106,23 @@ pub(crate) fn content(rom: &std::path::Path) -> Result<data::assets::zebes::Zebe
     Ok(super::cartridge::load(rom)?.scenes.zebes)
 }
 
-pub(crate) fn seed_state(
-    rom: &std::path::Path,
-    seed: &FrameRecord,
-) -> Result<(game::State, data::assets::zebes::Zebes), Outcome> {
-    if entry(seed)? != Entry::BlankHandoff {
-        return Err(data_failure(
+pub(crate) struct FlightSeed {
+    pub(crate) world: game::State,
+    pub(crate) content: data::assets::zebes::Zebes,
+}
+
+pub(crate) fn seed_state(rom: &std::path::Path, seed: &FrameRecord) -> Result<FlightSeed, Outcome> {
+    if entry(seed)? == Entry::BlankHandoff {
+        handoff_state(rom, seed)
+    } else {
+        Err(data_failure(
             Some(seed.index),
             "blank station-to-Zebes landing context",
-        ));
+        ))
     }
+}
+
+fn handoff_state(rom: &std::path::Path, seed: &FrameRecord) -> Result<FlightSeed, Outcome> {
     let destination = destination(word(seed, DESTINATION)?)
         .ok_or_else(|| data_failure(Some(seed.index), "flight loading context"))?;
     let content = content(rom)?;
@@ -182,11 +189,14 @@ pub(crate) fn seed_state(
         progress: Some(progress),
         ..game::State::default()
     };
-    Ok((world, content))
+    Ok(FlightSeed { world, content })
 }
 
 pub(crate) fn admit_seed(rom: &std::path::Path, seed: &FrameRecord) -> Result<Production, Outcome> {
-    let (state, content) = seed_state(rom, seed)?;
+    let FlightSeed {
+        world: state,
+        content,
+    } = seed_state(rom, seed)?;
     admit(state, content, seed.index)
 }
 
@@ -694,7 +704,10 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     rom: &std::path::Path,
     seed: &FrameRecord,
 ) {
-    let (state, mut changed) = seed_state(rom, seed).unwrap();
+    let FlightSeed {
+        world: state,
+        content: mut changed,
+    } = seed_state(rom, seed).unwrap();
     let mut live = admit(state, changed.clone(), seed.index).unwrap();
     let finished = live
         .advance(SceneFrame::Zebes(Cut::Finished).into())

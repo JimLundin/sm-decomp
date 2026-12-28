@@ -133,13 +133,23 @@ pub(crate) fn expected(
     let pins = std::fs::read(root.join("packet-pins.txt"))
         .map_err(|_| data_failure(None, "touched cells expectation manifest"))?;
     if crate::lock::Sha256::try_from(projection.sha256.as_str()).ok()
-        != Some(crate::lock::Sha256::of(&pins))
+        == Some(crate::lock::Sha256::of(&pins))
     {
-        return Err(data_failure(
+        pinned_expected(root, pins, projection, coordinates)
+    } else {
+        Err(data_failure(
             None,
             "touched cells expectation admission pin",
-        ));
+        ))
     }
+}
+
+fn pinned_expected(
+    root: &Path,
+    pins: Vec<u8>,
+    projection: &NativeProjection,
+    coordinates: Coordinates,
+) -> Result<Vec<Observation>, Outcome> {
     let pin_text = String::from_utf8(pins)
         .map_err(|_| data_failure(None, "touched cells manifest encoding"))?;
     let bytes = super::native_search::pinned(root, &pin_text, &projection.member)?;
