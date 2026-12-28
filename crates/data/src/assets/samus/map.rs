@@ -111,7 +111,7 @@ const fn check_pose_order(mut remaining: &[Entry]) {
 
 const fn expand(mut rows: &[Rows]) -> [Entry; 168] {
     let mut map = [row(0, Body::Upright, Action::Still, Aim::Forward); 168];
-    let mut output: &mut [Entry] = &mut map;
+    let mut output = map.as_mut_slice();
     while let [head, tail @ ..] = rows {
         output = match (head, output) {
             (&Rows::Single(entry), [next, rest @ ..]) => {
