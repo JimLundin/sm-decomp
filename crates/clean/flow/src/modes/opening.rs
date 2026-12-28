@@ -97,41 +97,58 @@ struct CutRun<'a, E> {
 }
 
 impl<E> CutRun<'_, E> {
-    fn take(&mut self, mut cut: OpeningCut<'_>) -> Result<(), OpeningCutFailure<E>> {
+    fn take(&mut self, cut: OpeningCut<'_>) -> Result<(), OpeningCutFailure<E>> {
         self.check_timing(cut)?;
-        if matches!(self.state.continuation, Continuation::OptionsDispatched(_)) {
-            self.retire_dispatch(cut.frames.cut());
-            return Ok(());
+        match self.state.continuation {
+            Continuation::OptionsDispatched(_) => {
+                self.retire_dispatch(cut.frames.cut());
+                Ok(())
+            }
+            Continuation::FlightFinished => {
+                self.state.continuation = Continuation::Ready;
+                self.admit(self.route(ModeEnd::CeresFlightFinished)?);
+                Ok(())
+            }
+            Continuation::Ready
+            | Continuation::Open
+            | Continuation::WorkEnded
+            | Continuation::IntroPublished => self.take_recipient(cut),
         }
-        if self.state.continuation == Continuation::FlightFinished {
-            self.state.continuation = Continuation::Ready;
-            self.admit(self.route(ModeEnd::CeresFlightFinished)?);
-            return Ok(());
-        }
-        if cut.recipient == OpeningRecipient::PowerOn {
-            cut.recipient = self.boot(cut.frames.cut())?;
-        }
+    }
+
+    fn take_recipient(&mut self, cut: OpeningCut<'_>) -> Result<(), OpeningCutFailure<E>> {
+        let recipient = if cut.recipient == OpeningRecipient::PowerOn {
+            self.boot(cut.frames.cut())?
+        } else {
+            cut.recipient
+        };
         if matches!(
-            cut.recipient,
+            recipient,
             OpeningRecipient::PowerOn | OpeningRecipient::Outside(_)
         ) {
             return Ok(());
         }
-        if has_unscheduled_exit(cut.recipient) {
+        if has_unscheduled_exit(recipient) {
             return Err(OpeningCutRefusal::UnscheduledWayOut.into());
         }
-        if let FrameEnd::TwoFinished([first, last]) = cut.frames {
-            self.opportunity(cut, FrameEnd::OneFinished(first))?;
-            let frame = FrameEnd::OneFinished(last);
-            return self.opportunity(
-                OpeningCut {
-                    frames: frame,
-                    ..cut
-                },
-                frame,
-            );
+
+        let admitted_cut = OpeningCut { recipient, ..cut };
+        match admitted_cut.frames {
+            FrameEnd::TwoFinished([first, last]) => {
+                self.opportunity(admitted_cut, FrameEnd::OneFinished(first))?;
+                let frame = FrameEnd::OneFinished(last);
+                self.opportunity(
+                    OpeningCut {
+                        frames: frame,
+                        ..admitted_cut
+                    },
+                    frame,
+                )
+            }
+            FrameEnd::NoneFinished | FrameEnd::OneFinished(_) => {
+                self.opportunity(admitted_cut, admitted_cut.frames)
+            }
         }
-        self.opportunity(cut, cut.frames)
     }
 
     fn boot(&mut self, completion: CutEnd) -> Result<OpeningRecipient, OpeningCutFailure<E>> {
