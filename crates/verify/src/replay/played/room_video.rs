@@ -171,6 +171,12 @@ fn compare_beam_upload(video: &Video, record: &FrameRecord, cut: u64) -> Result<
     Ok(())
 }
 
+#[cfg(test)]
+#[track_caller]
+fn has_native_vram(video: &Video, native: &FrameRecord, window: std::ops::Range<usize>) -> bool {
+    video.memory.vram.as_slice()[window.clone()] == native.vram[window]
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn shaft_overlay_placement_publishes_its_complete_strip() {
@@ -193,7 +199,7 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
     let matches = prior.vram[strip.clone()] != placed.vram[strip.clone()];
     assert!(matches, "native strip changed");
     assert_eq!(ShaftOverlay::publish(&mut video, art), Some(()));
-    let strip_matches = video.memory.vram.as_slice()[strip.clone()] == placed.vram[strip.clone()];
+    let strip_matches = has_native_vram(&video, &placed, strip.clone());
     assert!(strip_matches, "published strip");
     let source = rom
         .lorom()
@@ -462,8 +468,7 @@ fn arrival_produces_standard_background_before_hud() {
     );
     let prefix = 0x6000..0x7700;
     let retained = rows.record(85).unwrap();
-    let retained_matches =
-        active_video.video.memory.vram.as_slice()[prefix.clone()] == retained.vram[prefix];
+    let retained_matches = has_native_vram(&active_video.video, &retained, prefix);
     assert!(
         retained_matches,
         "ROM-backed object words carried to the next sprite writer"
@@ -498,7 +503,7 @@ fn return_hall_publishes_the_complete_shaft_sheet() -> Result<(), Outcome> {
         let room = run.view()?.video;
         if turn.cut <= 224 {
             assert!(
-                room.video.memory.vram.as_slice()[..0x4000] == turn.current.vram[..0x4000],
+                has_native_vram(&room.video, turn.current, 0..0x4000),
                 "shaft tileset layout at hall cut {}", turn.cut
             );
         }
@@ -1260,7 +1265,7 @@ fn warning_object_upload_restores_the_live_video() {
     );
     let previous = rows.record(1271).unwrap();
     let published = &run.view().unwrap().video.video;
-    let same = published.memory.vram.as_slice()[0x7e00..0x7f00] == previous.vram[0x7e00..0x7f00];
+    let same = has_native_vram(published, &previous, 0x7e00..0x7f00);
     assert!(same, "the first warning sheet reaches carried VRAM");
     let mut restored = run.clone();
     restored.edit_room(|game::production::RoomSnapshot { video: room, .. }| {
