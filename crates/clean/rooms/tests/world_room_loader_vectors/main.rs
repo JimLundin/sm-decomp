@@ -1681,22 +1681,30 @@ fn run_load(vector: &Vector, content: &LoaderContent) -> Outcome {
     };
     let music = before.family_placement_requests.clone().unwrap_or_default();
     let haze_colour = rooms::ceres_setup::haze_colour(CeresDefeat::MainBoss.outcome(&run.defeated));
-    let resolved = turn.resolve((&owners.palettes, owners.random), haze_colour, |population| {
-        if let Some(reply) = family_reply {
-            assert!(
-                matches!(population.entries.as_slice(), [entry] if entry.family == FamilyName::Drone.into()),
-                "{}: expected one Drone in the family request",
-                vector.id
-            );
-            Some(((), PopulationReply {
-                colours: Vec::from([reply]),
-                draws: 0,
-                music,
-            }))
-        } else {
-            families_answer(population, music).map(|reply| ((), reply))
-        }
-    });
+    let resolved = turn.resolve(
+        (&owners.palettes, owners.random),
+        haze_colour,
+        |population| {
+            if let Some(reply) = family_reply {
+                assert_eq!(
+                    Vec::from_iter(population.entries.iter().map(|entry| entry.family)),
+                    [ActorFamily::from(FamilyName::Drone)],
+                    "{}: expected one Drone in the family request",
+                    vector.id
+                );
+                Some((
+                    (),
+                    PopulationReply {
+                        colours: Vec::from([reply]),
+                        draws: 0,
+                        music,
+                    },
+                ))
+            } else {
+                families_answer(population, music).map(|reply| ((), reply))
+            }
+        },
+    );
     match resolved {
         Ok(None) => Outcome {
             owners,
@@ -1911,9 +1919,7 @@ fn check_owner_rows(
             Some(wanted) => {
                 found.check(&format!("{name} {key}"), &wanted, &shown_by(palette, owner));
             }
-            None => found
-                .0
-                .push(format!("{name} {key}: expected at least one tile layer")),
+            None => found.note(format!("{name} {key}: expected at least one tile layer")),
         }
     }
 }
@@ -1949,6 +1955,14 @@ fn members<K: enum_map::Enum>(listed: impl Iterator<Item = K>) -> Set<K> {
 struct Found(Vec<String>);
 
 impl Found {
+    fn note(&mut self, message: String) {
+        self.0.push(message);
+    }
+
+    fn messages(self) -> Vec<String> {
+        self.0
+    }
+
     fn check<T: Debug + PartialEq + ?Sized>(&mut self, field: &str, expected: &T, actual: &T) {
         if expected != actual {
             self.0
@@ -1977,7 +1991,7 @@ fn differences(vector: &Vector, outcome: &Outcome, content: &LoaderContent) -> V
     check_music(vector, outcome, &mut found);
     check_colours(&vector.after, outcome, content, &mut found);
     check_haze(&vector.after, outcome, &mut found);
-    found.0
+    found.messages()
 }
 
 fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
