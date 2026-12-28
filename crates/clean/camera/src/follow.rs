@@ -3,20 +3,20 @@ use types::{Fixed, Pair, Parts, Px, is_pixel_below, px};
 use crate::input::{Ascent, Frame, LeadSetting, Reading, Travel};
 use crate::rules::Rules;
 
-pub(crate) const fn before(a: Px, b: Px) -> bool {
+pub(crate) const fn is_before(a: Px, b: Px) -> bool {
     is_pixel_below(a, b)
 }
 
-pub(crate) const fn exceeds(a: Px, b: Px) -> bool {
+pub(crate) const fn is_exceeding(a: Px, b: Px) -> bool {
     a.0 > b.0
 }
 
 pub(crate) const fn max_by_before(a: Px, b: Px) -> Px {
-    if before(a, b) { b } else { a }
+    if is_before(a, b) { b } else { a }
 }
 
 pub(crate) const fn min_by_exceeds(a: Px, b: Px) -> Px {
-    if exceeds(a, b) { b } else { a }
+    if is_exceeding(a, b) { b } else { a }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -35,7 +35,7 @@ impl Going {
     }
 
     const fn side(camera: Px, aim: Px) -> Self {
-        if before(aim, camera) {
+        if is_before(aim, camera) {
             Self::Back
         } else {
             Self::Forward
@@ -50,10 +50,11 @@ impl Going {
     }
 
     const fn is_past_aim(self, reached: Px, aim: Px) -> bool {
-        match self {
-            Self::Back => before(reached, aim),
-            Self::Forward => before(aim, reached),
-        }
+        let [first, second] = match self {
+            Self::Back => [reached, aim],
+            Self::Forward => [aim, reached],
+        };
+        is_before(first, second)
     }
 }
 
@@ -86,7 +87,7 @@ pub(crate) fn speed(rules: &Rules, her: Fixed, seen: Fixed) -> Fixed {
 }
 
 pub(crate) fn distance(her: Fixed, seen: Fixed) -> Fixed {
-    if before(her.pixel(), seen.pixel()) {
+    if is_before(her.pixel(), seen.pixel()) {
         seen - her
     } else {
         her - seen

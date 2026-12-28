@@ -17,7 +17,7 @@ use actors::shaft::picture::DrawView;
 use actors::vent::figures::{VentDrawStyle, VentFigures};
 use actors::vent::puff::{PuffFigure, VentFacing};
 use actors::vent::{MountedVent, MountedVentParticipation, Vent, VentContent, VentPhase};
-use collision::{DoorContact, overlaps_door, wrapped_radii_overlap};
+use collision::{DoorContact, has_door_overlap, is_wrapped_overlap};
 use core::num::Wrapping;
 use render::budget::{self, Placement, Placing, SlotsUsed, TableSize};
 use render::piece::PieceOffset;
@@ -496,11 +496,11 @@ impl DoorVector {
                 radius: crate::point(self.shot_radius),
             };
             assert_eq!(
-                overlaps_door(figure, shot_target),
+                has_door_overlap(figure, shot_target),
                 shot.overlaps == ShotOverlap::Overlaps
             );
             assert_eq!(
-                wrapped_radii_overlap(figure, movement_box),
+                is_wrapped_overlap(figure, movement_box),
                 shot.overlaps == ShotOverlap::Overlaps
             );
         }

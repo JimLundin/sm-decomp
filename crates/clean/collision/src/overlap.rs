@@ -9,7 +9,7 @@ const fn has_axis_overlap(a: Px, b: Px, Wrapping(a_radius): Px, Wrapping(b_radiu
 }
 
 #[must_use]
-pub const fn radii_overlap(a: Hitbox, b: Hitbox) -> bool {
+pub const fn has_radii_overlap(a: Hitbox, b: Hitbox) -> bool {
     has_axis_overlap(a.centre.x, b.centre.x, a.radius.x, b.radius.x)
         && has_axis_overlap(a.centre.y, b.centre.y, a.radius.y, b.radius.y)
 }
@@ -19,7 +19,7 @@ const fn has_wrapped_overlap(a: Px, b: Px, Wrapping(a_radius): Px, Wrapping(b_ra
 }
 
 #[must_use]
-pub const fn wrapped_radii_overlap(a: Hitbox, b: Hitbox) -> bool {
+pub const fn is_wrapped_overlap(a: Hitbox, b: Hitbox) -> bool {
     has_wrapped_overlap(a.centre.x, b.centre.x, a.radius.x, b.radius.x)
         && has_wrapped_overlap(a.centre.y, b.centre.y, a.radius.y, b.radius.y)
 }
@@ -33,7 +33,7 @@ pub struct ContactEdges {
 }
 
 #[must_use]
-pub fn edges_touch(edges: ContactEdges, body: Hitbox) -> bool {
+pub fn has_edge_contact(edges: ContactEdges, body: Hitbox) -> bool {
     let Hitbox { centre, radius, .. } = body;
     is_pixel_below(edges.left, centre.x + radius.x)
         && !is_pixel_below(edges.right, centre.x - radius.x)

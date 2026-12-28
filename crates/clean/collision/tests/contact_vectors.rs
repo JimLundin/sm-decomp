@@ -1,7 +1,7 @@
 use collision::{
     ActorUpdates, ContactConditions, ContactEdges, ContactShot, ContactTime, DoorContact,
     Interactions, ProcessingMembership, ProtectionFrames, ShotConsumption, ShotCount, consumption,
-    edges_touch, overlaps_door, radii_overlap, wrapped_radii_overlap,
+    has_door_overlap, has_edge_contact, has_radii_overlap, is_wrapped_overlap,
 };
 use serde::Deserialize;
 use std::num::Wrapping;
@@ -198,7 +198,7 @@ fn every_vector_runs() -> Result<(), Box<dyn std::error::Error>> {
 fn full_word_domains_and_wrapped_large_radii() {
     let door = figure([0, 0], [u16::MAX, u16::MAX]);
     let shot = figure([0x8000, 0x8000], [u16::MAX, u16::MAX]);
-    assert!(overlaps_door(shot, door));
+    assert!(has_door_overlap(shot, door));
     let facts = ContactConditions {
         actor_updates: ActorUpdates::Enabled,
         interactions: Interactions::Enabled,
@@ -219,11 +219,11 @@ fn full_word_domains_and_wrapped_large_radii() {
         .allowed_box(DoorContact::Box(door), ShotCount(u16::MAX)),
         None
     );
-    assert!(overlaps_door(
+    assert!(has_door_overlap(
         figure([0x8000, 0x8000], [0x8001, 0x8001]),
         figure([0, 0], [0, 0])
     ));
-    assert!(!overlaps_door(
+    assert!(!has_door_overlap(
         figure([0, 0], [0, 0]),
         figure([0, 0], [0, 0])
     ));
@@ -242,9 +242,9 @@ fn radius_rules_keep_their_distinct_boundaries() {
             let door_rule = gap < a || gap.wrapping_sub(a) < b;
             let tail_rule = u32::from(gap) < u32::from(a) + u32::from(b);
             let movement_rule = gap < a.wrapping_add(b);
-            assert_eq!(radii_overlap(body, other), door_rule);
-            assert_eq!(radii_overlap(body, other), tail_rule);
-            assert_eq!(wrapped_radii_overlap(body, other), movement_rule);
+            assert_eq!(has_radii_overlap(body, other), door_rule);
+            assert_eq!(has_radii_overlap(body, other), tail_rule);
+            assert_eq!(is_wrapped_overlap(body, other), movement_rule);
         }
     }
 }
@@ -258,15 +258,15 @@ fn puff_edges_keep_their_contact_boundaries_across_zero() {
         top: Wrapping(0),
         bottom: Wrapping(1),
     };
-    assert!(edges_touch(reaches_left, body));
-    assert!(!edges_touch(
+    assert!(has_edge_contact(reaches_left, body));
+    assert!(!has_edge_contact(
         ContactEdges {
             right: Wrapping(0xfffb),
             ..reaches_left
         },
         body
     ));
-    assert!(!edges_touch(
+    assert!(!has_edge_contact(
         ContactEdges {
             left: Wrapping(4),
             right: Wrapping(5),
@@ -392,8 +392,8 @@ fn carried_radius_does_not_skip_the_other_axis() {
         y: Wrapping(1),
     });
 
-    assert!(!radii_overlap(body, separated));
-    assert!(radii_overlap(body, one_pixel));
-    assert!(!wrapped_radii_overlap(body, one_pixel));
-    assert!(wrapped_radii_overlap(body, closer));
+    assert!(!has_radii_overlap(body, separated));
+    assert!(has_radii_overlap(body, one_pixel));
+    assert!(!is_wrapped_overlap(body, one_pixel));
+    assert!(is_wrapped_overlap(body, closer));
 }

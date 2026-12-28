@@ -1,7 +1,7 @@
 use crate::movement::refused::{Asked, Question, Refused};
 use crate::movement::tick::MovementTurn;
 use crate::movement::travel::TravelDistance;
-use collision::wrapped_radii_overlap;
+use collision::is_wrapped_overlap;
 use core::num::Wrapping;
 use types::{
     Block, Fixed, GridCell, Heading, Hitbox, InsidePoint, InsideTouch, Pair, Parity, Parts,
@@ -298,7 +298,7 @@ impl Axis {
             centre: Pair::from_along(self.heading, reach, self.across.pixel()),
             radius: Pair::from_along(self.heading, self.ra, self.rc),
         };
-        if !wrapped_radii_overlap(body, e) || is_negative_pixel(gap) {
+        if !is_wrapped_overlap(body, e) || is_negative_pixel(gap) {
             None
         } else {
             Some(self.enemy_stop(gap))
