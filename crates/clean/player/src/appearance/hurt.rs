@@ -61,9 +61,19 @@ pub(crate) fn pulse(
     inputs: &Inputs,
     colours: &PulseColours,
 ) -> Result<Pulse, Unrecognized> {
-    if !count.pulsing() {
-        return Ok(Pulse::held(count));
+    if count.pulsing() {
+        pulsing(count, observed, inputs, colours)
+    } else {
+        Ok(Pulse::held(count))
     }
+}
+
+fn pulsing(
+    count: HurtCount,
+    observed: PulseObservations,
+    inputs: &Inputs,
+    colours: &PulseColours,
+) -> Result<Pulse, Unrecognized> {
     let cinematic = inputs.activities.contains(Activity::Cinematic);
     let row = match tint(count) {
         None => None,

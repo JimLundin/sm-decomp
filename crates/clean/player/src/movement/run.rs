@@ -148,17 +148,19 @@ impl Run {
             Moves::Build(run) if can_build_dash(run.gait, frame.pad) => {
                 self.dashing = Dashing::On;
                 self.grow_dash(rules.dash_cap.of(frame.items.switched_on()), rules);
-                return RunButtonDash::Gained;
+                RunButtonDash::Gained
             }
-            Moves::Build(..) | Moves::Leap => self.lose_dash(),
+            Moves::Build(..) | Moves::Leap => {
+                self.lose_dash();
+                RunButtonDash::Unchanged
+            }
             Moves::HaltsAfterDash
             | Moves::Rest
             | Moves::TakeOff
             | Moves::DashKeepingSpeeds
             | Moves::Pushed(_)
-            | Moves::DropsInPlace => {}
+            | Moves::DropsInPlace => RunButtonDash::Unchanged,
         }
-        RunButtonDash::Unchanged
     }
 
     pub(crate) fn stride(

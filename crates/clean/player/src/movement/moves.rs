@@ -372,18 +372,19 @@ impl Samus {
 
     fn near_wall<W: World>(&mut self, t: &mut MovementTurn<W>) -> Asked<WallTest, W> {
         let frame = t.frame;
-        if !self.choices.is_continuing_spin(self.pose) || !frame.pad.any(SIDES) {
-            return Ok(WallTest::Neither);
-        }
         let heading = if frame.pad.any(LEFT) {
             Heading::Right
         } else {
             Heading::Left
         };
-        let from = self.bounds(t);
-        let tested = t.sideways(from.axis(heading, t.rules.wall_reach, Probe::NearWall))?;
-        self.take_result(&tested);
-        Ok(wall_response(tested.stop, frame.spin_turn, frame.pressed))
+        if self.choices.is_continuing_spin(self.pose) && frame.pad.any(SIDES) {
+            let from = self.bounds(t);
+            let tested = t.sideways(from.axis(heading, t.rules.wall_reach, Probe::NearWall))?;
+            self.take_result(&tested);
+            Ok(wall_response(tested.stop, frame.spin_turn, frame.pressed))
+        } else {
+            Ok(WallTest::Neither)
+        }
     }
 
     fn move_vertically<W: World>(

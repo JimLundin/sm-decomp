@@ -77,11 +77,20 @@ pub(super) fn opportunities(
     frame: &MovementFrame,
 ) -> TouchdownOpportunities {
     if contact == TouchdownContact::WallKick {
-        return TouchdownOpportunities {
+        TouchdownOpportunities {
             requests: Vec::from([EffectOffer::usual(CueId::Land)]),
             graphics: TouchdownGraphics::Held,
-        };
+        }
+    } else {
+        landed_opportunities(response, prior_action, frame)
     }
+}
+
+fn landed_opportunities(
+    response: Option<FloorResponse>,
+    prior_action: Action,
+    frame: &MovementFrame,
+) -> TouchdownOpportunities {
     let Some(accepted) = response.filter(|candidate| is_touchdown_response(candidate.kind)) else {
         return TouchdownOpportunities {
             requests: Vec::new(),

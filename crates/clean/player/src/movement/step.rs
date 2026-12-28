@@ -281,18 +281,39 @@ impl Samus {
         frame: &MovementFrame,
     ) -> HitSelection {
         if start.knockback.is_push_expired() {
-            return HitSelection {
+            HitSelection {
                 selection: Selection::only(start.pose),
                 push_started: PushStart::NoPush,
-            };
+            }
+        } else {
+            self.take_the_hit(start, selection, frame)
         }
+    }
+
+    fn take_the_hit(
+        &mut self,
+        start: &Self,
+        selection: Selection,
+        frame: &MovementFrame,
+    ) -> HitSelection {
         let recoil = Recoil::of(start.pose);
         if !self.knockback.can_start() || recoil == Recoil::Waits {
-            return HitSelection {
+            HitSelection {
                 selection,
                 push_started: PushStart::NoPush,
-            };
+            }
+        } else {
+            self.start_recoil(start, selection, frame)
         }
+    }
+
+    fn start_recoil(
+        &mut self,
+        start: &Self,
+        selection: Selection,
+        frame: &MovementFrame,
+    ) -> HitSelection {
+        let recoil = Recoil::of(start.pose);
         let forward = seen(frame.pad, start.pose.facing).any(FORWARD);
         self.knockback
             .start_push(if recoil == Recoil::Recoils && forward {

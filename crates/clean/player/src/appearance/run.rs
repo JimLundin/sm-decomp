@@ -124,18 +124,27 @@ pub(crate) fn lap_end(
     rules: &AppearanceRules,
     sound: &mut BoostSound<'_>,
 ) -> Result<LapEnd, EffectRefusal> {
-    if !inputs.items.switched_on().contains(Item::SpeedBooster) {
-        return Ok(LapEnd::RestartPlain);
+    if inputs.items.switched_on().contains(Item::SpeedBooster) {
+        match animation.laps_left.after_lap() {
+            Some(laps) => Ok(LapEnd::Boosted {
+                after: Animation {
+                    laps_left: LapsLeft::WithBooster(laps),
+                    ..animation
+                },
+                restart: None,
+            }),
+            None => next_stage_lap(animation, rules, sound),
+        }
+    } else {
+        Ok(LapEnd::RestartPlain)
     }
-    if let Some(laps) = animation.laps_left.after_lap() {
-        return Ok(LapEnd::Boosted {
-            after: Animation {
-                laps_left: LapsLeft::WithBooster(laps),
-                ..animation
-            },
-            restart: None,
-        });
-    }
+}
+
+fn next_stage_lap(
+    animation: Animation,
+    rules: &AppearanceRules,
+    sound: &mut BoostSound<'_>,
+) -> Result<LapEnd, EffectRefusal> {
     let new_stage = next_stage(animation.stage);
     let restart = if new_stage == BoostStage::Boosting && animation.stage != BoostStage::Boosting {
         let offer = EffectOffer::usual(CueId::Boosting);
