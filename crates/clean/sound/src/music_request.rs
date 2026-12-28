@@ -498,12 +498,7 @@ impl MusicBank {
         let waiting = checkpoint
             .waiting
             .into_iter()
-            .map(|WaitingMusicChange { change, delay }| {
-                Ok(WaitingMusicChange {
-                    change: self.check_selection(&change)?,
-                    delay,
-                })
-            })
+            .map(|waiting| self.check_waiting(waiting))
             .collect::<Result<_, MusicOfferError>>()?;
         Ok(MusicRequestState(MusicRequestCheckpoint {
             waiting,
@@ -556,6 +551,16 @@ impl MusicBank {
             },
             SelectedTrack::Place(_) => Ok(()),
         }
+    }
+
+    fn check_waiting(
+        &self,
+        WaitingMusicChange { change, delay }: WaitingMusicChange,
+    ) -> Result<WaitingMusicChange<SelectedMusic>, MusicOfferError> {
+        Ok(WaitingMusicChange {
+            change: self.check_selection(&change)?,
+            delay,
+        })
     }
 
     fn check_selection(
