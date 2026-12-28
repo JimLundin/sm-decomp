@@ -141,7 +141,7 @@ impl ShaftDraw {
             let pixels = tile
                 .pixels(&pattern)
                 .map(|index| ink(art.cgram, palette, index))
-                .collect::<Result<_, _>>()?;
+                .collect::<Result<Vec<Option<render::Colour>>, Outcome>>()?;
             TileContent::Painted(pixels)
         };
         Ok(TilePicture {
@@ -199,9 +199,19 @@ pub(super) fn compare_arrival_hud(
     cut: u64,
 ) -> Result<(), Outcome> {
     let view = crate::ppu::registers(&record.ppu);
-    if !lit(&view) || !view.sub_screen.contains(Layer::Bg3) {
-        return Ok(());
+    if lit(&view) && view.sub_screen.contains(Layer::Bg3) {
+        compare_hud_glyphs(video, record, cut, &view)
+    } else {
+        Ok(())
     }
+}
+
+fn compare_hud_glyphs(
+    video: &Video,
+    record: &FrameRecord,
+    cut: u64,
+    view: &Registers,
+) -> Result<(), Outcome> {
     let colours = video.memory.cgram.map(|CgramWord(word)| word);
     let native = Art {
         vram: &record.vram,
@@ -211,7 +221,7 @@ pub(super) fn compare_arrival_hud(
         vram: video.memory.vram.as_slice(),
         cgram: &colours,
     };
-    let hud = TiledLayer::from_screen(&view, 2)?;
+    let hud = TiledLayer::from_screen(view, 2)?;
     let actual = TiledLayer::at(&video.committed, 2, view.scroll[2])?;
     let shown = (1..=SHAFT_HUD_LINES).flat_map(|y| (0..WIDTH).map(move |x| [x, y]));
     for point in shown {
@@ -238,21 +248,22 @@ pub(super) fn compare_shaft_backdrop(
 ) -> Result<(), Outcome> {
     let view = crate::ppu::registers(&record.ppu);
     let room_mode = record.wram.get(ROOM_PLANE_MODE).copied().map(BgMode);
-    if !matches!(room_mode, Some(mode) if mode.is_mode7()) || !view.main_screen.contains(Layer::Bg1)
-    {
-        return Ok(());
+    if matches!(room_mode, Some(mode) if mode.is_mode7()) && view.main_screen.contains(Layer::Bg1) {
+        let origin =
+            picture_origin(&view).ok_or_else(|| data_failure(Some(cut), "hall shaft view"))?;
+        let colours = video.memory.cgram.map(|CgramWord(word)| word);
+        let native = Art {
+            vram: &record.vram,
+            cgram: &record.cgram,
+        };
+        let played = Art {
+            vram: video.memory.vram.as_slice(),
+            cgram: &colours,
+        };
+        compare_affine_plane(native, played, origin, cut)
+    } else {
+        Ok(())
     }
-    let origin = picture_origin(&view).ok_or_else(|| data_failure(Some(cut), "hall shaft view"))?;
-    let colours = video.memory.cgram.map(|CgramWord(word)| word);
-    let native = Art {
-        vram: &record.vram,
-        cgram: &record.cgram,
-    };
-    let played = Art {
-        vram: video.memory.vram.as_slice(),
-        cgram: &colours,
-    };
-    compare_affine_plane(native, played, origin, cut)
 }
 
 fn picture_origin(view: &Registers) -> Option<[usize; 2]> {
@@ -312,6 +323,13 @@ pub(super) enum BorrowedArt {
 }
 
 impl BorrowedArt {
+    const fn carried_objects(self) -> Option<ObjectSelect> {
+        match self {
+            Self::Arrival(carried) => Some(carried),
+            Self::RidleyDoorway => None,
+        }
+    }
+
     const fn field(&self, address: usize) -> Option<&str> {
         match self {
             Self::Arrival(_) => match address {
@@ -335,24 +353,33 @@ pub(super) fn compare_borrowed_draw_art(
     art: BorrowedArt,
 ) -> Result<(), Outcome> {
     let view = crate::ppu::registers(&record.ppu);
-    if !lit(&view) || !view.main_screen.contains(Layer::Objects) {
-        return Ok(());
+    if lit(&view) && view.main_screen.contains(Layer::Objects) {
+        let draws = SpritePicture::published(&record.oam, &view)?;
+        let banked = if small_tiled_room(view.mode) {
+            art.carried_objects()
+        } else {
+            None
+        };
+        let native = NativeDraw {
+            record,
+            view: &view,
+            draws: &draws,
+        };
+        match banked {
+            Some(carried) => compare_banked_art(native, video, carried, cut),
+            None => compare_borrowed_tiles(native, video, art, cut),
+        }
+    } else {
+        Ok(())
     }
-    let draws = SpritePicture::published(&record.oam, &view)?;
-    if let BorrowedArt::Arrival(carried) = art
-        && small_tiled_room(view.mode)
-    {
-        return compare_banked_art(
-            NativeDraw {
-                record,
-                view: &view,
-                draws: &draws,
-            },
-            video,
-            carried,
-            cut,
-        );
-    }
+}
+
+fn compare_borrowed_tiles(
+    NativeDraw { record, draws, .. }: NativeDraw<'_>,
+    video: &Video,
+    art: BorrowedArt,
+    cut: u64,
+) -> Result<(), Outcome> {
     for tile in draws.tiles(0..OAM_SPRITES) {
         let Some(field) = art.field(tile.address) else {
             continue;

@@ -111,8 +111,9 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
         if let Some(previous) = &held {
             null_cuts = null_cuts.saturating_add(usize::from(&expected == previous));
             null_fields = null_fields.saturating_add(
-                expected[..2]
+                expected
                     .iter()
+                    .take(2)
                     .zip(previous)
                     .filter(|(a, b)| a == b)
                     .count(),
@@ -139,15 +140,15 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
         }
         for start in STRIP_STARTS {
             assert_eq!(
-                video.memory.vram.as_slice()[span(start)],
-                record.vram[span(start)],
+                video.memory.vram.as_slice().get(span(start)),
+                record.vram.get(span(start)),
                 "ribs strip at fight cut {cut}, VRAM {start:#06x}"
             );
             retain_omission(
                 &mut first_omitted_difference,
                 cut,
-                &seed.vram[span(start)],
-                &record.vram[span(start)],
+                seed.vram.get(span(start)).expect("seed ribs strip"),
+                record.vram.get(span(start)).expect("native ribs strip"),
             );
         }
     }
@@ -209,10 +210,12 @@ fn check_drawn_pixels(record: &FrameRecord, vram: &[u16]) -> Result<(), Outcome>
     let expected = strip(UPPER_FIELD, start, &reached, &record.vram)?;
     let actual = strip(UPPER_FIELD, start, &reached, vram)?;
     compared(record.index, std::slice::from_ref(&expected), &[actual])?;
-    let mut faulty = vram.to_vec();
-    for word in &mut faulty[span(start)] {
-        *word ^= u16::MAX;
-    }
+    let flipped = span(start);
+    let faulty: Vec<u16> = vram
+        .iter()
+        .enumerate()
+        .map(|(at, &word)| flipped_word(&flipped, at, word))
+        .collect();
     let changed = strip(UPPER_FIELD, start, &reached, &faulty)?;
     let wanted = if record.index == 597 {
         Err(Outcome::Difference {
@@ -224,6 +227,14 @@ fn check_drawn_pixels(record: &FrameRecord, vram: &[u16]) -> Result<(), Outcome>
     };
     assert_eq!(compared(record.index, &[expected], &[changed]), wanted);
     Ok(())
+}
+
+fn flipped_word(flipped: &std::ops::Range<usize>, at: usize, word: u16) -> u16 {
+    if flipped.contains(&at) {
+        word ^ u16::MAX
+    } else {
+        word
+    }
 }
 
 fn exact_strip_observations(clock: FightRibs, vram: &[u16]) -> Vec<Observation> {
@@ -251,16 +262,15 @@ fn check_first_reveal(
     video: &Video,
     native: &[u16],
 ) {
-    if reveals != 0 {
-        return;
-    }
-    assert_eq!((cut, revealed), (FIRST_REVEAL, RibLook::Closed));
-    for start in STRIP_STARTS {
-        assert_eq!(
-            video.memory.vram.as_slice()[span(start)],
-            native[span(start)],
-            "doorway picture already shows the first reveal at {start:#06x}"
-        );
+    if reveals == 0 {
+        assert_eq!((cut, revealed), (FIRST_REVEAL, RibLook::Closed));
+        for start in STRIP_STARTS {
+            assert_eq!(
+                video.memory.vram.as_slice().get(span(start)),
+                native.get(span(start)),
+                "doorway picture already shows the first reveal at {start:#06x}"
+            );
+        }
     }
 }
 
@@ -277,13 +287,19 @@ fn compare_cartridge_strips(
                 usize::from(receipt.bytes),
             )
             .unwrap();
-        let wrote = &video.memory.vram.as_slice()[span(receipt.destination)];
-        assert!(
+        let wrote = video
+            .memory
+            .vram
+            .as_slice()
+            .get(span(receipt.destination))
+            .expect("published ribs strip");
+        assert_eq!(
             wrote
                 .iter()
                 .copied()
                 .flat_map(u16::to_le_bytes)
-                .eq(rom_bytes.iter().copied()),
+                .collect::<Vec<u8>>(),
+            rom_bytes,
             "published strip matches independent ROM source at fight cut {cut}"
         );
     }
@@ -306,7 +322,7 @@ fn check_reveal_receipt(cut: u64, video: &mut Video, native: &[Receipt]) {
         *start = start.checked_add(1).unwrap();
         let rows = restored_rows(&mut shifted);
         assert_ne!(rows, destinations);
-        assert_eq!(rows[1], STRIP_STARTS[1]);
+        assert_eq!(rows.get(1), Some(&STRIP_STARTS[1]));
     }
     assert_eq!(restored_rows(video), destinations, "ribs rows at cut {cut}");
 }
@@ -347,14 +363,15 @@ fn receipts(record: &FrameRecord) -> Result<Vec<Receipt>, Outcome> {
             };
             let to = u16::from_le_bytes([dl, dh]);
             let bytes = u16::from_le_bytes([ll, lh]);
-            if to != destination || bytes != STRIP_BYTES || from.bank != 0xb0 {
-                return None;
+            if to == destination && bytes == STRIP_BYTES && from.bank == 0xb0 {
+                Some(Receipt {
+                    destination: to,
+                    source: from,
+                    bytes,
+                })
+            } else {
+                None
             }
-            Some(Receipt {
-                destination: to,
-                source: from,
-                bytes,
-            })
         })
         .collect())
 }
