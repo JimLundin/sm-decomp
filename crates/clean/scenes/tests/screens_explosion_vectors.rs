@@ -1058,9 +1058,14 @@ fn held_draws_admits_bursts_even_while_the_scene_is_pending() {
 fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
     let mut scene = shipped_scene(None);
     scene.sky.asteroids[AsteroidField::Large].speed = subpixels(-0.25);
-    let mut station = stand_in_station(ExplosionState::begun());
-    station.scene.stage = ExplosionStage::WaitingForMusic;
-    station.scene.asteroids[AsteroidField::Large] = subpixels(0.125);
+    let mut station = stand_in_station(ExplosionState {
+        stage: ExplosionStage::WaitingForMusic,
+        asteroids: enum_map! {
+            AsteroidField::Large => subpixels(0.125),
+            AsteroidField::Small => types::ZERO,
+        },
+        ..ExplosionState::begun()
+    });
 
     let music = music_reply(MusicWaiting::Pending);
     let advance = finished_cut(&music);
@@ -1691,9 +1696,10 @@ fn a_fresh_or_restored_empty_station_needs_no_tracks_to_validate_or_observe() {
         ))
     );
 
-    let mut restored_station = station;
-    restored_station.scene.stage = ExplosionStage::Complete;
-    let saved = restored(&restored_station);
+    let saved = restored(&stand_in_station(ExplosionState {
+        stage: ExplosionStage::Complete,
+        ..ExplosionState::begun()
+    }));
     assert_eq!(saved.validate_bursts(None), Ok(()));
     let expected = CarriedRow {
         finished: finished.completed(),
