@@ -530,7 +530,7 @@ fn picture_of(drawings: &[DiscoveryDrawing], figure: Figure, names: &Names) -> S
     names.sprite_name(drawing.sprite)
 }
 
-const fn baby_phase(baby: Option<&Hatchling>) -> &'static str {
+fn baby_phase(baby: Option<&Hatchling>) -> String {
     match baby {
         None => "absent",
         Some(Hatchling { motion, .. }) => match motion {
@@ -540,6 +540,7 @@ const fn baby_phase(baby: Option<&Hatchling>) -> &'static str {
             BabyMotion::Following { .. } => "following",
         },
     }
+    .to_owned()
 }
 
 const fn speeds(motion: BabyMotion) -> Pair<i8> {
@@ -589,7 +590,7 @@ fn observe(
             Egg::Hatching { age, .. } => Some(age),
             Egg::Absent | Egg::Waiting | Egg::Spent => None,
         },
-        baby_phase: Some(baby_phase(state.baby.as_ref()).to_owned()),
+        baby_phase: Some(baby_phase(state.baby.as_ref())),
         draw: Some(state.order),
         egg: Some(picture_of(drawings, Figure::Shell, names)),
         baby: Some(picture_of(drawings, Figure::Baby, names)),

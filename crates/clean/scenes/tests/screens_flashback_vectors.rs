@@ -259,16 +259,17 @@ struct RingHitDoc {
     knockback: u8,
 }
 
-const fn ring_name(key: RingPath) -> &'static str {
+fn ring_name(key: RingPath) -> String {
     match key {
         RingPath::FirstToward => "first_toward",
         RingPath::FirstAcross => "first_across",
         RingPath::SecondToward => "second_toward",
         RingPath::SecondAcross => "second_across",
     }
+    .to_owned()
 }
 
-const fn burst_name(key: BurstPlace) -> &'static str {
+fn burst_name(key: BurstPlace) -> String {
     match key {
         BurstPlace::Near => "small_near",
         BurstPlace::Low => "small_low",
@@ -279,9 +280,10 @@ const fn burst_name(key: BurstPlace) -> &'static str {
         BurstPlace::UpperLeft => "large_upper_left",
         BurstPlace::LowerRight => "large_lower_right",
     }
+    .to_owned()
 }
 
-fn by_name<K: Enum + Copy>(name: &str, name_of: impl Fn(K) -> &'static str) -> K {
+fn by_name<K: Enum + Copy>(name: &str, name_of: impl Fn(K) -> String) -> K {
     let Some(key) = EnumMap::<K, ()>::default()
         .into_iter()
         .map(|(key, ())| key)
@@ -485,10 +487,7 @@ fn doc_of(state: &EncounterState) -> StateDoc {
     let rings = state
         .rings
         .iter()
-        .filter_map(|(path, ring)| {
-            ring.map(RingDoc::observe)
-                .map(|doc| (ring_name(path).to_owned(), doc))
-        })
+        .filter_map(|(path, ring)| ring.map(RingDoc::observe).map(|doc| (ring_name(path), doc)))
         .collect();
     let bursts = state
         .bursts
@@ -496,7 +495,7 @@ fn doc_of(state: &EncounterState) -> StateDoc {
         .filter_map(|(place, burst)| {
             burst
                 .map(BurstDoc::observe)
-                .map(|doc| (burst_name(place).to_owned(), doc))
+                .map(|doc| (burst_name(place), doc))
         })
         .collect();
     StateDoc {
@@ -512,8 +511,8 @@ fn doc_of(state: &EncounterState) -> StateDoc {
 fn draw_doc(drawing: FightDrawing) -> DrawDoc {
     let name = match drawing.art {
         Art::MotherBrain => "brain".to_owned(),
-        Art::Ring(path) => ring_name(path).to_owned(),
-        Art::FlashbackBurst { place, .. } => burst_name(place).to_owned(),
+        Art::Ring(path) => ring_name(path),
+        Art::FlashbackBurst { place, .. } => burst_name(place),
     };
     DrawDoc {
         name,
@@ -578,7 +577,7 @@ fn burst_art_doc(drawing: FightDrawing) -> Option<BurstArtDoc> {
         BurstSize::Large => "Large",
     };
     Some(BurstArtDoc {
-        name: burst_name(place).to_owned(),
+        name: burst_name(place),
         family: family.to_owned(),
         image: drawing.image.0,
     })
