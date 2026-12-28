@@ -351,10 +351,12 @@ impl Axis {
         [near, near | 1]
             .into_iter()
             .filter(|&q| quarters_reached.has_quarter(q))
-            .any(|q| {
-                let at = Pair::from_along(self.heading, half, usize::from(q & 1));
-                quarters.get(at.y).and_then(|row| row.get(at.x)) == Some(&Quarter::Solid)
-            })
+            .any(|q| self.is_solid_quarter(quarters, half, q))
+    }
+
+    fn is_solid_quarter(&self, quarters: [[Quarter; 2]; 2], half: usize, q: u16) -> bool {
+        let at = Pair::from_along(self.heading, half, usize::from(q & 1));
+        quarters.get(at.y).and_then(|row| row.get(at.x)) == Some(&Quarter::Solid)
     }
 
     fn slope(&self, s: Slope) -> Option<Moved> {
@@ -368,6 +370,36 @@ impl Axis {
             (SlopeContact::Ceiling { .. }, Way::Look) => None,
         }?;
         Some(self.put(by, self.from.sub(), Some(Stop::Flat)))
+    }
+}
+
+fn slope_walk(a: &Axis, block: Block) -> Option<Fixed> {
+    let Block::Slope(slope) = block else {
+        return None;
+    };
+    if a.probe == Probe::Walk && slope.faces == SlopeFaces::Floor {
+        Some(walked_slope(a, slope))
+    } else {
+        None
+    }
+}
+
+fn walked_slope(a: &Axis, slope: Slope) -> Fixed {
+    let cut = if is_positive_heading(a.heading) {
+        a.dist.to_8_8()
+    } else {
+        -(-a.dist).to_8_8()
+    };
+    let Wrapping(distance) = cut;
+    let types::SlopeFactor(factor) = slope.factor;
+    Wrapping(u32::from(distance)) * Wrapping(u32::from(factor))
+}
+
+const fn across(heading: Heading, cell: GridCell) -> u16 {
+    if heading.vertical() {
+        cell.x()
+    } else {
+        cell.y()
     }
 }
 
@@ -475,37 +507,32 @@ impl<W: World> MovementTurn<'_, W> {
         b.inside_samples()
             .into_iter()
             .flatten()
-            .map(|InsideSample { height, point }| {
-                let cell = GridCell::holding(Pair { x, y: height });
-                let answer = self
-                    .world
-                    .inside_sample(cell)
-                    .map_err(refusing(Span::one(cell), cell))?;
-                let resolved = self.follow(answer, cell)?;
-                Ok(InsideTouch {
-                    cell: resolved.coordinate.into(),
-                    room_cell: resolved.answer.cell,
-                    point,
-                })
-            })
+            .map(|sample| self.inside_touch(x, sample))
             .collect()
     }
 
+    fn inside_touch(
+        &self,
+        x: Px,
+        InsideSample { height, point }: InsideSample,
+    ) -> Asked<InsideTouch, W> {
+        let cell = GridCell::holding(Pair { x, y: height });
+        let answer = self
+            .world
+            .inside_sample(cell)
+            .map_err(refusing(Span::one(cell), cell))?;
+        let resolved = self.follow(answer, cell)?;
+        Ok(InsideTouch {
+            cell: resolved.coordinate.into(),
+            room_cell: resolved.answer.cell,
+            point,
+        })
+    }
+
     fn shorten(a: &mut Axis, block: Block) {
-        let Block::Slope(slope) = block else {
-            return;
-        };
-        if a.probe != Probe::Walk || slope.faces != SlopeFaces::Floor {
-            return;
+        if let Some(dist) = slope_walk(a, block) {
+            a.dist = dist;
         }
-        let cut = if is_positive_heading(a.heading) {
-            a.dist.to_8_8()
-        } else {
-            -(-a.dist).to_8_8()
-        };
-        let Wrapping(distance) = cut;
-        let types::SlopeFactor(factor) = slope.factor;
-        a.dist = Wrapping(u32::from(distance)) * Wrapping(u32::from(factor));
     }
 
     fn enemies(&self, a: &Axis) -> Option<Moved> {
@@ -603,14 +630,10 @@ impl<W: World> MovementTurn<'_, W> {
         self.reached.push(reached);
         Self::shorten(axis, block);
         if matches!(block, Block::Answered) && self.touch(reached)? == TouchPassage::Open {
-            return Ok(None);
-        }
-        let across = if axis.heading.vertical() {
-            cell.x()
+            Ok(None)
         } else {
-            cell.y()
-        };
-        Ok(axis.stop(block, across))
+            Ok(axis.stop(block, across(axis.heading, cell)))
+        }
     }
 
     pub(crate) fn sideways(&mut self, axis: Axis) -> Asked<Moved, W> {
