@@ -613,10 +613,14 @@ fn check_load(id: &str, after: &After, run: &Run) {
     check(id, "visited", after.visited.as_ref(), &visited);
     let mapped = state.explored.available;
     check(id, "mapped", after.mapped.as_ref(), &mapped);
-    let (phase, upload) = match state.phase {
-        LoadPhase::Pending => ("Pending", Maybe::None(NoneWord::None)),
-        LoadPhase::Sprites(progress) => ("Sprites", Maybe::Some(upload_record(progress.upload()))),
-        LoadPhase::Ready => ("Ready", Maybe::None(NoneWord::None)),
+    let phase = match state.phase {
+        LoadPhase::Pending => "Pending",
+        LoadPhase::Sprites(_) => "Sprites",
+        LoadPhase::Ready => "Ready",
+    };
+    let upload = match state.phase {
+        LoadPhase::Sprites(progress) => Maybe::Some(upload_record(progress.upload())),
+        LoadPhase::Pending | LoadPhase::Ready => Maybe::None(NoneWord::None),
     };
     check(id, "phase", after.phase.as_deref(), phase);
     check(id, "upload", after.upload.as_ref(), &upload);

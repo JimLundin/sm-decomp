@@ -1911,9 +1911,12 @@ fn differ_cells(actual: &RoomCells, expected: &RoomCells, out: &mut Vec<String>)
     differ("room height", &actual.height(), &expected.height(), out);
     let width = usize::from(actual.width());
     for (count, got) in actual.cells().iter().enumerate() {
-        let at = (count.checked_rem(width), count.checked_div(width));
         differ(
-            &format!("cell {at:?}"),
+            &format!(
+                "cell ({:?}, {:?})",
+                count.checked_rem(width),
+                count.checked_div(width)
+            ),
             &Some(got),
             &expected.cells().get(count),
             out,
