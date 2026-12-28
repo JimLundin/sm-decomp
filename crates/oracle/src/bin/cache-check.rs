@@ -35,35 +35,71 @@ impl WatchReport {
 }
 
 fn require_watches(
-    captured: &mut Vec<u32>,
+    captured: Vec<u32>,
     requested: &str,
     report: WatchReport,
     id: &str,
-) -> Result<(), String> {
-    if requested.is_empty() {
-        return Ok(());
+) -> Result<Vec<u32>, String> {
+    match requested {
+        "" => Ok(captured),
+        listed => listed
+            .split(',')
+            .try_fold(captured, |held, at| require_watch(held, at, report, id)),
     }
-    for address in requested.split(',') {
-        let pc = oracle::cli::watch_pc(address)
-            .ok_or_else(|| format!("invalid watch address: {address}"))?;
-        if captured.contains(&pc) {
-            continue;
-        }
-        if report == WatchReport::Frames {
-            return Err(format!("{id}: cache did not watch {pc:06x}"));
-        }
-        captured.push(pc);
+}
+
+fn require_watch(
+    captured: Vec<u32>,
+    address: &str,
+    report: WatchReport,
+    id: &str,
+) -> Result<Vec<u32>, String> {
+    let pc = oracle::cli::watch_pc(address)
+        .ok_or_else(|| format!("invalid watch address: {address}"))?;
+    if captured.contains(&pc) {
+        Ok(captured)
+    } else {
+        add_watch(captured, pc, report, id)
     }
-    Ok(())
+}
+
+fn add_watch(
+    mut captured: Vec<u32>,
+    pc: u32,
+    report: WatchReport,
+    id: &str,
+) -> Result<Vec<u32>, String> {
+    match report {
+        WatchReport::Frames => Err(format!("{id}: cache did not watch {pc:06x}")),
+        WatchReport::Addresses => {
+            captured.push(pc);
+            Ok(captured)
+        }
+    }
+}
+
+fn require_absent(words: &Path) -> Result<(), String> {
+    if words.exists() {
+        Err(format!("{}: missing seed_words pin", words.display()))
+    } else {
+        Ok(())
+    }
 }
 
 fn run(args: &[String]) -> Result<String, String> {
-    if let [lock_path] = args {
-        return Lock::read(Path::new(lock_path)).map(|lock| format!("{}\n", lock.rows.len()));
+    match args {
+        [lock_path] => {
+            Lock::read(Path::new(lock_path)).map(|lock| format!("{}\n", lock.rows.len()))
+        }
+        [lock_path, bundle_path, cache_root, id, options @ ..] => {
+            check([lock_path, bundle_path, cache_root], id, options)
+        }
+        _ => Err(USAGE.to_owned()),
     }
-    let [lock_path, bundle_path, cache_root, id, options @ ..] = args else {
-        return Err(USAGE.to_owned());
-    };
+}
+
+fn check(paths: [&String; 3], id: &String, options: &[String]) -> Result<String, String> {
+    let [lock_path, bundle_path, cache_root] = paths;
     let report = WatchReport::requested(options)?;
     let requested = options.last().map(String::as_str).unwrap_or_default();
     let lock = Lock::read(Path::new(lock_path))?;
@@ -82,11 +118,10 @@ fn run(args: &[String]) -> Result<String, String> {
             .ok_or_else(|| format!("{id}: seeded start has no seed_record pin"))?;
         require_pin(&state, record)?;
         let words = state.with_extension("words");
-        if let Some(pin) = row.seed_words {
-            require_pin(&words, pin)?;
-        } else if words.exists() {
-            return Err(format!("{}: missing seed_words pin", words.display()));
-        }
+        match row.seed_words {
+            Some(pin) => require_pin(&words, pin),
+            None => require_absent(&words),
+        }?;
     }
 
     let root = Path::new(cache_root);
@@ -109,8 +144,7 @@ fn run(args: &[String]) -> Result<String, String> {
     } else {
         Err(format!("{id}: recorded by another server"))
     }?;
-    let mut captured = cache.watched().to_vec();
-    require_watches(&mut captured, requested, report, id)?;
+    let captured = require_watches(cache.watched().to_vec(), requested, report, id)?;
     let end = match cache.entries().last() {
         Some(entry) => entry.offset.saturating_add(entry.length),
         None => 0,
