@@ -1,6 +1,5 @@
 use crate::FrameRecord;
-use crate::codec::WireField;
-use crate::codec::{self, CodecError};
+use crate::codec::{self, CodecError, Reader, WireField};
 
 pub const LEAN_HEAD: &str = "# sm-decomp record cache lean 3";
 pub const MAGIC: [u8; 4] = *b"SMFL";
@@ -35,7 +34,7 @@ impl MemoryLengths {
         }
     }
 
-    fn from_reader(reader: &mut Reader) -> Result<Self, CodecError> {
+    fn from_reader(reader: &mut Reader<'_>) -> Result<Self, CodecError> {
         Ok(Self {
             wram: reader.len(WireField::Lengths)?,
             vram: reader.len(WireField::Lengths)?,
@@ -191,14 +190,14 @@ fn decode_into(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, Cod
     if r.take(WireField::Magic, MAGIC.len())? != MAGIC {
         return Err(CodecError::BadMagic);
     }
-    let [version] = r.array(WireField::Version)?;
+    let version = r.u8(WireField::Version)?;
     if version != VERSION {
         return Err(CodecError::BadVersion(version));
     }
-    let encoding = match r.array(WireField::Kind)? {
-        [b'W'] => Encoding::Whole,
-        [b'D'] => Encoding::Delta,
-        [tag] => return Err(WireField::Kind.bad_tag(tag)),
+    let encoding = match r.u8(WireField::Kind)? {
+        b'W' => Encoding::Whole,
+        b'D' => Encoding::Delta,
+        tag => return Err(WireField::Kind.bad_tag(tag)),
     };
     let rest_len = r.len(WireField::Rest)?;
     let mut record = codec::decode(r.take(WireField::Rest, rest_len)?)?;
@@ -273,34 +272,6 @@ fn words(bytes: &[u8], field: WireField) -> Result<Box<[u16]>, CodecError> {
         Ok(pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect())
     } else {
         Err(field.truncated())
-    }
-}
-
-struct Reader<'a> {
-    rest: &'a [u8],
-}
-
-impl<'a> Reader<'a> {
-    fn take(&mut self, field: WireField, count: usize) -> Result<&'a [u8], CodecError> {
-        let (head, rest) = self
-            .rest
-            .split_at_checked(count)
-            .ok_or_else(|| field.truncated())?;
-        self.rest = rest;
-        Ok(head)
-    }
-
-    fn array<const N: usize>(&mut self, field: WireField) -> Result<[u8; N], CodecError> {
-        let (head, rest) = self
-            .rest
-            .split_first_chunk::<N>()
-            .ok_or_else(|| field.truncated())?;
-        self.rest = rest;
-        Ok(*head)
-    }
-
-    fn len(&mut self, field: WireField) -> Result<usize, CodecError> {
-        usize::try_from(u32::from_le_bytes(self.array(field)?)).map_err(|_| field.too_long())
     }
 }
 
