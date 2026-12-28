@@ -8,6 +8,8 @@ mod ridley_fixture;
 mod support;
 mod vent_fixture;
 
+use std::cmp::Ordering;
+
 use crate::door_vectors::{DoorProgramVector, MovementContactRow, PowerContactRow};
 use crate::support::elevator_pad_program::{ElevatorPadProgramVector, SavedPad};
 use crate::support::fade::FadeStepsVector;
@@ -269,7 +271,72 @@ struct HerRow {
     protection: u16,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Expectation {
+    Door,
+    Pad,
+    Light,
+    Actor,
+    Ridley,
+    Steam,
+    Shared,
+}
+
 impl Vector {
+    fn expectations_among(&self, kinds: &[Expectation]) -> Vec<Expectation> {
+        self.room_expectations()
+            .into_iter()
+            .chain(self.boss_expectations())
+            .flatten()
+            .filter(|kind| kinds.contains(kind))
+            .collect()
+    }
+
+    const fn room_expectations(&self) -> [Option<Expectation>; 4] {
+        [
+            if self.has_door_expectations() {
+                Some(Expectation::Door)
+            } else {
+                None
+            },
+            if self.has_pad_expectations() {
+                Some(Expectation::Pad)
+            } else {
+                None
+            },
+            if self.has_light_expectations() {
+                Some(Expectation::Light)
+            } else {
+                None
+            },
+            if self.has_actor_expectations() {
+                Some(Expectation::Actor)
+            } else {
+                None
+            },
+        ]
+    }
+
+    const fn boss_expectations(&self) -> [Option<Expectation>; 3] {
+        [
+            if self.has_ridley_expectations() {
+                Some(Expectation::Ridley)
+            } else {
+                None
+            },
+            if self.has_steam_expectations() {
+                Some(Expectation::Steam)
+            } else {
+                None
+            },
+            if self.has_shared_expectations() {
+                Some(Expectation::Shared)
+            } else {
+                None
+            },
+        ]
+    }
+
     const fn has_door_expectations(&self) -> bool {
         self.door.is_some()
             || self.before.is_some()
@@ -543,22 +610,14 @@ fn wait(frames: u16) -> Frames {
     Frames::new(frames).expect("a wait is at least 1 frame")
 }
 
-const QUARTERS: [Quarter; 4] = [
-    Quarter::First,
-    Quarter::Second,
-    Quarter::Third,
-    Quarter::Fourth,
-];
-
 fn quarter(n: Option<u8>) -> Quarter {
-    let number = n.expect("an opening or a closing names its step");
-    let Some(quarter) = QUARTERS
-        .into_iter()
-        .find(|&quarter| step(quarter) == number)
-    else {
-        panic!("step {number} is not 1 to 4");
-    };
-    quarter
+    match n.expect("an opening or a closing names its step") {
+        1 => Quarter::First,
+        2 => Quarter::Second,
+        3 => Quarter::Third,
+        4 => Quarter::Fourth,
+        number => panic!("step {number} is not 1 to 4"),
+    }
 }
 
 const fn step(quarter: Quarter) -> u8 {
@@ -795,11 +854,14 @@ fn run(vector: &Vector) -> After {
 }
 
 fn check_door(vector: &Vector, &expected: &After) -> Option<String> {
-    assert!(
-        !vector.has_pad_expectations()
-            && !vector.has_light_expectations()
-            && !vector.has_ridley_expectations()
-            && !vector.has_steam_expectations()
+    assert_eq!(
+        vector.expectations_among(&[
+            Expectation::Pad,
+            Expectation::Light,
+            Expectation::Ridley,
+            Expectation::Steam,
+        ]),
+        []
     );
     let (actual, wanted) = if matches!(vector.placing, PlacementVisit::Place) {
         let expected_after = After {
@@ -893,12 +955,15 @@ fn pad_step(vector: &Vector, program: &PadProgram) -> PadAndCoverStep {
 }
 
 fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
-    assert!(
-        !vector.has_door_expectations()
-            && !vector.has_light_expectations()
-            && !vector.has_ridley_expectations()
-            && !vector.has_steam_expectations()
-            && !vector.has_shared_expectations()
+    assert_eq!(
+        vector.expectations_among(&[
+            Expectation::Door,
+            Expectation::Light,
+            Expectation::Ridley,
+            Expectation::Steam,
+            Expectation::Shared,
+        ]),
+        []
     );
     let program = pad_fixture::reference();
     let step = pad_step(vector, &program);
@@ -936,14 +1001,17 @@ fn lights_inputs(row: &LightsRow) -> LightsInputs {
 }
 
 fn check_lights(vector: &Vector, expected: &LightsAfter) -> Option<String> {
-    assert!(
-        !vector.has_door_expectations()
-            && !vector.has_pad_expectations()
-            && !vector.has_ridley_expectations()
-            && !vector.has_steam_expectations()
-            && !vector.has_shared_expectations()
-            && vector.placing != PlacementVisit::Place
+    assert_eq!(
+        vector.expectations_among(&[
+            Expectation::Door,
+            Expectation::Pad,
+            Expectation::Ridley,
+            Expectation::Steam,
+            Expectation::Shared,
+        ]),
+        []
     );
+    assert_ne!(vector.placing, PlacementVisit::Place);
     let row = vector
         .lights
         .as_ref()
@@ -1716,11 +1784,14 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
 }
 
 fn check_ridley(vector: &Vector, expected: &RidleyAfter) -> Option<String> {
-    assert!(
-        !vector.has_door_expectations()
-            && !vector.has_pad_expectations()
-            && !vector.has_light_expectations()
-            && !vector.has_steam_expectations()
+    assert_eq!(
+        vector.expectations_among(&[
+            Expectation::Door,
+            Expectation::Pad,
+            Expectation::Light,
+            Expectation::Steam,
+        ]),
+        []
     );
     assert_ne!(
         vector.placing,
@@ -1882,14 +1953,14 @@ enum VentPhaseName {
     Resting,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct VentPlaceRow {
     facing: VentFacingName,
     position: [u16; 2],
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct VentRow {
     facing: VentFacing,
@@ -1990,54 +2061,67 @@ struct SteamStep {
 
 fn steam_step(vector: &Vector, content: &VentContent) -> SteamStep {
     if matches!(vector.steam_placing, PlacementVisit::Place) {
-        assert!(
-            vector.vents.is_none() && vector.camera.is_none() && vector.her.is_none(),
-            "a placed vent's facing, position and wait come from its vent row and the value \
-                 its wait is drawn from alone"
-        );
-        let row = vector.vent.as_ref().expect("a placing names its vent");
-        let random = vector.random;
-        let placed = Vent::place(
-            vent_facing(row.facing),
-            point(row.position),
-            random.expect("a placed vent's wait, 1 + (r mod 32), needs the r it is drawn from"),
-        );
-        SteamStep {
-            vents: Vec::from([placed]),
-            hit: None,
-        }
+        placed_steam(vector)
     } else {
-        assert!(
-            vector.vent.is_none() && vector.random.is_none(),
-            "a run's vents carry their own counts, so none is drawn from a random number"
-        );
-        let mut vents: Vec<Vent> = vector
-            .vents
-            .as_ref()
-            .expect("a run names the room's vents")
-            .iter()
-            .map(|row| vent(row, &content.programs))
-            .collect();
-        let camera = point(vector.camera.expect("a run names the camera"));
-        let hit = run_vents(
-            &mut vents,
-            camera,
-            vector.hitter_her().as_ref(),
-            (content, &rules(&vector.rules)),
-        );
-        SteamStep { vents, hit }
+        running_steam(vector, content)
     }
 }
 
-fn check_steam(vector: &Vector, expected: &[VentAfter]) -> Option<String> {
-    assert!(
-        !vector.has_door_expectations()
-            && !vector.has_pad_expectations()
-            && !vector.has_light_expectations()
-            && !vector.has_actor_expectations()
-            && vector.ridley_outcome.is_none()
-            && vector.placing != PlacementVisit::Place
+fn placed_steam(vector: &Vector) -> SteamStep {
+    assert_eq!(
+        (&vector.vents, vector.camera, &vector.her),
+        (&None, None, &None),
+        "a placed vent's facing, position and wait come from its vent row and the value \
+             its wait is drawn from alone"
     );
+    let row = vector.vent.as_ref().expect("a placing names its vent");
+    let random = vector.random;
+    let placed = Vent::place(
+        vent_facing(row.facing),
+        point(row.position),
+        random.expect("a placed vent's wait, 1 + (r mod 32), needs the r it is drawn from"),
+    );
+    SteamStep {
+        vents: Vec::from([placed]),
+        hit: None,
+    }
+}
+
+fn running_steam(vector: &Vector, content: &VentContent) -> SteamStep {
+    assert_eq!(
+        (&vector.vent, vector.random),
+        (&None, None),
+        "a run's vents carry their own counts, so none is drawn from a random number"
+    );
+    let mut vents: Vec<Vent> = vector
+        .vents
+        .as_ref()
+        .expect("a run names the room's vents")
+        .iter()
+        .map(|row| vent(row, &content.programs))
+        .collect();
+    let camera = point(vector.camera.expect("a run names the camera"));
+    let hit = run_vents(
+        &mut vents,
+        camera,
+        vector.hitter_her().as_ref(),
+        (content, &rules(&vector.rules)),
+    );
+    SteamStep { vents, hit }
+}
+
+fn check_steam(vector: &Vector, expected: &[VentAfter]) -> Option<String> {
+    assert_eq!(
+        vector.expectations_among(&[
+            Expectation::Door,
+            Expectation::Pad,
+            Expectation::Light,
+            Expectation::Actor,
+        ]),
+        []
+    );
+    assert_eq!(vector.ridley_outcome, None);
+    assert_ne!(vector.placing, PlacementVisit::Place);
     let content = VentContent {
         figures: puff_figures(vector.puff_figures.as_deref().unwrap_or_default()),
         ..vent_fixture::vent_content()
@@ -2234,13 +2318,19 @@ fn flyby_path(
     let frame = match picture_override {
         Some(picture) => {
             let shift = signed_pair(picture.shift);
-            let zoom = match FlybyZoom::new(picture.zoom) {
-                Some(zoom) => zoom,
-                None => panic!("{id}: invalid picture override zoom {}", picture.zoom),
+            let zoom = FlybyZoom::new(picture.zoom);
+            assert_ne!(
+                zoom, None,
+                "{id}: invalid picture override zoom {}",
+                picture.zoom
+            );
+            let frame = FlybyFrame {
+                shift,
+                zoom: zoom.unwrap(),
             };
-            let frame = FlybyFrame { shift, zoom };
-            assert!(
-                shown < length,
+            assert_eq!(
+                shown.cmp(&length),
+                Ordering::Less,
                 "{id}: picture override shown {shown} is outside flyby length {length}"
             );
             frame
@@ -3890,11 +3980,12 @@ fn vector_turn(
                 InjectedTurn { action, hit }
             }
             HeadActor::Warning { .. } => {
-                assert!(
+                assert_eq!(
                     row.colours
                         .iter()
                         .flatten()
-                        .all(|&name| name == ShownName::Glow)
+                        .position(|&name| name != ShownName::Glow),
+                    None
                 );
                 let action = ActorAction::Warning {
                     defeat: match row.escape {
@@ -3906,11 +3997,12 @@ fn vector_turn(
                 InjectedTurn { action, hit: None }
             }
             HeadActor::Lights | HeadActor::Overlay(_) => {
-                assert!(
+                assert_eq!(
                     row.colours
                         .iter()
                         .flatten()
-                        .all(|&name| name == ShownName::Beacon)
+                        .position(|&name| name != ShownName::Beacon),
+                    None
                 );
                 let action = ActorAction::Overlay {
                     turn: OverlayTurn {
@@ -4077,10 +4169,8 @@ fn drawn_random(id: &str, starting: u16, given: u16, after_draw: Option<u16>) ->
         given, starting,
         "{id}: the step is given the frame's starting random number"
     );
-    let Some(after) = after_draw else {
-        panic!("{id}: a burst states the number after");
-    };
-    after
+    assert_ne!(after_draw, None, "{id}: a burst states the number after");
+    after_draw.unwrap()
 }
 
 struct StationAdvance {
