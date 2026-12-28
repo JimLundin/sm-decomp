@@ -229,67 +229,77 @@ fn name_of(debug: &str) -> String {
 
 fn placed_row(actor: &StationActor, placement: &PopulationPlacement, id: &str) -> PlacedRow {
     match actor {
-        StationActor::Room(RoomActor::Door(door)) => {
-            let program = crate::door_fixture::reference();
-            let show = door.presentation(&program).unwrap();
-            let wait = if show.phase == actors::door::phase::Phase::Placed {
-                Some(door.cursor.hold.get())
-            } else {
-                None
-            };
-            PlacedRow {
-                actor: format!("{:?}", door.kind()),
-                facing: Some(format!("{:?}", door.facing())),
-                phase: name_of(&format!("{:?}", show.phase)),
-                wait,
-                mounted: None,
-                upload: None,
-            }
-        }
+        StationActor::Room(RoomActor::Door(door)) => door_row(door),
         &StationActor::Room(RoomActor::Vent(vent)) => vent_row(vent, VentPlacement::Floor),
         StationActor::Room(RoomActor::MountedVent(mounted)) => {
             vent_row(mounted.vent, VentPlacement::Shaft)
         }
-        StationActor::Head(head) => match head.as_ref() {
-            HeadActor::Overlay(overlay) => {
-                let shaft = placement
-                    .shaft_placement
-                    .expect("shaft placement gives upload evidence");
-                let actors::shaft::overlay::OverlaySpriteUpload = shaft.upload;
-                assert_eq!(&shaft.overlay, overlay);
-                PlacedRow {
-                    actor: "Overlay".to_owned(),
-                    facing: None,
-                    phase: name_of(&format!("{:?}", overlay.phase)),
-                    wait: None,
-                    mounted: None,
-                    upload: Some(SpriteUpload::Upload),
-                }
-            }
-            HeadActor::Ridley(ridley) => {
-                assert_eq!(
-                    &placement
-                        .ridley
-                        .as_ref()
-                        .expect("Ridley placement evidence")
-                        .ridley,
-                    ridley
-                );
+        StationActor::Head(head) => head_row(head, placement, id),
+    }
+}
 
-                PlacedRow {
-                    actor: "Ridley".to_owned(),
-                    facing: None,
-                    phase: name_of(&format!("{:?}", ridley.phase)),
-                    wait: None,
-                    mounted: None,
-                    upload: None,
-                }
+fn door_row(door: &actors::door::CeresDoor) -> PlacedRow {
+    let program = crate::door_fixture::reference();
+    let show = door.presentation(&program).unwrap();
+    let wait = if show.phase == actors::door::phase::Phase::Placed {
+        Some(door.cursor.hold.get())
+    } else {
+        None
+    };
+    PlacedRow {
+        actor: format!("{:?}", door.kind()),
+        facing: Some(format!("{:?}", door.facing())),
+        phase: name_of(&format!("{:?}", show.phase)),
+        wait,
+        mounted: None,
+        upload: None,
+    }
+}
+
+fn head_row(head: &HeadActor, placement: &PopulationPlacement, id: &str) -> PlacedRow {
+    match head {
+        HeadActor::Overlay(overlay) => overlay_row(overlay, placement),
+        HeadActor::Ridley(ridley) => {
+            assert_eq!(
+                &placement
+                    .ridley
+                    .as_ref()
+                    .expect("Ridley placement evidence")
+                    .ridley,
+                ridley
+            );
+            PlacedRow {
+                actor: "Ridley".to_owned(),
+                facing: None,
+                phase: name_of(&format!("{:?}", ridley.phase)),
+                wait: None,
+                mounted: None,
+                upload: None,
             }
-            HeadActor::Lights => panic!(
-                "{id}: an authored overlay must occupy its slot with an anchor and phase, found Lights"
-            ),
-            HeadActor::Warning { .. } => panic!("placement cannot produce an active warning"),
-        },
+        }
+        HeadActor::Lights => panic!(
+            "{id}: an authored overlay must occupy its slot with an anchor and phase, found Lights"
+        ),
+        HeadActor::Warning { .. } => panic!("placement cannot produce an active warning"),
+    }
+}
+
+fn overlay_row(
+    overlay: &actors::shaft::overlay::ShaftOverlay,
+    placement: &PopulationPlacement,
+) -> PlacedRow {
+    let shaft = placement
+        .shaft_placement
+        .expect("shaft placement gives upload evidence");
+    let actors::shaft::overlay::OverlaySpriteUpload = shaft.upload;
+    assert_eq!(&shaft.overlay, overlay);
+    PlacedRow {
+        actor: "Overlay".to_owned(),
+        facing: None,
+        phase: name_of(&format!("{:?}", overlay.phase)),
+        wait: None,
+        mounted: None,
+        upload: Some(SpriteUpload::Upload),
     }
 }
 
