@@ -2977,6 +2977,28 @@ impl FightPictureVector {
         self.check_order(restored);
     }
 
+    fn check_takeoff(&self, restored: CeresRidley) -> FightPictureResult {
+        let roaring = CeresRidley {
+            phase: RidleyPhase::Roaring {
+                wait: RoarWait::new(0).unwrap(),
+            },
+            picture: Some(ROAR_SETTLED),
+            speed: picture_speed(self.speed.unwrap()),
+            ..restored
+        };
+        let run = picture_turn(roaring, self.inputs());
+        assert_eq!(
+            run.ridley.phase,
+            RidleyPhase::InFlight(FlightPhase::TakingOff)
+        );
+        assert_eq!(run.ridley.speed, roaring.speed);
+        FightPictureResult {
+            wings: run.ridley.wings,
+            parts: None,
+            refresh: run.hurt_refresh,
+        }
+    }
+
     fn check_run(&self, restored: CeresRidley, vectors: &[Vector]) -> FightPictureResult {
         let picture = self.inputs();
         if let Some(before) = &self.body_before {
@@ -2989,25 +3011,7 @@ impl FightPictureVector {
             };
         }
         if self.takeoff == PictureTakeoff::Takeoff {
-            let roaring = CeresRidley {
-                phase: RidleyPhase::Roaring {
-                    wait: RoarWait::new(0).unwrap(),
-                },
-                picture: Some(ROAR_SETTLED),
-                speed: picture_speed(self.speed.unwrap()),
-                ..restored
-            };
-            let run = picture_turn(roaring, picture);
-            assert_eq!(
-                run.ridley.phase,
-                RidleyPhase::InFlight(FlightPhase::TakingOff)
-            );
-            assert_eq!(run.ridley.speed, roaring.speed);
-            return FightPictureResult {
-                wings: run.ridley.wings,
-                parts: None,
-                refresh: run.hurt_refresh,
-            };
+            return self.check_takeoff(restored);
         }
         if matches!(self.placed, PlacementVisit::Place) {
             assert_eq!(self.before, None, "self.before must be None");
