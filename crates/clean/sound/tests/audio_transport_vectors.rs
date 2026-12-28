@@ -605,9 +605,10 @@ fn check_choice(id: &str, event: &MusicEvent, declared: &Choices<'_>) {
         &MusicEvent::Loudness(v) | &MusicEvent::MasterLoudness(v) => {
             agree(id, "value", declared.value, u16::from(v));
         }
-        MusicEvent::Timbre(v) => agree(id, "value", declared.value, v.0),
+        &MusicEvent::Timbre(TimbreId(v)) | &MusicEvent::Percussion(v) => {
+            agree(id, "value", declared.value, v);
+        }
         MusicEvent::Offset(_) => agree(id, "value", declared.value, 0),
-        &MusicEvent::Percussion(v) => agree(id, "value", declared.value, v),
         &MusicEvent::EchoMix {
             voices: ref selected,
             left,

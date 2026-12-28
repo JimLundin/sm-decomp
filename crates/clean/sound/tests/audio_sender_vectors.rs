@@ -672,7 +672,9 @@ fn every_vector_runs_through_the_selected_sound_work() {
         match &row.run {
             Run::Work(work) => check_work(&row.id, work, &bank),
             Run::Delivery(delivery) => check_services(&row.id, delivery, &bank),
-            Run::RejectBank(contents) => check_bad_contents(&row.id, &banks[&row.bank], contents),
+            Run::RejectBank(contents) => {
+                check_bad_contents(&row.id, banks.get(&row.bank).expect("known bank"), contents);
+            }
             Run::RejectSave(saves) => check_bad_saves(&row.id, &bank, saves),
         }
     }
