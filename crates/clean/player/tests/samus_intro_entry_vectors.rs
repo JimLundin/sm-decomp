@@ -398,23 +398,34 @@ fn run(vector: &Vector, start: IntroEntryState) -> EntryResult {
     EntryResult { state, creation }
 }
 
-fn differ<T: PartialEq + Debug>(expected: &T, actual: &T) -> Option<String> {
+fn mismatch<T: PartialEq + Debug>(key: &str, expected: &T, actual: &T) -> Option<String> {
     if expected == actual {
         None
     } else {
-        Some(format!("expected {expected:?}, got {actual:?}"))
+        Some(format!("{key}: expected {expected:?}, got {actual:?}"))
     }
 }
 
-fn check_named_field<T: PartialEq + Debug>(
-    found: &mut Vec<String>,
-    key: &str,
-    expected: Option<&T>,
-    actual: impl FnOnce() -> T,
-) {
-    if let Some(m) = expected.and_then(|expected_value| differ(expected_value, &actual())) {
-        found.push(format!("{key}: {m}"));
-    }
+fn supply_mismatches(supplies: &Supplies, after: &StateFields) -> [Option<String>; 4] {
+    let missiles = supplies.ammunition[Ammo::Missiles];
+    [
+        after
+            .energy_capacity
+            .as_ref()
+            .and_then(|want| mismatch("energy_capacity", want, &supplies.energy_capacity)),
+        after
+            .missiles
+            .as_ref()
+            .and_then(|want| mismatch("missiles", want, &missiles.count)),
+        after
+            .missile_capacity
+            .as_ref()
+            .and_then(|want| mismatch("missile_capacity", want, &missiles.capacity)),
+        after
+            .other_supplies
+            .as_ref()
+            .and_then(|want| mismatch("other_supplies", want, &others(supplies))),
+    ]
 }
 
 fn mismatches(
@@ -422,66 +433,64 @@ fn mismatches(
     creation: Option<Creation>,
     after: &StateFields,
 ) -> Vec<String> {
-    let mut found = Vec::new();
-    let f = &mut found;
-    let missiles = state.supplies.ammunition[Ammo::Missiles];
-    check_named_field(
-        f,
-        "actor_started",
-        after.actor_started.as_ref(),
-        || match state.samus {
+    let samus = state.samus;
+    let started = after.actor_started.as_ref().and_then(|want| {
+        let actor = match samus {
             Presence::Waiting { .. } => ActorPresence::Waiting,
             Presence::Created { .. } => ActorPresence::Created,
-        },
-    );
-    check_named_field(f, "energy_capacity", after.energy_capacity.as_ref(), || {
-        state.supplies.energy_capacity
+        };
+        mismatch("actor_started", want, &actor)
     });
-    check_named_field(f, "missiles", after.missiles.as_ref(), || missiles.count);
-    check_named_field(
-        f,
-        "missile_capacity",
-        after.missile_capacity.as_ref(),
-        || missiles.capacity,
-    );
-    check_named_field(f, "other_supplies", after.other_supplies.as_ref(), || {
-        others(&state.supplies)
-    });
-    check_named_field(f, "moonwalk", after.moonwalk.as_ref(), || {
-        state.settings.moonwalk
-    });
-    check_named_field(
-        f,
-        "bindings",
-        after.bindings.as_ref().map(map).as_ref(),
-        || state.controls,
-    );
-    check_named_field(f, "created", after.created.as_ref(), || {
-        creation_value(creation)
-    });
-    check_named_field(f, "energy", after.energy.as_ref(), || {
-        waiting_energy(state.samus)
-    });
-    check_named_field(
-        f,
-        "saved_bindings",
-        after.saved_bindings.as_ref().map(map).as_ref(),
-        || players_map(state.samus),
-    );
-    found
+    let supplies = supply_mismatches(&state.supplies, after);
+    let entry = [
+        after
+            .moonwalk
+            .as_ref()
+            .and_then(|want| mismatch("moonwalk", want, &state.settings.moonwalk)),
+        after
+            .bindings
+            .as_ref()
+            .and_then(|want| mismatch("bindings", &map(want), &state.controls)),
+        after
+            .created
+            .as_ref()
+            .and_then(|want| mismatch("created", want, &creation_value(creation))),
+        after
+            .energy
+            .as_ref()
+            .and_then(|want| mismatch("energy", want, &waiting_energy(samus))),
+        after
+            .saved_bindings
+            .as_ref()
+            .and_then(|want| mismatch("saved_bindings", &map(want), &players_map(samus))),
+    ];
+    std::iter::once(started)
+        .chain(supplies)
+        .chain(entry)
+        .flatten()
+        .collect()
+}
+
+fn check_vector(
+    results: &mut HashMap<String, IntroEntryState>,
+    vector: Vector,
+) -> Result<(), String> {
+    let start = continued_state(&vector, results);
+    let EntryResult { state, creation } = run(&vector, start);
+    let differences = mismatches(&state, creation, &vector.after);
+    let result = vector_file::case_result(&vector.id, &differences);
+    let _ = results.insert(vector.id, state);
+    result
 }
 
 #[test]
 fn every_vector_passes() {
     let mut results: HashMap<String, IntroEntryState> = HashMap::new();
-    let _ = vector_file::check_cases(vectors().into_iter().map(|vector| {
-        let start = continued_state(&vector, &results);
-        let EntryResult { state, creation } = run(&vector, start);
-        let differences = mismatches(&state, creation, &vector.after);
-        let result = vector_file::case_result(&vector.id, &differences);
-        let _ = results.insert(vector.id, state);
-        result
-    }))
+    let _ = vector_file::check_cases(
+        vectors()
+            .into_iter()
+            .map(|vector| check_vector(&mut results, vector)),
+    )
     .expect("every vector case passes");
 }
 
