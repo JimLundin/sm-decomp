@@ -656,9 +656,23 @@ fn completing_passage() -> Passing {
 }
 
 fn falling() -> State {
-    let mut start = state(Vec::new());
-    start.samus.movement.vertical.speed = Wrapping(0x1_4000);
-    start
+    let start = state(Vec::new());
+    let samus = start.samus;
+    let movement = samus.movement;
+    let vertical = movement.vertical;
+    State {
+        samus: player::State {
+            movement: player::movement::Samus {
+                vertical: player::movement::Vertical {
+                    speed: Wrapping(0x1_4000),
+                    ..vertical
+                },
+                ..movement
+            },
+            ..samus
+        },
+        ..start
+    }
 }
 
 struct RoomFixture {
@@ -776,9 +790,10 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     use types::{Buttons, button::JUMP};
 
     let mut fixture = RoomFixture::new(clock(), || {
-        let mut room = state(Vec::new());
-        room.passage.doors = doors_at(rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)));
-        room
+        with_doors(
+            state(Vec::new()),
+            doors_at(rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14))),
+        )
     });
     let content = content();
     let rules = rules();
@@ -850,7 +865,7 @@ fn grounded() -> State {
     use player::movement::{JumpButton, Phase};
     use player::pose::Action;
 
-    let mut start = state(Vec::new());
+    let start = state(Vec::new());
     let movement = start.samus.movement;
     let prior_pose = movement.pose;
     let pose = player::pose::Pose {
@@ -872,18 +887,44 @@ fn grounded() -> State {
         ..movement
     };
     let aligned = with_starting_pose(&start.samus, grounded);
-    start.samus = player::State {
-        last_draw_jump: JumpButton::Held,
-        ..aligned
-    };
-    start.passage.room.blocks.cells = terrain_cells(
+    State {
+        samus: player::State {
+            last_draw_jump: JumpButton::Held,
+            ..aligned
+        },
+        ..with_floor(start)
+    }
+}
+
+fn with_floor(start: State) -> State {
+    let passage = start.passage;
+    let room = passage.room;
+    let blocks = room.blocks;
+    let cells = terrain_cells(
         16,
         std::iter::repeat_n(types::room_cell::CellKind::Air, 16 * 8).chain(std::iter::repeat_n(
             types::room_cell::CellKind::Solid,
             16 * 8,
         )),
     );
-    start
+    State {
+        passage: passage::State {
+            room: passage::Room {
+                blocks: tilemap::State { cells, ..blocks },
+                ..room
+            },
+            ..passage
+        },
+        ..start
+    }
+}
+
+fn with_doors(room: State, doors: Doors) -> State {
+    let passage = room.passage;
+    State {
+        passage: passage::State { doors, ..passage },
+        ..room
+    }
 }
 
 #[test]
@@ -1178,7 +1219,7 @@ fn the_played_checkpoint_restores_the_room_video_clock() {
         types::set_of([System::Scene]),
     )
     .unwrap();
-    assert_eq!(*restored, world);
+    assert_eq!(restored.as_ref(), &world);
 }
 
 #[test]
@@ -1211,7 +1252,7 @@ fn checkpoint_keeps_semantic_light_independent_of_held_registers() {
         .unwrap()
         .published_light = Some(semantic);
     let restored = restore(&crate::exact::checkpoint::save_world(&current).unwrap());
-    assert_eq!(*restored, current);
+    assert_eq!(restored.as_ref(), &current);
     let restored_video = restored.video.as_ref().unwrap().room().unwrap();
     assert_eq!(restored_video.published_light(), Some(semantic));
     assert_eq!(
@@ -1306,9 +1347,11 @@ fn selected_population_commits_the_supplementary_turn_once() {
     )
     .unwrap();
     assert_eq!(room.station.supplementary.blocking().len(), 1);
-    room.passage.doors = Doors::Play;
-    room.samus = approaching_shutter(&room.samus);
-    let at = room.samus.movement.position.x;
+    let approaching = State {
+        samus: approaching_shutter(&room.samus),
+        ..with_doors(room, Doors::Play)
+    };
+    let at = approaching.samus.movement.position.x;
 
     let inputs = inputs(types::button::RIGHT);
     let passing = passing();
@@ -1330,7 +1373,7 @@ fn selected_population_commits_the_supplementary_turn_once() {
             })
             .unwrap()
     };
-    let mut live = admit(room.clone(), video.clone(), content.clone());
+    let mut live = admit(approaching.clone(), video.clone(), content.clone());
     let incomplete = {
         let base = content;
         let paces = player::appearance::AppearanceContent::paces(&base.appearance).clone();
@@ -1340,7 +1383,7 @@ fn selected_population_commits_the_supplementary_turn_once() {
             ..base
         }
     };
-    let mut refused = admit(room, video, incomplete);
+    let mut refused = admit(approaching, video, incomplete);
     let before = refused.save().unwrap();
     assert_ne!(
         refused

@@ -191,11 +191,11 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
         let published = published_cuts.get(cut).expect("full published enemy cut");
         assert_eq!(transfer.words, published.as_slice());
     }
-    let (first_word, remaining) = uploaded.split_first().unwrap();
-    assert_eq!(*first_word, 0x66aa);
-    let (last_word, interior) = remaining.split_last().unwrap();
+    let (&first_word, remaining) = uploaded.split_first().unwrap();
+    assert_eq!(first_word, 0x66aa);
+    let (&last_word, interior) = remaining.split_last().unwrap();
     assert_eq!(interior.iter().position(|&word| word != 0), None);
-    assert_eq!(*last_word, 0x66aa);
+    assert_eq!(last_word, 0x66aa);
     assert_eq!(uploading_room.video.batch.vram, Vec::<VramTransfer>::new());
 }
 

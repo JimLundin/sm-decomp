@@ -155,8 +155,8 @@ fn shared_directions_name_each_weapons_flight_clip() {
     for direction in projectile::FLIGHT_HEADINGS {
         let clip = &content.model().flying_clips[direction];
         assert_eq!(
-            *clip,
-            projectiles::ClipId::PowerBeam(projectiles::PowerClipId::Flight(direction))
+            clip,
+            &projectiles::ClipId::PowerBeam(projectiles::PowerClipId::Flight(direction))
         );
         assert_ne!(content.model().clips.get(clip), None, "{clip:?} is a clip");
     }
@@ -493,7 +493,7 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
             advance(&mut production, &refused_world),
             Err(ProductionFault::Unsupported(Unsupported::ReactiveBeamWorld))
         );
-        assert_eq!(*production.state(), before);
+        assert_eq!(production.state(), &before);
         assert_eq!(production.save().unwrap(), saved);
 
         let mut restored = Production::restore(&saved, content, rules).unwrap();
@@ -616,7 +616,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
         production.advance(attempt.into()),
         Err(ProductionFault::Unsupported(Unsupported::ReactiveBeamWorld))
     );
-    assert_eq!(*production.state(), start);
+    assert_eq!(production.state(), &start);
     assert_eq!(production.save().unwrap(), saved);
 
     let good_world = world();

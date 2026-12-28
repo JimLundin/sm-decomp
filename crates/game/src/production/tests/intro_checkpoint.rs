@@ -16,6 +16,26 @@ fn empty_script<Key>(_: Key) -> Script {
     Program(Vec::new())
 }
 
+fn intro_content() -> IntroContent {
+    IntroContent {
+        pages: enum_map::EnumMap::from_fn(empty_script),
+        eyes: enum_map::EnumMap::from_fn(empty_script),
+        baby: enum_map::EnumMap::from_fn(empty_script),
+        caret: enum_map::EnumMap::from_fn(empty_script),
+        full: render::Palette::BLACK,
+        sets: enum_map::EnumMap::from_fn(|_| DissolveSets {
+            dims: Vec::new(),
+            brightens: Vec::new(),
+        }),
+        text: Vec::new(),
+        caret_colours: Vec::new(),
+        caret_home: Pair {
+            x: Wrapping(0),
+            y: Wrapping(0),
+        },
+    }
+}
+
 #[test]
 fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
     let super::MovementFixture {
@@ -41,26 +61,7 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
         &bank,
     )
     .unwrap();
-    let content = SceneContent::Intro(
-        Box::new(IntroContent {
-            pages: enum_map::EnumMap::from_fn(empty_script),
-            eyes: enum_map::EnumMap::from_fn(empty_script),
-            baby: enum_map::EnumMap::from_fn(empty_script),
-            caret: enum_map::EnumMap::from_fn(empty_script),
-            full: render::Palette::BLACK,
-            sets: enum_map::EnumMap::from_fn(|_| DissolveSets {
-                dims: Vec::new(),
-                brightens: Vec::new(),
-            }),
-            text: Vec::new(),
-            caret_colours: Vec::new(),
-            caret_home: Pair {
-                x: Wrapping(0),
-                y: Wrapping(0),
-            },
-        }),
-        bank,
-    );
+    let content = SceneContent::Intro(Box::new(intro_content()), bank);
     let intro = Production::admit_scene(
         ModeState::Intro(IntroState::Script(Box::new(played::intro::Playback::new(
             played::intro::begins(Language::English).unwrap(),
@@ -74,11 +75,7 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
     let intro_saved = intro.save().unwrap();
     assert_eq!(intro.restore_from(&intro_saved), Ok(intro.clone()));
     let bytes = crate::exact::checkpoint::save_world(intro.world()).unwrap();
-    let mut receiving = intro.content().clone();
-    let Some(SceneContent::Intro(_, intro_bank)) = &mut receiving.scene else {
-        panic!("intro music bank");
-    };
-    *intro_bank = Arc::new(
+    let elevator_bank = Arc::new(
         MusicBank::from_arrays(
             [MusicSet::CERES],
             [MusicBankRow::Local {
@@ -89,6 +86,13 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
         )
         .unwrap(),
     );
+    let receiving = super::ProductionContent {
+        scene: Some(SceneContent::Intro(
+            Box::new(intro_content()),
+            elevator_bank,
+        )),
+        ..intro.content().clone()
+    };
     assert_eq!(
         crate::exact::checkpoint::restore_seed(
             &receiving,
