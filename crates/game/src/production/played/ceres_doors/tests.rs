@@ -180,9 +180,9 @@ fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
         },
         (&content(), &rules()),
     );
-    assert!(
-        matches!(received, Err(Fault::Player(player::Unplayed::Clip(_)))),
-        "{received:?}"
+    assert_eq!(
+        received,
+        Err(Fault::Player(player::Unplayed::Clip(before.0.samus.figure)))
     );
     assert_eq!((room, video, clock, progress), before);
 }
