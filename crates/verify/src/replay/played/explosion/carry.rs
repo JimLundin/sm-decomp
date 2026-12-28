@@ -116,29 +116,56 @@ pub(crate) fn check_placement_and_maps(
                 dependency: "live departure room and exploration".into(),
             })?;
     let native = departure_placement(record)?;
-    let field = if room.placement.room != native.room.placement.room {
-        "room"
-    } else if door != native.door {
-        "door"
-    } else if room.placement.camera != native.room.placement.camera {
-        "camera"
-    } else if room.placement.samus != native.room.placement.samus {
-        "samus"
-    } else if room.station != native.room.station {
-        "station"
-    } else if area != native.area {
-        "area"
-    } else if maps.active != native.maps.active {
-        "active-map"
-    } else if maps.crateria != native.maps.crateria {
-        "crateria-map"
+    let [live, recorded] = [&room.placement, &native.room.placement];
+    if live.room == recorded.room {
+        Ok(())
     } else {
-        return Ok(());
-    };
-    Err(Outcome::Difference {
-        cut,
-        field: format!("departure.{field}"),
-    })
+        Err(differs(cut, "room"))
+    }?;
+    if door == native.door {
+        Ok(())
+    } else {
+        Err(differs(cut, "door"))
+    }?;
+    if live.camera == recorded.camera {
+        Ok(())
+    } else {
+        Err(differs(cut, "camera"))
+    }?;
+    if live.samus == recorded.samus {
+        Ok(())
+    } else {
+        Err(differs(cut, "samus"))
+    }?;
+    if room.station == native.room.station {
+        Ok(())
+    } else {
+        Err(differs(cut, "station"))
+    }?;
+    check_maps(area, &maps, &native, cut)
+}
+
+fn check_maps(
+    area: Area,
+    maps: &AreaMaps,
+    native: &DeparturePlacement,
+    cut: u64,
+) -> Result<(), Outcome> {
+    if area == native.area {
+        Ok(())
+    } else {
+        Err(differs(cut, "area"))
+    }?;
+    if maps.active == native.maps.active {
+        Ok(())
+    } else {
+        Err(differs(cut, "active-map"))
+    }?;
+    if maps.crateria == native.maps.crateria {
+        Ok(())
+    } else {
+        Err(differs(cut, "crateria-map"))
+    }
 }
 
 pub(super) fn origin(

@@ -14,7 +14,7 @@ use core::num::Wrapping;
 use game::production::played;
 use game::production::played::Inputs;
 use game::production::played::samus::{GetawayInputs, GetawayPass, TurnContent};
-use player::movement::Getaway;
+use player::movement::{Getaway, TravelDistance};
 use types::Parts;
 
 fn field(wram: &[u8], name: &'static str, offset: u16) -> Result<u16, Outcome> {
@@ -125,7 +125,7 @@ fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, O
         word(wram, crate::source::SAMUS_Y_SUBSPEED)?,
     )
     .size();
-    let vertical = Observation::quantity("movement.vertical_speed", i64::from(magnitude.0));
+    let vertical = fixed_quantity("movement.vertical_speed", magnitude);
     let latest = recorded_pose(wram, crate::source::SAMUS_PREV_POSE, LATEST)?;
     let older = recorded_pose(wram, crate::source::SAMUS_LAST_DIFFERENT_POSE, OLDER)?;
     let body = body_fields(types::Radius {
@@ -154,6 +154,10 @@ fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, O
     })
 }
 
+fn fixed_quantity(field: &str, Wrapping(value): types::Fixed) -> Observation {
+    Observation::quantity(field, i64::from(value))
+}
+
 fn older_pose(pose: Option<player::pose::Pose>) -> Result<Observation, Outcome> {
     match pose {
         Some(selected) => movement::pose_observation(OLDER, selected),
@@ -175,10 +179,10 @@ fn actual(
     let moved = [
         phase(her.getaway)?,
         movement::movement_pose(her.pose)?,
-        Observation::quantity("movement.position.x", i64::from(her.position.x.0)),
-        Observation::quantity("movement.position.y", i64::from(her.position.y.0)),
-        Observation::quantity("movement.base-speed", i64::from(her.run.speed.0)),
-        Observation::quantity("movement.vertical_speed", i64::from(speed.0)),
+        fixed_quantity("movement.position.x", her.position.x),
+        fixed_quantity("movement.position.y", her.position.y),
+        fixed_quantity("movement.base-speed", her.run.speed),
+        fixed_quantity("movement.vertical_speed", speed),
         movement::pose_observation(LATEST, her.choices.latest)?,
         older_pose(her.choices.before)?,
     ];
@@ -188,9 +192,15 @@ fn actual(
         .into_iter()
         .chain(body)
         .chain(look)
-        .chain(state.travelled.travels.iter().map(|(direction, distance)| {
-            Observation::quantity(movement::travel_field(direction), i64::from(distance.0.0))
-        }))
+        .chain(
+            state
+                .travelled
+                .travels
+                .iter()
+                .map(|(direction, &TravelDistance(distance))| {
+                    fixed_quantity(movement::travel_field(direction), distance)
+                }),
+        )
         .collect())
 }
 
@@ -220,8 +230,8 @@ fn advance(
 
 fn checkpoint_matches(
     cut: u64,
-    (restored, live): (&player::State, &player::State),
-    (output, publication): (&player::movement::Outcome, &player::movement::Outcome),
+    [restored, live]: [&player::State; 2],
+    [output, publication]: [&player::movement::Outcome; 2],
 ) -> Result<(), Outcome> {
     if restored != live || output != publication {
         Err(Outcome::CheckpointFailure { cut })
@@ -295,7 +305,7 @@ pub(crate) fn run(
             result.record(&expected, &null, cut)?;
             restored.check(prior, saved, |_, continuation| {
                 let output = advance(continuation, &input, &content, cut)?;
-                checkpoint_matches(cut, (continuation, &state), (&output, &publication))
+                checkpoint_matches(cut, [continuation, &state], [&output, &publication])
             })
         },
     )?;
