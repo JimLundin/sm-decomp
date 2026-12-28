@@ -62,14 +62,15 @@ pub(super) fn tail_hit(
             y: distance,
         },
     };
-    if !radii_overlap(vulnerable.hitbox(), tip_box) {
-        return None;
+    if radii_overlap(vulnerable.hitbox(), tip_box) {
+        let gap = (vulnerable.position.x - tip.x).0.cast_signed();
+        Some(Hit {
+            side: if gap >= 0 { Side::Right } else { Side::Left },
+            push: PUSH,
+        })
+    } else {
+        None
     }
-    let gap = (vulnerable.position.x - tip.x).0.cast_signed();
-    Some(Hit {
-        side: if gap >= 0 { Side::Right } else { Side::Left },
-        push: PUSH,
-    })
 }
 
 pub(super) fn place_at_rest(ridley: Pair<Px>) -> Pair<Px> {

@@ -34,10 +34,11 @@ impl ActorClock {
 
     pub(crate) const fn spend_shake(&mut self) -> i16 {
         if self.shake == 0 {
-            return 0;
+            0
+        } else {
+            self.shake = self.shake.saturating_sub(1);
+            shake_offset(self.count)
         }
-        self.shake = self.shake.saturating_sub(1);
-        shake_offset(self.count)
     }
 }
 

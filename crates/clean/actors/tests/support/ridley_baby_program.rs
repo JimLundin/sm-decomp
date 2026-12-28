@@ -151,13 +151,14 @@ impl BossPhase {
             return Self::CoastingAbove;
         }
         if matches!(phase, RidleyPhase::Getaway(GetawayState::GetawayReady(_))) {
-            return Self::GetawayReady;
+            Self::GetawayReady
+        } else {
+            assert!(matches!(
+                phase,
+                RidleyPhase::Getaway(GetawayState::FlyingPast(_))
+            ));
+            Self::FlyingPast
         }
-        assert!(matches!(
-            phase,
-            RidleyPhase::Getaway(GetawayState::FlyingPast(_))
-        ));
-        Self::FlyingPast
     }
 }
 
@@ -278,7 +279,7 @@ impl BabyAfter {
             .receipt
             .iter()
             .flat_map(|turn_result| turn_result.colour_runs(content, PALETTE_OWNERS))
-            .filter(|(owner, _)| *owner == RidleyColours::Baby)
+            .filter(|&(owner, _)| owner == RidleyColours::Baby)
             .map(|(_, colour_run)| colour_run);
         assert!(
             actual.eq(expected),
@@ -399,20 +400,20 @@ impl RefusedBaby {
         if let Some(hold) = self.hold {
             let saved = format!("hold = {hold}");
             assert!(toml::from_str::<Baby>(&saved).is_err(), "admitted {self:?}");
-            return;
+        } else {
+            let ridley = CeresRidley {
+                baby: Baby {
+                    position: Some(point(self.position.unwrap())),
+                    ..Baby::NEW
+                },
+                ..placed()
+            };
+            assert_eq!(
+                round_trip(ridley, content).map(|admitted| admitted.baby.position),
+                None,
+                "admitted {self:?}"
+            );
         }
-        let ridley = CeresRidley {
-            baby: Baby {
-                position: Some(point(self.position.unwrap())),
-                ..Baby::NEW
-            },
-            ..placed()
-        };
-        assert_eq!(
-            round_trip(ridley, content).map(|admitted| admitted.baby.position),
-            None,
-            "admitted {self:?}"
-        );
     }
 
     fn index(&self, program: &BabyProgram) -> StepIndex {

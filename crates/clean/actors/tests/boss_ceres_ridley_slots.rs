@@ -90,8 +90,8 @@ struct SavedRoster {
     rest: Vec<RoomActor>,
 }
 
-fn head(actor: &HeadActor) -> StationActor {
-    StationActor::Head(Box::new(*actor))
+fn head(&actor: &HeadActor) -> StationActor {
+    StationActor::Head(Box::new(actor))
 }
 
 fn ridley() -> CeresRidley {

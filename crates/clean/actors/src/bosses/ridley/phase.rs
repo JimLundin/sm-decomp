@@ -206,27 +206,28 @@ fn eye_step(shown: u16, content: &RidleyContent) -> PhaseRun {
 fn body_step(sets: u16, runs: u8, content: &RidleyContent, rules: &Rules) -> PhaseRun {
     let next_runs = runs.saturating_add(1);
     if next_runs < rules.pace.get() {
-        return PhaseRun::at_rest(RidleyPhase::BodyFading {
+        PhaseRun::at_rest(RidleyPhase::BodyFading {
             sets,
             runs: next_runs,
-        });
-    }
-    let next = sets.saturating_add(1);
-    if usize::from(next) < content.body_sets.count() {
-        PhaseRun {
-            body: content.body_sets.get(sets),
-            ..PhaseRun::at_rest(RidleyPhase::BodyFading {
-                sets: next,
-                runs: 0,
-            })
-        }
+        })
     } else {
-        PhaseRun {
-            body: Some(content.body_sets.last()),
-            music: Some(BODY_FADES_IN),
-            ..PhaseRun::at_rest(RidleyPhase::ReadyToRoar {
-                wait: ReadyWait::FULL,
-            })
+        let next = sets.saturating_add(1);
+        if usize::from(next) < content.body_sets.count() {
+            PhaseRun {
+                body: content.body_sets.get(sets),
+                ..PhaseRun::at_rest(RidleyPhase::BodyFading {
+                    sets: next,
+                    runs: 0,
+                })
+            }
+        } else {
+            PhaseRun {
+                body: Some(content.body_sets.last()),
+                music: Some(BODY_FADES_IN),
+                ..PhaseRun::at_rest(RidleyPhase::ReadyToRoar {
+                    wait: ReadyWait::FULL,
+                })
+            }
         }
     }
 }

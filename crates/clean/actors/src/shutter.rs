@@ -94,11 +94,12 @@ impl ShutterSlots {
 
     fn holding(occupants: Vec<Shutter>) -> Result<Self, ShutterCapacity> {
         if occupants.len() > SHUTTER_SLOTS {
-            return Err(ShutterCapacity);
+            Err(ShutterCapacity)
+        } else {
+            let mut slots = Self::empty().slots();
+            slots.replace(occupants);
+            Ok(Self::from(&slots))
         }
-        let mut slots = Self::empty().slots();
-        slots.replace(occupants);
-        Ok(Self::from(&slots))
     }
 
     pub(crate) fn occupants(&self) -> impl Iterator<Item = Shutter> + '_ {
@@ -136,8 +137,7 @@ impl From<ShutterSlots> for Vec<Shutter> {
 
 impl From<&Slots<Shutter, SHUTTER_SLOTS>> for ShutterSlots {
     fn from(slots: &Slots<Shutter, SHUTTER_SLOTS>) -> Self {
-        Self {
-            places: *slots.places(),
-        }
+        let &places = slots.places();
+        Self { places }
     }
 }

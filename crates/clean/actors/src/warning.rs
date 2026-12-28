@@ -99,14 +99,15 @@ impl<'a, T> WarningEffects<'a, T> {
         if let Some(progress) =
             WarningArtProgress::new(loaded.saturating_add(1), content.schedule.len())
         {
-            return WarningPhase::SettingArt(progress);
+            WarningPhase::SettingArt(progress)
+        } else {
+            self.picture.words = Some(WarningTextWrite {
+                palette: WarningPalette::HeadingText,
+                cells: content.heading,
+            });
+            self.music = Some(WARNING_ART);
+            WarningPhase::Heading(HeadingHold::FULL)
         }
-        self.picture.words = Some(WarningTextWrite {
-            palette: WarningPalette::HeadingText,
-            cells: content.heading,
-        });
-        self.music = Some(WARNING_ART);
-        WarningPhase::Heading(HeadingHold::FULL)
     }
 
     fn advance_text(
@@ -138,12 +139,12 @@ impl<'a, T> WarningEffects<'a, T> {
         content: &WarningContent<'a, T>,
     ) -> WarningPhase {
         let ran = clip::run(english, &content.english.cells);
-        if let Some(program::Event::Show {
-            shows: WarningEnglishCell::Letter { glyph, stroke },
+        if let Some(&program::Event::Show {
+            shows: &WarningEnglishCell::Letter { glyph, stroke },
             ..
         }) = ran.handed.first()
         {
-            self.picture.letter = Some(*glyph);
+            self.picture.letter = Some(glyph);
             self.stroke = stroke.map(|WarningStroke| EffectOffer::usual(CueId::WarningStroke));
         }
         match (ran.after, subtitle) {
@@ -169,37 +170,36 @@ pub fn step_warning<'a, T>(
     content: &WarningContent<'a, T>,
 ) -> WarningEffects<'a, T> {
     let mut effects = WarningEffects::quiet();
-    if inputs.mode == WarningTurnMode::Held {
-        return effects;
+    if inputs.mode != WarningTurnMode::Held {
+        let glow = step_glow(state, inputs)
+            .and_then(|look| content.glow_palettes.get(usize::from(look.get())));
+        if let Some(&colours) = glow {
+            effects.picture.glow_colours(colours);
+        }
+        state.phase = match state.phase {
+            WarningPhase::WarningReady => {
+                effects.picture.copy_colours(inputs.foreground);
+                effects.load_art(0, content)
+            }
+            WarningPhase::SettingArt(progress) => effects.load_art(progress.get(), content),
+            WarningPhase::Heading(left) => hold_heading(left, inputs.language, content.subtitle),
+            WarningPhase::SubtitleWait { subtitle, english } => {
+                effects.advance_text(subtitle, english, content)
+            }
+            WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
+                effects.type_next(english, None, content)
+            }
+            WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => match rest.spend() {
+                Some(left) => WarningPhase::Typing(WarningTypingProgress::EarlyEnd(left)),
+                None => WarningPhase::EscapeReady,
+            },
+            WarningPhase::EscapeReady => {
+                effects.activation = Some(START_ESCAPE);
+                WarningPhase::Escape
+            }
+            WarningPhase::Escape => WarningPhase::Escape,
+        };
     }
-    let glow = step_glow(state, inputs)
-        .and_then(|look| content.glow_palettes.get(usize::from(look.get())));
-    if let Some(&colours) = glow {
-        effects.picture.glow_colours(colours);
-    }
-    state.phase = match state.phase {
-        WarningPhase::WarningReady => {
-            effects.picture.copy_colours(inputs.foreground);
-            effects.load_art(0, content)
-        }
-        WarningPhase::SettingArt(progress) => effects.load_art(progress.get(), content),
-        WarningPhase::Heading(left) => hold_heading(left, inputs.language, content.subtitle),
-        WarningPhase::SubtitleWait { subtitle, english } => {
-            effects.advance_text(subtitle, english, content)
-        }
-        WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
-            effects.type_next(english, None, content)
-        }
-        WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => match rest.spend() {
-            Some(left) => WarningPhase::Typing(WarningTypingProgress::EarlyEnd(left)),
-            None => WarningPhase::EscapeReady,
-        },
-        WarningPhase::EscapeReady => {
-            effects.activation = Some(START_ESCAPE);
-            WarningPhase::Escape
-        }
-        WarningPhase::Escape => WarningPhase::Escape,
-    };
     effects
 }
 
@@ -209,10 +209,11 @@ fn step_glow(state: &mut WarningState, inputs: WarningInputs) -> Option<WarningG
         WarningPhase::WarningReady | WarningPhase::SettingArt(_)
     ) || !inputs.can_glow()
     {
-        return None;
+        None
+    } else {
+        state.glow = state.glow.advance();
+        Some(state.glow)
     }
-    state.glow = state.glow.advance();
-    Some(state.glow)
 }
 
 const fn hold_heading(

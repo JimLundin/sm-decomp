@@ -62,8 +62,8 @@ struct CellRow(u16, u16, String, Frames, Stroke);
 
 impl CellRow {
     fn show<'a>(&'a self, names: &mut Vec<&'a str>) -> Step<clip::Clip<WarningEnglishCell>> {
-        let Self(x, y, name, hold, stroke) = self;
-        let cell = Pair { x: *x, y: *y };
+        let &Self(x, y, ref name, hold, ref stroke) = self;
+        let cell = Pair { x, y };
         let selected = match stroke {
             Stroke::NoStroke => None,
             Stroke::Stroke => Some(WarningStroke),
@@ -80,7 +80,7 @@ impl CellRow {
                 stroke: selected,
             }
         };
-        clip::show(shows, *hold)
+        clip::show(shows, hold)
     }
 }
 
@@ -229,16 +229,16 @@ impl ProgramVector {
         mut checkpoint: Checkpoint,
         content: &WarningContent<'a, Art>,
     ) -> Vec<Frame<'a>> {
-        let mut trace = Vec::new();
-        for cut in from..=self.end {
-            let effects = step_warning(&mut checkpoint.warning, self.inputs(cut), content);
-            checkpoint.apply(&effects.picture);
-            trace.push(Frame {
-                after: checkpoint.clone(),
-                effects,
-            });
-        }
-        trace
+        (from..=self.end)
+            .map(|cut| {
+                let effects = step_warning(&mut checkpoint.warning, self.inputs(cut), content);
+                checkpoint.apply(&effects.picture);
+                Frame {
+                    after: checkpoint.clone(),
+                    effects,
+                }
+            })
+            .collect()
     }
 
     fn inputs(&self, cut: u16) -> WarningInputs {
@@ -273,10 +273,10 @@ impl ProgramVector {
             );
         }
         let tiles = &trace.last().unwrap().after.foreground;
-        for GlyphRow(x, y, name) in &self.last_tiles {
+        for &GlyphRow(x, y, ref name) in &self.last_tiles {
             let tile = tiles
                 .iter()
-                .find(|tile| tile.cell == Pair { x: *x, y: *y })
+                .find(|tile| tile.cell == Pair { x, y })
                 .unwrap();
             let actual = names[usize::from(tile.glyph.picture.index())];
             assert_eq!(name, actual, "{} tile ({x}, {y})", self.id);

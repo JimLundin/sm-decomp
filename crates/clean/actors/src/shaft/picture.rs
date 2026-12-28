@@ -135,12 +135,13 @@ impl EffectSlot {
     #[must_use]
     pub const fn new(index: usize) -> Option<Self> {
         if index >= EFFECT_SLOT_COUNT {
-            return None;
-        }
-        let [low, ..] = index.to_le_bytes();
-        match Bounded::<u8, 0, LAST_EFFECT_SLOT>::new(low) {
-            Some(slot) => Some(Self(slot)),
-            None => None,
+            None
+        } else {
+            let [low, ..] = index.to_le_bytes();
+            match Bounded::<u8, 0, LAST_EFFECT_SLOT>::new(low) {
+                Some(slot) => Some(Self(slot)),
+                None => None,
+            }
         }
     }
 

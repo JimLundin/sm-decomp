@@ -117,14 +117,15 @@ impl EntryRow {
                 VentName::ShaftLeft => VentMount::ShaftLeft,
                 VentName::ShaftRight => VentMount::ShaftRight,
             };
-            return ActorFamily::Vent(mount);
+            ActorFamily::Vent(mount)
+        } else {
+            assert_eq!(
+                self.ridley,
+                Some(RidleyEntry::Ridley),
+                "an entry names its kind"
+            );
+            ActorFamily::Ridley
         }
-        assert_eq!(
-            self.ridley,
-            Some(RidleyEntry::Ridley),
-            "an entry names its kind"
-        );
-        ActorFamily::Ridley
     }
 }
 
