@@ -90,31 +90,41 @@ fn run(args: &[String]) -> Result<String, String> {
     }
 
     let root = Path::new(cache_root);
-    if !root.join(id).join("lean.txt").is_file() {
-        return Err(format!("{id}: no lean cache index"));
-    }
+    if root.join(id).join("lean.txt").is_file() {
+        Ok(())
+    } else {
+        Err(format!("{id}: no lean cache index"))
+    }?;
     let invalid = |error| format!("{id}: {error}");
     let mut cache = Cache::open(root, row).map_err(invalid)?;
     let lsnes =
         executable_sha256().map_err(|error| format!("{}: {error}", executable().display()))?;
-    if cache.recorder().lsnes != lsnes {
-        return Err(format!("{id}: recorded by another lsnes"));
-    }
-    if cache.recorder().server != lock.header.oracle.server {
-        return Err(format!("{id}: recorded by another server"));
-    }
+    if cache.recorder().lsnes == lsnes {
+        Ok(())
+    } else {
+        Err(format!("{id}: recorded by another lsnes"))
+    }?;
+    if cache.recorder().server == lock.header.oracle.server {
+        Ok(())
+    } else {
+        Err(format!("{id}: recorded by another server"))
+    }?;
     let mut captured = cache.watched().to_vec();
     require_watches(&mut captured, requested, report, id)?;
     let end = match cache.entries().last() {
         Some(entry) => entry.offset.saturating_add(entry.length),
         None => 0,
     };
-    if end > cache.bytes() {
-        return Err(format!("{id}: incomplete lean cache"));
-    }
-    if end != cache.bytes() {
-        return Err(format!("{id}: unindexed cache bytes"));
-    }
+    if end <= cache.bytes() {
+        Ok(())
+    } else {
+        Err(format!("{id}: incomplete lean cache"))
+    }?;
+    if end == cache.bytes() {
+        Ok(())
+    } else {
+        Err(format!("{id}: unindexed cache bytes"))
+    }?;
     for record in cache.records() {
         let _ = record.map_err(invalid)?;
     }

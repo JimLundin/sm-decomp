@@ -20,7 +20,9 @@ fn compare(expected: &FrameRecord, actual: FrameRecord, id: &str) -> Result<(), 
     let mut resumed_bytes = Vec::new();
     codec::encode(expected, &mut original_bytes)?;
     codec::encode(&rebased, &mut resumed_bytes)?;
-    if original_bytes != resumed_bytes {
+    if original_bytes == resumed_bytes {
+        Ok(())
+    } else {
         let mut fields = Vec::new();
         macro_rules! check {
             ($($field:ident),+ $(,)?) => {
@@ -46,14 +48,13 @@ fn compare(expected: &FrameRecord, actual: FrameRecord, id: &str) -> Result<(), 
             apu_log,
             hits,
         );
-        return Err(format!(
+        Err(format!(
             "{id} original cut {} differs: {}",
             expected.index,
             fields.join(", ")
         )
-        .into());
+        .into())
     }
-    Ok(())
 }
 
 enum CandidateRow {
@@ -136,9 +137,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut base = open(full, &control)?;
     let mut branch = open(full, &candidate)?;
     for cache in [&base, &branch] {
-        if cache.watched() != watch || cache.recorder() != base.recorder() {
-            return Err("original watch coverage or recorder differs".into());
-        }
+        if cache.watched() == watch && cache.recorder() == base.recorder() {
+            Ok(())
+        } else {
+            Err("original watch coverage or recorder differs")
+        }?;
     }
     for (a, b) in base
         .records()
@@ -161,17 +164,21 @@ fn main() -> Result<(), Box<dyn Error>> {
     for (id, short_id) in rows {
         let mut expected = open(full, id)?;
         let mut actual = open(short, short_id)?;
-        if expected.watched() != actual.watched() || expected.recorder() != actual.recorder() {
-            return Err(format!("{id} resumed watch coverage or recorder differs").into());
-        }
+        if expected.watched() == actual.watched() && expected.recorder() == actual.recorder() {
+            Ok(())
+        } else {
+            Err(format!("{id} resumed watch coverage or recorder differs"))
+        }?;
         let count = actual.entries().len();
         if start
             .checked_add(u64::try_from(count)?)
             .ok_or("frame count overflow")?
             > u64::try_from(expected.entries().len())?
         {
-            return Err(format!("{id} resumes beyond the original recording").into());
-        }
+            Err(format!("{id} resumes beyond the original recording"))
+        } else {
+            Ok(())
+        }?;
         for (a, b) in expected
             .records()
             .skip(usize::try_from(start)?)

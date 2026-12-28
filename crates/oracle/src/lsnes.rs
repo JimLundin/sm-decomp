@@ -28,9 +28,13 @@ const QUIT_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[must_use]
 pub fn executable() -> PathBuf {
-    if let Some(path) = std::env::var_os("SM_LSNES") {
-        return path.into();
+    match std::env::var_os("SM_LSNES") {
+        Some(path) => path.into(),
+        None => executable_on_path(),
     }
+}
+
+fn executable_on_path() -> PathBuf {
     let found = std::env::var_os("PATH").and_then(|paths| {
         std::env::split_paths(&paths)
             .map(|directory| directory.join("lsnes"))
@@ -238,11 +242,13 @@ fn force_exit(
 
 fn stop_child(child: &mut SessionChild, report: &mut CleanupReport) -> Option<ExitStatus> {
     match child.try_wait() {
-        Ok(Some(status)) => return Some(status),
-        Ok(None) => (),
-        Err(error) => report.record("check child exit", error.kind()),
+        Ok(Some(status)) => Some(status),
+        Ok(None) => force_exit(child, QUIT_TIMEOUT, report),
+        Err(error) => {
+            report.record("check child exit", error.kind());
+            force_exit(child, QUIT_TIMEOUT, report)
+        }
     }
-    force_exit(child, QUIT_TIMEOUT, report)
 }
 
 fn stop_rejected_child(child: &mut SessionChild) {
@@ -535,17 +541,21 @@ impl NativeSeed {
         let state = std::fs::read(path)
             .map_err(|error| format!("native seed {}: {error}", path.display()))?;
         if matches!(pins, Some(expected) if Sha256::of(&state) != expected.state) {
-            return Err(RowError::Pin(InputPin::Seed));
-        }
+            Err(RowError::Pin(InputPin::Seed))
+        } else {
+            Ok(())
+        }?;
         let words_path = Self::words_path(path);
         let bytes = match std::fs::read(&words_path) {
-            Ok(bytes) => Some(bytes),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Err(error) => return Err(format!("{}: {error}", words_path.display()).into()),
-        };
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(format!("{}: {error}", words_path.display())),
+        }?;
         if matches!(pins, Some(expected) if bytes.as_deref().map(Sha256::of) != expected.words) {
-            return Err(RowError::Pin(InputPin::SeedWords));
-        }
+            Err(RowError::Pin(InputPin::SeedWords))
+        } else {
+            Ok(())
+        }?;
         let words = match bytes {
             Some(contents) => {
                 let text = std::str::from_utf8(&contents)
@@ -698,9 +708,11 @@ impl Lsnes {
         watch: &[u32],
         peek: Option<u32>,
     ) -> Result<Self, OracleError> {
-        if !watch.iter().copied().all(is_pc) {
-            return Err(OracleError::Watch);
-        }
+        if watch.iter().copied().all(is_pc) {
+            Ok(())
+        } else {
+            Err(OracleError::Watch)
+        }?;
         let directory = create_session_directory(&std::env::temp_dir(), SystemTime::now())
             .map_err(|_| OracleError::Rom)?;
         let rom_path = directory.join("game.sfc");
@@ -878,21 +890,19 @@ impl Lsnes {
         };
         let size = announced_size(&self.replies, waited).map_err(|cause| self.fail(cause))?;
         let bytes = match std::fs::read(self.directory.join("record.bin")) {
-            Ok(bytes) if bytes.len() == size => bytes,
-            Ok(bytes) => {
-                let cause = Cause::Record(format!("{} bytes, announced {size}", bytes.len()));
-                return Err(self.fail(cause));
-            }
-            Err(error) => return Err(self.fail(Cause::Record(error.to_string()))),
-        };
-        if let Err(cause) = self.decode(&bytes) {
-            return Err(self.fail(cause));
+            Ok(bytes) if bytes.len() == size => Ok(bytes),
+            Ok(bytes) => Err(Cause::Record(format!(
+                "{} bytes, announced {size}",
+                bytes.len()
+            ))),
+            Err(error) => Err(Cause::Record(error.to_string())),
         }
+        .map_err(|cause| self.fail(cause))?;
+        self.decode(&bytes).map_err(|cause| self.fail(cause))?;
         if let Some(trace) = self.trace.as_mut() {
-            match trace.take(self.record.cut) {
-                Ok(hits) => self.record.hits = hits,
-                Err(cause) => return Err(self.fail(cause)),
-            }
+            self.record.hits = trace
+                .take(self.record.cut)
+                .map_err(|cause| self.fail(cause))?;
         }
         self.raw = bytes;
         self.record.index = self.steps;
@@ -902,10 +912,16 @@ impl Lsnes {
 
     fn quit_child(&mut self, grace: Duration, report: &mut CleanupReport) -> Option<ExitStatus> {
         match self.child.try_wait() {
-            Ok(Some(status)) => return Some(status),
-            Ok(None) => (),
-            Err(error) => report.record("check child exit before quit", error.kind()),
+            Ok(Some(status)) => Some(status),
+            Ok(None) => self.request_quit(grace, report),
+            Err(error) => {
+                report.record("check child exit before quit", error.kind());
+                self.request_quit(grace, report)
+            }
         }
+    }
+
+    fn request_quit(&mut self, grace: Duration, report: &mut CleanupReport) -> Option<ExitStatus> {
         if let Err(error) = writeln!(self.requests, "Q").and_then(|()| self.requests.flush()) {
             report.record("send quit request", error.kind());
         }

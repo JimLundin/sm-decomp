@@ -481,14 +481,17 @@ fn derive_seed(arguments: &[String]) -> Result<(), String> {
     let mut options = rest.iter();
     while let Some(option) = options.next() {
         match option.as_str() {
-            "--word" => seed.words.push(
-                options
-                    .next()
-                    .ok_or("--word OFFSET=VALUE")?
-                    .parse::<crate::lsnes::WramWord>()?,
-            ),
-            other => return Err(format!("unknown option {other}")),
-        }
+            "--word" => {
+                seed.words.push(
+                    options
+                        .next()
+                        .ok_or("--word OFFSET=VALUE")?
+                        .parse::<crate::lsnes::WramWord>()?,
+                );
+                Ok(())
+            }
+            other => Err(format!("unknown option {other}")),
+        }?;
     }
     let destination = Path::new(out);
     if let Some(parent) = destination.parent() {
@@ -511,8 +514,10 @@ fn derive_seed(arguments: &[String]) -> Result<(), String> {
         let kept = SeedWrite::compare(word, &plain, &derived);
         write!(Output::Line, "{}", kept.report(word))?;
         if kept == SeedWrite::Lost {
-            return Err(format!("${:05X} did not keep its write", word.offset));
-        }
+            Err(format!("${:05X} did not keep its write", word.offset))
+        } else {
+            Ok(())
+        }?;
     }
     write!(
         Output::Line,
@@ -711,10 +716,10 @@ fn ladder_rung(arguments: &[String]) -> Result<(), String> {
         Some(rung) => {
             let path = ladder.resume_path(rung)?;
             write!(Output::Line, "{rung} {}", path.display())?;
+            Ok(())
         }
-        None => return Err(format!("no rung at or before frame {requested}")),
+        None => Err(format!("no rung at or before frame {requested}")),
     }
-    Ok(())
 }
 
 fn read_lag_log(
@@ -738,13 +743,15 @@ fn read_corpus_lock(path: &Path) -> Result<crate::lock::Lock, String> {
         crate::lock::Lock::parse(&text).map_err(|error| format!("{}: {error}", path.display()))?;
     let oracle = crate::lsnes::IDENTITY;
     let header = &lock.header;
-    if header.oracle.emulator != oracle.emulator
-        || header.oracle.version != oracle.version
-        || header.oracle.fixes != oracle.fixes
-        || header.oracle.server != crate::lsnes::server_sha256()
+    if header.oracle.emulator == oracle.emulator
+        && header.oracle.version == oracle.version
+        && header.oracle.fixes == oracle.fixes
+        && header.oracle.server == crate::lsnes::server_sha256()
     {
-        return Err(format!("{}: incompatible oracle", path.display()));
-    }
+        Ok(())
+    } else {
+        Err(format!("{}: incompatible oracle", path.display()))
+    }?;
     let name = |value: &str| {
         !value.is_empty()
             && value
@@ -755,8 +762,10 @@ fn read_corpus_lock(path: &Path) -> Result<crate::lock::Lock, String> {
         if !name(row.id.as_str())
             || matches!(&row.start, crate::lock::Start::Seed { capture, .. } if !name(capture))
         {
-            return Err(format!("{}: invalid row or seed name", path.display()));
-        }
+            Err(format!("{}: invalid row or seed name", path.display()))
+        } else {
+            Ok(())
+        }?;
     }
     Ok(lock)
 }
@@ -919,13 +928,15 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
     let image = read_file(&rom)?;
     let manifest = read_corpus_lock(&lock)?;
     for id in &only {
-        if !manifest
+        if manifest
             .rows
             .iter()
             .any(|row| row.id.as_str() == id.as_str())
         {
-            return Err(format!("{id}: no such row in the lock").into());
-        }
+            Ok(())
+        } else {
+            Err(format!("{id}: no such row in the lock"))
+        }?;
     }
     let recording = cache.map(CorpusRecording::prepare).transpose()?;
     let observing = crate::corpus::Observe {

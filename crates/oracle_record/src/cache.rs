@@ -266,18 +266,26 @@ pub struct Header {
 
 impl Header {
     fn validate(&self, row: &Row, entries: usize) -> Result<(), CacheError> {
-        if self.row != row.id {
-            return Err(CacheError::WrongRow(self.row.clone()));
-        }
-        if self.seed_record != row.seed_record {
-            return Err(CacheError::Stale(Pin::SeedRecord));
-        }
-        if self.seed_words != row.seed_words {
-            return Err(CacheError::Stale(Pin::SeedWords));
-        }
-        if self.pads != row.pads {
-            return Err(CacheError::Stale(Pin::Pads));
-        }
+        if self.row == row.id {
+            Ok(())
+        } else {
+            Err(CacheError::WrongRow(self.row.clone()))
+        }?;
+        if self.seed_record == row.seed_record {
+            Ok(())
+        } else {
+            Err(CacheError::Stale(Pin::SeedRecord))
+        }?;
+        if self.seed_words == row.seed_words {
+            Ok(())
+        } else {
+            Err(CacheError::Stale(Pin::SeedWords))
+        }?;
+        if self.pads == row.pads {
+            Ok(())
+        } else {
+            Err(CacheError::Stale(Pin::Pads))
+        }?;
         if self.frames != row.frames || !row.frames.has_frames(entries) {
             Err(CacheError::Stale(Pin::Frames))
         } else {

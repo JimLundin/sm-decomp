@@ -61,10 +61,11 @@ impl<'de> de::SeqAccess<'de> for Elements<'_, '_> {
         seed: T,
     ) -> Result<Option<T::Value>, Error> {
         if self.left == 0 {
-            return Ok(None);
+            Ok(None)
+        } else {
+            self.left = self.left.saturating_sub(1);
+            seed.deserialize(&mut *self.decoder).map(Some)
         }
-        self.left = self.left.saturating_sub(1);
-        seed.deserialize(&mut *self.decoder).map(Some)
     }
 
     fn size_hint(&self) -> Option<usize> {
