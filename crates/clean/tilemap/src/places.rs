@@ -191,9 +191,12 @@ impl Places {
     }
 
     pub(crate) fn touch_scroll(&mut self, cell: Cell) {
-        if self.hold_until_run() == Acquisition::NoFreeSlot {
-            return;
+        if self.hold_until_run() == Acquisition::FoundFreeSlot {
+            self.mark_touched(cell);
         }
+    }
+
+    fn mark_touched(&mut self, cell: Cell) {
         let scrolls_at_cell = self.0.iter_mut().filter_map(|place| match place {
             Place::Scroll(scroll) if scroll.cell == cell => Some(scroll),
             Place::Free
