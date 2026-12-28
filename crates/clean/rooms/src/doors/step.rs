@@ -134,10 +134,9 @@ fn setting_off(arrival: Arrival, camera: Position) -> SlideDeparture {
 
 impl Passage {
     fn step(self, scene: Scene, inputs: &Inputs, rules: &Rules) -> Exports {
-        let down_the_shaft =
-            matches!(self.arrival, Some(arrival) if arrival.down_the_shaft(inputs.escape));
+        let arriving = self.arrival;
         let mut exports = self.cut(scene, inputs, rules);
-        if down_the_shaft {
+        if matches!(arriving, Some(arrival) if arrival.is_shaft_descent(inputs.escape)) {
             exports.report.down_the_shaft();
         }
         exports

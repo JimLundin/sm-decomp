@@ -1,5 +1,4 @@
 use core::num::Wrapping;
-use core::ops::RangeInclusive;
 
 use types::{Fixed, Heading, Pair, Parts, Position, Px, fixed};
 
@@ -57,8 +56,10 @@ pub(crate) fn settled(her: Position, way: Heading) -> Position {
     }
 }
 
-const SECOND_CELL: RangeInclusive<u8> = 16..=31;
-const SECOND_LAST_CELL: RangeInclusive<u8> = 224..=239;
+const CELL_2_FIRST: u8 = 16;
+const CELL_2_LAST: u8 = 31;
+const CELL_15_FIRST: u8 = 224;
+const CELL_15_LAST: u8 = 239;
 const CELL_LAST: Px = Wrapping(15);
 const HALF_CELL: Px = Wrapping(8);
 
@@ -67,17 +68,14 @@ pub(crate) fn stepped_clear(her: Position) -> Position {
         x: her.x.pixel(),
         y: her.y.pixel(),
     };
-    let adjusted_x = if SECOND_CELL.contains(&on_its_screen(x)) {
-        (x | CELL_LAST) + HALF_CELL
-    } else if SECOND_LAST_CELL.contains(&on_its_screen(x)) {
-        (x & !CELL_LAST) - HALF_CELL
-    } else {
-        x
+    let adjusted_x = match on_its_screen(x) {
+        CELL_2_FIRST..=CELL_2_LAST => (x | CELL_LAST) + HALF_CELL,
+        CELL_15_FIRST..=CELL_15_LAST => (x & !CELL_LAST) - HALF_CELL,
+        _ => x,
     };
-    let adjusted_y = if SECOND_CELL.contains(&on_its_screen(y)) {
-        (y | CELL_LAST) + HALF_CELL
-    } else {
-        y
+    let adjusted_y = match on_its_screen(y) {
+        CELL_2_FIRST..=CELL_2_LAST => (y | CELL_LAST) + HALF_CELL,
+        _ => y,
     };
     at_pixels(
         Pair {
