@@ -1,7 +1,7 @@
 use super::{
-    Area, Condition, Cursor, Door, Event, Location, Lorom, MapPosition, Music, ROOM_BANK, Reader,
-    Refused, RomAddress, RoomId, RoomKey, RoomMap, Rooms, Screens, ScrollArea, Scrollers,
-    StateIndex, StatePart, Why, condition, decode,
+    Area, Condition, Cursor, Door, Event, LoadedRooms, Location, Lorom, MapPosition, Music,
+    ROOM_BANK, Reader, Refused, RomAddress, RoomId, RoomKey, RoomMap, Rooms, Screens, ScrollArea,
+    Scrollers, StateIndex, StatePart, Why, condition, decode,
 };
 use crate::rom::{TestPatch, blank_image};
 use std::collections::{BTreeMap, BTreeSet};
@@ -220,7 +220,7 @@ fn the_room_map_gives_dense_ids_in_load_order() {
 #[test]
 fn loading_records_each_location() {
     let image = synthetic();
-    let (rooms, addresses) = Rooms::load(Lorom::new(&image), &[SYNTHETIC]).unwrap();
+    let LoadedRooms { rooms, addresses } = Rooms::load(Lorom::new(&image), &[SYNTHETIC]).unwrap();
     let id = rooms.map().id(SYNTHETIC).unwrap();
     assert_eq!(rooms.get(id).map(|room| room.key), Some(SYNTHETIC));
     assert_eq!(addresses.get(Location::RoomHeader(id)), Some(SYNTHETIC.0));
@@ -238,7 +238,10 @@ fn loading_records_each_location() {
 #[ignore = "requires the player's ROM"]
 fn the_morph_ball_room_decodes_as_the_bank_log_says() {
     let cartridge = crate::rom::required_rom();
-    let (loaded, addresses) = Rooms::load(cartridge.lorom(), &[RoomKey::MORPH_BALL_ROOM]).unwrap();
+    let LoadedRooms {
+        rooms: loaded,
+        addresses,
+    } = Rooms::load(cartridge.lorom(), &[RoomKey::MORPH_BALL_ROOM]).unwrap();
     let id = loaded.map().id(RoomKey::MORPH_BALL_ROOM).unwrap();
     let room = loaded.get(id).unwrap();
     assert_eq!(room.area, Area::Brinstar);

@@ -104,7 +104,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
     let engine = ColourEffectRef(1);
     let bright = ColourEffectRef(2);
     let dim = ColourEffectRef(3);
-    let (light, navigation) = navigation_light(rom)?;
+    let light = navigation_light(rom)?;
     let read_effect =
         |record, definition, shape, end| effect(read.record(record), definition, shape, end);
     let accent = read_effect(
@@ -124,7 +124,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
         (engine, accent),
         (bright, brightening),
         (dim, dimming),
-        (light, navigation),
+        (light.reference, light.effect),
     ]);
     let caption_hold = |at| hold(read.record("Zebes caption holds"), Place::new(SCENE, at));
     let scene = ZebesScene {
@@ -188,15 +188,21 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
                 .map(|drawing| (drawing.placement.picture, drawing.map))
                 .collect(),
             effects,
-            navigation_light: light,
+            navigation_light: light.reference,
         },
     })
 }
 
-pub fn navigation_light(rom: Lorom<'_>) -> Result<(ColourEffectRef, ColourEffect), Refused> {
-    Ok((
-        ColourEffectRef(4),
-        effect(
+/// The station's navigation light, the colour effect both the Zebes and explosion scenes start.
+pub struct NavigationLight {
+    pub reference: ColourEffectRef,
+    pub effect: ColourEffect,
+}
+
+pub fn navigation_light(rom: Lorom<'_>) -> Result<NavigationLight, Refused> {
+    Ok(NavigationLight {
+        reference: ColourEffectRef(4),
+        effect: effect(
             Reader::new(rom, "station navigation light"),
             0xe1b8,
             EffectShape {
@@ -205,7 +211,7 @@ pub fn navigation_light(rom: Lorom<'_>) -> Result<(ColourEffectRef, ColourEffect
             },
             Ending::StartsOver,
         )?,
-    ))
+    })
 }
 
 struct DecodedDrawing {
