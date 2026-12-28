@@ -134,14 +134,8 @@ pub(crate) fn echo_vector(row: &EchoRow, root: &Vectors) {
     );
     reselect_echo(&row.reselect_echo, state, effects);
 }
-fn reselect_echo(
-    reselected: &BTreeSet<VoiceId>,
-    initial: State,
-    effects: BTreeMap<CueId, EffectClip>,
-) {
-    let reservations = initial.reservations.clone();
-    let groups = initial.groups.clone();
-    let selecting = TrackContent {
+fn echo_selection(reselected: &BTreeSet<VoiceId>) -> TrackContent {
+    TrackContent {
         phrases: Vec::from([Vec::from([
             MusicEvent::EchoMix {
                 voices: reselected.clone(),
@@ -151,7 +145,16 @@ fn reselect_echo(
             MusicEvent::Tone(mp(24)),
             MusicEvent::Complete,
         ])]),
-    };
+    }
+}
+fn reselect_echo(
+    reselected: &BTreeSet<VoiceId>,
+    initial: State,
+    effects: BTreeMap<CueId, EffectClip>,
+) {
+    let reservations = initial.reservations.clone();
+    let groups = initial.groups.clone();
+    let selecting = echo_selection(reselected);
     let tracks = initial
         .song
         .tracks
@@ -167,11 +170,26 @@ fn reselect_echo(
         ..initial.song
     };
     let mut state = State { song, ..initial };
-    let music_content = content(effects, vec![selecting; state.song.tracks.len()]);
+    let music_content = content(
+        effects,
+        Vec::from_iter(std::iter::repeat_n(selecting, state.song.tracks.len())),
+    );
     play(&mut state, &music_content, &[], ONE_MUSIC_TURN);
     assert_eq!(&state.song.mix.echo_voices, reselected);
     assert_eq!(state.reservations, reservations);
     assert_eq!(state.groups, groups);
+}
+fn dormant_playbacks() -> [Playback; 3] {
+    [
+        Playback::Empty,
+        Playback::Prepared {
+            cue: CueId::Footstep,
+        },
+        Playback::Active {
+            cue: CueId::Footstep,
+            parts: Vec::from([PartState::Finished]),
+        },
+    ]
 }
 #[test]
 fn restoring_and_idle_frames_keep_caller_supplied_dormant_history() {
@@ -180,16 +198,7 @@ fn restoring_and_idle_frames_keep_caller_supplied_dormant_history() {
     let effects = BTreeMap::from([(CueId::Footstep, clip(Vec::from([row.span.clone()])))]);
     for count in 0u8..=u8::MAX {
         let retained = release_memory(count);
-        for playback in [
-            Playback::Empty,
-            Playback::Prepared {
-                cue: CueId::Footstep,
-            },
-            Playback::Active {
-                cue: CueId::Footstep,
-                parts: Vec::from([PartState::Finished]),
-            },
-        ] {
+        for playback in dormant_playbacks() {
             let FootstepFixture {
                 state: initial,
                 tracks,
