@@ -105,27 +105,29 @@ impl EntryRow {
     }
 
     fn entry(&self) -> ActorFamily {
-        if let Some(door) = self.door {
-            return self.door_entry(door);
+        match (self.door, self.vent) {
+            (Some(door), _) => self.door_entry(door),
+            (None, Some(vent)) => ActorFamily::Vent(vent_mount(vent)),
+            (None, None) => {
+                assert_eq!(
+                    self.ridley,
+                    Some(RidleyEntry::Ridley),
+                    "an entry names its kind"
+                );
+                ActorFamily::Ridley
+            }
         }
-        if let Some(vent) = self.vent {
-            let mount = match vent {
-                VentName::Down => VentMount::Facing(VentFacing::Down),
-                VentName::Left => VentMount::Facing(VentFacing::Left),
-                VentName::Right => VentMount::Facing(VentFacing::Right),
-                VentName::Up => VentMount::Facing(VentFacing::Up),
-                VentName::ShaftLeft => VentMount::ShaftLeft,
-                VentName::ShaftRight => VentMount::ShaftRight,
-            };
-            ActorFamily::Vent(mount)
-        } else {
-            assert_eq!(
-                self.ridley,
-                Some(RidleyEntry::Ridley),
-                "an entry names its kind"
-            );
-            ActorFamily::Ridley
-        }
+    }
+}
+
+const fn vent_mount(vent: VentName) -> VentMount {
+    match vent {
+        VentName::Down => VentMount::Facing(VentFacing::Down),
+        VentName::Left => VentMount::Facing(VentFacing::Left),
+        VentName::Right => VentMount::Facing(VentFacing::Right),
+        VentName::Up => VentMount::Facing(VentFacing::Up),
+        VentName::ShaftLeft => VentMount::ShaftLeft,
+        VentName::ShaftRight => VentMount::ShaftRight,
     }
 }
 
@@ -248,13 +250,13 @@ fn placed_row(actor: &StationActor, placement: &PopulationPlacement, id: &str) -
         StationActor::Room(RoomActor::MountedVent(mounted)) => {
             vent_row(mounted.vent, VentPlacement::Shaft)
         }
-        StationActor::Head(head) => match **head {
+        StationActor::Head(head) => match head.as_ref() {
             HeadActor::Overlay(overlay) => {
                 let shaft = placement
                     .shaft_placement
                     .expect("shaft placement gives upload evidence");
                 let actors::shaft::overlay::OverlaySpriteUpload = shaft.upload;
-                assert_eq!(shaft.overlay, overlay);
+                assert_eq!(&shaft.overlay, overlay);
                 PlacedRow {
                     actor: "Overlay".to_owned(),
                     facing: None,
@@ -266,13 +268,14 @@ fn placed_row(actor: &StationActor, placement: &PopulationPlacement, id: &str) -
             }
             HeadActor::Ridley(ridley) => {
                 assert_eq!(
-                    placement
+                    &placement
                         .ridley
                         .as_ref()
                         .expect("Ridley placement evidence")
                         .ridley,
                     ridley
                 );
+
                 PlacedRow {
                     actor: "Ridley".to_owned(),
                     facing: None,

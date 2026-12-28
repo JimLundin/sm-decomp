@@ -10,11 +10,12 @@ use actors::population::TurnInputs;
 use actors::population::roster::{FrameStart, HerPresence, StationProgress};
 use actors::shaft::overlay::OverlayProgram;
 use actors::shaft::picture::FigureId;
+use actors::slots::Slot;
 use actors::{PopulationFrame, PopulationScope, SupplementaryActors, take_population_turn};
 use serde::Deserialize;
 use sound::{CueId, EffectOccasion, EffectOffer};
 use types::program::Frames;
-use types::{Pair, Side};
+use types::{Pair, Px, Side};
 
 use super::effects::{Queues, ReportRow, check_offers};
 use super::population::PALETTE_OWNERS;
@@ -111,6 +112,19 @@ struct StationEffectObservation {
     offers: Vec<EffectOffer>,
 }
 
+fn loose_tail(position: Pair<Px>, seed: &TailRow) -> FlightTail {
+    let base = FlightTail::comes_loose(position);
+    FlightTail {
+        pace: swing_pace(seed.pace),
+        swish: seed.swish,
+        ..base
+    }
+}
+
+fn is_door_slot(actors: &StationActors, at: Slot) -> bool {
+    matches!(actors.get(at), Some(StationActor::Room(RoomActor::Door(_))))
+}
+
 impl StationEffectVector {
     pub(crate) fn check(&self, content: &RidleyContent, doors: &DoorProgram) -> Result<(), String> {
         let observed = self.run(&self.restored(content, doors), content, doors);
@@ -163,6 +177,9 @@ impl StationEffectVector {
     fn ridley(&self, row: &RidleyRow, content: &RidleyContent) -> CeresRidley {
         let position = point(row.position);
         let [x, y] = row.speed.unwrap_or_default();
+        let placed = CeresRidley::place(RidleyOutcome::Undefeated)
+            .unwrap()
+            .ridley;
         CeresRidley {
             phase: ridley_picture_program::phase(row.phase, row.wait),
             position,
@@ -172,17 +189,8 @@ impl StationEffectVector {
             },
             picture: row.show.as_ref().map(|show| show.picture(content)),
             baby: self.baby.as_ref().unwrap().admitted(&content.baby_program),
-            flight_tail: self.tail.as_ref().map(|seed| {
-                let base = FlightTail::comes_loose(position);
-                FlightTail {
-                    pace: swing_pace(seed.pace),
-                    swish: seed.swish,
-                    ..base
-                }
-            }),
-            ..CeresRidley::place(RidleyOutcome::Undefeated)
-                .unwrap()
-                .ridley
+            flight_tail: self.tail.as_ref().map(|seed| loose_tail(position, seed)),
+            ..placed
         }
     }
 
@@ -203,24 +211,23 @@ impl StationEffectVector {
             random: self.random.unwrap_or_default(),
         };
         let rules = Rules::default();
-        let boss_turn = actors.ridley_for_turn().map(|ridley| {
-            ridley.run(
-                frame(
-                    0,
-                    start.random,
-                    None,
-                    Fight {
-                        her_energy: 99,
-                        hits_taken: 0,
-                    },
-                ),
-                RidleySetup {
-                    content,
-                    rules: &rules,
-                    door_program: doors,
-                },
-            )
-        });
+        let opening = frame(
+            0,
+            start.random,
+            None,
+            Fight {
+                her_energy: 99,
+                hits_taken: 0,
+            },
+        );
+        let setup = RidleySetup {
+            content,
+            rules: &rules,
+            door_program: doors,
+        };
+        let boss_turn = actors
+            .ridley_for_turn()
+            .map(|ridley| ridley.run(opening, setup));
         let turn = take_population_turn(
             (actors, &SupplementaryActors::empty()),
             (&start, PopulationScope::Room),
@@ -264,10 +271,9 @@ impl After {
     }
 
     fn check_head(&self, turn: &PopulationFrame, content: &RidleyContent, checks: &mut Checks) {
-        if let Some(ridley) = turn.actors.ridley() {
-            self.check_ridley(ridley, content, checks);
-        } else {
-            assert!(self.show.is_none() && self.baby.is_none() && self.swish.is_none());
+        match turn.actors.ridley() {
+            Some(ridley) => self.check_ridley(ridley, content, checks),
+            None => assert!(self.show.is_none() && self.baby.is_none() && self.swish.is_none()),
         }
     }
 
@@ -299,12 +305,7 @@ impl After {
             .station
             .turns
             .iter()
-            .filter(|receipt| {
-                matches!(
-                    turn.actors.get(receipt.at),
-                    Some(StationActor::Room(RoomActor::Door(_)))
-                )
-            })
+            .filter(|receipt| is_door_slot(&turn.actors, receipt.at))
             .flat_map(|receipt| std::iter::repeat_n(receipt.at.ordinal(), receipt.sounds().len()))
             .collect();
         checks.compare("door offer slots", &self.by_slot, &offered_by);

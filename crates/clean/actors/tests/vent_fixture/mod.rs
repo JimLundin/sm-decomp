@@ -28,9 +28,13 @@ pub(crate) fn vent_content() -> VentContent {
 }
 
 pub(crate) fn visible_vent_shows() -> EnumMap<VentFacing, [VentShow; PUFF_FIGURES]> {
-    let shows = std::array::from_fn(|index| VentShow {
+    let shows = std::array::from_fn(visible_show);
+    enum_map! { _ => shows }
+}
+
+fn visible_show(index: usize) -> VentShow {
+    VentShow {
         figure: PuffFigure::new(u8::try_from(index.strict_add(1)).unwrap()).unwrap(),
         hold: Frames::of::<3>(),
-    });
-    enum_map! { _ => shows }
+    }
 }
