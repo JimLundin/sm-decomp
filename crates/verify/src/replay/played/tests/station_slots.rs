@@ -283,11 +283,11 @@ fn warning_changes_head(
     let first = station.actors.head();
     let agrees = match native.phase {
         ridley_warning_native::Phase::Ready => {
-            matches!(first, Some(HeadActor::Ridley(ridley)) if ridley.phase.warning_ready())
+            matches!(first, Some(HeadActor::Ridley(ridley)) if ridley.phase.is_warning_ready())
                 && outputs.station.warning.is_none()
         }
         ridley_warning_native::Phase::Art(_) => {
-            matches!(first, Some(HeadActor::Warning { last, .. }) if last.phase.warning_ready())
+            matches!(first, Some(HeadActor::Warning { last, .. }) if last.phase.is_warning_ready())
                 && station.actors.ridley().is_none()
                 && outputs.station.warning.is_some()
         }

@@ -91,14 +91,14 @@ pub(super) enum PhaseStep {
 
 impl RidleyPhase {
     #[must_use]
-    pub const fn warning_ready(self) -> bool {
+    pub const fn is_warning_ready(self) -> bool {
         matches!(self, Self::Getaway(GetawayState::WarningReady))
     }
 
     pub const GETAWAY_START: Self = Self::Getaway(GetawayState::GetawayReady(FlybyBeats::START));
 
     #[must_use]
-    pub const fn tangible(self) -> bool {
+    pub const fn is_tangible(self) -> bool {
         matches!(
             self,
             Self::ReadyToRoar { .. }
@@ -112,7 +112,7 @@ impl RidleyPhase {
     }
 
     #[must_use]
-    pub const fn moving(self) -> bool {
+    pub const fn is_moving(self) -> bool {
         matches!(
             self,
             Self::BodyFading { .. }
@@ -128,7 +128,7 @@ impl RidleyPhase {
     }
 
     #[must_use]
-    pub const fn tail_at_rest(self) -> bool {
+    pub const fn is_tail_resting(self) -> bool {
         matches!(
             self,
             Self::BodyFading { .. } | Self::ReadyToRoar { .. } | Self::Roaring { .. }

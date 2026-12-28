@@ -221,7 +221,7 @@ impl RidleyRun {
 
     fn ordinary_picture(self, picture: FightPictureInputs) -> Self {
         let hurt_refresh = picture.flash.refresh();
-        if self.ridley.phase.moving() {
+        if self.ridley.phase.is_moving() {
             let next = self.ridley.picture_pose(picture);
             Self {
                 ridley: next.ridley,
@@ -472,7 +472,7 @@ impl CeresRidley {
     }
 
     fn waking(self, phase: PhaseRun, frame: RidleyFrame<'_>, setup: RidleySetup<'_>) -> RidleyRun {
-        let tail_runs = phase.phase.tail_at_rest();
+        let tail_runs = phase.phase.is_tail_resting();
         let ridley = Self {
             phase: phase.phase,
             curl: if tail_runs {
@@ -703,7 +703,7 @@ impl CeresRidley {
 
     #[must_use]
     pub fn tail(&self) -> Option<Pair<Px>> {
-        if self.phase.tail_at_rest() {
+        if self.phase.is_tail_resting() {
             Some(place_at_rest(self.position))
         } else {
             None
@@ -725,7 +725,7 @@ impl CeresRidley {
             RidleyPhase::Getaway(GetawayState::FlyingPast(_) | GetawayState::WarningReady)
         ) {
             FightPictureStage::Getaway
-        } else if self.phase.moving() {
+        } else if self.phase.is_moving() {
             FightPictureStage::Fighting
         } else {
             FightPictureStage::BeforeOrdinaryAnimation
