@@ -47,24 +47,22 @@ fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outc
         ..seeded
     };
     let controller = played::seed_controller(&seed)?;
-    let mut pending = None;
-    rows.replay(
+    let _ = rows.replay(
         Playback::new(
             seed,
             controller,
             SEED.saturating_add(1)..=LOOK_CUT.saturating_add(1),
         ),
-        (),
-        |(), turn, _| {
+        None,
+        |pending, turn, _| {
             if turn.cut == LOOK_CUT {
-                pending = Some(compare_look(&mut base, mounted_station, &pack, turn)?);
-                return Ok(());
+                compare_look(&mut base, mounted_station, &pack, turn).map(Some)
+            } else {
+                let _ = turn.advance(&mut base)?;
+                pending
+                    .map(|mut look| continue_pending(&mut look, turn).map(|()| look))
+                    .transpose()
             }
-            let _ = turn.advance(&mut base)?;
-            if let Some(look) = &mut pending {
-                continue_pending(look, turn)?;
-            }
-            Ok(())
         },
     )?;
     diagnostic(&format!(
