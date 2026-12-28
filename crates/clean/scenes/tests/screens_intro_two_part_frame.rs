@@ -126,14 +126,23 @@ fn text_updates(report: &IntroReport) -> Vec<TextTiles> {
     report
         .events
         .iter()
-        .filter_map(|event| {
-            if let &IntroEvent::TextUpdates(tiles) = event {
-                Some(tiles)
-            } else {
-                None
-            }
-        })
+        .copied()
+        .filter_map(text_tiles)
         .collect()
+}
+
+const fn text_tiles(event: IntroEvent) -> Option<TextTiles> {
+    match event {
+        IntroEvent::TextUpdates(tiles) => Some(tiles),
+        IntroEvent::TextCleared
+        | IntroEvent::Effect(_)
+        | IntroEvent::EquipmentSet(_)
+        | IntroEvent::Flashback(_)
+        | IntroEvent::Discovery(_)
+        | IntroEvent::PictureSelected(_)
+        | IntroEvent::FlashingLightsBegin
+        | IntroEvent::Layout(_) => None,
+    }
 }
 
 const fn script(content: &IntroContent) -> ScriptContext<'_> {
@@ -158,14 +167,23 @@ fn discovery_requests(report: &IntroReport) -> Vec<DiscoveryRequest> {
     report
         .events
         .iter()
-        .filter_map(|event| {
-            if let &IntroEvent::Discovery(request) = event {
-                Some(request)
-            } else {
-                None
-            }
-        })
+        .copied()
+        .filter_map(discovery_request)
         .collect()
+}
+
+const fn discovery_request(event: IntroEvent) -> Option<DiscoveryRequest> {
+    match event {
+        IntroEvent::Discovery(request) => Some(request),
+        IntroEvent::TextCleared
+        | IntroEvent::Effect(_)
+        | IntroEvent::EquipmentSet(_)
+        | IntroEvent::Flashback(_)
+        | IntroEvent::PictureSelected(_)
+        | IntroEvent::FlashingLightsBegin
+        | IntroEvent::Layout(_)
+        | IntroEvent::TextUpdates(_) => None,
+    }
 }
 
 #[test]
