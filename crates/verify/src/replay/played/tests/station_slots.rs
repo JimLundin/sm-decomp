@@ -221,14 +221,10 @@ fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(
             }),
     );
     expected.sort_by_key(|entry| entry.slot);
-    let head =
-        if let Some(ridley) = crate::replay::ridley::seed(wram, &run.played.content().ridley)? {
-            Some(HeadActor::Ridley(ridley))
-        } else if ceres::shaft_overlay_slot(wram)?.is_some() {
-            Some(HeadActor::Lights)
-        } else {
-            None
-        };
+    let head = match crate::replay::ridley::seed(wram, &run.played.content().ridley)? {
+        Some(ridley) => Some(HeadActor::Ridley(ridley)),
+        None => ceres::shaft_overlay_slot(wram)?.map(|_| HeadActor::Lights),
+    };
     let expected_actor = head
         .into_iter()
         .map(|actor| (0, StationActor::Head(Box::new(actor))))
