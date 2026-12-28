@@ -106,39 +106,40 @@ pub(crate) fn load(case: &Case, sources: &super::Sources) -> Result<Admission, O
     if parsed_inventory.source_start_index != coordinates.source_start_index
         || parsed_inventory.source_completion_index != coordinates.source_completion_index
     {
-        return Err(data_failure(None, "native search input coordinates"));
-    }
-    let Images {
-        frame,
-        world,
-        seed: seed_bytes,
-    } = images(root, &pins_text)?;
-    let width = source::ROOM_WIDTH_IN_BLOCKS
-        .read(&world)
-        .map_err(|_| data_failure(None, "native search width"))?;
-    let height = source::ROOM_HEIGHT_IN_BLOCKS
-        .read(&world)
-        .map_err(|_| data_failure(None, "native search height"))?;
-    let content = super::ordinary::Content::load(&sources.rom)?;
-    let seed = movement::seed(&seed_bytes)?;
-    let input = movement::input_at(&frame, &world, seed.pose, &content)?;
-    let cells = input.world.cells();
-    if u16::from(cells.width()) != width || cells.height() != usize::from(height) {
-        Err(data_failure(None, "native search admitted grid"))
+        Err(data_failure(None, "native search input coordinates"))
     } else {
-        Ok(Admission {
-            input: Inputs {
-                seed,
-                content,
-                input,
-                video_frame: coordinates.video_frame,
-            },
-            expected: Expected {
-                coordinates,
-                projection: projection.clone(),
-                work_root: projection_root.join(&projection.directory),
-            },
-        })
+        let Images {
+            frame,
+            world,
+            seed: seed_bytes,
+        } = images(root, &pins_text)?;
+        let width = source::ROOM_WIDTH_IN_BLOCKS
+            .read(&world)
+            .map_err(|_| data_failure(None, "native search width"))?;
+        let height = source::ROOM_HEIGHT_IN_BLOCKS
+            .read(&world)
+            .map_err(|_| data_failure(None, "native search height"))?;
+        let content = super::ordinary::Content::load(&sources.rom)?;
+        let seed = movement::seed(&seed_bytes)?;
+        let input = movement::input_at(&frame, &world, seed.pose, &content)?;
+        let cells = input.world.cells();
+        if u16::from(cells.width()) != width || cells.height() != usize::from(height) {
+            Err(data_failure(None, "native search admitted grid"))
+        } else {
+            Ok(Admission {
+                input: Inputs {
+                    seed,
+                    content,
+                    input,
+                    video_frame: coordinates.video_frame,
+                },
+                expected: Expected {
+                    coordinates,
+                    projection: projection.clone(),
+                    work_root: projection_root.join(&projection.directory),
+                },
+            })
+        }
     }
 }
 

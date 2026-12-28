@@ -34,39 +34,40 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         || Pad::retained(&prior.wram)? != Pad::NEUTRAL
         || word(&prior.wram, 0x1a57)? != 0
     {
-        return Err(data_failure(
+        Err(data_failure(
             Some(origin),
             "prior page with no demo or actors",
-        ));
+        ))
+    } else {
+        let playback = assets
+            .scenes
+            .demo
+            .try_into()
+            .map_err(|_| data_failure(Some(origin), "playback timeline"))?;
+        let production = admit_playback(playback)
+            .map_err(|_| data_failure(Some(origin), "playback origin admission"))?;
+        records.rows.require_watch(SAMUS_POSE_UPDATE);
+        let native = NativeTimelines::read(rom.lorom())?;
+        let mut inputs = Vec::new();
+        let mut expected = Vec::new();
+        intro_sources::visit(
+            records,
+            segments,
+            window.cuts.clone(),
+            |_, previous, current| {
+                inputs.push(stimulus(&previous.wram, &current.wram)?);
+                expected.push(native.observe(&previous.wram, current)?);
+                Ok(())
+            },
+        )?;
+        Ok(AdmittedCase {
+            production,
+            inputs: InputReader::Playback(CutTape::new(first, inputs)),
+            expected: ExpectedReader::RecordedCuts(CutTape::new(first, expected)),
+            actual: ActualReader::Playback,
+            schedule: window.cuts.collect(),
+        })
     }
-    let playback = assets
-        .scenes
-        .demo
-        .try_into()
-        .map_err(|_| data_failure(Some(origin), "playback timeline"))?;
-    let production = admit_playback(playback)
-        .map_err(|_| data_failure(Some(origin), "playback origin admission"))?;
-    records.rows.require_watch(SAMUS_POSE_UPDATE);
-    let native = NativeTimelines::read(rom.lorom())?;
-    let mut inputs = Vec::new();
-    let mut expected = Vec::new();
-    intro_sources::visit(
-        records,
-        segments,
-        window.cuts.clone(),
-        |_, previous, current| {
-            inputs.push(stimulus(&previous.wram, &current.wram)?);
-            expected.push(native.observe(&previous.wram, current)?);
-            Ok(())
-        },
-    )?;
-    Ok(AdmittedCase {
-        production,
-        inputs: InputReader::Playback(CutTape::new(first, inputs)),
-        expected: ExpectedReader::RecordedCuts(CutTape::new(first, expected)),
-        actual: ActualReader::Playback,
-        schedule: window.cuts.collect(),
-    })
 }
 
 fn admit_playback(

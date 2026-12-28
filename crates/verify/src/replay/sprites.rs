@@ -235,30 +235,33 @@ impl Sprite {
             |offset| matches!(self.fetched.get(usize::from(row_start.wrapping_add(offset))), Some(mask) if mask & (1 << x) != 0),
         );
         if columns == 0 || rows == 0 {
-            return None;
+            None
+        } else {
+            let base = usize::from(settings & 7).strict_mul(OBJECT_BANK);
+            let name_gap =
+                (usize::from((settings >> 3) & 3).strict_add(1)).strict_mul(OBJECT_NAME_GAP);
+            let page = base.strict_add(usize::from(self.attributes & 1).strict_mul(name_gap));
+            let colour = CGRAM_OBJECT_FIRST.strict_add(
+                usize::from((self.attributes >> 1) & 7).strict_mul(render::ROW_COLOURS),
+            );
+            let tile = usize::from(self.tile);
+            let column =
+                tile.strict_add(usize::from(flipped_offset(x, width, flip_x))) % NAME_ROW_TILES;
+            let row = tile.strict_add(
+                usize::from(flipped_offset(y, height, flip_y)).strict_mul(NAME_ROW_TILES),
+            ) & 0xf0;
+            let address = page.strict_add((row | column).strict_mul(TILE_WORDS))
+                % game::state::video::VRAM_WORDS;
+            Some(SpriteTile {
+                address,
+                colour,
+                shown_columns: columns,
+                shown_rows: rows,
+                flip_x,
+                flip_y,
+                location: Pair { x, y },
+            })
         }
-        let base = usize::from(settings & 7).strict_mul(OBJECT_BANK);
-        let name_gap = (usize::from((settings >> 3) & 3).strict_add(1)).strict_mul(OBJECT_NAME_GAP);
-        let page = base.strict_add(usize::from(self.attributes & 1).strict_mul(name_gap));
-        let colour = CGRAM_OBJECT_FIRST
-            .strict_add(usize::from((self.attributes >> 1) & 7).strict_mul(render::ROW_COLOURS));
-        let tile = usize::from(self.tile);
-        let column =
-            tile.strict_add(usize::from(flipped_offset(x, width, flip_x))) % NAME_ROW_TILES;
-        let row = tile
-            .strict_add(usize::from(flipped_offset(y, height, flip_y)).strict_mul(NAME_ROW_TILES))
-            & 0xf0;
-        let address =
-            page.strict_add((row | column).strict_mul(TILE_WORDS)) % game::state::video::VRAM_WORDS;
-        Some(SpriteTile {
-            address,
-            colour,
-            shown_columns: columns,
-            shown_rows: rows,
-            flip_x,
-            flip_y,
-            location: Pair { x, y },
-        })
     }
 
     fn append_ink(

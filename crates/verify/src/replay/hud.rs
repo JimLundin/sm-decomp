@@ -48,15 +48,15 @@ fn look(value: u16) -> Result<Look, Outcome> {
     })
 }
 fn item(value: u16) -> Result<Option<Selectable>, Outcome> {
-    Ok(match value {
-        0 => None,
-        1 => Some(Selectable::Ammo(Ammo::Missiles)),
-        2 => Some(Selectable::Ammo(Ammo::SuperMissiles)),
-        3 => Some(Selectable::Ammo(Ammo::PowerBombs)),
-        4 => Some(Selectable::GrappleBeam),
-        5 => Some(Selectable::XRayScope),
-        _ => return Err(data_failure(None, "HUD item code")),
-    })
+    match value {
+        0 => Ok(None),
+        1 => Ok(Some(Selectable::Ammo(Ammo::Missiles))),
+        2 => Ok(Some(Selectable::Ammo(Ammo::SuperMissiles))),
+        3 => Ok(Some(Selectable::Ammo(Ammo::PowerBombs))),
+        4 => Ok(Some(Selectable::GrappleBeam)),
+        5 => Ok(Some(Selectable::XRayScope)),
+        _ => Err(data_failure(None, "HUD item code")),
+    }
 }
 fn bitmap(wram: &[u8]) -> Result<MapCellSet, Outcome> {
     let bytes = crate::source::MAP_TILES_EXPLORED
@@ -150,17 +150,18 @@ impl CountdownOrigin {
 pub(crate) fn countdown_origin(wram: &[u8]) -> Result<Countdown, Outcome> {
     let status = byte(wram, COUNTDOWN_STATUS)?;
     if status == 0 {
-        return Ok(Countdown::Dormant);
+        Ok(Countdown::Dormant)
+    } else {
+        let x = word(wram, COUNTDOWN_X)?;
+        let y = word(wram, COUNTDOWN_Y)?;
+        let CountdownOrigin { age, x: position } = CountdownOrigin::decode(status, x)?;
+        let bad = || data_failure(None, "HUD countdown age or place");
+        Ok(Countdown::Begun(BegunCountdown {
+            time_left: time_left(wram)?,
+            age: CountdownAge::new(age).ok_or_else(bad)?,
+            place: CountdownPlace::new(Pair { x: position, y }).ok_or_else(bad)?,
+        }))
     }
-    let x = word(wram, COUNTDOWN_X)?;
-    let y = word(wram, COUNTDOWN_Y)?;
-    let CountdownOrigin { age, x: position } = CountdownOrigin::decode(status, x)?;
-    let bad = || data_failure(None, "HUD countdown age or place");
-    Ok(Countdown::Begun(BegunCountdown {
-        time_left: time_left(wram)?,
-        age: CountdownAge::new(age).ok_or_else(bad)?,
-        place: CountdownPlace::new(Pair { x: position, y }).ok_or_else(bad)?,
-    }))
 }
 
 #[cfg(test)]
@@ -308,12 +309,13 @@ pub(crate) fn map_collection(wram: &[u8]) -> Result<hud::AreaMap, Outcome> {
 
 pub(crate) fn facing(start: &[u8]) -> Result<Facing, Outcome> {
     if matches!(word(start, 0x0a1c)?, 0 | 0x9b) {
-        return Ok(Facing::Screen);
-    }
-    match word(start, 0x0a1e)?.to_le_bytes()[0] {
-        4 => Ok(Facing::Left),
-        8 => Ok(Facing::Right),
-        _ => Err(data_failure(None, "HUD facing")),
+        Ok(Facing::Screen)
+    } else {
+        match word(start, 0x0a1e)?.to_le_bytes()[0] {
+            4 => Ok(Facing::Left),
+            8 => Ok(Facing::Right),
+            _ => Err(data_failure(None, "HUD facing")),
+        }
     }
 }
 

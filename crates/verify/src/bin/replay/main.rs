@@ -284,25 +284,26 @@ fn run_index(command: &str, args: &[String]) -> Result<String, String> {
     if !matches!(action, Operation::Check | Operation::Merge)
         && results.iter().any(|result| !result.passed())
     {
-        return Err(output);
+        Err(output)
+    } else {
+        if let Some(reviewed) = &validated_baseline {
+            let ids: Vec<CaseId> = cases.iter().map(|case| case.id.clone()).collect();
+            let summary = reviewed
+                .check_selected(&ids, &results)
+                .map_err(|fault| baseline_failure(&output, &fault))?;
+            output.push_str("\n[baseline]\n");
+            output.push_str(
+                &toml::to_string(&summary).map_err(|_| "baseline summary encoding".to_owned())?,
+            );
+        }
+        if action == Operation::Benchmark {
+            benchmark(&mut output, elapsed)?;
+        }
+        if let Some(path) = options.write {
+            std::fs::write(path, &output).map_err(|_| "receipt write failed".to_owned())?;
+        }
+        Ok(output)
     }
-    if let Some(reviewed) = &validated_baseline {
-        let ids: Vec<CaseId> = cases.iter().map(|case| case.id.clone()).collect();
-        let summary = reviewed
-            .check_selected(&ids, &results)
-            .map_err(|fault| baseline_failure(&output, &fault))?;
-        output.push_str("\n[baseline]\n");
-        output.push_str(
-            &toml::to_string(&summary).map_err(|_| "baseline summary encoding".to_owned())?,
-        );
-    }
-    if action == Operation::Benchmark {
-        benchmark(&mut output, elapsed)?;
-    }
-    if let Some(path) = options.write {
-        std::fs::write(path, &output).map_err(|_| "receipt write failed".to_owned())?;
-    }
-    Ok(output)
 }
 
 fn require_selection(command: Operation, selection: &Selection) -> Result<(), String> {
@@ -571,20 +572,21 @@ fn played_options(
                 || last_cut != lag_schedule::LAST
                 || (schedule.is_some() && census_path.is_some())))
     {
-        return Err(USAGE.to_owned());
+        Err(USAGE.to_owned())
+    } else {
+        let action = match (census_path, schedule, receipt) {
+            (Some(path), _, None) => Ok(PlayedAction::Census(path)),
+            (Some(_), _, Some(_)) => Err("--write requires playing the window".to_owned()),
+            (None, Some(path), destination) => Ok(PlayedAction::Scheduled {
+                path,
+                receipt: destination,
+            }),
+            (None, None, destination) => Ok(PlayedAction::Play {
+                receipt: destination,
+            }),
+        }?;
+        Ok(PlayedOptions { sources, action })
     }
-    let action = match (census_path, schedule, receipt) {
-        (Some(path), _, None) => Ok(PlayedAction::Census(path)),
-        (Some(_), _, Some(_)) => Err("--write requires playing the window".to_owned()),
-        (None, Some(path), destination) => Ok(PlayedAction::Scheduled {
-            path,
-            receipt: destination,
-        }),
-        (None, None, destination) => Ok(PlayedAction::Play {
-            receipt: destination,
-        }),
-    }?;
-    Ok(PlayedOptions { sources, action })
 }
 
 fn played(args: &[String]) -> Result<String, String> {
@@ -629,12 +631,13 @@ fn play_scheduled(
     write_played_receipt(receipt, last_cut, &report)?;
     let output = played_receipt(&report);
     if report.stop != Stop::End || report.held != lag_schedule::LAST {
-        return Err(output);
+        Err(output)
+    } else {
+        Ok(format!(
+            "{output}{}",
+            wait_receipt(&parsed_schedule, &text)?
+        ))
     }
-    Ok(format!(
-        "{output}{}",
-        wait_receipt(&parsed_schedule, &text)?
-    ))
 }
 
 fn wait_receipt(schedule: &lag_schedule::Schedule, text: &str) -> Result<String, String> {

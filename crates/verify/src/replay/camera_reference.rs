@@ -101,16 +101,17 @@ pub fn compare(
 
 pub fn window(sources: &Sources, candidate: &str, first: u64, last: u64) -> Result<Window, String> {
     if first == 0 || first > last {
-        return Err("invalid camera window".to_owned());
+        Err("invalid camera window".to_owned())
+    } else {
+        let mut last_cache =
+            row_cache(sources, candidate, last).map_err(|error| failure_text(&error))?;
+        let mut digest = Vec::new();
+        let cuts = (first..=last)
+            .map(|cut| reference(&mut last_cache, cut, None, &mut digest))
+            .collect::<Result<Vec<Reference>, String>>()?;
+        Ok(Window {
+            reference_sha256: Sha256::of(&digest).to_string(),
+            cuts,
+        })
     }
-    let mut last_cache =
-        row_cache(sources, candidate, last).map_err(|error| failure_text(&error))?;
-    let mut digest = Vec::new();
-    let cuts = (first..=last)
-        .map(|cut| reference(&mut last_cache, cut, None, &mut digest))
-        .collect::<Result<Vec<Reference>, String>>()?;
-    Ok(Window {
-        reference_sha256: Sha256::of(&digest).to_string(),
-        cuts,
-    })
 }

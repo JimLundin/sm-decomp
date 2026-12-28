@@ -194,38 +194,39 @@ impl Expected {
             .and_then(|index| u16::try_from(index).ok())
             .ok_or_else(bad)?;
         if w(0x0c04)? != 7 || w(0x0c7c)? != 0x0100 {
-            return Err(bad());
+            Err(bad())
+        } else {
+            let body = Body {
+                trail_timer,
+                position_fraction,
+                position_integer: Pair {
+                    x: w(0x0b64)?,
+                    y: w(0x0b78)?,
+                },
+                speed: Pair {
+                    x: w(0x0bdc)?,
+                    y: w(0x0bf0)?,
+                },
+                heading: Pair { x: u16::MAX, y: 0 },
+                radius: Pair {
+                    x: w(0x0bb4)?,
+                    y: w(0x0bc8)?,
+                },
+                damage: w(0x0c2c)?,
+                remaining_hold: w(0x0c54)?,
+                next_frame: cursor,
+                picture: Some(art),
+                kind: projectiles::ShotKind::Missile(projectiles::MissileLaunch::Launched),
+                exhaust_picture: ExhaustPicture::Assigned,
+            };
+            Ok(match base {
+                FLIGHT => Shot::Flying {
+                    body,
+                    consumed: projectiles::ShotConsumption::Available,
+                },
+                _ => Shot::Impact(body),
+            })
         }
-        let body = Body {
-            trail_timer,
-            position_fraction,
-            position_integer: Pair {
-                x: w(0x0b64)?,
-                y: w(0x0b78)?,
-            },
-            speed: Pair {
-                x: w(0x0bdc)?,
-                y: w(0x0bf0)?,
-            },
-            heading: Pair { x: u16::MAX, y: 0 },
-            radius: Pair {
-                x: w(0x0bb4)?,
-                y: w(0x0bc8)?,
-            },
-            damage: w(0x0c2c)?,
-            remaining_hold: w(0x0c54)?,
-            next_frame: cursor,
-            picture: Some(art),
-            kind: projectiles::ShotKind::Missile(projectiles::MissileLaunch::Launched),
-            exhaust_picture: ExhaustPicture::Assigned,
-        };
-        Ok(match base {
-            FLIGHT => Shot::Flying {
-                body,
-                consumed: projectiles::ShotConsumption::Available,
-            },
-            _ => Shot::Impact(body),
-        })
     }
 
     fn puff(&self, frame: &FrameRecord, offset: usize) -> Result<Exhaust, Outcome> {

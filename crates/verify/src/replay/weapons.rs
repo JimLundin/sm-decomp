@@ -80,15 +80,16 @@ impl Content {
 pub(crate) fn seed(wram: &[u8], content: &Content) -> Result<projectiles::State, Outcome> {
     let state = decode(wram, content)?;
     if state.slots.values().any(|shot| shot.body().is_some()) {
-        return Err(unsupported(
+        Err(unsupported(
             "weapons occupied start needs independent retained appearance",
-        ));
+        ))
+    } else {
+        content
+            .weapons
+            .validate_state(&state)
+            .map_err(|_| data_failure(None, "weapons initial state relation"))?;
+        Ok(state)
     }
-    content
-        .weapons
-        .validate_state(&state)
-        .map_err(|_| data_failure(None, "weapons initial state relation"))?;
-    Ok(state)
 }
 
 pub(crate) struct Input {

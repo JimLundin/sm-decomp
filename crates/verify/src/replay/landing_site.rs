@@ -476,33 +476,34 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         Entrance::LandingSite => ObservedEntrance::LandingSite,
     };
     if run.flow.destination() == NamedStart::Elsewhere {
-        return Err(data_failure(None, "a destination without a word"));
-    }
-    Ok(Vec::from([
-        Observation::quantity("landing.random", i64::from(clock.random.number.0)),
-        Observation::unframed(
-            "landing.carried",
-            &CarriedReading {
-                flow: RecordedValue::Known(run.flow),
-                finished_frames: clock.finished_frames,
-                energy: run.health.energy.whole.get(),
-                capacity: progress.inventory.supplies.energy_capacity.get(),
-                area: RecordedValue::Known(loader.area()),
-                entrance,
-                room: RecordedRoom {
-                    placement: run.placement,
-                    entry_door: run.entry_door,
+        Err(data_failure(None, "a destination without a word"))
+    } else {
+        Ok(Vec::from([
+            Observation::quantity("landing.random", i64::from(clock.random.number.0)),
+            Observation::unframed(
+                "landing.carried",
+                &CarriedReading {
+                    flow: RecordedValue::Known(run.flow),
+                    finished_frames: clock.finished_frames,
+                    energy: run.health.energy.whole.get(),
+                    capacity: progress.inventory.supplies.energy_capacity.get(),
+                    area: RecordedValue::Known(loader.area()),
+                    entrance,
+                    room: RecordedRoom {
+                        placement: run.placement,
+                        entry_door: run.entry_door,
+                    },
                 },
-            },
-        )?,
-        values("landing.map", played_map_bytes(&maps)?),
-        upload(loader.phase())?,
-        light(&video.committed),
-        packed(
-            "landing.tilemaps",
-            shadow.bg2.iter().copied().chain(shadow.bg1.iter().copied()),
-        ),
-    ]))
+            )?,
+            values("landing.map", played_map_bytes(&maps)?),
+            upload(loader.phase())?,
+            light(&video.committed),
+            packed(
+                "landing.tilemaps",
+                shadow.bg2.iter().copied().chain(shadow.bg1.iter().copied()),
+            ),
+        ]))
+    }
 }
 
 pub(crate) fn light(registers: &game::state::video::Registers) -> Observation {

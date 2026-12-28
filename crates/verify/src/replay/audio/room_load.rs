@@ -132,26 +132,27 @@ pub(crate) fn admit(
         || !replies_match
         || tape.initial_replies.first() != Some(&seed.resident_music_reply.original_byte)
     {
-        return Err(data_failure(None, "opening Ceres audio load"));
+        Err(data_failure(None, "opening Ceres audio load"))
+    } else {
+        let state = State {
+            sender: SenderCheckpoint {
+                senders,
+                request_lines,
+                current: OfferCurrent::ENABLED,
+            },
+            groups: seed.groups.clone(),
+            song: seed.song.clone(),
+            music_reply: seed.resident_music_reply.clone(),
+            resident_music_reply: seed.resident_music_reply.clone(),
+            reservations: seed.reservations.clone(),
+        };
+        let aliases = bank.aliases.clone();
+        let content = audio::Content::resident(bank)
+            .map_err(|_| data_failure(None, "resident audio bank admission"))?;
+        Ok(Admitted {
+            state,
+            content,
+            aliases,
+        })
     }
-    let state = State {
-        sender: SenderCheckpoint {
-            senders,
-            request_lines,
-            current: OfferCurrent::ENABLED,
-        },
-        groups: seed.groups.clone(),
-        song: seed.song.clone(),
-        music_reply: seed.resident_music_reply.clone(),
-        resident_music_reply: seed.resident_music_reply.clone(),
-        reservations: seed.reservations.clone(),
-    };
-    let aliases = bank.aliases.clone();
-    let content = audio::Content::resident(bank)
-        .map_err(|_| data_failure(None, "resident audio bank admission"))?;
-    Ok(Admitted {
-        state,
-        content,
-        aliases,
-    })
 }

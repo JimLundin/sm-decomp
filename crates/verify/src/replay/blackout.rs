@@ -83,12 +83,13 @@ fn origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Ou
         && matches!(record.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested)
         && expected == Entry::Ordinary
     {
-        return Ok(Origin::Reach);
-    }
-    match (super::played::explosion::shaft_starts(record)?, expected) {
-        (Some(Entry::Suspended), Entry::Suspended) => Ok(Origin::Suspended),
-        (Some(Entry::Ordinary), Entry::Ordinary) => Ok(Origin::Locked),
-        (Some(_) | None, _) => Err(bad()),
+        Ok(Origin::Reach)
+    } else {
+        match (super::played::explosion::shaft_starts(record)?, expected) {
+            (Some(Entry::Suspended), Entry::Suspended) => Ok(Origin::Suspended),
+            (Some(Entry::Ordinary), Entry::Ordinary) => Ok(Origin::Locked),
+            (Some(_) | None, _) => Err(bad()),
+        }
     }
 }
 

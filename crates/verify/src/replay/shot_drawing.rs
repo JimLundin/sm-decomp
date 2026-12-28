@@ -444,20 +444,21 @@ fn inserted_sprites(output: &ShotDrawingOutputs, cut: u64) -> Result<Vec<u8>, Ou
     let SlotsUsed(slots_used) = output.batch.sprites;
     let end = usize::from(slots_used);
     if end < first {
-        return Err(data_failure(Some(cut), "scoped sprite insertion wraps"));
+        Err(data_failure(Some(cut), "scoped sprite insertion wraps"))
+    } else {
+        for index in first..end {
+            let outside = || data_failure(Some(cut), "scoped sprite insertion outside OAM");
+            let parts = output.batch.oam.low.get(index).ok_or_else(outside)?;
+            let high = output.batch.oam.high.get(index / 4).ok_or_else(outside)?;
+            let high_pair = (high >> (index % 4).wrapping_mul(2)) & 3;
+            sprites.extend(entry(
+                u16::try_from(index).map_err(|_| data_failure(Some(cut), "sprite index"))?,
+                [parts.x, parts.y, parts.tile, parts.attributes],
+                high_pair,
+            ));
+        }
+        Ok(sprites)
     }
-    for index in first..end {
-        let outside = || data_failure(Some(cut), "scoped sprite insertion outside OAM");
-        let parts = output.batch.oam.low.get(index).ok_or_else(outside)?;
-        let high = output.batch.oam.high.get(index / 4).ok_or_else(outside)?;
-        let high_pair = (high >> (index % 4).wrapping_mul(2)) & 3;
-        sprites.extend(entry(
-            u16::try_from(index).map_err(|_| data_failure(Some(cut), "sprite index"))?,
-            [parts.x, parts.y, parts.tile, parts.attributes],
-            high_pair,
-        ));
-    }
-    Ok(sprites)
 }
 
 #[cfg(test)]

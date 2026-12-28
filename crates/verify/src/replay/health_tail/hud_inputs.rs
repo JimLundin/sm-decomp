@@ -160,28 +160,29 @@ pub(crate) fn load(
             .map(|entry| entry.end_cut)
             .ne(window.cuts.clone())
     {
-        return Err(data_failure(
+        Err(data_failure(
             Some(window.origin),
             "Health HUD origin or schedule",
-        ));
+        ))
+    } else {
+        let opportunities = source.opportunity;
+        let mut cursor = HudCursor {
+            countdown: CountdownInputs {
+                runs: hud::countdown_runs(origin_wram, origin_wram)?,
+                start: None,
+                finished: hud::finished_frames(origin_wram)?,
+            },
+            counts: hud::stock_at_start(origin_wram)?.counts,
+        };
+        let initial = hud::status(origin_wram)?;
+        let mut frames = Vec::with_capacity(opportunities.len());
+        for observed in opportunities {
+            let frame = inputs(observed, cursor.counts, cursor.countdown, initial)?;
+            cursor = cursor.after(frame.supplies.ammunition);
+            frames.push(frame);
+        }
+        Ok(frames)
     }
-    let opportunities = source.opportunity;
-    let mut cursor = HudCursor {
-        countdown: CountdownInputs {
-            runs: hud::countdown_runs(origin_wram, origin_wram)?,
-            start: None,
-            finished: hud::finished_frames(origin_wram)?,
-        },
-        counts: hud::stock_at_start(origin_wram)?.counts,
-    };
-    let initial = hud::status(origin_wram)?;
-    let mut frames = Vec::with_capacity(opportunities.len());
-    for observed in opportunities {
-        let frame = inputs(observed, cursor.counts, cursor.countdown, initial)?;
-        cursor = cursor.after(frame.supplies.ammunition);
-        frames.push(frame);
-    }
-    Ok(frames)
 }
 
 const fn stock_count(_: Ammo, stock: Stock) -> u16 {

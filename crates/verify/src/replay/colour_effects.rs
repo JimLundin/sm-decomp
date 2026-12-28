@@ -154,13 +154,14 @@ fn validate(place: &Place) -> Result<(), Outcome> {
         return Ok(());
     };
     if running.effect == render::colour_effects::ColourEffectRef(0) {
-        return Err(data_failure(None, "played colour effect identifier"));
-    }
-    let cursor = running.cursor;
-    match cursor.at {
-        At::Before(_) if cursor == clip::START => Ok(()),
-        At::On(index) if cursor.counter.is_none() && index.0 < usize::from(u16::MAX) => Ok(()),
-        At::Before(_) | At::On(_) => Err(data_failure(None, "played colour effect cursor")),
+        Err(data_failure(None, "played colour effect identifier"))
+    } else {
+        let cursor = running.cursor;
+        match cursor.at {
+            At::Before(_) if cursor == clip::START => Ok(()),
+            At::On(index) if cursor.counter.is_none() && index.0 < usize::from(u16::MAX) => Ok(()),
+            At::Before(_) | At::On(_) => Err(data_failure(None, "played colour effect cursor")),
+        }
     }
 }
 

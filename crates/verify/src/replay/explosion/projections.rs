@@ -26,17 +26,17 @@ pub(crate) struct Observed {
 }
 
 pub(super) fn phase(record: &FrameRecord) -> Result<Stage, Outcome> {
-    Ok(match word(record, STAGE)? {
-        PENDING => Stage::Pending,
-        0xc2e4 => Stage::WaitingForMusic,
-        0xc2f1 => Stage::Revealing,
-        0xc345 => Stage::Station,
-        0xc5ca => Stage::Departing,
-        0xc610 => Stage::Holding,
-        0xc627 => Stage::Dimming,
-        0xc699 => Stage::Complete,
-        _ => return Err(data_failure(Some(record.index), "native station stage")),
-    })
+    match word(record, STAGE)? {
+        PENDING => Ok(Stage::Pending),
+        0xc2e4 => Ok(Stage::WaitingForMusic),
+        0xc2f1 => Ok(Stage::Revealing),
+        0xc345 => Ok(Stage::Station),
+        0xc5ca => Ok(Stage::Departing),
+        0xc610 => Ok(Stage::Holding),
+        0xc627 => Ok(Stage::Dimming),
+        0xc699 => Ok(Stage::Complete),
+        _ => Err(data_failure(Some(record.index), "native station stage")),
+    }
 }
 
 pub(super) fn sample(group: BurstGroup, picture: u16) -> Option<u16> {
@@ -258,30 +258,31 @@ fn observed_burst(
     let pointer = word(record, 0x1b1dusize.saturating_add(offset))?;
     if matches!(pointer, 0 | 0xce39 | 0xce3f | 0xce47) {
         *slot = None;
-        return Ok(None);
+        Ok(None)
+    } else {
+        let NativeBurstTrack { group, age } = track(
+            pointer,
+            word(record, 0x1b5dusize.saturating_add(offset))?,
+            word(record, 0x1b7dusize.saturating_add(offset))?,
+        )
+        .ok_or_else(|| data_failure(Some(record.index), "native station burst track"))?;
+        let occurrence = burst_identity(slot, launched, group);
+        let picture = match word(record, 0x1a5dusize.saturating_add(offset))? {
+            0 => None,
+            value => Some(
+                sample(group, value)
+                    .ok_or_else(|| data_failure(Some(record.index), "native burst picture"))?,
+            ),
+        };
+        Ok(Some(ObservedBurst {
+            group,
+            occurrence,
+            age: i16::try_from(age)
+                .map_err(|_| data_failure(Some(record.index), "native burst age"))?,
+            picture,
+            position: native_point(record, offset)?.words(),
+        }))
     }
-    let NativeBurstTrack { group, age } = track(
-        pointer,
-        word(record, 0x1b5dusize.saturating_add(offset))?,
-        word(record, 0x1b7dusize.saturating_add(offset))?,
-    )
-    .ok_or_else(|| data_failure(Some(record.index), "native station burst track"))?;
-    let occurrence = burst_identity(slot, launched, group);
-    let picture = match word(record, 0x1a5dusize.saturating_add(offset))? {
-        0 => None,
-        value => Some(
-            sample(group, value)
-                .ok_or_else(|| data_failure(Some(record.index), "native burst picture"))?,
-        ),
-    };
-    Ok(Some(ObservedBurst {
-        group,
-        occurrence,
-        age: i16::try_from(age)
-            .map_err(|_| data_failure(Some(record.index), "native burst age"))?,
-        picture,
-        position: native_point(record, offset)?.words(),
-    }))
 }
 
 fn burst_identity(

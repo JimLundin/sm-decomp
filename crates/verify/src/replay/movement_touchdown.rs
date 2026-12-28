@@ -61,12 +61,13 @@ struct Fixture<T> {
 impl<T> Fixture<T> {
     fn window(self, row: &str, cut: u64, at: impl Fn(&T) -> u64) -> Result<T, Outcome> {
         if self.schema != 1 || self.row != row {
-            return Err(data_failure(None, "touchdown fixture origin"));
-        }
-        let mut windows = self.window.into_iter().filter(|window| at(window) == cut);
-        match (windows.next(), windows.next()) {
-            (Some(window), None) => Ok(window),
-            _ => Err(data_failure(Some(cut), "touchdown fixture window")),
+            Err(data_failure(None, "touchdown fixture origin"))
+        } else {
+            let mut windows = self.window.into_iter().filter(|window| at(window) == cut);
+            match (windows.next(), windows.next()) {
+                (Some(window), None) => Ok(window),
+                _ => Err(data_failure(Some(cut), "touchdown fixture window")),
+            }
         }
     }
 }
@@ -267,48 +268,49 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         || observed.contact_offer_permission != OfferPermission::Enabled
         || owned_contact.current.permission() != observed.contact_offer_permission
     {
-        return Err(data_failure(Some(cut), "touchdown live starting premises"));
-    }
-    let enemies = Vec::from([first.geometry(), second.geometry()]);
-    let world = movement::level_world(wram, &content, enemies)?;
-    let inputs = Inputs {
-        cut,
-        movement: preceding.stimuli(),
-        world,
-        suppression: owned_contact.current,
-        air: super::appearance::air(wram)?,
-    };
-    let state = game::State {
-        movement: Some(samus),
-        figure: Some(Figure {
-            pose: samus.pose,
-            sprite: preceding.sprite,
-        }),
-        audio: Some(Box::new(sender_offer::silent_transport(
-            sound::SoundGroup::Contact,
-            owned_contact.seed,
-        ))),
-        ..game::State::default()
-    };
-    let production = admit_world(
-        state,
-        content.movement,
-        content.assets.sound.content.effect_bank,
-    )
-    .map_err(|_| data_failure(Some(start), "touchdown production admission"))?;
-    Ok(AdmittedCase {
-        production,
-        inputs: InputReader::MovementTouchdown(Box::new(inputs)),
-        expected: ExpectedReader::MovementTouchdown(Expected {
-            path: sources.native.clone(),
-            observations: files.expected.clone(),
-            sender: sender.clone(),
+        Err(data_failure(Some(cut), "touchdown live starting premises"))
+    } else {
+        let enemies = Vec::from([first.geometry(), second.geometry()]);
+        let world = movement::level_world(wram, &content, enemies)?;
+        let inputs = Inputs {
             cut,
-            source_id: owned_contact.source_id,
-        }),
-        actual: ActualReader::MovementTouchdown(None),
-        schedule: Vec::from([cut]),
-    })
+            movement: preceding.stimuli(),
+            world,
+            suppression: owned_contact.current,
+            air: super::appearance::air(wram)?,
+        };
+        let state = game::State {
+            movement: Some(samus),
+            figure: Some(Figure {
+                pose: samus.pose,
+                sprite: preceding.sprite,
+            }),
+            audio: Some(Box::new(sender_offer::silent_transport(
+                sound::SoundGroup::Contact,
+                owned_contact.seed,
+            ))),
+            ..game::State::default()
+        };
+        let production = admit_world(
+            state,
+            content.movement,
+            content.assets.sound.content.effect_bank,
+        )
+        .map_err(|_| data_failure(Some(start), "touchdown production admission"))?;
+        Ok(AdmittedCase {
+            production,
+            inputs: InputReader::MovementTouchdown(Box::new(inputs)),
+            expected: ExpectedReader::MovementTouchdown(Expected {
+                path: sources.native.clone(),
+                observations: files.expected.clone(),
+                sender: sender.clone(),
+                cut,
+                source_id: owned_contact.source_id,
+            }),
+            actual: ActualReader::MovementTouchdown(None),
+            schedule: Vec::from([cut]),
+        })
+    }
 }
 
 fn admit_world(

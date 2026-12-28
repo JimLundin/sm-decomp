@@ -542,10 +542,11 @@ fn oam_pieces(
         .enumerate()
         .filter_map(|(index, [x, y, tile, attrs])| {
             if y == HIDDEN_Y || !included(u16::from_le_bytes([tile, attrs])) {
-                return None;
+                None
+            } else {
+                let bits = high.get(index / 4)? >> ((index % 4).saturating_mul(2));
+                Some([x, y, tile, attrs, bits & 3])
             }
-            let bits = high.get(index / 4)? >> ((index % 4).saturating_mul(2));
-            Some([x, y, tile, attrs, bits & 3])
         })
         .flatten()
         .collect()

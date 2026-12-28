@@ -224,14 +224,15 @@ fn particles(r: &FrameRecord) -> Option<Particles> {
         }
     }
     if fragments.len() > MOST_FRAGMENTS || drops.len() > MOST_DROPLETS {
-        return None;
+        None
+    } else {
+        fragments.sort_by_key(|part| part.identity);
+        drops.sort_by_key(|part| part.identity);
+        Some(Particles {
+            fragments,
+            droplets: drops,
+        })
     }
-    fragments.sort_by_key(|part| part.identity);
-    drops.sort_by_key(|part| part.identity);
-    Some(Particles {
-        fragments,
-        droplets: drops,
-    })
 }
 
 fn position(r: &FrameRecord, slot: usize) -> RoomPoint {

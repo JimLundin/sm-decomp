@@ -125,20 +125,20 @@ fn phase(wram: &[u8], slot: Slot, variant: DoorVariant) -> Result<Phase, Outcome
 }
 
 fn ordinary_phase(instruction: u16) -> Result<Phase, Outcome> {
-    Ok(match instruction {
-        0xF574 | 0xF5C6 => Phase::Starting,
-        0xF57C | 0xF5CE => Phase::Open,
-        0xF58C | 0xF5DE => Phase::Closing(Quarter::First),
-        0xF590 | 0xF5E2 => Phase::Closing(Quarter::Second),
-        0xF594 | 0xF5E6 => Phase::Closing(Quarter::Third),
-        0xF598 | 0xF5EA => Phase::Closing(Quarter::Fourth),
-        0xF5A0 | 0xF5F2 => Phase::Closed,
-        0xF5AA | 0xF5FC => Phase::Opening(Quarter::First),
-        0xF5AE | 0xF600 => Phase::Opening(Quarter::Second),
-        0xF5B2 | 0xF604 => Phase::Opening(Quarter::Third),
-        0xF5B6 | 0xF608 => Phase::Opening(Quarter::Fourth),
-        _ => return Err(unsupported("Ceres phase observation")),
-    })
+    match instruction {
+        0xF574 | 0xF5C6 => Ok(Phase::Starting),
+        0xF57C | 0xF5CE => Ok(Phase::Open),
+        0xF58C | 0xF5DE => Ok(Phase::Closing(Quarter::First)),
+        0xF590 | 0xF5E2 => Ok(Phase::Closing(Quarter::Second)),
+        0xF594 | 0xF5E6 => Ok(Phase::Closing(Quarter::Third)),
+        0xF598 | 0xF5EA => Ok(Phase::Closing(Quarter::Fourth)),
+        0xF5A0 | 0xF5F2 => Ok(Phase::Closed),
+        0xF5AA | 0xF5FC => Ok(Phase::Opening(Quarter::First)),
+        0xF5AE | 0xF600 => Ok(Phase::Opening(Quarter::Second)),
+        0xF5B2 | 0xF604 => Ok(Phase::Opening(Quarter::Third)),
+        0xF5B6 | 0xF608 => Ok(Phase::Opening(Quarter::Fourth)),
+        _ => Err(unsupported("Ceres phase observation")),
+    }
 }
 
 pub(super) fn position(wram: &[u8], slot: Slot) -> Result<Pair<types::Px>, Outcome> {

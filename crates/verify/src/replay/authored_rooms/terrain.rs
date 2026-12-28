@@ -318,19 +318,20 @@ fn place(
 ) -> Result<(), LoadFault> {
     let [x, y] = placement.at.map(usize::from);
     if x >= stride {
-        return Err(LoadFault::Geometry);
+        Err(LoadFault::Geometry)
+    } else {
+        let block = y
+            .checked_mul(stride)
+            .and_then(|row| row.checked_add(x))
+            .and_then(|index| level.get_mut(index))
+            .ok_or(LoadFault::Geometry)?;
+        block.kind = BlockKind::Slope(level::Slope::packed(
+            placement.shape,
+            placement.flip,
+            RoomMarkFlag::Clear,
+        ));
+        Ok(())
     }
-    let block = y
-        .checked_mul(stride)
-        .and_then(|row| row.checked_add(x))
-        .and_then(|index| level.get_mut(index))
-        .ok_or(LoadFault::Geometry)?;
-    block.kind = BlockKind::Slope(level::Slope::packed(
-        placement.shape,
-        placement.flip,
-        RoomMarkFlag::Clear,
-    ));
-    Ok(())
 }
 
 fn load(case: &Terrain, assets: &data::assets::Content) -> Result<passage::Room, played::Fault> {
