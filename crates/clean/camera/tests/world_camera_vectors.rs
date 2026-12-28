@@ -317,41 +317,55 @@ fn run(v: Vector) -> Result<(), String> {
         Some(last) => last,
         None => samus.reading(before_camera.last_read()),
     };
-    let mut wrong = Vec::new();
-    if got.lead() != lead_after {
-        wrong.push(format!(
-            "lead: expected {lead_after:?}, got {:?}",
-            got.lead()
-        ));
-    }
-    if got.last_read() != last_after {
-        wrong.push(format!(
-            "last: expected {last_after:?}, got {:?}",
-            got.last_read()
-        ));
-    }
     let after_camera = after.camera(lead_after);
-    if got.position() != after_camera.position() {
-        wrong.push(format!(
-            "camera: expected {}, got {}",
-            show(after_camera.position()),
-            show(got.position())
-        ));
-    }
-    if got.seen() != after_camera.seen() {
-        wrong.push(format!(
-            "seen: expected {}, got {}",
-            show(after_camera.seen()),
-            show(got.seen())
-        ));
-    }
-    if got.vertical_fraction() != after_camera.vertical_fraction() {
-        wrong.push(format!(
-            "vertical_fraction: expected {:?}, got {:?}",
-            after_camera.vertical_fraction(),
-            got.vertical_fraction()
-        ));
-    }
+    let wrong: Vec<String> = [
+        if got.lead() == lead_after {
+            None
+        } else {
+            Some(format!(
+                "lead: expected {lead_after:?}, got {:?}",
+                got.lead()
+            ))
+        },
+        if got.last_read() == last_after {
+            None
+        } else {
+            Some(format!(
+                "last: expected {last_after:?}, got {:?}",
+                got.last_read()
+            ))
+        },
+        if got.position() == after_camera.position() {
+            None
+        } else {
+            Some(format!(
+                "camera: expected {}, got {}",
+                show(after_camera.position()),
+                show(got.position())
+            ))
+        },
+        if got.seen() == after_camera.seen() {
+            None
+        } else {
+            Some(format!(
+                "seen: expected {}, got {}",
+                show(after_camera.seen()),
+                show(got.seen())
+            ))
+        },
+        if got.vertical_fraction() == after_camera.vertical_fraction() {
+            None
+        } else {
+            Some(format!(
+                "vertical_fraction: expected {:?}, got {:?}",
+                after_camera.vertical_fraction(),
+                got.vertical_fraction()
+            ))
+        },
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
     if wrong.is_empty() {
         Ok(())
     } else {
