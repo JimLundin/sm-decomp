@@ -161,7 +161,7 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
 
     let current = rows.record(HIDE).unwrap();
     let observed = ObservedCut::new(&previous, &current, HIDE);
-    assert!(observed.finished());
+    assert_eq!(observed.ending, CutEnd::Finished);
     let mut constructed = run.state().unwrap().clone();
     let room = intro_actors(&mut constructed).rooms.as_mut().unwrap();
     let shot = missile.unwrap();
@@ -211,12 +211,16 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
         missiles,
     )
     .unwrap();
-    assert!(available.iter().all(|draw| !draw.pieces.is_empty()));
-    assert!(
+    assert_eq!(
+        available.iter().position(|draw| draw.pieces.is_empty()),
+        None
+    );
+    assert_eq!(
         battle
             .weapon_draws
             .iter()
-            .all(|draw| draw.pieces.is_empty()),
+            .position(|draw| !draw.pieces.is_empty()),
+        None,
         "hide suppresses both weapon draws"
     );
 }
@@ -670,13 +674,12 @@ fn checked_discovery_room<'a>(
         scenes.compared(current, &intro.scene).unwrap();
     super::differs(&expected, &actual, cut).unwrap();
     let previous_visibility = intro_rooms::fight_visibility(&previous.wram).unwrap();
-    let finished = observed.finished();
     let discovery = intro.actors.discovery.as_ref().unwrap();
     let room = intro.actors.rooms.as_ref().unwrap();
     check_discovery_proposal(&room.actor.samus.movement, current, cut);
     match cut {
         first_cut if first_cut == first => {
-            assert!(!finished);
+            assert_eq!(observed.ending, CutEnd::Unfinished);
             assert!(room.pending());
             assert_eq!(room.active(), Some(rooms::Start::Discovery));
             assert_eq!(
@@ -685,7 +688,7 @@ fn checked_discovery_room<'a>(
             );
         }
         following if following == first.saturating_add(1) => {
-            assert!(finished);
+            assert_eq!(observed.ending, CutEnd::Finished);
             assert!(!room.pending());
         }
         _ => {}
@@ -878,9 +881,11 @@ fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: 
     );
     let publish = IntroPermission::Publish;
     let early = advance(&mut held, publish, AtFrameEnd);
-    assert!(early.intro_picture.is_none() && early.discovery.is_none());
+    assert_eq!(early.intro_picture, None);
+    assert_eq!(early.discovery.as_ref().map(|shown| shown.reply), None);
     let prepared = advance(&mut held, IntroPermission::Hold, MayEnd);
-    assert!(prepared.intro_picture.is_none() && prepared.discovery.is_none());
+    assert_eq!(prepared.intro_picture, None);
+    assert_eq!(prepared.discovery.as_ref().map(|shown| shown.reply), None);
     let mut restored = held.fork(cut).unwrap();
     let direct = advance(&mut held, publish, AtFrameEnd);
     assert_eq!(advance(&mut restored, publish, AtFrameEnd), direct);
@@ -937,7 +942,6 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     for cut in cuts.clone() {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&previous, &current, cut);
-        let finished = observed.finished();
         let timing = discovery_entry_cuts(first_cut, cut);
         let frame = discovery_frame(
             observed.ending,
@@ -976,7 +980,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             )
             .unwrap();
         recorded_interruptions += usize::from(!discovery::has_completed_cut(&previous, &current));
-        if !finished {
+        if observed.ending == CutEnd::Unfinished {
             restored.push(super::super::restored_production(&run.production, cut).unwrap());
         }
         if releases_control == crate::replay::playback::DiscoveryExit::Released {

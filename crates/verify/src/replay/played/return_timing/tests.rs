@@ -60,18 +60,24 @@ fn a_published_slide_and_an_interrupted_music_transfer_hold_room_work() {
         ..empty_service
     };
     assert!(!premature_service.is_valid());
-    let mut no_service = PassageTiming {
+    let no_service = PassageTiming {
         service: None,
         ..premature_service
     };
     assert!(no_service.is_valid());
-    no_service.early_fade = ::std::vec::Vec::from([3, 3]);
-    assert!(!no_service.is_valid());
-    no_service.early_fade = ::std::vec::Vec::from([12]);
-    assert!(!no_service.is_valid());
-    no_service.early_fade.clear();
+    let repeated_fade = PassageTiming {
+        early_fade: ::std::vec::Vec::from([3, 3]),
+        ..no_service.clone()
+    };
+    assert!(!repeated_fade.is_valid());
+    let late_fade = PassageTiming {
+        early_fade: ::std::vec::Vec::from([12]),
+        ..no_service.clone()
+    };
+    assert!(!late_fade.is_valid());
     let early_ready = PassageTiming {
         ready: 13,
+        early_fade: ::std::vec::Vec::new(),
         ..no_service
     };
     assert!(!early_ready.is_valid());
@@ -126,11 +132,12 @@ fn return_work_precedes_publication_once() {
         ..START
     });
     let normal = Doors::Passing(START);
+    let start_door = START.door;
     let other = Doors::Passing(Passage {
         phase: Phase::Darkening(FadeTime::START),
         door: rooms::doors::Door {
             doorway: ESCAPE_58_TO_RIDLEY,
-            ..START.door
+            ..start_door
         },
         ..START
     });

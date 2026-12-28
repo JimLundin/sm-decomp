@@ -142,7 +142,7 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
         fields, baseline,
         "same observations with a different channel byte"
     );
-    assert!(Turn::same_room(&alternate, &run));
+    assert!(Turn::is_same_room(&alternate, &run));
 
     let mut changed = faulty.played.content().clone();
     let graphics = Arc::make_mut(changed.graphics.as_mut().unwrap());
@@ -456,7 +456,7 @@ fn arrival_produces_standard_background_before_hud() {
             .unwrap(),
         ReplayStop::expected_end(1)
     );
-    assert!(run.view().unwrap().video.standard_bg3().is_none());
+    assert_eq!(run.view().unwrap().video.standard_bg3(), None);
     let prior = rows.record(1).unwrap();
     let prior_controller = seed_controller(&prior).unwrap();
     assert_eq!(
@@ -658,20 +658,22 @@ fn arrival_publishes_common_sprites_when_the_load_resumes() {
     let mut video = RoomVideo::default();
     video.video.memory.vram.as_mut_slice().fill(0x1234);
     assert_eq!(video.standard_graphics(graphics), Some(()));
-    assert!(
+    assert_eq!(
         video.video.memory.vram.as_slice()[0x6000..]
             .iter()
-            .all(|&word| word == 0x1234)
+            .position(|&word| word != 0x1234),
+        None
     );
     assert_eq!(video.finish_standard_objects(&graphics.sprites), Some(()));
     assert_eq!(
         video.video.memory.vram.as_slice()[0x6000..0x7700],
         finished.vram[0x6000..0x7700]
     );
-    assert!(
+    assert_eq!(
         video.video.memory.vram.as_slice()[0x7700..]
             .iter()
-            .all(|&word| word == 0x1234)
+            .position(|&word| word != 0x1234),
+        None
     );
 }
 
@@ -702,7 +704,7 @@ fn arrival_stages_enemy_tiles_before_publication() {
             .unwrap(),
         ReplayStop::expected_end(105)
     );
-    assert!(run.view().unwrap().video.staged_enemy_tiles().is_none());
+    assert_eq!(run.view().unwrap().video.staged_enemy_tiles(), None);
 
     let prior = rows.record(105).unwrap();
     let prior_controller = seed_controller(&prior).unwrap();
@@ -711,7 +713,7 @@ fn arrival_stages_enemy_tiles_before_publication() {
             .unwrap(),
         ReplayStop::expected_end(1)
     );
-    assert!(run.view().unwrap().video.staged_enemy_tiles().is_some());
+    assert_ne!(run.view().unwrap().video.staged_enemy_tiles(), None);
     let before_turn = rows.record(106).unwrap();
     let turn_controller = seed_controller(&before_turn).unwrap();
     assert_eq!(
@@ -757,7 +759,7 @@ fn arrival_stages_enemy_tiles_before_publication() {
                 if let Some(reloaded) = &mut restored {
                     let _ = turn.fields(reloaded)?;
                     assert!(
-                        super::rows::Turn::same_room(reloaded, &run),
+                        super::rows::Turn::is_same_room(reloaded, &run),
                         "restore preserved the staged source"
                     );
                 } else if turn.cut == 185 {

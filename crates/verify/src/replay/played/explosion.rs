@@ -217,7 +217,7 @@ impl Departing {
         received: &Received,
     ) -> ControlFlow<Result<ReplayStop, Outcome>, Option<Production>> {
         let cut = received.cut;
-        let restored = if rows.proving_checkpoints()
+        let restored = if rows.is_proving_checkpoints()
             || should_restore_shaft(self.checkpoints, &received.input)
         {
             Some(halted(shaft_checkpoint(production, cut))?)
@@ -225,7 +225,7 @@ impl Departing {
             None
         };
         #[cfg(test)]
-        if rows.proving_checkpoints() && cut == tests::BLACKOUT_PUBLICATION_CUT {
+        if rows.is_proving_checkpoints() && cut == tests::BLACKOUT_PUBLICATION_CUT {
             halted(tests::check_native_publication_rollback(
                 production,
                 &received.input,

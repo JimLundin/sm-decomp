@@ -422,7 +422,7 @@ fn compare_look<'a>(
     returned.production = mounted_pending.production.restore_from(&saved).unwrap();
     assert!(turn.advance(&mut returned)? == recorded);
     assert!(
-        Turn::same_room(&returned, base),
+        Turn::is_same_room(&returned, base),
         "return to base at cut {LOOK_CUT}"
     );
     Ok(PendingLook {

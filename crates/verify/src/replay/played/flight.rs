@@ -404,7 +404,7 @@ impl Flying {
         halted(rows.checked_checkpoint(cut.saturating_sub(1)))?;
         #[cfg(test)]
         rows.sample(cut, &self.run.production, self.run.outgoing.as_ref());
-        if !rows.proving_checkpoints()
+        if !rows.is_proving_checkpoints()
             || matches!(
                 halted(self.run.owners())?.journey.stage,
                 flight::Stage::Arrival(_)
