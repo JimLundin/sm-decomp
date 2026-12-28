@@ -90,18 +90,22 @@ fn advance(
         },
         ..frame.into()
     };
-    let Some(SceneOutputs::Played(out)) = game.advance(SceneFrame::Played(cut).into())?.scene
-    else {
-        panic!("room turn must return its sound receipts");
-    };
-    Ok(out.room)
+    Ok(game
+        .advance(SceneFrame::Played(cut).into())?
+        .scene
+        .and_then(SceneOutputs::played)
+        .expect("room turn must return its sound receipts")
+        .room)
 }
 
 fn sender(game: &Production) -> &SenderCheckpoint {
-    let Some(crate::ModeState::Played(room)) = &game.state().mode else {
-        panic!("expected continued room play");
-    };
-    &room.sender
+    &game
+        .state()
+        .mode
+        .as_ref()
+        .and_then(crate::ModeState::played)
+        .expect("expected continued room play")
+        .sender
 }
 
 #[derive(Clone, Copy)]

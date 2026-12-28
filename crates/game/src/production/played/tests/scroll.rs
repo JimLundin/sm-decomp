@@ -192,23 +192,24 @@ fn room_turn(
 }
 
 fn advance(game: &mut Production, blocks: Run) -> Outputs {
-    let Some(SceneOutputs::Played(out)) = room_turn(
+    room_turn(
         game,
         &inputs(types::Buttons::default()),
         &hud_frame(),
         blocks,
     )
-    .unwrap() else {
-        panic!("expected room turn");
-    };
-    out.room
+    .unwrap()
+    .and_then(SceneOutputs::played)
+    .expect("expected room turn")
+    .room
 }
 
 fn current(game: &Production) -> &State {
-    let Some(crate::ModeState::Played(room)) = &game.state().mode else {
-        panic!("room play")
-    };
-    room
+    game.state()
+        .mode
+        .as_ref()
+        .and_then(crate::ModeState::played)
+        .expect("room play")
 }
 
 fn check(game: &Production, third: ScreenKind, corner: Position, reservations: usize) {

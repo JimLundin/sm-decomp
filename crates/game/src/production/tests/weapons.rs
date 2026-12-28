@@ -328,9 +328,10 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
                 .into(),
             )
             .unwrap();
-        let Some(ProjectileOutputs::Contact(output)) = bus.projectiles else {
-            panic!("projectile contact")
-        };
+        let output = bus
+            .projectiles
+            .and_then(ProjectileOutputs::contact)
+            .expect("projectile contact");
         let held = production.world().projectiles.as_deref().unwrap();
         let first = &held.slots[projectiles::ShotSlot::Slot0];
         let trail = projectiles::Event::Trail {
@@ -469,9 +470,10 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
         assert_eq!(advance(&mut restored, &accepted_world), Ok(retry.clone()));
         assert_eq!(production.state(), restored.state());
         assert_eq!(production.save().unwrap(), restored.save().unwrap());
-        let Some(ProjectileOutputs::Contact(output)) = retry.projectiles else {
-            panic!("projectile contact");
-        };
+        let output = retry
+            .projectiles
+            .and_then(ProjectileOutputs::contact)
+            .expect("projectile contact");
         assert_eq!(
             output.events,
             Vec::from([
@@ -600,14 +602,16 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     let output = production.advance(retry.into()).unwrap();
     assert_eq!(restored.advance(retry.into()), Ok(output.clone()));
     assert_eq!(production.state(), restored.state());
-    let Some(ProjectileOutputs::IntroMissiles(report)) = output.projectiles else {
-        panic!("intro missile turn");
-    };
+    let report = output
+        .projectiles
+        .and_then(ProjectileOutputs::intro_missiles)
+        .expect("intro missile turn");
     assert_eq!(report.point_contacts, 1);
     assert_ne!(report.sprites, None, "report.sprites must not be None");
-    let Some(ModeState::Intro(IntroState::Missiles(held))) = &production.state().mode else {
-        panic!("intro missile state");
-    };
+    let mode = production.state().mode.as_ref();
+    let held = mode
+        .and_then(ModeState::intro_missiles)
+        .expect("intro missile state");
     assert_eq!(held.stock.count, 0);
     assert_eq!(held.selection, ::hud::Selection::None);
     assert_eq!(held.protection, 20);
@@ -698,9 +702,10 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
             .into(),
         )
         .unwrap();
-    let Some(ProjectileOutputs::Contact(output)) = bus.projectiles else {
-        panic!("projectile contact")
-    };
+    let output = bus
+        .projectiles
+        .and_then(ProjectileOutputs::contact)
+        .expect("projectile contact");
     assert_eq!(
         output
             .contacts

@@ -198,9 +198,10 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
         }),
     });
     let bus = production.advance(start.into()).unwrap();
-    let Some(SceneOutputs::Playback(report)) = bus.scene else {
-        panic!("expected a selected playback result");
-    };
+    let report = bus
+        .scene
+        .and_then(SceneOutputs::playback)
+        .expect("expected a selected playback result");
     assert_eq!(report.start, Some(playback::Handoff::StartBattle));
     let pad = report.actor.unwrap().pad.unwrap();
     assert_eq!(pad.current, sample);
@@ -219,9 +220,10 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
     });
     let direct = production.advance(step.into()).unwrap();
     assert_eq!(restored.advance(step.into()), Ok(direct.clone()));
-    let Some(SceneOutputs::Playback(playback)) = direct.scene else {
-        panic!("expected a selected playback result");
-    };
+    let playback = direct
+        .scene
+        .and_then(SceneOutputs::playback)
+        .expect("expected a selected playback result");
     let held_pad = playback.actor.unwrap().pad.unwrap();
     assert_eq!(held_pad.current, sample.held_on());
     assert_eq!(held_pad.previous, sample);
