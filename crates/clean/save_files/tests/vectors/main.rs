@@ -524,17 +524,26 @@ fn settings_named(names: &[ShownSetting]) -> Settings {
 }
 
 fn settings_names(settings: Settings) -> Vec<ShownSetting> {
-    let mut names = Vec::new();
-    if settings.language == Language::Japanese {
-        names.push(ShownSetting::Japanese);
-    }
-    if settings.weapon_reset == SpecialSetting::On {
-        names.push(ShownSetting::WeaponReset);
-    }
-    if settings.moonwalk == SpecialSetting::On {
-        names.push(ShownSetting::Moonwalk);
-    }
-    names
+    [
+        if settings.language == Language::Japanese {
+            Some(ShownSetting::Japanese)
+        } else {
+            None
+        },
+        if settings.weapon_reset == SpecialSetting::On {
+            Some(ShownSetting::WeaponReset)
+        } else {
+            None
+        },
+        if settings.moonwalk == SpecialSetting::On {
+            Some(ShownSetting::Moonwalk)
+        } else {
+            None
+        },
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 fn begins_name(begins: Option<FileBegins>) -> String {
