@@ -1,6 +1,8 @@
 use super::observe::{BODY_END, TIMER_END};
 use super::{ExpectedCut, Outcome, data_failure, word};
 use crate::replay::compare::Observation;
+#[cfg(test)]
+use crate::replay::compare::ObservationLanes;
 use crate::replay::sprites::{
     SpritePicture, SpriteTile, TILE_WORDS, decode_tile, oam_bytes, read_tile,
 };
@@ -488,9 +490,28 @@ pub(crate) fn compare_live(
         SpritePicture::read_selected(&oam_bytes(&video.batch.oam), video.batch.registers.objects)?;
     let published =
         SpritePicture::read_selected(&oam_bytes(&video.memory.oam), video.committed.objects)?;
-    let images = (&record.vram[..], video.memory.vram.as_slice());
-    compare_draws((&native_pending, &pending), images, "pending", cut)?;
-    compare_draws((&native_live, &published), images, "published", cut)?;
+    let vram = ObservationLanes {
+        expected: record.vram.as_ref(),
+        actual: video.memory.vram.as_slice(),
+    };
+    compare_draws(
+        &ObservationLanes {
+            expected: &native_pending,
+            actual: &pending,
+        },
+        &vram,
+        "pending",
+        cut,
+    )?;
+    compare_draws(
+        &ObservationLanes {
+            expected: &native_live,
+            actual: &published,
+        },
+        &vram,
+        "published",
+        cut,
+    )?;
     let different = |field: &str| Outcome::Difference {
         cut,
         field: field.into(),
@@ -524,8 +545,8 @@ pub(crate) fn compare_live(
 
 #[cfg(test)]
 fn compare_draws(
-    (expected, actual): (&SpritePicture, &SpritePicture),
-    (native_vram, produced_vram): (&[u16], &[u16]),
+    pictures: &ObservationLanes<&SpritePicture>,
+    vram: &ObservationLanes<&[u16]>,
     stage: &str,
     cut: u64,
 ) -> Result<(), Outcome> {
@@ -533,12 +554,12 @@ fn compare_draws(
         cut,
         field: format!("live-shaft.{draw}-{stage}-oam"),
     };
-    if expected.drawing(0..TIMER_END, native_vram)?
-        != actual.drawing(0..TIMER_END, produced_vram)?
+    if pictures.expected.drawing(0..TIMER_END, vram.expected)?
+        != pictures.actual.drawing(0..TIMER_END, vram.actual)?
     {
         return Err(different("timer"));
     }
-    if expected.placements(BODY_SLOTS) != actual.placements(BODY_SLOTS) {
+    if pictures.expected.placements(BODY_SLOTS) != pictures.actual.placements(BODY_SLOTS) {
         return Err(different("standing"));
     }
     Ok(())
