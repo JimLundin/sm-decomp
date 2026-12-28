@@ -4,7 +4,7 @@ use super::{
     RETURN_LONG, ROAR_END, ROAR_START, RUN_LIFT, Reader, SLEEP, STORE_ABSOLUTE, Step, TAKEOFF_END,
     TAKEOFF_START, VERTICAL_SPEED, Why, baby, roar, takeoff,
 };
-use crate::rom::{Rom, write_test_words};
+use crate::rom::{Rom, write_test_bytes, write_test_words};
 
 #[test]
 fn the_terminal_roar_show_must_lead_to_sleep() {
@@ -72,18 +72,18 @@ fn takeoff_reads_signed_motion_and_checks_the_lift_handler() {
     ] {
         let at = lift_handler.advance(relative).unwrap();
         let index = Lorom::new(&image).file_offset(at).unwrap();
-        image[index] = opcode;
+        write_test_bytes(&mut image, index, &[opcode]);
         write_test_words(&mut image, at.advance(1).unwrap(), &[argument]);
     }
     let return_at = lift_handler.advance(12).unwrap();
     let return_index = Lorom::new(&image).file_offset(return_at).unwrap();
-    image[return_index] = RETURN_LONG;
+    write_test_bytes(&mut image, return_index, &[RETURN_LONG]);
     let read = Reader::new(Lorom::new(&image), "test takeoff");
     let rows = takeoff(read).unwrap().0;
     assert!(rows.contains(&Step::Signal(PictureSignal::Hop(hop))));
     assert!(rows.contains(&Step::Signal(PictureSignal::Lift(speed))));
 
-    image[return_index] = LOAD_IMMEDIATE;
+    write_test_bytes(&mut image, return_index, &[LOAD_IMMEDIATE]);
     let takeoff_reader = Reader::new(Lorom::new(&image), "test takeoff");
     assert_eq!(takeoff(takeoff_reader).unwrap_err().why, Why::Layout);
 }

@@ -194,7 +194,7 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
     let space = usize::from(EYE_SETS.offset - EYE_STEPS.offset);
     image[offset..][..space].fill(1);
     let after = Lorom::new(&image).file_offset(BODY_SETS).unwrap() + 2 * 11 * 16;
-    image[after] = END_OF_STEPS;
+    write_test_bytes(&mut image, after, &[END_OF_STEPS]);
     assert_eq!(
         ceres_ridley_colours(Lorom::new(&image)),
         Err(Refused::new("Ceres Ridley eye steps", Why::Layout))
@@ -220,7 +220,7 @@ fn ridleys_tail_worth_is_his_set_ups_load_and_other_code_there_is_refused() {
         );
     }
     let mut other = code.clone();
-    other[0] = 0xad;
+    write_test_bytes(&mut other, 0, &[0xad]);
     let alternate_rom = image(TAIL_WORTH_LOAD, &other);
     assert_eq!(
         ceres_tail_worth(Lorom::new(&alternate_rom)),
@@ -236,8 +236,8 @@ fn ridleys_tail_worth_is_his_set_ups_load_and_other_code_there_is_refused() {
         ),
     ] {
         let mut replacement = code.clone();
-        replacement[1] = low;
-        replacement[2] = high;
+        write_test_bytes(&mut replacement, 1, &[low]);
+        write_test_bytes(&mut replacement, 2, &[high]);
         let replaced_rom = image(TAIL_WORTH_LOAD, &replacement);
         assert_eq!(ceres_tail_worth(Lorom::new(&replaced_rom)), worth);
     }

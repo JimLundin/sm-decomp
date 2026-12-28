@@ -45,7 +45,7 @@ fn a_population_decodes_to_its_terminator_and_quota() {
             0xe6bf, 1, 2, 3, 4, 5, 6, 7, 0xd73f, 8, 9, 10, 11, 12, 13, 14, 0xffff,
         ]),
     );
-    image[file(0xa1, 0x9022)] = 3;
+    crate::rom::write_test_bytes(&mut image, file(0xa1, 0x9022), &[3]);
     let decoded = population(Lorom::new(&image), RomAddress::new(0xa1, 0x9000)).unwrap();
     assert_eq!(decoded.kill_quota, 3);
     assert_eq!(decoded.placements.len(), 2);
@@ -70,7 +70,7 @@ fn a_species_header_decodes_each_field_at_its_offset() {
     crate::rom::write_test_bytes(&mut image, at, &words(&header));
     crate::rom::write_test_bytes(&mut image, file(0xa0, 0xe6cb), &[0xa8, 0x05]);
     crate::rom::write_test_bytes(&mut image, file(0xa0, 0xe6f5), &[0x00, 0xb1, 0x9a]);
-    image[file(0xa0, 0xe6f8)] = 0x02;
+    crate::rom::write_test_bytes(&mut image, file(0xa0, 0xe6f8), &[0x02]);
     let decoded = species(Lorom::new(&image), SpeciesKey::MORPH_BALL_EYE).unwrap();
     assert_eq!(decoded.tile_bytes, 0x8000);
     assert_eq!(decoded.palette, RomAddress::new(0xa8, 0x8002));
