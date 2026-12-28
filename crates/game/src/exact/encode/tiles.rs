@@ -44,7 +44,7 @@ pub fn warning_sheet_span(patch: &SheetPatch) -> Option<Range<usize>> {
 pub fn warning_sheet(vram: &mut [u16], patch: &SheetPatch) -> Option<Range<usize>> {
     let span = warning_sheet_span(patch)?;
     let words = vram.get_mut(span.clone())?;
-    write_planar_sheet(&patch.tiles, words, core::convert::identity)?;
+    write_planar_sheet(&patch.tiles, words)?;
     Some(span)
 }
 
@@ -83,9 +83,8 @@ pub(crate) fn publish_warning(
 
 fn cells(vram: &mut [u16], place: Place, updates: &[Cell]) -> Option<Range<usize>> {
     let span = warning_text_span(place, updates.len())?;
-    for (word, &cell) in vram.get_mut(span.clone())?.iter_mut().zip(updates) {
-        *word = cell_word(cell);
-    }
+    let words: Vec<u16> = updates.iter().map(|&cell| cell_word(cell)).collect();
+    vram.get_mut(span.clone())?.copy_from_slice(&words);
     Some(span)
 }
 
@@ -209,14 +208,17 @@ pub fn station_pages(
             .flat_map(|Tile(rows)| rows)
             .flatten()
             .copied();
-        let words = video
+        let page = video
             .memory
             .vram
             .as_mut_slice()
             .get_mut(base.checked_span(AFFINE_PAGE_CELLS)?)?;
-        for ((word, &AffineTileIndex(tile)), pixel) in words.iter_mut().zip(map_cells).zip(pixels) {
-            *word = u16::from_le_bytes([tile, pixel]);
-        }
+        let words: Vec<u16> = map_cells
+            .zip(pixels)
+            .take(page.len())
+            .map(|(&AffineTileIndex(tile), pixel)| u16::from_le_bytes([tile, pixel]))
+            .collect();
+        page.get_mut(..words.len())?.copy_from_slice(&words);
         crate::commit::write_words(
             video.memory.vram.as_mut_slice(),
             place(Station(StationTarget::SpritePage)),
@@ -246,7 +248,7 @@ fn affine_drawing(video: &mut Video, target: StationTarget, map: &[AffineTileInd
         crate::exact::art::affine_map_patch(
             video.memory.vram.as_mut_slice(),
             index(Station(target)),
-            map.iter().copied(),
+            map,
         )
     } else {
         None

@@ -25,15 +25,9 @@ pub(crate) fn planar_words(sheet: &TileSheet) -> impl Iterator<Item = u16> {
     sheet.as_slice().iter().flat_map(planar_tile)
 }
 
-pub(super) fn write_planar_sheet<T>(
-    sheet: &TileSheet,
-    destination: &mut [T],
-    store: impl Fn(u16) -> T,
-) -> Option<()> {
+pub(super) fn write_planar_sheet(sheet: &TileSheet, destination: &mut [u16]) -> Option<()> {
     if sheet.as_slice().len().checked_mul(TILE_WORDS)? == destination.len() {
-        for (word, source) in destination.iter_mut().zip(planar_words(sheet)) {
-            *word = store(source);
-        }
+        destination.copy_from_slice(&planar_words(sheet).collect::<Vec<u16>>());
         Some(())
     } else {
         None
@@ -101,11 +95,14 @@ impl PlaneBytes {
 pub(crate) fn affine_map_patch(
     vram: &mut [u16],
     start: usize,
-    tiles: impl ExactSizeIterator<Item = AffineTileIndex>,
+    tiles: &[AffineTileIndex],
 ) -> Option<()> {
     let words = vram.get_mut(start..start.checked_add(tiles.len())?)?;
-    for (word, AffineTileIndex(tile)) in words.iter_mut().zip(tiles) {
-        *word = (*word & 0xff00) | u16::from(tile);
-    }
+    let patched: Vec<u16> = words
+        .iter()
+        .zip(tiles)
+        .map(|(&word, &AffineTileIndex(tile))| (word & 0xff00) | u16::from(tile))
+        .collect();
+    words.copy_from_slice(&patched);
     Some(())
 }

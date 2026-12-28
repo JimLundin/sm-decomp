@@ -225,7 +225,11 @@ impl RoomVideo {
     }
 
     pub(super) fn tileset(&mut self, sheet: &TileSheet, display: super::RoomDisplay) -> Option<()> {
-        room::tileset(&mut self.video, sheet, &mut self.shaft_bg2, display)
+        let source = room::tileset(&mut self.video, sheet, display)?;
+        self.shaft_bg2 = source
+            .get(room_region(RoomRegion::ShaftBg2Staging))
+            .map(Box::from);
+        Some(())
     }
 
     #[must_use]

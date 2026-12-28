@@ -118,7 +118,7 @@ pub(crate) fn publish_flyby(video: &mut Video, pending: &mut Option<FlybyBatch>)
     }
     for patch in &batch.patches {
         let start = patch.span()?.start;
-        affine_map_patch(vram, start, patch.tiles.iter().copied())?;
+        affine_map_patch(vram, start, &patch.tiles)?;
     }
 
     batch.prepare_registers(&mut video.batch.registers);
