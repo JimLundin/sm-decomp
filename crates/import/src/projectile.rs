@@ -286,9 +286,9 @@ fn flight_trail(read: Reader<'_>, heading: FiringDirection) -> Result<TrailAppea
     }))
 }
 
-impl<'a> Pools<'a> {
-    fn new(read: Reader<'a>) -> Self {
-        Self {
+impl Pools<'_> {
+    fn new(read: Reader<'_>) -> Pools<'_> {
+        Pools {
             sheet: SheetBuilder::new(read),
             clip_places: Vec::new(),
             trails: Vec::new(),
