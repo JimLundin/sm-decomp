@@ -557,16 +557,15 @@ impl Cut {
 }
 
 fn event_name(event: &OpeningEvent) -> Option<String> {
-    let name = match event {
-        OpeningEvent::Work(owner) => return Some(format!("{owner:?}")),
-        OpeningEvent::Service(_) => "Service",
-        OpeningEvent::LoadReturned(_) => "LoadReturned",
-        OpeningEvent::Sample(..) => "Sample",
-        OpeningEvent::Offer { .. } => "Offer",
-        OpeningEvent::Effects(_) => "Effects",
-        OpeningEvent::Admitted(_) => return None,
-    };
-    Some(name.to_owned())
+    match event {
+        OpeningEvent::Work(owner) => Some(format!("{owner:?}")),
+        OpeningEvent::Service(_) => Some("Service".to_owned()),
+        OpeningEvent::LoadReturned(_) => Some("LoadReturned".to_owned()),
+        OpeningEvent::Sample(..) => Some("Sample".to_owned()),
+        OpeningEvent::Offer { .. } => Some("Offer".to_owned()),
+        OpeningEvent::Effects(_) => Some("Effects".to_owned()),
+        OpeningEvent::Admitted(_) => None,
+    }
 }
 
 fn selected(event: &OpeningEvent) -> Option<&MusicSelection> {
