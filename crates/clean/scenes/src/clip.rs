@@ -55,9 +55,9 @@ pub fn age<T: program::Row>(cursor: Cursor, clip: &Program<Clip<T>>) -> Option<u
     let At::On(StepIndex(index)) = cursor.at else {
         return None;
     };
-    if cursor.counter.is_some() {
+    let None = cursor.counter else {
         return None;
-    }
+    };
     let mut holds = leading_holds(clip);
     let preceding = holds
         .by_ref()

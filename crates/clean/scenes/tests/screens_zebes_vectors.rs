@@ -118,13 +118,14 @@ impl TryFrom<Vec<(ZebesPicture, PictureMotion)>> for PictureList {
 }
 
 fn pictures(rows: Vec<(ZebesPicture, PictureMotion)>) -> Result<PlacedPictures, &'static str> {
-    let mut pictures = PlacedPictures::default();
-    for (key, motion) in rows {
-        if pictures[key].replace(motion).is_some() {
-            return Err("repeated picture");
-        }
-    }
-    Ok(pictures)
+    rows.into_iter()
+        .try_fold(
+            PlacedPictures::default(),
+            |mut pictures, (key, motion)| match pictures[key].replace(motion) {
+                Some(_) => Err("repeated picture"),
+                None => Ok(pictures),
+            },
+        )
 }
 
 #[test]

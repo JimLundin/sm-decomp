@@ -9,7 +9,7 @@ use support::Support;
 
 use scenes::title::{
     DemoCountdown, DemoWait, FadeCount, FrameEnd, LeavePace, Level, Levels, Rules, ScreenLight,
-    TitleStage, TitleState, UnsupportedStage, end_frame, finish_work,
+    TitleReport, TitleStage, TitleState, UnsupportedStage, end_frame, finish_work,
 };
 
 #[derive(Deserialize)]
@@ -153,62 +153,90 @@ fn mismatches(vector: &Vector) -> Vec<String> {
         screen: screen(&vector.before.screen),
     };
     let outcome = end_frame(before, rules(&vector.rules), &frame_end(vector));
+    match (outcome, vector.after.support) {
+        (Err(UnsupportedStage), Support::Unsupported) => Vec::new(),
+        (Ok(report), Support::Supported) => played_mismatches(vector, before, &report),
+        (observed, _) => Vec::from([format!("outcome {observed:?}")]),
+    }
+}
+
+fn played_mismatches(vector: &Vector, before: TitleState, report: &TitleReport) -> Vec<String> {
     let after = &vector.after;
-    let report = match (outcome, after.support) {
-        (Err(UnsupportedStage), Support::Unsupported) => return Vec::new(),
-        (Ok(report), Support::Supported) => report,
-        (observed, _) => return Vec::from([format!("outcome {observed:?}")]),
-    };
-    let state = report.state;
-    let mut found = Vec::new();
-    if let Some(expected) = &after.stage
-        && !is_stage_named(state.stage, expected)
-    {
-        found.push(format!("stage {expected} != {:?}", state.stage));
-    }
-    if let Some(expected) = &after.screen
-        && screen(expected) != state.screen
-    {
-        found.push(format!("screen {expected:?} != {:?}", state.screen));
-    }
-    if let Some(expected) = after.countdown
-        && Some(expected) != state.stage.countdown().map(DemoCountdown::get)
-    {
-        found.push(format!("countdown {expected} != {:?}", state.stage));
-    }
-    if let Some(expected) = after.next_dim {
-        let next_dim = if let TitleStage::Leaving { next_dim, .. } = state.stage {
-            Some(next_dim.get())
-        } else {
-            None
-        };
-        if Some(expected.get()) != next_dim {
-            found.push(format!("next_dim {} != {next_dim:?}", expected.get()));
-        }
-    }
-    if after.music != report.music {
-        found.push(format!("music {:?} != {:?}", after.music, report.music));
-    }
+    let found = state_mismatches(after, report)
+        .into_iter()
+        .flatten()
+        .collect();
     if vector.id == "R-two-frames" {
-        let FrameEnd::TwoFinished([first, second]) = frame_end(vector) else {
-            panic!("the cut finishes two works");
-        };
-        let rules = rules(&vector.rules);
-        let first_result = finish_work(before, rules, &first).expect("the first work finishes");
-        let second_result =
-            finish_work(first_result.state, rules, &second).expect("the second work finishes");
-        assert_eq!(
-            first_result.music, after.music,
-            "the title set then opening theme"
-        );
-        assert_eq!(
-            second_result.music.len(),
-            0,
-            "the second work makes no offer"
-        );
-        assert_eq!(second_result.state, report.state);
+        check_two_frames(vector, before, report);
     }
     found
+}
+
+fn state_mismatches(after: &After, report: &TitleReport) -> [Option<String>; 5] {
+    let state = report.state;
+    let next_dim = leaving_dim(state.stage);
+    let music = if after.music == report.music {
+        None
+    } else {
+        Some(format!("music {:?} != {:?}", after.music, report.music))
+    };
+    [
+        after
+            .stage
+            .as_ref()
+            .filter(|expected| !is_stage_named(state.stage, expected))
+            .map(|expected| format!("stage {expected} != {:?}", state.stage)),
+        after
+            .screen
+            .as_ref()
+            .filter(|&expected| screen(expected) != state.screen)
+            .map(|expected| format!("screen {expected:?} != {:?}", state.screen)),
+        after
+            .countdown
+            .filter(|&expected| Some(expected) != state.stage.countdown().map(DemoCountdown::get))
+            .map(|expected| format!("countdown {expected} != {:?}", state.stage)),
+        after
+            .next_dim
+            .filter(|expected| Some(expected.get()) != next_dim)
+            .map(|expected| format!("next_dim {} != {next_dim:?}", expected.get())),
+        music,
+    ]
+}
+
+fn leaving_dim(stage: TitleStage) -> Option<u16> {
+    match stage {
+        TitleStage::Leaving { next_dim, .. } => Some(next_dim.get()),
+        TitleStage::Begun
+        | TitleStage::Loading
+        | TitleStage::SkipDimming
+        | TitleStage::Preparing
+        | TitleStage::Brightening
+        | TitleStage::TitleScreen { .. }
+        | TitleStage::OpeningPlays
+        | TitleStage::DemoBegins
+        | TitleStage::FileSelectBegins => None,
+    }
+}
+
+fn check_two_frames(vector: &Vector, before: TitleState, report: &TitleReport) {
+    let after = &vector.after;
+    let FrameEnd::TwoFinished([first, second]) = frame_end(vector) else {
+        panic!("the cut finishes two works");
+    };
+    let rules = rules(&vector.rules);
+    let first_result = finish_work(before, rules, &first).expect("the first work finishes");
+    let second_result =
+        finish_work(first_result.state, rules, &second).expect("the second work finishes");
+    assert_eq!(
+        first_result.music, after.music,
+        "the title set then opening theme"
+    );
+    assert_eq!(
+        second_result.music.len(),
+        0,
+        "the second work makes no offer"
+    );
+    assert_eq!(second_result.state, report.state);
 }
 
 #[test]
