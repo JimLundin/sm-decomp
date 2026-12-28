@@ -291,54 +291,56 @@ const fn on(step: usize, hold: Frames) -> Cursor {
     }
 }
 
+struct RefusalCase {
+    id: &'static str,
+    cursor: Cursor,
+    requests: &'static [Request],
+}
+
+const REFUSAL_CASES: &[RefusalCase] = &[
+    RefusalCase {
+        id: "C-restore-before-later",
+        cursor: Cursor {
+            at: At::Before(StepIndex(1)),
+            ..clip::START
+        },
+        requests: &[Request::StopAll],
+    },
+    RefusalCase {
+        id: "C-restore-before-longer",
+        cursor: Cursor {
+            hold: Frames::of::<2>(),
+            ..clip::START
+        },
+        requests: &[],
+    },
+    RefusalCase {
+        id: "C-restore-on-terminal",
+        cursor: on(2, Frames::ONE),
+        requests: &[],
+    },
+    RefusalCase {
+        id: "C-restore-with-repeat",
+        cursor: Cursor {
+            counter: Times::new(2),
+            ..on(0, Frames::ONE)
+        },
+        requests: &[],
+    },
+];
+
 #[test]
 fn refused_cursor_leaves_the_whole_cut_as_supplied() {
-    struct RefusalCase {
-        id: &'static str,
-        cursor: Cursor,
-        requests: &'static [Request],
-    }
-
-    const CASES: &[RefusalCase] = &[
-        RefusalCase {
-            id: "C-restore-before-later",
-            cursor: Cursor {
-                at: At::Before(StepIndex(1)),
-                ..clip::START
-            },
-            requests: &[Request::StopAll],
-        },
-        RefusalCase {
-            id: "C-restore-before-longer",
-            cursor: Cursor {
-                hold: Frames::of::<2>(),
-                ..clip::START
-            },
-            requests: &[],
-        },
-        RefusalCase {
-            id: "C-restore-on-terminal",
-            cursor: on(2, Frames::ONE),
-            requests: &[],
-        },
-        RefusalCase {
-            id: "C-restore-with-repeat",
-            cursor: Cursor {
-                counter: Times::new(2),
-                ..on(0, Frames::ONE)
-            },
-            requests: &[],
-        },
-    ];
     let effects = Effects::new(&read_file().effects);
     let effect = effects.reference("Long");
+    let authored = effects.content.get(&effect).expect("authored effect");
     let rules = Rules::REFERENCE;
     let supplied_palette = Palette([Colour::new(13).unwrap(); PALETTE_SLOTS]);
     for &RefusalCase {
         id,
         cursor,
         requests,
-    } in CASES
+    } in REFUSAL_CASES
     {
         let places = usize::from(rules.places.get());
         let mut state = ColourEffectsState {
@@ -348,14 +350,7 @@ fn refused_cursor_leaves_the_whole_cut_as_supplied() {
         };
         let before = state.clone();
         let mut palette = supplied_palette.clone();
-        assert!(
-            !effects
-                .content
-                .get(&effect)
-                .expect("authored effect")
-                .admits(cursor),
-            "{id}"
-        );
+        assert!(!authored.admits(cursor), "{id}");
         let result = play_cut(
             &mut state,
             &mut palette,
