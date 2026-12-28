@@ -456,32 +456,35 @@ const STOP_SPIN: EffectOffer = EffectOffer::usual(CueId::SpinEnded);
 const RESTART: EffectOffer =
     EffectOffer::new(CueId::ScrewAttack, EffectOccasion::PassageSpinRestart);
 
+const LEADING_BANK_ROWS: [EffectBankRow; 4] = [
+    EffectBankRow::new(
+        CueId::BackgroundSilence,
+        SoundGroup::Ambient,
+        EffectOccasion::Usual,
+        CueAllowance::Fifteen,
+    ),
+    EffectBankRow::new(
+        CueId::ShaftExplosion,
+        SoundGroup::Ambient,
+        EffectOccasion::Usual,
+        CueAllowance::Six,
+    ),
+    EffectBankRow::new(
+        CueId::SamusSilence,
+        SoundGroup::Action,
+        EffectOccasion::Usual,
+        CueAllowance::Fifteen,
+    ),
+    EffectBankRow::new(
+        CueId::SpinEnded,
+        SoundGroup::Action,
+        EffectOccasion::Usual,
+        CueAllowance::Fifteen,
+    ),
+];
+
 fn effect_bank(restart_occasion: EffectOccasion) -> EffectBank {
-    EffectBank::new([
-        EffectBankRow::new(
-            CueId::BackgroundSilence,
-            SoundGroup::Ambient,
-            EffectOccasion::Usual,
-            CueAllowance::Fifteen,
-        ),
-        EffectBankRow::new(
-            CueId::ShaftExplosion,
-            SoundGroup::Ambient,
-            EffectOccasion::Usual,
-            CueAllowance::Six,
-        ),
-        EffectBankRow::new(
-            CueId::SamusSilence,
-            SoundGroup::Action,
-            EffectOccasion::Usual,
-            CueAllowance::Fifteen,
-        ),
-        EffectBankRow::new(
-            CueId::SpinEnded,
-            SoundGroup::Action,
-            EffectOccasion::Usual,
-            CueAllowance::Fifteen,
-        ),
+    EffectBank::new(LEADING_BANK_ROWS.into_iter().chain([
         EffectBankRow::new(
             CueId::ScrewAttack,
             SoundGroup::Action,
@@ -494,7 +497,7 @@ fn effect_bank(restart_occasion: EffectOccasion) -> EffectBank {
             EffectOccasion::Usual,
             CueAllowance::One,
         ),
-    ])
+    ]))
     .unwrap()
 }
 
