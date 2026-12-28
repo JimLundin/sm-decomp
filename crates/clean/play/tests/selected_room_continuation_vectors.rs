@@ -6,8 +6,8 @@ use hud::{
     MapCellSet, MiniMapWake, NewArea, OutOfPlayInputs, PassageDraws, Selection,
 };
 use play::{
-    OrdinaryDoors, OrdinaryRoom, PassageRoom, PassageSamples, ordinary_doors, ordinary_samples,
-    passage_samples,
+    OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PassageRoom, PassageSamples, ordinary_doors,
+    ordinary_samples, passage_samples,
 };
 use player::movement::Samus;
 use player::pose::Aim;
@@ -194,7 +194,13 @@ const UNSAMPLED: Sample = Sample {
 
 impl Sample {
     const fn moved(&mut self) {
-        self.motion = Motion(self.motion.0.wrapping_add(1));
+        self.motion = self.motion.next();
+    }
+}
+
+impl Motion {
+    const fn next(self) -> Self {
+        Self(self.0.wrapping_add(1))
     }
 }
 
@@ -232,9 +238,15 @@ struct Body {
     camera: Camera,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 struct Quake {
     advances: u8,
+}
+
+impl Quake {
+    const fn advance(&mut self) {
+        self.advances = self.advances.wrapping_add(1);
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -405,7 +417,7 @@ impl OrdinaryRoom for OrdinaryReceivers {
 
     fn quake_advance(&mut self, quake: &mut Quake) -> Result<Shaken, Refused> {
         self.visit(Visit::QuakeAdvance, None)?;
-        quake.advances = quake.advances.wrapping_add(1);
+        quake.advance();
         Ok(Shaken {
             after_advances: quake.advances,
         })
@@ -455,19 +467,24 @@ struct OrdinaryRun {
     outcome: Result<Option<OrdinaryDoors<OrdinaryReceivers>>, Refused>,
 }
 
+fn continued(
+    room: &mut OrdinaryReceivers,
+    ordinary: OrdinarySamples<OrdinaryReceivers>,
+) -> Result<Option<OrdinaryDoors<OrdinaryReceivers>>, Refused> {
+    assert_eq!(
+        ordinary.hud_outputs(),
+        &hud_outputs(),
+        "the clock's reading"
+    );
+    ordinary_doors(room, ordinary).map(Some)
+}
+
 fn run_ordinary(player: PlayerTurn, refuses: Option<Visit>) -> OrdinaryRun {
     let mut room = OrdinaryReceivers::new(player, refuses);
     let samples = ordinary_samples(&mut room, Candidate::unsampled());
     let sample_visits = room.visits();
-    let outcome = samples.and_then(|ordinary| {
-        assert_eq!(
-            ordinary.hud_outputs(),
-            &hud_outputs(),
-            "the clock's reading"
-        );
-        ordinary_doors(&mut room, ordinary).map(Some)
-    });
-    let reaction_visits = room.visits()[sample_visits.len()..].to_vec();
+    let outcome = samples.and_then(|ordinary| continued(&mut room, ordinary));
+    let reaction_visits = Vec::from_iter(room.visits().into_iter().skip(sample_visits.len()));
     OrdinaryRun {
         room,
         sample_visits,
@@ -715,16 +732,14 @@ fn check_passage(row: &PassageVector) {
         },
         "{id}: pad reads the movement after jump history"
     );
-    assert!(
-        matches!(
-            hud,
-            OutOfPlayInputs {
-                mini_map_turned_on: MiniMapWake::TurnOn,
-                new_area: NewArea::Entered(cells),
-                dropped: Dropped::Nothing,
-                doors_draw: PassageDraws::Countdown,
-            } if *cells == entered
-        ),
+    assert_eq!(
+        hud,
+        OutOfPlayInputs {
+            mini_map_turned_on: MiniMapWake::TurnOn,
+            new_area: NewArea::Entered(&entered),
+            dropped: Dropped::Nothing,
+            doors_draw: PassageDraws::Countdown,
+        },
         "{id}: HUD inputs borrow the adapter's cells"
     );
 }
