@@ -1,6 +1,6 @@
 use crate::replay::{data_failure, result::Outcome};
 use data::assets::art::{BackgroundPriority, Cell, TILE_SIDE, TileRef};
-use game::state::video::{Registers, Scroll, VRAM_WORDS};
+use game::state::video::{Registers, Scroll, TileBases, TilemapBase, VRAM_WORDS};
 use std::ops::Range;
 
 pub(super) const WIDTH: usize = 256;
@@ -52,8 +52,8 @@ impl TiledLayer {
 
     pub(super) fn at(view: &Registers, layer: usize, scroll: Scroll) -> Result<Self, Outcome> {
         let bad = || data_failure(None, "tiled background");
-        let map = view.tilemaps.get(layer).ok_or_else(bad)?.0;
-        let banks = view.tile_bases.get(layer / 2).ok_or_else(bad)?.0;
+        let &TilemapBase(map) = view.tilemaps.get(layer).ok_or_else(bad)?;
+        let &TileBases(banks) = view.tile_bases.get(layer / 2).ok_or_else(bad)?;
         let bank = (banks >> (layer % 2).strict_mul(4)) & 15;
         Ok(Self {
             base: usize::from(map & 0xfc) << 8,
@@ -119,12 +119,12 @@ impl TiledLayer {
         })
     }
 
-    pub(super) fn tile_address(self, tile: TileRef) -> usize {
+    pub(super) fn tile_address(self, TileRef(tile): TileRef) -> usize {
         let words = match self.colours {
             Colours::Four => TILE_SIDE,
             Colours::Sixteen => TILE_SIDE * 2,
         };
-        self.bank.strict_add(usize::from(tile.0).strict_mul(words)) & (VRAM_WORDS - 1)
+        self.bank.strict_add(usize::from(tile).strict_mul(words)) & (VRAM_WORDS - 1)
     }
 
     pub(super) fn ink(

@@ -64,7 +64,7 @@ fn a_schedule_refuses_overlapping_completions_and_waits() {
 
 #[test]
 fn a_schedule_refuses_unordered_waits() {
-    let duplicate_wait = EXAMPLE.split_once("[[lag]]").unwrap().1;
+    let (_, duplicate_wait) = EXAMPLE.split_once("[[lag]]").unwrap();
     let text = format!("{EXAMPLE}\n[[lag]]{duplicate_wait}");
     assert_eq!(
         Schedule::parse(&text).err(),
