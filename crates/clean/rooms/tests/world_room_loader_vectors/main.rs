@@ -293,12 +293,21 @@ enum SplitKind {
     Split,
 }
 
+impl SplitKind {
+    fn below(lines: ScreenLines) -> Self {
+        if lines == HUD_LINES {
+            Self::HudAbove
+        } else {
+            Self::Split
+        }
+    }
+}
+
 impl From<ViewSplit> for SplitKind {
     fn from(split: ViewSplit) -> Self {
         match split {
             ViewSplit::Unsplit => Self::Unsplit,
-            ViewSplit::HudAbove(lines) if lines == HUD_LINES => Self::HudAbove,
-            ViewSplit::HudAbove(_) => Self::Split,
+            ViewSplit::HudAbove(lines) => Self::below(lines),
         }
     }
 }
