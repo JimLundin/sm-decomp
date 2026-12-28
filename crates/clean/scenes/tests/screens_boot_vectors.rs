@@ -70,7 +70,7 @@ enum ScreenRecord {
 struct StateRecord {
     stage: StageRecord,
     hold_left: Option<LogoHoldFrames>,
-    screen: (ScreenRecord, Level),
+    screen: ScreenRow,
     frames: FinishedFrames,
 }
 
@@ -84,7 +84,7 @@ enum Receiver {
 #[serde(deny_unknown_fields)]
 struct TitleRecord {
     hand_on: Receiver,
-    screen: (ScreenRecord, Level),
+    screen: ScreenRow,
     frames: FinishedFrames,
 }
 
@@ -116,7 +116,7 @@ struct HandoffRecord {
     receiver: Receiver,
     #[serde(rename = "first_work")]
     _first_work: FirstWork,
-    screen: (ScreenRecord, Level),
+    screen: ScreenRow,
     frames: FinishedFrames,
 }
 
@@ -140,7 +140,7 @@ struct TitleAfter {
     #[serde(rename = "place")]
     _place: TitlePlace,
     #[serde(rename = "screen")]
-    _screen: (ScreenRecord, Level),
+    _screen: ScreenRow,
     #[serde(rename = "frames")]
     _frames: FinishedFrames,
 }
@@ -164,15 +164,23 @@ fn state(record: &StateRecord, rules: Rules) -> PowerOnState {
     };
     PowerOnState {
         position,
-        screen: screen(record.screen),
+        screen: record.screen.light(),
         frames: record.frames,
     }
 }
 
-const fn screen((kind, level): (ScreenRecord, Level)) -> ScreenLight {
-    match kind {
-        ScreenRecord::Blank => ScreenLight::Blank(level),
-        ScreenRecord::Lit => ScreenLight::Lit(level),
+#[derive(Deserialize, Clone, Copy)]
+struct ScreenRow {
+    kind: ScreenRecord,
+    level: Level,
+}
+
+impl ScreenRow {
+    const fn light(self) -> ScreenLight {
+        match self.kind {
+            ScreenRecord::Blank => ScreenLight::Blank(self.level),
+            ScreenRecord::Lit => ScreenLight::Lit(self.level),
+        }
     }
 }
 
@@ -194,7 +202,7 @@ fn check_outcome(actual: Outcome, wanted: &AfterRecord, rules: Rules, id: &str) 
             } = expected_title;
             assert_eq!(
                 light,
-                screen(expected_title.screen),
+                expected_title.screen.light(),
                 "{id}: light at release"
             );
             assert_eq!(
@@ -221,7 +229,7 @@ fn check_state(actual: PowerOnState, wanted: &StateRecord, rules: Rules, id: &st
         wanted.stage,
         "{id}: position"
     );
-    assert_eq!(actual.screen, screen(wanted.screen), "{id}: light");
+    assert_eq!(actual.screen, wanted.screen.light(), "{id}: light");
     assert_eq!(actual.frames, wanted.frames, "{id}: frame count");
 }
 
@@ -296,7 +304,7 @@ fn handoff_carries_the_power_on_values() {
         else {
             panic!("{} does not hand on to the title", record.id);
         };
-        assert_eq!(light, screen(record.handoff.screen), "{}", record.id);
+        assert_eq!(light, record.handoff.screen.light(), "{}", record.id);
         assert_eq!(frames, record.handoff.frames, "{}", record.id);
     })
     .expect("the vector suite contains cases");
