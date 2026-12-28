@@ -7,6 +7,7 @@ use core::num::Wrapping;
 use render::light::{Level, ScreenLight};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use session::progress::Progress;
+use std::array::repeat;
 use types::Parts;
 
 const DARK: ScreenLight = ScreenLight::BLACK;
@@ -188,10 +189,10 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
 
     let tile = state.hud.grid.get(hud::Place { x: 0, y: 0 }).unwrap();
     let opening = hud::OpeningFrame {
-        upper_row: [tile; 32],
+        upper_row: repeat(tile),
         lower_rows: hud::HudGrid::filled(tile),
     };
-    content.opening_hud = Some((opening, [[hud::PreviewCell::Empty; 5]; 3]));
+    content.opening_hud = Some((opening, repeat(repeat(hud::PreviewCell::Empty))));
     let output = state
         .prepare(
             (&mut room_video, &mut clock, &progress),
@@ -239,7 +240,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     let base_content = content();
     let mut plans = base_content.loader.into_plans();
     plans.her.suits[types::suit::Suit::Power] =
-        render::SeenColours([render::Colour::new(0x0123).unwrap(); render::SEEN_COLOURS]);
+        render::SeenColours(repeat(render::Colour::new(0x0123).unwrap()));
     let content = Content {
         loader: plans.prepare(),
         ..base_content
@@ -249,7 +250,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     let palette = base.palette;
     let mut arriving = crate::production::played::State {
         palette: crate::production::played::Palettes {
-            target: render::Palette([render::Colour::new(0x7fff).unwrap(); render::PALETTE_SLOTS]),
+            target: render::Palette(repeat(render::Colour::new(0x7fff).unwrap())),
             ..palette
         },
         ..base
