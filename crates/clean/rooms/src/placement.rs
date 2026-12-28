@@ -10,8 +10,8 @@ pub(crate) fn at_pixels(pixels: Pair<Px>, kept: Position) -> Position {
     }
 }
 
-pub(crate) const fn on_its_screen(pixel: Px) -> u8 {
-    let [low, _] = pixel.0.to_le_bytes();
+pub(crate) const fn on_its_screen(Wrapping(pixel): Px) -> u8 {
+    let [low, _] = pixel.to_le_bytes();
     low
 }
 
