@@ -13,15 +13,27 @@ pub(super) fn music(state: &sound::MusicRequestState) -> Result<Observation, Out
     Observation::encoded("music.state", state)
 }
 
-pub(super) fn expect_music(
-    expected: &mut crate::replay::readers::ExpectedCut,
+pub(super) fn with_music(
+    expected: crate::replay::readers::ExpectedCut,
     current: &oracle_record::FrameRecord,
-) -> Result<(), Outcome> {
+) -> Result<crate::replay::readers::ExpectedCut, Outcome> {
     let field = Observation::encoded("music.state", &music_request::recorded(current)?)?;
-    expected.fields.push(field.clone());
-    expected.semantics.push(field);
-    expected.semantic_count = expected.semantics.len();
-    Ok(())
+    let fields = expected
+        .fields
+        .into_iter()
+        .chain(std::iter::once(field.clone()))
+        .collect();
+    let semantics: Vec<Observation> = expected
+        .semantics
+        .into_iter()
+        .chain(std::iter::once(field))
+        .collect();
+    Ok(crate::replay::readers::ExpectedCut {
+        fields,
+        semantic_count: semantics.len(),
+        semantics,
+        ..expected
+    })
 }
 
 pub(crate) fn actual(
@@ -93,10 +105,10 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             )
             .map_err(|outcome| at(cut, outcome))?,
         );
-        let mut observed = reading
+        let read = reading
             .expected(&began, &current, &content)
             .map_err(|outcome| at(cut, outcome))?;
-        expect_music(&mut observed, &current).map_err(|outcome| at(cut, outcome))?;
+        let observed = with_music(read, &current).map_err(|outcome| at(cut, outcome))?;
         expected.push(observed);
         controller = controller.read(&current);
         if finished(&current) {

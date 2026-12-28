@@ -374,11 +374,11 @@ pub(crate) fn run(
                 admission,
             };
             let Presented {
-                mut expected,
+                expected: projected,
                 mut actual,
             } = project(&mut reading, input, produced)
                 .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
-            super::indexed::expect_music(&mut expected, current)
+            let expected = super::indexed::with_music(projected, current)
                 .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
             actual.push(super::indexed::music(
                 delivery(&live, cut)?.opening.music(),

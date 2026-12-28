@@ -1,4 +1,4 @@
-use super::{Listed, Origin, PLAYED, Seeds};
+use super::{Listed, Listing, Origin, PLAYED, Seeds};
 use crate::replay::result::Outcome;
 
 fn committed() -> (std::path::PathBuf, String) {
@@ -39,28 +39,73 @@ impl core::fmt::Debug for Fault {
 }
 
 impl Fault {
-    fn plant(self, mut file: Listed, index: usize) -> Option<Listed> {
-        let run = file.run.get_mut(index)?;
-        match self {
-            Self::UnknownRow => run.row = format!("{}-NONE", run.row),
-            Self::Longer => shift(&mut run.held, 1)?,
-            Self::Shorter => run.held = run.held.checked_sub(1)?,
-            Self::PastAdjacentRows => shift(&mut run.end, 1_000_000)?,
-            Self::LaterSeed => shift(&mut run.seed_frame, 1)?,
-            Self::LaterLastFrame => {
-                let [_, last] = run.frames.as_mut()?;
-                shift(last, 1)?;
-            }
-            Self::OtherOrigin => run.origin = other_origin(run.origin),
-            Self::NoDependency => unsupported_dependency(&mut run.outcome)?.clear(),
-            Self::LaterBoundary => {
-                let cut = boundary(&mut run.outcome)?;
-                shift(cut, 1)?;
-            }
-            Self::CompletedAtRefusal => run.outcome = completed_refusal(&run.outcome)?,
-        }
-        Some(file)
+    fn plant(self, file: Listed, index: usize) -> Option<Listed> {
+        let _planted: &Listing = file.run.get(index)?;
+        let run = file
+            .run
+            .into_iter()
+            .enumerate()
+            .map(|(at, listing)| self.planted_at(index, at, listing))
+            .collect::<Option<Vec<Listing>>>()?;
+        Some(Listed { run, ..file })
     }
+
+    fn planted_at(self, index: usize, at: usize, run: Listing) -> Option<Listing> {
+        if at == index {
+            self.planted(run)
+        } else {
+            Some(run)
+        }
+    }
+
+    fn planted(self, run: Listing) -> Option<Listing> {
+        match self {
+            Self::UnknownRow => Some(Listing {
+                row: format!("{}-NONE", run.row),
+                ..run
+            }),
+            Self::Longer => Some(Listing {
+                held: run.held.checked_add(1)?,
+                ..run
+            }),
+            Self::Shorter => Some(Listing {
+                held: run.held.checked_sub(1)?,
+                ..run
+            }),
+            Self::PastAdjacentRows => Some(Listing {
+                end: run.end.checked_add(1_000_000)?,
+                ..run
+            }),
+            Self::LaterSeed => Some(Listing {
+                seed_frame: run.seed_frame.checked_add(1)?,
+                ..run
+            }),
+            Self::LaterLastFrame => Some(Listing {
+                frames: Some(later_last(run.frames?)?),
+                ..run
+            }),
+            Self::OtherOrigin => Some(Listing {
+                origin: other_origin(run.origin),
+                ..run
+            }),
+            Self::NoDependency => Some(Listing {
+                outcome: without_dependency(&run.outcome)?,
+                ..run
+            }),
+            Self::LaterBoundary => Some(Listing {
+                outcome: later_boundary(run.outcome)?,
+                ..run
+            }),
+            Self::CompletedAtRefusal => Some(Listing {
+                outcome: completed_refusal(&run.outcome)?,
+                ..run
+            }),
+        }
+    }
+}
+
+fn later_last([first, last]: [u64; 2]) -> Option<[u64; 2]> {
+    Some([first, last.checked_add(1)?])
 }
 
 const fn other_origin(origin: Origin) -> Origin {
@@ -70,9 +115,12 @@ const fn other_origin(origin: Origin) -> Origin {
     }
 }
 
-const fn unsupported_dependency(outcome: &mut Outcome) -> Option<&mut String> {
+fn without_dependency(outcome: &Outcome) -> Option<Outcome> {
     match outcome {
-        Outcome::Unsupported { dependency, .. } => Some(dependency),
+        &Outcome::Unsupported { cut, .. } => Some(Outcome::Unsupported {
+            cut,
+            dependency: String::new(),
+        }),
         Outcome::Difference { .. }
         | Outcome::CheckpointFailure { .. }
         | Outcome::DataFailure { .. }
@@ -90,12 +138,29 @@ const fn completed_refusal(outcome: &Outcome) -> Option<Outcome> {
     }
 }
 
-const fn boundary(outcome: &mut Outcome) -> Option<&mut u64> {
+fn later_boundary(outcome: Outcome) -> Option<Outcome> {
     match outcome {
-        Outcome::Difference { cut, .. }
-        | Outcome::CheckpointFailure { cut }
-        | Outcome::Unsupported { cut: Some(cut), .. }
-        | Outcome::DataFailure { cut: Some(cut), .. } => Some(cut),
+        Outcome::Difference { cut, field } => Some(Outcome::Difference {
+            cut: cut.checked_add(1)?,
+            field,
+        }),
+        Outcome::CheckpointFailure { cut } => Some(Outcome::CheckpointFailure {
+            cut: cut.checked_add(1)?,
+        }),
+        Outcome::Unsupported {
+            cut: Some(cut),
+            dependency,
+        } => Some(Outcome::Unsupported {
+            cut: Some(cut.checked_add(1)?),
+            dependency,
+        }),
+        Outcome::DataFailure {
+            cut: Some(cut),
+            source,
+        } => Some(Outcome::DataFailure {
+            cut: Some(cut.checked_add(1)?),
+            source,
+        }),
         Outcome::Pass
         | Outcome::Unsupported { cut: None, .. }
         | Outcome::DataFailure { cut: None, .. } => None,
@@ -104,11 +169,6 @@ const fn boundary(outcome: &mut Outcome) -> Option<&mut u64> {
 
 fn faulted(text: &str, index: usize, fault: Fault) -> Option<Listed> {
     fault.plant(Listed::parse(text).unwrap(), index)
-}
-
-fn shift(value: &mut u64, by: u64) -> Option<()> {
-    *value = value.checked_add(by)?;
-    Some(())
 }
 
 #[test]
