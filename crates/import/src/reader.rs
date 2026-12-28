@@ -65,11 +65,8 @@ impl<'a> Reader<'a> {
     }
 
     #[must_use]
-    pub const fn record<'b>(self, record: &'b str) -> Reader<'b>
-    where
-        'a: 'b,
-    {
-        Reader::new(self.rom, record)
+    pub const fn record(self, record: &'a str) -> Self {
+        Self::new(self.rom, record)
     }
 
     #[must_use]

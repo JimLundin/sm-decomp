@@ -21,22 +21,70 @@ pub(crate) fn test_image() -> Vec<u8> {
     required_rom().image.into_vec()
 }
 
+/// Bytes a test lays over an image, starting at one file offset.
 #[cfg(test)]
-pub(crate) fn write_test_bytes(image: &mut [u8], offset: usize, bytes: &[u8]) {
-    image[offset..][..bytes.len()].copy_from_slice(bytes);
+pub(crate) struct TestPatch {
+    start: usize,
+    bytes: Vec<u8>,
 }
 
 #[cfg(test)]
-pub(crate) fn write_test_words(image: &mut [u8], address: RomAddress, words: &[u16]) {
-    let start = Lorom::new(image).file_offset(address).unwrap();
-    let mut bytes = &mut image[start..];
-    for word in words {
-        let (target, rest) = bytes
-            .split_first_chunk_mut::<2>()
-            .expect("room for a test word");
-        *target = word.to_le_bytes();
-        bytes = rest;
+impl TestPatch {
+    pub(crate) fn bytes(start: usize, bytes: &[u8]) -> Self {
+        Self {
+            start,
+            bytes: bytes.to_vec(),
+        }
     }
+
+    pub(crate) fn at(address: RomAddress, bytes: &[u8]) -> Self {
+        Self::bytes(test_offset(address), bytes)
+    }
+
+    pub(crate) fn words(address: RomAddress, words: &[u16]) -> Self {
+        Self::file_words(test_offset(address), words)
+    }
+
+    pub(crate) fn file_words(start: usize, words: &[u16]) -> Self {
+        Self {
+            start,
+            bytes: words.iter().flat_map(|word| word.to_le_bytes()).collect(),
+        }
+    }
+
+    fn byte(&self, offset: usize) -> Option<u8> {
+        self.bytes.get(offset.checked_sub(self.start)?).copied()
+    }
+}
+
+/// The file offset of `address` in an image long enough to hold it.
+#[cfg(test)]
+pub(crate) fn test_offset(address: RomAddress) -> usize {
+    lorom_offset(address).expect("a ROM test address")
+}
+
+/// The byte a later patch lays at `offset`, since a later patch covers an earlier one.
+#[cfg(test)]
+fn patched_byte(patches: &[TestPatch], offset: usize) -> Option<u8> {
+    patches.iter().rev().find_map(|patch| patch.byte(offset))
+}
+
+/// A copy of `image` with each patch laid over it in order.
+#[cfg(test)]
+pub(crate) fn patched_image(image: &[u8], patches: &[TestPatch]) -> Vec<u8> {
+    image
+        .iter()
+        .enumerate()
+        .map(|(offset, &byte)| patched_byte(patches, offset).unwrap_or(byte))
+        .collect()
+}
+
+/// A zero image of `size` bytes with each patch laid over it in order.
+#[cfg(test)]
+pub(crate) fn blank_image(size: usize, patches: &[TestPatch]) -> Vec<u8> {
+    (0..size)
+        .map(|offset| patched_byte(patches, offset).unwrap_or(0))
+        .collect()
 }
 
 const BANK_BYTES: usize = 0x8000;
@@ -98,6 +146,18 @@ impl Rom {
     }
 }
 
+/// The file offset `LoROM` maps `address` to, before any check against an image's length.
+fn lorom_offset(address: RomAddress) -> Result<usize, AddressError> {
+    if address.offset < 0x8000 {
+        Err(AddressError::NotRom(address))
+    } else {
+        Ok(())
+    }?;
+    let bank = usize::from(address.bank & 0x7f);
+    let in_bank = usize::from(address.offset & 0x7fff);
+    Ok((bank << BANK_BYTES.trailing_zeros()) | in_bank)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Lorom<'a> {
     image: &'a [u8],
@@ -110,14 +170,7 @@ impl<'a> Lorom<'a> {
     }
 
     pub fn file_offset(self, address: RomAddress) -> Result<usize, AddressError> {
-        if address.offset < 0x8000 {
-            Err(AddressError::NotRom(address))
-        } else {
-            Ok(())
-        }?;
-        let bank = usize::from(address.bank & 0x7f);
-        let in_bank = usize::from(address.offset & 0x7fff);
-        let offset = (bank << BANK_BYTES.trailing_zeros()) | in_bank;
+        let offset = lorom_offset(address)?;
         if offset < self.image.len() {
             Ok(offset)
         } else {

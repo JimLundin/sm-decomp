@@ -1,21 +1,17 @@
-use crate::rom::Lorom;
+use crate::rom::{Lorom, TestPatch, blank_image, patched_image};
 use data::assets::start::StartKey;
 use data::assets::world::{doorways::FALLING_TILE_TO_ELEVATOR, rooms::CERES_ELEVATOR_ROOM};
 use data::room::Area;
 use types::NamedStart;
 
-fn put(image: &mut [u8], at: usize, words: &[u16]) {
-    let (chunks, _) = image[at..].as_chunks_mut::<2>();
-    for (slot, word) in chunks.iter_mut().zip(words) {
-        slot.copy_from_slice(&word.to_le_bytes());
-    }
+fn put(at: usize, words: &[u16]) -> TestPatch {
+    TestPatch::file_words(at, words)
 }
 
 #[test]
 fn the_new_games_colour_row_is_her_row_of_sixteen_words() {
-    let mut image = vec![0_u8; 0x0d_0200];
     let row: Vec<u16> = (0x0100..0x0110).collect();
-    put(&mut image, 0x0d_0180, &row);
+    let image = blank_image(0x0d_0200, &[put(0x0d_0180, &row)]);
     let start = super::import(Lorom::new(&image)).unwrap();
     assert_eq!(start.her_row.0[3].bits(), 0x0103);
     assert_eq!(
@@ -35,37 +31,53 @@ fn encoded_door(number: u16) -> u16 {
     if number == 1 { 0 } else { 0x8800 | number }
 }
 
+fn area_first(counts: [u16; 8], area: usize) -> u16 {
+    counts.iter().copied().take(area).fold(FIRST, after_entries)
+}
+
+fn after_entries(first: u16, count: u16) -> u16 {
+    first.wrapping_add(count.wrapping_mul(ENTRY))
+}
+
+fn entry(area: u16, first: u16, number: u16) -> TestPatch {
+    let at = usize::from(
+        first
+            .wrapping_sub(FIRST)
+            .wrapping_add(number.wrapping_mul(ENTRY)),
+    );
+    put(
+        LIST.wrapping_add(at),
+        &[
+            0x9000 | (area << 8) | number,
+            encoded_door(number),
+            0,
+            number << 8,
+            area << 8,
+            0x48,
+            0x10,
+        ],
+    )
+}
+
+fn area_entries(counts: [u16; 8], index: usize, count: u16) -> Vec<TestPatch> {
+    let first = area_first(counts, index);
+    let area = u16::try_from(index).unwrap();
+    (0..count)
+        .map(|number| entry(area, first, number))
+        .collect()
+}
+
 fn lists(counts: [u16; 8]) -> Vec<u8> {
-    let mut image = vec![0_u8; 0x8000];
-    let mut first = FIRST;
-    let mut pointers = Vec::new();
-    for (area, count) in (0_u16..).zip(counts) {
-        pointers.push(first);
-        for number in 0..count {
-            let at = usize::from(
-                first
-                    .wrapping_sub(FIRST)
-                    .wrapping_add(number.wrapping_mul(ENTRY)),
-            );
-            let door = encoded_door(number);
-            put(
-                &mut image,
-                LIST.wrapping_add(at),
-                &[
-                    0x9000 | (area << 8) | number,
-                    door,
-                    0,
-                    number << 8,
-                    area << 8,
-                    0x48,
-                    0x10,
-                ],
-            );
-        }
-        first = first.wrapping_add(count.wrapping_mul(ENTRY));
-    }
-    put(&mut image, AREAS, &pointers);
-    image
+    let pointers: Vec<u16> = (0..counts.len())
+        .map(|area| area_first(counts, area))
+        .collect();
+    let patches: Vec<TestPatch> = counts
+        .iter()
+        .enumerate()
+        .flat_map(|(area, &count)| area_entries(counts, area, count))
+        .chain([put(AREAS, &pointers)])
+        .collect();
+    blank_image(0x8000, &patches)
 }
 
 #[test]
@@ -106,16 +118,20 @@ fn each_area_but_debug_lists_its_start_places_up_to_the_next_list() {
 
 #[test]
 fn a_list_that_is_not_whole_entries_or_has_no_end_is_refused() {
-    let mut image = lists([0x13, 1, 2, 1, 1, 1, 2, 3]);
-    put(&mut image, 0x44b7, &[0xd10b]);
+    let image = patched_image(
+        &lists([0x13, 1, 2, 1, 1, 1, 2, 3]),
+        &[put(0x44b7, &[0xd10b])],
+    );
     assert_eq!(
         super::starts(Lorom::new(&image))
             .err()
             .map(|error| error.why),
         Some(super::Why::Layout)
     );
-    let mut changed_image = lists([0x13, 1, 2, 1, 1, 1, 2, 3]);
-    put(&mut changed_image, 0x44c3, &[FIRST]);
+    let changed_image = patched_image(
+        &lists([0x13, 1, 2, 1, 1, 1, 2, 3]),
+        &[put(0x44c3, &[FIRST])],
+    );
     assert_eq!(
         super::starts(Lorom::new(&changed_image))
             .err()
@@ -161,14 +177,13 @@ fn the_named_starts_are_the_landing_site_and_ceres_elevator_shaft() {
 
 #[test]
 fn beam_source_must_match_the_published_transfer() {
-    let mut image = vec![0; 0x10_0000];
     let pointer = super::RomAddress::new(0x90, 0xc3b1);
-    crate::rom::write_test_words(&mut image, pointer, &[0xf200]);
+    let image = blank_image(0x10_0000, &[TestPatch::words(pointer, &[0xf200])]);
     assert!(matches!(
         super::beam_tiles(Lorom::new(&image)),
         Ok(sheet) if data::assets::landing_site::BEAM_LAYOUT.accepts(&sheet)
     ));
-    crate::rom::write_test_words(&mut image, pointer, &[0x8100]);
-    let error = super::beam_tiles(Lorom::new(&image)).unwrap_err();
+    let moved = patched_image(&image, &[TestPatch::words(pointer, &[0x8100])]);
+    let error = super::beam_tiles(Lorom::new(&moved)).unwrap_err();
     assert_eq!(error.why, super::Why::Layout);
 }

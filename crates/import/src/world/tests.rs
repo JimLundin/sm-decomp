@@ -9,6 +9,7 @@ use super::{
     decode, door_rule, doorway, from_decoded, has_mounted_vents, id, import, item_lighting, key,
     native_room, room, room_refusal, tileset_index, version, version_places, world,
 };
+use crate::rom::{TestPatch, blank_image, patched_image};
 use data::assets::tilesets;
 use data::assets::world::doorways;
 use data::assets::world::rooms::{ROOMS, name};
@@ -144,11 +145,13 @@ fn every_loaded_doorway_preserves_its_arrival_content() {
         assert_eq!(held.view.x.0, x, "{id:?}: view.x");
         assert_eq!(held.view.y.0, y, "{id:?}: view.y");
         let speed = i16::from_le_bytes([speed_low, speed_high]);
-        let same_speed = match (held.speed, speed < 0) {
-            (Some(current), _) => i64::from(current.0) == i64::from(speed) * 256,
-            (None, negative) => negative,
-        };
-        assert!(same_speed, "{id:?}: speed");
+        match held.speed {
+            Some(current) => assert!(
+                i64::from(current.0) == i64::from(speed) * 256,
+                "{id:?}: speed"
+            ),
+            None => assert!(speed < 0, "{id:?}: speed"),
+        }
     }
 }
 
@@ -201,10 +204,16 @@ fn a_door_names_the_room_it_leads_to_by_id() {
 #[ignore = "requires the player's ROM"]
 fn a_door_to_an_unregistered_room_is_refused() {
     let cartridge = crate::rom::required_rom();
-    assert!(matches!(
-        import(cartridge.lorom(), &[GREEN_HILL_ZONE]),
-        Err(error) if error.why == Why::Unknown && error.record.starts_with(&format!("room {} door ", GREEN_HILL_ZONE.0)) && error.record.ends_with(" destination")
-    ));
+    let error = import(cartridge.lorom(), &[GREEN_HILL_ZONE])
+        .expect_err("a door to an unregistered room is refused");
+    assert_eq!(error.why, Why::Unknown);
+    assert_ne!(
+        error
+            .record
+            .strip_prefix(&format!("room {} door ", GREEN_HILL_ZONE.0))
+            .and_then(|door| door.strip_suffix(" destination")),
+        None
+    );
 }
 
 #[test]
@@ -240,6 +249,11 @@ fn a_condition_names_progress_terms_and_refuses_what_has_no_id() {
     );
 }
 
+/// The tileset name before its ", escape" suffix, for a version drawn in an escape tileset.
+fn escape(version: &Version) -> Option<&str> {
+    tilesets::name(version.tileset).and_then(|name| name.strip_suffix(", escape"))
+}
+
 fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &room::Room) {
     for (ours, &theirs) in room.doors.iter().zip(&decoded.doors.doors) {
         match (ours.exit, theirs) {
@@ -251,8 +265,7 @@ fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &ro
                     Some(format!("{} to {}", name(id).unwrap(), name(into).unwrap()).as_str())
                 );
             }
-            (world::Door::Nowhere, room::Door::Nowhere) => {}
-            pair => panic!("{pair:?}"),
+            pair => assert_eq!(pair, (world::Door::Nowhere, room::Door::Nowhere)),
         }
     }
 }
@@ -302,9 +315,8 @@ fn each_room_holds_what_the_decoder_reads() {
             assert_eq!(held.scroll_lists, state.scroll_lists);
         }
         if room.place.area == data::room::Area::Ceres {
-            let escape = |version: &Version| matches!(tilesets::name(version.tileset), Some(name) if name.ends_with(", escape"));
-            assert!(escape(&room.conditional[0].version), "{id:?}");
-            assert!(!escape(&room.default), "{id:?}");
+            assert_ne!(escape(&room.conditional[0].version), None, "{id:?}");
+            assert_eq!(escape(&room.default), None, "{id:?}");
         }
         for (ours, theirs) in room.conditional.iter().zip(&decoded.conditional) {
             assert_eq!(Ok(ours.condition), condition(id, theirs.condition));
@@ -376,7 +388,12 @@ fn every_loaded_version_holds_a_block_for_each_of_its_rooms_and_its_screens_scro
         for version in versions.chain([&room.default]) {
             assert_eq!(version.level.len(), room.size.blocks(), "{:?}", room.id);
             let screens = usize::from(room.size.width) * usize::from(room.size.height);
-            assert!(version.scrolls.len() >= screens, "{:?}", room.id);
+            assert_eq!(
+                version.scrolls.len().max(screens),
+                version.scrolls.len(),
+                "{:?}",
+                room.id
+            );
         }
     }
 }
@@ -615,16 +632,27 @@ impl SyntheticEnemyRead {
         let set = RomAddress::new(0, 0x8100);
         let population = RomAddress::new(0, 0x8200);
         let species = crate::enemy::SpeciesKey::MORPH_BALL_EYE;
-        let mut image = vec![0; 1 << 22];
         let end = set.advance(SET_BYTES).unwrap();
-        crate::rom::write_test_words(&mut image, set, &[species.0, 0]);
-        crate::rom::write_test_words(&mut image, end, &[SET_END]);
-        crate::rom::write_test_words(&mut image, population, &[POPULATION_END, 0]);
-        crate::rom::write_test_words(&mut image, species.address(), &[32]);
+        let image = blank_image(
+            1 << 22,
+            &[
+                TestPatch::words(set, &[species.0, 0]),
+                TestPatch::words(end, &[SET_END]),
+                TestPatch::words(population, &[POPULATION_END, 0]),
+                TestPatch::words(species.address(), &[32]),
+            ],
+        );
         Self {
             image,
             set,
             population,
+        }
+    }
+
+    fn with_first_species(self, species: u16) -> Self {
+        Self {
+            image: patched_image(&self.image, &[TestPatch::words(self.set, &[species])]),
+            ..self
         }
     }
 
@@ -641,7 +669,7 @@ impl SyntheticEnemyRead {
                 bytes: Vec::new(),
             },
             layers: crate::level::Level {
-                layer1: vec![data::level::Block::default(); size.blocks()],
+                layer1: std::iter::repeat_n(data::level::Block::default(), size.blocks()).collect(),
                 layer2: None,
             },
             tileset: tileset_index(CERES_ELEVATOR).unwrap().0,
@@ -861,8 +889,7 @@ fn selected_reader_refusal_precedes_population() {
     let _ = sheets.insert(species, TileSheet::default());
     assert_eq!(version(image, source, normal, &mut sheets).err(), None);
 
-    let mut unknown_species = synthetic;
-    crate::rom::write_test_words(&mut unknown_species.image, unknown_species.set, &[1]);
+    let unknown_species = synthetic.with_first_species(1);
     let unknown = version(
         Lorom::new(&unknown_species.image),
         source,

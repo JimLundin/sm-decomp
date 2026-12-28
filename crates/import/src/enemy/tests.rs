@@ -2,13 +2,14 @@ use super::{
     Behaviour, Lorom, Placement, RomAddress, Routine, SpeciesId, SpeciesKey, SpeciesMap,
     SpeciesTable, population, species,
 };
+use crate::rom::{TestPatch, blank_image};
 
 fn file(bank: u8, offset: u16) -> usize {
     (usize::from(bank & 0x7f) << 15) | usize::from(offset & 0x7fff)
 }
 
-fn words(values: &[u16]) -> Vec<u8> {
-    values.iter().flat_map(|word| word.to_le_bytes()).collect()
+fn put(bank: u8, offset: u16, bytes: &[u8]) -> TestPatch {
+    TestPatch::bytes(file(bank, offset), bytes)
 }
 
 const TERMINATED_PLACEMENTS: [Placement; 2] = [
@@ -36,16 +37,18 @@ const TERMINATED_PLACEMENTS: [Placement; 2] = [
 
 #[test]
 fn a_population_decodes_to_its_terminator_and_quota() {
-    let mut image = vec![0; 0x11_0000];
-    let at = file(0xa1, 0x9000);
-    crate::rom::write_test_bytes(
-        &mut image,
-        at,
-        &words(&[
-            0xe6bf, 1, 2, 3, 4, 5, 6, 7, 0xd73f, 8, 9, 10, 11, 12, 13, 14, 0xffff,
-        ]),
+    let image = blank_image(
+        0x11_0000,
+        &[
+            TestPatch::words(
+                RomAddress::new(0xa1, 0x9000),
+                &[
+                    0xe6bf, 1, 2, 3, 4, 5, 6, 7, 0xd73f, 8, 9, 10, 11, 12, 13, 14, 0xffff,
+                ],
+            ),
+            put(0xa1, 0x9022, &[3]),
+        ],
     );
-    crate::rom::write_test_bytes(&mut image, file(0xa1, 0x9022), &[3]);
     let decoded = population(Lorom::new(&image), RomAddress::new(0xa1, 0x9000)).unwrap();
     assert_eq!(decoded.kill_quota, 3);
     assert_eq!(decoded.placements.len(), 2);
@@ -62,15 +65,18 @@ fn a_population_decodes_to_its_terminator_and_quota() {
 
 #[test]
 fn a_species_header_decodes_each_field_at_its_offset() {
-    let mut image = vec![0; 0x11_0000];
     let header: Vec<u16> = (0..32_u16)
         .map(|index| 0x8000 | index.wrapping_mul(2))
         .collect();
-    let at = file(0xa0, 0xe6bf);
-    crate::rom::write_test_bytes(&mut image, at, &words(&header));
-    crate::rom::write_test_bytes(&mut image, file(0xa0, 0xe6cb), &[0xa8, 0x05]);
-    crate::rom::write_test_bytes(&mut image, file(0xa0, 0xe6f5), &[0x00, 0xb1, 0x9a]);
-    crate::rom::write_test_bytes(&mut image, file(0xa0, 0xe6f8), &[0x02]);
+    let image = blank_image(
+        0x11_0000,
+        &[
+            TestPatch::words(RomAddress::new(0xa0, 0xe6bf), &header),
+            put(0xa0, 0xe6cb, &[0xa8, 0x05]),
+            put(0xa0, 0xe6f5, &[0x00, 0xb1, 0x9a]),
+            put(0xa0, 0xe6f8, &[0x02]),
+        ],
+    );
     let decoded = species(Lorom::new(&image), SpeciesKey::MORPH_BALL_EYE).unwrap();
     assert_eq!(decoded.tile_bytes, 0x8000);
     assert_eq!(decoded.palette, RomAddress::new(0xa8, 0x8002));

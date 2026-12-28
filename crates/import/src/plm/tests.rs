@@ -2,19 +2,21 @@ use super::{
     Extension, ItemPlm, PlmKind, PlmPopulation, RomAddress, ScrollArea, ScrollChange,
     ScrollChangesId, population,
 };
-use crate::rom::Lorom;
+use crate::rom::{Lorom, TestPatch, blank_image};
 
 fn room_bank(offset: u16) -> usize {
     usize::from(offset & 0x7fff) | 0x78000
 }
 
-fn image(population: &[u8], lists: &[(u16, &[u8])]) -> Vec<u8> {
-    let mut image = vec![0; 0x80000];
-    crate::rom::write_test_bytes(&mut image, room_bank(0x8000), population);
-    for &(at, bytes) in lists {
-        crate::rom::write_test_bytes(&mut image, room_bank(at), bytes);
-    }
-    image
+fn list(at: u16, bytes: &[u8]) -> TestPatch {
+    TestPatch::bytes(room_bank(at), bytes)
+}
+
+fn image(population: &[u8], lists: Vec<TestPatch>) -> Vec<u8> {
+    let patches: Vec<TestPatch> = std::iter::once(list(0x8000, population))
+        .chain(lists)
+        .collect();
+    blank_image(0x80000, &patches)
 }
 
 const AT: RomAddress = RomAddress::new(0x8f, 0x8000);
@@ -25,7 +27,10 @@ fn each_entry_decodes_to_its_kind_and_a_shared_list_once() {
         0x03, 0xb7, 31, 43, 0x00, 0x90, 0x47, 0xb6, 8, 35, 0x00, 0x80, 0x3b, 0xb6, 88, 33, 0x00,
         0x80, 0x03, 0xb7, 87, 10, 0x00, 0x90, 0x23, 0xef, 69, 41, 0x1a, 0x00, 0x00, 0x00,
     ];
-    let rom = image(&population, &[(0x9000, &[18, 2, 13, 0, 0x80])]);
+    let rom = image(
+        &population,
+        Vec::from([list(0x9000, &[18, 2, 13, 0, 0x80])]),
+    );
     let decoded = super::population(Lorom::new(&rom), AT).unwrap();
     let first = ScrollChangesId(0);
     assert_eq!(
@@ -80,7 +85,7 @@ fn population_at(image: &[u8]) -> PlmPopulation {
 
 #[test]
 fn an_unmodelled_plm_keeps_its_id_and_argument_and_a_byte_no_area_has_is_kept() {
-    let rom = image(&[0x48, 0xc8, 1, 2, 0x34, 0x12, 0, 0], &[]);
+    let rom = image(&[0x48, 0xc8, 1, 2, 0x34, 0x12, 0, 0], Vec::new());
     let decoded = population_at(&rom);
     assert_eq!(
         decoded.entries.first().map(|entry| entry.kind),
@@ -95,7 +100,7 @@ fn an_unmodelled_plm_keeps_its_id_and_argument_and_a_byte_no_area_has_is_kept() 
     );
     let alternate = image(
         &[0x03, 0xb7, 0, 0, 0x00, 0x90, 0, 0],
-        &[(0x9000, &[13, 3, 0x80])],
+        Vec::from([list(0x9000, &[13, 3, 0x80])]),
     );
     let next_population = population_at(&alternate);
     assert_eq!(

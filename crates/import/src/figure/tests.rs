@@ -5,7 +5,7 @@ use super::{
     FigureTouchReaction, PLACED_SHOT, PLACED_TOUCH, PUFF, PUFF_SHOT, PUFF_TOUCH, Place, Reader,
     Why,
 };
-use crate::rom::Lorom;
+use crate::rom::{Lorom, TestPatch, blank_image, patched_image};
 
 const AT: Place = Place::new(0x80, 0x8000);
 
@@ -141,10 +141,11 @@ fn each_contact_requires_known_reactions_and_ordered_bounds() {
 
 #[test]
 fn a_contact_list_cannot_finish_in_the_next_bank() {
-    let mut bytes = vec![0; 0x1_0000];
     let row = [1, 0, 0, 0, 0, PLACED_TOUCH, PLACED_SHOT];
-    let data: Vec<u8> = row.into_iter().flat_map(u16::to_le_bytes).collect();
-    crate::rom::write_test_bytes(&mut bytes, 0x7ff4, &data);
+    let bytes = blank_image(
+        0x1_0000,
+        &[TestPatch::words(Place::new(0x80, 0xfff4), &row)],
+    );
     let read = Reader::new(Lorom::new(&bytes), "contact overflow");
     assert_eq!(
         ContactFamily::default().boxes(read, Place::new(0x80, 0xfff4)),
@@ -154,20 +155,14 @@ fn a_contact_list_cannot_finish_in_the_next_bank() {
 
 #[test]
 fn invisible_parts_keep_their_point_and_recoloured_art_requires_a_blank_row() {
-    let mut bytes = vec![0; 64];
     let part = [1_u16, 0, 0, 0x8010, 0x8020];
     let contact = [1_u16, 0, 0, 0, 0, PLACED_TOUCH, PLACED_SHOT];
-    bytes[..10].copy_from_slice(
-        &part
-            .into_iter()
-            .flat_map(u16::to_le_bytes)
-            .collect::<Vec<u8>>(),
-    );
-    bytes[32..46].copy_from_slice(
-        &contact
-            .into_iter()
-            .flat_map(u16::to_le_bytes)
-            .collect::<Vec<u8>>(),
+    let bytes = blank_image(
+        64,
+        &[
+            TestPatch::words(Place::new(0x80, 0x8000), &part),
+            TestPatch::words(Place::new(0x80, 0x8020), &contact),
+        ],
     );
     let read = Reader::new(Lorom::new(&bytes), "placed");
     let (_, art) = ContactFamily::default().part(read, AT, 0).unwrap();
@@ -177,8 +172,8 @@ fn invisible_parts_keep_their_point_and_recoloured_art_requires_a_blank_row() {
         &[ContactBoxOffsets::try_from([0; 4]).unwrap()]
     );
 
-    bytes[16..23].copy_from_slice(&[1, 0, 255, 1, 255, 1, 2]);
-    let nonzero = Reader::new(Lorom::new(&bytes), "nonzero colour");
+    let coloured = patched_image(&bytes, &[TestPatch::bytes(16, &[1, 0, 255, 1, 255, 1, 2])]);
+    let nonzero = Reader::new(Lorom::new(&coloured), "nonzero colour");
     let authored = nonzero
         .spritemap(Place::new(0x80, 0x8010))
         .unwrap()
@@ -195,8 +190,8 @@ fn invisible_parts_keep_their_point_and_recoloured_art_requires_a_blank_row() {
         ContactFamily::default().part(nonzero, AT, 0),
         Err(nonzero.refused(Why::Layout))
     );
-    bytes[8..10].copy_from_slice(&0x7fff_u16.to_le_bytes());
-    let unmapped = Reader::new(Lorom::new(&bytes), "unmapped");
+    let outside = patched_image(&coloured, &[TestPatch::bytes(8, &0x7fff_u16.to_le_bytes())]);
+    let unmapped = Reader::new(Lorom::new(&outside), "unmapped");
     assert_eq!(
         ContactFamily::default().part(unmapped, AT, 0),
         Err(unmapped.refused(Why::Unknown))

@@ -7,15 +7,12 @@ use super::{
     ceres_door_kind, ceres_ridley_colours, ceres_tail_worth, door_enemy_tiles, drawing_depths,
     graphics_set, import, room_population, starting_enemy_tiles, world,
 };
-use crate::rom::{Rom, write_test_bytes};
+use crate::rom::{Rom, TestPatch, blank_image, patched_image, test_offset};
 use data::assets::actors::{BodyShades, SPECIES};
 use data::assets::art::Tile;
 
 fn image(at: RomAddress, bytes: &[u8]) -> Vec<u8> {
-    let mut image = vec![0; 0x20_0000];
-    let offset = Lorom::new(&image).file_offset(at).unwrap();
-    write_test_bytes(&mut image, offset, bytes);
-    image
+    blank_image(0x20_0000, &[TestPatch::at(at, bytes)])
 }
 
 const SETS: u8 = 0xb4;
@@ -156,11 +153,14 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
             .flat_map(u16::to_le_bytes)
             .collect()
     };
-    let mut image = image(EYE_STEPS, &[2, 0, 2, END_OF_STEPS]);
-    for (at, bytes) in [(EYE_SETS, sets(3)), (BODY_SETS, sets(11))] {
-        let offset = Lorom::new(&image).file_offset(at).unwrap();
-        write_test_bytes(&mut image, offset, &bytes);
-    }
+    let image = blank_image(
+        0x20_0000,
+        &[
+            TestPatch::at(EYE_STEPS, &[2, 0, 2, END_OF_STEPS]),
+            TestPatch::at(EYE_SETS, &sets(3)),
+            TestPatch::at(BODY_SETS, &sets(11)),
+        ],
+    );
     let set = |set: u16, colours: u16| -> Vec<Colour> {
         (0..colours)
             .map(|colour| Colour::new(set * 0x100 + colour).unwrap())
@@ -186,20 +186,24 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
     );
 
     for script in [[16, END_OF_STEPS], [END_OF_STEPS, 0]] {
-        let offset = Lorom::new(&image).file_offset(EYE_STEPS).unwrap();
-        write_test_bytes(&mut image, offset, &script);
+        let scripted = patched_image(&image, &[TestPatch::at(EYE_STEPS, &script)]);
         assert_eq!(
-            ceres_ridley_colours(Lorom::new(&image)),
+            ceres_ridley_colours(Lorom::new(&scripted)),
             Err(Refused::new("Ceres Ridley eye steps", Why::Layout))
         );
     }
-    let offset = Lorom::new(&image).file_offset(EYE_STEPS).unwrap();
     let space = usize::from(EYE_SETS.offset - EYE_STEPS.offset);
-    image[offset..][..space].fill(1);
-    let after = Lorom::new(&image).file_offset(BODY_SETS).unwrap() + 2 * 11 * 16;
-    write_test_bytes(&mut image, after, &[END_OF_STEPS]);
+    let unended: Vec<u8> = std::iter::repeat_n(1, space).collect();
+    let after = test_offset(BODY_SETS) + 2 * 11 * 16;
+    let filled = patched_image(
+        &image,
+        &[
+            TestPatch::at(EYE_STEPS, &unended),
+            TestPatch::bytes(after, &[END_OF_STEPS]),
+        ],
+    );
     assert_eq!(
-        ceres_ridley_colours(Lorom::new(&image)),
+        ceres_ridley_colours(Lorom::new(&filled)),
         Err(Refused::new("Ceres Ridley eye steps", Why::Layout))
     );
 }
@@ -214,16 +218,15 @@ fn ridleys_tail_worth_is_his_set_ups_load_and_other_code_there_is_refused() {
     assert_eq!(ceres_tail_worth(Lorom::new(&rom)), Ok(0x1234));
 
     for at in 3..7 {
-        let mut other = code.clone();
-        other[at] ^= 1;
+        let flipped = code.get(at).unwrap() ^ 1;
+        let other = patched_image(&code, &[TestPatch::bytes(at, &[flipped])]);
         let changed_rom = image(TAIL_WORTH_LOAD, &other);
         assert_eq!(
             ceres_tail_worth(Lorom::new(&changed_rom)),
             Err(Refused::new("Ceres Ridley tail hit worth", Why::Unknown))
         );
     }
-    let mut other = code.clone();
-    write_test_bytes(&mut other, 0, &[0xad]);
+    let other = patched_image(&code, &[TestPatch::bytes(0, &[0xad])]);
     let alternate_rom = image(TAIL_WORTH_LOAD, &other);
     assert_eq!(
         ceres_tail_worth(Lorom::new(&alternate_rom)),
@@ -238,9 +241,7 @@ fn ridleys_tail_worth_is_his_set_ups_load_and_other_code_there_is_refused() {
             Err(Refused::new("Ceres Ridley tail hit worth", Why::Range)),
         ),
     ] {
-        let mut replacement = code.clone();
-        write_test_bytes(&mut replacement, 1, &[low]);
-        write_test_bytes(&mut replacement, 2, &[high]);
+        let replacement = patched_image(&code, &[TestPatch::bytes(1, &[low, high])]);
         let replaced_rom = image(TAIL_WORTH_LOAD, &replacement);
         assert_eq!(ceres_tail_worth(Lorom::new(&replaced_rom)), worth);
     }
@@ -405,11 +406,13 @@ const ENEMY_SHEETS: [SpeciesSheet; 2] = [
     },
 ];
 
-fn enemy_tile_fixture() -> Vec<u8> {
+fn sheet_header(sheet: &SpeciesSheet) -> TestPatch {
+    TestPatch::words(sheet.header_at, &sheet.words())
+}
+
+fn enemy_tiles_with(changes: Vec<TestPatch>) -> Vec<u8> {
     let at = RomAddress::new(SETS, 0x9000);
-    let mut image = vec![0; Rom::SIZE];
-    crate::rom::write_test_words(
-        &mut image,
+    let patches: Vec<TestPatch> = std::iter::once(TestPatch::words(
         at,
         &[
             CERES_RIDLEY_PLACE.address().offset,
@@ -418,13 +421,19 @@ fn enemy_tile_fixture() -> Vec<u8> {
             0x2002,
             END_OF_SET,
         ],
-    );
-    for sheet in &ENEMY_SHEETS {
-        crate::rom::write_test_words(&mut image, sheet.header_at, &sheet.words());
-    }
-    crate::rom::write_test_words(&mut image, RomAddress::new(0x90, 0x9000), &[0x4888]);
-    crate::rom::write_test_words(&mut image, RomAddress::new(0x90, 0x9010), &[0x1424]);
-    image
+    ))
+    .chain(ENEMY_SHEETS.iter().map(sheet_header))
+    .chain([
+        TestPatch::words(RomAddress::new(0x90, 0x9000), &[0x4888]),
+        TestPatch::words(RomAddress::new(0x90, 0x9010), &[0x1424]),
+    ])
+    .chain(changes)
+    .collect();
+    blank_image(Rom::SIZE, &patches)
+}
+
+fn enemy_tile_fixture() -> Vec<u8> {
+    enemy_tiles_with(Vec::new())
 }
 
 #[test]
@@ -477,8 +486,10 @@ fn both_enemy_paths_reference_the_same_imported_species_sheets() {
     };
     assert_eq!(first_row(&sheets), Some(row));
 
-    let mut changed = image;
-    crate::rom::write_test_words(&mut changed, RomAddress::new(0x90, 0x9000), &[0x4808]);
+    let changed = patched_image(
+        &image,
+        &[TestPatch::words(RomAddress::new(0x90, 0x9000), &[0x4808])],
+    );
     let _ = door_enemy_tiles(Lorom::new(&changed), at, &mut sheets).unwrap();
     assert_eq!(first_row(&sheets), Some(row));
 
@@ -490,12 +501,13 @@ fn both_enemy_paths_reference_the_same_imported_species_sheets() {
 #[test]
 fn both_enemy_paths_refuse_incomplete_tiles_in_set_order() {
     let at = RomAddress::new(SETS, 0x9000);
-    let mut image = enemy_tile_fixture();
     let ridley = CERES_RIDLEY_PLACE.address();
     let door_header = CERES_DOOR_PLACE.address();
     let door_graphics = RomAddress::new(door_header.bank, door_header.offset + 54);
-    crate::rom::write_test_words(&mut image, ridley, &[34]);
-    crate::rom::write_test_words(&mut image, door_graphics, &[0]);
+    let image = enemy_tiles_with(Vec::from([
+        TestPatch::words(ridley, &[34]),
+        TestPatch::words(door_graphics, &[0]),
+    ]));
     let arrival =
         |bytes: &[u8]| starting_enemy_tiles(Lorom::new(bytes), at, &mut EnemySheets::new());
     let door = |bytes: &[u8]| door_enemy_tiles(Lorom::new(bytes), at, &mut EnemySheets::new());
@@ -508,13 +520,13 @@ fn both_enemy_paths_refuse_incomplete_tiles_in_set_order() {
         Err(Refused::new("door enemy tile set", Why::Layout))
     );
 
-    crate::rom::write_test_words(&mut image, ridley, &[32]);
+    let whole = patched_image(&image, &[TestPatch::words(ridley, &[32])]);
     assert_eq!(
-        arrival(&image),
+        arrival(&whole),
         Err(Refused::new("starting enemy tile set", Why::Unknown))
     );
     assert_eq!(
-        door(&image),
+        door(&whole),
         Err(Refused::new("door enemy tile set", Why::Unknown))
     );
 }
@@ -522,9 +534,7 @@ fn both_enemy_paths_refuse_incomplete_tiles_in_set_order() {
 #[test]
 fn reordered_enemy_rows_keep_their_species_and_route_placement() {
     let set = RomAddress::new(SETS, 0x9000);
-    let mut image = enemy_tile_fixture();
-    crate::rom::write_test_words(
-        &mut image,
+    let image = enemy_tiles_with(Vec::from([TestPatch::words(
         set,
         &[
             CERES_DOOR_PLACE.address().offset,
@@ -533,7 +543,7 @@ fn reordered_enemy_rows_keep_their_species_and_route_placement() {
             0x0120,
             END_OF_SET,
         ],
-    );
+    )]));
     let rom = Lorom::new(&image);
     let mut sheets = EnemySheets::new();
     let arrivals = starting_enemy_tiles(rom, set, &mut sheets).unwrap();
@@ -577,8 +587,7 @@ fn reordered_enemy_rows_keep_their_species_and_route_placement() {
 #[test]
 fn an_empty_enemy_set_only_admits_common_arrival_art() {
     let set = RomAddress::new(SETS, 0x9000);
-    let mut image = enemy_tile_fixture();
-    crate::rom::write_test_words(&mut image, set, &[END_OF_SET]);
+    let image = enemy_tiles_with(Vec::from([TestPatch::words(set, &[END_OF_SET])]));
     let rom = Lorom::new(&image);
     let mut sheets = EnemySheets::new();
     assert_eq!(

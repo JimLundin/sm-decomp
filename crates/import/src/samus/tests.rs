@@ -61,26 +61,36 @@ fn every_imported_figure_maps_back_to_its_own_pose_id() {
 fn every_pose_of_hers_imports_with_its_frames() {
     let cartridge = crate::rom::required_rom();
     let assets = import(cartridge.lorom()).unwrap();
-    assert!(
+    assert_eq!(
         assets
             .clips()
             .iter()
             .map(|clip| clip.figure)
-            .eq(MAP.iter().map(|entry| entry.figure()))
+            .collect::<Vec<Figure>>(),
+        MAP.iter()
+            .map(|entry| entry.figure())
+            .collect::<Vec<Figure>>()
     );
     for entry in MAP {
         let asset = assets.clip(entry.figure()).expect("imported pose");
         assert_eq!(asset.figure, entry.figure());
         assert_ne!(asset.frames.len(), 0, "{:?}", entry.id);
-        assert!(
-            asset.frames.iter().any(|frame| frame.top.is_some()),
+        assert_ne!(
+            asset.frames.iter().position(|frame| frame.top.is_some()),
+            None,
             "{:?}",
             entry.id
         );
     }
     let frames: usize = assets.clips().iter().map(|asset| asset.frames.len()).sum();
-    assert!(frames > assets.sheet.sprites.len());
-    assert!(frames > assets.sheet.uploads.len());
+    assert_eq!(
+        frames.cmp(&assets.sheet.sprites.len()),
+        core::cmp::Ordering::Greater
+    );
+    assert_eq!(
+        frames.cmp(&assets.sheet.uploads.len()),
+        core::cmp::Ordering::Greater
+    );
 }
 
 #[test]
@@ -100,16 +110,23 @@ fn sheet_uploads_preserve_the_queued_ids_and_tile_pixels() {
     for (id, index, picture) in frames {
         let frame = AnimationFrame(u16::try_from(index).unwrap());
         let original = tables.tiles.frame(id, frame);
-        let Some(tiles) = picture.tiles else {
-            assert_eq!(original, None, "{id:?} {frame:?}");
-            continue;
-        };
-        let source_frame = original.unwrap();
-        check_upload(&tables, &body, source_frame.top, tiles.top);
-        assert_eq!(source_frame.bottom.is_some(), tiles.bottom.is_some());
-        if let Some((lower_id, lower_tiles)) = source_frame.bottom.zip(tiles.bottom) {
-            check_upload(&tables, &body, lower_id, lower_tiles);
+        match picture.tiles {
+            None => assert_eq!(original, None, "{id:?} {frame:?}"),
+            Some(tiles) => check_frame_uploads(&tables, &body, original.unwrap(), tiles),
         }
+    }
+}
+
+fn check_frame_uploads(
+    tables: &Tables,
+    body: &SamusAssets,
+    source_frame: super::rom_tables::records::tiles::FrameTiles,
+    tiles: data::assets::samus::FrameTiles,
+) {
+    check_upload(tables, body, source_frame.top, tiles.top);
+    assert_eq!(source_frame.bottom.is_some(), tiles.bottom.is_some());
+    if let Some((lower_id, lower_tiles)) = source_frame.bottom.zip(tiles.bottom) {
+        check_upload(tables, body, lower_id, lower_tiles);
     }
 }
 
@@ -174,8 +191,8 @@ fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
             shifted = shifted.saturating_add(usize::from(usize::from(step.0) != index));
         }
     }
-    assert!(
-        shifted > 0,
+    assert_ne!(
+        shifted, 0,
         "wall jump reaches picture rows after an instruction operand"
     );
 }
