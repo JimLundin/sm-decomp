@@ -81,7 +81,7 @@ fn only_a_kept_clock_skips_art_checks_and_refusals_preserve_both_pictures() {
     let pieces = |n| Spritemap {
         entries: vec![SpritemapEntry::default(); n],
     };
-    let mut art = Figures {
+    let art = Figures {
         frame: pieces(1),
         digits: core::array::from_fn(|digit| pieces(if digit == 9 { 65_536 } else { 1 })),
     };
@@ -100,9 +100,14 @@ fn only_a_kept_clock_skips_art_checks_and_refusals_preserve_both_pictures() {
     clock.publish();
     assert_eq!(clock.published, before.prepared);
 
-    art.digits[9] = pieces(1);
-    art.frame = pieces(65_530);
+    let framed = Figures {
+        frame: pieces(65_530),
+        digits: core::array::from_fn(|_| pieces(1)),
+    };
     let mut restored_clock = before.clone();
-    assert_eq!(restored_clock.prepare(&art, zero()), Err(super::Fault::Hud));
+    assert_eq!(
+        restored_clock.prepare(&framed, zero()),
+        Err(super::Fault::Hud)
+    );
     assert_eq!(restored_clock, before);
 }
