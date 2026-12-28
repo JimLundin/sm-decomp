@@ -186,7 +186,7 @@ impl State {
                     .clone_from(&content.art.palette);
             }
             SceneEvent::StopColourEffects => effects.requests.push(Request::StopAll),
-            SceneEvent::StartColourEffect(effect) => effects.requests.push(Request::Start(*effect)),
+            &SceneEvent::StartColourEffect(effect) => effects.requests.push(Request::Start(effect)),
             SceneEvent::InstallMapDrawing {
                 drawing,
                 region: MapRegion::Upper,

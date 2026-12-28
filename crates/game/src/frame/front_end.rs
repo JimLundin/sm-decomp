@@ -28,7 +28,7 @@ impl Screens {
 
     pub(super) fn recipient(&self) -> OpeningRecipient {
         match &self.screen {
-            Screen::Title(title) => OpeningRecipient::from_title(*title),
+            &Screen::Title(title) => OpeningRecipient::from_title(title),
             Screen::FileSelect(file) => OpeningRecipient::from_file_select(file.menu),
             Screen::Options(options) => OpeningRecipient::Options(options.menu.stage),
             Screen::Intro(intro) => OpeningRecipient::Intro(intro.publication()),

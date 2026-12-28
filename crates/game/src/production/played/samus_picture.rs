@@ -11,8 +11,8 @@ use crate::production::played::Inputs;
 use player::PlayerReport;
 
 impl BodyContent for Content {
-    fn mounted_frame(&self, look: &BodyLook) -> Option<&MountedFrame> {
-        self.appearance.frame(*look)
+    fn mounted_frame(&self, &look: &BodyLook) -> Option<&MountedFrame> {
+        self.appearance.frame(look)
     }
 
     fn half_height(&self, figure: &Figure) -> Option<u16> {

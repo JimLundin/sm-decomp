@@ -59,8 +59,8 @@ impl AppearanceContent {
 }
 
 impl player::appearance::AppearanceContent for AppearanceContent {
-    fn clip(&self, figure: &Figure) -> Option<&Clip> {
-        self.get(*figure)
+    fn clip(&self, &figure: &Figure) -> Option<&Clip> {
+        self.get(figure)
     }
 
     fn paces(&self) -> &Paces {

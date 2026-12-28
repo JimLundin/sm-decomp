@@ -131,7 +131,7 @@ impl PowerContent {
             return Err(Fault::Trail);
         };
         match self.assets.power.trails.get(usize::from(index)) {
-            Some(asset::TrailAppearance::PowerBeam(offsets)) => Ok(*offsets),
+            Some(&asset::TrailAppearance::PowerBeam(offsets)) => Ok(offsets),
             Some(asset::TrailAppearance::Inactive) | None => Err(Fault::Trail),
         }
     }
