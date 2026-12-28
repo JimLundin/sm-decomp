@@ -260,13 +260,8 @@ impl State {
     ) -> Result<FrameReport, Fault> {
         let mut next = self.clone();
         let mut next_clock = *clock;
-        let mut save = cartridge.clone();
         let cut = frame.end.work.cut();
-        if cut == CutEnd::Finished
-            && let Some(work) = ahead_of_screen(self)
-        {
-            save.frame_end(format, work, CutEnd::Finished)?;
-        }
+        let mut save = self.saved_ahead(cartridge, format, cut)?;
         let answers = LiveAnswers {
             cartridge: &save,
             intro: frame.intro,
@@ -286,11 +281,29 @@ impl State {
             let receipt = save.frame_end_report(format, work, cut)?;
             report.cartridge_work = Some((work, receipt));
         }
-        report.cartridge_boot = self.finish_boot(&next, &mut save, format)?;
+        let cartridge_boot = self.finish_boot(&next, &mut save, format)?;
         *self = next;
         *clock = next_clock;
         *cartridge = save;
-        Ok(report)
+        Ok(FrameReport {
+            cartridge_boot,
+            ..report
+        })
+    }
+
+    fn saved_ahead(
+        &self,
+        cartridge: &Cartridge,
+        format: &Format,
+        cut: CutEnd,
+    ) -> Result<Cartridge, Fault> {
+        let mut save = cartridge.clone();
+        if cut == CutEnd::Finished
+            && let Some(work) = ahead_of_screen(self)
+        {
+            save.frame_end(format, work, CutEnd::Finished)?;
+        }
+        Ok(save)
     }
 
     fn work_after_unfinished(
