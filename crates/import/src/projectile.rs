@@ -107,7 +107,7 @@ fn muzzles(read: Reader<'_>) -> Result<Vec<Muzzle>, Refused> {
     Ok(muzzles.list)
 }
 
-fn impact(read: Reader<'_>, pools: &mut Pools<'_>) -> Result<Clip, Refused> {
+fn impact(read: Reader<'_>, pools: &mut Pools) -> Result<Clip, Refused> {
     let impact = pools.clip(read, read.word(Place::new(SHOTS, 0x867b))?, ClipId::Impact)?;
     if impact.end == ClipEnding::Remove {
         Ok(impact)
@@ -125,7 +125,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
     let descriptor = Place::new(SHOTS, damage_reader.word(Place::new(SHOTS, 0x83c1))?);
     let damage = Damage::try_from(damage_reader.word(descriptor)?)
         .map_err(|_| damage_reader.refused(Why::Range))?;
-    let mut pools = Pools::new(damage_reader);
+    let mut pools = Pools::default();
     let flight = headings(damage_reader, |heading| {
         let name = format!("power beam flight {heading:?}");
         let beam_reader = damage_reader.record(&name);
@@ -234,8 +234,9 @@ enum TrailSource {
     IntroMissile,
 }
 
-struct Pools<'a> {
-    sheet: SheetBuilder<'a>,
+#[derive(Default)]
+struct Pools {
+    sheet: SheetBuilder,
     clip_places: Vec<ClipPlaces>,
     trails: Vec<TrailAppearance>,
 }
@@ -286,15 +287,7 @@ fn flight_trail(read: Reader<'_>, heading: FiringDirection) -> Result<TrailAppea
     }))
 }
 
-impl<'a> Pools<'a> {
-    fn new(read: Reader<'a>) -> Self {
-        Self {
-            sheet: SheetBuilder::new(read),
-            clip_places: Vec::new(),
-            trails: Vec::new(),
-        }
-    }
-
+impl Pools {
     fn trail(
         &mut self,
         read: Reader<'_>,
@@ -342,29 +335,58 @@ impl<'a> Pools<'a> {
         start: u16,
         source: &TrailSource,
     ) -> Result<ImportedClip, Refused> {
-        let mut list = FrameList::new(read, Place::new(SHOTS, start), 4, SHOTS);
-        let mut frames = Vec::new();
-        let mut starts = Vec::new();
-        let end = loop {
-            let at = list.place();
-            let frame = match list.entry()? {
-                Entry::Control(0x822f) => break ClipEnding::Remove,
-                Entry::Control(0x8239) => break repeat_from(read, at, &starts)?,
-                Entry::Control(_) => return Err(read.refused(Why::Unknown)),
-                Entry::Frame(frame) => frame,
-            };
-            let &[x, y, trail_low, trail_high] = read
-                .bytes(read.advance(at, 4)?, 4)?
-                .first_chunk()
-                .ok_or_else(|| read.refused(Why::Outside))?;
-            let selector = u16::from_le_bytes([trail_low, trail_high]);
-            let trail_appearance = match source {
-                &TrailSource::PowerBeam(id) => self.trail(read, id, selector)?,
-                TrailSource::IntroMissile => TrailAppearanceId(0),
-            };
-            let picture = self.sheet.picture(frame.picture, read.name())?;
-            starts.push(at.offset);
-            frames.push(Frame {
+        let mut list = FrameList::new(Place::new(SHOTS, start), 4, SHOTS);
+        let rows = std::iter::repeat(())
+            .scan(&mut list, |rows, ()| self.next_row(read, rows, source))
+            .collect::<Result<Vec<ClipRow>, Refused>>()?;
+        let starts: Vec<u16> = rows.iter().map(|row| row.start).collect();
+        let end = clip_end(read, list.place(), &starts)?;
+        if rows.is_empty() {
+            Err(read.refused(Why::Layout))
+        } else {
+            Ok(ImportedClip {
+                clip: Clip {
+                    frames: rows.into_iter().map(|row| row.frame).collect(),
+                    end,
+                },
+                frame_addresses: starts,
+                end_address: list.place().offset,
+            })
+        }
+    }
+
+    fn next_row(
+        &mut self,
+        read: Reader<'_>,
+        list: &mut FrameList,
+        source: &TrailSource,
+    ) -> Option<Result<ClipRow, Refused>> {
+        self.clip_row(read, list, source).transpose()
+    }
+
+    fn clip_row(
+        &mut self,
+        read: Reader<'_>,
+        list: &mut FrameList,
+        source: &TrailSource,
+    ) -> Result<Option<ClipRow>, Refused> {
+        let at = list.place();
+        let Entry::Frame(frame) = list.entry(read)? else {
+            return Ok(None);
+        };
+        let &[x, y, trail_low, trail_high] = read
+            .bytes(read.advance(at, 4)?, 4)?
+            .first_chunk()
+            .ok_or_else(|| read.refused(Why::Outside))?;
+        let selector = u16::from_le_bytes([trail_low, trail_high]);
+        let trail_appearance = match source {
+            &TrailSource::PowerBeam(id) => self.trail(read, id, selector)?,
+            TrailSource::IntroMissile => TrailAppearanceId(0),
+        };
+        let picture = self.sheet.picture(read, frame.picture)?;
+        Ok(Some(ClipRow {
+            start: at.offset,
+            frame: Frame {
                 hold: FrameHold::try_from(frame.hold).map_err(|_| read.refused(Why::Range))?,
                 picture,
                 radius: Pair {
@@ -372,17 +394,21 @@ impl<'a> Pools<'a> {
                     y: Radius(y),
                 },
                 trail_appearance,
-            });
-        };
-        if frames.is_empty() {
-            Err(read.refused(Why::Layout))
-        } else {
-            Ok(ImportedClip {
-                clip: Clip { frames, end },
-                frame_addresses: starts,
-                end_address: list.place().offset,
-            })
-        }
+            },
+        }))
+    }
+}
+
+struct ClipRow {
+    start: u16,
+    frame: Frame,
+}
+
+fn clip_end(read: Reader<'_>, at: Place, starts: &[u16]) -> Result<ClipEnding, Refused> {
+    match read.word(at)? {
+        0x822f => Ok(ClipEnding::Remove),
+        0x8239 => repeat_from(read, at, starts),
+        _ => Err(read.refused(Why::Unknown)),
     }
 }
 

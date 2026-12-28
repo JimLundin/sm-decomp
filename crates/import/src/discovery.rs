@@ -161,35 +161,34 @@ impl Clip {
 
 struct SceneReader<'a> {
     read: Reader<'a>,
-    drawings: SheetBuilder<'a>,
+    drawings: SheetBuilder,
 }
 
-impl<'a> SceneReader<'a> {
+impl SceneReader<'_> {
     fn value(&self, at: u16) -> Result<u16, Refused> {
         self.read.word(Place::new(LIST_BANK, at))
     }
 
     fn picture(&mut self, at: u16) -> Result<DrawingRef, Refused> {
         let address = Place::new(ART_BANK, self.value(at)?);
-        let data::assets::samus::SpriteId(id) = self.drawings.drawing(address, self.read.name())?;
+        let data::assets::samus::SpriteId(id) = self.drawings.drawing(self.read, address)?;
         Ok(DrawingRef(id))
     }
 
     fn frame(&mut self, at: u16) -> Result<Frame, Refused> {
-        let mut list = self.frame_list(at);
+        let mut list = Self::frame_list(at);
         self.read_frame(&mut list)
     }
 
-    const fn frame_list(&self, at: u16) -> FrameList<'a> {
-        FrameList::new(self.read, Place::new(LIST_BANK, at), 0, ART_BANK)
+    const fn frame_list(at: u16) -> FrameList {
+        FrameList::new(Place::new(LIST_BANK, at), 0, ART_BANK)
     }
 
-    fn read_frame(&mut self, list: &mut FrameList<'_>) -> Result<Frame, Refused> {
-        let frame = list.frame()?;
+    fn read_frame(&mut self, list: &mut FrameList) -> Result<Frame, Refused> {
+        let frame = list.frame(self.read)?;
         let hold = Frames::new(frame.duration(self.read)?.get())
             .ok_or_else(|| self.read.record("discovery hold").refused(Why::Range))?;
-        let data::assets::samus::SpriteId(id) =
-            self.drawings.drawing(frame.picture, self.read.name())?;
+        let data::assets::samus::SpriteId(id) = self.drawings.drawing(self.read, frame.picture)?;
         Ok(Frame {
             picture: DrawingRef(id),
             hold,
@@ -197,7 +196,7 @@ impl<'a> SceneReader<'a> {
     }
 
     fn clip(&mut self, at: u16, count: u16) -> Result<Clip, Refused> {
-        let mut list = self.frame_list(at);
+        let mut list = Self::frame_list(at);
         let first = self.read_frame(&mut list)?;
         let rest = (1..count)
             .map(|_| self.read_frame(&mut list))
@@ -401,7 +400,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let read = Reader::new(rom, "discovery");
     let mut scene_reader = SceneReader {
         read,
-        drawings: SheetBuilder::new(read),
+        drawings: SheetBuilder::default(),
     };
     let home = scene_reader.point(0xa8d6, 0xa8dc)?;
     if home == scene_reader.point(0xba4c, 0xba52)? {
