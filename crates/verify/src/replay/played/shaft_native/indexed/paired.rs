@@ -284,16 +284,17 @@ struct HallSeed {
 #[ignore = "pinned record cache and player ROM"]
 fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
     let fixture = tests::RoomFixture::load()?;
-    let (mut run, mut rows, mut previous) = fixture.start(super::super::HALL, 0)?;
-    let mut controller = seed_controller(&previous)?;
+    let (mut run, mut rows, previous) = fixture.start(super::super::HALL, 0)?;
+    let controller = seed_controller(&previous)?;
     run.picture_scope = PictureScope::ShaftActors;
     let mut checked_pictures = 0_usize;
+    let mut cursor = super::super::super::RoomTurnCursor::new(previous, controller);
     for cut in 1..=434 {
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
         let turn = Turn {
-            controller,
-            previous: &previous,
+            controller: cursor.controller,
+            previous: &cursor.previous,
             current: &current,
             cut,
             place: place.borrowed(),
@@ -339,8 +340,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
             );
             run.paired_gameplay = Some(Witness::new(&run, cut, Some(front))?);
         }
-        controller = controller.read(&current);
-        previous = current;
+        cursor.finish(current);
     }
     let pair = run.paired_gameplay.expect("shaft pair admitted at cut 224");
     let front = pair.front.expect("combined discarded writers");
@@ -366,20 +366,21 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
 #[ignore = "pinned record cache and player ROM"]
 fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outcome> {
     let fixture = tests::RoomFixture::load()?;
-    let (mut run, mut rows, mut previous) = fixture.start("chain-any-0009-DFD7", 0)?;
-    let mut controller = seed_controller(&previous)?;
+    let (mut run, mut rows, previous) = fixture.start("chain-any-0009-DFD7", 0)?;
+    let controller = seed_controller(&previous)?;
     let front = FrontScrollEvidence::start(
         PictureScope::default(),
         run.view()?.video.video.batch.registers.scroll[0],
     );
     run.paired_gameplay = Some(Witness::new(&run, 0, Some(front))?);
     let mut history_checks = 0_usize;
+    let mut cursor = super::super::super::RoomTurnCursor::new(previous, controller);
     for cut in 1..=331 {
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
         let turn = Turn {
-            controller,
-            previous: &previous,
+            controller: cursor.controller,
+            previous: &cursor.previous,
             current: &current,
             cut,
             place: place.borrowed(),
@@ -391,8 +392,7 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         if cut == 291 {
             restore_front_pair(&mut run, cut)?;
         }
-        controller = controller.read(&current);
-        previous = current;
+        cursor.finish(current);
     }
     let resumed = resumed_ordinary(&run)
         .filter(|cut| *cut == 331)
@@ -467,18 +467,19 @@ fn check_jump(turn: &Turn<'_>, run: &Run<'_>) -> Result<usize, Outcome> {
 #[ignore = "pinned record cache and player ROM"]
 fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), Outcome> {
     let fixture = tests::RoomFixture::load()?;
-    let (mut run, mut rows, mut previous) = fixture.start("any-ceres-arrival", 0)?;
-    let mut controller = seed_controller(&previous)?;
+    let (mut run, mut rows, previous) = fixture.start("any-ceres-arrival", 0)?;
+    let controller = seed_controller(&previous)?;
     assert!(run.view()?.state.arrival.preparing());
     run.paired_gameplay = Some(Witness::new(&run, 0, None)?);
     let initial = run.view()?.video.video.memory.clone();
     let initial_light = run.view()?.video.video.committed.brightness;
+    let mut cursor = super::super::super::RoomTurnCursor::new(previous, controller);
     for cut in 1..=222 {
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
         let _ = Turn {
-            controller,
-            previous: &previous,
+            controller: cursor.controller,
+            previous: &cursor.previous,
             current: &current,
             cut,
             place: place.borrowed(),
@@ -500,8 +501,7 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
                 run.view()?.video.staged_enemy_tiles()
             );
         }
-        controller = controller.read(&current);
-        previous = current;
+        cursor.finish(current);
     }
     assert!(!run.view()?.state.arrival.preparing());
     assert!(run.view()?.video.standard_objects().is_some());
@@ -515,14 +515,15 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
 #[ignore = "pinned record cache and player ROM"]
 fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(), Outcome> {
     let fixture = tests::RoomFixture::load()?;
-    let (mut run, mut rows, mut previous) = fixture.start(super::super::HALL, 0)?;
-    let mut controller = seed_controller(&previous)?;
+    let (mut run, mut rows, previous) = fixture.start(super::super::HALL, 0)?;
+    let controller = seed_controller(&previous)?;
+    let mut cursor = super::super::super::RoomTurnCursor::new(previous, controller);
     for cut in 1..=442 {
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
         let turn = Turn {
-            controller,
-            previous: &previous,
+            controller: cursor.controller,
+            previous: &cursor.previous,
             current: &current,
             cut,
             place: place.borrowed(),
@@ -535,8 +536,7 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
             ));
             error
         })?;
-        controller = controller.read(&current);
-        previous = current;
+        cursor.finish(current);
     }
     run.paired_gameplay = Some(Witness::new(&run, 442, None)?);
     let initial_light = run.view()?.video.video.committed.brightness;
@@ -544,8 +544,8 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
         let turn = Turn {
-            controller,
-            previous: &previous,
+            controller: cursor.controller,
+            previous: &cursor.previous,
             current: &current,
             cut,
             place: place.borrowed(),
@@ -567,8 +567,7 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
             right.video.video.committed.brightness, initial_light,
             "discarded Blackout brightness at {cut}"
         );
-        controller = controller.read(&current);
-        previous = current;
+        cursor.finish(current);
     }
     let pair = run.paired_gameplay.as_ref().expect("live Blackout pair");
     assert!(run.view()?.state.blackout.is_some());

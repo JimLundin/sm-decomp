@@ -1,5 +1,5 @@
 use super::rows::RowLocation;
-use super::{Run, open_rows, ordinary, read_lock, seed_controller};
+use super::{Run, open_rows, ordinary, read_lock};
 use crate::replay::result::Outcome;
 use game::production::played::station::ActorFault;
 use game::production::played::{Fault, Outputs};
@@ -24,10 +24,10 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
     let content = ordinary::Content::load(&sources.rom)?;
     let mut rows = open_rows(&sources, &lock, RETURN)?;
     let start = 1270_u64;
-    let mut previous = rows.record(start)?;
+    let previous = rows.record(start)?;
     let witnesses = crate::replay::played::witnesses::indexed()?;
     let mut live = Run::from_record(&previous, &content, &witnesses)?;
-    let mut controller = seed_controller(&previous)?;
+    let mut cursor = super::RoomTurnCursor::seeded(previous)?;
     let mut restored: Vec<Restored<'_>> = Vec::new();
     let mut placement = Vec::new();
     let mut reach = Vec::new();
@@ -37,7 +37,8 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
     let mut suffix_cuts = 0_usize;
     for cut in start.saturating_add(1)..=SHAFT_START + 165 {
         let current = rows.record(cut)?;
-        assert_eq!(current.video_frame, previous.video_frame.wrapping_add(1));
+        let expected_frame = cursor.previous.video_frame.wrapping_add(1);
+        assert_eq!(current.video_frame, expected_frame);
         let located = rows.place(cut)?;
         let place = located.borrowed();
         let RowLocation {
@@ -45,8 +46,8 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
             local_cut: local,
         } = place;
         let turn = super::rows::Turn {
-            controller,
-            previous: &previous,
+            controller: cursor.controller,
+            previous: &cursor.previous,
             current: &current,
             cut,
             place,
@@ -106,8 +107,7 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
                 run: live.restore_room(cut)?,
             });
         }
-        controller = controller.read(&current);
-        previous = current;
+        cursor.finish(current);
     }
 
     assert_eq!(placement, [HALL_START + 169]);

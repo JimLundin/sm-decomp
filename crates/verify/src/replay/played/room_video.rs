@@ -548,14 +548,15 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
         run.through(&mut rows, Playback::new(seed, controller, 1..=169))?,
         ReplayStop::expected_end(169)
     );
-    let mut previous = rows.record(169)?;
-    let mut previous_controller = seed_controller(&previous)?;
+    let previous = rows.record(169)?;
+    let previous_controller = seed_controller(&previous)?;
+    let mut cursor = super::RoomTurnCursor::new(previous, previous_controller);
     for cut in 170..=233 {
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
         let turn = super::rows::Turn {
-            controller: previous_controller,
-            previous: &previous,
+            controller: cursor.controller,
+            previous: &cursor.previous,
             current: &current,
             cut,
             place: place.borrowed(),
@@ -584,7 +585,7 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
             wrapped.committed.scroll[1] = shifted(wrapped.committed.scroll[1]);
             compare_shaft_bg2_scroll(&wrapped, &current, cut)?;
 
-            let [x, y] = previous.ppu.bg_scroll[1];
+            let [x, y] = cursor.previous.ppu.bg_scroll[1];
             wrapped.committed.scroll[1] = game::state::video::Scroll { x, y };
             assert_eq!(
                 compare_shaft_bg2_scroll(&wrapped, &current, cut),
@@ -595,8 +596,7 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
                 "a missed latch changes the back picture",
             );
         }
-        previous_controller = previous_controller.read(&current);
-        previous = current;
+        cursor.finish(current);
     }
     Ok(())
 }
@@ -1034,18 +1034,19 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
     let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
     let content = run.content;
     let art = (content.rom.lorom(), &content.assets.standing_samus);
-    let mut controller = seed_controller(&seed)?;
-    let mut previous = seed;
+    let controller = seed_controller(&seed)?;
+    let previous = seed;
     let first_locked = 4922;
     let final_overrun = 4996;
     let vents = &content.assets.looks.shaft_vents.figures;
     let mut retained = 24;
+    let mut cursor = super::RoomTurnCursor::new(previous, controller);
     for cut in 1..=final_overrun {
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
         let _ = run.step(&super::rows::Turn {
-            controller,
-            previous: &previous,
+            controller: cursor.controller,
+            previous: &cursor.previous,
             current: &current,
             cut,
             place: place.borrowed(),
@@ -1068,14 +1069,13 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
             let video = &run.view()?.video.video;
             compare_live(video, &current, art, local)?;
             super::steam::mounted_picture::compare_live_written(
-                (&previous, &current),
+                (&cursor.previous, &current),
                 &run.view().unwrap().video.video,
                 vents,
                 &mut retained,
             )?;
         }
-        controller = controller.read(&current);
-        previous = current;
+        cursor.finish(current);
     }
     assert!(
         matches!(&run.view().unwrap().state.blackout, Some(blackout) if blackout.awaits_blank())

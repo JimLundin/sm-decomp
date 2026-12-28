@@ -114,19 +114,20 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
     let sources = tests::sources();
     let lock = read_lock(&sources)?;
     let mut rows = open_rows(&sources, &lock, HALL)?;
-    let mut previous = rows.record(0)?;
-    let mut controller = seed_controller(&previous)?;
+    let previous = rows.record(0)?;
+    let controller = seed_controller(&previous)?;
     let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed()?;
     let mut run = Run::from_record(&previous, &content, &witnesses)?;
     let mut restored = Vec::new();
     let mut slot_checks = 0_usize;
+    let mut cursor = super::super::RoomTurnCursor::new(previous, controller);
     for cut in 1..=518 {
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
         let turn = super::super::rows::Turn {
-            controller,
-            previous: &previous,
+            controller: cursor.controller,
+            previous: &cursor.previous,
             current: &current,
             cut,
             place: place.borrowed(),
@@ -157,8 +158,7 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
         if matches!(cut, 241 | 285) {
             restored.push(restore_effects(&run, cut));
         }
-        controller = controller.read(&current);
-        previous = current;
+        cursor.finish(current);
     }
     assert_eq!(slot_checks, 5292);
     Ok(())

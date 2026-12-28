@@ -1901,6 +1901,32 @@ mod saved_arrival;
 const TEST_REPOSITORY_ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
 #[cfg(test)]
+struct RoomTurnCursor {
+    previous: oracle_record::FrameRecord,
+    controller: Controller,
+}
+
+#[cfg(test)]
+impl RoomTurnCursor {
+    const fn new(previous: oracle_record::FrameRecord, controller: Controller) -> Self {
+        Self {
+            previous,
+            controller,
+        }
+    }
+
+    fn seeded(previous: oracle_record::FrameRecord) -> Result<Self, Outcome> {
+        let controller = seed_controller(&previous)?;
+        Ok(Self::new(previous, controller))
+    }
+
+    fn finish(&mut self, current: oracle_record::FrameRecord) {
+        self.controller = self.controller.read(&current);
+        self.previous = current;
+    }
+}
+
+#[cfg(test)]
 pub(crate) mod tests;
 
 #[cfg(test)]
