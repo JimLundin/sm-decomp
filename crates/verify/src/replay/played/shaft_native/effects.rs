@@ -46,23 +46,24 @@ fn culled_particle(frame: &Frame<'_>) -> Result<ParticleSpawn, Outcome> {
     let left = word(frame.previous, 0x0911)?;
     let top = word(frame.previous, 0x0915)?;
     if x.wrapping_sub(left) < 256 && y.wrapping_sub(top) < 256 {
-        return Err(data_failure(
+        Err(data_failure(
             Some(frame.cut),
             "missing shaft burst inside view",
-        ));
-    }
-    let kind = if word(frame.current, 0x05e5)? < 16_384 {
-        RumbleParticle::Smoke
+        ))
     } else {
-        RumbleParticle::SmallExplosion
-    };
-    Ok(ParticleSpawn {
-        kind,
-        centre: Pair {
-            x: Wrapping(x),
-            y: Wrapping(y),
-        },
-    })
+        let kind = if word(frame.current, 0x05e5)? < 16_384 {
+            RumbleParticle::Smoke
+        } else {
+            RumbleParticle::SmallExplosion
+        };
+        Ok(ParticleSpawn {
+            kind,
+            centre: Pair {
+                x: Wrapping(x),
+                y: Wrapping(y),
+            },
+        })
+    }
 }
 
 fn burst(

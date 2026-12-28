@@ -109,10 +109,11 @@ impl Reading {
             position: self.position,
             phase,
         };
-        if vent.shown_puff_figure(programs) != self.puff() {
-            return Err(invalid());
+        if vent.shown_puff_figure(programs) == self.puff() {
+            Ok(vent)
+        } else {
+            Err(invalid())
         }
-        Ok(vent)
     }
 }
 
@@ -200,26 +201,28 @@ fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
         _ => return Err(bad()),
     };
     let visible = matches!(picture, Picture::Placed(_) | Picture::Puff { .. });
-    if (read(source::ENEMY_PROPERTIES)? & 0x0500 == 0) != visible {
-        return Err(bad());
+    if (read(source::ENEMY_PROPERTIES)? & 0x0500 == 0) == visible {
+        Ok(Reading {
+            facing,
+            position: Pair {
+                x: Wrapping(read(source::ENEMY_X_POS)?),
+                y: Wrapping(read(source::ENEMY_Y_POS)?),
+            },
+            picture,
+        })
+    } else {
+        Err(bad())
     }
-    Ok(Reading {
-        facing,
-        position: Pair {
-            x: Wrapping(read(source::ENEMY_X_POS)?),
-            y: Wrapping(read(source::ENEMY_Y_POS)?),
-        },
-        picture,
-    })
 }
 
 fn puff_figure(figure: u16, first_figure: u16) -> Option<PuffFigure> {
     let offset = figure.checked_sub(first_figure)?;
-    if !offset.is_multiple_of(10) {
-        return None;
+    if offset.is_multiple_of(10) {
+        let index = u8::try_from((offset / 10).saturating_add(1)).ok()?;
+        PuffFigure::new(index)
+    } else {
+        None
     }
-    let index = u8::try_from((offset / 10).saturating_add(1)).ok()?;
-    PuffFigure::new(index)
 }
 
 pub(crate) fn expected(wram: &[u8]) -> Result<Observation, Outcome> {

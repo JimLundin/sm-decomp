@@ -254,13 +254,14 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
 
 #[cfg(test)]
 fn compared_strip(cut: u64, name: &str, expected: &[u16], actual: &[u16]) -> Result<(), Outcome> {
-    if actual != expected {
-        return Err(Outcome::Difference {
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
             cut,
             field: format!("ordinary-samus-strips.{name}"),
-        });
+        })
     }
-    Ok(())
 }
 
 #[cfg(test)]

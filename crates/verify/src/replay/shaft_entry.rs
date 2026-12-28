@@ -321,22 +321,23 @@ impl Aperture {
         let format = TiledFormat::read(mode)?;
         let tiles = HUD_BACKGROUNDS.map(|background| self.tile_size(mode, background));
         if tiles.iter().all(Option::is_none) {
-            return None;
+            None
+        } else {
+            let bg3_priority = match (
+                matches!(format, TiledFormat::ThreePalettedBackgrounds)
+                    && [self.main, self.sub].into_iter().any(bg3_competes),
+                BackgroundMode::read(mode).has_usual_bg3(),
+            ) {
+                (true, true) => Some(Bg3Placement::Usual),
+                (true, false) => Some(Bg3Placement::Front),
+                (false, _) => None,
+            };
+            Some(Layout::Tiled {
+                format,
+                tiles,
+                bg3_priority,
+            })
         }
-        let bg3_priority = match (
-            matches!(format, TiledFormat::ThreePalettedBackgrounds)
-                && [self.main, self.sub].into_iter().any(bg3_competes),
-            BackgroundMode::read(mode).has_usual_bg3(),
-        ) {
-            (true, true) => Some(Bg3Placement::Usual),
-            (true, false) => Some(Bg3Placement::Front),
-            (false, _) => None,
-        };
-        Some(Layout::Tiled {
-            format,
-            tiles,
-            bg3_priority,
-        })
     }
 
     fn tile_size(

@@ -33,20 +33,21 @@ pub(crate) fn check_receiving(
             scenes::zebes::content::SubtitleChoice::WithJapanese
         ) != (word(current, 0x09e2)? != 0)
     {
-        return Err(Outcome::Difference {
+        Err(Outcome::Difference {
             cut,
             field: "departure.schedule".to_owned(),
-        });
+        })
+    } else {
+        super::compared(
+            cut,
+            &[
+                landing_site::observed_work(landing_site::opening_work(current)?)?,
+                landing_site::light(&crate::ppu::registers(&current.ppu)),
+            ],
+            &[
+                landing_site::upload(run.carry.landing.phase())?,
+                landing_site::light(&video.committed),
+            ],
+        )
     }
-    super::compared(
-        cut,
-        &[
-            landing_site::observed_work(landing_site::opening_work(current)?)?,
-            landing_site::light(&crate::ppu::registers(&current.ppu)),
-        ],
-        &[
-            landing_site::upload(run.carry.landing.phase())?,
-            landing_site::light(&video.committed),
-        ],
-    )
 }

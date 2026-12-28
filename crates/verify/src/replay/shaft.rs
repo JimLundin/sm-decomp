@@ -78,23 +78,24 @@ fn pad(wram: &[u8], slot: u16) -> Result<RecordedPad, Outcome> {
         SECOND_LOOK => Some(AlternatingLook::Second),
         _ => return Err(unsupported("Ceres pad's picture")),
     };
-    if matches!(at, At::On(_)) != look.is_some() {
-        return Err(unsupported("Ceres pad's instruction and look"));
-    }
-    let hold = Frames::new(word(wram, HOLD.wrapping_add(slot))?)
-        .ok_or_else(|| unsupported("Ceres pad's picture hold"))?;
-    Ok(RecordedPad {
-        pad: Pad {
-            wait,
-            position: position(wram, slot)?,
-            cursor: Cursor {
-                at,
-                hold,
-                counter: None,
+    if matches!(at, At::On(_)) == look.is_some() {
+        let hold = Frames::new(word(wram, HOLD.wrapping_add(slot))?)
+            .ok_or_else(|| unsupported("Ceres pad's picture hold"))?;
+        Ok(RecordedPad {
+            pad: Pad {
+                wait,
+                position: position(wram, slot)?,
+                cursor: Cursor {
+                    at,
+                    hold,
+                    counter: None,
+                },
             },
-        },
-        look,
-    })
+            look,
+        })
+    } else {
+        Err(unsupported("Ceres pad's instruction and look"))
+    }
 }
 
 pub(crate) fn pad_and_cover(wram: &[u8], program: &PadProgram) -> Result<PadAndCover, Outcome> {

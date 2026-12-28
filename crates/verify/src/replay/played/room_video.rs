@@ -164,13 +164,14 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
 #[cfg(test)]
 fn compare_beam_upload(video: &Video, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
     let beam = 0x6300..0x6380;
-    if video.memory.vram.as_slice().get(beam.clone()) != record.vram.get(beam) {
-        return Err(Outcome::Difference {
+    if video.memory.vram.as_slice().get(beam.clone()) == record.vram.get(beam) {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
             cut,
             field: "room-video.beam-tiles".into(),
-        });
+        })
     }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -296,13 +297,14 @@ pub(crate) fn compare_shaft_bg2_scroll(
         });
     }
     let live = video.committed.scroll[1];
-    if shaft_back_offset([live.x, live.y]) != shaft_back_offset(record.ppu.bg_scroll[1]) {
-        return Err(Outcome::Difference {
+    if shaft_back_offset([live.x, live.y]) == shaft_back_offset(record.ppu.bg_scroll[1]) {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
             cut,
             field: "room-video.shaft-bg2-scroll".into(),
-        });
+        })
     }
-    Ok(())
 }
 
 pub(super) const fn shaft_back_offset([x, y]: [u16; 2]) -> [u16; 2] {

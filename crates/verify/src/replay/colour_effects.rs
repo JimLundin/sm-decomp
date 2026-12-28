@@ -136,15 +136,16 @@ impl Definition {
             return Ok(clip::START.at);
         }
         if hold.get() > self.hold {
-            return Err(data_failure(None, "recorded colour effect timer"));
+            Err(data_failure(None, "recorded colour effect timer"))
+        } else {
+            pointer
+                .checked_sub(self.first_sample)
+                .filter(|offset| offset.checked_rem(self.sample_size) == Some(0))
+                .and_then(|offset| offset.checked_div(self.sample_size))
+                .filter(|shown| (1..=self.samples).contains(shown))
+                .map(|shown| At::On(StepIndex(usize::from(shown.saturating_sub(1)))))
+                .ok_or_else(|| data_failure(None, "recorded colour effect pointer"))
         }
-        pointer
-            .checked_sub(self.first_sample)
-            .filter(|offset| offset.checked_rem(self.sample_size) == Some(0))
-            .and_then(|offset| offset.checked_div(self.sample_size))
-            .filter(|shown| (1..=self.samples).contains(shown))
-            .map(|shown| At::On(StepIndex(usize::from(shown.saturating_sub(1)))))
-            .ok_or_else(|| data_failure(None, "recorded colour effect pointer"))
     }
 }
 
