@@ -1202,8 +1202,12 @@ fn oracle_save(id: &str, row: &str, owner: &mut SaveFiles<Fixture>, run: &RunSna
     if row == "any-ceres-arrival" {
         let handing_on = FrameOfWork::Flight(FlightFrame::HandsOn);
         assert_eq!(work(owner, handing_on), SaveWork::Saved, "{id}");
-        return;
+    } else {
+        escape_save(owner, run);
     }
+}
+
+fn escape_save(owner: &mut SaveFiles<Fixture>, run: &RunSnapshot) {
     let cut = SaveCut::CeresEscape {
         area: Area::Crateria,
         station: StationId(0),

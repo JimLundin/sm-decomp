@@ -456,11 +456,12 @@ impl RequestExpectation {
     });
 
     fn reject(&mut self, index: usize, status: Self) -> Result<(), OutcomeFault> {
-        if !matches!(self, Self::Admitted(_)) {
-            return Err(OutcomeFault::ConflictingRequest(index));
+        if matches!(self, Self::Admitted(_)) {
+            *self = status;
+            Ok(())
+        } else {
+            Err(OutcomeFault::ConflictingRequest(index))
         }
-        *self = status;
-        Ok(())
     }
 
     fn pieces(
