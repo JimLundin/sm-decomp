@@ -64,6 +64,6 @@ fn inactive_history_survives_admission_and_an_effect_replacement() {
     };
     let mut group = AdmittedGroup::restore(state.clone(), &clips).unwrap();
     assert_eq!(GroupState::from(group.clone()), state);
-    group.prepare(cue, &clips[&cue]);
+    group.prepare(cue, clips.get(&cue).expect("the prepared clip"));
     assert_eq!(GroupState::from(group).history, state.history);
 }

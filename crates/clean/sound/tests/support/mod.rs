@@ -174,7 +174,11 @@ pub(crate) fn effect_vector(row: &EffectRow, mix: &SongMix) {
                 id,
                 "after_release",
                 row.after_release,
-                audio.history[identity].remaining(),
+                audio
+                    .history
+                    .get(identity)
+                    .expect("a release memory for each part")
+                    .remaining(),
             );
             agree(
                 id,

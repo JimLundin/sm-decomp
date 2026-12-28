@@ -258,6 +258,6 @@ fn history_fixture_requires_a_paired_step() {
         ),
     ] {
         let error = toml::from_str::<HistoryRow>(&raw).err().unwrap();
-        assert!(error.to_string().contains(expected_error), "{error}");
+        assert_ne!(error.to_string().find(expected_error), None, "{error}");
     }
 }

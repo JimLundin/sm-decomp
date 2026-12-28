@@ -366,8 +366,9 @@ fn transport_requires_cases_in_each_family() {
     let (_, after) = history.split_once("[[effect_echo]]").unwrap();
     let empty = format!("effect_history = []\n{before}[[effect_echo]]{after}");
     let error = toml::from_str::<Vectors>(&empty).err().unwrap();
-    assert!(
-        error.to_string().contains("expected at least one entry"),
+    assert_ne!(
+        error.to_string().find("expected at least one entry"),
+        None,
         "{error}"
     );
 }
