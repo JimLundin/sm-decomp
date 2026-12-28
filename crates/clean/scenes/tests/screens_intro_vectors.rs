@@ -591,6 +591,20 @@ fn has_intro_event(report: &IntroReport, event: IntroEvent) -> bool {
     report.events.contains(&event)
 }
 
+const fn effect_offer(event: IntroEvent) -> Option<EffectOffer> {
+    match event {
+        IntroEvent::Effect(offer) => Some(offer),
+        IntroEvent::TextCleared
+        | IntroEvent::EquipmentSet(_)
+        | IntroEvent::Flashback(_)
+        | IntroEvent::Discovery(_)
+        | IntroEvent::PictureSelected(_)
+        | IntroEvent::FlashingLightsBegin
+        | IntroEvent::Layout(_)
+        | IntroEvent::TextUpdates(_) => None,
+    }
+}
+
 fn check_output(
     failures: &mut Failures,
     output: &Output,
@@ -610,14 +624,16 @@ fn check_output(
         })
         .collect();
     failures.check("typed", output.typed.as_ref(), &typed);
-    let clicks = report.events.iter().filter(|&&event| {
-        if let IntroEvent::Effect(offer) = event {
-            assert_eq!(offer, EffectOffer::usual(CueId::IntroClick));
-            return true;
-        }
-        false
-    });
-    failures.check("clicks", output.clicks, clicks.count());
+    let clicks: Vec<EffectOffer> = report
+        .events
+        .iter()
+        .copied()
+        .filter_map(effect_offer)
+        .collect();
+    for &offer in &clicks {
+        assert_eq!(offer, EffectOffer::usual(CueId::IntroClick));
+    }
+    failures.check("clicks", output.clicks, clicks.len());
     let text_clear = if has_intro_event(report, IntroEvent::TextCleared) {
         TextClear::Cleared
     } else {
