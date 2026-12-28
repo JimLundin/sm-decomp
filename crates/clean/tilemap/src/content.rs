@@ -74,7 +74,7 @@ impl<'de> Deserialize<'de> for DoorExits {
     fn deserialize<D: serde::Deserializer<'de>>(reader: D) -> Result<Self, D::Error> {
         let rows = Vec::<DoorExit>::deserialize(reader)?;
         Self::new(rows).map_err(|DuplicateDoor(place)| {
-            serde::de::Error::custom(format_args!("duplicate door declaration for {}", place.0))
+            serde::de::Error::custom(format!("duplicate door declaration for {}", place.0))
         })
     }
 }

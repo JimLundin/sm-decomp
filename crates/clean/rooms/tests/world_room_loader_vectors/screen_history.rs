@@ -199,7 +199,11 @@ fn layout(screens: &ScreenRun, placement: Option<&ScrollPlacement>) -> LoaderCon
         mark: Mark::Number(0),
     };
     let usual = VersionPlan {
-        cells: RoomCells::new(columns, vec![air; usize::from(columns).strict_mul(rows)]).unwrap(),
+        cells: RoomCells::new(
+            columns,
+            std::iter::repeat_n(air, usize::from(columns).strict_mul(rows)).collect(),
+        )
+        .unwrap(),
         blocks: RoomContent::default(),
         screens: screens.starting(),
         placements: placement

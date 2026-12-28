@@ -283,7 +283,7 @@ fn admit_scroll_places(places: &Places) -> Result<(), ScrollUnsupported> {
 }
 
 fn check_stand_ins(cells: &RoomCells) -> Result<(), ScrollUnsupported> {
-    let mut visited = vec![None; cells.cells().len()];
+    let mut visited: Vec<Option<usize>> = std::iter::repeat_n(None, cells.cells().len()).collect();
     for (origin, tile) in cells.cells().iter().enumerate() {
         if matches!(tile.kind, CellKind::StandIn(_))
             && let Some(unsupported) = stand_in_refusal(cells, origin, &mut visited)

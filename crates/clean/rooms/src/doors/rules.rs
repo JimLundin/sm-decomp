@@ -1,6 +1,6 @@
 use core::num::Wrapping;
 
-use enum_map::{Enum, EnumMap, enum_map};
+use enum_map::{Enum, EnumMap};
 use types::{Fixed, Heading, Px};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize)]
@@ -40,14 +40,22 @@ impl Default for Rules {
         Self {
             fade_steps: FADE_STEPS,
             slide_step: SLIDE_STEP,
-            slide_length: enum_map! {
-                Axis::Across => SLIDE_ACROSS,
-                Axis::DownUp => SLIDE_DOWN_UP,
-            },
-            carry_speed: enum_map! {
-                Axis::Across => SPEED_ACROSS,
-                Axis::DownUp => SPEED_DOWN_UP,
-            },
+            slide_length: EnumMap::from_fn(slide_length),
+            carry_speed: EnumMap::from_fn(carry_speed),
         }
+    }
+}
+
+const fn slide_length(axis: Axis) -> u16 {
+    match axis {
+        Axis::Across => SLIDE_ACROSS,
+        Axis::DownUp => SLIDE_DOWN_UP,
+    }
+}
+
+const fn carry_speed(axis: Axis) -> Fixed {
+    match axis {
+        Axis::Across => SPEED_ACROSS,
+        Axis::DownUp => SPEED_DOWN_UP,
     }
 }

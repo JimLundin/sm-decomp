@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use enum_map::{EnumMap, enum_map};
+use enum_map::EnumMap;
 use types::{Heading, Look, MetAs, Picture, Set, Way};
 
 use types::room_cell::{CellKind, ReactingBody, RoomCell};
@@ -142,21 +142,29 @@ const REVEALS: Start = Start {
 impl Default for Rules {
     fn default() -> Self {
         Self {
-            families: enum_map! {
-                Family::Bomb => BOMB_BLOCKS,
-                Family::Crumble => CRUMBLE_BLOCKS,
-                Family::PowerBomb => POWER_BOMB_BLOCKS,
-                Family::Shot => SHOT_BLOCKS,
-                Family::Speed => SPEED_BLOCKS,
-                Family::SuperMissile => SUPER_MISSILE_BLOCKS,
-            },
-            marked_nothing: enum_map! {
-                MetAs::Bomb => NOTHING_AS_BOMB,
-                MetAs::Crumble => NOTHING_AS_CRUMBLE,
-                MetAs::Shot => NOTHING_AS_SHOT,
-            },
+            families: EnumMap::from_fn(family_rules),
+            marked_nothing: EnumMap::from_fn(marked_nothing_rules),
             limits: DrawLimits::REFERENCE,
         }
+    }
+}
+
+const fn family_rules(family: Family) -> Row<Family, Start> {
+    match family {
+        Family::Bomb => BOMB_BLOCKS,
+        Family::Crumble => CRUMBLE_BLOCKS,
+        Family::PowerBomb => POWER_BOMB_BLOCKS,
+        Family::Shot => SHOT_BLOCKS,
+        Family::Speed => SPEED_BLOCKS,
+        Family::SuperMissile => SUPER_MISSILE_BLOCKS,
+    }
+}
+
+const fn marked_nothing_rules(contact: MetAs) -> Row<MetAs, HoldUntilRun> {
+    match contact {
+        MetAs::Bomb => NOTHING_AS_BOMB,
+        MetAs::Crumble => NOTHING_AS_CRUMBLE,
+        MetAs::Shot => NOTHING_AS_SHOT,
     }
 }
 
