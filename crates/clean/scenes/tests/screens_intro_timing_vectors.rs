@@ -67,6 +67,13 @@ enum Case<'v> {
 }
 
 impl TimingVector {
+    fn scene_initial(&self) -> Option<&Initial> {
+        match self.case() {
+            Ok(Case::Scene(initial, _)) => Some(initial),
+            Ok(Case::Entry(..)) | Err(_) => None,
+        }
+    }
+
     fn case(&self) -> Result<Case<'_>, String> {
         let refused = |why: &str| Err(format!("{}: {why}", self.id));
         match (
@@ -466,14 +473,23 @@ fn held_script<Key>(_: Key) -> Script {
     Program(Vec::from([long_show(Shows::Nothing)]))
 }
 
+fn authored_page(page: PageScript) -> Script {
+    match page {
+        PageScript::One => Program(Vec::from([long_show(Shows::Text(Letter {
+            glyph: PAGE_LETTER,
+            at: TextPlace { column: 2, row: 3 },
+        }))])),
+        PageScript::Two
+        | PageScript::Three
+        | PageScript::Four
+        | PageScript::Five
+        | PageScript::Six => held_script(page),
+    }
+}
+
 fn content() -> IntroContent {
-    let mut pages = EnumMap::from_fn(held_script);
-    pages[PageScript::One] = Program(Vec::from([long_show(Shows::Text(Letter {
-        glyph: PAGE_LETTER,
-        at: TextPlace { column: 2, row: 3 },
-    }))]));
     IntroContent {
-        pages,
+        pages: EnumMap::from_fn(authored_page),
         eyes: EnumMap::from_fn(held_script),
         baby: EnumMap::from_fn(held_script),
         caret: EnumMap::from_fn(held_script),
@@ -717,12 +733,12 @@ fn opening_marker(frame: &Prepared) -> Option<u16> {
     }
 }
 
-struct Failures<'a> {
-    id: &'a str,
+struct Failures {
+    id: String,
     found: Vec<String>,
 }
 
-impl Failures<'_> {
+impl Failures {
     fn check<T: PartialEq + Debug>(&mut self, what: &str, expected: Option<T>, actual: &T) {
         if let Some(wanted) = expected
             && &wanted != actual
@@ -736,20 +752,19 @@ impl Failures<'_> {
 }
 
 fn check_shown(failures: &mut Failures, expected: Option<PictureRecord>, shown: &Shown) {
-    let Some(wanted) = expected else {
-        return;
-    };
-    let actual = shown.record();
-    failures.check("shown colour", wanted.colour.map(Some), &actual.colour);
-    failures.check("shown sprite", wanted.sprite.map(Some), &actual.sprite);
-    failures.check("shown page", wanted.page.map(Some), &actual.page);
-    failures.check(
-        "shown text cleared",
-        wanted.text_cleared,
-        &actual.text_cleared.unwrap_or(TextClear::Kept),
-    );
-    failures.check("shown stage", wanted.stage.map(Some), &actual.stage);
-    failures.check("shown fade", wanted.fade.map(Some), &actual.fade);
+    if let Some(wanted) = expected {
+        let actual = shown.record();
+        failures.check("shown colour", wanted.colour.map(Some), &actual.colour);
+        failures.check("shown sprite", wanted.sprite.map(Some), &actual.sprite);
+        failures.check("shown page", wanted.page.map(Some), &actual.page);
+        failures.check(
+            "shown text cleared",
+            wanted.text_cleared,
+            &actual.text_cleared.unwrap_or(TextClear::Kept),
+        );
+        failures.check("shown stage", wanted.stage.map(Some), &actual.stage);
+        failures.check("shown fade", wanted.fade.map(Some), &actual.fade);
+    }
 }
 
 fn count(events: &[Event], matches: impl Fn(&Event) -> bool) -> usize {
@@ -892,7 +907,7 @@ impl Run {
         &mut self,
         cut: &CutPart,
         script: ScriptContext<'_>,
-        failures: &mut Failures<'_>,
+        failures: &mut Failures,
     ) -> CutTaken {
         if cut.restore == Some(Checkpoint::Restore) {
             self.state = restored(&self.state, failures);
@@ -940,6 +955,14 @@ fn run_cuts(
     taken
 }
 
+fn room_call_names(order: &[String]) -> Vec<String> {
+    order
+        .iter()
+        .filter(|name| matches!(name.as_str(), "install" | "turn"))
+        .cloned()
+        .collect()
+}
+
 impl CutTaken {
     fn check_calls(&self, failures: &mut Failures, expect: &Expect) {
         let reported: Vec<RoomCall> = self.events.iter().filter_map(call_reported).collect();
@@ -950,13 +973,7 @@ impl CutTaken {
             .iter()
             .map(|call| call.observation().name().to_owned())
             .collect();
-        let stated = expect.order.as_ref().map(|order| {
-            order
-                .iter()
-                .filter(|name| matches!(name.as_str(), "install" | "turn"))
-                .cloned()
-                .collect::<Vec<String>>()
-        });
+        let stated = expect.order.as_deref().map(room_call_names);
         failures.check("room call order", stated, &names);
         let installs: Vec<&str> = self
             .calls
@@ -976,6 +993,20 @@ impl CutTaken {
     }
 }
 
+fn installed_name(event: &Event) -> Option<&'static str> {
+    let &IntroCutEvent::Installed(room) = event else {
+        return None;
+    };
+    Some(room_name(room))
+}
+
+fn music_request(event: &Event) -> Option<MusicRequest> {
+    let IntroCutEvent::Music(request) = event else {
+        return None;
+    };
+    Some(request.clone())
+}
+
 fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &mut Run) {
     for event in events {
         if let &IntroCutEvent::Sampled { pressed, .. } = event {
@@ -990,15 +1021,7 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
         expect.draw,
         &count(events, |e| matches!(e, IntroCutEvent::DrawAsked)),
     );
-    let installed: Vec<&str> = events
-        .iter()
-        .filter_map(|event| {
-            let &IntroCutEvent::Installed(room) = event else {
-                return None;
-            };
-            Some(room_name(room))
-        })
-        .collect();
+    let installed: Vec<&str> = events.iter().filter_map(installed_name).collect();
     failures.check("install", expect.install.clone(), &installed.concat());
     let turns = count(events, |e| matches!(e, IntroCutEvent::RoomTurned(_)));
     failures.check("turns", expect.turn, &turns);
@@ -1019,16 +1042,7 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
             WorkCompletion::Pending
         },
     );
-    let music: Vec<MusicRequest> = events
-        .iter()
-        .filter_map(|event| {
-            if let IntroCutEvent::Music(request) = event {
-                Some(request.clone())
-            } else {
-                None
-            }
-        })
-        .collect();
+    let music: Vec<MusicRequest> = events.iter().filter_map(music_request).collect();
     failures.check("music offers", expect.music.clone(), &music);
     failures.check("sample", expect.sample.map(Some), &run.sample);
     let order: Vec<String> = events
@@ -1071,17 +1085,22 @@ fn check_room_events(failures: &mut Failures, expect: &Expect, events: &[Event])
     failures.check("health ticks", expect.health, &plays);
 }
 
-fn check_fight(failures: &mut Failures, expect: &Expect, events: &[Event], run: &Run) {
-    let parity = events.iter().find_map(|event| {
-        let &IntroCutEvent::RoomTurned(IntroRoomTurn::Fight { encounter, .. }) = event else {
-            return None;
-        };
-        Some(encounter)
-    });
-    failures.check("encounter parity", expect.parity.map(Some), &parity);
-    let Some(expected) = expect.actor_picture else {
-        return;
+fn fight_encounter(event: &Event) -> Option<Parity> {
+    let &IntroCutEvent::RoomTurned(IntroRoomTurn::Fight { encounter, .. }) = event else {
+        return None;
     };
+    Some(encounter)
+}
+
+fn check_fight(failures: &mut Failures, expect: &Expect, events: &[Event], run: &Run) {
+    let parity = events.iter().find_map(fight_encounter);
+    failures.check("encounter parity", expect.parity.map(Some), &parity);
+    if let Some(expected) = expect.actor_picture {
+        check_actor_picture(failures, run, expected);
+    }
+}
+
+fn check_actor_picture(failures: &mut Failures, run: &Run, expected: ActorPicture) {
     if let IntroWork::AwaitingPublication(frame) = &run.state.work {
         check_contributions(failures, "prepared", expected, frame);
     }
@@ -1116,13 +1135,21 @@ fn check_contributions(
     expected: ActorPicture,
     frame: &Prepared,
 ) {
-    let Some(picture) = &frame.room else {
-        failures.found.push(format!(
+    match &frame.room {
+        None => failures.found.push(format!(
             "{} {which}: the frame has no room picture",
             failures.id
-        ));
-        return;
-    };
+        )),
+        Some(picture) => check_room_picture(failures, which, expected, picture),
+    }
+}
+
+fn check_room_picture(
+    failures: &mut Failures,
+    which: &str,
+    expected: ActorPicture,
+    picture: &RoomPicture<Drawn>,
+) {
     let samus = expected.holds(Drawn::Samus);
     failures.check(&format!("{which} samus"), Some(samus), &picture.samus);
     let shots = expected.holds(Drawn::Shots);
@@ -1178,12 +1205,19 @@ fn check_entry(failures: &mut Failures, entry: &EntryPart, expected: &ExpectedEn
         },
         profile: Box::new(profile(entry)),
     };
-    let Ok(IntroEntered { timing, samus }) = enter::<()>(&hand_on) else {
-        failures
+    match enter::<()>(&hand_on) {
+        Ok(entered) => check_entered(failures, expected, entered),
+        Err(_) => failures
             .found
-            .push(format!("{}: the entry is refused", failures.id));
-        return;
-    };
+            .push(format!("{}: the entry is refused", failures.id)),
+    }
+}
+
+fn check_entered(
+    failures: &mut Failures,
+    expected: &ExpectedEntry,
+    IntroEntered { timing, samus }: IntroEntered<()>,
+) {
     failures.check("binding", Some(REBOUND), &samus.controls[expected.binding]);
     let waiting = match samus.samus {
         player::intro_entry::state::Presence::Waiting { energy } => Some(energy),
@@ -1212,7 +1246,7 @@ fn check_entry(failures: &mut Failures, entry: &EntryPart, expected: &ExpectedEn
 
 fn run(vector: &TimingVector) -> Vec<String> {
     let mut failures = Failures {
-        id: &vector.id,
+        id: vector.id.clone(),
         found: Vec::new(),
     };
     match vector.case() {
@@ -1268,11 +1302,11 @@ fn observe_fight_start(answer: Installation) -> FightStart {
         .iter()
         .find(|vector| vector.id == "C-uninterrupted")
         .expect("the file holds C-uninterrupted");
-    let Ok(Case::Scene(initial, _)) = start.case() else {
-        panic!("C-uninterrupted is a scene case");
-    };
+    let initial = start
+        .scene_initial()
+        .expect("C-uninterrupted is a scene case");
     let mut failures = Failures {
-        id: &start.id,
+        id: start.id.clone(),
         found: Vec::new(),
     };
     let mut taken = run_cuts(
@@ -1322,13 +1356,15 @@ fn the_fight_starts_from_the_current_picture_height() {
         ]
     );
     assert_eq!(room.untimely, []);
-    let shown = events.iter().find_map(|event| {
-        let IntroCutEvent::Published(frame) = event else {
-            return None;
-        };
-        Some(frame.scene.height)
-    });
+    let shown = events.iter().find_map(published_height);
     assert_eq!(shown, Some(PAGE_ONE_HEIGHT));
+}
+
+fn published_height(event: &Event) -> Option<i16> {
+    let IntroCutEvent::Published(frame) = event else {
+        return None;
+    };
+    Some(frame.scene.height)
 }
 
 #[test]
@@ -1402,9 +1438,9 @@ impl FightTurn {
             .iter()
             .find(|vector| vector.id == "C-uninterrupted")
             .expect("the file holds C-uninterrupted");
-        let Ok(Case::Scene(initial, _)) = start.case() else {
-            panic!("C-uninterrupted is a scene case");
-        };
+        let initial = start
+            .scene_initial()
+            .expect("C-uninterrupted is a scene case");
         Self {
             state: timing(initial),
             room: Room {
