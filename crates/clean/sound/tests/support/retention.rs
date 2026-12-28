@@ -1,11 +1,11 @@
 use super::records::HistoryStep;
 use super::{
-    BTreeMap, BTreeSet, Content, CueId, EchoRow, EffectClip, EffectPartContent, EffectSpan,
-    EffectVoiceId, GroupState, HistoryAction, HistoryRow, MusicEvent, MusicTurns, ONE_EFFECT_TURN,
-    ONE_MUSIC_TURN, PartState, Playback, ReleaseHistory, ReleaseMemory, Request, SERVICE_ONLY,
-    SongFixture, SongState, SoundGroup, State, TrackContent, TrackPosition, TrackState, Vectors,
-    VoiceId, content, fresh_state, mp, nz, observed_voices, play, release_memory, song, vectors,
-    with_group, with_line,
+    BTreeSet, Content, CueId, EchoRow, EffectClip, EffectPartContent, EffectSpan, EffectVoiceId,
+    GroupState, HistoryAction, HistoryRow, MusicEvent, MusicTurns, ONE_EFFECT_TURN, ONE_MUSIC_TURN,
+    PartState, Playback, ReleaseHistory, ReleaseMemory, Request, SERVICE_ONLY, SongFixture,
+    SongState, SoundGroup, State, TrackContent, TrackPosition, TrackState, Vectors, VoiceId,
+    content, fresh_state, mp, nz, observed_voices, play, release_memory, single_effect, song,
+    vectors, with_group, with_line,
 };
 const GROUP: SoundGroup = SoundGroup::Contact;
 fn clip(spans: Vec<EffectSpan>) -> EffectClip {
@@ -99,17 +99,17 @@ pub(crate) fn history_vector(row: &HistoryRow, root: &Vectors) {
         tracks,
     } = prepared_footstep(root, row.initial_history.clone());
     let clips = content(
-        BTreeMap::from([
-            (
-                CueId::Footstep,
+        [CueId::Footstep, CueId::Land, CueId::Door]
+            .into_iter()
+            .zip([
                 clip(Vec::from_iter(std::iter::repeat_n(
                     row.prior_span.clone(),
                     row.prior_parts,
                 ))),
-            ),
-            (CueId::Land, clip(Vec::from([row.one_span.clone()]))),
-            (CueId::Door, clip(row.door_spans.clone())),
-        ]),
+                clip(Vec::from([row.one_span.clone()])),
+                clip(row.door_spans.clone()),
+            ])
+            .collect(),
         tracks,
     );
     let run = HistoryRun {
@@ -155,14 +155,11 @@ pub(crate) fn echo_vector(row: &EchoRow, root: &Vectors) {
         prepared_footstep(root, row.release_history.clone());
     state.song.mix.echo_voices.clone_from(&row.initial_echo);
     state.reservations.clone_from(&row.external_voices);
-    let effects = BTreeMap::from([(
-        CueId::Footstep,
-        clip(Vec::from_iter(std::iter::repeat_n(
-            row.span.clone(),
-            row.parts,
-        ))),
-    )]);
-    let effect_content = content(effects.clone(), tracks);
+    let footstep = clip(Vec::from_iter(std::iter::repeat_n(
+        row.span.clone(),
+        row.parts,
+    )));
+    let effect_content = single_effect(CueId::Footstep, footstep.clone(), tracks);
     for turn in 0..row.turns {
         play(&mut state, &effect_content, &[], ONE_EFFECT_TURN);
         assert_eq!(state.song.mix.echo_voices, row.after_echo);
@@ -176,7 +173,7 @@ pub(crate) fn echo_vector(row: &EchoRow, root: &Vectors) {
         0,
         "state.groups[GROUP].playback.owned_voices() must be empty"
     );
-    reselect_echo(&row.reselect_echo, state, effects);
+    reselect_echo(&row.reselect_echo, state, footstep);
 }
 fn echo_selection(reselected: &BTreeSet<VoiceId>) -> TrackContent {
     TrackContent {
@@ -191,11 +188,7 @@ fn echo_selection(reselected: &BTreeSet<VoiceId>) -> TrackContent {
         ])]),
     }
 }
-fn reselect_echo(
-    reselected: &BTreeSet<VoiceId>,
-    initial: State,
-    effects: BTreeMap<CueId, EffectClip>,
-) {
+fn reselect_echo(reselected: &BTreeSet<VoiceId>, initial: State, footstep: EffectClip) {
     let reservations = initial.reservations.clone();
     let groups = initial.groups.clone();
     let selecting = echo_selection(reselected);
@@ -214,8 +207,9 @@ fn reselect_echo(
         ..initial.song
     };
     let mut state = State { song, ..initial };
-    let music_content = content(
-        effects,
+    let music_content = single_effect(
+        CueId::Footstep,
+        footstep,
         Vec::from_iter(std::iter::repeat_n(selecting, state.song.tracks.len())),
     );
     play(&mut state, &music_content, &[], ONE_MUSIC_TURN);
@@ -239,7 +233,7 @@ fn dormant_playbacks() -> [Playback; 3] {
 fn restoring_and_idle_frames_keep_caller_supplied_dormant_history() {
     let root = vectors();
     let row = root.effect_echo.first();
-    let effects = BTreeMap::from([(CueId::Footstep, clip(Vec::from([row.span.clone()])))]);
+    let footstep = clip(Vec::from([row.span.clone()]));
     for count in 0u8..=u8::MAX {
         let retained = release_memory(count);
         for playback in dormant_playbacks() {
@@ -247,7 +241,7 @@ fn restoring_and_idle_frames_keep_caller_supplied_dormant_history() {
                 state: initial,
                 tracks,
             } = prepared_footstep(&root, Vec::from([ReleaseMemory::Inactive, retained]));
-            let content = content(effects.clone(), tracks);
+            let content = single_effect(CueId::Footstep, footstep.clone(), tracks);
             let song = initial.song.clone();
             let restored_groups = initial.groups.map(|group, saved| match group {
                 GROUP => GroupState {
