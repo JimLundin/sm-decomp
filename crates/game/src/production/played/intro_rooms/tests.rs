@@ -105,9 +105,11 @@ fn movement_uses_the_fight_rooms_opened_marks() {
 
     let grid = content.opened.of(super::Start::Fight).clone();
     let mut world = super::Scoped::seed(live.actor, grid, 5);
-    let Some(ModeState::Intro(IntroState::Rooms(scoped))) = &mut world.mode else {
-        panic!("intro room state");
-    };
+    let scoped = match &mut world.mode {
+        Some(ModeState::Intro(IntroState::Rooms(scoped))) => Some(scoped),
+        _ => None,
+    }
+    .expect("intro room state");
     scoped.room.phase = Some(super::Phase::Pending(super::Start::Fight));
     scoped.room.movement_world_cache = live.room.movement_world_cache;
     let selection = types::set_of([System::Scene]);

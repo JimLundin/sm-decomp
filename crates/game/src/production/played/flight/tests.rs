@@ -137,7 +137,7 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
     let brightness = loop {
         let report = step(&mut journey, finished()).unwrap().scene.unwrap();
         frames += 1;
-        assert!(frames < 1000, "the flight ends");
+        assert_ne!(frames, 1000, "the flight ends");
         if report.arrived() {
             break report.brightness;
         }
@@ -206,7 +206,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
             break;
         }
     }
-    assert!(live.flight().unwrap().journey.pending_arrival().is_some());
+    assert_ne!(live.flight().unwrap().journey.pending_arrival(), None);
     let saved = live.save().unwrap();
     assert_eq!(live.restore_from(&saved).unwrap(), live);
 
@@ -258,9 +258,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
         Some(SceneOutputs::CeresFlight(report)) if report.scene.is_none()
             && matches!(report.music.events.as_slice(), [flow::modes::OpeningEvent::Admitted(_)])
     ));
-    let Some(crate::ModeState::CeresFlight(state)) = &restored.state().mode else {
-        panic!("restored flight owner");
-    };
+    let state = restored.flight().expect("restored flight owner");
     assert_eq!(state.arrival, arrival);
     assert_eq!(state.journey.stage, Stage::Arrival(ScreenLight::BLACK));
 }

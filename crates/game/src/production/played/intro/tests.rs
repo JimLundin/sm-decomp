@@ -132,10 +132,11 @@ fn a_pending_intro_end_cannot_resume_on_the_first_page() {
 }
 
 fn held(game: &Production) -> &State {
-    let Some(ModeState::Intro(crate::IntroState::Script(playback))) = &game.state().mode else {
-        panic!("expected the held Intro Script")
+    let playback = match &game.state().mode {
+        Some(ModeState::Intro(crate::IntroState::Script(playback))) => Some(playback),
+        _ => None,
     };
-    &playback.scene
+    &playback.expect("expected the held Intro Script").scene
 }
 
 fn play(
@@ -146,11 +147,11 @@ fn play(
         turn: ScriptTurn::Frame(frame, FightInput::Integrated),
         load: flow::modes::MusicLoadTiming::NoReturn,
     };
-    let Some(SceneOutputs::Intro(report)) = game.advance(SceneFrame::Intro(cut).into())?.scene
-    else {
-        panic!("expected an Intro scene report after advance")
+    let report = match game.advance(SceneFrame::Intro(cut).into())?.scene {
+        Some(SceneOutputs::Intro(report)) => Some(report),
+        _ => None,
     };
-    Ok(report)
+    Ok(report.expect("expected an Intro scene report after advance"))
 }
 
 fn finished() -> FrameEnd {
