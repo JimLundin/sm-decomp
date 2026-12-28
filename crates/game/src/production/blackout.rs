@@ -208,13 +208,15 @@ impl State {
         cut: Cut,
         (content, supplies): (&Content, Supplies),
     ) -> Result<Output, Fault> {
-        Step {
+        let mut step = Step {
             state: self,
             video,
             cartridge,
-            clock,
-        }
-        .advance(cut, content, supplies)
+            clock: *clock,
+        };
+        let output = step.advance(cut, content, supplies);
+        *clock = step.clock;
+        output
     }
 }
 
@@ -222,7 +224,7 @@ struct Step<'a> {
     state: &'a mut State,
     video: &'a mut Video,
     cartridge: &'a mut Cartridge,
-    clock: &'a mut Clock,
+    clock: Clock,
 }
 
 impl Step<'_> {
@@ -322,10 +324,14 @@ impl Step<'_> {
     }
 
     fn scene_cut(&mut self, part: BlackoutCut) -> Vec<Request> {
-        let mut counts = counts(*self.clock);
+        let mut counts = counts(self.clock);
         let requests = scenes::blackout::advance(&mut self.state.owners.scene, &mut counts, part);
-        self.clock.finished_frames = counts.finished.completed();
-        self.clock.count.0 = counts.status_bar_frames.0;
+        let StatusBarFrames(status_bar_frames) = counts.status_bar_frames;
+        self.clock = Clock {
+            finished_frames: counts.finished.completed(),
+            count: ::hud::FrameCount(status_bar_frames),
+            random: self.clock.random,
+        };
         requests
     }
 
@@ -351,7 +357,7 @@ impl Step<'_> {
             language: o.run.profile.settings.language,
         };
         let mut scene = o.scene.clone();
-        let requests = match scenes::blackout::offer(&mut scene, counts(*self.clock), owners) {
+        let requests = match scenes::blackout::offer(&mut scene, counts(self.clock), owners) {
             RoomOpportunity::Pass(grant) => {
                 let result = self.room(grant.pass(), cut, content)?;
                 grant.finish(result)

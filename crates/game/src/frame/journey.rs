@@ -57,13 +57,14 @@ impl Journey {
     pub(super) fn switch_look(
         &mut self,
         pack: Option<&looks::Pack>,
-        context: &mut Arc<Context>,
-    ) -> Result<(), looks::Fault> {
+        context: &Arc<Context>,
+    ) -> Result<Arc<Context>, looks::Fault> {
         self.cartridge.rooms.switch_look(pack)?;
-        if matches!(self.file, File::Station) {
-            *context = Arc::new(self.cartridge.rooms.context());
-        }
-        Ok(())
+        Ok(if matches!(self.file, File::Station) {
+            Arc::new(self.cartridge.rooms.context())
+        } else {
+            Arc::clone(context)
+        })
     }
 }
 
@@ -199,7 +200,7 @@ impl Production {
         let mut bus = systems::FrameWork::systems(&mut candidate.state, content, rules)
             .advance(self.selection, active_input)?;
         candidate.finish_scene(&mut bus)?;
-        *self = candidate;
+        self.commit(candidate);
         Ok(bus)
     }
 

@@ -369,7 +369,8 @@ impl Production {
             .controls = controls;
         world.mode = Some(crate::ModeState::CeresFlight(Box::new(continuation)));
         let FlightScope { content, rules } = self.context.for_flight(flight);
-        *self = Self::admit((world, self.selection), content, rules)?;
+        let next = Self::admit((world, self.selection), content, rules)?;
+        self.commit(next);
         Ok(())
     }
 
