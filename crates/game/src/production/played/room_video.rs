@@ -82,6 +82,10 @@ impl Default for RoomVideo {
 }
 
 impl RoomVideo {
+    pub(crate) const fn record_published_light(&mut self, light: render::light::ScreenLight) {
+        self.published_light = Some(light);
+    }
+
     pub(crate) fn showing(self, video: Box<Video>) -> Self {
         Self { video, ..self }
     }

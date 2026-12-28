@@ -134,11 +134,11 @@ impl RoomAdmission {
         let (room, mut video) =
             played::State::new_game(&self.content, initial, colours, &mut clock)
                 .map_err(AdmissionFault::Played)?;
-        video.video.batch.cgram = crate::exact::encode::colours::palette(displayed);
+        video.video.batch.stage_palette(displayed);
         video.video.upload_cgram();
         crate::exact::light::write(&mut video.video.batch.registers, light);
         video.video.commit_registers();
-        video.published_light = Some(light);
+        video.record_published_light(light);
         self.admit(RoomSnapshot {
             room,
             video: Box::new(video),

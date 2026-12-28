@@ -2,7 +2,7 @@ use data::assets::samus::{TileStrip, TileUpload, TilesId};
 
 use crate::state::video::{
     Brightness, CgramWord, ColourWrite, FixedColour, NmiBatch, Oam, Registers, SamusTileUploads,
-    Scroll, VRAM_WORDS, Video, VideoMemory, VramStep, VramTransfer, VramWord,
+    Scroll, VRAM_WORDS, Video, VideoMemory, Vram, VramStep, VramTransfer, VramWord,
 };
 
 fn transfer(to: u16, step: VramStep, words: Vec<u16>) -> VramTransfer {
@@ -35,8 +35,17 @@ fn the_queue_writes_in_order_and_empties() {
 
 #[test]
 fn an_empty_queue_keeps_the_picture() {
-    let mut video = Video::default();
-    video.memory.vram.as_mut_slice()[3] = 0x1234;
+    let words = std::iter::repeat_n(0, 3)
+        .chain([0x1234])
+        .chain(std::iter::repeat_n(0, VRAM_WORDS - 4))
+        .collect::<Vec<u16>>();
+    let mut video = Video {
+        memory: VideoMemory {
+            vram: Vram::try_from(words).unwrap(),
+            ..VideoMemory::default()
+        },
+        ..Video::default()
+    };
     let before = video.clone();
     assert_eq!(video.process_vram_writes(), []);
     assert_eq!(video, before);

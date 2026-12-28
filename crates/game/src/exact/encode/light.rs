@@ -48,7 +48,7 @@ pub(crate) const fn carry_room_publication(
     publication: rooms::doors::PassagePublication,
 ) {
     if publication.publishes() {
-        room.published_light = Some(light);
+        room.record_published_light(light);
     }
 }
 
