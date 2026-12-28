@@ -933,6 +933,12 @@ impl station::State {
     }
 }
 
+impl RoomVideo {
+    fn show_clock(&mut self, picture: super::clock_picture::ClockPicture) {
+        self.clock_picture = picture;
+    }
+}
+
 impl passage::State {
     pub(crate) fn replace_doors(&mut self, doors: Doors) {
         self.doors = doors;
@@ -1223,10 +1229,10 @@ fn the_played_checkpoint_restores_the_room_video_clock() {
     use crate::{ModeState, VideoState};
 
     let mut video = super::room_video::RoomVideo::default();
-    video.clock_picture = super::clock_picture::ClockPicture {
+    video.show_clock(super::clock_picture::ClockPicture {
         prepared: ::std::vec::Vec::from([[1, 2, 3, 4, 0]]),
         published: ::std::vec::Vec::from([[5, 6, 7, 8, 1]]),
-    };
+    });
     let world = crate::State {
         mode: Some(ModeState::Played(Box::new(state(Vec::new())))),
         video: Some(VideoState::Room(Box::new(video))),
