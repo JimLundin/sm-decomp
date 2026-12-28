@@ -155,7 +155,8 @@ impl State {
         if let Some(picture) = &report.picture {
             next.draw(&picture.sprite_frame)?;
         }
-        clock.finished_frames = finished.0;
+        let FinishedPasses(finished_frames) = finished;
+        clock.finished_frames = finished_frames;
         *self = next;
         Ok(Output {
             scene: report,

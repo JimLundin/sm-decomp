@@ -4,6 +4,7 @@ use super::ActorsContent;
 use super::intro_cannon::{Cannon, RecordedFire, VIEW};
 use super::intro_discovery;
 use crate::production::systems::intro_timing::motion;
+use core::num::Wrapping;
 
 pub(super) struct TurnOwners<'a> {
     pub(super) entry: &'a mut IntroEntryState,
@@ -93,11 +94,11 @@ impl Battle {
         content: &ActorsContent,
     ) -> Result<SamusTurn, Fault> {
         let motion = motion(content, owners.entry_items)?;
-        let x = room.actor.samus.movement.position.x.pixel();
+        let Wrapping(x) = room.actor.samus.movement.position.x.pixel();
         let phase = self.playback.phase();
         let turn = self
             .playback
-            .turn(&content.pad, playback::WholeX(x.0), dissolve);
+            .turn(&content.pad, playback::WholeX(x), dissolve);
         let control = room
             .actor
             .enter_turn(phase, motion.movement)
@@ -387,7 +388,7 @@ impl Actors {
                 .map(|candidate| flashback::ShotCandidate {
                     id: flashback::ShotId(intro_missiles::slot_id(candidate.slot)),
                     kind: flashback::ShotKind::Missile,
-                    x: core::num::Wrapping(candidate.whole_x),
+                    x: Wrapping(candidate.whole_x),
                 })
                 .collect(),
         };

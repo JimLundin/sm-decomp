@@ -209,8 +209,8 @@ impl Supply {
                 selection: Selection::None,
                 ..self
             },
-            projectiles::Event::Protection(hold) => Self {
-                protection: hold.0,
+            &projectiles::Event::Protection(collision::ProtectionFrames(hold)) => Self {
+                protection: hold,
                 ..self
             },
             projectiles::Event::PendingAimConsumed

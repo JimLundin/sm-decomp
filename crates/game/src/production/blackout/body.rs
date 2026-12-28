@@ -1,3 +1,4 @@
+use core::num::Wrapping;
 use player::appearance::{
     ElevatorDrawing, ElevatorPictureError, ElevatorProjection, ShaftView, Step,
     elevator_standing_picture,
@@ -20,25 +21,30 @@ pub struct StandingFrame {
 impl StandingFrame {
     #[must_use]
     pub fn from_locked(samus: &player::State, camera: Position, view: Mode7) -> Self {
-        let point = |at: Position| Pair {
-            x: i32::from(at.x.pixel().0),
-            y: i32::from(at.y.pixel().0),
-        };
         let [diagonal, cross, ..] = view.matrix;
         let [pivot_x, pivot_y] = view.centre;
         Self {
             pose: samus.movement.pose,
             step: samus.appearance.animation.progress.step(),
             projection: ElevatorProjection {
-                centre: point(samus.movement.position),
+                centre: whole_pixels(samus.movement.position),
                 pivot: Pair {
                     x: i32::from(pivot_x),
                     y: i32::from(pivot_y),
                 },
-                camera_origin: point(camera),
+                camera_origin: whole_pixels(camera),
                 carried_view: ShaftView { diagonal, cross },
             },
         }
+    }
+}
+
+fn whole_pixels(at: Position) -> Pair<i32> {
+    let Wrapping(x) = at.x.pixel();
+    let Wrapping(y) = at.y.pixel();
+    Pair {
+        x: i32::from(x),
+        y: i32::from(y),
     }
 }
 

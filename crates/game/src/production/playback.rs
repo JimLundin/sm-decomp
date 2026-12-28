@@ -25,6 +25,11 @@ impl Content {
     pub(in crate::production) fn accepts_phase(&self, phase: ScenePhase) -> bool {
         self.0.accepts_phase(phase)
     }
+
+    fn start(&self, phase: &mut ScenePhase, scene: SceneStart) -> Option<Handoff> {
+        let report = scenes::playback::play_turn(phase, &self.0, Some(scene), None);
+        report.handoffs.first().copied()
+    }
 }
 
 impl Playback {
@@ -49,8 +54,7 @@ impl Playback {
 }
 
 fn start(phase: &mut ScenePhase, content: &Content, scene: SceneStart) -> Option<Handoff> {
-    let report = scenes::playback::play_turn(phase, &content.0, Some(scene), None);
-    report.handoffs.first().copied()
+    content.start(phase, scene)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
