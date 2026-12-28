@@ -1,5 +1,5 @@
 use serde::Serialize;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use verify::replay::{
     self,
     baseline::{Baseline, Floor},
@@ -7,16 +7,16 @@ use verify::replay::{
 };
 
 #[derive(Serialize)]
-struct CatalogCase<'a> {
-    declaration: &'a Case,
+struct CatalogCase {
+    declaration: Case,
     first_compared_cut: Option<u64>,
 }
 
 #[derive(Serialize)]
-struct Catalog<'a> {
-    index_lock: &'a Path,
-    case: Vec<CatalogCase<'a>>,
-    floor: &'a [Floor],
+struct Catalog {
+    index_lock: PathBuf,
+    case: Vec<CatalogCase>,
+    floor: Vec<Floor>,
 }
 
 pub(crate) fn read(index: &Path, baseline: &Path) -> Result<String, String> {
@@ -26,19 +26,19 @@ pub(crate) fn read(index: &Path, baseline: &Path) -> Result<String, String> {
     loaded_baseline
         .validate_index(&snapshot)
         .map_err(|fault| format!("Baseline({fault:?})"))?;
-    let case_index = snapshot.index();
+    let case_index = snapshot.into_index();
     let case = case_index
         .cases
-        .iter()
+        .into_iter()
         .map(|declaration| CatalogCase {
-            declaration,
             first_compared_cut: declaration.first_cut(),
+            declaration,
         })
         .collect();
     toml::to_string(&Catalog {
-        index_lock: &case_index.lock,
+        index_lock: case_index.lock,
         case,
-        floor: &loaded_baseline.cases,
+        floor: loaded_baseline.cases,
     })
     .map_err(|_| "Encoding".to_owned())
 }
