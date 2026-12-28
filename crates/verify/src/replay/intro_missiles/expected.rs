@@ -168,19 +168,23 @@ impl Expected {
             x: w(0x0b8c)?,
             y: w(0x0ba0)?,
         };
-        let at = w(0x0c40)?;
-        if at == 0 {
-            return Ok(Shot::Free {
+        match w(0x0c40)? {
+            0 => Ok(Shot::Free {
                 trail_timer,
                 position_fraction,
-            });
+            }),
+            at => self.occupied(frame, offset, at),
         }
+    }
+
+    fn occupied(&self, frame: &FrameRecord, offset: usize, at: u16) -> Result<Shot, Outcome> {
+        let w = |column: usize| word(frame, column.saturating_add(offset));
         let bad = || data_failure(Some(frame.index), "cinematic missile body record");
         let base = match w(0x0c18)? {
-            0x8100 => FLIGHT,
-            0x8800 => IMPACT,
-            _ => return Err(bad()),
-        };
+            0x8100 => Ok(FLIGHT),
+            0x8800 => Ok(IMPACT),
+            _ => Err(bad()),
+        }?;
         let cursor = at
             .checked_sub(base)
             .filter(|distance| distance.is_multiple_of(8))
@@ -196,29 +200,7 @@ impl Expected {
         if w(0x0c04)? != 7 || w(0x0c7c)? != 0x0100 {
             Err(bad())
         } else {
-            let body = Body {
-                trail_timer,
-                position_fraction,
-                position_integer: Pair {
-                    x: w(0x0b64)?,
-                    y: w(0x0b78)?,
-                },
-                speed: Pair {
-                    x: w(0x0bdc)?,
-                    y: w(0x0bf0)?,
-                },
-                heading: Pair { x: u16::MAX, y: 0 },
-                radius: Pair {
-                    x: w(0x0bb4)?,
-                    y: w(0x0bc8)?,
-                },
-                damage: w(0x0c2c)?,
-                remaining_hold: w(0x0c54)?,
-                next_frame: cursor,
-                picture: Some(art),
-                kind: projectiles::ShotKind::Missile(projectiles::MissileLaunch::Launched),
-                exhaust_picture: ExhaustPicture::Assigned,
-            };
+            let body = body(frame, offset, cursor, art)?;
             Ok(match base {
                 FLIGHT => Shot::Flying {
                     body,
@@ -232,13 +214,16 @@ impl Expected {
     fn puff(&self, frame: &FrameRecord, offset: usize) -> Result<Exhaust, Outcome> {
         let w = |column: usize| word(frame, column.saturating_add(offset));
         let hold = w(0xd658)?;
+        match (w(0xd67c)?, hold) {
+            (0, 0) => Ok(Exhaust::Free),
+            (0, _) => self.drifting(frame, offset, hold),
+            _ => Err(data_failure(Some(frame.index), "cinematic exhaust record")),
+        }
+    }
+
+    fn drifting(&self, frame: &FrameRecord, offset: usize, hold: u16) -> Result<Exhaust, Outcome> {
+        let w = |column: usize| word(frame, column.saturating_add(offset));
         let bad = || data_failure(Some(frame.index), "cinematic exhaust record");
-        if w(0xd67c)? != 0 {
-            return Err(bad());
-        }
-        if hold == 0 {
-            return Ok(Exhaust::Free);
-        }
         let x = w(0xd730)?;
         let y = w(0xd778)?;
         let art = slot_index(&self.puff_pictures, w(0xd6e8)?).ok_or_else(bad)?;
@@ -289,10 +274,19 @@ impl Expected {
         visible: &[OamPiece],
         ImpactPosition { offset, camera }: ImpactPosition,
     ) -> Result<(), Outcome> {
-        let w = |column: usize| word(frame, column.saturating_add(offset));
-        if w(0x0c18)? != 0x8800 {
-            return Ok(());
+        match word(frame, 0x0c18_usize.saturating_add(offset))? {
+            0x8800 => self.omitted_impact(frame, visible, ImpactPosition { offset, camera }),
+            _ => Ok(()),
         }
+    }
+
+    fn omitted_impact(
+        &self,
+        frame: &FrameRecord,
+        visible: &[OamPiece],
+        ImpactPosition { offset, camera }: ImpactPosition,
+    ) -> Result<(), Outcome> {
+        let w = |column: usize| word(frame, column.saturating_add(offset));
         let picture = w(0x0cb8)?;
         let map = &self
             .shot_pictures
@@ -312,6 +306,36 @@ impl Expected {
             Ok(())
         }
     }
+}
+
+fn body(frame: &FrameRecord, offset: usize, cursor: u16, art: u16) -> Result<Body, Outcome> {
+    let w = |column: usize| word(frame, column.saturating_add(offset));
+    Ok(Body {
+        trail_timer: w(0x0c90)?,
+        position_fraction: Pair {
+            x: w(0x0b8c)?,
+            y: w(0x0ba0)?,
+        },
+        position_integer: Pair {
+            x: w(0x0b64)?,
+            y: w(0x0b78)?,
+        },
+        speed: Pair {
+            x: w(0x0bdc)?,
+            y: w(0x0bf0)?,
+        },
+        heading: Pair { x: u16::MAX, y: 0 },
+        radius: Pair {
+            x: w(0x0bb4)?,
+            y: w(0x0bc8)?,
+        },
+        damage: w(0x0c2c)?,
+        remaining_hold: w(0x0c54)?,
+        next_frame: cursor,
+        picture: Some(art),
+        kind: projectiles::ShotKind::Missile(projectiles::MissileLaunch::Launched),
+        exhaust_picture: ExhaustPicture::Assigned,
+    })
 }
 
 #[derive(Clone, Copy)]
