@@ -97,16 +97,16 @@ pub(crate) fn read(
             BlackoutPhase::AwaitBlank
         } else {
             match word(ram, 0x998)? {
-                8 => BlackoutPhase::Shaft,
-                32 => BlackoutPhase::Hold(
+                8 => Ok(BlackoutPhase::Shaft),
+                32 => Ok(BlackoutPhase::Hold(
                     scenes::blackout::WaitPasses::new(
                         u8::try_from(word(ram, 0xaa0)?).map_err(|_| bad())?,
                     )
                     .ok_or_else(bad)?,
-                ),
-                33 => BlackoutPhase::Fade,
-                _ => return Err(bad()),
-            }
+                )),
+                33 => Ok(BlackoutPhase::Fade),
+                _ => Err(bad()),
+            }?
         },
         light: light(super::byte(ram, 0x51)? & 15),
         published: BlackoutPicture {

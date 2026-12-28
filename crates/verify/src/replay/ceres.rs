@@ -96,34 +96,33 @@ fn identity(wram: &[u8], slot: Slot) -> Result<DoorVariant, Outcome> {
 fn phase(wram: &[u8], slot: Slot, variant: DoorVariant) -> Result<Phase, Outcome> {
     use DoorVariant::{DoorLeft, DoorRight, RidleyDoor, ShaftDoor, WallLeft, WallRight};
     let instruction = word(wram, slot, source::ENEMY_INSTRUCTION)?;
-    let phase = match (variant, instruction) {
+    match (variant, instruction) {
         (DoorRight, 0xF56C)
         | (DoorLeft, 0xF5BE)
         | (ShaftDoor, 0xF61A)
         | (RidleyDoor, 0xF53A)
         | (WallLeft, 0xF62A)
-        | (WallRight, 0xF634) => Phase::Placed,
-        (RidleyDoor, 0xF542) => Phase::Lingering,
-        (RidleyDoor, 0xF54A) => Phase::Slamming(Quarter::First),
-        (RidleyDoor, 0xF54E) => Phase::Slamming(Quarter::Second),
-        (RidleyDoor, 0xF552) => Phase::Slamming(Quarter::Third),
-        (RidleyDoor, 0xF556) => Phase::Slamming(Quarter::Fourth),
-        (RidleyDoor, 0xF55C) => Phase::Slammed,
-        (RidleyDoor, 0xF562) => Phase::Locked,
+        | (WallRight, 0xF634) => Ok(Phase::Placed),
+        (RidleyDoor, 0xF542) => Ok(Phase::Lingering),
+        (RidleyDoor, 0xF54A) => Ok(Phase::Slamming(Quarter::First)),
+        (RidleyDoor, 0xF54E) => Ok(Phase::Slamming(Quarter::Second)),
+        (RidleyDoor, 0xF552) => Ok(Phase::Slamming(Quarter::Third)),
+        (RidleyDoor, 0xF556) => Ok(Phase::Slamming(Quarter::Fourth)),
+        (RidleyDoor, 0xF55C) => Ok(Phase::Slammed),
+        (RidleyDoor, 0xF562) => Ok(Phase::Locked),
         (WallLeft, 0xF630) | (WallRight, 0xF63A) => {
             if word(wram, slot, source::ENEMY_PROPERTIES)? & HIDDEN == 0 {
-                Phase::Standing
+                Ok(Phase::Standing)
             } else {
-                Phase::Unseen
+                Ok(Phase::Unseen)
             }
         }
-        (ShaftDoor, 0xF626) => Phase::Wall,
+        (ShaftDoor, 0xF626) => Ok(Phase::Wall),
         (DoorRight | RidleyDoor, 0xF574..=0xF5B6) | (DoorLeft | ShaftDoor, 0xF5C6..=0xF608) => {
-            ordinary_phase(instruction)?
+            ordinary_phase(instruction)
         }
-        _ => return Err(unsupported("Ceres phase observation")),
-    };
-    Ok(phase)
+        _ => Err(unsupported("Ceres phase observation")),
+    }
 }
 
 fn ordinary_phase(instruction: u16) -> Result<Phase, Outcome> {

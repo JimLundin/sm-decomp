@@ -69,12 +69,18 @@ fn origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Ou
         Err(bad())
     }?;
     if has_standing_rule(case) {
-        return match super::played::explosion::shaft_starts(record)? {
+        match super::played::explosion::shaft_starts(record)? {
             Some(Entry::Ordinary) => Ok(Origin::Standing),
             Some(Entry::Suspended) => Ok(Origin::SuspendedStanding),
             None => Err(bad()),
-        };
+        }
+    } else {
+        unlocked_origin(case, record)
     }
+}
+
+fn unlocked_origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Outcome> {
+    let bad = || data_failure(Some(record.index), "blackout elevator origin");
     let expected = if case.checked_expectations(&NAMES)?.declares(PLATFORM_TILES) {
         Entry::Suspended
     } else {

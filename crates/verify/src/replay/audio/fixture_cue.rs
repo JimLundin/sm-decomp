@@ -18,6 +18,6 @@ pub(crate) fn cue<'de, D: Deserializer<'de>>(deserializer: D) -> Result<CueId, D
 pub(crate) fn queue<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<VecDeque<CueId>, D::Error> {
-    VecDeque::<Cue>::deserialize(deserializer)
-        .map(|queue| queue.into_iter().map(|cue| cue.0).collect())
+    let queue = VecDeque::<Cue>::deserialize(deserializer)?;
+    Ok(queue.into_iter().map(|Cue(cue)| cue).collect())
 }
