@@ -10,8 +10,8 @@ use render::piece::PieceOffset;
 use render::sprite::{
     SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDecodedPlace,
     SpriteDrawRequest, SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpriteLook,
-    SpritePicture, SpritePiece, SpritePlacedPiece, SpritePriority, SpriteRank,
-    SpriteRequestOutcome, SpriteSize, SpriteWindow, frame,
+    SpritePicture, SpritePiece, SpritePieceIndex, SpritePlacedPiece, SpritePriority, SpriteRank,
+    SpriteRequestIndex, SpriteRequestOutcome, SpriteSize, SpriteWindow, frame,
 };
 use serde::Deserialize;
 use serde::de::value::{Error, StrDeserializer};
@@ -144,6 +144,11 @@ struct WriteExpectations {
     unshown: Vec<UnshownRow>,
     #[serde(default)]
     refused: Vec<usize>,
+}
+
+struct RequestRejection {
+    request: usize,
+    status: RequestExpectation,
 }
 
 enum RequestExpectation {
@@ -407,8 +412,8 @@ fn check_writes(
     assert!(observed.next().is_none(), "extra sprite write");
 }
 
-fn ordinary_slot(write: &SpritePlacedPiece) -> u16 {
-    let Placement::Slot(slot) = write.placement else {
+fn ordinary_slot(placement: Placement) -> u16 {
+    let Placement::Slot(slot) = placement else {
         panic!("a surviving point has an ordinary slot");
     };
     slot.get()
@@ -420,19 +425,25 @@ fn check_survivors(vector: &FrameVector, frame: &SpriteFrame) {
             rows.iter()
                 .flat_map(|row| (row.from..=row.to).map(|slot| (slot, row.request, row.picture))),
         );
-        let got = Vec::from_iter(
-            frame
-                .ordinary_points()
-                .map(|write| (ordinary_slot(write), write.request.0, write.look.picture)),
-        );
+        let got = Vec::from_iter(frame.ordinary_points().map(
+            |&SpritePlacedPiece {
+                 placement,
+                 request: SpriteRequestIndex(request),
+                 look,
+                 ..
+             }| (ordinary_slot(placement), request, look.picture),
+        ));
         assert_eq!(got, expected, "ordinary writes");
     }
     if let Some(expected) = &vector.surviving_points {
-        let got = Vec::from_iter(
-            frame
-                .ordinary_points()
-                .map(|write| (ordinary_slot(write), write.request.0, write.piece.0)),
-        );
+        let got = Vec::from_iter(frame.ordinary_points().map(
+            |&SpritePlacedPiece {
+                 placement,
+                 request: SpriteRequestIndex(request),
+                 piece: SpritePieceIndex(piece),
+                 ..
+             }| (ordinary_slot(placement), request, piece),
+        ));
         assert_eq!(&got, expected, "ordinary write source");
     }
 }
@@ -527,19 +538,19 @@ impl WriteExpectations {
         requests: &[SpriteDrawRequest<'_>],
     ) -> Result<Vec<SpriteRequestOutcome>, OutcomeFault> {
         let mut entries = Vec::from_iter((0..requests.len()).map(|_| RequestExpectation::EMPTY));
-        let missing = self
-            .missing_layers
-            .iter()
-            .map(|&index| (index, RequestExpectation::MissingLayer));
-        let dropped = self
-            .dropped
-            .iter()
-            .map(|&index| (index, RequestExpectation::OutsideWindow));
-        for (index, status) in missing.chain(dropped) {
+        let missing = self.missing_layers.iter().map(|&request| RequestRejection {
+            request,
+            status: RequestExpectation::MissingLayer,
+        });
+        let dropped = self.dropped.iter().map(|&request| RequestRejection {
+            request,
+            status: RequestExpectation::OutsideWindow,
+        });
+        for RequestRejection { request, status } in missing.chain(dropped) {
             let entry = entries
-                .get_mut(index)
-                .ok_or(OutcomeFault::UnknownRequest(index))?;
-            entry.reject(index, status)?;
+                .get_mut(request)
+                .ok_or(OutcomeFault::UnknownRequest(request))?;
+            entry.reject(request, status)?;
         }
         let written = writes.iter().map(|row| PieceContribution {
             request: row.request,
@@ -617,9 +628,13 @@ fn check_write_outcomes(
 ) {
     assert_eq!(outcomes.len(), requests, "{id}: one outcome per request");
     let mut written = vec![0_u16; requests];
-    for write in writes {
-        let Some(count) = written.get_mut(write.request.0) else {
-            panic!("{id}: no outcome for write's request {}", write.request.0);
+    for &SpritePlacedPiece {
+        request: SpriteRequestIndex(request),
+        ..
+    } in writes
+    {
+        let Some(count) = written.get_mut(request) else {
+            panic!("{id}: no outcome for write's request {request}");
         };
         *count = count.strict_add(1);
     }
