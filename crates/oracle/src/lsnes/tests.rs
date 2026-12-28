@@ -75,22 +75,35 @@ fn the_trace_splits_its_hits_at_each_cut() -> std::io::Result<()> {
             Some(Vec::from([0x90_0004, 0x90_0005])),
         ]
     );
-    let cursor = resumed.read;
-    std::fs::write(&log, "").unwrap();
-    assert!(matches!(
-        resumed.take(nmi_return()),
-        Err(Cause::Record(reason)) if reason.contains("no cut line")
-    ));
-    assert_eq!(resumed.read, cursor);
+    check_emptied_log(&mut resumed, &log);
     std::fs::remove_dir_all(directory)
+}
+
+fn check_emptied_log(resumed: &mut Trace, log: &Path) {
+    let cursor = resumed.read;
+    std::fs::write(log, "").unwrap();
+    assert_eq!(
+        resumed
+            .take(nmi_return())
+            .err()
+            .map(|cause| cause.to_string()),
+        Some(format!(
+            "bad record: {}: no cut line at line 1 of the cut starting at byte {cursor}",
+            log.display()
+        ))
+    );
+    assert_eq!(resumed.read, cursor);
 }
 
 #[test]
 fn a_watch_outside_the_bus_is_refused_before_starting_the_emulator() {
-    assert!(matches!(
-        Lsnes::open_watching(&[], Start::PowerOn, &[0xff_ffff, 0x100_0000]),
-        Err(OracleError::Watch)
-    ));
+    assert_eq!(
+        Lsnes::open_watching(&[], Start::PowerOn, &[0xff_ffff, 0x100_0000])
+            .err()
+            .map(|error| error.to_string())
+            .as_deref(),
+        Some("a watched address exceeds 24 bits")
+    );
 }
 
 #[test]
@@ -101,10 +114,12 @@ fn a_record_announcement_has_one_decimal_size() {
     assert_eq!(announced_size(&replies, Duration::ZERO).unwrap(), 43);
     for invalid in ["R", "R ", "R +43", "R 43 ", "R 43 trailing"] {
         sender.send(Ok(invalid.to_owned())).unwrap();
-        assert!(matches!(
-            announced_size(&replies, Duration::ZERO),
-            Err(Cause::Record(_))
-        ));
+        assert_eq!(
+            announced_size(&replies, Duration::ZERO)
+                .err()
+                .map(|cause| cause.to_string()),
+            Some(format!("bad record: announced {invalid}"))
+        );
     }
 }
 
@@ -334,6 +349,13 @@ fn kill(action: ChildAction) -> Call {
     }
 }
 
+fn request_kind(cause: &Cause) -> Option<ErrorKind> {
+    match cause {
+        Cause::Request(error) => Some(error.kind()),
+        Cause::Exited | Cause::Silent(_) | Cause::Reply(_) | Cause::Record(_) => None,
+    }
+}
+
 fn reap(session: &mut Lsnes) -> ExitStatus {
     session.child.process.kill().unwrap();
     session.child.process.wait().unwrap()
@@ -364,10 +386,7 @@ mod unix {
             OracleError::Lsnes(failure) => Ok(failure),
             other @ (OracleError::Rom | OracleError::State | OracleError::Watch) => Err(other),
         }?;
-        assert!(matches!(
-            failure.cause,
-            Cause::Request(ref error) if error.kind() == ErrorKind::BrokenPipe
-        ));
+        assert_eq!(request_kind(&failure.cause), Some(ErrorKind::BrokenPipe));
         assert_eq!(failure.step, 0);
         assert_eq!(failure.pid, session.child.process.id());
         assert_ne!(failure.report.find("Lua log:\n[unreadable:"), None);
@@ -458,10 +477,7 @@ mod unix {
         let OracleError::Lsnes(failure) = step_error else {
             panic!("expected lsnes failure");
         };
-        assert!(matches!(
-            failure.cause,
-            Cause::Request(ref error) if error.kind() == ErrorKind::BrokenPipe
-        ));
+        assert_eq!(request_kind(&failure.cause), Some(ErrorKind::BrokenPipe));
         assert_eq!(failure.step, 0);
         assert_eq!(failure.pid, pid);
         assert_eq!(
