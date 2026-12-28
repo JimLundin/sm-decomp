@@ -20,7 +20,7 @@ use scenes::flashback::{
 use scenes::intro::{FightReply, state::FightHide};
 use std::collections::BTreeSet;
 use types::program::{At, Cursor, Frames, StepIndex};
-use types::{Pair, Side, fixed};
+use types::{Pair, Px, Side, fixed};
 
 const BACKGROUND_Y: usize = 0x1997;
 const BOSS_FLASH: usize = 0x1add;
@@ -243,100 +243,210 @@ pub(crate) fn decode(record: &FrameRecord, start: PendingStart) -> Option<Encoun
                 None
             }
         }
-        PendingStart::Clear => decode_slots(state, record),
+        PendingStart::Clear => decode_slots(&state, record),
     }
 }
 
-fn decode_slots(mut state: EncounterState, record: &FrameRecord) -> Option<EncounterState> {
-    for slot in 0..15_u8 {
-        decode_slot(&mut state, record, slot)?;
-    }
-    Some(state)
+fn decode_slots(state: &EncounterState, record: &FrameRecord) -> Option<EncounterState> {
+    let decoded: Option<Vec<SlotEntry>> =
+        (0..15_u8).map(|slot| decode_slot(record, slot)).collect();
+    let entries = decoded?;
+    Some(EncounterState {
+        start: state.start,
+        background_y: state.background_y,
+        brain: entries.iter().copied().rev().find_map(SlotEntry::brain),
+        next_pair: entries.iter().copied().rev().find_map(SlotEntry::pair),
+        rings: entries
+            .iter()
+            .copied()
+            .filter_map(SlotEntry::ring)
+            .map(|placed| (placed.path, Some(placed.ring)))
+            .collect(),
+        bursts: entries
+            .iter()
+            .copied()
+            .filter_map(SlotEntry::burst)
+            .map(|placed| (placed.place, Some(placed.burst)))
+            .collect(),
+    })
 }
 
-fn decode_slot(state: &mut EncounterState, record: &FrameRecord, slot: u8) -> Option<()> {
-    let at = |base: usize| {
-        word(
-            record,
-            base.saturating_add(usize::from(slot).saturating_mul(2)),
-        )
-    };
-    let pointer = at(SCRIPT);
-    if pointer == 0 {
-        return Some(());
+#[derive(Clone, Copy)]
+enum SlotEntry {
+    Empty,
+    Brain(Brain),
+    Pair(PairSchedule),
+    Ring(PlacedRing),
+    Burst(PlacedBurst),
+}
+
+#[derive(Clone, Copy)]
+struct PlacedRing {
+    path: RingPath,
+    ring: Ring,
+}
+
+#[derive(Clone, Copy)]
+struct PlacedBurst {
+    place: BurstPlace,
+    burst: FlashbackBurst,
+}
+
+impl SlotEntry {
+    const fn brain(self) -> Option<Brain> {
+        match self {
+            Self::Brain(brain) => Some(brain),
+            Self::Empty | Self::Pair(_) | Self::Ring(_) | Self::Burst(_) => None,
+        }
     }
+
+    const fn pair(self) -> Option<PairSchedule> {
+        match self {
+            Self::Pair(pair) => Some(pair),
+            Self::Empty | Self::Brain(_) | Self::Ring(_) | Self::Burst(_) => None,
+        }
+    }
+
+    const fn ring(self) -> Option<PlacedRing> {
+        match self {
+            Self::Ring(placed) => Some(placed),
+            Self::Empty | Self::Brain(_) | Self::Pair(_) | Self::Burst(_) => None,
+        }
+    }
+
+    const fn burst(self) -> Option<PlacedBurst> {
+        match self {
+            Self::Burst(placed) => Some(placed),
+            Self::Empty | Self::Brain(_) | Self::Pair(_) | Self::Ring(_) => None,
+        }
+    }
+}
+
+struct SlotReading {
+    pointer: u16,
+    hold: Frames,
+    progress: u16,
+    rank: DrawRank,
+    routine: u16,
+    art: u16,
+    point: Pair<Px>,
+    palette: u16,
+    fraction: Pair<u16>,
+}
+
+fn slot_word(record: &FrameRecord, slot: u8, base: usize) -> u16 {
+    word(
+        record,
+        base.saturating_add(usize::from(slot).saturating_mul(2)),
+    )
+}
+
+fn decode_slot(record: &FrameRecord, slot: u8) -> Option<SlotEntry> {
+    match slot_word(record, slot, SCRIPT) {
+        0 => Some(SlotEntry::Empty),
+        pointer => occupied_slot(record, slot, pointer),
+    }
+}
+
+fn occupied_slot(record: &FrameRecord, slot: u8, pointer: u16) -> Option<SlotEntry> {
+    let at = |base: usize| slot_word(record, slot, base);
     let hold = Frames::new(at(HOLD))?;
-    let progress = at(0x1b7d);
-    let routine = at(0x1b3d);
-    let rank = DrawRank(14_u8.saturating_sub(slot));
-    let art = at(PICTURE);
-    let point = Pair {
-        x: Wrapping(at(0x1a7d)),
-        y: Wrapping(at(0x1a9d)),
+    let reading = SlotReading {
+        pointer,
+        hold,
+        progress: at(0x1b7d),
+        rank: DrawRank(14_u8.saturating_sub(slot)),
+        routine: at(0x1b3d),
+        art: at(PICTURE),
+        point: Pair {
+            x: Wrapping(at(0x1a7d)),
+            y: Wrapping(at(0x1a9d)),
+        },
+        palette: at(0x1abd),
+        fraction: Pair {
+            x: at(0x1add),
+            y: at(0x1afd),
+        },
     };
-    match (slot, pointer) {
-        (0, _) => state.brain = Some(brain(at, hold)?),
-        (_, 0xce11 | 0xce17) if rank == DrawRank::FOREMOST => {
-            state.next_pair = Some(PairSchedule {
-                pair: if pointer == 0xce11 {
-                    RingPair::First
-                } else {
-                    RingPair::Second
-                },
-                hold,
-            });
-        }
-        (_, 0xcdef..=0xce09) => {
-            let path = RING_PATHS.get(usize::from(progress)).copied()?;
-            let moving_offset = if pointer >= 0xcdfd { 2 } else { 0 };
-            let index = pointer.checked_sub(0xcdef_u16.saturating_add(moving_offset))? / 4;
-            let position = usize::from(index);
-            if RING_PICTURES.images.get(position) != Some(&art) || at(0x1abd) != 0xe00 {
-                return None;
-            }
-            state.rings[path] = Some(Ring {
-                position: Pair {
-                    x: fixed(point.x, at(0x1add)),
-                    y: fixed(point.y, at(0x1afd)),
-                },
-                clip: shown(position, hold),
-                rank,
-            });
-        }
-        _ if routine == 0xba0f => {
-            let (start, places, images) = if pointer >= 0xcdcb {
-                (0xcdcb, 0, SMALL_PICTURES.images)
+    match (slot, pointer, reading.rank, reading.routine) {
+        (0, ..) => brain(&reading).map(SlotEntry::Brain),
+        (_, 0xce11 | 0xce17, DrawRank::FOREMOST, _) => Some(SlotEntry::Pair(PairSchedule {
+            pair: if pointer == 0xce11 {
+                RingPair::First
             } else {
-                (0xcdab, 3, LARGE_PICTURES.images)
-            };
-            let index = usize::from(pointer.checked_sub(start)? / 4);
-            let place = BURST_PLACES
-                .get(usize::from(progress).saturating_add(places))
-                .copied()?;
-            if images.get(index) != Some(&art) || at(0x1abd) != 0xa00 {
-                return None;
-            }
-            state.bursts[place] = Some(FlashbackBurst {
-                at: point,
+                RingPair::Second
+            },
+            hold,
+        })),
+        (_, 0xcdef..=0xce09, ..) => ring_slot(&reading),
+        (.., 0xba0f) => burst_slot(&reading),
+        _ => None,
+    }
+}
+
+fn ring_slot(reading: &SlotReading) -> Option<SlotEntry> {
+    let pointer = reading.pointer;
+    let path = RING_PATHS.get(usize::from(reading.progress)).copied()?;
+    let moving_offset = if pointer >= 0xcdfd { 2 } else { 0 };
+    let index = pointer.checked_sub(0xcdef_u16.saturating_add(moving_offset))? / 4;
+    let position = usize::from(index);
+    if RING_PICTURES.images.get(position) == Some(&reading.art) && reading.palette == 0xe00 {
+        Some(SlotEntry::Ring(PlacedRing {
+            path,
+            ring: Ring {
+                position: Pair {
+                    x: fixed(reading.point.x, reading.fraction.x),
+                    y: fixed(reading.point.y, reading.fraction.y),
+                },
+                clip: shown(position, reading.hold),
+                rank: reading.rank,
+            },
+        }))
+    } else {
+        None
+    }
+}
+
+fn burst_slot(reading: &SlotReading) -> Option<SlotEntry> {
+    let pointer = reading.pointer;
+    let (start, places, images) = if pointer >= 0xcdcb {
+        (0xcdcb, 0, SMALL_PICTURES.images)
+    } else {
+        (0xcdab, 3, LARGE_PICTURES.images)
+    };
+    let index = usize::from(pointer.checked_sub(start)? / 4);
+    let place = BURST_PLACES
+        .get(usize::from(reading.progress).saturating_add(places))
+        .copied()?;
+    if images.get(index) == Some(&reading.art) && reading.palette == 0xa00 {
+        Some(SlotEntry::Burst(PlacedBurst {
+            place,
+            burst: FlashbackBurst {
+                at: reading.point,
                 clip: match index {
                     0 => Cursor {
-                        hold,
+                        hold: reading.hold,
                         ..types::program::clip::START
                     },
-                    _ => shown(index.checked_sub(1)?, hold),
+                    _ => shown(index.checked_sub(1)?, reading.hold),
                 },
-                rank,
-            });
-        }
-        _ => return None,
+                rank: reading.rank,
+            },
+        }))
+    } else {
+        None
     }
-    Some(())
 }
 
-fn brain(at: impl Fn(usize) -> u16 + Copy, hold: Frames) -> Option<Brain> {
-    let progress = at(0x1b7d);
-    if at(0x1a7d) == 56 && at(0x1a9d) == 111 && at(0x1abd) == 0xe00 {
-        placed_brain(at, brain_phase(at(0x1b3d), progress)?, hold)
+fn brain(reading: &SlotReading) -> Option<Brain> {
+    if reading.point
+        == (Pair {
+            x: Wrapping(56),
+            y: Wrapping(111),
+        })
+        && reading.palette == 0xe00
+    {
+        placed_brain(reading, brain_phase(reading.routine, reading.progress)?)
     } else {
         None
     }
@@ -355,18 +465,18 @@ fn brain_phase(routine: u16, progress: u16) -> Option<BrainPhase> {
     }
 }
 
-fn placed_brain(at: impl Fn(usize) -> u16, phase: BrainPhase, hold: Frames) -> Option<Brain> {
+fn placed_brain(reading: &SlotReading, phase: BrainPhase) -> Option<Brain> {
     let base = if phase == BrainPhase::Returning {
         0xcb23
     } else {
         0xcb09
     };
-    let index = usize::from(at(SCRIPT).checked_sub(base)? / 4);
-    if BRAIN_PICTURES.images.get(index) == Some(&at(PICTURE)) {
+    let index = usize::from(reading.pointer.checked_sub(base)? / 4);
+    if BRAIN_PICTURES.images.get(index) == Some(&reading.art) {
         Some(Brain {
             phase,
-            flash: FlashBeats::new(u8::try_from(at(BOSS_FLASH)).ok()?)?,
-            breath: shown(index, hold),
+            flash: FlashBeats::new(u8::try_from(reading.fraction.x).ok()?)?,
+            breath: shown(index, reading.hold),
         })
     } else {
         None
@@ -405,7 +515,9 @@ fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<Eff
     })
 }
 
-struct Unmatched;
+enum Mismatch {
+    Unmatched,
+}
 
 const fn is_impact(kind: u16) -> bool {
     kind & 0x0fff == 0x0800
@@ -419,19 +531,19 @@ fn is_new_impact(previous: &FrameRecord, current: &FrameRecord, slot: u8) -> boo
 fn missile_impact(
     previous: &FrameRecord,
     current: &FrameRecord,
-) -> Result<Option<ShotId>, Unmatched> {
+) -> Result<Option<ShotId>, Mismatch> {
     let mut hits = (0..5_u8).filter(|&slot| is_new_impact(previous, current, slot));
     let first = hits.next().map(ShotId);
     match hits.next() {
         None => Ok(first),
-        Some(_) => Err(Unmatched),
+        Some(_) => Err(Mismatch::Unmatched),
     }
 }
 
 fn ring_knockback(
     previous: &FrameRecord,
     current: &FrameRecord,
-) -> Result<Option<RingKnockback>, Unmatched> {
+) -> Result<Option<RingKnockback>, Mismatch> {
     let p = |address| word(previous, address);
     let c = |address| word(current, address);
     match c(0x18aa) {
@@ -444,7 +556,7 @@ fn ring_knockback(
                     knockback_beats: 11,
                 }))
             } else {
-                Err(Unmatched)
+                Err(Mismatch::Unmatched)
             }
         }
         _ => Ok(None),
@@ -466,7 +578,7 @@ fn flash(previous: &FrameRecord, current: &FrameRecord) -> Flash {
     }
 }
 
-fn fight_cue(previous: &FrameRecord, current: &FrameRecord) -> Result<Option<FightCue>, Unmatched> {
+fn fight_cue(previous: &FrameRecord, current: &FrameRecord) -> Result<Option<FightCue>, Mismatch> {
     let p = |address| word(previous, address);
     let c = |address| word(current, address);
     let stage_cue = if c(STAGE) == PAGE_TWO_PENDING && p(STAGE) != PAGE_TWO_PENDING {
@@ -481,7 +593,7 @@ fn fight_cue(previous: &FrameRecord, current: &FrameRecord) -> Result<Option<Fig
     };
     match (stage_cue, visibility_cue) {
         (cue, None) | (None, cue) => Ok(cue),
-        (Some(_), Some(_)) => Err(Unmatched),
+        (Some(_), Some(_)) => Err(Mismatch::Unmatched),
     }
 }
 
