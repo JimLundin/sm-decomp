@@ -2,8 +2,8 @@ use super::lag_log::{FrameInput, LagFrame};
 use super::requests::{LagComparison, SeedReport};
 use super::{RoomSeed, differing, word};
 use crate::{FrameRecord, PadPoll};
-use std::path::PathBuf;
 use std::collections::VecDeque;
+use std::path::PathBuf;
 
 const fn word_difference(name: &str, actual: u16, expected: u16) -> Option<&str> {
     if actual == expected { None } else { Some(name) }

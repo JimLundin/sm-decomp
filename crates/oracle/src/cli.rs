@@ -403,7 +403,10 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
     let image = read_file(&request.rom)?;
     let inputs = &request.inputs;
     let pads = crate::inputs::read(inputs)?;
-    let requested_frames = request.frames.unwrap_or(pads.len());
+    let requested_frames = match request.frames {
+        Some(frames) => frames,
+        None => pads.len(),
+    };
     let mut observer = request
         .seeds
         .as_ref()
