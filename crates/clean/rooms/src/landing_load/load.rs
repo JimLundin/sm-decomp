@@ -86,8 +86,8 @@ impl LandingLoadState {
 
     fn can_begin(&self, rules: &Rules) -> bool {
         self.phase == LoadPhase::Pending
-            && required_map_cells(rules.first_map) == Some(self.first_map.cells().len())
-            && required_map_cells(rules.second_map) == Some(self.second_map.cells().len())
+            && required_map_cells(&rules.first_map) == Some(self.first_map.cells().len())
+            && required_map_cells(&rules.second_map) == Some(self.second_map.cells().len())
     }
 
     fn begin(
@@ -103,8 +103,8 @@ impl LandingLoadState {
             backdrop: rules.backdrop,
             ..colours
         };
-        self.first_map = filled(&self.first_map, rules.first_map, content);
-        self.second_map = filled(&self.second_map, rules.second_map, content);
+        self.first_map = filled(&self.first_map, &rules.first_map, content);
+        self.second_map = filled(&self.second_map, &rules.second_map, content);
         let hud_length = content.lengths[UploadContent::HudGraphics];
         let hud = Upload {
             content: UploadContent::HudGraphics,
