@@ -373,7 +373,12 @@ fn check_player(label: &str, default: &FixtureName, case: &PlayerCase) {
                 .iter()
                 .map(pad_button)
                 .fold(Buttons(0), Buttons::union),
-            items: case.switched_on.iter().copied().collect::<Set<_>>().into(),
+            items: case
+                .switched_on
+                .iter()
+                .copied()
+                .collect::<Set<Item>>()
+                .into(),
             ..frame
         });
     let mut receivers =
@@ -611,7 +616,7 @@ fn complete_places(label: &str, case: &PlacesCase, admitted: InitialRoom) {
     } = admitted;
     let inputs = case
         .player
-        .unwrap_or(PlayerVisit::Admitted(Parity::Even))
+        .unwrap_or(ADMITTED_ON_EVEN)
         .inputs(&restored_state);
     let report = report(&restored_state, &body, inputs.as_ref()).expect(label);
     let mut receivers = Receivers::new(
@@ -622,6 +627,8 @@ fn complete_places(label: &str, case: &PlacesCase, admitted: InitialRoom) {
     let completed = visit(&mut receivers, restored_state, report, label);
     case.expect.completed(label, &completed, &receivers);
 }
+
+const ADMITTED_ON_EVEN: PlayerVisit = PlayerVisit::Admitted(Parity::Even);
 
 fn install_scroll_places(carried: &mut Carried, case: &PlacesCase, placement: &PlacementRow) {
     for row in &case.scrolls {

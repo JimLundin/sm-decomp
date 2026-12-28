@@ -166,9 +166,9 @@ struct ActorCandidate(PopulationOpportunity);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct DeferredDraws(PopulationOpportunity);
 
-type ActorOwner = OwnerCandidate<ActorCandidate, DeferredDraws>;
-
-fn actor_owner(opportunity: PopulationOpportunity) -> ActorOwner {
+fn actor_owner(
+    opportunity: PopulationOpportunity,
+) -> OwnerCandidate<ActorCandidate, DeferredDraws> {
     OwnerCandidate {
         candidate: ActorCandidate(opportunity),
         deferred: DeferredDraws(opportunity),
@@ -195,7 +195,7 @@ enum Received {
         offer: PopulationOffer,
         inputs: OwnerInputs,
     },
-    Staged(ActorOwner),
+    Staged(OwnerCandidate<ActorCandidate, DeferredDraws>),
     Player(PopulationEncounter),
     Export {
         start: StartingDoorExport,
@@ -470,13 +470,15 @@ fn assert_offered_views(id: &str, log: &[Received], view: PopulationView) {
     }
 }
 
-fn expected_population(log: &[Received]) -> Option<ActorOwner> {
+fn expected_population(log: &[Received]) -> Option<OwnerCandidate<ActorCandidate, DeferredDraws>> {
     offers(log)
         .first()
         .map(|offer| actor_owner(offer.opportunity))
 }
 
-fn population_fields(population: Option<&ActorOwner>) -> Vec<&'static str> {
+fn population_fields(
+    population: Option<&OwnerCandidate<ActorCandidate, DeferredDraws>>,
+) -> Vec<&'static str> {
     match population {
         Some(_) => Vec::from(["Population", "Deferred"]),
         None => Vec::new(),
@@ -507,9 +509,7 @@ struct ObservedCut<R> {
     result: R,
 }
 
-type RunningResult = play::RunningOutcome<Actors, Movement>;
-
-fn run_running(row: &RunningVector) -> ObservedCut<RunningResult> {
+fn run_running(row: &RunningVector) -> ObservedCut<play::RunningOutcome<Actors, Movement>> {
     let (log, transcript) = channel();
     let refused = row.refused.as_deref();
     let population = Actors {
@@ -630,9 +630,7 @@ fn doors_in(name: &str) -> Doors {
     })
 }
 
-type PassageResult = play::PassageOutcome<Actors, Export>;
-
-fn run_passage(row: &PassageVector) -> ObservedCut<PassageResult> {
+fn run_passage(row: &PassageVector) -> ObservedCut<play::PassageOutcome<Actors, Export>> {
     let (log, transcript) = channel();
     let refused = row.refused.as_deref();
     let doors = doors_in(&row.phase);
@@ -681,7 +679,7 @@ fn check_passage(row: &PassageVector) {
     };
     assert_offered_views(id, &log, view);
     let exports = Vec::from_iter(log.iter().filter_map(Received::export));
-    let expected: Vec<_> = row
+    let expected: Vec<StartingDoorExport> = row
         .trace
         .iter()
         .filter(|&turn| turn == "Export")
