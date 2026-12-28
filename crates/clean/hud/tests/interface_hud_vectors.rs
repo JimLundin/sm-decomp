@@ -1449,10 +1449,13 @@ mod convert {
     }
 
     fn current_countdown(given: &CurrentCountdownIn) -> Result<Countdown, String> {
-        let &BegunIn { time, age, place } = match given {
-            CurrentCountdownIn::Dormant(DormantIn::Dormant) => return Ok(Countdown::Dormant),
-            CurrentCountdownIn::Begun(begun) => begun,
-        };
+        match given {
+            CurrentCountdownIn::Dormant(DormantIn::Dormant) => Ok(Countdown::Dormant),
+            CurrentCountdownIn::Begun(begun) => begun_countdown(begun),
+        }
+    }
+
+    fn begun_countdown(&BegunIn { time, age, place }: &BegunIn) -> Result<Countdown, String> {
         let [x, y] = place.map(u16::from_be_bytes);
         Ok(Countdown::Begun(BegunCountdown {
             time_left: time_left(time)?,
