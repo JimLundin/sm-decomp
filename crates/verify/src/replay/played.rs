@@ -625,25 +625,29 @@ fn advance_checked(
     cut: u64,
     checkpoint: Option<u64>,
 ) -> Result<game::production::Bus, Outcome> {
-    use game::production::{ProductionFault, Unsupported};
     let mut decoded = checkpoint
         .map(|prior| restored_production(production, prior))
         .transpose()?;
-    let output = production.advance(input.into()).map_err(|fault| {
-        if let ProductionFault::Unsupported(Unsupported::CeresFlight(reason)) = fault {
-            return flight::advance_failure(reason, cut);
-        }
-        Outcome::Unsupported {
-            cut: Some(cut),
-            dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
-        }
-    })?;
+    let output = production
+        .advance(input.into())
+        .map_err(|fault| played_failure(&fault, cut))?;
     if let Some(restored) = &mut decoded
         && (restored.advance(input.into()).as_ref() != Ok(&output) || restored != production)
     {
         return Err(Outcome::CheckpointFailure { cut });
     }
     Ok(output)
+}
+
+fn played_failure(fault: &game::production::ProductionFault, cut: u64) -> Outcome {
+    use game::production::{ProductionFault, Unsupported};
+    let &ProductionFault::Unsupported(Unsupported::CeresFlight(reason)) = fault else {
+        return Outcome::Unsupported {
+            cut: Some(cut),
+            dependency: format!("played frame {}", crate::replay::failure_text(fault)),
+        };
+    };
+    flight::advance_failure(reason, cut)
 }
 
 fn restored_production(live: &Production, cut: u64) -> Result<Production, Outcome> {

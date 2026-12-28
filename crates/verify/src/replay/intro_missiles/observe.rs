@@ -321,23 +321,23 @@ pub(super) struct OamPiece {
 pub(super) fn pieces(low: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec<OamPiece> {
     low.into_iter()
         .enumerate()
-        .filter_map(|(i, [x, y, tile, attrs])| {
-            if y == HIDDEN_Y {
-                return None;
-            }
-            let bits = high.get(i / 4)? >> ((i % 4).saturating_mul(2));
-            Some(OamPiece {
-                x: (u16::from(bits & 1) << 8) | u16::from(x),
-                y: u16::from(y),
-                attributes: u16::from_le_bytes([tile, attrs]),
-                size: if bits & 2 == 0 {
-                    SpriteSize::Small
-                } else {
-                    SpriteSize::Large
-                },
-            })
-        })
+        .filter(|&(_, [_, y, _, _])| y != HIDDEN_Y)
+        .filter_map(|(index, entry)| oam_piece(index, entry, high))
         .collect()
+}
+
+fn oam_piece(index: usize, [x, y, tile, attrs]: [u8; 4], high: &[u8]) -> Option<OamPiece> {
+    let bits = high.get(index / 4)? >> ((index % 4).saturating_mul(2));
+    Some(OamPiece {
+        x: (u16::from(bits & 1) << 8) | u16::from(x),
+        y: u16::from(y),
+        attributes: u16::from_le_bytes([tile, attrs]),
+        size: if bits & 2 == 0 {
+            SpriteSize::Small
+        } else {
+            SpriteSize::Large
+        },
+    })
 }
 
 pub(super) fn actual_oam(oam: &Oam) -> Vec<OamPiece> {

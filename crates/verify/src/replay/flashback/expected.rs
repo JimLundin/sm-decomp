@@ -533,6 +533,11 @@ pub(crate) fn draw(draw: &SpriteDraw) -> Result<Vec<u8>, Refusal> {
     Ok(oam_pieces(entries, &batch.oam.high, |_| true))
 }
 
+fn oam_piece(index: usize, [x, y, tile, attrs]: [u8; 4], high: &[u8]) -> Option<[u8; 5]> {
+    let bits = high.get(index / 4)? >> ((index % 4).saturating_mul(2));
+    Some([x, y, tile, attrs, bits & 3])
+}
+
 fn oam_pieces(
     entries: impl Iterator<Item = [u8; 4]>,
     high: &[u8],
@@ -540,14 +545,9 @@ fn oam_pieces(
 ) -> Vec<u8> {
     entries
         .enumerate()
-        .filter_map(|(index, [x, y, tile, attrs])| {
-            if y == HIDDEN_Y || !included(u16::from_le_bytes([tile, attrs])) {
-                None
-            } else {
-                let bits = high.get(index / 4)? >> ((index % 4).saturating_mul(2));
-                Some([x, y, tile, attrs, bits & 3])
-            }
-        })
+        .filter(|&(_, [_, y, _, _])| y != HIDDEN_Y)
+        .filter(|&(_, [_, _, tile, attrs])| included(u16::from_le_bytes([tile, attrs])))
+        .filter_map(|(index, entry)| oam_piece(index, entry, high))
         .flatten()
         .collect()
 }
