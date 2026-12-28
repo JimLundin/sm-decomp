@@ -267,10 +267,6 @@ fn frames<'tables>(
         .collect()
 }
 
-const fn signed(frame: AnimationFrame) -> i16 {
-    i16::from_le_bytes(frame.0.to_le_bytes())
-}
-
 fn origin_y(
     definition: &PoseDefinition,
     pose: PoseId,
@@ -291,7 +287,7 @@ impl PoseFrameLayout {
         let relative_pose = usize::from(pose.0.checked_sub(self.first_pose.0)?);
         relative_pose
             .checked_mul(self.frames_per_pose)?
-            .checked_add(usize::from(frame.0))
+            .checked_add(frame.index())
     }
 }
 
@@ -313,7 +309,7 @@ fn source_y(
 ) -> Option<i16> {
     const LAST_LANDING: u16 = FIRST_LANDING + 3;
     const LAST_TRANSITION: u16 = FIRST_TRANSITION + 0xB;
-    match (movement, pose.0, signed(source_frame)) {
+    match (movement, pose.0, source_frame.signed()) {
         (MovementType::Standing, FACING_SCREEN_PRIMARY | FACING_SCREEN_SECONDARY, 2..) => Some(-1),
         (MovementType::Standing, FIRST_LANDING..=LAST_LANDING, _) => offsets
             .landing
@@ -326,7 +322,7 @@ fn source_y(
             .map(i16::from),
         (MovementType::Shinespark, 0xE8 | 0xE9, _) => offsets
             .drained
-            .get(usize::from(source_frame.0))
+            .get(source_frame.index())
             .copied()
             .map(i16::from),
         (MovementType::Shinespark, 0xEA | 0xEB, 5..) => Some(-3),
@@ -373,7 +369,7 @@ enum BottomHalf {
 }
 
 const fn bottom_half(movement: MovementType, pose: PoseId, frame: AnimationFrame) -> BottomHalf {
-    match (movement, pose.0, signed(frame)) {
+    match (movement, pose.0, frame.signed()) {
         (MovementType::Standing, FACING_SCREEN_PRIMARY, _) => BottomHalf::WithChest,
         (
             MovementType::Standing
