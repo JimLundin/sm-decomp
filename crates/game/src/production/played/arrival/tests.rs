@@ -52,6 +52,15 @@ struct ArrivalCut {
 }
 
 impl ArrivalCut {
+    fn opening_hud(
+        &mut self,
+        state: &mut crate::production::played::State,
+        passing: &Passing,
+        content: &Content,
+    ) -> Option<hud::UpperRow> {
+        self.prepare(state, passing, content).unwrap().opening_hud
+    }
+
     fn new() -> Self {
         Self {
             room_video: RoomVideo::default(),
@@ -154,37 +163,71 @@ fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finis
     assert_eq!(dark.palette, before.palette);
 }
 
-#[test]
-fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing() {
-    let preparing = preparing(StatusBarWait::NotBegun);
-    let mut cut = ArrivalCut::new();
-    let content = content();
-    let health = preparing.health;
+fn with_energy(
+    seed: crate::production::played::State,
+    whole: u16,
+) -> crate::production::played::State {
+    let health = seed.health;
     let energy = health.energy;
-    let mut state = crate::production::played::State {
+    crate::production::played::State {
         health: player::health::State {
             energy: player::health::EnergyAmount {
-                whole: types::WholeEnergy::new(81).unwrap(),
+                whole: types::WholeEnergy::new(whole).unwrap(),
                 ..energy
             },
             ..health
         },
-        ..preparing
+        ..seed
+    }
+}
+
+fn with_opening_hud(content: Content, tile: hud::Tile) -> Content {
+    let opening = hud::OpeningFrame {
+        upper_row: repeat(tile),
+        lower_rows: hud::HudGrid::filled(tile),
     };
+    Content {
+        opening_hud: Some((opening, repeat(repeat(hud::PreviewCell::Empty)))),
+        ..content
+    }
+}
+
+fn publishes_once(
+    cut: &mut ArrivalCut,
+    state: &mut crate::production::played::State,
+    passing: &Passing,
+    with_opening: &Content,
+) {
+    let published = state.hud.clone();
+    assert_eq!(
+        cut.opening_hud(state, passing, with_opening),
+        None,
+        "the opening HUD is published once"
+    );
+    let ready = with_readiness(Readiness::Ready);
+    assert_eq!(
+        cut.opening_hud(state, &ready, with_opening),
+        None,
+        "a ready start does not publish the opening HUD again"
+    );
+    assert_eq!(state.hud, published);
+}
+
+#[test]
+fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing() {
+    let mut cut = ArrivalCut::new();
+    let content = content();
+    let mut state = with_energy(preparing(StatusBarWait::NotBegun), 81);
     let music_wait = with_readiness(Readiness::FinalMusicWait);
     assert_eq!(
-        cut.prepare(&mut state, &music_wait, &content)
-            .unwrap()
-            .opening_hud,
+        cut.opening_hud(&mut state, &music_wait, &content),
         None,
         "the final music wait shows no opening HUD"
     );
     let passing = with_readiness(Readiness::NotYet);
     for _ in 0..19 {
         assert_eq!(
-            cut.prepare(&mut state, &passing, &content)
-                .unwrap()
-                .opening_hud,
+            cut.opening_hud(&mut state, &passing, &content),
             None,
             "an unready start shows no opening HUD"
         );
@@ -197,16 +240,9 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     assert_eq!(state, before);
 
     let tile = state.hud.grid.get(hud::Place { x: 0, y: 0 }).unwrap();
-    let opening = hud::OpeningFrame {
-        upper_row: repeat(tile),
-        lower_rows: hud::HudGrid::filled(tile),
-    };
-    let with_opening = Content {
-        opening_hud: Some((opening, repeat(repeat(hud::PreviewCell::Empty)))),
-        ..content
-    };
+    let with_opening = with_opening_hud(content, tile);
     let output = cut.prepare(&mut state, &passing, &with_opening).unwrap();
-    assert_eq!(output.opening_hud, Some(opening.upper_row));
+    assert_eq!(output.opening_hud, Some(repeat(tile)));
     assert_eq!(state.hud.shown.energy, 81);
     assert_eq!(state.arrival.arrival.status_bar, StatusBarWait::Up);
     assert_eq!(
@@ -214,45 +250,76 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
         with_opening.start.own.0,
         "her block's goal takes the start's own as the status bar goes up"
     );
-    let published = state.hud.clone();
-    assert_eq!(
-        cut.prepare(&mut state, &passing, &with_opening)
-            .unwrap()
-            .opening_hud,
-        None,
-        "the opening HUD is published once"
-    );
-    let ready = with_readiness(Readiness::Ready);
-    assert_eq!(
-        cut.prepare(&mut state, &ready, &with_opening)
-            .unwrap()
-            .opening_hud,
-        None,
-        "a ready start does not publish the opening HUD again"
-    );
-    assert_eq!(state.hud, published);
+    publishes_once(&mut cut, &mut state, &passing, &with_opening);
 }
 
-#[test]
-fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_fade_follows() {
+fn power_suit_content() -> Content {
     let base_content = content();
     let mut plans = base_content.loader.into_plans();
     plans.her.suits[types::suit::Suit::Power] =
         render::SeenColours(repeat(render::Colour::new(0x0123).unwrap()));
-    let content = Content {
+    Content {
         loader: plans.prepare(),
         ..base_content
-    };
-    let base = preparing(StatusBarWait::Up);
-    let mut cut = ArrivalCut::new();
+    }
+}
+
+fn white_goal(base: crate::production::played::State) -> crate::production::played::State {
     let palette = base.palette;
-    let mut arriving = crate::production::played::State {
+    crate::production::played::State {
         palette: crate::production::played::Palettes {
             target: render::Palette(repeat(render::Colour::new(0x7fff).unwrap())),
             ..palette
         },
         ..base
-    };
+    }
+}
+
+fn fades_in(cut: &mut ArrivalCut, arriving: &mut crate::production::played::State) {
+    for _ in 0..29 {
+        cut.frame(
+            arriving,
+            session::modes::WorkStart::Began,
+            rooms::doors::PassageWork::Ready,
+        );
+    }
+    assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::FadingIn);
+    assert_eq!(
+        arriving.arrival.arrival.brightness.level(),
+        Level::new(14).unwrap()
+    );
+    cut.frame(
+        arriving,
+        session::modes::WorkStart::Began,
+        rooms::doors::PassageWork::Ready,
+    );
+    assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::Playing);
+    assert_eq!(arriving.arrival.arrival.brightness, ScreenLight::FULL);
+}
+
+fn shows_suit_colours(arriving: &crate::production::played::State) {
+    let screen = arriving.palette.current.0;
+    assert_eq!(
+        Vec::from_iter(screen[191..193].iter().map(|colour| colour.bits())),
+        [0x7fff; 2]
+    );
+    assert_eq!(
+        Vec::from_iter(screen[193..208].iter().map(|colour| colour.bits())),
+        [0x0123; 15]
+    );
+    assert_eq!(screen[223], render::Colour::BLACK);
+    assert_eq!(
+        arriving.palette.target.0[200].bits(),
+        0x7fff,
+        "the goal is kept"
+    );
+}
+
+#[test]
+fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_fade_follows() {
+    let content = power_suit_content();
+    let mut cut = ArrivalCut::new();
+    let mut arriving = white_goal(preparing(StatusBarWait::Up));
     let passing = with_readiness(Readiness::Ready);
     let _ = cut
         .step(
@@ -272,42 +339,10 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     );
     assert_eq!(arriving.samus.movement.pose.facing, types::Facing::Screen);
     assert_eq!(arriving.station.pad_and_cover.pad_hold(), PadHold::Holding);
-    let screen = arriving.palette.current.0;
-    assert_eq!(
-        Vec::from_iter(screen[191..193].iter().map(|colour| colour.bits())),
-        [0x7fff; 2]
-    );
-    assert_eq!(
-        Vec::from_iter(screen[193..208].iter().map(|colour| colour.bits())),
-        [0x0123; 15]
-    );
-    assert_eq!(screen[223], render::Colour::BLACK);
-    assert_eq!(
-        arriving.palette.target.0[200].bits(),
-        0x7fff,
-        "the goal is kept"
-    );
+    shows_suit_colours(&arriving);
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::FadingIn);
     assert_eq!(arriving.arrival.arrival.brightness, DARK);
-    for _ in 0..29 {
-        cut.frame(
-            &mut arriving,
-            session::modes::WorkStart::Began,
-            rooms::doors::PassageWork::Ready,
-        );
-    }
-    assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::FadingIn);
-    assert_eq!(
-        arriving.arrival.arrival.brightness.level(),
-        Level::new(14).unwrap()
-    );
-    cut.frame(
-        &mut arriving,
-        session::modes::WorkStart::Began,
-        rooms::doors::PassageWork::Ready,
-    );
-    assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::Playing);
-    assert_eq!(arriving.arrival.arrival.brightness, ScreenLight::FULL);
+    fades_in(&mut cut, &mut arriving);
 }
 
 #[test]
