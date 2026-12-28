@@ -26,16 +26,16 @@ use types::program::{At, Cursor, Frames, Program, Step, StepIndex, clip};
 use types::{Look, Pair, Picture};
 
 #[derive(Clone, Copy, Deserialize)]
-pub enum WarningLanguage {
+pub(crate) enum WarningLanguage {
     English,
     JapaneseSubtitle,
 }
 
-impl From<WarningLanguage> for Language {
-    fn from(language: WarningLanguage) -> Self {
-        match language {
-            WarningLanguage::English => Self::English,
-            WarningLanguage::JapaneseSubtitle => Self::Japanese,
+impl WarningLanguage {
+    pub(crate) const fn language(self) -> Language {
+        match self {
+            Self::English => Language::English,
+            Self::JapaneseSubtitle => Language::Japanese,
         }
     }
 }
@@ -103,16 +103,20 @@ impl WarningRow {
                 },
                 english: self.english_cursor(),
             },
-            PhaseName::Typing if self.typing == Some(TypingProgress::EarlyEnd) => {
-                WarningPhase::Typing(WarningTypingProgress::EarlyEnd(
-                    WarningTerminalRest::new(self.wait.unwrap()).unwrap(),
-                ))
-            }
-            PhaseName::Typing => {
-                WarningPhase::Typing(WarningTypingProgress::Running(self.english_cursor()))
-            }
+            PhaseName::Typing => WarningPhase::Typing(self.typing_progress()),
             PhaseName::EscapeReady => WarningPhase::EscapeReady,
             PhaseName::Escape => WarningPhase::Escape,
+        }
+    }
+
+    fn typing_progress(&self) -> WarningTypingProgress {
+        match self.typing {
+            Some(TypingProgress::EarlyEnd) => WarningTypingProgress::EarlyEnd(
+                WarningTerminalRest::new(self.wait.unwrap()).unwrap(),
+            ),
+            Some(TypingProgress::Running) | None => {
+                WarningTypingProgress::Running(self.english_cursor())
+            }
         }
     }
 
@@ -333,8 +337,8 @@ impl Lettering {
 
 impl EnglishCellRow {
     const fn cell(&self) -> Pair<u16> {
-        match *self {
-            Self::Letter(x, y, _) | Self::Blank(x, y) => Pair { x, y },
+        match self {
+            &(Self::Letter(x, y, _) | Self::Blank(x, y)) => Pair { x, y },
         }
     }
 
