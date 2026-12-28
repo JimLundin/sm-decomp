@@ -229,6 +229,11 @@ struct DifferenceRange {
 }
 
 impl DifferenceRange {
+    const fn extend_to(&mut self, address: usize) {
+        self.end = address;
+        self.count = self.count.strict_add(1);
+    }
+
     fn line(&self) -> String {
         let Self { start, end, count } = self;
         format!("  {start:05X}-{end:05X} {count} bytes\n")
@@ -236,24 +241,22 @@ impl DifferenceRange {
 }
 
 fn ranges(left: &[u8], right: &[u8]) -> Vec<DifferenceRange> {
-    let mut ranges: Vec<DifferenceRange> = Vec::new();
-    for (address, _) in left
-        .iter()
+    left.iter()
         .zip(right)
         .enumerate()
         .filter(|(_, (a, b))| a != b)
-    {
-        match ranges.last_mut() {
-            Some(range) if address.abs_diff(range.end) < 16 => {
-                range.end = address;
-                range.count = range.count.strict_add(1);
-            }
-            _ => ranges.push(DifferenceRange {
-                start: address,
-                end: address,
-                count: 1,
-            }),
-        }
+        .map(|(address, _)| address)
+        .fold(Vec::new(), widen)
+}
+
+fn widen(mut ranges: Vec<DifferenceRange>, address: usize) -> Vec<DifferenceRange> {
+    match ranges.last_mut() {
+        Some(range) if address.abs_diff(range.end) < 16 => range.extend_to(address),
+        _ => ranges.push(DifferenceRange {
+            start: address,
+            end: address,
+            count: 1,
+        }),
     }
     ranges
 }
