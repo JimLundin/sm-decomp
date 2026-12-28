@@ -91,6 +91,20 @@ struct EventEffects {
     requests: Vec<Request>,
 }
 
+impl EventEffects {
+    fn station_pages(&mut self, art: &data::assets::explosion::Art) {
+        self.pages.push(Pages::Station {
+            map: art.station_map.clone(),
+            graphics: art.plane_tiles.clone(),
+            sprites: art.sprite_tiles.clone(),
+        });
+    }
+
+    fn ship_page(&mut self, region: MapRegion, map: &[AffineTileIndex]) {
+        self.pages.push(Pages::Ship(region, map.to_vec()));
+    }
+}
+
 impl State {
     #[must_use]
     pub const fn subtitles(&self) -> SubtitleChoice {
@@ -172,11 +186,7 @@ impl State {
     ) -> Result<(), Fault> {
         match event {
             SceneEvent::InstallArt(id) if id == &content.scene.art => {
-                effects.pages.push(Pages::Station {
-                    map: content.art.station_map.clone(),
-                    graphics: content.art.plane_tiles.clone(),
-                    sprites: content.art.sprite_tiles.clone(),
-                });
+                effects.station_pages(&content.art);
             }
             SceneEvent::ReplaceSpacePalette(id) if id == &content.scene.space_palette => {
                 self.model
@@ -191,18 +201,13 @@ impl State {
                 drawing,
                 region: MapRegion::Upper,
             } if drawing == &content.scene.ship_front => {
-                effects.pages.push(Pages::Ship(
-                    MapRegion::Upper,
-                    content.art.ship_front.clone(),
-                ));
+                effects.ship_page(MapRegion::Upper, &content.art.ship_front);
             }
             SceneEvent::InstallMapDrawing {
                 drawing,
                 region: MapRegion::Lower,
             } if drawing == &content.scene.empty_drawing => {
-                effects
-                    .pages
-                    .push(Pages::Ship(MapRegion::Lower, content.art.empty_map.clone()));
+                effects.ship_page(MapRegion::Lower, &content.art.empty_map);
             }
             SceneEvent::StartStationFlash { style, .. } if style == &content.scene.flash_style => {}
             SceneEvent::Music(_) | SceneEvent::BeginZebesFlight => {}
