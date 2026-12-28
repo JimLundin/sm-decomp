@@ -122,7 +122,10 @@ fn restored_effect_continues_at_its_stored_show() {
     let saved = toml::to_string(&saved_pool).unwrap();
     let SavedPool { effects } = toml::from_str(&saved).unwrap();
     let mut restored = effects;
-    assert!(restored.admitted_by(&clips));
+    assert_eq!(
+        Some(&restored).filter(|pool| pool.admitted_by(&clips)),
+        Some(&restored)
+    );
     assert_eq!(restored, saved_pool.effects);
     let last = restored.places().len() - 1;
     assert_eq!(cursor_at(&restored, last), Some(on(1, Frames::ONE)));
@@ -219,6 +222,14 @@ fn advance_turn(pool: &mut EffectSlots, x: u16, clips: &EffectClips) -> Turn {
     }
 }
 
+fn admitted_cursors(pool: &EffectSlots, clips: &EffectClips, cursors: &[Cursor]) -> Vec<Cursor> {
+    cursors
+        .iter()
+        .copied()
+        .filter(|&cursor| with_cursor(pool, SHOWING_SLOT, cursor).admitted_by(clips))
+        .collect()
+}
+
 fn with_cursor(pool: &EffectSlots, slot: usize, cursor: Cursor) -> EffectSlots {
     let mut places = *pool.places();
     if let Some(Some(effect)) = places.get_mut(slot) {
@@ -248,7 +259,10 @@ fn mixed_slot_admission_witness() {
     let saved = toml::to_string(&SavedSlots::of(&original)).unwrap();
     let decoded: SavedSlots = toml::from_str(&saved).unwrap();
     let restored = decoded.pool();
-    assert!(restored.admitted_by(&clips));
+    assert_eq!(
+        Some(&restored).filter(|pool| pool.admitted_by(&clips)),
+        Some(&restored)
+    );
     assert_eq!(restored, original);
     let uninterrupted = continuation(original.clone(), &clips);
     assert_eq!(continuation(restored, &clips), uninterrupted);
@@ -261,6 +275,10 @@ fn mixed_slot_admission_witness() {
         [vec![1, 5], vec![2, 5], vec![5], vec![5], vec![], vec![]]
     );
 
+    check_cursor_admission(&original, &clips);
+}
+
+fn check_cursor_admission(original: &EffectSlots, clips: &EffectClips) {
     let counted = |cursor: Cursor| Cursor {
         counter: Times::new(2),
         ..cursor
@@ -281,19 +299,14 @@ fn mixed_slot_admission_witness() {
         counted(clip::START),
         counted(on(0, Frames::ONE)),
     ];
-    for cursor in malformed {
-        let pool = with_cursor(&original, SHOWING_SLOT, cursor);
-        assert!(!pool.admitted_by(&clips), "{cursor:?}");
-    }
-    for cursor in [
+    assert_eq!(admitted_cursors(original, clips, &malformed), []);
+    let accepted = [
         clip::START,
         on(0, Frames::of::<3>()),
         on(1, Frames::of::<2>()),
         on(1, Frames::ONE),
-    ] {
-        let pool = with_cursor(&original, SHOWING_SLOT, cursor);
-        assert!(pool.admitted_by(&clips), "{cursor:?}");
-    }
+    ];
+    assert_eq!(admitted_cursors(original, clips, &accepted), accepted);
 }
 
 #[test]
