@@ -518,16 +518,21 @@ fn projected_point(write: &SpritePlacedPiece) -> DrawPoint {
     }
 }
 
-fn translated_boxes(request: &SpriteDrawRequest<'_>) -> impl Iterator<Item = [i16; 4]> {
+fn translated_boxes(request: &SpriteDrawRequest<'_>) -> Vec<[i16; 4]> {
     let Pair { x, y } = request.place;
-    request.figure.contact_boxes().iter().map(move |offsets| {
-        [
-            x.strict_add(offsets.left()),
-            y.strict_add(offsets.top()),
-            x.strict_add(offsets.right()),
-            y.strict_add(offsets.bottom()),
-        ]
-    })
+    request
+        .figure
+        .contact_boxes()
+        .iter()
+        .map(move |offsets| {
+            [
+                x.strict_add(offsets.left()),
+                y.strict_add(offsets.top()),
+                x.strict_add(offsets.right()),
+                y.strict_add(offsets.bottom()),
+            ]
+        })
+        .collect()
 }
 
 #[test]
