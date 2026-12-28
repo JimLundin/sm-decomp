@@ -20,6 +20,7 @@ const HEADING: u16 = 0xc15d;
 const SUBTITLE_DELAY: u16 = 0xc0dd;
 const SUBTITLE_LIST: u16 = 0xc3b8;
 const GLOW: u16 = 0xc1df;
+const GLOW_SETS: usize = 16;
 const ENGLISH: u16 = 0xc450;
 const TRANSFER_BYTES: u16 = 7;
 const ENGLISH_TIMING: u16 = 1;
@@ -240,11 +241,13 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
         rest,
     )?;
     let glow_reader = subtitle_reader.record("Ceres warning glow");
-    let mut glow = std::array::repeat(std::array::repeat(Colour::BLACK));
-    let source = glow_reader.records::<6>(RomAddress::new(BANK, GLOW), glow.len())?;
-    for (slot, words) in glow.iter_mut().zip(source) {
-        *slot = crate::art::colours(words).ok_or_else(|| glow_reader.refused(Why::Range))?;
-    }
+    let glow = glow_reader
+        .records::<6>(RomAddress::new(BANK, GLOW), GLOW_SETS)?
+        .iter()
+        .map(|words| crate::art::colours(words).ok_or_else(|| glow_reader.refused(Why::Range)))
+        .collect::<Result<Vec<[Colour; 3]>, Refused>>()?
+        .try_into()
+        .map_err(|_| glow_reader.refused(Why::Layout))?;
     Ok(Art {
         sprites,
         foreground,
