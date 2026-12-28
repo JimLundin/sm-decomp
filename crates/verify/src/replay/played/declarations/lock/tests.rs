@@ -142,10 +142,10 @@ fn the_committed_runs_agree_with_the_lock() {
             .collect();
         assert_ne!(planted.len(), 0, "{fault:?} fits no run");
         for (index, mutation) in planted {
-            assert!(listed(mutation).is_err(), "run {index}: {fault:?}");
+            assert_eq!(listed(mutation).ok(), None, "run {index}: {fault:?}");
         }
     }
     let mut other = Listed::parse(&text).unwrap();
     other.movie = String::from("100");
-    assert!(listed(other).is_err());
+    assert_eq!(listed(other).ok(), None, "listed(other) must be refused");
 }

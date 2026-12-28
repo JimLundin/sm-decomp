@@ -14,7 +14,11 @@ fn checking_the_admitted_origin_rejects_the_other_valid_standing_contract() {
     };
     let mut suspended = find("appearance/elevator-standing-suspended").clone();
     let locked = find("appearance/elevator-standing-picture");
-    assert!(Origin::SuspendedStanding.check(&suspended, 0).is_ok());
+    assert_eq!(
+        Origin::SuspendedStanding.check(&suspended, 0).err(),
+        None,
+        "Origin::SuspendedStanding.check(&suspended, 0) must be accepted"
+    );
     suspended.borrowed.clone_from(&locked.borrowed);
     assert!(borrowed::is_valid(&suspended));
     let expected = Outcome::DataFailure {

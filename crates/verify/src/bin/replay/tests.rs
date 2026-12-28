@@ -75,7 +75,11 @@ fn merged_shard_receipts_equal_the_unsharded_check() -> std::io::Result<()> {
     }?;
 
     assert_eq!(merged.unwrap(), unsharded);
-    assert!(without_last_shard.is_err());
+    assert_eq!(
+        without_last_shard.ok(),
+        None,
+        "without_last_shard must be refused"
+    );
     Ok(())
 }
 

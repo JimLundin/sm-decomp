@@ -25,7 +25,11 @@ fn skip_presence_and_reason_agree() {
             "[[work]]\nplacement_present = true",
             "[[collision_tests]]\noverlap = false",
         ] {
-            assert!(toml::from_str::<Receipt>(&format!("{header}{extra}")).is_err());
+            assert_ne!(
+                toml::from_str::<Receipt>(&format!("{header}{extra}")).err(),
+                None,
+                "the receipt with an extra key must be refused"
+            );
         }
     }
     for fields in [
@@ -39,6 +43,10 @@ fn skip_presence_and_reason_agree() {
         "movement_skip_present = false",
         "movement_skip_status = 'Unknown'",
     ] {
-        assert!(toml::from_str::<Receipt>(&format!("{CUT}{retired}")).is_err());
+        assert_ne!(
+            toml::from_str::<Receipt>(&format!("{CUT}{retired}")).err(),
+            None,
+            "the receipt with a retired key must be refused"
+        );
     }
 }

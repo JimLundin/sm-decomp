@@ -421,10 +421,12 @@ fn refuse_retired_intro(opening: &Production) {
         in_flight: types::Set::default(),
         intro: super::intro_timing(None),
     };
-    assert!(
+    assert_eq!(
         restored
             .advance(game::production::SceneFrame::FrontEnd(frame).into())
-            .is_err()
+            .ok(),
+        None,
+        "restored .advance(game::production::SceneFrame::FrontEnd(frame).into()) must be refused"
     );
     assert_eq!(restored.save().unwrap(), saved);
 }

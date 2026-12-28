@@ -194,7 +194,11 @@ fn check_station_picture(
     let mut switched = origin.clone();
     switched.switch_look(Some(pack)).unwrap();
     let invalid = changed_hold(pack);
-    assert!(switched.switch_look(Some(&invalid)).is_err());
+    assert_eq!(
+        switched.switch_look(Some(&invalid)).ok(),
+        None,
+        "switched.switch_look(Some(&invalid)) must be refused"
+    );
     let mut restored = switched.restore_from(&plain.save().unwrap()).unwrap();
     rows.replay(
         Playback::new(previous, controller, SEED + 1..=LOOK_CUT + 1),

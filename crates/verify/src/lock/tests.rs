@@ -128,7 +128,7 @@ fn the_reader_is_strict() {
         expected,
     } in cases
     {
-        assert!(FIXTURE.contains(from), "{from}");
+        assert_ne!(FIXTURE.find(from), None, "{from}");
         assert_eq!(error(&FIXTURE.replacen(from, to, 1)), expected, "{to}");
     }
     assert_eq!(
@@ -153,8 +153,16 @@ fn malformed_values_are_omitted_from_diagnostics() {
             1,
         );
         let fault = Lock::parse(&text).unwrap_err();
-        assert!(!fault.to_string().contains("invalid-pin-do-not-print"));
-        assert!(!format!("{fault:?}").contains("invalid-pin-do-not-print"));
+        assert_eq!(
+            fault.to_string().find("invalid-pin-do-not-print"),
+            None,
+            "fault.to_string() must not contain \"invalid-pin-do-not-print\""
+        );
+        assert_eq!(
+            format!("{fault:?}").find("invalid-pin-do-not-print"),
+            None,
+            "the debug form must not contain \"invalid-pin-do-not-print\""
+        );
     }
 }
 

@@ -55,8 +55,9 @@ fn a_run_reaches_the_rows_that_continue_it_and_counts_its_cuts_on_through_them()
         chain.locked(following).unwrap().id.as_str(),
         "chain-any-0005-E06B"
     );
-    assert!(
-        chain.place(u64::MAX - 1).is_err(),
+    assert_eq!(
+        chain.place(u64::MAX - 1).ok(),
+        None,
         "no row continues the capture's last"
     );
 }
