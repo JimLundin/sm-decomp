@@ -216,7 +216,7 @@ pub(crate) fn check(
     {
         return Err(differs("room-map"));
     }
-    if *progress != crate::replay::progress::decode(&record.wram)? {
+    if progress != &crate::replay::progress::decode(&record.wram)? {
         return Err(differs("progress"));
     }
     let expected_health = crate::replay::health_tail::decode(&record.wram, Some(cut))?;

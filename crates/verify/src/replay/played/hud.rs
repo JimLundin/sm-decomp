@@ -104,37 +104,41 @@ const MAP_WINDOW: core::ops::RangeInclusive<usize> = 26..=30;
 const HUD_COLUMNS: usize = 32;
 
 pub(crate) fn parts(fields: Vec<Observation>) -> Vec<Observation> {
-    let mut parts = Vec::with_capacity(fields.len().saturating_add(1));
-    for field in fields {
-        if field.field != "hud.grid" {
-            parts.push(field);
-            continue;
-        }
+    fields.into_iter().flat_map(part).collect()
+}
+
+fn part(field: Observation) -> Vec<Observation> {
+    if field.field == "hud.grid" {
         let (chunks, _) = field.bytes.as_chunks::<2>();
-        parts.extend(grid_observations(chunks));
+        Vec::from(grid_observations(chunks))
+    } else {
+        Vec::from([field])
     }
-    parts
+}
+
+fn is_map_column(index: usize) -> bool {
+    MAP_WINDOW.contains(&(index % HUD_COLUMNS))
 }
 
 fn grid_observations(cells: &[[u8; 2]]) -> [Observation; 2] {
-    let mut map_window = Vec::new();
-    let mut status_bar = Vec::new();
-    for (index, cell) in cells.iter().enumerate() {
-        let destination = if MAP_WINDOW.contains(&(index % HUD_COLUMNS)) {
-            &mut map_window
-        } else {
-            &mut status_bar
-        };
-        destination.extend_from_slice(cell);
-    }
     [
         Observation {
             field: "hud.map-window".into(),
-            bytes: map_window,
+            bytes: cells
+                .iter()
+                .enumerate()
+                .filter(|&(index, _)| is_map_column(index))
+                .flat_map(|(_, &cell)| cell)
+                .collect(),
         },
         Observation {
             field: "hud.status-bar".into(),
-            bytes: status_bar,
+            bytes: cells
+                .iter()
+                .enumerate()
+                .filter(|&(index, _)| !is_map_column(index))
+                .flat_map(|(_, &cell)| cell)
+                .collect(),
         },
     ]
 }

@@ -169,9 +169,13 @@ impl Listing {
             .filter(|&cut| cut <= self.end);
         match &self.outcome {
             Outcome::Pass if self.held == asked => Ok(()),
-            Outcome::Difference { cut, field } if Some(*cut) == next && !field.is_empty() => Ok(()),
+            Outcome::Difference { cut, field }
+                if next.as_ref() == Some(cut) && !field.is_empty() =>
+            {
+                Ok(())
+            }
             Outcome::Unsupported { cut, dependency }
-                if cut.is_some() && *cut == next && !dependency.is_empty() =>
+                if cut.is_some() && cut == &next && !dependency.is_empty() =>
             {
                 Ok(())
             }

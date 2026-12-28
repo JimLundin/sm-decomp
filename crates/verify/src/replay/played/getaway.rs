@@ -108,40 +108,41 @@ fn body_fields(radius: types::Radius) -> [Observation; 2] {
     ]
 }
 
+const MOTION: [&str; 4] = [
+    "movement.pose",
+    "movement.position.x",
+    "movement.position.y",
+    "movement.base-speed",
+];
+
 fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, Outcome> {
-    let mut semantics = Vec::from([phase(movement::getaway(wram)?)?]);
-    semantics.extend(movement::expected(
-        wram,
-        &[
-            "movement.pose",
-            "movement.position.x",
-            "movement.position.y",
-            "movement.base-speed",
-        ],
-    )?);
+    let stage = phase(movement::getaway(wram)?)?;
+    let motion = movement::expected(wram, &MOTION)?;
     let magnitude = types::fixed(
         Wrapping(word(wram, crate::source::SAMUS_Y_SPEED)?),
         word(wram, crate::source::SAMUS_Y_SUBSPEED)?,
     )
     .size();
-    semantics.push(Observation::quantity(
-        "movement.vertical_speed",
-        i64::from(magnitude.0),
-    ));
-    semantics.push(recorded_pose(wram, crate::source::SAMUS_PREV_POSE, LATEST)?);
-    semantics.push(recorded_pose(
-        wram,
-        crate::source::SAMUS_LAST_DIFFERENT_POSE,
-        OLDER,
-    )?);
-    semantics.extend(body_fields(types::Radius {
+    let vertical = Observation::quantity("movement.vertical_speed", i64::from(magnitude.0));
+    let latest = recorded_pose(wram, crate::source::SAMUS_PREV_POSE, LATEST)?;
+    let older = recorded_pose(wram, crate::source::SAMUS_LAST_DIFFERENT_POSE, OLDER)?;
+    let body = body_fields(types::Radius {
         x: Wrapping(field(wram, "Samus sampled half-width", 0x0afe)?),
         y: Wrapping(field(wram, "Samus sampled half-height", 0x0b00)?),
-    }));
+    });
     let animation = appearance::animation_owner(wram, content)?.animation;
-    semantics.extend(appearance_fields(appearance::initial(animation, content)?));
-    let mut fields = semantics.clone();
-    fields.extend(movement::expected(wram, &movement::TRAVELS)?);
+    let look = appearance_fields(appearance::initial(animation, content)?);
+    let semantics: Vec<Observation> = std::iter::once(stage)
+        .chain(motion)
+        .chain([vertical, latest, older])
+        .chain(body)
+        .chain(look)
+        .collect();
+    let fields = semantics
+        .iter()
+        .cloned()
+        .chain(movement::expected(wram, &movement::TRAVELS)?)
+        .collect();
     Ok(ExpectedCut {
         fields,
         semantic_count: semantics.len(),
@@ -169,25 +170,26 @@ fn actual(
     let her = &state.movement;
     let falling = her.vertical.speed.size();
     let speed = her.getaway.downward_speed().unwrap_or(falling);
-    let mut fields = Vec::from([
+    let moved = [
         phase(her.getaway)?,
         movement::movement_pose(her.pose)?,
         Observation::quantity("movement.position.x", i64::from(her.position.x.0)),
         Observation::quantity("movement.position.y", i64::from(her.position.y.0)),
         Observation::quantity("movement.base-speed", i64::from(her.run.speed.0)),
         Observation::quantity("movement.vertical_speed", i64::from(speed.0)),
-    ]);
-    fields.push(movement::pose_observation(LATEST, her.choices.latest)?);
-    fields.push(older_pose(her.choices.before)?);
-    fields.extend(body_fields(radius));
-    fields.extend(appearance_fields(appearance::actual(
-        &state.appearance,
-        content,
-    )?));
-    fields.extend(state.travelled.travels.iter().map(|(direction, distance)| {
-        Observation::quantity(movement::travel_field(direction), i64::from(distance.0.0))
-    }));
-    Ok(fields)
+        movement::pose_observation(LATEST, her.choices.latest)?,
+        older_pose(her.choices.before)?,
+    ];
+    let body = body_fields(radius);
+    let look = appearance_fields(appearance::actual(&state.appearance, content)?);
+    Ok(moved
+        .into_iter()
+        .chain(body)
+        .chain(look)
+        .chain(state.travelled.travels.iter().map(|(direction, distance)| {
+            Observation::quantity(movement::travel_field(direction), i64::from(distance.0.0))
+        }))
+        .collect())
 }
 
 struct GetawayContent<'a> {

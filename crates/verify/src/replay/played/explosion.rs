@@ -160,7 +160,7 @@ pub(super) fn through(
         if let Some(mut saved) = restored {
             let replayed = saved.advance(SceneFrame::Departure(&input).into());
             let failure = || Outcome::CheckpointFailure { cut };
-            match (replayed == direct, saved == *production) {
+            match (replayed == direct, &saved == production) {
                 (true, true) => rows.checked_checkpoint(cut.saturating_sub(1))?,
                 _ => return Ok(ReplayStop::refused(held, failure())),
             }
@@ -296,7 +296,7 @@ fn shaft_checkpoint(production: &Production, cut: u64) -> Result<Production, Out
     let fail = || Outcome::CheckpointFailure { cut };
     let saved = production.save().map_err(|_| fail())?;
     let restored = production.restore_from(&saved).map_err(|_| fail())?;
-    if restored == *production {
+    if &restored == production {
         Ok(restored)
     } else {
         Err(fail())

@@ -287,14 +287,19 @@ fn publications(
     events: &[IntroEvent],
     palette: Option<&render::Palette>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let mut result = Vec::from([
+    let announced = [
         event_observation(events)?,
         PalettePublication::of(palette).observation()?,
-    ]);
-    if let Some(colours) = palette {
-        result.extend(super::PaletteRows::PUBLISHED.map(|rows| published_palette(colours, rows)));
-    }
-    Ok(result)
+    ];
+    let published = super::PaletteRows::PUBLISHED;
+    Ok(announced
+        .into_iter()
+        .chain(
+            palette
+                .into_iter()
+                .flat_map(|colours| published.map(|rows| published_palette(colours, rows))),
+        )
+        .collect())
 }
 
 pub(crate) fn run(
@@ -447,7 +452,7 @@ fn advance_and_restore(
         };
         frame_fault(intro_fault)
     })?;
-    if restored.advance(scene_input.into()).as_ref() != Ok(&output) || restored != *live {
+    if restored.advance(scene_input.into()).as_ref() != Ok(&output) || &restored != live {
         return Err(failure());
     }
     let Some(SceneOutputs::Intro(report)) = output.scene else {
