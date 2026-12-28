@@ -118,7 +118,7 @@ enum KeptWord {
     Kept,
 }
 
-#[derive(Deserialize, Default, PartialEq, Eq)]
+#[derive(Deserialize, Default, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct After {
     area: Option<Area>,
@@ -148,6 +148,7 @@ struct After {
     second_map: Option<Vec<RunRecord>>,
 }
 
+#[derive(Debug, PartialEq, Eq)]
 enum Expected {
     Observed(Box<After>),
     Unsupported,
@@ -732,14 +733,17 @@ fn vectors_require_an_observation_or_only_a_refusal() {
         None,
         "refusal and phase together"
     );
-    assert!(matches!(
+    assert_eq!(
         toml::from_str::<Expected>("uploaded = []").unwrap(),
-        Expected::Observed(_)
-    ));
-    assert!(matches!(
+        Expected::Observed(Box::new(After {
+            uploaded: Some(Vec::new()),
+            ..After::default()
+        }))
+    );
+    assert_eq!(
         toml::from_str::<Expected>("result = 'Unsupported'").unwrap(),
         Expected::Unsupported
-    ));
+    );
 }
 
 #[test]
