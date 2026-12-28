@@ -210,14 +210,18 @@ impl WorkEnd {
             track: MusicHeard::Silence,
         })
     }
+}
 
-    fn opportunity<'a, T>(&self, music: Option<&'a MusicReply>) -> TimelineOpportunity<'a, T> {
-        TimelineOpportunity {
-            work: self.cut(),
-            pressed: self.buttons(),
-            music,
-            signal: None,
-        }
+const fn opportunity<T>(
+    music: Option<&MusicReply>,
+    work: CutEnd,
+    pressed: Set<ControllerButton>,
+) -> TimelineOpportunity<'_, T> {
+    TimelineOpportunity {
+        work,
+        pressed,
+        music,
+        signal: None,
     }
 }
 
@@ -288,7 +292,7 @@ impl Fixture {
                 let report = timeline_title::advance(
                     state,
                     vector.title_rules(),
-                    work.opportunity(None),
+                    opportunity(None, work.cut(), work.buttons()),
                     &mut self.countdown,
                 );
                 self.carry(report, title_exit)
@@ -525,7 +529,7 @@ fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> Timeli
     timeline::advance(
         rows,
         state,
-        work.opportunity(reply.as_ref()),
+        opportunity(reply.as_ref(), work.cut(), work.buttons()),
         |(), display| {
             display.light = ScreenLight::BLACK;
             match work.phase.expect("admitted work provides a phase reply") {
@@ -557,13 +561,13 @@ fn every_vector_passes() {
 }
 
 fn resumed(vector: &Vector, completed: &BTreeMap<String, Fixture>) -> Fixture {
-    let Some(prior) = &vector.continues else {
-        return Fixture::from_sample(vector);
-    };
-    let Some(&fixture) = completed.get(prior) else {
-        panic!("{}: {prior} has not run", vector.id);
-    };
-    fixture
+    match &vector.continues {
+        None => Fixture::from_sample(vector),
+        Some(prior) => match completed.get(prior) {
+            Some(&fixture) => fixture,
+            None => panic!("{}: {prior} has not run", vector.id),
+        },
+    }
 }
 
 fn opportunities(vector: &Vector, fixture: &mut Fixture) -> Vec<MusicRequest> {

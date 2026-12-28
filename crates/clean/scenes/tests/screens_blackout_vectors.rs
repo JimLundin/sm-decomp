@@ -9,7 +9,7 @@ use scenes::blackout::{
     BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CarriedOwners,
     CountdownRuns, Counts, DepartureHandoff, ElevatorEntry, ElevatorReach, FinishedPasses,
     FlightRoute, Health, HudEvent, Mover, OrdinaryHudInputs, PassSprite, PreparedPicture, Reach,
-    Request, RoomName, RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage,
+    Request, RoomGrant, RoomName, RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage,
     StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
     WaitPasses, WorkPass, advance, offer,
 };
@@ -526,22 +526,23 @@ impl Run {
     }
 
     fn offer(&mut self, owners: CarriedOwners, completion: Option<RoomPassResult>) {
-        let grant = match offer(&mut self.state, self.counts, owners) {
-            RoomOpportunity::Pass(grant) => grant,
+        match offer(&mut self.state, self.counts, owners) {
+            RoomOpportunity::Pass(grant) => self.granted(grant, completion),
             RoomOpportunity::Dispatched(handoff) => {
                 self.take(Vec::from([Request::DispatchExplosion(handoff)]));
-                return;
             }
             RoomOpportunity::Withheld => {
                 assert_eq!(completion, None, "nothing to complete");
-                return;
             }
-        };
+        }
+    }
+
+    fn granted(&mut self, grant: RoomGrant, completion: Option<RoomPassResult>) {
         self.exchanges.push(Exchange::Granted);
         self.requests.push(Request::RoomPass(grant.pass().clone()));
         if let Some(result) = completion {
             self.exchanges.push(Exchange::Completed);
-            let requests = grant.complete(result);
+            let requests = grant.complete(&mut self.state, result);
             self.take(requests);
         }
     }

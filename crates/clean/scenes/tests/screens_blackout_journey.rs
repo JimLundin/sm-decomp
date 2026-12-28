@@ -280,7 +280,10 @@ fn a_scoped_reach_without_the_full_hold_leaves_the_shaft_running() {
         panic!("a finished shaft pass grants a room pass");
     };
     assert_eq!(grant.pass().work, RoomWork::Ordinary);
-    assert_eq!(grant.complete(result(reach_with_hold(4_990, 3))), NOTHING);
+    assert_eq!(
+        grant.complete(&mut state, result(reach_with_hold(4_990, 3))),
+        NOTHING
+    );
     assert_eq!(state.phase, BlackoutPhase::Shaft);
     assert_eq!(state.timer.time, TimerCentiseconds(5_000));
     assert!(matches!(
@@ -331,7 +334,10 @@ fn a_pass_without_a_countdown_keeps_no_timer_sprites() {
         panic!("a finished wait pass grants a room pass");
     };
     assert_eq!(grant.pass().sprites, vec![PassSprite::StandingPicture]);
-    assert_eq!(grant.complete(result(Reach::NotReached)), NOTHING);
+    assert_eq!(
+        grant.complete(&mut state, result(Reach::NotReached)),
+        NOTHING
+    );
     assert_eq!(
         state.pass,
         WorkPass::Prepared(PreparedPicture {
