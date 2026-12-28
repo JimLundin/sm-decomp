@@ -214,16 +214,17 @@ pub(crate) const fn item_visibility(
 fn doorways(world: &world::World) -> BTreeMap<types::DoorwayId, DoorwayPlan> {
     world
         .doorways()
-        .map(|doorway| {
-            let lighting = world.room(doorway.room).map(|room| room.item_lighting);
-            let plan = DoorwayPlan {
-                room: doorway.room,
-                rule: doorway.rule,
-                items_dark: item_visibility(lighting),
-            };
-            (doorway.id, plan)
-        })
+        .map(|doorway| (doorway.id, doorway_plan(world, doorway)))
         .collect()
+}
+
+fn doorway_plan(world: &world::World, doorway: &world::Doorway) -> DoorwayPlan {
+    let lighting = world.room(doorway.room).map(|room| room.item_lighting);
+    DoorwayPlan {
+        room: doorway.room,
+        rule: doorway.rule,
+        items_dark: item_visibility(lighting),
+    }
 }
 
 fn tilesets(rooms: &Rooms) -> BTreeMap<TilesetId, Tileset> {
@@ -231,16 +232,15 @@ fn tilesets(rooms: &Rooms) -> BTreeMap<TilesetId, Tileset> {
         .tilesets
         .sets
         .iter()
-        .filter_map(|tileset| {
-            let rows: Vec<_> = tileset.palettes.rows().copied().collect();
-            Some((
-                tileset.id,
-                Tileset {
-                    colours: TileColours(rows.try_into().ok()?),
-                },
-            ))
-        })
+        .filter_map(|tileset| Some((tileset.id, tileset_colours(tileset)?)))
         .collect()
+}
+
+fn tileset_colours(tileset: &data::assets::tilesets::Tileset) -> Option<Tileset> {
+    let rows: Vec<_> = tileset.palettes.rows().copied().collect();
+    Some(Tileset {
+        colours: TileColours(rows.try_into().ok()?),
+    })
 }
 
 fn her_colours(samus: &SamusPalettes, actors: &Actors) -> Result<HerColours, ContentFault> {
@@ -414,11 +414,7 @@ pub fn cells(
 ) -> Result<RoomCells, ContentFault> {
     let cells = level
         .iter()
-        .map(|&block| {
-            reactions
-                .room_cell(block, area, resolved_slope(block.kind, slopes)?)
-                .map_err(ContentFault::Cell)
-        })
+        .map(|&block| room_cell(block, area, reactions, slopes))
         .collect::<Result<Vec<types::room_cell::RoomCell>, ContentFault>>()?;
     RoomCells::new(
         u8::try_from(width).map_err(|_| ContentFault::Geometry)?,
@@ -497,6 +493,17 @@ fn door_exit(position: usize, door: &PlacedDoor) -> Result<Option<DoorExit>, Con
             },
         }))
     }
+}
+
+fn room_cell(
+    block: data::level::Block,
+    area: data::room::Area,
+    reactions: &data::blocks::Reactions,
+    slopes: &SlopeShapes,
+) -> Result<types::room_cell::RoomCell, ContentFault> {
+    reactions
+        .room_cell(block, area, resolved_slope(block.kind, slopes)?)
+        .map_err(ContentFault::Cell)
 }
 
 pub fn exits(doors: impl IntoIterator<Item = DoorExit>) -> Result<RoomContent, ContentFault> {
