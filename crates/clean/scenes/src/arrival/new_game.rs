@@ -16,12 +16,18 @@ pub struct NewGameStart {
     pub goal: Palette,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewGameBegun {
+    pub state: ArrivalState,
+    pub start: NewGameStart,
+}
+
 #[must_use]
 pub const fn a_new_game_begins(
     brightness: ScreenLight,
     goal: Palette,
     start: &Start,
-) -> (ArrivalState, NewGameStart) {
+) -> NewGameBegun {
     let handed_on = NewGameStart {
         place: start.place,
         prior_centre: start.place,
@@ -31,5 +37,8 @@ pub const fn a_new_game_begins(
         station: start.station,
         goal,
     };
-    (ArrivalState::new_game(brightness), handed_on)
+    NewGameBegun {
+        state: ArrivalState::new_game(brightness),
+        start: handed_on,
+    }
 }

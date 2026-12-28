@@ -34,12 +34,6 @@ impl FadeBothWays {
     }
 }
 
-pub(crate) const fn fades_without_count(light: &mut ScreenLight, row: FadeRow) -> Progress {
-    let faded = fade(*light, FadeCount::ZERO, row);
-    *light = faded.light;
-    faded.progress
-}
-
 pub(crate) const fn fades(
     light: &mut ScreenLight,
     count: &mut FadeCount,
