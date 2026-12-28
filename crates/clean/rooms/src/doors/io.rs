@@ -6,7 +6,7 @@ use sound::{EffectOffer, MusicReply, MusicRequest};
 use types::{DoorwayId, Fixed, Heading, Pair, Position, Px, Set, Side};
 
 use crate::doors::colours::ColourGroup;
-use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
+use crate::doors::contents::{ContentsOpportunity, ContentsProgress, ContentsTransition};
 use crate::doors::load::{RoomLoadCompletion, RoomLoadCompletionRefusal};
 use crate::doors::music::RoomMusic;
 use crate::doors::passage::{Arrival, Doors, EscapeContext, Passage};
@@ -201,6 +201,27 @@ impl Report {
             shaft_departure: None,
             back: None,
         }
+    }
+
+    pub(crate) const fn offer(&mut self, transition: &ContentsTransition) {
+        self.contents = transition.opportunities;
+    }
+
+    pub(crate) fn draw_population(&mut self, music: &mut Vec<MusicRequest>, draws: u16) {
+        self.music.append(music);
+        self.population_draws = draws;
+    }
+
+    pub(crate) const fn run(&mut self, runs: Set<Activity>) {
+        self.runs = runs;
+    }
+
+    pub(crate) const fn end_lines(&mut self) {
+        self.lines_end = PassageLineEffects::End;
+    }
+
+    pub(crate) const fn ask_load(&mut self, doorway: DoorwayId) {
+        self.load = Some(doorway);
     }
 
     pub(crate) const fn slid(&mut self, step: Pair<Fixed>, service_view: Position) {
