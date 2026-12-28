@@ -36,6 +36,11 @@ impl PlaneAngle {
     pub const SQUARE: Self = Self(0);
 
     #[must_use]
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+
+    #[must_use]
     pub const fn turned(self, by: i8) -> Self {
         Self(self.0.wrapping_add_signed(by))
     }

@@ -1070,7 +1070,7 @@ fn segment_fields(index: usize, segment: &TailSegment) -> Result<[Observation; 8
         Observation::encoded(&field("ahead"), &segment.way)?,
         Observation::quantity(field("length"), i64::from(segment.length.subpixels())),
         Observation::encoded(&field("stretching"), &segment.stretch)?,
-        Observation::quantity(field("angle"), i64::from(segment.angle.0)),
+        Observation::quantity(field("angle"), i64::from(segment.angle.get())),
         Observation::quantity(field("offset.x"), i64::from(segment.offset.x)),
         Observation::quantity(field("offset.y"), i64::from(segment.offset.y)),
     ])

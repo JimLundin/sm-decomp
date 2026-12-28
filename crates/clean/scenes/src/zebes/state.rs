@@ -15,6 +15,11 @@ pub struct UpwardSpeed(pub u16);
 
 impl UpwardSpeed {
     pub const AT_REST: Self = Self(0);
+
+    #[must_use]
+    pub const fn get(self) -> u16 {
+        self.0
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,6 +108,13 @@ impl QuarterBeat {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CaptionAge(pub u16);
+
+impl CaptionAge {
+    #[must_use]
+    pub const fn get(self) -> u16 {
+        self.0
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ZebesStage {

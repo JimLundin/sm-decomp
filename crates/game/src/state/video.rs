@@ -175,6 +175,13 @@ impl Scroll {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Brightness(pub u8);
 
+impl Brightness {
+    #[must_use]
+    pub const fn level(self) -> u8 {
+        self.0
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ForcedBlank {
     #[default]
@@ -252,6 +259,11 @@ impl BgMode {
     #[must_use]
     pub const fn is_mode7(self) -> bool {
         self.0 & 0x07 == 7
+    }
+
+    #[must_use]
+    pub const fn bits(self) -> u8 {
+        self.0
     }
 }
 

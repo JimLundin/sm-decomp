@@ -141,7 +141,7 @@ pub(super) fn record_in_row(
 ) -> Result<oracle_record::FrameRecord, Outcome> {
     cache.record(requested).map_err(|error| {
         let frame = error.frame().unwrap_or(requested);
-        cache_failure(Some(first.saturating_add(frame.0)))(error)
+        cache_failure(Some(first.saturating_add(frame.get())))(error)
     })
 }
 

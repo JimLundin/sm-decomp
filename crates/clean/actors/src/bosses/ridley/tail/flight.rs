@@ -72,6 +72,11 @@ const LIMITS: [SegmentLimits; TAIL_SEGMENTS] = [
 pub struct TailAngle(pub u16);
 
 impl TailAngle {
+    #[must_use]
+    pub const fn get(self) -> u16 {
+        self.0
+    }
+
     const fn shifted(self, units: i16) -> Self {
         Self(add_words(self.0, units.cast_unsigned()).value.get())
     }

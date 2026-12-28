@@ -83,7 +83,7 @@ impl OmittedTable {
 fn indexes_declare_every_played_witness_table() {
     use OmittedTable::{FrontEnd, RoomVideo, Shaft, Shared};
 
-    let mut document = OneCaseIndex::with_case("ridley/alternate-rise-hit");
+    let document = OneCaseIndex::with_case("ridley/alternate-rise-hit");
     assert_eq!(Index::parse(&document.text()).err(), None);
     let refusal = Outcome::DataFailure {
         cut: None,
@@ -114,16 +114,29 @@ fn indexes_declare_every_played_witness_table() {
         );
     }
 
-    let mut local = document.played_witnesses.clone().unwrap();
-    local.room_video.as_mut().unwrap().overlay_pieces = 10;
-    document.case[0].played_witnesses = Some(local);
-    let index = Index::parse(&document.text()).unwrap();
+    let shared = document.played_witnesses.clone().unwrap();
+    let local = Witnesses {
+        room_video: shared.room_video.map(|video| video.with_overlay_pieces(10)),
+        ..shared
+    };
+    let edited = OneCaseIndex {
+        case: document
+            .case
+            .into_iter()
+            .map(|case| Case {
+                played_witnesses: Some(local.clone()),
+                ..case
+            })
+            .collect(),
+        ..document
+    };
+    let index = Index::parse(&edited.text()).unwrap();
     let resolved = super::selected(index.cases.first().expect("the indexed case")).unwrap();
     assert_eq!(resolved.room_video().unwrap().overlay_pieces, 10);
 
     let obsolete = OneCaseIndex {
         format: 1,
-        ..document
+        ..edited
     };
     assert_eq!(
         Index::parse(&obsolete.text()).err(),

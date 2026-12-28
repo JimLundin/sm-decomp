@@ -425,7 +425,7 @@ fn scene_fields(state: &State, output: &Output) -> Result<[Observation; 6], Outc
         packed(
             "pose",
             [
-                u16::from(owned.pose.angle.0),
+                u16::from(owned.pose.angle.get()),
                 owned.pose.zoom.get(),
                 x_whole,
                 x_fraction,
@@ -445,7 +445,7 @@ fn motion_words(state: &State, kind: ZebesPicture) -> Option<[u16; 5]> {
             fraction_x,
             position_y,
             fraction_y,
-            motion.speed.0,
+            motion.speed.get(),
         ]
     })
 }
@@ -493,7 +493,7 @@ fn flight_stage(stage: ZebesStage) -> FlightStage {
         },
         ZebesStage::Caption { age } => FlightStage {
             phase: Stage::Caption,
-            counter: Counter::CaptionAge(age.0),
+            counter: Counter::CaptionAge(age.get()),
         },
         ZebesStage::Rightward => FlightStage::idle(Stage::Rightward),
         ZebesStage::Banking => FlightStage::idle(Stage::Banking),

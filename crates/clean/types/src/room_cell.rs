@@ -88,6 +88,13 @@ pub enum TerrainGeometry {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct ShapeNumber(pub u16);
 
+impl ShapeNumber {
+    #[must_use]
+    pub const fn number(self) -> u16 {
+        self.0
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReactingMark {
     pub number: u8,

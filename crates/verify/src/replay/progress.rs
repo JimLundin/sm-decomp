@@ -2,8 +2,9 @@ use super::{compare::Observation, data_failure, result::Outcome};
 use core::num::Wrapping;
 use oracle_record::FrameRecord;
 use session::progress::{
-    DoorId, Inventory, LocationId, MapStatus, Progress, Report, ZebetiteCount,
+    DoorId, Inventory, LocationId, MapStatus, Progress, Remembered, Report, ZebetiteCount,
 };
+use std::collections::BTreeSet;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
 use types::{Area, Beam, BossKind, Event, Item, Membership, Set, StationId, WholeEnergy};
 
@@ -167,16 +168,12 @@ fn bit(wram: &[u8], base: usize, index: u16) -> Result<u8, Outcome> {
 }
 fn flags<E: enum_map::Enum + Copy>(value: u16, table: &[Flag<E>]) -> Result<Set<E>, Outcome> {
     let known = table.iter().fold(0, |bits, flag| bits | flag.mask);
-    let mut result = Set::default();
-    for &Flag { mask, member } in table {
-        if (value & mask) != 0 {
-            result.insert(member);
-        } else {
-            result.remove(member);
-        }
-    }
     if (value & !known) == 0 {
-        Ok(result)
+        Ok(table
+            .iter()
+            .filter(|flag| value & flag.mask != 0)
+            .map(|flag| flag.member)
+            .collect())
     } else {
         Err(data_failure(None, "progress unnamed flag observation"))
     }
@@ -233,58 +230,81 @@ fn decode_ammunition(wram: &[u8]) -> Result<enum_map::EnumMap<Ammo, Stock>, Outc
 }
 
 pub(crate) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
-    let initial = Progress::default();
-    let mut progress = Progress {
-        inventory: decode_inventory(wram)?,
-        ..initial
-    };
-    for &EventBit { index, event, .. } in EVENTS {
-        if bit(wram, 0xD820, index)? != 0 {
-            progress.events.insert(event);
-        } else {
-            progress.events.remove(event);
-        }
-    }
-    progress.zebetites = ZebetiteCount::new(u16::from((byte(wram, 0xD820)? >> 3) & 7))
+    let inventory = decode_inventory(wram)?;
+    let events = decode_events(wram)?;
+    let zebetites = ZebetiteCount::new(u16::from((byte(wram, 0xD820)? >> 3) & 7))
         .ok_or_else(|| data_failure(None, "progress zebetite count"))?;
-    for (index, area) in AREAS.into_iter().enumerate() {
-        progress.defeated[area] = flags(
+    let areas = AREAS
+        .into_iter()
+        .enumerate()
+        .map(|(index, area)| decode_area(wram, index).map(|decoded| (area, decoded)))
+        .collect::<Result<enum_map::EnumMap<Area, AreaProgress>, Outcome>>()?;
+    Ok(Progress {
+        inventory,
+        events,
+        zebetites,
+        defeated: areas.clone().map(|_, decoded| decoded.defeated),
+        emptied: Remembered(
+            set_bits(wram, 0xD870)?
+                .into_iter()
+                .map(LocationId)
+                .collect(),
+        ),
+        opened: Remembered(set_bits(wram, 0xD8B0)?.into_iter().map(DoorId).collect()),
+        maps: areas.clone().map(|_, decoded| decoded.map),
+        stations: areas.map(|_, decoded| decoded.stations),
+        items_placed: Wrapping(word(wram, 0xD91A)?),
+    })
+}
+
+fn decode_events(wram: &[u8]) -> Result<Set<Event>, Outcome> {
+    EVENTS
+        .iter()
+        .filter_map(|&EventBit { index, event, .. }| set_member(bit(wram, 0xD820, index), event))
+        .collect()
+}
+
+#[derive(Clone, Default)]
+struct AreaProgress {
+    defeated: Set<BossKind>,
+    map: MapStatus,
+    stations: BTreeSet<StationId>,
+}
+
+fn decode_area(wram: &[u8], index: usize) -> Result<AreaProgress, Outcome> {
+    Ok(AreaProgress {
+        defeated: flags(
             u16::from(byte(wram, 0xD828_usize.saturating_add(index))?),
             &BOSS_FLAGS,
-        )?;
-        progress.maps[area] = match byte(wram, 0xD908_usize.saturating_add(index))? {
+        )?,
+        map: match byte(wram, 0xD908_usize.saturating_add(index))? {
             0 => MapStatus::Unmapped,
             0xFF => MapStatus::Downloaded,
             _ => MapStatus::OnArrival,
-        };
-        stations(wram, index, |station| {
-            let _ = progress.stations[area].insert(station);
-        })?;
-    }
-    for index in 0..512 {
-        if bit(wram, 0xD870, index)? != 0 {
-            let _ = progress.emptied.0.insert(LocationId(index));
-        }
-        if bit(wram, 0xD8B0, index)? != 0 {
-            let _ = progress.opened.0.insert(DoorId(index));
-        }
-    }
-    progress.items_placed = Wrapping(word(wram, 0xD91A)?);
-    Ok(progress)
+        },
+        stations: stations(wram, index)?,
+    })
 }
 
-fn stations(wram: &[u8], index: usize, mut insert: impl FnMut(StationId)) -> Result<(), Outcome> {
-    for station in 0..8 {
-        if bit(
-            wram,
-            0xD8F8_usize.saturating_add(index.saturating_mul(2)),
-            station,
-        )? != 0
-        {
-            insert(StationId(station));
-        }
-    }
-    Ok(())
+fn set_member<T>(bit: Result<u8, Outcome>, member: T) -> Option<Result<T, Outcome>> {
+    bit.map(|value| match value {
+        0 => None,
+        _ => Some(member),
+    })
+    .transpose()
+}
+
+fn set_bits(wram: &[u8], base: usize) -> Result<BTreeSet<u16>, Outcome> {
+    (0..512)
+        .filter_map(|index| set_member(bit(wram, base, index), index))
+        .collect()
+}
+
+fn stations(wram: &[u8], index: usize) -> Result<BTreeSet<StationId>, Outcome> {
+    let base = 0xD8F8_usize.saturating_add(index.saturating_mul(2));
+    (0..8)
+        .filter_map(|station| set_member(bit(wram, base, station), StationId(station)))
+        .collect()
 }
 
 pub(crate) fn validate_watches(watched: &[u32]) -> Result<(), Outcome> {

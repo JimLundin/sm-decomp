@@ -226,7 +226,7 @@ const HUD_BACKGROUNDS: [HudBackground; 3] = [
 
 pub(super) const fn small_tiled_room(mode: BgMode) -> bool {
     const DRAWING_BITS: u8 = MODE_BITS | BG1_LARGE_TILES | BG2_LARGE_TILES;
-    mode.0 & DRAWING_BITS == THREE_TILED_BACKGROUNDS
+    mode.bits() & DRAWING_BITS == THREE_TILED_BACKGROUNDS
 }
 
 #[derive(serde::Serialize)]
@@ -301,7 +301,8 @@ struct Aperture {
 
 impl Aperture {
     fn read(display: &Registers) -> Self {
-        let visible = !display.is_forced_blank() && display.brightness.0 & BRIGHTNESS_BITS != 0;
+        let visible =
+            !display.is_forced_blank() && display.brightness.level() & BRIGHTNESS_BITS != 0;
         Self {
             main: if visible {
                 display.main_screen
@@ -365,7 +366,7 @@ impl Aperture {
         if !self.has_layer(layer) {
             return None;
         }
-        Some(if mode.0 & large_tiles == 0 {
+        Some(if mode.bits() & large_tiles == 0 {
             TileSize::Small
         } else {
             TileSize::Large
@@ -512,10 +513,8 @@ fn live_cell(
 ) -> Result<[u8; 3], Outcome> {
     let source = state
         .packed_slopes
-        .0
-        .iter()
-        .find(|slope| slope.at == at)
-        .map(|slope| Slope::packed(slope.shape.0, slope.flip, slope.flag));
+        .at(at)
+        .map(|slope| Slope::packed(slope.shape.number(), slope.flip, slope.flag));
     verify_slope(slopes, &cell.mark, source)?;
     let mark = cell::packed_mark(&cell.mark, source)
         .ok_or_else(|| data_failure(None, "shaft cell mark"))?;

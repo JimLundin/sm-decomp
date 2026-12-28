@@ -131,6 +131,11 @@ impl PackedSlopes {
     fn slopes(&self) -> &[PackedSlope] {
         &self.0
     }
+
+    #[must_use]
+    pub fn at(&self, at: Cell) -> Option<&PackedSlope> {
+        self.0.iter().find(|slope| slope.at == at)
+    }
 }
 
 impl SlopeShapes {

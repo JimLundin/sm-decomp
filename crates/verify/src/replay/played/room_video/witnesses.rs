@@ -41,6 +41,14 @@ pub(crate) enum Lane {
 }
 
 impl RoomVideoWitnesses {
+    #[cfg(test)]
+    pub(crate) fn with_overlay_pieces(self, overlay_pieces: u8) -> Self {
+        Self {
+            overlay_pieces,
+            ..self
+        }
+    }
+
     pub(crate) fn picture(&self, place: RowLocation<&str>) -> Option<&Picture> {
         let RowLocation { row, local_cut } = place;
         self.pictures

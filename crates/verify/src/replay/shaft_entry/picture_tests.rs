@@ -40,7 +40,7 @@ fn dormant_room_mode_and_transform_leave_the_unsplit_picture_alone() -> Result<(
     let expected = view_fields(picture, Mode7::default(), &aperture)?;
     let dormant = view_fields(
         unsplit_view(PictureModes {
-            hud: BgMode(modes.hud.0 ^ 0x88),
+            hud: BgMode(modes.hud.bits() ^ 0x88),
             room: BgMode::AFFINE,
         }),
         Mode7 {
@@ -53,7 +53,7 @@ fn dormant_room_mode_and_transform_leave_the_unsplit_picture_alone() -> Result<(
     assert_eq!(compare(&expected, &dormant), Ok(()));
     let visible = view_fields(
         unsplit_view(PictureModes {
-            hud: BgMode(modes.hud.0 ^ 0x20),
+            hud: BgMode(modes.hud.bits() ^ 0x20),
             ..modes
         }),
         Mode7::default(),
