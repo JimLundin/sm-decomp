@@ -55,10 +55,19 @@ pub(crate) fn pinned(root: &Path, pins: &str, name: &str) -> Result<Vec<u8>, Out
         .ok_or_else(|| data_failure(None, "native search member declaration"))?;
     let bytes = std::fs::read(root.join(name))
         .map_err(|_| data_failure(None, "native search member file"))?;
-    if Sha256::try_from(wanted).ok() != Some(Sha256::of(&bytes)) {
-        return Err(data_failure(None, "native search member pin"));
+    if Sha256::try_from(wanted).ok() == Some(Sha256::of(&bytes)) {
+        Ok(bytes)
+    } else {
+        Err(data_failure(None, "native search member pin"))
     }
-    Ok(bytes)
+}
+
+fn admission_pin(sha256: &str, pins: &[u8]) -> Result<(), Outcome> {
+    if Sha256::try_from(sha256).ok() == Some(Sha256::of(pins)) {
+        Ok(())
+    } else {
+        Err(data_failure(None, "native search admission pin"))
+    }
 }
 
 pub(crate) struct Admission {
@@ -93,9 +102,8 @@ pub(crate) fn load(case: &Case, sources: &super::Sources) -> Result<Admission, O
     };
     let pins = std::fs::read(root.join("packet-pins.txt"))
         .map_err(|_| data_failure(None, "native search packet manifest"))?;
-    if Sha256::try_from(sha256.as_str()).ok() != Some(Sha256::of(&pins)) {
-        return Err(data_failure(None, "native search admission pin"));
-    }
+    admission_pin(sha256, &pins)?;
+
     let pins_text = String::from_utf8(pins)
         .map_err(|_| data_failure(None, "native search manifest encoding"))?;
     let inventory = pinned(root, &pins_text, "input-inventory.toml")?;
@@ -170,12 +178,21 @@ impl Inputs {
         production: &mut Production,
         cut: u64,
     ) -> Result<ProductionOutputs, Outcome> {
-        if cut != self.video_frame {
-            return Err(data_failure(
+        if cut == self.video_frame {
+            self.advance_scheduled(production, cut)
+        } else {
+            Err(data_failure(
                 Some(cut),
                 "native search opportunity schedule",
-            ));
+            ))
         }
+    }
+
+    fn advance_scheduled(
+        &self,
+        production: &mut Production,
+        cut: u64,
+    ) -> Result<ProductionOutputs, Outcome> {
         let Some(state) = production.world().movement.as_ref() else {
             return Err(data_failure(Some(cut), "native search owned scope"));
         };

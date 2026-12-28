@@ -80,20 +80,32 @@ fn validate_seed_preconditions(
     late: &[u8],
 ) -> Result<(), Outcome> {
     for source in [controller, animation, late] {
-        if word(source, 0x09b6)? != 0x8000 {
-            return Err(data_failure(None, "ordinary current run binding"));
-        }
+        run_binding(source)?;
     }
     for source in [animation, late] {
-        if word(source, 0x0a66)? != 0
-            || word(source, 0x0a9c)? != 0
-            || word(source, 0x195e)? & 0x8000 == 0
-            || word(source, 0x1962)? & 0x8000 == 0
-        {
-            return Err(data_failure(None, "ordinary current dry liquid"));
-        }
+        dry_liquid(source)?;
     }
     Ok(())
+}
+
+fn run_binding(source: &[u8]) -> Result<(), Outcome> {
+    if word(source, 0x09b6)? == 0x8000 {
+        Ok(())
+    } else {
+        Err(data_failure(None, "ordinary current run binding"))
+    }
+}
+
+fn dry_liquid(source: &[u8]) -> Result<(), Outcome> {
+    if word(source, 0x0a66)? != 0
+        || word(source, 0x0a9c)? != 0
+        || word(source, 0x195e)? & 0x8000 == 0
+        || word(source, 0x1962)? & 0x8000 == 0
+    {
+        Err(data_failure(None, "ordinary current dry liquid"))
+    } else {
+        Ok(())
+    }
 }
 
 #[derive(Clone)]

@@ -113,19 +113,24 @@ fn controls(controls: Vec<Control>) -> Buttons {
     controls
         .into_iter()
         .fold(Buttons::default(), |held, control| {
-            let button = match control {
-                Control::Run => button::RUN,
-                Control::Jump => button::JUMP,
-                Control::Shoot => button::SHOOT,
-                Control::Left => button::LEFT,
-                Control::Right => button::RIGHT,
-                Control::Up => button::UP,
-                Control::Down => button::DOWN,
-                Control::AimUp => button::AIM_UP,
-                Control::AimDown => button::AIM_DOWN,
-            };
-            held.union(button)
+            held.union(control.button())
         })
+}
+
+impl Control {
+    const fn button(self) -> Buttons {
+        match self {
+            Self::Run => button::RUN,
+            Self::Jump => button::JUMP,
+            Self::Shoot => button::SHOOT,
+            Self::Left => button::LEFT,
+            Self::Right => button::RIGHT,
+            Self::Up => button::UP,
+            Self::Down => button::DOWN,
+            Self::AimUp => button::AIM_UP,
+            Self::AimDown => button::AIM_DOWN,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -179,21 +184,22 @@ impl Inputs {
         owner: &mut Production,
         cut: u64,
     ) -> Result<ProductionOutputs, Outcome> {
-        if cut != self.cut {
-            return Err(data_failure(Some(cut), "touchdown opportunity schedule"));
+        if cut == self.cut {
+            owner
+                .advance(
+                    Input {
+                        movement: self.movement,
+                        world: &self.world,
+                        suppression: self.suppression,
+                        audio: sender_offer::offers_only(),
+                        graphics_area: self.air,
+                    }
+                    .into(),
+                )
+                .map_err(|fault| production_failure(cut, fault))
+        } else {
+            Err(data_failure(Some(cut), "touchdown opportunity schedule"))
         }
-        owner
-            .advance(
-                Input {
-                    movement: self.movement,
-                    world: &self.world,
-                    suppression: self.suppression,
-                    audio: sender_offer::offers_only(),
-                    graphics_area: self.air,
-                }
-                .into(),
-            )
-            .map_err(|fault| production_failure(cut, fault))
     }
 }
 
@@ -207,13 +213,22 @@ pub(crate) struct Expected {
 
 impl Expected {
     pub(crate) fn read(&self, cut: u64) -> Result<ExpectedCut, Outcome> {
-        if cut != self.cut {
-            return Err(data_failure(Some(cut), "touchdown comparison schedule"));
+        if cut == self.cut {
+            let fixture: Fixture<observations::Captured> = self.observations.read(&self.path)?;
+            let captured = fixture.window(&self.sender.row, cut, |window| window.cut)?;
+            let fifo = sender_offer::contact_fifo(&self.path, &self.sender, self.source_id, cut)?;
+            captured.compare_with(&fifo)
+        } else {
+            Err(data_failure(Some(cut), "touchdown comparison schedule"))
         }
-        let fixture: Fixture<observations::Captured> = self.observations.read(&self.path)?;
-        let captured = fixture.window(&self.sender.row, cut, |window| window.cut)?;
-        let fifo = sender_offer::contact_fifo(&self.path, &self.sender, self.source_id, cut)?;
-        captured.compare_with(&fifo)
+    }
+}
+
+fn sender_origin(sender_row: &str, case_row: &str, cut: u64) -> Result<(), Outcome> {
+    if sender_row == case_row {
+        Ok(())
+    } else {
+        Err(data_failure(Some(cut), "touchdown sender origin"))
     }
 }
 
@@ -229,9 +244,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let wram = &before.wram;
     let files = case.fixture_pair()?;
     let sender = case.sender_packet()?;
-    if sender.row != case.row {
-        return Err(data_failure(Some(cut), "touchdown sender origin"));
-    }
+    sender_origin(&sender.row, &case.row, cut)?;
     let fixture: Fixture<Borrowed> = files.inputs.read(&sources.native)?;
     let observed = fixture.window(&case.row, cut, |window| window.cut)?;
     let content = super::ordinary::Content::load(&sources.rom)?;
