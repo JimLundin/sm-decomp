@@ -1693,6 +1693,29 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
     }
 }
 
+fn reply_to(
+    population: &Population,
+    family_reply: Option<ColourRun>,
+    music: Vec<MusicRequest>,
+    id: &str,
+) -> Option<PopulationReply> {
+    match family_reply {
+        Some(reply) => {
+            assert_eq!(
+                Vec::from_iter(population.entries.iter().map(|entry| entry.family)),
+                [ActorFamily::from(FamilyName::Drone)],
+                "{id}: expected one Drone in the family request"
+            );
+            Some(PopulationReply {
+                colours: Vec::from([reply]),
+                draws: 0,
+                music,
+            })
+        }
+        None => families_answer(population, music),
+    }
+}
+
 fn run_load(vector: &Vector, content: &LoaderContent) -> Outcome {
     let before = &vector.before;
     let RoomLoadFixture {
@@ -1712,26 +1735,7 @@ fn run_load(vector: &Vector, content: &LoaderContent) -> Outcome {
     let resolved = turn.resolve(
         (&owners.palettes, owners.random),
         haze_colour,
-        |population| {
-            if let Some(reply) = family_reply {
-                assert_eq!(
-                    Vec::from_iter(population.entries.iter().map(|entry| entry.family)),
-                    [ActorFamily::from(FamilyName::Drone)],
-                    "{}: expected one Drone in the family request",
-                    vector.id
-                );
-                Some((
-                    (),
-                    PopulationReply {
-                        colours: Vec::from([reply]),
-                        draws: 0,
-                        music,
-                    },
-                ))
-            } else {
-                families_answer(population, music).map(|reply| ((), reply))
-            }
-        },
+        |population| reply_to(population, family_reply, music, &vector.id).map(|reply| ((), reply)),
     );
     match resolved {
         Ok(None) => Outcome {
@@ -2050,6 +2054,10 @@ fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
             &outcome.seen.let_go,
         );
     }
+    check_view(after, play, found);
+}
+
+fn check_view(after: &After, play: &Owners, found: &mut Found) {
     if let Some(view) = &after.view {
         found.check(
             "view",
