@@ -31,7 +31,7 @@ fn a_cell_outside_the_populated_rectangle_is_the_intros_refusal_and_a_touch_is_h
 }
 
 #[test]
-fn movement_uses_the_fight_rooms_opened_marks() {
+fn movement_uses_the_fight_rooms_opened_marks() -> Result<(), String> {
     use crate::production::{Content, SceneContent, System};
     use crate::{IntroState, ModeState};
     use rooms::intro_rooms::state::{CollisionGrid, GridSize, IntroActor};
@@ -74,10 +74,9 @@ fn movement_uses_the_fight_rooms_opened_marks() {
     let first = Cell { x: 0, y: 0 };
 
     let before_opening = super::world(content.opened.fight.clone(), &content.slopes).unwrap();
-    assert!(matches!(
-        before_opening.one(first),
-        Ok(Block::StandsFor(Some(_)))
-    ));
+    let Ok(Block::StandsFor(Some(_))) = before_opening.one(first) else {
+        return Err("expected Ok(Block::StandsFor(Some(_)))".into());
+    };
 
     let opened = content.open(super::Start::Fight, &mut actor).unwrap();
     assert_eq!(opened.one(first), Ok(Block::StandsFor(None)));
@@ -106,7 +105,7 @@ fn movement_uses_the_fight_rooms_opened_marks() {
     let grid = content.opened.of(super::Start::Fight).clone();
     let mut world = super::Scoped::seed(live.actor, grid, 5);
     let Some(ModeState::Intro(IntroState::Rooms(scoped))) = &mut world.mode else {
-        panic!("intro room state");
+        return Err("intro room state".into());
     };
     scoped.room.phase = Some(super::Phase::Pending(super::Start::Fight));
     scoped.room.movement_world_cache = live.room.movement_world_cache;
@@ -121,6 +120,7 @@ fn movement_uses_the_fight_rooms_opened_marks() {
         selection,
     );
     assert_eq!(actual.as_deref(), Ok(&world));
+    Ok(())
 }
 
 #[test]

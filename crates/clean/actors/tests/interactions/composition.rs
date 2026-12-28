@@ -195,14 +195,16 @@ fn same_row_keeps_owner_order_and_budget() {
 }
 
 #[test]
-fn passage_selects_the_starting_lock_and_hold_does_not_visit_contributors() {
+fn passage_selects_the_starting_lock_and_hold_does_not_visit_contributors() -> Result<(), String> {
     let opportunity = ShaftPictureOpportunity::for_turn(
         ShaftRoute::Passage,
         OverlayVisit::Visited,
         ElevatorAtStart::Locked,
     );
     let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
-        panic!("passage with an overlay turn prepares independently of ordinary room work");
+        return Err(
+            "passage with an overlay turn prepares independently of ordinary room work".into(),
+        );
     };
     assert_eq!(preparation.body_choice(), BodyChoice::Standing);
     assert!(preparation.includes(ShaftPictureOrder::Body(BodyChoice::Standing)));
@@ -218,4 +220,5 @@ fn passage_selects_the_starting_lock_and_hold_does_not_visit_contributors() {
     );
     let draws = std::iter::from_fn::<ShaftContribution<()>, _>(|| panic!("hold requested a draw"));
     assert_eq!(held.compose(draws), ShaftPicture::Hold);
+    Ok(())
 }

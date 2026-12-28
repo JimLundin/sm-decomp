@@ -699,7 +699,7 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
 }
 
 #[test]
-fn vent_turns_use_their_slots_among_other_actors() {
+fn vent_turns_use_their_slots_among_other_actors() -> Result<(), String> {
     let mut actors = StationActors::new(vec![
         head(&overlay()),
         ordinary_door(),
@@ -717,13 +717,11 @@ fn vent_turns_use_their_slots_among_other_actors() {
             .iter()
             .filter_map(|turn| turn.vent().map(|vent| (turn.at.ordinal(), vent))),
     );
-    assert!(
-        matches!(
-            slots.as_slice(),
-            [(2, VentTurn::Unmounted { .. }), (4, VentTurn::Mounted(_))]
-        ),
-        "expected an unmounted vent in slot 2 and a mounted vent in slot 4, got {slots:?}"
-    );
+    let [(2, VentTurn::Unmounted { .. }), (4, VentTurn::Mounted(_))] = slots.as_slice() else {
+        return Err(format!(
+            "expected an unmounted vent in slot 2 and a mounted vent in slot 4, got {slots:?}"
+        ));
+    };
     assert_eq!(
         actors
             .mounted_vents()
@@ -731,6 +729,7 @@ fn vent_turns_use_their_slots_among_other_actors() {
             .collect::<Vec<_>>(),
         [slot(4)]
     );
+    Ok(())
 }
 
 #[test]
@@ -1129,7 +1128,7 @@ const VENT_CLOCKS: [VentClockExpectation; 4] = [
 ];
 
 #[test]
-fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
+fn mounted_vent_pictures_use_the_actual_slot_and_visits() -> Result<(), String> {
     let content = vent_fixture::vent_content();
     let puff = Vent {
         phase: VentPhase::Playing(
@@ -1205,7 +1204,7 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
         )
         .unwrap();
         let [(at, picture)] = pictures.vents.as_slice() else {
-            panic!("one visible mounted vent");
+            return Err("one visible mounted vent".into());
         };
         assert_eq!((*at, picture.place.x), (slot(4), 201));
         for VentClockExpectation {
@@ -1226,6 +1225,7 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
             assert_eq!((clock.count, clock.shake), (count, shake));
         }
     }
+    Ok(())
 }
 
 fn door_before_opening(program: &DoorProgram) -> StationActor {

@@ -1421,7 +1421,7 @@ impl FightTurn {
 }
 
 #[test]
-fn the_room_turn_hears_its_stage_step() {
+fn the_room_turn_hears_its_stage_step() -> Result<(), String> {
     let FightTurn { state, room, .. } = observe_fight_turn(Installation::Accepted);
     let [
         HeardStageStep {
@@ -1430,7 +1430,7 @@ fn the_room_turn_hears_its_stage_step() {
         },
     ] = room.heard.as_slice()
     else {
-        panic!("one turn was taken: {:?}", room.heard);
+        return Err(format!("one turn was taken: {:?}", room.heard));
     };
     assert_eq!(*dissolve, state.scene.dissolve);
     assert!(
@@ -1439,10 +1439,11 @@ fn the_room_turn_hears_its_stage_step() {
         )),
         "{requests:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn a_refused_turn_keeps_the_frame_waiting() {
+fn a_refused_turn_keeps_the_frame_waiting() -> Result<(), String> {
     let FightTurn {
         state,
         room,
@@ -1459,8 +1460,9 @@ fn a_refused_turn_keeps_the_frame_waiting() {
         ..
     } = &state.work
     else {
-        panic!("the frame still waits for its room");
+        return Err("the frame still waits for its room".into());
     };
     assert_eq!(*needed, IntroRoom::Fight);
     assert_eq!(room.heard[0].events, frame.stage_step.events);
+    Ok(())
 }

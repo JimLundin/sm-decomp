@@ -61,7 +61,7 @@ fn check_rejected_pitch(
         neighbour,
         invalid,
     }: PitchValues,
-) {
+) -> Result<(), String> {
     let production = admit(state, content.clone());
     let mut saved = production.save().unwrap();
     let alternate_save = admit(alternate, content).save().unwrap();
@@ -76,7 +76,7 @@ fn check_rejected_pitch(
         .map(|(offset, (&old, &new))| PitchByte { offset, old, new })
         .collect();
     let [PitchByte { offset, old, new }] = changes.as_slice() else {
-        panic!("expected one saved pitch byte to differ");
+        return Err("expected one saved pitch byte to differ".into());
     };
     assert_eq!((*old, *new), (boundary, neighbour));
     bytes[*offset] = invalid;
@@ -86,6 +86,7 @@ fn check_rejected_pitch(
         Err(AdmissionFault::Checkpoint(canonical::DecodeError::Refused)),
         "restore must refuse pitch {invalid}"
     );
+    Ok(())
 }
 
 #[test]
@@ -105,7 +106,7 @@ fn echo_writes_use_the_saved_choice_tags() {
 }
 
 #[test]
-fn restore_refuses_music_pitch_below_minimum() {
+fn restore_refuses_music_pitch_below_minimum() -> Result<(), String> {
     check_rejected_pitch(
         [music_history(19), music_history(20)],
         fixtures::audio_content(),
@@ -114,11 +115,12 @@ fn restore_refuses_music_pitch_below_minimum() {
             neighbour: 20,
             invalid: 18,
         },
-    );
+    )?;
+    Ok(())
 }
 
 #[test]
-fn restore_refuses_music_pitch_above_maximum() {
+fn restore_refuses_music_pitch_above_maximum() -> Result<(), String> {
     check_rejected_pitch(
         [music_history(51), music_history(50)],
         fixtures::audio_content(),
@@ -127,11 +129,12 @@ fn restore_refuses_music_pitch_above_maximum() {
             neighbour: 50,
             invalid: 52,
         },
-    );
+    )?;
+    Ok(())
 }
 
 #[test]
-fn restore_refuses_effect_pitch_above_maximum() {
+fn restore_refuses_effect_pitch_above_maximum() -> Result<(), String> {
     check_rejected_pitch(
         [effect_history(71), effect_history(70)],
         fixtures::audio_content(),
@@ -140,19 +143,21 @@ fn restore_refuses_effect_pitch_above_maximum() {
             neighbour: 70,
             invalid: 72,
         },
-    );
+    )?;
+    Ok(())
 }
 
 #[test]
-fn audio_admits_the_appended_cue_with_its_checked_clip() {
+fn audio_admits_the_appended_cue_with_its_checked_clip() -> Result<(), String> {
     let mut state = fixtures::transport();
     state.sender.senders[SoundGroup::Ambient].progress =
         sound::SenderProgress::AwaitCue(CueId::ShaftExplosion);
     state.sender.request_lines[SoundGroup::Ambient] = Request::Cue(CueId::ShaftExplosion);
-    assert!(matches!(
-        fixtures::admit_audio(state.clone(), fixtures::audio_content()),
-        Err(AdmissionFault::Audio(_)),
-    ));
+    let Err(AdmissionFault::Audio(_)) =
+        fixtures::admit_audio(state.clone(), fixtures::audio_content())
+    else {
+        return Err("expected Err(AdmissionFault::Audio(_))".into());
+    };
 
     let mut graph = fixtures::audio_content().graph().clone();
     let clip = graph.effects[&CueId::Land].clone();
@@ -174,4 +179,5 @@ fn audio_admits_the_appended_cue_with_its_checked_clip() {
         .restore_from(&production.save().unwrap())
         .unwrap();
     assert_eq!(restored, production);
+    Ok(())
 }

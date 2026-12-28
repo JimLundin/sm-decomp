@@ -8,7 +8,7 @@ fn the_order_names_each_kind_once() {
 }
 
 #[test]
-fn cinematic_requests_keep_authored_picture_palette_and_window_choice() {
+fn cinematic_requests_keep_authored_picture_palette_and_window_choice() -> Result<(), String> {
     use crate::CinematicSpritePolicy;
     use render::budget::{Placing, Rules, TableSize};
     use render::piece::PieceOffset;
@@ -40,15 +40,15 @@ fn cinematic_requests_keep_authored_picture_palette_and_window_choice() {
         &order,
         &[-129, -128, 382, 383].map(windowed),
     );
-    assert!(matches!(
-        edges.outcomes.as_slice(),
-        [
-            SpriteRequestOutcome::OutsideWindow,
-            SpriteRequestOutcome::Admitted { .. },
-            SpriteRequestOutcome::Admitted { .. },
-            SpriteRequestOutcome::OutsideWindow
-        ]
-    ));
+    let [
+        SpriteRequestOutcome::OutsideWindow,
+        SpriteRequestOutcome::Admitted { .. },
+        SpriteRequestOutcome::Admitted { .. },
+        SpriteRequestOutcome::OutsideWindow,
+    ] = edges.outcomes.as_slice()
+    else {
+        return Err("expected [ SpriteRequestOutcome::OutsideWindow, SpriteRequestOutcome::Admitted { .. }, SpriteRequestOutcome::Admitted { .. }, SpriteRequestOutcome::OutsideWindow ]".into());
+    };
 
     let admitted =
         CinematicSpritePolicy::unwindowed(rank).request(&figure, Pair { x: 23, y: 383 }, row);
@@ -65,4 +65,5 @@ fn cinematic_requests_keep_authored_picture_palette_and_window_choice() {
     assert_eq!(write.look.picture, picture);
     assert_eq!(write.look.colour_row, row);
     assert_eq!(write.mode, Placing::Capped);
+    Ok(())
 }

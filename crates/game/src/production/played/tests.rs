@@ -762,7 +762,7 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
 }
 
 #[test]
-fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
+fn first_active_draw_reads_the_last_draw_after_a_poll_gap() -> Result<(), String> {
     use player::movement::JumpButton;
     use types::{Buttons, button::JUMP};
 
@@ -784,7 +784,9 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
             &rules,
         )
         .unwrap();
-    assert!(matches!(fixture.state.passage.doors, Doors::Passing(_)));
+    let Doors::Passing(_) = fixture.state.passage.doors else {
+        return Err("fixture.state.passage.doors must match Doors::Passing(_)".into());
+    };
     assert_eq!(fixture.state.samus.last_draw_jump, JumpButton::Up);
 
     let _ = fixture
@@ -819,6 +821,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
         .unwrap();
     assert_eq!(fixture.state.samus.last_draw_jump, JumpButton::Held);
     assert_eq!(fixture.state.samus.movement.jump_held.frames.0, 0);
+    Ok(())
 }
 
 fn with_starting_pose(base: &player::State, movement: player::movement::Samus) -> player::State {
@@ -1517,7 +1520,7 @@ fn supplementary_fixture(fixture: Option<actors::PopulationEntry>) -> Supplement
 }
 
 #[test]
-fn a_late_seed_refusal_keeps_the_previous_room_and_video_for_retry() {
+fn a_late_seed_refusal_keeps_the_previous_room_and_video_for_retry() -> Result<(), String> {
     let vent = actors::PopulationEntry {
         family: actors::ActorFamily::Vent(actors::vent::VentMount::Facing(
             actors::vent::puff::VentFacing::Up,
@@ -1554,10 +1557,12 @@ fn a_late_seed_refusal_keeps_the_previous_room_and_video_for_retry() {
             (content, &rules()),
         )
     };
-    assert!(matches!(
-        load(&mut state, &mut video, &rejected),
-        Err(Fault::FamiliesDrawAtSeed)
-    ));
+    let Err(Fault::FamiliesDrawAtSeed) = load(&mut state, &mut video, &rejected) else {
+        return Err(
+            "load(&mut state, &mut video, &rejected) must match Err(Fault::FamiliesDrawAtSeed)"
+                .into(),
+        );
+    };
     assert_eq!(state, before);
     assert_eq!(video, original_video);
     let accepted = supplementary_fixture(None).content;
@@ -1574,4 +1579,5 @@ fn a_late_seed_refusal_keeps_the_previous_room_and_video_for_retry() {
         Some(types::DoorwayId(0))
     );
     assert_eq!(state.passage.room.enemies, []);
+    Ok(())
 }

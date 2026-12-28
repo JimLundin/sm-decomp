@@ -429,7 +429,7 @@ fn every_ordinary_palette_history() {
 }
 
 #[test]
-fn every_refusal_boundary_leaves_everything() {
+fn every_refusal_boundary_leaves_everything() -> Result<(), String> {
     let AppearanceVectors { file, library } = read_file();
     let vectors = &file.ordinary_dry_colours;
     assert_ne!(
@@ -445,7 +445,10 @@ fn every_refusal_boundary_leaves_everything() {
             .iter()
             .find(|history| history.id == boundary.based_on);
         let Some(history) = based_on else {
-            panic!("{}: expected a history {}", boundary.id, boundary.based_on);
+            return Err(format!(
+                "{}: expected a history {}",
+                boundary.id, boundary.based_on
+            ));
         };
         for replacement in &boundary.replacements {
             let case = format!("{}: {replacement:?}", boundary.id);
@@ -483,6 +486,7 @@ fn every_refusal_boundary_leaves_everything() {
         }
     }
     assert!(cases >= vectors.boundary.len());
+    Ok(())
 }
 
 #[test]

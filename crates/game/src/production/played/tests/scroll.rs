@@ -548,7 +548,7 @@ fn refused_player_inputs_preserve_the_turn_and_an_ordinary_retry_still_touches()
 }
 
 #[test]
-fn a_large_inside_sample_is_refused_before_it_can_alias_room_cells() {
+fn a_large_inside_sample_is_refused_before_it_can_alias_room_cells() -> Result<(), String> {
     let mut snapshot = RoomAdmission::into_room(install(start(), &WITH_TOUCH)).unwrap();
     let RoomSnapshot { room, .. } = &mut snapshot;
     room.samus.movement.position = at(4096, 355);
@@ -559,9 +559,10 @@ fn a_large_inside_sample_is_refused_before_it_can_alias_room_cells() {
         ..
     })) = reason
     else {
-        panic!("unexpected refusal {reason:?}");
+        return Err(format!("unexpected refusal {reason:?}"));
     };
     assert_eq!(cell.x(), 256);
+    Ok(())
 }
 
 #[test]

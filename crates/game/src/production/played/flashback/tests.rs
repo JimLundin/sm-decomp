@@ -55,7 +55,7 @@ fn scene(brain: Vec<Step<Clip<ClipImage>>>) -> Scene {
 }
 
 #[test]
-fn flashback_admits_a_looping_brain_that_can_continue_after_restore() {
+fn flashback_admits_a_looping_brain_that_can_continue_after_restore() -> Result<(), String> {
     let rules = Rules::default();
     let admit = |brain| {
         let art = scene(brain);
@@ -84,7 +84,9 @@ fn flashback_admits_a_looping_brain_that_can_continue_after_restore() {
             loop_back.clone(),
         ]),
     ] {
-        assert!(matches!(admit(invalid), Err(AdmissionFault::WrongScope)));
+        let Err(AdmissionFault::WrongScope) = admit(invalid) else {
+            return Err("expected Err(AdmissionFault::WrongScope)".into());
+        };
     }
 
     let mut direct = admit(Vec::from([picture.clone(), picture, loop_back])).unwrap();
@@ -113,4 +115,5 @@ fn flashback_admits_a_looping_brain_that_can_continue_after_restore() {
         assert_eq!(restored.advance(turn.into()).unwrap(), report);
         assert_eq!(direct.save().unwrap(), restored.save().unwrap());
     }
+    Ok(())
 }

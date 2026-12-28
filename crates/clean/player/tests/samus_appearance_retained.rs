@@ -505,7 +505,7 @@ fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
 }
 
 #[test]
-fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
+fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() -> Result<(), String> {
     let running = upright(Action::Running);
     let given = Inputs {
         items: set_of([Item::GravitySuit]).into(),
@@ -517,7 +517,7 @@ fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
     };
     let frame = AppearanceFrame::of_play(given, Some(pulse));
     let PaletteOpportunity::Observed(observed) = frame.palette else {
-        panic!("expected a palette opportunity");
+        return Err("expected a palette opportunity".into());
     };
     assert_eq!(frame.inputs.items.suit(), Suit::Gravity);
     assert_eq!(observed.completed_suit, Reading::Unreadable);
@@ -540,6 +540,7 @@ fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
     assert_eq!(shown.dry_colours, Some(Err(Unrecognized)));
     assert_eq!(shown.her_colours, Some(varia));
     assert_eq!(after.hurt_count, HurtCount::new(3).unwrap());
+    Ok(())
 }
 
 const RETAINED_APPEARANCE_ITEMS: [Item; 5] = [

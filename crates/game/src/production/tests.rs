@@ -416,14 +416,15 @@ pub(super) fn screens() -> tilemap::Screens {
 }
 
 #[test]
-fn the_rooms_refusal_reaches_the_caller_and_leaves_her_state() {
+fn the_rooms_refusal_reaches_the_caller_and_leaves_her_state() -> Result<(), String> {
     let MovementFixture { mut production, .. } = movement();
     let before = production.clone();
     let world = terrain(32, vec![types::room_cell::CellKind::Air; 32]);
     let refused = production.advance(movement_frame(stimuli(), &world));
     let Err(ProductionFault::Movement(player::movement::Unmoved::Refused(reason))) = refused else {
-        panic!("a refused frame: {refused:?}");
+        return Err(format!("a refused frame: {refused:?}"));
     };
     assert_eq!(reason.reason, tilemap::MotionRefusal::Outside);
     assert_eq!(production, before);
+    Ok(())
 }

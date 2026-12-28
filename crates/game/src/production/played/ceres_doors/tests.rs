@@ -75,7 +75,8 @@ fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way()
 }
 
 #[test]
-fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_length() {
+fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_length()
+-> Result<(), String> {
     use actors::population::stage::{Shake, ShakeLayers, ShakeMotion, ShakeStart};
     use effects::quake::{QuakeDirection, QuakeDuration, QuakeReach, ShakeOrder};
     let start = |strength, layers| ShakeStart {
@@ -87,7 +88,7 @@ fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_le
         motion: ShakeMotion::Diagonal,
     };
     let Ok(ShakeOrder::Start { kind, frames }) = super::order(start(3, ShakeLayers::Back)) else {
-        panic!("a 3 px shake starts");
+        return Err("a 3 px shake starts".into());
     };
     assert_eq!(kind.reach, QuakeReach::Back);
     assert_eq!(kind.size.pixels(), 3);
@@ -99,6 +100,7 @@ fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_le
             Err(Fault::Quake)
         );
     }
+    Ok(())
 }
 
 #[test]
@@ -120,7 +122,7 @@ fn the_escape_refuses_the_shafts_overlay_and_leaves_state_as_it_was() {
 }
 
 #[test]
-fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
+fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() -> Result<(), String> {
     use crate::production::played::Frame;
     use crate::production::played::room_video::RoomVideo;
     use session::progress::Progress;
@@ -143,9 +145,9 @@ fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
         },
         (&content(), &rules()),
     );
-    assert!(
-        matches!(received, Err(Fault::Player(player::Unplayed::Clip(_)))),
-        "{received:?}"
-    );
+    let Err(Fault::Player(player::Unplayed::Clip(_))) = received else {
+        return Err(format!("{received:?}"));
+    };
     assert_eq!((room, video, clock, progress), before);
+    Ok(())
 }

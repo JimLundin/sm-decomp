@@ -92,17 +92,18 @@ fn first_step(room: &SolidRoom) -> Result<Outcome, Unmoved<Overread>> {
 }
 
 #[test]
-fn a_span_of_4096_cells_costs_the_cells_she_reads() {
+fn a_span_of_4096_cells_costs_the_cells_she_reads() -> Result<(), String> {
     let refused = first_step(&SolidRoom { one_cell_row: None });
     let Err(Unmoved::Refused(Refused {
         reason: Overread::Row(row),
         ..
     })) = refused
     else {
-        panic!("she reads no whole row: {refused:?}");
+        return Err(format!("she reads no whole row: {refused:?}"));
     };
     let read = first_step(&SolidRoom {
         one_cell_row: Some(row),
     });
     assert!(read.is_ok(), "{read:?}");
+    Ok(())
 }

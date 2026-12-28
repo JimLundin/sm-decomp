@@ -161,7 +161,7 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
 }
 
 #[test]
-fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
+fn pending_arrival_restores_and_refuses_different_admitted_inputs() -> Result<(), String> {
     use crate::exact::save_files::Format;
     use crate::production::{
         AdmissionFault, Production, ProductionContent, ProductionRules, SceneContent, SceneFrame,
@@ -259,8 +259,9 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
             && matches!(report.music.events.as_slice(), [flow::modes::OpeningEvent::Admitted(_)])
     ));
     let Some(crate::ModeState::CeresFlight(state)) = &restored.state().mode else {
-        panic!("restored flight owner");
+        return Err("restored flight owner".into());
     };
     assert_eq!(state.arrival, arrival);
     assert_eq!(state.journey.stage, Stage::Arrival(ScreenLight::BLACK));
+    Ok(())
 }

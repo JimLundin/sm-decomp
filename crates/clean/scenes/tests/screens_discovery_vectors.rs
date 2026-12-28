@@ -883,7 +883,7 @@ fn every_vector_passes() {
 }
 
 #[test]
-fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
+fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() -> Result<(), String> {
     let DiscoveryVectors {
         file, encounter, ..
     } = load();
@@ -913,7 +913,9 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
     assert_eq!(state.egg, Egg::Spent);
     assert_eq!(resumed.sounds, [encounter.scene.cry_sound]);
     assert_eq!(resumed.reply, DiscoveryReply::Playing);
-    assert!(matches!(resumed.picture, Publication::Visible { .. }));
+    let Publication::Visible { .. } = resumed.picture else {
+        return Err("resumed.picture must match Publication::Visible { .. }".into());
+    };
     assert_eq!(room.work, [RoomWork::Turn, RoomWork::Figures]);
 
     room.work.clear();
@@ -930,6 +932,7 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
     assert_eq!(finished.picture, Publication::Empty);
     assert_eq!(state, DiscoveryState::dormant());
     assert_eq!(room.work, [RoomWork::Turn]);
+    Ok(())
 }
 
 #[test]

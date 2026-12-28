@@ -42,7 +42,7 @@ impl IntroRoomPlay for Discovery {
 }
 
 #[test]
-fn the_discovery_finish_reaches_its_final_turn() {
+fn the_discovery_finish_reaches_its_final_turn() -> Result<(), String> {
     let mut state = returning_from_discovery(1);
     let content = empty_content();
     let cut = discovery_cut();
@@ -54,7 +54,7 @@ fn the_discovery_finish_reaches_its_final_turn() {
     let events = take_cut(&mut state, &cut, script, &mut room);
     let finish = IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery);
     let [requests] = room.heard.as_slice() else {
-        panic!("one turn was taken: {:?}", room.heard);
+        return Err(format!("one turn was taken: {:?}", room.heard));
     };
     assert!(requests.contains(&finish), "{requests:?}");
     assert!(events.contains(&IntroCutEvent::Scene(finish)));
@@ -64,4 +64,5 @@ fn the_discovery_finish_reaches_its_final_turn() {
             .iter()
             .any(|event| matches!(event, IntroCutEvent::Published(_)))
     );
+    Ok(())
 }

@@ -63,7 +63,8 @@ fn the_doors_read_the_countdown_started_by_the_hud() {
 }
 
 #[test]
-fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_carries() {
+fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_carries()
+-> Result<(), String> {
     let begun = BegunCountdown {
         time_left: TimeLeft::new(1, 0, 0).unwrap(),
         age: CountdownAge::new(16).unwrap(),
@@ -82,10 +83,11 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
         };
         let _ = frame_of_play(&mut played, clock, &hud_frame());
         let Countdown::Begun(after) = played.hud.countdown else {
-            panic!("the countdown stays begun");
+            return Err("the countdown stays begun".into());
         };
         assert_eq!(after.time_left.hundredths(), left);
     }
+    Ok(())
 }
 
 fn post_move(played: &State, after: &player::movement::Samus) -> super::PostMoveHud {

@@ -371,7 +371,7 @@ fn published_pictures_follow_compositing_order() {
 }
 
 #[test]
-fn sliding_planet_publishes_signed_whole_pixel_anchor() {
+fn sliding_planet_publishes_signed_whole_pixel_anchor() -> Result<(), String> {
     let file = load();
     let scene = file.scene;
     let planet = scene.planet.planet;
@@ -407,7 +407,7 @@ fn sliding_planet_publishes_signed_whole_pixel_anchor() {
             },
         );
         let [sprite] = report.picture.sprites.as_slice() else {
-            panic!("expected just the sliding planet");
+            return Err("expected just the sliding planet".into());
         };
         assert_eq!(sprite.picture, planet.picture);
         assert_eq!(
@@ -416,6 +416,7 @@ fn sliding_planet_publishes_signed_whole_pixel_anchor() {
             "starting y: {before_subpixel}/65536 px",
         );
     }
+    Ok(())
 }
 
 fn load() -> VectorFile {

@@ -100,7 +100,7 @@ fn player(initial: State) -> Production {
 }
 
 #[test]
-fn a_pending_intro_end_cannot_resume_on_the_first_page() {
+fn a_pending_intro_end_cannot_resume_on_the_first_page() -> Result<(), String> {
     use flow::modes::{Mode, ModeEnd, OpeningMusicCheckpoint, OpeningMusicPass, OpeningMusicState};
     let bank = data::assets::music::bank().unwrap();
     let checkpoint = OpeningMusicCheckpoint {
@@ -118,10 +118,10 @@ fn a_pending_intro_end_cannot_resume_on_the_first_page() {
         SceneContent::Intro(Box::new(scene()), bank.into()),
         crate::production::Rules::default(),
     );
-    assert!(matches!(
-        result,
-        Err(crate::production::AdmissionFault::WrongScope)
-    ));
+    let Err(crate::production::AdmissionFault::WrongScope) = result else {
+        return Err("result must match Err(crate::production::AdmissionFault::WrongScope)".into());
+    };
+    Ok(())
 }
 
 fn held(game: &Production) -> &State {
@@ -141,7 +141,7 @@ fn play(
     };
     let Some(SceneOutputs::Intro(report)) = game.advance(SceneFrame::Intro(cut).into())?.scene
     else {
-        panic!("expected an Intro scene report after advance")
+        panic!("expected an Intro scene report after advance");
     };
     Ok(report)
 }
@@ -215,12 +215,14 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
 }
 
 #[test]
-fn a_japanese_setting_is_not_played() {
+fn a_japanese_setting_is_not_played() -> Result<(), String> {
     let state = fading();
-    assert!(matches!(
-        admit(Language::Japanese, state.intro, state.colours),
-        Err(scenes::intro::UnsupportedLanguage(Language::Japanese))
-    ));
+    let Err(scenes::intro::UnsupportedLanguage(Language::Japanese)) =
+        admit(Language::Japanese, state.intro, state.colours)
+    else {
+        return Err("expected Err(scenes::intro::UnsupportedLanguage(Language::Japanese))".into());
+    };
+    Ok(())
 }
 
 #[test]

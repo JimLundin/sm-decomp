@@ -271,7 +271,7 @@ enum DoorEdit {
 }
 
 impl DoorEdit {
-    fn check(self) {
+    fn check(self) -> Result<(), String> {
         let mut fixture = reference_rows();
         let admitted = match self {
             Self::EntryJump {
@@ -320,7 +320,7 @@ impl DoorEdit {
                     .find(&fixture.rows, phase(name, None))
                     .unwrap();
                 check_ridley_draw(held.shows, ridley_draw, admitted);
-                return;
+                return Ok(());
             }
             Self::HoldRole {
                 variant,
@@ -348,7 +348,7 @@ impl DoorEdit {
                 admitted,
             } => {
                 let show = fixture.show_index(variant, phase(name, None));
-                fixture.replace_opening_signals(show, count);
+                fixture.replace_opening_signals(show, count)?;
                 admitted
             }
         };
@@ -357,6 +357,7 @@ impl DoorEdit {
             admitted == Admission::Admitted,
             "{self:?}"
         );
+        Ok(())
     }
 }
 
@@ -407,7 +408,7 @@ impl FixtureRows {
         );
     }
 
-    fn replace_opening_signals(&mut self, show: StepIndex, count: usize) {
+    fn replace_opening_signals(&mut self, show: StepIndex, count: usize) -> Result<(), String> {
         let choice_at = show.next();
         let choice = door_choice(
             self.rows
@@ -418,7 +419,9 @@ impl FixtureRows {
             .rows
             .step(choice.then)
             .expect("expected the opening cue");
-        assert!(matches!(first_cue, Step::Signal(OpeningSound)));
+        let Step::Signal(OpeningSound) = first_cue else {
+            return Err("first_cue must match Step::Signal(OpeningSound)".into());
+        };
         let opening = choice.then.next();
         let opening_show = self.rows.step(opening).expect("expected the opening show");
         assert!(matches!(opening_show, Step::Show { shows, .. }
@@ -434,6 +437,7 @@ impl FixtureRows {
                 ..choice
             }),
         );
+        Ok(())
     }
 }
 
@@ -509,11 +513,12 @@ fn check_ridley_draw(shows: DoorShow, draw: RidleyDraw, admitted: Admission) {
     );
 }
 
-fn check_content_edits(edits: &[DoorEdit]) {
+fn check_content_edits(edits: &[DoorEdit]) -> Result<(), String> {
     assert_ne!(edits.len(), 0, "edits must not be empty");
     for &edit in edits {
-        edit.check();
+        edit.check()?;
     }
+    Ok(())
 }
 
 type SignedPiece = (i16, i8, String);
@@ -529,13 +534,18 @@ struct BorrowedArt {
 }
 
 impl BorrowedArt {
-    fn check_presentations(&self, doors: &[CeresDoor], program: &DoorProgram) {
+    fn check_presentations(
+        &self,
+        doors: &[CeresDoor],
+        program: &DoorProgram,
+    ) -> Result<(), String> {
         for &door in doors {
-            self.check(door, program);
+            self.check(door, program)?;
         }
+        Ok(())
     }
 
-    fn check(&self, door: CeresDoor, program: &DoorProgram) {
+    fn check(&self, door: CeresDoor, program: &DoorProgram) -> Result<(), String> {
         let names: Vec<&str> = self
             .door
             .iter()
@@ -564,7 +574,7 @@ impl BorrowedArt {
         };
         let draws = picture.early_draws(&art, room);
         let [draw] = draws.requests() else {
-            panic!("the eligible door supplies a single borrowed figure");
+            return Err("the eligible door supplies a single borrowed figure".into());
         };
         assert_eq!(draw.figure, &art.door);
         let rendered = frame(
@@ -579,6 +589,7 @@ impl BorrowedArt {
                 .map(|piece| crate::support::picture::drawn_piece(piece, &names)),
         );
         assert_eq!(actual, self.expected_pieces);
+        Ok(())
     }
 }
 
@@ -640,11 +651,11 @@ struct TurnContent<'a> {
 }
 
 impl DoorProgramVector {
-    pub(crate) fn check(&self) {
+    pub(crate) fn check(&self) -> Result<(), String> {
         if let Some(edits) = &self.content_admission {
             assert!(self.door.is_none() && self.steps.is_none() && self.invalid.is_none());
-            check_content_edits(edits);
-            return;
+            check_content_edits(edits)?;
+            return Ok(());
         }
         let door = self.door.as_ref().unwrap();
         let mut fixture = reference_rows();
@@ -655,12 +666,18 @@ impl DoorProgramVector {
         let program = fixture.admit().unwrap();
         if let Some(rejections) = &self.invalid {
             self.check_rejections(door, rejections, &program);
-            return;
+            return Ok(());
         }
-        self.check_presentations(door, &program, variant);
+        self.check_presentations(door, &program, variant)?;
+        Ok(())
     }
 
-    fn check_presentations(&self, door: &DoorRow, program: &DoorProgram, variant: DoorVariant) {
+    fn check_presentations(
+        &self,
+        door: &DoorRow,
+        program: &DoorProgram,
+        variant: DoorVariant,
+    ) -> Result<(), String> {
         let before = self.before.as_ref().unwrap();
         let restored_door = restored(
             program,
@@ -683,9 +700,10 @@ impl DoorProgramVector {
         let states = self.check_turns(roster(restored_door), steps, content);
         if let Some(art) = &self.borrowed_art {
             let (_, visited) = states.split_first().unwrap();
-            art.check_presentations(visited, program);
+            art.check_presentations(visited, program)?;
         }
         self.check_resumes(steps, &states, content);
+        Ok(())
     }
 
     fn check_resumes(&self, steps: &[Opportunity], states: &[CeresDoor], content: TurnContent<'_>) {

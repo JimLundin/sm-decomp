@@ -17,7 +17,7 @@ fn empty_script<Key>(_: Key) -> Script {
 }
 
 #[test]
-fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
+fn intro_checkpoints_round_trip_and_require_the_admitted_content() -> Result<(), String> {
     let super::MovementFixture {
         production: systems,
         content: systems_content,
@@ -76,7 +76,7 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
     let bytes = crate::exact::checkpoint::save_world(intro.world()).unwrap();
     let mut receiving = intro.content().clone();
     let Some(SceneContent::Intro(_, intro_bank)) = &mut receiving.scene else {
-        panic!("intro music bank");
+        return Err("intro music bank".into());
     };
     *intro_bank = Arc::new(
         MusicBank::from_arrays(
@@ -105,4 +105,5 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
         Production::restore(&intro_saved, systems_content, systems_rules),
         Err(AdmissionFault::ContentChanged)
     );
+    Ok(())
 }

@@ -4258,7 +4258,7 @@ fn the_actors_list_saves_and_restores() {
 }
 
 #[test]
-fn the_door_program_carries_and_restores_its_presentations() {
+fn the_door_program_carries_and_restores_its_presentations() -> Result<(), String> {
     let vectors = vector_file().door_program;
     assert_eq!(vectors.len(), 16);
     for vector in vectors {
@@ -4268,8 +4268,9 @@ fn the_door_program_carries_and_restores_its_presentations() {
             "{}: a vector names its entries",
             vector.id
         );
-        vector.check();
+        vector.check()?;
     }
+    Ok(())
 }
 
 #[test]

@@ -270,10 +270,14 @@ fn unchanged_by(
     initialized()
 }
 
-fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
+fn run_history(
+    history: &CannonHistory,
+    file: &VectorFile,
+    library: &Library,
+) -> Result<(), String> {
     let id = &history.id;
     let Some(cannon) = CannonDelay::new(history.initial_delay) else {
-        panic!("{id}: expected an initial delay of 0 to 2 frames");
+        return Err(format!("{id}: expected an initial delay of 0 to 2 frames"));
     };
     let mut appearance = Appearance {
         animation: animation(2, 3, 1, 1),
@@ -338,20 +342,22 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
             );
         }
     }
+    Ok(())
 }
 
 #[test]
-fn every_cannon_history() {
+fn every_cannon_history() -> Result<(), String> {
     let AppearanceVectors { file, library } = read_file();
     for history in &file.cannon_readiness {
         assert_ne!(history.source, "", "{}: expected a source", history.id);
-        run_history(history, &file, &library);
+        run_history(history, &file, &library)?;
     }
     assert_ne!(
         file.cannon_readiness.len(),
         0,
         "file.cannon_readiness must not be empty"
     );
+    Ok(())
 }
 
 #[test]

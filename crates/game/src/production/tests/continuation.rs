@@ -253,7 +253,8 @@ fn animation() -> AnimationFixture {
 }
 
 #[test]
-fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advancing() {
+fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advancing()
+-> Result<(), String> {
     let AnimationFixture {
         mut production,
         content,
@@ -261,7 +262,7 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         frame,
     } = animation();
     let Ok(bus) = production.advance(appearance_frame(&frame)) else {
-        panic!("appearance outputs")
+        return Err("appearance outputs".into());
     };
     assert_eq!(
         bus.appearance.unwrap().sounds,
@@ -300,6 +301,7 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         player::appearance::Frames(6)
     );
     assert_eq!(appearance.kept_action, player::pose::Action::Spinning);
+    Ok(())
 }
 
 #[test]

@@ -293,16 +293,17 @@ fn check_queues(bank: &EffectBank, vector: &Vector, offers: Vec<EffectOffer>) {
 }
 
 impl After {
-    fn check_hatch(&self, egg: Egg, hatch: &PictureShow, id: &str) {
+    fn check_hatch(&self, egg: Egg, hatch: &PictureShow, id: &str) -> Result<(), String> {
         let Egg::Hatching { age, show } = egg else {
-            panic!("{id}: expected a hatching egg");
+            return Err(format!("{id}: expected a hatching egg"));
         };
         assert_eq!(age, self.hatch_age, "{id}: hatch age");
         assert_eq!(clip::age(show, hatch), Some(age), "{id}: hatch cursor");
+        Ok(())
     }
 }
 
-fn check_vector(scene: &Scene, bank: &EffectBank, vector: &Vector) {
+fn check_vector(scene: &Scene, bank: &EffectBank, vector: &Vector) -> Result<(), String> {
     let encounter = scene.encounter(&vector.rules);
     let mut state = vector.before.restore(&encounter.scene);
     let mut room = Room {
@@ -319,7 +320,7 @@ fn check_vector(scene: &Scene, bank: &EffectBank, vector: &Vector) {
         )
         .unwrap();
     let after = &vector.after;
-    after.check_hatch(state.egg, &encounter.scene.shell.hatch, &vector.id);
+    after.check_hatch(state.egg, &encounter.scene.shell.hatch, &vector.id)?;
     assert_eq!(
         shown_hatch(&report.picture),
         after.shown.map(HatchPicture::sprite),
@@ -350,14 +351,16 @@ fn check_vector(scene: &Scene, bank: &EffectBank, vector: &Vector) {
         .collect();
     assert_eq!(report.sounds, expected, "{}: ordered offers", vector.id);
     check_queues(bank, vector, report.sounds);
+    Ok(())
 }
 
 #[test]
-fn every_vector_passes() {
+fn every_vector_passes() -> Result<(), String> {
     let vectors: Vectors =
         toml::from_str(&vector_file::read("screens-discovery-sound").unwrap()).unwrap();
     let bank = effect_bank();
     for vector in &vectors.vector {
-        check_vector(&vectors.scene, &bank, vector);
+        check_vector(&vectors.scene, &bank, vector)?;
     }
+    Ok(())
 }

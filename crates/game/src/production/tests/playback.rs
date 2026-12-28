@@ -145,7 +145,7 @@ fn playback_refuses_invalid_timelines_after_asset_decode() {
 }
 
 #[test]
-fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
+fn selected_scene_advances_and_preserves_unselected_play_across_restore() -> Result<(), String> {
     use crate::State;
     use crate::production::tests::{fixtures, movement_content};
     use crate::production::{Content, SceneFrame, SceneOutputs, System, playback};
@@ -194,7 +194,7 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
     });
     let bus = production.advance(start.into()).unwrap();
     let Some(SceneOutputs::Playback(report)) = bus.scene else {
-        panic!("expected a selected playback result");
+        return Err("expected a selected playback result".into());
     };
     assert_eq!(report.start, Some(playback::Handoff::StartBattle));
     let pad = report.actor.unwrap().pad.unwrap();
@@ -212,7 +212,7 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
     let direct = production.advance(step.into()).unwrap();
     assert_eq!(restored.advance(step.into()), Ok(direct.clone()));
     let Some(SceneOutputs::Playback(playback)) = direct.scene else {
-        panic!("expected a selected playback result");
+        return Err("expected a selected playback result".into());
     };
     let held_pad = playback.actor.unwrap().pad.unwrap();
     assert_eq!(held_pad.current, sample.held_on());
@@ -221,4 +221,5 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
     assert_eq!(production.world().movement, Some(movement));
     assert_eq!(restored.world().movement, Some(movement));
     assert_eq!(restored.save().unwrap(), production.save().unwrap());
+    Ok(())
 }

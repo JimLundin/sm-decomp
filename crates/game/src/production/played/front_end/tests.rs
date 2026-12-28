@@ -144,7 +144,7 @@ fn power_on(state: &State) -> scenes::boot::PowerOnState {
 }
 
 #[test]
-fn the_boot_runs_from_power_on_until_the_title_begins() {
+fn the_boot_runs_from_power_on_until_the_title_begins() -> Result<(), String> {
     let mut clock = None;
     let mut state = State::AT_POWER_ON;
     for _ in 0..17 {
@@ -180,7 +180,7 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     assert_eq!(power_on(&state).frames, FinishedFrames::ZERO);
     let _ = step(&mut state, &mut clock, finished()).unwrap();
     let State::Screens(screens) = state.clone() else {
-        panic!("the title has not begun");
+        return Err("the title has not begun".into());
     };
     assert!(matches!(
         &screens.screen,
@@ -203,10 +203,11 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
         State::Screens(screens),
         "a refused frame changes nothing"
     );
+    Ok(())
 }
 
 #[test]
-fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
+fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() -> Result<(), String> {
     use scenes::intro::state::IntroStage;
     use scenes::options::{OptionsStage, WayOut};
     use types::save_files::{Binding, Control};
@@ -250,10 +251,10 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     assert_eq!(step(&mut state, &mut clock, finished()), Ok(Vec::new()));
     assert_eq!(intro_stage(&state), Some(IntroStage::Begins));
     let State::Screens(screens) = &state else {
-        panic!("the intro has not been admitted");
+        return Err("the intro has not been admitted".into());
     };
     let Screen::Intro(intro) = &screens.screen else {
-        panic!("intro must own the next work");
+        return Err("intro must own the next work".into());
     };
     assert_eq!(intro.actors.entry.settings, settings);
     assert_eq!(intro.actors.buttons(), &controls);
@@ -271,17 +272,16 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     );
     let sounds = step(&mut state, &mut clock, finished()).unwrap();
     assert_eq!(intro_stage(&state), Some(IntroStage::OpeningLoads));
-    assert!(matches!(
-        sounds.as_slice(),
-        [Sound::Music(_), Sound::Music(_)]
-    ));
+    let [Sound::Music(_), Sound::Music(_)] = sounds.as_slice() else {
+        return Err("expected [Sound::Music(_), Sound::Music(_)]".into());
+    };
     assert_eq!(clock.unwrap().finished_frames, 7);
     let State::Screens(Screens {
         screen: Screen::Intro(scene),
         ..
     }) = &state
     else {
-        panic!("the first Intro work left its receiver");
+        return Err("the first Intro work left its receiver".into());
     };
     let actor = &scene
         .actors
@@ -303,6 +303,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
         Some(&controls),
         "selected file controls after the loan"
     );
+    Ok(())
 }
 
 #[test]
@@ -483,7 +484,8 @@ fn two_finished_idle() -> FrameInput {
 }
 
 #[test]
-fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
+fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() -> Result<(), String>
+{
     use scenes::file_select::FileSelectStage;
     use scenes::file_select::FrameOfWork;
     use types::file_select::LoadStep;
@@ -505,10 +507,10 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
         ))])
     );
     let State::Screens(screens) = &state else {
-        panic!("the screens have stopped");
+        return Err("the screens have stopped".into());
     };
     let Screen::FileSelect(file_select) = &screens.screen else {
-        panic!("file select has not begun");
+        return Err("file select has not begun".into());
     };
     assert_eq!(
         file_select.menu.stage,
@@ -524,10 +526,11 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
         once,
         "the first frame's work goes on through the second: one frame of work, one draw"
     );
+    Ok(())
 }
 
 #[test]
-fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
+fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() -> Result<(), String> {
     use scenes::file_select::FrameOfWork;
     use scenes::file_select::{CopyAndClear, MenuItem, MenuPhase};
     use scenes::file_select::{FileSelectStage, FileSelectState, MenuState};
@@ -566,10 +569,10 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
         "each finished frame's sound, the first frame's first"
     );
     let State::Screens(screens) = &state else {
-        panic!("the screens have stopped");
+        return Err("the screens have stopped".into());
     };
     let Screen::FileSelect(file_select) = &screens.screen else {
-        panic!("file select has left");
+        return Err("file select has left".into());
     };
     assert_eq!(file_select.menu.stage, choosing(MenuItem::Clear));
     assert_eq!(file_select.frame, FrameOfWork::Ends);
@@ -582,6 +585,7 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
         twice,
         "each frame ends its work, so each finished frame begins one and draws"
     );
+    Ok(())
 }
 
 #[test]
@@ -704,7 +708,7 @@ fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
 }
 
 #[test]
-fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
+fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() -> Result<(), String> {
     use crate::exact::save_files::Format;
     use ::save_files::{BatteryImage, EncodedRun};
     use save_files::SaveFormat;
@@ -760,10 +764,10 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
                     ..
                 })
             ));
-            return;
+            return Ok(());
         }
     }
-    panic!("Options did not report the saved Arrival");
+    Err("Options did not report the saved Arrival".into())
 }
 
 struct OptionsRun {
@@ -826,7 +830,7 @@ fn the_started_run_takes_a_setting_the_options_frame_switched() {
 }
 
 #[test]
-fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
+fn the_started_run_takes_the_settings_the_options_hand_on_leaves() -> Result<(), String> {
     use scenes::options::OptionsState;
     use scenes::options::{OptionsStage, WayOut};
     let moonwalk = Settings {
@@ -841,14 +845,17 @@ fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
         },
     );
     let _ = run.play(Set::default()).unwrap();
-    assert!(matches!(
-        &run.state,
-        State::Screens(Screens {
-            screen: Screen::Intro(_),
-            ..
-        })
-    ));
+    let State::Screens(Screens {
+        screen: Screen::Intro(_),
+        ..
+    }) = &run.state
+    else {
+        return Err(
+            "&run.state must match State::Screens(Screens { screen: Screen::Intro(_), .. })".into(),
+        );
+    };
     assert_eq!(run.cartridge.started().unwrap().profile.settings, moonwalk);
+    Ok(())
 }
 
 #[test]

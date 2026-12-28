@@ -175,7 +175,7 @@ fn discovery_checks_cast_size_hatch_markers_and_droplet_descent() {
 }
 
 #[test]
-fn discovery_droplet_repeats_the_final_descent_at_saturation() {
+fn discovery_droplet_repeats_the_final_descent_at_saturation() -> Result<(), String> {
     let mut art = scene();
     let mut steps = vec![Offset(0); usize::from(u16::MAX) + 2];
     *steps.last_mut().unwrap() = Offset(65_536);
@@ -207,10 +207,10 @@ fn discovery_droplet_repeats_the_final_descent_at_saturation() {
         DropletStage::Falling { steps: u16::MAX }
     );
     let _ = discovery.scoped(&mut state, FRAME);
-    assert!(matches!(
-        state.droplets.as_slice().first().unwrap().stage,
-        DropletStage::Splashing { .. }
-    ));
+    let DropletStage::Splashing { .. } = state.droplets.as_slice().first().unwrap().stage else {
+        return Err("expected DropletStage::Splashing { .. }".into());
+    };
+    Ok(())
 }
 
 #[test]
@@ -359,7 +359,7 @@ fn discovery_cohort_encoding_accepts_non_clone_elements() {
 }
 
 #[test]
-fn discovery_window_applies_to_encounter_and_caret() {
+fn discovery_window_applies_to_encounter_and_caret() -> Result<(), String> {
     use super::{DrawGroup, Publication, SceneFigure, ScenePicture};
     use actors::clock::Participation;
     use core::num::Wrapping;
@@ -418,15 +418,15 @@ fn discovery_window_applies_to_encounter_and_caret() {
     };
     let admitted = render_at(382);
 
-    assert!(matches!(
-        admitted.outcomes.as_slice(),
-        [
-            SpriteRequestOutcome::Admitted { .. },
-            SpriteRequestOutcome::Admitted { .. }
-        ]
-    ));
+    let [
+        SpriteRequestOutcome::Admitted { .. },
+        SpriteRequestOutcome::Admitted { .. },
+    ] = admitted.outcomes.as_slice()
+    else {
+        return Err("expected [ SpriteRequestOutcome::Admitted { .. }, SpriteRequestOutcome::Admitted { .. } ]".into());
+    };
     let [caret_write, encounter_write] = admitted.writes.as_slice() else {
-        panic!("both cinematic requests should write one piece");
+        return Err("both cinematic requests should write one piece".into());
     };
     assert_eq!(encounter_write.look.picture.get(), 71);
     assert_eq!(encounter_write.look.colour_row, encounter_row);
@@ -441,4 +441,5 @@ fn discovery_window_applies_to_encounter_and_caret() {
         ]
     );
     assert_eq!(rejected.writes, []);
+    Ok(())
 }
