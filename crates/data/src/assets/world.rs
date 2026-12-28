@@ -365,11 +365,11 @@ impl World {
         self.rooms.iter().find(|room| room.id == id)
     }
 
-    pub fn rooms(&self) -> impl Iterator<Item = &Room> {
+    pub fn rooms(&self) -> core::slice::Iter<'_, Room> {
         self.rooms.iter()
     }
 
-    pub fn doorways(&self) -> impl Iterator<Item = &Doorway> {
+    pub fn doorways(&self) -> core::slice::Iter<'_, Doorway> {
         self.doorways.iter()
     }
 }
