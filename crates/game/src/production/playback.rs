@@ -30,6 +30,10 @@ impl Content {
         let report = scenes::playback::play_turn(phase, &self.0, Some(scene), None);
         report.handoffs.first().copied()
     }
+
+    fn actor_turn(&self, phase: &mut ScenePhase, readings: TurnReadings) -> TurnReport {
+        scenes::playback::play_actor_turn(phase, &self.0, readings)
+    }
 }
 
 impl Playback {
@@ -88,7 +92,7 @@ pub(super) fn actor_turn(
         samus_x: x,
         crossfade: fade,
     };
-    scenes::playback::play_actor_turn(phase, &content.0, readings)
+    content.actor_turn(phase, readings)
 }
 
 struct Binding {

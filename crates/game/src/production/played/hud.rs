@@ -52,12 +52,20 @@ pub(super) struct PostMoveHud {
     pub(super) countdown_start: Option<StartTime>,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct HudTurn {
+    pub clock: super::frame::State,
+    pub supplies: types::supplies::Supplies,
+    pub hud: HudFrame,
+    pub after: PostMoveHud,
+}
+
 impl super::State {
     pub(super) fn hud_frame(
         &self,
-        (clock, progress): (super::frame::State, &session::progress::Progress),
-        (hud, after): (&HudFrame, PostMoveHud),
-        (content, rules): (&Content, &Rules),
+        turn: HudTurn,
+        content: &Content,
+        rules: &Rules,
     ) -> Result<(hud::HudState, FrameOutputs), Fault> {
         let hud_content = hud::HudContent {
             look: hud::HudLook {
@@ -68,12 +76,9 @@ impl super::State {
         };
         let mut hud_state = self.hud.clone();
         let outputs = hud_state
-            .frame_of_play(
-                hud_content,
-                &hud_inputs(hud, (self, clock, progress), after),
-            )
+            .frame_of_play(hud_content, &hud_inputs(self, turn))
             .map_err(|_| Fault::Hud)?;
-        if let Some(input) = unproduced(hud.stock_at_start, &outputs) {
+        if let Some(input) = unproduced(turn.hud.stock_at_start, &outputs) {
             return Err(Fault::HudInput(input));
         }
         Ok((hud_state, outputs))
@@ -148,18 +153,19 @@ pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'sta
 }
 
 fn hud_inputs(
-    hud: &HudFrame,
-    (state, clock, progress): (
-        &super::State,
-        super::frame::State,
-        &session::progress::Progress,
-    ),
-    PostMoveHud {
-        pose,
-        position_before_pose_fit: after_moves,
-        energy,
-        countdown_start,
-    }: PostMoveHud,
+    state: &super::State,
+    HudTurn {
+        clock,
+        supplies,
+        hud,
+        after:
+            PostMoveHud {
+                pose,
+                position_before_pose_fit: after_moves,
+                energy,
+                countdown_start,
+            },
+    }: HudTurn,
 ) -> FrameInputs {
     let (select, cancel) = hud.buttons;
     let Wrapping(x) = after_moves.x.pixel();
@@ -186,7 +192,7 @@ fn hud_inputs(
         },
         mother_brain_falls: hud::MotherBrainFall::NoFall,
         energy,
-        supplies: progress.inventory.supplies,
+        supplies,
         collected: None,
         click_context: ClickContext::Action(pose.action),
         dropped_before_status_bar: Dropped::Nothing,
