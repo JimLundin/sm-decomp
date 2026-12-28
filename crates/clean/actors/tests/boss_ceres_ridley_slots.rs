@@ -473,13 +473,13 @@ fn shaft_support_follows_stage_overlay_and_mounted_vents() {
             let without_rotation = support.expected(Absent);
             let with_rotation = support.expected(Present);
             assert_eq!(
-                actors.accepts_shaft(stage, None),
+                actors.can_accept_shaft(stage, None),
                 without_rotation == Present,
                 "{stage:?}, head {:?}, without rotation",
                 actors.head()
             );
             assert_eq!(
-                actors.accepts_shaft(stage, Some(&rotation)),
+                actors.can_accept_shaft(stage, Some(&rotation)),
                 with_rotation == Present,
                 "{stage:?}, head {:?}, with rotation",
                 actors.head()

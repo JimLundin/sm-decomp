@@ -605,9 +605,9 @@ fn station_admitted(
     let actors = &state.station.actors;
     if !state.station.is_shaft_consistent()
         || !actors.doors_admitted(&content.door_program)
-        || !actors.vents_admitted(&content.vent_content.programs)
-        || !actors.overlay_admitted(&content.overlay_program)
-        || !actors.ridley_picture_admitted(&content.ridley)
+        || !actors.can_restore_vents(&content.vent_content.programs)
+        || !actors.is_overlay_admitted(&content.overlay_program)
+        || !actors.has_restorable_ridley(&content.ridley)
         || !state
             .station
             .pad_and_cover

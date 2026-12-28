@@ -173,7 +173,7 @@ impl StationEffectVector {
         assert_eq!(restored, roster, "{}: roster round trip", self.id);
         let admitted = Some(&restored);
         assert_eq!(
-            admitted.filter(|actors| actors.ridley_picture_admitted(content)),
+            admitted.filter(|actors| actors.has_restorable_ridley(content)),
             admitted,
             "{}: Ridley restore",
             self.id

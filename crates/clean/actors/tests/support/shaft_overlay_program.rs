@@ -351,7 +351,7 @@ impl OverlayTrace {
     fn admitted_before(&self, prior: &OverlayRow, id: &str) -> StationActors {
         let saved = round_trip(&roster(prior.saved(self.anchor).unwrap()));
         assert_eq!(
-            Some(&saved).filter(|kept| kept.overlay_admitted(&self.program)),
+            Some(&saved).filter(|kept| kept.is_overlay_admitted(&self.program)),
             Some(&saved),
             "{id}: before"
         );
@@ -403,7 +403,7 @@ fn check_rejected(row: &OverlayRow, program: &OverlayProgram, anchor: Pair<Px>) 
         Ok(overlay) => {
             let saved = round_trip(&roster(overlay));
             assert_eq!(
-                Some(&saved).filter(|kept| kept.overlay_admitted(program)),
+                Some(&saved).filter(|kept| kept.is_overlay_admitted(program)),
                 None,
                 "{overlay:?}"
             );
@@ -422,7 +422,7 @@ fn step(
             let placed = place(row, trace);
             let saved = round_trip(&placed);
             assert_eq!(
-                Some(&saved).filter(|kept| kept.overlay_admitted(&trace.program)),
+                Some(&saved).filter(|kept| kept.is_overlay_admitted(&trace.program)),
                 Some(&saved)
             );
             let _ = actors.replace(placed);
@@ -433,7 +433,7 @@ fn step(
             let live = actors.as_mut().unwrap();
             let mut restored = round_trip(live);
             assert_eq!(
-                Some(&restored).filter(|kept| kept.overlay_admitted(&trace.program)),
+                Some(&restored).filter(|kept| kept.is_overlay_admitted(&trace.program)),
                 Some(&restored)
             );
             let actual = turn(row, live, trace);
@@ -663,7 +663,7 @@ fn check_shaken_refused(program: &OverlayProgram, placed: ShaftOverlay) {
     };
     let shaken = round_trip(&roster(overlay));
     assert_eq!(
-        Some(&shaken).filter(|kept| kept.overlay_admitted(program)),
+        Some(&shaken).filter(|kept| kept.is_overlay_admitted(program)),
         None
     );
 }
@@ -687,7 +687,7 @@ fn only_fresh_admission_requires_the_full_placement_clock() {
     };
     let mut actors = round_trip(&roster(continued));
     assert_eq!(
-        Some(&actors).filter(|saved| saved.overlay_admitted(&program)),
+        Some(&actors).filter(|saved| saved.is_overlay_admitted(&program)),
         Some(&actors)
     );
     let offer = actors::shaft::overlay::turn_shaft_overlay(
@@ -704,7 +704,7 @@ fn only_fresh_admission_requires_the_full_placement_clock() {
     let restored = round_trip(&actors);
     assert_eq!(restored.overlay().unwrap().clock, ActorClock::PLACED);
     assert_eq!(
-        Some(&restored).filter(|kept| kept.overlay_admitted(&program)),
+        Some(&restored).filter(|kept| kept.is_overlay_admitted(&program)),
         Some(&restored)
     );
 }

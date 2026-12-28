@@ -127,6 +127,19 @@ impl CeresDoor {
     }
 
     #[must_use]
+    pub fn advance(
+        &mut self,
+        inputs: &Inputs,
+        rules: &Rules,
+        program: &DoorProgram,
+    ) -> Option<Run> {
+        let run = self.run(inputs, rules, program)?;
+        self.variant = run.door.variant;
+        self.position = run.door.position;
+        self.cursor = run.door.cursor;
+        Some(run)
+    }
+
     pub fn run(self, inputs: &Inputs, rules: &Rules, program: &DoorProgram) -> Option<Run> {
         if program.admits(self.variant, self.cursor) {
             self.admitted_run(inputs, rules, program)

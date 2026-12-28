@@ -742,7 +742,7 @@ pub(crate) fn round_trip(ridley: CeresRidley, content: &RidleyContent) -> Option
     .unwrap();
     let saved = toml::to_string(&roster).unwrap();
     let restored: StationActors = toml::from_str(&saved).unwrap();
-    if restored.ridley_picture_admitted(content) {
+    if restored.has_restorable_ridley(content) {
         restored.ridley().copied()
     } else {
         None
