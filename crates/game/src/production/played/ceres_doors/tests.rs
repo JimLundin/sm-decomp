@@ -55,8 +55,21 @@ fn a_door_that_opens_this_frame_still_blocks_her_moves() {
     let mut open = state(Vec::from([DoorPlacement::NearSamus.door(Phase::Open, 2)]));
     let _ = play(&mut open, types::button::RIGHT, Stage::Calm).unwrap();
     let start = fixtures::samus().position.x;
-    assert!(open.samus.movement.position.x.0 > start.0);
-    assert!(blocked.samus.movement.position.x.0 < open.samus.movement.position.x.0);
+    assert_eq!(
+        open.samus.movement.position.x.cmp(&start),
+        core::cmp::Ordering::Greater,
+        "an open door lets her move right"
+    );
+    assert_eq!(
+        blocked
+            .samus
+            .movement
+            .position
+            .x
+            .cmp(&open.samus.movement.position.x),
+        core::cmp::Ordering::Less,
+        "a closing door holds her short of the open run"
+    );
 }
 
 #[test]
@@ -72,7 +85,10 @@ fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way()
     assert_eq!(shakes[1], None);
     let length = shakes[0].unwrap().shake.length;
     assert_eq!(escaping.quake.remaining().0, length - 1);
-    assert!(outputs.quake.unwrap().actor_shake.asked());
+    assert_eq!(
+        outputs.quake.unwrap().actor_shake,
+        types::quake::ActorShake::Asked
+    );
 }
 
 #[test]
