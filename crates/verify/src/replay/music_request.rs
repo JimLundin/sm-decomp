@@ -396,12 +396,7 @@ pub(crate) fn seed(
 pub(crate) fn recorded(
     record: &oracle_record::FrameRecord,
 ) -> Result<MusicRequestCheckpoint, Outcome> {
-    let upload = if cadence::uploading(record) {
-        SetUpload::InProgress
-    } else {
-        SetUpload::Idle
-    };
-    read_state(&record.wram, upload)
+    read_state(&record.wram, cadence::upload(record))
 }
 
 enum SetUpload {
