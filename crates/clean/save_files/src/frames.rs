@@ -58,8 +58,13 @@ impl<F: SaveFormat> SaveFiles<F> {
         end: SaveFrameEnd,
     ) -> Result<SaveWork, Refusal> {
         if self.state.pending == PendingAction::Idle {
-            return self.run_frame(frame, end);
+            self.run_frame(frame, end)
+        } else {
+            self.end_pending_frame(end)
         }
+    }
+
+    fn end_pending_frame(&mut self, end: SaveFrameEnd) -> Result<SaveWork, Refusal> {
         if end == SaveFrameEnd::Finished {
             self.complete_pending()?;
         }

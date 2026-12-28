@@ -1,5 +1,5 @@
 use render::Palette;
-use render::colour_effects::{EffectContent, Place, RunningEffect};
+use render::colour_effects::{ColourEffect, EffectContent, Place, RunningEffect};
 use types::program::{Event, clip};
 
 pub(crate) fn finished_frame(places: &mut [Place], content: &EffectContent, palette: &mut Palette) {
@@ -9,13 +9,17 @@ pub(crate) fn finished_frame(places: &mut [Place], content: &EffectContent, pale
 }
 
 fn advance_place(place: &mut Place, content: &EffectContent, palette: &mut Palette) {
-    let Place::Running(running) = place else {
-        return;
-    };
-    let Some(effect) = content.get(&running.effect) else {
-        return;
-    };
+    if let Place::Running(running) = place
+        && let Some(effect) = content.get(&running.effect)
+    {
+        let next = run_place(running, effect, palette);
+        *place = next;
+    }
+}
+
+fn run_place(running: &RunningEffect, effect: &ColourEffect, palette: &mut Palette) -> Place {
     let ran = clip::run(running.cursor, effect.program());
+
     for event in ran.handed {
         match event {
             Event::Show { shows, .. } => {
@@ -24,11 +28,11 @@ fn advance_place(place: &mut Place, content: &EffectContent, palette: &mut Palet
             Event::Signal(_) | Event::Spawn(_) => {}
         }
     }
-    *place = match ran.after {
+    match ran.after {
         Some(cursor) => Place::Running(RunningEffect {
             effect: running.effect,
             cursor,
         }),
         None => Place::Free,
-    };
+    }
 }

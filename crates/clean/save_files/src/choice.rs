@@ -109,9 +109,19 @@ impl<F: SaveFormat> SaveFiles<F> {
     ) -> Result<ChoiceProgress, Refusal> {
         self.admit()?;
         if self.state.menu == MenuInspection::Uninspected {
-            return Err(Refusal::MenuUninspected);
+            Err(Refusal::MenuUninspected)
+        } else {
+            self.choose_inspected(slot, reached)
         }
+    }
+
+    fn choose_inspected(
+        &mut self,
+        slot: Slot,
+        reached: ChoiceStage,
+    ) -> Result<ChoiceProgress, Refusal> {
         self.state.cartridge.selection = selection_of(slot);
+
         self.state.active = Some(slot);
         self.state.pending = PendingAction::Choice(slot);
         match reached {
