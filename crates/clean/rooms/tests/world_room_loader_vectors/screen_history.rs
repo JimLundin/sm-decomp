@@ -34,10 +34,11 @@ impl ScreenRun {
         let down = u8::try_from(self.screens.len()).unwrap();
         let across =
             u8::try_from(self.screens.first().expect("a first row of screens").len()).unwrap();
-        assert!(
+        assert_eq!(
             self.screens
                 .iter()
-                .all(|row| row.len() == usize::from(across))
+                .position(|row| row.len() != usize::from(across)),
+            None
         );
         ScreensSize::new(across, down).unwrap()
     }
@@ -109,7 +110,7 @@ struct Load {
     below: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct ScrollPlacement {
     cell: [u16; 2],
@@ -178,7 +179,7 @@ struct Continuation {
     random: RandomSequence,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
 struct PlayableRoom {
     blocks: tilemap::State,
     content: RoomContent,
@@ -276,7 +277,7 @@ impl Continuation {
         };
         let preceding = match entry {
             Entry::Start => {
-                assert!(self.room.is_none());
+                assert_eq!(self.room, None);
                 None
             }
             Entry::Passage | Entry::ScopedStart => {
@@ -438,7 +439,7 @@ impl Expected {
     fn check(&self, state: &Continuation, flashback: Option<RoomStart>, at: &str) {
         assert_eq!(self.flashback, flashback, "{at}: flashback");
         if self.history == Some(History::Absent) {
-            assert!(state.room.is_none(), "{at}: screen history");
+            assert_eq!(state.room, None, "{at}: screen history");
         }
         match &state.room {
             Some(room) => {
@@ -473,8 +474,9 @@ impl Expected {
         let own = usize::from(screens.size.across()).strict_mul(usize::from(screens.size.down()));
         if let Some(rows) = &self.screens {
             let width = rows.first().expect("an expected screen row").len();
-            assert!(
-                rows.iter().all(|row| row.len() == width),
+            assert_eq!(
+                rows.iter().position(|row| row.len() != width),
+                None,
                 "{at}: expected row widths"
             );
             assert_eq!(usize::from(screens.size.across()), width, "{at}: width");
@@ -592,7 +594,7 @@ fn apply_cut(
         };
         state.install(load.entry, &screens, cut.placement.as_ref());
     } else {
-        assert!(cut.placement.is_none(), "{at}: placement needs a load");
+        assert_eq!(cut.placement, None, "{at}: placement needs a load");
     }
     if let Some(placement) = &cut.camera {
         state.camera = Some(placement.camera());

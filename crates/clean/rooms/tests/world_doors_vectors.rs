@@ -181,7 +181,7 @@ struct SpeedsRecord {
     down_up: Option<Fixed>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct ColourRecord {
     now: Colour,
@@ -283,7 +283,7 @@ struct AfterRecord {
     unknown: UnknownKeys,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct GoalRecord {
     now: Colour,
@@ -311,7 +311,7 @@ enum SoundName {
     Silence,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 enum HerSoundName {
     #[serde(rename = "at the door")]
     AtTheDoor,
@@ -517,8 +517,9 @@ const fn group(name: GroupName) -> ColourGroup {
 }
 
 fn palettes(colours: &[ColourRecord]) -> Palettes {
-    assert!(
-        colours.len() <= PALETTE_SLOTS,
+    assert_eq!(
+        colours.get(PALETTE_SLOTS),
+        None,
         "more colours than the screen has"
     );
     let unset = std::iter::repeat(Colour::BLACK);
@@ -653,8 +654,9 @@ impl SoundExpectations {
 }
 
 fn her_sound(names: &[HerSoundName]) -> Option<HerSound> {
-    assert!(
-        names.len() <= 1,
+    assert_eq!(
+        names.get(1),
+        None,
         "at most one request to her sounds a frame"
     );
     names.first().map(|&name| match name {
@@ -986,8 +988,9 @@ fn every_vector_passes() {
     let mut ids = BTreeSet::new();
     let mut carried = BTreeMap::new();
     let _ = vector_file::check_cases(vectors.iter().map(|vector| {
-        assert!(
-            ids.insert(vector.id.clone()),
+        assert_eq!(
+            ids.replace(vector.id.clone()),
+            None,
             "a repeated id: {}",
             vector.id
         );
@@ -1336,10 +1339,9 @@ fn a_saved_passage_requires_its_contents_progress_music_and_draws() {
             .join("\n");
         assert_ne!(incomplete.trim(), saved.trim(), "{field}");
         let error = toml::from_str::<Passage>(&incomplete).unwrap_err();
-        assert!(
-            error
-                .message()
-                .contains(&format!("missing field `{field}`"))
+        assert_ne!(
+            error.message().find(&format!("missing field `{field}`")),
+            None
         );
     }
 }
@@ -1561,7 +1563,7 @@ fn an_unanswered_load_prevents_extracting_completed_parts() {
         let pending = exports.room_load().expect("the asked load");
         assert_eq!(pending.doorway(), DoorwayId(5));
     }
-    assert!(exports.room_load().is_none());
+    assert_eq!(exports.room_load().map(|load| load.doorway()), None);
     assert_eq!(exports.into_parts().unwrap_err().doorway, DoorwayId(5));
 
     let unclaimed = asked_load_step();
@@ -1576,7 +1578,7 @@ fn an_explicit_failed_load_leaves_the_staged_passage_unchanged() {
     let report = exports.report.clone();
 
     exports.room_load().unwrap().failed();
-    assert!(exports.room_load().is_none());
+    assert_eq!(exports.room_load().map(|load| load.doorway()), None);
     assert_eq!(exports.into_parts().unwrap(), (doors, scene, report));
 }
 
