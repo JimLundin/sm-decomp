@@ -612,7 +612,7 @@ impl<'a> Window<'a> {
     pub(crate) fn after(case: &'a Case, origin: u64) -> Result<Self, super::result::Outcome> {
         let first = origin
             .checked_add(1)
-            .filter(|cut| *cut <= case.end.cut_inclusive)
+            .filter(|&cut| cut <= case.end.cut_inclusive)
             .ok_or_else(|| super::data_failure(Some(origin), "empty replay window"))?;
         Ok(Self {
             row: &case.row,
@@ -693,9 +693,9 @@ impl Case {
                     && *video_frame == self.end.cut_inclusive
                     && source_start_index < source_completion_index
             }
-            Start::PlayedContinuation { seed, frame } => {
-                *seed < *frame
-                    && *frame < self.end.cut_inclusive
+            &Start::PlayedContinuation { seed, frame } => {
+                seed < frame
+                    && frame < self.end.cut_inclusive
                     && matches!(
                         self.inputs,
                         InputProvider::PlayedShaftSound
@@ -704,9 +704,9 @@ impl Case {
                             | InputProvider::ShaftPictures
                     )
             }
-            Start::CacheCut { frame } => {
-                *frame < self.end.cut_inclusive
-                    || (*frame == self.end.cut_inclusive && self.first_cut() == Some(*frame))
+            &Start::CacheCut { frame } => {
+                frame < self.end.cut_inclusive
+                    || (frame == self.end.cut_inclusive && self.first_cut() == Some(frame))
             }
             Start::NativeSeed { path, sha256 } => {
                 !path.as_os_str().is_empty() && valid_hash(sha256)
