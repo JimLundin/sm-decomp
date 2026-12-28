@@ -87,7 +87,8 @@ fn differ<T: PartialEq + Debug>(out: &mut Vec<String>, field: &str, actual: &T, 
 
 fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
     let mut out = Vec::new();
-    let (a, e) = (&actual.inventory, &expected.inventory);
+    let a = &actual.inventory;
+    let e = &expected.inventory;
     let o = &mut out;
     differ(o, "items", &a.items, &e.items);
     differ(o, "equipped", &a.items_switched_on, &e.items_switched_on);
@@ -113,7 +114,8 @@ fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
             &e.supplies.ammunition[ammo],
         );
     }
-    let (observed, wanted) = (actual, expected);
+    let observed = actual;
+    let wanted = expected;
     differ(&mut out, "events", &observed.events, &wanted.events);
     differ(
         &mut out,
@@ -139,7 +141,8 @@ fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
 }
 
 fn run(vector: &Vector) -> Vec<String> {
-    let (before, rules) = (vector.before.progress(), vector.rules());
+    let before = vector.before.progress();
+    let rules = vector.rules();
     match vector.check() {
         Check::Frame {
             reports,
