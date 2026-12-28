@@ -1321,12 +1321,16 @@ fn ridley_phase(row: &RidleyRow) -> RidleyPhase {
         },
         RidleyPhaseName::Slowing => RidleyPhase::InFlight(FlightPhase::Slowing),
         RidleyPhaseName::Swoop => RidleyPhase::Attacking(Attack::Swoop),
-        RidleyPhaseName::Waiting => RidleyPhase::Waiting {
-            wait: cells
-                .wait
-                .and_then(RidleyWait::new)
-                .expect("his wait is 0 to 32,767"),
-        },
+        RidleyPhaseName::Waiting => waiting_phase(&cells),
+    }
+}
+
+fn waiting_phase(cells: &PhaseCells) -> RidleyPhase {
+    RidleyPhase::Waiting {
+        wait: cells
+            .wait
+            .and_then(RidleyWait::new)
+            .expect("his wait is 0 to 32,767"),
     }
 }
 
@@ -3055,27 +3059,31 @@ impl FightPictureVector {
             }),
             ..restored
         };
-        if let Some(id) = &self.tail_case {
-            let seed = vectors.iter().find(|vector| &vector.id == id).unwrap();
-            let with_tail = CeresRidley {
-                flight_tail: seed.flight_tail.as_ref().map(FlightTailRow::shape),
-                curl: curl(seed, seed.ridley.as_ref().unwrap()),
-                ..body
-            };
-            let her = seed.hitter_her();
-            return with_tail.run(
-                actors::bosses::ridley::RidleyFrame {
-                    picture: self.inputs(),
-                    ..frame(0, seed.random(), her.as_ref(), seed.fight())
-                },
-                RidleySetup {
-                    content: &ridley_content(&stand_in_content()),
-                    rules: &Rules::default(),
-                    door_program: &door_fixture::reference(),
-                },
-            );
+        match &self.tail_case {
+            Some(id) => self.run_with_tail(body, id, vectors),
+            None => picture_turn(body, self.inputs()),
         }
-        picture_turn(body, self.inputs())
+    }
+
+    fn run_with_tail(&self, body: CeresRidley, id: &str, vectors: &[Vector]) -> RidleyRun {
+        let seed = vectors.iter().find(|vector| vector.id == id).unwrap();
+        let with_tail = CeresRidley {
+            flight_tail: seed.flight_tail.as_ref().map(FlightTailRow::shape),
+            curl: curl(seed, seed.ridley.as_ref().unwrap()),
+            ..body
+        };
+        let her = seed.hitter_her();
+        with_tail.run(
+            actors::bosses::ridley::RidleyFrame {
+                picture: self.inputs(),
+                ..frame(0, seed.random(), her.as_ref(), seed.fight())
+            },
+            RidleySetup {
+                content: &ridley_content(&stand_in_content()),
+                rules: &Rules::default(),
+                door_program: &door_fixture::reference(),
+            },
+        )
     }
 
     fn check_body_after(&self, run: &RidleyRun) {
@@ -4267,21 +4275,31 @@ impl StationVector {
         if let Some(expected) = &after.started {
             checks.compare("started", expected, &started);
         }
-        let blocking: Option<Vec<Hitbox>> = after
-            .blocking
-            .as_ref()
-            .map(|rows| rows.iter().map(BoxRow::hitbox).collect());
-        if let Some(expected) = &blocking {
-            checks.compare("blocking asked", expected, &asked);
-        }
-        if let (Some(expected), Some(observed)) = (&blocking, &frame) {
-            checks.compare("blocking", expected, &observed.blocking);
-        }
+        self.check_blocking(&mut checks, &asked, frame.as_ref());
         self.check_frame(&mut checks, frame.as_ref(), &start);
         if let Some(expected) = &after.actors {
             checks.compare("actors", expected, &actor_names(&actors));
         }
         checks.failures
+    }
+
+    fn check_blocking(
+        &self,
+        checks: &mut Checks<'_>,
+        asked: &[Hitbox],
+        frame: Option<&ActorsFrame>,
+    ) {
+        let blocking: Option<Vec<Hitbox>> = self
+            .after
+            .blocking
+            .as_ref()
+            .map(|rows| rows.iter().map(BoxRow::hitbox).collect());
+        if let Some(expected) = &blocking {
+            checks.compare("blocking asked", expected, &asked.to_vec());
+        }
+        if let (Some(expected), Some(observed)) = (&blocking, frame) {
+            checks.compare("blocking", expected, &observed.blocking);
+        }
     }
 
     fn check_doors(&self, checks: &mut Checks<'_>, actors: &StationActors, turns: &[ActorTurn]) {
