@@ -219,20 +219,11 @@ impl Inputs {
             held: word(frame, 0x0a84)?,
             fresh: word(frame, 0x0a86)?,
         };
-        if buttons != recorded {
-            return Err(data_failure(Some(frame.index), "authored missile controls"));
-        }
-        let CannonReading { update, eligible } = cannon(prior, buttons, content)?;
-        let target = if word(prior, 0x1b3d)? == 0xb786 {
-            Target::Enduring
+        if buttons == recorded {
+            work(prior, buttons, content)
         } else {
-            Target::Inactive
-        };
-        Ok(Work {
-            update,
-            eligible,
-            target,
-        })
+            Err(data_failure(Some(frame.index), "authored missile controls"))
+        }
     }
 
     pub(crate) fn advance(
@@ -270,6 +261,103 @@ impl Inputs {
     }
 }
 
+fn work(prior: &FrameRecord, buttons: Buttons, content: &Content) -> Result<Work, Outcome> {
+    let CannonReading { update, eligible } = cannon(prior, buttons, content)?;
+    let target = if word(prior, 0x1b3d)? == 0xb786 {
+        Target::Enduring
+    } else {
+        Target::Inactive
+    };
+    Ok(Work {
+        update,
+        eligible,
+        target,
+    })
+}
+
+#[derive(Clone, Copy)]
+struct CannonWords {
+    binding: u16,
+    pending: u16,
+    movement: u8,
+}
+
+fn cannon_input(
+    prior: &FrameRecord,
+    Buttons { held, fresh }: Buttons,
+    content: &Content,
+    CannonWords {
+        binding,
+        pending,
+        movement,
+    }: CannonWords,
+) -> Result<projectiles::CannonInput, Outcome> {
+    let at = |address| word(prior, address);
+    Ok(projectiles::CannonInput {
+        shoot: if held & binding != 0 {
+            projectiles::ShootButton::Held
+        } else {
+            projectiles::ShootButton::Up
+        },
+        new_press: press(fresh, binding),
+        previous_new_press: press(at(0x0e00)?, binding),
+        muzzle: muzzle(prior, content, at(0x0a1c)?)?,
+        previous_muzzle: muzzle(prior, content, at(0x0a24)?)?.aim,
+        muzzle_motion: match movement {
+            1 => projectiles::MuzzleMotion::Moving,
+            _ => projectiles::MuzzleMotion::Stationary,
+        },
+        pending_aim: if pending == 0 {
+            None
+        } else {
+            Some(weapons::heading(pending & 255)?)
+        },
+        centre: projectiles::SamusCentre(types::Pair {
+            x: at(0x0af6)?,
+            y: at(0x0afa)?,
+        }),
+    })
+}
+
+const fn press(fresh: u16, binding: u16) -> projectiles::ShootPress {
+    if fresh & binding == 0 {
+        projectiles::ShootPress::None
+    } else {
+        projectiles::ShootPress::New
+    }
+}
+
+fn muzzle(
+    prior: &FrameRecord,
+    content: &Content,
+    raw: u16,
+) -> Result<projectiles::Muzzle, Outcome> {
+    let pose = data::assets::samus::map::MAP
+        .iter()
+        .find(|entry| entry.id.0 == raw)
+        .ok_or_else(|| data_failure(Some(prior.index), "cinematic cannon pose"))?;
+    content
+        .muzzle_for(pose.key)
+        .map_err(|_| data_failure(Some(prior.index), "cinematic muzzle content"))
+}
+
+fn distance(prior: &FrameRecord, address: usize) -> Result<projectiles::MovementDistance, Outcome> {
+    Ok(projectiles::MovementDistance {
+        whole: word(prior, address)?,
+        fraction: projectiles::PixelFraction(word(prior, address.saturating_add(2))?),
+    })
+}
+
+fn inheritance(prior: &FrameRecord) -> Result<projectiles::Inheritance, Outcome> {
+    Ok(projectiles::Inheritance {
+        left: distance(prior, 0x0daa)?,
+        right: distance(prior, 0x0dae)?,
+        up: distance(prior, 0x0db2)?,
+        down: distance(prior, 0x0db6)?,
+        camera_vertical_fraction: projectiles::PixelFraction(word(prior, 0x0da8)?),
+    })
+}
+
 fn view(record: &FrameRecord) -> Result<projectiles::ScreenOrigin, Outcome> {
     Ok(projectiles::ScreenOrigin(types::Pair {
         x: word(record, 0x0911)?,
@@ -289,27 +377,17 @@ fn cannon(
 ) -> Result<CannonReading, Outcome> {
     let at = |address| word(prior, address);
     let mode = match at(0x0a42)? {
-        0xe6c9 => types::weapons::UpdateMode::CannonAndShots,
-        0xe713 => types::weapons::UpdateMode::ShotsOnly,
-        _ => return Err(data_failure(Some(prior.index), "cinematic cannon mode")),
-    };
-    let lookup = |raw| {
-        let pose = data::assets::samus::map::MAP
-            .iter()
-            .find(|entry| entry.id.0 == raw)
-            .ok_or_else(|| data_failure(Some(prior.index), "cinematic cannon pose"))?;
-        content
-            .muzzle_for(pose.key)
-            .map_err(|_| data_failure(Some(prior.index), "cinematic muzzle content"))
-    };
+        0xe6c9 => Ok(types::weapons::UpdateMode::CannonAndShots),
+        0xe713 => Ok(types::weapons::UpdateMode::ShotsOnly),
+        _ => Err(data_failure(Some(prior.index), "cinematic cannon mode")),
+    }?;
     let binding = at(0x09b2)?;
     let pending = at(0x0b5e)?;
     let [movement, _] = at(0x0a1f)?.to_le_bytes();
-    let distance = |address: usize| -> Result<projectiles::MovementDistance, Outcome> {
-        Ok(projectiles::MovementDistance {
-            whole: at(address)?,
-            fraction: projectiles::PixelFraction(at(address.saturating_add(2))?),
-        })
+    let words = CannonWords {
+        binding,
+        pending,
+        movement,
     };
     let update = projectiles::UpdateInput {
         mode,
@@ -317,45 +395,8 @@ fn cannon(
             0 => projectiles::CannonClock::Running,
             _ => projectiles::CannonClock::Stopped,
         },
-        cannon: projectiles::CannonInput {
-            shoot: if held & binding != 0 {
-                projectiles::ShootButton::Held
-            } else {
-                projectiles::ShootButton::Up
-            },
-            new_press: if fresh & binding != 0 {
-                projectiles::ShootPress::New
-            } else {
-                projectiles::ShootPress::None
-            },
-            previous_new_press: if at(0x0e00)? & binding != 0 {
-                projectiles::ShootPress::New
-            } else {
-                projectiles::ShootPress::None
-            },
-            muzzle: lookup(at(0x0a1c)?)?,
-            previous_muzzle: lookup(at(0x0a24)?)?.aim,
-            muzzle_motion: match movement {
-                1 => projectiles::MuzzleMotion::Moving,
-                _ => projectiles::MuzzleMotion::Stationary,
-            },
-            pending_aim: if pending == 0 {
-                None
-            } else {
-                Some(weapons::heading(pending & 255)?)
-            },
-            centre: projectiles::SamusCentre(types::Pair {
-                x: at(0x0af6)?,
-                y: at(0x0afa)?,
-            }),
-        },
-        inheritance: projectiles::Inheritance {
-            left: distance(0x0daa)?,
-            right: distance(0x0dae)?,
-            up: distance(0x0db2)?,
-            down: distance(0x0db6)?,
-            camera_vertical_fraction: projectiles::PixelFraction(at(0x0da8)?),
-        },
+        cannon: cannon_input(prior, Buttons { held, fresh }, content, words)?,
+        inheritance: inheritance(prior)?,
         camera: view(prior)?,
         room: projectiles::RoomScreens(types::Pair {
             x: at(0x07a9)?,
