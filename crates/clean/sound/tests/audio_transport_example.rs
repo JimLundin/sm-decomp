@@ -48,9 +48,19 @@ fn ordinary_effect(pitch: EffectPitch) -> EffectClip {
     }
 }
 
-fn invented_effects(spin_pitch: EffectPitch) -> BTreeMap<CueId, EffectClip> {
-    let ordinary = ordinary_effect(ep(24));
-    let door = EffectClip {
+const INVENTED_CUES: [CueId; 8] = [
+    CueId::Footstep,
+    CueId::PlainSpin,
+    CueId::SpinEnded,
+    CueId::Land,
+    CueId::Beam,
+    CueId::SamusSilence,
+    CueId::BackgroundSilence,
+    CueId::Door,
+];
+
+fn door_effect() -> EffectClip {
+    EffectClip {
         parts: Vec::from_iter(std::iter::repeat_n(
             EffectPartContent {
                 spans: Vec::from([EffectSpan {
@@ -66,17 +76,22 @@ fn invented_effects(spin_pitch: EffectPitch) -> BTreeMap<CueId, EffectClip> {
             },
             2,
         )),
-    };
-    BTreeMap::from([
-        (CueId::Footstep, ordinary.clone()),
-        (CueId::PlainSpin, ordinary_effect(spin_pitch)),
-        (CueId::SpinEnded, ordinary.clone()),
-        (CueId::Land, ordinary.clone()),
-        (CueId::Beam, ordinary.clone()),
-        (CueId::SamusSilence, ordinary.clone()),
-        (CueId::BackgroundSilence, ordinary),
-        (CueId::Door, door),
-    ])
+    }
+}
+
+fn invented_effects(spin_pitch: EffectPitch) -> BTreeMap<CueId, EffectClip> {
+    let ordinary = ordinary_effect(ep(24));
+    let clips = [
+        ordinary.clone(),
+        ordinary_effect(spin_pitch),
+        ordinary.clone(),
+        ordinary.clone(),
+        ordinary.clone(),
+        ordinary.clone(),
+        ordinary,
+        door_effect(),
+    ];
+    INVENTED_CUES.into_iter().zip(clips).collect()
 }
 enum RootNote {
     Tone(MusicalPitch),
@@ -356,9 +371,9 @@ fn audio_with_pitch(
     let sender = SenderCheckpoint::new(OfferCurrent::ENABLED);
     State {
         sender: SenderCheckpoint {
-            request_lines: enum_map::EnumMap::from_fn(|group| match group {
+            request_lines: sender.request_lines.map(|group, line| match group {
                 SoundGroup::Action => action.request(),
-                SoundGroup::Ambient | SoundGroup::Contact => Request::Absent,
+                SoundGroup::Ambient | SoundGroup::Contact => line,
             }),
             senders: sender.senders.map(|group, lane| match group {
                 SoundGroup::Action => SenderState {
@@ -369,11 +384,11 @@ fn audio_with_pitch(
             }),
             ..sender
         },
-        groups: enum_map::enum_map! {
-            SoundGroup::Action => action.group(),
-            SoundGroup::Ambient => quiet_group(Vec::from([ReleaseMemory::Inactive])),
-            SoundGroup::Contact => contact.group(),
-        },
+        groups: enum_map::EnumMap::from_array([
+            action.group(),
+            quiet_group(Vec::from([ReleaseMemory::Inactive])),
+            contact.group(),
+        ]),
         song: invented_song(first_pitch),
         music_reply: resident.clone(),
         resident_music_reply: resident,

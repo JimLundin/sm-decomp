@@ -113,6 +113,9 @@ fn content(effects: BTreeMap<CueId, EffectClip>, tracks: Vec<TrackContent>) -> C
         tracks,
     }
 }
+fn single_effect(cue: CueId, clip: EffectClip, tracks: Vec<TrackContent>) -> Content {
+    content(BTreeMap::from([(cue, clip)]), tracks)
+}
 #[derive(serde::Serialize, Deserialize)]
 struct Saved<T> {
     saved: T,
