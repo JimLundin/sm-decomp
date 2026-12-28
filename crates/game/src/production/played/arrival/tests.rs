@@ -8,7 +8,7 @@ use render::light::{Level, ScreenLight};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use session::progress::Progress;
 use std::array::repeat;
-use types::Parts;
+use types::{PadHold, Parts};
 
 const DARK: ScreenLight = ScreenLight::BLACK;
 
@@ -271,7 +271,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
         (Wrapping(0x80), Wrapping(0))
     );
     assert_eq!(arriving.samus.movement.pose.facing, types::Facing::Screen);
-    assert!(arriving.station.pad_and_cover.holds_her());
+    assert_eq!(arriving.station.pad_and_cover.pad_hold(), PadHold::Holding);
     let screen = arriving.palette.current.0;
     assert_eq!(
         Vec::from_iter(screen[191..193].iter().map(|colour| colour.bits())),
@@ -332,7 +332,7 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
         )
     };
     let _ = step(&mut arriving, &passing).unwrap();
-    assert!(arriving.station.pad_and_cover.holds_her());
+    assert_eq!(arriving.station.pad_and_cover.pad_hold(), PadHold::Holding);
     let created = arriving.samus.movement.pose;
     let not_yet = with_readiness(Readiness::NotYet);
     let mut held = 1;

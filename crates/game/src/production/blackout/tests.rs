@@ -122,17 +122,45 @@ fn pending_owners(format: &Format) -> Owners {
     }
 }
 
+fn restored_save(pending_state: State) -> State {
+    let owners = pending_state.owners;
+    let run = owners.run;
+    let profile = run.profile;
+    let stock = profile.energy;
+    let health = owners.health;
+    let energy = health.energy;
+    State {
+        owners: Owners {
+            run: ::save_files::RunSnapshot {
+                profile: ::save_files::PlayerProfile {
+                    energy: types::supplies::Stock { count: 42, ..stock },
+                    ..profile
+                },
+                ..run
+            },
+            health: player::health::State {
+                energy: player::health::EnergyAmount {
+                    whole: types::WholeEnergy::new(24).unwrap(),
+                    ..energy
+                },
+                ..health
+            },
+            ..owners
+        },
+        ..pending_state
+    }
+}
+
 #[test]
 fn a_restored_save_publishes_the_room_before_dispatching_once() {
     let Pending {
-        mut state,
+        state: pending_state,
         mut video,
         mut cartridge,
         mut clock,
         content,
     } = pending();
-    state.owners.run.profile.energy.count = 42;
-    state.owners.health.energy.whole = types::WholeEnergy::new(24).unwrap();
+    let mut state = restored_save(pending_state);
     let new = Cut {
         work: Work::Fresh(ElevatorArrival::Continuing),
         publication: Publication::Held,
@@ -313,13 +341,24 @@ fn stored_shaft_and_fade_tags_restore_distinct_room_phases() {
 #[test]
 fn an_unpublished_departure_cannot_be_admitted_as_finished() {
     let Pending {
-        mut state,
+        state: pending_state,
         video,
         cartridge,
         content,
         ..
     } = pending();
-    state.owners.scene.pass = WorkPass::Finished;
+    let owners = pending_state.owners;
+    let scene = owners.scene;
+    let state = State {
+        owners: Owners {
+            scene: BlackoutState {
+                pass: WorkPass::Finished,
+                ..scene
+            },
+            ..owners
+        },
+        ..pending_state
+    };
     assert_eq!(
         state.validate((Some(&video), &cartridge), &content),
         Err(Fault::State)
