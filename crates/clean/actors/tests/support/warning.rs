@@ -66,7 +66,7 @@ impl WarningRow {
     fn build(
         &self,
         content: &WarningContent<'_, Art>,
-        lettering: &CompactLettering<'_>,
+        lettering: &CompactLettering,
     ) -> WarningState {
         let phase = match self.phase {
             PhaseName::WarningReady => WarningPhase::WarningReady,
@@ -119,7 +119,7 @@ impl WarningRow {
         }
     }
 
-    fn record(state: WarningState, lettering: &CompactLettering<'_>) -> Self {
+    fn record(state: WarningState, lettering: &CompactLettering) -> Self {
         let blank = Self {
             phase: PhaseName::WarningReady,
             glow: state.glow.get(),
@@ -175,12 +175,18 @@ impl WarningRow {
         }
     }
 
-    fn with_english(self, cursor: Cursor, lettering: &CompactLettering<'_>) -> Self {
+    fn with_english(self, cursor: Cursor, lettering: &CompactLettering) -> Self {
         let CellProgress { consumed, hold } = cell_progress(cursor);
         Self {
             consumed: Some(consumed),
             wait: Some(hold.saturating_sub(1)),
-            beat: Some(lettering.silent_after[consumed]),
+            beat: Some(
+                lettering
+                    .silent_after
+                    .get(consumed)
+                    .copied()
+                    .expect("a stroke beat follows each consumed cell"),
+            ),
             ..self
         }
     }
@@ -264,13 +270,13 @@ pub(crate) struct WarningReference {
     pub text: Vec<EnglishCellRow>,
 }
 
-struct CompactLettering<'a> {
+struct CompactLettering {
     english: WarningEnglishProgram,
-    glyph_names: Vec<&'a str>,
+    glyph_names: Vec<String>,
     silent_after: Vec<StrokeBeat>,
 }
 
-fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering<'_> {
+fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering {
     let mut glyph_names = Vec::new();
     let mut silent_after = ::std::vec::Vec::from([StrokeBeat::Silent]);
     let cells = rows
@@ -282,7 +288,7 @@ fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering<'_> {
                 EnglishCellRow::Letter(x, y, name) => {
                     let glyph = look(glyph_names.len());
                     let stroke = alternating_stroke(glyph_names.len());
-                    glyph_names.push(name.as_str());
+                    glyph_names.push(name.clone());
                     WarningEnglishCell::Letter {
                         glyph: PositionedGlyph {
                             cell: Pair { x: *x, y: *y },
@@ -388,18 +394,27 @@ fn art_run(names: &[Art]) -> Vec<WarningArtUpdate<'static, Art>> {
 }
 
 fn glow_palettes() -> [[Colour; 3]; WARNING_GLOW_LOOKS] {
-    core::array::from_fn(|look| {
-        core::array::from_fn(|slot| {
-            let index = look.saturating_mul(10).saturating_add(slot);
-            Colour::new(100u16.saturating_add(u16::try_from(index).unwrap())).unwrap()
-        })
-    })
+    core::array::from_fn(glow_palette)
+}
+
+fn glow_palette(look: usize) -> [Colour; 3] {
+    [0, 1, 2].map(|slot| glow_colour(look, slot))
+}
+
+fn glow_colour(look: usize, slot: usize) -> Colour {
+    let index = look.saturating_mul(10).saturating_add(slot);
+    Colour::new(100u16.saturating_add(u16::try_from(index).unwrap())).unwrap()
 }
 
 enum RecordedColours {
     Unchanged,
     Glow(u8),
     Copy(Vec<[u8; 4]>),
+}
+
+fn copied_colour(write: WarningColourWrite) -> [u8; 4] {
+    let colour = u8::try_from(write.colour.bits()).unwrap();
+    [colour / 10, colour % 10, write.palette.number(), write.slot]
 }
 
 fn record_colours(
@@ -420,14 +435,9 @@ fn record_colours(
                 .unwrap();
             RecordedColours::Glow(u8::try_from(look).unwrap())
         }
-        copy @ [_, _, _, _] => RecordedColours::Copy(
-            copy.iter()
-                .map(|write| {
-                    let colour = u8::try_from(write.colour.bits()).unwrap();
-                    [colour / 10, colour % 10, write.palette.number(), write.slot]
-                })
-                .collect(),
-        ),
+        copy @ [_, _, _, _] => {
+            RecordedColours::Copy(copy.iter().copied().map(copied_colour).collect())
+        }
         writes => {
             let count = writes.len();
             panic!("unexpected {count} colour writes")
@@ -438,7 +448,7 @@ fn record_colours(
 fn record_words(
     effects: &WarningEffects<'_, Art>,
     words: (&[PositionedGlyph], &[PositionedGlyph]),
-    glyph_names: &[&str],
+    glyph_names: &[String],
     row: &mut WarningEffectsRow,
 ) {
     for write in effects.picture.text() {
@@ -465,9 +475,9 @@ fn record_words(
             WarningPalette::English => {
                 assert_eq!(write.palette.number(), 5);
                 let [letter] = <&[_; 1]>::try_from(write.cells).expect("expected one letter");
-                let name = glyph_names[usize::from(letter.glyph.picture.index())];
+                let name = &glyph_names[usize::from(letter.glyph.picture.index())];
                 assert_eq!(letter.glyph, Look::unflipped(letter.glyph.picture));
-                row.glyph = Some(GlyphRow(letter.cell.x, letter.cell.y, name.to_owned()));
+                row.glyph = Some(GlyphRow(letter.cell.x, letter.cell.y, name.clone()));
             }
         }
     }
@@ -497,7 +507,7 @@ fn record_stroke(offer: sound::EffectOffer) -> StrokeOffer {
 fn effects_row(
     effects: &WarningEffects<'_, Art>,
     content: &WarningContent<'_, Art>,
-    glyph_names: &[&str],
+    glyph_names: &[String],
     subtitle: &[PositionedGlyph],
 ) -> WarningEffectsRow {
     let mut labels = match record_colours(&effects.picture.colours, content.glow_palettes) {
@@ -577,6 +587,15 @@ pub(crate) struct WarningTurnObservation {
     pub effects: WarningEffectsRow,
 }
 
+fn line_glyphs(SubtitleLine { width, y }: SubtitleLine) -> Vec<PositionedGlyph> {
+    (10..10u16.saturating_add(width))
+        .map(|x| PositionedGlyph {
+            cell: Pair { x, y },
+            glyph: look(1),
+        })
+        .collect()
+}
+
 pub(crate) fn run(
     before: &WarningRow,
     inputs: WarningInputs,
@@ -591,15 +610,7 @@ pub(crate) fn run(
         cell: Pair { x: 11, y: 6 },
         glyph: look(0),
     }];
-    let subtitle: Vec<PositionedGlyph> = SUBTITLE_LINES
-        .into_iter()
-        .flat_map(|SubtitleLine { width, y }| {
-            (10..10u16.saturating_add(width)).map(move |x| PositionedGlyph {
-                cell: Pair { x, y },
-                glyph: look(1),
-            })
-        })
-        .collect();
+    let subtitle: Vec<PositionedGlyph> = SUBTITLE_LINES.into_iter().flat_map(line_glyphs).collect();
     let subtitle_program = WarningSubtitle::new(REFERENCE_SUBTITLE_DELAY, subtitle.clone());
     let content = WarningContent {
         schedule: &schedule,
@@ -638,7 +649,7 @@ pub(crate) fn assert_escape_once() {
         english: &english.english,
         glow_palettes: &glow_palettes(),
     };
-    let mut inputs = WarningInputs {
+    let playing = WarningInputs {
         mode: actors::warning::WarningTurnMode::Playing,
         finished: actors::population::inputs::GameFrames(0),
         fade_steps: actors::passage_fade::FadeSteps::NONE,
@@ -648,7 +659,11 @@ pub(crate) fn assert_escape_once() {
     let mut warning = WarningState::ready();
     let mut activations = Vec::new();
     for frame in 0..150 {
-        inputs.finished = actors::population::inputs::GameFrames(frame);
+        let inputs = WarningInputs {
+            finished: actors::population::inputs::GameFrames(frame),
+            ..playing
+        };
+
         let effects = actors::warning::step_warning(&mut warning, inputs, &content);
         if let Some(activation) = effects.activation {
             activations.push(activation);
