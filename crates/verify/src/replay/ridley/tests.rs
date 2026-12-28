@@ -369,18 +369,18 @@ fn check_fading_tail(wram: &mut [u8], slot: usize, content: &RidleyContent) {
     write_word(wram, 0x202E + 6 * 0x14, 0x0090);
     let tail = tail_segments(wram, phase).unwrap();
     assert_eq!(
-        tail[6],
-        Some(Pair {
+        tail.get(6),
+        Some(&Some(Pair {
             x: Wrapping(0x0120),
             y: Wrapping(0x0090),
-        })
+        }))
     );
     assert_eq!(
-        tail[0],
-        Some(Pair {
+        tail.first(),
+        Some(&Some(Pair {
             x: Wrapping(0),
             y: Wrapping(0)
-        })
+        }))
     );
     write_word(wram, slot.checked_add(0x38).unwrap(), 3 * 22 + 1);
     assert_eq!(

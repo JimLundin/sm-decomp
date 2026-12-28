@@ -28,7 +28,7 @@ fn cartridge_projection_imports_nonzero_selected_cells() {
     let list = lorom
         .read(RomAddress::new(0x81, pointer), usize::from(count))
         .unwrap();
-    let selected = usize::from(list[0]);
+    let selected = usize::from(list.first().copied().expect("a listed map byte"));
     let unselected = usize::from((0..=u8::MAX).find(|index| !list.contains(index)).unwrap());
 
     let mut run = format.decode(&EncodedRun::zeroed());

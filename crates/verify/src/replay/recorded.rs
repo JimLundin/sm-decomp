@@ -405,7 +405,10 @@ fn colour_effects_recipe(
     start: &FrameRecord,
 ) -> Result<Recipe, Outcome> {
     if case.inputs == InputProvider::FlightFinishedFrames {
-        let (state, flight) = super::zebes::seed_state(&sources.rom, start)?;
+        let super::zebes::FlightSeed {
+            world: state,
+            content: flight,
+        } = super::zebes::seed_state(&sources.rom, start)?;
         let shared_flight = Arc::new(flight);
         Ok(Recipe {
             source: InputContext::ColourEffects(shared_flight.clone()),

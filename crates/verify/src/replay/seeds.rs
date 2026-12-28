@@ -58,10 +58,11 @@ impl<'a> Seeds<'a> {
         let Start::Seed { capture, index } = start else {
             return Ok(None);
         };
-        if movie(capture) != played {
-            return Ok(None);
+        if movie(capture) == played {
+            self.find_frame(capture, *index)
+        } else {
+            Ok(None)
         }
-        self.find_frame(capture, *index)
     }
 
     pub(super) fn following(&mut self, lock: &Lock, row: &Row) -> Result<Option<usize>, String> {
@@ -78,16 +79,16 @@ impl<'a> Seeds<'a> {
                     Err(fault) => Some(Err(fault)),
                 }
             });
-        let found = following.next().transpose()?;
-        if let Some((_, first)) = found
-            && let Some((_, second)) = following.next().transpose()?
-        {
-            return Err(format!(
-                "two rows follow {}: {} and {}",
-                row.id, first.id, second.id
-            ));
+        match following.next().transpose()? {
+            Some((ordinal, first)) => match following.next().transpose()? {
+                Some((_, second)) => Err(format!(
+                    "two rows follow {}: {} and {}",
+                    row.id, first.id, second.id
+                )),
+                None => Ok(Some(ordinal)),
+            },
+            None => Ok(None),
         }
-        Ok(found.map(|(ordinal, _)| ordinal))
     }
 }
 

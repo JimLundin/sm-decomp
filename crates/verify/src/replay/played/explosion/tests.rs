@@ -350,8 +350,10 @@ fn navigation_light_progress_and_look_are_checked_at_both_checkpoint_boundaries(
     let lock = super::super::read_lock(&sources).unwrap();
     let mut row = super::super::open_rows(&sources, &lock, "chain-any-0011-DF45").unwrap();
     let (station, departure) = super::seed(&sources.rom, &row.record(241).unwrap()).unwrap();
-    let (flight, zebes) =
-        crate::replay::zebes::seed_state(&sources.rom, &row.record(1004).unwrap()).unwrap();
+    let crate::replay::zebes::FlightSeed {
+        world: flight,
+        content: zebes,
+    } = crate::replay::zebes::seed_state(&sources.rom, &row.record(1004).unwrap()).unwrap();
     let navigation = zebes.art.navigation_light;
     assert_eq!(departure.station.scene.navigation_light, navigation);
     let show = StepIndex(13);

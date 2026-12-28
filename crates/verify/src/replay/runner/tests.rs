@@ -119,7 +119,11 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
     let mut result = super::Receipt::default();
     verify_checkpoints(&mut proof, &checkpoints, None, &mut result).unwrap();
     assert_eq!(result.counts.restorations, 3);
-    let saved = checkpoints[1].saved.clone();
+    let saved = checkpoints
+        .get(1)
+        .expect("the middle checkpoint")
+        .saved
+        .clone();
     for middle in [
         capture_checkpoint(&alternative.production, &proof.actual, 1).unwrap(),
         super::CutCheckpoint {

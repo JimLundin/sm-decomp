@@ -698,8 +698,9 @@ fn clipping_keeps_the_left_and_top_edges_and_respects_overscan() -> Result<(), O
         expected.placements(0..4),
         [250, 255, 250, 8, 8, 0, 0, 0, 223, 8, 8, 0]
     );
-    assert_eq!(expected.tiles(0..4)[0].shown_rows, 0xc0);
-    assert_eq!(expected.tiles(0..4)[1].shown_rows, 1);
+    let tiles = expected.tiles(0..4);
+    assert_eq!(tiles.first().map(|tile| tile.shown_rows), Some(0xc0));
+    assert_eq!(tiles.get(1).map(|tile| tile.shown_rows), Some(1));
     oam.low.swap(0, 1);
     assert_eq!(shown(&oam)?.draws(), expected.draws());
     let extended = SpritePicture::with_rows(&oam_bytes(&oam), 0, OVERSCAN_ROWS, SpriteRows::All)?;
