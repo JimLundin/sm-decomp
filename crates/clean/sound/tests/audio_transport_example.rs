@@ -9,10 +9,9 @@ use sound::{
     EffectOfferResult, EffectPartContent, EffectPitch, EffectSender, EffectSpan, EffectTurns,
     EffectVoiceId, EffectWork, ExplosionSuppression, GroupState, Inadmissible, LivePart, Loudness,
     MusicEvent, MusicTurns, MusicalPitch, OfferCurrent, OfferPermission, PartState, PitchMotion,
-    PitchOffset, Playback, QueueOverfull, ReleaseHistory, ReleaseMemory, Request,
-    ResidentMusicReply, SenderCheckpoint, SenderProgress, SenderState, SenderWork, SongMix,
-    SongState, SoundGroup, Sounds, SoundsWaiting, State, TimbreId, TrackContent, TrackPosition,
-    TrackState,
+    PitchOffset, Playback, QueueError, ReleaseHistory, ReleaseMemory, Request, ResidentMusicReply,
+    SenderCheckpoint, SenderProgress, SenderState, SenderWork, SongMix, SongState, SoundGroup,
+    Sounds, SoundsWaiting, State, TimbreId, TrackContent, TrackPosition, TrackState,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::iter::repeat_n;
@@ -468,7 +467,7 @@ fn restore_refuses_an_overfull_queue() {
     assert_eq!(restored, audio);
     assert_eq!(
         CueQueue::try_from(VecDeque::from_iter(repeat_n(CueId::PlainSpin, maximum + 1))),
-        Err(QueueOverfull)
+        Err(QueueError::Overfull)
     );
     let offer = EffectWork::Offer(EffectOffer::usual(CueId::SpinEnded));
     let quiet = FrameCadence {

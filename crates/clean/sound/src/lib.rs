@@ -5,7 +5,7 @@ pub use crate::audio::{
     Articulation, Content, CueAllowance, CueId, CueQueue, EchoWrites, EffectClip,
     EffectPartContent, EffectPitch, EffectSpan, EffectTurns, EffectVoiceId, GroupState, LivePart,
     Loudness, LoudnessRamp, MusicEvent, MusicTurns, MusicalPitch, OfferPermission, PartState,
-    PitchMotion, PitchOffset, Playback, QueueOverfull, ReleaseHistory, ReleaseMemory, Request,
+    PitchMotion, PitchOffset, Playback, QueueError, ReleaseHistory, ReleaseMemory, Request,
     ResidentMusicReply, SenderProgress, SenderState, SongMix, SongState, SoundGroup, State,
     TimbreId, TrackContent, TrackPosition, TrackState, VoiceId, count_down,
 };
@@ -28,7 +28,7 @@ pub use music_request::{
     MusicCheckpointError, MusicEffectHold, MusicEffects, MusicHeard, MusicOfferError,
     MusicOfferResult, MusicPasses, MusicPassesLeft, MusicPlace, MusicQueueSize, MusicReply,
     MusicRequest, MusicRequestCheckpoint, MusicRequestState, MusicSelection, MusicSet, MusicSetId,
-    MusicTrack, MusicTrackSelection, MusicWaiting, NoMusicSetLoading, PreparedMusicRequest,
+    MusicTrack, MusicTrackSelection, MusicWaiting, PreparedMusicRequest, SetLoadError,
     SharedTrackId, WaitingMusicChange,
 };
 pub use refusal::Inadmissible;

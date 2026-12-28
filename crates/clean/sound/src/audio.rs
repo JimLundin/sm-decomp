@@ -3,7 +3,7 @@ pub use crate::effect_bank::{CueAllowance, CueId, SoundGroup};
 pub use crate::pitch::{EffectPitch, MusicalPitch};
 use crate::sender::SenderCheckpoint;
 pub use crate::sender::{
-    CueQueue, OfferPermission, QueueOverfull, Request, SenderProgress, SenderState, count_down,
+    CueQueue, OfferPermission, QueueError, Request, SenderProgress, SenderState, count_down,
 };
 use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};

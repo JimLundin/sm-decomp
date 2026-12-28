@@ -223,14 +223,14 @@ impl AdmittedGroup {
     }
 }
 
-impl From<AdmittedGroup> for GroupState {
-    fn from(group: AdmittedGroup) -> Self {
-        Self {
-            history: [group.current.releases(), group.dormant].concat(),
-            playback: group.current.into_playback(),
-            handled: group.handled,
-            staged: group.staged,
-            reply: group.reply,
+impl AdmittedGroup {
+    pub(crate) fn into_state(self) -> GroupState {
+        GroupState {
+            history: [self.current.releases(), self.dormant].concat(),
+            playback: self.current.into_playback(),
+            handled: self.handled,
+            staged: self.staged,
+            reply: self.reply,
         }
     }
 }

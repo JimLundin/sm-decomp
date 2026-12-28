@@ -473,6 +473,14 @@ impl MusicBank {
         checkpoint: MusicRequestCheckpoint,
     ) -> Result<MusicRequestState, MusicCheckpointError> {
         checkpoint.validate_queue()?;
+        self.restore_selections(checkpoint)
+            .map_err(MusicCheckpointError::Selection)
+    }
+
+    fn restore_selections(
+        &self,
+        checkpoint: MusicRequestCheckpoint,
+    ) -> Result<MusicRequestState, MusicOfferError> {
         let set = checkpoint
             .set
             .as_ref()
@@ -677,22 +685,18 @@ impl fmt::Display for MusicCheckpointError {
 
 impl std::error::Error for MusicCheckpointError {}
 
-impl From<MusicOfferError> for MusicCheckpointError {
-    fn from(error: MusicOfferError) -> Self {
-        Self::Selection(error)
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SetLoadError {
+    NotLoading,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NoMusicSetLoading;
-
-impl fmt::Display for NoMusicSetLoading {
+impl fmt::Display for SetLoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("no music set is loading")
     }
 }
 
-impl std::error::Error for NoMusicSetLoading {}
+impl std::error::Error for SetLoadError {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MusicRequestState(
@@ -852,8 +856,8 @@ impl MusicRequestState {
         }
     }
 
-    pub fn complete_set_load(&mut self) -> Result<(), NoMusicSetLoading> {
-        let _ = self.set_loading().ok_or(NoMusicSetLoading)?;
+    pub fn complete_set_load(&mut self) -> Result<(), SetLoadError> {
+        let _ = self.set_loading().ok_or(SetLoadError::NotLoading)?;
         self.0.finish_set_load();
         Ok(())
     }

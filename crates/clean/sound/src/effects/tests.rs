@@ -3,19 +3,23 @@ use super::{
     NonZeroU8, PartState, Playback, ReleaseMemory, Request,
 };
 
-#[test]
-fn playback_rejects_missing_parts_and_release_history_before_advancing() {
-    let cue = CueId::Door;
+fn empty_clip(cue: CueId) -> BTreeMap<CueId, EffectClip> {
     let part = EffectPartContent {
         spans: Vec::new(),
         loop_start: None,
     };
-    let clips = BTreeMap::from([(
+    BTreeMap::from([(
         cue,
         EffectClip {
-            parts: ::std::vec::Vec::from([part]),
+            parts: Vec::from([part]),
         },
-    )]);
+    )])
+}
+
+#[test]
+fn playback_rejects_missing_parts_and_release_history_before_advancing() {
+    let cue = CueId::Door;
+    let clips = empty_clip(cue);
     for (parts, history) in [
         (Vec::new(), ::std::vec::Vec::from([ReleaseMemory::Inactive])),
         (::std::vec::Vec::from([PartState::Finished]), Vec::new()),
@@ -39,16 +43,7 @@ fn playback_rejects_missing_parts_and_release_history_before_advancing() {
 #[test]
 fn inactive_history_survives_admission_and_an_effect_replacement() {
     let cue = CueId::Footstep;
-    let part = EffectPartContent {
-        spans: Vec::new(),
-        loop_start: None,
-    };
-    let clips = BTreeMap::from([(
-        cue,
-        EffectClip {
-            parts: ::std::vec::Vec::from([part]),
-        },
-    )]);
+    let clips = empty_clip(cue);
     let state = GroupState {
         history: ::std::vec::Vec::from([
             ReleaseMemory::Inactive,
@@ -63,7 +58,7 @@ fn inactive_history_survives_admission_and_an_effect_replacement() {
         },
     };
     let mut group = AdmittedGroup::restore(state.clone(), &clips).unwrap();
-    assert_eq!(GroupState::from(group.clone()), state);
+    assert_eq!(group.clone().into_state(), state);
     group.prepare(&clips, cue).expect("the prepared clip");
-    assert_eq!(GroupState::from(group).history, state.history);
+    assert_eq!(group.into_state().history, state.history);
 }
