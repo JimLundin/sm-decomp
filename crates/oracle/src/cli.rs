@@ -309,10 +309,13 @@ impl MovieTiming {
     }
 
     fn observe(&mut self, record: &FrameRecord) {
-        let Some(nmi) = record.nmi() else {
-            self.no_nmi = self.no_nmi.strict_add(1);
-            return;
-        };
+        match record.nmi() {
+            None => self.no_nmi = self.no_nmi.strict_add(1),
+            Some(nmi) => self.observe_nmi(nmi),
+        }
+    }
+
+    fn observe_nmi(&mut self, nmi: oracle_record::Nmi) {
         if matches!(nmi.pad_poll, oracle_record::PadPoll::Skipped) {
             self.lag = self.lag.strict_add(1);
         }
@@ -985,7 +988,7 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
             watch.record(id, record)
         }) {
             Ok(run) => run,
-            Err(crate::corpus::RowError::Observation(error)) => return Err(error.into()),
+            Err(crate::corpus::RowError::Observation(error)) => Err(error)?,
             Err(error) => {
                 totals.failure(id, &error)?;
                 continue;

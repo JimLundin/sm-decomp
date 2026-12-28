@@ -233,7 +233,7 @@ impl MovieRequest {
                 self.start =
                     MovieStart::InitialMovie(required(options, "--initial-movie LSMV")?.into());
             }
-            "--from" | "--initial-movie" => return Err(RequestError::Compatibility),
+            "--from" | "--initial-movie" => Err(RequestError::Compatibility)?,
             "--ladder" => self.cutting = Some(ladder_cut(options)?),
             "--from-ladder" => {
                 self.from_ladder = Some(required(options, "--from-ladder DIR")?.into());
@@ -254,7 +254,7 @@ impl MovieRequest {
             }
             "--trace" => self.trace = Some(trace_cut(options)?),
             "--lag-log" => self.lag_log = Some(required(options, "--lag-log LOG")?.into()),
-            other => return Err(RequestError::Invalid(format!("unknown option {other}"))),
+            other => Err(RequestError::Invalid(format!("unknown option {other}")))?,
         }
         Ok(())
     }
@@ -355,7 +355,7 @@ impl CorpusRequest {
             "--limit" => self.limit = number(options, "--limit N")?,
             "--no-memories" => self.capture = Capture::Registers,
             "--cache" => self.cache = Some(required(options, "--cache DIR")?.into()),
-            other => return Err(RequestError::Invalid(format!("unknown option {other}"))),
+            other => Err(RequestError::Invalid(format!("unknown option {other}")))?,
         }
         Ok(())
     }

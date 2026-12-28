@@ -114,15 +114,14 @@ impl HudState {
     }
 
     fn reserve_sign(&mut self, pictures: &HudPictures, reserve: Reserve) {
-        if reserve.mode != ReserveMode::Automatic {
-            return;
-        }
         let colours = if reserve.energy == WholeEnergy::ZERO {
             SIGN_DIM
         } else {
             SIGN_LIT
         };
-        self.write(laid(RESERVE_SIGN, rows(&pictures.reserve_sign)), colours);
+        if reserve.mode == ReserveMode::Automatic {
+            self.write(laid(RESERVE_SIGN, rows(&pictures.reserve_sign)), colours);
+        }
     }
 
     fn icon_appears(&mut self, pictures: &HudPictures, item: Selectable) {
@@ -158,12 +157,14 @@ impl HudState {
     }
 
     fn one_shot_flash(&mut self, rules: &Rules, pictures: &HudPictures, frame: FrameCount) {
-        let Some(item) = self.selection.one_shot() else {
-            return;
+        let colours = if rules.one_shot_flash.first_half(frame) {
+            PLAIN
+        } else {
+            HIGHLIGHTED
         };
-        let shown_plain = rules.one_shot_flash.first_half(frame);
-        let colours = if shown_plain { PLAIN } else { HIGHLIGHTED };
-        self.colour_icon(pictures, item, colours);
+        if let Some(item) = self.selection.one_shot() {
+            self.colour_icon(pictures, item, colours);
+        }
     }
 
     fn colour_icon(&mut self, pictures: &HudPictures, item: Selectable, colours: ColourSet) {
