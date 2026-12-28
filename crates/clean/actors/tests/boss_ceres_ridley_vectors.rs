@@ -2893,6 +2893,13 @@ struct PictureOrderRow {
     door: RidleyDraw,
 }
 
+const fn flight_phase(phase: PictureBodyPhase) -> FlightPhase {
+    match phase {
+        PictureBodyPhase::TakingOff => FlightPhase::TakingOff,
+        PictureBodyPhase::Rising => FlightPhase::Rising,
+    }
+}
+
 fn picture_speed([x, y]: [i16; 2]) -> Pair<Speed> {
     Pair {
         x: Wrapping(x),
@@ -3056,10 +3063,7 @@ impl FightPictureVector {
             position,
             speed: motion,
             picture: Some(before.show.picture(&content)),
-            phase: RidleyPhase::InFlight(match before.phase {
-                PictureBodyPhase::TakingOff => FlightPhase::TakingOff,
-                PictureBodyPhase::Rising => FlightPhase::Rising,
-            }),
+            phase: RidleyPhase::InFlight(flight_phase(before.phase)),
             ..restored
         };
         match &self.tail_case {
@@ -3106,13 +3110,9 @@ impl FightPictureVector {
             "{}: take-off figure",
             self.id
         );
-        let phase = match after.phase {
-            PictureBodyPhase::TakingOff => FlightPhase::TakingOff,
-            PictureBodyPhase::Rising => FlightPhase::Rising,
-        };
         assert_eq!(
             ridley.phase,
-            RidleyPhase::InFlight(phase),
+            RidleyPhase::InFlight(flight_phase(after.phase)),
             "{}: phase",
             self.id
         );
@@ -3128,6 +3128,10 @@ impl FightPictureVector {
             "{}: body speed",
             self.id
         );
+        self.check_tail_after(run);
+    }
+
+    fn check_tail_after(&self, run: &RidleyRun) {
         if let Some(places) = self.places {
             assert_eq!(
                 run.tail_places,
@@ -3135,7 +3139,7 @@ impl FightPictureVector {
                 "{}: moved tail places",
                 self.id
             );
-            let tail = ridley.flight_tail.unwrap();
+            let tail = run.ridley.flight_tail.unwrap();
             let [.., penultimate, last] = tail.segments;
             assert_eq!(
                 Some([penultimate.angle.0, last.angle.0]),
