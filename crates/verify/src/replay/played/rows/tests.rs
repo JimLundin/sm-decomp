@@ -79,7 +79,11 @@ fn a_run_goes_on_into_the_row_of_another_capture_seeded_at_the_next_movie_frame(
         super::RowPosition { index: 1, local: 0 }
     );
     assert_eq!(
-        chain.locked(&chain.reached[1]).unwrap().id.0,
+        chain
+            .locked(chain.reached.get(1).expect("the second reached row"))
+            .unwrap()
+            .id
+            .0,
         "chain-any-0001-DF45"
     );
 }

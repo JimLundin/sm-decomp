@@ -47,16 +47,22 @@ impl PassageTiming {
         ContentsWork {
             progress: if cut >= self.population {
                 ContentsProgress::Population
-            } else if cut >= self.room_set {
-                ContentsProgress::RoomSet
             } else {
-                ContentsProgress::BeforeSet
+                self.before_population(cut)
             },
             ready: if cut >= self.ready {
                 PassageWork::Ready
             } else {
                 PassageWork::Pending
             },
+        }
+    }
+
+    const fn before_population(&self, cut: u64) -> ContentsProgress {
+        if cut >= self.room_set {
+            ContentsProgress::RoomSet
+        } else {
+            ContentsProgress::BeforeSet
         }
     }
 
