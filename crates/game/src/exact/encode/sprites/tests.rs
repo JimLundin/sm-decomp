@@ -4,7 +4,7 @@ use types::{Flip, Pair};
 use super::HIDDEN_Y;
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, Oam, OamEntry};
-use render::budget::{Placing as Budget, SlotsUsed};
+use render::budget::SlotsUsed;
 use render::piece::PieceOffset;
 use render::sprite::{SpriteArtBase, SpriteLook};
 
@@ -47,7 +47,7 @@ fn drawn(pieces: Vec<SpritePiece>, from: u16) -> NmiBatch {
         ..NmiBatch::default()
     };
     batch
-        .draw_sprites(Budget::Wrapping, &SpriteDraw { pieces })
+        .draw_sprites(render::budget::Placing::Wrapping, &SpriteDraw { pieces })
         .unwrap();
     batch
 }
@@ -74,7 +74,10 @@ fn a_spritemap_places_its_pieces_by_their_offsets() {
     draw.place(&map, Pair { x: 3, y: 0x80 });
     let places = Vec::from_iter(draw.pieces.iter().map(|piece| piece.at));
     assert_eq!(places, [Pair { x: -4, y: 0x78 }, Pair { x: 13, y: 0x85 }]);
-    assert_eq!(draw.pieces[0].placing, Placing::Mapped(SpriteSize::Large));
+    assert_eq!(
+        draw.pieces.first().expect("a first piece").placing,
+        Placing::Mapped(SpriteSize::Large)
+    );
 }
 
 #[test]
@@ -148,8 +151,12 @@ fn an_empty_frame_hides_every_entry_and_clears_the_high_table() {
     empty.clear_high_oam();
     empty.restart_sprites();
     empty.finalise_oam().unwrap();
-    assert!(empty.oam.low.iter().all(|entry| entry.y == HIDDEN_Y));
+    assert_eq!(shown_after(&empty.oam, 0), None);
     assert_eq!(empty.oam.high, [0; _]);
+}
+
+fn shown_after(oam: &Oam, start: usize) -> Option<&OamEntry> {
+    oam.low.iter().skip(start).find(|entry| entry.y != HIDDEN_Y)
 }
 
 fn one_piece(look: SpriteLook, offset: PieceOffset) -> render::sprite::SpriteFigure {
@@ -163,12 +170,12 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
     use render::budget::{self, Rules};
     use render::sprite::{
         SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
-        SpriteFrameOrder, SpriteLayer, SpritePicture, SpritePiece as Piece, SpritePriority,
-        SpriteRank, SpriteSize as Size, frame,
+        SpriteFrameOrder, SpriteLayer, SpritePicture, SpritePiece, SpritePriority, SpriteRank,
+        SpriteSize, frame,
     };
     let figure = one_piece(
         SpriteLook {
-            size: Size::Large,
+            size: SpriteSize::Large,
             picture: SpritePicture::new(0x121).unwrap(),
             colour_row: SpriteColourRow::FIRST,
             priority: SpritePriority::new(2).unwrap(),
@@ -194,10 +201,9 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
     );
     let mut batch = batch(3);
     batch.write_sprite_frame(&sprites).unwrap();
-    let written = look(0x121, 5, 2);
     let [tile, attributes] = SpriteAttributes {
         flip: Flip::Down,
-        ..written
+        ..look(0x121, 5, 2)
     }
     .word()
     .to_le_bytes();
@@ -211,21 +217,24 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
         }
     );
     assert_eq!(batch.oam.high[0], 0b11);
-    assert!(batch.oam.low[1..].iter().all(|entry| entry.y == HIDDEN_Y));
+    assert_eq!(shown_after(&batch.oam, 1), None);
     assert_eq!(batch.sprites, SlotsUsed::NONE);
 
+    let first_piece = figure.pieces().first().copied().expect("one piece");
+    let first_look = first_piece.look;
     let wrapping = SpriteFigure::new(
-        vec![
-            Piece {
+        std::iter::repeat_n(
+            SpritePiece {
                 look: SpriteLook {
-                    size: Size::Small,
+                    size: SpriteSize::Small,
                     picture: SpritePicture::new(0x20).unwrap(),
-                    ..figure.pieces()[0].look
+                    ..first_look
                 },
-                ..figure.pieces()[0]
-            };
-            usize::from(Rules::REFERENCE.slots.slots())
-        ],
+                ..first_piece
+            },
+            usize::from(Rules::REFERENCE.slots.slots()),
+        )
+        .collect(),
         Vec::new(),
     )
     .unwrap();
@@ -258,7 +267,7 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
         ),
         (24, HIDDEN_Y, 0x20)
     );
-    assert!(batch.oam.low[1..].iter().all(|entry| entry.y == HIDDEN_Y));
+    assert_eq!(shown_after(&batch.oam, 1), None);
 }
 
 #[test]
@@ -267,14 +276,14 @@ fn lone_placed_writes_preserve_the_low_entry_without_size_or_column_settings() {
     use render::piece::PieceOffset;
     use render::sprite::{
         SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
-        SpriteFrameOrder, SpriteLayer, SpritePicture, SpritePiece as Piece, SpritePriority,
-        SpriteRank, SpriteSize as Size, frame,
+        SpriteFrameOrder, SpriteLayer, SpritePicture, SpritePiece, SpritePriority, SpriteRank,
+        SpriteSize, frame,
     };
 
-    let large = Piece {
+    let large = SpritePiece {
         offset: PieceOffset::new(0, 0).unwrap(),
         look: SpriteLook {
-            size: Size::Large,
+            size: SpriteSize::Large,
             picture: SpritePicture::new(0x121).unwrap(),
             colour_row: SpriteColourRow::new(5).unwrap(),
             priority: SpritePriority::new(2).unwrap(),
@@ -315,17 +324,19 @@ fn lone_placed_writes_preserve_the_low_entry_without_size_or_column_settings() {
     );
     assert_eq!(normal.oam.high, [0; _]);
 
+    let large_look = large.look;
     let filler = SpriteFigure::new(
-        vec![
-            Piece {
+        std::iter::repeat_n(
+            SpritePiece {
                 look: SpriteLook {
-                    size: Size::Small,
-                    ..large.look
+                    size: SpriteSize::Small,
+                    ..large_look
                 },
                 ..large
-            };
-            usize::from(Rules::REFERENCE.slots.slots())
-        ],
+            },
+            usize::from(Rules::REFERENCE.slots.slots()),
+        )
+        .collect(),
         Vec::new(),
     )
     .unwrap();
@@ -333,13 +344,16 @@ fn lone_placed_writes_preserve_the_low_entry_without_size_or_column_settings() {
         rank: SpriteRank::of::<0>(),
         figure: &filler,
         place: Pair { x: 10, y: 9 },
-        placing: Budget::Capped,
+        placing: render::budget::Placing::Capped,
         ..lone
     };
     let mut full = batch(0);
     full.write_sprite_frame(&frame(Rules::REFERENCE, order, &[first, lone]))
         .unwrap();
-    assert_eq!(&full.oam.high[..4], &[255, 12, tile, attributes]);
+    assert_eq!(
+        full.oam.high.first_chunk::<4>(),
+        Some(&[255, 12, tile, attributes])
+    );
     assert_eq!(full.oam.low[0].x, 10);
     assert_eq!(full.oam.low[0].y, 9);
 }
@@ -369,11 +383,11 @@ fn owner_writes_are_atomic_and_keep_the_carried_table() {
         SpriteLayer::SceneObjects,
         &figure,
         Pair { x: 31, y: 19 },
-        Budget::Lone,
+        render::budget::Placing::Lone,
     );
     let beyond = SpriteDrawRequest {
         place: Pair { x: 260, y: 20 },
-        placing: Budget::Wrapping,
+        placing: render::budget::Placing::Wrapping,
         ..ordinary
     };
     let order = &SpriteFrameOrder::only(SpriteLayer::SceneObjects);
@@ -392,7 +406,7 @@ fn owner_writes_are_atomic_and_keep_the_carried_table() {
     seeded.append_sprite_writes(&accepted).unwrap();
     assert_eq!(seeded.sprites, SlotsUsed(128));
     assert_eq!(seeded.oam.high, before.high);
-    assert_eq!(&seeded.oam.low[..127], &before.low[..127]);
+    assert_eq!(seeded.oam.low.get(..127), before.low.get(..127));
     assert_eq!(
         seeded.oam.low[127],
         OamEntry {
@@ -403,36 +417,38 @@ fn owner_writes_are_atomic_and_keep_the_carried_table() {
         }
     );
 
+    let first_piece = figure.pieces().first().copied().expect("one piece");
+    let first_look = first_piece.look;
     let carried = SpriteFigure::new(
-        vec![
+        Vec::from([
             SpritePiece {
                 offset: PieceOffset::new(7, 4).unwrap(),
                 look: SpriteLook {
                     size: SpriteSize::Small,
                     picture: SpritePicture::new(5).unwrap(),
-                    ..figure.pieces()[0].look
+                    ..first_look
                 },
             },
             SpritePiece {
                 offset: PieceOffset::new(6, 7).unwrap(),
-                ..figure.pieces()[0]
+                ..first_piece
             },
-        ],
+        ]),
         Vec::new(),
     )
     .unwrap();
     let wrapping = SpriteDrawRequest {
         figure: &carried,
         place: Pair { x: 0, y: 0 },
-        placing: Budget::Wrapping,
+        placing: render::budget::Placing::Wrapping,
         ..ordinary
     };
     let wrapped = contribution(Rules::REFERENCE, order, seeded.sprites, &[wrapping]).unwrap();
     let previous_hidden = seeded.oam.low[2];
     seeded.append_sprite_writes(&wrapped).unwrap();
     assert_eq!(seeded.sprites, SlotsUsed(2));
-    assert_eq!(&seeded.oam.high[..4], &[15, 4, 5, 0]);
-    assert_eq!(&seeded.oam.high[4..], &before.high[4..]);
+    assert_eq!(seeded.oam.high.first_chunk::<4>(), Some(&[15, 4, 5, 0]));
+    assert_eq!(seeded.oam.high.get(4..), before.high.get(4..));
     assert_eq!(seeded.oam.low[1].y, 7);
     assert_eq!(seeded.oam.low[2], previous_hidden);
 
@@ -463,7 +479,7 @@ fn an_invalid_sprite_cursor_refuses_even_an_empty_group() {
         SpriteLayer::Samus,
         &figure,
         Pair { x: 0, y: 0 },
-        Budget::Wrapping,
+        render::budget::Placing::Wrapping,
     );
     assert_eq!(
         batch.append_sprite_request(&request),
@@ -471,7 +487,7 @@ fn an_invalid_sprite_cursor_refuses_even_an_empty_group() {
     );
     assert_eq!(batch, before);
     assert_eq!(
-        batch.draw_sprites(Budget::Wrapping, &SpriteDraw::default()),
+        batch.draw_sprites(render::budget::Placing::Wrapping, &SpriteDraw::default()),
         Err(Refusal::InvalidCursor)
     );
     assert_eq!(batch, before);
@@ -568,9 +584,16 @@ fn samus_keeps_the_completed_group_when_the_next_draw_exhausts_the_reach() {
     };
     let mut state = batch(135);
     let mut expected = state.oam;
-    expected.high[28..32].copy_from_slice(&[44, 26, 11, 0]);
+    expected
+        .high
+        .get_mut(28..32)
+        .expect("a fifth group of high entries")
+        .copy_from_slice(&[44, 26, 11, 0]);
     assert_eq!(
-        state.append_body(&[draw(Budget::Lone), draw(Budget::Wrapping)]),
+        state.append_body(&[
+            draw(render::budget::Placing::Lone),
+            draw(render::budget::Placing::Wrapping)
+        ]),
         Err(Refusal::PastTheReach)
     );
     assert_eq!(state.sprites, SlotsUsed(136));
