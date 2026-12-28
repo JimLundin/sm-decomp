@@ -37,7 +37,6 @@
 "const ENGLISH" = { "81" = 1, "84" = 1 }
 "const HEADING" = { "100" = 1, "97" = 1 }
 "fn row" = { "3" = 1 }
-"impl Default for TextColours::fn default" = { "2" = 2, "3" = 2 }
 "impl TextColours::fn values" = { "2" = 2, "3" = 2 }
 "struct TextColours" = { "2" = 2, "3" = 2 }
 
