@@ -428,19 +428,23 @@ fn supply_mismatches(supplies: &Supplies, after: &StateFields) -> [Option<String
     ]
 }
 
+const fn actor_presence(samus: Presence) -> ActorPresence {
+    match samus {
+        Presence::Waiting { .. } => ActorPresence::Waiting,
+        Presence::Created { .. } => ActorPresence::Created,
+    }
+}
+
 fn mismatches(
     state: &IntroEntryState,
     creation: Option<Creation>,
     after: &StateFields,
 ) -> Vec<String> {
     let samus = state.samus;
-    let started = after.actor_started.as_ref().and_then(|want| {
-        let actor = match samus {
-            Presence::Waiting { .. } => ActorPresence::Waiting,
-            Presence::Created { .. } => ActorPresence::Created,
-        };
-        mismatch("actor_started", want, &actor)
-    });
+    let started = after
+        .actor_started
+        .as_ref()
+        .and_then(|want| mismatch("actor_started", want, &actor_presence(samus)));
     let supplies = supply_mismatches(&state.supplies, after);
     let entry = [
         after

@@ -247,8 +247,9 @@ fn hurt_frame(
 ) -> AppearanceFrame {
     for &part in parts {
         let mut once = |frame_part| {
-            assert!(
-                !frame.parts.contains(frame_part),
+            assert_eq!(
+                frame.parts.membership(frame_part),
+                types::Membership::Absent,
                 "{id}: expected {part:?} once"
             );
             frame.parts.insert(frame_part);
@@ -300,6 +301,17 @@ fn hurt_count(frames: u8) -> HurtCount {
     count.expect("expected a hurt count of 0 to 59")
 }
 
+const SPIN_RESTARTS: [CueId; 3] = [CueId::PlainSpin, CueId::SpaceJump, CueId::ScrewAttack];
+
+fn hurt_offer(cue: CueId) -> EffectOffer {
+    if cue == CueId::Hurt {
+        EffectOffer::usual(cue)
+    } else {
+        assert_ne!(SPIN_RESTARTS.iter().position(|&spin| spin == cue), None);
+        EffectOffer::new(cue, EffectOccasion::HurtSpinRestart)
+    }
+}
+
 fn check_sounds(vector: &HurtVector, outputs: &FrameOutputs) {
     let id = &vector.id;
     let expected: Vec<EffectOffer> = vector
@@ -307,17 +319,7 @@ fn check_sounds(vector: &HurtVector, outputs: &FrameOutputs) {
         .sounds
         .iter()
         .copied()
-        .map(|cue| {
-            if cue == CueId::Hurt {
-                EffectOffer::usual(cue)
-            } else {
-                assert!(matches!(
-                    cue,
-                    CueId::PlainSpin | CueId::SpaceJump | CueId::ScrewAttack
-                ));
-                EffectOffer::new(cue, EffectOccasion::HurtSpinRestart)
-            }
-        })
+        .map(hurt_offer)
         .collect();
     assert_eq!(
         outputs.offers().collect::<Vec<_>>(),
@@ -341,31 +343,29 @@ fn check_sounds(vector: &HurtVector, outputs: &FrameOutputs) {
     }
 }
 
-fn run(vector: &HurtVector, library: &Library) {
-    let id = &vector.id;
-    let figure = figure_after(vector.pose_after.as_ref());
-    let given = VectorInputs {
+fn hurt_given(vector: &HurtVector, figure: Figure) -> VectorInputs {
+    VectorInputs {
         pose: figure,
         items: vector.items.clone(),
         cinematic: vector.cinematic,
         ..VectorInputs::default()
-    };
-    let energy = whole_energy(given.energy);
-    let kept = if vector.energy_fell == super::EnergyChange::Fell {
+    }
+}
+
+fn kept_energy(vector: &HurtVector, given: &VectorInputs) -> WholeEnergy {
+    if vector.energy_fell == super::EnergyChange::Fell {
         whole_energy(given.energy.saturating_add(1))
     } else {
-        energy
-    };
-    let before = Appearance {
-        hurt_count: hurt_count(vector.before.count),
-        drawn_energy: kept,
-        ..untouched()
-    };
+        whole_energy(given.energy)
+    }
+}
+
+fn vector_frame(vector: &HurtVector, given: &VectorInputs) -> AppearanceFrame {
     let grapple = vector.grapple.unwrap_or(GrappleActivity::Dormant);
-    let frame = hurt_frame(
-        id,
+    hurt_frame(
+        &vector.id,
         &vector.parts,
-        hurt_inputs(&given, vector.push_started),
+        hurt_inputs(given, vector.push_started),
         observations(
             &ObservedSuits {
                 completed: suit_reading(vector.completed_suit.as_deref()),
@@ -374,7 +374,21 @@ fn run(vector: &HurtVector, library: &Library) {
             grapple,
             &vector.unavailable,
         ),
-    );
+    )
+}
+
+fn run(vector: &HurtVector, library: &Library) {
+    let id = &vector.id;
+    let figure = figure_after(vector.pose_after.as_ref());
+    let given = hurt_given(vector, figure);
+    let energy = whole_energy(given.energy);
+    let kept = kept_energy(vector, &given);
+    let before = Appearance {
+        hurt_count: hurt_count(vector.before.count),
+        drawn_energy: kept,
+        ..untouched()
+    };
+    let frame = vector_frame(vector, &given);
     let content = hurt_content(figure, library);
     let super::ObservedFrame { after, outputs } =
         play(before, &frame, &content, &AppearanceRules::VANILLA);
@@ -393,17 +407,20 @@ fn run(vector: &HurtVector, library: &Library) {
         after.drawn_energy, drawn,
         "{id}: expected the energy her drawing keeps"
     );
+    let unchanged = "expected her kept action, cannon and puff as they were";
+    assert_eq!(after.kept_action, before.kept_action, "{id}: {unchanged}");
+    assert_eq!(after.cannon, before.cannon, "{id}: {unchanged}");
+    assert_eq!(after.dust, before.dust, "{id}: {unchanged}");
+    check_outputs(vector, &outputs, id);
+}
+
+fn check_outputs(vector: &HurtVector, outputs: &FrameOutputs, id: &str) {
     assert_eq!(
-        (after.kept_action, after.cannon, after.dust),
-        (before.kept_action, before.cannon, before.dust),
-        "{id}: expected her kept action, cannon and puff as they were"
-    );
-    assert_eq!(
-        row_after(&outputs, id),
+        row_after(outputs, id),
         vector.after.row,
         "{id}: expected her row as `after` gives it"
     );
-    check_sounds(vector, &outputs);
+    check_sounds(vector, outputs);
     assert_eq!(outputs.contact, None, "{id}: expected no graphical contact");
     let outcome = if vector.parts.contains(&HurtPart::Palette) {
         Some(vector.outcome.expected())

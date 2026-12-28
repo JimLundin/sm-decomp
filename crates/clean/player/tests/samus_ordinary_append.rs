@@ -289,22 +289,24 @@ fn shape(draws: &[BodyDraw]) -> Vec<Group> {
         .collect()
 }
 
+fn checked_group(draw: &BodyDraw) -> player::appearance::BodySpriteGroup {
+    let group = draw
+        .sprite_group()
+        .expect("expected a figure for the group");
+    let request = group.request();
+    assert_eq!(request.layer, SpriteLayer::Samus);
+    assert_eq!(request.place, Pair { x: 0, y: 0 });
+    assert_eq!(request.clip, SpriteClip::Wraps);
+    assert_eq!(request.colours, SpriteColours::Own);
+    assert_eq!(request.art_base, SpriteArtBase::ZERO);
+    assert_eq!(request.window, None);
+    assert_eq!(request.placing, draw.placing);
+    assert_eq!(request.figure.pieces().len(), draw.pieces.len());
+    group
+}
+
 fn appended(draws: &[BodyDraw], start: u16) -> SpriteContribution {
-    let groups = Vec::from_iter(draws.iter().map(|draw| {
-        let group = draw
-            .sprite_group()
-            .expect("expected a figure for the group");
-        let request = group.request();
-        assert_eq!(request.layer, SpriteLayer::Samus);
-        assert_eq!(request.place, Pair { x: 0, y: 0 });
-        assert_eq!(request.clip, SpriteClip::Wraps);
-        assert_eq!(request.colours, SpriteColours::Own);
-        assert_eq!(request.art_base, SpriteArtBase::ZERO);
-        assert_eq!(request.window, None);
-        assert_eq!(request.placing, draw.placing);
-        assert_eq!(request.figure.pieces().len(), draw.pieces.len());
-        group
-    }));
+    let groups = Vec::from_iter(draws.iter().map(checked_group));
     let requests = Vec::from_iter(groups.iter().map(|group| group.request()));
     let order = SpriteFrameOrder::only(SpriteLayer::Samus);
     contribution(Rules::REFERENCE, &order, SlotsUsed(start), &requests)
@@ -338,6 +340,14 @@ fn check_projected(vector: &AppendVector) {
     struct WrittenObject {
         plane: [u16; 2],
         look: SpriteLook,
+    }
+
+    fn written(piece: &render::sprite::SpritePlacedPiece) -> WrittenObject {
+        let (column, row) = piece.decoded.encoded_position();
+        WrittenObject {
+            plane: [column, u16::from(row)],
+            look: piece.look,
+        }
     }
 
     let id = &vector.id;
@@ -403,13 +413,7 @@ fn check_projected(vector: &AppendVector) {
     check_content(upper, upper_art);
     check_content(lower, lower_art);
     let placed = appended(&draws, vector.start.unwrap()).writes;
-    let actual = Vec::from_iter(placed.iter().map(|piece| {
-        let (column, row) = piece.decoded.encoded_position();
-        WrittenObject {
-            plane: [column, u16::from(row)],
-            look: piece.look,
-        }
-    }));
+    let actual = Vec::from_iter(placed.iter().map(written));
     let written: Vec<_> = expected
         .iter()
         .map(|piece| WrittenObject {
