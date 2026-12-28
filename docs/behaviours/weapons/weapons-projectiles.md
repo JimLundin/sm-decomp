@@ -527,9 +527,9 @@ encounter's burst request.
   - `ShotSpacing` (`UpdateMode`)
 - [clean/collision/src/lib.rs](../../../crates/clean/collision/src/lib.rs)
   - `EndingShot` (`ShotCount::end_shot`)
-  - `HoldingShoot` (`ShotCount`, `ShotCount::below_limit`, `ShotCount::cancel_reservation`,
+  - `HoldingShoot` (`ShotCount`, `ShotCount::is_below_limit`, `ShotCount::cancel_reservation`,
     `ShotCount::record_shot`)
-  - `MissileRelease` (`ShotCount::below_limit`, `ShotCount::record_shot`)
+  - `MissileRelease` (`ShotCount::is_below_limit`, `ShotCount::record_shot`)
 - [src/domain.rs](../../../crates/clean/projectiles/src/domain.rs)
   - `BeamPictures` (`Clip`, `ClipEnding`, `ClipFrame`, `ClipId`, `ClipLibrary`, `Frame`,
     `ClipFrame::following`, `FrameHold`, `WrappingTimer::has_elapsed`, `PowerBeam`,

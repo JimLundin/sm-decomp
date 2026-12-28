@@ -391,7 +391,7 @@ impl State {
     }
 
     const fn can_reserve_shot(&self) -> bool {
-        self.count.below_limit(SLOT_COUNT) && self.cooldown.is_ready()
+        self.count.is_below_limit(SLOT_COUNT) && self.cooldown.is_ready()
     }
 
     fn first_replaceable_slot(&self) -> Option<ShotSlot> {

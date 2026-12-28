@@ -2,7 +2,7 @@ pub mod figures;
 pub mod program;
 pub mod puff;
 
-use collision::edges_touch;
+use collision::has_edge_contact;
 use render::sprite::{SpriteDrawRequest, SpriteFigure};
 use types::bounded::Bounded;
 use types::bounded_quantity;
@@ -189,7 +189,7 @@ impl Vent {
                 .contact_figure(content)?
                 .contact_boxes()
                 .iter()
-                .any(|&offsets| edges_touch(placed_edges(offsets, self.position), body))
+                .any(|&offsets| has_edge_contact(placed_edges(offsets, self.position), body))
         {
             Some(Hit { side, push: PUSH })
         } else {

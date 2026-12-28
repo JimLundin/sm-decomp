@@ -3,7 +3,9 @@ use core::num::Wrapping;
 use types::bounded::add_words;
 use types::{Fixed, Pair, Parts, Position, Px, ScreenKind, fixed};
 
-use crate::follow::{Going, Move, before, chase, exceeds, max_by_before, min_by_exceeds, speed};
+use crate::follow::{
+    Going, Move, chase, is_before, is_exceeding, max_by_before, min_by_exceeds, speed,
+};
 use crate::input::{CameraTime, Frame};
 use crate::room::SCREEN;
 use crate::rules::Rules;
@@ -161,10 +163,7 @@ impl Line {
     }
 
     const fn can_use_floor(&self, c: Px, floor: Px) -> bool {
-        match self.view.axis {
-            Axis::Across => true,
-            Axis::Down => exceeds(c, floor),
-        }
+        matches!(self.view.axis, Axis::Across) || is_exceeding(c, floor)
     }
 
     fn margin_at(&self, p: Px, frame: &Frame) -> Px {
@@ -200,7 +199,7 @@ impl Line {
 
     fn limit_back(&self, m: Move, frame: &Frame) -> Px {
         let c = m.stopped.pixel();
-        if before(c, ROOM_START) {
+        if is_before(c, ROOM_START) {
             ROOM_START
         } else {
             match self.screen(c, frame) {
@@ -216,7 +215,7 @@ impl Line {
         let margin = self.margin_at(looked, frame);
         let back = self.push_back(m.reached);
         let bound = self.far + margin;
-        if exceeds(c, bound) {
+        if is_exceeding(c, bound) {
             return self.stop_past(bound, back);
         }
         let floor = edge(c) + margin;
@@ -252,7 +251,7 @@ impl Line {
     fn ease_out(&self, c: Px, found: Px, frame: &Frame) -> Px {
         let eased = self.push_ahead(found);
         let next = next_edge(c);
-        if exceeds(next, eased) {
+        if is_exceeding(next, eased) {
             self.past_edge(eased, frame)
         } else {
             next
@@ -268,7 +267,7 @@ impl Line {
     }
 
     fn ease_back(&self, floor: Px, held: Px, frame: &Frame) -> Px {
-        if before(floor, held) && self.screen(held, frame) == ScreenKind::Closed {
+        if is_before(floor, held) && self.screen(held, frame) == ScreenKind::Closed {
             next_edge(held)
         } else {
             held

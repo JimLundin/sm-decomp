@@ -679,7 +679,7 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 - [src/follow.rs](../../../crates/clean/camera/src/follow.rs)
   - `AimingHeight` (`aim`)
   - `CreepReadsRightward` (`speed`)
-  - `FollowingHer` (`Going`, `Move`, `before`, `chase`, `distance`, `exceeds`, `speed`)
+  - `FollowingHer` (`Going`, `Move`, `chase`, `distance`, `is_before`, `is_exceeding`, `speed`)
   - `HeldFrames` (`aim`)
   - `LeadingHer` (`aim`)
   - `RememberedHeightFraction` (`distance`)

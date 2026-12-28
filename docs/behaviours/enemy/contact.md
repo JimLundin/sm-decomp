@@ -132,12 +132,12 @@ The steam vent's [`PuffTouches`](../boss/boss-ceres-ridley.md#pufftouches) uses 
 ## Source references
 
 - [src/lib.rs](../../../crates/clean/collision/src/lib.rs)
-  - `BoxOverlap` (`overlaps_door`)
+  - `BoxOverlap` (`has_door_overlap`)
   - `ContactAllowed` (`ContactConditions`, `ContactConditions::allowed_box`, `DoorContact`,
     `ProtectionFrames`, `ShotCount`, `consumption`)
   - `FirstPowerShot` (`ContactShot`, `consumption`)
 - [src/overlap.rs](../../../crates/clean/collision/src/overlap.rs)
-  - `RadiiOverlap` (`radii_overlap`), `WrappedRadiiOverlap` (`wrapped_radii_overlap`),
-    `EdgesTouch` (`edges_touch`)
+  - `RadiiOverlap` (`has_radii_overlap`), `WrappedRadiiOverlap` (`is_wrapped_overlap`),
+    `EdgesTouch` (`has_edge_contact`)
 - [projectiles/src/domain.rs](../../../crates/clean/projectiles/src/domain.rs)
   - `FirstPowerShot` (`ShotState::contact_shot`, `State::contact_door`)

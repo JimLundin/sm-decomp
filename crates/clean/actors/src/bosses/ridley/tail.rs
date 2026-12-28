@@ -3,7 +3,7 @@ pub mod flight;
 
 use core::num::Wrapping;
 
-use collision::radii_overlap;
+use collision::has_radii_overlap;
 use types::bounded::Bounded;
 use types::bounded_quantity;
 use types::{Hit, Hitbox, Pair, PushFrames, Px, Side};
@@ -62,7 +62,7 @@ pub(super) fn tail_hit(
             y: distance,
         },
     };
-    if radii_overlap(vulnerable.hitbox(), tip_box) {
+    if has_radii_overlap(vulnerable.hitbox(), tip_box) {
         let Wrapping(difference) = vulnerable.position.x - tip.x;
         let gap = difference.cast_signed();
         Some(Hit {

@@ -6,7 +6,7 @@ use types::bounded::{add_words, subtract_words};
 
 mod overlap;
 
-pub use overlap::{ContactEdges, edges_touch, radii_overlap, wrapped_radii_overlap};
+pub use overlap::{ContactEdges, has_edge_contact, has_radii_overlap, is_wrapped_overlap};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProtectionFrames(pub u16);
@@ -16,7 +16,7 @@ pub struct ShotCount(pub u16);
 
 impl ShotCount {
     #[must_use]
-    pub const fn below_limit(self, limit: u16) -> bool {
+    pub const fn is_below_limit(self, limit: u16) -> bool {
         types::is_below(self.0, limit)
     }
 
@@ -125,8 +125,8 @@ pub enum ContactShot {
 }
 
 #[must_use]
-pub const fn overlaps_door(shot: Hitbox, door: Hitbox) -> bool {
-    radii_overlap(shot, door)
+pub const fn has_door_overlap(shot: Hitbox, door: Hitbox) -> bool {
+    has_radii_overlap(shot, door)
 }
 
 #[must_use]
@@ -139,7 +139,7 @@ pub fn consumption<Slot>(
     let door_box = conditions.allowed_box(door, count)?;
     shots.into_iter().find_map(|(slot, body)| match body {
         ContactShot::Power { figure, .. } => {
-            if overlaps_door(figure, door_box) {
+            if has_door_overlap(figure, door_box) {
                 Some(slot)
             } else {
                 None
