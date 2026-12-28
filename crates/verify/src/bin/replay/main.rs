@@ -86,19 +86,34 @@ fn parse_flag(
 ) -> Result<(), String> {
     match flag {
         "--case" => filters.ids.push(CaseId(value.to_owned())),
-        "--rule" if filters.rule.is_none() => filters.rule = Some(value.to_owned()),
-        "--scope" if filters.kind.is_none() => filters.kind = Some(scope(value)?),
-        "--receipt" => options.receipts.push(PathBuf::from(value)),
-        "--write" if options.write.is_none() => options.write = Some(PathBuf::from(value)),
-        "--baseline" if options.baseline.is_none() => {
-            options.baseline = Some(PathBuf::from(value));
+        "--rule" => {
+            let _ = vacant_flag(&mut filters.rule)?.insert(value.to_owned());
         }
-        "--shard" if options.shard.is_none() => options.shard = Some(shard(value)?),
+        "--scope" => {
+            let _ = vacant_flag(&mut filters.kind)?.insert(scope(value)?);
+        }
+        "--receipt" => options.receipts.push(PathBuf::from(value)),
+        "--write" => {
+            let _ = vacant_flag(&mut options.write)?.insert(PathBuf::from(value));
+        }
+        "--baseline" => {
+            let _ = vacant_flag(&mut options.baseline)?.insert(PathBuf::from(value));
+        }
+        "--shard" => {
+            let _ = vacant_flag(&mut options.shard)?.insert(shard(value)?);
+        }
         _ => {
             set_source(&mut options.sources, flag, SourceArgument::Indexed(value))?;
         }
     }
     Ok(())
+}
+
+fn vacant_flag<T>(destination: &mut Option<T>) -> Result<&mut Option<T>, String> {
+    match destination {
+        None => Ok(destination),
+        Some(_) => Err(USAGE.to_owned()),
+    }
 }
 
 enum SourceArgument<'a> {
@@ -532,9 +547,15 @@ fn played_options(
     for [flag, value] in pairs {
         let path = PathBuf::from(value);
         match flag.as_str() {
-            "--lag-schedule" if schedule.is_none() => schedule = Some(path),
-            "--write-lag-schedule" if census_path.is_none() => census_path = Some(path),
-            "--write" if receipt.is_none() => receipt = Some(path),
+            "--lag-schedule" => {
+                let _ = vacant_flag(&mut schedule)?.insert(path);
+            }
+            "--write-lag-schedule" => {
+                let _ = vacant_flag(&mut census_path)?.insert(path);
+            }
+            "--write" => {
+                let _ = vacant_flag(&mut receipt)?.insert(path);
+            }
             _ => {
                 set_source(&mut sources, flag, SourceArgument::Played(path))?;
             }
