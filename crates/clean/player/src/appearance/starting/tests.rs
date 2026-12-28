@@ -9,7 +9,11 @@ fn looking_up_after_a_turn_starts_from_the_first_step() {
             action: Action::Still,
             ..from
         };
-        assert!(matches!(start_of(from, takes), Start::At(step) if step == expected(from.action)));
+        assert_eq!(
+            start_of(from, takes),
+            Start::At(expected(from.action)),
+            "{from:?}"
+        );
     }
 }
 

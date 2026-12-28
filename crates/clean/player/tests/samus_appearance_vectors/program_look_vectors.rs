@@ -190,10 +190,11 @@ impl ProgramLookVector {
                 "{}: expected one figure per clip name",
                 self.id
             );
-            assert!(
+            assert_eq!(
                 figures
                     .iter()
-                    .all(|(&given, &seen)| given == name || seen != figure),
+                    .find(|&(&given, &seen)| given != name && seen == figure),
+                None,
                 "{}: expected one clip name per figure",
                 self.id
             );
@@ -203,12 +204,13 @@ impl ProgramLookVector {
 
     fn run(&self, tables: &BTreeMap<String, ClipTable>, library: &Library) -> usize {
         let figures = self.figures();
-        assert!(
+        assert_eq!(
             self.base
                 .keys()
                 .chain(self.replacement.keys())
                 .chain(self.clips.keys())
-                .all(|name| { figures.contains_key(name.as_str()) }),
+                .find(|name| !figures.contains_key(name.as_str())),
+            None,
             "{}: expected every clip and frame table to name a figure",
             self.id
         );

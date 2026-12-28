@@ -4,7 +4,7 @@ use crate::appearance::clip::{Clip, ClipSlowdown, Step};
 use crate::appearance::inputs::{Figure, Inputs, MoveEvent};
 use crate::appearance::progress::ClipProgress;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Start {
     Kept,
     At(Step),

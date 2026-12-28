@@ -94,11 +94,20 @@ fn the_list_names_each_action_at_its_place() {
 #[test]
 fn a_part_holds_any_member_the_listed_ones_or_all_the_others() {
     let listed = &[Aim::Up, Aim::Down];
-    assert!(Part::Any.holds(Aim::Forward));
-    assert!(Part::OneOf(listed).holds(Aim::Up));
-    assert!(!Part::OneOf(listed).holds(Aim::Forward));
-    assert!(!Part::AnyBut(listed).holds(Aim::Down));
-    assert!(Part::AnyBut(listed).holds(Aim::Forward));
+    let aims = [
+        Aim::Forward,
+        Aim::Up,
+        Aim::UpForward,
+        Aim::DownForward,
+        Aim::Down,
+    ];
+    let held = |part: Part<Aim>| Vec::from_iter(aims.into_iter().filter(|&aim| part.holds(aim)));
+    assert_eq!(held(Part::Any), aims);
+    assert_eq!(held(Part::OneOf(listed)), [Aim::Up, Aim::Down]);
+    assert_eq!(
+        held(Part::AnyBut(listed)),
+        [Aim::Forward, Aim::UpForward, Aim::DownForward]
+    );
 }
 
 #[test]
@@ -117,5 +126,10 @@ fn a_set_holds_the_poses_whose_every_part_it_holds() {
         );
     }
     assert_eq!(held.count(), 12, "3 facings, 2 guns, 2 legs");
-    assert!(every_pose().into_iter().all(|p| PoseSet::ANY.contains(p)));
+    assert_eq!(
+        every_pose()
+            .into_iter()
+            .find(|&pose| !PoseSet::ANY.contains(pose)),
+        None
+    );
 }

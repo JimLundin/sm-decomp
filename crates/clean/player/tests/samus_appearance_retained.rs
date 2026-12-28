@@ -174,7 +174,7 @@ fn assert_saved_animation(text: &str) {
         "stage =",
         "laps_left",
     ] {
-        assert!(text.contains(part), "expected {part} in {text}");
+        assert_ne!(text.find(part), None, "expected {part} in {text}");
     }
 }
 
@@ -218,7 +218,7 @@ fn the_appearance_state_saves_all_it_remembers() {
         "charge_glow_position = 2",
         "hurt_count = 17",
     ] {
-        assert!(text.contains(part), "expected {part} in {text}");
+        assert_ne!(text.find(part), None, "expected {part} in {text}");
     }
     assert_eq!(
         toml::from_str::<Appearance>(&text).expect("expected the State to restore"),
