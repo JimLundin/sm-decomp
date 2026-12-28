@@ -30,8 +30,8 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     let video = &room.view().unwrap().video.video;
     super::super::room_video::compare_shaft_bg2_scroll(video, &prepared, 13_311).unwrap();
 
-    let (mut shaft, assets) = super::shaft::seed(&sources.rom, &prepared).unwrap();
-    let shaft_video = match shaft.video.as_mut().unwrap() {
+    let mut shaft = super::shaft::seed(&sources.rom, &prepared).unwrap();
+    let shaft_video = match shaft.world.video.as_mut().unwrap() {
         game::VideoState::Platform(platform) => platform,
         game::VideoState::Room(_) => panic!("shaft uses platform video"),
     };
@@ -40,7 +40,7 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     let mut movie = open_rows(&sources, &lock, "any-power-on").unwrap();
     assert_eq!(
         super::through_shaft(
-            (shaft, assets),
+            shaft,
             &mut movie,
             super::SeededCuts {
                 seed: prepared,
@@ -66,9 +66,9 @@ fn owned_shaft_uses_the_existing_movie_coordinates() {
         crate::replay::played::rows::RowLocation::new("chain-any-0011-DF45".into(), 239)
     );
     let previous = rows.record(13_311).unwrap();
-    let (shaft, assets) = super::shaft::seed(&sources.rom, &previous).unwrap();
+    let shaft = super::shaft::seed(&sources.rom, &previous).unwrap();
     let ReplayStop { held, stop } = super::through_shaft(
-        (shaft, assets),
+        shaft,
         &mut rows,
         super::SeededCuts {
             seed: previous,
@@ -96,7 +96,10 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
     let lock = super::super::read_lock(&sources)?;
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on")?;
     let mut previous = rows.record(13_311)?;
-    let (mut shaft, content) = super::shaft::seed(&sources.rom, &previous)?;
+    let super::shaft::ShaftSeed {
+        world: mut shaft,
+        content,
+    } = super::shaft::seed(&sources.rom, &previous)?;
     let video = match shaft.video.as_mut().unwrap() {
         game::VideoState::Platform(video) => video,
         game::VideoState::Room(_) => {

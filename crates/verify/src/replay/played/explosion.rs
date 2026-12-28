@@ -7,7 +7,7 @@ pub(crate) mod carry;
 pub(super) mod shaft;
 
 use super::{
-    Report, Stop,
+    Report, Stop, halted,
     rows::{Rows, SeededCuts},
 };
 use crate::replay::index::Checkpoints;
@@ -17,6 +17,7 @@ use game::production::played::departure::{Content, Fault, Input, Run};
 use game::production::played::landing_site::{self, Work};
 use game::production::{Production, ProductionFault, ProductionOutputs, Unsupported};
 use oracle_record::FrameRecord;
+use std::ops::ControlFlow;
 use std::path::Path;
 
 pub(crate) const MASKED: &[&str] = &[
@@ -31,25 +32,27 @@ pub(super) fn play(
     span: &ReplaySpan<'_>,
 ) -> Result<Report, Outcome> {
     let window = span.seeded(previous);
-    let (replayed, seed_held) = if shaft::starts(&window.seed)?.is_some() {
-        let (shaft, assets) = shaft::seed(path, &window.seed)?;
-        let replayed = through_shaft((shaft, assets), rows, window)?;
-        (replayed, SHAFT_SEED)
-    } else {
-        let mut production = admit_seed(path, &window.seed)?;
-        let replayed = through(
-            &mut production,
-            rows,
-            DepartureRun {
-                window,
-                checkpoints: Checkpoints::Omitted,
-                #[cfg(test)]
-                carried: None,
-            },
-        )?;
-        (replayed, STATION_SEED)
-    };
-    Ok(rows.report(span.report_seed(seed_held), replayed.held, replayed.stop))
+    match shaft::starts(&window.seed)? {
+        Some(_) => {
+            let ReplayStop { held, stop } =
+                through_shaft(shaft::seed(path, &window.seed)?, rows, window)?;
+            Ok(rows.report(span.report_seed(SHAFT_SEED), held, stop))
+        }
+        None => {
+            let mut production = admit_seed(path, &window.seed)?;
+            let ReplayStop { held, stop } = through(
+                &mut production,
+                rows,
+                DepartureRun {
+                    window,
+                    checkpoints: Checkpoints::Omitted,
+                    #[cfg(test)]
+                    carried: None,
+                },
+            )?;
+            Ok(rows.report(span.report_seed(STATION_SEED), held, stop))
+        }
+    }
 }
 
 const SHAFT: &str = "shaft departure timing for the save and publication";
@@ -59,11 +62,11 @@ const MUSIC_REPLY: &str = "post-service music queue reply";
 const SPRITE_LOAD: &str = "Landing Site sprite load progress";
 
 pub(super) fn through_shaft(
-    (shaft, assets): (game::State, escape_departure::Content),
+    shaft::ShaftSeed { world, content }: shaft::ShaftSeed,
     rows: &mut Rows<'_>,
     window: SeededCuts,
 ) -> Result<ReplayStop, Outcome> {
-    let mut production = shaft::admit_owned(shaft, assets, window.cuts.start().saturating_sub(1))?;
+    let mut production = shaft::admit_owned(world, content, window.cuts.start().saturating_sub(1))?;
     through(
         &mut production,
         rows,
@@ -110,45 +113,151 @@ pub(super) fn through(
     rows: &mut Rows<'_>,
     run: DepartureRun,
 ) -> Result<ReplayStop, Outcome> {
-    let SeededCuts {
-        seed: mut previous,
-        cuts,
-    } = run.window;
+    let SeededCuts { seed, cuts } = run.window;
+    let seeded = Departing {
+        previous: seed,
+        station: StationWitness::default(),
+        held: 0,
+        extra_finished: rows.extra_finished()?,
+        checkpoints: run.checkpoints,
+        #[cfg(test)]
+        carried: run.carried,
+    };
+    match cuts
+        .into_iter()
+        .try_fold(seeded, |state, cut| state.cut(production, rows, cut))
+    {
+        ControlFlow::Continue(Departing { held, .. }) => Ok(ReplayStop {
+            held,
+            stop: Stop::End,
+        }),
+        ControlFlow::Break(stopped) => stopped,
+    }
+}
+
+struct Departing {
+    previous: FrameRecord,
+    station: StationWitness,
+    held: u64,
+    extra_finished: Vec<u64>,
+    checkpoints: Checkpoints,
     #[cfg(test)]
-    let mut carried = run.carried;
-    let extra_finished = rows.extra_finished()?;
-    let mut station = StationWitness::default();
-    let mut held = 0_u64;
-    for cut in cuts {
-        let current = rows.record(cut)?;
-        if current.video_frame == previous.video_frame.wrapping_add(1) {
-            Ok(())
-        } else {
-            Err(data_failure(Some(cut), "departure row join"))
-        }?;
+    carried: Option<Production>,
+}
+
+struct Received {
+    cut: u64,
+    current: FrameRecord,
+    input: Input,
+}
+
+impl Departing {
+    fn cut(
+        mut self,
+        production: &mut Production,
+        rows: &mut Rows<'_>,
+        cut: u64,
+    ) -> ControlFlow<Result<ReplayStop, Outcome>, Self> {
+        let received = self.received(production, rows, cut)?;
+        let restored = self.restore_point(production, rows, &received)?;
+        let direct = production.advance(SceneFrame::Departure(&received.input).into());
+        #[cfg(test)]
+        self.check_carried_owners(&received.input, &direct, cut);
+        if let Some(saved) = restored {
+            ReplayStop::refuse_on(
+                self.held,
+                replays_alike(saved, &received, &direct, production),
+            )?;
+            halted(rows.checked_checkpoint(cut.saturating_sub(1)))?;
+        }
+        let output = departed(direct, self.held, cut)?;
         let observed = crate::replay::departure::ReceivingCut {
-            previous: &previous,
+            previous: &self.previous,
+            current: &received.current,
+            cut,
+        };
+        let checked = self.station.check_outputs(production, &output, observed);
+        let verified = checked.and_then(|()| check_carried(production, &received.current, cut));
+        ReplayStop::refuse_on(self.held, verified)?;
+        ControlFlow::Continue(self.next(rows, received, &output))
+    }
+
+    fn received(
+        &self,
+        production: &Production,
+        rows: &mut Rows<'_>,
+        cut: u64,
+    ) -> ControlFlow<Result<ReplayStop, Outcome>, Received> {
+        let current = halted(rows.record(cut))?;
+        halted(
+            if current.video_frame == self.previous.video_frame.wrapping_add(1) {
+                Ok(())
+            } else {
+                Err(data_failure(Some(cut), "departure row join"))
+            },
+        )?;
+        let observed = crate::replay::departure::ReceivingCut {
+            previous: &self.previous,
             current: &current,
             cut,
         };
-        let input = departure_input(production, observed, &extra_finished)?;
+        let input = halted(departure_input(production, observed, &self.extra_finished))?;
         admit_departure(rows, &input);
-        let restore = rows.proving_checkpoints() || should_restore_shaft(run.checkpoints, &input);
-        let restored = if restore {
-            Some(shaft_checkpoint(production, cut)?)
+        ControlFlow::Continue(Received {
+            cut,
+            current,
+            input,
+        })
+    }
+
+    fn restore_point(
+        &self,
+        production: &Production,
+        rows: &Rows<'_>,
+        received: &Received,
+    ) -> ControlFlow<Result<ReplayStop, Outcome>, Option<Production>> {
+        let cut = received.cut;
+        let restored = if rows.proving_checkpoints()
+            || should_restore_shaft(self.checkpoints, &received.input)
+        {
+            Some(halted(shaft_checkpoint(production, cut))?)
         } else {
             None
         };
         #[cfg(test)]
         if rows.proving_checkpoints() && cut == tests::BLACKOUT_PUBLICATION_CUT {
-            tests::check_native_publication_rollback(production, &input, cut)?;
+            halted(tests::check_native_publication_rollback(
+                production,
+                &received.input,
+                cut,
+            ))?;
         }
-        let direct = production.advance(SceneFrame::Departure(&input).into());
-        #[cfg(test)]
-        if let Some(mut restored_owners) = carried.take() {
+        ControlFlow::Continue(restored)
+    }
+
+    fn next(self, rows: &mut Rows<'_>, received: Received, output: &ProductionOutputs) -> Self {
+        let Received { cut, current, .. } = received;
+        if let Some(work) = departure_work(output) {
+            rows.lag_work(cut, &current, work);
+        }
+        Self {
+            held: self.held.saturating_add(1),
+            previous: current,
+            ..self
+        }
+    }
+
+    #[cfg(test)]
+    fn check_carried_owners(
+        &mut self,
+        input: &Input,
+        direct: &Result<ProductionOutputs, ProductionFault>,
+        cut: u64,
+    ) {
+        if let Some(mut restored_owners) = self.carried.take() {
             let audio = restored_owners.transport().cloned();
             assert!(
-                restored_owners.advance(SceneFrame::Departure(&input).into()) == direct,
+                &restored_owners.advance(SceneFrame::Departure(input).into()) == direct,
                 "shaft cut {cut} changed its output after restoring held owners"
             );
             assert!(
@@ -159,47 +268,44 @@ pub(super) fn through(
                 "SHAFT_OWNERS cut {cut} preserved its queued audio after restore"
             ));
         }
-        if let Some(mut saved) = restored {
-            let replayed = saved.advance(SceneFrame::Departure(&input).into());
-            let failure = || Outcome::CheckpointFailure { cut };
-            match (replayed == direct, &saved == production) {
-                (true, true) => rows.checked_checkpoint(cut.saturating_sub(1))?,
-                _ => return Ok(ReplayStop::refused(held, failure())),
-            }
-        }
-        let output = match direct {
-            Ok(output) => output,
-            Err(ProductionFault::Unsupported(Unsupported::Departure(Fault::LandingSiteStart))) => {
-                return Ok(ReplayStop::refused(
-                    held,
-                    Outcome::Unsupported {
-                        cut: Some(cut),
-                        dependency: "Landing Site room entry and player placement".into(),
-                    },
-                ));
-            }
-            Err(fault) => {
-                return Err(data_failure(
-                    Some(cut),
-                    &format!("departure advance {}", crate::replay::failure_text(&fault)),
-                ));
-            }
-        };
-        let checked = station.check_outputs(production, &output, observed);
-        let verified = checked.and_then(|()| check_carried(production, &current, cut));
-        if let Err(why) = verified {
-            return Ok(ReplayStop::refused(held, why));
-        }
-        if let Some(work) = departure_work(&output) {
-            rows.lag_work(cut, &current, work);
-        }
-        held = held.saturating_add(1);
-        previous = current;
     }
-    Ok(ReplayStop {
-        held,
-        stop: Stop::End,
-    })
+}
+
+fn replays_alike(
+    mut saved: Production,
+    received: &Received,
+    direct: &Result<ProductionOutputs, ProductionFault>,
+    production: &Production,
+) -> Result<(), Outcome> {
+    let replayed = saved.advance(SceneFrame::Departure(&received.input).into());
+    if &replayed == direct && &saved == production {
+        Ok(())
+    } else {
+        Err(Outcome::CheckpointFailure { cut: received.cut })
+    }
+}
+
+fn departed(
+    direct: Result<ProductionOutputs, ProductionFault>,
+    held: u64,
+    cut: u64,
+) -> ControlFlow<Result<ReplayStop, Outcome>, ProductionOutputs> {
+    match direct {
+        Ok(output) => ControlFlow::Continue(output),
+        Err(ProductionFault::Unsupported(Unsupported::Departure(Fault::LandingSiteStart))) => {
+            ControlFlow::Break(Ok(ReplayStop::refused(
+                held,
+                Outcome::Unsupported {
+                    cut: Some(cut),
+                    dependency: "Landing Site room entry and player placement".into(),
+                },
+            )))
+        }
+        Err(fault) => ControlFlow::Break(Err(data_failure(
+            Some(cut),
+            &format!("departure advance {}", crate::replay::failure_text(&fault)),
+        ))),
+    }
 }
 
 fn departure_input(
@@ -249,19 +355,7 @@ fn playing_input(
 
 fn check_carried(production: &Production, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
     if let Some(run) = production.departure() {
-        let video = production
-            .video()
-            .ok_or_else(|| data_failure(Some(cut), "departure video"))?;
-        let progress = production
-            .world()
-            .progress
-            .as_ref()
-            .ok_or_else(|| data_failure(Some(cut), "departure progress"))?;
-        let clock = production
-            .world()
-            .frame_clock
-            .ok_or_else(|| data_failure(Some(cut), "departure clock"))?;
-        carry::check((run, video, progress, clock), current, cut)?;
+        carry::check(run, production, current, cut)?;
     }
     shaft::check_cartridge(production, current, cut)
 }

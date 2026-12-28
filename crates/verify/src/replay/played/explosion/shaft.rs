@@ -35,7 +35,12 @@ fn entry_at(flow: u16, cut: Cut) -> Option<blackout::Entry> {
     }
 }
 
-pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Content), Outcome> {
+pub(crate) struct ShaftSeed {
+    pub(crate) world: game::State,
+    pub(crate) content: Content,
+}
+
+pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<ShaftSeed, Outcome> {
     let image = crate::replay::cartridge::open(path)?;
     let crate::replay::cartridge::ContentWithPlaces { assets, places } =
         crate::replay::cartridge::with_places(&image)?;
@@ -78,23 +83,33 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
         },
         departure: game::production::played::departure::Content::from_cartridge(&assets),
     };
-    Ok((
-        world(
+    Ok(ShaftSeed {
+        world: world(
             shaft,
-            (video, cartridge, clock),
+            WorldOwners {
+                video,
+                cartridge,
+                clock,
+            },
             crate::replay::progress::decode(&record.wram)?,
         ),
         content,
-    ))
+    })
 }
 
-pub(crate) fn world(
+struct WorldOwners {
+    video: Box<game::state::video::Video>,
+    cartridge: Box<game::production::played::front_end::Cartridge>,
+    clock: game::production::played::frame::State,
+}
+
+fn world(
     shaft: Shaft,
-    (video, cartridge, clock): (
-        Box<game::state::video::Video>,
-        Box<game::production::played::front_end::Cartridge>,
-        game::production::played::frame::State,
-    ),
+    WorldOwners {
+        video,
+        cartridge,
+        clock,
+    }: WorldOwners,
     progress: session::progress::Progress,
 ) -> game::State {
     game::State {

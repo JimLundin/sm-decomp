@@ -64,6 +64,7 @@ use platform::{
 };
 use rooms::doors::{Doors, PassagePublication};
 use rows::{ReportSeed, RowLocation};
+use std::ops::ControlFlow;
 use std::path::Path;
 
 const ROOM_SEED: &[&str] = &[
@@ -142,12 +143,26 @@ impl ReplayStop {
         }
     }
 
+    fn refuse_on(held: u64, checked: Result<(), Outcome>) -> ControlFlow<Result<Self, Outcome>> {
+        match checked {
+            Ok(()) => ControlFlow::Continue(()),
+            Err(outcome) => ControlFlow::Break(Ok(Self::refused(held, outcome))),
+        }
+    }
+
     #[cfg(test)]
     const fn expected_end(held: u64) -> Self {
         Self {
             held,
             stop: Stop::End,
         }
+    }
+}
+
+fn halted<T>(result: Result<T, Outcome>) -> ControlFlow<Result<ReplayStop, Outcome>, T> {
+    match result {
+        Ok(value) => ControlFlow::Continue(value),
+        Err(outcome) => ControlFlow::Break(Err(outcome)),
     }
 }
 
