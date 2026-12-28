@@ -213,7 +213,7 @@ impl TrackState {
             MusicEvent::Timing {
                 duration,
                 articulation,
-            } => self.set_timing(*duration, articulation.as_ref()),
+            } => self.set_timing(duration.to_owned(), articulation.as_ref()),
 
             &MusicEvent::Tone(pitch) => self.pitch = pitch,
             &MusicEvent::Loudness(value) => self.loudness = Loudness(fractional(value)),
@@ -224,11 +224,17 @@ impl TrackState {
             &MusicEvent::Offset(offset) => self.offset = offset,
             &MusicEvent::MasterLoudness(value) => mix.set_master(Loudness(fractional(value))),
             &MusicEvent::Percussion(set) => mix.choose_percussion(set),
-            &MusicEvent::EchoMix {
-                ref voices,
+            MusicEvent::EchoMix {
+                voices,
                 left,
                 right,
-            } => mix.set_echo_mix(voices, EchoLevels { left, right }),
+            } => mix.set_echo_mix(
+                voices,
+                EchoLevels {
+                    left: left.to_owned(),
+                    right: right.to_owned(),
+                },
+            ),
 
             &MusicEvent::EchoSpace {
                 delay,

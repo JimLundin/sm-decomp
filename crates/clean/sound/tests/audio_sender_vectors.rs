@@ -9,7 +9,7 @@ use sound::{
     Admission, Content, CueAllowance, CueId, CueQueue, DemoPlayback, EchoWrites, EffectBank,
     EffectBankError, EffectBankRow, EffectDisposition, EffectOccasion, EffectOffer,
     EffectOfferResult, EffectRefusal, EffectSender, EffectService, EffectWork,
-    ExplosionSuppression, GroupState, Loudness, OfferCurrent, OfferPermission, Playback,
+    ExplosionSuppression, GroupState, Loudness, OfferCurrent, OfferPermission, OfferRule, Playback,
     ReleaseMemory, Request, ResidentMusicReply, SenderCheckpoint, SenderProgress, SenderState,
     SenderWork, SongMix, SongState, SoundGroup, Sounds, SoundsWaiting,
 };
@@ -383,11 +383,17 @@ fn check_land_bank(usual: EffectBankRow, touchdown: EffectBankRow) {
     assert_eq!(restored, &bank);
     assert_eq!(
         restored.resolve(EffectOffer::usual(CueId::Land)),
-        Ok((SoundGroup::Action, CueAllowance::One)),
+        Ok(OfferRule {
+            group: SoundGroup::Action,
+            allowance: CueAllowance::One,
+        }),
     );
     assert_eq!(
         restored.resolve(EffectOffer::new(CueId::Land, EffectOccasion::Touchdown)),
-        Ok((SoundGroup::Action, CueAllowance::Three)),
+        Ok(OfferRule {
+            group: SoundGroup::Action,
+            allowance: CueAllowance::Three,
+        }),
     );
 }
 

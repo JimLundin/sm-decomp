@@ -259,9 +259,9 @@ impl LiveState {
         } = cadence.effects.turn_plan();
         self.effect_turns(content, before)?;
         let opportunity = match turn {
-            ServiceTurn::Replies => {
-                EffectService::Ordinary(EnumMap::from_fn(|group| self.groups[group].reply))
-            }
+            ServiceTurn::Replies => EffectService::Ordinary(EnumMap::from_array(
+                self.groups.as_array().each_ref().map(|group| group.reply),
+            )),
             ServiceTurn::Held => EffectService::Held,
             ServiceTurn::Withheld => EffectService::Withheld,
         };
