@@ -677,37 +677,96 @@ impl Vector {
 
 pub(crate) fn check(vector: &Vector) {
     let InitialRoom {
-        mut installed,
-        mut carried,
+        installed,
+        carried,
         body,
     } = vector.start();
-    let mut saved = BTreeMap::<CheckpointName, Checkpoint>::new();
-    for (number, cut) in vector.cut.iter().enumerate() {
-        let label = format!("{} cut {}", vector.id.0, number.saturating_add(1));
-        if let Some(name) = &cut.restore {
-            let checkpoint = saved.get(name).expect("a restore names a saved checkpoint");
-            installed = checkpoint.installed.clone();
-            carried = toml::from_str(&checkpoint.carried).unwrap();
-            carried.blocks.admit_scroll(&no_reactions()).unwrap();
-        }
-        if let Some(load) = &cut.load {
-            let loaded = load.enter(&carried.blocks.screens, vector.before.downward_speed);
-            installed = loaded.installed;
-            carried = loaded.carried;
-        }
+    let start = Progress {
+        installed,
+        carried,
+        body,
+        saved: BTreeMap::new(),
+    };
+    let cuts = vector.cut.iter().enumerate();
+    let _ = cuts.fold(start, |state, (number, cut)| state.run(vector, number, cut));
+}
+
+fn cut_label(vector: &Vector, number: usize) -> String {
+    format!("{} cut {}", vector.id.0, number.saturating_add(1))
+}
+
+struct Progress {
+    installed: Installed,
+    carried: Carried,
+    body: BodySize,
+    saved: BTreeMap<CheckpointName, Checkpoint>,
+}
+
+impl Progress {
+    fn run(self, vector: &Vector, number: usize, cut: &Cut) -> Self {
+        let label = &cut_label(vector, number);
+        let Self {
+            installed,
+            carried,
+            body,
+            saved,
+        } = self.restored(cut).loaded(cut, vector.before.downward_speed);
         let inputs = cut.player.inputs(&carried);
-        let report = scope::report(&carried, &body, inputs.as_ref()).expect(&label);
+        let report = scope::report(&carried, &body, inputs.as_ref()).expect(label);
         if let Some(expected) = &cut.movement {
-            check_contacts(&label, expected, &geometric_contacts(&report));
+            check_contacts(label, expected, &geometric_contacts(&report));
         }
         let mut receivers = Receivers::new(&installed, carried.camera, cut.blocks);
-        carried = complete(&mut receivers, Candidate { carried, report }).expect(&label);
-        cut.expect.check(&label, &installed, &carried);
-        check_contacts(&label, &cut.requests, &receivers.requests);
-        assert_ordinary_visits(&label, &receivers.visits);
+        let completed = complete(&mut receivers, Candidate { carried, report }).expect(label);
+        cut.expect.check(label, &installed, &completed);
+        check_contacts(label, &cut.requests, &receivers.requests);
+        assert_ordinary_visits(label, &receivers.visits);
+        let mut progress = Self {
+            installed,
+            carried: completed,
+            body,
+            saved,
+        };
         if let Some(name) = &cut.save {
-            let _ = saved.insert(name.clone(), checkpoint(&installed, &carried));
+            progress.save(name);
         }
+        progress
+    }
+
+    fn restored(self, cut: &Cut) -> Self {
+        let Some(name) = &cut.restore else {
+            return self;
+        };
+        let checkpoint = self
+            .saved
+            .get(name)
+            .expect("a restore names a saved checkpoint");
+        let installed = checkpoint.installed.clone();
+        let carried: Carried = toml::from_str(&checkpoint.carried).unwrap();
+        carried.blocks.admit_scroll(&no_reactions()).unwrap();
+        Self {
+            installed,
+            carried,
+            ..self
+        }
+    }
+
+    fn loaded(self, cut: &Cut, downward_speed: u16) -> Self {
+        let Some(load) = &cut.load else {
+            return self;
+        };
+        let loaded = load.enter(&self.carried.blocks.screens, downward_speed);
+        Self {
+            installed: loaded.installed,
+            carried: loaded.carried,
+            ..self
+        }
+    }
+
+    fn save(&mut self, name: &CheckpointName) {
+        let _ = self
+            .saved
+            .insert(name.clone(), checkpoint(&self.installed, &self.carried));
     }
 }
 
