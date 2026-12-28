@@ -3,8 +3,8 @@ use data::level::AxisFlip;
 use game::state::video::{DisplaySettings, OAM_SPRITES, Oam, OamEntry, ObjectSelect, Registers};
 use types::Pair;
 
-fn words(values: impl IntoIterator<Item = u16>) -> Vec<u8> {
-    values.into_iter().flat_map(u16::to_le_bytes).collect()
+fn words(values: &[u16]) -> Vec<u8> {
+    values.iter().copied().flat_map(u16::to_le_bytes).collect()
 }
 
 pub(crate) fn oam_bytes(o: &Oam) -> Vec<u8> {
@@ -317,7 +317,7 @@ impl Sprite {
             Ok(Vec::from_iter(
                 self.placement()
                     .into_iter()
-                    .chain(words([size]))
+                    .chain(words(&[size]))
                     .chain(pixels),
             ))
         }
@@ -446,7 +446,7 @@ impl SpriteTile {
         let palette = cgram
             .get(self.colour..self.colour.wrapping_add(render::ROW_COLOURS))
             .ok_or_else(|| data_failure(None, "sprite colours"))?;
-        Ok(words(
+        let shown = Vec::from_iter(
             std::iter::once(used).chain(
                 palette
                     .iter()
@@ -454,7 +454,8 @@ impl SpriteTile {
                     .filter(|&(index, _)| used & (1 << index) != 0)
                     .map(|(_, &rgb)| rgb & 0x7fff),
             ),
-        ))
+        );
+        Ok(words(&shown))
     }
 }
 
