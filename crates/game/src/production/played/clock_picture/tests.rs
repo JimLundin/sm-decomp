@@ -1,8 +1,8 @@
 use super::{ClockPicture, CountdownPicture, Figures};
 
-fn numbered_figures() -> Figures {
+fn digit(tile: u16) -> data::spritemap::Spritemap {
     use data::spritemap::{Spritemap, SpritemapEntry};
-    let digit = |tile| Spritemap {
+    Spritemap {
         entries: Vec::from([SpritemapEntry {
             attributes: data::spritemap::SpriteAttributes {
                 tile,
@@ -10,10 +10,22 @@ fn numbered_figures() -> Figures {
             },
             ..Default::default()
         }]),
-    };
+    }
+}
+
+fn pieces(count: usize) -> data::spritemap::Spritemap {
+    data::spritemap::Spritemap {
+        entries: Vec::from_iter(core::iter::repeat_n(
+            data::spritemap::SpritemapEntry::default(),
+            count,
+        )),
+    }
+}
+
+fn numbered_figures() -> Figures {
     Figures {
         frame: digit(11),
-        digits: core::array::from_fn(|i| digit(u16::try_from(i).unwrap())),
+        digits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit),
     }
 }
 
@@ -81,13 +93,9 @@ fn zero() -> CountdownPicture {
 
 #[test]
 fn only_a_kept_clock_skips_art_checks_and_refusals_preserve_both_pictures() {
-    use data::spritemap::{Spritemap, SpritemapEntry};
-    let pieces = |n| Spritemap {
-        entries: Vec::from_iter(core::iter::repeat_n(SpritemapEntry::default(), n)),
-    };
     let art = Figures {
         frame: pieces(1),
-        digits: core::array::from_fn(|digit| pieces(if digit == 9 { 65_536 } else { 1 })),
+        digits: [1, 1, 1, 1, 1, 1, 1, 1, 1, 65_536].map(pieces),
     };
     let mut clock = ClockPicture {
         prepared: Vec::from([[1; 5]]),
