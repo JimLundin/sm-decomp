@@ -1739,12 +1739,17 @@ fn labels(vector: &DrawingVector) -> Labels {
         .iter()
         .filter_map(|check| check.after.lines())
         .flatten();
-    let mut labels = Labels::new();
-    for label in given.chain(expected).flat_map(|row| &row.looks) {
-        let next = u16::try_from(labels.len()).expect("few labels");
-        let _ = labels
-            .entry(label.clone())
-            .or_insert_with(|| Look::unflipped(Picture::new(next).expect("a picture")));
+    given
+        .chain(expected)
+        .flat_map(|row| &row.looks)
+        .fold(Labels::new(), |labels, label| with_label(labels, label))
+}
+
+fn with_label(mut labels: Labels, label: &str) -> Labels {
+    let next = u16::try_from(labels.len()).expect("few labels");
+    if !labels.contains_key(label) {
+        let look = Look::unflipped(Picture::new(next).expect("a picture"));
+        let _ = labels.insert(label.to_owned(), look);
     }
     labels
 }
