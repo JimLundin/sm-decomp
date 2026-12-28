@@ -548,10 +548,10 @@ fn resumed(vector: &Vector, completed: &BTreeMap<String, Fixture>) -> Fixture {
     let Some(prior) = &vector.continues else {
         return Fixture::from_sample(vector);
     };
-    let Some(fixture) = completed.get(prior) else {
+    let Some(&fixture) = completed.get(prior) else {
         panic!("{}: {prior} has not run", vector.id);
     };
-    *fixture
+    fixture
 }
 
 fn opportunities(vector: &Vector, fixture: &mut Fixture) -> Vec<MusicRequest> {

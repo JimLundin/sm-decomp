@@ -23,7 +23,7 @@ impl ElevatorReach {
     pub fn wait(self, light: ScreenLight) -> Result<WaitPasses, AdmissionFault> {
         if matches!(light, ScreenLight::Lit(level) if level != Level::BLACK) {
             WaitPasses::new(self.hold)
-                .filter(|wait| *wait == WaitPasses::WHOLE)
+                .filter(|&wait| wait == WaitPasses::WHOLE)
                 .ok_or(AdmissionFault::Hold)
         } else {
             Err(AdmissionFault::Light)

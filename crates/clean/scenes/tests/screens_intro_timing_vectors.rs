@@ -523,9 +523,9 @@ impl Work {
 }
 
 fn scene(initial: &Initial, start: &WorkStart) -> IntroState {
-    let WorkStart {
+    let &WorkStart {
         stage, dissolve, ..
-    } = *start;
+    } = start;
     let page = match (
         initial.prior_picture.and_then(|p| p.page),
         &initial.text_sounds,
@@ -690,7 +690,7 @@ enum Shown {
 impl Shown {
     fn record(&self) -> PictureRecord {
         match self {
-            Self::Prior(record) => *record,
+            &Self::Prior(record) => record,
             Self::Published(frame) => {
                 let art = frame.room.as_ref().and_then(art_of);
                 PictureRecord {

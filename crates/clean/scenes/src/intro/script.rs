@@ -6,8 +6,8 @@ pub type Step = program::Step<IntroPictures>;
 struct PictureTurn;
 
 impl program::Owner<IntroPictures> for PictureTurn {
-    fn frames(&self, hold: &Frames) -> Frames {
-        *hold
+    fn frames(&self, &hold: &Frames) -> Frames {
+        hold
     }
 
     fn carry_out(&mut self, _: &NoRow) -> Flow {

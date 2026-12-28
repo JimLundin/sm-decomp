@@ -201,10 +201,10 @@ impl State {
             }
         };
         ran.handed.iter().find_map(|event| match event {
-            program::Event::Show {
-                shows: Keystroke::Letter(letter),
+            &program::Event::Show {
+                shows: &Keystroke::Letter(letter),
                 ..
-            } => Some(*letter),
+            } => Some(letter),
             program::Event::Show {
                 shows: Keystroke::Pause,
                 ..

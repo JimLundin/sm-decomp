@@ -127,8 +127,8 @@ fn text_updates(report: &IntroReport) -> Vec<TextTiles> {
         .events
         .iter()
         .filter_map(|event| {
-            if let IntroEvent::TextUpdates(tiles) = event {
-                Some(*tiles)
+            if let &IntroEvent::TextUpdates(tiles) = event {
+                Some(tiles)
             } else {
                 None
             }
@@ -159,8 +159,8 @@ fn discovery_requests(report: &IntroReport) -> Vec<DiscoveryRequest> {
         .events
         .iter()
         .filter_map(|event| {
-            if let IntroEvent::Discovery(request) = event {
-                Some(*request)
+            if let &IntroEvent::Discovery(request) = event {
+                Some(request)
             } else {
                 None
             }
