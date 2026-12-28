@@ -1,8 +1,4 @@
-use super::{
-    compare::{Observation, Row, played_rows, recorded_rows},
-    data_failure,
-    result::Outcome,
-};
+use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{self, WramWord};
 use camera::VerticalFraction;
 use camera::{
@@ -213,30 +209,82 @@ const SAMUS_Y: AxisWords = AxisWords {
     sub: 0x0afc,
 };
 
-const OBSERVATIONS: [Row<Camera, u16, u16>; 9] = [
-    Row::new("view.x.pixel", VIEW_X.pixel, |c| c.position().x.pixel().0),
-    Row::new("view.x.fraction", VIEW_X.sub, |c| c.position().x.sub()),
-    Row::new("view.y.pixel", VIEW_Y.pixel, |c| c.position().y.pixel().0),
-    Row::new("view.y.fraction", VIEW_Y.sub, |c| c.position().y.sub()),
-    Row::new("remembered.x.pixel", SEEN_X.pixel, |c| c.seen().x.pixel().0),
-    Row::new("remembered.x.fraction", SEEN_X.sub, |c| c.seen().x.sub()),
-    Row::new("remembered.y.pixel", SEEN_Y.pixel, |c| c.seen().y.pixel().0),
-    Row::new("remembered.y.fraction", SEEN_Y.sub, |c| c.seen().y.sub()),
-    Row::new("vertical-fraction", VERTICAL_FRACTION, |c| {
-        c.vertical_fraction().0
-    }),
-];
+struct AxisReading {
+    pixel: u16,
+    fraction: u16,
+}
+
+impl AxisReading {
+    fn recorded(wram: &[u8], offsets: AxisWords) -> Result<Self, Outcome> {
+        Ok(Self {
+            pixel: word(wram, offsets.pixel)?,
+            fraction: word(wram, offsets.sub)?,
+        })
+    }
+
+    fn played(value: types::Fixed) -> Self {
+        let (pixel, fraction) = value.words();
+        Self { pixel, fraction }
+    }
+}
+
+struct CameraReading {
+    view: Pair<AxisReading>,
+    remembered: Pair<AxisReading>,
+    vertical_fraction: VerticalFraction,
+}
+
+impl CameraReading {
+    fn observations(self) -> [Observation; 9] {
+        let VerticalFraction(vertical) = self.vertical_fraction;
+        [
+            quantity("camera.view.x.pixel", self.view.x.pixel),
+            quantity("camera.view.x.fraction", self.view.x.fraction),
+            quantity("camera.view.y.pixel", self.view.y.pixel),
+            quantity("camera.view.y.fraction", self.view.y.fraction),
+            quantity("camera.remembered.x.pixel", self.remembered.x.pixel),
+            quantity("camera.remembered.x.fraction", self.remembered.x.fraction),
+            quantity("camera.remembered.y.pixel", self.remembered.y.pixel),
+            quantity("camera.remembered.y.fraction", self.remembered.y.fraction),
+            quantity("camera.vertical-fraction", vertical),
+        ]
+    }
+}
 
 fn quantity(name: &str, value: u16) -> Observation {
-    Observation::quantity(format!("camera.{name}"), i64::from(value))
+    Observation::quantity(name, i64::from(value))
 }
 
 pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
-    recorded_rows(&OBSERVATIONS, |offset| word(wram, *offset), quantity)
+    let recorded = CameraReading {
+        view: Pair {
+            x: AxisReading::recorded(wram, VIEW_X)?,
+            y: AxisReading::recorded(wram, VIEW_Y)?,
+        },
+        remembered: Pair {
+            x: AxisReading::recorded(wram, SEEN_X)?,
+            y: AxisReading::recorded(wram, SEEN_Y)?,
+        },
+        vertical_fraction: VerticalFraction(word(wram, VERTICAL_FRACTION)?),
+    };
+    Ok(Vec::from(recorded.observations()))
 }
 
 pub(crate) fn initial(state: &Camera) -> Vec<Observation> {
-    played_rows(&OBSERVATIONS, state, quantity)
+    let view = state.position();
+    let remembered = state.seen();
+    let played = CameraReading {
+        view: Pair {
+            x: AxisReading::played(view.x),
+            y: AxisReading::played(view.y),
+        },
+        remembered: Pair {
+            x: AxisReading::played(remembered.x),
+            y: AxisReading::played(remembered.y),
+        },
+        vertical_fraction: state.vertical_fraction(),
+    };
+    Vec::from(played.observations())
 }
 
 #[cfg(test)]

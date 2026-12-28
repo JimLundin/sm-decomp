@@ -37,45 +37,9 @@ impl Observation {
     }
 }
 
-pub(super) struct Row<S, R, V> {
-    name: &'static str,
-    recorded: R,
-    played: fn(&S) -> V,
-}
-
-impl<S, R, V> Row<S, R, V> {
-    pub(crate) const fn new(name: &'static str, recorded: R, played: fn(&S) -> V) -> Self {
-        Self {
-            name,
-            recorded,
-            played,
-        }
-    }
-}
-
-pub(super) fn recorded_rows<S, R, V, E>(
-    rows: &[Row<S, R, V>],
-    mut read: impl FnMut(&R) -> Result<V, E>,
-    encode: impl Fn(&str, V) -> Observation,
-) -> Result<Vec<Observation>, E> {
-    rows.iter()
-        .map(|row| Ok(encode(row.name, read(&row.recorded)?)))
-        .collect()
-}
-
 pub(crate) struct ObservationLanes<T> {
     pub(crate) expected: T,
     pub(crate) actual: T,
-}
-
-pub(super) fn played_rows<S, R, V>(
-    rows: &[Row<S, R, V>],
-    state: &S,
-    encode: impl Fn(&str, V) -> Observation,
-) -> Vec<Observation> {
-    rows.iter()
-        .map(|row| encode(row.name, (row.played)(state)))
-        .collect()
 }
 
 pub(super) fn encode<T: serde::Serialize + ?Sized>(
