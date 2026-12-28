@@ -119,18 +119,26 @@ pub(crate) fn expected(
 ) -> Result<Vec<Observation>, Outcome> {
     let wram = &current.wram;
     let remaining = word(wram, REMAINING)?;
-    let mut fields = Vec::from([
-        remaining_observation(remaining),
-        phase_observation(word(wram, PHASE)?),
-    ]);
-    if remaining != 0 {
-        fields.push(kind_observation(Some(kind(word(wram, KIND)?)?))?);
-    }
+    let shown = [
+        Some(remaining_observation(remaining)),
+        Some(phase_observation(word(wram, PHASE)?)),
+        shaking_kind(wram, remaining)?,
+    ];
     let state = word(&previous.wram, source::GAME_STATE)?;
-    if finished(previous) && finished(current) && matches!(state, PLAY_FADING_IN | PLAY) {
-        played_fields(previous, current, front_layer, fields)
+    let played =
+        if finished(previous) && finished(current) && matches!(state, PLAY_FADING_IN | PLAY) {
+            played_fields(previous, current, front_layer)?
+        } else {
+            Vec::new()
+        };
+    Ok(shown.into_iter().flatten().chain(played).collect())
+}
+
+fn shaking_kind(wram: &[u8], remaining: u16) -> Result<Option<Observation>, Outcome> {
+    if remaining == 0 {
+        Ok(None)
     } else {
-        Ok(fields)
+        kind_observation(Some(kind(word(wram, KIND)?)?)).map(Some)
     }
 }
 
@@ -138,38 +146,28 @@ fn played_fields(
     previous: &FrameRecord,
     current: &FrameRecord,
     front_layer: FrontLayer,
-    mut fields: Vec<Observation>,
 ) -> Result<Vec<Observation>, Outcome> {
     let wram = &current.wram;
     let remaining = word(wram, REMAINING)?;
-    if matches!(front_layer, FrontLayer::Quake) {
-        fields.push(offset_observation("quake.front", Some(front(wram)?)));
-    }
-    fields.push(offset_observation(
-        "quake.back",
-        Some(back(&previous.wram, wram)?),
-    ));
+    let front = match front_layer {
+        FrontLayer::Quake => Some(offset_observation("quake.front", Some(front(wram)?))),
+        FrontLayer::Flyby => None,
+    };
+    let back = offset_observation("quake.back", Some(back(&previous.wram, wram)?));
     let before = word(&previous.wram, REMAINING)?;
-    if (remaining != 0 || before != 0) && word(wram, KIND)? >= REACHES_ACTORS {
-        fields.push(actors_observation(Some(door_shake(wram)?))?);
-    }
-    Ok(fields)
+    let actors = if (remaining != 0 || before != 0) && word(wram, KIND)? >= REACHES_ACTORS {
+        Some(actors_observation(Some(door_shake(wram)?))?)
+    } else {
+        None
+    };
+    Ok([front, Some(back), actors].into_iter().flatten().collect())
 }
 
 fn front(wram: &[u8]) -> Result<Offset, Outcome> {
+    let [[scroll_x, scroll_y], ..] = source::REG_BG_SCROLL;
     Ok(Offset {
-        x: past(
-            wram,
-            source::REG_BG_SCROLL[0][0],
-            LAYER1_X,
-            source::BG1_X_OFFSET,
-        )?,
-        y: past(
-            wram,
-            source::REG_BG_SCROLL[0][1],
-            LAYER1_Y,
-            source::BG1_Y_OFFSET,
-        )?,
+        x: past(wram, scroll_x, LAYER1_X, source::BG1_X_OFFSET)?,
+        y: past(wram, scroll_y, LAYER1_Y, source::BG1_Y_OFFSET)?,
     })
 }
 
@@ -181,15 +179,16 @@ fn back(previous: &[u8], wram: &[u8]) -> Result<Offset, Outcome> {
             past(wram, scroll, place, offset)
         }
     };
+    let [_, [scroll_x, scroll_y], ..] = source::REG_BG_SCROLL;
     Ok(Offset {
         x: axis(
-            source::REG_BG_SCROLL[1][0],
+            scroll_x,
             source::LAYER2_SCROLL_X,
             source::LAYER2_X_POS,
             source::BG2_X_OFFSET,
         )?,
         y: axis(
-            source::REG_BG_SCROLL[1][1],
+            scroll_y,
             source::LAYER2_SCROLL_Y,
             source::LAYER2_Y_POS,
             source::BG2_Y_OFFSET,
