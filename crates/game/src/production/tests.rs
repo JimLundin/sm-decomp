@@ -286,19 +286,30 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
         ),
         Err(AdmissionFault::RulesChanged)
     );
-    let mut corrupted = production.save().unwrap();
-    let mut bytes = corrupted.state.into_vec();
+    let saved = production.save().unwrap();
+    let mut bytes = saved.state.into_vec();
     let _ = bytes.pop();
-    corrupted.state = canonical::CheckpointBytes::from_raw(bytes);
+    let corrupted = super::SavedProduction {
+        state: canonical::CheckpointBytes::from_raw(bytes),
+        ..saved
+    };
     let MovementFixture {
-        content: mut changed_content,
-        rules: mut changed_rules,
+        content: loaded_content,
+        rules: loaded_rules,
         ..
     } = movement();
-    let content_values = &mut changed_content;
-    content_values.movement = Some(Box::new(movement_content(Wrapping(6))));
-    let rule_values = &mut changed_rules;
-    rule_values.camera.extra += Wrapping(1);
+    let changed_content = Content {
+        movement: Some(Box::new(movement_content(Wrapping(6)))),
+        ..loaded_content
+    };
+    let camera = loaded_rules.camera;
+    let changed_rules = Rules {
+        camera: ::camera::Rules {
+            extra: camera.extra + Wrapping(1),
+            ..camera
+        },
+        ..loaded_rules
+    };
     let different = Production::admit(
         movement_seed(fixtures::samus()),
         changed_content.clone(),

@@ -142,7 +142,7 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
 
 #[test]
 fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
-    let mut content = bare_content();
+    let content = bare_content();
     let mut flight = State::start(
         standalone_flight_seed(player::health::State {
             energy: EnergyAmount::ZERO,
@@ -179,6 +179,13 @@ fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
     );
     let empty = (reached, data::spritemap::Spritemap::default());
     let unused = (unused_key, data::spritemap::Spritemap::default());
+    let with_pictures = |pictures| Zebes {
+        art: data::assets::zebes::Art {
+            pictures,
+            ..content.art.clone()
+        },
+        ..content.clone()
+    };
     for pictures in [
         Vec::new(),
         Vec::from_iter([empty.clone()]),
@@ -186,19 +193,25 @@ fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
         Vec::from_iter([empty, valid.clone()]),
         Vec::from_iter([valid.clone(), valid.clone()]),
     ] {
-        content.art.pictures = pictures;
-        assert_eq!(flight.draw(&content, &report), Err(super::Fault::Sprite));
+        assert_eq!(
+            flight.draw(&with_pictures(pictures), &report),
+            Err(super::Fault::Sprite)
+        );
         assert_eq!(flight.oam, Oam::default());
     }
     let untouched = flight.clone();
-    content.art.pictures = Vec::from_iter([valid.clone(), unused.clone(), unused.clone()]);
-    assert_eq!(flight.draw(&content, &report), Ok(()));
+    let first_valid = with_pictures(Vec::from_iter([
+        valid.clone(),
+        unused.clone(),
+        unused.clone(),
+    ]));
+    assert_eq!(flight.draw(&first_valid, &report), Ok(()));
     let [first, second, ..] = &flight.oam.low;
     assert_eq!([first.x, second.x], [23, 61]);
     assert_eq!([first.y, second.y], [37, 79]);
 
     let mut reordered = untouched;
-    content.art.pictures = Vec::from_iter([unused.clone(), unused, valid]);
-    assert_eq!(reordered.draw(&content, &report), Ok(()));
+    let last_valid = with_pictures(Vec::from_iter([unused.clone(), unused, valid]));
+    assert_eq!(reordered.draw(&last_valid, &report), Ok(()));
     assert_eq!(reordered.oam, flight.oam);
 }
