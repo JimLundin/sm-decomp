@@ -318,10 +318,10 @@ impl SenderCheckpoint {
     #[must_use]
     pub fn new(current: OfferCurrent) -> Self {
         Self {
-            senders: EnumMap::from_fn(|_| SenderState {
+            senders: EnumMap::from_array(SoundGroup::IN_TURN_ORDER.map(|_| SenderState {
                 queue: CueQueue::default(),
                 progress: SenderProgress::Ready,
-            }),
+            })),
             request_lines: EnumMap::from_array([Request::Absent, Request::Absent, Request::Absent]),
             current,
         }

@@ -14,7 +14,7 @@ use super::{
     SenderProgress, SenderState, SongFixture, SongMix, SongState, SoundGroup, Sounds,
     StagedProtection, StagedRow, State, TimbreId, TrackContent, TrackPosition, TrackState, Vectors,
     VoiceId, agree, content, ep, fresh_state, mp, music_reply, nz, play, roundtrip, silent_song,
-    song, vectors,
+    single_effect, song, vectors,
 };
 pub(crate) use frames::frame_vector;
 pub(crate) use resident::resident_vector;
@@ -131,13 +131,11 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
             reply: Request::Absent,
             playback,
         },
-        content: content(
-            BTreeMap::from([(
-                cue,
-                EffectClip {
-                    parts: Vec::from_iter(std::iter::repeat_n(part, parts)),
-                },
-            )]),
+        content: single_effect(
+            cue,
+            EffectClip {
+                parts: Vec::from_iter(std::iter::repeat_n(part, parts)),
+            },
             Vec::new(),
         ),
         occupied: row.occupied.clone(),
@@ -276,7 +274,7 @@ fn shaft_explosion_plays_one_finite_ambient_part() {
             loop_start: None,
         }]),
     };
-    let content = content(BTreeMap::from([(cue, clip)]), Vec::new());
+    let content = single_effect(cue, clip, Vec::new());
     let offer = EffectWork::Offer(EffectOffer::usual(cue));
     let group = SoundGroup::Ambient;
     play(&mut state, &content, &[offer], ONE_EFFECT_TURN);
@@ -313,7 +311,10 @@ fn staged_content() -> Content {
         }]),
     };
     content(
-        BTreeMap::from([(CueId::Footstep, clip.clone()), (CueId::Door, clip)]),
+        [CueId::Footstep, CueId::Door]
+            .into_iter()
+            .map(|cue| (cue, clip.clone()))
+            .collect(),
         Vec::new(),
     )
 }
