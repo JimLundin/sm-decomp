@@ -44,7 +44,21 @@ fn echo_space_changes_the_filter_on_a_song_turn() {
             MusicEvent::Complete,
         ])]),
     }];
-    let song = SongState {
+    let song = starting_song(pitch);
+    let mut admitted_song = (crate::Admission {
+        timbres: 1,
+        echo_delay: 2,
+    })
+    .song(song, &content)
+    .unwrap();
+    turn(&mut admitted_song);
+    assert_eq!(Some(admitted_song.mix.echo_delay), row.after_delay);
+    assert_eq!(Some(admitted_song.mix.feedback), row.after_feedback);
+    assert_eq!(Some(admitted_song.mix.filter), row.after_filter);
+}
+
+fn starting_song(pitch: MusicalPitch) -> SongState {
+    SongState {
         tracks: Vec::from([TrackState {
             position: TrackPosition::Root { cursor: 0 },
             note: MusicTurns(NonZeroU8::MIN),
@@ -69,15 +83,5 @@ fn echo_space_changes_the_filter_on_a_song_turn() {
             filter: 0,
             echo_enabled: EchoWrites::Disabled,
         },
-    };
-    let mut admitted_song = (crate::Admission {
-        timbres: 1,
-        echo_delay: 2,
-    })
-    .song(song, &content)
-    .unwrap();
-    turn(&mut admitted_song);
-    assert_eq!(Some(admitted_song.mix.echo_delay), row.after_delay);
-    assert_eq!(Some(admitted_song.mix.feedback), row.after_feedback);
-    assert_eq!(Some(admitted_song.mix.filter), row.after_filter);
+    }
 }
