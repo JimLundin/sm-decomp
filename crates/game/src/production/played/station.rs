@@ -187,6 +187,19 @@ pub(super) struct OwnerInputs {
     pub(super) palette: Palettes,
 }
 
+impl super::frame::State {
+    const fn finish_flyby(&mut self, random: shared_random::RandomSequence) {
+        let Self {
+            count,
+            finished_frames,
+            random: drawn,
+        } = self.after(rooms::doors::Finishing::Finished, random);
+        self.count = count;
+        self.finished_frames = finished_frames;
+        self.random = drawn;
+    }
+}
+
 impl OwnerInputs {
     const fn resume_random(&mut self, number: shared_random::RandomNumber) {
         self.random = shared_random::RandomSequence { number };
@@ -238,6 +251,15 @@ impl PopulationTurn for Population<'_> {
     }
 }
 
+fn population_hit(hit: actors::population::roster::FrameHit) -> Result<play::PopulationHit, Fault> {
+    types::WholeEnergy::new(hit.worth)
+        .map(|worth| play::PopulationHit {
+            hit: hit.hit,
+            worth,
+        })
+        .ok_or(Fault::Actor(ActorFault::STATION_STATE))
+}
+
 impl Enemies {
     fn receipt(
         self,
@@ -251,17 +273,7 @@ impl Enemies {
             sound_offers,
             overlay,
         } = population;
-        let hit = frame
-            .hit
-            .map(|hit| {
-                types::WholeEnergy::new(hit.worth)
-                    .map(|worth| play::PopulationHit {
-                        hit: hit.hit,
-                        worth,
-                    })
-                    .ok_or(Fault::Actor(ActorFault::STATION_STATE))
-            })
-            .transpose()?;
+        let hit = frame.hit.map(population_hit).transpose()?;
         let deferred = Deferred {
             doors: frame.door_runs(),
             lights: overlay.and_then(|turn| turn.lights),
@@ -402,6 +414,25 @@ impl super::State {
 }
 
 impl Population<'_> {
+    fn run_warning(
+        &self,
+        state: actors::warning::state::WarningState,
+        mode: actors::warning::WarningTurnMode,
+    ) -> Result<warning::Output, Fault> {
+        let room = self.state;
+        let loaded = self
+            .content
+            .warning
+            .as_ref()
+            .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?;
+        warning::run(
+            state,
+            loaded,
+            (self.clock, mode),
+            (&room.passage.doors, &room.palette),
+        )
+    }
+
     fn ridley_turn(
         &self,
         passage: RidleyPassage,
@@ -464,18 +495,7 @@ impl Population<'_> {
         let warning = station
             .actors
             .warning_for_turn()
-            .map(|state| {
-                let loaded = content
-                    .warning
-                    .as_ref()
-                    .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?;
-                warning::run(
-                    state,
-                    loaded,
-                    (clock, running.warning_mode(self.timing)),
-                    (&room.passage.doors, &room.palette),
-                )
-            })
+            .map(|state| self.run_warning(state, running.warning_mode(self.timing)))
             .transpose()?;
         let inputs = TurnInputs {
             ridley: ridley.as_ref(),
@@ -666,7 +686,7 @@ impl super::State {
         self.palette = palette;
         self.prepare_room_palette(room_video, passing.timing);
         self.quake = quake;
-        *clock = clock.after(rooms::doors::Finishing::Finished, random);
+        clock.finish_flyby(random);
         Ok(FlybyOutput {
             effects: effects.offers,
             effect_writes: effects.writes,
