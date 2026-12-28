@@ -140,8 +140,39 @@ pub(crate) fn reference_content() -> EncounterContent {
     }
 }
 
-type BrainShow = (usize, Frames, ClipImage);
-type BurstShow = (i8, Frames, BurstImage);
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
+struct BrainShow {
+    step: usize,
+    hold: Frames,
+    image: ClipImage,
+}
+
+impl fmt::Debug for BrainShow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("")
+            .field(&self.step)
+            .field(&self.hold)
+            .field(&self.image)
+            .finish()
+    }
+}
+
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
+struct BurstShow {
+    step: i8,
+    hold: Frames,
+    image: BurstImage,
+}
+
+impl fmt::Debug for BurstShow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("")
+            .field(&self.step)
+            .field(&self.hold)
+            .field(&self.image)
+            .finish()
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -169,7 +200,7 @@ enum Picture {
     Brain(BrainShow),
     Ring {
         path: RingPath,
-        show: (usize, Frames, ClipImage, u16, u16, u16, u16),
+        show: RingObservation,
     },
     Bursts {
         small_low: BurstShow,
@@ -179,7 +210,7 @@ enum Picture {
     Draw(Vec<DrawDoc>),
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Deserialize, PartialEq, Eq)]
 struct RingObservation {
     step: usize,
     hold: Frames,
@@ -218,7 +249,11 @@ impl Cut {
             .drawings
             .iter()
             .find(|drawing| drawing.art == Art::MotherBrain)?;
-        Some((step_of(brain.breath), brain.breath.hold, drawing.image))
+        Some(BrainShow {
+            step: step_of(brain.breath),
+            hold: brain.breath.hold,
+            image: drawing.image,
+        })
     }
 
     fn check_brain(&self, expected: Option<BrainShow>, label: &str) {
@@ -259,36 +294,34 @@ impl Cut {
             }
             None => BurstImage::Blank(EmptyPicture::Blank),
         };
-        Some((burst_step_of(burst.clip), burst.clip.hold, image))
+        Some(BurstShow {
+            step: burst_step_of(burst.clip),
+            hold: burst.clip.hold,
+            image,
+        })
     }
 }
 
 impl Picture {
     fn check(&self, cut: &Cut, label: &str) {
         match self {
-            Self::Brain(show) => assert_eq!(cut.brain(), Some(*show), "{label} brain"),
+            Self::Brain(show) => assert_eq!(cut.brain().as_ref(), Some(show), "{label} brain"),
             Self::Ring { path, show } => {
-                let &(step, hold, image, x, fraction_x, y, fraction_y) = show;
-                let expected = RingObservation {
-                    step,
-                    hold,
-                    image,
-                    x,
-                    fraction_x,
-                    y,
-                    fraction_y,
-                };
-                assert_eq!(cut.ring(*path), Some(expected), "{label} ring");
+                assert_eq!(cut.ring(*path).as_ref(), Some(show), "{label} ring");
             }
             Self::Bursts {
                 small_low,
                 large_center,
                 brain,
             } => {
-                assert_eq!(cut.burst(BurstPlace::Low), Some(*small_low), "{label} low");
                 assert_eq!(
-                    cut.burst(BurstPlace::Centre),
-                    Some(*large_center),
+                    cut.burst(BurstPlace::Low).as_ref(),
+                    Some(small_low),
+                    "{label} low"
+                );
+                assert_eq!(
+                    cut.burst(BurstPlace::Centre).as_ref(),
+                    Some(large_center),
                     "{label} centre"
                 );
                 cut.check_brain(brain.as_ref().copied(), label);
