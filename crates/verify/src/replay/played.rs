@@ -1517,7 +1517,7 @@ impl<'a> Run<'a> {
         actual.push(frame::random_observation(live.clock.random));
         expected.extend(frame::expected(&current.wram)?);
         actual.extend(frame::actual(live.clock));
-        if self.witnesses.front_end()?.hud_visible(place) {
+        if self.witnesses.front_end()?.is_hud_visible(place) {
             expected.extend(hud::parts(super::hud::native_fields(&current.wram)?));
             expected.extend(hud::countdown(super::hud::countdown_origin(
                 &current.wram,

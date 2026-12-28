@@ -431,7 +431,7 @@ impl Run {
         observed: ObservedCut<'_>,
     ) -> Option<Vec<scenes::intro::CutPermissions>> {
         let intro = self.timing.intro_permissions();
-        if !intro.covers(&self.row, observed.cut) {
+        if !intro.is_covering(&self.row, observed.cut) {
             return None;
         }
         let declarations = intro.declarations(observed.cut);
@@ -652,7 +652,7 @@ impl Run {
         if !self
             .timing
             .intro_permissions()
-            .covers(&self.row, observed.cut)
+            .is_covering(&self.row, observed.cut)
         {
             return Ok(());
         }
@@ -764,7 +764,7 @@ impl Run {
         if self
             .timing
             .intro_permissions()
-            .covers(&self.row, observed.cut)
+            .is_covering(&self.row, observed.cut)
             && is_draw_boundary(observed.cut)
         {
             pairs.expected.push(Observation::quantity(
