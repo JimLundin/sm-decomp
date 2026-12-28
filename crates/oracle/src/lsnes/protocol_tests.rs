@@ -9,21 +9,26 @@ use std::process::{Command, Output, Stdio};
 
 fn unconfigured(_: &mut Command) {}
 
+fn unclaimed(directory: PathBuf) -> Option<std::io::Result<PathBuf>> {
+    match std::fs::create_dir(&directory) {
+        Ok(()) => Some(Ok(directory)),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => None,
+        Err(error) => Some(Err(error)),
+    }
+}
+
 pub(crate) struct Sandbox(PathBuf);
 
 impl Sandbox {
     pub(crate) fn new() -> Self {
         let tmp = std::env::temp_dir();
         let process = std::process::id();
-        for attempt in 0..=u64::MAX {
-            let directory = tmp.join(format!("oracle-protocol-{process}-{attempt}"));
-            match std::fs::create_dir(&directory) {
-                Ok(()) => return Self(directory),
-                Err(error) if error.kind() == ErrorKind::AlreadyExists => (),
-                Err(error) => panic!("create protocol test directory: {error}"),
-            }
-        }
-        panic!("exhausted protocol test directory names")
+        let directory = (0..=u64::MAX)
+            .map(|attempt| tmp.join(format!("oracle-protocol-{process}-{attempt}")))
+            .find_map(unclaimed)
+            .expect("exhausted protocol test directory names")
+            .expect("create protocol test directory");
+        Self(directory)
     }
 
     pub(crate) fn path(&self) -> &Path {
