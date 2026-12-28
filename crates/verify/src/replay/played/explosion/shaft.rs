@@ -182,19 +182,19 @@ pub(crate) fn check_cartridge(
     let Some(state) = production.escape() else {
         return Ok(());
     };
-    if !matches!(state, State::Shaft(_) | State::Cinematics(_)) {
-        return Ok(());
-    }
-    let image = production
-        .battery()
-        .ok_or_else(|| data_failure(Some(cut), "departure cartridge"))?;
-    if image.as_slice() == current.sram.as_ref() {
-        Ok(())
+    if matches!(state, State::Shaft(_) | State::Cinematics(_)) {
+        let image = production
+            .battery()
+            .ok_or_else(|| data_failure(Some(cut), "departure cartridge"))?;
+        if image.as_slice() == current.sram.as_ref() {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
+                cut,
+                field: "departure.cartridge".into(),
+            })
+        }
     } else {
-        Err(Outcome::Difference {
-            cut,
-            field: "departure.cartridge".into(),
-        })
-    }?;
-    Ok(())
+        Ok(())
+    }
 }
