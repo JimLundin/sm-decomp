@@ -99,7 +99,7 @@ impl Admission {
             .first()
             .into_iter()
             .flatten()
-            .find(|event| is_boundary(event));
+            .find_map(boundary);
         matches!(first_boundary, Some(event) if is_note(event))
             && track
                 .phrases
@@ -162,7 +162,7 @@ impl Admission {
             && part.spans.iter().all(|span| self.can_admit_span(span))
     }
     fn can_admit_span(self, span: &EffectSpan) -> bool {
-        self.has_timbre(span.timbre) && allows_pitch_motion(span.pitch, span.motion.as_ref())
+        self.has_timbre(span.timbre) && can_move_pitch(span.pitch, span.motion.as_ref())
     }
     pub(crate) fn song(
         self,
@@ -241,8 +241,22 @@ impl VoiceClaims {
         Ok(admitted)
     }
 }
-const fn is_boundary(event: &MusicEvent) -> bool {
-    is_note(event) || matches!(event, MusicEvent::Repeat { .. } | MusicEvent::Complete)
+const fn boundary(event: &MusicEvent) -> Option<&MusicEvent> {
+    match event {
+        MusicEvent::Tone(_)
+        | MusicEvent::Sustain
+        | MusicEvent::Repeat { .. }
+        | MusicEvent::Complete => Some(event),
+        MusicEvent::Timing { .. }
+        | MusicEvent::Timbre(_)
+        | MusicEvent::Loudness(_)
+        | MusicEvent::Ramp { .. }
+        | MusicEvent::MasterLoudness(_)
+        | MusicEvent::Offset(_)
+        | MusicEvent::EchoMix { .. }
+        | MusicEvent::EchoSpace { .. }
+        | MusicEvent::Percussion(_) => None,
+    }
 }
 const fn is_note(event: &MusicEvent) -> bool {
     matches!(event, MusicEvent::Tone(_) | MusicEvent::Sustain)
@@ -333,7 +347,7 @@ fn admit_requests(
         }
     }
 }
-const fn allows_pitch_motion(pitch: EffectPitch, motion: Option<&PitchMotion>) -> bool {
+const fn can_move_pitch(pitch: EffectPitch, motion: Option<&PitchMotion>) -> bool {
     !matches!(motion, Some(slide) if slide.target.get() <= pitch.get())
 }
 
@@ -371,7 +385,7 @@ fn admit_live_voice(
     voices: &mut BTreeSet<EffectVoiceId>,
 ) -> Result<EffectVoiceId, Inadmissible> {
     if live.cursor > part.graph.spans.len()
-        || !allows_pitch_motion(live.pitch, live.motion.as_ref())
+        || !can_move_pitch(live.pitch, live.motion.as_ref())
         || !voices.insert(live.voice)
     {
         Err(Inadmissible::LivePart)

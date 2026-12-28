@@ -10,9 +10,10 @@ bounded_quantity! {
 
 impl EffectPitch {
     pub const PRENOTE: Self = Self(Bounded::LOWEST);
+    const HIGHEST: Self = Self(Bounded::HIGHEST);
 
     #[must_use]
     pub fn carry(self, value: u8) -> Self {
-        Self::new(self.get().saturating_add(value)).unwrap_or(Self(Bounded::HIGHEST))
+        Self::new(self.get().saturating_add(value)).unwrap_or(Self::HIGHEST)
     }
 }
