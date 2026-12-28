@@ -140,18 +140,17 @@ impl BurstTiming {
 }
 
 pub(super) fn track(pointer: u16, timer: u16, loops: u16) -> Option<NativeBurstTrack> {
-    let timing = match pointer {
-        0xccdb => return Some(NativeBurstTrack::waiting(BurstGroup::First, timer)),
-        0xccf5 => return Some(NativeBurstTrack::waiting(BurstGroup::Middle, timer)),
-        0xcd1b => return Some(NativeBurstTrack::waiting(BurstGroup::Last, timer)),
-        0xce1b => return Some(NativeBurstTrack::waiting(BurstGroup::Final, timer)),
-        0xccdf..=0xccf3 => BurstTiming::FIRST,
-        0xccfd..=0xcd15 => BurstTiming::MIDDLE,
-        0xcd23..=0xcd33 => BurstTiming::LAST,
-        0xce1f..=0xce33 => BurstTiming::FINAL,
-        _ => return None,
-    };
-    timing.track(pointer, timer, loops)
+    match pointer {
+        0xccdb => Some(NativeBurstTrack::waiting(BurstGroup::First, timer)),
+        0xccf5 => Some(NativeBurstTrack::waiting(BurstGroup::Middle, timer)),
+        0xcd1b => Some(NativeBurstTrack::waiting(BurstGroup::Last, timer)),
+        0xce1b => Some(NativeBurstTrack::waiting(BurstGroup::Final, timer)),
+        0xccdf..=0xccf3 => BurstTiming::FIRST.track(pointer, timer, loops),
+        0xccfd..=0xcd15 => BurstTiming::MIDDLE.track(pointer, timer, loops),
+        0xcd23..=0xcd33 => BurstTiming::LAST.track(pointer, timer, loops),
+        0xce1f..=0xce33 => BurstTiming::FINAL.track(pointer, timer, loops),
+        _ => None,
+    }
 }
 
 fn native_point(record: &FrameRecord, offset: usize) -> Result<PositionWords, Outcome> {

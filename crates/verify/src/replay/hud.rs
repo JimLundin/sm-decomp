@@ -170,17 +170,23 @@ pub(crate) fn expected_countdown_start(
     end: &[u8],
 ) -> Result<Option<hud::StartTime>, Outcome> {
     if byte(start, COUNTDOWN_STATUS)? != 0 || byte(end, COUNTDOWN_STATUS)? == 0 {
-        return Ok(None);
+        Ok(None)
+    } else {
+        whole_second_start(end).map(Some)
     }
-    if digits(end, COUNTDOWN_HUNDREDTHS)? != 0 {
-        return Err(countdown_unsupported("start past whole seconds"));
+}
+
+#[cfg(test)]
+fn whole_second_start(end: &[u8]) -> Result<hud::StartTime, Outcome> {
+    if digits(end, COUNTDOWN_HUNDREDTHS)? == 0 {
+        hud::StartTime::new(
+            digits(end, COUNTDOWN_MINUTES)?,
+            digits(end, COUNTDOWN_SECONDS)?,
+        )
+        .ok_or_else(|| countdown_unsupported("time past its seconds"))
+    } else {
+        Err(countdown_unsupported("start past whole seconds"))
     }
-    hud::StartTime::new(
-        digits(end, COUNTDOWN_MINUTES)?,
-        digits(end, COUNTDOWN_SECONDS)?,
-    )
-    .map(Some)
-    .ok_or_else(|| countdown_unsupported("time past its seconds"))
 }
 
 #[cfg(test)]
@@ -195,6 +201,31 @@ fn mini_map_power(wram: &[u8]) -> Result<MiniMapPower, Outcome> {
     })
 }
 
+fn hud_tile(wram: &[u8], cell: u16) -> Result<Tile, Outcome> {
+    let value = word(wram, 0xc608_usize.saturating_add(usize::from(cell) * 2))?;
+    if value & 0x2000 == 0 {
+        Err(data_failure(None, "HUD priority"))
+    } else {
+        let colours = ColourSet::new(
+            u8::try_from((value >> 10) & 7).map_err(|_| data_failure(None, "HUD colours"))?,
+        )
+        .ok_or_else(|| data_failure(None, "HUD colours"))?;
+        Ok(Tile::new(look(value)?, colours))
+    }
+}
+
+fn selection(
+    selected: Option<Selectable>,
+    one_shot: Option<Selectable>,
+) -> Result<Selection, Outcome> {
+    match (selected, one_shot) {
+        (None, None) => Ok(Selection::None),
+        (Some(i), None) => Ok(Selection::Item(i)),
+        (Some(i), Some(j)) if i == j => Ok(Selection::OneShot(i)),
+        _ => Err(data_failure(None, "HUD one-shot relation")),
+    }
+}
+
 pub(crate) fn decode_state(wram: &[u8]) -> Result<HudState, Outcome> {
     let first = word(wram, 0xc608)?;
     let mut grid = HudGrid::filled(Tile::new(
@@ -202,27 +233,9 @@ pub(crate) fn decode_state(wram: &[u8]) -> Result<HudState, Outcome> {
         ColourSet::new(0).ok_or_else(|| data_failure(None, "HUD colours"))?,
     ));
     for cell in 0_u16..96 {
-        let value = word(wram, 0xc608_usize.saturating_add(usize::from(cell) * 2))?;
-        if value & 0x2000 == 0 {
-            return Err(data_failure(None, "HUD priority"));
-        }
-        let colours = ColourSet::new(
-            u8::try_from((value >> 10) & 7).map_err(|_| data_failure(None, "HUD colours"))?,
-        )
-        .ok_or_else(|| data_failure(None, "HUD colours"))?;
-        grid.set(
-            place(cell % 32, cell / 32),
-            Tile::new(look(value)?, colours),
-        );
+        grid.set(place(cell % 32, cell / 32), hud_tile(wram, cell)?);
     }
-    let selected = item(word(wram, 0x09d2)?)?;
-    let one_shot = item(word(wram, 0x0a04)?)?;
-    let selection = match (selected, one_shot) {
-        (None, None) => Selection::None,
-        (Some(i), None) => Selection::Item(i),
-        (Some(i), Some(j)) if i == j => Selection::OneShot(i),
-        _ => return Err(data_failure(None, "HUD one-shot relation")),
-    };
+    let selection = selection(item(word(wram, 0x09d2)?)?, item(word(wram, 0x0a04)?)?)?;
     Ok(HudState {
         countdown: countdown_origin(wram)?,
         grid,
@@ -283,12 +296,7 @@ pub(crate) fn status(end: &[u8]) -> Result<HudStatus, Outcome> {
             reserve: Reserve {
                 energy: whole(0x09d6)?,
                 capacity: whole(0x09d4)?,
-                mode: match word(end, 0x09c0)? {
-                    0 => ReserveMode::NoTank,
-                    1 => ReserveMode::Automatic,
-                    2 => ReserveMode::Manual,
-                    _ => return Err(data_failure(None, "HUD reserve mode")),
-                },
+                mode: reserve_mode(word(end, 0x09c0)?)?,
             },
             ammunition: enum_map! {
                 Ammo::Missiles => stock(0x09c6)?,
@@ -297,6 +305,16 @@ pub(crate) fn status(end: &[u8]) -> Result<HudStatus, Outcome> {
             },
         },
     })
+}
+
+#[cfg(test)]
+fn reserve_mode(raw: u16) -> Result<ReserveMode, Outcome> {
+    match raw {
+        0 => Ok(ReserveMode::NoTank),
+        1 => Ok(ReserveMode::Automatic),
+        2 => Ok(ReserveMode::Manual),
+        _ => Err(data_failure(None, "HUD reserve mode")),
+    }
 }
 
 pub(crate) fn map_collection(wram: &[u8]) -> Result<hud::AreaMap, Outcome> {
