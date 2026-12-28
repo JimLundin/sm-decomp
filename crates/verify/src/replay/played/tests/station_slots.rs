@@ -456,7 +456,7 @@ fn warning_restores_only_a_live_english_position_in_the_admitted_program() {
                 .unwrap();
             let saved = run.production.save().unwrap();
             let restored = run.production.restore_from(&saved).unwrap();
-            assert_eq!(restored, run.production);
+            assert!(restored == run.production, "restored production");
             let snapshot = RoomAdmission::into_room(restored).unwrap();
             let running = |at| {
                 Running(Cursor {
