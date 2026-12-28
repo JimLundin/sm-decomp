@@ -15,25 +15,32 @@ use types::{
 };
 
 struct Content {
-    upright: Radius,
+    rules: MovementRules,
     eligible: Vec<Hitbox>,
 }
 impl Content {
+    const UPRIGHT: Radius = Pair {
+        x: Wrapping(5),
+        y: Wrapping(21),
+    };
+
     fn imported() -> Self {
-        let upright = Pair {
-            x: Wrapping(5),
-            y: Wrapping(21),
-        };
+        let upright = Self::UPRIGHT;
         assert!(upright.x.0 > 0 && upright.y.0 > 0);
         Self {
-            upright,
+            rules: MovementRules::default(),
             eligible: Vec::new(),
         }
     }
-    fn body(&self, _pose: Pose) -> Radius {
-        self.upright
+    fn body(_pose: Pose) -> Radius {
+        Self::UPRIGHT
     }
 }
+
+fn no_cannon_heading(_: Pose) -> Option<FiringDirection> {
+    None
+}
+
 fn floor(row: u16) -> Block {
     if row >= 12 { Block::Solid } else { Block::Air }
 }
@@ -81,7 +88,7 @@ fn complete_ordinary_call_and_publication_lifetimes() {
         ..restored
     };
     caller.travels.refresh();
-    let mut body = |pose| content.body(pose);
+    let mut body = Content::body;
     let headings = |_| Some(FiringDirection::Right);
     let frame = MovementFrame {
         view_left: Wrapping(0),
@@ -98,11 +105,13 @@ fn complete_ordinary_call_and_publication_lifetimes() {
         parity: Parity::Even,
         cannon_heading: &headings,
     };
-    let rules = MovementRules::default();
     let moves = caller
         .samus
         .moves(player::movement::MovementTurn::new(
-            &frame, &mut body, &content, &rules,
+            &frame,
+            &mut body,
+            &content,
+            &content.rules,
         ))
         .unwrap();
     assert_eq!(moves.position_after_moves().x, Wrapping(0x002B_4000));
@@ -182,7 +191,7 @@ fn on_ground(jump_held: JumpHeld, x: Fixed, action: Action) -> Samus {
 #[test]
 fn first_ordinary_cut_after_the_getaway_releases() {
     let content = Content::imported();
-    let mut body = |pose| content.body(pose);
+    let mut body = Content::body;
     let frame = MovementFrame {
         view_left: Wrapping(0),
         getaway_slowdown: player::movement::GetawaySlowdown::NONE,
@@ -196,13 +205,15 @@ fn first_ordinary_cut_after_the_getaway_releases() {
         elevator: player::movement::ElevatorMotion::Held,
         parity: Parity::Even,
         animation_ends: None,
-        cannon_heading: &|_| None,
+        cannon_heading: &no_cannon_heading,
     };
-    let rules = MovementRules::default();
     let mut samus = on_ground(HELD_5, Wrapping(0x0026_4000), Action::Running);
     let moves = samus
         .moves(player::movement::MovementTurn::new(
-            &frame, &mut body, &content, &rules,
+            &frame,
+            &mut body,
+            &content,
+            &content.rules,
         ))
         .unwrap();
     let signal = samus.react(moves, None).unwrap();
@@ -218,12 +229,7 @@ fn first_ordinary_cut_after_the_getaway_releases() {
     let prior = signal.travelled;
     assert_eq!(prior[Direction::Right], TravelDistance(Wrapping(0x3000)));
 
-    let start = continue_after_restore(&mut samus, prior, |restored| {
-        let mut body_of = |pose| content.body(pose);
-        let turn = player::movement::MovementTurn::new(&frame, &mut body_of, &content, &rules);
-        let start_moves = restored.moves(turn).unwrap();
-        restored.react(start_moves, None).unwrap()
-    });
+    let start = continue_after_restore(&mut samus, prior, &frame, &content);
     assert_eq!(start.travelled, TravelledDistances::fresh().travels);
     assert_eq!(samus.getaway, Getaway::Travelling(Side::Left));
     assert_eq!(start.pose_change, Some(samus.pose));
@@ -243,12 +249,7 @@ fn first_ordinary_cut_after_the_getaway_releases() {
         }]),
         ..content
     };
-    let release = continue_after_restore(&mut samus, start.travelled, |resumed| {
-        let mut wall_body = |pose| wall.body(pose);
-        let turn = player::movement::MovementTurn::new(&frame, &mut wall_body, &wall, &rules);
-        let release_moves = resumed.moves(turn).unwrap();
-        resumed.react(release_moves, None).unwrap()
-    });
+    let release = continue_after_restore(&mut samus, start.travelled, &frame, &wall);
     assert_eq!(samus.getaway, Getaway::Idle);
     assert_eq!(samus.run.speed, types::ZERO);
     assert_eq!(samus.run.dash, types::ZERO);
@@ -266,7 +267,9 @@ fn first_ordinary_cut_after_the_getaway_releases() {
         pad: button::JUMP,
         ..frame
     };
-    let next_turn = player::movement::MovementTurn::new(&next_frame, &mut body, &wall, &rules);
+    let mut next_body = Content::body;
+    let next_turn =
+        player::movement::MovementTurn::new(&next_frame, &mut next_body, &wall, &wall.rules);
     let next_moves = samus.moves(next_turn).unwrap();
     let continued = samus
         .react_after_draw(next_moves, None, JumpButton::Up)
@@ -282,7 +285,8 @@ fn first_ordinary_cut_after_the_getaway_releases() {
 fn continue_after_restore(
     samus: &mut Samus,
     preceding: player::movement::DirectionalTravels,
-    play: impl Fn(&mut Samus) -> player::movement::Outcome,
+    frame: &MovementFrame<'_>,
+    content: &Content,
 ) -> player::movement::Outcome {
     let saved = Checkpoint {
         samus: *samus,
@@ -291,6 +295,12 @@ fn continue_after_restore(
     };
     let mut restored: Checkpoint = toml::from_str(&toml::to_string(&saved).unwrap()).unwrap();
     assert_eq!(restored.travels.travels, preceding);
+    let play = |actor: &mut Samus| {
+        let mut body = Content::body;
+        let turn = player::movement::MovementTurn::new(frame, &mut body, content, &content.rules);
+        let moves = actor.moves(turn).unwrap();
+        actor.react(moves, None).unwrap()
+    };
     let resumed = play(&mut restored.samus);
     let uninterrupted = play(samus);
     assert_eq!(restored.samus, *samus);
@@ -400,9 +410,6 @@ const AFTER_PASSAGE: [AfterPassage; 7] = [
 #[test]
 fn an_active_frame_after_a_passage_counts_against_the_last_draw() {
     let content = Content::imported();
-    let mut body = |pose| content.body(pose);
-    let headings = |_| None;
-    let rules = MovementRules::default();
     for case in &AFTER_PASSAGE {
         let frame = MovementFrame {
             view_left: Wrapping(0),
@@ -417,14 +424,21 @@ fn an_active_frame_after_a_passage_counts_against_the_last_draw() {
             animation_ends: None,
             elevator: player::movement::ElevatorMotion::Held,
             parity: Parity::Even,
-            cannon_heading: &headings,
+            cannon_heading: &no_cannon_heading,
         };
         let mut drawn = standing(case.start);
-        let turn = player::movement::MovementTurn::new(&frame, &mut body, &content, &rules);
+        let mut body = Content::body;
+        let turn = player::movement::MovementTurn::new(&frame, &mut body, &content, &content.rules);
         let moves = drawn.moves(turn).unwrap();
         let _ = drawn.react_after_draw(moves, None, case.last_draw).unwrap();
         let mut ordinary = standing(case.start);
-        let next_turn = player::movement::MovementTurn::new(&frame, &mut body, &content, &rules);
+        let mut ordinary_body = Content::body;
+        let next_turn = player::movement::MovementTurn::new(
+            &frame,
+            &mut ordinary_body,
+            &content,
+            &content.rules,
+        );
         let continued_moves = ordinary.moves(next_turn).unwrap();
         let _ = ordinary.react(continued_moves, None).unwrap();
         let name = case.name;
@@ -444,9 +458,7 @@ fn an_active_frame_after_a_passage_counts_against_the_last_draw() {
 #[test]
 fn a_passage_then_an_active_frame_keep_one_history() {
     let content = Content::imported();
-    let mut body = |pose| content.body(pose);
-    let headings = |_| None;
-    let rules = MovementRules::default();
+    let mut body = Content::body;
     let mut history = DrawnJumpHistory {
         jump_held: HELD_5,
         last_draw: JumpButton::Held,
@@ -467,11 +479,14 @@ fn a_passage_then_an_active_frame_keep_one_history() {
         animation_ends: None,
         elevator: player::movement::ElevatorMotion::Held,
         parity: Parity::Even,
-        cannon_heading: &headings,
+        cannon_heading: &no_cannon_heading,
     };
     let moves = samus
         .moves(player::movement::MovementTurn::new(
-            &frame, &mut body, &content, &rules,
+            &frame,
+            &mut body,
+            &content,
+            &content.rules,
         ))
         .unwrap();
     let _ = samus
