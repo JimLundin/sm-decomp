@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::rows::RowLocation;
 use super::{colours, seed_controller};
 use crate::replay::landing_site;
@@ -52,31 +54,37 @@ fn assert_room_palette(
     const COLOUR_BYTES: usize = size_of::<u16>();
     const PREPARED_PALETTE_END: usize = PREPARED_PALETTE_START + CGRAM_COLOURS * COLOUR_BYTES;
 
-    let Some(prepared_bytes) = current
+    let prepared_bytes = current
         .wram
-        .get(PREPARED_PALETTE_START..PREPARED_PALETTE_END)
-    else {
-        panic!("cut {cut} prepared palette is incomplete");
-    };
-    let (prepared_words, _) = prepared_bytes.as_chunks::<COLOUR_BYTES>();
+        .get(PREPARED_PALETTE_START..PREPARED_PALETTE_END);
+    assert_ne!(
+        prepared_bytes, None,
+        "cut {cut} prepared palette is incomplete"
+    );
+    let (prepared_words, _) = prepared_bytes.unwrap().as_chunks::<COLOUR_BYTES>();
     let prepared = prepared_words
         .first_chunk::<CGRAM_COLOURS>()
         .expect("checked prepared palette extent");
-    let Ok(physical): Result<&[u16; CGRAM_COLOURS], _> = current.cgram.as_ref().try_into() else {
-        panic!("cut {cut} physical palette has the wrong extent");
-    };
-    for (slot, (actual, &expected)) in video.memory.cgram.iter().zip(physical).enumerate() {
+    let physical: Option<&[u16; CGRAM_COLOURS]> = current.cgram.as_ref().try_into().ok();
+    assert_ne!(
+        physical, None,
+        "cut {cut} physical palette has the wrong extent"
+    );
+    for (slot, (actual, &expected)) in video.memory.cgram.iter().zip(physical.unwrap()).enumerate()
+    {
         if colours::is_slot_shown(slot) {
-            assert!(
-                *actual == CgramWord(expected),
+            assert_eq!(
+                actual,
+                &CgramWord(expected),
                 "cut {cut} physical palette at slot {slot}"
             );
         }
     }
     for (slot, (actual, &expected)) in video.batch.cgram.iter().zip(prepared).enumerate() {
         if colours::is_slot_shown(slot) {
-            assert!(
-                *actual == CgramWord(u16::from_le_bytes(expected)),
+            assert_eq!(
+                actual,
+                &CgramWord(u16::from_le_bytes(expected)),
                 "cut {cut} prepared palette at slot {slot}"
             );
         }
