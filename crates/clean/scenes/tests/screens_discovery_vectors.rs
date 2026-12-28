@@ -57,11 +57,25 @@ struct SceneRows {
     burst_at: u16,
     rise_at: u16,
     baby: Vec<PictureRow>,
-    fragment: Vec<(i32, i32, i32, Vec<i32>)>,
-    drop: Vec<(i32, Vec<i32>)>,
+    fragment: Vec<FragmentRow>,
+    drop: Vec<DropRow>,
     splash: Vec<PictureRow>,
     shatter: String,
     cry: String,
+}
+
+#[derive(Deserialize)]
+struct FragmentRow {
+    x: i32,
+    y: i32,
+    drift: i32,
+    steps: Vec<i32>,
+}
+
+#[derive(Deserialize)]
+struct DropRow {
+    drift: i32,
+    steps: Vec<i32>,
 }
 
 #[derive(Deserialize)]
@@ -405,21 +419,21 @@ fn scene(rows: &SceneRows, names: &mut Names) -> DiscoveryScene {
         .fragment
         .iter()
         .enumerate()
-        .map(|(index, (x, y, drift, steps))| FragmentContent {
+        .map(|(index, row)| FragmentContent {
             sprite: names.sprite(&format!("Fragment{index}")),
-            anchor: point(*x, *y),
-            drift: offset(*drift),
-            track: track(steps),
+            anchor: point(row.x, row.y),
+            drift: offset(row.drift),
+            track: track(&row.steps),
         })
         .collect();
     let droplets = rows
         .drop
         .iter()
         .enumerate()
-        .map(|(index, (drift, steps))| DropletContent {
+        .map(|(index, row)| DropletContent {
             sprite: names.sprite(&format!("Droplet{index}")),
-            drift: offset(*drift),
-            track: track(steps),
+            drift: offset(row.drift),
+            track: track(&row.steps),
         })
         .collect();
     DiscoveryScene {

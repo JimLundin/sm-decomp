@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use core::fmt::Debug;
+use core::fmt::{self, Debug};
 use core::num;
 use std::collections::BTreeMap;
 
@@ -109,7 +109,24 @@ struct SceneRow {
     colours: Option<BTreeMap<String, String>>,
 }
 
-type DrawRow = (String, i32, i32, String);
+#[derive(Deserialize, PartialEq, Eq)]
+struct DrawRow {
+    subject: String,
+    x: i32,
+    y: i32,
+    colours: String,
+}
+
+impl fmt::Debug for DrawRow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("")
+            .field(&self.subject)
+            .field(&self.x)
+            .field(&self.y)
+            .field(&self.colours)
+            .finish()
+    }
+}
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(untagged)]
@@ -118,17 +135,24 @@ enum PlaceRow {
     Word(String),
 }
 
-type BurstRow = (BurstId, i16, f64, f64, u8);
+#[derive(Deserialize)]
+struct BurstRow {
+    id: BurstId,
+    update: i16,
+    x: f64,
+    y: f64,
+    sample: u8,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Snapshot {
     stage: Option<String>,
-    pose: Option<(u8, u16, f64, f64)>,
+    pose: Option<PoseRow>,
     level: Option<u8>,
     fade: Option<u8>,
     age: Option<u32>,
-    sky: Option<(f64, f64, BackdropFrame)>,
+    sky: Option<SkyRow>,
     bursts: Option<Vec<BurstRow>>,
     view: Option<String>,
     hold: Option<u16>,
@@ -157,7 +181,28 @@ struct Output {
 #[serde(deny_unknown_fields)]
 struct FlashRow {
     style: String,
-    center: (f64, f64),
+    center: CenterRow,
+}
+
+#[derive(Deserialize)]
+struct CenterRow {
+    x: f64,
+    y: f64,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+struct PoseRow {
+    angle: u8,
+    zoom: u16,
+    x: f64,
+    y: f64,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+struct SkyRow {
+    large: f64,
+    small: f64,
+    frame: BackdropFrame,
 }
 
 impl Vector {
@@ -446,7 +491,7 @@ fn view_of(name: &str) -> PlaneView {
     }
 }
 
-fn pose_of((angle, zoom, x, y): (u8, u16, f64, f64)) -> PlanePose {
+fn pose_of(PoseRow { angle, zoom, x, y }: PoseRow) -> PlanePose {
     PlanePose {
         angle: PlaneAngle(angle),
         zoom: PlaneZoom::new(zoom).expect("a zoom of 0 to 32,767"),
@@ -490,7 +535,12 @@ fn cursor_at_update(track: &BurstTrack, update: i16) -> program::Cursor {
     cursor
 }
 
-fn burst_of(&(id, update, x, y, _): &BurstRow, scene: &ExplosionScene) -> Burst {
+fn burst_of(
+    &BurstRow {
+        id, update, x, y, ..
+    }: &BurstRow,
+    scene: &ExplosionScene,
+) -> Burst {
     Burst {
         id,
         cursor: cursor_at_update(&scene.tracks[id.group], update),
@@ -526,7 +576,7 @@ fn state_of(snapshot: &Snapshot, scene: &ExplosionScene) -> ExplosionState {
         },
         age: PictureAge(snapshot.age.unwrap_or(0)),
         asteroids: match snapshot.sky {
-            Some((large, small, _)) => enum_map! {
+            Some(SkyRow { large, small, .. }) => enum_map! {
                 AsteroidField::Large => subpixels(large),
                 AsteroidField::Small => subpixels(small),
             },
@@ -616,12 +666,12 @@ fn subject_drawing<'scene>(
 }
 
 fn draw_row(draw: &SceneDrawDescription) -> DrawRow {
-    (
-        subject_name(draw.subject),
-        i32::from(draw.place.x),
-        i32::from(draw.place.y),
-        draw.colours.name.clone(),
-    )
+    DrawRow {
+        subject: subject_name(draw.subject),
+        x: i32::from(draw.place.x),
+        y: i32::from(draw.place.y),
+        colours: draw.colours.name.clone(),
+    }
 }
 
 fn place_rows(request: usize, frame: &SpriteFrame) -> Vec<PlaceRow> {
@@ -728,7 +778,13 @@ fn described_bursts(draws: &[SceneDrawDescription]) -> Vec<DescribedBurst> {
         .collect()
 }
 
-fn expected_sky((large, small, frame): (f64, f64, BackdropFrame)) -> SkyReading {
+fn expected_sky(
+    SkyRow {
+        large,
+        small,
+        frame,
+    }: SkyRow,
+) -> SkyReading {
     SkyReading {
         large: subpixels(large),
         small: subpixels(small),
@@ -738,9 +794,9 @@ fn expected_sky((large, small, frame): (f64, f64, BackdropFrame)) -> SkyReading 
 
 fn expected_bursts(rows: &[BurstRow], scene: &ExplosionScene) -> Vec<BurstReading> {
     rows.iter()
-        .map(|row @ &(_, _, _, _, sample)| BurstReading {
+        .map(|row| BurstReading {
             burst: burst_of(row, scene),
-            sample: num::NonZeroU8::new(sample)
+            sample: num::NonZeroU8::new(row.sample)
                 .map(|nonzero| DrawingReference(nonzero.to_string())),
         })
         .collect()
@@ -777,13 +833,13 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
         .flatten()
         .cloned()
         .map(SceneEvent::Music);
-    let flash = output.flash.iter().map(|flash| {
-        let (x, y) = flash.center;
-        SceneEvent::StartStationFlash {
+    let flash = output
+        .flash
+        .iter()
+        .map(|flash| SceneEvent::StartStationFlash {
             style: StationFlashStyle(flash.style.clone()),
-            center: point(x, y),
-        }
-    });
+            center: point(flash.center.x, flash.center.y),
+        });
     let map_writes =
         output
             .map_writes

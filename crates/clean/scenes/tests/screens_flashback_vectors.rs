@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use core::num;
+use core::{fmt, num};
 use enum_map::{Enum, EnumMap};
 use std::collections::BTreeMap;
 
@@ -156,8 +156,43 @@ struct ExpectDoc {
     output: Option<OutputDoc>,
 }
 
-type DrawDoc = (String, u16, u16, u8, u8);
-type BurstArtDoc = (String, String, u8);
+#[derive(Deserialize, PartialEq, Eq)]
+struct DrawDoc {
+    name: String,
+    x: u16,
+    y: u16,
+    image: u8,
+    palette: u8,
+}
+
+impl fmt::Debug for DrawDoc {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("")
+            .field(&self.name)
+            .field(&self.x)
+            .field(&self.y)
+            .field(&self.image)
+            .field(&self.palette)
+            .finish()
+    }
+}
+
+#[derive(Deserialize, PartialEq, Eq)]
+struct BurstArtDoc {
+    name: String,
+    family: String,
+    image: u8,
+}
+
+impl fmt::Debug for BurstArtDoc {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("")
+            .field(&self.name)
+            .field(&self.family)
+            .field(&self.image)
+            .finish()
+    }
+}
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Default)]
 #[serde(deny_unknown_fields)]
@@ -480,13 +515,13 @@ fn draw_doc(drawing: FightDrawing) -> DrawDoc {
         Art::Ring(path) => ring_name(path).to_owned(),
         Art::FlashbackBurst { place, .. } => burst_name(place).to_owned(),
     };
-    (
+    DrawDoc {
         name,
-        drawing.at.x.0,
-        drawing.at.y.0,
-        drawing.image.0,
-        drawing.palette.0,
-    )
+        x: drawing.at.x.0,
+        y: drawing.at.y.0,
+        image: drawing.image.0,
+        palette: drawing.palette.0,
+    }
 }
 
 fn knockback_doc(knockback: RingKnockback) -> RingHitDoc {
@@ -542,11 +577,11 @@ fn burst_art_doc(drawing: FightDrawing) -> Option<BurstArtDoc> {
         BurstSize::Small => "Small",
         BurstSize::Large => "Large",
     };
-    Some((
-        burst_name(place).to_owned(),
-        family.to_owned(),
-        drawing.image.0,
-    ))
+    Some(BurstArtDoc {
+        name: burst_name(place).to_owned(),
+        family: family.to_owned(),
+        image: drawing.image.0,
+    })
 }
 
 fn output_doc(
