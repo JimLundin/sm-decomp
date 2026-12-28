@@ -354,9 +354,16 @@ fn no_control_exit((): ()) -> Exit {
 }
 
 fn title_exit(cue: timeline_title::Cue) -> Exit {
-    let timeline_title::Cue::Exit(stage) = cue else {
-        panic!("only a title way out hands on");
-    };
+    match cue {
+        timeline_title::Cue::Exit(stage) => title_stage_exit(stage),
+        timeline_title::Cue::Load
+        | timeline_title::Cue::Prepare
+        | timeline_title::Cue::StartCountdown
+        | timeline_title::Cue::CountOrLeave => panic!("only a title way out hands on"),
+    }
+}
+
+fn title_stage_exit(stage: TitleStage) -> Exit {
     match stage {
         TitleStage::DemoBegins => Exit::Demo,
         TitleStage::FileSelectBegins => Exit::FileSelect,
