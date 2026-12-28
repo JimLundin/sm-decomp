@@ -27,14 +27,15 @@ impl FlashbackLoad {
 
     pub fn turn(&mut self, rooms: &FlashbackRooms, her: &mut IntroActor) -> Option<CollisionGrid> {
         if self.done == FlashbackLoadProgress::Placed {
-            return None;
+            None
+        } else {
+            let start = self.start;
+            let content = rooms.of(start);
+            let mut grid = content.clone();
+            show_intro_room(&mut grid, RoomCue::Opens { start, content });
+            place_samus_in_intro_room(her, start);
+            self.done = FlashbackLoadProgress::Placed;
+            Some(grid)
         }
-        let start = self.start;
-        let content = rooms.of(start);
-        let mut grid = content.clone();
-        show_intro_room(&mut grid, RoomCue::Opens { start, content });
-        place_samus_in_intro_room(her, start);
-        self.done = FlashbackLoadProgress::Placed;
-        Some(grid)
     }
 }

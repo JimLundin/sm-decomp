@@ -208,10 +208,11 @@ impl Drawing {
         let shape = Shape::of(&kept);
         let buffer_left = usize::from(self.limits.buffer_blocks).saturating_sub(self.blocks);
         if self.queued > self.limits.most_waiting(shape) || kept.looks.len() > buffer_left {
-            return None;
+            None
+        } else {
+            self.queued = self.queued.saturating_add(shape.transfers());
+            self.blocks = self.blocks.saturating_add(kept.looks.len());
+            Some(kept)
         }
-        self.queued = self.queued.saturating_add(shape.transfers());
-        self.blocks = self.blocks.saturating_add(kept.looks.len());
-        Some(kept)
     }
 }

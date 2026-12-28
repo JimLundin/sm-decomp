@@ -1,3 +1,5 @@
+use std::num::NonZeroI8;
+
 pub use types::SpanWay;
 use types::room_cell::{
     CellKind, Mark, ReactingBody, ReactingKind, ReactsTo, StandInWay, TerrainGeometry,
@@ -69,10 +71,7 @@ impl RoomCells {
         let &Mark::Reach(reach) = mark else {
             return None;
         };
-        if reach == 0 {
-            return None;
-        }
-        let distance = isize::from(reach);
+        let distance = isize::from(NonZeroI8::new(reach)?.get());
         let target = match way {
             StandInWay::Across => count.checked_add_signed(distance)?,
             StandInWay::Down => {
