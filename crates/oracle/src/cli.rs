@@ -485,9 +485,9 @@ fn derive_seed(arguments: &[String]) -> Result<(), String> {
     };
     let plain = step(&original)?;
     let derived = step(&NativeSeed::read(destination)?)?;
-    for word in &seed.words {
-        let kept = SeedWrite::compare(*word, &plain, &derived);
-        line(format_args!("{}", kept.report(*word)))?;
+    for &word in &seed.words {
+        let kept = SeedWrite::compare(word, &plain, &derived);
+        line(format_args!("{}", kept.report(word)))?;
         if kept == SeedWrite::Lost {
             return Err(format!("${:05X} did not keep its write", word.offset));
         }

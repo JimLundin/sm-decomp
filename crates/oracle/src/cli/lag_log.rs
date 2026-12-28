@@ -34,8 +34,8 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Vec<LagFrame>, String> {
     let body = bytes
         .strip_prefix(MAGIC.as_slice())
         .ok_or("not an lsnes lag log")?;
-    let (version, frames_bytes) = body.split_first_chunk::<2>().ok_or("no version")?;
-    let recorded_version = u16::from_le_bytes(*version);
+    let (&version, frames_bytes) = body.split_first_chunk::<2>().ok_or("no version")?;
+    let recorded_version = u16::from_le_bytes(version);
     if recorded_version != VERSION {
         return Err(format!(
             "lag log version {recorded_version}, this oracle reads {VERSION}"

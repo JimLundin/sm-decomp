@@ -524,6 +524,7 @@ fn a_lag_log_of_another_version_order_or_length_is_refused_without_its_contents(
         (retired_tags.as_slice(), "record 1: unknown input tag"),
         (short, "17 bytes after the last whole record"),
         (surplus.as_slice(), "1 bytes after the last whole record"),
+        (b"SMLAGLOG\x02".as_slice(), "no version"),
         (header.as_slice(), "no frames"),
     ] {
         assert_eq!(lag_log::parse(bytes).unwrap_err(), expected);
