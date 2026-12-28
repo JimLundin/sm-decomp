@@ -15,7 +15,9 @@ use actors::warning::state::{
 use actors::warning::text::{
     WarningEnglishCell, WarningEnglishProgram, WarningSubtitle, WarningTerminalRest,
 };
-use actors::warning::{CountdownStart, WarningEffects, WarningInputs, WarningStroke};
+use actors::warning::{
+    CountdownStart, EscapeActivation, WarningEffects, WarningInputs, WarningStroke,
+};
 use render::Colour;
 use serde::Deserialize;
 use sound::{MusicAdmission, MusicChange, MusicPasses, MusicRequest, MusicTrack};
@@ -564,13 +566,11 @@ fn record_stroke(offer: sound::EffectOffer) -> StrokeOffer {
     StrokeOffer::Offered
 }
 
-fn effects_row(
+fn colour_labels(
     effects: &WarningEffects<'_, Art>,
     content: &WarningContent<'_, Art>,
-    glyph_names: &[String],
-    subtitle: &[PositionedGlyph],
 ) -> WarningEffectsRow {
-    let mut labels = match record_colours(&effects.picture.colours, content.glow_palettes) {
+    match record_colours(&effects.picture.colours, content.glow_palettes) {
         RecordedColours::Unchanged => WarningEffectsRow::default(),
         RecordedColours::Glow(look) => WarningEffectsRow {
             glow_palette: Some(look),
@@ -580,7 +580,31 @@ fn effects_row(
             colour_copy: Some(writes),
             ..WarningEffectsRow::default()
         },
-    };
+    }
+}
+
+fn art_labels(effects: &WarningEffects<'_, Art>) -> Option<Vec<String>> {
+    if effects.picture.art.is_empty() {
+        None
+    } else {
+        Some(
+            effects
+                .picture
+                .art
+                .iter()
+                .flat_map(|update| update.tiles.iter().map(|name| name.label().to_owned()))
+                .collect(),
+        )
+    }
+}
+
+fn effects_row(
+    effects: &WarningEffects<'_, Art>,
+    content: &WarningContent<'_, Art>,
+    glyph_names: &[String],
+    subtitle: &[PositionedGlyph],
+) -> WarningEffectsRow {
+    let mut labels = colour_labels(effects, content);
     record_words(
         effects,
         (content.heading, subtitle),
@@ -588,45 +612,35 @@ fn effects_row(
         &mut labels,
     );
     let row = WarningEffectsRow {
-        art: if effects.picture.art.is_empty() {
-            None
-        } else {
-            Some(
-                effects
-                    .picture
-                    .art
-                    .iter()
-                    .flat_map(|update| update.tiles.iter().map(|name| name.label().to_owned()))
-                    .collect(),
-            )
-        },
+        art: art_labels(effects),
         ..labels
     };
     let music_delay = effects.music.as_ref().map(record_music);
     let stroke = effects.stroke.map(record_stroke);
+    let offered = WarningEffectsRow {
+        music_delay,
+        stroke,
+        ..row
+    };
     match effects.activation {
-        Some(activation) => {
-            assert_eq!(activation.stage, Stage::Escape);
-            let CountdownStart {
-                minutes,
-                seconds,
-                hundredths,
-            } = activation.countdown;
-            assert_eq!(hundredths, 0);
-            WarningEffectsRow {
-                music_delay,
-                stroke,
-                stage: Some(EscapeStageRow::Escape),
-                defeat: Some(activation.defeat),
-                countdown: Some([minutes, seconds]),
-                ..row
-            }
-        }
-        None => WarningEffectsRow {
-            music_delay,
-            stroke,
-            ..row
-        },
+        Some(activation) => escape_row(activation, offered),
+        None => offered,
+    }
+}
+
+fn escape_row(activation: EscapeActivation, row: WarningEffectsRow) -> WarningEffectsRow {
+    assert_eq!(activation.stage, Stage::Escape);
+    let CountdownStart {
+        minutes,
+        seconds,
+        hundredths,
+    } = activation.countdown;
+    assert_eq!(hundredths, 0);
+    WarningEffectsRow {
+        stage: Some(EscapeStageRow::Escape),
+        defeat: Some(activation.defeat),
+        countdown: Some([minutes, seconds]),
+        ..row
     }
 }
 

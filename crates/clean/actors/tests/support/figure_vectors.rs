@@ -916,75 +916,8 @@ impl ColourCase {
             Vec::new(),
         )
         .unwrap();
-        let room = RoomAsDrawn {
-            view: crate::point([0, 0]),
-            door: None,
-            shaking: 0,
-        };
         let art = painted_art(self.subject, painted);
-        let requests = match self.subject {
-            ColourSubject::Tail => {
-                let parts = picture.parts.unwrap();
-                HisPicture {
-                    parts: Some(FightParts {
-                        tail: Some(TailIntent {
-                            anchors: std::array::repeat(origin),
-                            tip: TailTipLook::new(0).unwrap(),
-                        }),
-                        ..parts
-                    }),
-                    ..picture
-                }
-                .early_draws(&art, room)
-                .into_requests()
-            }
-            ColourSubject::Wings => {
-                let parts = picture.parts.unwrap();
-                HisPicture {
-                    parts: Some(FightParts {
-                        wing: Some(WingIntent {
-                            facing: Side::Left,
-                            beat: WingBeat::new(0).unwrap(),
-                            anchor: origin,
-                        }),
-                        ..parts
-                    }),
-                    ..picture
-                }
-                .early_draws(&art, room)
-                .into_requests()
-            }
-            ColourSubject::Body => {
-                picture
-                    .body_draw(
-                        &art,
-                        BodyView {
-                            view: room.view,
-                            depth: ACTOR_DEPTH,
-                        },
-                        NO_SHAKE,
-                    )
-                    .requests
-            }
-            ColourSubject::Baby => HisPicture {
-                baby: Some(Drawn {
-                    look: BabyLook::First,
-                    position: origin,
-                }),
-                ..picture
-            }
-            .early_draws(&art, room)
-            .into_requests(),
-            ColourSubject::Door => picture
-                .early_draws(
-                    &art,
-                    RoomAsDrawn {
-                        door: Some(origin),
-                        ..room
-                    },
-                )
-                .into_requests(),
-        };
+        let requests = colour_requests(self.subject, picture, &art, origin);
         let order = SpriteFrameOrder::new(::std::vec::Vec::from([
             SpriteLayer::ActorsDuringTurns,
             ACTOR_LAYER,
@@ -994,5 +927,86 @@ impl ColourCase {
         let [piece] = drawn.writes.as_array().expect("one painted piece");
 
         assert_eq!(piece.look.colour_row, self.placed_row);
+    }
+}
+
+const COLOUR_ROOM: RoomAsDrawn = RoomAsDrawn {
+    view: crate::point([0, 0]),
+    door: None,
+    shaking: 0,
+};
+
+fn colour_requests(
+    subject: ColourSubject,
+    picture: HisPicture,
+    art: &RidleyArt,
+    origin: Pair<Px>,
+) -> Vec<SpriteDrawRequest<'_>> {
+    match subject {
+        ColourSubject::Tail => with_tail(picture, origin)
+            .early_draws(art, COLOUR_ROOM)
+            .into_requests(),
+        ColourSubject::Wings => with_wing(picture, origin)
+            .early_draws(art, COLOUR_ROOM)
+            .into_requests(),
+        ColourSubject::Body => {
+            picture
+                .body_draw(
+                    art,
+                    BodyView {
+                        view: COLOUR_ROOM.view,
+                        depth: ACTOR_DEPTH,
+                    },
+                    NO_SHAKE,
+                )
+                .requests
+        }
+        ColourSubject::Baby => HisPicture {
+            baby: Some(Drawn {
+                look: BabyLook::First,
+                position: origin,
+            }),
+            ..picture
+        }
+        .early_draws(art, COLOUR_ROOM)
+        .into_requests(),
+        ColourSubject::Door => picture
+            .early_draws(
+                art,
+                RoomAsDrawn {
+                    door: Some(origin),
+                    ..COLOUR_ROOM
+                },
+            )
+            .into_requests(),
+    }
+}
+
+fn with_tail(picture: HisPicture, origin: Pair<Px>) -> HisPicture {
+    let parts = picture.parts.unwrap();
+    HisPicture {
+        parts: Some(FightParts {
+            tail: Some(TailIntent {
+                anchors: std::array::repeat(origin),
+                tip: TailTipLook::new(0).unwrap(),
+            }),
+            ..parts
+        }),
+        ..picture
+    }
+}
+
+fn with_wing(picture: HisPicture, origin: Pair<Px>) -> HisPicture {
+    let parts = picture.parts.unwrap();
+    HisPicture {
+        parts: Some(FightParts {
+            wing: Some(WingIntent {
+                facing: Side::Left,
+                beat: WingBeat::new(0).unwrap(),
+                anchor: origin,
+            }),
+            ..parts
+        }),
+        ..picture
     }
 }

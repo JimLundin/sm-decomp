@@ -122,11 +122,18 @@ fn shaft(rows: &mut Vec<Step<DoorFamily>>, left: StepIndex) -> StepIndex {
 }
 
 fn ridley(rows: &mut Vec<Step<DoorFamily>>, closed: StepIndex) -> StepIndex {
+    let start = StepIndex(rows.len());
+    rows.extend(ridley_slam());
+    let locked = push(rows, ridley_locked());
+    rows.push(choice(DoorCondition::RidleyDefeated, closed, locked));
+    start
+}
+
+fn ridley_slam() -> [Step<DoorFamily>; 6] {
     use FigureLook::{Ajar1, Ajar2, Ajar3, Closed, Open};
 
     let variant = DoorVariant::RidleyDoor;
-    let start = StepIndex(rows.len());
-    rows.extend([
+    [
         show_row(
             variant,
             Phase::Lingering,
@@ -149,25 +156,23 @@ fn ridley(rows: &mut Vec<Step<DoorFamily>>, closed: StepIndex) -> StepIndex {
             },
             SHOWN_WITH_RIDLEY.held_for(ONE),
         ),
-    ]);
-    let locked = push(
-        rows,
-        show_row(
-            variant,
-            Phase::Locked,
-            Figure {
-                look: Closed,
-                facing: Side::Right,
-            },
-            Appearance {
-                visibility: Visibility::Hidden,
-                ..SHOWN_WITH_RIDLEY
-            }
-            .held_for(TWO),
-        ),
-    );
-    rows.push(choice(DoorCondition::RidleyDefeated, closed, locked));
-    start
+    ]
+}
+
+fn ridley_locked() -> Step<DoorFamily> {
+    show_row(
+        DoorVariant::RidleyDoor,
+        Phase::Locked,
+        Figure {
+            look: FigureLook::Closed,
+            facing: Side::Right,
+        },
+        Appearance {
+            visibility: Visibility::Hidden,
+            ..SHOWN_WITH_RIDLEY
+        }
+        .held_for(TWO),
+    )
 }
 
 fn wall(rows: &mut Vec<Step<DoorFamily>>, variant: DoorVariant) -> StepIndex {

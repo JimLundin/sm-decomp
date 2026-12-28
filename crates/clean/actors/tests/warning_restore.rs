@@ -49,14 +49,11 @@ fn english() -> WarningEnglishProgram {
     }
 }
 
-const fn content<'a>(
-    english: &'a WarningEnglishProgram,
-    subtitle: Option<&'a WarningSubtitle>,
-) -> WarningContent<'a, u8> {
+const fn content(english: &WarningEnglishProgram) -> WarningContent<'_, u8> {
     WarningContent {
         schedule: &[OPENING_ART, FINAL_ART],
         heading: &[LETTER],
-        subtitle,
+        subtitle: None,
         english,
         glow_palettes: &GLOW,
     }
@@ -123,7 +120,7 @@ const fn refused_typing(art: WarningPhase, cell: Cursor) -> [WarningPhase; 7] {
 #[test]
 fn accepts_saved_art_and_english_progress_within_the_current_content() {
     let english = english();
-    let content = content(&english, None);
+    let content = content(&english);
     let cell = Cursor {
         at: At::On(StepIndex(0)),
         hold: Frames::of::<3>(),
@@ -184,7 +181,10 @@ fn stale_subtitle_waits(armed: Cursor) -> [WarningPhase; 4] {
 fn accepts_an_armed_subtitle_only_at_its_start_with_an_admitted_delay() {
     let english = english();
     let subtitle = WarningSubtitle::new(Frames::of::<3>(), Vec::from([LETTER]));
-    let with_subtitle = content(&english, Some(&subtitle));
+    let with_subtitle = WarningContent {
+        subtitle: Some(&subtitle),
+        ..content(&english)
+    };
     let armed = subtitle.start();
     let armed_waits = [
         armed_wait(armed),
@@ -195,7 +195,7 @@ fn accepts_an_armed_subtitle_only_at_its_start_with_an_admitted_delay() {
     ];
     assert_eq!(accepted(&with_subtitle, &armed_waits), armed_waits);
     assert_eq!(
-        refused(&content(&english, None), &[armed_wait(armed)]),
+        refused(&content(&english), &[armed_wait(armed)]),
         [armed_wait(armed)]
     );
     let stale_waits = stale_subtitle_waits(armed);
@@ -214,8 +214,11 @@ fn accepts_an_armed_subtitle_only_at_its_start_with_an_admitted_delay() {
 fn accepts_saved_early_end_rest_only_with_a_subtitle_and_within_the_terminal_rest() {
     let english = english();
     let subtitle = WarningSubtitle::new(Frames::of::<5>(), Vec::from([LETTER]));
-    let with_subtitle = content(&english, Some(&subtitle));
-    let without_subtitle = content(&english, None);
+    let with_subtitle = WarningContent {
+        subtitle: Some(&subtitle),
+        ..content(&english)
+    };
+    let without_subtitle = content(&english);
     let rest = |left| {
         WarningPhase::Typing(WarningTypingProgress::EarlyEnd(
             WarningTerminalRest::new(left).unwrap(),
