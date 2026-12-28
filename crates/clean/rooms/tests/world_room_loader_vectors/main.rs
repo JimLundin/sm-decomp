@@ -133,8 +133,7 @@ struct HazeSetupRecord {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct After {
-    #[serde(default)]
-    refused: RefusalKind,
+    refused: Option<RefusalKind>,
     version: Option<VersionName>,
     done: Option<Vec<LoadPart>>,
     let_go: Option<Vec<Belonging>>,
@@ -161,9 +160,8 @@ struct After {
     placement_requests: Option<Vec<MusicRequest>>,
 }
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 enum RefusalKind {
-    #[default]
     None,
     UnsupportedStart,
     UnknownDoorway,
@@ -2194,12 +2192,12 @@ fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
     let play = &outcome.owners;
     found.check(
         "refused",
-        &after.refused,
+        &after.refused.unwrap_or(RefusalKind::None),
         &outcome
             .seen
             .refused
             .map(RefusalKind::of)
-            .unwrap_or_default(),
+            .unwrap_or(RefusalKind::None),
     );
     if let Some(version) = after.version {
         found.check(
@@ -2386,7 +2384,8 @@ fn check_music(vector: &Vector, outcome: &Outcome, found: &mut Found) {
             .map(|completion| (completion.doorway, &completion.placement_music));
         found.check("placement_requests", &Some((doorway, requests)), &placement);
     }
-    let completes = vector.before.kind == KindName::Passage && after.refused == RefusalKind::None;
+    let completes = vector.before.kind == KindName::Passage
+        && after.refused.unwrap_or(RefusalKind::None) == RefusalKind::None;
     found.check("completion", &completes, &outcome.seen.completion.is_some());
 }
 
