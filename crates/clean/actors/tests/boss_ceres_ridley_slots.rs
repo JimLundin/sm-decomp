@@ -419,21 +419,19 @@ struct ShaftCase {
     escape: ShaftSupport,
 }
 
-#[test]
-fn shaft_support_follows_stage_overlay_and_mounted_vents() {
-    use types::Membership::{Absent, Present};
+const STILL_ROTATION: ShaftRotation = ShaftRotation {
+    mode: ShaftRotationMode::Still,
+    next: 0,
+    direction: TiltDirection::Forward,
+    hold: 0,
+    view: ShaftView {
+        pivot: PLACE,
+        matrix: [256, 0, 0, 256],
+    },
+};
 
-    let rotation = ShaftRotation {
-        mode: ShaftRotationMode::Still,
-        next: 0,
-        direction: TiltDirection::Forward,
-        hold: 0,
-        view: ShaftView {
-            pivot: PLACE,
-            matrix: [256, 0, 0, 256],
-        },
-    };
-    let cases = [
+fn shaft_cases() -> [ShaftCase; 4] {
+    [
         ShaftCase {
             roster: roster(None, 1),
             before_escape: ShaftSupport::WithoutRotation,
@@ -457,34 +455,45 @@ fn shaft_support_follows_stage_overlay_and_mounted_vents() {
             before_escape: ShaftSupport::Neither,
             escape: ShaftSupport::WithRotation,
         },
-    ];
-    for ShaftCase {
+    ]
+}
+
+#[test]
+fn shaft_support_follows_stage_overlay_and_mounted_vents() {
+    for case in shaft_cases() {
+        check_shaft_case(case);
+    }
+}
+
+fn check_shaft_case(
+    ShaftCase {
         roster,
         before_escape,
         escape,
-    } in cases
-    {
-        let actors = StationActors::new(roster).unwrap();
-        for stage in [Stage::Calm, Stage::Getaway, Stage::Escape] {
-            let support = match stage {
-                Stage::Calm | Stage::Getaway => before_escape,
-                Stage::Escape => escape,
-            };
-            let without_rotation = support.expected(Absent);
-            let with_rotation = support.expected(Present);
-            assert_eq!(
-                actors.can_accept_shaft(stage, None),
-                without_rotation == Present,
-                "{stage:?}, head {:?}, without rotation",
-                actors.head()
-            );
-            assert_eq!(
-                actors.can_accept_shaft(stage, Some(&rotation)),
-                with_rotation == Present,
-                "{stage:?}, head {:?}, with rotation",
-                actors.head()
-            );
-        }
+    }: ShaftCase,
+) {
+    use types::Membership::{Absent, Present};
+
+    let actors = StationActors::new(roster).unwrap();
+    for stage in [Stage::Calm, Stage::Getaway, Stage::Escape] {
+        let support = match stage {
+            Stage::Calm | Stage::Getaway => before_escape,
+            Stage::Escape => escape,
+        };
+        let without_rotation = support.expected(Absent);
+        let with_rotation = support.expected(Present);
+        assert_eq!(
+            actors.can_accept_shaft(stage, None),
+            without_rotation == Present,
+            "{stage:?}, head {:?}, without rotation",
+            actors.head()
+        );
+        assert_eq!(
+            actors.can_accept_shaft(stage, Some(&STILL_ROTATION)),
+            with_rotation == Present,
+            "{stage:?}, head {:?}, with rotation",
+            actors.head()
+        );
     }
 }
 
@@ -566,9 +575,8 @@ struct WallArrivalCase {
     admitted: Option<PlacedWalls>,
 }
 
-#[test]
-fn wall_arrival_and_the_next_warning_turn_agree_through_restore() {
-    let cases = [
+fn wall_arrival_cases() -> [WallArrivalCase; 3] {
+    [
         WallArrivalCase {
             count: 30,
             admitted: Some(walls()),
@@ -581,56 +589,77 @@ fn wall_arrival_and_the_next_warning_turn_agree_through_restore() {
             count: 32,
             admitted: None,
         },
-    ];
-    for WallArrivalCase { count, admitted } in cases {
-        let mut live = coasting_roster(count);
-        let mut resumed = restore(&live);
-        let frame = advance(&mut live, &start());
-        assert_eq!(advance(&mut resumed, &start()), frame);
-        assert_eq!(resumed, live);
-        assert_eq!(frame.station.turns.len(), count);
-        assert_eq!(
-            frame.station.turns.first().and_then(ActorTurn::placed),
-            admitted
-        );
-        assert_eq!(frame.station.goal.is_some(), admitted.is_some());
+    ]
+}
 
-        for actors in [&mut live, &mut resumed] {
-            actors.ridley_mut().unwrap().phase =
-                RidleyPhase::Getaway(GetawayState::FlyingPast(FlybyProgress {
-                    shown: core::num::NonZeroUsize::MIN,
-                    scroll: Pair { x: 0, y: 0 },
-                    turn: FlybyTurn(1),
-                    beats: FlybyBeats::START,
-                }));
-            let _ = advance(actors, &start());
-            assert_eq!(
-                actors.ridley().unwrap().phase,
-                RidleyPhase::Getaway(GetawayState::WarningReady)
-            );
-            assert_eq!(
-                actors.warning(),
-                None,
-                "the returning flyby still owns the slot"
-            );
-        }
-        let mut restored = restore(&live);
-        let &last = live.ridley().unwrap();
-        let expected = advance(&mut live, &start());
-        assert_eq!(live.warning(), Some(WarningState::ready()));
-        assert_eq!(live.last_ridley(), Some(&last));
-        assert_eq!(
-            turns(&expected),
-            ascending(if admitted.is_some() {
-                STATION_SLOTS
-            } else {
-                count
-            })
-        );
-        for actors in [&mut resumed, &mut restored] {
-            assert_eq!(advance(actors, &start()), expected);
-            assert_eq!(*actors, live);
-        }
+#[test]
+fn wall_arrival_and_the_next_warning_turn_agree_through_restore() {
+    for case in wall_arrival_cases() {
+        check_wall_arrival(case);
+    }
+}
+
+fn check_wall_arrival(WallArrivalCase { count, admitted }: WallArrivalCase) {
+    let mut live = coasting_roster(count);
+    let mut resumed = restore(&live);
+    let frame = advance(&mut live, &start());
+    assert_eq!(advance(&mut resumed, &start()), frame);
+    assert_eq!(resumed, live);
+    assert_eq!(frame.station.turns.len(), count);
+    assert_eq!(
+        frame.station.turns.first().and_then(ActorTurn::placed),
+        admitted
+    );
+    assert_eq!(frame.station.goal.is_some(), admitted.is_some());
+
+    for actors in [&mut live, &mut resumed] {
+        return_flyby(actors);
+    }
+    check_warning_arrival(count, admitted, live, resumed);
+}
+
+fn return_flyby(actors: &mut StationActors) {
+    actors.ridley_mut().unwrap().phase =
+        RidleyPhase::Getaway(GetawayState::FlyingPast(FlybyProgress {
+            shown: core::num::NonZeroUsize::MIN,
+            scroll: Pair { x: 0, y: 0 },
+            turn: FlybyTurn(1),
+            beats: FlybyBeats::START,
+        }));
+    let _ = advance(actors, &start());
+    assert_eq!(
+        actors.ridley().unwrap().phase,
+        RidleyPhase::Getaway(GetawayState::WarningReady)
+    );
+    assert_eq!(
+        actors.warning(),
+        None,
+        "the returning flyby still owns the slot"
+    );
+}
+
+fn check_warning_arrival(
+    count: usize,
+    admitted: Option<PlacedWalls>,
+    mut live: StationActors,
+    mut resumed: StationActors,
+) {
+    let mut restored = restore(&live);
+    let &last = live.ridley().unwrap();
+    let expected = advance(&mut live, &start());
+    assert_eq!(live.warning(), Some(WarningState::ready()));
+    assert_eq!(live.last_ridley(), Some(&last));
+    assert_eq!(
+        turns(&expected),
+        ascending(if admitted.is_some() {
+            STATION_SLOTS
+        } else {
+            count
+        })
+    );
+    for actors in [&mut resumed, &mut restored] {
+        assert_eq!(advance(actors, &start()), expected);
+        assert_eq!(*actors, live);
     }
 }
 

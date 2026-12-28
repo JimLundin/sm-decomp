@@ -184,20 +184,43 @@ pub enum DoorHold {
     Slam(Frames),
 }
 
-impl DoorHold {
-    const fn can_fit_phase(self, phase: Phase) -> bool {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HoldKind {
+    Fixed,
+    Poll,
+    Slide,
+    Slam,
+}
+
+impl HoldKind {
+    const fn for_phase(phase: Phase) -> Option<Self> {
         match phase {
-            Phase::Starting | Phase::Closed | Phase::Open => matches!(self, Self::Poll(_)),
-            Phase::Opening(_) | Phase::Closing(_) => matches!(self, Self::Slide(_)),
-            Phase::Slamming(_) => matches!(self, Self::Slam(_)),
+            Phase::Starting | Phase::Closed | Phase::Open => Some(Self::Poll),
+            Phase::Opening(_) | Phase::Closing(_) => Some(Self::Slide),
+            Phase::Slamming(_) => Some(Self::Slam),
             Phase::Lingering
             | Phase::Slammed
             | Phase::Locked
             | Phase::Standing
             | Phase::Unseen
-            | Phase::Wall => matches!(self, Self::Fixed(_)),
-            Phase::Placed => false,
+            | Phase::Wall => Some(Self::Fixed),
+            Phase::Placed => None,
         }
+    }
+}
+
+impl DoorHold {
+    const fn kind(self) -> HoldKind {
+        match self {
+            Self::Fixed(_) => HoldKind::Fixed,
+            Self::Poll(_) => HoldKind::Poll,
+            Self::Slide(_) => HoldKind::Slide,
+            Self::Slam(_) => HoldKind::Slam,
+        }
+    }
+
+    fn can_fit_phase(self, phase: Phase) -> bool {
+        HoldKind::for_phase(phase) == Some(self.kind())
     }
 }
 

@@ -141,13 +141,19 @@ impl<T, const N: usize> Slots<T, N> {
             && let Some(occupant) = place.take()
         {
             let Turned { stays, arrivals } = turn(slot, occupant);
-            *place = stays;
+            stay(place, stays);
             self.place(arrivals);
         }
     }
 
     fn slots() -> impl DoubleEndedIterator<Item = Slot> + ExactSizeIterator {
         (0..=u8::MAX).take(N).map(Slot)
+    }
+}
+
+fn stay<T>(place: &mut Option<T>, stays: Option<T>) {
+    if let Some(staying) = stays {
+        let _ = place.replace(staying);
     }
 }
 
@@ -160,6 +166,6 @@ fn fill<'p, T: 'p>(
         let Some(arrival) = pending.next() else {
             break;
         };
-        *place = Some(arrival);
+        let _ = place.replace(arrival);
     }
 }

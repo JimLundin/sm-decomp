@@ -959,7 +959,7 @@ impl InvalidRestore {
         });
         let saved = toml::from_str::<StationActors>(&toml::to_string(&roster).unwrap()).unwrap();
         assert_eq!(
-            Some(&saved).filter(|actors| actors.doors_admitted(program)),
+            Some(&saved).filter(|actors| actors.can_restore_doors(program)),
             None,
             "admitted {self:?}"
         );
@@ -1040,7 +1040,7 @@ fn round_trip(door: CeresDoor, program: &DoorProgram) -> StationActors {
     let saved = toml::to_string(&roster(door)).unwrap();
     let restored: StationActors = toml::from_str(&saved).unwrap();
     assert_eq!(
-        Some(&restored).filter(|actors| actors.doors_admitted(program)),
+        Some(&restored).filter(|actors| actors.can_restore_doors(program)),
         Some(&restored)
     );
     assert_eq!(restored.doors().next(), Some(&door));
