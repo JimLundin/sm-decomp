@@ -13,10 +13,10 @@ fn nearest_is_the_latest_rung_at_or_before() {
 
 #[test]
 fn differences_include_streams_of_the_same_length() {
-    let mut first = vec![0; PLAIN_END];
-    first.extend_from_slice(b"OHS2P");
-    first.extend_from_slice(&[0; 146]);
-    let mut second = first.clone();
-    second[PLAIN_END + 5] = 1;
+    let first: Vec<u8> = std::iter::repeat_n(0, PLAIN_END)
+        .chain(b"OHS2P".iter().copied())
+        .chain(std::iter::repeat_n(0, 146))
+        .collect();
+    let second = crate::with_byte(&first, PLAIN_END + 5, 1).expect("a stream byte");
     assert_eq!(differences(&first, &second), [("streams", 1)]);
 }
