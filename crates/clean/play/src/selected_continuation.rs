@@ -49,7 +49,7 @@ pub trait OrdinaryRoom {
     type Refusal;
 
     fn pad(&mut self, candidate: &mut Self::Candidate);
-    fn player_report<'a>(&self, candidate: &'a Self::Candidate) -> &'a PlayerReport;
+    fn player_report(candidate: &Self::Candidate) -> &PlayerReport;
     fn block_opportunity(&self) -> Run;
     fn previous_camera(&self) -> camera::Camera;
     fn blocks(
@@ -142,7 +142,7 @@ fn ordinary_camera<R: OrdinaryRoom>(
     candidate: &mut R::Candidate,
     subject: R::CameraSubject,
 ) -> Result<R::Camera, R::Refusal> {
-    let requests = block_contacts(room.player_report(candidate));
+    let requests = block_contacts(R::player_report(candidate));
     let previous = room.previous_camera().position();
     let frame = Frame {
         requests: &requests,

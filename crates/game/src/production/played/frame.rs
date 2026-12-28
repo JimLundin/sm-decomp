@@ -208,7 +208,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
         );
     }
 
-    fn player_report<'a>(&self, candidate: &'a OrdinaryCandidate) -> &'a player::PlayerReport {
+    fn player_report(candidate: &OrdinaryCandidate) -> &player::PlayerReport {
         &candidate.player.report
     }
 

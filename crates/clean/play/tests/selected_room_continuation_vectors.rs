@@ -332,7 +332,7 @@ impl OrdinaryRoom for OrdinaryReceivers {
         candidate.sample.moved();
     }
 
-    fn player_report<'a>(&self, candidate: &'a Candidate) -> &'a player::PlayerReport {
+    fn player_report(candidate: &Candidate) -> &player::PlayerReport {
         &candidate.report
     }
 

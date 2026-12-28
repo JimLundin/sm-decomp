@@ -501,7 +501,7 @@ impl OrdinaryRoom for Receivers<'_> {
             .played(candidate.report.samus, &candidate.report, JumpButton::Up);
     }
 
-    fn player_report<'a>(&self, candidate: &'a Candidate) -> &'a PlayerReport {
+    fn player_report(candidate: &Candidate) -> &PlayerReport {
         &candidate.report
     }
 
