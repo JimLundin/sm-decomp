@@ -65,28 +65,40 @@ pub(crate) fn expected_sounds(
 ) -> Result<[Observation; 3], Outcome> {
     let added =
         super::screens::Queues::read(previous)?.added(current, super::screens::SoundQueues::All)?;
-    let [roar, cry, swish] = SOUND_OBSERVATIONS.map(|row| {
-        let count = added.iter().filter(|&entry| entry == &row.recorded).count();
-        let quantity = i64::try_from(count)
-            .map_err(|_| data_failure(Some(current.index), "recorded Ridley sound count"))?;
-        Ok(Observation::quantity(row.label, quantity))
-    });
+    let [roar, cry, swish] =
+        SOUND_OBSERVATIONS.map(|row| recorded_sound(&added, &row, current.index));
     Ok([roar?, cry?, swish?])
 }
 
+fn recorded_sound(
+    added: &[QueuedSound],
+    row: &SoundObservation,
+    cut: u64,
+) -> Result<Observation, Outcome> {
+    let count = added.iter().filter(|&entry| entry == &row.recorded).count();
+    let quantity =
+        i64::try_from(count).map_err(|_| data_failure(Some(cut), "recorded Ridley sound count"))?;
+    Ok(Observation::quantity(row.label, quantity))
+}
+
 pub(crate) fn sounds(run: Option<&RidleyRun>) -> Result<[Observation; 3], Outcome> {
-    let offers = run.into_iter().flat_map(|current| {
-        current
-            .sounds
-            .iter()
-            .copied()
-            .chain(current.baby_picture_sound().map(|(_, cry)| cry))
-    });
-    let [roar, cry, swish] = SOUND_OBSERVATIONS.map(|row| {
-        let count = offers.clone().filter(|&offer| offer == row.played).count();
-        let quantity =
-            i64::try_from(count).map_err(|_| data_failure(None, "produced Ridley sound count"))?;
-        Ok(Observation::quantity(row.label, quantity))
-    });
+    let offers: Vec<EffectOffer> = run.into_iter().flat_map(offered_sounds).collect();
+    let [roar, cry, swish] = SOUND_OBSERVATIONS.map(|row| produced_sound(&offers, &row));
     Ok([roar?, cry?, swish?])
+}
+
+fn offered_sounds(current: &RidleyRun) -> Vec<EffectOffer> {
+    current
+        .sounds
+        .iter()
+        .copied()
+        .chain(current.baby_picture_sound().map(|(_, cry)| cry))
+        .collect()
+}
+
+fn produced_sound(offers: &[EffectOffer], row: &SoundObservation) -> Result<Observation, Outcome> {
+    let count = offers.iter().filter(|&&offer| offer == row.played).count();
+    let quantity =
+        i64::try_from(count).map_err(|_| data_failure(None, "produced Ridley sound count"))?;
+    Ok(Observation::quantity(row.label, quantity))
 }

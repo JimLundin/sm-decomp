@@ -76,17 +76,21 @@ fn strip(
     tiles: &[sprites::SpriteTile],
     vram: &[u16],
 ) -> Result<Observation, Outcome> {
-    let mut bytes = Vec::new();
-    for tile in tiles
+    let pictures = tiles
         .iter()
         .filter(|tile| span(start).contains(&tile.address))
-    {
-        bytes.extend(tile.pixels(&sprites::read_tile(vram, tile.address)?));
-    }
+        .map(|tile| tile_bytes(tile, vram))
+        .collect::<Result<Vec<Vec<u8>>, Outcome>>()?;
     Ok(Observation {
         field: field.into(),
-        bytes,
+        bytes: pictures.concat(),
     })
+}
+
+fn tile_bytes(tile: &sprites::SpriteTile, vram: &[u16]) -> Result<Vec<u8>, Outcome> {
+    Ok(tile
+        .pixels(&sprites::read_tile(vram, tile.address)?)
+        .collect())
 }
 
 pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome> {
@@ -111,14 +115,24 @@ pub(crate) fn compare(
     (state, video): (&played::State, &game::state::video::Video),
     ObservationLanes { expected, actual }: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
-    if !frame
+    if frame
         .witnesses
         .ribs
         .iter()
         .any(|window| window.contains(frame.place))
     {
-        return Ok(());
+        compare_ribs(frame, state, video, ObservationLanes { expected, actual })
+    } else {
+        Ok(())
     }
+}
+
+fn compare_ribs(
+    frame: Frame<'_>,
+    state: &played::State,
+    video: &game::state::video::Video,
+    ObservationLanes { expected, actual }: ObservationLanes<&mut Vec<Observation>>,
+) -> Result<(), Outcome> {
     let record = frame.current;
     let ridley = state
         .station

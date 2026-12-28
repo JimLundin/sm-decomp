@@ -63,9 +63,14 @@ pub(crate) fn seed(wram: &[u8]) -> Result<State, Outcome> {
 }
 
 fn kind(code: u16) -> Result<QuakeKind, Outcome> {
-    if code >= KINDS {
-        return Err(unsupported("played quake kind outside the 36"));
+    if code < KINDS {
+        known_kind(code)
+    } else {
+        Err(unsupported("played quake kind outside the 36"))
     }
+}
+
+fn known_kind(code: u16) -> Result<QuakeKind, Outcome> {
     let reach = match code / REACH_STEP {
         0 => QuakeReach::Front,
         1 => QuakeReach::Scenery,
@@ -122,9 +127,21 @@ pub(crate) fn expected(
         fields.push(kind_observation(Some(kind(word(wram, KIND)?)?))?);
     }
     let state = word(&previous.wram, source::GAME_STATE)?;
-    if !(finished(previous) && finished(current) && matches!(state, PLAY_FADING_IN | PLAY)) {
-        return Ok(fields);
+    if finished(previous) && finished(current) && matches!(state, PLAY_FADING_IN | PLAY) {
+        played_fields(previous, current, front_layer, fields)
+    } else {
+        Ok(fields)
     }
+}
+
+fn played_fields(
+    previous: &FrameRecord,
+    current: &FrameRecord,
+    front_layer: FrontLayer,
+    mut fields: Vec<Observation>,
+) -> Result<Vec<Observation>, Outcome> {
+    let wram = &current.wram;
+    let remaining = word(wram, REMAINING)?;
     if matches!(front_layer, FrontLayer::Quake) {
         fields.push(offset_observation("quake.front", Some(front(wram)?)));
     }
@@ -195,16 +212,22 @@ fn past(wram: &[u8], scroll: WramWord, place: WramWord, offset: WramWord) -> Res
 }
 
 fn door_shake(wram: &[u8]) -> Result<ActorShake, Outcome> {
-    for slot in crate::replay::ceres::doors(wram)? {
-        let timer = source::ENEMY_DATA
-            .word(source::ENEMY_SHAKE_TIMER, slot.index())
-            .and_then(|field| field.read(wram))
-            .map_err(|_| crate::replay::data_failure(None, "played quake actors"))?;
-        if timer != ASKED {
-            return Ok(ActorShake::Unasked);
-        }
+    let unasked = crate::replay::ceres::doors(wram)?
+        .into_iter()
+        .map(|slot| shake_timer(wram, slot))
+        .find(|timer| timer != &Ok(ASKED));
+    match unasked {
+        None => Ok(ActorShake::Asked),
+        Some(Ok(_)) => Ok(ActorShake::Unasked),
+        Some(Err(fault)) => Err(fault),
     }
-    Ok(ActorShake::Asked)
+}
+
+fn shake_timer(wram: &[u8], slot: crate::replay::ceres::Slot) -> Result<u16, Outcome> {
+    source::ENEMY_DATA
+        .word(source::ENEMY_SHAKE_TIMER, slot.index())
+        .and_then(|field| field.read(wram))
+        .map_err(|_| crate::replay::data_failure(None, "played quake actors"))
 }
 
 pub(crate) fn actual(

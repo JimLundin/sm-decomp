@@ -950,7 +950,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             check_constructed_release(&run, cut, frame);
             releases += 1;
         }
-        if cut == *cuts.end() {
+        if &cut == cuts.end() {
             check_discovery_resume(&run, controller, cut);
         }
         let report = run.production.advance_front_end(frame).unwrap();
