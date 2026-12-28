@@ -61,6 +61,17 @@ impl SemanticObservation {
     }
 }
 
+struct QuantityRow<T> {
+    name: &'static str,
+    value: T,
+}
+
+impl<T> QuantityRow<T> {
+    const fn new(name: &'static str, value: T) -> Self {
+        Self { name, value }
+    }
+}
+
 fn quantity(out: &mut Vec<SemanticObservation>, field: String, value: i64) {
     out.push(SemanticObservation {
         field,
@@ -105,15 +116,15 @@ pub(super) fn project(state: &State) -> Vec<SemanticObservation> {
         let MusicTurns(duration) = track.duration;
         let Loudness(loudness) = track.loudness;
         let TimbreId(timbre) = track.timbre;
-        for (name, value) in [
-            ("note", i64::from(note.get())),
-            ("release", i64::from(track.release)),
-            ("duration", i64::from(duration.get())),
-            ("articulation", i64::from(track.articulation)),
-            ("repeats", i64::from(repeats)),
-            ("pitch", i64::from(track.pitch.get())),
-            ("loudness", i64::from(loudness)),
-            (
+        for QuantityRow { name, value } in [
+            QuantityRow::new("note", i64::from(note.get())),
+            QuantityRow::new("release", i64::from(track.release)),
+            QuantityRow::new("duration", i64::from(duration.get())),
+            QuantityRow::new("articulation", i64::from(track.articulation)),
+            QuantityRow::new("repeats", i64::from(repeats)),
+            QuantityRow::new("pitch", i64::from(track.pitch.get())),
+            QuantityRow::new("loudness", i64::from(loudness)),
+            QuantityRow::new(
                 "ramp_remaining",
                 i64::from(
                     track
@@ -123,9 +134,9 @@ pub(super) fn project(state: &State) -> Vec<SemanticObservation> {
                         .unwrap_or_default(),
                 ),
             ),
-            ("timbre", i64::from(timbre)),
-            ("offset", i64::from(offset)),
-            ("strength", i64::from(track.strength)),
+            QuantityRow::new("timbre", i64::from(timbre)),
+            QuantityRow::new("offset", i64::from(offset)),
+            QuantityRow::new("strength", i64::from(track.strength)),
         ] {
             quantity(&mut out, format!("track{index}.{name}"), value);
         }
@@ -179,14 +190,14 @@ fn mix_fields(mix: &sound::SongMix, out: &mut Vec<SemanticObservation>) {
 
 fn mix_quantities(mix: &sound::SongMix, out: &mut Vec<SemanticObservation>) {
     let Loudness(master) = mix.master;
-    for (name, value) in [
-        ("percussion", mix.percussion),
-        ("master", master),
-        ("echo_left", mix.echo_left),
-        ("echo_right", mix.echo_right),
-        ("echo_delay", u16::from(mix.echo_delay)),
-        ("feedback", u16::from(mix.feedback)),
-        ("filter", mix.filter),
+    for QuantityRow { name, value } in [
+        QuantityRow::new("percussion", mix.percussion),
+        QuantityRow::new("master", master),
+        QuantityRow::new("echo_left", mix.echo_left),
+        QuantityRow::new("echo_right", mix.echo_right),
+        QuantityRow::new("echo_delay", u16::from(mix.echo_delay)),
+        QuantityRow::new("feedback", u16::from(mix.feedback)),
+        QuantityRow::new("filter", mix.filter),
     ] {
         quantity(out, format!("mix.{name}"), i64::from(value));
     }
