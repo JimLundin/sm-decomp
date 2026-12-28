@@ -217,13 +217,11 @@ struct SkyRow {
     frame: BackdropFrame,
 }
 
-impl Vector {
-    fn advance<'a>(&self, music: &'a MusicReply) -> FrameAdvance<'a> {
-        if self.cut.unwrap_or(CutEnd::Finished) == CutEnd::Finished {
-            finished_cut(music)
-        } else {
-            FrameAdvance::Unfinished
-        }
+fn advance(cut: Option<CutEnd>, music: &MusicReply) -> FrameAdvance<'_> {
+    if cut.unwrap_or(CutEnd::Finished) == CutEnd::Finished {
+        finished_cut(music)
+    } else {
+        FrameAdvance::Unfinished
     }
 }
 
@@ -321,6 +319,7 @@ fn track(
         blank,
         passes,
     }: TrackPlan,
+    palette: PictureColours,
 ) -> BurstTrack {
     let drawings = (1..=pictures).map(|position| program::Step::Show {
         hold: program::Frames::new(frames).unwrap(),
@@ -330,41 +329,71 @@ fn track(
         hold: program::Frames::new(duration).unwrap(),
         shows: BurstShow::Blank,
     });
-    let mut rows = Vec::from_iter(drawings.chain(blanks));
-    if passes > 1 {
-        rows.push(program::Step::Repeat {
+    let repeat = match passes {
+        0 | 1 => None,
+        _ => Some(program::Step::Repeat {
             from: program::StepIndex(0),
             times: program::Times::new(passes).unwrap(),
-        });
-    }
-    rows.push(program::Step::End);
-    BurstTrack::new(program::Program(rows), colours("Bursts")).unwrap()
+        }),
+    };
+    let rows = drawings
+        .chain(blanks)
+        .chain(repeat)
+        .chain([program::Step::End])
+        .collect();
+    BurstTrack::new(program::Program(rows), palette).unwrap()
 }
 
 fn scene_for(row: Option<&SceneRow>) -> ExplosionScene {
-    let mut scene = shipped_scene(row);
-    for (name, pieces) in row.and_then(|r| r.pieces.as_ref()).into_iter().flatten() {
-        let figure =
-            SpriteFigure::new(pieces.iter().copied().map(piece).collect(), Vec::new()).unwrap();
-        let drawing = match name.as_str() {
-            "large" => &mut scene.sky.asteroids[AsteroidField::Large].drawing,
-            "small" => &mut scene.sky.asteroids[AsteroidField::Small].drawing,
-            "backdrop-1" => &mut scene.sky.backdrop.drawings[BackdropFrame::First],
-            "backdrop-2" => &mut scene.sky.backdrop.drawings[BackdropFrame::Second],
-            other => panic!("no pieces for drawing {other}"),
-        };
-        drawing.figure = figure;
+    let scene = shipped_scene(row);
+    for name in row
+        .and_then(|r| r.pieces.as_ref())
+        .into_iter()
+        .flat_map(BTreeMap::keys)
+    {
+        assert_ne!(
+            PIECED_DRAWINGS.iter().position(|drawing| drawing == name),
+            None,
+            "no pieces for drawing {name}"
+        );
     }
-    for (name, given) in row.and_then(|r| r.colours.as_ref()).into_iter().flatten() {
-        let replacement = colours(given);
-        let palette = if name.as_str() == "sky" {
-            &mut scene.sky.palette
-        } else {
-            &mut scene.tracks[group_of(name).expect("unknown burst group")].palette
-        };
-        *palette = replacement;
+    let groups = row
+        .and_then(|r| r.colours.as_ref())
+        .into_iter()
+        .flat_map(BTreeMap::keys);
+    for name in groups.filter(|name| name.as_str() != "sky") {
+        assert_eq!(group_of(name).err(), None, "unknown burst group");
     }
     scene
+}
+
+fn figure_of(pieces: &[PieceRow]) -> SpriteFigure {
+    SpriteFigure::new(pieces.iter().copied().map(piece).collect(), Vec::new()).unwrap()
+}
+
+const PIECED_DRAWINGS: [&str; 4] = ["large", "small", "backdrop-1", "backdrop-2"];
+
+fn pieced(row: Option<&SceneRow>, key: &str, name: &str) -> SpriteDrawing {
+    SpriteDrawing {
+        reference: DrawingReference(name.to_owned()),
+        figure: match row
+            .and_then(|r| r.pieces.as_ref())
+            .and_then(|pieces| pieces.get(key))
+        {
+            Some(pieces) => figure_of(pieces),
+            None => SpriteFigure::EMPTY,
+        },
+    }
+}
+
+fn palette_for(row: Option<&SceneRow>, key: &str, shipped: &str) -> PictureColours {
+    match row
+        .and_then(|r| r.colours.as_ref())
+        .and_then(|given| given.get(key))
+    {
+        Some(given) => colours(given),
+        None => colours(shipped),
+    }
 }
 
 fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
@@ -389,28 +418,28 @@ fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
                 AsteroidField::Large => AsteroidContent {
                     start: Pair { x: 80, y: 159 },
                     speed: subpixels(0.25),
-                    drawing: sprite("LargeAsteroids"),
+                    drawing: pieced(row, "large", "LargeAsteroids"),
                 },
                 AsteroidField::Small => AsteroidContent {
                     start: Pair { x: 128, y: 96 },
                     speed: subpixels(0.03125),
-                    drawing: sprite("SmallAsteroids"),
+                    drawing: pieced(row, "small", "SmallAsteroids"),
                 },
             },
             backdrop: BackdropContent {
                 place: Pair { x: 112, y: 87 },
                 drawings: enum_map! {
-                    BackdropFrame::First => sprite("PurpleFirst"),
-                    BackdropFrame::Second => sprite("PurpleSecond"),
+                    BackdropFrame::First => pieced(row, "backdrop-1", "PurpleFirst"),
+                    BackdropFrame::Second => pieced(row, "backdrop-2", "PurpleSecond"),
                 },
             },
-            palette: colours("Sky"),
+            palette: palette_for(row, "sky", "Sky"),
         },
         tracks: enum_map! {
-            BurstGroup::Final => track(TrackPlan { pictures: 6, frames: 5, blank: None, passes: 1 }),
-            BurstGroup::First => track(TrackPlan { pictures: 6, frames: 3, blank: None, passes: 1 }),
-            BurstGroup::Middle => track(TrackPlan { pictures: 6, frames: 3, blank: Some(16), passes: 6 }),
-            BurstGroup::Last => track(TrackPlan { pictures: 4, frames: 5, blank: Some(8), passes: 7 }),
+            BurstGroup::Final => track(TrackPlan { pictures: 6, frames: 5, blank: None, passes: 1 }, palette_for(row, "final", "Bursts")),
+            BurstGroup::First => track(TrackPlan { pictures: 6, frames: 3, blank: None, passes: 1 }, palette_for(row, "first", "Bursts")),
+            BurstGroup::Middle => track(TrackPlan { pictures: 6, frames: 3, blank: Some(16), passes: 6 }, palette_for(row, "middle", "Bursts")),
+            BurstGroup::Last => track(TrackPlan { pictures: 4, frames: 5, blank: Some(8), passes: 7 }, palette_for(row, "last", "Bursts")),
         },
     }
 }
@@ -532,7 +561,7 @@ fn group_name(group: BurstGroup) -> &'static str {
 }
 
 fn cursor_at_update(track: &BurstTrack, update: i16) -> program::Cursor {
-    let mut cursor = program::Cursor {
+    let start = program::Cursor {
         hold: if update < 0 {
             program::Frames::new(update.unsigned_abs()).unwrap()
         } else {
@@ -540,12 +569,13 @@ fn cursor_at_update(track: &BurstTrack, update: i16) -> program::Cursor {
         },
         ..clip::START
     };
-    for _ in 0..=update {
-        cursor = clip::run(cursor, track.program())
-            .after
-            .expect("the vector describes a live burst");
-    }
-    cursor
+    (0..=update).fold(start, |cursor, _| next_cursor(cursor, track))
+}
+
+fn next_cursor(cursor: program::Cursor, track: &BurstTrack) -> program::Cursor {
+    clip::run(cursor, track.program())
+        .after
+        .expect("the vector describes a live burst")
 }
 
 fn burst_of(
@@ -639,9 +669,10 @@ fn picture_readings(state: &ExplosionState, scene: &ExplosionScene) -> PictureRe
             sample: sample_reference(&scene.tracks[burst.id.group], burst.cursor),
         })
         .collect();
+    let [large, small] = state.asteroids.into_array();
     let sky = SkyReading {
-        large: state.asteroids[AsteroidField::Large],
-        small: state.asteroids[AsteroidField::Small],
+        large,
+        small,
         frame: backdrop_frame(state.age),
     };
     PictureReadings { sky, bursts }
@@ -663,9 +694,10 @@ fn subject_drawing(
     scene: &ExplosionScene,
 ) -> SpriteDrawing {
     let sky = &scene.sky;
+    let [large, small] = sky.asteroids.as_array();
     match subject {
-        DrawSubject::LargeAsteroids => sky.asteroids[AsteroidField::Large].drawing.clone(),
-        DrawSubject::SmallAsteroids => sky.asteroids[AsteroidField::Small].drawing.clone(),
+        DrawSubject::LargeAsteroids => large.drawing.clone(),
+        DrawSubject::SmallAsteroids => small.drawing.clone(),
         DrawSubject::Backdrop(frame) => sky.backdrop.drawings[frame].clone(),
         DrawSubject::Burst(id) => {
             let burst = state.bursts.iter().find(|burst| burst.id == id).unwrap();
@@ -764,11 +796,18 @@ fn check_draws(gaps: &mut Mismatches, vector: &Vector, report: &ExplosionReport)
     if let Some(rows) = &vector.output.described_burst {
         gaps.check("described bursts", rows, &described_bursts(&report.draws));
     }
-    let Some(picture) = &report.picture else {
-        gaps.check("after.pieces", &None, &vector.after.pieces);
-        return;
-    };
-    let frame = &picture.sprite_frame;
+    match &report.picture {
+        None => gaps.check("after.pieces", &None, &vector.after.pieces),
+        Some(picture) => check_pieces(gaps, vector, report, &picture.sprite_frame),
+    }
+}
+
+fn check_pieces(
+    gaps: &mut Mismatches,
+    vector: &Vector,
+    report: &ExplosionReport,
+    frame: &SpriteFrame,
+) {
     if let Some(rows) = &vector.after.pieces {
         let actual: Vec<(String, Vec<PlaceRow>)> = report
             .draws
@@ -797,20 +836,19 @@ struct DescribedBurst {
 }
 
 fn described_bursts(draws: &[SceneDrawDescription]) -> Vec<DescribedBurst> {
-    draws
-        .iter()
-        .filter_map(|draw| {
-            let DrawSubject::Burst(id) = draw.subject else {
-                return None;
-            };
-            Some(DescribedBurst {
-                id,
-                drawing: draw.drawing.0.clone(),
-                at: [draw.place.x, draw.place.y],
-                colours: draw.colours.name.clone(),
-            })
-        })
-        .collect()
+    draws.iter().filter_map(described_burst).collect()
+}
+
+fn described_burst(draw: &SceneDrawDescription) -> Option<DescribedBurst> {
+    let DrawSubject::Burst(id) = draw.subject else {
+        return None;
+    };
+    Some(DescribedBurst {
+        id,
+        drawing: draw.drawing.0.clone(),
+        at: [draw.place.x, draw.place.y],
+        colours: draw.colours.name.clone(),
+    })
 }
 
 fn expected_sky(
@@ -1020,7 +1058,7 @@ fn every_vector_passes() {
         let mut finished = FinishedPasses::default();
         check_before(&mut gaps, vector, &station.scene, scene);
         let music = vector.music();
-        let result = explosion.step(&mut station, &mut finished, vector.advance(&music));
+        let result = explosion.step(&mut station, &mut finished, advance(vector.cut, &music));
         check_after(&mut gaps, vector, &station.scene, scene);
         gaps.check(
             "outcome",
@@ -1095,12 +1133,15 @@ fn held_draws_matches_the_unfinished_report() {
 fn held_draws_uses_the_scene_tracks_to_admit_the_cursor() {
     let scene = shipped_scene(None);
     let mut other_scene = scene.clone();
-    other_scene.tracks[BurstGroup::First] = track(TrackPlan {
-        pictures: 1,
-        frames: 1,
-        blank: None,
-        passes: 1,
-    });
+    other_scene.tracks[BurstGroup::First] = track(
+        TrackPlan {
+            pictures: 1,
+            frames: 1,
+            blank: None,
+            passes: 1,
+        },
+        colours("Bursts"),
+    );
     let burst = Burst {
         id: BurstId {
             group: BurstGroup::First,
@@ -1532,17 +1573,16 @@ struct EntryRun {
 
 impl EntryRun {
     fn take(&mut self, vector: &EntryVector, take: Take, explosion: &Explosion<'_>) {
-        let music = music_reply(MusicWaiting::Pending);
-        let advance = match take {
-            Take::Admit => return self.admit(vector),
-            Take::Restore => {
-                self.station = Some(restored(self.station()));
-                return;
-            }
-            Take::Observe => return self.observe(),
-            Take::Finish => finished_cut(&music),
-            Take::Stall => FrameAdvance::Unfinished,
-        };
+        match take {
+            Take::Admit => self.admit(vector),
+            Take::Restore => self.station = Some(restored(self.station())),
+            Take::Observe => self.observe(),
+            Take::Finish => self.cut(explosion, finished_cut(&music_reply(MusicWaiting::Pending))),
+            Take::Stall => self.cut(explosion, FrameAdvance::Unfinished),
+        }
+    }
+
+    fn cut(&mut self, explosion: &Explosion<'_>, advance: FrameAdvance<'_>) {
         let station = self.station.as_mut().expect("a cut follows admission");
         let report = explosion
             .step(station, &mut self.finished, advance)
@@ -1662,9 +1702,16 @@ fn check_admission(
     run: &EntryRun,
     explosion: &Explosion<'_>,
 ) {
-    let Some(admission) = &vector.after.admission else {
-        return;
-    };
+    if let Some(admission) = &vector.after.admission {
+        check_admitted(gaps, vector, admission);
+        match &run.station {
+            None => gaps.check("outcome", &Admission::Accepted, &Admission::Refused),
+            Some(station) => check_admission_step(gaps, station, run.finished, explosion),
+        }
+    }
+}
+
+fn check_admitted(gaps: &mut Mismatches, vector: &EntryVector, admission: &AdmissionRow) {
     assert_eq!(
         Vec::from_iter(&vector.takes),
         [&Take::Admit],
@@ -1679,12 +1726,15 @@ fn check_admission(
     );
     no_rows(gaps, "admission pages", &admission.pages);
     gaps.check("admission picture", &"none", &admission.picture.as_str());
-    let Some(station) = &run.station else {
-        gaps.check("outcome", &Admission::Accepted, &Admission::Refused);
-        return;
-    };
+}
+
+fn check_admission_step(
+    gaps: &mut Mismatches,
+    station: &Station,
+    mut finished: FinishedPasses,
+    explosion: &Explosion<'_>,
+) {
     let mut updated_station = station.clone();
-    let mut finished = run.finished;
     let report = explosion
         .step(
             &mut updated_station,
@@ -1715,12 +1765,11 @@ fn check_refusal(gaps: &mut Mismatches, after: &EntryAfter, run: &EntryRun) {
             None => Admission::Accepted,
         },
     );
-    let (Some(incoming), Some(refusal)) = (&after.incoming, &run.refusal) else {
-        return;
-    };
-    gaps.check("incoming hand-on", &incoming.hand_on(), &refusal.hand_on);
-    gaps.check("incoming places", &incoming.capacity(), &refusal.places);
-    gaps.check("refused station", &None, &run.station);
+    if let (Some(incoming), Some(refusal)) = (&after.incoming, &run.refusal) {
+        gaps.check("incoming hand-on", &incoming.hand_on(), &refusal.hand_on);
+        gaps.check("incoming places", &incoming.capacity(), &refusal.places);
+        gaps.check("refused station", &None, &run.station);
+    }
 }
 
 fn check_reads(gaps: &mut Mismatches, after: &EntryAfter, reads: &[Observation]) {
@@ -1760,9 +1809,14 @@ fn check_each_stage(
 
 fn check_entry_vector(gaps: &mut Mismatches, vector: &EntryVector, explosion: &Explosion<'_>) {
     let before = vector.before.as_ref();
-    if let Some(stages) = before.and_then(|initial| initial.stages.as_ref()) {
-        return check_each_stage(gaps, vector, explosion, stages);
+    match before.and_then(|initial| initial.stages.as_ref()) {
+        Some(stages) => check_each_stage(gaps, vector, explosion, stages),
+        None => check_one_run(gaps, vector, explosion),
     }
+}
+
+fn check_one_run(gaps: &mut Mismatches, vector: &EntryVector, explosion: &Explosion<'_>) {
+    let before = vector.before.as_ref();
     let station = before.map(|initial| {
         observed_station(initial, initial.stage.as_deref().expect("a before stage"))
     });
