@@ -35,10 +35,9 @@ fn the_brightness_observation_keeps_the_text_the_baseline_digests_hold() {
     );
 }
 
-#[test]
-fn preparation_requires_each_kind_of_work_on_ordered_distinct_cuts() {
-    use super::{Preparation, Readiness};
-    let mut timing = Preparation {
+fn arrival_timing() -> super::Preparation {
+    use super::Readiness;
+    super::Preparation {
         row: "arrival".to_owned(),
         work: vec![
             (1, Readiness::StandardBackground),
@@ -50,8 +49,13 @@ fn preparation_requires_each_kind_of_work_on_ordered_distinct_cuts() {
             (8, Readiness::EnemyActors),
             (9, Readiness::Ready),
         ],
-    };
-    assert!(timing.is_valid());
+    }
+}
+
+#[test]
+fn preparation_reads_the_work_at_its_row_cuts() {
+    use super::Readiness;
+    let timing = arrival_timing();
     assert_eq!(
         timing.at(super::RowLocation::new("arrival", 6), 16),
         Ok(Readiness::NotYet)
@@ -60,10 +64,19 @@ fn preparation_requires_each_kind_of_work_on_ordered_distinct_cuts() {
         timing.at(super::RowLocation::new("arrival", 7), 17),
         Ok(Readiness::EnemyGraphics)
     );
-    assert!(matches!(
+    assert_eq!(
         timing.at(super::RowLocation::new("other", 7), 17),
-        Err(super::Outcome::Unsupported { cut: Some(17), .. })
-    ));
+        Err(super::Outcome::Unsupported {
+            cut: Some(17),
+            dependency: "room preparation timing for other".into(),
+        })
+    );
+}
+
+#[test]
+fn preparation_requires_each_kind_of_work_on_ordered_distinct_cuts() {
+    let mut timing = arrival_timing();
+    assert!(timing.is_valid());
     for index in 0..timing.work.len() {
         let saved = timing.work.remove(index);
         assert!(!timing.is_valid());

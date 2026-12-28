@@ -77,11 +77,13 @@ fn owned_shaft_uses_the_existing_movie_coordinates() {
     )
     .unwrap();
     assert_eq!(held, 1885);
-    assert!(matches!(
+    assert_eq!(
         stop,
-        super::Stop::At(super::Outcome::Unsupported { cut: Some(15_197), dependency })
-            if dependency == "Landing Site room entry and player placement"
-    ));
+        super::Stop::At(super::Outcome::Unsupported {
+            cut: Some(15_197),
+            dependency: "Landing Site room entry and player placement".into(),
+        })
+    );
 }
 
 #[test]
