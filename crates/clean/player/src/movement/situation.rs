@@ -406,18 +406,18 @@ static STANDING: Situation = Situation {
             ..NO_CHANGE
         },
         Row {
-            id: RowId::BackShootAndAnAimButtonHeld,
+            id: RowId::BackShootAim,
             needs: &[Test::Held(BACK), Test::Held(SHOOT), Test::Held(AIM)],
             next: Next {
                 facing: NextFacing::Back,
                 aim: DOWN_FIRST,
                 ..TO_MOONWALKING
             },
-            beats: &[RowId::BackAndBothAimButtonsHeld],
+            beats: &[RowId::BackDualAim],
             ..NO_CHANGE
         },
         Row {
-            id: RowId::BackAndBothAimButtonsHeld,
+            id: RowId::BackDualAim,
             needs: &[Test::Held(BACK), Test::Held(AIM_UP), Test::Held(AIM_DOWN)],
             next: TO_TURNING,
             effects: &[Effect::TurnRound],
@@ -622,7 +622,7 @@ static TAKING_OFF: Situation = Situation {
     footing: Footing::OnHerFeet,
     rows: &[
         Row {
-            id: RowId::JumpAndForwardHeld,
+            id: RowId::JumpForwardHeld,
             needs: &[Test::Held(JUMP), Test::Held(FORWARD)],
             next: Next {
                 legs: Some(Legs::Striding),
@@ -631,24 +631,21 @@ static TAKING_OFF: Situation = Situation {
             ..NO_CHANGE
         },
         Row {
-            id: RowId::JumpWithUpDownOrAnAimButtonHeld,
+            id: RowId::JumpUdaHeld,
             needs: &[Test::Held(JUMP), Test::Held(UDA)],
             next: Next {
                 aim: UP_DOWN_AIM,
                 ..TO_JUMPING
             },
-            beats: &[RowId::JumpAndForwardHeld],
+            beats: &[RowId::JumpForwardHeld],
             ..NO_CHANGE
         },
         Row {
-            id: RowId::JumpAndBackHeld,
+            id: RowId::JumpBackHeld,
             needs: &[Test::Held(JUMP), Test::Held(BACK)],
             next: TO_JUMP_TURN,
             effects: &[Effect::TurnRound],
-            beats: &[
-                RowId::JumpWithUpDownOrAnAimButtonHeld,
-                RowId::JumpAndForwardHeld,
-            ],
+            beats: &[RowId::JumpUdaHeld, RowId::JumpForwardHeld],
             ..NO_CHANGE
         },
         Row {
@@ -677,13 +674,13 @@ static STRAIGHT_JUMP: Situation = Situation {
     footing: Footing::OnHerFeet,
     rows: &[
         Row {
-            id: RowId::AimingDownDownPressed,
+            id: RowId::DownwardDownPressed,
             needs: &[Test::Aimed(&[Aim::Down]), Test::Pressed(DOWN)],
             next: TO_MORPHING,
             ..NO_CHANGE
         },
         Row {
-            id: RowId::AimingDownFacingRightForwardJumpAndShootHeld,
+            id: RowId::DownwardRightVolley,
             needs: &[
                 Test::Aimed(&[Aim::Down]),
                 Test::Faces(Side::Right),
@@ -698,13 +695,13 @@ static STRAIGHT_JUMP: Situation = Situation {
             ..NO_CHANGE
         },
         Row {
-            id: RowId::ForwardWithUpDownOrAnAimButtonHeld,
+            id: RowId::ForwardUdaHeld,
             needs: &[Test::Held(FORWARD), Test::Held(UDA)],
             next: Next {
                 aim: AIR_AIM,
                 ..TO_JUMPING
             },
-            beats: &[RowId::AimingDownFacingRightForwardJumpAndShootHeld],
+            beats: &[RowId::DownwardRightVolley],
             ..NO_CHANGE
         },
         Row {
@@ -714,7 +711,7 @@ static STRAIGHT_JUMP: Situation = Situation {
                 legs: Some(Legs::Striding),
                 ..TO_JUMPING
             },
-            beats: &[RowId::ShootHeld, RowId::GunStowedJumpHeld],
+            beats: &[RowId::ShootHeld, RowId::StowedJumpHeld],
             ..NO_CHANGE
         },
         Row {
@@ -724,27 +721,23 @@ static STRAIGHT_JUMP: Situation = Situation {
                 gun: Some(Gun::Drawn),
                 ..TO_JUMPING
             },
-            beats: &[RowId::GunStowedJumpHeld],
+            beats: &[RowId::StowedJumpHeld],
             ..NO_CHANGE
         },
         Row {
-            id: RowId::GunStowedJumpHeld,
+            id: RowId::StowedJumpHeld,
             needs: &[Test::Gun(Gun::Stowed), Test::Held(JUMP)],
             next: TO_JUMPING,
             ..NO_CHANGE
         },
         Row {
-            id: RowId::UpDownOrAnAimButtonHeld,
+            id: RowId::UdaHeld,
             needs: &[Test::Held(UDA)],
             next: Next {
                 aim: AIR_AIM,
                 ..TO_JUMPING
             },
-            beats: &[
-                RowId::ForwardHeld,
-                RowId::ShootHeld,
-                RowId::GunStowedJumpHeld,
-            ],
+            beats: &[RowId::ForwardHeld, RowId::ShootHeld, RowId::StowedJumpHeld],
             ..NO_CHANGE
         },
         Row {
@@ -755,28 +748,28 @@ static STRAIGHT_JUMP: Situation = Situation {
             beats: &[
                 RowId::ForwardHeld,
                 RowId::ShootHeld,
-                RowId::GunStowedJumpHeld,
-                RowId::UpDownOrAnAimButtonHeld,
-                RowId::AimingDownJumpHeldAlone,
+                RowId::StowedJumpHeld,
+                RowId::UdaHeld,
+                RowId::DownwardJumpAlone,
             ],
             beats_unless: Some(Beat {
-                row: RowId::ForwardWithUpDownOrAnAimButtonHeld,
+                row: RowId::ForwardUdaHeld,
                 unless: &[&[Test::Not(&Test::Held(AIM))], &[Test::Held(JUMP)]],
             }),
             ..NO_CHANGE
         },
         Row {
-            id: RowId::AimingDownJumpHeldAlone,
+            id: RowId::DownwardJumpAlone,
             needs: &[
                 Test::Aimed(&[Aim::Down]),
                 Test::Held(JUMP),
                 Test::Not(&Test::Held(NAMED)),
             ],
-            beats: &[RowId::GunStowedJumpHeld],
+            beats: &[RowId::StowedJumpHeld],
             ..NO_CHANGE
         },
         Row {
-            id: RowId::AnythingElseAtRestAimed,
+            id: RowId::RestAimedFallback,
             needs: &[
                 Test::Not(&Test::Moving),
                 Test::Aimed(&[Aim::Up, Aim::UpForward, Aim::DownForward]),
@@ -815,7 +808,7 @@ static SPINNING: Situation = Situation {
             ..NO_CHANGE
         },
         Row {
-            id: RowId::ShootWithUpDownOrAnAimButtonHeld,
+            id: RowId::ShootUdaHeld,
             needs: &[Test::Held(SHOOT), Test::Held(UDA)],
             next: Next {
                 aim: UP_DOWN_AIM,
@@ -830,7 +823,7 @@ static SPINNING: Situation = Situation {
             ..NO_CHANGE
         },
         Row {
-            id: RowId::UpDownOrAnAimButtonHeld,
+            id: RowId::UdaHeld,
             needs: &[Test::Held(UDA)],
             next: Next {
                 aim: SPIN_AIM,
@@ -846,7 +839,7 @@ static SPINNING: Situation = Situation {
                 facing: NextFacing::Back,
                 ..TO_SPINNING
             },
-            effects: &[Effect::TurnRoundIfFacingChanges],
+            effects: &[Effect::TurnIfFlipped],
             ..NO_CHANGE
         },
         Row {
@@ -871,7 +864,7 @@ static FALLING: Situation = Situation {
     footing: Footing::OnHerFeet,
     rows: &[
         Row {
-            id: RowId::AimingDownDownPressed,
+            id: RowId::DownwardDownPressed,
             needs: &[Test::Aimed(&[Aim::Down]), Test::Pressed(DOWN)],
             next: TO_MORPHING,
             ..NO_CHANGE
@@ -905,7 +898,7 @@ static FALLING: Situation = Situation {
             ..NO_CHANGE
         },
         Row {
-            id: RowId::UpDownOrAnAimButtonHeld,
+            id: RowId::UdaHeld,
             needs: &[Test::Held(UDA)],
             next: Next {
                 aim: AIR_AIM,
@@ -921,7 +914,7 @@ static FALLING: Situation = Situation {
             effects: &[Effect::TurnRound],
             beats: &[RowId::ShootHeld, RowId::ForwardHeld],
             beats_unless: Some(Beat {
-                row: RowId::UpDownOrAnAimButtonHeld,
+                row: RowId::UdaHeld,
                 unless: &[
                     &[Test::Aimed(&[Aim::Down]), Test::Held(UP_DOWN)],
                     &[Test::Gun(Gun::Drawn), Test::Held(UP_DOWN)],
@@ -1036,11 +1029,11 @@ const UP_PRESSED_UNMORPHS: Row = Row {
     id: RowId::UpPressed,
     needs: &[Test::Pressed(UP)],
     next: TO_UNMORPHING,
-    beats: &[RowId::JumpPressedWithoutTheSpringBall],
+    beats: &[RowId::BallJumpPressed],
     ..NO_CHANGE
 };
 const JUMP_PRESSED_UNMORPHS: Row = Row {
-    id: RowId::JumpPressedWithoutTheSpringBall,
+    id: RowId::BallJumpPressed,
     needs: &[Test::Pressed(JUMP), Test::Body(&[Body::Ball])],
     next: TO_UNMORPHING,
     ..NO_CHANGE
@@ -1048,7 +1041,7 @@ const JUMP_PRESSED_UNMORPHS: Row = Row {
 
 const BALL_ON_GROUND: &[Row] = &[
     Row {
-        id: RowId::JumpPressedWithTheSpringBall,
+        id: RowId::SpringBallJump,
         needs: &[Test::Pressed(JUMP), Test::Body(&[Body::SpringBall])],
         next: Next {
             body: None,
@@ -1058,10 +1051,7 @@ const BALL_ON_GROUND: &[Row] = &[
         ..NO_CHANGE
     },
     Row {
-        beats: &[
-            RowId::JumpPressedWithTheSpringBall,
-            RowId::JumpPressedWithoutTheSpringBall,
-        ],
+        beats: &[RowId::SpringBallJump, RowId::BallJumpPressed],
         ..UP_PRESSED_UNMORPHS
     },
     JUMP_PRESSED_UNMORPHS,
@@ -1072,7 +1062,7 @@ const BALL_ON_GROUND: &[Row] = &[
             facing: NextFacing::To(Facing::Right),
             ..TO_ROLLING
         },
-        effects: &[Effect::TurnRoundIfFacingChanges],
+        effects: &[Effect::TurnIfFlipped],
         beats: &[RowId::LeftHeld],
         ..NO_CHANGE
     },
@@ -1083,7 +1073,7 @@ const BALL_ON_GROUND: &[Row] = &[
             facing: NextFacing::To(Facing::Left),
             ..TO_ROLLING
         },
-        effects: &[Effect::TurnRoundIfFacingChanges],
+        effects: &[Effect::TurnIfFlipped],
         ..NO_CHANGE
     },
 ];
@@ -1098,7 +1088,7 @@ const AIRBORNE_BALL_ROWS: &[Row] = &[
             facing: NextFacing::To(Facing::Right),
             ..KEEP_POSE
         },
-        effects: &[Effect::TurnRoundIfFacingChanges],
+        effects: &[Effect::TurnIfFlipped],
         beats_unless: Some(Beat {
             row: RowId::LeftHeld,
             unless: &[
@@ -1115,11 +1105,11 @@ const AIRBORNE_BALL_ROWS: &[Row] = &[
             facing: NextFacing::To(Facing::Left),
             ..KEEP_POSE
         },
-        effects: &[Effect::TurnRoundIfFacingChanges],
+        effects: &[Effect::TurnIfFlipped],
         ..NO_CHANGE
     },
     Row {
-        id: RowId::OffTheGroundWithTheSpringBall,
+        id: RowId::SpringBallAirborne,
         needs: &[Test::Body(&[Body::SpringBall])],
         effects: &[Effect::Halt],
         place: crate::movement::rows::RowPlace::Last,
@@ -1139,7 +1129,7 @@ const HOP_ROWS: &[Row] = &[
             facing: NextFacing::To(Facing::Right),
             ..KEEP_POSE
         },
-        effects: &[Effect::TurnRoundIfFacingChanges],
+        effects: &[Effect::TurnIfFlipped],
         beats: &[RowId::LeftHeld],
         ..NO_CHANGE
     },
@@ -1150,7 +1140,7 @@ const HOP_ROWS: &[Row] = &[
             facing: NextFacing::To(Facing::Left),
             ..KEEP_POSE
         },
-        effects: &[Effect::TurnRoundIfFacingChanges],
+        effects: &[Effect::TurnIfFlipped],
         ..NO_CHANGE
     },
 ];
@@ -1166,13 +1156,13 @@ const BALL_SETTLES: Row = Row {
 };
 
 const AIRBORNE_BALL_FALLBACK: Row = Row {
-    id: RowId::InTheAirWithoutTheSpringBall,
+    id: RowId::AirborneBallFallback,
     effects: &[Effect::AsRunning],
     ..NO_CHANGE
 };
 
 const SPRING_BALL_HALTS: Row = Row {
-    id: RowId::OffTheGroundWithTheSpringBall,
+    id: RowId::SpringBallAirborne,
     effects: &[Effect::Halt],
     ..NO_CHANGE
 };
@@ -1227,7 +1217,7 @@ static TURNING: Situation = Situation {
     footing: Footing::Turning,
     rows: &[
         Row {
-            id: RowId::AimedUpOrDownForwardForwardHeldAndJumpPressed,
+            id: RowId::AngledForwardJump,
             needs: &[
                 Test::Aimed(&[Aim::Up, Aim::DownForward]),
                 Test::Held(FORWARD),
@@ -1245,7 +1235,7 @@ static TURNING: Situation = Situation {
             ..NO_CHANGE
         },
         Row {
-            id: RowId::AimedForwardForwardAndJumpHeld,
+            id: RowId::LevelForwardJump,
             needs: &[
                 Test::Aimed(&[Aim::Forward]),
                 Test::Held(FORWARD),
@@ -1283,7 +1273,7 @@ static TURNING_ON: Situation = Situation {
             ..NO_CHANGE
         },
         Row {
-            id: RowId::CrouchedTurningAimedNothingHeld,
+            id: RowId::CrouchedAimedIdle,
             needs: &[
                 Test::Body(&[Body::Crouched]),
                 Test::Aimed(&[Aim::Up, Aim::UpForward, Aim::DownForward, Aim::Down]),
@@ -1345,7 +1335,7 @@ static MOONWALKING: Situation = Situation {
             ..NO_CHANGE
         },
         Row {
-            id: RowId::WalksShootAndAnAimButtonHeld,
+            id: RowId::WalksShootAim,
             needs: &[Test::Held(FORWARD), Test::Held(SHOOT), Test::Held(AIM)],
             next: Next {
                 aim: MOON_AIM,
@@ -1354,7 +1344,7 @@ static MOONWALKING: Situation = Situation {
             ..NO_CHANGE
         },
         Row {
-            id: RowId::WalksAndShootHeld,
+            id: RowId::WalksShootHeld,
             needs: &[Test::Held(FORWARD), Test::Held(SHOOT)],
             next: TO_MOONWALKING,
             ..NO_CHANGE
@@ -1429,7 +1419,7 @@ static WALL_JUMPING: Situation = Situation {
                 facing: NextFacing::Back,
                 ..TO_SPINNING
             },
-            effects: &[Effect::TurnRoundIfFacingChanges],
+            effects: &[Effect::TurnIfFlipped],
             beats: &[RowId::ShootHeld, RowId::AimHeld, RowId::JumpHeld],
             ..NO_CHANGE
         },
@@ -1439,7 +1429,7 @@ static WALL_JUMPING: Situation = Situation {
             ..NO_CHANGE
         },
         Row {
-            id: RowId::AnythingElseWithTheSpin,
+            id: RowId::SpinFallback,
             needs: &[Test::With(&[Item::ScrewAttack, Item::SpaceJump])],
             next: TO_SPINNING,
             place: crate::movement::rows::RowPlace::Last,
