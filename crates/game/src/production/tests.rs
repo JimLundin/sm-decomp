@@ -169,7 +169,7 @@ fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
     let after_first = carried.world().movement.as_ref().unwrap();
     let first_y = after_first.position.y;
     assert_eq!(first_y, fixtures::samus().position.y);
-    assert!(after_first.vertical.speed.0 > 0);
+    assert_eq!(after_first.vertical.speed, Wrapping(0x1C00));
     let mut restored = Production::restore(&carried.save().unwrap(), content, rules).unwrap();
     assert_eq!(restored.state(), carried.state());
     let second = carried.advance(frame()).unwrap();
@@ -177,7 +177,7 @@ fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
     assert_eq!(second, continued);
     assert_eq!(carried.state(), restored.state());
     let after_second = carried.world().movement.as_ref().unwrap();
-    assert!(after_second.position.y.0 > first_y.0);
+    assert_eq!(after_second.position.y, types::fixed(Wrapping(100), 0x1C00));
     assert_ne!(first, second);
 }
 

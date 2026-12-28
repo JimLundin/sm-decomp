@@ -56,7 +56,10 @@ fn while_the_pad_holds_her_her_moves_and_animation_dont_run_and_it_sets_her_heig
     );
     assert_eq!(held.samus.movement.position.x, starting_x);
     let _ = play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
-    assert!(held.samus.movement.position.x.0 > starting_x.0);
+    assert_eq!(
+        held.samus.movement.position.x,
+        types::fixed(Wrapping(100), 0xC000)
+    );
 }
 
 #[test]

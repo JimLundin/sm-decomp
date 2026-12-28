@@ -333,25 +333,83 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
         };
         let held = production.world().projectiles.as_deref().unwrap();
         let first = &held.slots[projectiles::ShotSlot::Slot0];
+        let trail = projectiles::Event::Trail {
+            slot: projectiles::ShotSlot::Slot0,
+            position: at_centre(128, 0),
+            picture: Some(projectiles::PictureId(0)),
+            appearance: None,
+        };
         if response == ContactResponse::Blocks {
-            assert!(matches!(first, ShotState::Impact { .. }));
-            assert!(matches!(
-                output.events.as_slice(),
-                [
-                    projectiles::Event::Trail { .. },
+            assert_eq!(
+                first,
+                &ShotState::Impact {
+                    body: advanced_body(at_centre(134, 0x1000), 1040, impact_clip()),
+                }
+            );
+            assert_eq!(
+                output.events,
+                Vec::from([
+                    trail,
                     projectiles::Event::ImpactSound {
                         slot: projectiles::ShotSlot::Slot0,
-                        ..
+                        offer: sound::EffectOffer::usual(sound::CueId::BeamImpact),
                     }
-                ]
-            ));
+                ])
+            );
         } else {
-            assert!(matches!(first, ShotState::Flying { .. }));
-            assert!(matches!(
-                output.events.as_slice(),
-                [projectiles::Event::Trail { .. }]
-            ));
+            assert_eq!(
+                first,
+                &ShotState::Flying {
+                    body: advanced_body(
+                        at_centre(132, 0x1000),
+                        1040,
+                        projectiles::ClipId::PowerBeam(projectiles::PowerClipId::Flight(
+                            FiringDirection::Right
+                        ))
+                    ),
+                    consumed: projectiles::ShotConsumption::Available,
+                }
+            );
+            assert_eq!(output.events, Vec::from([trail]));
         }
+    }
+}
+
+fn at_centre(x: u16, fraction: u16) -> types::Pair<projectiles::FixedPosition> {
+    types::Pair {
+        x: projectiles::FixedPosition::from_parts(x, projectiles::PixelFraction(fraction)),
+        y: projectiles::FixedPosition::from_parts(128, projectiles::PixelFraction(0)),
+    }
+}
+
+const fn impact_clip() -> projectiles::ClipId {
+    projectiles::ClipId::PowerBeam(projectiles::PowerClipId::Impact)
+}
+
+fn advanced_body(
+    position: types::Pair<projectiles::FixedPosition>,
+    speed: i16,
+    clip: projectiles::ClipId,
+) -> projectiles::ShotBody {
+    projectiles::ShotBody {
+        kind: projectiles::ShotKind::Beam,
+        position,
+        heading: FiringDirection::Right,
+        speed: types::Pair {
+            x: projectiles::BeamSpeed(speed),
+            y: projectiles::BeamSpeed(0),
+        },
+        radius: types::Pair {
+            x: projectiles::Radius(2),
+            y: projectiles::Radius(2),
+        },
+        damage: projectiles::Damage::new(8).unwrap(),
+        trail: projectiles::WrappingTimer(4),
+        clip,
+        next_frame: projectiles::ClipFrame::new(1, 1).unwrap(),
+        remaining_hold: projectiles::WrappingTimer(3),
+        picture: Some(projectiles::PictureId(0)),
+        trail_appearance: None,
     }
 }
 
@@ -414,25 +472,27 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
         let Some(ProjectileOutputs::Contact(output)) = retry.projectiles else {
             panic!("projectile contact");
         };
-        assert!(matches!(
-            output.events.as_slice(),
-            [
+        assert_eq!(
+            output.events,
+            Vec::from([
                 projectiles::Event::FireSound {
                     slot: projectiles::ShotSlot::Slot1,
-                    ..
+                    offer: sound::EffectOffer::usual(sound::CueId::Beam),
                 },
                 projectiles::Event::Protection(collision::ProtectionFrames(10)),
                 projectiles::Event::PendingAimConsumed,
                 projectiles::Event::ImpactSound {
                     slot: projectiles::ShotSlot::Slot1,
-                    ..
+                    offer: sound::EffectOffer::usual(sound::CueId::BeamImpact),
                 },
                 projectiles::Event::Trail {
                     slot: projectiles::ShotSlot::Slot0,
-                    ..
+                    position: at_centre(128, 0),
+                    picture: Some(projectiles::PictureId(0)),
+                    appearance: None,
                 }
-            ]
-        ));
+            ])
+        );
         assert_eq!(output.contacts.len(), 1);
         assert_eq!(
             output.contacts.first().map(|contact| contact.consumed),
@@ -441,10 +501,12 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
         let held = production.world().projectiles.as_deref().unwrap();
         assert_eq!(held.count, projectiles::ShotCount(2));
         assert_eq!(held.cooldown, projectiles::ShotCooldown(25));
-        assert!(matches!(
+        assert_eq!(
             held.slots[projectiles::ShotSlot::Slot1],
-            projectiles::ShotState::Impact { .. }
-        ));
+            projectiles::ShotState::Impact {
+                body: advanced_body(at_centre(162, 0), 0, impact_clip()),
+            }
+        );
     }
 }
 

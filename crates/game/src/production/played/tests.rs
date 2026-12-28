@@ -700,7 +700,10 @@ fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
     let mut fixture = RoomFixture::new(clock(), falling);
     let content = content();
     let input = inputs(types::Buttons::default());
-    for _ in 0..2 {
+    for fall in [
+        types::fixed(Wrapping(101), 0x4000),
+        types::fixed(Wrapping(102), 0x9C00),
+    ] {
         let before = fixture.state.samus.movement.position;
         assert_eq!(fixture.state.camera.seen(), before);
         let _ = fixture
@@ -715,7 +718,7 @@ fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
             )
             .unwrap();
         let after = fixture.state.samus.movement.position;
-        assert!(after.y > before.y);
+        assert_eq!(after.y, fall);
         assert_eq!(fixture.state.camera.seen(), after);
     }
 }
@@ -1364,7 +1367,12 @@ fn selected_population_commits_the_supplementary_turn_once() {
         position_x: to,
     } = advance_shutter(&mut reopened, cut(&inputs));
     assert_eq!(clicks, []);
-    assert!(to.0 > at.0, "{to:?} stands at the former Shutter");
+    assert_eq!(at, types::px(Wrapping(67)));
+    assert_eq!(
+        to,
+        types::fixed(Wrapping(67), 0xC000),
+        "{to:?} stands at the former Shutter"
+    );
 }
 
 #[test]
