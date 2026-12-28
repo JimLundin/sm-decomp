@@ -15,10 +15,10 @@ pub struct SheetBuilder<'a> {
     sheet: SpriteSheet,
 }
 
-impl<'a> SheetBuilder<'a> {
+impl SheetBuilder<'_> {
     #[must_use]
-    pub fn new(read: Reader<'a>) -> Self {
-        Self {
+    pub fn new(read: Reader<'_>) -> SheetBuilder<'_> {
+        SheetBuilder {
             read,
             places: Vec::new(),
             sheet: SpriteSheet::default(),
