@@ -321,12 +321,14 @@ impl From<(usize, usize, u16, u16)> for PlacementRun {
 }
 
 impl PlacementRun {
-    fn placements(&self) -> impl Iterator<Item = ExpectedPlacement> {
-        (0..self.count).map(move |ahead| ExpectedPlacement {
-            request: self.request,
-            piece: self.first_piece.strict_add(usize::from(ahead)),
-            destination: Destination::Slot(self.first_slot.strict_add(ahead)),
-        })
+    fn placements(&self) -> Vec<ExpectedPlacement> {
+        (0..self.count)
+            .map(move |ahead| ExpectedPlacement {
+                request: self.request,
+                piece: self.first_piece.strict_add(usize::from(ahead)),
+                destination: Destination::Slot(self.first_slot.strict_add(ahead)),
+            })
+            .collect()
     }
 }
 
