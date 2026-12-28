@@ -453,6 +453,7 @@ pub(super) fn advance_room(
         let receipt = published.arrival_published(&content.cartridge_format);
         output.cartridge_work = Some(receipt.map_err(cartridge_fault).map_err(played_fault)?);
     }
+    let worked = *clock;
     let blackout_fault = |fault| ProductionFault::Unsupported(Unsupported::Blackout(fault));
     let blackout = match (
         &room.blackout,
@@ -470,7 +471,7 @@ pub(super) fn advance_room(
             let published_light = video.published_light();
             room.blackout = Some(
                 LiveRoom::reached(
-                    (room, video, *clock),
+                    (room, video, worked),
                     handoff,
                     (reach, cut.pictures.display),
                     (ordinary, language, published_light),
@@ -483,14 +484,14 @@ pub(super) fn advance_room(
         (Some(_), None, _) if timing.work_begun.began() => {
             let standing = StandingFrame::from_locked(&room.samus, room.camera.position(), view);
             room.advance_blackout(
-                (video, *clock, progress),
+                (video, worked, progress),
                 standing,
                 (reach, cut.pictures.display),
             )
             .map_err(blackout_fault)
         }
         (Some(live), None, _) if reach.publication.publishes() && live.pending_publication() => {
-            room.publish_blackout((video, *clock), (reach, cut.pictures.display))
+            room.publish_blackout((video, worked), (reach, cut.pictures.display))
                 .map_err(blackout_fault)?;
             Ok(None)
         }
