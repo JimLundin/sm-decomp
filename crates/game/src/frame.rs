@@ -2,9 +2,9 @@
 pub(super) mod intro_timing;
 #[path = "frame/shaft_picture.rs"]
 pub(crate) mod shaft_picture;
-use super::escape_departure::{self, State as Escape};
+use super::escape_departure;
 use super::played::front_end;
-use super::played::{departure, landing_site, zebes as flight};
+use super::played::{departure, landing_site};
 use super::{blackout, flight_admission, played};
 use crate::VideoState;
 use crate::state::video::Video;
@@ -64,7 +64,7 @@ pub struct Rules {
     pub flashback: flashback::Rules,
     pub intro: scenes::intro::Rules,
     pub departure: departure::Rules,
-    pub zebes: flight::Rules,
+    pub zebes: played::zebes::Rules,
     pub played: Option<Arc<played::Rules>>,
     pub front_end: Option<front_end::Rules>,
     #[serde(skip)]
@@ -82,7 +82,7 @@ impl Default for Rules {
             flashback: flashback::Rules::REFERENCE,
             intro: scenes::intro::Rules::REFERENCE,
             departure: departure::Rules::REFERENCE,
-            zebes: flight::Rules::REFERENCE,
+            zebes: played::zebes::Rules::REFERENCE,
             played: None,
             front_end: None,
             ceres_flight: None,
@@ -158,7 +158,7 @@ pub enum SceneFrame<'a> {
     Discovery(discovery::Frame),
     Intro(intro::ScriptCut),
     Departure(&'a departure::Input),
-    Zebes(flight::Cut),
+    Zebes(played::zebes::Cut),
     LandingSite(landing_site::Work),
     Played(super::RoomCut<'a>),
     Station {
@@ -652,7 +652,7 @@ fn advance_video_mode(
 }
 
 fn validate_escape(
-    state: &Escape,
+    state: &escape_departure::State,
     world: &State,
     content: &SceneContent,
     rules: &Rules,
@@ -665,21 +665,26 @@ fn validate_escape(
         .as_ref()
         .ok_or(AdmissionFault::WrongScope)?;
     match (state, content) {
-        (Escape::Shaft(_) | Escape::Cinematics(_), SceneContent::Escape(scenes)) => {
+        (
+            escape_departure::State::Shaft(_) | escape_departure::State::Cinematics(_),
+            SceneContent::Escape(scenes),
+        ) => {
             let mounted = cartridge.ok_or(AdmissionFault::WrongScope)?;
             state.validate((video, mounted), scenes, rules.departure)
         }
-        (Escape::Departure(run), SceneContent::Departure(departure)) => run
+        (escape_departure::State::Departure(run), SceneContent::Departure(departure)) => run
             .validate(video, departure, rules.departure)
             .map_err(AdmissionFault::Departure),
-        (Escape::Zebes(zebes), SceneContent::Zebes(zebes_content))
+        (escape_departure::State::Zebes(zebes), SceneContent::Zebes(zebes_content))
             if Video::has_valid_image(video) =>
         {
             zebes
                 .validate(zebes_content, rules.zebes)
                 .map_err(AdmissionFault::Zebes)
         }
-        (Escape::LandingSite(_), SceneContent::LandingSite(_)) if Video::has_valid_image(video) => {
+        (escape_departure::State::LandingSite(_), SceneContent::LandingSite(_))
+            if Video::has_valid_image(video) =>
+        {
             Ok(())
         }
         _ => Err(AdmissionFault::WrongScope),
@@ -687,7 +692,7 @@ fn validate_escape(
 }
 
 fn advance_escape(
-    state: &mut Escape,
+    state: &mut escape_departure::State,
     (video, progress, cartridge, clock, content): (
         Option<&mut Video>,
         Option<&Progress>,
@@ -702,7 +707,7 @@ fn advance_escape(
     let missing = ProductionFault::WrongScope;
     match (state, content, input) {
         (
-            active @ (Escape::Shaft(_) | Escape::Cinematics(_)),
+            active @ (escape_departure::State::Shaft(_) | escape_departure::State::Cinematics(_)),
             SceneContent::Escape(escape_content),
             SceneFrame::Departure(departure_input),
         ) => active.advance(
@@ -715,7 +720,7 @@ fn advance_escape(
             departure_input.clone(),
         ),
         (
-            Escape::Departure(run),
+            escape_departure::State::Departure(run),
             SceneContent::Departure(departure_content),
             SceneFrame::Departure(departure_input),
         ) => run
@@ -725,11 +730,15 @@ fn advance_escape(
                 departure_input.clone(),
             )
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Departure(fault))),
-        (Escape::Zebes(zebes), SceneContent::Zebes(zebes_content), SceneFrame::Zebes(cut)) => zebes
+        (
+            escape_departure::State::Zebes(zebes),
+            SceneContent::Zebes(zebes_content),
+            SceneFrame::Zebes(cut),
+        ) => zebes
             .advance(
                 (video.ok_or(missing)?, zebes_content),
                 (
-                    flight::Frame {
+                    played::zebes::Frame {
                         rules: rules.zebes,
                         cut,
                     },
@@ -740,7 +749,7 @@ fn advance_escape(
             .map(|out| Output::Zebes(Box::new(out)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Zebes(fault))),
         (
-            Escape::LandingSite(landing),
+            escape_departure::State::LandingSite(landing),
             SceneContent::LandingSite(landing_content),
             SceneFrame::LandingSite(work),
         ) => landing

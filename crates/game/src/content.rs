@@ -75,7 +75,6 @@ impl RoomAdmission {
         intake: RoomIntake,
     ) -> Result<Self, ImportFault> {
         use player::{appearance::AppearanceRules, health::HealthRules, movement::MovementRules};
-        use scenes::arrival::Rules as ArrivalRules;
         let content = Content::from_cartridge(assets, intake)?;
         let rules = Rules {
             movement: MovementRules::default(),
@@ -85,7 +84,7 @@ impl RoomAdmission {
             health: HealthRules::REFERENCE,
             hud: hud::Rules::reference(),
             ceres: assets.rooms.actors.population_rules(),
-            arrival: ArrivalRules::REFERENCE,
+            arrival: scenes::arrival::Rules::REFERENCE,
         };
         Self::new(content, rules).map_err(ImportFault::Admission)
     }
