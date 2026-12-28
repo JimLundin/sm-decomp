@@ -4,6 +4,11 @@ use data::spritemap::Spritemap;
 use std::num::NonZeroU16;
 use types::program::Frames;
 
+pub struct FinishedSheet {
+    pub sheet: SpriteSheet,
+    pub places: Vec<Place>,
+}
+
 pub struct SheetBuilder<'a> {
     read: Reader<'a>,
     places: Vec<Place>,
@@ -39,8 +44,11 @@ impl<'a> SheetBuilder<'a> {
     }
 
     #[must_use]
-    pub fn finish(self) -> (SpriteSheet, Vec<Place>) {
-        (self.sheet, self.places)
+    pub fn finish(self) -> FinishedSheet {
+        FinishedSheet {
+            sheet: self.sheet,
+            places: self.places,
+        }
     }
 
     pub fn drawing(&mut self, at: Place, record: &str) -> Result<SpriteId, Refused> {

@@ -41,7 +41,7 @@ pub fn import_intro_missile(rom: Lorom<'_>) -> Result<IntroMissile, Refused> {
         Err(exhaust_reader.refused(Why::Layout))
     } else {
         Ok(IntroMissile {
-            sheet: pool.sheet.finish().0,
+            sheet: pool.sheet.finish().sheet,
             flight,
             impact,
             damage,

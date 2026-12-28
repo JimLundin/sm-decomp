@@ -105,7 +105,10 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
             None => muzzles.push(muzzle),
         }
     }
-    let (sheet, picture_places) = pools.sheet.finish();
+    let crate::frames::FinishedSheet {
+        sheet,
+        places: picture_places,
+    } = pools.sheet.finish();
     let pictures = picture_places
         .into_iter()
         .map(|place| place.offset)
