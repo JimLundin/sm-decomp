@@ -193,36 +193,89 @@ pub(crate) fn compare_opening(
     window: Window,
     report: &flow::modes::OpeningCutReport,
 ) -> Result<(), Outcome> {
-    use flow::modes::OpeningEvent;
     cadence::compare(records, window, &report.events)?;
     let previous = &records.previous.wram;
     let current = &records.current.wram;
     let cut = records.cut;
     let written = QueueEntry::appended(previous, current)?;
-    let mut offers = written.iter();
-    let mut reading = window.sample();
-    for event in &report.events {
-        if let OpeningEvent::Offer { request, result } = event
-            && (result != &sound::MusicOfferResult::Joined
-                || offers.next() != Some(&QueueEntry::requested(request)?))
-        {
-            return Err(difference(cut, "music.offer"));
-        }
-        let OpeningEvent::Sample(owner, sample) = event else {
-            continue;
-        };
-        if reading.take() != Some(*owner) || offers.len() != written.len() {
-            return Err(difference(cut, "music.sample"));
-        }
-        compare_sample(records, written.len(), sample)?;
+    let opening = report.events.iter().try_fold(
+        Opening {
+            offered: 0,
+            reading: window.sample(),
+        },
+        |opening, event| opening.read(event, records, &written),
+    )?;
+    match (written.get(opening.offered), opening.reading) {
+        (Some(_), _) => Err(difference(cut, "music.offer")),
+        (None, Some(_)) => Err(difference(cut, "music.sample")),
+        (None, None) => Ok(()),
     }
-    if offers.next().is_some() {
-        return Err(difference(cut, "music.offer"));
+}
+
+#[derive(Clone, Copy)]
+struct Opening {
+    offered: usize,
+    reading: Option<flow::modes::Mode>,
+}
+
+impl Opening {
+    fn read(
+        self,
+        event: &flow::modes::OpeningEvent,
+        records: super::departure::ReceivingCut<'_>,
+        written: &[QueueEntry],
+    ) -> Result<Self, Outcome> {
+        use flow::modes::OpeningEvent;
+        match event {
+            OpeningEvent::Offer {
+                request,
+                result: sound::MusicOfferResult::Joined,
+            } => self
+                .offer(request, written)?
+                .ok_or_else(|| difference(records.cut, "music.offer")),
+            OpeningEvent::Offer { .. } => Err(difference(records.cut, "music.offer")),
+            OpeningEvent::Sample(owner, sample) => {
+                let &mode = owner;
+                let sampled = self
+                    .sampled(mode)
+                    .ok_or_else(|| difference(records.cut, "music.sample"))?;
+                compare_sample(records, written.len(), sample)?;
+                Ok(sampled)
+            }
+            OpeningEvent::Work(_)
+            | OpeningEvent::Service(_)
+            | OpeningEvent::LoadReturned(_)
+            | OpeningEvent::Effects(_)
+            | OpeningEvent::Admitted(_) => Ok(self),
+        }
     }
-    if reading.is_some() {
-        Err(difference(cut, "music.sample"))
-    } else {
-        Ok(())
+
+    fn offer(
+        self,
+        request: &MusicRequest,
+        written: &[QueueEntry],
+    ) -> Result<Option<Self>, Outcome> {
+        Ok(
+            if written.get(self.offered) == Some(&QueueEntry::requested(request)?) {
+                Some(Self {
+                    offered: self.offered.saturating_add(1),
+                    reading: self.reading,
+                })
+            } else {
+                None
+            },
+        )
+    }
+
+    fn sampled(self, owner: flow::modes::Mode) -> Option<Self> {
+        if self.reading == Some(owner) && self.offered == 0 {
+            Some(Self {
+                offered: self.offered,
+                reading: None,
+            })
+        } else {
+            None
+        }
     }
 }
 
