@@ -467,6 +467,7 @@ fn pending_write(production: &Production) -> SaveWrite {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct CutCheckpoint {
     cut: u64,
     saved: SavedProduction,
