@@ -68,7 +68,7 @@ pub(crate) struct Fade {
 impl Background {
     fn is_valid_for(&self, entry: &RowWindow) -> bool {
         let transfer = self.effects_from..self.tiles_from;
-        entry.covers(&entry.row, self.effects_from, self.tiles_from)
+        entry.is_covering(&entry.row, self.effects_from, self.tiles_from)
             && transfer.contains(&self.effects_transferred)
             && self
                 .interrupted_shadow
@@ -87,7 +87,7 @@ impl Fade {
             && self.window.first > 0
             && self
                 .window
-                .covers(&self.window.row, self.timer_draw, self.first_palette)
+                .is_covering(&self.window.row, self.timer_draw, self.first_palette)
             && self.timer_draw < self.first_palette
             && self.interrupted > 0
             && self.prepared > 0
@@ -98,12 +98,12 @@ impl Shaft {
     fn can_use_sound(&self, trace: &Sound) -> bool {
         let w = &trace.window;
         if trace.cue == sound::CueId::ShaftExplosion {
-            self.hall.covers(&w.row, w.first, w.last)
-                || self.elevator.covers(&w.row, w.first, w.last)
+            self.hall.is_covering(&w.row, w.first, w.last)
+                || self.elevator.is_covering(&w.row, w.first, w.last)
         } else {
             trace.cue == sound::CueId::BackgroundSilence
-                && !self.hall.overlaps(w)
-                && !self.elevator.overlaps(w)
+                && !self.hall.is_overlapping(w)
+                && !self.elevator.is_overlapping(w)
         }
     }
 
@@ -112,8 +112,8 @@ impl Shaft {
             && self.background.is_valid_for(&self.entry)
             && self.hall.is_valid()
             && self.elevator.is_valid()
-            && !self.hall.overlaps(&self.elevator)
-            && self.elevator.covers(
+            && !self.hall.is_overlapping(&self.elevator)
+            && self.elevator.is_covering(
                 &self.elevator.row,
                 self.following_vent.cut,
                 self.following_vent.cut,
@@ -131,11 +131,11 @@ impl Shaft {
                         .sound
                         .iter()
                         .take(index)
-                        .all(|prior| !prior.window.overlaps(w))
+                        .all(|prior| !prior.window.is_overlapping(w))
                     && trace
                         .acknowledged
                         .iter()
-                        .all(|&[first, last]| w.covers(&w.row, first, last))
+                        .all(|&[first, last]| w.is_covering(&w.row, first, last))
                     && trace
                         .acknowledged
                         .windows(2)

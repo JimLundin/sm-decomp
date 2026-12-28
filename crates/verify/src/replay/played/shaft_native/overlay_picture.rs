@@ -177,6 +177,56 @@ pub(super) fn actual(
     )
 }
 
+struct Occupant {
+    recorded: Option<ceres::Slot>,
+    head: Option<ShaftOverlay>,
+    stage: scenes::arrival::state::ArrivalStage,
+}
+
+impl Occupant {
+    fn outside_shaft(
+        &self,
+        frame: &super::Frame<'_>,
+        report: &station::Report,
+    ) -> Result<Option<ceres::Slot>, Outcome> {
+        if self.stage == scenes::arrival::state::ArrivalStage::Preparing && self.recorded.is_none()
+            || super::super::platform::room_load_left(frame.current)?.is_some()
+        {
+            Ok(None)
+        } else {
+            self.reported(frame.cut, report)
+        }
+    }
+
+    fn reported(&self, cut: u64, report: &station::Report) -> Result<Option<ceres::Slot>, Outcome> {
+        if self.recorded.is_none()
+            && self.head.is_none()
+            && reported_turn(report).is_none()
+            && report.shaft_actors.is_none()
+        {
+            Ok(None)
+        } else {
+            self.matched(cut)
+        }
+    }
+
+    fn matched(&self, cut: u64) -> Result<Option<ceres::Slot>, Outcome> {
+        if self.recorded.is_some() == self.head.is_some() {
+            self.recorded
+                .ok_or_else(|| Outcome::Difference {
+                    cut,
+                    field: TURN.into(),
+                })
+                .map(Some)
+        } else {
+            Err(Outcome::Difference {
+                cut,
+                field: "shaft-actors.picture.occupant".into(),
+            })
+        }
+    }
+}
+
 pub(in crate::replay::played) fn compare(
     frame: &super::Frame<'_>,
     (station, program, report, stage): (
@@ -194,37 +244,25 @@ pub(in crate::replay::played) fn compare(
     let head = station.actors.overlay();
     let recorded = slot(current)?;
     let shaft_cut = frame.witnesses.shaft()?.actors(frame.place);
-    if !shaft_cut
-        && (stage == scenes::arrival::state::ArrivalStage::Preparing && recorded.is_none()
-            || super::super::platform::room_load_left(frame.current)?.is_some())
-    {
+    let occupant = Occupant {
+        recorded,
+        head: head.copied(),
+        stage,
+    };
+    let found = if shaft_cut {
+        occupant.reported(frame.cut, report)
+    } else {
+        occupant.outside_shaft(frame, report)
+    };
+    let Some(value) = found? else {
         return Ok(());
-    }
-    if recorded.is_none()
-        && head.is_none()
-        && reported_turn(report).is_none()
-        && report.shaft_actors.is_none()
-    {
-        return Ok(());
-    }
-    if recorded.is_some() != head.is_some() {
-        return Err(Outcome::Difference {
-            cut: frame.cut,
-            field: "shaft-actors.picture.occupant".into(),
-        });
-    }
-    let Some(value) = recorded else {
-        return Err(Outcome::Difference {
-            cut: frame.cut,
-            field: TURN.into(),
-        });
     };
     let picture = observed(current, value)?;
     let previous = &frame.previous.wram;
-    let ran = slot(previous)?.is_some()
+    let turn = if slot(previous)?.is_some()
         && ceres::word(previous, value, ENEMY_FRAME_COUNTER)?
-            != ceres::word(current, value, ENEMY_FRAME_COUNTER)?;
-    let turn = if ran {
+            != ceres::word(current, value, ENEMY_FRAME_COUNTER)?
+    {
         FigureReceipt::Offered(picture.figure.map(figure_value))
     } else {
         FigureReceipt::Withheld
