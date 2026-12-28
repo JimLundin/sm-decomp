@@ -8,7 +8,6 @@ use crate::samus::rom_tables::records::animation::{
 use data::assets::samus::body::FigureClip;
 use data::assets::samus::{SamusAssets, map};
 use data::pose::PoseId;
-use enum_map::enum_map;
 use player::appearance::{
     AppearanceProgram, BoostStage, Branch, Clip, ClipMarks, Control, Figure, Hold, MountedFrame,
     Pace, Paces, Step,
@@ -218,24 +217,15 @@ fn imported_paces(paces: &RunPaces) -> Result<Paces, Refused> {
     let [first, second, third, fourth, boosting] =
         paces.boosted.each_ref().map(|holds| pace(holds));
     let plain = pace(&paces.plain)?;
-    let Pace(mut stage_zero) = first?;
-    let Pace(mut stage_one) = second?;
-    let Pace(mut stage_two) = third?;
-    let Pace(mut stage_three) = fourth?;
-    let Pace(mut full_boost) = boosting?;
-    let boosted = enum_map! {
-        BoostStage::Stage0 => Pace(core::mem::take(&mut stage_zero)),
-        BoostStage::Stage1 => Pace(core::mem::take(&mut stage_one)),
-        BoostStage::Stage2 => Pace(core::mem::take(&mut stage_two)),
-        BoostStage::Stage3 => Pace(core::mem::take(&mut stage_three)),
-        BoostStage::Boosting => Pace(core::mem::take(&mut full_boost)),
-    };
+    let boosted: enum_map::EnumMap<BoostStage, Pace> =
+        enum_map::EnumMap::from_array([first?, second?, third?, fourth?, boosting?]);
     Ok(Paces { plain, boosted })
 }
 
+fn pace_hold(delay: u8) -> Result<Hold, Refused> {
+    Hold::new(delay).ok_or_else(|| Refused::new("Samus running pace", Why::Range))
+}
+
 fn pace(delays: &[u8]) -> Result<Pace, Refused> {
-    Result::from_iter(delays.iter().map(|&delay| {
-        Hold::new(delay).ok_or_else(|| Refused::new("Samus running pace", Why::Range))
-    }))
-    .map(Pace)
+    Result::from_iter(delays.iter().map(|&delay| pace_hold(delay))).map(Pace)
 }
