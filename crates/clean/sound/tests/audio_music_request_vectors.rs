@@ -507,7 +507,7 @@ fn refusal(bank: &MusicBank, probe: &OfferProbe) -> String {
     let request = toml::from_str::<MusicRequest>(&fixture);
     match MusicPasses::new(probe.delay) {
         None => {
-            assert!(request.is_err(), "serde checks the delay");
+            assert_ne!(request.err(), None, "serde checks the delay");
             "DelayOutsideRange".to_owned()
         }
         Some(_) => {
@@ -528,8 +528,9 @@ fn run(vector: &Vector) {
         "{}: source",
         vector.id
     );
-    assert!(
-        !vector.entries.is_empty(),
+    assert_ne!(
+        vector.entries.len(),
+        0,
         "{}: cite at least one spec entry",
         vector.id
     );

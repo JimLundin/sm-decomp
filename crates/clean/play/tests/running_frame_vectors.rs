@@ -16,6 +16,7 @@ use sound::{
     CueAllowance, CueId, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion, EffectOffer,
     EffectSender, OfferCurrent, SoundGroup, SoundsWaiting,
 };
+use std::collections::VecDeque;
 use std::iter::repeat_n;
 use types::item_controls::ItemControlOutcome;
 use types::{Buttons, Facing, Item, Pair, Position, Set, VerticalSpeed, WholeEnergy, ZERO, set_of};
@@ -541,12 +542,13 @@ fn drawing_spin_end(report: &PlayerReport) -> EffectOffer {
 }
 
 fn assert_spin_queue(sender: &EffectSender, waiting: u8, added: usize, stage: &str) {
-    let expected: Vec<CueId> = repeat_n(CueId::PlainSpin, usize::from(waiting))
+    let expected: VecDeque<CueId> = repeat_n(CueId::PlainSpin, usize::from(waiting))
         .chain(repeat_n(CueId::SpinEnded, added))
         .collect();
     let queue = &sender.state().senders[SoundGroup::Action].queue;
-    assert!(
-        queue.cues().iter().copied().eq(expected),
+    assert_eq!(
+        queue.cues(),
+        &expected,
         "{waiting} waiting, {stage}: {queue:?}"
     );
 }
@@ -748,17 +750,13 @@ fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
             .collect::<Vec<_>>(),
         [2, 3]
     );
-    assert!(
-        next.state().senders[SoundGroup::Contact]
-            .queue
-            .cues()
-            .iter()
-            .copied()
-            .eq([
-                CueId::Footstep,
-                CueId::Footstep,
-                CueId::Footstep,
-                CueId::Boosting,
-            ])
+    assert_eq!(
+        next.state().senders[SoundGroup::Contact].queue.cues(),
+        &[
+            CueId::Footstep,
+            CueId::Footstep,
+            CueId::Footstep,
+            CueId::Boosting,
+        ]
     );
 }

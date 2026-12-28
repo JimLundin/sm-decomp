@@ -320,7 +320,11 @@ fn a_cues_occasions_share_one_checked_queue() {
     ] {
         assert_eq!(EffectBank::new(rows), Err(error));
         let saved = toml::to_string(&BTreeMap::from([("bank", rows)])).unwrap();
-        assert!(toml::from_str::<BTreeMap<String, EffectBank>>(&saved).is_err());
+        assert_ne!(
+            toml::from_str::<BTreeMap<String, EffectBank>>(&saved).err(),
+            None,
+            "the saved bank must be refused"
+        );
     }
 
     let bank = EffectBank::new([touchdown, usual]).unwrap();
@@ -483,7 +487,12 @@ fn play_with_staged(
     before: SenderCheckpoint,
 ) -> SenderRun {
     let groups = EnumMap::from_fn(|group| GroupState {
-        history: vec![ReleaseMemory::Inactive; if group == SoundGroup::Contact { 2 } else { 1 }],
+        history: std::iter::repeat_n(
+            ReleaseMemory::Inactive,
+            if group == SoundGroup::Contact { 2 } else { 1 },
+        )
+        .collect(),
+
         handled: Request::Absent,
         staged: row
             .driver_staged

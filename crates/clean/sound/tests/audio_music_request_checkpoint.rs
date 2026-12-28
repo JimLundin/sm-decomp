@@ -16,7 +16,7 @@ fn waiting(count: usize) -> VecDeque<WaitingMusicChange> {
         change: MusicSelection::Silence,
         delay: MusicPasses::MINIMUM,
     };
-    VecDeque::from(vec![silence; count])
+    std::iter::repeat_n(silence, count).collect()
 }
 
 fn title_bank() -> MusicBank {
@@ -245,7 +245,7 @@ fn the_bank_rejects_repeated_declarations() {
     let local = |set, track| MusicBankRow::Local { set, place, track };
 
     assert_eq!(
-        MusicBank::new(vec![MusicSet::TITLE, MusicSet::TITLE], Vec::new()),
+        MusicBank::new(Vec::from([MusicSet::TITLE, MusicSet::TITLE]), Vec::new()),
         Err(MusicBankError::DuplicateSet),
     );
     let rejected = [
@@ -282,12 +282,13 @@ fn the_bank_rejects_repeated_declarations() {
     for RejectedRows { rows, error } in rejected {
         assert_eq!(MusicBank::from_arrays(sets.clone(), rows), Err(error));
     }
-    assert!(
+    assert_eq!(
         MusicBank::from_arrays(
             sets,
             [local(MusicSet::TITLE, None), local(MusicSet::CERES, None)],
         )
-        .is_ok()
+        .err(),
+        None
     );
 }
 
@@ -313,9 +314,10 @@ fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore(
     .unwrap();
     let receiver = title_bank();
     let misclassified = local_track_bank(&name);
-    assert!(sender.resolve_shared_track(&name).is_some());
-    assert!(misclassified.resolve_shared_track(&name).is_none());
-    assert!(receiver.resolve_set(&MusicSet::CERES).is_none());
+    assert_ne!(sender.resolve_shared_track(&name), None);
+    assert_eq!(misclassified.resolve_shared_track(&name), None);
+    assert_eq!(receiver.resolve_set(&MusicSet::CERES), None);
+
     let local = MusicTrackSelection::Place(MusicPlace::new(u16::MAX).unwrap());
     let foreign = MusicTrackSelection::Shared(name);
     let counting = |change| {

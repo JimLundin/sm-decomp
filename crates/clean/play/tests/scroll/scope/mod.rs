@@ -227,7 +227,7 @@ impl World for SelectedWorld<'_> {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub(super) enum VisitRefusal {
     Player(ScrollPlayerUnsupported),
     Motion(Unplayed<MotionRefusal>),
@@ -407,8 +407,9 @@ fn assert_player_refusal(
         ([], _, Some(Sprite::ScrewAttack)) => ScrollPlayerUnsupported::ScrewAttackFigure,
         _ => panic!("{label}: missing expected player restriction"),
     };
-    assert!(
-        matches!(report, Err(VisitRefusal::Player(actual)) if *actual == expected),
+    assert_eq!(
+        report.as_ref().err(),
+        Some(&VisitRefusal::Player(expected)),
         "{label}: {report:?}"
     );
 }
