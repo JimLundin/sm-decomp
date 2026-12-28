@@ -7,9 +7,7 @@ use data::assets::art::{TILE_SIDE, Tile, TileSheet};
 use data::assets::landing_site::{BACKGROUND_TILES, OBJECT_TILES};
 use rooms::landing_load::{ColourRow, SpriteProgress};
 
-#[test]
-fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
-    let queued = [ColourWrite(0x25), ColourWrite(0x4c), ColourWrite(0x91)];
+fn opening_video(queued: [ColourWrite; 3]) -> Video {
     let blank = Video::default();
     let committed = blank.committed;
     let colour_math = committed.colour_math;
@@ -38,15 +36,22 @@ fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
         .registers
         .main_screen
         .insert(crate::state::video::Layer::Bg4);
-    let mut loader = State::new(
+    video
+}
+
+fn ceres_loader() -> State {
+    State::new(
         Area::Ceres,
         AreaMaps::default(),
         ShadowTilemaps {
             bg1: Vec::from([0; 1024]),
             bg2: Vec::from([0; 1024]),
         },
-    );
-    let mut graphics = Graphics {
+    )
+}
+
+fn blank_graphics() -> Graphics {
+    Graphics {
         background: TileSheet(Vec::from_iter(core::iter::repeat_n(
             Tile::default(),
             BACKGROUND_TILES,
@@ -60,7 +65,15 @@ fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
             first_blank: types::Picture::new(0x06f).unwrap(),
             second_blank: types::Picture::new(0).unwrap(),
         },
-    };
+    }
+}
+
+#[test]
+fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
+    let queued = [ColourWrite(0x25), ColourWrite(0x4c), ColourWrite(0x91)];
+    let mut video = opening_video(queued);
+    let mut loader = ceres_loader();
+    let mut graphics = blank_graphics();
     let mut random = RandomSequence {
         number: shared_random::RandomNumber(0),
     };

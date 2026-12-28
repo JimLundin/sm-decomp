@@ -30,15 +30,11 @@ fn a_cell_outside_the_populated_rectangle_is_the_intros_refusal_and_a_touch_is_h
     );
 }
 
-#[test]
-fn movement_uses_the_fight_rooms_opened_marks() {
-    use crate::production::{Content, SceneContent, System};
-    use crate::{IntroState, ModeState};
-    use rooms::intro_rooms::state::{CollisionGrid, GridSize, IntroActor};
+fn fight_content() -> super::Content {
+    use rooms::intro_rooms::state::{CollisionGrid, GridSize};
     use rooms::loader::FlashbackRooms;
+    use types::Look;
     use types::room_cell::{CellKind, Mark, RoomCell, StandInWay};
-    use types::{Block, Cell, Look, Pair, ZERO};
-
     let room = CollisionGrid {
         size: GridSize {
             columns: 2,
@@ -57,20 +53,31 @@ fn movement_uses_the_fight_rooms_opened_marks() {
             },
         ]),
     };
-    let content = super::Content {
+    super::Content {
         opened: FlashbackRooms {
             fight: room.clone(),
             discovery: room,
         },
         slopes: tilemap::SlopeShapes(std::collections::BTreeMap::new()),
-    };
+    }
+}
+
+fn resting_actor() -> rooms::intro_rooms::state::IntroActor {
+    use types::{Pair, ZERO};
     let position = Pair { x: ZERO, y: ZERO };
-    let mut actor = IntroActor {
+    rooms::intro_rooms::state::IntroActor {
         centre: position,
         previous: position,
         selection: None,
         pad: rooms::intro_rooms::state::DemoPad::NEUTRAL,
-    };
+    }
+}
+
+#[test]
+fn movement_uses_the_fight_rooms_opened_marks() {
+    use types::{Block, Cell};
+    let content = fight_content();
+    let mut actor = resting_actor();
     let first = Cell { x: 0, y: 0 };
 
     let before_opening = super::world(content.opened.fight.clone(), &content.slopes).unwrap();
@@ -103,6 +110,12 @@ fn movement_uses_the_fight_rooms_opened_marks() {
     assert_eq!(restored_world.one(first), Ok(Block::StandsFor(None)));
     assert_eq!(restored, live);
 
+    seed_restores(live, content);
+}
+
+fn seed_restores(live: super::State, content: super::Content) {
+    use crate::production::{Content, SceneContent, System};
+    use crate::{IntroState, ModeState};
     let grid = content.opened.of(super::Start::Fight).clone();
     let mut world = super::Scoped::seed(live.actor, grid, 5);
     let scoped = match &mut world.mode {
