@@ -169,9 +169,9 @@ fn recorded_windows_keep_their_roles_and_masks() {
         ],
         "labels, masks, distinctions and the fields each window carries"
     );
-    let [running, release, distinct, equal] = recorded.as_slice() else {
-        panic!("expected four recorded windows");
-    };
+    let [running, release, distinct, equal] = recorded
+        .as_array::<4>()
+        .expect("expected four recorded windows");
 
     let window = running.first..=running.last;
     let length = running.last.checked_sub(running.first).map(|span| span + 1);
