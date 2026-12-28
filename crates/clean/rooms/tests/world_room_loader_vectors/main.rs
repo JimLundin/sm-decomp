@@ -1651,8 +1651,14 @@ fn run_flashback(before: &Before, content: &LoaderContent) -> Outcome {
 fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
     let before = &vector.before;
     if before.kind == KindName::Flashback {
-        return run_flashback(before, content);
+        run_flashback(before, content)
+    } else {
+        run_load(vector, content)
     }
+}
+
+fn run_load(vector: &Vector, content: &LoaderContent) -> Outcome {
+    let before = &vector.before;
     let RoomLoadFixture {
         owners,
         sets,
@@ -1674,13 +1680,14 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
                 "{}: expected one Drone in the family request",
                 vector.id
             );
-            return Some(((), PopulationReply {
+            Some(((), PopulationReply {
                 colours: Vec::from([reply]),
                 draws: 0,
                 music,
-            }));
+            }))
+        } else {
+            families_answer(population, music).map(|reply| ((), reply))
         }
-        families_answer(population, music).map(|reply| ((), reply))
     });
     match resolved {
         Ok(None) => Outcome {
