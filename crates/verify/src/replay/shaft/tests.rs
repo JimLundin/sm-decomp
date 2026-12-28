@@ -35,8 +35,9 @@ fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
         cut: None,
         dependency: "Ceres pad's imported picture".into(),
     };
-    assert!(
-        matches!(pad_and_cover(&wram, &program), Err(error) if error == held_state),
+    assert_eq!(
+        pad_and_cover(&wram, &program).err(),
+        Some(held_state.clone()),
         "the pad without her lock"
     );
     write(&mut wram, SAMUS_NEW_STATE_HANDLER, HELD_HANDLER);
@@ -51,14 +52,18 @@ fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
         expected(&wram, ElevatorAtStart::Unlocked).unwrap()
     );
     write(&mut wram, HOLD + 0x22, 4);
-    assert!(matches!(pad_and_cover(&wram, &program), Err(error) if error == pad_cursor));
+    assert_eq!(
+        pad_and_cover(&wram, &program).err(),
+        Some(pad_cursor.clone())
+    );
     write(&mut wram, HOLD + 0x22, 2);
     write(&mut wram, SPRITEMAP + 0x22, FIRST_LOOK);
-    assert!(matches!(pad_and_cover(&wram, &program), Err(error) if error == pad_cursor));
+    assert_eq!(pad_and_cover(&wram, &program).err(), Some(pad_cursor));
     assert_eq!(read.cover.unwrap().position.y, Wrapping(97));
     write(&mut wram, ID + 0x22, 0);
-    assert!(
-        matches!(pad_and_cover(&wram, &program), Err(error) if error == held_state),
+    assert_eq!(
+        pad_and_cover(&wram, &program).err(),
+        Some(held_state),
         "her lock without the pad"
     );
 }

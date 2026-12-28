@@ -177,9 +177,11 @@ fn native_expected_mutation_cannot_change_carried_production() {
     observed.bytes[0] ^= 1;
     let field = observed.field.clone();
     let _ = reference.execute(1).unwrap();
-    assert!(matches!(altered.execute(1),
-        Err(Outcome::Difference { cut: 1, field: actual }) if actual == field));
-    assert!(altered.production.state().eq(reference.production.state()));
+    assert_eq!(
+        altered.execute(1).err(),
+        Some(Outcome::Difference { cut: 1, field })
+    );
+    assert_eq!(altered.production.state(), reference.production.state());
     let ExpectedReader::Audio(audio_tape) = &mut altered.expected else {
         panic!("expected the Audio reader before removing the cut")
     };
