@@ -138,14 +138,14 @@ enum TankNames {
     PowerBombs,
 }
 
-impl From<TankNames> for Supply {
-    fn from(name: TankNames) -> Self {
-        match name {
-            TankNames::Energy => Self::Energy,
-            TankNames::Reserve => Self::Reserve,
-            TankNames::Missiles => Self::Ammo(Ammo::Missiles),
-            TankNames::SuperMissiles => Self::Ammo(Ammo::SuperMissiles),
-            TankNames::PowerBombs => Self::Ammo(Ammo::PowerBombs),
+impl TankNames {
+    const fn supply(self) -> Supply {
+        match self {
+            Self::Energy => Supply::Energy,
+            Self::Reserve => Supply::Reserve,
+            Self::Missiles => Supply::Ammo(Ammo::Missiles),
+            Self::SuperMissiles => Supply::Ammo(Ammo::SuperMissiles),
+            Self::PowerBombs => Supply::Ammo(Ammo::PowerBombs),
         }
     }
 }
@@ -368,7 +368,7 @@ fn pickup(taken: Taken, amount: Option<u16>) -> Pickup {
         (Taken::Item(item), None) => Pickup::Item(item),
         (Taken::Beam(beam), None) => Pickup::Beam(beam),
         (Taken::Tank(tank), Some(quantity)) => Pickup::Tank {
-            supply: tank.into(),
+            supply: tank.supply(),
             amount: quantity,
         },
         (Taken::Item(_) | Taken::Beam(_), Some(_)) | (Taken::Tank(_), None) => {

@@ -402,7 +402,7 @@ impl TryFrom<VectorInput> for Vector {
                 Action::Single(action, want)
             }
             (None, Some(frames), Some(row), want) => Action::Observed {
-                at: OracleStop::from(*input.entries.first()),
+                at: input.entries.first().oracle_stop(),
                 row,
                 _frames: frames,
                 want,
@@ -428,12 +428,12 @@ enum SlotLabel {
     C,
 }
 
-impl From<SlotLabel> for Slot {
-    fn from(label: SlotLabel) -> Self {
-        match label {
-            SlotLabel::A => Self::First,
-            SlotLabel::B => Self::Second,
-            SlotLabel::C => Self::Third,
+impl SlotLabel {
+    const fn slot(self) -> Slot {
+        match self {
+            Self::A => Slot::First,
+            Self::B => Slot::Second,
+            Self::C => Slot::Third,
         }
     }
 }
@@ -636,7 +636,9 @@ impl Setup {
     }
 
     fn slot(&self) -> Slot {
-        self.slot.map(Slot::from).expect("the vector names a slot")
+        self.slot
+            .map(SlotLabel::slot)
+            .expect("the vector names a slot")
     }
 
     fn cartridge(&self) -> Cartridge {
@@ -1101,17 +1103,17 @@ enum ChoiceStop {
     Save,
 }
 
-impl From<Entry> for OracleStop {
-    fn from(entry: Entry) -> Self {
-        match entry {
-            Entry::BootFiles | Entry::ReadSlot => Self::Boot,
-            Entry::MenuFiles | Entry::MenuInspectsFiles => Self::Inspect(MenuStop::Inspected),
-            Entry::ChooseFile | Entry::ChoiceRecorded | Entry::StartRoute => {
-                Self::Inspect(MenuStop::Choose(ChoiceStop::Started))
+impl Entry {
+    const fn oracle_stop(self) -> OracleStop {
+        match self {
+            Self::BootFiles | Self::ReadSlot => OracleStop::Boot,
+            Self::MenuFiles | Self::MenuInspectsFiles => OracleStop::Inspect(MenuStop::Inspected),
+            Self::ChooseFile | Self::ChoiceRecorded | Self::StartRoute => {
+                OracleStop::Inspect(MenuStop::Choose(ChoiceStop::Started))
             }
-            Entry::SettingsFollowMenu => Self::Inspect(MenuStop::Choose(ChoiceStop::Options)),
-            Entry::WriteFile | Entry::ArrivalSaves => {
-                Self::Inspect(MenuStop::Choose(ChoiceStop::Save))
+            Self::SettingsFollowMenu => OracleStop::Inspect(MenuStop::Choose(ChoiceStop::Options)),
+            Self::WriteFile | Self::ArrivalSaves => {
+                OracleStop::Inspect(MenuStop::Choose(ChoiceStop::Save))
             }
         }
     }
@@ -1229,7 +1231,7 @@ fn frame_of(spec: &FrameSpec) -> FrameOfWork {
     match spec {
         &FrameSpec::Loading { step } => FrameOfWork::FileSelect(FileSelectFrame::Loading(step)),
         FrameSpec::Choosing { chosen } => {
-            FrameOfWork::FileSelect(FileSelectFrame::Menu(chosen.map(Slot::from)))
+            FrameOfWork::FileSelect(FileSelectFrame::Menu(chosen.map(SlotLabel::slot)))
         }
         FrameSpec::Options { settings } => FrameOfWork::Options(settings_named(settings)),
         FrameSpec::Flight { phase } => FrameOfWork::Flight(phase.unwrap_or(FlightFrame::Continues)),
