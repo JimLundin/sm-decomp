@@ -72,7 +72,7 @@ enum PictureEvent {
     Lift,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ShowRow {
     program: PictureProgramKind,

@@ -284,7 +284,11 @@ impl After {
     fn check_head(&self, turn: &PopulationFrame, content: &RidleyContent, checks: &mut Checks) {
         match turn.actors.ridley() {
             Some(ridley) => self.check_ridley(ridley, content, checks),
-            None => assert!(self.show.is_none() && self.baby.is_none() && self.swish.is_none()),
+            None => {
+                assert_eq!(self.show, None);
+                assert_eq!(self.baby, None);
+                assert_eq!(self.swish, None);
+            }
         }
     }
 
