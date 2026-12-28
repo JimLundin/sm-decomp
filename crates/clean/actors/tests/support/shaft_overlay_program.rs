@@ -82,11 +82,11 @@ enum FigureName {
     Offset,
 }
 
-impl From<FigureName> for FigureId {
-    fn from(name: FigureName) -> Self {
-        match name {
-            FigureName::Whole => Self(7),
-            FigureName::Offset => Self(31),
+impl FigureName {
+    const fn id(self) -> FigureId {
+        match self {
+            Self::Whole => FigureId(7),
+            Self::Offset => FigureId(31),
         }
     }
 }
@@ -233,14 +233,21 @@ enum ParticleName {
     SmallExplosion,
 }
 
-impl From<ParticleName> for RumbleParticle {
-    fn from(name: ParticleName) -> Self {
-        match name {
-            ParticleName::Smoke => Self::Smoke,
-            ParticleName::SmallExplosion => Self::SmallExplosion,
+impl ParticleName {
+    const fn particle(self) -> RumbleParticle {
+        match self {
+            Self::Smoke => RumbleParticle::Smoke,
+            Self::SmallExplosion => RumbleParticle::SmallExplosion,
         }
     }
 }
+
+const BURST_POINTS: [BurstPoint; 4] = [
+    BurstPoint::First,
+    BurstPoint::Second,
+    BurstPoint::Third,
+    BurstPoint::Fourth,
+];
 
 impl OverlayRow {
     fn saved(&self, anchor: Pair<Px>) -> Result<ShaftOverlay, u16> {
@@ -250,12 +257,10 @@ impl OverlayRow {
             PhaseName::Rumbling => ShaftOverlayPhase::Rumbling {
                 remaining: self.remaining.unwrap(),
                 wait: self.wait.unwrap(),
-                point: [
-                    BurstPoint::First,
-                    BurstPoint::Second,
-                    BurstPoint::Third,
-                    BurstPoint::Fourth,
-                ][self.point.unwrap()],
+                point: BURST_POINTS
+                    .get(self.point.unwrap())
+                    .copied()
+                    .expect("a rumble names one of four burst points"),
             },
         };
         Ok(ShaftOverlay {
@@ -289,7 +294,7 @@ impl OverlayRow {
         let burst = turn.and_then(|current| current.burst);
         assert_eq!(
             burst.map(|effect| effect.particle),
-            self.particle.map(Into::into)
+            self.particle.map(ParticleName::particle)
         );
         assert_eq!(burst.map(|effect| effect.centre), self.centre.map(point));
         assert_eq!(
@@ -309,7 +314,7 @@ impl OverlayRow {
 
     fn check_figure(&self, figure: Option<OverlayFigure>) {
         let projected = self.shown.as_ref().map(|shown| OverlayFigure {
-            figure: shown.figure.into(),
+            figure: shown.figure.id(),
             anchor: point(shown.origin),
         });
         assert_eq!(figure, projected);
@@ -330,7 +335,7 @@ struct OverlayTrace {
 
 impl OverlayProgramVector {
     pub(crate) fn check(&self) {
-        let program = OverlayProgram::new(self.program.figure.into(), self.program.hold);
+        let program = OverlayProgram::new(self.program.figure.id(), self.program.hold);
         let anchor = point(self.anchor);
         match &self.case {
             OverlayCase::Trace { before, steps } => {
@@ -595,7 +600,10 @@ fn take_turn(
         lights: Some(LightsInputs {
             stage: start.progress.stage,
             finished_frames: row.finished.unwrap_or(0),
-            fade_steps_taken: FadeSteps::new(u8::from(row.fading == FadeWork::Fading)).unwrap(),
+            fade_steps_taken: match row.fading {
+                FadeWork::Fading => FadeSteps::new(1).unwrap(),
+                FadeWork::Steady => FadeSteps::NONE,
+            },
         }),
         camera: trace.anchor,
         contact: None,
@@ -632,15 +640,10 @@ impl ShownTurn {
             (views, (&vent_content, |_| VENT_STYLE)),
         )
         .unwrap();
-        let expected = row.shown.as_ref().map(|shown| {
-            (
-                shown.figure.into(),
-                ScreenPoint {
-                    x: shown.origin[0].cast_signed(),
-                    y: shown.origin[1].cast_signed(),
-                },
-            )
-        });
+        let expected = row
+            .shown
+            .as_ref()
+            .map(|shown| (shown.figure.id(), shown_origin(shown)));
         assert_eq!(
             picture
                 .overlay
@@ -650,6 +653,14 @@ impl ShownTurn {
         if let Some(request) = picture.overlay {
             assert_eq!(request.order, ShaftPictureOrder::Overlay);
         }
+    }
+}
+
+const fn shown_origin(shown: &ShownFigure) -> ScreenPoint {
+    let [x, y] = shown.origin;
+    ScreenPoint {
+        x: x.cast_signed(),
+        y: y.cast_signed(),
     }
 }
 

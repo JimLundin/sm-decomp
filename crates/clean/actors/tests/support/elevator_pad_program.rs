@@ -56,8 +56,14 @@ impl PadRulesRow {
     fn rules(&self) -> Rules {
         let reference = Rules::default();
         Rules {
-            pad_wait: self.wait.unwrap_or(reference.pad_wait),
-            floor: Wrapping(self.floor.unwrap_or(reference.floor.0)),
+            pad_wait: match self.wait {
+                Some(wait) => wait,
+                None => reference.pad_wait,
+            },
+            floor: match self.floor {
+                Some(floor) => Wrapping(floor),
+                None => reference.floor,
+            },
             ..reference
         }
     }
@@ -90,14 +96,15 @@ pub(crate) struct SavedPad {
 impl SavedPad {
     pub(crate) fn restore(&self, program: &PadProgram) -> Pad {
         let cursor = match (self.row, self.remaining) {
-            (Some(row), Some(hold)) => Cursor {
+            (Some(row), Some(hold)) => Some(Cursor {
                 at: At::On(show_index(row)),
                 hold,
                 counter: None,
-            },
-            (None, None) => clip::START,
-            _ => panic!("an active pad needs both a row and a remaining hold"),
-        };
+            }),
+            (None, None) => Some(clip::START),
+            _ => None,
+        }
+        .expect("an active pad needs both a row and a remaining hold");
         assert_eq!(
             Some(cursor).filter(|&saved| program.admits(saved)),
             Some(cursor)
@@ -232,12 +239,17 @@ impl Shaft {
             self.her_y = types::fixed(Wrapping(y), self.her_y.sub());
         }
         if row.advance == Some(ProgramAdvance::Skipped) {
-            return None;
+            None
+        } else {
+            Some(self.run(rules, program))
         }
+    }
+
+    fn run(&mut self, rules: &Rules, program: &PadProgram) -> DrawnRow {
         let step = self.assembly.run(self.her_y, rules, program);
         self.assembly = step.pad_and_cover;
         self.her_y = step.her_y;
-        Some(drawn_row(step.figures))
+        drawn_row(step.figures)
     }
 }
 
@@ -362,8 +374,14 @@ impl InvalidRestore {
 
 impl PadShow {
     fn apply(&mut self, authored: &AuthoredShow) {
-        self.look = authored.look.unwrap_or(self.look);
-        self.hold = authored.hold.unwrap_or(self.hold);
+        self.look = match authored.look {
+            Some(look) => look,
+            None => self.look,
+        };
+        self.hold = match authored.hold {
+            Some(hold) => hold,
+            None => self.hold,
+        };
     }
 }
 
