@@ -78,21 +78,25 @@ fn tileset(rom: Lorom<'_>, world: &World, id: TilesetId) -> Result<Tileset, Refu
     })
 }
 
+fn has_tileset(room: &data::assets::world::Room, id: TilesetId) -> bool {
+    (0..=room.conditional.len())
+        .filter_map(|place| room.version(place))
+        .any(|version| version.tileset == id)
+}
+
+fn room_block_source(room: &data::assets::world::Room) -> BlockSource {
+    if room.place.area == Area::Ceres {
+        BlockSource::Own
+    } else {
+        BlockSource::SharedThenOwn
+    }
+}
+
 fn block_source(world: &World, id: TilesetId) -> Result<BlockSource, Refused> {
     let mut areas = world
         .rooms()
-        .filter(|room| {
-            (0..=room.conditional.len())
-                .filter_map(|place| room.version(place))
-                .any(|version| version.tileset == id)
-        })
-        .map(|room| {
-            if room.place.area == Area::Ceres {
-                BlockSource::Own
-            } else {
-                BlockSource::SharedThenOwn
-            }
-        });
+        .filter(|room| has_tileset(room, id))
+        .map(room_block_source);
     let first = areas
         .next()
         .ok_or_else(|| tileset_fault(id, "room use", Why::Unknown))?;

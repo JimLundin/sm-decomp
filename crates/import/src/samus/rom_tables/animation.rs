@@ -149,21 +149,27 @@ const RUNNING_DELAYS: RomAddress = RomAddress::new(0x91, 0xB5D1);
 const LIST_BANK: u8 = 0x91;
 const CONTACT_COUNT: u16 = 10;
 
+fn list_at(
+    reader: Reader<'_>,
+    pointer: RomAddress,
+    reached: Option<AnimationFrame>,
+) -> Result<DelayList, Refused> {
+    let target = RomAddress::new(LIST_BANK, reader.word(pointer)?);
+    decode_through(reader.tail(target)?, reached).ok_or_else(|| reader.refused(Why::Layout))
+}
+
+fn pose_delays(read: Reader<'_>, poses: &Poses, index: u16) -> Result<DelayList, Refused> {
+    let name = format!("Samus pose {index} animation delays");
+    let record_reader = read.record(&name);
+    let pointer = record_reader.advance(ANIMATION_DELAYS, usize::from(index).wrapping_mul(2))?;
+    let pose = PoseId(index);
+    list_at(record_reader, pointer, reached(poses, pose))
+}
+
 pub fn delays(rom: Lorom<'_>, poses: &Poses) -> Result<AnimationDelays, Refused> {
     let read = Reader::new(rom, "Samus animation delays");
-    let list_at = |reader: Reader<'_>, pointer, reached| {
-        let target = RomAddress::new(LIST_BANK, reader.word(pointer)?);
-        decode_through(reader.tail(target)?, reached).ok_or_else(|| reader.refused(Why::Layout))
-    };
     let decoded_poses = (0..POSE_COUNT)
-        .map(|index| {
-            let name = format!("Samus pose {index} animation delays");
-            let record_reader = read.record(&name);
-            let pointer =
-                record_reader.advance(ANIMATION_DELAYS, usize::from(index).wrapping_mul(2))?;
-            let pose = PoseId(index);
-            list_at(record_reader, pointer, reached(poses, pose))
-        })
+        .map(|index| pose_delays(read, poses, index))
         .collect::<Result<Vec<DelayList>, Refused>>()?;
     let running = list_at(
         read.record("Samus running animation delays"),
