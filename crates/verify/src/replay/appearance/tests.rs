@@ -132,9 +132,11 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
             .unwrap()
             .eq(&assets.samus_body.uploads)
     );
-    assert_eq!(
-        plain_content.appearance.paces(),
-        &assets.samus_body.clips.paces
+    assert!(
+        plain_content
+            .appearance
+            .paces()
+            .eq(&assets.samus_body.clips.paces)
     );
     let named = |step: &NamedStep| BodyLook {
         figure: FIGURES.id(&step.figure).unwrap(),
@@ -142,13 +144,17 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
     };
     let [change] = pack.replacements.as_array::<1>().expect("one substitution");
     let to = named(&change.target);
-    assert_eq!(
-        mounted_content.appearance.frame(to),
-        plain_content.appearance.frame(named(&change.picture))
+    assert!(
+        mounted_content
+            .appearance
+            .frame(to)
+            .eq(&plain_content.appearance.frame(named(&change.picture)))
     );
-    assert_eq!(
-        mounted_content.appearance.get(to.figure),
-        plain_content.appearance.get(to.figure)
+    assert!(
+        mounted_content
+            .appearance
+            .get(to.figure)
+            .eq(&plain_content.appearance.get(to.figure))
     );
     for hold in [0, 11, 128, u8::MAX] {
         let wrong = with_replacements(
@@ -233,7 +239,10 @@ fn reject_pack_edits(run: &mut Production, pack: &Pack) {
         run.switch_look(Some(&unknown)),
         Err(Fault::UnknownFigure("missing".into()))
     );
-    assert_eq!(*run, before, "a refused pack changed the admitted game");
+    assert!(
+        Production::eq(run, &before),
+        "a refused pack changed the admitted game"
+    );
 }
 
 #[test]
@@ -262,12 +271,14 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
         .frame(Step::FIRST)
         .unwrap()
         .clone();
-    assert_ne!(replacement.picture, original.picture);
-    assert_ne!(replacement.tiles, original.tiles);
+    assert!(replacement.picture.ne(&original.picture));
+    assert!(replacement.tiles.ne(&original.tiles));
     let mut changed = base.clone();
-    assert_eq!(
-        changed.replace_frame(step, replacement.clone()).as_ref(),
-        Some(original)
+    assert!(
+        changed
+            .replace_frame(step, replacement.clone())
+            .as_ref()
+            .eq(&Some(original))
     );
     let unmodified = standing_run(initial, one_figure(&content, figure, base.clone()));
     let changed_run = standing_run(initial, one_figure(&content, figure, changed));
@@ -279,7 +290,7 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
     let mut other = plain.clone();
     other.switch_look(Some(&pack)).unwrap();
     reject_pack_edits(&mut other, &pack);
-    assert_eq!(plain.save().unwrap(), other.save().unwrap());
+    assert!(plain.save().unwrap().eq(&other.save().unwrap()));
     let look = LookStep {
         figure,
         step,
@@ -304,7 +315,10 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
         );
     assert!((1..16).contains(&differences));
     looked.switch_look(None).unwrap();
-    assert_eq!(looked, ended, "switching back must restore the base look");
+    assert!(
+        looked.eq(&ended),
+        "switching back must restore the base look"
+    );
 }
 
 /// The standing step a look pack replaces, with its art before and after.
@@ -347,13 +361,19 @@ impl LookRun {
             Rules::default(),
         )
         .unwrap();
-        assert_eq!(plain.save().unwrap(), other.save().unwrap());
+        assert!(plain.save().unwrap().eq(&other.save().unwrap()));
         let shown = replaced_showings(&plain, &other, look);
-        assert_eq!(plain.advance(turn).unwrap(), other.advance(turn).unwrap());
-        assert_eq!(plain.state(), other.state());
-        assert_eq!(
-            actual(&plain.state().appearance.unwrap(), content).unwrap(),
-            expected(&now.wram, content).unwrap(),
+        assert!(
+            plain
+                .advance(turn)
+                .unwrap()
+                .eq(&other.advance(turn).unwrap())
+        );
+        assert!(plain.state().eq(other.state()));
+        assert!(
+            actual(&plain.state().appearance.unwrap(), content)
+                .unwrap()
+                .eq(&expected(&now.wram, content).unwrap()),
             "cut {cut}"
         );
         Self {
@@ -369,12 +389,12 @@ impl LookRun {
 fn replaced_showings(plain: &Production, other: &Production, look: &LookStep) -> usize {
     let (state, ahead, art) = at_step(plain, look.figure);
     let (paired, next, mounted) = at_step(other, look.figure);
-    assert_eq!((state, ahead), (paired, next));
+    assert!((state, ahead).eq(&(paired, next)));
     if state.animation.progress.step() == look.step {
-        assert_eq!((art, mounted), (&look.original, &look.replacement));
+        assert!((art, mounted).eq(&(&look.original, &look.replacement)));
         1
     } else {
-        assert_eq!(art, mounted);
+        assert!(art.eq(mounted));
         0
     }
 }
