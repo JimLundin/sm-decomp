@@ -2317,7 +2317,7 @@ name = "station-light-never-starts"
 rule = "screens-explosion/NavigationLightStarts"
 responsibility = "played"
 file = "crates/game/src/production/played/explosion.rs"
-before = "SceneEvent::StartColourEffect(effect) => effects.requests.push(Request::Start(*effect)),"
+before = "&SceneEvent::StartColourEffect(effect) => effects.requests.push(Request::Start(effect)),"
 after = "SceneEvent::StartColourEffect(_) => {}"
 case = "chain-any-0011-DF45/239-2124"
 
