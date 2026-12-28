@@ -153,10 +153,10 @@ fn the_games_reactions_import_with_their_marks() {
     for (index, reaction) in reactions.all().iter().enumerate() {
         let id = ReactionId(u16::try_from(index).unwrap());
         assert_eq!(reactions.named(&reaction.name), Some(id));
-        assert!(matches!(
+        assert_eq!(
             reaction.rows.scripts[Script::Broken].0.last(),
-            Some(Step::End)
-        ));
+            Some(&Step::End)
+        );
         let touched = reaction.rows.family == Family::Bomb;
         assert_eq!(
             !reaction.rows.scripts[Script::Touched].0.is_empty(),

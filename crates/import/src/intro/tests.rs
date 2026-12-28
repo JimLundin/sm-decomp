@@ -198,8 +198,8 @@ fn an_instruction_the_intro_does_not_use_is_refused() {
 fn a_room_load_outside_its_grid_is_refused() {
     let size = |columns, rows| GridSize { columns, rows };
     let cells = |count| vec![Block::default(); count];
-    assert!(room("test room", size(16, 16), cells(16 * 14)).is_ok());
-    assert!(room("test room", size(32, 16), cells(32 * 16)).is_ok());
+    assert_eq!(room("test room", size(16, 16), cells(16 * 14)).err(), None);
+    assert_eq!(room("test room", size(32, 16), cells(32 * 16)).err(), None);
     for (extent, count) in [
         (size(16, 16), 16 * 14 + 1),
         (size(16, 2), 16 * 3),
@@ -296,7 +296,7 @@ fn a_repeat_can_reach_a_hold_before_its_enclosing_loop() {
             0x94d6, 2, 10, 0x8d53, 0xb34e, 0x94c3, 0x9004, 0x94bc, 0x9008,
         ],
     );
-    assert!(import(Lorom::new(&image.0)).is_ok());
+    assert_eq!(import(Lorom::new(&image.0)).err(), None);
     image.put(0x8b, 0x9002, &[1]);
     assert_eq!(
         import(Lorom::new(&image.0)).err(),

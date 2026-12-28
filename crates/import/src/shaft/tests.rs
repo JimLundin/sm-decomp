@@ -84,10 +84,13 @@ fn the_overlay_program_imports_the_alternate_figure_and_checks_the_loop() {
     let words = |loop_target| [0xf68b, 7, alternate_map, 0x80ed, loop_target];
     write_test_words(&mut image, at, &words(show.offset));
     let program = overlay_program(Lorom::new(&image)).unwrap();
-    assert!(matches!(
+    assert_eq!(
         program.rows().0.first(),
-        Some(Step::Show { shows, hold }) if *shows == alternate && *hold == Frames::of::<7>()
-    ));
+        Some(&Step::Show {
+            shows: alternate,
+            hold: Frames::of::<7>()
+        })
+    );
 
     write_test_words(&mut image, at, &words(show.advance(2).unwrap().offset));
     assert_eq!(

@@ -118,5 +118,5 @@ fn a_word_keeps_its_flips_and_drops_its_colours() {
 
 #[test]
 fn a_short_image_is_refused() {
-    assert!(load(Lorom::new(&[0; 0x100])).is_err());
+    assert_ne!(load(Lorom::new(&[0; 0x100])).err(), None);
 }

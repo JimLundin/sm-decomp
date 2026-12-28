@@ -73,11 +73,12 @@ fn each_area_but_debug_lists_its_start_places_up_to_the_next_list() {
     let image = lists([0x13, 1, 2, 1, 1, 1, 2, 3]);
     let starts = super::starts(Lorom::new(&image)).unwrap();
     assert_eq!(starts.places().len(), 0x13 + 1 + 2 + 1 + 1 + 1 + 2);
-    assert!(
+    assert_eq!(
         starts
             .places()
             .iter()
-            .all(|place| place.key.area != Area::Debug)
+            .position(|place| place.key.area == Area::Debug),
+        None
     );
     let landing = starts.named(NamedStart::LandingSite).unwrap();
     assert_eq!(
