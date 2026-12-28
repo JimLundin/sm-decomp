@@ -390,10 +390,7 @@ impl Passage {
 }
 
 const fn has_immediate_motion(axis: Axis) -> bool {
-    match axis {
-        Axis::Across => true,
-        Axis::DownUp => false,
-    }
+    matches!(axis, Axis::Across)
 }
 
 enum PassageBoundary {
@@ -513,7 +510,13 @@ impl Passage {
 
 impl Phase {
     const fn should_await_slide(self) -> bool {
-        matches!(self, Self::Arriving { n, .. } if n.successor().is_none())
+        matches!(
+            self,
+            Self::Arriving {
+                n: WorkFrames::<LAST_ARRIVING>::HIGHEST,
+                ..
+            }
+        )
     }
 
     fn what_runs(self, door: Door, timer_running: PassageTimer, steps: u8) -> Set<Activity> {
@@ -526,8 +529,11 @@ impl Phase {
                 Activity::Projectiles,
                 Activity::Tiles,
             ]),
-            Self::Landing(n) if n.successor().is_none() => set_of([Activity::Tiles]),
-            Self::Arriving { n, .. } if n.successor().is_none() => set_of([Activity::Blocks]),
+            Self::Landing(WorkFrames::<LAST_LANDING>::HIGHEST) => set_of([Activity::Tiles]),
+            Self::Arriving {
+                n: WorkFrames::<LAST_ARRIVING>::HIGHEST,
+                ..
+            } => set_of([Activity::Blocks]),
             Self::Darkening(_)
             | Self::Landing(_)
             | Self::Arriving { .. }
