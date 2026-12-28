@@ -1,10 +1,11 @@
 use actors::population::stage::Stage;
 use actors::shaft::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
+use core::num::Wrapping;
 use player::appearance::{
-    BodyContent, BodyDraw, BodyLook, Figure, MountedFrame, OrdinaryBodyDraw, PassageBodies,
-    PassageDrawing, RotatingView, ShaftView, TimedSpecialColour,
+    BodyContent, BodyDraw, BodyLook, Figure, MissingLook, MountedFrame, OrdinaryBodyDraw,
+    PassageBodies, PassageDrawing, RotatingView, ShaftView, TimedSpecialColour,
 };
-use types::{Parity, Position};
+use types::{Pair, Parity, Position};
 
 use super::{Content, Fault, State};
 use crate::production::played::Inputs;
@@ -16,7 +17,11 @@ impl BodyContent for Content {
     }
 
     fn half_height(&self, figure: &Figure) -> Option<u16> {
-        self.movement.radius(figure.pose).map(|radius| radius.y.0)
+        self.movement.radius(figure.pose).map(
+            |Pair {
+                 y: Wrapping(half), ..
+             }| half,
+        )
     }
 }
 
@@ -90,7 +95,7 @@ impl State {
         let draws = her
             .body_drawing(camera, self.rotating_view())
             .picture(content)
-            .map_err(|missing| Fault::SamusBody(missing.0.figure))?;
+            .map_err(|MissingLook(look)| Fault::SamusBody(look.figure))?;
         Ok(Some(draws))
     }
 
@@ -123,7 +128,7 @@ impl State {
         drawing
             .bodies(content)
             .map(Some)
-            .map_err(|missing| Fault::SamusBody(missing.0.figure))
+            .map_err(|MissingLook(look)| Fault::SamusBody(look.figure))
     }
 }
 
@@ -135,9 +140,10 @@ pub(super) fn publish_suit_colours(
     let Some(colours) = her.colours else {
         return Ok(());
     };
+    let render::SeenColours(seen) = colours.seen();
     palette
         .current
-        .lay(sets, render::ColourOwner::Suit, &colours.seen().0)
+        .lay(sets, render::ColourOwner::Suit, &seen)
         .map_err(|_| Fault::Suit)
 }
 

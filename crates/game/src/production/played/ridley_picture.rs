@@ -2,6 +2,7 @@ use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::ActorFault;
 use actors::bosses::ridley::picture::BodyView;
 use core::ops::Range;
+use effects::quake::QuakeDuration;
 
 use actors::bosses::ridley::picture::{HisPicture, RoomAsDrawn, SideDraws};
 use actors::population::roster::{RoomActor, StationActors};
@@ -71,15 +72,17 @@ impl State {
             body: drawing.ridley,
             baby: drawing.baby,
         };
+        let QuakeDuration(early_shaking) = self.quake.remaining();
         let early = RoomAsDrawn {
             view: self.vent_camera(),
             door: door_beside(&self.station.actors, &content.door_program),
-            shaking: self.quake.remaining().0,
+            shaking: early_shaking,
         };
+        let QuakeDuration(late_shaking) = enemies.quake.remaining();
         let late = RoomAsDrawn {
             view: pixels(view),
             door: after,
-            shaking: enemies.quake.remaining().0,
+            shaking: late_shaking,
         };
         let clock = &mut enemies
             .actors

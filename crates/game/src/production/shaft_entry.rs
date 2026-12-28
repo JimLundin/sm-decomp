@@ -64,11 +64,12 @@ impl Default for Rotation {
 
 impl Rotation {
     const fn seeded(seed: RotationSeed) -> Result<Self, super::room_loading::LoadFault> {
+        let HoldTurns(hold) = seed.hold;
         match seed.sample {
             RotationSample::Centre => Ok(Self {
                 sample: 0,
                 reverse: seed.next,
-                hold: seed.hold.0,
+                hold,
             }),
             RotationSample::OffCentre => Err(super::room_loading::LoadFault::ShaftSeed),
         }
@@ -110,11 +111,18 @@ impl View {
 
     #[must_use]
     pub fn transform(&self) -> Mode7 {
-        let ShaftView { pivot, matrix } = self.room.transform;
+        let ShaftView {
+            pivot:
+                Pair {
+                    x: core::num::Wrapping(x),
+                    y: core::num::Wrapping(y),
+                },
+            matrix,
+        } = self.room.transform;
         Mode7 {
             select: self.select,
             matrix,
-            centre: [pivot.x.0, pivot.y.0].map(u16::cast_signed),
+            centre: [x, y].map(u16::cast_signed),
         }
     }
 

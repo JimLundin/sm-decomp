@@ -460,7 +460,8 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
             .unwrap();
         let after = production.world().movement.as_ref().unwrap();
         let movement = outputs.movement.unwrap();
-        assert_eq!(after.pose, player::pose::Pose { aim, ..seed.pose });
+        let seeded = seed.pose;
+        assert_eq!(after.pose, player::pose::Pose { aim, ..seeded });
         assert_eq!(after.run.dash, dash);
         assert_eq!(after.run.dashing, dashing);
         assert_eq!(

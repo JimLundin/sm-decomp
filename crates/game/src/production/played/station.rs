@@ -16,6 +16,7 @@ use actors::shaft::lights::Lights;
 use actors::shaft::overlay::OverlayTurn;
 use actors::shaft::pad::PadAndCover;
 use actors::{PopulationFrame, PopulationScope, take_population_turn};
+use effects::quake::QuakeDuration;
 use play::{
     ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
     PopulationOffer, PopulationReceipt, PopulationTurn,
@@ -304,9 +305,10 @@ impl Enemies {
         let Some(current) = owner else {
             return Self::none(quake);
         };
+        let candidate = current.candidate;
         Self {
             deferred: current.deferred,
-            ..current.candidate
+            ..candidate
         }
     }
 
@@ -447,7 +449,7 @@ impl Population<'_> {
                 ridley::run(
                     ridley,
                     actors::bosses::ridley::RidleyFrame {
-                        random: random.number.0,
+                        random: random.number.word(),
                         her: contact,
                         fight: actors::bosses::ridley::flight::Fight {
                             her_energy: self.state.health.energy.whole.get(),
@@ -481,6 +483,7 @@ impl Population<'_> {
         let content = self.content;
         let station = &room.station;
         let (presence, ridley_passage) = running.passage();
+        let QuakeDuration(shake_frames_left) = room.quake.remaining();
         let start = FrameStart {
             her: Pair {
                 x: position.x.pixel(),
@@ -488,8 +491,8 @@ impl Population<'_> {
             },
             presence,
             progress: progress_at(station.stage, self.progress),
-            shake_frames_left: room.quake.remaining().0,
-            random: owners.random.number.0,
+            shake_frames_left,
+            random: owners.random.number.word(),
         };
         let ridley = self.ridley_turn(ridley_passage, running.contact.as_ref(), owners.random)?;
         let warning = station

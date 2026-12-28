@@ -6,7 +6,8 @@ use data::assets::art::BlockLook;
 use data::assets::tilesets::Tilesets;
 use data::level::Tile;
 use render::level_lines::{
-    BackPreparation, FrontDeparture, FrontLine, FrontPicture, LineAxis, PassagePicture, PictureCut,
+    BackPreparation, FrontAlignment, FrontDeparture, FrontLine, FrontPicture, LineAxis,
+    PassagePicture, PictureCut,
 };
 use rooms::doors::{EscapeContext, Exports, PassagePublication};
 use types::{Cell, Pair, Parts};
@@ -173,7 +174,7 @@ impl super::State {
         shake: Pair<i16>,
         sink: FrontScrollSink,
     ) {
-        let offset = room_video.picture.alignment.0;
+        let FrontAlignment(offset) = room_video.picture.alignment;
         sink.prepare(
             &mut room_video.video,
             Pair {
@@ -239,7 +240,8 @@ fn block_look(
     index: usize,
 ) -> Option<BlockLook> {
     let tile = data::level::cell::tile(room.blocks.cells.cells().get(index)?.look);
-    let look = tilesets.block(tileset, tile.number.0)?;
+    let data::level::TileNumber(number) = tile.number;
+    let look = tilesets.block(tileset, number)?;
     Some(oriented(tile, look))
 }
 

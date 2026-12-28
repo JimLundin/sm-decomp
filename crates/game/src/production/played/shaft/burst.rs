@@ -53,12 +53,13 @@ impl BurstArt {
         if !matches!(figure.order, ShaftPictureOrder::Effect(_)) {
             return Err(Fault::Escape);
         }
+        let FigureId(shown) = figure.figure;
         let picture = self
             .art
             .smoke
             .iter()
             .chain(&self.art.small_explosion)
-            .nth(usize::from(figure.figure.0))
+            .nth(usize::from(shown))
             .ok_or(Fault::Escape)?;
         let origin = Pair {
             x: i32::from(figure.origin.x),

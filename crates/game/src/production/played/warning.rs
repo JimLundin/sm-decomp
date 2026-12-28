@@ -262,9 +262,10 @@ pub(super) fn show_glow(output: &Output, palette: &mut Palettes) -> Result<(), F
 }
 
 fn update(sheet: WarningSheet, patch: &SheetPatch) -> WarningArtUpdate<'_, Tile> {
+    let TileRef(first) = patch.first;
     WarningArtUpdate {
         sheet,
-        first_tile: usize::from(patch.first.0),
+        first_tile: usize::from(first),
         tiles: patch.tiles.as_slice(),
     }
 }
