@@ -66,7 +66,7 @@ enum Source {
 struct PassageRecord {
     phase: PhaseName,
     asked: Option<rooms::doors::SilenceRequest>,
-    t: Option<u16>,
+    t: Option<FadeTime>,
     n: Option<u8>,
     started: Option<rooms::doors::ArrivalMusic>,
     placed: Option<rooms::doors::ArrivalPlacement>,
@@ -96,7 +96,7 @@ const fn contents(name: Option<ContentsName>) -> ContentsProgress {
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 struct DoorRecord {
-    doorway: u16,
+    doorway: DoorwayId,
     items_dark: rooms::doors::ItemVisibility,
 }
 
@@ -355,7 +355,7 @@ fn needed<T>(field: Option<T>, phase: PhaseName, name: &str) -> T {
 }
 
 fn phase(record: &PassageRecord) -> Option<Phase> {
-    let t = || FadeTime(needed(record.t, record.phase, "t"));
+    let t = || needed(record.t, record.phase, "t");
     let n = || needed(record.n, record.phase, "n");
     match record.phase {
         PhaseName::Play => None,
@@ -417,14 +417,14 @@ fn passage_of(doors: &Doors) -> Option<&Passage> {
 
 const fn door(record: DoorRecord) -> Door {
     Door {
-        doorway: DoorwayId(record.doorway),
+        doorway: record.doorway,
         items_dark: record.items_dark,
     }
 }
 
 const fn door_record(door: Door) -> DoorRecord {
     DoorRecord {
-        doorway: door.doorway.0,
+        doorway: door.doorway,
         items_dark: door.items_dark,
     }
 }
@@ -441,11 +441,11 @@ fn phase_record(phase: Phase) -> PassageRecord {
             ..PassageRecord::named(PhaseName::BeforeTheSlide)
         },
         Phase::Brightening(t) => PassageRecord {
-            t: Some(t.0),
+            t: Some(t),
             ..PassageRecord::named(PhaseName::Brightening)
         },
         Phase::Darkening(t) => PassageRecord {
-            t: Some(t.0),
+            t: Some(t),
             ..PassageRecord::named(PhaseName::Darkening)
         },
         Phase::Landing(n) => PassageRecord {
@@ -1069,15 +1069,17 @@ fn interrupted_darkening_carries_phase_and_colours_to_publication() {
         "dark-interrupted-publish",
     ]
     .map(|id| named_vector(&vectors, id));
-    let mut start = cuts[0].start();
-    for cut in cuts {
-        assert_eq!(start, cut.start(), "{}: carried state at start", cut.id);
-        let doors_before = start.doors.clone();
-        let stepped = cut.step(start);
-        let failures = differences(cut, &doors_before, &stepped);
-        assert_eq!(failures, [""; 0], "{}: {failures:?}", cut.id);
-        start = stepped.carried();
-    }
+    let [first, ..] = cuts;
+    let _ = cuts.into_iter().fold(first.start(), step_interrupted);
+}
+
+fn step_interrupted(start: PassageStart, cut: &Vector) -> PassageStart {
+    assert_eq!(start, cut.start(), "{}: carried state at start", cut.id);
+    let doors_before = start.doors.clone();
+    let stepped = cut.step(start);
+    let failures = differences(cut, &doors_before, &stepped);
+    assert_eq!(failures, [""; 0], "{}: {failures:?}", cut.id);
+    stepped.carried()
 }
 
 struct Signals {

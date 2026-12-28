@@ -8,9 +8,8 @@ use crate::doors::ItemVisibility;
 use crate::doors::colours::{ColourGroup, FadeTime, fade, head_for_dark, light_visor};
 use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
 use crate::doors::io::{
-    Activity, Exports, Finishing, HerSound, Inputs, PassageLineEffects, PassageMiniMap,
-    PassagePublication, PassageSoundPermission, PassageSounds, PassageTimer, PassageWork, Report,
-    Scene, SlideScreen,
+    Activity, Exports, Finishing, HerSound, Inputs, PassageMiniMap, PassagePublication,
+    PassageSoundPermission, PassageSounds, PassageTimer, PassageWork, Report, Scene, SlideScreen,
 };
 use crate::doors::passage::{
     Arrival, ArrivalMusic, ArrivalPlacement, Door, Doors, LAST_ARRIVING, LAST_BEFORE_THE_SLIDE,
@@ -41,6 +40,14 @@ impl Scene {
     fn place_her(&mut self, position: Position) {
         self.her = position;
         self.seen = view::pixels(self.her);
+    }
+
+    const fn move_her(&mut self, her: Position) {
+        self.her = her;
+    }
+
+    const fn move_camera(&mut self, camera: Position) {
+        self.camera = camera;
     }
 }
 
@@ -220,7 +227,7 @@ impl Passage {
         };
         let transition = self.contents.advance(observed);
         self.contents = transition.progress;
-        report.contents = transition.opportunities;
+        report.offer(&transition);
         for &opportunity in transition.opportunities {
             self.offer_contents(opportunity, report, inputs);
         }
@@ -235,8 +242,10 @@ impl Passage {
         let requests = match opportunity {
             ContentsOpportunity::RoomSet => inputs.room_music.set_requests(inputs.music_reply),
             ContentsOpportunity::Population => {
-                report.music.append(&mut self.pending_music);
-                report.population_draws = std::mem::take(&mut self.pending_draws);
+                report.draw_population(
+                    &mut self.pending_music,
+                    std::mem::take(&mut self.pending_draws),
+                );
                 None
             }
         };
@@ -252,7 +261,7 @@ impl Passage {
         rules: &Rules,
     ) -> Option<Phase> {
         let steps = rules.fade_steps;
-        report.runs = self.phase.what_runs(self.door, inputs.timer_running, steps);
+        report.run(self.phase.what_runs(self.door, inputs.timer_running, steps));
         match self.phase {
             Phase::Quieting {
                 asked: SilenceRequest::Unsent,
@@ -268,40 +277,40 @@ impl Passage {
                 fade(&mut scene.palettes, t, steps);
                 Some(darkened_phase(t, steps))
             }
-            Phase::Squaring => Some(self.square(&mut scene.camera, inputs.doorway, report)),
+            Phase::Squaring => Some(self.square(scene, inputs.doorway, report)),
             Phase::BeforeTheSlide(n) => {
                 Some(self.before_the_slide(n, PassageChange { scene, report }, rules))
             }
             Phase::Arriving { placed, n } => Some(arrive(placed, n, &mut scene.palettes, inputs)),
-            Phase::Landing(n) => Some(self.land(n, &mut scene.her)),
-            Phase::Music { started } => Some(music(started, &mut scene.her, inputs, report)),
+            Phase::Landing(n) => Some(self.land(n, scene)),
+            Phase::Music { started } => Some(music(started, scene, inputs, report)),
             Phase::Brightening(t) => brighten(t, &mut scene.palettes, report, steps),
         }
     }
 
     fn square(
         &mut self,
-        camera: &mut Position,
+        scene: &mut Scene,
         doorway: Option<Arrival>,
         report: &mut Report,
     ) -> Phase {
         if self.arrival.is_none() && doorway.is_some() {
             self.arrival = doorway;
-            report.lines_end = PassageLineEffects::End;
+            report.end_lines();
             Phase::Squaring
         } else {
-            self.creep(camera)
+            self.creep(scene)
         }
     }
 
-    fn creep(&self, camera: &mut Position) -> Phase {
+    fn creep(&self, scene: &mut Scene) -> Phase {
         let Some(arrival) = self.arrival else {
             return Phase::Squaring;
         };
-        let Some(crept) = view::squared(*camera, arrival.way) else {
+        let Some(crept) = view::squared(scene.camera, arrival.way) else {
             return Phase::BeforeTheSlide(WorkFrames::LOWEST);
         };
-        *camera = crept;
+        scene.move_camera(crept);
         Phase::Squaring
     }
 
@@ -325,7 +334,7 @@ impl Passage {
             Some(arrival) => {
                 let departure = setting_off(arrival, scene.camera);
                 self.arrival = Some(departure.arrival);
-                scene.camera = departure.view;
+                scene.move_camera(departure.view);
                 self.slide(scene, report, rules);
                 report.set_off(departure.view, departure.arrival.way);
             }
@@ -339,7 +348,7 @@ impl Passage {
 
     fn hold_before_slide(&mut self, scene: &mut Scene, report: &mut Report, rules: &Rules) {
         if self.should_request_room() {
-            report.load = Some(self.door.doorway);
+            report.ask_load(self.door.doorway);
         } else if matches!(self.arrival, Some(arrival) if arrival.way == Heading::Up) {
             self.slide(scene, report, rules);
         }
@@ -365,7 +374,7 @@ impl Passage {
             scene.slide_along(&advance, report);
         }
         if next_frame >= rules.slide_length[axis] {
-            scene.camera = placement::at_pixels(arrival.view, scene.camera);
+            scene.move_camera(placement::at_pixels(arrival.view, scene.camera));
         }
     }
 
@@ -376,14 +385,14 @@ impl Passage {
         self.slide_frames >= rules.slide_length[Axis::of(arrival.way)]
     }
 
-    fn land(&self, n: WorkFrames<LAST_LANDING>, her: &mut Position) -> Phase {
+    fn land(&self, n: WorkFrames<LAST_LANDING>, scene: &mut Scene) -> Phase {
         let Some(next) = n.successor() else {
             return Phase::Music {
                 started: ArrivalMusic::Waiting,
             };
         };
         if let Some(arrival) = self.arrival {
-            *her = placement::settled(*her, arrival.way);
+            scene.move_her(placement::settled(scene.her, arrival.way));
         }
         Phase::Landing(next)
     }
@@ -454,10 +463,10 @@ fn arrive(
     }
 }
 
-fn music(started: ArrivalMusic, her: &mut Position, inputs: &Inputs, report: &mut Report) -> Phase {
+fn music(started: ArrivalMusic, scene: &mut Scene, inputs: &Inputs, report: &mut Report) -> Phase {
     match (started, inputs.music_reply.waiting) {
         (ArrivalMusic::Started, _) => {
-            *her = placement::stepped_clear(*her);
+            scene.move_her(placement::stepped_clear(scene.her));
             Phase::Brightening(FadeTime::START)
         }
         (ArrivalMusic::Waiting, MusicWaiting::Pending) => Phase::Music {
