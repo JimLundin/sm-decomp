@@ -151,9 +151,8 @@ fn room_cells() -> RoomCells {
         .expect("two whole rows")
 }
 
-fn reaction() -> Reaction {
-    let frames = |count| Frames::new(count).expect("frames the spec allows");
-    let show: Step<Blocks> = Step::Show {
+fn three_cell_show(hold: Frames) -> Step<Blocks> {
+    Step::Show {
         shows: Vec::from([PatternLine {
             offset: Pair { x: -1, y: 0 },
             direction: Direction::Across,
@@ -172,8 +171,13 @@ fn reaction() -> Reaction {
                 },
             ]),
         }]),
-        hold: frames(u16::MAX),
-    };
+        hold,
+    }
+}
+
+fn reaction() -> Reaction {
+    let frames = |count| Frames::new(count).expect("frames the spec allows");
+    let show = three_cell_show(frames(u16::MAX));
     let sound = Step::Signal(EffectOffer::new(
         CueId::BlockCrumbles,
         EffectOccasion::BombBlock,

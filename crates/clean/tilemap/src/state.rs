@@ -423,12 +423,15 @@ fn answer_request(
                 return Ok(publish(Answer::by_body(body)));
             };
             let row = &rules.marked_nothing[met_as];
-            row.response(contact, body).answer(body, |HoldUntilRun| {
-                let _ = places.hold_until_run();
-                Answer::Air
-            })
+            row.response(contact, body)
+                .answer(body, |HoldUntilRun| held_until_run(places))
         }
     }))
+}
+
+fn held_until_run(places: &mut Places) -> Answer {
+    let _ = places.hold_until_run();
+    Answer::Air
 }
 
 impl RoomCells {
