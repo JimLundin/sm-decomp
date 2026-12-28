@@ -448,7 +448,7 @@ fn check_oam(
     let span = base_span.start..usize::from(expected.sprites.0);
     let expected_pieces = || pieces(&expected.oam, span.clone());
     assert!(
-        !expected_pieces().eq(pieces(&live.video.video.batch.oam, base_span)),
+        !expected_pieces().eq(&pieces(&live.video.video.batch.oam, base_span)),
         "the replacement must change the Samus body"
     );
     assert_eq!(
@@ -456,11 +456,11 @@ fn check_oam(
         "replacement pending Samus OAM span at cut {LOOK_CUT}"
     );
     assert!(
-        expected_pieces().eq(pieces(&video(pending)?.batch.oam, span.clone())),
+        expected_pieces().eq(&pieces(&video(pending)?.batch.oam, span.clone())),
         "replacement pending Samus OAM at cut {LOOK_CUT}"
     );
     assert!(
-        expected_pieces().eq(pieces(&video(mounted)?.memory.oam, span)),
+        expected_pieces().eq(&pieces(&video(mounted)?.memory.oam, span)),
         "replacement published Samus OAM at cut {LOOK_CUT}"
     );
     Ok(())
@@ -579,7 +579,7 @@ struct SpriteObservation {
     high_bits: u8,
 }
 
-fn pieces(oam: &Oam, span: Range<usize>) -> impl Iterator<Item = SpriteObservation> + '_ {
+fn pieces(oam: &Oam, span: Range<usize>) -> Vec<SpriteObservation> {
     span.map(|slot| {
         let shift = (slot % 4).wrapping_mul(2);
         SpriteObservation {
@@ -587,6 +587,7 @@ fn pieces(oam: &Oam, span: Range<usize>) -> impl Iterator<Item = SpriteObservati
             high_bits: (oam.high[slot / 4] >> shift) & 3,
         }
     })
+    .collect()
 }
 
 fn vram(video: &Video) -> &[u16] {
