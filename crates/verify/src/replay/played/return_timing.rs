@@ -84,6 +84,41 @@ impl PassageTiming {
     }
 }
 
+const fn turn_start(previous: &oracle_record::FrameRecord) -> WorkStart {
+    if super::finished(previous) {
+        WorkStart::Began
+    } else {
+        WorkStart::Continues
+    }
+}
+
+const fn turn_publication(current: &oracle_record::FrameRecord) -> PassagePublication {
+    if super::finished(current) {
+        PassagePublication::Publishes
+    } else {
+        PassagePublication::Held
+    }
+}
+
+fn enemy_tiles(passage: Option<&PassageTiming>, cut: u64) -> EnemyTileTransfer {
+    if passage.and_then(|timing| timing.enemy_sheets) == Some(cut) {
+        EnemyTileTransfer::Published
+    } else {
+        EnemyTileTransfer::Waiting
+    }
+}
+
+fn shaft_background(passage: Option<&PassageTiming>, cut: u64) -> ShaftBackground {
+    match passage {
+        Some(timing) if timing.shaft_effects == Some(cut) => ShaftBackground::EffectsTransferred,
+        Some(timing) if timing.shaft_effects.is_some() && timing.population == cut => {
+            ShaftBackground::EffectsPrepared
+        }
+        Some(timing) if timing.ready == cut => ShaftBackground::BackgroundTransferred,
+        Some(_) | None => ShaftBackground::Pending,
+    }
+}
+
 pub(super) struct RoomWork {
     pub(super) began: WorkStart,
     pub(super) contents: ContentsWork,
@@ -147,32 +182,23 @@ impl ReturnTiming {
             row,
             local_cut: cut,
         } = turn.place;
-        let start = if super::finished(turn.previous) {
-            WorkStart::Began
-        } else {
-            WorkStart::Continues
-        };
         let missing = || crate::replay::result::Outcome::Unsupported {
             cut: Some(turn.cut),
             dependency: format!("passage work timing for {row}"),
         };
-        let (passage, began, early) = match doors {
-            Doors::Play => (None, start, PassageWork::Pending),
-            Doors::Passing(_) => {
-                let timing = schedule.get(row).ok_or_else(missing)?;
-                (
-                    Some(timing),
-                    timing.work_start(cut, start),
-                    timing.fade(cut),
-                )
-            }
+        let passage = match doors {
+            Doors::Play => None,
+            Doors::Passing(_) => Some(schedule.get(row).ok_or_else(missing)?),
         };
-        let publication = if super::finished(turn.current) {
-            PassagePublication::Publishes
-        } else {
-            PassagePublication::Held
+        let began = match passage {
+            Some(timing) => timing.work_start(cut, turn_start(turn.previous)),
+            None => turn_start(turn.previous),
         };
-        let platform = self.at(doors, publication, early);
+        let early = match passage {
+            Some(timing) => timing.fade(cut),
+            None => PassageWork::Pending,
+        };
+        let platform = self.at(doors, turn_publication(turn.current), early);
         let fetching = super::platform::contents_readiness(doors);
         let milestone = match fetching {
             PassageWork::Ready => passage.map(|timing| timing.contents(cut)),
@@ -182,21 +208,8 @@ impl ReturnTiming {
             began,
             contents: platform.contents_work(fetching, milestone),
             publishes: platform.publishes,
-            enemy_tiles: if passage.and_then(|timing| timing.enemy_sheets) == Some(cut) {
-                EnemyTileTransfer::Published
-            } else {
-                EnemyTileTransfer::Waiting
-            },
-            shaft_background: match passage {
-                Some(timing) if timing.shaft_effects == Some(cut) => {
-                    ShaftBackground::EffectsTransferred
-                }
-                Some(timing) if timing.shaft_effects.is_some() && timing.population == cut => {
-                    ShaftBackground::EffectsPrepared
-                }
-                Some(timing) if timing.ready == cut => ShaftBackground::BackgroundTransferred,
-                Some(_) | None => ShaftBackground::Pending,
-            },
+            enemy_tiles: enemy_tiles(passage, cut),
+            shaft_background: shaft_background(passage, cut),
         })
     }
 
