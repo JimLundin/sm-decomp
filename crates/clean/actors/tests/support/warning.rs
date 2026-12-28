@@ -636,12 +636,13 @@ pub(crate) fn run(
     }
 }
 
+const SPRITE_ART: [WarningArtUpdate<Art>; 1] = [WarningArtUpdate {
+    sheet: WarningSheet::Sprites,
+    first_tile: 0,
+    tiles: &[Art::SpriteA],
+}];
+
 pub(crate) fn assert_escape_once() {
-    let art = [WarningArtUpdate {
-        sheet: WarningSheet::Sprites,
-        first_tile: 0,
-        tiles: &[Art::SpriteA],
-    }];
     let heading = [PositionedGlyph {
         cell: Pair { x: 11, y: 6 },
         glyph: look(0),
@@ -649,7 +650,7 @@ pub(crate) fn assert_escape_once() {
     let rows = [EnglishCellRow::Letter(5, 8, "A".to_owned())];
     let english = english_cells(&rows);
     let content = WarningContent {
-        schedule: &[&art],
+        schedule: &[&SPRITE_ART],
         heading: &heading,
         subtitle: None,
         english: &english.english,
@@ -669,7 +670,6 @@ pub(crate) fn assert_escape_once() {
             finished: actors::population::inputs::GameFrames(frame),
             ..playing
         };
-
         let effects = actors::warning::step_warning(&mut warning, inputs, &content);
         if let Some(activation) = effects.activation {
             activations.push(activation);
