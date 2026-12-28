@@ -591,7 +591,12 @@ fn has_intro_event(report: &IntroReport, event: IntroEvent) -> bool {
     report.events.contains(&event)
 }
 
-fn check_output(failures: &mut Failures, output: &Output, report: &IntroReport) {
+fn check_output(
+    failures: &mut Failures,
+    output: &Output,
+    report: &IntroReport,
+    publications: &Publications,
+) {
     if let Some(shown) = &output.shown {
         check_shown(failures, shown, report);
     }
@@ -644,7 +649,7 @@ fn check_output(failures: &mut Failures, output: &Output, report: &IntroReport) 
         failures.check("equipment", Some(Some(expected)), actual);
     }
     failures.check("music", output.music.as_ref(), &report.music);
-    check_flashback(failures, output, report);
+    publications.check(failures, output, report);
 }
 
 impl Encounter {
@@ -686,125 +691,113 @@ impl Selected {
     }
 }
 
-fn check_flashback(failures: &mut Failures, output: &Output, report: &IntroReport) {
-    let requests: Vec<FlashbackRequest> = report
-        .events
-        .iter()
-        .filter_map(|&event| {
-            if let IntroEvent::Flashback(request) = event {
-                Some(request)
-            } else {
-                None
+#[derive(Default)]
+struct Publications {
+    encounters: Vec<FlashbackRequest>,
+    layouts: Vec<PictureLayout>,
+    discoveries: Vec<DiscoveryRequest>,
+    selections: Vec<ScenePicture>,
+    first_text_update: Option<TextTiles>,
+}
+
+impl Publications {
+    fn observe(events: &[IntroEvent]) -> Self {
+        let mut seen = Self::default();
+        for &event in events {
+            seen.observe_event(event);
+        }
+        seen
+    }
+
+    fn observe_event(&mut self, event: IntroEvent) {
+        match event {
+            IntroEvent::Flashback(request) => self.encounters.push(request),
+            IntroEvent::Layout(layout) => self.layouts.push(layout),
+            IntroEvent::Discovery(request) => self.discoveries.push(request),
+            IntroEvent::PictureSelected(picture) => self.selections.push(picture),
+            IntroEvent::TextUpdates(tiles) => {
+                let _ = self.first_text_update.get_or_insert(tiles);
             }
-        })
-        .collect();
-    failures.check(
-        "encounter",
-        output
-            .encounter
-            .map(Encounter::request)
-            .as_ref()
-            .map(core::slice::from_ref),
-        requests.as_slice(),
-    );
-    let layouts: Vec<PictureLayout> = report
-        .events
-        .iter()
-        .filter_map(|&event| {
-            if let IntroEvent::Layout(layout) = event {
-                Some(layout)
-            } else {
-                None
-            }
-        })
-        .collect();
-    failures.check(
-        "picture",
-        output
-            .picture
-            .map(Picture::layout)
-            .as_ref()
-            .map(core::slice::from_ref),
-        layouts.as_slice(),
-    );
-    failures.check(
-        "discovery",
-        output
-            .discovery
-            .map(DiscoveryAsked::request)
-            .as_ref()
-            .map(core::slice::from_ref),
-        discovery_requests(report).as_slice(),
-    );
-    failures.check(
-        "scene selected",
-        output
-            .scene_selected
-            .map(Selected::picture)
-            .as_ref()
-            .map(core::slice::from_ref),
-        selections(report).as_slice(),
-    );
-    let lights = if has_intro_event(report, IntroEvent::FlashingLightsBegin) {
-        Some(FightLights::Begin)
-    } else {
-        None
-    };
-    failures.check("fight lights", output.fight_lights.map(Some), lights);
-    let tiles = report.events.iter().find_map(|&event| {
-        if let IntroEvent::TextUpdates(tiles) = event {
-            Some(tiles)
+            IntroEvent::TextCleared
+            | IntroEvent::Effect(_)
+            | IntroEvent::EquipmentSet(_)
+            | IntroEvent::FlashingLightsBegin => {}
+        }
+    }
+
+    fn check(&self, failures: &mut Failures, output: &Output, report: &IntroReport) {
+        failures.check(
+            "encounter",
+            output
+                .encounter
+                .map(Encounter::request)
+                .as_ref()
+                .map(core::slice::from_ref),
+            self.encounters.as_slice(),
+        );
+        failures.check(
+            "picture",
+            output
+                .picture
+                .map(Picture::layout)
+                .as_ref()
+                .map(core::slice::from_ref),
+            self.layouts.as_slice(),
+        );
+        failures.check(
+            "discovery",
+            output
+                .discovery
+                .map(DiscoveryAsked::request)
+                .as_ref()
+                .map(core::slice::from_ref),
+            self.discoveries.as_slice(),
+        );
+        failures.check(
+            "scene selected",
+            output
+                .scene_selected
+                .map(Selected::picture)
+                .as_ref()
+                .map(core::slice::from_ref),
+            self.selections.as_slice(),
+        );
+        let lights = if has_intro_event(report, IntroEvent::FlashingLightsBegin) {
+            Some(FightLights::Begin)
         } else {
             None
-        }
-    });
-    failures.check("text updates", output.text_updates.map(Some), tiles);
-}
-
-fn discovery_requests(report: &IntroReport) -> Vec<DiscoveryRequest> {
-    report
-        .events
-        .iter()
-        .filter_map(|&event| {
-            if let IntroEvent::Discovery(request) = event {
-                Some(request)
-            } else {
-                None
-            }
-        })
-        .collect()
-}
-
-fn selections(report: &IntroReport) -> Vec<ScenePicture> {
-    report
-        .events
-        .iter()
-        .filter_map(|&event| {
-            if let IntroEvent::PictureSelected(picture) = event {
-                Some(picture)
-            } else {
-                None
-            }
-        })
-        .collect()
-}
-
-fn check_absent(failures: &mut Failures, absent: &[OutputField], report: &IntroReport) {
-    for field in absent {
-        let name = match field {
-            OutputField::Discovery => "discovery",
-            OutputField::SceneSelected => "scene selected",
-            OutputField::Picture => "picture",
         };
-        let reported = report.events.iter().find(|event| {
-            matches!(
-                (field, event),
-                (OutputField::Discovery, IntroEvent::Discovery(_))
-                    | (OutputField::SceneSelected, IntroEvent::PictureSelected(_))
-                    | (OutputField::Picture, IntroEvent::Layout(_))
-            )
-        });
-        failures.check(&format!("{name} absent"), Some(None), reported);
+        failures.check("fight lights", output.fight_lights.map(Some), lights);
+        failures.check(
+            "text updates",
+            output.text_updates.map(Some),
+            self.first_text_update,
+        );
+    }
+
+    fn check_absent(&self, failures: &mut Failures, absent: &[OutputField]) {
+        for field in absent {
+            match field {
+                OutputField::Discovery => failures.check(
+                    "discovery absent",
+                    Some(None),
+                    self.discoveries.first().copied().map(IntroEvent::Discovery),
+                ),
+                OutputField::SceneSelected => failures.check(
+                    "scene selected absent",
+                    Some(None),
+                    self.selections
+                        .first()
+                        .copied()
+                        .map(IntroEvent::PictureSelected),
+                ),
+                OutputField::Picture => failures.check(
+                    "picture absent",
+                    Some(None),
+                    self.layouts.first().copied().map(IntroEvent::Layout),
+                ),
+            }
+        }
     }
 }
 
@@ -965,13 +958,13 @@ fn check_vector(
 ) {
     check_after(failures, &vector.after, state);
     check_gone(failures, vector.gone.as_deref().unwrap_or_default(), state);
+    let publications = Publications::observe(&report.events);
     if let Some(output) = &vector.output {
-        check_output(failures, output, report);
+        check_output(failures, output, report, &publications);
     }
-    check_absent(
+    publications.check_absent(
         failures,
         vector.absent_output.as_deref().unwrap_or_default(),
-        report,
     );
 }
 
