@@ -232,24 +232,37 @@ impl Vertical {
         })
     }
 
-    pub(crate) fn end_move(
+    pub(crate) const fn end_move(
         &mut self,
         course: Course,
         travel: VerticalTravel,
         footing: Footing,
     ) -> Option<Met> {
-        let shaping = footing == Footing::ChangingShape;
-        if course == Course::InTheAir && travel == VerticalTravel::AtFloor && shaping {
-            self.stand();
-        }
-        match (course, travel) {
-            (_, VerticalTravel::AtCeiling) if !shaping => Some(Met::Ceiling),
-            (Course::InTheAir, VerticalTravel::AtFloor) => Some(Met::Floor),
-            (Course::Pulled, VerticalTravel::Clear) if footing == Footing::Turning => None,
-            (Course::Pulled | Course::BallMovesByIt, VerticalTravel::Clear) => Some(Met::NoFloor),
-            (Course::Pulled | Course::BallMovesByIt, VerticalTravel::AtFloor)
-            | (Course::InTheAir, VerticalTravel::Clear)
-            | (_, VerticalTravel::AtCeiling) => None,
+        match (travel, course, footing) {
+            (
+                VerticalTravel::AtCeiling,
+                _,
+                Footing::OnHerFeet | Footing::Turning | Footing::Ball,
+            ) => Some(Met::Ceiling),
+            (VerticalTravel::AtFloor, Course::InTheAir, Footing::ChangingShape) => {
+                self.stand();
+                Some(Met::Floor)
+            }
+            (
+                VerticalTravel::AtFloor,
+                Course::InTheAir,
+                Footing::OnHerFeet | Footing::Turning | Footing::Ball,
+            ) => Some(Met::Floor),
+            (VerticalTravel::AtCeiling, _, Footing::ChangingShape)
+            | (VerticalTravel::AtFloor, Course::Pulled | Course::BallMovesByIt, _)
+            | (VerticalTravel::Clear, Course::InTheAir, _)
+            | (VerticalTravel::Clear, Course::Pulled, Footing::Turning) => None,
+            (
+                VerticalTravel::Clear,
+                Course::Pulled,
+                Footing::OnHerFeet | Footing::ChangingShape | Footing::Ball,
+            )
+            | (VerticalTravel::Clear, Course::BallMovesByIt, _) => Some(Met::NoFloor),
         }
     }
 
