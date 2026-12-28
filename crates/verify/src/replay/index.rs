@@ -635,13 +635,13 @@ pub(crate) struct Window<'a> {
     pub cuts: std::ops::RangeInclusive<u64>,
 }
 
-impl<'a> Window<'a> {
-    pub(crate) fn after(case: &'a Case, origin: u64) -> Result<Self, super::result::Outcome> {
+impl Window<'_> {
+    pub(crate) fn after(case: &Case, origin: u64) -> Result<Window<'_>, super::result::Outcome> {
         let first = origin
             .checked_add(1)
             .filter(|&cut| cut <= case.end.cut_inclusive)
             .ok_or_else(|| super::data_failure(Some(origin), "empty replay window"))?;
-        Ok(Self {
+        Ok(Window {
             row: &case.row,
             origin,
             cuts: first..=case.end.cut_inclusive,
