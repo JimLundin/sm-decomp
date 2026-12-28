@@ -122,6 +122,11 @@ fn check_start(row: &StartVector) {
     assert_eq!(contact_geometry, row.contact, "{id}: contact geometry");
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Cover {
+    byte: u8,
+}
+
 fn check_passage(row: &PassageVector) {
     let id = &row.id;
     let mut report = Report::play();
@@ -131,8 +136,8 @@ fn check_passage(row: &PassageVector) {
         report.runs.remove(Activity::Projectiles);
     }
     let mut visits = 0_u8;
-    let carried = (0x12_u8, "the carried cover");
-    let visited = (0x34_u8, "the visited cover");
+    let carried = Cover { byte: 0x12 };
+    let visited = Cover { byte: 0x34 };
     let returned = passage_pad(&report, carried, |prior| {
         assert_eq!(
             prior, carried,
@@ -141,9 +146,13 @@ fn check_passage(row: &PassageVector) {
         visits = visits.wrapping_add(1);
         visited
     });
-    let (expected_visits, expected) = match row.pad_visit {
-        PadVisit::Visited => (1, visited),
-        PadVisit::Carried => (0, carried),
+    let expected_visits = match row.pad_visit {
+        PadVisit::Visited => 1,
+        PadVisit::Carried => 0,
+    };
+    let expected = match row.pad_visit {
+        PadVisit::Visited => visited,
+        PadVisit::Carried => carried,
     };
     assert_eq!(visits, expected_visits, "{id}: pad visits");
     assert_eq!(returned, expected, "{id}: pad and cover");

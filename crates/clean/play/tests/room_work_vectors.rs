@@ -360,7 +360,7 @@ fn clock_case(vector: &ClockVector) -> Result<(), String> {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct CarriedClock {
     random: RandomSequence,
     counts: RoomCounts,
@@ -463,8 +463,9 @@ fn constructed_room_clock_rows_open_and_count() -> Result<(), String> {
             Some(phase) => {
                 let previous = vector.continues.as_ref().map(|id| completed[id]);
                 let after = passage_clock_case(vector, phase, previous);
-                assert!(
-                    completed.insert(vector.id.clone(), after).is_none(),
+                assert_eq!(
+                    completed.insert(vector.id.clone(), after),
+                    None,
                     "duplicate clock vector {}",
                     vector.id
                 );

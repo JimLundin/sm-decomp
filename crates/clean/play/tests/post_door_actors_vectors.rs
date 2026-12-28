@@ -94,10 +94,16 @@ fn the_carried_phase_and_the_door_report_admit_the_after_door_actors() {
 fn selected_darkening_records_align_actor_and_shade_changes() {
     for row in &vectors().recorded {
         let id = row.context();
-        for (number, cut) in row.cuts.iter().enumerate() {
+        for (number, cut) in row
+            .cuts
+            .iter()
+            .enumerate()
+            .filter(|(_, cut)| cut.actor_increment != 0)
+        {
             let label = format!("{id} cut {number} ({:?})", cut.finished);
-            assert!(
-                cut.actor_increment == 0 || cut.shade == ShadeChange::Changed,
+            assert_eq!(
+                cut.shade,
+                ShadeChange::Changed,
                 "{label} actor increment must share a shade change"
             );
         }
