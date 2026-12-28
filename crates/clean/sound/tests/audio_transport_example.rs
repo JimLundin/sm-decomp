@@ -5,13 +5,14 @@ use offer_bank::{opening_bank, opening_rows};
 use sound::frame::{AudioPlayback, EffectCadence, FrameCadence, TurnCount};
 use sound::{
     Admission, Articulation, Content, CueAllowance, CueId, CueQueue, DemoPlayback, EchoWrites,
-    EffectBank, EffectClip, EffectDisposition, EffectOccasion, EffectOffer, EffectOfferResult,
-    EffectPartContent, EffectPitch, EffectSender, EffectSpan, EffectTurns, EffectVoiceId,
-    EffectWork, ExplosionSuppression, GroupState, Inadmissible, LivePart, Loudness, MusicEvent,
-    MusicTurns, MusicalPitch, OfferCurrent, OfferPermission, PartState, PitchMotion, PitchOffset,
-    Playback, QueueOverfull, ReleaseHistory, ReleaseMemory, Request, ResidentMusicReply,
-    SenderCheckpoint, SenderProgress, SenderState, SenderWork, SongMix, SongState, SoundGroup,
-    Sounds, SoundsWaiting, State, TimbreId, TrackContent, TrackPosition, TrackState,
+    EffectBank, EffectBankRow, EffectClip, EffectDisposition, EffectOccasion, EffectOffer,
+    EffectOfferResult, EffectPartContent, EffectPitch, EffectSender, EffectSpan, EffectTurns,
+    EffectVoiceId, EffectWork, ExplosionSuppression, GroupState, Inadmissible, LivePart, Loudness,
+    MusicEvent, MusicTurns, MusicalPitch, OfferCurrent, OfferPermission, PartState, PitchMotion,
+    PitchOffset, Playback, QueueOverfull, ReleaseHistory, ReleaseMemory, Request,
+    ResidentMusicReply, SenderCheckpoint, SenderProgress, SenderState, SenderWork, SongMix,
+    SongState, SoundGroup, Sounds, SoundsWaiting, State, TimbreId, TrackContent, TrackPosition,
+    TrackState,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::iter::repeat_n;
@@ -191,13 +192,13 @@ fn content_with_tracks(
 ) -> Content {
     let effects = invented_effects(spin_pitch);
     let track = secondary.track();
-    let mut rows = opening_rows();
-    let wanted_offer = EffectOffer::new(CueId::PlainSpin, EffectOccasion::Usual);
-    let spin = rows
-        .iter_mut()
-        .find(|row| EffectOffer::new(row.cue, row.occasion) == wanted_offer)
-        .expect("plain spin is admitted");
-    spin.allowance = 3;
+    let opening = opening_rows();
+    assert_ne!(
+        opening.iter().copied().position(is_plain_spin),
+        None,
+        "plain spin is admitted"
+    );
+    let rows = Vec::from_iter(opening.into_iter().map(with_spin_allowance));
     let effect_bank = EffectBank::new(rows).expect("admitted invented content");
     let first = primary.track();
     Content {
@@ -323,6 +324,22 @@ fn audio_with_contact(contact: ContactCheckpoint) -> State {
     invented_audio(&ActionCheckpoint::Quiet, contact)
 }
 
+fn is_plain_spin(row: EffectBankRow) -> bool {
+    EffectOffer::new(row.cue, row.occasion)
+        == EffectOffer::new(CueId::PlainSpin, EffectOccasion::Usual)
+}
+
+fn with_spin_allowance(row: EffectBankRow) -> EffectBankRow {
+    if is_plain_spin(row) {
+        EffectBankRow {
+            allowance: 3,
+            ..row
+        }
+    } else {
+        row
+    }
+}
+
 fn invented_audio(action: &ActionCheckpoint, contact: ContactCheckpoint) -> State {
     audio_with_pitch(action, contact, mp(24))
 }
@@ -392,7 +409,10 @@ fn complete_public_caller_example() {
         let _ = caller.play(&[], EVERY_FRAME).unwrap();
     }
     assert_eq!(resumed.state(), caller.state());
-    let resumed_state = resumed.state();
+    check_resumed_caller(&resumed.state());
+}
+
+fn check_resumed_caller(resumed_state: &State) {
     assert_eq!(
         resumed_state.sender.senders[SoundGroup::Action].progress,
         SenderProgress::Ready
@@ -423,11 +443,12 @@ fn a_frame_completes_at_most_two_turns_of_a_kind() {
 fn restore_refuses_an_overfull_queue() {
     let content = invented_content();
     let maximum = usize::from(CueAllowance::Fifteen.cues());
-    let mut audio = new_audio();
-    audio.sender.senders[SoundGroup::Action].queue = CueQueue::try_from(VecDeque::from(
-        Vec::from_iter(std::iter::repeat_n(CueId::PlainSpin, maximum)),
-    ))
+    let full = CueQueue::try_from(VecDeque::from(Vec::from_iter(std::iter::repeat_n(
+        CueId::PlainSpin,
+        maximum,
+    ))))
     .expect("full queue");
+    let audio = with_action_queue(new_audio(), &full);
     let restored: State = restore(&save(&audio));
     assert_eq!(restored, audio);
     assert_eq!(
@@ -439,8 +460,22 @@ fn restore_refuses_an_overfull_queue() {
         effects: EffectCadence::WithoutService(TurnCount::ZERO),
         music: TurnCount::ZERO,
     };
-    play(&mut audio, &content, &[offer], quiet);
-    assert_eq!(audio, restored);
+    assert_eq!(played(audio, &content, &[offer], quiet), restored);
+}
+
+fn with_action_queue(audio: State, queue: &CueQueue) -> State {
+    let sender = audio.sender;
+    let senders = sender.senders.map(|group, lane| match group {
+        SoundGroup::Action => SenderState {
+            queue: queue.clone(),
+            ..lane
+        },
+        SoundGroup::Ambient | SoundGroup::Contact => lane,
+    });
+    State {
+        sender: SenderCheckpoint { senders, ..sender },
+        ..audio
+    }
 }
 
 fn restore_pitch<
@@ -468,19 +503,25 @@ fn restore_musical_pitch_at_saved_boundaries() {
         let sounding = PrimaryGraph::Root(RootPhrase::Playing(RootNote::Tone(mp(pitch))));
         let content = content_with_tracks(sustaining, sounding, ep(24));
         let restored_content = restore_pitch(&content);
-        let mut audio = audio_with_pitch(
+        let quiet = audio_with_pitch(
             &ActionCheckpoint::Quiet,
             ContactCheckpoint::Quiet,
             mp(pitch),
         );
-        play(&mut audio, &restored_content, &[], one_music_turn);
+        let audio = played(quiet, &restored_content, &[], one_music_turn);
         let [sustained, sounded] = audio.song.tracks.first_chunk().expect("two playing tracks");
         assert_eq!(sustained.pitch, mp(pitch));
         assert_eq!(sounded.pitch, mp(pitch));
-        let mut restored = restore_pitch(&audio);
-        play(&mut restored, &restored_content, &[], one_music_turn);
-        play(&mut audio, &restored_content, &[], one_music_turn);
-        assert_eq!(restored, audio);
+        let restored = played(
+            restore_pitch(&audio),
+            &restored_content,
+            &[],
+            one_music_turn,
+        );
+        assert_eq!(
+            restored,
+            played(audio, &restored_content, &[], one_music_turn)
+        );
     }
 }
 #[test]
@@ -495,22 +536,28 @@ fn restore_effect_pitch_at_saved_boundaries() {
     for pitch in [0, 71] {
         let content = invented_content_with(PrimaryGraph::Root(RootPhrase::STANDARD), ep(pitch));
         let restored_content = restore_pitch(&content);
-        let mut audio = invented_audio(
+        let spinning = invented_audio(
             &ActionCheckpoint::Spinning(ep(pitch)),
             ContactCheckpoint::Quiet,
         );
-        play(&mut audio, &restored_content, &[], one_effect_turn);
-        let mut restored = restore_pitch(&audio);
-        play(&mut restored, &restored_content, &[], one_effect_turn);
-        play(&mut audio, &restored_content, &[], one_effect_turn);
-        assert_eq!(restored, audio);
+        let audio = played(spinning, &restored_content, &[], one_effect_turn);
+        let restored = played(
+            restore_pitch(&audio),
+            &restored_content,
+            &[],
+            one_effect_turn,
+        );
+        assert_eq!(
+            restored,
+            played(audio, &restored_content, &[], one_effect_turn)
+        );
     }
 }
-fn play(state: &mut State, content: &Content, work: &[EffectWork], cadence: FrameCadence) {
+fn played(state: State, content: &Content, work: &[EffectWork], cadence: FrameCadence) -> State {
     let mut playback =
-        AudioPlayback::restore(content, INVENTED, state.clone(), None).expect("admitted playback");
+        AudioPlayback::restore(content, INVENTED, state, None).expect("admitted playback");
     let _ = playback.play(work, cadence).expect("admitted frame");
-    *state = playback.into_state();
+    playback.into_state()
 }
 const INVENTED: Admission = Admission {
     timbres: 1,
@@ -936,7 +983,16 @@ fn a_rumble_on_release_still_observes_the_hold() {
         *sender.state(),
         SenderCheckpoint::new(OfferCurrent::ENABLED)
     );
+    serve_a_burst(sender, joined);
+}
 
+fn serve_a_burst(mut sender: EffectSender, joined: EffectOfferResult) {
+    let burst = EffectWork::Offer(EffectOffer::usual(CueId::ShaftExplosion));
+    let group = SoundGroup::Ambient;
+    let service = SenderWork::Service {
+        group,
+        reply: Request::Absent,
+    };
     let served = sender.apply(&[burst.into(), service]).unwrap();
     assert_eq!(served, [joined]);
     assert_eq!(
@@ -966,10 +1022,10 @@ fn admission_refuses_a_saved_reply_identity_other_than_the_resident_one() {
     );
 }
 
-fn resume_same_content<'a>(content: &'a Content, audio: &AudioPlayback<'_>) -> AudioPlayback<'a> {
-    let restored = restore(&save(&audio.state()));
+fn resume_same_content<'a>(content: &'a Content, audio: &State) -> AudioPlayback<'a> {
+    let restored = restore(&save(audio));
     let resumed = AudioPlayback::restore(content, INVENTED, restored, None).unwrap();
-    assert_eq!(resumed.state(), audio.state());
+    assert_eq!(&resumed.state(), audio);
     resumed
 }
 
@@ -991,21 +1047,26 @@ const SERVICE_WITHOUT_TURNS: FrameCadence = FrameCadence {
     music: TurnCount::ZERO,
 };
 
+const QUIET: FrameCadence = FrameCadence {
+    effects: EffectCadence::WithoutService(TurnCount::ZERO),
+    music: TurnCount::ZERO,
+};
+
 #[test]
 fn an_offer_without_a_clip_restores_until_the_driver_consumes_it() {
-    use sound::frame::AudioFrameError;
-
     let content = invented_content();
-    let contact = SoundGroup::Contact;
+    let audio = AudioPlayback::restore(&content, INVENTED, new_audio(), None).unwrap();
+    let queued = queue_contact_silence(audio);
+    let delivered = deliver_contact_silence(resume_same_content(&content, &queued.state()));
+    let staged = stage_contact_silence(resume_same_content(&content, &delivered.state()));
+    refuse_missing_clip(&content, staged);
+}
+
+fn queue_contact_silence(mut audio: AudioPlayback<'_>) -> AudioPlayback<'_> {
     let silence = CueId::ContactSilence;
-    let mut audio = AudioPlayback::restore(&content, INVENTED, new_audio(), None).unwrap();
     let offer = EffectWork::Offer(EffectOffer::new(silence, EffectOccasion::Blackout));
     let beam = EffectWork::Offer(EffectOffer::usual(CueId::Beam));
-    let quiet = FrameCadence {
-        effects: EffectCadence::WithoutService(TurnCount::ZERO),
-        music: TurnCount::ZERO,
-    };
-    let queued = audio.play(&[offer, beam], quiet).unwrap();
+    let queued = audio.play(&[offer, beam], QUIET).unwrap();
     assert_eq!(
         queued.offers,
         [
@@ -1023,20 +1084,31 @@ fn an_offer_without_a_clip_restores_until_the_driver_consumes_it() {
     );
     assert_eq!(queued.service.into_array(), [None; 3]);
     assert_eq!(
-        audio.state().sender.senders[contact].queue.cues(),
+        audio.state().sender.senders[SoundGroup::Contact]
+            .queue
+            .cues(),
         &VecDeque::from([silence])
     );
-    audio = resume_same_content(&content, &audio);
+    audio
+}
 
-    let service = SERVICE_WITHOUT_TURNS;
-    let delivered = audio.play(&[], service).unwrap();
-    assert_eq!(delivered.service[contact], Some(Request::Cue(silence)));
+fn deliver_contact_silence(mut audio: AudioPlayback<'_>) -> AudioPlayback<'_> {
+    let contact = SoundGroup::Contact;
+    let delivered = audio.play(&[], SERVICE_WITHOUT_TURNS).unwrap();
+    assert_eq!(
+        delivered.service[contact],
+        Some(Request::Cue(CueId::ContactSilence))
+    );
     assert_eq!(audio.state().groups[contact].staged, Request::Absent);
-    audio = resume_same_content(&content, &audio);
+    audio
+}
 
+fn stage_contact_silence(mut audio: AudioPlayback<'_>) -> AudioPlayback<'_> {
+    let contact = SoundGroup::Contact;
+    let silence = CueId::ContactSilence;
     let effect = FrameCadence {
         effects: EffectCadence::WithoutService(TurnCount::ONE),
-        ..quiet
+        ..QUIET
     };
     let _ = audio.play(&[], effect).unwrap();
     assert_eq!(
@@ -1045,14 +1117,19 @@ fn an_offer_without_a_clip_restores_until_the_driver_consumes_it() {
     );
     assert_eq!(audio.state().groups[contact].staged, Request::Cue(silence));
     assert_eq!(audio.state().groups[contact].playback, Playback::Empty);
-    let before = audio.state();
-    let mut same_bank = resume_same_content(&content, &audio);
+    audio
+}
 
+fn refuse_missing_clip(content: &Content, mut audio: AudioPlayback<'_>) {
+    use sound::frame::AudioFrameError;
+
+    let before = audio.state();
+    let mut same_bank = resume_same_content(content, &audio.state());
     let footstep = EffectWork::Offer(EffectOffer::usual(CueId::Footstep));
     let work = [footstep, EffectWork::Hold];
     let refusal = Err(AudioFrameError::MissingClip {
-        group: contact,
-        cue: silence,
+        group: SoundGroup::Contact,
+        cue: CueId::ContactSilence,
     });
     assert_eq!(audio.play(&work, EVERY_FRAME), refusal);
     assert_eq!(audio.state(), before);
@@ -1203,11 +1280,24 @@ fn a_protected_effect_acknowledges_a_cue_it_does_not_select() {
     let _ = AudioPlayback::restore(&content, INVENTED, audio.into_state(), None).unwrap();
 }
 
+const ACKNOWLEDGE: FrameCadence = FrameCadence {
+    effects: EffectCadence::AroundService {
+        before: TurnCount::ONE,
+        after: TurnCount::ZERO,
+    },
+    music: TurnCount::ZERO,
+};
+
 #[test]
 fn playback_uses_one_published_reply_and_keeps_delay_through_a_held_service() {
     let content = invented_content();
+    let audio = AudioPlayback::restore(&content, INVENTED, new_audio(), None).unwrap();
+    let held = hold_published_spin(audio);
+    clear_after_hold(resume_same_content(&content, &held.state()));
+}
+
+fn hold_published_spin(mut audio: AudioPlayback<'_>) -> AudioPlayback<'_> {
     let group = SoundGroup::Action;
-    let mut audio = AudioPlayback::restore(&content, INVENTED, new_audio(), None).unwrap();
     let spin = EffectWork::Offer(EffectOffer::usual(CueId::PlainSpin));
     let beam = EffectWork::Offer(EffectOffer::usual(CueId::Beam));
     assert_eq!(
@@ -1219,15 +1309,7 @@ fn playback_uses_one_published_reply_and_keeps_delay_through_a_held_service() {
         SenderProgress::AwaitCue(CueId::PlainSpin)
     );
     assert_eq!(audio.state().groups[group].reply, Request::Absent);
-
-    let acknowledge = FrameCadence {
-        effects: EffectCadence::AroundService {
-            before: TurnCount::ONE,
-            after: TurnCount::ZERO,
-        },
-        music: TurnCount::ZERO,
-    };
-    assert_eq!(audio.play(&[], acknowledge).unwrap().service[group], None);
+    assert_eq!(audio.play(&[], ACKNOWLEDGE).unwrap().service[group], None);
     assert_eq!(
         audio.state().sender.senders[group].progress,
         SenderProgress::ClearDelay(positive(2))
@@ -1236,7 +1318,10 @@ fn playback_uses_one_published_reply_and_keeps_delay_through_a_held_service() {
         audio.state().groups[group].reply,
         Request::Cue(CueId::PlainSpin)
     );
+    keep_held_delay(audio)
+}
 
+fn keep_held_delay(mut audio: AudioPlayback<'_>) -> AudioPlayback<'_> {
     let held = FrameCadence {
         effects: EffectCadence::AroundHeldService {
             before: TurnCount::ZERO,
@@ -1249,11 +1334,14 @@ fn playback_uses_one_published_reply_and_keeps_delay_through_a_held_service() {
         [Some(Request::Absent); 3]
     );
     assert_eq!(
-        audio.state().sender.senders[group].progress,
+        audio.state().sender.senders[SoundGroup::Action].progress,
         SenderProgress::ClearDelay(positive(2))
     );
-    audio = resume_same_content(&content, &audio);
+    audio
+}
 
+fn clear_after_hold(mut audio: AudioPlayback<'_>) {
+    let group = SoundGroup::Action;
     let ordinary = SERVICE_WITHOUT_TURNS;
     assert_eq!(audio.play(&[], ordinary).unwrap().service[group], None);
     assert_eq!(
@@ -1277,36 +1365,38 @@ fn playback_uses_one_published_reply_and_keeps_delay_through_a_held_service() {
         SenderProgress::AwaitClear
     );
     assert_eq!(
-        audio.play(&[], acknowledge).unwrap().service[group],
+        audio.play(&[], ACKNOWLEDGE).unwrap().service[group],
         Some(Request::Cue(CueId::Beam))
     );
+}
+
+fn sampled_door_work() -> [SenderWork; 5] {
+    let door = EffectOffer::usual(CueId::Door);
+    [
+        EffectWork::Hold.into(),
+        EffectWork::SampledOffer {
+            offer: door,
+            current: OfferCurrent::ENABLED,
+        }
+        .into(),
+        EffectWork::Release.into(),
+        EffectWork::SampledOffer {
+            offer: door,
+            current: OfferCurrent {
+                demo: DemoPlayback::Active,
+                ..OfferCurrent::ENABLED
+            },
+        }
+        .into(),
+        EffectWork::Offer(door).into(),
+    ]
 }
 
 #[test]
 fn sampled_permission_applies_to_one_offer_and_cannot_release_a_passage_hold() {
     let bank = opening_bank();
     let mut sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
-    let door = EffectOffer::usual(CueId::Door);
-    let reports = sender
-        .apply(&[
-            EffectWork::Hold.into(),
-            EffectWork::SampledOffer {
-                offer: door,
-                current: OfferCurrent::ENABLED,
-            }
-            .into(),
-            EffectWork::Release.into(),
-            EffectWork::SampledOffer {
-                offer: door,
-                current: OfferCurrent {
-                    demo: DemoPlayback::Active,
-                    ..OfferCurrent::ENABLED
-                },
-            }
-            .into(),
-            EffectWork::Offer(door).into(),
-        ])
-        .unwrap();
+    let reports = sender.apply(&sampled_door_work()).unwrap();
     assert_eq!(
         reports
             .iter()
