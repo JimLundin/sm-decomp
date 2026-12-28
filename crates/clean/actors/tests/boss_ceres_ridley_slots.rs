@@ -509,7 +509,7 @@ fn an_unadmitted_roster_is_refused_by_name() {
             refusal: RosterRefused::OverCapacity,
         },
         RefusedRoster {
-            proposed: vec![StationActor::Room(RoomActor::MountedVent(MOUNTED))],
+            proposed: Vec::from([StationActor::Room(RoomActor::MountedVent(MOUNTED))]),
             refusal: RosterRefused::MountedVentWithoutOverlay,
         },
         RefusedRoster {
@@ -823,7 +823,7 @@ fn saved_cases() -> [SavedRoster; 5] {
         },
         SavedRoster {
             head: Some(overlay()),
-            rest: vec![door, RoomActor::Vent(VENT), RoomActor::MountedVent(MOUNTED)],
+            rest: Vec::from([door, RoomActor::Vent(VENT), RoomActor::MountedVent(MOUNTED)]),
         },
     ]
 }

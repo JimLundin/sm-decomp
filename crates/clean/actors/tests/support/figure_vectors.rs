@@ -433,7 +433,8 @@ impl DoorVector {
             }),
             ..reference
         };
-        let actors = StationActors::new(vec![StationActor::Room(RoomActor::Door(door))]).unwrap();
+        let actors =
+            StationActors::new(Vec::from([StationActor::Room(RoomActor::Door(door))])).unwrap();
         let reference_box = self.reference_box.hitbox();
         let hitbox = self.hitbox.hitbox();
         assert_eq!(actors.blocking(&reference, program), [reference_box]);
@@ -624,10 +625,10 @@ impl WindowVector {
         let mut art = empty_art();
         for case in &self.origins {
             let [x, y] = case.offset;
-            art.bodies[RidleyLook::Rest] = vec![BodyPart {
+            art.bodies[RidleyLook::Rest] = Vec::from([BodyPart {
                 offset: Pair { x, y },
                 figure: SpriteFigure::EMPTY,
-            }];
+            }]);
             let draws = picture_at(case.body.map(i16::cast_unsigned)).body_draw(
                 &art,
                 BodyView {
@@ -815,10 +816,10 @@ impl ColourCase {
                 .into_requests()
             }
             ColourSubject::Body => {
-                art.bodies[RidleyLook::Rest] = vec![BodyPart {
+                art.bodies[RidleyLook::Rest] = Vec::from([BodyPart {
                     offset: Pair { x: 0, y: 0 },
                     figure: painted,
-                }];
+                }]);
                 picture
                     .body_draw(
                         &art,

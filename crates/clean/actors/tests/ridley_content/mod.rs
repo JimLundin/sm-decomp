@@ -16,7 +16,8 @@ pub(crate) fn basic_content(
         baby_program: baby_program(),
         pictures: pictures(),
         baby_sets: enum_map! { _ => SeenColours::BLACK },
-        eye_steps: FadeSets::new(vec![EyeColours(std::array::repeat(Colour::BLACK))]).unwrap(),
+        eye_steps: FadeSets::new(Vec::from([EyeColours(std::array::repeat(Colour::BLACK))]))
+            .unwrap(),
         body_sets: FadeSets::new(Vec::from([BodyColours::BLACK])).unwrap(),
         getaway: GetawayContent {
             left_wall,

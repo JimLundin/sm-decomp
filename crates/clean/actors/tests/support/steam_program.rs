@@ -723,7 +723,8 @@ impl InvalidRestore {
             position: point([120, 150]),
             phase: VentPhase::Playing(cursor),
         };
-        let actors = StationActors::new(vec![StationActor::Room(RoomActor::Vent(vent))]).unwrap();
+        let actors =
+            StationActors::new(Vec::from([StationActor::Room(RoomActor::Vent(vent))])).unwrap();
         let saved: StationActors = toml::from_str(&toml::to_string(&actors).unwrap()).unwrap();
         saved.vents_admitted(programs)
             && matches!(
