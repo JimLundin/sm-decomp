@@ -817,13 +817,7 @@ fn admission_refuses_live_parts_off_their_clip_or_voices() {
         )),
         Err(Inadmissible::LivePart)
     );
-    assert_eq!(
-        refusal(|audio, _| {
-            let _ = audio.reservations.insert(EffectVoiceId::V6);
-            door_parts(audio, two(EffectVoiceId::V7, EffectVoiceId::V6));
-        }),
-        Err(Inadmissible::LivePart)
-    );
+    assert_eq!(refusal(reserve_second_voice), Err(Inadmissible::LivePart));
     assert_eq!(
         refusal(|audio, _| {
             audio.groups[SoundGroup::Action].playback = Playback::Active {
@@ -833,6 +827,14 @@ fn admission_refuses_live_parts_off_their_clip_or_voices() {
             door_parts(audio, two(EffectVoiceId::V7, EffectVoiceId::V6));
         }),
         Err(Inadmissible::LivePart)
+    );
+}
+
+fn reserve_second_voice(audio: &mut State, _: &mut Content) {
+    let _ = audio.reservations.insert(EffectVoiceId::V6);
+    door_parts(
+        audio,
+        Vec::from([live(EffectVoiceId::V7, 1), live(EffectVoiceId::V6, 1)]),
     );
 }
 fn assert_silenced_offers() {
