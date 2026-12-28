@@ -27,8 +27,8 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let cuts = first..=case.end.cut_inclusive;
     let lock = super::read_lock(sources)?;
     let records = handoff.before(
-        intro_sources::SegmentStart {
-            row: &case.row,
+        &intro_sources::SegmentStart {
+            row: case.row.clone(),
             cut: first,
         },
         sources,

@@ -170,7 +170,7 @@ pub(crate) struct RecordCut {
 impl RecordCut {
     pub(crate) fn before<'a>(
         &self,
-        first: SegmentStart<'_>,
+        first: &SegmentStart,
         sources: &'a Sources,
         lock: &'a Lock,
     ) -> Result<RecordedRun<'a>, Outcome> {
@@ -191,9 +191,8 @@ impl RecordCut {
     }
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct SegmentStart<'a> {
-    pub row: &'a str,
+pub(crate) struct SegmentStart {
+    pub row: String,
     pub cut: u64,
 }
 
