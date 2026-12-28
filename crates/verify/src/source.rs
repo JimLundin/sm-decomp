@@ -57,11 +57,6 @@ pub const NMI_FRAMES_MISSED: WramByte = WramByte {
     name: "NMI_FRAMES_MISSED",
     offset: 0x05BA,
 };
-pub const NMI_FRAMES_MISSED_MAX: WramByte = WramByte {
-    name: "NMI_FRAMES_MISSED_MAX",
-    offset: 0x05BB,
-};
-
 pub const GAME_TIME_FRAMES: WramWord = WramWord {
     name: "GAME_TIME_FRAMES",
     offset: 0x09DA,
@@ -210,25 +205,13 @@ pub const SAMUS_SUPER_MISSILES: WramWord = WramWord {
     name: "SAMUS_SUPER_MISSILES",
     offset: 0x09CA,
 };
-pub const SAMUS_MAX_SUPER_MISSILES: WramWord = WramWord {
-    name: "SAMUS_MAX_SUPER_MISSILES",
-    offset: 0x09CC,
-};
 pub const SAMUS_POWER_BOMBS: WramWord = WramWord {
     name: "SAMUS_POWER_BOMBS",
     offset: 0x09CE,
 };
-pub const SAMUS_MAX_POWER_BOMBS: WramWord = WramWord {
-    name: "SAMUS_MAX_POWER_BOMBS",
-    offset: 0x09D0,
-};
 pub const RESERVE_HEALTH_MODE: WramWord = WramWord {
     name: "RESERVE_HEALTH_MODE",
     offset: 0x09C0,
-};
-pub const SAMUS_MAX_RESERVE_HEALTH: WramWord = WramWord {
-    name: "SAMUS_MAX_RESERVE_HEALTH",
-    offset: 0x09D4,
 };
 pub const SAMUS_RESERVE_HEALTH: WramWord = WramWord {
     name: "SAMUS_RESERVE_HEALTH",
@@ -295,23 +278,6 @@ pub const UP_SCROLLER: WramWord = WramWord {
 pub const DOWN_SCROLLER: WramWord = WramWord {
     name: "DOWN_SCROLLER",
     offset: 0x07AF,
-};
-
-pub const PREVIOUS_LAYER1_X_BLOCK: WramWord = WramWord {
-    name: "PREVIOUS_LAYER1_X_BLOCK",
-    offset: 0x08FF,
-};
-pub const PREVIOUS_LAYER1_Y_BLOCK: WramWord = WramWord {
-    name: "PREVIOUS_LAYER1_Y_BLOCK",
-    offset: 0x0901,
-};
-pub const PREVIOUS_LAYER2_X_BLOCK: WramWord = WramWord {
-    name: "PREVIOUS_LAYER2_X_BLOCK",
-    offset: 0x0903,
-};
-pub const PREVIOUS_LAYER2_Y_BLOCK: WramWord = WramWord {
-    name: "PREVIOUS_LAYER2_Y_BLOCK",
-    offset: 0x0905,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -497,28 +463,6 @@ pub const PLM_ID: WramWord = WramWord {
     offset: 0x1C27,
 };
 
-pub const PLM_ITEM_GFX_INDEX: WramWord = WramWord {
-    name: "PLM_ITEM_GFX_INDEX",
-    offset: 0x1C2D,
-};
-
-pub const PLM_ITEM_GFX_PTRS: WramBlock = WramBlock {
-    name: "PLM_ITEM_GFX_PTRS",
-    offset: 0x1C2F,
-    len: 8,
-};
-
-pub const ITEM_GFX_TILE_TABLE: WramBlock = WramBlock {
-    name: "tile_table",
-    offset: 0xA470,
-    len: 0x40,
-};
-
-pub const MESSAGE_BOX_ANIMATION_Y_RADIUS: WramWord = WramWord {
-    name: "MESSAGE_BOX_ANIMATION_Y_RADIUS",
-    offset: 0x05A2,
-};
-
 pub const CERES_STATUS: WramWord = WramWord {
     name: "CERES_STATUS",
     offset: 0x093F,
@@ -537,16 +481,6 @@ pub const CUR_IRQ_HANDLER: WramWord = WramWord {
 pub const IRQHANDLER_NEXT_HANDLER: WramWord = WramWord {
     name: "IRQHANDLER_NEXT_HANDLER",
     offset: 0x00A7,
-};
-
-pub const JOYPAD_CTR_REPEAT_FIRST: WramWord = WramWord {
-    name: "JOYPAD_CTR_REPEAT_FIRST",
-    offset: 0x0087,
-};
-
-pub const JOYPAD_CTR_REPEAT_NEXT: WramWord = WramWord {
-    name: "JOYPAD_CTR_REPEAT_NEXT",
-    offset: 0x0089,
 };
 
 pub const PALETTE_BUFFER: WramBlock = WramBlock {
@@ -731,17 +665,6 @@ pub const GAMEPLAY_COLOUR_MATH: [WramByte; 2] = [
     },
 ];
 
-pub const NEXT_GAMEPLAY_COLOUR_MATH: [WramByte; 2] = [
-    WramByte {
-        name: "NEXT_GAMEPLAY_CGWSEL",
-        offset: 0x006E,
-    },
-    WramByte {
-        name: "NEXT_GAMEPLAY_CGADSUB",
-        offset: 0x0071,
-    },
-];
-
 pub const REG_SETINI: WramByte = WramByte {
     name: "REG_SETINI",
     offset: 0x0077,
@@ -861,10 +784,6 @@ pub const SAMUS_PREV_POSE: WramWord = WramWord {
     name: "SAMUS_PREV_POSE",
     offset: 0x0A20,
 };
-pub const SAMUS_PREV_POSE_X_DIR: WramByte = WramByte {
-    name: "SAMUS_PREV_POSE_X_DIR",
-    offset: 0x0A22,
-};
 pub const SAMUS_PREV_MOVEMENT_TYPE2: WramByte = WramByte {
     name: "SAMUS_PREV_MOVEMENT_TYPE2",
     offset: 0x0A23,
@@ -872,10 +791,6 @@ pub const SAMUS_PREV_MOVEMENT_TYPE2: WramByte = WramByte {
 pub const SAMUS_LAST_DIFFERENT_POSE: WramWord = WramWord {
     name: "SAMUS_LAST_DIFFERENT_POSE",
     offset: 0x0A24,
-};
-pub const SAMUS_LAST_DIFFERENT_POSE_X_DIR: WramByte = WramByte {
-    name: "SAMUS_LAST_DIFFERENT_POSE_X_DIR",
-    offset: 0x0A26,
 };
 pub const SAMUS_LAST_DIFFERENT_POSE_MOVEMENT_TYPE: WramByte = WramByte {
     name: "SAMUS_LAST_DIFFERENT_POSE_MOVEMENT_TYPE",
@@ -910,54 +825,9 @@ pub const SAMUS_POSE_INPUT_HANDLER: WramWord = WramWord {
     name: "SAMUS_POSE_INPUT_HANDLER",
     offset: 0x0A60,
 };
-pub const NMI_COPY_SAMUS_HALVES: WramWord = WramWord {
-    name: "NMI_COPY_SAMUS_HALVES",
-    offset: 0x071D,
-};
-pub const NMI_COPY_SAMUS_TOP_HALF_SRC: WramWord = WramWord {
-    name: "NMI_COPY_SAMUS_TOP_HALF_SRC",
-    offset: 0x071F,
-};
-pub const NMI_COPY_SAMUS_BOTTOM_HALF_SRC: WramWord = WramWord {
-    name: "NMI_COPY_SAMUS_BOTTOM_HALF_SRC",
-    offset: 0x0721,
-};
 pub const SAMUS_DRAW_HANDLER: WramWord = WramWord {
     name: "SAMUS_DRAW_HANDLER",
     offset: 0x0A5C,
-};
-pub const SAMUS_VISOR_PALETTE_TIMER_INDEX: WramWord = WramWord {
-    name: "SAMUS_VISOR_PALETTE_TIMER_INDEX",
-    offset: 0x0A72,
-};
-pub const FX_LAYER_BLENDING_CONFIG_A: WramWord = WramWord {
-    name: "FX_LAYER_BLENDING_CONFIG_A",
-    offset: 0x1982,
-};
-pub const ENEMY_GFX_DRAWN_HOOK: WramWord = WramWord {
-    name: "enemy_gfx_drawn_hook",
-    offset: 0x178C,
-};
-pub const ENEMY_GFX_DRAWN_HOOK_BANK: WramByte = WramByte {
-    name: "enemy_gfx_drawn_hook",
-    offset: 0x178E,
-};
-pub const ENEMY_PALETTE_CYCLE_PALETTE: WramWord = WramWord {
-    name: "VARIABLES_FOR_ENEMY_GRAPHICS_DRAWN_HOOK[0]",
-    offset: 0x1794,
-};
-pub const ENEMY_PALETTE_CYCLE_SET: WramWord = WramWord {
-    name: "VARIABLES_FOR_ENEMY_GRAPHICS_DRAWN_HOOK[1]",
-    offset: 0x1796,
-};
-pub const ENEMY_PALETTE_CYCLE_TIMER: WramWord = WramWord {
-    name: "VARIABLES_FOR_ENEMY_GRAPHICS_DRAWN_HOOK[2]",
-    offset: 0x1798,
-};
-
-pub const NMI_FRAME_COUNTER_BYTE: WramByte = WramByte {
-    name: "NMI_FRAME_COUNTER_BYTE",
-    offset: 0x05B5,
 };
 pub const ITEM_BIT_ARRAY: WramBlock = WramBlock {
     name: "ITEM_BIT_ARRAY",
@@ -973,10 +843,6 @@ pub const HUD_ITEM_INDEX: WramWord = WramWord {
     name: "HUD_ITEM_INDEX",
     offset: 0x09D2,
 };
-pub const SAMUS_AUTO_CANCEL_HUD_ITEM_INDEX: WramWord = WramWord {
-    name: "SAMUS_AUTO_CANCEL_HUD_ITEM_INDEX",
-    offset: 0x0A04,
-};
 pub const SAMUS_PREV_HEALTH: WramWord = WramWord {
     name: "SAMUS_PREV_HEALTH",
     offset: 0x0A06,
@@ -985,19 +851,6 @@ pub const SAMUS_PREV_MISSILES: WramWord = WramWord {
     name: "SAMUS_PREV_MISSILES",
     offset: 0x0A08,
 };
-pub const SAMUS_PREV_SUPER_MISSILES: WramWord = WramWord {
-    name: "SAMUS_PREV_SUPER_MISSILES",
-    offset: 0x0A0A,
-};
-pub const SAMUS_PREV_POWER_BOMBS: WramWord = WramWord {
-    name: "SAMUS_PREV_POWER_BOMBS",
-    offset: 0x0A0C,
-};
-pub const SAMUS_PREV_HUD_ITEM_INDEX: WramWord = WramWord {
-    name: "SAMUS_PREV_HUD_ITEM_INDEX",
-    offset: 0x0A0E,
-};
-
 pub const MAP_TILES_EXPLORED: WramBlock = WramBlock {
     name: "MAP_TILES_EXPLORED",
     offset: 0x07F7,
@@ -1006,14 +859,6 @@ pub const MAP_TILES_EXPLORED: WramBlock = WramBlock {
 pub const AREA_INDEX: WramWord = WramWord {
     name: "AREA_INDEX",
     offset: 0x079F,
-};
-pub const ROOM_X_COORDINATE_ON_MAP: WramWord = WramWord {
-    name: "ROOM_X_COORDINATE_ON_MAP",
-    offset: 0x07A1,
-};
-pub const ROOM_Y_COORDINATE_ON_MAP: WramWord = WramWord {
-    name: "ROOM_Y_COORDINATE_ON_MAP",
-    offset: 0x07A3,
 };
 pub const HAS_AREA_MAP: WramWord = WramWord {
     name: "HAS_AREA_MAP",
@@ -1069,14 +914,12 @@ pub const ENEMY_X_RADIUS: SlotField = enemy("x_width", 0x0A);
 pub const ENEMY_Y_RADIUS: SlotField = enemy("y_height", 0x0C);
 pub const ENEMY_PROPERTIES: SlotField = enemy("properties", 0x0E);
 pub const ENEMY_EXTRA_PROPERTIES: SlotField = enemy("extra_properties", 0x10);
-pub const ENEMY_AI_HANDLER_BITS: SlotField = enemy("ai_handler_bits", 0x12);
 pub const ENEMY_HEALTH: SlotField = enemy("health", 0x14);
 pub const ENEMY_SPRITEMAP: SlotField = enemy("spritemap_pointer", 0x16);
 pub const ENEMY_TIMER: SlotField = enemy("timer", 0x18);
 pub const ENEMY_INSTRUCTION: SlotField = enemy("current_instruction", 0x1A);
 pub const ENEMY_INSTRUCTION_TIMER: SlotField = enemy("instruction_timer", 0x1C);
 pub const ENEMY_PALETTE_INDEX: SlotField = enemy("palette_index", 0x1E);
-pub const ENEMY_VRAM_TILES_INDEX: SlotField = enemy("vram_tiles_index", 0x20);
 pub const ENEMY_LAYER: SlotField = enemy("layer", 0x22);
 pub const ENEMY_FLASH_TIMER: SlotField = enemy("flash_timer", 0x24);
 pub const ENEMY_FROZEN_TIMER: SlotField = enemy("frozen_timer", 0x26);
@@ -1126,10 +969,6 @@ pub const PLM_BLOCK_INDICES: WramArray = WramArray {
     name: "PLM_BLOCK_INDICES",
     offset: 0x1C87,
 };
-pub const PLM_INSTR_LIST_PTRS: WramArray = WramArray {
-    name: "PLM_INSTR_LIST_PTRS",
-    offset: 0x1D27,
-};
 pub const PLM_ROOM_ARGUMENTS: WramArray = WramArray {
     name: "PLM_ROOM_ARGUMENTS",
     offset: 0x1DC7,
@@ -1138,41 +977,11 @@ pub const PLM_VARIABLE: WramArray = WramArray {
     name: "PLM_VARIABLE",
     offset: 0x1E17,
 };
-pub const PLM_ITEM_GFX_SLOT: WramArray = WramArray {
-    name: "PLM_ITEM_GFX_SLOT",
-    offset: 0xDF0C,
-};
 pub const PLM_INSTRUCTION_TIMER: WramArray = WramArray {
     name: "PLM_INSTRUCTION_TIMER",
     offset: 0xDE1C,
 };
 
-pub const ATMOSPHERIC_GFX_FRAME_AND_TYPE: WramArray = WramArray {
-    name: "ATMOSPHERIC_GFX_FRAME_AND_TYPE",
-    offset: 0x0AEC,
-};
-pub const ATMOSPHERIC_GFX_ANIM_TIMER: WramArray = WramArray {
-    name: "ATMOSPHERIC_GFX_ANIM_TIMER",
-    offset: 0x0AD4,
-};
-pub const ATMOSPHERIC_GFX_X_POS: WramArray = WramArray {
-    name: "ATMOSPHERIC_GFX_X_POS",
-    offset: 0x0ADC,
-};
-pub const ATMOSPHERIC_GFX_Y_POS: WramArray = WramArray {
-    name: "ATMOSPHERIC_GFX_Y_POS",
-    offset: 0x0AE4,
-};
-
-pub const MESSAGE_BOX_TILEMAP_BACKUP: WramBlock = WramBlock {
-    name: "MESSAGE_BOX_TILEMAP_BACKUP",
-    offset: 0x4100,
-    len: 0x0700,
-};
-pub const MESSAGE_BOX_SAVED_BG3SC: WramByte = WramByte {
-    name: "MESSAGE_BOX_SAVED_BG3SC",
-    offset: 0x33EB,
-};
 pub const PROJECTILE_X_POS: WramArray = WramArray {
     name: "PROJECTILE_X_POS",
     offset: 0x0B64,
