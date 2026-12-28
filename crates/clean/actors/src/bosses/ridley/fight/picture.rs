@@ -54,8 +54,8 @@ impl FightFlash {
 
     #[must_use]
     pub fn colours(self) -> FightColours {
-        if self.refresh().unwrap_or(self.remaining) >= MIN_HURT_FRAMES
-            && self.half == FlashHalf::Second
+        let Self { remaining, .. } = self;
+        if self.refresh().unwrap_or(remaining) >= MIN_HURT_FRAMES && self.half == FlashHalf::Second
         {
             FightColours::Hurt
         } else {

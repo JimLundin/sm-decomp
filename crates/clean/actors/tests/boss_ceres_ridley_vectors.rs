@@ -820,6 +820,8 @@ fn check_door(vector: &Vector, &expected: &After) -> Option<String> {
     }
 }
 
+const ROOM_ORIGIN: Pair<Px> = point([0, 0]);
+
 const fn point([x, y]: [u16; 2]) -> Pair<Px> {
     Pair {
         x: Wrapping(x),
@@ -827,8 +829,13 @@ const fn point([x, y]: [u16; 2]) -> Pair<Px> {
     }
 }
 
-const fn point_row(point: Pair<Px>) -> [u16; 2] {
-    [point.x.0, point.y.0]
+const fn point_row(
+    Pair {
+        x: Wrapping(x),
+        y: Wrapping(y),
+    }: Pair<Px>,
+) -> [u16; 2] {
+    [x, y]
 }
 
 fn pad_wait(frames: u16) -> PadWait {
@@ -2821,8 +2828,12 @@ impl FightPictureVector {
         let placed = CeresRidley::place(RidleyOutcome::Undefeated)
             .unwrap()
             .ridley;
+        let CeresRidley {
+            wings: placed_wings,
+            ..
+        } = placed;
         let restored = CeresRidley {
-            wings: self.before.map(saved_wings).unwrap_or(placed.wings),
+            wings: self.before.map(saved_wings).unwrap_or(placed_wings),
             ..placed
         };
         let FightPictureResult {
@@ -4074,7 +4085,7 @@ struct StationAdvance {
 impl StationVector {
     fn start(&self) -> FrameStart {
         FrameStart {
-            her: self.her.map(position).unwrap_or(point([0, 0])),
+            her: self.her.map(position).unwrap_or(ROOM_ORIGIN),
             presence: if self.her.is_some() {
                 HerPresence::InTheRoom
             } else {
