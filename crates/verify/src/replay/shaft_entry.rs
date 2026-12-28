@@ -452,14 +452,10 @@ fn recorded_cells(
         .ok()
         .and_then(|bytes| bytes.get(..length))
         .ok_or_else(|| data_failure(Some(record.index), "shaft level marks"))?;
+    let (chunks, _) = words.as_chunks::<2>();
     Ok((
         width,
-        words
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .zip(marks)
-            .map(|(&word, &mark)| (word, mark)),
+        chunks.iter().zip(marks).map(|(&word, &mark)| (word, mark)),
     ))
 }
 

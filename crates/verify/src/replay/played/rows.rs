@@ -32,7 +32,7 @@ struct RowPosition {
 struct Chain<'a> {
     lock: &'a Lock,
     root: &'a Path,
-    seeds: seeds::Seeds<'a>,
+    seeds: seeds::Seeds,
     reached: Vec<ReachedRow>,
 }
 

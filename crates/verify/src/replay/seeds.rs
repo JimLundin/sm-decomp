@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, btree_map::Entry};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::lock::{Lock, Row, Start};
 use oracle_record::room_seeds::MovieSeeds;
@@ -8,15 +8,15 @@ fn table_path(movie: &str) -> String {
     format!("movies/room-seeds-{movie}.toml")
 }
 
-pub(crate) struct Seeds<'a> {
-    root: &'a Path,
+pub(crate) struct Seeds {
+    root: PathBuf,
     tables: BTreeMap<String, MovieSeeds>,
 }
 
-impl<'a> Seeds<'a> {
-    pub(crate) const fn new(root: &'a Path) -> Self {
+impl Seeds {
+    pub(crate) fn new(root: &Path) -> Self {
         Self {
-            root,
+            root: root.to_path_buf(),
             tables: BTreeMap::new(),
         }
     }

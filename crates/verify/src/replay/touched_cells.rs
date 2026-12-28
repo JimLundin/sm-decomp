@@ -177,9 +177,7 @@ fn pinned_expected(
 pub(crate) fn difference(field: &str, expected: &[u8], actual: &[u8]) -> Option<String> {
     match field {
         REACHED => first_difference(expected, actual, reached_difference),
-        INSIDE => first_difference(expected, actual, |left, right| {
-            axis(left, right).map(String::from)
-        }),
+        INSIDE => first_difference(expected, actual, axis),
         _ => None,
     }
 }
@@ -197,13 +195,19 @@ fn reached_difference(expected: &Reached, actual: &Reached) -> Option<String> {
     }
 }
 
-const fn axis(expected: &Xy<u16>, actual: &Xy<u16>) -> Option<&'static str> {
-    if expected.x != actual.x {
-        Some(".x")
-    } else if expected.y != actual.y {
-        Some(".y")
+fn axis(expected: &Xy<u16>, actual: &Xy<u16>) -> Option<String> {
+    if expected.x == actual.x {
+        vertical(expected, actual)
     } else {
+        Some(String::from(".x"))
+    }
+}
+
+fn vertical(expected: &Xy<u16>, actual: &Xy<u16>) -> Option<String> {
+    if expected.y == actual.y {
         None
+    } else {
+        Some(String::from(".y"))
     }
 }
 
