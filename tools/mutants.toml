@@ -733,8 +733,8 @@ case = "any-power-on/0-567"
 name = "played-light-level-one-low"
 responsibility = "played"
 file = "crates/game/src/exact/encode/light.rs"
-before = "        brightness: Brightness(light.level().get()),"
-after = "        brightness: Brightness(light.level().get().saturating_sub(1)),"
+before = "        self.brightness = Brightness(light.level().get());"
+after = "        self.brightness = Brightness(light.level().get().saturating_sub(1));"
 case = "any-power-on/0-567"
 
 [[fault]]
