@@ -200,26 +200,9 @@ impl StationEffectVector {
         content: &RidleyContent,
         doors: &DoorProgram,
     ) -> StationEffectObservation {
-        let start = FrameStart {
-            her: point(self.her.unwrap_or_default()),
-            presence: HerPresence::InTheRoom,
-            progress: StationProgress {
-                stage: Stage::Calm,
-                ridley: RidleyOutcome::Undefeated,
-            },
-            shake_frames_left: 0,
-            random: self.random.unwrap_or_default(),
-        };
+        let start = self.start();
         let rules = Rules::default();
-        let opening = frame(
-            0,
-            start.random,
-            None,
-            Fight {
-                her_energy: 99,
-                hits_taken: 0,
-            },
-        );
+        let opening = frame(0, start.random, None, UNHURT);
         let setup = RidleySetup {
             content,
             rules: &rules,
@@ -248,16 +231,37 @@ impl StationEffectVector {
             &rules,
         )
         .unwrap();
-        let offers = turn
-            .sound_offers
-            .turns
-            .iter()
-            .chain(&turn.sound_offers.picture)
-            .chain(&turn.sound_offers.late_room)
-            .copied()
-            .collect();
+        let offers = turn_offers(&turn);
         StationEffectObservation { turn, offers }
     }
+
+    fn start(&self) -> FrameStart {
+        FrameStart {
+            her: point(self.her.unwrap_or_default()),
+            presence: HerPresence::InTheRoom,
+            progress: StationProgress {
+                stage: Stage::Calm,
+                ridley: RidleyOutcome::Undefeated,
+            },
+            shake_frames_left: 0,
+            random: self.random.unwrap_or_default(),
+        }
+    }
+}
+
+const UNHURT: Fight = Fight {
+    her_energy: 99,
+    hits_taken: 0,
+};
+
+fn turn_offers(turn: &PopulationFrame) -> Vec<EffectOffer> {
+    turn.sound_offers
+        .turns
+        .iter()
+        .chain(&turn.sound_offers.picture)
+        .chain(&turn.sound_offers.late_room)
+        .copied()
+        .collect()
 }
 
 impl After {
