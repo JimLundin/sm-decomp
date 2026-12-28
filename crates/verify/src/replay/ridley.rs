@@ -98,12 +98,18 @@ fn slot_word(wram: &[u8], slot: u16, field: SlotField) -> Result<u16, Outcome> {
 }
 
 pub(super) fn slot(wram: &[u8]) -> Result<Option<u16>, Outcome> {
-    for slot in 0..SLOTS {
-        if slot_word(wram, slot, source::ENEMY_SPECIES)? == SPECIES {
-            return Ok(Some(slot));
-        }
+    (0..SLOTS)
+        .map(|slot| ridley_at(wram, slot))
+        .find_map(Result::transpose)
+        .transpose()
+}
+
+fn ridley_at(wram: &[u8], slot: u16) -> Result<Option<u16>, Outcome> {
+    if slot_word(wram, slot, source::ENEMY_SPECIES)? == SPECIES {
+        Ok(Some(slot))
+    } else {
+        Ok(None)
     }
-    Ok(None)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -712,8 +718,13 @@ struct BabyReading {
 fn baby_figure(wram: &[u8]) -> Result<Option<BabyReading>, Outcome> {
     let list = read(wram, BABY_LIST)?;
     if list == BABY_NEW {
-        return Ok(None);
+        Ok(None)
+    } else {
+        baby_reading(wram, list).map(Some)
     }
+}
+
+fn baby_reading(wram: &[u8], list: u16) -> Result<BabyReading, Outcome> {
     let figure = FIDGET
         .iter()
         .position(|&entry| entry == list)
@@ -728,10 +739,10 @@ fn baby_figure(wram: &[u8]) -> Result<Option<BabyReading>, Outcome> {
             }
         })
         .ok_or_else(|| unsupported("Ceres baby routine observation"))?;
-    Ok(Some(BabyReading {
+    Ok(BabyReading {
         figure,
         runs: read(wram, BABY_RUNS)?,
-    }))
+    })
 }
 
 #[derive(serde::Serialize)]

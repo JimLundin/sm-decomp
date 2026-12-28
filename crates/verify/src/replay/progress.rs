@@ -167,9 +167,6 @@ fn bit(wram: &[u8], base: usize, index: u16) -> Result<u8, Outcome> {
 }
 fn flags<E: enum_map::Enum + Copy>(value: u16, table: &[Flag<E>]) -> Result<Set<E>, Outcome> {
     let known = table.iter().fold(0, |bits, flag| bits | flag.mask);
-    if (value & !known) != 0 {
-        return Err(data_failure(None, "progress unnamed flag observation"));
-    }
     let mut result = Set::default();
     for &Flag { mask, member } in table {
         if (value & mask) != 0 {
@@ -178,7 +175,11 @@ fn flags<E: enum_map::Enum + Copy>(value: u16, table: &[Flag<E>]) -> Result<Set<
             result.remove(member);
         }
     }
-    Ok(result)
+    if (value & !known) == 0 {
+        Ok(result)
+    } else {
+        Err(data_failure(None, "progress unnamed flag observation"))
+    }
 }
 
 fn decode_inventory(wram: &[u8]) -> Result<Inventory, Outcome> {
@@ -195,11 +196,11 @@ fn decode_inventory(wram: &[u8]) -> Result<Inventory, Outcome> {
         energy: whole(0x09D6)?,
         capacity: whole(0x09D4)?,
         mode: match word(wram, 0x09C0)? {
-            0 => ReserveMode::NoTank,
-            1 => ReserveMode::Automatic,
-            2 => ReserveMode::Manual,
-            _ => return Err(data_failure(None, "progress reserve mode")),
-        },
+            0 => Ok(ReserveMode::NoTank),
+            1 => Ok(ReserveMode::Automatic),
+            2 => Ok(ReserveMode::Manual),
+            _ => Err(data_failure(None, "progress reserve mode")),
+        }?,
     };
     Ok(Inventory {
         items,

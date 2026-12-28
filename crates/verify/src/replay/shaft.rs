@@ -42,12 +42,19 @@ fn unsupported(dependency: &str) -> Outcome {
 }
 
 fn slot(wram: &[u8], header: u16) -> Result<Option<u16>, Outcome> {
-    for slot in SLOTS.step_by(2) {
-        if word(wram, ID.wrapping_add(slot))? == header {
-            return Ok(Some(slot));
-        }
+    SLOTS
+        .step_by(2)
+        .map(|slot| header_at(wram, slot, header))
+        .find_map(Result::transpose)
+        .transpose()
+}
+
+fn header_at(wram: &[u8], slot: u16, header: u16) -> Result<Option<u16>, Outcome> {
+    if word(wram, ID.wrapping_add(slot))? == header {
+        Ok(Some(slot))
+    } else {
+        Ok(None)
     }
-    Ok(None)
 }
 
 fn position(wram: &[u8], slot: u16) -> Result<Pair<types::Px>, Outcome> {

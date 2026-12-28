@@ -649,12 +649,19 @@ fn expected_outputs(
 }
 
 fn effect_slot(record: &FrameRecord, id: u16) -> Result<Option<usize>, Outcome> {
-    for address in (0x1e7d..0x1e8d).step_by(2) {
-        if word(record, address)? == id {
-            return Ok(Some(address));
-        }
+    (0x1e7d..0x1e8d)
+        .step_by(2)
+        .map(|address| effect_at(record, address, id))
+        .find_map(Result::transpose)
+        .transpose()
+}
+
+fn effect_at(record: &FrameRecord, address: usize, id: u16) -> Result<Option<usize>, Outcome> {
+    if word(record, address)? == id {
+        Ok(Some(address))
+    } else {
+        Ok(None)
     }
-    Ok(None)
 }
 
 fn words_at<const N: usize>(record: &FrameRecord, at: [usize; N]) -> Result<Vec<u16>, Outcome> {
