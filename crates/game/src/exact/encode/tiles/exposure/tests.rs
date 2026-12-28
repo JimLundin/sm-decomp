@@ -1,8 +1,10 @@
 use super::{
     BlockLook, Cell, ExposureTarget, LayerUploads, LevelUploads, LineAxis, PlacedLine, TilemapPart,
-    UploadRequests, Video, VramWord, commit_exposures, expose,
+    Video, VramWord, commit_exposures, expose,
 };
-use crate::state::video::{ColumnUpload, NmiBatch, Registers, RowUpload, VideoMemory};
+use crate::state::video::{
+    ColumnUpload, NmiBatch, Registers, RowUpload, UploadRequests, VideoMemory,
+};
 
 fn entry(word: u16) -> Cell {
     data::assets::art::Cell::from_tilemap_word(word)

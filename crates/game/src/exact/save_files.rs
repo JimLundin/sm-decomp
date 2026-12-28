@@ -208,14 +208,19 @@ fn pattern(words: &mut [[u8; 2]], skip: usize) {
 }
 
 pub(crate) fn explored_cells(marked: &hud::MapCellSet) -> data::map::MapCells {
-    use data::map::{MAP_COLUMNS, MapCells};
-    let MapCells(mut rows) = MapCells::default();
-    for (y, bits) in (0..).zip(&mut rows) {
-        *bits = (0..i32::from(MAP_COLUMNS)).rev().fold(0, |row, x| {
+    use data::map::{MAP_ROWS, MapCells};
+    let rows: Vec<u64> = (0..i32::from(MAP_ROWS))
+        .map(|y| explored_row(marked, y))
+        .collect();
+    MapCells(rows.try_into().unwrap_or_default())
+}
+
+fn explored_row(marked: &hud::MapCellSet, y: i32) -> u64 {
+    (0..i32::from(data::map::MAP_COLUMNS))
+        .rev()
+        .fold(0, |row, x| {
             (row << 1) | u64::from(marked.contains(types::Pair { x, y }))
-        });
-    }
-    MapCells(rows)
+        })
 }
 
 #[cfg(test)]
