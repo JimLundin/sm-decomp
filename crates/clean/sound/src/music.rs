@@ -81,7 +81,7 @@ impl TrackPosition {
     }
 
     const fn phrase(&self, phrase: usize, count: NonZeroU8) -> Self {
-        let continuation = match *self {
+        let continuation = match self {
             Self::Root { cursor } | Self::Repeated { cursor, .. } => cursor.saturating_add(1),
         };
         Self::Repeated {
@@ -93,9 +93,9 @@ impl TrackPosition {
     }
 
     const fn after_phrase(&self) -> Option<Self> {
-        match *self {
+        match self {
             Self::Root { .. } => None,
-            Self::Repeated {
+            &Self::Repeated {
                 phrase,
                 remaining,
                 continuation,
@@ -157,8 +157,8 @@ impl TrackState {
     }
 
     fn take(&mut self, mix: &mut SongMix, event: &MusicEvent) -> Option<Pass> {
-        match *event {
-            MusicEvent::Repeat { phrase, count } => {
+        match event {
+            &MusicEvent::Repeat { phrase, count } => {
                 self.position = self.position.phrase(phrase, count);
                 None
             }

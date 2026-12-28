@@ -113,12 +113,12 @@ impl Admission {
     }
 
     fn can_admit_event(self, event: &MusicEvent) -> bool {
-        match *event {
-            MusicEvent::Timbre(timbre) => self.has_timbre(timbre),
-            MusicEvent::EchoMix { left, right, .. } => {
+        match event {
+            &MusicEvent::Timbre(timbre) => self.has_timbre(timbre),
+            &MusicEvent::EchoMix { left, right, .. } => {
                 left <= MOST_ECHO_LEVEL && right <= MOST_ECHO_LEVEL
             }
-            MusicEvent::EchoSpace {
+            &MusicEvent::EchoSpace {
                 delay,
                 feedback,
                 filter,
@@ -243,9 +243,9 @@ const fn is_placed(
     }
 }
 fn is_positioned(position: &TrackPosition, graph: &TrackContent) -> bool {
-    match *position {
+    match position {
         TrackPosition::Root { .. } => graph.event_at(position).is_some(),
-        TrackPosition::Repeated {
+        &TrackPosition::Repeated {
             phrase,
             continuation,
             remaining,
