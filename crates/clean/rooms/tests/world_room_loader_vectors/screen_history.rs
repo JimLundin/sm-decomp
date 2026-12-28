@@ -526,18 +526,22 @@ impl Expected {
     }
 }
 
+const fn scroll_reaction(place: &Place) -> Option<&tilemap::ScrollReaction> {
+    match place {
+        Place::Scroll(reaction) => Some(reaction),
+        Place::Free | Place::Running(_) | Place::OtherPart | Place::HeldUntilRun => None,
+    }
+}
+
 fn scroll_touched(room: &PlayableRoom) -> Option<Touched> {
     let cell = room.scroll_cell?;
-    let mut reactions = room.blocks.places.iter().filter_map(|place| {
-        let Place::Scroll(reaction) = place else {
-            return None;
-        };
-        if reaction.cell == cell {
-            Some(reaction.touched)
-        } else {
-            None
-        }
-    });
+    let mut reactions = room
+        .blocks
+        .places
+        .iter()
+        .filter_map(scroll_reaction)
+        .filter(|reaction| reaction.cell == cell)
+        .map(|reaction| reaction.touched);
     let touched = reactions.next();
     assert_eq!(
         reactions.next(),
@@ -560,13 +564,12 @@ pub(crate) struct HistoryCase {
 #[test]
 fn every_screen_history_cut_passes() {
     let flashbacks = plans().flashbacks;
-    let _ = vector_file::for_each_case(super::load_cases().history, |case| {
+    for case in super::load_cases().history {
         vector_file::check_source(&case.id, &case.source).expect("the case source is recognized");
         assert_ne!(case.covers.len(), 0, "{}: no covered entries", case.id);
         assert_ne!(case.cut.len(), 0, "{}: no cuts", case.id);
         check_continuation(&case.id, case.start, case.cut, &flashbacks);
-    })
-    .expect("every vector case passes");
+    }
 }
 
 fn check_continuation(id: &str, start: Seed, cuts: Vec<Cut>, flashbacks: &FlashbackRooms) {

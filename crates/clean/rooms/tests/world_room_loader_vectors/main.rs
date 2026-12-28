@@ -26,8 +26,9 @@ use rooms::landing_load::{Bytes, LoadPhase, SpriteProgress};
 use rooms::loader::{
     BeamColours, BeamPalettes, ConditionalVersion, DoorwayPlan, Entrance, FlashbackLoad,
     FlashbackLoadProgress, FlashbackRooms, HazePlacement, HerColours, LoadTurn, LoaderContent,
-    LoaderPlans, NamedPlace, PopulationWorkStarts, RoomId, RoomLoad, RoomPlan, RoomVersion,
-    SpeciesRow, StartPlace, StartPlacePlan, Tileset, TilesetId, VersionPlan, VersionSetup,
+    LoaderPlans, NamedPlace, PopulationWorkStarts, RoomId, RoomLoad, RoomParts, RoomPlan,
+    RoomVersion, SpeciesRow, StartPlace, StartPlacePlan, Tileset, TilesetId, VersionPlan,
+    VersionSetup,
 };
 use rooms::shaft_entry::door::{RoomSetup, ShaftVersion};
 use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit};
@@ -1075,8 +1076,12 @@ fn door_cells<const N: usize>(marks: [MarkedDoor; N], exits: Vec<DoorExit>) -> V
     let mut cells = plan.cells;
     for MarkedDoor { at, mark } in marks {
         let placed = cells.get_mut(at).unwrap();
-        placed.kind = CellKind::Door;
-        placed.mark = mark;
+        let door = RoomCell {
+            kind: CellKind::Door,
+            mark,
+            look: placed.look,
+        };
+        placed.clone_from(&door);
     }
     VersionPlan {
         blocks: RoomContent {
@@ -1765,38 +1770,40 @@ fn run_load(vector: &Vector, content: &LoaderContent) -> Outcome {
             owners,
             seen: Seen::default(),
         },
-        Ok(Some((parts, ()))) => {
-            let built = RoomEntry::build(parts, Some(&owners.blocks.screens), owners.view);
-            Outcome {
-                owners: Owners {
-                    blocks: built.blocks,
-                    music: built.music,
-                    view: built.view,
-                    camera: built.camera,
-                    map: built.map,
-                    area: built.area,
-                    palettes: built.arrival.palettes,
-                    random: built.arrival.random,
-                    ..owners
-                },
-                seen: Seen {
-                    refused: None,
-                    destination: Some(built.arrival.destination),
-                    let_go: built.let_go,
-                    setup: built.setup,
-                    cap_behind_her: built.cap_behind_her,
-                    haze: built.arrival.haze,
-                    population: Some(built.arrival.population),
-                    completion: built.arrival.completion,
-                },
-            }
-        }
+        Ok(Some((parts, ()))) => built_outcome(parts, owners),
         Err(refusal) => Outcome {
             owners,
             seen: Seen {
                 refused: Some(refusal),
                 ..Seen::default()
             },
+        },
+    }
+}
+
+fn built_outcome(parts: RoomParts<'_>, owners: Owners) -> Outcome {
+    let built = RoomEntry::build(parts, Some(&owners.blocks.screens), owners.view);
+    Outcome {
+        owners: Owners {
+            blocks: built.blocks,
+            music: built.music,
+            view: built.view,
+            camera: built.camera,
+            map: built.map,
+            area: built.area,
+            palettes: built.arrival.palettes,
+            random: built.arrival.random,
+            ..owners
+        },
+        seen: Seen {
+            refused: None,
+            destination: Some(built.arrival.destination),
+            let_go: built.let_go,
+            setup: built.setup,
+            cap_behind_her: built.cap_behind_her,
+            haze: built.arrival.haze,
+            population: Some(built.arrival.population),
+            completion: built.arrival.completion,
         },
     }
 }
@@ -2354,18 +2361,10 @@ fn prepared_geometry_refuses_only_the_selected_version_in_load_order() {
         .into_iter()
         .find(|vector| vector.id == "RL-passage-whole")
         .unwrap();
-    let mut plans = content().into_plans();
-    let room = plans.rooms.get_mut(&room_id("Hall")).unwrap();
-    room.versions[0].plan.screens = ScreensAtStart::Preset(Vec::new());
-    let prepared = plans.prepare();
+    let prepared = with_preset_hall_screens(content());
     assert_eq!(run(&vector, &prepared).seen.refused, None);
 
-    let mut restored_plans = prepared.into_plans();
-    let hall = restored_plans.rooms.get_mut(&room_id("Hall")).unwrap();
-    hall.usual
-        .population
-        .extend(population(&[FamilyName::Crawler]));
-    let updated = restored_plans.prepare();
+    let updated = with_hall_crawlers(prepared);
     assert_eq!(
         run(&vector, &updated).seen.refused,
         Some(RoomLoadRefusal::FamilyNotTaken)
@@ -2396,18 +2395,34 @@ fn prepared_geometry_refuses_only_the_selected_version_in_load_order() {
         Some(RoomLoadRefusal::ScreensNotRoomSize)
     );
 
-    let mut final_plans = updated.into_plans();
-    final_plans
-        .rooms
-        .get_mut(&room_id("Hall"))
-        .unwrap()
-        .versions[0]
-        .plan
-        .tileset = GLASS;
     assert_eq!(
-        run(&after_ridley, &final_plans.prepare()).seen.refused,
+        run(&after_ridley, &with_glass_hall(updated)).seen.refused,
         Some(RoomLoadRefusal::UnknownTileset)
     );
+}
+
+fn with_preset_hall_screens(content: LoaderContent) -> LoaderContent {
+    let mut plans = content.into_plans();
+    let room = plans.rooms.get_mut(&room_id("Hall")).unwrap();
+    room.versions[0].plan.screens = ScreensAtStart::Preset(Vec::new());
+    plans.prepare()
+}
+
+fn with_hall_crawlers(content: LoaderContent) -> LoaderContent {
+    let mut plans = content.into_plans();
+    let hall = plans.rooms.get_mut(&room_id("Hall")).unwrap();
+    hall.usual
+        .population
+        .extend(population(&[FamilyName::Crawler]));
+    plans.prepare()
+}
+
+fn with_glass_hall(content: LoaderContent) -> LoaderContent {
+    let mut plans = content.into_plans();
+    plans.rooms.get_mut(&room_id("Hall")).unwrap().versions[0]
+        .plan
+        .tileset = GLASS;
+    plans.prepare()
 }
 
 #[test]
