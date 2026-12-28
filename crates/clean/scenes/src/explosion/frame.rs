@@ -5,9 +5,9 @@ use render::budget;
 use sound::MusicReply;
 
 use super::report::{ExplosionRefusal, ExplosionReport};
+use crate::explosion::bursts;
 use crate::explosion::draws::FrameDraws;
 use crate::explosion::events::SceneEvent;
-use crate::explosion::{bursts, departure, opening, sky};
 use crate::hold::Rules;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,22 +41,22 @@ impl Explosion<'_> {
             });
         };
         station.validate_bursts(Some(&self.scene.tracks))?;
-        let state = &mut station.scene;
-        let mut next = state.clone();
+        let mut next = station.scene.clone();
         let events = apply_stage(&mut next, music, self.scene, self.rules);
-        let FrameDraws { draws, picture } = if should_advance_picture(state.stage, next.stage) {
-            sky::advance(&mut next, &self.scene.sky);
-            bursts::launch_scheduled(&mut next, self.scene.pivot);
-            bursts::update(&mut next.bursts, &self.scene.tracks);
-            bursts::validate(&next.bursts, Some(&self.scene.tracks))?;
-            self.scene.publish_picture(&next, self.sprite_budget)?
-        } else {
-            FrameDraws {
-                draws: self.scene.describe_admitted_draws(&next)?,
-                picture: None,
-            }
-        };
-        *state = next;
+        let FrameDraws { draws, picture } =
+            if should_advance_picture(station.scene.stage, next.stage) {
+                next.advance_sky(&self.scene.sky);
+                bursts::launch_scheduled(&mut next, self.scene.pivot);
+                bursts::update(&mut next.bursts, &self.scene.tracks);
+                bursts::validate(&next.bursts, Some(&self.scene.tracks))?;
+                self.scene.publish_picture(&next, self.sprite_budget)?
+            } else {
+                FrameDraws {
+                    draws: self.scene.describe_admitted_draws(&next)?,
+                    picture: None,
+                }
+            };
+        station.scene = next;
         *finished = finished.counted_on(completed);
         Ok(ExplosionReport {
             events,
@@ -73,9 +73,9 @@ fn apply_stage(
     rules: Rules,
 ) -> Vec<SceneEvent> {
     match state.stage {
-        ExplosionStage::Pending(dark) => opening::wait_in_dark(state, dark, scene),
+        ExplosionStage::Pending(dark) => state.wait_in_dark(dark, scene),
         ExplosionStage::WaitingForMusic => {
-            opening::await_music(state, music);
+            state.await_music(music);
             Vec::new()
         }
         ExplosionStage::Revealing => {
@@ -84,14 +84,14 @@ fn apply_stage(
         }
         ExplosionStage::Station => state.advance_station(scene),
         ExplosionStage::Departing => {
-            departure::depart(state, rules);
+            state.depart(rules);
             Vec::new()
         }
         ExplosionStage::Holding(left) => {
-            departure::hold(state, left);
+            state.hold(left);
             Vec::new()
         }
-        ExplosionStage::Dimming => departure::black_out(state),
+        ExplosionStage::Dimming => state.black_out(),
         ExplosionStage::Complete => Vec::new(),
     }
 }

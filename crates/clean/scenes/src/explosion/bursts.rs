@@ -205,19 +205,20 @@ pub(crate) fn launch_scheduled(state: &mut ExplosionState, pivot: Pair<i16>) {
     }
 }
 
+impl Burst {
+    fn advance(&mut self, tracks: &EnumMap<BurstGroup, BurstTrack>) -> Option<program::Cursor> {
+        self.position = Pair {
+            x: self.position.x + BURST_DRIFT.x,
+            y: self.position.y + BURST_DRIFT.y,
+        };
+        let program = tracks[self.id.group].program();
+        self.cursor = clip::run(self.cursor, program).after?;
+        Some(self.cursor)
+    }
+}
+
 pub(crate) fn update(bursts: &mut Vec<Burst>, tracks: &EnumMap<BurstGroup, BurstTrack>) {
-    bursts.retain_mut(|burst| {
-        burst.position = Pair {
-            x: burst.position.x + BURST_DRIFT.x,
-            y: burst.position.y + BURST_DRIFT.y,
-        };
-        let program = tracks[burst.id.group].program();
-        let Some(cursor) = clip::run(burst.cursor, program).after else {
-            return false;
-        };
-        burst.cursor = cursor;
-        true
-    });
+    bursts.retain_mut(|burst| burst.advance(tracks).is_some());
     sort_frontmost_first(bursts);
 }
 

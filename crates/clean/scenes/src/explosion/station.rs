@@ -14,29 +14,29 @@ impl ExplosionState {
             Vec::new()
         } else {
             self.pose = plane::drifted(self.pose);
-            break_up(self, scene)
+            self.break_up(scene)
         }
     }
-}
 
-fn break_up(state: &mut ExplosionState, scene: &ExplosionScene) -> Vec<SceneEvent> {
-    let center = bursts::screen_anchor(scene.pivot, state.pose.whole_pixels());
-    bursts::launch_final(&mut state.bursts, center);
-    state.pose.zoom = DEPARTING_ZOOM;
-    state.view = PlaneView::Gunship;
-    state.stage = ExplosionStage::Departing;
-    Vec::from([
-        SceneEvent::StartStationFlash {
-            style: scene.flash_style.clone(),
-            center,
-        },
-        SceneEvent::InstallMapDrawing {
-            drawing: scene.ship_front.clone(),
-            region: MapRegion::Upper,
-        },
-        SceneEvent::InstallMapDrawing {
-            drawing: scene.empty_drawing.clone(),
-            region: MapRegion::Lower,
-        },
-    ])
+    fn break_up(&mut self, scene: &ExplosionScene) -> Vec<SceneEvent> {
+        let center = bursts::screen_anchor(scene.pivot, self.pose.whole_pixels());
+        bursts::launch_final(&mut self.bursts, center);
+        self.pose.zoom = DEPARTING_ZOOM;
+        self.view = PlaneView::Gunship;
+        self.stage = ExplosionStage::Departing;
+        Vec::from([
+            SceneEvent::StartStationFlash {
+                style: scene.flash_style.clone(),
+                center,
+            },
+            SceneEvent::InstallMapDrawing {
+                drawing: scene.ship_front.clone(),
+                region: MapRegion::Upper,
+            },
+            SceneEvent::InstallMapDrawing {
+                drawing: scene.empty_drawing.clone(),
+                region: MapRegion::Lower,
+            },
+        ])
+    }
 }
