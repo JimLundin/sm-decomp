@@ -907,19 +907,28 @@ fn validate_content(content: &PowerBeam) -> Result<(), String> {
         .values()
         .chain(std::iter::once(&content.impact_clip))
     {
-        if !content.clips.contains_key(id) {
+        let Some(_) = content.clips.get(id) else {
             return Err(format!("missing clip {id:?}"));
-        }
+        };
     }
     for clip in content.clips.values() {
-        if clip.frames.is_empty() {
-            return Err("empty clip".into());
-        }
-        if !clip.ending.fits(clip.frames.len()) {
-            return Err("invalid repeat".into());
-        }
+        check_clip(clip)?;
     }
     Ok(())
+}
+fn check_clip(clip: &Clip) -> Result<(), String> {
+    if clip.frames.is_empty() {
+        Err("empty clip".into())
+    } else {
+        check_repeat(clip)
+    }
+}
+fn check_repeat(clip: &Clip) -> Result<(), String> {
+    if clip.ending.fits(clip.frames.len()) {
+        Ok(())
+    } else {
+        Err("invalid repeat".into())
+    }
 }
 const INVENTED_FRAME_HOLD: FrameHold = FrameHold::new(1).unwrap();
 
@@ -1581,11 +1590,16 @@ fn creation(r: &CreatedBefore) -> Result<CreatedAfter, String> {
 fn validate_state(s: &State, content: &PowerBeam) -> Result<(), String> {
     for body in s.slots.values().filter_map(ShotState::body) {
         let clip = content.clips.get(&body.clip).ok_or("missing body clip")?;
-        if body.next_frame.index() > clip.frames.len() {
-            return Err("invalid restored next frame".into());
-        }
+        check_restored_frame(body, clip)?;
     }
     Ok(())
+}
+fn check_restored_frame(body: &ShotBody, clip: &Clip) -> Result<(), String> {
+    if body.next_frame.index() > clip.frames.len() {
+        Err("invalid restored next frame".into())
+    } else {
+        Ok(())
+    }
 }
 fn slot_number(s: ShotSlot) -> usize {
     s.into_usize()
