@@ -182,30 +182,56 @@ pub(super) fn origin(
 }
 
 pub(crate) fn check(
-    (run, video, progress, clock): (
-        &Run,
-        &game::state::video::Video,
-        &session::progress::Progress,
-        game::production::played::frame::State,
-    ),
+    run: &Run,
+    production: &game::production::Production,
+    record: &FrameRecord,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let video = production
+        .video()
+        .ok_or_else(|| data_failure(Some(cut), "departure video"))?;
+    let progress = production
+        .world()
+        .progress
+        .as_ref()
+        .ok_or_else(|| data_failure(Some(cut), "departure progress"))?;
+    let clock = production
+        .world()
+        .frame_clock
+        .ok_or_else(|| data_failure(Some(cut), "departure clock"))?;
+    check_room(run, clock, record, cut)?;
+    if progress == &crate::replay::progress::decode(&record.wram)? {
+        Ok(())
+    } else {
+        Err(differs(cut, "progress"))
+    }?;
+    check_scene(run, video, record, cut)
+}
+
+fn differs(cut: u64, field: &str) -> Outcome {
+    Outcome::Difference {
+        cut,
+        field: format!("departure.{field}"),
+    }
+}
+
+fn check_room(
+    run: &Run,
+    clock: game::production::played::frame::State,
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
     let carry = &run.carry;
-    let differs = |field: &str| Outcome::Difference {
-        cut,
-        field: format!("departure.{field}"),
-    };
     if clock.random.number == shared_random::RandomNumber(word(record, 0x05e5)?) {
         Ok(())
     } else {
-        Err(differs("random"))
+        Err(differs(cut, "random"))
     }?;
     let RecordedRoom { placement, shadow } = room(record)?;
     if run.departure.entry_door == placement.door {
         Ok(())
     } else {
-        Err(differs("entry-door"))
+        Err(differs(cut, "entry-door"))
     }?;
     let room = carry.room.clone();
     let actual_room = Room {
@@ -221,21 +247,25 @@ pub(crate) fn check(
         || Some(placement.maps) != carry.landing.maps()
         || shadow != carry.landing.shadow()
     {
-        Err(differs("room-map"))
+        Err(differs(cut, "room-map"))
     } else {
         Ok(())
-    }?;
-    if progress == &crate::replay::progress::decode(&record.wram)? {
-        Ok(())
-    } else {
-        Err(differs("progress"))
-    }?;
+    }
+}
+
+fn check_scene(
+    run: &Run,
+    video: &game::state::video::Video,
+    record: &FrameRecord,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let carry = &run.carry;
     let expected_health = crate::replay::health_tail::decode(&record.wram, Some(cut))?;
     let check_health = |health| {
         if health == &expected_health {
             Ok(())
         } else {
-            Err(differs("health"))
+            Err(differs(cut, "health"))
         }
     };
     match &run.scene {
