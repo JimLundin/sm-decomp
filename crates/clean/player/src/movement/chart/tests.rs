@@ -219,10 +219,10 @@ fn pads(s: &Situation) -> Vec<PadProbe> {
         .collect()
 }
 
-fn unbeaten<'a>(reading: &Reading, fit: &[&'a Row]) -> Vec<&'a Row> {
+fn unbeaten(reading: &Reading, fit: &[&Row]) -> Vec<RowId> {
     fit.iter()
-        .copied()
         .filter(|a| !fit.iter().any(|b| reading.has_priority(b, a)))
+        .map(|r| r.id)
         .collect()
 }
 
@@ -241,8 +241,8 @@ fn misnamed(rows: &[Row], a: &Row) -> Option<String> {
         .or_else(|| mutual.map(|b| format!("{:?} and {:?} beat each other", a.id, b.id)))
 }
 
-fn shared<'a>(rows: impl Iterator<Item = &'a Row>) -> Vec<RowId> {
-    let ids: Vec<RowId> = rows.map(|r| r.id).collect();
+fn shared(rows: impl Iterator<Item = RowId>) -> Vec<RowId> {
+    let ids: Vec<RowId> = rows.collect();
     let mut twice: Vec<RowId> = ids
         .iter()
         .enumerate()
@@ -265,11 +265,11 @@ fn beats_clauses_name_rows_of_their_situation_and_go_one_way() {
 #[test]
 fn no_two_rows_share_an_identity() {
     for s in situations() {
-        let twice = shared(s.rows.iter().chain([&s.last]));
+        let twice = shared(s.rows.iter().chain([&s.last]).map(|r| r.id));
         assert_eq!(twice.len(), 0, "rows of one situation share {twice:?}");
     }
     for rows in [table::MOVES_MET, table::ANIMATION_ENDS] {
-        let twice = shared(rows.iter());
+        let twice = shared(rows.iter().map(|r| r.id));
         assert_eq!(twice.len(), 0, "rows of one table share {twice:?}");
     }
 }
@@ -362,7 +362,7 @@ fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<Tie> {
     } else {
         let tied = match mutual {
             Some(row) => Vec::from([row.id]),
-            None => won.iter().map(|r| r.id).collect(),
+            None => won,
         };
         let line = format!(
             "{:?} rows {tied:?} are left, e.g. {pose:?} {moment:?}",
