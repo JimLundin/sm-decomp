@@ -142,8 +142,15 @@ fn check_admission(live: &Run<'_>) {
         &admit(live_content, live.played.rules().clone()).restore(&saved),
         &AdmissionFault::ContentChanged,
     );
-    let mut rules = live.played.rules().clone();
-    rules.ceres.reach = rules.ceres.reach.saturating_add(1);
+    let live_rules = live.played.rules();
+    let ceres = live_rules.ceres;
+    let rules = game::production::played::Rules {
+        ceres: actors::population::rules::Rules {
+            reach: ceres.reach.saturating_add(1),
+            ..ceres
+        },
+        ..live_rules.clone()
+    };
     assert_restore_fault(
         &admit(live.played.content().clone(), rules).restore(&saved),
         &AdmissionFault::RulesChanged,
