@@ -6,6 +6,18 @@ use serde::{Deserialize, Serialize};
 )]
 pub struct AnimationFrame(pub u16);
 
+impl AnimationFrame {
+    #[must_use]
+    pub const fn index(self) -> usize {
+        types::bounded::word_index(self.0)
+    }
+
+    #[must_use]
+    pub const fn signed(self) -> i16 {
+        i16::from_le_bytes(self.0.to_le_bytes())
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ItemBits(pub u16);
 
@@ -111,12 +123,12 @@ impl DelayList {
 
     #[must_use]
     pub fn at(&self, frame: AnimationFrame) -> Option<DelayItem> {
-        self.items.get(usize::from(frame.0)).copied()
+        self.items.get(frame.index()).copied()
     }
 
     #[must_use]
     pub fn byte(&self, frame: AnimationFrame) -> Option<u8> {
-        self.bytes.get(usize::from(frame.0)).copied()
+        self.bytes.get(frame.index()).copied()
     }
 
     pub fn steps(&self) -> impl Iterator<Item = (AnimationFrame, DelayItem)> + '_ {

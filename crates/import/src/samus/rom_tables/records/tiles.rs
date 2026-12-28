@@ -9,6 +9,13 @@ use serde::{Deserialize, Serialize};
 )]
 pub struct TileDefinitionId(pub u16);
 
+impl TileDefinitionId {
+    #[must_use]
+    pub const fn index(self) -> usize {
+        types::bounded::word_index(self.0)
+    }
+}
+
 pub(in super::super) fn definition_at_pointer(
     pointers: &[u16],
     pointer: u16,
@@ -73,15 +80,12 @@ impl SamusTiles {
 
     #[must_use]
     pub fn frame(&self, pose: PoseId, frame: AnimationFrame) -> Option<FrameTiles> {
-        self.frames
-            .get(pose.index())?
-            .get(usize::from(frame.0))
-            .copied()
+        self.frames.get(pose.index())?.get(frame.index()).copied()
     }
 
     #[must_use]
     pub fn definition(&self, id: TileDefinitionId) -> Option<&TileDefinition> {
-        self.definitions.get(usize::from(id.0))
+        self.definitions.get(id.index())
     }
 
     #[must_use]
@@ -91,7 +95,7 @@ impl SamusTiles {
 
     #[must_use]
     pub fn pointer(&self, id: TileDefinitionId) -> Option<u16> {
-        self.pointers.get(usize::from(id.0)).copied()
+        self.pointers.get(id.index()).copied()
     }
 
     pub(crate) fn into_pointers(self) -> Vec<u16> {

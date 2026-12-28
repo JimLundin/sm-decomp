@@ -57,10 +57,7 @@ impl Strips {
             .filter(|(_, (_, item))| matches!(item, DelayItem::Delay(_)))
             .map(|(index, (frame, _))| {
                 let step = Step(u8::try_from(index).map_err(|_| bad_layout())?);
-                let picture = pictures
-                    .frames
-                    .get(usize::from(frame.0))
-                    .ok_or_else(bad_layout)?;
+                let picture = pictures.frames.get(frame.index()).ok_or_else(bad_layout)?;
                 Ok((
                     step,
                     step_art(tables, body, picture, self).ok_or_else(bad_layout)?,

@@ -111,11 +111,6 @@ struct ClipFrames {
 }
 
 impl AnimationFrame {
-    fn index(self) -> usize {
-        let Self(index) = self;
-        usize::from(index)
-    }
-
     fn following(self, offset: usize) -> Option<Self> {
         let index = self.index().checked_add(offset)?;
         u16::try_from(index).ok().map(Self)
