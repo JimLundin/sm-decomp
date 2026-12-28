@@ -11,12 +11,14 @@ pub struct RoomMusic {
 
 impl RoomMusic {
     pub(crate) fn set_requests(&self, current: &MusicReply) -> Option<[MusicRequest; 2]> {
-        match &self.set {
-            Some(set) if current.set.as_ref() != Some(set) => Some([
+        let set = self.set.as_ref()?;
+        if current.set.as_ref() == Some(set) {
+            None
+        } else {
+            Some([
                 MusicRequest::stop(),
                 MusicRequest::usual(MusicChange::Set(set.clone())),
-            ]),
-            Some(_) | None => None,
+            ])
         }
     }
 
