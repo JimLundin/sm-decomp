@@ -418,17 +418,18 @@ impl IntroRoomPlay for Room {
             events: context.report.events.clone(),
         });
         if self.turns == Installation::Refused {
-            return Err(turned_room(turn));
+            Err(turned_room(turn))
+        } else {
+            Ok(IntroRoomTurned {
+                replies: EncounterReplies::QUIET,
+                sounds: self.sounds.iter().map(|sound| sound.offer).collect(),
+                picture: RoomContributions {
+                    encounter: Drawn::Encounter(self.art),
+                    samus: Drawn::Samus,
+                    shots: Drawn::Shots,
+                },
+            })
         }
-        Ok(IntroRoomTurned {
-            replies: EncounterReplies::QUIET,
-            sounds: self.sounds.iter().map(|sound| sound.offer).collect(),
-            picture: RoomContributions {
-                encounter: Drawn::Encounter(self.art),
-                samus: Drawn::Samus,
-                shots: Drawn::Shots,
-            },
-        })
     }
 }
 

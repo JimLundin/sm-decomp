@@ -381,42 +381,42 @@ enum Event {
 }
 
 const fn request_name(request: &Request) -> Option<Event> {
-    Some(match request {
+    match request {
         Request::RoomPass(RoomPass {
             work: RoomWork::Ordinary,
             ..
         })
-        | Request::FinishSaveWrite => return None,
+        | Request::FinishSaveWrite => None,
         Request::RoomPass(RoomPass {
             work: RoomWork::Locked(_),
             ..
-        }) => Event::ContinueRoom,
-        Request::StandAndLock => Event::StandAndLock,
-        Request::DisableShaftInterrupts => Event::DisableShaftInterrupts,
-        Request::PrepareSpriteOnly => Event::PrepareSpriteOnly,
-        Request::CaptureEscapeSave(_) => Event::CaptureEscapeSave,
+        }) => Some(Event::ContinueRoom),
+        Request::StandAndLock => Some(Event::StandAndLock),
+        Request::DisableShaftInterrupts => Some(Event::DisableShaftInterrupts),
+        Request::PrepareSpriteOnly => Some(Event::PrepareSpriteOnly),
+        Request::CaptureEscapeSave(_) => Some(Event::CaptureEscapeSave),
         Request::Music(MusicRequest {
             change: MusicChange::Silence,
             delay,
             admission: MusicAdmission::DropAtSeven,
-        }) if delay.get() == 8 => Event::StopMusic,
-        Request::Music(_) => Event::Music,
+        }) if delay.get() == 8 => Some(Event::StopMusic),
+        Request::Music(_) => Some(Event::Music),
         Request::Effect(EffectOffer {
             cue: CueId::SamusSilence,
             occasion: EffectOccasion::Usual,
-        }) => Event::SilenceOne,
+        }) => Some(Event::SilenceOne),
         Request::Effect(EffectOffer {
             cue: CueId::BackgroundSilence,
             occasion: EffectOccasion::Usual,
-        }) => Event::SilenceTwo,
+        }) => Some(Event::SilenceTwo),
         Request::Effect(EffectOffer {
             cue: CueId::ContactSilence,
             occasion: EffectOccasion::Blackout,
-        }) => Event::SilenceThree,
-        Request::Effect(_) => Event::UnexpectedEffect,
-        Request::PrepareStationExplosion(_) => Event::PrepareStationExplosion,
-        Request::DispatchExplosion(_) => Event::DispatchExplosion,
-    })
+        }) => Some(Event::SilenceThree),
+        Request::Effect(_) => Some(Event::UnexpectedEffect),
+        Request::PrepareStationExplosion(_) => Some(Event::PrepareStationExplosion),
+        Request::DispatchExplosion(_) => Some(Event::DispatchExplosion),
+    }
 }
 
 fn owners(before: &Snapshot) -> CarriedOwners {

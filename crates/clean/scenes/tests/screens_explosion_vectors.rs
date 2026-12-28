@@ -1397,15 +1397,18 @@ fn restored(station: &Station) -> Station {
 }
 
 fn expected_observation(observation: &str, flight: Option<&CarriedRow>) -> Observation {
-    let Some(current) = flight else {
-        let stage = Deserialize::deserialize(serde::de::value::StrDeserializer::<
-            serde::de::value::Error,
-        >::new(observation))
-        .expect("a named station stage");
-        return StationObservation::Stage(stage);
-    };
-    assert_eq!(observation, "HandOnPending", "only a flight is pending");
-    StationObservation::HandOnPending(current.flight())
+    match flight {
+        None => StationObservation::Stage(
+            Deserialize::deserialize(
+                serde::de::value::StrDeserializer::<serde::de::value::Error>::new(observation),
+            )
+            .expect("a named station stage"),
+        ),
+        Some(current) => {
+            assert_eq!(observation, "HandOnPending", "only a flight is pending");
+            StationObservation::HandOnPending(current.flight())
+        }
+    }
 }
 
 #[derive(Default)]

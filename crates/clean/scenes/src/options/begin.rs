@@ -19,9 +19,9 @@ pub const fn begin(
     file: FileStart,
     frame_end: FrameEnd,
 ) -> MenuBegins {
-    if !matches!(file_select.way_out(), Some(WayOut::OptionsBegin)) {
+    let Some(WayOut::OptionsBegin) = file_select.way_out() else {
         return MenuBegins::NotYet;
-    }
+    };
     let FileStart::Starts(settings) = file else {
         return MenuBegins::NoWayToStart;
     };

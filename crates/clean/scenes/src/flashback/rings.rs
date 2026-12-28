@@ -222,15 +222,13 @@ const fn kept_ring(fate: RingFate, phase_at_start: Option<BrainPhase>) -> Option
 }
 
 fn fate(path: RingPath, ring: Ring, ring_clip: &Program<Clip<RingLook>>, samus_x: Px) -> RingFate {
-    if !matches!(
-        ring_clip.showing(ring.clip),
-        Some(RingLook {
-            motion: RingMotion::Moving,
-            ..
-        })
-    ) {
+    let Some(RingLook {
+        motion: RingMotion::Moving,
+        ..
+    }) = ring_clip.showing(ring.clip)
+    else {
         return RingFate::Forming(ring);
-    }
+    };
     let start = ring_start(path);
     let position = Pair {
         x: ring.position.x + start.travel.x,
