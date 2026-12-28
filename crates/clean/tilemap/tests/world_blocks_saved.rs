@@ -417,10 +417,10 @@ impl PlaceSeed {
     }
 
     fn install(self, Places(pool): &mut Places) {
-        let slot = pool
+        let _ = pool
             .get_mut(self.number.get())
+            .map(|slot| core::mem::replace(slot, self.occupant))
             .expect("a place inside the pool");
-        *slot = self.occupant;
     }
 }
 

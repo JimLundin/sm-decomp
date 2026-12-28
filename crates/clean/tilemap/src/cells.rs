@@ -2,7 +2,7 @@ use core::num::{NonZeroU8, NonZeroUsize};
 
 use crate::block_program::{Becomes, PatternCell};
 use serde::{Deserialize, Serialize};
-use types::room_cell::{CellKind, ReactingBody, ReactingKind, RoomCell};
+use types::room_cell::{CellKind, Mark, ReactingBody, ReactingKind, RoomCell};
 use types::{Cell, Look, Pair, Picture};
 
 const MOST_CELLS: usize = 12_800;
@@ -58,6 +58,19 @@ impl RoomCells {
     pub fn get_mut(&mut self, at: Cell) -> Option<&mut RoomCell> {
         let count = self.count_of(at)?;
         self.cells.get_mut(count)
+    }
+
+    pub fn replace(&mut self, at: Cell, cell: RoomCell) -> Option<RoomCell> {
+        let count = self.count_of(at)?;
+        self.cells
+            .get_mut(count)
+            .map(|slot| core::mem::replace(slot, cell))
+    }
+
+    pub(crate) fn remark(&mut self, at: Cell, kind: CellKind, mark: Mark) {
+        if let Some(look) = self.get(at).map(|cell| cell.look) {
+            let _ = self.replace(at, RoomCell { kind, mark, look });
+        }
     }
 
     pub fn iter_cells(&self) -> impl Iterator<Item = (Cell, &RoomCell)> {

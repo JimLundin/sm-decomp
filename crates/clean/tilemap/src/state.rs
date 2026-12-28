@@ -465,21 +465,18 @@ fn held_until_run(places: &mut Places) -> Answer {
 
 impl RoomCells {
     fn place_scroll(&mut self, cell: Cell) {
-        if let Some(tile) = self.get_mut(cell) {
-            tile.mark = Mark::Reacting(ReactingMark {
-                number: room_number(&tile.mark),
+        if let Some(number) = self.get(cell).map(|tile| room_number(&tile.mark)) {
+            let mark = Mark::Reacting(ReactingMark {
+                number,
                 means: SCROLL_CELL.means,
                 inside: SCROLL_CELL.inside,
             });
-            tile.kind = SCROLL_CELL.kind;
+            self.remark(cell, SCROLL_CELL.kind, mark);
         }
     }
 
     fn place_stand_in(&mut self, cell: Cell, way: types::room_cell::StandInWay, reach: i8) {
-        if let Some(tile) = self.get_mut(cell) {
-            tile.mark = Mark::Reach(reach);
-            tile.kind = CellKind::StandIn(way);
-        }
+        self.remark(cell, CellKind::StandIn(way), Mark::Reach(reach));
     }
 
     fn hold_placements(&self, placements: &[Placement]) -> Result<(), Refused> {
