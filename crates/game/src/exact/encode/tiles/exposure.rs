@@ -4,7 +4,7 @@ use render::level_lines::{LineAxis, PlacedLine};
 use crate::commit::write_words;
 use crate::exact::vram_map::{RoomTarget, VideoLayout::Room, place};
 use crate::state::video::{
-    LayerUploads, LevelUploads, TilemapPart, UploadRequests, Video, VramStep, VramWord,
+    ColumnUpload, LayerUploads, LevelUploads, RowUpload, TilemapPart, Video, VramStep, VramWord,
 };
 
 const SCREEN_WORDS: u16 = 0x0400;
@@ -70,37 +70,60 @@ pub fn expose(
             VramWord(types::bounded::subtract_words(front.0, gap.0)),
         ),
     };
-    line_upload(layer, placed.axis).prepare(Tilemap { base }, placed.first_block, looks);
-}
-
-struct Upload<'a> {
-    line: LineAxis,
-    halves: [&'a mut [Cell]; 2],
-    first: &'a mut TilemapPart,
-    wrapped: &'a mut TilemapPart,
-    requests: &'a mut UploadRequests,
-}
-
-const fn line_upload(layer: &mut LayerUploads, line: LineAxis) -> Upload<'_> {
-    let LayerUploads { column, row } = layer;
-    match line {
-        LineAxis::Column => Upload {
-            line,
-            halves: [&mut column.left, &mut column.right],
-            first: &mut column.first,
-            wrapped: &mut column.wrapped,
-            requests: &mut column.requests,
-        },
-        LineAxis::Row => Upload {
-            line,
-            halves: [&mut row.top, &mut row.bottom],
-            first: &mut row.first,
-            wrapped: &mut row.wrapped,
-            requests: &mut row.requests,
-        },
+    let blocks: Vec<BlockLook> = looks.into_iter().collect();
+    let parts = UploadParts::at(Tilemap { base }, placed.first_block, placed.axis);
+    match placed.axis {
+        LineAxis::Column => layer.column = prepared_column(&layer.column, parts, &blocks),
+        LineAxis::Row => layer.row = prepared_row(&layer.row, parts, &blocks),
     }
 }
 
+fn prepared_column(old: &ColumnUpload, parts: UploadParts, looks: &[BlockLook]) -> ColumnUpload {
+    let left: Vec<[Cell; 2]> = looks
+        .iter()
+        .map(|look| [look.top_left, look.bottom_left])
+        .collect();
+    let right: Vec<[Cell; 2]> = looks
+        .iter()
+        .map(|look| [look.top_right, look.bottom_right])
+        .collect();
+    ColumnUpload {
+        left: with_pairs(old.left, &left),
+        right: with_pairs(old.right, &right),
+        first: parts.first,
+        wrapped: parts.wrapped,
+        requests: old.requests.requested(),
+    }
+}
+
+fn prepared_row(old: &RowUpload, parts: UploadParts, looks: &[BlockLook]) -> RowUpload {
+    let top: Vec<[Cell; 2]> = looks
+        .iter()
+        .map(|look| [look.top_left, look.top_right])
+        .collect();
+    let bottom: Vec<[Cell; 2]> = looks
+        .iter()
+        .map(|look| [look.bottom_left, look.bottom_right])
+        .collect();
+    RowUpload {
+        top: with_pairs(old.top, &top),
+        bottom: with_pairs(old.bottom, &bottom),
+        first: parts.first,
+        wrapped: parts.wrapped,
+        requests: old.requests.requested(),
+    }
+}
+
+fn with_pairs<const N: usize>(half: [Cell; N], pairs: &[[Cell; 2]]) -> [Cell; N] {
+    let mut next = half;
+    let written: Vec<Cell> = pairs.iter().take(N / 2).flatten().copied().collect();
+    next.get_mut(..written.len())
+        .unwrap_or_default()
+        .copy_from_slice(&written);
+    next
+}
+
+#[derive(Clone, Copy)]
 struct UploadParts {
     first: TilemapPart,
     wrapped: TilemapPart,
@@ -143,56 +166,59 @@ impl UploadParts {
     }
 }
 
-impl Upload<'_> {
-    fn prepare(
-        &mut self,
-        tilemap: Tilemap,
-        at: types::Cell,
-        looks: impl IntoIterator<Item = BlockLook>,
-    ) {
-        let UploadParts {
-            first: first_part,
-            wrapped,
-        } = UploadParts::at(tilemap, at, self.line);
-        *self.first = first_part;
-        *self.wrapped = wrapped;
-        let [first, second] = &mut self.halves;
-        let (first_cells, _) = first.as_chunks_mut::<2>();
-        let (second_cells, _) = second.as_chunks_mut::<2>();
-        let cells = first_cells.iter_mut().zip(second_cells);
-        for (look, (left_cell, right_cell)) in looks.into_iter().zip(cells) {
-            [*left_cell, *right_cell] = match self.line {
-                LineAxis::Column => [
-                    [look.top_left, look.bottom_left],
-                    [look.top_right, look.bottom_right],
-                ],
-                LineAxis::Row => [
-                    [look.top_left, look.top_right],
-                    [look.bottom_left, look.bottom_right],
-                ],
-            };
-        }
-        *self.requests = self.requests.requested();
+fn serve(line: LineAxis, [first, second]: [&[Cell]; 2], parts: UploadParts, vram: &mut [u16]) {
+    TransferRoute::for_part(line, parts.first, 0).write_halves(vram, first, second);
+    if parts.wrapped.bytes != 0 {
+        TransferRoute::for_part(line, parts.wrapped, parts.first.bytes)
+            .write_halves(vram, first, second);
     }
+}
 
-    fn commit(self, vram: &mut [u16]) {
-        if self.requests.pending() {
-            self.serve(vram);
-        }
+fn served_column(upload: &ColumnUpload, vram: &mut [u16]) -> ColumnUpload {
+    let requests = if upload.requests.pending() {
+        serve(
+            LineAxis::Column,
+            [&upload.left, &upload.right],
+            UploadParts {
+                first: upload.first,
+                wrapped: upload.wrapped,
+            },
+            vram,
+        );
+        upload.requests.served()
+    } else {
+        upload.requests
+    };
+    ColumnUpload {
+        left: upload.left,
+        right: upload.right,
+        first: upload.first,
+        wrapped: upload.wrapped,
+        requests,
     }
+}
 
-    fn serve(self, vram: &mut [u16]) {
-        *self.requests = self.requests.served();
-        self.part(vram, 0, *self.first);
-        if self.wrapped.bytes != 0 {
-            self.part(vram, self.first.bytes, *self.wrapped);
-        }
-    }
-
-    fn part(&self, vram: &mut [u16], skip: u16, part: TilemapPart) {
-        let route = TransferRoute::for_part(self.line, part, skip);
-        let [first, second] = &self.halves;
-        route.write_halves(vram, first, second);
+fn served_row(upload: &RowUpload, vram: &mut [u16]) -> RowUpload {
+    let requests = if upload.requests.pending() {
+        serve(
+            LineAxis::Row,
+            [&upload.top, &upload.bottom],
+            UploadParts {
+                first: upload.first,
+                wrapped: upload.wrapped,
+            },
+            vram,
+        );
+        upload.requests.served()
+    } else {
+        upload.requests
+    };
+    RowUpload {
+        top: upload.top,
+        bottom: upload.bottom,
+        first: upload.first,
+        wrapped: upload.wrapped,
+        requests,
     }
 }
 
@@ -241,12 +267,22 @@ impl TransferRoute {
 }
 
 pub fn commit_exposures(video: &mut Video) {
-    let LevelUploads { bg1, bg2 } = &mut video.batch.level;
+    let LevelUploads { bg1, bg2 } = video.batch.level;
     let vram = video.memory.vram.as_mut_slice();
-    line_upload(bg1, LineAxis::Column).commit(vram);
-    line_upload(bg2, LineAxis::Column).commit(vram);
-    line_upload(bg1, LineAxis::Row).commit(vram);
-    line_upload(bg2, LineAxis::Row).commit(vram);
+    let bg1_column = served_column(&bg1.column, vram);
+    let bg2_column = served_column(&bg2.column, vram);
+    let bg1_row = served_row(&bg1.row, vram);
+    let bg2_row = served_row(&bg2.row, vram);
+    video.batch.level = LevelUploads {
+        bg1: LayerUploads {
+            column: bg1_column,
+            row: bg1_row,
+        },
+        bg2: LayerUploads {
+            column: bg2_column,
+            row: bg2_row,
+        },
+    };
 }
 
 #[cfg(test)]
