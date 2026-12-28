@@ -1,3 +1,4 @@
+use crate::rom::{TestPatch, blank_image};
 use data::assets::start::{Flip, Look, Picture};
 
 use super::{
@@ -6,16 +7,8 @@ use super::{
     SUPER_MISSILES_ICON, load,
 };
 
-fn blank_image() -> Vec<u8> {
-    vec![0; 0x9_0000]
-}
-
-fn put(image: &mut [u8], address: RomAddress, words: &[u16]) {
-    let offset = Lorom::new(image).file_offset(address).unwrap();
-    let (chunks, _) = image[offset..].as_chunks_mut::<2>();
-    for (bytes, word) in chunks.iter_mut().zip(words) {
-        *bytes = word.to_le_bytes();
-    }
+fn put(address: RomAddress, words: &[u16]) -> TestPatch {
+    TestPatch::words(address, words)
 }
 
 fn tilemap_word(number: u16, flip: Flip) -> u16 {
@@ -42,19 +35,23 @@ fn run(first: u16, count: u16) -> Vec<u16> {
 
 #[test]
 fn each_picture_is_read_from_its_table() {
-    let mut image = blank_image();
-    put(&mut image, BLANK, &[tilemap_word(0x101, Flip::None)]);
-    put(&mut image, DIGITS, &run(0x110, 10));
-    put(&mut image, FULL_TANK, &[tilemap_word(0x121, Flip::None)]);
-    put(&mut image, EMPTY_TANK, &[tilemap_word(0x122, Flip::Across)]);
-    put(&mut image, RESERVE_SIGN, &run(0x130, 6));
-    put(&mut image, MISSILES_ICON, &run(0x140, 6));
-    put(&mut image, SUPER_MISSILES_ICON, &run(0x150, 4));
-    put(&mut image, POWER_BOMBS_ICON, &run(0x160, 4));
-    put(&mut image, GRAPPLE_BEAM_ICON, &run(0x170, 4));
-    put(&mut image, SCOPE_ICON_ADDR, &run(0x180, 4));
-    put(&mut image, MAP_BLANK, &[tilemap_word(0x191, Flip::None)]);
-    put(&mut image, DIAGONAL, &[tilemap_word(0x192, Flip::None)]);
+    let image = blank_image(
+        0x9_0000,
+        &[
+            put(BLANK, &[tilemap_word(0x101, Flip::None)]),
+            put(DIGITS, &run(0x110, 10)),
+            put(FULL_TANK, &[tilemap_word(0x121, Flip::None)]),
+            put(EMPTY_TANK, &[tilemap_word(0x122, Flip::Across)]),
+            put(RESERVE_SIGN, &run(0x130, 6)),
+            put(MISSILES_ICON, &run(0x140, 6)),
+            put(SUPER_MISSILES_ICON, &run(0x150, 4)),
+            put(POWER_BOMBS_ICON, &run(0x160, 4)),
+            put(GRAPPLE_BEAM_ICON, &run(0x170, 4)),
+            put(SCOPE_ICON_ADDR, &run(0x180, 4)),
+            put(MAP_BLANK, &[tilemap_word(0x191, Flip::None)]),
+            put(DIAGONAL, &[tilemap_word(0x192, Flip::None)]),
+        ],
+    );
     let pictures = load(Lorom::new(&image)).unwrap();
     let pair = |first: u16| {
         [
@@ -104,8 +101,7 @@ fn each_picture_is_read_from_its_table() {
 
 #[test]
 fn a_word_keeps_its_flips_and_drops_its_colours() {
-    let mut image = blank_image();
-    put(&mut image, MAP_BLANK, &[0xDD5A]);
+    let image = blank_image(0x9_0000, &[put(MAP_BLANK, &[0xDD5A])]);
     let pictures = load(Lorom::new(&image)).unwrap();
     assert_eq!(
         pictures.map_blank,
