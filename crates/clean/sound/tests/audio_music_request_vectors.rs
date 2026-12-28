@@ -180,7 +180,7 @@ impl BankRow {
     }
 }
 
-fn bank(rows: Option<&[BankRow]>) -> Result<MusicBank, String> {
+fn bank(rows: Option<&Vec<BankRow>>) -> Result<MusicBank, String> {
     let sets = ["alpha", "beta", "gamma"]
         .into_iter()
         .map(|name| MusicSet::new(Cow::Borrowed(name)))
@@ -333,10 +333,10 @@ fn run_passes(
     check_scheduled_passes(vector, passes);
     let mut observed = PassObservations::default();
     for pass in 0..passes {
-        if !vector.no_service.contains(&pass)
-            && let Some(change) = music.service()
-        {
-            observed.changes.push(Change { pass, change });
+        if !vector.no_service.contains(&pass) {
+            observed
+                .changes
+                .extend(music.service().map(|change| Change { pass, change }));
         }
         if music.set_loading().is_some() {
             music
@@ -409,10 +409,10 @@ impl CutResult {
         );
         assert_eq!(self.selections, cut.selection.as_slice(), "{at}: selection");
         assert_eq!(self.dispositions, cut.dispositions, "{at}: offers");
-        let expected = cut
-            .effect_results
-            .as_deref()
-            .unwrap_or(cut.effects.as_slice());
+        let expected = match cut.effect_results.as_deref() {
+            Some(results) => results,
+            None => cut.effects.as_slice(),
+        };
         assert_eq!(self.effects, expected, "{at}: effect steps");
     }
 }
@@ -454,7 +454,10 @@ fn run_cut(run: &mut CutRun, cut: &Cut, bank: &MusicBank) -> CutResult {
         run.restore(bank);
     }
     let mut work_rows = cut.work.iter().flatten();
-    let requested = cut.requested.as_ref().unwrap_or(&cut.opportunities);
+    let requested = match &cut.requested {
+        Some(requested) => requested,
+        None => &cut.opportunities,
+    };
     let mut result = CutResult::default();
     for &step in requested {
         if run.music.set_loading().is_some() && step != Opportunity::SetLoaded {
@@ -508,21 +511,25 @@ fn check_cut_reply(cut: &Cut, music: &MusicRequestState, bank: &MusicBank, at: &
         "{at}: set load"
     );
     assert_eq!(music.checkpoint().hold, cut.hold, "{at}: effect hold");
-    if cut.track_label.is_none()
-        && !matches!(
+    if cut.track_label.is_some()
+        || matches!(
             cut.track_label_visibility,
             Some(TrackLabelVisibility::Unlabelled)
         )
     {
-        return;
+        check_track_label(cut, &reply, bank, at);
     }
+}
+
+fn check_track_label(cut: &Cut, reply: &MusicReply, bank: &MusicBank, at: &str) {
     let choice = match &reply.track {
-        MusicHeard::Track(choice) => choice,
-        MusicHeard::Silence => panic!("{at}: a track selection is current"),
+        MusicHeard::Track(choice) => Some(choice),
+        MusicHeard::Silence => None,
     };
+    assert_ne!(choice, None, "{at}: a track selection is current");
     assert_eq!(
-        bank.track_label(reply.set.as_ref(), choice),
-        cut.track_label.as_ref(),
+        choice.map(|track| bank.track_label(reply.set.as_ref(), track)),
+        Some(cut.track_label.as_ref()),
         "{at}: track label"
     );
 }
@@ -567,7 +574,7 @@ fn run(vector: &Vector) {
         "{}: cite at least one spec entry",
         vector.id
     );
-    let bank = bank(vector.bank.as_deref());
+    let bank = bank(vector.bank.as_ref());
     match (&vector.bank_refused, &vector.offer_refused) {
         (Some(wanted), _) => {
             assert_eq!(&bank.expect_err("bank is refused"), wanted, "{}", vector.id);
