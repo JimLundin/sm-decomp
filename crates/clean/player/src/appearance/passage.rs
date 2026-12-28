@@ -54,16 +54,20 @@ pub fn passage_spin_restart(
     content: &impl AppearanceContent,
 ) -> Result<Option<EffectOffer>, PassageSpinRefusal> {
     if opportunity == PassageSpinOpportunity::Held {
-        return Ok(None);
+        Ok(None)
+    } else {
+        let restart = match (figure.pose.action, figure.sprite) {
+            (Action::Spinning, Sprite::SpaceJump) => Some(Spin::SpaceJump),
+            (Action::Spinning, Sprite::ScrewAttack) => Some(Spin::ScrewAttack),
+            (Action::Spinning, Sprite::Plain | Sprite::OtherSuit) => Some(Spin::Plain),
+            (Action::WallJumping, _) => Some(wall_jump_spin(content.clip(&figure), progress)?),
+            _ => None,
+        };
+        Ok(
+            restart
+                .map(|spin| EffectOffer::new(spin_cue(spin), EffectOccasion::PassageSpinRestart)),
+        )
     }
-    let restart = match (figure.pose.action, figure.sprite) {
-        (Action::Spinning, Sprite::SpaceJump) => Some(Spin::SpaceJump),
-        (Action::Spinning, Sprite::ScrewAttack) => Some(Spin::ScrewAttack),
-        (Action::Spinning, Sprite::Plain | Sprite::OtherSuit) => Some(Spin::Plain),
-        (Action::WallJumping, _) => Some(wall_jump_spin(content.clip(&figure), progress)?),
-        _ => None,
-    };
-    Ok(restart.map(|spin| EffectOffer::new(spin_cue(spin), EffectOccasion::PassageSpinRestart)))
 }
 
 fn wall_jump_spin(clip: Option<&Clip>, progress: ClipProgress) -> Result<Spin, PassageSpinRefusal> {

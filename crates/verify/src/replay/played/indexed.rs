@@ -335,9 +335,10 @@ fn room_outputs(
 impl Run<'_> {
     fn restore_passage(&self, cut: u64) -> Result<Self, Outcome> {
         if self.view()?.state.passage.held().is_none() {
-            return Err(Outcome::CheckpointFailure { cut });
+            Err(Outcome::CheckpointFailure { cut })
+        } else {
+            self.restore_room(cut)
         }
-        self.restore_room(cut)
     }
 }
 

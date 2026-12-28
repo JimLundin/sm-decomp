@@ -164,12 +164,13 @@ impl Pad {
         let held = word(ram, 0x0a84)?;
         let fresh = word(ram, 0x0a86)?;
         if held != word(ram, 0x0a8c)? || fresh != word(ram, 0x0a8e)? || fresh & !held != 0 {
-            return Err(data_failure(None, "native retained pad pairs"));
+            Err(data_failure(None, "native retained pad pairs"))
+        } else {
+            Ok(Self {
+                held: native_buttons(held)?,
+                fresh: native_buttons(fresh)?,
+            })
         }
-        Ok(Self {
-            held: native_buttons(held)?,
-            fresh: native_buttons(fresh)?,
-        })
     }
 }
 

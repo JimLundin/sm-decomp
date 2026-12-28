@@ -149,8 +149,9 @@ impl program::Owner<AppearanceProgram> for ClipTurn<'_, '_> {
             return Flow::Stay;
         }
         if self.pace.is_some() {
-            return Flow::Goto(Step::FIRST.into());
+            Flow::Goto(Step::FIRST.into())
+        } else {
+            self.follow(*control)
         }
-        self.follow(*control)
     }
 }

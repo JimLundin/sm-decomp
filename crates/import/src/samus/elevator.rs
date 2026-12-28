@@ -68,13 +68,14 @@ impl Strips {
             })
             .collect::<Result<BTreeMap<_, _>, Refused>>()?;
         if steps.is_empty() {
-            return Err(bad_layout());
+            Err(bad_layout())
+        } else {
+            let first = pictures.frames.first().ok_or_else(bad_layout)?;
+            Ok(StandingPoseArt {
+                displacement: ArtDisplacement(i32::from(first.origin_y)),
+                steps,
+            })
         }
-        let first = pictures.frames.first().ok_or_else(bad_layout)?;
-        Ok(StandingPoseArt {
-            displacement: ArtDisplacement(i32::from(first.origin_y)),
-            steps,
-        })
     }
 }
 

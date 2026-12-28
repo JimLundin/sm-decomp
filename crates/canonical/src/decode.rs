@@ -107,13 +107,14 @@ impl<'de, 'd, 'a> de::EnumAccess<'de> for Variant<'d, 'a> {
     ) -> Result<(V::Value, Self::Variant), Error> {
         let tag = self.decoder.tag()?;
         if usize::from(tag) >= self.count {
-            return Err(Error::Decode(DecodeError::UnknownVariant {
+            Err(Error::Decode(DecodeError::UnknownVariant {
                 type_name: self.name,
                 tag,
-            }));
+            }))
+        } else {
+            let index: de::value::U32Deserializer<Error> = u32::from(tag).into_deserializer();
+            Ok((seed.deserialize(index)?, self.decoder))
         }
-        let index: de::value::U32Deserializer<Error> = u32::from(tag).into_deserializer();
-        Ok((seed.deserialize(index)?, self.decoder))
     }
 }
 

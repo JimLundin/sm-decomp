@@ -48,10 +48,11 @@ pub fn companion(domain: &str) -> Result<String, String> {
 
 fn read_from(domain: &str, chosen: Option<OsString>) -> Result<String, String> {
     if domain.contains('/') || domain.contains("..") {
-        return Err(format!("{domain}: a domain holds no / or .."));
+        Err(format!("{domain}: a domain holds no / or .."))
+    } else {
+        let path = path(chosen, domain);
+        fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
     }
-    let path = path(chosen, domain);
-    fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 pub fn load<T: DeserializeOwned>(domain: &str) -> Result<T, String> {

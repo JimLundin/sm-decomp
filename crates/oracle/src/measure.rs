@@ -281,26 +281,25 @@ fn busy_report(text: &mut String, frames: &[Frame], FrameRun { first, last }: Fr
 }
 
 fn door_report(text: &mut String, frames: &[Frame], FrameRun { first, last }: FrameRun) {
-    let Some(Span {
+    if let Some(Span {
         before,
         during,
         after,
     }) = span(frames, first, last)
-    else {
-        return;
-    };
-    let busy = during
-        .iter()
-        .filter(|frame| frame.overrun.is_some())
-        .count();
-    let uploads: usize = during.iter().map(|frame| frame.apu_writes).sum();
-    let _ = writeln!(
-        text,
-        "  - door transition frames {first}-{last} ({} frames, {busy} busy): room {:04X} -> {:04X}; APU port writes {uploads}",
-        during.len(),
-        before.room,
-        after.room
-    );
+    {
+        let busy = during
+            .iter()
+            .filter(|frame| frame.overrun.is_some())
+            .count();
+        let uploads: usize = during.iter().map(|frame| frame.apu_writes).sum();
+        let _ = writeln!(
+            text,
+            "  - door transition frames {first}-{last} ({} frames, {busy} busy): room {:04X} -> {:04X}; APU port writes {uploads}",
+            during.len(),
+            before.room,
+            after.room
+        );
+    }
 }
 
 fn decompression_duration(call: &Decompression) -> String {

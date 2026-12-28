@@ -59,23 +59,24 @@ impl Samus {
         let frame = t.frame;
         let contact = self.contact(moves, situation, t);
         if start.is_riding_elevator(frame) {
-            return Selection {
+            Selection {
                 choice: Choice::instead(start.pose),
                 contact,
+            }
+        } else {
+            let moment = Moment {
+                pad: frame.pad,
+                pressed: start.jump_held.pressed(frame.pressed, t.rules),
+                items: *frame.items.switched_on(),
+                animation_ends: frame.animation_ends,
+                speed: start.run.speed,
+                support: self.support_after(contact),
+                met: moves.met,
             };
-        }
-        let moment = Moment {
-            pad: frame.pad,
-            pressed: start.jump_held.pressed(frame.pressed, t.rules),
-            items: *frame.items.switched_on(),
-            animation_ends: frame.animation_ends,
-            speed: start.run.speed,
-            support: self.support_after(contact),
-            met: moves.met,
-        };
-        Selection {
-            choice: moment.choose(start.pose, situation),
-            contact,
+            Selection {
+                choice: moment.choose(start.pose, situation),
+                contact,
+            }
         }
     }
 

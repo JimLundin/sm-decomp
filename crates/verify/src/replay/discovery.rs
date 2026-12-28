@@ -227,16 +227,17 @@ fn admit_cuts(
 
 fn room_in_front(record: &FrameRecord) -> Result<Option<Start>, Outcome> {
     if word(record, 0x1a57) == 0 {
-        return Ok(None);
+        Ok(None)
+    } else {
+        let picture = super::played::intro::delivery::selected_picture(&record.wram)?;
+        Ok(Some(
+            if picture == Some(scenes::intro::ScenePicture::Discovery) {
+                Start::Discovery
+            } else {
+                Start::Fight
+            },
+        ))
     }
-    let picture = super::played::intro::delivery::selected_picture(&record.wram)?;
-    Ok(Some(
-        if picture == Some(scenes::intro::ScenePicture::Discovery) {
-            Start::Discovery
-        } else {
-            Start::Fight
-        },
-    ))
 }
 
 #[derive(Clone, Default)]

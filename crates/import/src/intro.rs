@@ -120,12 +120,13 @@ impl<S> ListPlaces<S> {
     #[must_use]
     pub fn step_at(&self, pointer: u16) -> Option<At> {
         if pointer == self.start {
-            return Some(At::Before(StepIndex(0)));
+            Some(At::Before(StepIndex(0)))
+        } else {
+            self.after
+                .iter()
+                .find(|row| row.pointer == pointer)
+                .map(|row| At::On(row.step))
         }
-        self.after
-            .iter()
-            .find(|row| row.pointer == pointer)
-            .map(|row| At::On(row.step))
     }
 }
 
@@ -677,21 +678,22 @@ fn text_drawing(read: Reader<'_>, step: Place) -> Result<Shows, Refused> {
 fn sprite_picture(read: Reader<'_>, step: Place) -> Result<Shows, Refused> {
     let pointer = read.word(read.advance(step, 2)?)?;
     if pointer == NO_SPRITE {
-        return Ok(Shows::Nothing);
+        Ok(Shows::Nothing)
+    } else {
+        let picture = match pointer {
+            0x8cf3 => Some("DeliveryFirst"),
+            0x8d13 => Some("DeliverySecond"),
+            0x8d33 => Some("DeliveryThird"),
+            0x8d53 => Some("BabyFirst"),
+            0x8d5a => Some("BabySecond"),
+            0x8d61 => Some("BabyThird"),
+            CARET_PICTURE => Some("Caret"),
+            _ => None,
+        };
+        picture
+            .map(|name| Shows::Image(PictureName(name.into())))
+            .ok_or_else(|| read.refused(Why::Unknown))
     }
-    let picture = match pointer {
-        0x8cf3 => Some("DeliveryFirst"),
-        0x8d13 => Some("DeliverySecond"),
-        0x8d33 => Some("DeliveryThird"),
-        0x8d53 => Some("BabyFirst"),
-        0x8d5a => Some("BabySecond"),
-        0x8d61 => Some("BabyThird"),
-        CARET_PICTURE => Some("Caret"),
-        _ => None,
-    };
-    picture
-        .map(|name| Shows::Image(PictureName(name.into())))
-        .ok_or_else(|| read.refused(Why::Unknown))
 }
 
 fn glyph(tile: u16) -> Option<char> {

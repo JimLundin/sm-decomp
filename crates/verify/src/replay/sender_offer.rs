@@ -454,14 +454,15 @@ pub(crate) fn contact_ingress(
         || offer.seed.boundary != StartBoundary::PrecedingCut
         || !offer.has_valid_seed()
     {
-        return Err(data_failure(Some(cut), "native Contact ingress bracket"));
+        Err(data_failure(Some(cut), "native Contact ingress bracket"))
+    } else {
+        let current = offer.checked_current(cut)?;
+        Ok(ContactIngress {
+            seed: offer.seed.decode(cut)?,
+            source_id: offer.source_id,
+            current,
+        })
     }
-    let current = offer.checked_current(cut)?;
-    Ok(ContactIngress {
-        seed: offer.seed.decode(cut)?,
-        source_id: offer.source_id,
-        current,
-    })
 }
 
 pub(crate) struct ContactFifo {

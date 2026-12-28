@@ -187,14 +187,15 @@ fn clip_image(
     prior: usize,
 ) -> Result<Option<ClipImage>, Refused> {
     if picture.offset == 0 && prior > 0 {
-        return Ok(None);
+        Ok(None)
+    } else {
+        let SpriteId(slot) = sheet.drawing(picture, read.name())?;
+        let word = slot
+            .checked_add(1)
+            .and_then(|word| u8::try_from(word).ok())
+            .ok_or_else(|| read.refused(Why::Range))?;
+        Ok(Some(ClipImage(word)))
     }
-    let SpriteId(slot) = sheet.drawing(picture, read.name())?;
-    let word = slot
-        .checked_add(1)
-        .and_then(|word| u8::try_from(word).ok())
-        .ok_or_else(|| read.refused(Why::Range))?;
-    Ok(Some(ClipImage(word)))
 }
 
 #[cfg(test)]

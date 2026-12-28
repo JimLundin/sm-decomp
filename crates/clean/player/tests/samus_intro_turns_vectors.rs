@@ -215,18 +215,17 @@ fn turn(state: &mut IntroTurnsState, operation: &Turn, vector: &Vector) {
         .and_then(|o| o.missing_body)
         .map(|p| MissingBody { pose: p.pose() });
     assert_eq!(entered.err(), expected_missing, "{id}: missing body");
-    let Ok(answer) = entered else {
-        return;
-    };
-    if let Some(place) = operation.place {
-        state.place_at_handoff(place.pose());
-    }
-    state.resolve_choice(operation.choice.map(PoseName::pose));
-    if let Some(expected) = output.and_then(|o| o.item_controls) {
-        assert_eq!(answer.item_controls, expected, "{id}: item controls");
-    }
-    if let Some(expected) = output.and_then(|o| o.weapons) {
-        assert_eq!(answer.weapons, expected, "{id}: weapons");
+    if let Ok(answer) = entered {
+        if let Some(place) = operation.place {
+            state.place_at_handoff(place.pose());
+        }
+        state.resolve_choice(operation.choice.map(PoseName::pose));
+        if let Some(expected) = output.and_then(|o| o.item_controls) {
+            assert_eq!(answer.item_controls, expected, "{id}: item controls");
+        }
+        if let Some(expected) = output.and_then(|o| o.weapons) {
+            assert_eq!(answer.weapons, expected, "{id}: weapons");
+        }
     }
 }
 

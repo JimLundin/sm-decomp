@@ -61,13 +61,14 @@ impl ActiveEffect {
     fn advance(self, view: PreScrollView, clip: &EffectClip) -> Option<Self> {
         let origin = self.burst.centre.relative_to(view.0);
         if !(0..=LIFETIME_MAX).contains(&origin.x) || !(0..=LIFETIME_MAX).contains(&origin.y) {
-            return None;
+            None
+        } else {
+            let cursor = clip.after_turn(self.cursor)?;
+            Some(Self {
+                burst: self.burst,
+                cursor,
+            })
         }
-        let cursor = clip.after_turn(self.cursor)?;
-        Some(Self {
-            burst: self.burst,
-            cursor,
-        })
     }
 }
 

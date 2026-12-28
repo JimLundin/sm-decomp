@@ -81,13 +81,14 @@ impl RoomCells {
     #[must_use]
     pub fn cell_at(&self, count: usize) -> Option<Cell> {
         if count >= self.cells.len() {
-            return None;
+            None
+        } else {
+            let width = NonZeroUsize::from(self.width);
+            Some(Pair {
+                x: u16::try_from(count % width).ok()?,
+                y: u16::try_from(count / width).ok()?,
+            })
         }
-        let width = NonZeroUsize::from(self.width);
-        Some(Pair {
-            x: u16::try_from(count % width).ok()?,
-            y: u16::try_from(count / width).ok()?,
-        })
     }
 }
 

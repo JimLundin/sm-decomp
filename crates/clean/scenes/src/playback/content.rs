@@ -72,12 +72,13 @@ fn sample_in(holds: &[PadHold], progress: TimelineProgress) -> Option<PadSample>
 impl Timeline {
     fn new(holds: Vec<PadHold>) -> Result<Self, TimelineFault> {
         if holds.is_empty() {
-            return Err(TimelineFault::Empty);
+            Err(TimelineFault::Empty)
+        } else {
+            let end = holds
+                .iter()
+                .try_fold(TimelineProgress::START, count_turns)?;
+            Ok(Self { holds, end })
         }
-        let end = holds
-            .iter()
-            .try_fold(TimelineProgress::START, count_turns)?;
-        Ok(Self { holds, end })
     }
 
     fn walking(holds: Vec<PadHold>) -> Result<Self, TimelineFault> {

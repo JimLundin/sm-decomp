@@ -137,10 +137,11 @@ fn source<'a>(
         local_cut: local,
     } = rows.place(frame)?;
     if row != id || local != frame {
-        return Err(data_failure(Some(frame), "intro seed row coordinate"));
+        Err(data_failure(Some(frame), "intro seed row coordinate"))
+    } else {
+        let seed = rows.record(frame)?;
+        Ok(RecordedRun { rows, seed })
     }
-    let seed = rows.record(frame)?;
-    Ok(RecordedRun { rows, seed })
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]

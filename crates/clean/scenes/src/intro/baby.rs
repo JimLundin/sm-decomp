@@ -43,17 +43,16 @@ impl IntroState {
         if self.stage != IntroStage::IntoDelivery || !is_dissolve_beat(self.dissolve) {
             return;
         }
-        let Some((baby, narrower)) = self.baby.zip(self.pan.narrower()) else {
-            return;
-        };
-        let Pair { x, y } = baby.place;
-        self.pan = narrower;
-        self.baby = Some(Baby {
-            place: Pair {
-                x: x + Wrapping(1),
-                y,
-            },
-            ..baby
-        });
+        if let Some((baby, narrower)) = self.baby.zip(self.pan.narrower()) {
+            let Pair { x, y } = baby.place;
+            self.pan = narrower;
+            self.baby = Some(Baby {
+                place: Pair {
+                    x: x + Wrapping(1),
+                    y,
+                },
+                ..baby
+            });
+        }
     }
 }

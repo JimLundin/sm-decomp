@@ -180,14 +180,15 @@ impl CeresDoor {
     #[must_use]
     pub fn shot_contact(self, rules: &Rules, program: &DoorProgram) -> Option<DoorContact> {
         if self.kind().policy().projectiles == ContactParticipation::Excluded {
-            return None;
+            None
+        } else {
+            let show = self.presentation(program)?;
+            Some(match (show.solidity, show.figure) {
+                (Solidity::Passable, _) => DoorContact::Passable,
+                (Solidity::Solid, None) => DoorContact::WithoutFigure,
+                (Solidity::Solid, Some(_)) => DoorContact::Box(self.hitbox(rules)),
+            })
         }
-        let show = self.presentation(program)?;
-        Some(match (show.solidity, show.figure) {
-            (Solidity::Passable, _) => DoorContact::Passable,
-            (Solidity::Solid, None) => DoorContact::WithoutFigure,
-            (Solidity::Solid, Some(_)) => DoorContact::Box(self.hitbox(rules)),
-        })
     }
 
     #[must_use]

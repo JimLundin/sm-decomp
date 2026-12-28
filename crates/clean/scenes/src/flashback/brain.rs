@@ -168,16 +168,17 @@ impl Brain {
 
     fn flash_row(self, normal_palette: RowColours) -> Option<FlashRow> {
         if self.flash == FlashBeats::NONE {
-            return None;
+            None
+        } else {
+            let colours = match self.flash.parity() {
+                Parity::Even => FlashContents::Fill(WHITE),
+                Parity::Odd => FlashContents::Normal(normal_palette),
+            };
+            Some(FlashRow {
+                sprite: BOSS_PALETTE,
+                colours,
+            })
         }
-        let colours = match self.flash.parity() {
-            Parity::Even => FlashContents::Fill(WHITE),
-            Parity::Odd => FlashContents::Normal(normal_palette),
-        };
-        Some(FlashRow {
-            sprite: BOSS_PALETTE,
-            colours,
-        })
     }
 
     fn shakes(self, elapsed: ShakeBeats, rules: Rules, content: &EncounterContent) -> BrainBeat {

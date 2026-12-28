@@ -107,21 +107,22 @@ impl FrontScrollEvidence {
 impl Witness {
     fn new(run: &Run<'_>, cut: u64, front: Option<FrontScrollEvidence>) -> Result<Self, Outcome> {
         if run.production.state().cartridge.is_some() {
-            return Err(Outcome::CheckpointFailure { cut });
+            Err(Outcome::CheckpointFailure { cut })
+        } else {
+            let right = run.production.clone();
+            Ok(Self {
+                right,
+                ordinary_turns: 0,
+                dust_changes: 0,
+                sinks: played::PictureSinks {
+                    display: played::RoomDisplay::Discard,
+                    shaft: played::ShaftPictureSink::Discard,
+                    front_scroll: played::FrontScrollSink::Discard,
+                    ridley_body: played::RidleyBodySink::Discard,
+                },
+                front,
+            })
         }
-        let right = run.production.clone();
-        Ok(Self {
-            right,
-            ordinary_turns: 0,
-            dust_changes: 0,
-            sinks: played::PictureSinks {
-                display: played::RoomDisplay::Discard,
-                shaft: played::ShaftPictureSink::Discard,
-                front_scroll: played::FrontScrollSink::Discard,
-                ridley_body: played::RidleyBodySink::Discard,
-            },
-            front,
-        })
     }
 
     pub(in crate::replay::played) fn advance(

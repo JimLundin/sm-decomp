@@ -84,14 +84,15 @@ struct Integer(i8, Vec<u32>);
 impl Integer {
     fn value(&self) -> Option<u128> {
         if self.0 < 0 || self.1.len() > 2 {
-            return None;
+            None
+        } else {
+            Some(
+                self.1
+                    .iter()
+                    .rev()
+                    .fold(0, |value, limb| (value << 32) | u128::from(*limb)),
+            )
         }
-        Some(
-            self.1
-                .iter()
-                .rev()
-                .fold(0, |value, limb| (value << 32) | u128::from(*limb)),
-        )
     }
 }
 
@@ -334,9 +335,10 @@ fn read(path: &Path, hash: &str) -> Result<Fixture, ProviderFault> {
         .flat_map(|cut| &cut.fields)
         .any(|field| !field.has_declared_value())
     {
-        return Err(ProviderFault::Admission("native fixture schema"));
+        Err(ProviderFault::Admission("native fixture schema"))
+    } else {
+        Ok(fixture)
     }
-    Ok(fixture)
 }
 
 pub(crate) struct ReplayContract<'a> {
@@ -435,11 +437,12 @@ fn validate_provenance(fixture: &Fixture, packet: &AudioPacket) -> Result<(), Pr
         || fixture.timbres == 0
         || !fixture.seed.reservations.is_empty()
     {
-        return Err(ProviderFault::Admission(
+        Err(ProviderFault::Admission(
             "native source provenance or field contract",
-        ));
+        ))
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 fn validate_order(fixture: &Fixture) -> Result<(), ProviderFault> {

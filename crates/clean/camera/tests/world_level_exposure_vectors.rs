@@ -111,21 +111,22 @@ fn run_cut(at: &str, state: Option<ExposureState>, cut: &Cut) -> ExposureCut {
 
 fn expected(cut: &Cut) -> Option<LevelLines> {
     if cut.lines.is_empty() {
-        return None;
-    }
-    let lines = cut
-        .lines
-        .iter()
-        .map(|&(axis, x, y, edge)| LevelLine {
-            axis,
-            first_block: Pair { x, y },
-            edge: EdgeDistance::new(edge).unwrap(),
+        None
+    } else {
+        let lines = cut
+            .lines
+            .iter()
+            .map(|&(axis, x, y, edge)| LevelLine {
+                axis,
+                first_block: Pair { x, y },
+                edge: EdgeDistance::new(edge).unwrap(),
+            })
+            .collect();
+        Some(LevelLines {
+            service_view: view(cut.service_view?).0,
+            lines,
         })
-        .collect();
-    Some(LevelLines {
-        service_view: view(cut.service_view?).0,
-        lines,
-    })
+    }
 }
 
 #[test]

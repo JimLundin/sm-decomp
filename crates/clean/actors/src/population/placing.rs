@@ -169,19 +169,18 @@ impl Placing {
     }
 
     fn ridley(&mut self, sets: &PopulationColourSets) {
-        let Some(placing) = CeresRidley::place(self.station.ridley) else {
-            return;
-        };
-        self.station.stage = placing.stage;
-        self.music.push(placing.music.clone());
-        let owners = sets.owners;
-        self.lay(ColourOwner::Actor(owners.baby), &sets.ridley_room.baby);
-        self.lay(owners.of(DoorOwner::HisDoor), &sets.ridley_room.his_door);
-        self.lay(owners.of(DoorOwner::Doors), &SeenColours::BLACK);
-        self.roster
-            .push(StationActor::Head(Box::new(HeadActor::Ridley(
-                placing.ridley,
-            ))));
-        self.ridley = Some(placing);
+        if let Some(placing) = CeresRidley::place(self.station.ridley) {
+            self.station.stage = placing.stage;
+            self.music.push(placing.music.clone());
+            let owners = sets.owners;
+            self.lay(ColourOwner::Actor(owners.baby), &sets.ridley_room.baby);
+            self.lay(owners.of(DoorOwner::HisDoor), &sets.ridley_room.his_door);
+            self.lay(owners.of(DoorOwner::Doors), &SeenColours::BLACK);
+            self.roster
+                .push(StationActor::Head(Box::new(HeadActor::Ridley(
+                    placing.ridley,
+                ))));
+            self.ridley = Some(placing);
+        }
     }
 }

@@ -102,13 +102,14 @@ fn library_clip(
 ) -> Result<EffectClip, Refused> {
     let library = library(definition.alias.group);
     if area.has_block_overlap(&library.range) {
-        return Err(cue_fault());
+        Err(cue_fault())
+    } else {
+        let source = CueLibrary {
+            region: common.slice(library.range)?,
+            directory_end: library.directory_end,
+        };
+        clip(source, definition, resources, used)
     }
-    let source = CueLibrary {
-        region: common.slice(library.range)?,
-        directory_end: library.directory_end,
-    };
-    clip(source, definition, resources, used)
 }
 
 fn clip(

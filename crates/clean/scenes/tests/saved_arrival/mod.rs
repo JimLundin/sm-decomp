@@ -501,11 +501,10 @@ fn check_settings(id: &str, what: &str, expected: Option<SettingsRow>, got: Sett
 }
 
 fn check_profile(id: &str, expected: Option<ProfileRow>, got: &PlayerProfile) {
-    let Some(row) = expected else {
-        return;
-    };
-    let wanted = with_profile_row(got.clone(), row);
-    assert_eq!(got, &wanted, "{id}: the profile");
+    if let Some(row) = expected {
+        let wanted = with_profile_row(got.clone(), row);
+        assert_eq!(got, &wanted, "{id}: the profile");
+    }
 }
 
 fn check_pending(vector: &SavedVector, entry: &SavedArrival) {
@@ -723,17 +722,16 @@ struct Receiver {
 
 impl Receiver {
     fn opportunity(&mut self) {
-        let Some(entry) = self.pending.take() else {
-            return;
-        };
-        let kept = entry.clone();
-        let begun = entry.begin(&station_content(), super::goal(None)).unwrap();
-        assert_eq!(
-            begun,
-            kept.begin(&station_content(), super::goal(None)).unwrap()
-        );
-        self.begun = Some(begun);
-        self.work_count = self.work_count.checked_add(1).unwrap();
+        if let Some(entry) = self.pending.take() {
+            let kept = entry.clone();
+            let begun = entry.begin(&station_content(), super::goal(None)).unwrap();
+            assert_eq!(
+                begun,
+                kept.begin(&station_content(), super::goal(None)).unwrap()
+            );
+            self.begun = Some(begun);
+            self.work_count = self.work_count.checked_add(1).unwrap();
+        }
     }
 
     fn check_row(&self, id: &str, row: &CutRow) {

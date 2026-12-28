@@ -298,22 +298,24 @@ fn read_room(rom: Lorom<'_>, key: RoomKey) -> Result<Room, Refused> {
         conditional.push(ConditionalState { condition, state });
     }
     if u8::try_from(conditional.len()).is_err() {
-        return Err(Refused::new("states", Why::Range));
+        Err(Refused::new("states", Why::Range))
+    } else {
+        let default =
+            state(rom, reader.at, size).map_err(|error| error.in_record("default state"))?;
+        let door_entries = door_list(rom, doors, &conditional, &default)?;
+        Ok(Room {
+            key,
+            index,
+            area: region,
+            map_position: MapPosition { x, y },
+            size,
+            scrollers: Scrollers { up, down },
+            cre,
+            doors: door_entries,
+            conditional,
+            default,
+        })
     }
-    let default = state(rom, reader.at, size).map_err(|error| error.in_record("default state"))?;
-    let door_entries = door_list(rom, doors, &conditional, &default)?;
-    Ok(Room {
-        key,
-        index,
-        area: region,
-        map_position: MapPosition { x, y },
-        size,
-        scrollers: Scrollers { up, down },
-        cre,
-        doors: door_entries,
-        conditional,
-        default,
-    })
 }
 
 fn door_list(

@@ -728,24 +728,25 @@ impl CeresRidley {
     #[must_use]
     pub fn drawing(&self, content: &RidleyContent) -> RidleyDrawing {
         if self.picture_stage() == FightPictureStage::Getaway {
-            return RidleyDrawing {
+            RidleyDrawing {
                 ridley: None,
                 baby: None,
                 tail: None,
-            };
-        }
-        RidleyDrawing {
-            ridley: self.look(content).map(|look| Drawn {
-                look,
-                position: self.position,
-            }),
-            baby: self
-                .baby
-                .showing(&content.baby_program)
-                .map(|show| show.look)
-                .zip(self.baby.position)
-                .map(|(look, position)| Drawn { look, position }),
-            tail: self.tail(),
+            }
+        } else {
+            RidleyDrawing {
+                ridley: self.look(content).map(|look| Drawn {
+                    look,
+                    position: self.position,
+                }),
+                baby: self
+                    .baby
+                    .showing(&content.baby_program)
+                    .map(|show| show.look)
+                    .zip(self.baby.position)
+                    .map(|(look, position)| Drawn { look, position }),
+                tail: self.tail(),
+            }
         }
     }
 }

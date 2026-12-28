@@ -104,21 +104,22 @@ fn tiles(read: Reader<'_>, table: u16, offset: usize) -> Result<MapPatch, Refuse
     let count = u16::from_le_bytes([count_low, count_high]);
     let start = u16::from_le_bytes([start_low, start_high]);
     if count == 0 || !matches!(start.checked_add(count), Some(end) if end <= MAP_CELLS) {
-        return Err(read.refused(Why::Layout));
+        Err(read.refused(Why::Layout))
+    } else {
+        let source = crate::rom::address_from_long([low, high, bank]);
+        Ok(MapPatch {
+            first: Pair {
+                x: u8::try_from(start % SIDE).map_err(|_| read.refused(Why::Layout))?,
+                y: u8::try_from(start / SIDE).map_err(|_| read.refused(Why::Layout))?,
+            },
+            tiles: read
+                .bytes(source, usize::from(count))?
+                .iter()
+                .copied()
+                .map(AffineTileIndex)
+                .collect(),
+        })
     }
-    let source = crate::rom::address_from_long([low, high, bank]);
-    Ok(MapPatch {
-        first: Pair {
-            x: u8::try_from(start % SIDE).map_err(|_| read.refused(Why::Layout))?,
-            y: u8::try_from(start / SIDE).map_err(|_| read.refused(Why::Layout))?,
-        },
-        tiles: read
-            .bytes(source, usize::from(count))?
-            .iter()
-            .copied()
-            .map(AffineTileIndex)
-            .collect(),
-    })
 }
 
 #[cfg(test)]

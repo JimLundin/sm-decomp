@@ -120,10 +120,11 @@ impl BeamSpeed {
 
     const fn with_upward_inheritance(self, movement: Inheritance) -> Self {
         if movement.up.low_pixels() == 0 {
-            return self;
+            self
+        } else {
+            let motion = movement.up.inherited_word(movement.right.fraction);
+            self.with_inheritance((motion >> UP_SHIFT) | UP_EXTENSION)
         }
-        let motion = movement.up.inherited_word(movement.right.fraction);
-        self.with_inheritance((motion >> UP_SHIFT) | UP_EXTENSION)
     }
 }
 impl MovementDistance {
@@ -516,16 +517,15 @@ pub fn burst(
     impact_clip: ClipId,
     events: &mut Vec<Event>,
 ) {
-    let ShotState::Flying { body, .. } = projectile else {
-        return;
-    };
-    body.shift_to_impact();
-    body.start_impact(impact_clip);
-    *projectile = ShotState::Impact { body: body.clone() };
-    events.push(Event::ImpactSound {
-        slot,
-        offer: EffectOffer::usual(CueId::BeamImpact),
-    });
+    if let ShotState::Flying { body, .. } = projectile {
+        body.shift_to_impact();
+        body.start_impact(impact_clip);
+        *projectile = ShotState::Impact { body: body.clone() };
+        events.push(Event::ImpactSound {
+            slot,
+            offer: EffectOffer::usual(CueId::BeamImpact),
+        });
+    }
 }
 pub fn update_trail(body: &mut ShotBody, slot: ShotSlot, rules: Rules, events: &mut Vec<Event>) {
     if let Some(event) = body.beam_trail(slot, rules.trail_interval) {
@@ -541,17 +541,16 @@ pub fn inside_view(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
     within_lifetime_view(centre, camera)
 }
 pub fn remove_shot(shot: &mut ShotState, count: &mut ShotCount) {
-    let Some(body) = shot.body() else {
-        return;
-    };
-    *shot = ShotState::Free {
-        trail: body.trail,
-        retained_fraction: Pair {
-            x: PixelFraction(0),
-            y: PixelFraction(0),
-        },
-    };
-    count.end_shot();
+    if let Some(body) = shot.body() {
+        *shot = ShotState::Free {
+            trail: body.trail,
+            retained_fraction: Pair {
+                x: PixelFraction(0),
+                y: PixelFraction(0),
+            },
+        };
+        count.end_shot();
+    }
 }
 #[must_use]
 pub fn update_clip(body: &mut ShotBody, clips: &ClipLibrary) -> bool {
@@ -964,20 +963,19 @@ fn place_puff(
     let Some(offset) = missile.exhaust.get(&appearance).map(|puff| puff.offset) else {
         return;
     };
-    let Some(free) = exhaust
+    if let Some(free) = exhaust
         .iter_mut()
         .rev()
         .find(|position| matches!(position, ExhaustSlot::Free))
-    else {
-        return;
-    };
-    *free = ExhaustSlot::Puff(ExhaustPuff {
-        position: offset.applied_to(centre),
-        appearance,
-        picture: None,
-        next_frame: ClipFrame::at(0),
-        remaining_hold: WrappingTimer(1),
-    });
+    {
+        *free = ExhaustSlot::Puff(ExhaustPuff {
+            position: offset.applied_to(centre),
+            appearance,
+            picture: None,
+            next_frame: ClipFrame::at(0),
+            remaining_hold: WrappingTimer(1),
+        });
+    }
 }
 fn missile_candidates(state: &State) -> Vec<MissileCandidate> {
     ShotSlot::DESCENDING
@@ -1143,9 +1141,10 @@ fn flying_missile_picture(
         return None;
     };
     if body.kind == ShotKind::Beam {
-        return None;
+        None
+    } else {
+        picture_at(body, slot, &DrawView::Normal(view))
     }
-    picture_at(body, slot, &DrawView::Normal(view))
 }
 
 fn visit_puff(

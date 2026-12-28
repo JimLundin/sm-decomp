@@ -220,9 +220,10 @@ pub(crate) fn compare_opening(
         return Err(difference(cut, "music.offer"));
     }
     if reading.is_some() {
-        return Err(difference(cut, "music.sample"));
+        Err(difference(cut, "music.sample"))
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 fn compare_sample(

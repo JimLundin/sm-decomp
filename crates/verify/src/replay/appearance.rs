@@ -178,18 +178,19 @@ fn remembered(wram: &[u8]) -> Result<RememberedAppearance, Outcome> {
     let [visor_delay, visor_entry] = word(wram, 0x0a72)?.to_le_bytes();
     let glow = word(wram, 0x0b62)?;
     if visor_entry % 2 != 0 || glow % 2 != 0 {
-        return Err(data_failure(None, "observed colour sequences"));
+        Err(data_failure(None, "observed colour sequences"))
+    } else {
+        let glow_picture = u8::try_from(glow / 2)
+            .map_err(|_| data_failure(None, "observed charge-glow picture"))?;
+        Ok(RememberedAppearance {
+            cannon,
+            colours: ColourSequences {
+                visor_delay: VisorDelay::new(visor_delay),
+                visor_step: VisorStep::new(visor_entry / 2),
+                charge_glow_position: ChargeGlowPosition::new(glow_picture),
+            },
+        })
     }
-    let glow_picture =
-        u8::try_from(glow / 2).map_err(|_| data_failure(None, "observed charge-glow picture"))?;
-    Ok(RememberedAppearance {
-        cannon,
-        colours: ColourSequences {
-            visor_delay: VisorDelay::new(visor_delay),
-            visor_step: VisorStep::new(visor_entry / 2),
-            charge_glow_position: ChargeGlowPosition::new(glow_picture),
-        },
-    })
 }
 
 fn whole(wram: &[u8], content: &Content, imported: &Imported) -> Result<Appearance, Outcome> {
