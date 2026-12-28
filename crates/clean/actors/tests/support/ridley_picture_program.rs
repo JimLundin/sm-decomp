@@ -768,6 +768,13 @@ pub(super) struct RidleyTrace<'a, T> {
 }
 
 impl<T> RidleyTrace<'_, T> {
+    pub(super) fn latest(&self) -> CeresRidley {
+        match self.turns.last() {
+            Some(turn) => turn.after,
+            None => self.initial,
+        }
+    }
+
     pub(super) fn check_replay(
         &self,
         start: usize,
@@ -942,6 +949,16 @@ impl PictureProgramVector {
     }
 }
 
+fn check_pause(record: &RecordedTurn<'_, TurnRow>, prior: CeresRidley, site: PlaybackCut<'_>) {
+    let PlaybackCut { id, cut } = site;
+    if record.receipt.is_none() {
+        assert_eq!(
+            record.after, prior,
+            "{id} turn {cut}: a pause preserves the full actor"
+        );
+    }
+}
+
 impl PictureTrace {
     fn check(&self, id: &str, turn_content: RidleySetup<'_>) {
         let Self {
@@ -950,14 +967,14 @@ impl PictureTrace {
             steps,
         } = self;
         let content = turn_content.content;
-        let initial = before.actor(content);
-        let mut prior = initial;
         let mut trace = RidleyTrace {
             id,
-            initial,
+            initial: before.actor(content),
             turns: Vec::new(),
         };
         for (step, row) in steps.iter().enumerate() {
+            let prior = trace.latest();
+            let cut = step.saturating_add(1);
             let run = row.run(prior, step, turn_content);
             let ridley = after_turn(prior, run.as_ref());
             let record = RecordedTurn {
@@ -965,22 +982,9 @@ impl PictureTrace {
                 after: ridley,
                 receipt: run,
             };
-            record.check(
-                prior,
-                content,
-                PlaybackCut {
-                    id,
-                    cut: step.saturating_add(1),
-                },
-            );
-            assert!(
-                record.receipt.is_some() || ridley == prior,
-                "{} turn {}: a pause preserves the full actor",
-                id,
-                step.saturating_add(1)
-            );
+            record.check(prior, content, PlaybackCut { id, cut });
+            check_pause(&record, prior, PlaybackCut { id, cut });
             trace.turns.push(record);
-            prior = ridley;
         }
         let replay_turn = |row: &TurnRow, ridley, step| row.run(ridley, step, turn_content);
         for &start in restore_after {
