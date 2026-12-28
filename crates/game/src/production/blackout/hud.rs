@@ -108,12 +108,13 @@ impl LockedHud {
         if let Some(input) = crate::production::played::hud::unproduced(content.stock, &out) {
             return Err(Fault::HudInput(input));
         }
-        if !out.events.is_empty() {
-            return Err(Fault::Hud);
+        if out.events.is_empty() {
+            let cells = entries(&self.model).map_err(|_| Fault::Hud)?;
+            tiles::queue_overlay(batch, 1, &cells);
+            Ok(out.countdown.picture)
+        } else {
+            Err(Fault::Hud)
         }
-        let cells = entries(&self.model).map_err(|_| Fault::Hud)?;
-        tiles::queue_overlay(batch, 1, &cells);
-        Ok(out.countdown.picture)
     }
 }
 
