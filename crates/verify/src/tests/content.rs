@@ -51,7 +51,7 @@ impl MissingArt {
                     .zebes
                     .art
                     .pictures
-                    .retain(|(id, _)| *id != planet);
+                    .retain(|&(id, _)| id != planet);
             }
         }
     }
@@ -326,8 +326,8 @@ fn all_placed_items_count_a_hundred_percent() {
     let mut tanks = BTreeMap::<String, (usize, BTreeSet<u16>)>::new();
     let mut one_off = 0_usize;
     for item in population.items.values() {
-        match *item {
-            Pickup::Tank { supply, amount } => {
+        match item {
+            &Pickup::Tank { supply, amount } => {
                 let (count, amounts) = tanks.entry(format!("{supply:?}")).or_default();
                 *count = count.saturating_add(1);
                 let _ = amounts.insert(amount);

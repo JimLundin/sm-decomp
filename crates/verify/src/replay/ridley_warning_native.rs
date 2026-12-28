@@ -418,9 +418,9 @@ fn has_oam_run(image: &[u8], batch: &game::state::video::NmiBatch, count: usize)
                     .iter()
                     .zip(entries)
                     .enumerate()
-                    .all(|(offset, (raw, entry))| {
+                    .all(|(offset, (&raw, entry))| {
                         let at = start.saturating_add(offset);
-                        *raw == [entry.x, entry.y, entry.tile, entry.attributes]
+                        raw == [entry.x, entry.y, entry.tile, entry.attributes]
                             && oam_sprite_bits(high, at) == oam_sprite_bits(&batch.oam.high, offset)
                     })
             })

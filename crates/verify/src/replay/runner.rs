@@ -332,11 +332,12 @@ fn continue_checkpoint(
     checkpoint: &CutCheckpoint,
 ) -> Result<SaveWrite, Outcome> {
     let CutCheckpoint {
-        cut: start,
         saved,
         actual: projection,
+        ..
     } = checkpoint;
-    let failed = Outcome::CheckpointFailure { cut: *start };
+    let start = checkpoint.cut;
+    let failed = Outcome::CheckpointFailure { cut: start };
     let mut restored = Restored {
         production: proof
             .production
@@ -348,8 +349,9 @@ fn continue_checkpoint(
     let compared_suffix = proof
         .schedule
         .iter()
-        .filter(|cut| *cut > start)
-        .take_while(|cut| !matches!(suffix.stop, Some(boundary) if *cut == &boundary.cut));
+        .copied()
+        .filter(|&cut| cut > start)
+        .take_while(|&cut| !matches!(suffix.stop, Some(boundary) if cut == boundary.cut));
     let mut later = suffix
         .checkpoints
         .iter()
@@ -358,13 +360,13 @@ fn continue_checkpoint(
         .peekable();
     let boundary_failure = suffix.stop.map(|_| &failed);
     for cut in compared_suffix {
-        compared_restoration(&mut proof.inputs, &mut proof.expected, &mut restored, *cut).map_err(
+        compared_restoration(&mut proof.inputs, &mut proof.expected, &mut restored, cut).map_err(
             |failure| match boundary_failure {
                 Some(boundary) => boundary.clone(),
                 None => failure,
             },
         )?;
-        if let Some((ordinal, next)) = later.next_if(|(_, next)| &next.cut == cut)
+        if let Some((ordinal, next)) = later.next_if(|(_, next)| next.cut == cut)
             && let Some(saved_write) = joined_checkpoint(&mut restored, next)
         {
             let _ = joined.insert(ordinal, saved_write);
@@ -482,7 +484,7 @@ fn origin_checkpoint(
     if case.checkpoints == Checkpoints::Omitted {
         return Ok(None);
     }
-    let Start::CacheCut { frame } = &case.start else {
+    let &Start::CacheCut { frame } = &case.start else {
         return Ok(None);
     };
     if matches!(actual, ActualReader::StandingBody)
@@ -494,7 +496,7 @@ fn origin_checkpoint(
                 .declares(super::movement::LANDING_FLOOR)
             && frame.checked_add(1) == Some(case.end.cut_inclusive))
     {
-        capture_checkpoint(production, actual, *frame).map(Some)
+        capture_checkpoint(production, actual, frame).map(Some)
     } else {
         Ok(None)
     }

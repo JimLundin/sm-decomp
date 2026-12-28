@@ -452,19 +452,24 @@ pub(super) fn decode_tile(words: &[u16]) -> Option<data::assets::art::Tile> {
     let ([low, high], []) = words.as_chunks::<TILE_SIDE>() else {
         return None;
     };
-    let mut rows = [[0; TILE_SIDE]; TILE_SIDE];
-    for (row, (&low_byte, &high_byte)) in rows.iter_mut().zip(low.iter().zip(high)) {
-        let [a, b] = low_byte.to_le_bytes();
-        let [c, d] = high_byte.to_le_bytes();
-        *row = core::array::from_fn(|x| {
-            let bit = TILE_SIDE.wrapping_sub(x).wrapping_sub(1);
-            ((a >> bit) & 1)
-                | (((b >> bit) & 1) << 1)
-                | (((c >> bit) & 1) << 2)
-                | (((d >> bit) & 1) << 3)
-        });
-    }
-    Some(data::assets::art::Tile(rows))
+    let rows = Vec::from_iter(
+        low.iter()
+            .zip(high)
+            .map(|(&low_word, &high_word)| tile_row(low_word, high_word)),
+    );
+    Some(data::assets::art::Tile(rows.try_into().ok()?))
+}
+
+fn tile_row(low_word: u16, high_word: u16) -> [u8; TILE_SIDE] {
+    let [a, b] = low_word.to_le_bytes();
+    let [c, d] = high_word.to_le_bytes();
+    core::array::from_fn(|x| {
+        let bit = TILE_SIDE.wrapping_sub(x).wrapping_sub(1);
+        ((a >> bit) & 1)
+            | (((b >> bit) & 1) << 1)
+            | (((c >> bit) & 1) << 2)
+            | (((d >> bit) & 1) << 3)
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
