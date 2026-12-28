@@ -231,8 +231,14 @@ pub struct Rooms {
     rooms: Vec<Room>,
 }
 
+/// Decoded rooms with the address map their decoding recorded.
+pub struct LoadedRooms {
+    pub rooms: Rooms,
+    pub addresses: AddressMap,
+}
+
 impl Rooms {
-    pub fn load(rom: Lorom<'_>, keys: &[RoomKey]) -> Result<(Self, AddressMap), Refused> {
+    pub fn load(rom: Lorom<'_>, keys: &[RoomKey]) -> Result<LoadedRooms, Refused> {
         let map =
             RoomMap::new(keys.to_vec()).ok_or_else(|| Refused::new("room list", Why::Layout))?;
         let mut addresses = AddressMap::default();
@@ -244,7 +250,10 @@ impl Rooms {
                 Ok(decoded)
             })
             .collect::<Result<Vec<Room>, Refused>>()?;
-        Ok((Self { map, rooms }, addresses))
+        Ok(LoadedRooms {
+            rooms: Self { map, rooms },
+            addresses,
+        })
     }
 
     #[must_use]

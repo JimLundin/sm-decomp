@@ -217,7 +217,10 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
         BurstGroup::Last => track(&mut art, "last", 0xcd1b, &burst_colours)?,
         BurstGroup::Final => track(&mut art, "final", 0xce1b, &burst_colours)?,
     };
-    let (light, navigation) = crate::zebes::navigation_light(rom)?;
+    let crate::zebes::NavigationLight {
+        reference: light,
+        effect: navigation,
+    } = crate::zebes::navigation_light(rom)?;
     let scene = ExplosionScene {
         art: ArtSet("station".into()),
         space_palette: SpacePalette("navigation".into()),
