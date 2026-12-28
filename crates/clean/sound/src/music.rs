@@ -34,11 +34,11 @@ impl From<AdmittedSong<'_>> for SongState {
 
 pub(crate) fn turn(song: &mut AdmittedSong<'_>) {
     let AdmittedSong { tracks, mix } = song;
-    for track in tracks.iter_mut() {
-        if track.state.progress(track.graph, mix) == Pass::RootCompleted {
-            restart(tracks, mix);
-            break;
-        }
+    if tracks
+        .iter_mut()
+        .any(|track| track.state.progress(track.graph, mix) == Pass::RootCompleted)
+    {
+        restart(tracks, mix);
     }
     for track in tracks {
         track.state.advance_ramp();
@@ -221,8 +221,8 @@ impl TrackState {
             }
             &MusicEvent::Timbre(timbre) => self.timbre = timbre,
             &MusicEvent::Offset(offset) => self.offset = offset,
-            &MusicEvent::MasterLoudness(value) => mix.master = Loudness(fractional(value)),
-            &MusicEvent::Percussion(set) => mix.percussion = set,
+            &MusicEvent::MasterLoudness(value) => mix.set_master(Loudness(fractional(value))),
+            &MusicEvent::Percussion(set) => mix.choose_percussion(set),
             &MusicEvent::EchoMix {
                 ref voices,
                 left,
@@ -296,6 +296,14 @@ struct EchoSpace {
 }
 
 impl SongMix {
+    const fn set_master(&mut self, master: Loudness) {
+        self.master = master;
+    }
+
+    const fn choose_percussion(&mut self, set: u16) {
+        self.percussion = set;
+    }
+
     fn set_echo_mix(&mut self, voices: &BTreeSet<VoiceId>, EchoLevels { left, right }: EchoLevels) {
         self.echo_voices.clone_from(voices);
         self.echo_left = fractional(left);

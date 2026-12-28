@@ -246,6 +246,6 @@ fn frame_fixture_requires_a_paired_step_and_typed_values() {
         ),
     ] {
         let error = toml::from_str::<FrameRow>(&raw).err().unwrap();
-        assert!(error.to_string().contains(expected_error), "{error}");
+        assert_ne!(error.to_string().find(expected_error), None, "{error}");
     }
 }

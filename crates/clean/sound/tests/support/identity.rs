@@ -1,6 +1,6 @@
 use super::{
-    BTreeSet, EffectVoiceId, MusicEvent, ONE_EFFECT_TURN, ONE_MUSIC_TURN, SongFixture, VoiceId,
-    content, effect_fixture, effect_state, play, song, vectors,
+    BTreeSet, EffectVoiceId, MusicEvent, ONE_EFFECT_TURN, ONE_MUSIC_TURN, SongFixture, State,
+    VoiceId, content, effect_fixture, effect_state, play, song, vectors,
 };
 #[test]
 fn every_echo_subset_leaves_effect_ownership_alone() {
@@ -40,8 +40,10 @@ fn every_echo_subset_leaves_effect_ownership_alone() {
                 .filter(|(i, _)| mask & (1 << i) != 0)
                 .map(|(_, &v)| v),
         );
-        let mut state = effect_state(&fixture, mix);
-        state.song = song.clone();
+        let mut state = State {
+            song: song.clone(),
+            ..effect_state(&fixture, mix)
+        };
         state.song.mix.echo_voices.clone_from(&selected);
         state.reservations.clone_from(&reservations);
         let retained_song = state.song.clone();
