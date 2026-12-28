@@ -107,7 +107,7 @@ fn content() -> Content {
             eyes: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
             baby: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
             caret: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
-            full: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
+            full: render::Palette::BLACK,
             sets: enum_map::enum_map! {
                 _ => scenes::intro::DissolveSets {
                     dims: Vec::new(),
@@ -1054,7 +1054,7 @@ fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
 fn first_work_cannot_bypass_route_and_blank_level() {
     let content = crate::production::played::tests::content();
     for entry in refused_entries() {
-        let goal = render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]);
+        let goal = render::Palette::BLACK;
         assert_eq!(entry.clone().begin(&content.start, goal), Err(entry));
     }
 }
