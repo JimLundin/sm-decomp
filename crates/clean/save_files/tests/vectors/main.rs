@@ -397,22 +397,20 @@ impl TryFrom<VectorInput> for Vector {
             return Err("expected at least one fact in want");
         }
         let action = match (input.action, input.frames, input.row, input.want) {
-            (Some(AuthoredAction::Work(steps)), None, None, None) => Action::Work(steps.work),
+            (Some(AuthoredAction::Work(steps)), None, None, None) => Ok(Action::Work(steps.work)),
             (Some(AuthoredAction::Single(action)), None, None, Some(want)) => {
-                Action::Single(action, want)
+                Ok(Action::Single(action, want))
             }
-            (None, Some(frames), Some(row), want) => Action::Observed {
+            (None, Some(frames), Some(row), want) => Ok(Action::Observed {
                 at: input.entries.first().oracle_stop(),
                 row,
                 _frames: frames,
                 want,
-            },
-            _ => {
-                return Err(
-                    "expected paired work, an action with expectations, or an observation row with frames",
-                );
-            }
-        };
+            }),
+            _ => Err(
+                "expected paired work, an action with expectations, or an observation row with frames",
+            ),
+        }?;
         Ok(Self {
             id: input.id,
             action,
@@ -466,10 +464,10 @@ fn area_code(name: &str) -> u16 {
 }
 
 fn button_named(name: &str) -> Binding {
-    let Some(button) = ControllerButton::from_name(name) else {
-        panic!("unknown button {name}");
-    };
-    Binding::Button(button)
+    match ControllerButton::from_name(name) {
+        Some(button) => Binding::Button(button),
+        None => panic!("unknown button {name}"),
+    }
 }
 
 fn button_name(binding: Binding) -> String {
@@ -508,7 +506,7 @@ enum ShownSetting {
 fn settings_named(names: &[ShownSetting]) -> Settings {
     let on = |wanted| names.contains(&wanted);
     let special = |name| {
-        if on(name) {
+        if names.contains(&name) {
             SpecialSetting::On
         } else {
             SpecialSetting::Off
@@ -569,37 +567,35 @@ fn run_words(run: &RunFields) -> EncodedRun {
         !run.has_unencoded_words(),
         "only a working profile gives unencoded words"
     );
-    let mut words = Vec::from_iter(std::iter::repeat_n(0, PAYLOAD_WORDS));
-    for (at, value) in [
-        (fixture::ENERGY, run.energy),
-        (fixture::CAPACITY, run.capacity),
-        (
-            fixture::DESTINATION,
-            Some(destination_code(
-                run.destination.as_deref().unwrap_or("Intro"),
-            )),
-        ),
-        (
-            fixture::AREA,
-            Some(area_code(run.area.as_deref().unwrap_or("Crateria"))),
-        ),
-        (fixture::STATION, run.station),
-        (fixture::KEPT_PROFILE, run.kept_profile),
-        (fixture::PLACEMENT_DISABLED, run.placement_disabled),
-        (fixture::STARTUP_WORD, run.startup_word),
-        (fixture::EVENT, run.event),
-        (fixture::BOSS, run.boss),
-        (fixture::ITEM_COUNT, run.item_count),
-        (fixture::MAP, run.map),
-        (fixture::TAIL, run.tail),
-    ] {
-        words[at] = value.unwrap_or(0);
-    }
-    payload_of(words)
+    payload_of((0..PAYLOAD_WORDS).map(|at| run_word(run, at)).collect())
 }
 
+fn run_word(run: &RunFields, at: usize) -> u16 {
+    match at {
+        fixture::ENERGY => run.energy,
+        fixture::CAPACITY => run.capacity,
+        fixture::DESTINATION => Some(destination_code(
+            run.destination.as_deref().unwrap_or("Intro"),
+        )),
+        fixture::AREA => Some(area_code(run.area.as_deref().unwrap_or("Crateria"))),
+        fixture::STATION => run.station,
+        fixture::KEPT_PROFILE => run.kept_profile,
+        fixture::PLACEMENT_DISABLED => run.placement_disabled,
+        fixture::STARTUP_WORD => run.startup_word,
+        fixture::EVENT => run.event,
+        fixture::BOSS => run.boss,
+        fixture::ITEM_COUNT => run.item_count,
+        fixture::MAP => run.map,
+        fixture::TAIL => run.tail,
+        _ => None,
+    }
+    .unwrap_or(0)
+}
+
+const NO_SELECTION: [u16; 2] = [u16::MAX, u16::MAX];
+
 fn pair_of(words: Option<[u16; 2]>) -> CheckPair {
-    let [sum, complement] = words.unwrap_or([0, 0]);
+    let [sum, complement] = words.unwrap_or_default();
     CheckPair { sum, complement }
 }
 
@@ -642,7 +638,7 @@ impl Setup {
     }
 
     fn cartridge(&self) -> Cartridge {
-        let [slot_word, check_word] = self.selection.unwrap_or([u16::MAX, u16::MAX]);
+        let [slot_word, check_word] = self.selection.unwrap_or(NO_SELECTION);
         let fill = self.retained_fill.unwrap_or(0);
         Cartridge {
             slots: EnumMap::from_fn(|slot| record_of(self.spec(slot))),
@@ -807,31 +803,36 @@ fn trimmed(payload: &EncodedRun) -> Vec<u16> {
     let Some(last) = words.iter().rposition(|&word| word != 0) else {
         return Vec::new();
     };
-    words[..=last].to_vec()
+    words.iter().take(last.saturating_add(1)).copied().collect()
 }
 
 fn cleared_slots(before: &Cartridge, after: &Cartridge) -> Vec<String> {
     EnumMap::<Slot, ()>::default()
         .into_iter()
         .map(|(slot, ())| slot)
-        .filter(|&slot| {
-            let was = &before.slots[slot].payload;
-            let is = &after.slots[slot].payload;
-            was != is && is == &EncodedRun::zeroed()
-        })
+        .filter(|&slot| is_cleared(&before.slots[slot].payload, &after.slots[slot].payload))
         .map(slot_name)
         .collect()
 }
 
+fn is_cleared(was: &EncodedRun, is: &EncodedRun) -> bool {
+    was != is && is == &EncodedRun::zeroed()
+}
+
 fn check_words(before: &Cartridge, after: &Cartridge) -> CheckWords {
-    if before.slots.iter().all(|(slot, was)| {
-        let is = &after.slots[slot];
-        was.primary == is.primary && was.mirror == is.mirror
-    }) {
+    if before
+        .slots
+        .iter()
+        .all(|(slot, was)| has_same_checks(was, &after.slots[slot]))
+    {
         CheckWords::Preserved
     } else {
         CheckWords::Changed
     }
+}
+
+fn has_same_checks(was: &SlotRecord, is: &SlotRecord) -> bool {
+    was.primary == is.primary && was.mirror == is.mirror
 }
 
 fn observe_cartridge(facts: Facts, before: &Cartridge, after: &Cartridge) -> Facts {
@@ -875,7 +876,7 @@ fn read(vector: &Vector, times: usize) -> Facts {
     let receipts: Vec<ReadReceipt> = (0..times)
         .map(|_| owner.read_slot(vector.setup.slot()).unwrap())
         .collect();
-    let receipt = &receipts[0];
+    let receipt = receipts.first().expect("the slot is read at least once");
     let receipt_facts = Facts {
         read: Some(SlotRead::of(receipt)),
         second_read: receipts.get(1).map(SlotRead::of),

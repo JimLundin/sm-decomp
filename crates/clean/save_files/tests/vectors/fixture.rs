@@ -8,7 +8,7 @@ use save_files::{
 };
 use types::file_select::Slot;
 use types::options::{Language, Settings, SpecialSetting};
-use types::save_files::{Binding, ExploredCells, OpaqueValue};
+use types::save_files::{Binding, ExploredCells, MAP_BYTES, OpaqueValue};
 use types::supplies::{Selectable, Stock};
 use types::{Area, BossKind, Event, Set, StationId};
 
@@ -225,13 +225,31 @@ fn progress_of(words: &[u16; PAYLOAD_WORDS]) -> Progress {
 }
 
 pub(crate) fn kept_map_byte(maps: &EnumMap<Area, ExploredCells>) -> u8 {
-    maps[Area::Crateria].as_slice()[MAP_BYTE]
+    maps[Area::Crateria]
+        .as_slice()
+        .get(MAP_BYTE)
+        .copied()
+        .expect("a map holds the kept byte")
 }
 
 pub(crate) fn map_with(byte: u8) -> ExploredCells {
-    let mut map = ExploredCells::zeroed();
-    map.as_mut_slice()[MAP_BYTE] = byte;
-    map
+    ExploredCells::new(
+        (0..MAP_BYTES)
+            .map(|at| match at {
+                MAP_BYTE => byte,
+                _ => 0,
+            })
+            .collect(),
+    )
+    .expect("a whole map")
+}
+
+fn kept_map(area: Area, blank: ExploredCells, byte: u8) -> ExploredCells {
+    if area == Area::Crateria {
+        map_with(byte)
+    } else {
+        blank
+    }
 }
 
 impl SaveFormat for Fixture {
@@ -274,9 +292,8 @@ impl SaveFormat for Fixture {
             .as_slice()
             .try_into()
             .expect("a complete save payload");
-        let mut maps = blank_maps();
         let [map_byte, _] = words[MAP].to_le_bytes();
-        maps[Area::Crateria] = map_with(map_byte);
+        let maps = blank_maps().map(|area, blank| kept_map(area, blank, map_byte));
         RunSnapshot {
             profile: profile_of(words),
             progress: progress_of(words),
@@ -300,7 +317,7 @@ impl SaveFormat for Fixture {
             check_word: reader.word(),
         };
         let bytes = RetainedBytes::new(reader.take(save_files::RETAINED_BYTES).to_vec());
-        let spare_words = [(); SPARE_WORDS].map(|()| reader.word());
+        let spare_words = [0_u16; SPARE_WORDS].map(|_| reader.word());
         let records = SLOTS.map(|_| reader.record());
         Cartridge {
             slots: EnumMap::from_array(records),
@@ -314,35 +331,39 @@ impl SaveFormat for Fixture {
     }
 
     fn image(&self, cartridge: &Cartridge) -> BatteryImage {
-        let mut bytes = cartridge.mark.0.to_vec();
-        push_words(
-            &mut bytes,
-            &[
-                cartridge.selection.slot_word,
-                cartridge.selection.check_word,
-            ],
-        );
-        bytes.extend(cartridge.retained.bytes.as_slice());
-        push_words(&mut bytes, &cartridge.retained.spare_words);
-        for slot in SLOTS {
-            let record = &cartridge.slots[slot];
-            push_words(&mut bytes, record.payload.as_slice());
-            push_words(
-                &mut bytes,
-                &[
-                    record.primary.sum,
-                    record.primary.complement,
-                    record.mirror.sum,
-                    record.mirror.complement,
-                ],
-            );
-        }
+        let selection = le_bytes(&[
+            cartridge.selection.slot_word,
+            cartridge.selection.check_word,
+        ]);
+        let slots = SLOTS
+            .iter()
+            .flat_map(|&slot| record_bytes(&cartridge.slots[slot]));
+        let bytes = cartridge
+            .mark
+            .0
+            .iter()
+            .copied()
+            .chain(selection)
+            .chain(cartridge.retained.bytes.as_slice().iter().copied())
+            .chain(le_bytes(&cartridge.retained.spare_words))
+            .chain(slots)
+            .collect();
         BatteryImage::new(bytes).unwrap()
     }
 }
 
-fn push_words(bytes: &mut Vec<u8>, words: &[u16]) {
-    bytes.extend(words.iter().flat_map(|word| word.to_le_bytes()));
+fn le_bytes(words: &[u16]) -> Vec<u8> {
+    words.iter().flat_map(|word| word.to_le_bytes()).collect()
+}
+
+fn record_bytes(record: &SlotRecord) -> Vec<u8> {
+    let checks = [
+        record.primary.sum,
+        record.primary.complement,
+        record.mirror.sum,
+        record.mirror.complement,
+    ];
+    [le_bytes(record.payload.as_slice()), le_bytes(&checks)].concat()
 }
 
 struct Reader<'a> {
@@ -351,8 +372,9 @@ struct Reader<'a> {
 
 impl<'a> Reader<'a> {
     fn take(&mut self, count: usize) -> &'a [u8] {
-        let Some((taken, rest)) = self.bytes.split_at_checked(count) else {
-            panic!("the image ends before {count} more bytes");
+        let (taken, rest) = match self.bytes.split_at_checked(count) {
+            Some(parts) => parts,
+            None => panic!("the image ends before {count} more bytes"),
         };
         self.bytes = rest;
         taken
