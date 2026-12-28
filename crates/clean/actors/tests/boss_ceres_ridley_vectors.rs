@@ -91,9 +91,9 @@ use actors::population::contact::Her;
 use actors::population::inputs::GameFrames;
 use actors::population::inputs::Inputs;
 use actors::population::roster::{
-    ActorAction, ActorTurn, ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor,
+    ActorAction, ActorTurn, ActorsFrame, DoorRules, FlybyRequests, FrameHit, FrameStart, HeadActor,
     HerPresence, PlacedWalls, RoomActor, ShakeUnderWay, ShownColours, StationActor, StationActors,
-    StationProgress,
+    StationProgress, StationTurn,
 };
 use actors::population::rules::Rules;
 use actors::population::stage::{
@@ -2613,6 +2613,13 @@ fn check_warning(
     }
 }
 
+fn case_result(failure: Option<String>) -> Result<(), String> {
+    match failure {
+        Some(problem) => Err(problem),
+        None => Ok(()),
+    }
+}
+
 fn check(vector: &Vector, reference: &WarningReference) -> Option<String> {
     match (
         &vector.after,
@@ -3535,13 +3542,8 @@ fn every_vector_passes() {
             },
         ))
         .expect("every vector case passes");
-    let _ = vector_file::check_cases(file.later_cases().map(|failure| {
-        let Some(problem) = failure else {
-            return Ok(());
-        };
-        Err(problem)
-    }))
-    .expect("every vector case passes");
+    let _ = vector_file::check_cases(file.later_cases().map(case_result))
+        .expect("every vector case passes");
     let vectors = &file.vector;
     assert_eq!(vectors.len(), 387);
     assert_eq!(
@@ -3558,12 +3560,11 @@ fn every_vector_passes() {
             .count(),
         12
     );
-    let _ = vector_file::check_cases(vectors.iter().map(|vector| {
-        let Some(failure) = check(vector, &file.warning_reference) else {
-            return Ok(());
-        };
-        Err(failure)
-    }))
+    let _ = vector_file::check_cases(
+        vectors
+            .iter()
+            .map(|vector| case_result(check(vector, &file.warning_reference))),
+    )
     .expect("every vector case passes");
 }
 
@@ -4316,9 +4317,12 @@ impl StationVector {
     fn advance(&self, actors: &StationActors, start: &FrameStart) -> StationAdvance {
         let after_draw = self.after.random;
         let quiet = OwnTurnRow::default();
-        let frame = actors.take_turns_with(
+        let taken = actors.take_turns_with(
             start,
-            (&Rules::default(), &door_fixture::reference()),
+            DoorRules {
+                rules: &Rules::default(),
+                program: &door_fixture::reference(),
+            },
             |at, actor, random| {
                 let row = self
                     .actors
@@ -4329,10 +4333,13 @@ impl StationVector {
                 Some(vector_turn(at, actor, turn, drew))
             },
         );
-        let (candidate, observed_frame) = frame.expect("each fixture provides the non-door result");
+        let StationTurn {
+            actors: candidate,
+            frame,
+        } = taken.expect("each fixture provides the non-door result");
         StationAdvance {
             actors: candidate,
-            frame: observed_frame,
+            frame,
         }
     }
 

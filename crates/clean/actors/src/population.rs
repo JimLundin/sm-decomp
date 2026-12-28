@@ -25,7 +25,7 @@ use crate::population::roster::{
     WarningGlowUpdate,
 };
 use crate::population::rules::Rules;
-use crate::population::supplementary::SupplementaryActors;
+use crate::population::supplementary::{SupplementaryActors, SupplementaryTurn};
 use crate::shaft::lights::{Lights, LightsInputs};
 use crate::shaft::overlay::{OverlayProgram, OverlayTurn, turn_shaft_overlay};
 use crate::slots::Slot;
@@ -98,25 +98,33 @@ pub fn take_population_turn(
         |at, actor, _, hit| turns.answer(at, actor, hit),
     )?;
     let overlay = station.overlay();
-    let mut blocking = station.blocking.clone();
-    let mut sound_offers = collect_sound_offers(&station);
-    let selected = match scope {
-        PopulationScope::Room => {
-            let turn = supplementary.turn(start.presence);
-            blocking.extend(turn.blocking);
-            sound_offers.turns.extend(turn.deferred);
-            Some(turn.candidate)
-        }
-        PopulationScope::RidleyFlyby => None,
-    };
-    Some(PopulationFrame {
+    let frame = PopulationFrame {
         actors: updated_actors,
+        blocking: station.blocking.clone(),
+        sound_offers: collect_sound_offers(&station),
         station,
-        supplementary: selected,
-        blocking,
-        sound_offers,
+        supplementary: None,
         overlay,
+    };
+    Some(match scope {
+        PopulationScope::Room => frame.with_room_turn(supplementary.turn(start.presence)),
+        PopulationScope::RidleyFlyby => frame,
     })
+}
+
+impl PopulationFrame {
+    fn with_room_turn(self, turn: SupplementaryTurn) -> Self {
+        let offers = self.sound_offers;
+        Self {
+            blocking: self.blocking.into_iter().chain(turn.blocking).collect(),
+            sound_offers: PopulationSoundOffers {
+                turns: offers.turns.into_iter().chain(turn.deferred).collect(),
+                ..offers
+            },
+            supplementary: Some(turn.candidate),
+            ..self
+        }
+    }
 }
 
 fn collect_sound_offers(station: &ActorsFrame) -> PopulationSoundOffers {
@@ -206,24 +214,25 @@ fn head_turn(
             *ridley = run.ridley;
             ridley_turn(at, run, inputs)
         }
-        HeadActor::Warning { state, .. } => {
-            let warning = inputs.warning?;
-            *state = warning.state;
-            ActorTurn {
-                at,
-                action: ActorAction::Warning {
-                    defeat: warning.defeat,
-                    sound: warning.sound,
-                },
-                colours: match warning.glow {
-                    WarningGlowUpdate::Keep => Vec::new(),
-                    WarningGlowUpdate::Publish => ::std::vec::Vec::from([ShownColours::Glow]),
-                },
-                hit: None,
-            }
-        }
+        HeadActor::Warning { state, .. } => warning_turn(at, state, inputs.warning?),
     };
     Some(turn)
+}
+
+fn warning_turn(at: Slot, state: &mut WarningState, warning: WarningTurn) -> ActorTurn {
+    *state = warning.state;
+    ActorTurn {
+        at,
+        action: ActorAction::Warning {
+            defeat: warning.defeat,
+            sound: warning.sound,
+        },
+        colours: match warning.glow {
+            WarningGlowUpdate::Keep => Vec::new(),
+            WarningGlowUpdate::Publish => ::std::vec::Vec::from([ShownColours::Glow]),
+        },
+        hit: None,
+    }
 }
 
 struct PictureCues {
