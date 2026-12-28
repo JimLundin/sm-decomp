@@ -297,14 +297,16 @@ pub struct ActorsFrame {
     pub random: u16,
 }
 
-pub(super) struct DoorRules<'a> {
-    pub(super) rules: &'a Rules,
-    pub(super) program: &'a DoorProgram,
+#[derive(Clone, Copy, Debug)]
+pub struct DoorRules<'a> {
+    pub rules: &'a Rules,
+    pub program: &'a DoorProgram,
 }
 
-pub(super) struct StationTurn {
-    pub(super) actors: StationActors,
-    pub(super) frame: ActorsFrame,
+#[derive(Debug)]
+pub struct StationTurn {
+    pub actors: StationActors,
+    pub frame: ActorsFrame,
 }
 
 struct ContactStart {
@@ -776,16 +778,12 @@ impl StationActors {
     pub fn take_turns_with(
         &self,
         start: &FrameStart,
-        door_rules: (&Rules, &DoorProgram),
-        mut turn_actor: impl FnMut(Slot, &StationActor, u16) -> Option<ActorTurn>,
-    ) -> Option<(Self, ActorsFrame)> {
-        let (rules, program) = door_rules;
-        self.take_turns(
-            start,
-            DoorRules { rules, program },
-            |at, actor, random, _| turn_actor(at, actor, random),
-        )
-        .map(|turn| (turn.actors, turn.frame))
+        door_rules: DoorRules<'_>,
+        mut turn: impl FnMut(Slot, &StationActor, u16) -> Option<ActorTurn>,
+    ) -> Option<StationTurn> {
+        self.take_turns(start, door_rules, |at, actor, random, _| {
+            turn(at, actor, random)
+        })
     }
 
     pub(super) fn take_turns(

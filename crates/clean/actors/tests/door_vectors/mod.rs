@@ -9,7 +9,9 @@ use actors::door::{
     DoorVariant, OpeningSound, Presentation, RidleyDraw, Run,
 };
 use actors::population::inputs::Inputs;
-use actors::population::roster::{FrameStart, HerPresence, StationProgress};
+use actors::population::roster::{
+    DoorRules, FrameStart, HerPresence, StationProgress, StationTurn,
+};
 use collision::DoorContact;
 use core::num::NonZeroU16;
 use render::budget;
@@ -861,8 +863,18 @@ impl Opportunity {
             }
         } else {
             let start = self.start(default_her);
-            let (next, frame) = actors
-                .take_turns_with(&start, (&content.rules, &content.program), |_, _, _| None)
+            let StationTurn {
+                actors: next,
+                frame,
+            } = actors
+                .take_turns_with(
+                    &start,
+                    DoorRules {
+                        rules: &content.rules,
+                        program: &content.program,
+                    },
+                    |_, _, _| None,
+                )
                 .unwrap();
             let [turn]: [Run; 1] = frame.door_runs().try_into().unwrap();
             Receipt { actors: next, turn }
