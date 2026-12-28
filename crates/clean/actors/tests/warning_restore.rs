@@ -86,31 +86,13 @@ fn admitted(programs: &[WarningEnglishProgram]) -> Vec<WarningEnglishProgram> {
         .collect()
 }
 
-#[test]
-fn accepts_saved_art_and_english_progress_within_the_current_content() {
-    let english = english();
-    let content = content(&english, None);
-    let running = |cursor| WarningPhase::Typing(WarningTypingProgress::Running(cursor));
-    let cell = Cursor {
-        at: At::On(StepIndex(0)),
-        hold: Frames::of::<3>(),
-        counter: None,
-    };
-    let valid = [
-        WarningPhase::WarningReady,
-        WarningPhase::SettingArt(WarningArtProgress::new(1, 2).unwrap()),
-        WarningPhase::Heading(HeadingHold::FULL),
-        running(clip::START),
-        running(cell),
-        running(Cursor {
-            hold: Frames::ONE,
-            ..cell
-        }),
-        WarningPhase::EscapeReady,
-        WarningPhase::Escape,
-    ];
-    let invalid = [
-        WarningPhase::SettingArt(WarningArtProgress::new(2, 3).unwrap()),
+const fn running(cursor: Cursor) -> WarningPhase {
+    WarningPhase::Typing(WarningTypingProgress::Running(cursor))
+}
+
+const fn refused_typing(art: WarningPhase, cell: Cursor) -> [WarningPhase; 7] {
+    [
+        art,
         running(Cursor {
             at: At::Before(StepIndex(1)),
             ..clip::START
@@ -135,34 +117,48 @@ fn accepts_saved_art_and_english_progress_within_the_current_content() {
             counter: Times::new(1),
             ..cell
         }),
+    ]
+}
+
+#[test]
+fn accepts_saved_art_and_english_progress_within_the_current_content() {
+    let english = english();
+    let content = content(&english, None);
+    let cell = Cursor {
+        at: At::On(StepIndex(0)),
+        hold: Frames::of::<3>(),
+        counter: None,
+    };
+    let valid = [
+        WarningPhase::WarningReady,
+        WarningPhase::SettingArt(WarningArtProgress::new(1, 2).unwrap()),
+        WarningPhase::Heading(HeadingHold::FULL),
+        running(clip::START),
+        running(cell),
+        running(Cursor {
+            hold: Frames::ONE,
+            ..cell
+        }),
+        WarningPhase::EscapeReady,
+        WarningPhase::Escape,
     ];
+    let invalid = refused_typing(
+        WarningPhase::SettingArt(WarningArtProgress::new(2, 3).unwrap()),
+        cell,
+    );
     assert_eq!(accepted(&content, &valid), valid);
     assert_eq!(refused(&content, &invalid), invalid);
 }
 
-#[test]
-fn accepts_an_armed_subtitle_only_at_its_start_with_an_admitted_delay() {
-    let english = english();
-    let subtitle = WarningSubtitle::new(Frames::of::<3>(), Vec::from([LETTER]));
-    let with_subtitle = content(&english, Some(&subtitle));
-    let wait = |text| WarningPhase::SubtitleWait {
+const fn armed_wait(text: Cursor) -> WarningPhase {
+    WarningPhase::SubtitleWait {
         subtitle: text,
         english: clip::START,
-    };
-    let armed = subtitle.start();
-    let armed_waits = [
-        wait(armed),
-        wait(Cursor {
-            hold: Frames::ONE,
-            ..armed
-        }),
-    ];
-    assert_eq!(accepted(&with_subtitle, &armed_waits), armed_waits);
-    assert_eq!(
-        refused(&content(&english, None), &[wait(armed)]),
-        [wait(armed)]
-    );
-    let stale_waits = [
+    }
+}
+
+fn stale_subtitle_waits(armed: Cursor) -> [WarningPhase; 4] {
+    [
         Cursor {
             hold: Frames::of::<4>(),
             ..armed
@@ -181,7 +177,28 @@ fn accepts_an_armed_subtitle_only_at_its_start_with_an_admitted_delay() {
             ..armed
         },
     ]
-    .map(wait);
+    .map(armed_wait)
+}
+
+#[test]
+fn accepts_an_armed_subtitle_only_at_its_start_with_an_admitted_delay() {
+    let english = english();
+    let subtitle = WarningSubtitle::new(Frames::of::<3>(), Vec::from([LETTER]));
+    let with_subtitle = content(&english, Some(&subtitle));
+    let armed = subtitle.start();
+    let armed_waits = [
+        armed_wait(armed),
+        armed_wait(Cursor {
+            hold: Frames::ONE,
+            ..armed
+        }),
+    ];
+    assert_eq!(accepted(&with_subtitle, &armed_waits), armed_waits);
+    assert_eq!(
+        refused(&content(&english, None), &[armed_wait(armed)]),
+        [armed_wait(armed)]
+    );
+    let stale_waits = stale_subtitle_waits(armed);
     assert_eq!(refused(&with_subtitle, &stale_waits), stale_waits);
     let held_english = [WarningPhase::SubtitleWait {
         subtitle: armed,
