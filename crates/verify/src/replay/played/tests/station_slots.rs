@@ -207,7 +207,7 @@ fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(
                 )?),
             })
         })
-        .collect::<Result<Vec<_>, Outcome>>()?;
+        .collect::<Result<Vec<ObservedOccupant>, Outcome>>()?;
     expected.extend(
         crate::replay::played::steam::slots(wram)?
             .into_iter()

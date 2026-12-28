@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::{
     DrawComparison, Lane, OAM_SPRITES, Outcome, PictureVideos, RoomVideo, SpritePicture, Turn,
 };

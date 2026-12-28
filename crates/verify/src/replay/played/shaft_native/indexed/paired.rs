@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::{PictureScope, Selection, check_hall_publication, picture};
 use crate::replay::played::room;
 use crate::replay::{
@@ -470,7 +472,10 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
     let fixture = tests::RoomFixture::load()?;
     let (mut run, mut rows, previous) = fixture.start("any-ceres-arrival", 0)?;
     let controller = seed_controller(&previous)?;
-    assert!(run.view()?.state.arrival.preparing());
+    assert_eq!(
+        run.view()?.state.arrival.arrival.room_preparation(),
+        types::RoomPreparation::Preparing
+    );
     run.paired_gameplay = Some(Witness::new(&run, 0, None)?);
     let initial = run.view()?.video.video.memory.clone();
     let initial_light = run.view()?.video.video.committed.brightness;
@@ -504,7 +509,10 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
         }
         cursor.finish(current);
     }
-    assert!(!run.view()?.state.arrival.preparing());
+    assert_ne!(
+        run.view()?.state.arrival.arrival.room_preparation(),
+        types::RoomPreparation::Preparing
+    );
     assert_ne!(run.view()?.video.standard_objects(), None);
     assert_ne!(run.view()?.video.video.memory.vram, initial.vram);
     assert_ne!(run.view()?.video.video.committed.brightness, initial_light);

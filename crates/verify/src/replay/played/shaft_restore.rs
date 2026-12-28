@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::rows::RowLocation;
 use super::{Run, open_rows, ordinary, read_lock};
 use crate::replay::result::Outcome;
