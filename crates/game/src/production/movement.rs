@@ -24,10 +24,10 @@ pub struct MovementInputs {
 
 impl MovementInputs {
     #[must_use]
-    pub fn frame<'a>(
-        &self,
-        cannon_heading: &'a dyn Fn(Pose) -> Option<FiringDirection>,
-    ) -> player::movement::MovementFrame<'a> {
+    pub fn frame(
+        self,
+        cannon_heading: &dyn Fn(Pose) -> Option<FiringDirection>,
+    ) -> player::movement::MovementFrame<'_> {
         player::movement::MovementFrame {
             sprite_before_movement: self.sprite_before_movement,
             cinematic: self.cinematic,
