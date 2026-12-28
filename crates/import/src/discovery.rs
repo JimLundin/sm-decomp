@@ -327,12 +327,15 @@ impl<'a> SceneReader<'a> {
 }
 
 fn duration(read: Reader<'_>, clip: &Clip) -> Result<u16, Refused> {
+    let first = clip.first.hold.get();
     clip.rest
         .iter()
-        .try_fold(clip.first.hold.get(), |sum, frame| {
-            sum.checked_add(frame.hold.get())
-                .ok_or_else(|| read.record("discovery clip duration").refused(Why::Range))
-        })
+        .try_fold(first, |sum, &frame| add_hold(read, sum, frame))
+}
+
+fn add_hold(read: Reader<'_>, sum: u16, frame: Frame) -> Result<u16, Refused> {
+    sum.checked_add(frame.hold.get())
+        .ok_or_else(|| read.record("discovery clip duration").refused(Why::Range))
 }
 
 fn shifted(read: Reader<'_>, point: RoomPoint, offset: RoomPoint) -> Result<RoomPoint, Refused> {
@@ -348,19 +351,50 @@ fn shifted(read: Reader<'_>, point: RoomPoint, offset: RoomPoint) -> Result<Room
 }
 
 fn check_flight(read: Reader<'_>, start: RoomPoint, flight: &Flight) -> Result<(), Refused> {
-    let mut at = start;
     let Offset(drift) = flight.drift;
-    for &Offset(step) in &flight.path {
-        at = shifted(
-            read,
-            at,
-            Pair {
-                x: Coord(drift),
-                y: Coord(step),
-            },
-        )?;
-    }
+    let _end = flight
+        .path
+        .iter()
+        .try_fold(start, |at, &Offset(step)| moved(read, at, drift, step))?;
     Ok(())
+}
+
+fn moved(read: Reader<'_>, at: RoomPoint, drift: i32, step: i32) -> Result<RoomPoint, Refused> {
+    shifted(
+        read,
+        at,
+        Pair {
+            x: Coord(drift),
+            y: Coord(step),
+        },
+    )
+}
+
+fn fragment_content(
+    read: Reader<'_>,
+    palette: PaletteRef,
+    Fragment { anchor, flight }: Fragment,
+) -> Result<FragmentContent, Refused> {
+    let admitted = flight.checked(palette, read)?;
+    Ok(FragmentContent {
+        anchor,
+        sprite: admitted.sprite,
+        drift: admitted.drift,
+        track: admitted.track,
+    })
+}
+
+fn droplet_content(
+    read: Reader<'_>,
+    palette: PaletteRef,
+    flight: Flight,
+) -> Result<DropletContent, Refused> {
+    let admitted = flight.checked(palette, read)?;
+    Ok(DropletContent {
+        sprite: admitted.sprite,
+        drift: admitted.drift,
+        track: admitted.track,
+    })
 }
 
 pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
@@ -399,26 +433,11 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
         baby: pulse.program(palette_ref, Step::Goto(StepIndex(0))),
         fragments: fragments
             .into_iter()
-            .map(|Fragment { anchor, flight }| {
-                let admitted = flight.checked(palette_ref, scene_reader.read)?;
-                Ok(FragmentContent {
-                    anchor,
-                    sprite: admitted.sprite,
-                    drift: admitted.drift,
-                    track: admitted.track,
-                })
-            })
+            .map(|fragment| fragment_content(scene_reader.read, palette_ref, fragment))
             .collect::<Result<Vec<FragmentContent>, Refused>>()?,
         droplets: drops
             .into_iter()
-            .map(|flight| {
-                let admitted = flight.checked(palette_ref, scene_reader.read)?;
-                Ok(DropletContent {
-                    sprite: admitted.sprite,
-                    drift: admitted.drift,
-                    track: admitted.track,
-                })
-            })
+            .map(|flight| droplet_content(scene_reader.read, palette_ref, flight))
             .collect::<Result<Vec<DropletContent>, Refused>>()?,
         splash: splash.program(palette_ref, Step::End),
         hatch_sound,
