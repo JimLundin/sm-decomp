@@ -425,7 +425,10 @@ impl State {
             .video
             .transfer_samus_tiles(uploads)
             .map_err(Fault::SamusTileUpload)?;
-        room_video.video.batch.samus_tiles = crate::state::video::SamusTileUploads::default();
+        room_video
+            .video
+            .batch
+            .queue_samus_tiles(crate::state::video::SamusTileUploads::default());
         Ok(())
     }
 
@@ -497,7 +500,7 @@ impl State {
         self.sender = effects.sender.into_state();
 
         if let Some(pending) = prepared.uploads {
-            room_video.video.batch.samus_tiles = pending;
+            room_video.video.batch.queue_samus_tiles(pending);
         }
         let view = ::camera::ViewPosition(camera.position());
         self.prepare_play_picture(room_video, content, (view, shaken.front, sinks));
