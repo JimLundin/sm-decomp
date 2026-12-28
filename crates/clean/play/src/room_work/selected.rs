@@ -9,7 +9,7 @@ pub struct SelectedSystems<Turn> {
 }
 
 impl<Turn> SelectedSystems<Turn> {
-    pub fn in_order(self) -> impl Iterator<Item = Turn> {
+    pub fn in_order(self) -> core::iter::Flatten<core::array::IntoIter<Option<Turn>, 6>> {
         [
             self.movement,
             self.appearance,
