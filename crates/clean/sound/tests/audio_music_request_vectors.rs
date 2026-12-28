@@ -305,8 +305,7 @@ fn ranges(passes: &[usize]) -> Vec<[usize; 2]> {
     joined
 }
 
-fn run_passes(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) {
-    let passes = vector.passes.unwrap_or(1);
+fn check_scheduled_passes(vector: &Vector, passes: usize) {
     let named = vector
         .asks
         .iter()
@@ -319,6 +318,11 @@ fn run_passes(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) 
         "{}: scheduled pass range",
         vector.id
     );
+}
+
+fn run_passes(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) {
+    let passes = vector.passes.unwrap_or(1);
+    check_scheduled_passes(vector, passes);
     let mut observed = PassObservations::default();
     for pass in 0..passes {
         if !vector.no_service.contains(&pass)
@@ -346,28 +350,30 @@ fn run_passes(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) 
             observed.held.push(pass);
         }
     }
-    assert_eq!(
-        observed.changes, vector.changes,
-        "{}: selections",
-        vector.id
-    );
-    assert_eq!(
-        observed.dispositions, vector.dispositions,
-        "{}: offers",
-        vector.id
-    );
-    assert_eq!(
-        ranges(&observed.waiting),
-        vector.waiting,
-        "{}: pending passes",
-        vector.id
-    );
-    assert_eq!(
-        ranges(&observed.held),
-        vector.held,
-        "{}: held effect steps",
-        vector.id
-    );
+    observed.check(vector);
+}
+
+impl PassObservations {
+    fn check(&self, vector: &Vector) {
+        assert_eq!(self.changes, vector.changes, "{}: selections", vector.id);
+        assert_eq!(
+            self.dispositions, vector.dispositions,
+            "{}: offers",
+            vector.id
+        );
+        assert_eq!(
+            ranges(&self.waiting),
+            vector.waiting,
+            "{}: pending passes",
+            vector.id
+        );
+        assert_eq!(
+            ranges(&self.held),
+            vector.held,
+            "{}: held effect steps",
+            vector.id
+        );
+    }
 }
 
 #[derive(Default)]
@@ -408,6 +414,30 @@ fn assert_sample(sample: Option<&MusicReply>, expected: Option<&ReplyRow>, at: &
     }
 }
 
+fn restore_cut(music: &mut MusicRequestState, sample: &mut Option<MusicReply>, bank: &MusicBank) {
+    let restored = bank
+        .restore(round_trip(&music.checkpoint()))
+        .expect("the receiving bank admits the saved music");
+    assert_eq!(*music, restored);
+    *music = restored;
+    *sample = sample.as_ref().map(round_trip);
+}
+
+fn sample_work(
+    cut: &Cut,
+    music: &MusicRequestState,
+    sample: &mut Option<MusicReply>,
+    row: Option<&Work>,
+) {
+    *sample = Some(music.reply());
+    assert_eq!(row.is_some(), cut.work.is_some(), "one row for each work");
+    assert_sample(
+        sample.as_ref(),
+        row.and_then(|work| work.during_work.as_ref()),
+        "admitted work",
+    );
+}
+
 fn run_cut(
     cut: &Cut,
     music: &mut MusicRequestState,
@@ -415,12 +445,7 @@ fn run_cut(
     bank: &MusicBank,
 ) -> CutResult {
     if matches!(cut.restore, Some(Restore::Restore)) {
-        let restored = bank
-            .restore(round_trip(&music.checkpoint()))
-            .expect("the receiving bank admits the saved music");
-        assert_eq!(*music, restored);
-        *music = restored;
-        *sample = sample.as_ref().map(round_trip);
+        restore_cut(music, sample, bank);
     }
     let mut work_rows = cut.work.iter().flatten();
     let requested = cut.requested.as_ref().unwrap_or(&cut.opportunities);
@@ -434,14 +459,8 @@ fn run_cut(
             Opportunity::Service => result.selections.extend(music.service()),
             Opportunity::SetLoaded => music.complete_set_load().expect("a pending set load"),
             Opportunity::Work => {
-                *sample = Some(music.reply());
                 let row = work_rows.next();
-                assert_eq!(row.is_some(), cut.work.is_some(), "one row for each work");
-                assert_sample(
-                    sample.as_ref(),
-                    row.and_then(|work| work.during_work.as_ref()),
-                    "admitted work",
-                );
+                sample_work(cut, music, sample, row);
                 let requests = match row {
                     Some(work) => work.offers.as_slice(),
                     None => cut.offers.as_slice(),
