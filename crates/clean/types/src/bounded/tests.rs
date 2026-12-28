@@ -221,8 +221,9 @@ fn a_declared_quantity_checks_converts_and_saves_as_its_range() {
     assert_eq!(Declared::try_from(3).map(u8::from), Ok(3));
     assert_eq!(load_byte::<Declared>(4).map(Declared::get).ok(), Some(4));
     assert_eq!(load_byte::<Declared>(10).ok(), None);
-    assert!(
-        load_word::<Declared>(4).is_ok(),
+    assert_eq!(
+        load_word::<Declared>(4).err(),
+        None,
         "a saved word within the byte loads"
     );
     assert_eq!(load_word::<Declared>(260).ok(), None);

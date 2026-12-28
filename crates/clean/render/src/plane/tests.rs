@@ -43,7 +43,10 @@ fn plane_zoom_stays_in_range() {
         let restored = PlaneZoom::deserialize(U16Deserializer::<Error>::new(number));
         assert_eq!(restored.unwrap().get(), number);
     }
-    assert!(PlaneZoom::deserialize(U16Deserializer::<Error>::new(32_768)).is_err());
+    assert_eq!(
+        PlaneZoom::deserialize(U16Deserializer::<Error>::new(32_768)).ok(),
+        None
+    );
 }
 
 struct TransformCase {

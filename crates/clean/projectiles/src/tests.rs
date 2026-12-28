@@ -2880,16 +2880,61 @@ fn unusual_restored_state_and_content() -> Result<(), String> {
     state.count = ShotCount(REMOVAL_COUNT);
     remove_shot(&mut state.slots[ShotSlot::Slot0], &mut state.count);
     assert_eq!(state.count, ShotCount(CLAMP_BOUNDARY));
-    assert!(toml::from_str::<InputRecord>("unknown_input = true").is_err());
-    assert!(toml::from_str::<ViewAfter>("unknown_output = true").is_err());
+    record_parse_refusals()?;
+    let seen = ViewAfter {
+        lifetime_view: Some(LifetimeView::Inside),
+    };
+    assert_eq!(seen.check(&ViewAfter::default(), "strict").ok(), None);
+    let partial = SpacingAfter { cooldown: Some(1) };
+    assert_eq!(partial.check(&partial, "partial").err(), None);
+    assert_eq!(
+        partial
+            .check(&SpacingAfter { cooldown: Some(2) }, "partial")
+            .ok(),
+        None
+    );
+    let made = creation(&CreatedBefore {
+        state: state_value(&empty_state()),
+        puffs: Vec::new(),
+    })?;
+    let with_event = CreatedAfter {
+        events: Vec::from([EventRecord::MissileDebit]),
+        ..made.clone()
+    };
+    assert_eq!(same(&made, &with_event, "complete").ok(), None);
+    assert_eq!(
+        clip(&ClipRecord {
+            frames: Vec::new(),
+            ending: ClipEnding::Remove,
+        })
+        .ok(),
+        None
+    );
+    validate_content(&invented_content(radius(TEST_RADIUS)))?;
+    Ok(())
+}
+
+fn record_parse_refusals() -> Result<(), String> {
+    assert_ne!(
+        toml::from_str::<InputRecord>("unknown_input = true").err(),
+        None
+    );
+    assert_ne!(
+        toml::from_str::<ViewAfter>("unknown_output = true").err(),
+        None
+    );
     let negative_clip = toml::from_str::<BodyRecord>("clip = \"Unknown\"");
     assert_eq!(negative_clip.ok().map(|record| record.clip), None);
-    assert!(
-        toml::from_str::<BodyRecord>("clip = { PowerBeam = { Flight = \"Unknown\" } }").is_err()
+    assert_ne!(
+        toml::from_str::<BodyRecord>("clip = { PowerBeam = { Flight = \"Unknown\" } }").err(),
+        None
     );
     let negative_picture = toml::from_str::<BodyRecord>("picture = 65536");
     assert_eq!(negative_picture.ok().map(|record| record.picture), None);
-    assert!(toml::from_str::<BodyRecord>("appearance = { PowerBeam = 65536 }").is_err());
+    assert_ne!(
+        toml::from_str::<BodyRecord>("appearance = { PowerBeam = 65536 }").err(),
+        None
+    );
     let unknown_appearance = toml::from_str::<BodyRecord>("appearance = \"Unknown\"");
     assert_eq!(
         unknown_appearance.ok().map(|record| record.appearance),
@@ -2903,34 +2948,6 @@ fn unusual_restored_state_and_content() -> Result<(), String> {
         limits.appearance,
         Some(TrailAppearanceId::PowerBeam(PowerTrailId(u16::MAX)))
     );
-    let seen = ViewAfter {
-        lifetime_view: Some(LifetimeView::Inside),
-    };
-    assert!(seen.check(&ViewAfter::default(), "strict").is_err());
-    let partial = SpacingAfter { cooldown: Some(1) };
-    assert!(partial.check(&partial, "partial").is_ok());
-    assert!(
-        partial
-            .check(&SpacingAfter { cooldown: Some(2) }, "partial")
-            .is_err()
-    );
-    let made = creation(&CreatedBefore {
-        state: state_value(&empty_state()),
-        puffs: Vec::new(),
-    })?;
-    let with_event = CreatedAfter {
-        events: Vec::from([EventRecord::MissileDebit]),
-        ..made.clone()
-    };
-    assert!(same(&made, &with_event, "complete").is_err());
-    assert!(
-        clip(&ClipRecord {
-            frames: Vec::new(),
-            ending: ClipEnding::Remove,
-        })
-        .is_err()
-    );
-    validate_content(&invented_content(radius(TEST_RADIUS)))?;
     Ok(())
 }
 
@@ -3484,6 +3501,7 @@ fn cinematic_turn(
         r.mode.is_none() && r.hit_slot.is_none(),
         "a time-running cannon-and-shots turn"
     );
+
     let content = arsenal(invented_content(radius(TEST_RADIUS)));
     let mut state = intro_state(&r.state, &content.missile)?;
     let input = intro_input(&r.input, UpdateMode::CannonAndShots);
