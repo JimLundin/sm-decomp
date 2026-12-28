@@ -26,7 +26,7 @@ pub struct PictureCut {
 
 impl PictureCut {
     #[must_use]
-    pub const fn shows_tiled_lines(&self) -> bool {
+    pub const fn has_tiled_lines(&self) -> bool {
         matches!(FrontMode::of(self.form, self.passage), FrontMode::Tiled)
     }
 }
@@ -64,7 +64,7 @@ impl BackgroundPicture {
         if let Some(departure) = cut.departure {
             self.alignment = departure.alignment();
         }
-        let Some(offer) = cut.lines.as_ref().filter(|_| cut.shows_tiled_lines()) else {
+        let Some(offer) = cut.lines.as_ref().filter(|_| cut.has_tiled_lines()) else {
             return Vec::new();
         };
         offer

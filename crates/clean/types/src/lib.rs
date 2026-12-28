@@ -85,14 +85,14 @@ pub const PIXEL: Fixed = Wrapping(1 << PIXEL_BITS);
 
 #[must_use]
 #[inline]
-pub const fn part_below(a: u16, b: u16) -> bool {
+pub const fn is_part_below(a: u16, b: u16) -> bool {
     bounded::subtract_words(a, b).cast_signed() < 0
 }
 
 #[must_use]
 #[inline]
 pub const fn is_pixel_below(Wrapping(a): Px, Wrapping(b): Px) -> bool {
-    part_below(a, b)
+    is_part_below(a, b)
 }
 
 #[must_use]
@@ -119,8 +119,8 @@ pub const fn pixel_distance(a: Px, b: Px) -> u16 {
 
 #[must_use]
 #[inline]
-pub const fn below(a: u16, b: u16) -> bool {
-    part_below(a, b)
+pub const fn is_below(a: u16, b: u16) -> bool {
+    is_part_below(a, b)
 }
 
 mod play_time;

@@ -3,7 +3,7 @@ use crate::movement::rules::{Gait, Limits, MovementRules};
 use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::vertical::{Contact, Vertical};
 use types::button::RUN;
-use types::{Buttons, Facing, Fixed, Parts, Side, World, ZERO, part_below};
+use types::{Buttons, Facing, Fixed, Parts, Side, World, ZERO, is_part_below};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Skid {
@@ -279,7 +279,7 @@ impl Run {
 
     fn grow_dash(&mut self, cap: Fixed, r: &MovementRules) {
         let ((p, s), (cp, cs)) = (self.dash.words(), cap.words());
-        self.dash = if part_below(p, cp) || part_below(s, cs) {
+        self.dash = if is_part_below(p, cp) || is_part_below(s, cs) {
             self.dash + r.dash_gain
         } else {
             cap

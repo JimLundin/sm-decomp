@@ -17,7 +17,7 @@ pub struct ShotCount(pub u16);
 impl ShotCount {
     #[must_use]
     pub const fn below_limit(self, limit: u16) -> bool {
-        types::below(self.0, limit)
+        types::is_below(self.0, limit)
     }
 
     pub const fn record_shot(&mut self) {

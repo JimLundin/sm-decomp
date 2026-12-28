@@ -1,6 +1,6 @@
 use core::num::Wrapping;
 use core::ops::{Range, RangeInclusive};
-use types::{Fixed, Item, Parts, Px, Set, ZERO, fixed, part_below};
+use types::{Fixed, Item, Parts, Px, Set, ZERO, fixed, is_part_below};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SpeedCap {
@@ -319,8 +319,8 @@ impl MovementRules {
 fn wordwise_cap(speed: Fixed, top: Fixed) -> Fixed {
     let (pixel, fraction) = speed.words();
     let (top_pixel, top_fraction) = top.words();
-    if part_below(pixel, top_pixel)
-        || pixel == top_pixel && (fraction == top_fraction || part_below(fraction, top_fraction))
+    if is_part_below(pixel, top_pixel)
+        || pixel == top_pixel && (fraction == top_fraction || is_part_below(fraction, top_fraction))
     {
         speed
     } else {

@@ -59,7 +59,7 @@ pub struct HiddenSlots {
 
 impl HiddenSlots {
     #[must_use]
-    pub fn contains(self, slot: SlotIndex) -> bool {
+    pub fn has_slot(self, slot: SlotIndex) -> bool {
         (self.first..=self.last).contains(&slot)
     }
 }

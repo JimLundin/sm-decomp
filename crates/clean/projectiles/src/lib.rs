@@ -972,7 +972,7 @@ pub fn missile_travel(body: &mut ShotBody, movement: Inheritance) {
     body.travel_missile(movement);
 }
 const fn is_room_pixel(pixel: u16, screens: u16) -> bool {
-    types::below(pixel >> BYTE_BITS, screens)
+    types::is_below(pixel >> BYTE_BITS, screens)
 }
 pub fn missile_burst(
     shot: &mut ShotState,

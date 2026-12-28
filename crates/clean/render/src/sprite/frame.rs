@@ -59,7 +59,7 @@ impl SpriteFrame {
             .into_iter()
             .filter(move |(slot, write)| {
                 matches!(write.decoded, SpriteDecodedPlace::Point(_))
-                    && !matches!(hidden, Some(slots) if slots.contains(*slot))
+                    && !matches!(hidden, Some(slots) if slots.has_slot(*slot))
             })
             .map(|(_, write)| write)
     }

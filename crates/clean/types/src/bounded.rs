@@ -100,7 +100,7 @@ impl<S: Holds<MIN> + Holds<MAX>, const MIN: u16, const MAX: u16> Bounded<S, MIN,
         (Some(lowest), Some(highest)) if MIN <= MAX => Some(Endpoints { lowest, highest }),
         _ => None,
     };
-    pub const COUNT: usize = if Self::holds_values() {
+    pub const COUNT: usize = if Self::has_values() {
         word_index(MAX).strict_sub(word_index(MIN)).strict_add(1)
     } else {
         0
@@ -109,7 +109,7 @@ impl<S: Holds<MIN> + Holds<MAX>, const MIN: u16, const MAX: u16> Bounded<S, MIN,
     pub const HIGHEST: Self = Self::constant::<MAX>();
 
     #[must_use]
-    pub const fn holds_values() -> bool {
+    pub const fn has_values() -> bool {
         Self::ENDS.is_some()
     }
 
@@ -120,7 +120,7 @@ impl<S: Holds<MIN> + Holds<MAX>, const MIN: u16, const MAX: u16> Bounded<S, MIN,
     {
         const {
             match <S as Holds<N>>::VALUE {
-                Some(value) if Self::holds_values() && MIN <= N && N <= MAX => Self(value),
+                Some(value) if Self::has_values() && MIN <= N && N <= MAX => Self(value),
                 _ => panic!("a named constant lies outside its range"),
             }
         }
@@ -137,7 +137,7 @@ impl<S: Storage, const MIN: u16, const MAX: u16> Bounded<S, MIN, MAX> {
     {
         const {
             assert!(
-                Bounded::<S, WIDE_MIN, WIDE_MAX>::holds_values(),
+                Bounded::<S, WIDE_MIN, WIDE_MAX>::has_values(),
                 "the wider range fits its storage"
             );
             assert!(
@@ -238,7 +238,7 @@ pub const fn next_byte(value: u8) -> u8 {
 
 impl<const MAX: u16> Bounded<u8, 0, MAX> {
     const LOW_BITS: () = assert!(
-        Self::holds_values() && MAX.count_ones() == MAX.trailing_ones(),
+        Self::has_values() && MAX.count_ones() == MAX.trailing_ones(),
         "the bound must fit in a byte and have all its low bits set"
     );
 
