@@ -756,16 +756,28 @@ fn both_sender_recordings_reject_extra_header_fields() {
             let text = format!("{header}\n{member} = []\n{extra}");
             toml::from_str::<Recording>(&text)
         };
-        assert!(read("").is_ok());
-        assert!(read("disabled = true").is_err());
-        assert!(read("unknown = 0").is_err());
+        assert_eq!(
+            read("").err(),
+            None,
+            "{member} with no extra key must be accepted"
+        );
+        assert_ne!(
+            read("disabled = true").err(),
+            None,
+            "{member} disabled must be refused"
+        );
+        assert_ne!(
+            read("unknown = 0").err(),
+            None,
+            "{member} unknown must be refused"
+        );
     }
     let mixed = format!("{header}\noffer = []\nfifo = []");
     let tape = || toml::from_str::<Recording>(&mixed).unwrap();
-    assert!(
-        matches!(tape().offers(), Err(Outcome::DataFailure { cut: None, source }) if source == "sender fixture schema")
-    );
-    assert!(
-        matches!(tape().fifos(), Err(Outcome::DataFailure { cut: None, source }) if source == "sender fixture schema")
-    );
+    let schema = Outcome::DataFailure {
+        cut: None,
+        source: "sender fixture schema".to_owned(),
+    };
+    assert_eq!(tape().offers().err(), Some(schema.clone()));
+    assert_eq!(tape().fifos().err(), Some(schema));
 }

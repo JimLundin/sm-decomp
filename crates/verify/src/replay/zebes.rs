@@ -699,7 +699,7 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     let checkpoint = live.save().unwrap();
     let pivot_x = &mut changed.scene.pages.ship_origin.x;
     *pivot_x = pivot_x.wrapping_add(1);
-    assert!(matches!(
+    assert_eq!(
         Production::restore(
             &checkpoint,
             game::production::Content {
@@ -707,9 +707,10 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
                 ..game::production::Content::default()
             },
             game::production::Rules::default(),
-        ),
-        Err(game::production::AdmissionFault::ContentChanged)
-    ));
+        )
+        .err(),
+        Some(game::production::AdmissionFault::ContentChanged)
+    );
     let mut restored = live.restore_from(&checkpoint).unwrap();
     let held = restored
         .advance(SceneFrame::Zebes(Cut::BorrowedLag).into())
@@ -717,13 +718,14 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     let Some(escape_departure::Output::Zebes(held_zebes)) = held.escape() else {
         panic!("Zebes returns its held picture");
     };
-    assert!(
-        held_zebes.scene.picture == finished_zebes.scene.picture,
+    assert_eq!(
+        held_zebes.scene.picture, finished_zebes.scene.picture,
         "the lag cut holds its finished picture"
     );
     assert_eq!(held_zebes.scene.requests, scenes::zebes::Requests::NONE);
-    assert!(
-        restored.state() == live.state(),
+    assert_eq!(
+        restored.state(),
+        live.state(),
         "the lag cut holds its finished state"
     );
 }
