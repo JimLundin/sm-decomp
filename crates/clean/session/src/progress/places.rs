@@ -17,7 +17,7 @@ impl<Id: Ord + Copy> Remembered<Id> {
     }
 
     #[must_use]
-    pub fn contains(&self, id: Id) -> bool {
+    pub fn has(&self, id: Id) -> bool {
         self.0.contains(&id)
     }
 }

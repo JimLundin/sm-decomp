@@ -36,14 +36,14 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
             Version::Default => conditional.len(),
         };
     let item_at = |location| {
-        if progress.emptied.contains(location) {
+        if progress.emptied.has(location) {
             ItemLocation::Emptied
         } else {
             ItemLocation::Stocked
         }
     };
     let remembered_door = |door| {
-        if progress.opened.contains(door) {
+        if progress.opened.has(door) {
             DoorMemory::Opened
         } else {
             DoorMemory::Unopened
