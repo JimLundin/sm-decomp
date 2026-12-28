@@ -294,7 +294,13 @@ fn run_door(vector: &Vector) {
     let after = vector.after.as_door();
     let mut grid = grid_of(&before.cells);
     let carried_placement = if before.placement == PlacementPresence::Pending {
-        DoorPlacement::Pending(cell(before.cells[0].at))
+        DoorPlacement::Pending(cell(
+            before
+                .cells
+                .first()
+                .expect("a cell before the shaft opens")
+                .at,
+        ))
     } else {
         DoorPlacement::Absent
     };

@@ -1111,7 +1111,13 @@ fn door_contacts_compare_against_the_authored_block() {
     let wrong = door_case(r#"[{ at = [0, 0], block = "Solid", exit = 1 }]"#).unwrap();
     wrong.contacts(&live, &wrong.contacts, &mut differences);
     assert_eq!(differences.len(), 1);
-    assert!(differences[0].starts_with("  collision (0, 0):"));
+    assert_eq!(
+        differences
+            .first()
+            .and_then(|difference| difference.split_once(':'))
+            .map(|(head, _)| head),
+        Some("  collision (0, 0)")
+    );
 }
 
 fn terrain_case(outcome: &str) -> Result<TerrainRoomRow, toml::de::Error> {

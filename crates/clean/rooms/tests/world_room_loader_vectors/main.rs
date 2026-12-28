@@ -1593,8 +1593,10 @@ fn destination(outcome: &Outcome) -> Option<RoomVersion> {
 }
 
 fn plan_of(content: &LoaderContent, destination: RoomVersion) -> &VersionPlan {
-    content.rooms[&destination.room]
-        .version(destination.version)
+    content
+        .rooms
+        .get(&destination.room)
+        .and_then(|room| room.version(destination.version))
         .unwrap()
 }
 
@@ -1743,7 +1745,13 @@ fn done(outcome: &Outcome) -> &[LoadPart] {
 }
 
 fn check_cell_pictures(expected: CellPictures, owners: &Owners, found: &mut Found) {
-    let intro = owners.intro_grid.cells[0].look.picture;
+    let intro = owners
+        .intro_grid
+        .cells
+        .first()
+        .expect("the intro grid's first cell")
+        .look
+        .picture;
     let expected_picture = Picture::new(expected.index()).unwrap();
     let expects_flashback = matches!(expected, CellPictures::Fight | CellPictures::Discovery);
     let has_flashback = matches!(intro.index(), FIGHT_PICTURE | DISCOVERY_PICTURE);
