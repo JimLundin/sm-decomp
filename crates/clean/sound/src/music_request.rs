@@ -329,21 +329,14 @@ pub struct MusicBank {
 }
 
 impl MusicBank {
-    pub fn new(sets: Vec<MusicSet>, rows: Vec<MusicBankRow>) -> Result<Self, MusicBankError> {
-        Self::admit(sets, rows)
-    }
-
     pub fn from_arrays<const SETS: usize, const ROWS: usize>(
         sets: [MusicSet; SETS],
         rows: [MusicBankRow; ROWS],
     ) -> Result<Self, MusicBankError> {
-        Self::admit(sets, rows)
+        Self::new(Vec::from(sets), Vec::from(rows))
     }
 
-    fn admit(
-        sets: impl IntoIterator<Item = MusicSet>,
-        rows: impl IntoIterator<Item = MusicBankRow>,
-    ) -> Result<Self, MusicBankError> {
+    pub fn new(sets: Vec<MusicSet>, rows: Vec<MusicBankRow>) -> Result<Self, MusicBankError> {
         let mut bank = Self {
             sets: BTreeMap::new(),
             tracks: BTreeMap::new(),
@@ -503,7 +496,7 @@ impl MusicBank {
             .waiting
             .into_iter()
             .map(|waiting| self.check_waiting(waiting))
-            .collect::<Result<_, MusicOfferError>>()?;
+            .collect::<Result<VecDeque<WaitingMusicChange<SelectedMusic>>, MusicOfferError>>()?;
         Ok(MusicRequestState(MusicRequestCheckpoint {
             waiting,
             left_behind: checkpoint.left_behind,
@@ -765,7 +758,7 @@ impl MusicRequestState {
             Some(ActiveMusicChange::Counting { change, remaining }) => {
                 Some(ActiveMusicChange::Counting {
                     change: change.named(),
-                    remaining: *remaining,
+                    remaining: remaining.to_owned(),
                 })
             }
         };
@@ -909,11 +902,12 @@ impl MusicRequestCheckpoint<SelectedMusic, MusicSetId, Option<SelectedTrack>> {
     }
 
     const fn effect_step(&mut self) -> MusicEffects {
-        if let Some(left) = self.hold.less_one() {
-            self.hold = left;
-            MusicEffects::Held
-        } else {
-            MusicEffects::Unheld
+        match self.hold.less_one() {
+            Some(left) => {
+                self.hold = left;
+                MusicEffects::Held
+            }
+            None => MusicEffects::Unheld,
         }
     }
 
