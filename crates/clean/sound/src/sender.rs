@@ -417,29 +417,31 @@ impl SenderCheckpoint {
         step: EffectWork,
     ) -> Result<Option<EffectOfferResult>, EffectRefusal> {
         let current = self.current;
-        self.current = match step {
-            EffectWork::Offer(offer) => return self.offer(bank, offer, current).map(Some),
+        match step {
+            EffectWork::Offer(offer) => self.offer(bank, offer, current).map(Some),
             EffectWork::SampledOffer {
                 offer,
                 current: sample,
-            } => {
-                return self.offer(bank, offer, current.sampled(sample)).map(Some);
-            }
-            EffectWork::Hold => OfferCurrent {
+            } => self.offer(bank, offer, current.sampled(sample)).map(Some),
+            EffectWork::Hold => Ok(self.switch_current(OfferCurrent {
                 sounds: Sounds::Disabled,
                 ..current
-            },
-            EffectWork::Release => OfferCurrent {
+            })),
+            EffectWork::Release => Ok(self.switch_current(OfferCurrent {
                 sounds: Sounds::Enabled,
                 ..current
-            },
-            EffectWork::Demo(demo) => OfferCurrent { demo, ..current },
-            EffectWork::Explosion(power_bomb) => OfferCurrent {
+            })),
+            EffectWork::Demo(demo) => Ok(self.switch_current(OfferCurrent { demo, ..current })),
+            EffectWork::Explosion(power_bomb) => Ok(self.switch_current(OfferCurrent {
                 power_bomb,
                 ..current
-            },
-        };
-        Ok(None)
+            })),
+        }
+    }
+
+    const fn switch_current(&mut self, current: OfferCurrent) -> Option<EffectOfferResult> {
+        self.current = current;
+        None
     }
 }
 

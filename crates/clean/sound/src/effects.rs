@@ -365,21 +365,21 @@ impl LivePart {
         self.advance_pitch();
     }
     fn advance_pitch(&mut self) {
-        let Some(slide) = &self.motion else {
-            return;
-        };
-        let before = Bounded::<u16, 0, MAX_FRACTION>::from_byte(self.fraction);
-        let speed = Bounded::from_byte(slide.speed.get());
-        let sum = before.add_with_overflow(speed);
-        let [fraction, _] = sum.value.get().to_le_bytes();
-        self.fraction = fraction;
-        let semitones = match sum.carry {
-            Carry::Clear => 0,
-            Carry::Set => 1,
-        };
-        self.pitch = self.pitch.carry(semitones);
-        if self.pitch.get() >= slide.target.get() {
-            self.motion = None;
+        if let Some(slide) = &self.motion {
+            let before = Bounded::<u16, 0, MAX_FRACTION>::from_byte(self.fraction);
+            let speed = Bounded::from_byte(slide.speed.get());
+            let sum = before.add_with_overflow(speed);
+            let [fraction, _] = sum.value.get().to_le_bytes();
+            self.fraction = fraction;
+            let semitones = match sum.carry {
+                Carry::Clear => 0,
+                Carry::Set => 1,
+            };
+            self.pitch = self.pitch.carry(semitones);
+            self.motion = self
+                .motion
+                .take()
+                .filter(|motion| self.pitch.get() < motion.target.get());
         }
     }
 }

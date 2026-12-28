@@ -193,6 +193,18 @@ struct CueRows {
 }
 
 impl CueRows {
+    fn allow(
+        &mut self,
+        occasion: EffectOccasion,
+        allowance: CueAllowance,
+    ) -> Result<(), EffectBankError> {
+        let Entry::Vacant(entry) = self.allowances.entry(occasion) else {
+            return Err(EffectBankError::DuplicateOccasion);
+        };
+        let _ = entry.insert(allowance);
+        Ok(())
+    }
+
     fn bank_rows(&self, cue: CueId) -> impl Iterator<Item = EffectBankRow> + '_ {
         let queue = self.queue;
         self.allowances
@@ -229,14 +241,11 @@ impl EffectBank {
             queue,
             allowances: BTreeMap::new(),
         });
-        if cue.queue != queue {
-            return Err(EffectBankError::ConflictingQueue);
+        if cue.queue == queue {
+            cue.allow(row.occasion, allowance)
+        } else {
+            Err(EffectBankError::ConflictingQueue)
         }
-        let Entry::Vacant(occasion) = cue.allowances.entry(row.occasion) else {
-            return Err(EffectBankError::DuplicateOccasion);
-        };
-        let _ = occasion.insert(allowance);
-        Ok(())
     }
 
     pub fn queue(&self, cue: CueId) -> Result<SoundGroup, EffectRefusal> {

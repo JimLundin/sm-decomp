@@ -1,6 +1,6 @@
 use crate::audio::{
     Content, CueId, EffectClip, EffectPartContent, EffectPitch, EffectVoiceId, GroupState,
-    MusicEvent, PartState, PitchMotion, Playback, ResidentMusicReply, SongMix, SongState,
+    LivePart, MusicEvent, PartState, PitchMotion, Playback, ResidentMusicReply, SongMix, SongState,
     SoundGroup, State, TrackContent, TrackPosition, TrackState,
 };
 use crate::effects::{AdmittedGroup, PlayingPart};
@@ -17,13 +17,7 @@ pub struct Admission {
 }
 impl Admission {
     pub fn content(self, content: &Content) -> Result<(), Inadmissible> {
-        if !content
-            .tracks
-            .iter()
-            .all(|track| self.can_admit_track(track))
-        {
-            return Err(Inadmissible::SongGraph);
-        }
+        self.content_tracks(content)?;
         if content
             .effects
             .iter()
@@ -32,6 +26,17 @@ impl Admission {
             Ok(())
         } else {
             Err(Inadmissible::EffectContent)
+        }
+    }
+    fn content_tracks(self, content: &Content) -> Result<(), Inadmissible> {
+        if content
+            .tracks
+            .iter()
+            .all(|track| self.can_admit_track(track))
+        {
+            Ok(())
+        } else {
+            Err(Inadmissible::SongGraph)
         }
     }
     pub fn state(
@@ -268,14 +273,19 @@ const fn most_parts(group: SoundGroup) -> usize {
         SoundGroup::Contact => 2,
     }
 }
+const fn admit_history(group: SoundGroup, saved: &GroupState) -> Result<(), Inadmissible> {
+    if saved.history.len() == most_parts(group) {
+        Ok(())
+    } else {
+        Err(Inadmissible::EffectHistory)
+    }
+}
 fn admit_requests(
     group: SoundGroup,
     saved: &GroupState,
     content: &Content,
 ) -> Result<(), Inadmissible> {
-    if saved.history.len() != most_parts(group) {
-        return Err(Inadmissible::EffectHistory);
-    }
+    admit_history(group, saved)?;
     for request in [saved.handled, saved.staged, saved.reply] {
         request
             .check(&content.effect_bank, group)
@@ -308,24 +318,51 @@ fn admit_live_parts(
     reservations: &BTreeSet<EffectVoiceId>,
     voices: &mut BTreeSet<EffectVoiceId>,
 ) -> Result<(), Inadmissible> {
-    let mut previous = None;
-    for part in parts {
-        let PartState::Live(live) = &part.state else {
-            continue;
-        };
-        if let Some(voice) = previous
-            && voice >= live.voice
-        {
-            return Err(Inadmissible::VoiceOrder);
-        }
-        previous = Some(live.voice);
-        if live.cursor > part.graph.spans.len()
-            || !allows_pitch_motion(live.pitch, live.motion.as_ref())
-            || !voices.insert(live.voice)
-            || reservations.contains(&live.voice)
-        {
-            return Err(Inadmissible::LivePart);
-        }
-    }
+    let _ = parts
+        .iter()
+        .try_fold(None, |previous, part| match &part.state {
+            PartState::Live(live) => admit_live_part(previous, part, live, voices)
+                .and_then(|voice| unreserved(voice, reservations))
+                .map(Some),
+            PartState::Finished => Ok(previous),
+        })?;
     Ok(())
+}
+
+fn admit_live_part(
+    previous: Option<EffectVoiceId>,
+    part: &PlayingPart<'_>,
+    live: &LivePart,
+    voices: &mut BTreeSet<EffectVoiceId>,
+) -> Result<EffectVoiceId, Inadmissible> {
+    match previous {
+        Some(voice) if voice >= live.voice => Err(Inadmissible::VoiceOrder),
+        _ => admit_live_voice(part, live, voices),
+    }
+}
+
+fn admit_live_voice(
+    part: &PlayingPart<'_>,
+    live: &LivePart,
+    voices: &mut BTreeSet<EffectVoiceId>,
+) -> Result<EffectVoiceId, Inadmissible> {
+    if live.cursor > part.graph.spans.len()
+        || !allows_pitch_motion(live.pitch, live.motion.as_ref())
+        || !voices.insert(live.voice)
+    {
+        Err(Inadmissible::LivePart)
+    } else {
+        Ok(live.voice)
+    }
+}
+
+fn unreserved(
+    voice: EffectVoiceId,
+    reservations: &BTreeSet<EffectVoiceId>,
+) -> Result<EffectVoiceId, Inadmissible> {
+    if reservations.contains(&voice) {
+        Err(Inadmissible::LivePart)
+    } else {
+        Ok(voice)
+    }
 }
