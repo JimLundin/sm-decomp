@@ -27,26 +27,25 @@ pub(crate) fn deserialize<'de, T: CheckpointShots, D: Deserializer<'de>>(
 
 impl CheckpointShots for Box<beam::State> {
     fn serialize_checkpoint<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        SavedState::serialize(self, serializer)
+        archived(self).serialize(serializer)
     }
 
     fn deserialize_checkpoint<'de, D: Deserializer<'de>>(
         deserializer: D,
     ) -> Result<Self, D::Error> {
-        SavedState::deserialize(deserializer).map(Self::new)
+        State::deserialize(deserializer).map(restored)
     }
 }
 
 impl CheckpointShots for Option<Box<beam::State>> {
     fn serialize_checkpoint<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.as_deref().map(StateRef).serialize(serializer)
+        self.as_deref().map(archived).serialize(serializer)
     }
 
     fn deserialize_checkpoint<'de, D: Deserializer<'de>>(
         deserializer: D,
     ) -> Result<Self, D::Error> {
-        Option::<StateValue>::deserialize(deserializer)
-            .map(|state| state.map(|StateValue(saved)| Box::new(saved)))
+        Option::deserialize(deserializer).map(|state| state.map(restored))
     }
 }
 
@@ -62,75 +61,47 @@ impl CheckpointShots for () {
     }
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(rename = "SavedState")]
+struct State<Shot, Exhaust> {
+    cooldown: beam::ShotCooldown,
+    count: beam::ShotCount,
+    slots: EnumMap<beam::ShotSlot, Shot>,
+    exhaust: [Exhaust; beam::EXHAUST_POSITIONS],
+}
+
 #[derive(Serialize)]
 #[serde(transparent)]
-struct StateRef<'a>(#[serde(with = "SavedState")] &'a beam::State);
+struct ShotRef<'a>(#[serde(with = "SavedShot")] &'a beam::ShotState);
+
+#[derive(Serialize)]
+#[serde(transparent)]
+struct ExhaustRef<'a>(#[serde(with = "SavedExhaust")] &'a beam::ExhaustSlot);
+
+fn archived(state: &beam::State) -> State<ShotRef<'_>, ExhaustRef<'_>> {
+    State {
+        cooldown: state.cooldown,
+        count: state.count,
+        slots: EnumMap::from_array(state.slots.as_array().each_ref().map(ShotRef)),
+        exhaust: state.exhaust.each_ref().map(ExhaustRef),
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(transparent)]
-struct StateValue(#[serde(with = "SavedState")] beam::State);
+struct ShotValue(#[serde(with = "SavedShot")] beam::ShotState);
 
-#[derive(Serialize, Deserialize)]
-#[serde(remote = "beam::State")]
-struct SavedState {
-    cooldown: beam::ShotCooldown,
-    count: beam::ShotCount,
-    #[serde(with = "slots")]
-    slots: EnumMap<beam::ShotSlot, beam::ShotState>,
-    #[serde(with = "exhaust")]
-    exhaust: [beam::ExhaustSlot; beam::EXHAUST_POSITIONS],
-}
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct ExhaustValue(#[serde(with = "SavedExhaust")] beam::ExhaustSlot);
 
-mod slots {
-    use super::{Deserialize, Deserializer, EnumMap, SavedShot, Serialize, Serializer, beam};
-
-    #[derive(Serialize)]
-    #[serde(transparent)]
-    struct ShotRef<'a>(#[serde(with = "SavedShot")] &'a beam::ShotState);
-
-    #[derive(Deserialize)]
-    #[serde(transparent)]
-    struct ShotValue(#[serde(with = "SavedShot")] beam::ShotState);
-
-    pub(super) fn serialize<S: Serializer>(
-        slots: &EnumMap<beam::ShotSlot, beam::ShotState>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        EnumMap::from_fn(|slot| ShotRef(&slots[slot])).serialize(serializer)
-    }
-
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<EnumMap<beam::ShotSlot, beam::ShotState>, D::Error> {
-        EnumMap::<beam::ShotSlot, ShotValue>::deserialize(deserializer)
-            .map(|slots| slots.map(|_, ShotValue(slot)| slot))
-    }
-}
-
-mod exhaust {
-    use super::{Deserialize, Deserializer, SavedExhaust, Serialize, Serializer, beam};
-
-    #[derive(Serialize)]
-    #[serde(transparent)]
-    struct ExhaustRef<'a>(#[serde(with = "SavedExhaust")] &'a beam::ExhaustSlot);
-
-    #[derive(Deserialize)]
-    #[serde(transparent)]
-    struct ExhaustValue(#[serde(with = "SavedExhaust")] beam::ExhaustSlot);
-
-    pub(super) fn serialize<S: Serializer>(
-        puffs: &[beam::ExhaustSlot; beam::EXHAUST_POSITIONS],
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        puffs.each_ref().map(ExhaustRef).serialize(serializer)
-    }
-
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<[beam::ExhaustSlot; beam::EXHAUST_POSITIONS], D::Error> {
-        <[ExhaustValue; beam::EXHAUST_POSITIONS]>::deserialize(deserializer)
-            .map(|puffs| puffs.map(|ExhaustValue(puff)| puff))
-    }
+fn restored(saved: State<ShotValue, ExhaustValue>) -> Box<beam::State> {
+    Box::new(beam::State {
+        cooldown: saved.cooldown,
+        count: saved.count,
+        slots: saved.slots.map(|_, ShotValue(slot)| slot),
+        exhaust: saved.exhaust.map(|ExhaustValue(puff)| puff),
+    })
 }
 
 #[derive(Serialize, Deserialize)]
