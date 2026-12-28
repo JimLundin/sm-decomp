@@ -402,19 +402,7 @@ impl Room {
         assert_eq!(self.at.ordinal(), replacement.slot);
         assert!(matches!(self.vent(), RoomActor::MountedVent(_)));
         let place = point(replacement.anchor);
-        let entries = [
-            ActorFamily::Door(Side::Left),
-            ActorFamily::Door(Side::Right),
-            ActorFamily::Vent(VentMount::Facing(replacement.facing)),
-        ]
-        .into_iter()
-        .map(|family| PopulationEntry { family, place })
-        .collect();
-        let incoming = RandomNumber(replacement.random);
-        let population = Population {
-            entries,
-            random: incoming,
-        };
+        let population = replacement.population();
         let (placed, reply) = answer_population(
             &population,
             self.station,
@@ -423,11 +411,7 @@ impl Room {
         )
         .unwrap();
         assert_eq!(reply.draws, 1);
-        let mut random = RandomSequence { number: incoming };
-        for _ in 0..reply.draws {
-            let _ = advance_random(&mut random);
-        }
-        self.random = random.number;
+        self.random = drawn_random(population.random, reply.draws);
         self.actors.leave();
         assert_eq!(
             self.actors.get(self.at),
@@ -617,6 +601,32 @@ impl Room {
             .find(|&(at, _)| at == self.at)
             .map(|(_, request)| request)
     }
+}
+
+impl Replacement {
+    fn population(&self) -> Population {
+        let place = point(self.anchor);
+        let entries = [
+            ActorFamily::Door(Side::Left),
+            ActorFamily::Door(Side::Right),
+            ActorFamily::Vent(VentMount::Facing(self.facing)),
+        ]
+        .into_iter()
+        .map(|family| PopulationEntry { family, place })
+        .collect();
+        Population {
+            entries,
+            random: RandomNumber(self.random),
+        }
+    }
+}
+
+fn drawn_random(incoming: RandomNumber, draws: u16) -> RandomNumber {
+    let mut random = RandomSequence { number: incoming };
+    for _ in 0..draws {
+        let _ = advance_random(&mut random);
+    }
+    random.number
 }
 
 fn left_door(position: Pair<Px>, doors: &DoorProgram) -> StationActor {

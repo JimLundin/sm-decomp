@@ -68,7 +68,22 @@ impl WarningRow {
         content: &WarningContent<'_, Art>,
         lettering: &CompactLettering,
     ) -> WarningState {
-        let phase = match self.phase {
+        let phase = self.restored_phase(content);
+        assert!(content.accepts_phase(phase));
+        let state = WarningState {
+            phase,
+            glow: WarningGlow::new(self.glow).unwrap(),
+        };
+        assert_eq!(
+            *self,
+            Self::record(state, lettering),
+            "only fields of the restored phase belong in the row"
+        );
+        state
+    }
+
+    fn restored_phase(&self, content: &WarningContent<'_, Art>) -> WarningPhase {
+        match self.phase {
             PhaseName::WarningReady => WarningPhase::WarningReady,
             PhaseName::SettingArt => WarningPhase::SettingArt(
                 WarningArtProgress::new(self.loaded.unwrap(), content.schedule.len()).unwrap(),
@@ -93,18 +108,7 @@ impl WarningRow {
             }
             PhaseName::EscapeReady => WarningPhase::EscapeReady,
             PhaseName::Escape => WarningPhase::Escape,
-        };
-        assert!(content.accepts_phase(phase));
-        let state = WarningState {
-            phase,
-            glow: WarningGlow::new(self.glow).unwrap(),
-        };
-        assert_eq!(
-            *self,
-            Self::record(state, lettering),
-            "only fields of the restored phase belong in the row"
-        );
-        state
+        }
     }
 
     fn english_cursor(&self) -> Cursor {
