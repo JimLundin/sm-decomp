@@ -59,21 +59,23 @@ pub fn import(rom: Lorom<'_>, world: &World) -> Result<Tilesets, Refused> {
     };
     let sets = TILESETS
         .ids()
-        .map(|id| {
-            let raw = raw(rom, id)?;
-            Ok(Tileset {
-                id,
-                sheet: sheet(&raw.tiles, Depth::Four)
-                    .ok_or_else(|| tileset_fault(id, "tiles", Why::Layout))?,
-                looks: looks(&raw.tile_table)
-                    .ok_or_else(|| tileset_fault(id, "block looks", Why::Layout))?,
-                palettes: palettes(&raw.palette)
-                    .ok_or_else(|| tileset_fault(id, "palette", Why::Layout))?,
-                block_source: block_source(world, id)?,
-            })
-        })
+        .map(|id| tileset(rom, world, id))
         .collect::<Result<Vec<Tileset>, Refused>>()?;
     Ok(Tilesets { shared, sets })
+}
+
+fn tileset(rom: Lorom<'_>, world: &World, id: TilesetId) -> Result<Tileset, Refused> {
+    let raw = raw(rom, id)?;
+    Ok(Tileset {
+        id,
+        sheet: sheet(&raw.tiles, Depth::Four)
+            .ok_or_else(|| tileset_fault(id, "tiles", Why::Layout))?,
+        looks: looks(&raw.tile_table)
+            .ok_or_else(|| tileset_fault(id, "block looks", Why::Layout))?,
+        palettes: palettes(&raw.palette)
+            .ok_or_else(|| tileset_fault(id, "palette", Why::Layout))?,
+        block_source: block_source(world, id)?,
+    })
 }
 
 fn block_source(world: &World, id: TilesetId) -> Result<BlockSource, Refused> {

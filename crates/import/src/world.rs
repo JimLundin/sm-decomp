@@ -560,12 +560,14 @@ fn has_mounted_vents(room: &Room) -> bool {
         .map(|entry| &entry.version)
         .chain(std::iter::once(&room.default))
         .flat_map(|version| &version.population)
-        .any(|entry| {
-            matches!(
-                entry.family,
-                world::ActorFamily::Vent(VentMount::ShaftLeft | VentMount::ShaftRight)
-            )
-        })
+        .any(is_shaft_vent)
+}
+
+const fn is_shaft_vent(entry: &world::PopulationEntry) -> bool {
+    matches!(
+        entry.family,
+        world::ActorFamily::Vent(VentMount::ShaftLeft | VentMount::ShaftRight)
+    )
 }
 
 fn room_refusal(room: RoomId, record: &str, why: Why) -> Refused {
