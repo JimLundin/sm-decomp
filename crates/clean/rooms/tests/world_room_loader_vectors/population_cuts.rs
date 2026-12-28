@@ -288,11 +288,11 @@ impl LivePassage {
         .unwrap();
         assert_eq!(report.load, None, "{id}: only Building asks for a load");
         let after = &input.after;
-        let at_population = report.contents.contains(&ContentsOpportunity::Population);
+        let prepared_seed =
+            placement_seed.filter(|_| report.contents.contains(&ContentsOpportunity::Population));
         assert_eq!(report.contents, after.opportunities, "{id}: opportunities");
         assert_eq!(
-            after.population_seed.is_some(),
-            at_population && placement_seed.is_some(),
+            after.population_seed, prepared_seed,
             "{id}: a prepared population has a seed at its placement cut"
         );
         if let Some(seed) = after.population_seed {
