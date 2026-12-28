@@ -98,7 +98,10 @@ impl SavedPad {
             (None, None) => clip::START,
             _ => panic!("an active pad needs both a row and a remaining hold"),
         };
-        assert!(program.admits(cursor));
+        assert_eq!(
+            Some(cursor).filter(|&saved| program.admits(saved)),
+            Some(cursor)
+        );
         let pad = Pad {
             wait: self.wait,
             position: point(self.position),
@@ -170,7 +173,10 @@ impl Shaft {
         if checkpoint.is_some() {
             let restored: PadAndCover =
                 toml::from_str(&toml::to_string(&self.assembly).unwrap()).unwrap();
-            assert!(restored.admitted_by(program));
+            assert_eq!(
+                Some(restored).filter(|assembly| assembly.admitted_by(program)),
+                Some(restored)
+            );
             assert_eq!(restored, self.assembly);
             self.assembly = restored;
         }
@@ -180,7 +186,10 @@ impl Shaft {
         let was_held = self.assembly.holds_her();
         let drawn = self.offer(row, rules, program);
         let held = self.assembly.holds_her();
-        assert!(self.assembly.admitted_by(program));
+        assert_eq!(
+            Some(self.assembly).filter(|assembly| assembly.admitted_by(program)),
+            Some(self.assembly)
+        );
         AssemblyRow {
             her_y: self.her_y.pixel().0,
             her_fraction: self.her_y.sub(),
@@ -237,7 +246,7 @@ struct AbsentPadWithCursor {
     cursor: Cursor,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct InvalidRestore {
     form: SavedForm,
@@ -262,14 +271,14 @@ enum SavedAt {
     On,
 }
 
-#[derive(Clone, Copy, Deserialize, Debug)]
+#[derive(Clone, Copy, Deserialize, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 enum SavedRow {
     Show(usize),
     Control(ControlRow),
 }
 
-#[derive(Clone, Copy, Deserialize, Debug)]
+#[derive(Clone, Copy, Deserialize, Debug, PartialEq, Eq)]
 enum ControlRow {
     Return,
     BeyondEnd,
@@ -387,13 +396,16 @@ impl ElevatorPadProgramVector {
     }
 
     fn check_invalid(&self, invalid: &[InvalidRestore], program: &PadProgram) {
-        for row in invalid {
-            assert!(
-                !row.is_pad_restorable(program),
-                "{} admitted {row:?}",
-                self.id
-            );
-        }
+        let admitted: Vec<&InvalidRestore> = invalid
+            .iter()
+            .filter(|row| row.is_pad_restorable(program))
+            .collect();
+        assert_eq!(
+            admitted,
+            Vec::<&InvalidRestore>::new(),
+            "{} admitted",
+            self.id
+        );
     }
 
     fn program(&self) -> PadProgram {
@@ -453,7 +465,10 @@ fn assert_refused_projection(hold: Frames, counter: Option<Times>) {
             counter,
         },
     };
-    assert!(!program.admits(pad.cursor));
+    assert_eq!(
+        Some(pad.cursor).filter(|&cursor| program.admits(cursor)),
+        None
+    );
     assert_eq!(pad.figure(&program), None);
 }
 
