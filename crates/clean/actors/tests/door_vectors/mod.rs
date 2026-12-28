@@ -273,93 +273,107 @@ enum DoorEdit {
 impl DoorEdit {
     fn check(self) {
         let mut fixture = reference_rows();
-        let checked = match self {
-            Self::EntryJump {
-                variant,
-                target,
-                admitted,
-            } => {
-                let to = target.index(&fixture);
-                fixture.replace(fixture.entries[variant], Step::Goto(to));
-                Some(admitted)
-            }
-            Self::NearSuccessor {
-                variant,
-                phase: name,
-                target,
-                admitted,
-            } => {
-                let show = fixture.show_index(variant, phase(name, None));
-                let to = target.index(&fixture);
-                let next = show.next();
-                let choice = door_choice(fixture.rows.step(next).unwrap())
-                    .expect("a branch follows the named show");
-                assert_eq!(choice.when, DoorCondition::SamusNear);
-                fixture.replace(next, Step::Family(DoorChoice { then: to, ..choice }));
-                Some(admitted)
-            }
-            Self::NearEntryLoop { variant, admitted } => {
-                fixture.loop_at_entry(variant);
-                Some(admitted)
-            }
-            Self::StageDetour {
-                variant,
-                first,
-                second,
-                admitted,
-            } => {
-                fixture.detour_at_entry(variant, first, second);
-                Some(admitted)
-            }
-            Self::RidleyDraw {
-                variant,
-                phase: name,
-                ridley_draw,
-                admitted,
-            } => {
-                let held = ShowFor::Exact(variant)
-                    .find(&fixture.rows, phase(name, None))
-                    .unwrap();
-                check_ridley_draw(held.shows, ridley_draw, admitted);
-                None
-            }
-            Self::HoldRole {
-                variant,
-                phase: name,
-                step,
-                role,
-                admitted,
-            } => {
-                let held = ShowFor::Exact(variant)
-                    .find(&fixture.rows, phase(name, step))
-                    .unwrap();
-                fixture.replace(
-                    held.at,
-                    Step::Show {
-                        shows: held.shows,
-                        hold: role.held(held.frames()),
-                    },
-                );
-                Some(admitted)
-            }
-            Self::OpeningSignals {
-                variant,
-                phase: name,
-                count,
-                admitted,
-            } => {
-                let show = fixture.show_index(variant, phase(name, None));
-                fixture.replace_opening_signals(show, count);
-                Some(admitted)
-            }
-        };
-        if let Some(admitted) = checked {
+        self.apply(&mut fixture);
+        if let Some(admitted) = self.admission() {
             assert_eq!(
                 fixture.admit().is_some(),
                 admitted == Admission::Admitted,
                 "{self:?}"
             );
         }
+    }
+
+    fn apply(self, fixture: &mut FixtureRows) {
+        match self {
+            Self::EntryJump {
+                variant, target, ..
+            } => fixture.jump_entry(variant, target),
+            Self::NearSuccessor {
+                variant,
+                phase: name,
+                target,
+                ..
+            } => fixture.retarget_successor(variant, phase(name, None), target),
+            Self::NearEntryLoop { variant, .. } => fixture.loop_at_entry(variant),
+            Self::StageDetour {
+                variant,
+                first,
+                second,
+                ..
+            } => fixture.detour_at_entry(variant, first, second),
+            Self::RidleyDraw {
+                variant,
+                phase: name,
+                ridley_draw,
+                admitted,
+            } => check_ridley_draw(
+                fixture.held(variant, phase(name, None)).shows,
+                ridley_draw,
+                admitted,
+            ),
+            Self::HoldRole {
+                variant,
+                phase: name,
+                step,
+                role,
+                ..
+            } => fixture.hold_role(variant, phase(name, step), role),
+            Self::OpeningSignals {
+                variant,
+                phase: name,
+                count,
+                ..
+            } => fixture.signal_opening(variant, phase(name, None), count),
+        }
+    }
+
+    const fn admission(self) -> Option<Admission> {
+        match self {
+            Self::RidleyDraw { .. } => None,
+            Self::EntryJump { admitted, .. }
+            | Self::NearSuccessor { admitted, .. }
+            | Self::NearEntryLoop { admitted, .. }
+            | Self::StageDetour { admitted, .. }
+            | Self::HoldRole { admitted, .. }
+            | Self::OpeningSignals { admitted, .. } => Some(admitted),
+        }
+    }
+}
+
+impl FixtureRows {
+    fn jump_entry(&mut self, variant: DoorVariant, target: Target) {
+        let to = target.index(self);
+        self.replace(self.entries[variant], Step::Goto(to));
+    }
+
+    fn retarget_successor(&mut self, variant: DoorVariant, named: Phase, target: Target) {
+        let show = self.show_index(variant, named);
+        let to = target.index(self);
+        let next = show.next();
+        let choice =
+            door_choice(self.rows.step(next).unwrap()).expect("a branch follows the named show");
+        assert_eq!(choice.when, DoorCondition::SamusNear);
+        self.replace(next, Step::Family(DoorChoice { then: to, ..choice }));
+    }
+
+    fn held(&self, variant: DoorVariant, named: Phase) -> HeldShow {
+        ShowFor::Exact(variant).find(&self.rows, named).unwrap()
+    }
+
+    fn hold_role(&mut self, variant: DoorVariant, named: Phase, role: DoorHoldRole) {
+        let held = self.held(variant, named);
+        self.replace(
+            held.at,
+            Step::Show {
+                shows: held.shows,
+                hold: role.held(held.frames()),
+            },
+        );
+    }
+
+    fn signal_opening(&mut self, variant: DoorVariant, named: Phase, count: usize) {
+        let show = self.show_index(variant, named);
+        self.replace_opening_signals(show, count);
     }
 }
 
