@@ -55,14 +55,14 @@ const fn place(action: Action) -> usize {
 
 #[must_use]
 pub fn every_pose() -> Vec<Pose> {
-    let seed = Vec::from([Pose {
+    let base = Pose {
         body: Body::Upright,
         action: Action::Still,
         facing: Facing::Left,
         aim: Aim::Forward,
         gun: Gun::Stowed,
         legs: Legs::Together,
-    }]);
+    };
     let bodies = [Body::Upright, Body::Crouched, Body::Ball, Body::SpringBall];
     let aims = [
         Aim::Forward,
@@ -72,28 +72,15 @@ pub fn every_pose() -> Vec<Pose> {
         Aim::Down,
     ];
     let facings = [Facing::Left, Facing::Right, Facing::Screen];
-    let with_bodies = spread(seed, bodies, |p, body| Pose { body, ..p });
-    let actions = spread(with_bodies, ACTIONS, |p, action| Pose { action, ..p });
-    let aiming = spread(actions, aims, |p, aim| Pose { aim, ..p });
-    let facing = spread(aiming, facings, |p, facing| Pose { facing, ..p });
-    let armed = spread(facing, [Gun::Drawn, Gun::Stowed], |p, gun| Pose {
-        gun,
-        ..p
-    });
-    spread(armed, [Legs::Striding, Legs::Together], |p, legs| Pose {
-        legs,
-        ..p
-    })
-}
-
-fn spread<T: Copy, const N: usize>(
-    poses: Vec<Pose>,
-    members: [T; N],
-    with: impl Fn(Pose, T) -> Pose,
-) -> Vec<Pose> {
-    poses
-        .into_iter()
-        .flat_map(|p| members.map(|member| with(p, member)))
+    let guns = [Gun::Drawn, Gun::Stowed];
+    let strides = [Legs::Striding, Legs::Together];
+    let starts = bodies.into_iter().map(|body| Pose { body, ..base });
+    let moving = starts.flat_map(|pose| ACTIONS.map(|action| Pose { action, ..pose }));
+    let aiming = moving.flat_map(|pose| aims.map(|aim| Pose { aim, ..pose }));
+    let facing = aiming.flat_map(|pose| facings.map(|facing| Pose { facing, ..pose }));
+    let armed = facing.flat_map(|pose| guns.map(|gun| Pose { gun, ..pose }));
+    armed
+        .flat_map(|pose| strides.map(|legs| Pose { legs, ..pose }))
         .collect()
 }
 
@@ -122,7 +109,7 @@ fn a_set_holds_the_poses_whose_every_part_it_holds() {
     };
     let held = every_pose()
         .into_iter()
-        .filter(|p| crouched_aiming_up.contains(*p));
+        .filter(|&pose| crouched_aiming_up.contains(pose));
     for pose in held.clone() {
         assert_eq!(
             (pose.body, pose.action, pose.aim),
