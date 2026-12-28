@@ -11,10 +11,7 @@ pub enum Stage {
 impl Stage {
     #[must_use]
     pub const fn ridley_has_fled(self) -> bool {
-        match self {
-            Self::Calm => false,
-            Self::Escape | Self::Getaway => true,
-        }
+        matches!(self, Self::Escape | Self::Getaway)
     }
 
     #[must_use]

@@ -248,15 +248,15 @@ pub(super) struct PictureAdvance<T> {
 
 impl RidleyPictureProgram {
     pub(super) fn is_before_lift(&self, progress: PictureProgress) -> bool {
-        match (progress, self.lift_show) {
+        matches!(
+            (progress, self.lift_show),
             (
                 PictureProgress::Timed(Cursor {
                     at: At::On(step), ..
                 }),
                 Some(lift),
-            ) => step < lift,
-            _ => false,
-        }
+            ) if step < lift
+        )
     }
 
     #[must_use]

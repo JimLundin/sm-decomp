@@ -2213,7 +2213,7 @@ fn flyby_path(
     shown: usize,
     picture_override: Option<&PictureRow>,
 ) -> FlybyPath {
-    assert!(length >= 1, "{id}: the flyby path requires a first frame");
+    assert_ne!(length, 0, "{id}: the flyby path requires a first frame");
     let ordinary = FlybyFrame {
         shift: signed_pair([0, 0]),
         zoom: FlybyZoom::new(256).unwrap(),
@@ -2633,12 +2633,13 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
         RidleyPhase::Getaway(GetawayState::WarningReady)
     );
     assert_eq!(returned.getaway.unwrap().view, GetawayView::Room);
-    assert!(
+    assert_eq!(
         returned
             .ridley
             .run(frame(13, 0, None, fight), turn_content)
-            .getaway
-            .is_none()
+            .getaway,
+        None,
+        "the warning holds no getaway"
     );
 }
 
@@ -3850,7 +3851,8 @@ fn vector_turn(
     let InjectedTurn { action, hit } = match actor {
         StationActor::Head(head) => match head.as_ref() {
             HeadActor::Ridley(_) => {
-                assert!(row.escape.is_none() && row.burst.is_none());
+                assert_eq!(row.escape, None, "Ridley's turn starts no escape");
+                assert_eq!(row.burst, None, "Ridley's turn starts no burst");
                 let hit = row.hit.as_ref().map(|contact| FrameHit {
                     hit: touch(contact),
                     worth: actors::bosses::ridley::tail::TAIL_DAMAGE,

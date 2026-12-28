@@ -127,10 +127,15 @@ impl CeresDoor {
     }
 
     #[must_use]
-    pub fn run(self, &inputs: &Inputs, rules: &Rules, program: &DoorProgram) -> Option<Run> {
-        if !program.admits(self.variant, self.cursor) {
-            return None;
+    pub fn run(self, inputs: &Inputs, rules: &Rules, program: &DoorProgram) -> Option<Run> {
+        if program.admits(self.variant, self.cursor) {
+            self.admitted_run(inputs, rules, program)
+        } else {
+            None
         }
+    }
+
+    fn admitted_run(self, &inputs: &Inputs, rules: &Rules, program: &DoorProgram) -> Option<Run> {
         let mut turn = DoorTurn::new(self.position, inputs, rules);
         let ran = types::program::run(self.cursor, program.rows(), &mut turn);
         let cursor = ran

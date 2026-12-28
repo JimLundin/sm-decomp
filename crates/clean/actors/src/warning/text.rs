@@ -43,16 +43,17 @@ pub struct WarningEnglishProgram {
 impl WarningEnglishProgram {
     #[must_use]
     pub fn is_admissible(&self) -> bool {
-        let Some((Step::End, shows @ [_, ..])) = self.cells.steps().split_last() else {
-            return false;
-        };
-        shows.iter().all(Self::is_within_plane)
+        matches!(
+            self.cells.steps().split_last(),
+            Some((Step::End, shows @ [_, ..])) if shows.iter().all(Self::is_within_plane)
+        )
     }
 
     const fn is_within_plane(step: &Step<Clip<WarningEnglishCell>>) -> bool {
-        let Step::Show { shows: cell, .. } = step else {
-            return false;
-        };
+        matches!(step, Step::Show { shows: cell, .. } if Self::is_in_plane(cell))
+    }
+
+    const fn is_in_plane(cell: &WarningEnglishCell) -> bool {
         let position = match cell {
             WarningEnglishCell::Blank(position) => position,
             WarningEnglishCell::Letter { glyph, .. } => &glyph.cell,
