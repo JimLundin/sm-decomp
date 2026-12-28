@@ -43,7 +43,7 @@ impl Slopes {
         Self(shapes)
     }
 
-    pub fn shapes(&self) -> impl Iterator<Item = Shape> + '_ {
+    pub fn shapes(&self) -> core::iter::Copied<core::slice::Iter<'_, Shape>> {
         self.0.iter().copied()
     }
 
