@@ -90,10 +90,11 @@ impl Witness {
             .checked_sub(1)
             .ok_or_else(|| data_failure(None, "missing observed predecessor"))?;
         let prior = record(cache, cut)?;
-        if crate::lock::Sha256::of(&prior.wram).to_string() != source.preceding_wram_sha256 {
-            return Err(data_failure(Some(cut), "observed predecessor WRAM"));
+        if crate::lock::Sha256::of(&prior.wram).to_string() == source.preceding_wram_sha256 {
+            Ok(())
+        } else {
+            Err(data_failure(Some(cut), "observed predecessor WRAM"))
         }
-        Ok(())
     }
 }
 
@@ -324,17 +325,18 @@ fn departure_recipe(
     sources: &Sources,
     start: &FrameRecord,
 ) -> Result<Recipe, Outcome> {
-    if case.inputs != InputProvider::DepartureCuts {
-        return Err(data_failure(None, "departure provider contract"));
+    if case.inputs == InputProvider::DepartureCuts {
+        let (seed, departure) = super::played::explosion::seed(&sources.rom, start)?;
+        Ok(Recipe {
+            source: InputContext::Departure,
+            actual: Actual::Departure,
+            seed: scene_seed(seed),
+            content: scene_content(SceneContent::Departure(Box::new(departure))),
+            rules: ProductionRules::default(),
+        })
+    } else {
+        Err(data_failure(None, "departure provider contract"))
     }
-    let (seed, departure) = super::played::explosion::seed(&sources.rom, start)?;
-    Ok(Recipe {
-        source: InputContext::Departure,
-        actual: Actual::Departure,
-        seed: scene_seed(seed),
-        content: scene_content(SceneContent::Departure(Box::new(departure))),
-        rules: ProductionRules::default(),
-    })
 }
 
 fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> {
@@ -366,77 +368,97 @@ fn recipe(
     cache: &mut Cache,
 ) -> Result<Recipe, Outcome> {
     let wram = &start.wram;
-    Ok(match case.responsibilities.as_slice() {
+    match case.responsibilities.as_slice() {
         [Responsibility::Weapons, Responsibility::Contact] => {
-            return weapons_recipe(wram, sources, case, cache);
+            weapons_recipe(wram, sources, case, cache)
         }
-        [Responsibility::Camera] => {
-            let world = game::State {
-                camera: Some(camera::seed(wram)?),
-                ..game::State::default()
-            };
-            Recipe {
-                source: InputContext::Camera,
-                actual: Actual::Camera,
-                seed: RecipeSeed {
-                    world: Box::new(world),
-                    selected_systems: types::set_of([System::Camera]),
-                },
-                content: production::Content::default(),
-                rules: ProductionRules::default(),
-            }
-        }
-        [Responsibility::Appearance] => return appearance_recipe(wram, sources),
-        [Responsibility::ColourEffects] => {
-            if case.inputs != InputProvider::FlightFinishedFrames {
-                return Err(data_failure(None, "colour effects provider contract"));
-            }
-            let (state, flight) = super::zebes::seed_state(&sources.rom, start)?;
-            let shared_flight = Arc::new(flight);
-            Recipe {
-                source: InputContext::ColourEffects(shared_flight.clone()),
-                actual: Actual::ColourEffects,
-                seed: scene_seed(state),
-                content: scene_content(SceneContent::Zebes(Box::new(
-                    shared_flight.as_ref().clone(),
-                ))),
-                rules: ProductionRules::default(),
-            }
-        }
-        [Responsibility::Explosion] => {
-            if case.inputs != InputProvider::StationFinishedFrames {
-                return Err(data_failure(None, "station provider contract"));
-            }
-            let (seed, departure) = super::played::explosion::seed(&sources.rom, start)?;
-            let station = Arc::new(departure.station.clone());
-            Recipe {
-                source: InputContext::Explosion {
-                    requested: super::explosion::scoped::requested(start)?,
-                },
-                actual: Actual::Explosion(station),
-                seed: scene_seed(seed),
-                content: scene_content(SceneContent::Departure(Box::new(departure))),
-                rules: ProductionRules::default(),
-            }
-        }
-        [Responsibility::Departure] => return departure_recipe(case, sources, start),
-        [Responsibility::Progress] => Recipe {
-            source: InputContext::Progress,
-            actual: Actual::Progress,
-            seed: RecipeSeed {
-                world: Box::new(game::State {
-                    progress: Some(progress::decode(wram)?),
-                    ..game::State::default()
-                }),
-                selected_systems: types::set_of([System::Progress]),
-            },
-            content: production::Content::default(),
-            rules: game::production::Rules {
-                progress: session::progress::Rules::reference(),
-                ..game::production::Rules::default()
-            },
+        [Responsibility::Camera] => camera_recipe(wram),
+        [Responsibility::Appearance] => appearance_recipe(wram, sources),
+        [Responsibility::ColourEffects] => colour_effects_recipe(case, sources, start),
+        [Responsibility::Explosion] => explosion_recipe(case, sources, start),
+        [Responsibility::Departure] => departure_recipe(case, sources, start),
+        [Responsibility::Progress] => progress_recipe(wram),
+        _ => Err(data_failure(None, "recorded production recipe")),
+    }
+}
+
+fn camera_recipe(wram: &[u8]) -> Result<Recipe, Outcome> {
+    let world = game::State {
+        camera: Some(camera::seed(wram)?),
+        ..game::State::default()
+    };
+    Ok(Recipe {
+        source: InputContext::Camera,
+        actual: Actual::Camera,
+        seed: RecipeSeed {
+            world: Box::new(world),
+            selected_systems: types::set_of([System::Camera]),
         },
-        _ => return Err(data_failure(None, "recorded production recipe")),
+        content: production::Content::default(),
+        rules: ProductionRules::default(),
+    })
+}
+
+fn colour_effects_recipe(
+    case: &Case,
+    sources: &Sources,
+    start: &FrameRecord,
+) -> Result<Recipe, Outcome> {
+    if case.inputs == InputProvider::FlightFinishedFrames {
+        let (state, flight) = super::zebes::seed_state(&sources.rom, start)?;
+        let shared_flight = Arc::new(flight);
+        Ok(Recipe {
+            source: InputContext::ColourEffects(shared_flight.clone()),
+            actual: Actual::ColourEffects,
+            seed: scene_seed(state),
+            content: scene_content(SceneContent::Zebes(Box::new(
+                shared_flight.as_ref().clone(),
+            ))),
+            rules: ProductionRules::default(),
+        })
+    } else {
+        Err(data_failure(None, "colour effects provider contract"))
+    }
+}
+
+fn explosion_recipe(
+    case: &Case,
+    sources: &Sources,
+    start: &FrameRecord,
+) -> Result<Recipe, Outcome> {
+    if case.inputs == InputProvider::StationFinishedFrames {
+        let (seed, departure) = super::played::explosion::seed(&sources.rom, start)?;
+        let station = Arc::new(departure.station.clone());
+        Ok(Recipe {
+            source: InputContext::Explosion {
+                requested: super::explosion::scoped::requested(start)?,
+            },
+            actual: Actual::Explosion(station),
+            seed: scene_seed(seed),
+            content: scene_content(SceneContent::Departure(Box::new(departure))),
+            rules: ProductionRules::default(),
+        })
+    } else {
+        Err(data_failure(None, "station provider contract"))
+    }
+}
+
+fn progress_recipe(wram: &[u8]) -> Result<Recipe, Outcome> {
+    Ok(Recipe {
+        source: InputContext::Progress,
+        actual: Actual::Progress,
+        seed: RecipeSeed {
+            world: Box::new(game::State {
+                progress: Some(progress::decode(wram)?),
+                ..game::State::default()
+            }),
+            selected_systems: types::set_of([System::Progress]),
+        },
+        content: production::Content::default(),
+        rules: game::production::Rules {
+            progress: session::progress::Rules::reference(),
+            ..game::production::Rules::default()
+        },
     })
 }
 
