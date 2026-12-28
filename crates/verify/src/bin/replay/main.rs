@@ -411,7 +411,10 @@ fn measure(command: Operation, cases: &[&Case], sources: &Sources) -> Result<Mea
             .collect::<Vec<CaseResult>>()
     };
     if command != Operation::Benchmark {
-        let (results, duration) = verify::timing::measured(run);
+        let verify::timing::Measured {
+            result: results,
+            duration,
+        } = verify::timing::measured(run);
         return Measurement::encode(results, Vec::from([duration.as_micros()]));
     }
     let output = {
@@ -424,7 +427,10 @@ fn measure(command: Operation, cases: &[&Case], sources: &Sources) -> Result<Mea
     let mut elapsed = Vec::new();
     let mut results = Vec::new();
     for _ in 0..5 {
-        let (observed, duration) = verify::timing::measured(run);
+        let verify::timing::Measured {
+            result: observed,
+            duration,
+        } = verify::timing::measured(run);
         results = observed;
         elapsed.push(duration.as_micros());
         if receipt(&results)? != output {

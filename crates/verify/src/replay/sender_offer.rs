@@ -88,16 +88,16 @@ struct Recording {
 
 impl Recording {
     fn offers(self) -> Result<Vec<NativeOffer>, Outcome> {
-        let (Some(rows), None) = (self.offer, self.fifo) else {
-            return Err(data_failure(None, "sender fixture schema"));
-        };
-        Ok(rows)
+        match (self.offer, self.fifo) {
+            (Some(rows), None) => Ok(rows),
+            _ => Err(data_failure(None, "sender fixture schema")),
+        }
     }
     fn fifos(self) -> Result<Vec<Fifo>, Outcome> {
-        let (None, Some(rows)) = (self.offer, self.fifo) else {
-            return Err(data_failure(None, "sender fixture schema"));
-        };
-        Ok(rows)
+        match (self.offer, self.fifo) {
+            (None, Some(rows)) => Ok(rows),
+            _ => Err(data_failure(None, "sender fixture schema")),
+        }
     }
 
     fn is_valid(&self, packet: &SenderPacket) -> bool {

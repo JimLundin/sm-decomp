@@ -4,12 +4,15 @@ use crate::replay::{Sources, admission, index::Index, readers::ExpectedReader, r
 #[ignore = "uses the pinned landing row and ROM"]
 fn a_single_floor_opportunity_restores_from_its_predecessor() {
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
-    let mut case = index
+    let floor = index
         .cases
         .into_iter()
         .find(|case| case.expectations.outputs == [super::super::movement::LANDING_FLOOR])
         .unwrap();
-    case.id = crate::replay::index::CaseId("reissued-floor".into());
+    let mut case = super::Case {
+        id: crate::replay::index::CaseId("reissued-floor".into()),
+        ..floor
+    };
     let sources = Sources {
         rom: std::env::var_os("SM_ROM").unwrap().into(),
         cache: std::env::var_os("SM_CACHE").unwrap().into(),
@@ -35,13 +38,15 @@ fn a_single_floor_opportunity_restores_from_its_predecessor() {
 #[test]
 fn an_early_difference_keeps_the_matching_prefix_digest() {
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
-    let mut case = index
+    let ordered_pair = index
         .cases
         .iter()
         .find(|case| case.id.as_str() == "sender-offer/ordered-pair")
-        .unwrap()
-        .clone();
-    case.checkpoints = super::Checkpoints::Omitted;
+        .unwrap();
+    let mut case = super::Case {
+        checkpoints: super::Checkpoints::Omitted,
+        ..ordered_pair.clone()
+    };
     let sources = Sources::default();
     let complete = crate::replay::run(&case, &sources);
     assert!(complete.passed());

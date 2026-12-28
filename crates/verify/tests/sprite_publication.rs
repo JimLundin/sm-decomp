@@ -351,7 +351,8 @@ impl Publication {
         if let Some(bytes) = self.before_settings_bytes {
             batch.oam.high[..4].copy_from_slice(&bytes);
         }
-        let (prepared, display) = (batch.oam, video.memory.oam);
+        let prepared = batch.oam;
+        let display = video.memory.oam;
         let result = match (appends.as_slice(), frames.as_slice()) {
             ([group], []) => append(batch, &group.groups, &self.preclear),
             ([], [_]) if self.publish == Some(DisplayAction::Hold) => Ok(()),
