@@ -17,10 +17,22 @@ pub(super) fn starting_asteroids(sky: &SkyContent) -> EnumMap<AsteroidField, Fix
     })
 }
 
-pub(crate) fn advance(state: &mut ExplosionState, sky: &SkyContent) {
-    state.age = PictureAge(state.age.0.saturating_add(1));
-    for (field, x) in &mut state.asteroids {
-        *x = advanced_x(*x, sky.asteroids[field].speed);
+impl PictureAge {
+    const fn advanced(self) -> Self {
+        Self(self.0.saturating_add(1))
+    }
+
+    const fn is_first_backdrop(self) -> bool {
+        self.0.is_multiple_of(BACKDROP_DRAWINGS)
+    }
+}
+
+impl ExplosionState {
+    pub(crate) fn advance_sky(&mut self, sky: &SkyContent) {
+        self.age = self.age.advanced();
+        for (field, x) in &mut self.asteroids {
+            *x = advanced_x(*x, sky.asteroids[field].speed);
+        }
     }
 }
 
@@ -37,7 +49,7 @@ fn advanced_x(x: Fixed, speed: Fixed) -> Fixed {
 
 #[must_use]
 pub const fn backdrop_frame(age: PictureAge) -> BackdropFrame {
-    if age.0.is_multiple_of(BACKDROP_DRAWINGS) {
+    if age.is_first_backdrop() {
         BackdropFrame::First
     } else {
         BackdropFrame::Second

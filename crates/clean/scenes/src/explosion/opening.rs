@@ -34,53 +34,53 @@ const STATION_PICTURE_ARRIVES: [MusicRequest; 2] = MusicRequest::set_then_track(
     MusicAdmission::KeepAtSeven,
 );
 
-pub(crate) fn wait_in_dark(
-    state: &mut ExplosionState,
-    dark: DarkFrames,
-    scene: &ExplosionScene,
-) -> Vec<SceneEvent> {
-    match dark.one_fewer() {
-        Some(left) => {
-            state.stage = ExplosionStage::Pending(left);
-            Vec::new()
-        }
-        None => prepare(state, scene),
-    }
-}
-
-fn prepare(state: &mut ExplosionState, scene: &ExplosionScene) -> Vec<SceneEvent> {
-    let asteroids = sky::starting_asteroids(&scene.sky);
-    let mut bursts = core::mem::take(&mut state.bursts);
-    bursts.clear();
-    *state = ExplosionState {
-        stage: ExplosionStage::WaitingForMusic,
-        light: ScreenLight::BLACK,
-        fade: STATION_BRIGHTENS.begins(),
-        pose: INITIAL_POSE,
-        view: PlaneView::Station,
-        age: PictureAge(1),
-        asteroids,
-        bursts,
-    };
-    let [music_set, music_track] = STATION_PICTURE_ARRIVES;
-    Vec::from([
-        SceneEvent::InstallArt(scene.art.clone()),
-        SceneEvent::ReplaceSpacePalette(scene.space_palette.clone()),
-        SceneEvent::StopColourEffects,
-        SceneEvent::StartColourEffect(scene.navigation_light),
-        SceneEvent::Music(MusicRequest::stop()),
-        SceneEvent::Music(music_set),
-        SceneEvent::Music(music_track),
-    ])
-}
-
-pub(crate) const fn await_music(state: &mut ExplosionState, music: &MusicReply) {
-    if !music.waiting.is_waiting() {
-        state.stage = ExplosionStage::Revealing;
-    }
-}
-
 impl ExplosionState {
+    pub(crate) fn wait_in_dark(
+        &mut self,
+        dark: DarkFrames,
+        scene: &ExplosionScene,
+    ) -> Vec<SceneEvent> {
+        match dark.one_fewer() {
+            Some(left) => {
+                self.stage = ExplosionStage::Pending(left);
+                Vec::new()
+            }
+            None => self.prepare(scene),
+        }
+    }
+
+    fn prepare(&mut self, scene: &ExplosionScene) -> Vec<SceneEvent> {
+        let asteroids = sky::starting_asteroids(&scene.sky);
+        let mut bursts = core::mem::take(&mut self.bursts);
+        bursts.clear();
+        *self = Self {
+            stage: ExplosionStage::WaitingForMusic,
+            light: ScreenLight::BLACK,
+            fade: STATION_BRIGHTENS.begins(),
+            pose: INITIAL_POSE,
+            view: PlaneView::Station,
+            age: PictureAge(1),
+            asteroids,
+            bursts,
+        };
+        let [music_set, music_track] = STATION_PICTURE_ARRIVES;
+        Vec::from([
+            SceneEvent::InstallArt(scene.art.clone()),
+            SceneEvent::ReplaceSpacePalette(scene.space_palette.clone()),
+            SceneEvent::StopColourEffects,
+            SceneEvent::StartColourEffect(scene.navigation_light),
+            SceneEvent::Music(MusicRequest::stop()),
+            SceneEvent::Music(music_set),
+            SceneEvent::Music(music_track),
+        ])
+    }
+
+    pub(crate) const fn await_music(&mut self, music: &MusicReply) {
+        if !music.waiting.is_waiting() {
+            self.stage = ExplosionStage::Revealing;
+        }
+    }
+
     pub(super) fn brighten(&mut self) {
         self.pose = plane::receding(self.pose);
         if fades(&mut self.light, &mut self.fade, STATION_BRIGHTENS) == Progress::Done {

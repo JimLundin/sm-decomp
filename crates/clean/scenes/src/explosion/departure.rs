@@ -18,44 +18,46 @@ pub(crate) const SCENE_BLACKS_OUT: FadeRow = FadeRow {
 const DEPARTURE_DRIFT: Fixed = fixed_at(2);
 const DEPARTURE_ZOOM_STEP: i16 = 16;
 
-pub(crate) fn depart(state: &mut ExplosionState, rules: Rules) {
-    let pose = state.pose;
-    let moving = PlanePose {
-        scroll: Pair {
-            x: pose.scroll.x + DEPARTURE_DRIFT,
-            y: pose.scroll.y,
-        },
-        angle: pose.angle.turned(-1),
-        zoom: pose.zoom,
-    };
-    state.pose = if moving.zoom.get() >= DEPARTURE_ZOOM_STEP.cast_unsigned() {
-        PlanePose {
-            zoom: moving.zoom.shifted(-DEPARTURE_ZOOM_STEP),
-            ..moving
-        }
-    } else {
-        state.stage = ExplosionStage::Holding(rules.hold_frames);
-        moving
-    };
-}
+impl ExplosionState {
+    pub(crate) fn depart(&mut self, rules: Rules) {
+        let pose = self.pose;
+        let moving = PlanePose {
+            scroll: Pair {
+                x: pose.scroll.x + DEPARTURE_DRIFT,
+                y: pose.scroll.y,
+            },
+            angle: pose.angle.turned(-1),
+            zoom: pose.zoom,
+        };
+        self.pose = if moving.zoom.get() >= DEPARTURE_ZOOM_STEP.cast_unsigned() {
+            PlanePose {
+                zoom: moving.zoom.shifted(-DEPARTURE_ZOOM_STEP),
+                ..moving
+            }
+        } else {
+            self.stage = ExplosionStage::Holding(rules.hold_frames);
+            moving
+        };
+    }
 
-pub(crate) const fn hold(state: &mut ExplosionState, left: Frames) {
-    let next = match left.less_one() {
-        Some(remaining) => ExplosionStage::Holding(remaining),
-        None => {
-            state.light = ScreenLight::FULL;
-            state.fade = SCENE_BLACKS_OUT.begins();
-            ExplosionStage::Dimming
-        }
-    };
-    state.stage = next;
-}
+    pub(crate) const fn hold(&mut self, left: Frames) {
+        let next = match left.less_one() {
+            Some(remaining) => ExplosionStage::Holding(remaining),
+            None => {
+                self.light = ScreenLight::FULL;
+                self.fade = SCENE_BLACKS_OUT.begins();
+                ExplosionStage::Dimming
+            }
+        };
+        self.stage = next;
+    }
 
-pub(crate) fn black_out(state: &mut ExplosionState) -> Vec<SceneEvent> {
-    if fades(&mut state.light, &mut state.fade, SCENE_BLACKS_OUT) == Progress::Done {
-        state.stage = ExplosionStage::Complete;
-        Vec::from([SceneEvent::BeginZebesFlight])
-    } else {
-        Vec::new()
+    pub(crate) fn black_out(&mut self) -> Vec<SceneEvent> {
+        if fades(&mut self.light, &mut self.fade, SCENE_BLACKS_OUT) == Progress::Done {
+            self.stage = ExplosionStage::Complete;
+            Vec::from([SceneEvent::BeginZebesFlight])
+        } else {
+            Vec::new()
+        }
     }
 }
