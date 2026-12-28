@@ -43,17 +43,19 @@ impl Battery {
     }
 }
 
+fn serviced_block(wram: &[u8], offset: u16) -> Result<i16, Outcome> {
+    word(
+        wram,
+        source::WramWord {
+            name: "last serviced room block",
+            offset,
+        },
+    )
+    .map(u16::cast_signed)
+}
+
 pub(crate) fn room_exposure(wram: &[u8]) -> Result<camera::ExposureState, Outcome> {
-    let [x, y] = [0x08ff, 0x0901].map(|offset| {
-        word(
-            wram,
-            source::WramWord {
-                name: "last serviced room block",
-                offset,
-            },
-        )
-        .map(u16::cast_signed)
-    });
+    let [x, y] = [0x08ff, 0x0901].map(|offset| serviced_block(wram, offset));
     Ok(camera::ExposureState {
         serviced: types::Pair { x: x?, y: y? },
     })
