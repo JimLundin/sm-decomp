@@ -223,7 +223,7 @@ impl Received {
 
     fn offer(&self) -> Option<PopulationOffer> {
         match self {
-            Self::Population { offer, .. } => Some(*offer),
+            &Self::Population { offer, .. } => Some(offer),
             Self::Staged(_) | Self::Player(_) | Self::Export { .. } => None,
         }
     }
@@ -684,7 +684,7 @@ fn check_passage(row: &PassageVector) {
     let expected: Vec<_> = row
         .trace
         .iter()
-        .filter(|turn| *turn == "Export")
+        .filter(|&turn| turn == "Export")
         .map(|_| StartingDoorExport {
             doors: doors_in(&row.phase),
             fade: row.fade_ready,

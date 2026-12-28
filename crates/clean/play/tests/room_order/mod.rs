@@ -201,7 +201,7 @@ fn running_clips(boost: Option<&super::Boost>) -> Clips {
         marks,
     );
     let boosted = match boost {
-        Some(super::Boost { first_holds, .. }) => *first_holds,
+        Some(&super::Boost { first_holds, .. }) => first_holds,
         None => [3; 5],
     };
     Clips::new(
@@ -584,8 +584,9 @@ fn line_rows(state: &SenderCheckpoint) -> BTreeMap<SoundGroup, CueId> {
     state
         .request_lines
         .iter()
-        .filter_map(|(group, line)| match *line {
-            Request::Cue(cue) => Some((group, cue)),
+        .filter_map(|(group, line)| match line {
+            &Request::Cue(cue) => Some((group, cue)),
+
             Request::Absent => None,
         })
         .collect()

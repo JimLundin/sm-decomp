@@ -291,9 +291,9 @@ impl ActionCheckpoint {
 
     fn group(&self) -> GroupState {
         let request = self.request();
-        match *self {
+        match self {
             Self::Quiet | Self::AwaitingSpin => quiet_group(Vec::from([ReleaseMemory::Inactive])),
-            Self::Spinning(pitch) => GroupState {
+            &Self::Spinning(pitch) => GroupState {
                 history: Vec::from([ReleaseMemory::Active(positive(2))]),
                 handled: request,
                 staged: request,

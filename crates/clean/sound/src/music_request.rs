@@ -393,7 +393,7 @@ impl MusicBank {
         choice: SelectedTrack,
     ) -> Result<(), MusicBankError> {
         match self.tracks.entry(track) {
-            Entry::Occupied(entry) => Err(if *entry.get() == choice {
+            Entry::Occupied(entry) => Err(if entry.get() == &choice {
                 MusicBankError::DuplicateTrackName
             } else {
                 MusicBankError::ConflictingTrackName

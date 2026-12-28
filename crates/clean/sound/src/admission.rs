@@ -65,7 +65,7 @@ impl Admission {
         resident: Option<&ResidentMusicReply>,
     ) -> Result<(), Inadmissible> {
         match resident {
-            Some(reply) if *reply != state.resident_music_reply => Err(Inadmissible::ResidentReply),
+            Some(reply) if reply != &state.resident_music_reply => Err(Inadmissible::ResidentReply),
             _ => Ok(()),
         }
     }

@@ -590,14 +590,15 @@ fn touchdown_and_drawing_keep_separate_spin_end_allowances() {
                 speed: VerticalSpeed(types::px(Wrapping(4))),
             })
         );
-        let [touchdown] = movement.touchdown_requests.as_slice() else {
+        let &[touchdown] = movement.touchdown_requests.as_slice() else {
             panic!(
                 "one touchdown request expected, got {:?}",
                 movement.touchdown_requests
             );
         };
-        assert_eq!(*touchdown, TOUCHDOWN_SPIN_END);
-        let _ = landing_sender.offer(*touchdown).unwrap();
+        assert_eq!(touchdown, TOUCHDOWN_SPIN_END);
+        let _ = landing_sender.offer(touchdown).unwrap();
+
         assert_spin_queue(&landing_sender, waiting, touchdown_added, "after touchdown");
 
         let drawing = drawing_spin_end(&landing);

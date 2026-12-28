@@ -38,7 +38,7 @@ fn every_echo_subset_leaves_effect_ownership_alone() {
                 .iter()
                 .enumerate()
                 .filter(|(i, _)| mask & (1 << i) != 0)
-                .map(|(_, v)| *v),
+                .map(|(_, &v)| v),
         );
         let mut state = effect_state(&fixture, mix);
         state.song = song.clone();
