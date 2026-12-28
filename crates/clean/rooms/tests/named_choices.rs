@@ -46,6 +46,11 @@ fn named_choices<T: DeserializeOwned + Debug + PartialEq>(choices: [WireChoice<T
 
 #[test]
 fn room_choices_use_names_and_reject_booleans() {
+    passage_choices();
+    display_choices();
+}
+
+fn passage_choices() {
     named_choices([
         WireChoice::expecting("Pending", PassageWork::Pending),
         WireChoice::expecting("Ready", PassageWork::Ready),
@@ -74,6 +79,9 @@ fn room_choices_use_names_and_reject_booleans() {
         WireChoice::expecting("Waiting", ArrivalMusic::Waiting),
         WireChoice::expecting("Started", ArrivalMusic::Started),
     ]);
+}
+
+fn display_choices() {
     named_choices([
         WireChoice::expecting("Unmapped", MapAvailability::Unmapped),
         WireChoice::expecting("Mapped", MapAvailability::Mapped),
