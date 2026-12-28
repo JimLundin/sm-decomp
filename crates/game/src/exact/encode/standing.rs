@@ -29,16 +29,17 @@ pub(crate) fn queue(
         lower_second: body.strips[BodyRow::LowerSecond].copied(),
     };
     if batch.reaches_the_table_end(&draw) || !strips.has_matching_upload(art) {
-        return Err(Fault::StandingPicture);
+        Err(Fault::StandingPicture)
+    } else {
+        let group = batch
+            .plan_sprite_draw(&draw, budget::Placing::Wrapping, SpriteLayer::HeldSamus)
+            .map_err(Fault::Sprites)?;
+        batch
+            .write_sprite_group(&group, start..end)
+            .map_err(Fault::Sprites)?;
+        batch.standing_strips = strips;
+        Ok(())
     }
-    let group = batch
-        .plan_sprite_draw(&draw, budget::Placing::Wrapping, SpriteLayer::HeldSamus)
-        .map_err(Fault::Sprites)?;
-    batch
-        .write_sprite_group(&group, start..end)
-        .map_err(Fault::Sprites)?;
-    batch.standing_strips = strips;
-    Ok(())
 }
 
 const fn standing_piece(piece: &BodyPlacement) -> SpritePiece {

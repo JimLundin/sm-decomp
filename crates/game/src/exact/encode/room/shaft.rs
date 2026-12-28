@@ -93,14 +93,15 @@ impl ShaftBackground {
         };
         let span = room_region(write.region);
         if matches!(write.operation, BackgroundOperation::Effects) && effects.len() != span.len() {
-            return None;
+            None
+        } else {
+            let words = video.memory.vram.as_mut_slice().get_mut(span)?;
+            display.stage(|| match write.operation {
+                BackgroundOperation::Fill => words.fill(write.shadow_word),
+                BackgroundOperation::Effects => install_effects(words, effects),
+            });
+            Some(())
         }
-        let words = video.memory.vram.as_mut_slice().get_mut(span)?;
-        display.stage(|| match write.operation {
-            BackgroundOperation::Fill => words.fill(write.shadow_word),
-            BackgroundOperation::Effects => install_effects(words, effects),
-        });
-        Some(())
     }
 
     const fn background_write(self) -> Option<BackgroundWrite> {

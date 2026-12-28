@@ -30,13 +30,14 @@ pub fn warning_sheet_span(patch: &SheetPatch) -> Option<Range<usize>> {
     let TileRef(tile) = patch.first;
     let first = usize::from(tile);
     if first >= 1024 || patch.tiles.as_slice().is_empty() {
-        return None;
+        None
+    } else {
+        let start = index(RidleyWarning(WarningTarget::Tiles))
+            .checked_add(first.checked_mul(TILE_WORDS)?)?
+            % VRAM_WORDS;
+        let end = start.checked_add(patch.tiles.as_slice().len().checked_mul(TILE_WORDS)?)?;
+        Some(start..end)
     }
-    let start = index(RidleyWarning(WarningTarget::Tiles))
-        .checked_add(first.checked_mul(TILE_WORDS)?)?
-        % VRAM_WORDS;
-    let end = start.checked_add(patch.tiles.as_slice().len().checked_mul(TILE_WORDS)?)?;
-    Some(start..end)
 }
 
 #[must_use]
@@ -54,12 +55,14 @@ pub fn warning_line(vram: &mut [u16], line: &Line) -> Option<Range<usize>> {
 
 #[must_use]
 pub fn warning_letter(vram: &mut [u16], letter: &Letter) -> Option<Range<usize>> {
-    if let Some(glyph) = letter.glyph {
-        return cells(vram, letter.place, std::slice::from_ref(&glyph));
+    match letter.glyph {
+        Some(glyph) => cells(vram, letter.place, std::slice::from_ref(&glyph)),
+        None => {
+            let span = warning_text_span(letter.place, 1)?;
+            let _ = vram.get(span.clone())?;
+            Some(span)
+        }
     }
-    let span = warning_text_span(letter.place, 1)?;
-    let _ = vram.get(span.clone())?;
-    Some(span)
 }
 
 pub(crate) fn publish_warning(
@@ -91,12 +94,13 @@ pub fn warning_text_span(place: Place, width: usize) -> Option<Range<usize>> {
     let column = usize::from(place.column);
     let row = usize::from(place.row);
     if width == 0 || column.checked_add(width)? > MAP_SIDE || row >= MAP_SIDE {
-        return None;
+        None
+    } else {
+        let start = index(RidleyWarning(WarningTarget::Map))
+            .checked_add(row.checked_mul(MAP_SIDE)?)?
+            .checked_add(column)?;
+        Some(start..start.checked_add(width)?)
     }
-    let start = index(RidleyWarning(WarningTarget::Map))
-        .checked_add(row.checked_mul(MAP_SIDE)?)?
-        .checked_add(column)?;
-    Some(start..start.checked_add(width)?)
 }
 
 const ROW_WORDS: u16 = 32;
@@ -195,31 +199,32 @@ pub fn station_pages(
         || !STATION_PLANE_LAYOUT.accepts(graphics)
         || !STATION_SPRITE_LAYOUT.accepts(sprites)
     {
-        return None;
+        None
+    } else {
+        let base = place(Station(StationTarget::UpperMap));
+        let map_cells = map.drawing.iter().chain(std::iter::repeat(&map.outside));
+        let pixels = graphics
+            .as_slice()
+            .iter()
+            .flat_map(|Tile(rows)| rows)
+            .flatten()
+            .copied();
+        let words = video
+            .memory
+            .vram
+            .as_mut_slice()
+            .get_mut(base.checked_span(AFFINE_PAGE_CELLS)?)?;
+        for ((word, &AffineTileIndex(tile)), pixel) in words.iter_mut().zip(map_cells).zip(pixels) {
+            *word = u16::from_le_bytes([tile, pixel]);
+        }
+        crate::commit::write_words(
+            video.memory.vram.as_mut_slice(),
+            place(Station(StationTarget::SpritePage)),
+            1,
+            planar_words(sprites),
+        );
+        Some(())
     }
-    let base = place(Station(StationTarget::UpperMap));
-    let map_cells = map.drawing.iter().chain(std::iter::repeat(&map.outside));
-    let pixels = graphics
-        .as_slice()
-        .iter()
-        .flat_map(|Tile(rows)| rows)
-        .flatten()
-        .copied();
-    let words = video
-        .memory
-        .vram
-        .as_mut_slice()
-        .get_mut(base.checked_span(AFFINE_PAGE_CELLS)?)?;
-    for ((word, &AffineTileIndex(tile)), pixel) in words.iter_mut().zip(map_cells).zip(pixels) {
-        *word = u16::from_le_bytes([tile, pixel]);
-    }
-    crate::commit::write_words(
-        video.memory.vram.as_mut_slice(),
-        place(Station(StationTarget::SpritePage)),
-        1,
-        planar_words(sprites),
-    );
-    Some(())
 }
 
 pub fn station_drawing(

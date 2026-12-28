@@ -121,15 +121,14 @@ impl Video {
         standing: Option<&Standing>,
     ) -> Result<StandingStrips, crate::production::blackout::Fault> {
         let strips = self.batch.standing_strips;
-        if strips == StandingStrips::default() {
-            return Ok(strips);
+        if strips != StandingStrips::default() {
+            let missing = crate::production::blackout::Fault::StandingPicture;
+            let transfers = standing
+                .and_then(|art| strips.uploads(art))
+                .ok_or(missing)?;
+            self.publish_strip_pair(&SAMUS_TOP, transfers.upper_first, transfers.upper_second);
+            self.publish_strip_pair(&SAMUS_BOTTOM, transfers.lower_first, transfers.lower_second);
         }
-        let missing = crate::production::blackout::Fault::StandingPicture;
-        let transfers = standing
-            .and_then(|art| strips.uploads(art))
-            .ok_or(missing)?;
-        self.publish_strip_pair(&SAMUS_TOP, transfers.upper_first, transfers.upper_second);
-        self.publish_strip_pair(&SAMUS_BOTTOM, transfers.lower_first, transfers.lower_second);
         Ok(strips)
     }
 
@@ -166,11 +165,11 @@ impl Video {
 
 pub(crate) fn write_words(
     vram: &mut [u16],
-    to: VramWord,
+    VramWord(to): VramWord,
     stride: usize,
     words: impl Iterator<Item = u16>,
 ) {
-    let start = usize::from(to.0);
+    let start = usize::from(to);
     for (index, word) in words.enumerate() {
         let address = start.wrapping_add(index.wrapping_mul(stride)) & VRAM_ADDRESS_MASK;
         if let Some(slot) = vram.get_mut(address) {

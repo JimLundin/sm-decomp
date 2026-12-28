@@ -17,24 +17,25 @@ pub fn queue_ribs(batch: &mut NmiBatch, look: RibLook, art: &Art) -> Option<()> 
         RibLook::PartlyOpen => &art.partly_open,
         RibLook::Wide => &art.wide,
     };
-    if !strips
+    if strips
         .iter()
         .flatten()
         .all(data::assets::art::Tile::fits_4bpp)
     {
-        return None;
+        batch.vram.extend(
+            RIDLEY_RIBS
+                .into_iter()
+                .zip(strips)
+                .map(|(to, strip)| VramTransfer {
+                    to,
+                    step: VramStep::Row,
+                    words: strip.iter().flat_map(planar_tile).collect(),
+                }),
+        );
+        Some(())
+    } else {
+        None
     }
-    batch.vram.extend(
-        RIDLEY_RIBS
-            .into_iter()
-            .zip(strips)
-            .map(|(to, strip)| VramTransfer {
-                to,
-                step: VramStep::Row,
-                words: strip.iter().flat_map(planar_tile).collect(),
-            }),
-    );
-    Some(())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

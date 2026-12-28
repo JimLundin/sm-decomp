@@ -125,8 +125,18 @@ fn prepared_registers(registers: &Registers, settings: &DisplaySettings) -> Opti
             .layers
             .contains(landing_load::Layer::Objects)
     {
-        return None;
+        None
+    } else {
+        settings_registers(registers, settings, size, mode)
     }
+}
+
+fn settings_registers(
+    registers: &Registers,
+    settings: &DisplaySettings,
+    size: u8,
+    mode: u8,
+) -> Option<Registers> {
     let mosaic = settings.mosaic.size.get().wrapping_shl(MOSAIC_SIZE_AT)
         | u8::try_from(layers(settings.mosaic.layers).bits).ok()?;
     let mut prepared = Registers {
