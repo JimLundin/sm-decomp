@@ -310,9 +310,13 @@ const fn in_timeline(phase: PhaseName) -> bool {
 }
 
 fn readings(vector: &Vector, start: Option<SceneStart>) -> Option<TurnReadings> {
-    if matches!(vector.input.actor_turn, ActorTurn::Held) {
-        return None;
+    match vector.input.actor_turn {
+        ActorTurn::Held => None,
+        ActorTurn::Ran => Some(turn_readings(vector, start)),
     }
+}
+
+fn turn_readings(vector: &Vector, start: Option<SceneStart>) -> TurnReadings {
     let phase = match start {
         Some(SceneStart::Battle) => PhaseName::Battle,
         Some(SceneStart::Discovery) => PhaseName::Approach,
@@ -326,10 +330,10 @@ fn readings(vector: &Vector, start: Option<SceneStart>) -> Option<TurnReadings> 
         (PhaseName::Watch, None) => panic!("{}: watch requires crossfade", vector.id),
         (_, crossfade) => crossfade.unwrap_or_default(),
     };
-    Some(TurnReadings {
+    TurnReadings {
         samus_x: WholeX(x),
         crossfade: CrossfadeCount(crossfade),
-    })
+    }
 }
 
 fn run(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> Vec<String> {
