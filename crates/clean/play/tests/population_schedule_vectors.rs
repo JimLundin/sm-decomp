@@ -512,6 +512,16 @@ fn scheduled<T>(admission: Admission, turn: T) -> ScheduledTurn<T> {
     }
 }
 
+fn shaft_bank() -> sound::EffectBank {
+    sound::EffectBank::new([sound::EffectBankRow::new(
+        SHAFT_BURST.cue,
+        sound::SoundGroup::Ambient,
+        SHAFT_BURST.occasion,
+        sound::CueAllowance::Six,
+    )])
+    .unwrap()
+}
+
 struct ObservedCut<R> {
     transcript: Vec<Received>,
     result: R,
@@ -536,13 +546,7 @@ fn run_running(row: &RunningVector) -> ObservedCut<play::RunningOutcome<Actors, 
         contact_geometry: row.contact_geometry,
     };
     let original = carried();
-    let bank = sound::EffectBank::new([sound::EffectBankRow::new(
-        SHAFT_BURST.cue,
-        sound::SoundGroup::Ambient,
-        SHAFT_BURST.occasion,
-        sound::CueAllowance::Six,
-    )])
-    .unwrap();
+    let bank = shaft_bank();
     let mut sound = RoomSound::new(sound::EffectSender::new(
         &bank,
         sound::OfferCurrent::ENABLED,
