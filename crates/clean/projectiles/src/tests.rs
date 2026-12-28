@@ -1334,10 +1334,10 @@ fn intro_events(events: &[Event]) -> IntroEvents {
             Event::Protection(n) => {
                 let _ = protection.get_or_insert(n.0);
             }
-            Event::FireSound { slot, .. } => sounds.push(SoundRequest::Fire(*slot)),
-            Event::ImpactSound { slot, .. } => sounds.push(SoundRequest::Impact(*slot)),
+            &Event::FireSound { slot, .. } => sounds.push(SoundRequest::Fire(slot)),
+            &Event::ImpactSound { slot, .. } => sounds.push(SoundRequest::Impact(slot)),
             Event::ClearSelection => selection = SelectionChange::Cleared,
-            Event::PuffRequest { slot, centre, .. } => exhaust.push(point_row(*slot, *centre)),
+            &Event::PuffRequest { slot, centre, .. } => exhaust.push(point_row(slot, centre)),
             Event::PendingAimConsumed | Event::Trail { .. } => {}
         }
     }
@@ -1620,14 +1620,14 @@ fn body_after(b: &ShotBody, shot: &ShotState) -> BodyAfter {
 }
 fn shot_value(s: &ShotState) -> ShotRecord {
     match s {
-        ShotState::Free {
+        &ShotState::Free {
             trail,
             retained_fraction,
         } => ShotRecord {
             phase: phase(s),
             consumed: None,
             retained_fraction: Some(
-                pair(*retained_fraction).map(|PixelFraction(fraction)| fraction),
+                pair(retained_fraction).map(|PixelFraction(fraction)| fraction),
             ),
             body: BodyRecord {
                 trail: Some(trail.counter_word()),
@@ -1657,41 +1657,41 @@ fn state_value(s: &State) -> StateRecord {
 }
 fn event_value(e: &Event) -> EventRecord {
     match e {
-        Event::FireSound { slot, offer } => {
-            assert_eq!(*offer, EffectOffer::usual(CueId::Beam));
+        &Event::FireSound { slot, offer } => {
+            assert_eq!(offer, EffectOffer::usual(CueId::Beam));
             EventRecord::FireSound {
-                slot: slot_number(*slot),
+                slot: slot_number(slot),
             }
         }
         Event::Protection(n) => EventRecord::Protection { updates: n.0 },
         Event::PendingAimConsumed => EventRecord::PendingAimConsumed,
-        Event::ImpactSound { slot, offer } => {
-            assert_eq!(*offer, EffectOffer::usual(CueId::BeamImpact));
+        &Event::ImpactSound { slot, offer } => {
+            assert_eq!(offer, EffectOffer::usual(CueId::BeamImpact));
             EventRecord::ImpactSound {
-                slot: slot_number(*slot),
+                slot: slot_number(slot),
             }
         }
-        Event::Trail {
+        &Event::Trail {
             slot,
             position,
             picture,
             appearance,
         } => EventRecord::Trail {
-            slot: slot_number(*slot),
-            position: pair(*position).map(|FixedPosition(word)| word),
-            picture: picture.as_ref().copied(),
-            appearance: appearance.as_ref().copied(),
+            slot: slot_number(slot),
+            position: pair(position).map(|FixedPosition(word)| word),
+            picture,
+            appearance,
         },
         Event::MissileDebit => EventRecord::MissileDebit,
         Event::ClearSelection => EventRecord::ClearSelection,
-        Event::PuffRequest {
+        &Event::PuffRequest {
             slot,
             centre,
             appearance,
         } => EventRecord::PuffRequest {
-            slot: slot_number(*slot),
-            centre: pair(*centre),
-            appearance: appearance.as_ref().copied(),
+            slot: slot_number(slot),
+            centre: pair(centre),
+            appearance,
         },
     }
 }
@@ -1745,12 +1745,13 @@ impl World for ScriptedWorld {
     }
     fn contact_cell(
         &mut self,
-        contact: &Contact,
+        observed_contact: &Contact,
         cell: u16,
     ) -> Result<ContactResponse, Self::Refusal> {
         if cell == 0 {
+            let &contact = observed_contact;
             self.visits.push(ContactVisit {
-                contact: *contact,
+                contact,
                 cells: Vec::new(),
             });
         }
@@ -1985,8 +1986,8 @@ fn complete(r: &UpdateBefore, rules: Rules) -> Result<UpdateAfter, String> {
     let events = BeamTurn::new(&i, &c, rules, &mut world)
         .update(&mut s)
         .unwrap();
-    for index in r.input.consumed_slots.iter().flatten() {
-        s.consume(slot(*index)?);
+    for &index in r.input.consumed_slots.iter().flatten() {
+        s.consume(slot(index)?);
     }
     assert_eq!(s, roundtrip(&s)?, "complete State serde roundtrip");
     Ok(UpdateAfter {
@@ -2466,7 +2467,7 @@ fn view(r: &ViewBefore) -> ViewAfter {
 }
 fn draw_view(r: &DrawBefore, s: &State) -> Result<DrawView, String> {
     match &r.view {
-        Drawing::Normal(origin) => Ok(DrawView::Normal(ScreenOrigin(axes(*origin)))),
+        &Drawing::Normal(origin) => Ok(DrawView::Normal(ScreenOrigin(axes(origin)))),
         Drawing::Rotating(transformed) => {
             if s.slots
                 .iter()
