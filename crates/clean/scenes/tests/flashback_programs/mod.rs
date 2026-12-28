@@ -342,9 +342,12 @@ impl Opportunity {
             self.cue,
             "{label} cue"
         );
-        if self.inputs.beat != Some(super::EncounterBeat::Held) {
-            return;
+        if self.inputs.beat == Some(super::EncounterBeat::Held) {
+            self.check_held(cut, before, label);
         }
+    }
+
+    fn check_held(&self, cut: &Cut, before: &EncounterState, label: &str) {
         assert_eq!(cut.effects, None, "{label} held effects");
         if self.inputs.start_at.is_none() {
             assert_eq!(&cut.state, before, "{label} held state");
