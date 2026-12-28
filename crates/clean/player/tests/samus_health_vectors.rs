@@ -5,7 +5,7 @@ use serde::Deserialize;
 use sound::{CueId, EffectOffer};
 use types::WholeEnergy;
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 enum WarningSound {
     None,
     Start,
@@ -93,7 +93,7 @@ enum EvidenceKind {
     IntegrationAdmission,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Snapshot {
     energy_whole: WholeEnergy,
@@ -121,7 +121,7 @@ impl From<Snapshot> for State {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Context {
     time: Time,
@@ -237,8 +237,8 @@ fn verify_owner_update(
 ) -> Result<State, Box<dyn std::error::Error>> {
     let id = &vector.id;
     assert_eq!(start, State::from(vector.before), "{id} before");
-    assert!(vector.inputs.is_none(), "{id} inputs");
-    assert!(vector.sound.is_none(), "{id} sound");
+    assert_eq!(vector.inputs, None, "{id} inputs");
+    assert_eq!(vector.sound, None, "{id} sound");
     assert_eq!(vector.protection_drawn, None, "{id} protection drawn");
     assert_eq!(
         vector.rules.as_ref().map(|rules| rules.warning_threshold),
@@ -352,8 +352,8 @@ fn integration_admission_metadata_is_not_model_coverage() -> TestResult {
         );
         assert_eq!(vector.unsupported, Some(Admission::Unsupported));
         assert_eq!(vector.entries, Vec::<String>::new());
-        assert!(vector.after.is_none());
-        assert!(vector.sound.is_none());
+        assert_eq!(vector.after, None);
+        assert_eq!(vector.sound, None);
         assert_eq!(
             vector.rules.as_ref().map(|rules| rules.warning_threshold),
             None

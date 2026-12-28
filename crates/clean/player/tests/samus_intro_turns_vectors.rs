@@ -72,7 +72,7 @@ struct Creation {
     radius: [u16; 2],
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Output {
     item_controls: Option<ItemControls>,
@@ -80,7 +80,7 @@ struct Output {
     missing_body: Option<PoseName>,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 enum PoseName {
     StandFront,
     StandLeft,
@@ -233,7 +233,7 @@ fn run(vector: &Vector) -> IntroTurnsState {
     let id = &vector.id;
     match &vector.inputs {
         Operation::Create { creation, made } => {
-            assert!(vector.output.is_none(), "{id}: a creation has no output");
+            assert_eq!(vector.output, None, "{id}: a creation has no output");
             IntroTurnsState::created(
                 centre(creation.centre),
                 made.pose(),
@@ -244,7 +244,7 @@ fn run(vector: &Vector) -> IntroTurnsState {
             place,
             placed_previous,
         } => {
-            assert!(vector.output.is_none(), "{id}: a room start has no output");
+            assert_eq!(vector.output, None, "{id}: a room start has no output");
             let mut state = state_before(&vector.before);
             state.start_room(place.pose(), centre(*placed_previous));
             state
