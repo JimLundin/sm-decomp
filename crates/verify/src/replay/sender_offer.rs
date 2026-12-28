@@ -557,20 +557,18 @@ fn constructed_bank(control: &SenderOfferControl, cut: u64) -> Result<EffectBank
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let cut = case.end.cut_inclusive;
     let (window, bank) = match case.start {
-        Start::NativeSenderOffer { source_id } => (
+        Start::NativeSenderOffer { source_id } => Ok((
             native(&sources.native, case.sender_packet()?, source_id, cut)?,
             native_bank(&sources.rom)?,
-        ),
+        )),
         Start::ConstructedSenderOffer { ref control } => {
-            (constructed(control)?, constructed_bank(control, cut)?)
+            Ok((constructed(control)?, constructed_bank(control, cut)?))
         }
         Start::NativeOpportunity { .. }
         | Start::PlayedContinuation { .. }
         | Start::CacheCut { .. }
-        | Start::NativeSeed { .. } => {
-            return Err(data_failure(Some(cut), "sender offer start contract"));
-        }
-    };
+        | Start::NativeSeed { .. } => Err(data_failure(Some(cut), "sender offer start contract")),
+    }?;
     let Window {
         seed,
         group,

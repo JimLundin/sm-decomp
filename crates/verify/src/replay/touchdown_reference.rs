@@ -19,10 +19,14 @@ struct MotionFp16 {
 
 impl MotionFp16 {
     fn read(wram: &[u8]) -> Result<Self, Outcome> {
+        let core::num::Wrapping(x) = movement::fixed(wram, SAMUS_X_POS, SAMUS_X_SUBPOS)?;
+        let core::num::Wrapping(y) = movement::fixed(wram, SAMUS_Y_POS, SAMUS_Y_SUBPOS)?;
+        let core::num::Wrapping(vertical_speed) =
+            movement::fixed(wram, SAMUS_Y_SPEED, SAMUS_Y_SUBSPEED)?;
         Ok(Self {
-            x: movement::fixed(wram, SAMUS_X_POS, SAMUS_X_SUBPOS)?.0,
-            y: movement::fixed(wram, SAMUS_Y_POS, SAMUS_Y_SUBPOS)?.0,
-            vertical_speed: movement::fixed(wram, SAMUS_Y_SPEED, SAMUS_Y_SUBSPEED)?.0,
+            x,
+            y,
+            vertical_speed,
         })
     }
 }
