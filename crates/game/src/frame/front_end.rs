@@ -50,13 +50,13 @@ impl State {
         };
         let retiring_options = matches!(self, Self::Screens(screens) if screens.retiring_options());
         let (recipient, mut opening) = match self {
-            Self::PowerOn(_) => (OpeningRecipient::PowerOn, OpeningMusicState::POWER_ON),
-            Self::Screens(screens) if !screens.can_step_opening() => return Err(Fault::ModeEnd),
-            Self::Screens(screens) => (
+            Self::PowerOn(_) => Ok((OpeningRecipient::PowerOn, OpeningMusicState::POWER_ON)),
+            Self::Screens(screens) if !screens.can_step_opening() => Err(Fault::ModeEnd),
+            Self::Screens(screens) => Ok((
                 screens.recipient(),
                 std::mem::replace(&mut screens.opening, OpeningMusicState::POWER_ON),
-            ),
-        };
+            )),
+        }?;
         if let Self::Screens(screens) = self
             && matches!(recipient, OpeningRecipient::Options(_))
         {

@@ -90,9 +90,7 @@ impl Playback {
         bank: &MusicBank,
         cut: ScriptCut,
     ) -> Result<Option<IntroReport>, Fault> {
-        if self.scene.intro.stage == IntroStage::Done {
-            return Err(Fault::FlightBegins);
-        }
+        before_flight(self.scene.intro.stage)?;
         let opening = cut.timing(&self.work)?;
         let music_context = OpeningMusicContext {
             bank,
@@ -203,13 +201,13 @@ impl IntroRoomPlay for FightInput {
         _: IntroRoomContext<'_>,
     ) -> Result<IntroRoomTurned<()>, ()> {
         let replies = match (*self, turn) {
-            (Self::Scoped(fight), IntroRoomTurn::Fight { .. }) => EncounterReplies {
+            (Self::Scoped(fight), IntroRoomTurn::Fight { .. }) => Ok(EncounterReplies {
                 fight,
                 ..EncounterReplies::QUIET
-            },
-            (Self::ScopedScene(replies), _) => replies,
-            _ => return Err(()),
-        };
+            }),
+            (Self::ScopedScene(replies), _) => Ok(replies),
+            _ => Err(()),
+        }?;
         Ok(IntroRoomTurned {
             replies,
             sounds: Vec::new(),
@@ -219,6 +217,14 @@ impl IntroRoomPlay for FightInput {
                 shots: (),
             },
         })
+    }
+}
+
+const fn before_flight(stage: IntroStage) -> Result<(), Fault> {
+    if matches!(stage, IntroStage::Done) {
+        Err(Fault::FlightBegins)
+    } else {
+        Ok(())
     }
 }
 

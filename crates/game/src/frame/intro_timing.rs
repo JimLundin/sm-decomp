@@ -92,9 +92,7 @@ impl PlayingIntro {
             },
             &mut recipient,
         );
-        if let Some(fault) = recipient.fault {
-            return Err(Fault::Intro(fault));
-        }
+        intro_fault(recipient.fault)?;
         let discovery_installed = events.contains(&IntroCutEvent::Installed(
             scenes::intro::state::IntroRoom::Discovery,
         ));
@@ -127,11 +125,11 @@ impl PlayingIntro {
         let Some(observed) = report else {
             return Ok(None);
         };
-        if scenes::intro::discovery_picture_clear(published_stage, &self.scene.intro, observed)
-            .is_none()
-        {
+        let Some(_) =
+            scenes::intro::discovery_picture_clear(published_stage, &self.scene.intro, observed)
+        else {
             return Ok(None);
-        }
+        };
         let art = actors_content(content)?
             .discovery
             .as_ref()
@@ -151,10 +149,10 @@ impl PlayingIntro {
 
     fn installed_room(&self) -> Option<scenes::intro::state::IntroRoom> {
         use scenes::intro::state::IntroRoom;
-        if self.actors.battle.is_some() {
-            return Some(IntroRoom::Fight);
+        match self.actors.battle {
+            Some(_) => Some(IntroRoom::Fight),
+            None => self.actors.discovery.as_ref().map(|_| IntroRoom::Discovery),
         }
-        self.actors.discovery.as_ref().map(|_| IntroRoom::Discovery)
     }
 
     fn receive_event(
@@ -165,30 +163,37 @@ impl PlayingIntro {
     ) -> Result<(), Fault> {
         let sounds = &mut output.sounds;
         match event {
-            IntroCutEvent::DrawAsked => output.intro_draw(),
-            IntroCutEvent::Music(music) => sounds.push(Sound::Music(music)),
+            IntroCutEvent::DrawAsked => {
+                output.intro_draw();
+                Ok(())
+            }
+            IntroCutEvent::Music(music) => {
+                sounds.push(Sound::Music(music));
+                Ok(())
+            }
             IntroCutEvent::Scene(IntroEvent::EquipmentSet(equipment)) => {
-                self.actors.equip(equipment).map_err(Fault::Intro)?;
+                self.actors.equip(equipment).map_err(Fault::Intro)
             }
             IntroCutEvent::Scene(IntroEvent::Effect(offer)) | IntroCutEvent::RoomSound(offer) => {
                 sounds.push(Sound::Effect(offer));
+                Ok(())
             }
             IntroCutEvent::Published(frame) => {
                 self.scene.intro = frame.scene;
                 frame.report.publish_colours(&mut self.scene.colours, None);
                 self.publish_room(frame.room);
                 *published = Some(frame.report);
+                Ok(())
             }
             IntroCutEvent::InstallationRefused(_) | IntroCutEvent::RoomRefused(_) => {
-                return Err(Fault::Intro(intro::Fault::IntroRoomTurn));
+                Err(Fault::Intro(intro::Fault::IntroRoomTurn))
             }
             IntroCutEvent::WorkCompleted
             | IntroCutEvent::Sampled { .. }
             | IntroCutEvent::Installed(_)
             | IntroCutEvent::Scene(_)
-            | IntroCutEvent::RoomTurned(_) => {}
+            | IntroCutEvent::RoomTurned(_) => Ok(()),
         }
-        Ok(())
     }
 
     fn publish_room(&mut self, room: Option<scenes::intro::RoomPicture<Picture>>) {
@@ -450,5 +455,12 @@ impl scenes::intro::IntroRoomPlay for Receiver<'_> {
             self.fault = Some(fault);
         }
         result
+    }
+}
+
+const fn intro_fault(found: Option<intro::Fault>) -> Result<(), Fault> {
+    match found {
+        Some(fault) => Err(Fault::Intro(fault)),
+        None => Ok(()),
     }
 }
