@@ -28,7 +28,7 @@ struct MovementReceipt {
 }
 
 fn receipt(vector: &Vector) -> MovementReceipt {
-    assert!(vector.lead_in.is_empty());
+    assert_eq!(vector.lead_in.len(), 0, "vector.lead_in must be empty");
     let step = step_of(&vector.checked());
     let end = vector.next_pose.as_ref().map(PoseTable::sized);
     let mut known = Vec::from([vector.pose.sized()]);
@@ -2547,8 +2547,9 @@ fn every_distance_history() {
             )
         }));
     }
-    assert!(
-        misses.is_empty(),
+    assert_eq!(
+        misses.len(),
+        0,
         "{} of {} histories fail:\n{}",
         misses.len(),
         histories.len(),
@@ -2573,8 +2574,9 @@ fn every_jump_history() {
             ));
         }
     }
-    assert!(
-        misses.is_empty(),
+    assert_eq!(
+        misses.len(),
+        0,
         "{} of {} jump histories fail:\n{}",
         misses.len(),
         histories.len(),
@@ -2593,8 +2595,9 @@ fn file() -> VectorFile {
 fn every_vector() {
     let vectors = file().vector;
     let failing: Vec<Vec<String>> = vectors.iter().map(run).filter(|m| !m.is_empty()).collect();
-    assert!(
-        failing.is_empty(),
+    assert_eq!(
+        failing.len(),
+        0,
         "{} of {} vectors fail:\n{}",
         failing.len(),
         vectors.len(),
@@ -2660,8 +2663,9 @@ fn a_ring_grant_refuses_unknown_or_incomplete_offers() {
 fn every_pose_step() {
     let steps = file().pose_step;
     let misses: Vec<String> = steps.iter().filter_map(run_pose_step).collect();
-    assert!(
-        misses.is_empty(),
+    assert_eq!(
+        misses.len(),
+        0,
         "{} of {} pose steps fail:\n{}",
         misses.len(),
         steps.len(),
@@ -4666,8 +4670,9 @@ fn every_creation() {
             failing(&vector.id, &vector.source, fields)
         })
         .collect();
-    assert!(
-        failed.is_empty(),
+    assert_eq!(
+        failed.len(),
+        0,
         "{} of {} creations fail:\n{}",
         failed.len(),
         creations.len(),
@@ -4690,8 +4695,9 @@ fn every_stand() {
             failing(&vector.id, &vector.source, fields)
         })
         .collect();
-    assert!(
-        failed.is_empty(),
+    assert_eq!(
+        failed.len(),
+        0,
         "{} of {} stands fail:\n{}",
         failed.len(),
         stands.len(),

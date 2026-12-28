@@ -921,8 +921,9 @@ fn every_adjusted_vector_exercises_parameters() {
                 .map(|entry| format!("{}: {entry}", vector.id))
         })
         .collect();
-    assert!(
-        fixed.is_empty(),
+    assert_eq!(
+        fixed.len(),
+        0,
         "expected adjusted vectors to exercise parameters alone, found {fixed:?}"
     );
 }
@@ -1040,8 +1041,9 @@ fn run_opportunity(vector: &OpportunityVector, library: &Library) {
 fn every_sound_opportunity_passes() {
     let AppearanceVectors { file, library } = read_file();
     let count = vector_file::for_each_case(&file.opportunity, |vector| {
-        assert!(
-            vector.after.sounds.is_empty(),
+        assert_eq!(
+            vector.after.sounds.len(),
+            0,
             "{}: expected the sounds under `expected`",
             vector.id
         );
@@ -1086,8 +1088,9 @@ fn run_work(work: &AppearanceWork, library: &Library) {
         &content,
         &AppearanceRules::VANILLA,
     );
-    assert!(
-        work.after.sounds.is_empty(),
+    assert_eq!(
+        work.after.sounds.len(),
+        0,
         "{id}: expected the sounds at the case's top level"
     );
     assert_eq!(

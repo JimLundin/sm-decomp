@@ -480,10 +480,7 @@ fn check_empty(vector: &AppendVector) {
                 );
                 let start = vector.start.unwrap();
                 let appended = appended(&draws, start);
-                assert!(
-                    appended.writes.is_empty(),
-                    "{id}: an empty map takes no slot"
-                );
+                assert_eq!(appended.writes.len(), 0, "{id}: an empty map takes no slot");
                 assert_eq!(appended.next, SlotsUsed(start), "{id}: the cursor stays");
             }
             other => panic!("{id}: unknown case {other:?}"),

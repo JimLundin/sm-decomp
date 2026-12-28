@@ -249,18 +249,18 @@ fn beats_clauses_name_rows_of_their_situation_and_go_one_way() {
         .into_iter()
         .flat_map(|s| s.rows.iter().filter_map(|a| misnamed(s.rows, a)))
         .collect();
-    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(problems.len(), 0, "{problems:?}");
 }
 
 #[test]
 fn no_two_rows_share_an_identity() {
     for s in situations() {
         let twice = shared(s.rows.iter().chain([&s.last]));
-        assert!(twice.is_empty(), "rows of one situation share {twice:?}");
+        assert_eq!(twice.len(), 0, "rows of one situation share {twice:?}");
     }
     for rows in [table::MOVES_MET, table::ANIMATION_ENDS] {
         let twice = shared(rows.iter());
-        assert!(twice.is_empty(), "rows of one table share {twice:?}");
+        assert_eq!(twice.len(), 0, "rows of one table share {twice:?}");
     }
 }
 
@@ -392,8 +392,9 @@ fn every_tie_is_decided() {
                 }
                 failures
             });
-    assert!(
-        failures.is_empty(),
+    assert_eq!(
+        failures.len(),
+        0,
         "{} ties left undecided:\n{}",
         failures.len(),
         failures
