@@ -152,8 +152,10 @@ fn track(
             if read.word(location)? != 0x94c3
                 || read.word(read.advance(location, 2)?)? != head.first.offset
             {
-                return Err(read.refused(Why::Layout));
-            }
+                Err(read.refused(Why::Layout))
+            } else {
+                Ok(())
+            }?;
             read.advance(location, 4)?
         }
     };
@@ -161,8 +163,10 @@ fn track(
         || duration.saturating_mul(u32::from(head.passes.count())) > 32_767
         || read.word(location)? != 0x9438
     {
-        return Err(read.refused(Why::Layout));
-    }
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok(())
+    }?;
     if let BurstPasses::Repeat(passes) = head.passes {
         steps.push(Step::Repeat {
             from: StepIndex(0),

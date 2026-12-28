@@ -81,8 +81,10 @@ fn takeoff(read: Reader<'_>) -> Result<Program<PictureFamily>, Refused> {
         || read.operand(read.advance(lift_handler, 9)?, STORE_ABSOLUTE)? != VERTICAL_SPEED
         || read.byte(read.advance(lift_handler, 12)?)? != RETURN_LONG
     {
-        return Err(read.refused(Why::Layout));
-    }
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok(())
+    }?;
     let velocity = read.operand(read.advance(lift_handler, 6)?, LOAD_IMMEDIATE)?;
     rows.push(Step::Signal(PictureSignal::Lift(velocity.cast_signed())));
     rows.push(show(read, &mut list, RoarPresence::Quiet)?.step());

@@ -173,8 +173,10 @@ fn read_clip<T: Row>(
         || read.advance(repeat, 4)?.offset != span.end
         || read.word(read.advance(repeat, 2)?)? != target.destination
     {
-        return Err(bad());
-    }
+        Err(bad())
+    } else {
+        Ok(())
+    }?;
     rows.push(Step::Goto(target.step));
     let (SpriteSheet { sprites: art, .. }, _) = sheet.finish();
     Ok(DecodedClip {

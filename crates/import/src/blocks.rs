@@ -706,8 +706,10 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
         if entry.setup.family == Family::Bomb
             && !matches!(broken.program.0.first(), Some(Step::Signal(_)))
         {
-            return Err(read.refused(Why::Layout));
-        }
+            Err(read.refused(Why::Layout))
+        } else {
+            Ok(())
+        }?;
         let whole_look = match entry.setup.whole_look {
             Some(at) => Some(
                 whole_look(read.word(Place::new(PLM_BANK, at))?)
@@ -730,8 +732,10 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
                 .into_iter()
                 .any(|script| rows.regrows(script))
         {
-            return Err(read.refused(Why::Layout));
-        }
+            Err(read.refused(Why::Layout))
+        } else {
+            Ok(())
+        }?;
         let admitted = rows.admit([]).map_err(|_| read.refused(Why::Range))?;
         all.push(Reaction {
             name: entry.name.to_owned(),
