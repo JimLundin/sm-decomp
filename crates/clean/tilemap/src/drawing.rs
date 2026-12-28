@@ -96,10 +96,7 @@ impl View {
         if !fixed.has_coordinate(fixed_at) {
             return None;
         }
-        let first = first_at.max(along.first);
-        if first > along.last {
-            return None;
-        }
+        let first = Some(first_at.max(along.first)).filter(|&first| first <= along.last)?;
         let before = usize::try_from(first.saturating_sub(first_at)).ok()?;
         let visible = usize::try_from(along.last.saturating_sub(first))
             .ok()?
