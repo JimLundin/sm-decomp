@@ -302,24 +302,43 @@ impl Aperture {
 fn plane(display: &Registers, affine_scroll: [u16; 2]) -> Result<Vec<Observation>, Outcome> {
     let picture = RoomPicture::read(display.mode);
     let [scroll, ..] = display.scroll;
-    let mut position = Vec::from([scroll.x & SCROLL_BITS, scroll.y & SCROLL_BITS]);
-    let mut fields = Vec::from([Observation::encoded("ridley.flyby.plane", &picture)?]);
-    if matches!(picture, RoomPicture::Flyby) {
-        position.extend(offsets(affine_scroll, display.mode7.centre).map(bits));
-        fields.extend([
-            Observation::encoded(
-                "ridley.flyby.aperture",
-                &Aperture::read(display.mode7.select.0),
-            )?,
-            words(
-                "ridley.flyby.pivot",
-                display.mode7.centre.map(|axis| bits(axis) & 0x1fff),
-            ),
-            words("ridley.flyby.coefficients", display.mode7.matrix.map(bits)),
-        ]);
+    let plane = Observation::encoded("ridley.flyby.plane", &picture)?;
+    let affine = match picture {
+        RoomPicture::Flyby => Some(AffinePlane::read(display, affine_scroll)?),
+        RoomPicture::Room | RoomPicture::Unrecognized(_) => None,
+    };
+    let position: Vec<u16> = [scroll.x & SCROLL_BITS, scroll.y & SCROLL_BITS]
+        .into_iter()
+        .chain(affine.iter().flat_map(|flyby| flyby.offsets))
+        .collect();
+    Ok(std::iter::once(plane)
+        .chain(affine.into_iter().flat_map(|flyby| flyby.fields))
+        .chain([words("ridley.flyby.scroll", position)])
+        .collect())
+}
+
+struct AffinePlane {
+    offsets: [u16; 2],
+    fields: [Observation; 3],
+}
+
+impl AffinePlane {
+    fn read(display: &Registers, affine_scroll: [u16; 2]) -> Result<Self, Outcome> {
+        Ok(Self {
+            offsets: offsets(affine_scroll, display.mode7.centre).map(bits),
+            fields: [
+                Observation::encoded(
+                    "ridley.flyby.aperture",
+                    &Aperture::read(display.mode7.select.0),
+                )?,
+                words(
+                    "ridley.flyby.pivot",
+                    display.mode7.centre.map(|axis| bits(axis) & 0x1fff),
+                ),
+                words("ridley.flyby.coefficients", display.mode7.matrix.map(bits)),
+            ],
+        })
     }
-    fields.push(words("ridley.flyby.scroll", position));
-    Ok(fields)
 }
 
 pub(super) fn latched_plane(video: &Video) -> Result<Vec<Observation>, Outcome> {

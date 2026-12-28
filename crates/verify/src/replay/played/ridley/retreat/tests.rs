@@ -50,7 +50,11 @@ fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome
             |super::WallColourStrip {
                  palette_slots: slots,
                  ..
-             }| slots.clone().any(|index| shown[index] == Sample::Fetched),
+             }| {
+                slots
+                    .clone()
+                    .any(|index| shown.get(index) == Some(&Sample::Fetched))
+            },
         )
         .unwrap();
     let mut visible = live.clone();
