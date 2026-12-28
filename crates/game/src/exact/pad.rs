@@ -19,7 +19,7 @@ pub const fn bit(button: ControllerButton) -> u16 {
     }
 }
 
-pub fn bits() -> impl Iterator<Item = (ControllerButton, u16)> {
+pub fn bits() -> enum_map::IntoIter<ControllerButton, u16> {
     EnumMap::from_fn(bit).into_iter()
 }
 
