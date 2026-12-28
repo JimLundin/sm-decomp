@@ -1267,9 +1267,10 @@ fn advance_shutter(
     let output = production
         .advance(crate::production::SceneFrame::Played(frame.into()).into())
         .unwrap();
-    let Some(crate::production::SceneOutputs::Played(room_output)) = output.scene else {
-        panic!("expected selected room output");
-    };
+    let room_output = output
+        .scene
+        .and_then(crate::production::SceneOutputs::played)
+        .expect("expected selected room output");
     ShutterObservation {
         clicks: room_output
             .room

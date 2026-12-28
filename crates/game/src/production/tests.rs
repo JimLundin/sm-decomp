@@ -17,6 +17,54 @@ mod intro_checkpoint;
 mod playback;
 mod weapons;
 
+impl super::SceneOutputs {
+    pub(crate) fn played(self) -> Option<Box<super::RoomOutput>> {
+        let Self::Played(output) = self else {
+            return None;
+        };
+        Some(output)
+    }
+
+    fn playback(self) -> Option<super::playback::CutReport> {
+        let Self::Playback(report) = self else {
+            return None;
+        };
+        Some(report)
+    }
+}
+
+impl super::ProjectileOutputs {
+    fn contact(self) -> Option<super::weapons::WeaponsOutputs> {
+        let Self::Contact(output) = self else {
+            return None;
+        };
+        Some(output)
+    }
+
+    fn intro_missiles(self) -> Option<Box<super::intro_missile_scope::Output>> {
+        let Self::IntroMissiles(report) = self else {
+            return None;
+        };
+        Some(report)
+    }
+}
+
+impl crate::ModeState {
+    pub(crate) fn played(&self) -> Option<&played::State> {
+        let Self::Played(room) = self else {
+            return None;
+        };
+        Some(room)
+    }
+
+    fn intro_missiles(&self) -> Option<&super::intro_missile_scope::State> {
+        let Self::Intro(crate::IntroState::Missiles(held)) = self else {
+            return None;
+        };
+        Some(held)
+    }
+}
+
 pub(crate) struct MovementFixture {
     pub(crate) production: Production,
     pub(crate) content: ProductionContent,
