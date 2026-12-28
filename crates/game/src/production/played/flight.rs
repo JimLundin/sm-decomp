@@ -123,7 +123,7 @@ impl Journey {
             clock.random
         };
         let finishing = cut.finishing();
-        *clock = clock.after(finishing, random);
+        clock.advance(finishing, random);
         Ok(Report {
             scene: report,
             music: flow,

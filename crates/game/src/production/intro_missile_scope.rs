@@ -127,25 +127,36 @@ pub(super) fn advance(
             sprites: None,
         }
     };
-    let sprites = match input.presentation {
-        Presentation::Hold => None,
-        Presentation::Prepare(view) => {
-            state.pending = Some(prepare(weapons, view, content)?);
-            None
-        }
-        Presentation::DrawAndPublish(view) => {
-            state.pending = None;
-            Some(prepare(weapons, view, content)?)
-        }
-        Presentation::Hidden => {
-            state.pending = None;
-            Some(intro_missiles::prepare_sprite_visits(&[]).map_err(sprite_refusal)?)
-        }
-        Presentation::Publish => Some(state.pending.take().ok_or(ProductionFault::Unsupported(
-            Unsupported::MissingIntroMissilePicture,
-        ))?),
-    };
+    let sprites = state.present(input.presentation, weapons, content)?;
     Ok(Output { sprites, ..output })
+}
+
+impl State {
+    fn present(
+        &mut self,
+        presentation: Presentation,
+        weapons: &mut projectiles::State,
+        content: &intro_missiles::Content,
+    ) -> Result<Option<Oam>, ProductionFault> {
+        Ok(match presentation {
+            Presentation::Hold => None,
+            Presentation::Prepare(view) => {
+                self.pending = Some(prepare(weapons, view, content)?);
+                None
+            }
+            Presentation::DrawAndPublish(view) => {
+                self.pending = None;
+                Some(prepare(weapons, view, content)?)
+            }
+            Presentation::Hidden => {
+                self.pending = None;
+                Some(intro_missiles::prepare_sprite_visits(&[]).map_err(sprite_refusal)?)
+            }
+            Presentation::Publish => Some(self.pending.take().ok_or(
+                ProductionFault::Unsupported(Unsupported::MissingIntroMissilePicture),
+            )?),
+        })
+    }
 }
 
 fn prepare(
