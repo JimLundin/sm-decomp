@@ -15,9 +15,10 @@ use crate::replay::{
 
 fn flyby_selection(field: &str) -> Option<FieldRole> {
     if field.starts_with("ceres.") || field.starts_with("quake.") || field == "finished-frames" {
-        return Some(FieldRole::Output);
+        Some(FieldRole::Output)
+    } else {
+        field.strip_prefix("ridley.flyby.").map(flyby_suffix_role)
     }
-    field.strip_prefix("ridley.flyby.").map(flyby_suffix_role)
 }
 
 fn flyby_suffix_role(suffix: &str) -> FieldRole {
@@ -43,8 +44,13 @@ fn selection(field: &str, retreat: TailCoverage) -> Option<FieldRole> {
         || matches!(field, "ridley.tail.hit" | "ridley.tail.swish-request")
         || field.starts_with("ridley.tail.place.")
     {
-        return Some(FieldRole::Output);
+        Some(FieldRole::Output)
+    } else {
+        tail_selection(field, retreat)
     }
+}
+
+fn tail_selection(field: &str, retreat: TailCoverage) -> Option<FieldRole> {
     if field.starts_with("ridley.tail.")
         || field.starts_with("health.")
         || field == "movement.pose"

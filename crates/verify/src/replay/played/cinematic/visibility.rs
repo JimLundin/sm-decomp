@@ -164,8 +164,10 @@ fn background(
     [x, y]: [usize; 2],
     page: &[u16],
 ) -> Result<Option<BackgroundInk>, Outcome> {
-    if !view.mode.is_mode7() {
-        return Ok(sampling
+    if view.mode.is_mode7() {
+        affine_background(sampling, x, page)
+    } else {
+        Ok(sampling
             .tiled
             .sample([x, y], page)?
             .map(|sample| BackgroundInk {
@@ -174,8 +176,15 @@ fn background(
                     BackgroundPriority::Front => 3,
                 },
                 slot: sample.slot,
-            }));
+            }))
     }
+}
+
+fn affine_background(
+    sampling: &BackgroundSampling,
+    x: usize,
+    page: &[u16],
+) -> Result<Option<BackgroundInk>, Outcome> {
     let Some(point) = sampling.affine.point(x) else {
         return Ok(None);
     };

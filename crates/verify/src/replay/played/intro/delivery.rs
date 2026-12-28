@@ -37,27 +37,25 @@ pub(crate) fn stage(wram: &[u8]) -> Result<IntroStage, Outcome> {
         ToScene,
     };
     let background = word(wram, SCENE_TILEMAP)? & 0xff;
-    Ok(match word(wram, source::CINEMATIC_ACTIVE)? {
-        0xaf6c => PageTwoWaits,
-        0xb250 => IntoDiscovery,
-        0xb370 => PageThreePending,
-        0xb3f4 => OutOfDiscovery,
-        0xb0f2 => PageThreeWaits,
-        0xb381 => PageFourPending,
-        0xb458 => OutOfDelivery,
-        0xb123 => PageFourWaits,
-        0xb2d2 if background == 0x58 => IntoDelivery,
-        0xb2d2 => ToScene,
-        0xa391 if word(wram, super::TO_TEXT_COUNT)? == u16::MAX => Text,
-        0xa391 if background == 0x58 => Delivery,
-        0xa391 => Discovery,
-        _ => {
-            return Err(data_failure(
-                None,
-                "played intro discovery and delivery stage",
-            ));
-        }
-    })
+    match word(wram, source::CINEMATIC_ACTIVE)? {
+        0xaf6c => Ok(PageTwoWaits),
+        0xb250 => Ok(IntoDiscovery),
+        0xb370 => Ok(PageThreePending),
+        0xb3f4 => Ok(OutOfDiscovery),
+        0xb0f2 => Ok(PageThreeWaits),
+        0xb381 => Ok(PageFourPending),
+        0xb458 => Ok(OutOfDelivery),
+        0xb123 => Ok(PageFourWaits),
+        0xb2d2 if background == 0x58 => Ok(IntoDelivery),
+        0xb2d2 => Ok(ToScene),
+        0xa391 if word(wram, super::TO_TEXT_COUNT)? == u16::MAX => Ok(Text),
+        0xa391 if background == 0x58 => Ok(Delivery),
+        0xa391 => Ok(Discovery),
+        _ => Err(data_failure(
+            None,
+            "played intro discovery and delivery stage",
+        )),
+    }
 }
 
 pub(crate) const fn has_return_count(stage: IntroStage) -> bool {
@@ -81,7 +79,7 @@ pub(crate) fn baby(
     wram: &[u8],
     stage: IntroStage,
 ) -> Result<Option<Baby>, Outcome> {
-    if !matches!(
+    if matches!(
         stage,
         IntroStage::IntoDelivery
             | IntroStage::Delivery
@@ -89,19 +87,32 @@ pub(crate) fn baby(
             | IntroStage::OutOfDelivery
             | IntroStage::ToScene
     ) {
-        return Ok(None);
+        listed_baby(reading, wram, stage)
+    } else {
+        Ok(None)
     }
-    let list = word(wram, BABY_LIST)?;
-    if list == 0 {
-        return Ok(None);
+}
+
+fn listed_baby(reading: &Reading, wram: &[u8], stage: IntroStage) -> Result<Option<Baby>, Outcome> {
+    match word(wram, BABY_LIST)? {
+        0 => Ok(None),
+        list => placed_baby(reading, wram, stage, list).map(Some),
     }
+}
+
+fn placed_baby(
+    reading: &Reading,
+    wram: &[u8],
+    stage: IntroStage,
+    list: u16,
+) -> Result<Baby, Outcome> {
     let places = if stage == IntroStage::ToScene {
         &reading.places.baby
     } else {
         &reading.places.delivery
     };
     let count = word(wram, BABY_COUNT)?;
-    Ok(Some(Baby {
+    Ok(Baby {
         place: Pair {
             x: Wrapping(word(wram, BABY_X)?),
             y: Wrapping(word(wram, BABY_Y)?),
@@ -114,7 +125,7 @@ pub(crate) fn baby(
                 counter: Times::new(count).filter(|_| count < 10),
             },
         },
-    }))
+    })
 }
 
 use super::{
