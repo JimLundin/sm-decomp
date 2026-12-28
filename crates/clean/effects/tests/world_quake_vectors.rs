@@ -196,15 +196,15 @@ fn starting_state(
     let Some(previous) = &vector.continues else {
         return restore(vector.before.state()?);
     };
-    let prior = completed.get(previous).ok_or_else(|| {
+    let &prior = completed.get(previous).ok_or_else(|| {
         format!(
             "{}: unknown or not yet completed vector {previous}",
             vector.id
         )
     })?;
-    let mut uninterrupted = *prior;
+    let mut uninterrupted = prior;
     vector.run(&mut uninterrupted)?;
-    restore(*prior)
+    restore(prior)
 }
 
 const ENTRIES: [&str; 5] = [

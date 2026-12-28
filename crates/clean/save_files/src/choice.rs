@@ -129,7 +129,7 @@ impl<F: SaveFormat> SaveFiles<F> {
         let receipt = self.read(slot);
         let run = match &receipt.outcome {
             ReadOutcome::Decoded(run) => run.as_ref().clone(),
-            ReadOutcome::Empty { area, station } => {
+            &ReadOutcome::Empty { area, station } => {
                 let copied = self.format.decode(&receipt.copied);
                 let fresh = RunSnapshot {
                     profile: fresh_profile(&self.state.working.profile),
@@ -137,8 +137,8 @@ impl<F: SaveFormat> SaveFiles<F> {
                     maps: blank_maps(),
                     restart: RestartPoint {
                         destination: Destination::Intro,
-                        area: StoredArea::Known(*area),
-                        station: *station,
+                        area: StoredArea::Known(area),
+                        station,
                     },
                     tail: copied.tail,
                 };

@@ -31,8 +31,8 @@ pub fn play_cut(
     } = cut;
     check_state(state, content, rules)?;
     refused::check_requests(content, requests)?;
-    for request in requests {
-        requests::apply(&mut state.places, *request);
+    for &request in requests {
+        requests::apply(&mut state.places, request);
     }
     for _ in 0..finished_frames {
         advance::finished_frame(&mut state.places, content, palette);

@@ -129,7 +129,7 @@ impl Effects {
     fn reference(&self, name: &str) -> ColourEffectRef {
         match (name, self.names.get(name)) {
             ("Missing", _) => MISSING,
-            (_, Some(reference)) => *reference,
+            (_, Some(&reference)) => reference,
             (_, None) => panic!("no effect {name}"),
         }
     }
