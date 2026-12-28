@@ -305,24 +305,36 @@ fn compare_standard_art(
     frame: &super::Frame,
     trace: &RoomVideoWitnesses,
 ) -> Result<(), Outcome> {
-    if room.standard_objects() == Some(StandardObjects::Published) {
-        if trace.calm_sprites.contains(frame.place) {
-            compare_borrowed_draw_art(
-                &room.video,
-                frame.current,
-                frame.cut,
-                BorrowedArt::Arrival(room.video.committed.objects),
-            )?;
-        } else if trace.ridley_sprites.contains(frame.place) {
-            compare_borrowed_draw_art(
-                &room.video,
-                frame.current,
-                frame.cut,
-                BorrowedArt::RidleyDoorway,
-            )?;
-        }
+    match standard_art(room, frame, trace) {
+        Some(art) => compare_borrowed_draw_art(&room.video, frame.current, frame.cut, art),
+        None => Ok(()),
     }
-    Ok(())
+}
+
+fn standard_art(
+    room: &RoomVideo,
+    frame: &super::Frame,
+    trace: &RoomVideoWitnesses,
+) -> Option<BorrowedArt> {
+    if room.standard_objects() == Some(StandardObjects::Published) {
+        published_art(room, frame, trace)
+    } else {
+        None
+    }
+}
+
+fn published_art(
+    room: &RoomVideo,
+    frame: &super::Frame,
+    trace: &RoomVideoWitnesses,
+) -> Option<BorrowedArt> {
+    if trace.calm_sprites.contains(frame.place) {
+        Some(BorrowedArt::Arrival(room.video.committed.objects))
+    } else if trace.ridley_sprites.contains(frame.place) {
+        Some(BorrowedArt::RidleyDoorway)
+    } else {
+        None
+    }
 }
 
 pub(crate) fn compare_shaft_bg2_scroll(
@@ -330,7 +342,7 @@ pub(crate) fn compare_shaft_bg2_scroll(
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let pending = video.batch.registers.scroll[1];
+    let [_, pending, ..] = video.batch.registers.scroll;
     if shaft_back_offset([pending.x, pending.y]) == shaft_back_offset(prepared_back_scroll(record)?)
     {
         compare_live_scroll(video, record, cut)
@@ -343,8 +355,9 @@ pub(crate) fn compare_shaft_bg2_scroll(
 }
 
 fn compare_live_scroll(video: &Video, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
-    let live = video.committed.scroll[1];
-    if shaft_back_offset([live.x, live.y]) == shaft_back_offset(record.ppu.bg_scroll[1]) {
+    let [_, live, ..] = video.committed.scroll;
+    let [_, native, ..] = record.ppu.bg_scroll;
+    if shaft_back_offset([live.x, live.y]) == shaft_back_offset(native) {
         Ok(())
     } else {
         Err(Outcome::Difference {
@@ -419,10 +432,9 @@ fn arrival_graphics(room: &RoomVideo, start: Readiness) -> Option<ArrivalGraphic
         }),
         Readiness::RoomEffects => Some(ArrivalGraphics {
             milestone: GraphicsMilestone::EnemyArt,
-            progress: if room.staged_enemy_tiles().is_some() {
-                Ready
-            } else {
-                Waiting
+            progress: match room.staged_enemy_tiles() {
+                Some(_) => Ready,
+                None => Waiting,
             },
         }),
         Readiness::NotYet
@@ -817,9 +829,14 @@ const PLATFORM_CELLS: core::ops::Range<usize> = 0x060e..0x0612;
 fn platform_tiles(vram: &[u16], cut: u64) -> Result<[PlatformTile; 4], Outcome> {
     let cells = vram
         .get(PLATFORM_CELLS)
-        .and_then(<[_]>::first_chunk::<4>)
+        .and_then(|cells| cells.first_chunk())
         .ok_or_else(|| super::data_failure(Some(cut), "shaft platform picture"))?;
-    Ok(cells.map(|word| PlatformTile(word.to_le_bytes()[0])))
+    Ok(cells.map(platform_tile))
+}
+
+const fn platform_tile(word: u16) -> PlatformTile {
+    let [low, _] = word.to_le_bytes();
+    PlatformTile(low)
 }
 
 fn compare_shaft_picture(
