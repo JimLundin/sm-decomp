@@ -484,10 +484,12 @@ const GLOW_LENGTH: usize = 3;
 const GLOWS: [&str; 3] = ["VentGlow", "LampGlow", "FlareGlow"];
 
 fn named_colours<const N: usize>(name: &str) -> [Colour; N] {
-    let Some(index) = NAMED_COLOURS.iter().position(|&named| named == name) else {
-        panic!("unknown colours {name}");
-    };
-    let base = index.strict_add(1).strict_mul(ROW_COLOURS);
+    let found = NAMED_COLOURS.iter().position(|&named| named == name);
+    assert_ne!(found, None, "unknown colours {name}");
+    let base = found
+        .expect("the colours are named")
+        .strict_add(1)
+        .strict_mul(ROW_COLOURS);
     fixture_colours(u16::try_from(base).unwrap())
 }
 
@@ -655,8 +657,10 @@ const BEAM_SET: u8 = 6;
 fn owner(name: &str) -> ColourOwner {
     let number = match ACTOR_OWNERS.iter().position(|row| row.name == name) {
         Some(number) => number,
-        None if name == STRAY_OWNER => ACTOR_OWNERS.len(),
-        None => panic!("unknown owner {name}"),
+        None => {
+            assert_eq!(name, STRAY_OWNER, "unknown owner {name}");
+            ACTOR_OWNERS.len()
+        }
     };
     ColourOwner::Actor(ActorOwner(u16::try_from(number).unwrap()))
 }
@@ -768,10 +772,12 @@ const GLASS: TilesetId = TilesetId(3);
 const DOOR_TOP: [u16; 2] = [31, 8];
 
 fn named_number(table: &[NamedNumber<u16>], name: &str) -> u16 {
-    let Some(row) = table.iter().find(|row| row.name == name) else {
-        panic!("unknown name {name}")
-    };
-    row.number
+    let found = table
+        .iter()
+        .find(|row| row.name == name)
+        .map(|row| row.number);
+    assert_ne!(found, None, "unknown name {name}");
+    found.expect("the name is in the table")
 }
 
 fn room_id(name: &str) -> RoomId {
@@ -1362,27 +1368,35 @@ fn her_colours() -> HerColours {
             colours: colours("WaveBeam"),
         }])
         .unwrap(),
-        suits: enum_map::enum_map! {
-            types::suit::Suit::Power => colours("PowerSuit"),
-            types::suit::Suit::Varia => colours("VariaSuit"),
-            types::suit::Suit::Gravity => colours("GravitySuit"),
-        },
+        suits: enum_map::EnumMap::from_fn(suit_colours),
         flashing: colours("Flash"),
         common: colours("Common"),
     }
 }
 
+fn suit_colours(suit: types::suit::Suit) -> SeenColours {
+    match suit {
+        types::suit::Suit::Power => colours("PowerSuit"),
+        types::suit::Suit::Varia => colours("VariaSuit"),
+        types::suit::Suit::Gravity => colours("GravitySuit"),
+    }
+}
+
 fn named_starts() -> enum_map::EnumMap<NamedStart, Option<NamedPlace>> {
-    enum_map::enum_map! {
-            NamedStart::LandingSite => Some(NamedPlace {
-                room: room_id("Hall"),
-                place: StartPlace(1),
-            }),
-            NamedStart::StationStart => Some(NamedPlace {
-                room: room_id("Hall"),
-                place: StartPlace(2),
-            }),
-            NamedStart::Elsewhere => None,
+    enum_map::EnumMap::from_fn(named_start)
+}
+
+fn named_start(start: NamedStart) -> Option<NamedPlace> {
+    match start {
+        NamedStart::LandingSite => Some(NamedPlace {
+            room: room_id("Hall"),
+            place: StartPlace(1),
+        }),
+        NamedStart::StationStart => Some(NamedPlace {
+            room: room_id("Hall"),
+            place: StartPlace(2),
+        }),
+        NamedStart::Elsewhere => None,
     }
 }
 
@@ -1969,15 +1983,14 @@ fn tiles_expected(layers: &[String]) -> Option<Vec<Colour>> {
 }
 
 fn species_owner(plan: Option<&VersionPlan>, name: &str) -> ColourOwner {
-    let Some(listed) = plan
+    let found = plan
         .expect("a chosen version names its species")
         .species
         .iter()
         .find(|listed| listed.species == species(name))
-    else {
-        panic!("{name} is not in the version's species list")
-    };
-    listed.owner
+        .map(|listed| listed.owner);
+    assert_ne!(found, None, "{name} is not in the version's species list");
+    found.expect("the species is listed")
 }
 
 fn members<K: enum_map::Enum>(listed: impl Iterator<Item = K>) -> Set<K> {
