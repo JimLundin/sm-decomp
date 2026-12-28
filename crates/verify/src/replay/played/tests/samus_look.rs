@@ -439,7 +439,7 @@ fn check_oam(
             .append_sprite_request(&group.sprite_group().unwrap().request())
             .unwrap();
     }
-    let span = base_span.start..usize::from(expected.sprites.0);
+    let span = base_span.start..usize::from(expected.sprites.count());
     let expected_pieces = pieces(&expected.oam, span.clone());
     assert!(
         expected_pieces != pieces(&live.video.video.batch.oam, base_span),

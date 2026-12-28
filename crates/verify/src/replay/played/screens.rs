@@ -96,6 +96,21 @@ pub(crate) enum Completion {
     Extra,
 }
 
+enum FrameState {
+    Finished,
+    Open,
+}
+
+impl FrameState {
+    const fn of(record: &FrameRecord) -> Self {
+        if super::finished(record) {
+            Self::Finished
+        } else {
+            Self::Open
+        }
+    }
+}
+
 pub(crate) fn finished_frames(
     previous: &FrameRecord,
     current: &FrameRecord,
@@ -104,10 +119,10 @@ pub(crate) fn finished_frames(
     let interrupts = word(&current.wram, source::NMI_FRAME_COUNTER_INCLUDING_LAG)?.wrapping_sub(
         word(&previous.wram, source::NMI_FRAME_COUNTER_INCLUDING_LAG)?,
     );
-    match (super::finished(current), interrupts, completion) {
-        (false, 0..=2, Completion::Native) => Ok(0),
-        (true, 1 | 2, Completion::Native) => Ok(1),
-        (true, 2, Completion::Extra) => Ok(2),
+    match (FrameState::of(current), interrupts, completion) {
+        (FrameState::Open, 0..=2, Completion::Native) => Ok(0),
+        (FrameState::Finished, 1 | 2, Completion::Native) => Ok(1),
+        (FrameState::Finished, 2, Completion::Extra) => Ok(2),
         _ => Err(data_failure(None, "played frames finished in the interval")),
     }
 }
@@ -268,6 +283,26 @@ pub(super) fn compared(
     (screens, clock): (&Screens, game::production::played::frame::State),
     asked: Option<Asked>,
 ) -> Result<Pairs, Outcome> {
+    let pairs = opening_pairs(record, screens, clock.finished_frames)?;
+    match FrameState::of(record) {
+        FrameState::Open => Ok(pairs),
+        FrameState::Finished => finished_pairs(
+            record,
+            screens,
+            FinishedClock {
+                random: clock.random.number.0,
+                asked,
+            },
+            pairs,
+        ),
+    }
+}
+
+fn opening_pairs(
+    record: &FrameRecord,
+    screens: &Screens,
+    finished_frames: u16,
+) -> Result<Pairs, Outcome> {
     let wram = &record.wram;
     let mut pairs = Pairs::default();
     pairs.push_named(
@@ -286,7 +321,7 @@ pub(super) fn compared(
     pairs.push(
         "front-end.finished-frames",
         i64::from(word(wram, source::NMI_FRAME_COUNTER_WORD)?),
-        i64::from(clock.finished_frames),
+        i64::from(finished_frames),
     );
     if let Screen::Title(title) = &screens.screen
         && let TitleStage::TitleScreen { countdown } | TitleStage::Leaving { countdown, .. } =
@@ -298,13 +333,25 @@ pub(super) fn compared(
             i64::from(countdown.get()),
         );
     }
-    if !super::finished(record) {
-        return Ok(pairs);
-    }
+    Ok(pairs)
+}
+
+struct FinishedClock {
+    random: u16,
+    asked: Option<Asked>,
+}
+
+fn finished_pairs(
+    record: &FrameRecord,
+    screens: &Screens,
+    FinishedClock { random, asked }: FinishedClock,
+    mut pairs: Pairs,
+) -> Result<Pairs, Outcome> {
+    let wram = &record.wram;
     pairs.push(
         "front-end.random",
         i64::from(word(wram, source::RANDOM_NUMBER)?),
-        i64::from(clock.random.number.0),
+        i64::from(random),
     );
     if let Some(requested) = asked {
         pairs.push_named("front-end.sounds", &requested.expected, &requested.played)?;
