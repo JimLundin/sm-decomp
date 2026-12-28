@@ -288,7 +288,7 @@ impl RoomRow {
         let mut blocks = tilemap::State {
             cells: RoomCells::new(
                 u8::try_from(width).unwrap(),
-                vec![air(); width.checked_mul(height).unwrap()],
+                std::iter::repeat_n(air(), width.checked_mul(height).unwrap()).collect(),
             )
             .unwrap(),
             places: Places::default(),
@@ -1197,7 +1197,7 @@ fn scroll_cuts_require_typed_visits_and_rectangular_screens() {
         r#"[["Other"]]"#,
     ] {
         let room = format!("screens = {rows}\nheights = [106, 150]");
-        assert!(toml::from_str::<RoomRow>(&room).is_err(), "{rows}");
+        assert_ne!(toml::from_str::<RoomRow>(&room).err(), None, "{rows}");
     }
     let text = r#"
         id = "one"
@@ -1213,12 +1213,13 @@ fn scroll_cuts_require_typed_visits_and_rectangular_screens() {
         requests = []
         expect = { player = [1, 2], third_kind = "Open", reserved = 0, camera = [0, 0], remembered = [1, 2] }
     "#;
-    assert!(toml::from_str::<Vector>(&format!("{text}\ncut = []")).is_err());
-    assert!(toml::from_str::<Vector>(&format!("{text}{cut}")).is_ok());
+    let parse_error = |extra: &str| toml::from_str::<Vector>(&format!("{text}{extra}")).err();
+    assert_ne!(parse_error("\ncut = []"), None);
+    assert_eq!(parse_error(cut), None);
     for invalid in [
         cut.replace(r#"{ Admitted = "Even" }"#, r#""Admitted""#),
         cut.replace("expect =", "other ="),
     ] {
-        assert!(toml::from_str::<Vector>(&format!("{text}{invalid}")).is_err());
+        assert_ne!(parse_error(&invalid), None);
     }
 }

@@ -487,7 +487,12 @@ fn play_with_staged(
     before: SenderCheckpoint,
 ) -> SenderRun {
     let groups = EnumMap::from_fn(|group| GroupState {
-        history: vec![ReleaseMemory::Inactive; if group == SoundGroup::Contact { 2 } else { 1 }],
+        history: std::iter::repeat_n(
+            ReleaseMemory::Inactive,
+            if group == SoundGroup::Contact { 2 } else { 1 },
+        )
+        .collect(),
+
         handled: Request::Absent,
         staged: row
             .driver_staged

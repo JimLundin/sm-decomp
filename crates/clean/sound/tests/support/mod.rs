@@ -230,7 +230,7 @@ fn shaft_explosion_plays_one_finite_ambient_part() {
         state.groups[group].playback,
         Playback::Active {
             cue,
-            parts: vec![PartState::Finished],
+            parts: Vec::from([PartState::Finished]),
         }
     );
 }

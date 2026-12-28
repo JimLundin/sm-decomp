@@ -67,7 +67,6 @@ impl TrackPosition {
                 cursor: cursor.saturating_add(1),
             },
             Self::Repeated {
-
                 phrase,
                 cursor,
                 remaining,

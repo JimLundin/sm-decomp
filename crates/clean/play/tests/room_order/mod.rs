@@ -207,7 +207,7 @@ fn running_clips(boost: Option<&super::Boost>) -> Clips {
     Clips::new(
         Some(clip),
         Paces {
-            plain: Pace(vec![hold(3); 2]),
+            plain: Pace(Vec::from([hold(3), hold(3)])),
             boosted: EnumMap::from_array(
                 boosted.map(|first| Pace(Vec::from([hold(first), hold(3)]))),
             ),

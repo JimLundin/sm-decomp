@@ -94,13 +94,13 @@ order = []
     let file: VectorFile = toml::from_str(&valid).unwrap();
     assert_eq!(file.brightening.constructed.first().order, []);
     for malformed in ["brightening = []", recording, example] {
-        assert!(toml::from_str::<VectorFile>(malformed).is_err());
+        assert_ne!(toml::from_str::<VectorFile>(malformed).err(), None);
     }
     let empty = format!(
         "{}cuts = []\n{example}",
         recording.split_once("cuts =").unwrap().0
     );
-    assert!(toml::from_str::<VectorFile>(&empty).is_err());
+    assert_ne!(toml::from_str::<VectorFile>(&empty).err(), None);
     let missing = valid.replace("actor_increment = 0, ", "");
-    assert!(toml::from_str::<VectorFile>(&missing).is_err());
+    assert_ne!(toml::from_str::<VectorFile>(&missing).err(), None);
 }

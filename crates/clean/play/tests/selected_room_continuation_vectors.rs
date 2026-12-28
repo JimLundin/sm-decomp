@@ -568,8 +568,9 @@ fn check_ordinary(row: &OrdinaryVector, player: PlayerTurn) {
     }
     match row.refuses {
         Some(refused) => {
-            assert!(
-                matches!(&run.outcome, Err(Refused(visit)) if *visit == refused),
+            assert_eq!(
+                run.outcome.as_ref().err(),
+                Some(&Refused(refused)),
                 "{id}: the refusal returns"
             );
             assert_eq!(
@@ -751,8 +752,9 @@ fn a_refusal_at_each_ordinary_receiver_withholds_every_later_one() {
                 order[..=stop],
                 "{player:?} {refused:?}: visits up to the refusal"
             );
-            assert!(
-                matches!(run.outcome, Err(Refused(visit)) if visit == refused),
+            assert_eq!(
+                run.outcome.as_ref().err(),
+                Some(&Refused(refused)),
                 "{player:?} {refused:?}: refusal returned"
             );
         }

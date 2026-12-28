@@ -20,8 +20,8 @@ fn playback_rejects_missing_parts_and_release_history_before_advancing() {
         (Vec::new(), ::std::vec::Vec::from([ReleaseMemory::Inactive])),
         (::std::vec::Vec::from([PartState::Finished]), Vec::new()),
         (
-            vec![PartState::Finished; 2],
-            vec![ReleaseMemory::Inactive; 2],
+            Vec::from([PartState::Finished, PartState::Finished]),
+            Vec::from([ReleaseMemory::Inactive, ReleaseMemory::Inactive]),
         ),
     ] {
         let group = GroupState {

@@ -14,6 +14,7 @@ use sound::{
     Sounds, SoundsWaiting, State, TimbreId, TrackContent, TrackPosition, TrackState,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::iter::repeat_n;
 use std::num::NonZeroU8;
 
 const EVERY_FRAME: FrameCadence = FrameCadence {
@@ -353,7 +354,7 @@ fn audio_with_pitch(
         },
         groups: enum_map::enum_map! {
             SoundGroup::Action => action.group(),
-            SoundGroup::Ambient => quiet_group(vec![ReleaseMemory::Inactive]),
+            SoundGroup::Ambient => quiet_group(Vec::from([ReleaseMemory::Inactive])),
             SoundGroup::Contact => contact.group(),
         },
         song: invented_song(first_pitch),
@@ -430,7 +431,7 @@ fn restore_refuses_an_overfull_queue() {
     let restored: State = restore(&save(&audio));
     assert_eq!(restored, audio);
     assert_eq!(
-        CueQueue::try_from(VecDeque::from(vec![CueId::PlainSpin; maximum + 1])),
+        CueQueue::try_from(VecDeque::from_iter(repeat_n(CueId::PlainSpin, maximum + 1))),
         Err(QueueOverfull)
     );
     let offer = EffectWork::Offer(EffectOffer::usual(CueId::SpinEnded));
@@ -544,7 +545,7 @@ fn the_invented_content_and_state_are_admitted() {
     assert_eq!(
         refusal(|audio, _| door_parts(
             audio,
-            vec![live(EffectVoiceId::V7, 1), PartState::Finished]
+            Vec::from([live(EffectVoiceId::V7, 1), PartState::Finished])
         )),
         Ok(())
     );
@@ -582,10 +583,9 @@ fn admission_refuses_a_song_graph_outside_its_shape() {
     .into_iter()
     .enumerate()
     {
-        let audio = new_audio();
-        let content = invented_content_with(graph, ep(24));
-        assert!(
-            INVENTED.state(&audio, &content, None) == Err(Inadmissible::SongGraph),
+        assert_eq!(
+            INVENTED.state(&new_audio(), &invented_content_with(graph, ep(24)), None),
+            Err(Inadmissible::SongGraph),
             "graph fixture {index}"
         );
     }
@@ -803,7 +803,7 @@ fn admission_refuses_live_parts_off_their_clip_or_voices() {
         Err(Inadmissible::LiveCue)
     );
     assert_eq!(
-        refusal(|audio, _| door_parts(audio, vec![live(EffectVoiceId::V7, 1)])),
+        refusal(|audio, _| door_parts(audio, Vec::from([live(EffectVoiceId::V7, 1)]))),
         Err(Inadmissible::LivePartShape)
     );
     assert_eq!(
@@ -813,7 +813,7 @@ fn admission_refuses_live_parts_off_their_clip_or_voices() {
     assert_eq!(
         refusal(|audio, _| door_parts(
             audio,
-            vec![live(EffectVoiceId::V7, 2), PartState::Finished]
+            Vec::from([live(EffectVoiceId::V7, 2), PartState::Finished])
         )),
         Err(Inadmissible::LivePart)
     );
@@ -828,7 +828,7 @@ fn admission_refuses_live_parts_off_their_clip_or_voices() {
         refusal(|audio, _| {
             audio.groups[SoundGroup::Action].playback = Playback::Active {
                 cue: CueId::Beam,
-                parts: vec![live(EffectVoiceId::V7, 1)],
+                parts: Vec::from([live(EffectVoiceId::V7, 1)]),
             };
             door_parts(audio, two(EffectVoiceId::V7, EffectVoiceId::V6));
         }),
