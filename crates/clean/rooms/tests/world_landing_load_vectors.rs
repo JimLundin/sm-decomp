@@ -31,11 +31,11 @@ struct Vector {
 struct Before {
     #[serde(default)]
     work: Vec<LoadWork>,
-    target: Option<String>,
+    target: Option<TargetName>,
     queued_colour: Option<[u16; 3]>,
     readable: Option<u32>,
     area: Option<Area>,
-    entrance: Option<String>,
+    entrance: Option<EntranceName>,
     room: Option<String>,
     stored: Option<StoredRecord>,
     count: Option<u16>,
@@ -66,16 +66,16 @@ struct StoredRecord {
 #[serde(deny_unknown_fields)]
 struct DisplayRecord {
     light: ScreenLight,
-    mode: u8,
+    mode: BackgroundMode,
     bg3: Bg3Placement,
     tiles: TileSize,
     object_sizes: [u8; 2],
-    primary: Vec<String>,
-    secondary: Vec<String>,
+    primary: Vec<LayerName>,
+    secondary: Vec<LayerName>,
     windows: WindowMask,
     blending: ColourBlending,
     scanning: Scanning,
-    mosaic: (u8, Vec<String>),
+    mosaic: (u8, Vec<LayerName>),
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -109,8 +109,38 @@ enum RunRecord {
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 enum Tile {
-    Named(String),
+    Named(TileName),
     Index(u16),
+}
+
+#[derive(Clone, Copy, Deserialize, Debug, PartialEq, Eq)]
+enum TileName {
+    TopBand,
+    FirstBlank,
+    SecondBlank,
+}
+
+#[derive(Clone, Copy, Deserialize, Debug, PartialEq, Eq)]
+enum EntranceName {
+    Shaft,
+    LandingSite,
+}
+
+#[derive(Clone, Copy, Deserialize, Debug, PartialEq, Eq)]
+enum TargetName {
+    LandingSite,
+    Other,
+}
+
+#[derive(Clone, Copy, Deserialize, Debug, PartialEq, Eq)]
+enum LayerName {
+    #[serde(rename = "BG1")]
+    Bg1,
+    #[serde(rename = "BG2")]
+    Bg2,
+    #[serde(rename = "BG3")]
+    Bg3,
+    Objects,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
@@ -122,10 +152,10 @@ enum KeptWord {
 #[serde(deny_unknown_fields)]
 struct After {
     area: Option<Area>,
-    entrance: Option<String>,
+    entrance: Option<EntranceName>,
     room: Option<String>,
     phase: Option<String>,
-    visited: Option<Vec<u16>>,
+    visited: Option<Vec<MapSquare>>,
     mapped: Option<MapAvailability>,
     count: Option<u16>,
     energy: Option<u16>,
@@ -186,7 +216,7 @@ impl<'de> Deserialize<'de> for Expected {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 struct Surroundings {
     room: String,
     count: u16,
@@ -201,6 +231,18 @@ struct Surroundings {
     palette: Vec<u16>,
     refused: u32,
     hud_uploads_carried_out: u32,
+}
+
+impl Surroundings {
+    fn count_refusal(&mut self) {
+        self.refused = self.refused.wrapping_add(1);
+    }
+
+    fn upload_hud(&mut self) {
+        let _ = advance_random(&mut self.random);
+        self.queued_sprites = 0;
+        self.hud_uploads_carried_out = self.hud_uploads_carried_out.wrapping_add(1);
+    }
 }
 
 struct Run {
@@ -221,64 +263,60 @@ fn picture(index: u16) -> Picture {
     Picture::new(index).unwrap()
 }
 
+fn fill_picture(fill: FillTile) -> Picture {
+    match fill {
+        FillTile::TopBand => picture(TOP_BAND_TILE),
+        FillTile::FirstBlank => picture(FIRST_BLANK_TILE),
+        FillTile::SecondBlank => picture(SECOND_BLANK_TILE),
+    }
+}
+
 fn tile_name(tile: &Tile) -> Picture {
     match tile {
-        Tile::Named(name) => match name.as_str() {
-            "TopBand" => picture(TOP_BAND_TILE),
-            "FirstBlank" => picture(FIRST_BLANK_TILE),
-            "SecondBlank" => picture(SECOND_BLANK_TILE),
-            other => panic!("unknown tile {other}"),
-        },
+        Tile::Named(TileName::TopBand) => picture(TOP_BAND_TILE),
+        Tile::Named(TileName::FirstBlank) => picture(FIRST_BLANK_TILE),
+        Tile::Named(TileName::SecondBlank) => picture(SECOND_BLANK_TILE),
         &Tile::Index(index) => picture(index),
     }
 }
 
-fn entrance(name: &str) -> RoomEntrance {
+const fn entrance(name: EntranceName) -> RoomEntrance {
     match name {
-        "Shaft" => RoomEntrance::CeresShaft,
-        "LandingSite" => RoomEntrance::LandingSite,
-        other => panic!("unknown entrance {other}"),
+        EntranceName::Shaft => RoomEntrance::CeresShaft,
+        EntranceName::LandingSite => RoomEntrance::LandingSite,
     }
 }
 
-fn destination(name: &str) -> NamedStart {
+const fn destination(name: TargetName) -> NamedStart {
     match name {
-        "LandingSite" => NamedStart::LandingSite,
-        "Other" => NamedStart::Elsewhere,
-        other => panic!("unknown target {other}"),
+        TargetName::LandingSite => NamedStart::LandingSite,
+        TargetName::Other => NamedStart::Elsewhere,
     }
 }
 
-const LAYER_BG1: &str = "BG1";
-const LAYER_BG2: &str = "BG2";
-const LAYER_BG3: &str = "BG3";
-const LAYER_OBJECTS: &str = "Objects";
-
-fn layer(name: &str) -> Layer {
+const fn layer(name: LayerName) -> Layer {
     match name {
-        LAYER_BG1 => Layer::Bg1,
-        LAYER_BG2 => Layer::Bg2,
-        LAYER_BG3 => Layer::Bg3,
-        LAYER_OBJECTS => Layer::Objects,
-        other => panic!("unknown layer {other}"),
+        LayerName::Bg1 => Layer::Bg1,
+        LayerName::Bg2 => Layer::Bg2,
+        LayerName::Bg3 => Layer::Bg3,
+        LayerName::Objects => Layer::Objects,
     }
 }
 
-fn layer_name(member: Layer) -> String {
+const fn layer_name(member: Layer) -> LayerName {
     match member {
-        Layer::Bg1 => LAYER_BG1,
-        Layer::Bg2 => LAYER_BG2,
-        Layer::Bg3 => LAYER_BG3,
-        Layer::Objects => LAYER_OBJECTS,
+        Layer::Bg1 => LayerName::Bg1,
+        Layer::Bg2 => LayerName::Bg2,
+        Layer::Bg3 => LayerName::Bg3,
+        Layer::Objects => LayerName::Objects,
     }
-    .to_owned()
 }
 
-fn layers(names: &[String]) -> types::Set<Layer> {
-    names.iter().map(|name| layer(name)).collect()
+fn layers(names: &[LayerName]) -> types::Set<Layer> {
+    names.iter().copied().map(layer).collect()
 }
 
-fn layer_names(set: types::Set<Layer>) -> Vec<String> {
+fn layer_names(set: types::Set<Layer>) -> Vec<LayerName> {
     set.members().map(layer_name).collect()
 }
 
@@ -287,7 +325,7 @@ fn settings(record: &DisplayRecord) -> DisplaySettings {
     let (mosaic_size, mosaic_layers) = &record.mosaic;
     DisplaySettings {
         brightness: record.light,
-        mode: BackgroundMode(record.mode),
+        mode: record.mode,
         bg3: record.bg3,
         tiles: record.tiles,
         object_sizes: ObjectSizes { small, large },
@@ -306,7 +344,7 @@ fn settings(record: &DisplayRecord) -> DisplaySettings {
 fn record_of(settings: &DisplaySettings) -> DisplayRecord {
     DisplayRecord {
         light: settings.brightness,
-        mode: settings.mode.0,
+        mode: settings.mode,
         bg3: settings.bg3,
         tiles: settings.tiles,
         object_sizes: [settings.object_sizes.small, settings.object_sizes.large],
@@ -407,11 +445,11 @@ fn colour([red, green, blue]: [u16; 3]) -> Colour {
 fn base_state(before: &Before) -> LandingLoadState {
     let display = starting_display(before.display.as_ref());
     LandingLoadState {
-        destination: destination(before.target.as_deref().unwrap_or("LandingSite")),
+        destination: destination(before.target.unwrap_or(TargetName::LandingSite)),
         phase: LoadPhase::Pending,
         selection: Selection {
             area: before.area.unwrap_or(Area::Ceres),
-            entrance: entrance(before.entrance.as_deref().unwrap_or("Shaft")),
+            entrance: entrance(before.entrance.unwrap_or(EntranceName::Shaft)),
         },
         explored: explored(&[1, 2], MapAvailability::Mapped),
         finished: Vec::new(),
@@ -463,11 +501,7 @@ impl Run {
                     UploadContent::SpriteGraphics => Bytes(before.sprite_length.unwrap_or(4)),
                 },
                 readable_sprites: Bytes(before.readable.unwrap_or(6)),
-                fills: enum_map! {
-                    FillTile::TopBand => picture(TOP_BAND_TILE),
-                    FillTile::FirstBlank => picture(FIRST_BLANK_TILE),
-                    FillTile::SecondBlank => picture(SECOND_BLANK_TILE),
-                },
+                fills: EnumMap::from_fn(fill_picture),
             },
             stored: enum_map! {
                 Area::Crateria => crateria.clone(),
@@ -495,13 +529,10 @@ impl Run {
                     next: settings,
                 };
                 assert_eq!(hud.accepted, hud.length, "the HUD upload is whole");
-                let _ = advance_random(&mut self.around.random);
-                self.around.queued_sprites = 0;
-                self.around.hud_uploads_carried_out =
-                    self.around.hud_uploads_carried_out.wrapping_add(1);
+                self.around.upload_hud();
             }
             Opening::OtherLoad => {}
-            Opening::Refused => self.around.refused = self.around.refused.wrapping_add(1),
+            Opening::Refused => self.around.count_refusal(),
         }
     }
 
@@ -510,9 +541,7 @@ impl Run {
             return;
         }
         match accept(&mut self.state, &self.content, Bytes(bytes)) {
-            Ok(Acceptance::Refused) => {
-                self.around.refused = self.around.refused.wrapping_add(1);
-            }
+            Ok(Acceptance::Refused) => self.around.count_refusal(),
             Ok(Acceptance::Accepted) => {}
             Err(unsupported) => self.unsupported = Some(unsupported),
         }
@@ -520,7 +549,7 @@ impl Run {
 
     fn draining(&mut self) {
         if drain(&mut self.state) == Drain::Refused {
-            self.around.refused = self.around.refused.wrapping_add(1);
+            self.around.count_refusal();
         }
     }
 
@@ -558,25 +587,27 @@ fn upload_record(upload: Upload) -> UploadRecord {
 }
 
 fn expand(runs: &[RunRecord], before: &PreparedMap) -> Vec<MapCell> {
-    let mut cells = Vec::new();
-    for run in runs {
-        match run {
-            &RunRecord::Kept(count, KeptWord::Kept) => {
-                let kept = before
-                    .cells()
-                    .get(cells.len()..)
-                    .and_then(|rest| rest.get(..count))
-                    .expect("the kept cells are in the earlier map");
-                cells.extend_from_slice(kept);
-            }
-            RunRecord::Cells(count, tile, row, priority) => {
-                let cell = MapCell {
-                    tile: tile_name(tile),
-                    row: ColourRow::new(row.to_owned()).unwrap(),
-                    priority: priority.to_owned(),
-                };
-                cells.extend(std::iter::repeat_n(cell, count.to_owned()));
-            }
+    runs.iter()
+        .fold(Vec::new(), |cells, run| expand_run(cells, run, before))
+}
+
+fn expand_run(mut cells: Vec<MapCell>, run: &RunRecord, before: &PreparedMap) -> Vec<MapCell> {
+    match run {
+        &RunRecord::Kept(count, KeptWord::Kept) => {
+            let kept = before
+                .cells()
+                .get(cells.len()..)
+                .and_then(|rest| rest.get(..count))
+                .expect("the kept cells are in the earlier map");
+            cells.extend_from_slice(kept);
+        }
+        RunRecord::Cells(count, tile, row, priority) => {
+            let cell = MapCell {
+                tile: tile_name(tile),
+                row: ColourRow::new(row.to_owned()).unwrap(),
+                priority: priority.to_owned(),
+            };
+            cells.extend(std::iter::repeat_n(cell, count.to_owned()));
         }
     }
     cells
@@ -599,10 +630,10 @@ fn check_load(id: &str, after: &After, run: &Run) {
     check(
         id,
         "entrance",
-        after.entrance.as_deref().map(entrance).as_ref(),
+        after.entrance.map(entrance).as_ref(),
         &state.selection.entrance,
     );
-    let visited: Vec<u16> = state.explored.explored.iter().map(|cell| cell.0).collect();
+    let visited: Vec<MapSquare> = state.explored.explored.iter().copied().collect();
     check(id, "visited", after.visited.as_ref(), &visited);
     let mapped = state.explored.available;
     check(id, "mapped", after.mapped.as_ref(), &mapped);
@@ -678,7 +709,12 @@ fn check_surroundings(id: &str, after: &After, run: &Run) {
         &around.queued_sprites,
     );
     check(id, "palette", after.palette.as_ref(), &around.palette);
-    check(id, "random", after.random.as_ref(), &around.random.number.0);
+    check(
+        id,
+        "random",
+        after.random.as_ref(),
+        &around.random.number.word(),
+    );
 }
 
 fn run_vector(vector: &Vector) {
@@ -702,10 +738,12 @@ fn check_observed(vector: &Vector, after: &After, run: &Run) {
     check_load(&vector.id, after, run);
     check_view(&vector.id, after, run);
     check_surroundings(&vector.id, after, run);
-    let began = run.state.phase != LoadPhase::Pending;
+    let hud_uploads = match run.state.phase {
+        LoadPhase::Pending => 0,
+        LoadPhase::Sprites(_) | LoadPhase::Ready => 1,
+    };
     assert_eq!(
-        run.around.hud_uploads_carried_out,
-        u32::from(began),
+        run.around.hud_uploads_carried_out, hud_uploads,
         "{}",
         vector.id
     );
