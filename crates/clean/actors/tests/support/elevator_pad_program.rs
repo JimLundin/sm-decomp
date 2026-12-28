@@ -111,15 +111,19 @@ impl SavedPad {
     }
 
     pub(crate) fn observed(pad: Pad, program: &PadProgram) -> Self {
-        let (row, remaining) = match pad.cursor.at {
+        let row = match pad.cursor.at {
             At::Before(_) => {
                 assert_eq!(pad.cursor, clip::START);
-                (None, None)
+                None
             }
             At::On(index) => {
                 let StepIndex(row) = index.next();
-                (Some(row), Some(pad.cursor.hold))
+                Some(row)
             }
+        };
+        let remaining = match pad.cursor.at {
+            At::Before(_) => None,
+            At::On(_) => Some(pad.cursor.hold),
         };
         Self {
             wait: pad.wait,
@@ -154,7 +158,8 @@ impl Shaft {
             }),
         };
         assert_eq!(assembly.holds_her(), row.held == PadHold::Holds);
-        assert!(row.drawn.is_none() && row.released == PadRelease::Held);
+        assert_eq!(row.drawn, None);
+        assert_eq!(row.released, PadRelease::Held);
         Self {
             assembly,
             her_y: types::fixed(Wrapping(row.her_y), row.her_fraction),
@@ -162,14 +167,13 @@ impl Shaft {
     }
 
     fn restore(&mut self, checkpoint: Option<usize>, program: &PadProgram) {
-        if checkpoint.is_none() {
-            return;
+        if checkpoint.is_some() {
+            let restored: PadAndCover =
+                toml::from_str(&toml::to_string(&self.assembly).unwrap()).unwrap();
+            assert!(restored.admitted_by(program));
+            assert_eq!(restored, self.assembly);
+            self.assembly = restored;
         }
-        let restored: PadAndCover =
-            toml::from_str(&toml::to_string(&self.assembly).unwrap()).unwrap();
-        assert!(restored.admitted_by(program));
-        assert_eq!(restored, self.assembly);
-        self.assembly = restored;
     }
 
     fn turn(&mut self, row: &TurnRow, rules: &Rules, program: &PadProgram) -> AssemblyRow {
@@ -196,14 +200,25 @@ impl Shaft {
     }
 
     fn offer(&mut self, row: &TurnRow, rules: &Rules, program: &PadProgram) -> Option<DrawnRow> {
-        if let Some(arrival) = row.arrival {
-            assert!(row.advance.is_none() && row.her_y.is_none());
-            let step = PadAndCover::arrival(point(arrival), rules);
-            assert_eq!(drawn_row(step.figures), DrawnRow::default());
-            self.assembly = step.pad_and_cover;
-            self.her_y = step.her_y;
-            return None;
+        match row.arrival {
+            Some(arrival) => {
+                self.arrive(row, arrival, rules);
+                None
+            }
+            None => self.advance(row, rules, program),
         }
+    }
+
+    fn arrive(&mut self, row: &TurnRow, arrival: [u16; 2], rules: &Rules) {
+        assert_eq!(row.advance, None);
+        assert_eq!(row.her_y, None);
+        let step = PadAndCover::arrival(point(arrival), rules);
+        assert_eq!(drawn_row(step.figures), DrawnRow::default());
+        self.assembly = step.pad_and_cover;
+        self.her_y = step.her_y;
+    }
+
+    fn advance(&mut self, row: &TurnRow, rules: &Rules, program: &PadProgram) -> Option<DrawnRow> {
         if let Some(y) = row.her_y {
             self.her_y = types::fixed(Wrapping(y), self.her_y.sub());
         }
@@ -233,7 +248,7 @@ struct InvalidRestore {
     wait: Option<u16>,
 }
 
-#[derive(Clone, Copy, Deserialize, Debug)]
+#[derive(Clone, Copy, Deserialize, Debug, PartialEq, Eq)]
 enum SavedForm {
     Fresh,
     On,
@@ -241,7 +256,7 @@ enum SavedForm {
     Absent,
 }
 
-#[derive(Clone, Copy, Deserialize, Debug)]
+#[derive(Clone, Copy, Deserialize, Debug, PartialEq, Eq)]
 enum SavedAt {
     Before,
     On,
@@ -279,11 +294,19 @@ impl SavedRow {
 
 impl InvalidRestore {
     fn cursor(&self, program: &PadProgram) -> Option<Cursor> {
-        let Some(row) = self.row else {
-            assert!(matches!(self.form, SavedForm::Fresh));
-            assert!(self.at.is_none() && self.remaining.is_none() && self.repeat.is_none());
-            return Some(clip::START);
-        };
+        match self.row {
+            None => {
+                assert_eq!(self.form, SavedForm::Fresh);
+                assert_eq!(self.at, None);
+                assert_eq!(self.remaining, None);
+                assert_eq!(self.repeat, None);
+                Some(clip::START)
+            }
+            Some(row) => self.row_cursor(row, program),
+        }
+    }
+
+    fn row_cursor(&self, row: SavedRow, program: &PadProgram) -> Option<Cursor> {
         let index = row.index(program);
         let at = match self.at.unwrap_or(SavedAt::On) {
             SavedAt::Before => At::Before(index),
@@ -317,7 +340,7 @@ impl InvalidRestore {
             SavedForm::Settled => {
                 let saved = toml::to_string(&active).unwrap();
                 assert_eq!(toml::from_str::<PadAndCover>(&saved).unwrap(), active);
-                assert!(saved.contains("On ="));
+                assert_ne!(saved.find("On ="), None);
                 toml::from_str::<PadAndCover>(&saved.replace("On =", "Settled =")).is_ok()
             }
             SavedForm::Absent => {
@@ -378,7 +401,10 @@ impl ElevatorPadProgramVector {
         for authored in &self.authored {
             assert!(authored.look.is_some() || authored.hold.is_some());
             let StepIndex(row) = show_index(authored.row);
-            shows[row].apply(authored);
+            shows
+                .get_mut(row)
+                .expect("an authored show row exists")
+                .apply(authored);
         }
         let [first, second] = shows;
         first.program([second])
