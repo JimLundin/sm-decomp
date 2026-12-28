@@ -179,19 +179,19 @@ fn checked_upload(
 }
 
 #[derive(Default)]
-struct Pools<'tables> {
+struct Pools {
     sprites: Vec<Spritemap>,
-    sprite_ids: HashMap<&'tables Spritemap, SpriteId>,
+    sprite_ids: HashMap<Spritemap, SpriteId>,
 }
 
-impl<'tables> Pools<'tables> {
-    fn sprite(&mut self, map: &'tables Spritemap) -> Result<SpriteId, Why> {
+impl Pools {
+    fn sprite(&mut self, map: &Spritemap) -> Result<SpriteId, Why> {
         if let Some(&id) = self.sprite_ids.get(map) {
             return Ok(id);
         }
         let id = SpriteId(u16::try_from(self.sprites.len()).map_err(|_| Why::Range)?);
         self.sprites.push(map.clone());
-        let _ = self.sprite_ids.insert(map, id);
+        let _ = self.sprite_ids.insert(map.clone(), id);
         Ok(id)
     }
 }
@@ -218,11 +218,7 @@ fn upload(graphics: &Graphics, definition: TileDefinition) -> Result<TileUpload,
     })
 }
 
-fn frames<'tables>(
-    tables: &'tables Tables,
-    id: PoseId,
-    pools: &mut Pools<'tables>,
-) -> Result<Vec<Frame>, Refused> {
+fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, Refused> {
     let definition = tables
         .poses
         .get(id)
