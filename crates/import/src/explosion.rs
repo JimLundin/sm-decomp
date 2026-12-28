@@ -116,6 +116,44 @@ impl BurstHead {
     }
 }
 
+struct TrackFrame {
+    step: Step<types::program::clip::Clip<BurstShow>>,
+    hold: NonZeroU8,
+}
+
+fn next_frame(list: &mut FrameList<'_>) -> Option<Result<crate::frames::Frame, Refused>> {
+    match list.entry() {
+        Ok(Entry::Frame(frame)) => Some(Ok(frame)),
+        Ok(Entry::Control(_)) => None,
+        Err(error) => Some(Err(error)),
+    }
+}
+
+fn shown_frame(
+    art: &mut Drawings<'_>,
+    name: &str,
+    index: usize,
+    entry: Result<crate::frames::Frame, Refused>,
+) -> Result<TrackFrame, Refused> {
+    let record = format!("station burst track {name}");
+    let read = art.read.record(&record);
+    let frame = entry?;
+    let hold = positive(read, frame.hold)?;
+    let look = match frame.picture.offset {
+        0 => BurstShow::Blank,
+        offset => BurstShow::Drawing(art.drawing(format!("{name}-{index}"), offset)?),
+    };
+    let step = Step::Show {
+        shows: look,
+        hold: Frames::new(u16::from(hold.get())).ok_or_else(|| read.refused(Why::Range))?,
+    };
+    if index >= 128 {
+        Err(read.refused(Why::Range))
+    } else {
+        Ok(TrackFrame { step, hold })
+    }
+}
+
 fn track(
     art: &mut Drawings<'_>,
     name: &str,
@@ -125,41 +163,18 @@ fn track(
     let record = format!("station burst track {name}");
     let read = art.read.record(&record);
     let head = BurstHead::read(read, Place::new(SCENE, list))?;
-    let mut steps = Vec::new();
-    let mut duration = 0u32;
     let mut frames = FrameList::new(read, head.first, 0, ART_BANK);
-    while let Entry::Frame(frame) = frames.entry()? {
-        let hold = positive(read, frame.hold)?;
-        duration = duration.saturating_add(u32::from(hold.get()));
-        let look = match frame.picture.offset {
-            0 => BurstShow::Blank,
-            offset => BurstShow::Drawing(art.drawing(format!("{name}-{}", steps.len()), offset)?),
-        };
-        steps.push(Step::Show {
-            shows: look,
-            hold: Frames::new(u16::from(hold.get())).ok_or_else(|| read.refused(Why::Range))?,
-        });
-        if steps.len() > 128 {
-            Err(read.refused(Why::Range))
-        } else {
-            Ok(())
-        }?;
-    }
-    let location = match &head.passes {
-        BurstPasses::Once => frames.place(),
-        BurstPasses::Repeat(_) => {
-            let location = frames.place();
-            if read.word(location)? != 0x94c3
-                || read.word(read.advance(location, 2)?)? != head.first.offset
-            {
-                Err(read.refused(Why::Layout))
-            } else {
-                Ok(())
-            }?;
-            read.advance(location, 4)?
-        }
-    };
-    if steps.is_empty()
+    let shown = std::iter::repeat(())
+        .scan(&mut frames, |cursor, ()| next_frame(cursor))
+        .enumerate()
+        .map(|(index, frame)| shown_frame(art, name, index, frame))
+        .collect::<Result<Vec<TrackFrame>, Refused>>()?;
+    let duration = shown
+        .iter()
+        .map(|frame| u32::from(frame.hold.get()))
+        .fold(0u32, u32::saturating_add);
+    let location = track_end(read, &head, frames.place())?;
+    if shown.is_empty()
         || duration.saturating_mul(u32::from(head.passes.count())) > 32_767
         || read.word(location)? != 0x9438
     {
@@ -167,14 +182,45 @@ fn track(
     } else {
         Ok(())
     }?;
-    if let BurstPasses::Repeat(passes) = head.passes {
-        steps.push(Step::Repeat {
-            from: StepIndex(0),
-            times: Times::new(u16::from(passes.get())).ok_or_else(|| read.refused(Why::Range))?,
-        });
-    }
-    steps.push(Step::End);
+    let closing = closing_steps(read, &head.passes)?;
+    let steps = shown
+        .into_iter()
+        .map(|frame| frame.step)
+        .chain(closing)
+        .collect();
     BurstTrack::new(Program(steps), colours.clone()).map_err(|_| read.refused(Why::Layout))
+}
+
+fn track_end(read: Reader<'_>, head: &BurstHead, location: Place) -> Result<Place, Refused> {
+    match &head.passes {
+        BurstPasses::Once => Ok(location),
+        BurstPasses::Repeat(_) => {
+            if read.word(location)? != 0x94c3
+                || read.word(read.advance(location, 2)?)? != head.first.offset
+            {
+                Err(read.refused(Why::Layout))
+            } else {
+                read.advance(location, 4)
+            }
+        }
+    }
+}
+
+fn closing_steps(
+    read: Reader<'_>,
+    passes: &BurstPasses,
+) -> Result<Vec<Step<types::program::clip::Clip<BurstShow>>>, Refused> {
+    match passes {
+        BurstPasses::Repeat(count) => Ok(Vec::from([
+            Step::Repeat {
+                from: StepIndex(0),
+                times: Times::new(u16::from(count.get()))
+                    .ok_or_else(|| read.refused(Why::Range))?,
+            },
+            Step::End,
+        ])),
+        BurstPasses::Once => Ok(Vec::from([Step::End])),
+    }
 }
 
 fn positive(read: Reader<'_>, word: u16) -> Result<NonZeroU8, Refused> {
