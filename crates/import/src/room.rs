@@ -325,6 +325,23 @@ fn read_room(rom: Lorom<'_>, key: RoomKey) -> Result<Room, Refused> {
     }
 }
 
+fn door_place(block: &data::level::Block) -> Option<usize> {
+    let BlockKind::Door(index) = block.kind else {
+        return None;
+    };
+    Some(usize::from(index.door.0))
+}
+
+fn door_entry(list: &mut Cursor, read: Reader<'_>) -> Result<Door, Refused> {
+    let header = list.pointer(read, DOOR_BANK)?;
+    if header.offset < BANK_ROM {
+        Ok(Door::HeaderInRam(header.offset))
+    } else {
+        let destination = Cursor { at: header }.next_word(read.record("door destination"))?;
+        Ok(Door::leading_to(destination))
+    }
+}
+
 fn door_list(
     rom: Lorom<'_>,
     at: RomAddress,
@@ -336,26 +353,13 @@ fn door_list(
         .map(|entry| &entry.state)
         .chain(core::iter::once(default))
         .flat_map(|state| &state.layers.layer1)
-        .filter_map(|block| {
-            if let BlockKind::Door(index) = block.kind {
-                Some(usize::from(index.door.0))
-            } else {
-                None
-            }
-        })
+        .filter_map(door_place)
         .max();
     let count = named.into_iter().map(|last| last.saturating_add(1)).sum();
     let read = Reader::new(rom, "door list");
     let mut list = Cursor { at };
     let doors = (0..count)
-        .map(|_| {
-            let header = list.pointer(read, DOOR_BANK)?;
-            if header.offset < BANK_ROM {
-                return Ok(Door::HeaderInRam(header.offset));
-            }
-            let destination = Cursor { at: header }.next_word(read.record("door destination"))?;
-            Ok(Door::leading_to(destination))
-        })
+        .map(|_| door_entry(&mut list, read))
         .collect::<Result<Vec<Door>, Refused>>()?;
     Ok(DoorList { at, doors })
 }
