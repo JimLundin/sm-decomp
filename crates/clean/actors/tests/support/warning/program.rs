@@ -139,6 +139,12 @@ struct Frame<'a> {
     effects: WarningEffects<'a, Art>,
 }
 
+const BACKGROUND_ART: [WarningArtUpdate<Art>; 1] = [WarningArtUpdate {
+    sheet: WarningSheet::Foreground,
+    first_tile: 0,
+    tiles: &[Art::BackgroundA],
+}];
+
 impl ProgramVector {
     pub(crate) fn check(&self) {
         let mut names = ::std::vec::Vec::from(["Heading".to_owned()]);
@@ -156,33 +162,18 @@ impl ProgramVector {
         let subtitle = self
             .subtitle_runs
             .map(|runs| WarningSubtitle::new(runs, subtitle_cells.clone()));
-        let art = [WarningArtUpdate {
-            sheet: WarningSheet::Foreground,
-            first_tile: 0,
-            tiles: &[Art::BackgroundA],
-        }];
         let heading = [PositionedGlyph {
             cell: Pair { x: 11, y: 6 },
             glyph: look(0),
         }];
         let content = WarningContent {
-            schedule: &[&art],
+            schedule: &[&BACKGROUND_ART],
             heading: &heading,
             subtitle: subtitle.as_ref(),
             english: &english,
             glow_palettes: &glow_palettes(),
         };
-        let mut start = Checkpoint {
-            warning: WarningState {
-                phase: WarningPhase::Heading(HeadingHold::new(1).unwrap()),
-                glow: WarningGlow::FIRST,
-            },
-            foreground: Vec::new(),
-        };
-        start.write(heading[0], 6);
-        for tile in &self.initial_tiles {
-            start.write(named_glyph(tile, &mut names), 0);
-        }
+        let start = self.start(heading[0], &mut names);
         let trace = self.run_from(0, start, &content);
         self.check_observations(&trace, &names);
         let effects = Vec::from_iter(
@@ -191,6 +182,25 @@ impl ProgramVector {
                 .map(|frame| effects_row(&frame.effects, &content, &names, &subtitle_cells)),
         );
         self.check_offers(&effects);
+        self.check_resume(&trace, &content);
+    }
+
+    fn start(&self, heading: PositionedGlyph, names: &mut Vec<String>) -> Checkpoint {
+        let mut start = Checkpoint {
+            warning: WarningState {
+                phase: WarningPhase::Heading(HeadingHold::new(1).unwrap()),
+                glow: WarningGlow::FIRST,
+            },
+            foreground: Vec::new(),
+        };
+        start.write(heading, 6);
+        for tile in &self.initial_tiles {
+            start.write(named_glyph(tile, names), 0);
+        }
+        start
+    }
+
+    fn check_resume(&self, trace: &[Frame<'_>], content: &WarningContent<'_, Art>) {
         let checkpoint = &trace
             .get(usize::from(self.restore_after))
             .expect("the restore cut is traced")
@@ -203,7 +213,7 @@ impl ProgramVector {
             self.id
         );
         let next = self.restore_after.checked_add(1).unwrap();
-        let resumed = self.run_from(next, restored, &content);
+        let resumed = self.run_from(next, restored, content);
         assert_eq!(
             trace
                 .get(usize::from(next)..)

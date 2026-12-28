@@ -86,6 +86,37 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
     assert_eq!(during_scene.elevator, None);
 }
 
+fn turn_output(turn: actors::shaft::overlay::OverlayTurn) -> OverlayOutput {
+    OverlayOutput {
+        figure: match turn.figure {
+            Some(_) => OverlayFigure::Drawn,
+            None => OverlayFigure::Omitted,
+        },
+        beacon: turn
+            .lights
+            .and_then(|lights| lights.beacon)
+            .map(actors::shaft::lights::BeaconStep::place),
+        platform: turn
+            .lights
+            .and_then(|lights| lights.platform)
+            .map(|look| match look {
+                AlternatingLook::First => PlatformRow::First,
+                AlternatingLook::Second => PlatformRow::Second,
+            }),
+        particle: turn.burst.map(|burst| match burst.particle {
+            RumbleParticle::Smoke => ParticleRow::Smoke,
+            RumbleParticle::SmallExplosion => ParticleRow::SmallExplosion,
+        }),
+        centre: turn.burst.map(|burst| coordinates(burst.centre)),
+        sound_limit: turn.burst.map(explosion_limit),
+        start_rotation: match turn.start_rotation {
+            Some(_) => RotationRequest::Starts,
+            None => RotationRequest::Unchanged,
+        },
+        ..OverlayOutput::default()
+    }
+}
+
 fn explosion_limit(burst: actors::shaft::overlay::RumbleBurst) -> u8 {
     let result = super::effects::resolve(burst.sound, sound::CueId::ShaftExplosion);
     assert_eq!(result.queue, sound::SoundGroup::Ambient);
@@ -316,34 +347,7 @@ impl OverlayVector {
         }
         OverlayObservation {
             overlay,
-            output: OverlayOutput {
-                figure: match turn.figure {
-                    Some(_) => OverlayFigure::Drawn,
-                    None => OverlayFigure::Omitted,
-                },
-                beacon: turn
-                    .lights
-                    .and_then(|lights| lights.beacon)
-                    .map(actors::shaft::lights::BeaconStep::place),
-                platform: turn
-                    .lights
-                    .and_then(|lights| lights.platform)
-                    .map(|look| match look {
-                        AlternatingLook::First => PlatformRow::First,
-                        AlternatingLook::Second => PlatformRow::Second,
-                    }),
-                particle: turn.burst.map(|burst| match burst.particle {
-                    RumbleParticle::Smoke => ParticleRow::Smoke,
-                    RumbleParticle::SmallExplosion => ParticleRow::SmallExplosion,
-                }),
-                centre: turn.burst.map(|burst| coordinates(burst.centre)),
-                sound_limit: turn.burst.map(explosion_limit),
-                start_rotation: match turn.start_rotation {
-                    Some(_) => RotationRequest::Starts,
-                    None => RotationRequest::Unchanged,
-                },
-                ..OverlayOutput::default()
-            },
+            output: turn_output(turn),
         }
     }
 }
