@@ -234,25 +234,32 @@ pub(crate) fn station(
     station: &game::production::played::station::State,
     programs: &VentPrograms,
 ) -> Result<Observation, Outcome> {
-    state(station.actors.vents().map(|vent| {
-        let picture = match vent.phase {
-            VentPhase::Placed(wait) => Picture::Placed(wait),
-            VentPhase::AwaitingFirstPuff(wait) => Picture::Waiting(wait),
-            VentPhase::Playing(cursor) => match programs
-                .for_facing(vent.facing)
-                .picture(cursor)
-                .ok_or_else(|| data_failure(None, "invalid steam cursor"))?
-            {
-                VentPicture::Puff { row, figure, hold } => Picture::Puff { row, figure, hold },
-                VentPicture::Rest { hold } => Picture::Rest(hold),
-            },
-        };
-        Ok(Reading {
-            facing: vent.facing,
-            position: vent.position,
-            picture,
-        })
-    }))
+    state(
+        station
+            .actors
+            .vents()
+            .map(|vent| vent_reading(programs, vent)),
+    )
+}
+
+fn vent_reading(programs: &VentPrograms, vent: &Vent) -> Result<Reading, Outcome> {
+    let picture = match vent.phase {
+        VentPhase::Placed(wait) => Picture::Placed(wait),
+        VentPhase::AwaitingFirstPuff(wait) => Picture::Waiting(wait),
+        VentPhase::Playing(cursor) => match programs
+            .for_facing(vent.facing)
+            .picture(cursor)
+            .ok_or_else(|| data_failure(None, "invalid steam cursor"))?
+        {
+            VentPicture::Puff { row, figure, hold } => Picture::Puff { row, figure, hold },
+            VentPicture::Rest { hold } => Picture::Rest(hold),
+        },
+    };
+    Ok(Reading {
+        facing: vent.facing,
+        position: vent.position,
+        picture,
+    })
 }
 
 fn state(vents: impl Iterator<Item = Result<Reading, Outcome>>) -> Result<Observation, Outcome> {

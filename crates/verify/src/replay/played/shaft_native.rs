@@ -251,20 +251,35 @@ fn fields(
     ]))
 }
 
+fn handoff_reach(
+    &flow::modes::HandOn { entry: arrival, .. }: &flow::modes::HandOn<
+        actors::shaft::rotation::ElevatorLock,
+    >,
+) -> [u16; 3] {
+    let [fade_delay, fade_count] = arrival.scene_fade;
+    [
+        u16::from(arrival.hold),
+        u16::from(fade_delay),
+        u16::from(fade_count),
+    ]
+}
+
+fn mounted_offset(current: &FrameRecord, slot: u16) -> Result<MountedOffset, Outcome> {
+    let at = 0x7010_usize.saturating_add(64_usize.saturating_mul(usize::from(slot)));
+    Ok(MountedOffset {
+        slot,
+        offset: types::Pair {
+            x: i32::from(word(current, at)?.cast_signed()),
+            y: i32::from(word(current, at.saturating_add(2))?.cast_signed()),
+        },
+    })
+}
+
 pub(crate) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
     let current = frame.current;
     let offsets = (super::steam::slots(&current.wram)?)
         .into_iter()
-        .map(|slot| {
-            let at = 0x7010_usize.saturating_add(64_usize.saturating_mul(usize::from(slot)));
-            Ok(MountedOffset {
-                slot,
-                offset: types::Pair {
-                    x: i32::from(word(current, at)?.cast_signed()),
-                    y: i32::from(word(current, at.saturating_add(2))?.cast_signed()),
-                },
-            })
-        })
+        .map(|slot| mounted_offset(current, slot))
         .collect::<Result<Vec<MountedOffset>, Outcome>>()?;
     let after = overlay(current)?;
     let placed =
@@ -345,15 +360,7 @@ pub(crate) fn actual(
             },
             reach: outputs
                 .and_then(|out| out.blackout_handoff.as_ref())
-                .map(|handoff| {
-                    let arrival = handoff.entry;
-                    let [fade_delay, fade_count] = arrival.scene_fade;
-                    [
-                        u16::from(arrival.hold),
-                        u16::from(fade_delay),
-                        u16::from(fade_count),
-                    ]
-                }),
+                .map(handoff_reach),
             locked: shaft.locked,
         },
     )?;

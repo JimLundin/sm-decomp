@@ -722,10 +722,18 @@ fn a_stop_with_no_error_is_still_different_from_reaching_the_end() {
     assert_eq!(observed.first_deviation, None);
 }
 
+fn is_selected(selector: &str, run: &super::declarations::Listing) -> bool {
+    selector == run.row || selector == run.name()
+}
+
+fn is_run_chosen(selectors: &[&str], run: &super::declarations::Listing) -> bool {
+    selectors.is_empty() || selectors.iter().any(|selector| is_selected(selector, run))
+}
+
 fn selected_runs(
     listed: &super::declarations::Listed,
 ) -> Result<Vec<&super::declarations::Listing>, String> {
-    use super::declarations::{Listing, PATH};
+    use super::declarations::PATH;
     use std::env::VarError::{NotPresent, NotUnicode};
 
     let asked = match std::env::var("SM_PLAYED") {
@@ -734,11 +742,10 @@ fn selected_runs(
         Err(NotUnicode(_)) => Err("SM_PLAYED is not Unicode"),
     }?;
     let selectors: Vec<&str> = asked.split_whitespace().collect();
-    let selects = |selector: &str, run: &Listing| selector == run.row || selector == run.name();
     let unknown = Vec::from_iter(
         selectors
             .iter()
-            .filter(|selector| !listed.run.iter().any(|run| selects(selector, run))),
+            .filter(|selector| !listed.run.iter().any(|run| is_selected(selector, run))),
     );
     if !asked.is_empty() && selectors.is_empty() {
         Err("SM_PLAYED contains no selectors".into())
@@ -748,9 +755,7 @@ fn selected_runs(
         Ok(listed
             .run
             .iter()
-            .filter(|run| {
-                selectors.is_empty() || selectors.iter().any(|selector| selects(selector, run))
-            })
+            .filter(|run| is_run_chosen(&selectors, run))
             .collect())
     }
 }
