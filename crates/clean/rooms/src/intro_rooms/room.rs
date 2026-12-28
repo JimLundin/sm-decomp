@@ -32,11 +32,10 @@ pub fn show_intro_room(grid: &mut CollisionGrid, cue: RoomCue<'_>) {
 fn open(grid: &mut CollisionGrid, start: RoomStart, content: &CollisionGrid) {
     grid.size = content.size;
     for (index, loaded) in content.cells.iter().enumerate() {
-        let Some(cell) = grid.cells.get_mut(index) else {
-            break;
-        };
-        cell.kind = loaded.kind;
-        cell.look = loaded.look;
+        if let Some(cell) = grid.cells.get_mut(index) {
+            cell.kind = loaded.kind;
+            cell.look = loaded.look;
+        }
     }
     match marks_on_opening(start) {
         MarksOnOpening::Cleared => {

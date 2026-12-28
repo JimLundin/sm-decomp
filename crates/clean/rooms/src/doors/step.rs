@@ -173,20 +173,37 @@ impl Passage {
     }
 
     fn while_arriving(&mut self, scene: &mut Scene, report: &mut Report, rules: &Rules) {
-        let Phase::Arriving { placed, n } = self.phase else {
-            return;
-        };
-        if placed == ArrivalPlacement::Pending {
-            let her = match self.arrival.and_then(|arrival| arrival.spawn) {
-                Some(spawn) => spawn,
-                None => placement::on_screen(scene.her, scene.camera),
-            };
-            scene.place_her(her);
-            self.phase = Phase::Arriving {
-                placed: ArrivalPlacement::Placed,
+        match self.phase {
+            Phase::Arriving {
+                placed: ArrivalPlacement::Pending,
                 n,
-            };
-        } else if !self.slide_ended(rules) {
+            } => {
+                let her = match self.arrival.and_then(|arrival| arrival.spawn) {
+                    Some(spawn) => spawn,
+                    None => placement::on_screen(scene.her, scene.camera),
+                };
+                scene.place_her(her);
+                self.phase = Phase::Arriving {
+                    placed: ArrivalPlacement::Placed,
+                    n,
+                };
+            }
+            Phase::Arriving {
+                placed: ArrivalPlacement::Placed,
+                ..
+            } => self.keep_sliding(scene, report, rules),
+            Phase::BeforeTheSlide(_)
+            | Phase::Brightening(_)
+            | Phase::Darkening(_)
+            | Phase::Landing(_)
+            | Phase::Music { .. }
+            | Phase::Quieting { .. }
+            | Phase::Squaring => {}
+        }
+    }
+
+    fn keep_sliding(&mut self, scene: &mut Scene, report: &mut Report, rules: &Rules) {
+        if !self.slide_ended(rules) {
             self.slide(scene, report, rules);
         }
     }
@@ -329,9 +346,17 @@ impl Passage {
     }
 
     fn slide(&mut self, scene: &mut Scene, report: &mut Report, rules: &Rules) {
-        let Some(arrival) = self.arrival else {
-            return;
-        };
+        if let Some(arrival) = self.arrival {
+            self.slide_toward(arrival, PassageChange { scene, report }, rules);
+        }
+    }
+
+    fn slide_toward(
+        &mut self,
+        arrival: Arrival,
+        PassageChange { scene, report }: PassageChange<'_>,
+        rules: &Rules,
+    ) {
         let axis = Axis::of(arrival.way);
         let frames = self.slide_frames;
         let next_frame = frames.saturating_add(1);
