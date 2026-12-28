@@ -1388,7 +1388,7 @@ mod convert {
             };
         };
         let mut problems = match status {
-            CountdownExpected::Unsupported => vec!["expected the picture refused".into()],
+            CountdownExpected::Unsupported => Vec::from(["expected the picture refused".into()]),
             CountdownExpected::Pass => Vec::new(),
         };
         let laid = actual_picture.layout(pieces).map(|laid| Layout {
@@ -2169,7 +2169,7 @@ fn the_recorded_startup_agrees_with_the_model() {
     let file = load().unwrap();
     let pictures = pictures(&file.pictures);
     let problems = check_startup_observed(&file.startup_observed, &pictures).unwrap();
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
+    assert_eq!(problems.len(), 0, "{}", problems.join("\n"));
 }
 
 #[test]

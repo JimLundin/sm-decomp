@@ -207,8 +207,11 @@ impl Content {
 
     fn resolve(&self) -> Result<CountdownArt, TooManyPiecesInContent> {
         let figure = |figure: Figure, count: usize| {
-            SpriteFigure::new(vec![plain_piece(identity(figure)); count], Vec::new())
-                .ok_or(TooManyPiecesInContent)
+            SpriteFigure::new(
+                Vec::from_iter(std::iter::repeat_n(plain_piece(identity(figure)), count)),
+                Vec::new(),
+            )
+            .ok_or(TooManyPiecesInContent)
         };
         match self {
             Self::OnePieceEach => Ok(CountdownArt {

@@ -230,10 +230,8 @@ enum Offered {
 
 fn offered(take: &Take) -> Offered {
     if let Some(loader) = take.loader {
-        assert!(
-            take.cut_end.is_none() && take.station.is_none(),
-            "a loader's cut"
-        );
+        assert_eq!(take.cut_end, None, "a loader's cut");
+        assert_eq!(take.station, None, "a loader's cut");
         return Offered::Loader(match loader {
             LoaderName::Open => LoaderWork::Open,
             LoaderName::Continue => LoaderWork::Continue,

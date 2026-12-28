@@ -87,7 +87,7 @@ fn samus_strip_content_round_trips_and_refuses_invalid_tiles() {
     assert_eq!(canonical::from_bytes::<TileUpload>(&bytes), Ok(upload));
     for sample in [
         TileSheet::default(),
-        TileSheet(vec![Tile::default(); 9]),
+        TileSheet(Vec::from_iter(std::iter::repeat_n(Tile::default(), 9))),
         TileSheet(Vec::from([Tile([[16; 8]; 8])])),
     ] {
         let encoded_tiles = canonical::try_to_bytes(&sample).unwrap();

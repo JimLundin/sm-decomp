@@ -439,7 +439,8 @@ impl OpeningVector {
             self.id
         );
         assert_eq!(cut.restore, Some(ContinuationRestore::Restore));
-        assert!(cut.schedule.is_empty() && cut.work.is_empty());
+        assert_eq!(cut.schedule.len(), 0, "cut.schedule must be empty");
+        assert_eq!(cut.work.len(), 0, "cut.work must be empty");
         assert_eq!(cut.expected.mode, self.before.mode);
         assert_eq!(cut.expected.pass, checkpoint.pass);
         assert_eq!(cut.expected.pending_end, checkpoint.pending_end);
@@ -504,10 +505,7 @@ impl Cut {
                     "{at}"
                 );
                 assert_eq!(*journey, before, "{at}: rejected cut changed state");
-                assert!(
-                    self.schedule.is_empty(),
-                    "{at}: rejected cut has no schedule"
-                );
+                assert_eq!(self.schedule.len(), 0, "{at}: rejected cut has no schedule");
                 journey.state.music().reply()
             }
         };
@@ -806,7 +804,11 @@ impl Expected {
                 self.options_way_out,
                 "{at}: Options dispatch status"
             );
-            assert!(scene.options.way_out().is_some());
+            assert_ne!(
+                scene.options.way_out(),
+                None,
+                "scene.options.way_out() must not be None"
+            );
         }
         if let Some(light) = &self.light {
             assert_eq!(scene.title.screen, light.value(), "{at}: title light");

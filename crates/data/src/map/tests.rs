@@ -48,7 +48,7 @@ fn area_rows() -> Vec<AreaMap> {
         .enumerate()
         .map(|(position, area)| AreaMap {
             area,
-            pictures: vec![types::Look::default(); size],
+            pictures: Vec::from_iter(std::iter::repeat_n(types::Look::default(), size)),
             station: MapCells([u64::try_from(position).unwrap(); 32]),
         })
         .collect()
