@@ -265,16 +265,22 @@ impl MovieTiming {
             && frame >= watch.from
             && frame.is_multiple_of(watch.every)
         {
-            let w = |address| word(&sample.wram, address);
+            let wram = &sample.wram;
+            let state = word(wram, 0x0998)?;
+            let room = word(wram, 0x079b)?;
+            let x = word(wram, 0x0af6)?;
+            let y = word(wram, 0x0afa)?;
+            let pose = word(wram, 0x0a1c)?;
+            let hp = word(wram, 0x09c2)?;
             write!(
                 Output::Line,
                 "watch {frame}: state {:04x} room {:04x} x {:04x} y {:04x} pose {:04x} hp {:04x} cut {:?} pad {:04x}",
-                w(0x0998)?,
-                w(0x079b)?,
-                w(0x0af6)?,
-                w(0x0afa)?,
-                w(0x0a1c)?,
-                w(0x09c2)?,
+                state,
+                room,
+                x,
+                y,
+                pose,
+                hp,
                 sample.cut,
                 sample.pad.0
             )?;
@@ -1017,21 +1023,26 @@ fn trace(arguments: &[String]) -> Result<(), String> {
         },
         &mut |record| {
             if range.contains(&frame) {
-                let w = |address| word(&record.wram, address);
+                let wram = &record.wram;
                 let apu: Vec<String> = record
                     .apu_log
                     .iter()
                     .take(12)
                     .map(|access| format!("{:?}{}={:02x}", access.kind, access.port, access.value))
                     .collect();
+                let cut = record.cut;
+                let bank = record.cpu.k;
+                let pc = record.cpu.pc;
+                let state = word(wram, 0x0998)?;
+                let room_id = word(wram, 0x079b)?;
                 write!(
                     Output::Line,
                     "frame {frame}: cut {:?} cpu {:02x}:{:04x} state {:04x} room {:04x} apu[{}] {}",
-                    record.cut,
-                    record.cpu.k,
-                    record.cpu.pc,
-                    w(0x0998)?,
-                    w(0x079b)?,
+                    cut,
+                    bank,
+                    pc,
+                    state,
+                    room_id,
                     record.apu_log.len(),
                     apu.join(" ")
                 )?;
