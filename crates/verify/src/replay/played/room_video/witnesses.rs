@@ -51,7 +51,6 @@ impl RoomVideoWitnesses {
 
     pub(crate) fn is_valid(&self) -> bool {
         let count = usize::from(self.overlay_pieces);
-        let mut positions = std::collections::BTreeSet::new();
         (1..=OAM_SPRITES).contains(&count)
             && !self.platform.is_empty()
             && !self.pictures.is_empty()
@@ -66,12 +65,21 @@ impl RoomVideoWitnesses {
                     &self.ridley_sprites,
                 ])
                 .all(RowWindow::is_valid)
-            && self.pictures.iter().all(|point| {
-                !point.row.is_empty()
-                    && positions.insert((&point.row, point.cut))
-                    && point.picture.is_within_oam(count)
-            })
+            && self
+                .pictures
+                .iter()
+                .all(|point| !point.row.is_empty() && point.picture.is_within_oam(count))
+            && has_distinct_places(&self.pictures)
     }
+}
+
+fn has_distinct_places(pictures: &[Point]) -> bool {
+    pictures.iter().enumerate().all(|(at, point)| {
+        pictures
+            .iter()
+            .take(at)
+            .all(|earlier| earlier.row != point.row || earlier.cut != point.cut)
+    })
 }
 
 impl Picture {

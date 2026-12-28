@@ -7,6 +7,15 @@ struct RecoilSeed {
     push: Option<super::Push>,
 }
 
+fn pushed_down(phase: super::Phase, action: Action, seed: Samus) -> Samus {
+    RecoilSeed {
+        phase,
+        action,
+        push: Some(super::Push::Down),
+    }
+    .samus(seed)
+}
+
 impl RecoilSeed {
     fn pose(&self, pose: Pose) -> Pose {
         let Pose {
@@ -74,7 +83,7 @@ fn push_exit_in_air_requires_the_preceding_rise_and_no_floor_stop() {
     use super::{Phase, Push, RunAfterPush, phase_after_push};
 
     let seed = super::movement::seed(&Vec::from_iter(std::iter::repeat_n(0, 0x10000))).unwrap();
-    let mut before = RecoilSeed {
+    let before = RecoilSeed {
         phase: Phase::Rising,
         action: Action::Recoiling,
         push: Some(Push::Down),
@@ -95,9 +104,9 @@ fn push_exit_in_air_requires_the_preceding_rise_and_no_floor_stop() {
         phase_after_push(&before, &after, RunAfterPush::Stopped),
         Phase::GroundFalling
     );
-    before.vertical.phase = Phase::Ground;
+    let grounded = pushed_down(Phase::Ground, Action::Recoiling, seed);
     assert_eq!(
-        phase_after_push(&before, &after, RunAfterPush::Unstopped),
+        phase_after_push(&grounded, &after, RunAfterPush::Unstopped),
         Phase::GroundFalling
     );
 }
@@ -107,7 +116,7 @@ fn grounded_leap_keeps_its_footing_until_the_first_leap_move() {
     use super::{Phase, Push, RunAfterPush, phase_after_push};
 
     let seed = super::movement::seed(&Vec::from_iter(std::iter::repeat_n(0, 0x10000))).unwrap();
-    let mut before = RecoilSeed {
+    let before = RecoilSeed {
         phase: Phase::Ground,
         action: Action::Recoiling,
         push: Some(Push::Down),
@@ -124,18 +133,18 @@ fn grounded_leap_keeps_its_footing_until_the_first_leap_move() {
         phase_after_push(&before, &after, RunAfterPush::Unstopped),
         Phase::Ground
     );
-    before.vertical.phase = Phase::Rising;
+    let rising = pushed_down(Phase::Rising, Action::Recoiling, seed);
     assert_eq!(
-        phase_after_push(&before, &after, RunAfterPush::Unstopped),
+        phase_after_push(&rising, &after, RunAfterPush::Unstopped),
         Phase::Moonfall
     );
     assert_eq!(
-        phase_after_push(&before, &after, RunAfterPush::Stopped),
+        phase_after_push(&rising, &after, RunAfterPush::Stopped),
         Phase::Ground
     );
-    before.pose.action = Action::Leaping;
+    let leaping = pushed_down(Phase::Rising, Action::Leaping, seed);
     assert_eq!(
-        phase_after_push(&before, &after, RunAfterPush::Unstopped),
+        phase_after_push(&leaping, &after, RunAfterPush::Unstopped),
         Phase::Moonfall
     );
 }

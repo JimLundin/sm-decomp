@@ -83,18 +83,45 @@ pub(crate) fn play(
         seed_held: &[],
     };
 
-    if start != 0 {
+    if start == 0 {
+        play_from_boot(rows, rom, report_seed, end)
+    } else {
         let later = Outcome::Unsupported {
             cut: Some(start),
             dependency: "a power-on run from a later cut".into(),
         };
-        return Ok(rows.report(report_seed, 0, Stop::At(later)));
+        Ok(rows.report(report_seed, 0, Stop::At(later)))
     }
-    let mut previous = rows.record(0)?;
-    let mut run = Run::begin(rom, rows, row)?;
-    if let Err(outcome) = compare_battery(run.cartridge()?, &run.admitted.format, &previous, 0) {
-        return Ok(rows.report(report_seed, 0, Stop::At(outcome)));
+}
+
+fn play_from_boot(
+    rows: &mut Rows<'_>,
+    rom: &Path,
+    report_seed: ReportSeed<'_>,
+    end: u64,
+) -> Result<Report, Outcome> {
+    let previous = rows.record(0)?;
+    let run = Run::begin(rom, rows, report_seed.row)?;
+    match compare_battery(run.cartridge()?, &run.admitted.format, &previous, 0) {
+        Ok(()) => play_cuts(rows, Booted { run, previous }, report_seed, end),
+        Err(outcome) => Ok(rows.report(report_seed, 0, Stop::At(outcome))),
     }
+}
+
+struct Booted {
+    run: Run,
+    previous: FrameRecord,
+}
+
+fn play_cuts(
+    rows: &mut Rows<'_>,
+    Booted {
+        mut run,
+        mut previous,
+    }: Booted,
+    report_seed: ReportSeed<'_>,
+    end: u64,
+) -> Result<Report, Outcome> {
     let mut held = 0;
     let mut previous_mode = front_end::Mode::PowerOn;
     for cut in 1..=end {
