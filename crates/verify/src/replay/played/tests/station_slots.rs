@@ -372,15 +372,24 @@ fn dense_station_rosters_round_trip_with_the_occupants_in_slot_order() {
         };
         let bytes = canonical::try_to_bytes(&roster).unwrap();
         let restored: StationActors = canonical::from_bytes(&bytes).unwrap();
-        let expected = head
+        let expected: Vec<StationActor> = head
             .map(|actor| StationActor::Head(Box::new(actor)))
             .into_iter()
-            .chain(roster.rest.into_iter().map(StationActor::Room));
-        assert!(
+            .chain(roster.rest.into_iter().map(StationActor::Room))
+            .collect();
+        assert_eq!(
             restored
                 .occupied()
-                .map(|(slot, actor)| (slot.index(), actor.clone()))
-                .eq(expected.enumerate())
+                .map(|(slot, _)| slot.index())
+                .collect::<Vec<usize>>(),
+            (0..expected.len()).collect::<Vec<usize>>()
+        );
+        assert_eq!(
+            restored
+                .occupied()
+                .map(|(_, actor)| actor.clone())
+                .collect::<Vec<StationActor>>(),
+            expected
         );
         assert_eq!(canonical::try_to_bytes(&restored).unwrap(), bytes);
     }
@@ -412,7 +421,10 @@ fn invalid_station_checkpoints_are_refused() {
             "canonical::from_bytes::<StationActors>(&oversized) must be refused"
         );
     }
+}
 
+#[test]
+fn unknown_station_head_tags_are_refused() {
     let mut malformed = canonical::try_to_bytes(&SavedRoster {
         head: Some(HeadActor::Lights),
         rest: Vec::new(),
@@ -420,10 +432,13 @@ fn invalid_station_checkpoints_are_refused() {
     .unwrap()
     .into_vec();
     malformed[1] = u8::MAX;
-    assert!(matches!(
-        canonical::from_raw_bytes::<StationActors>(&malformed),
-        Err(canonical::DecodeError::UnknownVariant { .. })
-    ));
+    assert_eq!(
+        canonical::from_raw_bytes::<StationActors>(&malformed).err(),
+        Some(canonical::DecodeError::UnknownVariant {
+            type_name: "HeadActor",
+            tag: u8::MAX,
+        })
+    );
 }
 
 #[test]

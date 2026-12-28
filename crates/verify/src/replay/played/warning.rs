@@ -183,6 +183,11 @@ impl Picture {
     }
 }
 
+fn letter_start(letter: data::assets::ridley_warning::Letter) -> Option<usize> {
+    let _ = letter.glyph?;
+    Some(tiles::warning_text_span(letter.place, 1)?.start)
+}
+
 struct PhaseChange {
     previous: native::Phase,
     current: native::Phase,
@@ -300,24 +305,37 @@ impl Footprint {
             .sheets
             .get(self.loaded(previous)..self.loaded(current))
             .ok_or_else(|| data_failure(Some(cut), "Ceres warning transfers"))?;
-        let art = output
+        let art: Vec<Option<usize>> = output
             .into_iter()
             .flat_map(|warning| &warning.art)
-            .map(|patch| tiles::warning_sheet_span(patch).map(|span| span.start));
-        if !art.eq(expected.iter().map(|span| Some(span.start))) {
-            return Err(Outcome::Difference {
+            .map(|patch| tiles::warning_sheet_span(patch).map(|span| span.start))
+            .collect();
+        let transferred: Vec<Option<usize>> =
+            expected.iter().map(|span| Some(span.start)).collect();
+        if art == transferred {
+            self.check_text(cut, PhaseChange { previous, current }, output)
+        } else {
+            Err(Outcome::Difference {
                 cut,
                 field: "ridley.warning.art".into(),
-            });
+            })
         }
-        let text = output
+    }
+
+    fn check_text(
+        &self,
+        cut: u64,
+        PhaseChange { previous, current }: PhaseChange,
+        output: Option<&played::warning::Output>,
+    ) -> Result<(), Outcome> {
+        let text: Vec<Option<usize>> = output
             .into_iter()
             .flat_map(|warning| &warning.text)
-            .map(|letter| {
-                let _ = letter.glyph?;
-                Some(tiles::warning_text_span(letter.place, 1)?.start)
-            });
-        if text.eq(self.text_writes(previous, current).map(Some)) {
+            .copied()
+            .map(letter_start)
+            .collect();
+        let written: Vec<Option<usize>> = self.text_writes(previous, current).map(Some).collect();
+        if text == written {
             Ok(())
         } else {
             Err(Outcome::Difference {
