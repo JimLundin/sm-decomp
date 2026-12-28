@@ -225,12 +225,12 @@ fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Ou
             Production::seed_flight(start.owners, start.frame, assets.clone()).unwrap();
         run.played.after_flight(&mut seeded).unwrap();
         assert_eq!(seeded.station(), None, "seeded.station() must be None");
-        assert_eq!(
+        assert!(
             seeded
                 .restore_from(&seeded.save().unwrap())
                 .unwrap()
-                .station(),
-            None
+                .station()
+                .is_none()
         );
 
         run.production = enter(&flight, &assets, goal, colour(outgoing))?;
