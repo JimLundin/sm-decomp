@@ -1686,7 +1686,7 @@ rule = "weapons-projectiles/MissileRelease"
 responsibility = "played"
 file = "crates/game/src/frame/intro_cannon.rs"
 before = '''new_press: fire.press,'''
-after = '''new_press: w1::ShootPress::None,'''
+after = '''new_press: ::projectiles::ShootPress::None,'''
 case = "any-power-on/0-2310"
 
 [[fault]]
