@@ -59,8 +59,9 @@ fn decoded_cartridge_and_import_admit_the_same_production_inputs() {
     let imported = admit(&assets);
     let loaded = data::cache::decode(&data::cache::encode(&assets).unwrap()).unwrap();
     let restored = admit(&loaded);
-    assert!(
-        restored.content().eq(imported.content()),
+    assert_eq!(
+        restored.content(),
+        imported.content(),
         "decoded room content differs from the initial admission"
     );
     assert_eq!(restored.rules(), imported.rules());
@@ -900,7 +901,8 @@ fn reviewed_runs_hold() -> Result<(), String> {
             duration,
         }
     };
-    let reviewed: Vec<_> = pool.install(|| selected.into_par_iter().map(review).collect());
+    let reviewed: Vec<TimedReview> =
+        pool.install(|| selected.into_par_iter().map(review).collect());
     let mut receipt = Receipt {
         format: 1,
         run: Vec::with_capacity(reviewed.len()),
@@ -1254,7 +1256,7 @@ fn first_spin(
         outputs.sound_offers,
         "spin cue at movie cut 8641"
     );
-    let mut changed = *frame.items.switched_on();
+    let &(mut changed) = frame.items.switched_on();
     changed.insert(types::Item::ScrewAttack);
     let screw_attack_frame = player::PlayerFrame {
         items: changed.into(),
@@ -1320,8 +1322,9 @@ fn ordinary_running_carries_contact_and_first_wrap() {
         (),
         |(), turn, _| {
             let output = turn.advance_checked(&mut run)?;
-            assert!(
-                run.production.transport() == Some(&queue),
+            assert_eq!(
+                run.production.transport(),
+                Some(queue.as_ref()),
                 "lost queued sound at cut {}",
                 turn.cut
             );
@@ -1609,7 +1612,7 @@ fn check_room_offers(row: &str, cut: u64, offers: [sound::EffectOfferResult; 2])
                 .iter()
                 .filter(|offer| offer.queue == group)
                 .map(|offer| offer.cue)
-                .collect::<VecDeque<_>>()
+                .collect::<VecDeque<sound::CueId>>()
                 .try_into()
                 .unwrap();
         }

@@ -172,13 +172,14 @@ fn shake(previous: &FrameRecord, current: &FrameRecord, slot: u16) -> Result<i16
             .and_then(|descriptor| descriptor.read(&frame.wram))
             .map_err(|_| bad())
     };
-    if read(previous, ENEMY_SHAKE_TIMER)? == 0 {
-        Ok(0)
-    } else if read(current, ENEMY_FRAME_COUNTER)? & 2 == 0 {
-        Ok(1)
-    } else {
-        Ok(-1)
+    match read(previous, ENEMY_SHAKE_TIMER)? {
+        0 => Ok(0),
+        _ => read(current, ENEMY_FRAME_COUNTER).map(shake_offset),
     }
+}
+
+const fn shake_offset(counter: u16) -> i16 {
+    if counter & 2 == 0 { 1 } else { -1 }
 }
 
 #[cfg(test)]

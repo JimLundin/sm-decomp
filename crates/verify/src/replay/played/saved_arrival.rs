@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::{Run, ordinary, tests, witnesses};
 use crate::replay::{data_failure, result::Outcome};
 use game::production::played::{self, arrival::Readiness, front_end, passage};
@@ -14,10 +16,7 @@ use std::sync::Arc;
 use types::{ControllerButton, Set};
 
 fn front(production: &Production) -> &front_end::State {
-    let Some(ModeState::FrontEnd(front)) = &production.state().mode else {
-        panic!("front-end scope");
-    };
-    &front.state
+    production.front_end().expect("front-end scope")
 }
 
 fn room(production: &Production) -> &played::State {
@@ -107,24 +106,28 @@ fn opening(
 ) -> Result<(), Outcome> {
     for cut in 1..=5_000 {
         let menu_cut = |button| {
-            opening_cut(
+            SceneFrame::FrontEnd(front_cut(
                 scenes::menu::FrameEnd::OneFinished(Set::from_iter(button)),
                 DriverUpload::Continuing,
-            )
+            ))
         };
         let frame = match opening_choice(front(production), language) {
-            OpeningChoice::DuringUpload(upload) => {
-                opening_cut(scenes::menu::FrameEnd::OneFinished(Set::default()), upload)
-            }
+            OpeningChoice::DuringUpload(upload) => SceneFrame::FrontEnd(front_cut(
+                scenes::menu::FrameEnd::OneFinished(Set::default()),
+                upload,
+            )),
             OpeningChoice::Press(button) => menu_cut(Some(button)),
             OpeningChoice::SelectLanguage => {
                 language = LanguageChoice::Keep;
                 menu_cut(Some(ControllerButton::A))
             }
             OpeningChoice::VerifySplitDispatch => {
-                let frame = menu_cut(None);
-                split_dispatch(production, room, frame);
-                frame
+                let end = front_cut(
+                    scenes::menu::FrameEnd::OneFinished(Set::from_iter(None)),
+                    DriverUpload::Continuing,
+                );
+                split_dispatch(production, room, end);
+                SceneFrame::FrontEnd(end)
             }
             OpeningChoice::Wait => menu_cut(None),
         };
@@ -153,8 +156,8 @@ fn opening(
     Err(data_failure(None, "opening never releases saved Arrival"))
 }
 
-fn opening_cut(work: scenes::menu::FrameEnd, upload: DriverUpload) -> SceneFrame<'static> {
-    SceneFrame::FrontEnd(front_end::Cut {
+fn front_cut(work: scenes::menu::FrameEnd, upload: DriverUpload) -> front_end::Cut<'static> {
+    front_end::Cut {
         end: front_end::FrameInput {
             load: flow::modes::MusicLoadTiming::MayReturn,
             work_end: flow::modes::OpeningWorkTiming::AtFrameEnd,
@@ -168,26 +171,17 @@ fn opening_cut(work: scenes::menu::FrameEnd, upload: DriverUpload) -> SceneFrame
             }
         },
         intro: flow::modes::IntroCutTiming::Ordinary,
-    })
+    }
 }
 
-fn split_dispatch(production: &Production, first: FirstCut<'_>, end: SceneFrame<'_>) {
+fn split_dispatch(production: &Production, first: FirstCut<'_>, end: front_end::Cut<'_>) {
     let mut whole = production.clone();
-    let Some(SceneOutputs::FrontEnd(direct)) = whole.advance(end.into()).unwrap().scene else {
-        panic!("missing whole dispatch")
-    };
-    let mut split = production.clone();
-    let early = opening_cut(
-        scenes::menu::FrameEnd::NoneFinished,
-        DriverUpload::Continuing,
-    );
-    let Some(SceneOutputs::FrontEnd(held)) = split.advance(early.into()).unwrap().scene else {
-        panic!("missing early dispatch")
-    };
-    assert_eq!(held.cartridge_work, None);
-    assert_eq!(held.music.active, front_end::Mode::Arrival);
-    let saved = split.save().unwrap();
-    split = split.restore_from(&saved).unwrap();
+    let direct = whole
+        .advance_front_end(end)
+        .expect("missing whole dispatch");
+    let held = held_dispatch(production);
+    let saved = held.save().unwrap();
+    let mut split = held.restore_from(&saved).unwrap();
     assert_eq!(
         split.advance(SceneFrame::SavedArrival(first).into()).err(),
         Some(game::production::ProductionFault::WrongScope)
@@ -197,19 +191,34 @@ fn split_dispatch(production: &Production, first: FirstCut<'_>, end: SceneFrame<
         saved,
         "restoration must preserve the saved checkpoint"
     );
-    let Some(SceneOutputs::FrontEnd(retired)) = split.advance(end.into()).unwrap().scene else {
-        panic!("missing retirement")
-    };
+    let retired = split.advance_front_end(end).expect("missing retirement");
     assert_eq!(retired.cartridge_work, direct.cartridge_work);
-    assert_eq!(whole, split, "split dispatch must commit the same world");
+    retired_dispatch(&whole, split, end);
+}
+
+fn held_dispatch(production: &Production) -> Production {
+    let mut split = production.clone();
+    let held = split
+        .advance_front_end(front_cut(
+            scenes::menu::FrameEnd::NoneFinished,
+            DriverUpload::Continuing,
+        ))
+        .expect("missing early dispatch");
+    assert_eq!(held.cartridge_work, None);
+    assert_eq!(held.music.active, front_end::Mode::Arrival);
+    split
+}
+
+fn retired_dispatch(whole: &Production, mut split: Production, end: front_end::Cut<'_>) {
+    assert_eq!(*whole, split, "split dispatch must commit the same world");
     assert_eq!(
-        split.advance(end.into()).err(),
+        split.advance(SceneFrame::FrontEnd(end).into()).err(),
         Some(game::production::ProductionFault::Unsupported(
             game::production::Unsupported::FrontEnd(front_end::Fault::ModeEnd)
         ))
     );
     assert_eq!(
-        whole, split,
+        *whole, split,
         "the outgoing screen cannot run after dispatch"
     );
 }
@@ -694,11 +703,16 @@ fn assert_loaded_progress(production: &Production, saved: &Selected) {
         "saved progress events"
     );
     if saved.language == LanguageChoice::Keep {
-        assert!(
-            progress.stations[types::Area::Crateria].contains(&types::StationId(2)),
+        assert_eq!(
+            progress.stations[types::Area::Crateria].get(&types::StationId(2)),
+            Some(&types::StationId(2)),
             "saved visited station"
         );
-        assert!(progress.maps[types::Area::Crateria].is_known(), "saved map");
+        assert_ne!(
+            progress.maps[types::Area::Crateria],
+            session::progress::MapStatus::Unmapped,
+            "saved map"
+        );
     }
 }
 
