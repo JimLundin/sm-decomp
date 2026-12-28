@@ -366,8 +366,7 @@ fn plain_pictures() -> HudPictures {
 }
 
 fn hud_inputs(select: SelectButton, energy: WholeEnergy) -> hud::FrameInputs {
-    let mut counts = EnumMap::default();
-    counts[Ammo::Missiles] = 1;
+    let counts = EnumMap::from_array([1, 0, 0]);
     hud::FrameInputs {
         frame: FrameCount(0),
         stock_at_start: StockAtStart {
@@ -664,31 +663,37 @@ fn room_report(
 fn supplied_room_sound_controls_visit_the_live_sender_in_play_order() {
     let file = vectors();
     let bank = bank();
-    let mut previous = BTreeMap::<String, SenderCheckpoint>::new();
-    for row in file
+    let constructed = file
         .room_offer_order
         .iter()
-        .filter(|row| row.source == Source::Constructed)
-    {
-        let id = &row.id;
-        let before = carried_checkpoint(row, &previous);
-        let carried = EffectSender::restore(&bank, before.clone()).unwrap();
-        let report = room_report(row, &carried);
-        assert_eq!(
-            carried.state(),
-            &before,
-            "{id}: carried sender before installation"
-        );
-        let after = match row.refusal {
-            Some(reason) => {
-                assert_eq!(report, Err(reason), "{id}");
-                before
-            }
-            None => completed_state(row, report, &before),
-        };
-        assert_after(row, &after);
-        let _ = previous.insert(id.clone(), after);
-    }
+        .filter(|row| row.source == Source::Constructed);
+    let _ = constructed.fold(BTreeMap::new(), |seen, row| sound_cut(&bank, seen, row));
+}
+
+fn sound_cut(
+    bank: &EffectBank,
+    mut previous: BTreeMap<String, SenderCheckpoint>,
+    row: &RoomOrderVector,
+) -> BTreeMap<String, SenderCheckpoint> {
+    let id = &row.id;
+    let before = carried_checkpoint(row, &previous);
+    let carried = EffectSender::restore(bank, before.clone()).unwrap();
+    let report = room_report(row, &carried);
+    assert_eq!(
+        carried.state(),
+        &before,
+        "{id}: carried sender before installation"
+    );
+    let after = match row.refusal {
+        Some(reason) => {
+            assert_eq!(report, Err(reason), "{id}");
+            before
+        }
+        None => completed_state(row, report, &before),
+    };
+    assert_after(row, &after);
+    let _ = previous.insert(id.clone(), after);
+    previous
 }
 
 fn completed_state(
