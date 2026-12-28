@@ -1711,7 +1711,7 @@ mod convert {
         }
         let [now, capacity] = inputs.energy.ok_or("a Frame step has an energy")?;
         let stock = |stock: Option<[u16; 2]>| {
-            let [count, limit] = stock.unwrap_or([0, 0]);
+            let [count, limit] = stock.unwrap_or_default();
             Stock {
                 count,
                 capacity: limit,
@@ -1851,8 +1851,8 @@ mod convert {
         if falls == MotherBrainFall::Falls && room.is_none() {
             return Err("Mother Brain's fall reads her room's cell".to_owned());
         }
-        let [x, y] = map_state.position.unwrap_or([0, 0]);
-        let [across, down] = blocks.unwrap_or([0, 0]);
+        let [x, y] = map_state.position.unwrap_or_default();
+        let [across, down] = blocks.unwrap_or_default();
         let inputs = MiniMapInputs {
             runs,
             turned_on: map_state.turned_on.unwrap_or(MiniMapWake::Unchanged),

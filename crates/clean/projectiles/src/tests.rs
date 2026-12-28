@@ -810,11 +810,15 @@ fn offsets(
     };
     m.map(|_, v| offset(v))
 }
+const AIMED_RIGHT: MuzzleAim = MuzzleAim::Aimed(FiringDirection::Right);
+const AIMED_LEFT: MuzzleAim = MuzzleAim::Aimed(FiringDirection::Left);
+const LAUNCHED_MISSILE: ShotKind = ShotKind::Missile(MissileLaunch::Launched);
+const FULL_UPDATE: CinematicMode = CinematicMode::Update(UpdateMode::CannonAndShots);
 fn cannon(r: &CannonRecord) -> CannonInput {
-    let current = r.aim.unwrap_or(MuzzleAim::Aimed(FiringDirection::Right));
+    let current = r.aim.unwrap_or(AIMED_RIGHT);
     let previous_muzzle = r.previous.unwrap_or(MuzzleAim::Forbidden);
-    let flat = offset(r.offset.unwrap_or([0, 0]));
-    let moving_flat = offset(r.moving_offset.unwrap_or([0, 0]));
+    let flat = offset(r.offset.unwrap_or_default());
+    let moving_flat = offset(r.moving_offset.unwrap_or_default());
     CannonInput {
         shoot: r.shoot.unwrap_or(ShootButton::Up),
         new_press: r.new_press.unwrap_or(ShootPress::None),
@@ -828,12 +832,12 @@ fn cannon(r: &CannonRecord) -> CannonInput {
         previous_muzzle,
         pending_aim: r.pending,
         muzzle_motion: r.muzzle_motion.unwrap_or(MuzzleMotion::Stationary),
-        centre: SamusCentre(axes(r.centre.unwrap_or([0, 0]))),
+        centre: SamusCentre(axes(r.centre.unwrap_or_default())),
     }
 }
 fn inheritance(r: &InheritanceRecord) -> Inheritance {
-    let [left, right, up, down] = r.whole.unwrap_or([0, 0, 0, 0]);
-    let [lf, rf, uf, df] = r.fraction.unwrap_or([0, 0, 0, 0]);
+    let [left, right, up, down] = r.whole.unwrap_or_default();
+    let [lf, rf, uf, df] = r.fraction.unwrap_or_default();
     Inheritance {
         left: MovementDistance {
             whole: left,
@@ -1054,7 +1058,7 @@ struct IntroShot {
 
 fn intro_shot(r: &IntroShotRecord) -> Result<IntroShot, String> {
     let slot = slot(r.slot.ok_or("missing slot")?)?;
-    let kind = r.kind.unwrap_or(ShotKind::Missile(MissileLaunch::Launched));
+    let kind = r.kind.unwrap_or(LAUNCHED_MISSILE);
     let phase = r.phase.unwrap_or(ShotPhase::Flying);
     let clip = match (kind, phase) {
         (ShotKind::Beam, ShotPhase::Flying) => Ok(POWER),
@@ -1243,7 +1247,7 @@ fn restore_puffs(
 fn intro_input(r: &IntroInputRecord, mode: UpdateMode) -> UpdateInput {
     let drift = r.drift.unwrap_or(0).cast_unsigned();
     let flat = offset(MISSILE_ORIGIN);
-    let aim = r.aim.unwrap_or(MuzzleAim::Aimed(FiringDirection::Left));
+    let aim = r.aim.unwrap_or(AIMED_LEFT);
     let width = r.width_screens.unwrap_or(1);
     let cannon = CannonInput {
         shoot: r.shoot.unwrap_or(ShootButton::Up),
@@ -1283,10 +1287,7 @@ fn intro_input(r: &IntroInputRecord, mode: UpdateMode) -> UpdateInput {
 fn intro_update(r: &IntroUpdateBefore) -> Result<IntroUpdateAfter, String> {
     let content = arsenal(invented_content(radius(TEST_RADIUS)));
     let mut s = intro_state(&r.state, &content.missile)?;
-    let mode = match r
-        .mode
-        .unwrap_or(CinematicMode::Update(UpdateMode::CannonAndShots))
-    {
+    let mode = match r.mode.unwrap_or(FULL_UPDATE) {
         CinematicMode::Update(mode) => Some(mode),
         CinematicMode::Hold => None,
     };
@@ -1344,31 +1345,62 @@ fn point_row(slot: ShotSlot, centre: Pair<u16>) -> [usize; 3] {
     ]
 }
 
-fn intro_events(events: &[Event]) -> IntroEvents {
-    let mut debit = 0_usize;
-    let mut protection = None;
-    let mut sounds = Vec::new();
-    let mut selection = SelectionChange::Retained;
-    let mut exhaust = Vec::new();
-    for event in events {
-        match event {
-            Event::MissileDebit => debit = debit.strict_add(1),
-            Event::Protection(n) => {
-                let _ = protection.get_or_insert(n.0);
-            }
-            &Event::FireSound { slot, .. } => sounds.push(SoundRequest::Fire(slot)),
-            &Event::ImpactSound { slot, .. } => sounds.push(SoundRequest::Impact(slot)),
-            Event::ClearSelection => selection = SelectionChange::Cleared,
-            &Event::PuffRequest { slot, centre, .. } => exhaust.push(point_row(slot, centre)),
-            Event::PendingAimConsumed | Event::Trail { .. } => {}
-        }
+fn intro_sound(event: &Event) -> Option<SoundRequest> {
+    match event {
+        &Event::FireSound { slot, .. } => Some(SoundRequest::Fire(slot)),
+        &Event::ImpactSound { slot, .. } => Some(SoundRequest::Impact(slot)),
+        Event::Protection(_)
+        | Event::PendingAimConsumed
+        | Event::Trail { .. }
+        | Event::MissileDebit
+        | Event::ClearSelection
+        | Event::PuffRequest { .. } => None,
     }
+}
+
+fn exhaust_point(event: &Event) -> Option<[usize; 3]> {
+    match event {
+        &Event::PuffRequest { slot, centre, .. } => Some(point_row(slot, centre)),
+        Event::FireSound { .. }
+        | Event::ImpactSound { .. }
+        | Event::Protection(_)
+        | Event::PendingAimConsumed
+        | Event::Trail { .. }
+        | Event::MissileDebit
+        | Event::ClearSelection => None,
+    }
+}
+
+fn intro_protection(event: &Event) -> Option<u16> {
+    match event {
+        Event::Protection(n) => Some(n.0),
+        Event::FireSound { .. }
+        | Event::ImpactSound { .. }
+        | Event::PendingAimConsumed
+        | Event::Trail { .. }
+        | Event::MissileDebit
+        | Event::ClearSelection
+        | Event::PuffRequest { .. } => None,
+    }
+}
+
+fn intro_events(events: &[Event]) -> IntroEvents {
     IntroEvents {
-        debit,
-        protection: protection.unwrap_or(0),
-        sounds,
-        selection,
-        exhaust,
+        debit: events
+            .iter()
+            .filter(|event| matches!(event, Event::MissileDebit))
+            .count(),
+        protection: events.iter().find_map(intro_protection).unwrap_or(0),
+        sounds: events.iter().filter_map(intro_sound).collect(),
+        selection: if events
+            .iter()
+            .any(|event| matches!(event, Event::ClearSelection))
+        {
+            SelectionChange::Cleared
+        } else {
+            SelectionChange::Retained
+        },
+        exhaust: events.iter().filter_map(exhaust_point).collect(),
     }
 }
 
@@ -1402,7 +1434,7 @@ fn intro_outcome(
         .collect();
     IntroUpdateAfter {
         ammo: None,
-        cooldown: Some(s.cooldown.0),
+        cooldown: Some(s.cooldown.frames()),
         count: Some(s.count.active_shots()),
         debit: Some(debit),
         protection: Some(protection),
@@ -1475,7 +1507,7 @@ fn body(r: &BodyRecord) -> Result<ShotBody, String> {
         heading: r.heading.unwrap_or(FiringDirection::Right),
         speed: axes(
             r.speed
-                .unwrap_or([0, 0])
+                .unwrap_or_default()
                 .map(|v| BeamSpeed(v.cast_signed())),
         ),
         radius: radius(r.radius.unwrap_or(TEST_RADIUS)),
@@ -1511,7 +1543,7 @@ fn shot(r: &ShotRecord) -> Result<ShotState, String> {
                 Ok(ShotState::Free {
                     trail: WrappingTimer(r.body.trail.unwrap_or(0)),
                     retained_fraction: axes(
-                        r.retained_fraction.unwrap_or([0, 0]).map(PixelFraction),
+                        r.retained_fraction.unwrap_or_default().map(PixelFraction),
                     ),
                 })
             }
@@ -1677,7 +1709,7 @@ fn shot_value(s: &ShotState) -> ShotRecord {
 }
 fn state_value(s: &State) -> StateRecord {
     StateRecord {
-        cooldown: s.cooldown.0,
+        cooldown: s.cooldown.frames(),
         count: s.count.active_shots(),
         slots: s.slots.values().map(shot_value).collect(),
     }
@@ -2067,7 +2099,7 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
     let spawned = prepare_shot(&mut state, &cinput, &content, &mut events);
     let out = SpawnAfter {
         launch: Some(CannonLaunch::NoShot),
-        cooldown: Some(state.cooldown.0),
+        cooldown: Some(state.cooldown.frames()),
         count: Some(state.count.active_shots()),
         ..SpawnAfter::default()
     };
@@ -2450,7 +2482,7 @@ fn mode_observation(r: &SpacingBefore, rules: Rules) -> Result<ModeAfter, String
     .update(&mut s)
     .unwrap();
     Ok(ModeAfter {
-        cooldown: Some(s.cooldown.0),
+        cooldown: Some(s.cooldown.frames()),
         shot_step: Some(if s.slots[ShotSlot::Slot0] == before {
             ShotStep::Held
         } else {
@@ -2483,7 +2515,7 @@ fn spacing(r: &SpacingBefore, rules: Rules) -> SpacingAfter {
     .update(&mut s)
     .unwrap();
     SpacingAfter {
-        cooldown: Some(s.cooldown.0),
+        cooldown: Some(s.cooldown.frames()),
     }
 }
 fn view(r: &ViewBefore) -> ViewAfter {

@@ -520,18 +520,18 @@ impl ShotBody {
 type ContactResult<T, W> = Result<T, ContactRefusal<<W as World>::Refusal>>;
 
 fn contact_response<W: World>(
-    contact: &Contact,
+    &contact: &Contact,
     world: &mut W,
 ) -> ContactResult<ContactResponse, W> {
     let scan_cell = |response, ordinal| {
         world
-            .contact_cell(contact, ordinal)
+            .contact_cell(&contact, ordinal)
             .map(|cell| match cell {
                 ContactResponse::Passes => ContactResponse::Passes,
                 ContactResponse::Blocks => response,
             })
             .map_err(|reason| ContactRefusal::Cell {
-                contact: *contact,
+                contact,
                 ordinal,
                 reason,
             })

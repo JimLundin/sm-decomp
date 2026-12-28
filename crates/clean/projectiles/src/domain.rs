@@ -65,6 +65,11 @@ impl ShotCooldown {
         self.0 = frames;
     }
 
+    #[must_use]
+    pub const fn frames(self) -> u16 {
+        self.0
+    }
+
     pub(crate) const fn is_ready(self) -> bool {
         let [low, _] = self.0.to_le_bytes();
         low == 0

@@ -218,12 +218,12 @@ impl Content {
                 time: figure(Figure::Time, 1)?,
                 digits: EnumMap::from_fn(|digit| figure(Figure::Digit(digit), 1).unwrap()),
             }),
-            Self::Counts { time, digits } => Ok(CountdownArt {
-                time: figure(Figure::Time, *time)?,
+            &Self::Counts { time, digits } => Ok(CountdownArt {
+                time: figure(Figure::Time, time)?,
                 digits: digits.try_map(|digit, count| figure(Figure::Digit(digit), count))?,
             }),
-            Self::TimeOnly(piece) => Ok(CountdownArt {
-                time: SpriteFigure::new(Vec::from([*piece]), Vec::new()).unwrap(),
+            &Self::TimeOnly(piece) => Ok(CountdownArt {
+                time: SpriteFigure::new(Vec::from([piece]), Vec::new()).unwrap(),
                 digits: EnumMap::from_fn(|_| SpriteFigure::EMPTY),
             }),
         }
