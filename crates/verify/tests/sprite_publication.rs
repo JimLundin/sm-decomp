@@ -218,9 +218,10 @@ impl Frame {
     }
 }
 
-fn slots<T>(map: &Slots<T>) -> impl Iterator<Item = (usize, &T)> {
+fn slots<T>(map: &Slots<T>) -> Vec<(usize, &T)> {
     map.iter()
         .map(|(slot, value)| (slot.parse().unwrap(), value))
+        .collect()
 }
 
 const HIGH_BYTE_SLOTS: usize = OAM_SPRITES / OAM_HIGH_BYTES;
