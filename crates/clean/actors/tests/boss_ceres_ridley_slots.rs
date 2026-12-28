@@ -604,7 +604,10 @@ fn wall_arrival_and_the_next_warning_turn_agree_through_restore() {
                     beats: FlybyBeats::START,
                 }));
             let _ = advance(actors, &start());
-            assert!(actors.ridley().unwrap().phase.warning_ready());
+            assert_eq!(
+                actors.ridley().unwrap().phase,
+                RidleyPhase::Getaway(GetawayState::WarningReady)
+            );
             assert_eq!(
                 actors.warning(),
                 None,
