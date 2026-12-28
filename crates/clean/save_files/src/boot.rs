@@ -1,3 +1,7 @@
+use core::ops::ControlFlow;
+
+use types::file_select::Slot;
+
 use crate::state::{DemoCount, MenuInspection};
 
 use crate::files::{Refusal, SaveFiles};
@@ -15,20 +19,37 @@ impl<F: SaveFormat> SaveFiles<F> {
     pub fn boot_files(&mut self) -> Result<BootReport, Refusal> {
         self.admit()?;
         self.state.menu = MenuInspection::Uninspected;
-        let mut inspected = Vec::new();
-        let found = MENU_ORDER.iter().any(|&slot| {
-            let receipt = self.read(slot);
-            let valid = receipt.is_valid();
-            inspected.push(receipt);
-            valid
-        });
-        let demos = if found {
-            self.demos_by_mark()
+        match MENU_ORDER
+            .iter()
+            .try_fold(Vec::new(), |seen, &slot| self.inspect(seen, slot))
+        {
+            ControlFlow::Break(inspected) => Ok(BootReport {
+                inspected,
+                demos: self.demos_by_mark(),
+            }),
+            ControlFlow::Continue(inspected) => {
+                self.state.cartridge.mark = self.format.incomplete_mark();
+                Ok(BootReport {
+                    inspected,
+                    demos: DemoCount::Three,
+                })
+            }
+        }
+    }
+
+    fn inspect(
+        &mut self,
+        seen: Vec<ReadReceipt>,
+        slot: Slot,
+    ) -> ControlFlow<Vec<ReadReceipt>, Vec<ReadReceipt>> {
+        let receipt = self.read(slot);
+        let valid = receipt.is_valid();
+        let inspected = seen.into_iter().chain([receipt]).collect();
+        if valid {
+            ControlFlow::Break(inspected)
         } else {
-            self.state.cartridge.mark = self.format.incomplete_mark();
-            DemoCount::Three
-        };
-        Ok(BootReport { inspected, demos })
+            ControlFlow::Continue(inspected)
+        }
     }
 
     fn demos_by_mark(&self) -> DemoCount {
