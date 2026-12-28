@@ -142,10 +142,19 @@ impl HudState {
     }
 
     fn highlight(&mut self, pictures: &HudPictures) -> bool {
+        let previous = self.shown.highlighted;
+        self.move_highlight(pictures);
+        previous != self.shown.highlighted
+    }
+
+    fn move_highlight(&mut self, pictures: &HudPictures) {
         let selected = self.selection.item();
-        if selected == self.shown.highlighted {
-            return false;
+        if selected != self.shown.highlighted {
+            self.swap_highlight(pictures, selected);
         }
+    }
+
+    fn swap_highlight(&mut self, pictures: &HudPictures, selected: Option<Selectable>) {
         if let Some(item) = selected {
             self.colour_icon(pictures, item, HIGHLIGHTED);
         }
@@ -153,7 +162,6 @@ impl HudState {
             self.colour_icon(pictures, item, PLAIN);
         }
         self.shown.highlighted = selected;
-        true
     }
 
     fn one_shot_flash(&mut self, rules: &Rules, pictures: &HudPictures, frame: FrameCount) {
