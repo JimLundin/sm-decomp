@@ -133,40 +133,8 @@ fn clip(
     let roots = (0..definition.parts)
         .map(|part| payload.offset(list.saturating_add(part.saturating_mul(2))))
         .collect::<Result<Vec<usize>, Refused>>()?;
-    if roots.first() != Some(&head)
-        || roots
-            .windows(2)
-            .any(|pair| matches!(pair, [first, second] if first >= second))
-    {
-        Err(cue_fault())
-    } else {
-        Ok(())
-    }?;
-
-    let mut end = head;
-    let mut parts = Vec::new();
-    let mut pending = roots.iter().copied().peekable();
-    let payload_end = payload.end();
-    while let Some(root) = pending.next() {
-        let limit = match pending.peek() {
-            Some(&next) => next,
-            None => payload_end,
-        };
-        if root == end {
-            Ok(())
-        } else {
-            Err(cue_fault())
-        }?;
-        let DecodedPart { content, end: next } = part(
-            Reader {
-                region: payload.slice(root..limit)?,
-                at: root,
-            },
-            resources,
-        )?;
-        end = next;
-        parts.push(content);
-    }
+    check_roots(&roots, head)?;
+    let ClipParts { end, parts } = read_parts(payload, &roots, head, resources)?;
     if used.iter().any(|old| list < old.end && old.start < end) {
         Err(cue_fault())
     } else {
@@ -175,44 +143,202 @@ fn clip(
     }
 }
 
+fn check_roots(roots: &[usize], head: usize) -> Result<(), Refused> {
+    if roots.first() != Some(&head)
+        || roots
+            .windows(2)
+            .any(|pair| matches!(pair, [first, second] if first >= second))
+    {
+        Err(cue_fault())
+    } else {
+        Ok(())
+    }
+}
+
+fn read_parts(
+    payload: Region<'_>,
+    roots: &[usize],
+    head: usize,
+    resources: &mut Resources<'_, '_>,
+) -> Result<ClipParts, Refused> {
+    let payload_end = payload.end();
+    let mut read = ClipParts {
+        end: head,
+        parts: Vec::new(),
+    };
+    for (position, &root) in roots.iter().enumerate() {
+        read.add(
+            payload,
+            part_source(roots, payload_end, position, root),
+            resources,
+        )?;
+    }
+    Ok(read)
+}
+
+struct PartSource {
+    root: usize,
+    limit: usize,
+}
+
+struct ClipParts {
+    end: usize,
+    parts: Vec<EffectPartContent>,
+}
+
+fn part_source(roots: &[usize], payload_end: usize, position: usize, root: usize) -> PartSource {
+    let limit = roots.get(position.saturating_add(1)).copied();
+    PartSource {
+        root,
+        limit: limit.unwrap_or(payload_end),
+    }
+}
+
+impl ClipParts {
+    fn add(
+        &mut self,
+        payload: Region<'_>,
+        PartSource { root, limit }: PartSource,
+        resources: &mut Resources<'_, '_>,
+    ) -> Result<(), Refused> {
+        if root == self.end {
+            Ok(())
+        } else {
+            Err(cue_fault())
+        }?;
+        let DecodedPart { content, end } = part(
+            Reader {
+                region: payload.slice(root..limit)?,
+                at: root,
+            },
+            resources,
+        )?;
+        self.end = end;
+        self.parts.push(content);
+        Ok(())
+    }
+}
+
 struct DecodedPart {
     content: EffectPartContent,
     end: usize,
 }
 
-fn part(mut reader: Reader<'_>, resources: &mut Resources<'_, '_>) -> Result<DecodedPart, Refused> {
-    let mut spans = Vec::new();
-    let mut loop_point = None;
-    let mut motion: Option<PitchMotion> = None;
-    let loop_start = loop {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PartEnd {
+    Reading,
+    Ended { loop_start: Option<usize> },
+}
+
+struct PartWalk {
+    spans: Vec<EffectSpan>,
+    loop_point: Option<usize>,
+    motion: Option<PitchMotion>,
+    end: PartEnd,
+}
+
+impl PartWalk {
+    fn turn(
+        &mut self,
+        reader: &mut Reader<'_>,
+        resources: &mut Resources<'_, '_>,
+    ) -> Option<Result<(), Refused>> {
+        match self.end {
+            PartEnd::Reading => Some(self.opcode(reader, resources)),
+            PartEnd::Ended { .. } => None,
+        }
+    }
+
+    fn opcode(
+        &mut self,
+        reader: &mut Reader<'_>,
+        resources: &mut Resources<'_, '_>,
+    ) -> Result<(), Refused> {
         let [opcode] = reader.take()?;
         match opcode {
-            0xff if loop_point.is_none() => break None,
-            0xfb => break Some(loop_point.unwrap_or(0)),
-            0xfe if loop_point.is_none() && reader.take::<1>()? == [0] => {
-                loop_point = Some(spans.len());
+            0xff => self.stop(),
+            0xfb => {
+                self.end = PartEnd::Ended {
+                    loop_start: Some(self.loop_point.unwrap_or(0)),
+                };
+                Ok(())
             }
-            0xf5 if motion.is_none() && spans.is_empty() => {
+            0xfe => self.mark_loop(reader),
+            0xf5 => self.slide(reader),
+            0..=0xf4 => {
+                let span = span(reader, resources, opcode, self.motion.clone())?;
+                self.spans.push(span);
+                Ok(())
+            }
+            _ => Err(effect_fault()),
+        }
+    }
+
+    fn stop(&mut self) -> Result<(), Refused> {
+        match self.loop_point {
+            None => {
+                self.end = PartEnd::Ended { loop_start: None };
+                Ok(())
+            }
+            Some(_) => Err(effect_fault()),
+        }
+    }
+
+    fn mark_loop(&mut self, reader: &mut Reader<'_>) -> Result<(), Refused> {
+        let None = self.loop_point else {
+            return Err(effect_fault());
+        };
+        if reader.take::<1>()? == [0] {
+            self.loop_point = Some(self.spans.len());
+            Ok(())
+        } else {
+            Err(effect_fault())
+        }
+    }
+
+    fn slide(&mut self, reader: &mut Reader<'_>) -> Result<(), Refused> {
+        match (&self.motion, self.spans.len()) {
+            (None, 0) => {
                 let [speed, target] = reader.take()?;
-                motion = Some(PitchMotion {
+                self.motion = Some(PitchMotion {
                     speed: NonZeroU8::new(speed).ok_or_else(effect_fault)?,
                     target: pitch(target)?,
                 });
+                Ok(())
             }
-            0..=0xf4 => {
-                spans.push(span(&mut reader, resources, opcode, motion.clone())?);
-            }
-            _ => return Err(effect_fault()),
+            _ => Err(effect_fault()),
         }
-    };
-    if spans.is_empty() || matches!(loop_start, Some(index) if index >= spans.len()) {
-        Err(effect_fault())
-    } else {
-        Ok(DecodedPart {
-            content: EffectPartContent { spans, loop_start },
-            end: reader.at,
-        })
     }
+
+    fn finish(self, at: usize) -> Result<DecodedPart, Refused> {
+        let PartEnd::Ended { loop_start } = self.end else {
+            return Err(effect_fault());
+        };
+        if self.spans.is_empty() || matches!(loop_start, Some(index) if index >= self.spans.len()) {
+            Err(effect_fault())
+        } else {
+            Ok(DecodedPart {
+                content: EffectPartContent {
+                    spans: self.spans,
+                    loop_start,
+                },
+                end: at,
+            })
+        }
+    }
+}
+
+fn part(mut reader: Reader<'_>, resources: &mut Resources<'_, '_>) -> Result<DecodedPart, Refused> {
+    let mut walk = PartWalk {
+        spans: Vec::new(),
+        loop_point: None,
+        motion: None,
+        end: PartEnd::Reading,
+    };
+    std::iter::repeat(())
+        .scan(&mut walk, |state, ()| state.turn(&mut reader, resources))
+        .collect::<Result<(), Refused>>()?;
+    walk.finish(reader.at)
 }
 
 fn span(
@@ -223,7 +349,7 @@ fn span(
 ) -> Result<EffectSpan, Refused> {
     let [_, _, note, duration] = reader.take()?;
     let pitch = pitch(note)?;
-    if matches!(&motion, Some(slide) if slide.target.get() <= pitch.get()) {
+    if matches!(motion.as_ref(), Some(slide) if slide.target.get() <= pitch.get()) {
         Err(effect_fault())
     } else {
         Ok(EffectSpan {
