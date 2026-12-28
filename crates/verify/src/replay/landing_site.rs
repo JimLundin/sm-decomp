@@ -86,19 +86,16 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         .clone();
     let arrival = rows.successor(first, &last)?;
     let accepted = opening_work(&arrival)?;
-    let mut inputs = ::std::vec::Vec::from([Work::Open(accepted)]);
-    let mut observations = Vec::from([expected(&arrival, accepted)?]);
-    let mut total = accepted;
-    for cut in window.cuts.clone().skip(1) {
-        total = Bytes(
-            total
-                .0
-                .checked_add(2)
-                .ok_or_else(|| data_failure(Some(cut), "landing work span"))?,
-        );
-        inputs.push(Work::Transfer(Bytes(2)));
-        observations.push(expected(&arrival, total)?);
-    }
+    let inputs = std::iter::once(Work::Open(accepted))
+        .chain(
+            window
+                .cuts
+                .clone()
+                .skip(1)
+                .map(|_| Work::Transfer(Bytes(2))),
+        )
+        .collect();
+    let observations = landing_observations(&arrival, accepted, window.cuts.clone())?;
     let production = Production::admit_scene_state(
         world,
         SceneContent::LandingSite(Box::new(graphics)),
@@ -112,6 +109,27 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         actual: ActualReader::LandingSite,
         schedule: window.cuts.collect(),
     })
+}
+
+fn landing_observations(
+    arrival: &FrameRecord,
+    accepted: Bytes,
+    cuts: std::ops::RangeInclusive<u64>,
+) -> Result<Vec<ExpectedCut>, Outcome> {
+    let &first = cuts.start();
+    std::iter::once(Ok(accepted))
+        .chain(cuts.skip(1).map(|cut| work_span(accepted, first, cut)))
+        .map(|span| span.and_then(|total| expected(arrival, total)))
+        .collect()
+}
+
+fn work_span(accepted: Bytes, first: u64, cut: u64) -> Result<Bytes, Outcome> {
+    u32::try_from(cut.saturating_sub(first))
+        .ok()
+        .and_then(|step| step.checked_mul(2))
+        .and_then(|transferred| accepted.0.checked_add(transferred))
+        .map(Bytes)
+        .ok_or_else(|| data_failure(Some(cut), "landing work span"))
 }
 
 struct FlightOrigin {
@@ -154,6 +172,78 @@ struct CarriedFlight {
     last: FrameRecord,
 }
 
+struct CarriedZebes {
+    production: Production,
+    random: RandomSequence,
+    last: FrameRecord,
+}
+
+fn carry_zebes(
+    sources: &Sources,
+    rows: &mut Rows<'_>,
+    cuts: std::ops::RangeInclusive<u64>,
+    seed: FrameRecord,
+) -> Result<CarriedZebes, Outcome> {
+    let random = RandomSequence {
+        number: RandomNumber(word(&seed, 0x05e5)?),
+    };
+    let production = super::zebes::admit_seed(&sources.rom, &seed)?;
+    cuts.into_iter().try_fold(
+        CarriedZebes {
+            production,
+            random,
+            last: seed,
+        },
+        |carried, cut| carried.advance(rows, cut),
+    )
+}
+
+impl CarriedZebes {
+    fn advance(mut self, rows: &mut Rows<'_>, cut: u64) -> Result<Self, Outcome> {
+        let current = rows.successor(cut, &self.last)?;
+        if finished(&self.last) {
+            let _ = shared_random::advance_random(&mut self.random);
+        }
+        let output = self
+            .production
+            .advance(SceneFrame::Zebes(super::zebes::cadence(&current)).into())
+            .map_err(|fault| production_failure(cut, fault))?;
+        zebes_scope(&output, cut)?;
+        carried_random(self.random, &current, cut)?;
+        Ok(Self {
+            production: self.production,
+            random: self.random,
+            last: current,
+        })
+    }
+}
+
+fn zebes_scope(output: &game::production::Bus, cut: u64) -> Result<(), Outcome> {
+    match output.escape() {
+        Some(escape_departure::Output::Zebes(_)) => Ok(()),
+        _ => Err(data_failure(Some(cut), "landing preceding flight scope")),
+    }
+}
+
+fn carried_random(random: RandomSequence, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+    if random.number == RandomNumber(word(current, 0x05e5)?) {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
+            cut,
+            field: "landing.carried.random".to_owned(),
+        })
+    }
+}
+
+fn loading_landing(flow: Flow, departure: u64) -> Result<(), Outcome> {
+    if flow == Flow::Loading(NamedStart::LandingSite) {
+        Ok(())
+    } else {
+        Err(data_failure(Some(departure), "landing pending departure"))
+    }
+}
+
 fn carry_flight(
     sources: &Sources,
     rows: &mut Rows<'_>,
@@ -161,39 +251,19 @@ fn carry_flight(
 ) -> Result<CarriedFlight, Outcome> {
     let FlightOrigin {
         cut: seed,
-        record: mut last,
+        record,
         crateria,
     } = flight_origin(rows, departure)?;
-    let mut random = RandomSequence {
-        number: RandomNumber(word(&last, 0x05e5)?),
-    };
-    let mut production = super::zebes::admit_seed(&sources.rom, &last)?;
-    for cut in seed.saturating_add(1)..=departure {
-        let current = rows.successor(cut, &last)?;
-        if finished(&last) {
-            let _ = shared_random::advance_random(&mut random);
-        }
-        let output = production
-            .advance(SceneFrame::Zebes(super::zebes::cadence(&current)).into())
-            .map_err(|fault| production_failure(cut, fault))?;
-        if !matches!(output.escape(), Some(escape_departure::Output::Zebes(_))) {
-            return Err(data_failure(Some(cut), "landing preceding flight scope"));
-        }
-        if random.number != RandomNumber(word(&current, 0x05e5)?) {
-            return Err(Outcome::Difference {
-                cut,
-                field: "landing.carried.random".to_owned(),
-            });
-        }
-        last = current;
-    }
+    let CarriedZebes {
+        production,
+        random,
+        last,
+    } = carry_zebes(sources, rows, seed.saturating_add(1)..=departure, record)?;
     let missing = || data_failure(Some(departure), "landing departure production scope");
     let Some(escape_departure::State::Zebes(state)) = production.escape() else {
         return Err(missing());
     };
-    if state.flow != Flow::Loading(NamedStart::LandingSite) {
-        return Err(data_failure(Some(departure), "landing pending departure"));
-    }
+    loading_landing(state.flow, departure)?;
     let current_area = Area::try_from(byte(&last, 0x079f)?)
         .map_err(|_| data_failure(Some(departure), "landing departure area"))?;
     let (placement, entry_door) = placement(&last)?;
