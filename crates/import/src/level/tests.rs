@@ -90,7 +90,10 @@ fn scroll_tables_give_an_area_a_screen() {
     );
     assert_eq!(table.len(), SCROLL_TABLE_BYTES);
     assert_eq!(run.first(), Some(&ScrollArea::Unknown(0x1f)));
-    assert!(run.iter().skip(1).all(|&area| area == ScrollArea::Red));
+    assert_eq!(
+        run.iter().skip(1).position(|&area| area != ScrollArea::Red),
+        None
+    );
 }
 
 #[test]

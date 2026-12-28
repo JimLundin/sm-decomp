@@ -16,11 +16,12 @@ fn every_mapped_area_loads_from_the_rom() {
     }
     let brinstar = maps.get(Area::Brinstar);
     assert_ne!(brinstar.station, MapCells::default());
-    assert!(
+    assert_ne!(
         brinstar
             .pictures
             .iter()
-            .any(|look| look.picture.index() != 0x001f)
+            .position(|look| look.picture.index() != 0x001f),
+        None
     );
     let crateria = maps.get(Area::Crateria);
     for y in 0..usize::from(MAP_ROWS) {

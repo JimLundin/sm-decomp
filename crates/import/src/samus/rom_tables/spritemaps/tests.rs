@@ -54,10 +54,11 @@ fn the_spritemaps_decode_as_the_bank_logs_say() {
         maps.spritemap(bottom).map(|sprite| sprite.entries.len()),
         Some(3)
     );
-    assert!(
+    assert_eq!(
         (0..u16::try_from(SPRITEMAP_COUNT).unwrap())
             .filter_map(|index| maps.spritemap(SpritemapIndex(index)))
-            .all(|sprite| sprite.entries.len() <= 26)
+            .position(|sprite| sprite.entries.len() > 26),
+        None
     );
     assert_eq!(maps.offsets.landing[..4], [3, 6, 0, 0]);
     assert_eq!(maps.offsets.transition[..4], [-8, 0, -8, 0]);

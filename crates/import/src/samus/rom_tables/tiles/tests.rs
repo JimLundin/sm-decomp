@@ -190,21 +190,19 @@ fn the_tables_decode_as_the_bank_logs_say() {
         .flat_map(|(top, bottom)| std::iter::once(top).chain(bottom));
     for id in uploads {
         let selected_definition = selected.definition(id).unwrap();
-        assert!(
-            graphics
-                .bytes(
-                    selected_definition.source,
-                    usize::from(selected_definition.first)
-                )
-                .is_some()
+        assert_ne!(
+            graphics.bytes(
+                selected_definition.source,
+                usize::from(selected_definition.first)
+            ),
+            None
         );
-        assert!(
-            graphics
-                .bytes(
-                    selected_definition.second_source(),
-                    usize::from(selected_definition.second)
-                )
-                .is_some()
+        assert_ne!(
+            graphics.bytes(
+                selected_definition.second_source(),
+                usize::from(selected_definition.second)
+            ),
+            None
         );
     }
 }

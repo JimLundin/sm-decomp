@@ -20,7 +20,7 @@ fn rib_sources_must_match_every_published_transfer() {
         TABLE.offset,
     ];
     write_test_words(&mut image, TABLE, &entries);
-    assert!(import(Lorom::new(&image)).is_ok());
+    assert_eq!(import(Lorom::new(&image)).err(), None);
     for index in [1, 2, 4, 5, 7, 8] {
         let mut changed = entries;
         changed[index] = 0x8100;

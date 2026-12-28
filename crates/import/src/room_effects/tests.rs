@@ -9,15 +9,17 @@ use crate::rom::{write_test_bytes, write_test_words};
 fn authenticated_release_supplies_both_effects() {
     let rom = crate::rom::required_rom();
     let art = shaft_burst(rom.lorom()).unwrap();
-    assert!(
+    assert_eq!(
         art.smoke
             .iter()
-            .all(|frame| frame.sprites.entries.len() == 1)
+            .position(|frame| frame.sprites.entries.len() != 1),
+        None
     );
-    assert!(
+    assert_ne!(
         art.small_explosion
             .iter()
-            .any(|frame| frame.sprites.entries.len() > 1)
+            .position(|frame| frame.sprites.entries.len() > 1),
+        None
     );
 }
 

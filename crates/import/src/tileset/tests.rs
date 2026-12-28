@@ -106,8 +106,8 @@ fn every_registered_tileset_imports_from_the_rom() {
     }
     let first = tilesets.get(CERES).unwrap().looks.first().copied();
     let drawn = tilesets.block(CERES, 0);
-    let drawn_first = drawn.is_some() && drawn == first;
-    assert!(drawn_first);
+    assert_ne!(drawn, None);
+    assert_eq!(drawn, first);
 }
 
 #[test]
