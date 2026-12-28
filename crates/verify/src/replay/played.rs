@@ -1062,7 +1062,8 @@ impl<'a> Run<'a> {
         turn: &rows::Turn<'_>,
         check: &mut CutCheck<'_, 'a>,
     ) -> Result<ComparedTurn, Outcome> {
-        let checkpoint = if rows.proving_checkpoints() || matches!(check, CutCheck::Compared(_)) {
+        let checkpoint = if rows.is_proving_checkpoints() || matches!(check, CutCheck::Compared(_))
+        {
             Some(self.restore_room(turn.cut.saturating_sub(1))?)
         } else {
             None
@@ -1115,7 +1116,7 @@ impl<'a> Run<'a> {
             .advance_room_frame(turn, None)
             .map_err(|_| failure())?;
         restored.compare_cartridge(turn.current, turn.cut)?;
-        if &replayed != direct || !rows::Turn::same_room(&restored, self) {
+        if &replayed != direct || !rows::Turn::is_same_room(&restored, self) {
             Err(failure())
         } else {
             Ok(())
@@ -1130,7 +1131,7 @@ impl<'a> Run<'a> {
     ) -> Result<ReplayStop, Outcome> {
         let &next = window.cuts.start();
         #[cfg(test)]
-        let carried = if rows.proving_checkpoints() {
+        let carried = if rows.is_proving_checkpoints() {
             let departure = played::departure::Content::from_cartridge(&self.content.assets);
             Some(tests::restored_shaft(self, &departure, next))
         } else {

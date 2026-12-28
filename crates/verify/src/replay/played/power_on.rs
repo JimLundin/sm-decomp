@@ -168,8 +168,9 @@ fn play_cuts(
         rows.checked_checkpoint(cut.saturating_sub(1))?;
         #[cfg(test)]
         rows.sample(cut, &run.production, run.outgoing.as_ref());
-        if (!rows.proving_checkpoints() && (owner != previous_mode || run.boundary()? != boundary))
-            || (rows.proving_checkpoints() && journey.is_some())
+        if (!rows.is_proving_checkpoints()
+            && (owner != previous_mode || run.boundary()? != boundary))
+            || (rows.is_proving_checkpoints() && journey.is_some())
         {
             run.restore(cut)?;
         }

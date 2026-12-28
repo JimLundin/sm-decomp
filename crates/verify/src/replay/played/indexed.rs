@@ -505,7 +505,7 @@ fn warning(
         let mut restored = run.restore_room(cut)?;
         let fields = turn.fields(run)?;
         let replayed = turn.fields(&mut restored);
-        if replayed.as_ref() != Ok(&fields) || !super::rows::Turn::same_room(&restored, run) {
+        if replayed.as_ref() != Ok(&fields) || !super::rows::Turn::is_same_room(&restored, run) {
             Err(Outcome::CheckpointFailure { cut })
         } else {
             Ok(())

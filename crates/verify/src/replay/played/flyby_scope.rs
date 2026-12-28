@@ -74,7 +74,7 @@ impl Run<'_> {
     ) -> Result<(), Outcome> {
         let failure = || Outcome::CheckpointFailure { cut: turn.cut };
         let replayed = restored.flyby_scoped_turn(turn).map_err(|_| failure())?;
-        if &replayed != direct || !Turn::same_room(&restored, self) {
+        if &replayed != direct || !Turn::is_same_room(&restored, self) {
             Err(failure())
         } else {
             Ok(())

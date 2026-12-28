@@ -206,14 +206,14 @@ impl Turn<'_> {
         direct: &super::TurnOutput,
     ) -> Result<(), Outcome> {
         let replayed = self.advance(restored)?;
-        if &replayed == direct && Self::same_room(restored, live) {
+        if &replayed == direct && Self::is_same_room(restored, live) {
             Ok(())
         } else {
             Err(Outcome::CheckpointFailure { cut: self.cut })
         }
     }
 
-    pub(crate) fn same_room(restored: &super::Run<'_>, live: &super::Run<'_>) -> bool {
+    pub(crate) fn is_same_room(restored: &super::Run<'_>, live: &super::Run<'_>) -> bool {
         restored.production == live.production
             && restored.return_timing == live.return_timing
             && restored.warning_picture == live.warning_picture
@@ -336,7 +336,7 @@ impl<'a> Rows<'a> {
         self.checkpoint_next = Some(0);
     }
 
-    pub(super) const fn proving_checkpoints(&self) -> bool {
+    pub(super) const fn is_proving_checkpoints(&self) -> bool {
         self.checkpoint_next.is_some()
     }
 
