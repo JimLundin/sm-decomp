@@ -268,16 +268,18 @@ impl Piece {
     }
 
     fn from_droplet(droplet: &SlimeDroplet, splash_show: &PictureShow) -> Self {
-        let (age, splash) = match droplet.stage {
-            DropletStage::Falling { steps } => (Some(steps), -1),
-            DropletStage::Splashing { show } => (None, i32::from(age_of(splash_show, show))),
-        };
         Self {
             bit: droplet.identity.0,
             x: in_eighths(droplet.place.x),
             y: in_eighths(droplet.place.y),
-            age,
-            splash,
+            age: match droplet.stage {
+                DropletStage::Falling { steps } => Some(steps),
+                DropletStage::Splashing { .. } => None,
+            },
+            splash: match droplet.stage {
+                DropletStage::Falling { .. } => -1,
+                DropletStage::Splashing { show } => i32::from(age_of(splash_show, show)),
+            },
         }
     }
 }
