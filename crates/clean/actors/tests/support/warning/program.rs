@@ -293,7 +293,7 @@ impl ProgramVector {
             },
             finished: GameFrames(cut),
             fade_steps: FadeSteps::new(self.fade_steps).unwrap(),
-            language: language.into(),
+            language: language.language(),
             foreground: foreground(),
         }
     }

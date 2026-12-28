@@ -2429,7 +2429,10 @@ fn check_warning(
         finished: GameFrames(vector.finished.unwrap_or(1)),
         fade_steps: FadeSteps::new(vector.fade_steps.unwrap_or(0))
             .expect("a fade takes 0 to 14 steps"),
-        language: vector.language.unwrap_or(WarningLanguage::English).into(),
+        language: vector
+            .language
+            .unwrap_or(WarningLanguage::English)
+            .language(),
         foreground: support::warning::foreground(),
     };
     let support::warning::WarningTurnObservation {
