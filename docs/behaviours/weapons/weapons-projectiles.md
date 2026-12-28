@@ -532,14 +532,14 @@ encounter's burst request.
   - `MissileRelease` (`ShotCount::below_limit`, `ShotCount::record_shot`)
 - [src/domain.rs](../../../crates/clean/projectiles/src/domain.rs)
   - `BeamPictures` (`Clip`, `ClipEnding`, `ClipFrame`, `ClipId`, `ClipLibrary`, `Frame`,
-    `ClipFrame::following`, `FrameHold`, `WrappingTimer::tick_to_zero`, `PowerBeam`,
+    `ClipFrame::following`, `FrameHold`, `WrappingTimer::has_elapsed`, `PowerBeam`,
     `WeaponContent`, `WeaponContent::clips`)
-  - `BeamTrail` (`Event`, `WrappingTimer::tick_to_zero`, `TrailAppearanceId`)
+  - `BeamTrail` (`Event`, `WrappingTimer::has_elapsed`, `TrailAppearanceId`)
   - `BeamVisibility` (`DrawView`, `FlickerPhase`, `PictureId`, `PictureIntent`, `PictureIntents`,
-    `ScreenCentre`, `ScreenOrigin`, `ShotSlot::even`, `ShotState::body`)
+    `ScreenCentre`, `ScreenOrigin`, `ShotSlot::is_even`, `ShotState::body`)
   - `CannonOrigin` (`CannonInput`, `Muzzle`, `MuzzleAim`, `Offset`, `SamusCentre`)
   - `CinematicMissilePictures` (`ClipFrame::following`, `ExhaustIntent`, `ExhaustPuff`,
-    `WrappingTimer::tick_to_zero`, `IntroPictures`, `IntroPresentation`)
+    `WrappingTimer::has_elapsed`, `IntroPictures`, `IntroPresentation`)
   - `EndingShot` (`ShotState`, `State`, `State::consume`)
   - `FlyingBeam` (`BeamSpeed`, `FixedPosition`, `Heading::axes`)
   - `HoldingShoot` (`CannonInput`, `Damage`, `Event`, `ShotCooldown::cooldown_ready`, `PowerBeam`,
@@ -549,7 +549,7 @@ encounter's burst request.
   - `MissileBurst` (`BURST_COOLDOWN_CAP`, `BURST_COOLDOWN_LIMIT`,
     `ShotCooldown::cap_after_missile_burst`, `MissileContent`, `ShotKind`)
   - `MissileExhaust` (`EXHAUST_POSITIONS`, `Event::PuffRequest`, `ExhaustAppearance`,
-    `ExhaustFrame`, `ExhaustPuff`, `ExhaustSlot`, `WrappingTimer::tick_to_zero`, `MissileContent`,
+    `ExhaustFrame`, `ExhaustPuff`, `ExhaustSlot`, `WrappingTimer::has_elapsed`, `MissileContent`,
     `State`)
   - `MissileRelease` (`Event::ClearSelection`, `Event::MissileDebit`,
     `ShotCooldown::cooldown_ready`, `IntroFightUpdate`, `MissileContent`, `MissileSupply`)
@@ -576,9 +576,9 @@ encounter's burst request.
     `first_zero_damage_slot`, `prepare_shot`, `prepared_body`, `reserve_shot`)
   - `InheritedMotion` (`BeamSpeed::with_inheritance`, `BeamSpeed::with_upward_inheritance`,
     `MovementDistance::inherited_word`, `inherited_motion`)
-  - `LeavingView` (`ScreenCentre::within_lifetime_view`, `ScreenOrigin::relative_centre`,
-    `UpdatePass<'a, W>::launch_beam`, `UpdatePass<'a, W>::update_slot`, `inside_view`,
-    `remove_outside_lifetime_view`, `within_lifetime_view`)
+  - `LeavingView` (`ScreenCentre::is_lifetime_visible`, `ScreenOrigin::relative_centre`,
+    `UpdatePass<'a, W>::launch_beam`, `UpdatePass<'a, W>::update_slot`, `is_inside_view`,
+    `remove_outside_lifetime_view`, `is_lifetime_visible`)
   - `MissileBurst` (`UpdatePass<'a, W>::fly_missile`, `encounter_hit`, `missile_burst`)
   - `MissileExhaust` (`EXHAUST_INTERVAL`, `Offset::applied_to`, `UpdatePass<'a, W>::fly_missile`,
     `missile_exhaust`, `pixel_word`, `place_puff`)
@@ -591,7 +591,7 @@ encounter's burst request.
   - `MuzzleContact` (`FixedPosition::fraction`, `UpdatePass::launch_beam`,
     `UpdatePass::muzzle_contact`, `prepared_body`)
   - `NewlyCreated`
-  - `ShotContact` (`EdgeGeometry::from_motion`, `EdgeGeometry::requested`,
+  - `ShotContact` (`EdgeGeometry::from_motion`, `EdgeGeometry::is_requested`,
     `FixedPosition::shift_integer`, `Radius::along`, `Radius::far_edge`, `ShotBody::centre`,
     `UpdatePass`, `UpdatePass<'a, W>::fly_beam`, `UpdatePass<'a, W>::update_slots`, `burst`,
     `ShotBody::contact`, `Contact::blocked`, `edge_geometry`, `within_room_screens`)

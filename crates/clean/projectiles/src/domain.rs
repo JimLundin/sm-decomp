@@ -31,14 +31,14 @@ impl ShotSlot {
         Self::Slot0,
     ];
     #[must_use]
-    pub const fn even(self) -> bool {
+    pub const fn is_even(self) -> bool {
         matches!(self, Self::Slot0 | Self::Slot2 | Self::Slot4)
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WrappingTimer(pub u16);
 impl WrappingTimer {
-    pub(crate) const fn tick_to_zero(&mut self) -> bool {
+    pub(crate) const fn has_elapsed(&mut self) -> bool {
         self.0 = subtract_words(self.0, 1);
         self.0 == 0
     }
@@ -168,7 +168,7 @@ pub enum ClipEnding {
 
 impl ClipEnding {
     #[must_use]
-    pub const fn fits(self, frame_count: usize) -> bool {
+    pub const fn can_fit(self, frame_count: usize) -> bool {
         match self {
             Self::Remove => true,
             Self::RepeatFrom(target) => target.index() < frame_count,
@@ -338,7 +338,7 @@ pub enum CannonClock {
 }
 impl CannonClock {
     #[must_use]
-    pub const fn running(self) -> bool {
+    pub const fn is_running(self) -> bool {
         matches!(self, Self::Running)
     }
 }

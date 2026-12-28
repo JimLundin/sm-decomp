@@ -433,7 +433,7 @@ impl EdgeGeometry {
     }
 
     #[must_use]
-    pub const fn requested(self, screens: u16) -> bool {
+    pub const fn is_requested(self, screens: u16) -> bool {
         self.span_minus_one < MAX_SPAN && is_room_pixel(self.leading, screens)
     }
 }
@@ -501,7 +501,7 @@ impl ShotBody {
     fn contact(&self, slot: ShotSlot, axis: Axis, room: RoomScreens) -> Option<Contact> {
         let centre = self.centre();
         let edge = edge_geometry(centre, self.radius, axis.component(self.speed), axis);
-        if edge.requested(room.along(axis)) {
+        if edge.is_requested(room.along(axis)) {
             Some(Contact {
                 slot,
                 heading: self.heading,
@@ -560,12 +560,12 @@ pub fn update_trail(body: &mut ShotBody, slot: ShotSlot, rules: Rules, events: &
     }
 }
 #[must_use]
-pub fn within_lifetime_view(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
+pub fn is_lifetime_visible(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
     camera.relative_centre(centre).is_in_view()
 }
 #[must_use]
-pub fn inside_view(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
-    within_lifetime_view(centre, camera)
+pub fn is_inside_view(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
+    is_lifetime_visible(centre, camera)
 }
 pub fn remove_shot(shot: &mut ShotState, count: &mut ShotCount) {
     if let Some(body) = shot.body() {
@@ -612,7 +612,7 @@ impl ShotBody {
     }
 
     const fn beam_trail(&mut self, slot: ShotSlot, interval: WrappingTimer) -> Option<Event> {
-        if self.trail.tick_to_zero() {
+        if self.trail.has_elapsed() {
             self.trail = interval;
             Some(Event::Trail {
                 slot,
@@ -626,7 +626,7 @@ impl ShotBody {
     }
 
     fn advance_clip(&mut self, clips: &ClipLibrary) -> ClipProgress {
-        if self.remaining_hold.tick_to_zero() {
+        if self.remaining_hold.has_elapsed() {
             self.next_clip_frame(clips)
         } else {
             ClipProgress::Continue
@@ -706,7 +706,7 @@ impl ShotBody {
         exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
         missile: &MissileContent,
     ) -> Option<Event> {
-        if self.trail.tick_to_zero() {
+        if self.trail.has_elapsed() {
             Some(self.puff_request(slot, exhaust, missile))
         } else {
             None
@@ -1046,7 +1046,7 @@ fn expire_outside_view(
     let Some(body) = shot.body() else {
         return ShotRemoval::Unchanged;
     };
-    if within_lifetime_view(body.centre(), camera) {
+    if is_lifetime_visible(body.centre(), camera) {
         ShotRemoval::Unchanged
     } else {
         remove_shot(shot, count);
@@ -1220,7 +1220,7 @@ fn puff_intent(puff: &ExhaustPuff, position: usize, view: ScreenOrigin) -> Optio
 }
 impl ExhaustPuff {
     fn advance_clip(&mut self, missile: &MissileContent) -> ClipProgress {
-        if self.remaining_hold.tick_to_zero() {
+        if self.remaining_hold.has_elapsed() {
             self.show_next_frame(missile)
         } else {
             ClipProgress::Continue
@@ -1296,7 +1296,7 @@ fn picture_for(
 ) -> Option<ShotPicture> {
     match projectile {
         ShotState::Flying { body, .. } => {
-            if slot.even() == (phase == FlickerPhase::Odd) {
+            if slot.is_even() == (phase == FlickerPhase::Odd) {
                 picture_at(body, slot, view).map(ShotPicture::Flying)
             } else {
                 None

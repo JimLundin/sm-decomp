@@ -12,8 +12,8 @@ use super::{
     ShotCount, ShotKind, ShotSlot, ShotState, SpacedWeaponsTurn, State, TrailAppearanceId,
     UpdateInput, UpdateMode, WeaponContent, World, WrappingTimer, accelerate, burst, cannon_origin,
     contact_response, edge_geometry, encounter_hit, inherited_motion, intro_pictures,
-    intro_presentation, missile_travel, pictures, prepare_shot, remove_shot,
-    space_discovery_release, update_clip, update_spacing, update_trail, within_lifetime_view,
+    intro_presentation, is_lifetime_visible, missile_travel, pictures, prepare_shot, remove_shot,
+    space_discovery_release, update_clip, update_spacing, update_trail,
 };
 use core::num;
 use enum_map::{Enum, EnumMap};
@@ -872,7 +872,7 @@ fn clip(r: &ClipRecord) -> Result<Clip, String> {
     match r.frames.as_slice() {
         [] => Err("empty clip".into()),
         frames => {
-            if r.ending.fits(frames.len()) {
+            if r.ending.can_fit(frames.len()) {
                 Ok(Clip {
                     frames: frames.iter().map(frame).collect(),
                     ending: r.ending,
@@ -930,7 +930,7 @@ fn check_clip(clip: &Clip) -> Result<(), String> {
     }
 }
 fn check_repeat(clip: &Clip) -> Result<(), String> {
-    if clip.ending.fits(clip.frames.len()) {
+    if clip.ending.can_fit(clip.frames.len()) {
         Ok(())
     } else {
         Err("invalid repeat".into())
@@ -2517,7 +2517,7 @@ fn spacing(r: &SpacingBefore, rules: Rules) -> SpacingAfter {
 fn view(r: &ViewBefore) -> ViewAfter {
     ViewAfter {
         lifetime_view: Some(
-            if within_lifetime_view(axes(r.centre), ScreenOrigin(axes(r.camera))) {
+            if is_lifetime_visible(axes(r.centre), ScreenOrigin(axes(r.camera))) {
                 LifetimeView::Inside
             } else {
                 LifetimeView::Outside

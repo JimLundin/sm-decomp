@@ -832,7 +832,7 @@ fn callback_suppressed_outside_and_oversized_spans_refuse_before_any_publication
                 projectiles::BeamSpeed(1024),
                 projectiles::Axis::Horizontal,
             )
-            .requested(1)
+            .is_requested(1)
         );
         let ProjectileFixture { mut production, .. } = admit(state(x, radius));
         let saved = production.save().unwrap();

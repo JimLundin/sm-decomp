@@ -125,7 +125,7 @@ pub enum Invalid {
 impl Clip {
     fn is_sheet_compatible(&self, sheet: &SpriteSheet) -> bool {
         !self.frames.is_empty()
-            && self.end.fits(self.frames.len())
+            && self.end.can_fit(self.frames.len())
             && self
                 .frames
                 .iter()
