@@ -503,6 +503,10 @@ impl NmiBatch {
         }
     }
 
+    pub(crate) const fn queue_samus_tiles(&mut self, uploads: SamusTileUploads) {
+        self.samus_tiles = uploads;
+    }
+
     pub(crate) const fn install_shaft_sprites(&mut self, drawn: &Self) {
         self.oam = drawn.oam;
         self.sprites = drawn.sprites;
