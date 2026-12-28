@@ -302,17 +302,17 @@ impl MovementRules {
     #[must_use]
     pub fn rise_speed(&self, base: WithItem, items: &Set<Item>, dash: Fixed) -> Fixed {
         let speed = base.of(items);
-        if !(self.booster_lifts_jumps == BoosterJumpLift::Lifts
-            && items.contains(Item::SpeedBooster))
+        if self.booster_lifts_jumps == BoosterJumpLift::Lifts && items.contains(Item::SpeedBooster)
         {
-            return speed;
+            let (pixel, fraction) = speed.words();
+            let (dash_pixel, dash_fraction) = dash.words();
+            fixed(
+                Wrapping(pixel) + Wrapping(dash_pixel >> 1),
+                fraction.wrapping_add(dash_fraction),
+            )
+        } else {
+            speed
         }
-        let (pixel, fraction) = speed.words();
-        let (dash_pixel, dash_fraction) = dash.words();
-        fixed(
-            Wrapping(pixel) + Wrapping(dash_pixel >> 1),
-            fraction.wrapping_add(dash_fraction),
-        )
     }
 }
 

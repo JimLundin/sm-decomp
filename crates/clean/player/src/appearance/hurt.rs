@@ -121,17 +121,18 @@ fn spin_again(
     grapple: Reading<GrappleActivity>,
     inputs: &Inputs,
 ) -> Result<Option<EffectOffer>, Unrecognized> {
-    if reached.frames() != SPIN_AGAIN_COUNT {
-        return Ok(None);
-    }
-    let again =
-        grapple.read()? == GrappleActivity::Dormant && inputs.figure_after.pose.action.spins();
-    Ok(if again {
-        Some(EffectOffer::new(
-            spin_cue(inputs.items.spin()),
-            EffectOccasion::HurtSpinRestart,
-        ))
+    if reached.frames() == SPIN_AGAIN_COUNT {
+        let again =
+            grapple.read()? == GrappleActivity::Dormant && inputs.figure_after.pose.action.spins();
+        Ok(if again {
+            Some(EffectOffer::new(
+                spin_cue(inputs.items.spin()),
+                EffectOccasion::HurtSpinRestart,
+            ))
+        } else {
+            None
+        })
     } else {
-        None
-    })
+        Ok(None)
+    }
 }

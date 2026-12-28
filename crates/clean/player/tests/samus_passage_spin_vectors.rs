@@ -106,8 +106,8 @@ struct ClipContent {
 }
 
 impl AppearanceContent for ClipContent {
-    fn clip(&self, figure: &Figure) -> Option<&Clip> {
-        if self.figure == *figure {
+    fn clip(&self, &figure: &Figure) -> Option<&Clip> {
+        if self.figure == figure {
             Some(&self.clip)
         } else {
             None

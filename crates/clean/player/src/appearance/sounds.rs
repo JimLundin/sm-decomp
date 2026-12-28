@@ -83,17 +83,18 @@ pub(crate) fn spin_start(inputs: &Inputs) -> Option<EffectOffer> {
         || takes.pose.action != Action::Spinning
         || inputs.liquid.submerged == super::inputs::Submersion::Submerged
     {
-        return None;
-    }
-    let already_spinning = from.pose.action.spins();
-    let rule = spin_rule(inputs.items.spin());
-    if !matches!(rule.start, StartPolicy::EveryEntry) && already_spinning
-        || matches!(rule.start, StartPolicy::FreshOutsideCinematics)
-            && inputs.activities.contains(Activity::Cinematic)
-    {
         None
     } else {
-        Some(EffectOffer::usual(rule.cue))
+        let already_spinning = from.pose.action.spins();
+        let rule = spin_rule(inputs.items.spin());
+        if !matches!(rule.start, StartPolicy::EveryEntry) && already_spinning
+            || matches!(rule.start, StartPolicy::FreshOutsideCinematics)
+                && inputs.activities.contains(Activity::Cinematic)
+        {
+            None
+        } else {
+            Some(EffectOffer::usual(rule.cue))
+        }
     }
 }
 
@@ -104,9 +105,8 @@ pub const fn at_the_door(
     charge: Charge,
 ) -> Option<EffectOffer> {
     if figure_after.pose.action.spins() {
-        return Some(EffectOffer::usual(CueId::SpinEnded));
-    }
-    if matches!(shoot_held, ButtonHold::Released) && charge.frames() < Charge::QUIET_BELOW {
+        Some(EffectOffer::usual(CueId::SpinEnded))
+    } else if matches!(shoot_held, ButtonHold::Released) && charge.frames() < Charge::QUIET_BELOW {
         Some(EffectOffer::usual(CueId::SamusSilence))
     } else {
         None

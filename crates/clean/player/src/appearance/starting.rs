@@ -106,8 +106,8 @@ pub(crate) fn start(
     inputs: &Inputs,
     clip_after: &Clip,
 ) -> ClipProgress {
-    let takes = &inputs.figure_after;
-    if from == *takes {
+    let takes = inputs.figure_after;
+    if from == takes {
         return played;
     }
     let Start::At(step) = start_of(from.pose, takes.pose) else {

@@ -259,15 +259,16 @@ fn unchanged_by(
     step: &HistoryStep,
     at: &str,
 ) -> Appearance {
-    if step.kind != Operation::Initialize {
-        return appearance;
+    if step.kind == Operation::Initialize {
+        assert_eq!(
+            after,
+            initialized(),
+            "{at}: expected her whole State at initialization"
+        );
+        initialized()
+    } else {
+        appearance
     }
-    assert_eq!(
-        after,
-        initialized(),
-        "{at}: expected her whole State at initialization"
-    );
-    initialized()
 }
 
 fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {

@@ -144,7 +144,7 @@ fn touchdown_atmosphere_vectors() {
         let expected = match &vector.report {
             Report::None => Ok(None),
             Report::Unsupported => Err(UnsupportedAir),
-            Report::Cleared(name) => Ok(Some(LandingAtmosphereCleared(*name))),
+            &Report::Cleared(name) => Ok(Some(LandingAtmosphereCleared(name))),
         };
         assert_eq!(
             moves.landing_atmosphere(air, vector.figure),

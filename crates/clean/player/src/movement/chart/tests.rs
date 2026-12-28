@@ -346,20 +346,21 @@ fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<Tie> {
             .any(|b| reading.has_priority(a, b) && reading.has_priority(b, a))
     });
     if won.len() <= 1 && mutual.is_none() {
-        return None;
+        None
+    } else {
+        let tied = match mutual {
+            Some(row) => Vec::from([row.id]),
+            None => won.iter().map(|r| r.id).collect(),
+        };
+        let line = format!(
+            "{:?} rows {tied:?} are left, e.g. {pose:?} {moment:?}",
+            pose.action
+        );
+        Some(Tie {
+            rows: tied,
+            example: line,
+        })
     }
-    let tied = match mutual {
-        Some(row) => Vec::from([row.id]),
-        None => won.iter().map(|r| r.id).collect(),
-    };
-    let line = format!(
-        "{:?} rows {tied:?} are left, e.g. {pose:?} {moment:?}",
-        pose.action
-    );
-    Some(Tie {
-        rows: tied,
-        example: line,
-    })
 }
 
 fn ties(s: &'static Situation) -> Vec<Tie> {
