@@ -209,8 +209,8 @@ fn scripted_turn(
             arrivals: Vec::new(),
         };
     };
-    assert!(program.occupant != OccupantDisposition::Leaves || program.becomes.is_none());
     let stays = if program.occupant == OccupantDisposition::Leaves {
+        assert_eq!(program.becomes, None);
         None
     } else {
         Some(program.becomes.clone().unwrap_or(occupant))
@@ -226,8 +226,9 @@ fn every_vector_runs_through_the_store() -> Result<(), Box<dyn std::error::Error
     let suite: Suite = toml::from_str(&vector_file::read("actor-slots")?)?;
     let mut ids = BTreeSet::new();
     for vector in &suite.vector {
-        assert!(
-            ids.insert(vector.id.as_str()),
+        assert_eq!(
+            ids.replace(vector.id.as_str()),
+            None,
             "duplicate vector {}",
             vector.id
         );

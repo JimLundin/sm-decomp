@@ -225,10 +225,7 @@ impl PadAndCover {
 
     #[must_use]
     pub fn admitted_by(&self, program: &PadProgram) -> bool {
-        let Some(pad) = self.pad else {
-            return true;
-        };
-        program.admits(pad.cursor)
+        self.pad.into_iter().all(|pad| program.admits(pad.cursor))
     }
 
     #[must_use]
