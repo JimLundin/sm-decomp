@@ -276,9 +276,9 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
 fn a_scoped_reach_without_the_full_hold_leaves_the_shaft_running() {
     let mut state = in_shaft();
     let counts = counts();
-    let RoomOpportunity::Pass(grant) = offer(&mut state, counts, owners()) else {
-        panic!("a finished shaft pass grants a room pass");
-    };
+    let grant = offer(&mut state, counts, owners())
+        .grant()
+        .expect("a finished shaft pass grants a room pass");
     assert_eq!(grant.pass().work, RoomWork::Ordinary);
     assert_eq!(
         grant.complete(&mut state, result(reach_with_hold(4_990, 3))),
@@ -330,9 +330,9 @@ fn a_pass_without_a_countdown_keeps_no_timer_sprites() {
         },
         ..shaft
     };
-    let RoomOpportunity::Pass(grant) = offer(&mut state, counts, owners()) else {
-        panic!("a finished wait pass grants a room pass");
-    };
+    let grant = offer(&mut state, counts, owners())
+        .grant()
+        .expect("a finished wait pass grants a room pass");
     assert_eq!(grant.pass().sprites, vec![PassSprite::StandingPicture]);
     assert_eq!(
         grant.complete(&mut state, result(Reach::NotReached)),

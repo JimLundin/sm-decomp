@@ -125,6 +125,16 @@ pub enum RoomOpportunity {
     Withheld,
 }
 
+impl RoomOpportunity {
+    #[must_use]
+    pub fn grant(self) -> Option<RoomGrant> {
+        match self {
+            Self::Pass(grant) => Some(grant),
+            Self::Dispatched(_) | Self::Withheld => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PassEnd {
     Shaft,

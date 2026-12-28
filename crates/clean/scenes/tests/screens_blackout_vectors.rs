@@ -723,9 +723,18 @@ fn check_carried(
     got: Option<&DepartureHandoff>,
     colours: Option<&Palette>,
 ) {
-    let Some(received) = got else {
-        panic!("{id}: no dispatch");
-    };
+    match got {
+        Some(received) => check_received(id, want, received, colours),
+        None => panic!("{id}: no dispatch"),
+    }
+}
+
+fn check_received(
+    id: &str,
+    want: &Carried,
+    received: &DepartureHandoff,
+    colours: Option<&Palette>,
+) {
     check(id, "carried finished", want.finished, &received.finished.0);
     check(id, "carried subtitles", want.subtitles, &received.subtitles);
     check(
