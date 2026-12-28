@@ -103,90 +103,9 @@ pub(crate) fn ordinary_input(
     content: &Content,
     slots: impl Iterator<Item = u8>,
 ) -> Result<Input, Outcome> {
-    if word(wram, 0x0998)? != 8
-        || word(wram, 0x09a6)? != 0
-        || word(wram, 0x0a42)? != 0xe695
-        || word(wram, 0x0d32)? != 0xc4f0
-        || word(wram, 0x0a76)? != 0
-        || word(wram, 0x09d2)? != 0
-    {
-        return Err(unsupported("watched ordinary weapons caller inputs"));
-    }
-    let pose = data::pose::PoseId(word(wram, 0x0a1c)?);
-    let previous_pose = data::pose::PoseId(word(wram, 0x0a24)?);
-    let binding = word(wram, 0x09b2)?;
-    let movement = word(wram, 0x0a1f)?.to_le_bytes()[0];
-    if !matches!(movement, 0 | 1 | 2 | 5 | 6 | 16 | 21) {
-        return Err(unsupported("independently admitted cannon eligibility"));
-    }
-    let pending = word(wram, 0x0b5e)?;
-    let distance = |at| -> Result<projectiles::MovementDistance, Outcome> {
-        Ok(projectiles::MovementDistance {
-            whole: word(wram, at)?,
-            fraction: projectiles::PixelFraction(word(wram, at.saturating_add(2))?),
-        })
-    };
-    let update = projectiles::UpdateInput {
-        mode: types::weapons::UpdateMode::CannonAndShots,
-        clock: match word(wram, 0x0a78)? {
-            0 => projectiles::CannonClock::Running,
-            _ => projectiles::CannonClock::Stopped,
-        },
-        cannon: projectiles::CannonInput {
-            shoot: if word(wram, 0x008b)? & binding != 0 {
-                projectiles::ShootButton::Held
-            } else {
-                projectiles::ShootButton::Up
-            },
-            new_press: if word(wram, 0x008f)? & binding != 0 {
-                projectiles::ShootPress::New
-            } else {
-                projectiles::ShootPress::None
-            },
-            previous_new_press: if word(wram, 0x0e00)? & binding != 0 {
-                projectiles::ShootPress::New
-            } else {
-                projectiles::ShootPress::None
-            },
-            muzzle: content
-                .weapons
-                .muzzle(pose)
-                .map_err(|_| data_failure(None, "current muzzle content"))?,
-            previous_muzzle: content
-                .weapons
-                .muzzle(previous_pose)
-                .map_err(|_| data_failure(None, "previous muzzle content"))?
-                .aim,
-            muzzle_motion: match movement {
-                1 => projectiles::MuzzleMotion::Moving,
-                _ => projectiles::MuzzleMotion::Stationary,
-            },
-            pending_aim: if pending == 0 {
-                None
-            } else {
-                Some(heading(pending & 255)?)
-            },
-            centre: projectiles::SamusCentre(types::Pair {
-                x: word(wram, 0x0af6)?,
-                y: word(wram, 0x0afa)?,
-            }),
-        },
-        inheritance: projectiles::Inheritance {
-            left: distance(0x0daa)?,
-            right: distance(0x0dae)?,
-            up: distance(0x0db2)?,
-            down: distance(0x0db6)?,
-            camera_vertical_fraction: projectiles::PixelFraction(word(wram, 0x0da8)?),
-        },
-        camera: projectiles::ScreenOrigin(types::Pair {
-            x: word(wram, 0x0911)?,
-            y: word(wram, 0x0915)?,
-        }),
-        room: projectiles::RoomScreens(types::Pair {
-            x: word(wram, 0x07a9)?,
-            y: word(wram, 0x07ab)?,
-        }),
-    };
+    watched_callers(wram)?;
+    let words = CannonWords::read(wram)?;
+    let update = update_input(wram, content, &words)?;
     let world = terrain(wram)?;
     let opportunities = slots
         .enumerate()
@@ -198,6 +117,130 @@ pub(crate) fn ordinary_input(
         update,
         world,
         opportunities,
+    })
+}
+
+fn watched_callers(wram: &[u8]) -> Result<(), Outcome> {
+    if word(wram, 0x0998)? != 8
+        || word(wram, 0x09a6)? != 0
+        || word(wram, 0x0a42)? != 0xe695
+        || word(wram, 0x0d32)? != 0xc4f0
+        || word(wram, 0x0a76)? != 0
+        || word(wram, 0x09d2)? != 0
+    {
+        Err(unsupported("watched ordinary weapons caller inputs"))
+    } else {
+        Ok(())
+    }
+}
+
+struct CannonWords {
+    pose: data::pose::PoseId,
+    previous_pose: data::pose::PoseId,
+    binding: u16,
+    movement: u8,
+}
+
+impl CannonWords {
+    fn read(wram: &[u8]) -> Result<Self, Outcome> {
+        let pose = data::pose::PoseId(word(wram, 0x0a1c)?);
+        let previous_pose = data::pose::PoseId(word(wram, 0x0a24)?);
+        let binding = word(wram, 0x09b2)?;
+        let [movement, _] = word(wram, 0x0a1f)?.to_le_bytes();
+        if matches!(movement, 0 | 1 | 2 | 5 | 6 | 16 | 21) {
+            Ok(Self {
+                pose,
+                previous_pose,
+                binding,
+                movement,
+            })
+        } else {
+            Err(unsupported("independently admitted cannon eligibility"))
+        }
+    }
+}
+
+fn distance(wram: &[u8], at: usize) -> Result<projectiles::MovementDistance, Outcome> {
+    Ok(projectiles::MovementDistance {
+        whole: word(wram, at)?,
+        fraction: projectiles::PixelFraction(word(wram, at.saturating_add(2))?),
+    })
+}
+
+fn update_input(
+    wram: &[u8],
+    content: &Content,
+    words: &CannonWords,
+) -> Result<projectiles::UpdateInput, Outcome> {
+    let pending = word(wram, 0x0b5e)?;
+    Ok(projectiles::UpdateInput {
+        mode: types::weapons::UpdateMode::CannonAndShots,
+        clock: match word(wram, 0x0a78)? {
+            0 => projectiles::CannonClock::Running,
+            _ => projectiles::CannonClock::Stopped,
+        },
+        cannon: cannon_input(wram, content, words, pending)?,
+        inheritance: projectiles::Inheritance {
+            left: distance(wram, 0x0daa)?,
+            right: distance(wram, 0x0dae)?,
+            up: distance(wram, 0x0db2)?,
+            down: distance(wram, 0x0db6)?,
+            camera_vertical_fraction: projectiles::PixelFraction(word(wram, 0x0da8)?),
+        },
+        camera: projectiles::ScreenOrigin(pair(wram, 0x0911, 0x0915)?),
+        room: projectiles::RoomScreens(pair(wram, 0x07a9, 0x07ab)?),
+    })
+}
+
+fn press(wram: &[u8], at: usize, binding: u16) -> Result<projectiles::ShootPress, Outcome> {
+    Ok(if word(wram, at)? & binding != 0 {
+        projectiles::ShootPress::New
+    } else {
+        projectiles::ShootPress::None
+    })
+}
+
+fn pair(wram: &[u8], x: usize, y: usize) -> Result<types::Pair<u16>, Outcome> {
+    Ok(types::Pair {
+        x: word(wram, x)?,
+        y: word(wram, y)?,
+    })
+}
+
+fn cannon_input(
+    wram: &[u8],
+    content: &Content,
+    words: &CannonWords,
+    pending: u16,
+) -> Result<projectiles::CannonInput, Outcome> {
+    let binding = words.binding;
+    Ok(projectiles::CannonInput {
+        shoot: if word(wram, 0x008b)? & binding != 0 {
+            projectiles::ShootButton::Held
+        } else {
+            projectiles::ShootButton::Up
+        },
+        new_press: press(wram, 0x008f, binding)?,
+        previous_new_press: press(wram, 0x0e00, binding)?,
+        muzzle: content
+            .weapons
+            .muzzle(words.pose)
+            .map_err(|_| data_failure(None, "current muzzle content"))?,
+        previous_muzzle: content
+            .weapons
+            .muzzle(words.previous_pose)
+            .map_err(|_| data_failure(None, "previous muzzle content"))?
+            .aim,
+        muzzle_motion: match words.movement {
+            1 => projectiles::MuzzleMotion::Moving,
+            _ => projectiles::MuzzleMotion::Stationary,
+        },
+        pending_aim: if pending == 0 {
+            None
+        } else {
+            Some(heading(pending & 255)?)
+        },
+        centre: projectiles::SamusCentre(pair(wram, 0x0af6, 0x0afa)?),
     })
 }
 
@@ -227,9 +270,7 @@ pub(crate) fn terrain(wram: &[u8]) -> Result<QuietBeamWorld, Outcome> {
     let cells = chunks
         .iter()
         .zip(block_types)
-        .map(|(&bytes, &block_type)| {
-            data::level::Block::new(u16::from_le_bytes(bytes), block_type).kind
-        })
+        .map(|(&bytes, &kind)| data::level::Block::new(u16::from_le_bytes(bytes), kind).kind)
         .collect::<Vec<data::level::BlockKind>>();
     QuietBeamWorld::new(width, height, &cells)
         .map_err(|_| unsupported("weapons terrain production capability"))
@@ -243,25 +284,8 @@ fn opportunity(
 ) -> Result<DoorOpportunity, Outcome> {
     let offset = slot.saturating_mul(64);
     let w = |at: usize| word(wram, at.saturating_add(offset));
-    if w(0x0f78)? != 0xe23f || !matches!(w(0x0fb4)?, 0 | 1 | 4) || w(0x0f88)? & 4 != 0 {
-        return Err(unsupported("watched single-box Ceres door actor"));
-    }
-    let door = if w(0x0f86)? & 0x0400 != 0 {
-        collision::DoorContact::Passable
-    } else if matches!(w(0x0f8e)?, 0 | 0x804d) {
-        collision::DoorContact::WithoutFigure
-    } else {
-        if radius.x != Wrapping(w(0x0f82)?) || radius.y != Wrapping(w(0x0f84)?) {
-            return Err(unsupported("Ceres door box differs from its species"));
-        }
-        collision::DoorContact::Box(types::Hitbox {
-            centre: types::Pair {
-                x: Wrapping(w(0x0f7a)?),
-                y: Wrapping(w(0x0f7e)?),
-            },
-            radius,
-        })
-    };
+    watched_door(wram, offset)?;
+    let door = door_contact(wram, offset, radius)?;
     Ok(DoorOpportunity {
         occurrence: ActorOccurrence(occurrence),
         actor: ActorSlotIdentity(u8::try_from(slot).map_err(|_| data_failure(None, "actor slot"))?),
@@ -289,6 +313,58 @@ fn opportunity(
     })
 }
 
+fn watched_door(wram: &[u8], offset: usize) -> Result<(), Outcome> {
+    let w = |at: usize| word(wram, at.saturating_add(offset));
+    if w(0x0f78)? != 0xe23f || !matches!(w(0x0fb4)?, 0 | 1 | 4) || w(0x0f88)? & 4 != 0 {
+        Err(unsupported("watched single-box Ceres door actor"))
+    } else {
+        Ok(())
+    }
+}
+
+fn door_contact(
+    wram: &[u8],
+    offset: usize,
+    radius: types::Radius,
+) -> Result<collision::DoorContact, Outcome> {
+    if word(wram, offset.saturating_add(0x0f86))? & 0x0400 != 0 {
+        Ok(collision::DoorContact::Passable)
+    } else {
+        closed_door(wram, offset, radius)
+    }
+}
+
+fn closed_door(
+    wram: &[u8],
+    offset: usize,
+    radius: types::Radius,
+) -> Result<collision::DoorContact, Outcome> {
+    let w = |at: usize| word(wram, at.saturating_add(offset));
+    match w(0x0f8e)? {
+        0 | 0x804d => Ok(collision::DoorContact::WithoutFigure),
+        _ => door_box(wram, offset, radius),
+    }
+}
+
+fn door_box(
+    wram: &[u8],
+    offset: usize,
+    radius: types::Radius,
+) -> Result<collision::DoorContact, Outcome> {
+    let w = |at: usize| word(wram, at.saturating_add(offset));
+    if radius.x != Wrapping(w(0x0f82)?) || radius.y != Wrapping(w(0x0f84)?) {
+        Err(unsupported("Ceres door box differs from its species"))
+    } else {
+        Ok(collision::DoorContact::Box(types::Hitbox {
+            centre: types::Pair {
+                x: Wrapping(w(0x0f7a)?),
+                y: Wrapping(w(0x0f7e)?),
+            },
+            radius,
+        }))
+    }
+}
+
 fn decode(wram: &[u8], content: &Content) -> Result<projectiles::State, Outcome> {
     let initial_state = projectiles::State::newly_created();
     let mut state = projectiles::State {
@@ -311,6 +387,13 @@ fn decode(wram: &[u8], content: &Content) -> Result<projectiles::State, Outcome>
     }
 }
 
+#[derive(Clone, Copy)]
+struct Retained {
+    trail: projectiles::WrappingTimer,
+    fraction: types::Pair<projectiles::PixelFraction>,
+    pointer: u16,
+}
+
 fn observed_slot(
     wram: &[u8],
     offset: usize,
@@ -322,41 +405,147 @@ fn observed_slot(
         x: projectiles::PixelFraction(w(0x0b8c)?),
         y: projectiles::PixelFraction(w(0x0ba0)?),
     };
-    let pointer = w(0x0c40)?;
-    if pointer == 0 {
-        return Ok(projectiles::ShotState::Free {
+    let retained = Retained {
+        trail,
+        fraction,
+        pointer: w(0x0c40)?,
+    };
+    if retained.pointer == 0 {
+        Ok(projectiles::ShotState::Free {
             trail,
             retained_fraction: fraction,
-        });
+        })
+    } else {
+        occupied_slot(wram, offset, content, retained)
     }
-    let direction = w(0x0c04)?;
+}
+
+fn occupied_slot(
+    wram: &[u8],
+    offset: usize,
+    content: &Content,
+    retained: Retained,
+) -> Result<projectiles::ShotState, Outcome> {
+    let direction = word(wram, offset.saturating_add(0x0c04))?;
     if direction & !0x001f != 0 {
-        return Err(data_failure(None, "weapons direction flags"));
+        Err(data_failure(None, "weapons direction flags"))
+    } else {
+        directed_slot(
+            wram,
+            offset,
+            content,
+            &Directed {
+                retained,
+                direction,
+            },
+        )
     }
-    let heading = heading(direction & 15)?;
-    let id = match w(0x0c18)? {
-        0x8000 => Ok(assets::projectile::ClipId::Flight(heading)),
-        0x8700 => Ok(assets::projectile::ClipId::Impact),
-        _ => Err(unsupported("weapons phase observation")),
-    }?;
+}
+
+struct Directed {
+    retained: Retained,
+    direction: u16,
+}
+
+fn directed_slot(
+    wram: &[u8],
+    offset: usize,
+    content: &Content,
+    directed: &Directed,
+) -> Result<projectiles::ShotState, Outcome> {
+    let heading = heading(directed.direction & 15)?;
+    let id = clip_id(word(wram, offset.saturating_add(0x0c18))?, heading)?;
     let places = content
         .places
         .clips
         .iter()
         .find(|places| places.id == id)
         .ok_or_else(|| data_failure(None, "weapons clip observation"))?;
-    let cursor = match places.frames.iter().position(|&at| at == pointer) {
+    let cursor = clip_cursor(places, directed.retained.pointer)?;
+    let body = shot_body(
+        wram,
+        offset,
+        content,
+        &BodyParts {
+            retained: directed.retained,
+            heading,
+            id,
+            cursor,
+            frames: places.frames.len(),
+        },
+    )?;
+    let consumed = if directed.direction & 16 != 0 {
+        projectiles::ShotConsumption::Consumed
+    } else {
+        projectiles::ShotConsumption::Available
+    };
+    located_shot(id, body, consumed)
+}
+
+fn clip_id(phase: u16, heading: FiringDirection) -> Result<assets::projectile::ClipId, Outcome> {
+    match phase {
+        0x8000 => Ok(assets::projectile::ClipId::Flight(heading)),
+        0x8700 => Ok(assets::projectile::ClipId::Impact),
+        _ => Err(unsupported("weapons phase observation")),
+    }
+}
+
+fn clip_cursor(places: &import::projectile::ClipPlaces, pointer: u16) -> Result<usize, Outcome> {
+    match places.frames.iter().position(|&at| at == pointer) {
         Some(at) => Ok(at),
-        None if pointer == places.end => Ok(places.frames.len()),
-        None => Err(data_failure(None, "weapons cursor observation")),
-    }?;
-    let body = projectiles::ShotBody {
+        None => end_cursor(places, pointer),
+    }
+}
+
+fn end_cursor(places: &import::projectile::ClipPlaces, pointer: u16) -> Result<usize, Outcome> {
+    if pointer == places.end {
+        Ok(places.frames.len())
+    } else {
+        Err(data_failure(None, "weapons cursor observation"))
+    }
+}
+
+fn located_shot(
+    id: assets::projectile::ClipId,
+    body: projectiles::ShotBody,
+    consumed: projectiles::ShotConsumption,
+) -> Result<projectiles::ShotState, Outcome> {
+    match (id, consumed) {
+        (assets::projectile::ClipId::Flight(_), _) => {
+            Ok(projectiles::ShotState::Flying { body, consumed })
+        }
+        (assets::projectile::ClipId::Impact, projectiles::ShotConsumption::Consumed) => Err(
+            unsupported("occupied impact has unrepresented consumed marker"),
+        ),
+        (assets::projectile::ClipId::Impact, projectiles::ShotConsumption::Available) => {
+            Ok(projectiles::ShotState::Impact { body })
+        }
+    }
+}
+
+struct BodyParts {
+    retained: Retained,
+    heading: FiringDirection,
+    id: assets::projectile::ClipId,
+    cursor: usize,
+    frames: usize,
+}
+
+fn shot_body(
+    wram: &[u8],
+    offset: usize,
+    content: &Content,
+    parts: &BodyParts,
+) -> Result<projectiles::ShotBody, Outcome> {
+    let w = |at: usize| word(wram, at.saturating_add(offset));
+    let fraction = parts.retained.fraction;
+    Ok(projectiles::ShotBody {
         kind: projectiles::ShotKind::Beam,
         position: types::Pair {
             x: projectiles::FixedPosition::from_parts(w(0x0b64)?, fraction.x),
             y: projectiles::FixedPosition::from_parts(w(0x0b78)?, fraction.y),
         },
-        heading,
+        heading: parts.heading,
         speed: types::Pair {
             x: projectiles::BeamSpeed(w(0x0bdc)?.cast_signed()),
             y: projectiles::BeamSpeed(w(0x0bf0)?.cast_signed()),
@@ -371,31 +560,13 @@ fn observed_slot(
         },
         damage: projectiles::Damage::new(w(0x0c2c)?)
             .ok_or_else(|| data_failure(None, "weapons damage"))?,
-        trail,
-        clip: projectiles::ClipId::PowerBeam(id),
-        next_frame: projectiles::ClipFrame::new(cursor, places.frames.len())
+        trail: parts.retained.trail,
+        clip: projectiles::ClipId::PowerBeam(parts.id),
+        next_frame: projectiles::ClipFrame::new(parts.cursor, parts.frames)
             .ok_or_else(|| data_failure(None, "weapons cursor relation"))?,
         remaining_hold: projectiles::WrappingTimer(w(0x0c54)?),
         picture: Some(content.picture(w(0x0cb8)?)?),
         trail_appearance: None,
-    };
-    Ok(match id {
-        assets::projectile::ClipId::Flight(_) => projectiles::ShotState::Flying {
-            body,
-            consumed: if direction & 16 != 0 {
-                projectiles::ShotConsumption::Consumed
-            } else {
-                projectiles::ShotConsumption::Available
-            },
-        },
-        assets::projectile::ClipId::Impact => {
-            if direction & 16 != 0 {
-                return Err(unsupported(
-                    "occupied impact has unrepresented consumed marker",
-                ));
-            }
-            projectiles::ShotState::Impact { body }
-        }
     })
 }
 
@@ -421,7 +592,7 @@ struct RecordedBeam {
     radius: types::Pair<projectiles::Radius>,
     damage: projectiles::Damage,
     trail: projectiles::WrappingTimer,
-    clip: &'static str,
+    clip: String,
     next_frame: projectiles::ClipFrame,
     remaining_hold: projectiles::WrappingTimer,
     picture: Option<String>,
@@ -436,7 +607,7 @@ impl RecordedBeam {
             radius: body.radius,
             damage: body.damage,
             trail: body.trail,
-            clip: game::exact::projectiles::archived_clip_name(body.clip),
+            clip: game::exact::projectiles::archived_clip_name(body.clip).to_owned(),
             next_frame: body.next_frame,
             remaining_hold: body.remaining_hold,
             picture: body
@@ -456,32 +627,40 @@ enum Slot {
     Impact(RecordedBeam),
 }
 
+fn recorded_slot(shot: &projectiles::ShotState) -> Slot {
+    match shot {
+        &projectiles::ShotState::Free {
+            trail,
+            retained_fraction,
+        } => Slot::Free {
+            trail,
+            retained_fraction,
+        },
+        projectiles::ShotState::Flying { body, .. } => Slot::Flying(RecordedBeam::observed(body)),
+        projectiles::ShotState::Impact { body } => Slot::Impact(RecordedBeam::observed(body)),
+    }
+}
+
+const fn consumed_marker(shot: &projectiles::ShotState) -> projectiles::ShotConsumption {
+    match shot {
+        &projectiles::ShotState::Flying { consumed, .. } => consumed,
+        projectiles::ShotState::Free { .. } | projectiles::ShotState::Impact { .. } => {
+            projectiles::ShotConsumption::Available
+        }
+    }
+}
+
 fn project(state: &projectiles::State) -> Result<Vec<Observation>, Outcome> {
-    let (slots, markers): (Vec<_>, Vec<_>) = state
+    let slots = state
         .slots
         .values()
-        .map(|shot| {
-            let available = projectiles::ShotConsumption::Available;
-            match shot {
-                &projectiles::ShotState::Free {
-                    trail,
-                    retained_fraction,
-                } => (
-                    Slot::Free {
-                        trail,
-                        retained_fraction,
-                    },
-                    available,
-                ),
-                projectiles::ShotState::Flying { body, consumed } => {
-                    (Slot::Flying(RecordedBeam::observed(body)), *consumed)
-                }
-                projectiles::ShotState::Impact { body } => {
-                    (Slot::Impact(RecordedBeam::observed(body)), available)
-                }
-            }
-        })
-        .unzip();
+        .map(recorded_slot)
+        .collect::<Vec<Slot>>();
+    let markers = state
+        .slots
+        .values()
+        .map(consumed_marker)
+        .collect::<Vec<projectiles::ShotConsumption>>();
     Ok(Vec::from([
         Observation::encoded("weapons.state", &(state.cooldown, state.count, slots))?,
         Observation::encoded("contact.consumed-markers", &markers)?,

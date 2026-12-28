@@ -212,48 +212,68 @@ fn command_cells(
     ))
 }
 
+fn bad_phase() -> Outcome {
+    data_failure(None, "native warning phase or progress")
+}
+
 fn phase(wram: &[u8]) -> Result<Phase, Outcome> {
-    let bad = || data_failure(None, "native warning phase or progress");
-    Ok(match (word(wram, ROUTINE)?, word(wram, PHASE)?) {
-        (WARNING, 0) => Phase::Ready,
-        (WARNING, 2) => Phase::Art(
-            loaded(word(wram, PROGRESS)?, 0xc4cb)
-                .filter(|run| (1..=6).contains(run))
-                .ok_or_else(bad)?,
-        ),
-        (WARNING, 4) => Phase::Art(
-            loaded(word(wram, PROGRESS)?, 0xc4fe)
-                .filter(|run| (1..=7).contains(run))
-                .ok_or_else(bad)?
-                .saturating_add(6),
-        ),
-        (WARNING, 6) => Phase::Heading(word(wram, PROGRESS)?),
-        (WARNING, 10) => Phase::Typing {
-            consumed: consumed(word(wram, CURSOR)?).ok_or_else(bad)?,
-            wait: word(wram, WAIT)?,
-            beat: match word(wram, AUDIBLE)? {
-                0 => Ok(StrokeBeat::Silent),
-                1 => Ok(StrokeBeat::Audible),
-                _ => Err(data_failure(None, "native warning stroke selector")),
-            }?,
-        },
-        (WARNING, 12) => Phase::EscapeReady,
-        (ESCAPE, 0) => Phase::Escape,
-        _ => return Err(bad()),
+    match (word(wram, ROUTINE)?, word(wram, PHASE)?) {
+        (WARNING, step) => warning_phase(wram, step),
+        (ESCAPE, 0) => Ok(Phase::Escape),
+        _ => Err(bad_phase()),
+    }
+}
+
+fn warning_phase(wram: &[u8], step: u16) -> Result<Phase, Outcome> {
+    match step {
+        0 => Ok(Phase::Ready),
+        2 => art_phase(wram, 0xc4cb, 1..=6, 0),
+        4 => art_phase(wram, 0xc4fe, 1..=7, 6),
+        6 => Ok(Phase::Heading(word(wram, PROGRESS)?)),
+        10 => typing_phase(wram),
+        12 => Ok(Phase::EscapeReady),
+        _ => Err(bad_phase()),
+    }
+}
+
+fn art_phase(
+    wram: &[u8],
+    start: u16,
+    runs: std::ops::RangeInclusive<u16>,
+    earlier: u16,
+) -> Result<Phase, Outcome> {
+    Ok(Phase::Art(
+        loaded(word(wram, PROGRESS)?, start)
+            .filter(|run| runs.contains(run))
+            .ok_or_else(bad_phase)?
+            .saturating_add(earlier),
+    ))
+}
+
+fn typing_phase(wram: &[u8]) -> Result<Phase, Outcome> {
+    Ok(Phase::Typing {
+        consumed: consumed(word(wram, CURSOR)?).ok_or_else(bad_phase)?,
+        wait: word(wram, WAIT)?,
+        beat: match word(wram, AUDIBLE)? {
+            0 => Ok(StrokeBeat::Silent),
+            1 => Ok(StrokeBeat::Audible),
+            _ => Err(data_failure(None, "native warning stroke selector")),
+        }?,
+    })
+}
+
+fn wall(wram: &[u8], slot: usize) -> Result<WallVisibility, Outcome> {
+    let flags = word(wram, slot)?;
+    Ok(if flags & 0x0100 == 0 {
+        WallVisibility::Shown
+    } else {
+        WallVisibility::Hidden
     })
 }
 
 pub(crate) fn state(record: &FrameRecord) -> Result<Cut, Outcome> {
     let wram = &record.wram;
     let [left, right] = WALLS;
-    let wall = |slot| -> Result<WallVisibility, Outcome> {
-        let flags = word(wram, slot)?;
-        Ok(if flags & 0x0100 == 0 {
-            WallVisibility::Shown
-        } else {
-            WallVisibility::Hidden
-        })
-    };
     Ok(Cut {
         phase: phase(wram)?,
         glow: word(wram, GLOW)?,
@@ -268,7 +288,7 @@ pub(crate) fn state(record: &FrameRecord) -> Result<Cut, Outcome> {
         } else {
             Door::Locked
         },
-        walls: [wall(left)?, wall(right)?],
+        walls: [wall(wram, left)?, wall(wram, right)?],
         countdown: super::hud::countdown_origin(wram)?,
     })
 }
@@ -291,16 +311,19 @@ pub(crate) fn music(before: &FrameRecord, after: &FrameRecord) -> Result<Option<
 }
 
 fn music_delay(wram: &[u8], first: usize, tail: usize) -> Result<Option<u16>, Outcome> {
-    let mut delay = None;
-    for position in super::ring_span(first, tail, MUSIC_RING_BYTES, MUSIC_ENTRY_BYTES) {
-        if word(wram, MUSIC_IDS.strict_add(position))? == 7 {
-            delay = Some(match delay {
-                Some(_) => Err(data_failure(None, "native warning music duplicate")),
-                None => word(wram, MUSIC_DELAYS.strict_add(position)),
-            }?);
+    super::ring_span(first, tail, MUSIC_RING_BYTES, MUSIC_ENTRY_BYTES)
+        .try_fold(None, |delay, position| music_entry(wram, delay, position))
+}
+
+fn music_entry(wram: &[u8], delay: Option<u16>, position: usize) -> Result<Option<u16>, Outcome> {
+    if word(wram, MUSIC_IDS.strict_add(position))? == 7 {
+        match delay {
+            Some(_) => Err(data_failure(None, "native warning music duplicate")),
+            None => word(wram, MUSIC_DELAYS.strict_add(position)).map(Some),
         }
+    } else {
+        Ok(delay)
     }
-    Ok(delay)
 }
 
 pub(crate) fn strokes(before: &FrameRecord, after: &FrameRecord) -> Result<u8, Outcome> {

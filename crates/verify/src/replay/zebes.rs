@@ -126,43 +126,10 @@ fn handoff_state(rom: &std::path::Path, seed: &FrameRecord) -> Result<FlightSeed
     let destination = destination(word(seed, DESTINATION)?)
         .ok_or_else(|| data_failure(Some(seed.index), "flight loading context"))?;
     let content = content(rom)?;
-    let palette = super::colour_effects::seed_palette(seed, "flight initial palette")?;
-    let low_bytes = seed
-        .oam
-        .get(..512)
-        .ok_or_else(|| data_failure(Some(seed.index), "flight seed low OAM"))?;
-    let low = super::sprites::oam_low(low_bytes)
-        .ok_or_else(|| data_failure(Some(seed.index), "flight seed low OAM"))?;
-    let high = seed
-        .oam
-        .get(512..544)
-        .ok_or_else(|| data_failure(Some(seed.index), "flight seed high OAM"))?;
-    let oam = Oam {
-        low,
-        high: high
-            .try_into()
-            .map_err(|_| data_failure(Some(seed.index), "flight seed high OAM"))?,
-    };
-    let flight = State::start(
-        SceneSeed {
-            health: super::health_tail::decode(&seed.wram, Some(seed.index))?,
-            colours: Colours {
-                palette,
-                effects: super::colour_effects::places(&seed.wram, &content)?,
-            },
-            oam,
-            subtitles: if word(seed, SUBTITLES)? == 0 {
-                SubtitleChoice::EnglishOnly
-            } else {
-                SubtitleChoice::WithJapanese
-            },
-        },
-        destination,
-    );
-    let capacity = types::WholeEnergy::new(word(seed, ENERGY_CAPACITY)?)
-        .ok_or_else(|| data_failure(Some(seed.index), "flight seed energy capacity"))?;
-    let mut progress = session::progress::Progress::default();
-    progress.inventory.supplies.energy_capacity = capacity;
+    let scene = scene_seed(seed, &content)?;
+    let oam = scene.oam;
+    let flight = State::start(scene, destination);
+    let progress = seed_progress(seed)?;
     let display = crate::ppu::registers(&seed.ppu);
     let cgram = flight.colours.cgram();
     let video = game::state::video::Video::seeded(
@@ -190,6 +157,64 @@ fn handoff_state(rom: &std::path::Path, seed: &FrameRecord) -> Result<FlightSeed
         ..game::State::default()
     };
     Ok(FlightSeed { world, content })
+}
+
+fn scene_seed(
+    seed: &FrameRecord,
+    content: &data::assets::zebes::Zebes,
+) -> Result<SceneSeed, Outcome> {
+    let palette = super::colour_effects::seed_palette(seed, "flight initial palette")?;
+    let oam = seed_oam(seed)?;
+    Ok(SceneSeed {
+        health: super::health_tail::decode(&seed.wram, Some(seed.index))?,
+        colours: Colours {
+            palette,
+            effects: super::colour_effects::places(&seed.wram, content)?,
+        },
+        oam,
+        subtitles: if word(seed, SUBTITLES)? == 0 {
+            SubtitleChoice::EnglishOnly
+        } else {
+            SubtitleChoice::WithJapanese
+        },
+    })
+}
+
+fn seed_oam(seed: &FrameRecord) -> Result<Oam, Outcome> {
+    let low_bytes = seed
+        .oam
+        .get(..512)
+        .ok_or_else(|| data_failure(Some(seed.index), "flight seed low OAM"))?;
+    let low = super::sprites::oam_low(low_bytes)
+        .ok_or_else(|| data_failure(Some(seed.index), "flight seed low OAM"))?;
+    let high = seed
+        .oam
+        .get(512..544)
+        .ok_or_else(|| data_failure(Some(seed.index), "flight seed high OAM"))?;
+    Ok(Oam {
+        low,
+        high: high
+            .try_into()
+            .map_err(|_| data_failure(Some(seed.index), "flight seed high OAM"))?,
+    })
+}
+
+fn seed_progress(seed: &FrameRecord) -> Result<session::progress::Progress, Outcome> {
+    let capacity = types::WholeEnergy::new(word(seed, ENERGY_CAPACITY)?)
+        .ok_or_else(|| data_failure(Some(seed.index), "flight seed energy capacity"))?;
+    let initial = session::progress::Progress::default();
+    let inventory = initial.inventory;
+    let supplies = inventory.supplies;
+    Ok(session::progress::Progress {
+        inventory: session::progress::Inventory {
+            supplies: session::progress::Supplies {
+                energy_capacity: capacity,
+                ..supplies
+            },
+            ..inventory
+        },
+        ..initial
+    })
 }
 
 pub(crate) fn admit_seed(rom: &std::path::Path, seed: &FrameRecord) -> Result<Production, Outcome> {
@@ -279,21 +304,26 @@ fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
     }
 }
 
-fn state(production: &Production) -> Result<(&State, types::WholeEnergy), Outcome> {
+fn capacity(production: &Production) -> Result<types::WholeEnergy, Outcome> {
     let progress = production
         .world()
         .progress
         .as_ref()
         .ok_or_else(|| data_failure(None, "flight actual progress"))?;
-    let capacity = progress.inventory.supplies.energy_capacity;
-    if let Some(escape_departure::State::Zebes(state)) = production.escape() {
-        Ok((state, capacity))
-    } else if let Some(run) = production.departure()
-        && let game::production::played::departure::Scene::Flight(state) = &run.scene
-    {
-        Ok((state, capacity))
-    } else {
-        Err(data_failure(None, "flight actual state"))
+    Ok(progress.inventory.supplies.energy_capacity)
+}
+
+fn state(production: &Production) -> Result<&State, Outcome> {
+    match production.escape() {
+        Some(escape_departure::State::Zebes(state)) => Ok(state),
+        _ => departed_state(production),
+    }
+}
+
+fn departed_state(production: &Production) -> Result<&State, Outcome> {
+    match production.departure().map(|run| &run.scene) {
+        Some(game::production::played::departure::Scene::Flight(state)) => Ok(state),
+        _ => Err(data_failure(None, "flight actual state")),
     }
 }
 
@@ -344,17 +374,49 @@ pub(crate) fn actual(
     production: &Production,
     output: &Output,
 ) -> Result<Vec<Observation>, Outcome> {
-    let (state, capacity) = state(production)?;
+    let capacity = capacity(production)?;
+    let state = state(production)?;
     let clock = production
         .world()
         .frame_clock
         .ok_or_else(|| data_failure(None, "flight actual clock"))?;
+    let scene = scene_fields(state, output)?;
+    let flight = [
+        quantity("energy", state.health.energy.whole.get()),
+        quantity("maximum", capacity.get()),
+        quantity("finished", clock.finished_frames),
+        Observation::encoded(
+            "zebes.flow",
+            &match state.flow {
+                Flow::Flight(_) => Route::Flight,
+                Flow::Loading(_) => Route::Loading,
+            },
+        )?,
+        Observation::encoded("zebes.destination", &state.flow.destination())?,
+    ];
+    let pictures = PICTURES.iter().map(
+        |&MotionObservation {
+             picture: kind,
+             field,
+             ..
+         }| packed(field, motion_words(state, kind).into_iter().flatten()),
+    );
+    let request = Observation::encoded("zebes.request", &request(output))?;
+    Ok(scene
+        .into_iter()
+        .chain(flight)
+        .chain(pictures)
+        .chain([request])
+        .collect())
+}
+
+fn scene_fields(state: &State, output: &Output) -> Result<[Observation; 6], Outcome> {
     let owned = &state.scene;
     let picture = &output.scene.picture;
     let FlightStage { phase, counter } = flight_stage(owned.stage);
     let [x_whole, x_fraction] = fixed_words(owned.pose.scroll.x);
     let [y_whole, y_fraction] = fixed_words(owned.pose.scroll.y);
-    let mut fields = Vec::from([
+    Ok([
         Observation::encoded("zebes.stage", &phase)?,
         Observation::encoded("zebes.light", &ObservedLight::carried(picture.light))?,
         quantity("mosaic", picture.mosaic.get()),
@@ -371,38 +433,25 @@ pub(crate) fn actual(
                 y_fraction,
             ],
         ),
-        quantity("energy", state.health.energy.whole.get()),
-        quantity("maximum", capacity.get()),
-        quantity("finished", clock.finished_frames),
-        Observation::encoded(
-            "zebes.flow",
-            &match state.flow {
-                Flow::Flight(_) => Route::Flight,
-                Flow::Loading(_) => Route::Loading,
-            },
-        )?,
-        Observation::encoded("zebes.destination", &state.flow.destination())?,
-    ]);
-    for &MotionObservation {
-        picture: kind,
-        field,
-        ..
-    } in PICTURES
-    {
-        let at = owned.pictures[kind].map(|motion| {
-            let [position_x, fraction_x] = fixed_words(motion.position.x);
-            let [position_y, fraction_y] = fixed_words(motion.position.y);
-            [
-                position_x,
-                fraction_x,
-                position_y,
-                fraction_y,
-                motion.speed.0,
-            ]
-        });
-        fields.push(packed(field, at.into_iter().flatten()));
-    }
-    let request = match (
+    ])
+}
+
+fn motion_words(state: &State, kind: ZebesPicture) -> Option<[u16; 5]> {
+    state.scene.pictures[kind].map(|motion| {
+        let [position_x, fraction_x] = fixed_words(motion.position.x);
+        let [position_y, fraction_y] = fixed_words(motion.position.y);
+        [
+            position_x,
+            fraction_x,
+            position_y,
+            fraction_y,
+            motion.speed.0,
+        ]
+    })
+}
+
+const fn request(output: &Output) -> Request {
+    match (
         output.scene.requests.colour_effect,
         &output.scene.requests.handoff,
     ) {
@@ -411,9 +460,7 @@ pub(crate) fn actual(
         (Some(ColourEffectRequest::CaptionDims(_)), _) => Request::CaptionDims,
         (None, Some(_)) => Request::Handoff,
         (None, None) => Request::None,
-    };
-    fields.push(Observation::encoded("zebes.request", &request)?);
-    Ok(fields)
+    }
 }
 
 struct FlightStage {
@@ -481,35 +528,35 @@ pub(crate) fn expected(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<ExpectedCut, Outcome> {
-    let w = |at| word(current, at);
-    let b = |at| byte(current, at);
-    let flow = w(GAME_FLOW)?;
-    let turn = if cadence(current) == Cut::BorrowedLag {
-        FlightTurn::Held
-    } else if word(previous, SCENE)? == 0xc699 {
-        FlightTurn::Setup
-    } else {
-        FlightTurn::Advance
-    };
+    let flow = word(current, GAME_FLOW)?;
+    let turn = flight_turn(previous, current)?;
     let stage = stage(current, flow)?;
     let route = match flow {
         SCENE_FLOW => Ok(Route::Flight),
         LOADING_FLOW => Ok(Route::Loading),
         _ => Err(data_failure(Some(current.index), "flight observed route")),
     }?;
-    let start = destination(w(DESTINATION)?)
+    let start = destination(word(current, DESTINATION)?)
         .ok_or_else(|| data_failure(Some(current.index), "flight observed destination"))?;
-    let mut semantics = Vec::from([
-        Observation::encoded("zebes.light", &ObservedLight::recorded(b(0x0051)?))?,
-        quantity("energy", w(ENERGY)?),
-        quantity("maximum", w(ENERGY_CAPACITY)?),
-        quantity("finished", w(FINISHED)?),
+    let recorded = [
+        Observation::encoded(
+            "zebes.light",
+            &ObservedLight::recorded(byte(current, 0x0051)?),
+        )?,
+        quantity("energy", word(current, ENERGY)?),
+        quantity("maximum", word(current, ENERGY_CAPACITY)?),
+        quantity("finished", word(current, FINISHED)?),
         Observation::encoded("zebes.flow", &route)?,
         Observation::encoded("zebes.destination", &start)?,
-    ]);
-    if !matches!(turn, FlightTurn::Held) {
-        semantics.extend(expected_picture(current, stage)?);
-    }
+    ];
+    let picture = match turn {
+        FlightTurn::Held => Vec::new(),
+        FlightTurn::Setup | FlightTurn::Advance => expected_picture(current, stage)?,
+    };
+    let semantics = recorded
+        .into_iter()
+        .chain(picture)
+        .collect::<Vec<Observation>>();
     let outputs = expected_outputs(previous, current, turn)?;
     let semantic_count = semantics.len();
     let output_count = outputs.len();
@@ -521,6 +568,17 @@ pub(crate) fn expected(
         output_count,
         replies: 0,
     })
+}
+
+fn flight_turn(previous: &FrameRecord, current: &FrameRecord) -> Result<FlightTurn, Outcome> {
+    if cadence(current) == Cut::BorrowedLag {
+        Ok(FlightTurn::Held)
+    } else {
+        Ok(match word(previous, SCENE)? {
+            0xc699 => FlightTurn::Setup,
+            _ => FlightTurn::Advance,
+        })
+    }
 }
 
 fn stage(current: &FrameRecord, flow: u16) -> Result<Stage, Outcome> {
@@ -543,35 +601,50 @@ fn stage(current: &FrameRecord, flow: u16) -> Result<Stage, Outcome> {
 }
 
 fn expected_picture(current: &FrameRecord, stage: Stage) -> Result<Vec<Observation>, Outcome> {
-    let w = |at| word(current, at);
-    let b = |at| byte(current, at);
-    let mut semantics = Vec::new();
-    let caption_age = if stage == Stage::Caption {
-        let end = match w(0x1b31)? {
-            0xccbf => Ok(64u16),
-            0xccc5 => Ok(96),
-            0xcccb => Ok(288),
-            0xccd1 => Ok(384),
-            _ => Err(data_failure(
-                Some(current.index),
-                "flight observed caption hold",
-            )),
-        }?;
-        end.checked_sub(w(0x1b71)?)
-            .ok_or_else(|| data_failure(Some(current.index), "flight observed caption age"))?
-    } else {
-        0
-    };
-    let counter = match stage {
+    let counter = expected_counter(current, stage)?;
+    let scene = [
+        Observation::encoded("zebes.stage", &stage)?,
+        quantity("mosaic", (byte(current, 0x0057)? >> 4).saturating_add(1)),
+        Observation::encoded("zebes.view", &observed_view(current)?)?,
+        Observation::encoded("zebes.counter", &counter)?,
+        packed(
+            "pose",
+            words_at(current, [0x198d, 0x198f, 0x1993, 0x1991, 0x1997, 0x1995])?,
+        ),
+    ];
+    let pictures = PICTURES
+        .iter()
+        .map(|motion| observed_motion(current, motion))
+        .collect::<Result<Vec<Observation>, Outcome>>()?;
+    Ok(scene.into_iter().chain(pictures).collect())
+}
+
+fn caption_age(current: &FrameRecord) -> Result<u16, Outcome> {
+    let end = match word(current, 0x1b31)? {
+        0xccbf => Ok(64u16),
+        0xccc5 => Ok(96),
+        0xcccb => Ok(288),
+        0xccd1 => Ok(384),
+        _ => Err(data_failure(
+            Some(current.index),
+            "flight observed caption hold",
+        )),
+    }?;
+    end.checked_sub(word(current, 0x1b71)?)
+        .ok_or_else(|| data_failure(Some(current.index), "flight observed caption age"))
+}
+
+fn expected_counter(current: &FrameRecord, stage: Stage) -> Result<Counter, Outcome> {
+    Ok(match stage {
         Stage::Revealing => Counter::Reveal {
-            wait: match w(0x0725)? {
+            wait: match word(current, 0x0725)? {
                 0 => RevealWait::NoWait,
                 count => RevealWait::Wait(count),
             },
-            beat: w(0x1a51)? & 3,
+            beat: word(current, 0x1a51)? & 3,
         },
-        Stage::Caption => Counter::CaptionAge(caption_age),
-        Stage::Still => Counter::StillHold(w(0x1a49)?),
+        Stage::Caption => Counter::CaptionAge(caption_age(current)?),
+        Stage::Still => Counter::StillHold(word(current, 0x1a49)?),
         Stage::Pending
         | Stage::Rightward
         | Stage::Banking
@@ -579,49 +652,42 @@ fn expected_picture(current: &FrameRecord, stage: Stage) -> Result<Vec<Observati
         | Stage::Sliding
         | Stage::Leaving
         | Stage::Complete => Counter::Idle,
-    };
-    semantics.extend([
-        Observation::encoded("zebes.stage", &stage)?,
-        quantity("mosaic", (b(0x0057)? >> 4).saturating_add(1)),
-        Observation::encoded(
-            "zebes.view",
-            &if b(0x0055)? == 1 {
-                ZebesView::MosaicPage
-            } else if b(0x0069)? == 17 {
-                ZebesView::ShipAndSprites
-            } else {
-                ZebesView::SpritesOnly
-            },
-        )?,
-        Observation::encoded("zebes.counter", &counter)?,
-        packed(
-            "pose",
-            words_at(current, [0x198d, 0x198f, 0x1993, 0x1991, 0x1997, 0x1995])?,
-        ),
-    ]);
-    for &MotionObservation {
+    })
+}
+
+fn observed_view(current: &FrameRecord) -> Result<ZebesView, Outcome> {
+    match byte(current, 0x0055)? {
+        1 => Ok(ZebesView::MosaicPage),
+        _ => Ok(match byte(current, 0x0069)? {
+            17 => ZebesView::ShipAndSprites,
+            _ => ZebesView::SpritesOnly,
+        }),
+    }
+}
+
+fn observed_motion(
+    current: &FrameRecord,
+    motion: &MotionObservation,
+) -> Result<Observation, Outcome> {
+    let &MotionObservation {
         offset,
         native_picture,
         field,
         ..
-    } in PICTURES
-    {
-        let word = w(0x1a5dusize.saturating_add(offset))?;
-        let at = match word {
-            0 => Ok(None),
-            _ if word == native_picture => Ok(Some(words_at(
-                current,
-                [0x1a7dusize, 0x1add, 0x1a9d, 0x1afd, 0x1b7d]
-                    .map(|base| base.saturating_add(offset)),
-            )?)),
-            _ => Err(data_failure(
-                Some(current.index),
-                "flight observed sprite picture",
-            )),
-        }?;
-        semantics.push(packed(field, at.into_iter().flatten()));
-    }
-    Ok(semantics)
+    } = motion;
+    let at = match word(current, 0x1a5dusize.saturating_add(offset))? {
+        0 => Ok(None),
+        picture if picture == native_picture => words_at(
+            current,
+            [0x1a7dusize, 0x1add, 0x1a9d, 0x1afd, 0x1b7d].map(|base| base.saturating_add(offset)),
+        )
+        .map(Some),
+        _ => Err(data_failure(
+            Some(current.index),
+            "flight observed sprite picture",
+        )),
+    }?;
+    Ok(packed(field, at.into_iter().flatten()))
 }
 
 #[derive(Clone, Copy)]
@@ -636,26 +702,54 @@ fn expected_outputs(
     current: &FrameRecord,
     turn: FlightTurn,
 ) -> Result<Vec<Observation>, Outcome> {
-    let setup = matches!(turn, FlightTurn::Setup);
-    let active = |name| effect_slot(current, name);
-    let incoming = |name| effect_slot(previous, name);
-    let request = if setup && active(0xe1a8)?.is_some() && incoming(0xe1b8)?.is_some() {
-        Request::ReplaceActive
-    } else if active(0xe1b0)?.is_some() && incoming(0xe1b0)?.is_none() {
-        Request::CaptionBrightens
-    } else if active(0xe1b4)?.is_some() && incoming(0xe1b4)?.is_none() {
-        Request::CaptionDims
-    } else if word(current, GAME_FLOW)? == LOADING_FLOW
-        && word(previous, GAME_FLOW)? != LOADING_FLOW
-    {
-        Request::Handoff
-    } else {
-        Request::None
-    };
+    let request = expected_request(previous, current, turn)?;
     Ok(Vec::from([Observation::encoded(
         "zebes.request",
         &request,
     )?]))
+}
+
+fn expected_request(
+    previous: &FrameRecord,
+    current: &FrameRecord,
+    turn: FlightTurn,
+) -> Result<Request, Outcome> {
+    if matches!(turn, FlightTurn::Setup)
+        && effect_slot(current, 0xe1a8)?.is_some()
+        && effect_slot(previous, 0xe1b8)?.is_some()
+    {
+        Ok(Request::ReplaceActive)
+    } else {
+        caption_request(previous, current)
+    }
+}
+
+fn caption_request(previous: &FrameRecord, current: &FrameRecord) -> Result<Request, Outcome> {
+    match effect_slot(current, 0xe1b0)? {
+        Some(_) => match effect_slot(previous, 0xe1b0)? {
+            None => Ok(Request::CaptionBrightens),
+            Some(_) => dims_request(previous, current),
+        },
+        None => dims_request(previous, current),
+    }
+}
+
+fn dims_request(previous: &FrameRecord, current: &FrameRecord) -> Result<Request, Outcome> {
+    match effect_slot(current, 0xe1b4)? {
+        Some(_) => match effect_slot(previous, 0xe1b4)? {
+            None => Ok(Request::CaptionDims),
+            Some(_) => handoff_request(previous, current),
+        },
+        None => handoff_request(previous, current),
+    }
+}
+
+fn handoff_request(previous: &FrameRecord, current: &FrameRecord) -> Result<Request, Outcome> {
+    if word(current, GAME_FLOW)? == LOADING_FLOW && word(previous, GAME_FLOW)? != LOADING_FLOW {
+        Ok(Request::Handoff)
+    } else {
+        Ok(Request::None)
+    }
 }
 
 fn effect_slot(record: &FrameRecord, id: u16) -> Result<Option<usize>, Outcome> {
