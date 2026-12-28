@@ -348,7 +348,7 @@ impl<A: Copy> TouchRule<A> {
     fn respond(&self, way: Way, moving: Set<Motion>, capacity: ReactionCapacity) -> Response<A> {
         match (self, capacity) {
             (Self::Reacts { .. }, ReactionCapacity::Full) => Response::LetsHerThrough,
-            (Self::Reacts { when, act }, _) if when.starts(way, moving) => {
+            (Self::Reacts { when, act }, _) if when.can_start(way, moving) => {
                 Response::Act(act.to_owned())
             }
             (Self::ByBody | Self::Reacts { .. }, _) => Response::Ignored,
@@ -358,7 +358,7 @@ impl<A: Copy> TouchRule<A> {
 
 impl Starter {
     #[must_use]
-    pub fn starts(&self, way: Way, moving: Set<Motion>) -> bool {
+    pub fn can_start(&self, way: Way, moving: Set<Motion>) -> bool {
         match self {
             &Self::Way(starting) => starting == way,
             Self::Moving(motions) => motions.iter().any(|&motion| moving.contains(motion)),

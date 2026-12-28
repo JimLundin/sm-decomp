@@ -75,10 +75,10 @@ fn packed_slopes_save_named_flags() {
         let slope: PackedSlope = toml::from_str(&saved).unwrap();
         assert_eq!(slope.flag, flag);
         let written = toml::to_string(&slope).unwrap();
-        assert!(
-            written
-                .lines()
-                .any(|line| line == format!("flag = \"{name}\""))
+        let expected = format!("flag = \"{name}\"");
+        assert_eq!(
+            written.lines().find(|&line| line == expected),
+            Some(expected.as_str())
         );
     }
 }

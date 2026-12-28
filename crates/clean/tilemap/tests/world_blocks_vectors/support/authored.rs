@@ -889,19 +889,25 @@ impl TerrainRoomRow {
 
     fn check_loaded(&self, loaded: RoomCells, checks: &LoadedTerrainChecks) -> Vec<String> {
         let content = RoomContent::default();
-        let mut out = Vec::new();
-        for check in &checks.geometry {
-            out.extend(differ(
-                &format!("geometry {:?}", check.at),
-                &live_block(&loaded, &content, check.at),
-                &met(&check.meets),
-            ));
-        }
+        let geometry: Vec<String> = checks
+            .geometry
+            .iter()
+            .filter_map(|check| check.difference(&loaded, &content))
+            .collect();
         for probe in &checks.probe {
             probe.check(&loaded, &content);
         }
-        out.extend(check_stages(self, checks, loaded, &content));
-        out
+        [geometry, check_stages(self, checks, loaded, &content)].concat()
+    }
+}
+
+impl GeometryCheck {
+    fn difference(&self, loaded: &RoomCells, content: &RoomContent) -> Option<String> {
+        differ(
+            &format!("geometry {:?}", self.at),
+            &live_block(loaded, content, self.at),
+            &met(&self.meets),
+        )
     }
 }
 

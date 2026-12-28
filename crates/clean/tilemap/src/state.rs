@@ -214,12 +214,12 @@ impl State {
             .cells
             .get(cell)
             .ok_or(ScrollRefusal::Refused(Refused::OutsideTheRoom(cell)))?;
-        if is_reacting(tile)
-            && let Some(unsupported) = self.unsupported_scroll_cell(cell, tile)
-        {
-            Err(ScrollRefusal::Unsupported(unsupported))
-        } else {
-            Ok(())
+        let unsupported = Some(tile)
+            .filter(|reacting| is_reacting(reacting))
+            .and_then(|reacting| self.unsupported_scroll_cell(cell, reacting));
+        match unsupported {
+            Some(refusal) => Err(ScrollRefusal::Unsupported(refusal)),
+            None => Ok(()),
         }
     }
 
