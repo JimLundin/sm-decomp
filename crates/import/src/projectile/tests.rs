@@ -100,82 +100,97 @@ const MUZZLE_WORDS: [MuzzleWord; 4] = [
 
 fn fixture() -> Vec<u8> {
     let mut image = vec![0; Rom::SIZE];
-    put_word(&mut image, 0x90, 0xb5bb, 0x9000);
-    put_word(&mut image, 0x90, 0xb609, 0x9002);
-    put_word(&mut image, 0x90, 0x9000, 0);
-    put_word(&mut image, 0x90, 0x9002, 0);
-    put_word(&mut image, 0x93, 0x83c1, 0x9000);
-    put_word(&mut image, 0x93, 0x9000, 0);
-    put_word(&mut image, 0x93, 0x867b, 0x9400);
-    put_word(&mut image, 0x9b, 0xa4b3, 0x9100);
+    put_tables(&mut image);
     for WireHeading { slot: index, .. } in WIRE_HEADINGS {
         let position = u16::try_from(index).unwrap();
-        let clip = advance(0x9200, position.checked_mul(16).unwrap()).unwrap();
-        let picture = advance(0x9500, position.checked_mul(8).unwrap()).unwrap();
-        let [picture_lo, picture_hi] = picture.to_le_bytes();
-        put_word(
-            &mut image,
-            0x93,
-            advance(0x9002, position.checked_mul(2).unwrap()).unwrap(),
-            clip,
-        );
-        put(
-            &mut image,
-            0x93,
-            clip,
-            &[
-                0,
-                0,
-                picture_lo,
-                picture_hi,
-                u8::try_from(position).unwrap(),
-                255,
-                0,
-                0,
-            ],
-        );
-        put_word(&mut image, 0x93, advance(clip, 8).unwrap(), 0x8239);
-        put_word(&mut image, 0x93, advance(clip, 10).unwrap(), clip);
-        put(
-            &mut image,
-            0x93,
-            picture,
-            &[1, 0, 0xf9, 0x81, 0xfe, 0x12, 0x6c],
-        );
-        put_word(
-            &mut image,
-            0x9b,
-            advance(0x9100, position.checked_mul(2).unwrap()).unwrap(),
-            advance(0x9200, position.checked_mul(4).unwrap()).unwrap(),
-        );
-        put(
-            &mut image,
-            0x9b,
-            advance(0x9200, position.checked_mul(4).unwrap()).unwrap(),
-            &[u8::try_from(position).unwrap(), 0x80, 0x7f, 0xff],
-        );
-        for MuzzleWord { base, offset } in MUZZLE_WORDS {
-            put(
-                &mut image,
-                0x90,
-                advance(base, position.checked_mul(2).unwrap()).unwrap(),
-                &offset
-                    .wrapping_add(i16::try_from(position).unwrap())
-                    .to_le_bytes(),
-            );
-        }
+        put_heading_clip(&mut image, position);
+        put_heading_trail(&mut image, position);
+        put_muzzle_words(&mut image, position);
     }
-    put(
-        &mut image,
+    put_impact(&mut image);
+    put_pose_lifts(&mut image);
+    image
+}
+
+fn put_tables(image: &mut [u8]) {
+    put_word(image, 0x90, 0xb5bb, 0x9000);
+    put_word(image, 0x90, 0xb609, 0x9002);
+    put_word(image, 0x90, 0x9000, 0);
+    put_word(image, 0x90, 0x9002, 0);
+    put_word(image, 0x93, 0x83c1, 0x9000);
+    put_word(image, 0x93, 0x9000, 0);
+    put_word(image, 0x93, 0x867b, 0x9400);
+    put_word(image, 0x9b, 0xa4b3, 0x9100);
+}
+
+fn put_heading_clip(image: &mut [u8], position: u16) {
+    let clip = advance(0x9200, position.checked_mul(16).unwrap()).unwrap();
+    let picture = advance(0x9500, position.checked_mul(8).unwrap()).unwrap();
+    let [picture_lo, picture_hi] = picture.to_le_bytes();
+    put_word(
+        image,
         0x93,
-        0x9400,
-        &[0xff, 0x7f, 0, 0x95, 255, 0, 0, 0],
+        advance(0x9002, position.checked_mul(2).unwrap()).unwrap(),
+        clip,
     );
-    put(&mut image, 0x93, 0x9408, &[3, 0, 8, 0x95, 2, 7, 0, 0]);
-    put_word(&mut image, 0x93, 0x9410, 0x822f);
+    put(
+        image,
+        0x93,
+        clip,
+        &[
+            0,
+            0,
+            picture_lo,
+            picture_hi,
+            u8::try_from(position).unwrap(),
+            255,
+            0,
+            0,
+        ],
+    );
+    put_word(image, 0x93, advance(clip, 8).unwrap(), 0x8239);
+    put_word(image, 0x93, advance(clip, 10).unwrap(), clip);
+    put(image, 0x93, picture, &[1, 0, 0xf9, 0x81, 0xfe, 0x12, 0x6c]);
+}
+
+fn put_heading_trail(image: &mut [u8], position: u16) {
+    put_word(
+        image,
+        0x9b,
+        advance(0x9100, position.checked_mul(2).unwrap()).unwrap(),
+        advance(0x9200, position.checked_mul(4).unwrap()).unwrap(),
+    );
+    put(
+        image,
+        0x9b,
+        advance(0x9200, position.checked_mul(4).unwrap()).unwrap(),
+        &[u8::try_from(position).unwrap(), 0x80, 0x7f, 0xff],
+    );
+}
+
+fn put_muzzle_words(image: &mut [u8], position: u16) {
+    for MuzzleWord { base, offset } in MUZZLE_WORDS {
+        put(
+            image,
+            0x90,
+            advance(base, position.checked_mul(2).unwrap()).unwrap(),
+            &offset
+                .wrapping_add(i16::try_from(position).unwrap())
+                .to_le_bytes(),
+        );
+    }
+}
+
+fn put_impact(image: &mut [u8]) {
+    put(image, 0x93, 0x9400, &[0xff, 0x7f, 0, 0x95, 255, 0, 0, 0]);
+    put(image, 0x93, 0x9408, &[3, 0, 8, 0x95, 2, 7, 0, 0]);
+    put_word(image, 0x93, 0x9410, 0x822f);
+}
+
+fn put_pose_lifts(image: &mut [u8]) {
     for entry in &map::MAP {
         put(
-            &mut image,
+            image,
             0x91,
             advance(
                 POSE_DEFINITIONS.offset,
@@ -185,7 +200,6 @@ fn fixture() -> Vec<u8> {
             &[0x10, 0xf0],
         );
     }
-    image
 }
 
 #[test]
@@ -205,65 +219,75 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
         ClipEnding::Remove,
         "invented field equality"
     );
-    for WireHeading {
+    for wire in WIRE_HEADINGS {
+        check_invented_heading(&imported, wire);
+    }
+}
+
+fn check_invented_heading(
+    imported: &Imported,
+    WireHeading {
         slot: index,
         direction: heading,
-    } in WIRE_HEADINGS
-    {
-        assert_eq!(
-            imported.places.clips.get(index).map(|clip| clip.id),
-            Some(ClipId::Flight(heading))
-        );
-        let clip = &power.flight[heading];
-        let frame = clip.frames.first().unwrap();
-        assert_eq!(frame.hold.get(), 0, "invented field equality");
-        assert_eq!(
-            frame.radius,
-            Pair {
-                x: Radius(u8::try_from(index).unwrap()),
-                y: Radius(255)
+    }: WireHeading,
+) {
+    let power = &imported.content.power;
+    assert_eq!(
+        imported.places.clips.get(index).map(|clip| clip.id),
+        Some(ClipId::Flight(heading))
+    );
+    let clip = &power.flight[heading];
+    let frame = clip.frames.first().unwrap();
+    assert_eq!(frame.hold.get(), 0, "invented field equality");
+    assert_eq!(
+        frame.radius,
+        Pair {
+            x: Radius(u8::try_from(index).unwrap()),
+            y: Radius(255)
+        },
+        "heading radius"
+    );
+    assert_eq!(
+        clip.end,
+        ClipEnding::RepeatFrom(ClipFrame::new(0, 1).unwrap()),
+        "invented field equality"
+    );
+    assert_eq!(
+        power.trails.get(usize::from(frame.trail_appearance.0)),
+        Some(&TrailAppearance::PowerBeam(TrailOffsets {
+            left: Offset {
+                x: i16::try_from(index).unwrap().checked_sub(4).unwrap(),
+                y: -132
             },
-            "heading radius"
-        );
+            right: Offset { x: 123, y: -5 },
+        })),
+        "invented field equality"
+    );
+    let picture = power.sheet.sprite(frame.picture).unwrap();
+    let entry = picture.entries.first().unwrap();
+    assert_eq!(entry.x, -7, "invented field equality");
+    assert_eq!(entry.y, 254, "invented field equality");
+    check_invented_muzzles(&imported.content.muzzles, index, heading);
+}
+
+fn check_invented_muzzles(muzzles: &[Muzzle], index: usize, heading: FiringDirection) {
+    for muzzle in muzzles {
         assert_eq!(
-            clip.end,
-            ClipEnding::RepeatFrom(ClipFrame::new(0, 1).unwrap()),
+            muzzle.aim,
+            MuzzleAim::PreviousAim,
             "invented field equality"
         );
-        let appearance = power.trails[usize::from(frame.trail_appearance.0)];
+        assert_eq!(muzzle.lift, 240, "invented field equality");
         assert_eq!(
-            appearance,
-            TrailAppearance::PowerBeam(TrailOffsets {
-                left: Offset {
-                    x: i16::try_from(index).unwrap() - 4,
-                    y: -132
-                },
-                right: Offset { x: 123, y: -5 },
-            }),
+            muzzle.stationary[heading].x,
+            i16::try_from(index).unwrap().checked_sub(23).unwrap(),
             "invented field equality"
         );
-        let picture = power.sheet.sprite(frame.picture).unwrap();
-        let entry = picture.entries.first().unwrap();
-        assert_eq!(entry.x, -7, "invented field equality");
-        assert_eq!(entry.y, 254, "invented field equality");
-        for muzzle in &imported.content.muzzles {
-            assert_eq!(
-                muzzle.aim,
-                MuzzleAim::PreviousAim,
-                "invented field equality"
-            );
-            assert_eq!(muzzle.lift, 240, "invented field equality");
-            assert_eq!(
-                muzzle.stationary[heading].x,
-                -23 + i16::try_from(index).unwrap(),
-                "invented field equality"
-            );
-            assert_eq!(
-                muzzle.moving[heading].y,
-                57 + i16::try_from(index).unwrap(),
-                "invented field equality"
-            );
-        }
+        assert_eq!(
+            muzzle.moving[heading].y,
+            i16::try_from(index).unwrap().checked_add(57).unwrap(),
+            "invented field equality"
+        );
     }
 }
 
@@ -558,32 +582,38 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
             "heading clip identity"
         );
         assert_eq!(clip.frames.len(), places.frames.len(), "frame coverage");
-        for (frame, &pointer) in clip.frames.iter().zip(&places.frames) {
+        for (&frame, &pointer) in clip.frames.iter().zip(&places.frames) {
             let source = rom.read(Place::new(0x93, pointer), 8).unwrap();
-            let picture = imported.places.pictures[usize::from(frame.picture.0)];
-            let rebuilt = FrameBytes {
-                hold: frame.hold.get(),
-                picture,
-                radius: frame.radius,
-            }
-            .bytes();
-            let observed = match places.id {
-                ClipId::Impact => 6,
-                ClipId::Flight(_) => 8,
-            };
-            assert_eq!(
-                source.get(..observed),
-                rebuilt.get(..observed),
-                "clip frame reconstruction"
-            );
-            check_trail(
-                rom,
-                power.trails[usize::from(frame.trail_appearance.0)],
-                places.id,
-            );
+            check_frame_bytes(imported, places.id, frame, source);
+            let trail = power.trails.get(usize::from(frame.trail_appearance.0));
+            check_trail(rom, trail.copied().unwrap(), places.id);
         }
         check_clip_end(rom, clip.end, places);
     }
+}
+
+fn check_frame_bytes(imported: &Imported, id: ClipId, frame: Frame, source: &[u8]) {
+    let picture = imported
+        .places
+        .pictures
+        .get(usize::from(frame.picture.0))
+        .copied()
+        .unwrap();
+    let rebuilt = FrameBytes {
+        hold: frame.hold.get(),
+        picture,
+        radius: frame.radius,
+    }
+    .bytes();
+    let observed = match id {
+        ClipId::Impact => 6,
+        ClipId::Flight(_) => 8,
+    };
+    assert_eq!(
+        source.get(..observed),
+        rebuilt.get(..observed),
+        "clip frame reconstruction"
+    );
 }
 
 fn check_trail(rom: Lorom<'_>, trail: TrailAppearance, id: ClipId) {
@@ -655,37 +685,51 @@ fn check_muzzles(rom: Lorom<'_>, content: &Content) {
         let &[_, _, _, aim, lift, _, _, _]: &[u8; 8] = source.try_into().unwrap();
         assert_eq!(muzzle.aim, muzzle_aim(aim).unwrap(), "pose aim");
         assert_eq!(muzzle.lift, lift, "unsigned pose lift");
-        let samples = WIRE_HEADINGS.iter().flat_map(
-            |&WireHeading {
-                 slot: index,
-                 direction: heading,
-             }| {
-                let offset = u16::try_from(index.checked_mul(2).unwrap()).unwrap();
-                [
-                    (muzzle.stationary[heading], 0xc204, 0xc218),
-                    (muzzle.moving[heading], 0xc22c, 0xc240),
-                ]
-                .into_iter()
-                .map(move |(actual, x, y)| (actual, x, y, offset))
-            },
-        );
-        for (actual, x, y, offset) in samples {
-            assert_eq!(
-                actual.x.to_le_bytes(),
-                source_word(rom, 0x90, advance(x, offset).unwrap())
-                    .unwrap()
-                    .to_le_bytes(),
-                "muzzle x"
-            );
-            assert_eq!(
-                actual.y.to_le_bytes(),
-                source_word(rom, 0x90, advance(y, offset).unwrap())
-                    .unwrap()
-                    .to_le_bytes(),
-                "muzzle y"
-            );
+        for wire in &WIRE_HEADINGS {
+            check_heading_muzzle(rom, muzzle, wire);
         }
     }
+}
+
+fn check_heading_muzzle(rom: Lorom<'_>, muzzle: &Muzzle, wire: &WireHeading) {
+    let offset = u16::try_from(wire.slot.checked_mul(2).unwrap()).unwrap();
+    for sample in [
+        MuzzleSample {
+            actual: muzzle.stationary[wire.direction],
+            x: 0xc204,
+            y: 0xc218,
+        },
+        MuzzleSample {
+            actual: muzzle.moving[wire.direction],
+            x: 0xc22c,
+            y: 0xc240,
+        },
+    ] {
+        check_muzzle_sample(rom, &sample, offset);
+    }
+}
+
+struct MuzzleSample {
+    actual: Offset,
+    x: u16,
+    y: u16,
+}
+
+fn check_muzzle_sample(rom: Lorom<'_>, sample: &MuzzleSample, offset: u16) {
+    assert_eq!(
+        sample.actual.x.to_le_bytes(),
+        source_word(rom, 0x90, advance(sample.x, offset).unwrap())
+            .unwrap()
+            .to_le_bytes(),
+        "muzzle x"
+    );
+    assert_eq!(
+        sample.actual.y.to_le_bytes(),
+        source_word(rom, 0x90, advance(sample.y, offset).unwrap())
+            .unwrap()
+            .to_le_bytes(),
+        "muzzle y"
+    );
 }
 
 fn check_pictures(rom: Lorom<'_>, imported: &Imported) {

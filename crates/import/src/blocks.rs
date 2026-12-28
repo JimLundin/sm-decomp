@@ -319,13 +319,21 @@ impl PatternCursor {
         self.at = value.get();
     }
 
-    fn follow(&mut self, next: u16) {
+    fn followed(mut self, next: u16) -> Self {
         let [x, y] = next.to_le_bytes();
         self.offset = Pair {
             x: i16::from(x.cast_signed()),
             y: i16::from(y.cast_signed()),
         };
         self.step_word();
+        self
+    }
+
+    fn cell(&mut self, read: Reader<'_>) -> Result<PatternCell, Refused> {
+        let block = read.word(self.place())?;
+        let cell = pattern_cell(block).ok_or_else(|| read.refused(Why::Unknown))?;
+        self.step_word();
+        Ok(cell)
     }
 
     fn line(&mut self, read: Reader<'_>) -> Result<PatternLine, Refused> {
@@ -342,12 +350,9 @@ impl PatternCursor {
             Ok(())
         }?;
         self.step_word();
-        let mut cells = Vec::with_capacity(usize::from(count));
-        for _ in 0..count {
-            let block = read.word(self.place())?;
-            cells.push(pattern_cell(block).ok_or_else(|| read.refused(Why::Unknown))?);
-            self.step_word();
-        }
+        let cells = (0..count)
+            .map(|_| self.cell(read))
+            .collect::<Result<Vec<PatternCell>, Refused>>()?;
         Ok(PatternLine {
             offset: self.offset,
             direction,
@@ -356,36 +361,63 @@ impl PatternCursor {
     }
 }
 
+const fn becomes(block: u16) -> Option<Becomes> {
+    match block >> TYPE_SHIFT {
+        0x0 => Some(Becomes::Air),
+        0xb => Some(Becomes::Block(ReactsTo::Touches)),
+        0xc => Some(Becomes::Block(ReactsTo::Shots)),
+        0xf => Some(Becomes::Block(ReactsTo::Bombs)),
+        0x5 => Some(Becomes::StandIn(StandInWay::Across)),
+        0xd => Some(Becomes::StandIn(StandInWay::Down)),
+        _ => None,
+    }
+}
+
 fn pattern_cell(block: u16) -> Option<PatternCell> {
-    let becomes = match block >> TYPE_SHIFT {
-        0x0 => Becomes::Air,
-        0xb => Becomes::Block(ReactsTo::Touches),
-        0xc => Becomes::Block(ReactsTo::Shots),
-        0xf => Becomes::Block(ReactsTo::Bombs),
-        0x5 => Becomes::StandIn(StandInWay::Across),
-        0xd => Becomes::StandIn(StandInWay::Down),
-        _ => return None,
-    };
     Some(PatternCell {
-        becomes,
+        becomes: becomes(block)?,
         look: look(block)?,
     })
 }
 
-fn pattern(read: Reader<'_>, at: u16) -> Result<Vec<PatternLine>, Refused> {
-    let mut lines = Vec::new();
-    let mut cursor = PatternCursor {
-        offset: Pair { x: 0, y: 0 },
-        at,
-    };
-    loop {
-        lines.push(cursor.line(read)?);
-        let next = read.word(cursor.place())?;
-        if next == DRAW_END {
-            return Ok(lines);
+struct PatternWalk {
+    cursor: Option<PatternCursor>,
+}
+
+impl PatternWalk {
+    fn next_line(&mut self, read: Reader<'_>) -> Result<Option<PatternLine>, Refused> {
+        match self.cursor.take() {
+            Some(cursor) => self.line_at(cursor, read).map(Some),
+            None => Ok(None),
         }
-        cursor.follow(next);
     }
+
+    fn line_at(
+        &mut self,
+        mut cursor: PatternCursor,
+        read: Reader<'_>,
+    ) -> Result<PatternLine, Refused> {
+        let line = cursor.line(read)?;
+        let next = read.word(cursor.place())?;
+        self.cursor = if next == DRAW_END {
+            None
+        } else {
+            Some(cursor.followed(next))
+        };
+        Ok(line)
+    }
+}
+
+fn pattern(read: Reader<'_>, at: u16) -> Result<Vec<PatternLine>, Refused> {
+    let walk = PatternWalk {
+        cursor: Some(PatternCursor {
+            offset: Pair { x: 0, y: 0 },
+            at,
+        }),
+    };
+    std::iter::repeat(())
+        .scan(walk, |state, ()| state.next_line(read).transpose())
+        .collect()
 }
 
 fn first_wait(read: Reader<'_>, source: Option<u16>) -> Result<Frames, Refused> {
@@ -423,33 +455,51 @@ fn read_next_word(read: Reader<'_>, location: Place) -> Result<u16, Refused> {
 impl Instruction {
     fn read(read: Reader<'_>, location: Place) -> Result<Self, Refused> {
         let word = read.word(location)?;
-        if word == op::GO_TO {
-            read_next_word(read, location).map(Self::Jump)
-        } else if let Some(offer) = crate::audio::block_offer(read, location, word)? {
-            Ok(Self::Advance {
+        match word {
+            op::GO_TO => read_next_word(read, location).map(Self::Jump),
+            _ => Self::after_jump(read, location, word),
+        }
+    }
+
+    fn after_jump(read: Reader<'_>, location: Place, word: u16) -> Result<Self, Refused> {
+        match crate::audio::block_offer(read, location, word)? {
+            Some(offer) => Ok(Self::Advance {
                 step: Step::Signal(offer),
                 bytes: 3,
-            })
-        } else if op::REGROW.contains(&word) {
+            }),
+            None => Self::after_signal(read, location, word),
+        }
+    }
+
+    fn after_signal(read: Reader<'_>, location: Place, word: u16) -> Result<Self, Refused> {
+        if op::REGROW.contains(&word) {
             Ok(Self::Advance {
                 step: Step::Family(OwnStep::Regrow),
                 bytes: 2,
             })
-        } else if word == op::END {
-            Ok(Self::End)
-        } else if word < INSTRUCTION {
-            let hold = content_frames(word).ok_or_else(|| read.refused(Why::Range))?;
-            let draw = read_next_word(read, location)?;
-            Ok(Self::Advance {
-                step: Step::Show {
-                    shows: pattern(read, draw)?,
-                    hold,
-                },
-                bytes: 4,
-            })
         } else {
-            Err(read.refused(Why::Unknown))
+            Self::after_regrow(read, location, word)
         }
+    }
+
+    fn after_regrow(read: Reader<'_>, location: Place, word: u16) -> Result<Self, Refused> {
+        match word {
+            op::END => Ok(Self::End),
+            0..INSTRUCTION => Self::show(read, location, word),
+            _ => Err(read.refused(Why::Unknown)),
+        }
+    }
+
+    fn show(read: Reader<'_>, location: Place, word: u16) -> Result<Self, Refused> {
+        let hold = content_frames(word).ok_or_else(|| read.refused(Why::Range))?;
+        let draw = read_next_word(read, location)?;
+        Ok(Self::Advance {
+            step: Step::Show {
+                shows: pattern(read, draw)?,
+                hold,
+            },
+            bytes: 4,
+        })
     }
 }
 
@@ -457,7 +507,7 @@ struct ScriptWalk {
     seen: Vec<u16>,
     leading: Vec<u16>,
     result: ImportedScript,
-    cursor: u16,
+    cursor: Option<u16>,
 }
 
 impl ScriptWalk {
@@ -466,18 +516,34 @@ impl ScriptWalk {
             seen: Vec::new(),
             leading: Vec::new(),
             result: ImportedScript::EMPTY,
-            cursor,
+            cursor: Some(cursor),
         }
     }
 
-    fn instruction(&mut self, read: Reader<'_>) -> Result<Instruction, Refused> {
-        let cursor = self.cursor;
+    fn turn(&mut self, read: Reader<'_>) -> Option<Result<(), Refused>> {
+        self.cursor.map(|cursor| self.take_turn(cursor, read))
+    }
+
+    fn take_turn(&mut self, cursor: u16, read: Reader<'_>) -> Result<(), Refused> {
+        self.instruction(cursor, read)
+            .map(|instruction| self.on(cursor, instruction))
+    }
+
+    fn instruction(&mut self, cursor: u16, read: Reader<'_>) -> Result<Instruction, Refused> {
         if self.seen.contains(&cursor) {
             Err(read.refused(Why::Layout))
         } else {
             self.seen.push(cursor);
             self.leading.push(cursor);
             Instruction::read(read, Place::new(PLM_BANK, cursor))
+        }
+    }
+
+    fn on(&mut self, cursor: u16, instruction: Instruction) {
+        match instruction {
+            Instruction::Jump(destination) => self.cursor = Some(destination),
+            Instruction::Advance { step, bytes } => self.advance(cursor, step, bytes),
+            Instruction::End => self.finish(),
         }
     }
 
@@ -490,31 +556,24 @@ impl ScriptWalk {
         positions.push(core::mem::take(&mut self.leading));
     }
 
-    fn advance(&mut self, step: Step<Blocks>, bytes: u16) {
+    fn advance(&mut self, cursor: u16, step: Step<Blocks>, bytes: u16) {
         self.append(step);
-        let types::bounded::Sum { value, carry: _ } = types::bounded::add_words(self.cursor, bytes);
-        self.cursor = value.get();
+        let types::bounded::Sum { value, carry: _ } = types::bounded::add_words(cursor, bytes);
+        self.cursor = Some(value.get());
     }
 
-    const fn jump(&mut self, destination: u16) {
-        self.cursor = destination;
-    }
-
-    fn finish(mut self) -> ImportedScript {
+    fn finish(&mut self) {
         self.append(Step::End);
-        self.result
+        self.cursor = None;
     }
 }
 
 fn script(read: Reader<'_>, at: u16) -> Result<ImportedScript, Refused> {
     let mut walk = ScriptWalk::start(at);
-    loop {
-        match walk.instruction(read)? {
-            Instruction::Jump(destination) => walk.jump(destination),
-            Instruction::Advance { step, bytes } => walk.advance(step, bytes),
-            Instruction::End => return Ok(walk.finish()),
-        }
-    }
+    std::iter::repeat(())
+        .scan(&mut walk, |state, ()| state.turn(read))
+        .collect::<Result<(), Refused>>()?;
+    Ok(walk.result)
 }
 
 fn list(read: Reader<'_>, plm: u16) -> Result<u16, Refused> {
@@ -562,87 +621,144 @@ fn by_bts(
     Ok(plms)
 }
 
+struct AreaTables {
+    special: [Option<Mark>; BTS_KEY_COUNT],
+    special_bombed: [OtherMetAs; BTS_KEY_COUNT],
+    shootable: [Option<Mark>; BTS_KEY_COUNT],
+    inside: [Inside; BTS_KEY_COUNT],
+}
+
+impl AreaTables {
+    fn read(read: Reader<'_>, places: &Places, area: u16) -> Result<Self, Refused> {
+        Ok(Self {
+            special: special(read, places, area)?,
+            special_bombed: special_bombed(read, area)?,
+            shootable: shootable(read, places, area)?,
+            inside: inside(read, area)?,
+        })
+    }
+}
+
+fn special(
+    read: Reader<'_>,
+    places: &Places,
+    area: u16,
+) -> Result<[Option<Mark>; BTS_KEY_COUNT], Refused> {
+    let special = by_bts(
+        read,
+        BtsTable {
+            address: table::SPECIAL,
+            entries: 0x50,
+        },
+        BtsTable {
+            address: table::SPECIAL_AREAS,
+            entries: 0x10,
+        },
+        area,
+    )?;
+    Ok(special.map(|plm| plm.and_then(|entry| special_mark(places, entry))))
+}
+
+fn special_mark(places: &Places, entry: u16) -> Option<Mark> {
+    match entry {
+        SCROLL_TOUCH => Some(Mark::Scroll),
+        _ => places.mark_of(entry, MetAs::Crumble),
+    }
+}
+
+fn special_bombed(read: Reader<'_>, area: u16) -> Result<[OtherMetAs; BTS_KEY_COUNT], Refused> {
+    let bombed = by_bts(
+        read,
+        BtsTable {
+            address: table::SPECIAL_BOMBED,
+            entries: 0x50,
+        },
+        BtsTable {
+            address: table::SPECIAL_BOMBED_AREAS,
+            entries: 0x08,
+        },
+        area,
+    )?;
+    Ok(bombed.map(bombed_family))
+}
+
+fn bombed_family(plm: Option<u16>) -> OtherMetAs {
+    if NOTHING.iter().any(|&kind| plm == Some(kind)) {
+        OtherMetAs::Crumble
+    } else {
+        OtherMetAs::NoFamily
+    }
+}
+
+fn shootable(
+    read: Reader<'_>,
+    places: &Places,
+    area: u16,
+) -> Result<[Option<Mark>; BTS_KEY_COUNT], Refused> {
+    let shootable = by_bts(
+        read,
+        BtsTable {
+            address: table::SHOOTABLE,
+            entries: 0x50,
+        },
+        BtsTable {
+            address: table::SHOOTABLE_AREAS,
+            entries: 0x08,
+        },
+        area,
+    )?;
+    Ok(shootable.map(|plm| plm.and_then(|entry| places.mark_of(entry, MetAs::Shot))))
+}
+
+fn inside(read: Reader<'_>, area: u16) -> Result<[Inside; BTS_KEY_COUNT], Refused> {
+    let inside = by_bts(
+        read,
+        BtsTable {
+            address: 0,
+            entries: 0,
+        },
+        BtsTable {
+            address: table::INSIDE_AREAS,
+            entries: 0x10,
+        },
+        area,
+    )?;
+    Ok(inside.map(inside_place))
+}
+
+fn inside_place(plm: Option<u16>) -> Inside {
+    if INSIDE_NOTHING.iter().any(|&kind| plm == Some(kind)) {
+        Inside::HoldsPlace
+    } else {
+        Inside::HoldsNoPlace
+    }
+}
+
+fn bombable(read: Reader<'_>, places: &Places, index: u16) -> Result<Mark, Refused> {
+    let plm = read.word(Place::new(
+        COLLISION_BANK,
+        table::BOMBABLE.wrapping_add(index.wrapping_mul(2)),
+    ))?;
+    Ok(places
+        .mark_of(plm, MetAs::Bomb)
+        .unwrap_or(Mark::Other(OtherMetAs::NoFamily)))
+}
+
 fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> {
-    let mut tables = Tables::default();
-    for area in (0_u16..).take(AREAS) {
-        let special = by_bts(
-            read,
-            BtsTable {
-                address: table::SPECIAL,
-                entries: 0x50,
-            },
-            BtsTable {
-                address: table::SPECIAL_AREAS,
-                entries: 0x10,
-            },
-            area,
-        )?;
-        tables.special.push(special.map(|plm| {
-            plm.and_then(|entry| match entry {
-                SCROLL_TOUCH => Some(Mark::Scroll),
-                _ => places.mark_of(entry, MetAs::Crumble),
-            })
-        }));
-        let bombed = by_bts(
-            read,
-            BtsTable {
-                address: table::SPECIAL_BOMBED,
-                entries: 0x50,
-            },
-            BtsTable {
-                address: table::SPECIAL_BOMBED_AREAS,
-                entries: 0x08,
-            },
-            area,
-        )?;
-        tables.special_bombed.push(bombed.map(|plm| match plm {
-            Some(kind) if NOTHING.contains(&kind) => OtherMetAs::Crumble,
-            _ => OtherMetAs::NoFamily,
-        }));
-        let shootable = by_bts(
-            read,
-            BtsTable {
-                address: table::SHOOTABLE,
-                entries: 0x50,
-            },
-            BtsTable {
-                address: table::SHOOTABLE_AREAS,
-                entries: 0x08,
-            },
-            area,
-        )?;
-        tables
-            .shootable
-            .push(shootable.map(|plm| plm.and_then(|entry| places.mark_of(entry, MetAs::Shot))));
-        let inside = by_bts(
-            read,
-            BtsTable {
-                address: 0,
-                entries: 0,
-            },
-            BtsTable {
-                address: table::INSIDE_AREAS,
-                entries: 0x10,
-            },
-            area,
-        )?;
-        tables.inside.push(inside.map(|plm| match plm {
-            Some(kind) if INSIDE_NOTHING.contains(&kind) => Inside::HoldsPlace,
-            _ => Inside::HoldsNoPlace,
-        }));
-    }
-    for index in 0..u16::from(table::BOMBABLE_ENTRIES) {
-        let plm = read.word(Place::new(
-            COLLISION_BANK,
-            table::BOMBABLE.wrapping_add(index.wrapping_mul(2)),
-        ))?;
-        tables.bombable.push(
-            places
-                .mark_of(plm, MetAs::Bomb)
-                .unwrap_or(Mark::Other(OtherMetAs::NoFamily)),
-        );
-    }
-    Ok(tables)
+    let areas = (0_u16..)
+        .take(AREAS)
+        .map(|area| AreaTables::read(read, places, area))
+        .collect::<Result<Vec<AreaTables>, Refused>>()?;
+    let bombable = (0..u16::from(table::BOMBABLE_ENTRIES))
+        .map(|index| bombable(read, places, index))
+        .collect::<Result<Vec<Mark>, Refused>>()?;
+    Ok(Tables {
+        special: areas.iter().map(|area| area.special).collect(),
+        special_bombed: areas.iter().map(|area| area.special_bombed).collect(),
+        shootable: areas.iter().map(|area| area.shootable).collect(),
+        inside: areas.iter().map(|area| area.inside).collect(),
+        bombable,
+    })
 }
 
 pub struct PlacedReactions {
@@ -655,41 +771,75 @@ pub fn load(rom: Lorom<'_>) -> Result<Reactions, Refused> {
 }
 
 pub fn load_with_places(rom: Lorom<'_>) -> Result<PlacedReactions, Refused> {
-    let mut places = Places::default();
-    for (entry, index) in ENTRIES.iter().zip(0..=u16::MAX) {
-        let id = ReactionId(index);
-        if let Some(plm) = entry.touched {
-            places.plms.push(PlmReaction {
-                plm,
-                runs: Runs::Script(id, Script::Touched),
-            });
-        }
-        places.plms.push(PlmReaction {
+    let plms = Places {
+        plms: plm_reactions(),
+        positions: Vec::new(),
+    };
+    let tables = resolve_tables(Reader::new(rom, "block collision tables"), &plms)?;
+    let loaded = ENTRIES
+        .iter()
+        .map(|entry| load_entry(rom, entry))
+        .collect::<Result<Vec<LoadedEntry>, Refused>>()?;
+    let positions = loaded.iter().map(|entry| entry.positions.clone()).collect();
+    let all = loaded.into_iter().map(|entry| entry.reaction).collect();
+    Ok(PlacedReactions {
+        reactions: Reactions::new(all, tables),
+        places: Places {
+            plms: plms.plms,
+            positions,
+        },
+    })
+}
+
+fn plm_reactions() -> Vec<PlmReaction> {
+    let scripted = ENTRIES
+        .iter()
+        .zip(0..=u16::MAX)
+        .flat_map(|(entry, index)| entry_plms(entry, ReactionId(index)));
+    let revealed = [REVEAL_1X1, REVEAL_2X1, REVEAL_1X2, REVEAL_2X2, REVEAL_SPEED]
+        .into_iter()
+        .map(|plm| PlmReaction {
+            plm,
+            runs: Runs::RevealedOfMark,
+        });
+    let held = NOTHING
+        .into_iter()
+        .chain([SCROLL_TOUCH])
+        .map(|plm| PlmReaction {
+            plm,
+            runs: Runs::Hold,
+        });
+    scripted.chain(revealed).chain(held).collect()
+}
+
+fn entry_plms(entry: &Entry, id: ReactionId) -> Vec<PlmReaction> {
+    entry
+        .touched
+        .map(|plm| PlmReaction {
+            plm,
+            runs: Runs::Script(id, Script::Touched),
+        })
+        .into_iter()
+        .chain([PlmReaction {
             plm: entry.plm,
             runs: Runs::Script(id, Script::Broken),
-        });
-    }
-    places.plms.extend(
-        [REVEAL_1X1, REVEAL_2X1, REVEAL_1X2, REVEAL_2X2, REVEAL_SPEED]
-            .into_iter()
-            .map(|plm| PlmReaction {
-                plm,
-                runs: Runs::RevealedOfMark,
-            })
-            .chain(
-                NOTHING
-                    .into_iter()
-                    .chain([SCROLL_TOUCH])
-                    .map(|plm| PlmReaction {
-                        plm,
-                        runs: Runs::Hold,
-                    }),
-            ),
-    );
-    let tables = resolve_tables(Reader::new(rom, "block collision tables"), &places)?;
-    let mut all = Vec::with_capacity(ENTRIES.len());
-    for entry in &ENTRIES {
-        let read = Reader::new(rom, entry.name);
+        }])
+        .collect()
+}
+
+struct LoadedEntry {
+    reaction: Reaction,
+    positions: [Vec<Vec<u16>>; 3],
+}
+
+struct EntryScripts {
+    broken: ImportedScript,
+    touched: ImportedScript,
+    revealed: ImportedScript,
+}
+
+impl EntryScripts {
+    fn read(read: Reader<'_>, entry: &Entry) -> Result<Self, Refused> {
         let read_script = |kind, plm| {
             let name = format!("{} {kind}", entry.name);
             let record_reader = read.record(&name);
@@ -708,51 +858,62 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<PlacedReactions, Refused> {
                 script(read.record(&name), at)?
             }
         };
-        if entry.setup.family == Family::Bomb
-            && !matches!(broken.program.0.first(), Some(Step::Signal(_)))
-        {
-            Err(read.refused(Why::Layout))
-        } else {
-            Ok(())
-        }?;
-        let whole_look = match entry.setup.whole_look {
-            Some(at) => Some(
-                whole_look(read.word(Place::new(PLM_BANK, at))?)
-                    .ok_or_else(|| read.refused(Why::Layout))?,
-            ),
-            None => None,
-        };
-        let mut scripts = EnumMap::from_fn(|_| Program(Vec::new()));
-        scripts[Script::Broken] = broken.program;
-        scripts[Script::Revealed] = revealed.program;
-        scripts[Script::Touched] = touched.program;
-        let rows = tilemap::block_program::Reaction {
-            family: entry.setup.family,
-            whole_look,
-            first_wait: first_wait(read, entry.setup.first_wait)?,
-            scripts,
-        };
-        if whole_look.is_none()
-            && [Script::Broken, Script::Revealed, Script::Touched]
-                .into_iter()
-                .any(|script| rows.regrows(script))
-        {
-            Err(read.refused(Why::Layout))
-        } else {
-            Ok(())
-        }?;
-        let admitted = rows.admit([]).map_err(|_| read.refused(Why::Range))?;
-        all.push(Reaction {
+        Ok(Self {
+            broken,
+            touched,
+            revealed,
+        })
+    }
+}
+
+fn entry_whole_look(read: Reader<'_>, entry: &Entry) -> Result<Option<Picture>, Refused> {
+    match entry.setup.whole_look {
+        Some(at) => Some(
+            whole_look(read.word(Place::new(PLM_BANK, at))?)
+                .ok_or_else(|| read.refused(Why::Layout)),
+        )
+        .transpose(),
+        None => Ok(None),
+    }
+}
+
+fn load_entry(rom: Lorom<'_>, entry: &Entry) -> Result<LoadedEntry, Refused> {
+    let read = Reader::new(rom, entry.name);
+    let EntryScripts {
+        broken,
+        touched,
+        revealed,
+    } = EntryScripts::read(read, entry)?;
+    if entry.setup.family == Family::Bomb
+        && !matches!(broken.program.0.first(), Some(Step::Signal(_)))
+    {
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok(())
+    }?;
+    let whole_look = entry_whole_look(read, entry)?;
+    let rows = tilemap::block_program::Reaction {
+        family: entry.setup.family,
+        whole_look,
+        first_wait: first_wait(read, entry.setup.first_wait)?,
+        scripts: EnumMap::from_array([broken.program, revealed.program, touched.program]),
+    };
+    if whole_look.is_none()
+        && [Script::Broken, Script::Revealed, Script::Touched]
+            .into_iter()
+            .any(|script| rows.regrows(script))
+    {
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok(())
+    }?;
+    let admitted = rows.admit([]).map_err(|_| read.refused(Why::Range))?;
+    Ok(LoadedEntry {
+        reaction: Reaction {
             name: entry.name.to_owned(),
             rows: admitted,
-        });
-        places
-            .positions
-            .push([broken.positions, revealed.positions, touched.positions]);
-    }
-    Ok(PlacedReactions {
-        reactions: Reactions::new(all, tables),
-        places,
+        },
+        positions: [broken.positions, revealed.positions, touched.positions],
     })
 }
 
