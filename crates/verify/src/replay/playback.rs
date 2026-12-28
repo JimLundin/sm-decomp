@@ -247,6 +247,14 @@ struct NativeHold {
     duration: u16,
 }
 
+impl NativeHold {
+    fn progress(&self, remaining: u16) -> i64 {
+        i64::from(self.elapsed_before)
+            .saturating_add(i64::from(self.duration.saturating_sub(remaining)))
+            .saturating_add(1)
+    }
+}
+
 struct NativeTail {
     pointer: u16,
     elapsed: u32,
@@ -302,11 +310,7 @@ impl NativeTimeline {
         self.holds
             .iter()
             .find(|hold| hold.next_pointer == pointer && (1..=hold.duration).contains(&remaining))
-            .map(|hold| {
-                i64::from(hold.elapsed_before)
-                    .saturating_add(i64::from(hold.duration.saturating_sub(remaining)))
-                    .saturating_add(1)
-            })
+            .map(|hold| hold.progress(remaining))
             .ok_or_else(|| data_failure(None, "native playback progress"))
     }
 }

@@ -350,12 +350,14 @@ fn shot_pictures(rom: Lorom<'_>, flight: u16) -> Result<Vec<ShotPicture>, Outcom
     }
     pictures
         .into_iter()
-        .map(|pointer| {
-            let map = import::spritemap::load(rom, RomAddress::new(SPRITES, pointer))
-                .map_err(|_| data_failure(None, "independent impact picture source"))?;
-            Ok(ShotPicture { pointer, map })
-        })
+        .map(|pointer| shot_picture(rom, pointer))
         .collect()
+}
+
+fn shot_picture(rom: Lorom<'_>, pointer: u16) -> Result<ShotPicture, Outcome> {
+    let map = import::spritemap::load(rom, RomAddress::new(SPRITES, pointer))
+        .map_err(|_| data_failure(None, "independent impact picture source"))?;
+    Ok(ShotPicture { pointer, map })
 }
 
 fn slot_index(values: &[u16], value: u16) -> Option<u16> {

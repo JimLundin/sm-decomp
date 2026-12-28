@@ -448,12 +448,15 @@ fn room_content(
     content: &ordinary::Content,
     intake: game::content::RoomIntake,
 ) -> Result<game::production::RoomAdmission, Outcome> {
-    game::production::RoomAdmission::from_cartridge(&content.assets, intake).map_err(|fault| {
-        data_failure(
-            None,
-            &format!("room content {}", crate::replay::failure_text(&fault)),
-        )
-    })
+    game::production::RoomAdmission::from_cartridge(&content.assets, intake)
+        .map_err(|fault| room_failure(&fault))
+}
+
+fn room_failure(fault: &game::content::ImportFault) -> Outcome {
+    data_failure(
+        None,
+        &format!("room content {}", crate::replay::failure_text(fault)),
+    )
 }
 
 enum Start<'a> {

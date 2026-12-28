@@ -253,14 +253,19 @@ pub(crate) fn played_observations(
             player::movement::Direction::Up,
             player::movement::Direction::Down,
         ]
-        .map(|direction| {
-            Observation::quantity(
-                movement::travel_field(direction),
-                travelled(movement, direction),
-            )
-        }),
+        .map(|direction| travel_observation(movement, direction)),
     );
     Ok(fields)
+}
+
+fn travel_observation(
+    outcome: Option<&player::movement::Outcome>,
+    direction: player::movement::Direction,
+) -> Observation {
+    Observation::quantity(
+        movement::travel_field(direction),
+        travelled(outcome, direction),
+    )
 }
 
 fn travelled(

@@ -190,6 +190,13 @@ fn index(value: usize) -> Result<u16, Outcome> {
     u16::try_from(value).map_err(|_| data_failure(None, "intro missile index or count"))
 }
 
+const fn is_sound(event: &projectiles::Event) -> bool {
+    matches!(
+        event,
+        projectiles::Event::FireSound { .. } | projectiles::Event::ImpactSound { .. }
+    )
+}
+
 fn shot(shot: &projectiles::ShotState) -> Result<Shot, Outcome> {
     Ok(match shot {
         &projectiles::ShotState::Free {
@@ -261,17 +268,7 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Result<Vec<Observation>,
             .filter(|&event| event == &projectiles::Event::MissileDebit)
             .count(),
     )?;
-    let sound = index(
-        events
-            .clone()
-            .filter(|event| {
-                matches!(
-                    event,
-                    projectiles::Event::FireSound { .. } | projectiles::Event::ImpactSound { .. }
-                )
-            })
-            .count(),
-    )?;
+    let sound = index(events.clone().filter(|event| is_sound(event)).count())?;
     let puffs = events
         .filter_map(|event| match event {
             &projectiles::Event::PuffRequest { slot, centre, .. } => {

@@ -283,18 +283,20 @@ fn backed_grid(wram: &[u8]) -> Result<CollisionGrid, Outcome> {
     })
 }
 
+fn cell_reading(cell: &types::room_cell::RoomCell) -> Result<CellReading, Outcome> {
+    let mark = cell::packed_mark(&cell.mark, None)
+        .ok_or_else(|| data_failure(None, "intro room cell mark"))?;
+    Ok(CellReading {
+        word: cell::word(cell.kind, cell.look),
+        mark,
+    })
+}
+
 fn grid(grid: &CollisionGrid) -> Result<Vec<Observation>, Outcome> {
     let cells = grid
         .cells
         .iter()
-        .map(|cell| {
-            let mark = cell::packed_mark(&cell.mark, None)
-                .ok_or_else(|| data_failure(None, "intro room cell mark"))?;
-            Ok(CellReading {
-                word: cell::word(cell.kind, cell.look),
-                mark,
-            })
-        })
+        .map(cell_reading)
         .collect::<Result<Vec<_>, Outcome>>()?;
     Ok(grid_fields(grid.size, cells))
 }

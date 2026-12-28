@@ -147,11 +147,18 @@ impl Maintenance {
         ];
         Ok(fields
             .into_iter()
-            .chain(cut.gauge_words.iter().enumerate().map(|(index, &word)| {
-                Observation::quantity(format!("hud.gauge.word.{index}"), i64::from(word))
-            }))
+            .chain(
+                cut.gauge_words
+                    .iter()
+                    .enumerate()
+                    .map(|(index, &word)| gauge_word(index, word)),
+            )
             .collect())
     }
+}
+
+fn gauge_word(index: usize, word: u16) -> Observation {
+    Observation::quantity(format!("hud.gauge.word.{index}"), i64::from(word))
 }
 
 #[cfg(test)]
