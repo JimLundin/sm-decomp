@@ -13,8 +13,8 @@ use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite};
 use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
 use serde::Deserialize;
 use sound::{
-    CueAllowance, CueId, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion, EffectOffer,
-    EffectSender, OfferCurrent, SoundGroup, SoundsWaiting,
+    CueAllowance, CueId, EffectBank, EffectBankRow, EffectBatch, EffectDisposition, EffectOccasion,
+    EffectOffer, EffectSender, OfferCurrent, SoundGroup, SoundsWaiting,
 };
 use std::collections::VecDeque;
 use std::iter::repeat_n;
@@ -125,6 +125,18 @@ fn vectors() -> FrameVectors {
 #[test]
 fn recorded_windows_keep_their_roles_and_masks() {
     let recorded = vectors().recorded;
+    check_window_shapes(&recorded);
+    let [running, release, distinct, equal] = recorded
+        .as_array::<4>()
+        .expect("expected four recorded windows");
+
+    let length = running.last.checked_sub(running.first).map(|span| span + 1);
+    check_running_window(running, length);
+    check_release_window(release, running);
+    check_map_cuts(distinct, equal);
+}
+
+fn check_window_shapes(recorded: &[Recorded]) {
     let shapes = Vec::from_iter(recorded.iter().map(|row| {
         let ordinary = [row.holds, row.advances, row.contact, row.wrap];
         (
@@ -169,12 +181,10 @@ fn recorded_windows_keep_their_roles_and_masks() {
         ],
         "labels, masks, distinctions and the fields each window carries"
     );
-    let [running, release, distinct, equal] = recorded
-        .as_array::<4>()
-        .expect("expected four recorded windows");
+}
 
+fn check_running_window(running: &Recorded, length: Option<u32>) {
     let window = running.first..=running.last;
-    let length = running.last.checked_sub(running.first).map(|span| span + 1);
     assert!(
         window.contains(&running.contact.unwrap()),
         "R-running: contact"
@@ -188,7 +198,9 @@ fn recorded_windows_keep_their_roles_and_masks() {
         length,
         "R-running: they fill its window"
     );
+}
 
+fn check_release_window(release: &Recorded, running: &Recorded) {
     assert!(
         release.first < release.last,
         "R-running-release: a consecutive range"
@@ -197,7 +209,9 @@ fn recorded_windows_keep_their_roles_and_masks() {
         release.first > running.last || release.last < running.first,
         "R-running-release: its own range"
     );
+}
 
+fn check_map_cuts(distinct: &Recorded, equal: &Recorded) {
     for cut in [distinct, equal] {
         assert_eq!(
             cut.first, cut.last,
@@ -389,44 +403,48 @@ fn admitted_frames_route_the_exact_early_and_completed_samples() {
         .iter()
         .filter(|row| row.candidate == Candidate::Installs)
     {
-        let id = &row.id;
-        let early = at(row.early_position.unwrap(), EARLY_FRACTION);
-        let completed = at(row.completed_position.unwrap(), COMPLETED_FRACTION);
-        let state = upright_from(at(row.previous_position, 0), Action::Running);
-        let report = reported(&state, early, completed);
-        let mut player_turns = 0;
-        let frame = RunningFrame {
-            player: CountedPlayerTurn {
-                turn: ReportedTurn(report.clone()),
-                player_turns: &mut player_turns,
-            },
-            map: row.map,
-        };
-        let running = frame
-            .run(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
-            .unwrap();
-
-        assert_eq!(
-            player_turns, 1,
-            "{id} ({}, entries {:?}) gets one player turn",
-            row.source, row.entries
-        );
-        let map = row.map_position.map(|place| at(place, EARLY_FRACTION));
-        assert_eq!(
-            running.mini_map(),
-            map,
-            "{id}: the early sample, fractions kept"
-        );
-        let camera = at(row.camera_position_input.unwrap(), COMPLETED_FRACTION);
-        assert_eq!(
-            running.camera().samus.position,
-            camera,
-            "{id}: completed position"
-        );
-        let motion = running.camera().outcome.as_ref().unwrap();
-        assert_eq!(motion.position_after_moves, early, "{id}: completed motion");
-        assert_eq!(running.into_candidate(), report, "{id}: candidate");
+        check_admitted_frame(row);
     }
+}
+
+fn check_admitted_frame(row: &Constructed) {
+    let id = &row.id;
+    let early = at(row.early_position.unwrap(), EARLY_FRACTION);
+    let completed = at(row.completed_position.unwrap(), COMPLETED_FRACTION);
+    let state = upright_from(at(row.previous_position, 0), Action::Running);
+    let report = reported(&state, early, completed);
+    let mut player_turns = 0;
+    let frame = RunningFrame {
+        player: CountedPlayerTurn {
+            turn: ReportedTurn(report.clone()),
+            player_turns: &mut player_turns,
+        },
+        map: row.map,
+    };
+    let running = frame
+        .run(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
+        .unwrap();
+
+    assert_eq!(
+        player_turns, 1,
+        "{id} ({}, entries {:?}) gets one player turn",
+        row.source, row.entries
+    );
+    let map = row.map_position.map(|place| at(place, EARLY_FRACTION));
+    assert_eq!(
+        running.mini_map(),
+        map,
+        "{id}: the early sample, fractions kept"
+    );
+    let camera = at(row.camera_position_input.unwrap(), COMPLETED_FRACTION);
+    assert_eq!(
+        running.camera().samus.position,
+        camera,
+        "{id}: completed position"
+    );
+    let motion = running.camera().outcome.as_ref().unwrap();
+    assert_eq!(motion.position_after_moves, early, "{id}: completed motion");
+    assert_eq!(running.into_candidate(), report, "{id}: candidate");
 }
 
 #[test]
@@ -534,6 +552,44 @@ fn spin_bank() -> EffectBank {
     .unwrap()
 }
 
+fn sender_with(bank: &EffectBank, cue: CueId, waiting: u8) -> EffectSender {
+    let mut sender = EffectSender::new(bank, OfferCurrent::ENABLED);
+    for _ in 0..waiting {
+        let _ = sender.offer(EffectOffer::usual(cue)).unwrap();
+    }
+    sender
+}
+
+fn spin_touchdown(landing: &PlayerReport) -> EffectOffer {
+    let movement = landing.outcome.as_ref().unwrap();
+    assert_eq!(
+        landing.figure.pose.action,
+        Action::Landing(LandedFrom::Spin)
+    );
+    assert_eq!(
+        movement.floor_response,
+        Some(FloorResponse {
+            kind: FloorResponseKind::UprightTouchdown,
+            speed: VerticalSpeed(types::px(Wrapping(4))),
+        })
+    );
+    let &[touchdown] = movement.touchdown_requests.as_slice() else {
+        panic!(
+            "one touchdown request expected, got {:?}",
+            movement.touchdown_requests
+        );
+    };
+    assert_eq!(touchdown, TOUCHDOWN_SPIN_END);
+    touchdown
+}
+
+fn assert_airborne_unspin(airborne: &PlayerReport) {
+    let airborne_motion = airborne.outcome.as_ref().unwrap();
+    assert_eq!(airborne.figure.pose.action, Action::Jumping);
+    assert_eq!(airborne_motion.floor_response, None);
+    assert_eq!(airborne_motion.touchdown_requests, []);
+}
+
 fn drawing_spin_end(report: &PlayerReport) -> EffectOffer {
     assert_eq!(report.appearance.kept_action, Action::Spinning);
     let drawing = report.sound_offers.drawing.unwrap();
@@ -555,85 +611,84 @@ fn assert_spin_queue(sender: &EffectSender, waiting: u8, added: usize, stage: &s
 
 #[test]
 fn touchdown_and_drawing_keep_separate_spin_end_allowances() {
-    let clips = Clips::striding();
-    let rules = MovementRules::default();
     let bank = spin_bank();
     let platform = Floor::new(Some(12));
     let air = Floor::new(None);
-    let state = falling_spinner(energy());
 
     for (waiting, touchdown_added, landing_added, airborne_added) in
         [(5, 1, 2, 1), (6, 0, 1, 1), (14, 0, 1, 1), (15, 0, 0, 0)]
     {
-        let mut airborne_sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
-        for _ in 0..waiting {
-            let _ = airborne_sender
-                .offer(EffectOffer::usual(CueId::PlainSpin))
-                .unwrap();
-        }
-        let mut landing_sender = airborne_sender.clone();
+        let counts = SpinCounts {
+            waiting,
+            touchdown_added,
+            landing_added,
+            airborne_added,
+        };
+        let airborne_sender = sender_with(&bank, CueId::PlainSpin, waiting);
         let inputs = PlayerFrame {
             held: Buttons::default(),
             ..running_right()
         };
-
-        let landing = player(&state, &platform.world(), clips.content(&platform, &rules))
-            .turn(&inputs, BoostSound::Observed(SoundsWaiting::NONE))
-            .unwrap();
-        let movement = landing.outcome.as_ref().unwrap();
-        assert_eq!(
-            landing.figure.pose.action,
-            Action::Landing(LandedFrom::Spin)
-        );
-        assert_eq!(
-            movement.floor_response,
-            Some(FloorResponse {
-                kind: FloorResponseKind::UprightTouchdown,
-                speed: VerticalSpeed(types::px(Wrapping(4))),
-            })
-        );
-        let &[touchdown] = movement.touchdown_requests.as_slice() else {
-            panic!(
-                "one touchdown request expected, got {:?}",
-                movement.touchdown_requests
-            );
-        };
-        assert_eq!(touchdown, TOUCHDOWN_SPIN_END);
-        let _ = landing_sender.offer(touchdown).unwrap();
-
-        assert_spin_queue(&landing_sender, waiting, touchdown_added, "after touchdown");
-
-        let drawing = drawing_spin_end(&landing);
-        let _ = landing_sender.offer(drawing).unwrap();
-        assert_spin_queue(
-            &landing_sender,
-            waiting,
-            landing_added,
-            "after drawing the landing",
-        );
+        let landing = spin_turn(&platform, &inputs);
+        check_spin_landing(airborne_sender.clone(), counts, &landing);
 
         let unspin = PlayerFrame {
             held: types::button::SHOOT,
             pressed: types::button::SHOOT,
             ..inputs
         };
-        let airborne = player(&state, &air.world(), clips.content(&air, &rules))
-            .turn(&unspin, BoostSound::Observed(SoundsWaiting::NONE))
-            .unwrap();
-        let airborne_motion = airborne.outcome.as_ref().unwrap();
-        assert_eq!(airborne.figure.pose.action, Action::Jumping);
-        assert_eq!(airborne_motion.floor_response, None);
-        assert_eq!(airborne_motion.touchdown_requests, []);
-
-        let airborne_drawing = drawing_spin_end(&airborne);
-        let _ = airborne_sender.offer(airborne_drawing).unwrap();
-        assert_spin_queue(
-            &airborne_sender,
-            waiting,
-            airborne_added,
-            "after drawing the airborne unspin",
-        );
+        let airborne = spin_turn(&air, &unspin);
+        check_airborne_unspin(airborne_sender, counts, &airborne);
     }
+}
+
+#[derive(Clone, Copy)]
+struct SpinCounts {
+    waiting: u8,
+    touchdown_added: usize,
+    landing_added: usize,
+    airborne_added: usize,
+}
+
+fn spin_turn(floor: &Floor, inputs: &PlayerFrame) -> PlayerReport {
+    let clips = Clips::striding();
+    let rules = MovementRules::default();
+    let state = falling_spinner(energy());
+    player(&state, &floor.world(), clips.content(floor, &rules))
+        .turn(inputs, BoostSound::Observed(SoundsWaiting::NONE))
+        .unwrap()
+}
+
+fn check_spin_landing(mut sender: EffectSender, counts: SpinCounts, landing: &PlayerReport) {
+    let touchdown = spin_touchdown(landing);
+    let _ = sender.offer(touchdown).unwrap();
+    assert_spin_queue(
+        &sender,
+        counts.waiting,
+        counts.touchdown_added,
+        "after touchdown",
+    );
+
+    let drawing = drawing_spin_end(landing);
+    let _ = sender.offer(drawing).unwrap();
+    assert_spin_queue(
+        &sender,
+        counts.waiting,
+        counts.landing_added,
+        "after drawing the landing",
+    );
+}
+
+fn check_airborne_unspin(mut sender: EffectSender, counts: SpinCounts, airborne: &PlayerReport) {
+    assert_airborne_unspin(airborne);
+    let airborne_drawing = drawing_spin_end(airborne);
+    let _ = sender.offer(airborne_drawing).unwrap();
+    assert_spin_queue(
+        &sender,
+        counts.waiting,
+        counts.airborne_added,
+        "after drawing the airborne unspin",
+    );
 }
 
 struct ContactSound {
@@ -677,40 +732,23 @@ fn assert_boost(report: &PlayerReport, first_hold: Hold, laps_left: Laps) {
 #[test]
 fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
     let bank = boost_bank();
-    let mut sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
-    for _ in 0..2 {
-        let _ = sender.offer(EffectOffer::usual(CueId::Footstep)).unwrap();
-    }
+    let sender = sender_with(&bank, CueId::Footstep, 2);
     let carried = sender.state().clone();
 
     let contact = Step(1);
-    let mut clips = Clips::striding();
-    let _ = clips.clip.as_mut().unwrap().marks.contacts.insert(contact);
     let stage_two_hold = hold(9);
     let stage_three_hold = hold(4);
-    clips.paces.boosted[BoostStage::Stage2] = Pace(Vec::from([stage_two_hold, hold(3)]));
-    clips.paces.boosted[BoostStage::Stage3] = Pace(Vec::from([stage_three_hold, hold(3)]));
+    let clips = boosted_clips(contact, stage_two_hold, stage_three_hold);
     let rules = MovementRules::default();
 
     let floor = Floor::new(Some(10));
     let world = floor.world();
-    let state = with_boost(
-        &falling_runner(energy()),
-        Animation {
-            stage: BoostStage::Stage3,
-            laps_left: LapsLeft::WithBooster(Laps::ONE),
-            progress: ClipProgress::new(contact, Frames::LAST),
-        },
-    );
+    let state = boosted_runner(contact);
     let frame = || RunningFrame {
         player: player(&state, &world, clips.content(&floor, &rules)),
         map: EarlyMiniMap::Absent,
     };
-    let inputs = PlayerFrame {
-        held: types::button::RIGHT.union(types::button::RUN),
-        items: set_of([Item::SpeedBooster]).into(),
-        ..running_right()
-    };
+    let inputs = boosted_running_right();
     let measured = SoundsWaiting::new(2).unwrap();
     let observed = frame()
         .run(&inputs, BoostSound::Observed(measured))
@@ -726,6 +764,38 @@ fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
 
     assert_eq!(sender.state(), &carried);
     assert_boost(&live, stage_three_hold, Laps::ONE);
+    assert_live_offers(live, &observed);
+    assert_joined_batch(sound);
+}
+
+fn boosted_runner(contact: Step) -> State {
+    with_boost(
+        &falling_runner(energy()),
+        Animation {
+            stage: BoostStage::Stage3,
+            laps_left: LapsLeft::WithBooster(Laps::ONE),
+            progress: ClipProgress::new(contact, Frames::LAST),
+        },
+    )
+}
+
+fn boosted_clips(contact: Step, stage_two_hold: Hold, stage_three_hold: Hold) -> Clips {
+    let mut clips = Clips::striding();
+    let _ = clips.clip.as_mut().unwrap().marks.contacts.insert(contact);
+    clips.paces.boosted[BoostStage::Stage2] = Pace(Vec::from([stage_two_hold, hold(3)]));
+    clips.paces.boosted[BoostStage::Stage3] = Pace(Vec::from([stage_three_hold, hold(3)]));
+    clips
+}
+
+fn boosted_running_right() -> PlayerFrame {
+    PlayerFrame {
+        held: types::button::RIGHT.union(types::button::RUN),
+        items: set_of([Item::SpeedBooster]).into(),
+        ..running_right()
+    }
+}
+
+fn assert_live_offers(live: PlayerReport, observed: &PlayerReport) {
     assert_eq!(live.sound_offers, observed.sound_offers);
     assert_eq!(
         live.sound_offers.stride,
@@ -737,6 +807,9 @@ fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
     );
     let touchdown = live.outcome.unwrap().touchdown_requests;
     assert_eq!(touchdown, [EffectOffer::usual(CueId::Land)]);
+}
+
+fn assert_joined_batch(sound: EffectBatch) {
     let (next, reports) = sound.finish();
     assert_eq!(
         reports
