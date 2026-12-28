@@ -141,8 +141,8 @@ struct BeamPaletteKey {
     plasma: Membership,
 }
 
-impl From<&Set<Beam>> for BeamPaletteKey {
-    fn from(beams: &Set<Beam>) -> Self {
+impl BeamPaletteKey {
+    fn of(beams: Set<Beam>) -> Self {
         Self {
             wave: beams.membership(Beam::Wave),
             ice: beams.membership(Beam::Ice),
@@ -171,7 +171,7 @@ impl BeamPalettes {
 
     pub fn insert(&mut self, mut row: BeamColours) -> Result<(), DuplicateBeamPalette> {
         row.switched_on.remove(Beam::Charge);
-        let entry = &mut self.by_beam[BeamPaletteKey::from(&row.switched_on)];
+        let entry = &mut self.by_beam[BeamPaletteKey::of(row.switched_on)];
         match entry {
             Some(_) => Err(DuplicateBeamPalette(row.switched_on)),
             None => {
@@ -215,8 +215,8 @@ impl RoomPlan {
 
 impl HerColours {
     #[must_use]
-    pub fn beam(&self, switched_on: &Set<Beam>) -> Option<&SeenColours> {
-        self.beams.get(BeamPaletteKey::from(switched_on))
+    pub fn beam(&self, &switched_on: &Set<Beam>) -> Option<&SeenColours> {
+        self.beams.get(BeamPaletteKey::of(switched_on))
     }
 }
 

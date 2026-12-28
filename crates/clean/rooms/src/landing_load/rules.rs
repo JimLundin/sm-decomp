@@ -16,8 +16,8 @@ pub struct Run {
 pub struct Rules {
     pub arrival: Selection,
     pub backdrop: Colour,
-    pub first_map: &'static [Run],
-    pub second_map: &'static [Run],
+    pub first_map: [Run; 2],
+    pub second_map: [Run; 1],
 }
 
 const TOP_BAND: Run = Run {
@@ -50,8 +50,8 @@ impl Rules {
                 entrance: RoomEntrance::LandingSite,
             },
             backdrop: Colour::BLACK,
-            first_map: &[TOP_BAND, FIRST_BLANK],
-            second_map: &[SECOND_BLANK],
+            first_map: [TOP_BAND, FIRST_BLANK],
+            second_map: [SECOND_BLANK],
         }
     }
 }
