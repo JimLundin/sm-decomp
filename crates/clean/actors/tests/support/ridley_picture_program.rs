@@ -607,10 +607,9 @@ impl Snapshot {
 }
 
 impl RecordedTurn<'_, TurnRow> {
-    fn check(&self, before: CeresRidley, content: &RidleyContent, site: PlaybackCut<'_>) {
+    fn check_pose(&self, content: &RidleyContent, site: PlaybackCut<'_>) {
         let PlaybackCut { id, cut: step } = site;
         let ridley = self.after;
-        let run = self.receipt.as_ref();
         let expected = &self.row.after;
         assert_eq!(
             ridley.phase,
@@ -642,6 +641,14 @@ impl RecordedTurn<'_, TurnRow> {
             Some(point(expected.baby_held)),
             "{id} turn {step}: baby anchor"
         );
+    }
+
+    fn check(&self, before: CeresRidley, content: &RidleyContent, site: PlaybackCut<'_>) {
+        let PlaybackCut { id, cut: step } = site;
+        let ridley = self.after;
+        let run = self.receipt.as_ref();
+        let expected = &self.row.after;
+        self.check_pose(content, site);
         assert_eq!(
             ridley.drawing(content).ridley,
             expected.look.map(|look| Drawn {
