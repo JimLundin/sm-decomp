@@ -299,7 +299,7 @@ impl<'a> LiveState<'a> {
         let others = self
             .groups
             .iter()
-            .filter(|(other, _)| *other != group)
+            .filter(|&(other, _)| other != group)
             .flat_map(|(_, audio)| audio.owned_voices());
         self.reservations
             .iter()

@@ -27,7 +27,7 @@ impl Admission {
         if content
             .effects
             .iter()
-            .all(|(cue, clip)| self.can_admit_effect(content, *cue, clip))
+            .all(|(&cue, clip)| self.can_admit_effect(content, cue, clip))
         {
             Ok(())
         } else {
@@ -227,8 +227,8 @@ const fn is_placed(
     match event {
         MusicEvent::Complete => next.is_none(),
         MusicEvent::Timing { .. } => matches!(next, Some(after) if is_note(after)),
-        MusicEvent::Repeat { phrase: target, .. } => {
-            phrase == 0 && *target > 0 && *target < track.phrases.len()
+        &MusicEvent::Repeat { phrase: target, .. } => {
+            phrase == 0 && target > 0 && target < track.phrases.len()
         }
         MusicEvent::Tone(_)
         | MusicEvent::Sustain
@@ -283,15 +283,15 @@ fn admit_requests(
     }
     match &saved.playback {
         Playback::Empty => Ok(()),
-        Playback::Prepared { cue } => content
+        &Playback::Prepared { cue } => content
             .effect_bank
-            .require_group(group, *cue)
+            .require_group(group, cue)
             .map_err(|_| Inadmissible::PreparedCue),
-        Playback::Active { cue, .. } => {
-            if content.effects.contains_key(cue) {
+        &Playback::Active { cue, .. } => {
+            if content.effects.contains_key(&cue) {
                 content
                     .effect_bank
-                    .require_group(group, *cue)
+                    .require_group(group, cue)
                     .map_err(|_| Inadmissible::LivePartShape)
             } else {
                 Err(Inadmissible::LiveCue)

@@ -129,9 +129,9 @@ impl<'a> AdmittedGroup<'a> {
 
     fn is_protected(&self) -> bool {
         match &self.current {
-            Current::Prepared { cue, .. } => *cue == CueId::Door,
-            Current::Active { cue, .. } => {
-                *cue == CueId::Door && self.owned_voices().next().is_some()
+            &Current::Prepared { cue, .. } => cue == CueId::Door,
+            &Current::Active { cue, .. } => {
+                cue == CueId::Door && self.owned_voices().next().is_some()
             }
             Current::Empty => false,
         }
@@ -261,8 +261,8 @@ fn allocate(
     if voices.len() != count {
         return None;
     }
-    for voice in &voices {
-        let _ = echo_voices.remove(&VoiceId::Effect(*voice));
+    for &voice in &voices {
+        let _ = echo_voices.remove(&VoiceId::Effect(voice));
     }
     Some(
         voices

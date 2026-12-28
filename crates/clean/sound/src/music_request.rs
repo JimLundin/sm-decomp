@@ -579,7 +579,7 @@ impl MusicBank {
                 .resolve_shared_track(track)
                 .map(SelectedTrack::Shared)
                 .ok_or(MusicOfferError::UnknownTrack),
-            MusicTrackSelection::Place(place) => Ok(SelectedTrack::Place(*place)),
+            &MusicTrackSelection::Place(place) => Ok(SelectedTrack::Place(place)),
         }
     }
 }
