@@ -25,8 +25,8 @@ use scenes::explosion::state::{
 };
 use scenes::explosion::{
     AdmissionRefused, CutEnd, DrawSubject, Explosion, ExplosionRefusal, ExplosionReport,
-    FrameAdvance, HandOn, MapRegion, PublishedPicture, Rules, SceneDrawDescription, SceneEvent,
-    StationObservation, StationState, backdrop_frame,
+    FrameAdvance, HandOn, MapRegion, OriginOutsideRows, PublishedPicture, Rules,
+    SceneDrawDescription, SceneEvent, StationObservation, StationState, backdrop_frame,
 };
 use scenes::zebes;
 use scenes::zebes::content::SubtitleChoice;
@@ -249,11 +249,11 @@ impl Vector {
     }
 }
 
-fn effect_ref(name: &str) -> ColourEffectRef {
+fn effect_ref(name: &str) -> Result<ColourEffectRef, String> {
     match name {
-        "NavigationLight" => ColourEffectRef(0),
-        "AmberBlink" => ColourEffectRef(1),
-        other => panic!("no colour effect reference for {other}"),
+        "NavigationLight" => Ok(ColourEffectRef(0)),
+        "AmberBlink" => Ok(ColourEffectRef(1)),
+        other => Err(other.to_owned()),
     }
 }
 
@@ -360,7 +360,7 @@ fn scene_for(row: Option<&SceneRow>) -> ExplosionScene {
         let palette = if name.as_str() == "sky" {
             &mut scene.sky.palette
         } else {
-            &mut scene.tracks[group_of(name)].palette
+            &mut scene.tracks[group_of(name).expect("unknown burst group")].palette
         };
         *palette = replacement;
     }
@@ -379,7 +379,8 @@ fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
             row.and_then(|r| r.flash_style.as_ref()),
             "StationFlash",
         )),
-        navigation_light: effect_ref(&pick(row.and_then(|r| r.light.as_ref()), "NavigationLight")),
+        navigation_light: effect_ref(&pick(row.and_then(|r| r.light.as_ref()), "NavigationLight"))
+            .expect("no colour effect reference"),
         ship_front: MapDrawing(pick(row.and_then(|r| r.ship_front.as_ref()), "ShipFront")),
         empty_drawing: MapDrawing(pick(row.and_then(|r| r.empty_map.as_ref()), "Empty")),
         pivot: Pair { x: 52, y: 48 },
@@ -423,21 +424,21 @@ fn rules_for(row: Option<&RulesRow>) -> Rules {
     }
 }
 
-fn stage_of(name: &str, hold: Option<u16>, dark: Option<u8>) -> ExplosionStage {
+fn stage_of(name: &str, hold: Option<u16>, dark: Option<u8>) -> Result<ExplosionStage, String> {
     match name {
-        "Pending" => ExplosionStage::Pending(
+        "Pending" => Ok(ExplosionStage::Pending(
             DarkFrames::new(dark.unwrap_or(0)).expect("a dark wait of 0 to 9"),
-        ),
-        "WaitingForMusic" => ExplosionStage::WaitingForMusic,
-        "Revealing" => ExplosionStage::Revealing,
-        "Station" => ExplosionStage::Station,
-        "Departing" => ExplosionStage::Departing,
-        "Holding" => ExplosionStage::Holding(
+        )),
+        "WaitingForMusic" => Ok(ExplosionStage::WaitingForMusic),
+        "Revealing" => Ok(ExplosionStage::Revealing),
+        "Station" => Ok(ExplosionStage::Station),
+        "Departing" => Ok(ExplosionStage::Departing),
+        "Holding" => Ok(ExplosionStage::Holding(
             program::Frames::new(hold.unwrap_or(0)).expect("a hold of 1 or more"),
-        ),
-        "Dimming" => ExplosionStage::Dimming,
-        "Complete" => ExplosionStage::Complete,
-        other => panic!("unknown stage {other}"),
+        )),
+        "Dimming" => Ok(ExplosionStage::Dimming),
+        "Complete" => Ok(ExplosionStage::Complete),
+        other => Err(other.to_owned()),
     }
 }
 
@@ -487,19 +488,19 @@ fn light_of(level: u8) -> ScreenLight {
     }
 }
 
-fn fade_of(wait: u8) -> FadeCount {
+fn fade_of(wait: u8) -> Result<FadeCount, u8> {
     match wait {
-        0 => FadeCount::ZERO,
-        1 => FadeCount::ONE,
-        other => panic!("a fade wait of {other}"),
+        0 => Ok(FadeCount::ZERO),
+        1 => Ok(FadeCount::ONE),
+        other => Err(other),
     }
 }
 
-fn view_of(name: &str) -> PlaneView {
+fn view_of(name: &str) -> Result<PlaneView, String> {
     match name {
-        "Station" => PlaneView::Station,
-        "Gunship" => PlaneView::Gunship,
-        other => panic!("unknown view {other}"),
+        "Station" => Ok(PlaneView::Station),
+        "Gunship" => Ok(PlaneView::Gunship),
+        other => Err(other.to_owned()),
     }
 }
 
@@ -511,13 +512,13 @@ fn pose_of(PoseRow { angle, zoom, x, y }: PoseRow) -> PlanePose {
     }
 }
 
-fn group_of(name: &str) -> BurstGroup {
+fn group_of(name: &str) -> Result<BurstGroup, String> {
     match name {
-        "final" => BurstGroup::Final,
-        "first" => BurstGroup::First,
-        "middle" => BurstGroup::Middle,
-        "last" => BurstGroup::Last,
-        other => panic!("unknown burst group {other}"),
+        "final" => Ok(BurstGroup::Final),
+        "first" => Ok(BurstGroup::First),
+        "middle" => Ok(BurstGroup::Middle),
+        "last" => Ok(BurstGroup::Last),
+        other => Err(other.to_owned()),
     }
 }
 
@@ -575,15 +576,16 @@ fn state_of(snapshot: &Snapshot, scene: &ExplosionScene) -> ExplosionState {
             snapshot.stage.as_deref().unwrap_or("Pending"),
             snapshot.hold,
             snapshot.dark,
-        ),
+        )
+        .expect("unknown stage"),
         light: light_of(snapshot.level.unwrap_or(0)),
-        fade: fade_of(snapshot.fade.unwrap_or(0)),
+        fade: fade_of(snapshot.fade.unwrap_or(0)).expect("a fade wait of"),
         pose: match snapshot.pose {
             Some(pose) => pose_of(pose),
             None => begun.pose,
         },
         view: match snapshot.view.as_deref() {
-            Some(view) => view_of(view),
+            Some(view) => view_of(view).expect("unknown view"),
             None => begun.view,
         },
         age: PictureAge(snapshot.age.unwrap_or(0)),
@@ -667,13 +669,20 @@ fn subject_drawing(
         DrawSubject::Backdrop(frame) => sky.backdrop.drawings[frame].clone(),
         DrawSubject::Burst(id) => {
             let burst = state.bursts.iter().find(|burst| burst.id == id).unwrap();
-            let Some(BurstShow::Drawing(drawing)) =
-                scene.tracks[id.group].program().showing(burst.cursor)
-            else {
-                panic!("described burst must have a live drawing");
-            };
-            drawing.clone()
+            scene.tracks[id.group]
+                .program()
+                .showing(burst.cursor)
+                .and_then(shown_drawing)
+                .expect("described burst must have a live drawing")
+                .clone()
         }
+    }
+}
+
+const fn shown_drawing(show: &BurstShow) -> Option<&SpriteDrawing> {
+    match show {
+        BurstShow::Drawing(drawing) => Some(drawing),
+        BurstShow::Blank => None,
     }
 }
 
@@ -692,20 +701,34 @@ fn place_rows(request: usize, frame: &SpriteFrame) -> Vec<PlaceRow> {
         .writes
         .iter()
         .filter(|piece| piece.request == request_id)
-        .map(|piece| match piece.decoded {
-            SpriteDecodedPlace::Point(point) => PlaceRow::At(i32::from(point.x), point.y),
-            SpriteDecodedPlace::Parked => PlaceRow::Word("hidden".to_owned()),
-            SpriteDecodedPlace::Sunk { .. } => panic!("explosion parks pieces"),
-        })
-        .collect()
+        .map(|piece| place_row(piece.decoded))
+        .collect::<Option<Vec<PlaceRow>>>()
+        .expect("explosion parks pieces")
+}
+
+fn place_row(decoded: SpriteDecodedPlace) -> Option<PlaceRow> {
+    match decoded {
+        SpriteDecodedPlace::Point(point) => Some(PlaceRow::At(i32::from(point.x), point.y)),
+        SpriteDecodedPlace::Parked => Some(PlaceRow::Word("hidden".to_owned())),
+        SpriteDecodedPlace::Sunk { .. } => None,
+    }
 }
 
 fn unshown(request: usize, frame: &SpriteFrame) -> usize {
-    let SpriteRequestOutcome::Admitted { capped, .. } = frame.outcomes[request] else {
-        panic!("each explosion draw is admitted");
-    };
-    let budget::Pieces(count) = capped;
+    let budget::Pieces(count) = frame
+        .outcomes
+        .get(request)
+        .copied()
+        .and_then(capped)
+        .expect("each explosion draw is admitted");
     usize::from(count)
+}
+
+const fn capped(outcome: SpriteRequestOutcome) -> Option<budget::Pieces> {
+    match outcome {
+        SpriteRequestOutcome::Admitted { capped, .. } => Some(capped),
+        SpriteRequestOutcome::MissingLayer | SpriteRequestOutcome::OutsideWindow => None,
+    }
 }
 
 fn check_draw_sources(
@@ -822,11 +845,11 @@ const fn music_reply(waiting: MusicWaiting) -> MusicReply {
     }
 }
 
-fn map_region(name: &str) -> MapRegion {
+fn map_region(name: &str) -> Result<MapRegion, String> {
     match name {
-        "Upper" => MapRegion::Upper,
-        "Lower" => MapRegion::Lower,
-        other => panic!("unknown map region {other}"),
+        "Upper" => Ok(MapRegion::Upper),
+        "Lower" => Ok(MapRegion::Lower),
+        other => Err(other.to_owned()),
     }
 }
 
@@ -859,17 +882,13 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
             .flatten()
             .map(|write| SceneEvent::InstallMapDrawing {
                 drawing: MapDrawing(write.drawing.clone()),
-                region: map_region(&write.region),
+                region: map_region(&write.region).expect("unknown map region"),
             });
     let effects = output
         .effects
         .iter()
         .flatten()
-        .map(|request| match request.as_slice() {
-            [verb] if verb == "stop" => SceneEvent::StopColourEffects,
-            [verb, effect] if verb == "start" => SceneEvent::StartColourEffect(effect_ref(effect)),
-            other => panic!("unknown colour effect request {other:?}"),
-        });
+        .map(|request| effect_event(request).expect("unknown colour effect request"));
     let handoff = match output.handoff {
         Some(FlightHandoff::BeginZebesFlight) => Some(SceneEvent::BeginZebesFlight),
         Some(FlightHandoff::StayWithStation) | None => None,
@@ -882,6 +901,23 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
         .chain(map_writes)
         .chain(handoff)
         .collect()
+}
+
+fn effect_event(request: &[String]) -> Result<SceneEvent, &[String]> {
+    match request {
+        [verb] if verb == "stop" => Ok(SceneEvent::StopColourEffects),
+        [verb, effect] if verb == "start" => Ok(SceneEvent::StartColourEffect(
+            effect_ref(effect).expect("no colour effect reference"),
+        )),
+        other => Err(other),
+    }
+}
+
+const fn origin_outside_rows(refusal: ExplosionRefusal) -> Option<OriginOutsideRows> {
+    match refusal {
+        ExplosionRefusal::OriginOutsideRows(origin) => Some(origin),
+        ExplosionRefusal::InvalidBurstCursor(_) | ExplosionRefusal::DuplicateBurstId(_) => None,
+    }
 }
 
 fn check_picture(
@@ -950,13 +986,13 @@ fn check_after(
         gaps.check("level", &light_of(level), &state.light);
     }
     if let Some(fade) = after.fade {
-        gaps.check("fade", &fade_of(fade), &state.fade);
+        gaps.check("fade", &fade_of(fade).expect("a fade wait of"), &state.fade);
     }
     if let Some(age) = after.age {
         gaps.check("age", &PictureAge(age), &state.age);
     }
     if let Some(view) = &after.view {
-        gaps.check("view", &view_of(view), &state.view);
+        gaps.check("view", &view_of(view).expect("unknown view"), &state.view);
     }
     if let Some(hold) = after.hold {
         gaps.check("hold", &hold, &hold_of(state.stage));
@@ -1004,11 +1040,7 @@ fn every_vector_passes() {
                 report.events
             }
             Err(refusal) => {
-                assert!(
-                    matches!(refusal, ExplosionRefusal::OriginOutsideRows(_)),
-                    "{}",
-                    vector.id
-                );
+                assert_ne!(origin_outside_rows(refusal), None, "{}", vector.id);
                 gaps.check("refused state", &before, &station);
                 gaps.check("refused picture", &None, &vector.output.picture);
                 gaps.check(
@@ -1308,7 +1340,7 @@ struct EntryVector {
     after: EntryAfter,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum Take {
     Admit,
     Finish,
@@ -1456,7 +1488,7 @@ fn stand_in_station(scene: ExplosionState) -> Station {
 
 fn observed_station(before: &ObservedBefore, stage: &str) -> Station {
     let scene = ExplosionState {
-        stage: stage_of(stage, Some(UNLISTED_HOLD), before.dark),
+        stage: stage_of(stage, Some(UNLISTED_HOLD), before.dark).expect("unknown stage"),
         ..ExplosionState::begun()
     };
     before
@@ -1633,8 +1665,9 @@ fn check_admission(
     let Some(admission) = &vector.after.admission else {
         return;
     };
-    assert!(
-        vector.takes.len() == 1 && matches!(vector.takes.first(), Take::Admit),
+    assert_eq!(
+        Vec::from_iter(&vector.takes),
+        [&Take::Admit],
         "{}: an admission is read before any cut",
         vector.id
     );
@@ -2221,12 +2254,12 @@ fn the_station_admits_every_reachable_burst_sample_through_the_last_pass() {
         let mut finished = FinishedPasses(300);
         for _ in 0..case.reachable_frames() {
             check_held_sample(&explosion, &mut station, &mut finished, id);
-            assert!(
+            assert_ne!(
                 explosion
                     .step(&mut station, &mut finished, finished_cut(&music))
                     .unwrap()
-                    .picture
-                    .is_some()
+                    .picture,
+                None
             );
         }
         assert_eq!(
@@ -2243,9 +2276,13 @@ fn check_held_sample(
     finished: &mut FinishedPasses,
     id: BurstId,
 ) {
-    let [sample] = station.scene.bursts.as_slice() else {
-        panic!("expected one live {:?} burst", id.group);
-    };
+    assert_eq!(
+        station.scene.bursts.len(),
+        1,
+        "expected one live {:?} burst",
+        id.group
+    );
+    let [sample] = station.scene.bursts.as_array().expect("one live burst");
     let cursor = sample.cursor;
     let before = *finished;
     let tracks = &explosion.scene.tracks;

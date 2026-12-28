@@ -8,7 +8,7 @@ use core::num::Wrapping;
 use enum_map::{EnumMap, enum_map};
 use light_vectors::{RulesRow, ScreenRow};
 use render::Colour;
-use render::budget::{self, Draw, Pieces, Placement, Placing};
+use render::budget::{self, Draw, Pieces, Placement, Placing, SlotIndex};
 use render::light::{FadeCount, Level, ScreenLight};
 use render::piece::PieceOffset;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
@@ -60,13 +60,13 @@ enum FlightEntry {
     Frame,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(PartialEq, Debug, Deserialize, Clone, Copy)]
 struct WordRow {
     whole: i16,
     fraction: u16,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StateRow {
     stage: FlightStage,
@@ -82,10 +82,10 @@ struct StateRow {
     vortex_hold: Option<Frames>,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 struct DrifterRow(i16, u16, i16, u16, i32, SpriteWrap);
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(PartialEq, Debug, Deserialize, Clone, Copy)]
 struct RushRow {
     x: i16,
     x_fraction: u16,
@@ -94,7 +94,7 @@ struct RushRow {
     speed: i16,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SpritesRow {
     #[serde(rename = "RushingStars")]
@@ -111,7 +111,7 @@ struct SpritesRow {
     distant_stars: Option<DrifterRow>,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InputsRow {
     music: Option<MusicWaiting>,
@@ -130,7 +130,7 @@ fn table_size<'de, D: Deserializer<'de>>(
         .ok_or_else(|| serde::de::Error::custom("invalid sprite table size"))
 }
 
-#[derive(Default, Deserialize)]
+#[derive(PartialEq, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SceneRow {
     ready: Option<ReadyRow>,
@@ -140,14 +140,14 @@ struct SceneRow {
     looks: Option<LooksRow>,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 enum VortexRow {
     Show { picture: VortexLook, hold: Frames },
     Jump { goto: StepIndex },
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LooksRow {
     #[serde(rename = "RushingStars")]
@@ -166,7 +166,7 @@ struct LooksRow {
     distant_stars: Option<Vec<PieceOffset>>,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReadyRow {
     angle: PlaneAngle,
@@ -176,7 +176,7 @@ struct ReadyRow {
     speed: i16,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TurnRow {
     angle: PlaneAngle,
@@ -184,10 +184,10 @@ struct TurnRow {
     sprites: TurnSpritesRow,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 struct PlacementRow(i16, i16, i32, SpriteWrap);
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TurnSpritesRow {
     #[serde(rename = "Station")]
@@ -202,7 +202,7 @@ struct TurnSpritesRow {
     distant_stars: Option<PlacementRow>,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StepRow {
     letter: Option<char>,
@@ -211,7 +211,7 @@ struct StepRow {
     hold: Frames,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OutputRow {
     transform: Option<[i16; 4]>,
@@ -231,7 +231,7 @@ struct OutputRow {
     random_draws: Option<u8>,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MusicReplyRow {
     waiting: MusicWaiting,
@@ -252,7 +252,7 @@ impl MusicReplyRow {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum HeardRow {
     Silence,
@@ -260,7 +260,7 @@ enum HeardRow {
     Track(MusicTrackSelection),
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(untagged)]
 enum MusicSampleRow {
     Reply(MusicReplyRow),
@@ -276,21 +276,21 @@ impl MusicSampleRow {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(untagged)]
 enum HandsOnRow {
     Brightness(BrightnessRow),
     Nothing(NothingRow),
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BrightnessRow {
     level: Level,
     screen: ScreenRow,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum NothingRow {
     None,
@@ -305,7 +305,7 @@ impl HandsOnRow {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DrawnRow {
     kind: Appearance,
@@ -321,20 +321,20 @@ struct AdmittedRow {
     request: usize,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(untagged)]
 enum PieceRow {
     Shown([i16; 2]),
     Hidden(Parked),
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Parked {
     Hidden,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BudgetRow {
     placing: Placing,
@@ -352,7 +352,7 @@ fn music_difference(output: Option<&OutputRow>, got: &[MusicRequest]) -> Option<
     }
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(PartialEq, Debug, Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 struct TypedRow {
     letter: char,
@@ -416,11 +416,14 @@ fn on_show(step: StepIndex, hold: Frames) -> Cursor {
     }
 }
 
-fn vortex_cursor(row: &StateRow) -> Option<Cursor> {
+fn vortex_cursor(row: &StateRow) -> Result<Option<Cursor>, Frames> {
     match (row.vortex_look, row.vortex_hold) {
-        (Some(look), hold) => Some(on_show(vortex_show(look), hold.unwrap_or(Frames::ONE))),
-        (None, None) => None,
-        (None, Some(_)) => panic!("a saved vortex hold needs a look"),
+        (Some(look), hold) => Ok(Some(on_show(
+            vortex_show(look),
+            hold.unwrap_or(Frames::ONE),
+        ))),
+        (None, None) => Ok(None),
+        (None, Some(hold)) => Err(hold),
     }
 }
 
@@ -471,7 +474,10 @@ fn state(row: &StateRow) -> State {
             zoom: row.zoom,
             scroll: place(row.plane),
         },
-        sprites: sprites(&row.sprites, vortex_cursor(row)),
+        sprites: sprites(
+            &row.sprites,
+            vortex_cursor(row).expect("a saved vortex hold needs a look"),
+        ),
         flash: Colour::from_channels(row.flash),
         brightness: row.screen.at(row.level),
         fade_count: row.count,
@@ -559,17 +565,20 @@ fn looks(row: Option<&LooksRow>) -> SpriteLooks {
 }
 
 fn label_step(row: &StepRow) -> Step<Clip<Keystroke>> {
-    let shows = match (row.letter, row.column, row.row) {
-        (Some(letter), Some(column), Some(line)) => Keystroke::Letter(TypedLetter {
+    Step::Show {
+        shows: keystroke(row).expect("a step's letter comes with its column and row"),
+        hold: row.hold,
+    }
+}
+
+const fn keystroke(row: &StepRow) -> Option<Keystroke> {
+    match (row.letter, row.column, row.row) {
+        (Some(letter), Some(column), Some(line)) => Some(Keystroke::Letter(TypedLetter {
             letter,
             place: LabelPlace { column, row: line },
-        }),
-        (None, None, None) => Keystroke::Pause,
-        _ => panic!("a step's letter comes with its column and row"),
-    };
-    Step::Show {
-        shows,
-        hold: row.hold,
+        })),
+        (None, None, None) => Some(Keystroke::Pause),
+        _ => None,
     }
 }
 
@@ -584,8 +593,23 @@ const VORTEX_DEFAULT_HOLDS: VortexHolds = VortexHolds {
 };
 
 fn vortex_program(rows: Option<&[VortexRow; 3]>) -> VortexProgram {
-    let holds = match rows {
-        None => VORTEX_DEFAULT_HOLDS,
+    let holds = vortex_holds(rows).expect("a vortex shows First, then Second, then jumps to First");
+    Program(Vec::from([
+        Step::Show {
+            shows: VortexLook::First,
+            hold: holds.first,
+        },
+        Step::Show {
+            shows: VortexLook::Second,
+            hold: holds.second,
+        },
+        Step::Goto(vortex_show(VortexLook::First)),
+    ]))
+}
+
+const fn vortex_holds(rows: Option<&[VortexRow; 3]>) -> Option<VortexHolds> {
+    match rows {
+        None => Some(VORTEX_DEFAULT_HOLDS),
         Some(
             &[
                 VortexRow::Show {
@@ -598,20 +622,9 @@ fn vortex_program(rows: Option<&[VortexRow; 3]>) -> VortexProgram {
                 },
                 VortexRow::Jump { goto: StepIndex(0) },
             ],
-        ) => VortexHolds { first, second },
-        Some(_) => panic!("a vortex shows First, then Second, then jumps to First"),
-    };
-    Program(Vec::from([
-        Step::Show {
-            shows: VortexLook::First,
-            hold: holds.first,
-        },
-        Step::Show {
-            shows: VortexLook::Second,
-            hold: holds.second,
-        },
-        Step::Goto(vortex_show(VortexLook::First)),
-    ]))
+        ) => Some(VortexHolds { first, second }),
+        Some(_) => None,
+    }
 }
 
 const STAND_IN_SETUP: SceneSetup = SceneSetup {
@@ -676,10 +689,10 @@ fn run(vector: &Vector) -> Vec<String> {
 }
 
 fn begins_differences(vector: &Vector, expected: &State) -> Vec<String> {
-    assert!(
-        vector.before.is_none() && vector.inputs.is_none() && vector.output.is_none(),
-        "a vector of the State the flight begins with runs no frame"
-    );
+    let runs_no_frame = "a vector of the State the flight begins with runs no frame";
+    assert_eq!(vector.before, None, "{runs_no_frame}");
+    assert_eq!(vector.inputs, None, "{runs_no_frame}");
+    assert_eq!(vector.output, None, "{runs_no_frame}");
     let begun = State::begins();
     if &begun == expected {
         Vec::new()
@@ -813,11 +826,11 @@ fn budget_draw(row: &BudgetRow) -> Draw {
     }
 }
 
-fn random_draws(count: u8) -> RandomDraws {
+fn random_draws(count: u8) -> Result<RandomDraws, u8> {
     match count {
-        0 => RandomDraws::Zero,
-        1 => RandomDraws::One,
-        other => panic!("a frame draws the random number 0 or 1 times, not {other}"),
+        0 => Ok(RandomDraws::Zero),
+        1 => Ok(RandomDraws::One),
+        other => Err(other),
     }
 }
 
@@ -887,7 +900,10 @@ fn budget_difference(output: &OutputRow, report: &FlightReport) -> Option<String
 }
 
 fn random_draws_difference(output: &OutputRow, report: &FlightReport) -> Option<String> {
-    let wanted = output.random_draws.map(random_draws)?;
+    let wanted = output
+        .random_draws
+        .map(random_draws)?
+        .expect("a frame draws the random number 0 or 1 times, not");
     if wanted == report.random_draws {
         None
     } else {
@@ -910,12 +926,17 @@ fn pieces_of(sprite: &DrawnSprite, frame: &SpriteFrame) -> Vec<Option<Pair<i16>>
         .writes
         .iter()
         .filter(|piece| piece.request == sprite.request)
-        .map(|piece| match piece.decoded {
-            SpriteDecodedPlace::Point(point) => Some(point),
-            SpriteDecodedPlace::Parked => None,
-            SpriteDecodedPlace::Sunk { .. } => panic!("flight parks pieces"),
-        })
-        .collect()
+        .map(|piece| piece_place(piece.decoded))
+        .collect::<Result<Vec<Option<Pair<i16>>>, u16>>()
+        .expect("flight parks pieces")
+}
+
+const fn piece_place(decoded: SpriteDecodedPlace) -> Result<Option<Pair<i16>>, u16> {
+    match decoded {
+        SpriteDecodedPlace::Point(point) => Ok(Some(point)),
+        SpriteDecodedPlace::Parked => Ok(None),
+        SpriteDecodedPlace::Sunk { column } => Err(column),
+    }
 }
 
 fn capped_draws(report: &FlightReport) -> Vec<Draw> {
@@ -1068,13 +1089,18 @@ impl fmt::Debug for PointRow {
 }
 
 fn point_source(write: &render::sprite::SpritePlacedPiece) -> PointRow {
-    let Placement::Slot(slot) = write.placement else {
-        panic!("ordinary point must occupy a slot");
-    };
+    let slot = slot_of(write.placement).expect("ordinary point must occupy a slot");
     PointRow {
         slot: slot.get(),
         request: write.request.0,
         piece: write.piece.0,
+    }
+}
+
+const fn slot_of(placement: Placement) -> Option<SlotIndex> {
+    match placement {
+        Placement::Slot(slot) => Some(slot),
+        Placement::Beyond(_) => None,
     }
 }
 
@@ -1175,7 +1201,7 @@ fn flight_display_selects_picture() {
     }
     let last = finish(&ready);
     check_picture(&last, FlightView::StationTiles, origin, ScreenRow::Blanked);
-    assert!(last.arrived());
+    assert_eq!(last.completion, Completion::Arrived);
     assert_eq!(last.plane, transform(PlanePose::CLEARED));
 }
 
