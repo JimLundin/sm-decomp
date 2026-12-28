@@ -71,10 +71,9 @@ impl Piece {
 }
 
 fn signed(value: i32) -> i16 {
-    let Ok(signed) = i16::try_from(value) else {
-        panic!("expected a screen position, {value}");
-    };
-    signed
+    let signed = i16::try_from(value);
+    assert_eq!(signed.err(), None, "expected a screen position, {value}");
+    signed.expect("expected a screen position")
 }
 
 #[derive(Deserialize)]
@@ -226,8 +225,9 @@ impl BodyPictureVector {
             }),
         };
         let expected = if self.missing == BodyLookup::Missing {
-            assert!(
-                self.draws.is_none(),
+            assert_eq!(
+                self.draws.as_ref().map(Vec::len),
+                None,
                 "{}: a missing look has no draws",
                 self.id
             );

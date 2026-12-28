@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use player::appearance::{
-    BodyHalf, BodyLook, BodyPiece, Clip, ElevatorArt, Figure, FrameTiles, MountedFrame, Paces,
-    StandingLook, StandingPoseArt, StandingStepArt, Step, StepPicture, TilesId,
+    Admission, BodyHalf, BodyLook, BodyPiece, Clip, ElevatorArt, Figure, FrameTiles, MountedFrame,
+    Paces, StandingLook, StandingPoseArt, StandingStepArt, Step, StepPicture, TilesId,
 };
 
 use super::super::InvalidContent;
@@ -135,7 +135,9 @@ impl TryFrom<ClipRows> for Clips {
 
 impl FigureClip {
     fn validate(&self, native: &map::NativeFigures, paces: &Paces) -> Result<(), InvalidContent> {
-        if native.has_figure(self.figure) && self.clip.admits(self.figure, paces) {
+        if native.has_figure(self.figure)
+            && self.clip.admits(self.figure, paces) == Admission::Admitted
+        {
             Ok(())
         } else {
             Err(InvalidContent::SamusClip(self.figure))

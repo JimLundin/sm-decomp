@@ -90,12 +90,15 @@ impl AuthoredClip {
 }
 
 fn shown_rows(steps: usize) -> Vec<program::Step<AppearanceProgram>> {
-    vec![AppearanceProgram::show(Hold::new(5).unwrap(), None); steps]
+    std::iter::repeat_n(AppearanceProgram::show(Hold::new(5).unwrap(), None), steps).collect()
 }
 
 fn figure_clip(step: Step) -> Clip {
-    let mut rows = shown_rows(usize::from(step.0).saturating_add(2).max(3));
-    *rows.last_mut().unwrap() = program::Step::Family(Control::Again(Step::FIRST));
+    let shows = shown_rows(usize::from(step.0).saturating_add(1).max(2));
+    let rows = shows
+        .into_iter()
+        .chain([program::Step::Family(Control::Again(Step::FIRST))])
+        .collect();
     Clip::new(Program(rows), ClipMarks::default())
 }
 
@@ -159,8 +162,9 @@ fn check(case: &Case, authored: &AuthoredClip) {
             boosted: enum_map::EnumMap::from_fn(|_| Pace(Vec::new())),
         },
     };
-    assert!(
+    assert_eq!(
         content.clip.admits(figure, content.paces()),
+        player::appearance::Admission::Admitted,
         "{id}: structurally valid clip"
     );
     let base = player::State::appears(

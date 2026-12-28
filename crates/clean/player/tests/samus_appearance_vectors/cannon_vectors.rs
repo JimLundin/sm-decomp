@@ -149,10 +149,13 @@ impl HistoryStep {
 }
 
 fn borrowed<'a>(file: &'a VectorFile, id: &str) -> &'a VectorInputs {
-    let Some(vector) = file.vector.iter().find(|vector| vector.id == id) else {
-        panic!("expected an animation vector {id}");
-    };
-    &vector.inputs
+    let vector = file.vector.iter().find(|vector| vector.id == id);
+    assert_ne!(
+        vector.map(|found| &found.id),
+        None,
+        "expected an animation vector {id}"
+    );
+    &vector.expect("expected an animation vector").inputs
 }
 
 struct HistoryFrameAction {
@@ -273,9 +276,12 @@ fn unchanged_by(
 
 fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
     let id = &history.id;
-    let Some(cannon) = CannonDelay::new(history.initial_delay) else {
-        panic!("{id}: expected an initial delay of 0 to 2 frames");
-    };
+    let found = CannonDelay::new(history.initial_delay);
+    assert_ne!(
+        found, None,
+        "{id}: expected an initial delay of 0 to 2 frames"
+    );
+    let cannon = found.expect("expected an initial delay of 0 to 2 frames");
     let mut appearance = Appearance {
         animation: animation(2, 3, 1, 1),
         kept_action: Action::Spinning,

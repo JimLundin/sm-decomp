@@ -5,16 +5,18 @@ use types::{Parts, fixed};
 fn the_reference_rules_agree() {
     let r = MovementRules::default();
     for bounce in [r.bounces.first, r.bounces.second] {
-        assert!(
-            bounce.slower <= r.bounce,
+        assert_eq!(
+            bounce.slower.max(r.bounce),
+            r.bounce,
             "a bounce rises {:?} slower than the bounce speed {:?}",
             bounce.slower,
             r.bounce
         );
     }
     let limit = fixed(r.move_limit, r.wall_reach.sub());
-    assert!(
-        r.wall_reach <= limit,
+    assert_eq!(
+        r.wall_reach.max(limit),
+        limit,
         "the near-wall test's reach {:?} is beyond the move limit {limit:?}",
         r.wall_reach
     );

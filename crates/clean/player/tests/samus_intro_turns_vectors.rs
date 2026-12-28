@@ -201,9 +201,11 @@ fn state_before(before: &Before) -> IntroTurnsState {
 
 fn turn(state: &mut IntroTurnsState, operation: &Turn, vector: &Vector) {
     let id = &vector.id;
-    let Some(entry_pose) = vector.before.pose else {
-        panic!("{id}: a turn has her pose at entry");
-    };
+    assert_ne!(
+        vector.before.pose, None,
+        "{id}: a turn has her pose at entry"
+    );
+    let entry_pose = vector.before.pose.expect("a turn has her pose at entry");
     let starting_pose = entry_pose.pose();
     let body = EntryBody {
         pose: starting_pose,

@@ -41,21 +41,10 @@ impl ClipPlay<'_> {
             self.clip.program(),
             &mut turn,
         );
-        if let Some(refusal) = turn.refused {
-            return Err(refusal);
+        match turn.refused {
+            Some(refusal) => Err(refusal),
+            None => Ok(turn.played(&ran, animation)),
         }
-        let left = ran
-            .after
-            .and_then(|cursor| ClipProgress::try_from(cursor).ok());
-        let progress = match (left, ran.handed.first()) {
-            (Some(remaining), Some(Event::Show { .. })) => turn.slowed_show(remaining),
-            (Some(remaining), _) => remaining,
-            (None, _) => animation.progress,
-        };
-        Ok(PlayedClip {
-            animation: turn.animation.with_progress(progress),
-            sound: turn.sound,
-        })
     }
 }
 
@@ -69,6 +58,25 @@ struct ClipTurn<'a, 'turn> {
 }
 
 impl ClipTurn<'_, '_> {
+    fn played(
+        &self,
+        ran: &program::Ran<'_, AppearanceProgram>,
+        animation: Animation,
+    ) -> PlayedClip {
+        let left = ran
+            .after
+            .and_then(|cursor| ClipProgress::try_from(cursor).ok());
+        let progress = match (left, ran.handed.first()) {
+            (Some(remaining), Some(Event::Show { .. })) => self.slowed_show(remaining),
+            (Some(remaining), _) => remaining,
+            (None, _) => animation.progress,
+        };
+        PlayedClip {
+            animation: self.animation.with_progress(progress),
+            sound: self.sound,
+        }
+    }
+
     fn slowed_show(&self, shown: ClipProgress) -> ClipProgress {
         let step = shown.step();
         let hold = self

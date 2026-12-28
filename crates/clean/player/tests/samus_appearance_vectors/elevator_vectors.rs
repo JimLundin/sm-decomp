@@ -391,10 +391,9 @@ impl InterruptedCase {
                 Opportunity::Prepare => draw,
                 Opportunity::Suspend | Opportunity::Publish => ElevatorDrawing::NoNewDrawing,
             };
-            let submission = match elevator_standing_picture(opportunity, art) {
-                Ok(submission) => submission,
-                Err(error) => panic!("{id} cut {index}: {error:?}"),
-            };
+            let pictured = elevator_standing_picture(opportunity, art);
+            assert_eq!(pictured.as_ref().err(), None, "{id} cut {index}");
+            let submission = pictured.expect("an elevator picture");
             assert_eq!(
                 submission.is_some(),
                 cut.submitted == Submission::Submitted,

@@ -325,14 +325,32 @@ pub(crate) fn transition_firing_aim(
     frame: &MovementFrame,
 ) -> Option<FiringDirection> {
     if old == new {
-        return None;
+        None
+    } else {
+        changed_firing_aim(old, new, frame)
     }
+}
+
+fn changed_firing_aim(
+    old: crate::pose::Pose,
+    new: crate::pose::Pose,
+    frame: &MovementFrame,
+) -> Option<FiringDirection> {
     if new.body == Body::Upright
         && new.action == Action::Jumping
         && frame.pressed.any(types::button::SHOOT)
     {
-        return (frame.cannon_heading)(new);
+        (frame.cannon_heading)(new)
+    } else {
+        moonwalk_turn_aim(old, new, frame)
     }
+}
+
+fn moonwalk_turn_aim(
+    old: crate::pose::Pose,
+    new: crate::pose::Pose,
+    frame: &MovementFrame,
+) -> Option<FiringDirection> {
     if old.action == Action::Moonwalking
         && matches!(
             new.action,

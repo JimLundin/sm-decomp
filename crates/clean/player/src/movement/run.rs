@@ -266,11 +266,16 @@ impl Run {
     fn brake(&mut self, drift: Drift, facing: Facing, t: &MovementTurn<impl World>) -> Stride {
         if self.speed >= t.rules.brake {
             self.speed -= t.rules.brake;
-            return Stride::SpeedAndDash;
+            Stride::SpeedAndDash
+        } else {
+            self.speed = ZERO;
+            self.braked_to_rest(drift, facing, t.frame.pad)
         }
-        self.speed = ZERO;
-        if drift == Drift::Spin {
-            self.spin_drift(SpeedGain::WithinLimit, facing, t.frame.pad)
+    }
+
+    const fn braked_to_rest(&mut self, drift: Drift, facing: Facing, pad: Buttons) -> Stride {
+        if matches!(drift, Drift::Spin) {
+            self.spin_drift(SpeedGain::WithinLimit, facing, pad)
         } else {
             self.carry = Carry::FollowsPad;
             Stride::SpeedAndDash

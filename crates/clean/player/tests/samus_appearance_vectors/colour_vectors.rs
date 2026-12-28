@@ -36,11 +36,12 @@ struct ObservedPaletteState {
 
 impl ColourVectors {
     fn palette(&self, name: &str) -> Palette {
-        let Some(&red) = self.invented_palettes.get(name) else {
-            panic!("expected an invented bank {name}");
-        };
-        assert!(
-            red < LEVELS,
+        let found = self.invented_palettes.get(name);
+        assert_ne!(found, None, "expected an invented bank {name}");
+        let &red = found.expect("expected an invented bank");
+        assert_eq!(
+            red.min(LEVELS - 1),
+            red,
             "{name}: expected red within a channel's 0 to 31"
         );
         Palette(std::array::from_fn(|slot| {
@@ -445,9 +446,14 @@ fn every_refusal_boundary_leaves_everything() {
             .history
             .iter()
             .find(|history| history.id == boundary.based_on);
-        let Some(history) = based_on else {
-            panic!("{}: expected a history {}", boundary.id, boundary.based_on);
-        };
+        assert_ne!(
+            based_on.map(|found| &found.id),
+            None,
+            "{}: expected a history {}",
+            boundary.id,
+            boundary.based_on
+        );
+        let history = based_on.expect("expected a history");
         for replacement in &boundary.replacements {
             let case = format!("{}: {replacement:?}", boundary.id);
             let inputs = boundary_case(history, replacement);
@@ -483,7 +489,7 @@ fn every_refusal_boundary_leaves_everything() {
             cases = cases.saturating_add(1);
         }
     }
-    assert!(cases >= vectors.boundary.len());
+    assert_eq!(cases.max(vectors.boundary.len()), cases);
 }
 
 #[test]

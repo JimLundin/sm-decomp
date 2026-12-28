@@ -19,16 +19,16 @@ use enum_map::EnumMap;
 use player::appearance::{
     Activity, Ahead, Animation, Appearance, AppearanceContent, AppearanceFrame, AppearanceProgram,
     AppearanceRefusal, AppearanceRules, BoostStage, CannonDelay, Charge, ChargeGlowPosition, Clip,
-    ClipMarks, ClipProgress, ClipSlowdown, ColourSequences, Dash, Figure, FrameOutputs, FramePart,
-    Frames, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid, MissingClip, MountedFrame, MoveEvent,
-    Pace, Paces, PaletteOpportunity, PulseColours, Reading, ShownFrames, Step, VisorDelay,
-    VisorStep, update,
+    ClipMarks, ClipProgress, ClipSlowdown, ColourSequences, Dash, DryColourOutcome, Figure,
+    FrameOutputs, FramePart, Frames, GraphicalContact, Hold, HurtCount, Inputs, Laps, LapsLeft,
+    Liquid, MissingClip, MountedFrame, MoveEvent, Pace, Paces, PaletteOpportunity, PulseColours,
+    Reading, ShownFrames, Step, VisorDelay, VisorStep, update,
 };
 use player::pose::{Action, ClipEnd, Gun, Legs, Sprite};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde::de::value::{Error, StrDeserializer};
-use sound::{CueId, EffectOccasion, SoundsWaiting};
+use sound::{CueId, EffectOccasion, EffectOffer, SoundsWaiting};
 use types::program::{self, Program};
 use types::suit::Suit;
 use types::{Fixed, Item, Set, WholeEnergy};
@@ -289,10 +289,12 @@ impl NamedMemory {
 }
 
 fn cannon_delay(frames: u8) -> CannonDelay {
-    match CannonDelay::new(frames) {
-        Some(delay) => delay,
-        None => panic!("expected a cannon delay of 0 to 2 frames, found {frames}"),
-    }
+    let delay = CannonDelay::new(frames);
+    assert_ne!(
+        delay, None,
+        "expected a cannon delay of 0 to 2 frames, found {frames}"
+    );
+    delay.expect("expected a cannon delay of 0 to 2 frames")
 }
 
 #[derive(Deserialize)]
@@ -423,10 +425,13 @@ struct AppearanceWork {
 }
 
 fn named<T: DeserializeOwned>(name: &str) -> T {
-    let Ok(member) = T::deserialize(StrDeserializer::<Error>::new(name)) else {
-        panic!("expected the name of a member, found {name:?}");
-    };
-    member
+    let member = T::deserialize(StrDeserializer::<Error>::new(name));
+    assert_eq!(
+        member.as_ref().err(),
+        None,
+        "expected the name of a member, found {name:?}"
+    );
+    member.expect("expected the name of a member")
 }
 
 const UNAVAILABLE: &str = "Unavailable";
@@ -462,24 +467,30 @@ const fn upright(action: Action) -> Figure {
 }
 
 fn hold(frames: u8) -> Hold {
-    match Hold::new(frames) {
-        Some(hold) => hold,
-        None => panic!("expected a hold of 1 to 127 frames, found {frames}"),
-    }
+    let hold = Hold::new(frames);
+    assert_ne!(
+        hold, None,
+        "expected a hold of 1 to 127 frames, found {frames}"
+    );
+    hold.expect("expected a hold of 1 to 127 frames")
 }
 
 fn shown(frames: u8) -> ShownFrames {
-    match ShownFrames::new(frames) {
-        Some(shown) => shown,
-        None => panic!("expected 1 to 126 frames shown, found {frames}"),
-    }
+    let shown = ShownFrames::new(frames);
+    assert_ne!(
+        shown, None,
+        "expected 1 to 126 frames shown, found {frames}"
+    );
+    shown.expect("expected 1 to 126 frames shown")
 }
 
 fn slowdown(frames: u8) -> ClipSlowdown {
-    match ClipSlowdown::new(frames) {
-        Some(slowdown) => slowdown,
-        None => panic!("expected a slowdown of 0 to 3 frames, found {frames}"),
-    }
+    let slowdown = ClipSlowdown::new(frames);
+    assert_ne!(
+        slowdown, None,
+        "expected a slowdown of 0 to 3 frames, found {frames}"
+    );
+    slowdown.expect("expected a slowdown of 0 to 3 frames")
 }
 
 fn rules(given: &RulesTable) -> AppearanceRules {
@@ -512,10 +523,12 @@ fn rules(given: &RulesTable) -> AppearanceRules {
 }
 
 fn stage_laps(count: u8) -> Laps {
-    match Laps::new(count) {
-        Some(laps) => laps,
-        None => panic!("expected a stage of 1 lap or more, found {count}"),
-    }
+    let laps = Laps::new(count);
+    assert_ne!(
+        laps, None,
+        "expected a stage of 1 lap or more, found {count}"
+    );
+    laps.expect("expected a stage of 1 lap or more")
 }
 
 fn clip(table: &ClipTable, frames: impl IntoIterator<Item = (Step, MountedFrame)>) -> Clip {
@@ -567,10 +580,12 @@ const UNTOUCHED_COLOURS: ColourSequences = ColourSequences {
 };
 
 fn whole_energy(count: u16) -> WholeEnergy {
-    match WholeEnergy::new(count) {
-        Some(energy) => energy,
-        None => panic!("expected an energy of 0 to 32767, found {count}"),
-    }
+    let energy = WholeEnergy::new(count);
+    assert_ne!(
+        energy, None,
+        "expected an energy of 0 to 32767, found {count}"
+    );
+    energy.expect("expected an energy of 0 to 32767")
 }
 
 fn initialized() -> Appearance {
@@ -651,15 +666,13 @@ fn play_observing(
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
 ) -> ObservedFrame {
-    let (after, outputs) = match update(
+    let (after, outputs) = update(
         kept(state),
         (frame, player::appearance::BoostSound::Observed(waiting)),
         content,
         rules,
-    ) {
-        Ok(played) => played,
-        Err(refused) => panic!("appearance refused {refused:?}"),
-    };
+    )
+    .expect("appearance refused");
     ObservedFrame {
         after: kept(after),
         outputs,
@@ -714,10 +727,9 @@ struct Library {
 
 impl Library {
     fn clip(&self, name: &str) -> &Clip {
-        match self.clips.get(name) {
-            Some(clip) => clip,
-            None => panic!("expected a clip named {name}"),
-        }
+        let clip = self.clips.get(name);
+        assert_ne!(clip, None, "expected a clip named {name}");
+        clip.expect("expected a clip named")
     }
 
     const fn without_clips(&self) -> VectorContent<'_> {
@@ -800,17 +812,21 @@ fn inputs(given: &VectorInputs) -> Inputs {
 }
 
 fn sounds_waiting(count: u8) -> SoundsWaiting {
-    match SoundsWaiting::new(count) {
-        Some(waiting) => waiting,
-        None => panic!("expected 0 to 15 sounds waiting, found {count}"),
-    }
+    let waiting = SoundsWaiting::new(count);
+    assert_ne!(
+        waiting, None,
+        "expected 0 to 15 sounds waiting, found {count}"
+    );
+    waiting.expect("expected 0 to 15 sounds waiting")
 }
 
 fn charge(frames: u16) -> Charge {
-    match Charge::new(frames) {
-        Some(charge) => charge,
-        None => panic!("expected a charge of 0 to 32767 frames, found {frames}"),
-    }
+    let charge = Charge::new(frames);
+    assert_ne!(
+        charge, None,
+        "expected a charge of 0 to 32767 frames, found {frames}"
+    );
+    charge.expect("expected a charge of 0 to 32767 frames")
 }
 
 enum ClipRole {
@@ -838,14 +854,21 @@ fn moving_content<'a>(id: &str, given: &VectorInputs, library: &'a Library) -> V
     VectorContent { clips, library }
 }
 
+fn usual_cue(offer: EffectOffer) -> CueId {
+    assert_eq!(offer.occasion, EffectOccasion::Usual, "{:?}", offer.cue);
+    offer.cue
+}
+
 fn asked(outputs: &FrameOutputs) -> Vec<CueId> {
-    outputs
-        .offers()
-        .map(|offer| {
-            assert_eq!(offer.occasion, EffectOccasion::Usual, "{:?}", offer.cue);
-            offer.cue
-        })
-        .collect()
+    outputs.offers().map(usual_cue).collect()
+}
+
+#[derive(Debug, PartialEq)]
+struct Settled {
+    state: Appearance,
+    sounds: Vec<CueId>,
+    contact: Option<GraphicalContact>,
+    dry_colours: Option<DryColourOutcome>,
 }
 
 fn run(vector: &Vector, library: &Library) -> Result<(), String> {
@@ -875,19 +898,29 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
         &content,
         &rules(&vector.rules),
     );
-    let expected = (
-        after_state(&vector.after, before),
-        vector.after.sounds.clone(),
-        None,
-        None,
-    );
-    let actual = (after, asked(&outputs), outputs.contact, outputs.dry_colours);
-    if expected != actual {
-        return Err(format!(
+    let expected = Settled {
+        state: after_state(&vector.after, before),
+        sounds: vector.after.sounds.clone(),
+        contact: None,
+        dry_colours: None,
+    };
+    let actual = Settled {
+        state: after,
+        sounds: asked(&outputs),
+        contact: outputs.contact,
+        dry_colours: outputs.dry_colours,
+    };
+    if expected == actual {
+        cannon_kept(vector, before, after)
+    } else {
+        Err(format!(
             "{} ({}):\n  expected {expected:?}\n  actual   {actual:?}",
             vector.id, vector.source
-        ));
+        ))
     }
+}
+
+fn cannon_kept(vector: &Vector, before: Appearance, after: Appearance) -> Result<(), String> {
     if before.cannon.may_follow() == after.cannon.may_follow() {
         Ok(())
     } else {

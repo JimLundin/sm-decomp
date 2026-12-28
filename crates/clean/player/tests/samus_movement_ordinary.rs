@@ -26,7 +26,8 @@ impl Content {
 
     fn imported() -> Self {
         let upright = Self::UPRIGHT;
-        assert!(upright.x.0 > 0 && upright.y.0 > 0);
+        assert_ne!(upright.x, Wrapping(0));
+        assert_ne!(upright.y, Wrapping(0));
         Self {
             rules: MovementRules::default(),
             eligible: Vec::new(),

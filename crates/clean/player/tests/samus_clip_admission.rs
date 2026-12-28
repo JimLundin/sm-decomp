@@ -2,6 +2,7 @@
 
 use enum_map::EnumMap;
 use player::State;
+use player::appearance::Admission::{Admitted, Refused};
 use player::appearance::{
     Appearance, AppearanceProgram, BoostStage, Branch, Clip, ClipMarks, ClipProgress, Control,
     Figure, Frames, Hold, MountedFrame, Pace, Paces, Step,
@@ -50,8 +51,8 @@ fn clip(rows: impl Into<Vec<Row<AppearanceProgram>>>) -> Clip {
 
 fn paces(rows: usize) -> Paces {
     Paces {
-        plain: Pace(vec![hold(); rows]),
-        boosted: EnumMap::from_fn(|_| Pace(vec![hold(); rows])),
+        plain: Pace(std::iter::repeat_n(hold(), rows).collect()),
+        boosted: EnumMap::from_fn(|_| Pace(std::iter::repeat_n(hold(), rows).collect())),
     }
 }
 
@@ -60,7 +61,7 @@ fn row_count_and_starting_positions_follow_the_figure() {
     let paces = paces(0);
     let short = clip([show(), AGAIN]);
     let two_shows = clip([show(), show(), AGAIN]);
-    assert!(short.admits(BASE, &paces));
+    assert_eq!(short.admits(BASE, &paces), Admitted);
     for (body, action, aim) in [
         (Body::Upright, Action::Spinning, Aim::Forward),
         (Body::Upright, Action::Still, Aim::Up),
@@ -69,13 +70,13 @@ fn row_count_and_starting_positions_follow_the_figure() {
         (Body::Crouched, Action::Still, Aim::Up),
     ] {
         let figure = figure(body, action, aim);
-        assert!(!short.admits(figure, &paces), "{figure:?}");
-        assert!(two_shows.admits(figure, &paces), "{figure:?}");
+        assert_eq!(short.admits(figure, &paces), Refused, "{figure:?}");
+        assert_eq!(two_shows.admits(figure, &paces), Admitted, "{figure:?}");
     }
     assert_eq!(
         [clip([show()]), clip([AGAIN, AGAIN]), clip([show(), show()])]
             .iter()
-            .position(|refused| refused.admits(BASE, &paces)),
+            .position(|refused| refused.admits(BASE, &paces) == Admitted),
         None,
         "expected a clip without a show and a closing jump refused"
     );
@@ -86,8 +87,8 @@ fn row_count_and_starting_positions_follow_the_figure() {
                 .collect::<Vec<Row<AppearanceProgram>>>(),
         )
     };
-    assert!(with_shows(255).admits(BASE, &paces));
-    assert!(!with_shows(256).admits(BASE, &paces));
+    assert_eq!(with_shows(255).admits(BASE, &paces), Admitted);
+    assert_eq!(with_shows(256).admits(BASE, &paces), Refused);
 }
 
 #[test]
@@ -95,15 +96,15 @@ fn run_paces_cover_each_show_in_all_stages() {
     let running = figure(Body::Upright, Action::Running, Aim::Forward);
     let clip = clip([show(), Row::Family(Control::Rest), show(), AGAIN]);
     let full = paces(3);
-    assert!(clip.admits(running, &full));
-    assert!(clip.admits(BASE, &paces(0)));
+    assert_eq!(clip.admits(running, &full), Admitted);
+    assert_eq!(clip.admits(BASE, &paces(0)), Admitted);
     let mut short = full.clone();
     short.plain.0.truncate(2);
-    assert!(!clip.admits(running, &short));
+    assert_eq!(clip.admits(running, &short), Refused);
     for stage in BoostStage::ALL {
         let mut truncated = full.clone();
         truncated.boosted[stage].0.truncate(2);
-        assert!(!clip.admits(running, &truncated), "{stage:?}");
+        assert_eq!(clip.admits(running, &truncated), Refused, "{stage:?}");
     }
 }
 
@@ -119,8 +120,8 @@ fn redirects_and_marks_name_rows_with_the_required_shape() {
         [Control::Branch(branch), Control::Rest, Control::Breathe]
             .into_iter()
             .find(
-                |&control| !clip([show(), Row::Family(control), show(), AGAIN])
-                    .admits(BASE, &paces)
+                |&control| clip([show(), Row::Family(control), show(), AGAIN]).admits(BASE, &paces)
+                    == Refused
             ),
         None
     );
@@ -135,7 +136,7 @@ fn redirects_and_marks_name_rows_with_the_required_shape() {
             Control::Breathe,
         ]
         .into_iter()
-        .find(|&control| clip([show(), Row::Family(control)]).admits(BASE, &paces)),
+        .find(|&control| clip([show(), Row::Family(control)]).admits(BASE, &paces) == Admitted),
         None
     );
     let mut clip = Clip::new(
@@ -147,7 +148,7 @@ fn redirects_and_marks_name_rows_with_the_required_shape() {
             contacts: [Step::FIRST, Step::SECOND].into_iter().collect(),
         },
     );
-    assert!(clip.admits(BASE, &paces));
+    assert_eq!(clip.admits(BASE, &paces), Admitted);
     let marks = clip.marks.clone();
     for invalid in [
         ClipMarks {
@@ -172,7 +173,7 @@ fn redirects_and_marks_name_rows_with_the_required_shape() {
         },
     ] {
         clip.marks = invalid;
-        assert!(!clip.admits(BASE, &paces), "{:?}", clip.marks);
+        assert_eq!(clip.admits(BASE, &paces), Refused, "{:?}", clip.marks);
     }
 }
 
@@ -181,7 +182,7 @@ fn her_ends_preserve_the_read_ahead_and_use_family_controls() {
     let paces = paces(3);
     for control in [Control::End, Control::EndUnlessJump] {
         let mut clip = clip([show(), show(), Row::Family(control)]);
-        assert!(clip.admits(BASE, &paces));
+        assert_eq!(clip.admits(BASE, &paces), Admitted);
         assert_eq!(
             [
                 (Body::Upright, Action::Still),
@@ -190,7 +191,9 @@ fn her_ends_preserve_the_read_ahead_and_use_family_controls() {
                 (Body::SpringBall, Action::Morphing),
             ]
             .into_iter()
-            .find(|&(body, action)| clip.admits(figure(body, action, Aim::Forward), &paces)),
+            .find(|&(body, action)| {
+                clip.admits(figure(body, action, Aim::Forward), &paces) == Admitted
+            }),
             None
         );
         for marks in [
@@ -208,7 +211,7 @@ fn her_ends_preserve_the_read_ahead_and_use_family_controls() {
             },
         ] {
             clip.marks = marks;
-            assert!(!clip.admits(BASE, &paces));
+            assert_eq!(clip.admits(BASE, &paces), Refused);
         }
     }
     for row in [
@@ -219,7 +222,7 @@ fn her_ends_preserve_the_read_ahead_and_use_family_controls() {
         },
         Row::End,
     ] {
-        assert!(!clip([show(), row, AGAIN]).admits(BASE, &paces));
+        assert_eq!(clip([show(), row, AGAIN]).admits(BASE, &paces), Refused);
     }
 }
 

@@ -745,8 +745,9 @@ fn a_frame_plays_on_from_her_initialization() {
         "expected her whole State at initialization, keeping her energy"
     );
     assert_eq!(asked(&outputs), [], "expected no spin's end");
-    assert!(
-        !after.cannon.may_follow(),
+    assert_ne!(
+        after.cannon.remaining(),
+        0,
         "expected the cannon waiting after initialization"
     );
 }

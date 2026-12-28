@@ -8,16 +8,27 @@ use crate::pose::{Action, Pose};
 const SHORTEST_CLIP: usize = 2;
 const LONGEST_CLIP: usize = 256;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Admission {
+    Admitted,
+    Refused,
+}
+
 impl Clip {
     #[must_use]
-    pub fn admits(&self, figure: Figure, paces: &Paces) -> bool {
+    pub fn admits(&self, figure: Figure, paces: &Paces) -> Admission {
         let rows = self.program().steps();
-        (SHORTEST_CLIP..=LONGEST_CLIP).contains(&rows.len())
+        if (SHORTEST_CLIP..=LONGEST_CLIP).contains(&rows.len())
             && self.shows_at(Step::FIRST)
             && matches!(rows.last(), Some(program::Step::Family(_)))
             && self.has_valid_starts(figure.pose)
             && self.has_valid_marks()
             && (0..rows.len()).all(|index| self.is_step_valid(index, figure.pose, paces))
+        {
+            Admission::Admitted
+        } else {
+            Admission::Refused
+        }
     }
 
     fn is_step_valid(&self, index: usize, pose: Pose, paces: &Paces) -> bool {

@@ -9,8 +9,8 @@ use data::assets::samus::body::FigureClip;
 use data::assets::samus::{SamusAssets, map};
 use data::pose::PoseId;
 use player::appearance::{
-    AppearanceProgram, BoostStage, Branch, Clip, ClipMarks, Control, Figure, Hold, MountedFrame,
-    Pace, Paces, Step,
+    Admission, AppearanceProgram, BoostStage, Branch, Clip, ClipMarks, Control, Figure, Hold,
+    MountedFrame, Pace, Paces, Step,
 };
 use types::program::{self, Program};
 
@@ -74,7 +74,7 @@ pub(super) fn project(
         let missing = || pose_fault(id, "clip", Why::Unknown);
         let list = tables.delays.of(id).ok_or_else(missing)?;
         let ClipFrames { mut clip, frames } = imported(entry, list, tables.delays.contacts())?;
-        if clip.admits(figure, &authored) {
+        if clip.admits(figure, &authored) == Admission::Admitted {
             Ok(())
         } else {
             Err(pose_fault(id, "clip program", Why::Layout))
