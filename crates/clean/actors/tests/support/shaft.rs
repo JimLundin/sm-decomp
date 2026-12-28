@@ -86,6 +86,12 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
     assert_eq!(during_scene.elevator, None);
 }
 
+fn explosion_limit(burst: actors::shaft::overlay::RumbleBurst) -> u8 {
+    let result = super::effects::resolve(burst.sound, sound::CueId::ShaftExplosion);
+    assert_eq!(result.queue, sound::SoundGroup::Ambient);
+    result.allowance.cues()
+}
+
 const fn point([x, y]: [u16; 2]) -> Pair<Px> {
     Pair {
         x: Wrapping(x),
@@ -147,7 +153,10 @@ impl OverlayPhaseRow {
                     BurstPoint::Second,
                     BurstPoint::Third,
                     BurstPoint::Fourth,
-                ][point],
+                ]
+                .get(point)
+                .copied()
+                .expect("a burst point is 0 to 3"),
             },
         }
     }
@@ -301,17 +310,16 @@ impl OverlayVector {
             || random.take().expect("only a due burst may draw"),
             (&program, &Rules::default()),
         );
-        assert!(random.is_none(), "{}: expected a random draw", self.id);
+        assert_eq!(random, None, "{}: expected a random draw", self.id);
         if let Some(figure) = turn.figure {
             assert_eq!(figure.anchor, anchor, "{}: figure anchor", self.id);
         }
         OverlayObservation {
             overlay,
             output: OverlayOutput {
-                figure: if turn.figure.is_some() {
-                    OverlayFigure::Drawn
-                } else {
-                    OverlayFigure::Omitted
+                figure: match turn.figure {
+                    Some(_) => OverlayFigure::Drawn,
+                    None => OverlayFigure::Omitted,
                 },
                 beacon: turn
                     .lights
@@ -329,15 +337,10 @@ impl OverlayVector {
                     RumbleParticle::SmallExplosion => ParticleRow::SmallExplosion,
                 }),
                 centre: turn.burst.map(|burst| coordinates(burst.centre)),
-                sound_limit: turn.burst.map(|burst| {
-                    let result = super::effects::resolve(burst.sound, sound::CueId::ShaftExplosion);
-                    assert_eq!(result.queue, sound::SoundGroup::Ambient);
-                    result.allowance.cues()
-                }),
-                start_rotation: if turn.start_rotation.is_some() {
-                    RotationRequest::Starts
-                } else {
-                    RotationRequest::Unchanged
+                sound_limit: turn.burst.map(explosion_limit),
+                start_rotation: match turn.start_rotation {
+                    Some(_) => RotationRequest::Starts,
+                    None => RotationRequest::Unchanged,
                 },
                 ..OverlayOutput::default()
             },
@@ -723,10 +726,9 @@ impl MountedVentInput {
             } else {
                 VentVisibility::Hidden
             }),
-            touch: Some(if VentTurn::Mounted(turn).touch().is_some() {
-                VentTouch::Touches
-            } else {
-                VentTouch::Clear
+            touch: Some(match VentTurn::Mounted(turn).touch() {
+                Some(_) => VentTouch::Touches,
+                None => VentTouch::Clear,
             }),
         }
     }
