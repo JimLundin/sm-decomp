@@ -753,7 +753,7 @@ const PLATFORM_CELLS: core::ops::Range<usize> = 0x060e..0x0612;
 fn platform_tiles(vram: &[u16], cut: u64) -> Result<[PlatformTile; 4], Outcome> {
     let cells = vram
         .get(PLATFORM_CELLS)
-        .and_then(<[_]>::first_chunk::<4>)
+        .and_then(|words| words.first_chunk::<4>())
         .ok_or_else(|| super::data_failure(Some(cut), "shaft platform picture"))?;
     Ok(cells.map(|word| PlatformTile(word.to_le_bytes()[0])))
 }

@@ -18,7 +18,7 @@ pub const WATCHED: [u32; 6] = [
 pub(crate) fn word(wram: &[u8], address: usize) -> Result<u16, String> {
     let &pair = wram
         .get(address..)
-        .and_then(<[u8]>::first_chunk::<2>)
+        .and_then(|rest| rest.first_chunk())
         .ok_or_else(|| format!("work RAM too short for word at {address:05X}"))?;
     Ok(u16::from_le_bytes(pair))
 }

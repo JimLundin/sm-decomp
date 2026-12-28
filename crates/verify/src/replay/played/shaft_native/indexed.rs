@@ -437,7 +437,7 @@ fn platform_tiles(
         .vram
         .as_slice()
         .get(usize::from(start.0)..)
-        .and_then(<[_]>::first_chunk::<4>)
+        .and_then(|words| words.first_chunk::<4>())
         .ok_or_else(|| data_failure(None, "shaft platform cells"))?;
     Ok(cells.map(|word| data::assets::shaft::PlatformTile(word.to_le_bytes()[0])))
 }

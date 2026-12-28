@@ -177,7 +177,7 @@ pub(super) fn gauge_words(hud: &hud::HudState) -> Result<[u16; GAUGE_WORDS], Out
     {
         *slot = encoded
             .get(cell.saturating_mul(2)..)
-            .and_then(<[u8]>::first_chunk::<2>)
+            .and_then(|rest| rest.first_chunk::<2>())
             .copied()
             .map(u16::from_le_bytes)
             .ok_or_else(|| data_failure(None, "Health tail gauge cell"))?;

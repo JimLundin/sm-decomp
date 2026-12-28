@@ -241,7 +241,7 @@ fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<NativeStrips, Outcome
         let bytes = rom
             .read(descriptor, 7)
             .ok()
-            .and_then(<[u8]>::first_chunk::<7>)
+            .and_then(|bytes| bytes.first_chunk::<7>())
             .ok_or_else(bad)?;
         let &[
             low,

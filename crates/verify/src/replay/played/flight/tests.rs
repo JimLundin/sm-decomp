@@ -102,7 +102,7 @@ fn reused_slot_has_speed_only_while_it_holds_the_rushing_stars() {
     let slot_offset = STARS_SLOT.saturating_mul(2);
     for (table, value) in [(SPRITE_LIST, 1_u16), (SPRITE_SPEED, 17)] {
         wram.get_mut(table.saturating_add(slot_offset)..)
-            .and_then(<[u8]>::first_chunk_mut::<2>)
+            .and_then(|rest| rest.first_chunk_mut::<2>())
             .unwrap()
             .copy_from_slice(&value.to_le_bytes());
     }

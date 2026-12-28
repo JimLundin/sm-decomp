@@ -244,7 +244,7 @@ fn decode_packet(
     let (&tag, fields) = bytes
         .first_chunk::<HEADER>()
         .and_then(|data| data.strip_prefix(MAGIC))
-        .and_then(<[u8]>::split_last)
+        .and_then(|data| data.split_last())
         .ok_or(RawError::NoHeader(bytes.len()))?;
     let capture = capture_mode(tag, bytes.len())?;
     expected.capture(capture, bytes.len())?;
