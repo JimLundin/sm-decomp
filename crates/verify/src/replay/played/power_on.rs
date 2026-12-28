@@ -610,53 +610,48 @@ impl Run {
         }
     }
 
+    fn finished_work(
+        &self,
+        before: &front_end::State,
+        observed: ObservedCut<'_>,
+    ) -> Result<u16, Outcome> {
+        match before {
+            front_end::State::PowerOn(_) => Ok(u16::from(observed.finished())),
+            front_end::State::Screens(_) => screens::finished_frames(
+                observed.previous,
+                observed.record,
+                self.completion(observed.cut),
+            )
+            .map_err(|outcome| super::at(observed.cut, outcome)),
+        }
+    }
+
+    fn completion(&self, cut: u64) -> screens::Completion {
+        match self.extra_finished.binary_search(&cut) {
+            Ok(_) => screens::Completion::Extra,
+            Err(_) => screens::Completion::Native,
+        }
+    }
+
     fn step(
         &mut self,
         observed: ObservedCut<'_>,
         checkpoint: Option<u64>,
     ) -> Result<TurnResult, Outcome> {
-        let ObservedCut { record, cut, .. } = observed;
         let before = self.state()?.clone();
-        let upload =
-            if matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log) {
-                DriverUpload::Ended
-            } else {
-                DriverUpload::Continuing
-            };
-        admit_upload(&before, upload, cut)?;
+        let upload = driver_upload(&before, observed.record);
+        admit_upload(&before, upload, observed.cut)?;
         let pressed = screens::pressed(self.controller);
-        let work = match before {
-            front_end::State::PowerOn(_) => u16::from(observed.finished()),
-            front_end::State::Screens(_) => screens::finished_frames(
-                observed.previous,
-                record,
-                if self.extra_finished.binary_search(&cut).is_ok() {
-                    screens::Completion::Extra
-                } else {
-                    screens::Completion::Native
-                },
-            )
-            .map_err(|outcome| super::at(cut, outcome))?,
-        };
+        let work = self.finished_work(&before, observed)?;
         let frame = FrameInput {
-            load: self.timing.load(&self.row, cut),
-            work_end: self.timing.work_end(&self.row, cut),
-            work: match work {
-                0 => scenes::menu::FrameEnd::NoneFinished,
-                1 => scenes::menu::FrameEnd::OneFinished(pressed),
-                _ => scenes::menu::FrameEnd::TwoFinished([pressed; 2]),
-            },
+            load: self.timing.load(&self.row, observed.cut),
+            work_end: self.timing.work_end(&self.row, observed.cut),
+            work: frame_work(work, pressed),
             upload,
         };
         let timing = self.intro_permissions(observed);
-        let window = match before {
-            front_end::State::PowerOn(_) => crate::replay::music_request::Window::BootRelease,
-            front_end::State::Screens(_) => observed.music_window(work, timing.as_deref())?,
-        };
-        let profile = match self.cartridge()?.started() {
-            Some(_) => ProfileWork::Started,
-            None => ProfileWork::Working,
-        };
+        let window = self.music_window(&before, observed, work)?;
+        let profile = self.profile_work()?;
         let report = self.advance(
             front_end::Cut {
                 end: frame,
@@ -666,12 +661,57 @@ impl Run {
             observed,
             checkpoint,
         )?;
-        self.compare_music(&report, observed, window)?;
-        self.compare_intro_publication(&report, observed)?;
-        let front_end_work = ModelWork::FrontEnd {
-            turns_finished: work,
-            sound_requests: report.sounds.len(),
-        };
+        self.compare_scene_output(&report, observed, window)?;
+        self.check_cartridge(profile, upload, observed)?;
+        self.compare_after(&before, &report, observed)?;
+        Ok(TurnResult {
+            owner: report.music.active,
+            journey: report.ceres_flight,
+            work: ModelWork::FrontEnd {
+                turns_finished: work,
+                sound_requests: report.sounds.len(),
+            },
+        })
+    }
+
+    fn profile_work(&self) -> Result<ProfileWork, Outcome> {
+        match self.cartridge()?.started() {
+            Some(_) => Ok(ProfileWork::Started),
+            None => Ok(ProfileWork::Working),
+        }
+    }
+
+    fn music_window(
+        &self,
+        before: &front_end::State,
+        observed: ObservedCut<'_>,
+        work: u16,
+    ) -> Result<crate::replay::music_request::Window, Outcome> {
+        match before {
+            front_end::State::PowerOn(_) => Ok(crate::replay::music_request::Window::BootRelease),
+            front_end::State::Screens(_) => {
+                observed.music_window(work, self.intro_permissions(observed).as_deref())
+            }
+        }
+    }
+
+    fn compare_scene_output(
+        &self,
+        report: &front_end::FrameReport,
+        observed: ObservedCut<'_>,
+        window: crate::replay::music_request::Window,
+    ) -> Result<(), Outcome> {
+        self.compare_music(report, observed, window)?;
+        self.compare_intro_publication(report, observed)
+    }
+
+    fn check_cartridge(
+        &mut self,
+        profile: ProfileWork,
+        upload: DriverUpload,
+        observed: ObservedCut<'_>,
+    ) -> Result<(), Outcome> {
+        let ObservedCut { record, cut, .. } = observed;
         if matches!(self.state()?, front_end::State::Screens(_)) {
             compare_battery(self.cartridge()?, &self.admitted.format, record, cut)?;
         }
@@ -681,7 +721,16 @@ impl Run {
         if upload == DriverUpload::Ended {
             self.ended = Some(cut);
         }
-        match (&before, self.state()?.clone()) {
+        Ok(())
+    }
+
+    fn compare_after(
+        &mut self,
+        before: &front_end::State,
+        report: &front_end::FrameReport,
+        observed: ObservedCut<'_>,
+    ) -> Result<(), Outcome> {
+        match (before, self.state()?.clone()) {
             (front_end::State::PowerOn(_), front_end::State::PowerOn(after)) => {
                 self.compare_power_on(after, observed)
             }
@@ -690,15 +739,11 @@ impl Run {
                 screens::opening_sounds(&self.effects, &report.sounds, &mut self.sounds)?;
                 self.compare_screens(&after, observed)
             }
-            (front_end::State::Screens(_), front_end::State::PowerOn(_)) => {
-                Err(data_failure(Some(cut), "played front end back at power-on"))
-            }
-        }?;
-        Ok(TurnResult {
-            owner: report.music.active,
-            journey: report.ceres_flight,
-            work: front_end_work,
-        })
+            (front_end::State::Screens(_), front_end::State::PowerOn(_)) => Err(data_failure(
+                Some(observed.cut),
+                "played front end back at power-on",
+            )),
+        }
     }
 
     fn advance(
@@ -1173,6 +1218,25 @@ fn differs(expected: &[Observation], actual: &[Observation], cut: u64) -> Result
             data_failure(Some(cut), "played comparison schema")
         }
     })
+}
+
+fn driver_upload(before: &front_end::State, record: &FrameRecord) -> DriverUpload {
+    if matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log) {
+        DriverUpload::Ended
+    } else {
+        DriverUpload::Continuing
+    }
+}
+
+const fn frame_work(
+    work: u16,
+    pressed: types::Set<types::ControllerButton>,
+) -> scenes::menu::FrameEnd {
+    match work {
+        0 => scenes::menu::FrameEnd::NoneFinished,
+        1 => scenes::menu::FrameEnd::OneFinished(pressed),
+        _ => scenes::menu::FrameEnd::TwoFinished([pressed; 2]),
+    }
 }
 
 fn upload_ended(log: &[ApuAccess]) -> bool {
