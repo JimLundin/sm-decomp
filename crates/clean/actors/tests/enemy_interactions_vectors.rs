@@ -29,7 +29,7 @@ enum Entry {
     ShaftPictureOpportunity,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, PartialEq, Eq, Deserialize)]
 enum Source {
     #[serde(rename = "constructed")]
     Constructed,
