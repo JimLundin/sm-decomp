@@ -88,10 +88,15 @@ impl Frame {
     }
 }
 
-impl<'a> FrameList<'a> {
+impl FrameList<'_> {
     #[must_use]
-    pub const fn new(read: Reader<'a>, at: Place, extra_bytes: usize, art_bank: u8) -> Self {
-        Self {
+    pub const fn new(
+        read: Reader<'_>,
+        at: Place,
+        extra_bytes: usize,
+        art_bank: u8,
+    ) -> FrameList<'_> {
+        FrameList {
             read,
             at,
             stride: 4usize.saturating_add(extra_bytes),
