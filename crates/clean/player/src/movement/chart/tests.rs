@@ -184,8 +184,8 @@ fn named(tests: &[Test]) -> PadProbe {
         .fold(PadProbe::default(), PadProbe::union)
 }
 
-fn subsets(of: u16) -> impl Iterator<Item = u16> {
-    (0..=of).filter(move |b| b & !of == 0)
+fn subsets(of: u16) -> Vec<u16> {
+    (0..=of).filter(move |b| b & !of == 0).collect()
 }
 
 fn pads(s: &Situation) -> Vec<PadProbe> {
@@ -199,9 +199,10 @@ fn pads(s: &Situation) -> Vec<PadProbe> {
     } = tests.map(named).fold(PadProbe::default(), PadProbe::union);
     let up_down = UP.union(DOWN);
     subsets(held | pressed)
+        .into_iter()
         .filter(|&subset| Buttons(subset).intersection(up_down) != up_down)
         .flat_map(|h| {
-            subsets(pressed & h).map(move |p| PadProbe {
+            subsets(pressed & h).into_iter().map(move |p| PadProbe {
                 held: Buttons(h),
                 pressed: Buttons(p),
             })
