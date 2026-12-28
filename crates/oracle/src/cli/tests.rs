@@ -218,30 +218,30 @@ fn superseded_missing_input_is_replaced_by_the_effective_input() -> Result<(), S
 
 #[test]
 fn movie_missing_and_malformed_operands_return_errors() -> Result<(), String> {
-    let tail_cases: &[&[&str]] = &[
-        &["--frames"],
-        &["--frames", "no"],
-        &["--seeds", "table"],
-        &["--native-seeds", "table"],
-        &["--from", "state"],
-        &["--from", "state", "no"],
-        &["--initial-movie"],
-        &["--ladder", "0", "dir"],
-        &["--ladder", "1"],
-        &["--from-ladder"],
-        &["--watch", "1"],
-        &["--trace", "1", "2"],
-        &["--trace", "1", "2", "no"],
-        &["--trace", "1", "2", "ffffff,1000000"],
-        &["--trace", "1", "2", "90::0000"],
-        &["--trace", "1", "2", "$90:0000"],
-        &["--lag-log"],
-        &["--unknown"],
+    let tail_cases = [
+        "--frames",
+        "--frames no",
+        "--seeds table",
+        "--native-seeds table",
+        "--from state",
+        "--from state no",
+        "--initial-movie",
+        "--ladder 0 dir",
+        "--ladder 1",
+        "--from-ladder",
+        "--watch 1",
+        "--trace 1 2",
+        "--trace 1 2 no",
+        "--trace 1 2 ffffff,1000000",
+        "--trace 1 2 90::0000",
+        "--trace 1 2 $90:0000",
+        "--lag-log",
+        "--unknown",
     ];
     for tail in tail_cases {
         let values: Vec<String> = ["rom", "pads"]
             .into_iter()
-            .chain(tail.iter().copied())
+            .chain(tail.split_whitespace())
             .map(str::to_owned)
             .collect();
         let error = MovieRequest::parse(&values)
@@ -416,17 +416,17 @@ fn corpus_missing_operands_and_compatibility_are_rejected() -> Result<(), String
             .err()
             .ok_or_else(|| format!("accepted {option} without an operand"))?;
     }
-    let tail_cases: &[&[&str]] = &[
-        &["--watch-words", "$1ffff"],
-        &["--watch-pcs", "$1000000"],
-        &["--watch-pcs", "90::0000"],
-        &["--watch-pcs", "$$01:0000"],
-        &["--cache", "dir", "--no-memories"],
+    let tail_cases = [
+        "--watch-words $1ffff",
+        "--watch-pcs $1000000",
+        "--watch-pcs 90::0000",
+        "--watch-pcs $$01:0000",
+        "--cache dir --no-memories",
     ];
     for tail in tail_cases {
         let values: Vec<String> = ["rom", "lock", "data"]
             .into_iter()
-            .chain(tail.iter().copied())
+            .chain(tail.split_whitespace())
             .map(str::to_owned)
             .collect();
         let _ = CorpusRequest::parse(&values)
