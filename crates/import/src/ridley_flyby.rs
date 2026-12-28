@@ -59,27 +59,33 @@ pub fn import(rom: Lorom<'_>) -> Result<Flyby, Refused> {
     })
 }
 
+fn look_patches(
+    read: Reader<'_>,
+    table: u16,
+    writes: usize,
+    look: usize,
+) -> Result<Vec<MapPatch>, Refused> {
+    let pointer = read.word(read.advance(Place::new(BANK, table), look.saturating_mul(2))?)?;
+    let patches = (0..writes)
+        .map(|index| tiles(read, pointer, index.saturating_mul(DESCRIPTOR_BYTES)))
+        .collect::<Result<Vec<MapPatch>, Refused>>()?;
+    let end = read.advance(
+        Place::new(BANK, pointer),
+        writes.saturating_mul(DESCRIPTOR_BYTES),
+    )?;
+    match read.byte(end)? {
+        0 => Ok(patches),
+        _ => Err(read.refused(Why::Layout)),
+    }
+}
+
 fn looks<const N: usize>(
     read: Reader<'_>,
     table: u16,
     writes: usize,
 ) -> Result<[Vec<MapPatch>; N], Refused> {
     (0..N)
-        .map(|look| {
-            let pointer =
-                read.word(read.advance(Place::new(BANK, table), look.saturating_mul(2))?)?;
-            let patches = (0..writes)
-                .map(|index| tiles(read, pointer, index.saturating_mul(DESCRIPTOR_BYTES)))
-                .collect::<Result<Vec<MapPatch>, Refused>>()?;
-            let end = read.advance(
-                Place::new(BANK, pointer),
-                writes.saturating_mul(DESCRIPTOR_BYTES),
-            )?;
-            match read.byte(end)? {
-                0 => Ok(patches),
-                _ => Err(read.refused(Why::Layout)),
-            }
-        })
+        .map(|look| look_patches(read, table, writes, look))
         .collect::<Result<Vec<Vec<MapPatch>>, Refused>>()?
         .try_into()
         .map_err(|_| read.refused(Why::Layout))

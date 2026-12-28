@@ -14,19 +14,21 @@ const BEAM_POINTERS: RomAddress = RomAddress::new(0x90, 0xc3c9);
 const BEAM_BITS: [Beam; 4] = [Beam::Wave, Beam::Ice, Beam::Spazer, Beam::Plasma];
 const COMBINATIONS: u8 = 12;
 
+fn beam_palette(read: Reader<'_>, bits: u8) -> Result<BeamPalette, Refused> {
+    let name = format!("Samus beam palette {bits}");
+    let record_reader = read.record(&name);
+    let entry = record_reader.advance(BEAM_POINTERS, usize::from(bits) * 2)?;
+    let at = RomAddress::new(BEAM_POINTERS.bank, record_reader.word(entry)?);
+    Ok(BeamPalette {
+        beams: beams(bits),
+        palette: record_reader.palette(at)?,
+    })
+}
+
 pub fn import(rom: Lorom<'_>) -> Result<SamusPalettes, Refused> {
     let read = Reader::new(rom, "Samus beam palettes");
     let beams = (0..COMBINATIONS)
-        .map(|bits| {
-            let name = format!("Samus beam palette {bits}");
-            let record_reader = read.record(&name);
-            let entry = record_reader.advance(BEAM_POINTERS, usize::from(bits) * 2)?;
-            let at = RomAddress::new(BEAM_POINTERS.bank, record_reader.word(entry)?);
-            Ok(BeamPalette {
-                beams: beams(bits),
-                palette: record_reader.palette(at)?,
-            })
-        })
+        .map(|bits| beam_palette(read, bits))
         .collect::<Result<Vec<BeamPalette>, Refused>>()?;
     Ok(SamusPalettes {
         suits: enum_map! {

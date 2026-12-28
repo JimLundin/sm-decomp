@@ -21,6 +21,10 @@ impl ScrollLists {
             .and_then(|index| u16::try_from(index).ok())
             .map(ScrollChangesId)
     }
+
+    fn next_index(&self) -> Option<u16> {
+        u16::try_from(self.0.len()).ok()
+    }
 }
 
 fn scroll_changes(read: Reader<'_>, at: RomAddress) -> Result<Vec<ScrollChange>, Refused> {
@@ -86,7 +90,9 @@ fn scroll_list(
     if let Some(known) = scroll_lists.id(at) {
         return Ok(known);
     }
-    let index = u16::try_from(scroll_lists.0.len()).map_err(|_| read.refused(Why::Range))?;
+    let index = scroll_lists
+        .next_index()
+        .ok_or_else(|| read.refused(Why::Range))?;
     plms.scroll_changes
         .push(scroll_changes(read.record("scroll changes"), at)?);
     scroll_lists.0.push(at);

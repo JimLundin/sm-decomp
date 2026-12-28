@@ -109,6 +109,13 @@ pub enum Condition {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct StateIndex(pub u8);
 
+impl StateIndex {
+    #[must_use]
+    pub fn position(self) -> usize {
+        usize::from(self.0)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Music {
     pub data: u8,
@@ -200,7 +207,7 @@ pub struct Room {
 impl Room {
     #[must_use]
     pub fn state(&self, index: StateIndex) -> Option<&RoomState> {
-        let position = usize::from(index.0);
+        let position = index.position();
         if position == self.conditional.len() {
             Some(&self.default)
         } else {
