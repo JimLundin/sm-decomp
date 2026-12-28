@@ -621,10 +621,10 @@ fn the_places_load_only_as_40() {
         .map_err(|_| "valid place table refused")
         .unwrap();
     for place in &places {
-        assert!(matches!(place, Place::Free), "expected a free place");
+        assert_eq!(place, &Place::Free, "expected a free place");
     }
-    assert!(loads::<Places>(&saved_places(PLACE_COUNT - 1)).is_err());
-    assert!(loads::<Places>(&saved_places(PLACE_COUNT + 1)).is_err());
+    assert_eq!(loads::<Places>(&saved_places(PLACE_COUNT - 1)).ok(), None);
+    assert_eq!(loads::<Places>(&saved_places(PLACE_COUNT + 1)).ok(), None);
 }
 
 fn saved_screens(count: usize) -> String {
@@ -642,8 +642,14 @@ fn the_screens_load_only_as_50() {
     for kind in screens.kinds {
         assert_eq!(kind, ScreenKind::Closed);
     }
-    assert!(loads::<Screens>(&saved_screens(SCREEN_COUNT - 1)).is_err());
-    assert!(loads::<Screens>(&saved_screens(SCREEN_COUNT + 1)).is_err());
+    assert_eq!(
+        loads::<Screens>(&saved_screens(SCREEN_COUNT - 1)).ok(),
+        None
+    );
+    assert_eq!(
+        loads::<Screens>(&saved_screens(SCREEN_COUNT + 1)).ok(),
+        None
+    );
     let no_room = saved_screens(SCREEN_COUNT).replace("across = 1", "across = 0");
     assert_eq!(
         loads::<Screens>(&no_room)

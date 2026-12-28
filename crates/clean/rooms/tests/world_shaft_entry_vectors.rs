@@ -282,7 +282,8 @@ fn view_after(setup: Setup, view: RoomView) -> RoomView {
 fn run_view(vector: &Vector) {
     let before = vector.before.as_view();
     let after = vector.after.as_view();
-    assert!(vector.input.door_top.is_none() && vector.input.then.is_none());
+    assert_eq!(vector.input.door_top, None);
+    assert_eq!(vector.input.then, None);
     let view = view_after(vector.input.setup, before.view());
     assert_eq!(view, after.view(), "{}", vector.id);
     assert_eq!(before.carried(), after.carried(), "{}", vector.id);

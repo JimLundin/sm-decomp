@@ -403,10 +403,8 @@ fn doors(record: &PassageRecord) -> Doors {
         "a key its phase doesn't carry"
     );
     if doors == Doors::Play {
-        assert!(
-            record.contents.is_none() && record.pending_music.is_none(),
-            "play holds no passage progress"
-        );
+        assert_eq!(record.contents, None, "play holds no passage progress");
+        assert_eq!(record.pending_music, None, "play holds no passage progress");
     }
     doors
 }
@@ -1039,7 +1037,7 @@ fn interrupted_darkening_carries_phase_and_colours_to_publication() {
         let doors_before = start.doors.clone();
         let stepped = cut.step(start);
         let failures = differences(cut, &doors_before, &stepped);
-        assert!(failures.is_empty(), "{}: {failures:?}", cut.id);
+        assert_eq!(failures, [""; 0], "{}: {failures:?}", cut.id);
         start = stepped.carried();
     }
 }

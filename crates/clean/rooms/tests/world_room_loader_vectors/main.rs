@@ -2329,10 +2329,9 @@ fn owners_sharing_a_set_show_the_colours_laid_last() {
 fn a_lay_over_an_owner_with_no_set_lays_nothing() {
     let mut palette = old_palette();
     let stray = owner(STRAY_OWNER);
-    assert!(
-        palette
-            .lay(&owner_sets(), stray, &glow("FlareGlow"))
-            .is_err()
+    assert_eq!(
+        palette.lay(&owner_sets(), stray, &glow("FlareGlow")).ok(),
+        None
     );
     assert_eq!(palette, old_palette());
 }
