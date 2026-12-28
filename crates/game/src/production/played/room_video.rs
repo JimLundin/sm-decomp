@@ -182,9 +182,8 @@ impl RoomVideo {
 
     #[must_use]
     pub fn uploaded_enemy_tiles(&self) -> Option<&[u16]> {
-        self.enemy_uploads
-            .as_ref()?
-            .uploaded(self.video.memory.vram.as_slice())
+        let words = self.enemy_uploads.as_ref()?.uploaded()?;
+        self.video.memory.vram.as_slice().get(words)
     }
 
     pub(super) fn queue_objects(&mut self, upload: &room::shaft::ObjectUpload<'_>) -> Option<()> {
