@@ -177,8 +177,8 @@ enum TouchSide {
     Right,
 }
 
-impl From<Option<Side>> for TouchSide {
-    fn from(side: Option<Side>) -> Self {
+impl TouchSide {
+    const fn of(side: Option<Side>) -> Self {
         match side {
             None => Self::None,
             Some(Side::Left) => Self::Left,
@@ -349,7 +349,7 @@ impl SteamVector {
         };
         let turn = vent.run((camera, view), Some(&her), (content, &Rules::default()));
         let RanTurn { touch } = ran_touch(turn).expect("the vent took its turn");
-        assert_eq!(TouchSide::from(touch.map(|hit| hit.side)), case.contact);
+        assert_eq!(TouchSide::of(touch.map(|hit| hit.side)), case.contact);
         assert_eq!(u8::from(touch.is_some()), case.hit_count);
         assert_eq!(vent.offset.0, Pair { x: dx, y: dy });
         assert_eq!(vent.vent.phase, VentPhase::Playing(cursor(&case.remaining)));
@@ -597,8 +597,8 @@ enum Destination {
     Beyond(u16),
 }
 
-impl From<Placement> for Destination {
-    fn from(placement: Placement) -> Self {
+impl Destination {
+    const fn of(placement: Placement) -> Self {
         match placement {
             Placement::Slot(slot) => Self::Slot(slot.get()),
             Placement::Beyond(setting) => Self::Beyond(setting.get()),
@@ -731,7 +731,7 @@ impl PartDrawVector {
             let destinations: Vec<Destination> = result
                 .writes
                 .iter()
-                .map(|piece| Destination::from(piece.placement))
+                .map(|piece| Destination::of(piece.placement))
                 .collect();
             assert_eq!(destinations, run.destinations);
             assert_eq!(result.next, run.next);

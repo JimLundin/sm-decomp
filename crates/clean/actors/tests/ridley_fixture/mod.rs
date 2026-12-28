@@ -128,33 +128,46 @@ const BABY_GLOW: &[BabyGlow] = &[
     },
 ];
 
+const FIDGET_LOOKS: [BabyLook; 8] = [First, Second, Third, Second, First, Second, Third, Second];
+
 pub(crate) fn baby_rows() -> Program<BabyFamily> {
-    let mut rows = [First, Second, Third, Second, First, Second, Third, Second]
+    let first_fidget = StepIndex(0);
+    let fidgets = FIDGET_LOOKS
         .into_iter()
         .enumerate()
-        .map(|(index, look)| baby_show(BabyFigure::Fidget(index), look, 10))
-        .collect::<Vec<_>>();
-    let first_fidget = StepIndex(0);
-    rows.push(Step::Family(BabyChoice {
+        .map(|(index, look)| baby_show(BabyFigure::Fidget(index), look, 10));
+    let choice = Step::Family(BabyChoice {
         odd: first_fidget,
-        even: StepIndex(rows.len()).next(),
-    }));
-    rows.push(Step::Signal(BabySignal::Cry));
-    for (
-        index,
-        &BabyGlow {
-            look,
-            hold,
-            colours,
-        },
-    ) in BABY_GLOW.iter().enumerate()
-    {
-        rows.push(Step::Signal(BabySignal::Colours(colours)));
-        rows.push(baby_show(BabyFigure::Glow(index), look, hold));
-    }
-    rows.push(Step::Signal(BabySignal::Colours(BabyColours::Rest)));
-    rows.push(Step::Goto(first_fidget));
-    Program(rows)
+        even: StepIndex(FIDGET_LOOKS.len()).next(),
+    });
+    let glows = BABY_GLOW
+        .iter()
+        .enumerate()
+        .flat_map(|(index, glow)| glow_rows(index, glow));
+    Program(
+        fidgets
+            .chain([choice, Step::Signal(BabySignal::Cry)])
+            .chain(glows)
+            .chain([
+                Step::Signal(BabySignal::Colours(BabyColours::Rest)),
+                Step::Goto(first_fidget),
+            ])
+            .collect(),
+    )
+}
+
+fn glow_rows(
+    index: usize,
+    &BabyGlow {
+        look,
+        hold,
+        colours,
+    }: &BabyGlow,
+) -> [Step<BabyFamily>; 2] {
+    [
+        Step::Signal(BabySignal::Colours(colours)),
+        baby_show(BabyFigure::Glow(index), look, hold),
+    ]
 }
 
 fn baby_show(figure: BabyFigure, look: BabyLook, hold: u16) -> Step<BabyFamily> {

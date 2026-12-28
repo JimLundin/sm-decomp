@@ -120,11 +120,11 @@ struct Clock {
     shake: u16,
 }
 
-impl From<Clock> for ActorClock {
-    fn from(clock: Clock) -> Self {
-        Self {
-            count: clock.count,
-            shake: clock.shake,
+impl Clock {
+    const fn clock(self) -> ActorClock {
+        ActorClock {
+            count: self.count,
+            shake: self.shake,
         }
     }
 }
@@ -154,11 +154,11 @@ enum EffectKind {
     SmallExplosion,
 }
 
-impl From<EffectKind> for BurstKind {
-    fn from(kind: EffectKind) -> Self {
-        match kind {
-            EffectKind::Smoke => Self::Smoke,
-            EffectKind::SmallExplosion => Self::SmallExplosion,
+impl EffectKind {
+    const fn burst(self) -> BurstKind {
+        match self {
+            Self::Smoke => BurstKind::Smoke,
+            Self::SmallExplosion => BurstKind::SmallExplosion,
         }
     }
 }
@@ -170,11 +170,11 @@ struct Arrival {
     centre: [u16; 2],
 }
 
-impl From<Arrival> for Burst {
-    fn from(arrival: Arrival) -> Self {
-        Self {
-            kind: arrival.kind.into(),
-            centre: point(arrival.centre),
+impl Arrival {
+    const fn burst(self) -> Burst {
+        Burst {
+            kind: self.kind.burst(),
+            centre: point(self.centre),
         }
     }
 }
@@ -204,7 +204,7 @@ impl SavedEffect {
                 kind: self.kind,
                 centre: self.centre,
             }
-            .into(),
+            .burst(),
             cursor,
         }
     }
@@ -255,7 +255,7 @@ fn projected_slot(slot: usize, active_effect: ActiveEffect) -> ProjectedSlot {
 fn expected_slots(rows: &[OccupiedSlot]) -> Vec<ProjectedSlot> {
     let mut ordered_rows = Vec::from_iter(rows.iter().map(|row| ProjectedSlot {
         slot: row.slot,
-        kind: row.kind.into(),
+        kind: row.kind.burst(),
         centre: point(row.centre),
         frame: row.frame,
         remaining: row.remaining,
@@ -367,7 +367,7 @@ struct MountedVisit {
 impl Vector {
     fn overlay_request(&self, actor: &OverlayActor) -> OverlayVisitObservation {
         let participation = actor.participation;
-        let mut clock = self.actor.map(ActorClock::from).unwrap_or_default();
+        let mut clock = self.actor.map(Clock::clock).unwrap_or_default();
         clock.advance(participation);
         let visit = ActorDrawVisit::schedule(
             participation,
@@ -388,7 +388,7 @@ impl Vector {
     }
 
     fn vent_requests(&self) -> VentVisits {
-        let incoming = self.actor.map(ActorClock::from).unwrap_or_default();
+        let incoming = self.actor.map(Clock::clock).unwrap_or_default();
         let mut vents: Vec<&VentRow> = self.vents.iter().collect();
         vents.sort_by_key(|vent| vent.position);
         let mut content = crate::vent_fixture::vent_content();
@@ -569,7 +569,7 @@ fn actor_requests(vector: &Vector) -> Vec<ShaftContribution<Picture>> {
     if let Some(expected) = vector.after.actor {
         assert_eq!(
             overlay_clock.unwrap_or(vent_clock),
-            expected.into(),
+            expected.clock(),
             "{} actor",
             vector.id
         );
@@ -658,7 +658,7 @@ fn advanced_pool(vector: &Vector, clips: &EffectClips) -> EffectSlots {
         "{} effects",
         vector.id
     );
-    pool.accept(vector.bursts.iter().copied().map(Burst::from));
+    pool.accept(vector.bursts.iter().copied().map(Arrival::burst));
     if let Some(view) = vector.lifetime_view {
         pool.advance(PreScrollView(point(view)), clips);
     }
