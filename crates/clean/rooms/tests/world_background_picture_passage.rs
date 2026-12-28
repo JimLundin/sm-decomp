@@ -46,6 +46,18 @@ fn setting_off() -> Doors {
     })
 }
 
+fn departure_scene() -> Scene {
+    Scene {
+        her: at(0x80, 0x2A0),
+        seen: Pair {
+            x: Wrapping(0x80),
+            y: Wrapping(0x2A0),
+        },
+        camera: at(0x400, 0x200),
+        palettes: Palettes::BLACK,
+    }
+}
+
 fn departure_cut(escape: EscapeContext) -> Report {
     let reply = MusicReply {
         waiting: MusicWaiting::Ready,
@@ -73,17 +85,8 @@ fn departure_cut(escape: EscapeContext) -> Report {
         contents: ContentsProgress::BeforeSet,
         escape,
     };
-    let scene = Scene {
-        her: at(0x80, 0x2A0),
-        seen: Pair {
-            x: Wrapping(0x80),
-            y: Wrapping(0x2A0),
-        },
-        camera: at(0x400, 0x200),
-        palettes: Palettes::BLACK,
-    };
     let (_, _, report) = setting_off()
-        .step(scene, &inputs, &Rules::default())
+        .step(departure_scene(), &inputs, &Rules::default())
         .into_parts()
         .unwrap();
     report
@@ -155,7 +158,13 @@ fn the_escape_departure_toward_the_elevator_anchors_the_back_picture() {
 #[test]
 fn another_leftward_departure_gives_no_shaft_departure() {
     let report = departure_cut(EscapeContext::NoEscape);
-    assert!(matches!(report.exposure, ExposureTurn::Depart { .. }));
+    assert_eq!(
+        report.exposure,
+        ExposureTurn::Depart {
+            service: ViewPosition(at(252, 512)),
+            travel: Side::Left,
+        }
+    );
     assert_eq!(report.aligned_start, Some(at(256, 512)));
     assert_eq!(report.shaft_departure, None);
     assert_eq!(report.back, None);
