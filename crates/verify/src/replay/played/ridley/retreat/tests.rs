@@ -34,7 +34,7 @@ fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome
                  ..
              }| range.clone(),
         )
-        .find(|&slot| shown[slot] == Sample::Unused)
+        .find(|&slot| shown.get(slot) == Some(&Sample::Unused))
         .unwrap();
     spare.memory.cgram[slot].0 ^= 1;
     check(&spare)?;
@@ -53,7 +53,7 @@ fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome
         .unwrap();
     let mut visible = live.clone();
     visible.memory.cgram[slots
-        .find(|&index| shown[index] == Sample::Fetched)
+        .find(|&index| shown.get(index) == Some(&Sample::Fetched))
         .unwrap()]
     .0 ^= 1;
     assert_eq!(

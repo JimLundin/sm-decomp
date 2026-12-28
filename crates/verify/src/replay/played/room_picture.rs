@@ -30,10 +30,8 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
         let video = &run.view().unwrap().video.video;
         if cut <= 192 {
             let native = landing_site::oam(&current).unwrap();
-            let physical_matches = video.memory.oam == native;
-            let prepared_retained = video.batch.oam == carried;
-            assert!(physical_matches, "physical OAM at cut {cut}");
-            assert!(prepared_retained, "prepared OAM at cut {cut}");
+            assert_eq!(video.memory.oam, native, "physical OAM at cut {cut}");
+            assert_eq!(video.batch.oam, carried, "prepared OAM at cut {cut}");
         }
         if cut >= 192 {
             assert_room_palette(cut, video, &current);
