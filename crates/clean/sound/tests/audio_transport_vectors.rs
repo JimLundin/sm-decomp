@@ -59,16 +59,15 @@ struct SongFixture {
     graphs: Vec<TrackContent>,
 }
 fn song(tracks: &[TrackFixture], mix: &SongMix) -> SongFixture {
-    let (selected_tracks, graphs) = tracks
-        .iter()
-        .map(|fixture| (fixture.state.clone(), fixture.content.clone()))
-        .unzip();
     SongFixture {
         state: SongState {
-            tracks: selected_tracks,
+            tracks: tracks.iter().map(|fixture| fixture.state.clone()).collect(),
             mix: mix.clone(),
         },
-        graphs,
+        graphs: tracks
+            .iter()
+            .map(|fixture| fixture.content.clone())
+            .collect(),
     }
 }
 fn silent_song(mix: &SongMix) -> SongState {
