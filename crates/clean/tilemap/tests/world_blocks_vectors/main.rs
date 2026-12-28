@@ -141,8 +141,22 @@ struct SoundRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ShowRow {
-    show: Vec<(i16, i16, String, Look)>,
+    show: Vec<ShownCell>,
     frames: Frames,
+}
+
+#[derive(Deserialize)]
+struct ShownCell {
+    x: i16,
+    y: i16,
+    to: String,
+    seen: Look,
+}
+
+#[derive(Deserialize)]
+struct LineCell {
+    to: String,
+    seen: Look,
 }
 
 #[derive(Deserialize)]
@@ -157,7 +171,7 @@ struct ShowLinesRow {
 struct PatternLineRow {
     offset: VectorPoint<i16>,
     direction: Direction,
-    cells: Vec<(String, Look)>,
+    cells: Vec<LineCell>,
 }
 
 #[derive(Deserialize)]
@@ -979,7 +993,7 @@ impl PatternLineRow {
             cells: self
                 .cells
                 .iter()
-                .map(|(to, seen)| pattern_cell(to, *seen))
+                .map(|cell| pattern_cell(&cell.to, cell.seen))
                 .collect(),
         }
     }
@@ -992,10 +1006,13 @@ fn step(row: &StepRow) -> program::Step<Blocks> {
             shows: shown
                 .show
                 .iter()
-                .map(|(x, y, to, seen)| PatternLine {
-                    offset: Pair { x: *x, y: *y },
+                .map(|cell| PatternLine {
+                    offset: Pair {
+                        x: cell.x,
+                        y: cell.y,
+                    },
                     direction: Direction::Across,
-                    cells: Vec::from([pattern_cell(to, *seen)]),
+                    cells: Vec::from([pattern_cell(&cell.to, cell.seen)]),
                 })
                 .collect(),
             hold: shown.frames,
@@ -1047,10 +1064,13 @@ impl ReactionRow {
     }
 
     fn admitted(&self, name: &str) -> Reaction {
-        match self.admit(&self.look_overrides) {
-            Ok(reaction) => reaction,
-            Err(error) => panic!("{name}: imported reaction refused: {error:?}"),
-        }
+        let admitted = self.admit(&self.look_overrides);
+        assert_eq!(
+            admitted.as_ref().err(),
+            None,
+            "{name}: imported reaction refused"
+        );
+        admitted.expect("an admitted reaction")
     }
 
     fn admit(&self, replacements: &[ReplacementRow]) -> Result<Reaction, ContentRefusal> {
@@ -1391,18 +1411,18 @@ fn running(reactions: &Reactions, row: &RunningRow) -> Place {
     })
 }
 
+fn is_held_on(steps: &Program<Blocks>, on: usize) -> bool {
+    matches!(
+        steps.steps().get(on),
+        Some(program::Step::Show { .. } | program::Step::Family(OwnStep::Regrow))
+    )
+}
+
 fn cursor(steps: &Program<Blocks>, next: usize, wait: Frames) -> Cursor {
     Cursor {
-        at: match next.checked_sub(1) {
-            Some(on)
-                if matches!(
-                    steps.steps().get(on),
-                    Some(program::Step::Show { .. } | program::Step::Family(OwnStep::Regrow))
-                ) =>
-            {
-                At::On(StepIndex(on))
-            }
-            Some(_) | None => At::Before(StepIndex(next)),
+        at: match next.checked_sub(1).filter(|&on| is_held_on(steps, on)) {
+            Some(on) => At::On(StepIndex(on)),
+            None => At::Before(StepIndex(next)),
         },
         hold: wait,
         counter: None,
@@ -1473,10 +1493,8 @@ fn screen_kinds(letters: &str) -> Vec<ScreenKind> {
 
 fn fifty(kinds: Vec<ScreenKind>) -> [ScreenKind; SCREEN_COUNT] {
     let count = kinds.len();
-    let Ok(fifty) = kinds.try_into() else {
-        panic!("{count} screens, not 50")
-    };
-    fifty
+    assert_eq!(count, SCREEN_COUNT, "{count} screens, not 50");
+    kinds.try_into().expect("50 screens")
 }
 
 fn screens(rows: Option<&Vec<String>>, run_after: Option<&String>) -> Screens {
@@ -1500,18 +1518,28 @@ fn screens(rows: Option<&Vec<String>>, run_after: Option<&String>) -> Screens {
         u8::try_from(down).expect("screens down"),
     )
     .expect("a room's size in screens");
-    let mut kinds: Vec<ScreenKind> = screen_rows.into_iter().flatten().collect();
-    match run_after {
-        Some(letters) => kinds.extend(screen_kinds(letters)),
-        None => kinds.resize(SCREEN_COUNT, ScreenKind::Closed),
-    }
-    if kinds.is_empty() {
-        kinds.resize(SCREEN_COUNT, ScreenKind::Closed);
-    }
+    let listed: Vec<ScreenKind> = screen_rows.into_iter().flatten().collect();
+    let given: Vec<ScreenKind> = match run_after {
+        Some(letters) => listed.into_iter().chain(screen_kinds(letters)).collect(),
+        None => closed_to_fifty(listed),
+    };
+    let kinds = if given.is_empty() {
+        closed_to_fifty(given)
+    } else {
+        given
+    };
     Screens {
         size,
         kinds: fifty(kinds),
     }
+}
+
+fn closed_to_fifty(kinds: Vec<ScreenKind>) -> Vec<ScreenKind> {
+    kinds
+        .into_iter()
+        .chain(std::iter::repeat(ScreenKind::Closed))
+        .take(SCREEN_COUNT)
+        .collect()
 }
 
 fn before(reactions: &Reactions, vector: &Vector) -> State {

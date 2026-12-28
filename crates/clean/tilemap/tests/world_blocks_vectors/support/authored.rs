@@ -135,7 +135,7 @@ pub struct ArrivalRow {
     pub way: Heading,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ContactRow {
     at: At,
@@ -477,9 +477,9 @@ impl DoorsRow {
             restored: None,
             checkpoint: None,
             sealed: None,
-            expected: &self.contacts,
+            expected: self.contacts.clone(),
         };
-        self.contacts(&world(&run.edited, &run.content), run.expected, &mut out);
+        self.contacts(&world(&run.edited, &run.content), &run.expected, &mut out);
         self.check_unlisted(&run.edited, &run.content);
         for stage in &self.stage {
             run.stage(stage, &mut observe, &mut out);
@@ -517,10 +517,10 @@ struct DoorRun<'r> {
     restored: Option<SavedDoorRoom>,
     checkpoint: Option<String>,
     sealed: Option<RoomCell>,
-    expected: &'r NonEmpty<ContactRow>,
+    expected: NonEmpty<ContactRow>,
 }
 
-impl<'r> DoorRun<'r> {
+impl DoorRun<'_> {
     fn saved(&self) -> String {
         toml::to_string(&SavedDoorRoom {
             cells: self.edited.clone(),
@@ -531,10 +531,25 @@ impl<'r> DoorRun<'r> {
 
     fn stage(
         &mut self,
-        stage: &'r DoorStage,
+        stage: &DoorStage,
         observe: &mut impl FnMut(&[DoorContact], &TransitionRow),
         out: &mut Vec<String>,
     ) {
+        self.edit(stage);
+        self.refresh(stage, out);
+        self.settle(stage);
+        let edited = world(&self.edited, &self.content);
+        let restored = self
+            .restored
+            .iter()
+            .map(|room| world(&room.cells, &room.content));
+        for active_world in core::iter::once(edited).chain(restored) {
+            self.row.contacts(&active_world, &self.expected, out);
+            out.extend(self.approaches(&active_world, &stage.transition, observe));
+        }
+    }
+
+    fn edit(&mut self, stage: &DoorStage) {
         if let Some(redirect) = &stage.redirect {
             self.content.doors = redirect.exits(&self.content);
         }
@@ -549,26 +564,23 @@ impl<'r> DoorRun<'r> {
         if stage.save.is_some() {
             self.checkpoint = Some(self.saved());
         }
+    }
+
+    fn refresh(&mut self, stage: &DoorStage, out: &mut Vec<String>) {
         if let Some(fresh) = &stage.fresh {
             let room = self.row.prepare();
             self.row
                 .contacts(&world(&room, &self.content), &fresh.contacts, out);
             self.restored = Some(self.reopened(stage, room));
         }
+    }
+
+    fn settle(&mut self, stage: &DoorStage) {
         if let Some(at) = stage.unseal {
             self.unseal(at.pair());
         }
         if let Some(contacts) = &stage.contacts {
-            self.expected = contacts;
-        }
-        let edited = world(&self.edited, &self.content);
-        let restored = self
-            .restored
-            .iter()
-            .map(|room| world(&room.cells, &room.content));
-        for active_world in core::iter::once(edited).chain(restored) {
-            self.row.contacts(&active_world, self.expected, out);
-            out.extend(self.approaches(&active_world, &stage.transition, observe));
+            self.expected = contacts.clone();
         }
     }
 
