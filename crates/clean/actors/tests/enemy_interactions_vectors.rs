@@ -41,8 +41,8 @@ fn run(vector: &shaft::Vector) -> &[Entry] {
 }
 
 #[test]
-fn every_vector_runs() -> Result<(), Box<dyn std::error::Error>> {
-    let suite: Suite = toml::from_str(&vector_file::read("enemy-interactions")?)?;
+fn every_vector_runs() {
+    let suite: Suite = toml::from_str(&vector_file::read("enemy-interactions").unwrap()).unwrap();
     assert_eq!(suite.vector.len(), 34);
     for vector in &suite.vector {
         let _ = run(vector);
@@ -51,7 +51,6 @@ fn every_vector_runs() -> Result<(), Box<dyn std::error::Error>> {
     for vector in &suite.shaft_picture {
         vector.run();
     }
-    Ok(())
 }
 
 #[test]
