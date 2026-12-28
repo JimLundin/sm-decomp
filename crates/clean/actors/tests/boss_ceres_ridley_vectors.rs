@@ -254,14 +254,14 @@ struct Vector {
     hit: Option<HitRow>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 enum HerField {
     Door([Px; 2]),
     Hitter(HerRow),
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct HerRow {
     position: [u16; 2],
@@ -755,7 +755,13 @@ fn door_stage(vector: &Vector) -> Stage {
 }
 
 fn placed(vector: &Vector) -> After {
-    assert!(vector.before.is_none() && vector.her.is_none() && !vector.has_shared_expectations());
+    assert_eq!(vector.before, None, "a door vector names no phase");
+    assert_eq!(vector.her, None, "a door vector names no Samus");
+    assert_eq!(vector.random, None, "a door vector names no random number");
+    assert_eq!(
+        vector.ridley_outcome, None,
+        "a door vector names no Ridley outcome"
+    );
     let row = door_row(vector);
     let program = &door_fixture::reference();
     let placement = CeresDoor::place(
@@ -862,7 +868,9 @@ fn restore_elevator(vector: &Vector, program: &PadProgram) -> PadAndCover {
 fn pad_step(vector: &Vector, program: &PadProgram) -> PadAndCoverStep {
     let rules = rules(&vector.rules);
     if matches!(vector.placing, PlacementVisit::Place) {
-        assert!(vector.pad.is_none() && vector.cover.is_none() && vector.her_y.is_none());
+        assert_eq!(vector.pad, None, "a placing names no saved pad");
+        assert_eq!(vector.cover, None, "a placing names no cover");
+        assert_eq!(vector.her_y, None, "a placing names no height");
         assert_eq!(
             vector.her_fraction, None,
             "vector.her_fraction must be None"

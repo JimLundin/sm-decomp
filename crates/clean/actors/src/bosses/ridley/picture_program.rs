@@ -272,11 +272,12 @@ impl RidleyPictureProgram {
     #[must_use]
     pub fn figure_runs(&self, progress: PictureProgress) -> Option<(usize, Option<u16>)> {
         let held = self.held_show(progress)?;
+        let StepIndex(through) = held.index.next();
         let number = self
             .rows
             .steps()
             .iter()
-            .take(held.index.next().0)
+            .take(through)
             .filter(|row| matches!(row, Step::Show { .. }))
             .count();
         Some((number, held.runs))
@@ -288,23 +289,26 @@ impl RidleyPictureProgram {
                 at: At::On(index),
                 hold,
                 counter: None,
-            }) => (index, Some(hold)),
-            PictureProgress::Settled => (StepIndex(self.rows.steps().len().checked_sub(1)?), None),
-            PictureProgress::Timed(_) => return None,
-        };
+            }) => Some((index, Some(hold))),
+            PictureProgress::Settled => self
+                .rows
+                .steps()
+                .len()
+                .checked_sub(1)
+                .map(|last| (StepIndex(last), None)),
+            PictureProgress::Timed(_) => None,
+        }?;
         let &Step::Show { shows, hold } = self.rows.step(index)? else {
             return None;
         };
         let runs = match (hold, remaining) {
-            (PictureHold::Timed(authored), Some(runs_left)) => Some(
-                authored
-                    .get()
-                    .checked_sub(runs_left.get())?
-                    .saturating_add(1),
-            ),
-            (PictureHold::Settled, None) => None,
-            (PictureHold::Timed(_), None) | (PictureHold::Settled, Some(_)) => return None,
-        };
+            (PictureHold::Timed(authored), Some(runs_left)) => authored
+                .get()
+                .checked_sub(runs_left.get())
+                .map(|spent| Some(spent.saturating_add(1))),
+            (PictureHold::Settled, None) => Some(None),
+            (PictureHold::Timed(_), None) | (PictureHold::Settled, Some(_)) => None,
+        }?;
         Some(HeldShow {
             index,
             show: shows,

@@ -342,7 +342,7 @@ fn check(vector: &Vector) {
             .iter()
             .map(|hitbox| [hitbox.radius.x.0, hitbox.radius.y.0])
             .collect();
-        assert_eq!(radii, vec![[x, y]], "{id}: radius");
+        assert_eq!(radii, Vec::from([[x, y]]), "{id}: radius");
         assert_eq!(boxes[0].centre, PLACE, "{id}: centre");
     }
     if let Some(draws) = &vector.draws {

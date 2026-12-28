@@ -315,18 +315,25 @@ impl CeresRidley {
             | RidleyPhase::ReadyToRoar { .. }
             | RidleyPhase::Waiting { .. } => None,
         };
-        let picture = match (self.picture, expected) {
-            (None, None) => return Some(self),
-            (None, Some(_)) => return None,
-            (Some(picture), _) => picture,
-        };
-        if Some(picture.program) != expected || self.look.is_some() {
-            return None;
+        match (self.picture, expected) {
+            (None, None) => Some(self),
+            (None, Some(_)) => None,
+            (Some(picture), _) => self.restore_picture(picture, expected, content),
         }
+    }
+
+    fn restore_picture(
+        self,
+        picture: RidleyPicture,
+        expected: Option<PictureProgramKind>,
+        content: &RidleyContent,
+    ) -> Option<Self> {
         let program = content.picture_program(picture.program);
-        if picture.program == PictureProgramKind::Takeoff
-            && program.is_before_lift(picture.progress)
-                != (self.phase == RidleyPhase::InFlight(FlightPhase::TakingOff))
+        if Some(picture.program) != expected
+            || self.look.is_some()
+            || (picture.program == PictureProgramKind::Takeoff
+                && program.is_before_lift(picture.progress)
+                    != (self.phase == RidleyPhase::InFlight(FlightPhase::TakingOff)))
         {
             None
         } else {

@@ -55,18 +55,25 @@ impl FightWings {
 
     #[must_use]
     pub fn pace(speed: Pair<num::Wrapping<i16>>) -> u8 {
-        let x = speed.x.0;
-        let y = speed.y.0;
+        let Pair {
+            x: num::Wrapping(x),
+            y: num::Wrapping(y),
+        } = speed;
         if x == y && matches!(x, 0 | i16::MIN) {
-            return 0;
-        }
-        let magnitude = x.unsigned_abs().max(y.unsigned_abs());
-        let band = usize::from(magnitude / SPEED_BAND_WIDTH % SPEED_BAND_PERIOD);
-        let pace = PACES.get(band).copied().unwrap_or(CAPPED_PACE);
-        if y < 0 {
-            pace
+            0
         } else {
-            pace / HALF_PACE_DIVISOR
+            moving_pace(x, y)
         }
+    }
+}
+
+fn moving_pace(x: i16, y: i16) -> u8 {
+    let magnitude = x.unsigned_abs().max(y.unsigned_abs());
+    let band = usize::from(magnitude / SPEED_BAND_WIDTH % SPEED_BAND_PERIOD);
+    let pace = PACES.get(band).copied().unwrap_or(CAPPED_PACE);
+    if y < 0 {
+        pace
+    } else {
+        pace / HALF_PACE_DIVISOR
     }
 }

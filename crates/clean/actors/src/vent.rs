@@ -178,24 +178,23 @@ impl Vent {
     }
 
     fn hit(self, her: &Her, content: &VentContent) -> Option<Hit> {
-        if !her.is_unprotected() {
-            return None;
-        }
         let body = her.hitbox();
-        if !self
-            .contact_figure(content)?
-            .contact_boxes()
-            .iter()
-            .any(|&offsets| edges_touch(placed_edges(offsets, self.position), body))
-        {
-            return None;
-        }
         let side = if is_pixel_below(her.position.x, self.position.x) {
             Side::Left
         } else {
             Side::Right
         };
-        Some(Hit { side, push: PUSH })
+        if her.is_unprotected()
+            && self
+                .contact_figure(content)?
+                .contact_boxes()
+                .iter()
+                .any(|&offsets| edges_touch(placed_edges(offsets, self.position), body))
+        {
+            Some(Hit { side, push: PUSH })
+        } else {
+            None
+        }
     }
 
     pub fn run(

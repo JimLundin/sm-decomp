@@ -1,6 +1,6 @@
 use enum_map::EnumMap;
 use render::{ColourOwner, SeenColours};
-use shared_random::{RandomSequence, advance_random};
+use shared_random::{RandomNumber, RandomSequence, advance_random};
 use sound::MusicRequest;
 use types::{Pair, Px};
 
@@ -129,10 +129,10 @@ impl Placing {
         self.roster.push(StationActor::Head(Box::new(head)));
     }
 
-    fn lay(&mut self, over: ColourOwner, colours: &SeenColours) {
+    fn lay(&mut self, over: ColourOwner, SeenColours(colours): &SeenColours) {
         self.colours.push(ColourRun {
             over,
-            colours: colours.0.to_vec(),
+            colours: colours.to_vec(),
         });
     }
 
@@ -142,7 +142,8 @@ impl Placing {
 
     fn draw(&mut self) -> u16 {
         self.draws = self.draws.saturating_add(1);
-        advance_random(&mut self.random).0
+        let RandomNumber(drawn) = advance_random(&mut self.random);
+        drawn
     }
 
     fn vent(&mut self, mount: VentMount, place: Pair<Px>) -> Result<(), MountRefusal> {

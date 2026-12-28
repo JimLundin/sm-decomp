@@ -153,8 +153,9 @@ impl Vector {
     fn run_with<const N: usize>(&self) -> Result<(), String> {
         let mut pool = self.pool::<N>()?;
         if self.before.is_none() {
-            assert!(
-                pool.places().iter().all(Option::is_none),
+            assert_eq!(
+                pool.places().iter().flatten().next(),
+                None,
                 "{}: a new pool starts empty",
                 self.id
             );
@@ -179,11 +180,16 @@ impl Pass {
             pool.replace(room.iter().cloned());
         }
         pool.place(self.arrivals.iter().cloned());
-        let mut visits = Vec::new();
         if self.work == SlotPass::Held {
             assert_eq!(self.arrivals.len(), 0, "a held pass has no arrivals");
-            return visits;
+            Vec::new()
+        } else {
+            self.take_turns(pool)
         }
+    }
+
+    fn take_turns<const N: usize>(&self, pool: &mut Slots<OccupantName, N>) -> Vec<OccupantName> {
+        let mut visits = Vec::new();
         pool.take_turns(|_, occupant| {
             let script = self.turns.get(&occupant);
             visits.push(occupant.clone());
@@ -234,7 +240,7 @@ fn every_vector_runs_through_the_store() -> Result<(), Box<dyn std::error::Error
         .map(str::trim)
         .filter(|id| id.starts_with("C-slot-"));
     for id in required {
-        assert!(ids.contains(id), "missing required vector {id}");
+        assert_ne!(ids.get(id), None, "missing required vector {id}");
     }
     for vector in &suite.vector {
         vector.run()?;

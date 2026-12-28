@@ -47,8 +47,8 @@ impl FadeSteps {
     #[must_use]
     pub const fn taken(fade: Option<PassageFade>) -> Self {
         match fade {
-            Some(PassageFade::Darkening(t)) => Self(t.0.widened().saturating_successor()),
-            Some(PassageFade::Brightening(t)) => Self(t.0),
+            Some(PassageFade::Darkening(DarkFrame(t))) => Self(t.widened().saturating_successor()),
+            Some(PassageFade::Brightening(BrightFrame(t))) => Self(t),
             None => Self::NONE,
         }
     }

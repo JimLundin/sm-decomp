@@ -450,10 +450,10 @@ fn shaft_support_follows_stage_overlay_and_mounted_vents() {
             escape: ShaftSupport::WithRotation,
         },
         ShaftCase {
-            roster: vec![
+            roster: Vec::from([
                 head(&overlay()),
                 StationActor::Room(RoomActor::MountedVent(MOUNTED)),
-            ],
+            ]),
             before_escape: ShaftSupport::Neither,
             escape: ShaftSupport::WithRotation,
         },
@@ -497,11 +497,11 @@ struct RefusedRoster {
 fn an_unadmitted_roster_is_refused_by_name() {
     let cases = [
         RefusedRoster {
-            proposed: vec![ordinary_door(), head(&HeadActor::Ridley(ridley()))],
+            proposed: Vec::from([ordinary_door(), head(&HeadActor::Ridley(ridley()))]),
             refusal: RosterRefused::LateHead,
         },
         RefusedRoster {
-            proposed: vec![head(&HeadActor::Ridley(ridley())), head(&overlay())],
+            proposed: Vec::from([head(&HeadActor::Ridley(ridley())), head(&overlay())]),
             refusal: RosterRefused::SecondHead,
         },
         RefusedRoster {
@@ -700,13 +700,13 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
 
 #[test]
 fn vent_turns_use_their_slots_among_other_actors() {
-    let mut actors = StationActors::new(vec![
+    let mut actors = StationActors::new(Vec::from([
         head(&overlay()),
         ordinary_door(),
         StationActor::Room(RoomActor::Vent(VENT)),
         ordinary_door(),
         StationActor::Room(RoomActor::MountedVent(MOUNTED)),
-    ])
+    ]))
     .unwrap();
     let frame = advance(&mut actors, &start());
     assert_eq!(turns(&frame), ascending(5));
@@ -739,11 +739,11 @@ fn the_warning_takes_his_slot_and_its_turn_and_keeps_the_others() {
         phase: RidleyPhase::Getaway(GetawayState::WarningReady),
         ..ridley()
     };
-    let actors = StationActors::new(vec![
+    let actors = StationActors::new(Vec::from([
         head(&HeadActor::Ridley(returned)),
         ordinary_door(),
         StationActor::Room(RoomActor::Vent(VENT)),
-    ])
+    ]))
     .unwrap();
     let content = ShaftTurnContent::reference();
     let calm = content.inputs(&actors, None, Stage::Calm);
@@ -986,11 +986,11 @@ impl ShaftTurnContent {
 
 #[test]
 fn incomplete_turn_inputs_leave_all_slots_untouched() {
-    let actors = StationActors::new(vec![
+    let actors = StationActors::new(Vec::from([
         head(&overlay()),
         ordinary_door(),
         StationActor::Room(RoomActor::MountedVent(MOUNTED)),
-    ])
+    ]))
     .unwrap();
     let before = actors.clone();
     let content = ShaftTurnContent::reference();
@@ -998,7 +998,11 @@ fn incomplete_turn_inputs_leave_all_slots_untouched() {
         view: None,
         ..content.escape_inputs(&actors)
     };
-    assert!(isolated_room_turn(&actors, &start(), inputs, &Rules::default()).is_none());
+    assert_eq!(
+        isolated_room_turn(&actors, &start(), inputs, &Rules::default()),
+        None,
+        "the isolated room turn is refused"
+    );
     assert_eq!(actors, before);
 }
 
@@ -1039,16 +1043,16 @@ fn the_overlay_burst_changes_the_following_door_shake() {
             .map(|shake| (shake.by, shake.start.shake)),
         Some((slot(1), rules.small))
     );
-    assert!(rumble.overlay.unwrap().burst.is_some());
+    assert_ne!(rumble.overlay.unwrap().burst, None, "a burst starts");
 }
 
 #[test]
 fn the_first_steam_touch_wins_in_slot_order() {
-    let actors = StationActors::new(vec![
+    let actors = StationActors::new(Vec::from([
         StationActor::Room(RoomActor::Vent(VENT)),
         ordinary_door(),
         StationActor::Room(RoomActor::Vent(VENT)),
-    ])
+    ]))
     .unwrap();
     let start = FrameStart {
         presence: HerPresence::InTheRoom,
@@ -1150,7 +1154,7 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
     };
     let outside = at_x(900);
     let clipped = at_x(300);
-    let mut actors = StationActors::new(vec![
+    let mut actors = StationActors::new(Vec::from([
         head(&overlay()),
         StationActor::Room(RoomActor::Vent(puff)),
         shaking_vent(MountedVent::new(outside), 1),
@@ -1158,7 +1162,7 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
         shaking_vent(MountedVent::new(puff), 2),
         shaking_vent(MountedVent::new(clipped), 1),
         shaking_vent(MOUNTED, 1),
-    ])
+    ]))
     .unwrap();
     let mut frame = advance(&mut actors, &start());
     let overlay = (frame.overlay.unwrap(), 0);
@@ -1269,10 +1273,10 @@ fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
         },
         ..placed_overlay
     };
-    let actors = StationActors::new(vec![
+    let actors = StationActors::new(Vec::from([
         head(&HeadActor::Overlay(overlay)),
         door_before_opening(&content.doors),
-    ])
+    ]))
     .unwrap();
     let ordinary = FrameStart {
         presence: HerPresence::InTheRoom,
@@ -1403,7 +1407,7 @@ fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
             turn_cue.map(EffectOffer::usual).as_slice()
         );
         assert_eq!(run.baby_picture_sound(), Some((opportunity, cry)));
-        assert!(run.colours.is_some());
+        assert_ne!(run.colours, None, "the run names its colours");
 
         let actors =
             StationActors::new(roster(Some(head(&HeadActor::Ridley(with_baby))), 0)).unwrap();
@@ -1416,7 +1420,11 @@ fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
             None
         };
         let turn = turn_cue.map(EffectOffer::usual).into_iter().chain(turn_cry);
-        assert!(frame.sound_offers.turns.iter().copied().eq(turn));
+        assert_eq!(
+            frame.sound_offers.turns,
+            turn.collect::<Vec<_>>(),
+            "the turn offers its cue and cry"
+        );
         let picture = if opportunity == RoomLayerOrder::After {
             Some(cry)
         } else {

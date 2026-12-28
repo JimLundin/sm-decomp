@@ -96,17 +96,16 @@ impl<'a, T> WarningEffects<'a, T> {
             return WarningPhase::WarningReady;
         };
         self.picture.art = batch;
-        if let Some(progress) =
-            WarningArtProgress::new(loaded.saturating_add(1), content.schedule.len())
-        {
-            WarningPhase::SettingArt(progress)
-        } else {
-            self.picture.words = Some(WarningTextWrite {
-                palette: WarningPalette::HeadingText,
-                cells: content.heading,
-            });
-            self.music = Some(WARNING_ART);
-            WarningPhase::Heading(HeadingHold::FULL)
+        match WarningArtProgress::new(loaded.saturating_add(1), content.schedule.len()) {
+            Some(progress) => WarningPhase::SettingArt(progress),
+            None => {
+                self.picture.words = Some(WarningTextWrite {
+                    palette: WarningPalette::HeadingText,
+                    cells: content.heading,
+                });
+                self.music = Some(WARNING_ART);
+                WarningPhase::Heading(HeadingHold::FULL)
+            }
         }
     }
 
@@ -120,14 +119,15 @@ impl<'a, T> WarningEffects<'a, T> {
             return self.type_next(english, None, content);
         };
         let ran = subtitle_program.run(subtitle);
-        let next_subtitle = if let Some(program::Event::Show { shows, .. }) = ran.handed.first() {
-            self.picture.words = Some(WarningTextWrite {
-                palette: WarningPalette::Japanese,
-                cells: shows,
-            });
-            None
-        } else {
-            ran.after
+        let next_subtitle = match ran.handed.first() {
+            Some(program::Event::Show { shows, .. }) => {
+                self.picture.words = Some(WarningTextWrite {
+                    palette: WarningPalette::Japanese,
+                    cells: shows,
+                });
+                None
+            }
+            Some(program::Event::Signal(_) | program::Event::Spawn(_)) | None => ran.after,
         };
         self.type_next(english, next_subtitle, content)
     }

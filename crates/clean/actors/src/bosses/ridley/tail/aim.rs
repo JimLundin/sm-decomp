@@ -26,19 +26,28 @@ pub(crate) struct TailAim {
 
 impl TailAim {
     pub(crate) fn mark(self, previous_root: Pair<Px>, her: Pair<Px>) -> Option<u16> {
-        if !matches!(
+        if matches!(
             self.phase,
             RidleyPhase::InFlight(FlightPhase::Hovering) | RidleyPhase::Attacking(_)
         ) {
-            return None;
-        }
-        let arc = if self.random % TURN >= CHANCE_FROM {
-            CHANCE_ARC
-        } else if pixel_distance(her.x, self.origin.x) < REACH {
-            FORWARD_ARC
+            self.aimed_mark(previous_root, her)
         } else {
-            return None;
-        };
+            None
+        }
+    }
+
+    const fn arc(self, her: Pair<Px>) -> Option<u16> {
+        if self.random % TURN >= CHANCE_FROM {
+            Some(CHANCE_ARC)
+        } else if pixel_distance(her.x, self.origin.x) < REACH {
+            Some(FORWARD_ARC)
+        } else {
+            None
+        }
+    }
+
+    fn aimed_mark(self, previous_root: Pair<Px>, her: Pair<Px>) -> Option<u16> {
+        let arc = self.arc(her)?;
         let Pair {
             x: Wrapping(x),
             y: Wrapping(y),

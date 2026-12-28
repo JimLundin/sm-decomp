@@ -129,6 +129,8 @@ bounded_quantity! {
     pub struct LagCount(Bounded<u8, 0, MAX_LAG>) as u8;
 }
 
+const LONGEST_LAG: LagCount = LagCount(Bounded::HIGHEST);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SwingLag {
     Counting(LagCount),
@@ -194,7 +196,8 @@ impl TryFrom<TailAngle> for TailMark {
 impl TailMark {
     #[must_use]
     pub fn new(angle: TailAngle) -> Option<Self> {
-        if TailAim::is_valid_mark(angle.0) {
+        let TailAngle(mark) = angle;
+        if TailAim::is_valid_mark(mark) {
             Some(Self(angle))
         } else {
             None
@@ -380,7 +383,7 @@ impl TailSegment {
     fn count_lag(&mut self, count: LagCount, curl: TailCurl, pace: SwingPace) -> SegmentMotion {
         if count.get() < curl.get() {
             let next = LagCount::new(count.get().saturating_add(pace.units()));
-            self.lag = SwingLag::Counting(next.unwrap_or(LagCount(Bounded::HIGHEST)));
+            self.lag = SwingLag::Counting(next.unwrap_or(LONGEST_LAG));
             SegmentMotion::Waiting
         } else {
             self.lag = SwingLag::Passed;
@@ -393,8 +396,13 @@ impl TailSegment {
         if self.way == SwingWay::Back {
             let next = self.angle.shifted(units);
             self.swing_back(next);
-            return Bend::Apply;
+            Bend::Apply
+        } else {
+            self.swing_ahead(units, mark, joint)
         }
+    }
+
+    const fn swing_ahead(&mut self, units: i16, mark: Option<TailMark>, joint: &TailJoint) -> Bend {
         let limit = match mark {
             Some(target) => {
                 self.stretch = TailStretch::Growing;

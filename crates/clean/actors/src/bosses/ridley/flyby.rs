@@ -318,8 +318,8 @@ const fn next_wings(beat: FlybyWingBeat) -> FlybyWingBeat {
     }
 }
 
-fn matrix(turn: FlybyTurn, zoom: FlybyZoom) -> [i32; 4] {
-    let [_, high] = turn.0.to_le_bytes();
+fn matrix(FlybyTurn(turn): FlybyTurn, zoom: FlybyZoom) -> [i32; 4] {
+    let [_, high] = turn.to_le_bytes();
     let angle = PlaneAngle(high);
     let scaled =
         |ratio| i32::from(ratio).saturating_mul(i32::from(zoom.units())) / COEFFICIENT_SCALE;

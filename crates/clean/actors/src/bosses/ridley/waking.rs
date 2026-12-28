@@ -54,7 +54,8 @@ impl<T: Copy> FadeSets<T> {
 
     #[must_use]
     pub fn last(&self) -> T {
-        self.rest.last().copied().unwrap_or(self.first)
+        let &Self { first, .. } = self;
+        self.rest.last().copied().unwrap_or(first)
     }
 }
 
