@@ -394,15 +394,9 @@ impl Samus {
         t: &mut MovementTurn<W>,
     ) -> Asked<VerticalContact, W> {
         let footing = motion.footing;
-        if self.getaway_release_speed.is_some()
-            && self.pose.body == Body::Upright
-            && self.pose.action == Action::Falling
-            && self.vertical.on_ground()
-            && !self.vertical.has_motion()
-        {
+        let Some(course) = self.moving_course(footing) else {
             return Ok(VerticalContact::NONE);
-        }
-        let course = self.vertical.course(footing);
+        };
         let by = match course {
             Course::Pulled => self.pull(motion.pull_speed, t.rules),
             Course::BallMovesByIt | Course::InTheAir => self.vertical.speed,
@@ -423,6 +417,19 @@ impl Samus {
             met: self.vertical.end_move(course, travel, footing),
             floor_stop,
         })
+    }
+
+    fn moving_course(&self, footing: Footing) -> Option<Course> {
+        if self.getaway_release_speed.is_some()
+            && self.pose.body == Body::Upright
+            && self.pose.action == Action::Falling
+            && self.vertical.on_ground()
+            && !self.vertical.has_motion()
+        {
+            None
+        } else {
+            Some(self.vertical.course(footing))
+        }
     }
 
     fn move_vertical<W: World>(&mut self, by: Fixed, t: &mut MovementTurn<W>) -> Asked<Moved, W> {

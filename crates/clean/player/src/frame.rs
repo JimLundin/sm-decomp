@@ -6,8 +6,8 @@ use crate::appearance::{
 };
 use crate::equipment::Equipment;
 use crate::movement::{
-    Getaway, GetawaySlowdown, JumpButton, MovementCinematic, MovementFrame, MovementRules, Outcome,
-    Refused, Samus, TravelledDistances, UnknownPose, Unmoved,
+    Getaway, GetawaySlowdown, JumpButton, MovementCinematic, MovementFrame, MovementRules,
+    MovementTurn, Outcome, Refused, Samus, TravelledDistances, UnknownPose, Unmoved,
 };
 use crate::pose::{Pose, Sprite};
 use core::num::Wrapping;
@@ -227,11 +227,7 @@ impl State {
         let heading = |pose| content.movement.cannon_heading(pose);
         let frame = MovementFrame {
             sprite_before_movement: start.sprite,
-            cinematic: if inputs.activities.contains(Activity::Cinematic) {
-                MovementCinematic::Active
-            } else {
-                MovementCinematic::Inactive
-            },
+            cinematic: cinematic(inputs),
             pad: inputs.held,
             pressed: inputs.pressed,
             items: inputs.items,
@@ -244,29 +240,32 @@ impl State {
             getaway_carry: inputs.getaway_carry,
             cannon_heading: &heading,
         };
-        let moves = samus
-            .moves(crate::movement::MovementTurn::new(
-                &frame,
-                &mut body,
-                world,
-                content.movement_rules,
-            ))
-            .map_err(|unmoved| match unmoved {
-                Unmoved::UnknownPose(UnknownPose(pose)) => Unplayed::Pose(pose),
-                Unmoved::Refused(refused) => Unplayed::Refused(refused),
-            })?;
+        let turn = MovementTurn::new(&frame, &mut body, world, content.movement_rules);
+        let moves = samus.moves(turn).map_err(unplayed)?;
         let outcome = samus.react_after_draw(moves, inputs.hit, self.last_draw_jump)?;
-        if let Some(pose) = outcome.pose_change
-            && samus.getaway != Getaway::Idle
-            && content.movement.radius(pose).is_none()
-        {
-            Err(Unplayed::Body(pose))
-        } else {
-            match missing_body {
-                Some(pose) => Err(Unplayed::Body(pose)),
-                None => Ok(Moved { samus, outcome }),
-            }
+        let unsized_getaway = outcome
+            .pose_change
+            .filter(|_| samus.getaway != Getaway::Idle)
+            .filter(|&pose| content.movement.radius(pose).is_none());
+        match unsized_getaway.or(missing_body) {
+            Some(pose) => Err(Unplayed::Body(pose)),
+            None => Ok(Moved { samus, outcome }),
         }
+    }
+}
+
+fn cinematic(inputs: &PlayerFrame) -> MovementCinematic {
+    if inputs.activities.contains(Activity::Cinematic) {
+        MovementCinematic::Active
+    } else {
+        MovementCinematic::Inactive
+    }
+}
+
+fn unplayed<R>(unmoved: Unmoved<R>) -> Unplayed<R> {
+    match unmoved {
+        Unmoved::UnknownPose(UnknownPose(pose)) => Unplayed::Pose(pose),
+        Unmoved::Refused(refused) => Unplayed::Refused(refused),
     }
 }
 

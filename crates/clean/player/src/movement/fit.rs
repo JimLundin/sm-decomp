@@ -70,10 +70,9 @@ impl Samus {
     ) -> Asked<Fitted, W> {
         let old = t.radius(self.pose);
         let new = t.radius(chosen);
-        if new.y <= old.y {
+        let Some(growth) = growth(old.y, new.y) else {
             return Ok(Fitted::Taken);
-        }
-        let growth = new.y - old.y;
+        };
         let enemies = self.rooms(growth, Probe::Enemies, t)?;
         if let Clearance::Shifts(far) = enemies.clearance(growth)
             && self
@@ -125,19 +124,27 @@ impl Samus {
         t: &mut MovementTurn<impl World>,
     ) -> Fitted {
         match clearance {
-            Clearance::Clear => return Fitted::Taken,
+            Clearance::Clear => Fitted::Taken,
             Clearance::Shifts(push) => {
                 self.position.y += px(push);
-                return Fitted::Pushed;
+                Fitted::Pushed
             }
-            Clearance::Blocked => {}
+            Clearance::Blocked => self.crouch_fit(old_height, t),
         }
-        if old_height < t.rules.small_body {
-            return Fitted::Refused;
-        }
-        let crouch = t.radius(crouched(self.pose.facing));
-        let rise = crouch.y.max(old_height) - old_height;
-        self.position.y -= px(rise);
-        Fitted::Crouched { rise }
     }
+
+    fn crouch_fit(&mut self, old_height: Px, t: &mut MovementTurn<impl World>) -> Fitted {
+        if old_height < t.rules.small_body {
+            Fitted::Refused
+        } else {
+            let crouch = t.radius(crouched(self.pose.facing));
+            let rise = crouch.y.max(old_height) - old_height;
+            self.position.y -= px(rise);
+            Fitted::Crouched { rise }
+        }
+    }
+}
+
+fn growth(old: Px, new: Px) -> Option<Px> {
+    if new <= old { None } else { Some(new - old) }
 }
