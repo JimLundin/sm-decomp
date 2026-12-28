@@ -835,8 +835,7 @@ fn admission_refuses_live_parts_off_their_clip_or_voices() {
         Err(Inadmissible::LivePart)
     );
 }
-#[test]
-fn an_offer_is_permitted_only_with_sound_on_outside_demo_and_explosion() {
+fn assert_silenced_offers() {
     for demo in [DemoPlayback::Inactive, DemoPlayback::Active] {
         for power_bomb in [ExplosionSuppression::Inactive, ExplosionSuppression::Active] {
             let disabled = OfferCurrent {
@@ -847,6 +846,11 @@ fn an_offer_is_permitted_only_with_sound_on_outside_demo_and_explosion() {
             assert_eq!(disabled.permission(), OfferPermission::Disabled);
         }
     }
+}
+
+#[test]
+fn an_offer_is_permitted_only_with_sound_on_outside_demo_and_explosion() {
+    assert_silenced_offers();
     for (demo, power_bomb, expected) in [
         (
             DemoPlayback::Active,
