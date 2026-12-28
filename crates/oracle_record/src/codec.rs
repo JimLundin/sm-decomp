@@ -552,15 +552,21 @@ impl Reader<'_> {
         })
     }
 
+    fn scroll_pair(&mut self, field: WireField) -> Result<[u16; 2], CodecError> {
+        Ok([self.u16(field)?, self.u16(field)?])
+    }
+
     fn display(&mut self) -> Result<PpuRegisters, CodecError> {
         let field = WireField::Ppu;
         let [inidisp, obsel, bgmode, mosaic] = self.array(field)?;
         let bg_sc = self.array(field)?;
         let [bg12nba, bg34nba] = self.array(field)?;
-        let mut bg_scroll = [[0; 2]; 4];
-        for scroll in bg_scroll.as_flattened_mut() {
-            *scroll = self.u16(field)?;
-        }
+        let bg_scroll = [
+            self.scroll_pair(field)?,
+            self.scroll_pair(field)?,
+            self.scroll_pair(field)?,
+            self.scroll_pair(field)?,
+        ];
         let m7sel = self.u8(field)?;
         let mut m7 = [0; 6];
         for value in &mut m7 {
