@@ -79,7 +79,7 @@ impl ArchivedFigure {
 
 impl NmiBatch {
     pub const fn clear_high_oam(&mut self) {
-        self.oam.high = [0; OAM_HIGH_BYTES];
+        self.oam.clear_high();
     }
 
     pub fn write_sprite_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
@@ -318,8 +318,18 @@ impl Oam {
         let (first, last) = slots.into_inner();
         let hidden = self.low.get_mut(usize::from(first)..=usize::from(last));
         for entry in hidden.into_iter().flatten() {
-            entry.y = HIDDEN_Y;
+            entry.hide();
         }
+    }
+
+    const fn clear_high(&mut self) {
+        self.high = [0; OAM_HIGH_BYTES];
+    }
+}
+
+impl OamEntry {
+    const fn hide(&mut self) {
+        self.y = HIDDEN_Y;
     }
 }
 

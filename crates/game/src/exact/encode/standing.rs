@@ -37,7 +37,7 @@ pub(crate) fn queue(
         batch
             .write_sprite_group(&group, start..end)
             .map_err(Fault::Sprites)?;
-        batch.standing_strips = strips;
+        batch.stage_standing_strips(strips);
         Ok(())
     }
 }
@@ -73,6 +73,12 @@ pub(crate) struct StandingUploads<T> {
     pub upper_second: Option<T>,
     pub lower_first: T,
     pub lower_second: Option<T>,
+}
+
+impl NmiBatch {
+    const fn stage_standing_strips(&mut self, strips: StandingStrips) {
+        self.standing_strips = strips;
+    }
 }
 
 impl StandingStrips {
