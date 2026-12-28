@@ -1129,6 +1129,18 @@ mod convert {
     const CHARTED_COLOURS: u8 = 3;
     const BLINK_COLOURS: u8 = 7;
 
+    fn is_misordered(record: &StartupObservedIn) -> bool {
+        record.before >= record.after
+            || matches!(record.held_through, Some(held) if held < record.after)
+    }
+
+    fn check_order(observed: &vector_file::NonEmpty<StartupObservedIn>) -> Result<(), String> {
+        match observed.iter().find(|record| is_misordered(record)) {
+            Some(record) => Err(format!("{}: its cuts are out of order", record.id)),
+            None => Ok(()),
+        }
+    }
+
     pub(crate) fn check_startup_observed(
         observed: &vector_file::NonEmpty<StartupObservedIn>,
         pictures: &HudPictures,
@@ -1138,12 +1150,7 @@ mod convert {
             .iter()
             .find(|record| record.held_through.is_some())
             .ok_or("no record of the setup")?;
-        if let Some(record) = observed.iter().find(|record| {
-            record.before >= record.after
-                || matches!(record.held_through, Some(held) if held < record.after)
-        }) {
-            return Err(format!("{}: its cuts are out of order", record.id));
-        }
+        check_order(observed)?;
         let model = setup_from_record(setup, pictures)?;
         let recorded = setup.recorded(&model.grid)?;
         if model != recorded {
@@ -1198,14 +1205,14 @@ mod convert {
         pictures: &HudPictures,
     ) -> Result<HudState, String> {
         let rules = Rules::reference();
-        let mut frame = FrameCount(rules.her_blink.frames_each_way);
-        for colour in setup.preview_colours.iter().flatten() {
-            match colour.number() {
-                EXPLORED_COLOURS | CHARTED_COLOURS => (),
-                BLINK_COLOURS => frame = FrameCount(0),
-                other => return Err(format!("{}: no window colours {other}", setup.id)),
-            }
-        }
+        let frame = setup.preview_colours.iter().flatten().try_fold(
+            FrameCount(rules.her_blink.frames_each_way),
+            |frame, colour| match colour.number() {
+                EXPLORED_COLOURS | CHARTED_COLOURS => Ok(frame),
+                BLINK_COLOURS => Ok(FrameCount(0)),
+                other => Err(format!("{}: no window colours {other}", setup.id)),
+            },
+        )?;
         let cell = |colour| preview_cell(colour, pictures);
         let preview = setup.preview_colours.map(|row| row.map(cell));
         let blank = pictures.blank_cell();
@@ -1240,9 +1247,9 @@ mod convert {
         common: FrameInputs,
         content: hud::HudContent<'_>,
     ) -> Result<Option<StepOutputs>, String> {
-        if frame.passage_draws.is_some() {
+        let None = frame.passage_draws else {
             return Err("only a step outside play has passage_draws".to_owned());
-        }
+        };
         let scene = frame.scene.ok_or("a frame of play has a scene")?;
         let moved_by = moved_by(frame.moved_by);
         let super::shape::SceneIn::Known(runs) = scene else {
@@ -1706,9 +1713,9 @@ mod convert {
     }
 
     fn frame_inputs(frame: FrameCount, inputs: &InputsIn) -> Result<FrameInputs, String> {
-        if inputs.new_area.is_some() {
+        let None = inputs.new_area else {
             return Err("only an OutOfPlay step has a new_area".to_owned());
-        }
+        };
         let [now, capacity] = inputs.energy.ok_or("a Frame step has an energy")?;
         let stock = |stock: Option<[u16; 2]>| {
             let [count, limit] = stock.unwrap_or_default();
@@ -2059,15 +2066,21 @@ mod convert {
     }
 
     fn cell_set(cells: &[[i32; 2]]) -> Result<MapCellSet, String> {
-        let mut set = MapCellSet::default();
-        for &cell in cells {
-            let at = point(cell);
-            match set.get(at) {
-                Some(_) => set.insert(at),
-                None => return Err(format!("no map cell {cell:?}")),
+        cells
+            .iter()
+            .copied()
+            .try_fold(MapCellSet::default(), with_cell)
+    }
+
+    fn with_cell(mut set: MapCellSet, cell: [i32; 2]) -> Result<MapCellSet, String> {
+        let at = point(cell);
+        match set.get(at) {
+            Some(_) => {
+                set.insert(at);
+                Ok(set)
             }
+            None => Err(format!("no map cell {cell:?}")),
         }
-        Ok(set)
     }
 
     const fn point([x, y]: [i32; 2]) -> Place {
