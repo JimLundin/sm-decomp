@@ -69,7 +69,10 @@ impl WarningRow {
         lettering: &CompactLettering,
     ) -> WarningState {
         let phase = self.restored_phase(content);
-        assert!(content.accepts_phase(phase));
+        assert_eq!(
+            Some(phase).filter(|&restored| content.accepts_phase(restored)),
+            Some(phase)
+        );
         let state = WarningState {
             phase,
             glow: WarningGlow::new(self.glow).unwrap(),
@@ -320,7 +323,10 @@ fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering {
         cells: Program(cells),
         terminal_rest: REFERENCE_REST,
     };
-    assert!(english.is_admissible());
+    assert_eq!(
+        Some(&english).filter(|program| program.is_admissible()),
+        Some(&english)
+    );
     CompactLettering {
         english,
         glyph_names,

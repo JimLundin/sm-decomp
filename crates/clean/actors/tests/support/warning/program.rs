@@ -149,8 +149,9 @@ impl ProgramVector {
     pub(crate) fn check(&self) {
         let mut names = ::std::vec::Vec::from(["Heading".to_owned()]);
         let english = self.english(&mut names);
-        assert!(
-            english.is_admissible(),
+        assert_eq!(
+            Some(&english).filter(|program| program.is_admissible()),
+            Some(&english),
             "{} admitted English program",
             self.id
         );
@@ -207,8 +208,10 @@ impl ProgramVector {
             .after;
         let restored: Checkpoint = toml::from_str(&toml::to_string(checkpoint).unwrap()).unwrap();
         assert_eq!(checkpoint, &restored, "{} checkpoint", self.id);
-        assert!(
-            content.accepts_phase(restored.warning.phase),
+        let phase = restored.warning.phase;
+        assert_eq!(
+            Some(phase).filter(|&saved| content.accepts_phase(saved)),
+            Some(phase),
             "{} admitted phase",
             self.id
         );

@@ -128,7 +128,10 @@ pub(crate) fn restored(
         hold,
         counter: None,
     };
-    assert!(program.admits(variant, cursor));
+    assert_eq!(
+        Some(cursor).filter(|&restored| program.admits(variant, restored)),
+        Some(cursor)
+    );
     CeresDoor {
         variant,
         position,
@@ -292,7 +295,8 @@ impl DoorEdit {
                 let show = fixture.show_index(variant, phase(name, None));
                 let to = target.index(&fixture);
                 let next = show.next();
-                let choice = door_choice(fixture.rows.step(next).unwrap());
+                let choice = door_choice(fixture.rows.step(next).unwrap())
+                    .expect("a branch follows the named show");
                 assert_eq!(choice.when, DoorCondition::SamusNear);
                 fixture.replace(next, Step::Family(DoorChoice { then: to, ..choice }));
                 Some(admitted)
@@ -373,7 +377,8 @@ impl FixtureRows {
 
     fn loop_at_entry(&mut self, variant: DoorVariant) {
         let at = self.entries[variant];
-        let starting = target_of_jump(self.rows.step(at).unwrap());
+        let starting = target_of_jump(self.rows.step(at).unwrap())
+            .expect("the reference entry jumps to its first show");
         self.replace(
             at,
             Step::Family(DoorChoice {
@@ -391,7 +396,8 @@ impl FixtureRows {
         second: DoorCondition,
     ) {
         let at = self.entries[variant];
-        let starting = target_of_jump(self.rows.step(at).expect("expected the door entry"));
+        let starting = target_of_jump(self.rows.step(at).expect("expected the door entry"))
+            .expect("the reference entry jumps to its first show");
         let detour = StepIndex(self.rows.steps().len());
         let Program(rows) = &mut self.rows;
         rows.push(Step::Family(DoorChoice {
@@ -415,7 +421,8 @@ impl FixtureRows {
             self.rows
                 .step(choice_at)
                 .expect("expected the opening choice"),
-        );
+        )
+        .expect("a branch follows the named show");
         let first_cue = self
             .rows
             .step(choice.then)
@@ -423,8 +430,10 @@ impl FixtureRows {
         assert_eq!(first_cue, &Step::Signal(OpeningSound));
         let opening = choice.then.next();
         let opening_show = self.rows.step(opening).expect("expected the opening show");
-        assert!(matches!(opening_show, Step::Show { shows, .. }
-            if shows.presentation().phase == Phase::Opening(Quarter::First)));
+        assert_eq!(
+            HeldShow::read(opening, opening_show).map(|held| held.shows.presentation().phase),
+            Some(Phase::Opening(Quarter::First))
+        );
         let entrance = StepIndex(self.rows.steps().len());
         let Program(rows) = &mut self.rows;
         rows.extend(std::iter::repeat_n(Step::Signal(OpeningSound), count));
@@ -458,18 +467,28 @@ impl DoorHoldRole {
     }
 }
 
-fn door_choice(row: &Step<DoorFamily>) -> DoorChoice {
-    let &Step::Family(choice) = row else {
-        panic!("a branch follows the named show")
-    };
-    choice
+const fn door_choice(row: &Step<DoorFamily>) -> Option<DoorChoice> {
+    match row {
+        &Step::Family(choice) => Some(choice),
+        Step::Show { .. }
+        | Step::Goto(_)
+        | Step::Repeat { .. }
+        | Step::Signal(_)
+        | Step::Spawn(_)
+        | Step::End => None,
+    }
 }
 
-fn target_of_jump(row: &Step<DoorFamily>) -> StepIndex {
-    let &Step::Goto(to) = row else {
-        panic!("the reference entry jumps to its first show")
-    };
-    to
+const fn target_of_jump(row: &Step<DoorFamily>) -> Option<StepIndex> {
+    match row {
+        &Step::Goto(to) => Some(to),
+        Step::Show { .. }
+        | Step::Repeat { .. }
+        | Step::Signal(_)
+        | Step::Spawn(_)
+        | Step::Family(_)
+        | Step::End => None,
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -865,7 +884,11 @@ impl InvalidRestore {
             },
         });
         let saved = toml::from_str::<StationActors>(&toml::to_string(&roster).unwrap()).unwrap();
-        assert!(!saved.doors_admitted(program), "admitted {self:?}");
+        assert_eq!(
+            Some(&saved).filter(|actors| actors.doors_admitted(program)),
+            None,
+            "admitted {self:?}"
+        );
     }
 
     fn index(&self, program: &DoorProgram, variant: DoorVariant) -> StepIndex {
@@ -897,10 +920,13 @@ impl InvalidRestore {
             facing: variant.facing(),
             kind: self.kind,
         };
-        let held = match named.find(program.rows(), phase) {
-            Some(held) => held,
-            None => panic!("no show for {self:?}"),
-        };
+        let found = named.find(program.rows(), phase);
+        assert_ne!(
+            found.as_ref().map(|held| held.at),
+            None,
+            "no show for {self:?}"
+        );
+        let held = found.unwrap();
         if matches!(self.row, RowName::Show) {
             held.at
         } else {
@@ -925,7 +951,10 @@ fn roster(door: CeresDoor) -> StationActors {
 fn round_trip(door: CeresDoor, program: &DoorProgram) -> StationActors {
     let saved = toml::to_string(&roster(door)).unwrap();
     let restored: StationActors = toml::from_str(&saved).unwrap();
-    assert!(restored.doors_admitted(program));
+    assert_eq!(
+        Some(&restored).filter(|actors| actors.doors_admitted(program)),
+        Some(&restored)
+    );
     assert_eq!(restored.doors().next(), Some(&door));
     restored
 }
@@ -988,13 +1017,17 @@ fn placement_can_enter_its_first_show_directly() {
         let entry = program.entry(variant);
         assert_eq!(door.cursor.at, At::Before(entry));
         assert_eq!(door.presentation(&program).unwrap().phase, Phase::Placed);
-        assert!(round_trip(door, &program).doors_admitted(&program));
+        let restored = round_trip(door, &program);
+        assert_eq!(restored.doors().next(), Some(&door));
         let turn = door.run(&inputs, &rules, &program).unwrap();
         assert_eq!(turn.door.cursor.at, At::On(entry));
         assert_eq!(turn.door.presentation(&program).unwrap().phase, expected);
     }
     let placed = CeresDoor::place(DoorVariant::DoorRight, her, Stage::Calm, &program).door;
-    assert!(!program.admits(DoorVariant::RidleyDoor, placed.cursor));
+    assert_eq!(
+        Some(placed.cursor).filter(|&cursor| program.admits(DoorVariant::RidleyDoor, cursor)),
+        None
+    );
 }
 
 struct InvalidFirstShow {
@@ -1076,6 +1109,9 @@ fn power_shots_have_no_answer_for_unsupported_doors_or_an_invalid_cursor() {
         Some(DoorContact::WithoutFigure)
     );
     door.cursor.at = At::On(program.entry(door.variant));
-    assert!(!program.admits(door.variant, door.cursor));
+    assert_eq!(
+        Some(door.cursor).filter(|&cursor| program.admits(door.variant, cursor)),
+        None
+    );
     assert_eq!(door.shot_contact(&rules, &program), None);
 }

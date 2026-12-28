@@ -62,6 +62,30 @@ const fn content<'a>(
     }
 }
 
+fn accepted(content: &WarningContent<'_, u8>, phases: &[WarningPhase]) -> Vec<WarningPhase> {
+    phases
+        .iter()
+        .copied()
+        .filter(|&phase| content.accepts_phase(phase))
+        .collect()
+}
+
+fn refused(content: &WarningContent<'_, u8>, phases: &[WarningPhase]) -> Vec<WarningPhase> {
+    phases
+        .iter()
+        .copied()
+        .filter(|&phase| !content.accepts_phase(phase))
+        .collect()
+}
+
+fn admitted(programs: &[WarningEnglishProgram]) -> Vec<WarningEnglishProgram> {
+    programs
+        .iter()
+        .filter(|program| program.is_admissible())
+        .cloned()
+        .collect()
+}
+
 #[test]
 fn accepts_saved_art_and_english_progress_within_the_current_content() {
     let english = english();
@@ -112,12 +136,8 @@ fn accepts_saved_art_and_english_progress_within_the_current_content() {
             ..cell
         }),
     ];
-    for phase in valid {
-        assert!(content.accepts_phase(phase), "{phase:?}");
-    }
-    for phase in invalid {
-        assert!(!content.accepts_phase(phase), "{phase:?}");
-    }
+    assert_eq!(accepted(&content, &valid), valid);
+    assert_eq!(refused(&content, &invalid), invalid);
 }
 
 #[test]
@@ -130,13 +150,19 @@ fn accepts_an_armed_subtitle_only_at_its_start_with_an_admitted_delay() {
         english: clip::START,
     };
     let armed = subtitle.start();
-    assert!(with_subtitle.accepts_phase(wait(armed)));
-    assert!(with_subtitle.accepts_phase(wait(Cursor {
-        hold: Frames::ONE,
-        ..armed
-    })));
-    assert!(!content(&english, None).accepts_phase(wait(armed)));
-    for cursor in [
+    let armed_waits = [
+        wait(armed),
+        wait(Cursor {
+            hold: Frames::ONE,
+            ..armed
+        }),
+    ];
+    assert_eq!(accepted(&with_subtitle, &armed_waits), armed_waits);
+    assert_eq!(
+        refused(&content(&english, None), &[wait(armed)]),
+        [wait(armed)]
+    );
+    let stale_waits = [
         Cursor {
             hold: Frames::of::<4>(),
             ..armed
@@ -154,16 +180,17 @@ fn accepts_an_armed_subtitle_only_at_its_start_with_an_admitted_delay() {
             counter: Times::new(1),
             ..armed
         },
-    ] {
-        assert!(!with_subtitle.accepts_phase(wait(cursor)), "{cursor:?}");
-    }
-    assert!(!with_subtitle.accepts_phase(WarningPhase::SubtitleWait {
+    ]
+    .map(wait);
+    assert_eq!(refused(&with_subtitle, &stale_waits), stale_waits);
+    let held_english = [WarningPhase::SubtitleWait {
         subtitle: armed,
         english: Cursor {
             hold: Frames::of::<2>(),
             ..clip::START
         },
-    }));
+    }];
+    assert_eq!(refused(&with_subtitle, &held_english), held_english);
 }
 
 #[test]
@@ -177,16 +204,14 @@ fn accepts_saved_early_end_rest_only_with_a_subtitle_and_within_the_terminal_res
             WarningTerminalRest::new(left).unwrap(),
         ))
     };
-    for left in 0..=TERMINAL_REST.get() {
-        assert!(with_subtitle.accepts_phase(rest(left)));
-        assert!(!without_subtitle.accepts_phase(rest(left)));
-    }
-    assert!(!with_subtitle.accepts_phase(rest(3)));
+    let rests: Vec<WarningPhase> = (0..=TERMINAL_REST.get()).map(rest).collect();
+    assert_eq!(accepted(&with_subtitle, &rests), rests);
+    assert_eq!(refused(&without_subtitle, &rests), rests);
+    assert_eq!(refused(&with_subtitle, &[rest(3)]), [rest(3)]);
 }
 
 #[test]
 fn english_admission_accepts_altered_lettering_and_timing() {
-    assert!(english().is_admissible());
     let authored = WarningEnglishProgram {
         cells: Program(Vec::from([
             clip::show(WarningEnglishCell::Blank(Pair { x: 0, y: 0 }), Frames::ONE),
@@ -204,13 +229,14 @@ fn english_admission_accepts_altered_lettering_and_timing() {
         ])),
         terminal_rest: WarningTerminalRest::new(0).unwrap(),
     };
-    assert!(authored.is_admissible());
+    let programs = [english(), authored];
+    assert_eq!(admitted(&programs), programs);
 }
 
 #[test]
 fn english_admission_requires_shows_followed_by_one_end() {
     let show = || clip::show(WarningEnglishCell::Blank(LETTER.cell), Frames::ONE);
-    for steps in [
+    let programs = [
         Vec::new(),
         Vec::from([Step::End]),
         Vec::from([show()]),
@@ -225,32 +251,35 @@ fn english_admission_requires_shows_followed_by_one_end() {
             },
             Step::End,
         ]),
-    ] {
-        let program = WarningEnglishProgram {
-            cells: Program(steps),
-            terminal_rest: TERMINAL_REST,
-        };
-        assert!(!program.is_admissible(), "{program:?}");
-    }
+    ]
+    .map(|steps| WarningEnglishProgram {
+        cells: Program(steps),
+        terminal_rest: TERMINAL_REST,
+    });
+    assert_eq!(admitted(&programs), []);
+}
+
+const fn plane_shows(cell: Pair<u16>) -> [WarningEnglishCell; 2] {
+    [
+        WarningEnglishCell::Blank(cell),
+        WarningEnglishCell::Letter {
+            glyph: PositionedGlyph { cell, ..LETTER },
+            stroke: None,
+        },
+    ]
 }
 
 #[test]
 fn english_admission_checks_the_plane_position_for_letters_and_blanks() {
-    for cell in [Pair { x: 32, y: 31 }, Pair { x: 31, y: 32 }] {
-        for show in [
-            WarningEnglishCell::Blank(cell),
-            WarningEnglishCell::Letter {
-                glyph: PositionedGlyph { cell, ..LETTER },
-                stroke: None,
-            },
-        ] {
-            let program = WarningEnglishProgram {
-                cells: Program(Vec::from([clip::show(show, Frames::ONE), Step::End])),
-                terminal_rest: TERMINAL_REST,
-            };
-            assert!(!program.is_admissible(), "{program:?}");
-        }
-    }
+    let programs: Vec<WarningEnglishProgram> = [Pair { x: 32, y: 31 }, Pair { x: 31, y: 32 }]
+        .into_iter()
+        .flat_map(plane_shows)
+        .map(|show| WarningEnglishProgram {
+            cells: Program(Vec::from([clip::show(show, Frames::ONE), Step::End])),
+            terminal_rest: TERMINAL_REST,
+        })
+        .collect();
+    assert_eq!(admitted(&programs), []);
 }
 
 #[test]
