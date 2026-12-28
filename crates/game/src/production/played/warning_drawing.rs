@@ -53,5 +53,6 @@ impl TextColours {
 }
 
 fn row(palette: &Palettes, span: std::ops::Range<usize>) -> Option<[Colour; 3]> {
-    palette.current.0.get(span)?.try_into().ok()
+    let render::Palette(colours) = &palette.current;
+    colours.get(span)?.try_into().ok()
 }

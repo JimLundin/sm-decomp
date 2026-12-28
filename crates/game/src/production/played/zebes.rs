@@ -223,7 +223,8 @@ fn append_picture(
     map: &Spritemap,
     intent: scenes::zebes::SpriteDraw,
 ) -> Result<(), Fault> {
-    let palette = u8::try_from(intent.palette.0)
+    let scenes::zebes::content::PaletteRef(row) = intent.palette;
+    let palette = u8::try_from(row)
         .ok()
         .and_then(SpriteColourRow::new)
         .ok_or(Fault::Sprite)?;

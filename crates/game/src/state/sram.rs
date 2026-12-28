@@ -110,11 +110,8 @@ fn take<const N: usize>(words: &mut impl Iterator<Item = u16>) -> [u16; N] {
 impl SaveRam {
     #[must_use]
     pub fn from_bytes(bytes: &[u8; SAVE_RAM_BYTES]) -> Self {
-        let mut words = bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|&pair| u16::from_le_bytes(pair));
+        let (pairs, _) = bytes.as_chunks::<2>();
+        let mut words = pairs.iter().map(|&pair| u16::from_le_bytes(pair));
         let checks = Checks::read(&mut words);
         let files = std::array::from_fn(|_| SaveFile(take(&mut words)));
         let unused = Unused(take(&mut words));

@@ -38,7 +38,8 @@ impl NmiBatch {
     }
 
     pub(crate) const fn is_cursor_admitted(&self) -> bool {
-        SlotsUsed::restore(Rules::REFERENCE, self.sprites.0).is_ok()
+        let SlotsUsed(used) = self.sprites;
+        SlotsUsed::restore(Rules::REFERENCE, used).is_ok()
     }
 
     pub fn finalise_oam(&mut self) -> Result<(), Refusal> {
