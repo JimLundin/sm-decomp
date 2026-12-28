@@ -332,12 +332,40 @@ fn applications(outputs: &FrameOutputs) -> usize {
 
 fn pulsed(kept: &Kept) -> Kept {
     let count = kept.appearance.hurt_count;
-    let mut after = kept.clone();
     if count.frames() == PULSING {
-        after.appearance.hurt_count =
-            HurtCount::new(PULSING + 1).expect("expected a hurt count in range");
+        let appearance = kept.appearance;
+        Kept {
+            appearance: Appearance {
+                hurt_count: HurtCount::new(PULSING + 1).expect("expected a hurt count in range"),
+                ..appearance
+            },
+            palettes: kept.palettes.clone(),
+        }
+    } else {
+        kept.clone()
     }
-    after
+}
+
+impl ColourVectors {
+    fn replayed(&self, start: Palettes, updates: &[PaletteUpdate]) -> Palettes {
+        updates
+            .iter()
+            .fold(start, |palettes, update| self.updated(palettes, update))
+    }
+
+    fn updated(&self, palettes: Palettes, update: &PaletteUpdate) -> Palettes {
+        let colours = self.palette(&update.colours);
+        match update.bank {
+            Bank::Current => Palettes {
+                current: colours,
+                ..palettes
+            },
+            Bank::Target => Palettes {
+                target: colours,
+                ..palettes
+            },
+        }
+    }
 }
 
 fn check_quiet(before: &Kept, after: &Kept, outputs: &FrameOutputs, id: &str) {
@@ -372,14 +400,7 @@ fn run_history(vectors: &ColourVectors, history: &History, library: &Library) {
         vectors.observed_palette_state(history, &ObservationChanges::default())
     };
     let before = start(vectors, history, hurt_count);
-    let mut expected_palettes = before.palettes.clone();
-    for update in &history.palette_updates {
-        let colours = vectors.palette(&update.colours);
-        match update.bank {
-            Bank::Current => expected_palettes.current = colours,
-            Bank::Target => expected_palettes.target = colours,
-        }
-    }
+    let expected_palettes = vectors.replayed(before.palettes.clone(), &history.palette_updates);
     let inputs = frame_inputs(history.pose_after, &history.items);
     let ColourFrame { after, outputs } = play_frame(
         Kept {
