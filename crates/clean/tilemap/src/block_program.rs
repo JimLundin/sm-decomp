@@ -83,9 +83,8 @@ impl Reaction {
     }
 
     fn check_timing(&self) -> Result<(), ContentRefusal> {
-        if content_frames(self.first_wait.get()).is_none() {
-            return Err(ContentRefusal::FirstWait(self.first_wait));
-        }
+        let _ = content_frames(self.first_wait.get())
+            .ok_or(ContentRefusal::FirstWait(self.first_wait))?;
         for (script, program) in &self.scripts {
             check_show_holds(script, program)?;
         }
@@ -116,18 +115,29 @@ impl Reaction {
 }
 
 fn check_show_holds(script: Script, program: &Program<Blocks>) -> Result<(), ContentRefusal> {
-    for (index, step) in program.steps().iter().enumerate() {
-        if let &Step::Show { hold, .. } = step
-            && content_frames(hold.get()).is_none()
-        {
-            return Err(ContentRefusal::ShowHold {
-                script,
-                show: StepIndex(index),
-                hold,
-            });
-        }
+    let refusal = program
+        .steps()
+        .iter()
+        .enumerate()
+        .find_map(|(index, step)| show_hold_refusal(script, index, step));
+    match refusal {
+        Some(too_long) => Err(too_long),
+        None => Ok(()),
     }
-    Ok(())
+}
+
+fn show_hold_refusal(script: Script, index: usize, step: &Step<Blocks>) -> Option<ContentRefusal> {
+    let &Step::Show { hold, .. } = step else {
+        return None;
+    };
+    match content_frames(hold.get()) {
+        Some(_) => None,
+        None => Some(ContentRefusal::ShowHold {
+            script,
+            show: StepIndex(index),
+            hold,
+        }),
+    }
 }
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]

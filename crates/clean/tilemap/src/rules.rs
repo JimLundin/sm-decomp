@@ -348,7 +348,9 @@ impl<A: Copy> TouchRule<A> {
     fn respond(&self, way: Way, moving: Set<Motion>, capacity: ReactionCapacity) -> Response<A> {
         match (self, capacity) {
             (Self::Reacts { .. }, ReactionCapacity::Full) => Response::LetsHerThrough,
-            (Self::Reacts { when, act }, _) if when.starts(way, moving) => Response::Act(*act),
+            (Self::Reacts { when, act }, _) if when.starts(way, moving) => {
+                Response::Act(act.to_owned())
+            }
             (Self::ByBody | Self::Reacts { .. }, _) => Response::Ignored,
         }
     }
@@ -375,6 +377,13 @@ impl Bodies {
     }
 }
 
+const fn becomes(cell: &mut RoomCell, kind: CellKind, whole_look: Option<Picture>) {
+    cell.kind = kind;
+    if let Some(picture) = whole_look {
+        cell.look = Look::unflipped(picture);
+    }
+}
+
 impl Change {
     pub(crate) const fn apply(
         self,
@@ -382,13 +391,16 @@ impl Change {
         body: ReactingBody,
         whole_look: Option<Picture>,
     ) {
-        cell.kind = match self {
-            Self::StopsReacting => plain(body),
-            Self::BecomesAir => CellKind::Air,
-            Self::LeftAsItIs => return,
-        };
-        if let Some(picture) = whole_look {
-            cell.look = Look::unflipped(picture);
+        if let Some(kind) = self.becomes(body) {
+            becomes(cell, kind, whole_look);
+        }
+    }
+
+    const fn becomes(self, body: ReactingBody) -> Option<CellKind> {
+        match self {
+            Self::StopsReacting => Some(plain(body)),
+            Self::BecomesAir => Some(CellKind::Air),
+            Self::LeftAsItIs => None,
         }
     }
 }

@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use types::{Screen, ScreenKind};
 
+use crate::inputs::ScreenChange;
+
 pub const SCREEN_COUNT: usize = 50;
 
 #[derive(Deserialize)]
@@ -160,15 +162,17 @@ impl Screens {
         Self { size, kinds }
     }
 
+    pub(crate) fn apply(&mut self, changes: &[ScreenChange]) {
+        for change in changes {
+            self.set(change.screen, change.becomes);
+        }
+    }
+
     pub(crate) fn set(&mut self, screen: Screen, kind: ScreenKind) {
         let across = usize::from(self.size.across);
-        let x = usize::from(screen.x);
-        if x >= across {
-            return;
-        }
-        let count = usize::from(screen.y)
-            .checked_mul(across)
-            .and_then(|row| row.checked_add(x));
+        let row_start = usize::from(screen.y).checked_mul(across);
+        let column = Some(usize::from(screen.x)).filter(|&column| column < across);
+        let count = column.and_then(|x| row_start?.checked_add(x));
         if let Some(slot) = count.and_then(|index| self.kinds.get_mut(index)) {
             *slot = kind;
         }

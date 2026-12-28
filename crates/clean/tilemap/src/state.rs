@@ -58,7 +58,7 @@ impl State {
             Placement::OtherPart => {
                 let _ = self.places.take(Place::OtherPart);
             }
-            Placement::Scroll { cell, changes } => self.mount_scroll(*cell, changes),
+            Placement::Scroll { cell, changes } => self.mount_scroll(cell.to_owned(), changes),
             &Placement::StandIn { cell, way, reach } => self.mount_stand_in(cell, way, reach),
         }
     }
@@ -259,26 +259,42 @@ impl State {
 }
 
 fn admit_scroll_places(places: &Places) -> Result<(), ScrollUnsupported> {
-    let mut mounted = Vec::new();
-    let mut pending = 0_usize;
-    let mut reserved = 0_usize;
-    for place in places {
-        match place {
-            Place::HeldUntilRun => reserved = reserved.saturating_add(1),
-            Place::Scroll(scroll) if mounted.contains(&scroll.cell) => {
-                return Err(ScrollUnsupported::DuplicatePlacement(scroll.cell));
+    let scrolls: Vec<&ScrollReaction> = places.iter().filter_map(mounted_scroll).collect();
+    let duplicate = scrolls
+        .iter()
+        .enumerate()
+        .find(|&(count, scroll)| is_mounted_before(&scrolls, count, scroll));
+    let reserved = places
+        .iter()
+        .filter(|place| matches!(place, Place::HeldUntilRun))
+        .count();
+    let pending = scrolls
+        .iter()
+        .filter(|scroll| scroll.touched == Touched::Yes)
+        .count();
+    match duplicate {
+        Some((_, scroll)) => Err(ScrollUnsupported::DuplicatePlacement(scroll.cell)),
+        None => {
+            if pending > reserved || pending == 0 && reserved != 0 {
+                Err(ScrollUnsupported::PendingPlacement)
+            } else {
+                Ok(())
             }
-            Place::Scroll(scroll) => {
-                mounted.push(scroll.cell);
-                pending = pending.saturating_add(usize::from(scroll.touched == Touched::Yes));
-            }
-            Place::Free | Place::OtherPart | Place::Running(_) => {}
         }
     }
-    if pending > reserved || pending == 0 && reserved != 0 {
-        Err(ScrollUnsupported::PendingPlacement)
-    } else {
-        Ok(())
+}
+
+fn is_mounted_before(scrolls: &[&ScrollReaction], count: usize, scroll: &ScrollReaction) -> bool {
+    scrolls
+        .iter()
+        .take(count)
+        .any(|earlier| earlier.cell == scroll.cell)
+}
+
+const fn mounted_scroll(place: &Place) -> Option<&ScrollReaction> {
+    match place {
+        Place::Scroll(scroll) => Some(scroll),
+        Place::Free | Place::OtherPart | Place::HeldUntilRun | Place::Running(_) => None,
     }
 }
 

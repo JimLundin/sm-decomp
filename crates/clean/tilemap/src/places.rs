@@ -327,18 +327,21 @@ impl Owner<Blocks> for Turn<'_, '_> {
 
 impl Turn<'_, '_> {
     fn regrow(&mut self) {
-        let Some(Regrowth {
+        if let Some(regrowth) = &self.regrowth {
+            self.room.regrow(regrowth);
+        }
+    }
+}
+
+impl Room<'_> {
+    fn regrow(&mut self, regrowth: &Regrowth) {
+        let &Regrowth {
             cell: ReactingCell { at: cell, kind },
             whole_look,
-        }) = self.regrowth
-        else {
-            return;
-        };
-        let written = self
-            .room
-            .write(cell, &RoomCellEdit::Regrow { kind, whole_look });
+        } = regrowth;
+        let written = self.write(cell, &RoomCellEdit::Regrow { kind, whole_look });
         if let Some(look) = written {
-            self.room.draw(&[Line {
+            self.draw(&[Line {
                 first: cell,
                 direction: Direction::Across,
                 looks: ::std::vec::Vec::from([look]),
@@ -415,12 +418,9 @@ impl Room<'_> {
 
 impl ScrollReaction {
     fn run(&mut self, screens: &mut Screens) {
-        if self.touched == Touched::No {
-            return;
+        if self.touched == Touched::Yes {
+            screens.apply(&self.changes);
+            self.touched = Touched::No;
         }
-        for change in &self.changes {
-            screens.set(change.screen, change.becomes);
-        }
-        self.touched = Touched::No;
     }
 }
