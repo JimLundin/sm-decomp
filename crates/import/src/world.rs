@@ -185,6 +185,11 @@ struct ImportedWorld {
     doorways: BTreeMap<DoorwayId, Doorway>,
 }
 
+fn import_room(rom: Lorom<'_>, id: RoomId, imported: &mut ImportedWorld) -> Result<Room, Refused> {
+    let configuration = configured_room(id)?;
+    from_decoded(rom, configuration, configuration.decode(rom)?, imported)
+}
+
 pub fn import(rom: Lorom<'_>, ids: &[RoomId]) -> Result<World, Refused> {
     let mut imported = ImportedWorld {
         doorways: BTreeMap::new(),
@@ -192,15 +197,7 @@ pub fn import(rom: Lorom<'_>, ids: &[RoomId]) -> Result<World, Refused> {
     };
     let rooms = ids
         .iter()
-        .map(|&id| {
-            let configuration = configured_room(id)?;
-            from_decoded(
-                rom,
-                configuration,
-                configuration.decode(rom)?,
-                &mut imported,
-            )
-        })
+        .map(|&id| import_room(rom, id, &mut imported))
         .collect::<Result<Vec<Room>, Refused>>()?;
     World::with_enemy_sheets(
         rooms,
