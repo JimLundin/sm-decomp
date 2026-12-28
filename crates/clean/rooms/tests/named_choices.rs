@@ -36,7 +36,10 @@ fn named_choices<T: DeserializeOwned + Debug + PartialEq>(choices: [WireChoice<T
         );
     }
     for boolean in ["false", "true"] {
-        assert!(toml::from_str::<Choice<T>>(&format!("value = {boolean}")).is_err());
+        assert_ne!(
+            toml::from_str::<Choice<T>>(&format!("value = {boolean}")).err(),
+            None
+        );
     }
 }
 

@@ -403,7 +403,7 @@ fn flashback_load(start: RoomStart, rooms: &FlashbackRooms) -> RoomStart {
     let mut her = owners().intro_her;
     let grid = load.turn(rooms, &mut her).expect("the flashback opens");
     assert_eq!(load.done, FlashbackLoadProgress::Placed);
-    assert!(load.turn(rooms, &mut her).is_none());
+    assert_eq!(load.turn(rooms, &mut her), None);
     let OpenedRoom {
         start: opened,
         centre,
@@ -551,10 +551,9 @@ fn check_continuation(id: &str, start: Seed, cuts: Vec<Cut>, flashbacks: &Flashb
         }
         let flashback = apply_cut(&mut state, &mut cut, flashbacks, &at);
         if let Some(name) = cut.save {
-            assert!(
-                saved
-                    .insert(name, toml::to_string(&state).unwrap())
-                    .is_none(),
+            assert_eq!(
+                saved.insert(name, toml::to_string(&state).unwrap()),
+                None,
                 "{at}: unique save"
             );
         }

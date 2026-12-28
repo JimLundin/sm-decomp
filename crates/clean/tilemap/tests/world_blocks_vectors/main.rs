@@ -1742,7 +1742,7 @@ fn drawing_run(labels: &Labels, frame: &DrawFrameRow) -> DrawingRun {
                 .draws
                 .push(other_draw(labels, draw.place, draw.transfers, rows));
         } else {
-            assert!(draw.transfers.is_none(), "transfers are another part's");
+            assert_eq!(draw.transfers, None, "transfers are another part's");
             run.step_at(labels, draw.place, rows);
         }
     }
@@ -1999,7 +1999,7 @@ fn run_selected(id: &str) {
         "{id} is not authored"
     );
     let differences = run_vector(row, &reactions(&file));
-    assert!(differences.is_empty(), "{id}:\n{}", differences.join("\n"));
+    assert_eq!(differences, [""; 0], "{id}:\n{}", differences.join("\n"));
 }
 
 #[test]
@@ -2162,7 +2162,7 @@ fn drawing_requires_paired_frames_and_expectations() {
         "[{ frame = { view = [0, 0] } }]",
         "[{ after = { drawn = [] } }]",
     ] {
-        assert!(drawing_case(frames).is_err(), "{frames}");
+        assert_ne!(drawing_case(frames).err(), None, "{frames}");
     }
 }
 
@@ -2193,7 +2193,7 @@ fn motion_requires_paired_spans_and_expectations() {
         r#"[{ ask = { at = [0, 0], way = "Right", cells = 0 }, meets = ["Air"] }]"#,
         r#"[{ ask = { at = [4096, 0], way = "Right" }, meets = ["Air"] }]"#,
     ] {
-        assert!(motion_case(asks).is_err(), "{asks}");
+        assert_ne!(motion_case(asks).err(), None, "{asks}");
     }
 }
 

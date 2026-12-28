@@ -1094,7 +1094,7 @@ transition = [{{ approach = "Approach", reached = [], passage = "NoPassage" }}]
 #[test]
 fn door_contacts_require_one_check_with_a_cell_and_block() {
     for contacts in ["[]", "[{ at = [0, 0] }]", r#"[{ block = "Air" }]"#] {
-        assert!(door_case(contacts).is_err(), "{contacts}");
+        assert_ne!(door_case(contacts).err(), None, "{contacts}");
     }
 }
 
@@ -1136,7 +1136,7 @@ fn terrain_requires_a_load_refusal_or_the_loaded_checks() {
         "outcome = {}",
         "outcome = { missing_shape = 33, geometry = [] }",
     ] {
-        assert!(terrain_case(outcome).is_err(), "{outcome}");
+        assert_ne!(terrain_case(outcome).err(), None, "{outcome}");
     }
     let refused = terrain_case("outcome = { missing_shape = 33 }").unwrap();
     assert_eq!(refused.check(), Vec::<String>::new());
