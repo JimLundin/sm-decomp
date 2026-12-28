@@ -231,7 +231,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
     let super_missiles = Selectable::Ammo(Ammo::SuperMissiles);
     assert_eq!(
         outputs.events,
-        vec![
+        [
             HudEvent::Switched {
                 item: Some(super_missiles),
             },

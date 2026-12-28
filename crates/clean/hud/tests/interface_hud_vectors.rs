@@ -763,7 +763,7 @@ mod convert {
             replacement,
         } = edit;
         let text = vector_file::read("interface-hud")?;
-        assert!(text.contains(original), "the file holds no {original}");
+        assert_ne!(text.find(original), None, "the file holds no {original}");
         load_text(&text.replacen(original, replacement, 1))
     }
 
