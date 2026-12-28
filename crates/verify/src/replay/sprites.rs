@@ -388,17 +388,11 @@ impl SpriteTile {
         [x, y, self.shown_columns, self.shown_rows]
     }
 
-    pub(super) fn pixels<'a>(
-        &self,
-        tile: &'a data::assets::art::Tile,
-    ) -> impl Iterator<Item = u8> + 'a {
+    pub(super) fn pixels(&self, tile: &data::assets::art::Tile) -> impl Iterator<Item = u8> {
         self.samples(tile).map(|sample| sample.palette_index)
     }
 
-    fn samples<'a>(
-        &self,
-        tile: &'a data::assets::art::Tile,
-    ) -> impl Iterator<Item = SpriteSample> + 'a {
+    fn samples(&self, tile: &data::assets::art::Tile) -> impl Iterator<Item = SpriteSample> {
         let &Self {
             shown_columns,
             shown_rows,
