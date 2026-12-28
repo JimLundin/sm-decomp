@@ -1,28 +1,59 @@
-use super::{Area, BlockKind, Inside, Mark, OtherMetAs, Reactions, Tables, past_table};
+use super::{Area, BlockKind, Inside, Mark, OtherMetAs, Reactions, Refused, Tables, past_table};
 
 #[test]
 fn a_cell_past_its_tables_is_refused_by_its_kind() {
-    assert!(past_table(0x3, 0x50));
-    assert!(!past_table(0x3, 0x46));
-    assert!(past_table(0xb, 0x1a));
-    assert!(!past_table(0x3, 0x1a));
-    assert!(past_table(0xc, 0x88));
-    assert!(!past_table(0x4, 0x88));
-    assert!(past_table(0xf, 0x10));
-    assert!(!past_table(0x8, 0x50));
+    fn refused(kind: u8, bts: u8) -> (u8, u8, Result<Option<Mark>, Refused>) {
+        (kind, bts, Err(Refused::PastTable { kind, bts }))
+    }
+
+    let reactions = Reactions::default();
+    let no_family = Ok(Some(Mark::Other(OtherMetAs::NoFamily)));
+    let cases = [
+        refused(0x3, 0x50),
+        (0x3, 0x46, no_family),
+        refused(0xb, 0x1a),
+        (0x3, 0x1a, no_family),
+        refused(0xc, 0x88),
+        (0x4, 0x88, Ok(Some(Mark::Inert))),
+        refused(0xf, 0x10),
+        (0x8, 0x50, Ok(None)),
+    ];
+
+    for (kind, bts, expected) in cases {
+        assert_eq!(
+            past_table(kind, bts),
+            expected.is_err(),
+            "table limit for kind {kind:x}, bts {bts:02x}",
+        );
+    }
+    for (kind, bts, expected) in cases {
+        assert_eq!(
+            reactions.mark(BlockKind::new(kind, bts), Area::Crateria),
+            expected,
+            "mark for kind {kind:x}, bts {bts:02x}",
+        );
+    }
 }
 
 #[test]
 fn special_blast_fallback_is_for_blocks_and_keeps_named_marks() {
-    let mut special = [None; 256];
-    special[0x83] = Some(Mark::Scroll);
-    let mut bombed = [OtherMetAs::NoFamily; 256];
-    bombed[0x82..=0x83].fill(OtherMetAs::Crumble);
+    const fn named_mark(bts: usize) -> Option<Mark> {
+        match bts {
+            0x83 => Some(Mark::Scroll),
+            _ => None,
+        }
+    }
+    const fn blast_fallback(bts: usize) -> OtherMetAs {
+        match bts {
+            0x82 | 0x83 => OtherMetAs::Crumble,
+            _ => OtherMetAs::NoFamily,
+        }
+    }
     let reactions = Reactions::new(
         Vec::new(),
         Tables {
-            special: vec![special],
-            special_bombed: vec![bombed],
+            special: Vec::from([std::array::from_fn(named_mark)]),
+            special_bombed: Vec::from([std::array::from_fn(blast_fallback)]),
             ..Tables::default()
         },
     );
@@ -35,20 +66,26 @@ fn special_blast_fallback_is_for_blocks_and_keeps_named_marks() {
     ] {
         assert_eq!(
             reactions.mark(BlockKind::new(kind, bts), area),
-            Ok(Some(expected))
+            Ok(Some(expected)),
+            "kind {kind:x}, bts {bts:02x}, area {area:?}",
         );
     }
 }
 
 #[test]
 fn inside_places_are_for_special_air_with_an_area_mark() {
-    let mut inside = [Inside::HoldsNoPlace; 256];
-    inside[0x02] = Inside::HoldsPlace;
-    inside[0x82] = Inside::HoldsPlace;
+    use types::room_cell::{self, MarkMeaning, ReactingMark};
+
+    const fn inside_place(bts: usize) -> Inside {
+        match bts {
+            0x02 | 0x82 => Inside::HoldsPlace,
+            _ => Inside::HoldsNoPlace,
+        }
+    }
     let reactions = Reactions::new(
         Vec::new(),
         Tables {
-            inside: vec![inside],
+            inside: Vec::from([std::array::from_fn(inside_place)]),
             ..Tables::default()
         },
     );
@@ -61,9 +98,14 @@ fn inside_places_are_for_special_air_with_an_area_mark() {
     ] {
         let block = crate::level::Block::new(word, bts);
         let loaded = reactions.room_cell(block, area, None).unwrap();
-        let types::room_cell::Mark::Reacting(mark) = loaded.mark else {
-            panic!("a special cell has a reacting mark");
-        };
-        assert_eq!(mark.inside, expected);
+        assert_eq!(
+            loaded.mark,
+            room_cell::Mark::Reacting(ReactingMark {
+                number: bts,
+                means: MarkMeaning::Other(room_cell::OtherMetAs::NoFamily),
+                inside: expected,
+            }),
+            "word {word:04x}, bts {bts:02x}, area {area:?}",
+        );
     }
 }
