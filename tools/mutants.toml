@@ -826,8 +826,8 @@ name = "played-arrival-fade-rhythm-off-by-one"
 rule = "screens-arrival/PictureBrightens"
 responsibility = "played"
 file = "crates/game/src/content.rs"
-before = "arrival: ArrivalRules::REFERENCE,"
-after = "arrival: ArrivalRules { rhythm: render::light::FadeCount::ZERO },"
+before = "arrival: scenes::arrival::Rules::REFERENCE,"
+after = "arrival: scenes::arrival::Rules { rhythm: render::light::FadeCount::ZERO },"
 case = "any-ceres-arrival/0-222"
 
 [[fault]]
@@ -1145,9 +1145,9 @@ name = "intro-finishes-without-encounter-reply"
 rule = "screens-intro/PageTwoBegins"
 responsibility = "intro"
 file = "crates/game/src/frame/intro_script.rs"
-before = '''(Self::Scoped(fight), IntroRoomTurn::Fight { .. }) => EncounterReplies {
+before = '''(Self::Scoped(fight), IntroRoomTurn::Fight { .. }) => Ok(EncounterReplies {
                 fight,'''
-after = '''(Self::Scoped(_), IntroRoomTurn::Fight { .. }) => EncounterReplies {
+after = '''(Self::Scoped(_), IntroRoomTurn::Fight { .. }) => Ok(EncounterReplies {
                 fight: scenes::intro::FightReply::Fighting,'''
 case = "intro/flashback-from-page-one"
 
@@ -1534,8 +1534,8 @@ name = "played-intro-opening-loan-skipped"
 rule = "screens-intro/IntroBegins"
 responsibility = "played"
 file = "crates/game/src/frame/intro_timing.rs"
-before = "self.actors.equip(equipment).map_err(Fault::Intro)?;"
-after = "let _ = equipment;"
+before = "self.actors.equip(equipment).map_err(Fault::Intro)"
+after = "{ let _ = equipment; Ok(()) }"
 case = "any-power-on/0-569"
 
 [[fault]]
@@ -1697,7 +1697,7 @@ file = "crates/game/src/frame/intro_cannon.rs"
 before = '''        let result = prepared
             .commit(
                 &mut actor.shots,
-                &mut missiles::Owners {
+                &mut intro_missiles::Owners {
                     stock,
                     selection: &mut actor.carry.selection,
                     protection: &mut self.protection,
@@ -1708,7 +1708,7 @@ after = '''        let carried_slots = (actor.shots.count.0 != 0).then(|| actor.
         let result = prepared
             .commit(
                 &mut actor.shots,
-                &mut missiles::Owners {
+                &mut intro_missiles::Owners {
                     stock,
                     selection: &mut actor.carry.selection,
                     protection: &mut self.protection,
@@ -2869,8 +2869,8 @@ case = "discovery/egg-to-page-three"
 name = "encode-departure-palette-changes-red"
 responsibility = "played"
 file = "crates/game/src/exact/encode/colours.rs"
-before = "palette.0.map(|colour| CgramWord(colour.bits()))"
-after = "palette.0.map(|colour| CgramWord(colour.bits() ^ 1))"
+before = "colours.map(|colour| CgramWord(colour.bits()))"
+after = "colours.map(|colour| CgramWord(colour.bits() ^ 1))"
 case = "chain-any-0011-DF45/239-2124"
 
 [[fault]]
