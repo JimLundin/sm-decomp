@@ -19,13 +19,15 @@ fn cue_alias_keys_encode_as_registry_names() {
     );
 }
 
-#[test]
-fn resident_audio_refuses_identical_and_conflicting_alias_declarations() {
-    let alias = |byte| CueAlias {
+const fn contact_alias(byte: u8) -> CueAlias {
+    CueAlias {
         group: SoundGroup::Contact,
         byte,
-    };
-    let audio = ResidentAudio {
+    }
+}
+
+fn land_audio() -> ResidentAudio {
+    ResidentAudio {
         content: Content {
             effect_bank: EffectBank::new([]).unwrap(),
             effects: BTreeMap::new(),
@@ -38,8 +40,14 @@ fn resident_audio_refuses_identical_and_conflicting_alias_declarations() {
         echo_delay: 0,
         instruments: Vec::new(),
         samples: Vec::new(),
-        aliases: CueAliases::from([("Land".to_owned(), alias(1))]),
-    };
+        aliases: CueAliases::from([("Land".to_owned(), contact_alias(1))]),
+    }
+}
+
+#[test]
+fn resident_audio_refuses_identical_and_conflicting_alias_declarations() {
+    let alias = contact_alias;
+    let audio = land_audio();
     let wire = |rows: &[(&str, CueAlias)]| {
         canonical::try_to_bytes(&(
             &audio.content,

@@ -5,8 +5,8 @@ use super::{
     TilesetId, Version, World, doorways, rooms,
 };
 
-fn room(id: RoomId) -> Room {
-    let version = || Version {
+fn blank_version() -> Version {
+    Version {
         music: crate::assets::music::room_music(0, 0).unwrap(),
         level: Vec::new(),
         scrolls: Vec::new(),
@@ -21,7 +21,10 @@ fn room(id: RoomId) -> Room {
         door_enemy_tiles: Vec::new(),
         population: Vec::new(),
         setup: RoomSetup::Nothing,
-    };
+    }
+}
+
+fn room(id: RoomId) -> Room {
     Room {
         id,
         place: MapPlace {
@@ -46,9 +49,9 @@ fn room(id: RoomId) -> Room {
             .to_vec(),
         conditional: Vec::from([Conditional {
             condition: Condition::PowerBombs,
-            version: version(),
+            version: blank_version(),
         }]),
-        default: version(),
+        default: blank_version(),
     }
 }
 
@@ -69,12 +72,6 @@ fn a_room_lists_its_conditional_versions_then_its_default() {
 
 #[test]
 fn typed_conditional_choice_stays_absent_at_the_default_ordinal() {
-    use session::progress;
-
-    fn tileset(version: &Version) -> TilesetId {
-        version.tileset
-    }
-
     let empty = Room {
         conditional: Vec::new(),
         ..room(rooms::CERES_RIDLEY_ROOM)
@@ -88,29 +85,39 @@ fn typed_conditional_choice_stays_absent_at_the_default_ordinal() {
         ..base
     };
     for room in [&empty, &populated] {
-        let index = room.conditional.len();
-        let default = Some(room.default.tileset);
-        let first = room
-            .conditional
-            .first()
-            .map(|entry| tileset(&entry.version));
-
-        assert_eq!(
-            room.selected(progress::Version::Conditional(index))
-                .map(tileset),
-            None
-        );
-        assert_eq!(
-            room.selected(progress::Version::Default).map(tileset),
-            default
-        );
-        assert_eq!(room.version(index).map(tileset), default);
-        assert_eq!(
-            room.selected(progress::Version::Conditional(0))
-                .map(tileset),
-            first
-        );
+        assert_typed_choice(room);
     }
+}
+
+fn tileset(version: &Version) -> TilesetId {
+    version.tileset
+}
+
+fn assert_typed_choice(room: &Room) {
+    use session::progress;
+
+    let index = room.conditional.len();
+    let default = Some(room.default.tileset);
+    let first = room
+        .conditional
+        .first()
+        .map(|entry| tileset(&entry.version));
+
+    assert_eq!(
+        room.selected(progress::Version::Conditional(index))
+            .map(tileset),
+        None
+    );
+    assert_eq!(
+        room.selected(progress::Version::Default).map(tileset),
+        default
+    );
+    assert_eq!(room.version(index).map(tileset), default);
+    assert_eq!(
+        room.selected(progress::Version::Conditional(0))
+            .map(tileset),
+        first
+    );
 }
 
 const INTO_FALLING_TILE: Doorway = Doorway {
@@ -210,16 +217,15 @@ fn a_door_leads_into_its_doorways_room_and_a_world_holds_every_doorway_once() {
     );
 }
 
-#[test]
-fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
-    let blank = room(rooms::MORPH_BALL_ROOM);
+fn blank_level_room(id: RoomId) -> Room {
+    let blank = room(id);
     let level = Vec::from_iter(std::iter::repeat_n(Block::default(), blank.size.blocks()));
     let conditional = blank
         .conditional
         .first()
         .expect("a conditional version")
         .clone();
-    let mut source = Room {
+    Room {
         conditional: Vec::from([Conditional {
             version: Version {
                 level: level.clone(),
@@ -232,7 +238,29 @@ fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
             ..blank.default.clone()
         },
         ..blank
-    };
+    }
+}
+
+fn without_door_mark(source: &Room) -> Room {
+    let unmarked = source
+        .default
+        .level
+        .iter()
+        .enumerate()
+        .map(|(place, &block)| beside_door(place, block))
+        .collect();
+    Room {
+        default: Version {
+            level: unmarked,
+            ..source.default.clone()
+        },
+        ..source.clone()
+    }
+}
+
+#[test]
+fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
+    let mut source = blank_level_room(rooms::MORPH_BALL_ROOM);
     let at = DoorCellPlacement {
         version: 0,
         cell: types::Cell { x: 0, y: 0 },
@@ -254,24 +282,16 @@ fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
         None,
         "the world must be accepted"
     );
+    assert_footprint_refusals(&source, at);
+}
 
+fn assert_footprint_refusals(source: &Room, at: DoorCellPlacement) {
     let refused = Err(Inconsistent::DoorFootprint(source.id));
-    let unmarked = source
-        .default
-        .level
-        .iter()
-        .enumerate()
-        .map(|(place, &block)| beside_door(place, block))
-        .collect();
-    let bypass = Room {
-        default: Version {
-            level: unmarked,
-            ..source.default.clone()
-        },
-        ..source.clone()
-    };
     assert_eq!(
-        World::new(Vec::from([bypass]), Vec::from([INTO_FALLING_TILE])),
+        World::new(
+            Vec::from([without_door_mark(source)]),
+            Vec::from([INTO_FALLING_TILE])
+        ),
         refused
     );
     for malformed in [

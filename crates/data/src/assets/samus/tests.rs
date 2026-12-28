@@ -99,16 +99,44 @@ fn samus_strip_content_round_trips_and_refuses_invalid_tiles() {
     }
 }
 
-#[test]
-fn the_movement_index_requires_every_pose_and_checks_shared_sprite_rows() {
-    let rows = Vec::from_iter(map::MAP.into_iter().map(|entry| PoseContent {
+fn cartridge_rows() -> Vec<PoseContent> {
+    Vec::from_iter(map::MAP.into_iter().map(|entry| PoseContent {
         pose: entry.key,
         radius: types::Pair {
             x: types::Px::default(),
             y: types::Px::default(),
         },
         cannon_heading: None,
-    }));
+    }))
+}
+
+fn with_moved_radius(rows: &[PoseContent], pose: Pose) -> Vec<PoseContent> {
+    let same_pose = rows.iter().rposition(|row| row.pose == pose).unwrap();
+    assert_ne!(same_pose, 0);
+    rows.iter()
+        .enumerate()
+        .map(|(place, &row)| moved_at(place, same_pose, row))
+        .collect()
+}
+
+fn moved_at(place: usize, moved: usize, row: PoseContent) -> PoseContent {
+    let radius = row.radius;
+    if place == moved {
+        PoseContent {
+            radius: types::Pair {
+                x: core::num::Wrapping(1),
+                ..radius
+            },
+            ..row
+        }
+    } else {
+        row
+    }
+}
+
+#[test]
+fn the_movement_index_requires_every_pose_and_checks_shared_sprite_rows() {
+    let rows = cartridge_rows();
     let poses = MovementPoses::new(rows.clone()).unwrap();
     assert_eq!(poses.require_cartridge_poses(), Ok(()));
     assert_eq!(
@@ -124,15 +152,8 @@ fn the_movement_index_requires_every_pose_and_checks_shared_sprite_rows() {
         Err(PoseContentFault::Conflicting(second.pose))
     );
 
-    let mut conflicting = rows.clone();
-    let same_pose = conflicting
-        .iter()
-        .rposition(|row| row.pose == first.pose)
-        .unwrap();
-    assert_ne!(same_pose, 0);
-    conflicting[same_pose].radius.x = core::num::Wrapping(1);
     assert_eq!(
-        MovementPoses::new(conflicting),
+        MovementPoses::new(with_moved_radius(&rows, first.pose)),
         Err(PoseContentFault::Conflicting(first.pose))
     );
     let missing = rows
