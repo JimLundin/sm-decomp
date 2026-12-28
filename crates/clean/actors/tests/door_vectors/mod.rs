@@ -273,7 +273,7 @@ enum DoorEdit {
 impl DoorEdit {
     fn check(self) {
         let mut fixture = reference_rows();
-        let admitted = match self {
+        let checked = match self {
             Self::EntryJump {
                 variant,
                 target,
@@ -281,7 +281,7 @@ impl DoorEdit {
             } => {
                 let to = target.index(&fixture);
                 fixture.replace(fixture.entries[variant], Step::Goto(to));
-                admitted
+                Some(admitted)
             }
             Self::NearSuccessor {
                 variant,
@@ -295,11 +295,11 @@ impl DoorEdit {
                 let choice = door_choice(fixture.rows.step(next).unwrap());
                 assert_eq!(choice.when, DoorCondition::SamusNear);
                 fixture.replace(next, Step::Family(DoorChoice { then: to, ..choice }));
-                admitted
+                Some(admitted)
             }
             Self::NearEntryLoop { variant, admitted } => {
                 fixture.loop_at_entry(variant);
-                admitted
+                Some(admitted)
             }
             Self::StageDetour {
                 variant,
@@ -308,7 +308,7 @@ impl DoorEdit {
                 admitted,
             } => {
                 fixture.detour_at_entry(variant, first, second);
-                admitted
+                Some(admitted)
             }
             Self::RidleyDraw {
                 variant,
@@ -320,7 +320,7 @@ impl DoorEdit {
                     .find(&fixture.rows, phase(name, None))
                     .unwrap();
                 check_ridley_draw(held.shows, ridley_draw, admitted);
-                return;
+                None
             }
             Self::HoldRole {
                 variant,
@@ -339,7 +339,7 @@ impl DoorEdit {
                         hold: role.held(held.frames()),
                     },
                 );
-                admitted
+                Some(admitted)
             }
             Self::OpeningSignals {
                 variant,
@@ -349,14 +349,16 @@ impl DoorEdit {
             } => {
                 let show = fixture.show_index(variant, phase(name, None));
                 fixture.replace_opening_signals(show, count);
-                admitted
+                Some(admitted)
             }
         };
-        assert_eq!(
-            fixture.admit().is_some(),
-            admitted == Admission::Admitted,
-            "{self:?}"
-        );
+        if let Some(admitted) = checked {
+            assert_eq!(
+                fixture.admit().is_some(),
+                admitted == Admission::Admitted,
+                "{self:?}"
+            );
+        }
     }
 }
 
@@ -418,7 +420,7 @@ impl FixtureRows {
             .rows
             .step(choice.then)
             .expect("expected the opening cue");
-        assert!(matches!(first_cue, Step::Signal(OpeningSound)));
+        assert_eq!(first_cue, &Step::Signal(OpeningSound));
         let opening = choice.then.next();
         let opening_show = self.rows.step(opening).expect("expected the opening show");
         assert!(matches!(opening_show, Step::Show { shows, .. }
@@ -563,9 +565,10 @@ impl BorrowedArt {
             shaking: 0,
         };
         let draws = picture.early_draws(&art, room);
-        let [draw] = draws.requests() else {
-            panic!("the eligible door supplies a single borrowed figure");
-        };
+        let [draw] = draws
+            .requests()
+            .as_array()
+            .expect("the eligible door supplies a single borrowed figure");
         assert_eq!(draw.figure, &art.door);
         let rendered = frame(
             budget::Rules::REFERENCE,
@@ -641,11 +644,16 @@ struct TurnContent<'a> {
 
 impl DoorProgramVector {
     pub(crate) fn check(&self) {
-        if let Some(edits) = &self.content_admission {
-            assert!(self.door.is_none() && self.steps.is_none() && self.invalid.is_none());
-            check_content_edits(edits);
-            return;
+        match &self.content_admission {
+            Some(edits) => {
+                assert!(self.door.is_none() && self.steps.is_none() && self.invalid.is_none());
+                check_content_edits(edits);
+            }
+            None => self.check_door(),
         }
+    }
+
+    fn check_door(&self) {
         let door = self.door.as_ref().unwrap();
         let mut fixture = reference_rows();
         let variant = door_variant(door.kind, door.facing);
@@ -653,10 +661,9 @@ impl DoorProgramVector {
             authored.change(&mut fixture, variant);
         }
         let program = fixture.admit().unwrap();
-        if let Some(rejections) = &self.invalid {
-            self.check_rejections(door, rejections, &program);
-        } else {
-            self.check_presentations(door, &program, variant);
+        match &self.invalid {
+            Some(rejections) => self.check_rejections(door, rejections, &program),
+            None => self.check_presentations(door, &program, variant),
         }
     }
 
@@ -871,7 +878,7 @@ impl InvalidRestore {
                     .rows()
                     .step(signal)
                     .expect("expected the preceding cue");
-                assert!(matches!(signal_row, Step::Signal(OpeningSound)));
+                assert_eq!(signal_row, &Step::Signal(OpeningSound));
                 signal
             }
             RowName::Show | RowName::Choice | RowName::Jump => self.restore_index(program, variant),
@@ -884,8 +891,9 @@ impl InvalidRestore {
             facing: variant.facing(),
             kind: self.kind,
         };
-        let Some(held) = named.find(program.rows(), phase) else {
-            panic!("no show for {self:?}");
+        let held = match named.find(program.rows(), phase) {
+            Some(held) => held,
+            None => panic!("no show for {self:?}"),
         };
         if matches!(self.row, RowName::Show) {
             held.at
