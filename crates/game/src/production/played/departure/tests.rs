@@ -6,12 +6,19 @@ use types::supplies::{Ammo, Stock};
 
 #[test]
 fn the_tank_request_updates_health_without_adding_energy_to_progress() {
-    let mut room = tests::state(Vec::new());
-    let mut progress = session::progress::Progress::default();
-    room.health.energy = player::health::EnergyAmount {
-        whole: WholeEnergy::new(61).unwrap(),
-        fraction: 0x8000,
+    let seed = tests::state(Vec::new());
+    let seed_health = seed.health;
+    let mut room = super::super::State {
+        health: player::health::State {
+            energy: player::health::EnergyAmount {
+                whole: WholeEnergy::new(61).unwrap(),
+                fraction: 0x8000,
+            },
+            ..seed_health
+        },
+        ..seed
     };
+    let mut progress = session::progress::Progress::default();
     progress.inventory.supplies.ammunition[Ammo::Missiles] = Stock {
         count: 3,
         capacity: 5,
@@ -84,30 +91,45 @@ struct DepartingFlight {
     flying: super::zebes::State,
 }
 
+fn completed_station(
+    health: player::health::State,
+    palette: &render::Palette,
+) -> super::explosion::State {
+    let scenes::explosion::StationState {
+        scene,
+        carried,
+        places,
+    } = scenes::explosion::HandOn {
+        health,
+        subtitles: scenes::zebes::content::SubtitleChoice::EnglishOnly,
+        palette: Box::new(palette.clone()),
+        sprites: crate::state::video::Oam::default(),
+        destination: types::NamedStart::LandingSite,
+    }
+    .admit(super::Rules::REFERENCE.station.effects.places)
+    .unwrap();
+    super::explosion::State {
+        model: scenes::explosion::StationState {
+            scene: scenes::explosion::state::ExplosionState {
+                stage: scenes::explosion::state::ExplosionStage::Complete,
+                ..scene
+            },
+            carried,
+            places,
+        },
+    }
+}
+
 #[test]
 fn completed_station_and_restored_flight_refill_from_carried_progress() {
-    use super::{
-        Carry, DepartureState, Room, Rules, Run, explosion, frame::flight, landing_site, zebes,
-    };
-    use crate::state::video::{Oam, Video};
+    use super::{Carry, DepartureState, Room, Rules, Run, frame::flight, landing_site, zebes};
+    use crate::state::video::Video;
     use flow::modes::{SceneObservation, schedule_scene_cut};
-    use scenes::explosion::state::ExplosionStage;
 
     let room = super::super::tests::state(Vec::new());
     let capacity = WholeEnergy::new(299).unwrap();
     let health = player::health::State::start_of_play(WholeEnergy::new(61).unwrap());
-    let mut station = explosion::State {
-        model: scenes::explosion::HandOn {
-            health,
-            subtitles: scenes::zebes::content::SubtitleChoice::EnglishOnly,
-            palette: Box::new(room.palette.current),
-            sprites: Oam::default(),
-            destination: types::NamedStart::LandingSite,
-        }
-        .admit(Rules::REFERENCE.station.effects.places)
-        .unwrap(),
-    };
-    station.model.scene.stage = ExplosionStage::Complete;
+    let station = completed_station(health, &room.palette.current);
     let departure = DepartureState::dispatched(None);
     let mut video = Video::default();
     let carry = Carry {
