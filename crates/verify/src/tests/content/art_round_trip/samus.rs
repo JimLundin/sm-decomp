@@ -122,7 +122,10 @@ fn named_frame(check: &mut Check, rom: Lorom<'_>, content: &Content, (name, star
         };
         let descriptor = pose_word(rom, table, list).strict_add(u16::from(index).strict_mul(7));
         let TileSource { first, second } = TileSource::read(rom, descriptor);
-        let actual = &body.uploads[usize::from(id.0)];
+        let actual = body
+            .uploads
+            .get(usize::from(id.0))
+            .expect("the selected upload");
         check.planar_4.bytes(
             &label,
             planar_4bpp(actual.first.tiles()),
@@ -157,7 +160,7 @@ pub(super) fn compare(
     for (id, ((upload, &pointer), source)) in uploads
         .iter()
         .zip(pointers)
-        .zip(&places.samus_sources[..])
+        .zip(places.samus_sources.iter())
         .enumerate()
     {
         let TileSource { first, second } = TileSource::read(rom, pointer);
@@ -206,7 +209,16 @@ pub(super) fn compare(
 fn uploaded(video: &Video, start: usize, span: Span, tiles: usize) -> Vec<u8> {
     assert_eq!(tiles.saturating_mul(32), span.bytes, "Samus upload length");
     let end = start.checked_add(span.bytes / 2).unwrap();
-    words(video.memory.vram.as_slice()[start..end].iter().copied())
+    words(
+        video
+            .memory
+            .vram
+            .as_slice()
+            .get(start..end)
+            .expect("uploaded span")
+            .iter()
+            .copied(),
+    )
 }
 
 fn standing(
