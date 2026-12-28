@@ -18,7 +18,8 @@ use actors::shaft::rotation::{
 };
 use actors::vent::puff::VentFacing;
 use actors::vent::{
-    FirstPuffWait, MountedVent, MountedVentParticipation, Vent, VentDrawOffset, VentPhase, VentTurn,
+    FirstPuffWait, MountedVent, MountedVentParticipation, Vent, VentContent, VentDrawOffset,
+    VentPhase, VentTurn,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use types::ceres_shaft::ShaftView;
@@ -698,18 +699,7 @@ impl MountedVentInput {
             return MountedVentAfter::default();
         };
         let content = vent_content();
-        let phase_name = match active_phase {
-            MountedVentPhase::Placed => {
-                VentPhase::Placed(FirstPuffWait::new(active_remaining).unwrap())
-            }
-            MountedVentPhase::Puffing => VentPhase::Playing(
-                content
-                    .programs
-                    .for_facing(VentFacing::Left)
-                    .puff_cursor(1, Frames::new(u16::from(active_remaining)).unwrap())
-                    .unwrap(),
-            ),
-        };
+        let phase_name = active_phase.restored(active_remaining, &content);
         let mut vent = MountedVent::new(Vent {
             facing: VentFacing::Left,
             position: active_mount,
@@ -734,6 +724,21 @@ impl MountedVentInput {
                 Some(_) => VentTouch::Touches,
                 None => VentTouch::Clear,
             }),
+        }
+    }
+}
+
+impl MountedVentPhase {
+    fn restored(self, remaining: u8, content: &VentContent) -> VentPhase {
+        match self {
+            Self::Placed => VentPhase::Placed(FirstPuffWait::new(remaining).unwrap()),
+            Self::Puffing => VentPhase::Playing(
+                content
+                    .programs
+                    .for_facing(VentFacing::Left)
+                    .puff_cursor(1, Frames::new(u16::from(remaining)).unwrap())
+                    .unwrap(),
+            ),
         }
     }
 }

@@ -62,6 +62,15 @@ enum ClockRefresh {
     Refresh,
 }
 
+impl ClockRefresh {
+    const fn shake(self) -> ActorShake {
+        match self {
+            Self::Preserve => ActorShake::Unasked,
+            Self::Refresh => ActorShake::Asked,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Vector {
@@ -386,37 +395,34 @@ impl Vector {
             turns.push(ActorTurn::new(at, ActorAction::Vent(turn)));
         }
         let mut actors = StationActors::new(roster).unwrap();
-        let refresh = if self.refresh == ClockRefresh::Refresh {
-            ActorShake::Asked
-        } else {
-            ActorShake::Unasked
-        };
+        let refresh = self.refresh.shake();
         let pictures = self
             .draw_view
-            .map(|draw| {
-                resolve_vents(
-                    &mut actors,
-                    &turns,
-                    ShaftDrawViews {
-                        before: PreScrollView(point([0, 0])),
-                        draw: DrawView(point(draw)),
-                        refresh,
-                    },
-                    &content,
-                )
-            })
+            .map(|draw| resolve_vents(&mut actors, &turns, draw_views(draw, refresh), &content))
             .unwrap_or_default();
-        let vent_clock = match self.vents.first() {
+        let vent_clock = self.vent_clock(&mut actors, incoming);
+        VentVisits {
+            vent_clock,
+            pictures,
+        }
+    }
+
+    fn vent_clock(&self, actors: &mut StationActors, incoming: ActorClock) -> ActorClock {
+        match self.vents.first() {
             Some(first) => {
                 let at = station_slot(first.position).unwrap();
                 actors.mounted_vent_mut(at).unwrap().clock
             }
             None => incoming,
-        };
-        VentVisits {
-            vent_clock,
-            pictures,
         }
+    }
+}
+
+const fn draw_views(draw: [u16; 2], refresh: ActorShake) -> ShaftDrawViews {
+    ShaftDrawViews {
+        before: PreScrollView(point([0, 0])),
+        draw: DrawView(point(draw)),
+        refresh,
     }
 }
 
