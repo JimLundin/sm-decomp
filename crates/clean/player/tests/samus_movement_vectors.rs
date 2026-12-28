@@ -359,6 +359,10 @@ struct Vector {
     after: After,
 }
 
+fn no_cannon_heading(_: Pose) -> Option<types::weapons::FiringDirection> {
+    None
+}
+
 impl Vector {
     fn movement_frame(&self, step: &Step) -> MovementFrame<'_> {
         let items: Set<Item> = self.items.iter().map(|item| item.model()).collect();
@@ -375,7 +379,7 @@ impl Vector {
             elevator: self.world.elevator_moving,
             parity: self.frame.unwrap_or(Parity::Even),
             animation_ends: step.animation_ends,
-            cannon_heading: &|_| None,
+            cannon_heading: &no_cannon_heading,
         }
     }
 
@@ -954,10 +958,11 @@ fn compared_new_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
             show_floor(outcome.floor_response),
         ),
         compared_touchdown_requests(after, &outcome.touchdown_requests),
-        Compared::new(
+        part(
             "touchdown_graphics",
-            after.touchdown_graphics.map(|choice| format!("{choice:?}")),
-            format!("{:?}", outcome.touchdown_graphics),
+            after.touchdown_graphics,
+            outcome.touchdown_graphics,
+            debug_value,
         ),
     ])
 }
@@ -2380,16 +2385,8 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
                 .map(|[x, y]| format!("[{}, {}]", show(x), show(y))),
             format!("[{}, {}]", show(moved_to.x), show(moved_to.y)),
         ),
-        Compared::new(
-            "rising",
-            after.rising.map(|choice| format!("{choice:?}")),
-            format!("{:?}", outcome.rising),
-        ),
-        Compared::new(
-            "skidding",
-            after.skidding.map(|choice| format!("{choice:?}")),
-            format!("{:?}", outcome.skidding),
-        ),
+        part("rising", after.rising, outcome.rising, debug_value),
+        part("skidding", after.skidding, outcome.skidding, debug_value),
         Compared::new(
             "reached",
             after.reached.as_ref().map(|r| listed(r, touch_text)),
@@ -2413,42 +2410,41 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
                 .map(|i| listed(i, |visit| format!("{:?}", visit.point))),
             listed(&outcome.inside, |visit| format!("{:?}", visit.point)),
         ),
-        Compared::new(
+        part(
             "wall_test",
-            after.wall_test.map(|w| format!("{w:?}")),
-            format!("{:?}", WallTestName::of(outcome.wall_test)),
+            after.wall_test,
+            WallTestName::of(outcome.wall_test),
+            debug_value,
         ),
     ])
 }
 
 fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
     Vec::from([
-        Compared::new(
+        part(
             "dashing_after_moves",
-            after
-                .dashing_after_moves
-                .map(|choice| format!("{choice:?}")),
-            format!("{:?}", outcome.dash.dashing_after_moves),
+            after.dashing_after_moves,
+            outcome.dash.dashing_after_moves,
+            debug_value,
         ),
-        Compared::new(
+        part(
             "dash_began",
-            after.dash_began.map(|choice| format!("{choice:?}")),
-            format!("{:?}", outcome.dash.began),
+            after.dash_began,
+            outcome.dash.began,
+            debug_value,
         ),
-        Compared::new(
-            "dash_lost",
-            after.dash_lost.map(|choice| format!("{choice:?}")),
-            format!("{:?}", outcome.dash.lost),
-        ),
-        Compared::new(
+        part("dash_lost", after.dash_lost, outcome.dash.lost, debug_value),
+        part(
             "handed_over",
-            after.handed_over.map(|choice| format!("{choice:?}")),
-            format!("{:?}", outcome.handed_over),
+            after.handed_over,
+            outcome.handed_over,
+            debug_value,
         ),
-        Compared::new(
+        part(
             "heading_down",
-            after.heading_down.map(|choice| format!("{choice:?}")),
-            format!("{:?}", outcome.heading_down),
+            after.heading_down,
+            outcome.heading_down,
+            debug_value,
         ),
         Compared::new(
             "speed_y_after_moves",
@@ -3273,7 +3269,6 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
         vector.next_pose.as_ref().unwrap().sized(),
     ];
     let mut body = |pose| body_size(pose, &step, end, &known).unwrap();
-    let cannon = |_| None;
     let world = room(&vector.world);
     let mut samus = start(&vector.before, step.body.pose);
     let frame = MovementFrame {
@@ -3289,7 +3284,7 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
         elevator: player::movement::ElevatorMotion::Held,
         parity: Parity::Even,
         animation_ends: step.animation_ends,
-        cannon_heading: &cannon,
+        cannon_heading: &no_cannon_heading,
     };
     let rules = MovementRules::default();
     let moves = samus
@@ -3699,7 +3694,7 @@ fn getaway_frame() -> MovementFrame<'static> {
         elevator: player::movement::ElevatorMotion::Held,
         parity: Parity::Even,
         animation_ends: None,
-        cannon_heading: &|_| None,
+        cannon_heading: &no_cannon_heading,
     }
 }
 
@@ -3722,10 +3717,14 @@ fn ordinary_cut(
     samus.react(moves, None).unwrap()
 }
 
+fn upright_body(_: Pose) -> Radius {
+    px_pair([5, 21])
+}
+
 fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut samus: Samus) {
     let name = &vector.id;
     let mut restored = restored_samus(&samus);
-    let mut body = |_| px_pair([5, 21]);
+    let mut body = upright_body;
     let frame = getaway_frame();
     let room = vector.room();
     let outcome = ordinary_cut(&mut samus, &frame, &mut body, &room);
@@ -3924,7 +3923,7 @@ fn getaway_release_keeps_the_reduced_speed_through_limit_and_respects_seating() 
         seat: Seat::Seated,
         ..vector.after.samus()
     };
-    let mut body = |_| px_pair([5, 21]);
+    let mut body = upright_body;
     let frame = getaway_frame();
     let empty = room(&toml::from_str("").unwrap());
     let outcome = ordinary_cut(&mut seated, &frame, &mut body, &empty);
@@ -3945,7 +3944,7 @@ fn getaway_retains_non_leap_candidates_and_their_commands() {
         .find(|v| v.id == "Gm-damage-choice")
         .unwrap();
     let mut samus = vector.before.samus();
-    let mut body = |_| px_pair([5, 21]);
+    let mut body = upright_body;
     let frame = MovementFrame {
         pad: button::LEFT.union(button::JUMP),
         ..getaway_frame()
@@ -4296,7 +4295,7 @@ radius = 21
         None
     };
     let mut samus = history_start(vector, &before, release);
-    let mut body = |_| px_pair([5, 21]);
+    let mut body = upright_body;
     let mut checkpoint = None;
     let mut comparison = vector.without_handoff.as_ref();
     for turn in &vector.turns {
@@ -4604,7 +4603,7 @@ impl WholeState {
             "last_draw_held",
             Some(self.last_draw_held),
             last_draw,
-            |jump| format!("{jump:?}"),
+            debug_value,
         ));
         fields.extend(compared_travels(Some(&self.travelled), &travels.travels));
         fields
