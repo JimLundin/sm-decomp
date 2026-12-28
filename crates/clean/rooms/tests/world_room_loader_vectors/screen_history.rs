@@ -43,15 +43,16 @@ impl ScreenRun {
         ScreensSize::new(across, down).unwrap()
     }
 
-    fn own(&self) -> impl Iterator<Item = ScreenKind> {
-        self.screens.iter().flat_map(|row| kinds(row))
+    fn own(&self) -> Vec<ScreenKind> {
+        self.screens.iter().flat_map(|row| kinds(row)).collect()
     }
 
     fn starting(&self) -> ScreensAtStart {
         match &self.below {
-            None => ScreensAtStart::Preset(self.own().collect()),
+            None => ScreensAtStart::Preset(self.own()),
             Some(below) => ScreensAtStart::Table(
                 self.own()
+                    .into_iter()
                     .chain(kinds(below))
                     .collect::<Vec<ScreenKind>>()
                     .try_into()
@@ -61,8 +62,8 @@ impl ScreenRun {
     }
 }
 
-fn kinds(row: &str) -> impl Iterator<Item = ScreenKind> {
-    row.chars().map(screen_kind)
+fn kinds(row: &str) -> Vec<ScreenKind> {
+    row.chars().map(screen_kind).collect()
 }
 
 fn screen_kind(kind: char) -> ScreenKind {
@@ -502,11 +503,7 @@ impl Expected {
             assert_eq!(screens.kinds[..own], kinds, "{at}: own screens");
         }
         if let Some(below) = &self.below {
-            assert_eq!(
-                screens.kinds[own..],
-                kinds(below).collect::<Vec<_>>(),
-                "{at}: below"
-            );
+            assert_eq!(screens.kinds[own..], kinds(below), "{at}: below");
         }
         if let Some(touched) = self.touched {
             assert_eq!(scroll_touched(room), Some(touched), "{at}: touched");
