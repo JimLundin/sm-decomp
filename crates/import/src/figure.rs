@@ -60,7 +60,7 @@ impl ContactFamily {
         read: Reader<'_>,
         reactions: FigureContactReactions,
     ) -> Result<(), Refused> {
-        if *self.reactions.get_or_insert(reactions) == reactions {
+        if self.reactions.get_or_insert(reactions) == &reactions {
             Ok(())
         } else {
             Err(read.refused(Why::Layout))
