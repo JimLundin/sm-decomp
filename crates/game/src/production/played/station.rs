@@ -16,7 +16,6 @@ use actors::shaft::lights::Lights;
 use actors::shaft::overlay::OverlayTurn;
 use actors::shaft::pad::PadAndCover;
 use actors::{PopulationFrame, PopulationScope, take_population_turn};
-pub(super) use play::PopulationHit as Contact;
 use play::{
     ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
     PopulationOffer, PopulationReceipt, PopulationTurn,
@@ -256,7 +255,7 @@ impl Enemies {
             .hit
             .map(|hit| {
                 types::WholeEnergy::new(hit.worth)
-                    .map(|worth| Contact {
+                    .map(|worth| play::PopulationHit {
                         hit: hit.hit,
                         worth,
                     })

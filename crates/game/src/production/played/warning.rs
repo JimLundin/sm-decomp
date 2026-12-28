@@ -231,11 +231,12 @@ fn publish(
 
 pub(super) fn show_glow(output: &Output, palette: &mut Palettes) -> Result<(), Fault> {
     for &(position, colour) in &output.glow {
-        *palette
+        palette
             .current
             .0
             .get_mut(position)
-            .ok_or(Fault::Actor(ActorFault::WARNING_STATE))? = colour;
+            .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?
+            .clone_from(&colour);
     }
     Ok(())
 }

@@ -1,4 +1,3 @@
-use super::station::Contact;
 use super::{Content, Fault, Rules};
 use crate::production::played::Inputs;
 use crate::production::world;
@@ -154,7 +153,7 @@ impl super::State {
         &self,
         (inputs, blocking, sound): (&Inputs, &[types::Hitbox], &mut sound::EffectBatch),
         (room_content, rules): (&Content, &Rules),
-        (hit, energy): (Option<Contact>, types::WholeEnergy),
+        (hit, energy): (Option<play::PopulationHit>, types::WholeEnergy),
     ) -> Result<RoomTurn, Fault> {
         play::admit_scroll_player(&self.samus, &inputs.items).map_err(Fault::ScrollPlayer)?;
         let room = &self.passage.room;

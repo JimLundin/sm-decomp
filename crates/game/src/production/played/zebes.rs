@@ -157,9 +157,7 @@ impl State {
         );
         self.play_colours(&content.art.effects, scene.requests.colour_effect, frame)?;
         if cut.finished() {
-            clock.finished_frames = types::bounded::add_words(clock.finished_frames, 1)
-                .value
-                .get();
+            clock.finish_frame();
             self.draw(content, &scene)?;
             let _ = scene
                 .requests
@@ -260,6 +258,14 @@ fn install_pages(
         tiles::zebes_pages(video, &content.art).ok_or(Fault::Pages)
     } else {
         Err(Fault::Pages)
+    }
+}
+
+impl super::frame::State {
+    const fn finish_frame(&mut self) {
+        self.finished_frames = types::bounded::add_words(self.finished_frames, 1)
+            .value
+            .get();
     }
 }
 

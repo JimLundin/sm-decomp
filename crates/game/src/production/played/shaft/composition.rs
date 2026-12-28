@@ -187,7 +187,7 @@ impl State {
                 super::dust::advance(frame.samus_turn, view, content)
             })
             .transpose()?
-            .unwrap_or(super::dust::Placement::None);
+            .unwrap_or(player::appearance::DustPlacement::None);
         let mut draws = self.shaft_body_draws(preparation, frame.view, pictures);
         draws.extend(countdown_draw(frame.timer));
         draws.extend(

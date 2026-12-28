@@ -1,9 +1,7 @@
 use data::assets::samus::WallJumpDustArt;
-use player::appearance::MissingHalfHeight;
+use player::appearance::{DustPlacement, MissingHalfHeight};
 use render::budget::Placing;
 use types::{Pair, Px};
-
-pub(crate) use player::appearance::DustPlacement as Placement;
 
 use super::super::{Content, Fault};
 use crate::{intent::SpriteDraw, state::video::NmiBatch};
@@ -12,9 +10,9 @@ pub(super) fn advance(
     her: Option<&mut player::PlayerReport>,
     view: Pair<Px>,
     content: &Content,
-) -> Result<Placement, Fault> {
+) -> Result<DustPlacement, Fault> {
     let Some(player) = her else {
-        return Ok(Placement::None);
+        return Ok(DustPlacement::None);
     };
     let art = content
         .wall_jump_dust_art
@@ -30,15 +28,15 @@ pub(super) fn advance(
 
 pub(crate) fn append(
     batch: &mut NmiBatch,
-    placement: Placement,
+    placement: DustPlacement,
     art: Option<&WallJumpDustArt>,
 ) -> Result<(), Fault> {
     match placement {
-        Placement::None => (),
-        Placement::HorizontalOnly { left } => {
+        DustPlacement::None => (),
+        DustPlacement::HorizontalOnly { left } => {
             batch.write_clipped_puff_x(left).map_err(Fault::Sprites)?;
         }
-        Placement::SmallSprite { left, top, look } => {
+        DustPlacement::SmallSprite { left, top, look } => {
             let attributes = art
                 .map(|sheet| sheet.attributes(look))
                 .ok_or(Fault::WallJumpDustArt)?;

@@ -441,8 +441,8 @@ name = "played-tail-hit-worth-nothing"
 rule = "samus-health/TailHit"
 responsibility = "played"
 file = "crates/game/src/production/played/health.rs"
-before = "Some(Contact { worth, .. }) => Impact::EligibleHit { worth },"
-after = "Some(Contact { .. }) => Impact::EligibleHit { worth: types::WholeEnergy::ZERO },"
+before = "Some(PopulationHit { worth, .. }) => Impact::EligibleHit { worth },"
+after = "Some(PopulationHit { .. }) => Impact::EligibleHit { worth: types::WholeEnergy::ZERO },"
 case = "chain-any-0006-E0B5/0-620"
 
 [[fault]]
@@ -2402,8 +2402,8 @@ name = "ridley-warning-glow-withheld"
 rule = "boss-ceres-ridley/WarningGlow"
 responsibility = "played"
 file = "crates/game/src/production/played/warning.rs"
-before = "        *palette\n            .current\n            .0\n            .get_mut(position)\n            .ok_or(Fault::Actor(ActorFault::WARNING_STATE))? = colour;"
-after = "        if output.glow.len() != 3 {\n            *palette\n                .current\n                .0\n                .get_mut(position)\n                .ok_or(Fault::Actor(ActorFault::WARNING_STATE))? = colour;\n        }"
+before = "        palette\n            .current\n            .0\n            .get_mut(position)\n            .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?\n            .clone_from(&colour);"
+after = "        if output.glow.len() != 3 {\n            palette\n                .current\n                .0\n                .get_mut(position)\n                .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?\n                .clone_from(&colour);\n        }"
 case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]

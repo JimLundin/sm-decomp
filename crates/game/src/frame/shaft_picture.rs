@@ -8,7 +8,7 @@ use actors::shaft::picture::{FigureRequest, ShaftContribution, ShaftPictureOrder
 
 use data::assets::shaft::{OVERLAY_COLOUR_ROW, Shaft};
 use hud::{CountdownContribution, CountdownPicture, CountdownRefusal};
-use player::appearance::BodyDraw;
+use player::appearance::{BodyDraw, DustPlacement};
 use render::budget::{Placing, Rules};
 use render::sprite::{SpriteActorDepth, SpriteColours, SpriteDrawRequest, SpriteLayer};
 use types::Pair;
@@ -34,7 +34,7 @@ pub(crate) enum ShaftSprite<'a> {
     Countdown(CountdownPicture),
     Effect(FigureRequest),
     Overlay(FigureRequest),
-    Dust(dust::Placement),
+    Dust(DustPlacement),
     Standing(blackout::StandingFrame),
     Body(Vec<BodyDraw>),
     Vent(SpriteDrawRequest<'a>),
@@ -50,12 +50,11 @@ pub(crate) const fn countdown_draw(picture: CountdownPicture) -> Option<ShaftDra
     })
 }
 
-pub(crate) const fn dust_draw(dust: dust::Placement) -> Option<ShaftDraw<'static>> {
-    use dust::Placement;
+pub(crate) const fn dust_draw(dust: DustPlacement) -> Option<ShaftDraw<'static>> {
     match dust {
-        Placement::None => None,
-        Placement::HorizontalOnly { left } => Some(ShaftContribution::HorizontalDust(left)),
-        Placement::SmallSprite { .. } => Some(ShaftContribution::Sprite {
+        DustPlacement::None => None,
+        DustPlacement::HorizontalOnly { left } => Some(ShaftContribution::HorizontalDust(left)),
+        DustPlacement::SmallSprite { .. } => Some(ShaftContribution::Sprite {
             order: ShaftPictureOrder::Dust,
             draw: ShaftSprite::Dust(dust),
         }),
@@ -75,7 +74,7 @@ pub(crate) fn encode(
                 draw: sprite_draw, ..
             } => sprite_draw,
             ShaftContribution::HorizontalDust(left) => {
-                ShaftSprite::Dust(dust::Placement::HorizontalOnly { left })
+                ShaftSprite::Dust(DustPlacement::HorizontalOnly { left })
             }
         };
         match sprite {
