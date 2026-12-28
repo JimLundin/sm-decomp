@@ -406,15 +406,15 @@ fn rules(vector: &Vector) -> Rules {
 }
 
 fn compare<T: PartialEq + std::fmt::Debug>(
-    failures: &mut Vec<String>,
     field: &str,
     expected: Option<&T>,
     actual: Option<&T>,
-) {
-    if let Some(wanted) = expected
-        && Some(wanted) != actual
-    {
-        failures.push(format!("{field}: expected {wanted:?}, got {actual:?}"));
+) -> Option<String> {
+    let wanted = expected?;
+    if Some(wanted) == actual {
+        None
+    } else {
+        Some(format!("{field}: expected {wanted:?}, got {actual:?}"))
     }
 }
 
@@ -425,103 +425,89 @@ fn reported_frame(report: Option<&FileSelectReport>) -> FrameOfWork {
     observed.frame
 }
 
-fn check_reports(failures: &mut Vec<String>, after: &After, reports: &[FileSelectReport]) {
+fn report_failures(after: &After, reports: &[FileSelectReport]) -> Vec<String> {
     let expected = menu_offers::expected(after.requests.as_deref().unwrap_or_default());
     let actual = Vec::from_iter(
         reports
             .iter()
             .flat_map(|report| report.sounds.iter().copied()),
     );
-    compare(failures, "requests", Some(&expected), Some(&actual));
-    compare(
-        failures,
-        "frame",
-        Some(&after.frame.unwrap_or(FrameOfWork::Ends)),
-        Some(&reported_frame(reports.last())),
-    );
     let first = match reports {
         [first, _second] => Some(first),
         _ => None,
     };
-    compare(
-        failures,
-        "first_frame",
-        Some(&after.first_frame.unwrap_or(FrameOfWork::Ends)),
-        Some(&reported_frame(first)),
-    );
+    [
+        compare("requests", Some(&expected), Some(&actual)),
+        compare(
+            "frame",
+            Some(&after.frame.unwrap_or(FrameOfWork::Ends)),
+            Some(&reported_frame(reports.last())),
+        ),
+        compare(
+            "first_frame",
+            Some(&after.first_frame.unwrap_or(FrameOfWork::Ends)),
+            Some(&reported_frame(first)),
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
-fn check_state(failures: &mut Vec<String>, after: &After, state: &Flat) {
-    compare(failures, "stage", after.stage.as_ref(), Some(&state.stage));
-    compare(
-        failures,
-        "load_step",
-        after.load_step.as_ref(),
-        state.load_step.as_ref(),
-    );
-    compare(
-        failures,
-        "screen",
-        after.screen.as_ref(),
-        Some(&state.screen),
-    );
-    compare(
-        failures,
-        "cursor",
-        after.cursor.as_ref(),
-        state.cursor.as_ref(),
-    );
-    compare(
-        failures,
-        "copy_and_clear",
-        after.copy_and_clear.as_ref(),
-        state.copy_and_clear.as_ref(),
-    );
-    compare(
-        failures,
-        "fade_wait",
-        after.fade_wait.as_ref(),
-        state.fade_wait.as_ref(),
-    );
-    compare(
-        failures,
-        "chosen",
-        after.chosen.as_ref(),
-        state.chosen.as_ref(),
-    );
-    compare(
-        failures,
-        "turn_left",
-        after.turn_left.as_ref(),
-        state.turn_left.as_ref(),
-    );
+fn state_failures(after: &After, state: &Flat) -> Vec<String> {
+    [
+        compare("stage", after.stage.as_ref(), Some(&state.stage)),
+        compare(
+            "load_step",
+            after.load_step.as_ref(),
+            state.load_step.as_ref(),
+        ),
+        compare("screen", after.screen.as_ref(), Some(&state.screen)),
+        compare("cursor", after.cursor.as_ref(), state.cursor.as_ref()),
+        compare(
+            "copy_and_clear",
+            after.copy_and_clear.as_ref(),
+            state.copy_and_clear.as_ref(),
+        ),
+        compare(
+            "fade_wait",
+            after.fade_wait.as_ref(),
+            state.fade_wait.as_ref(),
+        ),
+        compare("chosen", after.chosen.as_ref(), state.chosen.as_ref()),
+        compare(
+            "turn_left",
+            after.turn_left.as_ref(),
+            state.turn_left.as_ref(),
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
-fn check_played(
-    failures: &mut Vec<String>,
+fn played_failures(
     after: &After,
     reports: &[FileSelectReport],
     state: FileSelectState,
-) {
-    check_reports(failures, after, reports);
-    check_state(failures, after, &flat(state));
+) -> Vec<String> {
+    report_failures(after, reports)
+        .into_iter()
+        .chain(state_failures(after, &flat(state)))
+        .collect()
 }
 
 fn run_from(vector: &Vector, before: &Before, save: &SaveAnswer) -> Vec<String> {
     let mut state = state(before);
     let result = frame_end(&mut state, frame_end_of(vector), save, &rules(vector));
-    let mut failures = Vec::new();
     match (result, vector.after.support) {
-        (Err(UnsupportedWayOut(_)), Support::Unsupported) => {}
+        (Err(UnsupportedWayOut(_)), Support::Unsupported) => Vec::new(),
         (Err(UnsupportedWayOut(way)), Support::Supported) => {
-            failures.push(format!("unsupported after {way:?}"));
+            Vec::from([format!("unsupported after {way:?}")])
         }
-        (Ok(_), Support::Unsupported) => failures.push("expected unsupported".to_owned()),
-        (Ok(reports), Support::Supported) => {
-            check_played(&mut failures, &vector.after, &reports, state);
-        }
+        (Ok(_), Support::Unsupported) => Vec::from(["expected unsupported".to_owned()]),
+        (Ok(reports), Support::Supported) => played_failures(&vector.after, &reports, state),
     }
-    failures
 }
 
 fn run_from_title(vector: &Vector, title: &str, save: &SaveAnswer) -> Vec<String> {
@@ -530,23 +516,21 @@ fn run_from_title(vector: &Vector, title: &str, save: &SaveAnswer) -> Vec<String
         screen: screen(vector.title_screen.as_ref().expect("the title's screen")),
     };
     let beginning = begin_after_title(&title_state, frame_end_of(vector), save, &rules(vector));
-    let mut failures = Vec::new();
     match (
         beginning,
         vector.after.beginning.unwrap_or(FileSelectBeginning::Begun),
     ) {
-        (Beginning::TitleStillOn, FileSelectBeginning::TitleStillOn) => {}
+        (Beginning::TitleStillOn, FileSelectBeginning::TitleStillOn) => Vec::new(),
         (Beginning::TitleStillOn, FileSelectBeginning::Begun) => {
-            failures.push("file select did not begin".to_owned());
+            Vec::from(["file select did not begin".to_owned()])
         }
         (Beginning::Begun { .. }, FileSelectBeginning::TitleStillOn) => {
-            failures.push("file select began".to_owned());
+            Vec::from(["file select began".to_owned()])
         }
         (Beginning::Begun { state, reports }, FileSelectBeginning::Begun) => {
-            check_played(&mut failures, &vector.after, &reports, state);
+            played_failures(&vector.after, &reports, state)
         }
     }
-    failures
 }
 
 fn run(vector: &Vector) -> Vec<String> {

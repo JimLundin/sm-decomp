@@ -359,18 +359,21 @@ fn run(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> Vec<Strin
         }
     }
 
-    let mut failures = Vec::new();
     let after = phase(id, &vector.after);
-    if state != after {
-        failures.push(format!("after {state:?}, expected {after:?}"));
-    }
+    let after_failure = if state == after {
+        None
+    } else {
+        Some(format!("after {state:?}, expected {after:?}"))
+    };
     let handoffs: Vec<Handoff> = vector.output.handoffs.iter().map(|&h| handoff(h)).collect();
-    if report.handoffs != handoffs {
-        failures.push(format!(
+    let handoffs_failure = if report.handoffs == handoffs {
+        None
+    } else {
+        Some(format!(
             "handoffs {:?}, expected {handoffs:?}",
             report.handoffs
-        ));
-    }
+        ))
+    };
     let pad = match (&vector.output.pad, &vector.output.previous) {
         (Some(current), Some(previous)) => Some(DemoPad {
             current: sample(current),
@@ -379,10 +382,15 @@ fn run(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> Vec<Strin
         (None, None) => None,
         _ => panic!("{id}: pad and previous come together"),
     };
-    if report.pad != pad {
-        failures.push(format!("pad {:?}, expected {pad:?}", report.pad));
-    }
-    failures
+    let pad_failure = if report.pad == pad {
+        None
+    } else {
+        Some(format!("pad {:?}, expected {pad:?}", report.pad))
+    };
+    [after_failure, handoffs_failure, pad_failure]
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 #[test]
