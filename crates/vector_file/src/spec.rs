@@ -44,22 +44,17 @@ impl Entry {
 }
 
 pub fn entries(spec: &str) -> Result<Vec<Entry>, String> {
-    let mut errors = Vec::new();
-    let mut found = Vec::new();
-    let mut first_lines = BTreeMap::new();
-    for block in blocks(spec) {
-        let Some(kind) = block.field("kind") else {
-            continue;
-        };
-        if let Some(first) = first_lines.insert(block.id, block.line) {
-            errors.push(block.fault(&format!("repeats the entry at line {first}")));
-        }
-        match block.entry(kind) {
-            Ok(entry) => found.push(entry),
-            Err(fault) => errors.push(fault),
-        }
-    }
-    joined(&errors).map(|()| found)
+    let outcomes: Vec<Result<Entry, String>> = blocks(spec)
+        .iter()
+        .scan(BTreeMap::new(), |lines, block| Some(block.outcomes(lines)))
+        .flatten()
+        .flatten()
+        .collect();
+    let errors: Vec<String> = outcomes
+        .iter()
+        .filter_map(|outcome| outcome.as_ref().err().cloned())
+        .collect();
+    joined(&errors).map(|()| outcomes.into_iter().flatten().collect())
 }
 
 pub fn check(spec: &str, cited: &[impl AsRef<str>]) -> Result<(), String> {
@@ -204,6 +199,27 @@ impl<'a> Block<'a> {
         format!("line {}: {}: {what}", self.line, self.id)
     }
 
+    fn outcomes(
+        &self,
+        first_lines: &mut BTreeMap<String, usize>,
+    ) -> Option<Vec<Result<Entry, String>>> {
+        self.field("kind")
+            .map(|kind| self.kinded_outcomes(kind, first_lines))
+    }
+
+    fn kinded_outcomes(
+        &self,
+        kind: &Bullet<'_>,
+        first_lines: &mut BTreeMap<String, usize>,
+    ) -> Vec<Result<Entry, String>> {
+        first_lines
+            .insert(self.id.to_owned(), self.line)
+            .map(|first| Err(self.fault(&format!("repeats the entry at line {first}"))))
+            .into_iter()
+            .chain([self.entry(kind)])
+            .collect()
+    }
+
     fn pascal_id(&self) -> Result<(), String> {
         if is_pascal_case(self.id) {
             Ok(())
@@ -212,7 +228,7 @@ impl<'a> Block<'a> {
         }
     }
 
-    fn entry(&self, kind: &Bullet<'a>) -> Result<Entry, String> {
+    fn entry(&self, kind: &Bullet<'_>) -> Result<Entry, String> {
         self.pascal_id()?;
         let required = |field: &str| {
             self.field(field)
