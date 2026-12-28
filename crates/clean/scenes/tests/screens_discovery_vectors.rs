@@ -649,15 +649,12 @@ struct CutInputs {
 
 impl Inputs {
     fn for_cut(&self) -> CutInputs {
-        let centre = self.centre.unwrap_or(DEFAULT_CENTRE);
+        let [x, y] = self.centre.unwrap_or(DEFAULT_CENTRE);
         let request = self.request;
         let end = self.work.unwrap_or(CutEnd::Finished);
         CutInputs {
             room: SampleRoom {
-                centre: Pair {
-                    x: centre[0],
-                    y: centre[1],
-                },
+                centre: Pair { x, y },
                 work: Vec::new(),
             },
             cut: Cut { request, end },
