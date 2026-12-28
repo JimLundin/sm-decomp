@@ -341,62 +341,85 @@ pub(super) fn play(
     part: Part,
     Origin { span, seed }: Origin<'_>,
 ) -> Result<Report, Outcome> {
-    let start = span.start;
-    let Scenes {
-        content,
-        mut reading,
-    } = Scenes::import(rom, part)?;
+    let scenes = Scenes::import(rom, part)?;
     let seed_held = if part == Part::LastPages {
         LAST_PAGES_HELD
     } else {
         SEED_HELD
     };
     let report_seed = span.report_seed(seed_held);
-    let admitted = word(&seed.wram, LANGUAGE).and_then(|language| {
-        let selected_language = match language {
-            0 => Language::English,
-            _ => Language::Japanese,
-        };
-        let japanese = |_| Outcome::Unsupported {
-            cut: None,
-            dependency: "the intro's Japanese pages".into(),
-        };
-        match part {
-            Part::Opening => intro::begins(selected_language).map_err(japanese),
-            Part::Flashback | Part::Delivery | Part::LastPages => {
-                let state = reading.state(&seed.wram)?;
-                intro::admit(selected_language, state, shown(&seed.wram)?).map_err(japanese)
-            }
-        }
-    });
-    let state = match admitted {
-        Ok(state) => state,
-        Err(outcome) => {
-            return Ok(rows.report(report_seed, 0, Stop::At(super::at(start, outcome))));
-        }
-    };
-    let controller = match Controller::seeded(&seed.wram) {
-        Ok(controller) => controller,
-        Err(outcome) => {
-            return Ok(rows.report(report_seed, 0, Stop::At(super::at(start, outcome))));
-        }
-    };
-    let script = playback(state, &seed)?;
-    let run = match Run::admit(script, content, reading, start) {
-        Ok(run) => run,
-        Err(outcome) => return Ok(rows.report(report_seed, 0, Stop::At(outcome))),
-    };
-    let ReplayStop { held, stop } = through(
-        run,
-        rows,
-        rom,
-        Playback {
-            seed,
-            cuts: span.following(),
-            controller,
-        },
-    )?;
+    let ReplayStop { held, stop } = match opened(scenes, part, &seed, span.start) {
+        ControlFlow::Continue(Opened { run, controller }) => through(
+            run,
+            rows,
+            rom,
+            Playback {
+                seed,
+                cuts: span.following(),
+                controller,
+            },
+        ),
+        ControlFlow::Break(stopped) => stopped,
+    }?;
     Ok(rows.report(report_seed, held, stop))
+}
+
+struct Opened {
+    run: Run,
+    controller: Controller,
+}
+
+fn opened(
+    Scenes {
+        content,
+        mut reading,
+    }: Scenes,
+    part: Part,
+    seed: &FrameRecord,
+    start: u64,
+) -> ControlFlow<Result<ReplayStop, Outcome>, Opened> {
+    let state = refused_at(start, admitted(&mut reading, part, seed))?;
+    let controller = refused_at(start, Controller::seeded(&seed.wram))?;
+    let script = halted(playback(state, seed))?;
+    match Run::admit(script, content, reading, start) {
+        Ok(run) => ControlFlow::Continue(Opened { run, controller }),
+        Err(outcome) => ControlFlow::Break(Ok(ReplayStop::refused(0, outcome))),
+    }
+}
+
+fn refused_at<T>(
+    start: u64,
+    result: Result<T, Outcome>,
+) -> ControlFlow<Result<ReplayStop, Outcome>, T> {
+    match result {
+        Ok(value) => ControlFlow::Continue(value),
+        Err(outcome) => ControlFlow::Break(Ok(ReplayStop::refused(0, super::at(start, outcome)))),
+    }
+}
+
+fn admitted(
+    reading: &mut Reading,
+    part: Part,
+    seed: &FrameRecord,
+) -> Result<intro::State, Outcome> {
+    let selected_language = match word(&seed.wram, LANGUAGE)? {
+        0 => Language::English,
+        _ => Language::Japanese,
+    };
+    match part {
+        Part::Opening => intro::begins(selected_language).map_err(japanese),
+        Part::Flashback | Part::Delivery | Part::LastPages => {
+            let state = reading.state(&seed.wram)?;
+            intro::admit(selected_language, state, shown(&seed.wram)?).map_err(japanese)
+        }
+    }
+}
+
+fn japanese<Fault>(_: Fault) -> Outcome {
+    Outcome::Unsupported {
+        cut: None,
+        dependency: "the intro's Japanese pages".into(),
+    }
 }
 
 struct Playback {
@@ -600,6 +623,40 @@ impl LastPages {
         }
     }
 
+    fn advance(
+        &mut self,
+        current: &FrameRecord,
+    ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
+        use rooms::doors::PassageWork;
+        let work = if finished(current) {
+            PassageWork::Ready
+        } else {
+            PassageWork::Pending
+        };
+        self.frame = self.frame.after_intro_frame(work);
+        let expected = super::frame::expected(&current.wram)?;
+        let actual = super::frame::actual(self.frame);
+        Ok(match work {
+            PassageWork::Ready => {
+                let recorded_random = super::frame::random(&current.wram)?;
+                ObservationLanes {
+                    expected: expected
+                        .into_iter()
+                        .chain([super::frame::random_observation(recorded_random)])
+                        .collect(),
+                    actual: actual
+                        .into_iter()
+                        .chain([super::frame::random_observation(self.frame.random)])
+                        .collect(),
+                }
+            }
+            PassageWork::Pending => ObservationLanes {
+                expected: Vec::from(expected),
+                actual: Vec::from(actual),
+            },
+        })
+    }
+
     fn departure(&self, intro: &intro::Playback, controller: Controller) -> Departure {
         Departure {
             intro: intro.clone(),
@@ -618,49 +675,13 @@ fn checked_pages(
     cut: u64,
     held: u64,
 ) -> ControlFlow<Result<ReplayStop, Outcome>> {
-    let fields = last_pages
-        .map(|pages| advance_last_pages(&mut pages.frame, current))
-        .transpose();
+    let fields = last_pages.map(|pages| pages.advance(current)).transpose();
     match halted(fields)? {
         Some(ObservationLanes { expected, actual }) => {
             ReplayStop::refuse_on(held, crate::replay::compared(cut, &expected, &actual))
         }
         None => ControlFlow::Continue(()),
     }
-}
-
-fn advance_last_pages(
-    frame: &mut game::production::played::frame::State,
-    current: &FrameRecord,
-) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
-    use rooms::doors::PassageWork;
-    let work = if finished(current) {
-        PassageWork::Ready
-    } else {
-        PassageWork::Pending
-    };
-    *frame = frame.after_intro_frame(work);
-    let expected = super::frame::expected(&current.wram)?;
-    let actual = super::frame::actual(*frame);
-    Ok(match work {
-        PassageWork::Ready => {
-            let recorded_random = super::frame::random(&current.wram)?;
-            ObservationLanes {
-                expected: expected
-                    .into_iter()
-                    .chain([super::frame::random_observation(recorded_random)])
-                    .collect(),
-                actual: actual
-                    .into_iter()
-                    .chain([super::frame::random_observation(frame.random)])
-                    .collect(),
-            }
-        }
-        PassageWork::Pending => ObservationLanes {
-            expected: Vec::from(expected),
-            actual: Vec::from(actual),
-        },
-    })
 }
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -845,15 +866,27 @@ fn frame_input(
     } else {
         Ok(())
     }?;
-    let fight = match (part, finished(current)) {
-        (Part::Flashback, true) => FightInput::Scoped(fight_reply(began, current)?),
-        (Part::Delivery, true) => FightInput::ScopedScene(delivery::reply(began, current)?),
-        _ => FightInput::Integrated,
+    let fight = if finished(current) {
+        finished_fight(part, began, current)?
+    } else {
+        FightInput::Integrated
     };
     Ok(ScriptTurn::Frame(
         super::screens::frame_end(current, controller),
         fight,
     ))
+}
+
+fn finished_fight(
+    part: Part,
+    began: &FrameRecord,
+    current: &FrameRecord,
+) -> Result<FightInput, Outcome> {
+    Ok(match part {
+        Part::Flashback => FightInput::Scoped(fight_reply(began, current)?),
+        Part::Delivery => FightInput::ScopedScene(delivery::reply(began, current)?),
+        Part::Opening | Part::LastPages => FightInput::Integrated,
+    })
 }
 
 struct IntroObservations {
@@ -1167,16 +1200,18 @@ impl Reading {
         self.state_at(wram, stage)
     }
 
+    const fn shown_stage(&self) -> IntroStage {
+        match (self.part, self.fight, self.page_five) {
+            (Part::Flashback, Flashback::BeforeReturn, _) => IntroStage::Fight,
+            (Part::LastPages, _, PageFive::Waiting) => IntroStage::Scene,
+            _ => IntroStage::Text,
+        }
+    }
+
     fn stage(&self, wram: &[u8]) -> Result<IntroStage, Outcome> {
         let function = word(wram, source::CINEMATIC_ACTIVE)?;
         match function {
-            SHOWN if self.part == Part::Flashback && self.fight == Flashback::BeforeReturn => {
-                Ok(IntroStage::Fight)
-            }
-            SHOWN if self.part != Part::LastPages || self.page_five == PageFive::Begun => {
-                Ok(IntroStage::Text)
-            }
-            SHOWN => Ok(IntroStage::Scene),
+            SHOWN => Ok(self.shown_stage()),
             unknown => {
                 script_stage(unknown).ok_or_else(|| data_failure(None, "played intro stage"))
             }

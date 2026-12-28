@@ -172,7 +172,10 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
         },
     )?;
     let ready = played::room(&fresh)?;
-    assert!(!ready.state.arrival.preparing());
+    assert_ne!(
+        ready.state.arrival.room_preparation(),
+        types::RoomPreparation::Preparing
+    );
     assert_eq!(
         UNFILLED.map(|slot| ready.state.palette.current.0[slot]),
         dark
