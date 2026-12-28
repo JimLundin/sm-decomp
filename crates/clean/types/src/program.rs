@@ -288,6 +288,12 @@ impl<F: Family> Program<F> {
         self.0.get_mut(index)
     }
 
+    pub fn replace_step(&mut self, StepIndex(index): StepIndex, step: Step<F>) -> Option<Step<F>> {
+        self.0
+            .get_mut(index)
+            .map(|slot| core::mem::replace(slot, step))
+    }
+
     pub const fn steps_mut(&mut self) -> &mut [Step<F>] {
         self.0.as_mut_slice()
     }

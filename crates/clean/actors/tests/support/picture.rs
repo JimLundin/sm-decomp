@@ -105,12 +105,29 @@ fn sprite_figure(rows: &[PieceRow], names: &[&str]) -> SpriteFigure {
     .unwrap()
 }
 
-pub(crate) fn signed_figure(rows: &[(i16, i8, String)], names: &[&str]) -> SpriteFigure {
-    let look_index: Vec<PieceRow> = rows
-        .iter()
-        .cloned()
-        .map(|(x, y, name)| PieceRow::Plain(x.rem_euclid(512).cast_unsigned(), y, name))
-        .collect();
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub(crate) struct SignedPiece {
+    x: i16,
+    y: i8,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub(crate) struct DrawnPiece {
+    x: i16,
+    y: i16,
+    look: String,
+    row: u8,
+}
+
+impl SignedPiece {
+    fn plain(self) -> PieceRow {
+        PieceRow::Plain(self.x.rem_euclid(512).cast_unsigned(), self.y, self.name)
+    }
+}
+
+pub(crate) fn signed_figure(rows: &[SignedPiece], names: &[&str]) -> SpriteFigure {
+    let look_index: Vec<PieceRow> = rows.iter().cloned().map(SignedPiece::plain).collect();
     sprite_figure(&look_index, names)
 }
 
@@ -224,7 +241,7 @@ struct BodyShakeRow {
 struct DrawRow {
     figure: String,
     placing: Placing,
-    pieces: Vec<(i16, i16, String, u8)>,
+    pieces: Vec<DrawnPiece>,
 }
 
 #[derive(Clone, Deserialize, Debug, PartialEq, Eq)]
@@ -364,18 +381,18 @@ fn figure_name(figure: PictureFigure) -> String {
 const BODY_DEPTH: SpriteActorDepth = SpriteActorDepth::new(3).unwrap();
 const BODY_LAYER: SpriteLayer = SpriteLayer::Actors(BODY_DEPTH);
 
-pub(crate) fn drawn_piece(piece: &SpritePlacedPiece, names: &[&str]) -> (i16, i16, String, u8) {
+pub(crate) fn drawn_piece(piece: &SpritePlacedPiece, names: &[&str]) -> DrawnPiece {
     let (x, y) = piece.decoded.encoded_position();
-    (
-        x.cast_signed(),
-        i16::from(y),
-        names
+    DrawnPiece {
+        x: x.cast_signed(),
+        y: i16::from(y),
+        look: names
             .get(usize::from(piece.look.picture.get()))
             .copied()
             .expect("the piece picture is named")
             .to_owned(),
-        piece.look.colour_row.get(),
-    )
+        row: piece.look.colour_row.get(),
+    }
 }
 
 fn drawn_rows(
@@ -417,13 +434,19 @@ impl PictureAfter {
     }
 }
 
+impl DrawnPiece {
+    fn on_plane(self) -> Self {
+        Self {
+            x: self.x.rem_euclid(512),
+            y: self.y.rem_euclid(256),
+            ..self
+        }
+    }
+}
+
 impl DrawRow {
     fn on_plane(self) -> Self {
-        let pieces = self
-            .pieces
-            .into_iter()
-            .map(|(x, y, look, row)| (x.rem_euclid(512), y.rem_euclid(256), look, row))
-            .collect();
+        let pieces = self.pieces.into_iter().map(DrawnPiece::on_plane).collect();
         Self { pieces, ..self }
     }
 }
