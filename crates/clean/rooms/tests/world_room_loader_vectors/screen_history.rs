@@ -191,7 +191,7 @@ const HISTORY_ROOM: RoomId = RoomId(1);
 const HISTORY_DOORWAY: DoorwayId = DoorwayId(1);
 const ABOVE: [u16; 2] = [104, 150];
 
-fn layout(screens: &ScreenRun, placement: Option<&ScrollPlacement>) -> LoaderContent {
+fn history_plan(screens: &ScreenRun, placement: Option<&ScrollPlacement>) -> VersionPlan {
     let size = screens.size();
     let columns = size.across().strict_mul(16);
     let rows = usize::from(size.down()).strict_mul(16);
@@ -200,7 +200,7 @@ fn layout(screens: &ScreenRun, placement: Option<&ScrollPlacement>) -> LoaderCon
         look: Look::unflipped(Picture::new(0).unwrap()),
         mark: Mark::Number(0),
     };
-    let usual = VersionPlan {
+    VersionPlan {
         cells: RoomCells::new(
             columns,
             std::iter::repeat_n(air, usize::from(columns).strict_mul(rows)).collect(),
@@ -215,7 +215,12 @@ fn layout(screens: &ScreenRun, placement: Option<&ScrollPlacement>) -> LoaderCon
         species: Vec::new(),
         population: Vec::new(),
         ..calm(CellPictures::CalmCells)
-    };
+    }
+}
+
+fn layout(screens: &ScreenRun, placement: Option<&ScrollPlacement>) -> LoaderContent {
+    let size = screens.size();
+    let usual = history_plan(screens, placement);
     let base = plans();
     let rooms = BTreeMap::from([(
         HISTORY_ROOM,
@@ -245,6 +250,41 @@ fn layout(screens: &ScreenRun, placement: Option<&ScrollPlacement>) -> LoaderCon
     .prepare()
 }
 
+fn history_load(entry: Entry) -> RoomLoad {
+    match entry {
+        Entry::Start | Entry::ScopedStart => RoomLoad::Start {
+            request: RoomLoadRequest::Into {
+                room: HISTORY_ROOM,
+                entrance: Entrance::Place(StartPlace(0)),
+            },
+            preface: LoadPhase::Ready,
+        },
+        Entry::Passage => RoomLoad::Passage {
+            doorway: HISTORY_DOORWAY,
+            work_starts: Phase::POPULATION_WORK_STARTS,
+        },
+    }
+}
+
+fn wave_run() -> Progress {
+    Progress {
+        inventory: Inventory {
+            beams_switched_on: set_of([Beam::Wave]),
+            ..Inventory::default()
+        },
+        ..Progress::default()
+    }
+}
+
+fn no_population(population: &actors::Population) -> PopulationReply {
+    assert_eq!(population.entries, Vec::<actors::PopulationEntry>::new());
+    PopulationReply {
+        colours: Vec::new(),
+        draws: 0,
+        music: Vec::new(),
+    }
+}
+
 impl Continuation {
     fn opening() -> Self {
         Self {
@@ -262,19 +302,7 @@ impl Continuation {
     }
 
     fn install(&mut self, entry: Entry, screens: &ScreenRun, placement: Option<&ScrollPlacement>) {
-        let load = match entry {
-            Entry::Start | Entry::ScopedStart => RoomLoad::Start {
-                request: RoomLoadRequest::Into {
-                    room: HISTORY_ROOM,
-                    entrance: Entrance::Place(StartPlace(0)),
-                },
-                preface: LoadPhase::Ready,
-            },
-            Entry::Passage => RoomLoad::Passage {
-                doorway: HISTORY_DOORWAY,
-                work_starts: Phase::POPULATION_WORK_STARTS,
-            },
-        };
+        let load = history_load(entry);
         let preceding = match entry {
             Entry::Start => {
                 assert_eq!(self.room, None);
@@ -285,13 +313,7 @@ impl Continuation {
             }
         };
         let plan = layout(screens, placement);
-        let run = Progress {
-            inventory: Inventory {
-                beams_switched_on: set_of([Beam::Wave]),
-                ..Inventory::default()
-            },
-            ..Progress::default()
-        };
+        let run = wave_run();
         let turn = LoadTurn {
             load,
             content: &plan,
@@ -302,17 +324,7 @@ impl Continuation {
             .resolve(
                 (&self.palettes, self.random),
                 HazeColour::Blue,
-                |population| {
-                    assert_eq!(population.entries, Vec::<actors::PopulationEntry>::new());
-                    Some((
-                        (),
-                        PopulationReply {
-                            colours: Vec::new(),
-                            draws: 0,
-                            music: Vec::new(),
-                        },
-                    ))
-                },
+                |population| Some(((), no_population(population))),
             )
             .unwrap()
             .unwrap();
