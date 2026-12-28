@@ -771,22 +771,21 @@ fn assert_inside_refusal(
     body: &BodySize,
     actual: &Result<PlayerReport, VisitRefusal>,
 ) {
-    let Err(VisitRefusal::Motion(Unplayed::Refused(Refused {
-        question: Question::Span { span, cell },
-        reason: MotionRefusal::OutsideInsidePoint(point),
-    }))) = actual
-    else {
-        panic!("{label}: {actual:?}");
-    };
-    assert_eq!(point, cell, "{label}");
-    assert_eq!(*span, Span::one(*cell), "{label}");
     let bottom = carried.player.movement.position.y.pixel() + body.radius.y - Wrapping(1);
     let first = GridCell::holding(Pair {
         x: carried.player.movement.position.x.pixel(),
         y: bottom,
     });
+    let refused = Refused {
+        question: Question::Span {
+            span: Span::one(first),
+            cell: first,
+        },
+        reason: MotionRefusal::OutsideInsidePoint(first),
+    };
     assert_eq!(
-        *cell, first,
+        actual.as_ref().err(),
+        Some(&VisitRefusal::Motion(Unplayed::Refused(refused))),
         "{label}: first outside sample before any lookup"
     );
 }

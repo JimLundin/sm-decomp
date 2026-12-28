@@ -477,12 +477,14 @@ fn a_refused_player_candidate_supplies_nothing() {
             map: row.map,
         };
 
-        let Err(Unplayed::Clip(figure)) =
-            frame.run(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
-        else {
-            panic!("{id}: expected the carried clip refusal");
-        };
-        assert_eq!(figure, RUNNING, "{id}: the carried figure");
+        let refusal = frame
+            .run(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
+            .err();
+        assert_eq!(
+            refusal,
+            Some(Unplayed::Clip(RUNNING)),
+            "{id}: the carried clip refusal"
+        );
         assert_eq!(player_turns, 1, "{id}: one refused player turn");
     }
 }
