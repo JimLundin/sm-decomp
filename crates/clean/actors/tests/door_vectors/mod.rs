@@ -11,9 +11,11 @@ use actors::door::{
 use actors::population::inputs::Inputs;
 use actors::population::roster::{FrameStart, HerPresence, StationProgress};
 use collision::DoorContact;
+use core::num::NonZeroU16;
 use render::budget;
 use render::sprite::{SpriteFrameOrder, frame};
-use serde::{Deserialize, Deserializer};
+
+use serde::Deserialize;
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::{Hitbox, Pair, Px, Radius, Side};
 
@@ -142,27 +144,22 @@ pub(crate) fn restored(
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct MovementContactRow {
-    #[serde(deserialize_with = "position_words")]
-    centre: Pair<Px>,
-    #[serde(deserialize_with = "radius_words")]
-    radius: Radius,
+    centre: [Px; 2],
+    radius: [Px; 2],
 }
 
-impl From<Hitbox> for MovementContactRow {
-    fn from(hitbox: Hitbox) -> Self {
+impl MovementContactRow {
+    const fn of(hitbox: Hitbox) -> Self {
+        let Pair { x, y } = hitbox.centre;
+        let Pair {
+            x: half_width,
+            y: half_height,
+        } = hitbox.radius;
         Self {
-            centre: hitbox.centre,
-            radius: hitbox.radius,
+            centre: [x, y],
+            radius: [half_width, half_height],
         }
     }
-}
-
-fn position_words<'de, D: Deserializer<'de>>(fields: D) -> Result<Pair<Px>, D::Error> {
-    <[Px; 2]>::deserialize(fields).map(position)
-}
-
-fn radius_words<'de, D: Deserializer<'de>>(fields: D) -> Result<Radius, D::Error> {
-    <[u16; 2]>::deserialize(fields).map(point)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -176,13 +173,13 @@ pub(crate) enum PowerContactRow {
     },
 }
 
-impl From<DoorContact> for PowerContactRow {
-    fn from(contact: DoorContact) -> Self {
+impl PowerContactRow {
+    const fn of(contact: DoorContact) -> Self {
         match contact {
             DoorContact::Passable => Self::Passable,
             DoorContact::WithoutFigure => Self::WithoutFigure,
             DoorContact::Box(hitbox) => Self::Box {
-                hitbox: hitbox.into(),
+                hitbox: MovementContactRow::of(hitbox),
             },
         }
     }
@@ -661,17 +658,23 @@ enum RowName {
     BeyondEnd,
 }
 
-#[derive(Clone, Copy)]
-struct TurnContent<'a> {
-    rules: &'a Rules,
-    program: &'a DoorProgram,
+struct Played {
+    actors: StationActors,
+    states: Vec<CeresDoor>,
+}
+
+struct TurnContent {
+    rules: Rules,
+    program: DoorProgram,
 }
 
 impl DoorProgramVector {
     pub(crate) fn check(&self) {
         match &self.content_admission {
             Some(edits) => {
-                assert!(self.door.is_none() && self.steps.is_none() && self.invalid.is_none());
+                assert_eq!(self.door.as_ref().map(|door| door.position), None);
+                assert_eq!(self.steps.as_ref().map(Vec::len), None);
+                assert_eq!(self.invalid.as_ref().map(Vec::len), None);
                 check_content_edits(edits);
             }
             None => self.check_door(),
@@ -704,30 +707,39 @@ impl DoorProgramVector {
             },
         );
         let steps = self.steps.as_ref().unwrap();
-        let mut rules = rules(&self.rules);
-        if let Some(radius) = self.radius {
-            rules.door_radii[restored_door.kind()] = point(radius);
-        }
         let content = TurnContent {
-            rules: &rules,
-            program,
+            rules: self.turn_rules(restored_door.kind()),
+            program: program.clone(),
         };
-        let states = self.check_turns(roster(restored_door), steps, content);
+        let states = self.check_turns(roster(restored_door), steps, &content);
         if let Some(art) = &self.borrowed_art {
             let (_, visited) = states.split_first().unwrap();
             art.check_presentations(visited, program);
         }
-        self.check_resumes(steps, &states, content);
+        self.check_resumes(steps, &states, &content);
     }
 
-    fn check_resumes(&self, steps: &[Opportunity], states: &[CeresDoor], content: TurnContent<'_>) {
+    fn turn_rules(&self, kind: DoorKind) -> Rules {
+        let base = rules(&self.rules);
+        match self.radius {
+            Some(radius) => Rules {
+                door_radii: base
+                    .door_radii
+                    .map(|door, reach| door_radius(door, Changed { kind, radius }, reach)),
+                ..base
+            },
+            None => base,
+        }
+    }
+
+    fn check_resumes(&self, steps: &[Opportunity], states: &[CeresDoor], content: &TurnContent) {
         for &point in self.restore_after.as_ref().unwrap() {
             let remaining = steps.get(point..).expect("restore turn within the program");
             let expected = states.get(point..).expect("recorded door state suffix");
             let &saved = expected
                 .first()
                 .expect("the suffix starts at the saved turn");
-            let restored = round_trip(saved, content.program);
+            let restored = round_trip(saved, &content.program);
             let resumed = self.check_turns(restored, remaining, content);
             assert_eq!(resumed, expected, "{}: resume at {point}", self.id);
         }
@@ -739,7 +751,9 @@ impl DoorProgramVector {
         rejections: &[InvalidRestore],
         program: &DoorProgram,
     ) {
-        assert!(self.before.is_none() && self.steps.is_none() && self.restore_after.is_none());
+        assert_eq!(self.before, None);
+        assert_eq!(self.steps.as_ref().map(Vec::len), None);
+        assert_eq!(self.restore_after, None);
         for invalid in rejections {
             invalid.check(door, program);
         }
@@ -747,32 +761,46 @@ impl DoorProgramVector {
 
     fn check_turns(
         &self,
-        mut actors: StationActors,
+        actors: StationActors,
         steps: &[Opportunity],
-        content: TurnContent<'_>,
+        content: &TurnContent,
     ) -> Vec<CeresDoor> {
-        let mut door = actors.doors().next().copied().unwrap();
-        let mut states = ::std::vec::Vec::from([door]);
-        let default_her = self.her.unwrap();
-        let contact_rules = self.radius.map(|_| content.rules);
-        for step in steps {
-            let turn = step.receipt(&mut actors, default_her, content);
-            assert_eq!(
-                turn.door.variant, door.variant,
-                "{}: door variant at {:?}",
-                self.id, door.cursor
-            );
-            assert_eq!(
-                turn.door.position, door.position,
-                "{}: door position at {:?}",
-                self.id, door.cursor
-            );
-            door = turn.door;
-            let actual = observe(&turn, contact_rules, content.program);
-            assert_eq!(actual, step.after, "{}: {:?}", self.id, door.cursor);
-            states.push(door);
+        let first = actors.doors().next().copied().unwrap();
+        let played = Played {
+            states: Vec::from([first]),
+            actors,
+        };
+        steps
+            .iter()
+            .fold(played, |run, step| self.check_turn(run, step, content))
+            .states
+    }
+
+    fn check_turn(
+        &self,
+        Played { mut actors, states }: Played,
+        step: &Opportunity,
+        content: &TurnContent,
+    ) -> Played {
+        let turn = step.receipt(&mut actors, self.her.unwrap(), content);
+        let door = states.last().copied().unwrap();
+        assert_eq!(
+            turn.door.variant, door.variant,
+            "{}: door variant at {:?}",
+            self.id, door.cursor
+        );
+        assert_eq!(
+            turn.door.position, door.position,
+            "{}: door position at {:?}",
+            self.id, door.cursor
+        );
+        let contact_rules = self.radius.map(|_| &content.rules);
+        let actual = observe(&turn, contact_rules, &content.program);
+        assert_eq!(actual, step.after, "{}: {:?}", self.id, turn.door.cursor);
+        Played {
+            actors,
+            states: states.into_iter().chain([turn.door]).collect(),
         }
-        states
     }
 }
 
@@ -781,7 +809,7 @@ impl Opportunity {
         &self,
         actors: &mut StationActors,
         default_her: [Px; 2],
-        content: TurnContent<'_>,
+        content: &TurnContent,
     ) -> Run {
         if self.advance == Some(Participation::Skipped) {
             Run {
@@ -792,7 +820,7 @@ impl Opportunity {
         } else {
             let start = self.start(default_her);
             let (next, frame) = actors
-                .take_turns_with(&start, (content.rules, content.program), |_, _, _| None)
+                .take_turns_with(&start, (&content.rules, &content.program), |_, _, _| None)
                 .unwrap();
             let [turn]: [Run; 1] = frame.door_runs().try_into().unwrap();
             *actors = next;
@@ -819,8 +847,8 @@ fn observe(turn: &Run, contact_rules: Option<&Rules>, program: &DoorProgram) -> 
     let presentation = after(door, &turn.sounds, turn.shake, program);
     match contact_rules {
         Some(rules) => After {
-            movement_contact: door.blocking(rules, program).map(Into::into),
-            power_contact: door.shot_contact(rules, program).map(Into::into),
+            movement_contact: door.blocking(rules, program).map(MovementContactRow::of),
+            power_contact: door.shot_contact(rules, program).map(PowerContactRow::of),
             ..presentation
         },
         None => presentation,
@@ -853,6 +881,12 @@ impl AuthoredShow {
     }
 }
 
+struct Held {
+    variant: DoorVariant,
+    at: At,
+    hold: Frames,
+}
+
 impl InvalidRestore {
     fn check(&self, door: &DoorRow, program: &DoorProgram) {
         let default_kind = door.kind;
@@ -870,10 +904,16 @@ impl InvalidRestore {
             AtName::Before => At::Before(index),
             AtName::On => At::On(index),
         };
-        let Some(hold) = u16::try_from(self.hold).ok().and_then(Frames::new) else {
-            assert!(self.hold == 0 || self.hold > u32::from(u16::MAX));
-            return;
-        };
+        match u16::try_from(self.hold).ok().and_then(Frames::new) {
+            Some(hold) => self.check_held(door, program, Held { variant, at, hold }),
+            None => assert_eq!(
+                u16::try_from(self.hold).ok().and_then(NonZeroU16::new),
+                None
+            ),
+        }
+    }
+
+    fn check_held(&self, door: &DoorRow, program: &DoorProgram, Held { variant, at, hold }: Held) {
         let roster = roster(CeresDoor {
             variant,
             position: position(door.position),
@@ -941,6 +981,20 @@ impl InvalidRestore {
             ));
             next
         }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Changed {
+    kind: DoorKind,
+    radius: [u16; 2],
+}
+
+fn door_radius(door: DoorKind, changed: Changed, reach: Radius) -> Radius {
+    if door == changed.kind {
+        point(changed.radius)
+    } else {
+        reach
     }
 }
 
