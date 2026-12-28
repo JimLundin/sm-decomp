@@ -287,8 +287,8 @@ impl ProgramVector {
         let cuts = || effects.iter().enumerate();
         let glyphs: Vec<GlyphOnCut> = cuts()
             .filter_map(|(cut, at_cut)| {
-                let GlyphRow(x, y, name) = at_cut.glyph.as_ref()?;
-                Some(GlyphOnCut(cut, *x, *y, name.clone()))
+                let &GlyphRow(x, y, ref name) = at_cut.glyph.as_ref()?;
+                Some(GlyphOnCut(cut, x, y, name.clone()))
             })
             .collect();
         let strokes: Vec<usize> = cuts()
@@ -347,9 +347,9 @@ impl ProgramVector {
 }
 
 fn named_glyph<'a>(row: &'a GlyphRow, names: &mut Vec<&'a str>) -> PositionedGlyph {
-    let GlyphRow(x, y, name) = row;
+    let &GlyphRow(x, y, ref name) = row;
     PositionedGlyph {
-        cell: Pair { x: *x, y: *y },
+        cell: Pair { x, y },
         glyph: named_look(name, names),
     }
 }

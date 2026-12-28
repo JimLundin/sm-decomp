@@ -41,8 +41,8 @@ impl program::Family for PictureFamily {
 }
 
 impl program::Owner<Self> for PictureFamily {
-    fn frames(&self, hold: &PictureHold) -> Frames {
-        match *hold {
+    fn frames(&self, &hold: &PictureHold) -> Frames {
+        match hold {
             PictureHold::Timed(frames) => frames,
             PictureHold::Settled => Frames::ONE,
         }

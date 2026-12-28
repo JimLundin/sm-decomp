@@ -132,10 +132,10 @@ enum OverlayPhaseRow {
 
 impl OverlayPhaseRow {
     fn phase(&self) -> ShaftOverlayPhase {
-        match *self {
+        match self {
             Self::Opening => ShaftOverlayPhase::Opening,
             Self::Hidden => ShaftOverlayPhase::Hidden,
-            Self::Rumbling {
+            &Self::Rumbling {
                 remaining,
                 wait,
                 point,

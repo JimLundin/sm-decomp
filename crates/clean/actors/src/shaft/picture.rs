@@ -399,7 +399,7 @@ impl<T, H> ShaftContribution<T, H> {
     #[must_use]
     pub const fn order(&self) -> ShaftPictureOrder {
         match self {
-            Self::Sprite { order, .. } => *order,
+            &Self::Sprite { order, .. } => order,
             Self::HorizontalDust(_) => ShaftPictureOrder::Dust,
         }
     }

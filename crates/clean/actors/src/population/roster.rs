@@ -618,10 +618,10 @@ impl StationActors {
 
     #[must_use]
     pub fn warning(&self) -> Option<WarningState> {
-        let HeadActor::Warning { state, .. } = self.head()? else {
+        let &HeadActor::Warning { state, .. } = self.head()? else {
             return None;
         };
-        Some(*state)
+        Some(state)
     }
 
     #[must_use]

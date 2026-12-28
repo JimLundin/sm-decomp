@@ -243,7 +243,7 @@ fn placed_row(actor: &StationActor, placement: &PopulationPlacement, id: &str) -
                 upload: None,
             }
         }
-        StationActor::Room(RoomActor::Vent(vent)) => vent_row(*vent, VentPlacement::Floor),
+        &StationActor::Room(RoomActor::Vent(vent)) => vent_row(vent, VentPlacement::Floor),
         StationActor::Room(RoomActor::MountedVent(mounted)) => {
             vent_row(mounted.vent, VentPlacement::Shaft)
         }

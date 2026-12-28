@@ -61,25 +61,19 @@ impl PieceRow {
     }
 
     fn piece(&self, names: &[&str]) -> SpritePiece {
-        match self {
-            Self::Plain(word, y, look) => sprite_piece(
+        match *self {
+            Self::Plain(word, y, ref look) => sprite_piece(
                 PiecePlacement {
-                    word: *word,
-                    y: *y,
+                    word,
+                    y,
                     palette: 0,
                 },
                 look,
                 names,
             ),
-            Self::Coloured(word, y, look, palette) => sprite_piece(
-                PiecePlacement {
-                    word: *word,
-                    y: *y,
-                    palette: *palette,
-                },
-                look,
-                names,
-            ),
+            Self::Coloured(word, y, ref look, palette) => {
+                sprite_piece(PiecePlacement { word, y, palette }, look, names)
+            }
         }
     }
 }
@@ -505,7 +499,7 @@ impl PictureVector {
         }
         let mut actual_sets = actual
             .iter()
-            .map(|(set, _)| *set)
+            .map(|&(set, _)| set)
             .collect::<Vec<RidleyColours>>();
         actual_sets.dedup();
         assert_eq!(actual_sets, shown);

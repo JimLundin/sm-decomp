@@ -166,9 +166,9 @@ impl Vector {
             };
             let order: Vec<&str> = rows
                 .iter()
-                .map(|row| match row {
+                .map(|&row| match row {
                     ShaftContribution::Sprite { draw, .. }
-                    | ShaftContribution::HorizontalDust(draw) => *draw,
+                    | ShaftContribution::HorizontalDust(draw) => draw,
                 })
                 .collect();
             assert_eq!(&order, expected, "{} order", self.id);

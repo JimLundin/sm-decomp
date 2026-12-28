@@ -267,7 +267,7 @@ impl BabyAfter {
             drawing,
             "{id} cut {cut}: draw"
         );
-        let expected = self.events.iter().filter_map(|event| match *event {
+        let expected = self.events.iter().filter_map(|&event| match event {
             BabyEvent::Colours(colours) => Some(ColourRun {
                 over: ColourOwner::Actor(PALETTE_OWNERS.baby),
                 colours: content.baby_sets[colours].0.to_vec(),

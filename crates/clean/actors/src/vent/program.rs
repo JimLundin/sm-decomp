@@ -215,8 +215,8 @@ impl VentProgram {
 struct VentTurnHold(NonZeroU8);
 
 impl program::Owner<VentFamily> for VentTurnHold {
-    fn frames(&self, hold: &VentHold) -> Frames {
-        match *hold {
+    fn frames(&self, &hold: &VentHold) -> Frames {
+        match hold {
             VentHold::Authored(frames) => frames,
             VentHold::Rest => Frames::new(u16::from(self.0.get())).unwrap_or(Frames::ONE),
         }
