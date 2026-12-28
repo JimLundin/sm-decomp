@@ -330,7 +330,10 @@ impl OverlayVector {
         };
         let mut overlay = restore(&saved);
         assert_eq!(overlay, saved);
-        assert!(overlay.admitted_by(&program));
+        assert_eq!(
+            Some(overlay).filter(|restored| restored.admitted_by(&program)),
+            Some(overlay)
+        );
         let mut random = self.input.drawn_random;
         let turn = turn_shaft_overlay(
             &mut overlay,
@@ -781,7 +784,7 @@ fn mounted_vent_keeps_touch_at_its_mount_even_when_hidden_and_projected() {
             }),
         }
     );
-    assert!(!vent.vent.shown(&vent_content().programs));
+    assert_eq!(vent.vent.shown_puff_figure(&vent_content().programs), None);
     assert_eq!(vent.offset, VentDrawOffset(Pair { x: -50, y: -45 }));
 }
 
