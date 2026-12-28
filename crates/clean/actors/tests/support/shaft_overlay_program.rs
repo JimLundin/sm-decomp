@@ -423,7 +423,7 @@ fn step(
                 Some(&saved).filter(|kept| kept.overlay_admitted(&trace.program)),
                 Some(&saved)
             );
-            *actors = Some(placed);
+            let _ = actors.replace(placed);
             None
         }
         Operation::Hold => None,

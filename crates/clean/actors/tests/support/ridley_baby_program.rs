@@ -106,7 +106,7 @@ impl AuthoredShow {
 
         replace_row(rows, at, edited);
         if let Some(colour) = self.colour {
-            assert!(matches!(figure, BabyFigure::Glow(_)));
+            assert_eq!(figure, BabyFigure::Glow(self.step));
             let StepIndex(index) = at;
             recolour_entrance(rows, StepIndex(index.checked_sub(1).unwrap()), colour);
         }
