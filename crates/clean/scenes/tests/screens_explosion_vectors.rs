@@ -1094,10 +1094,10 @@ fn an_authored_blank_holds_while_drifting_then_ends() {
     let blank_hold = program::Frames::new(2).unwrap();
     let palette = scene.tracks[BurstGroup::First].palette.clone();
     scene.tracks[BurstGroup::First] = BurstTrack::new(
-        program::Program(vec![
+        program::Program(Vec::from([
             clip::show(BurstShow::Blank, blank_hold),
             program::Step::End,
-        ]),
+        ])),
         palette,
     )
     .unwrap();
@@ -1999,38 +1999,33 @@ type BurstProgram = program::Program<clip::Clip<BurstShow>>;
 
 #[test]
 fn burst_track_rejects_malformed_construction_and_readback() {
+    use program::Step;
+
     let show = || clip::show(BurstShow::Blank, program::Frames::ONE);
     let repeat = || burst_repeat(0, 2);
     for (case, rows) in [
-        ("no rows", ::std::vec::Vec::new()),
-        ("no shows", ::std::vec::Vec::from([program::Step::End])),
-        ("empty repeat", vec![repeat(), program::Step::End]),
-        ("no end", vec![show()]),
-        ("rows after end", vec![show(), program::Step::End, show()]),
-        (
-            "second end",
-            vec![show(), program::Step::End, program::Step::End],
-        ),
+        ("no rows", Vec::new()),
+        ("no shows", Vec::from([Step::End])),
+        ("empty repeat", Vec::from([repeat(), Step::End])),
+        ("no end", Vec::from([show()])),
+        ("rows after end", Vec::from([show(), Step::End, show()])),
+        ("second end", Vec::from([show(), Step::End, Step::End])),
         (
             "jump",
-            vec![
-                show(),
-                program::Step::Goto(program::StepIndex(0)),
-                program::Step::End,
-            ],
+            Vec::from([show(), Step::Goto(program::StepIndex(0)), Step::End]),
         ),
-        ("repeat without an end", vec![show(), repeat()]),
+        ("repeat without an end", Vec::from([show(), repeat()])),
         (
             "interior repeat",
-            vec![show(), repeat(), show(), program::Step::End],
+            Vec::from([show(), repeat(), show(), Step::End]),
         ),
         (
             "second repeat",
-            vec![show(), repeat(), repeat(), program::Step::End],
+            Vec::from([show(), repeat(), repeat(), Step::End]),
         ),
         (
             "repeat from another show",
-            vec![show(), show(), burst_repeat(1, 2), program::Step::End],
+            Vec::from([show(), show(), burst_repeat(1, 2), Step::End]),
         ),
     ] {
         assert_burst_refused(case, program::Program(rows));
@@ -2058,9 +2053,9 @@ fn assert_burst_refused(case: &str, program: BurstProgram) {
 fn burst_track_preserves_valid_authored_content_on_readback() {
     let show = || clip::show(BurstShow::Blank, program::Frames::ONE);
     for rows in [
-        vec![show(), program::Step::End],
-        vec![show(), burst_repeat(0, 1), program::Step::End],
-        vec![
+        Vec::from([show(), program::Step::End]),
+        Vec::from([show(), burst_repeat(0, 1), program::Step::End]),
+        Vec::from([
             clip::show(
                 BurstShow::Drawing(sprite("picture")),
                 program::Frames::of::<2>(),
@@ -2068,7 +2063,7 @@ fn burst_track_preserves_valid_authored_content_on_readback() {
             show(),
             burst_repeat(0, 2),
             program::Step::End,
-        ],
+        ]),
     ] {
         let program = program::Program(rows);
         let track = BurstTrack::new(program.clone(), colours("Bursts")).unwrap();
