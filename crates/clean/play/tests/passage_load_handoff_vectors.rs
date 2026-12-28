@@ -277,7 +277,11 @@ fn each_door_export_hands_its_load_to_the_requesting_doorway() {
             "{id}: the loader received {visits:?}"
         );
         assert_eq!(outcome, expected(row.result), "{id}: result");
-        assert!(exports.room_load().is_none(), "{id}: no request remains");
+        assert_eq!(
+            exports.room_load().map(|load| load.doorway()),
+            None,
+            "{id}: no request remains"
+        );
 
         check_after(&row, exports.doors(), &staged);
     }

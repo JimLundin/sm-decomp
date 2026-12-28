@@ -192,7 +192,8 @@ fn check_running_window(running: &Recorded, length: Option<u32>) {
     assert!(window.contains(&running.wrap.unwrap()), "R-running: wrap");
     let holds = running.holds.unwrap();
     let advances = running.advances.unwrap();
-    assert!(holds > 0 && advances > 0, "R-running: holds and advances");
+    assert_ne!(holds, 0, "R-running: holds");
+    assert_ne!(advances, 0, "R-running: advances");
     assert_eq!(
         holds.checked_add(advances),
         length,

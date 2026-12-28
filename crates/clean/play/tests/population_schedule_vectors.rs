@@ -163,6 +163,12 @@ fn owner_inputs_named(name: &str) -> OwnerInputs {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct ActorCandidate(PopulationOpportunity);
 
+impl ActorCandidate {
+    const fn opportunity(self) -> PopulationOpportunity {
+        self.0
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct DeferredDraws(PopulationOpportunity);
 
@@ -230,7 +236,7 @@ impl Received {
 
     fn staged(&self) -> Option<PopulationOpportunity> {
         match self {
-            Self::Staged(owner) => Some(owner.candidate.0),
+            Self::Staged(owner) => Some(owner.candidate.opportunity()),
             Self::Population { .. } | Self::Player(_) | Self::Export { .. } => None,
         }
     }
