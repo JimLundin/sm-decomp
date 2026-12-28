@@ -13,7 +13,7 @@ pub(crate) fn words<const N: usize>(bytes: &[u8]) -> Option<[u16; N]> {
 }
 
 pub(crate) fn colours<const N: usize>(bytes: &[u8]) -> Option<[Colour; N]> {
-    let mut colours = [Colour::BLACK; N];
+    let mut colours = std::array::repeat(Colour::BLACK);
     for (word, colour) in words::<N>(bytes)?.into_iter().zip(&mut colours) {
         *colour = Colour::new(word)?;
     }

@@ -168,7 +168,7 @@ fn beacon(rom: Lorom<'_>) -> Result<BeaconColours, Refused> {
     const SHADE_BYTES: usize = 2 * BeaconColours::SHADES;
     let read = Reader::new(rom, "shaft beacon palettes");
     let rows = read.records::<ROW_BYTES>(BEACON, BeaconColours::STEPS)?;
-    let mut sets = [[Colour::BLACK; BeaconColours::SHADES]; BeaconColours::STEPS];
+    let mut sets = std::array::repeat(std::array::repeat(Colour::BLACK));
     for (set, row) in sets.iter_mut().zip(rows) {
         let shades = row
             .first_chunk::<SHADE_BYTES>()

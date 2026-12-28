@@ -12,7 +12,7 @@ pub struct VisorColours(pub [Colour; VISOR_SHADES]);
 
 impl Default for VisorColours {
     fn default() -> Self {
-        Self([Colour::BLACK; VISOR_SHADES])
+        Self(std::array::repeat(Colour::BLACK))
     }
 }
 

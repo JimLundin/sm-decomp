@@ -532,7 +532,7 @@ fn by_bts(
     areas: BtsTable,
     area: u16,
 ) -> Result<[Option<u16>; BTS_KEY_COUNT], Refused> {
-    let mut plms = [None; BTS_KEY_COUNT];
+    let mut plms = std::array::repeat(None);
     let area_table = read.word(Place::new(
         COLLISION_BANK,
         areas.address.wrapping_add(area.wrapping_mul(2)),
