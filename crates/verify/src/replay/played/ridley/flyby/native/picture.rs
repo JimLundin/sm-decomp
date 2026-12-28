@@ -46,14 +46,19 @@ impl Picture {
             let row = PlaneRow::with_offsets(&settings, line, offsets)?;
             picture.sample_line(&row, page, &mut reached)?;
         }
-        for (selection, range) in picture.cells.iter_mut().zip(TILES) {
-            let cells = reached.get(range).ok_or_else(bad)?;
-            *selection = (0..PATCH_WORDS)
-                .zip(cells)
-                .filter(|&(_, &shown)| shown == Sample::Fetched)
-                .fold(0, |mask, (offset, _)| mask | (1 << offset));
-        }
+        picture.mark_patches(&reached, record.index)?;
         Ok(picture)
+    }
+
+    fn mark_patches(&mut self, reached: &[Sample; MAP_WORDS], cut: u64) -> Result<(), Outcome> {
+        let bad = || data_failure(Some(cut), "Ridley flyby affine drawing");
+        let masks = TILES
+            .into_iter()
+            .map(|range| reached.get(range).map(patch_mask))
+            .collect::<Option<Vec<u16>>>()
+            .ok_or_else(bad)?;
+        self.cells = masks.try_into().map_err(|_| bad())?;
+        Ok(())
     }
 
     fn sample_line(
@@ -100,7 +105,7 @@ impl Picture {
                         .iter()
                         .enumerate()
                         .filter(|&(offset, _)| reached & (1 << offset) != 0)
-                        .map(|(_, word)| word.to_le_bytes()[0])
+                        .map(|(_, &word)| low_byte(word))
                         .collect(),
                 })
             })
@@ -123,3 +128,17 @@ impl Picture {
 
 #[cfg(test)]
 mod tests;
+
+fn patch_mask(cells: &[Sample]) -> u16 {
+    cells
+        .iter()
+        .take(PATCH_WORDS)
+        .enumerate()
+        .filter(|&(_, &shown)| shown == Sample::Fetched)
+        .fold(0, |mask, (offset, _)| mask | (1 << offset))
+}
+
+const fn low_byte(word: u16) -> u8 {
+    let [low, _] = word.to_le_bytes();
+    low
+}
