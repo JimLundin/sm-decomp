@@ -925,7 +925,7 @@ fn load_entry(rom: Lorom<'_>, entry: &Entry) -> Result<LoadedEntry, Refused> {
     if whole_look.is_none()
         && [Script::Broken, Script::Revealed, Script::Touched]
             .into_iter()
-            .any(|script| rows.regrows(script))
+            .any(|script| rows.has_regrow_step(script))
     {
         Err(read.refused(Why::Layout))
     } else {

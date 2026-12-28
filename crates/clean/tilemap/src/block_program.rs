@@ -65,21 +65,32 @@ impl Reaction {
     ) -> Result<Self, ContentRefusal> {
         self.check_timing()?;
         let mut seen = EnumMap::<Script, BTreeSet<ScriptCell>>::default();
-        for LookReplacement { slot, look } in replacements {
-            let addressed = ScriptCell {
-                step: slot.step,
-                line: slot.line,
-                cell: slot.cell,
-            };
-            let first_use = seen[slot.script].insert(addressed);
-            let cell = match (self.pattern_cell_mut(slot), first_use) {
-                (None, _) => Err(ContentRefusal::MissingSlot(slot)),
-                (Some(_), false) => Err(ContentRefusal::DuplicateSlot(slot)),
-                (Some(cell), true) => Ok(cell),
-            }?;
-            cell.look = look;
+        for replacement in replacements {
+            self.replace_look(&mut seen, replacement)?;
         }
         Ok(self)
+    }
+
+    fn replace_look(
+        &mut self,
+        seen: &mut EnumMap<Script, BTreeSet<ScriptCell>>,
+        LookReplacement { slot, look }: LookReplacement,
+    ) -> Result<(), ContentRefusal> {
+        let addressed = ScriptCell {
+            step: slot.step,
+            line: slot.line,
+            cell: slot.cell,
+        };
+        let first_use = seen[slot.script].insert(addressed);
+        let cell = self
+            .pattern_cell_mut(slot)
+            .ok_or(ContentRefusal::MissingSlot(slot))?;
+        if first_use {
+            cell.relook(look);
+            Ok(())
+        } else {
+            Err(ContentRefusal::DuplicateSlot(slot))
+        }
     }
 
     fn check_timing(&self) -> Result<(), ContentRefusal> {
@@ -107,7 +118,7 @@ impl Reaction {
     }
 
     #[must_use]
-    pub fn regrows(&self, script: Script) -> bool {
+    pub fn has_regrow_step(&self, script: Script) -> bool {
         self.scripts[script]
             .steps()
             .contains(&Step::Family(OwnStep::Regrow))
@@ -184,6 +195,12 @@ pub struct PatternLine {
 pub struct PatternCell {
     pub becomes: Becomes,
     pub look: Look,
+}
+
+impl PatternCell {
+    const fn relook(&mut self, look: Look) {
+        self.look = look;
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

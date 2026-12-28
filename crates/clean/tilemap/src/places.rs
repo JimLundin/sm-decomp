@@ -207,7 +207,7 @@ impl Places {
             | Place::HeldUntilRun => None,
         });
         for scroll in scrolls_at_cell {
-            scroll.touched = Touched::Yes;
+            scroll.touch();
         }
     }
 
@@ -244,7 +244,7 @@ impl Running {
         Self {
             reaction: name.clone(),
             script: start.script,
-            grows_back_as: if reaction.regrows(start.script) {
+            grows_back_as: if reaction.has_regrow_step(start.script) {
                 Some(kind)
             } else {
                 None
@@ -418,6 +418,10 @@ impl Room<'_> {
 }
 
 impl ScrollReaction {
+    const fn touch(&mut self) {
+        self.touched = Touched::Yes;
+    }
+
     fn run(&mut self, screens: &mut Screens) {
         if self.touched == Touched::Yes {
             screens.apply(&self.changes);
