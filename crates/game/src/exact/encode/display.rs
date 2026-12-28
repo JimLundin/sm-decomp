@@ -1,8 +1,8 @@
 use crate::exact::vram_map::{VideoLayout, ZebesTarget, place};
 use crate::state::video::{
     self, BgMode, ColourMath, ColourMathLayers, ColourMathSelect, ColourWrite, Layer, Layers,
-    Mode7, Mode7Select, Mosaic, Registers, Scroll, TileBases, TilemapBase, Video, VramWord,
-    Windows,
+    Mode7, Mode7Select, Mosaic, NmiBatch, Registers, Scroll, TileBases, TilemapBase, Video,
+    VramWord, Windows,
 };
 use render::light::ScreenLight;
 use rooms::landing_load::{
@@ -47,13 +47,19 @@ pub enum FrontScrollSink {
 impl FrontScrollSink {
     pub(crate) const fn prepare(self, video: &mut Video, pixels: Pair<Px>, shake: Pair<i16>) {
         if matches!(self, Self::Encode) {
-            video.batch.registers.scroll[0] = Scroll::from_pixels(pixels.shifted(shake));
+            video
+                .batch
+                .registers
+                .scroll_front(Scroll::from_pixels(pixels.shifted(shake)));
         }
     }
 }
 
 pub(crate) const fn prepare_back_scroll(video: &mut Video, pixels: Pair<Px>) {
-    video.batch.registers.scroll[1] = Scroll::from_pixels(pixels);
+    video
+        .batch
+        .registers
+        .scroll_back(Scroll::from_pixels(pixels));
 }
 
 const MODE_BITS: u8 = 0x07;
@@ -235,17 +241,7 @@ pub(crate) fn write_flight(registers: &mut Registers, report: &FlightReport) {
             overflow,
         },
     };
-    let previous = *registers;
-    let [_, second, third, fourth] = previous.tilemaps;
-    let [_, back_bases] = previous.tile_bases;
-    *registers = Registers {
-        tilemaps: [background.tilemap, second, third, fourth],
-        tile_bases: [background.tiles, back_bases],
-        main_screen: Layers::from_iter([Layer::Bg1, Layer::Objects]),
-        mode: background.mode,
-        mode7: background.mode7(previous.mode7),
-        ..previous
-    };
+    registers.show_flight_background(&background);
     super::light::write(registers, report.brightness);
     super::plane::write(registers, report.plane, report.origin);
 }
@@ -257,8 +253,8 @@ pub(crate) fn open_zebes(video: &mut crate::state::video::Video, view: ZebesView
 }
 
 pub(crate) fn setup_flight(video: &mut crate::state::video::Video) {
-    setup_zebes(&mut video.batch.registers, &mut video.batch.fixed_colour);
-    video.committed.mode7 = video.batch.registers.mode7;
+    video.batch.setup_zebes();
+    video.committed.latch_mode7(video.batch.registers.mode7);
 }
 
 struct BackgroundRegisters {
@@ -322,22 +318,7 @@ impl ZebesDisplay {
     }
 
     fn write(&self, registers: &mut Registers) {
-        let background = &self.background;
-        let previous = *registers;
-        *registers = Registers {
-            tilemaps: [
-                background.tilemap,
-                TilemapBase(0),
-                TilemapBase(0),
-                TilemapBase(0),
-            ],
-            tile_bases: [background.tiles, TileBases(0)],
-            main_screen: self.main_screen,
-            sub_screen: Layers::default(),
-            mode: background.mode,
-            mode7: background.mode7(previous.mode7),
-            ..previous
-        };
+        registers.show_zebes(self);
     }
 }
 
@@ -346,20 +327,7 @@ pub(crate) fn select_zebes(registers: &mut Registers, view: ZebesView) {
 }
 
 pub(crate) fn blackout_sprites_only(video: &mut Video) {
-    let previous = video.batch.registers;
-    video.batch.registers = Registers {
-        mode: BgMode(1 | BG3_FRONT),
-        main_screen: Layers::from_iter([Layer::Objects]),
-        sub_screen: Layers::default(),
-        main_window_mask: Layers::default(),
-        sub_window_mask: Layers::default(),
-        colour_math: ColourMath {
-            layers: ColourMathLayers::default(),
-            select: ColourMathSelect::default(),
-            ..previous.colour_math
-        },
-        ..previous
-    };
+    video.batch.registers.show_sprites_only();
 }
 
 pub(crate) fn write_zebes(registers: &mut Registers, picture: &ZebesPublication) {
@@ -373,17 +341,78 @@ pub(crate) fn write_zebes(registers: &mut Registers, picture: &ZebesPublication)
             y: picture.origin.y,
         },
     );
-    registers.mosaic = Mosaic(picture.mosaic.get().saturating_sub(1) << 4 | 1);
+    registers.show_mosaic(Mosaic(picture.mosaic.get().saturating_sub(1) << 4 | 1));
 }
 
-pub(crate) fn setup_zebes(registers: &mut Registers, fixed_colour: &mut [ColourWrite; 3]) {
-    *registers = Registers {
-        windows: Windows::default(),
-        colour_math: ColourMath::default(),
-        sub_window_mask: Layers::default(),
-        ..*registers
-    };
-    *fixed_colour = ColourWrite::CLEAR;
+impl NmiBatch {
+    fn setup_zebes(&mut self) {
+        self.registers.clear_zebes_effects();
+        self.fixed_colour = ColourWrite::CLEAR;
+    }
+}
+
+impl Registers {
+    fn show_flight_background(&mut self, background: &BackgroundRegisters) {
+        let [_, second, third, fourth] = self.tilemaps;
+        let [_, back_bases] = self.tile_bases;
+        self.tilemaps = [background.tilemap, second, third, fourth];
+        self.tile_bases = [background.tiles, back_bases];
+        self.main_screen = Layers::from_iter([Layer::Bg1, Layer::Objects]);
+        self.mode = background.mode;
+        self.mode7 = background.mode7(self.mode7);
+    }
+
+    fn show_zebes(&mut self, display: &ZebesDisplay) {
+        let background = &display.background;
+        self.tilemaps = [
+            background.tilemap,
+            TilemapBase(0),
+            TilemapBase(0),
+            TilemapBase(0),
+        ];
+        self.tile_bases = [background.tiles, TileBases(0)];
+        self.main_screen = display.main_screen;
+        self.sub_screen = Layers::default();
+        self.mode = background.mode;
+        self.mode7 = background.mode7(self.mode7);
+    }
+
+    fn show_sprites_only(&mut self) {
+        self.mode = BgMode(1 | BG3_FRONT);
+        self.main_screen = Layers::from_iter([Layer::Objects]);
+        self.sub_screen = Layers::default();
+        self.main_window_mask = Layers::default();
+        self.sub_window_mask = Layers::default();
+        self.colour_math = ColourMath {
+            layers: ColourMathLayers::default(),
+            select: ColourMathSelect::default(),
+            ..self.colour_math
+        };
+    }
+
+    pub(crate) const fn scroll_front(&mut self, front: Scroll) {
+        let [_, back, third, fourth] = self.scroll;
+        self.scroll = [front, back, third, fourth];
+    }
+
+    pub(crate) const fn scroll_back(&mut self, back: Scroll) {
+        let [front, _, third, fourth] = self.scroll;
+        self.scroll = [front, back, third, fourth];
+    }
+
+    const fn latch_mode7(&mut self, mode7: Mode7) {
+        self.mode7 = mode7;
+    }
+
+    const fn show_mosaic(&mut self, mosaic: Mosaic) {
+        self.mosaic = mosaic;
+    }
+
+    fn clear_zebes_effects(&mut self) {
+        self.windows = Windows::default();
+        self.colour_math = ColourMath::default();
+        self.sub_window_mask = Layers::default();
+    }
 }
 
 #[cfg(test)]
