@@ -35,7 +35,7 @@ const GLOW: [[Colour; 3]; WARNING_GLOW_LOOKS] = [[Colour::new(0).unwrap(); 3]; W
 
 fn english() -> WarningEnglishProgram {
     WarningEnglishProgram {
-        cells: Program(vec![
+        cells: Program(Vec::from([
             clip::show(
                 WarningEnglishCell::Letter {
                     glyph: LETTER,
@@ -44,7 +44,7 @@ fn english() -> WarningEnglishProgram {
                 Frames::of::<3>(),
             ),
             Step::End,
-        ]),
+        ])),
         terminal_rest: TERMINAL_REST,
     }
 }
@@ -188,7 +188,7 @@ fn accepts_saved_early_end_rest_only_with_a_subtitle_and_within_the_terminal_res
 fn english_admission_accepts_altered_lettering_and_timing() {
     assert!(english().is_admissible());
     let authored = WarningEnglishProgram {
-        cells: Program(vec![
+        cells: Program(Vec::from([
             clip::show(WarningEnglishCell::Blank(Pair { x: 0, y: 0 }), Frames::ONE),
             clip::show(
                 WarningEnglishCell::Letter {
@@ -201,7 +201,7 @@ fn english_admission_accepts_altered_lettering_and_timing() {
                 Frames::of::<65_535>(),
             ),
             Step::End,
-        ]),
+        ])),
         terminal_rest: WarningTerminalRest::new(0).unwrap(),
     };
     assert!(authored.is_admissible());
@@ -245,7 +245,7 @@ fn english_admission_checks_the_plane_position_for_letters_and_blanks() {
             },
         ] {
             let program = WarningEnglishProgram {
-                cells: Program(vec![clip::show(show, Frames::ONE), Step::End]),
+                cells: Program(Vec::from([clip::show(show, Frames::ONE), Step::End])),
                 terminal_rest: TERMINAL_REST,
             };
             assert!(!program.is_admissible(), "{program:?}");

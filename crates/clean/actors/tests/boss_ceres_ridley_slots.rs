@@ -1445,7 +1445,7 @@ fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
     ))
     .unwrap();
     let english = WarningEnglishProgram {
-        cells: Program(vec![
+        cells: Program(Vec::from([
             clip::show(
                 WarningEnglishCell::Letter {
                     glyph: PositionedGlyph {
@@ -1457,7 +1457,7 @@ fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
                 Frames::of::<3>(),
             ),
             Step::End,
-        ]),
+        ])),
         terminal_rest: WarningTerminalRest::new(0).unwrap(),
     };
     let words = WarningContent::<u8> {
