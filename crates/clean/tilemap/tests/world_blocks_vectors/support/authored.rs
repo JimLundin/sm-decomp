@@ -539,9 +539,12 @@ impl<'r> DoorRun<'r> {
             self.content.doors = redirect.exits(&self.content);
         }
         if let Some(at) = stage.seal {
-            let target = self.edited.get_mut(at.pair()).unwrap();
-            self.sealed = Some(target.clone());
-            target.kind = CellKind::Solid;
+            let target = self.edited.get(at.pair()).unwrap();
+            let solid = RoomCell {
+                kind: CellKind::Solid,
+                ..target.clone()
+            };
+            self.sealed = self.edited.replace(at.pair(), solid);
         }
         if stage.save.is_some() {
             self.checkpoint = Some(self.saved());
@@ -657,9 +660,9 @@ impl<'r> DoorRun<'r> {
 
     fn unseal(&mut self, at: Cell) {
         let original = self.sealed.take().unwrap();
-        *self.edited.get_mut(at).unwrap() = original.clone();
+        let _ = self.edited.replace(at, original.clone()).unwrap();
         if let Some(room) = &mut self.restored {
-            *room.cells.get_mut(at).unwrap() = original;
+            let _ = room.cells.replace(at, original).unwrap();
         }
     }
 }
@@ -983,15 +986,19 @@ fn stepped(block: Block) -> Option<[[types::Quarter; 2]; 2]> {
 impl ReplaceTerrain {
     fn apply(&self, room: &mut RoomCells) -> At {
         let [upper_left, upper_right, lower_left, lower_right] = self.stepped;
-        let target = room.get_mut(self.at.pair()).unwrap();
+        let target = room.get(self.at.pair()).unwrap();
         let mark = terrain_mark(&target.mark).expect("expected terrain");
-        target.mark = Mark::Slope(SlopeMark {
-            geometry: TerrainGeometry::Quarters([
-                [upper_left, upper_right],
-                [lower_left, lower_right],
-            ]),
-            ..mark
-        });
+        let stepped = RoomCell {
+            mark: Mark::Slope(SlopeMark {
+                geometry: TerrainGeometry::Quarters([
+                    [upper_left, upper_right],
+                    [lower_left, lower_right],
+                ]),
+                ..mark
+            }),
+            ..target.clone()
+        };
+        let _ = room.replace(self.at.pair(), stepped);
         self.at
     }
 }

@@ -56,8 +56,8 @@ impl RoomCells {
             .map(|(door, at)| self.door_stamp(door, at))
             .collect::<Result<Vec<DoorStamp>, DoorRefusal>>()?;
         for DoorStamp { door, at } in placements {
-            let cell = self.get_mut(at).ok_or(DoorRefusal::Outside(at))?;
-            stamp_door(cell, door);
+            let cell = self.get(at).ok_or(DoorRefusal::Outside(at))?;
+            let _ = self.replace(at, stamped_door(cell, door));
         }
         Ok(())
     }
@@ -99,13 +99,16 @@ impl RoomCells {
     }
 }
 
-fn stamp_door(cell: &mut RoomCell, door: DoorPlace) {
-    cell.kind = CellKind::Door;
+fn stamped_door(cell: &RoomCell, door: DoorPlace) -> RoomCell {
     let flag = match cell.mark {
         Mark::Door(mark) if mark.door == door => mark.flag,
         Mark::Number(_) | Mark::Door(_) | Mark::Slope(_) | Mark::Reach(_) | Mark::Reacting(_) => {
             RoomMarkFlag::Clear
         }
     };
-    cell.mark = Mark::Door(DoorMark { door, flag });
+    RoomCell {
+        kind: CellKind::Door,
+        mark: Mark::Door(DoorMark { door, flag }),
+        look: cell.look,
+    }
 }

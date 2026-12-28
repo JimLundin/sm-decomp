@@ -177,10 +177,7 @@ struct PlacedSlope {
 
 impl PlacedSlope {
     fn stamp(self, cells: &mut RoomCells) {
-        if let Some(cell) = cells.get_mut(self.at) {
-            cell.kind = CellKind::Slope;
-            cell.mark = Mark::Slope(self.mark);
-        }
+        cells.remark(self.at, CellKind::Slope, Mark::Slope(self.mark));
     }
 }
 

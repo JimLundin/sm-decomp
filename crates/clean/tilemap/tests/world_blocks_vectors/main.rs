@@ -979,7 +979,7 @@ impl PatternLineRow {
             cells: self
                 .cells
                 .iter()
-                .map(|&(ref to, seen)| pattern_cell(to, seen))
+                .map(|(to, seen)| pattern_cell(to, *seen))
                 .collect(),
         }
     }
@@ -992,10 +992,10 @@ fn step(row: &StepRow) -> program::Step<Blocks> {
             shows: shown
                 .show
                 .iter()
-                .map(|&(x, y, ref to, seen)| PatternLine {
-                    offset: Pair { x, y },
+                .map(|(x, y, to, seen)| PatternLine {
+                    offset: Pair { x: *x, y: *y },
                     direction: Direction::Across,
-                    cells: Vec::from([pattern_cell(to, seen)]),
+                    cells: Vec::from([pattern_cell(to, *seen)]),
                 })
                 .collect(),
             hold: shown.frames,
@@ -1332,7 +1332,9 @@ fn room_cells(names: &Names, rows: &[CellRow], size: Pair<usize>) -> RoomCells {
     let mut cells = RoomCells::new(width, Vec::from_iter(std::iter::repeat_n(plain(), count)))
         .expect("a room the spec allows");
     for row in rows {
-        *cells.get_mut(row.at.pair()).expect("in the room") = room_cell(names, row);
+        let _ = cells
+            .replace(row.at.pair(), room_cell(names, row))
+            .expect("in the room");
     }
     cells
 }
@@ -1432,9 +1434,11 @@ fn scroll(row: &ScrollRow) -> Place {
 }
 
 fn put(places: &mut Places, number: usize, place: Place) {
-    let slot = &mut places.0[number];
-    assert_eq!(slot, &Place::Free, "place {number} given twice");
-    *slot = place;
+    let Places(pool) = places;
+    let previous = pool
+        .get_mut(number)
+        .map(|slot| core::mem::replace(slot, place));
+    assert_eq!(previous, Some(Place::Free), "place {number} given twice");
 }
 
 fn places(
