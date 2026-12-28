@@ -77,7 +77,7 @@ fn a_lone_piece_past_a_full_table_lands_in_the_size_settings() {
 fn a_wrapping_picture_on_a_full_table_with_high_bits_is_refused_whole() {
     let mut batch = from(128);
     let far = SpriteDraw {
-        pieces: vec![piece(0x105, 0, SMALL), piece(5, 1, SMALL)],
+        pieces: Vec::from([piece(0x105, 0, SMALL), piece(5, 1, SMALL)]),
     };
     let held = batch.clone();
     assert_eq!(

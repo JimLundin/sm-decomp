@@ -523,7 +523,7 @@ fn ridley_content() -> actors::bosses::ridley::waking::RidleyContent {
 
 fn clock_figures() -> data::assets::countdown::Figures {
     let figure = || data::spritemap::Spritemap {
-        entries: vec![data::spritemap::SpritemapEntry::default()],
+        entries: Vec::from([data::spritemap::SpritemapEntry::default()]),
     };
     data::assets::countdown::Figures {
         frame: figure(),

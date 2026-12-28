@@ -10,14 +10,14 @@ use types::Pair;
 
 fn figure(tile: u16, palette: u8) -> SpriteFigure {
     Spritemap {
-        entries: vec![SpritemapEntry {
+        entries: Vec::from([SpritemapEntry {
             attributes: SpriteAttributes {
                 tile,
                 palette,
                 ..SpriteAttributes::default()
             },
             ..SpritemapEntry::default()
-        }],
+        }]),
     }
     .figure()
     .unwrap()

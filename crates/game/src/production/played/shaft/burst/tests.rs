@@ -99,7 +99,7 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
         ..SpriteAttributes::default()
     };
     let picture = Spritemap {
-        entries: vec![
+        entries: Vec::from([
             SpritemapEntry {
                 x: -4,
                 y: 0xfc,
@@ -112,7 +112,7 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
                 size: SpriteSize::Small,
                 attributes: look(0x45, 5, 2),
             },
-        ],
+        ]),
     };
     let mut batch = NmiBatch {
         sprites: SlotsUsed(1),

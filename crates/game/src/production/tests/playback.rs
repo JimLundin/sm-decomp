@@ -113,10 +113,10 @@ fn playback_refuses_invalid_timelines_after_asset_decode() {
         ),
         (
             ScenePad {
-                watch: vec![PadHold {
+                watch: Vec::from([PadHold {
                     sample: PadSample::neutral(),
                     ..hold
-                }],
+                }]),
                 ..valid.clone()
             },
             TimelineFault::DoesNotFinishWalking,

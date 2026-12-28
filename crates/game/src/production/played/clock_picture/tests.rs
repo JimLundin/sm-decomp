@@ -7,13 +7,13 @@ fn a_saved_ready_picture_publishes_without_drawing_it_again() {
     use types::Pair;
 
     let digit = |tile| Spritemap {
-        entries: vec![SpritemapEntry {
+        entries: Vec::from([SpritemapEntry {
             attributes: data::spritemap::SpriteAttributes {
                 tile,
                 ..Default::default()
             },
             ..Default::default()
-        }],
+        }]),
     };
     let figures = Figures {
         frame: digit(11),
