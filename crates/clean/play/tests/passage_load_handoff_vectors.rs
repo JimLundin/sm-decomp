@@ -259,18 +259,7 @@ fn each_door_export_hands_its_load_to_the_requesting_doorway() {
         let id = &row.id;
         let mut exports = door_step(row.turn_ready, row.pending_before);
         let staged = exports.doors().clone();
-        assert_eq!(
-            passage(&staged).pending_draws,
-            row.pending_before,
-            "{id}: staged draws"
-        );
-        if let Some(case) = row.doorway {
-            assert_eq!(
-                staged.doorway(),
-                Some(doorway(case)),
-                "{id}: source doorway"
-            );
-        }
+        check_staged(&row, &staged);
         let mut visits = Vec::new();
         let loader = Loader {
             completion: row.completion,
@@ -290,37 +279,58 @@ fn each_door_export_hands_its_load_to_the_requesting_doorway() {
         assert_eq!(outcome, expected(row.result), "{id}: result");
         assert!(exports.room_load().is_none(), "{id}: no request remains");
 
-        let after = passage(exports.doors());
+        check_after(&row, exports.doors(), &staged);
+    }
+}
+
+fn check_staged(row: &LoadHandoffVector, staged: &Doors) {
+    let id = &row.id;
+    assert_eq!(
+        passage(staged).pending_draws,
+        row.pending_before,
+        "{id}: staged draws"
+    );
+    if let Some(case) = row.doorway {
         assert_eq!(
-            after.pending_draws, row.pending_after,
-            "{id}: pending draws"
+            staged.doorway(),
+            Some(doorway(case)),
+            "{id}: source doorway"
         );
-        match row.placement_music {
-            Some(PlacementMusicCase::Sentinel) => {
-                assert_eq!(
-                    after.pending_music,
-                    sentinel_music(),
-                    "{id}: placement music"
-                );
-            }
-            None => assert_eq!(
+    }
+}
+
+fn check_after(row: &LoadHandoffVector, doors: &Doors, staged: &Doors) {
+    let id = &row.id;
+    let after = passage(doors);
+    assert_eq!(
+        after.pending_draws, row.pending_after,
+        "{id}: pending draws"
+    );
+    match row.placement_music {
+        Some(PlacementMusicCase::Sentinel) => {
+            assert_eq!(
                 after.pending_music,
-                passage(&staged).pending_music,
-                "{id}: placement music kept"
-            ),
+                sentinel_music(),
+                "{id}: placement music"
+            );
         }
-        match row.contents_after {
-            Some(ContentsAfter::BeforeSet) => {
-                assert_eq!(
-                    after.contents,
-                    ContentsProgress::BeforeSet,
-                    "{id}: contents"
-                );
-                assert_ne!(passage(&staged).contents, ContentsProgress::BeforeSet);
-            }
-            Some(ContentsAfter::Unchanged) | None => {
-                assert_eq!(exports.doors(), &staged, "{id}: the staged doors are kept");
-            }
+        None => assert_eq!(
+            after.pending_music,
+            passage(staged).pending_music,
+            "{id}: placement music kept"
+        ),
+    }
+    match row.contents_after {
+        Some(ContentsAfter::BeforeSet) => {
+            assert_eq!(
+                after.contents,
+                ContentsProgress::BeforeSet,
+                "{id}: contents"
+            );
+            assert_ne!(passage(staged).contents, ContentsProgress::BeforeSet);
+        }
+        Some(ContentsAfter::Unchanged) | None => {
+            assert_eq!(doors, staged, "{id}: the staged doors are kept");
         }
     }
 }
