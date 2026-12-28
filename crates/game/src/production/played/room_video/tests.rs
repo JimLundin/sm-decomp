@@ -64,13 +64,21 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
     let Tile(pixels) = &mut background[1];
     pixels[2][3] = 4;
     let before = room.clone();
-    assert!(room.standard_graphics(&invalid).is_none());
+    assert_eq!(
+        room.standard_graphics(&invalid),
+        None,
+        "room.standard_graphics(&invalid) must be None"
+    );
     assert_eq!(room, before);
     invalid = graphics.clone();
     let TileSheet(sprites) = &mut invalid.sprites;
     let Tile([.., bottom_row]) = sprites.last_mut().unwrap();
     bottom_row[7] = 16;
-    assert!(room.standard_graphics(&invalid).is_none());
+    assert_eq!(
+        room.standard_graphics(&invalid),
+        None,
+        "room.standard_graphics(&invalid) must be None"
+    );
     assert_eq!(room, before);
     room.standard_graphics(&graphics).unwrap();
     let mut restored_room = restore(room);
@@ -155,7 +163,11 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
 
     let mut uploading_room = restore(resumed_room);
     assert_eq!(uploading_room.staged_enemy_tiles().map(<[u8]>::len), None);
-    assert!(uploading_room.queue_enemy_tiles().is_none());
+    assert_eq!(
+        uploading_room.queue_enemy_tiles(),
+        None,
+        "uploading_room.queue_enemy_tiles() must be None"
+    );
     let sheet = uploading_room.uploaded_enemy_tiles().unwrap();
     assert_eq!(sheet.iter().position(|&word| word != 0), None);
     let serviced = uploading_room
@@ -267,7 +279,11 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
         restored_room.video.committed.scroll[1],
         Scroll { x: 5, y: 6 }
     );
-    assert!(restored_room.pending_platform().is_none());
+    assert_eq!(
+        restored_room.pending_platform(),
+        None,
+        "restored_room.pending_platform() must be None"
+    );
     let published_vram = restored_room.video.memory.vram.as_slice();
     let published_tail = published_vram
         .get(platform_origin..)
@@ -289,7 +305,11 @@ fn discarded_tileset_keeps_its_staging_source_for_later_shaft_work() {
     encoded.tileset(&sheet, RoomDisplay::Encode).unwrap();
     discarded.tileset(&sheet, RoomDisplay::Discard).unwrap();
 
-    assert!(encoded.shaft_bg2_shadow().is_some());
+    assert_ne!(
+        encoded.shaft_bg2_shadow(),
+        None,
+        "encoded.shaft_bg2_shadow() must not be None"
+    );
     assert_eq!(encoded.shaft_bg2_shadow(), discarded.shaft_bg2_shadow());
     assert_ne!(encoded.video.memory.vram, discarded.video.memory.vram);
     assert_eq!(

@@ -209,8 +209,8 @@ fn only_the_options_screen_starts_a_file() {
     ];
     for begins in starts {
         let end = file_start_end(begins);
-        assert!(hand_on(Mode::Options, end, ()).is_some(), "{begins:?}");
-        assert!(hand_on(Mode::FileSelect, end, ()).is_none(), "{begins:?}");
+        assert_ne!(hand_on(Mode::Options, end, ()), None, "{begins:?}");
+        assert_eq!(hand_on(Mode::FileSelect, end, ()), None, "{begins:?}");
     }
 }
 

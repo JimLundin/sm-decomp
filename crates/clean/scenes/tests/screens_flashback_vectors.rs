@@ -798,7 +798,10 @@ fn playback_batch_keeps_order_and_clears_held_effects() {
     let forward = initial().batch(&[held.clone(), advance], rules, &content);
     assert_eq!(forward.state.start, PendingStart::Clear);
     assert_eq!(forward.state.background_y, RoomBackgroundY(8));
-    assert!(forward.state.brain.is_some());
+    assert_ne!(
+        forward.state.brain, None,
+        "forward.state.brain must not be None"
+    );
     assert_eq!(
         forward.effects,
         Some(Effects {
@@ -812,6 +815,9 @@ fn playback_batch_keeps_order_and_clears_held_effects() {
     let reverse = initial().batch(&[start, held], rules, &content);
     assert_eq!(reverse.state.start, PendingStart::Pending);
     assert_eq!(reverse.state.background_y, RoomBackgroundY(8));
-    assert!(reverse.state.brain.is_some());
+    assert_ne!(
+        reverse.state.brain, None,
+        "reverse.state.brain must not be None"
+    );
     assert_eq!(reverse.effects, None);
 }

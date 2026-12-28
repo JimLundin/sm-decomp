@@ -49,8 +49,9 @@ fn play_time_vectors() -> Result<(), Box<dyn Error>> {
             "{id}: advance result"
         );
         assert_eq!(clock.time(), vector.after, "{id}: retained time");
-        assert!(
-            completed.insert(vector.id, clock.time()).is_none(),
+        assert_eq!(
+            completed.insert(vector.id, clock.time()),
+            None,
             "duplicate vector id"
         );
         if vector.source == Source::Recorded {

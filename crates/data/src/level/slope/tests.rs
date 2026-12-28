@@ -21,5 +21,5 @@ fn authored_catalog_can_place_a_step_after_32_surfaces() {
 
     assert_eq!(slopes.shape(0), Some(surface));
     assert_eq!(slopes.shape(32), Some(step));
-    assert!(slopes.shape(33).is_none());
+    assert_eq!(slopes.shape(33), None, "slopes.shape(33) must be None");
 }

@@ -647,8 +647,8 @@ fn inactive_vector(row: &InactiveRampRow, fixture_mix: &SongMix) {
             last_ramp_turn = Some(turn);
         }
     }
-    assert!(
-        last_ramp_turn.is_some(),
+    assert_ne!(
+        last_ramp_turn, None,
         "the songs start and finish ramps along the way"
     );
 }

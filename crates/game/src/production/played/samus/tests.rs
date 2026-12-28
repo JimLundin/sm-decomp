@@ -42,7 +42,10 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
     );
     assert_eq!(her.samus.knockback.time_left, PushFrames::new(4).unwrap());
     assert_eq!(her.samus.knockback.side, Side::Left);
-    assert!(her.samus.knockback.push.is_some());
+    assert_ne!(
+        her.samus.knockback.push, None,
+        "her.samus.knockback.push must not be None"
+    );
     assert_eq!(her.samus.pose.action, Action::Recoiling);
     assert_eq!(her.figure.pose, her.samus.pose);
     assert_eq!(her.appearance.hurt_count.frames(), 2);

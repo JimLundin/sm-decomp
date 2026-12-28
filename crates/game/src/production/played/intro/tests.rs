@@ -177,7 +177,11 @@ fn the_fight_start_requires_its_room_to_run() {
         )))
     );
     assert_eq!(game, before, "a refused frame changes nothing");
-    assert!(play(&mut game, finished()).unwrap().is_some());
+    assert_ne!(
+        play(&mut game, finished()).unwrap(),
+        None,
+        "play(&mut game, finished()).unwrap() must not be None"
+    );
 }
 
 #[test]
@@ -227,7 +231,7 @@ fn a_lagged_frame_preserves_the_scene_until_work_finishes() {
     let saved = game.save().unwrap();
     let mut restored = game.restore_from(&saved).unwrap();
     let report = play(&mut game, finished()).unwrap();
-    assert!(report.is_some());
+    assert_ne!(report, None, "report must not be None");
     assert_eq!(play(&mut restored, finished()), Ok(report));
     assert_eq!(game, restored);
 }

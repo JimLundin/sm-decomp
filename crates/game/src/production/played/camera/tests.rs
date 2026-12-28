@@ -36,6 +36,6 @@ fn a_held_frame_reads_her_as_her_motion_last_left_her() {
     .pad_and_cover;
 
     let output = play(&mut state, types::button::RIGHT, Stage::Calm).unwrap();
-    assert!(output.movement.is_none());
+    assert_eq!(output.movement, None, "output.movement must be None");
     assert_eq!(state.camera.last_read(), last_read);
 }

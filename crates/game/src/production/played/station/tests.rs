@@ -137,7 +137,10 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
         )
         .unwrap();
     assert_eq!(candidate.player.report.samus.position, position);
-    assert!(candidate.player.report.outcome.is_none());
+    assert_eq!(
+        candidate.player.report.outcome, None,
+        "candidate.player.report.outcome must be None"
+    );
     assert_eq!(candidate.enemies.ridley.unwrap().ridley.clock.count, 1);
     assert_eq!(candidate.enemies.frame.unwrap().turns.len(), 2);
 }
@@ -230,7 +233,11 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
     .unwrap()
     .owner
     .candidate;
-    assert!(actors.shaft_actors.and_then(|turn| turn.burst).is_some());
+    assert_ne!(
+        actors.shaft_actors.and_then(|turn| turn.burst),
+        None,
+        "actors.shaft_actors.and_then(|turn| turn.burst) must not be None"
+    );
     let shake = actors.quake.shake.unwrap();
     assert_eq!(shake.kind.reach, QuakeReach::Whole);
     assert_eq!(shake.kind.direction, QuakeDirection::Diagonal);
@@ -242,7 +249,10 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
 fn a_door_finds_his_shake_under_way_and_starts_none() {
     let mut steady = state(vec![far_door()]);
     let outputs = play(&mut steady, types::Buttons::default(), Stage::Escape).unwrap();
-    assert!(outputs.station.ceres_doors[0].shake.is_some());
+    assert_ne!(
+        outputs.station.ceres_doors[0].shake, None,
+        "outputs.station.ceres_doors[0].shake must not be None"
+    );
 
     let mut room = his_room(approaching_left_wall(), 99, vec![far_door()]);
     let hover_outputs = play(&mut room, types::Buttons::default(), Stage::Escape).unwrap();

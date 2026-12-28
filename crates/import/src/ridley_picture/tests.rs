@@ -32,6 +32,9 @@ fn imports_ordinary_ridley_art() {
     }
     assert_eq!(art.front.len(), 1);
     assert_eq!(art.front[0].figure.contact_boxes().len(), 2);
-    assert!(art.ordinary.body_reactions.is_some());
+    assert_ne!(
+        art.ordinary.body_reactions, None,
+        "art.ordinary.body_reactions must not be None"
+    );
     assert_eq!(art.ordinary.door.pieces().len(), 8);
 }

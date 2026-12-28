@@ -174,8 +174,8 @@ fn run_vector(vector: &Vector) {
     assert!(matches!(vector.source, Source::Constructed));
     if let Some(observation) = &vector.observation {
         assert_eq!(observation, "translated geometry");
-        assert!(vector.frame.is_some());
-        assert!(vector.actor.is_some());
+        assert_ne!(vector.frame, None, "vector.frame must not be None");
+        assert_ne!(vector.actor, None, "vector.actor must not be None");
     }
 }
 

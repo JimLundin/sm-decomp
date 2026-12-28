@@ -278,7 +278,10 @@ fn first_ordinary_cut_after_the_getaway_releases() {
     assert_eq!(samus.jump_held.frames.0, 0);
     assert_eq!(samus.jump_held.before, FrameBefore::LandedOrEnded);
     assert_eq!(continued.pose_change, Some(samus.pose));
-    assert!(continued.floor_response.is_some());
+    assert_ne!(
+        continued.floor_response, None,
+        "continued.floor_response must not be None"
+    );
     assert_eq!(continued.travelled, TravelledDistances::fresh().travels);
 }
 

@@ -165,7 +165,10 @@ fn graphics_and_contact_obey_separate_permissions() {
             ..opportunity(&inputs, asking)
         };
         let silent = advance_without_enqueue(&mut production, cinematic);
-        assert!(silent.movement.floor_response.is_some());
+        assert_ne!(
+            silent.movement.floor_response, None,
+            "silent.movement.floor_response must not be None"
+        );
         assert_eq!(silent.movement.touchdown_requests.len(), 0);
         assert_eq!(
             silent.movement.touchdown_graphics,

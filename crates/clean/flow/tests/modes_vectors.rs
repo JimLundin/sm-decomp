@@ -69,9 +69,9 @@ fn every_take_selects_the_expected_owner() {
 #[test]
 fn every_intro_cut_is_admitted_as_expected() {
     let vectors = modes_file().intro_cut_vector;
-    assert!(!vectors.is_empty(), "the file holds Intro cut vectors");
+    assert_ne!(vectors.len(), 0, "the file holds Intro cut vectors");
     let failures = intro_cut_admission::failures(&vectors);
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(failures.len(), 0, "{}", failures.join("\n"));
 }
 
 fn check_takes(vector: &TakeVector) {
@@ -92,7 +92,7 @@ fn check_takes(vector: &TakeVector) {
 #[test]
 fn every_opening_music_cut_preserves_work_and_music_order() {
     let vectors = modes_file().music_cut_vector;
-    assert!(!vectors.is_empty());
+    assert_ne!(vectors.len(), 0, "vectors must not be empty");
     for vector in vectors {
         vector.check();
     }

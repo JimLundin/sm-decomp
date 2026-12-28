@@ -523,7 +523,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
         panic!("intro missile turn");
     };
     assert_eq!(report.point_contacts, 1);
-    assert!(report.sprites.is_some());
+    assert_ne!(report.sprites, None, "report.sprites must not be None");
     let Some(ModeState::Intro(IntroState::Missiles(held))) = &production.state().mode else {
         panic!("intro missile state");
     };

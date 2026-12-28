@@ -280,7 +280,11 @@ fn roar_cue_must_enter_opening() {
     };
     shows.look = RidleyLook::Wide;
     *hold = PictureHold::Timed(Frames::of::<3>());
-    assert!(RidleyPictures::new(roar.clone(), takeoff.clone()).is_some());
+    assert_ne!(
+        RidleyPictures::new(roar.clone(), takeoff.clone()),
+        None,
+        "RidleyPictures::new(roar.clone(), takeoff.clone()) must not be None"
+    );
 
     let Step::Show {
         shows: opening_shows,
@@ -296,7 +300,11 @@ fn roar_cue_must_enter_opening() {
     let StepIndex(wide) = step_index(kind, RowName::Wide, rows);
     rows.insert(wide, cue);
 
-    assert!(RidleyPictures::new(roar, takeoff).is_none());
+    assert_eq!(
+        RidleyPictures::new(roar, takeoff),
+        None,
+        "RidleyPictures::new(roar, takeoff) must be None"
+    );
 }
 
 fn check_invalid(rows: &vector_file::NonEmpty<InvalidRow>, content: &RidleyContent) {

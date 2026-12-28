@@ -47,7 +47,7 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
     let (after, outputs) = boost(&clip, &library, sound).unwrap();
     assert_eq!(sender.state(), &before);
     assert_eq!(outputs.offers().collect::<Vec<_>>(), [FOOTSTEP, BOOSTING]);
-    assert!(outputs.contact.is_some());
+    assert_ne!(outputs.contact, None, "outputs.contact must not be None");
     assert_boost(after, Frames(5), 4);
     check_refusals(&clip, &library, &bank, &sender);
 

@@ -371,8 +371,16 @@ fn check_flight_entry(
     };
     let expected = *health;
     let exited = run.outgoing.as_ref().unwrap();
-    assert!(run.production.flight().is_some());
-    assert!(run.production.station().is_some());
+    assert_ne!(
+        run.production.flight(),
+        None,
+        "run.production.flight() must not be None"
+    );
+    assert_ne!(
+        run.production.station(),
+        None,
+        "run.production.station() must not be None"
+    );
     let opening = with_opening(run, state, exited.world().frame_clock);
     refuse_retired_intro(&opening);
     let Some(SceneContent::CeresFlight(assets)) = &run.production.content().scene else {
@@ -397,7 +405,7 @@ fn check_flight_entry(
         .unwrap();
     assert_eq!(controls[Control::ItemSelect], Binding::Button(L));
     assert_eq!(controls[Control::ItemCancel], Binding::Button(R));
-    assert!(flight.station().is_none());
+    assert_eq!(flight.station(), None, "flight.station() must be None");
 }
 
 fn refuse_retired_intro(opening: &Production) {
@@ -439,7 +447,11 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
     let queue = trial.transport().cloned().unwrap();
     trial.enter_flight(handoff, Arc::clone(assets)).unwrap();
     assert_eq!(trial.transport(), Some(&queue));
-    assert!(trial.content().audio.is_some());
+    assert_ne!(
+        trial.content().audio,
+        None,
+        "trial.content().audio must not be None"
+    );
     assert_eq!(trial.flight(), flight.flight());
     check_room_entry(trial, assets.rules());
 }
@@ -882,7 +894,7 @@ fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: 
         direct.intro_picture,
         Some(super::front_end::IntroPicturePublication)
     );
-    assert!(direct.discovery.is_some());
+    assert_ne!(direct.discovery, None, "direct.discovery must not be None");
     let repeated = advance(&mut restored, publish, AtFrameEnd);
     assert_eq!(repeated.intro_picture, None);
     assert_eq!(repeated.discovery.as_ref().map(|shown| shown.reply), None);

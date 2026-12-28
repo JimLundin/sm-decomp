@@ -48,7 +48,7 @@ fn every_registered_doorway_and_tileset_has_one_place() {
     for id in REGISTERED_TILESETS.ids() {
         let label = tilesets::name(id).unwrap();
         let index = tileset_index(id);
-        assert!(index.is_some(), "{label}");
+        assert_ne!(index, None, "{label}");
         assert_eq!(
             TILESETS
                 .iter()
@@ -678,7 +678,7 @@ fn room_configuration_selects_tile_admission() {
     let absent = version(image, source, state.clone(), &mut sheets).unwrap();
     assert_eq!(absent.starting_enemy_tiles.as_slice(), []);
     assert_eq!(absent.door_enemy_tiles.as_slice(), []);
-    assert!(sheets.is_empty());
+    assert_eq!(sheets.len(), 0, "sheets must be empty");
     assert_eq!(absent.enemies.first().unwrap().species, MORPH_BALL_EYE);
     let species = EnemyTileSource::Species(MORPH_BALL_EYE);
     let cached = TileSheet(Vec::from([data::assets::art::Tile::default()]));
@@ -829,7 +829,7 @@ fn selected_reader_refusal_precedes_population() {
     let state = synthetic.decoded();
     let missing = version(image, source, state, &mut sheets).unwrap_err();
     assert_eq!(missing.why, Why::Unknown);
-    assert!(sheets.is_empty());
+    assert_eq!(sheets.len(), 0, "sheets must be empty");
 
     let delayed = version(image, source, malformed.clone(), &mut sheets).unwrap_err();
     assert_eq!(delayed, missing);
@@ -843,7 +843,7 @@ fn selected_reader_refusal_precedes_population() {
     let population = version(image, skip, malformed, &mut sheets).unwrap_err();
     assert_ne!(population, missing);
     assert_eq!(population.why, Why::Unknown);
-    assert!(sheets.is_empty());
+    assert_eq!(sheets.len(), 0, "sheets must be empty");
 
     let normal = synthetic.decoded();
     let species = EnemyTileSource::Species(MORPH_BALL_EYE);

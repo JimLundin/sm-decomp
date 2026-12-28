@@ -578,14 +578,14 @@ fn check_picture(vector: &Vector, mut requests: Vec<ShaftContribution<Picture>>)
             assert_eq!(&actual, expected, "{} draw", vector.id);
         }
         None => {
-            assert!(actual.is_empty(), "{} should not draw", vector.id);
+            assert_eq!(actual.len(), 0, "{} should not draw", vector.id);
         }
     }
 }
 
 pub(crate) fn station_slot(ordinal: usize) -> Option<actors::slots::Slot> {
     let slot = u8::try_from(ordinal).ok().and_then(StationActors::slot);
-    assert!(slot.is_some(), "a vector vent sits in a station slot");
+    assert_ne!(slot, None, "a vector vent sits in a station slot");
     slot
 }
 

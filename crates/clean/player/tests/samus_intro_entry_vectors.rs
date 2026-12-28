@@ -347,7 +347,7 @@ fn restored_supplies(base: Supplies, before: &StateFields) -> Supplies {
 }
 
 fn restored(base: IntroEntryState, before: &StateFields) -> IntroEntryState {
-    assert!(before.created.is_none(), "a creation is not State to set");
+    assert_eq!(before.created, None, "a creation is not State to set");
     let presence = restored_presence(base, before);
     let supplies = restored_supplies(base.supplies, before);
     let controls = match &before.bindings {
@@ -509,7 +509,7 @@ fn the_state_round_trips_through_serde() {
         &IntroEntryRules::reference(),
         IntroInput::Change(lend),
     );
-    assert!(creation.is_some(), "the lend creates her");
+    assert_ne!(creation, None, "the lend creates her");
     let text = toml::to_string(&state).unwrap();
     let back: IntroEntryState = toml::from_str(&text).unwrap();
     assert_eq!(back, state);

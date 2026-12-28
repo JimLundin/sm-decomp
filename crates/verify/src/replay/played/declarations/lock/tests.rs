@@ -140,7 +140,7 @@ fn the_committed_runs_agree_with_the_lock() {
         let planted: Vec<(usize, Listed)> = (0..count)
             .filter_map(|index| Some((index, faulted(&text, index, fault)?)))
             .collect();
-        assert!(!planted.is_empty(), "{fault:?} fits no run");
+        assert_ne!(planted.len(), 0, "{fault:?} fits no run");
         for (index, mutation) in planted {
             assert!(listed(mutation).is_err(), "run {index}: {fault:?}");
         }

@@ -156,7 +156,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         let report = state
             .advance((&mut video, &mut cartridge, &mut clock), cut, &content)
             .unwrap();
-        assert!(report.dispatch.is_none());
+        assert_eq!(report.dispatch, None, "report.dispatch must be None");
         assert!(state.validate((Some(&video), &cartridge), &content).is_ok());
         let bytes = canonical::try_to_bytes(&state).unwrap();
         assert_eq!(canonical::from_bytes::<State>(&bytes).unwrap(), state);

@@ -315,10 +315,7 @@ fn roundtrip_actors(actors: &SupplementaryActors) -> SupplementaryActors {
 fn check(vector: &Vector) {
     let id = &vector.id;
     assert_eq!(vector.source, Source::Constructed, "{id}");
-    assert!(
-        !vector.entries.is_empty(),
-        "{id} must cite its spec entries"
-    );
+    assert_ne!(vector.entries.len(), 0, "{id} must cite its spec entries");
     let bank = EffectBank::new([DOOR_ROW, SHUTTER_ROW]).unwrap();
     let mut room = Room::fixture(&bank);
     let observed: Vec<Observed> = vector.takes.iter().map(|&take| room.take(take)).collect();
@@ -359,7 +356,7 @@ fn check(vector: &Vector) {
 #[test]
 fn every_shutter_vector_matches_the_model() -> Result<(), Box<dyn std::error::Error>> {
     let suite: Suite = toml::from_str(&vector_file::read("actor-shutter")?)?;
-    assert!(!suite.vector.is_empty());
+    assert_ne!(suite.vector.len(), 0, "suite.vector must not be empty");
     for vector in &suite.vector {
         check(vector);
     }
@@ -462,7 +459,7 @@ fn admission_returns_both_rosters_or_refuses_the_population() {
         &sets,
         &door_fixture::reference(),
     );
-    assert!(refused.is_none());
+    assert_eq!(refused, None, "refused must be None");
 
     let (cleared, _) = answer_population(&mixed(&[]), CALM, &sets, &door_fixture::reference())
         .expect("the empty population is admitted");

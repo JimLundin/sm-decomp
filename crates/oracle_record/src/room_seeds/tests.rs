@@ -113,7 +113,7 @@ fn every_committed_movie_table_parses() {
             && matches!(path.extension(), Some(extension) if extension == "toml")
         {
             let table = MovieSeeds::read(&path).unwrap().into_captures();
-            assert!(!table.is_empty(), "{name}");
+            assert_ne!(table.len(), 0, "{name}");
             captures += table.len();
             tables += 1;
         }

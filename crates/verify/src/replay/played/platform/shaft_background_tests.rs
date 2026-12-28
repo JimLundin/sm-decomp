@@ -176,7 +176,11 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
     );
     let state = run.view()?.state.room_tiles;
     let mut room = run.view()?.video.clone();
-    assert!(room.standard_objects().is_none());
+    assert_eq!(
+        room.standard_objects(),
+        None,
+        "room.standard_objects() must be None"
+    );
     let mut sample = rows.record(cut)?;
     let witnesses = rows.witnesses()?;
     let trace = &witnesses.shaft()?.background;
@@ -247,7 +251,11 @@ fn carried_shaft_backdrop_reads_the_published_map_and_bank() -> Result<(), Outco
         crate::replay::played::rows::RowLocation::new("chain-any-0010-DF8D".to_owned(), 228)
     );
     let room = run.view()?.video;
-    assert!(room.standard_objects().is_some());
+    assert_ne!(
+        room.standard_objects(),
+        None,
+        "room.standard_objects() must not be None"
+    );
     let sample = rows.record(cut)?;
     let mut wrong_map = room.clone();
     wrong_map.video.committed.tilemaps[BACK_LAYER] = game::state::video::TilemapBase(0);

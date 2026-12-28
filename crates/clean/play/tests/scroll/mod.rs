@@ -545,7 +545,10 @@ impl OrdinaryRoom for Receivers<'_> {
     }
 
     fn held_camera_subject(&self, candidate: &Candidate) -> camera::Samus {
-        assert!(candidate.report.outcome.is_none());
+        assert_eq!(
+            candidate.report.outcome, None,
+            "candidate.report.outcome must be None"
+        );
         let movement = candidate.carried.player.movement;
         camera::Samus {
             position: movement.position,

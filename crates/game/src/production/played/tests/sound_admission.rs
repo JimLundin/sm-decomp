@@ -197,7 +197,7 @@ fn low_energy_precedes_held_drawing_even_with_display_discarded() {
     for display in [RoomDisplay::Encode, RoomDisplay::Discard] {
         let mut game = begin(sound_start(SoundStart::OnPad));
         let out = advance(&mut game, &passing(), display).unwrap();
-        assert!(out.movement.is_none());
+        assert_eq!(out.movement, None, "out.movement must be None");
         assert_eq!(out.effects, [warning, spin_end()]);
         let mut expected = sound::SenderCheckpoint::new(sound::OfferCurrent::ENABLED);
         for offer in [warning, spin_end()] {

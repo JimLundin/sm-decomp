@@ -442,17 +442,25 @@ fn record_words(
     row: &mut WarningEffectsRow,
 ) {
     for write in effects.picture.text() {
-        assert!(row.glyph.is_none(), "nothing follows the letter write");
+        assert_eq!(row.glyph, None, "nothing follows the letter write");
         match write.palette {
             WarningPalette::HeadingText => {
                 assert_eq!(write.palette.number(), 6);
                 assert_eq!(write.cells, words.0);
-                assert!(row.heading.replace(TextWrite::Written).is_none());
+                assert_eq!(
+                    row.heading.replace(TextWrite::Written),
+                    None,
+                    "row.heading.replace(TextWrite::Written) must be None"
+                );
             }
             WarningPalette::Japanese => {
                 assert_eq!(write.palette.number(), 7);
                 assert_eq!(write.cells, words.1);
-                assert!(row.subtitle.replace(TextWrite::Written).is_none());
+                assert_eq!(
+                    row.subtitle.replace(TextWrite::Written),
+                    None,
+                    "row.subtitle.replace(TextWrite::Written) must be None"
+                );
             }
             WarningPalette::English => {
                 assert_eq!(write.palette.number(), 5);

@@ -140,7 +140,7 @@ impl GroupRow {
                     },
                     "{id}"
                 );
-                assert!(self.writes.is_empty(), "{id}");
+                assert_eq!(self.writes.len(), 0, "{id}");
                 previous
             }
             Some(word) => panic!("{id}: unknown refusal {word}"),
@@ -156,8 +156,9 @@ fn every_append_plan_passes() {
     let order = SpriteFrameOrder::only(SpriteLayer::SceneObjects);
     for vector in &vectors {
         let mut cursor = SlotsUsed::restore(Rules::REFERENCE, vector.start).unwrap();
-        assert!(
-            !vector.groups.is_empty(),
+        assert_ne!(
+            vector.groups.len(),
+            0,
             "{}: groups must contain a group",
             vector.id
         );
@@ -224,11 +225,7 @@ impl OrderedVector {
     fn check_calls(&self, offerings: &[SpriteDrawRequest<'_>], calls: &[CallRow], field: &str) {
         let rules = rules(Some(self.slots));
         let mut cursor = SlotsUsed::restore(rules, self.start.unwrap_or(0)).unwrap();
-        assert!(
-            !calls.is_empty(),
-            "{}: {field} must contain a call",
-            self.id
-        );
+        assert_ne!(calls.len(), 0, "{}: {field} must contain a call", self.id);
         for call in calls {
             let requests = Vec::from_iter(call.requests.iter().map(|&index| offerings[index]));
             let result = contribution(rules, &self.order, cursor, &requests);
@@ -256,7 +253,7 @@ impl CallRow {
             },
             "{id}"
         );
-        assert!(self.placement_runs.is_empty(), "{id}");
+        assert_eq!(self.placement_runs.len(), 0, "{id}");
         previous
     }
 
@@ -455,8 +452,9 @@ impl CursorRow {
 
 impl CursorVector {
     fn check(&self) {
-        assert!(
-            !self.cursor.is_empty(),
+        assert_ne!(
+            self.cursor.len(),
+            0,
             "{}: cursor must contain a row",
             self.id
         );

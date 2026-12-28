@@ -605,7 +605,7 @@ fn population_draws_belong_to_the_reported_placement_cut() {
     let content = content();
     let _ = vector_file::for_each_case(rows.population_cuts, |row| {
         vector_file::check_source(&row.id, &row.source).expect("the case source is recognized");
-        assert!(!row.entries.is_empty(), "{}", row.id);
+        assert_ne!(row.entries.len(), 0, "{}", row.id);
         let rules = row.rules();
         let mut live = row.start(&rows.vector, &content);
         for (cut, input) in row.cuts.iter().enumerate() {

@@ -74,5 +74,5 @@ fn the_rom_holds_the_bank_log_shapes() {
     assert!(matches!(rectangle.factor, 0x0100));
     assert!(matches!(surface(0x1b).top(0), 0x14));
     assert!(matches!(surface(0x1f).factor, 0x0050));
-    assert!(slopes.shape(0x20).is_none());
+    assert_eq!(slopes.shape(0x20), None, "slopes.shape(0x20) must be None");
 }

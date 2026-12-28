@@ -68,7 +68,7 @@ impl PowerOn {
         transition: PowerOnTransition,
     ) -> Result<(), Box<dyn std::error::Error>> {
         let id = &self.id;
-        assert!(!self.entries.is_empty(), "{id} has no entries");
+        assert_ne!(self.entries.len(), 0, "{id} has no entries");
         let initial = match &self.continues {
             None => self.before,
             Some(previous) => completed_continuation(completed, id, previous)?,
@@ -101,7 +101,7 @@ fn passage_work_frames() -> Result<(), Box<dyn std::error::Error>> {
     let mut completed = BTreeMap::<String, RandomSequence>::new();
     for work in all_vectors()?.passage_work {
         let id = &work.id;
-        assert!(!work.entries.is_empty(), "{id} has no entries");
+        assert_ne!(work.entries.len(), 0, "{id} has no entries");
         assert_eq!(work.source, Source::Constructed, "{id}: source");
         if let Some(previous) = &work.continues {
             let saved = completed_continuation(&completed, id, previous)?;
@@ -150,10 +150,7 @@ fn register_completed(
     id: String,
     sequence: RandomSequence,
 ) {
-    assert!(
-        completed.insert(id, sequence).is_none(),
-        "duplicate vector ID"
-    );
+    assert_eq!(completed.insert(id, sequence), None, "duplicate vector ID");
 }
 
 fn completed_continuation(
@@ -217,7 +214,7 @@ fn recorded_vectors_check_reset_and_advance() -> Result<(), Box<dyn std::error::
         "{entry_name}: recorded oracle vectors"
     );
     for vector in &vectors.vector {
-        assert!(!vector.entries.is_empty(), "{} has no entries", vector.id);
+        assert_ne!(vector.entries.len(), 0, "{} has no entries", vector.id);
     }
     Ok(())
 }

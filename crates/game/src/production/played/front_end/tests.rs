@@ -324,7 +324,7 @@ fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
     let file = PlayerProfile { controls, ..base };
     let mut actors = super::Actors::waiting(&file, Settings::default());
     assert_eq!(actors.energy(), Some(file.energy));
-    assert!(actors.rooms.is_none());
+    assert_eq!(actors.rooms, None, "actors.rooms must be None");
     actors.equip(LENT_EQUIPMENT).unwrap();
     let room = actors.rooms.as_ref().unwrap();
     assert_eq!(room.actor.health.energy.whole.get(), file.energy.count);

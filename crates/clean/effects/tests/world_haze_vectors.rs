@@ -159,8 +159,9 @@ fn run_vector(
         check_restore(previous, step, &id)?;
     }
     assert_eq!(restored(step.state)?, step.state, "{id}: save result");
-    assert!(
-        completed.insert(id.clone(), step.state).is_none(),
+    assert_eq!(
+        completed.insert(id.clone(), step.state),
+        None,
         "duplicate vector {id}"
     );
     Ok(())

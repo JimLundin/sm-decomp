@@ -636,7 +636,7 @@ fn only_fresh_admission_requires_the_full_placement_clock() {
         || panic!("opening draws no random number"),
         (&program, &Rules::default()),
     );
-    assert!(offer.figure.is_some());
+    assert_ne!(offer.figure, None, "offer.figure must not be None");
     let restored = round_trip(&actors);
     assert_eq!(restored.overlay().unwrap().clock, ActorClock::PLACED);
     assert!(restored.overlay_admitted(&program));

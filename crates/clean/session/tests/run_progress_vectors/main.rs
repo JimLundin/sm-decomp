@@ -174,7 +174,7 @@ fn every_vector_passes() {
 fn a_new_file_is_the_headers_start() {
     let header = State::default().progress();
     let failures = differences(&Progress::default(), &header);
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(failures.len(), 0, "{}", failures.join("\n"));
 }
 
 #[test]

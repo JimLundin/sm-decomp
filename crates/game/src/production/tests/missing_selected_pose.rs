@@ -45,8 +45,16 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
         .map(|entry| movement.pose(entry.key).copied().unwrap())
         .collect();
     movement.poses = super::MovementPoses::new(remaining).unwrap();
-    assert!(movement.pose(initial).is_some());
-    assert!(movement.pose(selected).is_none());
+    assert_ne!(
+        movement.pose(initial),
+        None,
+        "movement.pose(initial) must not be None"
+    );
+    assert_eq!(
+        movement.pose(selected),
+        None,
+        "movement.pose(selected) must be None"
+    );
     let identity = Identity::new(&candidate, &rules).unwrap();
     production.context = Arc::new(Context {
         content: candidate,

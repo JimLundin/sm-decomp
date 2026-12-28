@@ -186,7 +186,11 @@ fn unknown_movement_pose_refuses_without_committing() {
     let samus = world.movement.as_mut().unwrap();
     samus.pose.facing = types::Facing::Screen;
     let missing = samus.pose;
-    assert!(content.movement.as_ref().unwrap().radius(missing).is_none());
+    assert_eq!(
+        content.movement.as_ref().unwrap().radius(missing),
+        None,
+        "content.movement.as_ref().unwrap().radius(missing) must be None"
+    );
     let before = production.clone();
     let saved = production.save().unwrap();
     for elevator in [
@@ -327,7 +331,7 @@ fn restore_accepts_independently_admitted_equal_contexts() {
     let saved = production.save().unwrap();
     drop(production);
 
-    assert!(released.upgrade().is_none());
+    assert_eq!(released.upgrade(), None, "released.upgrade() must be None");
     assert_eq!(independent.restore_from(&saved), Ok(independent.clone()));
     assert_eq!(Production::restore(&saved, content, rules), Ok(independent));
 }

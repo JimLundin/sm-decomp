@@ -28,6 +28,6 @@ fn the_three_channels_fill_exactly_the_admitted_colours() {
         let colour = Colour::new(bits).unwrap();
         assert_eq!(Colour::from_channels(colour.channels()).bits(), bits);
     }
-    assert!(Colour::new(32768).is_none());
+    assert_eq!(Colour::new(32768), None, "Colour::new(32768) must be None");
     assert_eq!(Colour::from_channels([u16::MAX; 3]).bits(), 32767);
 }

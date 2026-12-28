@@ -422,7 +422,7 @@ impl FigureContent {
             ..SpriteDrawRequest::unclipped(layer, figure, Pair { x: 0, y: 1 }, Placing::Capped)
         };
         let planned = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &[request]);
-        assert!(planned.writes.is_empty(), "{}", self.id);
+        assert_eq!(planned.writes.len(), 0, "{}", self.id);
         assert_eq!(
             planned.outcomes,
             [SpriteRequestOutcome::OutsideWindow],

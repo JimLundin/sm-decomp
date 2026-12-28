@@ -458,7 +458,7 @@ impl Asks {
     pub(crate) fn room_states(&self) -> Option<Vec<Condition>> {
         let states = self.room_states.as_ref()?;
         let (last, conditional) = states.split_last().expect("a room has states");
-        assert!(last.condition().is_none(), "a room's last state is Always");
+        assert_eq!(last.condition(), None, "a room's last state is Always");
         let condition = |when: &When| {
             when.condition()
                 .expect("only a room's last state is Always")

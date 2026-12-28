@@ -94,7 +94,10 @@ fn movement_uses_the_fight_rooms_opened_marks() {
     };
     let saved = canonical::try_to_bytes(&live).unwrap();
     let mut restored: super::State = canonical::from_bytes(&saved).unwrap();
-    assert!(restored.room.movement_world_cache.is_none());
+    assert_eq!(
+        restored.room.movement_world_cache, None,
+        "restored.room.movement_world_cache must be None"
+    );
     restored.restore_movement(&content).unwrap();
     let restored_world = restored.room.movement_world_cache.as_ref().unwrap();
     assert_eq!(restored_world.one(first), Ok(Block::StandsFor(None)));

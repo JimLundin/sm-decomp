@@ -127,7 +127,11 @@ pub(crate) fn echo_vector(row: &EchoRow, root: &Vectors) {
             assert_eq!(acquired, row.after_voices);
         }
     }
-    assert!(state.groups[GROUP].playback.owned_voices().is_empty());
+    assert_eq!(
+        state.groups[GROUP].playback.owned_voices().len(),
+        0,
+        "state.groups[GROUP].playback.owned_voices() must be empty"
+    );
     reselect_echo(&row.reselect_echo, state, effects);
 }
 fn reselect_echo(

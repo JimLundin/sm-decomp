@@ -352,7 +352,11 @@ mod unix {
         let mut session = session_with_closed_input(sandbox.path());
         let directory = session.directory.clone();
         std::fs::create_dir(directory.join(LUA_LOG)).unwrap();
-        assert!(session.child.try_wait().unwrap().is_none());
+        assert_eq!(
+            session.child.try_wait().unwrap(),
+            None,
+            "session.child.try_wait().unwrap() must be None"
+        );
         let failure = match session.step(Pad(0)).unwrap_err() {
             OracleError::Lsnes(failure) => Ok(failure),
             other @ (OracleError::Rom | OracleError::State | OracleError::Watch) => Err(other),

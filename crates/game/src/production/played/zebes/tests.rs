@@ -113,7 +113,10 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
                 capacity,
             )
             .unwrap();
-        assert!(out.scene.requests.handoff.is_some());
+        assert_ne!(
+            out.scene.requests.handoff, None,
+            "out.scene.requests.handoff must not be None"
+        );
         assert_eq!(live.flow, Flow::Loading(NamedStart::LandingSite));
         assert_eq!(live.health, health.refilled(capacity));
         assert_eq!(live.validate(&content, Rules::REFERENCE), Ok(()));

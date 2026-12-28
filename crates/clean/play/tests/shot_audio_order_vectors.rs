@@ -1175,7 +1175,11 @@ fn release_refuses_when_the_selected_wall_jump_clip_is_missing() {
         sprite: Sprite::OtherSuit,
         ..held.figure
     });
-    assert!(content.clip(&held.figure).is_none());
+    assert_eq!(
+        content.clip(&held.figure),
+        None,
+        "content.clip(&held.figure) must be None"
+    );
     let release = passage_cut(final_brightening(), PassageWork::Ready, PassageSounds::Sent);
     let bank = effect_bank(EffectOccasion::PassageSpinRestart);
     let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);

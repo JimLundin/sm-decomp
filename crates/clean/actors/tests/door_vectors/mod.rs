@@ -510,7 +510,7 @@ fn check_ridley_draw(shows: DoorShow, draw: RidleyDraw, admitted: Admission) {
 }
 
 fn check_content_edits(edits: &[DoorEdit]) {
-    assert!(!edits.is_empty());
+    assert_ne!(edits.len(), 0, "edits must not be empty");
     for &edit in edits {
         edit.check();
     }
@@ -920,7 +920,7 @@ fn a_reachable_placement_loop_fails_content_admission() {
     let variant = DoorVariant::DoorRight;
     let entry = fixture.entries[variant];
     fixture.replace(entry, Step::Goto(entry));
-    assert!(fixture.admit().is_none());
+    assert_eq!(fixture.admit(), None, "fixture.admit() must be None");
 }
 
 struct FirstDoorShow {
@@ -1029,8 +1029,9 @@ fn a_direct_placement_requires_its_variant_and_first_phase() {
             .find(reference.rows(), phase)
             .unwrap()
             .at;
-        assert!(
-            fixture.admit().is_none(),
+        assert_eq!(
+            fixture.admit(),
+            None,
             "{placed:?} before {phase:?} for {assigned:?}"
         );
     }
@@ -1045,7 +1046,11 @@ fn power_shots_have_no_answer_for_unsupported_doors_or_an_invalid_cursor() {
         DoorRestore::one_frame(DoorVariant::RidleyDoor, position, Phase::Locked),
     );
     let rules = Rules::default();
-    assert!(ridley_door.blocking(&rules, &program).is_some());
+    assert_ne!(
+        ridley_door.blocking(&rules, &program),
+        None,
+        "ridley_door.blocking(&rules, &program) must not be None"
+    );
     assert_eq!(ridley_door.shot_contact(&rules, &program), None);
     let wall = CeresDoor::place(DoorVariant::WallLeft, position, Stage::Getaway, &program).door;
     assert_eq!(wall.shot_contact(&rules, &program), None);

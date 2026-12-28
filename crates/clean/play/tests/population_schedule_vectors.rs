@@ -488,7 +488,7 @@ fn expected_inputs(id: &str, owner_inputs: Option<&str>) -> OwnerInputs {
 }
 
 fn assert_nothing_returned(id: &str, returned: &[String], owner_inputs: Option<&str>) {
-    assert!(returned.is_empty(), "{id}: a refusal returns nothing");
+    assert_eq!(returned.len(), 0, "{id}: a refusal returns nothing");
     assert_eq!(
         owner_inputs, None,
         "{id}: a refusal returns no owner inputs"

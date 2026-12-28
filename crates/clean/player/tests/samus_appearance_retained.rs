@@ -833,7 +833,7 @@ fn the_frames_sounds_come_in_the_frames_order() {
         ],
         "expected the stride's, the update's, the spin start's and the door's, in order"
     );
-    assert!(outputs.contact.is_some(), "expected the stride's contact");
+    assert_ne!(outputs.contact, None, "expected the stride's contact");
     assert_eq!(
         after.animation.stage,
         BoostStage::Boosting,
@@ -888,7 +888,7 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
         "expected the recoil's clip from its first step"
     );
     assert_eq!(after.hurt_count.frames(), 2, "expected the pulse begun");
-    assert!(outputs.her_colours.is_some(), "expected her hurt colours");
+    assert_ne!(outputs.her_colours, None, "expected her hurt colours");
     assert_eq!(
         asked(&outputs),
         [CueId::Footstep],

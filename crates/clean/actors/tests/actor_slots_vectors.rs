@@ -129,7 +129,7 @@ impl Vector {
     }
 
     fn run(&self) -> Result<(), String> {
-        assert!(!self.entries.is_empty(), "{}: cites no entry", self.id);
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         match self.capacity {
             2 => self.run_with::<2>(),
             3 => self.run_with::<3>(),
@@ -181,7 +181,7 @@ impl Pass {
         pool.place(self.arrivals.iter().cloned());
         let mut visits = Vec::new();
         if self.work == SlotPass::Held {
-            assert!(self.arrivals.is_empty(), "a held pass has no arrivals");
+            assert_eq!(self.arrivals.len(), 0, "a held pass has no arrivals");
             return visits;
         }
         pool.take_turns(|_, occupant| {

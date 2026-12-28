@@ -88,8 +88,8 @@ fn every_registered_tileset_imports_from_the_rom() {
     assert_eq!(tilesets.sets.len(), TILESETS.names().len());
     for (id, tileset) in TILESETS.ids().zip(&tilesets.sets) {
         assert_eq!(tileset.id, id);
-        assert!(!tileset.sheet.0.is_empty(), "{id:?}");
-        assert!(tileset.palettes.rows().next().is_some(), "{id:?}");
+        assert_ne!(tileset.sheet.0.len(), 0, "{id:?}");
+        assert_ne!(tileset.palettes.rows().next(), None, "{id:?}");
         let expected = if id == BRINSTAR {
             BlockSource::SharedThenOwn
         } else {
@@ -98,7 +98,11 @@ fn every_registered_tileset_imports_from_the_rom() {
         assert_eq!(tileset.block_source, expected, "{id:?}");
     }
     for number in 0..0x400 {
-        assert!(tilesets.block(BRINSTAR, number).is_some());
+        assert_ne!(
+            tilesets.block(BRINSTAR, number),
+            None,
+            "tilesets.block(BRINSTAR, number) must not be None"
+        );
     }
     let first = tilesets.get(CERES).unwrap().looks.first().copied();
     let drawn = tilesets.block(CERES, 0);

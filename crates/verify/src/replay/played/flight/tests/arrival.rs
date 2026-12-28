@@ -223,7 +223,7 @@ fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Ou
         let mut seeded =
             Production::seed_flight(start.owners, start.frame, assets.clone()).unwrap();
         run.played.after_flight(&mut seeded).unwrap();
-        assert!(seeded.station().is_none());
+        assert_eq!(seeded.station(), None, "seeded.station() must be None");
         assert!(
             seeded
                 .restore_from(&seeded.save().unwrap())
@@ -234,7 +234,11 @@ fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Ou
 
         run.production = enter(&flight, &assets, goal, colour(outgoing))?;
         run.played.after_flight(&mut run.production).unwrap();
-        assert!(run.production.station().is_none());
+        assert_eq!(
+            run.production.station(),
+            None,
+            "run.production.station() must be None"
+        );
         let outgoing_colour = colour(outgoing);
         let held = ArrivalColours {
             beam: outgoing_colour,

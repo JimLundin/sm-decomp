@@ -60,7 +60,10 @@ fn mounted_vent_offers_distinguish_skipped_from_held() {
         |run, outputs, turn| match turn.cut {
             239 | 241 => {
                 assert!(run.view()?.state.station.escape_shaft.is_some());
-                assert!(outputs.station.actor_pass.is_some());
+                assert_ne!(
+                    outputs.station.actor_pass, None,
+                    "outputs.station.actor_pass must not be None"
+                );
                 crate::replay::played::shaft_native::indexed::check_vent_offers(
                     &turn,
                     &outputs.station,
@@ -488,7 +491,15 @@ fn warning_content_needs_timed_english_cells_before_end() {
         .assets
         .ceres
         .warning;
-    assert!(Content::new(art.clone(), Language::English).is_some());
+    assert_ne!(
+        Content::new(art.clone(), Language::English),
+        None,
+        "Content::new(art.clone(), Language::English) must not be None"
+    );
     art.english.cells.0 = Vec::from([types::program::Step::End]);
-    assert!(Content::new(art, Language::English).is_none());
+    assert_eq!(
+        Content::new(art, Language::English),
+        None,
+        "Content::new(art, Language::English) must be None"
+    );
 }

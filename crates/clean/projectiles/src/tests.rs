@@ -2045,7 +2045,7 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
         ..SpawnAfter::default()
     };
     let Some(s) = spawned else {
-        assert!(events.is_empty(), "a refused beam spawn emits no events");
+        assert_eq!(events.len(), 0, "a refused beam spawn emits no events");
         return Ok(out);
     };
     let b = state.slots[s]
@@ -2682,7 +2682,7 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
     let mut exhaust_pictures = Vec::new();
     for _ in 0..2 {
         let drawn = intro_pictures(&mut s, view, &content.missile);
-        assert!(drawn.missiles.is_empty(), "impacts are omitted");
+        assert_eq!(drawn.missiles.len(), 0, "impacts are omitted");
         exhaust_pictures.extend(drawn.exhaust.into_iter().map(|e| e.picture));
     }
     assert_eq!(exhaust_pictures, [AIR1, AIR2]);

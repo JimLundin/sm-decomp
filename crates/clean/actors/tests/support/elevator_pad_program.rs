@@ -403,8 +403,9 @@ impl ElevatorPadProgramVector {
             );
         }
         shaft.restore(pending_restores.next_if_eq(&steps.len()), program);
-        assert!(
-            pending_restores.next().is_none(),
+        assert_eq!(
+            pending_restores.next(),
+            None,
             "{} names a missing restore cut",
             self.id
         );

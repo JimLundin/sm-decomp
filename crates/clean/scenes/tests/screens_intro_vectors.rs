@@ -899,7 +899,11 @@ fn intro_quantities_keep_their_saved_bounds_and_expired_wait() {
     let expired = wait.counted_down();
     assert_eq!((expired.wait, expired.hold), (wait, Hold::RanOut));
     assert_eq!(StageWait::new(65_535), Some(wait));
-    assert!(StageWait::new(32_768).is_some());
+    assert_ne!(
+        StageWait::new(32_768),
+        None,
+        "StageWait::new(32_768) must not be None"
+    );
     assert_eq!(StageWait::new(32_769), None);
     assert_eq!(Pan::AT_REST.narrower(), None);
     assert_eq!(Pan::WIDEST.narrower().map(Pan::px), Some(31));

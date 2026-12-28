@@ -533,7 +533,7 @@ impl Run {
                 return;
             }
             RoomOpportunity::Withheld => {
-                assert!(completion.is_none(), "nothing to complete");
+                assert_eq!(completion, None, "nothing to complete");
                 return;
             }
         };
@@ -757,7 +757,7 @@ fn observed_name(request: &Request) -> Option<Event> {
 }
 
 fn check_vector(vector: &Vector) {
-    assert!(!vector.source.is_empty(), "{}: source", vector.id);
+    assert_ne!(vector.source.len(), 0, "{}: source", vector.id);
     let run = run(vector);
     let state = &run.state;
     let requests = run.requests.as_slice();

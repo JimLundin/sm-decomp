@@ -191,7 +191,7 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
     let first = data::assets::actors::BeaconColours::FIRST;
     let ShaftObservation { shown, brightening } =
         fading(rooms::doors::Phase::Brightening(FadeTime::START));
-    assert!(shown.is_some());
+    assert_ne!(shown, None, "shown must not be None");
     assert_eq!(brightening.palette.current.0[first].bits(), 7);
     let ShaftObservation {
         shown: darkened,

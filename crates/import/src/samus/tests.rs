@@ -71,7 +71,7 @@ fn every_pose_of_hers_imports_with_its_frames() {
     for entry in MAP {
         let asset = assets.clip(entry.figure()).expect("imported pose");
         assert_eq!(asset.figure, entry.figure());
-        assert!(!asset.frames.is_empty(), "{:?}", entry.id);
+        assert_ne!(asset.frames.len(), 0, "{:?}", entry.id);
         assert!(
             asset.frames.iter().any(|frame| frame.top.is_some()),
             "{:?}",
@@ -101,7 +101,7 @@ fn sheet_uploads_preserve_the_queued_ids_and_tile_pixels() {
         let frame = AnimationFrame(u16::try_from(index).unwrap());
         let original = tables.tiles.frame(id, frame);
         let Some(tiles) = picture.tiles else {
-            assert!(original.is_none(), "{id:?} {frame:?}");
+            assert_eq!(original, None, "{id:?} {frame:?}");
             continue;
         };
         let source_frame = original.unwrap();
@@ -133,7 +133,7 @@ fn check_upload(tables: &Tables, body: &SamusAssets, id: TileDefinitionId, tiles
         for tile in strip.tiles().as_slice() {
             check_pixels(tile, packed.next().expect("source tile"), id);
         }
-        assert!(packed.next().is_none());
+        assert_eq!(packed.next(), None, "packed.next() must be None");
     };
     check_strip(definition.source, first, &upload.first);
     assert_eq!(upload.second.is_some(), definition.second != 0);

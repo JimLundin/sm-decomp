@@ -76,7 +76,7 @@ fn published(dissolve: u16) -> PublishedCut {
 fn the_settled_discovery_return_clears_the_discovery_picture() {
     let PublishedCut { frame, turns } = published(0);
     assert_eq!(turns, []);
-    assert!(frame.room.is_none());
+    assert_eq!(frame.room, None, "frame.room must be None");
     assert_eq!(
         discovery_picture_clear(IntroStage::OutOfDiscovery, &frame.scene, &frame.report),
         Some(DiscoveryPictureClear),

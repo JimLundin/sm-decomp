@@ -223,12 +223,13 @@ fn world_quake_vectors() -> TestResult {
     for vector in &vectors.vector {
         let mut state = starting_state(vector, &completed)?;
         vector.run(&mut state)?;
-        assert!(
-            completed.insert(vector.id.clone(), state).is_none(),
+        assert_eq!(
+            completed.insert(vector.id.clone(), state),
+            None,
             "duplicate id {}",
             vector.id
         );
-        assert!(!vector.entries.is_empty(), "{}: missing entries", vector.id);
+        assert_ne!(vector.entries.len(), 0, "{}: missing entries", vector.id);
         for entry in &vector.entries {
             let _ = sources.entry(entry).or_default().insert(vector.source);
         }
