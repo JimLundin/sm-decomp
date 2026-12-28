@@ -133,12 +133,22 @@ pub(crate) fn actual(
 
 fn observations(doors: Vec<Vec<Observation>>) -> Result<Vec<Observation>, Outcome> {
     let count = i64::try_from(doors.len()).map_err(|_| data_failure(None, "Ceres door count"))?;
-    let mut fields = Vec::from([Observation::quantity("ceres.doors", count)]);
-    for (place, parts) in doors.into_iter().enumerate() {
-        fields.extend(parts.into_iter().map(|part| Observation {
+    Ok(std::iter::once(Observation::quantity("ceres.doors", count))
+        .chain(
+            doors
+                .into_iter()
+                .enumerate()
+                .flat_map(|(place, parts)| numbered(place, parts)),
+        )
+        .collect())
+}
+
+fn numbered(place: usize, parts: Vec<Observation>) -> Vec<Observation> {
+    parts
+        .into_iter()
+        .map(|part| Observation {
             field: part.field.replacen("ceres.", &format!("ceres.{place}."), 1),
             bytes: part.bytes,
-        }));
-    }
-    Ok(fields)
+        })
+        .collect()
 }

@@ -201,21 +201,40 @@ fn ordinary_fight_image_reaches_both_native_door_cursors() {
 
 #[test]
 fn hidden_entries_and_spare_slots_do_not_change_the_fight_picture() {
-    let mut oam = Oam::default();
-    for sprite in &mut oam.low {
-        sprite.y = game::exact::oam::HIDDEN_Y;
-    }
-    oam.low[0].y = 12;
-    oam.low[0].tile = 6;
-    oam.low[2].y = 12;
-    let shown = |sprites: &Oam| picture(PUBLISHED, &oam_bytes(sprites), 0).unwrap();
-    let expected = shown(&oam);
-    oam.low[1].attributes ^= 0x40;
-    oam.low.swap(0, 1);
-    assert_eq!(shown(&oam), expected);
-    oam.low.swap(1, 2);
-    assert_ne!(shown(&oam), expected);
-    oam.low.swap(1, 2);
-    oam.low[1].x = 3;
-    assert_ne!(shown(&oam), expected);
+    use game::state::video::{OAM_SPRITES, OamEntry};
+    let hidden = OamEntry {
+        y: game::exact::oam::HIDDEN_Y,
+        ..OamEntry::default()
+    };
+    let shown = |first: [OamEntry; 3]| {
+        let low: Vec<OamEntry> = first
+            .into_iter()
+            .chain(std::iter::repeat_n(hidden, OAM_SPRITES - 3))
+            .collect();
+        let sprites = Oam {
+            low: low.try_into().expect("the fight OAM holds every sprite"),
+            ..Oam::default()
+        };
+        picture(PUBLISHED, &oam_bytes(&sprites), 0).unwrap()
+    };
+    let tiled = OamEntry {
+        y: 12,
+        tile: 6,
+        ..OamEntry::default()
+    };
+    let plain = OamEntry {
+        y: 12,
+        ..OamEntry::default()
+    };
+    let flipped = OamEntry {
+        attributes: 0x40,
+        ..hidden
+    };
+    let expected = shown([tiled, hidden, plain]);
+    assert_eq!(shown([flipped, tiled, plain]), expected);
+    assert_ne!(shown([flipped, plain, tiled]), expected);
+    assert_ne!(
+        shown([flipped, OamEntry { x: 3, ..tiled }, plain]),
+        expected
+    );
 }

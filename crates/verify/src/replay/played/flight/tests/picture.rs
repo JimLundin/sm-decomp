@@ -77,8 +77,7 @@ fn try_edit(
         report: live.report.clone(),
         label_steps: live.label_steps,
     };
-    let mut current = observed.current.clone();
-    edit.apply(&mut current, observed.previous);
+    let current = edit.edited(observed.current, observed.previous);
     let _ = run.step(
         input,
         ReceivingCut {
@@ -128,6 +127,13 @@ enum AffineCoefficient {
 }
 
 impl AffineCoefficient {
+    fn registers(&self, ppu: PpuRegisters) -> PpuRegisters {
+        PpuRegisters {
+            m7: self.flipped(ppu.m7),
+            ..ppu
+        }
+    }
+
     fn flipped(
         &self,
         [scale_x, shear_x, shear_y, scale_y, centre_x, centre_y]: [i16; 6],
@@ -141,51 +147,104 @@ impl AffineCoefficient {
 }
 
 impl PictureEdit {
-    fn apply(&self, record: &mut FrameRecord, previous: &FrameRecord) {
+    fn edited(&self, record: &FrameRecord, previous: &FrameRecord) -> FrameRecord {
         match self {
-            Self::DarkRegisters => change_dark_registers(record),
-            Self::M7Select(mask) => record.ppu.m7sel ^= mask,
-            Self::Coefficient(coefficient) => record.ppu.m7 = coefficient.flipped(record.ppu.m7),
-            Self::ScreenLight => record.ppu.inidisp ^= 0x80,
-            Self::MainScreen => {
-                let [main, sub, main_window, sub_window] = record.ppu.screens;
-                record.ppu.screens = [main ^ 0x10, sub, main_window, sub_window];
+            Self::DarkRegisters => dark_registers(record),
+            &Self::M7Select(mask) => with_ppu(record, m7_selected(record.ppu, mask)),
+            Self::Coefficient(coefficient) => with_ppu(record, coefficient.registers(record.ppu)),
+            Self::ScreenLight => with_ppu(record, light_flipped(record.ppu)),
+            Self::MainScreen => with_ppu(record, main_screen_flipped(record.ppu)),
+            Self::RemoveOam => with_oam(record, Vec::new()),
+            &Self::HiddenAttributes(hidden) => {
+                with_oam(record, flipped(&record.oam, oam_byte(hidden, 3), 0x40))
             }
-            Self::RemoveOam => record.oam = Box::default(),
-            &Self::HiddenAttributes(hidden) => record.oam[oam_byte(hidden, 3)] ^= 0x40,
-            &Self::VisibleTile(front) => record.oam[oam_byte(front, 2)] ^= 1,
-            Self::SwapOverlap(overlap) => overlap.swap(&mut record.oam),
-            Self::PreviousOam => record.oam = previous.oam.clone(),
-            Self::StationAffine => {
-                let registers = record.ppu;
-                let [bg1, bg2, bg3, _] = registers.bg_scroll;
-                record.ppu = PpuRegisters {
-                    m7: [0; 6],
-                    m7sel: registers.m7sel ^ 0xc3,
-                    bg_scroll: [bg1, bg2, bg3, [123, 123]],
-                    ..registers
-                };
+            &Self::VisibleTile(front) => {
+                with_oam(record, flipped(&record.oam, oam_byte(front, 2), 1))
             }
-            Self::StationScroll => {
-                let [[x, y], bg2, bg3, bg4] = record.ppu.bg_scroll;
-                record.ppu.bg_scroll = [[x ^ 1, y], bg2, bg3, bg4];
-            }
+            Self::SwapOverlap(overlap) => with_oam(record, overlap.swapped(&record.oam)),
+            Self::PreviousOam => with_oam(record, previous.oam.to_vec()),
+            Self::StationAffine => with_ppu(record, station_affine(record.ppu)),
+            Self::StationScroll => with_ppu(record, station_scroll(record.ppu)),
         }
     }
 }
 
-fn change_dark_registers(record: &mut FrameRecord) {
+const fn m7_selected(ppu: PpuRegisters, mask: u8) -> PpuRegisters {
+    PpuRegisters {
+        m7sel: ppu.m7sel ^ mask,
+        ..ppu
+    }
+}
+
+const fn light_flipped(ppu: PpuRegisters) -> PpuRegisters {
+    PpuRegisters {
+        inidisp: ppu.inidisp ^ 0x80,
+        ..ppu
+    }
+}
+
+fn main_screen_flipped(ppu: PpuRegisters) -> PpuRegisters {
+    let [main, sub, main_window, sub_window] = ppu.screens;
+    PpuRegisters {
+        screens: [main ^ 0x10, sub, main_window, sub_window],
+        ..ppu
+    }
+}
+
+fn station_affine(ppu: PpuRegisters) -> PpuRegisters {
+    let [bg1, bg2, bg3, _] = ppu.bg_scroll;
+    PpuRegisters {
+        m7: [0; 6],
+        m7sel: ppu.m7sel ^ 0xc3,
+        bg_scroll: [bg1, bg2, bg3, [123, 123]],
+        ..ppu
+    }
+}
+
+fn station_scroll(ppu: PpuRegisters) -> PpuRegisters {
+    let [[x, y], bg2, bg3, bg4] = ppu.bg_scroll;
+    PpuRegisters {
+        bg_scroll: [[x ^ 1, y], bg2, bg3, bg4],
+        ..ppu
+    }
+}
+
+fn with_ppu(record: &FrameRecord, ppu: PpuRegisters) -> FrameRecord {
+    FrameRecord {
+        ppu,
+        ..record.clone()
+    }
+}
+
+fn with_oam(record: &FrameRecord, oam: Vec<u8>) -> FrameRecord {
+    FrameRecord {
+        oam: oam.into_boxed_slice(),
+        ..record.clone()
+    }
+}
+
+fn flipped(oam: &[u8], at: usize, mask: u8) -> Vec<u8> {
+    oam.iter()
+        .enumerate()
+        .map(|(index, &byte)| if index == at { byte ^ mask } else { byte })
+        .collect()
+}
+
+fn dark_registers(record: &FrameRecord) -> FrameRecord {
     let previous = record.ppu;
     let [_, sub, main_window, sub_window] = previous.screens;
-    record.ppu = PpuRegisters {
-        inidisp: record.ppu.inidisp ^ 0x0f,
-        bgmode: record.ppu.bgmode ^ 3,
-        screens: [0, sub, main_window, sub_window],
-        m7: [0; 6],
-        m7sel: record.ppu.m7sel ^ 0xc3,
-        ..previous
-    };
-    record.oam = Box::default();
+    FrameRecord {
+        ppu: PpuRegisters {
+            inidisp: previous.inidisp ^ 0x0f,
+            bgmode: previous.bgmode ^ 3,
+            screens: [0, sub, main_window, sub_window],
+            m7: [0; 6],
+            m7sel: previous.m7sel ^ 0xc3,
+            ..previous
+        },
+        oam: Box::default(),
+        ..record.clone()
+    }
 }
 
 enum ExpectedPicture {
@@ -295,9 +354,21 @@ struct OverlappingDraws {
 }
 
 impl OverlappingDraws {
-    fn swap(&self, oam: &mut [u8]) {
-        for byte in 0..4 {
-            oam.swap(oam_byte(self.front, byte), oam_byte(self.back, byte));
+    fn swapped(&self, oam: &[u8]) -> Vec<u8> {
+        (0..oam.len())
+            .map(|index| oam_byte(self.partner(index / 4), index % 4))
+            .map(|source| oam.get(source).copied().expect("both draws lie inside OAM"))
+            .collect()
+    }
+
+    fn partner(&self, lane: usize) -> usize {
+        match [self.front, self.back]
+            .into_iter()
+            .position(|draw| draw == lane)
+        {
+            Some(0) => self.back,
+            Some(_) => self.front,
+            None => lane,
         }
     }
 }

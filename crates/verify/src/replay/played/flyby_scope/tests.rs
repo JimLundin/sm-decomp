@@ -26,7 +26,7 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
             |_, fields, held| history.check(&fields, held),
         )
         .unwrap();
-        assert!(history.turns_changed > 0);
+        assert_ne!(history.turns_changed, 0);
         let settled_room = run.view().unwrap();
         let settled = settled_room.state.clone();
         let settled_drawing = ridley::flyby::published(&settled_room.video.video).unwrap();

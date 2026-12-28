@@ -4,9 +4,10 @@ use render::light::{Level, ScreenLight};
 use super::{PREPARING, enemy_tiles_written, source};
 
 fn mirror(value: u8) -> Vec<u8> {
-    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x100));
-    wram[0x51] = value;
-    wram
+    std::iter::repeat_n(0, 0x51)
+        .chain([value])
+        .chain(std::iter::repeat_n(0, 0x100 - 0x52))
+        .collect()
 }
 
 #[test]
