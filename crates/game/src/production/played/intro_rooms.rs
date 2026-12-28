@@ -605,11 +605,12 @@ fn advance_scoped(
         state.continues();
     }
     if input.cut.is_unfinished() {
-        return Ok(None);
+        Ok(None)
+    } else {
+        let turn = state.first_turn(input, super::frame::parity(*finished_frames), environment)?;
+        *finished_frames = types::bounded::add_words(*finished_frames, 1).value.get();
+        Ok(Some(turn))
     }
-    let turn = state.first_turn(input, super::frame::parity(*finished_frames), environment)?;
-    *finished_frames = types::bounded::add_words(*finished_frames, 1).value.get();
-    Ok(Some(turn))
 }
 
 #[cfg(test)]
