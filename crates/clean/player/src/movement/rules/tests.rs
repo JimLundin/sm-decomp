@@ -32,6 +32,10 @@ fn authored_bounce_rules_require_each_active_count_once() {
         text.replace(r#"at = "Once""#, r#"at = "Twice""#),
         text.replace(r#"at = "Once""#, ""),
     ] {
-        assert!(toml::from_str::<MovementRules>(&invalid).is_err());
+        assert_ne!(
+            toml::from_str::<MovementRules>(&invalid).err(),
+            None,
+            "invalid bounce counts"
+        );
     }
 }

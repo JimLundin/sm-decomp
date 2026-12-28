@@ -320,7 +320,11 @@ fn a_cues_occasions_share_one_checked_queue() {
     ] {
         assert_eq!(EffectBank::new(rows), Err(error));
         let saved = toml::to_string(&BTreeMap::from([("bank", rows)])).unwrap();
-        assert!(toml::from_str::<BTreeMap<String, EffectBank>>(&saved).is_err());
+        assert_ne!(
+            toml::from_str::<BTreeMap<String, EffectBank>>(&saved).err(),
+            None,
+            "invalid effect bank"
+        );
     }
 
     let bank = EffectBank::new([touchdown, usual]).unwrap();

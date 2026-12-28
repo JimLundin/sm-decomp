@@ -542,9 +542,21 @@ fn an_arrival_requires_its_source_and_at_least_one_entry() {
     "#;
     let source = r#"source = "constructed""#;
     let entries = r#"entries = ["PictureBrightens"]"#;
-    assert!(toml::from_str::<Vector>(&format!("{frame}{source}\n{entries}")).is_ok());
-    assert!(toml::from_str::<Vector>(&format!("{frame}{entries}")).is_err());
-    assert!(toml::from_str::<Vector>(&format!("{frame}{source}\nentries = []")).is_err());
+    assert_eq!(
+        toml::from_str::<Vector>(&format!("{frame}{source}\n{entries}")).err(),
+        None,
+        "complete arrival"
+    );
+    assert_ne!(
+        toml::from_str::<Vector>(&format!("{frame}{entries}")).err(),
+        None,
+        "arrival without a source"
+    );
+    assert_ne!(
+        toml::from_str::<Vector>(&format!("{frame}{source}\nentries = []")).err(),
+        None,
+        "arrival without entries"
+    );
 }
 
 fn restored(state: ArrivalState) -> ArrivalState {

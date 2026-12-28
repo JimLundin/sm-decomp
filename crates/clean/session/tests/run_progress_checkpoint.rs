@@ -150,8 +150,9 @@ fn checkpoint_loading_checks_energy_and_zebetite_bounds() {
         let Some(invalid) = with_integer(&checkpoint, tables, key, bound) else {
             panic!("no {tables:?} {key} in the checkpoint:\n{checkpoint}");
         };
-        assert!(
-            toml::from_str::<Progress>(&invalid).is_err(),
+        assert_ne!(
+            toml::from_str::<Progress>(&invalid).err(),
+            None,
             "accepted {tables:?} {key}"
         );
     }

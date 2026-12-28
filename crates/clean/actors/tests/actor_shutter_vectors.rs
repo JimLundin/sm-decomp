@@ -365,7 +365,11 @@ fn every_shutter_vector_matches_the_model() -> Result<(), Box<dyn std::error::Er
 
 #[test]
 fn an_unknown_key_is_refused() {
-    assert!(toml::from_str::<Suite>("vector = []\nunknown = true").is_err());
+    assert_ne!(
+        toml::from_str::<Suite>("vector = []\nunknown = true").err(),
+        None,
+        "unexpected suite key accepted"
+    );
 }
 
 fn colour_sets() -> PopulationColourSets {
@@ -634,5 +638,5 @@ fn a_checkpoint_holding_more_shutters_than_the_slot_is_refused() {
         .split_once("[[actors.shutters]]")
         .expect("the occupant saves as a table");
     let two = format!("{one}\n[[actors.shutters]]{shutter}");
-    assert!(toml::from_str::<Checkpoint>(&two).is_err(), "{two}");
+    assert_ne!(toml::from_str::<Checkpoint>(&two).err(), None, "{two}");
 }

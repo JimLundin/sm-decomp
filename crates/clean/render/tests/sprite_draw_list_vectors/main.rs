@@ -679,7 +679,11 @@ kind = "explicit"
 rows = ["missing_layer"]
 dropped = [0]
 "#;
-    assert!(toml::from_str::<ExpectedOutcomes>(mixed).is_err());
+    assert_ne!(
+        toml::from_str::<ExpectedOutcomes>(mixed).err(),
+        None,
+        "mixed outcome forms"
+    );
 }
 
 #[test]
@@ -724,9 +728,10 @@ fn an_order_naming_a_layer_twice_cannot_be_built() {
         None,
         "SpriteFrameOrder::new(Vec::from([SpriteLayer::Samus, SpriteLayer::Samus])) must be None"
     );
-    assert!(
-        toml::from_str::<BTreeMap<String, SpriteFrameOrder>>(r#"order = ["samus", "samus"]"#)
-            .is_err()
+    assert_ne!(
+        toml::from_str::<BTreeMap<String, SpriteFrameOrder>>(r#"order = ["samus", "samus"]"#).err(),
+        None,
+        "duplicate layer accepted"
     );
     let samus_first = Vec::from([SpriteLayer::Samus, SpriteLayer::SceneObjects]);
     assert_eq!(

@@ -1385,7 +1385,11 @@ fn recorded_observations_require_a_row_and_frames() {
         "row = \"any-power-on\"\nframes = []\n",
         "frames = [0]\n",
     ] {
-        assert!(toml::from_str::<Vector>(&format!("{header}{observation}")).is_err());
+        assert_ne!(
+            toml::from_str::<Vector>(&format!("{header}{observation}")).err(),
+            None,
+            "incomplete observation"
+        );
     }
     let vector: Vector =
         toml::from_str(&format!("{header}row = \"any-power-on\"\nframes = [0]\n")).unwrap();

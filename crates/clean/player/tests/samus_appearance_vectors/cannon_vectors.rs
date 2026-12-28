@@ -358,8 +358,9 @@ fn every_cannon_history() {
 fn strict_cannon_parser_rejects_unknown_fields_and_names() {
     let text = "id='test'\nsource='constructed'\nentries=[]\ninitial_delay=0\nsteps=[{kind='draw',expected_delay=0,expected_may_follow='Ready'}]";
     let refused = "expected the parser to refuse it";
-    assert!(
-        toml::from_str::<CannonHistory>(text).is_ok(),
+    assert_eq!(
+        toml::from_str::<CannonHistory>(text).err(),
+        None,
         "expected a well-formed history to read"
     );
     assert_eq!(

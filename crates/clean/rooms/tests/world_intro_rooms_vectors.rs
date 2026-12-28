@@ -182,7 +182,11 @@ fn a_backed_cell_requires_its_own_mark() {
     let input = vector_file::read("world-intro-rooms").unwrap();
     let missing = input.replacen(", mark = { Number = 1 }", "", 1);
     assert_ne!(missing, input);
-    assert!(toml::from_str::<File>(&missing).is_err());
+    assert_ne!(
+        toml::from_str::<File>(&missing).err(),
+        None,
+        "missing cell mark"
+    );
 }
 
 #[derive(Deserialize)]

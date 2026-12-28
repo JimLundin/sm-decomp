@@ -598,6 +598,14 @@ fn a_helmet_turn_starts_with_its_full_count_and_expires_at_one() {
     let text = toml::to_string(&SavedTurn { turn }).unwrap();
     assert_eq!(text.trim(), "turn = 255");
     assert_eq!(toml::from_str::<SavedTurn>(&text).unwrap().turn, turn);
-    assert!(toml::from_str::<SavedTurn>("turn = 0").is_err());
-    assert!(toml::from_str::<SavedTurn>("turn = 256").is_err());
+    assert_ne!(
+        toml::from_str::<SavedTurn>("turn = 0").err(),
+        None,
+        "zero helmet turns"
+    );
+    assert_ne!(
+        toml::from_str::<SavedTurn>("turn = 256").err(),
+        None,
+        "helmet count overflows"
+    );
 }

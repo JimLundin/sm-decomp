@@ -389,7 +389,11 @@ impl RefusedBaby {
             SavedForm::Settled => {
                 let index = self.figure().step(program).unwrap();
                 let saved = format!("cursor = {{ Settled = {} }}", index.0);
-                assert!(toml::from_str::<Baby>(&saved).is_err(), "admitted {self:?}");
+                assert_ne!(
+                    toml::from_str::<Baby>(&saved).err(),
+                    None,
+                    "admitted {self:?}"
+                );
             }
             SavedForm::New => self.check_new(content),
         }
@@ -398,7 +402,11 @@ impl RefusedBaby {
     fn check_new(&self, content: &RidleyContent) {
         if let Some(hold) = self.hold {
             let saved = format!("hold = {hold}");
-            assert!(toml::from_str::<Baby>(&saved).is_err(), "admitted {self:?}");
+            assert_ne!(
+                toml::from_str::<Baby>(&saved).err(),
+                None,
+                "admitted {self:?}"
+            );
             return;
         }
         let ridley = CeresRidley {

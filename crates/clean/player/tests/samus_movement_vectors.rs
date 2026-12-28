@@ -2655,7 +2655,11 @@ fn a_ring_grant_refuses_unknown_or_incomplete_offers() {
         "bogus = 1",
         "side = 'Left'\ntime = 7\nbogus = 1",
     ] {
-        assert!(toml::from_str::<RingGrant>(invalid).is_err(), "{invalid}");
+        assert_ne!(
+            toml::from_str::<RingGrant>(invalid).err(),
+            None,
+            "{invalid}"
+        );
     }
 }
 
@@ -2998,11 +3002,12 @@ fn an_unknown_key_or_name_is_refused() {
         refuses_every_unknown_key::<PoseStep>(STEP_TABLES, STEP_MARKS),
         "a pose step's"
     );
-    assert!(
+    assert_ne!(
         toml::from_str::<VectorFile>(
             "vector = []\npose_step = []\ndistance_history = []\njump_history = []\nbogus = 1\n"
         )
-        .is_err(),
+        .err(),
+        None,
         "the file's key"
     );
     let known = with_unknown_key(EVERY_TABLE, TABLES, None);
@@ -3013,11 +3018,15 @@ fn an_unknown_key_or_name_is_refused() {
     {
         let text = known.replacen(name, unknown, 1);
         assert_ne!(text, known, "{name} is in the vector");
-        assert!(toml::from_str::<Vector>(&text).is_err(), "{unknown} read");
+        assert_ne!(
+            toml::from_str::<Vector>(&text).err(),
+            None,
+            "{unknown} read"
+        );
     }
     let step = with_unknown_key(STEP_TABLES, STEP_MARKS, None);
     let met = step.replace("\"nothing\"", "\"nothing_at_all\"");
-    assert!(toml::from_str::<PoseStep>(&met).is_err(), "a met read");
+    assert_ne!(toml::from_str::<PoseStep>(&met).err(), None, "a met read");
 }
 
 const REFUSED_TABLES: &str = r#"
@@ -3060,7 +3069,7 @@ fn a_refusal_refuses_unknown_keys_and_names() {
     ] {
         let unknown = text.replacen(from, to, 1);
         assert_ne!(&unknown, text, "{from} is in the vector");
-        assert!(toml::from_str::<Vector>(&unknown).is_err(), "{to} read");
+        assert_ne!(toml::from_str::<Vector>(&unknown).err(), None, "{to} read");
     }
 }
 
@@ -3094,14 +3103,19 @@ fn distance_tables_refuse_unknown_or_missing_values() {
     ] {
         let unknown = known.replace(from, to);
         assert_ne!(unknown, known);
-        assert!(
-            toml::from_str::<DistanceHistory>(&unknown).is_err(),
+        assert_ne!(
+            toml::from_str::<DistanceHistory>(&unknown).err(),
+            None,
             "{unknown}"
         );
     }
     let movement = with_unknown_key(EVERY_TABLE, TABLES, None);
     let missing = movement.replace(", down = { sign = \"Positive\", size = 0x0000_0000 }", "");
-    assert!(toml::from_str::<Vector>(&missing).is_err());
+    assert_ne!(
+        toml::from_str::<Vector>(&missing).err(),
+        None,
+        "missing distance"
+    );
 }
 
 #[test]
@@ -3231,7 +3245,11 @@ fn every_firing_direction_is_published_and_checkpointed_unchanged() {
 fn firing_content_and_expectations_are_strict() {
     let known = with_unknown_key(EVERY_TABLE, TABLES, None);
     for field in ["cannon_heading", "previous_cannon_heading"] {
-        assert!(toml::from_str::<Vector>(&format!("{known}{field} = \"Upward\"\n")).is_err());
+        assert_ne!(
+            toml::from_str::<Vector>(&format!("{known}{field} = \"Upward\"\n")).err(),
+            None,
+            "accepted {field}"
+        );
     }
     for invalid in [r#""none""#, r#""Right""#, r#"{ Present = "Upward" }"#] {
         assert_eq!(
@@ -3398,7 +3416,11 @@ fn new_output_tables_and_names_are_strict() {
         "cinematic_active = false",
         "cinematic_active = true",
     ] {
-        assert!(toml::from_str::<Vector>(&format!("{known}{field}\n")).is_err());
+        assert_ne!(
+            toml::from_str::<Vector>(&format!("{known}{field}\n")).err(),
+            None,
+            "accepted {field}"
+        );
     }
 }
 
@@ -4814,14 +4836,19 @@ fn a_creation_or_a_stand_refuses_unknown_or_missing_parts() {
     for &TextEdit { from, to } in REFUSED_CREATION_EDITS {
         let unknown = known.replacen(from, to, 1);
         assert_ne!(unknown, known, "{from} is in the creation");
-        assert!(
-            toml::from_str::<CreatedVector>(&unknown).is_err(),
+        assert_ne!(
+            toml::from_str::<CreatedVector>(&unknown).err(),
+            None,
             "{unknown}"
         );
     }
     for &TextEdit { from, to } in ACCEPTED_CREATION_EDITS {
         let other = known.replacen(from, to, 1);
-        assert!(toml::from_str::<CreatedVector>(&other).is_ok(), "{other}");
+        assert_eq!(
+            toml::from_str::<CreatedVector>(&other).err(),
+            None,
+            "{other}"
+        );
     }
     let made: CreatedVector = toml::from_str(&known).unwrap();
     assert!(

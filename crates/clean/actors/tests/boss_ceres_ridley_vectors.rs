@@ -3253,7 +3253,11 @@ fn warning_tail_and_puff_load_and_save_their_checked_numbers() {
         ("puff = 7", "puff = 0"),
         ("puff = 7", "puff = 8"),
     ] {
-        assert!(toml::from_str::<Stored>(&saved.replace(valid, invalid)).is_err());
+        assert_ne!(
+            toml::from_str::<Stored>(&saved.replace(valid, invalid)).err(),
+            None,
+            "accepted {invalid}"
+        );
     }
 }
 

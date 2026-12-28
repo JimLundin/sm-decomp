@@ -244,7 +244,11 @@ fn every_vector_runs_through_the_store() -> Result<(), Box<dyn std::error::Error
 
 #[test]
 fn vector_schema_rejects_unknown_keys() {
-    assert!(toml::from_str::<Suite>("vector = []\nunknown = 1").is_err());
+    assert_ne!(
+        toml::from_str::<Suite>("vector = []\nunknown = 1").err(),
+        None,
+        "unexpected suite key accepted"
+    );
 }
 
 #[test]

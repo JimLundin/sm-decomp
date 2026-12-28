@@ -56,5 +56,9 @@ fn every_vector_runs() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn vector_schema_rejects_unknown_keys() {
-    assert!(toml::from_str::<Suite>("vector = []\nshaft_picture = []\nunknown = true").is_err());
+    assert_ne!(
+        toml::from_str::<Suite>("vector = []\nshaft_picture = []\nunknown = true").err(),
+        None,
+        "unexpected suite key accepted"
+    );
 }

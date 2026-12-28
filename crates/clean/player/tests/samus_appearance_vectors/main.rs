@@ -1162,10 +1162,18 @@ fn clip_rows_and_poses_require_structured_input() {
         "steps = [{ Show = { hold = 0 } }]",
         "steps = [{ Family = { Again = 256 } }]",
     ] {
-        assert!(toml::from_str::<ClipTable>(bad).is_err());
+        assert_ne!(
+            toml::from_str::<ClipTable>(bad).err(),
+            None,
+            "malformed clip rows"
+        );
     }
     let clip: ClipTable =
         toml::from_str("steps = [{ Show = { hold = 7 } }, { Family = { Again = 0 } }]").unwrap();
     assert_eq!(clip.steps.len(), 2);
-    assert!(toml::from_str::<VectorInputs>(r#"pose = "Upright Running Right Forward""#).is_err());
+    assert_ne!(
+        toml::from_str::<VectorInputs>(r#"pose = "Upright Running Right Forward""#).err(),
+        None,
+        "pose needs structured input"
+    );
 }

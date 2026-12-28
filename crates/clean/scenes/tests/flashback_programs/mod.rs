@@ -381,13 +381,21 @@ where
 #[test]
 fn each_picture_step_needs_an_input_and_an_observation() {
     let row = "inputs = {}\nexpect = { Draw = [] }";
-    assert!(toml::from_str::<Opportunity>(row).is_ok());
+    assert_eq!(
+        toml::from_str::<Opportunity>(row).err(),
+        None,
+        "complete picture step"
+    );
     for broken in [
         "inputs = {}",
         "expect = { Draw = [] }",
         "inputs = {}\nexpect = {}",
     ] {
-        assert!(toml::from_str::<Opportunity>(broken).is_err());
+        assert_ne!(
+            toml::from_str::<Opportunity>(broken).err(),
+            None,
+            "invalid picture step"
+        );
     }
 }
 

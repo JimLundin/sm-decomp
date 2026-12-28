@@ -18,6 +18,10 @@ fn sparse_indices_are_bytes_and_each_has_one_value() {
             .is_empty()
     );
     for bad in ["[[1, 1], [1, 2]]", "[[256, 9]]", "[[-1, 3]]", "[[1]]"] {
-        assert!(toml::from_str::<Row>(&format!("slots = {bad}")).is_err());
+        assert_ne!(
+            toml::from_str::<Row>(&format!("slots = {bad}")).err(),
+            None,
+            "invalid sparse indices"
+        );
     }
 }

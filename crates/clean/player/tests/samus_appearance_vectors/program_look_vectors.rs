@@ -540,8 +540,9 @@ fn saved_progress_rejects_out_of_range_and_unrelated_cursor_state() {
             laps_left: before.laps_left,
         };
         let saved = toml::to_string(&raw).expect("expected a save with a raw cursor");
-        assert!(
-            toml::from_str::<player::appearance::Animation>(&saved).is_err(),
+        assert_ne!(
+            toml::from_str::<player::appearance::Animation>(&saved).err(),
+            None,
             "{cursor:?}"
         );
     }

@@ -2935,7 +2935,11 @@ fn authored_structures_refuse_unknown_cases() {
             .map(|record| record.kind),
         None
     );
-    assert!(toml::from_str::<IntroUpdateBefore>(r#"mode = { Update = "Hold" }"#).is_err());
+    assert_ne!(
+        toml::from_str::<IntroUpdateBefore>(r#"mode = { Update = "Hold" }"#).err(),
+        None,
+        "unexpected update case"
+    );
     assert_eq!(
         toml::from_str::<InputRecord>(r#"mode = "Hold""#)
             .ok()
@@ -2960,7 +2964,7 @@ fn authored_structures_refuse_unknown_cases() {
             .map(|record| record.sounds),
         None
     );
-    assert!(
+    assert_ne!(
         toml::from_str::<DrawBefore>(
             r#"
             flicker = "Even"
@@ -2968,7 +2972,9 @@ fn authored_structures_refuse_unknown_cases() {
             view = { Rotating = { Slot5 = [0, 0] } }
             "#,
         )
-        .is_err()
+        .err(),
+        None,
+        "unknown view slot"
     );
 }
 

@@ -212,8 +212,12 @@ fn named_gauge_and_warning_reject_contradictory_flags() {
         "shown_after = 12\ngauge = \"Held\"\ngauge_words = {:?}",
         [0; GAUGE_WORDS]
     );
-    assert!(toml::from_str::<Status>(&gauge).is_ok());
-    assert!(toml::from_str::<Status>(&format!("{gauge}\ngauge_redrawn = true")).is_err());
+    assert_eq!(toml::from_str::<Status>(&gauge).err(), None, "named gauge");
+    assert_ne!(
+        toml::from_str::<Status>(&format!("{gauge}\ngauge_redrawn = true")).err(),
+        None,
+        "extra gauge flag"
+    );
     let warning = r#"
         energy_whole = 12
         energy_fraction = 0
@@ -222,8 +226,14 @@ fn named_gauge_and_warning_reject_contradictory_flags() {
         warning = "On"
         warning_sound = "Start"
     "#;
-    assert!(toml::from_str::<Maintenance>(warning).is_ok());
-    assert!(
-        toml::from_str::<Maintenance>(&format!("{warning}\nwarning_enqueued = false")).is_err()
+    assert_eq!(
+        toml::from_str::<Maintenance>(warning).err(),
+        None,
+        "named warning"
+    );
+    assert_ne!(
+        toml::from_str::<Maintenance>(&format!("{warning}\nwarning_enqueued = false")).err(),
+        None,
+        "extra warning flag"
     );
 }

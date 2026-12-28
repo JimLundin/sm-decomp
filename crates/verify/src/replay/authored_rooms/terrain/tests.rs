@@ -35,14 +35,22 @@ fn terrain_geometry_rejects_mixed_and_unknown_fields() {
         format!("{CEILING}\nfactor = 2"),
         STEPPED.to_owned(),
     ] {
-        assert!(toml::from_str::<Geometry>(&geometry).is_ok(), "{geometry}");
+        assert_eq!(
+            toml::from_str::<Geometry>(&geometry).err(),
+            None,
+            "{geometry}"
+        );
     }
     for geometry in [
         format!("{FLOOR}\n{CEILING}\nfactor = 2"),
         format!("{FLOOR}\n{STEPPED}\nfactor = 2"),
         format!("{STEPPED}\nflor = 2"),
     ] {
-        assert!(toml::from_str::<Geometry>(&geometry).is_err(), "{geometry}");
+        assert_ne!(
+            toml::from_str::<Geometry>(&geometry).err(),
+            None,
+            "{geometry}"
+        );
     }
 }
 
@@ -52,13 +60,17 @@ fn terrain_shapes_reject_mixed_and_unknown_fields() {
     let surface = "depths = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]\nfactor = 2";
     let square = r#"square = ["Open", "Solid", "Open", "Solid"]"#;
     for shape in [surface, square] {
-        assert!(toml::from_str::<Shape>(&format!("{key}\n{shape}")).is_ok());
+        assert_eq!(
+            toml::from_str::<Shape>(&format!("{key}\n{shape}")).err(),
+            None,
+            "complete terrain shape"
+        );
     }
     for shape in [
         format!("{key}\n{surface}\n{square}"),
         format!("{key}\n{square}\nfactor = 2"),
     ] {
-        assert!(toml::from_str::<Shape>(&shape).is_err(), "{shape}");
+        assert_ne!(toml::from_str::<Shape>(&shape).err(), None, "{shape}");
     }
 }
 
@@ -69,7 +81,11 @@ fn terrain_stages_reject_mixed_and_unknown_fields() {
     let restore =
         format!("fresh = {{ meets = {{ {STEPPED} }} }}\nat = [0, 0]\nrestore = \"Requested\"");
     for action in [&replace, &restore] {
-        assert!(toml::from_str::<Stage>(&format!("{stage}\n{action}")).is_ok());
+        assert_eq!(
+            toml::from_str::<Stage>(&format!("{stage}\n{action}")).err(),
+            None,
+            "complete terrain stage"
+        );
     }
     for action in [
         format!("{replace}\n{restore}"),
@@ -78,8 +94,9 @@ fn terrain_stages_reject_mixed_and_unknown_fields() {
         replace.replacen("{ at = [0, 0],", "{ at = [0, 0], extra = true,", 1),
         restore.replacen("{ meets =", "{ extra = true, meets =", 1),
     ] {
-        assert!(
-            toml::from_str::<Stage>(&format!("{stage}\n{action}")).is_err(),
+        assert_ne!(
+            toml::from_str::<Stage>(&format!("{stage}\n{action}")).err(),
+            None,
             "{action}"
         );
     }

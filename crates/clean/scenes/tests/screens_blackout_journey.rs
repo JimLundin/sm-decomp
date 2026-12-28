@@ -366,7 +366,11 @@ fn a_prepared_wait_pass_survives_a_restore() {
 fn out_of_range_values_are_refused() {
     assert_eq!(WaitPasses::new(0), None);
     assert_eq!(WaitPasses::new(61), None);
-    assert!(toml::from_str::<BlackoutState>("x").is_err());
+    assert_ne!(
+        toml::from_str::<BlackoutState>("x").err(),
+        None,
+        "invalid blackout state"
+    );
 }
 
 #[test]
@@ -396,7 +400,11 @@ fn saved_ordinary_hud_names_minimap_turn_and_power() {
             let named = format!("{field} = \"{value}\"");
             assert!(encoded.contains(&named));
             let former = encoded.replace(&named, &format!("{field} = true"));
-            assert!(toml::from_str::<OrdinaryHudInputs>(&former).is_err());
+            assert_ne!(
+                toml::from_str::<OrdinaryHudInputs>(&former).err(),
+                None,
+                "former HUD fields"
+            );
         }
     }
 }

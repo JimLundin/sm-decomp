@@ -721,8 +721,16 @@ fn every_vector_passes() {
 
 #[test]
 fn vectors_require_an_observation_or_only_a_refusal() {
-    assert!(toml::from_str::<Expected>("").is_err());
-    assert!(toml::from_str::<Expected>("result = 'Unsupported'\nphase = 'Ready'").is_err());
+    assert_ne!(
+        toml::from_str::<Expected>("").err(),
+        None,
+        "empty expectation"
+    );
+    assert_ne!(
+        toml::from_str::<Expected>("result = 'Unsupported'\nphase = 'Ready'").err(),
+        None,
+        "refusal and phase together"
+    );
     assert!(matches!(
         toml::from_str::<Expected>("uploaded = []").unwrap(),
         Expected::Observed(_)
@@ -753,6 +761,10 @@ fn sprite_progress_requires_current_bounded_fields() {
         "length = 6\naccepted = 6\ncontent = 'SpriteGraphics'",
         "length = 6\naccepted = 6\ndestination = 'SpritePage'",
     ] {
-        assert!(toml::from_str::<LoadPhase>(&format!("[Sprites]\n{invalid}")).is_err());
+        assert_ne!(
+            toml::from_str::<LoadPhase>(&format!("[Sprites]\n{invalid}")).err(),
+            None,
+            "invalid sprite progress"
+        );
     }
 }

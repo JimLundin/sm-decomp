@@ -512,6 +512,10 @@ fn incomplete_countdown_cases_are_refused() {
         "writes = [{ slot = 3, column = 4, colour = 8 }]",
     ] {
         let input = format!("id = 'incomplete'\nentries = ['CountdownInTheSharedPicture']\n{bad}");
-        assert!(toml::from_str::<CountdownVector>(&input).is_err(), "{bad}");
+        assert_ne!(
+            toml::from_str::<CountdownVector>(&input).err(),
+            None,
+            "{bad}"
+        );
     }
 }

@@ -25,8 +25,9 @@ fn audio_flags_reject_old_scalar_values_and_numeric_wrappers() -> Result<(), tom
         "field = \"mix.echo_enabled\"\nvalue = true",
         "field = \"mix.echo_enabled\"\nvalue = \"Enabled\"",
     ] {
-        assert!(
-            toml::from_str::<SemanticObservation>(text).is_err(),
+        assert_ne!(
+            toml::from_str::<SemanticObservation>(text).err(),
+            None,
             "{text}"
         );
     }

@@ -209,7 +209,7 @@ fn partial_picture_offers_are_rejected() {
         r#"back_preparation = { kind = "shaft_slide", view = [0, 0], quake = [0, 0] }"#,
     ] {
         let cut = format!("destination_form = \"Tiled\"\n{offer}");
-        assert!(toml::from_str::<Cut>(&cut).is_err(), "{offer}");
+        assert_ne!(toml::from_str::<Cut>(&cut).err(), None, "{offer}");
     }
 }
 

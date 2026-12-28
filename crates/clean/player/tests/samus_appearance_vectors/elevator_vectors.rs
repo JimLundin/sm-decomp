@@ -493,7 +493,19 @@ fn elevator_body_vectors() {
 #[test]
 fn elevator_reader_rejects_unknown_keys() {
     let recorded = "id='test'\nsource='cut'\nentries=[]\nlook=['Left',0]\ncentre=[0,0]\norigin=[0,0]\npiece_counts=[4,3]";
-    assert!(toml::from_str::<ElevatorVector>(recorded).is_ok());
-    assert!(toml::from_str::<ElevatorVector>(&format!("{recorded}\nunknown=1")).is_err());
-    assert!(toml::from_str::<Rows>("UpperFirst='Strip'\nUnknown='Strip'").is_err());
+    assert_eq!(
+        toml::from_str::<ElevatorVector>(recorded).err(),
+        None,
+        "recorded elevator vector"
+    );
+    assert_ne!(
+        toml::from_str::<ElevatorVector>(&format!("{recorded}\nunknown=1")).err(),
+        None,
+        "unknown elevator key"
+    );
+    assert_ne!(
+        toml::from_str::<Rows>("UpperFirst='Strip'\nUnknown='Strip'").err(),
+        None,
+        "unknown row name"
+    );
 }

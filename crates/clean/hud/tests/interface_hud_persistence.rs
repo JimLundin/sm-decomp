@@ -507,7 +507,11 @@ fn saved_grid_membership_requires_named_cases() {
         toml::from_str::<Grid<Membership, 2, 1>>(&toml::to_string(&membership).unwrap()).unwrap(),
         membership
     );
-    assert!(toml::from_str::<Grid<Membership, 2, 1>>("rows = [[false, true]]").is_err());
+    assert_ne!(
+        toml::from_str::<Grid<Membership, 2, 1>>("rows = [[false, true]]").err(),
+        None,
+        "membership needs a named case"
+    );
 }
 
 #[test]
@@ -531,6 +535,14 @@ fn saved_item_eligibility_keeps_the_selection_independent() {
         let saved = toml::to_string(&answer).unwrap();
         assert_eq!(toml::from_str::<ItemControlAnswer>(&saved).unwrap(), answer);
     }
-    assert!(toml::from_str::<ItemControlAnswer>("eligibility = false").is_err());
-    assert!(toml::from_str::<ItemControlAnswer>("eligible = true").is_err());
+    assert_ne!(
+        toml::from_str::<ItemControlAnswer>("eligibility = false").err(),
+        None,
+        "eligibility needs a selection"
+    );
+    assert_ne!(
+        toml::from_str::<ItemControlAnswer>("eligible = true").err(),
+        None,
+        "eligibility needs a selection"
+    );
 }

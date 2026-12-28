@@ -720,7 +720,11 @@ impl InvalidRestore {
             VentPhase::Playing(cursor)
         );
         let wait = format!("{phase} = {}", self.hold);
-        assert!(toml::from_str::<VentPhase>(&wait).is_ok());
+        assert_eq!(
+            toml::from_str::<VentPhase>(&wait).err(),
+            None,
+            "valid wait cursor"
+        );
         let saved = format!("{wait}\n{active}");
         toml::from_str::<VentPhase>(&saved).is_ok()
     }

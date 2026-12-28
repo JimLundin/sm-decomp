@@ -281,7 +281,11 @@ fn leaving_snapshots_keep_their_numeric_count() {
 
     let invalid =
         "stage = { Leaving = { countdown = 32768, next_dim = 2 } }\nscreen = { Lit = 15 }";
-    assert!(toml::from_str::<TitleState>(invalid).is_err());
+    assert_ne!(
+        toml::from_str::<TitleState>(invalid).err(),
+        None,
+        "title countdown out of range"
+    );
 }
 
 #[test]

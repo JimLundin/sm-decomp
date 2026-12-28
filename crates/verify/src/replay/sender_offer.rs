@@ -734,7 +734,11 @@ fn named_sender_permission_rejects_a_legacy_disable_flag() {
         toml::from_str::<Offer>(input).unwrap().current,
         OfferCurrent::ENABLED
     );
-    assert!(toml::from_str::<Offer>(&format!("{input}\ndisabled = true")).is_err());
+    assert_ne!(
+        toml::from_str::<Offer>(&format!("{input}\ndisabled = true")).err(),
+        None,
+        "obsolete sender flag"
+    );
 }
 
 #[test]
