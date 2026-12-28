@@ -14,15 +14,20 @@ use std::time::Instant;
 use crate::measure::word;
 use std::io::Write;
 
-fn line(message: std::fmt::Arguments<'_>) -> Result<(), String> {
-    output(format_args!("{message}\n"))
+enum Output {
+    Line,
+    Report,
 }
 
-fn output(message: std::fmt::Arguments<'_>) -> Result<(), String> {
-    std::io::stdout()
-        .lock()
-        .write_fmt(message)
+impl Output {
+    fn write_fmt(self, message: std::fmt::Arguments<'_>) -> Result<(), String> {
+        let mut out = std::io::stdout().lock();
+        match self {
+            Self::Line => writeln!(out, "{message}"),
+            Self::Report => out.write_fmt(message),
+        }
         .map_err(|error| error.to_string())
+    }
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>, String> {
@@ -101,17 +106,19 @@ impl MovieSaves {
         for target in save.seeds {
             let _ = std::fs::copy(&save.state, &target)
                 .map_err(|error| format!("{}: {error}", save.state.display()))?;
-            line(format_args!(
+            write!(
+                Output::Line,
                 "native seed {}: state after step {step}",
                 target.display()
-            ))?;
+            )?;
         }
         if let (Some(PendingRung { frame, record }), Some(plan)) = (save.rung, &mut self.cutting) {
             plan.ladder.add(frame, &record, &save.state)?;
-            line(format_args!(
+            write!(
+                Output::Line,
                 "rung {}",
                 plan.ladder.state_path(frame).display()
-            ))?;
+            )?;
         }
         Ok(())
     }
@@ -161,13 +168,14 @@ impl MovieSaves {
 fn show_lag(mismatches: &mut usize, detail: &str) -> Result<(), String> {
     *mismatches = mismatches.strict_add(1);
     if *mismatches <= 40 {
-        line(format_args!("{detail}"))?;
+        write!(Output::Line, "{detail}")?;
     }
     Ok(())
 }
 
 fn show_trace(frame: usize, record: &FrameRecord) -> Result<(), String> {
-    line(format_args!(
+    write!(
+        Output::Line,
         "trace {frame}: state {:04x} door {:04x} wait {:?} cut {:?} hdmaen {:02x} dmap {:02x?}",
         word(&record.wram, 0x0998)?,
         word(&record.wram, 0x099c)?,
@@ -180,12 +188,16 @@ fn show_trace(frame: usize, record: &FrameRecord) -> Result<(), String> {
             .iter()
             .map(|channel| channel[0])
             .collect::<Vec<u8>>()
-    ))?;
+    )?;
     for hit in &record.hits {
-        line(format_args!(
+        write!(
+            Output::Line,
             "  hit {:08x} {} {} {:02x?}",
-            hit.pc, hit.beam.v, hit.beam.h, hit.peek
-        ))?;
+            hit.pc,
+            hit.beam.v,
+            hit.beam.h,
+            hit.peek
+        )?;
     }
     Ok(())
 }
@@ -216,14 +228,15 @@ impl MovieTiming {
             ..
         } = self;
         let seconds = elapsed.as_secs_f64();
-        line(format_args!(
+        write!(
+            Output::Line,
             "frames {requested_frames} in {seconds:.2}s: {:.0} frames/s; NMIs without a joypad read {lag}, overrun NMIs {overrun}, frames without NMI {no_nmi}",
             frames_per_second(
                 u64::try_from(requested_frames.saturating_sub(first))
                     .map_err(|error| error.to_string())?,
                 seconds
             )
-        ))
+        )
     }
 
     fn report(
@@ -253,7 +266,8 @@ impl MovieTiming {
             && frame.is_multiple_of(watch.every)
         {
             let w = |address| word(&sample.wram, address);
-            line(format_args!(
+            write!(
+                Output::Line,
                 "watch {frame}: state {:04x} room {:04x} x {:04x} y {:04x} pose {:04x} hp {:04x} cut {:?} pad {:04x}",
                 w(0x0998)?,
                 w(0x079b)?,
@@ -263,7 +277,7 @@ impl MovieTiming {
                 w(0x09c2)?,
                 sample.cut,
                 sample.pad.0
-            ))?;
+            )?;
         }
         Ok(())
     }
@@ -322,14 +336,16 @@ fn movie_start(
                 let path = ladder.resume_path(rung)?;
                 resume.start = Start::State(read_file(&path)?);
                 resume.first = usize::try_from(rung).map_err(|_| "rung past the movie")?;
-                line(format_args!(
+                write!(
+                    Output::Line,
                     "from rung {} for step {target}",
                     path.display()
-                ))?;
+                )?;
             }
-            None => line(format_args!(
+            None => write!(
+                Output::Line,
                 "no rung at or before step {target}: from power-on"
-            ))?,
+            )?,
         }
     }
     Ok(resume)
@@ -487,16 +503,17 @@ fn derive_seed(arguments: &[String]) -> Result<(), String> {
     let derived = step(&NativeSeed::read(destination)?)?;
     for &word in &seed.words {
         let kept = SeedWrite::compare(word, &plain, &derived);
-        line(format_args!("{}", kept.report(word)))?;
+        write!(Output::Line, "{}", kept.report(word))?;
         if kept == SeedWrite::Lost {
             return Err(format!("${:05X} did not keep its write", word.offset));
         }
     }
-    line(format_args!(
+    write!(
+        Output::Line,
         "derived {}: every word kept at load; {} work-RAM bytes differ from the base after one step",
         destination.display(),
         differing(&derived, &plain)
-    ))?;
+    )?;
     Ok(())
 }
 
@@ -604,7 +621,7 @@ fn ladder_check(arguments: &[String]) -> Result<i32, String> {
         match verdict {
             Ok(parts) if parts.is_empty() => {
                 counts.count_equal();
-                line(format_args!("rung {from} -> {to}: equal ({seconds:.0}s)"))?;
+                write!(Output::Line, "rung {from} -> {to}: equal ({seconds:.0}s)")?;
             }
             Ok(parts) => {
                 counts.count_difference();
@@ -612,22 +629,24 @@ fn ladder_check(arguments: &[String]) -> Result<i32, String> {
                     .iter()
                     .map(|(part, bytes)| format!("{part} {bytes}"))
                     .collect();
-                line(format_args!(
+                write!(
+                    Output::Line,
                     "rung {from} -> {to}: different, bytes {} ({seconds:.0}s)",
                     descriptions.join(", ")
-                ))?;
+                )?;
             }
             Err(error) => {
                 counts.count_difference();
-                line(format_args!("rung {from} -> {to}: failed: {error}"))?;
+                write!(Output::Line, "rung {from} -> {to}: failed: {error}")?;
             }
         }
     }
     let LadderCounts { equal, different } = counts;
-    line(format_args!(
+    write!(
+        Output::Line,
         "ladder-check: {equal} equal, {different} different or failed, of {}",
         equal.strict_add(different)
-    ))?;
+    )?;
     Ok(i32::from(different > 0))
 }
 
@@ -685,7 +704,7 @@ fn ladder_rung(arguments: &[String]) -> Result<(), String> {
     match ladder.nearest(requested) {
         Some(rung) => {
             let path = ladder.resume_path(rung)?;
-            line(format_args!("{rung} {}", path.display()))?;
+            write!(Output::Line, "{rung} {}", path.display())?;
         }
         None => return Err(format!("no rung at or before frame {requested}")),
     }
@@ -746,9 +765,10 @@ impl WatchedWord {
         let Self { address, previous } = self;
         let value = word(wram, *address)?;
         if previous.replace(value) != Some(value) {
-            line(format_args!(
+            write!(
+                Output::Line,
                 "  {id} frame {frame}: ${address:04x}={value:#06x}"
-            ))?;
+            )?;
         }
         Ok(())
     }
@@ -801,10 +821,13 @@ impl CorpusWatch {
                 .map_err(|error| format!("{id}: cache: {error}"))?;
         }
         for hit in &record.hits {
-            line(format_args!(
+            write!(
+                Output::Line,
                 "  {id} frame {frame}: pc ${:06x} at {},{}",
-                hit.pc, hit.beam.v, hit.beam.h
-            ))?;
+                hit.pc,
+                hit.beam.v,
+                hit.beam.h
+            )?;
         }
         for watched in words {
             watched.observe(id, *frame, &record.wram)?;
@@ -830,7 +853,7 @@ impl CorpusTotals {
             self.pin_failure = Some(*pin);
         }
         self.failed = self.failed.strict_add(1);
-        line(format_args!("{id}: {error}"))
+        write!(Output::Line, "{id}: {error}")
     }
 
     fn success(&mut self, id: &str, run: &crate::corpus::RowRun) -> Result<(), String> {
@@ -838,7 +861,8 @@ impl CorpusTotals {
         self.ticks = self.ticks.strict_add(u64::from(run.ticks));
         self.frames = self.frames.strict_add(run.frames);
         self.seconds += run.seconds;
-        line(format_args!(
+        write!(
+            Output::Line,
             "{id}: {} ticks, {} frames, {} overrun, {} without NMI, {} cut with the NMI running, {:.0} frames/s",
             run.ticks,
             run.frames,
@@ -846,7 +870,7 @@ impl CorpusTotals {
             run.without_nmi,
             run.still_running,
             frames_per_second(run.frames, run.seconds)
-        ))?;
+        )?;
         Ok(())
     }
 
@@ -859,12 +883,13 @@ impl CorpusTotals {
             seconds,
             pin_failure,
         } = self;
-        line(format_args!("rows run {rows}, failed or not run {failed}"))?;
+        write!(Output::Line, "rows run {rows}, failed or not run {failed}")?;
         if rows > 0 {
-            line(format_args!(
+            write!(
+                Output::Line,
                 "{ticks} ticks, {frames} frames in {seconds:.1}s: {:.0} frames/s",
                 frames_per_second(frames, seconds)
-            ))?;
+            )?;
         }
         match (failed, pin_failure) {
             (0, _) => Ok(0),
@@ -950,10 +975,11 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
             let bytes = writer
                 .finish(row, emulator)
                 .map_err(|error| format!("{id}: cache: {error}"))?;
-            line(format_args!(
+            write!(
+                Output::Line,
                 "  {id} cache: {} frames, {bytes} bytes",
                 run.frames
-            ))?;
+            )?;
         }
         totals.success(id, &run)?;
     }
@@ -998,7 +1024,8 @@ fn trace(arguments: &[String]) -> Result<(), String> {
                     .take(12)
                     .map(|access| format!("{:?}{}={:02x}", access.kind, access.port, access.value))
                     .collect();
-                line(format_args!(
+                write!(
+                    Output::Line,
                     "frame {frame}: cut {:?} cpu {:02x}:{:04x} state {:04x} room {:04x} apu[{}] {}",
                     record.cut,
                     record.cpu.k,
@@ -1007,7 +1034,7 @@ fn trace(arguments: &[String]) -> Result<(), String> {
                     w(0x079b)?,
                     record.apu_log.len(),
                     apu.join(" ")
-                ))?;
+                )?;
             }
             frame = frame.strict_add(1);
             Ok(())
@@ -1043,9 +1070,9 @@ fn measure(arguments: &[String]) -> Result<(), String> {
             },
             &mut |record| measurements.frame(record),
         );
-        line(format_args!("### {id} (from its lsnes seed)"))?;
+        write!(Output::Line, "### {id} (from its lsnes seed)")?;
         let _ = result.map_err(|error| format!("{id}: {error}"))?;
-        output(format_args!("{}", measurements.report(&rom)))?;
+        write!(Output::Report, "{}", measurements.report(&rom))?;
     }
     Ok(())
 }

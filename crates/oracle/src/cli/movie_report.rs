@@ -121,10 +121,12 @@ impl SeedObserver {
     }
 
     pub(super) fn print_summary(&self) -> Result<(), String> {
-        super::line(format_args!(
+        write!(
+            super::Output::Line,
             "room seeds in the same room: {} of {}",
-            self.matched, self.checked
-        ))
+            self.matched,
+            self.checked
+        )
     }
 }
 
@@ -143,7 +145,7 @@ fn captured_seed(
         return Ok(None);
     };
     let comparison = seed_comparison(seed, observed, &capture, report_style)?;
-    super::output(format_args!("{}", comparison.report))?;
+    write!(super::Output::Report, "{}", comparison.report)?;
     Ok(Some(comparison.room))
 }
 
