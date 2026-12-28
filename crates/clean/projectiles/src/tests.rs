@@ -1,19 +1,20 @@
 use super::{
     Axis, BeamSpeed, BeamTurn, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame, ClipId,
-    Contact, ContactRefusal, ContactResponse, CueId, Damage, DrawView, EXHAUST_POSITIONS,
-    EffectOffer, Event, ExhaustAppearance, ExhaustFrame, ExhaustIntent, ExhaustPuff, ExhaustSlot,
-    FROZEN_HOLD, FiringDirection, FixedPosition, FlickerPhase, Frame, FrameHold, HELD_SPACING,
-    INITIAL_TRAIL, Inheritance, IntroFightTurn, IntroFightUpdate, IntroPictures, IntroPresentation,
-    MISSILE_PROTECTION, MISSILE_SPACING, MissileCandidate, MissileContent, MissileLaunch,
-    MissileRelease, MissileSelection, MissileSupply, MovementDistance, Muzzle, MuzzleAim,
-    MuzzleMotion, Offset, PROTECTION, Pair, PictureId, PictureIntent, PictureIntents,
-    PixelFraction, PowerBeam, PowerClipId, PowerTrailId, Radius, RoomScreens, Rules, SamusCentre,
-    ScreenCentre, ScreenOrigin, ShootButton, ShootPress, ShotBody, ShotConsumption, ShotCooldown,
-    ShotCount, ShotKind, ShotSlot, ShotState, SpacedWeaponsTurn, State, TrailAppearanceId,
-    UpdateInput, UpdateMode, WeaponContent, World, WrappingTimer, accelerate, burst, cannon_origin,
-    contact_response, edge_geometry, encounter_hit, inherited_motion, intro_pictures,
-    intro_presentation, is_lifetime_visible, missile_travel, pictures, prepare_shot, remove_shot,
-    space_discovery_release, update_clip, update_spacing, update_trail,
+    ClipLibrary, Contact, ContactRefusal, ContactResponse, CueId, Damage, DrawView,
+    EXHAUST_POSITIONS, EffectOffer, Event, ExhaustAppearance, ExhaustFrame, ExhaustIntent,
+    ExhaustPuff, ExhaustSlot, FROZEN_HOLD, FiringDirection, FixedPosition, FlickerPhase, Frame,
+    FrameHold, HELD_SPACING, INITIAL_TRAIL, Inheritance, IntroFightTurn, IntroFightUpdate,
+    IntroPictures, IntroPresentation, MISSILE_PROTECTION, MISSILE_SPACING, MissileCandidate,
+    MissileContent, MissileLaunch, MissileRelease, MissileSelection, MissileSupply,
+    MovementDistance, Muzzle, MuzzleAim, MuzzleMotion, Offset, PROTECTION, Pair, PictureId,
+    PictureIntent, PictureIntents, PixelFraction, PowerBeam, PowerClipId, PowerTrailId, Radius,
+    RoomScreens, Rules, SamusCentre, ScreenCentre, ScreenOrigin, ShootButton, ShootPress, ShotBody,
+    ShotConsumption, ShotCooldown, ShotCount, ShotKind, ShotSlot, ShotState, SpacedWeaponsTurn,
+    State, TrailAppearanceId, UpdateInput, UpdateMode, WeaponContent, World, WrappingTimer,
+    accelerate, burst, cannon_origin, contact_response, edge_geometry, encounter_hit,
+    inherited_motion, intro_pictures, intro_presentation, is_lifetime_visible, missile_travel,
+    pictures, prepare_shot, remove_shot, space_discovery_release, update_clip, update_spacing,
+    update_trail,
 };
 use core::num;
 use enum_map::{Enum, EnumMap};
@@ -892,12 +893,7 @@ fn power_clips() -> EnumMap<FiringDirection, ClipId> {
 
 fn content(r: &ContentRecord) -> Result<PowerBeam, String> {
     let damage = Damage::try_from(r.damage).map_err(|error| error.to_string())?;
-    let mut clips = BTreeMap::new();
-    for row in &r.clips {
-        if clips.insert(row.id, clip(&row.clip)?).is_some() {
-            return Err(format!("duplicate clip {:?}", row.id));
-        }
-    }
+    let clips = r.clips.iter().try_fold(ClipLibrary::new(), with_clip)?;
     let result = PowerBeam {
         damage,
         flying_clips: r.heading_clips,
@@ -906,6 +902,12 @@ fn content(r: &ContentRecord) -> Result<PowerBeam, String> {
     };
     validate_content(&result)?;
     Ok(result)
+}
+fn with_clip(mut clips: ClipLibrary, row: &NamedClip) -> Result<ClipLibrary, String> {
+    match clips.insert(row.id, clip(&row.clip)?) {
+        Some(_) => Err(format!("duplicate clip {:?}", row.id)),
+        None => Ok(clips),
+    }
 }
 fn validate_content(content: &PowerBeam) -> Result<(), String> {
     for id in content
