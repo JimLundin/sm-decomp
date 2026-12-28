@@ -76,13 +76,17 @@ pub struct MovementMoves<'a, W> {
 impl<W> MovementMoves<'_, W> {
     pub fn supply_getaway_candidate(&mut self, candidate: Option<Choice>) {
         if matches!(self.start.getaway, Getaway::Travelling(_)) {
-            self.selection.choice = getaway_choice(
-                self.start.pose,
-                candidate.map(|choice| Choice {
-                    decided_by: Decider::GetawayCandidate,
-                    ..choice
-                }),
-            );
+            let selection = self.selection;
+            self.selection = Selection {
+                choice: getaway_choice(
+                    self.start.pose,
+                    candidate.map(|choice| Choice {
+                        decided_by: Decider::GetawayCandidate,
+                        ..choice
+                    }),
+                ),
+                ..selection
+            };
         }
     }
 
