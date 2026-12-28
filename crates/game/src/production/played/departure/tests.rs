@@ -87,8 +87,7 @@ struct DepartingFlight {
 #[test]
 fn completed_station_and_restored_flight_refill_from_carried_progress() {
     use super::{
-        Carry, DepartureState, Room, Rules, Run, Scene, explosion, frame::flight, landing_site,
-        zebes,
+        Carry, DepartureState, Room, Rules, Run, explosion, frame::flight, landing_site, zebes,
     };
     use crate::state::video::{Oam, Video};
     use flow::modes::{SceneObservation, schedule_scene_cut};
@@ -135,9 +134,10 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     assert_eq!(restored, live);
 
     let flights = [live, restored].map(|run| {
-        let Scene::Station(current) = &run.scene else {
-            panic!("the checkpoint must contain the last station picture");
-        };
+        let current = run
+            .scene
+            .station()
+            .expect("the checkpoint must contain the last station picture");
         let observed = SceneObservation::Station(
             current
                 .model
@@ -186,5 +186,14 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
             zebes::Flow::Loading(types::NamedStart::LandingSite)
         );
         assert_eq!(flying.health, health.refilled(capacity));
+    }
+}
+
+impl super::Scene {
+    fn station(&self) -> Option<&super::explosion::State> {
+        match self {
+            Self::Station(station) => Some(station.as_ref()),
+            Self::Flight(_) => None,
+        }
     }
 }

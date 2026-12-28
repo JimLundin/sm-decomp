@@ -437,9 +437,10 @@ fn discovery_window_applies_to_encounter_and_caret() {
     let admitted = render_at(382);
 
     assert_eq!(admitted.outcomes, [ONE_PIECE_ADMITTED; 2]);
-    let [caret_write, encounter_write] = admitted.writes.as_slice() else {
-        panic!("both cinematic requests should write one piece");
-    };
+    let [caret_write, encounter_write] = admitted
+        .writes
+        .as_array::<2>()
+        .expect("both cinematic requests should write one piece");
     assert_eq!(encounter_write.look.picture.get(), 71);
     assert_eq!(encounter_write.look.colour_row, encounter_row);
     assert_eq!(caret_write.look.picture.get(), 83);

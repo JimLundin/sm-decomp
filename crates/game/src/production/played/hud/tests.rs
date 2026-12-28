@@ -36,17 +36,17 @@ fn the_doors_read_the_countdown_started_by_the_hud() {
     use actors::population::stage::Stage;
     use rooms::doors::{Activity, Door, Doors, ItemVisibility, Passage};
 
-    fn has_timer_activity(mut room: State) -> bool {
+    fn timer_activity(mut room: State) -> types::Membership {
         room.passage.doors = Doors::Passing(Passage::through(Door {
             doorway: types::DoorwayId(0),
             items_dark: ItemVisibility::Visible,
         }));
         let turn = play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
-        turn.doors.runs.contains(Activity::Timer)
+        turn.doors.runs.membership(Activity::Timer)
     }
 
     let played = state(Vec::new());
-    assert!(!has_timer_activity(played.clone()));
+    assert_eq!(timer_activity(played.clone()), types::Membership::Absent);
     let seed = post_move(&played, &played.samus.movement);
     let after = super::PostMoveHud {
         countdown_start: StartTime::new(1, 0),
@@ -64,7 +64,10 @@ fn the_doors_read_the_countdown_started_by_the_hud() {
             &rules(),
         )
         .unwrap();
-    assert!(has_timer_activity(State { hud, ..played }));
+    assert_eq!(
+        timer_activity(State { hud, ..played }),
+        types::Membership::Present
+    );
 }
 
 #[test]

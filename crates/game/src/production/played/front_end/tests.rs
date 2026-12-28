@@ -137,10 +137,7 @@ fn step(
 }
 
 fn power_on(state: &State) -> scenes::boot::PowerOnState {
-    match state {
-        &State::PowerOn(boot) => boot,
-        State::Screens(_) => panic!("the title has begun"),
-    }
+    state.boot().expect("the title has begun")
 }
 
 #[test]
@@ -179,13 +176,11 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     assert_eq!(power_on(&state).position, SETTLING);
     assert_eq!(power_on(&state).frames, FinishedFrames::ZERO);
     let _ = step(&mut state, &mut clock, finished()).unwrap();
-    let State::Screens(screens) = state.clone() else {
-        panic!("the title has not begun");
-    };
-    assert!(matches!(
-        &screens.screen,
-        Screen::Title(title) if title.stage == TitleStage::Loading
-    ));
+    let screens = state.screens().cloned().expect("the title has not begun");
+    assert_eq!(
+        screens.screen.title().map(|title| title.stage),
+        Some(TitleStage::Loading)
+    );
     assert_eq!(clock.unwrap().finished_frames, 1);
     assert_eq!(clock.unwrap().random.number, RandomNumber(758));
     let two = step(
@@ -249,12 +244,11 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     };
     assert_eq!(step(&mut state, &mut clock, finished()), Ok(Vec::new()));
     assert_eq!(intro_stage(&state), Some(IntroStage::Begins));
-    let State::Screens(screens) = &state else {
-        panic!("the intro has not been admitted");
-    };
-    let Screen::Intro(intro) = &screens.screen else {
-        panic!("intro must own the next work");
-    };
+    let admitted = state.screens().expect("the intro has not been admitted");
+    let intro = admitted
+        .screen
+        .intro()
+        .expect("intro must own the next work");
     assert_eq!(intro.actors.entry.settings, settings);
     assert_eq!(intro.actors.buttons(), &controls);
 
@@ -281,13 +275,10 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
         ]
     );
     assert_eq!(clock.unwrap().finished_frames, 7);
-    let State::Screens(Screens {
-        screen: Screen::Intro(scene),
-        ..
-    }) = &state
-    else {
-        panic!("the first Intro work left its receiver");
-    };
+    let scene = state
+        .screens()
+        .and_then(|screens| screens.screen.intro())
+        .expect("the first Intro work left its receiver");
     let actor = &scene
         .actors
         .rooms
@@ -465,22 +456,26 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
         &save,
     )
     .unwrap();
-    for _ in 0..32 {
-        let _ = step_with(&mut state, &mut clock, finished(), &save).unwrap();
-        if let State::Screens(Screens {
-            screen: Screen::SavedArrival(pending),
-            ..
-        }) = &state
-        {
-            assert_eq!(
-                pending.start.run.restart.destination,
-                ::save_files::Destination::CeresArrival
-            );
-            assert_eq!(pending.light, ScreenLight::BLACK);
-            return;
-        }
-    }
-    panic!("Options did not hand on the saved Arrival");
+    let pending = (0..32)
+        .find_map(|_| arrival_after_frame(&mut state, &mut clock, &save))
+        .expect("Options did not hand on the saved Arrival");
+    assert_eq!(
+        pending.start.run.restart.destination,
+        ::save_files::Destination::CeresArrival
+    );
+    assert_eq!(pending.light, ScreenLight::BLACK);
+}
+
+fn arrival_after_frame(
+    state: &mut State,
+    clock: &mut Option<FrameClock>,
+    save: &Begins,
+) -> Option<scenes::arrival::SavedArrival> {
+    let _ = step_with(state, clock, finished(), save).unwrap();
+    state
+        .screens()
+        .and_then(|screens| screens.screen.saved_arrival())
+        .cloned()
 }
 
 fn two_finished_idle() -> FrameInput {
@@ -509,12 +504,11 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
             sound::CueId::ContactSilence
         ))])
     );
-    let State::Screens(screens) = &state else {
-        panic!("the screens have stopped");
-    };
-    let Screen::FileSelect(file_select) = &screens.screen else {
-        panic!("file select has not begun");
-    };
+    let screens = state.screens().expect("the screens have stopped");
+    let file_select = screens
+        .screen
+        .file_select()
+        .expect("file select has not begun");
     assert_eq!(
         file_select.menu.stage,
         FileSelectStage::Loading(LoadStep::Step2)
@@ -570,12 +564,8 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
         ]),
         "each finished frame's sound, the first frame's first"
     );
-    let State::Screens(screens) = &state else {
-        panic!("the screens have stopped");
-    };
-    let Screen::FileSelect(file_select) = &screens.screen else {
-        panic!("file select has left");
-    };
+    let screens = state.screens().expect("the screens have stopped");
+    let file_select = screens.screen.file_select().expect("file select has left");
     assert_eq!(file_select.menu.stage, choosing(MenuItem::Clear));
     assert_eq!(file_select.frame, FrameOfWork::Ends);
     assert_eq!(clock.unwrap().finished_frames, 7);
@@ -758,13 +748,12 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
                     ::save_files::SaveWork::SettingsFollowed
                 ))
             );
-            assert!(matches!(
-                &state,
-                State::Screens(Screens {
-                    screen: Screen::SavedArrival(_),
-                    ..
-                })
-            ));
+            assert_ne!(
+                state
+                    .screens()
+                    .and_then(|screens| screens.screen.saved_arrival()),
+                None
+            );
             return;
         }
     }
@@ -846,13 +835,12 @@ fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
         },
     );
     let _ = run.play(Set::default()).unwrap();
-    assert!(matches!(
-        &run.state,
-        State::Screens(Screens {
-            screen: Screen::Intro(_),
-            ..
-        })
-    ));
+    assert_ne!(
+        run.state
+            .screens()
+            .and_then(|screens| screens.screen.intro()),
+        None
+    );
     assert_eq!(run.cartridge.started().unwrap().profile.settings, moonwalk);
 }
 
@@ -1052,5 +1040,51 @@ fn first_work_cannot_bypass_route_and_blank_level() {
     for entry in refused_entries() {
         let goal = render::Palette::BLACK;
         assert_eq!(entry.clone().begin(&content.start, goal), Err(entry));
+    }
+}
+
+impl State {
+    const fn screens(&self) -> Option<&Screens> {
+        match self {
+            Self::Screens(screens) => Some(screens),
+            Self::PowerOn(_) => None,
+        }
+    }
+
+    const fn boot(&self) -> Option<scenes::boot::PowerOnState> {
+        match self {
+            &Self::PowerOn(boot) => Some(boot),
+            Self::Screens(_) => None,
+        }
+    }
+}
+
+impl Screen {
+    fn intro(&self) -> Option<&super::PlayingIntro> {
+        match self {
+            Self::Intro(intro) => Some(intro.as_ref()),
+            Self::Title(_) | Self::FileSelect(_) | Self::Options(_) | Self::SavedArrival(_) => None,
+        }
+    }
+
+    const fn title(&self) -> Option<&scenes::title::TitleState> {
+        match self {
+            Self::Title(title) => Some(title),
+            Self::FileSelect(_) | Self::Intro(_) | Self::Options(_) | Self::SavedArrival(_) => None,
+        }
+    }
+
+    fn saved_arrival(&self) -> Option<&scenes::arrival::SavedArrival> {
+        match self {
+            Self::SavedArrival(pending) => Some(pending.as_ref()),
+            Self::Title(_) | Self::FileSelect(_) | Self::Intro(_) | Self::Options(_) => None,
+        }
+    }
+
+    const fn file_select(&self) -> Option<&super::FileSelect> {
+        match self {
+            Self::FileSelect(file_select) => Some(file_select),
+            Self::Title(_) | Self::Intro(_) | Self::Options(_) | Self::SavedArrival(_) => None,
+        }
     }
 }
