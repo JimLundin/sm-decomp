@@ -304,34 +304,59 @@ fn read_room(rom: Lorom<'_>, key: RoomKey) -> Result<Room, Refused> {
     let size = Screens { width, height };
     let region = Area::try_from(area).map_err(|_| read.refused(Why::Unknown))?;
     let doors = reader.pointer(read, ROOM_BANK)?;
-    let mut conditional = Vec::new();
-    let condition_reader = read.record("state condition");
-    while let Some(condition) = condition(&mut reader, condition_reader)? {
-        let at = reader.pointer(condition_reader, ROOM_BANK)?;
-        let state = state(rom, at, size).map_err(|error| {
-            error.in_record(&format!("conditional state {}", conditional.len()))
-        })?;
-        conditional.push(ConditionalState { condition, state });
-    }
-    if u8::try_from(conditional.len()).is_err() {
-        Err(Refused::new("states", Why::Range))
-    } else {
-        let default =
-            state(rom, reader.at, size).map_err(|error| error.in_record("default state"))?;
-        let door_entries = door_list(rom, doors, &conditional, &default)?;
-        Ok(Room {
-            key,
-            index,
-            area: region,
-            map_position: MapPosition { x, y },
-            size,
-            scrollers: Scrollers { up, down },
-            cre,
-            doors: door_entries,
-            conditional,
-            default,
-        })
-    }
+    let conditions = read.record("state condition");
+    let conditional = std::iter::repeat(())
+        .scan(&mut reader, |at, ()| conditional_at(at, conditions))
+        .enumerate()
+        .map(|(position, entry)| conditional_state(rom, size, position, entry))
+        .collect::<Result<Vec<ConditionalState>, Refused>>()?;
+    let _count = u8::try_from(conditional.len()).map_err(|_| Refused::new("states", Why::Range))?;
+    let default = state(rom, reader.at, size).map_err(|error| error.in_record("default state"))?;
+    let door_entries = door_list(rom, doors, &conditional, &default)?;
+    Ok(Room {
+        key,
+        index,
+        area: region,
+        map_position: MapPosition { x, y },
+        size,
+        scrollers: Scrollers { up, down },
+        cre,
+        doors: door_entries,
+        conditional,
+        default,
+    })
+}
+
+struct ConditionalAt {
+    condition: Condition,
+    at: RomAddress,
+}
+
+fn conditional_at(reader: &mut Cursor, read: Reader<'_>) -> Option<Result<ConditionalAt, Refused>> {
+    next_conditional(reader, read).transpose()
+}
+
+fn next_conditional(
+    reader: &mut Cursor,
+    read: Reader<'_>,
+) -> Result<Option<ConditionalAt>, Refused> {
+    let Some(condition) = condition(reader, read)? else {
+        return Ok(None);
+    };
+    let at = reader.pointer(read, ROOM_BANK)?;
+    Ok(Some(ConditionalAt { condition, at }))
+}
+
+fn conditional_state(
+    rom: Lorom<'_>,
+    size: Screens,
+    index: usize,
+    entry: Result<ConditionalAt, Refused>,
+) -> Result<ConditionalState, Refused> {
+    let ConditionalAt { condition, at } = entry?;
+    let state = state(rom, at, size)
+        .map_err(|error| error.in_record(&format!("conditional state {index}")))?;
+    Ok(ConditionalState { condition, state })
 }
 
 fn door_place(block: &data::level::Block) -> Option<usize> {

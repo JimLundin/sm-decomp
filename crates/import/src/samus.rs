@@ -165,11 +165,17 @@ fn checked_uploads(tables: &Tables) -> Result<Vec<TileUpload>, Refused> {
         .definitions()
         .iter()
         .enumerate()
-        .map(|(index, &definition)| {
-            upload(&tables.graphics, definition)
-                .map_err(|why| Refused::new(&format!("Samus tile upload {index}"), why))
-        })
+        .map(|(index, &definition)| checked_upload(tables, index, definition))
         .collect()
+}
+
+fn checked_upload(
+    tables: &Tables,
+    index: usize,
+    definition: TileDefinition,
+) -> Result<TileUpload, Refused> {
+    upload(&tables.graphics, definition)
+        .map_err(|why| Refused::new(&format!("Samus tile upload {index}"), why))
 }
 
 #[derive(Default)]
@@ -180,9 +186,13 @@ struct Pools<'tables> {
 
 impl<'tables> Pools<'tables> {
     fn sprite(&mut self, map: &'tables Spritemap) -> Result<SpriteId, Why> {
-        if let Some(&id) = self.sprite_ids.get(map) {
-            return Ok(id);
+        match self.sprite_ids.get(map) {
+            Some(&id) => Ok(id),
+            None => self.new_sprite(map),
         }
+    }
+
+    fn new_sprite(&mut self, map: &'tables Spritemap) -> Result<SpriteId, Why> {
         let id = SpriteId(u16::try_from(self.sprites.len()).map_err(|_| Why::Range)?);
         self.sprites.push(map.clone());
         let _ = self.sprite_ids.insert(map, id);
