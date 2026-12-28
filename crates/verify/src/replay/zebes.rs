@@ -832,14 +832,13 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     let Some(escape_departure::Output::Zebes(held_zebes)) = held.escape() else {
         panic!("Zebes returns its held picture");
     };
-    assert_eq!(
-        held_zebes.scene.picture, finished_zebes.scene.picture,
+    assert!(
+        held_zebes.scene.picture == finished_zebes.scene.picture,
         "the lag cut holds its finished picture"
     );
     assert_eq!(held_zebes.scene.requests, scenes::zebes::Requests::NONE);
-    assert_eq!(
-        restored.state(),
-        live.state(),
+    assert!(
+        restored.state() == live.state(),
         "the lag cut holds its finished state"
     );
 }
