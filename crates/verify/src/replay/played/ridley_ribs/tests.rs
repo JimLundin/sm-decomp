@@ -55,7 +55,7 @@ fn production_ribs_advance_all_thirty_reveals() {
         ReplayStop::expected_end(LAST_FIGHT_CUT)
     );
     assert_eq!(reveals, 30);
-    tests::diagnostic(format_args!(
+    tests::diagnostic(&format!(
         "{held} fight cuts with {reveals} production ribs reveals"
     ));
 }
@@ -155,7 +155,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
     assert_eq!((null_cuts, null_fields), (1033, 2617));
     assert_eq!(first_held_clock_difference, Some(FIRST_REVEAL));
     assert_eq!(first_omitted_difference, Some(597));
-    tests::diagnostic(format_args!(
+    tests::diagnostic(&format!(
         "{reveals} native receipts restored through c{LAST_FIGHT_CUT}. \
              Omitted and shifted receipts differ at c{FIRST_REVEAL}. \
              The omitted picture first differs at c597."

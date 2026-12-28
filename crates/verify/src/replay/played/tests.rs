@@ -66,9 +66,9 @@ fn decoded_cartridge_and_import_admit_the_same_production_inputs() {
     assert_eq!(restored.rules(), imported.rules());
 }
 
-pub(crate) fn diagnostic(args: std::fmt::Arguments<'_>) {
+pub(crate) fn diagnostic(text: &str) {
     use std::io::Write;
-    writeln!(std::io::stdout().lock(), "{args}").unwrap();
+    writeln!(std::io::stdout().lock(), "{text}").unwrap();
 }
 
 pub(crate) fn sources() -> super::Sources {
@@ -132,7 +132,7 @@ fn ceres_rows_played_back_to_back() {
         "chain-any-0005-E06B",
     ] {
         let report = super::play(&sources, row, 0, 3000).unwrap();
-        diagnostic(format_args!(
+        diagnostic(&format!(
             "PLAYED_ALONE row={} start={} held={} stop={:?}",
             report.row, report.start, report.held, report.stop
         ));
@@ -156,7 +156,7 @@ fn ceres_arrival_played_alone_and_on() {
     let ends = arrival_ends();
     for end in ends {
         let report = super::play(&sources, "any-ceres-arrival", 0, end).unwrap();
-        diagnostic(format_args!(
+        diagnostic(&format!(
             "PLAYED_ALONE row={} start={} end={end} held={} stop={:?}",
             report.row, report.start, report.held, report.stop
         ));
@@ -169,7 +169,7 @@ fn ceres_room_one_played_alone_and_on() {
     let sources = sources();
     for end in [411, 3000] {
         let report = super::play(&sources, "chain-any-0001-DF45", 0, end).unwrap();
-        diagnostic(format_args!(
+        diagnostic(&format!(
             "PLAYED_ALONE row={} start={} end={end} held={} stop={:?}",
             report.row, report.start, report.held, report.stop
         ));
@@ -181,7 +181,7 @@ fn ceres_room_one_played_alone_and_on() {
 fn ceres_ridleys_room_played_alone() {
     let sources = sources();
     let report = super::play(&sources, "chain-any-0006-E0B5", 0, 1785).unwrap();
-    diagnostic(format_args!(
+    diagnostic(&format!(
         "PLAYED_ALONE row={} start={} held={} stop={:?}",
         report.row, report.start, report.held, report.stop
     ));
@@ -238,7 +238,7 @@ fn retreat_continues_from_observed_checkpoints() {
         assert_eq!(continuous.stop, Stop::End);
         for start in [926, 993, 1004, 1093, 1115, 1156, 1158, 1170, 1261] {
             let report = super::play(&sources, row, start, 1271).unwrap();
-            diagnostic(format_args!(
+            diagnostic(&format!(
                 "RETREAT row={row} origin={start} held={} stop={:?}",
                 report.held, report.stop
             ));
@@ -297,7 +297,7 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
         )
         .unwrap();
     assert_eq!(ReplayStop { held, stop }, ReplayStop::expected_end(9));
-    diagnostic(format_args!(
+    diagnostic(&format!(
         "RETREAT row={row} restored station at 1157 through its handoff"
     ));
 }
@@ -410,7 +410,7 @@ fn warning_defeat_is_carried_by_production() {
             native_after.defeated,
             "{row} 1587 native defeat held"
         );
-        diagnostic(format_args!(
+        diagnostic(&format!(
             "COUNTDOWN row={row} start={COUNTDOWN_START_CUT} restored_turns={}",
             end - ready_cut,
         ));
@@ -813,7 +813,7 @@ fn sm_played_selects_cases_in_a_child_process() -> Result<(), String> {
         None => check_selector_children(&listed),
         Some(_) => {
             for run in selected_runs(&listed)? {
-                diagnostic(format_args!("\nSELECTED {}", run.name()));
+                diagnostic(&format!("\nSELECTED {}", run.name()));
             }
             Ok(())
         }
@@ -912,11 +912,11 @@ fn reviewed_runs_hold() -> Result<(), String> {
         duration: elapsed,
     } in reviewed
     {
-        diagnostic(format_args!(
+        diagnostic(&format!(
             "TIMING played case={name} seconds={:.6}",
             elapsed.as_secs_f64()
         ));
-        diagnostic(format_args!(
+        diagnostic(&format!(
             "PLAYED {name} held={:?} outcome={:?} reviewed held={} outcome={:?} first_deviation={:?} {}",
             observed.observed_held,
             observed.observed_outcome,
@@ -951,16 +951,37 @@ fn a_report_only_borrows_inputs_reached_in_its_window() {
     let flight = super::play(&sources, "any-fly-to-ceres", 0, 802).unwrap();
     assert_eq!(flight.stop, super::Stop::End);
     assert_eq!(flight.borrowed, super::flight::BORROWED);
-    assert!(!flight.masked.contains(&super::ROOM_SCANLINES));
+    assert_eq!(
+        flight
+            .masked
+            .iter()
+            .position(|&name| name == super::ROOM_SCANLINES),
+        None
+    );
 
     for end in [163, 164, 192] {
         let room = super::play(&sources, "any-ceres-arrival", 0, end).unwrap();
         assert_eq!(room.stop, super::Stop::End);
-        assert!(room.borrowed.contains(&super::PREPARATION));
+        assert_ne!(
+            room.borrowed
+                .iter()
+                .position(|&name| name == super::PREPARATION),
+            None
+        );
         assert_eq!(room.borrowed.contains(&super::FINAL_MUSIC), end >= 164);
         assert_eq!(room.borrowed.contains(&super::ROOM_READY), end == 192);
-        assert!(!room.borrowed.contains(&super::PASSAGE_TIMING));
-        assert!(!room.borrowed.contains(&super::AMBIENT));
+        assert_eq!(
+            room.borrowed
+                .iter()
+                .position(|&name| name == super::PASSAGE_TIMING),
+            None
+        );
+        assert_eq!(
+            room.borrowed
+                .iter()
+                .position(|&name| name == super::AMBIENT),
+            None
+        );
     }
 }
 
@@ -1104,7 +1125,7 @@ fn m0_room_three_played_alone() {
     let sources = sources();
     for start in [0, 6] {
         let report = super::play(&sources, "chain-any-0003-DFD7", start, 344).unwrap();
-        diagnostic(format_args!(
+        diagnostic(&format!(
             "PLAYED_ALONE row={} start={} held={} stop={:?} seed_held={:?} borrowed={:?}",
             report.row, report.start, report.held, report.stop, report.seed_held, report.borrowed
         ));
@@ -1186,10 +1207,13 @@ fn first_spin(
     let after = run.view()?.state.samus.figure;
     let outputs = &direct.outputs;
     if !after.pose.action.spins() {
-        assert!(!outputs.sound_offers.offers().any(|cue| matches!(
-            cue.cue,
-            Sound::PlainSpin | Sound::SpaceJump | Sound::ScrewAttack
-        )));
+        assert_eq!(
+            outputs.sound_offers.offers().position(|cue| matches!(
+                cue.cue,
+                Sound::PlainSpin | Sound::SpaceJump | Sound::ScrewAttack
+            )),
+            None
+        );
         return Ok(None);
     }
     assert_eq!(before.figure.pose.action, Action::Turning(Turn::Ground));
@@ -1199,7 +1223,13 @@ fn first_spin(
         outputs.sound_offers.selected_figure,
         Some(offer(Sound::PlainSpin))
     );
-    assert!(outputs.sound_offers.offers().eq([offer(Sound::PlainSpin)]));
+    assert_eq!(
+        outputs
+            .sound_offers
+            .offers()
+            .collect::<Vec<sound::EffectOffer>>(),
+        [offer(Sound::PlainSpin)]
+    );
     let movement = outputs.movement.as_ref().unwrap();
     let frame = game::production::played::samus::frame_inputs(&inputs, None, energy);
     let waiting = crate::replay::appearance::sounds_waiting(&turn.previous.wram)?;
@@ -1252,20 +1282,24 @@ fn ordinary_running_carries_contact_and_first_wrap() {
     let seed = rows.record(6).unwrap();
     let content = super::ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = rows.witnesses().unwrap();
-    let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
+    let seeded = super::Run::from_record(&seed, &content, &witnesses).unwrap();
     let QueuedRoom {
         world,
         content: queued_content,
         rules,
-    } = room_with_queue(&run);
+    } = room_with_queue(&seeded);
     let queue = world.audio.clone().unwrap();
-    run.production = Production::admit_world(
+    let production = Production::admit_world(
         world,
         types::set_of([System::Scene]),
         queued_content.clone(),
         rules.clone(),
     )
     .unwrap();
+    let mut run = super::Run {
+        production,
+        ..seeded
+    };
     let controller = super::seed_controller(&seed).unwrap();
     let mut contact = GraphicalContact {
         figure: run.view().unwrap().state.samus.figure,
@@ -1295,7 +1329,13 @@ fn ordinary_running_carries_contact_and_first_wrap() {
             assert_eq!(output.contact, expected_contact);
             let expected_sound =
                 expected_contact.map(|_| sound::EffectOffer::usual(sound::CueId::Footstep));
-            assert!(output.sound_offers.offers().eq(expected_sound));
+            assert_eq!(
+                output
+                    .sound_offers
+                    .offers()
+                    .collect::<Vec<sound::EffectOffer>>(),
+                Vec::from_iter(expected_sound)
+            );
             let next = run
                 .view()
                 .unwrap()
@@ -1357,7 +1397,7 @@ fn every_any_power_on_cut_resumes() {
         }),
     );
     assert_eq!(rows.checkpoints_checked(), Some(LAST + 1));
-    diagnostic(format_args!(
+    diagnostic(&format!(
         "{ROW}: restored cuts 0..={LAST} and matched their next progression and outputs"
     ));
 }
@@ -1438,17 +1478,18 @@ fn check_passage_turn(
     windows: &[std::ops::RangeInclusive<u64>],
 ) -> Result<(), super::Outcome> {
     let output = turn.advance(run)?.outputs;
-    if windows.iter().all(|window| !window.contains(&turn.cut)) {
-        return Ok(());
+    if windows.iter().any(|window| window.contains(&turn.cut)) {
+        assert_eq!(
+            output.station.ceres_doors.len(),
+            native_ceres_door_turns(turn)?,
+            "{} cut {}: Ceres door turns",
+            turn.place.row,
+            turn.cut
+        );
+        compare_passage_fade((run.view().unwrap().state, run.view().unwrap().clock), turn)
+    } else {
+        Ok(())
     }
-    assert_eq!(
-        output.station.ceres_doors.len(),
-        native_ceres_door_turns(turn)?,
-        "{} cut {}: Ceres door turns",
-        turn.place.row,
-        turn.cut
-    );
-    compare_passage_fade((run.view().unwrap().state, run.view().unwrap().clock), turn)
 }
 
 struct PassageRecording<'a> {

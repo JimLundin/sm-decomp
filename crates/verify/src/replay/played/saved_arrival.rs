@@ -144,7 +144,7 @@ fn opening(
                 ),
                 "saved report cartridge work at {cut}"
             );
-            tests::diagnostic(format_args!(
+            tests::diagnostic(&format!(
                 "SAVED ARRIVAL opening report constructed cut {cut}"
             ));
             return Ok(());
@@ -544,9 +544,7 @@ fn assert_duplicate_battery(
         battery_image,
         "the duplicate fixture has the same battery image"
     );
-    tests::diagnostic(format_args!(
-        "SAVED ARRIVAL duplicate control has identical battery image"
-    ));
+    tests::diagnostic("SAVED ARRIVAL duplicate control has identical battery image");
 }
 
 fn first_room(
@@ -810,7 +808,7 @@ fn continue_in_rooms(
                 saved.expected.profile.energy.count,
                 "saved HUD energy"
             );
-            tests::diagnostic(format_args!("SAVED ARRIVAL hud room cut {cut}"));
+            tests::diagnostic(&format!("SAVED ARRIVAL hud room cut {cut}"));
         }
         if handoff == RoomsHandoff::Sent {
             assert_eq!(
@@ -832,7 +830,7 @@ fn continue_in_rooms(
                 "saved final physical light at room cut {cut}"
             );
             handoff = RoomsHandoff::Sent;
-            tests::diagnostic(format_args!("SAVED ARRIVAL Rooms handoff room cut {cut}"));
+            tests::diagnostic(&format!("SAVED ARRIVAL Rooms handoff room cut {cut}"));
         }
     }
     assert_rooms_handoff(hud_seen, handoff);

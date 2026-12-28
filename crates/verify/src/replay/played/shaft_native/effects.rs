@@ -176,7 +176,7 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     use super::super::{open_rows, read_lock, tests::sources};
     use super::HALL;
     use data::assets::{actors::BeaconColours, shaft::PlatformTile};
-    use import::rom::{Rom, RomAddress};
+    use import::rom::Rom;
 
     let platform =
         |record: &FrameRecord| -> [u16; 4] { record.vram[0x060e..=0x0611].try_into().unwrap() };
@@ -185,9 +185,7 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let assets = crate::replay::cartridge::from_rom(&rom).unwrap();
     let art = &assets.ceres.graphics.shaft;
-    let platform_rom = [0xf918, 0xf91c].map(|address| {
-        <[u8; 4]>::try_from(rom.lorom().read(RomAddress::new(0xa6, address), 4).unwrap()).unwrap()
-    });
+    let platform_rom = [0xf918, 0xf91c].map(|address| platform_row(&rom, address));
     let decoded = platform_rom.map(|row| row.map(PlatformTile));
     assert_eq!(art.platform, decoded, "both platform looks match ROM");
     let beacon = &assets.rooms.actors.beacon;
@@ -206,11 +204,18 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
             AlternatingLook::Second => 1,
         };
         let words = platform(after);
-        let matches = words.map(|word| word.to_le_bytes()[0]) == platform_rom[asset_index];
-        assert!(matches, "platform tiles at {}", after.index);
-        let preserved = words.map(|word| word.to_le_bytes()[1])
-            == platform(before).map(|word| word.to_le_bytes()[1]);
-        assert!(preserved, "platform high bytes at {}", after.index);
+        assert_eq!(
+            words.map(|word| word.to_le_bytes()[0]),
+            platform_rom[asset_index],
+            "platform tiles at {}",
+            after.index
+        );
+        assert_eq!(
+            words.map(|word| word.to_le_bytes()[1]),
+            platform(before).map(|word| word.to_le_bytes()[1]),
+            "platform high bytes at {}",
+            after.index
+        );
     };
 
     let mut hall = open_rows(&sources, &lock, HALL).unwrap();
@@ -232,4 +237,13 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     let hidden_request = lights(&hidden).unwrap();
     show_beacon(&first, hidden_request);
     show_platform(&hidden, &first, hidden_request);
+}
+
+#[cfg(test)]
+fn platform_row(rom: &import::rom::Rom, address: u16) -> [u8; 4] {
+    rom.lorom()
+        .read(import::rom::RomAddress::new(0xa6, address), 4)
+        .unwrap()
+        .try_into()
+        .unwrap()
 }

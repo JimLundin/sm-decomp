@@ -392,7 +392,7 @@ pub(super) fn fly(
 
 #[cfg(test)]
 fn report_restores(entry: u64, cut: u64, pending: Option<u64>) {
-    super::tests::diagnostic(format_args!(
+    super::tests::diagnostic(&format!(
         "FLIGHT CHECKPOINTS {} through cut {cut}, pending arrival {pending:?}",
         cut.saturating_sub(entry).saturating_add(1),
     ));

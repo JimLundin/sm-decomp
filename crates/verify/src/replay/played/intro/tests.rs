@@ -5,7 +5,7 @@ use super::super::tests::{diagnostic, sources};
 fn the_intros_last_pages_played_alone() {
     let sources = sources();
     let report = super::super::play(&sources, "any-intro-6012", 1, 1499).unwrap();
-    diagnostic(format_args!(
+    diagnostic(&format!(
         "PLAYED_ALONE row={} start={} held={} stop={:?}",
         report.row, report.start, report.held, report.stop
     ));
@@ -17,7 +17,7 @@ fn the_intros_last_pages_played_alone() {
 fn the_intros_opening_played_alone() {
     let sources = sources();
     let report = super::super::play(&sources, "any-intro-0568", 0, 1650).unwrap();
-    diagnostic(format_args!(
+    diagnostic(&format!(
         "PLAYED_ALONE row={} start={} held={} stop={:?}",
         report.row, report.start, report.held, report.stop
     ));

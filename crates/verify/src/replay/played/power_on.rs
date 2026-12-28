@@ -367,7 +367,7 @@ impl Run {
     fn restore(&mut self, cut: u64) -> Result<(), Outcome> {
         self.production = super::restored_production(&self.production, cut)?;
         #[cfg(test)]
-        super::tests::diagnostic(format_args!("FRONT END CHECKPOINT {cut}"));
+        super::tests::diagnostic(&format!("FRONT END CHECKPOINT {cut}"));
         Ok(())
     }
 

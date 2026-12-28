@@ -26,8 +26,8 @@ const STANDING: &str = "samus.standing.right";
 #[ignore = "pinned record cache and player ROM"]
 fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outcome> {
     let fixture = RoomFixture::load()?;
-    let (mut base, mut rows, seed) = fixture.start(ROW, SEED)?;
-    base.edit_room(|RoomSnapshot { video, .. }| {
+    let (mut seeded, mut rows, seed) = fixture.start(ROW, SEED)?;
+    seeded.edit_room(|RoomSnapshot { video, .. }| {
         video.video.memory.vram.as_mut_slice()[SAMUS_TILES]
             .copy_from_slice(&seed.vram[SAMUS_TILES]);
     });
@@ -38,10 +38,14 @@ fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outc
     } = installations(&fixture.content.assets);
     let plain_station = plain.station().unwrap().clone();
     let mounted_station = mounted.station().unwrap();
-    base.production = plain_station
-        .admit(RoomAdmission::into_room(base.production).unwrap())
+    let production = plain_station
+        .admit(RoomAdmission::into_room(seeded.production).unwrap())
         .unwrap();
-    base.played = plain_station;
+    let mut base = Run {
+        production,
+        played: plain_station,
+        ..seeded
+    };
     let controller = played::seed_controller(&seed)?;
     let mut pending = None;
     rows.replay(
@@ -63,7 +67,7 @@ fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outc
             Ok(())
         },
     )?;
-    diagnostic(format_args!(
+    diagnostic(&format!(
         "PLAYED SAMUS LOOK row={ROW} seed={SEED} target={LOOK_CUT} continued={}",
         LOOK_CUT.saturating_add(1)
     ));
@@ -115,8 +119,15 @@ pub(crate) fn check_receivers(
     } = installations(&fixture.content.assets);
     let at = |cut| &rows.samples[&cut].as_ref().unwrap().saved;
     assert_eq!(plain.save().unwrap(), mounted.save().unwrap());
-    let mut wrong = production::played::front_end::Rules::REFERENCE;
-    wrong.power_on.fade_step = render::light::Levels::new(2).unwrap();
+    let reference = production::played::front_end::Rules::REFERENCE;
+    let power_on = reference.power_on;
+    let wrong = production::played::front_end::Rules {
+        power_on: scenes::boot::Rules {
+            fade_step: render::light::Levels::new(2).unwrap(),
+            ..power_on
+        },
+        ..reference
+    };
     let wrong_start = Production::start(&fixture.content.assets, wrong).unwrap();
     let mut later = plain.restore_from(at(13_311)).unwrap();
     assert_ne!(later.blackout(), None);
@@ -227,10 +238,11 @@ fn check_station_picture(
             let base_video = &base.video.video;
             let other_video = &other.video.video;
             if turn.cut == LOOK_CUT {
-                let body_tiles_changed = vram(base_video) != vram(other_video);
-                let sprites_changed = base_video.memory.oam != other_video.memory.oam;
-                assert!(body_tiles_changed, "station body tiles");
-                assert!(sprites_changed, "station picture");
+                assert_ne!(vram(base_video), vram(other_video), "station body tiles");
+                assert_ne!(
+                    base_video.memory.oam, other_video.memory.oam,
+                    "station picture"
+                );
                 let saved = switched.save().unwrap();
                 restored = restored.restore_from(&saved).unwrap();
                 assert_eq!(plain.restore_from(&saved).unwrap().save().unwrap(), saved);
@@ -294,7 +306,7 @@ fn compare_look<'a>(
     let recorded = turn.advance(base)?;
     let is_prepared_field =
         |field: &crate::replay::compare::Observation| field.field == "samus-oam.prepared";
-    assert!(recorded.fields.iter().any(is_prepared_field));
+    assert_ne!(recorded.fields.iter().position(is_prepared_field), None);
     let base_output = &recorded.outputs;
     let base_span = base_output
         .samus_body
@@ -313,7 +325,7 @@ fn compare_look<'a>(
     let inputs = origin.room_inputs(&turn, &Doors::Play)?;
     let mut passing = plain_pending.room_work(&turn)?;
     let hud = played::hud::frame(&origin.room.as_ref().unwrap().hud, turn.controller);
-    assert!(passing.timing.publishes());
+    assert_eq!(passing.timing.publishes, PassagePublication::Publishes);
     let publication = mounted.advance_room(
         production::played::Frame {
             inputs: &inputs,
@@ -482,8 +494,13 @@ fn check_vram(
         video(plain_pending)?.batch.samus_tiles
     );
     let live_before = video(origin)?;
-    assert!(
-        pending.memory.oam == live_before.memory.oam && vram(pending) == vram(live_before),
+    assert_eq!(
+        pending.memory.oam, live_before.memory.oam,
+        "the held cut published Samus art"
+    );
+    assert_eq!(
+        vram(pending),
+        vram(live_before),
         "the held cut published Samus art"
     );
 
@@ -499,8 +516,11 @@ fn check_vram(
     expected
         .transfer_samus_tiles(base.played.content().samus_uploads.as_ref().unwrap())
         .unwrap();
-    let tiles_changed = vram(&expected) != vram(video(base)?);
-    assert!(tiles_changed, "the replacement must change Samus tiles");
+    assert_ne!(
+        vram(&expected),
+        vram(video(base)?),
+        "the replacement must change Samus tiles"
+    );
     let published = video(mounted)?;
     assert_eq!(
         vram(published),
@@ -527,9 +547,14 @@ fn continue_pending(look: &mut PendingLook<Run<'_>>, turn: Turn<'_>) -> Result<(
     );
     same_gameplay(plain, mounted, turn.cut);
     let (plain_video, mounted_video) = (video(plain)?, video(mounted)?);
-    assert!(
-        plain_video.memory.oam == mounted_video.memory.oam
-            && vram(plain_video) == vram(mounted_video),
+    assert_eq!(
+        plain_video.memory.oam, mounted_video.memory.oam,
+        "stale pending Samus art at cut {}",
+        turn.cut
+    );
+    assert_eq!(
+        vram(plain_video),
+        vram(mounted_video),
         "stale pending Samus art at cut {}",
         turn.cut
     );
