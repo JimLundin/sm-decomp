@@ -211,8 +211,10 @@ fn exact_receipt_metadata_and_observation_atoms_are_required() {
         validated.check_selected(selected, &[inconsistent]),
         Err(BaselineFault::Result(result.id.clone()))
     );
-    let mut modified = result.clone();
-    modified.observation_sha256 = "f".repeat(64);
+    let modified = CaseResult {
+        observation_sha256: "f".repeat(64),
+        ..result.clone()
+    };
     assert_eq!(
         validated.check_selected(selected, &[modified]),
         Err(BaselineFault::Digest(vec![Observed {

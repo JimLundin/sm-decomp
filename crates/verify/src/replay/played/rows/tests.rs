@@ -202,8 +202,10 @@ fn projection_failures_after_a_join_use_the_run_cut() {
         rows.place(join).unwrap(),
         crate::replay::played::rows::RowLocation::new("chain-any-0004-E021".into(), 0)
     );
-    let mut record = rows.record(join).unwrap();
-    record.wram = Box::default();
+    let record = oracle_record::FrameRecord {
+        wram: Box::default(),
+        ..rows.record(join).unwrap()
+    };
     assert_eq!(
         zebes::entry(&record).err(),
         Some(data_failure(Some(join), "flight WRAM byte"))
