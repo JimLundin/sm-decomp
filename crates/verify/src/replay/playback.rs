@@ -109,14 +109,15 @@ pub(crate) fn discovery_exit(before: &[u8], after: &[u8]) -> Result<DiscoveryExi
 
 #[cfg(test)]
 pub(crate) fn released_pose_proposal(ram: &[u8]) -> Result<Option<player::pose::Pose>, Outcome> {
-    if Phase::native(ram)? != Phase::Released {
-        return Ok(None);
-    }
-    match word(ram, 0x0a28)? {
-        u16::MAX => Ok(None),
-        pose => data::assets::samus::map::key_of(data::pose::PoseId(pose))
-            .map(Some)
-            .ok_or_else(|| data_failure(None, "native release pose proposal")),
+    if Phase::native(ram)? == Phase::Released {
+        match word(ram, 0x0a28)? {
+            u16::MAX => Ok(None),
+            pose => data::assets::samus::map::key_of(data::pose::PoseId(pose))
+                .map(Some)
+                .ok_or_else(|| data_failure(None, "native release pose proposal")),
+        }
+    } else {
+        Ok(None)
     }
 }
 
@@ -124,13 +125,17 @@ fn word(ram: &[u8], at: usize) -> Result<u16, Outcome> {
     read_le_word(ram, at).ok_or_else(|| data_failure(None, "intro replay WRAM word"))
 }
 
+fn scene_start(placement: u16) -> Result<SceneStart, Outcome> {
+    match placement {
+        155 => Ok(SceneStart::Battle),
+        376 => Ok(SceneStart::Discovery),
+        _ => Err(data_failure(None, "intro scene entry placement")),
+    }
+}
+
 fn stimulus(before: &[u8], after: &[u8]) -> Result<Cut, Outcome> {
     let start = if word(before, 0x1a57)? == 0 && word(after, 0x1a57)? != 0 {
-        match word(after, 0x0af6)? {
-            155 => Some(SceneStart::Battle),
-            376 => Some(SceneStart::Discovery),
-            _ => return Err(data_failure(None, "intro scene entry placement")),
-        }
+        Some(scene_start(word(after, 0x0af6)?)?)
     } else {
         None
     };
@@ -181,34 +186,35 @@ struct NativeButton {
 }
 
 fn native_buttons(word: u16) -> Result<i64, Outcome> {
-    use types::button;
-    if word & !0x02d0 != 0 {
-        return Err(data_failure(None, "native recorded pad button"));
+    if word & !0x02d0 == 0 {
+        Ok(NATIVE_BUTTONS
+            .into_iter()
+            .filter(|binding| word & binding.mask != 0)
+            .map(|binding| i64::from(binding.control.0))
+            .sum())
+    } else {
+        Err(data_failure(None, "native recorded pad button"))
     }
-    let controls = [
-        NativeButton {
-            mask: 0x0200,
-            control: button::LEFT,
-        },
-        NativeButton {
-            mask: 0x0080,
-            control: button::JUMP,
-        },
-        NativeButton {
-            mask: 0x0040,
-            control: button::SHOOT,
-        },
-        NativeButton {
-            mask: 0x0010,
-            control: button::AIM_UP,
-        },
-    ];
-    Ok(controls
-        .into_iter()
-        .filter(|binding| word & binding.mask != 0)
-        .map(|binding| i64::from(binding.control.0))
-        .sum())
 }
+
+const NATIVE_BUTTONS: [NativeButton; 4] = [
+    NativeButton {
+        mask: 0x0200,
+        control: types::button::LEFT,
+    },
+    NativeButton {
+        mask: 0x0080,
+        control: types::button::JUMP,
+    },
+    NativeButton {
+        mask: 0x0040,
+        control: types::button::SHOOT,
+    },
+    NativeButton {
+        mask: 0x0010,
+        control: types::button::AIM_UP,
+    },
+];
 
 #[derive(Clone, Copy, PartialEq, Eq, serde::Serialize)]
 enum Phase {
@@ -299,19 +305,40 @@ impl NativeTimeline {
         let pointer = word(ram, 0x0a7e)?;
         let remaining = word(ram, 0x0a7c)?;
         if pointer == self.start && remaining == 1 {
-            return Ok(0);
+            Ok(0)
+        } else {
+            match self
+                .tail
+                .as_ref()
+                .filter(|tail| pointer == tail.pointer && remaining == 1)
+            {
+                Some(tail) => Ok(i64::from(tail.elapsed)),
+                None => self.hold_progress(pointer, remaining),
+            }
         }
-        if let Some(tail) = &self.tail
-            && pointer == tail.pointer
-            && remaining == 1
-        {
-            return Ok(i64::from(tail.elapsed));
-        }
+    }
+
+    fn hold_progress(&self, pointer: u16, remaining: u16) -> Result<i64, Outcome> {
         self.holds
             .iter()
             .find(|hold| hold.next_pointer == pointer && (1..=hold.duration).contains(&remaining))
             .map(|hold| hold.progress(remaining))
             .ok_or_else(|| data_failure(None, "native playback progress"))
+    }
+}
+
+fn pose_update(
+    record: &oracle_record::FrameRecord,
+) -> Result<Option<&oracle_record::Hit>, Outcome> {
+    let mut hits = record.hits.iter().filter(|hit| hit.pc == SAMUS_POSE_UPDATE);
+    let first = hits.next();
+    match hits.next() {
+        None => Ok(first),
+
+        Some(_) => Err(data_failure(
+            Some(record.index),
+            "multiple watched intro pose updates",
+        )),
     }
 }
 
@@ -352,14 +379,7 @@ impl NativeTimelines {
             Phase::Watch => Some(self.watch.progress(after)?),
             Phase::Off | Phase::Locked | Phase::Released => None,
         };
-        let mut hits = record.hits.iter().filter(|hit| hit.pc == SAMUS_POSE_UPDATE);
-        let pose_updated = hits.next().is_some();
-        if hits.next().is_some() {
-            return Err(data_failure(
-                Some(record.index),
-                "multiple watched intro pose updates",
-            ));
-        }
+        let pose_updated = pose_update(record)?.is_some();
         let last = Pad::retained(after)?;
         let transition = match (prior, phase, progress) {
             (Phase::Off, Phase::Battle, Some(0)) => NativePublication::Start(Handoff::StartBattle),
