@@ -645,11 +645,16 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
     Ok(tables)
 }
 
-pub fn load(rom: Lorom<'_>) -> Result<Reactions, Refused> {
-    load_with_places(rom).map(|(reactions, _)| reactions)
+pub struct PlacedReactions {
+    pub reactions: Reactions,
+    pub places: Places,
 }
 
-pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> {
+pub fn load(rom: Lorom<'_>) -> Result<Reactions, Refused> {
+    load_with_places(rom).map(|placed| placed.reactions)
+}
+
+pub fn load_with_places(rom: Lorom<'_>) -> Result<PlacedReactions, Refused> {
     let mut places = Places::default();
     for (entry, index) in ENTRIES.iter().zip(0..=u16::MAX) {
         let id = ReactionId(index);
@@ -745,7 +750,10 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
             .positions
             .push([broken.positions, revealed.positions, touched.positions]);
     }
-    Ok((Reactions::new(all, tables), places))
+    Ok(PlacedReactions {
+        reactions: Reactions::new(all, tables),
+        places,
+    })
 }
 
 #[cfg(test)]
