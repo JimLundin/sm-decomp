@@ -818,9 +818,8 @@ const EXPECTED_SCROLL_CONTACTS: [Contact; 7] = [
     },
 ];
 
-#[test]
-fn a_floor_fit_look_reaches_the_scroll_owner_after_the_move() {
-    let room = RoomRow {
+fn floor_fit_room() -> RoomRow {
+    RoomRow {
         screens: ScreenGrid {
             size: ScreensSize::new(1, 2).unwrap(),
             preset: ScreensAtStart::Preset(::std::vec::Vec::from([
@@ -834,7 +833,12 @@ fn a_floor_fit_look_reaches_the_scroll_owner_after_the_move() {
             screen: [0, 1],
             becomes: ScreenKind::Open,
         }),
-    };
+    }
+}
+
+#[test]
+fn a_floor_fit_look_reaches_the_scroll_owner_after_the_move() {
+    let room = floor_fit_room();
     let RoomInstallation {
         installed,
         mut blocks,
