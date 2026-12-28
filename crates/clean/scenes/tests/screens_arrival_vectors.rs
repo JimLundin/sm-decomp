@@ -12,7 +12,8 @@ use render::{
 };
 use scenes::arrival::state::{ArrivalStage, ArrivalState, PauseFrames, StatusBarWait};
 use scenes::arrival::{
-    ArrivalReport, ArrivalScene, LoadingNews, NewGameStart, Rules, Start, a_new_game_begins,
+    ArrivalReport, ArrivalScene, LoadingNews, NewGameBegun, NewGameStart, Rules, Start,
+    a_new_game_begins,
 };
 use serde::Deserialize;
 use types::{Facing, Pair, Px, Set, StationId};
@@ -390,7 +391,10 @@ fn run_begins(vector: &Vector, begins: &BeginsRow) -> Vec<String> {
     let inputs = vector.inputs.as_ref();
     let handed_goal = goal(inputs.and_then(|row| row.colours.as_ref()));
     let brightness = begins.screen.at(begins.level);
-    let (state, handed) = a_new_game_begins(brightness, handed_goal.clone(), &start(inputs));
+    let NewGameBegun {
+        state,
+        start: handed,
+    } = a_new_game_begins(brightness, handed_goal.clone(), &start(inputs));
     let expected = vector.after.state();
     let after_wrong = if state == expected {
         None
@@ -425,12 +429,12 @@ fn run_frame(vector: &Vector, mut state: ArrivalState) -> Vec<String> {
         .unwrap_or(SeenColours::BLACK);
     let goal_before = goal(inputs.and_then(|row| row.colours.as_ref()));
     let report = ArrivalScene {
-        start: &start(inputs),
-        suit: &suit,
-        sets: &owner_sets(),
+        start: start(inputs),
+        suit,
+        goal: goal_before.clone(),
         rules,
     }
-    .step(&mut state, news(inputs), &goal_before);
+    .step(&mut state, news(inputs), &owner_sets());
     let state_wrong = state_mismatches(state, vector.after.state(), &report);
     let output = vector.output.as_ref();
     if let Some(o) = output {

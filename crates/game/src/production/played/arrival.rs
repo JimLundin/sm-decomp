@@ -100,11 +100,13 @@ impl super::State {
         }
         let mut arrival = self.arrival.arrival;
         let report = if passing.timing.work_done.is_ready() {
-            Some(Self::arrival_scene(progress, content, rules).step(
-                &mut arrival,
-                news,
-                &self.palette.target,
-            ))
+            Some(
+                Self::arrival_scene(progress, content, &self.palette.target, rules).step(
+                    &mut arrival,
+                    news,
+                    &content.owner_sets,
+                ),
+            )
         } else {
             None
         };
@@ -197,10 +199,10 @@ impl super::State {
             return Ok(None);
         }
         let mut arrival = self.arrival.arrival;
-        let report = Self::arrival_scene(progress, content, rules).step(
+        let report = Self::arrival_scene(progress, content, &self.palette.target, rules).step(
             &mut arrival,
             types::Set::default(),
-            &self.palette.target,
+            &content.owner_sets,
         );
         let mode = scene_mode::arrival_mode(report.stage).map_err(|_| Fault::ArrivalHandoff)?;
         crate::exact::encode::light::carry_room_publication(
@@ -219,16 +221,17 @@ impl super::State {
         Ok(mode)
     }
 
-    fn arrival_scene<'a>(
+    fn arrival_scene(
         progress: &Progress,
-        content: &'a Content,
+        content: &Content,
+        goal: &render::Palette,
         rules: &Rules,
-    ) -> ArrivalScene<'a> {
+    ) -> ArrivalScene {
         let suit = types::suit::Suit::of(&progress.inventory.items_switched_on);
         ArrivalScene {
-            start: &content.start,
-            suit: &content.loader.her.suits[suit],
-            sets: &content.owner_sets,
+            start: content.start.clone(),
+            suit: content.loader.her.suits[suit],
+            goal: goal.clone(),
             rules: rules.arrival,
         }
     }
