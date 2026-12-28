@@ -497,12 +497,17 @@ fn content(bytes: &[u8]) -> ContentFlags {
 }
 
 fn write_content(bytes: &mut [u8], ContentFlags(flags): &ContentFlags) {
-    bytes.fill(0);
-    for &index in flags {
-        if let Some(byte) = bytes.get_mut(usize::from(index / 8)) {
-            *byte |= 1 << (index % 8);
-        }
-    }
+    let built: Vec<u8> = (0..bytes.len())
+        .map(|position| content_byte(flags, position))
+        .collect();
+    bytes.copy_from_slice(&built);
+}
+
+fn content_byte(flags: &std::collections::BTreeSet<u16>, position: usize) -> u8 {
+    flags
+        .iter()
+        .filter(|&&index| usize::from(index / 8) == position)
+        .fold(0, |byte, &index| byte | (1 << (index % 8)))
 }
 
 struct AreaFlag {
@@ -581,10 +586,21 @@ fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
     }
 }
 
+fn carry_pass_through(progress: &Progress, raw: &mut [u8]) {
+    let carried: Vec<u8> = progress
+        .pass_through
+        .words()
+        .iter()
+        .take(raw.len())
+        .map(|&value| low_byte(value))
+        .collect();
+    raw.get_mut(..carried.len())
+        .unwrap_or_default()
+        .copy_from_slice(&carried);
+}
+
 fn encode_progress(progress: &Progress, raw: &mut [u8]) {
-    for (out, &value) in raw.iter_mut().zip(progress.pass_through.words()) {
-        *out = low_byte(value);
-    }
+    carry_pass_through(progress, raw);
     for EventFlag { bit, event } in EVENTS {
         write_progress_event(progress, raw, bit, event);
     }
@@ -641,26 +657,25 @@ const fn restart_destination(value: u16) -> Destination {
 }
 
 fn write_progress_event(progress: &Progress, raw: &mut [u8], number: u8, event: types::Event) {
-    if let Some(byte) = raw.get_mut(usize::from(number / 8)) {
-        let mask = 1 << (number % 8);
-        *byte = (*byte & !mask)
-            | if progress.events.contains(event) {
-                mask
-            } else {
-                0
-            };
-    }
+    let position = usize::from(number / 8);
+    let mask = 1 << (number % 8);
+    let set = if progress.events.contains(event) {
+        mask
+    } else {
+        0
+    };
+    write(raw, position, (read(raw, position) & !mask) | set);
 }
 
 fn write_collected_map(progress: &Progress, raw: &mut [u8], index: usize, area: Area) {
-    if let Some(map) = raw.get_mut(232_usize.wrapping_add(index))
-        && progress.maps_collected.contains(area) != (*map != 0)
-    {
-        *map = if progress.maps_collected.contains(area) {
+    let position = 232_usize.wrapping_add(index);
+    if progress.maps_collected.contains(area) != (read(raw, position) != 0) {
+        let marked = if progress.maps_collected.contains(area) {
             u8::MAX
         } else {
             0
         };
+        write(raw, position, marked);
     }
 }
 
@@ -773,18 +788,21 @@ impl Format {
                 &mut packed,
             );
         }
-        for (out, value) in bytes
-            .get_mut(TAIL..)
+        let tail_slot = bytes.get_mut(TAIL..).unwrap_or_default();
+        let tail: Vec<u8> = run
+            .tail
+            .words()
+            .iter()
+            .flat_map(|word| word.to_le_bytes())
+            .take(tail_slot.len())
+            .collect();
+        tail_slot
+            .get_mut(..tail.len())
             .unwrap_or_default()
-            .iter_mut()
-            .zip(run.tail.words().iter().flat_map(|word| word.to_le_bytes()))
-        {
-            *out = value;
-        }
+            .copy_from_slice(&tail);
         let (pairs, _) = bytes.as_chunks::<2>();
-        for (out, &pair) in words.iter_mut().zip(pairs) {
-            *out = u16::from_le_bytes(pair);
-        }
+        let encoded: Vec<u16> = pairs.iter().copied().map(u16::from_le_bytes).collect();
+        words.copy_from_slice(&encoded);
         payload
     }
 }
@@ -805,10 +823,7 @@ pub fn profile_bytes(profile: &PlayerProfile) -> Result<[u8; PROFILE_BYTES], Une
     let mut words = [0; PROFILE];
     encode_profile(profile, &mut words)?;
     let mut bytes = [0; PROFILE_BYTES];
-    let (pairs, _) = bytes.as_chunks_mut::<2>();
-    for (out, word) in pairs.iter_mut().zip(words) {
-        *out = word.to_le_bytes();
-    }
+    bytes.copy_from_slice(words.map(u16::to_le_bytes).as_flattened());
     Ok(bytes)
 }
 

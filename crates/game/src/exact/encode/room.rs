@@ -62,9 +62,8 @@ impl StandardBackground {
 pub(crate) fn tileset(
     video: &mut Video,
     sheet: &TileSheet,
-    shaft_shadow: &mut Option<Box<[u16]>>,
     display: super::display::RoomDisplay,
-) -> Option<()> {
+) -> Option<Vec<u16>> {
     let source: Vec<u16> = planar_words(sheet).collect();
     let start = place(Room(RoomTarget::Tileset));
     let vram = video
@@ -72,12 +71,8 @@ pub(crate) fn tileset(
         .vram
         .as_mut_slice()
         .get_mut(start.checked_span(source.len())?)?;
-    let shadow = source
-        .get(room_region(RoomRegion::ShaftBg2Staging))
-        .map(Box::from);
     display.stage(|| vram.copy_from_slice(&source));
-    *shaft_shadow = shadow;
-    Some(())
+    Some(source)
 }
 
 pub(crate) fn opening_hud(
@@ -85,16 +80,18 @@ pub(crate) fn opening_hud(
     cells: impl IntoIterator<Item = Cell>,
     display: super::display::RoomDisplay,
 ) -> Option<()> {
-    let words = video
+    let region = video
         .memory
         .vram
         .as_mut_slice()
         .get_mut(room_region(RoomRegion::OpeningHud))?;
-    display.stage(|| {
-        for (slot, word) in words.iter_mut().zip(cells.into_iter().map(cell_word)) {
-            *slot = word;
-        }
-    });
+    let words: Vec<u16> = cells
+        .into_iter()
+        .take(region.len())
+        .map(cell_word)
+        .collect();
+    let slots = region.get_mut(..words.len())?;
+    display.stage(|| slots.copy_from_slice(&words));
     Some(())
 }
 
@@ -120,8 +117,11 @@ pub(crate) fn platform(video: &mut Video, start: VramWord, tiles: [PlatformTile;
         .vram
         .as_mut_slice()
         .get_mut(start.checked_span(tiles.len())?)?;
-    for (word, PlatformTile(tile)) in words.iter_mut().zip(tiles) {
-        *word = (*word & 0xff00) | u16::from(tile);
-    }
+    let patched: Vec<u16> = words
+        .iter()
+        .zip(tiles)
+        .map(|(&word, PlatformTile(tile))| (word & 0xff00) | u16::from(tile))
+        .collect();
+    words.copy_from_slice(&patched);
     Some(())
 }

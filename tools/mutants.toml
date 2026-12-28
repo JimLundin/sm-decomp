@@ -2087,8 +2087,8 @@ case = "blackout/elevator-through-dispatch"
 name = "blackout-loses-final-platform"
 responsibility = "blackout"
 file = "crates/game/src/exact/encode/room.rs"
-before = '''*word = (*word & 0xff00) | u16::from(tile);'''
-after = '''let _ = (word, tile);'''
+before = '''.map(|(&word, PlatformTile(tile))| (word & 0xff00) | u16::from(tile))'''
+after = '''.map(|(&word, PlatformTile(tile))| { let _ = tile; word })'''
 case = "blackout/pending-room-publication"
 
 [[fault]]
@@ -2116,8 +2116,8 @@ name = "ridley-flyby-tile-low-bytes-withheld"
 rule = "boss-ceres-ridley/GetawayPicture"
 responsibility = "played"
 file = "crates/game/src/exact/encode/ridley.rs"
-before = "        affine_map_patch(vram, start, patch.tiles.iter().copied())?;"
-after = "        affine_map_patch(vram, start, patch.tiles.iter().copied().take(0))?;"
+before = "        affine_map_patch(vram, start, &patch.tiles)?;"
+after = "        affine_map_patch(vram, start, patch.tiles.get(..0)?)?;"
 case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
@@ -2978,8 +2978,8 @@ name = "encode-warning-cell-changes-tile"
 rule = "boss-ceres-ridley/WarningSchedule"
 responsibility = "ceres"
 file = "crates/game/src/exact/encode/tiles.rs"
-before = "        *word = cell_word(cell);"
-after = "        *word = cell_word(cell) ^ 1;"
+before = "    let words: Vec<u16> = updates.iter().map(|&cell| cell_word(cell)).collect();"
+after = "    let words: Vec<u16> = updates.iter().map(|&cell| cell_word(cell) ^ 1).collect();"
 case = "ridley/alternate-warning"
 
 [[fault]]

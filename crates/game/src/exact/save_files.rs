@@ -69,17 +69,15 @@ impl SaveFormat for Format {
             Third => slot_record(&c, pc, mc),
         });
         let Unused([retained_and_mark @ .., slot_word, check_word]) = ram.unused;
+        let unused_bytes = retained_and_mark.map(u16::to_le_bytes);
+        let (retained_bytes, mark_bytes) = unused_bytes
+            .as_flattened()
+            .split_at_checked(::save_files::RETAINED_BYTES)
+            .unwrap_or_default();
         let mut retained = RetainedBytes::zeroed();
+        retained.as_mut_slice().copy_from_slice(retained_bytes);
         let mut mark = [0; MARK_BYTES];
-        let (retained_pairs, _) = retained.as_mut_slice().as_chunks_mut::<2>();
-        let (mark_pairs, _) = mark.as_chunks_mut::<2>();
-        for (dst, word) in retained_pairs
-            .iter_mut()
-            .chain(mark_pairs)
-            .zip(retained_and_mark)
-        {
-            *dst = word.to_le_bytes();
-        }
+        mark.copy_from_slice(mark_bytes);
         Cartridge {
             slots,
             selection: RememberedSelection {
@@ -119,9 +117,7 @@ impl SaveFormat for Format {
                 cartridge.selection.slot_word,
                 cartridge.selection.check_word,
             ]);
-        for (out, word) in unused.0.iter_mut().zip(words) {
-            *out = word;
-        }
+        unused.0.copy_from_slice(&words.collect::<Vec<u16>>());
         let [sum, complement, mirror_sum, mirror_complement] = cartridge.retained.spare_words;
         let ram = SaveRam {
             checks: Checks {
@@ -199,10 +195,16 @@ fn restore_words(words: &mut [[u8; 2]], first: usize) {
 }
 
 fn pattern(words: &mut [[u8; 2]], skip: usize) {
-    let values = (0..IMAGE_WORDS).rev().skip(skip);
-    for (word, value) in words.iter_mut().zip(values) {
-        *word = value.to_le_bytes();
-    }
+    let values: Vec<[u8; 2]> = (0..IMAGE_WORDS)
+        .rev()
+        .skip(skip)
+        .take(words.len())
+        .map(u16::to_le_bytes)
+        .collect();
+    words
+        .get_mut(..values.len())
+        .unwrap_or_default()
+        .copy_from_slice(&values);
 }
 
 pub(crate) fn explored_cells(marked: &hud::MapCellSet) -> data::map::MapCells {

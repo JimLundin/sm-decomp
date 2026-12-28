@@ -36,15 +36,14 @@ impl EnemyUploads {
         let Self::Waiting(tiles) = self else {
             return None;
         };
-        let mut source = vec![0; ENEMY_SHEET_BYTES];
-        let (words, _) = source.as_chunks_mut::<WORD_BYTES>();
+        let mut words = vec![0; ENEMY_SHEET_BYTES / WORD_BYTES];
         for patch in tiles {
             let sheet = sheets.get(&patch.source)?;
             SheetPlacement::checked(sheet, patch.first_sheet_tile, 0, words.len())?
-                .write(words, u16::to_le_bytes)?;
+                .write(&mut words)?;
         }
         *self = Self::Staged {
-            source: source.into_boxed_slice(),
+            source: words.into_iter().flat_map(u16::to_le_bytes).collect(),
             queued: 0,
         };
         Some(())
@@ -117,9 +116,9 @@ impl<'a> SheetPlacement<'a> {
         }
     }
 
-    fn write<T>(self, destination: &mut [T], store: impl Fn(u16) -> T) -> Option<()> {
+    fn write(self, destination: &mut [u16]) -> Option<()> {
         let words = destination.get_mut(self.words)?;
-        write_planar_sheet(self.sheet, words, store)
+        write_planar_sheet(self.sheet, words)
     }
 }
 
@@ -158,7 +157,7 @@ fn install_tiles(
 
 fn write_placements(vram: &mut [u16], uploads: Vec<SheetPlacement<'_>>) -> Result<(), ()> {
     for placement in uploads {
-        placement.write(vram, core::convert::identity).ok_or(())?;
+        placement.write(vram).ok_or(())?;
     }
     Ok(())
 }
