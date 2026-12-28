@@ -166,13 +166,10 @@ fn shared_directions_name_each_weapons_flight_clip() {
 fn an_end_cursor_can_finish_a_clip_but_cannot_be_its_repeat_target() {
     use crate::weapons_projectiles_bridge::{Fault, projectile_clip};
     let end = projectiles::ClipFrame::new(1, 1).unwrap();
-    let mut state = state(128, 2);
-    let projectiles::ShotState::Flying { body, .. } =
-        &mut state.slots[projectiles::ShotSlot::Slot0]
-    else {
-        panic!("expected a Flying shot in slot zero")
-    };
-    body.next_frame = end;
+    let state = holding(projectiles::ShotBody {
+        next_frame: end,
+        ..flying_body(128, 2)
+    });
     assert_eq!(content().validate_state(&state), Ok(()));
     let repeat = clip(projectiles::ClipEnding::RepeatFrom(end));
     assert_eq!(
@@ -182,39 +179,61 @@ fn an_end_cursor_can_finish_a_clip_but_cannot_be_its_repeat_target() {
 }
 
 fn state(x: u16, radius: u8) -> projectiles::State {
-    let mut state = projectiles::State {
-        count: projectiles::ShotCount(1),
-        ..projectiles::State::newly_created()
-    };
-    state.slots[projectiles::ShotSlot::Slot0] = projectiles::ShotState::Flying {
+    holding(flying_body(x, radius))
+}
+
+fn holding(body: projectiles::ShotBody) -> projectiles::State {
+    let flying = projectiles::ShotState::Flying {
         consumed: projectiles::ShotConsumption::Available,
-        body: projectiles::ShotBody {
-            kind: projectiles::ShotKind::Beam,
-            position: types::Pair {
-                x: projectiles::FixedPosition::from_parts(x, projectiles::PixelFraction(0)),
-                y: projectiles::FixedPosition::from_parts(128, projectiles::PixelFraction(0)),
-            },
-            heading: FiringDirection::Right,
-            speed: types::Pair {
-                x: projectiles::BeamSpeed(1024),
-                y: projectiles::BeamSpeed(0),
-            },
-            radius: types::Pair {
-                x: projectiles::Radius(radius),
-                y: projectiles::Radius(radius),
-            },
-            damage: projectiles::Damage::new(8).unwrap(),
-            trail: projectiles::WrappingTimer(1),
-            clip: projectiles::ClipId::PowerBeam(projectiles::PowerClipId::Flight(
-                FiringDirection::Right,
-            )),
-            next_frame: projectiles::ClipFrame::new(0, 1).unwrap(),
-            remaining_hold: projectiles::WrappingTimer(1),
-            picture: Some(projectiles::PictureId(0)),
-            trail_appearance: None,
-        },
+        body,
     };
-    state
+    projectiles::State {
+        count: projectiles::ShotCount(1),
+        slots: enum_map::EnumMap::from_array([
+            flying,
+            free_slot(),
+            free_slot(),
+            free_slot(),
+            free_slot(),
+        ]),
+        ..projectiles::State::newly_created()
+    }
+}
+
+const fn free_slot() -> projectiles::ShotState {
+    projectiles::ShotState::Free {
+        trail: projectiles::WrappingTimer(0),
+        retained_fraction: types::Pair {
+            x: projectiles::PixelFraction(0),
+            y: projectiles::PixelFraction(0),
+        },
+    }
+}
+
+fn flying_body(x: u16, radius: u8) -> projectiles::ShotBody {
+    projectiles::ShotBody {
+        kind: projectiles::ShotKind::Beam,
+        position: types::Pair {
+            x: projectiles::FixedPosition::from_parts(x, projectiles::PixelFraction(0)),
+            y: projectiles::FixedPosition::from_parts(128, projectiles::PixelFraction(0)),
+        },
+        heading: FiringDirection::Right,
+        speed: types::Pair {
+            x: projectiles::BeamSpeed(1024),
+            y: projectiles::BeamSpeed(0),
+        },
+        radius: types::Pair {
+            x: projectiles::Radius(radius),
+            y: projectiles::Radius(radius),
+        },
+        damage: projectiles::Damage::new(8).unwrap(),
+        trail: projectiles::WrappingTimer(1),
+        clip: flight_clip(),
+        next_frame: projectiles::ClipFrame::new(0, 1).unwrap(),
+        remaining_hold: projectiles::WrappingTimer(1),
+        picture: Some(projectiles::PictureId(0)),
+        trail_appearance: None,
+    }
 }
 
 #[test]
@@ -361,13 +380,7 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
             assert_eq!(
                 first,
                 &ShotState::Flying {
-                    body: advanced_body(
-                        at_centre(132, 0x1000),
-                        1040,
-                        projectiles::ClipId::PowerBeam(projectiles::PowerClipId::Flight(
-                            FiringDirection::Right
-                        ))
-                    ),
+                    body: advanced_body(at_centre(132, 0x1000), 1040, flight_clip()),
                     consumed: projectiles::ShotConsumption::Available,
                 }
             );
@@ -381,6 +394,10 @@ fn at_centre(x: u16, fraction: u16) -> types::Pair<projectiles::FixedPosition> {
         x: projectiles::FixedPosition::from_parts(x, projectiles::PixelFraction(fraction)),
         y: projectiles::FixedPosition::from_parts(128, projectiles::PixelFraction(0)),
     }
+}
+
+const fn flight_clip() -> projectiles::ClipId {
+    projectiles::ClipId::PowerBeam(projectiles::PowerClipId::Flight(FiringDirection::Right))
 }
 
 const fn impact_clip() -> projectiles::ClipId {
@@ -414,6 +431,22 @@ fn advanced_body(
     }
 }
 
+fn open_cells() -> Vec<data::level::BlockKind> {
+    std::iter::repeat_n(data::level::BlockKind::default(), 256).collect()
+}
+
+fn with_block(
+    cells: &[data::level::BlockKind],
+    at: usize,
+    kind: data::level::BlockKind,
+) -> Vec<data::level::BlockKind> {
+    cells
+        .iter()
+        .enumerate()
+        .map(|(index, &cell)| if index == at { kind } else { cell })
+        .collect()
+}
+
 #[test]
 fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
     use data::level::{BlockKind, Bts};
@@ -435,17 +468,15 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
             .into(),
         )
     };
-    let mut cells = [BlockKind::default(); 256];
     let muzzle_top = 7 * 16 + 10;
     let muzzle_bottom = 8 * 16 + 10;
     let flight_bottom = 8 * 16 + 8;
-    cells[muzzle_top] = BlockKind::Solid(Bts(0));
-    cells[muzzle_bottom] = BlockKind::Solid(Bts(0));
+    let muzzle = with_block(&open_cells(), muzzle_top, BlockKind::Solid(Bts(0)));
+    let cells = with_block(&muzzle, muzzle_bottom, BlockKind::Solid(Bts(0)));
     let accepted_world = QuietBeamWorld::new(16, 16, &cells).unwrap();
 
     for refused_cell in [muzzle_top, flight_bottom] {
-        let mut refused = cells;
-        refused[refused_cell] = BlockKind::SpecialAir(Bts(0));
+        let refused = with_block(&cells, refused_cell, BlockKind::SpecialAir(Bts(0)));
         let refused_world = QuietBeamWorld::new(16, 16, &refused).unwrap();
         let initial = projectiles::State {
             cooldown: projectiles::ShotCooldown(1),
@@ -568,8 +599,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
         new_press: projectiles::ShootPress::New,
         ..cannon(projectiles::MuzzleAim::Aimed(FiringDirection::Left))
     });
-    let mut cells = [BlockKind::default(); 256];
-    cells[8 * 16 + 7] = BlockKind::SpecialAir(Bts(0));
+    let cells = with_block(&open_cells(), 8 * 16 + 7, BlockKind::SpecialAir(Bts(0)));
     let refused_world = QuietBeamWorld::new(16, 16, &cells).unwrap();
     let turn = intro_missile_scope::Turn {
         update: &input,
@@ -740,13 +770,13 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
         }])
     );
     let held = production.world().projectiles.as_deref().unwrap();
-    let projectiles::ShotState::Flying { body, consumed } =
-        &held.slots[projectiles::ShotSlot::Slot0]
-    else {
-        panic!("retained shot");
-    };
-    assert_eq!(*consumed, projectiles::ShotConsumption::Consumed);
-    assert_eq!(body.position.x.integer(), 132);
+    assert_eq!(
+        held.slots[projectiles::ShotSlot::Slot0],
+        projectiles::ShotState::Flying {
+            body: advanced_body(at_centre(132, 0x1000), 1040, flight_clip()),
+            consumed: projectiles::ShotConsumption::Consumed,
+        }
+    );
     let mut restored = Production::restore(&production.save().unwrap(), content, rules).unwrap();
     let next = production
         .advance(
