@@ -60,7 +60,13 @@ fn every_original_byte_is_published_as_supplied() {
     let SongFixture {
         state: song,
         graphs: tracks,
-    } = song(&row.tracks, row.mix.as_ref().unwrap_or(&root.fixture_mix));
+    } = song(
+        &row.tracks,
+        match &row.mix {
+            Some(mix) => mix,
+            None => &root.fixture_mix,
+        },
+    );
     let content = content(BTreeMap::new(), tracks);
     for original_byte in 0..=u8::MAX {
         let resident = music_reply("independent caller identity", original_byte);

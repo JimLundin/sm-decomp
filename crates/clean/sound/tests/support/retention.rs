@@ -192,8 +192,8 @@ fn reselect_echo(reselected: &BTreeSet<VoiceId>, initial: State, footstep: Effec
     let reservations = initial.reservations.clone();
     let groups = initial.groups.clone();
     let selecting = echo_selection(reselected);
-    let tracks = initial
-        .song
+    let saved_song = initial.song;
+    let tracks = saved_song
         .tracks
         .into_iter()
         .map(|track| TrackState {
@@ -204,7 +204,7 @@ fn reselect_echo(reselected: &BTreeSet<VoiceId>, initial: State, footstep: Effec
         .collect();
     let song = SongState {
         tracks,
-        ..initial.song
+        ..saved_song
     };
     let mut state = State { song, ..initial };
     let music_content = single_effect(

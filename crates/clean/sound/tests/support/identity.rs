@@ -102,21 +102,23 @@ fn with_echo_choice(tracks: &[TrackContent], selected: &BTreeSet<VoiceId>) -> Ve
     let track = tracks.first().expect(missing);
     let phrase = track.phrases.first().expect(missing);
     let event = phrase.first().expect(missing);
-    let chosen =
-        Vec::from_iter(once(echo_choice(event, selected)).chain(phrase.iter().skip(1).cloned()));
+    let chosen = Vec::from_iter(
+        once(echo_choice(event, selected).expect("an echo choice"))
+            .chain(phrase.iter().skip(1).cloned()),
+    );
     let first = TrackContent {
         phrases: Vec::from_iter(once(chosen).chain(track.phrases.iter().skip(1).cloned())),
     };
     Vec::from_iter(once(first).chain(tracks.iter().skip(1).cloned()))
 }
 
-fn echo_choice(event: &MusicEvent, selected: &BTreeSet<VoiceId>) -> MusicEvent {
+fn echo_choice(event: &MusicEvent, selected: &BTreeSet<VoiceId>) -> Option<MusicEvent> {
     match event {
-        &MusicEvent::EchoMix { left, right, .. } => MusicEvent::EchoMix {
+        &MusicEvent::EchoMix { left, right, .. } => Some(MusicEvent::EchoMix {
             voices: selected.clone(),
             left,
             right,
-        },
+        }),
         MusicEvent::Timing { .. }
         | MusicEvent::Tone(_)
         | MusicEvent::Sustain
@@ -128,6 +130,6 @@ fn echo_choice(event: &MusicEvent, selected: &BTreeSet<VoiceId>) -> MusicEvent {
         | MusicEvent::Percussion(_)
         | MusicEvent::EchoSpace { .. }
         | MusicEvent::Repeat { .. }
-        | MusicEvent::Complete => panic!("an echo choice"),
+        | MusicEvent::Complete => None,
     }
 }
