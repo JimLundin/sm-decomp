@@ -10,7 +10,7 @@ const SPRING_BALL: Test = Test::With(&[Item::SpringBall]);
 
 pub(crate) const MOVES_MET: &[Row] = &[
     Row {
-        id: RowId::WallStopAimedUp,
+        id: RowId::WallStopUp,
         needs: &[
             Test::Met(Met::Wall),
             Test::Doing(&[Doing::Running]),
@@ -113,7 +113,7 @@ pub(crate) const MOVES_MET: &[Row] = &[
         ..NO_CHANGE
     },
     Row {
-        id: RowId::NoFloorUprightOrCrouched,
+        id: RowId::NoFloorUnrolled,
         needs: &[
             Test::Met(Met::NoFloor),
             Test::Body(&[Body::Upright, Body::Crouched]),
@@ -181,7 +181,7 @@ pub(crate) const ANIMATION_ENDS: &[Row] = &[
         ..NO_CHANGE
     },
     Row {
-        id: RowId::JumpTurnEndsAimedForward,
+        id: RowId::JumpTurnForward,
         needs: &[
             Test::Action(&[Action::Turning(Turn::Jump)]),
             Test::Aimed(&[Aim::Forward]),
@@ -214,7 +214,7 @@ pub(crate) const ANIMATION_ENDS: &[Row] = &[
         ..NO_CHANGE
     },
     Row {
-        id: RowId::MoonwalkJumpTurnEnds,
+        id: RowId::MoonwalkTurnEnds,
         needs: &[Test::Action(&[Action::Turning(Turn::MoonwalkJump)])],
         next: TO_SPINNING,
         effects: &[Effect::Moonfall],
@@ -240,7 +240,7 @@ pub(crate) const ANIMATION_ENDS: &[Row] = &[
         ..NO_CHANGE
     },
     Row {
-        id: RowId::MorphingEndsSpringBallInTheAir,
+        id: RowId::SpringMorphAirborne,
         needs: &[
             Test::Action(&[Action::Morphing]),
             SPRING_BALL,
@@ -253,7 +253,7 @@ pub(crate) const ANIMATION_ENDS: &[Row] = &[
         ..NO_CHANGE
     },
     Row {
-        id: RowId::MorphingEndsSpringBall,
+        id: RowId::SpringMorphEnds,
         needs: &[Test::Action(&[Action::Morphing]), SPRING_BALL],
         next: Next {
             body: Some(Body::SpringBall),
@@ -298,7 +298,7 @@ pub(crate) const ANIMATION_ENDS: &[Row] = &[
             body: Some(Body::Crouched),
             ..TO_STILL
         },
-        effects: &[Effect::ComesToTheGround],
+        effects: &[Effect::SettleOnGround],
         ..NO_CHANGE
     },
 ];

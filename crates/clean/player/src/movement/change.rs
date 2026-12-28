@@ -287,13 +287,11 @@ impl Samus {
         }
         let entered = ENTERING
             .iter()
-            .filter(|e| e.on(start.pose.action, accepted.pose))
+            .filter(|e| e.is_entered(start.pose.action, accepted.pose))
             .map(|e| e.effect);
         let effects = accepted.effects.iter().copied();
-        let before = effects
-            .clone()
-            .filter(|e| !e.follows_the_change_of_action());
-        let after = effects.filter(|e| e.follows_the_change_of_action());
+        let before = effects.clone().filter(|e| !e.is_after_change());
+        let after = effects.filter(|e| e.is_after_change());
         for effect in before.chain(entered).chain(after) {
             self.apply(effect, start, t);
         }
@@ -309,7 +307,7 @@ impl Samus {
         let stopped = &moves.left;
         let entered = ENTERING
             .iter()
-            .filter(|e| e.on(was, accepted.pose))
+            .filter(|e| e.is_entered(was, accepted.pose))
             .map(|e| e.effect);
         for effect in entered {
             self.apply(effect, stopped, t);
@@ -381,7 +379,7 @@ impl Samus {
                 self.position.y -= t.rules.crouch_lift;
             }
             Effect::TurnRound => self.run.turn_round(pose.facing),
-            Effect::TurnRoundIfFacingChanges if pose.facing != start.pose.facing => {
+            Effect::TurnIfFlipped if pose.facing != start.pose.facing => {
                 self.run.turn_round(pose.facing);
                 self.run.end_dash();
             }
@@ -394,11 +392,11 @@ impl Samus {
                     .spin_from_turn(self.run.dash, t.frame, t.rules);
             }
             Effect::Launch => self.run.launch(pose.facing),
-            Effect::ComesToTheGround => self.vertical.settle_on_ground(),
+            Effect::SettleOnGround => self.vertical.settle_on_ground(),
             Effect::EndsTheBounce => self.vertical.end_bounce(),
             Effect::AlongHerFacing => self.run.head(Side::of(pose.facing)),
             Effect::LeapLetGo => self.run.follow_the_pad(),
-            Effect::LiftIfUnaimed | Effect::TurnRoundIfFacingChanges => {}
+            Effect::LiftIfUnaimed | Effect::TurnIfFlipped => {}
         }
     }
 }
