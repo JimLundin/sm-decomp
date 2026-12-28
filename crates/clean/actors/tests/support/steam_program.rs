@@ -544,20 +544,9 @@ impl Room {
     }
 
     fn take_turn(&mut self, row: &TurnRow, camera: Pair<Px>, content: &VentContent) -> StationDraw {
-        let her = row.her.as_ref().map(|her| Her {
-            position: point(her.position),
-            body: point(her.body),
-            protection: her.protection,
-        });
-        let her_position = her.map(|player| player.position);
+        let her = turn_her(row);
         let RandomNumber(drawn) = self.random;
-        let start = FrameStart {
-            her: her_position.unwrap_or(camera),
-            presence: HerPresence::InTheRoom,
-            progress: self.station,
-            shake_frames_left: 0,
-            random: drawn,
-        };
+        let start = self.frame_start(her.map(|player| player.position).unwrap_or(camera));
         let rules = turn_rules(row);
         let inputs = TurnInputs {
             ridley: None,
@@ -567,11 +556,7 @@ impl Room {
             overlay_program: &reference_overlay_program(),
             owners: PALETTE_OWNERS,
             warning: None,
-            lights: self.actors.overlay().map(|_| LightsInputs {
-                finished_frames: 0,
-                fade_steps_taken: FadeSteps::NONE,
-                stage: self.station.stage,
-            }),
+            lights: self.lights(),
             camera,
             contact: her,
             view: self.rotation.as_ref().map(|rotation| rotation.view),
@@ -596,6 +581,25 @@ impl Room {
             frame: station,
             overlay,
         }
+    }
+
+    fn frame_start(&self, her: Pair<Px>) -> FrameStart {
+        let RandomNumber(drawn) = self.random;
+        FrameStart {
+            her,
+            presence: HerPresence::InTheRoom,
+            progress: self.station,
+            shake_frames_left: 0,
+            random: drawn,
+        }
+    }
+
+    fn lights(&self) -> Option<LightsInputs> {
+        self.actors.overlay().map(|_| LightsInputs {
+            finished_frames: 0,
+            fade_steps_taken: FadeSteps::NONE,
+            stage: self.station.stage,
+        })
     }
 
     fn offered(&self, turn: &ActorTurn, camera: Pair<Px>) -> OfferedVent {
@@ -679,6 +683,14 @@ const fn floor_vent(actor: RoomActor) -> Option<Vent> {
         RoomActor::Vent(vent) => Some(vent),
         RoomActor::Door(_) | RoomActor::MountedVent(_) => None,
     }
+}
+
+fn turn_her(row: &TurnRow) -> Option<Her> {
+    row.her.as_ref().map(|her| Her {
+        position: point(her.position),
+        body: point(her.body),
+        protection: her.protection,
+    })
 }
 
 fn turn_rules(row: &TurnRow) -> Rules {
@@ -803,15 +815,24 @@ fn visible_index(program: &VentProgram, row: usize) -> StepIndex {
 impl InvalidRestore {
     fn is_vent_restorable(&self, programs: &VentPrograms) -> bool {
         if self.at == SavedAt::Fresh {
-            assert_eq!(self.row, None);
-            assert_eq!(self.repeat, None);
-            assert_ne!(self.phase, PhaseName::Puffing);
-            assert_ne!(self.phase, PhaseName::Resting);
-            return u8::try_from(self.hold)
-                .ok()
-                .and_then(FirstPuffWait::new)
-                .is_some();
+            self.is_fresh_restorable()
+        } else {
+            self.is_cursor_restorable(programs)
         }
+    }
+
+    fn is_fresh_restorable(&self) -> bool {
+        assert_eq!(self.row, None);
+        assert_eq!(self.repeat, None);
+        assert_ne!(self.phase, PhaseName::Puffing);
+        assert_ne!(self.phase, PhaseName::Resting);
+        u8::try_from(self.hold)
+            .ok()
+            .and_then(FirstPuffWait::new)
+            .is_some()
+    }
+
+    fn is_cursor_restorable(&self, programs: &VentPrograms) -> bool {
         let index = self.row.unwrap().index(programs.for_facing(self.facing));
         let Some(hold) = Frames::new(self.hold) else {
             return false;
@@ -880,8 +901,14 @@ impl InvalidRestore {
 impl AuthoredShow {
     fn apply(&self, show: &mut VentShow) {
         assert!(self.figure.is_some() || self.hold.is_some());
-        show.figure = self.figure.unwrap_or(show.figure);
-        show.hold = self.hold.unwrap_or(show.hold);
+        show.figure = match self.figure {
+            Some(figure) => figure,
+            None => show.figure,
+        };
+        show.hold = match self.hold {
+            Some(hold) => hold,
+            None => show.hold,
+        };
     }
 }
 
