@@ -208,8 +208,9 @@ fn clip(tile: usize, scroll: u16, size: usize, extent: usize) -> Option<Range<us
     let period = size.strict_mul(TILE_SIDE);
     let start = tile.strict_mul(TILE_SIDE).wrapping_sub(usize::from(scroll)) & period.strict_sub(1);
     if start > period.strict_sub(TILE_SIDE) {
-        return Some(period.strict_sub(start)..TILE_SIDE);
+        Some(period.strict_sub(start)..TILE_SIDE)
+    } else {
+        let end = extent.checked_sub(start)?.min(TILE_SIDE);
+        if end == 0 { None } else { Some(0..end) }
     }
-    let end = extent.checked_sub(start)?.min(TILE_SIDE);
-    if end == 0 { None } else { Some(0..end) }
 }
