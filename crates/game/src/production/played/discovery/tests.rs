@@ -174,6 +174,12 @@ fn discovery_checks_cast_size_hatch_markers_and_droplet_descent() {
     }
 }
 
+const SPLASH_START: types::program::Cursor = types::program::Cursor {
+    at: types::program::At::On(StepIndex(0)),
+    hold: Frames::of::<5>(),
+    counter: None,
+};
+
 #[test]
 fn discovery_droplet_repeats_the_final_descent_at_saturation() {
     let mut art = scene();
@@ -209,10 +215,10 @@ fn discovery_droplet_repeats_the_final_descent_at_saturation() {
         DropletStage::Falling { steps: u16::MAX }
     );
     let _ = discovery.scoped(&mut state, FRAME);
-    assert!(matches!(
+    assert_eq!(
         state.droplets.as_slice().first().unwrap().stage,
-        DropletStage::Splashing { .. }
-    ));
+        DropletStage::Splashing { show: SPLASH_START }
+    );
 }
 
 #[test]
@@ -362,6 +368,14 @@ fn discovery_cohort_encoding_accepts_non_clone_elements() {
     );
 }
 
+const ONE_PIECE_ADMITTED: render::sprite::SpriteRequestOutcome =
+    render::sprite::SpriteRequestOutcome::Admitted {
+        clipped: render::budget::Pieces(0),
+        written: render::budget::Pieces(1),
+        capped: render::budget::Pieces(0),
+        refused: render::budget::Pieces(0),
+    };
+
 #[test]
 fn discovery_window_applies_to_encounter_and_caret() {
     use super::{DrawGroup, Publication, SceneFigure, ScenePicture};
@@ -422,13 +436,7 @@ fn discovery_window_applies_to_encounter_and_caret() {
     };
     let admitted = render_at(382);
 
-    assert!(matches!(
-        admitted.outcomes.as_slice(),
-        [
-            SpriteRequestOutcome::Admitted { .. },
-            SpriteRequestOutcome::Admitted { .. }
-        ]
-    ));
+    assert_eq!(admitted.outcomes, [ONE_PIECE_ADMITTED; 2]);
     let [caret_write, encounter_write] = admitted.writes.as_slice() else {
         panic!("both cinematic requests should write one piece");
     };
