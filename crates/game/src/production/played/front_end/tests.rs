@@ -478,6 +478,10 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
     panic!("Options did not hand on the saved Arrival");
 }
 
+fn two_finished_idle() -> FrameInput {
+    end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2]))
+}
+
 #[test]
 fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
     use scenes::file_select::FileSelectStage;
@@ -493,11 +497,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
         screen: Screen::Title(title),
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     });
-    let sounds = step(
-        &mut state,
-        &mut clock,
-        end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
-    );
+    let sounds = step(&mut state, &mut clock, two_finished_idle());
     assert_eq!(
         sounds,
         Ok(vec![Sound::Effect(sound::EffectOffer::usual(
@@ -590,12 +590,7 @@ fn two_frames_finished_as_the_options_begin_play_the_whole_load() {
     let save = Begins(Some(FileBegins::Intro));
     let mut clock = Some(fixture_clock());
     let mut state = options_begin();
-    let two = step_with(
-        &mut state,
-        &mut clock,
-        end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
-        &save,
-    );
+    let two = step_with(&mut state, &mut clock, two_finished_idle(), &save);
     assert_eq!(two, Ok(Vec::new()));
     assert_eq!(
         options_stage(&state),
@@ -679,12 +674,7 @@ fn the_first_of_two_frames_leaving_for_the_intro_is_refused_as_two() {
         settings: Settings::default(),
     });
     let before = state.clone();
-    let two = step_with(
-        &mut state,
-        &mut clock,
-        end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
-        &save,
-    );
+    let two = step_with(&mut state, &mut clock, two_finished_idle(), &save);
     assert_eq!(
         two,
         Err(Fault::TwoFinished),
@@ -704,12 +694,7 @@ fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
         ..OptionsState::begin(Settings::default())
     });
     let before = state.clone();
-    let two = step_with(
-        &mut state,
-        &mut clock,
-        end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
-        &save,
-    );
+    let two = step_with(&mut state, &mut clock, two_finished_idle(), &save);
     assert_eq!(
         two,
         Err(Fault::TwoFinished),
@@ -963,6 +948,19 @@ fn power_on_production() -> crate::production::Production {
     .unwrap()
 }
 
+#[track_caller]
+fn restore_checkpoint(
+    opening: &crate::production::Production,
+    world: &mut crate::State,
+    continuation: super::Continuation,
+) -> Result<crate::production::Production, crate::production::AdmissionFault> {
+    world.mode = Some(crate::ModeState::FrontEnd(Box::new(continuation)));
+    let mut saved = opening.save().expect("save the opening checkpoint");
+    saved.state =
+        crate::exact::checkpoint::save_world(world).expect("encode the checkpoint test world");
+    opening.restore_from(&saved)
+}
+
 #[test]
 fn boot_checkpoints_require_a_reachable_timeline_position() {
     use crate::production::AdmissionFault;
@@ -976,13 +974,7 @@ fn boot_checkpoints_require_a_reachable_timeline_position() {
             ..PowerOnState::AT_POWER_ON
         });
         let mut world = opening.world().clone();
-        world.mode = Some(crate::ModeState::FrontEnd(Box::new(super::Continuation {
-            state,
-        })));
-        let mut saved = opening.save().unwrap();
-        saved.state = crate::exact::checkpoint::save_world(&world).unwrap();
-        opening
-            .restore_from(&saved)
+        restore_checkpoint(&opening, &mut world, super::Continuation { state })
             .map(|restored| restored.front_end().cloned())
     };
     let holding = Rules::REFERENCE
@@ -1033,11 +1025,7 @@ fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
             }),
         };
         world.frame_clock = Some(fixture_clock());
-        world.mode = Some(crate::ModeState::FrontEnd(Box::new(state.clone())));
-        let mut saved = opening.save().unwrap();
-        saved.state = crate::exact::checkpoint::save_world(&world).unwrap();
-        opening
-            .restore_from(&saved)
+        restore_checkpoint(&opening, &mut world, state.clone())
             .map(|restored| assert_eq!(restored.front_end(), Some(&state.state)))
     };
     let valid = pending_arrival(Destination::CeresArrival, ScreenLight::BLACK);
