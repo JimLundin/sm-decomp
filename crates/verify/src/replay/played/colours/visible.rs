@@ -15,24 +15,29 @@ type Shown = [Sample; render::PALETTE_SLOTS];
 const HUD_LINES: usize = 31;
 
 pub(in crate::replay::played) fn shown(record: &FrameRecord) -> Result<Shown, Outcome> {
-    let mut seen = std::array::repeat(Sample::Unused);
     let display = crate::ppu::registers(&record.ppu);
-    if !super::super::cinematic::lit(&display) {
-        return Ok(seen);
+    if super::super::cinematic::lit(&display) {
+        lit(record, &display).map(Samples::into_shown)
+    } else {
+        Ok(std::array::repeat(Sample::Unused))
     }
-    let [backdrop, ..] = &mut seen;
-    *backdrop = Sample::Fetched;
-    let affine = matches!(record.wram.get(0x07ec),Some(mode) if mode & 7 == 7);
-    let rows = if affine { HUD_LINES } else { HEIGHT };
+}
+
+fn lit(record: &FrameRecord, display: &Registers) -> Result<Samples, Outcome> {
+    let mut seen = Samples::backdrop();
+    let rows = match record.wram.get(0x07ec) {
+        Some(mode) if mode & 7 == 7 => HUD_LINES,
+        _ => HEIGHT,
+    };
     for band in background_bands(rows) {
         if display.main_screen.contains(band.layer)
             || (band.layer == Layer::Bg3 && display.sub_screen.contains(band.layer))
         {
-            background(record, &display, band, &mut seen)?;
+            background(record, display, band, &mut seen)?;
         }
     }
     if display.main_screen.contains(Layer::Objects) {
-        let picture = sprites::SpritePicture::published(&record.oam, &display)?;
+        let picture = sprites::SpritePicture::published(&record.oam, display)?;
         for tile in picture.tiles(0..OAM_SPRITES) {
             object(record, &tile, &mut seen)?;
         }
@@ -40,24 +45,41 @@ pub(in crate::replay::played) fn shown(record: &FrameRecord) -> Result<Shown, Ou
     Ok(seen)
 }
 
+struct Samples {
+    shown: Shown,
+}
+
+impl Samples {
+    fn backdrop() -> Self {
+        let mut samples = Self {
+            shown: std::array::repeat(Sample::Unused),
+        };
+        samples.fetch(0);
+        samples
+    }
+
+    fn fetch(&mut self, slot: usize) {
+        if let Some(fetched) = self.shown.get_mut(slot..=slot) {
+            fetched.fill(Sample::Fetched);
+        }
+    }
+
+    const fn into_shown(self) -> Shown {
+        self.shown
+    }
+}
+
 fn object(
     record: &FrameRecord,
     tile: &sprites::SpriteTile,
-    seen: &mut Shown,
+    seen: &mut Samples,
 ) -> Result<(), Outcome> {
     let art = sprites::read_tile(&record.vram, tile.address)?;
-    for index in tile.pixels(&art) {
-        mark(seen, tile.palette_start(), u16::from(index));
+    let start = tile.palette_start();
+    for index in tile.pixels(&art).filter(|&index| index != 0) {
+        seen.fetch(start.strict_add(usize::from(index)));
     }
     Ok(())
-}
-
-fn mark(seen: &mut Shown, start: usize, index: u16) {
-    if index != 0
-        && let Some(shown) = seen.get_mut(start.strict_add(usize::from(index)))
-    {
-        *shown = Sample::Fetched;
-    }
 }
 
 struct BackgroundBand {
@@ -90,15 +112,16 @@ fn background(
     record: &FrameRecord,
     display: &Registers,
     BackgroundBand { index, rows, .. }: BackgroundBand,
-    seen: &mut Shown,
+    seen: &mut Samples,
 ) -> Result<(), Outcome> {
     let plane = TiledLayer::from_screen(display, index)?;
     let coords = (1..=rows).flat_map(|line| (0..WIDTH).map(move |column| [column, line]));
     for point in coords {
         if let Some(sample) = plane.sample(point, &record.vram)? {
-            *seen
-                .get_mut(sample.slot)
-                .ok_or_else(|| data_failure(Some(record.index), "room colour"))? = Sample::Fetched;
+            let slot = Some(sample.slot)
+                .filter(|&slot| slot < render::PALETTE_SLOTS)
+                .ok_or_else(|| data_failure(Some(record.index), "room colour"))?;
+            seen.fetch(slot);
         }
     }
     Ok(())

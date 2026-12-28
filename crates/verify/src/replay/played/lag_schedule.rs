@@ -206,19 +206,13 @@ impl Schedule {
 
     #[must_use]
     pub fn counts(&self) -> Counts {
-        let mut counts = Counts {
-            extra_completions: self.extra_completions.len(),
-            ..Counts::default()
-        };
-        for entry in &self.lag {
-            let count = match entry.wait {
-                Wait::Overrun => &mut counts.overruns,
-                Wait::VblankWithoutNmi => &mut counts.vblanks_without_nmi,
-                Wait::NmiStillRunning => &mut counts.nmis_still_running,
-            };
-            *count = count.saturating_add(1);
-        }
-        counts
+        self.lag.iter().map(|entry| entry.wait).fold(
+            Counts {
+                extra_completions: self.extra_completions.len(),
+                ..Counts::default()
+            },
+            Counts::counted,
+        )
     }
 
     pub(super) fn extra_completions(&self) -> &[u64] {
@@ -259,6 +253,25 @@ pub struct Counts {
     pub extra_completions: usize,
 }
 
+impl Counts {
+    const fn counted(self, wait: Wait) -> Self {
+        match wait {
+            Wait::Overrun => Self {
+                overruns: self.overruns.saturating_add(1),
+                ..self
+            },
+            Wait::VblankWithoutNmi => Self {
+                vblanks_without_nmi: self.vblanks_without_nmi.saturating_add(1),
+                ..self
+            },
+            Wait::NmiStillRunning => Self {
+                nmis_still_running: self.nmis_still_running.saturating_add(1),
+                ..self
+            },
+        }
+    }
+}
+
 fn has_ordered_cuts(frames: impl IntoIterator<Item = u64>) -> bool {
     let step = |previous, frame| {
         if frame <= previous || frame > LAST {
@@ -270,26 +283,30 @@ fn has_ordered_cuts(frames: impl IntoIterator<Item = u64>) -> bool {
     frames.into_iter().try_fold(0, step).is_some()
 }
 
-pub fn census(sources: &Sources) -> Result<Schedule, Outcome> {
-    let lock = read_lock(sources)?;
-    let mut played = super::open_rows(sources, &lock, ROW)?;
-    played.collect_lag_work();
-    let report = super::power_on::play(&mut played, &sources.rom, ROW, 0..=LAST)?;
-    if let super::Stop::At(outcome) = report.stop {
-        return Err(outcome);
+struct Census {
+    previous: FrameRecord,
+    lag: Vec<LagCut>,
+}
+
+impl Census {
+    fn taken(
+        self,
+        rows: &mut super::rows::Rows<'_>,
+        played: &mut super::rows::Rows<'_>,
+    ) -> Result<Self, Outcome> {
+        (1..=LAST).try_fold(self, |census, frame| census.cut(rows, played, frame))
     }
-    if report.held != LAST {
-        return Err(data_failure(None, "lag census played coverage"));
-    }
-    let mut rows = super::open_rows(sources, &lock, ROW)?;
-    let extra_completions = rows.extra_finished()?;
-    let mut previous = rows.record(0)?;
-    let mut lag = Vec::new();
-    for frame in 1..=LAST {
-        let current = rows.successor(frame, &previous)?;
+
+    fn cut(
+        mut self,
+        rows: &mut super::rows::Rows<'_>,
+        played: &mut super::rows::Rows<'_>,
+        frame: u64,
+    ) -> Result<Self, Outcome> {
+        let current = rows.successor(frame, &self.previous)?;
         if let Some(wait) = Wait::observed(&current) {
             let row = rows.place(frame)?.row;
-            lag.push(LagCut {
+            self.lag.push(LagCut {
                 frame,
                 phase: Phase::observed(&current, &row, frame)?,
                 wait,
@@ -299,8 +316,34 @@ pub fn census(sources: &Sources) -> Result<Schedule, Outcome> {
                     .ok_or_else(|| data_failure(Some(frame), "lag census production work"))?,
             });
         }
-        previous = current;
+        Ok(Self {
+            previous: current,
+            ..self
+        })
     }
+}
+
+pub fn census(sources: &Sources) -> Result<Schedule, Outcome> {
+    let lock = read_lock(sources)?;
+    let mut played = super::open_rows(sources, &lock, ROW)?;
+    played.collect_lag_work();
+    let report = super::power_on::play(&mut played, &sources.rom, ROW, 0..=LAST)?;
+    let covered = match report.stop {
+        super::Stop::At(outcome) => Err(outcome),
+        super::Stop::End => Ok(report.held),
+    }?;
+    if covered == LAST {
+        Ok(())
+    } else {
+        Err(data_failure(None, "lag census played coverage"))
+    }?;
+    let mut rows = super::open_rows(sources, &lock, ROW)?;
+    let extra_completions = rows.extra_finished()?;
+    let seed = Census {
+        previous: rows.record(0)?,
+        lag: Vec::new(),
+    };
+    let Census { lag, .. } = seed.taken(&mut rows, &mut played)?;
     Ok(Schedule {
         format: FORMAT,
         row: ROW.to_owned(),

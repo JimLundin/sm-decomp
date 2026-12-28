@@ -4,7 +4,7 @@ pub(crate) mod delivery;
 pub(crate) mod indexed;
 
 use super::platform::{Controller, finished, polled};
-use super::{Report, Stop, rows::Rows, word};
+use super::{Report, Stop, halted, rows::Rows, word};
 use crate::replay::compare::{Observation, ObservationLanes};
 use crate::replay::music_request::{self, QueueCommand};
 use crate::replay::readers::ExpectedCut;
@@ -26,7 +26,8 @@ use scenes::intro::{
     FightReply, FlashbackRequest, IntroContent, IntroEvent, IntroReport, Language, PictureLayout,
     RETURNED_EQUIPMENT, Rules, TextTiles,
 };
-use std::{ops::RangeInclusive, path::Path};
+use std::ops::{ControlFlow, RangeInclusive};
+use std::path::{Path, PathBuf};
 use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
 use types::{Pair, Px};
 
@@ -421,112 +422,161 @@ fn admit_intro(rows: &mut Rows<'_>, part: Part, current: &FrameRecord) {
 }
 
 fn through(
-    mut run: Run,
+    run: Run,
     rows: &mut Rows<'_>,
     rom: &Path,
     Playback {
         seed,
         cuts,
-        mut controller,
+        controller,
     }: Playback,
 ) -> Result<ReplayStop, Outcome> {
-    let witnesses = rows.witnesses()?;
-    let timing = witnesses.front_end()?;
-    let part = run.reading.part;
-    let mut held = 0;
-    let mut last_pages = if part == Part::LastPages {
-        Some(LastPages {
-            frame: super::frame::seed(&seed.wram)?,
-            arrival: super::start::arrival(&seed.wram)?,
-            input: super::start::ArrivalInputs::last_pages(&seed.wram)?,
-            goal: Box::new(super::colours::goal(&seed.wram)?),
-        })
-    } else {
-        None
-    };
-    let mut previous = seed.clone();
-    let mut began = seed;
+    let timing = rows.witnesses()?.front_end()?.clone();
+    let last_pages = LastPages::seeded(run.reading.part, &seed)?;
     let &end = cuts.end();
-    for cut in cuts {
-        let current = rows.joined(cut, &previous)?;
-        if last_pages.is_some()
-            && super::flight::start(&previous.wram)? == super::flight::Start::Begins
+    let walk = IntroCuts {
+        run,
+        timing,
+        rom: rom.to_path_buf(),
+        end,
+    };
+    let seeded = Progress {
+        held: 0,
+        previous: seed.clone(),
+        began: seed,
+        controller,
+        last_pages,
+    };
+    walk.walk(rows, cuts, seeded)
+}
+
+struct Progress {
+    held: u64,
+    previous: FrameRecord,
+    began: FrameRecord,
+    controller: Controller,
+    last_pages: Option<LastPages>,
+}
+
+impl Progress {
+    fn held_cut(self, current: FrameRecord) -> Self {
+        Self {
+            held: self.held.saturating_add(1),
+            began: if finished(&current) {
+                current.clone()
+            } else {
+                self.began
+            },
+            previous: current,
+            ..self
+        }
+    }
+}
+
+struct IntroCuts {
+    run: Run,
+    timing: super::witnesses::FrontEnd,
+    rom: PathBuf,
+    end: u64,
+}
+
+impl IntroCuts {
+    fn walk(
+        mut self,
+        rows: &mut Rows<'_>,
+        cuts: RangeInclusive<u64>,
+        seeded: Progress,
+    ) -> Result<ReplayStop, Outcome> {
+        match cuts
+            .into_iter()
+            .try_fold(seeded, |progress, cut| self.cut(rows, progress, cut))
         {
-            return Ok(ReplayStop::refused(
+            ControlFlow::Continue(Progress { held, .. }) => Ok(ReplayStop {
                 held,
+                stop: Stop::End,
+            }),
+            ControlFlow::Break(stopped) => stopped,
+        }
+    }
+
+    fn cut(
+        &mut self,
+        rows: &mut Rows<'_>,
+        before: Progress,
+        cut: u64,
+    ) -> ControlFlow<Result<ReplayStop, Outcome>, Progress> {
+        let current = self.played(rows, &before, cut)?;
+        let mut progress = Progress {
+            controller: before.controller.read(&current),
+            ..before
+        };
+        let held = progress.held;
+        checked_pages(progress.last_pages.as_mut(), &current, cut, held)?;
+        let leaving = progress
+            .last_pages
+            .as_ref()
+            .filter(|_| cut < self.end)
+            .map(|pages| self.run.departure(cut, pages, progress.controller))
+            .transpose();
+        match halted(leaving)?.flatten() {
+            Some(next) => ControlFlow::Break(
+                super::flight::through(
+                    next,
+                    rows,
+                    &self.rom,
+                    super::rows::SeededCuts {
+                        seed: current,
+                        cuts: cut.saturating_add(1)..=self.end,
+                    },
+                )
+                .map(|ReplayStop { held: more, stop }| ReplayStop {
+                    held: held.saturating_add(1).saturating_add(more),
+                    stop,
+                }),
+            ),
+            None => ControlFlow::Continue(progress.held_cut(current)),
+        }
+    }
+
+    fn played(
+        &mut self,
+        rows: &mut Rows<'_>,
+        progress: &Progress,
+        cut: u64,
+    ) -> ControlFlow<Result<ReplayStop, Outcome>, FrameRecord> {
+        let current = halted(rows.joined(cut, &progress.previous))?;
+        if progress.last_pages.is_some()
+            && halted(super::flight::start(&progress.previous.wram))?
+                == super::flight::Start::Begins
+        {
+            ControlFlow::Break(Ok(ReplayStop::refused(
+                progress.held,
                 Outcome::Difference {
                     cut,
                     field: "flight.active".into(),
                 },
-            ));
-        }
-        admit_intro(rows, run.reading.part, &current);
+            )))
+        } else {
+            ControlFlow::Continue(())
+        }?;
+        admit_intro(rows, self.run.reading.part, &current);
         let input = InputCut {
-            controller,
-            began: &began,
-            previous: &previous,
+            controller: progress.controller,
+            began: &progress.began,
+            previous: &progress.previous,
             current: &current,
         };
         let super::rows::RowLocation {
             row,
             local_cut: local,
-        } = rows.place(cut)?;
-        if let Err(outcome) = run.step(input, cut, timing.load(&row, local)) {
-            return Ok(ReplayStop::refused(held, super::at(cut, outcome)));
-        }
-        controller = controller.read(&current);
-        let fields = last_pages
-            .as_mut()
-            .map(|pages| advance_last_pages(&mut pages.frame, &current))
-            .transpose()?;
-        if let Some(ObservationLanes { expected, actual }) = fields
-            && let Err(outcome) = crate::replay::compared(cut, &expected, &actual)
-        {
-            return Ok(ReplayStop::refused(held, outcome));
-        }
-        if cut < end
-            && let Some(LastPages {
-                frame,
-                arrival,
-                input: last_input,
-                ref goal,
-            }) = last_pages
-            && let Some(journey) =
-                game::production::played::flight::Journey::after_intro(&run.intro(cut)?.scene)
-        {
-            let checkpoint = Departure {
-                intro: run.intro(cut)?.clone(),
-                frame,
-                controller,
-                arrival,
-                goal: goal.clone(),
-                input: last_input,
-            };
-            let next = checkpoint.continue_flight(journey, cut)?;
-            let ReplayStop { held: more, stop } = super::flight::through(
-                next,
-                rows,
-                rom,
-                super::rows::SeededCuts {
-                    seed: current,
-                    cuts: cut.saturating_add(1)..=end,
-                },
-            )?;
-            return Ok(ReplayStop {
-                held: held.saturating_add(1).saturating_add(more),
-                stop,
-            });
-        }
-        held = held.saturating_add(1);
-        if finished(&current) {
-            began = current.clone();
-        }
-        previous = current;
+        } = halted(rows.place(cut))?;
+        let stepped = self.run.step(input, cut, self.timing.load(&row, local));
+        ReplayStop::refuse_on(
+            progress.held,
+            stepped.map_err(|outcome| super::at(cut, outcome)),
+        )?;
+        ControlFlow::Continue(current)
     }
-    Ok(ReplayStop {
-        held,
-        stop: Stop::End,
-    })
 }
 
 struct LastPages {
@@ -534,6 +584,49 @@ struct LastPages {
     arrival: game::production::flight_admission::ArrivalCarry,
     input: super::start::ArrivalInputs,
     goal: Box<render::Palette>,
+}
+
+impl LastPages {
+    fn seeded(part: Part, seed: &FrameRecord) -> Result<Option<Self>, Outcome> {
+        if part == Part::LastPages {
+            Ok(Some(Self {
+                frame: super::frame::seed(&seed.wram)?,
+                arrival: super::start::arrival(&seed.wram)?,
+                input: super::start::ArrivalInputs::last_pages(&seed.wram)?,
+                goal: Box::new(super::colours::goal(&seed.wram)?),
+            }))
+        } else {
+            Ok(None)
+        }
+    }
+
+    fn departure(&self, intro: &intro::Playback, controller: Controller) -> Departure {
+        Departure {
+            intro: intro.clone(),
+            frame: self.frame,
+            controller,
+            arrival: self.arrival,
+            goal: self.goal.clone(),
+            input: self.input,
+        }
+    }
+}
+
+fn checked_pages(
+    last_pages: Option<&mut LastPages>,
+    current: &FrameRecord,
+    cut: u64,
+    held: u64,
+) -> ControlFlow<Result<ReplayStop, Outcome>> {
+    let fields = last_pages
+        .map(|pages| advance_last_pages(&mut pages.frame, current))
+        .transpose();
+    match halted(fields)? {
+        Some(ObservationLanes { expected, actual }) => {
+            ReplayStop::refuse_on(held, crate::replay::compared(cut, &expected, &actual))
+        }
+        None => ControlFlow::Continue(()),
+    }
 }
 
 fn advance_last_pages(
@@ -665,6 +758,22 @@ impl Run {
             return Err(Outcome::CheckpointFailure { cut });
         };
         Ok(state)
+    }
+
+    fn departure(
+        &self,
+        cut: u64,
+        pages: &LastPages,
+        controller: Controller,
+    ) -> Result<Option<super::flight::Continuation>, Outcome> {
+        let intro = self.intro(cut)?;
+        match game::production::played::flight::Journey::after_intro(&intro.scene) {
+            Some(journey) => pages
+                .departure(intro, controller)
+                .continue_flight(journey, cut)
+                .map(Some),
+            None => Ok(None),
+        }
     }
 
     fn step(
