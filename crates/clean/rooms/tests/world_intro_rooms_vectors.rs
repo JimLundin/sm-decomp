@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, IntroActor, RoomStart};
-use rooms::intro_rooms::{RoomCue, place_samus_in_intro_room, show_intro_room};
+use rooms::intro_rooms::{RoomCue, place_samus, show_intro_room};
 use serde::Deserialize;
 use types::supplies::Selectable;
 use types::{Buttons, Position, button};
@@ -174,7 +174,7 @@ fn every_vector_passes() {
             ),
             Vector::Placement(case) => {
                 let mut samus = case.before.actor();
-                place_samus_in_intro_room(&mut samus, case.input.start);
+                place_samus(&mut samus, case.input.start);
                 assert_eq!(samus, case.after.actor(), "{}", case.id);
             }
         }

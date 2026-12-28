@@ -923,21 +923,7 @@ fn check_report_sounds(
     );
 }
 
-fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<String> {
-    let after = &vector.after;
-    let exports = &stepped.exports;
-    let expected_doors = doors(&after.passage);
-    let mut found = Differences {
-        messages: Vec::new(),
-    };
-    progress_differences(vector, &expected_doors, stepped, &mut found);
-    let scene = &exports.scene;
-    let report = &exports.report;
-    found.check(
-        "phase",
-        &format!("{:?}", record_of(&expected_doors)),
-        &format!("{:?}", record_of(exports.doors())),
-    );
+fn check_positions(after: &AfterRecord, scene: &Scene, found: &mut Differences) {
     for (name, expected, actual) in [
         ("her", after.her, scene.her),
         ("camera", after.camera, scene.camera),
@@ -953,6 +939,24 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
         &format!("{:?}", after.seen),
         &format!("{:?}", scene.seen),
     );
+}
+
+fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<String> {
+    let after = &vector.after;
+    let exports = &stepped.exports;
+    let expected_doors = doors(&after.passage);
+    let mut found = Differences {
+        messages: Vec::new(),
+    };
+    progress_differences(vector, &expected_doors, stepped, &mut found);
+    let scene = &exports.scene;
+    let report = &exports.report;
+    found.check(
+        "phase",
+        &format!("{:?}", record_of(&expected_doors)),
+        &format!("{:?}", record_of(exports.doors())),
+    );
+    check_positions(after, scene, &mut found);
     check_colours(vector, scene, &mut found);
     check_report(after, report, &mut found);
     let passing = match doors_before {

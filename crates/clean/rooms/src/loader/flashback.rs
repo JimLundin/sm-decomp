@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::intro_rooms::state::{CollisionGrid, IntroActor, RoomStart};
-use crate::intro_rooms::{RoomCue, place_samus_in_intro_room, show_intro_room};
+use crate::intro_rooms::{RoomCue, place_samus, show_intro_room};
 use crate::loader::content::FlashbackRooms;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,7 +33,7 @@ impl FlashbackLoad {
             let content = rooms.of(start);
             let mut grid = content.clone();
             show_intro_room(&mut grid, RoomCue::Opens { start, content });
-            place_samus_in_intro_room(her, start);
+            place_samus(her, start);
             self.done = FlashbackLoadProgress::Placed;
             Some(grid)
         }
