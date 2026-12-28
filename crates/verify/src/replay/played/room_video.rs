@@ -56,25 +56,18 @@ pub(super) fn le_bytes(words: &[u16]) -> Vec<u8> {
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcome> {
     use super::{Run, ordinary};
-    use import::rom::RomAddress;
 
     let sources = sources();
     let content = ordinary::Content::load(&sources.rom)?;
-    let rom = content.rom.lorom();
-    let word = rom.read(RomAddress::new(0x90, 0xc3b1), 2).unwrap();
-    let beam = u16::from_le_bytes(word.try_into().unwrap());
-    let tiles = rom.read(RomAddress::new(0x9a, beam), 0x100).unwrap();
-    let overlay = rom.read(RomAddress::new(0xb0, 0xc400), 0x400).unwrap();
+    let strips = arrival_strips(content.rom.lorom());
     let lock = read_lock(&sources)?;
     let mut rows = open_rows(&sources, &lock, "any-ceres-arrival")?;
     let seed = rows.record(0)?;
     let witnesses = crate::replay::played::witnesses::indexed()?;
     let mut run = Run::from_record(&seed, &content, &witnesses)?;
     let mut prior = seed;
-    for (first, cut, range, image) in [
-        (1, 86, 0x6300..0x6380, tiles),
-        (87, 191, 0x7000..0x7200, overlay),
-    ] {
+    for strip in strips {
+        let ArrivalStrip { first, cut, .. } = strip;
         let controller = seed_controller(&prior)?;
         assert_eq!(
             run.through(&mut rows, Playback::new(prior, controller, first..=cut))?,
@@ -82,14 +75,14 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
         );
         prior = rows.record(cut)?;
         assert_eq!(
-            prior.vram.get(range.clone()).map(le_bytes).as_deref(),
-            Some(image),
+            prior.vram.get(strip.range.clone()).map(le_bytes).as_deref(),
+            Some(strip.image.as_slice()),
             "native strip at {cut}"
         );
-        let actual = run.view()?.video.video.memory.vram.as_slice().get(range);
+        let actual = vram_window(&run.view()?.video.video, strip.range);
         assert_eq!(
             actual.map(le_bytes).as_deref(),
-            Some(image),
+            Some(strip.image.as_slice()),
             "published strip at {cut}"
         );
     }
@@ -99,6 +92,37 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
         ReplayStop::expected_end(31)
     );
     Ok(())
+}
+
+#[cfg(test)]
+struct ArrivalStrip {
+    first: u64,
+    cut: u64,
+    range: std::ops::Range<usize>,
+    image: Vec<u8>,
+}
+
+#[cfg(test)]
+fn arrival_strips(rom: import::rom::Lorom<'_>) -> [ArrivalStrip; 2] {
+    use import::rom::RomAddress;
+    let word = rom.read(RomAddress::new(0x90, 0xc3b1), 2).unwrap();
+    let beam = u16::from_le_bytes(word.try_into().unwrap());
+    let tiles = rom.read(RomAddress::new(0x9a, beam), 0x100).unwrap();
+    let overlay = rom.read(RomAddress::new(0xb0, 0xc400), 0x400).unwrap();
+    [
+        ArrivalStrip {
+            first: 1,
+            cut: 86,
+            range: 0x6300..0x6380,
+            image: tiles.to_vec(),
+        },
+        ArrivalStrip {
+            first: 87,
+            cut: 191,
+            range: 0x7000..0x7200,
+            image: overlay.to_vec(),
+        },
+    ]
 }
 
 #[test]
