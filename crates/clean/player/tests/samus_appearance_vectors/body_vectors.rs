@@ -171,6 +171,16 @@ struct Rotating {
     view: [i16; 2],
 }
 
+impl Rotating {
+    const fn view(&self) -> RotatingView {
+        let [diagonal, cross] = self.view;
+        RotatingView {
+            pivot: point(self.pivot),
+            view: ShaftView { diagonal, cross },
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Draw {
@@ -203,26 +213,24 @@ pub(crate) const fn point([x, y]: [u16; 2]) -> Pair<num::Wrapping<u16>> {
 }
 
 impl BodyPictureVector {
-    fn run(&self) {
-        let content = ArtContent {
+    fn content(&self) -> ArtContent {
+        ArtContent {
             frames: self
                 .art
                 .iter()
                 .map(|art| MountedArt::with_picture(art.look.look(), art.picture()))
                 .collect(),
             half_heights: Vec::new(),
-        };
+        }
+    }
+
+    fn run(&self) {
+        let content = self.content();
         let drawing = BodyDrawing {
             look: self.look.look(),
             centre: point(self.centre),
             layer_origin: point(self.camera),
-            rotating: self.rotating.as_ref().map(|rotating| RotatingView {
-                pivot: point(rotating.pivot),
-                view: ShaftView {
-                    diagonal: rotating.view[0],
-                    cross: rotating.view[1],
-                },
-            }),
+            rotating: self.rotating.as_ref().map(Rotating::view),
         };
         let expected = if self.missing == BodyLookup::Missing {
             assert_eq!(
