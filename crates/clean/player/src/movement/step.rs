@@ -167,7 +167,7 @@ impl Samus {
                 let hit_selection = her.meet_the_hit(&start, selection, frame);
                 let change = her.take_pose(&made, hit_selection.selection, &mut tick)?;
                 her.after_the_change(&start, hit_selection.push_started, tick.rules);
-                her.getaway_release_speed = None;
+                her.forget_release_speed();
                 MovementReaction {
                     change,
                     push_started: hit_selection.push_started,
@@ -239,6 +239,10 @@ impl Samus {
         })
     }
 
+    const fn forget_release_speed(&mut self) {
+        self.getaway_release_speed = None;
+    }
+
     pub const fn request_getaway(&mut self) {
         if matches!(self.getaway, Getaway::Idle) {
             self.getaway = Getaway::Pending;
@@ -290,7 +294,7 @@ impl Samus {
             };
         }
         let forward = seen(frame.pad, start.pose.facing).any(FORWARD);
-        self.knockback.push = Some(if recoil == Recoil::Recoils && forward {
+        self.knockback.start_push(if recoil == Recoil::Recoils && forward {
             Push::Down
         } else {
             Push::Up
@@ -311,7 +315,7 @@ impl Samus {
             self.vertical.recoil(rules);
         }
         if start.knockback.is_push_expired() {
-            self.knockback.push = None;
+            self.knockback.end_push();
             self.vertical.handed_back();
         }
     }

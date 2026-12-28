@@ -8,7 +8,6 @@ use crate::movement::moves::MovesMade;
 use crate::movement::refused::Asked;
 use crate::movement::rows::{AimStep, AnimationHandover, Effect, Footing, Met, Situation};
 use crate::movement::rules::Lowers;
-use crate::movement::run::Dashing;
 use crate::movement::samus::Samus;
 use crate::movement::situation::ENTERING;
 use crate::movement::tick::{MovementFrame, MovementTurn};
@@ -16,7 +15,7 @@ use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
 use crate::movement::vertical::Contact;
 use crate::pose::{Action, Aim, Body, Turn};
 use types::weapons::FiringDirection;
-use types::{Facing, Fixed, Item, Parts, Side, VerticalSpeed, World, ZERO, px};
+use types::{Facing, Fixed, Item, Parts, Side, VerticalSpeed, World, px};
 
 pub(crate) struct PoseChange {
     pub pose: Option<crate::pose::Pose>,
@@ -261,7 +260,7 @@ impl Samus {
     fn apply_effects(&mut self, moves: &MovesMade, accepted: Choice, t: &MovementTurn<impl World>) {
         let start = &moves.start;
         if accepted.effects.iter().any(|e| e.should_end_dash()) {
-            self.run.dashing = Dashing::Off;
+            self.run.end_dash();
         }
         if matches!(start.getaway, Getaway::Travelling(_)) && moves.left.getaway == Getaway::Idle {
             self.apply_release_effects(moves, accepted, t);
@@ -365,11 +364,11 @@ impl Samus {
             Effect::TurnRound => self.run.turn_round(pose.facing),
             Effect::TurnRoundIfFacingChanges if pose.facing != start.pose.facing => {
                 self.run.turn_round(pose.facing);
-                self.run.dashing = Dashing::Off;
+                self.run.end_dash();
             }
             Effect::EndSkid => self.run.end_skid(pose.facing),
             Effect::AsRunning => self.run.as_running(start.run.speed),
-            Effect::LoseDash => self.run.dash = ZERO,
+            Effect::LoseDash => self.run.drop_dash(),
             Effect::Halt => self.run.halt(),
             Effect::Moonfall => {
                 self.vertical
@@ -378,7 +377,7 @@ impl Samus {
             Effect::Launch => self.run.launch(pose.facing),
             Effect::ComesToTheGround => self.vertical.settle_on_ground(),
             Effect::EndsTheBounce => self.vertical.end_bounce(),
-            Effect::AlongHerFacing => self.run.way = Side::of(pose.facing),
+            Effect::AlongHerFacing => self.run.head(Side::of(pose.facing)),
             Effect::LeapLetGo => self.run.follow_the_pad(),
             Effect::LiftIfUnaimed | Effect::TurnRoundIfFacingChanges => {}
         }

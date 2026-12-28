@@ -5,7 +5,7 @@ use crate::movement::knockback::Push;
 use crate::movement::refused::Asked;
 use crate::movement::rows::{Doing, Footing, Met, Moves, SIDES, Situation};
 use crate::movement::rules::MovementRules;
-use crate::movement::run::{Dashing, RunButtonDash, Stride};
+use crate::movement::run::{RunButtonDash, Stride};
 use crate::movement::samus::{Samus, Seat, WallTest};
 use crate::movement::tick::MovementTurn;
 use crate::movement::touchdown::FloorResponse;
@@ -102,7 +102,7 @@ impl Samus {
         let start = *self;
         let mut travelled = DirectionalTravels::default();
         self.run.pushed(t.rules);
-        self.run.way = side;
+        self.run.head(side);
         let reduced = t
             .frame
             .getaway_slowdown
@@ -135,7 +135,7 @@ impl Samus {
         self.getaway = Getaway::Idle;
         self.getaway_release_speed = Some(release_speed);
         self.run.halt();
-        self.run.dashing = Dashing::Off;
+        self.run.end_dash();
         self.vertical.stand();
     }
 
@@ -263,7 +263,7 @@ impl Samus {
             moved.stop
         };
         if matches!(doing, Doing::Standing | Doing::AgainstWall | Doing::Turning) {
-            self.run.dashing = Dashing::Off;
+            self.run.end_dash();
         }
         Ok(HorizontalMovement { stop, speed, dash })
     }
@@ -315,7 +315,7 @@ impl Samus {
         travelled: &mut DirectionalTravels,
         t: &mut MovementTurn<W>,
     ) -> Asked<Met, W> {
-        self.run.way = Side::of(self.pose.facing);
+        self.run.head(Side::of(self.pose.facing));
         let pull_speed = self.getaway_release_speed.unwrap_or(amount);
         let by = self.pull(pull_speed, t.rules);
         Ok(match self.vertical_step(by, travelled, t)? {
@@ -348,7 +348,7 @@ impl Samus {
         match (stop, stride, doing) {
             (Some(_), _, _) | (None, Stride::DashThenHalt, Doing::Ball) => {
                 self.run.halt();
-                self.run.dashing = Dashing::Off;
+                self.run.end_dash();
             }
             (None, Stride::DashThenHalt, _) => self.run.halt(),
             (None, _, _) => {}

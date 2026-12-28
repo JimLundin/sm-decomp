@@ -91,6 +91,18 @@ impl Run {
         self.way = Side::of(facing);
     }
 
+    pub(crate) const fn end_dash(&mut self) {
+        self.dashing = Dashing::Off;
+    }
+
+    pub(crate) const fn drop_dash(&mut self) {
+        self.dash = ZERO;
+    }
+
+    pub(crate) const fn head(&mut self, way: Side) {
+        self.way = way;
+    }
+
     pub(crate) const fn follow_the_pad(&mut self) {
         self.carry = Carry::FollowsPad;
     }

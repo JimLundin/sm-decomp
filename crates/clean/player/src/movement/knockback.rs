@@ -53,6 +53,14 @@ impl Knockback {
         self.push.is_some() && self.time_left == PushFrames::NONE
     }
 
+    pub(crate) const fn start_push(&mut self, push: Push) {
+        self.push = Some(push);
+    }
+
+    pub(crate) const fn end_push(&mut self) {
+        self.push = None;
+    }
+
     pub(crate) const fn count_down(&mut self) {
         self.time_left = self.time_left.less_one();
     }

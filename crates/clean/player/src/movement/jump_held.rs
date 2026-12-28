@@ -25,6 +25,13 @@ impl JumpHeld {
         before: FrameBefore::Other,
     };
 
+    fn counted(self, last_draw: JumpButton, jump: JumpButton) -> Self {
+        Self {
+            frames: counted_on(self.frames, last_draw, jump),
+            ..self
+        }
+    }
+
     fn should_repeat_jump(self, r: &MovementRules) -> bool {
         self.before == FrameBefore::LandedOrEnded && is_repeat_window(self.frames, r)
     }
@@ -93,7 +100,7 @@ impl DrawnJumpHistory {
     }
 
     pub fn draw(&mut self, jump: JumpButton) {
-        self.jump_held.frames = counted_on(self.jump_held.frames, self.last_draw, jump);
+        self.jump_held = self.jump_held.counted(self.last_draw, jump);
         self.last_draw = jump;
     }
 }

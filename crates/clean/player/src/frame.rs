@@ -151,7 +151,9 @@ impl State {
         self.figure = report.figure;
         if let Some(outcome) = &report.outcome {
             self.last_draw_jump = jump;
-            self.travelled.travels = outcome.travelled;
+            self.travelled = TravelledDistances {
+                travels: outcome.travelled,
+            };
         }
     }
 
@@ -186,11 +188,13 @@ impl State {
             pose: samus.pose,
             sprite: outcome.sprite,
         };
-        let mut frame = AppearanceFrame::of_play(
-            appearance_inputs(start, after, &outcome, inputs),
-            Some(inputs.hurt),
-        );
-        frame.item_controls = inputs.item_controls;
+        let frame = AppearanceFrame {
+            item_controls: inputs.item_controls,
+            ..AppearanceFrame::of_play(
+                appearance_inputs(start, after, &outcome, inputs),
+                Some(inputs.hurt),
+            )
+        };
         let (appearance, shown) = crate::appearance::update(
             self.appearance,
             (&frame, sound),
