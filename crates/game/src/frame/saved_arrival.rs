@@ -80,8 +80,16 @@ impl Production {
         let cartridge = candidate.cartridge.as_ref().ok_or(wrong)?;
         let selected = &pending.start.run;
         let settings = pending.start.settings;
-        let mut effective = selected.clone();
-        effective.profile.settings = settings;
+        let effective = ::save_files::RunSnapshot {
+            profile: ::save_files::PlayerProfile {
+                settings,
+                ..selected.profile.clone()
+            },
+            progress: selected.progress.clone(),
+            maps: selected.maps.clone(),
+            restart: selected.restart,
+            tail: selected.tail.clone(),
+        };
         started_run(cartridge, &effective)?;
         let mut video = candidate
             .video
@@ -105,16 +113,15 @@ impl Production {
             hud,
             energy,
         } = owners(&begun).ok_or(wrong)?;
-        let (state, mut room_video) = played::State::saved_arrival(
+        let (state, room_video) = played::State::saved_arrival(
             begun,
             (cut.content, &progress),
             (current, hud, energy),
             (clock, Some(screens.enemy_staging)),
         )
         .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
-        room_video.video = video;
         candidate.mode = Some(ModeState::Played(Box::new(state)));
-        candidate.video = Some(VideoState::Room(Box::new(room_video)));
+        candidate.video = Some(VideoState::Room(Box::new(room_video.showing(video))));
         candidate.progress = Some(progress);
 
         let content = Content {

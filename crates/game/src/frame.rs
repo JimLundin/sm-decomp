@@ -821,10 +821,7 @@ impl<'a> FrameWork<'a> {
         if matches!(borrowed.movement_audio, MovementAudioWork::Touchdown(_))
             == (self.world.figure.is_some() && !has_intro_room(selection, self.world.mode.as_ref()))
         {
-            let selected = Self::selected(selection);
-            let mut bus = Bus::default();
-            selected.visit(|system| self.step(system, borrowed, &mut bus))?;
-            Ok(bus)
+            self.run_selected(selection, borrowed)
         } else {
             Err(ProductionFault::WrongScope)
         }
@@ -834,43 +831,82 @@ impl<'a> FrameWork<'a> {
         flow::SelectedFrame::from_selection(selection)
     }
 
+    fn run_selected(
+        &mut self,
+        selection: Selection,
+        borrowed: Borrowed<'_>,
+    ) -> Result<Bus, ProductionFault> {
+        let selected = Self::selected(selection);
+        let mut turns = selected.systems.in_order().chain(selected.scene);
+        let empty = Bus::default();
+        turns.try_fold(empty, |bus, turn| self.step(turn, borrowed, bus))
+    }
+
     fn step(
         &mut self,
         system: System,
         borrowed: Borrowed<'_>,
-        bus: &mut Bus,
-    ) -> Result<(), ProductionFault> {
-        let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(system));
-        let world: &mut State = self.world;
-        let wrong = ProductionFault::WrongScope;
+        bus: Bus,
+    ) -> Result<Bus, ProductionFault> {
         match system {
-            System::Movement => {
-                bus.movement = Some(self.step_movement(borrowed.movement_audio, missing)?);
-            }
-            System::Appearance => {
-                bus.appearance = Some(self.step_appearance(borrowed, missing)?);
-            }
+            System::Movement => Ok(Bus {
+                movement: Some(self.step_movement(
+                    borrowed.movement_audio,
+                    ProductionFault::Unsupported(Unsupported::MissingSystemInput(System::Movement)),
+                )?),
+                ..bus
+            }),
+            System::Appearance => Ok(Bus {
+                appearance: Some(self.step_appearance(
+                    borrowed,
+                    ProductionFault::Unsupported(Unsupported::MissingSystemInput(
+                        System::Appearance,
+                    )),
+                )?),
+                ..bus
+            }),
             System::Camera => Self::step_camera(
-                world.camera.as_mut().ok_or(wrong)?,
+                self.world
+                    .camera
+                    .as_mut()
+                    .ok_or(ProductionFault::WrongScope)?,
                 &self.rules.camera,
                 borrowed,
-            )?,
-            System::Progress => {
-                bus.progress = Some(Self::step_progress(
-                    world.progress.as_mut().ok_or(wrong)?,
+            )
+            .map(|()| bus),
+            System::Progress => Ok(Bus {
+                progress: Some(Self::step_progress(
+                    self.world
+                        .progress
+                        .as_mut()
+                        .ok_or(ProductionFault::WrongScope)?,
                     &self.rules.progress,
                     borrowed,
-                )?);
-            }
-            System::Audio => self.step_audio(borrowed.movement_audio, bus, missing)?,
-            System::Projectiles => {
-                bus.projectiles = Some(self.projectiles(borrowed.projectiles.ok_or(missing)?)?);
-            }
-            System::Scene => {
-                bus.scene = Some(self.scene(borrowed.scene.ok_or(missing)?)?);
-            }
+                )?),
+                ..bus
+            }),
+            System::Audio => self.step_audio(
+                borrowed.movement_audio,
+                bus,
+                ProductionFault::Unsupported(Unsupported::MissingSystemInput(System::Audio)),
+            ),
+            System::Projectiles => Ok(Bus {
+                projectiles: Some(self.projectiles(borrowed.projectiles.ok_or(
+                    ProductionFault::Unsupported(Unsupported::MissingSystemInput(
+                        System::Projectiles,
+                    )),
+                )?)?),
+                ..bus
+            }),
+            System::Scene => Ok(Bus {
+                scene: Some(
+                    self.scene(borrowed.scene.ok_or(ProductionFault::Unsupported(
+                        Unsupported::MissingSystemInput(System::Scene),
+                    ))?)?,
+                ),
+                ..bus
+            }),
         }
-        Ok(())
     }
 
     fn step_appearance(
@@ -938,36 +974,41 @@ impl<'a> FrameWork<'a> {
     fn step_audio(
         &mut self,
         work: MovementAudioWork<'_>,
-        bus: &mut Bus,
+        bus: Bus,
         missing: ProductionFault,
-    ) -> Result<(), ProductionFault> {
+    ) -> Result<Bus, ProductionFault> {
         let wrong = ProductionFault::WrongScope;
         let state = self.world.audio.as_deref_mut().ok_or(wrong)?;
         let content = self.content.audio.as_deref().ok_or(wrong)?;
-        match work {
+        Ok(match work {
             MovementAudioWork::Separate { audio, .. } => {
                 let frame = audio.ok_or(missing)?;
-                bus.audio = Some(super::audio::play(
-                    state,
-                    content,
-                    frame.work,
-                    frame.cadence,
-                )?);
+                Bus {
+                    audio: Some(super::audio::play(
+                        state,
+                        content,
+                        frame.work,
+                        frame.cadence,
+                    )?),
+                    ..bus
+                }
             }
             MovementAudioWork::Touchdown(input) => {
                 let samus = self.world.movement.as_ref().ok_or(wrong)?;
                 let _ = self.content.movement.as_deref().ok_or(wrong)?;
                 let figure = self.world.figure.as_mut().ok_or(wrong)?;
                 let movement = bus.movement.as_ref().ok_or(ProductionFault::WrongScope)?;
-                bus.touchdown = Some(super::movement_touchdown::publish(
-                    (samus, figure),
-                    movement,
-                    (state, content),
-                    input,
-                )?);
+                Bus {
+                    touchdown: Some(super::movement_touchdown::publish(
+                        (samus, figure),
+                        movement,
+                        (state, content),
+                        input,
+                    )?),
+                    ..bus
+                }
             }
-        }
-        Ok(())
+        })
     }
     fn scene(&mut self, input: SceneFrame<'_>) -> Result<SceneOutputs, ProductionFault> {
         let rules = self.rules;
