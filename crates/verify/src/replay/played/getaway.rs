@@ -74,12 +74,14 @@ fn phase(mode: Getaway) -> Result<Observation, Outcome> {
 }
 
 fn appearance_fields(fields: Vec<Observation>) -> impl Iterator<Item = Observation> {
-    fields.into_iter().filter(|obs| {
-        matches!(
-            obs.field.as_str(),
-            "appearance.step" | "appearance.time-left"
-        )
-    })
+    fields.into_iter().filter(is_appearance_field)
+}
+
+fn is_appearance_field(obs: &Observation) -> bool {
+    matches!(
+        obs.field.as_str(),
+        "appearance.step" | "appearance.time-left"
+    )
 }
 
 const LATEST: &str = "movement.getaway-latest-pose";

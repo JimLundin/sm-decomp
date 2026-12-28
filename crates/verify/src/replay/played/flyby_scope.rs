@@ -180,13 +180,15 @@ impl Run<'_> {
     }
 }
 
+fn is_held_output(field: &Observation) -> bool {
+    matches!(
+        field.field.as_str(),
+        "ridley.flyby.sound" | "ridley.flyby.push"
+    ) || field.field.starts_with("quake.")
+}
+
 fn hold_flyby_outputs(room: &played::State, fields: &mut Vec<Observation>) -> Result<(), Outcome> {
-    fields.retain(|field| {
-        !matches!(
-            field.field.as_str(),
-            "ridley.flyby.sound" | "ridley.flyby.push"
-        ) && !field.field.starts_with("quake.")
-    });
+    fields.retain(|field| !is_held_output(field));
     fields.extend([
         ridley::flyby::SoundOffer::Quiet.observation()?,
         ridley::flyby::PushOffer::Unchanged.observation()?,

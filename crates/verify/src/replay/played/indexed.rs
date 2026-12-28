@@ -17,16 +17,18 @@ fn flyby_selection(field: &str) -> Option<FieldRole> {
     if field.starts_with("ceres.") || field.starts_with("quake.") || field == "finished-frames" {
         return Some(FieldRole::Output);
     }
-    field.strip_prefix("ridley.flyby.").map(|suffix| {
-        if matches!(
-            suffix,
-            "phase" | "shown" | "position" | "turn" | "baby" | "wings"
-        ) {
-            FieldRole::Semantic
-        } else {
-            FieldRole::Output
-        }
-    })
+    field.strip_prefix("ridley.flyby.").map(flyby_suffix_role)
+}
+
+fn flyby_suffix_role(suffix: &str) -> FieldRole {
+    if matches!(
+        suffix,
+        "phase" | "shown" | "position" | "turn" | "baby" | "wings"
+    ) {
+        FieldRole::Semantic
+    } else {
+        FieldRole::Output
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

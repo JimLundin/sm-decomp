@@ -976,11 +976,13 @@ fn upload_ended(log: &[ApuAccess]) -> bool {
         .iter()
         .filter(|access| access.kind == ApuAccessKind::CpuWrite)
         .collect();
-    writes.windows(2).any(|pair| {
-        matches!(pair, [entry, size] if ENTRY_PORTS.contains(&entry.port)
-            && size.port == SIZE_PORT
-            && size.value == 0)
-    })
+    writes.windows(2).any(is_upload_end)
+}
+
+fn is_upload_end(pair: &[&ApuAccess]) -> bool {
+    matches!(pair, [entry, size] if ENTRY_PORTS.contains(&entry.port)
+        && size.port == SIZE_PORT
+        && size.value == 0)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

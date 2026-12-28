@@ -92,9 +92,7 @@ pub(crate) fn actual(
     fields.extend(wall_fields(
         own.station
             .doors()
-            .filter(|door| {
-                door.kind() == DoorKind::GetawayWall && matches!(door.cursor.at, At::Before(_))
-            })
+            .filter(|door| is_waiting_wall(door))
             .map(|door| WallSighting {
                 side: door.facing(),
                 at: door.position,
@@ -242,5 +240,10 @@ fn wall_fields(walls: impl Iterator<Item = WallSighting>) -> Result<[Observation
         Observation::encoded("ridley.backdrop.right-wall", &right)?,
     ])
 }
+
+fn is_waiting_wall(door: &actors::door::CeresDoor) -> bool {
+    door.kind() == DoorKind::GetawayWall && matches!(door.cursor.at, At::Before(_))
+}
+
 #[cfg(test)]
 mod tests;

@@ -84,11 +84,7 @@ impl FrontEnd {
                 .iter()
                 .chain(&self.music_load_returns)
                 .chain(&self.early_work_end)
-                .all(|(row, cuts)| {
-                    !row.is_empty()
-                        && matches!(cuts.first(), Some(&cut) if cut > 0)
-                        && cuts.is_sorted_by(PartialOrd::lt)
-                })
+                .all(|(row, cuts)| is_valid_row(row, cuts))
     }
 
     pub(super) const fn intro_permissions(&self) -> &IntroPermissions {
@@ -404,4 +400,10 @@ impl IntroPermissions {
             )
             .collect()
     }
+}
+
+fn is_valid_row(row: &str, cuts: &[u64]) -> bool {
+    !row.is_empty()
+        && matches!(cuts.first(), Some(&cut) if cut > 0)
+        && cuts.is_sorted_by(PartialOrd::lt)
 }

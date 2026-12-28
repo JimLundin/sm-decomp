@@ -1589,19 +1589,17 @@ fn scripts(state: &IntroState) -> Result<Vec<Observation>, Outcome> {
     .collect())
 }
 
+fn glow_words(glow: Glow) -> [u16; 4] {
+    [
+        glow.at.column,
+        glow.at.row,
+        u16::from(glow.next.number()),
+        glow.left,
+    ]
+}
+
 fn glows_observed(glows: &Glows) -> Observation {
-    let mut parts: Vec<[u16; 4]> = glows
-        .as_slice()
-        .iter()
-        .map(|glow| {
-            [
-                glow.at.column,
-                glow.at.row,
-                u16::from(glow.next.number()),
-                glow.left,
-            ]
-        })
-        .collect();
+    let mut parts: Vec<[u16; 4]> = glows.as_slice().iter().copied().map(glow_words).collect();
     parts.sort_unstable();
     Observation {
         field: "intro.glows".to_owned(),

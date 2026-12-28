@@ -161,11 +161,13 @@ pub(crate) fn actual(
     let burst = turn.and_then(|t| t.burst);
     let limit = receipts
         .iter()
-        .find(|offer| {
-            offer.cue == sound::CueId::ShaftExplosion && offer.queue == sound::SoundGroup::Ambient
-        })
+        .find(|&&offer| is_ambient_explosion(offer))
         .map(|offer| offer.allowance);
     observations(burst, limit, turn.and_then(|t| t.lights))
+}
+
+fn is_ambient_explosion(offer: sound::EffectOfferResult) -> bool {
+    offer.cue == sound::CueId::ShaftExplosion && offer.queue == sound::SoundGroup::Ambient
 }
 
 #[test]
