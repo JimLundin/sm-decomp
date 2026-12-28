@@ -137,10 +137,12 @@ fn every_loaded_doorway_preserves_its_arrival_content() {
             Heading::Down => 2,
             Heading::Up => 3,
         };
-        assert!(direction == header[3] % 4, "{id:?}: way");
-        assert!(held.view.x.0 == header[6], "{id:?}: view.x");
-        assert!(held.view.y.0 == header[7], "{id:?}: view.y");
-        let speed = i16::from_le_bytes([header[8], header[9]]);
+        let [_, _, _, way, _, _, x, y, speed_low, speed_high]: [u8; 10] =
+            header.try_into().unwrap();
+        assert!(direction == way % 4, "{id:?}: way");
+        assert!(held.view.x.0 == x, "{id:?}: view.x");
+        assert!(held.view.y.0 == y, "{id:?}: view.y");
+        let speed = i16::from_le_bytes([speed_low, speed_high]);
         let same_speed = match (held.speed, speed < 0) {
             (Some(current), _) => i64::from(current.0) == i64::from(speed) * 256,
             (None, negative) => negative,

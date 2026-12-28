@@ -108,8 +108,9 @@ fn every_registered_tileset_imports_from_the_rom() {
 
 #[test]
 fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
-    let mut tile = Tile::default();
-    tile.0[2][5] = 15;
+    let blank = [0; 8];
+    let marked = [0, 0, 0, 0, 0, 15, 0, 0];
+    let tile = Tile([blank, blank, marked, blank, blank, blank, blank, blank]);
     let look = BlockLook::from_cells(
         [Cell {
             tile: TileRef(0x3ff),
@@ -119,8 +120,7 @@ fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
             flip_y: AxisFlip::Reversed,
         }; 4],
     );
-    let mut palette = [0; ROW_COLOURS];
-    palette[ROW_COLOURS - 1] = 0x801f;
+    let palette = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x801f];
     let tilesets = Tilesets {
         shared: SharedElements {
             looks: Vec::from([look]),
