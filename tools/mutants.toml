@@ -3004,8 +3004,8 @@ name = "encode-blackout-sprite-view-hides-objects"
 rule = "screens-blackout/DepartureHandoff"
 responsibility = "blackout"
 file = "crates/game/src/exact/encode/display.rs"
-before = "        mode: BgMode(1 | BG3_FRONT),\n        main_screen: Layers::from_iter([Layer::Objects]),"
-after = "        mode: BgMode(1 | BG3_FRONT),\n        main_screen: Layers::default(),"
+before = "        self.mode = BgMode(1 | BG3_FRONT);\n        self.main_screen = Layers::from_iter([Layer::Objects]);"
+after = "        self.mode = BgMode(1 | BG3_FRONT);\n        self.main_screen = Layers::default();"
 case = "blackout/elevator-through-dispatch"
 
 [[fault]]

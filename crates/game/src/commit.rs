@@ -39,7 +39,8 @@ impl Video {
     }
 
     pub(crate) const fn publish_back_scroll(&mut self, pixels: types::Pair<types::Px>) {
-        self.committed.scroll[1] = Scroll::from_pixels(pixels).latched();
+        self.committed
+            .scroll_back(Scroll::from_pixels(pixels).latched());
     }
 
     pub(crate) const fn clear_first_live_sprite_position(&mut self) {
