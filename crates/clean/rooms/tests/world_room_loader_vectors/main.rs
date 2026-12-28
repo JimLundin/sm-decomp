@@ -1572,17 +1572,17 @@ fn start_request(before: &Before) -> RoomLoadRequest {
     }
 }
 
-fn load_of(before: &Before) -> RoomLoad {
+fn load_of(before: &Before) -> Option<RoomLoad> {
     match before.kind {
-        KindName::Passage => RoomLoad::Passage {
+        KindName::Passage => Some(RoomLoad::Passage {
             doorway: doorway(before.doorway.as_deref().unwrap()),
             work_starts: work_starts(before.population_work_starts),
-        },
-        KindName::Start => RoomLoad::Start {
+        }),
+        KindName::Start => Some(RoomLoad::Start {
             request: start_request(before),
             preface: before.preface.unwrap().phase(),
-        },
-        KindName::Flashback => panic!("a flashback is a load of its own"),
+        }),
+        KindName::Flashback => None,
     }
 }
 
@@ -1674,7 +1674,7 @@ fn run_load(vector: &Vector, content: &LoaderContent) -> Outcome {
     } = RoomLoadFixture::new(before.family_reply_set);
     let run = run_of(before);
     let turn = LoadTurn {
-        load: load_of(before),
+        load: load_of(before).expect("a flashback is a load of its own"),
         content,
         owner_sets: &sets,
         run: &run,
