@@ -158,15 +158,17 @@ fn audio_admits_the_appended_cue_with_its_checked_clip() {
     ));
 
     let mut graph = fixtures::audio_content().graph().clone();
-    let clip = graph.effects[&CueId::Land].clone();
+    let clip = graph.effects.get(&CueId::Land).cloned().expect("land");
     let _ = graph.effects.insert(CueId::ShaftExplosion, clip);
-    let mut rows: Vec<sound::EffectBankRow> = graph.effect_bank.into();
-    rows.push(sound::EffectBankRow::new(
+    let explosion = sound::EffectBankRow::new(
         CueId::ShaftExplosion,
         SoundGroup::Ambient,
         sound::EffectOccasion::Usual,
         sound::CueAllowance::Six,
-    ));
+    );
+    let rows = Vec::<sound::EffectBankRow>::from(graph.effect_bank)
+        .into_iter()
+        .chain(core::iter::once(explosion));
     let revised_graph = sound::Content {
         effect_bank: sound::EffectBank::new(rows).unwrap(),
         ..graph

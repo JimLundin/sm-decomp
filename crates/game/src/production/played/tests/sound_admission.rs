@@ -378,8 +378,10 @@ fn room_save_uses_effect_rows_independently_of_their_order() {
     let saved = admitted
         .save((&room, &video, None, clock(), &progress))
         .unwrap();
-    let mut rows = Vec::from(original.effect_bank.clone());
-    rows.reverse();
+    let rows = Vec::from(original.effect_bank.clone())
+        .into_iter()
+        .rev()
+        .collect::<Vec<sound::EffectBankRow>>();
     let reordered = with_effect_bank(
         original.clone(),
         EffectBank::new(rows.iter().copied()).unwrap(),
@@ -394,10 +396,14 @@ fn room_save_uses_effect_rows_independently_of_their_order() {
     } = restored;
     assert_eq!(restored_room, room);
 
-    let first = rows.first_mut().unwrap();
+    let first = rows.first().copied().unwrap();
     assert_ne!(first.allowance, CueAllowance::One.cues());
-    first.allowance = CueAllowance::One.cues();
-    let changed = with_effect_bank(original, EffectBank::new(rows).unwrap());
+    let lowered = sound::EffectBankRow {
+        allowance: CueAllowance::One.cues(),
+        ..first
+    };
+    let changed_rows = core::iter::once(lowered).chain(rows.iter().skip(1).copied());
+    let changed = with_effect_bank(original, EffectBank::new(changed_rows).unwrap());
     let admission = RoomAdmission::new(changed, rules).unwrap();
     assert_eq!(
         admission.restore(&saved).err(),

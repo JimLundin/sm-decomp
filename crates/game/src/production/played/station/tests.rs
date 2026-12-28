@@ -253,13 +253,25 @@ fn a_door_finds_his_shake_under_way_and_starts_none() {
     let mut steady = state(Vec::from([far_door()]));
     let outputs = play(&mut steady, types::Buttons::default(), Stage::Escape).unwrap();
     assert_ne!(
-        outputs.station.ceres_doors[0].shake, None,
-        "outputs.station.ceres_doors[0].shake must not be None"
+        outputs
+            .station
+            .ceres_doors
+            .first()
+            .and_then(|door| door.shake),
+        None,
+        "the first door's shake must not be None"
     );
 
     let mut room = his_room(approaching_left_wall(), 99, Vec::from([far_door()]));
     let hover_outputs = play(&mut room, types::Buttons::default(), Stage::Escape).unwrap();
-    assert_eq!(hover_outputs.station.ceres_doors[0].shake, None);
+    assert_eq!(
+        hover_outputs
+            .station
+            .ceres_doors
+            .first()
+            .map(|door| door.shake),
+        Some(None)
+    );
     let shake = room.quake.shake.expect("his shake runs");
     assert_eq!(shake.kind.direction, QuakeDirection::Sideways);
     assert_eq!(shake.remaining.get(), 11);

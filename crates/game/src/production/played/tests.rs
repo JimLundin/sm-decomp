@@ -406,11 +406,12 @@ fn room_bank() -> sound::EffectBank {
 }
 
 pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalettes) -> Content {
-    let mut known = std::collections::HashSet::new();
-    let poses = data::assets::samus::map::MAP
+    let map = data::assets::samus::map::MAP;
+    let poses = map
         .iter()
-        .map(|entry| entry.key)
-        .filter(|&pose| known.insert(pose))
+        .enumerate()
+        .filter(|&(at, entry)| map.iter().position(|first| first.key == entry.key) == Some(at))
+        .map(|(_, entry)| entry.key)
         .collect::<Vec<_>>();
     let rooms = rooms();
     Content {

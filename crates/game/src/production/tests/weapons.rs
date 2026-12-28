@@ -223,8 +223,7 @@ fn flying_shot_retains_the_saved_consumption_tags() {
 
     let state = state(128, 2);
     let body = state.slots[projectiles::ShotSlot::Slot0].body().unwrap();
-    let mut saved = Vec::from([1]);
-    saved.extend_from_slice(canonical::try_to_bytes(body).unwrap().as_slice());
+    let body_bytes = canonical::try_to_bytes(body).unwrap();
     for (tag, consumed) in [
         (0, ShotConsumption::Available),
         (1, ShotConsumption::Consumed),
@@ -233,10 +232,9 @@ fn flying_shot_retains_the_saved_consumption_tags() {
             body: body.clone(),
             consumed,
         };
-        saved.push(tag);
+        let saved = [[1].as_slice(), body_bytes.as_slice(), [tag].as_slice()].concat();
         assert_eq!(canonical::try_to_bytes(&flying).unwrap().as_slice(), saved);
         assert_eq!(canonical::from_raw_bytes(&saved), Ok(flying));
-        let _ = saved.pop();
     }
 }
 
@@ -437,8 +435,8 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
         ));
         assert_eq!(output.contacts.len(), 1);
         assert_eq!(
-            output.contacts[0].consumed,
-            Some(projectiles::ShotSlot::Slot0)
+            output.contacts.first().map(|contact| contact.consumed),
+            Some(Some(projectiles::ShotSlot::Slot0))
         );
         let held = production.world().projectiles.as_deref().unwrap();
         assert_eq!(held.count, projectiles::ShotCount(2));
