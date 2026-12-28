@@ -406,6 +406,13 @@ impl Run {
             return Err(data_failure(Some(0), "expected an opening"));
         };
         let shared = Arc::clone(admitted);
+        let discovery_observations = crate::replay::discovery::Played::new(
+            shared
+                .scenes
+                .actors
+                .as_ref()
+                .and_then(|actors| actors.discovery.as_ref()),
+        );
         Ok(Self {
             production,
             outgoing: None,
@@ -417,7 +424,7 @@ impl Run {
             scenes,
             encounter_picture: encounter_picture::Expectations::new(image.lorom())?,
             missile_observations: crate::replay::intro_missiles::Expected::load(image.lorom())?,
-            discovery_observations: crate::replay::discovery::Played::default(),
+            discovery_observations,
             ended: None,
             controller: Controller::default(),
             effects: Arc::new(assets.sound.content.effect_bank.clone()),
@@ -864,15 +871,12 @@ impl Run {
             .compared(
                 observed.previous,
                 record,
-                (
-                    intro_frame
-                        .intro
-                        .actors
-                        .discovery
-                        .as_ref()
-                        .map(front_end::DiscoveryRoom::encounter),
-                    content.discovery.as_ref(),
-                ),
+                intro_frame
+                    .intro
+                    .actors
+                    .discovery
+                    .as_ref()
+                    .map(front_end::DiscoveryRoom::encounter),
             )
             .map_err(|outcome| super::at(cut, outcome))?;
         pairs.expected.extend(discovery.expected);
