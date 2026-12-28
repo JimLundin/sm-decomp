@@ -83,37 +83,37 @@ impl FrontScrollEvidence {
         route: RoomRoute,
         comparison: FrontScrollComparison,
     ) -> Result<(), Outcome> {
-        let FrontScrollComparison {
-            seed,
-            enabled,
-            discarded,
-        } = comparison;
-        if seed != discarded {
-            return Err(data_failure(Some(cut), "discarded front scroll changed"));
+        if comparison.seed == comparison.discarded {
+            self.record(cut, route, comparison);
+            Ok(())
+        } else {
+            Err(data_failure(Some(cut), "discarded front scroll changed"))
         }
+    }
+
+    fn record(&mut self, cut: u64, route: RoomRoute, comparison: FrontScrollComparison) {
+        let FrontScrollComparison {
+            enabled, discarded, ..
+        } = comparison;
         if enabled != self.enabled && enabled != discarded {
-            let count = match route {
-                RoomRoute::Ordinary => &mut self.ordinary,
-                RoomRoute::Passage => &mut self.passage,
-            };
-            *count = count.saturating_add(1);
+            match route {
+                RoomRoute::Ordinary => self.ordinary = self.ordinary.saturating_add(1),
+                RoomRoute::Passage => self.passage = self.passage.saturating_add(1),
+            }
         }
         if cut >= 311 && matches!(route, RoomRoute::Ordinary) {
             let _ = self.resumed.get_or_insert(cut);
         }
         self.enabled = enabled;
-        Ok(())
     }
 }
 
 impl Witness {
     fn new(run: &Run<'_>, cut: u64, front: Option<FrontScrollEvidence>) -> Result<Self, Outcome> {
-        if run.production.state().cartridge.is_some() {
-            Err(Outcome::CheckpointFailure { cut })
-        } else {
-            let right = run.production.clone();
-            Ok(Self {
-                right,
+        match run.production.state().cartridge {
+            Some(_) => Err(Outcome::CheckpointFailure { cut }),
+            None => Ok(Self {
+                right: run.production.clone(),
                 ordinary_turns: 0,
                 dust_changes: 0,
                 sinks: played::PictureSinks {
@@ -123,7 +123,7 @@ impl Witness {
                     ridley_body: played::RidleyBodySink::Discard,
                 },
                 front,
-            })
+            }),
         }
     }
 
@@ -497,8 +497,8 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
             right.video.standard_objects(),
             run.view()?.video.standard_objects()
         );
-        assert_eq!(
-            right.video.video.memory, initial,
+        assert!(
+            right.video.video.memory == initial,
             "discarded Arrival picture at {cut}"
         );
         if cut < 192 {
@@ -514,7 +514,8 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
         types::RoomPreparation::Preparing
     );
     assert_ne!(run.view()?.video.standard_objects(), None);
-    assert_ne!(run.view()?.video.video.memory.vram, initial.vram);
+    let published_tiles = run.view()?.video.video.memory.vram != initial.vram;
+    assert!(published_tiles);
     assert_ne!(run.view()?.video.video.committed.brightness, initial_light);
     Ok(())
 }
