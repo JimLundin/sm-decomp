@@ -815,7 +815,7 @@ fn cleared_slots(before: &Cartridge, after: &Cartridge) -> Vec<String> {
         .filter(|&slot| {
             let was = &before.slots[slot].payload;
             let is = &after.slots[slot].payload;
-            was != is && *is == EncodedRun::zeroed()
+            was != is && is == &EncodedRun::zeroed()
         })
         .map(slot_name)
         .collect()
@@ -889,8 +889,8 @@ fn read(vector: &Vector, times: usize) -> Facts {
     };
     let outcome_facts = match &receipt.outcome {
         ReadOutcome::Decoded(run) => observe_run(receipt_facts, run),
-        ReadOutcome::Empty { area, station } => Facts {
-            area: Some(code_of_area(StoredArea::Known(*area))),
+        &ReadOutcome::Empty { area, station } => Facts {
+            area: Some(code_of_area(StoredArea::Known(area))),
             station: Some(station.0),
             ..receipt_facts
         },
@@ -1223,7 +1223,7 @@ fn oracle_save(id: &str, row: &str, owner: &mut SaveFiles<Fixture>, run: &RunSna
 
 fn frame_of(spec: &FrameSpec) -> FrameOfWork {
     match spec {
-        FrameSpec::Loading { step } => FrameOfWork::FileSelect(FileSelectFrame::Loading(*step)),
+        &FrameSpec::Loading { step } => FrameOfWork::FileSelect(FileSelectFrame::Loading(step)),
         FrameSpec::Choosing { chosen } => {
             FrameOfWork::FileSelect(FileSelectFrame::Menu(chosen.map(Slot::from)))
         }

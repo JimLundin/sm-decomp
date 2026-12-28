@@ -48,7 +48,7 @@ pub fn admits<T: super::Row>(cursor: Cursor, clip: &Program<Clip<T>>) -> bool {
             cursor.counter.is_none()
                 && matches!(
                     clip.step(step),
-                    Some(Step::Show { hold, .. }) if cursor.hold <= *hold
+                    Some(&Step::Show { hold, .. }) if cursor.hold <= hold
                 )
         }
     }

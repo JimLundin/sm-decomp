@@ -136,7 +136,7 @@ impl Vector {
 
     fn run(&self, state: &mut State) -> TestResult {
         let id = &self.id;
-        assert_eq!(*state, self.before.state()?, "{id}: before");
+        assert_eq!(state, &self.before.state()?, "{id}: before");
         for &order in &self.orders {
             start_or_stop(state, order.into());
         }
@@ -149,7 +149,7 @@ impl Vector {
             self.time(),
         );
         assert_eq!(outcome, self.expected_outcome(), "{id}: effects");
-        assert_eq!(*state, self.after.state()?, "{id}: after");
+        assert_eq!(state, &self.after.state()?, "{id}: after");
         Ok(())
     }
 }
