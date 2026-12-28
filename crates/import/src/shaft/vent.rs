@@ -61,25 +61,28 @@ fn visible(
     let rest = read.advance(at, 0x0c)?.offset;
     let hidden_look = picture_start(facing);
     let hidden_hold = u16::from(Rules::default().steam_rest.get());
-    let mut list = FrameList::new(read, at, 0, BANK);
-    list.expect_words([
-        0xf11d,
-        1,
-        hidden_look,
-        0xf127,
-        start,
-        first_picture,
-        0xf11d,
-        hidden_hold,
-        hidden_look,
-        0xf135,
-    ])?;
+    let mut list = FrameList::new(at, 0, BANK);
+    list.expect_words(
+        read,
+        [
+            0xf11d,
+            1,
+            hidden_look,
+            0xf127,
+            start,
+            first_picture,
+            0xf11d,
+            hidden_hold,
+            hidden_look,
+            0xf135,
+        ],
+    )?;
     let mut shows = [VentShow {
         figure: PuffFigure::FIRST,
         hold: Frames::ONE,
     }; PUFF_FIGURES];
     for show in &mut shows {
-        let frame = list.frame()?;
+        let frame = list.frame(read)?;
         let index = frame
             .picture
             .offset
@@ -96,7 +99,7 @@ fn visible(
             hold: frame.frames(read)?,
         };
     }
-    list.expect_words([0x80ed, rest])?;
+    list.expect_words(read, [0x80ed, rest])?;
     Ok(shows)
 }
 

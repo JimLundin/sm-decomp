@@ -112,11 +112,11 @@ fn overlays(rom: Lorom<'_>) -> Result<[(FigureId, SpriteFigure); 2], Refused> {
 
 pub fn overlay_program(rom: Lorom<'_>) -> Result<OverlayProgram, Refused> {
     let read = Reader::new(rom, "shaft overlay program");
-    let mut list = FrameList::new(read, RomAddress::new(DOOR_BANK, OVERLAY_LIST), 0, DOOR_BANK);
-    list.expect_words([0xf68b])?;
+    let mut list = FrameList::new(RomAddress::new(DOOR_BANK, OVERLAY_LIST), 0, DOOR_BANK);
+    list.expect_words(read, [0xf68b])?;
     let first = list.place().offset;
-    let frame = list.frame()?;
-    list.expect_words([0x80ed, first])?;
+    let frame = list.frame(read)?;
+    list.expect_words(read, [0x80ed, first])?;
     let figure = OVERLAY_FIGURES
         .into_iter()
         .find(|figure| figure.offset == frame.picture.offset)
@@ -127,9 +127,9 @@ pub fn overlay_program(rom: Lorom<'_>) -> Result<OverlayProgram, Refused> {
 
 pub fn pad_program(rom: Lorom<'_>) -> Result<PadProgram, Refused> {
     let read = Reader::new(rom, "elevator pad program");
-    let mut list = FrameList::new(read, RomAddress::new(PAD_BANK, PAD_LIST), 0, PAD_ART_BANK);
+    let mut list = FrameList::new(RomAddress::new(PAD_BANK, PAD_LIST), 0, PAD_ART_BANK);
     let mut show = || {
-        let frame = list.frame()?;
+        let frame = list.frame(read)?;
         let look = PAD_FIGURES
             .into_iter()
             .find(|figure| figure.offset == frame.picture.offset)
@@ -145,7 +145,7 @@ pub fn pad_program(rom: Lorom<'_>) -> Result<PadProgram, Refused> {
     };
     let first = show()?;
     let second = show()?;
-    list.expect_words([0x81ab, PAD_LIST])?;
+    list.expect_words(read, [0x81ab, PAD_LIST])?;
     Ok(PadProgram::new(first, [second]))
 }
 

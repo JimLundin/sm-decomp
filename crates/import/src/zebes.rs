@@ -93,7 +93,7 @@ const DRAW_ORDER: [DrawingSource; 7] = [
 
 pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
     let read = Reader::new(rom, "Zebes flight");
-    let mut sheet = SheetBuilder::new(read);
+    let mut sheet = SheetBuilder::default();
     let placements = DRAW_ORDER
         .into_iter()
         .map(|source| picture(read, source, &mut sheet))
@@ -221,7 +221,7 @@ struct DecodedDrawing {
 fn picture(
     read: Reader<'_>,
     source: DrawingSource,
-    sheet: &mut SheetBuilder<'_>,
+    sheet: &mut SheetBuilder,
 ) -> Result<DecodedDrawing, Refused> {
     let SpritePictureRef(id) = source.picture;
     let record = format!("Zebes drawing {id}");
@@ -236,7 +236,7 @@ fn picture(
         Err(record_reader.refused(Why::Layout))
     } else {
         let address = Place::new(0x8c, record_reader.word(Place::new(SCENE, source.list))?);
-        let sprite = sheet.drawing(address, record_reader.name())?;
+        let sprite = sheet.drawing(record_reader, address)?;
         let drawing = sheet
             .get(sprite)
             .ok_or_else(|| record_reader.refused(Why::Unknown))?;

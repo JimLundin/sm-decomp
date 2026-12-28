@@ -74,10 +74,6 @@ impl<'a> Reader<'a> {
         Refused::new(self.record, why)
     }
 
-    pub(crate) const fn name(self) -> &'a str {
-        self.record
-    }
-
     pub fn word(self, at: Place) -> Result<u16, Refused> {
         Ok(u16::from_le_bytes(self.array(at)?))
     }

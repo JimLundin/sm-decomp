@@ -35,14 +35,14 @@ fn finite_clip_preserves_pictures_and_rejects_extra_control() {
         ],
     );
     let read = Reader::new(Lorom::new(&image), "test smoke");
-    let [frame] = finite_clip(read, SMOKE, &mut SheetBuilder::new(read)).unwrap();
+    let [frame] = finite_clip(read, SMOKE, &mut SheetBuilder::default()).unwrap();
     assert_eq!(frame.hold.get(), 5);
     assert_eq!(frame.sprites.entries.len(), 1);
 
     let extra = patched_image(&image, &[TestPatch::bytes(clip_start + 4, &[0])]);
     let smoke_reader = Reader::new(Lorom::new(&extra), "test smoke");
     assert_eq!(
-        finite_clip::<1>(smoke_reader, SMOKE, &mut SheetBuilder::new(smoke_reader)),
+        finite_clip::<1>(smoke_reader, SMOKE, &mut SheetBuilder::default()),
         Err(smoke_reader.refused(Why::Layout))
     );
 }

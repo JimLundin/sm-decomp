@@ -9,24 +9,14 @@ pub struct FinishedSheet {
     pub places: Vec<Place>,
 }
 
-pub struct SheetBuilder<'a> {
-    read: Reader<'a>,
+#[derive(Default)]
+pub struct SheetBuilder {
     places: Vec<Place>,
     sheet: SpriteSheet,
 }
 
-impl<'a> SheetBuilder<'a> {
-    #[must_use]
-    pub fn new(read: Reader<'a>) -> Self {
-        Self {
-            read,
-            places: Vec::new(),
-            sheet: SpriteSheet::default(),
-        }
-    }
-
-    pub fn picture(&mut self, at: Place, record: &str) -> Result<SpriteId, Refused> {
-        let read = self.read.record(record);
+impl SheetBuilder {
+    pub fn picture(&mut self, read: Reader<'_>, at: Place) -> Result<SpriteId, Refused> {
         let existing = self.places.iter().position(|&place| place == at);
         let append_index = self.places.len();
         let index = existing.unwrap_or(append_index);
@@ -51,12 +41,12 @@ impl<'a> SheetBuilder<'a> {
         }
     }
 
-    pub fn drawing(&mut self, at: Place, record: &str) -> Result<SpriteId, Refused> {
-        let id = self.picture(at, record)?;
+    pub fn drawing(&mut self, read: Reader<'_>, at: Place) -> Result<SpriteId, Refused> {
+        let id = self.picture(read, at)?;
         self.get(id)
             .filter(|map| (1..=128).contains(&map.entries.len()))
             .map(|_| id)
-            .ok_or_else(|| Refused::new(record, Why::Range))
+            .ok_or_else(|| read.refused(Why::Range))
     }
 }
 
@@ -70,8 +60,7 @@ pub enum Entry {
     Control(u16),
 }
 
-pub struct FrameList<'a> {
-    read: Reader<'a>,
+pub struct FrameList {
     at: Place,
     stride: usize,
     art_bank: u8,
@@ -88,11 +77,10 @@ impl Frame {
     }
 }
 
-impl<'a> FrameList<'a> {
+impl FrameList {
     #[must_use]
-    pub const fn new(read: Reader<'a>, at: Place, extra_bytes: usize, art_bank: u8) -> Self {
+    pub const fn new(at: Place, extra_bytes: usize, art_bank: u8) -> Self {
         Self {
-            read,
             at,
             stride: 4usize.saturating_add(extra_bytes),
             art_bank,
@@ -104,39 +92,40 @@ impl<'a> FrameList<'a> {
         self.at
     }
 
-    pub(crate) fn words<const N: usize>(&mut self) -> Result<[u16; N], Refused> {
-        let words = self.read.word_array(self.at)?;
-        self.at = self.read.advance(self.at, 2usize.saturating_mul(N))?;
+    pub(crate) fn words<const N: usize>(&mut self, read: Reader<'_>) -> Result<[u16; N], Refused> {
+        let words = read.word_array(self.at)?;
+        self.at = read.advance(self.at, 2usize.saturating_mul(N))?;
         Ok(words)
     }
 
     pub(crate) fn expect_words<const N: usize>(
         &mut self,
+        read: Reader<'_>,
         expected: [u16; N],
     ) -> Result<(), Refused> {
-        if self.words()? == expected {
+        if self.words(read)? == expected {
             Ok(())
         } else {
-            Err(self.read.refused(Why::Layout))
+            Err(read.refused(Why::Layout))
         }
     }
 
-    pub fn frame(&mut self) -> Result<Frame, Refused> {
-        self.read_frame(self.read.word(self.at)?)
+    pub fn frame(&mut self, read: Reader<'_>) -> Result<Frame, Refused> {
+        self.read_frame(read, read.word(self.at)?)
     }
 
-    pub fn entry(&mut self) -> Result<Entry, Refused> {
-        let first = self.read.word(self.at)?;
+    pub fn entry(&mut self, read: Reader<'_>) -> Result<Entry, Refused> {
+        let first = read.word(self.at)?;
         if first < 0x8000 {
-            self.read_frame(first).map(Entry::Frame)
+            self.read_frame(read, first).map(Entry::Frame)
         } else {
             Ok(Entry::Control(first))
         }
     }
 
-    fn read_frame(&mut self, hold: u16) -> Result<Frame, Refused> {
-        let pointer = self.read.word(self.read.advance(self.at, 2)?)?;
-        self.at = self.read.advance(self.at, self.stride)?;
+    fn read_frame(&mut self, read: Reader<'_>, hold: u16) -> Result<Frame, Refused> {
+        let pointer = read.word(read.advance(self.at, 2)?)?;
+        self.at = read.advance(self.at, self.stride)?;
         Ok(Frame {
             hold,
             picture: Place::new(self.art_bank, pointer),

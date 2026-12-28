@@ -41,15 +41,13 @@ struct AsteroidSource {
 
 struct Drawings<'a> {
     read: Reader<'a>,
-    sheet: SheetBuilder<'a>,
+    sheet: SheetBuilder,
 }
 
 impl Drawings<'_> {
     fn drawing(&mut self, name: String, pointer: u16) -> Result<SpriteDrawing, Refused> {
         let read = self.read.record(&name);
-        let id = self
-            .sheet
-            .drawing(Place::new(ART_BANK, pointer), read.name())?;
+        let id = self.sheet.drawing(read, Place::new(ART_BANK, pointer))?;
         let drawing = self
             .sheet
             .get(id)
@@ -121,8 +119,11 @@ struct TrackFrame {
     hold: NonZeroU8,
 }
 
-fn next_frame(list: &mut FrameList<'_>) -> Option<Result<crate::frames::Frame, Refused>> {
-    match list.entry() {
+fn next_frame(
+    read: Reader<'_>,
+    list: &mut FrameList,
+) -> Option<Result<crate::frames::Frame, Refused>> {
+    match list.entry(read) {
         Ok(Entry::Frame(frame)) => Some(Ok(frame)),
         Ok(Entry::Control(_)) => None,
         Err(error) => Some(Err(error)),
@@ -163,9 +164,9 @@ fn track(
     let record = format!("station burst track {name}");
     let read = art.read.record(&record);
     let head = BurstHead::read(read, Place::new(SCENE, list))?;
-    let mut frames = FrameList::new(read, head.first, 0, ART_BANK);
+    let mut frames = FrameList::new(head.first, 0, ART_BANK);
     let shown = std::iter::repeat(())
-        .scan(&mut frames, |cursor, ()| next_frame(cursor))
+        .scan(&mut frames, |cursor, ()| next_frame(read, cursor))
         .enumerate()
         .map(|(index, frame)| shown_frame(art, name, index, frame))
         .collect::<Result<Vec<TrackFrame>, Refused>>()?;
@@ -234,7 +235,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
     let read = Reader::new(rom, "station explosion");
     let mut art = Drawings {
         read,
-        sheet: SheetBuilder::new(read),
+        sheet: SheetBuilder::default(),
     };
     let sky_colours = colour_group(read, "sky", read.operand(Place::new(SCENE, 0xbfbf), 0xa9)?)?;
     let burst_colours = colour_group(

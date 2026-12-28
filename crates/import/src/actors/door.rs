@@ -93,7 +93,7 @@ pub fn door_program(rom: Lorom<'_>) -> Result<DoorProgram, Refused> {
     list.expect_offset(list.offset(), OVERLAY)?;
     list.expect_offset(overlay, OVERLAY)?;
     list.expect_offset(shaft, SHAFT)?;
-    list.source = FrameList::new(read, Place::new(BANK, SHAFT), 0, BANK);
+    list.source = FrameList::new(Place::new(BANK, SHAFT), 0, BANK);
     let shaft_entry = list.entry(shaft)?;
     list.shaft(left)?;
     let wall_left_entry = list.entry(wall_left)?;
@@ -119,7 +119,7 @@ enum Row {
 
 struct DoorList<'a> {
     read: Reader<'a>,
-    source: FrameList<'a>,
+    source: FrameList,
     labels: BTreeMap<u16, StepIndex>,
     rows: Vec<Row>,
 }
@@ -128,7 +128,7 @@ impl DoorList<'_> {
     const fn new(read: Reader<'_>, first: u16) -> DoorList<'_> {
         DoorList {
             read,
-            source: FrameList::new(read, Place::new(BANK, first), 0, BANK),
+            source: FrameList::new(Place::new(BANK, first), 0, BANK),
             labels: BTreeMap::new(),
             rows: Vec::new(),
         }
@@ -193,28 +193,28 @@ impl DoorList<'_> {
     }
 
     fn frame(&mut self) -> Result<DoorFrame, Refused> {
-        let frame = self.source.frame()?;
+        let frame = self.source.frame(self.read)?;
         let frames = frame.frames(self.read)?;
         let figure = figure_key(self.read, frame.picture.offset)?;
         Ok(DoorFrame { figure, frames })
     }
 
     fn branch(&mut self, opcode: u16, when: DoorCondition) -> Result<u16, Refused> {
-        self.source.expect_words([opcode])?;
-        let [target] = self.source.words()?;
+        self.source.expect_words(self.read, [opcode])?;
+        let [target] = self.source.words(self.read)?;
         self.rows.push(Row::Branch(when, target));
         Ok(target)
     }
 
     fn jump(&mut self) -> Result<u16, Refused> {
-        self.source.expect_words([GOTO])?;
-        let [target] = self.source.words()?;
+        self.source.expect_words(self.read, [GOTO])?;
+        let [target] = self.source.words(self.read)?;
         self.rows.push(Row::Jump(target));
         Ok(target)
     }
 
     fn ordinary(&mut self, variant: DoorVariant) -> Result<(), Refused> {
-        self.source.expect_words([PASSABLE, HIDE])?;
+        self.source.expect_words(self.read, [PASSABLE, HIDE])?;
         self.show(variant, HIDDEN_OPEN.at(Phase::Starting), DoorHold::Poll)?;
         let start_far = self.branch(IF_FAR, DoorCondition::SamusNear)?;
 
@@ -224,7 +224,7 @@ impl DoorList<'_> {
         let stay_open = self.jump()?;
 
         let closing = self.mark();
-        self.source.expect_words([SOLID, VISIBLE])?;
+        self.source.expect_words(self.read, [SOLID, VISIBLE])?;
         for quarter in QUARTERS {
             self.show(
                 variant,
@@ -233,12 +233,12 @@ impl DoorList<'_> {
             )?;
         }
         let closing_done = self.mark();
-        self.source.expect_words([SOLID, VISIBLE])?;
+        self.source.expect_words(self.read, [SOLID, VISIBLE])?;
         let closed = self.offset();
         self.show(variant, SHOWN_SOLID.at(Phase::Closed), DoorHold::Poll)?;
         let closed_far = self.branch(IF_FAR, DoorCondition::SamusNear)?;
 
-        self.source.expect_words([SOUND])?;
+        self.source.expect_words(self.read, [SOUND])?;
         self.rows.push(Row::Typed(Step::Signal(OpeningSound)));
         for quarter in QUARTERS {
             self.show(
@@ -247,7 +247,7 @@ impl DoorList<'_> {
                 DoorHold::Slide,
             )?;
         }
-        self.source.expect_words([PASSABLE, HIDE])?;
+        self.source.expect_words(self.read, [PASSABLE, HIDE])?;
         let opened = self.jump()?;
         self.expect_offset(start_far, closing_done)?;
         self.expect_offset(open_far, closing)?;
@@ -258,9 +258,9 @@ impl DoorList<'_> {
 
     fn ridley(&mut self) -> Result<(), Refused> {
         let variant = DoorVariant::RidleyDoor;
-        self.source.expect_words([PASSABLE, HIDE])?;
+        self.source.expect_words(self.read, [PASSABLE, HIDE])?;
         self.show(variant, HIDDEN_OPEN.at(Phase::Lingering), DoorHold::Fixed)?;
-        self.source.expect_words([SOLID, VISIBLE])?;
+        self.source.expect_words(self.read, [SOLID, VISIBLE])?;
         for quarter in QUARTERS {
             self.show(
                 variant,
@@ -268,7 +268,7 @@ impl DoorList<'_> {
                 DoorHold::Slam,
             )?;
         }
-        self.source.expect_words([BORROW])?;
+        self.source.expect_words(self.read, [BORROW])?;
         self.show(
             variant,
             Display {
@@ -278,7 +278,7 @@ impl DoorList<'_> {
             .at(Phase::Slammed),
             DoorHold::Fixed,
         )?;
-        self.source.expect_words([HIDE])?;
+        self.source.expect_words(self.read, [HIDE])?;
         let locked = self.offset();
         self.show(
             variant,
@@ -290,7 +290,7 @@ impl DoorList<'_> {
             DoorHold::Fixed,
         )?;
         let lock_again = self.branch(IF_ALIVE, DoorCondition::RidleyDefeated)?;
-        self.source.expect_words([RELEASE])?;
+        self.source.expect_words(self.read, [RELEASE])?;
         let release_to = self.jump()?;
         self.expect_offset(lock_again, locked)?;
         self.expect_offset(release_to, RIGHT_CLOSED_ENTRY)
@@ -298,7 +298,7 @@ impl DoorList<'_> {
 
     fn shaft(&mut self, left: u16) -> Result<(), Refused> {
         let calm = self.branch(IF_CALM, DoorCondition::RidleyHasFled)?;
-        self.source.expect_words([SOLID, HIDE])?;
+        self.source.expect_words(self.read, [SOLID, HIDE])?;
         let barrier = self.offset();
         self.show(
             DoorVariant::ShaftDoor,
@@ -312,13 +312,13 @@ impl DoorList<'_> {
 
     fn wall(&mut self, variant: DoorVariant) -> Result<(), Refused> {
         let entry = self.index();
-        self.source.expect_words([PASSABLE])?;
+        self.source.expect_words(self.read, [PASSABLE])?;
         let at = self.offset();
         let DoorFrame {
             figure,
             frames: hold,
         } = self.frame()?;
-        self.source.expect_words([GOTO, at])?;
+        self.source.expect_words(self.read, [GOTO, at])?;
         let standing = entry.next();
         let unseen = standing.next().next();
         self.rows.push(Row::Typed(Step::Family(DoorChoice {

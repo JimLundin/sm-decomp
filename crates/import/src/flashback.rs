@@ -6,7 +6,7 @@ use data::assets::samus::{SpriteId, SpriteSheet};
 use data::spritemap::Spritemap;
 use scenes::flashback::{ClipImage, EncounterContent, RingLook, RingMotion};
 use std::ops::Range;
-use types::program::clip::{self, Clip};
+use types::program::clip::{Clip, show};
 use types::program::{Frames, Program, Row, Step, StepIndex};
 
 const ART_BANK: u8 = 0x8c;
@@ -119,85 +119,129 @@ fn read_clip<T: Row>(
     source: &ClipSource,
     look: impl Fn(Option<ClipImage>, RingMotion) -> Option<T>,
 ) -> Result<DecodedClip<T>, Refused> {
-    let ClipSource {
-        span,
-        motion: commands,
-    } = source;
-    let mut sheet = SheetBuilder::new(read);
-    let mut list = FrameList::new(read, Place::new(PROGRAM_BANK, span.start), 0, ART_BANK);
-    let mut rows = Vec::new();
-    let mut motion = match commands {
-        MotionCommands::Fixed => ClipMotion::Fixed(RepeatTarget {
-            destination: span.start,
-            step: StepIndex(0),
-        }),
-        MotionCommands::BeginMoving => ClipMotion::Forming,
-    };
     let bad = || read.refused(Why::Layout);
-    let repeat = loop {
-        let at = list.place();
-        if at.offset >= span.end {
-            Err(bad())
-        } else {
-            Ok(())
-        }?;
-        let frame_motion = match motion {
-            ClipMotion::Moving(_) => RingMotion::Moving,
-            ClipMotion::Fixed(_) | ClipMotion::Forming => RingMotion::Forming,
-        };
-        match list.entry()? {
-            Entry::Frame(frame) => {
-                let hold = Frames::new(frame.duration(read)?.get()).ok_or_else(bad)?;
-                let image = clip_image(read, &mut sheet, frame.picture, rows.len())?;
-                rows.push(clip::show(look(image, frame_motion).ok_or_else(bad)?, hold));
-            }
-            Entry::Control(BEGIN_MOVING) => {
-                let next = match (&motion, rows.as_slice()) {
-                    (ClipMotion::Forming, [_, ..]) => read.advance(at, 2),
-                    _ => Err(bad()),
-                }?;
-                motion = ClipMotion::Moving(RepeatTarget {
-                    destination: next.offset,
-                    step: StepIndex(rows.len()),
-                });
-                list = FrameList::new(read, next, 0, ART_BANK);
-            }
-            Entry::Control(REPEAT) => break at,
-            Entry::Control(_) => return Err(bad()),
-        }
-    };
-    let (ClipMotion::Fixed(target) | ClipMotion::Moving(target)) = motion else {
+    let mut walk = ClipWalk::new(source);
+    let rows = std::iter::repeat(())
+        .scan(&mut walk, |clip, ()| clip.next_frame(read).transpose())
+        .map(|shown| shown.map(|row| look(row.image, row.motion).map(|it| show(it, row.hold))))
+        .map(|step| step.and_then(|shows| shows.ok_or_else(|| read.refused(Why::Layout))))
+        .collect::<Result<Vec<Step<Clip<T>>>, Refused>>()?;
+    let repeat = walk.list.place();
+    let (ClipMotion::Fixed(target) | ClipMotion::Moving(target)) = walk.motion else {
         return Err(bad());
     };
     if target.step >= StepIndex(rows.len())
-        || read.advance(repeat, 4)?.offset != span.end
+        || read.advance(repeat, 4)?.offset != source.span.end
         || read.word(read.advance(repeat, 2)?)? != target.destination
     {
         Err(bad())
     } else {
         Ok(())
     }?;
-    rows.push(Step::Goto(target.step));
     let crate::frames::FinishedSheet {
         sheet: SpriteSheet { sprites: art, .. },
         ..
-    } = sheet.finish();
+    } = walk.sheet.finish();
     Ok(DecodedClip {
-        program: Program(rows),
+        program: Program(rows.into_iter().chain([Step::Goto(target.step)]).collect()),
         art,
     })
 }
 
+struct ShownFrame {
+    image: Option<ClipImage>,
+    motion: RingMotion,
+    hold: Frames,
+}
+
+struct ClipWalk {
+    list: FrameList,
+    motion: ClipMotion,
+    sheet: SheetBuilder,
+    shown: usize,
+    end: u16,
+}
+
+impl ClipWalk {
+    fn new(source: &ClipSource) -> Self {
+        let ClipSource {
+            span,
+            motion: commands,
+        } = source;
+        Self {
+            list: FrameList::new(Place::new(PROGRAM_BANK, span.start), 0, ART_BANK),
+            motion: match commands {
+                MotionCommands::Fixed => ClipMotion::Fixed(RepeatTarget {
+                    destination: span.start,
+                    step: StepIndex(0),
+                }),
+                MotionCommands::BeginMoving => ClipMotion::Forming,
+            },
+            sheet: SheetBuilder::default(),
+            shown: 0,
+            end: span.end,
+        }
+    }
+
+    fn next_frame(&mut self, read: Reader<'_>) -> Result<Option<ShownFrame>, Refused> {
+        let at = self.list.place();
+        if at.offset >= self.end {
+            Err(read.refused(Why::Layout))
+        } else {
+            Ok(())
+        }?;
+        match self.list.entry(read)? {
+            Entry::Frame(frame) => self.show(read, &frame).map(Some),
+            Entry::Control(BEGIN_MOVING) => self.begin_moving(read, at),
+            Entry::Control(REPEAT) => Ok(None),
+            Entry::Control(_) => Err(read.refused(Why::Layout)),
+        }
+    }
+
+    fn show(
+        &mut self,
+        read: Reader<'_>,
+        frame: &crate::frames::Frame,
+    ) -> Result<ShownFrame, Refused> {
+        let motion = match self.motion {
+            ClipMotion::Moving(_) => RingMotion::Moving,
+            ClipMotion::Fixed(_) | ClipMotion::Forming => RingMotion::Forming,
+        };
+        let hold =
+            Frames::new(frame.duration(read)?.get()).ok_or_else(|| read.refused(Why::Layout))?;
+        let image = clip_image(read, &mut self.sheet, frame.picture, self.shown)?;
+        self.shown = self.shown.saturating_add(1);
+        Ok(ShownFrame {
+            image,
+            motion,
+            hold,
+        })
+    }
+
+    fn begin_moving(&mut self, read: Reader<'_>, at: Place) -> Result<Option<ShownFrame>, Refused> {
+        let next = match (&self.motion, self.shown) {
+            (ClipMotion::Forming, 1..) => read.advance(at, 2),
+            _ => Err(read.refused(Why::Layout)),
+        }?;
+        self.motion = ClipMotion::Moving(RepeatTarget {
+            destination: next.offset,
+            step: StepIndex(self.shown),
+        });
+        self.list = FrameList::new(next, 0, ART_BANK);
+        self.next_frame(read)
+    }
+}
+
 fn clip_image(
     read: Reader<'_>,
-    sheet: &mut SheetBuilder<'_>,
+    sheet: &mut SheetBuilder,
     picture: Place,
     prior: usize,
 ) -> Result<Option<ClipImage>, Refused> {
     if picture.offset == 0 && prior > 0 {
         Ok(None)
     } else {
-        let SpriteId(slot) = sheet.drawing(picture, read.name())?;
+        let SpriteId(slot) = sheet.drawing(read, picture)?;
         let word = slot
             .checked_add(1)
             .and_then(|word| u8::try_from(word).ok())

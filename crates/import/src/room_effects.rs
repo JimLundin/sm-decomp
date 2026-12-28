@@ -10,7 +10,7 @@ const DELETE: u16 = 0x8154;
 
 pub fn shaft_burst(rom: Lorom<'_>) -> Result<ShaftBurst, Refused> {
     let read = Reader::new(rom, "shaft smoke");
-    let mut sheet = SheetBuilder::new(read);
+    let mut sheet = SheetBuilder::default();
     Ok(ShaftBurst {
         smoke: finite_clip(read, SMOKE, &mut sheet)?,
         small_explosion: finite_clip(
@@ -24,14 +24,14 @@ pub fn shaft_burst(rom: Lorom<'_>) -> Result<ShaftBurst, Refused> {
 fn finite_clip<const N: usize>(
     read: Reader<'_>,
     start: Place,
-    sheet: &mut SheetBuilder<'_>,
+    sheet: &mut SheetBuilder,
 ) -> Result<[Picture; N], Refused> {
-    let mut list = FrameList::new(read, start, 0, SPRITEMAP_BANK);
+    let mut list = FrameList::new(start, 0, SPRITEMAP_BANK);
     let pictures = (0..N)
         .map(|_| {
-            let frame = list.frame()?;
+            let frame = list.frame(read)?;
             let hold = frame.duration(read)?;
-            let id = sheet.drawing(frame.picture, read.name())?;
+            let id = sheet.drawing(read, frame.picture)?;
             let sprites = sheet
                 .get(id)
                 .ok_or_else(|| read.refused(Why::Unknown))?

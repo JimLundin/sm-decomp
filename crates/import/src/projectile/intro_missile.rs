@@ -17,7 +17,7 @@ pub fn import_intro_missile(rom: Lorom<'_>) -> Result<IntroMissile, Refused> {
     let read = Reader::new(rom, "intro missile damage");
     let damage = Damage::try_from(read.word(Place::new(SHOTS, MISSILE_DESCRIPTOR))?)
         .map_err(|_| read.refused(Why::Range))?;
-    let mut pool = Pools::new(read);
+    let mut pool = Pools::default();
     let flight_reader = read.record("intro missile flight");
     let flight = pool
         .read_clip(flight_reader, LEFT_FLIGHT, &TrailSource::IntroMissile)?
