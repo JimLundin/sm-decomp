@@ -1,6 +1,7 @@
 use super::super::{intro::Fault, intro_missiles, intro_rooms};
 use player::movement::{Direction, DirectionalTravels, TravelDistance};
 use player::pose::Action;
+use projectiles::{ShootButton, ShootPress};
 use std::num::Wrapping;
 use types::save_files::Binding;
 use types::supplies::Stock;
@@ -20,23 +21,23 @@ pub(super) struct Cannon {
 
 #[derive(Clone, Copy)]
 pub(super) struct RecordedFire {
-    held: projectiles::ShootButton,
-    press: projectiles::ShootPress,
-    previous: projectiles::ShootPress,
+    held: ShootButton,
+    press: ShootPress,
+    previous: ShootPress,
     mode: types::weapons::UpdateMode,
 }
 
 impl RecordedFire {
     pub(super) const fn of(
         pad: intro_rooms::DemoPad,
-        previous: projectiles::ShootPress,
+        previous: ShootPress,
         mode: types::weapons::UpdateMode,
     ) -> Self {
         Self {
             held: if pad.held.any(button::SHOOT) {
-                projectiles::ShootButton::Held
+                ShootButton::Held
             } else {
-                projectiles::ShootButton::Up
+                ShootButton::Up
             },
             press: Self::pressed_in(pad.pressed),
             previous,
@@ -44,11 +45,11 @@ impl RecordedFire {
         }
     }
 
-    pub(super) const fn pressed_in(pressed: types::Buttons) -> projectiles::ShootPress {
+    pub(super) const fn pressed_in(pressed: types::Buttons) -> ShootPress {
         if pressed.any(button::SHOOT) {
-            projectiles::ShootPress::New
+            ShootPress::New
         } else {
-            projectiles::ShootPress::None
+            ShootPress::None
         }
     }
 }
@@ -134,17 +135,14 @@ impl Cannon {
         self.travels = outcome.travelled;
     }
 
-    pub(super) fn last_movie_press(
-        &self,
-        shoot: Binding,
-    ) -> Result<projectiles::ShootPress, Fault> {
+    pub(super) fn last_movie_press(&self, shoot: Binding) -> Result<ShootPress, Fault> {
         let Binding::Button(binding) = shoot else {
             return Err(Fault::IntroControls);
         };
         Ok(if self.previous_movie.contains(binding) {
-            projectiles::ShootPress::New
+            ShootPress::New
         } else {
-            projectiles::ShootPress::None
+            ShootPress::None
         })
     }
 
