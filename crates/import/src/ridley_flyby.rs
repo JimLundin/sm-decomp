@@ -21,34 +21,19 @@ const MAP_CELLS: u16 = SIDE * SIDE;
 pub fn import(rom: Lorom<'_>) -> Result<Flyby, Refused> {
     let read = Reader::new(rom, "Ceres flyby path");
     let path = (0..PICTURES)
-        .map(|picture| {
-            let offset = picture.saturating_mul(2);
-            let zoom = read.word(read.advance(Place::new(BANK, ZOOM), offset)?)?;
-            if zoom > 2048 {
-                return Err(read.refused(Why::Layout));
-            }
-            let shift = |table| {
-                read.word(read.advance(Place::new(BANK, table), offset)?)
-                    .map(u16::cast_signed)
-            };
-            Ok(PathPicture {
-                shift: Pair {
-                    x: shift(X_SHIFT)?.wrapping_neg(),
-                    y: shift(Y_SHIFT)?,
-                },
-                zoom,
-            })
-        })
+        .map(|picture| path_picture(read, picture))
         .collect::<Result<Vec<PathPicture>, Refused>>()?;
-    if read.word(read.advance(Place::new(BANK, ZOOM), PICTURES.saturating_mul(2))?)? != u16::MAX {
-        return Err(read.refused(Why::Layout));
-    }
+    if read.word(read.advance(Place::new(BANK, ZOOM), PICTURES.saturating_mul(2))?)? == u16::MAX {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Layout))
+    }?;
     let body_reader = read.record("Ceres flyby body colours");
-    let mut body = std::array::repeat(std::array::repeat(Colour::BLACK));
-    for (set, colours) in body.iter_mut().enumerate() {
-        let at = body_reader.advance(Place::new(BANK, BODY), set.saturating_mul(32))?;
-        *colours = body_reader.colours(at)?;
-    }
+    let body = (0..9)
+        .map(|set| body_colours(body_reader, set))
+        .collect::<Result<Vec<[Colour; 15]>, Refused>>()?
+        .try_into()
+        .map_err(|_| body_reader.refused(Why::Layout))?;
     Ok(Flyby {
         path,
         body,
@@ -57,6 +42,28 @@ pub fn import(rom: Lorom<'_>) -> Result<Flyby, Refused> {
             wings: looks(body_reader.record("Ceres flyby wings"), WINGS, WING_PATCHES)?,
         },
     })
+}
+
+fn path_picture(read: Reader<'_>, picture: usize) -> Result<PathPicture, Refused> {
+    let offset = picture.saturating_mul(2);
+    let zoom = Some(read.word(read.advance(Place::new(BANK, ZOOM), offset)?)?)
+        .filter(|zoom| zoom <= &2048)
+        .ok_or_else(|| read.refused(Why::Layout))?;
+    let shift = |table| {
+        read.word(read.advance(Place::new(BANK, table), offset)?)
+            .map(u16::cast_signed)
+    };
+    Ok(PathPicture {
+        shift: Pair {
+            x: shift(X_SHIFT)?.wrapping_neg(),
+            y: shift(Y_SHIFT)?,
+        },
+        zoom,
+    })
+}
+
+fn body_colours(read: Reader<'_>, set: usize) -> Result<[Colour; 15], Refused> {
+    read.colours(read.advance(Place::new(BANK, BODY), set.saturating_mul(32))?)
 }
 
 fn look_patches(
