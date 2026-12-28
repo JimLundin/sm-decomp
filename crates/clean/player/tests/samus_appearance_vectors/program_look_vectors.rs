@@ -261,31 +261,27 @@ impl ProgramLookVector {
     }
 
     fn check_histories(&self, looks: &MountedLooks<'_>) -> usize {
-        let initial = before_state(&self.before, untouched());
-        let first = inputs(&self.cut.first().inputs).figure;
-        let initial_art = [&self.initial_base, &self.initial_look];
-        looks.check_art(first, initial, initial_art);
-        let mut state = initial;
-        let mut uninterrupted = Vec::new();
-        for cut in &self.cut {
-            let observed = cut.play(state, looks, &self.id);
-            state = observed.after;
-            uninterrupted.push(PlayedCut {
-                input: cut,
-                observed,
-            });
+        let initial = SavedCut {
+            state: before_state(&self.before, untouched()),
+            figure: inputs(&self.cut.first().inputs).figure,
+            art: [&self.initial_base, &self.initial_look],
+        };
+        looks.check_art(initial.figure, initial.state, initial.art);
+        let mut uninterrupted: Vec<PlayedCut<'_>> = Vec::new();
+        for input in &self.cut {
+            let state = match uninterrupted.last() {
+                None => initial.state,
+                Some(cut) => cut.observed.after,
+            };
+            let observed = input.play(state, looks, &self.id);
+            uninterrupted.push(PlayedCut { input, observed });
         }
         let saved_cuts = uninterrupted.iter().map(|cut| SavedCut {
             state: cut.observed.after,
             figure: inputs(&cut.input.inputs).figure_after,
-            art: [&cut.input.base, &cut.input.look],
+            art: cut.input.art(),
         });
-        let initial_cut = SavedCut {
-            state: initial,
-            figure: first,
-            art: initial_art,
-        };
-        let cuts = std::iter::once(initial_cut).chain(saved_cuts);
+        let cuts = std::iter::once(initial).chain(saved_cuts);
         for (
             resume,
             SavedCut {
@@ -374,6 +370,10 @@ impl Cut {
         [(first, given.figure), (next, given.figure_after)]
     }
 
+    fn art(&self) -> [&Art; 2] {
+        [&self.base, &self.look]
+    }
+
     fn play(&self, state: Appearance, looks: &MountedLooks<'_>, id: &str) -> ObservedCut {
         let frame = frame(&self.inputs, frame_parts(&self.parts, id));
         let expected_ahead = Ahead {
@@ -411,7 +411,7 @@ impl Cut {
         assert_eq!(play(&looks.alternate), (after, outputs.clone()));
         assert_eq!(after, after_state(&self.after, state));
         assert_eq!(asked(&outputs), self.sounds);
-        looks.check_art(frame.inputs.figure_after, after, [&self.base, &self.look]);
+        looks.check_art(frame.inputs.figure_after, after, self.art());
         ObservedCut { after, outputs }
     }
 }
