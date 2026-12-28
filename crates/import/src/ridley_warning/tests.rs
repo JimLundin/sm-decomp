@@ -65,11 +65,10 @@ fn checked_warning_imports_from_the_cartridge() {
     assert_eq!(art.english.terminal_rest.get(), 2);
     assert_eq!(art.subtitle.start().hold.get(), 32);
 
-    let mut malformed = rom;
-    let dest = Lorom::new(&malformed)
-        .file_offset(RomAddress::new(BANK, SPRITE_LIST.wrapping_add(5)))
-        .unwrap();
-    malformed[dest] ^= 1;
+    let dest = crate::rom::test_offset(RomAddress::new(BANK, SPRITE_LIST.wrapping_add(5)));
+    let flipped = rom.get(dest).unwrap() ^ 1;
+    let malformed =
+        crate::rom::patched_image(&rom, &[crate::rom::TestPatch::bytes(dest, &[flipped])]);
     assert_eq!(
         import(Lorom::new(&malformed)),
         Err(Refused::new("Ceres warning sprite transfers", Why::Layout))

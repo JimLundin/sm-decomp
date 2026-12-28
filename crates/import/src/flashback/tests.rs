@@ -2,16 +2,27 @@ use super::{
     BRAIN, LARGE, Lorom, PROGRAM_BANK, Place, RETURN, RING, Refused, RingLook, RingMotion, SMALL,
     Scene, Step, StepIndex, Why, load,
 };
+use crate::rom::{TestPatch, patched_image};
+
+fn loop_start(step: Option<&Step<types::program::clip::Clip<RingLook>>>) -> Option<&StepIndex> {
+    match step {
+        Some(Step::Goto(first)) => Some(first),
+        _ => None,
+    }
+}
+
+fn ring_motion(step: Option<&Step<types::program::clip::Clip<RingLook>>>) -> Option<RingMotion> {
+    match step {
+        Some(Step::Show { shows, .. }) => Some(shows.motion),
+        _ => None,
+    }
+}
 
 fn change_word(rom: &[u8], at: u16, value: u16) -> Result<Scene, Refused> {
-    let offset = Lorom::new(rom)
-        .file_offset(Place::new(PROGRAM_BANK, at))
-        .unwrap();
-    let mut changed = rom.to_vec();
-    changed[offset..]
-        .first_chunk_mut::<2>()
-        .unwrap()
-        .copy_from_slice(&value.to_le_bytes());
+    let changed = patched_image(
+        rom,
+        &[TestPatch::words(Place::new(PROGRAM_BANK, at), &[value])],
+    );
     load(Lorom::new(&changed))
 }
 
@@ -76,30 +87,15 @@ fn each_picture_list_checks_its_own_shows_and_back_edge() {
         change_word(&rom, RING.span.end - 2, RING.span.start).err(),
         Some(Refused::new(RING_CASE.record, Why::Layout))
     );
-    let rows = scene.scene.ring.steps();
-    let Step::Goto(first) = rows.last().unwrap() else {
-        panic!("missing movement loop")
-    };
-    assert!(matches!(
-        rows[first.0],
-        Step::Show {
-            shows: RingLook {
-                motion: RingMotion::Moving,
-                ..
-            },
-            ..
-        }
-    ));
-    assert!(matches!(
-        rows[first.0 - 1],
-        Step::Show {
-            shows: RingLook {
-                motion: RingMotion::Forming,
-                ..
-            },
-            ..
-        }
-    ));
+    let ring = &scene.scene.ring;
+    let first = loop_start(ring.steps().last())
+        .copied()
+        .expect("missing movement loop");
+    assert_eq!(ring_motion(ring.step(first)), Some(RingMotion::Moving));
+    assert_eq!(
+        ring_motion(ring.step(StepIndex(first.0 - 1))),
+        Some(RingMotion::Forming)
+    );
     for burst in [scene.scene.small_burst, scene.scene.large_burst] {
         assert!(matches!(
             burst.0.as_slice(),

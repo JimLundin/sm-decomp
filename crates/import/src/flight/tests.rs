@@ -1,6 +1,6 @@
 use super::import;
 use crate::reader::{Refused, Why};
-use crate::rom::Lorom;
+use crate::rom::{Lorom, TestPatch, blank_image, patched_image};
 use data::assets::flight::{Drifter, Keystroke, SpriteWrap, VortexLook};
 use types::program::{Frames, Step, StepIndex};
 
@@ -8,16 +8,17 @@ struct Image(Vec<u8>);
 
 impl Image {
     fn new() -> Self {
-        Self(vec![0; 0x68000])
+        Self(blank_image(0x68000, &[]))
     }
 
     fn put(&mut self, bank: u8, offset: u16, bytes: &[u8]) {
-        let at = Lorom::new(&self.0)
-            .file_offset(crate::rom::RomAddress::new(bank, offset))
-            .unwrap();
-        let destination = &mut self.0[at..];
-        let prefix_len = destination.len().min(bytes.len());
-        destination[..prefix_len].copy_from_slice(&bytes[..prefix_len]);
+        self.0 = patched_image(
+            &self.0,
+            &[TestPatch::at(
+                crate::rom::RomAddress::new(bank, offset),
+                bytes,
+            )],
+        );
     }
 
     fn load(&mut self, offset: u16, value: u16) {
