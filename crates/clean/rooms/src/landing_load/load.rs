@@ -4,8 +4,8 @@ use types::Area;
 use crate::landing_load::content::LandingContent;
 use crate::landing_load::rules::{Rules, Run};
 use crate::landing_load::state::{
-    Bytes, ExploredMap, LandingLoadState, LoadPhase, MapCell, PreparedMap, SpriteProgress, Upload,
-    UploadContent, UploadDestination,
+    Bytes, Colours, ExploredMap, LandingLoadState, LoadPhase, MapCell, PreparedMap, SpriteProgress,
+    Upload, UploadContent, UploadDestination,
 };
 use types::NamedStart;
 
@@ -98,9 +98,13 @@ impl LandingLoadState {
     ) -> Opening {
         self.selection = rules.arrival;
         self.explored = stored[rules.arrival.area].clone();
-        self.colours.backdrop = rules.backdrop;
-        fill(&mut self.first_map, rules.first_map, content);
-        fill(&mut self.second_map, rules.second_map, content);
+        let colours = self.colours;
+        self.colours = Colours {
+            backdrop: rules.backdrop,
+            ..colours
+        };
+        self.first_map = filled(&self.first_map, rules.first_map, content);
+        self.second_map = filled(&self.second_map, rules.second_map, content);
         let hud_length = content.lengths[UploadContent::HudGraphics];
         let hud = Upload {
             content: UploadContent::HudGraphics,
@@ -156,16 +160,18 @@ fn required_map_cells(runs: &[Run]) -> Option<usize> {
         .try_fold(1_usize, |covered, run| covered.checked_add(run.cells))
 }
 
-fn fill(map: &mut PreparedMap, runs: &[Run], content: &LandingContent) {
-    let mut cells = map.cells_mut().iter_mut();
-    for run in runs {
-        let filled = MapCell {
-            tile: content.fills[run.tile],
-            row: run.row,
-            priority: run.priority,
-        };
-        for cell in cells.by_ref().take(run.cells) {
-            *cell = filled;
-        }
+fn filled(map: &PreparedMap, runs: &[Run], content: &LandingContent) -> PreparedMap {
+    map.overlaid(
+        runs.iter()
+            .flat_map(|run| std::iter::repeat_n(run_cell(run, content), run.cells))
+            .collect(),
+    )
+}
+
+fn run_cell(run: &Run, content: &LandingContent) -> MapCell {
+    MapCell {
+        tile: content.fills[run.tile],
+        row: run.row,
+        priority: run.priority,
     }
 }

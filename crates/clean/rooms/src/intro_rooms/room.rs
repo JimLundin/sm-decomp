@@ -1,5 +1,5 @@
 use crate::intro_rooms::state::{CollisionGrid, RoomStart};
-use types::room_cell::Mark;
+use types::room_cell::{Mark, RoomCell};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoomCue<'a> {
@@ -30,19 +30,30 @@ pub fn show_intro_room(grid: &mut CollisionGrid, cue: RoomCue<'_>) {
 }
 
 fn open(grid: &mut CollisionGrid, start: RoomStart, content: &CollisionGrid) {
-    grid.size = content.size;
-    for (index, loaded) in content.cells.iter().enumerate() {
-        if let Some(cell) = grid.cells.get_mut(index) {
-            cell.kind = loaded.kind;
-            cell.look = loaded.look;
-        }
+    grid.open(content, &marks_on_opening(start));
+}
+
+impl CollisionGrid {
+    fn open(&mut self, content: &Self, marks: &MarksOnOpening) {
+        let cells = self
+            .cells
+            .iter()
+            .enumerate()
+            .map(|(index, cell)| opened_cell(cell, content.cells.get(index), marks))
+            .collect();
+        self.size = content.size;
+        self.cells = cells;
     }
-    match marks_on_opening(start) {
-        MarksOnOpening::Cleared => {
-            for cell in &mut grid.cells {
-                cell.mark = Mark::Number(0);
-            }
-        }
-        MarksOnOpening::Kept => {}
+}
+
+fn opened_cell(cell: &RoomCell, loaded: Option<&RoomCell>, marks: &MarksOnOpening) -> RoomCell {
+    let shown = loaded.unwrap_or(cell);
+    RoomCell {
+        kind: shown.kind,
+        mark: match marks {
+            MarksOnOpening::Cleared => Mark::Number(0),
+            MarksOnOpening::Kept => cell.mark.clone(),
+        },
+        look: shown.look,
     }
 }

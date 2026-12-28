@@ -34,11 +34,14 @@ const fn spot(start: RoomStart) -> Spot {
 }
 
 pub fn place_samus_in_intro_room(samus: &mut IntroActor, start: RoomStart) {
-    let spot = spot(start);
-    *samus = IntroActor {
-        centre: at_pixels(spot.centre, samus.centre),
-        previous: at_pixels(spot.centre, samus.previous),
-        selection: spot.selection,
-        pad: DemoPad::NEUTRAL,
-    };
+    samus.stand_at(&spot(start));
+}
+
+impl IntroActor {
+    fn stand_at(&mut self, spot: &Spot) {
+        self.centre = at_pixels(spot.centre, self.centre);
+        self.previous = at_pixels(spot.centre, self.previous);
+        self.selection = spot.selection;
+        self.pad = DemoPad::NEUTRAL;
+    }
 }
