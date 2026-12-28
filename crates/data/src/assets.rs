@@ -37,13 +37,17 @@ fn positions<T, K: Eq + core::hash::Hash + Copy>(
     rows: &[T],
     key: impl Fn(&T) -> K,
 ) -> Result<std::collections::HashMap<K, usize>, K> {
-    let mut index = std::collections::HashMap::with_capacity(rows.len());
-    for (position, row) in rows.iter().enumerate() {
-        let row_key = key(row);
-        let std::collections::hash_map::Entry::Vacant(slot) = index.entry(row_key) else {
-            return Err(row_key);
-        };
-        let _ = slot.insert(position);
+    let repeat = rows
+        .iter()
+        .map(&key)
+        .enumerate()
+        .find(|&(seen, id)| rows.iter().take(seen).map(&key).any(|other| other == id));
+    match repeat {
+        Some((_, row_key)) => Err(row_key),
+        None => Ok(rows
+            .iter()
+            .enumerate()
+            .map(|(position, row)| (key(row), position))
+            .collect()),
     }
-    Ok(index)
 }

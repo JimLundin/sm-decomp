@@ -1,40 +1,46 @@
-use super::{Envelope, Fault, Key, MAGIC, decode};
+use super::{Envelope, Fault, IMPORTER_REVISION, Key, MAGIC, decode};
+
+fn envelope(magic: [u8; 8], key: Key) -> Envelope {
+    Envelope {
+        magic,
+        key,
+        payload: Vec::from([7, 3]).into(),
+    }
+}
+
+fn refused(candidate: &Envelope) -> Option<Fault> {
+    decode(&canonical::try_to_bytes(candidate).unwrap()).err()
+}
 
 #[test]
 fn invalid_headers_and_corrupt_payloads_have_distinct_errors() {
-    let mut invalid_format = Envelope {
-        magic: MAGIC,
-        key: Key::current(),
-        payload: Vec::from([7, 3]).into(),
+    assert_eq!(
+        refused(&envelope([0; 8], Key::current())),
+        Some(Fault::Format)
+    );
+    let foreign_rom = Key {
+        rom: [0; 32],
+        ..Key::current()
     };
-    let refused = |candidate: &Envelope| decode(&canonical::try_to_bytes(candidate).unwrap()).err();
-    invalid_format.magic[7] ^= 1;
-    assert_eq!(refused(&invalid_format), Some(Fault::Format));
-
-    let mut foreign_rom = Envelope {
-        magic: MAGIC,
-        ..invalid_format
+    assert_eq!(refused(&envelope(MAGIC, foreign_rom)), Some(Fault::Rom));
+    let foreign_schema = Key {
+        schema: [0; 32],
+        ..Key::current()
     };
-    foreign_rom.key.rom[0] ^= 1;
-    assert_eq!(refused(&foreign_rom), Some(Fault::Rom));
-
-    let mut foreign_schema = Envelope {
-        key: Key::current(),
-        ..foreign_rom
+    assert_eq!(
+        refused(&envelope(MAGIC, foreign_schema)),
+        Some(Fault::Schema)
+    );
+    let foreign_importer = Key {
+        importer: IMPORTER_REVISION ^ 1,
+        ..Key::current()
     };
-    foreign_schema.key.schema[0] ^= 1;
-    assert_eq!(refused(&foreign_schema), Some(Fault::Schema));
-
-    let mut foreign_importer = Envelope {
-        key: Key::current(),
-        ..foreign_schema
-    };
-    foreign_importer.key.importer ^= 1;
-    assert_eq!(refused(&foreign_importer), Some(Fault::Importer));
-
-    let corrupt_payload = Envelope {
-        key: Key::current(),
-        ..foreign_importer
-    };
-    assert_eq!(refused(&corrupt_payload), Some(Fault::Fingerprint));
+    assert_eq!(
+        refused(&envelope(MAGIC, foreign_importer)),
+        Some(Fault::Importer)
+    );
+    assert_eq!(
+        refused(&envelope(MAGIC, Key::current())),
+        Some(Fault::Fingerprint)
+    );
 }

@@ -151,9 +151,14 @@ pub fn track_at(number: u16) -> Option<MusicHeard> {
 
 #[must_use]
 pub fn named_track_number(name: &MusicTrack) -> Option<u16> {
-    if let Some(row) = SHARED.iter().find(|row| &row.track == name) {
-        return Some(row.number);
-    }
+    SHARED
+        .iter()
+        .find(|row| &row.track == name)
+        .map(|row| row.number)
+        .or_else(|| local_track_number(name))
+}
+
+fn local_track_number(name: &MusicTrack) -> Option<u16> {
     let LocalTrack { place, .. } = LOCAL.into_iter().find(|row| &row.track == name)?;
     place.checked_add(LAST_SHARED)
 }

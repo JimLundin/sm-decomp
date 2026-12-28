@@ -26,18 +26,30 @@ fn a_cell_set_round_trips_the_bitmap() {
 fn every_bitmap_bit_addresses_its_map_cell() {
     for byte in 0..MAP_BIT_BYTES {
         for bit in 0..u8::BITS {
-            let mut bitmap = [0; MAP_BIT_BYTES];
-            bitmap[byte] = 0x80 >> bit;
+            let bitmap = bitmap_with(byte, 0x80 >> bit);
             let row = byte % PAGE_BYTES / ROW_BYTES;
             let column = (byte / PAGE_BYTES)
                 .wrapping_mul(usize::from(PAGE_COLUMNS))
                 .wrapping_add((byte % ROW_BYTES).wrapping_mul(8));
-            let mut expected = MapCells::default();
-            expected.0[row] = (1 << column) << bit;
+            let expected = cells_with(row, (1 << column) << bit);
             assert_eq!(MapCells::from_bitmap(&bitmap), expected);
             assert_eq!(expected.to_bitmap(), bitmap);
         }
     }
+}
+
+fn bitmap_with(place: usize, value: u8) -> [u8; MAP_BIT_BYTES] {
+    let bytes = (0..MAP_BIT_BYTES)
+        .map(|index| if index == place { value } else { 0 })
+        .collect::<Vec<u8>>();
+    bytes.try_into().expect("one byte per bitmap place")
+}
+
+fn cells_with(place: usize, value: u64) -> MapCells {
+    let rows = (0..32)
+        .map(|index| if index == place { value } else { 0 })
+        .collect::<Vec<u64>>();
+    MapCells(rows.try_into().expect("one word per map row"))
 }
 
 fn area_rows() -> Vec<AreaMap> {
@@ -89,7 +101,11 @@ fn area_maps_refuse_a_missing_duplicate_or_invalid_map() {
         AreaMaps::try_from(rows.clone()),
         Err(AreaMapFault::PictureCount(map.area))
     );
-    rows.last_mut().unwrap().area = Area::Debug;
+    let unmapped = rows.pop().unwrap();
+    rows.push(AreaMap {
+        area: Area::Debug,
+        ..unmapped
+    });
     assert_eq!(
         AreaMaps::try_from(rows),
         Err(AreaMapFault::Unmapped(Area::Debug))

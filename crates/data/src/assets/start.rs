@@ -77,17 +77,25 @@ fn named_places(
     by_place: &HashMap<StartKey, usize>,
 ) -> Result<EnumMap<NamedStart, Option<usize>>, InvalidContent> {
     let mut by_name = EnumMap::default();
-    for &NamedStartRow { name, key } in named {
-        let index = by_place
-            .get(&key)
-            .copied()
-            .ok_or(InvalidContent::NamedStart(name))?;
-        let slot: &mut Option<usize> = &mut by_name[name];
-        if slot.replace(index).is_some() {
-            return Err(InvalidContent::NamedStart(name));
-        }
+    for row in named {
+        name_place(&mut by_name, row, by_place)?;
     }
     Ok(by_name)
+}
+
+fn name_place(
+    by_name: &mut EnumMap<NamedStart, Option<usize>>,
+    &NamedStartRow { name, key }: &NamedStartRow,
+    by_place: &HashMap<StartKey, usize>,
+) -> Result<(), InvalidContent> {
+    let index = by_place
+        .get(&key)
+        .copied()
+        .ok_or(InvalidContent::NamedStart(name))?;
+    match by_name[name].replace(index) {
+        Some(_) => Err(InvalidContent::NamedStart(name)),
+        None => Ok(()),
+    }
 }
 
 impl Starts {

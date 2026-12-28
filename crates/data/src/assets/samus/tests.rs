@@ -116,8 +116,8 @@ fn the_movement_index_requires_every_pose_and_checks_shared_sprite_rows() {
         canonical::try_to_bytes(&rows).unwrap(),
     );
 
-    let first = rows[0];
-    let second = rows[1];
+    let first = rows.first().copied().expect("a first pose row");
+    let second = rows.get(1).copied().expect("a second pose row");
     let duplicate = rows.iter().skip(1).copied().chain([second]).collect();
     assert_eq!(
         MovementPoses::new(duplicate),

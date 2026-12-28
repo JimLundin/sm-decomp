@@ -37,6 +37,30 @@ impl Key {
             importer: IMPORTER_REVISION,
         }
     }
+
+    fn check_rom(&self, current: &Self) -> Result<(), Fault> {
+        if self.rom == current.rom {
+            self.check_schema(current)
+        } else {
+            Err(Fault::Rom)
+        }
+    }
+
+    fn check_schema(&self, current: &Self) -> Result<(), Fault> {
+        if self.schema == current.schema {
+            self.check_importer(current)
+        } else {
+            Err(Fault::Schema)
+        }
+    }
+
+    const fn check_importer(&self, current: &Self) -> Result<(), Fault> {
+        if self.importer == current.importer {
+            Ok(())
+        } else {
+            Err(Fault::Importer)
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -95,24 +119,16 @@ fn base(assets: &Content) -> Result<Envelope, Fault> {
 impl Envelope {
     fn check_header(&self) -> Result<(), Fault> {
         let current = Key::current();
-        if self.magic != MAGIC {
-            return Err(Fault::Format);
-        }
-        if self.key.rom != current.rom {
-            return Err(Fault::Rom);
-        }
-        if self.key.schema != current.schema {
-            return Err(Fault::Schema);
-        }
-        if self.key.importer == current.importer {
-            Ok(())
+        if self.magic == MAGIC {
+            self.key.check_rom(&current)
         } else {
-            Err(Fault::Importer)
+            Err(Fault::Format)
         }
     }
 
     fn check_payload(&self) -> Result<(), Fault> {
-        if <[u8; 32]>::from(Sha256::digest(&self.payload)) == BASE_SHA256 {
+        let digest: [u8; 32] = Sha256::digest(&self.payload).into();
+        if digest == BASE_SHA256 {
             Ok(())
         } else {
             Err(Fault::Fingerprint)
@@ -153,21 +169,26 @@ fn read(file: &Path, limit: u64) -> Result<Vec<u8>, Fault> {
     }
     let opened = options.open(file).map_err(failed)?;
     let metadata = opened.metadata().map_err(failed)?;
-    if !metadata.is_file() {
-        return Err(Fault::NotRegular);
-    }
-    if metadata.len() > limit {
-        return Err(Fault::TooLarge);
-    }
-    let mut bytes = Vec::new();
-    let read = opened
-        .take(limit.saturating_add(1))
-        .read_to_end(&mut bytes)
-        .map_err(failed)?;
-    if matches!(u64::try_from(read), Ok(size) if size <= limit) {
-        Ok(bytes)
+    if metadata.is_file() {
+        read_bounded(opened, metadata.len(), limit)
     } else {
+        Err(Fault::NotRegular)
+    }
+}
+
+fn read_bounded(opened: std::fs::File, length: u64, limit: u64) -> Result<Vec<u8>, Fault> {
+    if length > limit {
         Err(Fault::TooLarge)
+    } else {
+        let bytes = std::io::BufReader::new(opened.take(limit.saturating_add(1)))
+            .bytes()
+            .collect::<Result<Vec<u8>, std::io::Error>>()
+            .map_err(|error| Fault::Read(error.kind()))?;
+        if matches!(u64::try_from(bytes.len()), Ok(size) if size <= limit) {
+            Ok(bytes)
+        } else {
+            Err(Fault::TooLarge)
+        }
     }
 }
 

@@ -4,6 +4,7 @@ use player::appearance::{BodyLook, Figure, Hold, Step};
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use types::Facing;
 
 pub const FIGURES: Registry<Figure> = Registry::new(
@@ -107,8 +108,13 @@ impl Pictures {
             return Ok(Self::default());
         };
         if available.name.trim().is_empty() || available.replacements.is_empty() {
-            return Err(Fault::EmptyPack);
+            Err(Fault::EmptyPack)
+        } else {
+            Self::from_replacements(clips, available)
         }
+    }
+
+    fn from_replacements(clips: &Clips, available: &Pack) -> Result<Self, Fault> {
         let mut pictures = Self::default();
         for change in &available.replacements {
             pictures.insert(clips, change)?;
@@ -118,15 +124,27 @@ impl Pictures {
 
     fn insert(&mut self, clips: &Clips, change: &Replacement) -> Result<(), Fault> {
         let ResolvedStep { look: target, hold } = change.target.resolve(clips)?;
-        if hold.get() != change.hold {
-            return Err(Fault::ChangedHold(change.target.clone()));
+        if hold.get() == change.hold {
+            self.insert_new(clips, change, target)
+        } else {
+            Err(Fault::ChangedHold(change.target.clone()))
         }
-        if self.0.contains_key(&target) {
-            return Err(Fault::Duplicate(change.target.clone()));
+    }
+
+    fn insert_new(
+        &mut self,
+        clips: &Clips,
+        change: &Replacement,
+        target: BodyLook,
+    ) -> Result<(), Fault> {
+        match self.0.entry(target) {
+            Entry::Occupied(_) => Err(Fault::Duplicate(change.target.clone())),
+            Entry::Vacant(slot) => {
+                let picture = change.picture.resolve(clips)?.look;
+                let _ = slot.insert(picture);
+                Ok(())
+            }
         }
-        let picture = change.picture.resolve(clips)?.look;
-        let _ = self.0.insert(target, picture);
-        Ok(())
     }
 
     #[must_use]

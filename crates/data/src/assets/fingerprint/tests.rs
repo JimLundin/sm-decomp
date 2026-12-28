@@ -1,20 +1,27 @@
 use super::ContentFingerprint;
-use crate::assets::art::{BLACK_ROW, Colour, PaletteSet, TileSheet};
+use crate::assets::art::{BLACK_ROW, Colour, PaletteSet, ROW_COLOURS, RowColours, TileSheet};
 
 #[test]
 fn equal_content_has_one_fingerprint_and_a_changed_record_another() {
-    let mut rows = Vec::from([BLACK_ROW, BLACK_ROW]);
+    let rows = Vec::from([BLACK_ROW, BLACK_ROW]);
     let palettes = PaletteSet::from(rows.clone());
     let before = ContentFingerprint::of(&palettes).unwrap();
     assert_eq!(
         before,
-        ContentFingerprint::of(&PaletteSet::from(rows.clone())).unwrap()
-    );
-    rows[1].0[3] = Colour::new(0x7fff).unwrap();
-    assert_ne!(
-        before,
         ContentFingerprint::of(&PaletteSet::from(rows)).unwrap()
     );
+    let changed = Vec::from([BLACK_ROW, row_with(3, Colour::new(0x7fff).unwrap())]);
+    assert_ne!(
+        before,
+        ContentFingerprint::of(&PaletteSet::from(changed)).unwrap()
+    );
+}
+
+fn row_with(place: usize, colour: Colour) -> RowColours {
+    let colours = (0..ROW_COLOURS)
+        .map(|slot| if slot == place { colour } else { Colour::BLACK })
+        .collect::<Vec<Colour>>();
+    RowColours(colours.try_into().expect("one colour per row slot"))
 }
 
 #[test]
@@ -43,5 +50,5 @@ fn a_refused_value_has_no_fingerprint() {
         None,
         "ContentFingerprint::of(&refused) must fail"
     );
-    assert!(ContentFingerprint::of(&()).is_ok());
+    assert_ne!(ContentFingerprint::of(&()).ok(), None);
 }

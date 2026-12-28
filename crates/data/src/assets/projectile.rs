@@ -135,16 +135,21 @@ impl Clip {
 
 impl Content {
     pub fn validate(&self) -> Result<(), Invalid> {
-        use super::samus::map::MAP;
-
         let power = &self.power;
         let flights = FLIGHT_HEADINGS.into_iter().map(ClipId::Flight);
         for id in flights.chain([ClipId::Impact]) {
             power.validate_clip(id)?;
         }
-        if power.impact.end != ClipEnding::Remove {
-            return Err(Invalid::ClipLayout(ClipId::Impact));
+        if power.impact.end == ClipEnding::Remove {
+            self.validate_muzzles()
+        } else {
+            Err(Invalid::ClipLayout(ClipId::Impact))
         }
+    }
+
+    fn validate_muzzles(&self) -> Result<(), Invalid> {
+        use super::samus::map::MAP;
+
         for (index, muzzle) in self.muzzles.iter().enumerate() {
             self.validate_muzzle(index, muzzle.pose)?;
         }
@@ -161,13 +166,18 @@ impl Content {
             .take(index)
             .any(|previous| previous.pose == pose)
         {
-            return Err(Invalid::RepeatedMuzzle(pose));
-        }
-        if super::samus::map::MAP.iter().any(|entry| entry.key == pose) {
-            Ok(())
+            Err(Invalid::RepeatedMuzzle(pose))
         } else {
-            Err(Invalid::UnknownMuzzle(pose))
+            check_known_muzzle(pose)
         }
+    }
+}
+
+fn check_known_muzzle(pose: Pose) -> Result<(), Invalid> {
+    if super::samus::map::MAP.iter().any(|entry| entry.key == pose) {
+        Ok(())
+    } else {
+        Err(Invalid::UnknownMuzzle(pose))
     }
 }
 
@@ -175,8 +185,13 @@ impl PowerBeam {
     fn validate_clip(&self, id: ClipId) -> Result<(), Invalid> {
         let clip = self.clip(id);
         if clip.frames.is_empty() {
-            return Err(Invalid::ClipLayout(id));
+            Err(Invalid::ClipLayout(id))
+        } else {
+            self.validate_clip_links(id, clip)
         }
+    }
+
+    fn validate_clip_links(&self, id: ClipId, clip: &Clip) -> Result<(), Invalid> {
         if !clip.is_sheet_compatible(&self.sheet)
             || clip.frames.iter().any(|frame| {
                 self.trails

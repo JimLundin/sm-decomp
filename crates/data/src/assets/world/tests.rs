@@ -55,10 +55,15 @@ fn room(id: RoomId) -> Room {
 #[test]
 fn a_room_lists_its_conditional_versions_then_its_default() {
     let room = room(rooms::CERES_RIDLEY_ROOM);
-    let is = |place: usize, version: &Version| matches!(room.version(place), Some(found) if core::ptr::eq(found, version));
     let conditional = room.conditional.first().expect("a conditional version");
-    assert!(is(0, &conditional.version));
-    assert!(is(1, &room.default));
+    assert_eq!(
+        room.version(0).map(core::ptr::from_ref),
+        Some(core::ptr::from_ref(&conditional.version))
+    );
+    assert_eq!(
+        room.version(1).map(core::ptr::from_ref),
+        Some(core::ptr::from_ref(&room.default))
+    );
     assert_eq!(room.version(2), None);
 }
 
@@ -78,7 +83,7 @@ fn typed_conditional_choice_stays_absent_at_the_default_ordinal() {
     let populated = Room {
         default: Version {
             tileset: TilesetId(7),
-            ..base.default
+            ..base.default.clone()
         },
         ..base
     };
@@ -148,7 +153,11 @@ fn assert_destination_lighting(source: &Room, destination: &Room) {
         let world = World::new(records, Vec::from([INTO_FALLING_TILE])).unwrap();
         let leaving = world.room(source.id).unwrap();
         let arriving = world
-            .room(world.leads_to(leaving.doors[1].exit).unwrap())
+            .room(
+                world
+                    .leads_to(leaving.doors.get(1).expect("a second door").exit)
+                    .unwrap(),
+            )
             .unwrap();
         assert_eq!(leaving.item_lighting, source.item_lighting);
         assert_eq!(arriving.item_lighting, destination.item_lighting);
@@ -203,14 +212,27 @@ fn a_door_leads_into_its_doorways_room_and_a_world_holds_every_doorway_once() {
 
 #[test]
 fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
-    let mut source = room(rooms::MORPH_BALL_ROOM);
-    let level = Vec::from_iter(std::iter::repeat_n(Block::default(), source.size.blocks()));
-    let conditional = source
+    let blank = room(rooms::MORPH_BALL_ROOM);
+    let level = Vec::from_iter(std::iter::repeat_n(Block::default(), blank.size.blocks()));
+    let conditional = blank
         .conditional
-        .first_mut()
-        .expect("a conditional version");
-    conditional.version.level = level.clone();
-    source.default.level = level;
+        .first()
+        .expect("a conditional version")
+        .clone();
+    let mut source = Room {
+        conditional: Vec::from([Conditional {
+            version: Version {
+                level: level.clone(),
+                ..conditional.version.clone()
+            },
+            ..conditional
+        }]),
+        default: Version {
+            level,
+            ..blank.default.clone()
+        },
+        ..blank
+    };
     let at = DoorCellPlacement {
         version: 0,
         cell: types::Cell { x: 0, y: 0 },
@@ -234,13 +256,20 @@ fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
     );
 
     let refused = Err(Inconsistent::DoorFootprint(source.id));
-    let mut bypass = source.clone();
-    let unmarked = bypass
+    let unmarked = source
         .default
         .level
-        .get_mut(1)
-        .expect("a cell beside the door");
-    unmarked.kind = BlockKind::new(9, 0);
+        .iter()
+        .enumerate()
+        .map(|(place, &block)| beside_door(place, block))
+        .collect();
+    let bypass = Room {
+        default: Version {
+            level: unmarked,
+            ..source.default.clone()
+        },
+        ..source.clone()
+    };
     assert_eq!(
         World::new(Vec::from([bypass]), Vec::from([INTO_FALLING_TILE])),
         refused
@@ -263,14 +292,27 @@ fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
     }
 }
 
+fn beside_door(place: usize, block: Block) -> Block {
+    if place == 1 {
+        Block {
+            kind: BlockKind::new(9, 0),
+            ..block
+        }
+    } else {
+        block
+    }
+}
+
 #[test]
 fn door_lists_admit_every_word_key_and_refuse_the_next() {
-    let mut source = room(rooms::MORPH_BALL_ROOM);
     let door = PlacedDoor {
         exit: Door::Nowhere,
         footprint: Vec::new(),
     };
-    source.doors = Vec::from_iter(std::iter::repeat_n(door, usize::from(u16::MAX) + 1));
+    let mut source = Room {
+        doors: Vec::from_iter(std::iter::repeat_n(door, usize::from(u16::MAX) + 1)),
+        ..room(rooms::MORPH_BALL_ROOM)
+    };
     assert_eq!(
         World::new(Vec::from([source.clone()]), Vec::new()).err(),
         None,

@@ -209,12 +209,17 @@ impl Room {
 
     #[must_use]
     pub fn level(&self, version: usize) -> Option<Vec<Block>> {
-        let mut level = self.version(version)?.level.clone();
-        if level.iter().any(
+        let source = &self.version(version)?.level;
+        if source.iter().any(
             |block| matches!(block.kind, BlockKind::Door(mark) if usize::from(mark.door.0) < self.doors.len()),
         ) {
-            return None;
+            None
+        } else {
+            self.place_doors(source.clone(), version)
         }
+    }
+
+    fn place_doors(&self, mut level: Vec<Block>, version: usize) -> Option<Vec<Block>> {
         let width = usize::from(self.size.blocks_across());
         let blocks = self.size.blocks();
         let footprint = self
@@ -258,9 +263,13 @@ pub enum Inconsistent {
     MissingEnemySheet(RoomId, EnemyTileSource),
 }
 
-fn repeated<T, K: Copy + Ord>(items: &[T], key: impl Fn(&T) -> K) -> Option<K> {
-    let mut seen = std::collections::BTreeSet::new();
-    items.iter().map(key).find(|&id| !seen.insert(id))
+fn repeated<T, K: Copy + PartialEq>(items: &[T], key: impl Fn(&T) -> K) -> Option<K> {
+    items
+        .iter()
+        .map(&key)
+        .enumerate()
+        .find(|&(seen, id)| items.iter().take(seen).map(&key).any(|other| other == id))
+        .map(|(_, id)| id)
 }
 
 impl World {

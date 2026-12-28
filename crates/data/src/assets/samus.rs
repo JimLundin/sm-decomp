@@ -127,6 +127,13 @@ impl serde::Serialize for MovementPoses {
 )]
 pub struct SpriteId(pub u16);
 
+impl SpriteId {
+    #[must_use]
+    pub fn index(self) -> usize {
+        usize::from(self.0)
+    }
+}
+
 pub use player::appearance::{FrameTiles, TilesId};
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
@@ -221,7 +228,12 @@ pub struct WallJumpDustArt {
 impl WallJumpDustArt {
     #[must_use]
     pub fn clip(&self) -> DustClip {
-        DustClip(EnumMap::from_fn(|look| *dust_art_row(&self.visits, look)))
+        DustClip(EnumMap::from_fn(|look| self.visit(look)))
+    }
+
+    const fn visit(&self, look: DustLook) -> NonZeroU16 {
+        let &visit = dust_art_row(&self.visits, look);
+        visit
     }
 
     #[must_use]
@@ -250,7 +262,7 @@ pub struct SpriteSheet {
 impl SpriteSheet {
     #[must_use]
     pub fn sprite(&self, id: SpriteId) -> Option<&Spritemap> {
-        self.sprites.get(usize::from(id.0))
+        self.sprites.get(id.index())
     }
 
     #[must_use]

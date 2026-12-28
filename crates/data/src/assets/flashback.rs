@@ -25,15 +25,23 @@ fn require_pictures<T: Row>(
     image: impl Fn(&T) -> Option<&ClipImage>,
     missing: impl FnOnce(ClipImage) -> InvalidContent,
 ) -> Result<(), InvalidContent> {
-    for step in clip.steps() {
-        if let Step::Show { shows, .. } = step
-            && let Some(index) = image(shows).copied()
-            && picture(sheet, index).is_none()
-        {
-            return Err(missing(index));
-        }
+    let first_missing = clip
+        .steps()
+        .iter()
+        .filter_map(|step| match step {
+            Step::Show { shows, .. } => image(shows).copied(),
+            Step::Goto(_)
+            | Step::Repeat { .. }
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::Family(_)
+            | Step::End => None,
+        })
+        .find(|&index| picture(sheet, index).is_none());
+    match first_missing {
+        Some(index) => Err(missing(index)),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 impl Scene {
