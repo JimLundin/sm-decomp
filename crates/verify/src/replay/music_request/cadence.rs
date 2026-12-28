@@ -6,7 +6,10 @@ use sound::MusicEffects;
 
 fn interrupted(record: &FrameRecord) -> Option<u32> {
     match record.cut {
-        Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested => None,
+        Cut::NmiReturn(oracle_record::Nmi {
+            kind: NmiKind::Requested,
+            ..
+        }) => None,
         Cut::NmiReturn(oracle_record::Nmi { interrupted_pc, .. })
         | Cut::NmiStillRunning { interrupted_pc } => Some(interrupted_pc),
         Cut::VblankWithoutNmi => Some(u32::from(record.cpu.k) << 16 | u32::from(record.cpu.pc)),
@@ -39,22 +42,37 @@ const ARRIVAL: OpeningEvent = OpeningEvent::Admitted(HandOn {
 });
 
 fn work(window: Window, records: ReceivingCut<'_>) -> Option<Mode> {
-    let finished = interrupted(records.current).is_none();
+    let interruption = interrupted(records.current);
     match window {
         Window::BootRelease | Window::ExtraTitle => Some(Mode::Title),
-        Window::Menu(Mode::Title) if !uploading(records.current) => Some(Mode::Title),
-        Window::Menu(Mode::FileSelect) if finished => Some(Mode::FileSelect),
-        Window::Menu(Mode::Options)
+        Window::Menu(Mode::Title) => {
+            if uploading(records.current) {
+                None
+            } else {
+                Some(Mode::Title)
+            }
+        }
+        Window::Menu(Mode::FileSelect) => match interruption {
+            None => Some(Mode::FileSelect),
+            Some(_) => None,
+        },
+        Window::Menu(Mode::Options) => {
             if !effects_underway(records.previous)
-                && (finished || effects_underway(records.current)) =>
-        {
-            Some(Mode::Options)
+                && (interruption.is_none() || effects_underway(records.current))
+            {
+                Some(Mode::Options)
+            } else {
+                None
+            }
         }
-        Window::Intro(permissions) if permissions != scenes::intro::CutPermissions::NONE => {
-            Some(Mode::Intro)
+        Window::Intro(scenes::intro::CutPermissions::NONE) | Window::Menu(_) | Window::Arrival => {
+            None
         }
-        Window::Flight { .. } if finished => Some(Mode::FlightToCeres),
-        Window::Menu(_) | Window::Intro(_) | Window::Flight { .. } | Window::Arrival => None,
+        Window::Intro(_) => Some(Mode::Intro),
+        Window::Flight { .. } => match interruption {
+            None => Some(Mode::FlightToCeres),
+            Some(_) => None,
+        },
     }
 }
 

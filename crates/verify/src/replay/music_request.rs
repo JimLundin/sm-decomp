@@ -169,7 +169,10 @@ impl Window {
     const fn sample(self) -> Option<flow::modes::Mode> {
         use flow::modes::Mode;
         match self {
-            Self::Intro(permissions) if permissions.new_work.offered() => Some(Mode::Intro),
+            Self::Intro(scenes::intro::CutPermissions {
+                new_work: scenes::intro::Offer::Offered,
+                ..
+            }) => Some(Mode::Intro),
             Self::Flight {
                 reading: MusicSample::Sampled,
             } => Some(Mode::FlightToCeres),
