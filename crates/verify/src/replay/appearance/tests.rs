@@ -2,27 +2,31 @@ use super::{
     Appearance, AppearanceContent, Content, Frames, actual, expected, input, seed, sounds_waiting,
     validate_step,
 };
-use crate::replay::tests::write_word;
+use crate::replay::tests::FixtureWram;
 
 #[test]
 fn admission_ignores_animation_owned_outputs_but_rejects_producer_changes() {
-    let mut prior = Vec::from_iter(std::iter::repeat_n(0, 0x20000));
-    for (at, value) in [(0x0998, 8), (0x0a1c, 1), (0x0a44, 0xe725)] {
-        write_word(&mut prior, at, value);
-    }
-    let mut current = prior.clone();
-    write_word(&mut current, 0x05b6, 1);
-    for at in [0x0a94, 0x0a96, 0x0b3e, 0x0a2c, 0x0a32] {
-        write_word(&mut current, at, 99);
-    }
+    let prior = FixtureWram::blank()
+        .word(0x0998, 8)
+        .word(0x0a1c, 1)
+        .word(0x0a44, 0xe725)
+        .bytes();
+    let current = FixtureWram::from_bytes(prior.clone())
+        .word(0x05b6, 1)
+        .word(0x0a94, 99)
+        .word(0x0a96, 99)
+        .word(0x0b3e, 99)
+        .word(0x0a2c, 99)
+        .word(0x0a32, 99)
+        .bytes();
     assert_eq!(
         validate_step(&prior, &current).err(),
         None,
         "validate_step(&prior, &current) must be accepted"
     );
-    write_word(&mut current, 0x09a2, 8);
+    let produced = FixtureWram::from_bytes(current).word(0x09a2, 8).bytes();
     assert_eq!(
-        validate_step(&prior, &current),
+        validate_step(&prior, &produced),
         Err(super::unsupported(
             "appearance unchanged borrowed producers"
         ))
@@ -238,7 +242,7 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
     let sources = played::tests::sources();
     let mut cache = row_cache(&sources, "samus-input-poses", 450).unwrap();
     let content = Content::load(&sources.rom).unwrap();
-    let mut prior = record(&mut cache, 434).unwrap();
+    let prior = record(&mut cache, 434).unwrap();
     let initial = seed(&prior.wram, &content).unwrap();
     let figure = content.standing_figure(&prior.wram).unwrap().figure;
     let step = initial.animation.progress.step();
@@ -271,49 +275,106 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
         changed_run.restore_from(&unmodified.save().unwrap()),
         Err(game::production::AdmissionFault::ContentChanged)
     );
-    let mut plain = standing_run(initial, loaded);
+    let plain = standing_run(initial, loaded);
     let mut other = plain.clone();
     other.switch_look(Some(&pack)).unwrap();
     reject_pack_edits(&mut other, &pack);
     assert_eq!(plain.save().unwrap(), other.save().unwrap());
-    let mut differences = 0;
-    for cut in 435..=450 {
-        let now = record(&mut cache, cut).unwrap();
+    let look = LookStep {
+        figure,
+        step,
+        original: original.clone(),
+        replacement,
+    };
+    let LookRun {
+        plain: ended,
+        other: mut looked,
+        differences,
+        ..
+    } = (435..=450)
+        .map(|cut| record(&mut cache, cut).unwrap())
+        .fold(
+            LookRun {
+                prior,
+                plain,
+                other,
+                differences: 0,
+            },
+            |run, now| run.next(now, &content, &look),
+        );
+    assert!((1..16).contains(&differences));
+    looked.switch_look(None).unwrap();
+    assert_eq!(looked, ended, "switching back must restore the base look");
+}
+
+/// The standing step a look pack replaces, with its art before and after.
+struct LookStep {
+    figure: Figure,
+    step: Step,
+    original: MountedFrame,
+    replacement: MountedFrame,
+}
+
+/// The plain and looked runs after each recorded cut, with how often the replaced step showed.
+struct LookRun {
+    prior: oracle_record::FrameRecord,
+    plain: Production,
+    other: Production,
+    differences: usize,
+}
+
+impl LookRun {
+    fn next(self, now: oracle_record::FrameRecord, content: &Content, look: &LookStep) -> Self {
+        let Self {
+            prior,
+            plain: before,
+            other: before_other,
+            differences,
+        } = self;
+        let cut = now.index;
         validate_step(&prior.wram, &now.wram).unwrap();
-        let frame = input(&prior.wram, &content).unwrap();
+        let frame = input(&prior.wram, content).unwrap();
         let turn = FrameInput {
             borrowed: Borrowed {
                 appearance: Some((&frame, sounds_waiting(&prior.wram).unwrap())),
                 ..Borrowed::default()
             },
         };
-        plain = plain.restore_from(&plain.save().unwrap()).unwrap();
-        other = Production::restore(
+        let mut plain = before.restore_from(&before.save().unwrap()).unwrap();
+        let mut other = Production::restore(
             &plain.save().unwrap(),
-            other.content().clone(),
+            before_other.content().clone(),
             Rules::default(),
         )
         .unwrap();
         assert_eq!(plain.save().unwrap(), other.save().unwrap());
-        let (state, ahead, art) = at_step(&plain, figure);
-        let (paired, next, mounted) = at_step(&other, figure);
-        assert_eq!((state, ahead), (paired, next));
-        if state.animation.progress.step() == step {
-            assert_eq!((art, mounted), (original, &replacement));
-            differences += 1;
-        } else {
-            assert_eq!(art, mounted);
-        }
+        let shown = replaced_showings(&plain, &other, look);
         assert_eq!(plain.advance(turn).unwrap(), other.advance(turn).unwrap());
         assert_eq!(plain.state(), other.state());
         assert_eq!(
-            actual(&plain.state().appearance.unwrap(), &content).unwrap(),
-            expected(&now.wram, &content).unwrap(),
+            actual(&plain.state().appearance.unwrap(), content).unwrap(),
+            expected(&now.wram, content).unwrap(),
             "cut {cut}"
         );
-        prior = now;
+        Self {
+            prior: now,
+            plain,
+            other,
+            differences: differences.saturating_add(shown),
+        }
     }
-    assert!((1..16).contains(&differences));
-    other.switch_look(None).unwrap();
-    assert_eq!(other, plain, "switching back must restore the base look");
+}
+
+/// Compares both runs at their current step, and counts the replaced step if it showed.
+fn replaced_showings(plain: &Production, other: &Production, look: &LookStep) -> usize {
+    let (state, ahead, art) = at_step(plain, look.figure);
+    let (paired, next, mounted) = at_step(other, look.figure);
+    assert_eq!((state, ahead), (paired, next));
+    if state.animation.progress.step() == look.step {
+        assert_eq!((art, mounted), (&look.original, &look.replacement));
+        1
+    } else {
+        assert_eq!(art, mounted);
+        0
+    }
 }

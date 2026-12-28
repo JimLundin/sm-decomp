@@ -9,6 +9,32 @@ pub(super) fn write_word(wram: &mut [u8], at: usize, value: u16) {
         .copy_from_slice(&value.to_le_bytes());
 }
 
+/// A test WRAM image, filled one little-endian word at a time.
+pub(super) struct FixtureWram {
+    bytes: Vec<u8>,
+}
+
+impl FixtureWram {
+    /// A zeroed 128 KiB WRAM.
+    pub(super) fn blank() -> Self {
+        Self::from_bytes(Vec::from_iter(std::iter::repeat_n(0, 0x20000)))
+    }
+
+    pub(super) const fn from_bytes(bytes: Vec<u8>) -> Self {
+        Self { bytes }
+    }
+
+    #[track_caller]
+    pub(super) fn word(mut self, at: usize, value: u16) -> Self {
+        write_word(&mut self.bytes, at, value);
+        self
+    }
+
+    pub(super) fn bytes(self) -> Vec<u8> {
+        self.bytes
+    }
+}
+
 #[test]
 fn missing_native_data_fails_before_any_cut_is_credited() {
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();

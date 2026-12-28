@@ -1,23 +1,20 @@
 use super::{Observation, expected, initial, seed, validate_step};
 use crate::replay::compare::{CompareFault, compare};
-use crate::replay::tests::write_word;
+use crate::replay::tests::FixtureWram;
 
 #[test]
 fn seed_keeps_distinct_view_and_remembered_fractions() {
-    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x20000));
-    for (at, value) in [
-        (0x090f, 11),
-        (0x0913, 13),
-        (0x0b12, 17),
-        (0x0b16, 19),
-        (0x0da8, 23),
-    ] {
-        write_word(&mut wram, at, value);
-    }
+    let wram = FixtureWram::blank()
+        .word(0x090f, 11)
+        .word(0x0913, 13)
+        .word(0x0b12, 17)
+        .word(0x0b16, 19)
+        .word(0x0da8, 23)
+        .bytes();
     let camera = seed(&wram).unwrap();
     assert_eq!(initial(&camera), expected(&wram).unwrap());
-    write_word(&mut wram, 0x0913, 29);
-    let observed = expected(&wram).unwrap();
+    let moved = FixtureWram::from_bytes(wram).word(0x0913, 29).bytes();
+    let observed = expected(&moved).unwrap();
     let fraction = Observation::quantity("camera.view.y.fraction", 29);
     assert_ne!(
         observed.iter().position(|row| row == &fraction),
@@ -45,20 +42,20 @@ fn seed_keeps_distinct_view_and_remembered_fractions() {
 }
 #[test]
 fn changing_borrowed_producer_rejects_but_camera_outputs_do_not_admit_inputs() {
-    let mut prior = Vec::from_iter(std::iter::repeat_n(0, 0x20000));
-    write_word(&mut prior, 0x0998, 8);
-    let mut current = prior.clone();
-    write_word(&mut current, 0x05b6, 1);
-    write_word(&mut current, 0x0911, 37);
-    write_word(&mut current, 0x0b14, 41);
+    let prior = FixtureWram::blank().word(0x0998, 8).bytes();
+    let current = FixtureWram::from_bytes(prior.clone())
+        .word(0x05b6, 1)
+        .word(0x0911, 37)
+        .word(0x0b14, 41)
+        .bytes();
     assert_eq!(
         validate_step(&prior, &current).err(),
         None,
         "validate_step(&prior, &current) must be accepted"
     );
-    write_word(&mut current, 0x0af6, 43);
+    let moved = FixtureWram::from_bytes(current).word(0x0af6, 43).bytes();
     assert_eq!(
-        validate_step(&prior, &current),
+        validate_step(&prior, &moved),
         Err(super::unsupported(
             "camera unchanged borrowed movement and room producers"
         ))
