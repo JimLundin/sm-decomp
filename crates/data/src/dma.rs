@@ -36,7 +36,7 @@ impl Graphics {
 
     #[must_use]
     pub fn bytes(&self, from: GraphicsRef, count: usize) -> Option<&[u8]> {
-        let (_, bytes) = self.banks.iter().find(|(bank, _)| *bank == from.bank)?;
+        let (_, bytes) = self.banks.iter().find(|&&(bank, _)| bank == from.bank)?;
         let start = usize::from(from.offset.checked_sub(ROM_HALF)?);
         bytes.get(start..start.checked_add(count)?)
     }

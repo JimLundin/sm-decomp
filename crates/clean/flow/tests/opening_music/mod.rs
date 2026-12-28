@@ -619,7 +619,7 @@ impl Work {
                     Some(end) => panic!("{at}: PowerOn cannot report {end:?}"),
                 })
             }
-            (Mode::Title, OpeningSceneWork::Title(frame)) => self.title_report(*frame, scene),
+            (Mode::Title, &OpeningSceneWork::Title(frame)) => self.title_report(frame, scene),
             (Mode::Options, OpeningSceneWork::Options(_)) => self.options_report(scene),
             (Mode::Options, OpeningSceneWork::OptionsLoad) => OpeningWorkReport::OptionsLoad(
                 self.load_work_end.expect("early work reports its result"),

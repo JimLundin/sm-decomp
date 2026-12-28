@@ -43,7 +43,7 @@ impl IntroRoom {
             cells: self
                 .cells
                 .iter()
-                .map(|block| loaded_cell(*block, 0))
+                .map(|&block| loaded_cell(block, 0))
                 .collect::<Option<Vec<RoomCell>>>()?,
         })
     }

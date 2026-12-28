@@ -118,8 +118,8 @@ pub const fn tile(look: Look) -> Tile {
 #[must_use]
 pub fn packed_mark(mark: &Mark, source: Option<Slope>) -> Option<u8> {
     match mark {
-        Mark::Number(number) | Mark::Reacting(ReactingMark { number, .. }) => Some(*number),
-        Mark::Door(door) => door_bts(*door),
+        &Mark::Number(number) | &Mark::Reacting(ReactingMark { number, .. }) => Some(number),
+        &Mark::Door(door) => door_bts(door),
         Mark::Slope(_) => source?.cartridge_bts(),
         Mark::Reach(reach) => {
             let [byte] = reach.to_le_bytes();

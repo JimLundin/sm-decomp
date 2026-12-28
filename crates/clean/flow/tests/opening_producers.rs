@@ -189,12 +189,12 @@ fn title_exit_projects_file_select_across_an_unfinished_cut() {
 }
 
 fn file_select_entry(title: TitleState, work: &OpeningSceneWork) -> OpeningWorkReport {
-    let OpeningSceneWork::FileSelect(pressed) = work else {
+    let &OpeningSceneWork::FileSelect(pressed) = work else {
         panic!("expected File Select work");
     };
     let start = file_select::begin_after_title(
         &title,
-        FrameEnd::OneFinished(*pressed),
+        FrameEnd::OneFinished(pressed),
         &EmptySave,
         &file_select::Rules::REFERENCE,
     );
@@ -258,13 +258,13 @@ fn file_select_exit_projects_options_across_an_unfinished_cut() {
 }
 
 fn first_options_work(files: FileSelectStage, work: &OpeningSceneWork) -> OpeningWorkReport {
-    let OpeningSceneWork::Options(frames) = work else {
+    let &OpeningSceneWork::Options(frames) = work else {
         panic!("expected Options work");
     };
     let start = options::begin(
         files,
         options::FileStart::Starts(Settings::default()),
-        *frames,
+        frames,
     );
     let options::MenuBegins::Begun(state) = start else {
         panic!("Options begins after File Select");
@@ -485,10 +485,10 @@ fn options_cut(
         state,
         ordinary(OpeningRecipient::Options(staged.stage), frames),
         |work| {
-            let OpeningSceneWork::Options(option_frames) = work else {
+            let &OpeningSceneWork::Options(option_frames) = work else {
                 panic!("expected Options work");
             };
-            let outcome = match options::step(&mut staged, *option_frames, FileBegins::Intro) {
+            let outcome = match options::step(&mut staged, option_frames, FileBegins::Intro) {
                 Ok(_) => OptionsWork::Stepped(staged.stage.way_out()),
                 Err(piece) => OptionsWork::Dispatched(piece),
             };

@@ -21,7 +21,7 @@ impl<Health, Sprites> CutTaken<Health, Sprites> {
     #[must_use]
     pub const fn draw(&self) -> RandomDraw {
         match self {
-            Self::Station(draw) | Self::FlightStarts(_, draw) | Self::Flight(draw) => *draw,
+            &Self::Station(draw) | &Self::FlightStarts(_, draw) | &Self::Flight(draw) => draw,
             Self::LoaderOpens(_) | Self::LoaderContinues | Self::Refused => RandomDraw::Skipped,
         }
     }

@@ -88,7 +88,7 @@ fn permissions(
 }
 
 fn declaration(declared: &[CutPermissions]) -> Result<CutPermissions, UnsupportedCutCoverage> {
-    let Some((first, rest)) = declared.split_first() else {
+    let Some((&first, rest)) = declared.split_first() else {
         return Err(UnsupportedCutCoverage::DeclarationMissing);
     };
     if rest.iter().any(|other| {
@@ -98,6 +98,6 @@ fn declaration(declared: &[CutPermissions]) -> Result<CutPermissions, Unsupporte
     }) {
         Err(UnsupportedCutCoverage::DeclarationsConflict)
     } else {
-        Ok(*first)
+        Ok(first)
     }
 }
