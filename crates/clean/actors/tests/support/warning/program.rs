@@ -111,8 +111,8 @@ impl Checkpoint {
     }
 
     fn write_text(&mut self, write: WarningTextWrite<'_>) {
-        for glyph in write.cells {
-            self.write(*glyph, write.palette.number());
+        for &glyph in write.cells {
+            self.write(glyph, write.palette.number());
         }
     }
 

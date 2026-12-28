@@ -278,7 +278,7 @@ fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering<'_> {
         .enumerate()
         .map(|(index, row)| {
             let shows = match row {
-                EnglishCellRow::Blank(x, y) => WarningEnglishCell::Blank(Pair { x: *x, y: *y }),
+                &EnglishCellRow::Blank(x, y) => WarningEnglishCell::Blank(Pair { x, y }),
                 EnglishCellRow::Letter(x, y, name) => {
                     let glyph = look(glyph_names.len());
                     let stroke = alternating_stroke(glyph_names.len());
