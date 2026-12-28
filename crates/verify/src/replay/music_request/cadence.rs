@@ -1,4 +1,4 @@
-use super::{ACTIVE, HOLD, REMAINING, Window, difference, reply, selection, word};
+use super::{ACTIVE, HOLD, REMAINING, SetUpload, Window, difference, reply, selection, word};
 use crate::replay::{departure::ReceivingCut, played::frame, result::Outcome};
 use flow::modes::{Admission, FirstWork, HandOn, Mode, OpeningEvent, WorkOpportunity};
 use oracle_record::{Cut, FrameRecord, NmiKind};
@@ -16,20 +16,26 @@ fn interrupted(record: &FrameRecord) -> Option<u32> {
     }
 }
 
-pub(super) fn uploading(record: &FrameRecord) -> bool {
-    matches!(interrupted(record), Some(0x0080_8024..=0x0080_810f))
+pub(super) fn upload(record: &FrameRecord) -> SetUpload {
+    match interrupted(record) {
+        Some(0x0080_8024..=0x0080_810f) => SetUpload::InProgress,
+        _ => SetUpload::Idle,
+    }
 }
 
-fn effects_underway(record: &FrameRecord) -> bool {
-    let Some(pc) = interrupted(record) else {
-        return false;
-    };
+fn has_effects_underway(record: &FrameRecord) -> bool {
+    match interrupted(record) {
+        Some(pc) => (0x0082_8972..0x0082_897e).contains(&pc) || has_effects_return(record),
+        None => false,
+    }
+}
+
+fn has_effects_return(record: &FrameRecord) -> bool {
     let start = usize::from(record.cpu.s).saturating_add(1);
     let stack = record.wram.get(start..0x2000).unwrap_or_default();
-    (0x0082_8972..0x0082_897e).contains(&pc)
-        || stack
-            .windows(3)
-            .any(|site| matches!(site, [0x75 | 0x79 | 0x7d, 0x89, 0x82]))
+    stack
+        .windows(3)
+        .any(|site| matches!(site, [0x75 | 0x79 | 0x7d, 0x89, 0x82]))
 }
 
 const ARRIVAL: OpeningEvent = OpeningEvent::Admitted(HandOn {
@@ -45,20 +51,17 @@ fn work(window: Window, records: ReceivingCut<'_>) -> Option<Mode> {
     let interruption = interrupted(records.current);
     match window {
         Window::BootRelease | Window::ExtraTitle => Some(Mode::Title),
-        Window::Menu(Mode::Title) => {
-            if uploading(records.current) {
-                None
-            } else {
-                Some(Mode::Title)
-            }
-        }
+        Window::Menu(Mode::Title) => match upload(records.current) {
+            SetUpload::InProgress => None,
+            SetUpload::Idle => Some(Mode::Title),
+        },
         Window::Menu(Mode::FileSelect) => match interruption {
             None => Some(Mode::FileSelect),
             Some(_) => None,
         },
         Window::Menu(Mode::Options) => {
-            if !effects_underway(records.previous)
-                && (interruption.is_none() || effects_underway(records.current))
+            if !has_effects_underway(records.previous)
+                && (interruption.is_none() || has_effects_underway(records.current))
             {
                 Some(Mode::Options)
             } else {
@@ -81,88 +84,173 @@ pub(super) fn compare(
     window: Window,
     events: &[OpeningEvent],
 ) -> Result<(), Outcome> {
-    use OpeningEvent::{Admitted, Effects, LoadReturned, Offer, Sample, Service, Work};
+    match window {
+        Window::Arrival => arrival(events, records.cut),
+        Window::BootRelease => boot_release(records, events),
+        Window::ExtraTitle | Window::Menu(_) | Window::Intro(_) | Window::Flight { .. } => {
+            ordered(records, window, events)
+        }
+    }
+}
+
+fn arrival(events: &[OpeningEvent], cut: u64) -> Result<(), Outcome> {
+    if events == [ARRIVAL] {
+        Ok(())
+    } else {
+        Err(difference(cut, "music.handoff"))
+    }
+}
+
+fn boot_release(records: ReceivingCut<'_>, events: &[OpeningEvent]) -> Result<(), Outcome> {
+    use OpeningEvent::{Admitted, Work};
+    if matches!(
+        events,
+        [
+            Work(Mode::PowerOn),
+            Admitted(HandOn {
+                owner: Mode::Title,
+                ..
+            }),
+            ..
+        ]
+    ) {
+        ordered(records, Window::BootRelease, events)
+    } else {
+        Err(difference(records.cut, "music.handoff"))
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pick {
+    Selects,
+    Keeps,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CutMusic {
+    Idle,
+    Loading,
+    Returning,
+    Starting(Pick),
+}
+
+impl CutMusic {
+    fn read(previous: &FrameRecord, current: &FrameRecord) -> Result<Self, Outcome> {
+        match (upload(previous), upload(current)) {
+            (SetUpload::InProgress, SetUpload::Idle) => Ok(Self::Returning),
+            (SetUpload::InProgress, SetUpload::InProgress) => Ok(Self::Loading),
+            (SetUpload::Idle, SetUpload::InProgress) => Self::starting(&previous.wram),
+            (SetUpload::Idle, SetUpload::Idle) => Self::reseeded(previous, current),
+        }
+    }
+
+    fn reseeded(previous: &FrameRecord, current: &FrameRecord) -> Result<Self, Outcome> {
+        if frame::random(&previous.wram)? == frame::random(&current.wram)? {
+            Ok(Self::Idle)
+        } else {
+            Self::starting(&previous.wram)
+        }
+    }
+
+    fn starting(before: &[u8]) -> Result<Self, Outcome> {
+        match word(before, REMAINING)? {
+            1 => Ok(Self::Starting(Pick::Selects)),
+            _ => Ok(Self::Starting(Pick::Keeps)),
+        }
+    }
+
+    const fn effects(self, hold: u16) -> MusicEffects {
+        match self {
+            Self::Starting(Pick::Selects) | Self::Returning => MusicEffects::Held,
+            Self::Idle | Self::Loading | Self::Starting(Pick::Keeps) => effects(hold),
+        }
+    }
+}
+
+#[derive(PartialEq, Eq)]
+enum EffectsEntry {
+    Entering,
+    Elsewhere,
+}
+
+impl EffectsEntry {
+    fn read(previous: &FrameRecord, current: &FrameRecord) -> Result<Self, Outcome> {
+        if has_effects_underway(previous) {
+            Ok(Self::Elsewhere)
+        } else {
+            Self::current(current)
+        }
+    }
+
+    fn current(current: &FrameRecord) -> Result<Self, Outcome> {
+        match interrupted(current) {
+            Some(_) => Ok(Self::underway(current)),
+            None => Ok(Self::returning(word(
+                &current.wram,
+                usize::from(current.cpu.s).saturating_add(3),
+            )?)),
+        }
+    }
+
+    fn underway(record: &FrameRecord) -> Self {
+        if has_effects_underway(record) {
+            Self::Entering
+        } else {
+            Self::Elsewhere
+        }
+    }
+
+    const fn returning(address: u16) -> Self {
+        match address {
+            0x897d => Self::Entering,
+            _ => Self::Elsewhere,
+        }
+    }
+}
+
+fn ordered(
+    records: ReceivingCut<'_>,
+    window: Window,
+    events: &[OpeningEvent],
+) -> Result<(), Outcome> {
+    use OpeningEvent::{Admitted, Effects, Offer, Sample, Work};
     let ReceivingCut {
         previous,
         current,
         cut,
     } = records;
-    if matches!(window, Window::Arrival) {
-        return if events == [ARRIVAL] {
-            Ok(())
-        } else {
-            Err(difference(cut, "music.handoff"))
-        };
-    }
-    if matches!(window, Window::BootRelease)
-        && !matches!(
-            events,
-            [
-                Work(Mode::PowerOn),
-                Admitted(HandOn {
-                    owner: Mode::Title,
-                    ..
-                }),
-                ..
-            ]
-        )
-    {
-        return Err(difference(cut, "music.handoff"));
-    }
-    let before = &previous.wram;
-    let now = &current.wram;
-    let loading = uploading(previous);
-    let in_progress = uploading(current);
-    let returning = loading && !in_progress;
-    let starts = !loading && (in_progress || frame::random(before)? != frame::random(now)?);
-    let selects = starts && word(before, REMAINING)? == 1;
+    let music = CutMusic::read(previous, current)?;
     let mut observed = events
         .iter()
         .filter(|event| !matches!(event, Work(Mode::PowerOn) | Admitted(_)));
-    let initial_hold = word(before, HOLD)?;
-    let hold = if matches!(window, Window::ExtraTitle) {
-        check_event(observed.next(), Work(Mode::Title), cut, "music.work")?;
-        check_event(
-            observed.find(|event| !matches!(event, Offer { .. })),
-            Effects(effects(initial_hold)),
-            cut,
-            "music.effects",
-        )?;
-        initial_hold.saturating_sub(1)
-    } else {
-        initial_hold
-    };
-    if starts {
-        let selected = if selects {
-            Some(selection(word(before, ACTIVE)?)?)
-        } else {
-            None
-        };
-        check_event(observed.next(), Service(selected), cut, "music.service")?;
-    }
-    if returning {
-        let set = reply(now)?
-            .set
-            .ok_or_else(|| difference(cut, "music.return"))?;
-        check_event(observed.next(), LoadReturned(set), cut, "music.return")?;
-    }
-
-    if !effects_underway(previous)
-        && if interrupted(current).is_some() {
-            effects_underway(current)
-        } else {
-            let return_address = usize::from(current.cpu.s).saturating_add(3);
-            word(&current.wram, return_address)? == 0x897d
+    let initial_hold = word(&previous.wram, HOLD)?;
+    let hold = match window {
+        Window::ExtraTitle => {
+            check_event(observed.next(), Work(Mode::Title), cut, "music.work")?;
+            check_event(
+                observed.find(|event| !matches!(event, Offer { .. })),
+                Effects(effects(initial_hold)),
+                cut,
+                "music.effects",
+            )?;
+            initial_hold.saturating_sub(1)
         }
-    {
-        let expected = if selects || returning {
-            MusicEffects::Held
-        } else {
-            effects(hold)
-        };
+        Window::BootRelease
+        | Window::Menu(_)
+        | Window::Intro(_)
+        | Window::Flight { .. }
+        | Window::Arrival => initial_hold,
+    };
+    if let CutMusic::Starting(pick) = music {
+        check_service(observed.next(), pick, &previous.wram, cut)?;
+    }
+    if music == CutMusic::Returning {
+        check_return(observed.next(), &current.wram, cut)?;
+    }
+    if EffectsEntry::read(previous, current)? == EffectsEntry::Entering {
         check_event(
             observed.next_back(),
-            Effects(expected),
+            Effects(music.effects(hold)),
             cut,
             "music.effects",
         )?;
@@ -175,6 +263,36 @@ pub(super) fn compare(
     } else {
         Err(difference(cut, "music.order"))
     }
+}
+
+fn check_service(
+    observed: Option<&OpeningEvent>,
+    pick: Pick,
+    before: &[u8],
+    cut: u64,
+) -> Result<(), Outcome> {
+    let selected = match pick {
+        Pick::Selects => Some(selection(word(before, ACTIVE)?)?),
+        Pick::Keeps => None,
+    };
+    check_event(
+        observed,
+        OpeningEvent::Service(selected),
+        cut,
+        "music.service",
+    )
+}
+
+fn check_return(observed: Option<&OpeningEvent>, now: &[u8], cut: u64) -> Result<(), Outcome> {
+    let set = reply(now)?
+        .set
+        .ok_or_else(|| difference(cut, "music.return"))?;
+    check_event(
+        observed,
+        OpeningEvent::LoadReturned(set),
+        cut,
+        "music.return",
+    )
 }
 
 fn check_event(
