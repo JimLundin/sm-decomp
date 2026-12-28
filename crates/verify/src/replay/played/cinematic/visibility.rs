@@ -12,6 +12,7 @@ use game::state::video::{
 };
 use oracle_record::FrameRecord;
 use render::Colour;
+use std::{collections::HashMap, ops::RangeInclusive};
 
 const INTERLEAVE: u8 = 8;
 const INTERLACED_OBJECTS: u8 = 2;
@@ -113,38 +114,50 @@ fn is_plain_display(view: &Registers) -> bool {
 fn picture(
     view: &Registers,
     oam: &[u8],
+    words: VideoWords<'_>,
+    rows: SpriteRows,
+) -> Result<Vec<[Colour; 2]>, Outcome> {
+    let scene = Scene {
+        sprites: SpritePicture::scan(oam, view, rows)?
+            .ink(words.vram)?
+            .into_iter()
+            .map(|ink| ([usize::from(ink.x), usize::from(ink.y)], ink))
+            .collect(),
+        tiled: TiledLayer::from_screen(view, 0)?,
+    };
+    let lines = (0..HEIGHT)
+        .map(|y| picture_line(view, &scene, y, words))
+        .collect::<Result<Vec<Vec<[Colour; 2]>>, Outcome>>()?;
+    Ok(lines.concat())
+}
+
+struct Scene {
+    sprites: HashMap<[usize; 2], SpriteInk>,
+    tiled: TiledLayer,
+}
+
+fn picture_line(
+    view: &Registers,
+    scene: &Scene,
+    y: usize,
     VideoWords {
         vram,
         palette: cgram,
     }: VideoWords<'_>,
-    rows: SpriteRows,
 ) -> Result<Vec<[Colour; 2]>, Outcome> {
-    let mut sprites = vec![[None; WIDTH]; HEIGHT];
-    for ink in SpritePicture::scan(oam, view, rows)?.ink(vram)? {
-        if let Some(pixel) = sprites
-            .get_mut(usize::from(ink.y))
-            .and_then(|line| line.get_mut(usize::from(ink.x)))
-        {
-            *pixel = Some(ink);
-        }
-    }
-    let tiled = TiledLayer::from_screen(view, 0)?;
     let step = art::mosaic(view);
-    let mut output = Vec::with_capacity(WIDTH * HEIGHT);
-    for (y, line) in sprites.into_iter().enumerate() {
-        let row = art::sample_origin(y, step).strict_add(1);
-        let sampling = BackgroundSampling {
-            tiled,
-            affine: art::PlaneRow::new(view, row)?,
-        };
-        for (x, object) in line.into_iter().enumerate() {
-            let point = [art::sample_origin(x, step), row];
-            let plane = background(view, &sampling, point, vram)?;
-            let layers = Picture { plane, object };
-            output.push(layers.colours(view, x.to_le_bytes()[0], cgram)?);
-        }
-    }
-    Ok(output)
+    let row = art::sample_origin(y, step).strict_add(1);
+    let sampling = BackgroundSampling {
+        tiled: scene.tiled,
+        affine: art::PlaneRow::new(view, row)?,
+    };
+    (0..WIDTH)
+        .map(|x| {
+            let plane = background(view, &sampling, [art::sample_origin(x, step), row], vram)?;
+            let object = scene.sprites.get(&[x, y]).copied();
+            Picture { plane, object }.colours(view, x, cgram)
+        })
+        .collect()
 }
 
 #[derive(Clone, Copy)]
@@ -206,7 +219,13 @@ struct Pixel {
 }
 
 impl Picture {
-    fn colours(&self, view: &Registers, x: u8, palette: &[u16]) -> Result<[Colour; 2], Outcome> {
+    fn colours(
+        &self,
+        view: &Registers,
+        column: usize,
+        palette: &[u16],
+    ) -> Result<[Colour; 2], Outcome> {
+        let [x, ..] = column.to_le_bytes();
         let w = view.windows;
         let [WindowSettings(bg), _, WindowSettings(sprites)] = w.select;
         let WindowSettings(background_logic) = w.background_logic;
@@ -286,10 +305,11 @@ fn colour(view: &Registers, main: Pixel, sub: Pixel, column: u8) -> Colour {
     let windows = view.windows;
     let [_, _, WindowSettings(selection)] = windows.select;
     let WindowSettings(object_logic) = windows.object_logic;
-    let applies = |rule: u8| match rule & 3 {
-        0 => false,
-        1 | 2 => is_masked(windows, column, selection >> 4, object_logic >> 2) == (rule & 3 == 2),
-        _ => true,
+    let applies = |rule: u8| {
+        let region = rule & 3;
+        region == 3
+            || (region != 0
+                && is_masked(windows, column, selection >> 4, object_logic >> 2) == (region == 2))
     };
     let ColourMath {
         select: ColourMathSelect(select),
@@ -304,13 +324,12 @@ fn colour(view: &Registers, main: Pixel, sub: Pixel, column: u8) -> Colour {
     if layers & main.blend == 0 || applies(select >> 4) {
         return base;
     }
-    let use_sub = select & 2 != 0;
-    let operand = if use_sub && sub.blend != BACKDROP {
-        sub.colour.channels()
-    } else {
-        [fixed.red, fixed.green, fixed.blue].map(u16::from)
+    let operand = Operand::read(select, sub);
+    let channels = match operand {
+        Operand::Screen(channels) => channels,
+        Operand::Fixed | Operand::Backdrop => [fixed.red, fixed.green, fixed.blue].map(u16::from),
     };
-    let shift = u32::from(layers & 0x40 != 0 && (!use_sub || sub.blend != BACKDROP));
+    let shift = operand.shift(layers);
     let channel = |a: u16, b: u16| {
         let combined = if layers & 0x80 == 0 {
             a.saturating_add(b)
@@ -320,25 +339,70 @@ fn colour(view: &Registers, main: Pixel, sub: Pixel, column: u8) -> Colour {
         (combined >> shift).min(31)
     };
     let [red, green, blue] = base.channels();
-    let [r, g, b] = operand;
+    let [r, g, b] = channels;
     Colour::from_channels([channel(red, r), channel(green, g), channel(blue, b)])
+}
+
+#[derive(Clone, Copy)]
+enum Operand {
+    Screen([u16; 3]),
+    Fixed,
+    Backdrop,
+}
+
+impl Operand {
+    const fn read(select: u8, sub: Pixel) -> Self {
+        match (select & 2, sub.blend) {
+            (0, _) => Self::Fixed,
+            (_, BACKDROP) => Self::Backdrop,
+            _ => Self::Screen(sub.colour.channels()),
+        }
+    }
+
+    const fn shift(self, layers: u8) -> u32 {
+        match (layers & 0x40, self) {
+            (0, _) | (_, Self::Backdrop) => 0,
+            _ => 1,
+        }
+    }
 }
 
 fn is_masked(windows: Windows, column: u8, select: u8, logic: u8) -> bool {
     let [left, right, other_left, other_right] = windows.edges;
-    let first = (left..=right).contains(&column) ^ (select & 1 != 0);
-    let second = (other_left..=other_right).contains(&column) ^ (select & 4 != 0);
-    match select & 0x0a {
-        0 => false,
-        2 => first,
-        8 => second,
-        _ => match logic & 3 {
-            0 => first || second,
-            1 => first && second,
-            2 => first != second,
-            _ => first == second,
-        },
+    let first = Side::read(left..=right, column, select);
+    let second = Side::read(other_left..=other_right, column, select >> 2);
+    is_masked_by(select & 0x0a, logic & 3, first, second)
+}
+
+#[derive(Clone, Copy)]
+enum Side {
+    Inside,
+    Outside,
+}
+
+impl Side {
+    fn read(edges: RangeInclusive<u8>, column: u8, select: u8) -> Self {
+        if edges.contains(&column) == (select & 1 == 0) {
+            Self::Inside
+        } else {
+            Self::Outside
+        }
     }
+}
+
+const fn is_masked_by(enabled: u8, logic: u8, first: Side, second: Side) -> bool {
+    use Side::{Inside, Outside};
+    matches!(
+        (enabled, logic, first, second),
+        (2, _, Inside, _)
+            | (8, _, _, Inside)
+            | (0x0a, 0, Inside, _)
+            | (0x0a, 0, _, Inside)
+            | (0x0a, 1 | 3, Inside, Inside)
+            | (0x0a, 2, Inside, Outside)
+            | (0x0a, 2, Outside, Inside)
+            | (0x0a, 3, Outside, Outside)
+    )
 }
 
 #[cfg(test)]
