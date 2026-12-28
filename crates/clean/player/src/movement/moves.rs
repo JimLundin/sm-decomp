@@ -13,7 +13,7 @@ use crate::movement::travel::{DirectionalTravels, TravelDistance};
 use crate::movement::vertical::{Course, VerticalTravel};
 use crate::pose::{Action, Body};
 use types::button::{JUMP, LEFT};
-use types::{Facing, Fixed, Heading, Parts, Side, World, ZERO, px};
+use types::{Buttons, Facing, Fixed, Heading, Parts, Side, World, ZERO, px};
 
 pub(crate) struct MovesMade {
     pub start: Samus,
@@ -173,11 +173,12 @@ impl Samus {
         })
     }
 
-    fn motion(&self, s: &Situation) -> Moves {
-        let takes_the_push = s.doing == Doing::Recoiling || s.footing == Footing::Ball;
-        match self.knockback.push {
-            Some(push) if takes_the_push => Moves::Pushed(push),
-            Some(_) | None => s.moves,
+    const fn motion(&self, s: &Situation) -> Moves {
+        match (self.knockback.push, s.doing, s.footing) {
+            (Some(push), Doing::Recoiling, _) | (Some(push), _, Footing::Ball) => {
+                Moves::Pushed(push)
+            }
+            (Some(_) | None, _, _) => s.moves,
         }
     }
 
@@ -382,11 +383,7 @@ impl Samus {
         let from = self.bounds(t);
         let tested = t.sideways(from.axis(heading, t.rules.wall_reach, Probe::NearWall))?;
         self.take_result(&tested);
-        Ok(match tested.stop {
-            Some(_) if frame.spin_turn == SpinTurn::NotFarEnough => WallTest::Readied,
-            Some(_) if frame.pressed.any(JUMP) => WallTest::Kicked,
-            Some(_) | None => WallTest::Neither,
-        })
+        Ok(wall_response(tested.stop, frame.spin_turn, frame.pressed))
     }
 
     fn move_vertically<W: World>(
@@ -434,5 +431,19 @@ impl Samus {
             self.seat = Seat::Unseated;
         }
         Ok(moved)
+    }
+}
+
+const fn wall_response(stop: Option<Stop>, spin: SpinTurn, pressed: Buttons) -> WallTest {
+    match (stop, spin) {
+        (None, _) => WallTest::Neither,
+        (Some(_), SpinTurn::NotFarEnough) => WallTest::Readied,
+        (Some(_), SpinTurn::FarEnough) => {
+            if pressed.any(JUMP) {
+                WallTest::Kicked
+            } else {
+                WallTest::Neither
+            }
+        }
     }
 }
