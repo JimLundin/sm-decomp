@@ -649,6 +649,13 @@ fn room_pass(request: &Request) -> Option<&RoomPass> {
     }
 }
 
+fn dispatched_explosion(request: &Request) -> Option<&DepartureHandoff> {
+    let Request::DispatchExplosion(explosion) = request else {
+        return None;
+    };
+    Some(explosion.as_ref())
+}
+
 fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
     let mut passes = requests.iter().filter_map(room_pass);
     check(
@@ -788,13 +795,7 @@ fn check_vector(vector: &Vector) {
         .iter()
         .filter(|&request| request == &Request::FinishSaveWrite)
         .count();
-    let carried = requests.iter().find_map(|request| {
-        if let Request::DispatchExplosion(explosion) = request {
-            Some(explosion.as_ref())
-        } else {
-            None
-        }
-    });
+    let carried = requests.iter().find_map(dispatched_explosion);
     check(id, "phase", after.phase, &phase_name(state.phase));
     check(id, "hold", after.hold, &hold);
     check(id, "timer", after.timer, &state.timer.time.0);

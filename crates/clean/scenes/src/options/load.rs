@@ -19,11 +19,20 @@ pub enum LoadWorkEnd {
 }
 
 pub const fn end_load_work(state: &mut OptionsState) -> LoadWorkEnd {
-    if let OptionsStage::Loading(step @ LoadStep::Second) = state.stage {
-        state.stage = load(step);
-        LoadWorkEnd::Ended
-    } else {
-        LoadWorkEnd::NoWork
+    match state.stage {
+        OptionsStage::Loading(step @ LoadStep::Second) => {
+            state.stage = load(step);
+            LoadWorkEnd::Ended
+        }
+        OptionsStage::Loading(LoadStep::First)
+        | OptionsStage::Brightening(_)
+        | OptionsStage::Choosing(_)
+        | OptionsStage::Special(_)
+        | OptionsStage::DissolvingOut(_)
+        | OptionsStage::DissolvingIn(_)
+        | OptionsStage::Leaving { .. }
+        | OptionsStage::Returning(_)
+        | OptionsStage::HandedOn(_) => LoadWorkEnd::NoWork,
     }
 }
 
