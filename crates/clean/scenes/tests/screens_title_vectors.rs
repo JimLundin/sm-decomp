@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+mod menu_frames;
 mod support;
 
 use serde::Deserialize;
@@ -7,8 +8,8 @@ use sound::MusicRequest;
 use support::Support;
 
 use scenes::title::{
-    ControllerButton, DemoCountdown, DemoWait, FadeCount, FrameEnd, LeavePace, Level, Levels,
-    Rules, ScreenLight, TitleStage, TitleState, UnsupportedStage, end_frame, finish_work,
+    DemoCountdown, DemoWait, FadeCount, FrameEnd, LeavePace, Level, Levels, Rules, ScreenLight,
+    TitleStage, TitleState, UnsupportedStage, end_frame, finish_work,
 };
 
 #[derive(Deserialize)]
@@ -137,34 +138,13 @@ fn is_stage_named(stage: TitleStage, expected: &str) -> bool {
     name == expected
 }
 
-fn button(name: &str) -> ControllerButton {
-    let Some(button) = ControllerButton::from_name(name) else {
-        panic!("unknown button {name}");
-    };
-    button
-}
-
 fn frame_end(vector: &Vector) -> FrameEnd {
-    let pressed = |frame: usize| -> types::Set<ControllerButton> {
-        vector
-            .pressed
-            .get(frame)
-            .into_iter()
-            .flatten()
-            .map(|name| button(name))
-            .collect()
-    };
     assert!(
         vector.pressed.len() <= vector.finished,
         "{}: more presses than finished frames",
         vector.id
     );
-    match vector.finished {
-        0 => FrameEnd::NoneFinished,
-        1 => FrameEnd::OneFinished(pressed(0)),
-        2 => FrameEnd::TwoFinished([pressed(0), pressed(1)]),
-        other => panic!("{}: {other} finished frames", vector.id),
-    }
+    menu_frames::frame_end(&vector.id, vector.finished, &vector.pressed)
 }
 
 fn mismatches(vector: &Vector) -> Vec<String> {

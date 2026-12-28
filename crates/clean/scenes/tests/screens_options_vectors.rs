@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+mod menu_frames;
 mod menu_offers;
 mod support;
 
@@ -17,7 +18,6 @@ use sound::EffectOffer;
 use support::Support;
 use types::file_select::Slot;
 use types::options::{FileBegins, Language, Settings, SpecialSetting};
-use types::{ControllerButton, Set};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -307,19 +307,6 @@ fn file_select_stage(name: &str) -> FileSelectStage {
     })
 }
 
-fn pressed(names: Option<&Vec<String>>) -> Set<ControllerButton> {
-    names
-        .into_iter()
-        .flatten()
-        .map(|name| {
-            let Some(button) = ControllerButton::from_name(name) else {
-                panic!("unknown button {name}");
-            };
-            button
-        })
-        .collect()
-}
-
 fn frame_end(vector: &Vector) -> FrameEnd {
     let finished = usize::from(vector.finished);
     assert!(
@@ -327,13 +314,7 @@ fn frame_end(vector: &Vector) -> FrameEnd {
         "{}: a list of buttons for each finished frame",
         vector.id
     );
-    let frame = |index: usize| pressed(vector.pressed.get(index));
-    match finished {
-        0 => FrameEnd::NoneFinished,
-        1 => FrameEnd::OneFinished(frame(0)),
-        2 => FrameEnd::TwoFinished([frame(0), frame(1)]),
-        other => panic!("{}: {other} finished frames", vector.id),
-    }
+    menu_frames::frame_end(&vector.id, finished, &vector.pressed)
 }
 
 fn before_state(before: &Before) -> OptionsState {
