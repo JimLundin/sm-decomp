@@ -123,18 +123,23 @@ fn the_whole_progress_checkpoints_in_deterministic_order() {
     assert_eq!(toml::to_string(&reordered).unwrap(), checkpoint);
 }
 
+fn table_at(checkpoint: &str, index: usize) -> Option<&str> {
+    checkpoint
+        .lines()
+        .take(index.strict_add(1))
+        .filter(|line| line.starts_with('['))
+        .last()
+}
+
+fn is_target_table(table: Option<&str>, header: &str, tables: &[&str]) -> bool {
+    table == Some(header) || table.is_none() && tables.is_empty()
+}
+
 fn with_integer(checkpoint: &str, tables: &[&str], key: &str, value: i64) -> Option<String> {
     let header = format!("[{}]", tables.join("."));
     let prefix = format!("{key} = ");
-    let mut current_table = None;
-    let target = checkpoint.lines().position(|line| {
-        if line.starts_with('[') {
-            current_table = Some(line);
-        }
-        if !line.starts_with(&prefix) {
-            return false;
-        }
-        current_table == Some(header.as_str()) || current_table.is_none() && tables.is_empty()
+    let target = checkpoint.lines().enumerate().position(|(index, line)| {
+        line.starts_with(&prefix) && is_target_table(table_at(checkpoint, index), &header, tables)
     })?;
     Some(
         checkpoint
