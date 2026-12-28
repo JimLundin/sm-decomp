@@ -3351,10 +3351,13 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
             "wrong occasion must fail"
         );
     }
-    let later_request = outcome.touchdown_requests[0];
+    let &later_request = outcome
+        .touchdown_requests
+        .first()
+        .expect("expected a touchdown request");
     let mut transport = outcome.touchdown_requests.clone();
     transport.push(later_request);
-    assert_eq!(transport[0], *transport.last().unwrap());
+    assert_eq!(transport.first(), transport.last());
     assert_eq!(transport.len(), outcome.touchdown_requests.len() + 1);
     assert_eq!(outcome.touchdown_graphics, TouchdownGraphics::Published);
     assert_ne!(outcome.floor_response, None);

@@ -495,10 +495,15 @@ fn check_malformed(vector: &AppendVector) {
         &flat_drawing(),
         picture(Some(Vec::from([plain_piece(raw)])), None, None),
     );
-    let group = draws[0].sprite_group().unwrap();
+    let group = draws.first().and_then(BodyDraw::sprite_group).unwrap();
     assert_eq!(
-        group.request().figure.pieces()[0].look,
-        vector.normalized_look.unwrap(),
+        group
+            .request()
+            .figure
+            .pieces()
+            .first()
+            .map(|piece| piece.look),
+        vector.normalized_look,
         "{id}: the content look taken modulo its ranges"
     );
     for case in vector.cases.as_ref().unwrap() {

@@ -318,23 +318,6 @@ impl Axis {
         Moved { to, ..moved }
     }
 
-    fn shorten(&mut self, block: Block) {
-        let Block::Slope(slope) = block else {
-            return;
-        };
-        if self.probe != Probe::Walk || slope.faces != SlopeFaces::Floor {
-            return;
-        }
-        let cut = if is_positive_heading(self.heading) {
-            self.dist.to_8_8()
-        } else {
-            -(-self.dist).to_8_8()
-        };
-        let Wrapping(distance) = cut;
-        let types::SlopeFactor(factor) = slope.factor;
-        self.dist = Wrapping(u32::from(distance)) * Wrapping(u32::from(factor));
-    }
-
     fn unblocked(&self) -> Moved {
         let moved = self.put(self.ahead(self.to().pixel()), self.to().sub(), None);
         Moved {
@@ -508,6 +491,23 @@ impl<W: World> MovementTurn<'_, W> {
             .collect()
     }
 
+    fn shorten(a: &mut Axis, block: Block) {
+        let Block::Slope(slope) = block else {
+            return;
+        };
+        if a.probe != Probe::Walk || slope.faces != SlopeFaces::Floor {
+            return;
+        }
+        let cut = if is_positive_heading(a.heading) {
+            a.dist.to_8_8()
+        } else {
+            -(-a.dist).to_8_8()
+        };
+        let Wrapping(distance) = cut;
+        let types::SlopeFactor(factor) = slope.factor;
+        a.dist = Wrapping(u32::from(distance)) * Wrapping(u32::from(factor));
+    }
+
     fn enemies(&self, a: &Axis) -> Option<Moved> {
         self.world.solid_enemies().iter().find_map(|&e| a.enemy(e))
     }
@@ -601,7 +601,7 @@ impl<W: World> MovementTurn<'_, W> {
             room_cell,
         };
         self.reached.push(reached);
-        axis.shorten(block);
+        Self::shorten(axis, block);
         if matches!(block, Block::Answered) && self.touch(reached)? == TouchPassage::Open {
             return Ok(None);
         }

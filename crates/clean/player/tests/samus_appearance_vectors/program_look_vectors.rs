@@ -449,9 +449,9 @@ impl MountedLooks<'_> {
     fn body_name(&self, drawing: &BodyDrawing, content: &VectorContent<'_>) -> &str {
         match drawing.picture(content) {
             Ok(draws) => {
-                assert_eq!(draws.len(), 1);
-                assert_eq!(draws[0].pieces.len(), 1);
-                self.labels.name(draws[0].pieces[0].style.tile)
+                let [draw] = draws.as_array::<1>().expect("expected one draw");
+                let [piece] = draw.pieces.as_array::<1>().expect("expected one piece");
+                self.labels.name(piece.style.tile)
             }
             Err(MissingLook(missing)) => {
                 assert_eq!(missing, drawing.look);
