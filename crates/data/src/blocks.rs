@@ -151,18 +151,22 @@ impl Reactions {
         if is_past_table(nybble, bts) {
             Err(Refused::PastTable { kind: nybble, bts })
         } else {
-            self.linked_mark(kind, area, bts)
+            self.linked_mark(self.nominal_mark(kind, area, bts), nybble, bts)
         }
     }
 
-    fn linked_mark(&self, kind: BlockKind, area: Area, bts: u8) -> Result<Option<Mark>, Refused> {
-        let mark = self.nominal_mark(kind, area, bts);
+    fn linked_mark(
+        &self,
+        mark: Option<Mark>,
+        nybble: u8,
+        bts: u8,
+    ) -> Result<Option<Mark>, Refused> {
         match mark {
-            Some(Mark::Reaction(id)) if self.get(id).is_none() => Err(Refused::NoReaction {
-                kind: kind.nybble(),
-                bts,
-            }),
-            Some(_) | None => Ok(mark),
+            Some(Mark::Reaction(id)) => self
+                .get(id)
+                .map(|_| mark)
+                .ok_or(Refused::NoReaction { kind: nybble, bts }),
+            Some(Mark::Scroll | Mark::Nothing(_) | Mark::Inert | Mark::Other(_)) | None => Ok(mark),
         }
     }
 

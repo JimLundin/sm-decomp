@@ -8,16 +8,16 @@ const AIRBORNE_TURN_ART: Aim = Aim::Down;
 const CROUCHED_TURN_ART: Aim = Aim::DownForward;
 
 #[must_use]
-pub fn shown_as(pose: Pose) -> Pose {
-    let aim = match (pose.aim, pose.action) {
-        (Aim::DownForward, Action::Turning(Turn::Jump | Turn::Fall)) => AIRBORNE_TURN_ART,
-        (Aim::Down, Action::Turning(_)) if pose.body == Body::Crouched => CROUCHED_TURN_ART,
-        (Aim::Down | Aim::DownForward | Aim::Forward | Aim::Up | Aim::UpForward, _) => pose.aim,
+pub const fn shown_as(pose: Pose) -> Pose {
+    let aim = match (pose.aim, pose.action, pose.body) {
+        (Aim::DownForward, Action::Turning(Turn::Jump | Turn::Fall), _) => AIRBORNE_TURN_ART,
+        (Aim::Down, Action::Turning(_), Body::Crouched) => CROUCHED_TURN_ART,
+        (Aim::Down | Aim::DownForward | Aim::Forward | Aim::Up | Aim::UpForward, _, _) => pose.aim,
     };
     Pose { aim, ..pose }
 }
 
-pub(super) fn shown_figure(figure: Figure) -> Figure {
+pub(super) const fn shown_figure(figure: Figure) -> Figure {
     let pose = shown_as(figure.pose);
     let sprite = match (figure.sprite, pose.action, pose.facing) {
         (Sprite::SpaceJump | Sprite::ScrewAttack, Action::Spinning, _)
@@ -278,9 +278,13 @@ pub fn key_of(id: PoseId) -> Option<Pose> {
     figure_of(id).map(|figure| figure.pose)
 }
 
+const fn entry_id(entry: &Entry) -> PoseId {
+    entry.id
+}
+
 #[must_use]
 pub fn figure_of(id: PoseId) -> Option<Figure> {
-    let index = MAP.binary_search_by_key(&id, |entry| entry.id).ok()?;
+    let index = MAP.binary_search_by_key(&id, entry_id).ok()?;
     MAP.get(index).copied().map(Entry::figure)
 }
 
