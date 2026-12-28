@@ -3,12 +3,14 @@ use types::supplies::Ammo;
 
 use crate::intro_entry::rules::IntroEntryRules;
 
-pub(crate) fn apply(state: &mut IntroEntryState, rules: &IntroEntryRules, change: EquipmentChange) {
-    if let Presence::Created { players_map } = state.samus {
-        state.controls = match change.map {
-            ControlMapChoice::Default => rules.default_map,
-            ControlMapChoice::PlayersOwn => players_map,
-        };
-        state.supplies.ammunition[Ammo::Missiles] = change.missiles;
+impl IntroEntryState {
+    pub(crate) fn lend(&mut self, rules: &IntroEntryRules, change: EquipmentChange) {
+        if let Presence::Created { players_map } = self.samus {
+            self.controls = match change.map {
+                ControlMapChoice::Default => rules.default_map,
+                ControlMapChoice::PlayersOwn => players_map,
+            };
+            self.supplies.ammunition[Ammo::Missiles] = change.missiles;
+        }
     }
 }

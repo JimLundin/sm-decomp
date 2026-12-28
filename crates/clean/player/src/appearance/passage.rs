@@ -85,14 +85,15 @@ fn wall_jump_spin(clip: Option<&Clip>, progress: ClipProgress) -> Result<Spin, P
     Ok(spin)
 }
 
+const fn branch_of(row: &program::Step<crate::appearance::AppearanceProgram>) -> Option<Branch> {
+    let &program::Step::Family(Control::Branch(branch)) = row else {
+        return None;
+    };
+    Some(branch)
+}
+
 fn wall_jump_sections(clip: &Clip) -> Option<Branch> {
-    let mut branches = clip.program().steps().iter().filter_map(|row| {
-        if let &program::Step::Family(Control::Branch(branch)) = row {
-            Some(branch)
-        } else {
-            None
-        }
-    });
+    let mut branches = clip.program().steps().iter().filter_map(branch_of);
     let branch = branches.next()?;
     if branch.spin < branch.space_jump
         && branch.space_jump < branch.screw_attack

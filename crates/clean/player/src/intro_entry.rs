@@ -19,8 +19,8 @@ pub fn receive(
             None
         }
         IntroInput::Change(change) => {
-            let creation = entry::create_for(state, change);
-            lending::apply(state, rules, change);
+            let creation = state.create_for(change);
+            state.lend(rules, change);
             creation
         }
     }

@@ -14,16 +14,15 @@ pub const fn readied_from(file: IntroFile) -> IntroEntryState {
     }
 }
 
-pub(crate) const fn create_for(
-    state: &mut IntroEntryState,
-    change: EquipmentChange,
-) -> Option<Creation> {
-    let (ControlMapChoice::Default, Presence::Waiting { energy }) = (change.map, state.samus)
-    else {
-        return None;
-    };
-    state.samus = Presence::Created {
-        players_map: state.controls,
-    };
-    Some(Creation { energy })
+impl IntroEntryState {
+    pub(crate) const fn create_for(&mut self, change: EquipmentChange) -> Option<Creation> {
+        let (ControlMapChoice::Default, Presence::Waiting { energy }) = (change.map, self.samus)
+        else {
+            return None;
+        };
+        self.samus = Presence::Created {
+            players_map: self.controls,
+        };
+        Some(Creation { energy })
+    }
 }
