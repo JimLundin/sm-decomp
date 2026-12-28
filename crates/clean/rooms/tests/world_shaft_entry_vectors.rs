@@ -45,17 +45,17 @@ enum Record {
 }
 
 impl Record {
-    fn as_view(&self) -> &ViewRecord {
+    const fn as_view(&self) -> Option<&ViewRecord> {
         match self {
-            Self::View(view) => view,
-            Self::Door(_) => panic!("a view record"),
+            Self::View(view) => Some(view),
+            Self::Door(_) => None,
         }
     }
 
-    fn as_door(&self) -> &DoorRecord {
+    const fn as_door(&self) -> Option<&DoorRecord> {
         match self {
-            Self::Door(door) => door,
-            Self::View(_) => panic!("a door record"),
+            Self::Door(door) => Some(door),
+            Self::View(_) => None,
         }
     }
 }
@@ -280,8 +280,8 @@ fn view_after(setup: Setup, view: RoomView) -> RoomView {
 }
 
 fn run_view(vector: &Vector) {
-    let before = vector.before.as_view();
-    let after = vector.after.as_view();
+    let before = vector.before.as_view().expect("a view record");
+    let after = vector.after.as_view().expect("a view record");
     assert_eq!(vector.input.door_top, None);
     assert_eq!(vector.input.then, None);
     let view = view_after(vector.input.setup, before.view());
@@ -290,8 +290,8 @@ fn run_view(vector: &Vector) {
 }
 
 fn run_door(vector: &Vector) {
-    let before = vector.before.as_door();
-    let after = vector.after.as_door();
+    let before = vector.before.as_door().expect("a door record");
+    let after = vector.after.as_door().expect("a door record");
     let mut grid = grid_of(&before.cells);
     let carried_placement = if before.placement == PlacementPresence::Pending {
         DoorPlacement::Pending(cell(
@@ -333,10 +333,12 @@ fn run_door(vector: &Vector) {
         Some(_) => Some(HazeRecord::Placed),
         None => before.haze,
     };
-    let placement = match vector.input.then {
-        None if version.is_some() => placement_before_scripts,
-        None | Some(Setup::RunBlockScripts) => block_script_turn(placement_before_scripts),
-        Some(other) => panic!("{other:?} can't follow a setup"),
+    let placement = match (vector.input.then, version) {
+        (None, Some(_)) => placement_before_scripts,
+        (None, None) | (Some(Setup::RunBlockScripts), _) => {
+            block_script_turn(placement_before_scripts)
+        }
+        (Some(other), _) => panic!("{other:?} can't follow a setup"),
     };
     assert_eq!(grid, grid_of(&after.cells), "{} cells", vector.id);
     assert_eq!(

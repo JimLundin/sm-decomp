@@ -120,10 +120,8 @@ enum PhaseName {
 impl PhaseName {
     fn check(self, stage: &Passage, n: Option<u8>, id: &str) {
         let actual = match (self, stage.phase) {
-            (Self::Building, Phase::BUILDING) => None,
-            (Self::SettingOff, phase) if phase == Phase::BeforeTheSlide(WorkFrames::HIGHEST) => {
-                None
-            }
+            (Self::Building, Phase::BUILDING)
+            | (Self::SettingOff, Phase::BeforeTheSlide(WorkFrames::HIGHEST)) => None,
             (Self::Arriving, Phase::Arriving { n: frame, .. }) => Some(frame.get()),
             (Self::Landing, Phase::Landing(frame)) => Some(frame.get()),
             (expected, phase) => panic!("{id}: expected {expected:?}, got {phase:?}"),
@@ -593,7 +591,7 @@ fn load_room(
         )?;
         let (parts, population) = resolved.expect("a passage installs a whole room");
         let built = RoomEntry::build(parts, Some(&held.blocks.screens), held.view);
-        Ok::<_, rooms::RoomLoadRefusal>(LoadedPassageRoom {
+        Ok::<LoadedPassageRoom<LoadedRoom>, rooms::RoomLoadRefusal>(LoadedPassageRoom {
             completion: built.arrival.completion.clone(),
             output: LoadedRoom { built, population },
         })
