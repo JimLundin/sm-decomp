@@ -419,26 +419,24 @@ fn read_state(wram: &[u8], upload: SetUpload) -> Result<MusicRequestCheckpoint, 
     } else {
         next.wrapping_sub(first) % CAPACITY
     };
-    let mut waiting = std::collections::VecDeque::new();
-    let mut behind = 0_u8;
-    for index in 0..CAPACITY {
-        let QueueEntry { command, passes } = QueueEntry::read(wram, first.wrapping_add(index))?;
-        if passes == 0 && index >= playable {
-            continue;
-        }
-        let delay = MusicPasses::new(passes).ok_or_else(queue_state_failure)?;
-        let change = command.selection()?;
-        if index >= playable {
-            behind = behind.wrapping_add(1);
-        } else if index != 0 || active.is_none() {
-            waiting.push_back(WaitingMusicChange { change, delay });
-        }
-    }
+    let slots = (0..CAPACITY)
+        .map(|index| queue_slot(wram, first, index, playable))
+        .filter_map(Result::transpose)
+        .collect::<Result<Vec<QueueSlot>, Outcome>>()?;
+    let behind = slots.iter().filter(|slot| slot.index >= playable).count();
+    let waiting = slots
+        .into_iter()
+        .filter(|slot| slot.index < playable && (slot.index != 0 || active.is_none()))
+        .map(|slot| slot.change)
+        .collect();
     let hold = u8::try_from(word(wram, HOLD)?).map_err(|_| queue_state_failure())?;
     let checkpoint = MusicRequestCheckpoint {
         active,
         waiting,
-        left_behind: MusicQueueSize::new(behind).ok_or_else(queue_state_failure)?,
+        left_behind: u8::try_from(behind)
+            .ok()
+            .and_then(MusicQueueSize::new)
+            .ok_or_else(queue_state_failure)?,
         set: heard.set,
         track: heard.track,
         hold: MusicEffectHold::new(hold).ok_or_else(queue_state_failure)?,
@@ -449,26 +447,54 @@ fn read_state(wram: &[u8], upload: SetUpload) -> Result<MusicRequestCheckpoint, 
     Ok(checkpoint)
 }
 
+struct QueueSlot {
+    index: usize,
+    change: WaitingMusicChange,
+}
+
+fn queue_slot(
+    wram: &[u8],
+    first: usize,
+    index: usize,
+    playable: usize,
+) -> Result<Option<QueueSlot>, Outcome> {
+    let QueueEntry { command, passes } = QueueEntry::read(wram, first.wrapping_add(index))?;
+    if passes == 0 && index >= playable {
+        Ok(None)
+    } else {
+        let delay = MusicPasses::new(passes).ok_or_else(queue_state_failure)?;
+        let change = command.selection()?;
+        Ok(Some(QueueSlot {
+            index,
+            change: WaitingMusicChange { change, delay },
+        }))
+    }
+}
+
 fn read_active(
     wram: &[u8],
     upload: SetUpload,
     heard: &MusicReply,
 ) -> Result<Option<ActiveMusicChange>, Outcome> {
-    let active = match (upload, word(wram, REMAINING)?) {
-        (SetUpload::Idle, 0) => None,
-        (SetUpload::Idle, remaining) => Some(ActiveMusicChange::Counting {
+    match (upload, word(wram, REMAINING)?) {
+        (SetUpload::Idle, 0) => Ok(None),
+        (SetUpload::Idle, remaining) => Ok(Some(ActiveMusicChange::Counting {
             change: selection(word(wram, ACTIVE)?)?,
             remaining: MusicPassesLeft::new(remaining).ok_or_else(queue_state_failure)?,
-        }),
-        (SetUpload::InProgress, 0)
-            if selection(word(wram, ACTIVE)?)?
-                == MusicSelection::Set(heard.set.clone().ok_or_else(queue_state_failure)?) =>
-        {
-            Some(ActiveMusicChange::LoadingSet)
-        }
-        (SetUpload::InProgress, _) => return Err(queue_state_failure()),
-    };
-    Ok(active)
+        })),
+        (SetUpload::InProgress, 0) => loading_set(wram, heard),
+        (SetUpload::InProgress, _) => Err(queue_state_failure()),
+    }
+}
+
+fn loading_set(wram: &[u8], heard: &MusicReply) -> Result<Option<ActiveMusicChange>, Outcome> {
+    if selection(word(wram, ACTIVE)?)?
+        == MusicSelection::Set(heard.set.clone().ok_or_else(queue_state_failure)?)
+    {
+        Ok(Some(ActiveMusicChange::LoadingSet))
+    } else {
+        Err(queue_state_failure())
+    }
 }
 
 fn queue_state_failure() -> Outcome {
