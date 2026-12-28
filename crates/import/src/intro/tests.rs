@@ -382,7 +382,7 @@ fn distinct_script_roles() -> Image {
 fn each_role_keeps_its_own_locations() {
     let image = distinct_script_roles();
     let rom = Lorom::new(image.bytes());
-    let (_, places) = super::import_with_places(rom).unwrap();
+    let places = super::import_with_places(rom).unwrap().places;
     assert_eq!(places, super::list_places(rom).unwrap());
 
     assert_eq!(
@@ -420,7 +420,7 @@ fn each_baby_role_keeps_its_own_locations() {
     image.put(0x8b, 0x93a0, &[23, 0x8d68, 0x94bc, 0x93a0]);
     image.put(0x8b, 0x93b0, &[29, 0x8d68, 0x94bc, 0x93b0]);
     let rom = Lorom::new(image.bytes());
-    let (_, places) = super::import_with_places(rom).unwrap();
+    let places = super::import_with_places(rom).unwrap().places;
     assert_eq!(places, super::list_places(rom).unwrap());
     assert_eq!(places.baby.script(), BabyScript::Examination);
     assert_eq!(places.delivery.script(), BabyScript::Delivery);

@@ -129,7 +129,10 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
     let rom = image.lorom();
     let rooms = rom.rooms()?;
     let station = required_station(&rooms)?;
-    let (intro, intro_places) = intro::import_with_places(rom)?;
+    let intro::PlacedScene {
+        scene: intro,
+        places: intro_places,
+    } = intro::import_with_places(rom)?;
     let projectile::Imported { content, places } = projectile::import(rom)?;
     let samus = samus::read_tables(rom)?;
     let paces = samus::rom_tables::animation::paces(rom)?;
