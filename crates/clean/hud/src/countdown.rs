@@ -99,7 +99,7 @@ impl TimeLeft {
 
     fn tick(&mut self, finished: FinishedFrames) -> CountdownExpiry {
         self.0 = self.0.saturating_sub(hundredths_taken(finished));
-        if *self == Self::RUN_OUT {
+        if self == &Self::RUN_OUT {
             CountdownExpiry::Expired
         } else {
             CountdownExpiry::NoExpiry

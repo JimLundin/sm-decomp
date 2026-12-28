@@ -34,8 +34,6 @@ use types::options::{FileBegins, Settings};
 use types::program::Program;
 use types::{Pair, Parity, Set};
 
-type ResultOfCut = Result<OpeningCutReport, OpeningCutFailure<Infallible>>;
-
 fn bank() -> MusicBank {
     MusicBank::new(
         Vec::from([MusicSet::TITLE, MusicSet::OPENING_FIRST]),
@@ -48,7 +46,7 @@ fn play(
     state: &mut OpeningMusicState,
     cut: OpeningCut<'_>,
     producer: impl FnMut(&OpeningSceneWork) -> Result<OpeningWorkReport, Infallible>,
-) -> ResultOfCut {
+) -> Result<OpeningCutReport, OpeningCutFailure<Infallible>> {
     let bank = bank();
     take_opening_cut(
         state,
@@ -130,23 +128,27 @@ fn title_holds_open_at_zero_ends_and_refuses_a_way_out_across_two_ends() {
     assert_eq!(title.stage, TitleStage::OpeningPlays);
     assert_eq!(services(&title_report), 0);
     assert_eq!(effects(&title_report), 1);
-    state = restore_music(&state);
-    title = restore(&title);
-    let prior = (state.clone(), title);
+    let mut restored_state = restore_music(&state);
+    let mut restored_title = restore(&title);
+    let prior = (restored_state.clone(), restored_title);
     assert_eq!(
-        title_cut(&mut state, &mut title, FrameEnd::NoneFinished),
+        title_cut(
+            &mut restored_state,
+            &mut restored_title,
+            FrameEnd::NoneFinished
+        ),
         Err(OpeningCutFailure::Opening(
             OpeningCutRefusal::UnscheduledWayOut
         ))
     );
-    assert_eq!((state, title), prior);
+    assert_eq!((restored_state, restored_title), prior);
 }
 
 fn title_cut(
     state: &mut OpeningMusicState,
     title: &mut TitleState,
     frame: FrameEnd,
-) -> ResultOfCut {
+) -> Result<OpeningCutReport, OpeningCutFailure<Infallible>> {
     let mut staged = *title;
     let report = play(
         state,
@@ -358,26 +360,30 @@ fn assert_dispatch(DispatchCase { way_out, recipient }: DispatchCase) {
     assert_dispatch_events(&report, recipient, FirstWork::FollowingCut, 1);
     assert_eq!(state.pass(), OpeningMusicPass::AwaitingPass);
 
-    let (mut prior_state, mut prior_options) = before;
-    prior_options = restore(&prior_options);
-    let resumed_report =
-        options_cut(&mut prior_state, &mut prior_options, FrameEnd::NoneFinished).unwrap();
+    let (mut prior_state, prior_options) = before;
+    let mut restored_options = restore(&prior_options);
+    let resumed_report = options_cut(
+        &mut prior_state,
+        &mut restored_options,
+        FrameEnd::NoneFinished,
+    )
+    .unwrap();
     assert_dispatch_events(&resumed_report, recipient, FirstWork::NextNewWork, 0);
     assert_eq!(prior_state.pass(), OpeningMusicPass::AwaitingDispatchEnd);
-    prior_state = restore_music(&prior_state);
+    let restored_state = restore_music(&prior_state);
     let wrong = if recipient.mode() == Mode::Arrival {
         Mode::Rooms
     } else {
         Mode::Arrival
     };
     assert_bad_cut(
-        prior_state.clone(),
+        restored_state.clone(),
         ordinary(OpeningRecipient::Outside(wrong), one()),
     );
     let Retirement {
         state: retired_state,
         report: retired_report,
-    } = held_then_retired(prior_state, recipient);
+    } = held_then_retired(restored_state, recipient);
     assert_eq!(retired_report.active, recipient.mode());
     assert!(matches!(
         retired_report.events.as_slice(),
@@ -457,29 +463,29 @@ fn assert_following_cut(mut state: OpeningMusicState, recipient: OpeningRecipien
 
 #[test]
 fn options_refuses_unsupported_dispatch_after_restore() {
-    let mut state = OpeningMusicState::POWER_ON;
+    let state = OpeningMusicState::POWER_ON;
     let options = OptionsState {
         stage: OptionsStage::HandedOn(WayOut::FileSelectAgain),
         screen: ScreenLight::BLACK,
         settings: Settings::default(),
     };
     let mut restored_options = restore(&options);
-    state = restore_music(&state);
-    let before = (state.clone(), restored_options);
+    let mut restored_state = restore_music(&state);
+    let before = (restored_state.clone(), restored_options);
     assert_eq!(
-        options_cut(&mut state, &mut restored_options, one()),
+        options_cut(&mut restored_state, &mut restored_options, one()),
         Err(OpeningCutFailure::Opening(
             OpeningCutRefusal::UnscheduledWayOut
         ))
     );
-    assert_eq!((state, restored_options), before);
+    assert_eq!((restored_state, restored_options), before);
 }
 
 fn options_cut(
     state: &mut OpeningMusicState,
     options: &mut OptionsState,
     frames: FrameEnd,
-) -> ResultOfCut {
+) -> Result<OpeningCutReport, OpeningCutFailure<Infallible>> {
     let mut staged = *options;
     let report = play(
         state,
@@ -516,23 +522,29 @@ fn a_real_intro_publishes_a_final_picture_after_its_pass_retires() {
         assert_eq!((report.completed, report.published), (1, 0));
         assert_eq!(state.pass(), OpeningMusicPass::AwaitingPass);
         assert_eq!(intro.publication(), Publication::Pending);
-        state = restore_music(&state);
-        intro = restore(&intro);
+        let mut restored_state = restore_music(&state);
+        let mut restored_intro = restore(&intro);
         let held = intro_cut(
-            &mut state,
-            &mut intro,
+            &mut restored_state,
+            &mut restored_intro,
             FrameEnd::NoneFinished,
             CutPermissions::NONE,
         )
         .unwrap();
         assert_eq!(held.cut.events, Vec::new());
-        let intro_report = intro_cut(&mut state, &mut intro, end, CutPermissions::ALL).unwrap();
+        let intro_report = intro_cut(
+            &mut restored_state,
+            &mut restored_intro,
+            end,
+            CutPermissions::ALL,
+        )
+        .unwrap();
         assert_eq!(intro_report.cut.active, Mode::FlightToCeres);
         assert_eq!(services(&intro_report.cut), 0);
         assert_eq!(effects(&intro_report.cut), 0);
         assert_eq!((intro_report.completed, intro_report.published), (0, 1));
-        assert_eq!(intro.publication(), Publication::None);
-        flight_service(&mut state);
+        assert_eq!(restored_intro.publication(), Publication::None);
+        flight_service(&mut restored_state);
     }
 }
 
@@ -557,12 +569,15 @@ fn final_intro_publication_before_its_end_keeps_the_outgoing_owner() {
     assert_eq!(effects(&resumed_report.cut), 0);
     assert_eq!((resumed_report.completed, resumed_report.published), (0, 1));
     assert_eq!(state.pending_end(), Some(ModeEnd::IntroFinished));
-    state = restore_music(&state);
-    intro = restore(&intro);
+    let restored_state = restore_music(&state);
+    let restored_intro = restore(&intro);
     let Retirement {
         state: mut retired_state,
         report: retired_report,
-    } = held_then_retired(state, OpeningRecipient::Intro(intro.publication()));
+    } = held_then_retired(
+        restored_state,
+        OpeningRecipient::Intro(restored_intro.publication()),
+    );
     assert_eq!(retired_report.active, Mode::FlightToCeres);
     assert!(matches!(
         retired_report.events.as_slice(),

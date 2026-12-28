@@ -1265,7 +1265,7 @@ mod convert {
         };
         let before = hud.clone();
         let result = hud.frame_of_play(content, &inputs);
-        if result.is_err() && *hud != before {
+        if result.is_err() && hud != &before {
             Err("a refused frame changed the State".to_owned())
         } else {
             Ok(result.ok().map(|outputs| StepOutputs {
@@ -1298,7 +1298,7 @@ mod convert {
             dropped: Dropped::Nothing,
             doors_draw: draws,
         });
-        if *hud == before {
+        if hud == &before {
             Ok(StepOutputs {
                 expiry: None,
                 picture,

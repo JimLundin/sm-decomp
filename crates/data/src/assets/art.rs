@@ -8,7 +8,7 @@ pub use render::{Colour, ROW_COLOURS, RowColours};
 pub const BLACK_ROW: RowColours = RowColours([Colour::BLACK; ROW_COLOURS]);
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-#[serde(from = "Vec<ColourWords>", into = "Vec<ColourWords>")]
+#[serde(from = "Vec<[u16; ROW_COLOURS]>", into = "Vec<[u16; ROW_COLOURS]>")]
 pub struct PaletteSet(Vec<PaletteRowBits>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,7 +17,6 @@ struct PaletteRowBits {
     high_bits: u16,
 }
 
-type ColourWords = [u16; ROW_COLOURS];
 const HIGH_BIT: u16 = 0x8000;
 
 impl PaletteSet {
@@ -25,7 +24,7 @@ impl PaletteSet {
         self.0.iter().map(|row| &row.colours)
     }
 
-    pub fn words(&self) -> impl Iterator<Item = ColourWords> {
+    pub fn words(&self) -> impl Iterator<Item = [u16; ROW_COLOURS]> {
         self.0.iter().map(palette_words)
     }
 }
@@ -43,13 +42,13 @@ impl From<Vec<RowColours>> for PaletteSet {
     }
 }
 
-impl From<Vec<ColourWords>> for PaletteSet {
-    fn from(words: Vec<ColourWords>) -> Self {
+impl From<Vec<[u16; ROW_COLOURS]>> for PaletteSet {
+    fn from(words: Vec<[u16; ROW_COLOURS]>) -> Self {
         Self(words.into_iter().map(palette_row).collect())
     }
 }
 
-fn palette_words(row: &PaletteRowBits) -> ColourWords {
+fn palette_words(row: &PaletteRowBits) -> [u16; ROW_COLOURS] {
     let RowColours(colours) = row.colours;
     let mut words = colours.map(Colour::bits);
     for (slot, word) in words.iter_mut().enumerate() {
@@ -58,7 +57,7 @@ fn palette_words(row: &PaletteRowBits) -> ColourWords {
     words
 }
 
-fn palette_row(row: ColourWords) -> PaletteRowBits {
+fn palette_row(row: [u16; ROW_COLOURS]) -> PaletteRowBits {
     let high_bits = row
         .iter()
         .enumerate()
@@ -71,7 +70,7 @@ fn palette_row(row: ColourWords) -> PaletteRowBits {
     }
 }
 
-impl From<PaletteSet> for Vec<ColourWords> {
+impl From<PaletteSet> for Vec<[u16; ROW_COLOURS]> {
     fn from(palettes: PaletteSet) -> Self {
         palettes.words().collect()
     }
