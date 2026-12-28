@@ -67,15 +67,8 @@ impl ColourEffect {
             .steps()
             .split_last()
             .ok_or(BrokenContent::NoSamples)?;
-        if !matches!(ending, Step::End | Step::Goto(StepIndex(0))) {
-            return Err(BrokenContent::InvalidEnding);
-        }
-        if shows.is_empty() {
-            return Err(BrokenContent::NoSamples);
-        }
-        if u16::try_from(shows.len()).is_err() {
-            return Err(BrokenContent::TooManySamples);
-        }
+        check_ending(ending)?;
+        check_sample_count(shows)?;
         let remaining = PALETTE_SLOTS.saturating_sub(usize::from(first_colour));
         for step in shows {
             check_show(step, remaining)?;
@@ -114,6 +107,25 @@ impl ColourEffect {
             Ok(())
         } else {
             Err(ColourReplacementRefusal::WrongWidth)
+        }
+    }
+}
+
+const fn check_ending(ending: &Step<Clip<Vec<Colour>>>) -> Result<(), BrokenContent> {
+    if matches!(ending, Step::End | Step::Goto(StepIndex(0))) {
+        Ok(())
+    } else {
+        Err(BrokenContent::InvalidEnding)
+    }
+}
+
+fn check_sample_count(shows: &[Step<Clip<Vec<Colour>>>]) -> Result<(), BrokenContent> {
+    if shows.is_empty() {
+        Err(BrokenContent::NoSamples)
+    } else {
+        match u16::try_from(shows.len()) {
+            Ok(_) => Ok(()),
+            Err(_) => Err(BrokenContent::TooManySamples),
         }
     }
 }
