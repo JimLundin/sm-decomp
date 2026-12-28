@@ -74,8 +74,15 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
         .unwrap(),
     };
     for (finished, left) in [(0, 5999), (1, 5998)] {
-        let mut played = state(Vec::new());
-        played.hud.countdown = Countdown::Begun(begun);
+        let base = state(Vec::new());
+        let shown = base.hud;
+        let mut played = State {
+            hud: hud::HudState {
+                countdown: Countdown::Begun(begun),
+                ..shown
+            },
+            ..base
+        };
         let clock = super::super::frame::State {
             finished_frames: finished,
             ..clock()
@@ -107,10 +114,30 @@ fn inputs_after(played: &State, after: &player::movement::Samus) -> hud::FrameIn
 
 #[test]
 fn the_switch_reads_her_facing_as_the_frame_begins() {
-    let mut played = state(Vec::new());
-    played.samus.movement.pose.facing = types::Facing::Screen;
-    let mut after = played.samus.movement;
-    after.pose.facing = types::Facing::Left;
+    let base = state(Vec::new());
+    let samus = base.samus;
+    let movement = samus.movement;
+    let pose = movement.pose;
+    let played = State {
+        samus: player::State {
+            movement: player::movement::Samus {
+                pose: player::pose::Pose {
+                    facing: types::Facing::Screen,
+                    ..pose
+                },
+                ..movement
+            },
+            ..samus
+        },
+        ..base
+    };
+    let after = player::movement::Samus {
+        pose: player::pose::Pose {
+            facing: types::Facing::Left,
+            ..pose
+        },
+        ..movement
+    };
     let inputs = inputs_after(&played, &after);
     assert_eq!(inputs.controls.facing, types::Facing::Screen);
 }
@@ -167,11 +194,18 @@ fn selected() -> hud::Selection {
 
 #[test]
 fn a_frame_with_a_selection_a_drop_could_clear_is_refused() {
-    let mut played = state(Vec::new());
+    let played = state(Vec::new());
     assert_eq!(hud_frame_of(&played, &hud_frame()), Ok(()));
-    played.hud.selection = selected();
+    let shown = played.hud;
+    let selecting = State {
+        hud: hud::HudState {
+            selection: selected(),
+            ..shown
+        },
+        ..played
+    };
     assert_eq!(
-        hud_frame_of(&played, &hud_frame()),
+        hud_frame_of(&selecting, &hud_frame()),
         Err(super::super::Fault::HudInput(UnproducedInput::Drop))
     );
 }
@@ -224,11 +258,18 @@ fn the_locked_hud_refuses_a_frame_with_a_selection() {
             )
             .map(|_| ())
     };
-    let mut played = state(Vec::new());
+    let played = state(Vec::new());
     assert_eq!(prepare(&played), Ok(()));
-    played.hud.selection = selected();
+    let shown = played.hud;
+    let selecting = State {
+        hud: hud::HudState {
+            selection: selected(),
+            ..shown
+        },
+        ..played
+    };
     assert_eq!(
-        prepare(&played),
+        prepare(&selecting),
         Err(Fault::HudInput(UnproducedInput::Drop))
     );
 }

@@ -10,30 +10,51 @@ use rooms::landing_load::{ColourRow, SpriteProgress};
 #[test]
 fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
     let queued = [ColourWrite(0x25), ColourWrite(0x4c), ColourWrite(0x91)];
-    let mut video = Video::default();
-    video.committed.colour_math.fixed = FixedColour {
-        red: 2,
-        green: 3,
-        blue: 4,
+    let blank = Video::default();
+    let committed = blank.committed;
+    let colour_math = committed.colour_math;
+    let batch = blank.batch;
+    let mut video = Video {
+        committed: crate::state::video::Registers {
+            colour_math: crate::state::video::ColourMath {
+                fixed: FixedColour {
+                    red: 2,
+                    green: 3,
+                    blue: 4,
+                },
+                ..colour_math
+            },
+            mode: crate::state::video::BgMode(0x17),
+            ..committed
+        },
+        batch: crate::state::video::NmiBatch {
+            fixed_colour: queued,
+            ..batch
+        },
+        ..blank
     };
-    video.committed.mode = crate::state::video::BgMode(0x17);
     video
         .batch
         .registers
         .main_screen
         .insert(crate::state::video::Layer::Bg4);
-    video.batch.fixed_colour = queued;
     let mut loader = State::new(
         Area::Ceres,
         AreaMaps::default(),
         ShadowTilemaps {
-            bg1: vec![0; 1024],
-            bg2: vec![0; 1024],
+            bg1: Vec::from([0; 1024]),
+            bg2: Vec::from([0; 1024]),
         },
     );
     let mut graphics = Graphics {
-        background: TileSheet(vec![Tile::default(); BACKGROUND_TILES]),
-        sprites: TileSheet(vec![Tile::default(); OBJECT_TILES]),
+        background: TileSheet(Vec::from_iter(core::iter::repeat_n(
+            Tile::default(),
+            BACKGROUND_TILES,
+        ))),
+        sprites: TileSheet(Vec::from_iter(core::iter::repeat_n(
+            Tile::default(),
+            OBJECT_TILES,
+        ))),
         fills: data::assets::landing_site::Fills {
             top_band: types::Picture::new(0x00f).unwrap(),
             first_blank: types::Picture::new(0x06f).unwrap(),

@@ -123,19 +123,35 @@ fn movement_uses_the_fight_rooms_opened_marks() {
     assert_eq!(actual.as_deref(), Ok(&world));
 }
 
+fn standing_left_with(radius: types::Radius) -> super::Actor {
+    let created = super::Actor::created(&player::intro_entry::Creation { energy: 99 }).unwrap();
+    let samus = created.samus;
+    let movement = samus.movement;
+    let turns = created.turns;
+    super::Actor {
+        samus: player::State {
+            movement: player::movement::Samus {
+                pose: super::STANDING_LEFT,
+                ..movement
+            },
+            ..samus
+        },
+        turns: player::intro_turns::IntroTurnsState { radius, ..turns },
+        ..created
+    }
+}
+
 #[test]
 fn a_locked_intro_turn_carries_its_radius_without_body_content() {
-    use super::{Actor, ControlTurn, Fault, ItemControls, STANDING_LEFT, ScenePhase};
+    use super::{ControlTurn, Fault, ItemControls, STANDING_LEFT, ScenePhase};
     use core::num::Wrapping;
     use types::{Pair, weapons::UpdateMode};
 
-    let mut actor = Actor::created(&player::intro_entry::Creation { energy: 99 }).unwrap();
-    actor.samus.movement.pose = STANDING_LEFT;
     let radius = Pair {
         x: Wrapping(5),
         y: Wrapping(21),
     };
-    actor.turns.radius = radius;
+    let mut actor = standing_left_with(radius);
     let content = super::super::MovementContent::unread();
 
     assert_eq!(

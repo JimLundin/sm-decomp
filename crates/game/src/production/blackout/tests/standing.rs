@@ -1,4 +1,4 @@
-use super::{Fault, standing_art, standing_frame};
+use super::{Fault, StandingFrame, standing_art, standing_frame};
 use crate::production::blackout::body::prepare;
 use crate::state::video::{NmiBatch, StandingStrips};
 use data::assets::samus::body::StandingStripId;
@@ -6,8 +6,14 @@ use data::assets::samus::body::StandingStripId;
 #[test]
 fn a_missing_upload_refuses_the_whole_picture_before_queuing_it() {
     let right = standing_frame();
-    let mut left = right;
-    left.pose.facing = types::Facing::Left;
+    let pose = right.pose;
+    let left = StandingFrame {
+        pose: player::pose::Pose {
+            facing: types::Facing::Left,
+            ..pose
+        },
+        ..right
+    };
     let mut art = standing_art();
     let missing = art.pictures.left.steps.get_mut(&left.step).unwrap();
     missing.upper.first_strip = StandingStripId(99);

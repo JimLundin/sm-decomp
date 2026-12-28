@@ -110,18 +110,25 @@ fn a_pending_intro_end_cannot_resume_on_the_first_page() {
         music: sound::MusicRequestState::POWER_ON.checkpoint(),
     };
     let opening = OpeningMusicState::admit(checkpoint, Mode::Intro, &bank).unwrap();
-    let mut state = begins(Language::English).unwrap();
-    state.intro.stage = IntroStage::PageOneWaits;
+    let begun = begins(Language::English).unwrap();
+    let intro = begun.intro;
+    let state = State {
+        intro: IntroState {
+            stage: IntroStage::PageOneWaits,
+            ..intro
+        },
+        ..begun
+    };
     let playback = Playback::new(state, opening);
     let result = Production::admit_scene(
         ModeState::Intro(crate::IntroState::Script(Box::new(playback))),
         SceneContent::Intro(Box::new(scene()), bank.into()),
         crate::production::Rules::default(),
     );
-    assert!(matches!(
-        result,
-        Err(crate::production::AdmissionFault::WrongScope)
-    ));
+    assert_eq!(
+        result.err(),
+        Some(crate::production::AdmissionFault::WrongScope)
+    );
 }
 
 fn held(game: &Production) -> &State {
@@ -157,10 +164,13 @@ fn the_intro_begins_dark_and_lends_the_equipment_on_its_first_frame() {
     let report = play(&mut game, finished()).unwrap().unwrap();
     assert_eq!(held(&game).intro.stage, IntroStage::OpeningLoads);
     assert_eq!(held(&game).intro.brightness, ScreenLight::BLACK);
-    assert!(
+    assert_ne!(
         report
             .events
-            .contains(&IntroEvent::EquipmentSet(LENT_EQUIPMENT))
+            .iter()
+            .position(|event| event == &IntroEvent::EquipmentSet(LENT_EQUIPMENT)),
+        None,
+        "the first frame must lend the equipment"
     );
 }
 
@@ -194,7 +204,10 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
     };
     let room = begin_frame(&mut state.intro, AdvancePress::Any, &NONE_WAITS, script);
     assert_eq!(room.state().stage, IntroStage::IntoFight);
-    assert!(room.requests().eq([FlashbackRequest::StartZebesFight]));
+    assert_eq!(
+        Vec::from_iter(room.requests()),
+        [FlashbackRequest::StartZebesFight]
+    );
     let _ = room.finish(EncounterReplies::QUIET);
 
     state.intro.stage = IntroStage::OutOfFight;
@@ -202,25 +215,28 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
     let frame_room = begin_frame(&mut state.intro, AdvancePress::None, &NONE_WAITS, script);
     assert_eq!(frame_room.state().dissolve, 0);
     assert_eq!(frame_room.state().fight, FightVisibility::InFront);
-    assert!(
-        frame_room
-            .requests()
-            .eq([FlashbackRequest::HideFightSamusAndShots])
+    assert_eq!(
+        Vec::from_iter(frame_room.requests()),
+        [FlashbackRequest::HideFightSamusAndShots]
     );
     let report = frame_room.finish(EncounterReplies::QUIET);
     assert_eq!(state.intro.fight, FightVisibility::Hidden);
-    assert!(report.events.contains(&IntroEvent::Flashback(
-        FlashbackRequest::HideFightSamusAndShots
-    )));
+    assert_ne!(
+        report.events.iter().position(
+            |event| event == &IntroEvent::Flashback(FlashbackRequest::HideFightSamusAndShots)
+        ),
+        None,
+        "the finished room must report hiding the fight"
+    );
 }
 
 #[test]
 fn a_japanese_setting_is_not_played() {
     let state = fading();
-    assert!(matches!(
-        admit(Language::Japanese, state.intro, state.colours),
-        Err(scenes::intro::UnsupportedLanguage(Language::Japanese))
-    ));
+    assert_eq!(
+        admit(Language::Japanese, state.intro, state.colours).err(),
+        Some(scenes::intro::UnsupportedLanguage(Language::Japanese))
+    );
 }
 
 #[test]
@@ -241,10 +257,13 @@ fn the_intro_ends_returning_the_equipment_and_then_hands_on() {
     let mut game = player(fading());
     let report = play(&mut game, finished()).unwrap().unwrap();
     assert_eq!(held(&game).intro.stage, IntroStage::Done);
-    assert!(
+    assert_ne!(
         report
             .events
-            .contains(&IntroEvent::EquipmentSet(RETURNED_EQUIPMENT))
+            .iter()
+            .position(|event| event == &IntroEvent::EquipmentSet(RETURNED_EQUIPMENT)),
+        None,
+        "the last frame must return the equipment"
     );
     let done = game.clone();
     assert_eq!(

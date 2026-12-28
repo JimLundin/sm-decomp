@@ -96,14 +96,12 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
 
     let room = super::super::tests::state(Vec::new());
     let capacity = WholeEnergy::new(299).unwrap();
-    let mut progress = session::progress::Progress::default();
     let health = player::health::State::start_of_play(WholeEnergy::new(61).unwrap());
-    progress.inventory.supplies.energy_capacity = capacity;
     let mut station = explosion::State {
         model: scenes::explosion::HandOn {
             health,
             subtitles: scenes::zebes::content::SubtitleChoice::EnglishOnly,
-            palette: Box::new(render::Palette(room.palette.current.0)),
+            palette: Box::new(room.palette.current),
             sprites: Oam::default(),
             destination: types::NamedStart::LandingSite,
         }
@@ -176,10 +174,13 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
                     },
                     &mut clock,
                 ),
-                progress.inventory.supplies.energy_capacity,
+                capacity,
             )
             .unwrap();
-        assert!(out.scene.requests.handoff.is_some());
+        assert_ne!(
+            out.scene.requests.handoff, None,
+            "the finished flight must ask for the handoff"
+        );
         assert_eq!(
             flying.flow,
             zebes::Flow::Loading(types::NamedStart::LandingSite)
