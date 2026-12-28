@@ -713,9 +713,28 @@ mod convert {
         BossEncountered(Boss, Place),
     }
 
+    #[derive(Default)]
     struct StepObservation {
         events: Vec<HudEvent>,
         selection_after_controls: Option<Selection>,
+    }
+
+    fn play_frame_step(
+        state: &mut HudState,
+        content: hud::HudContent<'_>,
+        inputs: &FrameInputs,
+    ) -> Result<StepObservation, String> {
+        let FrameOutputs {
+            events,
+            selection_after_controls,
+            ..
+        } = state
+            .frame_of_play(content, inputs)
+            .map_err(|refused| format!("frame refused: {refused:?}"))?;
+        Ok(StepObservation {
+            events,
+            selection_after_controls: Some(selection_after_controls),
+        })
     }
 
     impl Step<'_> {
@@ -724,32 +743,13 @@ mod convert {
             state: &mut HudState,
             content: hud::HudContent<'_>,
         ) -> Result<StepObservation, String> {
-            let mut blank_the_map =
-                |boss, room| state.boss_blanks_the_map(content.look, boss, room);
-            let mut frame = None;
+            let look = content.look;
             match self {
-                Self::FrameOfPlay(inputs) => frame = Some(inputs),
+                Self::FrameOfPlay(inputs) => return play_frame_step(state, content, inputs),
                 Self::OutOfPlay(inputs) => _ = state.out_of_play(inputs),
-                &Self::BossEncountered(boss, room) => blank_the_map(boss, room),
+                &Self::BossEncountered(boss, room) => state.boss_blanks_the_map(look, boss, room),
             }
-            let played = frame
-                .map(|inputs| state.frame_of_play(content, inputs))
-                .transpose()
-                .map_err(|refused| format!("frame refused: {refused:?}"))?;
-            match played {
-                Some(FrameOutputs {
-                    selection_after_controls,
-                    events,
-                    ..
-                }) => Ok(StepObservation {
-                    events,
-                    selection_after_controls: Some(selection_after_controls),
-                }),
-                None => Ok(StepObservation {
-                    events: Vec::new(),
-                    selection_after_controls: None,
-                }),
-            }
+            Ok(StepObservation::default())
         }
     }
 
@@ -1551,24 +1551,41 @@ mod convert {
         }
     }
 
+    fn check_event_inputs(inputs: &InputsIn, refusal: &str) -> Result<(), String> {
+        if matches!(
+            inputs,
+            InputsIn {
+                energy: None,
+                reserve: None,
+                reserve_mode: None,
+                missiles: None,
+                super_missiles: None,
+                power_bombs: None,
+                equipped: None,
+                at_start: None,
+                select: None,
+                cancel: None,
+                moved_by: None,
+                facing: None,
+                muted_by: None,
+                collected: None,
+                dropped: _,
+                new_area: _,
+                mini_map: _,
+            }
+        ) {
+            Ok(())
+        } else {
+            Err(refusal.to_owned())
+        }
+    }
+
     fn boss_event(inputs: &InputsIn) -> Result<Step<'static>, String> {
+        let refusal = "a BossEvent's only inputs are mini_map's room cell and boss";
+        check_event_inputs(inputs, refusal)?;
         let InputsIn {
-            energy: None,
-            reserve: None,
-            reserve_mode: None,
-            missiles: None,
-            super_missiles: None,
-            power_bombs: None,
-            equipped: None,
-            at_start: None,
-            select: None,
-            cancel: None,
-            moved_by: None,
-            facing: None,
-            muted_by: None,
             dropped: None,
             new_area: None,
-            collected: None,
             mini_map:
                 Some(MiniMapIn {
                     runs: None,
@@ -1579,9 +1596,10 @@ mod convert {
                     map: None,
                     boss: Some(boss),
                 }),
+            ..
         } = inputs
         else {
-            return Err("a BossEvent's only inputs are mini_map's room cell and boss".to_owned());
+            return Err(refusal.to_owned());
         };
         let boss_state = match boss {
             BossName::Kraid => Boss::Kraid,
@@ -1598,33 +1616,12 @@ mod convert {
         inputs: &InputsIn,
         new_area: Option<&'a MapCellSet>,
     ) -> Result<OutOfPlayInputs<'a>, String> {
-        let refused = || {
-            "an OutOfPlay step's only inputs are mini_map's turned_on, new_area and dropped \
-             without its when"
-                .to_owned()
-        };
+        let refusal = "an OutOfPlay step's only inputs are mini_map's turned_on, new_area and dropped \
+             without its when";
+        check_event_inputs(inputs, refusal)?;
         let InputsIn {
-            energy: None,
-            reserve: None,
-            reserve_mode: None,
-            missiles: None,
-            super_missiles: None,
-            power_bombs: None,
-            equipped: None,
-            at_start: None,
-            select: None,
-            cancel: None,
-            moved_by: None,
-            facing: None,
-            muted_by: None,
-            dropped,
-            new_area: _,
-            collected: None,
-            mini_map,
-        } = inputs
-        else {
-            return Err(refused());
-        };
+            dropped, mini_map, ..
+        } = inputs;
         let minimap_wake = match mini_map {
             None => Ok(MiniMapWake::Unchanged),
             Some(MiniMapIn {
@@ -1636,12 +1633,12 @@ mod convert {
                 map: None,
                 boss: None,
             }) => Ok(turned_on.unwrap_or(MiniMapWake::Unchanged)),
-            Some(_) => Err(refused()),
+            Some(_) => Err(refusal.to_owned()),
         }?;
         let dropped_state = match dropped {
             None => Ok(Dropped::Nothing),
             Some(DroppedIn { what, when: None }) => Ok(drop_of(*what)),
-            Some(DroppedIn { when: Some(_), .. }) => Err(refused()),
+            Some(DroppedIn { when: Some(_), .. }) => Err(refusal.to_owned()),
         }?;
         Ok(OutOfPlayInputs {
             mini_map_turned_on: minimap_wake,
