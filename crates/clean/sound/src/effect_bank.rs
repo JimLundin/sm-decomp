@@ -224,11 +224,16 @@ pub(crate) struct OfferRule {
 
 impl EffectBank {
     pub fn new(rows: impl IntoIterator<Item = EffectBankRow>) -> Result<Self, EffectBankError> {
-        let mut cues = BTreeMap::new();
-        for row in rows {
-            Self::insert(&mut cues, row)?;
-        }
+        let cues = rows.into_iter().try_fold(BTreeMap::new(), Self::inserted)?;
         Ok(Self(Arc::new(cues)))
+    }
+
+    fn inserted(
+        mut cues: BTreeMap<CueId, CueRows>,
+        row: EffectBankRow,
+    ) -> Result<BTreeMap<CueId, CueRows>, EffectBankError> {
+        Self::insert(&mut cues, row)?;
+        Ok(cues)
     }
 
     fn insert(

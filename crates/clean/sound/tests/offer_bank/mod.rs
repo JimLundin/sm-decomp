@@ -29,19 +29,24 @@ pub(crate) struct BankVectors<T> {
 
 pub(crate) fn banks<T: DeserializeOwned>(raw: &str) -> BankVectors<T> {
     let SenderVectors { bank, vector } = decode(raw).expect("known sound vector keys");
-    let mut banks = BTreeMap::new();
-    for fixture in bank {
-        let rows = fixture.rows.into_iter().collect();
-        assert_eq!(
-            banks.insert(fixture.name, rows),
-            None,
-            "duplicate sound bank"
-        );
-    }
+    let banks = bank.into_iter().fold(BTreeMap::new(), with_fixture);
     BankVectors {
         banks,
         vectors: vector,
     }
+}
+
+fn with_fixture(
+    mut banks: BTreeMap<String, Vec<EffectBankRow>>,
+    fixture: BankFixture,
+) -> BTreeMap<String, Vec<EffectBankRow>> {
+    let rows = fixture.rows.into_iter().collect();
+    assert_eq!(
+        banks.insert(fixture.name, rows),
+        None,
+        "duplicate sound bank"
+    );
+    banks
 }
 
 pub(crate) fn opening_rows() -> Vec<EffectBankRow> {
