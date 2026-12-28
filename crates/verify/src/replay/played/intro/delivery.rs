@@ -13,9 +13,9 @@ pub(crate) fn next_part(part: super::Part, wram: &[u8]) -> Result<super::Part, O
     let background = word(wram, SCENE_TILEMAP)? & 0xff;
     Ok(
         match (part, word(wram, source::CINEMATIC_ACTIVE)?, background) {
-            (Flashback, 0xb250, 0x54) => Delivery,
+            (Flashback, 0xb250, 0x54) | (Delivery, 0xb2d2, 0x58) => Delivery,
             (super::Part::Opening, 0xb250, _) => Flashback,
-            (Delivery, 0xb2d2, layer) if layer != 0x58 => LastPages,
+            (Delivery, 0xb2d2, _) => LastPages,
             _ => part,
         },
     )
@@ -46,11 +46,17 @@ pub(crate) fn stage(wram: &[u8]) -> Result<IntroStage, Outcome> {
         0xb381 => Ok(PageFourPending),
         0xb458 => Ok(OutOfDelivery),
         0xb123 => Ok(PageFourWaits),
-        0xb2d2 if background == 0x58 => Ok(IntoDelivery),
-        0xb2d2 => Ok(ToScene),
-        0xa391 if word(wram, super::TO_TEXT_COUNT)? == u16::MAX => Ok(Text),
-        0xa391 if background == 0x58 => Ok(Delivery),
-        0xa391 => Ok(Discovery),
+        0xb2d2 => Ok(match background {
+            0x58 => IntoDelivery,
+            _ => ToScene,
+        }),
+        0xa391 => match word(wram, super::TO_TEXT_COUNT)? {
+            u16::MAX => Ok(Text),
+            _ => Ok(match background {
+                0x58 => Delivery,
+                _ => Discovery,
+            }),
+        },
         _ => Err(data_failure(
             None,
             "played intro discovery and delivery stage",
@@ -215,35 +221,37 @@ fn publications_for(
         PalettePublication::Held
     };
 
-    match (from, stage) {
-        (PageTwoWaits, IntoDiscovery) => Publications::published(discovery_start().to_vec()),
-        (PageThreePending, OutOfDiscovery) | (PageFourPending, OutOfDelivery) => {
+    match (from, stage, count) {
+        (PageTwoWaits, IntoDiscovery, _) => Publications::published(discovery_start().to_vec()),
+        (PageThreePending, OutOfDiscovery, _) | (PageFourPending, OutOfDelivery, _) => {
             Publications::published(Vec::from([
                 IntroEvent::Layout(SplitBlend),
                 IntroEvent::TextUpdates(TextTiles::Resumed),
             ]))
         }
-        (PageThreeWaits, IntoDelivery) => Publications::published(Vec::from([
+        (PageThreeWaits, IntoDelivery, _) => Publications::published(Vec::from([
             IntroEvent::PictureSelected(ScenePicture::Delivery),
             IntroEvent::Layout(SplitBlend),
         ])),
-        (PageFourWaits, ToScene) => Publications::published(Vec::from([
+        (PageFourWaits, ToScene, _) => Publications::published(Vec::from([
             IntroEvent::PictureSelected(ScenePicture::Examination),
             IntroEvent::Layout(SplitBlend),
         ])),
-        (IntoDiscovery, Discovery) | (IntoDelivery, Delivery) => Publications::during_fade(
+        (IntoDiscovery, Discovery, _) | (IntoDelivery, Delivery, _) => Publications::during_fade(
             fade,
             Vec::from([IntroEvent::TextCleared, IntroEvent::Layout(PlainScene)]),
         ),
-        (Discovery, PageThreePending) | (Delivery, PageFourPending) => Publications::during_fade(
-            fade,
-            Vec::from([IntroEvent::TextUpdates(TextTiles::Paused)]),
-        ),
-        (OutOfDiscovery, OutOfDiscovery) if count == 1 => Publications::during_fade(
+        (Discovery, PageThreePending, _) | (Delivery, PageFourPending, _) => {
+            Publications::during_fade(
+                fade,
+                Vec::from([IntroEvent::TextUpdates(TextTiles::Paused)]),
+            )
+        }
+        (OutOfDiscovery, OutOfDiscovery, 1) => Publications::during_fade(
             fade,
             Vec::from([IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery)]),
         ),
-        (OutOfDiscovery | OutOfDelivery, Text) => {
+        (OutOfDiscovery | OutOfDelivery, Text, _) => {
             Publications::during_fade(fade, Vec::from([IntroEvent::Layout(PlainText)]))
         }
         _ => Publications::during_fade(fade, Vec::new()),
@@ -393,10 +401,8 @@ pub(crate) fn run(
             let delivery_state = delivery(&live, cut)?;
             let admission = if delivery_state.interrupted() {
                 Admission::Restoring
-            } else if cut == start.saturating_add(1) {
-                Admission::Opening
             } else {
-                Admission::Running
+                Admission::starting(cut, start)
             };
             let input = super::InputCut {
                 controller: active_controller,
@@ -453,6 +459,16 @@ enum Admission {
     Restoring,
 }
 
+impl Admission {
+    const fn starting(cut: u64, start: u64) -> Self {
+        if cut == start.saturating_add(1) {
+            Self::Opening
+        } else {
+            Self::Running
+        }
+    }
+}
+
 fn delivery(production: &Production, cut: u64) -> Result<&intro::Playback, Outcome> {
     let Some(ModeState::Intro(IntroState::Script(state))) = production.world().mode.as_ref() else {
         return Err(data_failure(Some(cut), "delivery scene state"));
@@ -470,22 +486,9 @@ fn advance_and_restore(
     let saved = live.save().map_err(|_| failure())?;
     let mut restored = live.restore_from(&saved).map_err(|_| failure())?;
     let turn = match admission {
-        Admission::Opening if !finished(input.current) => {
-            use scenes::intro::AdvancePress;
-            let press = if input.controller.pressed == 0 {
-                AdvancePress::None
-            } else {
-                AdvancePress::Any
-            };
-            ScriptTurn::Interrupted(press)
-        }
-        Admission::Restoring if finished(input.current) => {
-            ScriptTurn::Resume(reply(input.began, input.current)?)
-        }
+        Admission::Opening => opening_turn(input, cut)?,
+        Admission::Restoring => restoring_turn(input, cut)?,
         Admission::Running => super::frame_input(Part::Delivery, input)?,
-        Admission::Opening | Admission::Restoring => {
-            return Err(data_failure(Some(cut), "discovery room work timing"));
-        }
     };
     let scene_input = SceneFrame::Intro(ScriptCut {
         turn,
@@ -506,6 +509,27 @@ fn advance_and_restore(
         return Err(data_failure(Some(cut), "delivery scene receipt"));
     };
     Ok(report)
+}
+
+fn opening_turn(input: super::InputCut<'_>, cut: u64) -> Result<ScriptTurn, Outcome> {
+    use scenes::intro::AdvancePress;
+    if finished(input.current) {
+        Err(data_failure(Some(cut), "discovery room work timing"))
+    } else {
+        Ok(ScriptTurn::Interrupted(if input.controller.pressed == 0 {
+            AdvancePress::None
+        } else {
+            AdvancePress::Any
+        }))
+    }
+}
+
+fn restoring_turn(input: super::InputCut<'_>, cut: u64) -> Result<ScriptTurn, Outcome> {
+    if finished(input.current) {
+        Ok(ScriptTurn::Resume(reply(input.began, input.current)?))
+    } else {
+        Err(data_failure(Some(cut), "discovery room work timing"))
+    }
 }
 
 fn frame_fault(fault: intro::Fault) -> Outcome {
