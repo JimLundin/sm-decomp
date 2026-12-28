@@ -8,7 +8,6 @@ use actors::bosses::ridley::fight::picture::{
 use actors::bosses::ridley::picture::BodyView;
 use actors::bosses::ridley::picture::{BodyShake, BodyShakeFrames, HisPicture, RoomAsDrawn};
 use actors::bosses::ridley::roar::RidleyLook;
-use actors::bosses::ridley::tail::flight::TAIL_SEGMENTS;
 use actors::door::phase::Phase;
 use actors::door::{DoorKind, DoorVariant};
 use actors::population::contact::Her;
@@ -788,7 +787,7 @@ impl ColourCase {
                 HisPicture {
                     parts: Some(FightParts {
                         tail: Some(TailIntent {
-                            anchors: [origin; TAIL_SEGMENTS],
+                            anchors: std::array::repeat(origin),
                             tip: TailTipLook::new(0).unwrap(),
                         }),
                         ..parts

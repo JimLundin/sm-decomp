@@ -16,13 +16,13 @@ pub(crate) fn basic_content(
         baby_program: baby_program(),
         pictures: pictures(),
         baby_sets: enum_map! { _ => SeenColours::BLACK },
-        eye_steps: FadeSets::new(vec![EyeColours([Colour::BLACK; 3])]).unwrap(),
+        eye_steps: FadeSets::new(vec![EyeColours(std::array::repeat(Colour::BLACK))]).unwrap(),
         body_sets: FadeSets::new(Vec::from([BodyColours::BLACK])).unwrap(),
         getaway: GetawayContent {
             left_wall,
             right_wall,
-            body_colours: [Colour::BLACK; 15],
-            wall_colours: [Colour::BLACK; 8],
+            body_colours: std::array::repeat(Colour::BLACK),
+            wall_colours: std::array::repeat(Colour::BLACK),
         },
         flyby: FlybyContent {
             path: FlybyPath {
@@ -32,7 +32,7 @@ pub(crate) fn basic_content(
                 },
                 rest: Vec::new(),
             },
-            body_shades: [[Colour::BLACK; 15]; 9],
+            body_shades: std::array::repeat(std::array::repeat(Colour::BLACK)),
             baby_looks: enum_map::EnumMap::default(),
             wing_looks: enum_map::EnumMap::default(),
         },

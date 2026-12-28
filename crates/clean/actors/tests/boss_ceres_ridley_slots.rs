@@ -52,9 +52,7 @@ use actors::vent::{FirstPuffWait, MountedVent, Vent, VentContent, VentMount, Ven
 use actors::warning::picture::{
     PositionedGlyph, WarningColourPair, WarningContent, WarningForeground,
 };
-use actors::warning::state::{
-    WARNING_GLOW_LOOKS, WarningPhase, WarningState, WarningTypingProgress,
-};
+use actors::warning::state::{WarningPhase, WarningState, WarningTypingProgress};
 use actors::warning::text::{WarningEnglishCell, WarningEnglishProgram, WarningTerminalRest};
 use actors::warning::{WarningInputs, WarningStroke, WarningTurnMode, step_warning};
 use actors::{
@@ -1467,7 +1465,7 @@ fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
         heading: &[],
         subtitle: None,
         english: &english,
-        glow_palettes: &[[Colour::BLACK; 3]; WARNING_GLOW_LOOKS],
+        glow_palettes: &std::array::repeat(std::array::repeat(Colour::BLACK)),
     };
     let colours = WarningColourPair {
         slot_one: Colour::BLACK,
