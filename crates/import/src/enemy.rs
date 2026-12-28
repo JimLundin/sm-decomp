@@ -160,21 +160,21 @@ pub struct Population {
     pub kill_quota: u8,
 }
 
-pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<Population, Refused> {
-    let read = Reader::new(rom, "enemy population");
-    let mut placements = Vec::new();
-    let mut cursor = at;
-    loop {
-        let species = read.word(cursor)?;
+struct PopulationWalk {
+    cursor: RomAddress,
+}
+
+impl PopulationWalk {
+    fn step(&mut self, read: Reader<'_>) -> Result<Option<Placement>, Refused> {
+        let species = read.word(self.cursor)?;
         if species == END_OF_POPULATION {
-            let quota_at = read.advance(cursor, 2)?;
-            let kill_quota = read.byte(quota_at)?;
-            return Ok(Population {
-                at,
-                placements,
-                kill_quota,
-            });
+            Ok(None)
+        } else {
+            self.placement(read, species).map(Some)
         }
+    }
+
+    fn placement(&mut self, read: Reader<'_>, species: u16) -> Result<Placement, Refused> {
         let [
             _,
             x,
@@ -184,8 +184,9 @@ pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<Population, Refused>
             extra_properties,
             parameter_1,
             parameter_2,
-        ] = read.word_array(cursor)?;
-        placements.push(Placement {
+        ] = read.word_array(self.cursor)?;
+        self.cursor = read.advance(self.cursor, PLACEMENT_BYTES)?;
+        Ok(Placement {
             species: SpeciesKey(species),
             x,
             y,
@@ -194,9 +195,23 @@ pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<Population, Refused>
             extra_properties,
             parameter_1,
             parameter_2,
-        });
-        cursor = read.advance(cursor, PLACEMENT_BYTES)?;
+        })
     }
+}
+
+pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<Population, Refused> {
+    let read = Reader::new(rom, "enemy population");
+    let mut walk = PopulationWalk { cursor: at };
+    let placements = std::iter::repeat(())
+        .scan(&mut walk, |state, ()| state.step(read).transpose())
+        .collect::<Result<Vec<Placement>, Refused>>()?;
+    let quota_at = read.advance(walk.cursor, 2)?;
+    let kill_quota = read.byte(quota_at)?;
+    Ok(Population {
+        at,
+        placements,
+        kill_quota,
+    })
 }
 
 pub fn species(rom: Lorom<'_>, key: SpeciesKey) -> Result<Species, Refused> {
