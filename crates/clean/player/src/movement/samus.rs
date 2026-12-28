@@ -215,6 +215,26 @@ pub struct Samus {
 }
 
 impl Samus {
+    pub const fn place(&mut self, at: Position) {
+        self.position = at;
+    }
+
+    pub const fn place_at_height(&mut self, y: Fixed) {
+        self.position = Position {
+            x: self.position.x,
+            y,
+        };
+    }
+
+    pub const fn hold_jump(&mut self, held: JumpHeld) {
+        self.jump_held = held;
+    }
+
+    pub const fn face(&mut self, facing: Facing) {
+        let pose = self.pose;
+        self.pose = Pose { facing, ..pose };
+    }
+
     pub const fn apply_ring_push(&mut self, hit: Hit) {
         self.knockback.take(Some(hit));
     }

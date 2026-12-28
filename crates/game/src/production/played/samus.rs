@@ -128,8 +128,12 @@ impl RoomTurn {
                 admission.held_drawing(&held)
             })
             .flatten();
-        let mut report = held.held();
-        report.sound_offers.drawing = drawing;
+        let drawn = held.held();
+        let offers = drawn.sound_offers;
+        let report = PlayerReport {
+            sound_offers: player::PlayerSoundOffers { drawing, ..offers },
+            ..drawn
+        };
         Self {
             early_map_position: report.samus.position,
             report,

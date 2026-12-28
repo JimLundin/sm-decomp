@@ -117,6 +117,20 @@ impl View {
             centre: [pivot.x.0, pivot.y.0].map(u16::cast_signed),
         }
     }
+
+    fn seeded(self) -> Result<Self, super::room_loading::LoadFault> {
+        Ok(Self {
+            rotation: Rotation::seeded(self.room.rotation)?,
+            ..self
+        })
+    }
+
+    const fn after_passage_cut(self, report: &rooms::doors::Report) -> Self {
+        Self {
+            room: rooms::shaft_entry::view::after_passage_cut(self.room, report),
+            ..self
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -164,9 +178,18 @@ impl State {
         })
     }
 
+    pub(crate) const fn show_hud(&mut self, hud: BgMode) {
+        let view = self.view;
+        self.view = View { hud, ..view };
+    }
+
+    pub const fn cut_after_passage(&mut self, report: &rooms::doors::Report) {
+        self.view = self.view.after_passage_cut(report);
+    }
+
     pub fn fetched(&mut self) -> Result<(), super::room_loading::LoadFault> {
         if self.view.affine() {
-            self.view.rotation = Rotation::seeded(self.view.room.rotation)?;
+            self.view = self.view.seeded()?;
         }
         Ok(())
     }

@@ -238,7 +238,7 @@ fn unknown_movement_pose_refuses_without_committing() {
     } = movement();
     let world = &mut production.state;
     let samus = world.movement.as_mut().unwrap();
-    samus.pose.facing = types::Facing::Screen;
+    samus.face(types::Facing::Screen);
     let missing = samus.pose;
     assert_eq!(
         content.movement.as_ref().unwrap().radius(missing),

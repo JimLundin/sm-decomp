@@ -76,7 +76,10 @@ impl State {
         )?;
         let placed = started.placing;
         let samus = fresh(whole(start.place), start.facing, energy);
-        started.room.entry.view.hud = crate::state::video::BgMode::TILED;
+        started
+            .room
+            .entry
+            .show_hud(crate::state::video::BgMode::TILED);
         let mut room_video = super::room_video::RoomVideo::default();
         let enemy_tiles =
             crate::production::room_loading::version(&rooms.world, started.arrival.destination)
@@ -84,7 +87,7 @@ impl State {
                 .starting_enemy_tiles
                 .clone();
         room_video.offer_enemy_tiles(staging, enemy_tiles);
-        clock.random = started.arrival.random;
+        clock.reseed(started.arrival.random);
         Ok((
             Self {
                 blackout: None,
@@ -118,6 +121,12 @@ impl State {
             },
             room_video,
         ))
+    }
+}
+
+impl frame::State {
+    const fn reseed(&mut self, random: shared_random::RandomSequence) {
+        self.random = random;
     }
 }
 

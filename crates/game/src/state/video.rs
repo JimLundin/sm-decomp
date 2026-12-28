@@ -211,7 +211,15 @@ impl Registers {
     }
 
     pub(crate) const fn set_tile_layout(&mut self) {
-        *self = self.gameplay_tile_layout(0);
+        let Self {
+            objects,
+            tilemaps,
+            tile_bases,
+            ..
+        } = self.gameplay_tile_layout(0);
+        self.objects = objects;
+        self.tilemaps = tilemaps;
+        self.tile_bases = tile_bases;
     }
 
     pub(crate) const fn gameplay_tile_layout(self, object_size: u8) -> Self {
@@ -506,6 +514,10 @@ impl Default for NmiBatch {
 }
 
 impl NmiBatch {
+    pub(crate) fn stage_cgram(&mut self, cgram: &[CgramWord; CGRAM_COLOURS]) {
+        self.cgram.clone_from(cgram);
+    }
+
     pub(crate) fn shaft_sprite_scratch(&self) -> Self {
         Self {
             oam: Oam {
