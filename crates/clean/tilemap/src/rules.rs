@@ -1,12 +1,12 @@
 use std::borrow::Cow;
 
 use enum_map::EnumMap;
-use types::{Heading, Look, MetAs, Picture, Set, Way};
+use types::{Heading, MetAs, Picture, Set, Way};
 
 use types::room_cell::{CellKind, ReactingBody, RoomCell};
 
 use crate::block_program::{Family, Script};
-use crate::cells::plain;
+use crate::cells::{plain, resurface};
 use crate::drawing::DrawLimits;
 use crate::inputs::{HitBy, Motion};
 use crate::report::Answer;
@@ -377,13 +377,6 @@ impl Bodies {
     }
 }
 
-const fn becomes(cell: &mut RoomCell, kind: CellKind, whole_look: Option<Picture>) {
-    cell.kind = kind;
-    if let Some(picture) = whole_look {
-        cell.look = Look::unflipped(picture);
-    }
-}
-
 impl Change {
     pub(crate) const fn apply(
         self,
@@ -392,7 +385,7 @@ impl Change {
         whole_look: Option<Picture>,
     ) {
         if let Some(kind) = self.becomes(body) {
-            becomes(cell, kind, whole_look);
+            resurface(cell, kind, whole_look);
         }
     }
 

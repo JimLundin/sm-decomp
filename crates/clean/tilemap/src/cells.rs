@@ -92,12 +92,14 @@ impl RoomCells {
     }
 }
 
+const CELLS_REFUSAL: &str =
+    "a room's cells are 1 or more to a row, one or more whole rows, at most 12,800";
+
 impl TryFrom<SavedRoomCells> for RoomCells {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(saved: SavedRoomCells) -> Result<Self, Self::Error> {
-        Self::new(saved.width, saved.cells)
-            .ok_or("a room's cells are 1 or more to a row, one or more whole rows, at most 12,800")
+        Self::new(saved.width, saved.cells).ok_or_else(|| CELLS_REFUSAL.to_owned())
     }
 }
 
@@ -131,14 +133,17 @@ pub(crate) const fn show(cell: &mut RoomCell, pattern: PatternCell) {
 }
 
 pub(crate) const fn regrow(cell: &mut RoomCell, kind: ReactingKind, whole_look: Option<Picture>) {
-    let regrown = CellKind::Reacting(kind);
+    resurface(cell, CellKind::Reacting(kind), whole_look);
+}
+
+pub(crate) const fn resurface(cell: &mut RoomCell, kind: CellKind, whole_look: Option<Picture>) {
     match whole_look {
         Some(picture) => CellSurface {
-            kind: regrown,
+            kind,
             look: Look::unflipped(picture),
         }
         .apply(cell),
-        None => cell.kind = regrown,
+        None => cell.kind = kind,
     }
 }
 

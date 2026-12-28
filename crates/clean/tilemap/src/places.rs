@@ -102,9 +102,10 @@ impl TryFrom<Vec<Place>> for Places {
     type Error = &'static str;
 
     fn try_from(saved: Vec<Place>) -> Result<Self, Self::Error> {
-        <[Place; PLACE_COUNT]>::try_from(saved)
-            .map(Self)
-            .map_err(|_| "the places are 40, numbered 0 to 39")
+        let places: [Place; PLACE_COUNT] = saved
+            .try_into()
+            .map_err(|_| "the places are 40, numbered 0 to 39")?;
+        Ok(Self(places))
     }
 }
 

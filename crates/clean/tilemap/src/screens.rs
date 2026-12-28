@@ -45,12 +45,13 @@ impl ScreensSize {
     }
 }
 
+const SIZE_REFUSAL: &str = "a room is 1 or more screens across and down, at most 50 screens";
+
 impl TryFrom<SavedScreensSize> for ScreensSize {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(saved: SavedScreensSize) -> Result<Self, Self::Error> {
-        Self::new(saved.across, saved.down)
-            .ok_or("a room is 1 or more screens across and down, at most 50 screens")
+        Self::new(saved.across, saved.down).ok_or_else(|| SIZE_REFUSAL.to_owned())
     }
 }
 
@@ -78,11 +79,13 @@ impl From<Screens> for SavedScreens {
 }
 
 impl TryFrom<SavedScreens> for Screens {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(saved: SavedScreens) -> Result<Self, Self::Error> {
-        let kinds = <[ScreenKind; SCREEN_COUNT]>::try_from(saved.kinds)
-            .map_err(|_| "a room holds 50 screens")?;
+        let kinds: [ScreenKind; SCREEN_COUNT] = saved
+            .kinds
+            .try_into()
+            .map_err(|_| "a room holds 50 screens".to_owned())?;
         Ok(Self {
             size: saved.size,
             kinds,
@@ -114,13 +117,14 @@ impl From<ScreensAtStart> for SavedScreensAtStart {
 }
 
 impl TryFrom<SavedScreensAtStart> for ScreensAtStart {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(saved: SavedScreensAtStart) -> Result<Self, Self::Error> {
         Ok(match saved {
             SavedScreensAtStart::Table(kinds) => Self::Table(
-                <[ScreenKind; SCREEN_COUNT]>::try_from(kinds)
-                    .map_err(|_| "a table of screens holds 50 kinds")?,
+                kinds
+                    .try_into()
+                    .map_err(|_| "a table of screens holds 50 kinds".to_owned())?,
             ),
             SavedScreensAtStart::Preset(own) => Self::Preset(own),
         })
