@@ -507,23 +507,25 @@ fn differences(vector: &Vector) -> Vec<String> {
     let after = &vector.after;
     let support = after.support;
     let beginning = after.beginning.unwrap_or(OptionsBeginning::Begun);
-    let PlayedOptions { state, sounds } = match (outcome(vector), support, beginning) {
+    match (outcome(vector), support, beginning) {
         (Outcome::Unsupported, Support::Unsupported, OptionsBeginning::Begun)
-        | (Outcome::NotBegun, Support::Supported, OptionsBeginning::FileSelectStays) => {
-            return Vec::new();
+        | (Outcome::NotBegun, Support::Supported, OptionsBeginning::FileSelectStays) => Vec::new(),
+        (Outcome::Played(played), Support::Supported, OptionsBeginning::Begun) => {
+            played_differences(played, after)
         }
-        (Outcome::Played(played), Support::Supported, OptionsBeginning::Begun) => played,
-        (Outcome::Played(PlayedOptions { state, .. }), ..) => {
-            return Vec::from([format!(
-                "support {support:?}, beginning {beginning:?}, got the State {state:?}"
-            )]);
-        }
-        (Outcome::Unsupported | Outcome::NotBegun, ..) => {
-            return Vec::from([format!(
-                "support {support:?}, beginning {beginning:?}, got neither"
-            )]);
-        }
-    };
+        (Outcome::Played(PlayedOptions { state, .. }), ..) => Vec::from([format!(
+            "support {support:?}, beginning {beginning:?}, got the State {state:?}"
+        )]),
+        (Outcome::Unsupported | Outcome::NotBegun, ..) => Vec::from([format!(
+            "support {support:?}, beginning {beginning:?}, got neither"
+        )]),
+    }
+}
+
+fn played_differences(
+    PlayedOptions { state, sounds }: PlayedOptions,
+    after: &After,
+) -> Vec<String> {
     let expected_sounds = menu_offers::expected(&after.requests);
     let requests = if expected_sounds == sounds {
         None

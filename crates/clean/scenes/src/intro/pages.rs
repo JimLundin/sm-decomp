@@ -18,20 +18,18 @@ const SPACE: char = ' ';
 
 fn caret_ahead(typed: TextPlace, next: Option<&Step>) -> Pair<Px> {
     let cell = Wrapping(CELL);
-    if let Some(Step::Show {
-        shows: Shows::Text(letter),
-        ..
-    }) = next
-    {
-        Pair {
+    match next {
+        Some(Step::Show {
+            shows: Shows::Text(letter),
+            ..
+        }) => Pair {
             x: cell * Wrapping(letter.at.column),
             y: cell * Wrapping(letter.at.row) - cell,
-        }
-    } else {
-        Pair {
+        },
+        _ => Pair {
             x: cell,
             y: cell * Wrapping(typed.row) + cell,
-        }
+        },
     }
 }
 
