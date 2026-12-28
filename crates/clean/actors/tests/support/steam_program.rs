@@ -361,7 +361,10 @@ impl Room {
             .as_ref()
             .filter(|_| step.advance != Some(ProgramAdvance::Skipped));
         if let Some(view) = offered {
-            self.rotation.as_mut().expect("the shaft is turning").view = view.view();
+            self.rotation = Some(ShaftRotation {
+                view: view.view(),
+                ..self.rotation.expect("the shaft is turning")
+            });
         }
     }
 
