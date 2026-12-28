@@ -3,7 +3,7 @@ use types::room_cell::{
     CellKind, Inside, Mark, MarkMeaning, OtherMetAs, ReactingBody, ReactingKind, ReactingMark,
     ReactsTo, RoomCell,
 };
-use types::{Cell, InsidePoint, MetAs, Set};
+use types::{Cell, InsidePoint, MetAs, Picture, Set};
 
 use crate::cells::RoomCells;
 use crate::content::RoomContent;
@@ -15,7 +15,7 @@ use crate::places::{
     Acquisition, Place, PlaceNumber, Places, ReactingCell, Room, Running, ScrollReaction, Touched,
 };
 use crate::report::{Answer, Report};
-use crate::rules::{HoldUntilRun, ReactionContact, Rules};
+use crate::rules::{Change, HoldUntilRun, ReactionContact, Rules};
 use crate::screens::{Screens, ScreensAtStart, ScreensSize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -157,10 +157,7 @@ impl State {
             .iter()
             .enumerate()
             .filter(|(_, cell)| is_reacting(cell))
-            .find_map(|(count, cell)| {
-                let at = self.cells.cell_at(count)?;
-                self.unsupported_scroll_cell(at, cell)
-            });
+            .find_map(|(count, cell)| self.unsupported_scroll_count(count, cell));
         match unsupported {
             Some(refusal) => Err(refusal),
             None => Ok(()),
@@ -226,6 +223,10 @@ impl State {
         } else {
             Err(ScrollUnsupported::ReactionContent)
         }
+    }
+
+    fn unsupported_scroll_count(&self, count: usize, cell: &RoomCell) -> Option<ScrollUnsupported> {
+        self.unsupported_scroll_cell(self.cells.cell_at(count)?, cell)
     }
 
     fn unsupported_scroll_cell(&self, at: Cell, cell: &RoomCell) -> Option<ScrollUnsupported> {
@@ -328,31 +329,59 @@ fn stand_in_refusal(
     origin: usize,
     visited: &mut [Option<usize>],
 ) -> Option<ScrollUnsupported> {
-    let mut count = origin;
-    loop {
-        let visit = visited.get_mut(count)?;
-        if visit.as_ref() == Some(&origin) {
-            return Some(ScrollUnsupported::StandInCycle(cells.cell_at(count)?));
-        }
-        if visit.is_some() {
-            return None;
-        }
-        *visit = Some(origin);
-        let tile = cells.cells().get(count)?;
-        let CellKind::StandIn(way) = tile.kind else {
-            return None;
-        };
-        let target = match cells.stands_for(count, way, &tile.mark) {
-            Some(target) => target,
-            None if matches!(tile.mark, Mark::Reach(reach) if reach != 0) => {
-                return Some(ScrollUnsupported::StandInOutside(cells.cell_at(count)?));
-            }
-            None => return None,
-        };
-        if target.y >= ROWS_COUNTED {
-            return Some(ScrollUnsupported::StandIn(target));
-        }
-        count = cells.count_of(target)?;
+    std::iter::repeat(())
+        .try_fold(origin, |at, ()| next_stand_in(cells, origin, at, visited))
+        .err()
+        .flatten()
+}
+
+fn next_stand_in(
+    cells: &RoomCells,
+    origin: usize,
+    count: usize,
+    visited: &mut [Option<usize>],
+) -> Result<usize, Option<ScrollUnsupported>> {
+    let visit = visited.get_mut(count).ok_or(None)?;
+    match visit.replace(origin) {
+        Some(earlier) => Err(cells
+            .cell_at(count)
+            .filter(|_| earlier == origin)
+            .map(ScrollUnsupported::StandInCycle)),
+        None => stand_in_target(cells, count),
+    }
+}
+
+fn stand_in_target(cells: &RoomCells, count: usize) -> Result<usize, Option<ScrollUnsupported>> {
+    let tile = cells.cells().get(count).ok_or(None)?;
+    match tile.kind {
+        CellKind::StandIn(way) => match cells.stands_for(count, way, &tile.mark) {
+            Some(target) => stand_in_count(cells, target),
+            None => Err(stand_in_outside(cells, count, &tile.mark)),
+        },
+        CellKind::Air
+        | CellKind::AirWithSpikes
+        | CellKind::Door
+        | CellKind::GrappleBlock
+        | CellKind::PlainAir
+        | CellKind::Reacting(_)
+        | CellKind::Slope
+        | CellKind::Solid
+        | CellKind::Spikes => Err(None),
+    }
+}
+
+fn stand_in_outside(cells: &RoomCells, count: usize, mark: &Mark) -> Option<ScrollUnsupported> {
+    cells
+        .cell_at(count)
+        .filter(|_| matches!(mark, Mark::Reach(reach) if *reach != 0))
+        .map(ScrollUnsupported::StandInOutside)
+}
+
+fn stand_in_count(cells: &RoomCells, target: Cell) -> Result<usize, Option<ScrollUnsupported>> {
+    if target.y >= ROWS_COUNTED {
+        Err(Some(ScrollUnsupported::StandIn(target)))
+    } else {
+        cells.count_of(target).ok_or(None)
     }
 }
 
@@ -400,62 +429,124 @@ fn answer_request(
     content: &RoomContent,
     Ask { request, moving }: Ask,
 ) -> Result<Option<Answer>, Refused> {
+    match request {
+        Request::Meets { cell, meeting } => {
+            let meets = Meets {
+                cell,
+                meeting,
+                moving,
+            };
+            let answer = answer_meeting(state, rules, content, meets)?;
+            Ok(published(meeting, answer))
+        }
+        Request::OtherPart => {
+            let _ = state.places.take(Place::OtherPart);
+            Ok(None)
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Meets {
+    cell: Cell,
+    meeting: Meeting,
+    moving: Set<Motion>,
+}
+
+#[derive(Clone, Copy)]
+struct Touching {
+    cell: Cell,
+    reacting: ReactingKind,
+    contact: ReactionContact,
+}
+
+impl Touching {
+    fn new(meets: Meets, reacting: ReactingKind, places: &Places) -> Self {
+        Self {
+            cell: meets.cell,
+            reacting,
+            contact: reaction_contact(meets.meeting, meets.moving, places),
+        }
+    }
+
+    const fn target(self) -> ReactingCell {
+        ReactingCell {
+            at: self.cell,
+            kind: self.reacting,
+        }
+    }
+}
+
+fn answer_meeting(
+    state: &mut State,
+    rules: &Rules,
+    content: &RoomContent,
+    meets: Meets,
+) -> Result<Answer, Refused> {
     let State { cells, places, .. } = state;
-    let Request::Meets { cell, meeting } = request else {
-        let _ = places.take(Place::OtherPart);
-        return Ok(None);
-    };
-    let outside = Refused::OutsideTheRoom(cell);
-    let count = cells.count_of(cell).ok_or(outside)?;
-    let by_motion = cells.met(content, count).ok_or(outside)?;
-    let tile = cells.get_mut(cell).ok_or(outside)?;
+    let outside = Refused::OutsideTheRoom(meets.cell);
+    let by_motion = cells.met_at(content, meets.cell).ok_or(outside)?;
+    let tile = cells.get_mut(meets.cell).ok_or(outside)?;
     let (CellKind::Reacting(reacting), Mark::Reacting(ReactingMark { means, inside, .. })) =
         (tile.kind, &tile.mark)
     else {
-        return Ok(published(meeting, Answer::by_motion(by_motion.block)));
+        return Ok(Answer::by_motion(by_motion.block));
     };
-    let contact = reaction_contact(meeting, moving, places);
+    let touching = Touching::new(meets, reacting, places);
     let body = reacting.body;
-    Ok(published(
-        meeting,
-        match (meeting, means) {
-            (Meeting::Inside(_), _)
-                if body == ReactingBody::Air && inside == &Inside::HoldsPlace =>
-            {
-                let _ = places.hold_until_run();
-                Answer::by_body(body)
-            }
-            (Meeting::Inside(InsidePoint::Centre) | Meeting::Touch(_), MarkMeaning::Scroll) => {
-                places.touch_scroll(cell);
-                Answer::by_body(body)
-            }
-            (Meeting::Touch(_), MarkMeaning::Other(_)) => Answer::Other,
-            (_, MarkMeaning::Reaction(name)) => {
-                let Some((key, reaction)) = content.reactions.get_key_value(name) else {
-                    return Ok(published(meeting, Answer::by_body(body)));
-                };
-                let row = &rules.families[reaction.family];
-                row.response(contact, body).answer(body, |start| {
-                    let target = ReactingCell {
-                        at: cell,
-                        kind: reacting,
-                    };
-                    let running = Running::started(key, reaction, start, target);
+    Ok(match (meets.meeting, means) {
+        (Meeting::Inside(_), _) if body == ReactingBody::Air && inside == &Inside::HoldsPlace => {
+            held_in_place(places, body)
+        }
+        (Meeting::Inside(InsidePoint::Centre) | Meeting::Touch(_), MarkMeaning::Scroll) => {
+            places.touch_scroll(meets.cell);
+            Answer::by_body(body)
+        }
+        (Meeting::Touch(_), MarkMeaning::Other(_)) => Answer::Other,
+        (_, MarkMeaning::Reaction(name)) => match content.reactions.get_key_value(name) {
+            Some((key, reaction)) => rules.families[reaction.family]
+                .response(touching.contact, body)
+                .answer(body, |start| {
+                    let running = Running::started(key, reaction, start, touching.target());
                     let change = places.start_running(running, start.change);
-                    change.apply(tile, body, reaction.whole_look);
-                    Answer::by_motion(by_kind(tile.kind))
-                })
-            }
-            (_, other) => match marked_nothing_row(other) {
-                Some(met_as) => {
-                    let row = &rules.marked_nothing[met_as];
-                    row.response(contact, body)
-                        .answer(body, |HoldUntilRun| held_until_run(places))
-                }
-                None => Answer::by_body(body),
-            },
+                    restyled(change, tile, body, reaction.whole_look)
+                }),
+            None => Answer::by_body(body),
         },
-    ))
+        (_, other) => marked_nothing(places, rules, other, touching),
+    })
+}
+
+const fn restyled(
+    change: Change,
+    tile: &mut RoomCell,
+    body: ReactingBody,
+    whole_look: Option<Picture>,
+) -> Answer {
+    change.apply(tile, body, whole_look);
+    Answer::by_motion(by_kind(tile.kind))
+}
+
+fn held_in_place(places: &mut Places, body: ReactingBody) -> Answer {
+    let _ = places.hold_until_run();
+    Answer::by_body(body)
+}
+
+fn marked_nothing(
+    places: &mut Places,
+    rules: &Rules,
+    means: &MarkMeaning,
+    touching: Touching,
+) -> Answer {
+    let body = touching.reacting.body;
+    match marked_nothing_row(means) {
+        Some(met_as) => {
+            let row = &rules.marked_nothing[met_as];
+            row.response(touching.contact, body)
+                .answer(body, |HoldUntilRun| held_until_run(places))
+        }
+        None => Answer::by_body(body),
+    }
 }
 
 fn held_until_run(places: &mut Places) -> Answer {

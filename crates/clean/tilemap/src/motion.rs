@@ -33,6 +33,10 @@ impl RoomCells {
         .take(usize::from(span.length.get()))
     }
 
+    pub(crate) fn met_at(&self, content: &RoomContent, at: Cell) -> Option<SpanCell> {
+        self.met(content, self.count_of(at)?)
+    }
+
     pub(crate) fn met(&self, content: &RoomContent, count: usize) -> Option<SpanCell> {
         let cell = self.cells().get(count)?;
         let block = match cell.kind {
