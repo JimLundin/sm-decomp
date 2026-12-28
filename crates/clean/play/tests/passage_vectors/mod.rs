@@ -40,18 +40,33 @@ pub(crate) struct Cases<Cut, Example> {
     pub constructed: NonEmpty<Example>,
 }
 
+struct Sorted<Cut, Example> {
+    recorded: Vec<Recording<Cut>>,
+    constructed: Vec<Example>,
+}
+
+impl<Cut, Example> Sorted<Cut, Example> {
+    fn with(mut self, case: Case<Cut, Example>) -> Self {
+        match case {
+            Case::Recorded(row) => self.recorded.push(row),
+            Case::Constructed(row) => self.constructed.push(row),
+        }
+        self
+    }
+}
+
 impl<Cut, Example> TryFrom<Vec<Case<Cut, Example>>> for Cases<Cut, Example> {
     type Error = &'static str;
 
     fn try_from(cases: Vec<Case<Cut, Example>>) -> Result<Self, Self::Error> {
-        let mut recorded = Vec::new();
-        let mut constructed = Vec::new();
-        for case in cases {
-            match case {
-                Case::Recorded(row) => recorded.push(row),
-                Case::Constructed(row) => constructed.push(row),
-            }
-        }
+        let empty = Sorted {
+            recorded: Vec::new(),
+            constructed: Vec::new(),
+        };
+        let Sorted {
+            recorded,
+            constructed,
+        } = cases.into_iter().fold(empty, Sorted::with);
         Ok(Self {
             recorded: recorded.try_into().map_err(|_| "missing recorded cases")?,
             constructed: constructed
