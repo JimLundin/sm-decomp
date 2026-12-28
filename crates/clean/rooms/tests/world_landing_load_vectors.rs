@@ -8,7 +8,7 @@ use rooms::landing_load::{
     Colours, Display, DisplaySettings, Drain, ExploredMap, FillTile, LandingContent,
     LandingLoadState, LandingView, Layer, LoadPhase, MapAvailability, MapCell, MapSquare, Mosaic,
     MosaicSize, ObjectSizes, Opening, PreparedMap, RoomEntrance, Rules, Scanning, Selection,
-    SpriteProgress, TileSize, Unsupported, Upload, UploadContent, WindowMask, accept, drain, open,
+    SpriteProgress, TileSize, Unsupported, Upload, WindowMask, accept, drain, open,
 };
 use serde::Deserialize;
 use shared_random::{RandomNumber, RandomSequence, advance_random};
@@ -502,10 +502,10 @@ impl Run {
             state,
             around: surroundings(before),
             content: LandingContent {
-                lengths: enum_map! {
-                    UploadContent::HudGraphics => Bytes(before.hud_length.unwrap_or(6)),
-                    UploadContent::SpriteGraphics => Bytes(before.sprite_length.unwrap_or(4)),
-                },
+                lengths: EnumMap::from_array([
+                    Bytes(before.hud_length.unwrap_or(6)),
+                    Bytes(before.sprite_length.unwrap_or(4)),
+                ]),
                 readable_sprites: Bytes(before.readable.unwrap_or(6)),
                 fills: EnumMap::from_fn(fill_picture),
             },
