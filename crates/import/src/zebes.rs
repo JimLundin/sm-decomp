@@ -322,13 +322,20 @@ fn effect(
     }
     let terminal_word = read.word(cursor)?;
     let terminal = match end {
-        Ending::StartsOver
-            if terminal_word == 0xc61e && read.word(read.advance(cursor, 2)?)? == start =>
-        {
-            Ok(Step::Goto(StepIndex(0)))
+        Ending::StartsOver => {
+            if terminal_word == 0xc61e && read.word(read.advance(cursor, 2)?)? == start {
+                Ok(Step::Goto(StepIndex(0)))
+            } else {
+                Err(read.refused(Why::Layout))
+            }
         }
-        Ending::Ends if terminal_word == 0xc5cf => Ok(Step::End),
-        Ending::StartsOver | Ending::Ends => Err(read.refused(Why::Layout)),
+        Ending::Ends => {
+            if terminal_word == 0xc5cf {
+                Ok(Step::End)
+            } else {
+                Err(read.refused(Why::Layout))
+            }
+        }
     }?;
     rows.push(terminal);
     ColourEffect::new(first_colour, Program(rows)).map_err(|_| read.refused(Why::Range))
