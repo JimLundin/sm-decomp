@@ -1,4 +1,4 @@
-use super::{InputPin, Pad, Row, RowError, Sha256, Sources};
+use super::{Pad, Row, Sha256, Sources};
 use crate::lock::{FrameCount, Lock};
 
 #[test]
@@ -35,25 +35,43 @@ fn a_row_reads_the_pinned_native_seed_and_pads_without_movies() {
         frames: FrameCount(2),
         ..row.clone()
     };
-    assert!(matches!(
-        Sources::read(&bundle, &two_frames),
-        Err(RowError::Source(_))
-    ));
+    assert_eq!(
+        Sources::read(&bundle, &two_frames)
+            .err()
+            .map(|error| error.to_string())
+            .as_deref(),
+        Some(
+            format!(
+                "not run: {}: expected 2 frames and a preview pad, got 2 pads",
+                pad_path.display()
+            )
+            .as_str()
+        )
+    );
     std::fs::write(&pad_path, b"0000\n0002\n").unwrap();
-    assert!(matches!(
-        Sources::read(&bundle, &row),
-        Err(RowError::Pin(InputPin::Pads))
-    ));
+    assert_eq!(
+        Sources::read(&bundle, &row)
+            .err()
+            .map(|error| error.to_string())
+            .as_deref(),
+        Some("not run: Pads pin differs from the lock")
+    );
     std::fs::write(&pad_path, pads).unwrap();
     std::fs::remove_file(&words_path).unwrap();
-    assert!(matches!(
-        Sources::read(&bundle, &row),
-        Err(RowError::Pin(InputPin::SeedWords))
-    ));
+    assert_eq!(
+        Sources::read(&bundle, &row)
+            .err()
+            .map(|error| error.to_string())
+            .as_deref(),
+        Some("not run: SeedWords pin differs from the lock")
+    );
     std::fs::write(seed_dir.join("0003.lss"), b"another state").unwrap();
-    assert!(matches!(
-        Sources::read(&bundle, &row),
-        Err(RowError::Pin(InputPin::Seed))
-    ));
+    assert_eq!(
+        Sources::read(&bundle, &row)
+            .err()
+            .map(|error| error.to_string())
+            .as_deref(),
+        Some("not run: Seed pin differs from the lock")
+    );
     std::fs::remove_dir_all(bundle).unwrap();
 }
