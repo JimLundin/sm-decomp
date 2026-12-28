@@ -11,18 +11,22 @@ pub(crate) enum EggTurn {
     Opens,
 }
 
-pub(crate) fn advance(
-    egg: &mut Egg,
-    shell: &ShellPictures,
-    rules: &Rules,
-    samus_x: i32,
-) -> EggTurn {
-    match *egg {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct EggAdvance {
+    pub egg: Egg,
+    pub turn: EggTurn,
+}
+
+pub(crate) fn advance(egg: Egg, shell: &ShellPictures, rules: &Rules, samus_x: i32) -> EggAdvance {
+    match egg {
         Egg::Waiting if samus_x < rules.approach_x => {
             let next = clip::begun(&shell.hatch).map(|show| Egg::Hatching { age: 0, show });
             publish_hatch(egg, next)
         }
-        Egg::Absent | Egg::Waiting | Egg::Spent => EggTurn::Unchanged,
+        Egg::Absent | Egg::Waiting | Egg::Spent => EggAdvance {
+            egg,
+            turn: EggTurn::Unchanged,
+        },
         Egg::Hatching { age, show } => {
             let next = clip::stepped(show, &shell.hatch).map(|next| Egg::Hatching {
                 age: age.saturating_add(1),
@@ -33,14 +37,16 @@ pub(crate) fn advance(
     }
 }
 
-fn publish_hatch(egg: &mut Egg, hatched: Option<Egg>) -> EggTurn {
+fn publish_hatch(egg: Egg, hatched: Option<Egg>) -> EggAdvance {
     let was_saturated = matches!(egg, Egg::Hatching { age: u16::MAX, .. });
     let next = hatched.unwrap_or(Egg::Spent);
-    *egg = next;
-    match next {
-        Egg::Hatching { .. } if was_saturated => EggTurn::Unchanged,
-        Egg::Hatching { age, .. } => EggTurn::Hatches(age),
-        Egg::Absent | Egg::Waiting | Egg::Spent => EggTurn::Opens,
+    EggAdvance {
+        egg: next,
+        turn: match next {
+            Egg::Hatching { .. } if was_saturated => EggTurn::Unchanged,
+            Egg::Hatching { age, .. } => EggTurn::Hatches(age),
+            Egg::Absent | Egg::Waiting | Egg::Spent => EggTurn::Opens,
+        },
     }
 }
 

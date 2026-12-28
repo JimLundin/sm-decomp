@@ -6,7 +6,7 @@ use types::Pair;
 
 use crate::discovery::baby::{BabyCall, HatchRelease};
 use crate::discovery::drawing::{self, DiscoveryDrawing, PictureGroup, Publication};
-use crate::discovery::egg::{self, EggTurn};
+use crate::discovery::egg::{self, EggAdvance, EggTurn};
 use crate::discovery::room::{DiscoveryRoom, RoomView};
 use crate::discovery::rules::Rules;
 use crate::discovery::scene::DiscoveryScene;
@@ -145,7 +145,8 @@ impl DiscoveryState {
         sounds: &mut Vec<EffectOffer>,
     ) -> DiscoveryReply {
         let Encounter { scene, rules } = encounter;
-        let turn = egg::advance(&mut self.egg, &scene.shell, rules, samus.x);
+        let EggAdvance { egg, turn } = egg::advance(self.egg, &scene.shell, rules, samus.x);
+        self.egg = egg;
         let shown = match turn {
             EggTurn::Hatches(age) => Some(age),
             EggTurn::Unchanged | EggTurn::Opens => None,

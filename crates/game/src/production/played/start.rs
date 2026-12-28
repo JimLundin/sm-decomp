@@ -14,8 +14,10 @@ impl State {
         colours: Palettes,
         clock: &mut frame::State,
     ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
-        let (arrival_state, handed_on) =
-            scenes::arrival::a_new_game_begins(brightness, colours.target.clone(), &content.start);
+        let scenes::arrival::NewGameBegun {
+            state: arrival_state,
+            start: handed_on,
+        } = scenes::arrival::a_new_game_begins(brightness, colours.target.clone(), &content.start);
         Self::start_at(
             StartRoom {
                 palettes: Palettes {

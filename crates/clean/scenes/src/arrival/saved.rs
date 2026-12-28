@@ -7,7 +7,7 @@ use types::NamedStart;
 use types::options::FileBegins;
 use types::{Area, StationId};
 
-use crate::arrival::new_game::{NewGameStart, a_new_game_begins};
+use crate::arrival::new_game::{NewGameBegun, NewGameStart, a_new_game_begins};
 use crate::arrival::start::Start;
 use crate::arrival::state::ArrivalState;
 use crate::options::WayOut;
@@ -76,7 +76,8 @@ impl SavedArrival {
                 station: CERES_ARRIVAL.station.station,
                 ..content.clone()
             };
-            let (state, start) = a_new_game_begins(self.light, goal, &at_the_station);
+            let NewGameBegun { state, start } =
+                a_new_game_begins(self.light, goal, &at_the_station);
             Ok(SavedArrivalBegun {
                 state,
                 station: CERES_ARRIVAL.station,

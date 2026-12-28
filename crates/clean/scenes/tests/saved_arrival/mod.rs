@@ -658,19 +658,19 @@ fn lights_to_playing(begun: &SavedArrivalBegun) -> ArrivalLights {
     let sets = super::owner_sets();
     let goal = super::goal(None);
     let scene = ArrivalScene {
-        start: &content,
-        suit: &suit,
-        sets: &sets,
+        start: content,
+        suit,
+        goal,
         rules: Rules::REFERENCE,
     };
     let mut state = begun.state;
     let mut lights = Vec::new();
     for _ in 0..LONGEST_ARRIVAL {
         let news = loading_news(state);
-        let report = scene.step(&mut state, news, &goal);
+        let report = scene.step(&mut state, news, &sets);
         lights.push(report.brightness);
         if report.play_begins() {
-            let following = scene.step(&mut state, Set::default(), &goal).brightness;
+            let following = scene.step(&mut state, Set::default(), &sets).brightness;
             assert_eq!(following, report.brightness);
             return ArrivalLights {
                 through_handoff: lights,

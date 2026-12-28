@@ -1,5 +1,5 @@
 use crate::zebes::content::SubtitleChoice;
-use render::light::{AtEnd, FadeRow, Levels, Pace, Progress, Way};
+use render::light::{AtEnd, FadeCount, FadeRow, Levels, Pace, Progress, Way, fade};
 use serde::{Deserialize, Serialize};
 use sound::{CueId, EffectOccasion, EffectOffer, MusicRequest};
 use types::NamedStart;
@@ -9,10 +9,10 @@ use types::supplies::Supplies;
 use crate::blackout::entry::ElevatorReach;
 use crate::blackout::hud::{CountdownRuns, Health, LockedStatusBar, Mover, OrdinaryHudInputs};
 use crate::blackout::state::{
-    BlackoutPhase, BlackoutPicture, BlackoutState, Counts, FinishedPasses, FlightRoute,
-    PreparedPicture, ShaftStage, TimerActivity, TimerSprite, WaitPasses, WorkPass,
+    BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, Counts, FinishedPasses,
+    FlightRoute, PreparedPicture, ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite,
+    WaitPasses, WorkPass,
 };
-use crate::fading::fades_without_count;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
@@ -298,16 +298,15 @@ impl BlackoutState {
         let Ok(wait) = reached.wait(self.light) else {
             return RoomFollowUp::PassOnly;
         };
-        self.timer.time = reached.countdown;
+        self.timer.count_from(reached.countdown);
         self.phase = BlackoutPhase::Hold(wait);
         RoomFollowUp::LockPlayer
     }
 
     const fn dim(&mut self) {
-        if matches!(
-            fades_without_count(&mut self.light, PLATFORM_DIMS),
-            Progress::Done
-        ) {
+        let faded = fade(self.light, FadeCount::ZERO, PLATFORM_DIMS);
+        self.light = faded.light;
+        if matches!(faded.progress, Progress::Done) {
             self.phase = BlackoutPhase::AwaitBlank;
         }
     }
@@ -336,7 +335,7 @@ impl BlackoutState {
         match self.phase {
             BlackoutPhase::Saving(route) => {
                 self.shaft = ShaftStage::Cleared;
-                self.timer.activity = TimerActivity::Retired;
+                self.timer.retire();
                 self.phase = BlackoutPhase::Explosion(route);
                 Vec::from([
                     Request::FinishSaveWrite,
@@ -411,5 +410,15 @@ const fn subtitles(language: Language) -> SubtitleChoice {
 const fn destination(route: FlightRoute) -> NamedStart {
     match route {
         FlightRoute::ZebesFlight => NamedStart::LandingSite,
+    }
+}
+
+impl BlackoutTimer {
+    pub(crate) const fn count_from(&mut self, time: TimerCentiseconds) {
+        self.time = time;
+    }
+
+    pub(crate) const fn retire(&mut self) {
+        self.activity = TimerActivity::Retired;
     }
 }

@@ -57,7 +57,7 @@ impl Explosion<'_> {
                 }
             };
         station.scene = next;
-        *finished = finished.counted_on(completed);
+        finished.count_on(completed);
         Ok(ExplosionReport {
             events,
             draws,
@@ -98,4 +98,11 @@ fn apply_stage(
 
 const fn should_advance_picture(started: ExplosionStage, now: ExplosionStage) -> bool {
     !matches!(started, ExplosionStage::Complete) && !matches!(now, ExplosionStage::Pending(_))
+}
+
+impl FinishedPasses {
+    pub(crate) const fn count_on(&mut self, completed: CompletedFrames) {
+        let Self(passes) = self.counted_on(completed);
+        self.0 = passes;
+    }
 }
