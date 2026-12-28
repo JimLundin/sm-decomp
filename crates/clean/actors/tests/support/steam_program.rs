@@ -813,15 +813,15 @@ fn visible_index(program: &VentProgram, row: usize) -> StepIndex {
 }
 
 impl InvalidRestore {
-    fn is_vent_restorable(&self, programs: &VentPrograms) -> bool {
+    fn restorable(&self, programs: &VentPrograms) -> Option<&Self> {
         if self.at == SavedAt::Fresh {
-            self.is_fresh_restorable()
+            self.fresh_restorable()
         } else {
-            self.is_cursor_restorable(programs)
+            self.cursor_restorable(programs)
         }
     }
 
-    fn is_fresh_restorable(&self) -> bool {
+    fn fresh_restorable(&self) -> Option<&Self> {
         assert_eq!(self.row, None);
         assert_eq!(self.repeat, None);
         assert_ne!(self.phase, PhaseName::Puffing);
@@ -829,14 +829,12 @@ impl InvalidRestore {
         u8::try_from(self.hold)
             .ok()
             .and_then(FirstPuffWait::new)
-            .is_some()
+            .and(Some(self))
     }
 
-    fn is_cursor_restorable(&self, programs: &VentPrograms) -> bool {
+    fn cursor_restorable(&self, programs: &VentPrograms) -> Option<&Self> {
         let index = self.row.unwrap().index(programs.for_facing(self.facing));
-        let Some(hold) = Frames::new(self.hold) else {
-            return false;
-        };
+        let hold = Frames::new(self.hold)?;
         let cursor = Cursor {
             at: if self.at == SavedAt::Before {
                 At::Before(index)
@@ -850,16 +848,18 @@ impl InvalidRestore {
             let saved = toml::to_string(&cursor).unwrap();
             assert_eq!(toml::from_str::<Cursor>(&saved).unwrap(), cursor);
             assert_ne!(saved.find("On ="), None);
-            toml::from_str::<Cursor>(&saved.replace("On =", "Settled =")).is_ok()
+            toml::from_str::<Cursor>(&saved.replace("On =", "Settled ="))
+                .ok()
+                .and(Some(self))
         } else {
             match self.phase {
-                PhaseName::Placed | PhaseName::Waiting => self.accepts_wait_cursor(cursor),
-                PhaseName::Puffing | PhaseName::Resting => self.accepts_picture(programs, cursor),
+                PhaseName::Placed | PhaseName::Waiting => self.wait_cursor_accepted(cursor),
+                PhaseName::Puffing | PhaseName::Resting => self.picture_accepted(programs, cursor),
             }
         }
     }
 
-    fn accepts_wait_cursor(&self, cursor: Cursor) -> bool {
+    fn wait_cursor_accepted(&self, cursor: Cursor) -> Option<&Self> {
         let phase = if self.phase == PhaseName::Placed {
             "Placed"
         } else {
@@ -877,10 +877,10 @@ impl InvalidRestore {
             "valid wait cursor"
         );
         let saved = format!("{wait}\n{active}");
-        toml::from_str::<VentPhase>(&saved).is_ok()
+        toml::from_str::<VentPhase>(&saved).ok().and(Some(self))
     }
 
-    fn accepts_picture(&self, programs: &VentPrograms, cursor: Cursor) -> bool {
+    fn picture_accepted(&self, programs: &VentPrograms, cursor: Cursor) -> Option<&Self> {
         let vent = Vent {
             facing: self.facing,
             position: point([120, 150]),
@@ -889,12 +889,19 @@ impl InvalidRestore {
         let actors =
             StationActors::new(Vec::from([StationActor::Room(RoomActor::Vent(vent))])).unwrap();
         let saved: StationActors = toml::from_str(&toml::to_string(&actors).unwrap()).unwrap();
-        saved.vents_admitted(programs)
-            && matches!(
-                (self.phase, programs.for_facing(self.facing).picture(cursor)),
-                (PhaseName::Puffing, Some(VentPicture::Puff { .. }))
-                    | (PhaseName::Resting, Some(VentPicture::Rest { .. }))
-            )
+        if saved.vents_admitted(programs) && self.is_pictured(programs, cursor) {
+            Some(self)
+        } else {
+            None
+        }
+    }
+
+    fn is_pictured(&self, programs: &VentPrograms, cursor: Cursor) -> bool {
+        matches!(
+            (self.phase, programs.for_facing(self.facing).picture(cursor)),
+            (PhaseName::Puffing, Some(VentPicture::Puff { .. }))
+                | (PhaseName::Resting, Some(VentPicture::Rest { .. }))
+        )
     }
 }
 
@@ -941,7 +948,7 @@ impl SteamProgramVector {
     fn check_invalid(&self, invalid: &[InvalidRestore], programs: &VentPrograms) {
         let admitted: Vec<&InvalidRestore> = invalid
             .iter()
-            .filter(|row| row.is_vent_restorable(programs))
+            .filter_map(|row| row.restorable(programs))
             .collect();
         assert_eq!(
             admitted,

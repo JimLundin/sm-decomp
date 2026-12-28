@@ -245,7 +245,7 @@ impl BabyAfter {
         &self,
         record: &RecordedTurn<Opportunity>,
         content: &RidleyContent,
-        site: PlaybackCut<'_>,
+        site: &PlaybackCut,
     ) {
         let PlaybackCut { id, cut } = site;
         let ridley = record.after;
@@ -280,7 +280,7 @@ impl BabyAfter {
         &self,
         record: &RecordedTurn<Opportunity>,
         content: &RidleyContent,
-        site: PlaybackCut<'_>,
+        site: &PlaybackCut,
     ) {
         let PlaybackCut { id, cut } = site;
         let drawing = self
@@ -539,7 +539,7 @@ impl NamedRow {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(tag = "edit", deny_unknown_fields)]
 enum BabyEdit {
     Repeat {
@@ -569,9 +569,9 @@ enum BabyEdit {
 }
 
 impl BabyEdit {
-    fn check(&self) {
+    fn check(self) {
         let mut rows = crate::ridley_fixture::baby_rows();
-        let admitted = match *self {
+        let admitted = match self {
             Self::Repeat {
                 after,
                 target,
@@ -852,7 +852,7 @@ impl BabyTrace {
         } = self;
         let content = turn_content.content;
         let mut trace = RidleyTrace {
-            id,
+            id: id.to_owned(),
             initial: self.initial(content),
             turns: Vec::new(),
         };
@@ -867,8 +867,11 @@ impl BabyTrace {
                 after: after_turn(prior, run.as_ref()),
                 receipt: run,
             };
-            turn.after
-                .check(&record, turn_content.content, PlaybackCut { id, cut });
+            let site = PlaybackCut {
+                id: id.to_owned(),
+                cut,
+            };
+            turn.after.check(&record, turn_content.content, &site);
             trace.turns.push(record);
         }
         let replay_turn = |turn: &Opportunity, current, step: usize| {

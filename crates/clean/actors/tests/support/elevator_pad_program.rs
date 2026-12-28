@@ -341,13 +341,17 @@ impl InvalidRestore {
         })
     }
 
-    fn is_pad_restorable(&self, program: &PadProgram) -> bool {
-        let Some(cursor) = self.cursor(program) else {
-            return false;
-        };
-        let Some(wait) = PadWait::new(self.wait.unwrap_or(0)) else {
-            return false;
-        };
+    fn admitted_as(&self, active: &PadAndCover, program: &PadProgram) -> Option<&Self> {
+        if active.admitted_by(program) {
+            Some(self)
+        } else {
+            None
+        }
+    }
+
+    fn restorable(&self, program: &PadProgram) -> Option<&Self> {
+        let cursor = self.cursor(program)?;
+        let wait = PadWait::new(self.wait.unwrap_or(0))?;
         let active = PadAndCover {
             pad: Some(Pad {
                 wait,
@@ -357,16 +361,18 @@ impl InvalidRestore {
             cover: None,
         };
         match self.form {
-            SavedForm::Fresh | SavedForm::On => active.admitted_by(program),
+            SavedForm::Fresh | SavedForm::On => self.admitted_as(&active, program),
             SavedForm::Settled => {
                 let saved = toml::to_string(&active).unwrap();
                 assert_eq!(toml::from_str::<PadAndCover>(&saved).unwrap(), active);
                 assert_ne!(saved.find("On ="), None);
-                toml::from_str::<PadAndCover>(&saved.replace("On =", "Settled =")).is_ok()
+                toml::from_str::<PadAndCover>(&saved.replace("On =", "Settled ="))
+                    .ok()
+                    .and(Some(self))
             }
             SavedForm::Absent => {
                 let saved = toml::to_string(&AbsentPadWithCursor { cursor }).unwrap();
-                toml::from_str::<PadAndCover>(&saved).is_ok()
+                toml::from_str::<PadAndCover>(&saved).ok().and(Some(self))
             }
         }
     }
@@ -416,7 +422,7 @@ impl ElevatorPadProgramVector {
     fn check_invalid(&self, invalid: &[InvalidRestore], program: &PadProgram) {
         let admitted: Vec<&InvalidRestore> = invalid
             .iter()
-            .filter(|row| row.is_pad_restorable(program))
+            .filter_map(|row| row.restorable(program))
             .collect();
         assert_eq!(
             admitted,
