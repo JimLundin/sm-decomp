@@ -408,6 +408,10 @@ fn doors(record: &PassageRecord) -> Doors {
     doors
 }
 
+fn second_place_track() -> MusicHeard {
+    MusicHeard::Track(MusicTrackSelection::Place(MusicPlace::new(2).unwrap()))
+}
+
 fn passage_of(doors: &Doors) -> Option<&Passage> {
     match doors {
         Doors::Passing(passage) => Some(passage),
@@ -579,9 +583,10 @@ fn music_reply(record: Option<&MusicReplyRecord>) -> MusicReply {
             .and_then(|reply| reply.waiting)
             .unwrap_or(MusicWaiting::Ready),
         set,
-        track: record.and_then(|reply| reply.track.clone()).unwrap_or({
-            MusicHeard::Track(MusicTrackSelection::Place(MusicPlace::new(2).unwrap()))
-        }),
+        track: match record.and_then(|reply| reply.track.clone()) {
+            Some(track) => track,
+            None => second_place_track(),
+        },
     }
 }
 
@@ -1013,26 +1018,37 @@ fn every_vector_passes() {
         .iter()
         .filter_map(|vector| vector.continues.as_deref())
         .collect();
-    let mut ids = BTreeSet::new();
-    let mut carried = BTreeMap::new();
-    let _ = vector_file::check_cases(vectors.iter().map(|vector| {
+    let mut run = VectorRun {
+        ids: BTreeSet::new(),
+        carried: BTreeMap::new(),
+    };
+    let _ = vector_file::check_cases(vectors.iter().map(|vector| run.case(vector, &predecessors)))
+        .expect("every vector case passes");
+}
+
+struct VectorRun {
+    ids: BTreeSet<String>,
+    carried: BTreeMap<String, PassageStart>,
+}
+
+impl VectorRun {
+    fn case(&mut self, vector: &Vector, predecessors: &BTreeSet<&str>) -> Result<(), String> {
         assert_eq!(
-            ids.replace(vector.id.clone()),
+            self.ids.replace(vector.id.clone()),
             None,
             "a repeated id: {}",
             vector.id
         );
-        let start = continued_start(vector, &mut carried);
+        let start = continued_start(vector, &mut self.carried);
         let doors_before = start.doors.clone();
         let stepped = vector.step(start);
         let result =
             vector_file::case_result(&vector.id, &differences(vector, &doors_before, &stepped));
         if predecessors.contains(vector.id.as_str()) {
-            let _ = carried.insert(vector.id.clone(), stepped.carried());
+            let _ = self.carried.insert(vector.id.clone(), stepped.carried());
         }
         result
-    }))
-    .expect("every vector case passes");
+    }
 }
 
 fn continued_start(vector: &Vector, carried: &mut BTreeMap<String, PassageStart>) -> PassageStart {
@@ -1054,23 +1070,26 @@ fn continued_start(vector: &Vector, carried: &mut BTreeMap<String, PassageStart>
     }
 }
 
-fn named_vector<'a>(vectors: &'a vector_file::NonEmpty<Vector>, id: &str) -> &'a Vector {
-    let found = vectors.iter().find(|vector| vector.id == id);
-    assert_ne!(found.map(|vector| &vector.id), None, "missing vector {id}");
+fn named_vector(id: &str) -> Vector {
+    let found = vectors().into_iter().find(|vector| vector.id == id);
+    assert_ne!(
+        found.as_ref().map(|vector| &vector.id),
+        None,
+        "missing vector {id}"
+    );
     found.expect("the vector is in the file")
 }
 
 #[test]
 fn interrupted_darkening_carries_phase_and_colours_to_publication() {
-    let vectors = vectors();
     let cuts = [
         "dark-interrupted-pending",
         "dark-interrupted-ready",
         "dark-interrupted-publish",
     ]
-    .map(|id| named_vector(&vectors, id));
-    let [first, ..] = cuts;
-    let _ = cuts.into_iter().fold(first.start(), step_interrupted);
+    .map(named_vector);
+    let [first, ..] = &cuts;
+    let _ = cuts.iter().fold(first.start(), step_interrupted);
 }
 
 fn step_interrupted(start: PassageStart, cut: &Vector) -> PassageStart {
@@ -1121,10 +1140,9 @@ const PASSAGE_SIGNAL_CASES: &[SignalCase] = &[
 
 #[test]
 fn independent_signals_preserve_the_slide_wait_and_restarts() {
-    let vectors = vectors();
     for case in PASSAGE_SIGNAL_CASES {
         let id = case.vector;
-        let vector = named_vector(&vectors, id);
+        let vector = named_vector(id);
         let PassageStart { doors, scene } = vector.start();
         let expected = vector
             .step(PassageStart {
@@ -1193,6 +1211,10 @@ const CONTENTS_ROOM_SET: &str = "Ridley";
 const CONTENTS_WORK_FRAME: u8 = 1;
 const CONTENTS_WORK_SLIDE: u16 = 10;
 
+fn is_held_as(doors: &Doors, fresh: &Passage) -> bool {
+    matches!(passage_of(doors), Some(held) if held.phase == fresh.phase && held.contents == fresh.contents)
+}
+
 fn arriving(n: u8, contents: ContentsProgress) -> Passage {
     Passage {
         phase: Phase::Arriving {
@@ -1224,13 +1246,10 @@ impl ContentsStep {
 
     fn start(&self, previous: Option<Doors>) -> Doors {
         let fresh = arriving(self.work_frame(), self.before);
-        let carried = previous.filter(|doors| match doors {
-            Doors::Passing(passage) => {
-                passage.phase == fresh.phase && passage.contents == fresh.contents
-            }
-            Doors::Play => false,
-        });
-        let doors = carried.unwrap_or(Doors::Passing(fresh));
+        let doors = match previous.filter(|doors| is_held_as(doors, &fresh)) {
+            Some(carried) => carried,
+            None => Doors::Passing(fresh),
+        };
         if self.restore == Continuation::Restore {
             checkpointed(&doors)
         } else {
@@ -1326,27 +1345,29 @@ fn contents_differences(step: &ContentsStep, exports: &Exports) -> Vec<String> {
 fn every_contents_step_offers_each_opportunity_once() {
     let steps = vector_file().contents_step;
     let mut previous = None;
-    let _ = vector_file::check_cases(steps.iter().map(|step| {
-        let doors = step.start(previous.take());
-        assert_eq!(
-            held_contents(&doors),
-            Some(step.before),
-            "{}: start",
-            step.id
-        );
-        let record = step.inputs_record();
-        let play = PlayRecords::of(&record);
-        let input = Inputs {
-            contents: step.observed,
-            ..inputs(&record, &play, [ColourGroup::Other; PALETTE_SLOTS])
-        };
-        let exports = doors.step(contents_scene(), &input, &Rules::default());
-        let result = vector_file::case_result(&step.id, &contents_differences(step, &exports));
-        let (after_doors, _, _) = exports.into_parts().unwrap();
-        previous = Some(after_doors);
-        result
-    }))
-    .expect("every vector case passes");
+    let _ = vector_file::check_cases(steps.iter().map(|step| contents_case(step, &mut previous)))
+        .expect("every vector case passes");
+}
+
+fn contents_case(step: &ContentsStep, previous: &mut Option<Doors>) -> Result<(), String> {
+    let doors = step.start(previous.take());
+    assert_eq!(
+        held_contents(&doors),
+        Some(step.before),
+        "{}: start",
+        step.id
+    );
+    let record = step.inputs_record();
+    let play = PlayRecords::of(&record);
+    let input = Inputs {
+        contents: step.observed,
+        ..inputs(&record, &play, [ColourGroup::Other; PALETTE_SLOTS])
+    };
+    let exports = doors.step(contents_scene(), &input, &Rules::default());
+    let result = vector_file::case_result(&step.id, &contents_differences(step, &exports));
+    let (after_doors, _, _) = exports.into_parts().unwrap();
+    let _ = previous.replace(after_doors);
+    result
 }
 
 #[test]
@@ -1452,10 +1473,6 @@ impl<'de> Deserialize<'de> for UnknownKeys {
     }
 }
 
-fn pending_of(exports: &Exports) -> Option<(ContentsProgress, &[MusicRequest])> {
-    passage_of(exports.doors()).map(|passage| (passage.contents, passage.pending_music.as_slice()))
-}
-
 #[derive(PartialEq)]
 struct PendingLoadSnapshot {
     contents: ContentsProgress,
@@ -1494,8 +1511,7 @@ const LAIR_SET_REQUEST: MusicRequest =
     MusicRequest::usual(MusicChange::Set(MusicSet::new(Cow::Borrowed("Lair"))));
 
 fn asked_load_step() -> Exports {
-    let vectors = vectors();
-    let vector = named_vector(&vectors, "building-placement-music");
+    let vector = named_vector("building-placement-music");
     let exports = vector.step_alone(vector.start());
     assert_eq!(
         exports.report.load,
@@ -1516,16 +1532,18 @@ fn the_step_that_asked_takes_its_load_once() {
         "a second completion"
     );
     assert_eq!(
-        pending_of(&exports),
-        Some((ContentsProgress::BeforeSet, first.as_slice())),
+        pending_snapshot(&exports),
+        Some(PendingLoadSnapshot {
+            contents: ContentsProgress::BeforeSet,
+            pending_music: first.to_vec(),
+        }),
         "the first accepted requests survive"
     );
 }
 
 #[test]
 fn a_load_added_to_the_report_authorizes_nothing() {
-    let vectors = vectors();
-    let vector = named_vector(&vectors, "prepare");
+    let vector = named_vector("prepare");
     let mut exports = vector.step_alone(vector.start());
     assert_eq!(exports.report.load, None, "the step asks for no room");
     exports.report.load = Some(DoorwayId(5));
