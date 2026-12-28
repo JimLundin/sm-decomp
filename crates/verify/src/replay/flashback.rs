@@ -6,7 +6,7 @@ use super::intro_sources::{self, Join};
 use super::{Sources, compare::Observation, data_failure, index::Case, readers, result::Outcome};
 use game::production::{
     Production, Rules, SceneContent,
-    played::flashback::{EncounterState, Publication, RoomBackgroundY, publish_flash},
+    played::flashback::{EncounterState, FlashRow, Publication, RoomBackgroundY, publish_flash},
 };
 use game::{IntroState, ModeState};
 #[cfg(test)]
@@ -89,26 +89,44 @@ pub(crate) fn actual(
     else {
         return Err(data_failure(cut, "flashback owned scope"));
     };
-    let mut observations = expected::state(state)?;
-    observations.extend(expected::effects(output.effects)?);
-    if let (Some(flash), Some((inputs, scene_cut))) = (
-        output.effects.and_then(|effects| effects.palette),
-        projection,
-    ) && let Some(reached) = inputs.reached_colours(scene_cut)?
-    {
-        let mut palette = Palette::BLACK;
-        publish_flash(&mut palette, flash);
-        observations.push(reached.produced(&palette, colours::FIELD));
-    }
+    let semantics = expected::state(state)?;
+    let effects = expected::effects(output.effects)?;
+    let colours = flash_colours(output, projection)?;
     let drawn = output
         .draw
         .as_ref()
         .map(expected::draw)
         .transpose()
         .map_err(super::sprite_refusal(cut))?;
-    observations.push(expected::oam(drawn.as_deref())?);
-    observations.push(expected::background(output.background_y.map(|y| y.0))?);
-    Ok(observations)
+    let oam = expected::oam(drawn.as_deref())?;
+    let background = expected::background(output.background_y.map(|y| y.0))?;
+    Ok(semantics
+        .into_iter()
+        .chain(effects)
+        .chain(colours)
+        .chain([oam, background])
+        .collect())
+}
+
+fn flash_colours(
+    output: &Publication,
+    projection: Option<(&Inputs, u64)>,
+) -> Result<Option<Observation>, Outcome> {
+    match (
+        output.effects.and_then(|effects| effects.palette),
+        projection,
+    ) {
+        (Some(flash), Some((inputs, scene_cut))) => Ok(inputs
+            .reached_colours(scene_cut)?
+            .map(|reached| reached.produced(&flashed(flash), colours::FIELD))),
+        (None, _) | (Some(_), None) => Ok(None),
+    }
+}
+
+fn flashed(flash: FlashRow) -> Palette {
+    let mut palette = Palette::BLACK;
+    publish_flash(&mut palette, flash);
+    palette
 }
 
 pub(super) fn composite_colours(
@@ -124,14 +142,10 @@ pub(super) fn composite_colours(
 }
 
 fn word(record: &FrameRecord, address: usize) -> u16 {
-    let Some(&bytes) = record
-        .wram
-        .get(address..)
-        .and_then(<[u8]>::first_chunk::<2>)
-    else {
-        return 0;
-    };
-    u16::from_le_bytes(bytes)
+    match record.wram.get(address..address.saturating_add(2)) {
+        Some(&[low, high]) => u16::from_le_bytes([low, high]),
+        Some(_) | None => 0,
+    }
 }
 
 #[derive(serde::Serialize)]
