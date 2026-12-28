@@ -472,10 +472,10 @@ fn check_empty(vector: &AppendVector) {
                 let draws = resolved(&flat_drawing(), picture(Some(Vec::new()), None, None));
                 assert_eq!(
                     shape(&draws),
-                    vec![Group {
+                    Vec::from([Group {
                         placing: Placing::Wrapping,
                         pieces: 0
-                    }],
+                    }]),
                     "{id}: an empty upper map is one empty wrapping group"
                 );
                 let start = vector.start.unwrap();
@@ -493,7 +493,7 @@ fn check_malformed(vector: &AppendVector) {
     let raw = vector.raw_look.unwrap();
     let draws = resolved(
         &flat_drawing(),
-        picture(Some(vec![plain_piece(raw)]), None, None),
+        picture(Some(Vec::from([plain_piece(raw)])), None, None),
     );
     let group = draws[0].sprite_group().unwrap();
     assert_eq!(
@@ -536,10 +536,11 @@ fn check_late_refusal(vector: &AppendVector) {
     let [upper, chest, lower] = draws.as_slice() else {
         panic!("{id}: expected three groups");
     };
-    assert!(upper.sprite_group().is_some(), "{id}: upper resolves");
-    assert!(chest.sprite_group().is_some(), "{id}: chest resolves");
-    assert!(
-        lower.sprite_group().is_none(),
+    assert_ne!(upper.sprite_group(), None, "{id}: upper resolves");
+    assert_ne!(chest.sprite_group(), None, "{id}: chest resolves");
+    assert_eq!(
+        lower.sprite_group(),
+        None,
         "{id}: oversized lower is refused"
     );
     let _ = appended(&draws[..2], vector.start.unwrap());

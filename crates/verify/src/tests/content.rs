@@ -278,7 +278,7 @@ fn collect_pickup(image: Lorom<'_>, entry: PlmEntry, items: &mut BTreeMap<Locati
     }
     let item = pickup(image, kind);
     if let Some(previous) = items.insert(LocationId(argument), item) {
-        assert!(previous == item, "one pickup kind per location");
+        assert_eq!(previous, item, "one pickup kind per location");
     }
 }
 

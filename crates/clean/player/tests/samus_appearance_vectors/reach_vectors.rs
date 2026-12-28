@@ -283,7 +283,11 @@ fn intro_placement_vectors() {
     for vector in &file.intro_placement {
         vector.run(&library);
     }
-    assert!(!file.intro_placement.is_empty());
+    assert_ne!(
+        file.intro_placement.len(),
+        0,
+        "file.intro_placement must not be empty"
+    );
 }
 
 #[derive(Deserialize)]

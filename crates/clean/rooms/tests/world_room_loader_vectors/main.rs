@@ -2224,7 +2224,7 @@ fn every_vector_passes() {
     let _ = vector_file::check_cases(vectors().iter().map(|vector| {
         vector_file::check_source(&vector.id, &vector.source)
             .expect("the case source is recognized");
-        assert!(!vector.entries.is_empty(), "{}", vector.id);
+        assert_ne!(vector.entries.len(), 0, "{}", vector.id);
         let case_content = vector_content(vector, &content);
         let outcome = run(vector, &case_content);
         vector_file::case_result(&vector.id, &differences(vector, &outcome, &case_content))
@@ -2290,10 +2290,19 @@ fn a_start_waits_for_its_preface_before_checking_its_request() {
     vector.before.start = Some(NamedStart::Elsewhere);
     let waiting = run(&vector, &content);
     assert_eq!(waiting.seen.refused, None);
-    assert!(waiting.seen.destination.is_none());
-    assert!(waiting.seen.population.is_none());
+    assert_eq!(
+        waiting.seen.destination, None,
+        "waiting.seen.destination must be None"
+    );
+    assert_eq!(
+        waiting.seen.population, None,
+        "waiting.seen.population must be None"
+    );
     assert_eq!(waiting.seen.let_go, Set::default());
-    assert!(waiting.seen.completion.is_none());
+    assert_eq!(
+        waiting.seen.completion, None,
+        "waiting.seen.completion must be None"
+    );
 
     vector.before.preface = Some(Preface::Ready);
     assert_eq!(

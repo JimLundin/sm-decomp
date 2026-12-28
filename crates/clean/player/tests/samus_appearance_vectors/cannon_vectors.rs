@@ -140,8 +140,9 @@ impl HistoryStep {
                     && self.world_paused.is_none()),
             "{fields}: {self:?}"
         );
-        assert!(
-            CannonDelay::new(self.expected_delay).is_some(),
+        assert_ne!(
+            CannonDelay::new(self.expected_delay),
+            None,
             "expected a delay of 0 to 2 frames: {self:?}"
         );
     }

@@ -983,7 +983,7 @@ fn held_draws_matches_the_unfinished_report() {
         report,
         ExplosionReport {
             draws: held,
-            events: vec![],
+            events: Vec::new(),
             picture: None,
         }
     );
@@ -1077,8 +1077,8 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
         station.scene.asteroids[AsteroidField::Large],
         subpixels(511.875)
     );
-    assert!(
-        report.picture.is_some(),
+    assert_ne!(
+        report.picture, None,
         "the sky should publish on a finished music wait"
     );
     assert_eq!(report.draws.first().unwrap().place.x, 511);
@@ -1116,8 +1116,8 @@ fn an_authored_blank_holds_while_drifting_then_ends() {
                 finished_cut(&music),
             )
             .unwrap();
-        assert!(
-            report.picture.is_some(),
+        assert_ne!(
+            report.picture, None,
             "the sky should publish even when the burst is blank"
         );
         assert!(
@@ -1612,7 +1612,7 @@ fn check_refusal(gaps: &mut Mismatches, after: &EntryAfter, run: &EntryRun) {
 
 fn check_reads(gaps: &mut Mismatches, after: &EntryAfter, reads: &[Observation]) {
     if let Some(observation) = &after.observation {
-        let expected = vec![expected_observation(observation, after.flight.as_ref())];
+        let expected = Vec::from([expected_observation(observation, after.flight.as_ref())]);
         gaps.check("observation", &expected, &reads.to_vec());
     }
     if let Some(rows) = &after.reads {
@@ -2175,7 +2175,7 @@ fn check_held_sample(
         .unwrap();
     assert_eq!(station.scene.bursts[0].cursor, cursor);
     assert_eq!(*finished, before);
-    assert!(held.picture.is_none());
+    assert_eq!(held.picture, None, "held.picture must be None");
     let drawing = held
         .draws
         .iter()
@@ -2184,7 +2184,7 @@ fn check_held_sample(
         Some(BurstShow::Drawing(expected)) => {
             assert_eq!(drawing.unwrap().drawing, expected.reference);
         }
-        Some(BurstShow::Blank) | None => assert!(drawing.is_none()),
+        Some(BurstShow::Blank) | None => assert_eq!(drawing, None, "drawing must be None"),
     }
 }
 
@@ -2216,7 +2216,8 @@ fn the_station_refuses_counters_from_a_different_track() {
                 ..burst
             };
             assert_eq!(
-                restore_station(700, vec![without_counter]).validate_bursts(Some(&scene.tracks)),
+                restore_station(700, Vec::from([without_counter]))
+                    .validate_bursts(Some(&scene.tracks)),
                 Ok(())
             );
             assert_eq!(

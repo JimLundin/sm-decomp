@@ -409,7 +409,7 @@ fn check_writes(
         );
         assert_eq!(write.look, row.look(), "look for {write:?}");
     }
-    assert!(observed.next().is_none(), "extra sprite write");
+    assert_eq!(observed.next(), None, "extra sprite write");
 }
 
 fn ordinary_slot(placement: Placement) -> u16 {
@@ -719,7 +719,11 @@ fn every_frame_vector_passes() {
 
 #[test]
 fn an_order_naming_a_layer_twice_cannot_be_built() {
-    assert!(SpriteFrameOrder::new(vec![SpriteLayer::Samus, SpriteLayer::Samus]).is_none());
+    assert_eq!(
+        SpriteFrameOrder::new(Vec::from([SpriteLayer::Samus, SpriteLayer::Samus])),
+        None,
+        "SpriteFrameOrder::new(Vec::from([SpriteLayer::Samus, SpriteLayer::Samus])) must be None"
+    );
     assert!(
         toml::from_str::<BTreeMap<String, SpriteFrameOrder>>(r#"order = ["samus", "samus"]"#)
             .is_err()

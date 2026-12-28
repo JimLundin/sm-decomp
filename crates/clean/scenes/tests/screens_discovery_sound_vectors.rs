@@ -143,7 +143,10 @@ const fn whole(pixels: i32) -> Coord {
 }
 
 fn still_picture(sprite: SpriteRef) -> PictureShow {
-    Program(vec![show(sprite, Frames::new(1).unwrap()), Step::End])
+    Program(Vec::from([
+        show(sprite, Frames::new(1).unwrap()),
+        Step::End,
+    ]))
 }
 
 impl Scene {
@@ -169,17 +172,17 @@ impl Scene {
                 release_at: self.release_at,
             },
             baby: still_picture(sprite(5)),
-            fragments: vec![FragmentContent {
+            fragments: Vec::from([FragmentContent {
                 sprite: sprite(6),
                 anchor: home,
                 drift: Offset(0),
                 track: stationary.clone(),
-            }],
-            droplets: vec![DropletContent {
+            }]),
+            droplets: Vec::from([DropletContent {
                 sprite: sprite(7),
                 drift: Offset(0),
                 track: stationary,
-            }],
+            }]),
             splash: still_picture(sprite(8)),
             hatch_sound: EffectOffer::usual(choices.hatch_sound.unwrap_or(self.hatch_sound)),
             cry_sound: EffectOffer::usual(choices.cry_sound.unwrap_or(self.cry_sound)),

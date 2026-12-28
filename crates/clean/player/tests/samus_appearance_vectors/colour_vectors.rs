@@ -341,10 +341,7 @@ fn pulsed(kept: &Kept) -> Kept {
 }
 
 fn check_quiet(before: &Kept, after: &Kept, outputs: &FrameOutputs, id: &str) {
-    assert!(
-        outputs.offers().next().is_none(),
-        "{id}: expected no requests"
-    );
+    assert_eq!(outputs.offers().next(), None, "{id}: expected no requests");
     assert_eq!(outputs.contact, None, "{id}: expected no graphics");
     assert_eq!(
         after.appearance.animation, before.appearance.animation,

@@ -692,8 +692,8 @@ fn run_vector(vector: &Vector) {
         assert_eq!(run.unsupported, Some(Unsupported), "{}: result", vector.id);
         return;
     };
-    assert!(
-        run.unsupported.is_none(),
+    assert_eq!(
+        run.unsupported, None,
         "{}: went outside the model",
         vector.id
     );

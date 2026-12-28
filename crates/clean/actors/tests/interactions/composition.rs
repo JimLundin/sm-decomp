@@ -121,7 +121,7 @@ impl Input {
         });
         let bursts = self.effects.iter().filter_map(|(slot, art)| {
             let effect_slot = EffectSlot::new(*slot);
-            assert!(effect_slot.is_some(), "vector effect slot is in range");
+            assert_ne!(effect_slot, None, "vector effect slot is in range");
             Some(sprite(
                 ShaftPictureOrder::Effect(Reverse(effect_slot?)),
                 art.as_str(),
@@ -141,8 +141,8 @@ impl Input {
 
 impl Vector {
     pub(crate) fn run(&self) {
-        assert!(!self.source.is_empty(), "{} source", self.id);
-        assert!(!self.entries.is_empty(), "{} entries", self.id);
+        assert_ne!(self.source.len(), 0, "{} source", self.id);
+        assert_ne!(self.entries.len(), 0, "{} entries", self.id);
         let opportunity = self.input.opportunity();
         let dust_visit = match opportunity {
             ShaftPictureOpportunity::Prepare(preparation) if preparation.dust_visit() => {
@@ -190,7 +190,7 @@ fn same_row_keeps_owner_order_and_budget() {
     let dust = ShaftContribution::HorizontalDust(10);
     assert_eq!(
         opportunity.compose([top, dust, timer, bottom]),
-        ShaftPicture::Prepare(vec![timer, dust, top, bottom])
+        ShaftPicture::Prepare(Vec::from([timer, dust, top, bottom]))
     );
 }
 

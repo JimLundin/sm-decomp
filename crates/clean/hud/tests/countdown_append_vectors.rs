@@ -220,7 +220,7 @@ impl Content {
                 digits: digits.try_map(|digit, count| figure(Figure::Digit(digit), count))?,
             }),
             Self::TimeOnly(piece) => Ok(CountdownArt {
-                time: SpriteFigure::new(vec![*piece], Vec::new()).unwrap(),
+                time: SpriteFigure::new(Vec::from([*piece]), Vec::new()).unwrap(),
                 digits: EnumMap::from_fn(|_| SpriteFigure::EMPTY),
             }),
         }
@@ -499,7 +499,7 @@ fn every_countdown_append_vector_passes() {
                 .map(|problem| format!("{}: {problem}", vector.id))
         })
         .collect();
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(failures.len(), 0, "{}", failures.join("\n"));
 }
 
 #[test]

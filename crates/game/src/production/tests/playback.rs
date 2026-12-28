@@ -159,10 +159,10 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
     };
     let scene = SceneContent::Playback(
         ScenePad {
-            battle: vec![PadHold {
+            battle: Vec::from([PadHold {
                 turns: NonZeroU16::new(3).unwrap(),
                 ..hold
-            }],
+            }]),
             approach: vec![hold; 3],
             watch: vec![hold; 3],
         }
@@ -200,7 +200,7 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
     let pad = report.actor.unwrap().pad.unwrap();
     assert_eq!(pad.current, sample);
     assert_eq!(pad.previous, PadSample::neutral());
-    assert!(bus.movement.is_none());
+    assert_eq!(bus.movement, None, "bus.movement must be None");
     assert_eq!(production.world().movement, Some(movement));
 
     let saved = production.save().unwrap();
@@ -217,7 +217,7 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
     let held_pad = playback.actor.unwrap().pad.unwrap();
     assert_eq!(held_pad.current, sample.held_on());
     assert_eq!(held_pad.previous, sample);
-    assert!(direct.movement.is_none());
+    assert_eq!(direct.movement, None, "direct.movement must be None");
     assert_eq!(production.world().movement, Some(movement));
     assert_eq!(restored.world().movement, Some(movement));
     assert_eq!(restored.save().unwrap(), production.save().unwrap());

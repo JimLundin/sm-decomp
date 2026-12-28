@@ -479,7 +479,11 @@ fn every_hurt_colours_frame_passes() {
         assert_ne!(vector.source, "", "{}: expected a source", vector.id);
         run(vector, &library);
     }
-    assert!(!file.hurt_colours.is_empty());
+    assert_ne!(
+        file.hurt_colours.len(),
+        0,
+        "file.hurt_colours must not be empty"
+    );
 }
 
 #[test]
@@ -494,7 +498,11 @@ fn every_drawn_energy_frame_passes() {
         assert_ne!(vector.source, "", "{}: expected a source", vector.id);
         run_drawn(vector, &library);
     }
-    assert!(!file.drawn_energy.is_empty());
+    assert_ne!(
+        file.drawn_energy.len(),
+        0,
+        "file.drawn_energy must not be empty"
+    );
 }
 
 #[test]

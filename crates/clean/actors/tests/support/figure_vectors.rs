@@ -774,8 +774,11 @@ impl ColourCase {
         let base = picture_at([40, 40]);
         let origin = base.body.unwrap().position;
         let picture = self.cue.picture(base);
-        let painted =
-            SpriteFigure::new(vec![sprite_piece(0, 0, 1, self.authored_row)], Vec::new()).unwrap();
+        let painted = SpriteFigure::new(
+            Vec::from([sprite_piece(0, 0, 1, self.authored_row)]),
+            Vec::new(),
+        )
+        .unwrap();
         let room = RoomAsDrawn {
             view: crate::point([0, 0]),
             door: None,

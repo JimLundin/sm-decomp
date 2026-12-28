@@ -711,7 +711,7 @@ fn after(
             (SoundGroup::Contact, 6)
         );
     } else {
-        assert!(sounds.is_empty(), "unexpected additional Door offers");
+        assert_eq!(sounds.len(), 0, "unexpected additional Door offers");
     }
     let PhaseRow { phase, step, wait } = phase_row(show.phase, door.cursor.hold.get());
     After {
@@ -855,11 +855,14 @@ fn pad_step(vector: &Vector, program: &PadProgram) -> PadAndCoverStep {
     let rules = rules(&vector.rules);
     if matches!(vector.placing, PlacementVisit::Place) {
         assert!(vector.pad.is_none() && vector.cover.is_none() && vector.her_y.is_none());
-        assert!(vector.her_fraction.is_none());
+        assert_eq!(
+            vector.her_fraction, None,
+            "vector.her_fraction must be None"
+        );
         let arrival = vector.arrival.expect("a placing names the arrival");
         PadAndCover::arrival(point(arrival), &rules)
     } else {
-        assert!(vector.arrival.is_none());
+        assert_eq!(vector.arrival, None, "vector.arrival must be None");
         let her_y = vector.her_y.expect("a run reads her height");
         let her_height = types::fixed(Wrapping(her_y), vector.her_fraction.unwrap_or(0));
         restore_elevator(vector, program).run(her_height, &rules, program)
@@ -1413,10 +1416,7 @@ fn ridley_placed(vector: &Vector) -> RidleyAfter {
             && vector.passing.is_none()
             && vector.content.is_none()
     );
-    assert!(
-        vector.random.is_none(),
-        "the placing reads no random number"
-    );
+    assert_eq!(vector.random, None, "the placing reads no random number");
     let Some(placing) =
         CeresRidley::place(vector.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated))
     else {
@@ -1624,8 +1624,8 @@ fn check_backdrop(
 }
 
 fn ridley_run(vector: &Vector) -> RidleyAfter {
-    assert!(
-        vector.ridley_outcome.is_none(),
+    assert_eq!(
+        vector.ridley_outcome, None,
         "a run reads nothing of his being beaten"
     );
     let stand_in = stand_in_content();
@@ -1679,7 +1679,7 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
     }
     .with_run_observations(&run, &content);
     if !vector.has_tail_expectation() {
-        assert!(vector.hitter_her().is_none(), "the tail's her is part 4b's");
+        assert_eq!(vector.hitter_her(), None, "the tail's her is part 4b's");
         return part_4a;
     }
     RidleyAfter {
@@ -2570,7 +2570,7 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     let stopped = coasting.run(frame(7, coast.random(), None, coast.fight()), turn_content);
     let ready = stopped.ridley;
     assert_eq!(ready.phase, RidleyPhase::GETAWAY_START);
-    assert!(stopped.getaway.is_none());
+    assert_eq!(stopped.getaway, None, "stopped.getaway must be None");
     assert_eq!(stopped.rib_reveal, Some(RibLook::PartlyOpen));
     assert_eq!(ready.ribs, saved_ribs((RibBeat::Wide, 20)));
     let backdrop = stopped.backdrop.unwrap();
@@ -2865,7 +2865,7 @@ impl FightPictureVector {
             };
         }
         if matches!(self.placed, PlacementVisit::Place) {
-            assert!(self.before.is_none());
+            assert_eq!(self.before, None, "self.before must be None");
             return FightPictureResult {
                 wings: restored.wings,
                 parts: None,
@@ -3105,8 +3105,8 @@ impl FightRibsVector {
         };
         let (ribs, reveal) = match self.turn {
             RibTurn::Placed => {
-                assert!(
-                    self.before.is_none(),
+                assert_eq!(
+                    self.before, None,
                     "{}: placement has no prior clock",
                     self.id
                 );
@@ -3155,7 +3155,7 @@ fn first_ordinary_picture_starts_with_body_fade() {
         ..placed
     };
     let eye = picture_turn(ridley, FightPictureInputs::LEFT_UNHURT);
-    assert!(eye.parts.is_none());
+    assert_eq!(eye.parts, None, "eye.parts must be None");
     assert_eq!(eye.rib_reveal, None);
     assert_eq!(eye.ridley.ribs, FightRibs::PLACED);
     assert_eq!(eye.ridley.wings, FightWings::PLACED);
@@ -3373,7 +3373,7 @@ fn every_labelled_vector_names_a_behaviour() {
 }
 
 fn check_label(id: &str, entries: &[String]) {
-    assert!(!entries.is_empty(), "{id} names no behaviours");
+    assert_ne!(entries.len(), 0, "{id} names no behaviours");
 }
 
 fn check_station_labels(file: &VectorFile) {
@@ -4247,11 +4247,11 @@ impl RoomsVector {
 
 #[test]
 fn the_actors_list_saves_and_restores() {
-    let actors = StationActors::new(vec![
+    let actors = StationActors::new(Vec::from([
         named_actor(ActorName::Ridley),
         named_actor(ActorName::Door),
         named_actor(ActorName::Vent),
-    ])
+    ]))
     .expect("an admitted roster");
     let saved = toml::to_string(&actors).unwrap();
     assert_eq!(toml::from_str::<StationActors>(&saved).unwrap(), actors);
@@ -4262,8 +4262,9 @@ fn the_door_program_carries_and_restores_its_presentations() {
     let vectors = vector_file().door_program;
     assert_eq!(vectors.len(), 16);
     for vector in vectors {
-        assert!(
-            !vector.entries.is_empty(),
+        assert_ne!(
+            vector.entries.len(),
+            0,
             "{}: a vector names its entries",
             vector.id
         );

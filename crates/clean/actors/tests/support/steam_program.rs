@@ -425,14 +425,22 @@ impl Room {
         }
         self.random = random.number;
         self.actors.leave();
-        assert!(self.actors.get(self.at).is_none());
+        assert_eq!(
+            self.actors.get(self.at),
+            None,
+            "self.actors.get(self.at) must be None"
+        );
         self.station = self.actors.arrive(placed.actors, None, placed.station);
         self.rotation = None;
         let RoomActor::Vent(vent) = self.vent() else {
             panic!("a fresh unmounted vent occupies the old slot");
         };
         assert_eq!((vent.facing, vent.position), (replacement.facing, place));
-        assert!(self.actors.mounted_vents().next().is_none());
+        assert_eq!(
+            self.actors.mounted_vents().next(),
+            None,
+            "self.actors.mounted_vents().next() must be None"
+        );
     }
 
     fn step(&mut self, row: &TurnRow, content: &VentContent) -> Observed {
@@ -826,8 +834,9 @@ impl SteamProgramVector {
             );
         }
         room.restore_checkpoint(checkpoints.next_if_eq(&steps.len()), &content.programs);
-        assert!(
-            checkpoints.next().is_none(),
+        assert_eq!(
+            checkpoints.next(),
+            None,
             "{} names a missing restore cut",
             self.id
         );

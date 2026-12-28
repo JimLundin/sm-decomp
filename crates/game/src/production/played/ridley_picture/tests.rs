@@ -221,9 +221,9 @@ fn submission_reports_the_attached_role_independently_of_the_budget() {
         Placing::Wrapping,
     );
     let mut batch = super::NmiBatch::default();
-    let other_only = SideDraws::new(vec![capped], None);
+    let other_only = SideDraws::new(Vec::from([capped]), None);
     assert_eq!(super::write_all(&mut batch, &other_only), Ok(None));
-    let with_door = SideDraws::new(vec![capped], Some(attached));
+    let with_door = SideDraws::new(Vec::from([capped]), Some(attached));
     assert_eq!(super::write_all(&mut batch, &with_door), Ok(Some(2..3)));
     assert_eq!(batch.sprites, render::budget::SlotsUsed(3));
     let [first, second, third, ..] = &batch.oam.low;

@@ -456,7 +456,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
                         sprite: player::pose::Sprite::Plain,
                     },
                     clip: player::appearance::Clip::new(
-                        types::program::Program(vec![
+                        types::program::Program(Vec::from([
                             player::appearance::AppearanceProgram::show(
                                 player::appearance::Hold::new(4).unwrap(),
                                 None,
@@ -464,7 +464,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
                             types::program::Step::Family(player::appearance::Control::Again(
                                 player::appearance::Step::FIRST,
                             )),
-                        ]),
+                        ])),
                         player::appearance::ClipMarks::default(),
                     ),
                 })
@@ -1449,7 +1449,11 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
     let placed = load(Area::Ceres, HazePlacement::Ceres, Some(ridley), &progress);
     assert_eq!(placed.passage.room.entry.haze, Haze::Ordinary);
     assert_eq!(placed.station.stage, Stage::Calm);
-    assert!(placed.station.actors.last_ridley().is_some());
+    assert_ne!(
+        placed.station.actors.last_ridley(),
+        None,
+        "placed.station.actors.last_ridley() must not be None"
+    );
 
     let escaping = load(Area::Ceres, HazePlacement::Ceres, None, &progress);
     assert_eq!(escaping.passage.room.entry.haze, Haze::Ordinary);
@@ -1459,7 +1463,11 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
     defeated.defeated[Area::Ceres].insert(BossKind::MainBoss);
     let cleared = load(Area::Ceres, HazePlacement::Ceres, Some(ridley), &defeated);
     assert_eq!(cleared.passage.room.entry.haze, Haze::Red);
-    assert!(cleared.station.actors.last_ridley().is_none());
+    assert_eq!(
+        cleared.station.actors.last_ridley(),
+        None,
+        "cleared.station.actors.last_ridley() must be None"
+    );
 
     let elsewhere = load(Area::Brinstar, HazePlacement::None, None, &defeated);
     assert_eq!(elsewhere.passage.room.area, Area::Brinstar);
