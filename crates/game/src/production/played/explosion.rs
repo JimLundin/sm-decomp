@@ -119,12 +119,12 @@ impl State {
         }
         let (advance, frames) = match cut {
             Cut::Unfinished => (FrameAdvance::Unfinished, 0),
-            Cut::Finished { music, frames } => (
+            &Cut::Finished { ref music, frames } => (
                 FrameAdvance::Finished {
-                    completed: CompletedFrames::new(u16::from(*frames)).ok_or(Fault::State)?,
+                    completed: CompletedFrames::new(u16::from(frames)).ok_or(Fault::State)?,
                     music,
                 },
-                *frames,
+                frames,
             ),
         };
         let mut next = self.clone();

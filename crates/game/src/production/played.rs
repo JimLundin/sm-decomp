@@ -707,8 +707,8 @@ impl State {
             start,
             track,
         };
-        let samus = &mut candidate.movement;
-        let Some(lock) = play::late_room_reach(&self.samus.movement, *samus, &mut owner)? else {
+        let moved = candidate.movement;
+        let Some(lock) = play::late_room_reach(&self.samus.movement, moved, &mut owner)? else {
             return Ok(None);
         };
         let clip = match lock.animation {
@@ -724,7 +724,7 @@ impl State {
             clip,
         };
         let her = &mut candidate.player.report;
-        her.reach_elevator(samus, reach, &content.appearance)
+        her.reach_elevator(&mut candidate.movement, reach, &content.appearance)
             .map_err(|player::appearance::MissingClip(figure)| {
                 Fault::Player(player::Unplayed::Clip(figure))
             })?;

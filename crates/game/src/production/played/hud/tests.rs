@@ -93,10 +93,15 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
             ..clock()
         };
         let _ = frame_of_play(&mut played, clock, &hud_frame());
-        let Countdown::Begun(after) = played.hud.countdown else {
-            panic!("the countdown stays begun");
-        };
-        assert_eq!(after.time_left.hundredths(), left);
+        assert_eq!(
+            played.hud.countdown,
+            Countdown::Begun(BegunCountdown {
+                time_left: TimeLeft::in_hundredths(left).unwrap(),
+                age: CountdownAge::new(17).unwrap(),
+                ..begun
+            }),
+            "the countdown stays begun"
+        );
     }
 }
 
