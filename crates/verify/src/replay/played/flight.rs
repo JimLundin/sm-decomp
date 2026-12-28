@@ -764,15 +764,15 @@ impl Run {
 }
 
 const fn work_counts(report: Option<&FlightReport>) -> ModelWork {
-    let Some(present) = report else {
-        return ModelWork::FlightToCeres {
+    match report {
+        Some(present) => ModelWork::FlightToCeres {
+            sprites_drawn: present.sprite_frame.writes.len(),
+            music_requests: present.music.len(),
+        },
+        None => ModelWork::FlightToCeres {
             sprites_drawn: 0,
             music_requests: 0,
-        };
-    };
-    ModelWork::FlightToCeres {
-        sprites_drawn: present.sprite_frame.writes.len(),
-        music_requests: present.music.len(),
+        },
     }
 }
 
@@ -1223,21 +1223,26 @@ enum SpriteMotion {
 }
 
 fn sprite(wram: &[u8], at: usize, motion: SpriteMotion) -> Result<Option<Sprite>, Outcome> {
-    let slot = |table| slot_word(wram, table, at);
-    if slot(SPRITE_LIST)? == 0 {
-        return Ok(None);
+    if slot_word(wram, SPRITE_LIST, at)? == 0 {
+        Ok(None)
+    } else {
+        listed_sprite(wram, at, motion).map(Some)
     }
+}
+
+fn listed_sprite(wram: &[u8], at: usize, motion: SpriteMotion) -> Result<Sprite, Outcome> {
+    let slot = |table| slot_word(wram, table, at);
     let part = |whole, fraction| -> Result<i64, Outcome> {
         Ok(fixed(types::fixed(Wrapping(slot(whole)?), slot(fraction)?)))
     };
-    Ok(Some(Sprite {
+    Ok(Sprite {
         x: part(SPRITE_X, SPRITE_X_FRACTION)?,
         y: part(SPRITE_Y, SPRITE_Y_FRACTION)?,
         speed: match motion {
             SpriteMotion::Rushing => Some(i64::from(slot(SPRITE_SPEED)?.cast_signed())),
             SpriteMotion::Placed => None,
         },
-    }))
+    })
 }
 
 fn sprites(wram: &[u8], phase: SpritePhase) -> Result<Sprites, Outcome> {

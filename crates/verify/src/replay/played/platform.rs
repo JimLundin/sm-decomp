@@ -95,14 +95,15 @@ pub(crate) fn room_load_left(record: &FrameRecord) -> Result<Option<RoomLoadLeft
             },
         )
     };
-    if read(0x0998)? != 11 {
-        return Ok(None);
+    if read(0x0998)? == 11 {
+        Ok(match read(0x099c)? {
+            0xe38e | 0xe3c0 => Some(RoomLoadLeft::Tiles),
+            0xe4a9 => Some(RoomLoadLeft::Contents),
+            _ => None,
+        })
+    } else {
+        Ok(None)
     }
-    Ok(match read(0x099c)? {
-        0xe38e | 0xe3c0 => Some(RoomLoadLeft::Tiles),
-        0xe4a9 => Some(RoomLoadLeft::Contents),
-        _ => None,
-    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -272,21 +273,22 @@ mod tests;
 
 #[cfg(test)]
 pub(crate) fn shaft_background(record: &FrameRecord, doors: &Doors) -> ShaftBackground {
-    if !is_fetch_active(doors) {
-        return ShaftBackground::Pending;
-    }
-    match record.nmi().map(|nmi| nmi.interrupted_pc) {
-        Some(0x0082_e06b | 0x0082_e06e)
-            if matches!(
-                word(&record.wram, source::DOOR_VRAM_UPDATE_DEST),
-                Ok(0x5880)
-            ) =>
-        {
-            ShaftBackground::EffectsPrepared
+    if is_fetch_active(doors) {
+        match record.nmi().map(|nmi| nmi.interrupted_pc) {
+            Some(0x0082_e06b | 0x0082_e06e)
+                if matches!(
+                    word(&record.wram, source::DOOR_VRAM_UPDATE_DEST),
+                    Ok(0x5880)
+                ) =>
+            {
+                ShaftBackground::EffectsPrepared
+            }
+            Some(0x0082_e591) => ShaftBackground::EffectsTransferred,
+            Some(0x0082_e526 | 0x0082_e529) => ShaftBackground::BackgroundTransferred,
+            _ => ShaftBackground::Pending,
         }
-        Some(0x0082_e591) => ShaftBackground::EffectsTransferred,
-        Some(0x0082_e526 | 0x0082_e529) => ShaftBackground::BackgroundTransferred,
-        _ => ShaftBackground::Pending,
+    } else {
+        ShaftBackground::Pending
     }
 }
 
@@ -356,13 +358,24 @@ fn compare_shaft_hud_backdrop(
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let video = &room.video;
     let setup = crate::replay::shaft_entry::observed(record)?.view;
     let display = crate::ppu::registers(&record.ppu);
-    if !super::cinematic::lit(&display) || !display.main_screen.contains(Layer::Bg2) {
-        return Ok(());
+    if super::cinematic::lit(&display) && display.main_screen.contains(Layer::Bg2) {
+        compare_lit_backdrop(room, record, setup.room.split, cut)
+    } else {
+        Ok(())
     }
-    let ViewSplit::HudAbove(ScreenLines(rows)) = setup.room.split else {
+}
+
+fn compare_lit_backdrop(
+    room: &RoomVideo,
+    record: &FrameRecord,
+    split: ViewSplit,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let video = &room.video;
+    let display = crate::ppu::registers(&record.ppu);
+    let ViewSplit::HudAbove(ScreenLines(rows)) = split else {
         return Err(data_failure(Some(cut), "shaft HUD backdrop aperture"));
     };
     let mode = HUD_DRAW_MODE
