@@ -172,12 +172,14 @@ impl BeamPalettes {
     pub fn insert(&mut self, mut row: BeamColours) -> Result<(), DuplicateBeamPalette> {
         row.switched_on.remove(Beam::Charge);
         let entry = &mut self.by_beam[BeamPaletteKey::from(&row.switched_on)];
-        if entry.is_some() {
-            return Err(DuplicateBeamPalette(row.switched_on));
+        match entry {
+            Some(_) => Err(DuplicateBeamPalette(row.switched_on)),
+            None => {
+                let _ = entry.insert(self.rows.len());
+                self.rows.push(row);
+                Ok(())
+            }
         }
-        *entry = Some(self.rows.len());
-        self.rows.push(row);
-        Ok(())
     }
 
     pub fn colours_mut(&mut self) -> impl Iterator<Item = &mut SeenColours> {

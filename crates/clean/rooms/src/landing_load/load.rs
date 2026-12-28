@@ -64,17 +64,30 @@ impl LandingLoadState {
         content: &LandingContent,
         stored: &EnumMap<Area, ExploredMap>,
     ) -> Opening {
-        if self.destination != NamedStart::LandingSite {
-            return Opening::OtherLoad;
-        }
-        if self.phase != LoadPhase::Pending
-            || required_map_cells(rules.first_map) != Some(self.first_map.cells().len())
-            || required_map_cells(rules.second_map) != Some(self.second_map.cells().len())
-        {
-            Opening::Refused
+        if self.destination == NamedStart::LandingSite {
+            self.open_landing_site(rules, content, stored)
         } else {
-            self.begin(rules, content, stored)
+            Opening::OtherLoad
         }
+    }
+
+    fn open_landing_site(
+        &mut self,
+        rules: &Rules,
+        content: &LandingContent,
+        stored: &EnumMap<Area, ExploredMap>,
+    ) -> Opening {
+        if self.can_begin(rules) {
+            self.begin(rules, content, stored)
+        } else {
+            Opening::Refused
+        }
+    }
+
+    fn can_begin(&self, rules: &Rules) -> bool {
+        self.phase == LoadPhase::Pending
+            && required_map_cells(rules.first_map) == Some(self.first_map.cells().len())
+            && required_map_cells(rules.second_map) == Some(self.second_map.cells().len())
     }
 
     fn begin(
