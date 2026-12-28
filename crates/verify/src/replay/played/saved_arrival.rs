@@ -186,9 +186,8 @@ fn split_dispatch(production: &Production, first: FirstCut<'_>, end: front_end::
         split.advance(SceneFrame::SavedArrival(first).into()).err(),
         Some(game::production::ProductionFault::WrongScope)
     );
-    assert_eq!(
-        split.save().unwrap(),
-        saved,
+    assert!(
+        split.save().unwrap() == saved,
         "restoration must preserve the saved checkpoint"
     );
     let retired = split.advance_front_end(end).expect("missing retirement");
@@ -210,15 +209,15 @@ fn held_dispatch(production: &Production) -> Production {
 }
 
 fn retired_dispatch(whole: &Production, mut split: Production, end: front_end::Cut<'_>) {
-    assert_eq!(*whole, split, "split dispatch must commit the same world");
+    assert!(*whole == split, "split dispatch must commit the same world");
     assert_eq!(
         split.advance(SceneFrame::FrontEnd(end).into()).err(),
         Some(game::production::ProductionFault::Unsupported(
             game::production::Unsupported::FrontEnd(front_end::Fault::ModeEnd)
         ))
     );
-    assert_eq!(
-        *whole, split,
+    assert!(
+        *whole == split,
         "the outgoing screen cannot run after dispatch"
     );
 }
@@ -305,8 +304,8 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() -> Result<(), Outcome
         "reloaded energy matches the saved control"
     );
     assert_eq!(loaded.profile.controls, invented.profile.controls);
-    assert_eq!(
-        loaded.progress.stations, invented.progress.stations,
+    assert!(
+        loaded.progress.stations == invented.progress.stations,
         "reloaded stations match the saved control"
     );
     Ok(())
@@ -491,8 +490,8 @@ fn selected(
             "the independently read slot must be usable",
         ));
     };
-    assert_eq!(
-        pending.start.run, decoded,
+    assert!(
+        pending.start.run == decoded,
         "saved payload at the Options report"
     );
     let battery_image = cartridge(production).image(&content.cartridge_format);
@@ -515,9 +514,8 @@ fn selected(
         },
         ..copied
     };
-    assert_eq!(
-        cartridge(production).started(),
-        Some(&expected),
+    assert!(
+        cartridge(production).started() == Some(&expected),
         "saved effective settings"
     );
     if language == LanguageChoice::Keep {
@@ -548,9 +546,8 @@ fn assert_duplicate_battery(
             scenes::cut::CutEnd::Finished,
         )
         .unwrap();
-    assert_eq!(
-        &duplicate.image(&content.cartridge_format),
-        battery_image,
+    assert!(
+        &duplicate.image(&content.cartridge_format) == battery_image,
         "the duplicate fixture has the same battery image"
     );
     tests::diagnostic("SAVED ARRIVAL duplicate control has identical battery image");
@@ -566,10 +563,9 @@ fn first_room(
     let mut restored = production
         .restore_from(&production.save().unwrap())
         .unwrap();
-    assert_eq!(&restored, production, "saved pending checkpoint");
-    assert_eq!(
-        production.state().video.as_ref().unwrap().image(),
-        saved.inherited_video.as_ref(),
+    assert!(&restored == production, "saved pending checkpoint");
+    assert!(
+        production.state().video.as_ref().unwrap().image() == saved.inherited_video.as_ref(),
         "saved pending video equals the inherited image"
     );
     let before_clock = production.state().frame_clock.unwrap();
@@ -590,15 +586,17 @@ fn first_room(
         Some(game::production::ProductionFault::WrongScope),
         "saved cartridge format must match"
     );
-    assert_eq!(&restored, production, "saved format refusal keeps pending");
+    assert!(
+        &restored == production,
+        "saved format refusal keeps pending"
+    );
 
     let out = production.advance(cut.into()).unwrap();
-    assert_eq!(
-        restored.advance(cut.into()).unwrap(),
-        out,
+    assert!(
+        restored.advance(cut.into()).unwrap() == out,
         "saved restored first output"
     );
-    assert_eq!(&restored, production, "saved restored first owner state");
+    assert!(&restored == production, "saved restored first owner state");
     let Some(SceneOutputs::SavedArrival(start)) = out.scene else {
         return Err(data_failure(None, "saved first station request"));
     };
@@ -619,7 +617,7 @@ fn first_room(
     restored = production
         .restore_from(&production.save().unwrap())
         .unwrap();
-    assert_eq!(&restored, production, "saved first room checkpoint");
+    assert!(&restored == production, "saved first room checkpoint");
     Ok(restored)
 }
 
@@ -651,9 +649,8 @@ fn check_first_room(
         before_finished
     );
     assert_eq!(cartridge(production).state.active, Some(saved.run.slot));
-    assert_eq!(
-        cartridge(production).started(),
-        Some(expected),
+    assert!(
+        cartridge(production).started() == Some(expected),
         "saved retained selected run"
     );
     assert_initial_video(production, standard_bg3);
@@ -662,14 +659,12 @@ fn check_first_room(
 
 fn assert_initial_video(production: &Production, standard_bg3: &[u16]) {
     let video = production.state().video.as_ref().unwrap().image();
-    assert_eq!(
-        video.memory.vram.as_slice()[0x7fff],
-        0xbeef,
+    assert!(
+        video.memory.vram.as_slice()[0x7fff] == 0xbeef,
         "saved inherited VRAM"
     );
-    assert_eq!(
-        &video.memory.vram.as_slice()[0x4000..0x4800],
-        standard_bg3,
+    assert!(
+        &video.memory.vram.as_slice()[0x4000..0x4800] == standard_bg3,
         "saved first standard graphics"
     );
     assert_eq!(
@@ -708,11 +703,7 @@ fn assert_loaded_progress(production: &Production, saved: &Selected) {
             Some(&types::StationId(2)),
             "saved visited station"
         );
-        assert_ne!(
-            progress.maps[types::Area::Crateria],
-            session::progress::MapStatus::Unmapped,
-            "saved map"
-        );
+        assert!(progress.maps[types::Area::Crateria].is_known(), "saved map");
     }
 }
 
@@ -739,9 +730,8 @@ fn assert_idle_cartridge(
         ::save_files::PendingAction::Idle,
         "saved pending cartridge work at {cut}"
     );
-    assert_eq!(
-        cartridge(production).image(&content.cartridge_format),
-        saved.battery,
+    assert!(
+        cartridge(production).image(&content.cartridge_format) == saved.battery,
         "saved battery at {cut}"
     );
 }
@@ -788,12 +778,11 @@ fn continue_in_rooms(
         let direct = production
             .advance(work.into())
             .map_err(|_| data_failure(u64::try_from(cut).ok(), "saved room cut refused"))?;
-        assert_eq!(
-            restored.advance(work.into()).unwrap(),
-            direct,
+        assert!(
+            restored.advance(work.into()).unwrap() == direct,
             "saved continuation output at {cut}"
         );
-        assert_eq!(&restored, production, "saved continuation state at {cut}");
+        assert!(&restored == production, "saved continuation state at {cut}");
         let Some(SceneOutputs::Played(out)) = direct.scene else {
             return Err(data_failure(
                 u64::try_from(cut).ok(),
@@ -816,7 +805,10 @@ fn continue_in_rooms(
         assert_idle_cartridge(production, first_cut.content, saved, cut);
         if room_output.opening_hud.is_some() {
             hud_seen = ArrivalHud::Published;
-            assert_eq!(room(production).hud.explored, before_hud, "saved Ceres map");
+            assert!(
+                room(production).hud.explored == before_hud,
+                "saved Ceres map"
+            );
             assert_eq!(
                 room(production).hud.shown.energy,
                 saved.expected.profile.energy.count,

@@ -59,9 +59,8 @@ fn decoded_cartridge_and_import_admit_the_same_production_inputs() {
     let imported = admit(&assets);
     let loaded = data::cache::decode(&data::cache::encode(&assets).unwrap()).unwrap();
     let restored = admit(&loaded);
-    assert_eq!(
-        restored.content(),
-        imported.content(),
+    assert!(
+        restored.content() == imported.content(),
         "decoded room content differs from the initial admission"
     );
     assert_eq!(restored.rules(), imported.rules());
@@ -388,9 +387,8 @@ fn warning_defeat_is_carried_by_production() {
                 &mut rows,
                 Playback::new(ready, ready_controller, COUNTDOWN_START_CUT..=end),
                 |played, cut, _| {
-                    assert_eq!(
-                        played.view()?.progress,
-                        &expected,
+                    assert!(
+                        played.view()?.progress == &expected,
                         "{row} {cut} carried MainBoss"
                     );
                     check_escape_clock(
@@ -404,11 +402,11 @@ fn warning_defeat_is_carried_by_production() {
             )
             .unwrap();
         assert_eq!(result, ReplayStop::expected_end(end - ready_cut), "{row}");
-        assert_eq!(
+        assert!(
             crate::replay::progress::decode(&next.wram)
                 .unwrap()
-                .defeated,
-            native_after.defeated,
+                .defeated
+                == native_after.defeated,
             "{row} 1587 native defeat held"
         );
         diagnostic(&format!(
@@ -1078,13 +1076,12 @@ pub(super) fn restored_shaft(
     let mut restored = carried.restore_from(&carried.save().unwrap()).unwrap();
     enter(&mut carried).unwrap();
     enter(&mut restored).unwrap();
-    assert_eq!(
-        carried, restored,
+    assert!(
+        carried == restored,
         "a restored room must enter the same shaft"
     );
-    assert_eq!(
-        carried.transport(),
-        world.audio.as_deref(),
+    assert!(
+        carried.transport() == world.audio.as_deref(),
         "shaft lost audio at cut {cut}"
     );
     let controls = |production: &Production| {
@@ -1117,7 +1114,7 @@ pub(super) fn restored_shaft(
     };
     let resumed = Production::restore(&carried.save().unwrap(), escape_content, escape_rules)
         .expect("shaft lost the expected audio content or camera rule");
-    assert_eq!(carried, resumed, "saved shaft changed at cut {cut}");
+    assert!(carried == resumed, "saved shaft changed at cut {cut}");
     resumed
 }
 
@@ -1322,9 +1319,8 @@ fn ordinary_running_carries_contact_and_first_wrap() {
         (),
         |(), turn, _| {
             let output = turn.advance_checked(&mut run)?;
-            assert_eq!(
-                run.production.transport(),
-                Some(queue.as_ref()),
+            assert!(
+                run.production.transport() == Some(&queue),
                 "lost queued sound at cut {}",
                 turn.cut
             );

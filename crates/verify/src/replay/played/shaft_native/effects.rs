@@ -187,7 +187,7 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     let art = &assets.ceres.graphics.shaft;
     let platform_rom = [0xf918, 0xf91c].map(|address| platform_row(&rom, address));
     let decoded = platform_rom.map(|row| row.map(PlatformTile));
-    assert_eq!(art.platform, decoded, "both platform looks match ROM");
+    assert!(art.platform == decoded, "both platform looks match ROM");
     let beacon = &assets.rooms.actors.beacon;
     let show_beacon = |cut: &FrameRecord, request: Lights| {
         let step = request.beacon.unwrap();
@@ -204,18 +204,11 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
             AlternatingLook::Second => 1,
         };
         let words = platform(after);
-        assert_eq!(
-            words.map(|word| word.to_le_bytes()[0]),
-            platform_rom[asset_index],
-            "platform tiles at {}",
-            after.index
-        );
-        assert_eq!(
-            words.map(|word| word.to_le_bytes()[1]),
-            platform(before).map(|word| word.to_le_bytes()[1]),
-            "platform high bytes at {}",
-            after.index
-        );
+        let matches = words.map(|word| word.to_le_bytes()[0]) == platform_rom[asset_index];
+        assert!(matches, "platform tiles at {}", after.index);
+        let preserved = words.map(|word| word.to_le_bytes()[1])
+            == platform(before).map(|word| word.to_le_bytes()[1]);
+        assert!(preserved, "platform high bytes at {}", after.index);
     };
 
     let mut hall = open_rows(&sources, &lock, HALL).unwrap();
@@ -224,9 +217,8 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     let published = hall.record(240).unwrap();
     let request = lights(&previous).unwrap();
     show_beacon(&actor, request);
-    assert_eq!(
-        platform(&previous),
-        platform(&actor),
+    assert!(
+        platform(&previous) == platform(&actor),
         "interrupted platform tiles"
     );
     show_platform(&actor, &published, request);
