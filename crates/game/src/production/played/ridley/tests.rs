@@ -165,7 +165,12 @@ fn the_run_he_turns_tangible_hits_her_at_his_tails_tip() {
         ..tip
     };
     let RidleyObservation { phase, hit } = ran_by(turning, &her(left_of_it), &mut unlit()).unwrap();
-    assert!(phase.tangible());
+    assert_eq!(
+        phase,
+        RidleyPhase::ReadyToRoar {
+            wait: actors::bosses::ridley::waking::ReadyWait::FULL
+        }
+    );
     assert_eq!(
         hit,
         Some(Hit {

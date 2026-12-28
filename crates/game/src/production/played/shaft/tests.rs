@@ -44,12 +44,16 @@ fn while_the_pad_holds_her_her_moves_and_animation_dont_run_and_it_sets_her_heig
         types::fixed(Wrapping(72), 0)
     );
     assert_eq!(held.samus.appearance, starting_appearance);
-    assert!(
-        held.station.pad_and_cover.holds_her(),
+    assert_eq!(
+        held.station.pad_and_cover.pad_hold(),
+        types::PadHold::Holding,
         "she reaches the floor held"
     );
     let _ = play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
-    assert!(!held.station.pad_and_cover.holds_her());
+    assert_eq!(
+        held.station.pad_and_cover.pad_hold(),
+        types::PadHold::Released
+    );
     assert_eq!(held.samus.movement.position.x, starting_x);
     let _ = play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
     assert!(held.samus.movement.position.x.0 > starting_x.0);
@@ -141,10 +145,11 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
         shaft.palette.current.0.get(first - 1),
         Some(&render::Colour::BLACK)
     );
-    assert!(
+    assert_eq!(
         shaft.palette.current.0[first..first + 6]
             .iter()
-            .all(|colour| colour.bits() == 4)
+            .find(|colour| colour.bits() != 4),
+        None
     );
     assert_eq!(
         shaft.palette.current.0.get(first + 6),
