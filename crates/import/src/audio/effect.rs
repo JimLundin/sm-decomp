@@ -78,8 +78,10 @@ pub(super) fn decode(
         if !ports.insert((alias.group, alias.byte))
             || aliases.insert(name.to_owned(), alias).is_some()
         {
-            return Err(in_cue(cue_fault()));
-        }
+            Err(in_cue(cue_fault()))
+        } else {
+            Ok(())
+        }?;
         let definition = ClipSource { alias, parts };
         let clip =
             library_clip((common, area), definition, resources, &mut used).map_err(in_cue)?;
@@ -136,8 +138,10 @@ fn clip(
             .windows(2)
             .any(|pair| matches!(pair, [first, second] if first >= second))
     {
-        return Err(cue_fault());
-    }
+        Err(cue_fault())
+    } else {
+        Ok(())
+    }?;
 
     let mut end = head;
     let mut parts = Vec::new();

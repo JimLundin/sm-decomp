@@ -215,18 +215,22 @@ impl<'a> SceneReader<'a> {
             || self.value(0xcb73)? != 0xa918
             || self.value(0xcb91)? != 0xb33e
         {
-            return Err(self
+            Err(self
                 .read
                 .record("discovery hatch markers")
-                .refused(Why::Layout));
-        }
+                .refused(Why::Layout))
+        } else {
+            Ok(())
+        }?;
         let repeats = self.value(0xcb41)?;
-        if !(1..=128).contains(&repeats) {
-            return Err(self
+        if (1..=128).contains(&repeats) {
+            Ok(())
+        } else {
+            Err(self
                 .read
                 .record("discovery rocking repeats")
-                .refused(Why::Range));
-        }
+                .refused(Why::Range))
+        }?;
         let mut rest = Vec::new();
         let rocking = self.frames(0xcb43..0xcb53)?;
         for _ in 0..repeats {
@@ -366,12 +370,14 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
         drawings: SheetBuilder::new(read),
     };
     let home = scene_reader.point(0xa8d6, 0xa8dc)?;
-    if home != scene_reader.point(0xba4c, 0xba52)? {
-        return Err(scene_reader
+    if home == scene_reader.point(0xba4c, 0xba52)? {
+        Ok(())
+    } else {
+        Err(scene_reader
             .read
             .record("discovery egg and baby home")
-            .refused(Why::Layout));
-    }
+            .refused(Why::Layout))
+    }?;
     let hatch = scene_reader.hatch()?;
     let closed = scene_reader.picture(0xcb35)?;
     let spent = scene_reader.picture(0xcb99)?;

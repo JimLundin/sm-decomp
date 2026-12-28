@@ -170,14 +170,16 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
         FOREGROUND,
         |dest, bytes| foreground_patch(transfer_reader, dest, bytes),
     )?;
-    if !sprites
+    if sprites
         .iter()
         .skip(2)
         .zip(&foreground)
         .all(|(sprite, front)| sprite.tiles == front.patch.tiles)
     {
-        return Err(transfer_reader.refused(Why::Layout));
-    }
+        Ok(())
+    } else {
+        Err(transfer_reader.refused(Why::Layout))
+    }?;
     let heading_reader = transfer_reader.record("Ceres warning heading");
     let heading_shape = TransferShape {
         destination: 0x50cb,
@@ -380,8 +382,10 @@ fn english(read: Reader<'_>) -> Result<EnglishScript, Refused> {
         if read.word(RomAddress::new(BANK, cursor))? != ENGLISH_PLACE
             || read.word(RomAddress::new(BANK, add_words(cursor, 2).value.get()))? != destination
         {
-            return Err(read.refused(Why::Layout));
-        }
+            Err(read.refused(Why::Layout))
+        } else {
+            Ok(())
+        }?;
         cursor = add_words(cursor, 4).value.get();
         for (column, &letter) in
             (0..count).zip(read.bytes(RomAddress::new(BANK, cursor), usize::from(count))?)

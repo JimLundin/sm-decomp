@@ -74,8 +74,10 @@ fn opening_selection(rom: Lorom<'_>, selected: RoomId) -> Result<Music, Refused>
             .states()
             .any(|(_, state)| state.music != INHERIT_MUSIC)
         {
-            return Err(selection_fault(id));
-        }
+            Err(selection_fault(id))
+        } else {
+            Ok(())
+        }?;
     }
     Ok(selection)
 }
