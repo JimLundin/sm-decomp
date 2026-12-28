@@ -127,12 +127,12 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
             let replayed = restored
                 .advance(SceneFrame::Departure(&input).into())
                 .unwrap();
-            assert!(
-                replayed == output,
+            assert_eq!(
+                replayed, output,
                 "restored departure publishes the same output"
             );
-            assert!(
-                restored == live,
+            assert_eq!(
+                restored, live,
                 "restored production follows the live departure"
             );
             assert_eq!(live.video().unwrap().memory.vram.as_slice()[word], changed);
@@ -217,17 +217,19 @@ fn check_dispatch_owners(
         };
         assert_eq!(station.model.carried.palette.0[slot].bits(), expected);
         assert_eq!(production.world().frame_clock, Some(clock));
-        assert!(
-            production.world().progress.as_ref() == Some(&saved_progress),
+        assert_eq!(
+            production.world().progress.as_ref(),
+            Some(&saved_progress),
             "station dispatch preserves progress"
         );
-        assert!(
-            production.world().cartridge.as_deref() == Some(saved_cartridge.as_ref()),
-            "station dispatch preserves the cartridge",
+        assert_eq!(
+            production.world().cartridge.as_deref(),
+            Some(saved_cartridge.as_ref()),
+            "station dispatch preserves the cartridge"
         );
     }
-    assert!(
-        live == restored,
+    assert_eq!(
+        live, restored,
         "restored station dispatch matches live production"
     );
     Ok(())
@@ -292,8 +294,9 @@ pub(super) fn check_native_publication_rollback(
         refused.save().map_err(fail)? == before,
         "refused cut {cut} changed checkpoint"
     );
-    assert!(
-        refused.world() == live.world(),
+    assert_eq!(
+        refused.world(),
+        live.world(),
         "refused cut {cut} changed world"
     );
 
@@ -308,13 +311,14 @@ pub(super) fn check_native_publication_rollback(
         .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
     let wanted = direct.advance(frame.into()).unwrap();
     let retried_output = retried.advance(frame.into()).unwrap();
-    assert!(retried_output == wanted, "retried publication at {cut}");
-    assert!(retried.world() == direct.world(), "retried world at {cut}");
+    assert_eq!(retried_output, wanted, "retried publication at {cut}");
+    assert_eq!(retried.world(), direct.world(), "retried world at {cut}");
     let checkpoint = retried.save().map_err(fail)?;
     let resumed = Production::restore(&checkpoint, direct.content().clone(), Rules::default())
         .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
-    assert!(
-        resumed.world() == direct.world(),
+    assert_eq!(
+        resumed.world(),
+        direct.world(),
         "retried checkpoint at {cut}"
     );
     let Some(game::production::escape_departure::Output::Blackout(output)) = wanted.escape() else {

@@ -3703,12 +3703,14 @@ fn damage_and_holds_accept_zero_and_the_signed_nonnegative_limit() {
         min: 0,
         max: 32767,
     };
-    assert!(
-        Damage::try_from(32768).as_ref().err() == Some(&expected),
+    assert_eq!(
+        Damage::try_from(32768).as_ref().err(),
+        Some(&expected),
         "Damage refusal did not report the expected range"
     );
-    assert!(
-        FrameHold::try_from(32768).as_ref().err() == Some(&expected),
+    assert_eq!(
+        FrameHold::try_from(32768).as_ref().err(),
+        Some(&expected),
         "FrameHold refusal did not report the expected range"
     );
 }

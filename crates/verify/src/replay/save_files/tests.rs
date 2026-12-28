@@ -82,8 +82,9 @@ fn boot_memory_test_writes_the_battery_the_record_holds() {
         (271, Input::Boot),
     ] {
         let output = advance(&mut state, &format, input).unwrap();
-        assert!(
-            output.image == battery(cut),
+        assert_eq!(
+            output.image,
+            battery(cut),
             "save-files.battery differs at cut {cut}"
         );
     }

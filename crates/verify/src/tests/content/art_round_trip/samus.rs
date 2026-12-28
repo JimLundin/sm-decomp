@@ -161,10 +161,10 @@ pub(super) fn compare(
         .enumerate()
     {
         let TileSource { first, second } = TileSource::read(rom, pointer);
-        assert!(
-            *source == first.address,
+        assert_eq!(
+            *source, first.address,
             "{} Samus ordinary source {id}",
-            check.path,
+            check.path
         );
         video.batch.samus_tiles.top = Some(TilesId(u16::try_from(id).unwrap()));
         video.transfer_samus_tiles(uploads).unwrap();

@@ -692,12 +692,12 @@ fn checked_discovery_room<'a>(
         || previous_visibility == scenes::intro::state::FightVisibility::InFront
     {
         let (centre, pad) = intro_rooms::discovery_actor(&current.wram).unwrap();
-        assert!(
-            room.actor.samus.movement.position == centre,
+        assert_eq!(
+            room.actor.samus.movement.position, centre,
             "discovery room position at {cut}"
         );
-        assert!(
-            room.actor.carry.demo == pad,
+        assert_eq!(
+            room.actor.carry.demo, pad,
             "discovery demo controls at {cut}"
         );
     }
@@ -764,10 +764,7 @@ fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end
         Some(expected.movement.pose),
         "the running pose proposal stays pending at {cut}"
     );
-    assert!(
-        carried == expected,
-        "remaining player state carries at {cut}"
-    );
+    assert_eq!(carried, expected, "remaining player state carries at {cut}");
     assert_eq!(
         active_actor.shots.cooldown,
         ShotCooldown(1),

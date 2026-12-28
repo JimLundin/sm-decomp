@@ -139,9 +139,9 @@ fn every_loaded_doorway_preserves_its_arrival_content() {
         };
         let [_, _, _, way, _, _, x, y, speed_low, speed_high]: [u8; 10] =
             header.try_into().unwrap();
-        assert!(direction == way % 4, "{id:?}: way");
-        assert!(held.view.x.0 == x, "{id:?}: view.x");
-        assert!(held.view.y.0 == y, "{id:?}: view.y");
+        assert_eq!(direction, way % 4, "{id:?}: way");
+        assert_eq!(held.view.x.0, x, "{id:?}: view.x");
+        assert_eq!(held.view.y.0, y, "{id:?}: view.y");
         let speed = i16::from_le_bytes([speed_low, speed_high]);
         let same_speed = match (held.speed, speed < 0) {
             (Some(current), _) => i64::from(current.0) == i64::from(speed) * 256,
@@ -282,9 +282,10 @@ fn each_room_holds_what_the_decoder_reads() {
         for ((place, (index, state)), held) in decoded.states().enumerate().zip(&places) {
             assert_eq!(usize::from(index.0), place);
             let version = room.version(place).unwrap();
-            assert!(
-                room.level(place).unwrap() == state.layers.layer1,
-                "{id:?}: version {place} level",
+            assert_eq!(
+                room.level(place).unwrap(),
+                state.layers.layer1,
+                "{id:?}: version {place} level"
             );
             assert_eq!(&version.plms, &state.plms);
             assert_eq!(

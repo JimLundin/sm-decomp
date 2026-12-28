@@ -208,7 +208,7 @@ fn reject_pack_edits(run: &mut Production, pack: &Pack) {
         run.switch_look(Some(&wrong)),
         Err(Fault::UnknownFigure("missing".into()))
     );
-    assert!(*run == before, "a refused pack changed the admitted game");
+    assert_eq!(*run, before, "a refused pack changed the admitted game");
 }
 
 #[test]
@@ -294,5 +294,5 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
     }
     assert!((1..16).contains(&differences));
     other.switch_look(None).unwrap();
-    assert!(other == plain, "switching back must restore the base look");
+    assert_eq!(other, plain, "switching back must restore the base look");
 }

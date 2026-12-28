@@ -119,7 +119,7 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
         let live = crate::ppu::registers(&record.ppu);
         let crate::replay::compare::ObservationLanes { expected, actual } =
             affine_publication(record, &live)?;
-        assert!(expected == actual, "reference at {}", record.index);
+        assert_eq!(expected, actual, "reference at {}", record.index);
         let stale = Registers {
             mode7: Mode7 {
                 matrix: [0; 4],
@@ -139,8 +139,8 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
         expected,
         actual: repeated_picture,
     } = affine_publication(&entry, &repeated)?;
-    assert!(
-        expected == repeated_picture,
+    assert_eq!(
+        expected, repeated_picture,
         "a wrapped identity ignores its pivot"
     );
 
@@ -153,7 +153,7 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
         expected: expected_shaft,
         actual,
     } = affine_publication(&shaft, &first_sample)?;
-    assert!(expected_shaft == actual, "unused physical pivot bits");
+    assert_eq!(expected_shaft, actual, "unused physical pivot bits");
     let live = with_affine_centre(
         first_sample,
         first_sample.mode7.centre.map(|axis| axis ^ 0x0020),

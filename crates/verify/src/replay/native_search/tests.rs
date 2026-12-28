@@ -159,12 +159,13 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
                 ..
             } if cut == named.end.cut_inclusive
         ));
-        assert!(
-            admitted.production == baseline.production,
+        assert_eq!(
+            admitted.production, baseline.production,
             "complete native production equality"
         );
-        assert!(
-            retained(&admitted.actual) == retained(&baseline.actual),
+        assert_eq!(
+            retained(&admitted.actual),
+            retained(&baseline.actual),
             "complete native output equality"
         );
         assert!(retained(&admitted.actual).is_some());
@@ -268,12 +269,13 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
             ..
         }) if cut == case.end.cut_inclusive
     ));
-    assert!(
-        production == before,
+    assert_eq!(
+        production, before,
         "atomic complete native production retention"
     );
-    assert!(
-        retained == Some(output),
+    assert_eq!(
+        retained,
+        Some(output),
         "atomic complete native output retention"
     );
 }
@@ -310,8 +312,8 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
         Err(compare::CompareFault::Difference(field)) if field.strip_prefix("movement.inside") == Some(".count")
     ));
     omitted.inside.clone_from(&vanilla.inside);
-    assert!(
-        &omitted == vanilla,
+    assert_eq!(
+        &omitted, vanilla,
         "cell-only fault preserves remaining complete native output"
     );
 }

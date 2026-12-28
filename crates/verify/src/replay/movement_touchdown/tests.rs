@@ -62,8 +62,9 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
                 Unsupported::MovementTouchdownCurrent
             ))
         );
-        assert!(
-            admitted.production.save().unwrap() == before,
+        assert_eq!(
+            admitted.production.save().unwrap(),
+            before,
             "incoherent figure rolled back"
         );
         let _ = inputs
@@ -71,17 +72,17 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
             .unwrap();
         let saved = admitted.production.save().unwrap();
         let mut restored = admitted.production.restore_from(&saved).unwrap();
-        assert!(
-            restored == admitted.production,
+        assert_eq!(
+            restored, admitted.production,
             "complete post-opportunity restore"
         );
         let direct = admitted
             .production
             .advance(opportunity(&inputs, asking).into());
         let resumed = restored.advance(opportunity(&inputs, asking).into());
-        assert!(direct == resumed, "restored and direct next frames agree");
-        assert!(
-            restored == admitted.production,
+        assert_eq!(direct, resumed, "restored and direct next frames agree");
+        assert_eq!(
+            restored, admitted.production,
             "restored and direct owners agree"
         );
     }

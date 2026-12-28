@@ -138,8 +138,9 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
             reveals += 1;
         }
         for start in STRIP_STARTS {
-            assert!(
-                video.memory.vram.as_slice()[span(start)] == record.vram[span(start)],
+            assert_eq!(
+                video.memory.vram.as_slice()[span(start)],
+                record.vram[span(start)],
                 "ribs strip at fight cut {cut}, VRAM {start:#06x}"
             );
             retain_omission(
@@ -255,8 +256,9 @@ fn check_first_reveal(
     }
     assert_eq!((cut, revealed), (FIRST_REVEAL, RibLook::Closed));
     for start in STRIP_STARTS {
-        assert!(
-            video.memory.vram.as_slice()[span(start)] == native[span(start)],
+        assert_eq!(
+            video.memory.vram.as_slice()[span(start)],
+            native[span(start)],
             "doorway picture already shows the first reveal at {start:#06x}"
         );
     }

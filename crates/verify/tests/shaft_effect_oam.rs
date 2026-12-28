@@ -44,11 +44,11 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
         first_sprite.attributes,
     ];
     assert_eq!(batch.sprites.0, 1);
-    assert!(prefix == actor.wram[0x0370..0x0374], "prepared OAM");
+    assert_eq!(prefix, actor.wram[0x0370..0x0374], "prepared OAM");
     let pending = prefix != actor.oam[..4];
     assert!(pending, "publication is still waiting");
-    assert!(prefix == published.oam[..4], "published OAM");
+    assert_eq!(prefix, published.oam[..4], "published OAM");
     let high = batch.oam.high[0] & 3;
-    assert!(high == actor.wram[0x0570] & 3, "prepared high OAM");
-    assert!(high == published.oam[0x0200] & 3, "published high OAM");
+    assert_eq!(high, actor.wram[0x0570] & 3, "prepared high OAM");
+    assert_eq!(high, published.oam[0x0200] & 3, "published high OAM");
 }

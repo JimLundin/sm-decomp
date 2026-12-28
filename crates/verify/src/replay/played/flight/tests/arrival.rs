@@ -159,7 +159,7 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
             let _ = fresh.advance(input.into()).unwrap();
             if cut == 191 {
                 let held = &movie.samples[&8506].as_ref().unwrap().saved;
-                assert!(fresh.save().unwrap() == *held, "pending room");
+                assert_eq!(fresh.save().unwrap(), *held, "pending room");
                 fresh = Production::start(
                     &fixture.content.assets,
                     game::production::played::front_end::Rules::REFERENCE,
@@ -181,8 +181,9 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
         UNFILLED.map(|slot| colour(ready.video.video.memory.cgram[slot].0)),
         dark
     );
-    assert!(
-        fresh.save().unwrap() == movie.samples[&8507].as_ref().unwrap().saved,
+    assert_eq!(
+        fresh.save().unwrap(),
+        movie.samples[&8507].as_ref().unwrap().saved,
         "published room"
     );
     Ok(())

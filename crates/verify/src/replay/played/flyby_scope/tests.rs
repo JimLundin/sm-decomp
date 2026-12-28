@@ -59,13 +59,14 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
                     |_, _, _| Ok(()),
                 )
                 .unwrap();
-            assert!(
-                *resumed.view().unwrap().state == settled,
+            assert_eq!(
+                *resumed.view().unwrap().state,
+                settled,
                 "{row} restored flyby state at {cut}"
             );
-            assert!(
-                ridley::flyby::published(&resumed.view().unwrap().video.video).unwrap()
-                    == settled_drawing,
+            assert_eq!(
+                ridley::flyby::published(&resumed.view().unwrap().video.video).unwrap(),
+                settled_drawing,
                 "{row} restored flyby drawing at {cut}"
             );
         }
@@ -97,12 +98,13 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
                 "{row} first warning turn"
             );
         }
-        assert!(
-            restored.view().unwrap().state == live.view().unwrap().state,
+        assert_eq!(
+            restored.view().unwrap().state,
+            live.view().unwrap().state,
             "{row} restored warning state"
         );
-        assert!(
-            restored.warning_picture == live.warning_picture,
+        assert_eq!(
+            restored.warning_picture, live.warning_picture,
             "{row} restored warning picture"
         );
     }

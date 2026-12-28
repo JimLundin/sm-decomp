@@ -495,9 +495,10 @@ fn vanilla_import_reconstructs_every_imported_field_without_printing_content() {
     let imported = import(rom).unwrap();
     let power = &imported.content.power;
     let descriptor = source_word(rom, 0x93, 0x83c1).unwrap();
-    assert!(imported.places.clips.len() == 11, "complete clip coverage");
-    assert!(
-        power.damage.get() == source_word(rom, 0x93, descriptor).unwrap(),
+    assert_eq!(imported.places.clips.len(), 11, "complete clip coverage");
+    assert_eq!(
+        power.damage.get(),
+        source_word(rom, 0x93, descriptor).unwrap(),
         "damage"
     );
     check_clips(rom, &imported, descriptor);
@@ -545,11 +546,12 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
             )
             .unwrap(),
         };
-        assert!(
-            places.frames.first().copied() == Some(expected_start),
+        assert_eq!(
+            places.frames.first().copied(),
+            Some(expected_start),
             "heading clip identity"
         );
-        assert!(clip.frames.len() == places.frames.len(), "frame coverage");
+        assert_eq!(clip.frames.len(), places.frames.len(), "frame coverage");
         for (frame, &pointer) in clip.frames.iter().zip(&places.frames) {
             let source = rom.read(Place::new(0x93, pointer), 8).unwrap();
             let picture = imported.places.pictures[usize::from(frame.picture.0)];
@@ -563,8 +565,9 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
                 ClipId::Impact => 6,
                 ClipId::Flight(_) => 8,
             };
-            assert!(
-                source[..observed] == rebuilt[..observed],
+            assert_eq!(
+                source[..observed],
+                rebuilt[..observed],
                 "clip frame reconstruction"
             );
             check_trail(
@@ -579,7 +582,7 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
 
 fn check_trail(rom: Lorom<'_>, trail: TrailAppearance, id: ClipId) {
     match id {
-        ClipId::Impact => assert!(trail == TrailAppearance::Inactive, "impact appearance"),
+        ClipId::Impact => assert_eq!(trail, TrailAppearance::Inactive, "impact appearance"),
         ClipId::Flight(heading) => {
             let table = source_word(rom, 0x9b, 0xa4b3).unwrap();
 
@@ -605,25 +608,27 @@ fn check_trail(rom: Lorom<'_>, trail: TrailAppearance, id: ClipId) {
                         .unwrap(),
                 },
             });
-            assert!(trail == expected, "trail origins");
+            assert_eq!(trail, expected, "trail origins");
         }
     }
 }
 
 fn check_clip_end(rom: Lorom<'_>, ending: ClipEnding, places: &ClipPlaces) {
     match ending {
-        ClipEnding::Remove => assert!(
-            source_word(rom, 0x93, places.end).unwrap() == 0x822f,
+        ClipEnding::Remove => assert_eq!(
+            source_word(rom, 0x93, places.end).unwrap(),
+            0x822f,
             "remove ending"
         ),
         ClipEnding::RepeatFrom(from) => {
-            assert!(
-                source_word(rom, 0x93, places.end).unwrap() == 0x8239,
+            assert_eq!(
+                source_word(rom, 0x93, places.end).unwrap(),
+                0x8239,
                 "repeat ending"
             );
-            assert!(
-                source_word(rom, 0x93, advance(places.end, 2).unwrap()).unwrap()
-                    == places.frames[from.index()],
+            assert_eq!(
+                source_word(rom, 0x93, advance(places.end, 2).unwrap()).unwrap(),
+                places.frames[from.index()],
                 "repeat target"
             );
         }
@@ -642,8 +647,8 @@ fn check_muzzles(rom: Lorom<'_>, content: &Content) {
             )
             .unwrap();
         let &[_, _, _, aim, lift, _, _, _]: &[u8; 8] = source.try_into().unwrap();
-        assert!(muzzle.aim == muzzle_aim(aim).unwrap(), "pose aim");
-        assert!(muzzle.lift == lift, "unsigned pose lift");
+        assert_eq!(muzzle.aim, muzzle_aim(aim).unwrap(), "pose aim");
+        assert_eq!(muzzle.lift, lift, "unsigned pose lift");
         let samples = WIRE_HEADINGS.iter().flat_map(
             |&WireHeading {
                  slot: index,
@@ -659,18 +664,18 @@ fn check_muzzles(rom: Lorom<'_>, content: &Content) {
             },
         );
         for (actual, x, y, offset) in samples {
-            assert!(
-                actual.x.to_le_bytes()
-                    == source_word(rom, 0x90, advance(x, offset).unwrap())
-                        .unwrap()
-                        .to_le_bytes(),
+            assert_eq!(
+                actual.x.to_le_bytes(),
+                source_word(rom, 0x90, advance(x, offset).unwrap())
+                    .unwrap()
+                    .to_le_bytes(),
                 "muzzle x"
             );
-            assert!(
-                actual.y.to_le_bytes()
-                    == source_word(rom, 0x90, advance(y, offset).unwrap())
-                        .unwrap()
-                        .to_le_bytes(),
+            assert_eq!(
+                actual.y.to_le_bytes(),
+                source_word(rom, 0x90, advance(y, offset).unwrap())
+                    .unwrap()
+                    .to_le_bytes(),
                 "muzzle y"
             );
         }
@@ -685,7 +690,7 @@ fn check_pictures(rom: Lorom<'_>, imported: &Imported) {
         .zip(&imported.content.power.sheet.sprites)
     {
         let count = usize::from(source_word(rom, 0x93, pointer).unwrap());
-        assert!(count == picture.entries.len(), "picture coverage");
+        assert_eq!(count, picture.entries.len(), "picture coverage");
         let source = rom
             .read(
                 Place::new(0x93, advance(pointer, 2).unwrap()),
@@ -697,14 +702,16 @@ fn check_pictures(rom: Lorom<'_>, imported: &Imported) {
             picture.entries.iter().zip(rows)
         {
             let x = u16::from_le_bytes(sprite.x.to_le_bytes()) & 0x1ff;
-            assert!(x == (u16::from_le_bytes([x_lo, x_hi]) & 0x1ff), "picture x");
-            assert!(
-                (sprite.size == data::spritemap::SpriteSize::Large) == (x_hi & 0x80 != 0),
+            assert_eq!(x, (u16::from_le_bytes([x_lo, x_hi]) & 0x1ff), "picture x");
+            assert_eq!(
+                (sprite.size == data::spritemap::SpriteSize::Large),
+                (x_hi & 0x80 != 0),
                 "picture size"
             );
-            assert!(sprite.y == y, "picture y");
-            assert!(
-                sprite.attributes.word() == u16::from_le_bytes([attributes_lo, attributes_hi]),
+            assert_eq!(sprite.y, y, "picture y");
+            assert_eq!(
+                sprite.attributes.word(),
+                u16::from_le_bytes([attributes_lo, attributes_hi]),
                 "picture attributes"
             );
         }
