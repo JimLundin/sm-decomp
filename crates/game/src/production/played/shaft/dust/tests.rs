@@ -1,4 +1,4 @@
-use super::{NmiBatch, Placement, WallJumpDustArt, append};
+use super::{DustPlacement, NmiBatch, WallJumpDustArt, append};
 use player::appearance::DustLook;
 
 #[test]
@@ -8,10 +8,10 @@ fn clipped_and_held_dust_preserve_the_next_slot_until_a_whole_sprite_uses_it() {
 
     let mut batch = NmiBatch::default();
     let held = batch.clone();
-    append(&mut batch, Placement::None, None).unwrap();
+    append(&mut batch, DustPlacement::None, None).unwrap();
     assert_eq!(batch, held);
 
-    append(&mut batch, Placement::HorizontalOnly { left: 17 }, None).unwrap();
+    append(&mut batch, DustPlacement::HorizontalOnly { left: 17 }, None).unwrap();
     assert_eq!(batch.oam.low[0].x, 17);
     assert_eq!(batch.sprites, held.sprites);
 
@@ -26,7 +26,7 @@ fn clipped_and_held_dust_preserve_the_next_slot_until_a_whole_sprite_uses_it() {
     };
     append(
         &mut batch,
-        Placement::SmallSprite {
+        DustPlacement::SmallSprite {
             left: 19,
             top: 23,
             look: DustLook::Fourth,

@@ -1,4 +1,3 @@
-use super::Contact;
 use crate::production::played::tests::{content_with, inputs, rules, state};
 use data::assets::art::{Colour, RowColours};
 use data::assets::samus::palettes::SamusPalettes;
@@ -22,7 +21,7 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
         side: Side::Left,
         push: PushFrames::new(5).unwrap(),
     };
-    let contact = Contact {
+    let contact = play::PopulationHit {
         hit,
         worth: types::WholeEnergy::new(15).unwrap(),
     };
