@@ -75,7 +75,14 @@ struct DisplayRecord {
     windows: WindowMask,
     blending: ColourBlending,
     scanning: Scanning,
-    mosaic: (u8, Vec<LayerName>),
+    mosaic: MosaicRecord,
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct MosaicRecord {
+    size: u8,
+    layers: Vec<LayerName>,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -322,7 +329,6 @@ fn layer_names(set: types::Set<Layer>) -> Vec<LayerName> {
 
 fn settings(record: &DisplayRecord) -> DisplaySettings {
     let [small, large] = record.object_sizes;
-    let (mosaic_size, mosaic_layers) = &record.mosaic;
     DisplaySettings {
         brightness: record.light,
         mode: record.mode,
@@ -335,8 +341,8 @@ fn settings(record: &DisplayRecord) -> DisplaySettings {
         blending: record.blending,
         scanning: record.scanning,
         mosaic: Mosaic {
-            size: MosaicSize::new(mosaic_size.to_owned()).unwrap(),
-            layers: layers(mosaic_layers),
+            size: MosaicSize::new(record.mosaic.size).unwrap(),
+            layers: layers(&record.mosaic.layers),
         },
     }
 }
@@ -353,10 +359,10 @@ fn record_of(settings: &DisplaySettings) -> DisplayRecord {
         windows: settings.windows,
         blending: settings.blending,
         scanning: settings.scanning,
-        mosaic: (
-            settings.mosaic.size.get(),
-            layer_names(settings.mosaic.layers),
-        ),
+        mosaic: MosaicRecord {
+            size: settings.mosaic.size.get(),
+            layers: layer_names(settings.mosaic.layers),
+        },
     }
 }
 
