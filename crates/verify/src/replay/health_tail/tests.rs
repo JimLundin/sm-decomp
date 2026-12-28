@@ -82,10 +82,7 @@ fn impact(native: &Path) -> Impact {
         panic!("two actor opportunities");
     };
     assert_ne!(offer.delivery, None, "the offer must deliver");
-    assert_eq!(
-        quiet.delivery, None,
-        "the quiet opportunity must not deliver"
-    );
+    assert!(quiet.delivery.is_none());
     ingress(offer).unwrap()
 }
 
