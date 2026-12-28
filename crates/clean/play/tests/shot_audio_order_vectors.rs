@@ -560,17 +560,9 @@ fn each_constructed_room_sound_turn_goes_to_the_carried_sender() {
         let id = &row.id;
         let sender = sender_before(&bank, row);
         let queued_before = sender.waiting(CueId::ShaftExplosion).unwrap().get();
-        let offers: &[EffectOffer] = if row.cue == Some(RoomCue::Burst) {
-            &[SHAFT]
-        } else {
-            &[]
-        };
+        let offers = crossing_offers(row);
         let room = rooms_report(row);
-        let service = if row.service == Some(SoundService::Service) {
-            AMBIENT_SERVICE
-        } else {
-            NO_SERVICE
-        };
+        let service = crossing_service(row);
         let RoomSoundReport {
             sender: next_sender,
             offers: reports,
@@ -593,18 +585,38 @@ fn each_constructed_room_sound_turn_goes_to_the_carried_sender() {
             );
         }
         if row.service == Some(SoundService::Service) {
-            assert_eq!(
-                next_sender.state().request_lines[SoundGroup::Ambient],
-                Request::Cue(CueId::ShaftExplosion),
-                "{id}: served"
-            );
-            assert_eq!(
-                next_sender.waiting(CueId::ShaftExplosion).unwrap().get(),
-                queued_before.checked_sub(1).unwrap(),
-                "{id}: served once"
-            );
+            assert_served_once(id, &next_sender, queued_before);
         }
     }
+}
+
+fn crossing_offers(row: &RoomSoundVector) -> &[EffectOffer] {
+    if row.cue == Some(RoomCue::Burst) {
+        &[SHAFT]
+    } else {
+        &[]
+    }
+}
+
+fn crossing_service(row: &RoomSoundVector) -> RoomSoundService {
+    if row.service == Some(SoundService::Service) {
+        AMBIENT_SERVICE
+    } else {
+        NO_SERVICE
+    }
+}
+
+fn assert_served_once(id: &str, sender: &EffectSender, queued_before: u8) {
+    assert_eq!(
+        sender.state().request_lines[SoundGroup::Ambient],
+        Request::Cue(CueId::ShaftExplosion),
+        "{id}: served"
+    );
+    assert_eq!(
+        sender.waiting(CueId::ShaftExplosion).unwrap().get(),
+        queued_before.checked_sub(1).unwrap(),
+        "{id}: served once"
+    );
 }
 
 #[test]
@@ -761,14 +773,9 @@ fn passage_cut(doors: Doors, turn_ready: PassageWork, sounds_sent: PassageSounds
     )
 }
 
-fn step_passage_cut(
-    doors: Doors,
-    turn_ready: PassageWork,
-    sounds_sent: PassageSounds,
-    publishes: PassagePublication,
-) -> Exports {
+fn quiet_scene() -> Scene {
     let quiet = Palette([Colour::BLACK; PALETTE_SLOTS]);
-    let scene = Scene {
+    Scene {
         her: Pair { x: ZERO, y: ZERO },
         seen: Pair {
             x: Wrapping(0),
@@ -779,7 +786,16 @@ fn step_passage_cut(
             current: quiet.clone(),
             target: quiet,
         },
-    };
+    }
+}
+
+fn step_passage_cut(
+    doors: Doors,
+    turn_ready: PassageWork,
+    sounds_sent: PassageSounds,
+    publishes: PassagePublication,
+) -> Exports {
+    let scene = quiet_scene();
     let rules = Rules::default();
     let inputs = Inputs {
         play: FrameOfPlay {
@@ -949,6 +965,59 @@ fn quieting_gives_held_drawing_the_new_permission() {
     );
 }
 
+fn overrun_draw(start: &Doors, held: &State, sender: EffectSender) -> EffectSender {
+    let content = WallJump::admitted(held.figure);
+    let pending = step_passage_cut(
+        start.clone(),
+        PassageWork::Pending,
+        PassageSounds::Sent,
+        PassagePublication::Held,
+    );
+    assert_eq!(pending.report.finishing, Finishing::Overrun);
+    let visit = passage_jump_history(start, WorkStart::Began, &pending.report);
+    let draw = PassageRoomSound {
+        actors: PopulationSoundOffers {
+            turns: Vec::from([SHAFT]),
+            ..PopulationSoundOffers::default()
+        },
+        drawing: visit.drawing_sound(held),
+        service: NO_SERVICE,
+    }
+    .run(
+        sender,
+        &pending.report,
+        Some(passage_appearance(held, &content)),
+    )
+    .unwrap();
+    assert_eq!(
+        named(&draw.offers),
+        [Offered::disabled(SHAFT), Offered::disabled(STOP_SPIN)],
+    );
+    assert_eq!(draw.sender.state().current.sounds, Sounds::Disabled);
+    draw.sender
+}
+
+fn quiet_release(start: &Doors, held: &State, sender: EffectSender) -> EffectSender {
+    let content = WallJump::admitted(held.figure);
+    let release = passage_cut(start.clone(), PassageWork::Ready, PassageSounds::Sent);
+    assert_eq!(*release.doors(), Doors::Play);
+    let resumed_visit = passage_jump_history(start, WorkStart::Continues, &release.report);
+    let released = PassageRoomSound {
+        actors: PopulationSoundOffers::default(),
+        drawing: resumed_visit.drawing_sound(held),
+        service: NO_SERVICE,
+    }
+    .run(
+        sender,
+        &release.report,
+        Some(passage_appearance(held, &content)),
+    )
+    .unwrap();
+    assert_eq!(released.offers, []);
+    assert_eq!(released.sender.state().current.sounds, Sounds::Enabled);
+    released.sender
+}
+
 #[test]
 fn last_brightening_draws_on_the_overrun_and_keeps_the_release_continuation_quiet() {
     let bank = effect_bank(EffectOccasion::PassageSpinRestart);
@@ -960,54 +1029,11 @@ fn last_brightening_draws_on_the_overrun_and_keeps_the_release_continuation_quie
         },
     );
     let held = held_after_spin();
-    let content = WallJump::admitted(held.figure);
     let start = final_brightening();
-    let pending = step_passage_cut(
-        start.clone(),
-        PassageWork::Pending,
-        PassageSounds::Sent,
-        PassagePublication::Held,
-    );
-    assert_eq!(pending.report.finishing, Finishing::Overrun);
-    let visit = passage_jump_history(&start, WorkStart::Began, &pending.report);
-    let draw = PassageRoomSound {
-        actors: PopulationSoundOffers {
-            turns: Vec::from([SHAFT]),
-            ..PopulationSoundOffers::default()
-        },
-        drawing: visit.drawing_sound(&held),
-        service: NO_SERVICE,
-    }
-    .run(
-        sender,
-        &pending.report,
-        Some(passage_appearance(&held, &content)),
-    )
-    .unwrap();
-    assert_eq!(
-        named(&draw.offers),
-        [Offered::disabled(SHAFT), Offered::disabled(STOP_SPIN)],
-    );
-    assert_eq!(draw.sender.state().current.sounds, Sounds::Disabled);
-
-    let release = passage_cut(start.clone(), PassageWork::Ready, PassageSounds::Sent);
-    assert_eq!(*release.doors(), Doors::Play);
-    let resumed_visit = passage_jump_history(&start, WorkStart::Continues, &release.report);
-    let released = PassageRoomSound {
-        actors: PopulationSoundOffers::default(),
-        drawing: resumed_visit.drawing_sound(&held),
-        service: NO_SERVICE,
-    }
-    .run(
-        draw.sender,
-        &release.report,
-        Some(passage_appearance(&held, &content)),
-    )
-    .unwrap();
-    assert_eq!(released.offers, []);
-    assert_eq!(released.sender.state().current.sounds, Sounds::Enabled);
+    let drawn = overrun_draw(&start, &held, sender);
+    let released = quiet_release(&start, &held, drawn);
     let later = ordinary_held_offers(
-        released.sender,
+        released,
         RoomPlayerAdmission {
             lock: RoomLock::Open,
             pad: PadHold::Holding,
@@ -1022,21 +1048,39 @@ fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
     let bank = effect_bank(EffectOccasion::PassageSpinRestart);
     let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
     let held = held_wall_jump();
-    let content = WallJump::admitted(held.figure);
     let progress = held.appearance.animation.progress;
     assert_eq!(progress.step(), WALL_SCREW_START);
     assert_eq!(progress.time_left(), Frames::NONE);
-    let appearance = || Some(passage_appearance(&held, &content));
 
+    let entry = quieting_entry(&sender, &held);
+    assert_waiting_quiet(&entry, &held);
+
+    let saved = toml::to_string(entry.sender.state()).unwrap();
+    let checkpoint = toml::from_str(&saved).unwrap();
+    let restored_sender = EffectSender::restore(&bank, checkpoint).unwrap();
+    assert_eq!(restored_sender.state().current.sounds, Sounds::Disabled);
+
+    let pending = pending_quiet(&restored_sender, &held);
+    let finished = released_restart(pending, restored_sender, &held);
+    assert_shaft_reoffer(&finished);
+}
+
+struct PassageStep {
+    doors: Doors,
+    sender: EffectSender,
+}
+
+fn quieting_entry(sender: &EffectSender, held: &State) -> PassageStep {
+    let content = WallJump::admitted(held.figure);
     let quieting = passage_cut(
         Doors::Passing(passage()),
         PassageWork::Ready,
         PassageSounds::Pending,
     );
     let entry = send_crossing(
-        &sender,
+        sender,
         &quieting.report,
-        appearance(),
+        Some(passage_appearance(held, &content)),
         crossing_sound(&[SHAFT], NO_SERVICE),
     )
     .unwrap();
@@ -1054,30 +1098,35 @@ fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
         entry_sender.state().request_lines[SoundGroup::Ambient],
         Request::Absent
     );
+    PassageStep {
+        doors: quieting.doors().clone(),
+        sender: entry_sender,
+    }
+}
 
+fn assert_waiting_quiet(entry: &PassageStep, held: &State) {
+    let content = WallJump::admitted(held.figure);
     let waiting = passage_cut(
-        quieting.doors().clone(),
+        entry.doors.clone(),
         PassageWork::Ready,
         PassageSounds::Pending,
     );
-    assert_eq!(waiting.doors(), quieting.doors());
+    assert_eq!(waiting.doors(), &entry.doors);
     assert_eq!(
         send_crossing(
-            &entry_sender,
+            &entry.sender,
             &waiting.report,
-            appearance(),
+            Some(passage_appearance(held, &content)),
             crossing_sound(&[], NO_SERVICE)
         )
         .unwrap()
         .offers,
         []
     );
+}
 
-    let saved = toml::to_string(entry_sender.state()).unwrap();
-    let checkpoint = toml::from_str(&saved).unwrap();
-    let restored_sender = EffectSender::restore(&bank, checkpoint).unwrap();
-    assert_eq!(restored_sender.state().current.sounds, Sounds::Disabled);
-
+fn pending_quiet(sender: &EffectSender, held: &State) -> Doors {
+    let content = WallJump::admitted(held.figure);
     let pending = passage_cut(
         final_brightening(),
         PassageWork::Pending,
@@ -1085,20 +1134,21 @@ fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
     );
     assert_eq!(
         send_crossing(
-            &restored_sender,
+            sender,
             &pending.report,
-            appearance(),
+            Some(passage_appearance(held, &content)),
             crossing_sound(&[], NO_SERVICE)
         )
         .unwrap()
         .offers,
         []
     );
-    let release = passage_cut(
-        pending.doors().clone(),
-        PassageWork::Ready,
-        PassageSounds::Sent,
-    );
+    pending.doors().clone()
+}
+
+fn released_restart(pending: Doors, sender: EffectSender, held: &State) -> EffectSender {
+    let content = WallJump::admitted(held.figure);
+    let release = passage_cut(pending, PassageWork::Ready, PassageSounds::Sent);
     assert_eq!(*release.doors(), Doors::Play);
     let door = EffectOffer::usual(CueId::Door);
     let finished = PassageRoomSound {
@@ -1109,7 +1159,11 @@ fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
         drawing: Some(STOP_SPIN),
         service: NO_SERVICE,
     }
-    .run(restored_sender, &release.report, appearance())
+    .run(
+        sender,
+        &release.report,
+        Some(passage_appearance(held, &content)),
+    )
     .unwrap();
     assert_eq!(
         named(&finished.offers),
@@ -1121,8 +1175,7 @@ fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
         ]
     );
     assert_eq!(finished.sender.state().current.sounds, Sounds::Enabled);
-
-    assert_shaft_reoffer(&finished.sender);
+    finished.sender
 }
 
 fn assert_shaft_reoffer(sender: &EffectSender) {
