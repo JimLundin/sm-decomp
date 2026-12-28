@@ -10,8 +10,8 @@ use sound::{
     EffectBankError, EffectBankRow, EffectDisposition, EffectOccasion, EffectOffer,
     EffectOfferResult, EffectRefusal, EffectSender, EffectService, EffectWork,
     ExplosionSuppression, GroupState, Loudness, OfferCurrent, OfferPermission, Playback,
-    ReleaseMemory, Request, ResidentMusicReply, SenderCheckpoint, SenderProgress, SenderWork,
-    SongMix, SongState, SoundGroup, Sounds, SoundsWaiting,
+    ReleaseMemory, Request, ResidentMusicReply, SenderCheckpoint, SenderProgress, SenderState,
+    SenderWork, SongMix, SongState, SoundGroup, Sounds, SoundsWaiting,
 };
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use types::program::Frames;
@@ -262,27 +262,66 @@ const fn current(permission: OfferPermission) -> OfferCurrent {
 }
 
 fn checkpoint(seed: &BTreeMap<SoundGroup, GroupSeed>, current: OfferCurrent) -> SenderCheckpoint {
-    let mut checkpoint = SenderCheckpoint::new(current);
-    for (&group, snapshot) in seed {
-        checkpoint.senders[group].queue.clone_from(&snapshot.queue);
-        if let Some(progress) = &snapshot.progress {
-            checkpoint.senders[group].progress.clone_from(progress);
-        }
-        checkpoint.request_lines[group] = snapshot.line.unwrap_or(Request::Absent);
+    let fresh = SenderCheckpoint::new(current);
+    SenderCheckpoint {
+        senders: fresh
+            .senders
+            .map(|group, sender| seeded_sender(seed.get(&group), sender)),
+        request_lines: fresh
+            .request_lines
+            .map(|group, line| seeded_line(seed.get(&group), line)),
+        current: fresh.current,
     }
-    checkpoint
+}
+
+fn seeded_sender(snapshot: Option<&GroupSeed>, sender: SenderState) -> SenderState {
+    match snapshot {
+        Some(seed) => SenderState {
+            queue: seed.queue.clone(),
+            progress: match &seed.progress {
+                Some(progress) => progress.clone(),
+                None => sender.progress,
+            },
+        },
+        None => sender,
+    }
+}
+
+fn seeded_line(snapshot: Option<&GroupSeed>, line: Request) -> Request {
+    match snapshot {
+        Some(seed) => seed.line.unwrap_or(Request::Absent),
+        None => line,
+    }
 }
 
 fn bank_for(row: &Vector, fixtures: &BTreeMap<String, Vec<EffectBankRow>>) -> EffectBank {
-    let mut rows = fixtures.get(&row.bank).expect("known bank").clone();
-    for &replacement in row.rules.iter().flat_map(|rules| &rules.rows) {
-        let chosen = rows
-            .iter_mut()
-            .find(|entry| entry.cue == replacement.cue && entry.occasion == replacement.occasion)
-            .expect("replacement names an existing row");
-        *chosen = replacement;
+    let rows = fixtures.get(&row.bank).expect("known bank");
+    let replacements = Vec::from_iter(row.rules.iter().flat_map(|rules| &rules.rows).copied());
+    for &replacement in &replacements {
+        assert_ne!(
+            rows.iter()
+                .position(|&entry| is_same_offer(entry, replacement)),
+            None,
+            "replacement names an existing row"
+        );
     }
-    EffectBank::new(rows).expect("admitted bank")
+    let replaced = rows.iter().map(|&entry| replaced_row(entry, &replacements));
+    EffectBank::new(Vec::from_iter(replaced)).expect("admitted bank")
+}
+
+fn is_same_offer(entry: EffectBankRow, replacement: EffectBankRow) -> bool {
+    entry.cue == replacement.cue && entry.occasion == replacement.occasion
+}
+
+fn replaced_row(entry: EffectBankRow, replacements: &[EffectBankRow]) -> EffectBankRow {
+    match replacements
+        .iter()
+        .rev()
+        .find(|&&replacement| is_same_offer(entry, replacement))
+    {
+        Some(&replacement) => replacement,
+        None => entry,
+    }
 }
 
 fn check_bad_contents(id: &str, rows: &[EffectBankRow], bad: &NonEmpty<BadContent>) {
@@ -433,40 +472,72 @@ const fn requested_cue(line: Request) -> Option<CueId> {
     }
 }
 
-fn play_sender(id: &str, row: &Work, bank: &EffectBank, before: &SenderCheckpoint) -> SenderRun {
-    let mut sender = EffectSender::restore(bank, before.clone()).unwrap();
-    let mut pending = Vec::new();
-    let mut reports = Vec::new();
-    let mut delivered = Vec::new();
-    for step in &row.steps {
+struct SenderPlay {
+    sender: EffectSender,
+    pending: Vec<SenderWork>,
+    reports: Vec<EffectOfferResult>,
+    delivered: Vec<Delivered>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Delivered {
+    group: SoundGroup,
+    cue: CueId,
+}
+
+impl SenderPlay {
+    fn flush(&mut self, message: &str) {
+        self.reports
+            .extend(self.sender.apply(&self.pending).expect(message));
+        self.pending.clear();
+    }
+
+    fn step(&mut self, step: &Step, row: &Work, bank: &EffectBank) {
         if matches!(step.restore, Some(Restore::Restore)) {
-            reports.extend(sender.apply(&pending).expect("work before restore"));
-            pending.clear();
-            sender = restored(bank, &sender);
+            self.flush("work before restore");
+            self.sender = restored(bank, &self.sender);
         }
-        work_step(step, &mut pending);
+        work_step(step, &mut self.pending);
         if let Some(group) = step.service.filter(|_| row.expect.refusal.is_none()) {
-            reports.extend(sender.apply(&pending).expect("work before service"));
-            pending.clear();
-            delivered
-                .extend(requested_cue(sender.state().request_lines[group]).map(|cue| (group, cue)));
+            self.flush("work before service");
+            let line = self.sender.state().request_lines[group];
+            self.delivered
+                .extend(requested_cue(line).map(|cue| Delivered { group, cue }));
         }
     }
-    match sender.apply(&pending) {
+}
+
+fn play_sender(id: &str, row: &Work, bank: &EffectBank, before: &SenderCheckpoint) -> SenderRun {
+    let mut play = SenderPlay {
+        sender: EffectSender::restore(bank, before.clone()).unwrap(),
+        pending: Vec::new(),
+        reports: Vec::new(),
+        delivered: Vec::new(),
+    };
+    for step in &row.steps {
+        play.step(step, row, bank);
+    }
+    match play.sender.apply(&play.pending) {
         Ok(new) => {
             assert_eq!(row.expect.refusal, None, "{id}");
-            reports.extend(new);
+            play.reports.extend(new);
         }
         Err(refusal) => {
             assert_eq!(Some(refusal), row.expect.refusal, "{id}");
-            assert_eq!(sender.state(), before, "{id}: rolled back sender");
-            assert_eq!(reports, [], "{id}: unpublished reports");
+            assert_eq!(play.sender.state(), before, "{id}: rolled back sender");
+            assert_eq!(play.reports, [], "{id}: unpublished reports");
         }
     }
-    assert_eq!(delivered, row.expect.delivered, "{id}: delivered");
+    let expected = Vec::from_iter(
+        row.expect
+            .delivered
+            .iter()
+            .map(|&(group, cue)| Delivered { group, cue }),
+    );
+    assert_eq!(play.delivered, expected, "{id}: delivered");
     SenderRun {
-        checkpoint: sender.into_state(),
-        reports,
+        checkpoint: play.sender.into_state(),
+        reports: play.reports,
     }
 }
 
@@ -680,9 +751,13 @@ fn check_services(id: &str, row: &Delivery, bank: &EffectBank) {
 fn every_vector_runs_through_the_selected_sound_work() {
     let raw = vector_file::read("audio-sender").unwrap();
     let offer_bank::BankVectors { banks, vectors } = offer_bank::banks::<Vector>(&raw);
-    let mut seen = BTreeSet::new();
+    let seen = BTreeSet::from_iter(vectors.iter().map(|row| &row.id));
+    assert_eq!(
+        seen.len(),
+        vectors.iter().count(),
+        "duplicate sound vector id"
+    );
     for row in &vectors {
-        assert_eq!(seen.replace(&row.id), None, "duplicate sound vector id");
         assert_eq!(row.source, "constructed");
         assert_eq!(
             row.entries.iter().find(|entry| entry.is_empty()),
