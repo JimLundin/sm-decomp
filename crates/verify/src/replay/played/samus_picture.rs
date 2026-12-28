@@ -12,27 +12,46 @@ pub(crate) fn compare(
     span: Option<Range<usize>>,
     expected: &mut Vec<Observation>,
 ) -> Result<(), Outcome> {
-    let differs = |field: &str| Outcome::Difference {
-        cut: frame.cut,
-        field: format!("samus-oam.{field}"),
-    };
-    let origin = |record: &FrameRecord| {
-        [0x0b04, 0x0b06].map(|offset| {
-            crate::source::WramWord {
-                name: "SAMUS_ART_ORIGIN",
-                offset,
-            }
-            .read(&record.wram)
-            .ok()
-        })
-    };
-    let ridley_room = crate::source::ROOM_PTR.read(&frame.current.wram).ok() == Some(0xe0b5);
-    if ridley_room
-        && origin(frame.previous) != origin(frame.current)
-        && matches!(&span, Some(range) if range.is_empty())
-    {
-        return Err(differs("drawn"));
+    if is_ridley_undrawn(frame, span.as_ref()) {
+        Err(difference(frame.cut, "drawn"))
+    } else {
+        compare_traced(frame, video, span, expected)
     }
+}
+
+fn difference(cut: u64, field: &str) -> Outcome {
+    Outcome::Difference {
+        cut,
+        field: format!("samus-oam.{field}"),
+    }
+}
+
+fn art_origin(record: &FrameRecord) -> [Option<u16>; 2] {
+    [0x0b04, 0x0b06].map(|offset| origin_word(record, offset))
+}
+
+fn origin_word(record: &FrameRecord, offset: u16) -> Option<u16> {
+    crate::source::WramWord {
+        name: "SAMUS_ART_ORIGIN",
+        offset,
+    }
+    .read(&record.wram)
+    .ok()
+}
+
+fn is_ridley_undrawn(frame: &Frame<'_>, span: Option<&Range<usize>>) -> bool {
+    crate::source::ROOM_PTR.read(&frame.current.wram).ok() == Some(0xe0b5)
+        && art_origin(frame.previous) != art_origin(frame.current)
+        && matches!(span, Some(range) if range.is_empty())
+}
+
+fn compare_traced(
+    frame: &Frame<'_>,
+    video: &Video,
+    span: Option<Range<usize>>,
+    expected: &mut Vec<Observation>,
+) -> Result<(), Outcome> {
+    let differs = |field: &str| difference(frame.cut, field);
     let super::rows::RowLocation {
         row,
         local_cut: local,
@@ -81,22 +100,24 @@ const fn is_valid_span(span: &Range<usize>) -> bool {
 
 fn compare_picture(
     actual: &Oam,
-    expected: Option<&[u8]>,
+    oam: Option<&[u8]>,
     span: Range<usize>,
     native: Range<usize>,
 ) -> Result<(), usize> {
-    for (slot, native_slot) in span.zip(native) {
-        let observed = expected
-            .and_then(|bytes| native_piece(bytes, native_slot))
-            .ok_or(native_slot)?;
-        if piece(actual, slot) != Some(observed) {
-            return Err(native_slot);
-        }
+    match span
+        .zip(native)
+        .find(|&(slot, at)| is_changed(actual, slot, oam.and_then(|bytes| native_piece(bytes, at))))
+    {
+        Some((_, native_slot)) => Err(native_slot),
+        None => Ok(()),
     }
-    Ok(())
 }
 
-#[derive(PartialEq, Eq)]
+fn is_changed(actual: &Oam, slot: usize, observed: Option<PicturePiece>) -> bool {
+    observed.is_none() || piece(actual, slot) != observed
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct PicturePiece {
     low: [u8; 4],
     high: u8,
@@ -127,12 +148,21 @@ fn native_picture(record: &FrameRecord, slots: Range<usize>) -> Result<[Observat
     let prepared = crate::source::OAM
         .read(&record.wram)
         .map_err(|_| data_failure(Some(record.index), "ordinary body prepared OAM rectangle"))?;
-    if record.oam.len() != prepared.len() {
-        return Err(data_failure(
+    if record.oam.len() == prepared.len() {
+        native_observations(record, prepared, slots)
+    } else {
+        Err(data_failure(
             Some(record.index),
             "ordinary body physical OAM rectangle",
-        ));
+        ))
     }
+}
+
+fn native_observations(
+    record: &FrameRecord,
+    prepared: &[u8],
+    slots: Range<usize>,
+) -> Result<[Observation; 4], Outcome> {
     let body = if slots.is_empty() {
         BodyPicture::Hidden
     } else {
@@ -245,7 +275,7 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
             Ok(())
         },
     )?;
-    assert!(changed > 0, "the native run must change a Samus strip");
+    assert_ne!(changed, 0, "the native run must change a Samus strip");
     super::tests::diagnostic(&format!(
         "ORDINARY SAMUS STRIPS row={row} cuts=7..15 changed={changed} restored=9"
     ));

@@ -11,7 +11,13 @@ use game::production::RoomSnapshot;
 use game::state::video::ObjectSelect;
 
 fn change_tile(video: &mut Video, address: usize) {
-    for word in &mut video.memory.vram.as_mut_slice()[address..address.strict_add(TILE_WORDS)] {
+    let tile = video
+        .memory
+        .vram
+        .as_mut_slice()
+        .get_mut(address..address.strict_add(TILE_WORDS))
+        .expect("changed tile words");
+    for word in tile {
         *word ^= u16::MAX;
     }
 }
@@ -38,7 +44,10 @@ fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
     let native = crate::ppu::registers(&sample.ppu);
     let hud = TiledLayer::from_screen(&native, 2)?;
     let range = hud.map();
-    let cells = &sample.vram[range.start..range.start.strict_add(128)];
+    let cells = sample
+        .vram
+        .get(range.start..range.start.strict_add(128))
+        .expect("arrival HUD cells");
     let tiles = cells.iter().map(|&cell| Cell::from_tilemap_word(cell).tile);
     let used = tiles.clone().next().unwrap();
     let unused = (0..256)
@@ -161,12 +170,15 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
     let baseline = turn.fields(&mut run)?;
     equivalent.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, unused));
     let observations = turn.fields(&mut equivalent)?;
-    assert!(
-        observations == baseline,
-        "undrawn art changes no observation"
-    );
+    assert_eq!(observations, baseline, "undrawn art changes no observation");
     changed.edit_room(|RoomSnapshot { video: room, .. }| {
-        room.video.memory.vram.as_mut_slice()[shown..shown + TILE_WORDS].fill(0);
+        room.video
+            .memory
+            .vram
+            .as_mut_slice()
+            .get_mut(shown..shown + TILE_WORDS)
+            .expect("shown overlay tile")
+            .fill(0);
     });
     let difference = Err(Outcome::Difference {
         cut,
@@ -180,8 +192,11 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
         current: &decorated,
         ..turn
     };
-    let colour_residue_is_inert = alternative.fields(&mut palette.clone())? == baseline;
-    assert!(colour_residue_is_inert);
+    assert_eq!(
+        alternative.fields(&mut palette.clone())?,
+        baseline,
+        "colour residue is inert"
+    );
     decorated.cgram[colour] ^= 0x001f;
     let alternate_turn = Turn {
         current: &decorated,
@@ -239,8 +254,9 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
     let mut wrong_bank = run.clone();
     let baseline = turn.fields(&mut run)?;
     equivalent.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, unused));
-    assert!(
-        turn.fields(&mut equivalent)? == baseline,
+    assert_eq!(
+        turn.fields(&mut equivalent)?,
+        baseline,
         "an undrawn tile is inert"
     );
     changed.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, shown));
@@ -283,8 +299,11 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
         let committed_selection = room.video.committed.objects;
         room.video.committed.objects = alternate_object_bank(committed_selection);
     });
-    let same = dormant_turn.fields(&mut dormant_copy)? == dormant_turn.fields(&mut run)?;
-    assert!(same, "the object bank has no effect on the black picture");
+    assert_eq!(
+        dormant_turn.fields(&mut dormant_copy)?,
+        dormant_turn.fields(&mut run)?,
+        "the object bank has no effect on the black picture"
+    );
     Ok(())
 }
 
@@ -310,12 +329,15 @@ fn first_light_shows_the_ready_common_sprite_colour() -> Result<(), Outcome> {
     assert!(lit(&native));
     let sprites = SpritePicture::published(&sample.oam, &native)?;
     let ink = sprites.ink(&sample.vram)?;
-    let hits = Vec::from_iter(ink.iter().filter(|pixel| (pixel.x, pixel.y) == (136, 93)));
-    let [pixel] = hits.as_slice() else {
-        panic!("expected one opaque sprite sample")
-    };
+    let hits = Vec::from_iter(ink.iter().filter(|pixel| pixel.x == 136 && pixel.y == 93));
+    let [pixel] = hits
+        .as_array::<1>()
+        .expect("expected one opaque sprite sample");
     let slot = pixel.slot;
-    let shown = |colours: &[u16]| render::Colour::new(colours[slot] & 0x7fff).unwrap();
+    let shown = |colours: &[u16]| {
+        render::Colour::new(colours.get(slot).copied().expect("sampled colour slot") & 0x7fff)
+            .unwrap()
+    };
     let video = &run.view()?.video.video;
     let actual = video.memory.cgram.map(|rgb| rgb.0);
     assert_eq!(shown(&sample.cgram), render::Colour::BLACK);

@@ -136,18 +136,14 @@ fn compare(
     let &Turn { current, cut, .. } = turn;
     let read = |at| super::shaft_native::word(current, at);
     let expected_phase = match read(0x099c)? {
-        0xe29e => Phase::Quieting {
+        0xe29e => Some(Phase::Quieting {
             asked: rooms::doors::SilenceRequest::Asked,
-        },
-        0xe2db => Phase::Darkening(FadeTime(read(0xc400)?)),
-        0xe2f7 => Phase::Squaring,
-        _ => {
-            return Err(super::data_failure(
-                Some(cut),
-                "return door phase observation",
-            ));
-        }
-    };
+        }),
+        0xe2db => Some(Phase::Darkening(FadeTime(read(0xc400)?))),
+        0xe2f7 => Some(Phase::Squaring),
+        _ => None,
+    }
+    .ok_or_else(|| super::data_failure(Some(cut), "return door phase observation"))?;
     (if matches!(&run.view()?.state.passage.doors, Doors::Passing(passage) if passage.phase == expected_phase)
     {
         Ok(())
@@ -176,19 +172,20 @@ fn compare(
         Err(difference(cut, "movement.position"))
     })?;
     if cut < fade.first_palette {
-        return if report.runs.contains(Activity::Timer) == (cut == fade.timer_draw) {
+        if report.runs.contains(Activity::Timer) == (cut == fade.timer_draw) {
             Ok(())
         } else {
             Err(difference(cut, "doors.timer-draw"))
-        };
+        }
+    } else {
+        let view = run.view()?;
+        compare_colours(
+            cut,
+            current,
+            (&view.state.palette, &view.video.video.memory.cgram),
+            timing,
+        )
     }
-    let view = run.view()?;
-    compare_colours(
-        cut,
-        current,
-        (&view.state.palette, &view.video.video.memory.cgram),
-        timing,
-    )
 }
 
 fn compare_colours(

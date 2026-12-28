@@ -206,7 +206,7 @@ impl Turn<'_> {
         direct: &super::TurnOutput,
     ) -> Result<(), Outcome> {
         let replayed = self.advance(restored)?;
-        if replayed == *direct && Self::same_room(restored, live) {
+        if &replayed == direct && Self::same_room(restored, live) {
             Ok(())
         } else {
             Err(Outcome::CheckpointFailure { cut: self.cut })
@@ -224,6 +224,17 @@ impl Turn<'_> {
         run: &mut super::Run<'_>,
     ) -> Result<Vec<crate::replay::compare::Observation>, Outcome> {
         run.step(self)
+    }
+}
+
+fn admit_watch(required: Option<u32>, cache: &Cache, cut: u64) -> Result<(), Outcome> {
+    if matches!(required, Some(pc) if !cache.watched().contains(&pc)) {
+        Err(data_failure(
+            Some(cut),
+            "missing required instruction watch",
+        ))
+    } else {
+        Ok(())
     }
 }
 
@@ -334,14 +345,15 @@ impl<'a> Rows<'a> {
     }
 
     pub(super) const fn checked_checkpoint(&mut self, cut: u64) -> Result<(), Outcome> {
-        let Some(next) = &mut self.checkpoint_next else {
+        let Some(next) = self.checkpoint_next else {
             return Ok(());
         };
-        if *next != cut {
-            return Err(Outcome::CheckpointFailure { cut });
+        if next == cut {
+            self.checkpoint_next = Some(cut.saturating_add(1));
+            Ok(())
+        } else {
+            Err(Outcome::CheckpointFailure { cut })
         }
-        *next = cut.saturating_add(1);
-        Ok(())
     }
 
     #[cfg(test)]
@@ -362,9 +374,7 @@ impl<'a> Rows<'a> {
     }
 
     pub(super) fn lag_work(&mut self, frame: u64, record: &FrameRecord, work: ModelWork) {
-        if let Some(lag) = &mut self.lag_work
-            && !super::finished(record)
-        {
+        if let Some(lag) = self.lag_work.as_mut().filter(|_| !super::finished(record)) {
             let _ = lag.insert(frame, work);
         }
     }
@@ -481,20 +491,15 @@ impl<'a> Rows<'a> {
             .opened
             .get_mut(place)
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-        if matches!(self.required_watch, Some(pc) if !cache.watched().contains(&pc)) {
-            return Err(data_failure(
-                Some(cut),
-                "missing required instruction watch",
-            ));
-        }
+        admit_watch(self.required_watch, cache, cut)?;
         let first = cut.saturating_sub(own);
         let record = record_in_row(cache, first, Frame(own))?;
-        let record_cut = if let Some(schedule) = self.lag_schedule
-            && (1..=super::lag_schedule::LAST).contains(&cut)
-        {
-            schedule.cut(cut, record.cut)?
-        } else {
-            record.cut
+        let scheduled = self
+            .lag_schedule
+            .filter(|_| (1..=super::lag_schedule::LAST).contains(&cut));
+        let record_cut = match scheduled {
+            Some(schedule) => schedule.cut(cut, record.cut)?,
+            None => record.cut,
         };
         Ok(FrameRecord {
             index: cut,
