@@ -307,15 +307,15 @@ fn handoff_carries_the_power_on_values() {
             state(&record.before, rules),
             frame(record.work, None),
         );
-        let Outcome::TitleBegins {
-            screen: light,
-            frames,
-        } = outcome
-        else {
-            panic!("{} does not hand on to the title", record.id);
-        };
-        assert_eq!(light, record.handoff.screen.light(), "{}", record.id);
-        assert_eq!(frames, record.handoff.frames, "{}", record.id);
+        assert_eq!(
+            outcome,
+            Outcome::TitleBegins {
+                screen: record.handoff.screen.light(),
+                frames: record.handoff.frames,
+            },
+            "{} does not hand on to the title",
+            record.id
+        );
     })
     .expect("the vector suite contains cases");
 }
@@ -377,12 +377,18 @@ fn checkpoint_rejects_unrelated_rows_counters_and_malformed_holds() {
     };
     let whole = rules.logo_hold_at(rules.hold).unwrap();
     let active = rules.logo_hold_at(LogoHoldFrames(0)).unwrap();
-    let At::Before(settling) = SETTLING.at else {
-        panic!("settling is a pending row");
-    };
-    let At::Before(brightening) = BRIGHTENING.at else {
-        panic!("brightening is a pending row");
-    };
+    let settling = StepIndex(5);
+    assert_eq!(
+        SETTLING.at,
+        At::Before(settling),
+        "settling is a pending row"
+    );
+    let brightening = StepIndex(1);
+    assert_eq!(
+        BRIGHTENING.at,
+        At::Before(brightening),
+        "brightening is a pending row"
+    );
     let counter = Times::new(1);
     for position in [
         Cursor {

@@ -1077,10 +1077,9 @@ fn every_vector_names_an_entry() {
 fn every_entry_a_vector_names_has_a_constructed_one() {
     let DiscoveryVectors { file, .. } = load();
     for name in file.vector.iter().flat_map(|vector| &vector.entries) {
-        let constructed = file
-            .vector
-            .iter()
-            .any(|vector| vector.source == Source::Constructed && vector.entries.contains(name));
-        assert!(constructed, "{name} has no constructed vector");
+        let constructed = file.vector.iter().position(|vector| {
+            vector.source == Source::Constructed && vector.entries.contains(name)
+        });
+        assert_ne!(constructed, None, "{name} has no constructed vector");
     }
 }

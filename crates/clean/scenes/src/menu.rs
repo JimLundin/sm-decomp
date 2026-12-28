@@ -18,6 +18,14 @@ impl FrameEnd {
             Self::OneFinished(_) | Self::TwoFinished(_) => crate::cut::CutEnd::Finished,
         }
     }
+
+    #[must_use]
+    pub const fn two_finished(self) -> Option<[Set<ControllerButton>; 2]> {
+        match self {
+            Self::TwoFinished(pressed) => Some(pressed),
+            Self::NoneFinished | Self::OneFinished(_) => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]

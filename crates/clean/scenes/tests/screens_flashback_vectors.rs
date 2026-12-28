@@ -282,14 +282,12 @@ const fn burst_name(key: BurstPlace) -> &'static str {
 }
 
 fn by_name<K: Enum + Copy>(name: &str, name_of: impl Fn(K) -> &'static str) -> K {
-    let Some(key) = EnumMap::<K, ()>::default()
+    let key = EnumMap::<K, ()>::default()
         .into_iter()
         .map(|(key, ())| key)
-        .find(|&key| name_of(key) == name)
-    else {
-        panic!("unknown name {name}");
-    };
-    key
+        .find(|&key| name_of(key) == name);
+    assert_ne!(key.map(&name_of), None, "unknown name {name}");
+    key.expect("a known name")
 }
 
 fn hold(beats: u16) -> Frames {

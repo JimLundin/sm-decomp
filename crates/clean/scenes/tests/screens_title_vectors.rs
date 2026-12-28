@@ -232,9 +232,9 @@ fn leaving_dim(stage: TitleStage) -> Option<u16> {
 
 fn check_two_frames(vector: &Vector, before: TitleState, report: &TitleReport) {
     let after = &vector.after;
-    let FrameEnd::TwoFinished([first, second]) = frame_end(vector) else {
-        panic!("the cut finishes two works");
-    };
+    let [first, second] = frame_end(vector)
+        .two_finished()
+        .expect("the cut finishes two works");
     let rules = rules(&vector.rules);
     let first_result = finish_work(before, rules, &first).expect("the first work finishes");
     let second_result =

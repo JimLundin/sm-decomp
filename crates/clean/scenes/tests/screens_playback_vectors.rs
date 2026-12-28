@@ -132,7 +132,7 @@ struct StateRecord {
     last: Option<SampleRecord>,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 enum ActionName {
     Left,
@@ -187,7 +187,7 @@ struct OutputRecord {
     previous: Option<SampleRecord>,
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct ContentRecord {
     battle: Option<Vec<HoldRecord>>,
@@ -195,7 +195,7 @@ struct ContentRecord {
     watch: Option<Vec<HoldRecord>>,
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct HoldRecord {
     turns: u16,
@@ -255,11 +255,10 @@ fn phase(id: &str, record: &StateRecord) -> ScenePhase {
 
 impl HoldRecord {
     fn hold(&self, id: &str) -> PadHold {
-        let Ok(turns) = self.turns.try_into() else {
-            panic!("{id}: a hold lasts at least one turn");
-        };
+        let turns = core::num::NonZeroU16::new(self.turns);
+        assert_ne!(turns, None, "{id}: a hold lasts at least one turn");
         PadHold {
-            turns,
+            turns: turns.expect("a hold lasts at least one turn"),
             sample: PadSample {
                 held: set(&self.held),
                 pressed: set(&self.pressed),
@@ -428,10 +427,10 @@ fn every_recorded_timeline_snapshot_has_invented_holds() {
     let vectors = vectors();
     for vector in &vectors {
         if vector.source == "constructed" {
-            assert!(vector.content.is_some(), "{}: no own holds", vector.id);
-            assert!(!invented.contains_key(&vector.id), "{}", vector.id);
+            assert_ne!(vector.content, None, "{}: no own holds", vector.id);
+            assert_eq!(invented.get(&vector.id), None, "{}", vector.id);
         } else {
-            assert!(vector.content.is_none(), "{}: recorded content", vector.id);
+            assert_eq!(vector.content, None, "{}: recorded content", vector.id);
             assert_eq!(
                 in_timeline(vector.before.phase),
                 invented.contains_key(&vector.id),

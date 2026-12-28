@@ -146,9 +146,7 @@ fn check_hold(state: &mut BlackoutState, counts: &mut Counts) {
         let pass = only_pass(&requests);
         assert_eq!(requests.len(), 1);
         assert_eq!(pass.countdown(), CountdownRuns::OnlyShows);
-        let RoomWork::Locked(bar) = &pass.work else {
-            panic!("no locked status bar");
-        };
+        let bar = pass.work.locked().expect("no locked status bar");
         assert_eq!(bar.ordinary, ordinary_hud());
         assert_eq!(
             pass.sprites,
@@ -184,7 +182,7 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
     let before_blank = counts.finished;
 
     let blank = advance(&mut state, &mut counts, begin(Reach::NotReached));
-    assert!(matches!(only_pass(&blank).work, RoomWork::Locked(_)));
+    assert_ne!(only_pass(&blank).work.locked(), None);
     assert_eq!(state.phase, BlackoutPhase::AwaitBlank);
     assert_eq!(state.light, ScreenLight::BLACK);
     for held in [
