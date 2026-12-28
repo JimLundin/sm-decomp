@@ -1,6 +1,6 @@
 use core::num::Wrapping;
 use std::collections::BTreeMap;
-use std::iter::repeat_n;
+use std::iter::{RepeatN, repeat_n};
 
 use player::State;
 use player::appearance::{Animation, Appearance, Figure};
@@ -80,16 +80,18 @@ pub(crate) struct Floor {
 
 const COLUMNS: u8 = 16;
 const ROWS: u16 = 260;
+fn floor_row(row: u16, solid_from_row: Option<u16>) -> RepeatN<RoomCell> {
+    let cell = RoomCell {
+        kind: floor_kind(row, solid_from_row),
+        mark: Mark::Number(0),
+        look: Look::unflipped(Picture::new(0).unwrap()),
+    };
+    repeat_n(cell, usize::from(COLUMNS))
+}
+
 impl Floor {
     pub(crate) fn new(solid_from_row: Option<u16>) -> Self {
-        let cells = (0..ROWS).flat_map(|row| {
-            let cell = RoomCell {
-                kind: floor_kind(row, solid_from_row),
-                mark: Mark::Number(0),
-                look: Look::unflipped(Picture::new(0).unwrap()),
-            };
-            repeat_n(cell, usize::from(COLUMNS))
-        });
+        let cells = (0..ROWS).flat_map(|row| floor_row(row, solid_from_row));
         Self {
             cells: RoomCells::new(COLUMNS, cells.collect()).unwrap(),
             content: RoomContent {

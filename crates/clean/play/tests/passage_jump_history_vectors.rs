@@ -116,14 +116,16 @@ fn cases(row: &VisitVector) -> Vec<Case> {
     );
     cuts_in(row.phase)
         .into_iter()
-        .flat_map(|doors| {
-            inputs.iter().map(move |route| Case {
-                doors: doors.clone(),
-                work: route.work,
-                draw: route.draw,
-            })
-        })
+        .flat_map(|doors| cases_through(&doors, &inputs))
         .collect()
+}
+
+fn cases_through(doors: &Doors, inputs: &[JumpRoute]) -> Vec<Case> {
+    Vec::from_iter(inputs.iter().map(|route| Case {
+        doors: doors.clone(),
+        work: route.work,
+        draw: route.draw,
+    }))
 }
 
 fn assert_visit_offer(row: &VisitVector) {
