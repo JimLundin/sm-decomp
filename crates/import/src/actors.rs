@@ -263,20 +263,51 @@ fn graphics_species(read: Reader<'_>, at: RomAddress) -> Result<Option<SpeciesKe
     }
 }
 
+struct SetEntry {
+    species: SpeciesKey,
+    place: RomAddress,
+}
+
+struct SetWalk {
+    start: RomAddress,
+    last: Option<RomAddress>,
+}
+
+impl SetWalk {
+    const fn new(start: RomAddress) -> Self {
+        Self { start, last: None }
+    }
+
+    fn turn(&mut self, read: Reader<'_>) -> Option<Result<SetEntry, Refused>> {
+        self.next_entry(read).transpose()
+    }
+
+    fn next_entry(&mut self, read: Reader<'_>) -> Result<Option<SetEntry>, Refused> {
+        let place = match self.last {
+            Some(last) => read.advance(last, ENTRY_BYTES)?,
+            None => self.start,
+        };
+        self.last = Some(place);
+        Ok(graphics_species(read, place)?.map(|species| SetEntry { species, place }))
+    }
+}
+
+fn graphics(read: Reader<'_>, entry: Result<SetEntry, Refused>) -> Result<EnemyGraphics, Refused> {
+    let SetEntry { species, place } = entry?;
+    let id = species_id(species).ok_or_else(|| read.refused(Why::Unknown))?;
+    let [row, _] = read.word(read.advance(place, 2)?)?.to_le_bytes();
+    Ok(EnemyGraphics {
+        species: id,
+        row: SpriteRow::new(row).ok_or_else(|| read.refused(Why::Range))?,
+    })
+}
+
 pub fn graphics_set(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<EnemyGraphics>, Refused> {
     let read = Reader::new(rom, "enemy graphics set");
-    let mut set = Vec::new();
-    let mut place = at;
-    while let Some(species) = graphics_species(read, place)? {
-        let id = species_id(species).ok_or_else(|| read.refused(Why::Unknown))?;
-        let [row, _] = read.word(read.advance(place, 2)?)?.to_le_bytes();
-        set.push(EnemyGraphics {
-            species: id,
-            row: SpriteRow::new(row).ok_or_else(|| read.refused(Why::Range))?,
-        });
-        place = read.advance(place, ENTRY_BYTES)?;
-    }
-    Ok(set)
+    std::iter::repeat(())
+        .scan(SetWalk::new(at), |walk, ()| walk.turn(read))
+        .map(|entry| graphics(read, entry))
+        .collect()
 }
 
 enum TilePlacement {
@@ -305,41 +336,107 @@ impl GraphicsTransfer {
     }
 }
 
-pub(crate) fn starting_enemy_tiles(
-    rom: Lorom<'_>,
-    at: RomAddress,
-    sheets: &mut EnemySheets,
-) -> Result<Vec<EnemyTilePatch>, Refused> {
-    const PACKED_BYTE_START: u16 = 0x800;
-    let read = Reader::new(rom, "starting enemy tile set");
-    if let Entry::Vacant(entry) = sheets.entry(EnemyTileSource::Common) {
-        let _ = entry.insert(read.sheet(COMMON_TILES, Depth::Four, COMMON_TILE_COUNT)?);
-    }
-    let mut patches = Vec::from([EnemyTilePatch {
-        first_sheet_tile: TileRef(0),
-        source: EnemyTileSource::Common,
-    }]);
-    let mut next = PACKED_BYTE_START;
-    let mut place = at;
-    while let Some(species_key) = graphics_species(read, place)? {
+const STARTING_TILES: &str = "starting enemy tile set";
+
+struct StartingTiles {
+    next: u16,
+}
+
+impl StartingTiles {
+    fn patch(
+        &mut self,
+        rom: Lorom<'_>,
+        entry: Result<SetEntry, Refused>,
+        sheets: &mut EnemySheets,
+    ) -> Result<EnemyTilePatch, Refused> {
+        let read = Reader::new(rom, STARTING_TILES);
+        let SetEntry {
+            species: species_key,
+            place,
+        } = entry?;
         let species = crate::enemy::species(rom, species_key)?;
         let row = read.word(read.advance(place, 2)?)?;
         let transfer = GraphicsTransfer::from_word(species.tile_bytes);
         let source = enemy_sheet(read, species, transfer.payload_bytes, sheets)?;
         let first_byte = match transfer.placement {
             TilePlacement::Assigned => (row & 0x3000) >> 3,
-            TilePlacement::Packed => next,
+            TilePlacement::Packed => self.next,
         };
-        patches.push(EnemyTilePatch {
+        let types::bounded::Sum { value, carry: _ } =
+            types::bounded::add_words(self.next, transfer.arrival_advance);
+        self.next = value.get();
+        Ok(EnemyTilePatch {
             first_sheet_tile: TileRef(first_byte / TILE_BYTES),
             source,
-        });
-        let types::bounded::Sum { value, carry: _ } =
-            types::bounded::add_words(next, transfer.arrival_advance);
-        next = value.get();
-        place = read.advance(place, ENTRY_BYTES)?;
+        })
     }
-    Ok(patches)
+}
+
+pub(crate) fn starting_enemy_tiles(
+    rom: Lorom<'_>,
+    at: RomAddress,
+    sheets: &mut EnemySheets,
+) -> Result<Vec<EnemyTilePatch>, Refused> {
+    const PACKED_BYTE_START: u16 = 0x800;
+    let read = Reader::new(rom, STARTING_TILES);
+    if let Entry::Vacant(entry) = sheets.entry(EnemyTileSource::Common) {
+        let _ = entry.insert(read.sheet(COMMON_TILES, Depth::Four, COMMON_TILE_COUNT)?);
+    }
+    let common = EnemyTilePatch {
+        first_sheet_tile: TileRef(0),
+        source: EnemyTileSource::Common,
+    };
+    let mut tiles = StartingTiles {
+        next: PACKED_BYTE_START,
+    };
+    let species = std::iter::repeat(())
+        .scan(SetWalk::new(at), |walk, ()| walk.turn(read))
+        .map(|entry| tiles.patch(rom, entry, sheets));
+    std::iter::once(Ok(common)).chain(species).collect()
+}
+
+const DOOR_TILES: &str = "door enemy tile set";
+
+struct DoorTiles {
+    next: usize,
+}
+
+impl DoorTiles {
+    fn upload(
+        &mut self,
+        rom: Lorom<'_>,
+        entry: Result<SetEntry, Refused>,
+        sheets: &mut EnemySheets,
+    ) -> Result<DoorEnemyTiles, Refused> {
+        let read = Reader::new(rom, DOOR_TILES);
+        let SetEntry {
+            species: species_key,
+            place,
+        } = entry?;
+        let species = crate::enemy::species(rom, species_key)?;
+        let transfer = GraphicsTransfer::from_word(species.tile_bytes);
+        let source = enemy_sheet(read, species, transfer.payload_bytes, sheets)?;
+        let first_tile = match transfer.placement {
+            TilePlacement::Assigned => {
+                usize::from((read.word(read.advance(place, 2)?)? >> 4) & 0x0f00) / TILE_WORDS
+            }
+            TilePlacement::Packed => self.packed(transfer.payload_bytes),
+        };
+        Ok(DoorEnemyTiles {
+            first_sprite_tile: TileRef(
+                u16::try_from(first_tile).map_err(|_| read.refused(Why::Range))?,
+            ),
+            source,
+        })
+    }
+
+    fn packed(&mut self, payload_bytes: u16) -> usize {
+        let first = self.next;
+        self.next = self
+            .next
+            .saturating_add(usize::from(payload_bytes / TILE_BYTES));
+        first
+    }
 }
 
 pub(crate) fn door_enemy_tiles(
@@ -348,33 +445,14 @@ pub(crate) fn door_enemy_tiles(
     sheets: &mut EnemySheets,
 ) -> Result<Vec<DoorEnemyTiles>, Refused> {
     const PACKED_TILE_START: usize = 0x100;
-    let read = Reader::new(rom, "door enemy tile set");
-    let mut uploads = Vec::new();
-    let mut next = PACKED_TILE_START;
-    let mut place = at;
-    while let Some(species_key) = graphics_species(read, place)? {
-        let species = crate::enemy::species(rom, species_key)?;
-        let transfer = GraphicsTransfer::from_word(species.tile_bytes);
-        let source = enemy_sheet(read, species, transfer.payload_bytes, sheets)?;
-        let first_tile = match transfer.placement {
-            TilePlacement::Assigned => {
-                usize::from((read.word(read.advance(place, 2)?)? >> 4) & 0x0f00) / TILE_WORDS
-            }
-            TilePlacement::Packed => {
-                let first = next;
-                next = next.saturating_add(usize::from(transfer.payload_bytes / TILE_BYTES));
-                first
-            }
-        };
-        uploads.push(DoorEnemyTiles {
-            first_sprite_tile: TileRef(
-                u16::try_from(first_tile).map_err(|_| read.refused(Why::Range))?,
-            ),
-            source,
-        });
-        place = read.advance(place, ENTRY_BYTES)?;
-    }
-    Ok(uploads)
+    let read = Reader::new(rom, DOOR_TILES);
+    let mut tiles = DoorTiles {
+        next: PACKED_TILE_START,
+    };
+    std::iter::repeat(())
+        .scan(SetWalk::new(at), |walk, ()| walk.turn(read))
+        .map(|entry| tiles.upload(rom, entry, sheets))
+        .collect()
 }
 
 fn enemy_sheet(
@@ -396,8 +474,7 @@ fn enemy_sheet(
     Ok(source)
 }
 
-fn ceres_ridley_colours(rom: Lorom<'_>) -> Result<CeresRidleyColours, Refused> {
-    let palette_addresses = baby_sets();
+fn eye_steps(rom: Lorom<'_>) -> Result<Vec<EyeShades>, Refused> {
     let eye_sets: Vec<EyeShades> =
         colour_sets(Reader::new(rom, "Ceres Ridley eye colours"), EYE_SETS)?;
     let space = usize::from(EYE_SETS.offset.saturating_sub(EYE_STEPS.offset));
@@ -407,25 +484,31 @@ fn ceres_ridley_colours(rom: Lorom<'_>) -> Result<CeresRidleyColours, Refused> {
         .iter()
         .position(|&step| step == END_OF_STEPS)
         .ok_or_else(|| read.refused(Why::Layout))?;
-    let eye_steps = bytes
+    bytes
         .iter()
         .take(end)
         .map(|&step| eye_sets.get(usize::from(step)).copied())
-        .collect::<Option<Vec<_>>>()
+        .collect::<Option<Vec<EyeShades>>>()
         .filter(|steps| !steps.is_empty())
-        .ok_or_else(|| read.refused(Why::Layout))?;
-    let walls = read.record("Ceres Ridley getaway walls");
-    let wall_position = |at| -> Result<_, Refused> {
-        Ok(Pair {
-            x: Wrapping(walls.word(walls.advance(at, 2)?)?),
-            y: Wrapping(walls.word(walls.advance(at, 4)?)?),
-        })
-    };
+        .ok_or_else(|| read.refused(Why::Layout))
+}
+
+fn wall_position(walls: Reader<'_>, at: RomAddress) -> Result<Pair<Wrapping<u16>>, Refused> {
+    Ok(Pair {
+        x: Wrapping(walls.word(walls.advance(at, 2)?)?),
+        y: Wrapping(walls.word(walls.advance(at, 4)?)?),
+    })
+}
+
+fn ceres_ridley_colours(rom: Lorom<'_>) -> Result<CeresRidleyColours, Refused> {
+    let palette_addresses = baby_sets();
+    let eye_steps = eye_steps(rom)?;
+    let walls = Reader::new(rom, "Ceres Ridley getaway walls");
     let baby_palette = walls.record("Ceres baby palette");
     Ok(CeresRidleyColours {
         getaway: Getaway {
-            left_wall: wall_position(GETAWAY_LEFT)?,
-            right_wall: wall_position(GETAWAY_RIGHT)?,
+            left_wall: wall_position(walls, GETAWAY_LEFT)?,
+            right_wall: wall_position(walls, GETAWAY_RIGHT)?,
             body_colours: Reader::new(rom, "Ceres getaway body colours").colours(GETAWAY_BODY)?,
             wall_colours: Reader::new(rom, "Ceres getaway wall colours").colours(GETAWAY_WALLS)?,
         },

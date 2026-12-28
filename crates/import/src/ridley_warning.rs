@@ -161,93 +161,32 @@ const FOREGROUND_TILES: SheetWindow = SheetWindow {
 
 pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let read = Reader::new(rom, "Ceres warning sprite transfers");
-    let sprites = transfer_list(read, SPRITE_LIST, SPRITES, |dest, bytes| {
-        patch(read, dest, bytes, SPRITE_TILES)
-    })?;
+    let sprites = sprites(read)?;
     let transfer_reader = read.record("Ceres warning foreground transfers");
-    let foreground = transfer_list(
-        transfer_reader,
-        FOREGROUND_LIST,
-        FOREGROUND,
-        |dest, bytes| foreground_patch(transfer_reader, dest, bytes),
-    )?;
-    if sprites
-        .iter()
-        .skip(2)
-        .zip(&foreground)
-        .all(|(sprite, front)| sprite.tiles == front.patch.tiles)
-    {
-        Ok(())
-    } else {
-        Err(transfer_reader.refused(Why::Layout))
-    }?;
+    let foreground = foreground(transfer_reader)?;
+    check_shared(transfer_reader, &sprites, &foreground)?;
     let heading_reader = transfer_reader.record("Ceres warning heading");
-    let heading_shape = TransferShape {
-        destination: 0x50cb,
-        bytes: 18,
-    };
-    let heading = caption(
-        heading_reader,
-        heading_shape.destination,
-        transfer_bytes(heading_reader, HEADING, heading_shape)?,
-        PaletteRow(6),
-    )?;
+    let heading = heading(heading_reader)?;
     let subtitle_reader = heading_reader.record("Ceres warning subtitle");
-    let subtitle = transfer_list(subtitle_reader, SUBTITLE_LIST, SUBTITLE, |dest, bytes| {
-        caption(subtitle_reader, dest, bytes, PaletteRow(7))
-    })?;
-    let EnglishScript { letters, rest } =
-        english(subtitle_reader.record("Ceres warning English text"))?;
-    let cells = heading
+    let subtitle = subtitle(subtitle_reader)?;
+    let english_reader = subtitle_reader.record("Ceres warning English text");
+    let EnglishScript { letters, rest } = english(english_reader)?;
+    let cells: Vec<Cell> = heading
         .cells
         .iter()
         .copied()
         .chain(subtitle.iter().flat_map(|row| row.cells.iter().copied()))
-        .chain(letters.iter().filter_map(|slot| slot.glyph));
-    if !cells.into_iter().all(|cell| {
-        sprites
-            .iter()
-            .chain(foreground.iter().map(|batch| &batch.patch))
-            .any(|batch| {
-                matches!(
-                    cell.tile.0.checked_sub(batch.first.0),
-                    Some(offset) if usize::from(offset) < batch.tiles.0.len()
-                )
-            })
-    }) {
-        return Err(subtitle_reader
-            .record("Ceres warning lettering")
-            .refused(Why::Unknown));
-    }
-    let delay = subtitle_reader.operand(RomAddress::new(BANK, SUBTITLE_DELAY), 0xa9)?;
-    let duration = Frames::new(delay).ok_or_else(|| subtitle_reader.refused(Why::Range))?;
-    let mut captions = Vec::new();
-    for line in subtitle {
-        let mut cell = position(line.first);
-        for glyph in line.cells {
-            captions.push(PositionedGlyph {
-                cell,
-                glyph: glyph
-                    .look()
-                    .ok_or_else(|| subtitle_reader.refused(Why::Range))?,
-            });
-            cell.x = cell.x.saturating_add(1);
-        }
-    }
-    let translated = WarningSubtitle::new(duration, captions);
-    let english = program(
-        subtitle_reader.record("Ceres warning English text"),
-        letters,
-        rest,
+        .chain(letters.iter().filter_map(|slot| slot.glyph))
+        .collect();
+    check_lettering(
+        subtitle_reader.record("Ceres warning lettering"),
+        &cells,
+        &sprites,
+        &foreground,
     )?;
-    let glow_reader = subtitle_reader.record("Ceres warning glow");
-    let glow = glow_reader
-        .records::<6>(RomAddress::new(BANK, GLOW), GLOW_SETS)?
-        .iter()
-        .map(|words| crate::art::colours(words).ok_or_else(|| glow_reader.refused(Why::Range)))
-        .collect::<Result<Vec<[Colour; 3]>, Refused>>()?
-        .try_into()
-        .map_err(|_| glow_reader.refused(Why::Layout))?;
+    let translated = translated(subtitle_reader, &subtitle)?;
+    let english = program(english_reader, letters, rest)?;
+    let glow = glow(subtitle_reader.record("Ceres warning glow"))?;
     Ok(Art {
         sprites,
         foreground,
@@ -255,6 +194,129 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
         subtitle: translated,
         english,
         glow,
+    })
+}
+
+fn sprites(read: Reader<'_>) -> Result<[SheetPatch; 7], Refused> {
+    transfer_list(read, SPRITE_LIST, SPRITES, |dest, bytes| {
+        patch(read, dest, bytes, SPRITE_TILES)
+    })
+}
+
+fn foreground(read: Reader<'_>) -> Result<[ForegroundPatch; 8], Refused> {
+    transfer_list(read, FOREGROUND_LIST, FOREGROUND, |dest, bytes| {
+        foreground_patch(read, dest, bytes)
+    })
+}
+
+fn subtitle(read: Reader<'_>) -> Result<[Line; 4], Refused> {
+    transfer_list(read, SUBTITLE_LIST, SUBTITLE, |dest, bytes| {
+        caption(read, dest, bytes, PaletteRow(7))
+    })
+}
+
+fn translated(read: Reader<'_>, subtitle: &[Line]) -> Result<WarningSubtitle, Refused> {
+    let delay = read.operand(RomAddress::new(BANK, SUBTITLE_DELAY), 0xa9)?;
+    let duration = Frames::new(delay).ok_or_else(|| read.refused(Why::Range))?;
+    Ok(WarningSubtitle::new(duration, captions(read, subtitle)?))
+}
+
+fn check_shared(
+    read: Reader<'_>,
+    sprites: &[SheetPatch],
+    foreground: &[ForegroundPatch],
+) -> Result<(), Refused> {
+    if sprites
+        .iter()
+        .skip(2)
+        .zip(foreground)
+        .all(|(sprite, front)| sprite.tiles == front.patch.tiles)
+    {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Layout))
+    }
+}
+
+fn heading(read: Reader<'_>) -> Result<Line, Refused> {
+    let shape = TransferShape {
+        destination: 0x50cb,
+        bytes: 18,
+    };
+    caption(
+        read,
+        shape.destination,
+        transfer_bytes(read, HEADING, shape)?,
+        PaletteRow(6),
+    )
+}
+
+fn glow(read: Reader<'_>) -> Result<[[Colour; 3]; GLOW_SETS], Refused> {
+    read.records::<6>(RomAddress::new(BANK, GLOW), GLOW_SETS)?
+        .iter()
+        .map(|words| crate::art::colours(words).ok_or_else(|| read.refused(Why::Range)))
+        .collect::<Result<Vec<[Colour; 3]>, Refused>>()?
+        .try_into()
+        .map_err(|_| read.refused(Why::Layout))
+}
+
+fn check_lettering(
+    read: Reader<'_>,
+    cells: &[Cell],
+    sprites: &[SheetPatch],
+    foreground: &[ForegroundPatch],
+) -> Result<(), Refused> {
+    let batches: Vec<&SheetPatch> = sprites
+        .iter()
+        .chain(foreground.iter().map(|batch| &batch.patch))
+        .collect();
+    if cells.iter().all(|&cell| is_loaded(&batches, cell)) {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Unknown))
+    }
+}
+
+fn is_loaded(batches: &[&SheetPatch], cell: Cell) -> bool {
+    batches.iter().any(|batch| has_tile(batch, cell))
+}
+
+fn has_tile(batch: &SheetPatch, cell: Cell) -> bool {
+    matches!(
+        cell.tile.0.checked_sub(batch.first.0),
+        Some(offset) if usize::from(offset) < batch.tiles.0.len()
+    )
+}
+
+fn captions(read: Reader<'_>, subtitle: &[Line]) -> Result<Vec<PositionedGlyph>, Refused> {
+    subtitle
+        .iter()
+        .flat_map(|line| line_glyphs(read, line))
+        .collect()
+}
+
+fn line_glyphs(read: Reader<'_>, line: &Line) -> Vec<Result<PositionedGlyph, Refused>> {
+    line.cells
+        .iter()
+        .enumerate()
+        .map(|(offset, &glyph)| caption_glyph(read, line.first, offset, glyph))
+        .collect()
+}
+
+fn caption_glyph(
+    read: Reader<'_>,
+    first: Place,
+    offset: usize,
+    glyph: Cell,
+) -> Result<PositionedGlyph, Refused> {
+    let start = position(first);
+    let step = u16::try_from(offset).map_err(|_| read.refused(Why::Range))?;
+    Ok(PositionedGlyph {
+        cell: Pair {
+            x: start.x.saturating_add(step),
+            y: start.y,
+        },
+        glyph: glyph.look().ok_or_else(|| read.refused(Why::Range))?,
     })
 }
 
