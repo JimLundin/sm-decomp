@@ -69,6 +69,10 @@ impl RowColours {
         let [_, visible @ ..] = self.0;
         SeenColours(visible)
     }
+
+    const fn colours(self) -> [Colour; ROW_COLOURS] {
+        self.0
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,6 +101,10 @@ pub struct SeenColours(pub [Colour; SEEN_COLOURS]);
 
 impl SeenColours {
     pub const BLACK: Self = Self([Colour::BLACK; SEEN_COLOURS]);
+
+    const fn colours(&self) -> &[Colour; SEEN_COLOURS] {
+        &self.0
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -105,7 +113,7 @@ pub struct TileColours(pub [RowColours; BACKGROUND_SETS]);
 impl TileColours {
     #[must_use]
     pub fn set_after_set(&self) -> Vec<Colour> {
-        self.0.iter().flat_map(|set| set.0).collect()
+        self.0.iter().flat_map(|set| set.colours()).collect()
     }
 }
 
@@ -213,7 +221,7 @@ impl Palette {
             .0
             .get_mut(sprite_row(set))
         {
-            *row = colours.0;
+            *row = colours.colours();
         }
     }
 
@@ -228,7 +236,10 @@ impl Palette {
     }
 
     pub fn lay_over_sprite_set(&mut self, set: SpriteSet, colours: &SeenColours) {
-        self.lay_where_shown(ShownColours::of_set(ActorSet::Sprite(set)), &colours.0);
+        self.lay_where_shown(
+            ShownColours::of_set(ActorSet::Sprite(set)),
+            colours.colours(),
+        );
     }
 
     fn lay_where_shown(&mut self, ShownColours { first, span }: ShownColours, colours: &[Colour]) {
