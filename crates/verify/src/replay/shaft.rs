@@ -74,17 +74,17 @@ fn pad(wram: &[u8], slot: u16) -> Result<RecordedPad, Outcome> {
     let wait = PadWait::new(word(wram, TIMER.wrapping_add(slot))?)
         .ok_or_else(|| unsupported("Ceres pad's wait past the longest"))?;
     let at = match word(wram, INSTRUCTION.wrapping_add(slot))? {
-        0xa28d => At::Before(StepIndex(0)),
-        0xa291 => At::On(StepIndex(0)),
-        0xa295 => At::On(StepIndex(1)),
-        _ => return Err(unsupported("Ceres pad's instruction")),
-    };
+        0xa28d => Ok(At::Before(StepIndex(0))),
+        0xa291 => Ok(At::On(StepIndex(0))),
+        0xa295 => Ok(At::On(StepIndex(1))),
+        _ => Err(unsupported("Ceres pad's instruction")),
+    }?;
     let look = match word(wram, SPRITEMAP.wrapping_add(slot))? {
-        NO_SPRITEMAP => None,
-        FIRST_LOOK => Some(AlternatingLook::First),
-        SECOND_LOOK => Some(AlternatingLook::Second),
-        _ => return Err(unsupported("Ceres pad's picture")),
-    };
+        NO_SPRITEMAP => Ok(None),
+        FIRST_LOOK => Ok(Some(AlternatingLook::First)),
+        SECOND_LOOK => Ok(Some(AlternatingLook::Second)),
+        _ => Err(unsupported("Ceres pad's picture")),
+    }?;
     if matches!(at, At::On(_)) == look.is_some() {
         let hold = Frames::new(word(wram, HOLD.wrapping_add(slot))?)
             .ok_or_else(|| unsupported("Ceres pad's picture hold"))?;

@@ -460,10 +460,9 @@ fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
                         .ok_or_else(bad)?,
                 ),
             };
-            let length = get(6)?;
-            if length > cap {
-                return Err(bad());
-            }
+            let length = Some(get(6)?)
+                .filter(|&length| length <= cap)
+                .ok_or_else(bad)?;
             let stretch = match get(8)? {
                 0 => Ok(TailStretch::Restoring),
                 3072 => Ok(TailStretch::Growing),
@@ -548,6 +547,14 @@ fn phase(wram: &[u8], slot: u16) -> Result<RidleyPhase, Outcome> {
 }
 
 fn getaway(wram: &[u8], code: u16) -> Result<RidleyPhase, Outcome> {
+    if matches!(code, 0xc04e | 0xaa50) {
+        Ok(RidleyPhase::Getaway(GetawayState::WarningReady))
+    } else {
+        flyby(wram, code)
+    }
+}
+
+fn flyby(wram: &[u8], code: u16) -> Result<RidleyPhase, Outcome> {
     use actors::bosses::ridley::getaway::progress::{
         FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat,
     };
@@ -561,9 +568,6 @@ fn getaway(wram: &[u8], code: u16) -> Result<RidleyPhase, Outcome> {
         )
     };
     let bad = || unsupported("Ceres Ridley flyby observation");
-    if matches!(code, 0xc04e | 0xaa50) {
-        return Ok(RidleyPhase::Getaway(GetawayState::WarningReady));
-    }
     let baby = match get(0x802c)? {
         0 => Ok(FlybyBabyBeat::First),
         1 => Ok(FlybyBabyBeat::ToThird),
@@ -581,11 +585,11 @@ fn getaway(wram: &[u8], code: u16) -> Result<RidleyPhase, Outcome> {
         GetawayState::GetawayReady(beats)
     } else {
         let count = get(0x8026)?;
-        if !count.is_multiple_of(2) {
-            return Err(bad());
-        }
         GetawayState::FlyingPast(FlybyProgress {
-            shown: core::num::NonZeroUsize::new(usize::from(count / 2)).ok_or_else(bad)?,
+            shown: Some(count)
+                .filter(|steps| steps.is_multiple_of(2))
+                .and_then(|steps| core::num::NonZeroUsize::new(usize::from(steps / 2)))
+                .ok_or_else(bad)?,
             scroll: Pair {
                 x: get(0x8028)?.cast_signed(),
                 y: get(0x802a)?.cast_signed(),
@@ -622,12 +626,12 @@ impl PictureReading {
         )
         .ok_or_else(bad)?;
         let progress = match (hold, self.runs) {
-            (PictureHold::Timed(authored), Some(runs)) => {
-                PictureProgress::Timed(observed_cursor(index, authored, runs).ok_or_else(bad)?)
-            }
-            (PictureHold::Settled, None) => PictureProgress::Settled,
-            (PictureHold::Timed(_), None) | (PictureHold::Settled, Some(_)) => return Err(bad()),
-        };
+            (PictureHold::Timed(authored), Some(runs)) => observed_cursor(index, authored, runs)
+                .map(PictureProgress::Timed)
+                .ok_or_else(bad),
+            (PictureHold::Settled, None) => Ok(PictureProgress::Settled),
+            (PictureHold::Timed(_), None) | (PictureHold::Settled, Some(_)) => Err(bad()),
+        }?;
         Ok(RidleyPicture {
             program: self.program,
             progress,
@@ -693,14 +697,13 @@ fn picture(
         else {
             return Err(bad());
         };
-        let remaining = slot_word(wram, slot, source::ENEMY_INSTRUCTION_TIMER)?;
-        if remaining == 0 {
-            return Err(bad());
-        }
+        let remaining =
+            core::num::NonZeroU16::new(slot_word(wram, slot, source::ENEMY_INSTRUCTION_TIMER)?)
+                .ok_or_else(bad)?;
         Some(
             authored
                 .get()
-                .checked_sub(remaining)
+                .checked_sub(remaining.get())
                 .ok_or_else(bad)?
                 .saturating_add(1),
         )

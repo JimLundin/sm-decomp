@@ -400,13 +400,23 @@ fn joined_checkpoint(restored: &mut Restored, checkpoint: &CutCheckpoint) -> Opt
         actual: next_actual,
         ..
     } = checkpoint;
-    if &restored.actual != next_actual {
-        return None;
+    if &restored.actual == next_actual {
+        adopt_checkpoint(restored, next_save, next_actual)
+    } else {
+        None
     }
-    let next = restored.production.restore_from(next_save).ok()?;
-    if next != restored.production {
-        return None;
-    }
+}
+
+fn adopt_checkpoint(
+    restored: &mut Restored,
+    next_save: &SavedProduction,
+    next_actual: &ActualReader,
+) -> Option<SaveWrite> {
+    let next = restored
+        .production
+        .restore_from(next_save)
+        .ok()
+        .filter(|next| next == &restored.production)?;
     let write = pending_write(&next);
     restored.production = next;
     restored.actual = next_actual.clone();
