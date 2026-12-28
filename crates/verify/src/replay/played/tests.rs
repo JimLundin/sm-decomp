@@ -1273,6 +1273,44 @@ fn first_spin(
     Ok(Some(turn.cut))
 }
 
+struct ContactSteps {
+    contact: player::appearance::GraphicalContact,
+    holds: usize,
+    advances: usize,
+    wraps: Vec<u64>,
+}
+impl ContactSteps {
+    fn after(self, contact: player::appearance::GraphicalContact, cut: u64) -> Self {
+        use core::cmp::Ordering;
+        let Self {
+            contact: last,
+            holds,
+            advances,
+            wraps,
+        } = self;
+        match contact.progress.step().cmp(&last.progress.step()) {
+            Ordering::Equal => Self {
+                contact,
+                holds: holds.strict_add(1),
+                advances,
+                wraps,
+            },
+            Ordering::Greater => Self {
+                contact,
+                holds,
+                advances: advances.strict_add(1),
+                wraps,
+            },
+            Ordering::Less => Self {
+                contact,
+                holds,
+                advances: advances.strict_add(1),
+                wraps: wraps.into_iter().chain([cut]).collect(),
+            },
+        }
+    }
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ordinary_running_carries_contact_and_first_wrap() {
@@ -1303,7 +1341,7 @@ fn ordinary_running_carries_contact_and_first_wrap() {
         ..seeded
     };
     let controller = super::seed_controller(&seed).unwrap();
-    let mut contact = GraphicalContact {
+    let first = GraphicalContact {
         figure: run.view().unwrap().state.samus.figure,
         progress: run
             .view()
@@ -1314,56 +1352,56 @@ fn ordinary_running_carries_contact_and_first_wrap() {
             .animation
             .progress,
     };
-    let mut holds = 0;
-    let mut advances = 0;
-    let mut wraps = Vec::new();
-    rows.replay(
-        Playback::new(seed, controller, 7..=15),
-        (),
-        |(), turn, _| {
-            let output = turn.advance_checked(&mut run)?;
-            assert!(
-                run.production.transport() == Some(&queue),
-                "lost queued sound at cut {}",
-                turn.cut
-            );
-            let expected_contact = if turn.cut == 10 { Some(contact) } else { None };
-            assert_eq!(output.contact, expected_contact);
-            let expected_sound =
-                expected_contact.map(|_| sound::EffectOffer::usual(sound::CueId::Footstep));
-            assert_eq!(
-                output
-                    .sound_offers
-                    .offers()
-                    .collect::<Vec<sound::EffectOffer>>(),
-                Vec::from_iter(expected_sound)
-            );
-            let next = run
-                .view()
-                .unwrap()
-                .state
-                .samus
-                .appearance
-                .animation
-                .progress;
-            if next.step() == contact.progress.step() {
-                holds += 1;
-            } else {
-                advances += 1;
-            }
-            if next.step() < contact.progress.step() {
-                wraps.push(turn.cut);
-            }
-            contact = GraphicalContact {
-                figure: run.view().unwrap().state.samus.figure,
-                progress: next,
-            };
-            Ok(())
-        },
-    )
-    .unwrap();
-    assert_eq!((holds, advances), (5, 4));
-    assert_eq!(wraps, [14]);
+    let steps = rows
+        .replay(
+            Playback::new(seed, controller, 7..=15),
+            ContactSteps {
+                contact: first,
+                holds: 0,
+                advances: 0,
+                wraps: Vec::new(),
+            },
+            |steps, turn, _| {
+                let output = turn.advance_checked(&mut run)?;
+                assert!(
+                    run.production.transport() == Some(&queue),
+                    "lost queued sound at cut {}",
+                    turn.cut
+                );
+                let expected_contact = if turn.cut == 10 {
+                    Some(steps.contact)
+                } else {
+                    None
+                };
+                assert_eq!(output.contact, expected_contact);
+                let expected_sound =
+                    expected_contact.map(|_| sound::EffectOffer::usual(sound::CueId::Footstep));
+                assert_eq!(
+                    output
+                        .sound_offers
+                        .offers()
+                        .collect::<Vec<sound::EffectOffer>>(),
+                    Vec::from_iter(expected_sound)
+                );
+                let next = run
+                    .view()
+                    .unwrap()
+                    .state
+                    .samus
+                    .appearance
+                    .animation
+                    .progress;
+                let contact = GraphicalContact {
+                    figure: run.view().unwrap().state.samus.figure,
+                    progress: next,
+                };
+                Ok(steps.after(contact, turn.cut))
+            },
+        )
+        .unwrap();
+    assert_eq!(steps.holds, 5);
+    assert_eq!(steps.advances, 4);
+    assert_eq!(steps.wraps, [14]);
     let resumed = Production::restore(&run.production.save().unwrap(), queued_content, rules)
         .expect("ordinary play changed audio content or camera rules");
     assert!(resumed == run.production, "resumed production");

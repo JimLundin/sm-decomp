@@ -506,7 +506,7 @@ fn set_warning_typing(
 fn warning_content_needs_timed_english_cells_before_end() {
     use game::production::played::warning::Content;
     use types::options::Language;
-    let mut art = crate::replay::ordinary::Content::load(&super::sources().rom)
+    let art = crate::replay::ordinary::Content::load(&super::sources().rom)
         .unwrap()
         .assets
         .ceres
@@ -516,9 +516,15 @@ fn warning_content_needs_timed_english_cells_before_end() {
         None,
         "Content::new(art.clone(), Language::English) must not be None"
     );
-    art.english.cells.0 = Vec::from([types::program::Step::End]);
+    let ended = data::assets::ridley_warning::Art {
+        english: actors::warning::text::WarningEnglishProgram {
+            cells: types::program::Program(Vec::from([types::program::Step::End])),
+            ..art.english.clone()
+        },
+        ..art
+    };
     assert_eq!(
-        Content::new(art, Language::English),
+        Content::new(ended, Language::English),
         None,
         "Content::new(art, Language::English) must be None"
     );

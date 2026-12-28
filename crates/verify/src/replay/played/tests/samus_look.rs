@@ -211,13 +211,16 @@ pub(crate) fn check_receivers(
 }
 
 fn changed_hold(pack: &Pack) -> Pack {
-    let Pack {
-        name,
-        mut replacements,
-    } = pack.clone();
-    let first = &mut replacements[0];
-    first.hold = 11;
-    Pack { name, replacements }
+    let (first, rest) = pack.replacements.split_first().unwrap();
+    Pack {
+        name: pack.name.clone(),
+        replacements: core::iter::once(Replacement {
+            hold: 11,
+            ..first.clone()
+        })
+        .chain(rest.iter().cloned())
+        .collect(),
+    }
 }
 
 fn check_station_picture(
@@ -354,7 +357,7 @@ fn compare_look<'a>(
     let mut mounted_pending = mounted.clone();
     assert_eq!(origin.view()?.state.passage.doors, Doors::Play);
     let inputs = origin.room_inputs(&turn, &Doors::Play)?;
-    let mut passing = plain_pending.room_work(&turn)?;
+    let passing = plain_pending.room_work(&turn)?;
     let hud = played::hud::frame(&origin.room.as_ref().unwrap().hud, turn.controller);
     assert_eq!(passing.timing.publishes, PassagePublication::Publishes);
     let publication = mounted.advance_room(
@@ -376,10 +379,17 @@ fn compare_look<'a>(
     assert!(base_output == &published, "events at cut {LOOK_CUT}");
     same_gameplay(base, &mounted, LOOK_CUT);
 
-    passing.timing.publishes = PassagePublication::Held;
+    let production::played::passage::Passing { timing, admitted } = passing;
+    let held = production::played::passage::Passing {
+        timing: production::played::passage::Timing {
+            publishes: PassagePublication::Held,
+            ..timing
+        },
+        admitted,
+    };
     let prepare = production::played::Frame {
         inputs: &inputs,
-        passing: &passing,
+        passing: &held,
         hud: &hud,
     };
     let _ = plain_pending.advance_room(prepare, &turn)?;
