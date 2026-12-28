@@ -796,9 +796,10 @@ fn room_configuration_reaches_every_version() {
         doorways: BTreeMap::new(),
     };
     let loaded = from_decoded(image, source, room, &mut imported).unwrap();
-    let [conditional] = loaded.conditional.as_slice() else {
-        panic!("expected one conditional version");
-    };
+    let [conditional] = loaded
+        .conditional
+        .as_array::<1>()
+        .expect("expected one conditional version");
     assert_eq!(
         conditional.condition,
         world::Condition::Has(world::Item::MorphBall)

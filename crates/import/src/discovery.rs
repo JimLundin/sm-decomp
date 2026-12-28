@@ -424,7 +424,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
         hatch_sound,
         cry_sound,
     };
-    let (sheet, _) = scene_reader.drawings.finish();
+    let crate::frames::FinishedSheet { sheet, .. } = scene_reader.drawings.finish();
     Ok(Scene {
         scene: content,
         art: sheet.sprites,

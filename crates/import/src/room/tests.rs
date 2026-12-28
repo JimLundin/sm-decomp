@@ -321,7 +321,12 @@ fn source_word(rom: Lorom<'_>, address: RomAddress) -> u16 {
     u16::from_le_bytes(bytes.try_into().unwrap())
 }
 
-fn conditions(image: Lorom<'_>, pointer: u16) -> Result<(RomAddress, Vec<Condition>), Refused> {
+struct HeaderConditions {
+    doors: RomAddress,
+    conditions: Vec<Condition>,
+}
+
+fn conditions(image: Lorom<'_>, pointer: u16) -> Result<HeaderConditions, Refused> {
     let read = Reader::new(image, "test room header");
     let mut reader = Cursor {
         at: RomAddress::new(ROOM_BANK, pointer),
@@ -333,7 +338,7 @@ fn conditions(image: Lorom<'_>, pointer: u16) -> Result<(RomAddress, Vec<Conditi
         let _state = reader.pointer(read, ROOM_BANK)?;
         conditions.push(condition);
     }
-    Ok((doors, conditions))
+    Ok(HeaderConditions { doors, conditions })
 }
 
 fn every_room(image: Lorom<'_>) -> BTreeMap<u16, Vec<Condition>> {
@@ -352,7 +357,10 @@ fn every_room(image: Lorom<'_>) -> BTreeMap<u16, Vec<Condition>> {
         if rooms.contains_key(&pointer) {
             continue;
         }
-        let (list, read) = match conditions(image, pointer) {
+        let HeaderConditions {
+            doors: list,
+            conditions: read,
+        } = match conditions(image, pointer) {
             Ok(conditions) => conditions,
             Err(error) => panic!("room {pointer:#06X}: {error:?}"),
         };

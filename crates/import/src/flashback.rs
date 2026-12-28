@@ -178,7 +178,10 @@ fn read_clip<T: Row>(
         Ok(())
     }?;
     rows.push(Step::Goto(target.step));
-    let (SpriteSheet { sprites: art, .. }, _) = sheet.finish();
+    let crate::frames::FinishedSheet {
+        sheet: SpriteSheet { sprites: art, .. },
+        ..
+    } = sheet.finish();
     Ok(DecodedClip {
         program: Program(rows),
         art,
