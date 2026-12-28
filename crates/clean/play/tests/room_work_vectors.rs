@@ -125,8 +125,8 @@ struct ClockVector {
     draws_per_cut: Option<usize>,
     retain_supplied_sequence: Option<SequenceRetention>,
     completion: Option<Completion>,
-    before: Option<(u16, u8)>,
-    after: Option<(u16, u8)>,
+    before: Option<RecordedCounts>,
+    after: Option<RecordedCounts>,
     #[serde(rename = "completed")]
     _completed: Option<RecordedCompletion>,
     #[serde(rename = "prepared")]
@@ -312,10 +312,16 @@ fn opening_case(vector: &ClockVector, work: WorkStart) -> Result<(), String> {
     }
 }
 
-const fn counts((finished, frame): (u16, u8)) -> RoomCounts {
+#[derive(Clone, Copy, Debug, Deserialize)]
+struct RecordedCounts {
+    finished: u16,
+    frame: u8,
+}
+
+const fn counts(recorded: RecordedCounts) -> RoomCounts {
     RoomCounts {
-        frame: FrameCount(frame),
-        finished: FinishedFrames(finished),
+        frame: FrameCount(recorded.frame),
+        finished: FinishedFrames(recorded.finished),
     }
 }
 
@@ -453,27 +459,36 @@ fn passage_clock_case(
 
 #[test]
 fn constructed_room_clock_rows_open_and_count() -> Result<(), String> {
-    let mut completed = BTreeMap::new();
-    for vector in vectors()?
+    let _ = vectors()?
         .frame_clock
         .iter()
         .filter(|vector| is_constructed(&vector.source))
-    {
-        match vector.passage_phase {
-            Some(phase) => {
-                let previous = vector.continues.as_ref().map(|id| completed[id]);
-                let after = passage_clock_case(vector, phase, previous);
-                assert_eq!(
-                    completed.insert(vector.id.clone(), after),
-                    None,
-                    "duplicate clock vector {}",
-                    vector.id
-                );
-            }
-            None => {
-                clock_case(vector)?;
-            }
-        }
-    }
+        .try_fold(BTreeMap::new(), clock_step)?;
     Ok(())
+}
+
+fn clock_step(
+    completed: BTreeMap<String, CarriedClock>,
+    vector: &ClockVector,
+) -> Result<BTreeMap<String, CarriedClock>, String> {
+    match vector.passage_phase {
+        Some(phase) => Ok(passage_step(completed, vector, phase)),
+        None => clock_case(vector).map(|()| completed),
+    }
+}
+
+fn passage_step(
+    mut completed: BTreeMap<String, CarriedClock>,
+    vector: &ClockVector,
+    phase: ClockPassagePhase,
+) -> BTreeMap<String, CarriedClock> {
+    let previous = vector.continues.as_ref().map(|id| completed[id]);
+    let after = passage_clock_case(vector, phase, previous);
+    assert_eq!(
+        completed.insert(vector.id.clone(), after),
+        None,
+        "duplicate clock vector {}",
+        vector.id
+    );
+    completed
 }
