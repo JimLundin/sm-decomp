@@ -123,13 +123,13 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
     let mut slot_checks = 0_usize;
     for cut in 1..=518 {
         let current = rows.record(cut)?;
-        let (row, local) = rows.place(cut)?;
+        let place = rows.place(cut)?;
         let turn = super::super::rows::Turn {
             controller,
             previous: &previous,
             current: &current,
             cut,
-            place: (&row, local),
+            place: place.borrowed(),
         };
         let fields = run.step(&turn)?;
         slot_checks = slot_checks.saturating_add(

@@ -288,7 +288,7 @@ pub fn census(sources: &Sources) -> Result<Schedule, Outcome> {
     for frame in 1..=LAST {
         let current = rows.successor(frame, &previous)?;
         if let Some(wait) = Wait::observed(&current) {
-            let (row, _) = rows.place(frame)?;
+            let row = rows.place(frame)?.row;
             lag.push(LagCut {
                 frame,
                 phase: Phase::observed(&current, &row, frame)?,

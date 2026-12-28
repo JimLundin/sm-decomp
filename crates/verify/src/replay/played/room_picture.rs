@@ -1,3 +1,4 @@
+use super::rows::RowLocation;
 use super::{colours, seed_controller};
 use crate::replay::landing_site;
 use game::production::RoomSnapshot;
@@ -23,7 +24,7 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
                 previous: &previous,
                 current: &current,
                 cut,
-                place: (row, cut),
+                place: RowLocation::new(row, cut),
             })
             .unwrap();
         let video = &run.view().unwrap().video.video;

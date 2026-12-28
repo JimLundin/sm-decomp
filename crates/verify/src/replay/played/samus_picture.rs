@@ -33,7 +33,10 @@ pub(crate) fn compare(
     {
         return Err(differs("drawn"));
     }
-    let (row, local) = frame.place;
+    let super::rows::RowLocation {
+        row,
+        local_cut: local,
+    } = frame.place;
     let Some(native) = frame
         .witnesses
         .body(row, local, local)

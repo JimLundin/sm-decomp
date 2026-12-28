@@ -3,6 +3,7 @@ use super::{
     compare_shaft_backdrop, lit, picture_origin, read_tile, texel_address,
 };
 use crate::replay::played::ReplayStop;
+use crate::replay::played::rows::RowLocation;
 use crate::replay::played::{rows::Playback, rows::Turn, seed_controller, tests::RoomFixture};
 use crate::replay::sprites::TILE_WORDS;
 use data::assets::art::{Cell, TileRef};
@@ -152,7 +153,7 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
         previous: &previous,
         current: &current,
         cut,
-        place: (HALL, cut),
+        place: RowLocation::new(HALL, cut),
     };
     let mut equivalent = run.restore_room(cut - 1)?;
     let mut changed = run.restore_room(cut - 1)?;
@@ -209,8 +210,11 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
     );
     let previous = rows.record(cut - 1)?;
     let current = rows.record(cut)?;
-    let (row, local) = rows.place(cut)?;
-    assert_eq!((row.as_str(), local), ("chain-any-0001-DF45", 117));
+    let place = rows.place(cut)?;
+    assert_eq!(
+        place.borrowed(),
+        RowLocation::new("chain-any-0001-DF45", 117)
+    );
     let objects = SpritePicture::published(&current.oam, &crate::ppu::registers(&current.ppu))?;
     let tiles = objects.tiles(0..OAM_SPRITES);
     let beam = 0x6300..0x6380;
@@ -228,7 +232,7 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
         previous: &previous,
         current: &current,
         cut,
-        place: (&row, local),
+        place: place.borrowed(),
     };
     let mut equivalent = run.clone();
     let mut changed = run.clone();
@@ -262,17 +266,17 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
     );
     let before_dormant = rows.record(dormant - 1)?;
     let dormant_record = rows.record(dormant)?;
-    let (dormant_row, dormant_local) = rows.place(dormant)?;
+    let dormant_place = rows.place(dormant)?;
     assert_eq!(
-        (dormant_row.as_str(), dormant_local),
-        ("chain-any-0001-DF45", 291)
+        dormant_place.borrowed(),
+        RowLocation::new("chain-any-0001-DF45", 291)
     );
     let dormant_turn = Turn {
         controller: seed_controller(&before_dormant)?,
         previous: &before_dormant,
         current: &dormant_record,
         cut: dormant,
-        place: (&dormant_row, dormant_local),
+        place: dormant_place.borrowed(),
     };
     let mut dormant_copy = run.clone();
     dormant_copy.edit_room(|RoomSnapshot { video: room, .. }| {

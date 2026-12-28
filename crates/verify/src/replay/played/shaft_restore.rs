@@ -1,3 +1,4 @@
+use super::rows::RowLocation;
 use super::{Run, open_rows, ordinary, read_lock, seed_controller};
 use crate::replay::result::Outcome;
 use game::production::played::station::ActorFault;
@@ -9,6 +10,11 @@ const HALL: &str = "chain-any-0010-DF8D";
 const SHAFT: &str = "chain-any-0011-DF45";
 const HALL_START: u64 = 2631;
 const SHAFT_START: u64 = 2910;
+
+struct Restored<'a> {
+    origin: RowLocation<&'static str>,
+    run: Run<'a>,
+}
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -22,7 +28,7 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
     let witnesses = crate::replay::played::witnesses::indexed()?;
     let mut live = Run::from_record(&previous, &content, &witnesses)?;
     let mut controller = seed_controller(&previous)?;
-    let mut restored: Vec<((&str, u64), Run<'_>)> = Vec::new();
+    let mut restored: Vec<Restored<'_>> = Vec::new();
     let mut placement = Vec::new();
     let mut reach = Vec::new();
     let hall_checkpoints = [222, 224, 225, 234, 235, 238, 239, 240, 241, 278];
@@ -32,8 +38,12 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
     for cut in start.saturating_add(1)..=SHAFT_START + 165 {
         let current = rows.record(cut)?;
         assert_eq!(current.video_frame, previous.video_frame.wrapping_add(1));
-        let (row, local) = rows.place(cut)?;
-        let place = (row.as_str(), local);
+        let located = rows.place(cut)?;
+        let place = located.borrowed();
+        let RowLocation {
+            row,
+            local_cut: local,
+        } = place;
         let turn = super::rows::Turn {
             controller,
             previous: &previous,
@@ -44,7 +54,15 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
         let super::TurnOutput { fields, outputs } = live.step_with_outputs(&turn)?;
         check_work_edge(place, &current, &outputs);
         suffix_cuts = suffix_cuts.saturating_add(restored.len());
-        for ((origin, origin_cut), run) in &mut restored {
+        for Restored {
+            origin: checkpoint,
+            run,
+        } in &mut restored
+        {
+            let RowLocation {
+                row: origin,
+                local_cut: origin_cut,
+            } = checkpoint;
             let super::TurnOutput {
                 fields: replayed,
                 outputs: effects,
@@ -74,16 +92,19 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
         if outputs.blackout_handoff.is_some() {
             reach.push(cut);
         }
-        if place == (SHAFT, 163) {
+        if place == RowLocation::new(SHAFT, 163) {
             check_admission(&live);
         }
-        let checkpoint_row = match row.as_str() {
+        let checkpoint_row = match row {
             HALL if hall_checkpoints.contains(&local) => Some(HALL),
             SHAFT if shaft_checkpoints.contains(&local) => Some(SHAFT),
             _ => None,
         };
         if let Some(origin) = checkpoint_row {
-            restored.push(((origin, local), live.restore_room(cut)?));
+            restored.push(Restored {
+                origin: RowLocation::new(origin, local),
+                run: live.restore_room(cut)?,
+            });
         }
         controller = controller.read(&current);
         previous = current;
@@ -144,17 +165,30 @@ fn check_admission(live: &Run<'_>) {
     );
 }
 
-fn check_work_edge(place: (&str, u64), record: &oracle_record::FrameRecord, outputs: &Outputs) {
+fn check_work_edge(
+    place: RowLocation<&str>,
+    record: &oracle_record::FrameRecord,
+    outputs: &Outputs,
+) {
     match place {
-        (HALL, 239) => {
+        RowLocation {
+            row: HALL,
+            local_cut: 239,
+        } => {
             assert!(!super::finished(record));
             assert!(matches!(outputs.station.shaft_actors, Some(turn) if turn.figure.is_some()));
         }
-        (HALL, 240) => {
+        RowLocation {
+            row: HALL,
+            local_cut: 240,
+        } => {
             assert!(super::finished(record));
             assert!(outputs.station.shaft_actors.is_none());
         }
-        (HALL, 241) => {
+        RowLocation {
+            row: HALL,
+            local_cut: 241,
+        } => {
             assert!(matches!(outputs.station.shaft_actors, Some(turn) if turn.burst.is_some()));
         }
         _ => {}

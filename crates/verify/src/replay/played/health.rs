@@ -1,3 +1,4 @@
+use super::rows::RowLocation;
 use super::witnesses::RowWindow;
 use crate::replay::{
     compare::Observation,
@@ -35,7 +36,7 @@ impl TailWitness {
         self.window.row == row && start < self.window.last && end >= self.window.first
     }
 
-    pub(super) fn has_sample(&self, place: (&str, u64)) -> bool {
+    pub(super) fn has_sample(&self, place: RowLocation<&str>) -> bool {
         self.window.contains(place)
     }
 }

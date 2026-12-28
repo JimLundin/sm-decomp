@@ -2,7 +2,11 @@ use super::{
     DrawComparison, Lane, OAM_SPRITES, Outcome, PictureVideos, RoomVideo, SpritePicture, Turn,
 };
 use crate::replay::played::ReplayStop;
-use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
+use crate::replay::played::{
+    rows::{Playback, RowLocation},
+    seed_controller,
+    tests::RoomFixture,
+};
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -21,14 +25,17 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
     );
     let previous = rows.record(CUT - 1)?;
     let current = rows.record(CUT)?;
-    let (row, local) = rows.place(CUT)?;
-    assert_eq!((row.as_str(), local), ("chain-any-0011-DF45", 166));
+    let place = rows.place(CUT)?;
+    assert_eq!(
+        place.borrowed(),
+        RowLocation::new("chain-any-0011-DF45", 166)
+    );
     let turn = Turn {
         controller: seed_controller(&previous)?,
         previous: &previous,
         current: &current,
         cut: CUT,
-        place: (&row, local),
+        place: place.borrowed(),
     };
     let prior = run.restore_room(CUT - 1)?;
     let _ = turn.fields(&mut run)?;

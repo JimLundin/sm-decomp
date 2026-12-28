@@ -63,7 +63,7 @@ use platform::{
     Controller, finished, is_fetch_active, music_reply, parity, passage_sounds, polled,
 };
 use rooms::doors::{Doors, PassagePublication};
-use rows::ReportSeed;
+use rows::{ReportSeed, RowLocation};
 use std::path::Path;
 
 const ROOM_SEED: &[&str] = &[
@@ -392,7 +392,7 @@ pub(crate) struct Frame<'a> {
     cut: u64,
     doors_before: &'a Doors,
     passing: &'a played::passage::Passing,
-    place: (&'a str, u64),
+    place: RowLocation<&'a str>,
 }
 
 impl Frame<'_> {
@@ -687,17 +687,13 @@ fn through_with<'a>(
     let mut held: u64 = 0;
     let &end = cuts.end();
     for cut in cuts {
-        let rows::JoinedCut {
-            current,
-            row,
-            local,
-        } = rows.joined_cut(cut, &previous)?;
+        let rows::JoinedCut { current, place } = rows.joined_cut(cut, &previous)?;
         let turn = rows::Turn {
             controller,
             previous: &previous,
             current: &current,
             cut,
-            place: (&row, local),
+            place: place.borrowed(),
         };
         let ComparedTurn { fields, handoff } = match run.compared_turn(rows, &turn, &mut check) {
             Ok(compared) => compared,
@@ -1097,7 +1093,7 @@ impl<'a> Run<'a> {
                 audio: {
                     let service = shaft_sound::service(
                         self.witnesses.shaft()?.sound(place),
-                        place.1,
+                        place.local_cut,
                         current,
                     );
                     match doors {
@@ -1336,7 +1332,7 @@ impl<'a> Run<'a> {
         if let Some(tape) = &self.health_tail
             && self.witnesses.health_tail.has_sample(frame.place)
         {
-            let cut = frame.place.1;
+            let cut = frame.place.local_cut;
             let observed = tape
                 .iter()
                 .find(|entry| entry.end_cut == cut)
@@ -1377,7 +1373,7 @@ impl<'a> Run<'a> {
         if let Some(map) = &self.early_map
             && self.witnesses.early_map.window.contains(frame.place)
         {
-            let cut = frame.place.1;
+            let cut = frame.place.local_cut;
             let position = outputs
                 .early_map_position
                 .ok_or_else(|| data_failure(Some(frame.cut), "played early Map position"))?;
@@ -1512,7 +1508,7 @@ impl<'a> Run<'a> {
     fn preparing_fields(
         &self,
         current: &FrameRecord,
-        place: (&str, u64),
+        place: RowLocation<&str>,
     ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
         let live = self.view()?;
         let mut expected = arrival::expected(&current.wram, arrival::CountObservation::Omitted)?;
@@ -1757,7 +1753,13 @@ impl<'a> Run<'a> {
         let current = frame.current;
         if matches!(
             frame.place,
-            ("chain-any-0001-DF45", 0 | 325) | ("chain-any-0005-E06B", 179)
+            RowLocation {
+                row: "chain-any-0001-DF45",
+                local_cut: 0 | 325
+            } | RowLocation {
+                row: "chain-any-0005-E06B",
+                local_cut: 179
+            }
         ) {
             expected.push(super::shaft_entry::expected_haze(current)?);
             actual.push(super::shaft_entry::haze_field(
@@ -1799,7 +1801,7 @@ impl<'a> Run<'a> {
             &shaft.background,
             (live.state.room_tiles, live.video),
             current,
-            frame.place.1,
+            frame.place.local_cut,
         )?;
 
         self.partial_shaft_fields(frame, load, fields)

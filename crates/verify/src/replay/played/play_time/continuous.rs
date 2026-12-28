@@ -97,8 +97,14 @@ fn bind_rows<'a>(
     for pinned in pinned_rows {
         let RowBounds { first, last } = bounds[pinned.id.as_str()];
         let [start, end] = pinned.cuts;
-        assert_eq!(rows.place(first).unwrap(), (pinned.id.clone(), start));
-        assert_eq!(rows.place(last).unwrap(), (pinned.id.clone(), end));
+        assert_eq!(
+            rows.place(first).unwrap(),
+            crate::replay::played::rows::RowLocation::new(pinned.id.clone(), start)
+        );
+        assert_eq!(
+            rows.place(last).unwrap(),
+            crate::replay::played::rows::RowLocation::new(pinned.id.clone(), end)
+        );
     }
     bounds
 }
@@ -151,7 +157,7 @@ fn check(end: End) {
     let report = power_on::play(&mut rows, &sources.rom, BOOT, 0..=last).unwrap();
     assert_eq!(
         rows.place(FINAL_ROOM_CUT).unwrap(),
-        ("chain-any-0011-DF45".into(), 239)
+        crate::replay::played::rows::RowLocation::new("chain-any-0011-DF45".into(), 239)
     );
     let compared = rows.clock_cuts.as_slice();
     tests::diagnostic(format_args!(

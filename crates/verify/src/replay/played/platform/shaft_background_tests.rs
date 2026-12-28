@@ -242,7 +242,10 @@ fn carried_shaft_backdrop_reads_the_published_map_and_bank() -> Result<(), Outco
         run.through(&mut rows, Playback::new(seed, controller, 1..=cut))?,
         ReplayStop::expected_end(cut)
     );
-    assert_eq!(rows.place(cut)?, ("chain-any-0010-DF8D".to_owned(), 228));
+    assert_eq!(
+        rows.place(cut)?,
+        crate::replay::played::rows::RowLocation::new("chain-any-0010-DF8D".to_owned(), 228)
+    );
     let room = run.view()?.video;
     assert!(room.standard_objects().is_some());
     let sample = rows.record(cut)?;

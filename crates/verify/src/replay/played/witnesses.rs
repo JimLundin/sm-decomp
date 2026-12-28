@@ -1,3 +1,4 @@
+use super::rows::RowLocation;
 pub(crate) mod shaft;
 
 use crate::replay::{data_failure, result::Outcome};
@@ -39,8 +40,8 @@ impl RowWindow {
         self.row == row && self.first <= first && first <= last && last <= self.last
     }
 
-    pub(crate) fn contains(&self, (row, cut): (&str, u64)) -> bool {
-        self.covers(row, cut, cut)
+    pub(crate) fn contains(&self, place: RowLocation<&str>) -> bool {
+        self.covers(place.row, place.local_cut, place.local_cut)
     }
 
     fn overlaps(&self, other: &Self) -> bool {
@@ -118,17 +119,17 @@ impl FrontEnd {
         }
     }
 
-    pub(super) fn hud_publication(&self, (row, cut): (&str, u64)) -> Option<HudPublication> {
-        if row != self.opening_hud.row {
+    pub(super) fn hud_publication(&self, place: RowLocation<&str>) -> Option<HudPublication> {
+        if place.row != self.opening_hud.row {
             None
-        } else if cut == self.opening_hud.first {
+        } else if place.local_cut == self.opening_hud.first {
             Some(HudPublication::Published)
         } else {
             Some(HudPublication::Held)
         }
     }
 
-    pub(crate) fn hud_visible(&self, place: (&str, u64)) -> bool {
+    pub(crate) fn hud_visible(&self, place: RowLocation<&str>) -> bool {
         self.opening_hud.contains(place)
     }
 }

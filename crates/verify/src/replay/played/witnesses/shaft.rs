@@ -1,3 +1,4 @@
+use super::super::rows::RowLocation;
 use super::RowWindow;
 use game::state::video::OAM_SPRITES;
 use serde::{Deserialize, Serialize};
@@ -143,19 +144,19 @@ impl Shaft {
             && self.return_fade.is_valid()
     }
 
-    pub(crate) fn actors(&self, place: (&str, u64)) -> bool {
+    pub(crate) fn actors(&self, place: RowLocation<&str>) -> bool {
         self.hall.contains(place) || self.elevator.contains(place)
     }
 
-    pub(crate) fn following_vent(&self, place: (&str, u64)) -> Option<usize> {
-        if self.elevator.contains(place) && self.following_vent.cut == place.1 {
+    pub(crate) fn following_vent(&self, place: RowLocation<&str>) -> Option<usize> {
+        if self.elevator.contains(place) && self.following_vent.cut == place.local_cut {
             Some(usize::from(self.following_vent.slot))
         } else {
             None
         }
     }
 
-    pub(crate) fn sound(&self, place: (&str, u64)) -> Option<&Sound> {
+    pub(crate) fn sound(&self, place: RowLocation<&str>) -> Option<&Sound> {
         self.sound.iter().find(|s| s.window.contains(place))
     }
 }

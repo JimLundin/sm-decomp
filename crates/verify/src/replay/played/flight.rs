@@ -319,7 +319,10 @@ pub(super) fn fly(
             current: &current,
             cut,
         };
-        let (row, local) = rows.place(cut)?;
+        let super::rows::RowLocation {
+            row,
+            local_cut: local,
+        } = rows.place(cut)?;
         rows.admit(BORROWED, MASKED);
         let input = flight_admission::Cut {
             work: if super::finished(&previous) {

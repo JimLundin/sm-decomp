@@ -1,7 +1,7 @@
 use super::{
     Sources, data_failure,
     index::{Case, InputProvider, Start},
-    played::rows::Rows,
+    played::rows::{RowLocation, Rows},
     result::Outcome,
 };
 use crate::lock::Lock;
@@ -35,7 +35,10 @@ impl Segment {
     }
 
     fn qualify_cut(&self, rows: &mut Rows<'_>, cut: u64, local: u64) -> Result<(), Outcome> {
-        let (row, frame) = rows.place(cut)?;
+        let RowLocation {
+            row,
+            local_cut: frame,
+        } = rows.place(cut)?;
         if row != self.row || frame != local {
             Err(data_failure(Some(cut), "intro segment movie coordinates"))
         } else {
@@ -129,7 +132,10 @@ fn source<'a>(
     lock: &'a Lock,
 ) -> Result<RecordedRun<'a>, Outcome> {
     let mut rows = super::played::open_rows(sources, lock, id)?;
-    let (row, local) = rows.place(frame)?;
+    let RowLocation {
+        row,
+        local_cut: local,
+    } = rows.place(frame)?;
     if row != id || local != frame {
         return Err(data_failure(Some(frame), "intro seed row coordinate"));
     }
@@ -156,7 +162,10 @@ impl RecordCut {
             .cut
             .checked_add(1)
             .ok_or_else(|| data_failure(Some(first.cut), "intro handoff successor"))?;
-        let (row, frame) = records.rows.place(successor)?;
+        let RowLocation {
+            row,
+            local_cut: frame,
+        } = records.rows.place(successor)?;
         if row != first.row || frame != first.cut {
             Err(data_failure(Some(first.cut), "intro handoff predecessor"))
         } else {

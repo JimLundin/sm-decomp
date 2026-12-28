@@ -467,7 +467,10 @@ fn through(
             previous: &previous,
             current: &current,
         };
-        let (row, local) = rows.place(cut)?;
+        let super::rows::RowLocation {
+            row,
+            local_cut: local,
+        } = rows.place(cut)?;
         if let Err(outcome) = run.step(input, cut, timing.load(&row, local)) {
             return Ok(ReplayStop::refused(held, super::at(cut, outcome)));
         }

@@ -1,4 +1,5 @@
-use super::Witnesses;
+use super::super::rows::RowLocation;
+use super::{RowWindow, Witnesses};
 use crate::replay::borrowed::Operations;
 use crate::replay::index::{Case, Index, IndexFault};
 use crate::replay::result::Outcome;
@@ -136,6 +137,20 @@ fn unrelated_current_recipes_can_omit_the_shared_played_witnesses() {
 }
 
 #[test]
+fn witness_windows_include_both_cuts_of_the_named_row() {
+    let window = RowWindow {
+        row: "hall".into(),
+        first: 239,
+        last: 241,
+    };
+    assert!(window.contains(RowLocation::new("hall", 239)));
+    assert!(window.contains(RowLocation::new("hall", 241)));
+    assert!(!window.contains(RowLocation::new("hall", 238)));
+    assert!(!window.contains(RowLocation::new("hall", 242)));
+    assert!(!window.contains(RowLocation::new("shaft", 239)));
+}
+
+#[test]
 fn ambient_acknowledgements_follow_the_offered_cue_and_release() {
     use sound::{CueId, Request};
     let catalogue = super::parse(INDEX).unwrap();
@@ -146,7 +161,7 @@ fn ambient_acknowledgements_follow_the_offered_cue_and_release() {
         ("chain-any-0009-DFD7", 173, 179),
         ("chain-any-0010-DF8D", 115, 118),
     ] {
-        let reply = |cut| shaft.sound((row, cut)).unwrap().reply(cut);
+        let reply = |cut| shaft.sound(RowLocation::new(row, cut)).unwrap().reply(cut);
         assert_eq!(reply(first - 1), Request::Absent);
         assert_eq!(reply(first), Request::Cue(CueId::BackgroundSilence));
         assert_eq!(reply(last), Request::Cue(CueId::BackgroundSilence));

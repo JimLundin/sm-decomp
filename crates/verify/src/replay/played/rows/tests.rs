@@ -197,7 +197,10 @@ fn projection_failures_after_a_join_use_the_run_cut() {
     let opening = "chain-any-0003-DFD7";
     let join = lock.row(&RowId(opening.into())).unwrap().frames.count();
     let mut rows = super::super::open_rows(&sources, &lock, opening).unwrap();
-    assert_eq!(rows.place(join).unwrap(), ("chain-any-0004-E021".into(), 0));
+    assert_eq!(
+        rows.place(join).unwrap(),
+        crate::replay::played::rows::RowLocation::new("chain-any-0004-E021".into(), 0)
+    );
     let mut record = rows.record(join).unwrap();
     record.wram = Box::default();
     assert_eq!(

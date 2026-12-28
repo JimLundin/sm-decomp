@@ -1,3 +1,4 @@
+use super::rows::RowLocation;
 use super::word;
 use crate::replay::compare::Observation;
 use crate::replay::{data_failure, result::Outcome};
@@ -127,14 +128,15 @@ impl Preparation {
                 .all(|(_, work)| !matches!(work, Readiness::Ready | Readiness::NotYet))
     }
 
-    pub(super) fn at(&self, (row, local): (&str, u64), cut: u64) -> Result<Readiness, Outcome> {
+    pub(super) fn at(&self, place: RowLocation<&str>, cut: u64) -> Result<Readiness, Outcome> {
+        let row = place.row;
         if row != self.row {
             return Err(Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("room preparation timing for {row}"),
             });
         }
-        let Some((_, work)) = self.work.iter().find(|&&(at, _)| at == local) else {
+        let Some((_, work)) = self.work.iter().find(|&&(at, _)| at == place.local_cut) else {
             return Ok(Readiness::NotYet);
         };
         Ok(*work)

@@ -137,7 +137,10 @@ impl ReturnTiming {
         turn: &super::rows::Turn<'_>,
         schedule: &std::collections::BTreeMap<String, PassageTiming>,
     ) -> Result<RoomWork, crate::replay::result::Outcome> {
-        let (row, cut) = turn.place;
+        let super::rows::RowLocation {
+            row,
+            local_cut: cut,
+        } = turn.place;
         let start = if super::finished(turn.previous) {
             WorkStart::Began
         } else {

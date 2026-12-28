@@ -1414,18 +1414,18 @@ fn compare_passage_fade(
     assert_eq!(
         actual_fade, expected_fade,
         "{} cut {}: shade",
-        turn.place.0, turn.cut
+        turn.place.row, turn.cut
     );
     let expected_clock = super::frame::seed(wram)?;
     assert_eq!(
         clock.count, expected_clock.count,
         "{} cut {}: HUD frame count",
-        turn.place.0, turn.cut
+        turn.place.row, turn.cut
     );
     assert_eq!(
         clock.finished_frames, expected_clock.finished_frames,
         "{} cut {}: finished frames",
-        turn.place.0, turn.cut
+        turn.place.row, turn.cut
     );
     Ok(())
 }
@@ -1443,7 +1443,7 @@ fn check_passage_turn(
         output.station.ceres_doors.len(),
         native_ceres_door_turns(turn)?,
         "{} cut {}: Ceres door turns",
-        turn.place.0,
+        turn.place.row,
         turn.cut
     );
     compare_passage_fade((run.view().unwrap().state, run.view().unwrap().clock), turn)

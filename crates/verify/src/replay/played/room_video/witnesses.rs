@@ -1,3 +1,4 @@
+use super::super::rows::RowLocation;
 use super::super::witnesses::RowWindow;
 use game::state::video::OAM_SPRITES;
 use serde::{Deserialize, Serialize};
@@ -40,10 +41,11 @@ pub(crate) enum Lane {
 }
 
 impl RoomVideoWitnesses {
-    pub(crate) fn picture(&self, (row, cut): (&str, u64)) -> Option<&Picture> {
+    pub(crate) fn picture(&self, place: RowLocation<&str>) -> Option<&Picture> {
+        let RowLocation { row, local_cut } = place;
         self.pictures
             .iter()
-            .find(|point| point.row == row && point.cut == cut)
+            .find(|point| point.row == row && point.cut == local_cut)
             .map(|point| &point.picture)
     }
 

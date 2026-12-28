@@ -28,7 +28,10 @@ fn played_flight_compares_the_picture_on_its_publication_cut() {
     .unwrap();
     for cut in 1..=803 {
         let current = rows.joined(cut, &previous).unwrap();
-        let (row, local) = rows.place(cut).unwrap();
+        let crate::replay::played::rows::RowLocation {
+            row,
+            local_cut: local,
+        } = rows.place(cut).unwrap();
         let input = flight_admission::Cut {
             work: if played::finished(&previous) {
                 Some(flight::WorkStart)

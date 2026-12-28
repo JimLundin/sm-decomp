@@ -1,4 +1,6 @@
 #[cfg(test)]
+use super::rows::RowLocation;
+#[cfg(test)]
 use crate::replay::played::ReplayStop;
 #[cfg(test)]
 use crate::replay::played::rows::Playback;
@@ -116,13 +118,13 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
     );
     let previous = rows.record(CUT - 1)?;
     let current = rows.record(CUT)?;
-    let (row, local) = rows.place(CUT)?;
+    let place = rows.place(CUT)?;
     let turn = Turn {
         controller: seed_controller(&previous)?,
         previous: &previous,
         current: &current,
         cut: CUT,
-        place: (&row, local),
+        place: place.borrowed(),
     };
     let mut alternate = run.clone();
     let mut faulty = run.clone();
@@ -550,13 +552,13 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
     let mut previous_controller = seed_controller(&previous)?;
     for cut in 170..=233 {
         let current = rows.record(cut)?;
-        let (row, local) = rows.place(cut)?;
+        let place = rows.place(cut)?;
         let turn = super::rows::Turn {
             controller: previous_controller,
             previous: &previous,
             current: &current,
             cut,
-            place: (&row, local),
+            place: place.borrowed(),
         };
         let restored = if cut == 172 {
             Some(run.restore_room(171)?)
@@ -1040,14 +1042,15 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
     let mut retained = 24;
     for cut in 1..=final_overrun {
         let current = rows.record(cut)?;
-        let (row, local) = rows.place(cut)?;
+        let place = rows.place(cut)?;
         let _ = run.step(&super::rows::Turn {
             controller,
             previous: &previous,
             current: &current,
             cut,
-            place: (&row, local),
+            place: place.borrowed(),
         })?;
+        let local = place.local_cut;
         if cut == first_locked {
             let mut wrong = (*run.view()?.video.video).clone();
             wrong.committed.objects.0 ^= 1;
@@ -1060,7 +1063,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
             );
         }
         if cut >= first_locked {
-            assert_eq!(row, "chain-any-0011-DF45");
+            assert_eq!(place.row, "chain-any-0011-DF45");
             assert_eq!(local, cut - first_locked + 165);
             let video = &run.view()?.video.video;
             compare_live(video, &current, art, local)?;
@@ -1169,7 +1172,7 @@ fn arrival_display_events_match_native_cuts() {
     for cut in 1..=222 {
         let after = rows.joined(cut, &before).unwrap();
         assert_eq!(
-            preparation.at(("any-ceres-arrival", cut), cut),
+            preparation.at(RowLocation::new("any-ceres-arrival", cut), cut),
             super::arrival::start(&before, &after),
             "cut {cut}"
         );

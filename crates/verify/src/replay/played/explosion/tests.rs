@@ -24,7 +24,7 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     );
     assert_eq!(
         rows.place(518).unwrap(),
-        ("chain-any-0011-DF45".into(), 239)
+        crate::replay::played::rows::RowLocation::new("chain-any-0011-DF45".into(), 239)
     );
     let prepared = rows.record(518).unwrap();
     let video = &room.view().unwrap().video.video;
@@ -63,7 +63,7 @@ fn owned_shaft_uses_the_existing_movie_coordinates() {
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
     assert_eq!(
         rows.place(13_311).unwrap(),
-        ("chain-any-0011-DF45".into(), 239)
+        crate::replay::played::rows::RowLocation::new("chain-any-0011-DF45".into(), 239)
     );
     let previous = rows.record(13_311).unwrap();
     let (shaft, assets) = super::shaft::seed(&sources.rom, &previous).unwrap();

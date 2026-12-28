@@ -290,13 +290,13 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
     let mut checked_pictures = 0_usize;
     for cut in 1..=434 {
         let current = rows.record(cut)?;
-        let (row, local) = rows.place(cut)?;
+        let place = rows.place(cut)?;
         let turn = Turn {
             controller,
             previous: &previous,
             current: &current,
             cut,
-            place: (&row, local),
+            place: place.borrowed(),
         };
         let prior = if cut > 224 {
             Some(HallSeed {
@@ -376,13 +376,13 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
     let mut history_checks = 0_usize;
     for cut in 1..=331 {
         let current = rows.record(cut)?;
-        let (row, local) = rows.place(cut)?;
+        let place = rows.place(cut)?;
         let turn = Turn {
             controller,
             previous: &previous,
             current: &current,
             cut,
-            place: (&row, local),
+            place: place.borrowed(),
         };
         let _ = turn.fields(&mut run)?;
         if cut >= 171 {
@@ -475,13 +475,13 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
     let initial_light = run.view()?.video.video.committed.brightness;
     for cut in 1..=222 {
         let current = rows.record(cut)?;
-        let (row, local) = rows.place(cut)?;
+        let place = rows.place(cut)?;
         let _ = Turn {
             controller,
             previous: &previous,
             current: &current,
             cut,
-            place: (&row, local),
+            place: place.borrowed(),
         }
         .fields(&mut run)?;
         let pair = run.paired_gameplay.as_ref().expect("fresh Arrival pair");
@@ -519,14 +519,16 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
     let mut controller = seed_controller(&previous)?;
     for cut in 1..=442 {
         let current = rows.record(cut)?;
-        let (row, local) = rows.place(cut)?;
+        let place = rows.place(cut)?;
         let turn = Turn {
             controller,
             previous: &previous,
             current: &current,
             cut,
-            place: (&row, local),
+            place: place.borrowed(),
         };
+        let row = &place.row;
+        let local = place.local_cut;
         let _ = turn.fields(&mut run).map_err(|error| {
             tests::diagnostic(format_args!(
                 "Blackout pair at {cut} ({row} {local}): {error:?}"
@@ -540,14 +542,16 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
     let initial_light = run.view()?.video.video.committed.brightness;
     for cut in 443..=518 {
         let current = rows.record(cut)?;
-        let (row, local) = rows.place(cut)?;
+        let place = rows.place(cut)?;
         let turn = Turn {
             controller,
             previous: &previous,
             current: &current,
             cut,
-            place: (&row, local),
+            place: place.borrowed(),
         };
+        let row = &place.row;
+        let local = place.local_cut;
         let _ = turn.fields(&mut run).map_err(|error| {
             tests::diagnostic(format_args!(
                 "Blackout pair at {cut} ({row} {local}): {error:?}"

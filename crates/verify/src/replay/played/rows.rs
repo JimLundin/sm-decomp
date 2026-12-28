@@ -127,8 +127,7 @@ struct Connected {
 
 pub(crate) struct JoinedCut {
     pub(crate) current: FrameRecord,
-    pub(crate) row: String,
-    pub(crate) local: u64,
+    pub(crate) place: RowLocation<String>,
 }
 
 pub(crate) struct Playback {
@@ -157,13 +156,31 @@ struct ReplayCursor<S> {
     controller: super::Controller,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RowLocation<Row> {
+    pub(crate) row: Row,
+    pub(crate) local_cut: u64,
+}
+
+impl<Row> RowLocation<Row> {
+    pub(crate) const fn new(row: Row, local_cut: u64) -> Self {
+        Self { row, local_cut }
+    }
+}
+
+impl RowLocation<String> {
+    pub(crate) const fn borrowed(&self) -> RowLocation<&str> {
+        RowLocation::new(self.row.as_str(), self.local_cut)
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Turn<'a> {
     pub(crate) controller: super::Controller,
     pub(crate) previous: &'a FrameRecord,
     pub(crate) current: &'a FrameRecord,
     pub(crate) cut: u64,
-    pub(crate) place: (&'a str, u64),
+    pub(crate) place: RowLocation<&'a str>,
 }
 
 impl Turn<'_> {
@@ -232,11 +249,7 @@ impl<'a> Rows<'a> {
         };
         let mut advance = step;
         for cut in playback.cuts {
-            let JoinedCut {
-                current,
-                row,
-                local,
-            } = self.joined_cut(cut, &cursor.previous)?;
+            let JoinedCut { current, place } = self.joined_cut(cut, &cursor.previous)?;
             let stepped = advance(
                 cursor.state,
                 Turn {
@@ -244,7 +257,7 @@ impl<'a> Rows<'a> {
                     previous: &cursor.previous,
                     current: &current,
                     cut,
-                    place: (&row, local),
+                    place: place.borrowed(),
                 },
                 self,
             )?;
@@ -386,9 +399,12 @@ impl<'a> Rows<'a> {
         self.required_watch = Some(pc);
     }
 
-    pub(crate) fn place(&mut self, cut: u64) -> Result<(String, u64), Outcome> {
+    pub(crate) fn place(&mut self, cut: u64) -> Result<RowLocation<String>, Outcome> {
         let position = self.chain.place(cut)?;
-        Ok((self.row_name(cut, &position)?, position.local))
+        Ok(RowLocation::new(
+            self.row_name(cut, &position)?,
+            position.local,
+        ))
     }
 
     fn row_name(&self, cut: u64, position: &RowPosition) -> Result<String, Outcome> {
@@ -422,8 +438,7 @@ impl<'a> Rows<'a> {
         let row = self.row_name(cut, &position)?;
         Ok(JoinedCut {
             current,
-            row,
-            local: position.local,
+            place: RowLocation::new(row, position.local),
         })
     }
 

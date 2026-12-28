@@ -51,9 +51,16 @@ fn preparation_requires_each_kind_of_work_on_ordered_distinct_cuts() {
         ],
     };
     assert!(timing.is_valid());
-    assert_eq!(timing.at(("arrival", 6), 16), Ok(Readiness::NotYet));
+    assert_eq!(
+        timing.at(super::RowLocation::new("arrival", 6), 16),
+        Ok(Readiness::NotYet)
+    );
+    assert_eq!(
+        timing.at(super::RowLocation::new("arrival", 7), 17),
+        Ok(Readiness::EnemyGraphics)
+    );
     assert!(matches!(
-        timing.at(("other", 7), 17),
+        timing.at(super::RowLocation::new("other", 7), 17),
         Err(super::Outcome::Unsupported { cut: Some(17), .. })
     ));
     for index in 0..timing.work.len() {
