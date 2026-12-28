@@ -105,19 +105,27 @@ fn ridley_body_and_door_take_the_native_slots() {
         )
         .unwrap();
     assert_eq!(ReplayStop { held, stop }, ReplayStop::expected_end(LAST));
-    let slots = BODY.iter().chain(&DOOR);
-    let mut wrong = Vec::new();
-    for span in slots {
-        let record = rows.record(span.cut).unwrap();
-        let picture = pictures
-            .iter()
-            .find(|picture| picture.cut == span.cut)
-            .unwrap();
-        let native = landing_site::oam(&record).unwrap();
-        let image = &record.wram[0x0370..0x0590];
-        wrong.extend(slot_differences(span, image, picture, &native));
-    }
-    assert!(wrong.is_empty(), "{wrong:#?}");
+    let wrong: Vec<String> = BODY
+        .iter()
+        .chain(&DOOR)
+        .flat_map(|span| span_differences(&mut rows, span, &pictures))
+        .collect();
+    assert_eq!(wrong, Vec::<String>::new());
+}
+
+fn span_differences(
+    rows: &mut super::rows::Rows<'_>,
+    span: &SlotSpan,
+    pictures: &[CapturedPicture],
+) -> Vec<String> {
+    let record = rows.record(span.cut).unwrap();
+    let picture = pictures
+        .iter()
+        .find(|picture| picture.cut == span.cut)
+        .unwrap();
+    let native = landing_site::oam(&record).unwrap();
+    let image = record.wram.get(0x0370..0x0590).expect("native shadow OAM");
+    slot_differences(span, image, picture, &native)
 }
 
 fn slot_differences(
@@ -149,8 +157,8 @@ fn slot_differences(
 fn is_prepared_match(image: &[u8], oam: &Oam, slot: usize, ours: usize) -> bool {
     let offset = slot.wrapping_mul(4);
     let high_table = 512_usize.wrapping_add(slot / 4);
-    image[offset..offset.wrapping_add(4)] == low(oam, ours)
-        && bits(image[high_table], slot) == high(oam, ours)
+    image.get(offset..offset.wrapping_add(4)) == Some(low(oam, ours).as_slice())
+        && image.get(high_table).map(|&byte| bits(byte, slot)) == Some(high(oam, ours))
 }
 
 fn low(picture: &Oam, slot: usize) -> [u8; 4] {

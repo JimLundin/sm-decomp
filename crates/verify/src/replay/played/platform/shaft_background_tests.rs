@@ -59,7 +59,13 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         let transition = background.advance(shaft_background(&current, &fetching), effects);
         background.check_layout(trace, &current, cut);
         if transition == BackgroundTransition::TransferredEffects {
-            let words = &background.video.memory.vram.as_slice()[0x5be0..0x6000];
+            let words = background
+                .video
+                .memory
+                .vram
+                .as_slice()
+                .get(0x5be0..0x6000)
+                .expect("shaft effect words");
             assert!(
                 super::super::room_video::rom_words_match(source, words),
                 "ROM effects at {cut}"
@@ -148,15 +154,19 @@ impl BackgroundReplay {
         }
         if cut >= trace.effects_from {
             let span = 0x5880..0x6000;
-            let matches =
-                self.video.memory.vram.as_slice().get(span.clone()) == record.vram.get(span);
-            assert!(matches, "shaft effect encoding at {cut}");
+            assert_eq!(
+                self.video.memory.vram.as_slice().get(span.clone()),
+                record.vram.get(span),
+                "shaft effect encoding at {cut}"
+            );
         }
         if cut >= trace.tiles_from {
             let span = 0x4800..0x5000;
-            let matches =
-                self.video.memory.vram.as_slice().get(span.clone()) == record.vram.get(span);
-            assert!(matches, "shaft backdrop layout at {cut}");
+            assert_eq!(
+                self.video.memory.vram.as_slice().get(span.clone()),
+                record.vram.get(span),
+                "shaft backdrop layout at {cut}"
+            );
         }
     }
 }
@@ -199,7 +209,13 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
         })
         .unwrap();
     let sampled = backdrop.square(point).address;
-    let cell = Cell::from_tilemap_word(sample.vram[sampled]);
+    let cell = Cell::from_tilemap_word(
+        sample
+            .vram
+            .get(sampled)
+            .copied()
+            .expect("sampled backdrop cell"),
+    );
     let pattern = backdrop.tile_address(cell.tile);
     compare_shaft_background(trace, (state, &room), &sample, cut)?;
 
@@ -210,7 +226,13 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
     sample.wram[usize::try_from(source::BG_TILEMAP_BUFFER.offset).unwrap()] ^= u8::MAX;
     compare_shaft_background(trace, (state, &room), &sample, cut)?;
 
-    room.video.memory.vram.as_mut_slice()[pattern..pattern.strict_add(TILE_WORDS)].fill(0);
+    room.video
+        .memory
+        .vram
+        .as_mut_slice()
+        .get_mut(pattern..pattern.strict_add(TILE_WORDS))
+        .expect("sampled backdrop pattern")
+        .fill(0);
     assert_eq!(
         compare_shaft_background(trace, (state, &room), &sample, cut),
         Err(Outcome::Difference {
