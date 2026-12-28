@@ -193,7 +193,7 @@ impl PopulationCuts {
                     (None, Some(id)) => &vectors.iter().find(|row| &row.id == id).unwrap().before,
                     _ => panic!("{}: expected one load request", self.id),
                 };
-                load.begin((&self.id, &self.rules()), before, content)
+                load.begin(self, before, content)
             }
             (None, Some(saved)) => saved.restore(),
             _ => panic!("{}: expected one passage start", self.id),
@@ -478,10 +478,12 @@ fn check_waits(placed: &PopulationPlacement, expected: &[u8], id: &str) {
 impl Load {
     fn begin(
         &self,
-        (id, rules): (&str, &Rules),
+        case: &PopulationCuts,
         before: &Before,
         content: &LoaderContent,
     ) -> LivePassage {
+        let id = case.id.as_str();
+        let rules = &case.rules();
         assert_eq!(before.kind, KindName::Passage, "{id}: a passage load");
         let requested = doorway(before.doorway.as_deref().unwrap());
         let passage = Passage {
@@ -643,14 +645,19 @@ fn load_room(
 fn population_draws_belong_to_the_reported_placement_cut() {
     let rows = load_cases();
     let content = content();
-    let _ = vector_file::for_each_case(rows.population_cuts, |row| {
+    assert_ne!(rows.population_cuts.len(), 0, "the file holds no cases");
+    for row in rows.population_cuts {
         vector_file::check_source(&row.id, &row.source).expect("the case source is recognized");
         assert_ne!(row.entries.len(), 0, "{}", row.id);
         let rules = row.rules();
-        let mut live = row.start(&rows.vector, &content);
-        for (cut, input) in row.cuts.iter().enumerate() {
-            live = live.cut(input, &rules, &format!("{} cut {cut}", row.id));
-        }
-    })
-    .expect("every vector case passes");
+        let id = &row.id;
+        let start = row.start(&rows.vector, &content);
+        let _ = row
+            .cuts
+            .iter()
+            .enumerate()
+            .fold(start, |live, (cut, input)| {
+                live.cut(input, &rules, &format!("{id} cut {cut}"))
+            });
+    }
 }
