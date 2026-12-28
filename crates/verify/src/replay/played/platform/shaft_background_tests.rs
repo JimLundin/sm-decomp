@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::*;
 use crate::lock::Lock;
 use crate::replay::played::ReplayStop;
@@ -66,8 +68,9 @@ fn shaft_background_carries_across_native_fetch_cuts() {
                 .as_slice()
                 .get(0x5be0..0x6000)
                 .expect("shaft effect words");
-            assert!(
-                super::super::room_video::rom_words_match(source, words),
+            assert_eq!(
+                super::super::room_video::le_bytes(words),
+                source,
                 "ROM effects at {cut}"
             );
         }

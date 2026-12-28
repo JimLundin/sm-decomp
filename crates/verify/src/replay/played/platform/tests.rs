@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::Controller;
 use oracle_record::{Cut, FrameRecord, Nmi, NmiKind, Pad, PadPoll};
 

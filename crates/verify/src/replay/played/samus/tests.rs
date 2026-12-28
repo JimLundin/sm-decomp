@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use player::movement::{Knockback, Samus, Vertical};
 use player::pose::{Action, Pose};
 

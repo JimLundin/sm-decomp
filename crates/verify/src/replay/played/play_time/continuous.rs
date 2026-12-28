@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::super::{Sources, Stop, open_rows, power_on, read_lock, tests};
 use crate::cache::Cache;
 use crate::lock::{Lock, RowId, Sha256};
@@ -54,17 +56,17 @@ fn ceres_clock_first_carry() {
     check(End::FirstCarry);
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct RowBounds {
     first: u64,
     last: u64,
 }
 
-fn bind_rows<'a>(
-    pinned_rows: &'a [PinnedRow],
+fn bind_rows(
+    pinned_rows: &[PinnedRow],
     sources: &Sources,
     lock: &Lock,
-) -> BTreeMap<&'a str, RowBounds> {
+) -> BTreeMap<String, RowBounds> {
     let root = sources.lock.ancestors().nth(3).unwrap();
     let mut rows = open_rows(sources, lock, BOOT).unwrap();
     let mut seeds = crate::replay::seeds::Seeds::new(root);
@@ -87,10 +89,9 @@ fn bind_rows<'a>(
             assert_eq!(first, last_end.checked_add(1).unwrap());
         }
         previous_end = Some(last);
-        assert!(
-            bounds
-                .insert(pinned.id.as_str(), RowBounds { first, last })
-                .is_none()
+        assert_eq!(
+            bounds.insert(pinned.id.clone(), RowBounds { first, last }),
+            None
         );
     }
 
@@ -136,7 +137,7 @@ fn check(end: End) {
         .find(|case| case.id == "R-ceres-first-carry")
         .unwrap();
     for case in &fixture.case {
-        assert!(!case.spans.is_empty(), "{}", case.id);
+        assert_ne!(case.spans.len(), 0, "{}", case.id);
         for span in &case.spans {
             let RowBounds {
                 first: first_cut,
@@ -184,25 +185,26 @@ fn check(end: End) {
     ));
     assert_eq!(report.stop, Stop::End);
     assert_eq!(report.held, last);
-    assert!(compared.iter().copied().eq(first..=last));
+    assert_eq!(compared, (first..=last).collect::<Vec<u64>>().as_slice());
     match end {
         End::FinalRoomWork => assert_eq!(compared.len(), 4_997),
         End::FirstCarry => assert_eq!(compared.len(), 253),
     }
-    let spans = fixture
-        .case
-        .iter()
-        .flat_map(|case| case.spans.iter().map(move |span| (&case.id, span)));
-    for (id, span) in spans {
-        let row_start = bounds
-            .get(span.row.as_str())
-            .expect("bounds of a span row")
-            .first;
-        let [authored_start, authored_end] = span.cuts;
-        let first_cut = row_start.checked_add(authored_start).unwrap();
-        if first_cut > last {
-            continue;
+    for case in &fixture.case {
+        for span in &case.spans {
+            report_span(&case.id, span, &bounds, last);
         }
+    }
+}
+
+fn report_span(id: &str, span: &Span, bounds: &BTreeMap<String, RowBounds>, last: u64) {
+    let row_start = bounds
+        .get(span.row.as_str())
+        .expect("bounds of a span row")
+        .first;
+    let [authored_start, authored_end] = span.cuts;
+    let first_cut = row_start.checked_add(authored_start).unwrap();
+    if first_cut <= last {
         let last_cut = last.checked_sub(row_start).unwrap();
         let held_end = authored_end.min(last_cut);
         let label = if held_end == authored_end {

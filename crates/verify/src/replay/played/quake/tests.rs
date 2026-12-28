@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::kind;
 use effects::quake::{QuakeDirection, QuakeReach};
 

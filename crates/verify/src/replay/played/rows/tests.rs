@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 const TEST_LOCK_PATH: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../scenarios/locks/lsnes.toml"

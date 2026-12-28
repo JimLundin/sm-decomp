@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use crate::replay::played::ReplayStop;
 use crate::replay::played::rows::Playback;
 

@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::{super::display, super::plane, super::published, *};
 use crate::replay::compared;
 use crate::replay::played::ReplayStop;
