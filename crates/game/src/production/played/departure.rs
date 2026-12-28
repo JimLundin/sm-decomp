@@ -34,25 +34,12 @@ impl super::State {
     )> {
         let room = &self.passage.room;
         let area = room.area;
-        let camera = self.camera.position();
-        let samus = self.samus.movement.position;
         let stored = selected.maps[types::Area::Crateria]
             .as_slice()
             .try_into()
             .ok()?;
-        let pixels = |position: types::Position| {
-            [position.x.pixel(), position.y.pixel()].map(|core::num::Wrapping(pixel)| pixel)
-        };
-        let StationId(station) = self.passage.station;
         Some((
-            Room {
-                placement: landing_site::Placement {
-                    room: room.id,
-                    camera: pixels(camera),
-                    samus: pixels(samus),
-                },
-                station,
-            },
+            self.departure_placement(),
             room.entered_through,
             landing_site::Area::from(room.area),
             landing_site::AreaMaps {
@@ -69,6 +56,21 @@ impl super::State {
                 },
             },
         ))
+    }
+
+    fn departure_placement(&self) -> Room {
+        let pixels = |position: types::Position| {
+            [position.x.pixel(), position.y.pixel()].map(|core::num::Wrapping(pixel)| pixel)
+        };
+        let StationId(station) = self.passage.station;
+        Room {
+            placement: landing_site::Placement {
+                room: self.passage.room.id,
+                camera: pixels(self.camera.position()),
+                samus: pixels(self.samus.movement.position),
+            },
+            station,
+        }
     }
 }
 
