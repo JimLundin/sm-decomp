@@ -123,7 +123,7 @@ fn power_on_holds_flashback_protection() {
         (ending.held, ending.stop),
         (FLASHBACK_RING_NEXT_CUT, super::super::Stop::End)
     );
-    let no_seed: &[&str] = &[];
+    let no_seed: Vec<&str> = Vec::new();
     assert_eq!(ending.seed_held, no_seed);
 }
 

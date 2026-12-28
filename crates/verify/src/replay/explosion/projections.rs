@@ -40,10 +40,12 @@ pub(super) fn phase(record: &FrameRecord) -> Result<Stage, Outcome> {
 }
 
 pub(super) fn sample(group: BurstGroup, picture: u16) -> Option<u16> {
-    let pictures: &[u16] = match group {
-        BurstGroup::First | BurstGroup::Middle => &[0x97f7, 0x97fe, 0x9805, 0x981b, 0x9831, 0x9847],
-        BurstGroup::Last => &[0x98d2, 0x98d9, 0x98e0, 0x98e7],
-        BurstGroup::Final => &[0x98ee, 0x9904, 0x991a, 0x9930, 0x996e, 0x9998],
+    let pictures = match group {
+        BurstGroup::First | BurstGroup::Middle => {
+            Vec::from([0x97f7, 0x97fe, 0x9805, 0x981b, 0x9831, 0x9847])
+        }
+        BurstGroup::Last => Vec::from([0x98d2, 0x98d9, 0x98e0, 0x98e7]),
+        BurstGroup::Final => Vec::from([0x98ee, 0x9904, 0x991a, 0x9930, 0x996e, 0x9998]),
     };
     pictures
         .iter()

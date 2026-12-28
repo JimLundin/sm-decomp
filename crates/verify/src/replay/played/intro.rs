@@ -1603,26 +1603,26 @@ fn flashback_outputs(
     else {
         return Err(data_failure(None, "flashback preceding finished stage"));
     };
-    let events: &[IntroEvent] = match (before, state.stage) {
-        (PageOneWaits, IntoFight) => &[
+    let events = match (before, state.stage) {
+        (PageOneWaits, IntoFight) => Vec::from([
             IntroEvent::Flashback(FlashbackRequest::StartZebesFight),
             IntroEvent::Layout(SplitBlend),
-        ],
-        (IntoFight, Fight) => &[
+        ]),
+        (IntoFight, Fight) => Vec::from([
             IntroEvent::TextCleared,
             IntroEvent::Layout(PlainFight),
             IntroEvent::FlashingLightsBegin,
-        ],
-        (Fight, PageTwoPending) => &[IntroEvent::TextUpdates(TextTiles::Paused)],
-        (PageTwoPending, OutOfFight) => &[
+        ]),
+        (Fight, PageTwoPending) => Vec::from([IntroEvent::TextUpdates(TextTiles::Paused)]),
+        (PageTwoPending, OutOfFight) => Vec::from([
             IntroEvent::Layout(SplitBlend),
             IntroEvent::TextUpdates(TextTiles::Resumed),
-        ],
-        (OutOfFight, OutOfFight) if count == 1 => &[IntroEvent::Flashback(
+        ]),
+        (OutOfFight, OutOfFight) if count == 1 => Vec::from([IntroEvent::Flashback(
             FlashbackRequest::HideFightSamusAndShots,
-        )],
-        (OutOfFight, Text) => &[IntroEvent::Layout(PlainText)],
-        _ => &[],
+        )]),
+        (OutOfFight, Text) => Vec::from([IntroEvent::Layout(PlainText)]),
+        _ => Vec::new(),
     };
     let publishes = matches!(
         (before, state.stage),
@@ -1631,7 +1631,7 @@ fn flashback_outputs(
     let palette = if publishes { Some(colours) } else { None };
     let mut outputs = Vec::from([
         CutEnd::Finished.observation()?,
-        event_observation(events)?,
+        event_observation(&events)?,
         PalettePublication::of(palette).observation()?,
     ]);
     if publishes {

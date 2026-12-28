@@ -342,7 +342,7 @@ fn pose_update(
     }
 }
 
-fn require_pose(found: u16, expected: u16, detail: &'static str) -> Result<(), Outcome> {
+fn require_pose(found: u16, expected: u16, detail: &str) -> Result<(), Outcome> {
     if found == expected {
         Ok(())
     } else {
