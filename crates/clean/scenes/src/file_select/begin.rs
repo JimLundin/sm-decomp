@@ -29,17 +29,17 @@ impl FileSelectState {
 
 #[must_use]
 pub fn begin_after_title(
-    title: &TitleState,
+    &title: &TitleState,
     end: FrameEnd,
     save: &impl SaveMemory,
-    rules: &Rules,
+    &rules: &Rules,
 ) -> Beginning {
-    let Some(mut state) = FileSelectState::after_title(*title) else {
+    let Some(mut state) = FileSelectState::after_title(title) else {
         return Beginning::TitleStillOn;
     };
     let reports = menu::finished_frames(&end)
         .iter()
-        .map(|&pressed| state.finished_frame(pressed, save, *rules))
+        .map(|&pressed| state.finished_frame(pressed, save, rules))
         .collect();
     Beginning::Begun { state, reports }
 }
