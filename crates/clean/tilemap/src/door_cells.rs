@@ -78,10 +78,10 @@ impl RoomCells {
         DoorContact::at(cell, content)
     }
 
-    pub fn room_door_contacts<'a>(
-        &'a self,
-        content: &'a RoomContent,
-    ) -> impl Iterator<Item = Result<(Cell, DoorContact), DoorRefusal>> + 'a {
+    pub fn room_door_contacts(
+        &self,
+        content: &RoomContent,
+    ) -> impl Iterator<Item = Result<(Cell, DoorContact), DoorRefusal>> {
         self.iter_cells()
             .filter(|(_, cell)| cell.kind == CellKind::Door)
             .map(|(at, cell)| DoorContact::at(cell, content).map(|contact| (at, contact)))

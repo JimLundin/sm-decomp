@@ -184,14 +184,7 @@ impl State {
         content: &RoomContent,
         frame: &Frame<'_>,
     ) -> Result<(), ScrollRefusal> {
-        if !frame.moving.is_empty() {
-            return Err(ScrollRefusal::Unsupported(ScrollUnsupported::Movement));
-        }
-        if frame.others.transfers_before != 0 || !frame.others.draws.is_empty() {
-            return Err(ScrollRefusal::Unsupported(
-                ScrollUnsupported::OtherTransfers,
-            ));
-        }
+        admit_scroll_parts(frame).map_err(ScrollRefusal::Unsupported)?;
         self.admit_scroll_state(content)
             .map_err(ScrollRefusal::Unsupported)?;
         for &request in frame.requests {
@@ -255,6 +248,23 @@ impl State {
             Place::OtherPart | Place::Running(_) => true,
         })?;
         PlaceNumber::new(unsupported).map(ScrollUnsupported::Place)
+    }
+}
+
+fn admit_scroll_parts(frame: &Frame<'_>) -> Result<(), ScrollUnsupported> {
+    admit_scroll_stillness(frame)?;
+    if frame.others.transfers_before != 0 || !frame.others.draws.is_empty() {
+        Err(ScrollUnsupported::OtherTransfers)
+    } else {
+        Ok(())
+    }
+}
+
+fn admit_scroll_stillness(frame: &Frame<'_>) -> Result<(), ScrollUnsupported> {
+    if frame.moving.is_empty() {
+        Ok(())
+    } else {
+        Err(ScrollUnsupported::Movement)
     }
 }
 
@@ -418,14 +428,14 @@ fn answer_request(
                 Answer::by_motion(by_kind(tile.kind))
             })
         }
-        (_, other) => {
-            let Some(met_as) = marked_nothing_row(other) else {
-                return Ok(publish(Answer::by_body(body)));
-            };
-            let row = &rules.marked_nothing[met_as];
-            row.response(contact, body)
-                .answer(body, |HoldUntilRun| held_until_run(places))
-        }
+        (_, other) => match marked_nothing_row(other) {
+            Some(met_as) => {
+                let row = &rules.marked_nothing[met_as];
+                row.response(contact, body)
+                    .answer(body, |HoldUntilRun| held_until_run(places))
+            }
+            None => Answer::by_body(body),
+        },
     }))
 }
 
