@@ -22,11 +22,24 @@ use super::{
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PicturePrograms {
-    brain: Vec<(ClipImage, Frames)>,
-    ring: Vec<(ClipImage, Frames, RingMotion)>,
+    brain: Vec<ShowRow<ClipImage>>,
+    ring: Vec<RingRow>,
     first_moving: usize,
-    small: Vec<(BurstImage, Frames)>,
-    large: Vec<(BurstImage, Frames)>,
+    small: Vec<ShowRow<BurstImage>>,
+    large: Vec<ShowRow<BurstImage>>,
+}
+
+#[derive(Deserialize)]
+struct ShowRow<T> {
+    image: T,
+    hold: Frames,
+}
+
+#[derive(Deserialize)]
+struct RingRow {
+    image: ClipImage,
+    hold: Frames,
+    motion: RingMotion,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -62,10 +75,10 @@ fn looping<T: Row>(
     )
 }
 
-fn burst_program(rows: Vec<(BurstImage, Frames)>) -> Program<Clip<Option<ClipImage>>> {
+fn burst_program(rows: Vec<ShowRow<BurstImage>>) -> Program<Clip<Option<ClipImage>>> {
     looping(
         rows.into_iter()
-            .map(|(image, frames)| show(image.image(), frames)),
+            .map(|row| show(row.image.image(), row.hold)),
         0,
     )
 }
@@ -75,15 +88,17 @@ impl PicturePrograms {
         EncounterContent {
             normal_palette: normal_palette(),
             brain: looping(
-                self.brain
-                    .into_iter()
-                    .map(|(image, frames)| show(image, frames)),
+                self.brain.into_iter().map(|row| show(row.image, row.hold)),
                 0,
             ),
             ring: looping(
-                self.ring
-                    .into_iter()
-                    .map(|(image, hold, motion)| show(RingLook { image, motion }, hold)),
+                self.ring.into_iter().map(
+                    |RingRow {
+                         image,
+                         hold,
+                         motion,
+                     }| show(RingLook { image, motion }, hold),
+                ),
                 self.first_moving,
             ),
             small_burst: burst_program(self.small),

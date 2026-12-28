@@ -39,11 +39,17 @@ struct Vectors {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Scene {
-    hatch: Vec<(HatchPicture, u16)>,
+    hatch: Vec<HatchRow>,
     scatter_at: u16,
     release_at: u16,
     hatch_sound: CueId,
     cry_sound: CueId,
+}
+
+#[derive(Deserialize)]
+struct HatchRow {
+    picture: HatchPicture,
+    hold: u16,
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -158,7 +164,7 @@ impl Scene {
         let hatch = self
             .hatch
             .iter()
-            .map(|&(picture, hold)| show(picture.sprite(), Frames::new(hold).unwrap()))
+            .map(|row| show(row.picture.sprite(), Frames::new(row.hold).unwrap()))
             .chain([Step::End])
             .collect();
         let stationary = Track::new(::std::vec::Vec::from([Offset(0)])).unwrap();

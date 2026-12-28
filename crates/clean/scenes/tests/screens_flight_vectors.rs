@@ -80,11 +80,20 @@ struct StateRow {
 #[derive(Deserialize)]
 struct DrifterRow(i16, u16, i16, u16, i32, SpriteWrap);
 
+#[derive(Deserialize, Clone, Copy)]
+struct RushRow {
+    x: i16,
+    x_fraction: u16,
+    y: i16,
+    y_fraction: u16,
+    speed: i16,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SpritesRow {
     #[serde(rename = "RushingStars")]
-    rushing_stars: Option<(i16, u16, i16, u16, i16)>,
+    rushing_stars: Option<RushRow>,
     #[serde(rename = "Station")]
     station: Option<DrifterRow>,
     #[serde(rename = "SmallAsteroids")]
@@ -420,15 +429,15 @@ const fn vortex_show(look: VortexLook) -> StepIndex {
 
 fn sprites(row: &SpritesRow, vortex_cursor: Option<Cursor>) -> FlightSprites {
     FlightSprites {
-        rushing_stars: row.rushing_stars.map(|(x, xf, y, yf, speed)| StarRush {
+        rushing_stars: row.rushing_stars.map(|rush| StarRush {
             place: PositionWords {
-                x,
-                x_fraction: xf,
-                y,
-                y_fraction: yf,
+                x: rush.x,
+                x_fraction: rush.x_fraction,
+                y: rush.y,
+                y_fraction: rush.y_fraction,
             }
             .fixed(),
-            speed: RushSpeed(speed),
+            speed: RushSpeed(rush.speed),
         }),
         drifting: EnumMap::from_fn(|kind| {
             let saved = match kind {
