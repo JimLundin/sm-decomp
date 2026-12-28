@@ -59,6 +59,16 @@ pub enum RoomWork {
     Locked(LockedStatusBar),
 }
 
+impl RoomWork {
+    #[must_use]
+    pub const fn locked(&self) -> Option<&LockedStatusBar> {
+        match self {
+            Self::Locked(bar) => Some(bar),
+            Self::Ordinary => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum PassSprite {
     Countdown,

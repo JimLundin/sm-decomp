@@ -105,7 +105,7 @@ enum CaptionEvent {
     CaptionDims,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, PartialEq)]
 #[serde(try_from = "Vec<(ZebesPicture, PictureMotion)>")]
 struct PictureList(PlacedPictures);
 
@@ -133,7 +133,7 @@ fn one_picture_cannot_have_two_motions() {
     let one = (ZebesPicture::Planet, PictureMotion::placed(point([1, 3])));
     let other = (ZebesPicture::Planet, PictureMotion::placed(point([4, 5])));
     assert_ne!(PictureList::try_from(vec![one, other]).err(), None);
-    assert!(PictureList::try_from(vec![one]).is_ok());
+    assert_ne!(PictureList::try_from(vec![one]).ok(), None);
 }
 
 const fn point([x, y]: [i16; 2]) -> PixelPoint {

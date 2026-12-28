@@ -49,6 +49,25 @@ pub enum IntroWork<Picture> {
     AwaitingPublication(Box<PreparedFrame<Picture>>),
 }
 
+impl<Picture> IntroWork<Picture> {
+    #[must_use]
+    pub const fn awaited_room(&self) -> Option<IntroRoom> {
+        match self {
+            Self::AwaitingRoom { room, .. } => Some(room),
+            Self::AtRest | Self::AwaitingSceneEnd { .. } | Self::AwaitingPublication(_) => None,
+        }
+        .copied()
+    }
+
+    #[must_use]
+    pub fn room_frame(&self) -> Option<&HeldFrame> {
+        match self {
+            Self::AwaitingRoom { frame, .. } => Some(frame),
+            Self::AtRest | Self::AwaitingSceneEnd { .. } | Self::AwaitingPublication(_) => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SceneWorkKind {
     OpeningSetup,

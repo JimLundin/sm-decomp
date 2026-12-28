@@ -265,10 +265,12 @@ fn vectors() -> Vec<Vector> {
 
 fn subpixels(pixels: f64) -> Fixed {
     let scaled = pixels * SUBPIXELS_PER_PIXEL;
-    let Ok(signed) = format!("{scaled}").parse::<i32>() else {
-        panic!("{pixels} px is not a whole number of subpixels");
-    };
-    num::Wrapping(signed.cast_unsigned())
+    let signed = format!("{scaled}").parse::<i32>().ok();
+    assert_ne!(
+        signed, None,
+        "{pixels} px is not a whole number of subpixels"
+    );
+    num::Wrapping(signed.expect("a whole number of subpixels").cast_unsigned())
 }
 
 fn point(x: f64, y: f64) -> Pair<Fixed> {

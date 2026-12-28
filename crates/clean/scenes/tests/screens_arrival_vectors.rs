@@ -557,10 +557,10 @@ fn a_continued_vector_starts_where_its_previous_frame_ended() {
             vector.id.0
         );
     }
-    for vector in &vectors {
-        let Some(previous) = &vector.continues else {
-            continue;
-        };
+    for (vector, previous) in vectors
+        .iter()
+        .filter_map(|vector| Some((vector, vector.continues.as_ref()?)))
+    {
         let previous_row = by_name.get(previous).expect("unknown preceding vector");
         assert_eq!(
             previous_row.after.state(),

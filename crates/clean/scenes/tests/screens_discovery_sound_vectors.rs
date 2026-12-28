@@ -300,11 +300,12 @@ fn check_queues(bank: &EffectBank, vector: &Vector, offers: Vec<EffectOffer>) {
 
 impl After {
     fn check_hatch(&self, egg: Egg, hatch: &PictureShow, id: &str) {
-        let Egg::Hatching { age, show } = egg else {
-            panic!("{id}: expected a hatching egg");
-        };
-        assert_eq!(age, self.hatch_age, "{id}: hatch age");
-        assert_eq!(clip::age(show, hatch), Some(age), "{id}: hatch cursor");
+        let age = self.hatch_age;
+        assert_eq!(
+            Some(egg),
+            clip::at_age(hatch, age).map(|show| Egg::Hatching { age, show }),
+            "{id}: expected a hatching egg at its hatch age and cursor"
+        );
     }
 }
 

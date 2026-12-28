@@ -53,9 +53,8 @@ fn the_discovery_finish_reaches_its_final_turn() {
     let mut room = Discovery::default();
     let events = take_cut(&mut state, &cut, script, &mut room);
     let finish = IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery);
-    let [requests] = room.heard.as_slice() else {
-        panic!("one turn was taken: {:?}", room.heard);
-    };
+    assert_eq!(room.heard.len(), 1, "one turn was taken: {:?}", room.heard);
+    let [requests] = room.heard.as_array().expect("one turn was taken");
     assert_ne!(
         requests.iter().position(|seen| seen == &finish),
         None,

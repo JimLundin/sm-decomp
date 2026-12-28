@@ -165,20 +165,20 @@ enum WorkKind {
     Unfinished,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 enum Signal {
     DriverEnded,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 enum MusicStatus {
     Pending,
     Ready,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 enum Phase {
     Going,
@@ -239,6 +239,15 @@ enum WalkPosition {
     Exit(Exit),
 }
 
+impl WalkPosition {
+    const fn cursor(self) -> Option<Cursor> {
+        match self {
+            Self::At(cursor) => Some(cursor),
+            Self::Exit(_) => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Fixture {
     position: WalkPosition,
@@ -267,16 +276,17 @@ impl Fixture {
     }
 
     fn advance(&mut self, vector: &Vector, work: &WorkEnd) -> Vec<MusicRequest> {
-        let WalkPosition::At(position) = self.position else {
-            panic!("{} supplies work after the exit", vector.id);
-        };
+        let position = self.position.cursor();
+        assert_ne!(position, None, "{} supplies work after the exit", vector.id);
         let state = TimelineState {
-            position,
+            position: position.expect("work arrives before the exit"),
             display: self.display,
         };
         match vector.program {
             Program::Boot => {
-                assert!(work.pressed.is_empty() && work.music.is_none() && work.phase.is_none());
+                assert_eq!(work.pressed.len(), 0);
+                assert_eq!(work.music, None);
+                assert_eq!(work.phase, None);
                 let frame = PowerOnFrame {
                     work: work.cut(),
                     upload: match work.signal {
@@ -288,7 +298,9 @@ impl Fixture {
                 Vec::new()
             }
             Program::Title => {
-                assert!(work.signal.is_none() && work.music.is_none() && work.phase.is_none());
+                assert_eq!(work.signal, None);
+                assert_eq!(work.music, None);
+                assert_eq!(work.phase, None);
                 let report = timeline_title::advance(
                     state,
                     vector.title_rules(),
@@ -492,7 +504,7 @@ impl Vector {
 }
 
 fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> TimelineReport<()> {
-    assert!(work.signal.is_none(), "control rows receive no signal");
+    assert_eq!(work.signal, None, "control rows receive no signal");
     let step = Levels::new(3).unwrap();
     let brighten = TimelineRow::Fade(
         FadeRow {
