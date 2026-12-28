@@ -1821,9 +1821,9 @@ fn check_cell_pictures(expected: CellPictures, owners: &Owners, found: &mut Foun
         .look
         .picture;
     let expected_picture = Picture::new(expected.index()).unwrap();
-    let expects_flashback = matches!(expected, CellPictures::Fight | CellPictures::Discovery);
-    let has_flashback = matches!(intro.index(), FIGHT_PICTURE | DISCOVERY_PICTURE);
-    if expects_flashback || has_flashback {
+    if matches!(expected, CellPictures::Fight | CellPictures::Discovery)
+        || matches!(intro.index(), FIGHT_PICTURE | DISCOVERY_PICTURE)
+    {
         found.check("cells", &expected_picture, &intro);
     } else {
         check_block_pictures(expected_picture, owners, found);
@@ -2341,7 +2341,7 @@ fn every_vector_passes() {
 
 #[test]
 fn prepared_geometry_refuses_only_the_selected_version_in_load_order() {
-    let mut vector = vectors()
+    let vector = vectors()
         .into_iter()
         .find(|vector| vector.id == "RL-passage-whole")
         .unwrap();
@@ -2362,14 +2362,28 @@ fn prepared_geometry_refuses_only_the_selected_version_in_load_order() {
         Some(RoomLoadRefusal::FamilyNotTaken)
     );
 
-    vector.before.beams = Some(Vec::from([Beam::Ice]));
+    let whole = vector.before;
+    let icy = Vector {
+        before: Before {
+            beams: Some(Vec::from([Beam::Ice])),
+            ..whole
+        },
+        ..vector
+    };
     assert_eq!(
-        run(&vector, &updated).seen.refused,
+        run(&icy, &updated).seen.refused,
         Some(RoomLoadRefusal::NoBeamColours)
     );
-    vector.before.defeated = Some(Vec::from([DefeatedBoss::CeresRidley]));
+    let icy_before = icy.before;
+    let after_ridley = Vector {
+        before: Before {
+            defeated: Some(Vec::from([DefeatedBoss::CeresRidley])),
+            ..icy_before
+        },
+        ..icy
+    };
     assert_eq!(
-        run(&vector, &updated).seen.refused,
+        run(&after_ridley, &updated).seen.refused,
         Some(RoomLoadRefusal::ScreensNotRoomSize)
     );
 
@@ -2382,7 +2396,7 @@ fn prepared_geometry_refuses_only_the_selected_version_in_load_order() {
         .plan
         .tileset = GLASS;
     assert_eq!(
-        run(&vector, &final_plans.prepare()).seen.refused,
+        run(&after_ridley, &final_plans.prepare()).seen.refused,
         Some(RoomLoadRefusal::UnknownTileset)
     );
 }
@@ -2390,12 +2404,35 @@ fn prepared_geometry_refuses_only_the_selected_version_in_load_order() {
 #[test]
 fn a_start_waits_for_its_preface_before_checking_its_request() {
     let content = content();
-    let mut vector = vectors()
+    let found = vectors()
         .into_iter()
         .find(|vector| vector.id == "RL-start-waits")
         .unwrap();
-    vector.before.start = Some(NamedStart::Elsewhere);
-    let waiting = run(&vector, &content);
+    let found_before = found.before;
+    let elsewhere = Vector {
+        before: Before {
+            start: Some(NamedStart::Elsewhere),
+            ..found_before
+        },
+        ..found
+    };
+    check_waiting(&run(&elsewhere, &content));
+
+    let waiting_before = elsewhere.before;
+    let ready = Vector {
+        before: Before {
+            preface: Some(Preface::Ready),
+            ..waiting_before
+        },
+        ..elsewhere
+    };
+    assert_eq!(
+        run(&ready, &content).seen.refused,
+        Some(RoomLoadRefusal::UnsupportedStart)
+    );
+}
+
+fn check_waiting(waiting: &Outcome) {
     assert_eq!(waiting.seen.refused, None);
     assert_eq!(
         waiting.seen.destination, None,
@@ -2409,12 +2446,6 @@ fn a_start_waits_for_its_preface_before_checking_its_request() {
     assert_eq!(
         waiting.seen.completion, None,
         "waiting.seen.completion must be None"
-    );
-
-    vector.before.preface = Some(Preface::Ready);
-    assert_eq!(
-        run(&vector, &content).seen.refused,
-        Some(RoomLoadRefusal::UnsupportedStart)
     );
 }
 

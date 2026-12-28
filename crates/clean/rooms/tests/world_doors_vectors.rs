@@ -950,11 +950,14 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
     );
     check_colours(vector, scene, &mut found);
     check_report(after, report, &mut found);
-    let passing = report.passing == rooms::doors::DoorActivity::Passing;
+    let passing = match doors_before {
+        Doors::Play => rooms::doors::DoorActivity::Play,
+        Doors::Passing(_) => rooms::doors::DoorActivity::Passing,
+    };
     found.check(
         "passing",
-        &(!matches!(doors_before, Doors::Play)).to_string(),
-        &passing.to_string(),
+        &format!("{passing:?}"),
+        &format!("{:?}", report.passing),
     );
     found.messages
 }

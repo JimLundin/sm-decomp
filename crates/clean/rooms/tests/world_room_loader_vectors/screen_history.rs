@@ -66,12 +66,14 @@ fn kinds(row: &str) -> impl Iterator<Item = ScreenKind> {
 }
 
 fn screen_kind(kind: char) -> ScreenKind {
-    match kind {
-        'C' => ScreenKind::Closed,
-        'O' => ScreenKind::Open,
-        'S' => ScreenKind::Short,
-        other => panic!("unknown screen kind {other}"),
-    }
+    let found = match kind {
+        'C' => Some(ScreenKind::Closed),
+        'O' => Some(ScreenKind::Open),
+        'S' => Some(ScreenKind::Short),
+        _ => None,
+    };
+    assert_ne!(found, None, "unknown screen kind {kind}");
+    found.expect("a known screen kind")
 }
 
 #[derive(Deserialize)]
@@ -95,14 +97,14 @@ enum ModeCut {
     FlightToCeres,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 enum Entry {
     Start,
     Passage,
     ScopedStart,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Load {
     entry: Entry,
@@ -412,6 +414,7 @@ fn pixels(position: Position) -> [u16; 2] {
 }
 
 fn flashback_load(start: RoomStart, rooms: &FlashbackRooms) -> RoomStart {
+    #[derive(Debug, PartialEq, Eq)]
     struct OpenedRoom {
         start: RoomStart,
         centre: [u16; 2],
@@ -422,27 +425,29 @@ fn flashback_load(start: RoomStart, rooms: &FlashbackRooms) -> RoomStart {
     let grid = load.turn(rooms, &mut her).expect("the flashback opens");
     assert_eq!(load.done, FlashbackLoadProgress::Placed);
     assert_eq!(load.turn(rooms, &mut her), None);
-    let OpenedRoom {
-        start: opened,
-        centre,
-    } = match grid
+    let picture = grid
         .cells
         .first()
         .expect("the flashback room's first cell")
         .look
         .picture
-        .index()
-    {
-        FIGHT_PICTURE => OpenedRoom {
+        .index();
+    let found = match picture {
+        FIGHT_PICTURE => Some(OpenedRoom {
             start: RoomStart::Fight,
             centre: [155, 115],
-        },
-        DISCOVERY_PICTURE => OpenedRoom {
+        }),
+        DISCOVERY_PICTURE => Some(OpenedRoom {
             start: RoomStart::Discovery,
             centre: [376, 147],
-        },
-        other => panic!("unexpected flashback picture {other}"),
+        }),
+        _ => None,
     };
+    assert_ne!(found, None, "unexpected flashback picture {picture}");
+    let OpenedRoom {
+        start: opened,
+        centre,
+    } = found.expect("a flashback picture");
     assert_eq!(pixels(her.centre), centre);
     opened
 }
@@ -594,10 +599,9 @@ fn apply_cut(
     at: &str,
 ) -> Option<RoomStart> {
     if matches!(cut.mode, Some(ModeCut::FlightToCeres)) {
-        assert!(
-            cut.load.is_none() && cut.blocks.is_none() && cut.follow.is_none(),
-            "{at}: a mode cut"
-        );
+        assert_eq!(cut.load, None, "{at}: a mode cut");
+        assert_eq!(cut.blocks, None, "{at}: a mode cut");
+        assert_eq!(cut.follow, None, "{at}: a mode cut");
     }
     if let Some(load) = cut.load.take() {
         let screens = ScreenRun {
