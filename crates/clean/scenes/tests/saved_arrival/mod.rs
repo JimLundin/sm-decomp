@@ -470,11 +470,18 @@ fn pre_release_options(vector: &SavedVector) -> OptionsState {
 }
 
 fn options_row(state: OptionsState) -> OptionsRow {
-    let OptionsStage::Leaving { .. } = state.stage else {
-        panic!("Options left its leave: {:?}", state.stage);
-    };
     OptionsRow {
-        stage: OptionsStageRow::Leaving,
+        stage: match state.stage {
+            OptionsStage::Leaving { .. } => OptionsStageRow::Leaving,
+            OptionsStage::Loading(_)
+            | OptionsStage::Brightening(_)
+            | OptionsStage::Choosing(_)
+            | OptionsStage::Special(_)
+            | OptionsStage::DissolvingOut(_)
+            | OptionsStage::DissolvingIn(_)
+            | OptionsStage::Returning(_)
+            | OptionsStage::HandedOn(_) => panic!("Options left its leave: {:?}", state.stage),
+        },
         level: state.screen.level(),
         moonwalk: state.settings.moonwalk,
     }

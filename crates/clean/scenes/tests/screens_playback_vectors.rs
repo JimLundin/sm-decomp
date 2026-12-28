@@ -233,17 +233,15 @@ const fn handoff(name: HandoffName) -> Handoff {
 }
 
 fn phase(id: &str, record: &StateRecord) -> ScenePhase {
-    let place = || {
-        let Some(progress) = record.progress else {
-            panic!("{id}: no progress");
-        };
-        let Some(last) = record.last.as_ref() else {
-            panic!("{id}: no last pad");
-        };
-        TimelinePlace {
-            progress: TimelineProgress(progress),
-            last: sample(last),
-        }
+    let place = || TimelinePlace {
+        progress: TimelineProgress(match record.progress {
+            Some(progress) => progress,
+            None => panic!("{id}: no progress"),
+        }),
+        last: match record.last.as_ref() {
+            Some(last) => sample(last),
+            None => panic!("{id}: no last pad"),
+        },
     };
     match record.phase {
         PhaseName::Off => ScenePhase::Off,
