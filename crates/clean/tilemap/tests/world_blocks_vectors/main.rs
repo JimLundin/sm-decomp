@@ -627,6 +627,20 @@ fn parse() -> VectorFile {
 }
 
 impl VectorRow {
+    fn blocks(&self) -> Option<&Vector> {
+        match self {
+            Self::Blocks(vector) => Some(vector),
+            Self::Drawing(_) | Self::Motion(_) | Self::Authored(_) => None,
+        }
+    }
+
+    fn authored(&self) -> Option<&authored::Authored> {
+        match self {
+            Self::Authored(vector) => Some(vector),
+            Self::Blocks(_) | Self::Drawing(_) | Self::Motion(_) => None,
+        }
+    }
+
     fn id(&self) -> &str {
         match self {
             Self::Blocks(vector) => &vector.id,
@@ -655,33 +669,45 @@ impl VectorRow {
 }
 
 fn family(name: &str) -> Family {
-    match name {
-        "Bomb" => Family::Bomb,
-        "Crumble" => Family::Crumble,
-        "PowerBomb" => Family::PowerBomb,
-        "Shot" => Family::Shot,
-        "Speed" => Family::Speed,
-        "SuperMissile" => Family::SuperMissile,
-        other => panic!("unknown family {other}"),
-    }
+    known(
+        "family",
+        name,
+        match name {
+            "Bomb" => Some(Family::Bomb),
+            "Crumble" => Some(Family::Crumble),
+            "PowerBomb" => Some(Family::PowerBomb),
+            "Shot" => Some(Family::Shot),
+            "Speed" => Some(Family::Speed),
+            "SuperMissile" => Some(Family::SuperMissile),
+            _ => None,
+        },
+    )
 }
 
 fn met_as(name: &str) -> MetAs {
-    match name {
-        "Bomb" => MetAs::Bomb,
-        "Crumble" => MetAs::Crumble,
-        "Shot" => MetAs::Shot,
-        other => panic!("unknown met_as {other}"),
-    }
+    known(
+        "met_as",
+        name,
+        match name {
+            "Bomb" => Some(MetAs::Bomb),
+            "Crumble" => Some(MetAs::Crumble),
+            "Shot" => Some(MetAs::Shot),
+            _ => None,
+        },
+    )
 }
 
 fn script(name: &str) -> Script {
-    match name {
-        "broken" => Script::Broken,
-        "revealed" => Script::Revealed,
-        "touched" => Script::Touched,
-        other => panic!("unknown script {other}"),
-    }
+    known(
+        "script",
+        name,
+        match name {
+            "broken" => Some(Script::Broken),
+            "revealed" => Some(Script::Revealed),
+            "touched" => Some(Script::Touched),
+            _ => None,
+        },
+    )
 }
 
 fn reacting_kind(name: &str) -> Option<ReactingKind> {
@@ -722,139 +748,195 @@ fn kind(name: &str) -> CellKind {
 }
 
 fn plain_kind(name: &str) -> CellKind {
-    match name {
-        "Air" => CellKind::Air,
-        "AirWithSpikes" => CellKind::AirWithSpikes,
-        "Door" => CellKind::Door,
-        "GrappleBlock" => CellKind::GrappleBlock,
-        "PlainAir" => CellKind::PlainAir,
-        "Slope" => CellKind::Slope,
-        "Solid" => CellKind::Solid,
-        "Spikes" => CellKind::Spikes,
-        "StandInAcross" => CellKind::StandIn(StandInWay::Across),
-        "StandInDown" => CellKind::StandIn(StandInWay::Down),
-        other => panic!("unknown kind {other}"),
-    }
+    known(
+        "kind",
+        name,
+        match name {
+            "Air" => Some(CellKind::Air),
+            "AirWithSpikes" => Some(CellKind::AirWithSpikes),
+            "Door" => Some(CellKind::Door),
+            "GrappleBlock" => Some(CellKind::GrappleBlock),
+            "PlainAir" => Some(CellKind::PlainAir),
+            "Slope" => Some(CellKind::Slope),
+            "Solid" => Some(CellKind::Solid),
+            "Spikes" => Some(CellKind::Spikes),
+            "StandInAcross" => Some(CellKind::StandIn(StandInWay::Across)),
+            "StandInDown" => Some(CellKind::StandIn(StandInWay::Down)),
+            _ => None,
+        },
+    )
 }
 
 fn becomes(name: &str) -> Becomes {
-    match name {
-        "Air" => Becomes::Air,
-        "BombBlock" => Becomes::Block(ReactsTo::Bombs),
-        "ShotBlock" => Becomes::Block(ReactsTo::Shots),
-        "TouchBlock" => Becomes::Block(ReactsTo::Touches),
-        "StandInAcross" => Becomes::StandIn(StandInWay::Across),
-        "StandInDown" => Becomes::StandIn(StandInWay::Down),
-        other => panic!("unknown pattern cell {other}"),
-    }
+    known(
+        "pattern cell",
+        name,
+        match name {
+            "Air" => Some(Becomes::Air),
+            "BombBlock" => Some(Becomes::Block(ReactsTo::Bombs)),
+            "ShotBlock" => Some(Becomes::Block(ReactsTo::Shots)),
+            "TouchBlock" => Some(Becomes::Block(ReactsTo::Touches)),
+            "StandInAcross" => Some(Becomes::StandIn(StandInWay::Across)),
+            "StandInDown" => Some(Becomes::StandIn(StandInWay::Down)),
+            _ => None,
+        },
+    )
 }
 
 fn remembers(name: &str) -> ReactingKind {
-    let Some(kind) = reacting_kind(name) else {
-        panic!("unknown remembers {name}")
-    };
-    kind
+    known("remembers", name, reacting_kind(name))
+}
+
+fn known<T>(what: &str, name: &str, found: Option<T>) -> T {
+    match found {
+        Some(value) => value,
+        None => panic!("unknown {what} {name}"),
+    }
 }
 
 fn screen_kind(name: char) -> ScreenKind {
-    match name {
-        'C' => ScreenKind::Closed,
-        'O' => ScreenKind::Open,
-        'S' => ScreenKind::Short,
-        other => panic!("unknown screen {other}"),
-    }
+    known(
+        "screen",
+        &name.to_string(),
+        match name {
+            'C' => Some(ScreenKind::Closed),
+            'O' => Some(ScreenKind::Open),
+            'S' => Some(ScreenKind::Short),
+            _ => None,
+        },
+    )
 }
 
 fn screen_kind_named(name: &str) -> ScreenKind {
-    match name {
-        "Closed" => ScreenKind::Closed,
-        "Open" => ScreenKind::Open,
-        "Short" => ScreenKind::Short,
-        other => panic!("unknown screen kind {other}"),
-    }
+    known(
+        "screen kind",
+        name,
+        match name {
+            "Closed" => Some(ScreenKind::Closed),
+            "Open" => Some(ScreenKind::Open),
+            "Short" => Some(ScreenKind::Short),
+            _ => None,
+        },
+    )
 }
 
 fn point(name: &str) -> InsidePoint {
-    match name {
-        "Top" => InsidePoint::Top,
-        "Centre" => InsidePoint::Centre,
-        "Bottom" => InsidePoint::Bottom,
-        other => panic!("unknown point {other}"),
-    }
+    known(
+        "point",
+        name,
+        match name {
+            "Top" => Some(InsidePoint::Top),
+            "Centre" => Some(InsidePoint::Centre),
+            "Bottom" => Some(InsidePoint::Bottom),
+            _ => None,
+        },
+    )
 }
 
 fn way(name: &str) -> Way {
-    match name {
-        "Down" => Way::Move(Heading::Down),
-        "Left" => Way::Move(Heading::Left),
-        "Look" => Way::Look,
-        "Right" => Way::Move(Heading::Right),
-        "Up" => Way::Move(Heading::Up),
-        other => panic!("unknown way {other}"),
-    }
+    known(
+        "way",
+        name,
+        match name {
+            "Down" => Some(Way::Move(Heading::Down)),
+            "Left" => Some(Way::Move(Heading::Left)),
+            "Look" => Some(Way::Look),
+            "Right" => Some(Way::Move(Heading::Right)),
+            "Up" => Some(Way::Move(Heading::Up)),
+            _ => None,
+        },
+    )
 }
 
 fn hit_by(name: &str) -> HitBy {
-    match name {
-        "Beam" => HitBy::Beam,
-        "Bomb" => HitBy::Bomb,
-        "Grapple" => HitBy::Grapple,
-        "Missile" => HitBy::Missile,
-        "PowerBomb" => HitBy::PowerBomb,
-        "SuperMissile" => HitBy::SuperMissile,
-        other => panic!("unknown hit {other}"),
-    }
+    known(
+        "hit",
+        name,
+        match name {
+            "Beam" => Some(HitBy::Beam),
+            "Bomb" => Some(HitBy::Bomb),
+            "Grapple" => Some(HitBy::Grapple),
+            "Missile" => Some(HitBy::Missile),
+            "PowerBomb" => Some(HitBy::PowerBomb),
+            "SuperMissile" => Some(HitBy::SuperMissile),
+            _ => None,
+        },
+    )
 }
 
 fn motion(name: &str) -> Motion {
-    match name {
-        "Dashing" => Motion::Dashing,
-        "Shinesparking" => Motion::Shinesparking,
-        "ScrewAttacking" => Motion::ScrewAttacking,
-        other => panic!("unknown motion {other}"),
-    }
+    known(
+        "motion",
+        name,
+        match name {
+            "Dashing" => Some(Motion::Dashing),
+            "Shinesparking" => Some(Motion::Shinesparking),
+            "ScrewAttacking" => Some(Motion::ScrewAttacking),
+            _ => None,
+        },
+    )
 }
 
 fn first_step(name: &str) -> FirstStep {
-    match name {
-        "First" => FirstStep::First,
-        "PastSound" => FirstStep::PastLeadingSound,
-        other => panic!("unknown from {other}"),
-    }
+    known(
+        "from",
+        name,
+        match name {
+            "First" => Some(FirstStep::First),
+            "PastSound" => Some(FirstStep::PastLeadingSound),
+            _ => None,
+        },
+    )
 }
 
 fn change(name: &str) -> Change {
-    match name {
-        "Plain" => Change::StopsReacting,
-        "Air" => Change::BecomesAir,
-        "AsItIs" => Change::LeftAsItIs,
-        other => panic!("unknown change {other}"),
-    }
+    known(
+        "change",
+        name,
+        match name {
+            "Plain" => Some(Change::StopsReacting),
+            "Air" => Some(Change::BecomesAir),
+            "AsItIs" => Some(Change::LeftAsItIs),
+            _ => None,
+        },
+    )
 }
 
 fn bodies(name: &str) -> Bodies {
-    match name {
-        "Both" => Bodies::Either,
-        "Block" => Bodies::BlockOnly,
-        other => panic!("unknown on {other}"),
-    }
+    known(
+        "on",
+        name,
+        match name {
+            "Both" => Some(Bodies::Either),
+            "Block" => Some(Bodies::BlockOnly),
+            _ => None,
+        },
+    )
 }
 
 fn answer(name: &str) -> Answer {
-    match name {
-        "Air" => Answer::Air,
-        "Solid" => Answer::Solid,
-        "Other" => Answer::Other,
-        other => panic!("unknown answer {other}"),
-    }
+    known(
+        "answer",
+        name,
+        match name {
+            "Air" => Some(Answer::Air),
+            "Solid" => Some(Answer::Solid),
+            "Other" => Some(Answer::Other),
+            _ => None,
+        },
+    )
 }
 
 fn stand_in(name: &str) -> StandInWay {
-    match name {
-        "Across" => StandInWay::Across,
-        "Down" => StandInWay::Down,
-        other => panic!("unknown stand-in {other}"),
-    }
+    known(
+        "stand-in",
+        name,
+        match name {
+            "Across" => Some(StandInWay::Across),
+            "Down" => Some(StandInWay::Down),
+            _ => None,
+        },
+    )
 }
 
 fn frames(count: u16) -> Frames {
@@ -864,12 +946,22 @@ fn frames(count: u16) -> Frames {
 type Reactions = BTreeMap<ReactionName, Reaction>;
 
 fn sample_offer(row: &SoundRow) -> EffectOffer {
-    match (row.sound.as_str(), row.queue_limit) {
-        ("Crack", 2) => EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::BombBlock),
-        ("Pop", 4) => EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::SuperMissileBlock),
-        ("Shatter", 5) => EffectOffer::usual(CueId::BlockBreaksOnContact),
-        (name, limit) => panic!("unknown invented sound pair {name} / {limit}"),
-    }
+    known(
+        "invented sound pair",
+        &format!("{} / {}", row.sound, row.queue_limit),
+        match (row.sound.as_str(), row.queue_limit) {
+            ("Crack", 2) => Some(EffectOffer::new(
+                CueId::BlockCrumbles,
+                EffectOccasion::BombBlock,
+            )),
+            ("Pop", 4) => Some(EffectOffer::new(
+                CueId::BlockCrumbles,
+                EffectOccasion::SuperMissileBlock,
+            )),
+            ("Shatter", 5) => Some(EffectOffer::usual(CueId::BlockBreaksOnContact)),
+            _ => None,
+        },
+    )
 }
 
 fn pattern_cell(to: &str, look: Look) -> PatternCell {
@@ -1140,8 +1232,14 @@ fn meaning(names: &Names, row: &CellRow) -> Option<MarkMeaning> {
 fn inside(name: Option<&str>) -> Inside {
     match name {
         None => Inside::HoldsNoPlace,
-        Some("HoldsPlace") => Inside::HoldsPlace,
-        Some(other) => panic!("unknown inside {other}"),
+        Some(other) => known(
+            "inside",
+            other,
+            match other {
+                "HoldsPlace" => Some(Inside::HoldsPlace),
+                _ => None,
+            },
+        ),
     }
 }
 
@@ -2065,14 +2163,18 @@ fn run_vector(vector: &VectorRow, reactions: &Reactions) -> Vec<String> {
 fn run_selected(id: &str) {
     let file = parse();
     let rows: Vec<&VectorRow> = file.vector.iter().filter(|row| row.id() == id).collect();
-    let [row] = rows.as_slice() else {
-        panic!("expected exactly one authored row for {id}");
-    };
-    assert!(
-        matches!(row, VectorRow::Authored(_)),
+    assert_eq!(rows.len(), 1, "expected exactly one authored row for {id}");
+    assert_eq!(
+        rows.iter()
+            .find_map(|row| row.authored())
+            .map(authored::Authored::id),
+        Some(id),
         "{id} is not authored"
     );
-    let differences = run_vector(row, &reactions(&file));
+    let differences: Vec<String> = rows
+        .iter()
+        .flat_map(|row| run_vector(row, &reactions(&file)))
+        .collect();
     assert_eq!(differences, [""; 0], "{id}:\n{}", differences.join("\n"));
 }
 
@@ -2098,6 +2200,13 @@ fn with_first_wait(reaction: Reaction, first_wait: Frames) -> Reaction {
     }
 }
 
+fn hold_second_show(reaction: &mut Reaction, frames: Frames) {
+    match reaction.scripts[Script::Broken].step_mut(StepIndex(1)) {
+        Some(program::Step::Show { hold, .. }) => *hold = frames,
+        _ => panic!("expected the show after the leading sound"),
+    }
+}
+
 #[test]
 fn imported_timing_uses_frames_with_the_content_bound() {
     assert_eq!(content_frames(0), None);
@@ -2115,11 +2224,7 @@ fn imported_timing_uses_frames_with_the_content_bound() {
         );
         with_first_wait(reaction, longest)
     };
-    let program::Step::Show { hold, .. } = &mut reaction.scripts[Script::Broken].steps_mut()[1]
-    else {
-        panic!("expected the show after the leading sound");
-    };
-    *hold = too_long;
+    hold_second_show(&mut reaction, too_long);
     assert_eq!(
         reaction.clone().admit([]),
         Err(ContentRefusal::ShowHold {
@@ -2128,12 +2233,7 @@ fn imported_timing_uses_frames_with_the_content_bound() {
             hold: too_long
         }),
     );
-    let program::Step::Show { hold: duration, .. } =
-        &mut reaction.scripts[Script::Broken].steps_mut()[1]
-    else {
-        panic!("expected the show after the leading sound");
-    };
-    *duration = longest;
+    hold_second_show(&mut reaction, longest);
     assert_eq!(reaction.clone().admit([]), Ok(reaction.clone()));
     assert_eq!(reaction.first_wait_of(Script::Broken), longest);
     assert_eq!(reaction.first_wait_of(Script::Touched), longest);
@@ -2144,13 +2244,12 @@ fn imported_timing_uses_frames_with_the_content_bound() {
 fn replacement_looks_draw_in_the_imported_lines() {
     let file = parse();
     let reactions = reactions(&file);
-    let vector = file
+    let blocks = file
         .vector
         .iter()
-        .find(|row| row.id() == "C-pattern-replaced-looks");
-    let Some(VectorRow::Blocks(blocks)) = vector else {
-        panic!("missing C-pattern-replaced-looks block vector");
-    };
+        .find(|row| row.id() == "C-pattern-replaced-looks")
+        .and_then(VectorRow::blocks)
+        .expect("missing C-pattern-replaced-looks block vector");
     let report = run_frame(
         &rules(blocks.rules.as_ref()),
         &content(&reactions),
@@ -2193,13 +2292,17 @@ fn check_look_rejection(file: &VectorFile, row: &LookRejectionRow) {
         .expect("a refused replacement")
         .replacement()
         .slot;
-    let refusal = match row.id.as_str() {
-        "C-pattern-look-missing-show"
-        | "C-pattern-look-missing-line"
-        | "C-pattern-look-missing-cell" => ContentRefusal::MissingSlot(slot),
-        "C-pattern-look-duplicate-slot" => ContentRefusal::DuplicateSlot(slot),
-        id => panic!("unknown replacement rejection {id}"),
-    };
+    let refusal = known(
+        "replacement rejection",
+        &row.id,
+        match row.id.as_str() {
+            "C-pattern-look-missing-show"
+            | "C-pattern-look-missing-line"
+            | "C-pattern-look-missing-cell" => Some(ContentRefusal::MissingSlot(slot)),
+            "C-pattern-look-duplicate-slot" => Some(ContentRefusal::DuplicateSlot(slot)),
+            _ => None,
+        },
+    );
     assert_eq!(
         file.reaction[&row.reaction].admit(&row.look_overrides),
         Err(refusal),

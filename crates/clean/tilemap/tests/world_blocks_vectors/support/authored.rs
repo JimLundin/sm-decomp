@@ -955,16 +955,34 @@ impl TerrainStage {
     }
 }
 
+fn terrain_mark(mark: &Mark) -> Option<SlopeMark> {
+    match mark {
+        &Mark::Slope(slope) => Some(slope),
+        Mark::Number(_) | Mark::Door(_) | Mark::Reach(_) | Mark::Reacting(_) => None,
+    }
+}
+
+fn surface(block: Block) -> Option<types::Slope> {
+    match block {
+        Block::Slope(surface) => Some(surface),
+        Block::Air | Block::Solid | Block::Answered | Block::Stepped(_) | Block::StandsFor(_) => {
+            None
+        }
+    }
+}
+
+fn stepped(block: Block) -> Option<[[types::Quarter; 2]; 2]> {
+    match block {
+        Block::Stepped(quarters) => Some(quarters),
+        Block::Air | Block::Solid | Block::Answered | Block::Slope(_) | Block::StandsFor(_) => None,
+    }
+}
+
 impl ReplaceTerrain {
     fn apply(&self, room: &mut RoomCells) -> At {
         let [upper_left, upper_right, lower_left, lower_right] = self.stepped;
         let target = room.get_mut(self.at.pair()).unwrap();
-        let mark = match target.mark {
-            Mark::Slope(mark) => mark,
-            Mark::Number(_) | Mark::Door(_) | Mark::Reach(_) | Mark::Reacting(_) => {
-                panic!("expected terrain")
-            }
-        };
+        let mark = terrain_mark(&target.mark).expect("expected terrain");
         target.mark = Mark::Slope(SlopeMark {
             geometry: TerrainGeometry::Quarters([
                 [upper_left, upper_right],
@@ -978,10 +996,10 @@ impl ReplaceTerrain {
 
 impl ProbeRow {
     fn check(&self, room: &RoomCells, content: &RoomContent) {
-        let surface = match live_block(room, content, self.at) {
-            Ok(Block::Slope(surface)) => surface,
-            _ => panic!("expected surface"),
-        };
+        let surface = live_block(room, content, self.at)
+            .ok()
+            .and_then(surface)
+            .expect("expected surface");
         assert_eq!(self.jump_pressed, JumpPress::Absent);
         assert_eq!(self.pose.body, Body::Upright);
         match &self.pose.action {
@@ -1053,10 +1071,10 @@ impl TerrainMove {
         let terrain = world(room, content)
             .inside_sample(first)
             .map(|met| met.block);
-        let quarters = match terrain {
-            Ok(Block::Stepped(quarters)) => quarters,
-            _ => panic!("expected stepped terrain"),
-        };
+        let quarters = terrain
+            .ok()
+            .and_then(stepped)
+            .expect("expected stepped terrain");
         let num::Wrapping(x_pixel) = x.pixel();
         let num::Wrapping(foot_pixel) = foot.pixel();
         let column = usize::from(x_pixel % 16 / 8);
