@@ -230,26 +230,32 @@ impl State {
     }
 
     fn unsupported_scroll_cell(&self, at: Cell, cell: &RoomCell) -> Option<ScrollUnsupported> {
-        let mounted = self
-            .places
-            .iter()
-            .any(|place| matches!(place, Place::Scroll(scroll) if scroll.cell == at));
-        if is_scroll(cell) && mounted {
+        if is_scroll(cell) && self.has_mounted_scroll(at) {
             None
         } else {
             Some(ScrollUnsupported::Cell(at))
         }
     }
 
+    fn has_mounted_scroll(&self, at: Cell) -> bool {
+        self.places
+            .iter()
+            .any(|place| matches!(place, Place::Scroll(scroll) if scroll.cell == at))
+    }
+
     fn unsupported_scroll_place(&self) -> Option<ScrollUnsupported> {
-        let unsupported = self.places.iter().position(|place| match place {
-            Place::Free | Place::HeldUntilRun => false,
-            Place::Scroll(scroll) => {
-                !matches!(self.cells.get(scroll.cell), Some(cell) if is_scroll(cell))
-            }
-            Place::OtherPart | Place::Running(_) => true,
-        })?;
+        let unsupported = self
+            .places
+            .iter()
+            .position(|place| is_unsupported_place(&self.cells, place))?;
         PlaceNumber::new(unsupported).map(ScrollUnsupported::Place)
+    }
+}
+
+fn is_unsupported_place(cells: &RoomCells, place: &Place) -> bool {
+    match mounted_scroll(place) {
+        Some(scroll) => !matches!(cells.get(scroll.cell), Some(cell) if is_scroll(cell)),
+        None => matches!(place, Place::OtherPart | Place::Running(_)),
     }
 }
 

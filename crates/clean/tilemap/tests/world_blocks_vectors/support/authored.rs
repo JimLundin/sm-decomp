@@ -51,11 +51,13 @@ impl Authored {
 
     pub(crate) fn check(&self) -> Vec<String> {
         match self {
-            Self::AuthoredDoor(row) => row.check_contacts(|_, _| {}),
+            Self::AuthoredDoor(row) => row.check_contacts(unobserved),
             Self::AuthoredTerrain(row) => row.check(),
         }
     }
 }
+
+const fn unobserved(_: &[DoorContact], _: &TransitionRow) {}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -645,16 +647,20 @@ impl DoorRun<'_> {
             &footprint,
             &row.reached,
         ));
-        let blocked = row
+        let solid = row
             .reached
             .iter()
             .copied()
             .filter_map(|at| self.answer_at(at))
-            .any(|answer| matches!(answer.block, ContactBlock::Solid));
+            .find(|answer| matches!(answer.block, ContactBlock::Solid));
+        let authored_end = match solid {
+            Some(_) => ApproachEnd::Blocked,
+            None => ApproachEnd::Clear,
+        };
         out.extend(differ(
             &format!("{} blocked", row.approach),
-            &(reach.end == ApproachEnd::Blocked),
-            &blocked,
+            &reach.end,
+            &authored_end,
         ));
     }
 

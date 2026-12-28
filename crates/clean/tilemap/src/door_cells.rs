@@ -99,12 +99,17 @@ impl RoomCells {
     }
 }
 
+const fn door_mark(mark: &Mark) -> Option<DoorMark> {
+    match mark {
+        &Mark::Door(door) => Some(door),
+        Mark::Number(_) | Mark::Slope(_) | Mark::Reach(_) | Mark::Reacting(_) => None,
+    }
+}
+
 fn stamped_door(cell: &RoomCell, door: DoorPlace) -> RoomCell {
-    let flag = match cell.mark {
-        Mark::Door(mark) if mark.door == door => mark.flag,
-        Mark::Number(_) | Mark::Door(_) | Mark::Slope(_) | Mark::Reach(_) | Mark::Reacting(_) => {
-            RoomMarkFlag::Clear
-        }
+    let flag = match door_mark(&cell.mark).filter(|mark| mark.door == door) {
+        Some(mark) => mark.flag,
+        None => RoomMarkFlag::Clear,
     };
     RoomCell {
         kind: CellKind::Door,
