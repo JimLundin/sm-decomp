@@ -53,18 +53,20 @@ impl ExposureState {
     #[must_use]
     pub fn filled(view: ViewPosition) -> Self {
         Self {
-            serviced: block_of(view.0),
+            serviced: block_of(view.position()),
         }
     }
 
     pub fn play(&mut self, view: ViewPosition) -> Option<LevelLines> {
-        self.moved(view.0)
+        self.moved(view.position())
     }
 
     pub fn passage(&mut self, turn: ExposureTurn) -> Option<LevelLines> {
         match turn {
-            ExposureTurn::Depart { service, travel } => Some(self.set_off(service.0, travel)),
-            ExposureTurn::Slide(service) => self.moved(service.0),
+            ExposureTurn::Depart { service, travel } => {
+                Some(self.set_off(service.position(), travel))
+            }
+            ExposureTurn::Slide(service) => self.moved(service.position()),
             ExposureTurn::Hold => None,
         }
     }
