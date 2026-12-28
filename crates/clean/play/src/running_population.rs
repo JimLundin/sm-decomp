@@ -58,13 +58,7 @@ pub struct RunningCut<A, P> {
 
 impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
     pub fn run(self, mut inputs: A::Inputs, sound: &mut RoomSound) -> RunningOutcome<A, P> {
-        let offer = PopulationOffer {
-            opportunity: PopulationOpportunity::BeforePlayer,
-            view: PopulationView {
-                start: self.start,
-                presence: PlayerPresence::Ordinary(self.contact_geometry),
-            },
-        };
+        let offer = running_offer(self.start, self.contact_geometry);
         let (population, encounter) = match self.population {
             ScheduledTurn::Admitted(population) => {
                 let receipt = population
@@ -91,5 +85,15 @@ impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
             encounter,
             player,
         })
+    }
+}
+
+const fn running_offer(start: Position, contact_geometry: ContactGeometry) -> PopulationOffer {
+    PopulationOffer {
+        opportunity: PopulationOpportunity::BeforePlayer,
+        view: PopulationView {
+            start,
+            presence: PlayerPresence::Ordinary(contact_geometry),
+        },
     }
 }

@@ -99,17 +99,13 @@ impl<A: PopulationTurn, E: DoorExport<Inputs = A::Inputs>> PassageCut<'_, A, E> 
             population,
             export,
         } = self;
-        let offer = |opportunity| PopulationOffer {
-            opportunity,
-            view: PopulationView {
-                start,
-                presence: PlayerPresence::Passage,
-            },
-        };
         let timing = if has_preexport_offer(doors, work, fade) {
             PopulationTiming::Turned(
                 population
-                    .turn(offer(PopulationOpportunity::BeforeExport), &mut inputs)
+                    .turn(
+                        passage_offer(PopulationOpportunity::BeforeExport, start),
+                        &mut inputs,
+                    )
                     .map_err(PassageRefusal::Population)?,
             )
         } else {
@@ -118,27 +114,30 @@ impl<A: PopulationTurn, E: DoorExport<Inputs = A::Inputs>> PassageCut<'_, A, E> 
         let exported = export
             .export(doors, fade, &mut inputs)
             .map_err(PassageRefusal::Export)?;
-        Ok(match timing {
-            PopulationTiming::Turned(receipt) => {
-                let candidate = exported;
-                let _ = actors_after_door_report(doors, E::report(&candidate));
-                PassageCandidates::from_receipt(inputs, candidate, Some(receipt))
-            }
-            PopulationTiming::Waiting(placed) => {
-                let receipt = match (
-                    placed,
-                    actors_after_door_report(doors, E::report(&exported)),
-                ) {
-                    (owner, ActorsAfterDoor::Opportunity) => Some(
-                        owner
-                            .turn(offer(PopulationOpportunity::AfterExport), &mut inputs)
-                            .map_err(PassageRefusal::Population)?,
-                    ),
-                    (_, ActorsAfterDoor::Held) => None,
-                };
-                PassageCandidates::from_receipt(inputs, exported, receipt)
-            }
-        })
+        let after = actors_after_door_report(doors, E::report(&exported));
+        let receipt = match (timing, after) {
+            (PopulationTiming::Turned(receipt), _) => Some(receipt),
+            (PopulationTiming::Waiting(placed), ActorsAfterDoor::Opportunity) => Some(
+                placed
+                    .turn(
+                        passage_offer(PopulationOpportunity::AfterExport, start),
+                        &mut inputs,
+                    )
+                    .map_err(PassageRefusal::Population)?,
+            ),
+            (PopulationTiming::Waiting(_), ActorsAfterDoor::Held) => None,
+        };
+        Ok(PassageCandidates::from_receipt(inputs, exported, receipt))
+    }
+}
+
+const fn passage_offer(opportunity: PopulationOpportunity, start: Position) -> PopulationOffer {
+    PopulationOffer {
+        opportunity,
+        view: PopulationView {
+            start,
+            presence: PlayerPresence::Passage,
+        },
     }
 }
 

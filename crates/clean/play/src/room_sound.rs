@@ -57,7 +57,7 @@ impl OrdinarySoundOffers {
         player: Option<&PlayerReport>,
         warning: Option<EffectOffer>,
         held_drawing: Option<EffectOffer>,
-    ) -> impl Iterator<Item = EffectOffer> + '_ {
+    ) -> Vec<EffectOffer> {
         let sounds = match player {
             Some(report) => report.sound_offers,
             None => PlayerSoundOffers::NONE,
@@ -73,19 +73,19 @@ impl OrdinarySoundOffers {
             .chain(sounds.palette)
             .chain(warning)
             .chain(sounds.drawing.or(held_drawing))
+            .collect()
     }
 
-    fn late_population_offers(
-        population: Option<PopulationSoundOffers>,
-    ) -> impl Iterator<Item = EffectOffer> {
-        population.into_iter().flat_map(|sounds| {
-            sounds
-                .turns
-                .into_iter()
-                .chain(sounds.picture)
-                .chain(sounds.late_room)
-        })
+    fn late_population_offers(population: Option<PopulationSoundOffers>) -> Vec<EffectOffer> {
+        match population {
+            Some(sounds) => all_population_offers(sounds),
+            None => Vec::new(),
+        }
     }
+}
+
+fn all_population_offers(sounds: PopulationSoundOffers) -> Vec<EffectOffer> {
+    [sounds.turns, sounds.picture, sounds.late_room].concat()
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -109,7 +109,7 @@ impl RoomSound {
         &mut self,
         sounds: PopulationSoundOffers,
     ) -> Result<(), EffectRefusal> {
-        offer_all(&mut self.sender, sounds.turns)?;
+        offer_all(&mut self.sender, &sounds.turns)?;
         self.picture = sounds.picture;
         self.late_room = sounds.late_room;
         Ok(())
@@ -130,25 +130,23 @@ impl RoomSound {
 
             HudEvent::Switched { .. } => None,
         });
-        offer_all(
-            &mut self.sender,
+        let room_offers: Vec<EffectOffer> =
             OrdinarySoundOffers::before_actor_picture(player, offers.warning, offers.held_drawing)
+                .into_iter()
                 .chain(self.picture)
                 .chain(hud_clicks)
                 .chain(self.late_room)
                 .chain(OrdinarySoundOffers::late_population_offers(
                     offers.late_population,
-                )),
-        )?;
+                ))
+                .collect();
+        offer_all(&mut self.sender, &room_offers)?;
         service_room(self.sender, offers.service)
     }
 }
 
-fn offer_all(
-    sender: &mut EffectBatch,
-    offers: impl IntoIterator<Item = EffectOffer>,
-) -> Result<(), EffectRefusal> {
-    for offer in offers {
+fn offer_all(sender: &mut EffectBatch, offers: &[EffectOffer]) -> Result<(), EffectRefusal> {
+    for &offer in offers {
         let _ = sender.offer(offer)?;
     }
     Ok(())
@@ -190,25 +188,15 @@ impl PassageRoomSound {
                 .ok_or(RoomSoundRefusal::MissingAppearance(HerSound::AtTheDoor))?;
             offer_all(
                 &mut batch,
-                at_the_door(at_entry.figure, at_entry.shoot_held, at_entry.charge),
+                at_the_door(at_entry.figure, at_entry.shoot_held, at_entry.charge).as_slice(),
             )?;
         }
-        offer_all(&mut batch, room.sound_offer)?;
-        if room.sound_permission == Some(PassageSoundPermission::Hold) {
-            batch.effect(EffectWork::Hold)?;
-        }
-        offer_all(
-            &mut batch,
-            self.actors
-                .turns
-                .into_iter()
-                .chain(self.drawing)
-                .chain(self.actors.picture)
-                .chain(self.actors.late_room),
-        )?;
-        if room.sound_permission == Some(PassageSoundPermission::Release) {
-            batch.effect(EffectWork::Release)?;
-        }
+        let Self {
+            actors,
+            drawing,
+            service,
+        } = self;
+        offer_passage_room(&mut batch, room, actors, drawing)?;
         if room.her_sound == Some(HerSound::SpinAgain) {
             let at_release =
                 appearance.ok_or(RoomSoundRefusal::MissingAppearance(HerSound::SpinAgain))?;
@@ -219,8 +207,32 @@ impl PassageRoomSound {
                 at_release.content,
             )
             .map_err(RoomSoundRefusal::SpinRestart)?;
-            offer_all(&mut batch, restart)?;
+            offer_all(&mut batch, restart.as_slice())?;
         }
-        Ok(service_room(batch, self.service)?)
+        Ok(service_room(batch, service)?)
     }
+}
+
+fn offer_passage_room(
+    batch: &mut EffectBatch,
+    room: &Report,
+    actors: PopulationSoundOffers,
+    drawing: Option<EffectOffer>,
+) -> Result<(), EffectRefusal> {
+    offer_all(batch, room.sound_offer.as_slice())?;
+    if room.sound_permission == Some(PassageSoundPermission::Hold) {
+        batch.effect(EffectWork::Hold)?;
+    }
+    let room_offers: Vec<EffectOffer> = actors
+        .turns
+        .into_iter()
+        .chain(drawing)
+        .chain(actors.picture)
+        .chain(actors.late_room)
+        .collect();
+    offer_all(batch, &room_offers)?;
+    if room.sound_permission == Some(PassageSoundPermission::Release) {
+        batch.effect(EffectWork::Release)?;
+    }
+    Ok(())
 }
