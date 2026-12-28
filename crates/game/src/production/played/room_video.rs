@@ -82,6 +82,10 @@ impl Default for RoomVideo {
 }
 
 impl RoomVideo {
+    pub(crate) fn showing(self, video: Box<Video>) -> Self {
+        Self { video, ..self }
+    }
+
     pub(crate) fn published_light(&self) -> Option<render::light::ScreenLight> {
         self.published_light
             .or_else(|| crate::exact::light::read(&self.video.committed))
