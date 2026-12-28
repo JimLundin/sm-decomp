@@ -260,6 +260,7 @@ pub(crate) struct TimedCut<T> {
     pub(crate) value: T,
 }
 
+#[derive(Clone)]
 struct PresentedWrite {
     group: SoundGroup,
     byte: u8,
@@ -494,31 +495,67 @@ fn frames(
     writes: &[PresentedWrite],
     end: u64,
 ) -> Result<Vec<TimedCut<Frame>>, ProviderFault> {
-    let completed: Vec<Instant> = fixture
+    let signals = FrameSignals {
+        effects: published_at(fixture, Line::Group(SoundGroup::Contact)),
+        music: published_at(fixture, Line::Music),
+        writes: writes.to_vec(),
+    };
+    fixture
+        .cuts
+        .iter()
+        .enumerate()
+        .map_while(|(index, cut)| frame_cut(index, cut, end).transpose())
+        .scan(
+            enum_map::EnumMap::<SoundGroup, u8>::default(),
+            |bytes, numbered| Some(numbered.and_then(|cut| signals.frame(fixture, cut, bytes))),
+        )
+        .collect()
+}
+
+fn published_at(fixture: &Fixture, line: Line) -> Vec<Instant> {
+    fixture
         .publications
         .iter()
-        .filter(|publication| publication.line == Line::Group(SoundGroup::Contact))
+        .filter(|publication| publication.line == line)
         .map(|publication| publication.at)
-        .collect();
-    let music: Vec<Instant> = fixture
-        .publications
-        .iter()
-        .filter(|publication| publication.line == Line::Music)
-        .map(|publication| publication.at)
-        .collect();
-    let mut presented = enum_map::EnumMap::<SoundGroup, u8>::default();
-    let mut frames = Vec::new();
-    for (index, cut) in fixture.cuts.iter().enumerate() {
-        let number = u64::try_from(cut.index).map_err(|_| ProviderFault::Admission("cut index"))?;
-        if number > end {
-            break;
-        }
-        let FrameWork { offers, service } = frame_work(fixture, writes, index, &mut presented)?;
-        let in_frame = |at: &&Instant| is_within_cut(&fixture.cuts, index, **at);
-        let effect = completed.iter().filter(in_frame).count();
-        let before = earlier_turns(&completed, in_frame, service, effect);
-        let after = effect.saturating_sub(before);
-        frames.push(TimedCut {
+        .collect()
+}
+
+/// A captured cut that falls within the replay, by its position and its cut number.
+struct FrameCut {
+    index: usize,
+    number: u64,
+}
+
+fn frame_cut(index: usize, cut: &Cut, end: u64) -> Result<Option<FrameCut>, ProviderFault> {
+    let number = u64::try_from(cut.index).map_err(|_| ProviderFault::Admission("cut index"))?;
+    if number > end {
+        Ok(None)
+    } else {
+        Ok(Some(FrameCut { index, number }))
+    }
+}
+
+/// When contact effects completed, music published and groups were presented, which frames
+/// count as audio turns and offer effect work.
+struct FrameSignals {
+    effects: Vec<Instant>,
+    music: Vec<Instant>,
+    writes: Vec<PresentedWrite>,
+}
+
+impl FrameSignals {
+    fn frame(
+        &self,
+        fixture: &Fixture,
+        FrameCut { index, number }: FrameCut,
+        presented: &mut enum_map::EnumMap<SoundGroup, u8>,
+    ) -> Result<TimedCut<Frame>, ProviderFault> {
+        let FrameWork { offers, service } = frame_work(fixture, &self.writes, index, presented)?;
+        let effects = within_cut(&fixture.cuts, index, &self.effects);
+        let before = earlier_turns(&effects, service);
+        let after = effects.len().saturating_sub(before);
+        Ok(TimedCut {
             number,
             value: Frame {
                 work: offers,
@@ -527,12 +564,11 @@ fn frames(
                         before: turns(before)?,
                         after: turns(after)?,
                     },
-                    music: turns(music.iter().filter(in_frame).count())?,
+                    music: turns(within_cut(&fixture.cuts, index, &self.music).len())?,
                 },
             },
-        });
+        })
     }
-    Ok(frames)
 }
 
 struct FrameWork {
@@ -546,24 +582,33 @@ fn frame_work(
     index: usize,
     presented: &mut enum_map::EnumMap<SoundGroup, u8>,
 ) -> Result<FrameWork, ProviderFault> {
-    let mut offers = Vec::new();
-    let mut service = None;
-    for &PresentedWrite {
-        group: line,
-        byte,
-        at,
-    } in writes
+    let in_cut = |write: &&PresentedWrite| is_within_cut(&fixture.cuts, index, write.at);
+    let service = writes.iter().find(in_cut).map(|write| write.at);
+    let offers = writes
         .iter()
-        .filter(|write| is_within_cut(&fixture.cuts, index, write.at))
-    {
-        let _ = service.get_or_insert(at);
-        if byte != 0 && byte != presented[line] {
-            let cue = presented_cue(&fixture.aliases, line, byte)?;
-            offers.push(EffectWork::Offer(EffectOffer::usual(cue)));
-        }
-        presented[line] = byte;
-    }
+        .filter(in_cut)
+        .filter_map(|write| presented_offer(&fixture.aliases, write, presented))
+        .collect::<Result<Vec<EffectWork>, ProviderFault>>()?;
     Ok(FrameWork { offers, service })
+}
+
+/// Records a group's newly presented byte, and offers its cue when the byte starts a new sound.
+fn presented_offer(
+    aliases: &[Alias],
+    &PresentedWrite {
+        group: line, byte, ..
+    }: &PresentedWrite,
+    presented: &mut enum_map::EnumMap<SoundGroup, u8>,
+) -> Option<Result<EffectWork, ProviderFault>> {
+    let prior = std::mem::replace(&mut presented[line], byte);
+    if byte != 0 && byte != prior {
+        Some(
+            presented_cue(aliases, line, byte)
+                .map(|cue| EffectWork::Offer(EffectOffer::usual(cue))),
+        )
+    } else {
+        None
+    }
 }
 
 fn presented_cue(aliases: &[Alias], line: SoundGroup, byte: u8) -> Result<CueId, ProviderFault> {
@@ -574,20 +619,19 @@ fn presented_cue(aliases: &[Alias], line: SoundGroup, byte: u8) -> Result<CueId,
         .ok_or(ProviderFault::Admission("unsupported presentation byte"))
 }
 
-fn earlier_turns(
-    completed: &[Instant],
-    in_frame: impl FnMut(&&Instant) -> bool,
-    service: Option<Instant>,
-    effect: usize,
-) -> usize {
-    let Some(current) = service else {
-        return effect;
-    };
-    completed
+fn earlier_turns(effects: &[Instant], service: Option<Instant>) -> usize {
+    match service {
+        Some(current) => effects.iter().filter(|&&at| at < current).count(),
+        None => effects.len(),
+    }
+}
+
+fn within_cut(cuts: &[Cut], index: usize, times: &[Instant]) -> Vec<Instant> {
+    times
         .iter()
-        .filter(in_frame)
-        .filter(|&&at| at < current)
-        .count()
+        .copied()
+        .filter(|&at| is_within_cut(cuts, index, at))
+        .collect()
 }
 
 fn expected(
