@@ -900,6 +900,49 @@ fn drawn_difference(
     }
 }
 
+#[derive(Default)]
+struct DrawReadings {
+    written: Vec<u16>,
+    capped: Vec<u16>,
+    outside: Vec<usize>,
+}
+
+impl DrawReadings {
+    fn collect(frame: &SpriteFrame, id: &str) -> Self {
+        let mut readings = Self::default();
+        for (index, outcome) in frame.outcomes.iter().copied().enumerate() {
+            readings.observe(index, outcome, id);
+        }
+        readings
+    }
+
+    fn observe(&mut self, index: usize, outcome: SpriteRequestOutcome, id: &str) {
+        let (written, capped) = match outcome {
+            SpriteRequestOutcome::Admitted {
+                written: Pieces(written),
+                capped: Pieces(capped),
+                clipped,
+                refused,
+            } => {
+                assert_eq!(clipped, Pieces(0), "{id}: flight parks pieces");
+                assert_eq!(
+                    refused,
+                    Pieces(0),
+                    "{id}: capped draws always fit their budget"
+                );
+                (written, capped)
+            }
+            SpriteRequestOutcome::OutsideWindow => {
+                self.outside.push(index);
+                (0, 0)
+            }
+            SpriteRequestOutcome::MissingLayer => panic!("{id}: flight offers its own layer"),
+        };
+        self.written.push(written);
+        self.capped.push(capped);
+    }
+}
+
 fn check_draw_list(output: &OutputRow, report: &FlightReport, id: &str) {
     let frame = &report.sprite_frame;
     if let Some(wanted) = &output.admitted {
@@ -920,39 +963,16 @@ fn check_draw_list(output: &OutputRow, report: &FlightReport, id: &str) {
             .collect();
         assert_eq!(wanted, &admitted, "{id}: admitted source ordinals");
     }
-    let mut written_counts = Vec::new();
-    let mut capped_counts = Vec::new();
-    let mut outside = Vec::new();
-    for (index, outcome) in frame.outcomes.iter().enumerate() {
-        match outcome {
-            SpriteRequestOutcome::Admitted {
-                written,
-                capped,
-                clipped,
-                refused,
-            } => {
-                assert_eq!(*clipped, Pieces(0), "{id}: flight parks pieces");
-                assert_eq!(
-                    *refused,
-                    Pieces(0),
-                    "{id}: capped draws always fit their budget"
-                );
-                written_counts.push(written.0);
-                capped_counts.push(capped.0);
-            }
-            SpriteRequestOutcome::OutsideWindow => {
-                outside.push(index);
-                written_counts.push(0);
-                capped_counts.push(0);
-            }
-            SpriteRequestOutcome::MissingLayer => panic!("{id}: flight offers its own layer"),
-        }
-    }
+    let DrawReadings {
+        written,
+        capped,
+        outside,
+    } = DrawReadings::collect(frame, id);
     if let Some(wanted) = &output.written {
-        assert_eq!(wanted, &written_counts, "{id}: written counts");
+        assert_eq!(wanted, &written, "{id}: written counts");
     }
     if let Some(wanted) = &output.capped {
-        assert_eq!(wanted, &capped_counts, "{id}: capped counts");
+        assert_eq!(wanted, &capped, "{id}: capped counts");
     }
     if let Some(wanted) = &output.window_dropped {
         assert_eq!(wanted, &outside, "{id}: window refusals");
