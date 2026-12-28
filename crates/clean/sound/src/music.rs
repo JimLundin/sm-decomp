@@ -23,11 +23,11 @@ pub(crate) struct AdmittedSong {
     pub(crate) mix: SongMix,
 }
 
-impl From<AdmittedSong> for SongState {
-    fn from(song: AdmittedSong) -> Self {
-        Self {
-            tracks: song.tracks.into_iter().map(|track| track.state).collect(),
-            mix: song.mix,
+impl AdmittedSong {
+    pub(crate) fn into_state(self) -> SongState {
+        SongState {
+            tracks: self.tracks.into_iter().map(|track| track.state).collect(),
+            mix: self.mix,
         }
     }
 }

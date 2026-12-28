@@ -200,12 +200,12 @@ impl<'a> AudioPlayback<'a> {
 
     #[must_use]
     pub fn state(&self) -> State {
-        self.state.clone().into()
+        self.state.clone().into_state()
     }
 
     #[must_use]
     pub fn into_state(self) -> State {
-        self.state.into()
+        self.state.into_state()
     }
 
     pub fn play(
@@ -233,15 +233,15 @@ impl<'a> AudioPlayback<'a> {
     }
 }
 
-impl From<LiveState> for State {
-    fn from(state: LiveState) -> Self {
-        Self {
-            sender: state.sender,
-            groups: state.groups.map(|_, group| group.into()),
-            song: state.song.into(),
-            music_reply: state.music_reply,
-            resident_music_reply: state.resident_music_reply,
-            reservations: state.reservations,
+impl LiveState {
+    fn into_state(self) -> State {
+        State {
+            sender: self.sender,
+            groups: self.groups.map(|_, group| group.into_state()),
+            song: self.song.into_state(),
+            music_reply: self.music_reply,
+            resident_music_reply: self.resident_music_reply,
+            reservations: self.reservations,
         }
     }
 }

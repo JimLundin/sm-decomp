@@ -136,19 +136,21 @@ pub enum SenderProgress {
 pub struct CueQueue(VecDeque<CueId>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct QueueOverfull;
+pub enum QueueError {
+    Overfull,
+}
 
-impl std::fmt::Display for QueueOverfull {
+impl std::fmt::Display for QueueError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("a sound queue holds at most fifteen cues")
     }
 }
 
 impl TryFrom<VecDeque<CueId>> for CueQueue {
-    type Error = QueueOverfull;
+    type Error = QueueError;
 
     fn try_from(cues: VecDeque<CueId>) -> Result<Self, Self::Error> {
-        let _ = waiting_count(cues.len()).ok_or(QueueOverfull)?;
+        let _ = waiting_count(cues.len()).ok_or(QueueError::Overfull)?;
         Ok(Self(cues))
     }
 }
