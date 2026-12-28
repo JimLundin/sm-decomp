@@ -597,20 +597,27 @@ impl PictureVector {
         }
     }
 
-    fn draws(&self, art: &RidleyArt, names: &[&str]) -> PictureAfter {
-        let picture = self.his_picture();
-        let view = point(self.view);
-        let earlier_door = self.door(RoomLayerOrder::Before);
-        let room_before = RoomAsDrawn {
+    fn room_before(&self, view: Pair<Px>) -> RoomAsDrawn {
+        RoomAsDrawn {
             view: match self.view_before {
                 Some(before) => point(before),
                 None => view,
             },
-            door: earlier_door,
+            door: self.door(RoomLayerOrder::Before),
             shaking: self.shaking,
-        };
-        let early = picture.early_draws(art, room_before);
-        let shake = match &self.body_shake {
+        }
+    }
+
+    fn room_after(&self, view: Pair<Px>) -> RoomAsDrawn {
+        RoomAsDrawn {
+            view,
+            door: self.door(RoomLayerOrder::After),
+            shaking: self.shaking,
+        }
+    }
+
+    fn shake(&self) -> BodyShake {
+        match &self.body_shake {
             Some(row) => BodyShake {
                 frames_left: BodyShakeFrames::new(row.frames).expect("his shake is 0 to 64"),
                 runs: row.runs,
@@ -619,24 +626,16 @@ impl PictureVector {
                 frames_left: BodyShakeFrames::NONE,
                 runs: 0,
             },
-        };
-        let body = body_with_clock(
-            picture,
-            art,
-            BodyView {
-                view,
-                depth: BODY_DEPTH,
-            },
-            shake,
-        );
-        let late = picture.late_draws(
-            art,
-            RoomAsDrawn {
-                view,
-                door: self.door(RoomLayerOrder::After),
-                shaking: self.shaking,
-            },
-        );
+        }
+    }
+
+    fn draws(&self, art: &RidleyArt, names: &[&str]) -> PictureAfter {
+        let picture = self.his_picture();
+        let view = point(self.view);
+        let early = picture.early_draws(art, self.room_before(view));
+        let shake = self.shake();
+        let body = body_with_clock(picture, art, view, shake);
+        let late = picture.late_draws(art, self.room_after(view));
         let body_shake = if shake.frames_left.get() > 0 {
             Some(body.frames_left.get())
         } else {
@@ -650,30 +649,15 @@ impl PictureVector {
                 .chain(late.requests())
                 .copied(),
         );
-        let order = SpriteFrameOrder::new(::std::vec::Vec::from([
-            SpriteLayer::ActorsDuringTurns,
-            SpriteLayer::Samus,
-            SpriteLayer::SamusShots,
-            BODY_LAYER,
-            SpriteLayer::ActorsLast,
-        ]))
-        .unwrap();
-        let frame = frame(budget::Rules::REFERENCE, &order, &requests);
+        let frame = frame(budget::Rules::REFERENCE, &draw_order(), &requests);
         let body_start = early.requests().len();
         let late_start = body_start.strict_add(body.requests.len());
         let body_requests = SpriteRequestIndex(body_start)..SpriteRequestIndex(late_start);
         PictureAfter {
             early: drawn_rows(early.requests(), (0, &frame.writes), art, names),
-            body: picture.body.map(|shown_body| DrawRow {
-                figure: format!("Body{:?}", shown_body.look),
-                placing: Placing::Wrapping,
-                pieces: frame
-                    .writes
-                    .iter()
-                    .filter(|piece| body_requests.contains(&piece.request))
-                    .map(|piece| drawn_piece(piece, names))
-                    .collect(),
-            }),
+            body: picture
+                .body
+                .map(|shown| body_row(shown, &frame.writes, &body_requests, names)),
             late: drawn_rows(late.requests(), (late_start, &frame.writes), art, names),
             body_shake,
             colours: None,
@@ -681,12 +665,44 @@ impl PictureVector {
     }
 }
 
+fn body_row(
+    shown: Drawn<RidleyLook>,
+    writes: &[SpritePlacedPiece],
+    body_requests: &core::ops::Range<SpriteRequestIndex>,
+    names: &[&str],
+) -> DrawRow {
+    DrawRow {
+        figure: format!("Body{:?}", shown.look),
+        placing: Placing::Wrapping,
+        pieces: writes
+            .iter()
+            .filter(|piece| body_requests.contains(&piece.request))
+            .map(|piece| drawn_piece(piece, names))
+            .collect(),
+    }
+}
+
+fn draw_order() -> SpriteFrameOrder {
+    SpriteFrameOrder::new(::std::vec::Vec::from([
+        SpriteLayer::ActorsDuringTurns,
+        SpriteLayer::Samus,
+        SpriteLayer::SamusShots,
+        BODY_LAYER,
+        SpriteLayer::ActorsLast,
+    ]))
+    .unwrap()
+}
+
 fn body_with_clock(
     picture: HisPicture,
     art: &RidleyArt,
-    view: BodyView,
+    at: Pair<Px>,
     shake: BodyShake,
 ) -> BodyDraw<'_> {
+    let view = BodyView {
+        view: at,
+        depth: BODY_DEPTH,
+    };
     let mut clock = ActorClock {
         count: shake.runs,
         shake: u16::from(shake.frames_left.get()),
@@ -819,6 +835,22 @@ fn ridley_content(sets: &SetsRow) -> RidleyContent {
     }
 }
 
+fn flyby_effects(row: &[u16]) -> GetawayEffects {
+    GetawayEffects {
+        stage: None,
+        sound: None,
+        push: None,
+        quake: None,
+        view: GetawayView::Flyby {
+            transform: GetawayView::Room.transform(),
+            zoom: FlybyZoom::new(0).expect("no zoom is a zoom"),
+            body_colours: set(row),
+            baby_look: None,
+            wing_look: None,
+        },
+    }
+}
+
 fn shown_run(sets: &SetsRow, content: &RidleyContent) -> RidleyRun {
     let wall = |side, position| {
         CeresDoor::place(
@@ -837,19 +869,7 @@ fn shown_run(sets: &SetsRow, content: &RidleyContent) -> RidleyRun {
     } else {
         None
     };
-    let flyby = sets.flyby_body.as_deref().map(|row| GetawayEffects {
-        stage: None,
-        sound: None,
-        push: None,
-        quake: None,
-        view: GetawayView::Flyby {
-            transform: GetawayView::Room.transform(),
-            zoom: FlybyZoom::new(0).expect("no zoom is a zoom"),
-            body_colours: set(row),
-            baby_look: None,
-            wing_look: None,
-        },
-    });
+    let flyby = sets.flyby_body.as_deref().map(flyby_effects);
     let placed = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .expect("placed")
         .ridley;
