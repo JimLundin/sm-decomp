@@ -51,7 +51,7 @@ impl Ladder {
         self.directory.join(format!("{frame:06}.record"))
     }
 
-    pub fn frames(&self) -> impl Iterator<Item = u64> + '_ {
+    pub fn frames(&self) -> core::iter::Copied<std::collections::btree_map::Keys<'_, u64, String>> {
         self.rungs.keys().copied()
     }
 
