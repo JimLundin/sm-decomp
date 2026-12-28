@@ -301,6 +301,7 @@ struct Trace {
     start: TraceStart,
 }
 
+#[derive(Debug, PartialEq, Eq)]
 enum TraceLine {
     Hit(Hit),
     Cut,

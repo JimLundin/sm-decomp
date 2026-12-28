@@ -729,7 +729,7 @@ struct IntroInputRecord {
     x: Option<u16>,
     y: Option<u16>,
 }
-#[derive(Deserialize, Debug, Clone, Copy)]
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 enum CinematicMode {
     Update(UpdateMode),
     Hold,
@@ -2779,10 +2779,7 @@ fn power_beam_and_cinematic_missile_offers_at_release_and_impact() {
     let beam_events = BeamTurn::new(&input, &content.beam, Rules::REFERENCE, &mut beam_world)
         .update(&mut beam)
         .unwrap();
-    assert!(matches!(
-        beam.slots[ShotSlot::Slot0],
-        ShotState::Impact { .. }
-    ));
+    assert_eq!(phase(&beam.slots[ShotSlot::Slot0]), ShotPhase::Impact);
     assert_eq!(
         beam_events,
         [
@@ -2806,10 +2803,7 @@ fn power_beam_and_cinematic_missile_offers_at_release_and_impact() {
     let result = IntroFightTurn::new(&input, &content, Rules::REFERENCE, &mut missile_world)
         .update(&mut missile, RELEASED_MISSILE_SUPPLY)
         .unwrap();
-    assert!(matches!(
-        missile.slots[ShotSlot::Slot0],
-        ShotState::Impact { .. }
-    ));
+    assert_eq!(phase(&missile.slots[ShotSlot::Slot0]), ShotPhase::Impact);
     assert_eq!(
         result.events,
         [Event::MissileDebit, Event::Protection(MISSILE_PROTECTION)]
@@ -3541,10 +3535,8 @@ fn cinematic_turn(
     route: WeaponsRoute,
     supply: MissileSupply,
 ) -> Result<RouteOutcome, String> {
-    assert!(
-        r.mode.is_none() && r.hit_slot.is_none(),
-        "a time-running cannon-and-shots turn"
-    );
+    assert_eq!(r.mode, None, "a time-running cannon-and-shots turn");
+    assert_eq!(r.hit_slot, None, "a time-running cannon-and-shots turn");
 
     let content = arsenal(invented_content(radius(TEST_RADIUS)));
     let mut state = intro_state(&r.state, &content.missile)?;

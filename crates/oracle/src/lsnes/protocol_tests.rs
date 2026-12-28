@@ -70,8 +70,9 @@ impl Sandbox {
             requests,
             configure,
         );
-        assert!(
-            output.status.success(),
+        assert_eq!(
+            output.status.code(),
+            Some(0),
             "{}",
             String::from_utf8_lossy(&output.stderr)
         );
@@ -258,8 +259,8 @@ fn lua_rejects_retired_and_unknown_requests_and_late_apu_registration() {
             &[request.into(), "S 0000 full".into()],
             unconfigured,
         );
-        assert!(answer.contains(expected), "{answer}");
-        assert!(!answer.starts_with("R "));
+        assert_ne!(answer.find(expected), None, "{answer}");
+        assert_ne!(answer.get(..2), Some("R "));
     }
     let sandbox = Sandbox::new();
     let answer = sandbox.server(
@@ -270,5 +271,5 @@ fn lua_rejects_retired_and_unknown_requests_and_late_apu_registration() {
         ],
         unconfigured,
     );
-    assert!(answer.contains("APU log asked for after the first step"));
+    assert_ne!(answer.find("APU log asked for after the first step"), None);
 }
