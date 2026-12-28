@@ -1,5 +1,6 @@
 use super::*;
 use crate::record::{Nmi, NmiKind};
+use core::cmp::Ordering;
 
 const RTI: u32 = 0x80_9601;
 
@@ -28,12 +29,14 @@ fn pcs(hits: &[Hit]) -> Vec<u32> {
 
 #[test]
 fn measurements_read_the_trace_peek_in_wram_order() {
-    let Some(TraceLine::Hit(hit)) =
-        Trace::parse("pc 900000 10 0 a10b0c0d", TraceDetail::Memory, RTI)
-    else {
-        panic!("expected a watched instruction hit");
-    };
-    assert_eq!(hit.peek, [0xa1, 0x0b, 0x0c, 0x0d]);
+    assert_eq!(
+        Trace::parse("pc 900000 10 0 a10b0c0d", TraceDetail::Memory, RTI),
+        Some(TraceLine::Hit(Hit {
+            pc: 0x90_0000,
+            beam: Beam { v: 10, h: 0 },
+            peek: [0xa1, 0x0b, 0x0c, 0x0d],
+        }))
+    );
     assert_eq!(
         Trace::parse("pc 900000 10 0", TraceDetail::Memory, RTI),
         None
@@ -131,27 +134,23 @@ fn only_a_complete_trace_cut_advances_the_byte_cursor() {
     assert_eq!(pcs(&reading.take(nmi_return()).unwrap()), [0x90_0000]);
     assert_eq!(reading.read, std::fs::metadata(&log).unwrap().len());
     let mut first_cut = trace(&log, TraceStart::FirstCut);
-    for invalid in [
-        b"cut \xff\ncut\n".as_slice(),
-        b"cut 1",
-        b"cut wrong\n",
-        b"cut 1 extra\n",
-        b"pc 900000 10 0 a10b0c0d extra\ncut 1\n",
-    ] {
-        std::fs::write(&log, invalid).unwrap();
-        assert_eq!(first_cut.take(nmi_return()).ok(), None);
-        assert_eq!(first_cut.read, 0);
-    }
+    check_invalid_cuts(&mut first_cut, &log);
     let mut writer = std::fs::File::create(&log).unwrap();
     writer
         .write_all(b"pc 900000 10 0\npc 809601 235 0\npc 900002 238 0\ncut 1\npc 900001 20 0\ncut ")
         .unwrap();
     assert_eq!(pcs(&first_cut.take(nmi_return()).unwrap()), [0x90_0000]);
     let first_end = first_cut.read;
-    let Err(Cause::Record(reason)) = first_cut.take(nmi_return()) else {
-        panic!("an incomplete cut must fail");
-    };
-    assert!(reason.contains(&format!("line 2 of the cut starting at byte {first_end}")));
+    assert_eq!(
+        first_cut
+            .take(nmi_return())
+            .err()
+            .map(|cause| cause.to_string()),
+        Some(format!(
+            "bad record: {}: no cut line at line 2 of the cut starting at byte {first_end}",
+            log.display()
+        ))
+    );
     assert_eq!(first_cut.read, first_end);
     assert_eq!(pcs(&first_cut.carried), [0x90_0002]);
     writer.write_all(b"2\n").unwrap();
@@ -162,6 +161,20 @@ fn only_a_complete_trace_cut_advances_the_byte_cursor() {
     );
     assert_eq!(first_cut.read, std::fs::metadata(&log).unwrap().len());
     std::fs::remove_file(log).unwrap();
+}
+
+fn check_invalid_cuts(first_cut: &mut Trace, log: &Path) {
+    for invalid in [
+        b"cut \xff\ncut\n".as_slice(),
+        b"cut 1",
+        b"cut wrong\n",
+        b"cut 1 extra\n",
+        b"pc 900000 10 0 a10b0c0d extra\ncut 1\n",
+    ] {
+        std::fs::write(log, invalid).unwrap();
+        assert_eq!(first_cut.take(nmi_return()).ok(), None);
+        assert_eq!(first_cut.read, 0);
+    }
 }
 
 #[test]
@@ -245,7 +258,12 @@ fn successful_quit_uses_the_session_directory_policy() {
         std::fs::read(retained.path().join("quit")).unwrap(),
         b"quit"
     );
-    assert!(directory.metadata().unwrap().is_dir());
+    assert_eq!(
+        std::fs::read_dir(&directory)
+            .err()
+            .map(|error| error.kind()),
+        None
+    );
 }
 
 #[test]
@@ -356,6 +374,13 @@ fn request_kind(cause: &Cause) -> Option<ErrorKind> {
     }
 }
 
+fn lsnes_failure(error: OracleError) -> Option<Failure> {
+    match error {
+        OracleError::Lsnes(failure) => Some(failure),
+        OracleError::Rom | OracleError::State | OracleError::Watch => None,
+    }
+}
+
 fn reap(session: &mut Lsnes) -> ExitStatus {
     session.child.process.kill().unwrap();
     session.child.process.wait().unwrap()
@@ -391,7 +416,12 @@ mod unix {
         assert_eq!(failure.pid, session.child.process.id());
         assert_ne!(failure.report.find("Lua log:\n[unreadable:"), None);
         drop(session);
-        assert!(directory.is_dir());
+        assert_eq!(
+            std::fs::read_dir(&directory)
+                .err()
+                .map(|error| error.kind()),
+            None
+        );
         Ok(())
     }
 
@@ -415,12 +445,18 @@ mod unix {
         drop(session);
         assert_eq!(std::fs::read(ack).unwrap(), b"quit");
         let elapsed = started.elapsed();
-        assert!(elapsed >= QUIT_TIMEOUT);
-        assert!(
-            elapsed < Duration::from_secs(20),
+        assert_ne!(elapsed.cmp(&QUIT_TIMEOUT), Ordering::Less);
+        assert_eq!(
+            elapsed.cmp(&Duration::from_secs(20)),
+            Ordering::Less,
             "child reached its rescue exit instead of being killed after the quit timeout ({elapsed:?})"
         );
-        assert!(!directory.exists());
+        assert_eq!(
+            std::fs::metadata(&directory)
+                .err()
+                .map(|error| error.kind()),
+            Some(ErrorKind::NotFound)
+        );
 
         assert_pid_absent(pid);
     }
@@ -474,9 +510,7 @@ mod unix {
         assert_ne!(reap(&mut session).code(), Some(0));
         drop(session);
 
-        let OracleError::Lsnes(failure) = step_error else {
-            panic!("expected lsnes failure");
-        };
+        let failure = lsnes_failure(step_error).expect("expected lsnes failure");
         assert_eq!(request_kind(&failure.cause), Some(ErrorKind::BrokenPipe));
         assert_eq!(failure.step, 0);
         assert_eq!(failure.pid, pid);
@@ -484,7 +518,12 @@ mod unix {
             failure.report.split("; directory ").next(),
             Some("child exit unconfirmed; kill child: PermissionDenied")
         );
-        assert!(directory.metadata().unwrap().is_dir());
+        assert_eq!(
+            std::fs::read_dir(&directory)
+                .err()
+                .map(|error| error.kind()),
+            None
+        );
     }
 
     #[test]
@@ -535,7 +574,12 @@ mod unix {
                 "child exit unconfirmed: Other",
             ],
         );
-        assert!(directory.metadata().unwrap().is_dir());
+        assert_eq!(
+            std::fs::read_dir(&directory)
+                .err()
+                .map(|error| error.kind()),
+            None
+        );
     }
 }
 
