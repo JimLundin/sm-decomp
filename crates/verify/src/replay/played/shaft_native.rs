@@ -501,6 +501,66 @@ fn check_placement(
     Ok(())
 }
 
+#[cfg(test)]
+fn check_physical(current: &FrameRecord, state: &Rotation, cut: u64) {
+    let [aa, bb, cc, dd, pivot_x, pivot_y] = current.ppu.m7;
+    assert_eq!(
+        [aa, bb, cc, dd],
+        state.matrix,
+        "shaft physical matrix {cut}"
+    );
+    assert_eq!(
+        (pivot_x, pivot_y),
+        (128, 1008),
+        "shaft physical pivot {cut}"
+    );
+}
+
+#[cfg(test)]
+fn turn_shaft(
+    shaft: &mut super::rows::Rows<'_>,
+    Turning {
+        previous,
+        reached,
+        sample_reads: reads,
+    }: Turning,
+    cut: u64,
+) -> Result<Turning, Outcome> {
+    let current = shaft.record(cut)?;
+    assert_eq!(
+        current.video_frame,
+        previous.video_frame.wrapping_add(1),
+        "shaft video join {cut}"
+    );
+    let state = rotation(&current)?;
+    check_physical(&current, &state, cut);
+    let sample_reads = if rotation(&previous)?.sample == state.sample {
+        reads
+    } else {
+        reads.saturating_add(1)
+    };
+    let reach_payload = reach(&previous, &current)?;
+    if let Some(payload) = reach_payload {
+        assert_eq!(state.turning, ShaftRotationMode::Turning);
+        assert_eq!(payload, [60, 0, 0]);
+    }
+    Ok(Turning {
+        previous: current,
+        reached: reached
+            .into_iter()
+            .chain(reach_payload.map(|_| cut))
+            .collect(),
+        sample_reads,
+    })
+}
+
+#[cfg(test)]
+struct Turning {
+    previous: FrameRecord,
+    reached: Vec<u64>,
+    sample_reads: usize,
+}
+
 #[test]
 #[ignore = "pinned record cache"]
 fn shaft_native_cuts_preserve_placement_and_reach() -> Result<(), Outcome> {
@@ -534,41 +594,17 @@ fn shaft_native_cuts_preserve_placement_and_reach() -> Result<(), Outcome> {
 
     assert_eq!(overlay(&first)?, overlay(&published)?);
 
-    let mut previous = hall.record(278)?;
     let mut shaft = open_rows(&sources, &lock, SHAFT)?;
-    let mut reached = Vec::new();
-    let mut sample_reads = 0_usize;
-    for cut in 0..=239 {
-        let current = shaft.record(cut)?;
-        assert_eq!(
-            current.video_frame,
-            previous.video_frame.wrapping_add(1),
-            "shaft video join {cut}"
-        );
-        let state = rotation(&current)?;
-        let [aa, bb, cc, dd, pivot_x, pivot_y] = current.ppu.m7;
-        assert_eq!(
-            [aa, bb, cc, dd],
-            state.matrix,
-            "shaft physical matrix {cut}"
-        );
-        assert_eq!(
-            (pivot_x, pivot_y),
-            (128, 1008),
-            "shaft physical pivot {cut}"
-        );
-        if rotation(&previous)?.sample != state.sample {
-            sample_reads = sample_reads.saturating_add(1);
-        }
-        if let Some(payload) = reach(&previous, &current)? {
-            reached.push(cut);
-            assert_eq!(state.turning, ShaftRotationMode::Turning);
-            assert_eq!(payload, [60, 0, 0]);
-        }
-        previous = current;
-    }
-    assert_eq!(sample_reads, 27);
-    assert_eq!(reached, [164]);
+    let turned = (0..=239).try_fold(
+        Turning {
+            previous: hall.record(278)?,
+            reached: Vec::new(),
+            sample_reads: 0,
+        },
+        |turning, cut| turn_shaft(&mut shaft, turning, cut),
+    )?;
+    assert_eq!(turned.sample_reads, 27);
+    assert_eq!(turned.reached, [164]);
     Ok(())
 }
 
