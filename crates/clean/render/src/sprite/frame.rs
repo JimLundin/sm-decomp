@@ -199,9 +199,19 @@ fn draw_request(
     request: &SpriteDrawRequest<'_>,
 ) -> SpriteRequestOutcome {
     if matches!(request.window, Some(window) if !window.has_point(request.place)) {
-        return SpriteRequestOutcome::OutsideWindow;
+        SpriteRequestOutcome::OutsideWindow
+    } else {
+        draw_pieces(drawing, index, request)
     }
+}
+
+fn draw_pieces(
+    drawing: &mut Drawing,
+    index: SpriteRequestIndex,
+    request: &SpriteDrawRequest<'_>,
+) -> SpriteRequestOutcome {
     let mut clipped = 0_u16;
+
     let mut written = 0_u16;
     let mut capped = 0_u16;
     let mut refused = 0_u16;

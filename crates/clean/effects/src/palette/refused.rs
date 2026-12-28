@@ -15,17 +15,18 @@ pub fn check_state(
     content: &EffectContent,
     rules: Rules,
 ) -> Result<(), Unsupported> {
-    if state.places.len() != usize::from(rules.places.get()) {
-        return Err(Unsupported::WrongPlaceCount(state.places.len()));
+    if state.places.len() == usize::from(rules.places.get()) {
+        match state
+            .places
+            .iter()
+            .position(|&place| !is_valid(place, content))
+        {
+            Some(index) => Err(Unsupported::InvalidPlace(index.saturating_add(1))),
+            None => Ok(()),
+        }
+    } else {
+        Err(Unsupported::WrongPlaceCount(state.places.len()))
     }
-    let Some(index) = state
-        .places
-        .iter()
-        .position(|&place| !is_valid(place, content))
-    else {
-        return Ok(());
-    };
-    Err(Unsupported::InvalidPlace(index.saturating_add(1)))
 }
 
 pub(crate) fn check_requests(
