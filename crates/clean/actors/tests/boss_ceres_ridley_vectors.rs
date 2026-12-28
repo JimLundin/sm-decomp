@@ -797,12 +797,13 @@ fn check_door(vector: &Vector, expected: &After) -> Option<String> {
         (run(vector), *expected)
     };
     if actual == wanted {
-        return None;
+        None
+    } else {
+        Some(format!(
+            "{}: expected {wanted:?}, got {actual:?}",
+            vector.id
+        ))
     }
-    Some(format!(
-        "{}: expected {wanted:?}, got {actual:?}",
-        vector.id
-    ))
 }
 
 const fn point([x, y]: [u16; 2]) -> Pair<Px> {
@@ -889,12 +890,13 @@ fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
         drawn: expected.drawn.as_ref().map(|_| drawn_row(step.figures)),
     };
     if actual == *expected {
-        return None;
+        None
+    } else {
+        Some(format!(
+            "{}: expected {expected:?}, got {actual:?}",
+            vector.id
+        ))
     }
-    Some(format!(
-        "{}: expected {expected:?}, got {actual:?}",
-        vector.id
-    ))
 }
 
 fn lights_inputs(row: &LightsRow) -> LightsInputs {
@@ -925,12 +927,13 @@ fn check_lights(vector: &Vector, expected: &LightsAfter) -> Option<String> {
         platform: lights.platform.map(look_turn_name),
     };
     if actual == *expected {
-        return None;
+        None
+    } else {
+        Some(format!(
+            "{}: expected {expected:?}, got {actual:?}",
+            vector.id
+        ))
     }
-    Some(format!(
-        "{}: expected {expected:?}, got {actual:?}",
-        vector.id
-    ))
 }
 
 #[derive(Deserialize)]
@@ -1705,12 +1708,13 @@ fn check_ridley(vector: &Vector, expected: &RidleyAfter) -> Option<String> {
         ridley_run(vector)
     };
     if actual == *expected {
-        return None;
+        None
+    } else {
+        Some(format!(
+            "{}: expected {expected:?}, got {actual:?}",
+            vector.id
+        ))
     }
-    Some(format!(
-        "{}: expected {expected:?}, got {actual:?}",
-        vector.id
-    ))
 }
 
 #[derive(Deserialize)]
@@ -2019,12 +2023,13 @@ fn check_steam(vector: &Vector, expected: &[VentAfter]) -> Option<String> {
         .collect();
     let actual_hit = hit.map(hit_row);
     if actual == expected && actual_hit == vector.hit {
-        return None;
+        None
+    } else {
+        Some(format!(
+            "{}: expected {expected:?} and hit {:?}, got {actual:?} and hit {actual_hit:?}",
+            vector.id, vector.hit
+        ))
     }
-    Some(format!(
-        "{}: expected {expected:?} and hit {:?}, got {actual:?} and hit {actual_hit:?}",
-        vector.id, vector.hit
-    ))
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
@@ -2436,12 +2441,13 @@ fn check_warning(
     );
     let expected_effects = vector.warning_effects.as_ref().unwrap();
     if &actual == expected && &effects == expected_effects {
-        return None;
+        None
+    } else {
+        Some(format!(
+            "{}: expected {expected:?}, {expected_effects:?}; got {actual:?}, {effects:?}",
+            vector.id
+        ))
     }
-    Some(format!(
-        "{}: expected {expected:?}, {expected_effects:?}; got {actual:?}, {effects:?}",
-        vector.id
-    ))
 }
 
 fn check(vector: &Vector, reference: &WarningReference) -> Option<String> {
