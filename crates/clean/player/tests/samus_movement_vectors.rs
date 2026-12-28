@@ -53,7 +53,7 @@ fn receipt(vector: &Vector) -> MovementReceipt {
 
 #[test]
 fn equipped_suits_choose_the_front_facing_figure() {
-    let mut elevator = file()
+    let elevator = file()
         .vector
         .into_iter()
         .find(|vector| vector.id == "C-elevator")
@@ -73,8 +73,10 @@ fn equipped_suits_choose_the_front_facing_figure() {
             Sprite::OtherSuit,
         ),
     ] {
-        elevator.items = items;
-        let equipped = receipt(&elevator);
+        let equipped = receipt(&Vector {
+            items,
+            ..elevator.clone()
+        });
         assert_eq!(equipped.state, baseline.state);
         assert_eq!(
             equipped.outcome,
@@ -88,9 +90,9 @@ fn equipped_suits_choose_the_front_facing_figure() {
 
 #[test]
 fn animation_handover_bypasses_fit_at_every_supplied_target_height() {
-    let mut vectors = file().vector;
+    let vectors = file().vector;
     let vector = vectors
-        .iter_mut()
+        .iter()
         .find(|v| v.id == "C-attempt-taller-animation-handover")
         .unwrap();
     assert_eq!(run(vector), Vec::<String>::new());
@@ -98,8 +100,13 @@ fn animation_handover_bypasses_fit_at_every_supplied_target_height() {
     assert_eq!(expected.outcome.handed_over, AnimationHandover::HandedOver);
     assert_eq!(expected.outcome.placed, None);
     for radius in [[0, 0], [5, 19], [5, 21], [u16::MAX, u16::MAX]] {
-        vector.next_pose.as_mut().unwrap().radius = Some(radius);
-        let actual = receipt(vector);
+        let actual = receipt(&Vector {
+            next_pose: Some(PoseTable {
+                radius: Some(radius),
+                ..vector.next_pose.clone().unwrap()
+            }),
+            ..vector.clone()
+        });
         assert_eq!(actual.state, expected.state);
         assert_eq!(actual.outcome, expected.outcome);
     }
@@ -107,22 +114,28 @@ fn animation_handover_bypasses_fit_at_every_supplied_target_height() {
 
 #[test]
 fn position_after_moves_is_compared_apart_from_the_step() {
-    let mut vectors = file().vector;
+    let vectors = file().vector;
     let given = vectors
         .iter()
         .filter(|v| v.after.position_after_moves.is_some())
         .count();
     assert!(given > 0, "no vector gives position_after_moves");
     let vector = vectors
-        .iter_mut()
+        .iter()
         .find(|v| v.id == "C-after-moves-screen-edge")
         .unwrap();
     assert_eq!(run(vector), Vec::<String>::new());
     let moved = receipt(vector);
     assert_ne!(moved.outcome.position_after_moves, moved.state.position);
-    vector.after.position_after_moves = vector.after.position;
+    let wrong_position = Vector {
+        after: After {
+            position_after_moves: vector.after.position,
+            ..vector.after.clone()
+        },
+        ..vector.clone()
+    };
     assert!(
-        run(vector)
+        run(&wrong_position)
             .iter()
             .any(|m| m.contains("position_after_moves")),
         "her final position passed as her position after her moves"
@@ -313,7 +326,7 @@ struct DrawInput {
     pressed: Option<JumpPress>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
@@ -432,7 +445,7 @@ impl KnockbackTable {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct AfterKnockback {
     time: Option<PushTime>,
@@ -440,7 +453,7 @@ struct AfterKnockback {
     push: Option<PushName>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct FrameTable {
     pose: PoseTable,
@@ -541,7 +554,7 @@ struct StepAfter {
     pose: PoseTable,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct RulesTable {
     speed_cap: Option<SpeedCapName>,
@@ -626,7 +639,7 @@ struct PoseTable {
     legs: Option<Legs>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct WorldTable {
     floor_top: Option<u32>,
@@ -647,14 +660,14 @@ struct WorldTable {
     refused: Vec<[u16; 2]>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(untagged)]
 enum OneOrMore<T> {
     One(T),
     More(Vec<T>),
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct SlopeTable {
     block: [u16; 2],
@@ -662,21 +675,21 @@ struct SlopeTable {
     factor: Option<types::SlopeFactor>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct SteppedTable {
     block: [u16; 2],
     quarters: [[types::Quarter; 2]; 2],
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct EnemyTable {
     centre: [u16; 2],
     radius: [u16; 2],
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct CellTable {
     block: [u16; 2],
@@ -686,7 +699,7 @@ struct CellTable {
     names: Option<[u16; 2]>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct Before {
     position: [Fixed; 2],
@@ -722,7 +735,7 @@ impl Before {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct After {
     seated: Option<Seat>,
@@ -785,14 +798,14 @@ impl After {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(untagged)]
 enum RefusedTable {
     Span(RefusedSpan),
     Touch(RefusedTouch),
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct RefusedSpan {
     span: SpanTable,
@@ -800,7 +813,7 @@ struct RefusedSpan {
     reason: Refusal,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct SpanTable {
     first: [u16; 2],
@@ -808,7 +821,7 @@ struct SpanTable {
     length: u16,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct RefusedTouch {
     touch: TouchTable,
@@ -851,19 +864,19 @@ fn show_refused(refused: &Refused<Refusal>) -> String {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(untagged)]
 enum ExpectedFloor {
     None(NoFloorResponse),
     Response(FloorTable),
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 enum NoFloorResponse {
     None,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Clone, Debug)]
 enum FloorKindName {
     UprightTouchdown,
     BallSettles,
@@ -874,7 +887,7 @@ enum FloorKindName {
     GroundedBallStops,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct FloorTable {
     kind: FloorKindName,
@@ -962,21 +975,21 @@ fn compared_touchdown_requests(after: &After, offers: &[EffectOffer]) -> Compare
     )
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct TouchTable {
     cell: [u16; 2],
     way: WayName,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct InsideTable {
     cell: [u16; 2],
     point: InsidePoint,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct DistanceMap {
     left: Signed,
@@ -3155,7 +3168,7 @@ fn every_firing_direction_is_published_and_checkpointed_unchanged() {
         FiringDirection::UpFacingLeft,
         FiringDirection::UpFacingRight,
     ];
-    let mut vectors = file().vector;
+    let vectors = file().vector;
     for direction in directions {
         for id in [
             ENDING_HEADING_CASE,
@@ -3163,13 +3176,10 @@ fn every_firing_direction_is_published_and_checkpointed_unchanged() {
             "C-aim-moonwalk-jump",
         ] {
             let vector = vectors
-                .iter_mut()
+                .iter()
                 .find(|v| v.id == id)
                 .expect("supplied movement vector");
-            FiringHeadings {
-                ending: vector.cannon_heading,
-                starting: vector.previous_cannon_heading,
-            } = match id {
+            let headings = match id {
                 ENDING_HEADING_CASE => FiringHeadings {
                     ending: Some(direction),
                     starting: None,
@@ -3179,25 +3189,37 @@ fn every_firing_direction_is_published_and_checkpointed_unchanged() {
                     starting: Some(direction),
                 },
             };
-            vector.after.pending_aim = Some(Observation::Present(direction));
-            assert_eq!(run(vector), Vec::<String>::new(), "{id}: {direction:?}");
+            let case = Vector {
+                cannon_heading: headings.ending,
+                previous_cannon_heading: headings.starting,
+                after: After {
+                    pending_aim: Some(Observation::Present(direction)),
+                    ..vector.after.clone()
+                },
+                ..vector.clone()
+            };
+            assert_eq!(run(&case), Vec::<String>::new(), "{id}: {direction:?}");
         }
-        let mut retained = AimCheckpoint {
+        let retained = AimCheckpoint {
             aim: Some(direction),
         };
         let saved = toml::to_string(&retained).expect("serialize optional firing direction");
-        retained.aim = None;
-        assert_eq!(retained.aim, None);
-        retained = toml::from_str(&saved).expect("restore optional firing direction");
-        assert_eq!(retained.aim, Some(direction));
+        let cleared = AimCheckpoint { aim: None };
+        assert_eq!(cleared.aim, None);
+        let restored: AimCheckpoint =
+            toml::from_str(&saved).expect("restore optional firing direction");
+        assert_eq!(restored.aim, Some(direction));
         for id in ["C-aim-jump-held", "C-aim-jump-released", "C-aim-same-pose"] {
             let vector = vectors
-                .iter_mut()
+                .iter()
                 .find(|v| v.id == id)
                 .expect("supplied no publication case");
-            vector.cannon_heading = Some(direction);
-            vector.previous_cannon_heading = Some(direction);
-            assert_eq!(run(vector), Vec::<String>::new(), "{id}");
+            let case = Vector {
+                cannon_heading: Some(direction),
+                previous_cannon_heading: Some(direction),
+                ..vector.clone()
+            };
+            assert_eq!(run(&case), Vec::<String>::new(), "{id}");
         }
     }
     let empty = AimCheckpoint { aim: None };
@@ -3320,32 +3342,41 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
 
 #[test]
 fn lowering_needs_down_pressed_not_merely_held() {
-    let mut vectors = file().vector;
-    let vector = vectors
-        .iter_mut()
+    let vector = file()
+        .vector
+        .into_iter()
         .find(|v| v.id == "C-touch-lowering-look")
         .unwrap();
     assert_eq!(buttons(&vector.pad), button::DOWN);
     assert_eq!(buttons(&vector.pressed), button::DOWN);
-    assert_eq!(run(vector), Vec::<String>::new());
-    vector.after.pose = vector.next_pose.clone();
-    vector.after.position = Some([fixed(Wrapping(40), 0), fixed(Wrapping(176), 0xFFFF)]);
-    vector.after.placed = Some(Observation::Present(fixed(Wrapping(176), 0xFFFF)));
-    assert_eq!(run(vector), Vec::<String>::new());
+    assert_eq!(run(&vector), Vec::<String>::new());
+    let pressed = Vector {
+        after: After {
+            pose: vector.next_pose.clone(),
+            position: Some([fixed(Wrapping(40), 0), fixed(Wrapping(176), 0xFFFF)]),
+            placed: Some(Observation::Present(fixed(Wrapping(176), 0xFFFF))),
+            ..vector.after.clone()
+        },
+        ..vector.clone()
+    };
+    assert_eq!(run(&pressed), Vec::<String>::new());
 
-    vector.pressed.clear();
-    vector.next_pose = None;
-    vector.after = toml::from_str(
-        r#"
+    let held = Vector {
+        pressed: Vec::new(),
+        next_pose: None,
+        after: toml::from_str(
+            r#"
 pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21] }
 position = [0x0028_0000, 0x00AB_FFFF]
 placed = "Absent"
 reached = [{ cell = [32, 192], way = "Down" }]
 "#,
-    )
-    .unwrap();
-    assert_eq!(buttons(&vector.pad), button::DOWN);
-    assert_eq!(run(vector), Vec::<String>::new());
+        )
+        .unwrap(),
+        ..vector
+    };
+    assert_eq!(buttons(&held.pad), button::DOWN);
+    assert_eq!(run(&held), Vec::<String>::new());
 }
 
 #[test]
@@ -4047,13 +4078,15 @@ struct WithoutHandoff {
 }
 
 impl WithoutHandoff {
-    fn check(&self, mut start: Samus, play: impl FnOnce(&mut Samus) -> Outcome, name: &str) {
+    fn check(&self, start: Samus, play: impl FnOnce(&mut Samus) -> Outcome, name: &str) {
         assert!(
             start.getaway_release_speed.is_some(),
             "{name}: release handoff"
         );
-        start.getaway_release_speed = None;
-        let mut samus = start;
+        let mut samus = Samus {
+            getaway_release_speed: None,
+            ..start
+        };
         let out = play(&mut samus);
         let travelled = down_only(TravelDistance(self.down_travel.value()));
         assert_eq!(out.travelled, travelled, "{name}: without handoff travel");
@@ -4887,7 +4920,7 @@ mod spin_end_offers {
 
     #[test]
     fn accepted_touchdown_and_drawing_have_distinct_ordered_offers() {
-        let mut movement = file();
+        let movement = file();
         for (id, sprite, expected) in [
             (
                 "C-output-spin-soft",
@@ -4900,13 +4933,16 @@ mod spin_end_offers {
                 [SCREW_END, LAND, DRAW_END],
             ),
         ] {
-            let frame = movement.vector.iter_mut().find(|row| row.id == id).unwrap();
-            frame.sprite_before_movement = Some(sprite);
+            let vector = movement.vector.iter().find(|row| row.id == id).unwrap();
+            let frame = Vector {
+                sprite_before_movement: Some(sprite),
+                ..vector.clone()
+            };
             let before = Figure {
                 pose: frame.pose.pose(),
                 sprite,
             };
-            let moved = receipt(frame);
+            let moved = receipt(&frame);
             assert!(moved.outcome.floor_response.is_some());
             let after = Figure {
                 pose: moved.state.pose,
