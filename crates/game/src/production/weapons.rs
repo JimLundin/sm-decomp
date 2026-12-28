@@ -385,6 +385,31 @@ pub(super) fn contact(state: &mut projectiles::State, opportunity: DoorOpportuni
     }
 }
 
+fn add_pieces(
+    count: u16,
+    placed: &crate::weapons_projectiles_bridge::PlacedSprite<'_>,
+) -> Option<u16> {
+    count.checked_add(u16::try_from(placed.map.entries.len()).ok()?)
+}
+
+struct ShotFigure {
+    figure: sprite::SpriteFigure,
+    place: types::Pair<i16>,
+}
+
+impl ShotFigure {
+    fn of(placed: &crate::weapons_projectiles_bridge::PlacedSprite<'_>) -> Option<Self> {
+        Some(Self {
+            figure: placed.map.wrapping_figure()?,
+            place: placed.screen,
+        })
+    }
+
+    const fn request(&self, layer: SpriteLayer) -> SpriteDrawRequest<'_> {
+        SpriteDrawRequest::unclipped(layer, &self.figure, self.place, Placing::Wrapping)
+    }
+}
+
 fn draw_flying(
     state: &projectiles::State,
     content: &PowerContent,
@@ -401,23 +426,19 @@ fn draw_flying(
     let used = drawing.batch.sprites;
     let pieces = art
         .iter()
-        .try_fold(0_u16, |count, placed| {
-            count.checked_add(u16::try_from(placed.map.entries.len()).ok()?)
-        })
+        .try_fold(0_u16, add_pieces)
         .map(Pieces)
         .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
     if budget::Rules::REFERENCE.slots.reaches_the_end(used, pieces) {
         return Err(unsupported(Unsupported::BeamDrawing));
     }
     let figures = art
-        .into_iter()
-        .map(|placed| Some((placed.map.wrapping_figure()?, placed.screen)))
-        .collect::<Option<Vec<_>>>()
+        .iter()
+        .map(ShotFigure::of)
+        .collect::<Option<Vec<ShotFigure>>>()
         .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
     let layer = SpriteLayer::SamusShots;
-    let requests = Vec::from_iter(figures.iter().map(|(figure, place)| {
-        SpriteDrawRequest::unclipped(layer, figure, *place, Placing::Wrapping)
-    }));
+    let requests = Vec::from_iter(figures.iter().map(|shot| shot.request(layer)));
     let placed = sprite::contribution(
         budget::Rules::REFERENCE,
         &SpriteFrameOrder::only(layer),
