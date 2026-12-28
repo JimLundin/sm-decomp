@@ -270,7 +270,7 @@ impl Production {
         let (placement, entry_door, area, maps) = cartridge
             .started()
             .and_then(|selected| room.departure_room(selected, progress))
-            .filter(|(_, _, area, _)| *area == played::landing_site::Area::Ceres)
+            .filter(|&(_, _, area, _)| area == played::landing_site::Area::Ceres)
             .ok_or(ShaftAdmissionFault::Placement)?;
         let shadows = room
             .departure_shadows(&video)

@@ -137,8 +137,8 @@ fn step(
 }
 
 fn power_on(state: &State) -> scenes::boot::PowerOnState {
-    match *state {
-        State::PowerOn(boot) => boot,
+    match state {
+        &State::PowerOn(boot) => boot,
         State::Screens(_) => panic!("the title has begun"),
     }
 }

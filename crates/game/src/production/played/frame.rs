@@ -280,8 +280,8 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
         )
     }
 
-    fn quake_sample(&mut self, quake: &Self::Quake) -> Offset {
-        effects::quake::drawn_offset(*quake, Time::Running)
+    fn quake_sample(&mut self, &quake: &Self::Quake) -> Offset {
+        effects::quake::drawn_offset(quake, Time::Running)
     }
 
     fn quake_advance(&mut self, quake: &mut Self::Quake) -> Result<Effects, Fault> {

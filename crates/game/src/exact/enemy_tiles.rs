@@ -88,7 +88,7 @@ impl EnemyUploads {
     pub(crate) fn uploaded<'a>(&self, vram: &'a [u16]) -> Option<&'a [u16]> {
         let queued = match self {
             Self::Waiting(_) => 0,
-            Self::Staged { queued, .. } => *queued,
+            &Self::Staged { queued, .. } => queued,
             Self::FullyQueued => ENEMY_SHEET_BYTES,
         };
         let start = index(Room(RoomTarget::EnemySheet));

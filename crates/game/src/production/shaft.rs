@@ -33,14 +33,14 @@ pub(super) fn light_inputs(
 pub(super) fn passage_fade(doors: &Doors) -> Result<Option<PassageFade>, LightsFault> {
     let frame = |t: rooms::doors::FadeTime| u8::try_from(t.0).map_err(|_| LightsFault::FadeSteps);
     let fade = match doors {
-        Doors::Passing(Passage {
+        &Doors::Passing(Passage {
             phase: Phase::Darkening(t),
             ..
-        }) => PassageFade::darkening(frame(*t)?),
-        Doors::Passing(Passage {
+        }) => PassageFade::darkening(frame(t)?),
+        &Doors::Passing(Passage {
             phase: Phase::Brightening(t),
             ..
-        }) => PassageFade::brightening(frame(*t)?),
+        }) => PassageFade::brightening(frame(t)?),
         Doors::Play | Doors::Passing(_) => return Ok(None),
     };
     fade.map(Some).ok_or(LightsFault::FadeSteps)

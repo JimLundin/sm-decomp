@@ -210,9 +210,9 @@ impl State {
             ..NmiBatch::default()
         };
         batch.clear_high_oam();
-        for intent in &report.picture.sprites {
+        for &intent in &report.picture.sprites {
             let map = content.art.picture(intent.picture).ok_or(Fault::Sprite)?;
-            append_picture(&mut batch, map, *intent)?;
+            append_picture(&mut batch, map, intent)?;
         }
         batch.finalise_oam().map_err(Fault::Sprites)?;
         self.oam = batch.oam;

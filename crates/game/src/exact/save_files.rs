@@ -114,7 +114,7 @@ impl SaveFormat for Format {
         let words = retained_pairs
             .iter()
             .chain(mark_pairs)
-            .map(|bytes| u16::from_le_bytes(*bytes))
+            .map(|&bytes| u16::from_le_bytes(bytes))
             .chain([
                 cartridge.selection.slot_word,
                 cartridge.selection.check_word,

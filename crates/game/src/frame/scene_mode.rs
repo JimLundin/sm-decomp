@@ -7,7 +7,7 @@ use types::options::FileBegins;
 pub(super) fn require(active: Mode, end: ModeEnd, incoming: Mode) -> Option<Mode> {
     hand_on(active, end, ())
         .map(|handoff| handoff.owner)
-        .filter(|owner| *owner == incoming)
+        .filter(|&owner| owner == incoming)
 }
 
 pub(super) fn options_file(

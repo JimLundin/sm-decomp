@@ -414,9 +414,9 @@ pub fn cells(
 ) -> Result<RoomCells, ContentFault> {
     let cells = level
         .iter()
-        .map(|block| {
+        .map(|&block| {
             reactions
-                .room_cell(*block, area, resolved_slope(block.kind, slopes)?)
+                .room_cell(block, area, resolved_slope(block.kind, slopes)?)
                 .map_err(ContentFault::Cell)
         })
         .collect::<Result<Vec<types::room_cell::RoomCell>, ContentFault>>()?;

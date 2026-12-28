@@ -459,10 +459,10 @@ fn validate_scene(
             validate_intro_room(world, selection, content)
         }
         (
-            Some(ModeState::Intro(IntroState::Playback(phase))),
+            &Some(ModeState::Intro(IntroState::Playback(phase))),
             Some(SceneContent::Playback(playback)),
         ) => {
-            if playback.accepts_phase(*phase) {
+            if playback.accepts_phase(phase) {
                 Ok(())
             } else {
                 Err(AdmissionFault::Playback)

@@ -32,7 +32,7 @@ fn playback_admission_checks_the_saved_phase_against_its_content() {
             Rules::default(),
         )
         .map(|run| match &run.state().mode {
-            Some(ModeState::Intro(IntroState::Playback(selected))) => Some(*selected),
+            &Some(ModeState::Intro(IntroState::Playback(selected))) => Some(selected),
             _ => None,
         })
     };

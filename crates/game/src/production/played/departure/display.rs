@@ -6,9 +6,9 @@ pub(super) fn opening(video: &mut Video, view: scenes::zebes::ZebesView) {
     display::open_zebes(video, view);
 }
 
-fn publish(video: &mut Video, palette: &render::Palette, oam: &Oam) {
+fn publish(video: &mut Video, palette: &render::Palette, &oam: &Oam) {
     video.batch.cgram = colours::palette(palette);
-    video.batch.oam = *oam;
+    video.batch.oam = oam;
     video.upload_oam_and_cgram();
     video.commit_registers();
 }

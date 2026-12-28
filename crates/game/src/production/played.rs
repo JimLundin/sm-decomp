@@ -441,7 +441,8 @@ impl State {
             sinks,
         }: frame::RoomTurnFrame<'_, '_>,
     ) -> Result<Outputs, Fault> {
-        let Passing { timing, admitted } = turn.passing;
+        let timing = turn.passing.timing;
+        let admitted = &turn.passing.admitted;
         let Suit::Power = turn.inputs.items.suit() else {
             return Err(Fault::Suit);
         };
@@ -509,7 +510,7 @@ impl State {
         self.palette = room.palettes;
         sinks
             .display
-            .stage(|| self.prepare_room_palette(room_video, *timing));
+            .stage(|| self.prepare_room_palette(room_video, timing));
         self.health = health.state;
         self.record_warning_progress(progress, enemies.warning.as_ref())?;
         self.hud = hud_state;
@@ -517,11 +518,11 @@ impl State {
         self.finish_room_actors(
             (room_video, sinks.display),
             &mut enemies,
-            (*timing, quake, shaken, shaft_update),
+            (timing, quake, shaken, shaft_update),
         );
-        self.finish_room_frame(clock, (report.finishing, *timing), prepared.random);
+        self.finish_room_frame(clock, (report.finishing, timing), prepared.random);
         let arrival_mode = self.after_play(
-            (room_video, *timing, sinks.display),
+            (room_video, timing, sinks.display),
             progress,
             (content, rules),
         )?;

@@ -75,11 +75,11 @@ fn check_rejected_pitch(
         .filter(|(_, (left, right))| left != right)
         .map(|(offset, (&old, &new))| PitchByte { offset, old, new })
         .collect();
-    let [PitchByte { offset, old, new }] = changes.as_slice() else {
+    let &[PitchByte { offset, old, new }] = changes.as_slice() else {
         panic!("expected one saved pitch byte to differ");
     };
-    assert_eq!((*old, *new), (boundary, neighbour));
-    bytes[*offset] = invalid;
+    assert_eq!((old, new), (boundary, neighbour));
+    bytes[offset] = invalid;
     saved.state = canonical::CheckpointBytes::from_raw(bytes);
     assert_eq!(
         production.restore_from(&saved).map(|_| ()),

@@ -114,7 +114,7 @@ impl SaveRam {
             .as_chunks::<2>()
             .0
             .iter()
-            .map(|pair| u16::from_le_bytes(*pair));
+            .map(|&pair| u16::from_le_bytes(pair));
         let checks = Checks::read(&mut words);
         let files = std::array::from_fn(|_| SaveFile(take(&mut words)));
         let unused = Unused(take(&mut words));

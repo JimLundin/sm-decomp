@@ -296,7 +296,7 @@ impl Receiver<'_> {
     ) -> Result<scenes::intro::IntroRoomTurned<Picture>, intro::Fault> {
         let returning = scenes::intro::return_dissolve(turn.report.events.iter().filter_map(
             |event| match event {
-                IntroEvent::Flashback(request) => Some(*request),
+                &IntroEvent::Flashback(request) => Some(request),
                 IntroEvent::TextCleared
                 | IntroEvent::Effect(_)
                 | IntroEvent::EquipmentSet(_)
