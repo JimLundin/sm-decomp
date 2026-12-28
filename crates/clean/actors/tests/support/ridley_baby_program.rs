@@ -126,7 +126,7 @@ fn replace_row(rows: &mut Program<BabyFamily>, at: StepIndex, row: Step<BabyFami
     *rows.step_mut(at).expect("the edited row exists") = row;
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SavedBaby {
     routine: BabyRoutineName,
