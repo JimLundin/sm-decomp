@@ -605,9 +605,9 @@ fn check_output(failures: &mut Failures, output: &Output, report: &IntroReport) 
         })
         .collect();
     failures.check("typed", output.typed.as_ref(), &typed);
-    let clicks = report.events.iter().filter(|event| {
+    let clicks = report.events.iter().filter(|&&event| {
         if let IntroEvent::Effect(offer) = event {
-            assert_eq!(*offer, EffectOffer::usual(CueId::IntroClick));
+            assert_eq!(offer, EffectOffer::usual(CueId::IntroClick));
             return true;
         }
         false
@@ -690,9 +690,9 @@ fn check_flashback(failures: &mut Failures, output: &Output, report: &IntroRepor
     let requests: Vec<FlashbackRequest> = report
         .events
         .iter()
-        .filter_map(|event| {
+        .filter_map(|&event| {
             if let IntroEvent::Flashback(request) = event {
-                Some(*request)
+                Some(request)
             } else {
                 None
             }
@@ -710,9 +710,9 @@ fn check_flashback(failures: &mut Failures, output: &Output, report: &IntroRepor
     let layouts: Vec<PictureLayout> = report
         .events
         .iter()
-        .filter_map(|event| {
+        .filter_map(|&event| {
             if let IntroEvent::Layout(layout) = event {
-                Some(*layout)
+                Some(layout)
             } else {
                 None
             }
@@ -751,9 +751,9 @@ fn check_flashback(failures: &mut Failures, output: &Output, report: &IntroRepor
         None
     };
     failures.check("fight lights", output.fight_lights.map(Some), lights);
-    let tiles = report.events.iter().find_map(|event| {
+    let tiles = report.events.iter().find_map(|&event| {
         if let IntroEvent::TextUpdates(tiles) = event {
-            Some(*tiles)
+            Some(tiles)
         } else {
             None
         }
@@ -765,9 +765,9 @@ fn discovery_requests(report: &IntroReport) -> Vec<DiscoveryRequest> {
     report
         .events
         .iter()
-        .filter_map(|event| {
+        .filter_map(|&event| {
             if let IntroEvent::Discovery(request) = event {
-                Some(*request)
+                Some(request)
             } else {
                 None
             }
@@ -779,9 +779,9 @@ fn selections(report: &IntroReport) -> Vec<ScenePicture> {
     report
         .events
         .iter()
-        .filter_map(|event| {
+        .filter_map(|&event| {
             if let IntroEvent::PictureSelected(picture) = event {
-                Some(*picture)
+                Some(picture)
             } else {
                 None
             }

@@ -784,15 +784,15 @@ fn order_name(event: &Event) -> Option<&'static str> {
 fn sound_name(event: &Event, room: &Room) -> Option<String> {
     match event {
         IntroCutEvent::Music(_) => Some("music".to_owned()),
-        IntroCutEvent::Scene(IntroEvent::Effect(offer)) => {
-            assert_eq!(*offer, EffectOffer::usual(CueId::IntroClick));
+        &IntroCutEvent::Scene(IntroEvent::Effect(offer)) => {
+            assert_eq!(offer, EffectOffer::usual(CueId::IntroClick));
             Some("click".to_owned())
         }
-        IntroCutEvent::RoomSound(sound) => {
+        &IntroCutEvent::RoomSound(sound) => {
             let named = room
                 .sounds
                 .iter()
-                .find(|named| named.offer == *sound)
+                .find(|named| named.offer == sound)
                 .expect("the room supplied this offer");
             Some(named.name.clone())
         }
@@ -810,10 +810,10 @@ fn sound_name(event: &Event, room: &Room) -> Option<String> {
 
 const fn call_reported(event: &Event) -> Option<RoomCall> {
     match event {
-        IntroCutEvent::Installed(room) | IntroCutEvent::InstallationRefused(room) => {
-            Some(RoomCall::Install(*room))
+        &IntroCutEvent::Installed(room) | &IntroCutEvent::InstallationRefused(room) => {
+            Some(RoomCall::Install(room))
         }
-        IntroCutEvent::RoomTurned(turn) => Some(RoomCall::Turn(turned_room(*turn))),
+        &IntroCutEvent::RoomTurned(turn) => Some(RoomCall::Turn(turned_room(turn))),
         IntroCutEvent::Sampled { .. }
         | IntroCutEvent::DrawAsked
         | IntroCutEvent::Scene(_)
@@ -977,8 +977,8 @@ impl CutTaken {
 
 fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &mut Run) {
     for event in events {
-        if let IntroCutEvent::Sampled { pressed, .. } = event {
-            run.sample = Some(*pressed);
+        if let &IntroCutEvent::Sampled { pressed, .. } = event {
+            run.sample = Some(pressed);
         }
         if let IntroCutEvent::Published(frame) = event {
             run.shown = Shown::Published(frame.clone());
@@ -992,10 +992,10 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
     let installed: Vec<&str> = events
         .iter()
         .filter_map(|event| {
-            let IntroCutEvent::Installed(room) = event else {
+            let &IntroCutEvent::Installed(room) = event else {
                 return None;
             };
-            Some(room_name(*room))
+            Some(room_name(room))
         })
         .collect();
     failures.check("install", expect.install.clone(), &installed.concat());
@@ -1072,10 +1072,10 @@ fn check_room_events(failures: &mut Failures, expect: &Expect, events: &[Event])
 
 fn check_fight(failures: &mut Failures, expect: &Expect, events: &[Event], run: &Run) {
     let parity = events.iter().find_map(|event| {
-        let IntroCutEvent::RoomTurned(IntroRoomTurn::Fight { encounter, .. }) = event else {
+        let &IntroCutEvent::RoomTurned(IntroRoomTurn::Fight { encounter, .. }) = event else {
             return None;
         };
-        Some(*encounter)
+        Some(encounter)
     });
     failures.check("encounter parity", expect.parity.map(Some), &parity);
     let Some(expected) = expect.actor_picture else {
