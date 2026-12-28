@@ -67,17 +67,17 @@ impl State {
 
     pub(super) fn prepare_frame(
         &mut self,
-        frame: frame::State,
+        frame: &mut frame::State,
         passing: &Passing,
         finishing: Finishing,
-    ) -> frame::State {
+    ) {
         let random = if passing.timing.work_begun.began() && self.preparation == Begun::Not {
             self.preparation = Begun::UnderWay;
             frame::draw(frame.random)
         } else {
             frame.random
         };
-        frame.after(finishing, random)
+        frame.advance(finishing, random);
     }
 }
 
@@ -158,7 +158,7 @@ impl super::State {
             finishing: passing.timing.work_done.finishing(),
             ..rooms::doors::Report::play()
         };
-        *clock = self.arrival.prepare_frame(*clock, passing, doors.finishing);
+        self.arrival.prepare_frame(clock, passing, doors.finishing);
         Ok(Outputs {
             opening_hud: upper_row,
             ..Outputs::quiet(doors)

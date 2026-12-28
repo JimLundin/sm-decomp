@@ -271,10 +271,15 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     );
     let sounds = step(&mut state, &mut clock, finished()).unwrap();
     assert_eq!(intro_stage(&state), Some(IntroStage::OpeningLoads));
-    assert!(matches!(
-        sounds.as_slice(),
-        [Sound::Music(_), Sound::Music(_)]
-    ));
+    assert_eq!(
+        sounds,
+        [
+            Sound::Music(sound::MusicRequest::stop()),
+            Sound::Music(sound::MusicRequest::usual(sound::MusicChange::Set(
+                sound::MusicSet::OPENING_FIRST
+            )))
+        ]
+    );
     assert_eq!(clock.unwrap().finished_frames, 7);
     let State::Screens(Screens {
         screen: Screen::Intro(scene),
