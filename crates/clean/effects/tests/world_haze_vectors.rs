@@ -128,9 +128,9 @@ fn restored(state: HazeState) -> Result<HazeState, Box<dyn Error>> {
 }
 
 fn run_vector(
+    mut completed: BTreeMap<String, HazeState>,
     vector: Vector,
-    completed: &mut BTreeMap<String, HazeState>,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<BTreeMap<String, HazeState>, Box<dyn Error>> {
     let Vector {
         id,
         source,
@@ -164,7 +164,7 @@ fn run_vector(
         None,
         "duplicate vector {id}"
     );
-    Ok(())
+    Ok(completed)
 }
 
 fn check_restore(before: HazeState, step: HazeStep, id: &str) -> Result<(), Box<dyn Error>> {
@@ -181,10 +181,10 @@ fn check_restore(before: HazeState, step: HazeStep, id: &str) -> Result<(), Box<
 #[test]
 fn world_haze_vectors() -> Result<(), Box<dyn Error>> {
     let vectors: Vectors = toml::from_str(&vector_file::read("world-haze")?)?;
-    let mut completed = BTreeMap::new();
-    for vector in vectors.vector {
-        run_vector(vector, &mut completed)?;
-    }
+    let _ = vectors
+        .vector
+        .into_iter()
+        .try_fold(BTreeMap::new(), run_vector)?;
     Ok(())
 }
 
