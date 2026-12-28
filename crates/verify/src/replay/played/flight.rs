@@ -1,6 +1,6 @@
 use super::ReplaySpan;
 use crate::replay::played::rows::Playback;
-use crate::replay::played::{ReplayStop, Stop};
+use crate::replay::played::{ReplayStop, Stop, halted};
 
 use super::{
     Report, arrival, frame,
@@ -22,6 +22,7 @@ use oracle_record::FrameRecord;
 use render::light::ScreenLight;
 use scenes::flight::state::{Drifter, FlightStage, Scene, State, TypedLetter, VortexLook};
 use scenes::flight::{Appearance, FlightReport};
+use std::ops::ControlFlow;
 use std::path::Path;
 use types::Fixed;
 use types::bounded::{Carry, Sum, add_words};
@@ -299,97 +300,168 @@ pub(super) fn fly(
     rows: &mut Rows<'_>,
     content: &super::ordinary::Content,
     Playback {
-        mut previous,
-        mut controller,
+        previous,
+        controller,
         cuts,
     }: Playback,
 ) -> Result<ReplayStop, Outcome> {
     let entry_cut = cuts.start().saturating_sub(1);
     run.restore(entry_cut)?;
-    #[cfg(test)]
-    let mut pending_arrival = None;
-    let mut held: u64 = 0;
-    let witnesses = rows.witnesses()?;
-    let timing = witnesses.front_end()?;
+    let timing = rows.witnesses()?.front_end()?.clone();
     let music = run.owners()?.opening.music();
     music_request::compare(&previous, entry_cut, music, &music.reply())?;
     let &end = cuts.end();
-    for cut in cuts {
-        let current = rows.joined(cut, &previous)?;
-        let observed = crate::replay::departure::ReceivingCut {
-            previous: &previous,
-            current: &current,
-            cut,
-        };
-        let super::rows::RowLocation {
-            row,
-            local_cut: local,
-        } = rows.place(cut)?;
-        rows.admit(BORROWED, MASKED);
-        let input = flight_admission::Cut {
-            work: if super::finished(&previous) {
-                Some(flight::WorkStart)
-            } else {
-                None
-            },
-            end: super::screens::frame_end(&current, controller),
-            load: timing.load(&row, local),
-        };
-        let FlightWork { work, save_work } =
-            match run.step(input, observed, rows.checkpoint_before(cut)) {
-                Ok(result) => result,
-                Err(outcome) => return Ok(ReplayStop::refused(held, super::at(cut, outcome))),
+    let seeded = Flying {
+        run,
+        previous,
+        controller,
+        held: 0,
+        timing,
+        end,
+        #[cfg(test)]
+        entry_cut,
+        #[cfg(test)]
+        pending_arrival: None,
+    };
+    match cuts
+        .into_iter()
+        .try_fold(seeded, |state, cut| state.cut(rows, content, cut))
+    {
+        ControlFlow::Continue(flown) => Ok(flown.ended()),
+        ControlFlow::Break(stopped) => stopped,
+    }
+}
+
+struct Flying {
+    run: Run,
+    previous: FrameRecord,
+    controller: super::Controller,
+    held: u64,
+    timing: super::witnesses::FrontEnd,
+    end: u64,
+    #[cfg(test)]
+    entry_cut: u64,
+    #[cfg(test)]
+    pending_arrival: Option<u64>,
+}
+
+impl Flying {
+    fn cut(
+        mut self,
+        rows: &mut Rows<'_>,
+        content: &super::ordinary::Content,
+        cut: u64,
+    ) -> ControlFlow<Result<ReplayStop, Outcome>, Self> {
+        let current = self.stepped(rows, cut)?;
+        let controller = self.controller.read(&current);
+        if matches!(
+            halted(self.run.owners())?.journey.stage,
+            flight::Stage::Arrival(_)
+        ) {
+            #[cfg(test)]
+            report_restores(self.entry_cut, cut, self.pending_arrival);
+            let held = self.held;
+            let turn = ArrivalTurn {
+                flight: self.run,
+                current,
+                controller,
             };
+            ControlFlow::Break(new_game(turn, rows, content, cut..=self.end).map(
+                |ReplayStop { held: more, stop }| ReplayStop {
+                    held: held.saturating_add(more),
+                    stop,
+                },
+            ))
+        } else {
+            ControlFlow::Continue(Self {
+                held: self.held.saturating_add(1),
+                previous: current,
+                controller,
+                ..self
+            })
+        }
+    }
+
+    fn stepped(
+        &mut self,
+        rows: &mut Rows<'_>,
+        cut: u64,
+    ) -> ControlFlow<Result<ReplayStop, Outcome>, FrameRecord> {
+        let current = halted(rows.joined(cut, &self.previous))?;
+        let FlightWork { work, save_work } = self.worked(rows, &current, cut)?;
         rows.lag_work(cut, &current, work);
         #[cfg(test)]
         if save_work == save_files::FrameOfWork::Flight(save_files::FlightFrame::HandsOn) {
             rows.clock_cuts.push(cut);
         }
-        if matches!(run.arrival, Arrival::Seed(_))
+        if matches!(self.run.arrival, Arrival::Seed(_))
             && save_work == save_files::FrameOfWork::Flight(save_files::FlightFrame::HandsOn)
         {
             rows.admit(&[], SEED_MASKED);
         }
-        rows.checked_checkpoint(cut.saturating_sub(1))?;
+        halted(rows.checked_checkpoint(cut.saturating_sub(1)))?;
         #[cfg(test)]
-        rows.sample(cut, &run.production, run.outgoing.as_ref());
+        rows.sample(cut, &self.run.production, self.run.outgoing.as_ref());
         if !rows.proving_checkpoints()
-            || matches!(run.owners()?.journey.stage, flight::Stage::Arrival(_))
+            || matches!(
+                halted(self.run.owners())?.journey.stage,
+                flight::Stage::Arrival(_)
+            )
         {
-            run.restore(cut)?;
+            halted(self.run.restore(cut))?;
         }
         #[cfg(test)]
-        if run.owners()?.journey.pending_arrival().is_some() {
-            pending_arrival = Some(cut);
+        if halted(self.run.owners())?
+            .journey
+            .pending_arrival()
+            .is_some()
+        {
+            self.pending_arrival = Some(cut);
         }
-        controller = controller.read(&current);
-        if matches!(run.owners()?.journey.stage, flight::Stage::Arrival(_)) {
-            #[cfg(test)]
-            report_restores(entry_cut, cut, pending_arrival);
-            let ReplayStop { held: more, stop } = new_game(
-                ArrivalTurn {
-                    flight: run,
-                    current,
-                    controller,
-                },
-                rows,
-                content,
-                cut..=end,
-            )?;
-            return Ok(ReplayStop {
-                held: held.saturating_add(more),
-                stop,
-            });
-        }
-        held = held.saturating_add(1);
-        previous = current;
+        ControlFlow::Continue(current)
     }
-    #[cfg(test)]
-    report_restores(entry_cut, end, pending_arrival);
-    Ok(ReplayStop {
-        held,
-        stop: Stop::End,
-    })
+
+    fn worked(
+        &mut self,
+        rows: &mut Rows<'_>,
+        current: &FrameRecord,
+        cut: u64,
+    ) -> ControlFlow<Result<ReplayStop, Outcome>, FlightWork> {
+        let observed = crate::replay::departure::ReceivingCut {
+            previous: &self.previous,
+            current,
+            cut,
+        };
+        let super::rows::RowLocation {
+            row,
+            local_cut: local,
+        } = halted(rows.place(cut))?;
+        rows.admit(BORROWED, MASKED);
+        let input = flight_admission::Cut {
+            work: if super::finished(&self.previous) {
+                Some(flight::WorkStart)
+            } else {
+                None
+            },
+            end: super::screens::frame_end(current, self.controller),
+            load: self.timing.load(&row, local),
+        };
+        match self.run.step(input, observed, rows.checkpoint_before(cut)) {
+            Ok(result) => ControlFlow::Continue(result),
+            Err(outcome) => {
+                ControlFlow::Break(Ok(ReplayStop::refused(self.held, super::at(cut, outcome))))
+            }
+        }
+    }
+
+    fn ended(self) -> ReplayStop {
+        #[cfg(test)]
+        report_restores(self.entry_cut, self.end, self.pending_arrival);
+        ReplayStop {
+            held: self.held,
+            stop: Stop::End,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -425,28 +497,45 @@ fn new_game(
             input,
         }),
     };
-    let mut play = super::Run::load(incoming, content, &witnesses)?;
+    let play = super::Run::load(incoming, content, &witnesses)?;
     let arrival = play.view()?.state.arrival;
     let built = arrival::expected(&current.wram, arrival::CountObservation::Omitted)
         .and_then(|expected| flight_compared(&expected, &arrival::actual(arrival), cut));
-    if let Err(outcome) = built {
-        return Ok(ReplayStop::refused(0, super::at(cut, outcome)));
+    match built {
+        Ok(()) => played_on(play, rows, Playback::new(current, controller, cut..=end)),
+        Err(outcome) => Ok(ReplayStop::refused(0, super::at(cut, outcome))),
     }
+}
+
+fn played_on(
+    play: super::Run<'_>,
+    rows: &mut Rows<'_>,
+    Playback {
+        previous: current,
+        controller,
+        cuts,
+    }: Playback,
+) -> Result<ReplayStop, Outcome> {
+    let (cut, end) = cuts.into_inner();
     if cut == end {
-        return Ok(ReplayStop {
+        Ok(ReplayStop {
             held: 1,
             stop: Stop::End,
-        });
+        })
+    } else {
+        let mut arrived = super::Run {
+            production: play.decode_room(cut)?,
+            ..play
+        };
+        let ReplayStop { held: more, stop } = arrived.through(
+            rows,
+            Playback::new(current, controller, cut.saturating_add(1)..=end),
+        )?;
+        Ok(ReplayStop {
+            held: more.saturating_add(1),
+            stop,
+        })
     }
-    play.production = play.decode_room(cut)?;
-    let ReplayStop { held: more, stop } = play.through(
-        rows,
-        Playback::new(current, controller, cut.saturating_add(1)..=end),
-    )?;
-    Ok(ReplayStop {
-        held: more.saturating_add(1),
-        stop,
-    })
 }
 
 pub(super) fn advance_failure(fault: AdvanceFault, cut: u64) -> Outcome {
