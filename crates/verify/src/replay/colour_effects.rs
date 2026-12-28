@@ -168,7 +168,7 @@ pub(crate) fn seed_palette(seed: &FrameRecord, source: &str) -> Result<Palette, 
     if seed.cgram.len() != render::PALETTE_SLOTS {
         return Err(bad());
     }
-    let mut palette = Palette([Colour::BLACK; render::PALETTE_SLOTS]);
+    let mut palette = Palette(std::array::repeat(Colour::BLACK));
     for (slot, &word) in palette.0.iter_mut().zip(&seed.cgram) {
         *slot = Colour::new(word).ok_or_else(bad)?;
     }

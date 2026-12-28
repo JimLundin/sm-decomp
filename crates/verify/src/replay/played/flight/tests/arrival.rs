@@ -91,7 +91,7 @@ fn enter(
     let initial = Video::default();
     let pending = initial.batch;
     let memory = initial.memory;
-    let cgram = game::exact::encode::colours::palette(&Palette([outgoing; render::PALETTE_SLOTS]));
+    let cgram = game::exact::encode::colours::palette(&Palette(std::array::repeat(outgoing)));
     let mut video = Video {
         batch: NmiBatch { cgram, ..pending },
         memory: VideoMemory { cgram, ..memory },
@@ -141,7 +141,7 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
         .unwrap();
     assert_eq!(outgoing.flight().unwrap().goal, RoomGoal::Fresh);
     let (mut source, mut rows, previous) = fixture.start("any-ceres-arrival", 0)?;
-    let dark = [colour(0); 2];
+    let dark: [Colour; 2] = std::array::repeat(colour(0));
     let room = played::room(&fresh)?;
     assert_eq!(UNFILLED.map(|slot| room.state.palette.target.0[slot]), dark);
     let controller = played::seed_controller(&previous)?;
@@ -205,7 +205,7 @@ fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Ou
         crate::replay::music_request::bank()?,
     );
     let scoped = |first| {
-        let mut palette = Palette([colour(16); render::PALETTE_SLOTS]);
+        let mut palette = Palette(std::array::repeat(colour(16)));
         palette.0[FIRST_UNFILLED] = colour(first);
         palette.0[SECOND_UNFILLED] = colour(11);
         RoomGoal::Seeded(Box::new(palette))

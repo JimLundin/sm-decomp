@@ -27,7 +27,7 @@ fn colours(wram: &[u8], at: usize) -> Result<[render::Colour; render::PALETTE_SL
         .get(at..)
         .and_then(|bank| bank.as_chunks::<2>().0.get(..render::PALETTE_SLOTS))
         .ok_or_else(bad)?;
-    let mut colours = [render::Colour::BLACK; render::PALETTE_SLOTS];
+    let mut colours = std::array::repeat(render::Colour::BLACK);
     for (colour, word) in colours.iter_mut().zip(words) {
         *colour = render::Colour::new(u16::from_le_bytes(*word)).ok_or_else(bad)?;
     }

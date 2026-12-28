@@ -15,7 +15,7 @@ type Shown = [Sample; render::PALETTE_SLOTS];
 const HUD_LINES: usize = 31;
 
 pub(in crate::replay::played) fn shown(record: &FrameRecord) -> Result<Shown, Outcome> {
-    let mut seen = [Sample::Unused; render::PALETTE_SLOTS];
+    let mut seen = std::array::repeat(Sample::Unused);
     let display = crate::ppu::registers(&record.ppu);
     if !super::super::cinematic::lit(&display) {
         return Ok(seen);
