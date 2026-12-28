@@ -712,18 +712,31 @@ fn play_cut(
 
 fn run_constructed(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec<String> {
     let mut state = vector.before.restore(&encounter.scene);
-    let mut found = Vec::new();
-    if let Some(egg) = &vector.before.egg {
-        let shown = picture_of(&encounter.drawings(&state), Figure::Shell, names);
-        if &shown != egg {
-            found.push(format!(
-                "before egg: restored state shows {shown}, not {egg}"
-            ));
-        }
-    }
+    let egg_mismatch = vector
+        .before
+        .egg
+        .as_deref()
+        .and_then(|egg| restored_egg_mismatch(egg, &encounter.drawings(&state), names));
     let observed = play_cut(vector, encounter, &mut state, names);
-    found.extend(mismatches(&vector.after, &observed));
-    found
+    egg_mismatch
+        .into_iter()
+        .chain(mismatches(&vector.after, &observed))
+        .collect()
+}
+
+fn restored_egg_mismatch(
+    egg: &str,
+    drawings: &[DiscoveryDrawing],
+    names: &Names,
+) -> Option<String> {
+    let shown = picture_of(drawings, Figure::Shell, names);
+    if shown == egg {
+        None
+    } else {
+        Some(format!(
+            "before egg: restored state shows {shown}, not {egg}"
+        ))
+    }
 }
 
 fn room_replay(id: &str) -> &str {

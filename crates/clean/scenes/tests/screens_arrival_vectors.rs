@@ -286,35 +286,51 @@ fn output_mismatches(
     report: &ArrivalReport,
     goal: &Palette,
 ) -> Vec<String> {
-    let mut wrong = Vec::new();
-    let arrives = output.and_then(|o| o.arrives);
-    let pad = output.and_then(|o| o.pad);
     let play = output.and_then(|o| o.play).unwrap_or(PlayArrival::Waiting);
     let bar = output
         .and_then(|o| o.status_bar)
         .unwrap_or(BarArrival::Unchanged);
+    let play_wrong = if (play == PlayArrival::Begins) == report.play_begins() {
+        None
+    } else {
+        Some(format!("play: expected {play:?}"))
+    };
+    let bar_wrong = if (bar == BarArrival::Raised) == report.status_bar_up.is_some() {
+        None
+    } else {
+        Some(format!("status_bar: expected {bar:?}"))
+    };
+    let facing_wrong = report
+        .arrival
+        .as_ref()
+        .filter(|arrival| arrival.facing != Facing::Screen)
+        .map(|_| "facing: expected the screen".to_owned());
+    let colours_wrong = output
+        .map(|row| colour_mismatches(row, report, goal))
+        .unwrap_or_default();
+    place_mismatches(output, report)
+        .into_iter()
+        .chain([play_wrong, bar_wrong, facing_wrong])
+        .flatten()
+        .chain(colours_wrong)
+        .collect()
+}
+
+fn place_mismatches(output: Option<&OutputRow>, report: &ArrivalReport) -> [Option<String>; 2] {
+    let arrives = output.and_then(|o| o.arrives);
+    let pad = output.and_then(|o| o.pad);
     let place_now = report.arrival.as_ref().map(|a| a.place);
-    if arrives != place_now {
-        wrong.push(format!("arrives: expected {arrives:?}, got {place_now:?}"));
-    }
-    if pad != place_now {
-        wrong.push(format!("pad: expected {pad:?}, got {place_now:?}"));
-    }
-    if (play == PlayArrival::Begins) != report.play_begins() {
-        wrong.push(format!("play: expected {play:?}"));
-    }
-    if (bar == BarArrival::Raised) != report.status_bar_up.is_some() {
-        wrong.push(format!("status_bar: expected {bar:?}"));
-    }
-    if let Some(arrival) = report.arrival.as_ref()
-        && arrival.facing != Facing::Screen
-    {
-        wrong.push("facing: expected the screen".to_owned());
-    }
-    if let Some(row) = output {
-        wrong.extend(colour_mismatches(row, report, goal));
-    }
-    wrong
+    let arrives_wrong = if arrives == place_now {
+        None
+    } else {
+        Some(format!("arrives: expected {arrives:?}, got {place_now:?}"))
+    };
+    let pad_wrong = if pad == place_now {
+        None
+    } else {
+        Some(format!("pad: expected {pad:?}, got {place_now:?}"))
+    };
+    [arrives_wrong, pad_wrong]
 }
 
 fn colour_mismatches(row: &OutputRow, report: &ArrivalReport, goal: &Palette) -> Vec<String> {
@@ -375,18 +391,22 @@ fn run_begins(vector: &Vector, begins: &BeginsRow) -> Vec<String> {
     let handed_goal = goal(inputs.and_then(|row| row.colours.as_ref()));
     let brightness = begins.screen.at(begins.level);
     let (state, handed) = a_new_game_begins(brightness, handed_goal.clone(), &start(inputs));
-    let mut wrong = Vec::new();
     let expected = vector.after.state();
-    if state != expected {
-        wrong.push(format!("after: expected {expected:?}, got {state:?}"));
-    }
+    let after_wrong = if state == expected {
+        None
+    } else {
+        Some(format!("after: expected {expected:?}, got {state:?}"))
+    };
     let output = vector.output.as_ref().unwrap();
     let expected_goal = goal_after(&handed_goal, output.goal_at.as_ref());
-    wrong.extend(start_mismatches(
-        output.start.as_ref().unwrap(),
-        &handed,
-        &expected_goal,
-    ));
+    let wrong = after_wrong
+        .into_iter()
+        .chain(start_mismatches(
+            output.start.as_ref().unwrap(),
+            &handed,
+            &expected_goal,
+        ))
+        .collect();
     assert!(
         output.arrives.is_none() && output.status_bar.is_none() && output.now.is_none(),
         "the new game's beginning reports only its start"
@@ -411,14 +431,7 @@ fn run_frame(vector: &Vector, mut state: ArrivalState) -> Vec<String> {
         rules,
     }
     .step(&mut state, news(inputs), &goal_before);
-    let mut wrong = Vec::new();
-    let expected = vector.after.state();
-    if state != expected {
-        wrong.push(format!("after: expected {expected:?}, got {state:?}"));
-    }
-    if report.brightness != expected.brightness {
-        wrong.push(format!("brightness: got {:?}", report.brightness));
-    }
+    let state_wrong = state_mismatches(state, vector.after.state(), &report);
     let output = vector.output.as_ref();
     if let Some(o) = output {
         assert!(o.start.is_none(), "start is for begins only");
@@ -429,9 +442,30 @@ fn run_frame(vector: &Vector, mut state: ArrivalState) -> Vec<String> {
     }
     let expected_goal = goal_after(&goal_before, output.and_then(|o| o.goal_at.as_ref()));
     let goal_now = goal_now(&report, &goal_before);
-    wrong.extend(palette_mismatches("goal", &expected_goal, goal_now));
-    wrong.extend(output_mismatches(output, &report, goal_now));
-    wrong
+    state_wrong
+        .into_iter()
+        .flatten()
+        .chain(palette_mismatches("goal", &expected_goal, goal_now))
+        .chain(output_mismatches(output, &report, goal_now))
+        .collect()
+}
+
+fn state_mismatches(
+    state: ArrivalState,
+    expected: ArrivalState,
+    report: &ArrivalReport,
+) -> [Option<String>; 2] {
+    let after_wrong = if state == expected {
+        None
+    } else {
+        Some(format!("after: expected {expected:?}, got {state:?}"))
+    };
+    let brightness_wrong = if report.brightness == expected.brightness {
+        None
+    } else {
+        Some(format!("brightness: got {:?}", report.brightness))
+    };
+    [after_wrong, brightness_wrong]
 }
 
 fn goal_now<'a>(report: &'a ArrivalReport, goal_before: &'a Palette) -> &'a Palette {
