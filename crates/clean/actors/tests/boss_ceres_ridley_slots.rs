@@ -553,7 +553,12 @@ fn neither_wall_joins_when_one_slot_is_free() {
     assert_eq!(frame.turns.first().and_then(ActorTurn::placed), None);
     assert_eq!(frame.goal, None);
     assert_eq!(actors.occupied().count(), occupants);
-    assert!(actors.doors().all(|door| door.kind() == DoorKind::Door));
+    assert_eq!(
+        actors
+            .doors()
+            .position(|door| door.kind() != DoorKind::Door),
+        None
+    );
 }
 
 struct WallArrivalCase {
@@ -1196,7 +1201,10 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
         .clone();
     let duplicated = incomplete.iter().cloned().chain([duplicate]).collect();
     for invalid in [incomplete, duplicated] {
-        assert!(ActorPictures::resolve(&mut frame.actors, overlay, &invalid, drawing).is_none());
+        assert_eq!(
+            ActorPictures::resolve(&mut frame.actors, overlay, &invalid, drawing),
+            None
+        );
         assert_eq!(frame.actors, actors);
     }
     for refresh in [ActorShake::Unasked, ActorShake::Asked] {
@@ -1208,9 +1216,10 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
             (ShaftDrawViews { refresh, ..view }, (&content, style)),
         )
         .unwrap();
-        let [(at, picture)] = pictures.vents.as_slice() else {
-            panic!("one visible mounted vent");
-        };
+        let [(at, picture)] = pictures
+            .vents
+            .as_array::<1>()
+            .expect("one visible mounted vent");
         assert_eq!((*at, picture.place.x), (slot(4), 201));
         for VentClockExpectation {
             clock_frame,
@@ -1306,9 +1315,9 @@ fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
         kind: BurstKind::Smoke,
         centre: burst.centre.into(),
     }]);
-    assert!(particles.places().iter().any(Option::is_some));
+    assert_ne!(particles.places().iter().position(Option::is_some), None);
     particles.advance(PreScrollView(RoomPoint { x: 0x400, y: 0x400 }), &clips);
-    assert!(particles.places().iter().all(Option::is_none));
+    assert_eq!(particles.places().iter().position(Option::is_some), None);
     assert_eq!(room.sound_offers.turns, [shaft, door, shutter]);
 
     let passage = start();

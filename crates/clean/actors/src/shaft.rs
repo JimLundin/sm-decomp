@@ -76,7 +76,7 @@ pub struct ShaftDrawViews {
     pub refresh: ActorShake,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct ActorPictures<'figure> {
     pub overlay: Option<FigureRequest>,
     pub vents: Vec<(Slot, SpriteDrawRequest<'figure>)>,

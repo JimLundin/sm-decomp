@@ -334,6 +334,11 @@ fn check(vector: &Vector) {
         })
         .collect();
     assert_eq!(observed, expected, "{id}");
+    check_shutter_box(vector);
+}
+
+fn check_shutter_box(vector: &Vector) {
+    let id = &vector.id;
     if let Some([x, y]) = vector.radius {
         let boxes = admit_shutters(1)
             .expect("one Shutter is admitted")
@@ -343,11 +348,16 @@ fn check(vector: &Vector) {
             .map(|hitbox| [hitbox.radius.x.0, hitbox.radius.y.0])
             .collect();
         assert_eq!(radii, Vec::from([[x, y]]), "{id}: radius");
-        assert_eq!(boxes[0].centre, PLACE, "{id}: centre");
+        assert_eq!(
+            boxes.first().map(|hitbox| hitbox.centre),
+            Some(PLACE),
+            "{id}: centre"
+        );
     }
     if let Some(draws) = &vector.draws {
-        assert!(
-            draws.iter().all(|&count| count == 0),
+        assert_eq!(
+            draws.iter().position(|&count| count != 0),
+            None,
             "{id}: the Shutter takes no random number, so its takes draw none"
         );
     }
