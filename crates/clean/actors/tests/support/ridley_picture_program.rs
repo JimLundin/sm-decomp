@@ -607,7 +607,7 @@ impl Snapshot {
 }
 
 impl RecordedTurn<'_, TurnRow> {
-    fn check_pose(&self, content: &RidleyContent, site: PlaybackCut<'_>) {
+    fn check_pose(&self, content: &RidleyContent, site: &PlaybackCut) {
         let PlaybackCut { id, cut: step } = site;
         let ridley = self.after;
         let expected = &self.row.after;
@@ -643,7 +643,7 @@ impl RecordedTurn<'_, TurnRow> {
         );
     }
 
-    fn check(&self, before: CeresRidley, content: &RidleyContent, site: PlaybackCut<'_>) {
+    fn check(&self, before: CeresRidley, content: &RidleyContent, site: &PlaybackCut) {
         let PlaybackCut { id, cut: step } = site;
         let ridley = self.after;
         let run = self.receipt.as_ref();
@@ -762,14 +762,13 @@ pub(super) struct RecordedTurn<'a, T> {
     pub receipt: Option<RidleyRun>,
 }
 
-#[derive(Clone, Copy)]
-pub(super) struct PlaybackCut<'a> {
-    pub id: &'a str,
+pub(super) struct PlaybackCut {
+    pub id: String,
     pub cut: usize,
 }
 
 pub(super) struct RidleyTrace<'a, T> {
-    pub id: &'a str,
+    pub id: String,
     pub initial: CeresRidley,
     pub turns: Vec<RecordedTurn<'a, T>>,
 }
@@ -788,7 +787,7 @@ impl<T> RidleyTrace<'_, T> {
         content: &RidleyContent,
         mut turn: impl FnMut(&T, CeresRidley, usize) -> Option<RidleyRun>,
     ) {
-        let id = self.id;
+        let id = &self.id;
         let (past, remaining) = self
             .turns
             .split_at_checked(start)
@@ -956,7 +955,7 @@ impl PictureProgramVector {
     }
 }
 
-fn check_pause(record: &RecordedTurn<'_, TurnRow>, prior: CeresRidley, site: PlaybackCut<'_>) {
+fn check_pause(record: &RecordedTurn<'_, TurnRow>, prior: CeresRidley, site: &PlaybackCut) {
     let PlaybackCut { id, cut } = site;
     if record.receipt.is_none() {
         assert_eq!(
@@ -975,7 +974,7 @@ impl PictureTrace {
         } = self;
         let content = turn_content.content;
         let mut trace = RidleyTrace {
-            id,
+            id: id.to_owned(),
             initial: before.actor(content),
             turns: Vec::new(),
         };
@@ -989,8 +988,12 @@ impl PictureTrace {
                 after: ridley,
                 receipt: run,
             };
-            record.check(prior, content, PlaybackCut { id, cut });
-            check_pause(&record, prior, PlaybackCut { id, cut });
+            let site = PlaybackCut {
+                id: id.to_owned(),
+                cut,
+            };
+            record.check(prior, content, &site);
+            check_pause(&record, prior, &site);
             trace.turns.push(record);
         }
         let replay_turn = |row: &TurnRow, ridley, step| row.run(ridley, step, turn_content);
@@ -1032,13 +1035,16 @@ struct LookOwnershipCase {
     authored: RidleyLook,
 }
 
-pub(crate) fn check_look_ownership(mut content: RidleyContent) {
+pub(crate) fn check_look_ownership(reference: RidleyContent) {
     let program = PictureProgramKind::Takeoff;
-    content.pictures = RidleyPictures::new(
-        ridley_fixture::rows(PictureProgramKind::Roar),
-        settled_takeoff(),
-    )
-    .unwrap();
+    let content = RidleyContent {
+        pictures: RidleyPictures::new(
+            ridley_fixture::rows(PictureProgramKind::Roar),
+            settled_takeoff(),
+        )
+        .unwrap(),
+        ..reference
+    };
     let rising = CeresRidley {
         phase: RidleyPhase::InFlight(FlightPhase::Rising),
         ..placed()
