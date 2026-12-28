@@ -590,36 +590,66 @@ fn admission_refuses_a_song_graph_outside_its_shape() {
         );
     }
 }
+
+fn door_clip(content: &mut Content) -> &mut EffectClip {
+    content
+        .effects
+        .get_mut(&CueId::Door)
+        .expect("invented door clip")
+}
+
+fn door_part(content: &mut Content) -> &mut EffectPartContent {
+    door_clip(content)
+        .parts
+        .first_mut()
+        .expect("invented door part")
+}
+
+fn door_span(content: &mut Content) -> &mut EffectSpan {
+    door_part(content)
+        .spans
+        .first_mut()
+        .expect("invented door span")
+}
+
+fn first_saved_track(audio: &mut State) -> &mut TrackState {
+    audio.song.tracks.first_mut().expect("invented first track")
+}
+
 #[test]
 fn admission_refuses_effect_content_beyond_its_group_or_timbres() {
     let expected = Err(Inadmissible::EffectContent);
-    let observe = |change: fn(&mut EffectClip)| {
-        refusal(|_, content| {
-            let clip = content
-                .effects
-                .get_mut(&CueId::Door)
-                .expect("invented door clip");
-            change(clip);
-        })
-    };
-    assert_eq!(observe(|clip| clip.parts.clear()), expected);
     assert_eq!(
-        observe(|clip| clip.parts.push(clip.parts[0].clone())),
-        expected
-    );
-    assert_eq!(observe(|clip| clip.parts[0].spans.clear()), expected);
-    assert_eq!(observe(|clip| clip.parts[0].loop_start = Some(1)), expected);
-    assert_eq!(
-        observe(|clip| clip.parts[0].spans[0].timbre = TimbreId(1)),
-        expected
-    );
-    assert_eq!(
-        observe(|clip| clip.parts[0].spans[0].pitch = ep(14)),
+        refusal(|_, content| door_clip(content).parts.clear()),
         expected
     );
     assert_eq!(
         refusal(|_, content| {
-            let door = content.effects[&CueId::Door].clone();
+            let clip = door_clip(content);
+            let duplicate = clip.parts.first().expect("invented door part").clone();
+            clip.parts.push(duplicate);
+        }),
+        expected
+    );
+    assert_eq!(
+        refusal(|_, content| door_part(content).spans.clear()),
+        expected
+    );
+    assert_eq!(
+        refusal(|_, content| door_part(content).loop_start = Some(1)),
+        expected
+    );
+    assert_eq!(
+        refusal(|_, content| door_span(content).timbre = TimbreId(1)),
+        expected
+    );
+    assert_eq!(
+        refusal(|_, content| door_span(content).pitch = ep(14)),
+        expected
+    );
+    assert_eq!(
+        refusal(|_, content| {
+            let door = door_clip(content).clone();
             let _ = content.effects.insert(CueId::Beam, door);
         }),
         Err(Inadmissible::EffectContent)
@@ -640,13 +670,26 @@ fn playback_restore_pairs_every_saved_track_with_its_graph() {
     }
 
     let mut extra_state = state.clone();
-    extra_state.song.tracks.push(state.song.tracks[0].clone());
+    extra_state.song.tracks.push(
+        state
+            .song
+            .tracks
+            .first()
+            .expect("invented first track")
+            .clone(),
+    );
     assert_eq!(
         AudioPlayback::restore(&content, INVENTED, extra_state, None).unwrap_err(),
         Inadmissible::SavedSong,
     );
     let mut extra_graph = content.clone();
-    extra_graph.tracks.push(content.tracks[0].clone());
+    extra_graph.tracks.push(
+        content
+            .tracks
+            .first()
+            .expect("invented first graph")
+            .clone(),
+    );
     assert_eq!(
         AudioPlayback::restore(&extra_graph, INVENTED, state, None).unwrap_err(),
         Inadmissible::SavedSong,
@@ -656,24 +699,30 @@ fn playback_restore_pairs_every_saved_track_with_its_graph() {
 #[test]
 fn admission_refuses_a_saved_song_off_its_graph_or_mix() {
     let expected = Err(Inadmissible::SavedSong);
-    let observe = |change: fn(&mut SongState)| refusal(|audio, _| change(&mut audio.song));
-    assert_eq!(observe(|song| song.tracks.truncate(1)), expected);
-    assert_eq!(observe(|song| song.mix.echo_delay = 3), expected);
-    assert_eq!(observe(|song| song.mix.feedback = 128), expected);
-    assert_eq!(observe(|song| song.mix.filter = 1), expected);
-    assert_eq!(observe(|song| song.mix.echo_left = 127 * 256 + 1), expected);
+    assert_eq!(refusal(|audio, _| audio.song.tracks.truncate(1)), expected);
+    assert_eq!(refusal(|audio, _| audio.song.mix.echo_delay = 3), expected);
+    assert_eq!(refusal(|audio, _| audio.song.mix.feedback = 128), expected);
+    assert_eq!(refusal(|audio, _| audio.song.mix.filter = 1), expected);
     assert_eq!(
-        observe(|song| song.mix.echo_right = 127 * 256 + 1),
+        refusal(|audio, _| audio.song.mix.echo_left = 127 * 256 + 1),
         expected
     );
     assert_eq!(
-        observe(|song| song.tracks[0].timbre = TimbreId(1)),
+        refusal(|audio, _| audio.song.mix.echo_right = 127 * 256 + 1),
         expected
     );
     assert_eq!(
-        observe(|song| song.tracks[0].position = TrackPosition::Root { cursor: 4 }),
+        refusal(|audio, _| first_saved_track(audio).timbre = TimbreId(1)),
         expected
     );
+    assert_eq!(
+        refusal(|audio, _| first_saved_track(audio).position = TrackPosition::Root { cursor: 4 }),
+        expected
+    );
+    check_repeat_positions();
+}
+
+fn check_repeat_positions() {
     let repeated = |remaining, continuation| TrackPosition::Repeated {
         phrase: 1,
         cursor: 0,
@@ -683,13 +732,13 @@ fn admission_refuses_a_saved_song_off_its_graph_or_mix() {
     assert_eq!(
         refusal(|audio, _| {
             audio.song.mix.echo_left = 127 * 256;
-            audio.song.tracks[0].position = repeated(2, 3);
+            first_saved_track(audio).position = repeated(2, 3);
         }),
         Ok(())
     );
     for position in [repeated(3, 3), repeated(2, 2), repeated(2, 0)] {
         assert_eq!(
-            refusal(|audio, _| audio.song.tracks[0].position = position),
+            refusal(|audio, _| first_saved_track(audio).position = position),
             Err(Inadmissible::SavedSong)
         );
     }
