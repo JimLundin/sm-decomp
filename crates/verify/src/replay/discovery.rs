@@ -285,15 +285,26 @@ fn room_in_front(record: &FrameRecord) -> Result<Option<Start>, Outcome> {
     }
 }
 
-#[derive(Clone, Default)]
-pub(crate) struct Played(observations::Native);
+/// The native discovery observations seen so far, with the admitted scene the played run shows.
+#[derive(Clone)]
+pub(crate) struct Played {
+    native: observations::Native,
+    scene: Option<std::sync::Arc<Discovery>>,
+}
 
 impl Played {
+    pub(crate) fn new(scene: Option<&Discovery>) -> Self {
+        Self {
+            native: observations::Native::default(),
+            scene: scene.cloned().map(std::sync::Arc::new),
+        }
+    }
+
     pub(crate) fn compared(
         &mut self,
         previous: &FrameRecord,
         current: &FrameRecord,
-        encounter: (Option<&DiscoveryState>, Option<&Discovery>),
+        encounter: Option<&DiscoveryState>,
     ) -> Result<super::compare::ObservationLanes<Vec<Observation>>, Outcome> {
         if room_in_front(previous)? != Some(Start::Discovery)
             && room_in_front(current)? != Some(Start::Discovery)
@@ -311,19 +322,21 @@ impl Played {
         &mut self,
         previous: &FrameRecord,
         current: &FrameRecord,
-        (state, scene): (Option<&DiscoveryState>, Option<&Discovery>),
+        state: Option<&DiscoveryState>,
     ) -> Result<super::compare::ObservationLanes<Vec<Observation>>, Outcome> {
         let expected = self
-            .0
+            .native
             .compared_state(previous, current)
             .ok_or_else(|| data_failure(None, "played discovery native observations"))?
             .fields()?;
         if super::played::platform::finished(current) {
             let dormant = DiscoveryState::dormant();
-            let actual =
-                observations::state(state.unwrap_or(&dormant), scene.map(Discovery::scene))
-                    .ok_or_else(|| data_failure(None, "played discovery picture position"))?
-                    .fields()?;
+            let actual = observations::state(
+                state.unwrap_or(&dormant),
+                self.scene.as_deref().map(Discovery::scene),
+            )
+            .ok_or_else(|| data_failure(None, "played discovery picture position"))?
+            .fields()?;
             Ok(super::compare::ObservationLanes { expected, actual })
         } else {
             Ok(super::compare::ObservationLanes {
