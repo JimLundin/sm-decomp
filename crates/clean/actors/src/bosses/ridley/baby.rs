@@ -211,7 +211,7 @@ impl BabyArrival {
 
 fn signals(events: Vec<Event<'_, BabyFamily>>) -> impl Iterator<Item = BabySignal> + use<'_> {
     events.into_iter().filter_map(|event| match event {
-        Event::Signal(signal) => Some(*signal),
+        Event::Signal(&signal) => Some(signal),
         Event::Show { .. } | Event::Spawn(_) => None,
     })
 }
@@ -231,8 +231,8 @@ struct BabyTurn {
 }
 
 impl program::Owner<BabyFamily> for BabyTurn {
-    fn frames(&self, hold: &Frames) -> Frames {
-        *hold
+    fn frames(&self, &hold: &Frames) -> Frames {
+        hold
     }
 
     fn carry_out(&mut self, choice: &BabyChoice) -> Flow {
@@ -293,15 +293,15 @@ impl Baby {
         let At::On(step) = cursor.at else {
             return None;
         };
-        let Step::Show { shows, hold } = program.rows().step(step)? else {
+        let &Step::Show { shows, hold } = program.rows().step(step)? else {
             return None;
         };
-        if cursor.counter.is_some() || cursor.hold > *hold {
+        if cursor.counter.is_some() || cursor.hold > hold {
             None
         } else {
             Some(HeldBabyShow {
-                show: *shows,
-                authored: *hold,
+                show: shows,
+                authored: hold,
             })
         }
     }

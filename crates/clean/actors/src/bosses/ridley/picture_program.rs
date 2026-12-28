@@ -291,10 +291,10 @@ impl RidleyPictureProgram {
             PictureProgress::Settled => (StepIndex(self.rows.steps().len().checked_sub(1)?), None),
             PictureProgress::Timed(_) => return None,
         };
-        let Step::Show { shows, hold } = self.rows.step(index)? else {
+        let &Step::Show { shows, hold } = self.rows.step(index)? else {
             return None;
         };
-        let runs = match (*hold, remaining) {
+        let runs = match (hold, remaining) {
             (PictureHold::Timed(authored), Some(runs_left)) => Some(
                 authored
                     .get()
@@ -306,7 +306,7 @@ impl RidleyPictureProgram {
         };
         Some(HeldShow {
             index,
-            show: *shows,
+            show: shows,
             runs,
         })
     }
@@ -344,7 +344,7 @@ impl RidleyPictureProgram {
             };
         };
         let signals = ran.handed.into_iter().filter_map(|event| match event {
-            Event::Signal(row) => Some(*row),
+            Event::Signal(&row) => Some(row),
             Event::Show { .. } | Event::Spawn(_) => None,
         });
         PictureAdvance {
