@@ -195,12 +195,25 @@ fn the_palette_buffer_and_mirrors_commit() {
 
 #[test]
 fn the_scroll_keeps_ten_bits_and_coldata_sets_what_it_selects() {
-    let mut video = Video::default();
-    video.batch.registers.scroll[0] = Scroll {
-        x: 0x0400,
-        y: 0x1200,
+    let mut video = Video {
+        batch: NmiBatch {
+            registers: Registers {
+                scroll: [
+                    Scroll {
+                        x: 0x0400,
+                        y: 0x1200,
+                    },
+                    Scroll::default(),
+                    Scroll::default(),
+                    Scroll::default(),
+                ],
+                ..Registers::default()
+            },
+            fixed_colour: [ColourWrite(0x26), ColourWrite(0x42), ColourWrite(0x00)],
+            ..NmiBatch::default()
+        },
+        ..Video::default()
     };
-    video.batch.fixed_colour = [ColourWrite(0x26), ColourWrite(0x42), ColourWrite(0x00)];
     video.commit_registers();
     assert_eq!(video.committed.scroll[0], Scroll { x: 0, y: 0x200 });
     assert_eq!(

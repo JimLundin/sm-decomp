@@ -1,11 +1,19 @@
 use crate::exact::art::planar_words;
 use crate::exact::vram_map::{SAMUS_BOTTOM, SAMUS_TOP, StripTargets};
 use crate::state::video::{
-    ColourMath, Mode7, Registers, Scroll, StandingStrips, VRAM_WORDS, Video, VramTransfer, VramWord,
+    ColourMath, Mode7, NmiBatch, Registers, Scroll, StandingStrips, VRAM_WORDS, Video,
+    VramTransfer, VramWord,
 };
 use data::assets::samus::{TileStrip, TileUpload, TilesId, body::Standing};
 
 const VRAM_ADDRESS_MASK: usize = VRAM_WORDS - 1;
+
+impl NmiBatch {
+    const fn restart_display(&mut self, next: Registers) {
+        self.registers = next;
+        self.restart_sprites();
+    }
+}
 
 impl Video {
     pub(crate) fn publish_blackout_display(
@@ -53,8 +61,7 @@ impl Video {
         next: crate::state::video::Registers,
     ) {
         self.committed = live;
-        self.batch.registers = next;
-        self.batch.restart_sprites();
+        self.batch.restart_display(next);
         self.clear_first_live_sprite_position();
     }
 
