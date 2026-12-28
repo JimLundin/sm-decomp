@@ -44,7 +44,7 @@ enum Entry {
     FirstPowerShot,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, PartialEq, Deserialize)]
 enum Source {
     #[serde(rename = "constructed")]
     Constructed,
@@ -171,7 +171,7 @@ fn run_vector(vector: &Vector) {
             *consumed = ShotConsumption::Consumed;
         }
     }
-    assert!(matches!(vector.source, Source::Constructed));
+    assert_eq!(vector.source, Source::Constructed);
     if let Some(observation) = &vector.observation {
         assert_eq!(observation, "translated geometry");
         assert_ne!(vector.frame, None, "vector.frame must not be None");
