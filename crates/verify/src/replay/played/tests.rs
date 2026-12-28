@@ -323,7 +323,7 @@ fn check_escape_clock(
         1610 => *before_passage = Some(timer),
         1611 | 1612 if row == MAIN_ESCAPE_ROUTE => {
             assert_eq!(timer.time_left.hundredths(), 5987);
-            assert_eq!(Some(timer), *before_passage);
+            assert_eq!(&Some(timer), before_passage);
         }
         1611 => {
             assert!(timer.time_left.hundredths() < before_passage.unwrap().time_left.hundredths());
@@ -387,8 +387,9 @@ fn warning_defeat_is_carried_by_production() {
                 &mut rows,
                 Playback::new(ready, ready_controller, COUNTDOWN_START_CUT..=end),
                 |played, cut, _| {
-                    assert!(
-                        *played.view()?.progress == expected,
+                    assert_eq!(
+                        played.view()?.progress,
+                        &expected,
                         "{row} {cut} carried MainBoss"
                     );
                     check_escape_clock(
@@ -402,12 +403,12 @@ fn warning_defeat_is_carried_by_production() {
             )
             .unwrap();
         assert_eq!(result, ReplayStop::expected_end(end - ready_cut), "{row}");
-        assert!(
+        assert_eq!(
             crate::replay::progress::decode(&next.wram)
                 .unwrap()
-                .defeated
-                == native_after.defeated,
-            "{row} 1587 native defeat held",
+                .defeated,
+            native_after.defeated,
+            "{row} 1587 native defeat held"
         );
         diagnostic(format_args!(
             "COUNTDOWN row={row} start={COUNTDOWN_START_CUT} restored_turns={}",
@@ -1054,12 +1055,13 @@ pub(super) fn restored_shaft(
     let mut restored = carried.restore_from(&carried.save().unwrap()).unwrap();
     enter(&mut carried).unwrap();
     enter(&mut restored).unwrap();
-    assert!(
-        carried == restored,
+    assert_eq!(
+        carried, restored,
         "a restored room must enter the same shaft"
     );
-    assert!(
-        carried.transport() == world.audio.as_deref(),
+    assert_eq!(
+        carried.transport(),
+        world.audio.as_deref(),
         "shaft lost audio at cut {cut}"
     );
     let controls = |production: &Production| {
@@ -1092,7 +1094,7 @@ pub(super) fn restored_shaft(
     };
     let resumed = Production::restore(&carried.save().unwrap(), escape_content, escape_rules)
         .expect("shaft lost the expected audio content or camera rule");
-    assert!(carried == resumed, "saved shaft changed at cut {cut}");
+    assert_eq!(carried, resumed, "saved shaft changed at cut {cut}");
     resumed
 }
 

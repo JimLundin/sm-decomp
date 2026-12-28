@@ -93,7 +93,7 @@ impl Picture {
             (RidleyOutcome::Undefeated, RidleyOutcome::Defeated) => Some(CeresDefeat::MainBoss),
             _ => None,
         };
-        let mut fields = Vec::from([
+        let fields = [
             outcome("phase", &expected.phase)?,
             named("glow", i64::from(expected.glow)),
             outcome("stage", &ObservedStage::read(expected.station))?,
@@ -101,15 +101,13 @@ impl Picture {
             outcome("defeat-offer", &defeat)?,
             outcome("music", &native::music(previous, current)?)?,
             named("stroke", i64::from(native::strokes(previous, current)?)),
-        ]);
-        let mut actual = self.warning_activity(room, state, outputs.station.warning.as_ref())?;
+        ];
+        let activity = self.warning_activity(room, state, outputs.station.warning.as_ref())?;
         let sign = sign::compare(self, expected.phase, current, &room.video.video)?;
         self.last_sign.clone_from(&sign.actual);
-        fields.extend(sign.expected);
-        actual.extend(sign.actual);
         Ok(ObservationLanes {
-            expected: fields,
-            actual,
+            expected: fields.into_iter().chain(sign.expected).collect(),
+            actual: activity.into_iter().chain(sign.actual).collect(),
         })
     }
 
@@ -193,32 +191,32 @@ struct PhaseChange {
 impl Footprint {
     fn model_phase(&self, phase: WarningPhase) -> Result<native::Phase, Outcome> {
         let bad = || data_failure(None, "Ceres warning progress");
-        Ok(match phase {
-            WarningPhase::WarningReady => native::Phase::Ready,
-            WarningPhase::SettingArt(progress) => {
-                native::Phase::Art(u16::try_from(progress.get()).map_err(|_| bad())?)
-            }
-            WarningPhase::Heading(left) => native::Phase::Heading(u16::from(left.get())),
+        match phase {
+            WarningPhase::WarningReady => Ok(native::Phase::Ready),
+            WarningPhase::SettingArt(progress) => Ok(native::Phase::Art(
+                u16::try_from(progress.get()).map_err(|_| bad())?,
+            )),
+            WarningPhase::Heading(left) => Ok(native::Phase::Heading(u16::from(left.get()))),
             WarningPhase::Typing(WarningTypingProgress::Running(cursor)) => {
-                self.typing(cursor).ok_or_else(bad)?
+                self.typing(cursor).ok_or_else(bad)
             }
-            WarningPhase::EscapeReady => native::Phase::EscapeReady,
-            WarningPhase::Escape => native::Phase::Escape,
+            WarningPhase::EscapeReady => Ok(native::Phase::EscapeReady),
+            WarningPhase::Escape => Ok(native::Phase::Escape),
             WarningPhase::Typing(WarningTypingProgress::EarlyEnd(_))
-            | WarningPhase::SubtitleWait { .. } => return Err(bad()),
-        })
+            | WarningPhase::SubtitleWait { .. } => Err(bad()),
+        }
     }
 
     fn typing(&self, cursor: Cursor) -> Option<native::Phase> {
         let count = match cursor {
             Cursor {
                 at: At::On(index), ..
-            } => index.0.checked_add(1)?,
-            clip::START => 0,
+            } => index.0.checked_add(1),
+            clip::START => Some(0),
             Cursor {
                 at: At::Before(_), ..
-            } => return None,
-        };
+            } => None,
+        }?;
         let printed = self
             .english
             .get(..count)?

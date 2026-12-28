@@ -27,12 +27,22 @@ pub(super) fn compare(
 ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
     let display = crate::ppu::registers(&record.ppu);
     if display.is_forced_blank() || display.brightness == game::state::video::Brightness(0) {
-        return Ok(ObservationLanes {
+        Ok(ObservationLanes {
             expected: Vec::new(),
             actual: Vec::new(),
-        });
+        })
+    } else {
+        compare_shown(picture, phase, record, video)
     }
+}
 
+fn compare_shown(
+    picture: &Picture,
+    phase: native::Phase,
+    record: &FrameRecord,
+    video: &Video,
+) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
+    let display = crate::ppu::registers(&record.ppu);
     let colours = video.memory.cgram.map(|CgramWord(word)| word);
     let original = Drawing {
         vram: &record.vram,
@@ -44,18 +54,32 @@ pub(super) fn compare(
     };
     let footprint = &picture.footprint;
     let captions = footprint.captions(phase, picture.plane);
-    let mut expected = Vec::new();
-    let mut actual = Vec::new();
-    if display.main_screen.contains(Layer::Bg1) {
-        let plane = TiledLayer::from_screen(&display, 0)?;
-        expected.push(letters(original, plane, &captions)?);
-        actual.push(letters(produced, plane, &captions)?);
-    }
+    let [expected_text, actual_text] = text(&display, original, produced, &captions)?;
 
     let art = background_reads(&display, original, &captions, footprint.loaded_art(phase))?;
-    expected.push(artwork(original, &art)?);
-    actual.push(artwork(produced, &art)?);
-    Ok(ObservationLanes { expected, actual })
+    let expected_art = artwork(original, &art)?;
+    let actual_art = artwork(produced, &art)?;
+    Ok(ObservationLanes {
+        expected: expected_text.into_iter().chain([expected_art]).collect(),
+        actual: actual_text.into_iter().chain([actual_art]).collect(),
+    })
+}
+
+fn text(
+    display: &Registers,
+    original: Drawing<'_>,
+    produced: Drawing<'_>,
+    captions: &[usize],
+) -> Result<[Option<Observation>; 2], Outcome> {
+    if display.main_screen.contains(Layer::Bg1) {
+        let plane = TiledLayer::from_screen(display, 0)?;
+        Ok([
+            Some(letters(original, plane, captions)?),
+            Some(letters(produced, plane, captions)?),
+        ])
+    } else {
+        Ok([None, None])
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -182,9 +206,12 @@ fn background(
 }
 
 fn artwork(drawing: Drawing<'_>, reads: &[ArtRead]) -> Result<Observation, Outcome> {
-    let mut pixels = Vec::new();
-    for read in reads {
-        pixels.extend(drawing.pixels(read)?);
-    }
-    Observation::encoded("ridley.warning.art", &pixels)
+    let pixels = reads
+        .iter()
+        .map(|read| drawing.pixels(read))
+        .collect::<Result<Vec<Vec<Ink>>, Outcome>>()?;
+    Observation::encoded(
+        "ridley.warning.art",
+        &pixels.into_iter().flatten().collect::<Vec<Ink>>(),
+    )
 }

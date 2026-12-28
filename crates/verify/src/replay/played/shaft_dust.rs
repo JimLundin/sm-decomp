@@ -97,25 +97,35 @@ fn actual(run: &Run<'_>, looks: &[SpriteAttributes; 4]) -> Result<[Observation; 
 }
 
 fn picture(field: &str, bytes: &[u8], looks: &[SpriteAttributes; 4]) -> Option<Observation> {
-    let (low, high) = bytes.split_at_checked(LOW_BYTES)?;
-    if high.len() != OAM_HIGH_BYTES {
-        return None;
-    }
+    let (low, rest) = bytes.split_at_checked(LOW_BYTES)?;
+    let high: &[u8; OAM_HIGH_BYTES] = rest.try_into().ok()?;
     let words = looks.map(SpriteAttributes::word);
-    let mut pieces = Vec::new();
     let (chunks, _) = low.as_chunks::<4>();
-    for (slot, &entry) in chunks.iter().enumerate() {
-        let [_, y, tile, attributes] = entry;
-        if y != HIDDEN_Y && words.contains(&u16::from_le_bytes([tile, attributes])) {
-            pieces.push(u8::try_from(slot).ok()?);
-            pieces.extend(entry);
-            pieces.push((high.get(slot / 4).copied()? >> (slot % 4).wrapping_mul(2)) & 3);
-        }
-    }
+    let pieces = chunks
+        .iter()
+        .enumerate()
+        .filter(|&(_, &entry)| is_shown(entry, words))
+        .map(|(slot, &entry)| piece(slot, entry, high))
+        .collect::<Option<Vec<[u8; 6]>>>()?;
     Some(Observation {
         field: field.into(),
-        bytes: pieces,
+        bytes: pieces.concat(),
     })
+}
+
+fn is_shown([_, y, tile, attributes]: [u8; 4], words: [u16; 4]) -> bool {
+    y != HIDDEN_Y && words.contains(&u16::from_le_bytes([tile, attributes]))
+}
+
+fn piece(slot: usize, [x, y, tile, attributes]: [u8; 4], high: &[u8]) -> Option<[u8; 6]> {
+    Some([
+        u8::try_from(slot).ok()?,
+        x,
+        y,
+        tile,
+        attributes,
+        (high.get(slot / 4).copied()? >> (slot % 4).wrapping_mul(2)) & 3,
+    ])
 }
 
 pub(crate) fn observations(
@@ -158,20 +168,26 @@ pub(crate) fn observations(
 }
 
 fn following_vent(slot: usize, prepared: &[u8], published: &[u8]) -> Result<Observation, Outcome> {
-    let offset = slot.saturating_mul(4);
-    let mut bytes = Vec::with_capacity(10);
-    for picture in [prepared, published] {
-        let entry = picture
-            .get(offset..offset.saturating_add(4))
-            .ok_or_else(|| data_failure(None, "shaft dust following vent OAM entry"))?;
-        let high = picture
-            .get(LOW_BYTES.saturating_add(slot / 4))
-            .ok_or_else(|| data_failure(None, "shaft dust following vent OAM high bit"))?;
-        bytes.extend(entry);
-        bytes.push((high >> ((slot % 4).wrapping_mul(2))) & 3);
-    }
     Ok(Observation {
         field: FOLLOWING_VENT.into(),
-        bytes,
+        bytes: [vent_entry(prepared, slot)?, vent_entry(published, slot)?].concat(),
     })
+}
+
+fn vent_entry(picture: &[u8], slot: usize) -> Result<[u8; 5], Outcome> {
+    let offset = slot.saturating_mul(4);
+    let &[x, y, tile, attributes] = picture
+        .get(offset..offset.saturating_add(4))
+        .and_then(|entry| entry.as_array())
+        .ok_or_else(|| data_failure(None, "shaft dust following vent OAM entry"))?;
+    let high = picture
+        .get(LOW_BYTES.saturating_add(slot / 4))
+        .ok_or_else(|| data_failure(None, "shaft dust following vent OAM high bit"))?;
+    Ok([
+        x,
+        y,
+        tile,
+        attributes,
+        (high >> ((slot % 4).wrapping_mul(2))) & 3,
+    ])
 }
