@@ -33,23 +33,20 @@ use super::population::{PALETTE_OWNERS, colour_sets};
 use super::source::Source;
 use crate::{point, ridley_content, stand_in_content};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum SpriteUpload {
-    #[default]
     None,
     Upload,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum FadeWork {
-    #[default]
     Steady,
     Fading,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum RotationStart {
-    #[default]
     Idle,
     Starts,
 }
@@ -208,14 +205,12 @@ struct OverlayRow {
     point: Option<usize>,
     clock: u16,
     picture: PictureRow,
-    #[serde(default)]
-    upload: SpriteUpload,
+    upload: Option<SpriteUpload>,
     colours: Option<ColourSet>,
     door: Option<DoorName>,
     shown: Option<ShownFigure>,
     finished: Option<u16>,
-    #[serde(default)]
-    fading: FadeWork,
+    fading: Option<FadeWork>,
     drawn: Option<u16>,
     platform: Option<u8>,
     beacon: Option<u16>,
@@ -223,8 +218,7 @@ struct OverlayRow {
     centre: Option<[u16; 2]>,
     sound_limit: Option<u8>,
     draws: Option<usize>,
-    #[serde(default)]
-    rotation: RotationStart,
+    rotation: Option<RotationStart>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -308,7 +302,7 @@ impl OverlayRow {
         assert_eq!(draws, self.draws.unwrap_or(0));
         assert_eq!(
             turn.and_then(|current| current.start_rotation).is_some(),
-            self.rotation == RotationStart::Starts
+            self.rotation == Some(RotationStart::Starts)
         );
     }
 
@@ -481,7 +475,7 @@ fn place(row: &OverlayRow, trace: &OverlayTrace) -> StationActors {
     let overlay = placement.shaft_placement;
     assert_eq!(
         overlay.map(|shown| shown.upload),
-        if row.upload == SpriteUpload::Upload {
+        if row.upload == Some(SpriteUpload::Upload) {
             Some(OverlaySpriteUpload)
         } else {
             None
@@ -601,8 +595,8 @@ fn take_turn(
             stage: start.progress.stage,
             finished_frames: row.finished.unwrap_or(0),
             fade_steps_taken: match row.fading {
-                FadeWork::Fading => FadeSteps::new(1).unwrap(),
-                FadeWork::Steady => FadeSteps::NONE,
+                Some(FadeWork::Fading) => FadeSteps::new(1).unwrap(),
+                Some(FadeWork::Steady) | None => FadeSteps::NONE,
             },
         }),
         camera: trace.anchor,

@@ -197,8 +197,7 @@ impl OverlayPhaseRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OverlayInput {
-    #[serde(default)]
-    operation: OverlayOperation,
+    operation: Option<OverlayOperation>,
     anchor: [u16; 2],
     stage: Option<Stage>,
     count: Option<u16>,
@@ -261,13 +260,13 @@ impl OverlayVector {
         let OverlayObservation {
             overlay,
             output: actual,
-        } = if self.input.operation == OverlayOperation::Place {
+        } = if self.input.operation() == OverlayOperation::Place {
             self.place(anchor)
         } else {
             self.turn(anchor)
         };
         let phase = self.after.phase();
-        let OverlayExpectation { count, picture } = match (self.input.operation, phase) {
+        let OverlayExpectation { count, picture } = match (self.input.operation(), phase) {
             (OverlayOperation::Place, _) => OverlayExpectation {
                 count: 0,
                 picture: Some(clip::START),
@@ -800,9 +799,17 @@ fn mounted_vent_keeps_touch_at_its_mount_even_when_hidden_and_projected() {
     assert_eq!(vent.offset, VentDrawOffset(Pair { x: -50, y: -45 }));
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+impl OverlayInput {
+    const fn operation(&self) -> OverlayOperation {
+        match self.operation {
+            Some(operation) => operation,
+            None => OverlayOperation::Turn,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum OverlayOperation {
-    #[default]
     Turn,
     Place,
 }
