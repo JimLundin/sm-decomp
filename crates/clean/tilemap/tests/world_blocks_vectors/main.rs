@@ -1138,7 +1138,11 @@ fn inside(name: Option<&str>) -> Inside {
 fn slope_mark(names: &Names, row: &CellRow) -> Option<Mark> {
     let shape = row.shape.as_deref()?;
     Some(Mark::Slope(SlopeMark {
-        geometry: names.shapes[shape].oriented(row.flip.unwrap_or_default()),
+        geometry: names
+            .shapes
+            .get(shape)
+            .expect("a slope shape the vector names")
+            .oriented(row.flip.unwrap_or_default()),
         flag: row.spare.unwrap_or_default(),
     }))
 }
@@ -1238,13 +1242,16 @@ fn running(reactions: &Reactions, row: &RunningRow) -> Place {
     let name = named(reactions, &row.reaction);
     let script = script(&row.script);
     let grows_back_as = row.remembers.as_deref().map(remembers);
+    let reaction = reactions
+        .get(&name)
+        .expect("a reaction that named admitted");
     assert_eq!(
         grows_back_as.is_some(),
-        reactions[&name].regrows(script),
+        reaction.regrows(script),
         "place {}: remembers is given exactly when the script has a Regrow step",
         row.place
     );
-    let steps = &reactions[&name].scripts[script];
+    let steps = &reaction.scripts[script];
     let cursor = cursor(steps, row.next, frames(row.wait));
     let CursorReading { next, wait } = read_cursor(cursor);
     assert_eq!(
@@ -1587,7 +1594,10 @@ fn labels(vector: &DrawingVector) -> Labels {
 }
 
 fn labelled(labels: &Labels, label: &str) -> Look {
-    labels[label]
+    labels
+        .get(label)
+        .copied()
+        .expect("a look the vector labels")
 }
 
 fn line(labels: &Labels, row: &LineRow) -> Line {
@@ -2177,7 +2187,13 @@ fn drawing_can_expect_no_lines_and_detects_a_wrong_expectation() {
     let wrong = drawing_case(r#"[{ frame = { view = [0, 0] }, after = "Refused" }]"#).unwrap();
     let differences = check_drawing(&rules(None), &wrong);
     assert_eq!(differences.len(), 1);
-    assert!(differences[0].starts_with("  frame 0 drawn:"));
+    assert_eq!(
+        differences
+            .first()
+            .and_then(|difference| difference.split_once(':'))
+            .map(|(head, _)| head),
+        Some("  frame 0 drawn")
+    );
 }
 
 fn motion_case(asks: &str) -> Result<MotionVector, toml::de::Error> {
@@ -2213,7 +2229,13 @@ fn motion_compares_each_span_against_the_authored_expectation() {
         motion_case(r#"[{ ask = { at = [0, 0], way = "Right" }, meets = ["Solid"] }]"#).unwrap();
     let differences = check_motion(&Reactions::new(), &wrong);
     assert_eq!(differences.len(), 1);
-    assert!(differences[0].starts_with("  ask 0 meets:"));
+    assert_eq!(
+        differences
+            .first()
+            .and_then(|difference| difference.split_once(':'))
+            .map(|(head, _)| head),
+        Some("  ask 0 meets")
+    );
 }
 
 fn stand_in_room() -> RoomCells {

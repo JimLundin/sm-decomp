@@ -32,7 +32,8 @@ struct ScreenRun {
 impl ScreenRun {
     fn size(&self) -> ScreensSize {
         let down = u8::try_from(self.screens.len()).unwrap();
-        let across = u8::try_from(self.screens[0].len()).unwrap();
+        let across =
+            u8::try_from(self.screens.first().expect("a first row of screens").len()).unwrap();
         assert!(
             self.screens
                 .iter()
@@ -411,7 +412,14 @@ fn flashback_load(start: RoomStart, rooms: &FlashbackRooms) -> RoomStart {
     let OpenedRoom {
         start: opened,
         centre,
-    } = match grid.cells[0].look.picture.index() {
+    } = match grid
+        .cells
+        .first()
+        .expect("the flashback room's first cell")
+        .look
+        .picture
+        .index()
+    {
         FIGHT_PICTURE => OpenedRoom {
             start: RoomStart::Fight,
             centre: [155, 115],
