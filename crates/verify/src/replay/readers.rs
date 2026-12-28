@@ -209,15 +209,21 @@ fn advance_movement(
 }
 
 fn movement_state_fields(state: &player::movement::Samus) -> Result<Vec<Observation>, Outcome> {
+    use core::num::Wrapping;
     use types::Parts;
 
+    let Wrapping(base_speed) = state.run.speed;
+    let types::Pair {
+        x: Wrapping(x),
+        y: Wrapping(y),
+    } = state.position;
     Ok(Vec::from([
         movement::landing_pose(state.pose)?,
         movement::movement_pose(state.pose)?,
         movement::jump_part(state.jump_held)?,
-        Observation::quantity("movement.base-speed", i64::from(state.run.speed.0)),
-        Observation::quantity("movement.position.x", i64::from(state.position.x.0)),
-        Observation::quantity("movement.position.y", i64::from(state.position.y.0)),
+        Observation::quantity("movement.base-speed", i64::from(base_speed)),
+        Observation::quantity("movement.position.x", i64::from(x)),
+        Observation::quantity("movement.position.y", i64::from(y)),
         Observation::quantity(
             "movement.vertical_speed",
             i64::from(state.vertical.speed.size().0),
