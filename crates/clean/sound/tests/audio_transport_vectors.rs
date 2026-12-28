@@ -222,14 +222,15 @@ fn offer_vector(row: &OfferRow) {
     let id = &row.id;
     let cue = row.cue;
     let group = row.group.unwrap_or(SoundGroup::Action);
-    let mut rows = opening_rows();
+    let rows = opening_rows();
     let bank_row = rows
-        .iter_mut()
-        .find(|bank_row| bank_row.cue == cue && bank_row.occasion == EffectOccasion::Usual)
+        .iter()
+        .find(|&&bank_row| is_usual_offer(bank_row, cue))
         .unwrap();
     assert_eq!(bank_row.queue, Some(group), "{id}: offered cue group");
-    bank_row.allowance = row.allowance.cues();
-    let bank = EffectBank::new(rows).unwrap();
+    let allowance = row.allowance.cues();
+    let allowed = rows.iter().map(|&entry| allowed_row(entry, cue, allowance));
+    let bank = EffectBank::new(Vec::from_iter(allowed)).unwrap();
     let baseline = SenderCheckpoint::new(OfferCurrent {
         sounds: row.sounds,
         demo: row.demo,
@@ -367,9 +368,12 @@ fn ramp_vector(row: &RampRow, fixture_mix: &SongMix) {
 fn restart_vector(row: &RestartRow, fixture_mix: &SongMix) {
     let id = &row.id;
     let turn = music_turn(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix), None);
-    let Some([first, second]) = turn.before.tracks.first_chunk() else {
-        panic!("{id}: expected two saved tracks");
-    };
+    assert_ne!(
+        turn.before.tracks.first_chunk::<2>(),
+        None,
+        "{id}: expected two saved tracks"
+    );
+    let [first, second] = turn.before.tracks.first_chunk().expect("two saved tracks");
     assert_eq!(row.root_completed, 0, "{id}");
     assert_eq!(second.note.turns(), row.other_note_remaining, "{id}");
     assert_eq!(repeats(second), row.other_repeat_remaining, "{id}");
@@ -391,9 +395,12 @@ fn restart_vector(row: &RestartRow, fixture_mix: &SongMix) {
 }
 fn check_restarted_song(row: &RestartRow, song: &SongState) {
     let id = &row.id;
-    let Some([first_track, second_track]) = song.tracks.first_chunk() else {
-        panic!("{id}: expected two played tracks");
-    };
+    assert_ne!(
+        song.tracks.first_chunk::<2>(),
+        None,
+        "{id}: expected two played tracks"
+    );
+    let [first_track, second_track] = song.tracks.first_chunk().expect("two played tracks");
     assert_eq!(first_track.note.turns(), row.after_first_note, "{id}");
     assert_eq!(second_track.note.turns(), row.after_second_note, "{id}");
     assert_eq!(first_track.loudness.0, row.after_first_volume, "{id}");
@@ -464,7 +471,7 @@ fn play_control(row: &ControlRow, fixture_mix: &SongMix) {
             value: row.value,
             target: None,
             length: None,
-            voices: row.voices.as_ref(),
+            voices: row.voices.clone(),
             left: row.left,
             right: row.right,
             delay: row.delay,
@@ -570,13 +577,13 @@ fn check_control(row: &ControlRow, song: &SongState) {
     }
 }
 #[derive(Default)]
-struct Choices<'a> {
+struct Choices {
     duration: Option<u8>,
     ratio: Option<u8>,
     value: Option<u16>,
     target: Option<u8>,
     length: Option<u8>,
-    voices: Option<&'a BTreeSet<VoiceId>>,
+    voices: Option<BTreeSet<VoiceId>>,
     left: Option<u8>,
     right: Option<u8>,
     delay: Option<u8>,
@@ -588,7 +595,7 @@ fn agree<T: Copy + PartialEq + std::fmt::Debug>(id: &str, key: &str, declared: O
         assert_eq!(declared_value, made, "{id} {key}");
     }
 }
-fn check_choices(id: &str, graph: &TrackContent, declared: &Choices<'_>) {
+fn check_choices(id: &str, graph: &TrackContent, declared: &Choices) {
     for event in graph
         .phrases
         .first()
@@ -599,7 +606,7 @@ fn check_choices(id: &str, graph: &TrackContent, declared: &Choices<'_>) {
         check_choice(id, event, declared);
     }
 }
-fn check_choice(id: &str, event: &MusicEvent, declared: &Choices<'_>) {
+fn check_choice(id: &str, event: &MusicEvent, declared: &Choices) {
     match event {
         MusicEvent::Timing {
             duration,
@@ -636,12 +643,7 @@ fn check_choice(id: &str, event: &MusicEvent, declared: &Choices<'_>) {
         | MusicEvent::Complete => {}
     }
 }
-fn check_timing(
-    id: &str,
-    declared: &Choices<'_>,
-    duration: u8,
-    articulation: Option<&Articulation>,
-) {
+fn check_timing(id: &str, declared: &Choices, duration: u8, articulation: Option<&Articulation>) {
     agree(id, "duration", declared.duration, duration);
     if let Some(choice) = articulation {
         agree(id, "ratio", declared.ratio, choice.ratio);
@@ -650,11 +652,11 @@ fn check_timing(
 }
 fn check_echo_mix(
     id: &str,
-    declared: &Choices<'_>,
+    declared: &Choices,
     selected: &BTreeSet<VoiceId>,
     [left, right]: [u8; 2],
 ) {
-    let declared_voices = declared.voices.expect("echo-mix voices");
+    let declared_voices = declared.voices.as_ref().expect("echo-mix voices");
     assert_eq!(selected, declared_voices, "{id} voices");
     agree(id, "left", declared.left, left);
     agree(id, "right", declared.right, right);
@@ -672,21 +674,52 @@ fn inactive_vector(row: &InactiveRampRow, fixture_mix: &SongMix) {
         "no saved track starts in a ramp"
     );
     let content = content(BTreeMap::new(), graphs);
-    let mut first = fresh_state(song.clone());
-    let mut second = fresh_state(song);
-    let mut last_ramp_turn = None;
-    for turn in 0..row.music_turns {
-        play(&mut first, &content, &[], ONE_MUSIC_TURN);
-        play(&mut second, &content, &[], ONE_MUSIC_TURN);
-        assert_eq!(first.song, second.song);
-        if first.song.tracks.iter().any(|track| track.ramp.is_some()) {
-            last_ramp_turn = Some(turn);
-        }
-    }
+    let mut twins = TwinSongs {
+        first: fresh_state(song.clone()),
+        second: fresh_state(song),
+    };
+    let last_ramp_turn =
+        (0..row.music_turns).fold(None, |last, turn| twins.played(&content, last, turn));
     assert_ne!(
         last_ramp_turn, None,
         "the songs start and finish ramps along the way"
     );
+}
+struct TwinSongs {
+    first: State,
+    second: State,
+}
+impl TwinSongs {
+    fn played(&mut self, content: &Content, last: Option<u16>, turn: u16) -> Option<u16> {
+        if self.has_ramp(content) {
+            Some(turn)
+        } else {
+            last
+        }
+    }
+    fn has_ramp(&mut self, content: &Content) -> bool {
+        play(&mut self.first, content, &[], ONE_MUSIC_TURN);
+        play(&mut self.second, content, &[], ONE_MUSIC_TURN);
+        assert_eq!(self.first.song, self.second.song);
+        self.first
+            .song
+            .tracks
+            .iter()
+            .any(|track| track.ramp.is_some())
+    }
+}
+fn allowed_row(bank_row: EffectBankRow, cue: CueId, allowance: u8) -> EffectBankRow {
+    if is_usual_offer(bank_row, cue) {
+        EffectBankRow {
+            allowance,
+            ..bank_row
+        }
+    } else {
+        bank_row
+    }
+}
+fn is_usual_offer(bank_row: EffectBankRow, cue: CueId) -> bool {
+    bank_row.cue == cue && bank_row.occasion == EffectOccasion::Usual
 }
 fn admission_vector(row: &AdmissionRow) {
     let repeats = row
@@ -706,74 +739,85 @@ fn admission_vector(row: &AdmissionRow) {
     };
     assert_eq!(admission, row.admission, "{}", row.id);
 }
-fn register_id<'a>(seen: &mut BTreeSet<&'a str>, id: &'a str) {
-    assert_eq!(seen.replace(id), None, "duplicate vector id");
+fn vector_ids(root: &Vectors) -> Vec<&str> {
+    root.sender
+        .iter()
+        .map(|row| row.id.as_str())
+        .chain(root.offer.iter().map(|row| row.id.as_str()))
+        .chain(root.phrase.iter().map(|row| row.id.as_str()))
+        .chain(root.ramp.iter().map(|row| row.id.as_str()))
+        .chain(root.restart.iter().map(|row| row.id.as_str()))
+        .chain(root.progress.iter().map(|row| row.id.as_str()))
+        .chain(root.staged.iter().map(|row| row.id.as_str()))
+        .chain(root.control.iter().map(|row| row.id.as_str()))
+        .chain(root.effect.iter().map(|row| row.id.as_str()))
+        .chain(root.inactive_ramp.iter().map(|row| row.id.as_str()))
+        .chain(root.content_admission.iter().map(|row| row.id.as_str()))
+        .chain(root.resident_reply.iter().map(|row| row.id.as_str()))
+        .chain(root.effect_history.iter().map(|row| row.id.as_str()))
+        .chain(root.effect_echo.iter().map(|row| row.id.as_str()))
+        .chain(root.frame.iter().map(|row| row.id.as_str()))
+        .collect()
 }
 #[test]
 fn every_vector_runs_through_the_model() {
     let root = vectors();
     assert_eq!(root.schema, "audio-transport-frames-v2");
+    let ids = vector_ids(&root);
+    let seen = BTreeSet::from_iter(ids.iter().copied());
+    assert_eq!(seen.len(), ids.len(), "duplicate vector id");
+    run_music_vectors(&root);
+    run_effect_vectors(&root);
+    assert_eq!(seen.len(), 82);
+}
+fn run_music_vectors(root: &Vectors) {
     let mix = &root.fixture_mix;
-    let mut seen = BTreeSet::new();
     for row in &root.sender {
-        register_id(&mut seen, &row.id);
         sender_vector(row);
     }
     for row in &root.offer {
-        register_id(&mut seen, &row.id);
         offer_vector(row);
     }
     for row in &root.phrase {
-        register_id(&mut seen, &row.id);
         phrase_vector(row, mix);
     }
     for row in &root.ramp {
-        register_id(&mut seen, &row.id);
         ramp_vector(row, mix);
     }
     for row in &root.restart {
-        register_id(&mut seen, &row.id);
         restart_vector(row, mix);
     }
     for row in &root.progress {
-        register_id(&mut seen, &row.id);
         progress_vector(row, mix);
     }
     for row in &root.staged {
-        register_id(&mut seen, &row.id);
         support::staged_vector(row, mix);
     }
     for row in &root.control {
-        register_id(&mut seen, &row.id);
         control_vector(row, mix);
     }
+}
+fn run_effect_vectors(root: &Vectors) {
+    let mix = &root.fixture_mix;
     for row in &root.effect {
-        register_id(&mut seen, &row.id);
         support::effect_vector(row, mix);
     }
     for row in &root.inactive_ramp {
-        register_id(&mut seen, &row.id);
         inactive_vector(row, mix);
     }
     for row in &root.content_admission {
-        register_id(&mut seen, &row.id);
         admission_vector(row);
     }
     for row in &root.resident_reply {
-        register_id(&mut seen, &row.id);
         support::resident_vector(row, mix);
     }
     for row in &root.effect_history {
-        register_id(&mut seen, &row.id);
-        support::history_vector(row, &root);
+        support::history_vector(row, root);
     }
     for row in &root.effect_echo {
-        register_id(&mut seen, &row.id);
-        support::echo_vector(row, &root);
+        support::echo_vector(row, root);
     }
     for row in &root.frame {
-        register_id(&mut seen, &row.id);
         support::frame_vector(row, mix);
     }
-    assert_eq!(seen.len(), 82);
 }
