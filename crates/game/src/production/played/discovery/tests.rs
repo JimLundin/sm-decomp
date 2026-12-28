@@ -40,12 +40,14 @@ fn scene() -> Scene {
     scene_with_shell(shell())
 }
 
+const HOME: Pair<Coord> = Pair {
+    x: Coord(0),
+    y: Coord(0),
+};
+
 fn scene_with_shell(shell: ShellPictures) -> Scene {
     let sprite = SPRITE;
-    let home = Pair {
-        x: Coord(0),
-        y: Coord(0),
-    };
+    let home = HOME;
     let track = Track::new(::std::vec::Vec::from([Offset(65_536)])).unwrap();
     Scene {
         scene: DiscoveryScene {

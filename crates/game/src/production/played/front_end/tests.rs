@@ -349,14 +349,10 @@ fn options_begin() -> State {
         }),
         screen: ScreenLight::Blank(Level::new(0).unwrap()),
     };
-    State::Screens(Screens {
-        opening: flow::modes::OpeningMusicState::POWER_ON,
-        screen: Screen::FileSelect(super::FileSelect {
-            menu,
-            frame: scenes::file_select::FrameOfWork::Ends,
-        }),
-        enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
-    })
+    on_screen(Screen::FileSelect(super::FileSelect {
+        menu,
+        frame: scenes::file_select::FrameOfWork::Ends,
+    }))
 }
 
 fn options_stage(state: &State) -> Option<scenes::options::OptionsStage> {
@@ -484,19 +480,14 @@ fn two_finished_idle() -> FrameInput {
 
 #[test]
 fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
-    use scenes::file_select::FileSelectStage;
-    use scenes::file_select::FrameOfWork;
+    use scenes::file_select::{FileSelectStage, FrameOfWork};
     use types::file_select::LoadStep;
     let title = scenes::title::TitleState {
         stage: TitleStage::FileSelectBegins,
         screen: ScreenLight::Blank(Level::new(7).unwrap()),
     };
     let mut clock = Some(fixture_clock());
-    let mut state = State::Screens(Screens {
-        opening: flow::modes::OpeningMusicState::POWER_ON,
-        screen: Screen::Title(title),
-        enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
-    });
+    let mut state = on_screen(Screen::Title(title));
     let sounds = step(&mut state, &mut clock, two_finished_idle());
     assert_eq!(
         sounds,
@@ -539,17 +530,13 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
         })
     };
     let mut clock = Some(fixture_clock());
-    let mut state = State::Screens(Screens {
-        opening: flow::modes::OpeningMusicState::POWER_ON,
-        screen: Screen::FileSelect(super::FileSelect {
-            menu: FileSelectState {
-                stage: choosing(MenuItem::File(Slot::First)),
-                screen: ScreenLight::Lit(Level::new(15).unwrap()),
-            },
-            frame: FrameOfWork::Ends,
-        }),
-        enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
-    });
+    let mut state = on_screen(Screen::FileSelect(super::FileSelect {
+        menu: FileSelectState {
+            stage: choosing(MenuItem::File(Slot::First)),
+            screen: ScreenLight::Lit(Level::new(15).unwrap()),
+        },
+        frame: FrameOfWork::Ends,
+    }));
     let up = set_of([ControllerButton::Up]);
     let sounds = step(
         &mut state,
@@ -595,12 +582,16 @@ fn two_frames_finished_as_the_options_begin_play_the_whole_load() {
     assert_eq!(clock.unwrap().finished_frames, 7);
 }
 
-fn options_with_selection(menu: scenes::options::OptionsState, selected: FileStart) -> State {
+fn on_screen(screen: Screen) -> State {
     State::Screens(Screens {
         opening: flow::modes::OpeningMusicState::POWER_ON,
-        screen: Screen::Options(Options { menu, selected }),
+        screen,
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     })
+}
+
+fn options_with_selection(menu: scenes::options::OptionsState, selected: FileStart) -> State {
+    on_screen(Screen::Options(Options { menu, selected }))
 }
 
 fn in_options(menu: scenes::options::OptionsState) -> State {
@@ -971,15 +962,14 @@ fn boot_checkpoints_require_a_reachable_timeline_position() {
         });
         let mut world = opening.world().clone();
         restore_checkpoint(&opening, &mut world, super::Continuation { state })
-            .map(|restored| restored.front_end().cloned())
+            .map(|restored| restored.front_end().and_then(State::boot))
+            .map(|boot| boot.map(|power_on| power_on.position))
     };
     let holding = Rules::REFERENCE
         .power_on
         .logo_hold_at(LogoHoldFrames(119))
         .unwrap();
-    assert!(
-        matches!(restore(holding), Ok(Some(State::PowerOn(state))) if state.position == holding)
-    );
+    assert_eq!(restore(holding), Ok(Some(holding)));
     for position in [
         Cursor {
             at: At::Before(StepIndex(usize::MAX)),
@@ -1014,11 +1004,7 @@ fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
         let run = entry.start.run.as_ref().clone();
         world.cartridge.as_mut().unwrap().state.run = Some(run);
         let state = Continuation {
-            state: State::Screens(Screens {
-                screen: Screen::SavedArrival(Box::new(entry)),
-                opening: flow::modes::OpeningMusicState::POWER_ON,
-                enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
-            }),
+            state: on_screen(Screen::SavedArrival(Box::new(entry))),
         };
         world.frame_clock = Some(fixture_clock());
         restore_checkpoint(&opening, &mut world, state.clone())
