@@ -149,6 +149,21 @@ struct PadProbe {
 }
 
 impl PadProbe {
+    const fn of(held: u16, pressed: u16) -> Self {
+        Self {
+            held: Buttons(held),
+            pressed: Buttons(pressed),
+        }
+    }
+
+    const fn moment(self, m: Moment) -> Moment {
+        Moment {
+            pad: self.held,
+            pressed: self.pressed,
+            ..m
+        }
+    }
+
     const fn union(self, other: Self) -> Self {
         Self {
             held: self.held.union(other.held),
@@ -200,12 +215,7 @@ fn pads(s: &Situation) -> Vec<PadProbe> {
     let up_down = UP.union(DOWN);
     subsets(held | pressed)
         .filter(|&subset| Buttons(subset).intersection(up_down) != up_down)
-        .flat_map(|h| {
-            subsets(pressed & h).map(move |p| PadProbe {
-                held: Buttons(h),
-                pressed: Buttons(p),
-            })
-        })
+        .flat_map(|h| subsets(pressed & h).map(move |p| PadProbe::of(h, p)))
         .collect()
 }
 
@@ -329,6 +339,11 @@ struct Tie {
     example: String,
 }
 
+fn is_mutual(reading: &Reading, fit: &[&Row], a: &Row) -> bool {
+    fit.iter()
+        .any(|b| reading.has_priority(a, b) && reading.has_priority(b, a))
+}
+
 fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<Tie> {
     let reading = Reading {
         moment,
@@ -341,10 +356,7 @@ fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<Tie> {
         .filter(|r| reading.is_match_for(r.needs))
         .collect();
     let won = unbeaten(&reading, &fit);
-    let mutual = fit.iter().find(|a| {
-        fit.iter()
-            .any(|b| reading.has_priority(a, b) && reading.has_priority(b, a))
-    });
+    let mutual = fit.iter().find(|a| is_mutual(&reading, &fit, a));
     if won.len() <= 1 && mutual.is_none() {
         None
     } else {
@@ -367,13 +379,7 @@ fn ties(s: &'static Situation) -> Vec<Tie> {
     let pads = pads(s);
     let moments: Vec<Moment> = moments()
         .into_iter()
-        .flat_map(|m| {
-            pads.iter().map(move |&PadProbe { held, pressed }| Moment {
-                pad: held,
-                pressed,
-                ..m
-            })
-        })
+        .flat_map(|m| pads.iter().map(move |&pad| pad.moment(m)))
         .collect();
     poses(s)
         .into_iter()
@@ -381,18 +387,19 @@ fn ties(s: &'static Situation) -> Vec<Tie> {
         .collect()
 }
 
+fn with_new_tie(mut failures: Vec<Tie>, found: Tie) -> Vec<Tie> {
+    if !failures.iter().any(|failure| failure.rows == found.rows) {
+        failures.push(found);
+    }
+    failures
+}
+
 #[test]
 fn every_tie_is_decided() {
-    let failures =
-        situations()
-            .into_iter()
-            .flat_map(ties)
-            .fold(Vec::<Tie>::new(), |mut failures, found| {
-                if !failures.iter().any(|failure| failure.rows == found.rows) {
-                    failures.push(found);
-                }
-                failures
-            });
+    let failures = situations()
+        .into_iter()
+        .flat_map(ties)
+        .fold(Vec::<Tie>::new(), with_new_tie);
     assert_eq!(
         failures.len(),
         0,

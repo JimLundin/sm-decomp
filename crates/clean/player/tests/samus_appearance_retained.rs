@@ -504,6 +504,22 @@ fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
     }
 }
 
+fn pulse_frame(given: Inputs, pulse: PulseObservations) -> AppearanceFrame {
+    let frame = AppearanceFrame::of_play(given, Some(pulse));
+    assert_eq!(
+        frame.palette,
+        PaletteOpportunity::Observed(PaletteObservations {
+            completed_suit: Reading::Unreadable,
+            pulse,
+            room_colours: Reading::Unreadable,
+            levels: Reading::Unreadable,
+            effects: Reading::Unreadable,
+        }),
+        "expected a palette opportunity"
+    );
+    frame
+}
+
 #[test]
 fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
     let running = upright(Action::Running);
@@ -515,13 +531,8 @@ fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
         suit: Reading::Read(Suit::Varia),
         grapple: Reading::Read(GrappleActivity::Dormant),
     };
-    let frame = AppearanceFrame::of_play(given, Some(pulse));
-    let PaletteOpportunity::Observed(observed) = frame.palette else {
-        panic!("expected a palette opportunity");
-    };
+    let frame = pulse_frame(given, pulse);
     assert_eq!(frame.inputs.items.suit(), Suit::Gravity);
-    assert_eq!(observed.completed_suit, Reading::Unreadable);
-    assert_eq!(observed.pulse, pulse);
 
     let mut content = OneClip::of(stride_clip(Step::FIRST));
     let varia = RowColours([Colour::from_channels([0, 1, 0]); render::ROW_COLOURS]);
