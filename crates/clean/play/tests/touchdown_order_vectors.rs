@@ -100,10 +100,11 @@ impl TouchdownReceivers for Receivers {
     fn contact(&mut self, offers: &[EffectOffer]) -> Result<(), Self::Refusal> {
         self.visits.push(Exchange::Contact);
         if self.contact == ContactCase::Refused {
-            return Err(ReceiverRefusal::Contact);
+            Err(ReceiverRefusal::Contact)
+        } else {
+            self.offered = offers.to_vec();
+            Ok(())
         }
-        self.offered = offers.to_vec();
-        Ok(())
     }
 
     fn landing_graphics(
