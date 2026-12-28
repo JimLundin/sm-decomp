@@ -14,10 +14,10 @@ use types::program::{Frames, Program, Step, StepIndex, Times};
 
 fn scene(brain: Vec<Step<Clip<ClipImage>>>) -> Scene {
     let image = ClipImage(1);
-    let burst = Program(vec![
+    let burst = Program(Vec::from([
         show(Some(image), Frames::ONE),
         Step::Goto(StepIndex(0)),
-    ]);
+    ]));
     let pictures = vec![Spritemap {
         entries: vec![SpritemapEntry::default()],
     }];
@@ -25,7 +25,7 @@ fn scene(brain: Vec<Step<Clip<ClipImage>>>) -> Scene {
         scene: EncounterContent {
             normal_palette: render::RowColours([render::Colour::BLACK; 16]),
             brain: Program(brain),
-            ring: Program(vec![
+            ring: Program(Vec::from([
                 show(
                     RingLook {
                         image,
@@ -41,7 +41,7 @@ fn scene(brain: Vec<Step<Clip<ClipImage>>>) -> Scene {
                     Frames::ONE,
                 ),
                 Step::Goto(StepIndex(1)),
-            ]),
+            ])),
             small_burst: burst.clone(),
             large_burst: burst,
         },
@@ -72,22 +72,22 @@ fn flashback_admits_a_looping_brain_that_can_continue_after_restore() {
     let loop_back = Step::Goto(StepIndex(0));
     for invalid in [
         Vec::new(),
-        vec![loop_back.clone()],
-        vec![picture.clone(), Step::End],
-        vec![picture.clone(), Step::Goto(StepIndex(1))],
-        vec![
+        Vec::from([loop_back.clone()]),
+        Vec::from([picture.clone(), Step::End]),
+        Vec::from([picture.clone(), Step::Goto(StepIndex(1))]),
+        Vec::from([
             picture.clone(),
             Step::Repeat {
                 from: StepIndex(0),
                 times: Times::new(2).unwrap(),
             },
             loop_back.clone(),
-        ],
+        ]),
     ] {
         assert!(matches!(admit(invalid), Err(AdmissionFault::WrongScope)));
     }
 
-    let mut direct = admit(vec![picture.clone(), picture, loop_back]).unwrap();
+    let mut direct = admit(Vec::from([picture.clone(), picture, loop_back])).unwrap();
     let start = SceneFrame::Flashback(Cut {
         phase: Phase::Start(RoomBackgroundY(0)),
         drawing: None,

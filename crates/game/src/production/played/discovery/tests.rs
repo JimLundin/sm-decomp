@@ -33,7 +33,7 @@ fn shell() -> ShellPictures {
 }
 
 fn hatch_program() -> scenes::discovery::scene::PictureShow {
-    Program(vec![show(SPRITE, Frames::of::<5>()), Step::End])
+    Program(Vec::from([show(SPRITE, Frames::of::<5>()), Step::End]))
 }
 
 fn scene() -> Scene {
@@ -187,14 +187,14 @@ fn discovery_droplet_repeats_the_final_descent_at_saturation() {
     let discovery = Discovery::new(art).unwrap();
     let mut state = DiscoveryState {
         order: DiscoveryOrder::SceneFirst,
-        droplets: Droplets::new(vec![SlimeDroplet {
+        droplets: Droplets::new(Vec::from([SlimeDroplet {
             identity: PieceId(0),
             place: Pair {
                 x: Coord(0),
                 y: Coord(166 << 16),
             },
             stage: DropletStage::Falling { steps: u16::MAX },
-        }])
+        }]))
         .unwrap(),
         ..DiscoveryState::dormant()
     };
@@ -223,11 +223,11 @@ fn discovery_fragment_finishes_at_the_largest_finite_track_length() {
     let discovery = Discovery::new(art).unwrap();
     let mut state = DiscoveryState {
         order: DiscoveryOrder::SceneFirst,
-        fragments: Fragments::new(vec![FlyingFragment {
+        fragments: Fragments::new(Vec::from([FlyingFragment {
             identity: PieceId(0),
             place,
             steps: u16::MAX - 1,
-        }])
+        }]))
         .unwrap(),
         ..DiscoveryState::dormant()
     };
