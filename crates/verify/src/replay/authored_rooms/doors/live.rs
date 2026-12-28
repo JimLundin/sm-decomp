@@ -18,42 +18,46 @@ struct Scenario {
     hud: played::HudFrame,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct PassageOwners {
     progress: Progress,
     clock: frame::State,
     video: RoomVideo,
 }
 
-impl PassageOwners {
-    fn is_same_as(&self, live: &Self) -> bool {
-        self.video == live.video && self.clock == live.clock && self.progress == live.progress
-    }
-}
-
 impl Scenario {
     fn fresh(&self) -> played::State {
-        let mut state = self.source.clone();
         let content = self.admitted.content();
-        state.passage.room = load(&content.rooms, &content.door_program).unwrap();
-        state
+        let source = self.source.clone();
+        let passage = source.passage;
+        played::State {
+            passage: played::passage::State {
+                room: load(&content.rooms, &content.door_program).unwrap(),
+                ..passage
+            },
+            ..source
+        }
     }
 
-    fn enter(state: &mut played::State, approach: &Approach, motion: &Motion) {
+    fn enter(state: played::State, approach: &Approach, motion: &Motion) -> played::State {
         let samus = approach.samus(motion);
         let player::State {
             last_draw_jump,
             travelled,
             ..
         } = state.samus;
-        state.samus = player::State {
-            movement: samus,
-            figure: player::appearance::Figure {
-                pose: samus.pose,
-                sprite: player::pose::Sprite::Plain,
+        let mut entered = played::State {
+            samus: player::State {
+                movement: samus,
+                figure: player::appearance::Figure {
+                    pose: samus.pose,
+                    sprite: player::pose::Sprite::Plain,
+                },
+                appearance: player::appearance::Appearance::initialized(state.health.energy.whole),
+                last_draw_jump,
+                travelled,
             },
-            appearance: player::appearance::Appearance::initialized(state.health.energy.whole),
-            last_draw_jump,
-            travelled,
+            ..state
         };
         let [x, y] = approach.position;
         let [_, half_height] = approach.radius;
@@ -63,11 +67,12 @@ impl Scenario {
             .unwrap();
         if below.is_multiple_of(16) {
             replace(
-                &mut state.passage.room.blocks.cells,
+                &mut entered.passage.room.blocks.cells,
                 cell([x / 16, below / 16]),
                 types::room_cell::CellKind::Solid,
             );
         }
+        entered
     }
 
     fn step(&self, state: &mut played::State, owners: &mut PassageOwners) -> played::Outputs {
@@ -108,6 +113,7 @@ impl Scenario {
         let receiver = state.clone();
         let content = self.admitted.content();
         let mut fresh = played::State {
+            palette: self.source.palette.clone(),
             passage: played::passage::State {
                 room: load(&content.rooms, &content.door_program).unwrap(),
                 doors: Doors::Play,
@@ -118,15 +124,14 @@ impl Scenario {
             camera: self.source.camera,
             ..receiver
         };
-        fresh.palette.clone_from(&self.source.palette);
         fresh
             .restore_passage(&state.passage_checkpoint().unwrap())
             .unwrap();
-        assert!(
-            fresh.passage.room.blocks.cells == state.passage.room.blocks.cells,
+        assert_eq!(
+            fresh.passage.room.blocks.cells, state.passage.room.blocks.cells,
             "checkpoint restores live room geometry"
         );
-        assert!(fresh == *state, "checkpoint restores the passage and Samus");
+        assert_eq!(&fresh, state, "checkpoint restores the passage and Samus");
         fresh
     }
 
@@ -156,63 +161,69 @@ impl Scenario {
         };
         assert_eq!(state.passage.held(), Some(types::DoorwayId(exit)));
 
-        let scope = |current: &played::State| {
-            matches!(
-                current.passage.doors,
-                Doors::Passing(Passage {
-                    phase: Phase::Arriving {
-                        placed: rooms::doors::ArrivalPlacement::Pending,
-                        ..
-                    },
-                    ..
-                })
-            )
-        };
-        let mut turns = 0_u16;
-        while turns < 1024 && !scope(state) {
-            let _ = self.step(state, &mut owners);
-            turns = turns.saturating_add(1);
-        }
+        let turns = self.until_placement(state, &mut owners, 0);
         assert_ne!(turns, 1024, "played passage did not offer placement");
         let before = PlacementOrigin {
             seen: state.camera.seen(),
             view: state.camera.position(),
         };
-        let mut restored = self.restore(state);
-        let mut restored_owners = PassageOwners {
-            video: owners.video.clone(),
-            clock: owners.clock,
-            progress: owners.progress.clone(),
-        };
-        let same_output =
-            self.step(state, &mut owners) == self.step(&mut restored, &mut restored_owners);
-        let same_state = restored == *state && restored_owners.is_same_as(&owners);
-        assert!(
-            same_output && same_state,
-            "restored turn produces the same placement"
+        self.same_turn(
+            state,
+            &mut owners,
+            "restored turn produces the same placement",
         );
         let wanted = case.check_placement(state, &before, expected);
-        let mut placed = self.restore(state);
-        let mut placed_owners = PassageOwners {
-            video: owners.video.clone(),
-            clock: owners.clock,
-            progress: owners.progress.clone(),
-        };
-        let matching_output =
-            self.step(state, &mut owners) == self.step(&mut placed, &mut placed_owners);
-        let matching_state = placed == *state && placed_owners.is_same_as(&owners);
-        assert!(
-            matching_output && matching_state,
-            "restored turn continues from the placed body"
+        self.same_turn(
+            state,
+            &mut owners,
+            "restored turn continues from the placed body",
         );
         let moved = state.samus.movement.position;
-        match expected.travel.unwrap() {
-            Heading::Left => assert!(moved.x < wanted.x),
-            Heading::Right => assert!(moved.x > wanted.x),
-            Heading::Up => assert!(moved.y < wanted.y),
-            Heading::Down => assert!(moved.y > wanted.y),
+        let ahead = match expected.travel.unwrap() {
+            Heading::Left => moved.x.cmp(&wanted.x),
+            Heading::Right => wanted.x.cmp(&moved.x),
+            Heading::Up => moved.y.cmp(&wanted.y),
+            Heading::Down => wanted.y.cmp(&moved.y),
+        };
+        assert_eq!(ahead, core::cmp::Ordering::Less);
+    }
+
+    fn until_placement(
+        &self,
+        state: &mut played::State,
+        owners: &mut PassageOwners,
+        turns: u16,
+    ) -> u16 {
+        if turns >= 1024 || is_offering_placement(state) {
+            turns
+        } else {
+            let _ = self.step(state, owners);
+            self.until_placement(state, owners, turns.saturating_add(1))
         }
     }
+
+    fn same_turn(&self, state: &mut played::State, owners: &mut PassageOwners, message: &str) {
+        let mut restored = self.restore(state);
+        let mut restored_owners = owners.clone();
+        let output = self.step(state, owners);
+        let restored_output = self.step(&mut restored, &mut restored_owners);
+        assert_eq!(output, restored_output, "{message}");
+        assert_eq!(&restored, state, "{message}");
+        assert_eq!(&restored_owners, owners, "{message}");
+    }
+}
+
+fn is_offering_placement(current: &played::State) -> bool {
+    matches!(
+        current.passage.doors,
+        Doors::Passing(Passage {
+            phase: Phase::Arriving {
+                placed: rooms::doors::ArrivalPlacement::Pending,
+                ..
+            },
+            ..
+        })
+    )
 }
 
 struct PlacementOrigin {
@@ -317,67 +328,119 @@ fn passing() -> played::passage::Passing {
 }
 
 pub(crate) fn run(case: &DoorCase) {
-    let (mut source, clock, content, rules, seed_input, hud) =
-        crate::replay::played::authored_play();
-    source.station.actors.leave();
-    assert_eq!(source.station.actors.vents().next(), None);
-    assert_eq!(source.station.actors.warning(), None);
-    assert!(!source.arrival.preparing());
-    assert_eq!(source.station.escape_shaft, None);
-    assert_eq!(source.station.actors.last_ridley(), None);
-    source.passage.doors = Doors::Play;
+    let (mut seed, clock, content, rules, seed_input, hud) = crate::replay::played::authored_play();
+    seed.station.actors.leave();
+    assert_eq!(seed.station.actors.vents().next(), None);
+    assert_eq!(seed.station.actors.warning(), None);
+    assert!(!seed.arrival.preparing());
+    assert_eq!(seed.station.escape_shaft, None);
+    assert_eq!(seed.station.actors.last_ridley(), None);
+    let passage = seed.passage;
+    let source = played::State {
+        passage: played::passage::State {
+            doors: Doors::Play,
+            ..passage
+        },
+        ..seed
+    };
     let input = Inputs {
         held: button::RIGHT,
         pressed: button::RIGHT,
         ..seed_input
     };
     let admitted = RoomAdmission::new(case.content(content, None), rules).unwrap();
-    let mut scenario = Scenario {
+    let scenario = Scenario {
         source,
         clock,
         admitted,
         input,
         hud,
     };
-    let mut origin = scenario.fresh();
-    let mut saved = None;
+    let origin = scenario.fresh();
     check(&scenario, &origin, &case.contacts);
+    let start = LiveProgress {
+        scenario,
+        origin,
+        saved: None,
+    };
+    let _ = case
+        .stage
+        .iter()
+        .fold(start, |progress, stage| progress.stage(case, stage));
+}
 
-    for stage in &case.stage {
-        if let Some(redirect) = &stage.redirect {
-            let redirected = case.content(scenario.admitted.content().clone(), Some(redirect));
-            scenario.admitted =
-                RoomAdmission::new(redirected, scenario.admitted.rules().clone()).unwrap();
-            origin = scenario.fresh();
-        }
-        if let Some(at) = stage.seal {
-            replace(
-                &mut origin.passage.room.blocks.cells,
-                cell(at),
-                types::room_cell::CellKind::Solid,
-            );
-        }
-        if stage.save.is_some() {
-            saved = Some(origin.passage_checkpoint().unwrap());
-        }
-        if stage.restore.is_some() {
-            let mut fresh = scenario.fresh();
-            check(&scenario, &fresh, &stage.fresh.as_ref().unwrap().contacts);
-            fresh.restore_passage(saved.as_ref().unwrap()).unwrap();
-            origin = fresh;
-        }
-        if let Some(at) = stage.unseal {
-            replace(
-                &mut origin.passage.room.blocks.cells,
-                cell(at),
-                types::room_cell::CellKind::Door,
-            );
-        }
+struct LiveProgress {
+    scenario: Scenario,
+    origin: played::State,
+    saved: Option<played::passage::PassageCheckpoint>,
+}
+
+impl LiveProgress {
+    fn stage(self, case: &DoorCase, stage: &super::Stage) -> Self {
+        let progress = self
+            .redirected(case, stage.redirect.as_ref())
+            .sealed(stage.seal, types::room_cell::CellKind::Solid)
+            .saved(stage)
+            .restored(stage)
+            .sealed(stage.unseal, types::room_cell::CellKind::Door);
         if let Some(contacts) = &stage.contacts {
-            check(&scenario, &origin, contacts);
+            check(&progress.scenario, &progress.origin, contacts);
         }
         for expected in &stage.transition {
-            scenario.approach(case, &origin, expected);
+            progress.scenario.approach(case, &progress.origin, expected);
+        }
+        progress
+    }
+
+    fn redirected(self, case: &DoorCase, redirect: Option<&Redirect>) -> Self {
+        match redirect {
+            Some(target) => {
+                let previous = self.scenario;
+                let admitted = &previous.admitted;
+                let redirected = case.content(admitted.content().clone(), Some(target));
+                let scenario = Scenario {
+                    admitted: RoomAdmission::new(redirected, admitted.rules().clone()).unwrap(),
+                    ..previous
+                };
+                let origin = scenario.fresh();
+                Self {
+                    scenario,
+                    origin,
+                    ..self
+                }
+            }
+            None => self,
+        }
+    }
+
+    fn sealed(mut self, seal: Option<[u16; 2]>, kind: types::room_cell::CellKind) -> Self {
+        if let Some(at) = seal {
+            replace(&mut self.origin.passage.room.blocks.cells, cell(at), kind);
+        }
+        self
+    }
+
+    fn saved(self, stage: &super::Stage) -> Self {
+        let saved = match stage.save {
+            Some(_) => Some(self.origin.passage_checkpoint().unwrap()),
+            None => self.saved,
+        };
+        Self { saved, ..self }
+    }
+
+    fn restored(self, stage: &super::Stage) -> Self {
+        match stage.restore {
+            Some(_) => {
+                let mut fresh = self.scenario.fresh();
+                let contacts = &stage.fresh.as_ref().unwrap().contacts;
+                check(&self.scenario, &fresh, contacts);
+                fresh.restore_passage(self.saved.as_ref().unwrap()).unwrap();
+                Self {
+                    origin: fresh,
+                    ..self
+                }
+            }
+            None => self,
         }
     }
 }
@@ -396,18 +459,17 @@ fn check(
 
 impl Scenario {
     fn approach(&self, case: &DoorCase, origin: &played::State, expected: &Transition) {
-        let mut live = origin.clone();
         let approach = case
             .approaches
             .iter()
             .find(|a| a.name == expected.approach)
             .unwrap();
-        Self::enter(&mut live, approach, &case.motion);
+        let mut live = Self::enter(origin.clone(), approach, &case.motion);
         let mut restored = self.restore(&live);
         self.observe(case, &mut live, expected);
         self.observe(case, &mut restored, expected);
-        assert!(
-            live == restored,
+        assert_eq!(
+            live, restored,
             "freshly restored approach follows the same door transition"
         );
     }

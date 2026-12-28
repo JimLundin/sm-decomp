@@ -177,13 +177,43 @@ fn check_reversed_contacts(
 
 impl DoorCase {
     fn rooms(&self, mut rooms: Rooms, redirect: Option<&Redirect>) -> Rooms {
-        use HallVersion::{HallClosed, HallOpen};
         let [w, h] = self.size;
-        let mut source = super::authored_room(&rooms, w, h);
-        source.conditional.push(world::Conditional {
-            condition: world::Condition::EnteredBy(super::ENTRY),
-            version: source.default.clone(),
-        });
+        let base = super::authored_room(&rooms, w, h);
+        let conditional = base
+            .conditional
+            .iter()
+            .cloned()
+            .chain([world::Conditional {
+                condition: world::Condition::EnteredBy(super::ENTRY),
+                version: base.default.clone(),
+            }])
+            .collect();
+        let source = world::Room {
+            conditional,
+            doors: self.placed_doors(redirect),
+            ..base
+        };
+        let targets = (0..self.arrivals.len())
+            .map(|i| world::Room {
+                id: arrival_room(i),
+                conditional: Vec::new(),
+                doors: Vec::new(),
+                default: source.default.clone(),
+                ..source
+            })
+            .collect();
+        let exits = self
+            .arrivals
+            .iter()
+            .enumerate()
+            .map(|(i, a)| a.doorway(arrival_room(i)))
+            .collect();
+        super::install(&mut rooms, source, targets, exits);
+        rooms
+    }
+
+    fn placed_doors(&self, redirect: Option<&Redirect>) -> Vec<world::PlacedDoor> {
+        use HallVersion::{HallClosed, HallOpen};
         let n = self
             .placements
             .iter()
@@ -192,54 +222,31 @@ impl DoorCase {
             .unwrap()
             .checked_add(1)
             .unwrap();
-        source.doors = Vec::from_iter(std::iter::repeat_n(
-            world::PlacedDoor {
-                exit: world::Door::Nowhere,
-                footprint: Vec::new(),
-            },
-            n,
-        ));
         let versions = match self.version {
             HallOpen => [HallOpen, HallClosed],
             HallClosed => [HallClosed, HallOpen],
         };
-        for p in &self.placements {
-            let version = versions.iter().position(|&hall| hall == p.version).unwrap();
-            let placed = &mut source.doors[p.key];
-            placed.exit = p.exit.door();
-            placed
-                .footprint
-                .extend(p.footprint.iter().map(|&at| world::DoorCellPlacement {
-                    cell: cell(at),
-                    version,
-                    flag: types::room_cell::RoomMarkFlag::Clear,
-                }));
+        (0..n)
+            .map(|key| self.placed_door(key, versions, redirect))
+            .collect()
+    }
+
+    fn placed_door(
+        &self,
+        key: usize,
+        versions: [HallVersion; 2],
+        redirect: Option<&Redirect>,
+    ) -> world::PlacedDoor {
+        let placements = self.placements.iter().filter(|p| p.key == key);
+        let exit = redirect
+            .filter(|r| r.key == key)
+            .map(|r| world::Door::To(DoorwayId(r.exit)))
+            .or_else(|| placements.clone().next_back().map(|p| p.exit.door()))
+            .unwrap_or(world::Door::Nowhere);
+        world::PlacedDoor {
+            exit,
+            footprint: placements.flat_map(|p| p.cells(versions)).collect(),
         }
-        if let Some(r) = redirect {
-            source.doors[r.key].exit = world::Door::To(DoorwayId(r.exit));
-        }
-        let mut targets = Vec::new();
-        let mut exits = Vec::new();
-        for (i, a) in self.arrivals.iter().enumerate() {
-            let id = RoomId(u16::try_from(i).unwrap());
-            targets.push(world::Room {
-                id,
-                conditional: Vec::new(),
-                doors: Vec::new(),
-                default: source.default.clone(),
-                ..source
-            });
-            let door = super::doorway(DoorwayId(a.doorway), id, a.way);
-            exits.push(world::Doorway {
-                arrival: world::Arrival {
-                    spawn: Some(position(a.position)),
-                    ..door.arrival
-                },
-                ..door
-            });
-        }
-        super::install(&mut rooms, source, targets, exits);
-        rooms
     }
 
     fn check_contacts(rooms: &Rooms, live: &passage::Room, expected: &NonEmpty<Contact>) {
@@ -379,30 +386,22 @@ impl DoorCase {
         start: rooms::doors::Exports,
         step: impl Fn(&rooms::doors::Exports) -> rooms::doors::Exports,
     ) -> Vec<rooms::doors::Exports> {
-        let mut cuts = Vec::from([start]);
-        let mut built = None;
         let load = |id| super::load_through(rooms, program, id).unwrap().id;
-        let placing = |cut: &rooms::doors::Exports| {
-            matches!(
-                cut.doors(),
-                rooms::doors::Doors::Passing(rooms::doors::Passage {
-                    phase: rooms::doors::Phase::Arriving {
-                        placed: rooms::doors::ArrivalPlacement::Pending,
-                        ..
-                    },
-                    ..
-                })
-            )
-        };
-        while cuts.len() <= 1024 && !placing(cuts.last().unwrap()) {
-            let cut = step(cuts.last().unwrap());
-            built = cut.report.load.map(load).or(built);
-            cuts.push(cut);
-        }
-        assert!(cuts.len() <= 1024, "passage did not place Samus");
-        let cut = step(cuts.last().unwrap());
-        let loaded = cut.report.load.map(load).or(built);
-        let target = usize::from(loaded.unwrap().0);
+        let walked: Vec<rooms::doors::Exports> = core::iter::successors(Some(start), |cut| {
+            Some(cut).filter(|&current| !is_placing(current)).map(&step)
+        })
+        .take(1025)
+        .collect();
+        assert_ne!(walked.len(), 1025, "passage did not place Samus");
+        let cut = step(walked.last().unwrap());
+        let loads: Vec<RoomId> = walked
+            .iter()
+            .skip(1)
+            .chain([&cut])
+            .filter_map(|walk| walk.report.load)
+            .map(load)
+            .collect();
+        let target = usize::from(loads.last().unwrap().0);
         assert_eq!(Some(&self.arrivals[target].room), expected.room.as_ref());
         let spawn = position(expected.position.unwrap());
         assert_eq!(cut.scene.her, spawn);
@@ -415,14 +414,62 @@ impl DoorCase {
         );
         let next = step(&cut);
         let (a, b) = (cut.scene.her, next.scene.her);
-        match expected.travel.unwrap() {
-            Heading::Left => assert!(b.x < a.x),
-            Heading::Up => assert!(b.y < a.y),
-            Heading::Right => assert!(b.x > a.x),
-            Heading::Down => assert!(b.y > a.y),
+        let ahead = match expected.travel.unwrap() {
+            Heading::Left => b.x.cmp(&a.x),
+            Heading::Up => b.y.cmp(&a.y),
+            Heading::Right => a.x.cmp(&b.x),
+            Heading::Down => a.y.cmp(&b.y),
+        };
+        assert_eq!(ahead, core::cmp::Ordering::Less);
+        walked.into_iter().chain([cut, next]).collect()
+    }
+}
+
+fn is_placing(cut: &rooms::doors::Exports) -> bool {
+    matches!(
+        cut.doors(),
+        rooms::doors::Doors::Passing(rooms::doors::Passage {
+            phase: rooms::doors::Phase::Arriving {
+                placed: rooms::doors::ArrivalPlacement::Pending,
+                ..
+            },
+            ..
+        })
+    )
+}
+
+fn arrival_room(index: usize) -> RoomId {
+    RoomId(u16::try_from(index).unwrap())
+}
+
+impl Placement {
+    fn cells(&self, versions: [HallVersion; 2]) -> Vec<world::DoorCellPlacement> {
+        let version = versions
+            .iter()
+            .position(|&hall| hall == self.version)
+            .unwrap();
+        self.footprint
+            .iter()
+            .map(|&at| world::DoorCellPlacement {
+                cell: cell(at),
+                version,
+                flag: types::room_cell::RoomMarkFlag::Clear,
+            })
+            .collect()
+    }
+}
+
+impl Arrival {
+    fn doorway(&self, id: RoomId) -> world::Doorway {
+        let door = super::doorway(DoorwayId(self.doorway), id, self.way);
+        let arrival = door.arrival;
+        world::Doorway {
+            arrival: world::Arrival {
+                spawn: Some(position(self.position)),
+                ..arrival
+            },
+            ..door
         }
-        cuts.extend([cut, next]);
-        cuts
     }
 }
 
@@ -489,59 +536,112 @@ fn replace(cells: &mut tilemap::RoomCells, point: Cell, kind: types::room_cell::
     cells.get_mut(point).unwrap().kind = kind;
 }
 
-pub(crate) fn run(case: &DoorCase) {
-    let assets = super::assets();
-    let program = &assets.looks.door_program;
-    let mut rooms = case.rooms(assets.rooms, None);
-    let mut live = super::load(&rooms, program).unwrap();
-    DoorCase::check_contacts(&rooms, &live, &case.contacts);
-    let mut checkpoint = None;
-    let mut saved_cuts = None;
-    for stage in &case.stage {
-        if let Some(redirect) = &stage.redirect {
-            rooms = case.rooms(rooms, Some(redirect));
-            live = super::load(&rooms, program).unwrap();
+struct Progress {
+    rooms: Rooms,
+    live: passage::Room,
+    checkpoint: Option<passage::RoomCheckpoint>,
+    saved_cuts: Option<Vec<Vec<rooms::doors::Exports>>>,
+}
+
+impl Progress {
+    fn stage(self, case: &DoorCase, program: &actors::door::DoorProgram, stage: &Stage) -> Self {
+        self.redirected(case, program, stage.redirect.as_ref())
+            .sealed(stage.seal, types::room_cell::CellKind::Solid)
+            .saved(stage)
+            .restored(program, stage)
+            .sealed(stage.unseal, types::room_cell::CellKind::Door)
+            .observed(case, program, stage)
+    }
+
+    fn redirected(
+        self,
+        case: &DoorCase,
+        program: &actors::door::DoorProgram,
+        redirect: Option<&Redirect>,
+    ) -> Self {
+        match redirect {
+            Some(target) => {
+                let rooms = case.rooms(self.rooms, Some(target));
+                let live = super::load(&rooms, program).unwrap();
+                Self {
+                    rooms,
+                    live,
+                    ..self
+                }
+            }
+            None => self,
         }
-        if let Some(at) = stage.seal {
-            replace(
-                &mut live.blocks.cells,
-                cell(at),
-                types::room_cell::CellKind::Solid,
-            );
+    }
+
+    fn sealed(mut self, seal: Option<[u16; 2]>, kind: types::room_cell::CellKind) -> Self {
+        if let Some(at) = seal {
+            replace(&mut self.live.blocks.cells, cell(at), kind);
         }
-        if stage.save.is_some() {
-            checkpoint = Some(live.checkpoint().unwrap());
+        self
+    }
+
+    fn saved(self, stage: &Stage) -> Self {
+        let checkpoint = match stage.save {
+            Some(_) => Some(self.live.checkpoint().unwrap()),
+            None => self.checkpoint,
+        };
+        Self { checkpoint, ..self }
+    }
+
+    fn restored(self, program: &actors::door::DoorProgram, stage: &Stage) -> Self {
+        match stage.restore {
+            Some(_) => {
+                let mut fresh = super::load(&self.rooms, program).unwrap();
+                let contacts = &stage.fresh.as_ref().unwrap().contacts;
+                DoorCase::check_contacts(&self.rooms, &fresh, contacts);
+                assert_ne!(fresh.blocks.cells, self.live.blocks.cells);
+                fresh.restore(self.checkpoint.as_ref().unwrap()).unwrap();
+                assert_eq!(fresh.blocks.cells, self.live.blocks.cells);
+                Self {
+                    live: fresh,
+                    ..self
+                }
+            }
+            None => self,
         }
-        if stage.restore.is_some() {
-            let mut fresh = super::load(&rooms, program).unwrap();
-            DoorCase::check_contacts(&rooms, &fresh, &stage.fresh.as_ref().unwrap().contacts);
-            assert_ne!(fresh.blocks.cells, live.blocks.cells);
-            fresh.restore(checkpoint.as_ref().unwrap()).unwrap();
-            assert_eq!(fresh.blocks.cells, live.blocks.cells);
-            live = fresh;
-        }
-        if let Some(at) = stage.unseal {
-            replace(
-                &mut live.blocks.cells,
-                cell(at),
-                types::room_cell::CellKind::Door,
-            );
-        }
+    }
+
+    fn observed(self, case: &DoorCase, program: &actors::door::DoorProgram, stage: &Stage) -> Self {
         if let Some(contacts) = &stage.contacts {
-            DoorCase::check_contacts(&rooms, &live, contacts);
+            DoorCase::check_contacts(&self.rooms, &self.live, contacts);
         }
         let cuts: Vec<Vec<rooms::doors::Exports>> = stage
             .transition
             .iter()
-            .map(|expected| case.observe((&rooms, program), &live, expected))
+            .map(|expected| case.observe((&self.rooms, program), &self.live, expected))
             .collect();
         if stage.restore.is_some() {
-            assert_eq!(saved_cuts.as_ref(), Some(&cuts));
+            assert_eq!(self.saved_cuts.as_ref(), Some(&cuts));
         }
-        if stage.save.is_some() {
-            saved_cuts = Some(cuts);
-        }
+        let saved_cuts = match stage.save {
+            Some(_) => Some(cuts),
+            None => self.saved_cuts,
+        };
+        Self { saved_cuts, ..self }
     }
+}
+
+pub(crate) fn run(case: &DoorCase) {
+    let assets = super::assets();
+    let program = &assets.looks.door_program;
+    let rooms = case.rooms(assets.rooms, None);
+    let live = super::load(&rooms, program).unwrap();
+    DoorCase::check_contacts(&rooms, &live, &case.contacts);
+    let start = Progress {
+        rooms,
+        live,
+        checkpoint: None,
+        saved_cuts: None,
+    };
+    let _ = case
+        .stage
+        .iter()
+        .fold(start, |state, stage| state.stage(case, program, stage));
 }
 
 pub(crate) fn run_live(case: &DoorCase) {

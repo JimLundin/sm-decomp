@@ -2,8 +2,6 @@ use super::{ExpectedCut, Outcome, data_failure, digits, word};
 use crate::replay::compare::{Observation, ObservationLanes, encode};
 use crate::replay::light::ObservedLight;
 use crate::replay::music_request::QueueEntry;
-#[cfg(test)]
-use crate::replay::sprites::{CGRAM_OBJECT_FIRST, read_tile};
 use crate::replay::sprites::{SpritePicture, oam_bytes};
 use game::production::{
     Production,
@@ -1047,6 +1045,207 @@ fn silence_request(
     }
 }
 
+#[cfg(test)]
+fn suspended_compare(
+    previous: &FrameRecord,
+    current: &FrameRecord,
+    changed: &FrameRecord,
+) -> Result<(), Outcome> {
+    let before = expected(previous, current, super::Entry::Suspended)?;
+    let after = expected(previous, changed, super::Entry::Suspended)?;
+    crate::replay::compared(current.index, &before.fields, &after.fields)
+}
+
+#[cfg(test)]
+fn difference(cut: u64, field: &str) -> Result<(), Outcome> {
+    Err(Outcome::Difference {
+        cut,
+        field: field.into(),
+    })
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy)]
+struct Toggle<T> {
+    at: usize,
+    mask: T,
+}
+
+#[cfg(test)]
+fn toggled_byte(toggles: &[Toggle<u8>], at: usize, cell: u8) -> u8 {
+    toggles
+        .iter()
+        .filter(|toggle| toggle.at == at)
+        .fold(cell, |value, toggle| value ^ toggle.mask)
+}
+
+#[cfg(test)]
+fn toggled_word(toggles: &[Toggle<u16>], at: usize, cell: u16) -> u16 {
+    toggles
+        .iter()
+        .filter(|toggle| toggle.at == at)
+        .fold(cell, |value, toggle| value ^ toggle.mask)
+}
+
+#[cfg(test)]
+fn toggled_bytes(cells: &[u8], toggles: &[Toggle<u8>]) -> Vec<u8> {
+    cells
+        .iter()
+        .enumerate()
+        .map(|(at, &cell)| toggled_byte(toggles, at, cell))
+        .collect()
+}
+
+#[cfg(test)]
+fn toggled_words(cells: &[u16], toggles: &[Toggle<u16>]) -> Vec<u16> {
+    cells
+        .iter()
+        .enumerate()
+        .map(|(at, &cell)| toggled_word(toggles, at, cell))
+        .collect()
+}
+
+#[cfg(test)]
+fn tile_colour(
+    vram: &[u16],
+    tile: &crate::replay::sprites::SpriteTile,
+) -> Result<Option<usize>, Outcome> {
+    Ok(tile
+        .pixels(&crate::replay::sprites::read_tile(vram, tile.address)?)
+        .find(|&pixel| pixel != 0)
+        .map(|colour| tile.palette_start().strict_add(usize::from(colour))))
+}
+
+#[cfg(test)]
+fn first_timer_colour(saved: &FrameRecord) -> Result<usize, Outcome> {
+    let picture = SpritePicture::read(&saved.oam, saved.ppu.obsel)?;
+    picture
+        .tiles(0..TIMER_END)
+        .iter()
+        .map(|tile| tile_colour(&saved.vram, tile))
+        .find_map(Result::transpose)
+        .transpose()?
+        .ok_or_else(|| data_failure(Some(240), "timer colour control"))
+}
+
+#[cfg(test)]
+fn harmless_changes_pass(seed: &FrameRecord, saved: &FrameRecord) {
+    let hidden = 127 * 4;
+    let object_rows = (crate::replay::sprites::CGRAM_OBJECT_FIRST..)
+        .step_by(render::ROW_COLOURS)
+        .take(8)
+        .map(|at| Toggle { at, mask: 1 })
+        .collect::<Vec<Toggle<u16>>>();
+    let harmless = FrameRecord {
+        oam: toggled_bytes(
+            &saved.oam,
+            &[
+                Toggle {
+                    at: hidden + 2,
+                    mask: 1,
+                },
+                Toggle {
+                    at: hidden + 3,
+                    mask: 0x80,
+                },
+            ],
+        )
+        .into(),
+        cgram: toggled_words(&saved.cgram, &object_rows).into(),
+        wram: toggled_bytes(
+            &saved.wram,
+            &[Toggle { at: 0x55, mask: 8 }, Toggle { at: 0x71, mask: 4 }],
+        )
+        .into(),
+        vram: toggled_words(
+            &saved.vram,
+            &[Toggle {
+                at: PLATFORM_ROW.start,
+                mask: 0x0100,
+            }],
+        )
+        .into(),
+        ..saved.clone()
+    };
+    assert_eq!(suspended_compare(seed, saved, &harmless), Ok(()));
+}
+
+#[cfg(test)]
+fn drawing_changes_fail(seed: &FrameRecord, saved: &FrameRecord) -> Result<(), Outcome> {
+    let hidden_timer = FrameRecord {
+        oam: saved
+            .oam
+            .iter()
+            .enumerate()
+            .map(|(at, &cell)| if at == 1 { 240 } else { cell })
+            .collect(),
+        ..saved.clone()
+    };
+    assert_eq!(
+        suspended_compare(seed, saved, &hidden_timer),
+        difference(240, "blackout.timer-drawing")
+    );
+    let no_objects = FrameRecord {
+        wram: toggled_bytes(&saved.wram, &[Toggle { at: 0x69, mask: 16 }]).into(),
+        ..saved.clone()
+    };
+    assert_eq!(
+        suspended_compare(seed, saved, &no_objects),
+        difference(240, "blackout.sprite-view")
+    );
+    let used_colour = FrameRecord {
+        cgram: toggled_words(
+            &saved.cgram,
+            &[Toggle {
+                at: first_timer_colour(saved)?,
+                mask: 1,
+            }],
+        )
+        .into(),
+        ..saved.clone()
+    };
+    assert_eq!(
+        suspended_compare(seed, saved, &used_colour),
+        difference(240, "blackout.timer-colours")
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+fn held_platform_fails(saved: &FrameRecord, published: &FrameRecord) {
+    let held = saved.vram.get(PLATFORM_ROW).expect("platform row in VRAM");
+    let platform_still_held = FrameRecord {
+        vram: published
+            .vram
+            .iter()
+            .take(PLATFORM_ROW.start)
+            .chain(held)
+            .chain(published.vram.iter().skip(PLATFORM_ROW.end))
+            .copied()
+            .collect(),
+        ..published.clone()
+    };
+    assert_eq!(
+        suspended_compare(saved, published, &platform_still_held),
+        difference(241, "blackout.platform-tiles")
+    );
+}
+
+#[cfg(test)]
+fn counted_clock_fails(arrived: &FrameRecord, waiting: &FrameRecord) -> Result<(), Outcome> {
+    let counted = FrameRecord {
+        wram: toggled_bytes(&waiting.wram, &[Toggle { at: 0x945, mask: 1 }]).into(),
+        ..waiting.clone()
+    };
+    let expected_clock = expected(arrived, waiting, super::Entry::Ordinary)?;
+    let counted_clock = expected(arrived, &counted, super::Entry::Ordinary)?;
+    assert_eq!(
+        crate::replay::compared(165, &expected_clock.fields, &counted_clock.fields),
+        difference(165, "blackout.frozen-clock"),
+    );
+    Ok(())
+}
+
 #[test]
 #[ignore = "pinned record cache"]
 fn suspended_picture_uses_only_reachable_colours_and_geometry() -> Result<(), Outcome> {
@@ -1055,77 +1254,10 @@ fn suspended_picture_uses_only_reachable_colours_and_geometry() -> Result<(), Ou
     let seed = super::record(&mut cache, 239)?;
     let saved = super::record(&mut cache, 240)?;
     let published = super::record(&mut cache, 241)?;
-    let compare = |previous: &FrameRecord, current: &FrameRecord, changed: &FrameRecord| {
-        let before = expected(previous, current, super::Entry::Suspended)?;
-        let after = expected(previous, changed, super::Entry::Suspended)?;
-        crate::replay::compared(current.index, &before.fields, &after.fields)
-    };
-    let difference = |cut, field: &str| {
-        Err(Outcome::Difference {
-            cut,
-            field: field.into(),
-        })
-    };
-
-    let mut harmless = saved.clone();
-    let hidden = 127 * 4;
-    harmless.oam[hidden + 2] ^= 1;
-    harmless.oam[hidden + 3] ^= 0x80;
-    for row in 0..8 {
-        harmless.cgram[CGRAM_OBJECT_FIRST + row * render::ROW_COLOURS] ^= 1;
-    }
-    harmless.wram[0x55] ^= 8;
-    harmless.wram[0x71] ^= 4;
-    harmless.vram[PLATFORM_ROW.start] ^= 0x0100;
-    assert_eq!(compare(&seed, &saved, &harmless), Ok(()));
-
-    let mut hidden_timer = saved.clone();
-    hidden_timer.oam[1] = 240;
-    assert_eq!(
-        compare(&seed, &saved, &hidden_timer),
-        difference(240, "blackout.timer-drawing")
-    );
-
-    let mut no_objects = saved.clone();
-    no_objects.wram[0x69] ^= 16;
-    assert_eq!(
-        compare(&seed, &saved, &no_objects),
-        difference(240, "blackout.sprite-view")
-    );
-
-    let mut used_colour = saved.clone();
-    let picture = SpritePicture::read(&saved.oam, saved.ppu.obsel)?;
-    let mut used = None;
-    for tile in picture.tiles(0..TIMER_END) {
-        if let Some(colour) = tile
-            .pixels(&read_tile(&saved.vram, tile.address)?)
-            .find(|&pixel| pixel != 0)
-        {
-            used = Some(tile.palette_start() + usize::from(colour));
-            break;
-        }
-    }
-    used_colour.cgram[used.ok_or_else(|| data_failure(Some(240), "timer colour control"))?] ^= 1;
-    assert_eq!(
-        compare(&seed, &saved, &used_colour),
-        difference(240, "blackout.timer-colours")
-    );
-
-    let mut platform_still_held = published.clone();
-    platform_still_held.vram[PLATFORM_ROW].copy_from_slice(&saved.vram[PLATFORM_ROW]);
-    assert_eq!(
-        compare(&saved, &published, &platform_still_held),
-        difference(241, "blackout.platform-tiles")
-    );
+    harmless_changes_pass(&seed, &saved);
+    drawing_changes_fail(&seed, &saved)?;
+    held_platform_fails(&saved, &published);
     let arrived = super::record(&mut cache, 164)?;
     let waiting = super::record(&mut cache, 165)?;
-    let mut counted = waiting.clone();
-    counted.wram[0x945] ^= 1;
-    let expected_clock = expected(&arrived, &waiting, super::Entry::Ordinary)?;
-    let counted_clock = expected(&arrived, &counted, super::Entry::Ordinary)?;
-    assert_eq!(
-        crate::replay::compared(165, &expected_clock.fields, &counted_clock.fields),
-        difference(165, "blackout.frozen-clock"),
-    );
-    Ok(())
+    counted_clock_fails(&arrived, &waiting)
 }

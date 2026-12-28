@@ -135,15 +135,6 @@ impl StripArt {
             StripSlot::LowerSecond => self.lower_second.as_deref(),
         }
     }
-
-    const fn entry(&mut self, slot: &StripSlot) -> &mut Option<Vec<Tile>> {
-        match slot {
-            StripSlot::UpperFirst => &mut self.upper_first,
-            StripSlot::UpperSecond => &mut self.upper_second,
-            StripSlot::LowerFirst => &mut self.lower_first,
-            StripSlot::LowerSecond => &mut self.lower_second,
-        }
-    }
 }
 
 pub(crate) struct LockedLook {
@@ -293,28 +284,38 @@ fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<NativeStrips, Outcome
 }
 
 fn native_art(strips: &NativeStrips, rom: Lorom<'_>) -> Result<StripArt, Outcome> {
+    Ok(StripArt {
+        upper_first: native_strip(strips, rom, &StripSlot::UpperFirst)?,
+        upper_second: native_strip(strips, rom, &StripSlot::UpperSecond)?,
+        lower_first: native_strip(strips, rom, &StripSlot::LowerFirst)?,
+        lower_second: native_strip(strips, rom, &StripSlot::LowerSecond)?,
+    })
+}
+
+fn native_strip(
+    strips: &NativeStrips,
+    rom: Lorom<'_>,
+    slot: &StripSlot,
+) -> Result<Option<Vec<Tile>>, Outcome> {
+    slot.recorded(strips)
+        .map(|strip| native_tiles(strip, rom))
+        .transpose()
+}
+
+fn native_tiles(strip: RomWords, rom: Lorom<'_>) -> Result<Vec<Tile>, Outcome> {
     let bad = || data_failure(None, "native standing body art");
-    let mut art = StripArt::default();
-    for slot in STRIP_SLOTS {
-        let Some(strip) = slot.recorded(strips) else {
-            continue;
-        };
-        let address = RomAddress::new(strip.from.bank, strip.from.offset);
-        let bytes = rom
-            .read(address, usize::from(strip.words) * 2)
-            .map_err(|_| bad())?;
-        let (chunks, _) = bytes.as_chunks::<2>();
-        let words: Vec<u16> = chunks.iter().copied().map(u16::from_le_bytes).collect();
-        let (tiles, rest) = words.as_chunks::<TILE_WORDS>();
-        if rest.is_empty() { Ok(()) } else { Err(bad()) }?;
-        *art.entry(&slot) = Some(
-            tiles
-                .iter()
-                .map(|tile| decode_tile(tile).ok_or_else(bad))
-                .collect::<Result<_, _>>()?,
-        );
-    }
-    Ok(art)
+    let address = RomAddress::new(strip.from.bank, strip.from.offset);
+    let bytes = rom
+        .read(address, usize::from(strip.words) * 2)
+        .map_err(|_| bad())?;
+    let (chunks, _) = bytes.as_chunks::<2>();
+    let words: Vec<u16> = chunks.iter().copied().map(u16::from_le_bytes).collect();
+    let (tiles, rest) = words.as_chunks::<TILE_WORDS>();
+    if rest.is_empty() { Ok(()) } else { Err(bad()) }?;
+    tiles
+        .iter()
+        .map(|tile| decode_tile(tile).ok_or_else(bad))
+        .collect()
 }
 
 const fn strips(s: StandingStrips) -> [Option<StandingStripId>; 4] {
@@ -322,17 +323,29 @@ const fn strips(s: StandingStrips) -> [Option<StandingStripId>; 4] {
 }
 
 fn prepared_art(batch: StandingStrips, art: &Standing) -> Result<StripArt, Outcome> {
-    let mut prepared = StripArt::default();
-    for slot in STRIP_SLOTS {
-        if let Some(selected) = slot.prepared(&batch) {
-            let strip = art
-                .uploads
-                .get(&selected)
-                .ok_or_else(|| data_failure(None, "production standing body art"))?;
-            *prepared.entry(&slot) = Some(strip.tiles().0.clone());
-        }
-    }
-    Ok(prepared)
+    Ok(StripArt {
+        upper_first: prepared_strip(&batch, art, &StripSlot::UpperFirst)?,
+        upper_second: prepared_strip(&batch, art, &StripSlot::UpperSecond)?,
+        lower_first: prepared_strip(&batch, art, &StripSlot::LowerFirst)?,
+        lower_second: prepared_strip(&batch, art, &StripSlot::LowerSecond)?,
+    })
+}
+
+fn prepared_strip(
+    batch: &StandingStrips,
+    art: &Standing,
+    slot: &StripSlot,
+) -> Result<Option<Vec<Tile>>, Outcome> {
+    slot.prepared(batch)
+        .map(|selected| prepared_tiles(art, selected))
+        .transpose()
+}
+
+fn prepared_tiles(art: &Standing, selected: StandingStripId) -> Result<Vec<Tile>, Outcome> {
+    art.uploads
+        .get(&selected)
+        .map(|strip| strip.tiles().0.clone())
+        .ok_or_else(|| data_failure(None, "production standing body art"))
 }
 
 #[derive(PartialEq, Eq, serde::Serialize)]
@@ -370,14 +383,32 @@ fn prepared_pixels(tiles: &[SpriteTile], art: &StripArt) -> Vec<StripUpdate> {
 }
 
 fn published_pixels(tiles: &[SpriteTile], base: usize, vram: &[u16]) -> Result<Vec<u8>, Outcome> {
-    let mut pixels = Vec::new();
-    for tile in tiles
+    Ok(tiles
         .iter()
         .filter(|tile| (base..base.wrapping_add(STRIP_WORDS)).contains(&tile.address))
-    {
-        pixels.extend(tile.pixels(&read_tile(vram, tile.address)?));
+        .map(|tile| tile_pixels(tile, vram))
+        .collect::<Result<Vec<Vec<u8>>, Outcome>>()?
+        .concat())
+}
+
+fn tile_pixels(tile: &SpriteTile, vram: &[u16]) -> Result<Vec<u8>, Outcome> {
+    Ok(tile.pixels(&read_tile(vram, tile.address)?).collect())
+}
+
+fn standing_field(name: &str, bytes: Vec<u8>) -> Observation {
+    Observation {
+        field: format!("standing-body.{name}"),
+        bytes,
     }
-    Ok(pixels)
+}
+
+fn published_strip(
+    tiles: &[SpriteTile],
+    slot: &StripSlot,
+    vram: &[u16],
+) -> Result<Observation, Outcome> {
+    let StripRegion { field: name, base } = slot.region();
+    Ok(standing_field(name, published_pixels(tiles, base, vram)?))
 }
 
 struct StandingPictures {
@@ -391,26 +422,22 @@ fn observe(
     serviced: [Publication; 4],
     vram: &[u16],
 ) -> Result<Vec<Observation>, Outcome> {
-    let field = |name, bytes| Observation {
-        field: format!("standing-body.{name}"),
-        bytes,
-    };
     let prepared_tiles = pending.tiles(BODY_SLOTS);
     let published_tiles = published.tiles(BODY_SLOTS);
-    let mut observations = Vec::from([
-        field("pending-oam", pending.placements(BODY_SLOTS)),
+    let pictures = [
+        standing_field("pending-oam", pending.placements(BODY_SLOTS)),
         Observation::encoded(
             "standing-body.pending-strips",
             &prepared_pixels(&prepared_tiles, art),
         )?,
-        field("published-oam", published.placements(BODY_SLOTS)),
+        standing_field("published-oam", published.placements(BODY_SLOTS)),
         Observation::encoded("standing-body.publication", &serviced)?,
-    ]);
-    for slot in STRIP_SLOTS {
-        let StripRegion { field: name, base } = slot.region();
-        observations.push(field(name, published_pixels(&published_tiles, base, vram)?));
-    }
-    Ok(observations)
+    ];
+    let published_strips = STRIP_SLOTS
+        .iter()
+        .map(|slot| published_strip(&published_tiles, slot, vram))
+        .collect::<Result<Vec<Observation>, Outcome>>()?;
+    Ok(pictures.into_iter().chain(published_strips).collect())
 }
 
 pub(crate) fn actual(prod: &Production, out: &Output) -> Result<Vec<Observation>, Outcome> {

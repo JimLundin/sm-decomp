@@ -595,18 +595,29 @@ fn expected(
     writes: &[PresentedWrite],
     end: u64,
 ) -> Result<ExpectedTape, ProviderFault> {
-    let mut cuts = Vec::new();
-    for cut in &fixture.cuts {
-        let number = u64::try_from(cut.index).map_err(|_| ProviderFault::Admission("cut index"))?;
-        if number > end {
-            break;
-        }
-        cuts.push(TimedCut {
+    let cuts = fixture
+        .cuts
+        .iter()
+        .map_while(|cut| expected_timed(fixture, writes, end, cut).transpose())
+        .collect::<Result<Vec<TimedCut<ExpectedCut>>, ProviderFault>>()?;
+    Ok(ExpectedTape { cuts })
+}
+
+fn expected_timed(
+    fixture: &Fixture,
+    writes: &[PresentedWrite],
+    end: u64,
+    cut: &Cut,
+) -> Result<Option<TimedCut<ExpectedCut>>, ProviderFault> {
+    let number = u64::try_from(cut.index).map_err(|_| ProviderFault::Admission("cut index"))?;
+    if number > end {
+        Ok(None)
+    } else {
+        Ok(Some(TimedCut {
             number,
             value: expected_cut(fixture, writes, cut)?,
-        });
+        }))
     }
-    Ok(ExpectedTape { cuts })
 }
 
 fn projected_audio_observations(
@@ -620,43 +631,78 @@ fn expected_cut(
     writes: &[PresentedWrite],
     cut: &Cut,
 ) -> Result<ExpectedCut, ProviderFault> {
-    let published = |line: Line| {
-        fixture
-            .publications
-            .iter()
-            .filter(|publication| publication.line == line && publication.at <= cut.at)
-            .count()
-    };
-    let complete = published(Line::Group(SoundGroup::Contact));
-    let mut fields =
-        projected_audio_observations(&cut.fields).map_err(ProviderFault::Observation)?;
-    let semantic_count = fields.len();
-    let reply = |index: usize| match cut.replies.get(index) {
-        Some(&reply) => reply,
-        None => 0,
-    };
-    fields.push(Observation::quantity("audio.reply0", i64::from(reply(0))));
-    let mut replies = 1_usize;
-    for line in SoundGroup::IN_TURN_ORDER {
-        let index = slot(line);
-        if published(Line::Group(line)) == complete {
-            fields.push(Observation::quantity(
-                format!("audio.reply{index}"),
-                i64::from(reply(index)),
-            ));
-            replies = replies.saturating_add(1);
-        }
-        let written = request_byte(fixture, writes, cut.at, line)?;
-        fields.push(Observation::quantity(
-            format!("audio.request{index}"),
-            i64::from(written),
-        ));
-    }
+    let semantic = projected_audio_observations(&cut.fields).map_err(ProviderFault::Observation)?;
+    let semantic_count = semantic.len();
+    let lines = SoundGroup::IN_TURN_ORDER
+        .into_iter()
+        .map(|line| LineFields::read(fixture, writes, cut, line))
+        .collect::<Result<Vec<LineFields>, ProviderFault>>()?;
+    let replies = lines
+        .iter()
+        .filter(|line| line.reply.is_some())
+        .fold(1_usize, |count, _| count.saturating_add(1));
+    let fields = semantic
+        .into_iter()
+        .chain([Observation::quantity(
+            "audio.reply0",
+            i64::from(cut_reply(cut, 0)),
+        )])
+        .chain(lines.into_iter().flat_map(LineFields::observations))
+        .collect();
     Ok(ExpectedCut {
         fields,
         semantic_count,
         replies,
     })
+}
+
+fn published(fixture: &Fixture, at: Instant, line: Line) -> usize {
+    fixture
+        .publications
+        .iter()
+        .filter(|publication| publication.line == line && publication.at <= at)
+        .count()
+}
+
+fn cut_reply(cut: &Cut, index: usize) -> u8 {
+    match cut.replies.get(index) {
+        Some(&reply) => reply,
+        None => 0,
+    }
+}
+
+struct LineFields {
+    reply: Option<Observation>,
+    request: Observation,
+}
+
+impl LineFields {
+    fn read(
+        fixture: &Fixture,
+        writes: &[PresentedWrite],
+        cut: &Cut,
+        line: SoundGroup,
+    ) -> Result<Self, ProviderFault> {
+        let index = slot(line);
+        let complete = published(fixture, cut.at, Line::Group(SoundGroup::Contact));
+        let reply = if published(fixture, cut.at, Line::Group(line)) == complete {
+            Some(Observation::quantity(
+                format!("audio.reply{index}"),
+                i64::from(cut_reply(cut, index)),
+            ))
+        } else {
+            None
+        };
+        let written = request_byte(fixture, writes, cut.at, line)?;
+        Ok(Self {
+            reply,
+            request: Observation::quantity(format!("audio.request{index}"), i64::from(written)),
+        })
+    }
+
+    fn observations(self) -> Vec<Observation> {
+        self.reply.into_iter().chain([self.request]).collect()
+    }
 }
 
 fn request_byte(

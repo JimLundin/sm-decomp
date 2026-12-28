@@ -1,6 +1,6 @@
 use super::{
-    Appearance, AppearanceContent, Content, Frames, Outcome, actual, expected, input, seed,
-    sounds_waiting, validate_step,
+    Appearance, AppearanceContent, Content, Frames, actual, expected, input, seed, sounds_waiting,
+    validate_step,
 };
 use crate::replay::tests::write_word;
 
@@ -21,14 +21,16 @@ fn admission_ignores_animation_owned_outputs_but_rejects_producer_changes() {
         "validate_step(&prior, &current) must be accepted"
     );
     write_word(&mut current, 0x09a2, 8);
-    assert!(matches!(
+    assert_eq!(
         validate_step(&prior, &current),
-        Err(Outcome::Unsupported { .. })
-    ));
-    assert!(matches!(
+        Err(super::unsupported(
+            "appearance unchanged borrowed producers"
+        ))
+    );
+    assert_eq!(
         validate_step(&[], &[]),
-        Err(Outcome::DataFailure { .. })
-    ));
+        Err(crate::replay::data_failure(None, "appearance record word"))
+    );
 }
 
 use crate::replay::{cartridge, played, readers::record, row_cache};
@@ -144,10 +146,14 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
         mounted_content.appearance.get(to.figure),
         plain_content.appearance.get(to.figure)
     );
-    let mut wrong = pack.clone();
     for hold in [0, 11, 128, u8::MAX] {
-        let hold_edit = only_replacement_mut(&mut wrong);
-        hold_edit.hold = hold;
+        let wrong = with_replacements(
+            &pack,
+            [Replacement {
+                hold,
+                ..change.clone()
+            }],
+        );
         std::fs::write(&look, canonical::try_to_bytes(&wrong).unwrap().as_slice()).unwrap();
         assert_eq!(
             Production::load(&base, Some(&look)).err(),
@@ -161,16 +167,19 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
         .map(Step)
         .find(|&step| matches!(clip.at(step), Some(types::program::Step::Family(_))))
         .expect("imported standing clip has a control row");
-    let mut control = pack.clone();
-    let control_edit = only_replacement_mut(&mut control);
-    control_edit.target.step = row;
+    let installed_control = Replacement {
+        target: NamedStep {
+            step: row,
+            ..change.target.clone()
+        },
+        ..change.clone()
+    };
+    let control = with_replacements(&pack, [installed_control.clone()]);
     std::fs::write(&look, canonical::try_to_bytes(&control).unwrap().as_slice()).unwrap();
-    let [installed_control]: &[Replacement; 1] =
-        control.replacements.as_slice().try_into().unwrap();
     assert_eq!(
         Production::load(&base, Some(&look)).err(),
         Some(game::content::LoadFault::Look(Fault::ControlStep(
-            installed_control.target.clone()
+            installed_control.target
         )))
     );
     AppearanceInstallation {
@@ -179,39 +188,48 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
     }
 }
 
-fn only_replacement_mut(pack: &mut Pack) -> &mut Replacement {
-    let [replacement] = pack
-        .replacements
-        .as_mut_array::<1>()
-        .expect("expected exactly one appearance replacement");
-    replacement
+fn with_replacements<const N: usize>(pack: &Pack, replacements: [Replacement; N]) -> Pack {
+    Pack {
+        replacements: Vec::from(replacements),
+        ..pack.clone()
+    }
 }
 
 fn reject_pack_edits(run: &mut Production, pack: &Pack) {
     let before = run.clone();
-    let mut wrong = pack.clone();
-    let hold_edit = only_replacement_mut(&mut wrong);
-    let change = hold_edit.clone();
-    hold_edit.hold = 11;
+    let [change] = pack
+        .replacements
+        .as_array::<1>()
+        .expect("expected exactly one appearance replacement");
+    let changed_hold = with_replacements(
+        pack,
+        [Replacement {
+            hold: 11,
+            ..change.clone()
+        }],
+    );
     assert_eq!(
-        run.switch_look(Some(&wrong)),
+        run.switch_look(Some(&changed_hold)),
         Err(Fault::ChangedHold(change.target.clone()))
     );
-    let edit_to_reset = only_replacement_mut(&mut wrong);
-    *edit_to_reset = change.clone();
-    wrong.replacements.push(change.clone());
+    let duplicated = with_replacements(pack, [change.clone(), change.clone()]);
     assert_eq!(
-        run.switch_look(Some(&wrong)),
-        Err(Fault::Duplicate(change.target))
+        run.switch_look(Some(&duplicated)),
+        Err(Fault::Duplicate(change.target.clone()))
     );
-    let [picture_edit, _duplicate]: &mut [Replacement; 2] =
-        wrong.replacements.as_mut_slice().try_into().unwrap();
-    picture_edit.picture.figure = "missing".into();
+    let missing = Replacement {
+        picture: NamedStep {
+            figure: "missing".into(),
+            ..change.picture.clone()
+        },
+        ..change.clone()
+    };
+    let unknown = with_replacements(pack, [missing, change.clone()]);
     assert_eq!(
-        run.switch_look(Some(&wrong)),
+        run.switch_look(Some(&unknown)),
         Err(Fault::UnknownFigure("missing".into()))
     );
-    assert_eq!(*run, before, "a refused pack changed the admitted game");
+    assert_eq!(run, &before, "a refused pack changed the admitted game");
 }
 
 #[test]
