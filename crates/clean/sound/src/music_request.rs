@@ -808,7 +808,7 @@ impl MusicRequestState {
     fn offer_outside_demo(&mut self, request: PreparedMusicRequest) -> MusicOfferResult {
         let playable = self.0.playable_count();
         if playable == usize::from(CAPACITY) {
-            self.discard_waiting(MusicQueueSize::FULL.one_fewer());
+            self.0.discard_waiting(MusicQueueSize::FULL.one_fewer());
             MusicOfferResult::Lost
         } else {
             self.offer_with_room(request, playable)
@@ -825,7 +825,7 @@ impl MusicRequestState {
         {
             MusicOfferResult::Dropped
         } else {
-            self.take_a_place(request.waiting);
+            self.0.take_a_place(request.waiting);
             MusicOfferResult::Joined
         }
     }
@@ -855,12 +855,24 @@ impl MusicRequestState {
     pub fn service(&mut self) -> Option<MusicSelection> {
         match self.set_loading() {
             Some(_) => None,
-            None => self.count_active(),
+            None => self.0.count_active(),
         }
     }
 
+    pub fn complete_set_load(&mut self) -> Result<(), NoMusicSetLoading> {
+        let _ = self.set_loading().ok_or(NoMusicSetLoading)?;
+        self.0.finish_set_load();
+        Ok(())
+    }
+
+    pub const fn effect_step(&mut self) -> MusicEffects {
+        self.0.effect_step()
+    }
+}
+
+impl MusicRequestCheckpoint<SelectedMusic, MusicSetId, Option<SelectedTrack>> {
     fn count_active(&mut self) -> Option<MusicSelection> {
-        match self.0.active.take() {
+        match self.active.take() {
             Some(ActiveMusicChange::Counting { change, remaining }) => {
                 self.count_down(change, remaining)
             }
@@ -878,7 +890,7 @@ impl MusicRequestState {
     ) -> Option<MusicSelection> {
         match remaining.less_one() {
             Some(next) => {
-                self.0.active = Some(ActiveMusicChange::Counting {
+                self.active = Some(ActiveMusicChange::Counting {
                     change,
                     remaining: next,
                 });
@@ -891,16 +903,14 @@ impl MusicRequestState {
         }
     }
 
-    pub fn complete_set_load(&mut self) -> Result<(), NoMusicSetLoading> {
-        let _ = self.set_loading().ok_or(NoMusicSetLoading)?;
-        self.0.active = None;
-        self.0.hold = MusicEffectHold::FULL;
-        Ok(())
+    fn finish_set_load(&mut self) {
+        self.active = None;
+        self.hold = MusicEffectHold::FULL;
     }
 
-    pub const fn effect_step(&mut self) -> MusicEffects {
-        if let Some(left) = self.0.hold.less_one() {
-            self.0.hold = left;
+    const fn effect_step(&mut self) -> MusicEffects {
+        if let Some(left) = self.hold.less_one() {
+            self.hold = left;
             MusicEffects::Held
         } else {
             MusicEffects::Unheld
@@ -908,21 +918,20 @@ impl MusicRequestState {
     }
 
     fn take_a_place(&mut self, change: WaitingMusicChange<SelectedMusic>) {
-        self.0.left_behind = self.0.left_behind.one_fewer();
-        self.0.waiting.push_back(change);
-        if self.0.active.is_none() && self.0.waiting.len() == usize::from(CAPACITY) {
+        self.left_behind = self.left_behind.one_fewer();
+        self.waiting.push_back(change);
+        if self.active.is_none() && self.waiting.len() == usize::from(CAPACITY) {
             self.discard_waiting(MusicQueueSize::FULL);
         }
     }
 
     fn discard_waiting(&mut self, left_behind: MusicQueueSize) {
-        self.0.waiting.clear();
-        self.0.left_behind = left_behind;
+        self.waiting.clear();
+        self.left_behind = left_behind;
     }
 
     fn start_oldest(&mut self) {
-        self.0.active = self
-            .0
+        self.active = self
             .waiting
             .pop_front()
             .map(|oldest| ActiveMusicChange::Counting {
@@ -940,13 +949,13 @@ impl MusicRequestState {
     }
 
     fn track_takes_effect(&mut self, heard: Option<SelectedTrack>) {
-        self.0.track = heard;
-        self.0.hold = MusicEffectHold::FULL;
+        self.track = heard;
+        self.hold = MusicEffectHold::FULL;
         self.start_oldest();
     }
 
     fn set_takes_effect(&mut self, set: &MusicSetId) {
-        self.0.set = Some(set.clone());
-        self.0.active = Some(ActiveMusicChange::LoadingSet);
+        self.set = Some(set.clone());
+        self.active = Some(ActiveMusicChange::LoadingSet);
     }
 }
