@@ -2,6 +2,7 @@
 
 use super::{PictureScope, Selection, check_hall_publication, picture};
 use crate::replay::played::room;
+use crate::replay::played::rows::RowLocation;
 use crate::replay::{
     data_failure,
     played::{Run, rows::Turn, seed_controller, tests},
@@ -580,14 +581,9 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
             cut,
             place: place.borrowed(),
         };
-        let row = &place.row;
-        let local = place.local_cut;
-        let _ = turn.fields(&mut run).map_err(|error| {
-            tests::diagnostic(&format!(
-                "Blackout pair at {cut} ({row} {local}): {error:?}"
-            ));
-            error
-        })?;
+        let _ = turn
+            .fields(&mut run)
+            .inspect_err(|error| report_pair(cut, place.borrowed(), error))?;
         cursor.finish(current);
     }
     run.paired_gameplay = Some(Witness::new(&run, 442, None)?);
@@ -602,14 +598,10 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
             cut,
             place: place.borrowed(),
         };
-        let row = &place.row;
         let local = place.local_cut;
-        let _ = turn.fields(&mut run).map_err(|error| {
-            tests::diagnostic(&format!(
-                "Blackout pair at {cut} ({row} {local}): {error:?}"
-            ));
-            error
-        })?;
+        let _ = turn
+            .fields(&mut run)
+            .inspect_err(|error| report_pair(cut, place.borrowed(), error))?;
         if matches!(local, 200 | 239) {
             restore_front_pair(&mut run, cut)?;
         }
@@ -629,4 +621,11 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
     );
     assert_ne!(run.view()?.video.video.committed.brightness, initial_light);
     Ok(())
+}
+
+fn report_pair(cut: u64, place: RowLocation<&str>, error: &Outcome) {
+    tests::diagnostic(&format!(
+        "Blackout pair at {cut} ({} {}): {error:?}",
+        place.row, place.local_cut
+    ));
 }
