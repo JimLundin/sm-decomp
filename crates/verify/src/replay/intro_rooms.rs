@@ -503,6 +503,22 @@ enum ActorAdmission {
     Admitted,
 }
 
+struct InventoryRow {
+    field: &'static str,
+    address: usize,
+    value: u16,
+}
+
+impl InventoryRow {
+    const fn new(field: &'static str, address: usize, value: u16) -> Self {
+        Self {
+            field,
+            address,
+            value,
+        }
+    }
+}
+
 pub(crate) fn opening_fields(
     actors: &Actors,
     wram: &[u8],
@@ -547,29 +563,33 @@ pub(crate) fn opening_fields(
     let reserves = actors.reserves();
     let [owned_items, owned_beams] = game::exact::save_files::gear_words(&actors.owned);
     let [equipped_items, equipped_beams] = game::exact::save_files::gear_words(&actors.gear);
-    for (field, address, value) in [
-        ("intro-actor.current-energy", 0x09c2, health.count),
-        ("intro-actor.energy-capacity", 0x09c4, health.capacity),
-        ("intro-actor.current-missiles", 0x09c6, missiles.count),
-        ("intro-actor.missile-capacity", 0x09c8, missiles.capacity),
-        ("intro-actor.super-missiles", 0x09ca, super_missiles.count),
-        (
+    for InventoryRow {
+        field,
+        address,
+        value,
+    } in [
+        InventoryRow::new("intro-actor.current-energy", 0x09c2, health.count),
+        InventoryRow::new("intro-actor.energy-capacity", 0x09c4, health.capacity),
+        InventoryRow::new("intro-actor.current-missiles", 0x09c6, missiles.count),
+        InventoryRow::new("intro-actor.missile-capacity", 0x09c8, missiles.capacity),
+        InventoryRow::new("intro-actor.super-missiles", 0x09ca, super_missiles.count),
+        InventoryRow::new(
             "intro-actor.super-missile-capacity",
             0x09cc,
             super_missiles.capacity,
         ),
-        ("intro-actor.power-bombs", 0x09ce, power_bombs.count),
-        (
+        InventoryRow::new("intro-actor.power-bombs", 0x09ce, power_bombs.count),
+        InventoryRow::new(
             "intro-actor.power-bomb-capacity",
             0x09d0,
             power_bombs.capacity,
         ),
-        ("intro-actor.reserve-energy", 0x09d6, reserves.count),
-        ("intro-actor.reserve-capacity", 0x09d4, reserves.capacity),
-        ("intro-actor.owned-items", 0x09a4, owned_items),
-        ("intro-actor.equipped-items", 0x09a2, equipped_items),
-        ("intro-actor.owned-beams", 0x09a8, owned_beams),
-        ("intro-actor.equipped-beams", 0x09a6, equipped_beams),
+        InventoryRow::new("intro-actor.reserve-energy", 0x09d6, reserves.count),
+        InventoryRow::new("intro-actor.reserve-capacity", 0x09d4, reserves.capacity),
+        InventoryRow::new("intro-actor.owned-items", 0x09a4, owned_items),
+        InventoryRow::new("intro-actor.equipped-items", 0x09a2, equipped_items),
+        InventoryRow::new("intro-actor.owned-beams", 0x09a8, owned_beams),
+        InventoryRow::new("intro-actor.equipped-beams", 0x09a6, equipped_beams),
     ] {
         expected.push(quantity(field, i64::from(raw(address)?)));
         actual.push(quantity(field, i64::from(value)));
