@@ -291,17 +291,24 @@ fn motion(row: &RoomOrderVector, start: &PlayerStart, energy: WholeEnergy) -> Pl
         },
         ..moving
     };
-    let inputs = PlayerFrame {
-        held: if boosting {
-            types::button::RIGHT.union(types::button::RUN)
-        } else {
-            pressed
+    let inputs = motion_inputs(row, pressed, energy);
+    PlayerFixture {
+        state,
+        floor,
+        inputs,
+    }
+}
+
+fn motion_inputs(row: &RoomOrderVector, pressed: Buttons, energy: WholeEnergy) -> PlayerFrame {
+    PlayerFrame {
+        held: match row.boost {
+            Some(_) => types::button::RIGHT.union(types::button::RUN),
+            None => pressed,
         },
         pressed,
-        items: if boosting {
-            types::set_of([Item::SpeedBooster]).into()
-        } else {
-            types::Set::default().into()
+        items: match row.boost {
+            Some(_) => types::set_of([Item::SpeedBooster]).into(),
+            None => types::Set::default().into(),
         },
         parity: Parity::Even,
         liquid: Liquid::NONE,
@@ -317,18 +324,31 @@ fn motion(row: &RoomOrderVector, start: &PlayerStart, energy: WholeEnergy) -> Pl
         getaway_carry: ZERO,
         hit: None,
         energy,
-    };
-    PlayerFixture {
-        state,
-        floor,
-        inputs,
     }
 }
 
 fn hud_events(select: SelectButton, energy: WholeEnergy) -> Vec<hud::HudEvent> {
+    let art = plain_pictures();
+    let inputs = hud_inputs(select, energy);
+    let mut hud = HudState::before_new_file();
+    hud.frame_of_play(
+        HudContent {
+            look: HudLook {
+                rules: &hud::Rules::reference(),
+                pictures: &art,
+            },
+            map: &HerMap::default(),
+        },
+        &inputs,
+    )
+    .unwrap()
+    .events
+}
+
+fn plain_pictures() -> HudPictures {
     let picture = Picture::new(0).unwrap();
     let plain = Look::unflipped(picture);
-    let art = HudPictures {
+    HudPictures {
         blank: picture,
         digits: std::array::repeat(plain),
         full_tank: plain,
@@ -343,11 +363,13 @@ fn hud_events(select: SelectButton, energy: WholeEnergy) -> Vec<hud::HudEvent> {
         },
         map_blank: plain,
         diagonal: picture,
-    };
+    }
+}
+
+fn hud_inputs(select: SelectButton, energy: WholeEnergy) -> hud::FrameInputs {
     let mut counts = EnumMap::default();
     counts[Ammo::Missiles] = 1;
-    let zero_place = Pair { x: 0, y: 0 };
-    let inputs = hud::FrameInputs {
+    hud::FrameInputs {
         frame: FrameCount(0),
         stock_at_start: StockAtStart {
             counts,
@@ -359,30 +381,10 @@ fn hud_events(select: SelectButton, energy: WholeEnergy) -> Vec<hud::HudEvent> {
             cancel: CancelButton::NotPressed,
             facing: Facing::Right,
         },
-        mini_map: MiniMapInputs {
-            runs: MiniMapTurn::Held,
-            turned_on: MiniMapWake::Unchanged,
-            position: zero_place,
-            room: hud::Room {
-                cell: Pair { x: 0, y: 0 },
-                blocks: zero_place,
-            },
-            map_collected: AreaMap::Uncollected,
-        },
+        mini_map: quiet_mini_map(),
         mother_brain_falls: MotherBrainFall::NoFall,
         energy,
-        supplies: Supplies {
-            energy_capacity: WholeEnergy::new(99).unwrap(),
-            reserve: Reserve {
-                energy: WholeEnergy::ZERO,
-                capacity: WholeEnergy::ZERO,
-                mode: ReserveMode::NoTank,
-            },
-            ammunition: EnumMap::from_fn(|ammo| Stock {
-                count: counts[ammo],
-                capacity: counts[ammo],
-            }),
-        },
+        supplies: missile_supplies(counts),
         collected: if select == SelectButton::Pressed {
             Some(hud::Selectable::Ammo(Ammo::Missiles))
         } else {
@@ -396,20 +398,36 @@ fn hud_events(select: SelectButton, energy: WholeEnergy) -> Vec<hud::HudEvent> {
             start: None,
             finished: FinishedFrames(0),
         },
-    };
-    let mut hud = HudState::before_new_file();
-    hud.frame_of_play(
-        HudContent {
-            look: HudLook {
-                rules: &hud::Rules::reference(),
-                pictures: &art,
-            },
-            map: &HerMap::default(),
+    }
+}
+
+fn quiet_mini_map() -> MiniMapInputs {
+    let zero_place = Pair { x: 0, y: 0 };
+    MiniMapInputs {
+        runs: MiniMapTurn::Held,
+        turned_on: MiniMapWake::Unchanged,
+        position: zero_place,
+        room: hud::Room {
+            cell: Pair { x: 0, y: 0 },
+            blocks: zero_place,
         },
-        &inputs,
-    )
-    .unwrap()
-    .events
+        map_collected: AreaMap::Uncollected,
+    }
+}
+
+fn missile_supplies(counts: EnumMap<Ammo, u16>) -> Supplies {
+    Supplies {
+        energy_capacity: WholeEnergy::new(99).unwrap(),
+        reserve: Reserve {
+            energy: WholeEnergy::ZERO,
+            capacity: WholeEnergy::ZERO,
+            mode: ReserveMode::NoTank,
+        },
+        ammunition: EnumMap::from_fn(|ammo| Stock {
+            count: counts[ammo],
+            capacity: counts[ammo],
+        }),
+    }
 }
 
 fn ordinary(
@@ -661,30 +679,37 @@ fn supplied_room_sound_controls_visit_the_live_sender_in_play_order() {
                 assert_eq!(report, Err(reason), "{id}");
                 before
             }
-            None => {
-                let outcome = match report {
-                    Ok(completed_report) => completed_report,
-                    Err(error) => panic!("{id}: {error:?}"),
-                };
-                assert_eq!(receipt_rows(&outcome), row.offers, "{id}: ordered offers");
-                let writes = Vec::from_iter(
-                    SoundGroup::IN_TURN_ORDER
-                        .iter()
-                        .filter_map(|&group| outcome.writes[group].map(|write| (group, write))),
-                );
-                assert_eq!(writes, row.writes, "{id}: service writes");
-                let after = outcome.sender.into_state();
-                assert_eq!(
-                    after.current.sounds,
-                    row.permission_after.unwrap_or(before.current.sounds),
-                    "{id}: permission",
-                );
-                after
-            }
+            None => completed_state(row, report, &before),
         };
         assert_after(row, &after);
         let _ = previous.insert(id.clone(), after);
     }
+}
+
+fn completed_state(
+    row: &RoomOrderVector,
+    report: Result<RoomSoundReport, EffectRefusal>,
+    before: &SenderCheckpoint,
+) -> SenderCheckpoint {
+    let id = &row.id;
+    let outcome = match report {
+        Ok(completed_report) => completed_report,
+        Err(error) => panic!("{id}: {error:?}"),
+    };
+    assert_eq!(receipt_rows(&outcome), row.offers, "{id}: ordered offers");
+    let writes = Vec::from_iter(
+        SoundGroup::IN_TURN_ORDER
+            .iter()
+            .filter_map(|&group| outcome.writes[group].map(|write| (group, write))),
+    );
+    assert_eq!(writes, row.writes, "{id}: service writes");
+    let after = outcome.sender.into_state();
+    assert_eq!(
+        after.current.sounds,
+        row.permission_after.unwrap_or(before.current.sounds),
+        "{id}: permission",
+    );
+    after
 }
 
 fn actor_sound_moments(row: &mut RoomOrderVector) {
@@ -710,52 +735,57 @@ fn recorded_receipts_run_with_their_stated_owner_opportunities() {
         .into_iter()
         .filter(|row| row.source == Source::Recorded)
     {
-        let report = match row.id.as_str() {
+        match row.id.as_str() {
             "R-door-then-land" => {
                 row.actor_turn.push((CueId::Door, EffectOccasion::Usual));
                 row.touchdown = Some(CueId::Land);
-                ordinary(&row, &sender).unwrap()
+                assert_receipts(&row, &ordinary(&row, &sender).unwrap());
             }
             "R-warning-before-drawing" => {
                 row.low_energy = super::RoomEnergy::Low;
                 row.drew_end_of_spin = super::PlayerPicture::EndOfSpin;
-                ordinary(&row, &sender).unwrap()
+                assert_receipts(&row, &ordinary(&row, &sender).unwrap());
             }
             "R-door-quieting" => {
                 row.held_spin = Some(CueId::PlainSpin);
-                crossing(&row, PassageCut::FirstQuieting, &sender)
+                assert_receipts(&row, &crossing(&row, PassageCut::FirstQuieting, &sender));
             }
             "R-actor-sound-moments" => {
                 actor_sound_moments(&mut row);
-                let report = ordinary(&row, &sender).unwrap();
-                let cues: Vec<CueId> = report.offers.iter().map(|offer| offer.cue).collect();
-                assert_eq!(
-                    cues,
-                    [
-                        CueId::CeresBabyCry,
-                        CueId::RidleyRoar,
-                        CueId::TailSwish,
-                        CueId::CeresBabyCry,
-                        CueId::RidleyGetaway,
-                    ]
-                );
-                continue;
+                assert_actor_cues(&ordinary(&row, &sender).unwrap());
             }
             id => panic!("unrecognized recorded case {id}"),
-        };
+        }
+    }
+}
+
+fn assert_actor_cues(report: &RoomSoundReport) {
+    let cues: Vec<CueId> = report.offers.iter().map(|offer| offer.cue).collect();
+    assert_eq!(
+        cues,
+        [
+            CueId::CeresBabyCry,
+            CueId::RidleyRoar,
+            CueId::TailSwish,
+            CueId::CeresBabyCry,
+            CueId::RidleyGetaway,
+        ]
+    );
+}
+
+fn assert_receipts(row: &RoomOrderVector, report: &RoomSoundReport) {
+    assert_eq!(
+        receipt_rows(report),
+        row.offers,
+        "{}: ordered offers",
+        row.id
+    );
+    if let Some(permission) = row.permission_after {
         assert_eq!(
-            receipt_rows(&report),
-            row.offers,
-            "{}: ordered offers",
+            report.sender.state().current.sounds,
+            permission,
+            "{}: permission",
             row.id
         );
-        if let Some(permission) = row.permission_after {
-            assert_eq!(
-                report.sender.state().current.sounds,
-                permission,
-                "{}: permission",
-                row.id
-            );
-        }
     }
 }
