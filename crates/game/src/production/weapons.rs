@@ -1,6 +1,5 @@
 use super::{ProductionFault, Unsupported};
 use crate::{state::video::NmiBatch, weapons_projectiles_bridge::PowerContent};
-use projectiles as beam;
 use render::budget::{self, Pieces, Placing};
 use render::sprite::{self, SpriteDrawRequest, SpriteFrameOrder, SpriteLayer};
 use serde::{Deserialize, Serialize};
@@ -28,33 +27,33 @@ pub struct ActorOccurrence(pub usize);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DoorReceipt {
     pub opportunity: DoorOpportunity,
-    pub consumed: Option<beam::ShotSlot>,
+    pub consumed: Option<projectiles::ShotSlot>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WeaponsOutputs {
-    pub events: Vec<beam::Event>,
+    pub events: Vec<projectiles::Event>,
     pub contacts: Vec<DoorReceipt>,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Opportunity<'a> {
-    pub input: &'a beam::UpdateInput,
+    pub input: &'a projectiles::UpdateInput,
     pub world: &'a QuietBeamWorld,
     pub contacts: &'a [DoorOpportunity],
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct FlyingDraw<'a> {
-    pub phase: beam::FlickerPhase,
-    pub view: &'a beam::DrawView,
+    pub phase: projectiles::FlickerPhase,
+    pub view: &'a projectiles::DrawView,
     pub batch: &'a NmiBatch,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShotDrawingOutputs {
     pub weapons: WeaponsOutputs,
-    pub pictures: Vec<beam::PictureIntent>,
+    pub pictures: Vec<projectiles::PictureIntent>,
     pub first_sprite: u16,
     pub batch: NmiBatch,
 }
@@ -67,21 +66,21 @@ pub struct QuietBeamWorld {
 }
 
 struct ClearanceMotion {
-    velocity: types::Pair<beam::BeamSpeed>,
-    acceleration: beam::BeamSpeed,
+    velocity: types::Pair<projectiles::BeamSpeed>,
+    acceleration: projectiles::BeamSpeed,
 }
 
 struct ClearanceAxis {
     centre: u16,
-    radius: beam::Radius,
-    speed: beam::BeamSpeed,
+    radius: projectiles::Radius,
+    speed: projectiles::BeamSpeed,
     blocks: u16,
 }
 
 impl ClearanceAxis {
-    fn is_clear(&self, beam::BeamSpeed(acceleration): beam::BeamSpeed) -> bool {
-        let beam::BeamSpeed(speed) = self.speed;
-        let beam::Radius(radius) = self.radius;
+    fn is_clear(&self, projectiles::BeamSpeed(acceleration): projectiles::BeamSpeed) -> bool {
+        let projectiles::BeamSpeed(speed) = self.speed;
+        let projectiles::Radius(radius) = self.radius;
         let travel = u32::from(speed.unsigned_abs())
             .saturating_add(u32::from(acceleration.unsigned_abs()))
             .min(u32::from(i16::MIN.unsigned_abs()))
@@ -117,14 +116,17 @@ impl QuietBeamWorld {
     pub fn missile_point(
         &self,
         centre: types::Pair<u16>,
-    ) -> Result<beam::ContactResponse, ProductionFault> {
+    ) -> Result<projectiles::ContactResponse, ProductionFault> {
         self.response(types::Pair {
             x: centre.x / BLOCK_PIXELS,
             y: centre.y / BLOCK_PIXELS,
         })
     }
 
-    fn response(&self, cell: types::Pair<u16>) -> Result<beam::ContactResponse, ProductionFault> {
+    fn response(
+        &self,
+        cell: types::Pair<u16>,
+    ) -> Result<projectiles::ContactResponse, ProductionFault> {
         if cell.y >= self.height || cell.x >= self.width {
             return Err(unsupported(Unsupported::BeamContinuation));
         }
@@ -134,8 +136,8 @@ impl QuietBeamWorld {
             .and_then(|index| self.cells.get(index))
             .ok_or_else(|| unsupported(Unsupported::BeamContinuation))?;
         match block {
-            data::level::BlockKind::Air(_) => Ok(beam::ContactResponse::Passes),
-            data::level::BlockKind::Solid(_) => Ok(beam::ContactResponse::Blocks),
+            data::level::BlockKind::Air(_) => Ok(projectiles::ContactResponse::Passes),
+            data::level::BlockKind::Solid(_) => Ok(projectiles::ContactResponse::Blocks),
             data::level::BlockKind::Slope(_)
             | data::level::BlockKind::SpikeAir(_)
             | data::level::BlockKind::SpecialAir(_)
@@ -157,7 +159,7 @@ impl QuietBeamWorld {
 
     fn validate_room(
         &self,
-        beam::RoomScreens(room): beam::RoomScreens,
+        projectiles::RoomScreens(room): projectiles::RoomScreens,
     ) -> Result<(), ProductionFault> {
         if room.x.checked_mul(BLOCKS_PER_SCREEN) != Some(self.width)
             || room.y.checked_mul(BLOCKS_PER_SCREEN) != Some(self.height)
@@ -171,13 +173,13 @@ impl QuietBeamWorld {
     fn check_clearance(
         &self,
         centre: types::Pair<u16>,
-        radius: types::Pair<beam::Radius>,
+        radius: types::Pair<projectiles::Radius>,
         ClearanceMotion {
             velocity,
             acceleration,
         }: ClearanceMotion,
     ) -> Result<(), ProductionFault> {
-        let beam::Radius(radius_limit) = largest_radius(radius.x, radius.y);
+        let projectiles::Radius(radius_limit) = largest_radius(radius.x, radius.y);
         if radius_limit > MAX_SAFE_RADIUS {
             return Err(unsupported(Unsupported::BeamSpan));
         }
@@ -204,11 +206,15 @@ impl QuietBeamWorld {
 
     fn check_shots(
         &self,
-        state: &beam::State,
-        largest: types::Pair<beam::Radius>,
-        acceleration: beam::BeamSpeed,
+        state: &projectiles::State,
+        largest: types::Pair<projectiles::Radius>,
+        acceleration: projectiles::BeamSpeed,
     ) -> Result<(), ProductionFault> {
-        for body in state.slots.values().filter_map(beam::ShotState::body) {
+        for body in state
+            .slots
+            .values()
+            .filter_map(projectiles::ShotState::body)
+        {
             let radius = types::Pair {
                 x: largest_radius(largest.x, body.radius.x),
                 y: largest_radius(largest.y, body.radius.y),
@@ -226,41 +232,44 @@ impl QuietBeamWorld {
     }
 }
 
-fn largest_radius(beam::Radius(a): beam::Radius, beam::Radius(b): beam::Radius) -> beam::Radius {
-    beam::Radius(a.max(b))
+fn largest_radius(
+    projectiles::Radius(a): projectiles::Radius,
+    projectiles::Radius(b): projectiles::Radius,
+) -> projectiles::Radius {
+    projectiles::Radius(a.max(b))
 }
 
 const fn unsupported(reason: Unsupported) -> ProductionFault {
     ProductionFault::Unsupported(reason)
 }
 
-impl beam::World for &QuietBeamWorld {
+impl projectiles::World for &QuietBeamWorld {
     type Refusal = ProductionFault;
 
     fn contact_point(
         &mut self,
-        _slot: beam::ShotSlot,
+        _slot: projectiles::ShotSlot,
         _centre: types::Pair<u16>,
-    ) -> Result<beam::ContactResponse, ProductionFault> {
+    ) -> Result<projectiles::ContactResponse, ProductionFault> {
         Err(unsupported(Unsupported::BeamContinuation))
     }
 
     fn contact_cell(
         &mut self,
-        contact: &beam::Contact,
+        contact: &projectiles::Contact,
         ordinal: u16,
-    ) -> Result<beam::ContactResponse, ProductionFault> {
+    ) -> Result<projectiles::ContactResponse, ProductionFault> {
         let perpendicular = (contact.perpendicular_start / BLOCK_PIXELS)
             .checked_add(ordinal)
             .filter(|_| ordinal < contact.cell_count)
             .ok_or_else(|| unsupported(Unsupported::BeamContinuation))?;
         let along = contact.leading_boundary / BLOCK_PIXELS;
         let cell = match contact.axis {
-            beam::Axis::Horizontal => types::Pair {
+            projectiles::Axis::Horizontal => types::Pair {
                 x: along,
                 y: perpendicular,
             },
-            beam::Axis::Vertical => types::Pair {
+            projectiles::Axis::Vertical => types::Pair {
                 x: perpendicular,
                 y: along,
             },
@@ -270,10 +279,10 @@ impl beam::World for &QuietBeamWorld {
 }
 
 pub(super) fn advance(
-    state: &mut beam::State,
+    state: &mut projectiles::State,
     (shot, drawing): (Opportunity<'_>, Option<FlyingDraw<'_>>),
     content: &PowerContent,
-    rules: beam::Rules,
+    rules: projectiles::Rules,
 ) -> Result<(WeaponsOutputs, Option<FlyingPicture>), ProductionFault> {
     let mut owner = ShotOwner {
         state,
@@ -296,16 +305,16 @@ pub(super) fn advance(
 }
 
 pub(super) struct FlyingPicture {
-    pub pictures: Vec<beam::PictureIntent>,
+    pub pictures: Vec<projectiles::PictureIntent>,
     pub first_sprite: u16,
     pub batch: NmiBatch,
 }
 
 struct ShotOwner<'state, 'input> {
-    state: &'state mut beam::State,
+    state: &'state mut projectiles::State,
     shot: Opportunity<'input>,
     content: &'state PowerContent,
-    rules: beam::Rules,
+    rules: projectiles::Rules,
 }
 
 impl<'input> play::ShotOwner for ShotOwner<'_, 'input> {
@@ -315,7 +324,7 @@ impl<'input> play::ShotOwner for ShotOwner<'_, 'input> {
     type DrawOutput = FlyingPicture;
     type Refusal = ProductionFault;
 
-    fn update(&mut self) -> Result<Vec<beam::Event>, Self::Refusal> {
+    fn update(&mut self) -> Result<Vec<projectiles::Event>, Self::Refusal> {
         update(self.state, self.shot, self.content, self.rules)
     }
 
@@ -329,11 +338,11 @@ impl<'input> play::ShotOwner for ShotOwner<'_, 'input> {
 }
 
 fn update(
-    state: &mut beam::State,
+    state: &mut projectiles::State,
     shot: Opportunity<'_>,
     content: &PowerContent,
-    rules: beam::Rules,
-) -> Result<Vec<beam::Event>, ProductionFault> {
+    rules: projectiles::Rules,
+) -> Result<Vec<projectiles::Event>, ProductionFault> {
     let Opportunity {
         input, mut world, ..
     } = shot;
@@ -346,9 +355,10 @@ fn update(
     if input.mode == types::weapons::UpdateMode::CannonAndShots
         && input.clock.running()
         && input.cannon.is_firing()
-        && let Some((heading, beam::SamusCentre(centre))) = beam::cannon_origin(&input.cannon)
+        && let Some((heading, projectiles::SamusCentre(centre))) =
+            projectiles::cannon_origin(&input.cannon)
     {
-        let speed = beam::inherited_motion(heading, input.inheritance);
+        let speed = projectiles::inherited_motion(heading, input.inheritance);
         world.check_clearance(
             centre,
             largest,
@@ -358,9 +368,9 @@ fn update(
             },
         )?;
     }
-    let events = beam::BeamTurn::new(input, content.model(), rules, &mut world)
+    let events = projectiles::BeamTurn::new(input, content.model(), rules, &mut world)
         .update(state)
-        .map_err(beam::ContactRefusal::into_reason)?;
+        .map_err(projectiles::ContactRefusal::into_reason)?;
     content
         .validate_state(state)
         .map_err(ProductionFault::Weapons)?;
@@ -368,7 +378,7 @@ fn update(
     Ok(events)
 }
 
-pub(super) fn contact(state: &mut beam::State, opportunity: DoorOpportunity) -> DoorReceipt {
+pub(super) fn contact(state: &mut projectiles::State, opportunity: DoorOpportunity) -> DoorReceipt {
     DoorReceipt {
         opportunity,
         consumed: state.contact_door(opportunity.conditions, opportunity.door),
@@ -376,12 +386,12 @@ pub(super) fn contact(state: &mut beam::State, opportunity: DoorOpportunity) -> 
 }
 
 fn draw_flying(
-    state: &beam::State,
+    state: &projectiles::State,
     content: &PowerContent,
     drawing: FlyingDraw<'_>,
 ) -> Result<FlyingPicture, ProductionFault> {
-    let beam::PictureIntents { flying, impact } =
-        beam::pictures(state, drawing.phase, drawing.view);
+    let projectiles::PictureIntents { flying, impact } =
+        projectiles::pictures(state, drawing.phase, drawing.view);
     if !impact.is_empty() {
         return Err(unsupported(Unsupported::BeamDrawing));
     }

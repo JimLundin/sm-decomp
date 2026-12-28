@@ -412,7 +412,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         .enumerate()
         .filter(|&(at, entry)| map.iter().position(|first| first.key == entry.key) == Some(at))
         .map(|(_, entry)| entry.key)
-        .collect::<Vec<_>>();
+        .collect::<Vec<player::pose::Pose>>();
     let rooms = rooms();
     Content {
         effect_bank: room_bank(),

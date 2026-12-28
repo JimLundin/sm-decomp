@@ -68,7 +68,7 @@ fn check_rejected_pitch(
     let mut bytes = saved.state.into_vec();
     let alternate_bytes = alternate_save.state.as_slice();
     assert_eq!(bytes.len(), alternate_bytes.len());
-    let changes: Vec<_> = bytes
+    let changes: Vec<PitchByte> = bytes
         .iter()
         .zip(alternate_bytes)
         .enumerate()

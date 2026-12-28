@@ -14,7 +14,7 @@ use actors::shaft::rotation::{
 };
 use rooms::shaft_entry::state::RoomView;
 use types::ceres_shaft::ShaftView;
-use types::{Pair, Parts as _, Side, VerticalSpeed};
+use types::{Pair, Parts, Side, VerticalSpeed};
 
 mod burst;
 pub(super) mod composition;

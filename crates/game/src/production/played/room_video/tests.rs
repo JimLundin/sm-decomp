@@ -1,7 +1,7 @@
 use super::{
     BackScroll, BackgroundPicture, DoorEnemyTiles, EnemySheets, EnemyStaging, EnemyTilePatch,
-    Fault, PassagePublication, Platform, Room, RoomRegion, RoomTarget, RoomVideo, StandardGraphics,
-    StandardObjects, TileSheet, VramTransfer, place, room_region,
+    Fault, PassagePublication, Platform, Room, RoomRegion, RoomTarget, RoomVideo, StandardObjects,
+    TileSheet, VramTransfer, place, room_region,
 };
 use crate::exact::enemy_tiles::{ENEMY_SHEET_BYTES, ENEMY_UPLOAD_BYTES};
 use crate::exact::vram_map::index;
@@ -46,7 +46,7 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
         [0; TILE_SIDE],
         [0; TILE_SIDE],
     ]);
-    let graphics = StandardGraphics {
+    let graphics = data::assets::landing_site::Graphics {
         background: TileSheet(vec![Tile([[1; TILE_SIDE]; TILE_SIDE]); BACKGROUND_TILES]),
         sprites: sprites_with_first(first_sprite),
         fills: Fills {

@@ -6,7 +6,7 @@ use core::ops::Range;
 use actors::bosses::ridley::picture::{HisPicture, RoomAsDrawn, SideDraws};
 use actors::population::roster::{RoomActor, StationActors};
 use render::sprite::{SpriteDrawRequest, SpriteRequestIndex};
-use types::{Pair, Parts as _, Position, Px};
+use types::{Pair, Parts, Position, Px};
 
 use super::{Content, Fault, State, station::Enemies};
 use crate::state::video::NmiBatch;

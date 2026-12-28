@@ -13,7 +13,6 @@ use actors::bosses::ridley::flyby::GetawayView;
 use actors::shaft::look::AlternatingLook;
 use data::assets::actors::{DoorEnemyTiles, EnemySheets, EnemyTilePatch};
 use data::assets::art::TileSheet;
-use data::assets::landing_site::Graphics as StandardGraphics;
 use data::assets::ridley_flyby;
 use data::assets::shaft::Shaft;
 use render::level_lines::{BackScroll, BackgroundPicture};
@@ -197,13 +196,16 @@ impl RoomVideo {
     }
 
     #[must_use]
-    pub fn standard_graphics(&mut self, graphics: &StandardGraphics) -> Option<()> {
+    pub fn standard_graphics(
+        &mut self,
+        graphics: &data::assets::landing_site::Graphics,
+    ) -> Option<()> {
         self.prepare_display_graphics(graphics, super::RoomDisplay::Encode)
     }
 
     pub(super) fn prepare_display_graphics(
         &mut self,
-        graphics: &StandardGraphics,
+        graphics: &data::assets::landing_site::Graphics,
         display: super::RoomDisplay,
     ) -> Option<()> {
         if self.standard_objects.is_some() {

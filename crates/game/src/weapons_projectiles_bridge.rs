@@ -1,10 +1,9 @@
 use crate::intent::SpriteDraw;
-use data::assets::projectile as asset;
+use data::assets::projectile;
 use data::assets::samus::{SpriteId, SpriteSheet, map};
 use data::pose::PoseId;
 use data::spritemap::Spritemap;
 use enum_map::EnumMap;
-use projectiles as beam;
 use types::Pair;
 use types::weapons::FiringDirection;
 
@@ -20,11 +19,11 @@ pub enum Fault {
 
 #[derive(serde::Serialize, Clone, Debug)]
 pub struct PowerContent {
-    assets: asset::Content,
+    assets: projectile::Content,
     #[serde(skip)]
-    model: beam::PowerBeam,
+    model: projectiles::PowerBeam,
     #[serde(skip)]
-    largest_radius: Pair<beam::Radius>,
+    largest_radius: Pair<projectiles::Radius>,
 }
 impl PartialEq for PowerContent {
     fn eq(&self, other: &Self) -> bool {
@@ -34,28 +33,30 @@ impl PartialEq for PowerContent {
 impl Eq for PowerContent {}
 
 impl PowerContent {
-    pub fn new(assets: asset::Content) -> Result<Self, Fault> {
+    pub fn new(assets: projectile::Content) -> Result<Self, Fault> {
         let source = &assets.power;
         let trail = |id| power_appearance(&source.trails, id);
-        let clips = asset::FLIGHT_HEADINGS
+        let clips = projectile::FLIGHT_HEADINGS
             .into_iter()
-            .map(asset::ClipId::Flight)
-            .chain([asset::ClipId::Impact])
+            .map(projectile::ClipId::Flight)
+            .chain([projectile::ClipId::Impact])
             .map(|kind| {
                 let clip = projectile_clip(source.clip(kind), &source.sheet, trail)?;
-                Ok((beam::ClipId::PowerBeam(kind), clip))
+                Ok((projectiles::ClipId::PowerBeam(kind), clip))
             })
-            .collect::<Result<_, Fault>>()?;
-        let model = beam::PowerBeam {
+            .collect::<Result<projectiles::ClipLibrary, Fault>>()?;
+        let model = projectiles::PowerBeam {
             damage: source.damage,
-            flying_clips: EnumMap::from_fn(|h| beam::ClipId::PowerBeam(asset::ClipId::Flight(h))),
-            impact_clip: beam::ClipId::PowerBeam(asset::ClipId::Impact),
+            flying_clips: EnumMap::from_fn(|h| {
+                projectiles::ClipId::PowerBeam(projectile::ClipId::Flight(h))
+            }),
+            impact_clip: projectiles::ClipId::PowerBeam(projectile::ClipId::Impact),
             clips,
         };
         let largest_radius = model.clips.values().flat_map(|clip| &clip.frames).fold(
             Pair {
-                x: beam::Radius(0),
-                y: beam::Radius(0),
+                x: projectiles::Radius(0),
+                y: projectiles::Radius(0),
             },
             |largest, frame| largest_radii(largest, frame.radius),
         );
@@ -66,14 +67,14 @@ impl PowerContent {
         })
     }
 
-    pub(crate) const fn largest_radius(&self) -> Pair<beam::Radius> {
+    pub(crate) const fn largest_radius(&self) -> Pair<projectiles::Radius> {
         self.largest_radius
     }
-    pub fn validate_state(&self, state: &beam::State) -> Result<(), Fault> {
+    pub fn validate_state(&self, state: &projectiles::State) -> Result<(), Fault> {
         if state
             .exhaust
             .iter()
-            .any(|puff| !matches!(puff, beam::ExhaustSlot::Free))
+            .any(|puff| !matches!(puff, projectiles::ExhaustSlot::Free))
         {
             return Err(Fault::Applicability);
         }
@@ -83,31 +84,31 @@ impl PowerContent {
         let flying = state
             .slots
             .values()
-            .find(|shot| matches!(shot, beam::ShotState::Flying { .. }));
-        if let (beam::ShotCount(0), Some(_)) = (state.count, flying) {
+            .find(|shot| matches!(shot, projectiles::ShotState::Flying { .. }));
+        if let (projectiles::ShotCount(0), Some(_)) = (state.count, flying) {
             return Err(Fault::Applicability);
         }
         Ok(())
     }
 
-    fn validate_shot(&self, shot: &beam::ShotState) -> Result<(), Fault> {
+    fn validate_shot(&self, shot: &projectiles::ShotState) -> Result<(), Fault> {
         match shot {
-            beam::ShotState::Flying { body, .. } => {
+            projectiles::ShotState::Flying { body, .. } => {
                 self.validate_shot_body(body, self.model.flying_clips[body.heading])
             }
-            beam::ShotState::Impact { body } => {
+            projectiles::ShotState::Impact { body } => {
                 self.validate_shot_body(body, self.model.impact_clip)
             }
-            beam::ShotState::Free { .. } => Ok(()),
+            projectiles::ShotState::Free { .. } => Ok(()),
         }
     }
 
     fn validate_shot_body(
         &self,
-        body: &beam::ShotBody,
-        expected: beam::ClipId,
+        body: &projectiles::ShotBody,
+        expected: projectiles::ClipId,
     ) -> Result<(), Fault> {
-        if body.kind != beam::ShotKind::Beam {
+        if body.kind != projectiles::ShotKind::Beam {
             return Err(Fault::Applicability);
         }
         if body.clip != expected {
@@ -126,19 +127,19 @@ impl PowerContent {
         Ok(())
     }
 
-    fn trail(&self, id: beam::TrailAppearanceId) -> Result<asset::TrailOffsets, Fault> {
-        let beam::TrailAppearanceId::PowerBeam(beam::PowerTrailId(index)) = id else {
+    fn trail(&self, id: projectiles::TrailAppearanceId) -> Result<projectile::TrailOffsets, Fault> {
+        let projectiles::TrailAppearanceId::PowerBeam(projectiles::PowerTrailId(index)) = id else {
             return Err(Fault::Trail);
         };
         match self.assets.power.trails.get(usize::from(index)) {
-            Some(&asset::TrailAppearance::PowerBeam(offsets)) => Ok(offsets),
-            Some(asset::TrailAppearance::Inactive) | None => Err(Fault::Trail),
+            Some(&projectile::TrailAppearance::PowerBeam(offsets)) => Ok(offsets),
+            Some(projectile::TrailAppearance::Inactive) | None => Err(Fault::Trail),
         }
     }
 
     pub(crate) fn flying_art(
         &self,
-        pictures: &[beam::PictureIntent],
+        pictures: &[projectiles::PictureIntent],
     ) -> Result<Vec<PlacedSprite<'_>>, Fault> {
         pictures
             .iter()
@@ -147,11 +148,11 @@ impl PowerContent {
     }
 
     #[must_use]
-    pub const fn model(&self) -> &beam::PowerBeam {
+    pub const fn model(&self) -> &projectiles::PowerBeam {
         &self.model
     }
 
-    pub fn muzzle(&self, pose: PoseId) -> Result<beam::Muzzle, Fault> {
+    pub fn muzzle(&self, pose: PoseId) -> Result<projectiles::Muzzle, Fault> {
         let key = map::MAP
             .iter()
             .find(|entry| entry.id == pose)
@@ -160,9 +161,9 @@ impl PowerContent {
         self.muzzle_for(key)
     }
 
-    pub fn muzzle_for(&self, pose: player::pose::Pose) -> Result<beam::Muzzle, Fault> {
+    pub fn muzzle_for(&self, pose: player::pose::Pose) -> Result<projectiles::Muzzle, Fault> {
         let muzzle = self.assets.muzzle(pose).ok_or(Fault::Muzzle)?;
-        Ok(beam::Muzzle {
+        Ok(projectiles::Muzzle {
             aim: muzzle.aim,
             lift: u64::from(muzzle.lift),
             stationary: model_offsets(&muzzle.stationary),
@@ -172,10 +173,12 @@ impl PowerContent {
 }
 
 pub(crate) fn projectile_clip(
-    clip: &asset::Clip,
+    clip: &projectile::Clip,
     sheet: &SpriteSheet,
-    mut trail: impl FnMut(asset::TrailAppearanceId) -> Result<Option<beam::TrailAppearanceId>, Fault>,
-) -> Result<beam::Clip, Fault> {
+    mut trail: impl FnMut(
+        projectile::TrailAppearanceId,
+    ) -> Result<Option<projectiles::TrailAppearanceId>, Fault>,
+) -> Result<projectiles::Clip, Fault> {
     if clip.frames.is_empty() {
         return Err(Fault::Content);
     }
@@ -186,16 +189,16 @@ pub(crate) fn projectile_clip(
             let SpriteId(picture) = frame.picture;
             let _ = sheet.sprite(frame.picture).ok_or(Fault::Picture)?;
             let trail_appearance = trail(frame.trail_appearance)?;
-            Ok(beam::Frame {
+            Ok(projectiles::Frame {
                 hold: frame.hold,
-                picture: beam::PictureId(picture),
+                picture: projectiles::PictureId(picture),
                 radius: frame.radius,
                 trail_appearance,
             })
         })
-        .collect::<Result<Vec<_>, Fault>>()?;
+        .collect::<Result<Vec<projectiles::Frame>, Fault>>()?;
     if clip.end.fits(frames.len()) {
-        Ok(beam::Clip {
+        Ok(projectiles::Clip {
             frames,
             ending: clip.end,
         })
@@ -205,20 +208,22 @@ pub(crate) fn projectile_clip(
 }
 
 fn power_appearance(
-    trails: &[asset::TrailAppearance],
-    id: asset::TrailAppearanceId,
-) -> Result<Option<beam::TrailAppearanceId>, Fault> {
-    let asset::TrailAppearanceId(index) = id;
+    trails: &[projectile::TrailAppearance],
+    id: projectile::TrailAppearanceId,
+) -> Result<Option<projectiles::TrailAppearanceId>, Fault> {
+    let projectile::TrailAppearanceId(index) = id;
     let trail = trails.get(usize::from(index)).ok_or(Fault::Trail)?;
     Ok(match trail {
-        asset::TrailAppearance::PowerBeam(_) => Some(beam::TrailAppearanceId::PowerBeam(id)),
-        asset::TrailAppearance::Inactive => None,
+        projectile::TrailAppearance::PowerBeam(_) => {
+            Some(projectiles::TrailAppearanceId::PowerBeam(id))
+        }
+        projectile::TrailAppearance::Inactive => None,
     })
 }
 
 pub(crate) fn draw_pictures(
     sheet: &SpriteSheet,
-    pictures: &[beam::PictureIntent],
+    pictures: &[projectiles::PictureIntent],
 ) -> Result<SpriteDraw, Fault> {
     let mut draw = SpriteDraw::default();
     for intent in pictures {
@@ -228,7 +233,10 @@ pub(crate) fn draw_pictures(
     Ok(draw)
 }
 
-fn sprite(sheet: &SpriteSheet, beam::PictureId(id): beam::PictureId) -> Result<&Spritemap, Fault> {
+fn sprite(
+    sheet: &SpriteSheet,
+    projectiles::PictureId(id): projectiles::PictureId,
+) -> Result<&Spritemap, Fault> {
     sheet.sprite(SpriteId(id)).ok_or(Fault::Picture)
 }
 
@@ -238,7 +246,7 @@ pub(crate) struct PlacedSprite<'a> {
 }
 
 impl<'a> PlacedSprite<'a> {
-    fn bind(sheet: &'a SpriteSheet, intent: &beam::PictureIntent) -> Result<Self, Fault> {
+    fn bind(sheet: &'a SpriteSheet, intent: &projectiles::PictureIntent) -> Result<Self, Fault> {
         Ok(Self {
             map: sprite(sheet, intent.picture)?,
             screen: signed_point(intent.screen),
@@ -246,7 +254,7 @@ impl<'a> PlacedSprite<'a> {
     }
 }
 
-const fn signed_point(beam::ScreenCentre(point): beam::ScreenCentre) -> Pair<i16> {
+const fn signed_point(projectiles::ScreenCentre(point): projectiles::ScreenCentre) -> Pair<i16> {
     Pair {
         x: point.x.cast_signed(),
         y: point.y.cast_signed(),
@@ -260,32 +268,32 @@ fn wide_point(point: Pair<i16>) -> Pair<i32> {
     }
 }
 
-pub(crate) fn screen_point(screen: beam::ScreenCentre) -> Pair<i32> {
+pub(crate) fn screen_point(screen: projectiles::ScreenCentre) -> Pair<i32> {
     wide_point(signed_point(screen))
 }
 
 fn largest_radii(
     Pair {
-        x: beam::Radius(widest),
-        y: beam::Radius(tallest),
-    }: Pair<beam::Radius>,
+        x: projectiles::Radius(widest),
+        y: projectiles::Radius(tallest),
+    }: Pair<projectiles::Radius>,
     Pair {
-        x: beam::Radius(width),
-        y: beam::Radius(height),
-    }: Pair<beam::Radius>,
-) -> Pair<beam::Radius> {
+        x: projectiles::Radius(width),
+        y: projectiles::Radius(height),
+    }: Pair<projectiles::Radius>,
+) -> Pair<projectiles::Radius> {
     Pair {
-        x: beam::Radius(widest.max(width)),
-        y: beam::Radius(tallest.max(height)),
+        x: projectiles::Radius(widest.max(width)),
+        y: projectiles::Radius(tallest.max(height)),
     }
 }
 
 fn model_offsets(
-    values: &EnumMap<FiringDirection, asset::Offset>,
-) -> EnumMap<FiringDirection, beam::Offset> {
+    values: &EnumMap<FiringDirection, projectile::Offset>,
+) -> EnumMap<FiringDirection, projectiles::Offset> {
     EnumMap::from_fn(|heading| {
         let offset = values[heading];
-        beam::Offset {
+        projectiles::Offset {
             x: i64::from(offset.x),
             y: i64::from(offset.y),
         }

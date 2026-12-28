@@ -23,7 +23,7 @@ use play::{
 };
 use render::Palettes;
 use session::progress::Progress;
-use types::{Hit, Pair, Parts as _, Position};
+use types::{Hit, Pair, Parts, Position};
 
 pub(super) fn progress_at(stage: Stage, progress: &Progress) -> StationProgress {
     StationProgress {
