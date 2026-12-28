@@ -3,7 +3,7 @@ use actors::colour::PaletteOwners;
 use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
 use actors::population::roster::{RoomActor, StationActor, StationProgress};
 use actors::population::stage::{ColourSet, Stage};
-use actors::vent::VentPhase;
+use actors::vent::{FirstPuffWait, VentPhase};
 use actors::{PopulationPlacement, answer_population};
 use enum_map::EnumMap;
 use play::{LoadedPassageRoom, RoomSequences, passage_load_handoff};
@@ -119,14 +119,49 @@ enum PhaseName {
 
 impl PhaseName {
     fn check(self, stage: &Passage, n: Option<u8>, id: &str) {
-        let actual = match (self, stage.phase) {
-            (Self::Building, Phase::BUILDING)
-            | (Self::SettingOff, Phase::BeforeTheSlide(WorkFrames::HIGHEST)) => None,
-            (Self::Arriving, Phase::Arriving { n: frame, .. }) => Some(frame.get()),
-            (Self::Landing, Phase::Landing(frame)) => Some(frame.get()),
-            (expected, phase) => panic!("{id}: expected {expected:?}, got {phase:?}"),
-        };
-        assert_eq!(actual, n, "{id}: {self:?} work");
+        let phase = stage.phase;
+        let observed = ObservedPhase::of(phase);
+        assert_eq!(
+            observed.map(|seen| seen.name),
+            Some(self),
+            "{id}: expected {self:?}, got {phase:?}"
+        );
+        assert_eq!(observed.and_then(|seen| seen.n), n, "{id}: {self:?} work");
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ObservedPhase {
+    name: PhaseName,
+    n: Option<u8>,
+}
+
+impl ObservedPhase {
+    const fn of(phase: Phase) -> Option<Self> {
+        match phase {
+            Phase::BUILDING => Some(Self::without_work(PhaseName::Building)),
+            Phase::BeforeTheSlide(WorkFrames::HIGHEST) => {
+                Some(Self::without_work(PhaseName::SettingOff))
+            }
+            Phase::Arriving { n: frame, .. } => {
+                Some(Self::working(PhaseName::Arriving, frame.get()))
+            }
+            Phase::Landing(frame) => Some(Self::working(PhaseName::Landing, frame.get())),
+            Phase::BeforeTheSlide(_)
+            | Phase::Brightening(_)
+            | Phase::Darkening(_)
+            | Phase::Music { .. }
+            | Phase::Quieting { .. }
+            | Phase::Squaring => None,
+        }
+    }
+
+    const fn without_work(name: PhaseName) -> Self {
+        Self { name, n: None }
+    }
+
+    const fn working(name: PhaseName, n: u8) -> Self {
+        Self { name, n: Some(n) }
     }
 }
 
@@ -410,24 +445,19 @@ fn colour_sets() -> PopulationColourSets {
 #[derive(Debug, PartialEq, Eq)]
 struct VentWait {
     position: Pair<types::Px>,
-    runs: u8,
+    phase: VentPhase,
 }
 
 fn check_waits(placed: &PopulationPlacement, expected: &[u8], id: &str) {
     let vents: Vec<VentWait> = placed
         .actors
         .occupied()
-        .filter_map(|(_, actor)| {
-            let StationActor::Room(RoomActor::Vent(vent)) = actor else {
-                return None;
-            };
-            let VentPhase::Placed(wait) = vent.phase else {
-                panic!("{id}: a new vent must still be placed");
-            };
-            Some(VentWait {
+        .filter_map(|(_, actor)| match actor {
+            StationActor::Room(RoomActor::Vent(vent)) => Some(VentWait {
                 position: vent.position,
-                runs: wait.runs(),
-            })
+                phase: vent.phase,
+            }),
+            StationActor::Head(_) | StationActor::Room(_) => None,
         })
         .collect();
     let expected_rows: Vec<VentWait> = expected
@@ -436,10 +466,13 @@ fn check_waits(placed: &PopulationPlacement, expected: &[u8], id: &str) {
         .enumerate()
         .map(|(index, wait)| VentWait {
             position: actor_place(index),
-            runs: wait,
+            phase: VentPhase::Placed(FirstPuffWait::new(wait).expect("a first puff wait")),
         })
         .collect();
-    assert_eq!(vents, expected_rows, "{id}: vent waits in allocation order");
+    assert_eq!(
+        vents, expected_rows,
+        "{id}: each new vent is still placed, with its wait in allocation order"
+    );
 }
 
 impl Load {

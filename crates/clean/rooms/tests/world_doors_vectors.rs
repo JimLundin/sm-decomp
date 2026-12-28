@@ -349,10 +349,9 @@ const fn arrival_record(arrival: Arrival) -> ArrivalRecord {
 }
 
 fn needed<T>(field: Option<T>, phase: PhaseName, name: &str) -> T {
-    let Some(value) = field else {
-        panic!("{phase:?} needs {name}")
-    };
-    value
+    field
+        .ok_or_else(|| format!("{phase:?} needs {name}"))
+        .expect("the phase's field is present")
 }
 
 fn phase(record: &PassageRecord) -> Option<Phase> {
@@ -672,12 +671,20 @@ fn finishing(after: &AfterRecord) -> Finishing {
         ScreenName::FrontAndSprites => SlideScreen::FrontAndSprites,
         ScreenName::Sprites => SlideScreen::Sprites,
     });
-    match (after.finished, after.restart, screen) {
-        (Held, CountRestart::Continues, None) => Finishing::Overrun,
-        (Publishes, CountRestart::Continues, None) => Finishing::Finished,
-        (Publishes, CountRestart::Restarts, Some(published)) => Finishing::Restarts(published),
-        other => panic!("finished, restart and screen don't agree: {other:?}"),
-    }
+    let finishing = match (after.finished, after.restart, screen) {
+        (Held, CountRestart::Continues, None) => Some(Finishing::Overrun),
+        (Publishes, CountRestart::Continues, None) => Some(Finishing::Finished),
+        (Publishes, CountRestart::Restarts, Some(published)) => {
+            Some(Finishing::Restarts(published))
+        }
+        _ => None,
+    };
+    assert_ne!(
+        finishing, None,
+        "finished, restart and screen don't agree: ({:?}, {:?}, {:?})",
+        after.finished, after.restart, screen
+    );
+    finishing.expect("the finishing fields agree")
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -1030,9 +1037,9 @@ fn continued_start(vector: &Vector, carried: &mut BTreeMap<String, PassageStart>
     let Some(previous) = &vector.continues else {
         return start;
     };
-    let Some(carried_start) = carried.remove(previous) else {
-        panic!("{}: {previous} has not run", vector.id)
-    };
+    let removed = carried.remove(previous);
+    assert_ne!(removed, None, "{}: {previous} has not run", vector.id);
+    let carried_start = removed.expect("the previous vector has run");
     assert_eq!(
         carried_start, start,
         "{}: before continues {previous}",
@@ -1045,10 +1052,9 @@ fn continued_start(vector: &Vector, carried: &mut BTreeMap<String, PassageStart>
 }
 
 fn named_vector<'a>(vectors: &'a vector_file::NonEmpty<Vector>, id: &str) -> &'a Vector {
-    let Some(vector) = vectors.iter().find(|vector| vector.id == id) else {
-        panic!("missing vector {id}")
-    };
-    vector
+    let found = vectors.iter().find(|vector| vector.id == id);
+    assert_ne!(found.map(|vector| &vector.id), None, "missing vector {id}");
+    found.expect("the vector is in the file")
 }
 
 #[test]
