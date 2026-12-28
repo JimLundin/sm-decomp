@@ -150,40 +150,95 @@ pub(crate) fn start(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<played::arrival::Readiness, Outcome> {
-    if word(&previous.wram, source::GAME_STATE)? != PREPARING {
-        return Ok(Readiness::NotYet);
+    if word(&previous.wram, source::GAME_STATE)? == PREPARING {
+        prepared_work(previous, current)
+    } else {
+        Ok(Readiness::NotYet)
     }
+}
+
+#[cfg(test)]
+fn prepared_work(previous: &FrameRecord, current: &FrameRecord) -> Result<Readiness, Outcome> {
     if has_started_objects(current) {
-        return Ok(Readiness::StandardBackground);
+        Ok(Readiness::StandardBackground)
+    } else {
+        object_work(previous, current)
     }
-    if has_started_objects(previous) && matches!(current.cut, Cut::VblankWithoutNmi) {
-        return Ok(Readiness::StandardObjectsFinished);
+}
+
+#[cfg(test)]
+fn object_work(previous: &FrameRecord, current: &FrameRecord) -> Result<Readiness, Outcome> {
+    if has_finished_objects(previous, current) {
+        Ok(Readiness::StandardObjectsFinished)
+    } else {
+        beam_work(previous, current)
     }
+}
+
+#[cfg(test)]
+fn beam_work(previous: &FrameRecord, current: &FrameRecord) -> Result<Readiness, Outcome> {
     if has_published_beam(previous, current) {
-        return Ok(Readiness::BeamGraphics);
+        Ok(Readiness::BeamGraphics)
+    } else {
+        effects_work(previous, current)
     }
-    if has_initialized_effects(current) && !has_initialized_effects(previous) {
-        return Ok(Readiness::RoomEffects);
+}
+
+#[cfg(test)]
+fn effects_work(previous: &FrameRecord, current: &FrameRecord) -> Result<Readiness, Outcome> {
+    if has_new_effects(previous, current) {
+        Ok(Readiness::RoomEffects)
+    } else {
+        loaded_work(previous, current)
     }
-    if enemy_tiles_written(previous, current)?.is_some() {
-        return Ok(Readiness::EnemyGraphics);
+}
+
+#[cfg(test)]
+const fn has_finished_objects(previous: &FrameRecord, current: &FrameRecord) -> bool {
+    has_started_objects(previous) && matches!(current.cut, Cut::VblankWithoutNmi)
+}
+
+#[cfg(test)]
+fn has_new_effects(previous: &FrameRecord, current: &FrameRecord) -> bool {
+    has_initialized_effects(current) && !has_initialized_effects(previous)
+}
+
+#[cfg(test)]
+fn loaded_work(previous: &FrameRecord, current: &FrameRecord) -> Result<Readiness, Outcome> {
+    match enemy_tiles_written(previous, current)? {
+        Some(_) => Ok(Readiness::EnemyGraphics),
+        None => actor_work(previous, current),
     }
+}
+
+#[cfg(test)]
+fn actor_work(previous: &FrameRecord, current: &FrameRecord) -> Result<Readiness, Outcome> {
     if super::finished(current)
         && source::ENEMY_LOAD_PROGRESS.read(&previous.wram) == Ok(0xfffe)
         && source::ENEMY_LOAD_PROGRESS.read(&current.wram) == Ok(0xffff)
     {
-        return Ok(Readiness::EnemyActors);
+        Ok(Readiness::EnemyActors)
+    } else {
+        fade_work(previous, current)
     }
-    if word(&current.wram, source::GAME_STATE)? == FADING_IN {
-        return Ok(Readiness::Ready);
+}
+
+#[cfg(test)]
+fn fade_work(previous: &FrameRecord, current: &FrameRecord) -> Result<Readiness, Outcome> {
+    Ok(if word(&current.wram, source::GAME_STATE)? == FADING_IN {
+        Readiness::Ready
+    } else {
+        music_work(previous, current)
+    })
+}
+
+#[cfg(test)]
+fn music_work(previous: &FrameRecord, current: &FrameRecord) -> Readiness {
+    if final_music_wait(current) && !final_music_wait(previous) {
+        Readiness::FinalMusicWait
+    } else {
+        Readiness::NotYet
     }
-    Ok(
-        if final_music_wait(current) && !final_music_wait(previous) {
-            Readiness::FinalMusicWait
-        } else {
-            Readiness::NotYet
-        },
-    )
 }
 
 #[cfg(test)]
@@ -212,34 +267,51 @@ fn has_initialized_effects(record: &FrameRecord) -> bool {
         && return_address(7, 0xa0d4)
 }
 
+const ENEMY_TILE_SOURCE: source::WramWord = source::WramWord {
+    name: "ENEMY_TILE_SOURCE",
+    offset: 0x0e7c,
+};
+const ENEMY_TILE_DESTINATION: source::WramWord = source::WramWord {
+    name: "ENEMY_TILE_DESTINATION",
+    offset: 0x0e7e,
+};
+
 pub(crate) fn enemy_tiles_written(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<Option<usize>, Outcome> {
-    const SOURCE: source::WramWord = source::WramWord {
-        name: "ENEMY_TILE_SOURCE",
-        offset: 0x0e7c,
-    };
-    const DESTINATION: source::WramWord = source::WramWord {
-        name: "ENEMY_TILE_DESTINATION",
-        offset: 0x0e7e,
-    };
-    if !super::finished(current) || word(&previous.wram, source::GAME_STATE)? != PREPARING {
-        return Ok(None);
+    if super::finished(current) && word(&previous.wram, source::GAME_STATE)? == PREPARING {
+        enemy_upload(previous, current)
+    } else {
+        Ok(None)
     }
-    let next = word(&current.wram, SOURCE)?;
-    if !(0x7800..=0x9800).contains(&next) || !next.is_multiple_of(0x800) {
-        return Ok(None);
+}
+
+fn enemy_upload(previous: &FrameRecord, current: &FrameRecord) -> Result<Option<usize>, Outcome> {
+    let next = word(&current.wram, ENEMY_TILE_SOURCE)?;
+    if (0x7800..=0x9800).contains(&next) && next.is_multiple_of(0x800) {
+        uploaded_words(previous, current, next)
+    } else {
+        Ok(None)
     }
+}
+
+fn uploaded_words(
+    previous: &FrameRecord,
+    current: &FrameRecord,
+    next: u16,
+) -> Result<Option<usize>, Outcome> {
     let prior = if next == 0x7800 {
         0
     } else {
         next.saturating_sub(0x800)
     };
     let words = next.saturating_sub(0x7000) / 2;
-    let to = word(&current.wram, DESTINATION)?;
+    let to = word(&current.wram, ENEMY_TILE_DESTINATION)?;
     Ok(
-        if to == 0x6c00_u16.saturating_add(words) && word(&previous.wram, SOURCE)? == prior {
+        if to == 0x6c00_u16.saturating_add(words)
+            && word(&previous.wram, ENEMY_TILE_SOURCE)? == prior
+        {
             Some(usize::from(words))
         } else {
             None
