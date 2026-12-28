@@ -175,11 +175,11 @@ pub enum TimelineRow<T> {
 impl<T> TimelineRow<T> {
     const fn work(&self) -> TimelineWork {
         match self {
-            Self::Wait {
+            &(Self::Wait {
                 condition: TimelineWait::Signal { when, .. },
                 ..
             }
-            | Self::Phase { when, .. } => *when,
+            | Self::Phase { when, .. }) => when,
             Self::Wait { .. }
             | Self::Fade(..)
             | Self::Hold(_)
@@ -282,22 +282,35 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
 
     fn wait(&mut self, condition: TimelineWait<T>, then: TimelineContinuation) -> Flow {
         match condition {
-            TimelineWait::Press { buttons, .. }
-                if self.opportunity.pressed.intersects(&buttons) =>
-            {
-                then.flow()
+            TimelineWait::Press { buttons, otherwise } => {
+                self.wait_for_press(buttons, otherwise, then)
             }
-            TimelineWait::Press {
-                otherwise: Some(index),
-                ..
-            } => Flow::Goto(index),
-            TimelineWait::Music(waiting)
-                if self.opportunity.music.map(|reply| reply.waiting) == Some(waiting) =>
-            {
-                then.flow()
-            }
+            TimelineWait::Music(waiting) => self.wait_for_music(waiting, then),
             TimelineWait::Signal { signal, light, .. } => self.wait_for_signal(signal, light, then),
-            TimelineWait::Press { .. } | TimelineWait::Music(_) => Flow::Stay,
+        }
+    }
+
+    fn wait_for_press(
+        &self,
+        buttons: Set<ControllerButton>,
+        otherwise: Option<StepIndex>,
+        then: TimelineContinuation,
+    ) -> Flow {
+        if self.opportunity.pressed.intersects(&buttons) {
+            then.flow()
+        } else {
+            match otherwise {
+                Some(index) => Flow::Goto(index),
+                None => Flow::Stay,
+            }
+        }
+    }
+
+    fn wait_for_music(&self, waiting: MusicWaiting, then: TimelineContinuation) -> Flow {
+        if self.opportunity.music.map(|reply| reply.waiting) == Some(waiting) {
+            then.flow()
+        } else {
+            Flow::Stay
         }
     }
 
@@ -320,21 +333,21 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
             return Flow::Stay;
         }
         match row {
-            TimelineRow::Fade(fade, then) => self.fade(*fade, *then),
-            TimelineRow::Hold(hold) => self.hold(index, *hold),
-            TimelineRow::Wait { condition, then } => self.wait(*condition, *then),
+            &TimelineRow::Fade(fade, then) => self.fade(fade, then),
+            &TimelineRow::Hold(hold) => self.hold(index, hold),
+            &TimelineRow::Wait { condition, then } => self.wait(condition, then),
             TimelineRow::Music(request, then) => {
                 self.music.push(request.clone());
                 then.flow()
             }
-            TimelineRow::Phase { phase, then, .. } => match (self.phase)(*phase, &mut self.display)
+            &TimelineRow::Phase { phase, then, .. } => match (self.phase)(phase, &mut self.display)
             {
                 TimelinePhaseProgress::Going => Flow::Stay,
                 TimelinePhaseProgress::Done => then.flow(),
                 TimelinePhaseProgress::GoTo(destination) => Flow::Goto(destination),
             },
-            TimelineRow::HandOn(hand_on) => {
-                self.hand_on = Some(*hand_on);
+            &TimelineRow::HandOn(hand_on) => {
+                self.hand_on = Some(hand_on);
                 Flow::End
             }
         }
