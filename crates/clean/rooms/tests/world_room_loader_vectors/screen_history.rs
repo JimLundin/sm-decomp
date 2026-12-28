@@ -43,15 +43,16 @@ impl ScreenRun {
         ScreensSize::new(across, down).unwrap()
     }
 
-    fn own(&self) -> impl Iterator<Item = ScreenKind> {
-        self.screens.iter().flat_map(|row| kinds(row))
+    fn own(&self) -> Vec<ScreenKind> {
+        self.screens.iter().flat_map(|row| kinds(row)).collect()
     }
 
     fn starting(&self) -> ScreensAtStart {
         match &self.below {
-            None => ScreensAtStart::Preset(self.own().collect()),
+            None => ScreensAtStart::Preset(self.own()),
             Some(below) => ScreensAtStart::Table(
                 self.own()
+                    .into_iter()
                     .chain(kinds(below))
                     .collect::<Vec<ScreenKind>>()
                     .try_into()
@@ -61,8 +62,8 @@ impl ScreenRun {
     }
 }
 
-fn kinds(row: &str) -> impl Iterator<Item = ScreenKind> {
-    row.chars().map(screen_kind)
+fn kinds(row: &str) -> Vec<ScreenKind> {
+    row.chars().map(screen_kind).collect()
 }
 
 fn screen_kind(kind: char) -> ScreenKind {
@@ -288,6 +289,10 @@ fn no_population(population: &actors::Population) -> PopulationReply {
 }
 
 impl Continuation {
+    const fn place_camera(&mut self, camera: Camera) {
+        self.camera = Some(camera);
+    }
+
     fn opening() -> Self {
         Self {
             room: None,
@@ -502,11 +507,7 @@ impl Expected {
             assert_eq!(screens.kinds[..own], kinds, "{at}: own screens");
         }
         if let Some(below) = &self.below {
-            assert_eq!(
-                screens.kinds[own..],
-                kinds(below).collect::<Vec<_>>(),
-                "{at}: below"
-            );
+            assert_eq!(screens.kinds[own..], kinds(below), "{at}: below");
         }
         if let Some(touched) = self.touched {
             assert_eq!(scroll_touched(room), Some(touched), "{at}: touched");
@@ -606,17 +607,18 @@ fn apply_cut(
         assert_eq!(cut.blocks, None, "{at}: a mode cut");
         assert_eq!(cut.follow, None, "{at}: a mode cut");
     }
-    if let Some(load) = cut.load.take() {
-        let screens = ScreenRun {
-            screens: load.screens,
-            below: load.below,
-        };
-        state.install(load.entry, &screens, cut.placement.as_ref());
-    } else {
-        assert_eq!(cut.placement, None, "{at}: placement needs a load");
+    match cut.load.take() {
+        Some(load) => {
+            let screens = ScreenRun {
+                screens: load.screens,
+                below: load.below,
+            };
+            state.install(load.entry, &screens, cut.placement.as_ref());
+        }
+        None => assert_eq!(cut.placement, None, "{at}: placement needs a load"),
     }
     if let Some(placement) = &cut.camera {
-        state.camera = Some(placement.camera());
+        state.place_camera(placement.camera());
     }
     match cut.blocks {
         Some(run) => {
