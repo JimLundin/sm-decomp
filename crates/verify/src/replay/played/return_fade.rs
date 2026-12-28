@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::colours::visible;
 use super::return_timing::CutTiming;
 use super::rows::{Playback, Turn};
@@ -51,15 +53,18 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             if work == FadeWork::Interrupted {
                 restored = Some(run.restore_room(turn.cut)?);
             }
-            compare(&turn, &run, (&direct.outputs.doors, timing), fade)?;
+            let door = DoorTurn {
+                runs: direct.outputs.doors.runs,
+                timing,
+            };
+            compare(&turn, &run, door, fade)?;
             if turn.cut == 1618 {
                 let view = run.view()?;
-                colour_controls(
-                    &turn,
-                    &view.state.palette,
-                    &view.video.video.memory.cgram,
-                    timing,
-                )?;
+                let colours = ShownColours {
+                    palette: view.state.palette.clone(),
+                    physical: view.video.video.memory.cgram,
+                };
+                colour_controls(&turn, &colours, timing)?;
             }
             Ok(counts.record(&work, first_palette.., turn.cut))
         },
@@ -127,10 +132,21 @@ fn observed_timing(run: &super::Run<'_>, turn: &Turn<'_>) -> Result<CutTiming, O
     })
 }
 
+#[derive(Clone, Copy)]
+struct DoorTurn {
+    runs: types::Set<Activity>,
+    timing: CutTiming,
+}
+
+struct ShownColours {
+    palette: render::Palettes,
+    physical: [CgramWord; render::PALETTE_SLOTS],
+}
+
 fn compare(
     turn: &Turn<'_>,
     run: &super::Run<'_>,
-    (report, timing): (&rooms::doors::Report, CutTiming),
+    door: DoorTurn,
     fade: &super::witnesses::shaft::Fade,
 ) -> Result<(), Outcome> {
     let &Turn { current, cut, .. } = turn;
@@ -172,47 +188,51 @@ fn compare(
         Err(difference(cut, "movement.position"))
     })?;
     if cut < fade.first_palette {
-        if report.runs.contains(Activity::Timer) == (cut == fade.timer_draw) {
+        if door.runs.contains(Activity::Timer) == (cut == fade.timer_draw) {
             Ok(())
         } else {
             Err(difference(cut, "doors.timer-draw"))
         }
     } else {
         let view = run.view()?;
-        compare_colours(
-            cut,
-            current,
-            (&view.state.palette, &view.video.video.memory.cgram),
-            timing,
-        )
+        let colours = ShownColours {
+            palette: view.state.palette.clone(),
+            physical: view.video.video.memory.cgram,
+        };
+        compare_colours(cut, current, &colours, door.timing)
     }
 }
 
 fn compare_colours(
     cut: u64,
     current: &FrameRecord,
-    (palette, physical): (&render::Palettes, &[CgramWord; render::PALETTE_SLOTS]),
+    ShownColours { palette, physical }: &ShownColours,
     timing: CutTiming,
 ) -> Result<(), Outcome> {
     let shown = visible::shown(current)?;
-    let visible =
-        |colours: &render::Palette| visible::rgb(&shown, colours.0.map(render::Colour::bits));
+    let visible = |colours: &render::Palette| {
+        visible::rgb(&shown, colours.0.map(render::Colour::bits)).collect::<Vec<u16>>()
+    };
     if super::shaft_native::word(current, 0x099c)? == 0xe2db {
-        (if visible(&palette.target).eq(visible::rgb(&shown, native_colours(current, 0xc200)?)) {
+        (if visible(&palette.target)
+            == visible::rgb(&shown, native_colours(current, 0xc200)?).collect::<Vec<u16>>()
+        {
             Ok(())
         } else {
             Err(difference(cut, "doors.colours.goal"))
         })?;
     }
     if FadeWork::from_timing(timing).has_colours() {
-        (if visible(&palette.current).eq(visible::rgb(&shown, native_colours(current, 0xc000)?)) {
+        (if visible(&palette.current)
+            == visible::rgb(&shown, native_colours(current, 0xc000)?).collect::<Vec<u16>>()
+        {
             Ok(())
         } else {
             Err(difference(cut, "doors.colours.screen"))
         })?;
     }
-    if visible::rgb(&shown, physical.map(|CgramWord(word)| word))
-        .eq(visible::rgb(&shown, current.cgram.iter().copied()))
+    if visible::rgb(&shown, physical.map(|CgramWord(word)| word)).collect::<Vec<u16>>()
+        == visible::rgb(&shown, current.cgram.iter().copied()).collect::<Vec<u16>>()
     {
         Ok(())
     } else {
@@ -234,13 +254,12 @@ fn native_colours(
 
 fn colour_controls(
     turn: &Turn<'_>,
-    palette: &render::Palettes,
-    physical: &[CgramWord; render::PALETTE_SLOTS],
+    colours: &ShownColours,
     timing: CutTiming,
 ) -> Result<(), Outcome> {
     assert!(timing.publishes.publishes());
     let shown = visible::shown(turn.current)?;
-    let mut unused = *physical;
+    let mut unused = colours.physical;
     let (spare, _) = shown
         .iter()
         .enumerate()
@@ -249,11 +268,18 @@ fn colour_controls(
         })
         .unwrap();
     unused[spare].0 ^= 1;
-    compare_colours(turn.cut, turn.current, (palette, &unused), timing)?;
+    let spare_changed = ShownColours {
+        palette: colours.palette.clone(),
+        physical: unused,
+    };
+    compare_colours(turn.cut, turn.current, &spare_changed, timing)?;
 
-    let stale = std::array::from_fn(|slot| CgramWord(turn.previous.cgram[slot]));
+    let stale = ShownColours {
+        palette: colours.palette.clone(),
+        physical: std::array::from_fn(|slot| CgramWord(turn.previous.cgram[slot])),
+    };
     assert_eq!(
-        compare_colours(turn.cut, turn.current, (palette, &stale), timing),
+        compare_colours(turn.cut, turn.current, &stale, timing),
         Err(Outcome::Difference {
             cut: turn.cut,
             field: "doors.colours.published".into(),

@@ -1,4 +1,6 @@
-use super::{Compared, Counter, CutEnd, ObservedCut, Screen, upload_ended};
+#![cfg(test)]
+
+use super::{Compared, Counter, CutEnd, ObservedCut, Screen, upload_end};
 use game::production::{Production, ProductionRules, SceneContent};
 use oracle_record::{ApuAccess, ApuAccessKind};
 
@@ -97,9 +99,9 @@ fn first_requested_nmi_begins_the_logo_fade() {
         let observed = ObservedCut::new(&previous, &current, cut);
         assert_eq!(observed.finished(), cut == FIRST_REQUESTED);
         let _ = run.step(observed, None).unwrap();
-        let super::front_end::State::PowerOn(boot) = run.state().unwrap() else {
-            panic!("boot at cut {cut}");
-        };
+        let found = power_on(run.state().unwrap());
+        assert_ne!(found, None, "boot at cut {cut}");
+        let boot = found.unwrap();
         if cut == FIRST_REQUESTED {
             assert_eq!(
                 boot.screen,
@@ -107,7 +109,7 @@ fn first_requested_nmi_begins_the_logo_fade() {
             );
             assert_eq!(boot.frames.0, 1);
         } else {
-            assert!(matches!(boot.screen, super::ScreenLight::Blank(_)));
+            assert_eq!(boot.screen, super::ScreenLight::Blank(boot.screen.level()));
         }
         previous = current;
     }
@@ -165,7 +167,7 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
     let mut constructed = run.state().unwrap().clone();
     let room = intro_actors(&mut constructed).rooms.as_mut().unwrap();
     let shot = missile.unwrap();
-    assert!(matches!(shot, projectiles::ShotState::Flying { .. }));
+    assert_ne!(flying_body(&shot), None);
     let start = shot.body().unwrap().position;
     room.actor.shots.slots[ShotSlot::Slot0] = shot;
     room.actor.shots.count = projectiles::ShotCount(1);
@@ -317,9 +319,7 @@ fn check_battle_restore(run: &super::Run) {
     use game::production::AdmissionFault;
     let saved = run.production.save().unwrap();
     let mut world = run.production.world().clone();
-    let Some(game::ModeState::FrontEnd(entry)) = &mut world.mode else {
-        panic!("expected the opening")
-    };
+    let entry = front_end_mode(&mut world).expect("expected the opening");
     let battle = intro_actors(&mut entry.state).battle.as_mut().unwrap();
     let brain = battle.encounter.brain.as_mut().unwrap();
     brain.breath = types::program::clip::START;
@@ -387,9 +387,7 @@ fn check_flight_entry(
     );
     let opening = with_opening(run, state, exited.world().frame_clock);
     refuse_retired_intro(&opening);
-    let Some(SceneContent::CeresFlight(assets)) = &run.production.content().scene else {
-        panic!("missing admitted flight");
-    };
+    let assets = flight_content(&run.production).expect("missing admitted flight");
     let mut flight = opening.clone();
     flight.enter_flight(handoff, assets.clone()).unwrap();
     let controls = flight
@@ -438,9 +436,7 @@ fn refuse_retired_intro(opening: &Production) {
 fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flight: &Production) {
     use game::production::System;
     use std::sync::Arc;
-    let Some(SceneContent::CeresFlight(assets)) = &flight.content().scene else {
-        panic!("missing flight assets");
-    };
+    let assets = flight_content(flight).expect("missing flight assets");
     let super::super::tests::QueuedAudio { world, content } =
         super::super::tests::queued_audio(opening);
     let rules = ProductionRules {
@@ -517,9 +513,7 @@ fn check_room_entry(mut trial: Production, rules: game::production::flight_admis
     );
     assert_eq!(trial.save().unwrap(), before);
     let mut world = trial.world().clone();
-    let Some(game::ModeState::CeresFlight(state)) = &mut world.mode else {
-        panic!("flight state");
-    };
+    let state = flight_mode(&mut world).expect("flight state");
     assert_eq!(
         state.goal,
         game::production::flight_admission::RoomGoal::Fresh
@@ -604,7 +598,6 @@ fn discovery_seed(
     fight: &crate::replay::index::Case,
 ) -> DiscoverySeed {
     use crate::replay::{intro_rooms, played::frame};
-    use game::production::played::intro_rooms as rooms;
 
     let mut power_row = super::super::open_rows(sources, lock, "any-power-on").unwrap();
     let mut opening = start_opening(&sources.rom, &mut power_row);
@@ -624,15 +617,11 @@ fn discovery_seed(
 
     let mut scenes = super::Scenes::import(&sources.rom, super::Part::Delivery).unwrap();
     let mut state = run.state().unwrap().clone();
-    let super::front_end::State::Screens(screens) = &mut state else {
-        panic!("intro front end");
-    };
-    let super::front_end::Screen::Intro(intro) = &mut screens.screen else {
-        panic!("intro playing");
-    };
+    let screens = screens_mut(&mut state).expect("intro front end");
+    let intro = intro_mut(screens).expect("intro playing");
     let appearance = crate::replay::appearance::Content::load(&sources.rom).unwrap();
     intro.scene = scenes.page_two_seed(seed).unwrap();
-    intro.actors.rooms = Some(rooms::State::new(
+    intro.actors.rooms = Some(game::production::played::intro_rooms::State::new(
         intro_rooms::actor(&seed.wram, &appearance).unwrap(),
         None,
     ));
@@ -655,7 +644,7 @@ fn checked_discovery_room<'a>(
     scenes: &mut super::Scenes,
 ) -> &'a super::front_end::DiscoveryRoom {
     use crate::replay::intro_rooms;
-    use game::production::played::intro_rooms as rooms;
+    use game::production::played::intro_rooms::Start;
     use scenes::discovery::state::DiscoveryOrder;
 
     let ObservedCut {
@@ -664,12 +653,11 @@ fn checked_discovery_room<'a>(
         cut,
         ..
     } = observed;
-    let super::front_end::State::Screens(screens) = state else {
-        panic!("discovery front end at {cut}");
-    };
-    let super::front_end::Screen::Intro(intro) = &screens.screen else {
-        panic!("discovery intro at {cut}");
-    };
+    let shown = screens(state);
+    assert_ne!(shown, None, "discovery front end at {cut}");
+    let playing = intro(shown.unwrap());
+    assert_ne!(playing, None, "discovery intro at {cut}");
+    let intro = playing.unwrap();
     let crate::replay::compare::ObservationLanes { expected, actual } =
         scenes.compared(current, &intro.scene).unwrap();
     super::differs(&expected, &actual, cut).unwrap();
@@ -681,7 +669,7 @@ fn checked_discovery_room<'a>(
         first_cut if first_cut == first => {
             assert_eq!(observed.ending, CutEnd::Unfinished);
             assert!(room.pending());
-            assert_eq!(room.active(), Some(rooms::Start::Discovery));
+            assert_eq!(room.active(), Some(Start::Discovery));
             assert_eq!(
                 intro.scene.intro.stage,
                 scenes::intro::state::IntroStage::IntoDiscovery
@@ -714,13 +702,77 @@ fn intro_actors(state: &mut super::front_end::State) -> &mut super::front_end::A
 }
 
 fn playing_intro(state: &mut super::front_end::State) -> &mut super::front_end::PlayingIntro {
-    let super::front_end::State::Screens(screens) = state else {
-        panic!("intro front end");
+    let screens = screens_mut(state).expect("intro front end");
+    intro_mut(screens).expect("playing intro")
+}
+
+fn flying_body(shot: &projectiles::ShotState) -> Option<&projectiles::ShotBody> {
+    let projectiles::ShotState::Flying { body, .. } = shot else {
+        return None;
     };
+    Some(body)
+}
+
+fn power_on(state: &super::front_end::State) -> Option<&scenes::boot::PowerOnState> {
+    match state {
+        super::front_end::State::PowerOn(boot) => Some(boot),
+        super::front_end::State::Screens(_) => None,
+    }
+}
+
+fn screens(state: &super::front_end::State) -> Option<&super::front_end::Screens> {
+    match state {
+        super::front_end::State::Screens(screens) => Some(screens),
+        super::front_end::State::PowerOn(_) => None,
+    }
+}
+
+fn screens_mut(state: &mut super::front_end::State) -> Option<&mut super::front_end::Screens> {
+    match state {
+        super::front_end::State::Screens(screens) => Some(screens),
+        super::front_end::State::PowerOn(_) => None,
+    }
+}
+
+fn intro(screens: &super::front_end::Screens) -> Option<&super::front_end::PlayingIntro> {
+    let super::front_end::Screen::Intro(intro) = &screens.screen else {
+        return None;
+    };
+    Some(intro)
+}
+
+fn intro_mut(
+    screens: &mut super::front_end::Screens,
+) -> Option<&mut super::front_end::PlayingIntro> {
     let super::front_end::Screen::Intro(intro) = &mut screens.screen else {
-        panic!("playing intro");
+        return None;
     };
-    intro
+    Some(intro)
+}
+
+fn front_end_mode(world: &mut game::State) -> Option<&mut super::front_end::Continuation> {
+    let Some(game::ModeState::FrontEnd(entry)) = &mut world.mode else {
+        return None;
+    };
+    Some(entry)
+}
+
+fn flight_mode(
+    world: &mut game::State,
+) -> Option<&mut game::production::flight_admission::Continuation> {
+    let Some(game::ModeState::CeresFlight(state)) = &mut world.mode else {
+        return None;
+    };
+    Some(state)
+}
+
+fn flight_content(
+    production: &Production,
+) -> Option<&std::sync::Arc<game::production::flight_admission::CheckpointContent>> {
+    let Some(SceneContent::CeresFlight(assets)) = &production.content().scene else {
+        return None;
+    };
+    Some(assets)
 }
 
 fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end::Cut<'_>) {
@@ -863,12 +915,8 @@ fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: 
         current.production.advance_front_end(frame).unwrap()
     };
     let stage = |state: &super::front_end::State| {
-        let super::front_end::State::Screens(screens) = state else {
-            panic!("held Discovery screens");
-        };
-        let super::front_end::Screen::Intro(intro) = &screens.screen else {
-            panic!("held Discovery Intro");
-        };
+        let screens = screens(state).expect("held Discovery screens");
+        let intro = intro(screens).expect("held Discovery Intro");
         (intro.scene.intro.stage, super::IntroWork::at(intro))
     };
     let mut held = run.fork(cut.saturating_sub(1)).unwrap();
@@ -1023,10 +1071,13 @@ fn the_upload_ends_with_a_zero_size_after_the_entry() {
         write(1, 0),
         write(0, 0xCD),
     ];
-    assert!(upload_ended(&end));
-    assert!(!upload_ended(&[write(0, 7), write(1, 0)]));
-    assert!(!upload_ended(&[write(2, 0), write(3, 0x15), write(1, 1)]));
-    assert!(!upload_ended(&[]));
+    assert_eq!(upload_end(&end), Some(1));
+    assert_eq!(upload_end(&[write(0, 7), write(1, 0)]), None);
+    assert_eq!(
+        upload_end(&[write(2, 0), write(3, 0x15), write(1, 1)]),
+        None
+    );
+    assert_eq!(upload_end(&[]), None);
 }
 
 #[test]

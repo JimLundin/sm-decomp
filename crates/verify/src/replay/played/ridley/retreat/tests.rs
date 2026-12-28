@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::{Outcome, Video, WALL_COLOURS, colours};
 use crate::replay::compared;
 use crate::replay::played::ReplayStop;

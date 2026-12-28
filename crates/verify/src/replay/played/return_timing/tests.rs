@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
 
 use super::{

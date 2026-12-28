@@ -1032,11 +1032,15 @@ fn differs(expected: &[Observation], actual: &[Observation], cut: u64) -> Result
 }
 
 fn upload_ended(log: &[ApuAccess]) -> bool {
+    upload_end(log).is_some()
+}
+
+fn upload_end(log: &[ApuAccess]) -> Option<usize> {
     let writes: Vec<&ApuAccess> = log
         .iter()
         .filter(|access| access.kind == ApuAccessKind::CpuWrite)
         .collect();
-    writes.windows(2).any(is_upload_end)
+    writes.windows(2).position(is_upload_end)
 }
 
 fn is_upload_end(pair: &[&ApuAccess]) -> bool {
