@@ -415,7 +415,7 @@ impl fmt::Debug for Art {
     }
 }
 
-fn art_run(names: &[Art]) -> Vec<WarningArtUpdate<'static, Art>> {
+fn art_run(names: &[Art]) -> Vec<WarningArtUpdate<'_, Art>> {
     names
         .iter()
         .enumerate()

@@ -15,7 +15,9 @@ use actors::shaft::overlay::{
     BurstPoint, BurstWait, OverlayFigure, OverlayProgram, OverlaySpriteUpload, OverlayTurn,
     RumbleParticle, RumbleTurns, ShaftOverlay, ShaftOverlayPhase,
 };
-use actors::shaft::picture::{DrawView, FigureId, PreScrollView, ScreenPoint, ShaftPictureOrder};
+use actors::shaft::picture::{
+    DrawView, FigureId, FigureRequest, PreScrollView, ScreenPoint, ShaftPictureOrder,
+};
 use actors::shaft::{ActorPictures, ShaftDrawViews};
 use actors::{
     ActorFamily, Population, PopulationEntry, PopulationFrame, PopulationScope,
@@ -634,19 +636,12 @@ impl ShownTurn {
             (views, (&vent_content, |_| VENT_STYLE)),
         )
         .unwrap();
-        let expected = row
-            .shown
-            .as_ref()
-            .map(|shown| (shown.figure.id(), shown_origin(shown)));
-        assert_eq!(
-            picture
-                .overlay
-                .map(|request| (request.figure, request.origin)),
-            expected
-        );
-        if let Some(request) = picture.overlay {
-            assert_eq!(request.order, ShaftPictureOrder::Overlay);
-        }
+        let expected = row.shown.as_ref().map(|shown| FigureRequest {
+            figure: shown.figure.id(),
+            origin: shown_origin(shown),
+            order: ShaftPictureOrder::Overlay,
+        });
+        assert_eq!(picture.overlay, expected);
     }
 }
 
