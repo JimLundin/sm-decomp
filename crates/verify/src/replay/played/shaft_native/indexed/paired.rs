@@ -29,6 +29,70 @@ enum RoomRoute {
 
 const FIRST_SHAFT_PUBLICATION: u64 = 239;
 
+const fn first_scroll(video: &game::state::video::Video) -> Scroll {
+    let [scroll, ..] = video.batch.registers.scroll;
+    scroll
+}
+
+struct PriorPicture {
+    oam: game::state::video::Oam,
+    sprites: render::budget::SlotsUsed,
+    scroll: Scroll,
+    palette: [game::state::video::CgramWord; game::state::video::CGRAM_COLOURS],
+    published_oam: game::state::video::Oam,
+}
+
+impl PriorPicture {
+    fn of(video: &game::state::video::Video) -> Self {
+        Self {
+            oam: video.batch.oam,
+            sprites: video.batch.sprites,
+            scroll: first_scroll(video),
+            palette: video.batch.cgram,
+            published_oam: video.memory.oam,
+        }
+    }
+
+    fn check_display(
+        &self,
+        cut: u64,
+        sinks: played::PictureSinks,
+        video: &played::room_video::RoomVideo,
+    ) -> Result<(), Outcome> {
+        if matches!(sinks.display, played::RoomDisplay::Discard)
+            && (video.video.batch.cgram != self.palette
+                || video.video.memory.oam != self.published_oam)
+        {
+            Err(data_failure(
+                Some(cut),
+                "discarded room display published picture data",
+            ))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn check_shaft(
+        &self,
+        cut: u64,
+        shaft: &ShaftPublication,
+        video: &played::room_video::RoomVideo,
+    ) -> Result<(), Outcome> {
+        if matches!(shaft, ShaftPublication::First | ShaftPublication::Later)
+            && (video.pending_platform().is_some()
+                || video.video.batch.oam != self.oam
+                || video.video.batch.sprites != self.sprites)
+        {
+            Err(data_failure(
+                Some(cut),
+                "discarded shaft picture wrote the batch",
+            ))
+        } else {
+            Ok(())
+        }
+    }
+}
+
 enum ShaftPublication {
     Before,
     First,
@@ -149,11 +213,7 @@ impl Witness {
             RoomRoute::Passage
         };
         let previous_dust = prior.state.samus.appearance.dust;
-        let before = prior.video.video.batch.oam;
-        let used = prior.video.video.batch.sprites;
-        let before_scroll = prior.video.video.batch.registers.scroll[0];
-        let prior_palette = prior.video.video.batch.cgram;
-        let prior_published_oam = prior.video.video.memory.oam;
+        let before = PriorPicture::of(&prior.video.video);
         let RoomOutput {
             room: right_output,
             blackout,
@@ -173,37 +233,20 @@ impl Witness {
             });
         }
         let video = right.video;
-        if matches!(self.sinks.display, played::RoomDisplay::Discard)
-            && (video.video.batch.cgram != prior_palette
-                || video.video.memory.oam != prior_published_oam)
-        {
-            return Err(data_failure(
-                Some(cut),
-                "discarded room display published picture data",
-            ));
-        }
+        before.check_display(cut, self.sinks, video)?;
         if let Some(front) = &mut self.front {
             front.compare(
                 cut,
                 route,
                 FrontScrollComparison {
-                    seed: before_scroll,
-                    enabled: left_video.video.batch.registers.scroll[0],
-                    discarded: video.video.batch.registers.scroll[0],
+                    seed: before.scroll,
+                    enabled: first_scroll(&left_video.video),
+                    discarded: first_scroll(&video.video),
                 },
             )?;
         }
         let shaft = ShaftPublication::at(self.front.as_ref(), cut);
-        if matches!(shaft, ShaftPublication::First | ShaftPublication::Later)
-            && (video.pending_platform().is_some()
-                || video.video.batch.oam != before
-                || video.video.batch.sprites != used)
-        {
-            return Err(data_failure(
-                Some(cut),
-                "discarded shaft picture wrote the batch",
-            ));
-        }
+        before.check_shaft(cut, &shaft, video)?;
         if matches!(shaft, ShaftPublication::First)
             && (left_video.pending_platform().is_none()
                 || left_video.video.batch.oam == video.video.batch.oam)

@@ -31,24 +31,30 @@ fn room_load_replaces_the_carried_ceres_population_in_order() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn room_transfer_does_not_offer_the_cleared_ceres_population() {
-    carry("chain-any-0006-E0B5", 1..=1690, |_, outputs, turn| {
-        if turn.cut != 1690 {
-            return Ok(());
-        }
-        let wram = &turn.current.wram;
-        let native_empty = ceres::doors(wram)?.is_empty()
-            && crate::replay::played::steam::slots(wram)?.is_empty()
-            && crate::replay::ridley::slot(wram)?.is_none()
-            && ceres::shaft_overlay_slot(wram)?.is_none();
-        if native_empty && outputs.station.actor_pass.is_none() {
-            Ok(())
-        } else {
-            Err(Outcome::Difference {
-                cut: turn.cut,
-                field: "ceres.station.transfer-hold".into(),
-            })
-        }
-    });
+    carry(
+        "chain-any-0006-E0B5",
+        1..=1690,
+        |_, outputs, turn| match turn.cut {
+            1690 => cleared_population(outputs, &turn),
+            _ => Ok(()),
+        },
+    );
+}
+
+fn cleared_population(outputs: &Outputs, turn: &rows::Turn<'_>) -> Result<(), Outcome> {
+    let wram = &turn.current.wram;
+    let native_empty = ceres::doors(wram)?.is_empty()
+        && crate::replay::played::steam::slots(wram)?.is_empty()
+        && crate::replay::ridley::slot(wram)?.is_none()
+        && ceres::shaft_overlay_slot(wram)?.is_none();
+    if native_empty && outputs.station.actor_pass.is_none() {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
+            cut: turn.cut,
+            field: "ceres.station.transfer-hold".into(),
+        })
+    }
 }
 
 #[test]
@@ -190,11 +196,14 @@ struct ObservedOccupant {
 }
 
 fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(), Outcome> {
-    if turn.cut != change {
-        return Ok(());
+    if turn.cut == change {
+        check_room_population(run, &turn)
+    } else {
+        Ok(())
     }
-    let actors = &run.view()?.state.station.actors;
-    let wram = &turn.current.wram;
+}
+
+fn expected_occupants(run: &Run<'_>, wram: &[u8]) -> Result<Vec<ObservedOccupant>, Outcome> {
     let mut expected = ceres::doors(wram)?
         .into_iter()
         .map(|slot| {
@@ -221,6 +230,13 @@ fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(
             }),
     );
     expected.sort_by_key(|entry| entry.slot);
+    Ok(expected)
+}
+
+fn check_room_population(run: &Run<'_>, turn: &rows::Turn<'_>) -> Result<(), Outcome> {
+    let actors = &run.view()?.state.station.actors;
+    let wram = &turn.current.wram;
+    let expected = expected_occupants(run, wram)?;
     let head = match crate::replay::ridley::seed(wram, &run.played.content().ridley)? {
         Some(ridley) => Some(HeadActor::Ridley(ridley)),
         None => ceres::shaft_overlay_slot(wram)?.map(|_| HeadActor::Lights),
