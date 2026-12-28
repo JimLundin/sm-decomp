@@ -44,13 +44,14 @@ impl StandardBackground {
         if !length.is_multiple_of(TILE_BYTES)
             || to.checked_span(length / WORD_BYTES)?.end > VRAM_WORDS
         {
-            return None;
+            None
+        } else {
+            let tiles = sheet.as_slice().get(..length / TILE_BYTES)?;
+            Some(Self {
+                to,
+                words: planar_2bpp(tiles)?,
+            })
         }
-        let tiles = sheet.as_slice().get(..length / TILE_BYTES)?;
-        Some(Self {
-            to,
-            words: planar_2bpp(tiles)?,
-        })
     }
 
     pub(crate) fn install(self, video: &mut Video, display: super::display::RoomDisplay) {
@@ -102,11 +103,13 @@ pub(crate) fn finish_standard_objects(
     sheet: &TileSheet,
     display: super::display::RoomDisplay,
 ) -> Option<()> {
-    if !OBJECT_LAYOUT.accepts(sheet) {
-        return None;
+    if OBJECT_LAYOUT.accepts(sheet) {
+        display
+            .stage(|| video.install_row(place(Room(RoomTarget::SpritePage)), planar_words(sheet)));
+        Some(())
+    } else {
+        None
     }
-    display.stage(|| video.install_row(place(Room(RoomTarget::SpritePage)), planar_words(sheet)));
-    Some(())
 }
 
 pub(crate) mod shaft;

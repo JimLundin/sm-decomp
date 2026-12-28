@@ -176,9 +176,12 @@ impl Upload<'_> {
     }
 
     fn commit(self, vram: &mut [u16]) {
-        if !self.requests.pending() {
-            return;
+        if self.requests.pending() {
+            self.serve(vram);
         }
+    }
+
+    fn serve(self, vram: &mut [u16]) {
         *self.requests = self.requests.served();
         self.part(vram, 0, *self.first);
         if self.wrapped.bytes != 0 {

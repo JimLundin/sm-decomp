@@ -30,13 +30,14 @@ pub(super) fn write_planar_sheet<T>(
     destination: &mut [T],
     store: impl Fn(u16) -> T,
 ) -> Option<()> {
-    if sheet.as_slice().len().checked_mul(TILE_WORDS)? != destination.len() {
-        return None;
+    if sheet.as_slice().len().checked_mul(TILE_WORDS)? == destination.len() {
+        for (word, source) in destination.iter_mut().zip(planar_words(sheet)) {
+            *word = store(source);
+        }
+        Some(())
+    } else {
+        None
     }
-    for (word, source) in destination.iter_mut().zip(planar_words(sheet)) {
-        *word = store(source);
-    }
-    Some(())
 }
 
 pub(crate) fn planar_tile(Tile(rows): &Tile) -> impl Iterator<Item = u16> {

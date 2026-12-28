@@ -62,21 +62,8 @@ impl EnemyUploads {
             return None;
         };
         let start = *queued;
-        if source.len() != ENEMY_SHEET_BYTES || !start.is_multiple_of(ENEMY_UPLOAD_BYTES) {
-            return None;
-        }
         let end = start.checked_add(ENEMY_UPLOAD_BYTES)?;
-        let to =
-            u16::try_from(index(Room(RoomTarget::EnemySheet)).checked_add(start / WORD_BYTES)?)
-                .ok()?;
-        let (words, []) = source.get(start..end)?.as_chunks::<WORD_BYTES>() else {
-            return None;
-        };
-        batch.vram.push(VramTransfer {
-            to: VramWord(to),
-            step: VramStep::Row,
-            words: words.iter().copied().map(u16::from_le_bytes).collect(),
-        });
+        batch.vram.push(upload(source, start, end)?);
         if end == ENEMY_SHEET_BYTES {
             *self = Self::FullyQueued;
         } else {
@@ -109,16 +96,22 @@ impl<'a> SheetPlacement<'a> {
         base_word: usize,
         available_words: usize,
     ) -> Option<Self> {
-        if !sheet.fits_4bpp() {
-            return None;
-        }
-        let start = base_word.checked_add(usize::from(first_tile).checked_mul(TILE_WORDS)?)?;
-        let end = start.checked_add(sheet.as_slice().len().checked_mul(TILE_WORDS)?)?;
-        if end <= available_words {
-            Some(Self {
+        if sheet.fits_4bpp() {
+            let start = base_word.checked_add(usize::from(first_tile).checked_mul(TILE_WORDS)?)?;
+            let end = start.checked_add(sheet.as_slice().len().checked_mul(TILE_WORDS)?)?;
+            Self {
                 sheet,
                 words: start..end,
-            })
+            }
+            .within(available_words)
+        } else {
+            None
+        }
+    }
+
+    const fn within(self, available: usize) -> Option<Self> {
+        if self.words.end <= available {
+            Some(self)
         } else {
             None
         }
@@ -146,27 +139,46 @@ fn install_tiles(
     display: super::encode::display::RoomDisplay,
 ) -> Option<()> {
     if tiles.is_empty() {
-        return None;
+        None
+    } else {
+        let sprite_page = index(Room(RoomTarget::SpritePage));
+        let mut uploads = Vec::with_capacity(tiles.len());
+        for tile in tiles {
+            let sheet = sheets.get(&tile.source)?;
+            uploads.push(SheetPlacement::checked(
+                sheet,
+                tile.first_sprite_tile,
+                sprite_page,
+                vram.len(),
+            )?);
+        }
+        display.receive((), || write_placements(vram, uploads)).ok()
     }
-    let sprite_page = index(Room(RoomTarget::SpritePage));
-    let mut uploads = Vec::with_capacity(tiles.len());
-    for tile in tiles {
-        let sheet = sheets.get(&tile.source)?;
-        uploads.push(SheetPlacement::checked(
-            sheet,
-            tile.first_sprite_tile,
-            sprite_page,
-            vram.len(),
-        )?);
+}
+
+fn write_placements(vram: &mut [u16], uploads: Vec<SheetPlacement<'_>>) -> Result<(), ()> {
+    for placement in uploads {
+        placement.write(vram, core::convert::identity).ok_or(())?;
     }
-    display
-        .receive((), || {
-            for placement in uploads {
-                placement.write(vram, core::convert::identity).ok_or(())?;
-            }
-            Ok::<(), ()>(())
+    Ok(())
+}
+
+fn upload(source: &[u8], start: usize, end: usize) -> Option<VramTransfer> {
+    if source.len() != ENEMY_SHEET_BYTES || !start.is_multiple_of(ENEMY_UPLOAD_BYTES) {
+        None
+    } else {
+        let to =
+            u16::try_from(index(Room(RoomTarget::EnemySheet)).checked_add(start / WORD_BYTES)?)
+                .ok()?;
+        let (words, []) = source.get(start..end)?.as_chunks::<WORD_BYTES>() else {
+            return None;
+        };
+        Some(VramTransfer {
+            to: VramWord(to),
+            step: VramStep::Row,
+            words: words.iter().copied().map(u16::from_le_bytes).collect(),
         })
-        .ok()
+    }
 }
 
 #[cfg(test)]

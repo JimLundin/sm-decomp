@@ -27,14 +27,18 @@ impl RidleyBodySink {
         batch: &mut NmiBatch,
         body: &[SpriteDrawRequest<'_>],
     ) -> Result<(), Refusal> {
-        if matches!(self, Self::Discard) {
-            return Ok(());
+        match self {
+            Self::Discard => Ok(()),
+            Self::Encode => append_requests(batch, body),
         }
-        for draw in body {
-            batch.append_sprite_request(draw)?;
-        }
-        Ok(())
     }
+}
+
+fn append_requests(batch: &mut NmiBatch, body: &[SpriteDrawRequest<'_>]) -> Result<(), Refusal> {
+    for draw in body {
+        batch.append_sprite_request(draw)?;
+    }
+    Ok(())
 }
 
 const HIGH_BYTE_LANES: usize = OAM_SPRITES / OAM_HIGH_BYTES;
@@ -79,15 +83,7 @@ impl NmiBatch {
     }
 
     pub fn write_sprite_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
-        if frame.refusal().is_some() {
-            return Err(Refusal::PastTheReach);
-        }
-        check_placed(&frame.writes)?;
-        if let Some(hidden) = frame.hidden
-            && (hidden.first > hidden.last || usize::from(hidden.last.get()) >= OAM_SPRITES)
-        {
-            return Err(Refusal::Unencodable(Unencodable::OutsideTheTable));
-        }
+        check_frame(frame)?;
         self.clear_high_oam();
         self.write_placed(&frame.writes);
         if let Some(hidden) = frame.hidden {
@@ -119,14 +115,15 @@ impl NmiBatch {
     ) -> Result<(), Refusal> {
         check_placed(&contribution.writes)?;
         if reset.start > reset.end || reset.end > OAM_SPRITES {
-            return Err(Refusal::Unencodable(Unencodable::OutsideTheTable));
+            Err(Refusal::Unencodable(Unencodable::OutsideTheTable))
+        } else {
+            let next = SlotsUsed::restore(Rules::REFERENCE, contribution.next.0)
+                .map_err(|_| Refusal::InvalidCursor)?;
+            clear_high_slots(&mut self.oam, reset);
+            self.write_placed(&contribution.writes);
+            self.sprites = next;
+            Ok(())
         }
-        let next = SlotsUsed::restore(Rules::REFERENCE, contribution.next.0)
-            .map_err(|_| Refusal::InvalidCursor)?;
-        clear_high_slots(&mut self.oam, reset);
-        self.write_placed(&contribution.writes);
-        self.sprites = next;
-        Ok(())
     }
 
     pub(crate) fn append_archived_visits(
@@ -206,6 +203,29 @@ pub(crate) const fn attributes(look: sprite::SpriteLook) -> SpriteAttributes {
     }
 }
 
+fn check_frame(frame: &SpriteFrame) -> Result<(), Refusal> {
+    match frame.refusal() {
+        Some(_) => Err(Refusal::PastTheReach),
+        None => {
+            check_placed(&frame.writes)?;
+            check_hidden(frame)
+        }
+    }
+}
+
+fn check_hidden(frame: &SpriteFrame) -> Result<(), Refusal> {
+    match frame.hidden {
+        Some(hidden) => {
+            if hidden.first > hidden.last || usize::from(hidden.last.get()) >= OAM_SPRITES {
+                Err(Refusal::Unencodable(Unencodable::OutsideTheTable))
+            } else {
+                Ok(())
+            }
+        }
+        None => Ok(()),
+    }
+}
+
 fn check_placed(pieces: &[SpritePlacedPiece]) -> Result<(), Refusal> {
     for piece in pieces {
         Oam::check_destination(piece.placement, placed_high(piece))
@@ -216,14 +236,15 @@ fn check_placed(pieces: &[SpritePlacedPiece]) -> Result<(), Refusal> {
 
 fn placed_high(piece: &SpritePlacedPiece) -> u8 {
     if piece.mode == budget::Placing::Lone {
-        return 0;
+        0
+    } else {
+        let (column, _) = piece.decoded.encoded_position();
+        let [_, x_high] = column.to_le_bytes();
+        mapped_high(
+            x_high,
+            u8::from(piece.look.size == sprite::SpriteSize::Large),
+        )
     }
-    let (column, _) = piece.decoded.encoded_position();
-    let [_, x_high] = column.to_le_bytes();
-    mapped_high(
-        x_high,
-        u8::from(piece.look.size == sprite::SpriteSize::Large),
-    )
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -295,10 +316,8 @@ impl Oam {
 
     pub(crate) fn hide(&mut self, slots: RangeInclusive<u16>) {
         let (first, last) = slots.into_inner();
-        let Some(hidden) = self.low.get_mut(usize::from(first)..=usize::from(last)) else {
-            return;
-        };
-        for entry in hidden {
+        let hidden = self.low.get_mut(usize::from(first)..=usize::from(last));
+        for entry in hidden.into_iter().flatten() {
             entry.y = HIDDEN_Y;
         }
     }

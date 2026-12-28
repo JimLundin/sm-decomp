@@ -51,18 +51,27 @@ fn intro_file(
 ) -> Option<scenes::intro::HandOn> {
     use scenes::options::WayOut;
     if matches!(report, WayOut::FileSelectAgain | WayOut::ControlsBegin) {
-        return None;
+        None
+    } else {
+        intro_handoff(begins, selected)
     }
+}
+
+fn intro_handoff(
+    begins: FileBegins,
+    selected: save_files::SavedStart,
+) -> Option<scenes::intro::HandOn> {
     let end = file_start_end(begins);
     let handoff = hand_on(Mode::Options, end, selected)?;
-    if handoff.owner != Mode::Intro {
-        return None;
+    if handoff.owner == Mode::Intro {
+        let handoff_entry = handoff.entry;
+        Some(scenes::intro::HandOn {
+            settings: handoff_entry.settings,
+            profile: Box::new(handoff_entry.run.profile),
+        })
+    } else {
+        None
     }
-    let handoff_entry = handoff.entry;
-    Some(scenes::intro::HandOn {
-        settings: handoff_entry.settings,
-        profile: Box::new(handoff_entry.run.profile),
-    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
