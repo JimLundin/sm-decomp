@@ -87,14 +87,15 @@ impl<'rom> Upload<'rom> {
         let start = usize::from(u16::from_le_bytes([dest_lo, dest_hi]));
         let end = start.saturating_add(count);
         if end > 0x1_0000 || self.has_block_overlap(&(start..end)) {
-            return Err(upload_fault());
+            Err(upload_fault())
+        } else {
+            let (chunk, rest) = tail.split_at_checked(count).ok_or_else(upload_fault)?;
+            self.blocks.push(Region {
+                start,
+                bytes: chunk,
+            });
+            Ok(Some(rest))
         }
-        let (chunk, rest) = tail.split_at_checked(count).ok_or_else(upload_fault)?;
-        self.blocks.push(Region {
-            start,
-            bytes: chunk,
-        });
-        Ok(Some(rest))
     }
 
     pub(super) fn slice(&self, range: Range<usize>) -> Result<Region<'rom>, Refused> {
@@ -155,23 +156,24 @@ impl<'rom, 'source> Resources<'rom, 'source> {
         let at = entry(INSTRUMENTS, DIRECTORY, index, INSTRUMENT_ENTRY)?;
         let [sample, attack_decay, sustain, gain, scale_hi, scale_lo] = self.read(at)?;
         if sample & 0x80 != 0 {
-            return Err(resource_fault());
+            Err(resource_fault())
+        } else {
+            let decoded = self.sample(sample)?;
+            let pitch_scale = u16::from_be_bytes([scale_hi, scale_lo]);
+            let envelope = Envelope {
+                attack_decay,
+                sustain,
+                gain,
+            };
+            let id = TimbreId(u16::try_from(self.instruments.len()).map_err(|_| resource_fault())?);
+            self.instruments.push(Instrument {
+                sample: decoded,
+                envelope,
+                pitch_scale,
+            });
+            let _ = self.timbres.insert(index, id);
+            Ok(id)
         }
-        let decoded = self.sample(sample)?;
-        let pitch_scale = u16::from_be_bytes([scale_hi, scale_lo]);
-        let envelope = Envelope {
-            attack_decay,
-            sustain,
-            gain,
-        };
-        let id = TimbreId(u16::try_from(self.instruments.len()).map_err(|_| resource_fault())?);
-        self.instruments.push(Instrument {
-            sample: decoded,
-            envelope,
-            pitch_scale,
-        });
-        let _ = self.timbres.insert(index, id);
-        Ok(id)
     }
 
     fn sample(&mut self, index: u8) -> Result<SampleId, Refused> {
@@ -183,13 +185,14 @@ impl<'rom, 'source> Resources<'rom, 'source> {
         let start = usize::from(u16::from_le_bytes([start_lo, start_hi]));
         let loop_at = usize::from(u16::from_le_bytes([loop_lo, loop_hi]));
         if start < SAMPLE_DATA {
-            return Err(resource_fault());
+            Err(resource_fault())
+        } else {
+            let sample = sample_bounds(self, start, loop_at)?;
+            let id = SampleId(u16::try_from(self.samples.len()).map_err(|_| resource_fault())?);
+            self.samples.push(sample);
+            let _ = self.sample_ids.insert(index, id);
+            Ok(id)
         }
-        let sample = sample_bounds(self, start, loop_at)?;
-        let id = SampleId(u16::try_from(self.samples.len()).map_err(|_| resource_fault())?);
-        self.samples.push(sample);
-        let _ = self.sample_ids.insert(index, id);
-        Ok(id)
     }
 
     fn read<const N: usize>(&self, at: usize) -> Result<[u8; N], Refused> {

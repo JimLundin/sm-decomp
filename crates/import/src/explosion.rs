@@ -19,16 +19,17 @@ const ART_BANK: u8 = 0x8c;
 
 fn colour_group(read: Reader<'_>, name: &str, value: u16) -> Result<PictureColours, Refused> {
     if value & !0x0e00 != 0 {
-        return Err(read.refused(Why::Layout));
+        Err(read.refused(Why::Layout))
+    } else {
+        let row = u8::try_from(value >> 9)
+            .ok()
+            .and_then(SpriteColourRow::new)
+            .ok_or_else(|| read.refused(Why::Layout))?;
+        Ok(PictureColours {
+            name: name.into(),
+            row,
+        })
     }
-    let row = u8::try_from(value >> 9)
-        .ok()
-        .and_then(SpriteColourRow::new)
-        .ok_or_else(|| read.refused(Why::Layout))?;
-    Ok(PictureColours {
-        name: name.into(),
-        row,
-    })
 }
 
 #[derive(Clone, Copy)]

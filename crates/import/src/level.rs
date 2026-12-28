@@ -16,36 +16,37 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Level, Refused> {
         .ok_or_else(|| Refused::new("level size", Why::Layout))?;
     let length = u16::from_le_bytes(size);
     if length & 1 != 0 {
-        return Err(Refused::new("level size", Why::Range));
+        Err(Refused::new("level size", Why::Range))
+    } else {
+        let blocks = usize::from(length >> 1);
+        let (layer1, remaining) = rest
+            .split_at_checked(usize::from(length))
+            .ok_or_else(layout)?;
+        let (bts, layer2) = remaining.split_at_checked(blocks).ok_or_else(layout)?;
+        let foreground_words = complete_records(layer1).ok_or_else(layout)?;
+        let background_words = complete_records(layer2).ok_or_else(layout)?;
+        let background = match background_words.len() {
+            0 => Ok(None),
+            len if len == blocks => Ok(Some(
+                background_words
+                    .iter()
+                    .copied()
+                    .map(u16::from_le_bytes)
+                    .map(Layer2Block::from_word)
+                    .collect(),
+            )),
+            _ => Err(layout()),
+        }?;
+        let words_layer = foreground_words
+            .iter()
+            .zip(bts)
+            .map(|(&word, &value)| Block::new(u16::from_le_bytes(word), value))
+            .collect();
+        Ok(Level {
+            layer1: words_layer,
+            layer2: background,
+        })
     }
-    let blocks = usize::from(length >> 1);
-    let (layer1, remaining) = rest
-        .split_at_checked(usize::from(length))
-        .ok_or_else(layout)?;
-    let (bts, layer2) = remaining.split_at_checked(blocks).ok_or_else(layout)?;
-    let foreground_words = complete_records(layer1).ok_or_else(layout)?;
-    let background_words = complete_records(layer2).ok_or_else(layout)?;
-    let background = match background_words.len() {
-        0 => Ok(None),
-        len if len == blocks => Ok(Some(
-            background_words
-                .iter()
-                .copied()
-                .map(u16::from_le_bytes)
-                .map(Layer2Block::from_word)
-                .collect(),
-        )),
-        _ => Err(layout()),
-    }?;
-    let words_layer = foreground_words
-        .iter()
-        .zip(bts)
-        .map(|(&word, &value)| Block::new(u16::from_le_bytes(word), value))
-        .collect();
-    Ok(Level {
-        layer1: words_layer,
-        layer2: background,
-    })
 }
 
 enum ScrollSource {

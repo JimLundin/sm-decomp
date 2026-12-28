@@ -169,8 +169,8 @@ fn checked_uploads(tables: &Tables) -> Result<Vec<TileUpload>, Refused> {
         .definitions()
         .iter()
         .enumerate()
-        .map(|(index, definition)| {
-            upload(&tables.graphics, *definition)
+        .map(|(index, &definition)| {
+            upload(&tables.graphics, definition)
                 .map_err(|why| Refused::new(&format!("Samus tile upload {index}"), why))
         })
         .collect()

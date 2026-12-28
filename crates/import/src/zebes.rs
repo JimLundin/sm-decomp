@@ -228,24 +228,25 @@ fn picture(
     };
     let palette = operand(source.initializer.wrapping_add(12))?;
     if palette & !0x0e00 != 0 {
-        return Err(record_reader.refused(Why::Layout));
-    }
-    let address = Place::new(0x8c, record_reader.word(Place::new(SCENE, source.list))?);
-    let sprite = sheet.drawing(address, record_reader.name())?;
-    let drawing = sheet
-        .get(sprite)
-        .ok_or_else(|| record_reader.refused(Why::Unknown))?;
-    if drawing.entries.len() < 128 {
-        Ok(DecodedDrawing {
-            placement: PlacedPicture {
-                picture: source.picture,
-                palette: PaletteRef(palette >> 9),
-                anchor,
-            },
-            map: drawing.clone(),
-        })
-    } else {
         Err(record_reader.refused(Why::Layout))
+    } else {
+        let address = Place::new(0x8c, record_reader.word(Place::new(SCENE, source.list))?);
+        let sprite = sheet.drawing(address, record_reader.name())?;
+        let drawing = sheet
+            .get(sprite)
+            .ok_or_else(|| record_reader.refused(Why::Unknown))?;
+        if drawing.entries.len() < 128 {
+            Ok(DecodedDrawing {
+                placement: PlacedPicture {
+                    picture: source.picture,
+                    palette: PaletteRef(palette >> 9),
+                    anchor,
+                },
+                map: drawing.clone(),
+            })
+        } else {
+            Err(record_reader.refused(Why::Layout))
+        }
     }
 }
 

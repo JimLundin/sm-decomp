@@ -162,10 +162,11 @@ fn clip(
         parts.push(content);
     }
     if used.iter().any(|old| list < old.end && old.start < end) {
-        return Err(cue_fault());
+        Err(cue_fault())
+    } else {
+        used.push(list..end);
+        Ok(EffectClip { parts })
     }
-    used.push(list..end);
-    Ok(EffectClip { parts })
 }
 
 struct DecodedPart {

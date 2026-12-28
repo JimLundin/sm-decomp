@@ -162,9 +162,8 @@ fn read_clip<T: Row>(
             Entry::Control(_) => return Err(bad()),
         }
     };
-    let target = match motion {
-        ClipMotion::Fixed(target) | ClipMotion::Moving(target) => target,
-        ClipMotion::Forming => return Err(bad()),
+    let (ClipMotion::Fixed(target) | ClipMotion::Moving(target)) = motion else {
+        return Err(bad());
     };
     if target.step >= StepIndex(rows.len())
         || read.advance(repeat, 4)?.offset != span.end

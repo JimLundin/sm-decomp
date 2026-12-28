@@ -11,8 +11,8 @@ fn room_bank(offset: u16) -> usize {
 fn image(population: &[u8], lists: &[(u16, &[u8])]) -> Vec<u8> {
     let mut image = vec![0; 0x80000];
     crate::rom::write_test_bytes(&mut image, room_bank(0x8000), population);
-    for (at, bytes) in lists {
-        crate::rom::write_test_bytes(&mut image, room_bank(*at), bytes);
+    for &(at, bytes) in lists {
+        crate::rom::write_test_bytes(&mut image, room_bank(at), bytes);
     }
     image
 }

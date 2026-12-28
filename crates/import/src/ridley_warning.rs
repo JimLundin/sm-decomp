@@ -332,11 +332,12 @@ fn patch(
 fn place(dest: u16) -> Option<Place> {
     let offset = dest.checked_sub(FOREGROUND_MAP)?;
     if offset >= MAP_WIDTH * MAP_WIDTH {
-        return None;
+        None
+    } else {
+        let [column, _] = (offset % MAP_WIDTH).to_le_bytes();
+        let [row, _] = (offset / MAP_WIDTH).to_le_bytes();
+        Some(Place { column, row })
     }
-    let [column, _] = (offset % MAP_WIDTH).to_le_bytes();
-    let [row, _] = (offset / MAP_WIDTH).to_le_bytes();
-    Some(Place { column, row })
 }
 
 fn caption(
@@ -348,18 +349,19 @@ fn caption(
     let first = place(dest).ok_or_else(|| read.refused(Why::Layout))?;
     let words = crate::reader::complete_records(bytes).ok_or_else(|| read.refused(Why::Layout))?;
     if words.len() > usize::from(MAP_WIDTH.saturating_sub(u16::from(first.column))) {
-        return Err(read.refused(Why::Layout));
-    }
-    let cells: Vec<Cell> = words
-        .iter()
-        .map(|&word| cell(u16::from_le_bytes(word)))
-        .collect();
-    if cells.iter().all(|cell| {
-        cell.priority == data::assets::art::BackgroundPriority::Front && cell.palette == palette
-    }) {
-        Ok(Line { first, cells })
-    } else {
         Err(read.refused(Why::Layout))
+    } else {
+        let cells: Vec<Cell> = words
+            .iter()
+            .map(|&word| cell(u16::from_le_bytes(word)))
+            .collect();
+        if cells.iter().all(|cell| {
+            cell.priority == data::assets::art::BackgroundPriority::Front && cell.palette == palette
+        }) {
+            Ok(Line { first, cells })
+        } else {
+            Err(read.refused(Why::Layout))
+        }
     }
 }
 

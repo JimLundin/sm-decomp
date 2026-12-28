@@ -471,11 +471,12 @@ impl ScriptWalk {
     fn instruction(&mut self, read: Reader<'_>) -> Result<Instruction, Refused> {
         let cursor = self.cursor;
         if self.seen.contains(&cursor) {
-            return Err(read.refused(Why::Layout));
+            Err(read.refused(Why::Layout))
+        } else {
+            self.seen.push(cursor);
+            self.leading.push(cursor);
+            Instruction::read(read, Place::new(PLM_BANK, cursor))
         }
-        self.seen.push(cursor);
-        self.leading.push(cursor);
-        Instruction::read(read, Place::new(PLM_BANK, cursor))
     }
 
     fn append(&mut self, step: Step<Blocks>) {

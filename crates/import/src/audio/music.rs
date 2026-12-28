@@ -277,39 +277,41 @@ fn repeat(reader: &mut Reader<'_>, calls: Option<&mut PhraseCalls>) -> Result<Mu
     let target = usize::from(u16::from_le_bytes([lo, hi]));
     let available = calls.ok_or_else(track_fault)?;
     if target == available.start {
-        return Err(track_fault());
+        Err(track_fault())
+    } else {
+        let targets = &mut available.targets;
+        let index = match targets.iter().position(|&previous| previous == target) {
+            Some(index) => index,
+            None => {
+                let index = targets.len();
+                targets.push(target);
+                index
+            }
+        };
+        Ok(MusicEvent::Repeat {
+            phrase: index.saturating_add(1),
+            count: NonZeroU8::new(count).ok_or_else(track_fault)?,
+        })
     }
-    let targets = &mut available.targets;
-    let index = match targets.iter().position(|&previous| previous == target) {
-        Some(index) => index,
-        None => {
-            let index = targets.len();
-            targets.push(target);
-            index
-        }
-    };
-    Ok(MusicEvent::Repeat {
-        phrase: index.saturating_add(1),
-        count: NonZeroU8::new(count).ok_or_else(track_fault)?,
-    })
 }
 
 fn echo_mix(reader: &mut Reader<'_>) -> Result<MusicEvent, Refused> {
     let [members, left, right] = reader.take()?;
     if (left | right) & 0x80 != 0 {
-        return Err(track_fault());
+        Err(track_fault())
+    } else {
+        let voices = VOICES
+            .into_iter()
+            .enumerate()
+            .filter(|&(bit, _)| members & (1 << bit) != 0)
+            .map(|(_, voice)| voice)
+            .collect();
+        Ok(MusicEvent::EchoMix {
+            voices,
+            left,
+            right,
+        })
     }
-    let voices = VOICES
-        .into_iter()
-        .enumerate()
-        .filter(|&(bit, _)| members & (1 << bit) != 0)
-        .map(|(_, voice)| voice)
-        .collect();
-    Ok(MusicEvent::EchoMix {
-        voices,
-        left,
-        right,
-    })
 }
 
 #[cfg(test)]

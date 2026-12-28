@@ -319,7 +319,7 @@ pub(crate) fn discovery_offers(rom: Lorom<'_>) -> Result<[EffectOffer; 2], Refus
     let read = Reader::new(rom, "discovery sound");
     let offer = |cue| {
         let source = cue_source(cue);
-        let Some(Source::Calls {
+        let Some(&Source::Calls {
             occasion: EffectOccasion::Usual,
             addresses,
             load,
@@ -327,7 +327,7 @@ pub(crate) fn discovery_offers(rom: Lorom<'_>) -> Result<[EffectOffer; 2], Refus
         else {
             return Err(read.refused(Why::Layout));
         };
-        let _ = call_allowance(read, source.alias, addresses, *load)?;
+        let _ = call_allowance(read, source.alias, addresses, load)?;
         Ok(EffectOffer::usual(cue))
     };
     Ok([offer(CueId::DiscoveryHatch)?, offer(CueId::DiscoveryCry)?])
