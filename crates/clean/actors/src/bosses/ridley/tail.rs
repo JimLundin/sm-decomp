@@ -63,7 +63,8 @@ pub(super) fn tail_hit(
         },
     };
     if radii_overlap(vulnerable.hitbox(), tip_box) {
-        let gap = (vulnerable.position.x - tip.x).0.cast_signed();
+        let Wrapping(difference) = vulnerable.position.x - tip.x;
+        let gap = difference.cast_signed();
         Some(Hit {
             side: if gap >= 0 { Side::Right } else { Side::Left },
             push: PUSH,
