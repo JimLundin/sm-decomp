@@ -338,6 +338,29 @@ fn check_player(label: &str, default: &FixtureName, case: &PlayerCase) {
         }
         None => installed_state,
     };
+    let carried = dressed(case, started);
+    let prepared_inputs = case
+        .player
+        .inputs(&carried)
+        .map(|frame| pressed(case, frame));
+    let mut receivers =
+        Receivers::new(&installed, carried.camera, case.blocks.unwrap_or(Run::Runs));
+    let prepared = report(&carried, &body, prepared_inputs.as_ref());
+    if case.expect.result == ResultKind::Visits {
+        let completed = visit(&mut receivers, carried, prepared.expect(label), label);
+        case.expect.completed(label, &completed, &receivers);
+    } else {
+        assert_player_refusal(label, case, &prepared);
+        assert_eq!(receivers.visits, [], "{label}");
+        assert_eq!(
+            carried.blocks.screens.kinds[2],
+            ScreenKind::Closed,
+            "{label}"
+        );
+    }
+}
+
+fn dressed(case: &PlayerCase, started: Carried) -> Carried {
     let Carried {
         player,
         blocks,
@@ -346,7 +369,7 @@ fn check_player(label: &str, default: &FixtureName, case: &PlayerCase) {
     let appearance = player.appearance;
     let animation = appearance.animation;
     let figure = player.figure;
-    let carried = Carried {
+    Carried {
         player: player::State {
             appearance: player::appearance::Appearance {
                 animation: player::appearance::Animation {
@@ -363,38 +386,23 @@ fn check_player(label: &str, default: &FixtureName, case: &PlayerCase) {
         },
         blocks,
         camera,
-    };
-    let prepared_inputs = case
-        .player
-        .inputs(&carried)
-        .map(|frame| player::PlayerFrame {
-            held: case
-                .pad
-                .iter()
-                .map(pad_button)
-                .fold(Buttons(0), Buttons::union),
-            items: case
-                .switched_on
-                .iter()
-                .copied()
-                .collect::<Set<Item>>()
-                .into(),
-            ..frame
-        });
-    let mut receivers =
-        Receivers::new(&installed, carried.camera, case.blocks.unwrap_or(Run::Runs));
-    let prepared = report(&carried, &body, prepared_inputs.as_ref());
-    if case.expect.result == ResultKind::Visits {
-        let completed = visit(&mut receivers, carried, prepared.expect(label), label);
-        case.expect.completed(label, &completed, &receivers);
-    } else {
-        assert_player_refusal(label, case, &prepared);
-        assert_eq!(receivers.visits, [], "{label}");
-        assert_eq!(
-            carried.blocks.screens.kinds[2],
-            ScreenKind::Closed,
-            "{label}"
-        );
+    }
+}
+
+fn pressed(case: &PlayerCase, frame: PlayerFrame) -> PlayerFrame {
+    PlayerFrame {
+        held: case
+            .pad
+            .iter()
+            .map(pad_button)
+            .fold(Buttons(0), Buttons::union),
+        items: case
+            .switched_on
+            .iter()
+            .copied()
+            .collect::<Set<Item>>()
+            .into(),
+        ..frame
     }
 }
 

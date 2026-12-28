@@ -476,6 +476,32 @@ fn run_ordinary(player: PlayerTurn, refuses: Option<Visit>) -> OrdinaryRun {
     }
 }
 
+fn check_later_work(id: &str, done: &OrdinaryDoors<OrdinaryReceivers>) {
+    assert_eq!(
+        done.quake,
+        Quake { advances: 1 },
+        "{id}: quake advanced once"
+    );
+    assert_eq!(
+        done.draw_shake,
+        DrawShake { before_advances: 0 },
+        "{id}: draw offset captured before the quake advances"
+    );
+    assert_eq!(
+        done.shaken,
+        Shaken { after_advances: 1 },
+        "{id}: quake effects"
+    );
+    assert_eq!(
+        done.reach,
+        Reach {
+            reached: AFTER_REACH
+        },
+        "{id}: reach"
+    );
+    assert_eq!(done.doors, door_exports(), "{id}: completed door export");
+}
+
 fn check_completed(id: &str, player: PlayerTurn, run: &OrdinaryRun) {
     let Ok(Some(done)) = &run.outcome else {
         panic!("{id}: expected the completed door export");
@@ -502,45 +528,16 @@ fn check_completed(id: &str, player: PlayerTurn, run: &OrdinaryRun) {
     );
     assert_eq!(done.hud_state, hud_state(), "{id}: carried HUD state");
     assert_eq!(done.hud_outputs, hud_outputs(), "{id}: carried HUD output");
-    assert_eq!(
-        done.quake,
-        Quake { advances: 1 },
-        "{id}: quake advanced once"
-    );
-    assert_eq!(
-        done.draw_shake,
-        DrawShake { before_advances: 0 },
-        "{id}: draw offset captured before the quake advances"
-    );
-    assert_eq!(
-        done.shaken,
-        Shaken { after_advances: 1 },
-        "{id}: quake effects"
-    );
-    assert_eq!(
-        done.reach,
-        Reach {
-            reached: AFTER_REACH
-        },
-        "{id}: reach"
-    );
-    assert_eq!(done.doors, door_exports(), "{id}: completed door export");
-    let Some(read) = &run.room.door_read else {
-        panic!("{id}: expected the doorway to read the turn");
+    check_later_work(id, done);
+    let read = DoorRead {
+        candidate: sampled(AFTER_REACH),
+        camera,
+        hud_state: hud_state(),
     };
     assert_eq!(
-        read.candidate,
-        sampled(AFTER_REACH),
-        "{id}: doorway reads current movement"
-    );
-    assert_eq!(
-        read.camera, camera,
-        "{id}: doorway reads the completed camera"
-    );
-    assert_eq!(
-        read.hud_state,
-        hud_state(),
-        "{id}: doorway reads the HUD state"
+        run.room.door_read,
+        Some(read),
+        "{id}: doorway reads current movement, the completed camera and the HUD state"
     );
 }
 
@@ -652,11 +649,7 @@ fn energy() -> WholeEnergy {
     WholeEnergy::new(99).expect("expected an energy of 99 in range")
 }
 
-fn check_passage(row: &PassageVector) {
-    let id = &row.id;
-    let exports = door_exports();
-    let exported = at(EXPORTED_AT.x, EXPORTED_AT.y);
-    let carried = player::State::appears(at(0x10, 0x20), Facing::Left, energy());
+fn check_fixture_differs(id: &str, carried: &player::State, exported: Position) {
     assert_ne!(
         carried.movement.position, exported,
         "{id}: fixture positions differ"
@@ -666,15 +659,10 @@ fn check_passage(row: &PassageVector) {
         carried.movement.choices.latest.aim, PAD_AIM,
         "{id}: fixture choice"
     );
-    let entered = MapCellSet::filled(types::Membership::Present);
-    let mut room = PassageReceivers {
-        entered_cells: &entered,
-        seen: Vec::new(),
-    };
-    let PassageSamples { drawn, pad, hud } = passage_samples(&mut room, carried.clone(), &exports);
-    let visits: Vec<Visit> = room.seen.iter().map(|seen| seen.visit).collect();
-    assert_eq!(visits, row.visits, "{id}: passage visits");
-    for seen in &room.seen {
+}
+
+fn check_seen(id: &str, visits: &[PassageSeen], exports: &Exports, exported: Position) {
+    for seen in visits {
         assert_eq!(
             seen.report, exports.report,
             "{id}: {:?} reads the door report",
@@ -688,6 +676,9 @@ fn check_passage(row: &PassageVector) {
             );
         }
     }
+}
+
+fn check_drawn(id: &str, drawn: &player::State, carried: &player::State, exported: Position) {
     assert_eq!(drawn.movement.position, exported, "{id}: drawn position");
     assert_eq!(
         drawn.movement.pose.aim, HISTORY_AIM,
@@ -698,6 +689,24 @@ fn check_passage(row: &PassageVector) {
         drawn.appearance, carried.appearance,
         "{id}: appearance carried"
     );
+}
+
+fn check_passage(row: &PassageVector) {
+    let id = &row.id;
+    let exports = door_exports();
+    let exported = at(EXPORTED_AT.x, EXPORTED_AT.y);
+    let carried = player::State::appears(at(0x10, 0x20), Facing::Left, energy());
+    check_fixture_differs(id, &carried, exported);
+    let entered = MapCellSet::filled(types::Membership::Present);
+    let mut room = PassageReceivers {
+        entered_cells: &entered,
+        seen: Vec::new(),
+    };
+    let PassageSamples { drawn, pad, hud } = passage_samples(&mut room, carried.clone(), &exports);
+    let visits: Vec<Visit> = room.seen.iter().map(|seen| seen.visit).collect();
+    assert_eq!(visits, row.visits, "{id}: passage visits");
+    check_seen(id, &room.seen, &exports, exported);
+    check_drawn(id, &drawn, &carried, exported);
     assert_eq!(
         pad,
         PadReading {
