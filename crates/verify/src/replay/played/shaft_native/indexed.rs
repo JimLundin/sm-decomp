@@ -143,7 +143,7 @@ fn tile_bytes(tile: &SpriteTile) -> Result<[u8; 8], Outcome> {
 fn prepared_video(video: &Video, display: &Registers) -> Result<SpritePicture, Outcome> {
     SpritePicture::prepared(
         &oam_bytes(&video.batch.oam),
-        usize::from(video.batch.sprites.0),
+        usize::from(video.batch.sprites.count()),
         display,
     )
 }
@@ -221,8 +221,8 @@ fn picture(
     let prefix = usize::from(selected.prepared_prefix);
     let observations = match (selected.writer, selected.elevator) {
         (Some(Picture::Prepare), _) => {
-            (if word(current, 0x0590)? == video.batch.sprites.0.saturating_mul(4)
-                && video.batch.sprites.0 == u16::from(selected.prepared_prefix)
+            (if word(current, 0x0590)? == video.batch.sprites.count().saturating_mul(4)
+                && video.batch.sprites.count() == u16::from(selected.prepared_prefix)
             {
                 Ok(())
             } else {
@@ -231,7 +231,7 @@ fn picture(
             Vec::from([pending("shaft-picture.prepared-prefix", 0..prefix)?])
         }
         (Some(Picture::Publish), _) => {
-            (if video.batch.sprites.0 == 0 {
+            (if video.batch.sprites.count() == 0 {
                 Ok(())
             } else {
                 Err(difference(cut, "shaft-picture.consumed-cursor"))
@@ -257,7 +257,7 @@ fn picture(
             let observations =
                 locked_picture(selected.locked_prefix, retained, pending, published)?;
             (if selected.elevator != ElevatorCut::Suspended
-                || word(current, 0x0590)? == video.batch.sprites.0.saturating_mul(4)
+                || word(current, 0x0590)? == video.batch.sprites.count().saturating_mul(4)
             {
                 Ok(())
             } else {

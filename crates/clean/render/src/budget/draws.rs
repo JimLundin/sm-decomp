@@ -41,4 +41,9 @@ pub struct SlotsUsed(pub u16);
 
 impl SlotsUsed {
     pub const NONE: Self = Self(0);
+
+    #[must_use]
+    pub const fn count(self) -> u16 {
+        self.0
+    }
 }
