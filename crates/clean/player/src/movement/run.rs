@@ -56,6 +56,13 @@ pub struct Run {
     pub dashing: Dashing,
 }
 
+#[derive(Clone, Copy)]
+struct Steering {
+    running: super::rows::BuildSpeed,
+    facing: Facing,
+    pad: Buttons,
+}
+
 impl Run {
     pub(crate) const fn halt(&mut self) {
         self.stop();
@@ -213,25 +220,50 @@ impl Run {
         facing: Facing,
         t: &MovementTurn<impl World>,
     ) -> Stride {
-        let super::rows::BuildSpeed { gait, drift } = running;
-        let rules = t.rules;
-        let pad = t.frame.pad;
-        let ahead = Side::of(facing);
-        if self.carry == Carry::CarriesOn
+        let steering = Steering {
+            running,
+            facing,
+            pad: t.frame.pad,
+        };
+        if self.should_brake(running.drift, Side::of(facing)) {
+            self.brake(running.drift, facing, t)
+        } else {
+            self.steer(steering, t.rules)
+        }
+    }
+
+    fn should_brake(&self, drift: Drift, ahead: Side) -> bool {
+        self.carry == Carry::CarriesOn
             && (drift == Drift::Ground || self.way != ahead && drift != Drift::WallJump)
-        {
-            return self.brake(drift, facing, t);
+    }
+
+    fn steer(&mut self, steering: Steering, rules: &MovementRules) -> Stride {
+        if self.carry != Carry::CarriesOn && !steering.pad.any(SIDES) {
+            self.let_go(steering, rules)
+        } else {
+            self.accelerate(steering, rules)
         }
-        let let_go = self.carry != Carry::CarriesOn && !pad.any(SIDES);
-        if let_go && drift == Drift::Air {
-            self.speed = ZERO;
-            return Stride::Nothing;
+    }
+
+    fn let_go(&mut self, steering: Steering, rules: &MovementRules) -> Stride {
+        match steering.running.drift {
+            Drift::Air => {
+                self.speed = ZERO;
+                Stride::Nothing
+            }
+            Drift::BallAir => Stride::DashThenHalt,
+            Drift::Ground | Drift::Spin | Drift::WallJump => self.accelerate(steering, rules),
         }
-        if let_go && drift == Drift::BallAir {
-            return Stride::DashThenHalt;
-        }
+    }
+
+    fn accelerate(&mut self, steering: Steering, rules: &MovementRules) -> Stride {
+        let Steering {
+            running: super::rows::BuildSpeed { gait, drift },
+            facing,
+            pad,
+        } = steering;
         let topped = self.gain(rules.limits(gait), rules);
-        self.way = ahead;
+        self.way = Side::of(facing);
         match drift {
             Drift::Spin => self.spin_drift(topped, facing, pad),
             Drift::WallJump => {
