@@ -84,7 +84,7 @@ fn flashback_admits_a_looping_brain_that_can_continue_after_restore() {
             loop_back.clone(),
         ]),
     ] {
-        assert!(matches!(admit(invalid), Err(AdmissionFault::WrongScope)));
+        assert_eq!(admit(invalid).err(), Some(AdmissionFault::WrongScope));
     }
 
     let mut direct = admit(Vec::from([picture.clone(), picture, loop_back])).unwrap();
