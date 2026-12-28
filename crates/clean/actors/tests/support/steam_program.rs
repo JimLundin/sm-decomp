@@ -7,8 +7,8 @@ use actors::passage_fade::FadeSteps;
 use actors::population::TurnInputs;
 use actors::population::contact::Her;
 use actors::population::roster::{
-    ActorsFrame, FrameStart, HeadActor, HerPresence, RoomActor, StationActor, StationActors,
-    StationProgress,
+    ActorTurn, ActorsFrame, FrameStart, HeadActor, HerPresence, RoomActor, StationActor,
+    StationActors, StationProgress,
 };
 use actors::population::rules::Rules;
 use actors::population::stage::Stage;
@@ -18,7 +18,9 @@ use actors::shaft::picture::{DrawView, PreScrollView};
 use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
 use actors::shaft::{ActorPictures, ShaftDrawViews};
 use actors::slots::Slot;
-use actors::vent::program::{VentHold, VentPicture, VentProgram, VentPrograms, VentShow};
+use actors::vent::program::{
+    VentFamily, VentHold, VentPicture, VentProgram, VentPrograms, VentShow,
+};
 use actors::vent::puff::PuffFigure;
 use actors::vent::puff::VentFacing;
 use actors::vent::{
@@ -97,17 +99,18 @@ struct SavedVent {
 impl SavedVent {
     fn phase(&self, program: &VentProgram) -> VentPhase {
         let wait = || FirstPuffWait::new(u8::try_from(self.hold.get()).unwrap()).unwrap();
-        match (self.phase, self.row) {
-            (PhaseName::Placed, None) => VentPhase::Placed(wait()),
-            (PhaseName::Waiting, None) => VentPhase::AwaitingFirstPuff(wait()),
-            (PhaseName::Puffing, Some(row)) => {
-                VentPhase::Playing(program.puff_cursor(row, self.hold).unwrap())
-            }
+        let phase = match (self.phase, self.row) {
+            (PhaseName::Placed, None) => Some(VentPhase::Placed(wait())),
+            (PhaseName::Waiting, None) => Some(VentPhase::AwaitingFirstPuff(wait())),
+            (PhaseName::Puffing, Some(row)) => Some(VentPhase::Playing(
+                program.puff_cursor(row, self.hold).unwrap(),
+            )),
             (PhaseName::Resting, None) => {
-                VentPhase::Playing(program.rest_cursor(self.hold).unwrap())
+                Some(VentPhase::Playing(program.rest_cursor(self.hold).unwrap()))
             }
-            _ => panic!("only a visible restore names a row"),
-        }
+            _ => None,
+        };
+        phase.expect("only a visible restore names a row")
     }
 
     fn roster(&self, at: Slot, programs: &VentPrograms) -> StationActors {
@@ -118,9 +121,22 @@ impl SavedVent {
         }
         .restore(programs)
         .unwrap();
-        let head = match self.mounted {
+        let head = self.head(vent.position);
+        let doors = crate::door_fixture::reference();
+        let filler = at.index().saturating_sub(head.as_slice().len());
+        let actor = self.room_actor(vent);
+        let occupants = head
+            .into_iter()
+            .chain((0..filler).map(|_| left_door(vent.position, &doors)))
+            .chain([StationActor::Room(actor)])
+            .collect();
+        StationActors::new(occupants).unwrap()
+    }
+
+    fn head(&self, position: Pair<Px>) -> Option<StationActor> {
+        match self.mounted {
             VentPlacement::Shaft => {
-                let placed = place_shaft_overlay(Stage::Escape, vent.position).overlay;
+                let placed = place_shaft_overlay(Stage::Escape, position).overlay;
                 let overlay = ShaftOverlay {
                     phase: ShaftOverlayPhase::Hidden,
                     picture: None,
@@ -129,26 +145,22 @@ impl SavedVent {
                 Some(StationActor::Head(Box::new(HeadActor::Overlay(overlay))))
             }
             VentPlacement::Floor => None,
-        };
-        let doors = crate::door_fixture::reference();
-        let filler = at.index().saturating_sub(head.as_slice().len());
-        let actor = match (self.mounted, self.clock, self.offset) {
+        }
+    }
+
+    fn room_actor(&self, vent: Vent) -> RoomActor {
+        match (self.mounted, self.clock, self.offset) {
             (VentPlacement::Shaft, Some(count), Some([x, y])) => {
-                RoomActor::MountedVent(MountedVent {
+                Some(RoomActor::MountedVent(MountedVent {
                     vent,
                     offset: VentDrawOffset(Pair { x, y }),
                     clock: ActorClock { count, shake: 0 },
-                })
+                }))
             }
-            (VentPlacement::Floor, None, None) => RoomActor::Vent(vent),
-            _ => panic!("a mounted restore names its clock and offset"),
-        };
-        let occupants = head
-            .into_iter()
-            .chain((0..filler).map(|_| left_door(vent.position, &doors)))
-            .chain([StationActor::Room(actor)])
-            .collect();
-        StationActors::new(occupants).unwrap()
+            (VentPlacement::Floor, None, None) => Some(RoomActor::Vent(vent)),
+            _ => None,
+        }
+        .expect("a mounted restore names its clock and offset")
     }
 }
 
@@ -164,7 +176,7 @@ struct TurnRow {
     after: Observed,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ViewRow {
     pivot: [u16; 2],
@@ -262,22 +274,46 @@ impl VentPosition {
     }
 }
 
-impl Observed {
-    fn new(actor: &RoomActor, programs: &VentPrograms, participation: Opportunity) -> Self {
-        let (vent, clock, offset) = match actor {
-            RoomActor::Vent(vent) => (vent, None, None),
+struct SeenVent {
+    vent: Vent,
+    clock: Option<u16>,
+    offset: Option<[i32; 2]>,
+}
+
+impl SeenVent {
+    const fn of(actor: RoomActor) -> Option<Self> {
+        match actor {
+            RoomActor::Vent(vent) => Some(Self {
+                vent,
+                clock: None,
+                offset: None,
+            }),
             RoomActor::MountedVent(mounted) => {
-                let Pair { x, y } = mounted.offset.0;
-                (&mounted.vent, Some(mounted.clock.count), Some([x, y]))
+                let VentDrawOffset(Pair { x, y }) = mounted.offset;
+                Some(Self {
+                    vent: mounted.vent,
+                    clock: Some(mounted.clock.count),
+                    offset: Some([x, y]),
+                })
             }
-            RoomActor::Door(_) => panic!("the slot holds a vent"),
-        };
+            RoomActor::Door(_) => None,
+        }
+    }
+}
+
+impl Observed {
+    fn new(actor: RoomActor, programs: &VentPrograms, participation: Opportunity) -> Self {
+        let SeenVent {
+            vent,
+            clock,
+            offset,
+        } = SeenVent::of(actor).expect("the slot holds a vent");
         let VentPosition {
             phase,
             hold,
             row,
             figure,
-        } = VentPosition::observing(vent, programs);
+        } = VentPosition::observing(&vent, programs);
         Self {
             phase,
             hold,
@@ -307,11 +343,12 @@ impl Observed {
             &SpriteFrameOrder::only(request.layer),
             &[request],
         );
-        self.draw_piece = match picture.writes.as_slice() {
-            [] => None,
-            [piece] => Some(drawn_point(piece)),
-            _ => panic!("a test figure has at most one piece"),
-        };
+        assert_eq!(
+            picture.writes.get(1),
+            None,
+            "a test figure has at most one piece"
+        );
+        self.draw_piece = picture.writes.first().map(drawn_point);
     }
 }
 
@@ -337,8 +374,8 @@ struct OfferedVent {
     participation: Participation,
 }
 
-struct StationDraw<'a> {
-    frame: &'a ActorsFrame,
+struct StationDraw {
+    frame: ActorsFrame,
     overlay: Option<OverlayTurn>,
 }
 
@@ -348,11 +385,12 @@ struct VentDraw {
 }
 
 impl Room {
-    fn vent(&self) -> &RoomActor {
-        match self.actors.get(self.at) {
-            Some(StationActor::Room(actor)) => actor,
-            Some(StationActor::Head(_)) | None => panic!("the vent occupies its station slot"),
-        }
+    fn vent(&self) -> RoomActor {
+        self.actors
+            .get(self.at)
+            .and_then(room_actor)
+            .copied()
+            .expect("the vent occupies its station slot")
     }
 
     fn receive_view(&mut self, step: &TurnRow) {
@@ -368,10 +406,13 @@ impl Room {
         }
     }
 
-    fn restore_checkpoint(&mut self, checkpoint: Option<usize>, programs: &VentPrograms) {
-        if checkpoint.is_none() {
-            return;
+    fn restore_at(&mut self, cut: Option<usize>, programs: &VentPrograms) {
+        if cut.is_some() {
+            self.restore_checkpoint(programs);
         }
+    }
+
+    fn restore_checkpoint(&mut self, programs: &VentPrograms) {
         let before = Checkpoint {
             actors: self.actors.clone(),
             station: self.station,
@@ -430,12 +471,7 @@ impl Room {
         );
         self.station = self.actors.arrive(placed.actors, None, placed.station);
         self.rotation = None;
-        let vent = match self.vent() {
-            RoomActor::Vent(vent) => vent,
-            RoomActor::Door(_) | RoomActor::MountedVent(_) => {
-                panic!("a fresh unmounted vent occupies the old slot")
-            }
-        };
+        let vent = floor_vent(self.vent()).expect("a fresh unmounted vent occupies the old slot");
         assert_eq!((vent.facing, vent.position), (replacement.facing, place));
         assert_eq!(
             self.actors.mounted_vents().next(),
@@ -457,17 +493,16 @@ impl Room {
         replacement: &Replacement,
         content: &VentContent,
     ) -> Observed {
-        assert!(
-            row.camera.is_none()
-                && row.advance.is_none()
-                && row.steam_rest.is_none()
-                && row.her.is_none()
-                && row.view.is_none()
-        );
+        assert_eq!(row.camera, None);
+        assert_eq!(row.advance, None);
+        assert_eq!(row.steam_rest, None);
+        assert_eq!(row.her.as_ref().map(|her| her.position), None);
+        assert_eq!(row.view, None);
         self.replace(replacement);
         let placed = Observed::new(self.vent(), &content.programs, Opportunity::Placed);
+        let RandomNumber(drawn) = self.random;
         Observed {
-            random: Some(self.random.0),
+            random: Some(drawn),
             ..placed
         }
     }
@@ -482,27 +517,48 @@ impl Room {
     }
 
     fn offer(&mut self, row: &TurnRow, camera: Pair<Px>, content: &VentContent) -> Observed {
+        let taken = self.take_turn(row, camera, content);
+        let turn = taken
+            .frame
+            .turns
+            .iter()
+            .find(|turn| turn.at == self.at)
+            .unwrap();
+        let offered = self.offered(turn, camera);
+        let before_draw = Observed::new(
+            self.vent(),
+            &content.programs,
+            match offered.participation {
+                Participation::Ran => Opportunity::Ran,
+                Participation::Skipped => Opportunity::Skipped,
+            },
+        );
+        let mut observed = Observed {
+            hit: taken.frame.steam_hit(&self.actors).map(hit_row),
+            ..before_draw
+        };
+        if let Some(request) = self.draw(taken, VentDraw { camera, offered }, content) {
+            observed.add_draw(request, &offered.vent, content);
+        }
+        observed
+    }
+
+    fn take_turn(&mut self, row: &TurnRow, camera: Pair<Px>, content: &VentContent) -> StationDraw {
         let her = row.her.as_ref().map(|her| Her {
             position: point(her.position),
             body: point(her.body),
             protection: her.protection,
         });
         let her_position = her.map(|player| player.position);
+        let RandomNumber(drawn) = self.random;
         let start = FrameStart {
             her: her_position.unwrap_or(camera),
             presence: HerPresence::InTheRoom,
             progress: self.station,
             shake_frames_left: 0,
-            random: self.random.0,
+            random: drawn,
         };
-        let reference = Rules::default();
-        let rules = Rules {
-            steam_rest: match row.steam_rest {
-                Some(rest) => rest,
-                None => reference.steam_rest,
-            },
-            ..reference
-        };
+        let rules = turn_rules(row);
         let inputs = TurnInputs {
             ridley: None,
             ridley_content: &ridley_content(&stand_in_content()),
@@ -519,7 +575,7 @@ impl Room {
             camera,
             contact: her,
             view: self.rotation.as_ref().map(|rotation| rotation.view),
-            drawn: self.random.0,
+            drawn,
         };
         let PopulationFrame {
             actors,
@@ -535,50 +591,30 @@ impl Room {
         .unwrap();
         self.actors = actors;
         self.station = station.progress;
-        assert_eq!(station.random, self.random.0);
-        let turn = station
-            .turns
-            .iter()
-            .find(|turn| turn.at == self.at)
-            .unwrap();
-        let offered = match *self.vent() {
-            RoomActor::Vent(vent) => OfferedVent {
+        assert_eq!(station.random, drawn);
+        StationDraw {
+            frame: station,
+            overlay,
+        }
+    }
+
+    fn offered(&self, turn: &ActorTurn, camera: Pair<Px>) -> OfferedVent {
+        match self.vent() {
+            RoomActor::Vent(vent) => Some(OfferedVent {
                 vent,
                 participation: if vent.in_view(camera) {
                     Participation::Ran
                 } else {
                     Participation::Skipped
                 },
-            },
-            RoomActor::MountedVent(mounted) => OfferedVent {
+            }),
+            RoomActor::MountedVent(mounted) => Some(OfferedVent {
                 vent: mounted.vent,
                 participation: turn.vent().unwrap().mounted().unwrap().participation(),
-            },
-            RoomActor::Door(_) => panic!("the slot holds a vent"),
-        };
-        let before_draw = Observed::new(
-            self.vent(),
-            &content.programs,
-            match offered.participation {
-                Participation::Ran => Opportunity::Ran,
-                Participation::Skipped => Opportunity::Skipped,
-            },
-        );
-        let mut observed = Observed {
-            hit: station.steam_hit(&self.actors).map(hit_row),
-            ..before_draw
-        };
-        if let Some(request) = self.draw(
-            StationDraw {
-                frame: &station,
-                overlay,
-            },
-            VentDraw { camera, offered },
-            content,
-        ) {
-            observed.add_draw(request, &offered.vent, content);
+            }),
+            RoomActor::Door(_) => None,
         }
-        observed
+        .expect("the slot holds a vent")
     }
 
     fn draw<'content>(
@@ -586,7 +622,7 @@ impl Room {
         StationDraw {
             frame: station,
             overlay,
-        }: StationDraw<'_>,
+        }: StationDraw,
         VentDraw { camera, offered }: VentDraw,
         content: &'content VentContent,
     ) -> Option<SpriteDrawRequest<'content>> {
@@ -628,6 +664,31 @@ impl Replacement {
             entries,
             random: RandomNumber(self.random),
         }
+    }
+}
+
+const fn room_actor(occupant: &StationActor) -> Option<&RoomActor> {
+    match occupant {
+        StationActor::Room(actor) => Some(actor),
+        StationActor::Head(_) => None,
+    }
+}
+
+const fn floor_vent(actor: RoomActor) -> Option<Vent> {
+    match actor {
+        RoomActor::Vent(vent) => Some(vent),
+        RoomActor::Door(_) | RoomActor::MountedVent(_) => None,
+    }
+}
+
+fn turn_rules(row: &TurnRow) -> Rules {
+    let reference = Rules::default();
+    Rules {
+        steam_rest: match row.steam_rest {
+            Some(rest) => rest,
+            None => reference.steam_rest,
+        },
+        ..reference
     }
 }
 
@@ -707,16 +768,18 @@ impl SavedRow {
 }
 
 fn rest_index(program: &VentProgram) -> StepIndex {
-    let rest = program.rows().steps().iter().position(|step| {
-        matches!(
-            step,
-            Step::Show {
-                hold: VentHold::Rest,
-                ..
-            }
-        )
-    });
+    let rest = program.rows().steps().iter().position(is_rest_show);
     StepIndex(rest.unwrap())
+}
+
+const fn is_rest_show(step: &Step<VentFamily>) -> bool {
+    matches!(
+        step,
+        Step::Show {
+            hold: VentHold::Rest,
+            ..
+        }
+    )
 }
 
 fn return_index(program: &VentProgram) -> StepIndex {
@@ -731,9 +794,10 @@ fn return_index(program: &VentProgram) -> StepIndex {
 fn visible_index(program: &VentProgram, row: usize) -> StepIndex {
     let cursor = program.puff_cursor(row, Frames::ONE).unwrap();
     match cursor.at {
-        At::On(index) => index,
-        At::Before(_) => panic!("a visible row forms an on-show cursor"),
+        At::On(index) => Some(index),
+        At::Before(_) => None,
     }
+    .expect("a visible row forms an on-show cursor")
 }
 
 impl InvalidRestore {
@@ -870,7 +934,7 @@ impl SteamProgramVector {
         let mut checkpoints = restores.iter().copied().peekable();
         for (index, step) in steps.iter().enumerate() {
             room.receive_view(step);
-            room.restore_checkpoint(checkpoints.next_if_eq(&index), &content.programs);
+            room.restore_at(checkpoints.next_if_eq(&index), &content.programs);
             assert_eq!(
                 room.step(step, content),
                 step.after,
@@ -878,7 +942,7 @@ impl SteamProgramVector {
                 self.id
             );
         }
-        room.restore_checkpoint(checkpoints.next_if_eq(&steps.len()), &content.programs);
+        room.restore_at(checkpoints.next_if_eq(&steps.len()), &content.programs);
         assert_eq!(
             checkpoints.next(),
             None,
@@ -887,14 +951,14 @@ impl SteamProgramVector {
         );
     }
     fn opening_room(before: &SavedVent, steps: &[TurnRow], programs: &VentPrograms) -> Room {
-        let first_vent_slot = u8::from(before.mounted == VentPlacement::Shaft);
+        let first_vent_slot = match before.mounted {
+            VentPlacement::Shaft => 1,
+            VentPlacement::Floor => 0,
+        };
         let at = steps
             .iter()
-            .find_map(|step| {
-                step.replacement
-                    .as_ref()
-                    .map(|replacement| replacement.slot)
-            })
+            .find_map(|step| step.replacement.as_ref())
+            .map(|replacement| replacement.slot)
             .unwrap_or(first_vent_slot);
         let slot = StationActors::slot(at).unwrap();
         let actors = before.roster(slot, programs);
