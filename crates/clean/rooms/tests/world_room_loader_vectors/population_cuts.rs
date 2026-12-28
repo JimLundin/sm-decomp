@@ -21,9 +21,8 @@ use types::{Heading, px};
 
 use super::{
     ActorOwner, Before, ColourOwner, DoorwayId, FIRST_RANDOM, KindName, LoadTurn, LoaderContent,
-    PALETTE_SLOTS, Pair, RoomEntry, RoomLoad, SeenColours, Vector, Wrapping, actor_place, content,
-    doorway, load_cases, old_palette, owner, owner_sets, owners, placement_doors, room_music,
-    run_of,
+    Pair, RoomEntry, RoomLoad, SeenColours, Vector, Wrapping, actor_place, content, doorway,
+    load_cases, old_palette, owner, owner_sets, owners, placement_doors, room_music, run_of,
 };
 
 #[derive(Deserialize)]
@@ -324,7 +323,7 @@ fn step(
         sounds_sent: PassageSounds::Sent,
         timer_running: PassageTimer::Dormant,
         doorway: None,
-        groups: [ColourGroup::Other; PALETTE_SLOTS],
+        groups: std::array::repeat(ColourGroup::Other),
         music_reply: &reply,
         room_music,
         contents,

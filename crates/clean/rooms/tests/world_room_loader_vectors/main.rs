@@ -506,14 +506,13 @@ fn glow(name: &str) -> Vec<Colour> {
 }
 
 fn old_palette() -> Palette {
-    Palette([Colour::new(OLD_COLOUR).unwrap(); PALETTE_SLOTS])
+    Palette(std::array::repeat(Colour::new(OLD_COLOUR).unwrap()))
 }
 
 fn shown_by(palette: &Palette, owner: ColourOwner) -> Vec<Colour> {
     let mut probe = old_palette();
-    probe
-        .lay(&owner_sets(), owner, &[Colour::BLACK; PALETTE_SLOTS])
-        .unwrap();
+    let black: [Colour; PALETTE_SLOTS] = std::array::repeat(Colour::BLACK);
+    probe.lay(&owner_sets(), owner, &black).unwrap();
     let Palette(colours) = palette;
     let Palette(probe_colours) = probe;
     colours
@@ -1406,7 +1405,9 @@ fn plans() -> LoaderPlans {
         },
         slope_shapes: SlopeShapes(BTreeMap::from([(
             ShapeNumber(KNOWN_SHAPE),
-            SlopeShape::Square([[types::Quarter::Solid; 2]; 2]),
+            SlopeShape::Square(std::array::repeat(std::array::repeat(
+                types::Quarter::Solid,
+            ))),
         )])),
         flashbacks: FlashbackRooms {
             fight: intro_grid(FIGHT_PICTURE, 0),
@@ -1446,7 +1447,7 @@ const BASE_SPLIT: ViewSplit = ViewSplit::HudAbove(ScreenLines(20));
 fn old_screens() -> Screens {
     Screens {
         size: ScreensSize::new(1, 1).unwrap(),
-        kinds: [ScreenKind::Short; SCREEN_COUNT],
+        kinds: std::array::repeat(ScreenKind::Short),
     }
 }
 
@@ -1782,7 +1783,7 @@ fn screens_expected(record: &ScreensRecord) -> Screens {
             own,
             rest: ScreenRemainder::Kept,
         } => {
-            let mut kinds = [ScreenKind::Short; SCREEN_COUNT];
+            let mut kinds: [ScreenKind; SCREEN_COUNT] = std::array::repeat(ScreenKind::Short);
             kinds[..own.len()].copy_from_slice(own);
             Screens {
                 size: hall_screens_size(),
