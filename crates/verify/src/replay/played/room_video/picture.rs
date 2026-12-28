@@ -3,13 +3,13 @@ use super::{ComparedField, Fields, Lane, Outcome, RoomVideo};
 use crate::replay::played::cinematic::{art::AffineSample, lit};
 use crate::replay::sprites::{SpriteInk, SpritePicture, SpriteTile, oam_bytes, read_tile};
 use crate::replay::{compare::encode, data_failure, shaft_entry::small_tiled_room};
-use data::assets::art::{BackgroundPriority, TILE_SIDE};
+use data::assets::art::{BackgroundPriority, TILE_SIDE, Tile};
 use game::state::video::{
     BgMode, CgramWord, Layer, Mode7Select, OAM_SPRITES, ObjectSelect, Registers, Video,
 };
 use oracle_record::FrameRecord;
 use render::budget::SlotsUsed;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const SHAFT_HUD_LINES: usize = 31;
 const AFFINE_SIDE: usize = 1024;
@@ -42,79 +42,83 @@ impl ShaftDraw {
         frame: &super::super::Frame<'_>,
         fields: Fields<'_>,
     ) -> Result<(), Outcome> {
+        match self.lane {
+            Lane::Published => self.compare_published(&room.video, frame, fields),
+            Lane::Prepared => self.compare_prepared(&room.video, frame, fields),
+        }
+    }
+
+    fn compare_published(
+        &self,
+        video: &Video,
+        frame: &super::super::Frame<'_>,
+        fields: Fields<'_>,
+    ) -> Result<(), Outcome> {
         let record = frame.current;
-        let video = &room.video;
         let view = crate::ppu::registers(&record.ppu);
         let field = ComparedField {
             cut: frame.cut,
             field: self.field,
         };
-        let produced_vram = video.memory.vram.as_slice();
-        match self.lane {
-            Lane::Published => {
-                let native = Art {
-                    vram: &record.vram,
-                    cgram: record.cgram.as_ref(),
-                };
-                let colours = video.memory.cgram.map(|CgramWord(word)| word);
-                let produced = Art {
-                    vram: produced_vram,
-                    cgram: &colours,
-                };
-                field.record_bytes(
-                    self.drawing(SpritePicture::published(record.oam.as_ref(), &view), native)?,
-                    self.drawing(
-                        SpritePicture::published(&oam_bytes(&video.memory.oam), &view),
-                        produced,
-                    )?,
-                    fields,
-                )
-            }
-            Lane::Prepared => {
-                let (palette, _) = crate::source::PALETTE_BUFFER
-                    .read(&record.wram)
-                    .map_err(|_| data_failure(Some(frame.cut), "shaft prepared colours"))?
-                    .as_chunks::<2>();
-                let native_shadow = palette
-                    .iter()
-                    .copied()
-                    .map(u16::from_le_bytes)
-                    .collect::<Vec<u16>>();
-                let shadow = record
-                    .wram
-                    .get(crate::replay::ridley_warning_native::SHADOW_OAM)
-                    .ok_or_else(|| data_failure(Some(frame.cut), "shaft prepared draw"))?;
-                let SlotsUsed(produced_count) = video.batch.sprites;
-                let native_count = prepared_sprite_count(record)?;
-                let colours = video.batch.cgram.map(|CgramWord(word)| word);
-                let native = Art {
-                    vram: &record.vram,
-                    cgram: native_shadow.as_slice(),
-                };
-                let produced = Art {
-                    vram: produced_vram,
-                    cgram: &colours,
-                };
-                field.record_bytes(
-                    self.drawing(SpritePicture::prepared(shadow, native_count, &view), native)?,
-                    self.drawing(
-                        SpritePicture::prepared(
-                            &oam_bytes(&video.batch.oam),
-                            usize::from(produced_count),
-                            &view,
-                        ),
-                        produced,
-                    )?,
-                    fields,
-                )
-            }
-        }
+        let native = Art::new(&record.vram, record.cgram.as_ref());
+        let colours = video.memory.cgram.map(|CgramWord(word)| word);
+        let produced = Art::new(video.memory.vram.as_slice(), &colours);
+        field.record_bytes(
+            self.drawing(
+                SpritePicture::published(record.oam.as_ref(), &view),
+                &native,
+            )?,
+            self.drawing(
+                SpritePicture::published(&oam_bytes(&video.memory.oam), &view),
+                &produced,
+            )?,
+            fields,
+        )
+    }
+
+    fn compare_prepared(
+        &self,
+        video: &Video,
+        frame: &super::super::Frame<'_>,
+        fields: Fields<'_>,
+    ) -> Result<(), Outcome> {
+        let record = frame.current;
+        let view = crate::ppu::registers(&record.ppu);
+        let field = ComparedField {
+            cut: frame.cut,
+            field: self.field,
+        };
+        let native_shadow = prepared_palette(record, frame.cut)?;
+        let shadow = record
+            .wram
+            .get(crate::replay::ridley_warning_native::SHADOW_OAM)
+            .ok_or_else(|| data_failure(Some(frame.cut), "shaft prepared draw"))?;
+        let SlotsUsed(produced_count) = video.batch.sprites;
+        let native_count = prepared_sprite_count(record)?;
+        let colours = video.batch.cgram.map(|CgramWord(word)| word);
+        let native = Art::new(&record.vram, native_shadow.as_slice());
+        let produced = Art::new(video.memory.vram.as_slice(), &colours);
+        field.record_bytes(
+            self.drawing(
+                SpritePicture::prepared(shadow, native_count, &view),
+                &native,
+            )?,
+            self.drawing(
+                SpritePicture::prepared(
+                    &oam_bytes(&video.batch.oam),
+                    usize::from(produced_count),
+                    &view,
+                ),
+                &produced,
+            )?,
+            fields,
+        )
     }
 
     fn drawing(
         &self,
         admission: Result<SpritePicture, Outcome>,
-        art: Art<'_>,
+        art: &Art,
     ) -> Result<Vec<u8>, Outcome> {
         let picture = admission?;
         let placements = picture.placements(self.slots.clone());
@@ -126,7 +130,7 @@ impl ShaftDraw {
         encode(self.field, &SpriteDrawing { placements, tiles })
     }
 
-    fn tile(&self, tile: &SpriteTile, art: Art<'_>) -> Result<TilePicture, Outcome> {
+    fn tile(&self, tile: &SpriteTile, art: &Art) -> Result<TilePicture, Outcome> {
         let address = tile.address;
         let palette = tile.palette_start();
         let content = if matches!(self.kind, ShaftSprite::Effect) || !OVERLAY_ART.contains(&address)
@@ -137,10 +141,10 @@ impl ShaftDraw {
                 palette: u16::from_le_bytes([palette_lo, palette_hi]),
             }
         } else {
-            let pattern = read_tile(art.vram, address)?;
+            let pattern = read_tile(&art.vram, address)?;
             let pixels = tile
                 .pixels(&pattern)
-                .map(|index| ink(art.cgram, palette, index))
+                .map(|index| ink(&art.cgram, palette, index))
                 .collect::<Result<Vec<Option<render::Colour>>, Outcome>>()?;
             TileContent::Painted(pixels)
         };
@@ -163,10 +167,18 @@ enum TileContent {
     Painted(Vec<Option<render::Colour>>),
 }
 
-#[derive(Clone, Copy)]
-struct Art<'a> {
-    vram: &'a [u16],
-    cgram: &'a [u16],
+struct Art {
+    vram: Vec<u16>,
+    cgram: Vec<u16>,
+}
+
+impl Art {
+    fn new(vram: &[u16], cgram: &[u16]) -> Self {
+        Self {
+            vram: vram.to_vec(),
+            cgram: cgram.to_vec(),
+        }
+    }
 }
 
 fn ink(palette: &[u16], row: usize, index: u8) -> Result<Option<render::Colour>, Outcome> {
@@ -181,6 +193,14 @@ fn palette_colour(palette: &[u16], slot: usize) -> Result<render::Colour, Outcom
         .get(slot)
         .and_then(|&rgb| render::Colour::new(rgb & 0x7fff))
         .ok_or_else(|| data_failure(None, "room art colour"))
+}
+
+fn prepared_palette(record: &FrameRecord, cut: u64) -> Result<Vec<u16>, Outcome> {
+    let (palette, _) = crate::source::PALETTE_BUFFER
+        .read(&record.wram)
+        .map_err(|_| data_failure(Some(cut), "shaft prepared colours"))?
+        .as_chunks::<2>();
+    Ok(palette.iter().copied().map(u16::from_le_bytes).collect())
 }
 
 fn prepared_sprite_count(record: &FrameRecord) -> Result<usize, Outcome> {
@@ -213,32 +233,47 @@ fn compare_hud_glyphs(
     view: &Registers,
 ) -> Result<(), Outcome> {
     let colours = video.memory.cgram.map(|CgramWord(word)| word);
-    let native = Art {
-        vram: &record.vram,
-        cgram: &record.cgram,
+    let [.., hud_scroll, _] = view.scroll;
+    let glyphs = HudGlyphs {
+        native: Art::new(&record.vram, &record.cgram),
+        played: Art::new(video.memory.vram.as_slice(), &colours),
+        hud: TiledLayer::from_screen(view, 2)?,
+        actual: TiledLayer::at(&video.committed, 2, hud_scroll)?,
+        cut,
     };
-    let played = Art {
-        vram: video.memory.vram.as_slice(),
-        cgram: &colours,
-    };
-    let hud = TiledLayer::from_screen(view, 2)?;
-    let actual = TiledLayer::at(&video.committed, 2, view.scroll[2])?;
-    let shown = (1..=SHAFT_HUD_LINES).flat_map(|y| (0..WIDTH).map(move |x| [x, y]));
-    for point in shown {
-        let expected = hud
-            .pixel(point, (native.vram, native.cgram))?
-            .map(|pixel| pixel.colour);
-        let displayed = actual
-            .pixel(point, (played.vram, played.cgram))?
-            .map(|pixel| pixel.colour);
-        if expected != displayed {
-            return Err(Outcome::Difference {
-                cut,
-                field: "room-video.arrival-hud-glyphs".into(),
-            });
-        }
+    for point in (1..=SHAFT_HUD_LINES).flat_map(|y| (0..WIDTH).map(move |x| [x, y])) {
+        glyphs.compare(point)?;
     }
     Ok(())
+}
+
+struct HudGlyphs {
+    native: Art,
+    played: Art,
+    hud: TiledLayer,
+    actual: TiledLayer,
+    cut: u64,
+}
+
+impl HudGlyphs {
+    fn compare(&self, point: [usize; 2]) -> Result<(), Outcome> {
+        let expected = self
+            .hud
+            .pixel(point, (&self.native.vram, &self.native.cgram))?
+            .map(|pixel| pixel.colour);
+        let displayed = self
+            .actual
+            .pixel(point, (&self.played.vram, &self.played.cgram))?
+            .map(|pixel| pixel.colour);
+        if expected == displayed {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
+                cut: self.cut,
+                field: "room-video.arrival-hud-glyphs".into(),
+            })
+        }
+    }
 }
 
 pub(super) fn compare_shaft_backdrop(
@@ -252,15 +287,12 @@ pub(super) fn compare_shaft_backdrop(
         let origin =
             picture_origin(&view).ok_or_else(|| data_failure(Some(cut), "hall shaft view"))?;
         let colours = video.memory.cgram.map(|CgramWord(word)| word);
-        let native = Art {
-            vram: &record.vram,
-            cgram: &record.cgram,
+        let plane = AffinePlane {
+            native: Art::new(&record.vram, &record.cgram),
+            produced: Art::new(video.memory.vram.as_slice(), &colours),
+            cut,
         };
-        let played = Art {
-            vram: video.memory.vram.as_slice(),
-            cgram: &colours,
-        };
-        compare_affine_plane(native, played, origin, cut)
+        plane.compare(origin)
     } else {
         Ok(())
     }
@@ -276,42 +308,52 @@ fn picture_origin(view: &Registers) -> Option<[usize; 2]> {
     }
 }
 
-fn compare_affine_plane(
-    native: Art<'_>,
-    produced: Art<'_>,
-    [x0, y0]: [usize; 2],
+struct AffinePlane {
+    native: Art,
+    produced: Art,
     cut: u64,
-) -> Result<(), Outcome> {
-    let viewport = (SHAFT_HUD_LINES.saturating_add(1)..=HEIGHT).flat_map(|y| {
-        (0..WIDTH).map(move |x| {
-            [
-                x0.strict_add(x) % AFFINE_SIDE,
-                y0.strict_add(y) % AFFINE_SIDE,
-            ]
-        })
-    });
-    for point in viewport {
-        if texel(native, point)? != texel(produced, point)? {
-            return Err(Outcome::Difference {
-                cut,
-                field: "room-video.shaft-affine-art".into(),
-            });
-        }
-    }
-    Ok(())
 }
 
-fn texel(art: Art<'_>, [x, y]: [usize; 2]) -> Result<Option<render::Colour>, Outcome> {
+impl AffinePlane {
+    fn compare(&self, origin: [usize; 2]) -> Result<(), Outcome> {
+        let rows = SHAFT_HUD_LINES.saturating_add(1)..=HEIGHT;
+        for point in rows.flat_map(|y| (0..WIDTH).map(move |x| wrapped(origin, [x, y]))) {
+            self.compare_texel(point)?;
+        }
+        Ok(())
+    }
+
+    fn compare_texel(&self, point: [usize; 2]) -> Result<(), Outcome> {
+        if texel(&self.native, point)? == texel(&self.produced, point)? {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
+                cut: self.cut,
+                field: "room-video.shaft-affine-art".into(),
+            })
+        }
+    }
+}
+
+const fn wrapped([x0, y0]: [usize; 2], [x, y]: [usize; 2]) -> [usize; 2] {
+    [
+        x0.strict_add(x) % AFFINE_SIDE,
+        y0.strict_add(y) % AFFINE_SIDE,
+    ]
+}
+
+fn texel(art: &Art, [x, y]: [usize; 2]) -> Result<Option<render::Colour>, Outcome> {
     let bad = || data_failure(None, "shaft affine art");
-    let sample = AffineSample::fetch(art.vram, AFFINE_SIDE / TILE_SIDE, [x, y]).ok_or_else(bad)?;
-    ink(art.cgram, 0, sample.index)
+    let sample = AffineSample::fetch(&art.vram, AFFINE_SIDE / TILE_SIDE, [x, y]).ok_or_else(bad)?;
+    ink(&art.cgram, 0, sample.index)
 }
 
 #[cfg(test)]
 fn texel_address(art: &[u16], [x, y]: [usize; 2]) -> Option<usize> {
     let width = AFFINE_SIDE / TILE_SIDE;
     let entry = (y / TILE_SIDE).strict_mul(width).strict_add(x / TILE_SIDE);
-    let tile = usize::from(art.get(entry)?.to_le_bytes()[0]);
+    let [tile_index, _] = art.get(entry)?.to_le_bytes();
+    let tile = usize::from(tile_index);
     let row = tile.strict_mul(TILE_SIDE).strict_add(y % TILE_SIDE);
     Some(row.strict_mul(TILE_SIDE).strict_add(x % TILE_SIDE))
 }
@@ -380,23 +422,52 @@ fn compare_borrowed_tiles(
     art: BorrowedArt,
     cut: u64,
 ) -> Result<(), Outcome> {
+    let borrowed = BorrowedTile { art, cut };
     for tile in draws.tiles(0..OAM_SPRITES) {
-        let Some(field) = art.field(tile.address) else {
-            continue;
-        };
-        let native = read_tile(&record.vram, tile.address)?;
-        let produced = read_tile(video.memory.vram.as_slice(), tile.address)?;
-        if !tile.pixels(&native).eq(tile.pixels(&produced)) {
-            return Err(Outcome::Difference {
-                cut,
-                field: field.into(),
-            });
-        }
+        borrowed.compare(&tile, &record.vram, video.memory.vram.as_slice())?;
     }
     Ok(())
 }
 
-#[derive(Default)]
+#[derive(Clone, Copy)]
+struct BorrowedTile {
+    art: BorrowedArt,
+    cut: u64,
+}
+
+impl BorrowedTile {
+    fn compare(self, tile: &SpriteTile, native: &[u16], produced: &[u16]) -> Result<(), Outcome> {
+        match self.art.field(tile.address) {
+            Some(field) => self.same_pixels(
+                tile,
+                field,
+                [
+                    read_tile(native, tile.address)?,
+                    read_tile(produced, tile.address)?,
+                ],
+            ),
+            None => Ok(()),
+        }
+    }
+
+    fn same_pixels(
+        self,
+        tile: &SpriteTile,
+        field: &str,
+        [native, produced]: [Tile; 2],
+    ) -> Result<(), Outcome> {
+        if tile.pixels(&native).collect::<Vec<u8>>() == tile.pixels(&produced).collect::<Vec<u8>>()
+        {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
+                cut: self.cut,
+                field: field.into(),
+            })
+        }
+    }
+}
+
 struct ComparedInk {
     native: Option<SpriteInk>,
     played: Option<SpriteInk>,
@@ -419,58 +490,113 @@ fn compare_banked_art(
     cut: u64,
 ) -> Result<(), Outcome> {
     let art = BorrowedArt::Arrival(banks);
-    let mut shown = BTreeMap::<_, ComparedInk>::new();
-    for ink in draws.ink(&record.vram)? {
-        shown.entry([ink.x, ink.y]).or_default().native = Some(ink);
-    }
-    let produced = draws.ink_from(banks, |native, actual| {
-        if art.field(native).is_some() {
-            read_tile(video.memory.vram.as_slice(), actual)
-        } else {
-            read_tile(&record.vram, native)
-        }
-    })?;
-    for ink in produced {
-        shown.entry([ink.x, ink.y]).or_default().played = Some(ink);
-    }
-    let plane = |index, layer| {
-        if view.main_screen.contains(layer) {
-            TiledLayer::from_screen(view, index).map(Some)
-        } else {
-            Ok(None)
-        }
+    let natives = placed_ink(draws.ink(&record.vram)?);
+    let produced = placed_ink(
+        draws.ink_from(banks, |native, actual| match art.field(native) {
+            Some(_) => read_tile(video.memory.vram.as_slice(), actual),
+            None => read_tile(&record.vram, native),
+        })?,
+    );
+    let scene = BankedScene {
+        front: shown_plane(view, 0, Layer::Bg1)?,
+        back: shown_plane(view, 1, Layer::Bg2)?,
+        points: natives.keys().chain(produced.keys()).copied().collect(),
+        natives,
+        produced,
+        art,
+        cut,
     };
-    let front = plane(0, Layer::Bg1)?;
-    let back = plane(1, Layer::Bg2)?;
-    for ([x, y], ComparedInk { native, played }) in shown {
-        let Some(field) = native
-            .as_ref()
-            .and_then(|ink| art.field(ink.address))
-            .or_else(|| played.as_ref().and_then(|ink| art.field(ink.address)))
-        else {
-            continue;
+    for &point in &scene.points {
+        scene.compare(record, point)?;
+    }
+    Ok(())
+}
+
+fn placed_ink(inks: Vec<SpriteInk>) -> BTreeMap<[u8; 2], SpriteInk> {
+    inks.into_iter().map(|ink| ([ink.x, ink.y], ink)).collect()
+}
+
+fn shown_plane(
+    view: &Registers,
+    index: usize,
+    layer: Layer,
+) -> Result<Option<TiledLayer>, Outcome> {
+    if view.main_screen.contains(layer) {
+        TiledLayer::from_screen(view, index).map(Some)
+    } else {
+        Ok(None)
+    }
+}
+
+fn layer_pixel(
+    layer: Option<TiledLayer>,
+    point: [usize; 2],
+    record: &FrameRecord,
+) -> Result<Option<BackgroundPixel>, Outcome> {
+    layer
+        .map(|tiled| tiled.pixel(point, (&record.vram, &record.cgram)))
+        .transpose()
+        .map(Option::flatten)
+}
+
+struct BankedScene {
+    front: Option<TiledLayer>,
+    back: Option<TiledLayer>,
+    points: BTreeSet<[u8; 2]>,
+    natives: BTreeMap<[u8; 2], SpriteInk>,
+    produced: BTreeMap<[u8; 2], SpriteInk>,
+    art: BorrowedArt,
+    cut: u64,
+}
+
+impl BankedScene {
+    fn compare(&self, record: &FrameRecord, at: [u8; 2]) -> Result<(), Outcome> {
+        let inks = ComparedInk {
+            native: self.natives.get(&at).copied(),
+            played: self.produced.get(&at).copied(),
         };
+        match self.field(&inks) {
+            Some(field) => self.same_colour(field, self.colours(record, at, inks)?),
+            None => Ok(()),
+        }
+    }
+
+    fn same_colour(
+        &self,
+        field: &str,
+        [native, played]: [render::Colour; 2],
+    ) -> Result<(), Outcome> {
+        if native == played {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
+                cut: self.cut,
+                field: field.into(),
+            })
+        }
+    }
+
+    fn field(&self, inks: &ComparedInk) -> Option<&str> {
+        inks.native
+            .and_then(|ink| self.art.field(ink.address))
+            .or_else(|| inks.played.and_then(|ink| self.art.field(ink.address)))
+    }
+
+    fn colours(
+        &self,
+        record: &FrameRecord,
+        [x, y]: [u8; 2],
+        ComparedInk { native, played }: ComparedInk,
+    ) -> Result<[render::Colour; 2], Outcome> {
         let point = [usize::from(x), usize::from(y).strict_add(1)];
-        let sample = |layer: Option<TiledLayer>| {
-            layer
-                .map(|tiled| tiled.pixel(point, (&record.vram, &record.cgram)))
-                .transpose()
-                .map(Option::flatten)
-        };
         let background = BackgroundSamples {
-            front: sample(front)?,
-            back: sample(back)?,
+            front: layer_pixel(self.front, point, record)?,
+            back: layer_pixel(self.back, point, record)?,
         }
         .visible();
         let colour = |ink| tiled_object_colour(&record.cgram, background, ink);
-        if colour(native)? != colour(played)? {
-            return Err(Outcome::Difference {
-                cut,
-                field: field.into(),
-            });
-        }
+        Ok([colour(native)?, colour(played)?])
     }
-    Ok(())
 }
 
 struct BackgroundSamples {
