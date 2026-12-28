@@ -9,13 +9,17 @@ fn a_cell_set_round_trips_the_bitmap() {
         core::array::from_fn(|index| u8::try_from(index).unwrap().wrapping_mul(37));
     let cells = MapCells::from_bitmap(&bitmap);
     assert_eq!(cells.to_bitmap(), bitmap);
-    let mut one = [0; MAP_BIT_BYTES];
-    one[0x81] = 0x80;
-    one[0x7F] = 0x01;
-    let mut expected = MapCells::default();
-    expected.0[0] = 1 << 40;
-    expected.0[31] = 1 << 31;
-    assert_eq!(MapCells::from_bitmap(&one), expected);
+    let sparse = core::array::from_fn(|byte| match byte {
+        0x7F => 0x01,
+        0x81 => 0x80,
+        _ => 0,
+    });
+    let expected = MapCells(core::array::from_fn(|row| match row {
+        0 => 1 << 40,
+        31 => 1 << 31,
+        _ => 0,
+    }));
+    assert_eq!(MapCells::from_bitmap(&sparse), expected);
 }
 
 #[test]
