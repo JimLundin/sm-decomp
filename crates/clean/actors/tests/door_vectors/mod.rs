@@ -530,6 +530,23 @@ struct BorrowedArt {
     expected_pieces: Vec<(i16, i16, String, u8)>,
 }
 
+fn before_animation() -> HisPicture {
+    HisPicture {
+        parts: None,
+        order: FightPictureStage::BeforeOrdinaryAnimation.order(),
+        body: None,
+        baby: None,
+    }
+}
+
+fn door_room(door: CeresDoor, program: &DoorProgram) -> RoomAsDrawn {
+    RoomAsDrawn {
+        view: point([0, 0]),
+        door: door.position_beside_ridley(program),
+        shaking: 0,
+    }
+}
+
 impl BorrowedArt {
     fn check_presentations(&self, doors: &[CeresDoor], program: &DoorProgram) {
         for &door in doors {
@@ -553,18 +570,7 @@ impl BorrowedArt {
         if door.figure(program).unwrap().look == FigureLook::Ajar2 {
             assert_ne!(stand_in(&self.ajar), art.door);
         }
-        let picture = HisPicture {
-            parts: None,
-            order: FightPictureStage::BeforeOrdinaryAnimation.order(),
-            body: None,
-            baby: None,
-        };
-        let room = RoomAsDrawn {
-            view: point([0, 0]),
-            door: door.position_beside_ridley(program),
-            shaking: 0,
-        };
-        let draws = picture.early_draws(&art, room);
+        let draws = before_animation().early_draws(&art, door_room(door, program));
         let [draw] = draws
             .requests()
             .as_array()
