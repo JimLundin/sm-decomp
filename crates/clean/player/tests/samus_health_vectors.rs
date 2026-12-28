@@ -268,11 +268,8 @@ fn verify(vector: &Vector, start: State) -> Result<State, Box<dyn std::error::Er
     }
 }
 
-#[test]
-fn samus_health_vectors() -> TestResult {
-    let data = vectors()?;
-    let modelled: Vec<&Vector> = data.iter().filter(|v| v.evidence_kind.is_none()).collect();
-    assert_eq!(modelled.len() + 3, data.len());
+fn check_inventory(modelled: &[&Vector], total: usize) {
+    assert_eq!(modelled.len().strict_add(3), total);
     assert_eq!(modelled.len(), 46);
     assert_eq!(
         modelled
@@ -310,6 +307,13 @@ fn samus_health_vectors() -> TestResult {
             .count(),
         36
     );
+}
+
+#[test]
+fn samus_health_vectors() -> TestResult {
+    let data = vectors()?;
+    let modelled: Vec<&Vector> = data.iter().filter(|v| v.evidence_kind.is_none()).collect();
+    check_inventory(&modelled, data.len());
     for vector in &modelled {
         if let Some(inputs) = &vector.inputs {
             assert_eq!(inputs.time, Time::Running);
@@ -494,23 +498,24 @@ fn excess_fractional_loss_clears_nonzero_starting_fraction() -> TestResult {
     Ok(())
 }
 
+fn protection_of(text: &str, given: &str) -> Option<ProtectionFrames> {
+    toml::from_str::<State>(&text.replace("protection = 0", given))
+        .ok()
+        .map(|decoded| decoded.protection)
+}
+
 #[test]
 fn checked_ranges() -> TestResult {
     assert_eq!(HealthRules::REFERENCE.warning_threshold.get(), 30);
     assert_eq!(WholeEnergy::MAX.get(), 32767);
     assert_eq!(WholeEnergy::new(32768), None);
-    assert_eq!(
-        toml::from_str::<HealthRules>("warning_threshold = 32768")
+    let threshold = |given: &str| {
+        toml::from_str::<HealthRules>(given)
             .ok()
-            .map(|decoded| decoded.warning_threshold),
-        None
-    );
-    assert_eq!(
-        toml::from_str::<HealthRules>("warning_threshold = -1")
-            .ok()
-            .map(|decoded| decoded.warning_threshold),
-        None
-    );
+            .map(|decoded| decoded.warning_threshold)
+    };
+    assert_eq!(threshold("warning_threshold = 32768"), None);
+    assert_eq!(threshold("warning_threshold = -1"), None);
     let state = independent_state(32767, 65535, Warning::On)?;
     let text = toml::to_string(&state)?;
     assert_eq!(
@@ -524,32 +529,12 @@ fn checked_ranges() -> TestResult {
         Some(96)
     );
     assert_eq!(ProtectionFrames::new(97), None);
-    assert_eq!(
-        toml::from_str::<State>(&text.replace("protection = 0", "protection = 97"))
-            .ok()
-            .map(|decoded| decoded.protection),
-        None
-    );
-    assert_eq!(
-        toml::from_str::<State>(&text.replace("protection = 0", "protection = -1"))
-            .ok()
-            .map(|decoded| decoded.protection),
-        None
-    );
-    assert_eq!(
-        toml::from_str::<State>(&text.replace("protection = 0", ""))
-            .ok()
-            .map(|decoded| decoded.protection),
-        None
-    );
+    assert_eq!(protection_of(&text, "protection = 97"), None);
+    assert_eq!(protection_of(&text, "protection = -1"), None);
+    assert_eq!(protection_of(&text, ""), None);
     let at_grant = toml::from_str::<State>(&text.replace("protection = 0", "protection = 96"))?;
     assert_eq!(at_grant.protection, ProtectionFrames::HIT_GRANT);
-    assert_eq!(
-        toml::from_str::<State>(&text.replace("protection = 0", "protection = 256"))
-            .ok()
-            .map(|decoded| decoded.protection),
-        None
-    );
+    assert_eq!(protection_of(&text, "protection = 256"), None);
     assert_eq!(ProtectionFrames::ZERO.get(), 0);
     assert_eq!(ProtectionFrames::HIT_GRANT.get(), 96);
     Ok(())
