@@ -22,8 +22,8 @@ pub use stage::{
     BlockSize, DissolveCursor, Dissolving, LoadStep, OptionsItem, OptionsStage, SpecialItem, WayOut,
 };
 pub use state::OptionsState;
-use types::Set;
 use types::options::FileBegins;
+use types::{ControllerButton, Set};
 
 pub fn step(
     state: &mut OptionsState,
@@ -31,15 +31,34 @@ pub fn step(
     begins: FileBegins,
 ) -> Result<Vec<EffectOffer>, NextPiece> {
     in_menu(state.stage)?;
-    let mut played = *state;
-    let mut sounds = Vec::new();
-    for &pressed in menu::finished_frames(&frame_end) {
-        in_menu(played.stage)?;
+    let start = Played {
+        state: *state,
+        sounds: Vec::new(),
+    };
+    let played = menu::finished_frames(&frame_end)
+        .iter()
+        .try_fold(start, |run, &pressed| run.frame(pressed, begins))?;
+    *state = played.state;
+    Ok(played.sounds)
+}
+
+/// The menu state and the sounds offered so far across one frame end's finished frames.
+struct Played {
+    state: OptionsState,
+    sounds: Vec<EffectOffer>,
+}
+
+impl Played {
+    fn frame(
+        mut self,
+        pressed: Set<ControllerButton>,
+        begins: FileBegins,
+    ) -> Result<Self, NextPiece> {
+        in_menu(self.state.stage)?;
         let actions = menu::actions(pressed);
-        played = finished_frame(played, actions, begins, &mut sounds);
+        let state = finished_frame(self.state, actions, begins, &mut self.sounds);
+        Ok(Self { state, ..self })
     }
-    *state = played;
-    Ok(sounds)
 }
 
 const fn in_menu(stage: OptionsStage) -> Result<(), NextPiece> {
