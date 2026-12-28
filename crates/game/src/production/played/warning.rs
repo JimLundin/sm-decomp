@@ -167,8 +167,9 @@ pub(super) fn run(
     (doors, palette): (&Doors, &Palettes),
 ) -> Result<Output, Fault> {
     let fault = Fault::Actor(ActorFault::WARNING_STATE);
+    let render::Palette(current) = &palette.current;
     let colours = |origin: usize| {
-        let &[_, slot_one, _, slot_three] = palette.current.0.get(origin..)?.first_chunk::<4>()?;
+        let &[_, slot_one, _, slot_three] = current.get(origin..)?.first_chunk::<4>()?;
         Some(WarningColourPair {
             slot_one,
             slot_three,
@@ -250,10 +251,9 @@ fn letter(glyph: PositionedGlyph, palette: WarningPalette) -> Option<Letter> {
 }
 
 pub(super) fn show_glow(output: &Output, palette: &mut Palettes) -> Result<(), Fault> {
+    let render::Palette(slots) = &mut palette.current;
     for &Glow { position, colour } in &output.glow {
-        palette
-            .current
-            .0
+        slots
             .get_mut(position)
             .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?
             .clone_from(&colour);
