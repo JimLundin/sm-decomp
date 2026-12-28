@@ -144,7 +144,7 @@ impl<'a, T> WarningEffects<'a, T> {
             ..
         }) = ran.handed.first()
         {
-            self.picture.letter = Some(glyph);
+            self.picture.show_letter(glyph);
             self.stroke = stroke.map(|WarningStroke| EffectOffer::usual(CueId::WarningStroke));
         }
         match (ran.after, subtitle) {

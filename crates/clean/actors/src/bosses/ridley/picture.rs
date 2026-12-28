@@ -193,7 +193,7 @@ impl HisPicture {
             runs: clock.count,
         };
         let result = self.body_draw(art, view, shake);
-        clock.shake = u16::from(result.frames_left.get());
+        clock.hold_shake(u16::from(result.frames_left.get()));
         Some(result)
     }
 

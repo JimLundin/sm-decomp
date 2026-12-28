@@ -124,6 +124,11 @@ impl ShaftOverlay {
         }
     }
 
+    fn enter(&mut self, phase: ShaftOverlayPhase, program: &OverlayProgram) {
+        self.phase = phase;
+        self.advance_picture(program);
+    }
+
     fn advance_picture(&mut self, program: &OverlayProgram) {
         self.picture = match self.phase {
             ShaftOverlayPhase::Hidden => None,
@@ -292,8 +297,7 @@ pub fn turn_shaft_overlay(
             effect: PhaseEffect::Lights(Lights::step(lights, rules)),
         },
     };
-    overlay.phase = phase;
-    overlay.advance_picture(program);
+    overlay.enter(phase, program);
     effect.with_figure(overlay.figure(program))
 }
 

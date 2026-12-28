@@ -288,7 +288,7 @@ impl FlightTail {
                 .iter()
                 .all(|segment| segment.swing == TailSwing::Holding)
         {
-            root.swing = TailSwing::Swinging;
+            root.swing_again();
             self.mark = None;
             self.pace = recovery_pace;
         } else if root.swing == TailSwing::Swinging
@@ -338,8 +338,7 @@ struct TailWalk {
 impl TailWalk {
     fn step(&mut self, segment: &mut TailSegment, limits: SegmentLimits) {
         if let Some(way) = self.passed_way.take() {
-            segment.swing = TailSwing::Swinging;
-            segment.way = way;
+            segment.swing_on(way);
         }
         let bend = match (&self.motion, segment.swing) {
             (TailMotion::Carry, _) => Bend::Skip,
@@ -373,6 +372,15 @@ impl TailWalk {
 }
 
 impl TailSegment {
+    const fn swing_again(&mut self) {
+        self.swing = TailSwing::Swinging;
+    }
+
+    const fn swing_on(&mut self, way: SwingWay) {
+        self.swing = TailSwing::Swinging;
+        self.way = way;
+    }
+
     fn motion(&mut self, curl: TailCurl, pace: SwingPace) -> SegmentMotion {
         match self.lag {
             SwingLag::Passed => SegmentMotion::Swinging,
