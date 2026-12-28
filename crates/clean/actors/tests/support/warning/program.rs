@@ -61,7 +61,7 @@ enum Stroke {
 struct CellRow(u16, u16, String, Frames, Stroke);
 
 impl CellRow {
-    fn show<'a>(&'a self, names: &mut Vec<&'a str>) -> Step<clip::Clip<WarningEnglishCell>> {
+    fn show(&self, names: &mut Vec<String>) -> Step<clip::Clip<WarningEnglishCell>> {
         let &Self(x, y, ref name, hold, ref stroke) = self;
         let cell = Pair { x, y };
         let selected = match stroke {
@@ -122,14 +122,13 @@ impl Checkpoint {
             glyph: glyph.glyph,
             palette,
         };
-        if let Some(existing) = self
+        let matching = self
             .foreground
             .iter_mut()
-            .find(|item| item.cell == tile.cell)
-        {
-            *existing = tile;
-        } else {
-            self.foreground.push(tile);
+            .find(|item| item.cell == tile.cell);
+        match matching {
+            Some(existing) => *existing = tile,
+            None => self.foreground.push(tile),
         }
     }
 }
@@ -142,7 +141,7 @@ struct Frame<'a> {
 
 impl ProgramVector {
     pub(crate) fn check(&self) {
-        let mut names = ::std::vec::Vec::from(["Heading"]);
+        let mut names = ::std::vec::Vec::from(["Heading".to_owned()]);
         let english = self.english(&mut names);
         assert!(
             english.is_admissible(),
@@ -192,7 +191,10 @@ impl ProgramVector {
                 .map(|frame| effects_row(&frame.effects, &content, &names, &subtitle_cells)),
         );
         self.check_offers(&effects);
-        let checkpoint = &trace[usize::from(self.restore_after)].after;
+        let checkpoint = &trace
+            .get(usize::from(self.restore_after))
+            .expect("the restore cut is traced")
+            .after;
         let restored: Checkpoint = toml::from_str(&toml::to_string(checkpoint).unwrap()).unwrap();
         assert_eq!(checkpoint, &restored, "{} checkpoint", self.id);
         assert!(
@@ -203,14 +205,16 @@ impl ProgramVector {
         let next = self.restore_after.checked_add(1).unwrap();
         let resumed = self.run_from(next, restored, &content);
         assert_eq!(
-            &trace[usize::from(next)..],
+            trace
+                .get(usize::from(next)..)
+                .expect("the resumed cuts are traced"),
             &resumed,
             "{} resumed suffix",
             self.id
         );
     }
 
-    fn english<'a>(&'a self, names: &mut Vec<&'a str>) -> WarningEnglishProgram {
+    fn english(&self, names: &mut Vec<String>) -> WarningEnglishProgram {
         let cells = self
             .cells
             .iter()
@@ -242,10 +246,9 @@ impl ProgramVector {
     }
 
     fn inputs(&self, cut: u16) -> WarningInputs {
-        let language = if cut == 0 {
-            self.language
-        } else {
-            self.language_after_heading.unwrap_or(self.language)
+        let language = match (cut, self.language_after_heading) {
+            (0, _) | (_, None) => self.language,
+            (_, Some(after)) => after,
         };
         WarningInputs {
             mode: if self.held.contains(&cut) {
@@ -260,10 +263,15 @@ impl ProgramVector {
         }
     }
 
-    fn check_observations(&self, trace: &[Frame<'_>], names: &[&str]) {
+    fn check_observations(&self, trace: &[Frame<'_>], names: &[String]) {
         for expected in &self.after {
             let &AfterCut(cut, ..) = expected;
-            let phase = trace[usize::from(cut)].after.warning.phase;
+            let phase = trace
+                .get(usize::from(cut))
+                .expect("the observed cut is traced")
+                .after
+                .warning
+                .phase;
             assert_eq!(
                 *expected,
                 self.progress(cut, phase),
@@ -278,7 +286,9 @@ impl ProgramVector {
                 .iter()
                 .find(|tile| tile.cell == Pair { x, y })
                 .unwrap();
-            let actual = names[usize::from(tile.glyph.picture.index())];
+            let actual = names
+                .get(usize::from(tile.glyph.picture.index()))
+                .expect("the tile glyph is named");
             assert_eq!(name, actual, "{} tile ({x}, {y})", self.id);
         }
     }
@@ -286,10 +296,7 @@ impl ProgramVector {
     fn check_offers(&self, effects: &[WarningEffectsRow]) {
         let cuts = || effects.iter().enumerate();
         let glyphs: Vec<GlyphOnCut> = cuts()
-            .filter_map(|(cut, at_cut)| {
-                let &GlyphRow(x, y, ref name) = at_cut.glyph.as_ref()?;
-                Some(GlyphOnCut(cut, x, y, name.clone()))
-            })
+            .filter_map(|(cut, at_cut)| at_cut.glyph.clone().map(|glyph| glyph_on_cut(cut, glyph)))
             .collect();
         let strokes: Vec<usize> = cuts()
             .filter(|(_, at_cut)| at_cut.stroke.is_some())
@@ -346,7 +353,11 @@ impl ProgramVector {
     }
 }
 
-fn named_glyph<'a>(row: &'a GlyphRow, names: &mut Vec<&'a str>) -> PositionedGlyph {
+fn glyph_on_cut(cut: usize, GlyphRow(x, y, name): GlyphRow) -> GlyphOnCut {
+    GlyphOnCut(cut, x, y, name)
+}
+
+fn named_glyph(row: &GlyphRow, names: &mut Vec<String>) -> PositionedGlyph {
     let &GlyphRow(x, y, ref name) = row;
     PositionedGlyph {
         cell: Pair { x, y },
@@ -354,8 +365,9 @@ fn named_glyph<'a>(row: &'a GlyphRow, names: &mut Vec<&'a str>) -> PositionedGly
     }
 }
 
-fn named_look<'a>(name: &'a str, names: &mut Vec<&'a str>) -> Look {
+fn named_look(name: &str, names: &mut Vec<String>) -> Look {
     let glyph = look(names.len());
-    names.push(name);
+    names.push(name.to_owned());
+
     glyph
 }
