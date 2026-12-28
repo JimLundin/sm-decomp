@@ -1831,9 +1831,10 @@ mod convert {
             boss: None,
         };
         let map_state = mini_map.unwrap_or(&idle);
-        if map_state.boss.is_some() {
-            return Err("a Frame step names no boss".to_owned());
-        }
+        match map_state.boss {
+            Some(_) => Err("a Frame step names no boss".to_owned()),
+            None => Ok(()),
+        }?;
         let runs = map_state.runs.unwrap_or(MiniMapTurn::Runs);
         let falls = map_state
             .mother_brain_falls
@@ -1846,11 +1847,15 @@ mod convert {
         let &RoomIn { cell, blocks } = room.unwrap_or(&no_room);
         if runs == MiniMapTurn::Runs && !matches!((map_state.position, blocks), (Some(_), Some(_)))
         {
-            return Err("a running mini-map has a position and a room's blocks".to_owned());
-        }
+            Err("a running mini-map has a position and a room's blocks".to_owned())
+        } else {
+            Ok(())
+        }?;
         if falls == MotherBrainFall::Falls && room.is_none() {
-            return Err("Mother Brain's fall reads her room's cell".to_owned());
-        }
+            Err("Mother Brain's fall reads her room's cell".to_owned())
+        } else {
+            Ok(())
+        }?;
         let [x, y] = map_state.position.unwrap_or_default();
         let [across, down] = blocks.unwrap_or_default();
         let inputs = MiniMapInputs {
@@ -2354,8 +2359,9 @@ const UNKNOWN: [FixtureEdit; 53] = [
 #[test]
 fn an_unknown_key_or_name_fails_the_file() {
     for edit in UNKNOWN {
-        assert!(
-            load_changed(&edit).is_err(),
+        assert_ne!(
+            load_changed(&edit).err(),
+            None,
             "{} was read",
             edit.replacement
         );
@@ -2395,8 +2401,9 @@ fn an_input_outside_its_step_fails_a_vector() {
     for edit in MISPLACED {
         let file = load_changed(&edit).unwrap();
         let pictures = pictures(&file.pictures);
-        assert!(
-            file.vector.iter().any(|v| v.run(&pictures).is_err()),
+        assert_ne!(
+            file.vector.iter().position(|v| v.run(&pictures).is_err()),
+            None,
             "{} was run",
             edit.replacement
         );
@@ -2497,8 +2504,9 @@ fn countdown_unknown_fields_and_names_are_rejected() {
             "digits = [2, 1, 2]",
         ),
     ] {
-        assert!(
-            load_changed(&edit).is_err(),
+        assert_ne!(
+            load_changed(&edit).err(),
+            None,
             "accepted {}",
             edit.replacement
         );
@@ -2537,10 +2545,11 @@ fn a_countdown_value_out_of_range_fails_its_case() {
     for edit in OUT_OF_RANGE {
         let file = load_changed(&edit).unwrap();
         let pictures = pictures(&file.pictures);
-        assert!(
-            file.countdown
-                .iter()
-                .any(|case| !matches!(case.run(&pictures), Ok(problems) if problems.is_empty())),
+        assert_ne!(
+            file.countdown.iter().position(
+                |case| !matches!(case.run(&pictures), Ok(problems) if problems.is_empty())
+            ),
+            None,
             "{} passed",
             edit.replacement
         );
@@ -2583,10 +2592,11 @@ fn a_wrong_layout_fails_its_case() {
     for edit in WRONG_LAYOUT {
         let file = load_changed(&edit).unwrap();
         let pieces = figure_pieces(&file.countdown_figures);
-        assert!(
+        assert_ne!(
             file.countdown_layout
                 .iter()
-                .any(|case| !matches!(case.run(&pieces), Ok(problems) if problems.is_empty())),
+                .position(|case| !matches!(case.run(&pieces), Ok(problems) if problems.is_empty())),
+            None,
             "{} passed",
             edit.replacement
         );
@@ -2631,20 +2641,21 @@ fn every_bound_item_controls_case_passes() {
 #[test]
 fn ids_are_unique() {
     let file = load().unwrap();
-    let mut ids = std::collections::BTreeSet::new();
-    let rows = file
-        .vector
+    let ids: Vec<&String> = file
+        .startup_observed
         .iter()
-        .map(|v| &v.id)
+        .map(|record| &record.id)
+        .chain(file.vector.iter().map(|v| &v.id))
         .chain(file.countdown.iter().map(|v| &v.id))
         .chain(file.countdown_layout.iter().map(|v| &v.id))
         .chain(file.startup.iter().map(|v| &v.id))
         .chain(file.item_controls.iter().map(|v| &v.id))
-        .chain(file.bound_items.iter().map(|v| &v.id));
-    for record in &file.startup_observed {
-        assert!(ids.insert(&record.id), "{} appears twice", record.id);
-    }
-    for id in rows {
-        assert!(ids.insert(id), "{id} appears twice");
-    }
+        .chain(file.bound_items.iter().map(|v| &v.id))
+        .collect();
+    let repeated: Vec<&String> = ids
+        .iter()
+        .copied()
+        .filter(|&id| ids.iter().filter(|&&other| other == id).count() > 1)
+        .collect();
+    assert_eq!(repeated, Vec::<&String>::new(), "these ids appear twice");
 }

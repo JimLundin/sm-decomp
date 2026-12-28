@@ -403,36 +403,36 @@ fn check_output(
     placed: &render::sprite::SpriteContribution,
     problems: &mut Vec<String>,
 ) {
-    let Some(piece) = placed.writes.first() else {
-        problems.push("the normalised piece was not written".into());
-        return;
-    };
-    let look = piece.look;
-    let (column, row) = piece.decoded.encoded_position();
-    let got = &OutputPieceIn {
-        column,
-        row,
-        picture: look.picture,
-        colour: look.colour_row,
-        priority: look.priority,
-        size: look.size,
-        flip: look.flip,
-    };
-    same("output piece", Some(output), &got, problems);
+    match placed.writes.first() {
+        None => problems.push("the normalised piece was not written".into()),
+        Some(piece) => {
+            let look = piece.look;
+            let (column, row) = piece.decoded.encoded_position();
+            let got = &OutputPieceIn {
+                column,
+                row,
+                picture: look.picture,
+                colour: look.colour_row,
+                priority: look.priority,
+                size: look.size,
+                flip: look.flip,
+            };
+            same("output piece", Some(output), &got, problems);
+        }
+    }
 }
 
 fn check_layout(vector: &CountdownVector, content: &Content, problems: &mut Vec<String>) {
-    let Some(expected) = vector.layout else {
-        return;
-    };
-    let pieces = content.resolve().unwrap().pieces();
-    let picture = picture_of(PictureKind::Shown, vector);
-    let laid = picture.layout(&pieces).unwrap();
-    let actual = laid.figures.map(|placed| Column {
-        figure: placed.figure,
-        column: placed.at.x,
-    });
-    same("layout", Some(expected), &actual, problems);
+    if let Some(expected) = vector.layout {
+        let pieces = content.resolve().unwrap().pieces();
+        let picture = picture_of(PictureKind::Shown, vector);
+        let laid = picture.layout(&pieces).unwrap();
+        let actual = laid.figures.map(|placed| Column {
+            figure: placed.figure,
+            column: placed.at.x,
+        });
+        same("layout", Some(expected), &actual, problems);
+    }
 }
 
 fn same<T: PartialEq + core::fmt::Debug>(
@@ -441,28 +441,25 @@ fn same<T: PartialEq + core::fmt::Debug>(
     got: &T,
     problems: &mut Vec<String>,
 ) {
-    if let Some(expected_status) = expected
-        && &expected_status != got
-    {
+    if let Some(expected_status) = expected.filter(|expected_status| expected_status != got) {
         problems.push(format!("{what}: expected {expected_status:?}, got {got:?}"));
     }
 }
 
 fn check_cuts(vector: &CountdownVector, content: &Content, problems: &mut Vec<String>) {
-    let Some(cuts) = &vector.cuts else {
-        return;
-    };
-    let mut prepared = vector.prepared_before.clone().unwrap_or_default();
-    for cut in cuts {
-        let run = run(picture_of(cut.picture, vector), content, SlotsUsed::NONE);
-        check_reads(cut.picture, &run, problems);
-        prepared = prepared_after(&prepared, &run.answer).unwrap_or_default();
-        same(
-            "prepared",
-            Some(cut.prepared.as_str()),
-            &prepared.as_str(),
-            problems,
-        );
+    if let Some(cuts) = &vector.cuts {
+        let mut prepared = vector.prepared_before.clone().unwrap_or_default();
+        for cut in cuts {
+            let run = run(picture_of(cut.picture, vector), content, SlotsUsed::NONE);
+            check_reads(cut.picture, &run, problems);
+            prepared = prepared_after(&prepared, &run.answer).unwrap_or_default();
+            same(
+                "prepared",
+                Some(cut.prepared.as_str()),
+                &prepared.as_str(),
+                problems,
+            );
+        }
     }
 }
 
