@@ -287,12 +287,10 @@ fn phase(before: &Before) -> MenuPhase {
             turn_left: TurnLeft::new(before.turn_left.expect("a turn left")).expect("1 to 255"),
         },
         "leaving" => MenuPhase::Leaving,
-        other => {
-            let Some(way) = way_out(other) else {
-                panic!("unknown stage {other}");
-            };
-            MenuPhase::Out(way)
-        }
+        other => match way_out(other) {
+            Some(way) => MenuPhase::Out(way),
+            None => panic!("unknown stage {other}"),
+        },
     }
 }
 
@@ -347,21 +345,22 @@ fn title_stage(name: &str) -> TitleStage {
 
 fn flat(model: FileSelectState) -> Flat {
     let screen = ScreenRow::of(model.screen);
-    let menu = match model.stage {
-        FileSelectStage::Loading(step) => {
-            return Flat {
-                stage: "loading".to_owned(),
-                load_step: Some(load_step_number(step)),
-                screen,
-                cursor: None,
-                copy_and_clear: None,
-                fade_wait: None,
-                chosen: None,
-                turn_left: None,
-            };
-        }
-        FileSelectStage::Menu(menu) => menu,
-    };
+    match model.stage {
+        FileSelectStage::Loading(step) => Flat {
+            stage: "loading".to_owned(),
+            load_step: Some(load_step_number(step)),
+            screen,
+            cursor: None,
+            copy_and_clear: None,
+            fade_wait: None,
+            chosen: None,
+            turn_left: None,
+        },
+        FileSelectStage::Menu(menu) => flat_menu(menu, screen),
+    }
+}
+
+fn flat_menu(menu: MenuState, screen: ScreenRow) -> Flat {
     let MenuPhaseObservation {
         stage,
         load_step,
@@ -383,13 +382,15 @@ fn flat(model: FileSelectState) -> Flat {
 fn buttons(vector: &Vector, names: &[String]) -> Set<ControllerButton> {
     names
         .iter()
-        .map(|name| {
-            let Some(button) = ControllerButton::from_name(name) else {
-                panic!("{}: unknown button {name}", vector.id);
-            };
-            button
-        })
+        .map(|name| button_named(vector, name))
         .collect()
+}
+
+fn button_named(vector: &Vector, name: &str) -> ControllerButton {
+    match ControllerButton::from_name(name) {
+        Some(button) => button,
+        None => panic!("{}: unknown button {name}", vector.id),
+    }
 }
 
 fn frame_end_of(vector: &Vector) -> FrameEnd {
@@ -590,8 +591,8 @@ fn every_vector_passes() {
 fn the_cursor_entry_has_a_vector() {
     let exercised = vectors()
         .iter()
-        .any(|vector| vector.entries.iter().any(|name| name == "CursorMoves"));
-    assert!(exercised, "CursorMoves has no vector");
+        .position(|vector| vector.entries.iter().any(|name| name == "CursorMoves"));
+    assert_ne!(exercised, None, "CursorMoves has no vector");
 }
 
 #[test]
