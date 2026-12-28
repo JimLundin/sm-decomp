@@ -7,7 +7,7 @@ use super::readers::{
 use super::result::Outcome;
 use super::{Sources, data_failure, read_le_word};
 use game::production::playback::{
-    Authority, CrossfadeCount, Cut, CutReport, Handoff, SceneStart, WholeX, buttons,
+    Authority, CrossfadeCount, Cut, CutReport, Handoff, SceneStart, TurnReadings, WholeX, buttons,
 };
 use game::production::{Production, Rules, SceneContent};
 
@@ -140,10 +140,10 @@ fn stimulus(before: &[u8], after: &[u8]) -> Result<Cut, Outcome> {
         None
     };
     let actor = if word(before, 0x1a57)? != 0 && word(before, 0x1a51)? != word(after, 0x1a51)? {
-        Some((
-            WholeX(word(before, 0x0af6)?),
-            CrossfadeCount(word(after, 0x1a4b)?),
-        ))
+        Some(TurnReadings {
+            samus_x: WholeX(word(before, 0x0af6)?),
+            crossfade: CrossfadeCount(word(after, 0x1a4b)?),
+        })
     } else {
         None
     };
