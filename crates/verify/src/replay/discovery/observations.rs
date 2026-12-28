@@ -18,10 +18,11 @@ use scenes::discovery::{
     DiscoveryReply,
     scene::DiscoveryScene,
     state::{
-        BabyMotion, Coord, DropletStage, Egg, MOST_DROPLETS, MOST_FRAGMENTS, Pulse, RoomPoint,
-        Slime, Speed,
+        BabyMotion, Coord, DropletStage, Egg, FlyingFragment, MOST_DROPLETS, MOST_FRAGMENTS,
+        PieceId, Pulse, RoomPoint, Slime, SlimeDroplet, Speed,
     },
 };
+use std::collections::BTreeMap;
 
 #[derive(Clone)]
 pub(crate) struct Native {
@@ -74,20 +75,8 @@ impl Native {
             PassagePublication::Held => None,
         };
         Some(
-            effects(offers.into_iter(), reply, room).and_then(|effects| {
-                let semantic_fields = semantics.fields()?;
-                let output_count = effects.len().saturating_add(1);
-                let mut fields = semantic_fields.clone();
-                fields.extend(effects);
-                fields.push(picture(drawing.as_ref())?);
-                Ok(ExpectedCut {
-                    semantic_count: semantic_fields.len(),
-                    output_count,
-                    fields,
-                    semantics: semantic_fields,
-                    replies: 0,
-                })
-            }),
+            effects(offers.into_iter(), reply, room)
+                .and_then(|effects| expected_cut(semantics, effects, drawing.as_ref())),
         )
     }
 
@@ -134,6 +123,28 @@ impl Native {
     }
 }
 
+fn expected_cut(
+    semantics: Snapshot,
+    effects: [Observation; 3],
+    drawing: Option<&OamPicture>,
+) -> Result<ExpectedCut, Outcome> {
+    let semantic_fields = semantics.fields()?;
+    let output_count = effects.len().saturating_add(1);
+    let fields = semantic_fields
+        .iter()
+        .cloned()
+        .chain(effects)
+        .chain([picture(drawing)?])
+        .collect();
+    Ok(ExpectedCut {
+        semantic_count: semantic_fields.len(),
+        output_count,
+        fields,
+        semantics: semantic_fields,
+        replies: 0,
+    })
+}
+
 impl HatchObservation {
     pub(super) fn cut(self) -> Result<ExpectedCut, Outcome> {
         let egg = Observation::encoded("discovery.egg", &self.egg)?;
@@ -167,14 +178,14 @@ fn hatchling(r: &FrameRecord, slime: Slime) -> Option<Baby> {
         _ => None,
     }?;
     let pulse = match word(r, 0x1b37) {
-        0xcc2b => None,
-        ptr @ (0xcc2f | 0xcc33 | 0xcc37 | 0xcc3b) => Some(
+        0xcc2b => Some(None),
+        ptr @ (0xcc2f | 0xcc33 | 0xcc37 | 0xcc3b) => Some(Some(
             ((ptr.checked_sub(0xcc2f)? / 4).checked_mul(10)?)
                 .checked_add(10)?
                 .checked_sub(word(r, 0x1b77))?,
-        ),
-        _ => return None,
-    };
+        )),
+        _ => None,
+    }?;
     Some(Baby {
         hatchling: Hatchling {
             place: position(r, 13),
@@ -198,39 +209,97 @@ struct Particles {
     droplets: Vec<Particle>,
 }
 
-fn particles(r: &FrameRecord) -> Option<Particles> {
-    let mut fragments = Vec::new();
-    let mut drops = Vec::new();
-    for slot in 0_usize..13 {
-        let at = slot.saturating_mul(2);
-        let tag = word(r, 0x1b7d_usize.saturating_add(at));
-        let identity = tag.to_le_bytes()[0];
-        let steps = tag >> 8;
-        let place = position(r, slot);
-        match word(r, 0x1a5d_usize.saturating_add(at)) {
-            0x8f7e | 0x8f85 | 0x8f8c | 0x8f93 | 0x8f9a | 0x8fa1 if steps <= 38 => {
-                fragments.push(particle(identity, place, ParticleAge::Fragment(steps)));
-            }
-            0x8fa8 => drops.push(particle(identity, place, ParticleAge::Falling(steps))),
-            ptr @ (0x8faf | 0x8fb6 | 0x8fbd | 0x8fc4) => {
-                let step = (ptr.checked_sub(0x8faf)? / 7).checked_mul(10)?;
-                let age = step
-                    .checked_add(10)?
-                    .checked_sub(word(r, 0x1b5d_usize.saturating_add(at)))?;
-                drops.push(particle(identity, place, ParticleAge::Splashing(age)));
-            }
-            _ => {}
+/// Where a particle sits in the native table: ordered by identity, then by slot.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Seat {
+    identity: u8,
+    slot: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Flight {
+    Fragment,
+    Droplet,
+}
+
+/// One slot of the native particle table.
+enum TableSlot {
+    Empty,
+    Holds(Seen),
+}
+
+impl TableSlot {
+    const fn seen(&self) -> Option<&Seen> {
+        match self {
+            Self::Empty => None,
+            Self::Holds(seen) => Some(seen),
         }
     }
-    if fragments.len() > MOST_FRAGMENTS || drops.len() > MOST_DROPLETS {
+}
+
+#[derive(Clone, Copy)]
+struct Seen {
+    flight: Flight,
+    seat: Seat,
+    particle: Particle,
+}
+
+fn particles(r: &FrameRecord) -> Option<Particles> {
+    let seen = (0_usize..13)
+        .map(|slot| seen_particle(r, slot))
+        .collect::<Option<Vec<TableSlot>>>()?;
+    let fragments = cohort(&seen, Flight::Fragment);
+    let droplets = cohort(&seen, Flight::Droplet);
+    if fragments.len() > MOST_FRAGMENTS || droplets.len() > MOST_DROPLETS {
         None
     } else {
-        fragments.sort_by_key(|part| part.identity);
-        drops.sort_by_key(|part| part.identity);
         Some(Particles {
             fragments,
-            droplets: drops,
+            droplets,
         })
+    }
+}
+
+fn cohort(seen: &[TableSlot], flight: Flight) -> Vec<Particle> {
+    seen.iter()
+        .filter_map(TableSlot::seen)
+        .filter(|piece| piece.flight == flight)
+        .map(|piece| (piece.seat, piece.particle))
+        .collect::<BTreeMap<Seat, Particle>>()
+        .into_values()
+        .collect()
+}
+
+fn seen_particle(r: &FrameRecord, slot: usize) -> Option<TableSlot> {
+    let at = slot.saturating_mul(2);
+    let tag = word(r, 0x1b7d_usize.saturating_add(at));
+    let [identity, _] = tag.to_le_bytes();
+    let steps = tag >> 8;
+    let place = position(r, slot);
+    let seen = |flight, age| {
+        TableSlot::Holds(Seen {
+            flight,
+            seat: Seat { identity, slot },
+            particle: particle(identity, place, age),
+        })
+    };
+    match word(r, 0x1a5d_usize.saturating_add(at)) {
+        0x8f7e | 0x8f85 | 0x8f8c | 0x8f93 | 0x8f9a | 0x8fa1 => {
+            if steps <= 38 {
+                Some(seen(Flight::Fragment, ParticleAge::Fragment(steps)))
+            } else {
+                Some(TableSlot::Empty)
+            }
+        }
+        0x8fa8 => Some(seen(Flight::Droplet, ParticleAge::Falling(steps))),
+        ptr @ (0x8faf | 0x8fb6 | 0x8fbd | 0x8fc4) => {
+            let step = (ptr.checked_sub(0x8faf)? / 7).checked_mul(10)?;
+            let age = step
+                .checked_add(10)?
+                .checked_sub(word(r, 0x1b5d_usize.saturating_add(at)))?;
+            Some(seen(Flight::Droplet, ParticleAge::Splashing(age)))
+        }
+        _ => Some(TableSlot::Empty),
     }
 }
 
@@ -344,53 +413,17 @@ impl Snapshot {
 }
 
 pub(crate) fn state(owner: &DiscoveryState, scene: Option<&DiscoveryScene>) -> Option<Snapshot> {
-    let egg = match owner.egg {
-        Egg::Absent => EggStage::Absent,
-        Egg::Waiting => EggStage::Waiting,
-        Egg::Hatching { age, .. } => EggStage::Hatching(age),
-        Egg::Spent => EggStage::Spent,
-    };
+    let egg = egg_stage(owner.egg);
     let baby = match owner.baby {
-        Some(hatchling) => {
-            let pulse = match hatchling.pulse {
-                Pulse::Unseen => None,
-                Pulse::Showing(cursor) => Some(clip::age(cursor, &scene?.baby)?),
-            };
-            Some(Baby {
-                hatchling: Hatchling {
-                    place: hatchling.place,
-                    motion: hatchling.motion,
-                },
-                pulse,
-            })
-        }
+        Some(hatchling) => Some(owned_baby(hatchling, scene)?),
         None => None,
     };
-    let fragments = owner
-        .fragments
-        .as_slice()
-        .iter()
-        .map(|part| {
-            particle(
-                part.identity.0,
-                part.place,
-                ParticleAge::Fragment(part.steps),
-            )
-        })
-        .collect();
+    let fragments = owner.fragments.as_slice().iter().map(fragment).collect();
     let droplets = owner
         .droplets
         .as_slice()
         .iter()
-        .map(|drop| {
-            let age = match drop.stage {
-                DropletStage::Falling { steps } => ParticleAge::Falling(steps),
-                DropletStage::Splashing { show } => {
-                    ParticleAge::Splashing(clip::age(show, &scene?.splash)?)
-                }
-            };
-            Some(particle(drop.identity.0, drop.place, age))
-        })
+        .map(|piece| droplet(piece, scene))
         .collect::<Option<Vec<Particle>>>()?;
     Some(Snapshot {
         egg,
@@ -403,23 +436,71 @@ pub(crate) fn state(owner: &DiscoveryState, scene: Option<&DiscoveryScene>) -> O
     })
 }
 
-#[derive(serde::Serialize)]
+const fn egg_stage(egg: Egg) -> EggStage {
+    match egg {
+        Egg::Absent => EggStage::Absent,
+        Egg::Waiting => EggStage::Waiting,
+        Egg::Hatching { age, .. } => EggStage::Hatching(age),
+        Egg::Spent => EggStage::Spent,
+    }
+}
+
+fn owned_baby(
+    hatchling: scenes::discovery::state::Hatchling,
+    scene: Option<&DiscoveryScene>,
+) -> Option<Baby> {
+    let pulse = match hatchling.pulse {
+        Pulse::Unseen => None,
+        Pulse::Showing(cursor) => Some(clip::age(cursor, &scene?.baby)?),
+    };
+    Some(Baby {
+        hatchling: Hatchling {
+            place: hatchling.place,
+            motion: hatchling.motion,
+        },
+        pulse,
+    })
+}
+
+const fn fragment(part: &FlyingFragment) -> Particle {
+    Particle {
+        identity: part.identity,
+        place: part.place,
+        age: ParticleAge::Fragment(part.steps),
+    }
+}
+
+fn droplet(piece: &SlimeDroplet, scene: Option<&DiscoveryScene>) -> Option<Particle> {
+    let age = match piece.stage {
+        DropletStage::Falling { steps } => ParticleAge::Falling(steps),
+        DropletStage::Splashing { show } => {
+            ParticleAge::Splashing(clip::age(show, &scene?.splash)?)
+        }
+    };
+    Some(Particle {
+        identity: piece.identity,
+        place: piece.place,
+        age,
+    })
+}
+
+#[derive(Clone, Copy, serde::Serialize)]
 enum ParticleAge {
     Fragment(u16),
     Falling(u16),
     Splashing(u16),
 }
 
-#[derive(serde::Serialize)]
+#[derive(Clone, Copy, serde::Serialize)]
 struct Particle {
-    identity: u8,
+    identity: PieceId,
     place: RoomPoint,
     age: ParticleAge,
 }
 
 const fn particle(identity: u8, place: RoomPoint, age: ParticleAge) -> Particle {
     Particle {
-        identity,
+        identity: PieceId(identity),
         place,
         age,
     }
@@ -498,29 +579,57 @@ impl SpriteGroups {
     }
 }
 
-fn visible(entries: impl Iterator<Item = [u8; 4]>, high: &[u8]) -> Option<OamPicture> {
-    let mut pieces = Vec::new();
-    let mut groups = SpriteGroups::Empty;
-    for (i, sprite) in entries.enumerate() {
-        let [_, y, _, attr] = sprite;
-        if matches!(y, 224 | 240) {
-            continue;
-        }
+/// The visible scene sprites so far, with the order the groups appeared in.
+struct VisibleSprites {
+    pieces: Vec<u8>,
+    groups: SpriteGroups,
+}
+
+impl VisibleSprites {
+    fn with(self, slot: usize, sprite: [u8; 4], high: &[u8]) -> Option<Self> {
+        let [_, _, _, attr] = sprite;
         match (attr >> 1) & 7 {
             7 => {
-                pieces.extend(sprite);
-                let upper = high.get(i / 4)? >> ((i % 4).checked_mul(2)?);
-                pieces.push(upper & 3);
-                groups = groups.scene();
+                let upper = high.get(slot / 4)? >> ((slot % 4).checked_mul(2)?);
+                Some(Self {
+                    pieces: self
+                        .pieces
+                        .into_iter()
+                        .chain(sprite)
+                        .chain([upper & 3])
+                        .collect(),
+                    groups: self.groups.scene(),
+                })
             }
-            6 => {}
-            _ => groups = groups.room(),
+            6 => Some(self),
+            _ => Some(Self {
+                pieces: self.pieces,
+                groups: self.groups.room(),
+            }),
         }
     }
-    let order = groups.order()?;
+}
+
+const fn is_shown(sprite: [u8; 4]) -> bool {
+    let [_, y, _, _] = sprite;
+    !matches!(y, 224 | 240)
+}
+
+fn visible(entries: impl Iterator<Item = [u8; 4]>, high: &[u8]) -> Option<OamPicture> {
+    let seen = entries
+        .enumerate()
+        .filter(|&(_, sprite)| is_shown(sprite))
+        .try_fold(
+            VisibleSprites {
+                pieces: Vec::new(),
+                groups: SpriteGroups::Empty,
+            },
+            |seen, (slot, sprite)| seen.with(slot, sprite, high),
+        )?;
+    let order = seen.groups.order()?;
     Some(OamPicture {
         order,
-        entries: pieces,
+        entries: seen.pieces,
     })
 }
 
@@ -609,37 +718,58 @@ pub(crate) fn check_caret(
 }
 
 #[cfg(test)]
+#[derive(Clone, Copy, PartialEq, serde::Serialize)]
+enum Layer {
+    Caret,
+    Scene,
+    Room,
+}
+
+#[cfg(test)]
+const fn layer(sprite: [u8; 4]) -> Layer {
+    let [_, _, _, attributes] = sprite;
+    match (attributes >> 1) & 7 {
+        6 => Layer::Caret,
+        7 => Layer::Scene,
+        _ => Layer::Room,
+    }
+}
+
+#[cfg(test)]
+fn caret_bytes(slot: usize, sprite: [u8; 4], high: &[u8]) -> [u8; 5] {
+    let [x, y, tile, attributes] = sprite;
+    let settings = high
+        .get(slot / 4)
+        .expect("native discovery caret settings cover every entry")
+        >> (slot % 4).strict_mul(2);
+    [x, y, tile, attributes, settings & 3]
+}
+
+#[cfg(test)]
 fn caret_projection(
     entries: impl Iterator<Item = [u8; 4]>,
     high: &[u8],
 ) -> Result<[Observation; 2], Outcome> {
-    #[derive(PartialEq, serde::Serialize)]
-    enum Layer {
-        Caret,
-        Scene,
-        Room,
-    }
-    let mut caret = Vec::new();
-    let mut order = Vec::new();
-    for (slot, sprite) in entries.enumerate() {
-        let [_, y, _, attributes] = sprite;
-        if matches!(y, 224 | 240) {
-            continue;
-        }
-        let cohort = match (attributes >> 1) & 7 {
-            6 => {
-                caret.extend(sprite);
-                let settings = high[slot / 4] >> (slot % 4).strict_mul(2);
-                caret.push(settings & 3);
-                Layer::Caret
-            }
-            7 => Layer::Scene,
-            _ => Layer::Room,
-        };
-        if order.last() != Some(&cohort) {
-            order.push(cohort);
-        }
-    }
+    let shown = entries
+        .enumerate()
+        .filter(|&(_, sprite)| is_shown(sprite))
+        .collect::<Vec<(usize, [u8; 4])>>();
+    let caret = shown
+        .iter()
+        .filter(|&&(_, sprite)| layer(sprite) == Layer::Caret)
+        .flat_map(|&(slot, sprite)| caret_bytes(slot, sprite, high))
+        .collect();
+    let layers = shown
+        .iter()
+        .map(|&(_, sprite)| layer(sprite))
+        .collect::<Vec<Layer>>();
+    let earlier = std::iter::once(None).chain(layers.iter().map(Some));
+    let order = layers
+        .iter()
+        .zip(earlier)
+        .filter(|&(now, before)| before != Some(now))
+        .map(|(&now, _)| now)
+        .collect::<Vec<Layer>>();
     Ok([
         Observation {
             field: "discovery.caret".to_owned(),
