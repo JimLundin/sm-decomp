@@ -26,17 +26,17 @@ pub enum Request {
     OtherPart,
 }
 
-impl From<InsideTouch> for Request {
-    fn from(inside: InsideTouch) -> Self {
+impl Request {
+    #[must_use]
+    pub const fn inside(inside: InsideTouch) -> Self {
         Self::Meets {
             cell: inside.room_cell,
             meeting: Meeting::Inside(inside.point),
         }
     }
-}
 
-impl From<ReachedTouch> for Request {
-    fn from(reached: ReachedTouch) -> Self {
+    #[must_use]
+    pub const fn reached(reached: ReachedTouch) -> Self {
         Self::Meets {
             cell: reached.room_cell,
             meeting: Meeting::Touch(reached.touch.way),

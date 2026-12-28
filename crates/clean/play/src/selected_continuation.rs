@@ -169,8 +169,8 @@ fn block_contacts(report: &PlayerReport) -> Vec<Request> {
         .inside
         .iter()
         .copied()
-        .map(Request::from)
-        .chain(moved.reached.iter().copied().map(Request::from))
+        .map(Request::inside)
+        .chain(moved.reached.iter().copied().map(Request::reached))
         .collect()
 }
 

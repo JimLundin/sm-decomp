@@ -100,12 +100,13 @@ impl State {
     ) -> Result<Report, Refused> {
         let mut report = Report::default();
         for &request in frame.requests {
-            report.answers.extend(answer_request(
-                self,
-                (rules, content),
+            let ask = Ask {
                 request,
-                frame.moving,
-            )?);
+                moving: frame.moving,
+            };
+            report
+                .answers
+                .extend(answer_request(self, rules, content, ask)?);
         }
         if frame.run == Run::Runs {
             let drawing = Drawing::new(rules.limits, frame.view, frame.others.transfers_before);
@@ -368,20 +369,41 @@ fn is_scroll(cell: &RoomCell) -> bool {
         )
 }
 
-fn answer_request(
-    state: &mut State,
-    (rules, content): (&Rules, &RoomContent),
+#[derive(Clone, Copy)]
+struct Ask {
     request: Request,
     moving: Set<Motion>,
+}
+
+const fn published(meeting: Meeting, answer: Answer) -> Option<Answer> {
+    match meeting {
+        Meeting::Touch(_) => Some(answer),
+        Meeting::Inside(_) | Meeting::Hit(_) => None,
+    }
+}
+
+fn reaction_contact(meeting: Meeting, moving: Set<Motion>, places: &Places) -> ReactionContact {
+    match meeting {
+        Meeting::Touch(way) => ReactionContact::Touch {
+            way,
+            moving,
+            capacity: places.capacity(),
+        },
+        Meeting::Hit(by) => ReactionContact::Hit(by),
+        Meeting::Inside(_) => ReactionContact::Inside,
+    }
+}
+
+fn answer_request(
+    state: &mut State,
+    rules: &Rules,
+    content: &RoomContent,
+    Ask { request, moving }: Ask,
 ) -> Result<Option<Answer>, Refused> {
     let State { cells, places, .. } = state;
     let Request::Meets { cell, meeting } = request else {
         let _ = places.take(Place::OtherPart);
         return Ok(None);
-    };
-    let publish = |answer| match meeting {
-        Meeting::Touch(_) => Some(answer),
-        Meeting::Inside(_) | Meeting::Hit(_) => None,
     };
     let outside = Refused::OutsideTheRoom(cell);
     let count = cells.count_of(cell).ok_or(outside)?;
@@ -390,53 +412,50 @@ fn answer_request(
     let (CellKind::Reacting(reacting), Mark::Reacting(ReactingMark { means, inside, .. })) =
         (tile.kind, &tile.mark)
     else {
-        return Ok(publish(Answer::by_motion(by_motion.block)));
+        return Ok(published(meeting, Answer::by_motion(by_motion.block)));
     };
+    let contact = reaction_contact(meeting, moving, places);
     let body = reacting.body;
-    let contact = match meeting {
-        Meeting::Touch(way) => ReactionContact::Touch {
-            way,
-            moving,
-            capacity: places.capacity(),
-        },
-        Meeting::Hit(by) => ReactionContact::Hit(by),
-        Meeting::Inside(_) => ReactionContact::Inside,
-    };
-    Ok(publish(match (meeting, means) {
-        (Meeting::Inside(_), _) if body == ReactingBody::Air && inside == &Inside::HoldsPlace => {
-            let _ = places.hold_until_run();
-            Answer::by_body(body)
-        }
-        (Meeting::Inside(InsidePoint::Centre) | Meeting::Touch(_), MarkMeaning::Scroll) => {
-            places.touch_scroll(cell);
-            Answer::by_body(body)
-        }
-        (Meeting::Touch(_), MarkMeaning::Other(_)) => Answer::Other,
-        (_, MarkMeaning::Reaction(name)) => {
-            let Some((key, reaction)) = content.reactions.get_key_value(name) else {
-                return Ok(publish(Answer::by_body(body)));
-            };
-            let row = &rules.families[reaction.family];
-            row.response(contact, body).answer(body, |start| {
-                let target = ReactingCell {
-                    at: cell,
-                    kind: reacting,
-                };
-                let running = Running::started(key, reaction, start, target);
-                let change = places.start_running(running, start.change);
-                change.apply(tile, body, reaction.whole_look);
-                Answer::by_motion(by_kind(tile.kind))
-            })
-        }
-        (_, other) => match marked_nothing_row(other) {
-            Some(met_as) => {
-                let row = &rules.marked_nothing[met_as];
-                row.response(contact, body)
-                    .answer(body, |HoldUntilRun| held_until_run(places))
+    Ok(published(
+        meeting,
+        match (meeting, means) {
+            (Meeting::Inside(_), _)
+                if body == ReactingBody::Air && inside == &Inside::HoldsPlace =>
+            {
+                let _ = places.hold_until_run();
+                Answer::by_body(body)
             }
-            None => Answer::by_body(body),
+            (Meeting::Inside(InsidePoint::Centre) | Meeting::Touch(_), MarkMeaning::Scroll) => {
+                places.touch_scroll(cell);
+                Answer::by_body(body)
+            }
+            (Meeting::Touch(_), MarkMeaning::Other(_)) => Answer::Other,
+            (_, MarkMeaning::Reaction(name)) => {
+                let Some((key, reaction)) = content.reactions.get_key_value(name) else {
+                    return Ok(published(meeting, Answer::by_body(body)));
+                };
+                let row = &rules.families[reaction.family];
+                row.response(contact, body).answer(body, |start| {
+                    let target = ReactingCell {
+                        at: cell,
+                        kind: reacting,
+                    };
+                    let running = Running::started(key, reaction, start, target);
+                    let change = places.start_running(running, start.change);
+                    change.apply(tile, body, reaction.whole_look);
+                    Answer::by_motion(by_kind(tile.kind))
+                })
+            }
+            (_, other) => match marked_nothing_row(other) {
+                Some(met_as) => {
+                    let row = &rules.marked_nothing[met_as];
+                    row.response(contact, body)
+                        .answer(body, |HoldUntilRun| held_until_run(places))
+                }
+                None => Answer::by_body(body),
+            },
         },
-    }))
+    ))
 }
 
 fn held_until_run(places: &mut Places) -> Answer {

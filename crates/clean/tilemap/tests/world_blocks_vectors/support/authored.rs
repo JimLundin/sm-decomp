@@ -521,6 +521,14 @@ struct DoorRun<'r> {
 }
 
 impl<'r> DoorRun<'r> {
+    fn saved(&self) -> String {
+        toml::to_string(&SavedDoorRoom {
+            cells: self.edited.clone(),
+            content: self.content.clone(),
+        })
+        .unwrap()
+    }
+
     fn stage(
         &mut self,
         stage: &'r DoorStage,
@@ -536,13 +544,7 @@ impl<'r> DoorRun<'r> {
             target.kind = CellKind::Solid;
         }
         if stage.save.is_some() {
-            self.checkpoint = Some(
-                toml::to_string(&SavedDoorRoom {
-                    cells: self.edited.clone(),
-                    content: self.content.clone(),
-                })
-                .unwrap(),
-            );
+            self.checkpoint = Some(self.saved());
         }
         if let Some(fresh) = &stage.fresh {
             let room = self.row.prepare();
