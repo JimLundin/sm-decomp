@@ -164,7 +164,13 @@ fn mixed_pool(clips: &EffectClips, view: PreScrollView) -> EffectSlots {
 
 #[derive(Serialize, Deserialize)]
 struct SavedSlots {
-    occupied: Vec<(usize, ActiveEffect)>,
+    occupied: Vec<Occupied>,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct Occupied {
+    slot: usize,
+    effect: ActiveEffect,
 }
 
 impl SavedSlots {
@@ -172,7 +178,12 @@ impl SavedSlots {
         let occupied = pool.places().iter().copied().enumerate();
         Self {
             occupied: occupied
-                .filter_map(|(slot, effect)| Some((slot, effect?)))
+                .filter_map(|(slot, effect)| {
+                    Some(Occupied {
+                        slot,
+                        effect: effect?,
+                    })
+                })
                 .collect(),
         }
     }
@@ -181,8 +192,8 @@ impl SavedSlots {
         let places = core::array::from_fn(|index| {
             self.occupied
                 .iter()
-                .rfind(|&&(slot, _)| slot == index)
-                .map(|&(_, effect)| effect)
+                .rfind(|occupied| occupied.slot == index)
+                .map(|occupied| occupied.effect)
         });
         EffectSlots::from(places)
     }

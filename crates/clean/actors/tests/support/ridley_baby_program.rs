@@ -123,7 +123,7 @@ fn recolour_entrance(rows: &mut Program<BabyFamily>, entrance: StepIndex, colour
 }
 
 fn replace_row(rows: &mut Program<BabyFamily>, at: StepIndex, row: Step<BabyFamily>) {
-    *rows.step_mut(at).expect("the edited row exists") = row;
+    assert_ne!(rows.replace_step(at, row), None, "the edited row exists");
 }
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
