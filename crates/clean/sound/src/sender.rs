@@ -322,7 +322,7 @@ impl SenderCheckpoint {
                 queue: CueQueue::default(),
                 progress: SenderProgress::Ready,
             }),
-            request_lines: EnumMap::from_fn(|_| Request::Absent),
+            request_lines: EnumMap::from_array([Request::Absent, Request::Absent, Request::Absent]),
             current,
         }
     }
