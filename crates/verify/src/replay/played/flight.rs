@@ -204,9 +204,11 @@ pub(crate) fn restored<T: serde::Serialize + PartialEq, Saved: serde::de::Deseri
         canonical::try_to_bytes(original).map_err(|_| Outcome::CheckpointFailure { cut })?;
     let saved = canonical::from_bytes(&bytes).map_err(|_| failure())?;
     let restored = restore(saved)?;
-    if original != &restored {
-        return Err(failure());
-    }
+    if original == &restored {
+        Ok(())
+    } else {
+        Err(failure())
+    }?;
     Ok(restored)
 }
 
@@ -594,13 +596,15 @@ impl Run {
         if scene_report
             .as_ref()
             .and_then(|frame| frame.music_sample.as_ref())
-            != sampled.as_ref()
+            == sampled.as_ref()
         {
-            return Err(Outcome::Difference {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
                 cut,
                 field: "flight.music.sample".into(),
-            });
-        }
+            })
+        }?;
         let work = work_counts(scene_report.as_ref());
         self.compare_fields(observed, previous_function, scene_report)?;
         let save_work = self.check_handoff(prior_stage, observed)?;
@@ -618,12 +622,14 @@ impl Run {
         let journey = self.owners()?.journey.stage;
         let recorded_flight = word(&current.wram, source::GAME_STATE).map_err(at)? == FLIGHT
             && stage_of(previous_function).is_some();
-        if recorded_flight != matches!(journey, flight::Stage::Flight(_)) {
-            return Err(Outcome::Difference {
+        if recorded_flight == matches!(journey, flight::Stage::Flight(_)) {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
                 cut,
                 field: "flight.active".into(),
-            });
-        }
+            })
+        }?;
         let recorded_stage = if recorded_flight {
             stage_of(word(&current.wram, source::CINEMATIC_ACTIVE).map_err(at)?)
         } else {

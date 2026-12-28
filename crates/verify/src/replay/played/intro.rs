@@ -691,8 +691,10 @@ impl Run {
             })?;
         let replayed = restored.advance(selected).map_err(|_| fail())?;
         if replayed != report || restored != self.selected {
-            return Err(fail());
-        }
+            Err(fail())
+        } else {
+            Ok(())
+        }?;
         let Some(SceneOutputs::Intro(intro_report)) = report.scene else {
             return Err(fail());
         };
@@ -730,8 +732,10 @@ fn frame_input(
     }: InputCut<'_>,
 ) -> Result<ScriptTurn, Outcome> {
     if polled(previous) && word(&previous.wram, source::JOYPAD1_LASTKEYS)? != controller.held {
-        return Err(data_failure(None, "played pad alignment"));
-    }
+        Err(data_failure(None, "played pad alignment"))
+    } else {
+        Ok(())
+    }?;
     let fight = match (part, finished(current)) {
         (Part::Flashback, true) => FightInput::Scoped(fight_reply(began, current)?),
         (Part::Delivery, true) => FightInput::ScopedScene(delivery::reply(began, current)?),
@@ -882,8 +886,10 @@ pub(super) fn suit_tint(record: &FrameRecord, colours: &Palette) -> Result<(), O
     let display = crate::ppu::registers(&record.ppu);
     let missing = || data_failure(Some(record.index), "Intro fight suit drawing");
     if !super::cinematic::lit(&display) || !display.main_screen.contains(Layer::Objects) {
-        return Err(missing());
-    }
+        Err(missing())
+    } else {
+        Ok(())
+    }?;
     let picture = SpritePicture::published(&record.oam, &display)?;
     let ink = picture.ink(&record.vram)?;
     let mut suit = ink
@@ -896,12 +902,14 @@ pub(super) fn suit_tint(record: &FrameRecord, colours: &Palette) -> Result<(), O
     }
     for slot in suit {
         let rgb = record.cgram.get(slot).ok_or_else(missing)?;
-        if colours.0.get(slot).copied().map(u16::from) != Some(rgb & 0x7fff) {
-            return Err(Outcome::Difference {
+        if colours.0.get(slot).copied().map(u16::from) == Some(rgb & 0x7fff) {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
                 cut: record.index,
                 field: "intro.suit-tint".into(),
-            });
-        }
+            })
+        }?;
     }
     Ok(())
 }
@@ -977,15 +985,19 @@ impl Reading {
             || intro_mode(&record.wram)?.is_none()
             || word(&record.wram, LANGUAGE)? != 0
         {
-            return Err(data_failure(None, "finished English intro seed"));
-        }
+            Err(data_failure(None, "finished English intro seed"))
+        } else {
+            Ok(())
+        }?;
         let state = self.state(&record.wram)?;
-        if state.stage != page {
-            return Err(data_failure(
+        if state.stage == page {
+            Ok(())
+        } else {
+            Err(data_failure(
                 None,
                 "intro seed at the required waiting page",
-            ));
-        }
+            ))
+        }?;
         intro::admit(Language::English, state, shown(&record.wram)?)
             .map_err(|_| data_failure(None, "indexed intro admission"))
     }

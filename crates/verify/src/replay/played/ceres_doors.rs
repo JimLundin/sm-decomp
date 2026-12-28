@@ -16,10 +16,12 @@ pub(crate) fn seed(
         dependency: dependency.into(),
     };
     if slots.iter().any(|slot| roster.contains(&slot.index())) {
-        return Err(refuse(
+        Err(refuse(
             "played seed holds a Ceres door among the held actor boxes",
-        ));
-    }
+        ))
+    } else {
+        Ok(())
+    }?;
     let first_door = slots.iter().map(|slot| slot.index()).min();
     if matches!(first_door, Some(door) if roster.iter().any(|&held| held > door)) {
         Err(refuse(
@@ -73,10 +75,12 @@ pub(super) fn seed_with_roster(
                     .any(|&index| !slots.iter().any(|slot| slot.index() == index))
                 || roster.array_windows().any(|[first, next]| first >= next)
             {
-                return Err(refuse(
+                Err(refuse(
                     "played seed holds a Ceres door among the held actor boxes",
-                ));
-            }
+                ))
+            } else {
+                Ok(())
+            }?;
         }
         Roster::HeldBoxes if matches!(first_door, Some(door) if roster.iter().any(|&held| held > door)) =>
         {

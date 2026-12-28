@@ -90,9 +90,11 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let mut expected = CutTape::new(first, Vec::with_capacity(schedule.len()));
     for &cut in &schedule {
         let current = rows.record(cut).map_err(|outcome| at(cut, outcome))?;
-        if current.video_frame != previous.video_frame.wrapping_add(1) {
-            return Err(data_failure(Some(cut), "indexed intro rows join"));
-        }
+        if current.video_frame == previous.video_frame.wrapping_add(1) {
+            Ok(())
+        } else {
+            Err(data_failure(Some(cut), "indexed intro rows join"))
+        }?;
         inputs.push(
             frame_input(
                 Part::Flashback,

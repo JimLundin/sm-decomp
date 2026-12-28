@@ -35,9 +35,11 @@ impl Controller {
     }
 
     pub(crate) fn check_poll(self, wram: &[u8], cut: u64) -> Result<(), Outcome> {
-        if word(wram, source::JOYPAD1_LASTKEYS)? != self.held {
-            return Err(data_failure(None, "played pad alignment"));
-        }
+        if word(wram, source::JOYPAD1_LASTKEYS)? == self.held {
+            Ok(())
+        } else {
+            Err(data_failure(None, "played pad alignment"))
+        }?;
         if word(wram, source::JOYPAD1_NEWKEYS)? == self.pressed {
             Ok(())
         } else {
@@ -295,12 +297,14 @@ pub(crate) fn compare_shaft_background(
     cut: u64,
 ) -> Result<(), Outcome> {
     let expected = expected_shaft_background(trace, cut);
-    if expected != state {
-        return Err(Outcome::Difference {
+    if expected == state {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
             cut,
             field: "shaft-entry.background-readiness".into(),
-        });
-    }
+        })
+    }?;
     if state == ShaftBackground::BackgroundTransferred {
         compare_shaft_hud_backdrop(room, record, cut)?;
     }
@@ -364,9 +368,11 @@ fn compare_shaft_hud_backdrop(
     let mode = HUD_DRAW_MODE
         .read(&record.wram)
         .map_err(|_| data_failure(Some(cut), "shaft published HUD mode"))?;
-    if !crate::replay::shaft_entry::small_tiled_room(BgMode(mode)) {
-        return Err(data_failure(Some(cut), "shaft tiled HUD backdrop"));
-    }
+    if crate::replay::shaft_entry::small_tiled_room(BgMode(mode)) {
+        Ok(())
+    } else {
+        Err(data_failure(Some(cut), "shaft tiled HUD backdrop"))
+    }?;
     let back = TiledLayer::from_screen(&display, BACK_LAYER)?;
     let front = display.main_screen.contains(Layer::Bg1);
     let viewport = (1..=usize::from(rows)).flat_map(|y| (0..SCREEN_COLUMNS).map(move |x| [x, y]));
@@ -388,12 +394,14 @@ fn compare_shaft_hud_backdrop(
         };
         let expected = visible_backdrop(back.pixel(point, native)?, foreground_pixel);
         let actual_pixel = visible_backdrop(painted.pixel(point, actual)?, foreground_pixel);
-        if expected != actual_pixel {
-            return Err(Outcome::Difference {
+        if expected == actual_pixel {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
                 cut,
                 field: "shaft-entry.hud-backdrop".into(),
-            });
-        }
+            })
+        }?;
     }
     Ok(())
 }

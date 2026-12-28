@@ -277,8 +277,10 @@ fn room_outputs(
         || (case.checkpoints == Checkpoints::Required && first == case.end.cut_inclusive)
         || outputs.is_empty()
     {
-        return Err(data_failure(None, "played-room output declaration"));
-    }
+        Err(data_failure(None, "played-room output declaration"))
+    } else {
+        Ok(())
+    }?;
     let readers = outputs
         .iter()
         .map(|field| {
@@ -381,12 +383,14 @@ fn tail(
             start.saturating_add(1)..=case.end.cut_inclusive,
         ),
         |run, cut, fields| {
-            if !fields.iter().any(|field| field.field == "ridley.tail.pace") {
-                return Err(data_failure(
+            if fields.iter().any(|field| field.field == "ridley.tail.pace") {
+                Ok(())
+            } else {
+                Err(data_failure(
                     Some(cut),
                     "flight tail comparison opportunity",
-                ));
-            }
+                ))
+            }?;
             let observed = ExpectedCut::select(fields, |field| selection(field, retreat));
             result.record(&observed, &held, cut)?;
             held = tail_held(run, retreat)?;
@@ -496,8 +500,10 @@ fn warning(
         let fields = turn.fields(run)?;
         let replayed = turn.fields(&mut restored);
         if replayed.as_ref() != Ok(&fields) || !super::rows::Turn::same_room(&restored, run) {
-            return Err(Outcome::CheckpointFailure { cut });
-        }
+            Err(Outcome::CheckpointFailure { cut })
+        } else {
+            Ok(())
+        }?;
         result.restored(1)?;
         if !fields
             .iter()

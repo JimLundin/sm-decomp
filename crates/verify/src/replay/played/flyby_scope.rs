@@ -113,8 +113,10 @@ impl Run<'_> {
         }: Turn<'_>,
     ) -> Result<FlybyCut, Outcome> {
         if !finished(previous) || !finished(current) {
-            return Err(data_failure(Some(cut), "complete flyby turn"));
-        }
+            Err(data_failure(Some(cut), "complete flyby turn"))
+        } else {
+            Ok(())
+        }?;
         let passing = played::passage::Passing {
             timing: played::passage::Timing {
                 work_begun: WorkStart::Began,

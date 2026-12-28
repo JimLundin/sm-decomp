@@ -52,12 +52,14 @@ pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(),
             },
             produced_scan.rows(parity),
         )?;
-        if expected != actual {
-            return Err(Outcome::Difference {
+        if expected == actual {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
                 cut,
                 field: "cinematic.visibility".into(),
-            });
-        }
+            })
+        }?;
     }
     Ok(())
 }
