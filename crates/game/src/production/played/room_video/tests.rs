@@ -34,6 +34,12 @@ fn restore(room: RoomVideo) -> RoomVideo {
     canonical::from_bytes(&bytes).unwrap()
 }
 
+impl crate::state::video::NmiBatch {
+    const fn fill_sprites(&mut self, used: render::budget::SlotsUsed) {
+        self.sprites = used;
+    }
+}
+
 #[test]
 fn restored_arrival_publishes_the_sprite_sheet_once() {
     let first_sprite = Tile([
@@ -332,7 +338,9 @@ fn restoring_and_finishing_a_pending_picture_share_the_physical_reach() {
     room.begin_ordinary_sprites();
     let reach = Rules::REFERENCE.slots.reach();
     room.video.batch.oam.low[0].x = 17;
-    room.video.batch.sprites = SlotsUsed(reach.strict_add(1));
+    room.video
+        .batch
+        .fill_sprites(SlotsUsed(reach.strict_add(1)));
     let before = room.clone();
     let invalid = canonical::try_to_bytes(&room).unwrap();
     assert_eq!(
@@ -347,7 +355,7 @@ fn restoring_and_finishing_a_pending_picture_share_the_physical_reach() {
     );
     assert_eq!(room, before);
 
-    room.video.batch.sprites = SlotsUsed(reach);
+    room.video.batch.fill_sprites(SlotsUsed(reach));
     let mut restored_room = restore(room);
     assert!(restored_room.video.valid_image());
     restored_room.publish_sprites().unwrap();
