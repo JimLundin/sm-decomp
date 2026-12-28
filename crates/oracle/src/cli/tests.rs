@@ -17,23 +17,35 @@ const fn room_seed(room_index: u32, room: u32, movie_frame: u64) -> RoomSeed {
 }
 
 fn lag_log_bytes(records: &[LagFrame]) -> Vec<u8> {
-    let mut bytes = b"SMLAGLOG".to_vec();
-    bytes.extend(2u16.to_le_bytes());
-    for (record, frame) in records.iter().zip(1u32..) {
-        let tag = match record.input {
-            FrameInput::Read => b"RD",
-            FrameInput::Unread => b"LG",
-        };
-        bytes.extend(frame.to_le_bytes());
-        bytes.extend(record.frame_counter.to_le_bytes());
-        bytes.extend(record.nmi_counter.to_le_bytes());
-        bytes.extend(tag);
-        bytes.extend(record.game_state.to_le_bytes());
-        bytes.extend(record.room.to_le_bytes());
-        bytes.extend(record.x.to_le_bytes());
-        bytes.extend(record.y.to_le_bytes());
-    }
-    bytes
+    b"SMLAGLOG"
+        .iter()
+        .copied()
+        .chain(2u16.to_le_bytes())
+        .chain(
+            records
+                .iter()
+                .zip(1u32..)
+                .flat_map(|(record, frame)| lag_record_bytes(record, frame)),
+        )
+        .collect()
+}
+
+fn lag_record_bytes(record: &LagFrame, frame: u32) -> Vec<u8> {
+    let tag = match record.input {
+        FrameInput::Read => b"RD",
+        FrameInput::Unread => b"LG",
+    };
+    [
+        frame.to_le_bytes().as_slice(),
+        &record.frame_counter.to_le_bytes(),
+        &record.nmi_counter.to_le_bytes(),
+        tag,
+        &record.game_state.to_le_bytes(),
+        &record.room.to_le_bytes(),
+        &record.x.to_le_bytes(),
+        &record.y.to_le_bytes(),
+    ]
+    .concat()
 }
 
 fn with_byte(bytes: &[u8], at: usize, value: u8) -> Option<Vec<u8>> {

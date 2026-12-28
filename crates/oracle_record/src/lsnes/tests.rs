@@ -3,12 +3,6 @@ use super::{
     RawError, STREAMS_MAGIC, Streams, blank, decode, decode_selected, read,
 };
 
-fn with_byte(bytes: &[u8], at: usize, value: u8) -> Option<Vec<u8>> {
-    let (head, tail) = bytes.split_at_checked(at)?;
-    let (_, rest) = tail.split_first()?;
-    Some([head, core::slice::from_ref(&value), rest].concat())
-}
-
 fn header() -> [u8; HEADER] {
     capture_header(0, b'R')
 }
@@ -67,12 +61,12 @@ fn selected_capture_must_match_before_the_record_changes() {
             actual: Capture::Registers,
         }),
     );
-    assert_eq!(record.wram[0], 0x20);
+    assert_eq!(record.wram.first(), Some(&0x20));
     assert_eq!(record.video_frame, 0);
 
     decode_selected(&full, &mut record, Capture::Full, None).unwrap();
     decode_selected(&registers, &mut record, Capture::Registers, None).unwrap();
-    assert_eq!(record.wram[0], 0x10);
+    assert_eq!(record.wram.first(), Some(&0x10));
     assert_eq!(record.video_frame, 1);
 }
 
@@ -139,14 +133,14 @@ fn legacy_headers_and_tags_are_refused() {
         (41, "cpu mode"),
         (42, "payload"),
     ] {
-        let malformed = with_byte(&valid, offset, 1).expect(field);
+        let malformed = crate::with_byte(&valid, offset, 1).expect(field);
         assert_eq!(
             decode(&malformed, &mut blank()),
             Err(RawError::Tag { field, tag: 1 }),
         );
     }
 
-    let unknown_cut = with_byte(&valid, 4, 3).expect("cut kind");
+    let unknown_cut = crate::with_byte(&valid, 4, 3).expect("cut kind");
     assert_eq!(decode(&unknown_cut, &mut blank()), Err(RawError::Kind(3)));
 
     let old_streams: Vec<u8> = [valid.as_slice(), b"OHS1\x04"].concat();
@@ -193,17 +187,17 @@ fn optional_streams_are_exact_and_bare_records_clear_observations() {
     .into_tail();
     let apu = streams(b'A', &captured);
     decode(&apu, &mut record).unwrap();
-    assert_eq!(record.apu_log[0].port, 3);
+    assert_eq!(record.apu_log.first().map(|access| access.port), Some(3));
     let refused = ApuSample {
         kind: b'W',
         port: 4,
         value: 0,
     }
     .into_tail();
-    let invalid = with_byte(&streams(b'A', &refused), 20, 8).expect("apu kind");
+    let invalid = crate::with_byte(&streams(b'A', &refused), 20, 8).expect("apu kind");
     assert_ne!(decode(&invalid, &mut record).err(), None);
     assert_eq!(record.video_frame, 0);
-    assert_eq!(record.apu_log[0].port, 3);
+    assert_eq!(record.apu_log.first().map(|access| access.port), Some(3));
     decode(&header(), &mut record).unwrap();
     assert_eq!(record.ppu, PpuRegisters::default());
     assert_eq!(record.apu_log, Vec::new());

@@ -240,3 +240,10 @@ fn tagged<T: Copy>(tag: u8, variants: &[Tagged<T>]) -> Option<T> {
         .find(|variant| variant.byte == tag)
         .map(|variant| variant.value)
 }
+
+#[cfg(test)]
+fn with_byte(bytes: &[u8], at: usize, value: u8) -> Option<Vec<u8>> {
+    let (head, tail) = bytes.split_at_checked(at)?;
+    let (_, rest) = tail.split_first()?;
+    Some([head, core::slice::from_ref(&value), rest].concat())
+}

@@ -3,12 +3,6 @@ use super::{
     Pad, PpuRegisters, decode, encode,
 };
 
-fn with_byte(bytes: &[u8], at: usize, value: u8) -> Option<Vec<u8>> {
-    let (head, tail) = bytes.split_at_checked(at)?;
-    let (_, rest) = tail.split_first()?;
-    Some([head, core::slice::from_ref(&value), rest].concat())
-}
-
 fn sample() -> FrameRecord {
     FrameRecord {
         index: 7,
@@ -91,7 +85,7 @@ fn short_and_long_bytes_are_refused() {
     bytes.push(0);
     assert_eq!(decode(&bytes).map(|_| ()), Err(CodecError::Trailing(1)));
     assert_eq!(decode(b"NOPE").map(|_| ()), Err(CodecError::BadMagic));
-    let other_version = with_byte(&bytes, 4, 2).expect("version");
+    let other_version = crate::with_byte(&bytes, 4, 2).expect("version");
     assert_eq!(
         decode(&other_version).map(|_| ()),
         Err(CodecError::BadVersion(2))
@@ -119,7 +113,7 @@ fn named_frame_tags_and_apu_ports_are_checked() {
     ] {
         assert_eq!(bytes[offset], encoded, "{field}");
         for tag in candidates {
-            let malformed = with_byte(&bytes, offset, tag).expect(field);
+            let malformed = crate::with_byte(&bytes, offset, tag).expect(field);
             assert_eq!(
                 decode(&malformed).map(|_| ()),
                 Err(CodecError::BadTag { field, tag }),

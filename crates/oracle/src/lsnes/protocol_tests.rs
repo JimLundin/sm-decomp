@@ -124,16 +124,16 @@ fn check_lua_capture(capture: Capture, streams: Option<Streams>) {
     assert_eq!(record.wait_entry, None);
     match capture {
         Capture::Registers => {
-            assert_eq!(record.wram[0], 0);
+            assert_eq!(record.wram.first(), Some(&0));
             assert!(matches!(read(&bytes), Err(RawError::ShortOfMemories(_))));
         }
         Capture::Full => {
             let full = read(&bytes).unwrap();
-            assert_eq!(full.wram[0], 1);
-            assert_eq!(full.vram[0], 0x0202);
-            assert_eq!(full.cgram[0], 0x0303);
-            assert_eq!(full.oam[0], 4);
-            assert_eq!(full.sram[0], 5);
+            assert_eq!(full.wram.first(), Some(&1));
+            assert_eq!(full.vram.first(), Some(&0x0202));
+            assert_eq!(full.cgram.first(), Some(&0x0303));
+            assert_eq!(full.oam.first(), Some(&4));
+            assert_eq!(full.sram.first(), Some(&5));
             assert_eq!(
                 read(&bytes[..43]).err(),
                 Some(RawError::ShortOfMemories(43))
