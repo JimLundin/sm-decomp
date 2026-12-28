@@ -1593,16 +1593,14 @@ fn a_reply_updates_only_the_passage_that_asked() {
     let (doors, scene, report) = exports.into_parts().unwrap();
     assert_eq!(scene, untouched_scene, "the scene");
     assert_eq!(report, untouched_report, "the report");
-    let (Doors::Passing(asked), Doors::Passing(completed)) = (untouched_doors, doors) else {
-        panic!("the asking step is a passage");
-    };
+    let asked = passage_of(&untouched_doors).expect("the asking step is a passage");
     assert_eq!(
-        completed,
-        Passage {
+        doors,
+        Doors::Passing(Passage {
             contents: ContentsProgress::BeforeSet,
             pending_music: requests,
-            ..asked
-        },
+            ..asked.clone()
+        }),
         "only the asked passage's progress changes"
     );
 }

@@ -445,9 +445,11 @@ fn enter_shaft(view: RoomView, grid: &mut RoomCells) -> ShaftObservation {
         DoorRule::ToCeresElevatorShaft,
     );
     let setup = start_room_setup(ShaftVersion::Escape, CLOSING_PLACEMENT_TOP, grid);
-    let Some(RoomSetup::Sealed(placement)) = setup else {
-        panic!("the escape version seals the door");
+    let sealed = match setup {
+        Some(RoomSetup::Sealed(placement)) => Some(placement),
+        Some(RoomSetup::Unchanged) | None => None,
     };
+    let placement = sealed.expect("the escape version seals the door");
     ShaftObservation {
         view: updated_view,
         placement,

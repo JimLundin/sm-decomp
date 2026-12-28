@@ -211,10 +211,11 @@ impl LivePassage {
     }
 
     fn passage(&self) -> &Passage {
-        let Doors::Passing(passage) = &self.checkpoint.doors else {
-            panic!("expected a live passage");
+        let passage = match &self.checkpoint.doors {
+            Doors::Passing(passage) => Some(passage),
+            Doors::Play => None,
         };
-        passage
+        passage.expect("expected a live passage")
     }
 
     fn restore(&mut self) {
@@ -378,10 +379,15 @@ const fn door_colours(set: ColourSet) -> SeenColours {
 
 fn colour_sets() -> PopulationColourSets {
     let actor_owner = |name| {
-        let ColourOwner::Actor(owner) = owner(name) else {
-            panic!("a population colour owner");
+        let actor = match owner(name) {
+            ColourOwner::Actor(owner) => Some(owner),
+            ColourOwner::Tiles
+            | ColourOwner::Beam
+            | ColourOwner::Suit
+            | ColourOwner::Flashing
+            | ColourOwner::Common => None,
         };
-        owner
+        actor.expect("a population colour owner")
     };
     PopulationColourSets {
         doors: EnumMap::from_fn(door_colours),
