@@ -360,7 +360,7 @@ impl Step<'_> {
         let requests = match scenes::blackout::offer(&mut scene, counts(self.clock), owners) {
             RoomOpportunity::Pass(grant) => {
                 let result = self.room(grant.pass(), cut, content)?;
-                grant.finish(result)
+                grant.finish(&mut scene, result)
             }
             RoomOpportunity::Dispatched(handoff) => {
                 cut.check_standing(None)?;

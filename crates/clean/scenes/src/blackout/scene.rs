@@ -119,8 +119,8 @@ pub fn advance(state: &mut BlackoutState, counts: &mut Counts, cut: BlackoutCut)
 }
 
 #[must_use]
-pub enum RoomOpportunity<'scene> {
-    Pass(RoomGrant<'scene>),
+pub enum RoomOpportunity {
+    Pass(RoomGrant),
     Dispatched(Box<DepartureHandoff>),
     Withheld,
 }
@@ -133,8 +133,7 @@ enum PassEnd {
 }
 
 #[must_use]
-pub struct RoomGrant<'scene> {
-    scene: &'scene mut BlackoutState,
+pub struct RoomGrant {
     pass: RoomPass,
     end: PassEnd,
 }
@@ -144,23 +143,23 @@ enum RoomFollowUp {
     LockPlayer,
 }
 
-impl RoomGrant<'_> {
+impl RoomGrant {
     #[must_use]
     pub const fn pass(&self) -> &RoomPass {
         &self.pass
     }
 
     #[must_use]
-    pub fn complete(self, result: RoomPassResult) -> Vec<Request> {
-        match self.scene.complete_pass(&self.pass, self.end, result) {
+    pub fn complete(self, scene: &mut BlackoutState, result: RoomPassResult) -> Vec<Request> {
+        match scene.complete_pass(&self.pass, self.end, result) {
             RoomFollowUp::LockPlayer => Vec::from([Request::StandAndLock]),
             RoomFollowUp::PassOnly => Vec::new(),
         }
     }
 
     #[must_use]
-    pub fn finish(self, result: RoomPassResult) -> Vec<Request> {
-        match self.scene.complete_pass(&self.pass, self.end, result) {
+    pub fn finish(self, scene: &mut BlackoutState, result: RoomPassResult) -> Vec<Request> {
+        match scene.complete_pass(&self.pass, self.end, result) {
             RoomFollowUp::LockPlayer => {
                 Vec::from([Request::RoomPass(self.pass), Request::StandAndLock])
             }
@@ -169,11 +168,7 @@ impl RoomGrant<'_> {
     }
 }
 
-pub fn offer(
-    state: &mut BlackoutState,
-    counts: Counts,
-    owners: CarriedOwners,
-) -> RoomOpportunity<'_> {
+pub fn offer(state: &mut BlackoutState, counts: Counts, owners: CarriedOwners) -> RoomOpportunity {
     match (state.phase, &state.pass) {
         (BlackoutPhase::Shaft, WorkPass::Finished) => {
             grant(state, RoomWork::Ordinary, PassEnd::Shaft)
@@ -205,13 +200,13 @@ pub fn offer(
 
 fn begin(state: &mut BlackoutState, counts: Counts, surroundings: Surroundings) -> Vec<Request> {
     match offer(state, counts, surroundings.owners) {
-        RoomOpportunity::Pass(grant) => grant.finish(surroundings.result),
+        RoomOpportunity::Pass(grant) => grant.finish(state, surroundings.result),
         RoomOpportunity::Dispatched(handoff) => Vec::from([Request::DispatchExplosion(handoff)]),
         RoomOpportunity::Withheld => Vec::new(),
     }
 }
 
-fn grant(state: &mut BlackoutState, work: RoomWork, end: PassEnd) -> RoomOpportunity<'_> {
+fn grant(state: &BlackoutState, work: RoomWork, end: PassEnd) -> RoomOpportunity {
     let phase_marker = if state.timer.activity == TimerActivity::Active {
         Some(PassSprite::Countdown)
     } else {
@@ -227,7 +222,6 @@ fn grant(state: &mut BlackoutState, work: RoomWork, end: PassEnd) -> RoomOpportu
         .flatten()
         .collect();
     RoomOpportunity::Pass(RoomGrant {
-        scene: state,
         pass: RoomPass {
             work,
             sprites,

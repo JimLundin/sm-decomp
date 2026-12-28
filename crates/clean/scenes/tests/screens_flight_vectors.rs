@@ -1145,10 +1145,11 @@ fn flight_display_selects_picture() {
         shows: Keystroke::Pause,
         hold: Frames::ONE,
     });
+    let Scene { setup, turn, .. } = defaults.clone();
     let scene = Scene {
         setup: SceneSetup {
             zoom: PlaneZoom::held(16),
-            ..defaults.setup
+            ..setup
         },
         turn: SceneTurn {
             angle: PlaneAngle(0x20),
@@ -1158,7 +1159,7 @@ fn flight_display_selects_picture() {
                 Drifter::LargeAsteroids => None,
                 Drifter::DistantStars => None,
             },
-            ..defaults.turn
+            ..turn
         },
         ..defaults
     };
@@ -1247,10 +1248,11 @@ fn vortex_spends_its_hold_outside_the_view() {
         vortex: Some(VORTEX_OUTSIDE_VIEW),
         ..SceneRow::default()
     }));
+    let shipped_turn = defaults.turn;
     let scene = Scene {
         turn: SceneTurn {
             vortex: Some(placement(&PlacementRow(10, 383, 65536, SpriteWrap::RunsOn))),
-            ..defaults.turn
+            ..shipped_turn
         },
         ..defaults
     };
@@ -1278,12 +1280,13 @@ fn station_keeps_the_imported_origin() {
         ..scene(None)
     };
     let start = State::begins();
+    let start_pose = start.pose;
     let mut state = State {
         stage: FlightStage::FlyingAway,
         brightness: ScreenLight::FULL,
         pose: PlanePose {
             zoom: PlaneZoom::held(8160),
-            ..start.pose
+            ..start_pose
         },
         ..start
     };
