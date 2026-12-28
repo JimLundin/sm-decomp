@@ -75,9 +75,11 @@ pub(super) fn project(
         let missing = || pose_fault(id, "clip", Why::Unknown);
         let list = tables.delays.of(id).ok_or_else(missing)?;
         let ClipFrames { mut clip, frames } = imported(entry, list, tables.delays.contacts())?;
-        if !clip.admits(figure, &authored) {
-            return Err(pose_fault(id, "clip program", Why::Layout));
-        }
+        if clip.admits(figure, &authored) {
+            Ok(())
+        } else {
+            Err(pose_fault(id, "clip program", Why::Layout))
+        }?;
         let art = raw.clip(figure).ok_or_else(missing)?;
         for (step, frame) in (0..=u8::MAX).zip(&frames) {
             let picture = art.frames.get(frame.index()).ok_or_else(missing)?;

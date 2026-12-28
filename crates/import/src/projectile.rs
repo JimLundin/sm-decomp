@@ -50,9 +50,11 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
     let read = Reader::new(rom, "power beam trail");
     for table in [0xb5bb, 0xb609] {
         let animation = read.word(Place::new(TRAIL_CODE, table))?;
-        if read.word(Place::new(TRAIL_CODE, animation))? != 0 {
-            return Err(read.refused(Why::Layout));
-        }
+        if read.word(Place::new(TRAIL_CODE, animation))? == 0 {
+            Ok(())
+        } else {
+            Err(read.refused(Why::Layout))
+        }?;
     }
     let damage_reader = read.record("power beam damage");
     let descriptor = Place::new(SHOTS, damage_reader.word(Place::new(SHOTS, 0x83c1))?);
@@ -72,9 +74,11 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
         impact_reader.word(Place::new(SHOTS, 0x867b))?,
         ClipId::Impact,
     )?;
-    if impact.end != ClipEnding::Remove {
-        return Err(impact_reader.refused(Why::Layout));
-    }
+    if impact.end == ClipEnding::Remove {
+        Ok(())
+    } else {
+        Err(impact_reader.refused(Why::Layout))
+    }?;
     let stationary = offsets(
         impact_reader.record("stationary muzzle offsets"),
         STATIONARY_MUZZLE,

@@ -400,9 +400,11 @@ fn figure_key(read: Reader<'_>, pointer: u16) -> Result<Option<Figure>, Refused>
     };
     let place = Place::new(BANK, pointer);
     let count = usize::from(read.word(place)?);
-    if !(1..=32).contains(&count) {
-        return Err(read.refused(Why::Layout));
-    }
+    if (1..=32).contains(&count) {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Layout))
+    }?;
     let _ = read.bytes(
         read.advance(place, 2)?,
         count.saturating_mul(crate::spritemap::ENTRY_BYTES),

@@ -140,8 +140,10 @@ fn track(
             hold: Frames::new(u16::from(hold.get())).ok_or_else(|| read.refused(Why::Range))?,
         });
         if steps.len() > 128 {
-            return Err(read.refused(Why::Range));
-        }
+            Err(read.refused(Why::Range))
+        } else {
+            Ok(())
+        }?;
     }
     let location = match &head.passes {
         BurstPasses::Once => frames.place(),
@@ -248,9 +250,11 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
         .get(..0x4000)
         .and_then(|bytes| sheet(bytes, Depth::Eight))
         .ok_or_else(|| read.refused(Why::Layout))?;
-    if sprite_tiles.len() != 0x4000 {
-        return Err(read.refused(Why::Layout));
-    }
+    if sprite_tiles.len() == 0x4000 {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Layout))
+    }?;
     let sheet_tiles = sheet(&sprite_tiles, Depth::Four).ok_or_else(|| read.refused(Why::Layout))?;
     let palette = Palette(
         read.record("station palette")

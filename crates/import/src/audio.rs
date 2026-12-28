@@ -65,8 +65,10 @@ fn opening_selection(rom: Lorom<'_>, selected: RoomId) -> Result<Music, Refused>
     };
     let selection = decode_room(entrance)?.default.music;
     if selection.data == 0 || selection.data % 3 != 0 || selection.track < 5 {
-        return Err(selection_fault(entrance));
-    }
+        Err(selection_fault(entrance))
+    } else {
+        Ok(())
+    }?;
     for id in continuation.into_iter().take(rooms_to_check) {
         if decode_room(id)?
             .states()

@@ -230,8 +230,10 @@ fn vortex(read: Reader<'_>) -> Result<VortexProgram, Refused> {
     let second = read.advance(first, 4)?;
     let back = read.advance(second, 4)?;
     if read.word(back)? != GOTO || read.word(read.advance(back, 2)?)? != VORTEX_LIST {
-        return Err(read.refused(Why::Layout));
-    }
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok(())
+    }?;
     let hold = |at| {
         let word = read.word(at)?;
         if word & 0x8000 != 0 {

@@ -88,9 +88,11 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let mut babies = EnumMap::from_fn(|_| SpriteFigure::EMPTY);
     for BabyMap { look, offset } in BABIES {
         let simple = baby.spritemap(Place::new(BANK, offset))?;
-        if simple.entries.len() != 5 {
-            return Err(baby.refused(Why::Layout));
-        }
+        if simple.entries.len() == 5 {
+            Ok(())
+        } else {
+            Err(baby.refused(Why::Layout))
+        }?;
         babies[look] = simple.figure().ok_or_else(|| baby.refused(Why::Range))?;
     }
     let link = |offset| {

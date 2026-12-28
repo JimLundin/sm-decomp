@@ -314,9 +314,11 @@ fn patch(
     SheetWindow { base, capacity }: SheetWindow,
 ) -> Result<SheetPatch, Refused> {
     let words = dest.wrapping_sub(base) & VRAM_WORDS.wrapping_sub(1);
-    if !words.is_multiple_of(TILE_WORDS) {
-        return Err(read.refused(Why::Layout));
-    }
+    if words.is_multiple_of(TILE_WORDS) {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Layout))
+    }?;
     let first = words / TILE_WORDS;
     let tiles = sheet(bytes, Depth::Four).ok_or_else(|| read.refused(Why::Layout))?;
     if tiles.as_slice().len() > usize::from(capacity.saturating_sub(first)) {
@@ -368,8 +370,10 @@ fn caption(
 fn english(read: Reader<'_>) -> Result<EnglishScript, Refused> {
     let rest = read.word(RomAddress::new(BANK, add_words(ENGLISH, 2).value.get()))?;
     if read.word(RomAddress::new(BANK, ENGLISH))? != ENGLISH_TIMING || rest != 2 {
-        return Err(read.refused(Why::Layout));
-    }
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok(())
+    }?;
     let mut cursor = add_words(ENGLISH, 4).value.get();
     let mut slots = Vec::new();
     for EnglishRow { destination, count } in ENGLISH_ROWS {

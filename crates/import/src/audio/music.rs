@@ -84,8 +84,10 @@ fn read_voices(song: Region<'_>, arrangement: usize) -> Result<Voices, Refused> 
     }
     let table = word(table_lo, table_hi);
     if table < reader.at {
-        return Err(arrangement_fault());
-    }
+        Err(arrangement_fault())
+    } else {
+        Ok(())
+    }?;
     let [a_lo, a_hi, b_lo, b_hi, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] = song.get(table)? else {
         return Err(arrangement_fault());
     };
@@ -144,8 +146,10 @@ impl Tracks<'_> {
             events.push(event);
         }
         if events.last() == Some(&MusicEvent::Complete) {
-            return Err(track_fault());
-        }
+            Err(track_fault())
+        } else {
+            Ok(())
+        }?;
         while events.last() != Some(&MusicEvent::Complete) {
             let event = self.event(&mut reader, calls.as_deref_mut(), resources)?;
             check_timing(events.last(), &event)?;

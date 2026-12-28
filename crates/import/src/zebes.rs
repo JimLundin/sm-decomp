@@ -284,8 +284,10 @@ fn effect(
     let first_word = read.word(read.advance(at, 2)?)?;
     let first_colour = u8::try_from(first_word / 2).map_err(|_| read.refused(Why::Layout))?;
     if read.word(at)? != 0xc655 || first_word % 2 != 0 {
-        return Err(read.refused(Why::Layout));
-    }
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok(())
+    }?;
     let header_end = read.advance(at, 4)?;
     let mut cursor = if read.word(header_end)? == 0xc61e {
         Place::new(PALETTES, read.word(read.advance(header_end, 2)?)?)
@@ -304,9 +306,11 @@ fn effect(
             .map(|bits| Colour::new(bits).ok_or_else(|| read.refused(Why::Layout)))
             .collect::<Result<Vec<Colour>, Refused>>()?;
         let row_end = read.advance(cursor, colours_per_row.saturating_mul(2).saturating_add(2))?;
-        if read.word(row_end)? != 0xc595 {
-            return Err(read.refused(Why::Layout));
-        }
+        if read.word(row_end)? == 0xc595 {
+            Ok(())
+        } else {
+            Err(read.refused(Why::Layout))
+        }?;
         rows.push(clip::show(colours, duration));
         cursor = read.advance(row_end, 2)?;
     }

@@ -148,9 +148,11 @@ pub(super) fn baby(rom: Lorom<'_>) -> Result<BabyProgram, Refused> {
         }
         rows.push(baby_show(read, &mut list, BabyFigure::Fidget(index))?);
     }
-    if list.place().offset != BABY_CHOICE {
-        return Err(read.refused(Why::Layout));
-    }
+    if list.place().offset == BABY_CHOICE {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Layout))
+    }?;
     list.expect_words([CHOOSE_CRY, BABY_ENTRY])?;
     let first = StepIndex(0);
     rows.push(Step::Family(BabyChoice {
@@ -175,9 +177,11 @@ pub(super) fn baby(rom: Lorom<'_>) -> Result<BabyProgram, Refused> {
         BABY_GOTO,
         BABY_ENTRY,
     ])?;
-    if list.place().offset != CHOOSE_CRY {
-        return Err(read.refused(Why::Layout));
-    }
+    if list.place().offset == CHOOSE_CRY {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Layout))
+    }?;
     rows.extend([
         Step::Signal(BabySignal::Colours(BabyColours::Rest)),
         Step::Goto(first),
