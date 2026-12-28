@@ -58,13 +58,13 @@ impl Run {
         let mut departure = self.departure;
         let taken = take_loader_cut::<player::health::State, Oam>(&mut departure, offered);
         let destination = match (taken, departure.scene) {
-            (CutTaken::LoaderOpens(entry), _) => entry.start,
-            (CutTaken::LoaderContinues, DepartureScene::Loading { destination, .. }) => destination,
-            _ => return Err(Fault::Timing),
-        };
-        if !matches!(self.carry.landing.phase(), landing_site::Phase::Pending) {
-            return Err(Fault::LandingSiteStart);
-        }
+            (CutTaken::LoaderOpens(entry), _) => Ok(entry.start),
+            (CutTaken::LoaderContinues, DepartureScene::Loading { destination, .. }) => {
+                Ok(destination)
+            }
+            _ => Err(Fault::Timing),
+        }?;
+        pending_start(self.carry.landing.phase())?;
         self.carry
             .landing
             .advance(
@@ -123,7 +123,7 @@ impl Run {
                     .advance(&content.station, (rules.station, clock), cut)
                     .map_err(Fault::Station)?;
                 self.carry.station_pages(video, &out.pages)?;
-                Output::Explosion(Box::new(out))
+                Ok(Output::Explosion(Box::new(out)))
             }
             (Scene::Station(_), CutOwner::Flight) => {
                 let entry = scheduled.flight_entry().ok_or(Fault::Timing)?;
@@ -136,21 +136,19 @@ impl Run {
                     .map_err(Fault::Flight)?;
                 require_flight_start(&out)?;
                 self.scene = Scene::Flight(Box::new(flight));
-                Output::Zebes(Box::new(out))
+                Ok(Output::Zebes(Box::new(out)))
             }
             (Scene::Flight(flight), CutOwner::Flight) => {
                 let out = flight
                     .advance((video, &content.flight), (frame, clock), capacity)
                     .map_err(Fault::Flight)?;
-                Output::Zebes(Box::new(out))
+                Ok(Output::Zebes(Box::new(out)))
             }
-            _ => return Err(Fault::Timing),
-        };
+            _ => Err(Fault::Timing),
+        }?;
         let done = scene_work_done(&output, end)?;
         let taken = finish_scene_cut(&mut self.departure, &mut clock.random, scheduled, done);
-        if matches!(taken, CutTaken::Refused) {
-            return Err(Fault::Timing);
-        }
+        taken_cut(&taken)?;
         if let Scene::Station(station) = &self.scene {
             check_station(station, content, rules)?;
         }
@@ -164,6 +162,22 @@ impl Run {
             video.published = video.committed;
         }
         Ok(output)
+    }
+}
+
+const fn pending_start(phase: landing_site::Phase) -> Result<(), Fault> {
+    if matches!(phase, landing_site::Phase::Pending) {
+        Ok(())
+    } else {
+        Err(Fault::LandingSiteStart)
+    }
+}
+
+const fn taken_cut<Health, Sprites>(taken: &CutTaken<Health, Sprites>) -> Result<(), Fault> {
+    if matches!(taken, CutTaken::Refused) {
+        Err(Fault::Timing)
+    } else {
+        Ok(())
     }
 }
 

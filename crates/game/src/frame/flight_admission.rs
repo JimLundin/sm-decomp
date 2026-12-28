@@ -73,9 +73,9 @@ impl Continuation {
         handoff: &flow::modes::HandOn<()>,
         cartridge: &front_end::Cartridge,
     ) -> Option<IntroHandoff> {
-        if handoff.owner != front_end::Mode::FlightToCeres {
+        let front_end::Mode::FlightToCeres = handoff.owner else {
             return None;
-        }
+        };
         let front_end::State::Screens(front_end::Screens {
             screen: front_end::Screen::Intro(intro),
             enemy_staging,
@@ -85,9 +85,9 @@ impl Continuation {
         else {
             return None;
         };
-        if opening.pass() != flow::modes::OpeningMusicPass::AwaitingPass {
+        let flow::modes::OpeningMusicPass::AwaitingPass = opening.pass() else {
             return None;
-        }
+        };
         let journey = flight::Journey::after_intro(&intro.scene)?;
         let arrival = ArrivalCarry {
             play_time: cartridge.started()?.profile.play_time,
@@ -257,8 +257,15 @@ impl CheckpointContent {
         if !Video::has_valid_image(video)
             || state.journey.pending_arrival().is_some() != state.opening.pending_end().is_some()
         {
-            return Err(AdmissionFault::Checkpoint(Refused));
+            Err(AdmissionFault::Checkpoint(Refused))
+        } else {
+            self.check_showing(state)
         }
+    }
+
+    fn check_showing(&self, state: &Continuation) -> Result<(), AdmissionFault> {
+        use canonical::DecodeError::Refused;
+
         let flight::Stage::Flight(scene) = state.journey.stage else {
             return Ok(());
         };
@@ -270,6 +277,17 @@ impl CheckpointContent {
         } else {
             Ok(())
         }
+    }
+}
+
+fn check_bank(
+    opening: &front_end::CheckpointContent,
+    flight: &CheckpointContent,
+) -> Result<(), AdmissionFault> {
+    if opening.format == flight.format && opening.scenes.music == flight.bank {
+        Ok(())
+    } else {
+        Err(AdmissionFault::WrongScope)
     }
 }
 
@@ -328,9 +346,7 @@ impl Production {
             return Err(AdmissionFault::WrongScope);
         };
         systems::check_scope(self.selection, systems::scene_selection())?;
-        if opening.format != flight.format || opening.scenes.music != flight.bank {
-            return Err(AdmissionFault::WrongScope);
-        }
+        check_bank(opening, &flight)?;
         let IntroHandoff {
             continuation,
             controls,

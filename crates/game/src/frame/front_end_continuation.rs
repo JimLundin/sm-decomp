@@ -58,12 +58,13 @@ impl Continuation {
         if !Video::has_valid_image(video)
             || matches!(&content.scenes.actors, Some(art) if !art.encounter.scene.accepts_brain())
         {
-            return Err(Fault::CheckpointContent);
-        }
-        match &self.state {
-            State::PowerOn(state) if boot.admits_position(state.position) => Ok(()),
-            State::PowerOn(_) => Err(Fault::CheckpointContent),
-            State::Screens(screens) => screens.validate(&content.scenes),
+            Err(Fault::CheckpointContent)
+        } else {
+            match &self.state {
+                State::PowerOn(state) if boot.admits_position(state.position) => Ok(()),
+                State::PowerOn(_) => Err(Fault::CheckpointContent),
+                State::Screens(screens) => screens.validate(&content.scenes),
+            }
         }
     }
 
@@ -140,14 +141,23 @@ impl PlayingIntro {
 impl Actors {
     fn validate(&self, art: Option<&ActorsContent>) -> Result<(), Fault> {
         if self.rooms.is_none() && self.battle.is_none() && self.discovery.is_none() {
-            return Ok(());
+            Ok(())
+        } else {
+            self.validate_content(art.ok_or(Fault::CheckpointContent)?)
         }
-        let content = art.ok_or(Fault::CheckpointContent)?;
+    }
+
+    fn validate_content(&self, content: &ActorsContent) -> Result<(), Fault> {
         if matches!(&self.battle, Some(battle) if !content.pad.accepts_phase(battle.playback.phase())
                 || !scenes::flashback::admits(&battle.encounter, &content.encounter.scene))
         {
-            return Err(Fault::CheckpointContent);
+            Err(Fault::CheckpointContent)
+        } else {
+            self.validate_discovery(content)
         }
+    }
+
+    fn validate_discovery(&self, content: &ActorsContent) -> Result<(), Fault> {
         if let Some(encounter) = &self.discovery
             && (!encounter.can_accept_playback(&content.pad)
                 || !matches!(&content.discovery, Some(discovery) if discovery.accepts_state(encounter.encounter())))
