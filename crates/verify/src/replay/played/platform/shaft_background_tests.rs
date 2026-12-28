@@ -68,9 +68,8 @@ fn shaft_background_carries_across_native_fetch_cuts() {
                 .as_slice()
                 .get(0x5be0..0x6000)
                 .expect("shaft effect words");
-            assert_eq!(
-                super::super::room_video::le_bytes(words),
-                source,
+            assert!(
+                super::super::room_video::rom_words_match(source, words),
                 "ROM effects at {cut}"
             );
         }
@@ -157,19 +156,15 @@ impl BackgroundReplay {
         }
         if cut >= trace.effects_from {
             let span = 0x5880..0x6000;
-            assert_eq!(
-                self.video.memory.vram.as_slice().get(span.clone()),
-                record.vram.get(span),
-                "shaft effect encoding at {cut}"
-            );
+            let matches =
+                self.video.memory.vram.as_slice().get(span.clone()) == record.vram.get(span);
+            assert!(matches, "shaft effect encoding at {cut}");
         }
         if cut >= trace.tiles_from {
             let span = 0x4800..0x5000;
-            assert_eq!(
-                self.video.memory.vram.as_slice().get(span.clone()),
-                record.vram.get(span),
-                "shaft backdrop layout at {cut}"
-            );
+            let matches =
+                self.video.memory.vram.as_slice().get(span.clone()) == record.vram.get(span);
+            assert!(matches, "shaft backdrop layout at {cut}");
         }
     }
 }

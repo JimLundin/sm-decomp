@@ -170,7 +170,10 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
     let baseline = turn.fields(&mut run)?;
     equivalent.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, unused));
     let observations = turn.fields(&mut equivalent)?;
-    assert_eq!(observations, baseline, "undrawn art changes no observation");
+    assert!(
+        observations == baseline,
+        "undrawn art changes no observation"
+    );
     changed.edit_room(|RoomSnapshot { video: room, .. }| {
         room.video
             .memory
@@ -192,11 +195,8 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
         current: &decorated,
         ..turn
     };
-    assert_eq!(
-        alternative.fields(&mut palette.clone())?,
-        baseline,
-        "colour residue is inert"
-    );
+    let colour_residue_is_inert = alternative.fields(&mut palette.clone())? == baseline;
+    assert!(colour_residue_is_inert);
     decorated.cgram[colour] ^= 0x001f;
     let alternate_turn = Turn {
         current: &decorated,
@@ -254,9 +254,8 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
     let mut wrong_bank = run.clone();
     let baseline = turn.fields(&mut run)?;
     equivalent.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, unused));
-    assert_eq!(
-        turn.fields(&mut equivalent)?,
-        baseline,
+    assert!(
+        turn.fields(&mut equivalent)? == baseline,
         "an undrawn tile is inert"
     );
     changed.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, shown));
@@ -299,11 +298,8 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
         let committed_selection = room.video.committed.objects;
         room.video.committed.objects = alternate_object_bank(committed_selection);
     });
-    assert_eq!(
-        dormant_turn.fields(&mut dormant_copy)?,
-        dormant_turn.fields(&mut run)?,
-        "the object bank has no effect on the black picture"
-    );
+    let same = dormant_turn.fields(&mut dormant_copy)? == dormant_turn.fields(&mut run)?;
+    assert!(same, "the object bank has no effect on the black picture");
     Ok(())
 }
 
