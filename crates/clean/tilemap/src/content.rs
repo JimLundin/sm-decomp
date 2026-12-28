@@ -127,6 +127,12 @@ pub struct PackedSlope {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PackedSlopes(pub Vec<PackedSlope>);
 
+impl PackedSlopes {
+    fn slopes(&self) -> &[PackedSlope] {
+        &self.0
+    }
+}
+
 impl SlopeShapes {
     pub fn place_packed(
         &self,
@@ -134,18 +140,20 @@ impl SlopeShapes {
         slopes: &PackedSlopes,
     ) -> Result<(), SlopeRefusal> {
         let marks = slopes
-            .0
+            .slopes()
             .iter()
-            .map(|slope| {
-                let _ = cells.get(slope.at).ok_or(SlopeRefusal::Outside(slope.at))?;
-                let mark = self
-                    .resolve(slope.shape, slope.flip, slope.flag)
-                    .map_err(SlopeRefusal::MissingShape)?;
-                Ok(PlacedSlope { at: slope.at, mark })
-            })
-            .collect::<Result<Vec<_>, SlopeRefusal>>()?;
+            .map(|&slope| self.placed(cells, slope))
+            .collect::<Result<Vec<PlacedSlope>, SlopeRefusal>>()?;
         stamp_all(cells, marks);
         Ok(())
+    }
+
+    fn placed(&self, cells: &RoomCells, slope: PackedSlope) -> Result<PlacedSlope, SlopeRefusal> {
+        let _ = cells.get(slope.at).ok_or(SlopeRefusal::Outside(slope.at))?;
+        let mark = self
+            .resolve(slope.shape, slope.flip, slope.flag)
+            .map_err(SlopeRefusal::MissingShape)?;
+        Ok(PlacedSlope { at: slope.at, mark })
     }
 
     pub fn resolve(

@@ -53,16 +53,18 @@ impl RoomCells {
     ) -> Result<(), DoorRefusal> {
         let placements = footprint_cells
             .into_iter()
-            .map(|(door, at)| {
-                let _ = self.get(at).ok_or(DoorRefusal::Outside(at))?;
-                Ok(DoorStamp { door, at })
-            })
-            .collect::<Result<Vec<_>, DoorRefusal>>()?;
+            .map(|(door, at)| self.door_stamp(door, at))
+            .collect::<Result<Vec<DoorStamp>, DoorRefusal>>()?;
         for DoorStamp { door, at } in placements {
             let cell = self.get_mut(at).ok_or(DoorRefusal::Outside(at))?;
             stamp_door(cell, door);
         }
         Ok(())
+    }
+
+    fn door_stamp(&self, door: DoorPlace, at: Cell) -> Result<DoorStamp, DoorRefusal> {
+        let _ = self.get(at).ok_or(DoorRefusal::Outside(at))?;
+        Ok(DoorStamp { door, at })
     }
 
     pub fn door_contact(
