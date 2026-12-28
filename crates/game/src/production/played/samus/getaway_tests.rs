@@ -78,8 +78,8 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     let armed = fixture.step(&mut her, &inputs, arm).unwrap();
     assert_eq!(armed, expected);
     assert_eq!(her.travelled.travels, armed.travelled);
-    assert!(armed.travelled[Direction::Right].0 > ZERO);
-    assert!(her.movement.position.x.pixel().0 >= 128);
+    assert_eq!(armed.travelled[Direction::Right].0, types::px(Wrapping(1)));
+    assert_eq!(her.movement.position.x, fixed(Wrapping(128), 0x8000));
     assert_eq!(her.movement.getaway, Getaway::Pending);
     let state = her.movement;
     let start = fixture
@@ -183,7 +183,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let first = advance(&mut her);
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
     assert_eq!(her.movement.position.y.pixel(), Wrapping(75));
-    assert!(first.travelled[Direction::Down].0 < types::px(Wrapping(5)));
+    assert_eq!(first.travelled[Direction::Down].0, types::px(Wrapping(3)));
     assert_eq!(first.floor_response, None);
     let mut pending_blast = Some(37u8);
     let mut leap = Some((backward_leap, 53u16));
@@ -218,9 +218,10 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     assert_eq!(resumed, her);
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
     assert_eq!(her.movement.position.y, floor_y);
-    assert!(next.travelled[Direction::Left].0.0.cast_signed() < 0);
+    assert_eq!(next.travelled[Direction::Left].0, leftward(3));
     assert_eq!(next.travelled[Direction::Down].0, ZERO);
-    assert!(adjusted.movement.position.x < her.movement.position.x);
+    assert_eq!(adjusted.movement.position.x, types::px(Wrapping(94)));
+    assert_eq!(her.movement.position.x, fixed(Wrapping(95), 0x8000));
 
     for _ in 0..5 {
         let direct = advance(&mut her);
@@ -232,7 +233,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
             assert_eq!(her.movement.run.speed, ZERO);
             assert_eq!(her.movement.vertical.speed, ZERO);
             assert_eq!(direct.travelled[Direction::Down].0, ZERO);
-            assert!(direct.travelled[Direction::Left].0.0.cast_signed() < 0);
+            assert_eq!(direct.travelled[Direction::Left].0, leftward(1));
             assert_eq!(her.travelled.travels, direct.travelled);
             assert_ne!(advance(&mut her).deferred_motion, direct.deferred_motion);
             return;
@@ -270,8 +271,9 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
             ..fixture.turn_content()
         },
     );
-    assert!(
-        matches!(fault, Err(Fault::Player(player::Unplayed::Clip(missing_figure))) if missing_figure.pose.action == Action::Recoiling)
+    assert_eq!(
+        fault,
+        Err(Fault::Player(player::Unplayed::Clip(recoiling_figure())))
     );
     assert_eq!(her, saved);
     assert_eq!(
@@ -280,6 +282,24 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
         "the step must be accepted"
     );
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
+}
+
+fn leftward(pixels: u16) -> types::Fixed {
+    ZERO - types::px(Wrapping(pixels))
+}
+
+const fn recoiling_figure() -> player::appearance::Figure {
+    player::appearance::Figure {
+        pose: player::pose::Pose {
+            body: player::pose::Body::Upright,
+            action: Action::Recoiling,
+            facing: types::Facing::Right,
+            aim: player::pose::Aim::Forward,
+            gun: player::pose::Gun::Stowed,
+            legs: player::pose::Legs::Together,
+        },
+        sprite: player::pose::Sprite::Plain,
+    }
 }
 
 #[test]
