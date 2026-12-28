@@ -158,7 +158,12 @@ pub(crate) enum Acquisition {
 
 impl Places {
     pub(crate) fn take(&mut self, occupant: Place) -> Acquisition {
-        let Some(place) = self.0.iter_mut().rev().find(|place| **place == Place::Free) else {
+        let Some(place) = self
+            .0
+            .iter_mut()
+            .rev()
+            .find(|place| matches!(place, Place::Free))
+        else {
             return Acquisition::NoFreeSlot;
         };
         *place = occupant;
