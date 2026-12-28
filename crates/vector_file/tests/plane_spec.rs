@@ -22,15 +22,17 @@ fn each_plane_and_flight_display_entry_is_checked_as_the_spec_says() -> Result<(
     Ok(())
 }
 
+fn is_spec_area(area: &Path) -> bool {
+    area.is_dir() && !area.ends_with("research") && !area.ends_with("cleanroom")
+}
+
 #[test]
 fn every_behaviour_spec_reads() {
     fn spec_files(folder: &Path) -> impl Iterator<Item = PathBuf> {
         fs::read_dir(folder)
             .unwrap()
             .map(|area| area.unwrap().path())
-            .filter(|area| {
-                area.is_dir() && !area.ends_with("research") && !area.ends_with("cleanroom")
-            })
+            .filter(|area| is_spec_area(area))
             .flat_map(|area| fs::read_dir(area).unwrap())
             .map(|file| file.unwrap().path())
     }

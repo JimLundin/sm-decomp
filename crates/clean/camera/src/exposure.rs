@@ -119,14 +119,16 @@ fn line(axis: LineAxis, view_block: RoomBlock, travel: Heading) -> LevelLine {
     let edge = EdgeDistance::toward(travel);
     LevelLine {
         axis,
-        first_block: axis.moved_along(view_block, |block| {
-            add_words(block.cast_unsigned(), u16::from(edge.get()))
-                .value
-                .get()
-                .cast_signed()
-        }),
+        first_block: axis.moved_along(view_block, |block| edge_block(block, edge)),
         edge,
     }
+}
+
+fn edge_block(block: i16, edge: EdgeDistance) -> i16 {
+    add_words(block.cast_unsigned(), u16::from(edge.get()))
+        .value
+        .get()
+        .cast_signed()
 }
 
 fn block_of(view: Position) -> RoomBlock {

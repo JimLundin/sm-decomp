@@ -197,6 +197,18 @@ struct CutOutput {
     palette: Palette,
 }
 
+fn wrong_colour(number: usize, actual: Colour, expected: Colour) -> String {
+    format!(
+        "colour {number}: want {:#06X}, got {:#06X}",
+        expected.bits(),
+        actual.bits()
+    )
+}
+
+fn named_run(effects: &Effects, vector: &Vector) -> Result<(), String> {
+    run(effects, vector).map_err(|error| format!("{}: {error}", vector.id))
+}
+
 fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
     let rules = match &vector.rules {
         Some(row) => Rules { places: row.places },
@@ -256,13 +268,7 @@ fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
         .zip(want_slots)
         .enumerate()
         .filter(|(_, (actual, expected))| actual != expected)
-        .map(|(number, (actual, expected))| {
-            format!(
-                "colour {number}: want {:#06X}, got {:#06X}",
-                expected.bits(),
-                actual.bits()
-            )
-        })
+        .map(|(number, (actual, expected))| wrong_colour(number, actual, expected))
         .collect();
     if wrong.is_empty() {
         Ok(())
@@ -280,10 +286,7 @@ fn every_vector_passes() {
         None,
         "no effect is named Missing"
     );
-    let _ =
-        vector_file::check_cases(file.vector.iter().map(|vector| {
-            run(&effects, vector).map_err(|error| format!("{}: {error}", vector.id))
-        }))
+    let _ = vector_file::check_cases(file.vector.iter().map(|vector| named_run(&effects, vector)))
         .expect("every vector case passes");
 }
 

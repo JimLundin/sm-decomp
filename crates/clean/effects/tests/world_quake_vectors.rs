@@ -194,15 +194,19 @@ fn starting_state(
     let Some(previous) = &vector.continues else {
         return restore(vector.before.state()?);
     };
-    let &prior = completed.get(previous).ok_or_else(|| {
-        format!(
-            "{}: unknown or not yet completed vector {previous}",
-            vector.id
-        )
-    })?;
+    let &prior = completed
+        .get(previous)
+        .ok_or_else(|| unknown_previous(vector, previous))?;
     let mut uninterrupted = prior;
     vector.run(&mut uninterrupted)?;
     restore(prior)
+}
+
+fn unknown_previous(vector: &Vector, previous: &str) -> String {
+    format!(
+        "{}: unknown or not yet completed vector {previous}",
+        vector.id
+    )
 }
 
 const ENTRIES: [&str; 5] = [

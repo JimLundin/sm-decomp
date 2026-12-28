@@ -235,12 +235,14 @@ impl<'a> Block<'a> {
         bullet: &Bullet<'_>,
         word: impl FnOnce(&str) -> Option<T>,
     ) -> Result<T, String> {
-        word(&plain(&bullet.value)).ok_or_else(|| {
-            format!(
-                "line {}: {}: `{}: {}` is outside the schema",
-                bullet.line, self.id, bullet.field, bullet.value
-            )
-        })
+        word(&plain(&bullet.value)).ok_or_else(|| self.outside_schema(bullet))
+    }
+
+    fn outside_schema(&self, bullet: &Bullet<'_>) -> String {
+        format!(
+            "line {}: {}: `{}: {}` is outside the schema",
+            bullet.line, self.id, bullet.field, bullet.value
+        )
     }
 }
 

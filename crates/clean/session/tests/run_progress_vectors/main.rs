@@ -140,6 +140,11 @@ fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
     out
 }
 
+fn case_result(vector: &Vector) -> Result<(), String> {
+    let at = format!("{} ({})", vector.id, vector.source);
+    vector_file::case_result(&at, &run(vector))
+}
+
 fn run(vector: &Vector) -> Vec<String> {
     let before = vector.before.progress();
     let rules = vector.rules();
@@ -166,11 +171,8 @@ fn run(vector: &Vector) -> Vec<String> {
 
 #[test]
 fn every_vector_passes() {
-    let _ = vector_file::check_cases(vectors().iter().map(|vector| {
-        let at = format!("{} ({})", vector.id, vector.source);
-        vector_file::case_result(&at, &run(vector))
-    }))
-    .expect("every vector case passes");
+    let _ = vector_file::check_cases(vectors().iter().map(case_result))
+        .expect("every vector case passes");
 }
 
 #[test]

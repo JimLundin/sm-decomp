@@ -70,14 +70,16 @@ struct ExposureCut {
     lines: Option<LevelLines>,
 }
 
+fn carried_over(current: ExposureState, cut: &Cut) -> ExposureState {
+    if matches!(cut.restore, Some(Checkpoint::Restored)) {
+        toml::from_str(&toml::to_string(&current).unwrap()).unwrap()
+    } else {
+        current
+    }
+}
+
 fn run_cut(at: &str, state: Option<ExposureState>, cut: &Cut) -> ExposureCut {
-    let mut carried_state = state.map(|current| {
-        if matches!(cut.restore, Some(Checkpoint::Restored)) {
-            toml::from_str(&toml::to_string(&current).unwrap()).unwrap()
-        } else {
-            current
-        }
-    });
+    let mut carried_state = state.map(|current| carried_over(current, cut));
     let mut carried = || required(carried_state.take(), at, "an old pair");
     let mut serviced = |turn: ExposureTurn| {
         let mut initial_state = carried();
