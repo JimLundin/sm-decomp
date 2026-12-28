@@ -692,18 +692,23 @@ fn run_vector(vector: &Vector) {
     vector_file::check_source(&vector.id, &vector.source).expect("the case source is recognized");
     let mut run = Run::from_base(&vector.before);
     run.apply(&vector.before);
-    let Expected::Observed(after) = &vector.after else {
-        assert_eq!(run.unsupported, Some(Unsupported), "{}: result", vector.id);
-        return;
-    };
+    match &vector.after {
+        Expected::Observed(after) => check_observed(vector, after, &run),
+        Expected::Unsupported => {
+            assert_eq!(run.unsupported, Some(Unsupported), "{}: result", vector.id);
+        }
+    }
+}
+
+fn check_observed(vector: &Vector, after: &After, run: &Run) {
     assert_eq!(
         run.unsupported, None,
         "{}: went outside the model",
         vector.id
     );
-    check_load(&vector.id, after, &run);
-    check_view(&vector.id, after, &run);
-    check_surroundings(&vector.id, after, &run);
+    check_load(&vector.id, after, run);
+    check_view(&vector.id, after, run);
+    check_surroundings(&vector.id, after, run);
     let began = run.state.phase != LoadPhase::Pending;
     assert_eq!(
         run.around.hud_uploads_carried_out,

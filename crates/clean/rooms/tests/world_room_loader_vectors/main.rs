@@ -1764,9 +1764,12 @@ fn check_cell_pictures(expected: CellPictures, owners: &Owners, found: &mut Foun
     let has_flashback = matches!(intro.index(), FIGHT_PICTURE | DISCOVERY_PICTURE);
     if expects_flashback || has_flashback {
         found.check("cells", &expected_picture, &intro);
-        return;
+    } else {
+        check_block_pictures(expected_picture, owners, found);
     }
+}
 
+fn check_block_pictures(expected_picture: Picture, owners: &Owners, found: &mut Found) {
     let pictures = owners
         .blocks
         .cells
