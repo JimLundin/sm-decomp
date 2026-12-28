@@ -41,27 +41,26 @@ pub(crate) fn resolve(offer: EffectOffer, cue: CueId) -> EffectOfferResult {
 pub(crate) type Queues = BTreeMap<SoundGroup, CueQueue>;
 
 #[derive(Deserialize)]
-pub(crate) struct ReportRow(
-    CueId,
-    EffectOccasion,
-    SoundGroup,
-    CueAllowance,
-    SoundsWaiting,
-    OfferPermission,
-    EffectDisposition,
-);
+pub(crate) struct ReportRow {
+    cue: CueId,
+    occasion: EffectOccasion,
+    queue: SoundGroup,
+    allowance: CueAllowance,
+    waiting: SoundsWaiting,
+    permission: OfferPermission,
+    result: EffectDisposition,
+}
 
 impl ReportRow {
-    fn receipt(&self) -> EffectOfferResult {
-        let &Self(cue, occasion, queue, allowance, waiting, permission, result) = self;
+    const fn receipt(&self) -> EffectOfferResult {
         EffectOfferResult {
-            cue,
-            occasion,
-            queue,
-            allowance,
-            waiting,
-            permission,
-            result,
+            cue: self.cue,
+            occasion: self.occasion,
+            queue: self.queue,
+            allowance: self.allowance,
+            waiting: self.waiting,
+            permission: self.permission,
+            result: self.result,
         }
     }
 }

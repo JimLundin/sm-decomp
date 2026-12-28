@@ -33,7 +33,12 @@ use types::{Flip, Pair, Px};
 
 use crate::{Entry, Source};
 
-type PictureCells = (u16, i16, i16);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+struct PictureCells {
+    figure: u16,
+    x: i16,
+    y: i16,
+}
 
 #[derive(Debug, PartialEq, Eq)]
 struct Picture {
@@ -42,7 +47,7 @@ struct Picture {
 }
 
 impl Picture {
-    const fn from_cells((figure, x, y): PictureCells) -> Self {
+    const fn from_cells(PictureCells { figure, x, y }: PictureCells) -> Self {
         Self {
             figure: FigureId(figure),
             place: Pair { x, y },
@@ -52,7 +57,7 @@ impl Picture {
     const fn cells(self) -> PictureCells {
         let FigureId(figure) = self.figure;
         let Pair { x, y } = self.place;
-        (figure, x, y)
+        PictureCells { figure, x, y }
     }
 }
 
@@ -281,9 +286,15 @@ fn restore(all_slots: Option<SavedEffect>, occupied: &[OccupiedSlot]) -> EffectS
 #[serde(deny_unknown_fields)]
 struct Clips {
     #[serde(rename = "Smoke", default)]
-    smoke: Vec<(u16, Frames)>,
+    smoke: Vec<ClipShow>,
     #[serde(rename = "SmallExplosion", default)]
-    small_explosion: Vec<(u16, Frames)>,
+    small_explosion: Vec<ClipShow>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+struct ClipShow {
+    figure: u16,
+    hold: Frames,
 }
 
 impl Clips {
@@ -302,8 +313,8 @@ fn mounted_slots(pool: &EffectSlots, mounted: &Clips) -> EffectSlots {
     EffectSlots::from(places)
 }
 
-fn clip(shows: &[(u16, Frames)]) -> EffectClip {
-    let mut frames = shows.iter().map(|&(figure, hold)| (FigureId(figure), hold));
+fn clip(shows: &[ClipShow]) -> EffectClip {
+    let mut frames = shows.iter().map(|show| (FigureId(show.figure), show.hold));
     let first = frames.next().unwrap_or((FigureId(u16::MAX), Frames::ONE));
     EffectClip::showing(first, frames)
 }

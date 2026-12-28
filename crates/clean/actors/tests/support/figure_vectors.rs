@@ -165,16 +165,9 @@ struct SteamCase {
 }
 
 #[derive(Clone, Deserialize)]
-#[serde(from = "(usize, Frames)")]
 struct PuffCursorRow {
     row: usize,
     hold: Frames,
-}
-
-impl From<(usize, Frames)> for PuffCursorRow {
-    fn from((row, hold): (usize, Frames)) -> Self {
-        Self { row, hold }
-    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -235,17 +228,10 @@ fn authored_puff(rows: &[PuffRow], facing: VentFacing, slot: usize) -> SpriteFig
 }
 
 #[derive(Deserialize)]
-#[serde(from = "(i16, i8, u16)")]
 struct PuffPieceRow {
     x: i16,
     y: i8,
     picture: u16,
-}
-
-impl From<(i16, i8, u16)> for PuffPieceRow {
-    fn from((x, y, picture): (i16, i8, u16)) -> Self {
-        Self { x, y, picture }
-    }
 }
 
 fn puff_pieces(rows: &[PuffPieceRow]) -> Vec<SpritePiece> {
