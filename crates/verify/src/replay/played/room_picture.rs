@@ -32,8 +32,10 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
         let video = &run.view().unwrap().video.video;
         if cut <= 192 {
             let native = landing_site::oam(&current).unwrap();
-            assert_eq!(video.memory.oam, native, "physical OAM at cut {cut}");
-            assert_eq!(video.batch.oam, carried, "prepared OAM at cut {cut}");
+            let physical_matches = video.memory.oam == native;
+            let prepared_retained = video.batch.oam == carried;
+            assert!(physical_matches, "physical OAM at cut {cut}");
+            assert!(prepared_retained, "prepared OAM at cut {cut}");
         }
         if cut >= 192 {
             assert_room_palette(cut, video, &current);
@@ -73,18 +75,16 @@ fn assert_room_palette(
     for (slot, (actual, &expected)) in video.memory.cgram.iter().zip(physical.unwrap()).enumerate()
     {
         if colours::is_slot_shown(slot) {
-            assert_eq!(
-                actual,
-                &CgramWord(expected),
+            assert!(
+                *actual == CgramWord(expected),
                 "cut {cut} physical palette at slot {slot}"
             );
         }
     }
     for (slot, (actual, &expected)) in video.batch.cgram.iter().zip(prepared).enumerate() {
         if colours::is_slot_shown(slot) {
-            assert_eq!(
-                actual,
-                &CgramWord(u16::from_le_bytes(expected)),
+            assert!(
+                *actual == CgramWord(u16::from_le_bytes(expected)),
                 "cut {cut} prepared palette at slot {slot}"
             );
         }

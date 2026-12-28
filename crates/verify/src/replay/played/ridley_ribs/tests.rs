@@ -267,9 +267,8 @@ fn check_first_reveal(
     if reveals == 0 {
         assert_eq!((cut, revealed), (FIRST_REVEAL, RibLook::Closed));
         for start in STRIP_STARTS {
-            assert_eq!(
-                video.memory.vram.as_slice().get(span(start)),
-                native.get(span(start)),
+            assert!(
+                video.memory.vram.as_slice().get(span(start)) == native.get(span(start)),
                 "doorway picture already shows the first reveal at {start:#06x}"
             );
         }
@@ -295,13 +294,12 @@ fn compare_cartridge_strips(
             .as_slice()
             .get(span(receipt.destination))
             .expect("published ribs strip");
-        assert_eq!(
+        assert!(
             wrote
                 .iter()
                 .copied()
                 .flat_map(u16::to_le_bytes)
-                .collect::<Vec<u8>>(),
-            rom_bytes,
+                .eq(rom_bytes.iter().copied()),
             "published strip matches independent ROM source at fight cut {cut}"
         );
     }

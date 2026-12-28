@@ -975,11 +975,9 @@ fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: 
     );
     let publish = IntroPermission::Publish;
     let early = advance(&mut held, publish, AtFrameEnd);
-    assert_eq!(early.intro_picture, None);
-    assert_eq!(early.discovery.as_ref().map(|shown| shown.reply), None);
+    assert!(early.intro_picture.is_none() && early.discovery.is_none());
     let prepared = advance(&mut held, IntroPermission::Hold, MayEnd);
-    assert_eq!(prepared.intro_picture, None);
-    assert_eq!(prepared.discovery.as_ref().map(|shown| shown.reply), None);
+    assert!(prepared.intro_picture.is_none() && prepared.discovery.is_none());
     let mut restored = held.fork(cut).unwrap();
     let direct = advance(&mut held, publish, AtFrameEnd);
     assert_eq!(advance(&mut restored, publish, AtFrameEnd), direct);
