@@ -87,10 +87,20 @@ impl Run<'_> {
         previous: FrameRecord,
         ready: u64,
     ) -> Result<FrameRecord, Outcome> {
-        let start = previous.index;
-        if start >= ready {
-            return Ok(previous);
+        if previous.index >= ready {
+            Ok(previous)
+        } else {
+            self.play_to_origin(rows, previous, ready)
         }
+    }
+
+    fn play_to_origin(
+        &mut self,
+        rows: &mut Rows<'_>,
+        previous: FrameRecord,
+        ready: u64,
+    ) -> Result<FrameRecord, Outcome> {
+        let start = previous.index;
         let controller = seed_controller(&previous)?;
         let ReplayStop { held, stop } = self.through(
             rows,

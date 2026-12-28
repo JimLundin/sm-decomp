@@ -207,13 +207,21 @@ fn departure_input(
     observed: crate::replay::departure::ReceivingCut,
     extra_finished: &[u64],
 ) -> Result<Input, Outcome> {
+    match production.departure().filter(|run| run.loading()) {
+        Some(loader) => Ok(Input::Loader(landing_work(loader, observed.current)?)),
+        None => playing_input(production, observed, extra_finished),
+    }
+}
+
+fn playing_input(
+    production: &Production,
+    observed: crate::replay::departure::ReceivingCut,
+    extra_finished: &[u64],
+) -> Result<Input, Outcome> {
     use game::production::played::explosion::Cut;
     let crate::replay::departure::ReceivingCut {
         previous, current, ..
     } = observed;
-    if let Some(loader) = production.departure().filter(|run| run.loading()) {
-        return Ok(Input::Loader(landing_work(loader, current)?));
-    }
     let timing = if super::finished(current) {
         Cut::Finished {
             music: crate::replay::music_request::reply(&current.wram)?,
@@ -328,10 +336,10 @@ impl StationWitness {
             }
             Some(escape_departure::Output::Explosion(explosion)) => {
                 let assets = match &production.content().scene {
-                    Some(SceneContent::Escape(escape)) => &escape.departure,
-                    Some(SceneContent::Departure(assets)) => assets,
-                    _ => return Err(data_failure(Some(cut), "departure content")),
-                };
+                    Some(SceneContent::Escape(escape)) => Ok(&escape.departure),
+                    Some(SceneContent::Departure(assets)) => Ok(assets.as_ref()),
+                    _ => Err(data_failure(Some(cut), "departure content")),
+                }?;
                 compared(
                     cut,
                     &self.observed.read(previous, current)?.fields,
