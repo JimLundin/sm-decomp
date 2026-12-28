@@ -98,7 +98,13 @@ impl SettingsRow {
     }
 }
 
-type PlayTimeRow = (PlayHours, PlayMinutes, PlaySeconds, PlayFrames);
+#[derive(Deserialize, Clone, Copy)]
+struct PlayTimeRow {
+    hours: PlayHours,
+    minutes: PlayMinutes,
+    seconds: PlaySeconds,
+    frames: PlayFrames,
+}
 
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
@@ -344,7 +350,12 @@ fn with_profile_row(mut profile: PlayerProfile, row: ProfileRow) -> PlayerProfil
             capacity: row.energy_capacity.unwrap_or(profile.energy.capacity),
         },
         play_time: match row.play_time {
-            Some((hours, minutes, seconds, frames)) => PlayTime {
+            Some(PlayTimeRow {
+                hours,
+                minutes,
+                seconds,
+                frames,
+            }) => PlayTime {
                 hours,
                 minutes,
                 seconds,

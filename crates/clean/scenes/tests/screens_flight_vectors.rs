@@ -2,6 +2,7 @@
 
 mod light_vectors;
 
+use core::fmt;
 use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
@@ -59,7 +60,11 @@ enum FlightEntry {
     Frame,
 }
 
-type PlaceRow = [(i16, u16); 2];
+#[derive(Deserialize, Clone, Copy)]
+struct WordRow {
+    whole: i16,
+    fraction: u16,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -67,7 +72,7 @@ struct StateRow {
     stage: FlightStage,
     angle: PlaneAngle,
     zoom: PlaneZoom,
-    plane: PlaceRow,
+    plane: [WordRow; 2],
     sprites: SpritesRow,
     flash: [u16; 3],
     level: Level,
@@ -221,7 +226,7 @@ struct OutputRow {
     written: Option<Vec<u16>>,
     capped: Option<Vec<u16>>,
     window_dropped: Option<Vec<usize>>,
-    surviving_points: Option<Vec<(u16, usize, usize)>>,
+    surviving_points: Option<Vec<PointRow>>,
     budget: Option<Vec<BudgetRow>>,
     random_draws: Option<u8>,
 }
@@ -375,13 +380,12 @@ impl PositionWords {
     }
 }
 
-fn place(row: PlaceRow) -> Pair<Fixed> {
-    let [(x, xf), (y, yf)] = row;
+fn place([x, y]: [WordRow; 2]) -> Pair<Fixed> {
     PositionWords {
-        x,
-        x_fraction: xf,
-        y,
-        y_fraction: yf,
+        x: x.whole,
+        x_fraction: x.fraction,
+        y: y.whole,
+        y_fraction: y.fraction,
     }
     .fixed()
 }
@@ -1046,11 +1050,32 @@ fn check_draw_list(output: &OutputRow, report: &FlightReport, id: &str) {
     }
 }
 
-fn point_source(write: &render::sprite::SpritePlacedPiece) -> (u16, usize, usize) {
+#[derive(Deserialize, PartialEq, Eq)]
+struct PointRow {
+    slot: u16,
+    request: usize,
+    piece: usize,
+}
+
+impl fmt::Debug for PointRow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("")
+            .field(&self.slot)
+            .field(&self.request)
+            .field(&self.piece)
+            .finish()
+    }
+}
+
+fn point_source(write: &render::sprite::SpritePlacedPiece) -> PointRow {
     let Placement::Slot(slot) = write.placement else {
         panic!("ordinary point must occupy a slot");
     };
-    (slot.get(), write.request.0, write.piece.0)
+    PointRow {
+        slot: slot.get(),
+        request: write.request.0,
+        piece: write.piece.0,
+    }
 }
 
 #[test]

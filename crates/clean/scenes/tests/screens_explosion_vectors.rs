@@ -105,7 +105,7 @@ struct SceneRow {
     ship_front: Option<String>,
     empty_map: Option<String>,
     light: Option<String>,
-    pieces: Option<BTreeMap<String, Vec<(i16, i8)>>>,
+    pieces: Option<BTreeMap<String, Vec<PieceRow>>>,
     colours: Option<BTreeMap<String, String>>,
 }
 
@@ -168,7 +168,7 @@ struct Output {
     palette: Option<String>,
     music: Option<Vec<MusicRequest>>,
     flash: Option<FlashRow>,
-    map_writes: Option<Vec<(String, String)>>,
+    map_writes: Option<Vec<MapWriteRow>>,
     handoff: Option<FlightHandoff>,
     effects: Option<Vec<Vec<String>>>,
     picture: Option<String>,
@@ -182,6 +182,18 @@ struct Output {
 struct FlashRow {
     style: String,
     center: CenterRow,
+}
+
+#[derive(Deserialize)]
+struct MapWriteRow {
+    drawing: String,
+    region: String,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+struct PieceRow {
+    column: i16,
+    row: i8,
 }
 
 #[derive(Deserialize)]
@@ -275,7 +287,7 @@ fn sprite(name: &str) -> SpriteDrawing {
     }
 }
 
-fn piece((column, row): (i16, i8)) -> SpritePiece {
+fn piece(PieceRow { column, row }: PieceRow) -> SpritePiece {
     SpritePiece {
         offset: PieceOffset::new(column, row).expect("a column offset of -256 to 255"),
         look: SpriteLook {
@@ -845,9 +857,9 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
             .map_writes
             .iter()
             .flatten()
-            .map(|(drawing, region)| SceneEvent::InstallMapDrawing {
-                drawing: MapDrawing(drawing.clone()),
-                region: map_region(region),
+            .map(|write| SceneEvent::InstallMapDrawing {
+                drawing: MapDrawing(write.drawing.clone()),
+                region: map_region(&write.region),
             });
     let effects = output
         .effects
