@@ -147,8 +147,8 @@ impl Maintenance {
         ];
         Ok(fields
             .into_iter()
-            .chain(cut.gauge_words.iter().enumerate().map(|(index, word)| {
-                Observation::quantity(format!("hud.gauge.word.{index}"), i64::from(*word))
+            .chain(cut.gauge_words.iter().enumerate().map(|(index, &word)| {
+                Observation::quantity(format!("hud.gauge.word.{index}"), i64::from(word))
             }))
             .collect())
     }

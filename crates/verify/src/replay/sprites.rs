@@ -401,10 +401,10 @@ impl SpriteTile {
                 let Pair { x, y } = offset;
                 let row = flipped_offset(y, TILE_PIXELS, flip_y);
                 let col = flipped_offset(x, TILE_PIXELS, flip_x);
-                let index = tile.0.get(usize::from(row))?.get(usize::from(col))?;
+                let &index = tile.0.get(usize::from(row))?.get(usize::from(col))?;
                 Some(SpriteSample {
                     offset,
-                    palette_index: *index,
+                    palette_index: index,
                 })
             })
     }

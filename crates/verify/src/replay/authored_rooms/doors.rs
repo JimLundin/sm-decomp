@@ -50,7 +50,7 @@ enum Exit {
 impl Exit {
     fn door(&self) -> world::Door {
         match self {
-            Self::To(id) => world::Door::To(DoorwayId(*id)),
+            &Self::To(id) => world::Door::To(DoorwayId(id)),
             Self::NoPassage(PassageOutcome::NoPassage) => world::Door::Nowhere,
         }
     }

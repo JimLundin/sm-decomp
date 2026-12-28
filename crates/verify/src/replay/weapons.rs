@@ -57,7 +57,7 @@ impl Content {
         self.places
             .pictures
             .iter()
-            .position(|at| *at == pointer)
+            .position(|&at| at == pointer)
             .and_then(|at| u16::try_from(at).ok())
             .map(projectiles::PictureId)
             .ok_or_else(|| data_failure(None, "weapons picture observation"))
@@ -344,7 +344,7 @@ fn observed_slot(
         .iter()
         .find(|places| places.id == id)
         .ok_or_else(|| data_failure(None, "weapons clip observation"))?;
-    let cursor = match places.frames.iter().position(|at| *at == pointer) {
+    let cursor = match places.frames.iter().position(|&at| at == pointer) {
         Some(at) => Ok(at),
         None if pointer == places.end => Ok(places.frames.len()),
         None => Err(data_failure(None, "weapons cursor observation")),
@@ -462,13 +462,13 @@ fn project(state: &projectiles::State) -> Result<Vec<Observation>, Outcome> {
         .map(|shot| {
             let available = projectiles::ShotConsumption::Available;
             match shot {
-                projectiles::ShotState::Free {
+                &projectiles::ShotState::Free {
                     trail,
                     retained_fraction,
                 } => (
                     Slot::Free {
-                        trail: *trail,
-                        retained_fraction: *retained_fraction,
+                        trail,
+                        retained_fraction,
                     },
                     available,
                 ),

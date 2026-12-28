@@ -455,14 +455,14 @@ fn first_deviation(
 ) -> Option<u64> {
     use super::Outcome;
     let reported = match outcome {
-        Outcome::Difference { cut, .. } | Outcome::CheckpointFailure { cut } => Some(*cut),
-        Outcome::DataFailure { cut, .. } | Outcome::Unsupported { cut, .. } => *cut,
+        &Outcome::Difference { cut, .. } | &Outcome::CheckpointFailure { cut } => Some(cut),
+        &Outcome::DataFailure { cut, .. } | &Outcome::Unsupported { cut, .. } => cut,
         Outcome::Pass => None,
     };
     let boundary = held
         .and_then(|count| run.start.checked_add(run.held.min(count)))
         .and_then(|last| last.checked_add(1))
-        .filter(|cut| *cut <= run.end);
+        .filter(|&cut| cut <= run.end);
     reported.into_iter().chain(boundary).min()
 }
 

@@ -167,10 +167,10 @@ pub(crate) fn is_fetch_active(doors: &Doors) -> bool {
 
 const fn arriving(doors: &Doors) -> Option<WorkFrames<LAST_ARRIVING>> {
     match doors {
-        Doors::Passing(Passage {
+        &Doors::Passing(Passage {
             phase: Phase::Arriving { n, .. },
             ..
-        }) => Some(*n),
+        }) => Some(n),
         Doors::Passing(_) | Doors::Play => None,
     }
 }

@@ -766,7 +766,7 @@ pub(crate) fn landing_pose(pose: Pose) -> Result<Observation, Outcome> {
 }
 
 pub(crate) fn landing_floor(response: Option<FloorResponseKind>) -> Result<Observation, Outcome> {
-    let touchdown = response.filter(|kind| *kind == FloorResponseKind::UprightTouchdown);
+    let touchdown = response.filter(|&kind| kind == FloorResponseKind::UprightTouchdown);
     Observation::encoded(LANDING_FLOOR, &touchdown)
 }
 

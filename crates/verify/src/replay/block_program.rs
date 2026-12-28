@@ -159,7 +159,7 @@ fn assert_place(place: &Place, turn: usize, shows: &[NativeShow]) {
         .iter()
         .map(|show| show.turn)
         .chain([50, 51])
-        .find(|cut| *cut > turn)
+        .find(|&cut| cut > turn)
         .unwrap();
     assert_eq!(
         usize::from(running.cursor.hold.get()),

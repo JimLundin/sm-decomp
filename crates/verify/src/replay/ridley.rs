@@ -643,9 +643,9 @@ fn picture_hold(
         .iter()
         .enumerate()
         .filter_map(|(step, row)| match row {
-            Step::Show { hold, .. } => Some(PictureStep {
+            &Step::Show { hold, .. } => Some(PictureStep {
                 index: StepIndex(step),
-                hold: *hold,
+                hold,
             }),
             Step::Goto(_)
             | Step::Repeat { .. }

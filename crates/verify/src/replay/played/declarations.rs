@@ -159,14 +159,14 @@ impl Listing {
     }
 
     fn validate(&self) -> Result<(), &'static str> {
-        let Some(asked) = self.end.checked_sub(self.start).filter(|asked| *asked > 0) else {
+        let Some(asked) = self.end.checked_sub(self.start).filter(|&asked| asked > 0) else {
             return Err("the end must follow the seed cut");
         };
         let next = self
             .start
             .checked_add(self.held)
             .and_then(|last| last.checked_add(1))
-            .filter(|cut| *cut <= self.end);
+            .filter(|&cut| cut <= self.end);
         match &self.outcome {
             Outcome::Pass if self.held == asked => Ok(()),
             Outcome::Difference { cut, field } if Some(*cut) == next && !field.is_empty() => Ok(()),

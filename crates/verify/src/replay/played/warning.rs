@@ -285,7 +285,7 @@ impl Footprint {
                 },
                 Phase::Typing { consumed, .. },
             ) if consumed > index => match self.english.get(usize::from(index)) {
-                Some(TextCell::Letter(at)) => *at..at.saturating_add(1),
+                Some(&TextCell::Letter(at)) => at..at.saturating_add(1),
                 _ => 0..0,
             },
             _ => 0..0,
@@ -352,9 +352,8 @@ impl Footprint {
                     .take(consumed)
                     .filter_map(|cell| match cell {
                         native::TextCell::Blank(_) if plane == WarningPlane::Unadmitted => None,
-                        native::TextCell::Letter(position) | native::TextCell::Blank(position) => {
-                            Some(*position)
-                        }
+                        &native::TextCell::Letter(position)
+                        | &native::TextCell::Blank(position) => Some(position),
                     }),
             )
             .collect()

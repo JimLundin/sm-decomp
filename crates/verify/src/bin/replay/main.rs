@@ -261,7 +261,7 @@ fn run_index(command: &str, args: &[String]) -> Result<String, String> {
     let cases: Vec<&Case> = selected
         .into_iter()
         .enumerate()
-        .filter(|(ordinal, _)| is_in_shard(*ordinal, options.shard))
+        .filter(|&(ordinal, _)| is_in_shard(ordinal, options.shard))
         .map(|(_, case)| case)
         .collect();
     if cases.is_empty() {

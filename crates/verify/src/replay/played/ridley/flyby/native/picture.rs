@@ -46,7 +46,7 @@ impl Picture {
             let cells = reached.get(range).ok_or_else(bad)?;
             *selection = (0..PATCH_WORDS)
                 .zip(cells)
-                .filter(|&(_, shown)| *shown == Sample::Fetched)
+                .filter(|&(_, &shown)| shown == Sample::Fetched)
                 .fold(0, |mask, (offset, _)| mask | (1 << offset));
         }
         Ok(picture)

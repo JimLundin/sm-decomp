@@ -1270,7 +1270,7 @@ fn sprites(wram: &[u8], phase: SpritePhase) -> Result<Sprites, Outcome> {
         drawn.push(SpriteView { kind, x, y });
     }
     let mut others: i64 = 0;
-    for at in (0..SLOTS).filter(|at| phase.named_slot(*at).is_none()) {
+    for at in (0..SLOTS).filter(|&at| phase.named_slot(at).is_none()) {
         if slot(SPRITE_LIST, at)? != 0 {
             others = others.saturating_add(1);
         }
@@ -1315,7 +1315,7 @@ fn drawn_slot(wram: &[u8], at: usize) -> Result<Option<usize>, Outcome> {
 fn slot_word(wram: &[u8], table: usize, slot: usize) -> Result<u16, Outcome> {
     wram.get(table..)
         .and_then(|words| words.as_chunks::<2>().0.get(slot))
-        .map(|bytes| u16::from_le_bytes(*bytes))
+        .map(|&bytes| u16::from_le_bytes(bytes))
         .ok_or_else(|| data_failure(None, "played flight sprites"))
 }
 

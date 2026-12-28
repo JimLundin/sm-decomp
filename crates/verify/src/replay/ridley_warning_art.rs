@@ -61,8 +61,8 @@ fn check_text(drawing: &mut [u16], cache: &mut Cache, row: &str, art: &Art) {
                     glyph: Some(cell),
                 }
             }
-            WarningEnglishCell::Blank(cell) => Letter {
-                place: warning_place(*cell),
+            &WarningEnglishCell::Blank(cell) => Letter {
+                place: warning_place(cell),
                 glyph: None,
             },
         };

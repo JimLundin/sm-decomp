@@ -150,8 +150,8 @@ pub(crate) fn transfers(rom: import::rom::Lorom<'_>) -> Option<Vec<std::ops::Ran
             )
             .ok()?;
         let (chunks, _) = table.as_chunks::<7>();
-        for row in chunks {
-            transfers.push(transfer_span(*row)?);
+        for &row in chunks {
+            transfers.push(transfer_span(row)?);
         }
     }
     Some(transfers)

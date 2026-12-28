@@ -83,7 +83,7 @@ pub(crate) fn sounds(run: Option<&RidleyRun>) -> Result<[Observation; 3], Outcom
             .chain(current.baby_picture_sound().map(|(_, cry)| cry))
     });
     let [roar, cry, swish] = SOUND_OBSERVATIONS.map(|row| {
-        let count = offers.clone().filter(|offer| *offer == row.played).count();
+        let count = offers.clone().filter(|&offer| offer == row.played).count();
         let quantity =
             i64::try_from(count).map_err(|_| data_failure(None, "produced Ridley sound count"))?;
         Ok(Observation::quantity(row.label, quantity))

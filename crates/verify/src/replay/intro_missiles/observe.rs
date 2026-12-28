@@ -192,12 +192,12 @@ fn index(value: usize) -> Result<u16, Outcome> {
 
 fn shot(shot: &projectiles::ShotState) -> Result<Shot, Outcome> {
     Ok(match shot {
-        projectiles::ShotState::Free {
+        &projectiles::ShotState::Free {
             trail,
             retained_fraction,
         } => Shot::Free {
             trail_timer: trail.counter_word(),
-            position_fraction: fraction_words(*retained_fraction),
+            position_fraction: fraction_words(retained_fraction),
         },
         projectiles::ShotState::Flying { body, consumed } => Shot::Flying {
             body: observe_body(body)?,

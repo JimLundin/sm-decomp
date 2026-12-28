@@ -174,7 +174,7 @@ impl<const N: usize> PictureGroup<N> {
         rom: Lorom<'_>,
     ) -> Result<(), Outcome> {
         let palette_bits = self.palette << 9;
-        for picture in self.images.iter().copied().filter(|picture| *picture != 0) {
+        for picture in self.images.iter().copied().filter(|&picture| picture != 0) {
             let bad = || data_failure(None, "flashback observed OAM mask source");
             let at = RomAddress::new(0x8c, picture);
             let [lo, hi] =
