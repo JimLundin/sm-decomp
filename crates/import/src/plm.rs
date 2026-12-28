@@ -25,10 +25,6 @@ impl ScrollLists {
     fn next_index(&self) -> Option<u16> {
         u16::try_from(self.0.len()).ok()
     }
-
-    fn push(&mut self, at: RomAddress) {
-        self.0.push(at);
-    }
 }
 
 struct ChangeWalk {
@@ -125,7 +121,7 @@ impl PopulationWalk {
             .ok_or_else(|| read.refused(Why::Range))?;
         self.scroll_changes
             .push(scroll_changes(read.record("scroll changes"), at)?);
-        self.scroll_lists.push(at);
+        self.scroll_lists.0.push(at);
         Ok(ScrollChangesId(index))
     }
 }

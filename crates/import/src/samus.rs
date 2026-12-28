@@ -186,13 +186,9 @@ struct Pools<'tables> {
 
 impl<'tables> Pools<'tables> {
     fn sprite(&mut self, map: &'tables Spritemap) -> Result<SpriteId, Why> {
-        match self.sprite_ids.get(map) {
-            Some(&id) => Ok(id),
-            None => self.new_sprite(map),
+        if let Some(&id) = self.sprite_ids.get(map) {
+            return Ok(id);
         }
-    }
-
-    fn new_sprite(&mut self, map: &'tables Spritemap) -> Result<SpriteId, Why> {
         let id = SpriteId(u16::try_from(self.sprites.len()).map_err(|_| Why::Range)?);
         self.sprites.push(map.clone());
         let _ = self.sprite_ids.insert(map, id);
