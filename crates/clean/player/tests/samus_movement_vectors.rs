@@ -119,7 +119,7 @@ fn position_after_moves_is_compared_apart_from_the_step() {
         .iter()
         .filter(|v| v.after.position_after_moves.is_some())
         .count();
-    assert!(given > 0, "no vector gives position_after_moves");
+    assert_ne!(given, 0, "no vector gives position_after_moves");
     let vector = vectors
         .iter()
         .find(|v| v.id == "C-after-moves-screen-edge")
@@ -174,7 +174,7 @@ fn push_started_is_reported_where_a_push_starts() {
         };
         assert_eq!(moved.outcome.push_started, expected, "{}", vector.id);
     }
-    assert!(started > 0, "no vector starts a push");
+    assert_ne!(started, 0, "no vector starts a push");
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

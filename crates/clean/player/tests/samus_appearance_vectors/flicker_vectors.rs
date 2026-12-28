@@ -44,5 +44,9 @@ fn protection_flicker_vectors() {
             vector.source
         );
     }
-    assert!(!file.protection_flicker.is_empty());
+    assert_ne!(
+        file.protection_flicker.len(),
+        0,
+        "file.protection_flicker must not be empty"
+    );
 }

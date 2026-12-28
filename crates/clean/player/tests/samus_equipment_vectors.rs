@@ -37,7 +37,7 @@ struct ExpectedEquipment {
 fn every_equipment_vector_passes() -> Result<(), String> {
     let text = vector_file::read("samus-equipment")?;
     let vectors: Vectors = toml::from_str(&text).map_err(|error| error.to_string())?;
-    assert!(!vectors.vector.is_empty());
+    assert_ne!(vectors.vector.len(), 0, "vectors.vector must not be empty");
     for vector in vectors.vector {
         let items: Set<Item> = vector.inputs.items_switched_on.into_iter().collect();
         let Vector { id, source, .. } = vector;

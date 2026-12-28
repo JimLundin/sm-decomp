@@ -103,7 +103,11 @@ fn recoil_restart_vectors() {
     for vector in &file.recoil_restart {
         vector.run(&library);
     }
-    assert!(!file.recoil_restart.is_empty());
+    assert_ne!(
+        file.recoil_restart.len(),
+        0,
+        "file.recoil_restart must not be empty"
+    );
 }
 
 #[derive(Deserialize)]
@@ -184,7 +188,11 @@ fn elevator_reach_vectors() {
             "{id} ({source}): her State"
         );
     }
-    assert!(!file.elevator_reach.is_empty());
+    assert_ne!(
+        file.elevator_reach.len(),
+        0,
+        "file.elevator_reach must not be empty"
+    );
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -267,8 +275,9 @@ impl PlacementVector {
 #[test]
 fn intro_placement_vectors() {
     let AppearanceVectors { file, library } = read_file();
-    assert!(
-        !file.intro_placement.is_empty(),
+    assert_ne!(
+        file.intro_placement.len(),
+        0,
         "expected intro placements in the file"
     );
     for vector in &file.intro_placement {
@@ -307,5 +316,9 @@ fn dash_from_moves_vectors() {
             vector.source
         );
     }
-    assert!(!file.dash_from_moves.is_empty());
+    assert_ne!(
+        file.dash_from_moves.len(),
+        0,
+        "file.dash_from_moves must not be empty"
+    );
 }

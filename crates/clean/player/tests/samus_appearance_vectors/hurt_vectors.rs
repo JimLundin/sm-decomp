@@ -470,8 +470,9 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
 #[test]
 fn every_hurt_colours_frame_passes() {
     let AppearanceVectors { file, library } = read_file();
-    assert!(
-        !file.hurt_colours.is_empty(),
+    assert_ne!(
+        file.hurt_colours.len(),
+        0,
         "expected hurt colours frames in the file"
     );
     for vector in &file.hurt_colours {
@@ -484,8 +485,9 @@ fn every_hurt_colours_frame_passes() {
 #[test]
 fn every_drawn_energy_frame_passes() {
     let AppearanceVectors { file, library } = read_file();
-    assert!(
-        !file.drawn_energy.is_empty(),
+    assert_ne!(
+        file.drawn_energy.len(),
+        0,
         "expected frames of the energy her drawing keeps in the file"
     );
     for vector in &file.drawn_energy {

@@ -187,7 +187,11 @@ fn wall_jump_dust_vectors() {
     for vector in &file.wall_jump_dust {
         vector.run();
     }
-    assert!(!file.wall_jump_dust.is_empty());
+    assert_ne!(
+        file.wall_jump_dust.len(),
+        0,
+        "file.wall_jump_dust must not be empty"
+    );
 }
 
 #[test]

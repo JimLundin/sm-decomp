@@ -346,7 +346,11 @@ fn every_cannon_history() {
         assert_ne!(history.source, "", "{}: expected a source", history.id);
         run_history(history, &file, &library);
     }
-    assert!(!file.cannon_readiness.is_empty());
+    assert_ne!(
+        file.cannon_readiness.len(),
+        0,
+        "file.cannon_readiness must not be empty"
+    );
 }
 
 #[test]

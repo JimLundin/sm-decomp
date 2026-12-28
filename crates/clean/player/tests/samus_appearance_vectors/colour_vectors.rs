@@ -424,15 +424,20 @@ fn every_ordinary_palette_history() {
         assert_ne!(history.source, "", "{}: expected a source", history.id);
         run_history(vectors, history, &library);
     }
-    assert!(!vectors.history.is_empty());
+    assert_ne!(
+        vectors.history.len(),
+        0,
+        "vectors.history must not be empty"
+    );
 }
 
 #[test]
 fn every_refusal_boundary_leaves_everything() {
     let AppearanceVectors { file, library } = read_file();
     let vectors = &file.ordinary_dry_colours;
-    assert!(
-        !vectors.boundary.is_empty(),
+    assert_ne!(
+        vectors.boundary.len(),
+        0,
         "expected boundary sets in the file"
     );
     let mut cases = 0_usize;

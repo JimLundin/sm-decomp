@@ -95,7 +95,11 @@ fn dust_arrival_vectors() {
     for vector in &file.dust_arrival {
         vector.run();
     }
-    assert!(!file.dust_arrival.is_empty());
+    assert_ne!(
+        file.dust_arrival.len(),
+        0,
+        "file.dust_arrival must not be empty"
+    );
 }
 
 #[derive(Deserialize)]
@@ -150,5 +154,9 @@ fn touchdown_atmosphere_vectors() {
             vector.source
         );
     }
-    assert!(!file.touchdown_atmosphere.is_empty());
+    assert_ne!(
+        file.touchdown_atmosphere.len(),
+        0,
+        "file.touchdown_atmosphere must not be empty"
+    );
 }

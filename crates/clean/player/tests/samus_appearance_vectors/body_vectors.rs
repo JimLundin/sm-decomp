@@ -258,7 +258,11 @@ fn body_picture_vectors() {
     for vector in &file.body_picture {
         vector.run();
     }
-    assert!(!file.body_picture.is_empty());
+    assert_ne!(
+        file.body_picture.len(),
+        0,
+        "file.body_picture must not be empty"
+    );
 }
 
 #[derive(Deserialize)]
@@ -285,7 +289,11 @@ fn push_at_the_draw_vectors() {
             vector.source
         );
     }
-    assert!(!file.push_at_draw.is_empty());
+    assert_ne!(
+        file.push_at_draw.len(),
+        0,
+        "file.push_at_draw must not be empty"
+    );
 }
 
 #[derive(Deserialize)]
@@ -360,5 +368,9 @@ fn passage_body_vectors() {
             assert_eq!(ordinary, set, "{id}: the ordinary body is the same picture");
         }
     }
-    assert!(!file.passage_body.is_empty());
+    assert_ne!(
+        file.passage_body.len(),
+        0,
+        "file.passage_body must not be empty"
+    );
 }
