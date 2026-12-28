@@ -107,18 +107,29 @@ struct FrameVectors {
 fn vectors() -> FrameVectors {
     let text = vector_file::read("running-frame").expect("expected the running-frame vectors");
     let file: VectorFile = toml::from_str(&text).expect("expected the vectors to parse");
-    let mut recorded = Vec::new();
-    let mut constructed = Vec::new();
-    for vector in file.running_frame {
+    let empty = FrameVectors {
+        recorded: Vec::new(),
+        constructed: Vec::new(),
+    };
+    let forms = file
+        .running_frame
+        .into_iter()
+        .fold(empty, FrameVectors::with);
+    assert_eq!(
+        (forms.recorded.len(), forms.constructed.len()),
+        (4, 3),
+        "the two forms"
+    );
+    forms
+}
+
+impl FrameVectors {
+    fn with(mut self, vector: RunningVector) -> Self {
         match vector {
-            RunningVector::Recorded(row) => recorded.push(row),
-            RunningVector::Constructed(row) => constructed.push(row),
+            RunningVector::Recorded(row) => self.recorded.push(row),
+            RunningVector::Constructed(row) => self.constructed.push(row),
         }
-    }
-    assert_eq!((recorded.len(), constructed.len()), (4, 3), "the two forms");
-    FrameVectors {
-        recorded,
-        constructed,
+        self
     }
 }
 
@@ -136,51 +147,107 @@ fn recorded_windows_keep_their_roles_and_masks() {
     check_map_cuts(distinct, equal);
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum Carried {
+    Present,
+    Absent,
+}
+
+const fn carried(field: Option<u32>) -> Carried {
+    match field {
+        Some(_) => Carried::Present,
+        None => Carried::Absent,
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct WindowShape {
+    id: String,
+    map_observed: Option<MapObservation>,
+    map_position_differs: Option<MapPositionComparison>,
+    ordinary: [Carried; 4],
+    map_cells: Carried,
+}
+
+fn window_shape(row: &Recorded) -> WindowShape {
+    WindowShape {
+        id: row.id.clone(),
+        map_observed: row.map_observed,
+        map_position_differs: row.map_position_differs,
+        ordinary: [row.holds, row.advances, row.contact, row.wrap].map(carried),
+        map_cells: carried(row.map_cells),
+    }
+}
+
 fn check_window_shapes(recorded: &[Recorded]) {
-    let shapes = Vec::from_iter(recorded.iter().map(|row| {
-        let ordinary = [row.holds, row.advances, row.contact, row.wrap];
-        (
-            row.id.as_str(),
-            row.map_observed,
-            row.map_position_differs,
-            ordinary.map(|field| field.map(|_| ())),
-            row.map_cells.map(|_| ()),
-        )
-    }));
+    let shapes = Vec::from_iter(recorded.iter().map(window_shape));
     assert_eq!(
         shapes,
-        [
-            (
-                "R-running",
-                Some(MapObservation::Masked),
-                None,
-                [Some(()); 4],
-                None
-            ),
-            (
-                "R-running-release",
-                Some(MapObservation::Masked),
-                None,
-                [None; 4],
-                None
-            ),
-            (
-                "R-map-distinct",
-                Some(MapObservation::Compared),
-                Some(MapPositionComparison::Different),
-                [None; 4],
-                Some(())
-            ),
-            (
-                "R-map-equal",
-                Some(MapObservation::Compared),
-                Some(MapPositionComparison::Equal),
-                [None; 4],
-                Some(())
-            ),
-        ],
+        expected_window_shapes(),
         "labels, masks, distinctions and the fields each window carries"
     );
+}
+
+fn expected_window_shapes() -> Vec<WindowShape> {
+    Vec::from_iter(
+        running_window_shapes()
+            .into_iter()
+            .chain(map_window_shapes()),
+    )
+}
+
+fn running_window_shapes() -> [WindowShape; 2] {
+    let masked = Some(MapObservation::Masked);
+    [
+        WindowShape {
+            id: String::from("R-running"),
+            map_observed: masked,
+            map_position_differs: None,
+            ordinary: [
+                Carried::Present,
+                Carried::Present,
+                Carried::Present,
+                Carried::Present,
+            ],
+            map_cells: Carried::Absent,
+        },
+        WindowShape {
+            id: String::from("R-running-release"),
+            map_observed: masked,
+            map_position_differs: None,
+            ordinary: none_carried(),
+            map_cells: Carried::Absent,
+        },
+    ]
+}
+
+fn map_window_shapes() -> [WindowShape; 2] {
+    let compared = Some(MapObservation::Compared);
+    [
+        WindowShape {
+            id: String::from("R-map-distinct"),
+            map_observed: compared,
+            map_position_differs: Some(MapPositionComparison::Different),
+            ordinary: none_carried(),
+            map_cells: Carried::Present,
+        },
+        WindowShape {
+            id: String::from("R-map-equal"),
+            map_observed: compared,
+            map_position_differs: Some(MapPositionComparison::Equal),
+            ordinary: none_carried(),
+            map_cells: Carried::Present,
+        },
+    ]
+}
+
+const fn none_carried() -> [Carried; 4] {
+    [
+        Carried::Absent,
+        Carried::Absent,
+        Carried::Absent,
+        Carried::Absent,
+    ]
 }
 
 fn check_running_window(running: &Recorded, length: Option<u32>) {
