@@ -35,6 +35,7 @@ use crate::{Entry, Source};
 
 type PictureCells = (u16, i16, i16);
 
+#[derive(Debug, PartialEq, Eq)]
 struct Picture {
     figure: FigureId,
     place: Pair<i16>,
@@ -268,10 +269,10 @@ fn restore(all_slots: Option<SavedEffect>, occupied: &[OccupiedSlot]) -> EffectS
             frame: entry.frame,
             remaining: entry.remaining,
         };
-        assert!(entry.slot < places.len());
-        if let Some(slot) = places.get_mut(entry.slot) {
-            *slot = Some(saved.effect());
-        }
+        let slot = places
+            .get_mut(entry.slot)
+            .expect("a saved effect names a slot in the pool");
+        *slot = Some(saved.effect());
     }
     EffectSlots::from(places)
 }
@@ -580,9 +581,15 @@ fn check_picture(vector: &Vector, mut requests: Vec<ShaftContribution<Picture>>)
         ElevatorAtStart::Unlocked,
     );
     let composed = opportunity.compose(requests.into_iter().chain(body));
+    assert_ne!(
+        composed,
+        ShaftPicture::Hold,
+        "{} expected a preparation",
+        vector.id
+    );
     let ordered = match composed {
         ShaftPicture::Prepare(ordered) => ordered,
-        ShaftPicture::Hold => panic!("{} expected a preparation", vector.id),
+        ShaftPicture::Hold => Vec::new(),
     };
     let actual = Vec::from_iter(ordered.into_iter().map(|row| match row {
         ShaftContribution::Sprite { draw, .. } | ShaftContribution::HorizontalDust(draw) => {
