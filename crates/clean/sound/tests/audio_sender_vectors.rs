@@ -721,11 +721,31 @@ struct ServiceStep {
 fn check_services(id: &str, row: &Delivery, bank: &EffectBank) {
     let saved = checkpoint(&row.sender, OfferCurrent::ENABLED);
     assert_eq!(saved.check(bank), Ok(()), "{id}");
-    let mut sender = EffectSender::restore(bank, saved).unwrap();
-    for (cut, step) in row.service.iter().enumerate() {
-        if matches!(step.restore, Some(Restore::Restore)) {
-            sender = restored(bank, &sender);
-        }
+    let first = EffectSender::restore(bank, saved).unwrap();
+    let run = ServiceRun {
+        id: id.to_owned(),
+        bank: bank.clone(),
+    };
+    let _ = row
+        .service
+        .iter()
+        .enumerate()
+        .fold(first, |sender, (cut, step)| run.served(sender, cut, step));
+}
+
+struct ServiceRun {
+    id: String,
+    bank: EffectBank,
+}
+
+impl ServiceRun {
+    fn served(&self, before: EffectSender, cut: usize, step: &ServiceStep) -> EffectSender {
+        let id = &self.id;
+        let mut sender = if matches!(step.restore, Some(Restore::Restore)) {
+            restored(&self.bank, &before)
+        } else {
+            before
+        };
         assert_eq!(
             step.held_replies
                 .first_key_value()
@@ -744,6 +764,7 @@ fn check_services(id: &str, row: &Delivery, bank: &EffectBank) {
             &checkpoint(&step.after, OfferCurrent::ENABLED),
             "{id} cut {cut}: retained state"
         );
+        sender
     }
 }
 

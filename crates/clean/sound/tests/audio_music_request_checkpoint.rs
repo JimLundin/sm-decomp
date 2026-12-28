@@ -137,7 +137,7 @@ fn loading_rejects_incomplete_or_inconsistent_progress() {
 #[test]
 fn a_full_load_restores_and_completes_the_same_service_once() {
     let bank = title_bank();
-    let mut music = bank
+    let state = bank
         .restore(MusicRequestCheckpoint {
             active: Some(ActiveMusicChange::LoadingSet),
             set: Some(MusicSet::TITLE),
@@ -146,9 +146,8 @@ fn a_full_load_restores_and_completes_the_same_service_once() {
             ..MusicRequestState::POWER_ON.checkpoint()
         })
         .expect("a full queue with one loading set");
-    let saved = toml::to_string(&music).expect("serialize the full load");
-    let state = music.clone();
-    music = bank
+    let saved = toml::to_string(&state).expect("serialize the full load");
+    let mut music = bank
         .restore(toml::from_str(&saved).unwrap())
         .expect("restore the full load");
     assert_eq!(music, state);
@@ -485,14 +484,19 @@ fn a_pair_admits_each_request_at_its_own_queue_position() {
             ..MusicRequestState::POWER_ON.checkpoint()
         })
         .unwrap();
-    let outcomes = [set, track_offer].map(|request| {
-        bank.offer(&mut music, request, DemoPlayback::Inactive)
-            .unwrap()
-    });
+    let outcomes = [set, track_offer].map(|request| offered(&bank, &mut music, request));
     assert_eq!(
         outcomes,
         [MusicOfferResult::Dropped, MusicOfferResult::Joined]
     );
     assert_eq!(music.checkpoint().waiting.len(), 0);
     assert_eq!(music.checkpoint().left_behind, MusicQueueSize::FULL);
+}
+
+fn offered(
+    bank: &MusicBank,
+    music: &mut MusicRequestState,
+    request: MusicRequest,
+) -> MusicOfferResult {
+    bank.offer(music, request, DemoPlayback::Inactive).unwrap()
 }

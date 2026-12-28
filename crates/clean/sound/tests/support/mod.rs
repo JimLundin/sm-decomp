@@ -10,10 +10,11 @@ use super::{
     EffectWork, ExplosionSuppression, FirstPart, FrameCadence, FrameCut, FrameRow, GroupState,
     HistoryAction, HistoryRow, LivePart, MusicEvent, MusicTurns, NO_TURN, NonZeroU8,
     ONE_EFFECT_TURN, ONE_MUSIC_TURN, PartState, PitchMotion, Playback, ReleaseHistory,
-    ReleaseMemory, Request, ResidentRow, SERVICE_ONLY, SenderCheckpoint, SenderProgress,
-    SenderState, SongFixture, SongMix, SongState, SoundGroup, Sounds, StagedProtection, StagedRow,
-    State, TimbreId, TrackContent, TrackPosition, TrackState, Vectors, VoiceId, agree, content, ep,
-    fresh_state, mp, music_reply, nz, play, roundtrip, silent_song, song, vectors,
+    ReleaseMemory, Request, ResidentMusicReply, ResidentRow, SERVICE_ONLY, SenderCheckpoint,
+    SenderProgress, SenderState, SongFixture, SongMix, SongState, SoundGroup, Sounds,
+    StagedProtection, StagedRow, State, TimbreId, TrackContent, TrackPosition, TrackState, Vectors,
+    VoiceId, agree, content, ep, fresh_state, mp, music_reply, nz, play, roundtrip, silent_song,
+    song, vectors,
 };
 pub(crate) use frames::frame_vector;
 pub(crate) use resident::resident_vector;
