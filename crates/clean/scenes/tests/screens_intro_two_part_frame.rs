@@ -294,10 +294,12 @@ fn the_press_hands_the_encounters_start_before_room_play() {
     assert_eq!(frame.state().stage, IntroStage::IntoFight);
     assert_eq!(frame.state().fight, FightVisibility::InFront);
     let report = frame.finish(EncounterReplies::QUIET);
-    assert!(
+    assert_ne!(
         report
             .events
-            .contains(&IntroEvent::Flashback(FlashbackRequest::StartZebesFight))
+            .iter()
+            .position(|seen| seen == &IntroEvent::Flashback(FlashbackRequest::StartZebesFight)),
+        None
     );
 }
 
@@ -310,9 +312,12 @@ fn samus_takes_her_last_room_step_before_the_hide_lands() {
     assert_eq!(frame.state().fight, FightVisibility::InFront);
     let report = frame.finish(EncounterReplies::QUIET);
     assert_eq!(state.fight, FightVisibility::Hidden);
-    assert!(report.events.contains(&IntroEvent::Flashback(
-        FlashbackRequest::HideFightSamusAndShots
-    )));
+    assert_ne!(
+        report.events.iter().position(
+            |seen| seen == &IntroEvent::Flashback(FlashbackRequest::HideFightSamusAndShots)
+        ),
+        None
+    );
 }
 
 #[test]

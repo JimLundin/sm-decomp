@@ -1234,10 +1234,11 @@ fn timing_vectors() -> Vec<TimingVector> {
 #[test]
 fn every_timing_vector_passes() {
     let vectors = timing_vectors();
-    assert!(
+    assert_ne!(
         vectors
             .iter()
-            .any(|vector| matches!(vector.case(), Ok(Case::Scene(..)))),
+            .position(|vector| matches!(vector.case(), Ok(Case::Scene(..)))),
+        None,
         "the file holds scene timing vectors"
     );
     let failures: Vec<String> = vectors.iter().flat_map(run).collect();
@@ -1338,20 +1339,29 @@ fn a_refused_installation_takes_no_turn_on_one_cut() {
         taken.calls,
         [Call::Install(IntroInstallation::Fight { height: 0 })]
     );
-    assert!(
+    assert_ne!(
         taken
             .events
-            .contains(&IntroCutEvent::InstallationRefused(IntroRoom::Fight))
+            .iter()
+            .position(|seen| seen == &IntroCutEvent::InstallationRefused(IntroRoom::Fight)),
+        None
     );
-    assert!(
+    assert_ne!(
         taken
             .events
-            .contains(&IntroCutEvent::RoomRefused(IntroRoom::Fight))
+            .iter()
+            .position(|seen| seen == &IntroCutEvent::RoomRefused(IntroRoom::Fight)),
+        None
     );
-    assert!(!taken.events.iter().any(|event| matches!(
-        event,
-        IntroCutEvent::Installed(_) | IntroCutEvent::RoomTurned(_) | IntroCutEvent::Published(_)
-    )));
+    assert_eq!(
+        taken.events.iter().position(|event| matches!(
+            event,
+            IntroCutEvent::Installed(_)
+                | IntroCutEvent::RoomTurned(_)
+                | IntroCutEvent::Published(_)
+        )),
+        None
+    );
 }
 
 #[test]
@@ -1434,10 +1444,12 @@ fn the_room_turn_hears_its_stage_step() {
         panic!("one turn was taken: {:?}", room.heard);
     };
     assert_eq!(*dissolve, state.scene.dissolve);
-    assert!(
-        requests.contains(&IntroEvent::Flashback(
-            scenes::intro::FlashbackRequest::StartZebesFight
-        )),
+    assert_ne!(
+        requests
+            .iter()
+            .position(|seen| seen
+                == &IntroEvent::Flashback(scenes::intro::FlashbackRequest::StartZebesFight)),
+        None,
         "{requests:?}"
     );
 }
@@ -1449,11 +1461,19 @@ fn a_refused_turn_keeps_the_frame_waiting() {
         room,
         events,
     } = observe_fight_turn(Installation::Refused);
-    assert!(events.contains(&IntroCutEvent::RoomRefused(IntroRoom::Fight)));
-    assert!(!events.iter().any(|event| matches!(
-        event,
-        IntroCutEvent::RoomTurned(_) | IntroCutEvent::Published(_)
-    )));
+    assert_ne!(
+        events
+            .iter()
+            .position(|seen| seen == &IntroCutEvent::RoomRefused(IntroRoom::Fight)),
+        None
+    );
+    assert_eq!(
+        events.iter().position(|event| matches!(
+            event,
+            IntroCutEvent::RoomTurned(_) | IntroCutEvent::Published(_)
+        )),
+        None
+    );
     let IntroWork::AwaitingRoom {
         room: needed,
         frame,
