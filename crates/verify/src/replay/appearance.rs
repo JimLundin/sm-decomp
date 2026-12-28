@@ -132,6 +132,22 @@ fn animation(wram: &[u8], imported: &Imported) -> Result<Animation, Outcome> {
     })
 }
 
+fn gather_kept(
+    actions: Vec<Action>,
+    entry: &data::assets::samus::map::Entry,
+    content: &Content,
+    kept: MovementType,
+) -> Result<Vec<Action>, Outcome> {
+    let movement = kept_movement(content, entry.id)?;
+    Ok(
+        if movement == kept && !actions.contains(&entry.key.action) {
+            actions.into_iter().chain([entry.key.action]).collect()
+        } else {
+            actions
+        },
+    )
+}
+
 const fn booster_laps(laps: u8) -> LapsLeft {
     let Some(count) = Laps::new(laps) else {
         return LapsLeft::WithoutBooster;
@@ -145,25 +161,25 @@ fn kept_action(wram: &[u8], content: &Content, current: Action) -> Result<Action
         .ok()
         .and_then(|kept| MovementType::try_from(kept).ok())
         .ok_or_else(|| data_failure(None, "kept movement type"))?;
-    let movement = |pose| {
-        content
-            .poses
-            .get(pose)
-            .map(|definition| definition.movement)
-            .ok_or_else(|| data_failure(None, "kept movement type pose"))
-    };
-    if movement(PoseId(word(wram, 0x0a1c)?))? == kept {
-        return Ok(current);
+    if kept_movement(content, PoseId(word(wram, 0x0a1c)?))? == kept {
+        Ok(current)
+    } else {
+        single_kept_action(content, kept)
     }
-    let mut actions = Vec::new();
-    for entry in &data::assets::samus::map::MAP {
-        if movement(entry.id)? != kept {
-            continue;
-        }
-        if !actions.contains(&entry.key.action) {
-            actions.push(entry.key.action);
-        }
-    }
+}
+
+fn kept_movement(content: &Content, pose: PoseId) -> Result<MovementType, Outcome> {
+    content
+        .poses
+        .get(pose)
+        .map(|definition| definition.movement)
+        .ok_or_else(|| data_failure(None, "kept movement type pose"))
+}
+
+fn single_kept_action(content: &Content, kept: MovementType) -> Result<Action, Outcome> {
+    let actions = data::assets::samus::map::MAP
+        .iter()
+        .try_fold(Vec::new(), |acts, at| gather_kept(acts, at, content, kept))?;
     match actions.as_slice() {
         &[action] => Ok(action),
         _ => Err(unsupported(
