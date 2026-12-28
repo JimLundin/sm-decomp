@@ -38,11 +38,6 @@ use crate::vent_fixture::{vent_content, vent_figures};
 
 #[test]
 fn admitted_picture_keys_select_their_authored_figures() {
-    let point_figure = |index| {
-        let x = i16::try_from(index).unwrap();
-        let point = ContactBoxOffsets::new(x, 0, x, 0).unwrap();
-        SpriteFigure::new(Vec::new(), ::std::vec::Vec::from([point])).unwrap()
-    };
     let blank = empty_art();
     let art = RidleyArt {
         tips: core::array::from_fn(point_figure),
@@ -96,6 +91,12 @@ fn admitted_picture_keys_select_their_authored_figures() {
     assert_eq!(PuffFigure::new(0), None);
 }
 
+fn point_figure(index: usize) -> SpriteFigure {
+    let x = i16::try_from(index).unwrap();
+    let point = ContactBoxOffsets::new(x, 0, x, 0).unwrap();
+    SpriteFigure::new(Vec::new(), ::std::vec::Vec::from([point])).unwrap()
+}
+
 #[derive(Deserialize)]
 pub(crate) struct FigureVector {
     pub id: String,
@@ -143,7 +144,7 @@ struct HerRow {
     protection: u16,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SteamCase {
     facing: VentFacing,
@@ -260,6 +261,14 @@ pub(super) fn drawn_point(piece: &SpritePlacedPiece) -> [u16; 3] {
     [x, u16::from(y), piece.look.picture.get()]
 }
 
+impl SteamCase {
+    fn is_held_original(&self, replacement: &PuffReplacement) -> bool {
+        self.facing == replacement.facing
+            && self.starting.row == self.remaining.row
+            && self.figure == replacement.index
+    }
+}
+
 impl SteamVector {
     fn check(&self) {
         let mut content = VentContent {
@@ -280,20 +289,14 @@ impl SteamVector {
         let original = self
             .cases
             .iter()
-            .find(|case| {
-                case.facing == replacement.facing
-                    && case.starting.row == case.remaining.row
-                    && case.figure == replacement.index
-            })
+            .find(|case| case.is_held_original(replacement))
             .unwrap();
         self.check_case(
             &content,
             &SteamCase {
                 contact: replacement.contact,
                 draw: replacement.draw,
-                starting: original.starting.clone(),
-                remaining: original.remaining.clone(),
-                ..*original
+                ..original.clone()
             },
         );
     }
@@ -332,8 +335,9 @@ impl SteamVector {
             matrix: [128, 0, 0, 128],
         };
         let turn = vent.run((camera, view), Some(&her), (content, &Rules::default()));
-        let MountedVentParticipation::Ran { touch } = turn else {
-            panic!("the vent took its turn");
+        let touch = match turn {
+            MountedVentParticipation::Ran { touch } => touch,
+            MountedVentParticipation::Skipped => panic!("the vent took its turn"),
         };
         assert_eq!(TouchSide::from(touch.map(|hit| hit.side)), case.contact);
         assert_eq!(u8::from(touch.is_some()), case.hit_count);
@@ -443,11 +447,14 @@ impl DoorVector {
             Some(DoorContact::Box(reference_box))
         );
         let blocking = actors.blocking(&adjusted, program);
-        let [movement_box] = blocking.as_slice() else {
-            panic!("only the placed door blocks movement");
-        };
-        let Some(DoorContact::Box(shot_target)) = door.shot_contact(&adjusted, program) else {
-            panic!("the door is solid");
+        let [movement_box] = blocking
+            .as_array()
+            .expect("only the placed door blocks movement");
+        let shot_target = match door.shot_contact(&adjusted, program) {
+            Some(DoorContact::Box(shot_target)) => shot_target,
+            Some(DoorContact::Passable | DoorContact::WithoutFigure) | None => {
+                panic!("the door is solid")
+            }
         };
         assert_eq!(*movement_box, hitbox);
         assert_eq!(shot_target, hitbox);
@@ -661,11 +668,13 @@ impl PartDrawVector {
             },
             NO_SHAKE,
         );
-        assert!(
-            draw.requests
-                .iter()
-                .map(|request| request.figure.contact_boxes())
-                .eq(self.parts.iter().map(|part| part.boxes.as_slice()))
+        assert_eq!(
+            Vec::from_iter(
+                draw.requests
+                    .iter()
+                    .map(|request| request.figure.contact_boxes())
+            ),
+            Vec::from_iter(self.parts.iter().map(|part| part.boxes.as_slice()))
         );
         let order = SpriteFrameOrder::only(ACTOR_LAYER);
         let budget = budget::Rules {
@@ -697,7 +706,12 @@ impl PartDrawVector {
             NO_SHAKE,
         );
         assert_eq!(
-            body_draw.requests[0].figure.contact_boxes(),
+            body_draw
+                .requests
+                .first()
+                .expect("the body draws its part")
+                .figure
+                .contact_boxes(),
             self.parts.first().boxes
         );
         let rendered = frame(budget, &order, &body_draw.requests);
@@ -865,9 +879,8 @@ impl ColourCase {
         ]))
         .unwrap();
         let drawn = frame(budget::Rules::REFERENCE, &order, &requests);
-        let [piece] = drawn.writes.as_slice() else {
-            panic!("one painted piece");
-        };
+        let [piece] = drawn.writes.as_array().expect("one painted piece");
+
         assert_eq!(piece.look.colour_row, self.placed_row);
     }
 }
