@@ -108,13 +108,14 @@ pub(crate) fn start(
 ) -> ClipProgress {
     let takes = inputs.figure_after;
     if from == takes {
-        return played;
+        played
+    } else {
+        let Start::At(step) = start_of(from.pose, takes.pose) else {
+            return played;
+        };
+        let slowdowns = [inputs.liquid.start_slowdown, hand_over_slowdown(inputs)];
+        ClipProgress::on(step, clip_after.hold(step), &slowdowns)
     }
-    let Start::At(step) = start_of(from.pose, takes.pose) else {
-        return played;
-    };
-    let slowdowns = [inputs.liquid.start_slowdown, hand_over_slowdown(inputs)];
-    ClipProgress::on(step, clip_after.hold(step), &slowdowns)
 }
 
 fn start_of(from: Pose, takes: Pose) -> Start {

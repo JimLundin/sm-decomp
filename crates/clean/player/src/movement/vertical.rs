@@ -41,13 +41,10 @@ pub(crate) enum VerticalTravel {
 
 impl VerticalTravel {
     pub(crate) fn of(by: Fixed, moved: &Moved) -> Self {
-        if moved.stop.is_none() {
-            return Self::Clear;
-        }
-        if vertical_heading(by) == Heading::Up {
-            Self::AtCeiling
-        } else {
-            Self::AtFloor
+        match (moved.stop, vertical_heading(by)) {
+            (None, _) => Self::Clear,
+            (Some(_), Heading::Up) => Self::AtCeiling,
+            (Some(_), Heading::Down | Heading::Left | Heading::Right) => Self::AtFloor,
         }
     }
 }
@@ -215,9 +212,9 @@ impl Vertical {
         travel: VerticalTravel,
         footing: Footing,
     ) -> Option<FloorResponse> {
-        if travel != VerticalTravel::AtFloor {
+        let VerticalTravel::AtFloor = travel else {
             return None;
-        }
+        };
         let kind = match (course, footing) {
             (_, Footing::Turning) => Some(FloorResponseKind::TurningStops),
             (Course::BallMovesByIt, _) => Some(FloorResponseKind::GroundedBallStops),

@@ -145,13 +145,10 @@ impl program::Owner<AppearanceProgram> for ClipTurn<'_, '_> {
         if self.pace.take().is_some() && self.playing.inputs.run_held == ButtonHold::Held {
             self.pace = self.restart_lap();
         }
-        if self.refused.is_some() {
-            return Flow::Stay;
-        }
-        if self.pace.is_some() {
-            Flow::Goto(Step::FIRST.into())
-        } else {
-            self.follow(control)
+        match (&self.refused, &self.pace) {
+            (Some(_), _) => Flow::Stay,
+            (None, Some(_)) => Flow::Goto(Step::FIRST.into()),
+            (None, None) => self.follow(control),
         }
     }
 }

@@ -165,8 +165,13 @@ struct Reading<'a> {
 impl Reading<'_> {
     fn precedence(&self, a: &Row, b: &Row) -> Ordering {
         if a.beats.contains(&b.id) {
-            return Ordering::Greater;
+            Ordering::Greater
+        } else {
+            self.unless_precedence(a, b)
         }
+    }
+
+    fn unless_precedence(&self, a: &Row, b: &Row) -> Ordering {
         match a.beats_unless.as_ref().filter(|clause| clause.row == b.id) {
             Some(clause) if clause.unless.iter().any(|tests| self.is_match_for(tests)) => {
                 Ordering::Less

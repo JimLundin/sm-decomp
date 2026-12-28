@@ -299,8 +299,13 @@ impl Axis {
             radius: Pair::from_along(self.heading, self.ra, self.rc),
         };
         if !wrapped_radii_overlap(body, e) || is_negative_pixel(gap) {
-            return None;
+            None
+        } else {
+            Some(self.enemy_stop(gap))
         }
+    }
+
+    fn enemy_stop(&self, gap: Px) -> Moved {
         let moved = self.put(gap, self.from.sub(), Some(Stop::Enemy));
         let to = if gap == NONE {
             Position {
@@ -310,7 +315,15 @@ impl Axis {
         } else {
             moved.to
         };
-        Some(Moved { to, ..moved })
+        Moved { to, ..moved }
+    }
+
+    fn unblocked(&self) -> Moved {
+        let moved = self.put(self.ahead(self.to().pixel()), self.to().sub(), None);
+        Moved {
+            accepted: self.signed_travel(self.dist),
+            ..moved
+        }
     }
 
     fn stop(&self, block: Block, k: u16) -> Option<Moved> {
@@ -512,8 +525,13 @@ impl<W: World> MovementTurn<'_, W> {
 
     pub(crate) fn shove_sideways(&mut self, terrain: Axis, enemy: Axis) -> Asked<Moved, W> {
         if enemy.heading == terrain.heading {
-            return self.go(terrain);
+            self.go(terrain)
+        } else {
+            self.shove_past_enemy(terrain, enemy)
         }
+    }
+
+    fn shove_past_enemy(&mut self, terrain: Axis, enemy: Axis) -> Asked<Moved, W> {
         let Some(target) = self.enemies(&enemy) else {
             return self.terrain_move(terrain);
         };
@@ -532,20 +550,21 @@ impl<W: World> MovementTurn<'_, W> {
         } else {
             self.blocks(&mut a)?
         };
-        if let Some(stop) = stopped {
-            return Ok(stop);
+        match stopped {
+            Some(stop) => Ok(stop),
+            None => Ok(a.unblocked()),
         }
-        let moved = a.put(a.ahead(a.to().pixel()), a.to().sub(), None);
-        Ok(Moved {
-            accepted: a.signed_travel(a.dist),
-            ..moved
-        })
     }
 
     fn blocks(&mut self, a: &mut Axis) -> Asked<Option<Moved>, W> {
         if a.dist == ZERO {
-            return Ok(None);
+            Ok(None)
+        } else {
+            self.first_block_stop(a)
         }
+    }
+
+    fn first_block_stop(&mut self, a: &mut Axis) -> Asked<Option<Moved>, W> {
         let span = self.span(a);
         let mut answers = self.world.span(span);
         span.geometric_cells()

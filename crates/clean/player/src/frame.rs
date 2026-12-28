@@ -267,13 +267,15 @@ impl State {
 }
 
 fn measure_body(poses: &impl HerPoses, pose: Pose, missing: &mut Option<Pose>) -> Radius {
-    if let Some(radius) = poses.radius(pose) {
-        return radius;
-    }
-    let _ = missing.insert(pose);
-    Pair {
-        x: Wrapping(0),
-        y: Wrapping(0),
+    match poses.radius(pose) {
+        Some(radius) => radius,
+        None => {
+            let _ = missing.insert(pose);
+            Pair {
+                x: Wrapping(0),
+                y: Wrapping(0),
+            }
+        }
     }
 }
 
