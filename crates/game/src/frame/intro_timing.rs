@@ -197,9 +197,12 @@ impl PlayingIntro {
     }
 
     fn publish_room(&mut self, room: Option<scenes::intro::RoomPicture<Picture>>) {
-        let Some(current) = room else {
-            return;
-        };
+        if let Some(current) = room {
+            self.publish_picture(current);
+        }
+    }
+
+    fn publish_picture(&mut self, current: scenes::intro::RoomPicture<Picture>) {
         if let Some((set, colours)) = current.encounter.colours {
             self.scene.colours.replace_sprite_row(set, colours);
         }
