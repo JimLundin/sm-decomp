@@ -214,14 +214,11 @@ fn check_departure_page(
     if matches!(page, DeparturePage::StationFlash) {
         let vram = departure.video().unwrap().memory.vram.as_slice();
         let [_, plane_tiles, _] = &source.station;
-        let high_bytes: Vec<u8> = vram
-            .iter()
-            .take(0x4000)
-            .map(|word| word.to_be_bytes())
-            .map(|[high, _]| high)
-            .collect();
-        assert_eq!(
-            high_bytes, plane_tiles.bytes,
+        assert!(
+            vram[..0x4000]
+                .iter()
+                .map(|word| word.to_le_bytes()[1])
+                .eq(plane_tiles.bytes.iter().copied()),
             "the flash keeps the original affine pixels"
         );
     }
@@ -310,8 +307,10 @@ fn replayed_cut(
     let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
     let output = live.advance(input.into()).unwrap();
     let replayed = restored.advance(input.into()).unwrap();
-    assert_eq!(replayed, output, "restored page publication differs");
-    assert_eq!(&restored, live, "restored page publication differs");
+    assert!(
+        replayed == output && &restored == live,
+        "restored page publication differs"
+    );
     output
 }
 

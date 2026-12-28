@@ -1172,12 +1172,15 @@ impl Reading {
     }
 
     fn baby(&self, wram: &[u8]) -> Result<Option<Baby>, Outcome> {
-        let list = word(wram, BABY_LIST)?;
-        if list == 0 {
-            return Ok(None);
+        match word(wram, BABY_LIST)? {
+            0 => Ok(None),
+            list => self.listed_baby(wram, list).map(Some),
         }
+    }
+
+    fn listed_baby(&self, wram: &[u8], list: u16) -> Result<Baby, Outcome> {
         let count = word(wram, BABY_COUNT)?;
-        Ok(Some(Baby {
+        Ok(Baby {
             place: Pair {
                 x: Wrapping(word(wram, BABY_X)?),
                 y: Wrapping(word(wram, BABY_Y)?),
@@ -1190,7 +1193,7 @@ impl Reading {
                     counter: Times::new(count).filter(|_| Some(count) != self.repeat_times),
                 },
             },
-        }))
+        })
     }
 
     fn caret(&self, wram: &[u8]) -> Result<Option<Caret>, Outcome> {
@@ -1235,22 +1238,23 @@ fn script<S: Copy>(
     ScriptRegisters { list, timer }: ScriptRegisters,
     places: &[ListPlaces<S>],
 ) -> Result<Option<ScriptPlace<S>>, Outcome> {
-    let pointer = word(wram, list)?;
-    if pointer == 0 {
-        return Ok(None);
+    match word(wram, list)? {
+        0 => Ok(None),
+        pointer => {
+            let (row, at) = places
+                .iter()
+                .find_map(|row| row.step_at(pointer).map(|at| (row, at)))
+                .ok_or_else(|| data_failure(None, "played intro list"))?;
+            Ok(Some(ScriptPlace {
+                script: row.script(),
+                cursor: Cursor {
+                    at,
+                    hold: hold(wram, timer)?,
+                    counter: None,
+                },
+            }))
+        }
     }
-    let (row, at) = places
-        .iter()
-        .find_map(|row| row.step_at(pointer).map(|at| (row, at)))
-        .ok_or_else(|| data_failure(None, "played intro list"))?;
-    Ok(Some(ScriptPlace {
-        script: row.script(),
-        cursor: Cursor {
-            at,
-            hold: hold(wram, timer)?,
-            counter: None,
-        },
-    }))
 }
 
 fn table(wram: &[u8], table: WramWord, index: u16) -> Result<u16, Outcome> {
@@ -1624,10 +1628,10 @@ fn glows_observed(glows: &Glows) -> Observation {
 }
 
 const fn position(place: Option<Pair<Px>>) -> [Option<Px>; 2] {
-    let Some(position) = place else {
-        return [None, None];
-    };
-    [Some(position.x), Some(position.y)]
+    match place {
+        Some(position) => [Some(position.x), Some(position.y)],
+        None => [None, None],
+    }
 }
 
 fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {

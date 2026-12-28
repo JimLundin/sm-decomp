@@ -292,9 +292,8 @@ pub(super) fn check_native_publication_rollback(
         ))),
         "late publication at cut {cut}",
     );
-    assert_eq!(
-        refused.save().map_err(fail)?,
-        before,
+    assert!(
+        refused.save().map_err(fail)? == before,
         "refused cut {cut} changed checkpoint"
     );
     assert_eq!(
