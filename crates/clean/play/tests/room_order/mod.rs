@@ -434,38 +434,7 @@ fn ordinary(
     row: &RoomOrderVector,
     sender: &EffectSender,
 ) -> Result<RoomSoundReport, EffectRefusal> {
-    let energy = WholeEnergy::new(if row.low_energy == super::RoomEnergy::Low {
-        30
-    } else {
-        99
-    })
-    .unwrap();
-    let start = PlayerStart::from_row(row);
-    let PlayerFixture {
-        state,
-        floor,
-        inputs,
-    } = motion(row, &start, energy);
-    let clips = running_clips(row.boost.as_ref());
-    let appearance_rules = match &row.boost {
-        Some(boost) => AppearanceRules {
-            laps_per_stage: EnumMap::from_array(boost.laps.map(|value| Laps::new(value).unwrap())),
-            ..AppearanceRules::VANILLA
-        },
-        None => AppearanceRules::VANILLA,
-    };
-    let player = Motion {
-        state: &state,
-        floor: &floor,
-        clips: &clips,
-        movement_rules: MovementRules::default(),
-        appearance_rules,
-        inputs,
-    };
-    let ready = matches!(start, PlayerStart::FallingSpin | PlayerStart::FallingRun);
-    if ready {
-        assert_ne!(row.player_held, super::PlayerWork::Held);
-    }
+    let energy = room_energy(row);
     let mut actors = actor_offers(row);
     let late = PopulationSoundOffers {
         late_room: core::mem::take(&mut actors.late_room),
@@ -473,32 +442,14 @@ fn ordinary(
     };
     let mut sound = RoomSound::new(sender.clone());
     let drawing = row.discard_picture;
-    let cut = RunningCut {
-        population: ScheduledTurn::Admitted(ActorOffers {
-            sounds: actors,
-            drawing,
-        }),
-        player: if ready {
-            ScheduledTurn::Admitted(player)
-        } else {
-            ScheduledTurn::Held
-        },
-        start: state.movement.position,
-        contact_geometry: ContactGeometry::Available,
-    }
-    .run((), &mut sound);
-    let result = match cut {
-        Ok(completed) => completed,
-        Err(error) => panic!("{}: {error:?}", row.id),
-    };
-    let report = result.player.map(Running::into_candidate);
+    let ran = run_cut(row, energy, actors, &mut sound);
+    let report = ran.report;
     assert_motion(row, report.as_ref());
     let warning = health::State::start_of_play(energy)
         .play_frame(Impact::Absent, &HealthRules::REFERENCE)
         .warning_sound;
     assert_eq!(
-        result.population.unwrap().deferred,
-        drawing,
+        ran.deferred, drawing,
         "{}: deferred picture publication",
         row.id,
     );
@@ -517,6 +468,79 @@ fn ordinary(
             service: row.service,
         },
     )
+}
+
+fn room_energy(row: &RoomOrderVector) -> WholeEnergy {
+    WholeEnergy::new(if row.low_energy == super::RoomEnergy::Low {
+        30
+    } else {
+        99
+    })
+    .unwrap()
+}
+
+struct RanCut {
+    report: Option<PlayerReport>,
+    deferred: super::ActorPicture,
+}
+
+fn boost_rules(row: &RoomOrderVector) -> AppearanceRules {
+    match &row.boost {
+        Some(boost) => AppearanceRules {
+            laps_per_stage: EnumMap::from_array(boost.laps.map(|value| Laps::new(value).unwrap())),
+            ..AppearanceRules::VANILLA
+        },
+        None => AppearanceRules::VANILLA,
+    }
+}
+
+fn is_falling_start(row: &RoomOrderVector, start: &PlayerStart) -> bool {
+    let ready = matches!(start, PlayerStart::FallingSpin | PlayerStart::FallingRun);
+    if ready {
+        assert_ne!(row.player_held, super::PlayerWork::Held);
+    }
+    ready
+}
+
+fn run_cut(
+    row: &RoomOrderVector,
+    energy: WholeEnergy,
+    actors: PopulationSoundOffers,
+    sound: &mut RoomSound,
+) -> RanCut {
+    let start = PlayerStart::from_row(row);
+    let PlayerFixture {
+        state,
+        floor,
+        inputs,
+    } = motion(row, &start, energy);
+    let player = Motion {
+        state: &state,
+        floor: &floor,
+        clips: &running_clips(row.boost.as_ref()),
+        movement_rules: MovementRules::default(),
+        appearance_rules: boost_rules(row),
+        inputs,
+    };
+    let cut = RunningCut {
+        population: ScheduledTurn::Admitted(ActorOffers {
+            sounds: actors,
+            drawing: row.discard_picture,
+        }),
+        player: if is_falling_start(row, &start) {
+            ScheduledTurn::Admitted(player)
+        } else {
+            ScheduledTurn::Held
+        },
+        start: state.movement.position,
+        contact_geometry: ContactGeometry::Available,
+    }
+    .run((), sound);
+    let result = cut.expect(&row.id);
+    RanCut {
+        report: result.player.map(Running::into_candidate),
+        deferred: result.population.unwrap().deferred,
+    }
 }
 
 fn assert_motion(row: &RoomOrderVector, report: Option<&PlayerReport>) {
@@ -692,10 +716,7 @@ fn completed_state(
     before: &SenderCheckpoint,
 ) -> SenderCheckpoint {
     let id = &row.id;
-    let outcome = match report {
-        Ok(completed_report) => completed_report,
-        Err(error) => panic!("{id}: {error:?}"),
-    };
+    let outcome = report.expect(id);
     assert_eq!(receipt_rows(&outcome), row.offers, "{id}: ordered offers");
     let writes = Vec::from_iter(
         SoundGroup::IN_TURN_ORDER
