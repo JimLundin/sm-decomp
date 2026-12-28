@@ -543,7 +543,7 @@ pub(crate) fn compare_live(
         cut,
         field: field.into(),
     };
-    if super::word(&record.wram, 0x0590)? == video.batch.sprites.0.saturating_mul(4) {
+    if super::word(&record.wram, 0x0590)? == video.batch.sprites.count().saturating_mul(4) {
         Ok(())
     } else {
         Err(different("live-shaft.oam-cursor"))

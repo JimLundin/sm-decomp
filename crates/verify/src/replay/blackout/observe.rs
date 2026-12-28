@@ -479,7 +479,7 @@ fn published_objects<'a>(
         },
         None => PublishedObjects {
             oam: &video.memory.oam,
-            colours: video.memory.cgram.map(|colour| colour.0),
+            colours: video.memory.cgram.map(game::state::video::CgramWord::bits),
         },
     }
 }
@@ -631,7 +631,7 @@ fn actual_picture(
 fn hud_transfer(video: &game::state::video::Video, out: &Output) -> HudTransfers {
     use game::state::video::VramStep;
     let is_hud = |transfer: &game::state::video::VramTransfer| {
-        usize::from(transfer.to.0) == HUD_GRID.start
+        usize::from(transfer.to.address()) == HUD_GRID.start
             && transfer.step == VramStep::Row
             && transfer.words.len() == HUD_GRID.len()
     };

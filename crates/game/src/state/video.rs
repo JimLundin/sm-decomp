@@ -18,7 +18,21 @@ pub struct CgramWord(pub u16);
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct VramWord(pub u16);
 
+impl CgramWord {
+    /// The colour word's 15-bit BGR bits as stored.
+    #[must_use]
+    pub const fn bits(self) -> u16 {
+        self.0
+    }
+}
+
 impl VramWord {
+    /// The word address in VRAM.
+    #[must_use]
+    pub const fn address(self) -> u16 {
+        self.0
+    }
+
     pub(crate) fn checked_span(self, words: usize) -> Option<Range<usize>> {
         let Self(address) = self;
         let start = usize::from(address);
