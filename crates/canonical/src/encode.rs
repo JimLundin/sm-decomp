@@ -67,9 +67,7 @@ impl Encoder {
 
     fn tag(&mut self, index: u32) -> Result<(), Error> {
         match self.format {
-            Format::Checkpoint => self.out.push(u8::try_from(index).map_err(|_| {
-                Error::Custom(format!("variant index {index} exceeds the checkpoint tag"))
-            })?),
+            Format::Checkpoint => self.out.push(checkpoint_tag(index)?),
             Format::Identity => self.out.extend_from_slice(&index.to_le_bytes()),
         }
         Ok(())
@@ -380,6 +378,11 @@ impl ser::SerializeStructVariant for &mut Encoder {
     fn end(self) -> Result<(), Error> {
         Ok(())
     }
+}
+
+fn checkpoint_tag(index: u32) -> Result<u8, Error> {
+    u8::try_from(index)
+        .map_err(|_| Error::Custom(format!("variant index {index} exceeds the checkpoint tag")))
 }
 
 #[cfg(all(test, target_pointer_width = "64"))]

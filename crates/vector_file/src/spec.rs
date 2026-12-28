@@ -37,6 +37,12 @@ pub struct Entry {
     pub checked: Checked,
 }
 
+impl Entry {
+    fn is_uncited(&self, cited: &BTreeSet<&str>) -> bool {
+        self.checked == Checked::ByVectors && !cited.contains(self.id.as_str())
+    }
+}
+
 pub fn entries(spec: &str) -> Result<Vec<Entry>, String> {
     let mut errors = Vec::new();
     let mut found = Vec::new();
@@ -62,9 +68,7 @@ pub fn check(spec: &str, cited: &[impl AsRef<str>]) -> Result<(), String> {
     let ids: BTreeSet<&str> = entries.iter().map(|entry| entry.id.as_str()).collect();
     let uncited = entries
         .iter()
-        .filter(|entry| {
-            entry.checked == Checked::ByVectors && !cited_names.contains(entry.id.as_str())
-        })
+        .filter(|entry| entry.is_uncited(&cited_names))
         .map(|entry| format!("{}: checked by vectors, but no vector cites it", entry.id));
     let unknown = cited_names
         .difference(&ids)
