@@ -631,23 +631,18 @@ fn overlay_visit_survives_scrolling_without_rechecking_the_picture_window() {
     assert_eq!(restored, ActorClock { count: 2, shake: 1 });
 }
 
-pub(crate) fn run(vector: &Vector) {
-    assert_eq!(vector.source, Source::Constructed);
-    assert_ne!(vector.observation.as_deref(), Some(""));
-
-    let clips: EffectClips = enum_map! {
-        BurstKind::Smoke => clip(&vector.clips.smoke),
-        BurstKind::SmallExplosion => clip(&vector.clips.small_explosion),
-    };
+fn advanced_pool(vector: &Vector, clips: &EffectClips) -> EffectSlots {
     let mut pool = restore(vector.all_slots, &vector.effects);
-    assert!(
-        mounted_slots(&pool, &vector.clips).admitted_by(&clips),
+    let mounted = mounted_slots(&pool, &vector.clips);
+    assert_eq!(
+        Some(&mounted).filter(|slots| slots.admitted_by(clips)),
+        Some(&mounted),
         "{} effects",
         vector.id
     );
     pool.accept(vector.bursts.iter().copied().map(Burst::from));
     if let Some(view) = vector.lifetime_view {
-        pool.advance(PreScrollView(point(view)), &clips);
+        pool.advance(PreScrollView(point(view)), clips);
     }
     if let Some(expected) = &vector.after.effects {
         assert_eq!(
@@ -657,6 +652,18 @@ pub(crate) fn run(vector: &Vector) {
             vector.id
         );
     }
+    pool
+}
+
+pub(crate) fn run(vector: &Vector) {
+    assert_eq!(vector.source, Source::Constructed);
+    assert_ne!(vector.observation.as_deref(), Some(""));
+
+    let clips: EffectClips = enum_map! {
+        BurstKind::Smoke => clip(&vector.clips.smoke),
+        BurstKind::SmallExplosion => clip(&vector.clips.small_explosion),
+    };
+    let pool = advanced_pool(vector, &clips);
     let mut requests = actor_requests(vector);
     if let Some(view) = vector.draw_view {
         requests.extend(

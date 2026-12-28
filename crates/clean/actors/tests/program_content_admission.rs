@@ -31,10 +31,13 @@ fn round_trip<T: std::fmt::Debug + PartialEq + Serialize + DeserializeOwned>(con
 
 fn rejected<T: DeserializeOwned>(content: impl Serialize, reason: &str) {
     let saved = toml::to_string(&Stored { content }).unwrap();
-    let error = match toml::from_str::<Stored<T>>(&saved) {
-        Err(error) => error,
-        Ok(_) => panic!("admitted {saved}"),
-    };
+    let refusal = toml::from_str::<Stored<T>>(&saved).err();
+    assert_ne!(
+        refusal.as_ref().map(toml::de::Error::message),
+        None,
+        "admitted {saved}"
+    );
+    let error = refusal.unwrap();
     assert_ne!(error.message().find(reason), None, "{error}");
 }
 
@@ -202,7 +205,10 @@ fn restored_doors_keep_independent_contact_roles_and_supplied_radii() {
         let initial = CeresDoor::place(variant, position, Stage::Calm, &program).door;
         let saved = toml::to_string(&initial).unwrap();
         let restored: CeresDoor = toml::from_str(&saved).unwrap();
-        assert!(program.admits(restored.variant, restored.cursor));
+        assert_eq!(
+            Some(restored.cursor).filter(|&cursor| program.admits(restored.variant, cursor)),
+            Some(restored.cursor)
+        );
         restored
     };
     let ordinary = restore(DoorVariant::DoorLeft);
