@@ -52,12 +52,13 @@ fn restart(tracks: &mut [AdmittedTrack], mix: &mut SongMix) {
 }
 
 fn consume(track: &mut TrackState, graph: &TrackContent, mix: &mut SongMix) -> Pass {
-    while let Some(event) = graph.event_at(&track.position) {
-        if let Some(end) = track.take(mix, event) {
-            return end;
-        }
+    match graph.event_at(&track.position) {
+        Some(event) => match track.take(mix, event) {
+            Some(end) => end,
+            None => consume(track, graph, mix),
+        },
+        None => Pass::RootCompleted,
     }
-    Pass::RootCompleted
 }
 
 impl TrackPosition {
