@@ -4,7 +4,7 @@ use core::num::Wrapping;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
-use render::{Colour, PALETTE_SLOTS, Palettes};
+use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
     Activity, Arrival, Axis, ColourGroup, ContentsOpportunity, ContentsProgress, Door, DoorCell,
     Doors, Exports, FadeTime, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Passage,
@@ -190,7 +190,7 @@ struct ColourRecord {
     after: GoalRecord,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 enum GroupName {
     Icon,
     Lit,
@@ -521,12 +521,15 @@ fn palettes(colours: &[ColourRecord]) -> Palettes {
         colours.len() <= PALETTE_SLOTS,
         "more colours than the screen has"
     );
-    let mut palettes = Palettes::BLACK;
-    for (i, record) in colours.iter().enumerate() {
-        palettes.current.0[i] = record.now;
-        palettes.target.0[i] = record.goal;
+    let unset = std::iter::repeat(Colour::BLACK);
+    let current = colours.iter().map(|record| record.now).chain(unset.clone());
+    let target = colours.iter().map(|record| record.goal).chain(unset);
+    Palettes {
+        current: Palette::try_from(Vec::from_iter(current.take(PALETTE_SLOTS)))
+            .expect("a palette's colours"),
+        target: Palette::try_from(Vec::from_iter(target.take(PALETTE_SLOTS)))
+            .expect("a palette's colours"),
     }
-    palettes
 }
 
 struct PlayRecords {
@@ -699,10 +702,15 @@ impl Vector {
     }
 
     fn frame_inputs<'a>(&self, play: &'a PlayRecords) -> Inputs<'a> {
-        let mut groups = [ColourGroup::Other; PALETTE_SLOTS];
-        for (slot, record) in self.colours.iter().enumerate() {
-            groups[slot] = group(record.group);
-        }
+        let slot_groups = self
+            .colours
+            .iter()
+            .map(|record| group(record.group))
+            .chain(std::iter::repeat(ColourGroup::Other))
+            .take(PALETTE_SLOTS);
+        let groups = Vec::from_iter(slot_groups)
+            .try_into()
+            .expect("a group for each palette slot");
         inputs(&self.inputs, play, groups)
     }
 
@@ -1344,7 +1352,7 @@ after = { now = 0, goal = 0 }"#;
     let observed = toml::from_str::<ColourRecord>(valid).unwrap();
     assert_eq!(observed.now.bits(), 32767);
     assert_eq!(observed.goal.bits(), 0);
-    assert!(matches!(observed.group, GroupName::Other));
+    assert_eq!(observed.group, GroupName::Other);
     assert_eq!(observed.after.now.bits(), 0);
     assert_eq!(observed.after.goal.bits(), 0);
 

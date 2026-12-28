@@ -559,7 +559,7 @@ fn check_continuation(id: &str, start: Seed, cuts: Vec<Cut>, flashbacks: &Flashb
     for (index, mut cut) in cuts.into_iter().enumerate() {
         let at = format!("{id} cut {}", index.strict_add(1));
         if let Some(name) = &cut.restore {
-            state = toml::from_str(&saved[name]).unwrap();
+            state = toml::from_str(saved.get(name).expect("a saved state")).unwrap();
         }
         let flashback = apply_cut(&mut state, &mut cut, flashbacks, &at);
         if let Some(name) = cut.save {

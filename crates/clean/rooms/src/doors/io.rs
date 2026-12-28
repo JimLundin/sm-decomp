@@ -321,14 +321,15 @@ impl PendingRoomLoad<'_> {
         *self.request = RoomLoadRequest::None;
         let completion = reply.ok_or(RoomLoadCompletionRefusal::Missing)?;
         let asked = self.doorway;
-        if completion.doorway != asked {
-            return Err(RoomLoadCompletionRefusal::OtherDoorway {
+        if completion.doorway == asked {
+            self.passage.accept_load(completion);
+            Ok(())
+        } else {
+            Err(RoomLoadCompletionRefusal::OtherDoorway {
                 asked,
                 completed: completion.doorway,
-            });
+            })
         }
-        self.passage.accept_load(completion);
-        Ok(())
     }
 
     pub const fn failed(self) {
