@@ -64,7 +64,10 @@ fn put(image: &mut [u8], bank: u8, address: u16, bytes: &[u8]) {
         .unwrap()
         .checked_add(usize::from(address & 0x7fff))
         .unwrap();
-    image[offset..offset.checked_add(bytes.len()).unwrap()].copy_from_slice(bytes);
+    image
+        .get_mut(offset..offset.checked_add(bytes.len()).unwrap())
+        .expect("the write fits the image")
+        .copy_from_slice(bytes);
 }
 
 fn put_word(image: &mut [u8], bank: u8, address: u16, value: u16) {
@@ -192,8 +195,8 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
     let power = &imported.content.power;
     assert_eq!(power.damage.get(), 0, "invented field equality");
     assert_eq!(
-        power.impact.frames[0].hold.get(),
-        32767,
+        power.impact.frames.first().map(|frame| frame.hold.get()),
+        Some(32767),
         "invented field equality"
     );
     assert_eq!(power.impact.frames.len(), 2, "invented field equality");
@@ -207,9 +210,12 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
         direction: heading,
     } in WIRE_HEADINGS
     {
-        assert_eq!(imported.places.clips[index].id, ClipId::Flight(heading));
+        assert_eq!(
+            imported.places.clips.get(index).map(|clip| clip.id),
+            Some(ClipId::Flight(heading))
+        );
         let clip = &power.flight[heading];
-        let frame = &clip.frames[0];
+        let frame = clip.frames.first().unwrap();
         assert_eq!(frame.hold.get(), 0, "invented field equality");
         assert_eq!(
             frame.radius,
@@ -237,7 +243,7 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
             "invented field equality"
         );
         let picture = power.sheet.sprite(frame.picture).unwrap();
-        let entry = &picture.entries[0];
+        let entry = picture.entries.first().unwrap();
         assert_eq!(entry.x, -7, "invented field equality");
         assert_eq!(entry.y, 254, "invented field equality");
         for muzzle in &imported.content.muzzles {
@@ -566,8 +572,8 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
                 ClipId::Flight(_) => 8,
             };
             assert_eq!(
-                source[..observed],
-                rebuilt[..observed],
+                source.get(..observed),
+                rebuilt.get(..observed),
                 "clip frame reconstruction"
             );
             check_trail(
@@ -627,8 +633,8 @@ fn check_clip_end(rom: Lorom<'_>, ending: ClipEnding, places: &ClipPlaces) {
                 "repeat ending"
             );
             assert_eq!(
-                source_word(rom, 0x93, advance(places.end, 2).unwrap()).unwrap(),
-                places.frames[from.index()],
+                source_word(rom, 0x93, advance(places.end, 2).unwrap()).ok(),
+                places.frames.get(from.index()).copied(),
                 "repeat target"
             );
         }

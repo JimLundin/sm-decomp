@@ -75,7 +75,7 @@ fn a_header_and_its_states_decode() {
     assert_eq!(room.doors.at, RomAddress::new(0x8f, 0x9e91));
     assert_eq!(room.doors.doors, []);
     assert_eq!(room.conditional.len(), 1);
-    let conditional = &room.conditional[0];
+    let conditional = room.conditional.first().unwrap();
     assert_eq!(conditional.condition, Condition::Event(Event::PlanetAwake));
     assert_eq!(conditional.state.at, RomAddress::new(0x8f, 0x8100));
     assert_eq!(conditional.state.tileset, 7);
@@ -109,7 +109,13 @@ fn a_header_and_its_states_decode() {
         air.kind,
         data::level::BlockKind::Air(data::level::Bts(0x0a))
     );
-    assert!(air.tile.y_flip.reversed() && !air.tile.x_flip.reversed());
+    assert_eq!(
+        [air.tile.y_flip, air.tile.x_flip],
+        [
+            data::level::AxisFlip::Reversed,
+            data::level::AxisFlip::Normal
+        ]
+    );
     assert_eq!(default.layers.layer1, [air, air]);
     assert_eq!(default.layers.layer2, None);
     assert_eq!(
@@ -135,11 +141,14 @@ fn the_door_list_holds_each_place_a_door_block_names() {
     crate::rom::write_test_bytes(&mut image, door_bank(0x8810), &[0xf8, 0x91]);
     let room = decode(Lorom::new(&image), SYNTHETIC).unwrap();
     assert_eq!(
-        room.conditional[0].state.layers.layer1[0].kind,
-        data::level::BlockKind::Door(types::room_cell::DoorMark {
+        room.conditional
+            .first()
+            .and_then(|entry| entry.state.layers.layer1.first())
+            .map(|block| block.kind),
+        Some(data::level::BlockKind::Door(types::room_cell::DoorMark {
             door: types::room_cell::DoorPlace(1),
             flag: RoomMarkFlag::Set,
-        })
+        }))
     );
     assert_eq!(
         room.doors.doors,
@@ -154,7 +163,10 @@ fn the_door_list_holds_each_place_a_door_block_names() {
 fn a_state_index_counts_the_conditional_states_then_the_default() {
     let image = synthetic();
     let room = decode(Lorom::new(&image), SYNTHETIC).unwrap();
-    assert_eq!(room.state(StateIndex(0)), Some(&room.conditional[0].state));
+    assert_eq!(
+        room.state(StateIndex(0)),
+        room.conditional.first().map(|entry| &entry.state)
+    );
     assert_eq!(room.state(StateIndex(1)), Some(&room.default));
     assert_eq!(room.state(StateIndex(2)), None);
 }
@@ -163,7 +175,7 @@ fn a_state_index_counts_the_conditional_states_then_the_default() {
 fn states_include_the_default_at_the_last_representable_index() {
     let image = synthetic();
     let mut room = decode(Lorom::new(&image), SYNTHETIC).unwrap();
-    let conditional = room.conditional[0].clone();
+    let conditional = room.conditional.first().unwrap().clone();
     room.conditional.resize(usize::from(u8::MAX), conditional);
     assert_eq!(
         room.states().last(),
@@ -238,7 +250,7 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
         }
     );
     assert_eq!(room.conditional.len(), 1);
-    let conditional = &room.conditional[0];
+    let conditional = room.conditional.first().unwrap();
     assert_eq!(conditional.condition, Condition::Event(Event::PlanetAwake));
     assert_eq!(conditional.state.at, RomAddress::new(0x8f, 0x9ecb));
 
@@ -267,17 +279,21 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
     let blocks = &state.layers.layer1;
     assert_eq!(blocks.len(), room.size.blocks());
     assert_eq!(state.layers.layer2, None);
-    let (words, attributes) = state.level.bytes[2..].split_at_checked(layer1).unwrap();
+    let (words, attributes) = state
+        .level
+        .bytes
+        .get(2..)
+        .unwrap()
+        .split_at_checked(layer1)
+        .unwrap();
     let (pairs, _) = words.as_chunks::<2>();
     for ((block, word), attribute) in blocks.iter().zip(pairs).zip(attributes) {
         assert_eq!(&block.word().to_le_bytes(), word);
         assert_eq!(block.kind.cartridge_bts(), Some(*attribute));
     }
     assert_eq!(state.scroll_areas.len(), data::level::SCROLL_TABLE_BYTES);
-    let mut kinds: Vec<u8> = blocks.iter().map(|block| block.kind.nybble()).collect();
-    kinds.sort_unstable();
-    kinds.dedup();
-    assert_eq!(kinds, [0x0, 0x1, 0x8, 0x9, 0xc, 0xd, 0xf]);
+    let kinds: BTreeSet<u8> = blocks.iter().map(|block| block.kind.nybble()).collect();
+    assert_eq!(kinds, BTreeSet::from([0x0, 0x1, 0x8, 0x9, 0xc, 0xd, 0xf]));
     assert!(matches!(
         room.doors.doors.as_slice(),
         [
@@ -287,10 +303,11 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
             Door::Nowhere | Door::HeaderInRam(_),
         ],
     ));
-    let (red, blue, green) = (ScrollArea::Red, ScrollArea::Blue, ScrollArea::Green);
-    let mut areas = vec![red; 16];
-    areas[5] = green;
-    areas.extend([blue; 8]);
+    let areas: Vec<ScrollArea> = std::iter::repeat_n(ScrollArea::Red, 5)
+        .chain([ScrollArea::Green])
+        .chain(std::iter::repeat_n(ScrollArea::Red, 10))
+        .chain(std::iter::repeat_n(ScrollArea::Blue, 8))
+        .collect();
     assert_eq!(state.scroll_areas.get(..24), Some(areas.as_slice()));
 
     assert_eq!(

@@ -9,6 +9,7 @@ use super::{
 };
 use crate::rom::{Rom, write_test_bytes};
 use data::assets::actors::{BodyShades, SPECIES};
+use data::assets::art::Tile;
 
 fn image(at: RomAddress, bytes: &[u8]) -> Vec<u8> {
     let mut image = vec![0; 0x20_0000];
@@ -25,10 +26,12 @@ fn every_registered_species_has_one_place_in_id_order() {
     let registered: Vec<data::id::SpeciesId> = SPECIES.ids().collect();
     assert_eq!(ids, registered);
     for (place, entry) in PLACES.iter().enumerate() {
-        assert!(
-            PLACES[..place]
+        assert_eq!(
+            PLACES
                 .iter()
-                .all(|other| other.pointer != entry.pointer)
+                .take(place)
+                .position(|other| other.pointer == entry.pointer),
+            None
         );
     }
 }
@@ -465,16 +468,23 @@ fn both_enemy_paths_reference_the_same_imported_species_sheets() {
         ]
     );
     let row = [1, 2, 4, 8, 3, 12, 0, 0];
-    assert_eq!(sheets[&ridley].0[0].0[0], row);
+    let first_row = |found: &EnemySheets| {
+        found
+            .get(&ridley)
+            .and_then(|sheet| sheet.as_slice().first())
+            .and_then(|Tile(rows)| rows.first())
+            .copied()
+    };
+    assert_eq!(first_row(&sheets), Some(row));
 
     let mut changed = image;
     crate::rom::write_test_words(&mut changed, RomAddress::new(0x90, 0x9000), &[0x4808]);
     let _ = door_enemy_tiles(Lorom::new(&changed), at, &mut sheets).unwrap();
-    assert_eq!(sheets[&ridley].0[0].0[0], row);
+    assert_eq!(first_row(&sheets), Some(row));
 
     let mut fresh = EnemySheets::new();
     let _ = door_enemy_tiles(Lorom::new(&changed), at, &mut fresh).unwrap();
-    assert_eq!(fresh[&ridley].0[0].0[0], [0, 2, 4, 8, 3, 12, 0, 0]);
+    assert_eq!(first_row(&fresh), Some([0, 2, 4, 8, 3, 12, 0, 0]));
 }
 
 #[test]
@@ -560,8 +570,8 @@ fn reordered_enemy_rows_keep_their_species_and_route_placement() {
             },
         ],
     );
-    assert!(sheets.contains_key(&door));
-    assert!(sheets.contains_key(&ridley));
+    assert_ne!(sheets.get(&door), None);
+    assert_ne!(sheets.get(&ridley), None);
 }
 
 #[test]
