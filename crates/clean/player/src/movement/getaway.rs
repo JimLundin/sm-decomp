@@ -58,7 +58,7 @@ pub enum DeferredMotion {
 impl DeferredMotion {
     pub fn discard_blast_lift<B>(self, pending: &mut Option<B>) {
         if self == Self::Clear {
-            *pending = None;
+            let _ = pending.take();
         }
     }
 
@@ -67,7 +67,7 @@ impl DeferredMotion {
             || self == Self::DiscardBackwardLeap
                 && matches!(deferred, Some((pose, _)) if pose.action == Action::Leaping)
         {
-            *deferred = None;
+            let _ = deferred.take();
         }
     }
 }

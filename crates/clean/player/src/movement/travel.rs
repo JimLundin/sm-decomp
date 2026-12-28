@@ -41,7 +41,7 @@ impl TravelledDistances {
     }
 
     pub fn refresh(&mut self) {
-        *self = Self::fresh();
+        self.travels = DirectionalTravels::default();
     }
 
     pub fn record(&mut self, kind: TravelKind, direction: Direction, accepted: TravelDistance) {

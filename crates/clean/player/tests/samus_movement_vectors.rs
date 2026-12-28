@@ -31,9 +31,10 @@ fn receipt(vector: &Vector) -> MovementReceipt {
     assert_eq!(vector.lead_in.len(), 0, "vector.lead_in must be empty");
     let step = step_of(&vector.checked());
     let end = vector.next_pose.as_ref().map(PoseTable::sized);
-    let mut known = Vec::from([vector.pose.sized()]);
-    known.extend(end);
-    known.extend(ending(vector));
+    let known: Vec<SizedPose> = std::iter::once(vector.pose.sized())
+        .chain(end)
+        .chain(ending(vector))
+        .collect();
     let mut body = |pose| body_size(pose, &step, end, &known).unwrap();
     let world = room(&vector.world);
     let frame = vector.movement_frame(&step);
@@ -2456,19 +2457,19 @@ fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
 }
 
 fn frame_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
-    let mut fields = Vec::from([Compared::new(
+    std::iter::once(Compared::new(
         "pending_aim",
         after.pending_aim.map(|aim| show_aim(aim.into())),
         show_aim(outcome.pending_aim),
-    )]);
-    fields.extend(compared_new_outputs(after, outcome));
-    fields.extend(outputs(after, outcome));
-    fields.extend(for_her_animation(after, outcome));
-    fields.extend(compared_travels(
+    ))
+    .chain(compared_new_outputs(after, outcome))
+    .chain(outputs(after, outcome))
+    .chain(for_her_animation(after, outcome))
+    .chain(compared_travels(
         after.travelled.as_ref(),
         &outcome.travelled,
-    ));
-    fields
+    ))
+    .collect()
 }
 
 struct TravelDisplayRow {
@@ -2558,23 +2559,26 @@ fn every_distance_history() {
     );
 }
 
+fn jump_history_miss(history: &JumpHistory) -> Option<String> {
+    let mut memory = history.before.model();
+    if history.input.drawn == DrawFrame::Drawn {
+        memory.draw(history.input.held);
+    }
+    let expected = history.after.model();
+    if memory == expected {
+        None
+    } else {
+        Some(format!(
+            "{} ({}, pressed {:?}): expected {expected:?}, actual {memory:?}",
+            history.id, history.source, history.input.pressed
+        ))
+    }
+}
+
 #[test]
 fn every_jump_history() {
     let histories = file().jump_history;
-    let mut misses = Vec::new();
-    for history in &histories {
-        let mut memory = history.before.model();
-        if history.input.drawn == DrawFrame::Drawn {
-            memory.draw(history.input.held);
-        }
-        let expected = history.after.model();
-        if memory != expected {
-            misses.push(format!(
-                "{} ({}, pressed {:?}): expected {expected:?}, actual {memory:?}",
-                history.id, history.source, history.input.pressed
-            ));
-        }
-    }
+    let misses: Vec<String> = histories.iter().filter_map(jump_history_miss).collect();
     assert_eq!(
         misses.len(),
         0,

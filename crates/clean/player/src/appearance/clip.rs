@@ -265,7 +265,7 @@ impl Clip {
                 Ok(())
             }
             Some(program::Step::Show { shows, .. }) => {
-                *shows = Some(frame);
+                let _ = shows.insert(frame);
                 Ok(())
             }
             Some(
