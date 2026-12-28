@@ -2,8 +2,8 @@ use super::{
     BTreeMap, BTreeSet, CueId, EchoRow, EffectClip, EffectPartContent, EffectSpan, EffectVoiceId,
     GroupState, HistoryAction, HistoryRow, MusicEvent, MusicTurns, ONE_EFFECT_TURN, ONE_MUSIC_TURN,
     PartState, Playback, ReleaseHistory, ReleaseMemory, Request, SERVICE_ONLY, SongFixture,
-    SoundGroup, State, TrackContent, TrackPosition, Vectors, VoiceId, content, fresh_state, mp, nz,
-    observed_voices, play, release_memory, song, vectors,
+    SongState, SoundGroup, State, TrackContent, TrackPosition, TrackState, Vectors, VoiceId,
+    content, fresh_state, mp, nz, observed_voices, play, release_memory, song, vectors,
 };
 const GROUP: SoundGroup = SoundGroup::Contact;
 fn clip(spans: Vec<EffectSpan>) -> EffectClip {
@@ -128,15 +128,15 @@ pub(crate) fn echo_vector(row: &EchoRow, root: &Vectors) {
         }
     }
     assert!(state.groups[GROUP].playback.owned_voices().is_empty());
-    reselect_echo(&row.reselect_echo, &mut state, effects);
+    reselect_echo(&row.reselect_echo, state, effects);
 }
 fn reselect_echo(
     reselected: &BTreeSet<VoiceId>,
-    state: &mut State,
+    initial: State,
     effects: BTreeMap<CueId, EffectClip>,
 ) {
-    let reservations = state.reservations.clone();
-    let groups = state.groups.clone();
+    let reservations = initial.reservations.clone();
+    let groups = initial.groups.clone();
     let selecting = TrackContent {
         phrases: Vec::from([Vec::from([
             MusicEvent::EchoMix {
@@ -148,12 +148,23 @@ fn reselect_echo(
             MusicEvent::Complete,
         ])]),
     };
-    for track in &mut state.song.tracks {
-        track.note = MusicTurns(nz(1));
-        track.position = TrackPosition::Root { cursor: 0 };
-    }
+    let tracks = initial
+        .song
+        .tracks
+        .into_iter()
+        .map(|track| TrackState {
+            note: MusicTurns(nz(1)),
+            position: TrackPosition::Root { cursor: 0 },
+            ..track
+        })
+        .collect();
+    let song = SongState {
+        tracks,
+        ..initial.song
+    };
+    let mut state = State { song, ..initial };
     let music_content = content(effects, vec![selecting; state.song.tracks.len()]);
-    play(state, &music_content, &[], ONE_MUSIC_TURN);
+    play(&mut state, &music_content, &[], ONE_MUSIC_TURN);
     assert_eq!(&state.song.mix.echo_voices, reselected);
     assert_eq!(state.reservations, reservations);
     assert_eq!(state.groups, groups);
@@ -175,13 +186,26 @@ fn restoring_and_idle_frames_keep_caller_supplied_dormant_history() {
                 parts: Vec::from([PartState::Finished]),
             },
         ] {
-            let FootstepFixture { mut state, tracks } =
-                prepared_footstep(&root, Vec::from([ReleaseMemory::Inactive, retained]));
+            let FootstepFixture {
+                state: initial,
+                tracks,
+            } = prepared_footstep(&root, Vec::from([ReleaseMemory::Inactive, retained]));
             let content = content(effects.clone(), tracks);
-            let song = state.song.clone();
-            state.groups[GROUP].playback = playback;
-            state.groups[SoundGroup::Action].history = Vec::from([retained]);
-            state.groups[SoundGroup::Ambient].history = Vec::from([retained]);
+            let song = initial.song.clone();
+            let restored_groups = initial.groups.map(|group, saved| match group {
+                GROUP => GroupState {
+                    playback: playback.clone(),
+                    ..saved
+                },
+                SoundGroup::Action | SoundGroup::Ambient => GroupState {
+                    history: Vec::from([retained]),
+                    ..saved
+                },
+            });
+            let mut state = State {
+                groups: restored_groups,
+                ..initial
+            };
             let groups = state.groups.clone();
             play(&mut state, &content, &[], SERVICE_ONLY);
             assert_eq!(state.groups, groups);
