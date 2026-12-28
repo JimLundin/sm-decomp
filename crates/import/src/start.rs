@@ -228,7 +228,7 @@ fn preview(
         .ok_or_else(|| read.refused(Why::Layout))?;
     let top = usize::from(loaded.map_position.y).saturating_add(usize::from(vertical_pixels / 256));
     let columns = usize::from(PAGE_COLUMNS);
-    let mut preview = [[None; 5]; 3];
+    let mut preview = std::array::repeat(std::array::repeat(None));
     let visible = preview
         .iter_mut()
         .zip(masks)

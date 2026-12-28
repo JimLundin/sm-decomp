@@ -237,7 +237,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
         rest,
     )?;
     let glow_reader = subtitle_reader.record("Ceres warning glow");
-    let mut glow = [[Colour::BLACK; 3]; 16];
+    let mut glow = std::array::repeat(std::array::repeat(Colour::BLACK));
     let source = glow_reader.records::<6>(RomAddress::new(BANK, GLOW), glow.len())?;
     for (slot, words) in glow.iter_mut().zip(source) {
         *slot = crate::art::colours(words).ok_or_else(|| glow_reader.refused(Why::Range))?;

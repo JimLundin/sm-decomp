@@ -44,7 +44,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Flyby, Refused> {
         return Err(read.refused(Why::Layout));
     }
     let body_reader = read.record("Ceres flyby body colours");
-    let mut body = [[Colour::BLACK; 15]; 9];
+    let mut body = std::array::repeat(std::array::repeat(Colour::BLACK));
     for (set, colours) in body.iter_mut().enumerate() {
         let at = body_reader.advance(Place::new(BANK, BODY), set.saturating_mul(32))?;
         *colours = body_reader.colours(at)?;
