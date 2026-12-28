@@ -46,15 +46,80 @@ pub struct Imported {
     pub places: Places,
 }
 
+fn check_trail_code(read: Reader<'_>, table: u16) -> Result<(), Refused> {
+    let animation = read.word(Place::new(TRAIL_CODE, table))?;
+    if read.word(Place::new(TRAIL_CODE, animation))? == 0 {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Layout))
+    }
+}
+
+fn same_muzzle(read: Reader<'_>, existing: &Muzzle, muzzle: &Muzzle) -> Result<(), Refused> {
+    if existing == muzzle {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Layout))
+    }
+}
+
+#[derive(Default)]
+struct Muzzles {
+    list: Vec<Muzzle>,
+}
+
+impl Muzzles {
+    fn add(&mut self, read: Reader<'_>, muzzle: Muzzle) -> Result<(), Refused> {
+        match self
+            .list
+            .iter()
+            .find(|existing| existing.pose == muzzle.pose)
+        {
+            Some(existing) => same_muzzle(read, existing, &muzzle),
+            None => {
+                self.list.push(muzzle);
+                Ok(())
+            }
+        }
+    }
+}
+
+fn muzzles(read: Reader<'_>) -> Result<Vec<Muzzle>, Refused> {
+    let stationary = offsets(read.record("stationary muzzle offsets"), STATIONARY_MUZZLE)?;
+    let moving = offsets(read.record("moving muzzle offsets"), MOVING_MUZZLE)?;
+    let muzzle_reader = read.record("power beam muzzle");
+    let definitions =
+        muzzle_reader.records::<DEFINITION_BYTES>(POSE_DEFINITIONS, usize::from(POSE_COUNT))?;
+    let mut muzzles = Muzzles::default();
+    for entry in &map::MAP {
+        let &[_, _, _, aim, lift, ..] = definitions
+            .get(entry.id.index())
+            .ok_or_else(|| muzzle_reader.refused(Why::Outside))?;
+        let muzzle = Muzzle {
+            pose: entry.key,
+            aim: muzzle_aim(aim)?,
+            lift,
+            stationary,
+            moving,
+        };
+        muzzles.add(muzzle_reader, muzzle)?;
+    }
+    Ok(muzzles.list)
+}
+
+fn impact(read: Reader<'_>, pools: &mut Pools<'_>) -> Result<Clip, Refused> {
+    let impact = pools.clip(read, read.word(Place::new(SHOTS, 0x867b))?, ClipId::Impact)?;
+    if impact.end == ClipEnding::Remove {
+        Ok(impact)
+    } else {
+        Err(read.refused(Why::Layout))
+    }
+}
+
 pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
     let read = Reader::new(rom, "power beam trail");
     for table in [0xb5bb, 0xb609] {
-        let animation = read.word(Place::new(TRAIL_CODE, table))?;
-        if read.word(Place::new(TRAIL_CODE, animation))? == 0 {
-            Ok(())
-        } else {
-            Err(read.refused(Why::Layout))
-        }?;
+        check_trail_code(read, table)?;
     }
     let damage_reader = read.record("power beam damage");
     let descriptor = Place::new(SHOTS, damage_reader.word(Place::new(SHOTS, 0x83c1))?);
@@ -69,50 +134,13 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
         pools.clip(beam_reader, pointer, ClipId::Flight(heading))
     })?;
     let impact_reader = damage_reader.record("power beam impact");
-    let impact = pools.clip(
-        impact_reader,
-        impact_reader.word(Place::new(SHOTS, 0x867b))?,
-        ClipId::Impact,
-    )?;
-    if impact.end == ClipEnding::Remove {
-        Ok(())
-    } else {
-        Err(impact_reader.refused(Why::Layout))
-    }?;
-    let stationary = offsets(
-        impact_reader.record("stationary muzzle offsets"),
-        STATIONARY_MUZZLE,
-    )?;
-    let moving = offsets(impact_reader.record("moving muzzle offsets"), MOVING_MUZZLE)?;
-    let muzzle_reader = impact_reader.record("power beam muzzle");
-    let definitions =
-        muzzle_reader.records::<DEFINITION_BYTES>(POSE_DEFINITIONS, usize::from(POSE_COUNT))?;
-    let mut muzzles: Vec<Muzzle> = Vec::new();
-    for entry in &map::MAP {
-        let &[_, _, _, aim, lift, ..] = definitions
-            .get(entry.id.index())
-            .ok_or_else(|| muzzle_reader.refused(Why::Outside))?;
-        let muzzle = Muzzle {
-            pose: entry.key,
-            aim: muzzle_aim(aim)?,
-            lift,
-            stationary,
-            moving,
-        };
-        match muzzles.iter().find(|existing| existing.pose == entry.key) {
-            Some(existing) if existing != &muzzle => return Err(muzzle_reader.refused(Why::Layout)),
-            Some(_) => {}
-            None => muzzles.push(muzzle),
-        }
-    }
+    let impact = impact(impact_reader, &mut pools)?;
+    let muzzles = muzzles(impact_reader)?;
     let crate::frames::FinishedSheet {
         sheet,
         places: picture_places,
     } = pools.sheet.finish();
-    let pictures = picture_places
-        .into_iter()
-        .map(|place| place.offset)
-        .collect();
+    let pictures = picture_places.iter().map(|place| place.offset).collect();
     let imported = Imported {
         content: Content {
             power: PowerBeam {
@@ -223,6 +251,41 @@ fn repeat_from(read: Reader<'_>, at: Place, starts: &[u16]) -> Result<ClipEnding
         .ok_or_else(|| read.refused(Why::Range))
 }
 
+fn trail_appearance(
+    read: Reader<'_>,
+    id: ClipId,
+    selector: u16,
+) -> Result<TrailAppearance, Refused> {
+    match id {
+        ClipId::Impact => Ok(TrailAppearance::Inactive),
+        ClipId::Flight(heading) => {
+            if selector == 0 {
+                flight_trail(read, heading)
+            } else {
+                Err(read.refused(Why::Unknown))
+            }
+        }
+    }
+}
+
+fn flight_trail(read: Reader<'_>, heading: FiringDirection) -> Result<TrailAppearance, Refused> {
+    let table = Place::new(0x9b, read.word(Place::new(0x9b, 0xa4b3))?);
+    let offset = direction_word_offset(heading);
+    let pointer = read.word(read.advance(table, offset)?)?;
+    let [left_x, left_y, right_x, right_y] = read.array(Place::new(0x9b, pointer))?;
+    let signed_offset = |value| i16::from(i8::from_le_bytes([value])).wrapping_sub(4);
+    Ok(TrailAppearance::PowerBeam(TrailOffsets {
+        left: Offset {
+            x: signed_offset(left_x),
+            y: signed_offset(left_y),
+        },
+        right: Offset {
+            x: signed_offset(right_x),
+            y: signed_offset(right_y),
+        },
+    }))
+}
+
 impl<'a> Pools<'a> {
     fn new(read: Reader<'a>) -> Self {
         Self {
@@ -238,36 +301,24 @@ impl<'a> Pools<'a> {
         id: ClipId,
         selector: u16,
     ) -> Result<TrailAppearanceId, Refused> {
-        let appearance = match id {
-            ClipId::Impact => TrailAppearance::Inactive,
-            ClipId::Flight(_) if selector != 0 => return Err(read.refused(Why::Unknown)),
-            ClipId::Flight(heading) => {
-                let table = Place::new(0x9b, read.word(Place::new(0x9b, 0xa4b3))?);
-                let offset = direction_word_offset(heading);
-                let pointer = read.word(read.advance(table, offset)?)?;
-                let [left_x, left_y, right_x, right_y] = read.array(Place::new(0x9b, pointer))?;
-                let signed_offset = |value| i16::from(i8::from_le_bytes([value])).wrapping_sub(4);
-                TrailAppearance::PowerBeam(TrailOffsets {
-                    left: Offset {
-                        x: signed_offset(left_x),
-                        y: signed_offset(left_y),
-                    },
-                    right: Offset {
-                        x: signed_offset(right_x),
-                        y: signed_offset(right_y),
-                    },
-                })
-            }
-        };
-        if let Some(index) = self
+        let appearance = trail_appearance(read, id, selector)?;
+        match self
             .trails
             .iter()
             .position(|&existing| existing == appearance)
         {
-            return u16::try_from(index)
+            Some(index) => u16::try_from(index)
                 .map(TrailAppearanceId)
-                .map_err(|_| read.refused(Why::Range));
+                .map_err(|_| read.refused(Why::Range)),
+            None => self.new_trail(read, appearance),
         }
+    }
+
+    fn new_trail(
+        &mut self,
+        read: Reader<'_>,
+        appearance: TrailAppearance,
+    ) -> Result<TrailAppearanceId, Refused> {
         let trail_id = TrailAppearanceId(
             u16::try_from(self.trails.len()).map_err(|_| read.refused(Why::Range))?,
         );
