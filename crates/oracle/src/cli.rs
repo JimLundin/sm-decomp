@@ -768,9 +768,9 @@ struct WatchedWord {
 
 impl WatchedWord {
     fn observe(&mut self, id: &str, frame: u64, wram: &[u8]) -> Result<(), String> {
-        let Self { address, previous } = self;
-        let value = word(wram, *address)?;
-        if previous.replace(value) != Some(value) {
+        let address = self.address;
+        let value = word(wram, address)?;
+        if self.previous.replace(value) != Some(value) {
             write!(
                 Output::Line,
                 "  {id} frame {frame}: ${address:04x}={value:#06x}"
@@ -816,12 +816,8 @@ struct CorpusWatch {
 
 impl CorpusWatch {
     fn record(&mut self, id: &str, record: &FrameRecord) -> Result<(), String> {
-        let Self {
-            frame,
-            words,
-            cached,
-        } = self;
-        if let Some(RowRecording { writer, .. }) = cached {
+        let frame = self.frame;
+        if let Some(RowRecording { writer, .. }) = &mut self.cached {
             writer
                 .push(record)
                 .map_err(|error| format!("{id}: cache: {error}"))?;
@@ -835,10 +831,10 @@ impl CorpusWatch {
                 hit.beam.h
             )?;
         }
-        for watched in words {
-            watched.observe(id, *frame, &record.wram)?;
+        for watched in &mut self.words {
+            watched.observe(id, frame, &record.wram)?;
         }
-        *frame = frame.strict_add(1);
+        self.frame = frame.strict_add(1);
         Ok(())
     }
 }
@@ -855,8 +851,8 @@ struct CorpusTotals {
 
 impl CorpusTotals {
     fn failure(&mut self, id: &str, error: &crate::corpus::RowError) -> Result<(), String> {
-        if let crate::corpus::RowError::Pin(pin) = error {
-            self.pin_failure = Some(*pin);
+        if let &crate::corpus::RowError::Pin(pin) = error {
+            self.pin_failure = Some(pin);
         }
         self.failed = self.failed.strict_add(1);
         write!(Output::Line, "{id}: {error}")
@@ -923,7 +919,11 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
     let image = read_file(&rom)?;
     let manifest = read_corpus_lock(&lock)?;
     for id in &only {
-        if !manifest.rows.iter().any(|row| row.id.as_str() == *id) {
+        if !manifest
+            .rows
+            .iter()
+            .any(|row| row.id.as_str() == id.as_str())
+        {
             return Err(format!("{id}: no such row in the lock").into());
         }
     }
@@ -940,7 +940,7 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
         .iter()
         .filter(|row| only.is_empty() || only.contains(&row.id.0))
         .enumerate()
-        .filter(|(position, _)| shard.has_sample(*position))
+        .filter(|&(position, _)| shard.has_sample(position))
         .map(|(_, row)| row)
         .take(limit);
     for row in entries {

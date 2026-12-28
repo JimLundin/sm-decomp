@@ -85,11 +85,11 @@ pub fn blank() -> FrameRecord {
         wait_entry: None,
         scan: ScanHeight::Standard,
         cpu: CpuRegisters::default(),
-        wram: vec![0; WRAM].into_boxed_slice(),
-        vram: vec![0; VRAM / 2].into_boxed_slice(),
-        cgram: vec![0; CGRAM / 2].into_boxed_slice(),
-        oam: vec![0; OAM].into_boxed_slice(),
-        sram: vec![0; SRAM].into_boxed_slice(),
+        wram: std::iter::repeat_n(0, WRAM).collect(),
+        vram: std::iter::repeat_n(0, VRAM / 2).collect(),
+        cgram: std::iter::repeat_n(0, CGRAM / 2).collect(),
+        oam: std::iter::repeat_n(0, OAM).collect(),
+        sram: std::iter::repeat_n(0, SRAM).collect(),
         ppu: PpuRegisters::default(),
         apu_log: Vec::new(),
         hits: Vec::new(),
@@ -312,29 +312,34 @@ struct DecodedStreams {
 
 fn decode_streams(bytes: &[u8]) -> Result<DecodedStreams, RawError> {
     if bytes.is_empty() {
-        return Ok(DecodedStreams::default());
+        Ok(DecodedStreams::default())
+    } else {
+        decode_present_streams(bytes)
     }
+}
+
+fn decode_present_streams(bytes: &[u8]) -> Result<DecodedStreams, RawError> {
     let short = || RawError::StreamsCutShort(bytes.len());
     let rest = bytes
         .strip_prefix(STREAMS_MAGIC)
         .ok_or(RawError::NoStreamsHeader)?;
     let (&tag, payload) = rest.split_first().ok_or_else(short)?;
     let selection = match tag {
-        b'P' => Streams::Ppu,
-        b'A' => Streams::PpuAndApuLog,
-        _ => return Err(RawError::UnknownStreams(tag)),
-    };
+        b'P' => Ok(Streams::Ppu),
+        b'A' => Ok(Streams::PpuAndApuLog),
+        _ => Err(RawError::UnknownStreams(tag)),
+    }?;
     let (ppu, tail) = payload.split_at_checked(PPU_BYTES).ok_or_else(short)?;
     let apu_log = match selection {
-        Streams::PpuAndApuLog => decode_apu(tail, bytes.len())?,
+        Streams::PpuAndApuLog => decode_apu(tail, bytes.len()),
         Streams::Ppu => {
             if tail.is_empty() {
-                Vec::new()
+                Ok(Vec::new())
             } else {
-                return Err(RawError::TrailingStreams(tail.len()));
+                Err(RawError::TrailingStreams(tail.len()))
             }
         }
-    };
+    }?;
     Ok(DecodedStreams {
         selection: Some(selection),
         ppu: decode_ppu(ppu)?,
@@ -375,15 +380,16 @@ impl ApuRow {
 
 fn decode_apu(bytes: &[u8], stream_length: usize) -> Result<Vec<ApuAccess>, RawError> {
     let short = || RawError::StreamsCutShort(stream_length);
-    let (count, records) = bytes.split_first_chunk::<4>().ok_or_else(short)?;
-    let total = usize::try_from(u32::from_le_bytes(*count)).map_err(|_| short())?;
+    let (&count, records) = bytes.split_first_chunk::<4>().ok_or_else(short)?;
+    let total = usize::try_from(u32::from_le_bytes(count)).map_err(|_| short())?;
     let length = total.checked_mul(APU_ROW_WIDTH).ok_or_else(short)?;
     let (accesses, tail) = records.split_at_checked(length).ok_or_else(short)?;
-    if !tail.is_empty() {
-        return Err(RawError::TrailingStreams(tail.len()));
+    if tail.is_empty() {
+        let (entries, _) = accesses.as_chunks::<APU_ROW_WIDTH>();
+        entries.iter().copied().map(ApuRow::decode).collect()
+    } else {
+        Err(RawError::TrailingStreams(tail.len()))
     }
-    let (entries, _) = accesses.as_chunks::<APU_ROW_WIDTH>();
-    entries.iter().copied().map(ApuRow::decode).collect()
 }
 
 pub fn read(bytes: &[u8]) -> Result<FrameRecord, RawError> {

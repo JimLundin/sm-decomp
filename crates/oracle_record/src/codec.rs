@@ -241,31 +241,26 @@ fn encode_into(
 
 pub fn decode(bytes: &[u8]) -> Result<FrameRecord, CodecError> {
     let mut r = Reader { rest: bytes };
-    if r.array::<4>(WireField::Magic)? != MAGIC {
-        return Err(CodecError::BadMagic);
-    }
-    let version = r.u8(WireField::Version)?;
-    if version != VERSION {
-        return Err(CodecError::BadVersion(version));
-    }
+    r.magic(MAGIC)?;
+    r.version(VERSION)?;
     let index = r.u64(WireField::Index)?;
     let video_frame = r.u32(WireField::VideoFrame)?;
     let pad = Pad(r.u16(WireField::Pad)?);
     let cut = match r.u8(WireField::Cut)? {
         0 => {
             let kind = r.tag(WireField::NmiKind, &NmiKind::TAGS)?;
-            Cut::NmiReturn(Nmi {
+            Ok(Cut::NmiReturn(Nmi {
                 kind,
                 interrupted_pc: r.u32(WireField::InterruptedPc)?,
                 pad_poll: r.tag(WireField::PadPoll, &PadPoll::TAGS)?,
-            })
+            }))
         }
-        1 => Cut::VblankWithoutNmi,
-        2 => Cut::NmiStillRunning {
+        1 => Ok(Cut::VblankWithoutNmi),
+        2 => Ok(Cut::NmiStillRunning {
             interrupted_pc: r.u32(WireField::InterruptedPc)?,
-        },
-        tag => return Err(WireField::Cut.bad_tag(tag)),
-    };
+        }),
+        tag => Err(WireField::Cut.bad_tag(tag)),
+    }?;
     let joypad_reads = r.u32(WireField::JoypadReads)?;
     let wait_entry = r.option(WireField::WaitEntry, Reader::beam)?;
     let scan = r.tag(WireField::Scan, &ScanHeight::TAGS)?;
@@ -431,6 +426,23 @@ impl Reader<'_> {
             .ok_or_else(|| field.truncated())?;
         self.rest = rest;
         Ok(bytes)
+    }
+
+    pub(crate) fn magic(&mut self, magic: [u8; 4]) -> Result<(), CodecError> {
+        if self.array::<4>(WireField::Magic)? == magic {
+            Ok(())
+        } else {
+            Err(CodecError::BadMagic)
+        }
+    }
+
+    pub(crate) fn version(&mut self, version: u8) -> Result<(), CodecError> {
+        let found = self.u8(WireField::Version)?;
+        if found == version {
+            Ok(())
+        } else {
+            Err(CodecError::BadVersion(found))
+        }
     }
 
     pub(crate) fn u8(&mut self, field: WireField) -> Result<u8, CodecError> {

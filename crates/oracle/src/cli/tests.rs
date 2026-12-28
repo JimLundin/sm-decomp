@@ -36,8 +36,14 @@ fn lag_log_bytes(records: &[LagFrame]) -> Vec<u8> {
     bytes
 }
 
+fn with_byte(bytes: &[u8], at: usize, value: u8) -> Option<Vec<u8>> {
+    let (head, tail) = bytes.split_at_checked(at)?;
+    let (_, rest) = tail.split_first()?;
+    Some([head, core::slice::from_ref(&value), rest].concat())
+}
+
 fn args(values: &[&str]) -> Vec<String> {
-    values.iter().map(|value| (*value).to_owned()).collect()
+    values.iter().map(|&value| value.to_owned()).collect()
 }
 
 #[test]
@@ -500,12 +506,9 @@ fn a_lag_log_of_another_version_order_or_length_is_refused_without_its_contents(
     const FIRST_FRAME: usize = 10;
     const INPUT_TAG: usize = 18;
     let good = lag_log_bytes(&VALID_LOG_FRAMES);
-    let mut version = good.clone();
-    *version.get_mut(VERSION).expect("version low byte") = 1;
-    let mut order = good.clone();
-    *order.get_mut(FIRST_FRAME).expect("movie frame low byte") = 7;
-    let mut lag = good.clone();
-    *lag.get_mut(INPUT_TAG).expect("input tag low byte") = 2;
+    let version = with_byte(&good, VERSION, 1).expect("version low byte");
+    let order = with_byte(&good, FIRST_FRAME, 7).expect("movie frame low byte");
+    let lag = with_byte(&good, INPUT_TAG, 2).expect("input tag low byte");
     let (_, short) = good.split_last().unwrap();
     let mut surplus = good.clone();
     surplus.push(0);

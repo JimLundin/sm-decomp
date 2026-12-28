@@ -125,8 +125,9 @@ fn every_committed_movie_table_parses() {
 #[test]
 fn a_room_of_other_than_four_uppercase_digits_is_refused() {
     for room in ["abcd", "BCD", "0ABCD", "ABCG"] {
-        assert!(
-            RoomSeeds::parse(&SEED.replace("ABCD", room)).is_err(),
+        assert_ne!(
+            RoomSeeds::parse(&SEED.replace("ABCD", room)).err(),
+            None,
             "{room}"
         );
     }
