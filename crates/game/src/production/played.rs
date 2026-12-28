@@ -439,7 +439,7 @@ impl State {
             content,
             rules,
             sinks,
-        }: frame::RoomTurnFrame<'_, '_>,
+        }: frame::RoomTurnFrame<'_>,
     ) -> Result<Outputs, Fault> {
         let timing = turn.passing.timing;
         let admitted = &turn.passing.admitted;
@@ -743,7 +743,7 @@ impl State {
             content,
             rules,
             sinks,
-        }: frame::RoomTurnFrame<'_, '_>,
+        }: frame::RoomTurnFrame<'_>,
     ) -> Result<Outputs, Fault> {
         let PassageCandidates {
             sounds,

@@ -50,7 +50,7 @@ struct SampledPicture<'art> {
     draws: Vec<ShaftDraw<'art>>,
 }
 
-impl OrdinaryReceivers<'_, '_> {
+impl OrdinaryReceivers<'_> {
     pub(in crate::production::played) fn play_body_picture(
         &self,
         candidate: &OrdinaryCandidate,
