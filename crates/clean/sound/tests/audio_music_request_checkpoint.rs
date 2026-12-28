@@ -8,7 +8,7 @@ use sound::{
     MusicChange, MusicCheckpointError, MusicEffectHold, MusicHeard, MusicOfferError,
     MusicOfferResult, MusicPasses, MusicPassesLeft, MusicPlace, MusicQueueSize, MusicRequest,
     MusicRequestCheckpoint, MusicRequestState, MusicSelection, MusicSet, MusicTrack,
-    MusicTrackSelection, NoMusicSetLoading, WaitingMusicChange,
+    MusicTrackSelection, SetLoadError, WaitingMusicChange,
 };
 
 fn waiting(count: usize) -> VecDeque<WaitingMusicChange> {
@@ -159,7 +159,7 @@ fn a_full_load_restores_and_completes_the_same_service_once() {
     assert_eq!(music.checkpoint().hold, MusicEffectHold::FULL);
     assert_eq!(music.checkpoint().waiting, waiting(7));
     let completed = music.clone();
-    assert_eq!(music.complete_set_load(), Err(NoMusicSetLoading));
+    assert_eq!(music.complete_set_load(), Err(SetLoadError::NotLoading));
     assert_eq!(music, completed);
     assert_eq!(music.service(), None);
     assert_eq!(

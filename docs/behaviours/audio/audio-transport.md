@@ -463,7 +463,7 @@ internal work that cannot be observed is not prescribed.
   - `OfferAcceptance` (`EffectBank::resolve`, `CueAllowance`, `EffectOffer`)
   - `StagedRequests` (`CueId`, `SoundGroup`)
 - [src/sender.rs](../../../crates/clean/sound/src/sender.rs)
-  - `OfferAcceptance` (`CueQueue`, `OfferPermission`, `QueueOverfull`, `offer`)
+  - `OfferAcceptance` (`CueQueue`, `OfferPermission`, `QueueError`, `offer`)
   - `RequestDelivery` (`SenderProgress`, `SenderState`)
   - `StagedRequests` (`Request`)
   - `RequestDelivery` (`CLEAR_DELAY_TURNS`, module, `deliver`, `serve`)
