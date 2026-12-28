@@ -870,13 +870,20 @@ pub(crate) fn expected(wram: &[u8], content: &RidleyContent) -> Result<Vec<Obser
     let cut = Cut::read(wram, index)?;
     let seen = presentation(wram, index, cut.phase, content)?;
     let tail = tail_segments(wram, cut.phase)?;
-    let mut fields = observations(placed, &cut, seen, &tail)?;
-    if (cut.phase.tail_at_rest() || cut.phase.moving())
-        && let Some(flight) = cut.flight_tail
-    {
-        fields.extend(places(&flight.segments.map(|segment| segment.place)));
+    let fields = observations(placed, &cut, seen, &tail)?;
+    let published = match cut.flight_tail {
+        Some(flight) => published_places(cut.phase, &flight),
+        None => Vec::new(),
+    };
+    Ok(Vec::from_iter(fields.into_iter().chain(published)))
+}
+
+fn published_places(phase: RidleyPhase, flight: &FlightTail) -> Vec<Observation> {
+    if phase.tail_at_rest() || phase.moving() {
+        places(&flight.segments.map(|segment| segment.place))
+    } else {
+        Vec::new()
     }
-    Ok(fields)
 }
 
 pub(crate) fn actual(
@@ -924,23 +931,47 @@ fn observations(
     seen: Presentation,
     tail: &[Tail],
 ) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = Vec::from([placed]);
+    let pictures = picture_fields(placed, cut, seen)?;
+    let motion = motion_fields(cut, seen)?;
+    let baby = baby_fields(cut, seen)?;
+    let segments = tail
+        .iter()
+        .enumerate()
+        .map(|(segment, at)| Observation::encoded(&format!("ridley.tail.{segment}"), at))
+        .collect::<Result<Vec<Observation>, Outcome>>()?;
+    let flight = cut
+        .flight_tail
+        .as_ref()
+        .map(flight_tail_fields)
+        .transpose()?
+        .unwrap_or_default();
+    Ok(Vec::from_iter(
+        pictures
+            .into_iter()
+            .chain(motion)
+            .chain(baby)
+            .chain(segments)
+            .chain(flight),
+    ))
+}
+
+fn picture_fields(
+    placed: Observation,
+    cut: &Cut,
+    seen: Presentation,
+) -> Result<[Observation; 11], Outcome> {
     let PhaseFields {
         kind: phase,
         count,
         runs,
         wait,
     } = phase_fields(cut.phase);
-    let picture = |program| seen.picture.filter(|picture| picture.program == program);
-    let roar = picture(PictureProgramKind::Roar);
-    let takeoff = picture(PictureProgramKind::Takeoff);
-    let routine = seen.baby_figure.map(|reading| reading.figure);
-    let baby_runs = seen
-        .baby_figure
-        .map(|reading| reading.runs)
-        .unwrap_or_default();
+    let roar = seen
+        .picture
+        .filter(|picture| picture.program == PictureProgramKind::Roar);
     let quantity = Observation::quantity;
-    fields.extend([
+    Ok([
+        placed,
         Observation::encoded("ridley.phase", &phase)?,
         quantity("ridley.count", i64::from(count)),
         quantity("ridley.runs", i64::from(runs)),
@@ -960,13 +991,26 @@ fn observations(
         Observation::encoded("ridley.tangible", &seen.flags.contact)?,
         Observation::encoded("ridley.moving", &seen.flags.motion)?,
         Observation::encoded("ridley.roaring", &seen.flags.roar)?,
+    ])
+}
+
+fn motion_fields(cut: &Cut, seen: Presentation) -> Result<[Observation; 7], Outcome> {
+    let takeoff = seen
+        .picture
+        .filter(|picture| picture.program == PictureProgramKind::Takeoff);
+    let Pair {
+        x: Wrapping(speed_x),
+        y: Wrapping(speed_y),
+    } = cut.speed;
+    let quantity = Observation::quantity;
+    Ok([
         quantity("ridley.position", position(cut.position)),
         quantity(
             "ridley.fraction",
             (i64::from(cut.fraction.x) << 8) | i64::from(cut.fraction.y),
         ),
-        quantity("ridley.speed.x", i64::from(cut.speed.x.0)),
-        quantity("ridley.speed.y", i64::from(cut.speed.y.0)),
+        quantity("ridley.speed.x", i64::from(speed_x)),
+        quantity("ridley.speed.y", i64::from(speed_y)),
         Observation::encoded(
             "ridley.takeoff.figure",
             &takeoff.map(|takeoff_picture| takeoff_picture.figure),
@@ -980,52 +1024,71 @@ fn observations(
             ),
         ),
         quantity("ridley.hover.runs", i64::from(cut.hover_runs.get())),
+    ])
+}
+
+fn baby_fields(cut: &Cut, seen: Presentation) -> Result<[Observation; 4], Outcome> {
+    let routine = seen.baby_figure.map(|reading| reading.figure);
+    let baby_runs = seen
+        .baby_figure
+        .map(|reading| reading.runs)
+        .unwrap_or_default();
+    Ok([
         Observation::encoded("ridley.baby.routine", &routine)?,
-        quantity("ridley.baby.runs", i64::from(baby_runs)),
+        Observation::quantity("ridley.baby.runs", i64::from(baby_runs)),
         Observation::encoded("ridley.baby.position", &seen.baby_position)?,
-        quantity("ridley.tail.curl", i64::from(cut.curl.get())),
-    ]);
-    for (segment, at) in tail.iter().enumerate() {
-        fields.push(Observation::encoded(&format!("ridley.tail.{segment}"), at)?);
-    }
-    if let Some(flight_tail) = &cut.flight_tail {
-        observe_flight_tail(&mut fields, flight_tail)?;
-    }
-    Ok(fields)
+        Observation::quantity("ridley.tail.curl", i64::from(cut.curl.get())),
+    ])
 }
 
 fn position(Pair { x, y }: Pair<Px>) -> i64 {
     (i64::from(x.0) << 16) | i64::from(y.0)
 }
 
-fn observe_flight_tail(fields: &mut Vec<Observation>, tail: &FlightTail) -> Result<(), Outcome> {
-    fields.extend([
+fn flight_tail_fields(tail: &FlightTail) -> Result<Vec<Observation>, Outcome> {
+    let head = [
         Observation::encoded("ridley.tail.pace", &tail.pace)?,
         Observation::encoded("ridley.tail.mark", &tail.mark)?,
         Observation::quantity("ridley.tail.swish", i64::from(tail.swish.get())),
-    ]);
-    for (index, segment) in tail.segments.iter().enumerate() {
-        let field = |name| format!("ridley.tail.{index}.{name}");
-        fields.extend([
-            Observation::encoded(&field("swinging"), &segment.swing)?,
-            Observation::encoded(&field("lag"), &segment.lag)?,
-            Observation::encoded(&field("ahead"), &segment.way)?,
-            Observation::quantity(field("length"), i64::from(segment.length.subpixels())),
-            Observation::encoded(&field("stretching"), &segment.stretch)?,
-            Observation::quantity(field("angle"), i64::from(segment.angle.0)),
-            Observation::quantity(field("offset.x"), i64::from(segment.offset.x)),
-            Observation::quantity(field("offset.y"), i64::from(segment.offset.y)),
-        ]);
-    }
-    Ok(())
+    ];
+    let segments = tail
+        .segments
+        .iter()
+        .enumerate()
+        .map(|(index, segment)| segment_fields(index, segment))
+        .collect::<Result<Vec<[Observation; 8]>, Outcome>>()?;
+    Ok(Vec::from_iter(
+        head.into_iter().chain(segments.into_iter().flatten()),
+    ))
+}
+
+fn segment_fields(index: usize, segment: &TailSegment) -> Result<[Observation; 8], Outcome> {
+    let field = |name| format!("ridley.tail.{index}.{name}");
+    Ok([
+        Observation::encoded(&field("swinging"), &segment.swing)?,
+        Observation::encoded(&field("lag"), &segment.lag)?,
+        Observation::encoded(&field("ahead"), &segment.way)?,
+        Observation::quantity(field("length"), i64::from(segment.length.subpixels())),
+        Observation::encoded(&field("stretching"), &segment.stretch)?,
+        Observation::quantity(field("angle"), i64::from(segment.angle.0)),
+        Observation::quantity(field("offset.x"), i64::from(segment.offset.x)),
+        Observation::quantity(field("offset.y"), i64::from(segment.offset.y)),
+    ])
 }
 
 pub(crate) fn places(
     published: &[Pair<Px>; actors::bosses::ridley::tail::flight::TAIL_SEGMENTS],
-) -> impl Iterator<Item = Observation> + '_ {
-    published.iter().copied().enumerate().map(|(index, at)| {
-        Observation::quantity(format!("ridley.tail.place.{index}"), position(at))
-    })
+) -> Vec<Observation> {
+    Vec::from_iter(
+        published
+            .iter()
+            .enumerate()
+            .map(|(index, &at)| place(index, at)),
+    )
+}
+
+fn place(index: usize, at: Pair<Px>) -> Observation {
+    Observation::quantity(format!("ridley.tail.place.{index}"), position(at))
 }
 
 #[cfg(test)]

@@ -64,9 +64,11 @@ fn recorded(record: &FrameRecord) -> Result<Recorded, Outcome> {
     let wram = &record.wram;
     let get = |at| word(wram, at);
     let sample = get(0x7e1)?;
+    let [hud, _] = get(0x55)?.to_le_bytes();
+    let [room, _] = get(0x56)?.to_le_bytes();
     Ok(Recorded {
-        hud: BgMode(get(0x55)?.to_le_bytes()[0]),
-        room: BgMode(get(0x56)?.to_le_bytes()[0]),
+        hud: BgMode(hud),
+        room: BgMode(room),
         split: recorded_split(wram)?,
         affine: if get(0x783)? == 0 {
             AffineView::Off
@@ -120,6 +122,7 @@ fn observed_state(record: &FrameRecord, view: Recorded) -> Result<State, Outcome
     } else {
         DoorPlacement::Absent
     };
+    let [centre_x, centre_y] = view.transform.centre;
     Ok(State {
         packed_slopes: tilemap::PackedSlopes(Vec::new()),
         placement,
@@ -137,8 +140,8 @@ fn observed_state(record: &FrameRecord, view: Recorded) -> Result<State, Outcome
                 affine: view.affine,
                 transform: ShaftView {
                     pivot: Pair {
-                        x: Wrapping(view.transform.centre[0].cast_unsigned()),
-                        y: Wrapping(view.transform.centre[1].cast_unsigned()),
+                        x: Wrapping(centre_x.cast_unsigned()),
+                        y: Wrapping(centre_y.cast_unsigned()),
                     },
                     matrix: view.transform.matrix,
                 },
@@ -156,6 +159,14 @@ fn observed_state(record: &FrameRecord, view: Recorded) -> Result<State, Outcome
             rotation: view.rotation,
         },
     })
+}
+
+const fn bg3_placement(mode: BgMode) -> Bg3Placement {
+    if BackgroundMode::read(mode).has_usual_bg3() {
+        Bg3Placement::Usual
+    } else {
+        Bg3Placement::Front
+    }
 }
 
 fn observed_haze(wram: &[u8]) -> Result<Haze, Outcome> {
@@ -327,20 +338,22 @@ impl Aperture {
         if tiles.iter().all(Option::is_none) {
             None
         } else {
-            let bg3_priority = match (
-                matches!(format, TiledFormat::ThreePalettedBackgrounds)
-                    && [self.main, self.sub].into_iter().any(bg3_competes),
-                BackgroundMode::read(mode).has_usual_bg3(),
-            ) {
-                (true, true) => Some(Bg3Placement::Usual),
-                (true, false) => Some(Bg3Placement::Front),
-                (false, _) => None,
-            };
+            let bg3_priority = self.bg3_priority(&format, mode);
             Some(Layout::Tiled {
                 format,
                 tiles,
                 bg3_priority,
             })
+        }
+    }
+
+    fn bg3_priority(&self, format: &TiledFormat, mode: BgMode) -> Option<Bg3Placement> {
+        if matches!(format, TiledFormat::ThreePalettedBackgrounds)
+            && [self.main, self.sub].into_iter().any(bg3_competes)
+        {
+            Some(bg3_placement(mode))
+        } else {
+            None
         }
     }
 
@@ -404,9 +417,11 @@ pub(crate) fn affine_publication(
 ) -> Result<crate::replay::compare::ObservationLanes<Observation>, Outcome> {
     let native = crate::ppu::registers(&record.ppu);
     let wram = &record.wram;
+    let [hud, _] = word(wram, PUBLISHED_HUD_MODE)?.to_le_bytes();
+    let [room, _] = word(wram, PUBLISHED_ROOM_MODE)?.to_le_bytes();
     let modes = PictureModes {
-        hud: BgMode(word(wram, PUBLISHED_HUD_MODE)?.to_le_bytes()[0]),
-        room: BgMode(word(wram, PUBLISHED_ROOM_MODE)?.to_le_bytes()[0]),
+        hud: BgMode(hud),
+        room: BgMode(room),
     };
     let edge = if Aperture::read(&native).should_read_affine(modes, recorded_split(wram)?) {
         Some(PlaneEdge::read(native.mode7))
@@ -424,14 +439,17 @@ pub(crate) fn affine_publication(
 }
 
 pub(crate) fn seeded(record: &FrameRecord) -> Result<State, Outcome> {
-    let mut state = observed(record)?;
+    let state = observed(record)?;
     let (width, cells) = recorded_cells(record)?;
     let level: Vec<Block> = cells
         .map(|(word, mark)| Block::new(u16::from_le_bytes(word), mark))
         .collect();
-    state.packed_slopes = packed_slopes(&level, width)
+    let packed_slopes = packed_slopes(&level, width)
         .map_err(|_| data_failure(Some(record.index), "shaft packed slopes"))?;
-    Ok(state)
+    Ok(State {
+        packed_slopes,
+        ..state
+    })
 }
 
 fn recorded_cells(

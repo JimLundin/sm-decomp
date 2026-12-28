@@ -1,6 +1,8 @@
 use super::{data_failure, result::Outcome};
 use data::level::AxisFlip;
+use game::exact::oam::HIDDEN_Y;
 use game::state::video::{DisplaySettings, OAM_SPRITES, Oam, OamEntry, ObjectSelect, Registers};
+use std::collections::BTreeSet;
 use types::Pair;
 
 fn words(values: impl IntoIterator<Item = u16>) -> Vec<u8> {
@@ -263,28 +265,31 @@ impl Sprite {
         }
     }
 
-    fn append_ink(
+    fn ink(
         &self,
         piece: &SpriteTile,
-        art: &data::assets::art::Tile,
-        pixels: &mut Vec<SpriteInk>,
-    ) {
+        art: Result<data::assets::art::Tile, Outcome>,
+    ) -> Result<Vec<SpriteInk>, Outcome> {
         let Pair { x: column, y: row } = piece.location;
-        let left = self.tile_x(column).to_le_bytes()[0];
+        let [left, _] = self.tile_x(column).to_le_bytes();
         let top = row.wrapping_mul(TILE_PIXELS);
-        for sample in piece
-            .samples(art)
-            .filter(|sample| sample.palette_index != 0)
-        {
-            let Pair { x: dx, y: dy } = sample.offset;
-            pixels.push(SpriteInk {
-                x: left.wrapping_add(dx),
-                y: self.y.wrapping_add(self.rows.screen(top.wrapping_add(dy))),
-                slot: piece.colour.strict_add(usize::from(sample.palette_index)),
-                priority: (self.attributes >> 4) & 3,
-                address: piece.address,
-            });
-        }
+        Ok(Vec::from_iter(
+            piece
+                .samples(&art?)
+                .filter(|sample| sample.palette_index != 0)
+                .map(
+                    |SpriteSample {
+                         offset: Pair { x: dx, y: dy },
+                         palette_index,
+                     }| SpriteInk {
+                        x: left.wrapping_add(dx),
+                        y: self.y.wrapping_add(self.rows.screen(top.wrapping_add(dy))),
+                        slot: piece.colour.strict_add(usize::from(palette_index)),
+                        priority: (self.attributes >> 4) & 3,
+                        address: piece.address,
+                    },
+                ),
+        ))
     }
 
     fn draw(&self) -> Vec<u8> {
@@ -332,7 +337,7 @@ fn visible_pixels(shown: impl Fn(u8) -> bool) -> u8 {
         .fold(0, |mask, offset| mask | (1 << offset))
 }
 
-fn fetch_line(sprites: &mut [Sprite], y: u8) {
+fn fetch_line(mut sprites: Vec<Sprite>, y: u8) -> Vec<Sprite> {
     let mut entries = sprites
         .iter()
         .enumerate()
@@ -341,15 +346,13 @@ fn fetch_line(sprites: &mut [Sprite], y: u8) {
         Some((slot, _)) => slot,
         None => sprites.len(),
     };
-    let mut available = TILES_PER_LINE;
-    for sprite in sprites
+    let _ = sprites
         .iter_mut()
         .take(stop)
         .rev()
         .filter(|sprite| sprite.intersects(y))
-    {
-        available = sprite.fetch(y, available);
-    }
+        .fold(TILES_PER_LINE, |free, sprite| sprite.fetch(y, free));
+    sprites
 }
 
 pub(super) struct SpriteTile {
@@ -486,6 +489,21 @@ pub(super) struct SpriteInk {
     pub(super) address: usize,
 }
 
+#[derive(Default)]
+struct FirstInks {
+    seen: BTreeSet<[u8; 2]>,
+    inks: Vec<SpriteInk>,
+}
+
+impl FirstInks {
+    fn with(mut self, ink: SpriteInk) -> Self {
+        if self.seen.insert([ink.x, ink.y]) {
+            self.inks.push(ink);
+        }
+        self
+    }
+}
+
 impl SpritePicture {
     pub(super) fn read(oam: &[u8], objects: u8) -> Result<Self, Outcome> {
         Self::read_selected(oam, ObjectSelect(objects))
@@ -500,17 +518,24 @@ impl SpritePicture {
         if count == 0 {
             return Self::published(oam, display);
         }
-        let mut drawn = oam.to_vec();
-        let low = drawn
-            .get_mut(..OAM_SPRITES.strict_mul(4))
+        let (low, high) = oam
+            .split_at_checked(OAM_SPRITES.strict_mul(4))
             .ok_or_else(|| data_failure(None, "prepared sprite entries"))?;
-        let (chunks, _) = low.as_chunks_mut::<4>();
-        let (_, unwritten) = chunks
-            .split_at_mut_checked(count)
+        let (chunks, _) = low.as_chunks::<4>();
+        let (written, unwritten) = chunks
+            .split_at_checked(count)
             .ok_or_else(|| data_failure(None, "prepared sprite count"))?;
-        for entry in unwritten {
-            entry[1] = game::exact::oam::HIDDEN_Y;
-        }
+        let hidden = unwritten
+            .iter()
+            .flat_map(|&[x, _, tile, attributes]| [x, HIDDEN_Y, tile, attributes]);
+        let drawn = Vec::from_iter(
+            written
+                .iter()
+                .flatten()
+                .copied()
+                .chain(hidden)
+                .chain(high.iter().copied()),
+        );
         Self::published(&drawn, display)
     }
 
@@ -538,17 +563,18 @@ impl SpritePicture {
         let bad = || data_failure(None, "object picture entries");
         let packed = packed_oam(oam, 0..OAM_SPRITES).ok_or_else(bad)?;
         let (entries, _) = packed.as_chunks::<5>();
-        let mut sprites = Vec::new();
-        for (slot, &entry) in entries.iter().enumerate() {
-            let sprite = Sprite::read(slot, entry, objects, field).ok_or_else(bad)?;
-            sprites.push(sprite);
-        }
-        sprites.retain(|sprite| sprite.is_competing(rows));
-        for y in 0..rows {
-            fetch_line(&mut sprites, y);
-        }
-        sprites.retain(Sprite::displayed);
-        Ok(Self { sprites, objects })
+        let read = entries
+            .iter()
+            .enumerate()
+            .map(|(slot, &entry)| Sprite::read(slot, entry, objects, field))
+            .collect::<Option<Vec<Sprite>>>()
+            .ok_or_else(bad)?;
+        let competing = Vec::from_iter(read.into_iter().filter(|sprite| sprite.is_competing(rows)));
+        let fetched = (0..rows).fold(competing, fetch_line);
+        Ok(Self {
+            sprites: Vec::from_iter(fetched.into_iter().filter(Sprite::displayed)),
+            objects,
+        })
     }
 
     fn displayed(&self, slots: core::ops::Range<usize>) -> impl Iterator<Item = &Sprite> {
@@ -582,8 +608,6 @@ impl SpritePicture {
         banks: ObjectSelect,
         tile: impl Fn(usize, usize) -> Result<data::assets::art::Tile, Outcome>,
     ) -> Result<Vec<SpriteInk>, Outcome> {
-        let mut seen = std::collections::BTreeSet::new();
-        let mut pixels = Vec::new();
         let ObjectSelect(selected_bank) = banks;
         let pairs = self.sprites.iter().flat_map(|sprite| {
             let selected = sprite.tiles(selected_bank);
@@ -592,12 +616,14 @@ impl SpritePicture {
                 .zip(selected)
                 .map(move |pair| (sprite, pair))
         });
-        for (sprite, (piece, other)) in pairs {
-            let art = tile(piece.address, other.address)?;
-            sprite.append_ink(&piece, &art, &mut pixels);
-        }
-        pixels.retain(|ink| seen.insert([ink.x, ink.y]));
-        Ok(pixels)
+        let inks = pairs
+            .map(|(sprite, (piece, other))| sprite.ink(&piece, tile(piece.address, other.address)))
+            .collect::<Result<Vec<Vec<SpriteInk>>, Outcome>>()?;
+        Ok(inks
+            .into_iter()
+            .flatten()
+            .fold(FirstInks::default(), FirstInks::with)
+            .inks)
     }
 
     pub(super) fn drawing(
@@ -629,14 +655,19 @@ impl SpritePicture {
 
 #[test]
 fn a_later_sprite_reappears_when_the_earlier_pieces_leave_the_scanline() -> Result<(), Outcome> {
-    let mut oam = Oam::default();
-    for sprite in &mut oam.low {
-        sprite.y = 240;
-    }
-    for sprite in &mut oam.low[..OBJECTS_PER_LINE] {
-        sprite.y = 0;
-    }
-    oam.low[OBJECTS_PER_LINE].y = 7;
+    let slots: [usize; OAM_SPRITES] = core::array::from_fn(core::convert::identity);
+    let scanline = |first_y: u8| Oam {
+        low: slots.map(|slot| OamEntry {
+            y: match slot {
+                0 => first_y,
+                1..OBJECTS_PER_LINE => 0,
+                OBJECTS_PER_LINE => 7,
+                _ => 240,
+            },
+            ..OamEntry::default()
+        }),
+        ..Oam::default()
+    };
     let late_slot = OBJECTS_PER_LINE..33;
     let rows = |memory: &Oam| {
         let sprite = SpritePicture::read(&oam_bytes(memory), 0)?;
@@ -646,10 +677,17 @@ fn a_later_sprite_reappears_when_the_earlier_pieces_leave_the_scanline() -> Resu
         };
         Ok(tile.shown_rows)
     };
-    assert_eq!(rows(&oam)?, 0xfe);
-    oam.low[0].y = 240;
-    assert_eq!(rows(&oam)?, 0xff);
+    assert_eq!(rows(&scanline(0))?, 0xfe);
+    assert_eq!(rows(&scanline(240))?, 0xff);
     Ok(())
+}
+
+#[cfg(test)]
+const fn wide_first_pair(index: usize) -> u8 {
+    match index {
+        0 => 0b0000_0101,
+        _ => 0,
+    }
 }
 
 #[test]
@@ -671,20 +709,17 @@ fn clipping_keeps_the_left_and_top_edges_and_respects_overscan() -> Result<(), O
         tile: 3,
         attributes: 0,
     };
-    let mut oam = Oam {
-        low: [hidden; OAM_SPRITES],
-        ..Oam::default()
+    let slots: [usize; OAM_SPRITES] = core::array::from_fn(core::convert::identity);
+    let placed = |first: [OamEntry; 4]| Oam {
+        low: slots.map(|slot| first.get(slot).copied().unwrap_or(hidden)),
+        high: core::array::from_fn(wide_first_pair),
     };
-    oam.low.first_chunk_mut::<4>().unwrap().copy_from_slice(&[
-        wrapped,
-        OamEntry { x: 250, ..wrapped },
-        at_bottom,
-        OamEntry {
-            y: 224,
-            ..at_bottom
-        },
-    ]);
-    oam.high[0] = 0b0000_0101;
+    let pushed = OamEntry { x: 250, ..wrapped };
+    let below = OamEntry {
+        y: 224,
+        ..at_bottom
+    };
+    let oam = placed([wrapped, pushed, at_bottom, below]);
 
     let shown = |memory: &Oam| SpritePicture::read(&oam_bytes(memory), 0);
     let expected = shown(&oam)?;
@@ -695,9 +730,10 @@ fn clipping_keeps_the_left_and_top_edges_and_respects_overscan() -> Result<(), O
     let tiles = expected.tiles(0..4);
     assert_eq!(tiles.first().map(|tile| tile.shown_rows), Some(0xc0));
     assert_eq!(tiles.get(1).map(|tile| tile.shown_rows), Some(1));
-    oam.low.swap(0, 1);
-    assert_eq!(shown(&oam)?.draws(), expected.draws());
-    let extended = SpritePicture::with_rows(&oam_bytes(&oam), 0, OVERSCAN_ROWS, SpriteRows::All)?;
+    let swapped = placed([pushed, wrapped, at_bottom, below]);
+    assert_eq!(shown(&swapped)?.draws(), expected.draws());
+    let extended =
+        SpritePicture::with_rows(&oam_bytes(&swapped), 0, OVERSCAN_ROWS, SpriteRows::All)?;
     assert_eq!(extended.sprites.len(), 3);
     Ok(())
 }

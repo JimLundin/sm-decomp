@@ -33,6 +33,31 @@ impl FixtureWram {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Word {
+    pub(crate) offset: usize,
+    pub(crate) value: u16,
+}
+
+impl Word {
+    fn byte(&self, at: usize) -> Option<u8> {
+        at.checked_sub(self.offset)
+            .and_then(|index| self.value.to_le_bytes().get(index).copied())
+    }
+}
+
+fn byte_at(words: &[Word], at: usize) -> u8 {
+    words
+        .iter()
+        .rev()
+        .find_map(|word| word.byte(at))
+        .unwrap_or(0)
+}
+
+pub(crate) fn filled(length: usize, words: &[Word]) -> Vec<u8> {
+    (0..length).map(|at| byte_at(words, at)).collect()
+}
+
 #[test]
 fn missing_native_data_fails_before_any_cut_is_credited() {
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
