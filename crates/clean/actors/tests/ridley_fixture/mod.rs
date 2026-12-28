@@ -34,15 +34,15 @@ pub(crate) fn rows(kind: PictureProgramKind) -> Program<PictureFamily> {
         hold: PictureHold::Settled,
     };
     Program(match kind {
-        PictureProgramKind::Roar => vec![
+        PictureProgramKind::Roar => Vec::from([
             show(RidleyLook::Rest, quiet, 6),
             Step::Signal(PictureSignal::Roar),
             show(RidleyLook::Open, voiced, 8),
             show(RidleyLook::Wide, voiced, 96),
             show(RidleyLook::Open, voiced, 8),
             rest,
-        ],
-        PictureProgramKind::Takeoff => vec![
+        ]),
+        PictureProgramKind::Takeoff => Vec::from([
             show(RidleyLook::Rest, quiet, 3),
             Step::Signal(PictureSignal::Hop(Pair { x: 1, y: -12 })),
             show(RidleyLook::TakeOff1, quiet, 4),
@@ -51,7 +51,7 @@ pub(crate) fn rows(kind: PictureProgramKind) -> Program<PictureFamily> {
             Step::Signal(PictureSignal::Lift(-352)),
             show(RidleyLook::TakeOff1, quiet, 17),
             rest,
-        ],
+        ]),
     })
 }
 

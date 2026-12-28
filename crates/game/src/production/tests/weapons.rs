@@ -121,7 +121,7 @@ fn the_quiet_grid_accepts_exactly_the_declared_cells_in_each_supported_dimension
 
 fn clip(end: beam::ClipEnding) -> asset::Clip {
     asset::Clip {
-        frames: vec![asset::Frame {
+        frames: Vec::from([asset::Frame {
             hold: beam::FrameHold::try_from(3).unwrap(),
             picture: samus::SpriteId(0),
             radius: types::Pair {
@@ -129,16 +129,16 @@ fn clip(end: beam::ClipEnding) -> asset::Clip {
                 y: beam::Radius(2),
             },
             trail_appearance: asset::TrailAppearanceId(0),
-        }],
+        }]),
         end,
     }
 }
 
 fn sheet() -> samus::SpriteSheet {
     samus::SpriteSheet {
-        sprites: vec![data::spritemap::Spritemap {
-            entries: vec![data::spritemap::SpritemapEntry::default()],
-        }],
+        sprites: Vec::from([data::spritemap::Spritemap {
+            entries: Vec::from([data::spritemap::SpritemapEntry::default()]),
+        }]),
         ..Default::default()
     }
 }
@@ -444,10 +444,10 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
         impact: clip(beam::ClipEnding::Remove),
         damage: beam::Damage::try_from(37).unwrap(),
         exhaust_offset: asset::Offset { x: 0, y: 0 },
-        exhaust: vec![asset::ExhaustFrame {
+        exhaust: Vec::from([asset::ExhaustFrame {
             hold: 1.try_into().unwrap(),
             look: data::spritemap::SpriteAttributes::default(),
-        }],
+        }]),
     };
     let content = Content {
         projectiles: Some(ProjectileContent::IntroMissiles(Box::new(
@@ -643,7 +643,7 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
     );
     assert_eq!(
         output.events,
-        vec![beam::Event::Trail {
+        Vec::from([beam::Event::Trail {
             slot: beam::ShotSlot::Slot0,
             position: types::Pair {
                 x: beam::FixedPosition::from_parts(128, beam::PixelFraction(0)),
@@ -651,7 +651,7 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
             },
             picture: Some(beam::PictureId(0)),
             appearance: None
-        }]
+        }])
     );
     let held = production.world().projectiles.as_deref().unwrap();
     let beam::ShotState::Flying { body, consumed } = &held.slots[beam::ShotSlot::Slot0] else {

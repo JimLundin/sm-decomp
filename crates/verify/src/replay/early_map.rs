@@ -227,11 +227,11 @@ fn carry(
         ]),
     )?;
     let camera_observation = Observation::encoded("camera.ordinary-completion", &camera)?;
-    Ok(vec![
+    Ok(Vec::from([
         movement_observation,
         appearance_observation,
         camera_observation,
-    ])
+    ]))
 }
 
 fn map_actual(

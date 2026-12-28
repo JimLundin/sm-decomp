@@ -51,7 +51,10 @@ fn scene_with_shell(shell: ShellPictures) -> Scene {
         scene: DiscoveryScene {
             home,
             shell,
-            baby: Program(vec![show(sprite, Frames::ONE), Step::Goto(StepIndex(0))]),
+            baby: Program(Vec::from([
+                show(sprite, Frames::ONE),
+                Step::Goto(StepIndex(0)),
+            ])),
             fragments: vec![
                 FragmentContent {
                     sprite,
@@ -73,9 +76,9 @@ fn scene_with_shell(shell: ShellPictures) -> Scene {
             hatch_sound: EffectOffer::usual(CueId::DiscoveryHatch),
             cry_sound: EffectOffer::usual(CueId::DiscoveryCry),
         },
-        art: vec![Spritemap {
-            entries: vec![SpritemapEntry::default()],
-        }],
+        art: Vec::from([Spritemap {
+            entries: Vec::from([SpritemapEntry::default()]),
+        }]),
     }
 }
 
@@ -241,11 +244,11 @@ fn discovery_fragment_finishes_at_the_largest_finite_track_length() {
 fn discovery_fires_saturated_hatch_marker_once() {
     let saturated = ShellPictures {
         closed: SPRITE,
-        hatch: Program(vec![
+        hatch: Program(Vec::from([
             show(SPRITE, Frames::of::<{ u16::MAX }>()),
             show(SPRITE, Frames::of::<4>()),
             Step::End,
-        ]),
+        ])),
         spent: SPRITE,
         scatter_at: u16::MAX,
         release_at: 1,

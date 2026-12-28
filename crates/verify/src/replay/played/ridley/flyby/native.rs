@@ -301,8 +301,8 @@ impl Aperture {
 fn plane(display: &Registers, affine_scroll: [u16; 2]) -> Result<Vec<Observation>, Outcome> {
     let picture = RoomPicture::read(display.mode);
     let [scroll, ..] = display.scroll;
-    let mut position = vec![scroll.x & SCROLL_BITS, scroll.y & SCROLL_BITS];
-    let mut fields = vec![Observation::encoded("ridley.flyby.plane", &picture)?];
+    let mut position = Vec::from([scroll.x & SCROLL_BITS, scroll.y & SCROLL_BITS]);
+    let mut fields = Vec::from([Observation::encoded("ridley.flyby.plane", &picture)?]);
     if matches!(picture, RoomPicture::Flyby) {
         position.extend(offsets(affine_scroll, display.mode7.centre).map(bits));
         fields.extend([

@@ -367,10 +367,10 @@ impl HerPoses for BodySize {
 fn still_clip() -> Clips {
     let hold = Hold::new(8).unwrap();
     let clip = Clip::new(
-        types::program::Program(vec![
+        types::program::Program(Vec::from([
             AppearanceProgram::show(hold, None),
             types::program::Step::Family(Control::Again(Step::FIRST)),
-        ]),
+        ])),
         ClipMarks::default(),
     );
     let pace = Pace(Vec::from([hold]));

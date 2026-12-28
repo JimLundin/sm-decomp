@@ -109,7 +109,7 @@ fn passage(phase: rooms::doors::Phase) -> rooms::doors::Passage {
             0
         },
         pending_music: if phase == rooms::doors::Phase::CONTENTS_WORK {
-            vec![sound::MusicRequest::stop()]
+            Vec::from([sound::MusicRequest::stop()])
         } else {
             Vec::new()
         },

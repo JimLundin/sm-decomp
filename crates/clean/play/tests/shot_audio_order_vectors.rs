@@ -662,13 +662,13 @@ impl WallJump {
             screw_attack: WALL_SCREW_START,
         };
         let clip = Clip::new(
-            program::Program(vec![
+            program::Program(Vec::from([
                 shown.clone(),
                 program::Step::Family(Control::Branch(branch)),
                 shown.clone(),
                 shown,
                 program::Step::Family(Control::Again(WALL_SCREW_START)),
-            ]),
+            ])),
             ClipMarks::default(),
         );
         let paces = Paces {

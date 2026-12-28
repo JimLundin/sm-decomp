@@ -838,7 +838,7 @@ fn discovery_entry_cuts(first: u64, cut: u64) -> Option<Vec<scenes::intro::CutPe
         Some(1) => IntroPermission::RoomAndPublish,
         _ => return None,
     };
-    Some(vec![offer.permissions()])
+    Some(Vec::from([offer.permissions()]))
 }
 
 fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: u64) {

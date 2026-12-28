@@ -13,10 +13,10 @@ use types::Facing;
 #[test]
 fn a_full_sprite_pool_refuses_new_maps_and_preserves_existing_ids() {
     let map = |x| Spritemap {
-        entries: vec![SpritemapEntry {
+        entries: Vec::from([SpritemapEntry {
             x,
             ..SpritemapEntry::default()
-        }],
+        }]),
     };
     let samples: Vec<Spritemap> = (0..=u16::MAX).map(|id| map(id.cast_signed())).collect();
     let missing = Spritemap::default();

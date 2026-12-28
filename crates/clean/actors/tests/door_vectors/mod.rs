@@ -903,7 +903,7 @@ impl InvalidRestore {
 }
 
 fn roster(door: CeresDoor) -> StationActors {
-    StationActors::new(vec![StationActor::Room(RoomActor::Door(door))]).unwrap()
+    StationActors::new(Vec::from([StationActor::Room(RoomActor::Door(door))])).unwrap()
 }
 
 fn round_trip(door: CeresDoor, program: &DoorProgram) -> StationActors {

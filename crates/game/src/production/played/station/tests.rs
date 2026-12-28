@@ -113,7 +113,7 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
             Pair { x: 0, y: 0 },
         ),
         99,
-        vec![far_door()],
+        Vec::from([far_door()]),
     );
     let mut shaft = super::shaft::EscapeShaft::place(&room.passage.room.entry.view).unwrap();
     shaft.locked = ElevatorAtStart::Locked;
@@ -247,14 +247,14 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
 
 #[test]
 fn a_door_finds_his_shake_under_way_and_starts_none() {
-    let mut steady = state(vec![far_door()]);
+    let mut steady = state(Vec::from([far_door()]));
     let outputs = play(&mut steady, types::Buttons::default(), Stage::Escape).unwrap();
     assert_ne!(
         outputs.station.ceres_doors[0].shake, None,
         "outputs.station.ceres_doors[0].shake must not be None"
     );
 
-    let mut room = his_room(approaching_left_wall(), 99, vec![far_door()]);
+    let mut room = his_room(approaching_left_wall(), 99, Vec::from([far_door()]));
     let hover_outputs = play(&mut room, types::Buttons::default(), Stage::Escape).unwrap();
     assert_eq!(hover_outputs.station.ceres_doors[0].shake, None);
     let shake = room.quake.shake.expect("his shake runs");

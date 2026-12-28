@@ -529,7 +529,7 @@ impl Run {
         let grant = match offer(&mut self.state, self.counts, owners) {
             RoomOpportunity::Pass(grant) => grant,
             RoomOpportunity::Dispatched(handoff) => {
-                self.take(vec![Request::DispatchExplosion(handoff)]);
+                self.take(Vec::from([Request::DispatchExplosion(handoff)]));
                 return;
             }
             RoomOpportunity::Withheld => {

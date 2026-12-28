@@ -35,10 +35,10 @@ impl OverlayProgram {
 
     #[must_use]
     pub fn new(figure: FigureId, hold: Frames) -> Self {
-        Self(Program(vec![
+        Self(Program(Vec::from([
             clip::show(figure, hold),
             Step::Goto(SHOW_ROW),
-        ]))
+        ])))
     }
 
     #[must_use]

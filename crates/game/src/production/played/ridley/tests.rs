@@ -21,12 +21,12 @@ fn colour(bits: u16) -> Colour {
 
 fn waking(base: RidleyContent) -> RidleyContent {
     RidleyContent {
-        eye_steps: FadeSets::new(vec![
+        eye_steps: FadeSets::new(Vec::from([
             EyeColours([colour(0x101), colour(0x102), colour(0x103)]),
             EyeColours([colour(0x201), colour(0x202), colour(0x203)]),
-        ])
+        ]))
         .unwrap(),
-        body_sets: FadeSets::new(vec![body(0x300), body(0x400)]).unwrap(),
+        body_sets: FadeSets::new(Vec::from([body(0x300), body(0x400)])).unwrap(),
         ..base
     }
 }

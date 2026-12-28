@@ -10,7 +10,7 @@ fn a_visible_vent_row_cannot_select_another_facings_art() {
     let start = 0xf04d;
     let at = Place::new(BANK, start);
     let figure = picture_start(VentFacing::Up);
-    let mut words = vec![
+    let mut words = Vec::from([
         0xf11d,
         1,
         figure,
@@ -21,7 +21,7 @@ fn a_visible_vent_row_cannot_select_another_facings_art() {
         u16::from(Rules::default().steam_rest.get()),
         figure,
         0xf135,
-    ];
+    ]);
     for _ in 0..PUFF_FIGURES {
         words.extend([17, figure]);
     }

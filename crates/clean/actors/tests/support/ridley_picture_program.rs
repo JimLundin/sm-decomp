@@ -632,9 +632,9 @@ fn placed() -> CeresRidley {
 }
 
 pub(crate) fn round_trip(ridley: CeresRidley, content: &RidleyContent) -> Option<CeresRidley> {
-    let roster = StationActors::new(vec![StationActor::Head(Box::new(HeadActor::Ridley(
-        ridley,
-    )))])
+    let roster = StationActors::new(Vec::from([StationActor::Head(Box::new(
+        HeadActor::Ridley(ridley),
+    ))]))
     .unwrap();
     let saved = toml::to_string(&roster).unwrap();
     let restored: StationActors = toml::from_str(&saved).unwrap();

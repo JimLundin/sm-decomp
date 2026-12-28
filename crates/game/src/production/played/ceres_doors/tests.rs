@@ -40,7 +40,7 @@ fn opening_ends(placement: DoorPlacement) -> CeresDoor {
 
 #[test]
 fn a_door_that_opens_this_frame_still_blocks_her_moves() {
-    let mut blocked = state(vec![opening_ends(DoorPlacement::NearSamus)]);
+    let mut blocked = state(Vec::from([opening_ends(DoorPlacement::NearSamus)]));
     let _ = play(&mut blocked, types::button::RIGHT, Stage::Calm).unwrap();
     assert!(
         blocked
@@ -51,7 +51,7 @@ fn a_door_that_opens_this_frame_still_blocks_her_moves() {
             .blocking(&rules().ceres, &content().door_program)
             .is_none()
     );
-    let mut open = state(vec![DoorPlacement::NearSamus.door(Phase::Open, 2)]);
+    let mut open = state(Vec::from([DoorPlacement::NearSamus.door(Phase::Open, 2)]));
     let _ = play(&mut open, types::button::RIGHT, Stage::Calm).unwrap();
     let start = fixtures::samus().position.x;
     assert!(open.samus.movement.position.x.0 > start.0);
@@ -62,7 +62,7 @@ fn a_door_that_opens_this_frame_still_blocks_her_moves() {
 fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way() {
     let far = opening_ends(DoorPlacement::FartherRight);
     let mut escaping = state_at_stage(
-        vec![opening_ends(DoorPlacement::NearSamus), far],
+        Vec::from([opening_ends(DoorPlacement::NearSamus), far]),
         Stage::Escape,
     );
     let outputs = play(&mut escaping, types::Buttons::default(), Stage::Escape).unwrap();
@@ -103,7 +103,10 @@ fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_le
 
 #[test]
 fn the_escape_refuses_the_shafts_overlay_and_leaves_state_as_it_was() {
-    let mut escaping = state_at_stage(vec![opening_ends(DoorPlacement::NearSamus)], Stage::Escape);
+    let mut escaping = state_at_stage(
+        Vec::from([opening_ends(DoorPlacement::NearSamus)]),
+        Stage::Escape,
+    );
     crate::production::played::tests::set_station_head(
         &mut escaping.station.actors,
         &actors::population::roster::HeadActor::Lights,
@@ -122,7 +125,10 @@ fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
     use crate::production::played::room_video::RoomVideo;
     use session::progress::Progress;
 
-    let mut room = state_at_stage(vec![opening_ends(DoorPlacement::NearSamus)], Stage::Escape);
+    let mut room = state_at_stage(
+        Vec::from([opening_ends(DoorPlacement::NearSamus)]),
+        Stage::Escape,
+    );
     room.samus.figure.sprite = player::pose::Sprite::OtherSuit;
     let mut video = RoomVideo::default();
     let mut clock = clock();

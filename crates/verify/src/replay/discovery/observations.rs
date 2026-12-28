@@ -139,7 +139,7 @@ impl HatchObservation {
     pub(super) fn cut(self) -> Result<ExpectedCut, Outcome> {
         let egg = Observation::encoded("discovery.egg", &self.egg)?;
         Ok(ExpectedCut {
-            fields: vec![egg.clone(), page_three(self.reply)?],
+            fields: Vec::from([egg.clone(), page_three(self.reply)?]),
             semantics: ::std::vec::Vec::from([egg]),
             semantic_count: 1,
             output_count: 1,
@@ -546,7 +546,7 @@ fn composed(
     caret_figure: Option<&SpriteFigure>,
 ) -> Result<Option<NmiBatch>, super::Outcome> {
     let room_figure = SpriteFigure::new(
-        vec![SpritePiece {
+        Vec::from([SpritePiece {
             offset: PieceOffset::new(0, 0)
                 .ok_or_else(|| super::data_failure(None, "discovery room witness offset"))?,
             look: render::sprite::SpriteLook {
@@ -556,7 +556,7 @@ fn composed(
                 priority: SpritePriority::BEHIND_ALL,
                 flip: types::Flip::None,
             },
-        }],
+        }]),
         Vec::new(),
     )
     .ok_or_else(|| super::data_failure(None, "discovery room witness figure"))?;

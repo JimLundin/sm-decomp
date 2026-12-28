@@ -87,11 +87,11 @@ fn installations(assets: &data::assets::Content) -> Installations {
     };
     let pack = Pack {
         name: "Standing Samus".to_owned(),
-        replacements: vec![Replacement {
+        replacements: Vec::from([Replacement {
             target: step(CROUCHING),
             hold: 10,
             picture: step(STANDING),
-        }],
+        }]),
     };
     std::fs::write(&look, canonical::try_to_bytes(&pack).unwrap().as_slice()).unwrap();
     Installations {

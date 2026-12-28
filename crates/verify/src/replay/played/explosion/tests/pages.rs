@@ -451,18 +451,16 @@ fn published_page(vram: &[u16], page: &Pages) -> Result<Vec<Observation>, Outcom
     Ok(match page {
         Pages::Station { .. } => {
             let affine = read(0..0x4000)?;
-            vec![
+            Vec::from([
                 bytes("map", low_bytes(affine)),
                 bytes("plane-tiles", high_bytes(affine)),
                 bytes("sprite-tiles", words(read(0x6000..0x8000)?)),
-            ]
+            ])
         }
-        Pages::Ship(region, _) => {
-            vec![match region {
-                MapRegion::Upper => bytes("ship-front", low_bytes(read(0..0x300)?)),
-                MapRegion::Lower => bytes("empty-lower", low_bytes(read(0x300..0x600)?)),
-            }]
-        }
+        Pages::Ship(region, _) => Vec::from([match region {
+            MapRegion::Upper => bytes("ship-front", low_bytes(read(0..0x300)?)),
+            MapRegion::Lower => bytes("empty-lower", low_bytes(read(0x300..0x600)?)),
+        }]),
     })
 }
 

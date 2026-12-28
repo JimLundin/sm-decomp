@@ -11,7 +11,7 @@ pub(crate) fn vent_figures() -> VentFigures {
     VentFigures {
         placed: SpriteFigure::new(
             Vec::new(),
-            vec![ContactBoxOffsets::try_from([0, 0, 0, 0]).unwrap()],
+            Vec::from([ContactBoxOffsets::try_from([0, 0, 0, 0]).unwrap()]),
         )
         .unwrap(),
         placed_reactions: None,

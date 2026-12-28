@@ -155,10 +155,10 @@ fn project(
             palette.extend(scene.colours(slot, vram, cgram)?);
         }
     }
-    let mut fields = vec![Observation {
+    let mut fields = Vec::from([Observation {
         field: phase.field().into(),
         bytes: art,
-    }];
+    }]);
     if let Some(observed) = colours {
         fields.push(Observation {
             field: "ridley.warning.clock.colours".into(),

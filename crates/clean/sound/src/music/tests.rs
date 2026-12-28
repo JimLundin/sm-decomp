@@ -34,7 +34,7 @@ fn echo_space_changes_the_filter_on_a_song_turn() {
         .unwrap();
     let pitch = MusicalPitch::new(24).unwrap();
     let content = [TrackContent {
-        phrases: vec![vec![
+        phrases: Vec::from([Vec::from([
             MusicEvent::EchoSpace {
                 delay: row.delay.unwrap(),
                 feedback: row.feedback.unwrap(),
@@ -42,10 +42,10 @@ fn echo_space_changes_the_filter_on_a_song_turn() {
             },
             MusicEvent::Tone(pitch),
             MusicEvent::Complete,
-        ]],
+        ])]),
     }];
     let song = SongState {
-        tracks: vec![TrackState {
+        tracks: Vec::from([TrackState {
             position: TrackPosition::Root { cursor: 0 },
             note: MusicTurns(NonZeroU8::MIN),
             release: 1,
@@ -57,7 +57,7 @@ fn echo_space_changes_the_filter_on_a_song_turn() {
             timbre: TimbreId(0),
             offset: PitchOffset::Zero,
             strength: 64,
-        }],
+        }]),
         mix: SongMix {
             master: Loudness(25600),
             percussion: 0,

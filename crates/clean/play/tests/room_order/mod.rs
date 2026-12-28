@@ -193,11 +193,11 @@ fn running_clips(boost: Option<&super::Boost>) -> Clips {
         let _ = marks.contacts.insert(Step(1));
     }
     let clip = Clip::new(
-        program::Program(vec![
+        program::Program(Vec::from([
             shown(),
             shown(),
             program::Step::Family(Control::Again(Step::FIRST)),
-        ]),
+        ])),
         marks,
     );
     let boosted = match boost {
@@ -208,7 +208,9 @@ fn running_clips(boost: Option<&super::Boost>) -> Clips {
         Some(clip),
         Paces {
             plain: Pace(vec![hold(3); 2]),
-            boosted: EnumMap::from_array(boosted.map(|first| Pace(vec![hold(first), hold(3)]))),
+            boosted: EnumMap::from_array(
+                boosted.map(|first| Pace(Vec::from([hold(first), hold(3)]))),
+            ),
         },
     )
 }

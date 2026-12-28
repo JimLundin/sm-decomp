@@ -600,7 +600,7 @@ const CLIP_CASES: [ClipCase; 4] = [
 #[test]
 fn a_sunk_or_parked_write_has_no_point_at_an_identical_encoded_position() {
     let layer = SpriteLayer::SceneObjects;
-    let figure = SpriteFigure::new(vec![plain_piece()], Vec::new()).unwrap();
+    let figure = SpriteFigure::new(Vec::from([plain_piece()]), Vec::new()).unwrap();
     let requests = CLIP_CASES.map(|ClipCase { clip, origin }| SpriteDrawRequest {
         clip,
         ..SpriteDrawRequest::unclipped(layer, &figure, origin, Placing::Capped)

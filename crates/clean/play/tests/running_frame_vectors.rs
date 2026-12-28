@@ -283,11 +283,11 @@ impl Clips {
 
     fn striding() -> Self {
         Self::of(Some(Clip::new(
-            types::program::Program(vec![
+            types::program::Program(Vec::from([
                 AppearanceProgram::show(hold(1), None),
                 AppearanceProgram::show(hold(1), None),
                 types::program::Step::Family(Control::Again(Step::FIRST)),
-            ]),
+            ])),
             ClipMarks::default(),
         )))
     }
@@ -685,8 +685,8 @@ fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
     let _ = clips.clip.as_mut().unwrap().marks.contacts.insert(contact);
     let stage_two_hold = hold(9);
     let stage_three_hold = hold(4);
-    clips.paces.boosted[BoostStage::Stage2] = Pace(vec![stage_two_hold, hold(3)]);
-    clips.paces.boosted[BoostStage::Stage3] = Pace(vec![stage_three_hold, hold(3)]);
+    clips.paces.boosted[BoostStage::Stage2] = Pace(Vec::from([stage_two_hold, hold(3)]));
+    clips.paces.boosted[BoostStage::Stage3] = Pace(Vec::from([stage_three_hold, hold(3)]));
     let rules = MovementRules::default();
 
     let floor = Floor::new(Some(10));

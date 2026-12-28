@@ -44,7 +44,7 @@ fn movement_uses_the_fight_rooms_opened_marks() {
             columns: 2,
             rows: 1,
         },
-        cells: vec![
+        cells: Vec::from([
             RoomCell {
                 kind: CellKind::StandIn(StandInWay::Across),
                 look: Look::default(),
@@ -55,7 +55,7 @@ fn movement_uses_the_fight_rooms_opened_marks() {
                 look: Look::default(),
                 mark: Mark::Number(0),
             },
-        ],
+        ]),
     };
     let content = super::Content {
         opened: FlashbackRooms {

@@ -25,7 +25,7 @@ fn break_up(state: &mut ExplosionState, scene: &ExplosionScene) -> Vec<SceneEven
     state.pose.zoom = DEPARTING_ZOOM;
     state.view = PlaneView::Gunship;
     state.stage = ExplosionStage::Departing;
-    vec![
+    Vec::from([
         SceneEvent::StartStationFlash {
             style: scene.flash_style.clone(),
             center,
@@ -38,5 +38,5 @@ fn break_up(state: &mut ExplosionState, scene: &ExplosionScene) -> Vec<SceneEven
             drawing: scene.empty_drawing.clone(),
             region: MapRegion::Lower,
         },
-    ]
+    ])
 }

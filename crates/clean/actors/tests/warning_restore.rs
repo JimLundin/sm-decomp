@@ -292,8 +292,8 @@ fn reading_a_subtitle_requires_one_single_run_show() {
     }
     for rows in [
         Vec::new(),
-        vec![clip::show(vec![LETTER], Frames::of::<2>())],
-        vec![clip::show(vec![LETTER], Frames::ONE), Step::End],
+        Vec::from([clip::show(Vec::from([LETTER]), Frames::of::<2>())]),
+        Vec::from([clip::show(Vec::from([LETTER]), Frames::ONE), Step::End]),
     ] {
         let saved = toml::to_string(&SubtitleRows {
             delay,

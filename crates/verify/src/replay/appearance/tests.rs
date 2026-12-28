@@ -66,7 +66,7 @@ fn at_step(run: &Production, figure: Figure) -> (Appearance, Ahead, &MountedFram
 
 fn one_figure(content: &Content, figure: Figure, clip: Clip) -> AppearanceContent {
     AppearanceContent::new(
-        vec![game::production::FigureClip { figure, clip }],
+        Vec::from([game::production::FigureClip { figure, clip }]),
         content.model.paces().clone(),
         *content.model.pulse_colours(),
     )
@@ -76,7 +76,7 @@ fn one_figure(content: &Content, figure: Figure, clip: Clip) -> AppearanceConten
 fn standing_pack() -> Pack {
     Pack {
         name: "Crouching Samus".to_owned(),
-        replacements: vec![Replacement {
+        replacements: Vec::from([Replacement {
             target: NamedStep {
                 figure: "samus.standing.right".to_owned(),
                 step: Step::FIRST,
@@ -86,7 +86,7 @@ fn standing_pack() -> Pack {
                 figure: "samus.crouching.right".to_owned(),
                 step: Step::FIRST,
             },
-        }],
+        }]),
     }
 }
 

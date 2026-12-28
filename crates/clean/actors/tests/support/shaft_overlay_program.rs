@@ -415,9 +415,9 @@ fn step(
 }
 
 fn roster(overlay: ShaftOverlay) -> StationActors {
-    StationActors::new(vec![StationActor::Head(Box::new(HeadActor::Overlay(
-        overlay,
-    )))])
+    StationActors::new(Vec::from([StationActor::Head(Box::new(
+        HeadActor::Overlay(overlay),
+    ))]))
     .unwrap()
 }
 

@@ -369,9 +369,9 @@ impl Vector {
         let mut vents: Vec<&VentRow> = self.vents.iter().collect();
         vents.sort_by_key(|vent| vent.position);
         let mut content = crate::vent_fixture::vent_content();
-        let mut roster = vec![StationActor::Head(Box::new(HeadActor::Overlay(
+        let mut roster = Vec::from([StationActor::Head(Box::new(HeadActor::Overlay(
             place_shaft_overlay(Stage::Escape, pixels([0, 0])).overlay,
-        )))];
+        )))]);
         let mut turns = Vec::new();
         for (index, row) in vents.into_iter().enumerate() {
             let at = station_slot(row.position).unwrap();
@@ -472,7 +472,7 @@ impl VentRow {
 
 fn test_puff(id: u16) -> SpriteFigure {
     SpriteFigure::new(
-        vec![SpritePiece {
+        Vec::from([SpritePiece {
             offset: PieceOffset::new(0, 0).unwrap(),
             look: SpriteLook {
                 picture: SpritePicture::new(id).unwrap(),
@@ -481,7 +481,7 @@ fn test_puff(id: u16) -> SpriteFigure {
                 priority: SpritePriority::BEHIND_ALL,
                 flip: Flip::None,
             },
-        }],
+        }]),
         Vec::new(),
     )
     .unwrap()

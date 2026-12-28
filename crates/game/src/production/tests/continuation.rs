@@ -171,10 +171,10 @@ fn animation() -> AnimationFixture {
     let content = Content {
         appearance: Some(Box::new(
             AppearanceContent::new(
-                vec![FigureClip {
+                Vec::from([FigureClip {
                     figure,
                     clip: animation::Clip::new(
-                        types::program::Program(vec![
+                        types::program::Program(Vec::from([
                             animation::AppearanceProgram::show(
                                 animation::Hold::new(4).unwrap(),
                                 None,
@@ -186,10 +186,10 @@ fn animation() -> AnimationFixture {
                             types::program::Step::Family(animation::Control::Again(
                                 animation::Step::FIRST,
                             )),
-                        ]),
+                        ])),
                         animation::ClipMarks::default(),
                     ),
-                }],
+                }]),
                 animation::Paces {
                     plain: animation::Pace(Vec::new()),
                     boosted: enum_map::EnumMap::from_fn(|_| animation::Pace(Vec::new())),

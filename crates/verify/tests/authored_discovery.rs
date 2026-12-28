@@ -45,9 +45,9 @@ impl Hatches {
             track: Track::new(::std::vec::Vec::from([Offset(1)])).ok_or("fragment track")?,
         };
         Discovery::new(Scene {
-            art: vec![Spritemap {
-                entries: vec![SpritemapEntry::default()],
-            }],
+            art: Vec::from([Spritemap {
+                entries: Vec::from([SpritemapEntry::default()]),
+            }]),
             scene: DiscoveryScene {
                 home: Pair {
                     x: Coord(0),

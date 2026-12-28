@@ -592,10 +592,10 @@ fn install_scroll_places(carried: &mut Carried, case: &PlacesCase, placement: &P
             .expect("each authored scroll needs a place");
         let scroll = Placement::Scroll {
             cell: xy(row.cell),
-            changes: vec![tilemap::ScreenChange {
+            changes: Vec::from([tilemap::ScreenChange {
                 screen: xy(placement.screen),
                 becomes: row.change,
-            }],
+            }]),
         };
         carried.blocks.start_placements(&[scroll]).unwrap();
         let Place::Scroll(mounted) = &mut carried.blocks.places.0[slot] else {

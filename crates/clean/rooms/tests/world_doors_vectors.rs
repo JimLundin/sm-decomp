@@ -1525,7 +1525,7 @@ fn a_missing_or_mismatched_reply_is_refused() {
     let requested = asked.room_load().expect("the asked load");
     let other = RoomLoadCompletion {
         doorway: DoorwayId(6),
-        placement_music: vec![MusicRequest::stop()],
+        placement_music: Vec::from([MusicRequest::stop()]),
         pending_draws: 0,
     };
     assert_eq!(

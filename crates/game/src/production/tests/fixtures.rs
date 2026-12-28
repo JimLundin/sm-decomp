@@ -76,15 +76,15 @@ pub(in crate::production) fn admit_audio(
 
 pub(in crate::production) fn audio_content() -> crate::production::audio::Content {
     let clip = EffectClip {
-        parts: vec![EffectPartContent {
-            spans: vec![EffectSpan {
+        parts: Vec::from([EffectPartContent {
+            spans: Vec::from([EffectSpan {
                 duration: EffectTurns(NonZeroU8::MIN),
                 pitch: EffectPitch::new(71).unwrap(),
                 timbre: TimbreId(0),
                 motion: None,
-            }],
+            }]),
             loop_start: None,
-        }],
+        }]),
     };
     crate::production::audio::Content::checked(
         Content {
@@ -112,7 +112,7 @@ pub(in crate::production) fn audio_content() -> crate::production::audio::Conten
             effects: BTreeMap::from([(CueId::Beam, clip.clone()), (CueId::Land, clip)]),
             tracks: vec![
                 TrackContent {
-                    phrases: vec![vec![MusicEvent::Sustain, MusicEvent::Complete]]
+                    phrases: Vec::from([Vec::from([MusicEvent::Sustain, MusicEvent::Complete])])
                 };
                 2
             ],

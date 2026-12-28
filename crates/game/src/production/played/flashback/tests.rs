@@ -18,9 +18,9 @@ fn scene(brain: Vec<Step<Clip<ClipImage>>>) -> Scene {
         show(Some(image), Frames::ONE),
         Step::Goto(StepIndex(0)),
     ]));
-    let pictures = vec![Spritemap {
-        entries: vec![SpritemapEntry::default()],
-    }];
+    let pictures = Vec::from([Spritemap {
+        entries: Vec::from([SpritemapEntry::default()]),
+    }]);
     Scene {
         scene: EncounterContent {
             normal_palette: render::RowColours([render::Colour::BLACK; 16]),

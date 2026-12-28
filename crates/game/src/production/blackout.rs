@@ -358,7 +358,7 @@ impl Step<'_> {
             }
             RoomOpportunity::Dispatched(handoff) => {
                 cut.check_standing(None)?;
-                vec![Request::DispatchExplosion(handoff)]
+                Vec::from([Request::DispatchExplosion(handoff)])
             }
             RoomOpportunity::Withheld => {
                 cut.check_standing(None)?;

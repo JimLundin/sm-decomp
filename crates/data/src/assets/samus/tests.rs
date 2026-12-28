@@ -57,10 +57,10 @@ fn a_turn_without_a_sprite_of_its_own_shows_its_nearest() {
 #[test]
 fn the_selected_sprite_picks_the_art_of_one_pose() {
     let pose = key(Body::Upright, Action::Spinning, Aim::Forward);
-    let assets = assets(vec![
+    let assets = assets(Vec::from([
         asset(pose, Sprite::Plain),
         asset(pose, Sprite::ScrewAttack),
-    ]);
+    ]));
     for sprite in [Sprite::Plain, Sprite::ScrewAttack] {
         let figure = Figure { pose, sprite };
         assert_eq!(assets.clip(figure).unwrap().figure, figure);
@@ -78,7 +78,7 @@ fn the_selected_sprite_picks_the_art_of_one_pose() {
 fn samus_strip_content_round_trips_and_refuses_invalid_tiles() {
     use crate::assets::art::Tile;
 
-    let tiles = TileSheet(vec![Tile([[15; 8]; 8])]);
+    let tiles = TileSheet(Vec::from([Tile([[15; 8]; 8])]));
     let upload = TileUpload {
         first: TileStrip::new(tiles).unwrap(),
         second: None,
@@ -88,7 +88,7 @@ fn samus_strip_content_round_trips_and_refuses_invalid_tiles() {
     for sample in [
         TileSheet::default(),
         TileSheet(vec![Tile::default(); 9]),
-        TileSheet(vec![Tile([[16; 8]; 8])]),
+        TileSheet(Vec::from([Tile([[16; 8]; 8])])),
     ] {
         let encoded_tiles = canonical::try_to_bytes(&sample).unwrap();
         assert_eq!(TileStrip::new(sample), None);
@@ -184,15 +184,15 @@ fn pose_art_admission_rejects_duplicate_figure_and_id_rows() {
     };
     let put =
         |clips, unkeyed| SamusAssets::new(SpriteSheet::default(), clips, unkeyed, Chest::default());
-    let admitted = put(vec![clip.clone()], vec![other.clone()]).unwrap();
+    let admitted = put(Vec::from([clip.clone()]), Vec::from([other.clone()])).unwrap();
     let wire = canonical::try_to_bytes(&admitted).unwrap();
     assert_eq!(canonical::from_bytes::<SamusAssets>(&wire), Ok(admitted));
     assert_eq!(
-        put(vec![clip.clone(), clip], vec![other.clone()]).err(),
+        put(Vec::from([clip.clone(), clip]), Vec::from([other.clone()])).err(),
         Some("duplicate Samus pose art")
     );
     assert_eq!(
-        put(Vec::new(), vec![other.clone(), other]).err(),
+        put(Vec::new(), Vec::from([other.clone(), other])).err(),
         Some("duplicate unkeyed Samus pose")
     );
 }

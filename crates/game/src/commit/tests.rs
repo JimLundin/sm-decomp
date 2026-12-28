@@ -68,7 +68,7 @@ fn a_column_upload_steps_a_row_of_the_tilemap_and_wraps() {
         memory,
         Registers::default(),
         NmiBatch {
-            vram: vec![transfer(last, VramStep::Column, vec![7, 8])],
+            vram: Vec::from([transfer(last, VramStep::Column, Vec::from([7, 8]))]),
             ..NmiBatch::default()
         },
     );
@@ -80,7 +80,7 @@ fn a_column_upload_steps_a_row_of_the_tilemap_and_wraps() {
 fn samus_strip(pixel: u8) -> TileStrip {
     use data::assets::art::{Tile, TileSheet};
 
-    TileStrip::new(TileSheet(vec![Tile([[pixel; 8]; 8])])).unwrap()
+    TileStrip::new(TileSheet(Vec::from([Tile([[pixel; 8]; 8])]))).unwrap()
 }
 
 fn samus_tiles(second: Option<u8>) -> [TileUpload; 1] {
@@ -221,7 +221,7 @@ fn discarded_vram_writes_still_service_the_same_transfers() {
         VideoMemory::default(),
         Registers::default(),
         NmiBatch {
-            vram: vec![transfer(0x10, VramStep::Row, vec![1, 2, 3])],
+            vram: Vec::from([transfer(0x10, VramStep::Row, Vec::from([1, 2, 3]))]),
             ..NmiBatch::default()
         },
     );

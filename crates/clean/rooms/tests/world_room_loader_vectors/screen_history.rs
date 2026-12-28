@@ -120,10 +120,10 @@ impl ScrollPlacement {
     fn placement(&self) -> Placement {
         Placement::Scroll {
             cell: cell(self.cell),
-            changes: vec![ScreenChange {
+            changes: Vec::from([ScreenChange {
                 screen: cell(self.screen),
                 becomes: screen_kind(self.becomes),
-            }],
+            }]),
         }
     }
 }

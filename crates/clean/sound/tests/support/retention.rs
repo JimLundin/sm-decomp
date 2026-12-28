@@ -177,7 +177,7 @@ fn reselect_echo(
 fn restoring_and_idle_frames_keep_caller_supplied_dormant_history() {
     let root = vectors();
     let row = root.effect_echo.first();
-    let effects = BTreeMap::from([(CueId::Footstep, clip(vec![row.span.clone()]))]);
+    let effects = BTreeMap::from([(CueId::Footstep, clip(Vec::from([row.span.clone()])))]);
     for count in 0u8..=u8::MAX {
         let retained = release_memory(count);
         for playback in [

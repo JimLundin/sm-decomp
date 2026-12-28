@@ -642,7 +642,10 @@ fn expected_outputs(
     } else {
         Request::None
     };
-    Ok(vec![Observation::encoded("zebes.request", &request)?])
+    Ok(Vec::from([Observation::encoded(
+        "zebes.request",
+        &request,
+    )?]))
 }
 
 fn effect_slot(record: &FrameRecord, id: u16) -> Result<Option<usize>, Outcome> {

@@ -28,14 +28,14 @@ fn scene() -> IntroContent {
         dims: Vec::new(),
         brightens: Vec::new(),
     };
-    let wait = Program(vec![
+    let wait = Program(Vec::from([
         Step::Show {
             shows: Shows::Nothing,
             hold: Frames::ONE,
         },
         Step::Signal(Signal::Finish),
         Step::End,
-    ]);
+    ]));
     IntroContent {
         pages: EnumMap::from_fn(|_| wait.clone()),
         eyes: EnumMap::from_fn(|_| wait.clone()),

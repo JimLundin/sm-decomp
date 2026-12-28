@@ -358,10 +358,10 @@ fn flyby_holds_pending_affine_patches_in_a_checkpoint() {
 
     let art = Art {
         baby: [
-            vec![MapPatch {
+            Vec::from([MapPatch {
                 first: Pair { x: 3, y: 2 },
-                tiles: vec![AffineTileIndex(0x56)],
-            }],
+                tiles: Vec::from([AffineTileIndex(0x56)]),
+            }]),
             Vec::new(),
             Vec::new(),
         ],

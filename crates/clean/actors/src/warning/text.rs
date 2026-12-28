@@ -98,7 +98,7 @@ impl WarningSubtitle {
     pub fn new(delay: Frames, cells: Vec<PositionedGlyph>) -> Self {
         Self {
             delay,
-            rows: Program(vec![clip::show(cells, Frames::ONE)]),
+            rows: Program(Vec::from([clip::show(cells, Frames::ONE)])),
         }
     }
 

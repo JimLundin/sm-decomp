@@ -206,7 +206,7 @@ pub fn offer(
 fn begin(state: &mut BlackoutState, counts: Counts, surroundings: Surroundings) -> Vec<Request> {
     match offer(state, counts, surroundings.owners) {
         RoomOpportunity::Pass(grant) => grant.finish(surroundings.result),
-        RoomOpportunity::Dispatched(handoff) => vec![Request::DispatchExplosion(handoff)],
+        RoomOpportunity::Dispatched(handoff) => Vec::from([Request::DispatchExplosion(handoff)]),
         RoomOpportunity::Withheld => Vec::new(),
     }
 }
@@ -317,11 +317,11 @@ impl BlackoutState {
             BlackoutPhase::AwaitBlank => {
                 let route = FlightRoute::ZebesFlight;
                 self.phase = BlackoutPhase::Saving(route);
-                vec![
+                Vec::from([
                     Request::DisableShaftInterrupts,
                     Request::PrepareSpriteOnly,
                     Request::CaptureEscapeSave(route),
-                ]
+                ])
             }
             BlackoutPhase::Shaft
             | BlackoutPhase::Hold(_)
@@ -338,7 +338,7 @@ impl BlackoutState {
                 self.shaft = ShaftStage::Cleared;
                 self.timer.activity = TimerActivity::Retired;
                 self.phase = BlackoutPhase::Explosion(route);
-                vec![
+                Vec::from([
                     Request::FinishSaveWrite,
                     Request::Music(MusicRequest::stop()),
                     Request::Effect(EffectOffer::usual(CueId::SamusSilence)),
@@ -348,7 +348,7 @@ impl BlackoutState {
                         EffectOccasion::Blackout,
                     )),
                     Request::PrepareStationExplosion(route),
-                ]
+                ])
             }
             BlackoutPhase::Shaft
             | BlackoutPhase::Hold(_)

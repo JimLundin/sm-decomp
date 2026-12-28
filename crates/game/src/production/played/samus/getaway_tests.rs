@@ -250,10 +250,10 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
     let fixture = GetawayFixture::new();
     let figure = her.figure;
     let appearance = crate::production::AppearanceContent::new(
-        vec![crate::production::FigureClip {
+        Vec::from([crate::production::FigureClip {
             figure,
             clip: fixture.content.appearance.get(figure).unwrap().clone(),
-        }],
+        }]),
         player::appearance::Paces {
             plain: player::appearance::Pace(Vec::new()),
             boosted: enum_map::EnumMap::from_fn(|_| player::appearance::Pace(Vec::new())),

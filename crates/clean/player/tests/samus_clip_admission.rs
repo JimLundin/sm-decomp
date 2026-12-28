@@ -319,7 +319,7 @@ fn reading_a_clip_rejects_control_art_at_non_control_positions() {
     };
     for step in [Step::FIRST, Step(2), Step(3)] {
         let saved = toml::to_string(&ClipRows {
-            program: Program(vec![show(), AGAIN, Row::End]),
+            program: Program(Vec::from([show(), AGAIN, Row::End])),
             marks: ClipMarks::default(),
             control_frames: [(step, art.clone())].into(),
         })

@@ -373,5 +373,8 @@ fn outputs(
     if stage == Stage::Complete && began != Stage::Complete {
         events.push(Request::BeginFlight);
     }
-    Ok(vec![Observation::encoded("explosion.requests", &events)?])
+    Ok(Vec::from([Observation::encoded(
+        "explosion.requests",
+        &events,
+    )?]))
 }
