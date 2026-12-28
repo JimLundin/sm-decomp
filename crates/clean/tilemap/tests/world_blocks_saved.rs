@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Debug;
 
-use enum_map::enum_map;
+use enum_map::EnumMap;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use sound::{CueId, EffectOccasion, EffectOffer};
@@ -175,6 +175,22 @@ fn three_cell_show(hold: Frames) -> Step<Blocks> {
     }
 }
 
+struct Scripts {
+    broken: Vec<Step<Blocks>>,
+    revealed: Vec<Step<Blocks>>,
+    touched: Vec<Step<Blocks>>,
+}
+
+impl Scripts {
+    fn programs(self) -> EnumMap<Script, Program<Blocks>> {
+        EnumMap::from_array([
+            Program(self.broken),
+            Program(self.revealed),
+            Program(self.touched),
+        ])
+    }
+}
+
 fn reaction() -> Reaction {
     let frames = |count| Frames::new(count).expect("frames the spec allows");
     let show = three_cell_show(frames(u16::MAX));
@@ -186,16 +202,17 @@ fn reaction() -> Reaction {
         family: Family::Bomb,
         whole_look: Picture::new(0x052),
         first_wait: frames(4),
-        scripts: enum_map! {
-            tilemap::Script::Broken => Program(vec![
-                sound.clone(),
+        scripts: Scripts {
+            broken: Vec::from([
+                sound,
                 show.clone(),
                 Step::Family(OwnStep::Regrow),
                 Step::End,
             ]),
-            tilemap::Script::Revealed => Program(vec![show.clone(), Step::End]),
-            tilemap::Script::Touched => Program(Vec::new()),
-        },
+            revealed: Vec::from([show, Step::End]),
+            touched: Vec::new(),
+        }
+        .programs(),
     }
 }
 
@@ -463,36 +480,26 @@ fn a_state_round_trips() {
     assert_eq!(round_trip(state.clone()), state);
 }
 
-#[test]
-fn a_full_pool_reuses_the_ended_scripts_place_on_the_next_frame_after_restore() {
-    let target = Cell { x: 1, y: 0 };
-    let name = ReactionName("crumble".into());
-    let whole_picture = Picture::new(0x052).expect("the whole picture");
+fn crumble_content(name: ReactionName, whole_picture: Picture) -> RoomContent {
     let crumble = Reaction {
         family: Family::Crumble,
         whole_look: Some(whole_picture),
         first_wait: Frames::new(2).expect("two frames before the script runs"),
-        scripts: enum_map! {
-            Script::Broken => Program(vec![Step::End]),
-            Script::Revealed | Script::Touched => Program(Vec::new()),
-        },
+        scripts: Scripts {
+            broken: Vec::from([Step::End]),
+            revealed: Vec::new(),
+            touched: Vec::new(),
+        }
+        .programs(),
     };
-    let content = RoomContent {
-        reactions: BTreeMap::from([(name.clone(), crumble)]),
+    RoomContent {
+        reactions: BTreeMap::from([(name, crumble)]),
         doors: DoorExits::empty(),
-    };
-    let ending = Running {
-        reaction: name.clone(),
-        script: Script::Broken,
-        grows_back_as: None,
-        cell: Cell { x: 0, y: 0 },
-        cursor: Cursor {
-            at: At::Before(StepIndex(0)),
-            hold: Frames::ONE,
-            counter: None,
-        },
-    };
-    let block = RoomCell {
+    }
+}
+
+fn touch_block(name: ReactionName) -> RoomCell {
+    RoomCell {
         kind: CellKind::Reacting(ReactingKind {
             reacts_to: ReactsTo::Touches,
             body: ReactingBody::Block,
@@ -503,27 +510,40 @@ fn a_full_pool_reuses_the_ended_scripts_place_on_the_next_frame_after_restore() 
             inside: Inside::HoldsNoPlace,
         }),
         look: Look::default(),
-    };
-    let base = solid(0x052);
-    let ended_cell = RoomCell {
-        mark: block.mark.clone(),
-        ..base
-    };
-    let mut live = State {
-        cells: RoomCells::new(2, Vec::from([ended_cell, block])).expect("a whole row"),
-        places: Places(core::array::from_fn(|_| Place::OtherPart)),
-        screens: screens(),
-    };
-    let freed = PlaceNumber::new(17).expect("a place inside the pool");
-    PlaceSeed::new(freed, Place::Running(ending.clone())).install(&mut live.places);
-    let mut restored = round_trip(live.clone());
-    assert_eq!(restored, live);
+    }
+}
 
+fn ended_crumble(reaction: ReactionName) -> Running {
+    Running {
+        reaction,
+        script: Script::Broken,
+        grows_back_as: None,
+        cell: Cell { x: 0, y: 0 },
+        cursor: Cursor {
+            at: At::Before(StepIndex(0)),
+            hold: Frames::ONE,
+            counter: None,
+        },
+    }
+}
+
+fn crumble_room(cells: [RoomCell; 2], freed: PlaceNumber, occupant: Place) -> State {
+    let mut places = Places(core::array::from_fn(|_| Place::OtherPart));
+    PlaceSeed::new(freed, occupant).install(&mut places);
+    State {
+        cells: RoomCells::new(2, Vec::from(cells)).expect("a whole row"),
+        places,
+        screens: screens(),
+    }
+}
+
+fn touch_down(state: &mut State, content: &RoomContent, target: Cell) -> Report {
+    let requests = [Request::Meets {
+        cell: target,
+        meeting: Meeting::Touch(Way::Move(Heading::Down)),
+    }];
     let frame = Frame {
-        requests: &[Request::Meets {
-            cell: target,
-            meeting: Meeting::Touch(Way::Move(Heading::Down)),
-        }],
+        requests: &requests,
         moving: Set::default(),
         run: Run::Runs,
         view: View(Pair { x: 0, y: 0 }),
@@ -532,42 +552,82 @@ fn a_full_pool_reuses_the_ended_scripts_place_on_the_next_frame_after_restore() 
             draws: Vec::new(),
         },
     };
-    let rules = Rules::default();
-    let step = |state: &mut State| state.step(&rules, &content, frame).expect("a valid frame");
+    state
+        .step(&Rules::default(), content, frame)
+        .expect("a valid frame")
+}
 
-    let mut expected = live.clone();
-    PlaceSeed::new(freed, Place::Free).install(&mut expected.places);
-    let refused_start = step(&mut live);
-    assert_eq!(
-        refused_start,
-        Report {
-            answers: vec![Answer::Air],
-            ..Report::default()
+struct Twins {
+    live: State,
+    restored: State,
+    content: RoomContent,
+    target: Cell,
+}
+
+impl Twins {
+    fn restored(live: State, content: RoomContent, target: Cell) -> Self {
+        let restored = round_trip(live.clone());
+        assert_eq!(restored, live);
+        Self {
+            live,
+            restored,
+            content,
+            target,
         }
-    );
-    assert_eq!(step(&mut restored), refused_start);
-    assert_eq!(live, expected);
-    assert_eq!(restored, expected);
+    }
 
-    let cell = expected.cells.get_mut(target).expect("the requested block");
-    cell.kind = CellKind::Solid;
-    cell.look = Look::unflipped(whole_picture);
+    fn touch(&mut self, answer: Answer, expected: &State) {
+        let report = touch_down(&mut self.live, &self.content, self.target);
+        assert_eq!(
+            report,
+            Report {
+                answers: vec![answer],
+                ..Report::default()
+            }
+        );
+        assert_eq!(
+            touch_down(&mut self.restored, &self.content, self.target),
+            report
+        );
+        assert_eq!(&self.live, expected);
+        assert_eq!(&self.restored, expected);
+    }
+}
+
+#[test]
+fn a_full_pool_reuses_the_ended_scripts_place_on_the_next_frame_after_restore() {
+    let target = Cell { x: 1, y: 0 };
+    let name = ReactionName("crumble".into());
+    let whole_picture = Picture::new(0x052).expect("the whole picture");
+    let content = crumble_content(name.clone(), whole_picture);
+    let ending = ended_crumble(name.clone());
+    let block = touch_block(name);
+    let ended_cell = RoomCell {
+        mark: block.mark.clone(),
+        ..solid(0x052)
+    };
+    let grown = RoomCell {
+        kind: CellKind::Solid,
+        look: Look::unflipped(whole_picture),
+        ..block.clone()
+    };
+    let freed = PlaceNumber::new(17).expect("a place inside the pool");
+    let live = crumble_room(
+        [ended_cell.clone(), block.clone()],
+        freed,
+        Place::Running(ending.clone()),
+    );
+    let mut twins = Twins::restored(live, content, target);
+
+    let refused = crumble_room([ended_cell.clone(), block], freed, Place::Free);
+    twins.touch(Answer::Air, &refused);
+
     let started = Running {
         cell: target,
         ..ending
     };
-    PlaceSeed::new(freed, Place::Running(started)).install(&mut expected.places);
-    let accepted_start = step(&mut live);
-    assert_eq!(
-        accepted_start,
-        Report {
-            answers: vec![Answer::Solid],
-            ..Report::default()
-        }
-    );
-    assert_eq!(step(&mut restored), accepted_start);
-    assert_eq!(live, expected);
-    assert_eq!(restored, expected);
+    let accepted = crumble_room([ended_cell, grown], freed, Place::Running(started));
+    twins.touch(Answer::Solid, &accepted);
 }
 
 #[test]
@@ -728,10 +788,12 @@ fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
                 family,
                 whole_look: None,
                 first_wait: Frames::ONE,
-                scripts: enum_map! {
-                    Script::Broken => Program(signals.iter().copied().map(Step::Signal).collect()),
-                    Script::Revealed | Script::Touched => Program(Vec::new()),
-                },
+                scripts: Scripts {
+                    broken: signals.iter().copied().map(Step::Signal).collect(),
+                    revealed: Vec::new(),
+                    touched: Vec::new(),
+                }
+                .programs(),
             },
         );
         let running = Running {
