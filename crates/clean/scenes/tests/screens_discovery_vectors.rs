@@ -312,17 +312,17 @@ impl Names {
 }
 
 fn named_offer(name: &str) -> EffectOffer {
-    let Some(sound) = SOUND_NAMES.iter().find(|sound| sound.label == name) else {
-        panic!("unknown sound {name}");
-    };
-    sound.offer
+    match SOUND_NAMES.iter().find(|sound| sound.label == name) {
+        Some(sound) => sound.offer,
+        None => panic!("unknown sound {name}"),
+    }
 }
 
 fn sound_name(offer: EffectOffer) -> String {
-    let Some(sound) = SOUND_NAMES.iter().find(|sound| sound.offer == offer) else {
-        panic!("unexpected offer {offer:?}");
-    };
-    sound.label.to_owned()
+    match SOUND_NAMES.iter().find(|sound| sound.offer == offer) {
+        Some(sound) => sound.label.to_owned(),
+        None => panic!("unexpected offer {offer:?}"),
+    }
 }
 
 fn index_of(names: &mut Vec<String>, name: &str) -> u16 {

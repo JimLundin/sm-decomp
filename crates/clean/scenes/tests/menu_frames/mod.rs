@@ -15,11 +15,9 @@ fn buttons(names: Option<&Vec<String>>) -> Set<ControllerButton> {
     names
         .into_iter()
         .flatten()
-        .map(|name| {
-            let Some(button) = ControllerButton::from_name(name) else {
-                panic!("unknown button {name}");
-            };
-            button
+        .map(|name| match ControllerButton::from_name(name) {
+            Some(button) => button,
+            None => panic!("unknown button {name}"),
         })
         .collect()
 }
