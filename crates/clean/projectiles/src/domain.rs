@@ -61,6 +61,10 @@ impl ShotCooldown {
             .cast_unsigned();
     }
 
+    pub(crate) const fn hold(&mut self, frames: u16) {
+        self.0 = frames;
+    }
+
     pub(crate) const fn is_ready(self) -> bool {
         let [low, _] = self.0.to_le_bytes();
         low == 0
@@ -68,7 +72,7 @@ impl ShotCooldown {
 
     pub(crate) const fn cap_burst_cooldown(&mut self) {
         if !types::below(self.0, BURST_COOLDOWN_LIMIT) {
-            *self = Self(BURST_COOLDOWN_CAP);
+            self.0 = BURST_COOLDOWN_CAP;
         }
     }
 }

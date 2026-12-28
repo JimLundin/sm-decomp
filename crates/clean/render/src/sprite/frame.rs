@@ -210,19 +210,15 @@ fn draw_pieces(
     index: SpriteRequestIndex,
     request: &SpriteDrawRequest<'_>,
 ) -> SpriteRequestOutcome {
-    let mut clipped = 0_u16;
-
-    let mut written = 0_u16;
-    let mut capped = 0_u16;
-    let mut refused = 0_u16;
+    let mut tally = PieceTally::default();
     for (number, piece) in request.figure.pieces().iter().enumerate() {
         let Some(decoded) = spot(request.clip, request.place, piece) else {
-            clipped = clipped.strict_add(1);
+            tally.clip_one();
             continue;
         };
         match drawing.used.place(drawing.rules, request.placing) {
             Ok(Some(placement)) => {
-                written = written.strict_add(1);
+                tally.write_one();
                 drawing.writes.push(SpritePlacedPiece {
                     request: index,
                     piece: SpritePieceIndex(number),
@@ -232,14 +228,44 @@ fn draw_pieces(
                     look: piece.look.resolved(request.art_base, request.colours),
                 });
             }
-            Ok(None) => capped = capped.strict_add(1),
-            Err(PastTheReach) => refused = refused.strict_add(1),
+            Ok(None) => tally.cap_one(),
+            Err(PastTheReach) => tally.refuse_one(),
         }
     }
-    SpriteRequestOutcome::Admitted {
-        clipped: Pieces(clipped),
-        written: Pieces(written),
-        capped: Pieces(capped),
-        refused: Pieces(refused),
+    tally.outcome()
+}
+
+#[derive(Default)]
+struct PieceTally {
+    clipped: u16,
+    written: u16,
+    capped: u16,
+    refused: u16,
+}
+
+impl PieceTally {
+    const fn clip_one(&mut self) {
+        self.clipped = self.clipped.strict_add(1);
+    }
+
+    const fn write_one(&mut self) {
+        self.written = self.written.strict_add(1);
+    }
+
+    const fn cap_one(&mut self) {
+        self.capped = self.capped.strict_add(1);
+    }
+
+    const fn refuse_one(&mut self) {
+        self.refused = self.refused.strict_add(1);
+    }
+
+    const fn outcome(self) -> SpriteRequestOutcome {
+        SpriteRequestOutcome::Admitted {
+            clipped: Pieces(self.clipped),
+            written: Pieces(self.written),
+            capped: Pieces(self.capped),
+            refused: Pieces(self.refused),
+        }
     }
 }

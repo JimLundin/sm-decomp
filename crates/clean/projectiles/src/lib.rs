@@ -71,8 +71,8 @@ impl FixedPosition {
         PixelFraction(u16::from_be_bytes([a, b]))
     }
     #[must_use]
-    pub fn from_parts(integer: u16, PixelFraction(fraction): PixelFraction) -> Self {
-        Self((u32::from(integer) << PIXEL_BITS) | u32::from(fraction))
+    pub fn from_parts(integer: u16, fraction: PixelFraction) -> Self {
+        Self(position_word(integer, fraction))
     }
     pub fn move_by(&mut self, speed: BeamSpeed) {
         let BeamSpeed(signed_step) = speed;
@@ -82,7 +82,7 @@ impl FixedPosition {
         let whole_step = i16::from(i8::from_be_bytes([high_step]))
             .strict_add(fraction.carry.bit().cast_signed());
         let integer = add_words(self.integer(), whole_step.cast_unsigned());
-        *self = Self::from_parts(integer.value.get(), PixelFraction(fraction.value.get()));
+        self.0 = position_word(integer.value.get(), PixelFraction(fraction.value.get()));
     }
     fn without_fraction(self) -> Self {
         Self::from_parts(self.integer(), PixelFraction(0))
@@ -91,8 +91,11 @@ impl FixedPosition {
         let integer = add_words(self.integer(), amount.cast_unsigned())
             .value
             .get();
-        *self = Self::from_parts(integer, self.fraction());
+        self.0 = position_word(integer, self.fraction());
     }
+}
+fn position_word(integer: u16, PixelFraction(fraction): PixelFraction) -> u32 {
+    (u32::from(integer) << PIXEL_BITS) | u32::from(fraction)
 }
 impl PixelFraction {
     const fn high_byte(self) -> u8 {
@@ -150,7 +153,7 @@ pub fn update_spacing(cooldown: &mut ShotCooldown, mode: UpdateMode, clock: Cann
     match (mode, clock) {
         (UpdateMode::ShotsOnly, _) => (),
         (UpdateMode::CannonAndShots, CannonClock::Running) => cooldown.run_down_cooldown(),
-        (UpdateMode::CannonAndShots, CannonClock::Stopped) => *cooldown = ShotCooldown(FROZEN_HOLD),
+        (UpdateMode::CannonAndShots, CannonClock::Stopped) => cooldown.hold(FROZEN_HOLD),
     }
 }
 #[must_use]
