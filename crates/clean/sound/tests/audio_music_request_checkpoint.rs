@@ -193,6 +193,16 @@ fn the_bank_checks_named_and_shared_choices_and_accepts_an_unlabelled_place() {
         [row, MusicBankRow::Shared(shared.clone())],
     )
     .unwrap();
+    check_shared_choices(&bank, unknown, &track, &shared);
+    check_place_choices(&bank, &track, first, last);
+}
+
+fn check_shared_choices(
+    bank: &MusicBank,
+    unknown: MusicTrack,
+    track: &MusicTrack,
+    shared: &MusicTrack,
+) {
     let offer = MusicRequest::usual(MusicChange::SelectedTrack(MusicTrackSelection::Shared(
         unknown,
     )));
@@ -209,8 +219,10 @@ fn the_bank_checks_named_and_shared_choices_and_accepts_an_unlabelled_place() {
         bank.prepare(offered).unwrap().selection(),
         MusicSelection::Track(shared_choice.clone())
     );
-    assert_eq!(bank.track_label(None, &shared_choice), Some(&shared));
+    assert_eq!(bank.track_label(None, &shared_choice), Some(shared));
+}
 
+fn check_place_choices(bank: &MusicBank, track: &MusicTrack, first: MusicPlace, last: MusicPlace) {
     let named = bank
         .prepare(MusicRequest::usual(MusicChange::Track(track.clone())))
         .unwrap();
@@ -220,7 +232,7 @@ fn the_bank_checks_named_and_shared_choices_and_accepts_an_unlabelled_place() {
     );
     assert_eq!(
         bank.track_label(Some(&MusicSet::TITLE), &MusicTrackSelection::Place(first)),
-        Some(&track)
+        Some(track)
     );
     let choice = MusicTrackSelection::Place(last);
     let direct = bank
@@ -309,42 +321,19 @@ fn local_track_bank(name: &MusicTrack) -> MusicBank {
     .unwrap()
 }
 
-#[test]
-fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore() {
-    let name = MusicTrack::new(Cow::Borrowed("foreign"));
-    let sender = MusicBank::from_arrays(
-        [MusicSet::TITLE, MusicSet::CERES],
-        [MusicBankRow::Shared(name.clone())],
-    )
-    .unwrap();
-    let receiver = title_bank();
-    let misclassified = local_track_bank(&name);
-    assert_ne!(sender.resolve_shared_track(&name), None);
-    assert_eq!(misclassified.resolve_shared_track(&name), None);
-    assert_eq!(receiver.resolve_set(&MusicSet::CERES), None);
+struct SelectionBanks {
+    sender: MusicBank,
+    receiver: MusicBank,
+    misclassified: MusicBank,
+}
 
-    let local = MusicTrackSelection::Place(MusicPlace::new(u16::MAX).unwrap());
-    let foreign = MusicTrackSelection::Shared(name);
-    let counting = |change| {
-        Some(ActiveMusicChange::Counting {
-            change,
-            remaining: MusicPasses::MINIMUM.into(),
-        })
-    };
-    let queued = |change| {
-        VecDeque::from([WaitingMusicChange {
-            change,
-            delay: MusicPasses::MINIMUM,
-        }])
-    };
-    let valid = MusicRequestCheckpoint {
-        set: Some(MusicSet::TITLE),
-        track: MusicHeard::Track(local.clone()),
-        active: counting(MusicSelection::Track(local.clone())),
-        waiting: queued(MusicSelection::Track(local)),
-        ..MusicRequestState::POWER_ON.into()
-    };
-    let check = |checkpoint, expected: Result<(), MusicOfferError>| {
+impl SelectionBanks {
+    fn check(&self, checkpoint: MusicRequestCheckpoint, expected: Result<(), MusicOfferError>) {
+        let Self {
+            sender,
+            receiver,
+            misclassified,
+        } = self;
         let state = sender
             .restore(checkpoint)
             .expect("valid in the sending bank");
@@ -358,53 +347,117 @@ fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore(
         let failure = expected.map_err(MusicCheckpointError::Selection);
         assert_eq!(receiver.restore(restored.clone()).map(|_| ()), failure);
         assert_eq!(misclassified.restore(restored).map(|_| ()), failure);
-    };
-    check(valid.clone(), Ok(()));
-    for (checkpoint, expected) in [
-        (
-            MusicRequestCheckpoint {
+    }
+}
+
+fn counting(change: MusicSelection) -> ActiveMusicChange {
+    ActiveMusicChange::Counting {
+        change,
+        remaining: MusicPasses::MINIMUM.into(),
+    }
+}
+
+fn queued(change: MusicSelection) -> VecDeque<WaitingMusicChange> {
+    VecDeque::from([WaitingMusicChange {
+        change,
+        delay: MusicPasses::MINIMUM,
+    }])
+}
+
+struct RejectedCheckpoint {
+    checkpoint: MusicRequestCheckpoint,
+    error: MusicOfferError,
+}
+
+fn foreign_current(
+    valid: &MusicRequestCheckpoint,
+    foreign: &MusicTrackSelection,
+) -> [RejectedCheckpoint; 2] {
+    [
+        RejectedCheckpoint {
+            checkpoint: MusicRequestCheckpoint {
                 set: Some(MusicSet::CERES),
                 ..valid.clone()
             },
-            MusicOfferError::UnknownSet,
-        ),
-        (
-            MusicRequestCheckpoint {
+            error: MusicOfferError::UnknownSet,
+        },
+        RejectedCheckpoint {
+            checkpoint: MusicRequestCheckpoint {
                 track: MusicHeard::Track(foreign.clone()),
                 ..valid.clone()
             },
-            MusicOfferError::UnknownTrack,
-        ),
-        (
-            MusicRequestCheckpoint {
-                active: counting(MusicSelection::Set(MusicSet::CERES)),
+            error: MusicOfferError::UnknownTrack,
+        },
+    ]
+}
+
+fn foreign_changes(
+    valid: &MusicRequestCheckpoint,
+    foreign: &MusicTrackSelection,
+) -> [RejectedCheckpoint; 4] {
+    [
+        RejectedCheckpoint {
+            checkpoint: MusicRequestCheckpoint {
+                active: Some(counting(MusicSelection::Set(MusicSet::CERES))),
                 ..valid.clone()
             },
-            MusicOfferError::UnknownSet,
-        ),
-        (
-            MusicRequestCheckpoint {
-                active: counting(MusicSelection::Track(foreign.clone())),
+            error: MusicOfferError::UnknownSet,
+        },
+        RejectedCheckpoint {
+            checkpoint: MusicRequestCheckpoint {
+                active: Some(counting(MusicSelection::Track(foreign.clone()))),
                 ..valid.clone()
             },
-            MusicOfferError::UnknownTrack,
-        ),
-        (
-            MusicRequestCheckpoint {
+            error: MusicOfferError::UnknownTrack,
+        },
+        RejectedCheckpoint {
+            checkpoint: MusicRequestCheckpoint {
                 waiting: queued(MusicSelection::Set(MusicSet::CERES)),
                 ..valid.clone()
             },
-            MusicOfferError::UnknownSet,
-        ),
-        (
-            MusicRequestCheckpoint {
-                waiting: queued(MusicSelection::Track(foreign)),
-                ..valid
+            error: MusicOfferError::UnknownSet,
+        },
+        RejectedCheckpoint {
+            checkpoint: MusicRequestCheckpoint {
+                waiting: queued(MusicSelection::Track(foreign.clone())),
+                ..valid.clone()
             },
-            MusicOfferError::UnknownTrack,
-        ),
-    ] {
-        check(checkpoint, Err(expected));
+            error: MusicOfferError::UnknownTrack,
+        },
+    ]
+}
+
+#[test]
+fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore() {
+    let name = MusicTrack::new(Cow::Borrowed("foreign"));
+    let banks = SelectionBanks {
+        sender: MusicBank::from_arrays(
+            [MusicSet::TITLE, MusicSet::CERES],
+            [MusicBankRow::Shared(name.clone())],
+        )
+        .unwrap(),
+        receiver: title_bank(),
+        misclassified: local_track_bank(&name),
+    };
+    assert_ne!(banks.sender.resolve_shared_track(&name), None);
+    assert_eq!(banks.misclassified.resolve_shared_track(&name), None);
+    assert_eq!(banks.receiver.resolve_set(&MusicSet::CERES), None);
+
+    let local = MusicTrackSelection::Place(MusicPlace::new(u16::MAX).unwrap());
+    let foreign = MusicTrackSelection::Shared(name);
+    let valid = MusicRequestCheckpoint {
+        set: Some(MusicSet::TITLE),
+        track: MusicHeard::Track(local.clone()),
+        active: Some(counting(MusicSelection::Track(local.clone()))),
+        waiting: queued(MusicSelection::Track(local)),
+        ..MusicRequestState::POWER_ON.into()
+    };
+    banks.check(valid.clone(), Ok(()));
+    for RejectedCheckpoint { checkpoint, error } in foreign_current(&valid, &foreign)
+        .into_iter()
+        .chain(foreign_changes(&valid, &foreign))
+    {
+        banks.check(checkpoint, Err(error));
     }
 }
 
