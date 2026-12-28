@@ -878,9 +878,10 @@ impl<'a, W: World> UpdatePass<'a, W> {
         Ok(())
     }
     fn fly_missile(&mut self, state: &mut State, slot: ShotSlot) -> ContactResult<(), W> {
-        let projectile = &mut state.slots[slot];
-        let (ShotState::Flying { body, .. }, Some(missile)) = (&mut *projectile, self.missile)
-        else {
+        let Some(missile) = self.missile else {
+            return Ok(());
+        };
+        let ShotState::Flying { body, .. } = &mut state.slots[slot] else {
             return Ok(());
         };
         self.events
@@ -898,7 +899,11 @@ impl<'a, W: World> UpdatePass<'a, W> {
                 })?
                 == ContactResponse::Blocks
         {
-            let _ = missile_burst(projectile, &mut state.cooldown, missile.impact_clip);
+            let _ = missile_burst(
+                &mut state.slots[slot],
+                &mut state.cooldown,
+                missile.impact_clip,
+            );
         }
         Ok(())
     }
