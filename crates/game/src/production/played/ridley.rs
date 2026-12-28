@@ -12,26 +12,7 @@ pub(super) fn run(
     content: &Content,
     rules: &Rules,
 ) -> Result<RidleyRun, Fault> {
-    match ridley.phase {
-        RidleyPhase::Attacking(_) => return Err(Fault::Actor(ActorFault::RIDLEY_ATTACKS)),
-        RidleyPhase::FakeRetreat => return Err(Fault::Actor(ActorFault::RIDLEY_GIVES_UP)),
-        RidleyPhase::Getaway(
-            actors::bosses::ridley::getaway::progress::GetawayState::WarningReady,
-        ) => {
-            return Err(Fault::Actor(ActorFault::WARNING_STATE));
-        }
-        RidleyPhase::Getaway(_)
-        | RidleyPhase::Awake
-        | RidleyPhase::BodyFading { .. }
-        | RidleyPhase::EyeFading { .. }
-        | RidleyPhase::Holding
-        | RidleyPhase::Retreating
-        | RidleyPhase::CoastingAbove(_)
-        | RidleyPhase::InFlight(_)
-        | RidleyPhase::ReadyToRoar { .. }
-        | RidleyPhase::Roaring { .. }
-        | RidleyPhase::Waiting { .. } => {}
-    }
+    runs_in(&ridley.phase)?;
     let run = ridley.run(
         frame,
         RidleySetup {
@@ -44,6 +25,27 @@ pub(super) fn run(
         Err(Fault::Actor(ActorFault::RIDLEY_GIVES_UP))
     } else {
         Ok(run)
+    }
+}
+
+const fn runs_in(phase: &RidleyPhase) -> Result<(), Fault> {
+    match phase {
+        RidleyPhase::Attacking(_) => Err(Fault::Actor(ActorFault::RIDLEY_ATTACKS)),
+        RidleyPhase::FakeRetreat => Err(Fault::Actor(ActorFault::RIDLEY_GIVES_UP)),
+        RidleyPhase::Getaway(
+            actors::bosses::ridley::getaway::progress::GetawayState::WarningReady,
+        ) => Err(Fault::Actor(ActorFault::WARNING_STATE)),
+        RidleyPhase::Getaway(_)
+        | RidleyPhase::Awake
+        | RidleyPhase::BodyFading { .. }
+        | RidleyPhase::EyeFading { .. }
+        | RidleyPhase::Holding
+        | RidleyPhase::Retreating
+        | RidleyPhase::CoastingAbove(_)
+        | RidleyPhase::InFlight(_)
+        | RidleyPhase::ReadyToRoar { .. }
+        | RidleyPhase::Roaring { .. }
+        | RidleyPhase::Waiting { .. } => Ok(()),
     }
 }
 

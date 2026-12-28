@@ -345,9 +345,17 @@ impl super::State {
         tiles: &mut PassageTiles<'_>,
         work: super::ShaftBackground,
     ) -> Result<(), Fault> {
-        if !self.passage.room.entry.view.affine() {
-            return Ok(());
+        if self.passage.room.entry.view.affine() {
+            self.advance_room_tiles(tiles, work)?;
         }
+        Ok(())
+    }
+
+    fn advance_room_tiles(
+        &mut self,
+        tiles: &mut PassageTiles<'_>,
+        work: super::ShaftBackground,
+    ) -> Result<(), Fault> {
         let mut background = self.room_tiles;
         background.advance(work);
         if background != self.room_tiles {
@@ -368,9 +376,7 @@ impl super::State {
         (content, rules): (&Content, &Rules),
     ) -> Result<(), Fault> {
         let ready = self.next_room(through, (progress, content), (&self.palette, clock.random))?;
-        if matches!(&ready.loaded.arrival.completion, Some(reply) if reply.pending_draws != 0) {
-            return Err(Fault::FamiliesDrawAtSeed);
-        }
+        ready.drawn_at_seed()?;
         let mut enemies = super::station::Enemies::none(self.quake);
         let InstalledPassage { taken, palette, .. } = self.passage.install(
             ready,
@@ -493,6 +499,17 @@ struct InstalledPassage {
 struct PassageArrival {
     loaded: LoadedRoom,
     enemy_tiles: Vec<data::assets::actors::DoorEnemyTiles>,
+}
+
+impl PassageArrival {
+    const fn drawn_at_seed(&self) -> Result<(), Fault> {
+        if matches!(self.loaded.arrival.completion.as_ref(), Some(reply) if reply.pending_draws != 0)
+        {
+            Err(Fault::FamiliesDrawAtSeed)
+        } else {
+            Ok(())
+        }
+    }
 }
 
 impl State {

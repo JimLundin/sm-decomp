@@ -36,14 +36,15 @@ pub(super) fn passage_fade(doors: &Doors) -> Result<Option<PassageFade>, LightsF
         &Doors::Passing(Passage {
             phase: Phase::Darkening(t),
             ..
-        }) => PassageFade::darkening(frame(t)?),
+        }) => Some(PassageFade::darkening(frame(t)?)),
         &Doors::Passing(Passage {
             phase: Phase::Brightening(t),
             ..
-        }) => PassageFade::brightening(frame(t)?),
-        Doors::Play | Doors::Passing(_) => return Ok(None),
+        }) => Some(PassageFade::brightening(frame(t)?)),
+        Doors::Play | Doors::Passing(_) => None,
     };
-    fade.map(Some).ok_or(LightsFault::FadeSteps)
+    fade.map(|steps| steps.ok_or(LightsFault::FadeSteps))
+        .transpose()
 }
 
 pub fn show(
