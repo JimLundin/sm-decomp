@@ -55,15 +55,15 @@ fn demo_entry(rom: Lorom<'_>, address: RomAddress) -> Result<DemoEntry, Outcome>
     let bytes = rom
         .read(address, 6)
         .map_err(|_| data_failure(None, "demo controls ROM"))?;
-    let ([duration, buttons, presses], _) = bytes.as_chunks::<2>() else {
+    let (&[duration, buttons, presses], _) = bytes.as_chunks::<2>() else {
         return Err(data_failure(None, "demo control entry"));
     };
-    let frames = usize::from(u16::from_le_bytes(*duration));
+    let frames = usize::from(u16::from_le_bytes(duration));
     if (1..=256).contains(&frames) {
         Ok(DemoEntry {
             first: Buttons {
-                held: u16::from_le_bytes(*buttons),
-                fresh: u16::from_le_bytes(*presses),
+                held: u16::from_le_bytes(buttons),
+                fresh: u16::from_le_bytes(presses),
             },
             duration: frames,
         })
