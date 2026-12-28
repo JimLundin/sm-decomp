@@ -93,15 +93,19 @@ enum Control {
 }
 
 fn buttons(controls: &[Control]) -> Buttons {
-    controls.iter().fold(Buttons::default(), |held, control| {
-        let press = match control {
-            Control::Left => button::LEFT,
-            Control::Right => button::RIGHT,
-            Control::B => button::RUN,
-            Control::X => button::SHOOT,
-        };
-        held.union(press)
-    })
+    controls
+        .iter()
+        .map(press)
+        .fold(Buttons::default(), Buttons::union)
+}
+
+const fn press(control: &Control) -> Buttons {
+    match control {
+        Control::Left => button::LEFT,
+        Control::Right => button::RIGHT,
+        Control::B => button::RUN,
+        Control::X => button::SHOOT,
+    }
 }
 
 impl Actor {
@@ -195,15 +199,17 @@ struct File {
     _cases: vector_file::NonEmpty<Vector>,
 }
 
+fn has_mixed_kinds(case: &RoomCase) -> bool {
+    case.before
+        .cells
+        .array_windows::<2>()
+        .any(|[left, right]| left.kind != right.kind)
+}
+
 #[test]
 fn some_vector_holds_cells_of_different_kinds() {
     let vectors = vectors();
-    let mixed = room_vectors(&vectors).position(|case| {
-        case.before
-            .cells
-            .array_windows::<2>()
-            .any(|[left, right]| left.kind != right.kind)
-    });
+    let mixed = room_vectors(&vectors).position(has_mixed_kinds);
     assert_ne!(mixed, None, "no vector's cells differ in kind");
 }
 

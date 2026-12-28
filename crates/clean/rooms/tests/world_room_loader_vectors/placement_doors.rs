@@ -30,14 +30,9 @@ pub(crate) fn program() -> DoorProgram {
     .expect("the population fixture has admitted door entrances")
 }
 
-fn append<const N: usize>(
-    rows: &mut Vec<Row>,
-    part: impl FnOnce([StepIndex; N]) -> [Row; N],
-) -> [StepIndex; N] {
+fn next_indices<const N: usize>(rows: &[Row]) -> [StepIndex; N] {
     let start = rows.len();
-    let indices = core::array::from_fn(|index| StepIndex(start.strict_add(index)));
-    rows.extend(part(indices));
-    indices
+    core::array::from_fn(|index| StepIndex(start.strict_add(index)))
 }
 
 const QUARTERS: [Quarter; 4] = [
@@ -54,83 +49,81 @@ struct OrdinaryDoorEntries {
 
 fn ordinary(rows: &mut Vec<Row>, variant: DoorVariant) -> OrdinaryDoorEntries {
     let show = |phase| invisible(variant, phase, DoorHold::Poll(Frames::ONE));
-    let slide = |phase| invisible(variant, phase, DoorHold::Slide(Frames::ONE));
-    let [entry, _, closed, ..] = append::<16>(
-        rows,
-        |[_, _, closed, _, cue, _, _, _, _, open, _, closing, ..]| {
-            let [opening_1, opening_2, opening_3, opening_4] =
-                QUARTERS.map(|quarter| slide(Phase::Opening(quarter)));
-            let [closing_1, closing_2, closing_3, closing_4] =
-                QUARTERS.map(|quarter| slide(Phase::Closing(quarter)));
-            [
-                show(Phase::Starting),
-                choice(DoorCondition::SamusNear, open, closed),
-                show(Phase::Closed),
-                choice(DoorCondition::SamusNear, cue, closed),
-                Step::Signal(OpeningSound),
-                opening_1,
-                opening_2,
-                opening_3,
-                opening_4,
-                show(Phase::Open),
-                choice(DoorCondition::SamusNear, open, closing),
-                closing_1,
-                closing_2,
-                closing_3,
-                closing_4,
-                Step::Goto(closed),
-            ]
-        },
-    );
+    let [entry, _, closed, _, cue, _, _, _, _, open, _, closing, ..] = next_indices::<16>(rows);
+    let [opening_1, opening_2, opening_3, opening_4] =
+        QUARTERS.map(|quarter| sliding(variant, Phase::Opening(quarter)));
+    let [closing_1, closing_2, closing_3, closing_4] =
+        QUARTERS.map(|quarter| sliding(variant, Phase::Closing(quarter)));
+    rows.extend([
+        show(Phase::Starting),
+        choice(DoorCondition::SamusNear, open, closed),
+        show(Phase::Closed),
+        choice(DoorCondition::SamusNear, cue, closed),
+        Step::Signal(OpeningSound),
+        opening_1,
+        opening_2,
+        opening_3,
+        opening_4,
+        show(Phase::Open),
+        choice(DoorCondition::SamusNear, open, closing),
+        closing_1,
+        closing_2,
+        closing_3,
+        closing_4,
+        Step::Goto(closed),
+    ]);
     OrdinaryDoorEntries { entry, closed }
 }
 
 fn shaft(rows: &mut Vec<Row>, ordinary_left: StepIndex) -> StepIndex {
-    let [entry, ..] = append(rows, |[_, wall, _]| {
-        [
-            choice(DoorCondition::RidleyHasFled, wall, ordinary_left),
-            fixed(DoorVariant::ShaftDoor, Phase::Wall),
-            Step::Goto(wall),
-        ]
-    });
+    let [entry, wall, _] = next_indices(rows);
+    rows.extend([
+        choice(DoorCondition::RidleyHasFled, wall, ordinary_left),
+        fixed(DoorVariant::ShaftDoor, Phase::Wall),
+        Step::Goto(wall),
+    ]);
     entry
 }
 
 fn ridley(rows: &mut Vec<Row>, ordinary_closed: StepIndex) -> StepIndex {
     let variant = DoorVariant::RidleyDoor;
-    let [slam_1, slam_2, slam_3, slam_4] = QUARTERS.map(|quarter| {
-        invisible(
-            variant,
-            Phase::Slamming(quarter),
-            DoorHold::Slam(Frames::ONE),
-        )
-    });
-    let [entry, ..] = append(rows, |[_, _, _, _, _, _, locked, _]| {
-        [
-            fixed(variant, Phase::Lingering),
-            slam_1,
-            slam_2,
-            slam_3,
-            slam_4,
-            fixed(variant, Phase::Slammed),
-            fixed(variant, Phase::Locked),
-            choice(DoorCondition::RidleyDefeated, ordinary_closed, locked),
-        ]
-    });
+    let [slam_1, slam_2, slam_3, slam_4] = QUARTERS.map(|quarter| slamming(variant, quarter));
+    let [entry, _, _, _, _, _, locked, _] = next_indices(rows);
+    rows.extend([
+        fixed(variant, Phase::Lingering),
+        slam_1,
+        slam_2,
+        slam_3,
+        slam_4,
+        fixed(variant, Phase::Slammed),
+        fixed(variant, Phase::Locked),
+        choice(DoorCondition::RidleyDefeated, ordinary_closed, locked),
+    ]);
     entry
 }
 
 fn wall(rows: &mut Vec<Row>, variant: DoorVariant) -> StepIndex {
-    let [entry, ..] = append(rows, |[entry, standing, _, unseen, _]| {
-        [
-            choice(DoorCondition::Getaway, standing, unseen),
-            fixed(variant, Phase::Standing),
-            Step::Goto(entry),
-            fixed(variant, Phase::Unseen),
-            Step::Goto(entry),
-        ]
-    });
+    let [entry, standing, _, unseen, _] = next_indices(rows);
+    rows.extend([
+        choice(DoorCondition::Getaway, standing, unseen),
+        fixed(variant, Phase::Standing),
+        Step::Goto(entry),
+        fixed(variant, Phase::Unseen),
+        Step::Goto(entry),
+    ]);
     entry
+}
+
+fn sliding(variant: DoorVariant, phase: Phase) -> Row {
+    invisible(variant, phase, DoorHold::Slide(Frames::ONE))
+}
+
+fn slamming(variant: DoorVariant, quarter: Quarter) -> Row {
+    invisible(
+        variant,
+        Phase::Slamming(quarter),
+        DoorHold::Slam(Frames::ONE),
+    )
 }
 
 fn fixed(variant: DoorVariant, phase: Phase) -> Row {
