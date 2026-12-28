@@ -46,7 +46,7 @@ fn load<T: serde::de::DeserializeOwned>(
         .map(&number)
         .ok_or_else(|| data_failure(None, "empty scoped shot fixture"))?;
     let covers = if case.inputs == InputProvider::PrecedingCutWeaponsContactInputs {
-        first <= *window.cuts.start() && end >= *window.cuts.end()
+        &first <= window.cuts.start() && &end >= window.cuts.end()
     } else {
         window.cuts == (first..=end)
     };

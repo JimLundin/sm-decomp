@@ -262,10 +262,10 @@ impl ActualReader {
                 super::played::intro::indexed::actual(production, report.as_deref())
             }
             (
-                Self::IntroRooms { missiles },
+                &Self::IntroRooms { missiles },
                 InputReader::IntroRooms(_),
                 SceneOutputs::IntroRooms(_),
-            ) => super::intro_rooms::actual(production, *missiles),
+            ) => super::intro_rooms::actual(production, missiles),
             (
                 Self::Flashback,
                 InputReader::Flashback(flashback_inputs),
@@ -287,8 +287,8 @@ impl ActualReader {
             (Self::StandingBody, InputReader::Blackout(_), SceneOutputs::Blackout(out)) => {
                 super::blackout::standing::actual(production, &out)
             }
-            (Self::Blackout(entry), InputReader::Blackout(_), SceneOutputs::Blackout(out)) => {
-                super::blackout::actual(production, &out, *entry)
+            (&Self::Blackout(entry), InputReader::Blackout(_), SceneOutputs::Blackout(out)) => {
+                super::blackout::actual(production, &out, entry)
             }
             _ => Err(data_failure(Some(cut), "selected scene output")),
         }
@@ -316,7 +316,7 @@ impl ActualReader {
             (Self::MovementTouchdown(retained), InputReader::MovementTouchdown(_), bus) => {
                 let touchdown_outputs = Box::new(super::movement_touchdown::outputs(bus, cut)?);
                 let fields = super::movement_touchdown::actual(production, &touchdown_outputs)?;
-                *retained = Some(touchdown_outputs);
+                let _ = retained.replace(touchdown_outputs);
                 Ok(fields)
             }
             (Self::SenderOffer(group, observed), InputReader::SenderOffer(_), bus) => {
@@ -333,7 +333,7 @@ impl ActualReader {
                     .movement
                     .ok_or_else(|| data_failure(Some(cut), "native search movement output"))?;
                 let fields = super::touched_cells::actual(&recorded_outputs)?;
-                *retained = Some(Box::new(recorded_outputs));
+                let _ = retained.replace(Box::new(recorded_outputs));
                 Ok(fields)
             }
             (Self::Recorded(actual), InputReader::Recorded(_), recorded) => {
@@ -365,14 +365,14 @@ impl ActualReader {
                 production,
                 &game::production::blackout::Output::default(),
             ),
-            Self::Blackout(entry) => super::blackout::actual(
+            &Self::Blackout(entry) => super::blackout::actual(
                 production,
                 &game::production::blackout::Output::default(),
-                *entry,
+                entry,
             ),
             Self::LandingSite => super::landing_site::actual(production),
-            Self::IntroRooms { missiles } => super::intro_rooms::actual(production, *missiles),
-            Self::SenderOffer(group, _) => super::sender_offer::actual(production, *group),
+            &Self::IntroRooms { missiles } => super::intro_rooms::actual(production, missiles),
+            &Self::SenderOffer(group, _) => super::sender_offer::actual(production, group),
             Self::MovementTouchdown(_) => super::movement_touchdown::initial(production),
             Self::NativeSearch(_) => super::touched_cells::initial(),
             Self::Recorded(actual) => actual.initial(production),

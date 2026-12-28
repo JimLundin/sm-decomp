@@ -397,7 +397,9 @@ fn recipe(
                 source: InputContext::ColourEffects(shared_flight.clone()),
                 actual: Actual::ColourEffects,
                 seed: scene_seed(state),
-                content: scene_content(SceneContent::Zebes(Box::new((*shared_flight).clone()))),
+                content: scene_content(SceneContent::Zebes(Box::new(
+                    shared_flight.as_ref().clone(),
+                ))),
                 rules: ProductionRules::default(),
             }
         }
@@ -596,9 +598,9 @@ impl Expected {
             ExpectedContext::ColourEffects(content) => {
                 super::colour_effects::expected(&current()?.wram, content)?
             }
-            ExpectedContext::Explosion { requested } => {
+            &ExpectedContext::Explosion { requested } => {
                 let pair = self.frames.pair(cut)?;
-                super::explosion::scoped::expected(*requested, &pair.prior, pair.current)?
+                super::explosion::scoped::expected(requested, &pair.prior, pair.current)?
             }
             ExpectedContext::Departure => super::departure::scoped::expected(&current()?)?,
         };

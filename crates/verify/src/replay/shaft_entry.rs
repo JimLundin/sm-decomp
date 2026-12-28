@@ -506,7 +506,7 @@ fn verify_slope(
             picture_source.bit5,
         )
         .map_err(|_| data_failure(None, "shaft packed slope shape"))?;
-    if *live == resolved {
+    if live == &resolved {
         Ok(())
     } else {
         Err(data_failure(None, "shaft packed slope geometry or flag"))
