@@ -190,7 +190,7 @@ pub enum EscapeContext {
 }
 
 impl Arrival {
-    pub(crate) const fn down_the_shaft(&self, escape: EscapeContext) -> bool {
+    pub(crate) const fn is_shaft_descent(&self, escape: EscapeContext) -> bool {
         matches!(
             (self.way, self.escape_route, escape),
             (

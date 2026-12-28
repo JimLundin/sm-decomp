@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use sound::{
     MusicAdmission, MusicChange, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
+    MusicTrackSelection,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,12 +23,24 @@ impl RoomMusic {
         }
     }
 
+    fn track_change(
+        &self,
+        heard: &MusicHeard,
+        track: &MusicTrackSelection,
+        current: &MusicReply,
+    ) -> Option<MusicChange> {
+        if self.set == current.set && heard == &current.track {
+            None
+        } else {
+            Some(MusicChange::SelectedTrack(track.clone()))
+        }
+    }
+
     pub(crate) fn track_request(&self, current: &MusicReply) -> Option<MusicRequest> {
         let heard = self.track.as_ref()?;
         let change = match heard {
             MusicHeard::Silence => Some(MusicChange::Silence),
-            MusicHeard::Track(_) if self.set == current.set && heard == &current.track => None,
-            MusicHeard::Track(track) => Some(MusicChange::SelectedTrack(track.clone())),
+            MusicHeard::Track(track) => self.track_change(heard, track, current),
         }?;
         Some(MusicRequest {
             change,
