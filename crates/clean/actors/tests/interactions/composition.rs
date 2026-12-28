@@ -35,14 +35,20 @@ struct Input {
     _publishes: Option<PicturePublication>,
     timer: Option<String>,
     #[serde(default)]
-    effects: Vec<(usize, String)>,
+    effects: Vec<PlacedArt>,
     overlay: Option<String>,
     dust: Option<String>,
     body: Option<String>,
     standing: Option<String>,
     #[serde(default)]
-    vents: Vec<(usize, String)>,
+    vents: Vec<PlacedArt>,
     held: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct PlacedArt {
+    at: usize,
+    art: String,
 }
 
 #[derive(Deserialize)]
@@ -83,6 +89,10 @@ fn prepared_dust(preparation: ShaftPreparation) -> DustVisit {
     }
 }
 
+fn owner_sprite(order: ShaftPictureOrder, art: Option<&str>) -> Option<ShaftContribution<&str>> {
+    Some(sprite(order, art?))
+}
+
 fn vent_sprite(position: usize, art: &str) -> Option<ShaftContribution<&str>> {
     super::shaft::station_slot(position).map(|slot| sprite(ShaftPictureOrder::Vent(slot), art))
 }
@@ -103,43 +113,32 @@ impl Input {
     }
 
     fn contributions(&self) -> impl Iterator<Item = ShaftContribution<&str>> {
-        struct OwnerRow<'a> {
-            order: ShaftPictureOrder,
-            sprite: Option<&'a str>,
-        }
-
         let overlay = self
             .overlay
             .as_deref()
             .map(|art| sprite(ShaftPictureOrder::Overlay, art));
         let owner_rows = [
-            OwnerRow {
-                order: ShaftPictureOrder::HeldBody,
-                sprite: self.held.as_deref(),
-            },
-            OwnerRow {
-                order: ShaftPictureOrder::Body(BodyChoice::Standing),
-                sprite: self.standing.as_deref(),
-            },
-            OwnerRow {
-                order: ShaftPictureOrder::Body(BodyChoice::Ordinary),
-                sprite: self.body.as_deref(),
-            },
-            OwnerRow {
-                order: ShaftPictureOrder::Countdown,
-                sprite: self.timer.as_deref(),
-            },
+            owner_sprite(ShaftPictureOrder::HeldBody, self.held.as_deref()),
+            owner_sprite(
+                ShaftPictureOrder::Body(BodyChoice::Standing),
+                self.standing.as_deref(),
+            ),
+            owner_sprite(
+                ShaftPictureOrder::Body(BodyChoice::Ordinary),
+                self.body.as_deref(),
+            ),
+            owner_sprite(ShaftPictureOrder::Countdown, self.timer.as_deref()),
         ]
         .into_iter()
-        .filter_map(|OwnerRow { order, sprite: art }| Some(sprite(order, art?)));
+        .flatten();
         let actors = self
             .vents
             .iter()
-            .filter_map(|(position, art)| vent_sprite(*position, art));
+            .filter_map(|vent| vent_sprite(vent.at, &vent.art));
         let bursts = self
             .effects
             .iter()
-            .map(|(slot, art)| effect_sprite(*slot, art));
+            .map(|effect| effect_sprite(effect.at, &effect.art));
         let dust = self.dust.as_deref().map(|art| match art {
             "horizontal-only" => ShaftContribution::HorizontalDust(art),
             _ => sprite(ShaftPictureOrder::Dust, art),
