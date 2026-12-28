@@ -201,11 +201,6 @@ enum BodyPicture {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
-    struct ComparedStrip {
-        diagnostic_name: &'static str,
-        vram_words: std::ops::Range<usize>,
-    }
-
     use super::{Run, ordinary, rows::Playback, seed_controller};
 
     let sources = super::tests::sources();
@@ -236,12 +231,8 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
             vram_words: 0x6180..0x6200,
         },
     ];
-    for ComparedStrip {
-        vram_words: range, ..
-    } in &strips
-    {
-        video.video.memory.vram.as_mut_slice()[range.clone()]
-            .copy_from_slice(&seed.vram[range.clone()]);
+    for strip in &strips {
+        strip.seed(&mut video.video, &seed);
     }
     run.production = run
         .played
@@ -254,32 +245,86 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
         })
         .map_err(|_| data_failure(Some(6), "ordinary Samus live strip seed"))?;
     let controller = seed_controller(&seed)?;
-    let mut changed = 0_usize;
-    rows.replay(
+    let changed = rows.replay(
         Playback::new(seed, controller, 7..=15),
-        (),
-        |(), turn, _| {
-            let _ = turn.advance_checked(&mut run)?;
-            let current_video = &run.view()?.video.video;
-            for ComparedStrip {
-                diagnostic_name: name,
-                vram_words: range,
-            } in &strips
-            {
-                let expected = &turn.current.vram[range.clone()];
-                let actual = &current_video.memory.vram.as_slice()[range.clone()];
-                compared_strip(turn.cut, name, expected, actual)?;
-                changed = changed
-                    .saturating_add(usize::from(&turn.previous.vram[range.clone()] != expected));
-            }
-            Ok(())
-        },
+        0_usize,
+        |changed, turn, _| strip_turn(&mut run, &strips, changed, &turn),
     )?;
     assert_ne!(changed, 0, "the native run must change a Samus strip");
     super::tests::diagnostic(&format!(
         "ORDINARY SAMUS STRIPS row={row} cuts=7..15 changed={changed} restored=9"
     ));
     Ok(())
+}
+
+#[cfg(test)]
+struct ComparedStrip {
+    diagnostic_name: &'static str,
+    vram_words: std::ops::Range<usize>,
+}
+
+#[cfg(test)]
+#[derive(PartialEq, Eq)]
+enum StripChange {
+    Changed,
+    Held,
+}
+
+#[cfg(test)]
+impl ComparedStrip {
+    fn seed(&self, video: &mut Video, seed: &FrameRecord) {
+        video
+            .memory
+            .vram
+            .as_mut_slice()
+            .get_mut(self.vram_words.clone())
+            .expect("seeded Samus strip")
+            .copy_from_slice(
+                seed.vram
+                    .get(self.vram_words.clone())
+                    .expect("native Samus strip"),
+            );
+    }
+
+    fn compare(&self, turn: &super::rows::Turn<'_>, video: &Video) -> Result<StripChange, Outcome> {
+        let expected = turn
+            .current
+            .vram
+            .get(self.vram_words.clone())
+            .expect("native Samus strip");
+        let actual = video
+            .memory
+            .vram
+            .as_slice()
+            .get(self.vram_words.clone())
+            .expect("played Samus strip");
+        compared_strip(turn.cut, self.diagnostic_name, expected, actual)?;
+        if turn.previous.vram.get(self.vram_words.clone()) == Some(expected) {
+            Ok(StripChange::Held)
+        } else {
+            Ok(StripChange::Changed)
+        }
+    }
+}
+
+#[cfg(test)]
+fn strip_turn(
+    run: &mut super::Run<'_>,
+    strips: &[ComparedStrip],
+    changed: usize,
+    turn: &super::rows::Turn<'_>,
+) -> Result<usize, Outcome> {
+    let _ = turn.advance_checked(run)?;
+    let video = &run.view()?.video.video;
+    let outcomes = strips
+        .iter()
+        .map(|strip| strip.compare(turn, video))
+        .collect::<Result<Vec<StripChange>, Outcome>>()?;
+    let count = outcomes
+        .iter()
+        .filter(|&change| change == &StripChange::Changed)
+        .count();
+    Ok(changed.saturating_add(count))
 }
 
 #[cfg(test)]
