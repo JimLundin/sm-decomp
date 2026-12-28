@@ -34,9 +34,10 @@ pub(crate) fn advance(
 }
 
 fn publish_hatch(egg: &mut Egg, hatched: Option<Egg>) -> EggTurn {
-    let was_saturated = matches!(*egg, Egg::Hatching { age: u16::MAX, .. });
-    *egg = hatched.unwrap_or(Egg::Spent);
-    match *egg {
+    let was_saturated = matches!(egg, Egg::Hatching { age: u16::MAX, .. });
+    let next = hatched.unwrap_or(Egg::Spent);
+    *egg = next;
+    match next {
         Egg::Hatching { .. } if was_saturated => EggTurn::Unchanged,
         Egg::Hatching { age, .. } => EggTurn::Hatches(age),
         Egg::Absent | Egg::Waiting | Egg::Spent => EggTurn::Opens,

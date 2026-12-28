@@ -35,7 +35,7 @@ pub(crate) fn slide(state: &mut ZebesState, scene: &ZebesScene) {
     let last_field = ZebesPicture::Stars(scene.planet.last_field);
     for (which, placed) in &mut state.pictures {
         let moved = if let Some(acceleration) = acceleration(which)
-            && let Some(motion) = *placed
+            && let Some(motion) = placed.as_ref().copied()
         {
             rise(motion, acceleration)
         } else {

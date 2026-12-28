@@ -110,26 +110,24 @@ impl TimelineHold {
 
     #[must_use]
     pub const fn remaining(self, row: StepIndex, cursor: Cursor) -> Option<u16> {
-        if cursor.counter.is_some() {
-            return None;
-        }
         let StepIndex(expected_row) = row;
         let (At::Before(StepIndex(cursor_row)) | At::On(StepIndex(cursor_row))) = cursor.at;
-        if cursor_row != expected_row {
-            return None;
-        }
-        match cursor {
-            Cursor {
-                at: At::Before(_),
-                hold,
-                ..
-            } if hold.get() == 1 => Some(self.duration()),
-            Cursor {
-                at: At::On(_),
-                hold,
-                ..
-            } if hold.get() <= self.duration() => Some(hold.get().saturating_sub(1)),
-            _ => None,
+        if cursor.counter.is_some() || cursor_row != expected_row {
+            None
+        } else {
+            match cursor {
+                Cursor {
+                    at: At::Before(_),
+                    hold,
+                    ..
+                } if hold.get() == 1 => Some(self.duration()),
+                Cursor {
+                    at: At::On(_),
+                    hold,
+                    ..
+                } if hold.get() <= self.duration() => Some(hold.get().saturating_sub(1)),
+                _ => None,
+            }
         }
     }
 

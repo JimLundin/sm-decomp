@@ -196,26 +196,28 @@ impl BurstTrack {
         &self.program
     }
 
-    pub(super) fn is_cursor_valid(&self, cursor: program::Cursor) -> bool {
-        if cursor.at == clip::START.at {
-            return cursor.counter.is_none();
-        }
-        if !clip::admits(
-            program::Cursor {
-                counter: None,
-                ..cursor
-            },
-            self.program(),
-        ) {
-            return false;
-        }
-        let Some(counter) = cursor.counter else {
-            return true;
-        };
+    fn has_repeat_after(&self, counter: program::Times) -> bool {
         matches!(
             burst_pass(self.program.steps()),
             Some(BurstPass { repeat: Some(passes), .. }) if counter < passes
         )
+    }
+
+    pub(super) fn is_cursor_valid(&self, cursor: program::Cursor) -> bool {
+        if cursor.at == clip::START.at {
+            cursor.counter.is_none()
+        } else {
+            clip::admits(
+                program::Cursor {
+                    counter: None,
+                    ..cursor
+                },
+                self.program(),
+            ) && match cursor.counter {
+                Some(counter) => self.has_repeat_after(counter),
+                None => true,
+            }
+        }
     }
 }
 

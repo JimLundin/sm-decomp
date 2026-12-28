@@ -71,20 +71,21 @@ impl SavedArrival {
     }
 
     pub fn begin(self, content: &Start, goal: Palette) -> Result<SavedArrivalBegun, Self> {
-        if !self.can_begin() {
-            return Err(self);
+        if self.can_begin() {
+            let at_the_station = Start {
+                station: CERES_ARRIVAL.station.station,
+                ..content.clone()
+            };
+            let (state, start) = a_new_game_begins(self.light, goal, &at_the_station);
+            Ok(SavedArrivalBegun {
+                state,
+                station: CERES_ARRIVAL.station,
+                start,
+                countdown: CERES_ARRIVAL.countdown,
+                run: self.start,
+            })
+        } else {
+            Err(self)
         }
-        let at_the_station = Start {
-            station: CERES_ARRIVAL.station.station,
-            ..content.clone()
-        };
-        let (state, start) = a_new_game_begins(self.light, goal, &at_the_station);
-        Ok(SavedArrivalBegun {
-            state,
-            station: CERES_ARRIVAL.station,
-            start,
-            countdown: CERES_ARRIVAL.countdown,
-            run: self.start,
-        })
     }
 }

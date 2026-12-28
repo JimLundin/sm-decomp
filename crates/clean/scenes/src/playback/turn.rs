@@ -84,15 +84,16 @@ pub fn play_turn(
     start: Option<SceneStart>,
     actor_turn: Option<TurnReadings>,
 ) -> TurnReport {
-    let mut handoffs = Vec::new();
     if let Some(initial) = start {
         *phase = initial.entered();
-        handoffs.push(initial.handoff());
     }
     let actor = actor_turn.map(|readings| play_actor_turn(phase, scene_pad, readings));
-    handoffs.extend(actor.and_then(|turn| turn.handoff));
     TurnReport {
-        handoffs,
+        handoffs: start
+            .map(SceneStart::handoff)
+            .into_iter()
+            .chain(actor.and_then(|turn| turn.handoff))
+            .collect(),
         pad: actor.and_then(|turn| turn.pad),
     }
 }

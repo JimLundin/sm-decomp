@@ -83,13 +83,14 @@ impl ExplosionScene {
         state: &ExplosionState,
     ) -> Result<Vec<SceneDrawDescription>, ExplosionRefusal> {
         if matches!(state.stage, ExplosionStage::Pending(_)) {
-            return Ok(Vec::new());
+            Ok(Vec::new())
+        } else {
+            let mut ordered = state.bursts.clone();
+            bursts::sort_frontmost_first(&mut ordered);
+            self.draws(state, &ordered)
+                .map(|draw| draw.describe())
+                .collect()
         }
-        let mut ordered = state.bursts.clone();
-        bursts::sort_frontmost_first(&mut ordered);
-        self.draws(state, &ordered)
-            .map(|draw| draw.describe())
-            .collect()
     }
 
     pub(super) fn publish_picture(

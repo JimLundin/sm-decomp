@@ -303,14 +303,12 @@ impl<Picture> CutRun<'_, Picture> {
     }
 
     fn end_scene_work(&mut self, state: &mut IntroTiming<Picture>) {
-        let IntroWork::AwaitingSceneEnd { .. } = state.work else {
-            return;
-        };
-        if let IntroWork::AwaitingSceneEnd {
-            kind,
-            frame,
-            sample,
-        } = core::mem::replace(&mut state.work, IntroWork::AtRest)
+        if matches!(state.work, IntroWork::AwaitingSceneEnd { .. })
+            && let IntroWork::AwaitingSceneEnd {
+                kind,
+                frame,
+                sample,
+            } = core::mem::replace(&mut state.work, IntroWork::AtRest)
         {
             let delivered = Delivered::before_scene_end(&frame.stage_step, kind);
             let report = frame.finish(&mut state.scene, self.script, EncounterReplies::QUIET);
@@ -351,18 +349,18 @@ impl<Picture> CutRun<'_, Picture> {
         else {
             return;
         };
-        if state.room != Some(needed) {
+        if state.room == Some(needed) {
+            let turn = room_turn(needed, state.scene.fight, cut);
+            let context = IntroRoomContext {
+                scene: &state.scene,
+                report: &frame.stage_step,
+            };
+            match room.turn(turn, context).ok() {
+                Some(turned) => self.complete_room_turn(state, turn, turned),
+                None => self.events.push(IntroCutEvent::RoomRefused(needed)),
+            }
+        } else {
             self.events.push(IntroCutEvent::RoomRefused(needed));
-            return;
-        }
-        let turn = room_turn(needed, state.scene.fight, cut);
-        let context = IntroRoomContext {
-            scene: &state.scene,
-            report: &frame.stage_step,
-        };
-        match room.turn(turn, context).ok() {
-            Some(turned) => self.complete_room_turn(state, turn, turned),
-            None => self.events.push(IntroCutEvent::RoomRefused(needed)),
         }
     }
 
@@ -390,11 +388,9 @@ impl<Picture> CutRun<'_, Picture> {
     }
 
     fn publish(&mut self, state: &mut IntroTiming<Picture>) {
-        let IntroWork::AwaitingPublication(_) = state.work else {
-            return;
-        };
-        if let IntroWork::AwaitingPublication(frame) =
-            core::mem::replace(&mut state.work, IntroWork::AtRest)
+        if matches!(state.work, IntroWork::AwaitingPublication(_))
+            && let IntroWork::AwaitingPublication(frame) =
+                core::mem::replace(&mut state.work, IntroWork::AtRest)
         {
             self.events.push(IntroCutEvent::Published(frame));
         }

@@ -38,16 +38,33 @@ fn finish_frame(
     subtitles: SubtitleChoice,
 ) -> Requests {
     match state.stage {
-        ZebesStage::Pending => return reveal::begin_reveal(state, scene),
-        ZebesStage::Revealing { fade, beat } => reveal::reveal(state, scene, fade, beat),
-        ZebesStage::Caption { age } => return state.name_planet(scene, subtitles, age),
-        ZebesStage::Rightward => state.fly_rightward(),
-        ZebesStage::Banking => state.bank(),
-        ZebesStage::Leftward => state.fly_leftward(rules),
-        ZebesStage::Still { hold } => state.stage = hold::hold(hold),
-        ZebesStage::Sliding => slide::slide(state, scene),
-        ZebesStage::Leaving => return state.leave(),
-        ZebesStage::Complete => {}
+        ZebesStage::Pending => reveal::begin_reveal(state, scene),
+        ZebesStage::Revealing { fade, beat } => {
+            reveal::reveal(state, scene, fade, beat);
+            Requests::NONE
+        }
+        ZebesStage::Caption { age } => state.name_planet(scene, subtitles, age),
+        ZebesStage::Rightward => {
+            state.fly_rightward();
+            Requests::NONE
+        }
+        ZebesStage::Banking => {
+            state.bank();
+            Requests::NONE
+        }
+        ZebesStage::Leftward => {
+            state.fly_leftward(rules);
+            Requests::NONE
+        }
+        ZebesStage::Still { hold } => {
+            state.stage = hold::hold(hold);
+            Requests::NONE
+        }
+        ZebesStage::Sliding => {
+            slide::slide(state, scene);
+            Requests::NONE
+        }
+        ZebesStage::Leaving => state.leave(),
+        ZebesStage::Complete => Requests::NONE,
     }
-    Requests::NONE
 }

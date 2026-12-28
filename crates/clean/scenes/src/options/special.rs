@@ -18,16 +18,17 @@ pub(crate) fn choose(
     let switches = actions.contains(MenuAction::Choose) || actions.contains(MenuAction::Sideways);
     let displayed = OptionsStage::Special(moved);
     if !actions.contains(MenuAction::Back) && !switches {
-        return OptionsState {
+        OptionsState {
             stage: displayed,
             ..state
-        };
-    }
-    sounds.push(EffectOffer::usual(CueId::MenuSelected));
-    if actions.contains(MenuAction::Back) {
-        back_to_options(state)
+        }
     } else {
-        selected(state, moved)
+        sounds.push(EffectOffer::usual(CueId::MenuSelected));
+        if actions.contains(MenuAction::Back) {
+            back_to_options(state)
+        } else {
+            selected(state, moved)
+        }
     }
 }
 

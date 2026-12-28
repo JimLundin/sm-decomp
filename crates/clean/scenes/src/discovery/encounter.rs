@@ -101,10 +101,12 @@ impl Encounter {
         room: &mut R,
         scroll: Pair<i32>,
     ) -> Publication<R::Figures> {
-        let encounter_first = match state.order {
-            DiscoveryOrder::Hidden => return Publication::Empty,
-            DiscoveryOrder::SceneFirst => true,
-            DiscoveryOrder::SamusFirst => false,
+        let Some(encounter_first) = (match state.order {
+            DiscoveryOrder::Hidden => None,
+            DiscoveryOrder::SceneFirst => Some(true),
+            DiscoveryOrder::SamusFirst => Some(false),
+        }) else {
+            return Publication::Empty;
         };
         let encounter = PictureGroup::Encounter(self.drawings(state));
         let room_group = PictureGroup::Room(room.figures());

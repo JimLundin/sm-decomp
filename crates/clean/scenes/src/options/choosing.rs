@@ -25,19 +25,19 @@ pub(crate) fn choose(
 ) -> OptionsState {
     let moved = cursor::options(cursor, actions, sounds);
     if actions.contains(MenuAction::Back) {
-        return OptionsState {
+        OptionsState {
             stage: OptionsStage::Returning(moved),
             ..state
-        };
-    }
-    if !actions.contains(MenuAction::Choose) {
-        return OptionsState {
+        }
+    } else if !actions.contains(MenuAction::Choose) {
+        OptionsState {
             stage: OptionsStage::Choosing(moved),
             ..state
-        };
+        }
+    } else {
+        sounds.push(EffectOffer::usual(CueId::MenuSelected));
+        selected(state, moved, begins)
     }
-    sounds.push(EffectOffer::usual(CueId::MenuSelected));
-    selected(state, moved, begins)
 }
 
 const fn selected(state: OptionsState, item: OptionsItem, begins: FileBegins) -> OptionsState {
