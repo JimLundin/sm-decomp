@@ -54,10 +54,10 @@ fn started_run(
 }
 
 impl Production {
-    pub(super) fn start_saved_arrival<'a>(
+    pub(super) fn start_saved_arrival(
         &mut self,
-        input: Borrowed<'a>,
-        cut: FirstCut<'a>,
+        input: Borrowed<'_>,
+        cut: FirstCut<'_>,
     ) -> Result<Bus, ProductionFault> {
         let mut candidate = self.state.clone();
         let wrong = ProductionFault::WrongScope;
