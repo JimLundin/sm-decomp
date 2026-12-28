@@ -536,7 +536,7 @@ impl Phase {
     fn what_runs(self, door: Door, timer_running: PassageTimer, steps: u8) -> Set<Activity> {
         let mut runs = match self {
             Self::Quieting { .. } => set_of([Activity::Drawn, Activity::Enemies]),
-            Self::Darkening(t) if !t.is_last(steps) => set_of([Activity::Drawn, Activity::Enemies]),
+            Self::Darkening(t) => darkening_runs(t, steps),
             Self::Brightening(_) => set_of([
                 Activity::Drawn,
                 Activity::Enemies,
@@ -548,8 +548,7 @@ impl Phase {
                 n: WorkFrames::<LAST_ARRIVING>::HIGHEST,
                 ..
             } => set_of([Activity::Blocks]),
-            Self::Darkening(_)
-            | Self::Landing(_)
+            Self::Landing(_)
             | Self::Arriving { .. }
             | Self::BeforeTheSlide(_)
             | Self::Music { .. }
@@ -577,6 +576,14 @@ impl Phase {
             | Self::Music { .. }
             | Self::Brightening(_) => true,
         }
+    }
+}
+
+fn darkening_runs(t: FadeTime, steps: u8) -> Set<Activity> {
+    if t.is_last(steps) {
+        Set::default()
+    } else {
+        set_of([Activity::Drawn, Activity::Enemies])
     }
 }
 

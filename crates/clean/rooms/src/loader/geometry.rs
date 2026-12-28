@@ -130,7 +130,8 @@ fn build(
 ) -> Result<BuiltRoom, RoomLoadRefusal> {
     let Pair { x: across, y: down } = room.size;
     let own_screens = usize::from(across).saturating_mul(usize::from(down));
-    if matches!(&plan.screens, ScreensAtStart::Preset(own) if own.len() != own_screens) {
+    let screens = &plan.screens;
+    if matches!(screens, ScreensAtStart::Preset(own) if own.len() != own_screens) {
         Err(RoomLoadRefusal::ScreensNotRoomSize)
     } else {
         build_sized(room, plan, content)
