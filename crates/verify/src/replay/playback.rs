@@ -5,7 +5,7 @@ use super::readers::{
     ActualReader, AdmittedCase, CutTape, ExpectedCut, ExpectedReader, InputReader,
 };
 use super::result::Outcome;
-use super::{Sources, data_failure};
+use super::{Sources, data_failure, read_le_word};
 use game::production::playback::{
     Authority, CrossfadeCount, Cut, CutReport, Handoff, SceneStart, WholeX, buttons,
 };
@@ -120,11 +120,7 @@ pub(crate) fn released_pose_proposal(ram: &[u8]) -> Result<Option<player::pose::
 }
 
 fn word(ram: &[u8], at: usize) -> Result<u16, Outcome> {
-    let bytes = ram
-        .get(at..)
-        .and_then(<[u8]>::first_chunk::<2>)
-        .ok_or_else(|| data_failure(None, "intro replay WRAM word"))?;
-    Ok(u16::from_le_bytes(*bytes))
+    read_le_word(ram, at).ok_or_else(|| data_failure(None, "intro replay WRAM word"))
 }
 
 fn stimulus(before: &[u8], after: &[u8]) -> Result<Cut, Outcome> {

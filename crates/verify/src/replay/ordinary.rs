@@ -1,5 +1,5 @@
 use super::compare::Observation;
-use super::{appearance, camera, data_failure, movement, result::Outcome};
+use super::{appearance, camera, data_failure, movement, read_le_word, result::Outcome};
 use game::production::played::{CameraFrame, Inputs};
 use serde::Deserialize;
 
@@ -39,12 +39,7 @@ impl Content {
 }
 
 fn word(bytes: &[u8], at: usize) -> Result<u16, Outcome> {
-    let raw = bytes
-        .get(at..at.saturating_add(2))
-        .ok_or_else(|| data_failure(None, "ordinary current word"))?;
-    Ok(u16::from_le_bytes(raw.try_into().map_err(|_| {
-        data_failure(None, "ordinary current word")
-    })?))
+    read_le_word(bytes, at).ok_or_else(|| data_failure(None, "ordinary current word"))
 }
 
 pub(crate) fn camera_room(bytes: &[u8]) -> Result<::camera::Room, Outcome> {

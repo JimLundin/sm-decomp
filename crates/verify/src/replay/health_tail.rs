@@ -3,7 +3,7 @@ use types::WholeEnergy;
 
 use crate::source::SAMUS_HIT_PROTECTION;
 
-use super::{data_failure, result::Outcome};
+use super::{data_failure, read_le_word, result::Outcome};
 
 #[cfg(test)]
 mod hud_inputs;
@@ -13,11 +13,7 @@ mod tests;
 pub(crate) use observations::{Expected, load};
 
 fn word(wram: &[u8], at: usize, cut: Option<u64>) -> Result<u16, Outcome> {
-    wram.get(at..)
-        .and_then(<[u8]>::first_chunk::<2>)
-        .copied()
-        .map(u16::from_le_bytes)
-        .ok_or_else(|| data_failure(cut, "Health record field"))
+    read_le_word(wram, at).ok_or_else(|| data_failure(cut, "Health record field"))
 }
 
 struct EnergyWords {

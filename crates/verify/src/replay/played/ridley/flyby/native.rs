@@ -1,4 +1,4 @@
-use crate::replay::{compare::Observation, data_failure, result::Outcome};
+use crate::replay::{compare::Observation, data_failure, read_le_word, result::Outcome};
 use actors::bosses::ridley::getaway::progress::{FlybyBabyBeat, FlybyWingBeat};
 use data::assets::ridley_flyby::MAP_SIDE;
 use game::state::video::{BgMode, CgramWord, Registers, SCROLL_BITS, Video};
@@ -373,13 +373,7 @@ const fn bits(word: i16) -> u16 {
 }
 
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
-    let [low, high] = wram
-        .get(at..at.saturating_add(2))
-        .ok_or_else(|| data_failure(None, "Ridley flyby observation"))?
-    else {
-        return Err(data_failure(None, "Ridley flyby observation"));
-    };
-    Ok(u16::from_le_bytes([*low, *high]))
+    read_le_word(wram, at).ok_or_else(|| data_failure(None, "Ridley flyby observation"))
 }
 
 fn byte(wram: &[u8], at: usize) -> Result<u8, Outcome> {

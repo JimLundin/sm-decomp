@@ -7,7 +7,7 @@ use super::index::{Case, Start};
 use super::readers::{
     ActualReader, AdmittedCase, CutTape, ExpectedCut, ExpectedReader, InputReader, record,
 };
-use super::{Sources, data_failure, production_failure, result::Outcome};
+use super::{Sources, data_failure, production_failure, read_le_word, result::Outcome};
 use game::production::{self, Production, blackout};
 #[cfg(test)]
 use import::rom::Rom;
@@ -263,10 +263,7 @@ fn byte(r: &[u8], at: usize) -> Result<u8, Outcome> {
         .ok_or_else(|| data_failure(None, "blackout record byte"))
 }
 pub(crate) fn word(r: &[u8], at: usize) -> Result<u16, Outcome> {
-    r.get(at..)
-        .and_then(<[_]>::first_chunk::<2>)
-        .map(|b| u16::from_le_bytes(*b))
-        .ok_or_else(|| data_failure(None, "blackout record word"))
+    read_le_word(r, at).ok_or_else(|| data_failure(None, "blackout record word"))
 }
 
 fn digits(r: &[u8]) -> Result<u32, Outcome> {

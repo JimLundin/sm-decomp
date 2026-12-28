@@ -1,4 +1,4 @@
-use super::{compare::Observation, data_failure, result::Outcome};
+use super::{compare::Observation, data_failure, read_le_word, result::Outcome};
 use data::pose::PoseId;
 use game::production::AppearanceContent;
 use import::samus::clips::{Clips, Imported};
@@ -73,12 +73,7 @@ impl Content {
 }
 
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
-    let bytes = wram
-        .get(at..at.saturating_add(2))
-        .ok_or_else(|| data_failure(None, "appearance record word"))?;
-    Ok(u16::from_le_bytes(bytes.try_into().map_err(|_| {
-        data_failure(None, "appearance record word")
-    })?))
+    read_le_word(wram, at).ok_or_else(|| data_failure(None, "appearance record word"))
 }
 
 fn unsupported(dependency: &str) -> Outcome {

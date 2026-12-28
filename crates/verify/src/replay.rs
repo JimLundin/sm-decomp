@@ -169,6 +169,11 @@ fn failure_text(fault: &impl std::fmt::Debug) -> String {
     format!("{fault:?}")
 }
 
+fn read_le_word(bytes: &[u8], at: usize) -> Option<u16> {
+    let tail = bytes.get(at..)?;
+    tail.first_chunk().copied().map(u16::from_le_bytes)
+}
+
 fn data_failure(cut: Option<u64>, source: &str) -> Outcome {
     Outcome::DataFailure {
         cut,
