@@ -3,7 +3,7 @@ use super::requests::{LagComparison, SeedReport};
 use super::{RoomSeed, differing, word};
 use crate::{FrameRecord, PadPoll};
 use std::path::PathBuf;
-use std::{collections::VecDeque, fmt::Write};
+use std::collections::VecDeque;
 
 const fn word_difference(name: &str, actual: u16, expected: u16) -> Option<&str> {
     if actual == expected { None } else { Some(name) }
@@ -195,18 +195,12 @@ pub(super) fn seed_comparison(
     } else {
         SeedRoom::Different
     };
-    let mut report = String::new();
-    if report_style == SeedReport::Ranges {
-        let _ = writeln!(report, "  differing per frame, oldest first: {counts:?}");
-        let ranges = ranges(wram, capture);
-        for &DifferenceRange { start, end, count } in ranges.iter().take(60) {
-            let _ = writeln!(report, "  {start:05X}-{end:05X} {count} bytes");
-        }
-        let _ = writeln!(report, "  {} ranges", ranges.len());
-    }
-    let _ = writeln!(
-        report,
-        "seed {:4} frame {:6}: room {}; WRAM bytes differing {best} at frame offset {at:+}",
+    let ranged = match report_style {
+        SeedReport::Ranges => range_report(&counts, wram, capture),
+        SeedReport::Summary => String::new(),
+    };
+    let report = format!(
+        "{ranged}seed {:4} frame {:6}: room {}; WRAM bytes differing {best} at frame offset {at:+}\n",
         seed.room_index,
         seed.movie_frame,
         room.label()
@@ -214,10 +208,31 @@ pub(super) fn seed_comparison(
     Ok(SeedComparison { room, report })
 }
 
+fn range_report(counts: &[usize], wram: &[u8], capture: &[u8]) -> String {
+    let ranges = ranges(wram, capture);
+    let lines = ranges
+        .iter()
+        .take(60)
+        .map(DifferenceRange::line)
+        .collect::<Vec<String>>()
+        .concat();
+    format!(
+        "  differing per frame, oldest first: {counts:?}\n{lines}  {} ranges\n",
+        ranges.len()
+    )
+}
+
 struct DifferenceRange {
     start: usize,
     end: usize,
     count: usize,
+}
+
+impl DifferenceRange {
+    fn line(&self) -> String {
+        let Self { start, end, count } = self;
+        format!("  {start:05X}-{end:05X} {count} bytes\n")
+    }
 }
 
 fn ranges(left: &[u8], right: &[u8]) -> Vec<DifferenceRange> {
