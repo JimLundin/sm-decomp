@@ -156,8 +156,9 @@ fn a_page_wrap_keeps_the_flat_reveal_but_a_wider_tile_moves_it() {
     };
     let ObservationLanes { expected, actual } = observations(&record, &live);
     assert_eq!(compare(&expected, &actual), Ok(()));
+    let BgMode(mode) = live.mode;
     let wide_tiles = Registers {
-        mode: BgMode(live.mode.0 | 0x10),
+        mode: BgMode(mode | 0x10),
         ..live
     };
     let ObservationLanes {

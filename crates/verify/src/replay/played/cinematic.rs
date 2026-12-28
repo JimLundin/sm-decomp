@@ -11,7 +11,9 @@ use crate::replay::plane::{PlaneEdge, PublishedTransform};
 
 use crate::replay::BackgroundMode;
 use crate::replay::compare::{Observation, ObservationLanes};
-use game::state::video::{Layer, Registers, SCROLL_BITS};
+use game::state::video::{
+    DisplaySettings, Layer, Mode7Select, Registers, SCROLL_BITS, TilemapBase,
+};
 
 const OBJECT_LAYER: u32 = 0x10;
 const EXTRA_AFFINE_BACKGROUND: u8 = 0x40;
@@ -107,11 +109,12 @@ pub(super) const fn lit(registers: &Registers) -> bool {
 }
 
 const fn main_layers(registers: &Registers) -> u32 {
+    let DisplaySettings(settings) = registers.settings;
     let backgrounds = match BackgroundMode::read(registers.mode).code() {
         0 => 0b1111,
         1 => 0b0111,
         6 => 0b0001,
-        7 if registers.settings.0 & EXTRA_AFFINE_BACKGROUND == 0 => 0b0001,
+        7 if settings & EXTRA_AFFINE_BACKGROUND == 0 => 0b0001,
         _ => 0b0011,
     };
     registers.main_screen.bits & (backgrounds | OBJECT_LAYER)
@@ -130,12 +133,12 @@ fn tile_side(registers: &Registers) -> Observation {
 
 fn background(registers: &Registers) -> [Observation; 3] {
     let [bg1, ..] = registers.scroll;
-    let [map, ..] = registers.tilemaps;
+    let [TilemapBase(map_bits), ..] = registers.tilemaps;
     let position = |value: u16, extra_page: u8| {
         if registers.mode.is_mode7() {
             return value & SCROLL_BITS;
         }
-        let last_pixel = if map.0 & extra_page == 0 { 255 } else { 511 };
+        let last_pixel = if map_bits & extra_page == 0 { 255 } else { 511 };
         value & last_pixel
     };
     [
@@ -150,7 +153,7 @@ fn background(registers: &Registers) -> [Observation; 3] {
 
 fn affine(registers: &Registers) -> Result<[Observation; 2], super::Outcome> {
     let plane = registers.mode7;
-    let select = plane.select.0;
+    let Mode7Select(select) = plane.select;
     let mask = if select & SCREEN_OVERFLOW == 0 {
         FLIPS
     } else {

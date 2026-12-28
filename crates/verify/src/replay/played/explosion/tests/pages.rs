@@ -110,6 +110,9 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
     let video = played.video().unwrap();
     let published = video.committed;
     let colour_math = published.colour_math;
+    let DisplaySettings(settings) = published.settings;
+    let BgMode(mode) = published.mode;
+    let ColourMathSelect(math_select) = colour_math.select;
     let windows = published.windows;
     let mut changed = video.clone();
     let mut check = |registers| {
@@ -123,7 +126,7 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
         })
     };
     let visibility = Registers {
-        settings: DisplaySettings(published.settings.0 ^ 2),
+        settings: DisplaySettings(settings ^ 2),
         ..published
     };
     if cut == 1016 {
@@ -140,7 +143,7 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
     };
     assert_eq!(check(math), difference("cinematic.visibility"));
     let tile_size = Registers {
-        mode: BgMode(published.mode.0 ^ 0x10),
+        mode: BgMode(mode ^ 0x10),
         ..published
     };
     if cut == 1016 {
@@ -161,7 +164,7 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
         assert_eq!(check(mosaic), wanted);
         let math_layers = Registers {
             colour_math: ColourMath {
-                select: ColourMathSelect(published.colour_math.select.0 | 1),
+                select: ColourMathSelect(math_select | 1),
                 ..colour_math
             },
             ..published
@@ -170,7 +173,7 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
     }
     if cut == 1985 {
         let objects = Registers {
-            settings: DisplaySettings(published.settings.0 ^ 8),
+            settings: DisplaySettings(settings ^ 8),
             ..published
         };
         assert_eq!(check(objects), difference("cinematic.visibility"));
