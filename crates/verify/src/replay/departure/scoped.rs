@@ -45,7 +45,7 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         .frame_clock
         .ok_or_else(|| data_failure(None, "departure clock"))?;
     observed(
-        clock.random.number.0,
+        clock.random.number.value(),
         run.departure.entry_door,
         if run.loading() {
             RoomEntry::Loading

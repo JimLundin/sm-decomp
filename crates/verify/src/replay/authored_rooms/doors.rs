@@ -594,9 +594,15 @@ impl Progress {
                 let mut fresh = super::load(&self.rooms, program).unwrap();
                 let contacts = &stage.fresh.as_ref().unwrap().contacts;
                 DoorCase::check_contacts(&self.rooms, &fresh, contacts);
-                assert_ne!(fresh.blocks.cells, self.live.blocks.cells);
+                assert!(
+                    fresh.blocks.cells != self.live.blocks.cells,
+                    "a fresh load differs from the live room"
+                );
                 fresh.restore(self.checkpoint.as_ref().unwrap()).unwrap();
-                assert_eq!(fresh.blocks.cells, self.live.blocks.cells);
+                assert!(
+                    fresh.blocks.cells == self.live.blocks.cells,
+                    "the checkpoint restores the live room"
+                );
                 Self {
                     live: fresh,
                     ..self

@@ -254,10 +254,7 @@ pub(crate) fn live_scene(
         actual.push(key.observation(carried));
     }
     expected.push(field("frozen-clock", digits(&r.wram)?.to_le_bytes().into()));
-    actual.push(field(
-        "frozen-clock",
-        scene.timer.time.0.to_le_bytes().into(),
-    ));
+    actual.push(field("frozen-clock", scene.timer.time.to_le_bytes().into()));
     Ok(())
 }
 pub(super) const TIMER_END: usize = 17;
@@ -429,7 +426,7 @@ pub(crate) fn actual(
         u16::from(play_time.seconds.get()),
         u16::from(play_time.minutes.get()),
         u16::from(play_time.hours.get()),
-        clock.random.number.0,
+        clock.random.number.value(),
         o.health.energy.whole.get(),
         capacity,
     ]);
@@ -440,7 +437,7 @@ pub(crate) fn actual(
     let mut fields = Vec::from([
         field("scene", shape),
         field("room", room),
-        field("frozen-clock", scene.timer.time.0.to_le_bytes().into()),
+        field("frozen-clock", scene.timer.time.to_le_bytes().into()),
         field("timer-drawing", drawing),
         timer_colours(&live, vram, &objects.colours)?,
         field(

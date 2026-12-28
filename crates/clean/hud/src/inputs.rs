@@ -13,6 +13,13 @@ use crate::map::MapCellSet;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct FrameCount(pub u8);
 
+impl FrameCount {
+    #[must_use]
+    pub const fn count(self) -> u8 {
+        self.0
+    }
+}
+
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StockAtStart {
     pub counts: EnumMap<Ammo, u16>,

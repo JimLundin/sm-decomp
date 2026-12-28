@@ -52,6 +52,11 @@ impl Step {
     fn index(self) -> usize {
         usize::from(self.0)
     }
+
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        self.0
+    }
 }
 
 impl From<Step> for StepIndex {
@@ -68,6 +73,11 @@ pub struct Frames(pub u8);
 impl Frames {
     pub const NONE: Self = Self(0);
     pub const LAST: Self = Self(1);
+
+    #[must_use]
+    pub const fn count(self) -> u8 {
+        self.0
+    }
 
     #[must_use]
     pub const fn slowed(self, slowdown: ClipSlowdown) -> Self {
