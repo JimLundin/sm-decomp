@@ -1369,7 +1369,7 @@ fn running(reactions: &Reactions, row: &RunningRow) -> Place {
         .expect("a reaction that named admitted");
     assert_eq!(
         grows_back_as.is_some(),
-        reaction.regrows(script),
+        reaction.has_regrow_step(script),
         "place {}: remembers is given exactly when the script has a Regrow step",
         row.place
     );
