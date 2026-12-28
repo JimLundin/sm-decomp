@@ -132,14 +132,12 @@ impl HistoryStep {
             self.kind == Operation::Unrelated,
             "{fields}: {self:?}"
         );
-        assert!(
-            controls
-                || (self.one_shot_before.is_none()
-                    && self.one_shot_after.is_none()
-                    && self.switched.is_none()
-                    && self.world_paused.is_none()),
-            "{fields}: {self:?}"
-        );
+        if !controls {
+            assert_eq!(self.one_shot_before, None, "{fields}: {self:?}");
+            assert_eq!(self.one_shot_after, None, "{fields}: {self:?}");
+            assert_eq!(self.switched, None, "{fields}: {self:?}");
+            assert_eq!(self.world_paused, None, "{fields}: {self:?}");
+        }
         assert_ne!(
             CannonDelay::new(self.expected_delay),
             None,
@@ -168,14 +166,8 @@ fn frame_of<'a>(
     file: &VectorFile,
     library: &'a Library,
 ) -> Option<(AppearanceFrame, VectorContent<'a>)> {
-    let standing = VectorInputs {
-        pose: super::upright(player::pose::Action::Still),
-        ..VectorInputs::default()
-    };
-    let running = VectorInputs {
-        pose: super::upright(player::pose::Action::Running),
-        ..VectorInputs::default()
-    };
+    let standing = posed(player::pose::Action::Still);
+    let running = posed(player::pose::Action::Running);
     let play_frame = |given: &VectorInputs, action: HistoryFrameAction| {
         let played = AppearanceFrame {
             item_controls: action.item_controls,
@@ -183,55 +175,49 @@ fn frame_of<'a>(
         };
         (played, moving_content("a cannon frame", given, library))
     };
-    Some(match step.kind {
-        Operation::Controls => play_frame(
+    match step.kind {
+        Operation::Controls => Some(play_frame(&standing, ran(step))),
+        Operation::Skip => Some(play_frame(&standing, skipped(Set::default()))),
+        Operation::Initialize => Some(play_frame(
             &standing,
-            HistoryFrameAction {
-                parts: Set::default(),
-                item_controls: ItemControlOutcome::Ran(step.answer()),
-            },
-        ),
-        Operation::Skip => play_frame(
-            &standing,
-            HistoryFrameAction {
-                parts: Set::default(),
-                item_controls: ItemControlOutcome::Skipped,
-            },
-        ),
-        Operation::Initialize => play_frame(
-            &standing,
-            HistoryFrameAction {
-                parts: set_of([FramePart::Initialization]),
-                item_controls: ItemControlOutcome::Skipped,
-            },
-        ),
-        Operation::EarlyControls | Operation::OutsideSelection | Operation::Draw => {
-            return None;
-        }
-        Operation::Unrelated => match step.event.expect("expected an unrelated event") {
+            skipped(set_of([FramePart::Initialization])),
+        )),
+        Operation::EarlyControls | Operation::OutsideSelection | Operation::Draw => None,
+        Operation::Unrelated => Some(match step.event.expect("expected an unrelated event") {
             UnrelatedEvent::PoseChange => play_frame(
                 borrowed(file, "C-start"),
-                HistoryFrameAction {
-                    parts: set_of([FramePart::Movement]),
-                    item_controls: ItemControlOutcome::Skipped,
-                },
+                skipped(set_of([FramePart::Movement])),
             ),
             UnrelatedEvent::ClipChange => play_frame(
                 borrowed(file, "C-end"),
-                HistoryFrameAction {
-                    parts: set_of([FramePart::Movement]),
-                    item_controls: ItemControlOutcome::Skipped,
-                },
+                skipped(set_of([FramePart::Movement])),
             ),
-            UnrelatedEvent::PassageWithoutInitialization => play_frame(
-                &running,
-                HistoryFrameAction {
-                    parts: set_of([FramePart::PassageEntry]),
-                    item_controls: ItemControlOutcome::Skipped,
-                },
-            ),
-        },
-    })
+            UnrelatedEvent::PassageWithoutInitialization => {
+                play_frame(&running, skipped(set_of([FramePart::PassageEntry])))
+            }
+        }),
+    }
+}
+
+fn posed(action: player::pose::Action) -> VectorInputs {
+    VectorInputs {
+        pose: super::upright(action),
+        ..VectorInputs::default()
+    }
+}
+
+fn ran(step: &HistoryStep) -> HistoryFrameAction {
+    HistoryFrameAction {
+        parts: Set::default(),
+        item_controls: ItemControlOutcome::Ran(step.answer()),
+    }
+}
+
+const fn skipped(parts: Set<FramePart>) -> HistoryFrameAction {
+    HistoryFrameAction {
+        parts,
+        item_controls: ItemControlOutcome::Skipped,
+    }
 }
 
 fn alone(appearance: Appearance, step: &HistoryStep, at: &str) -> Appearance {
@@ -274,7 +260,7 @@ fn unchanged_by(
     }
 }
 
-fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
+fn spinning_start(history: &CannonHistory) -> Appearance {
     let id = &history.id;
     let found = CannonDelay::new(history.initial_delay);
     assert_ne!(
@@ -282,7 +268,7 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
         "{id}: expected an initial delay of 0 to 2 frames"
     );
     let cannon = found.expect("expected an initial delay of 0 to 2 frames");
-    let mut appearance = Appearance {
+    let appearance = Appearance {
         animation: animation(2, 3, 1, 1),
         kept_action: Action::Spinning,
         cannon,
@@ -292,12 +278,16 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
         dust: None,
     };
     let fresh = initialized();
-    assert!(
-        appearance.animation != fresh.animation
-            && appearance.colours != fresh.colours
-            && appearance.kept_action != fresh.kept_action,
-        "{id}: expected a clip, palette and kept action other than a fresh Samus's"
-    );
+    let other = "expected a clip, palette and kept action other than a fresh Samus's";
+    assert_ne!(appearance.animation, fresh.animation, "{id}: {other}");
+    assert_ne!(appearance.colours, fresh.colours, "{id}: {other}");
+    assert_ne!(appearance.kept_action, fresh.kept_action, "{id}: {other}");
+    appearance
+}
+
+fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
+    let id = &history.id;
+    let mut appearance = spinning_start(history);
     let mut drawn = appearance.cannon;
     for (at, step) in history.steps.iter().enumerate() {
         step.validate();
@@ -308,15 +298,7 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
         } else if let Some((frame, content)) = frame_of(step, file, library) {
             let super::ObservedFrame { after, outputs } =
                 play(appearance, &frame, &content, &AppearanceRules::VANILLA);
-            let unchanged = unchanged_by(appearance, after, step, &format!("{id} step {at}"));
-            assert_eq!(
-                after.colours, unchanged.colours,
-                "{id} step {at}: expected her colours unchanged"
-            );
-            assert_eq!(
-                after.kept_action, unchanged.kept_action,
-                "{id} step {at}: expected her kept action unchanged"
-            );
+            check_unchanged(appearance, after, step, &format!("{id} step {at}"));
             assert_eq!(
                 outputs.offers().nth(1),
                 None,
@@ -327,24 +309,39 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
         } else {
             appearance = kept(appearance);
         }
-        let delay = appearance.cannon;
+        check_delay(appearance.cannon, drawn, step, &format!("{id} step {at}"));
+    }
+}
+
+fn check_unchanged(appearance: Appearance, after: Appearance, step: &HistoryStep, at: &str) {
+    let unchanged = unchanged_by(appearance, after, step, at);
+    assert_eq!(
+        after.colours, unchanged.colours,
+        "{at}: expected her colours unchanged"
+    );
+    assert_eq!(
+        after.kept_action, unchanged.kept_action,
+        "{at}: expected her kept action unchanged"
+    );
+}
+
+fn check_delay(delay: CannonDelay, drawn: CannonDelay, step: &HistoryStep, at: &str) {
+    assert_eq!(
+        delay.remaining(),
+        step.expected_delay,
+        "{at}: expected the delay `expected_delay` gives"
+    );
+    assert_eq!(
+        delay.may_follow(),
+        step.expected_may_follow == CannonReadiness::Ready,
+        "{at}: expected readiness as `expected_may_follow` gives it"
+    );
+    if step.kind == Operation::Draw {
         assert_eq!(
-            delay.remaining(),
-            step.expected_delay,
-            "{id} step {at}: expected the delay `expected_delay` gives"
-        );
-        assert_eq!(
-            delay.may_follow(),
+            drawn.may_follow(),
             step.expected_may_follow == CannonReadiness::Ready,
-            "{id} step {at}: expected readiness as `expected_may_follow` gives it"
+            "{at}: expected the picture to read readiness as the frame left it"
         );
-        if step.kind == Operation::Draw {
-            assert_eq!(
-                drawn.may_follow(),
-                step.expected_may_follow == CannonReadiness::Ready,
-                "{id} step {at}: expected the picture to read readiness as the frame left it"
-            );
-        }
     }
 }
 
@@ -378,30 +375,18 @@ fn strict_cannon_parser_rejects_unknown_fields_and_names() {
         None,
         "an unknown key: {refused}"
     );
-    assert_eq!(
-        toml::from_str::<CannonHistory>(&text.replace("kind='draw'", "kind='draw',unknown=1"))
+    let first_step = |step: &str| {
+        toml::from_str::<CannonHistory>(&text.replace("kind='draw'", step))
             .ok()
-            .map(|admitted| admitted.steps.first().kind),
-        None,
-        "an unknown step key: {refused}"
-    );
-    assert_eq!(
-        toml::from_str::<CannonHistory>(&text.replace("kind='draw'", "kind='redraw'"))
-            .ok()
-            .map(|admitted| admitted.steps.first().kind),
-        None,
-        "an unknown kind: {refused}"
-    );
-    assert_eq!(
-        toml::from_str::<CannonHistory>(&text.replace(
-            "kind='draw'",
-            "kind='outside_selection',item_before='Missile',item_after='None'"
-        ))
-        .ok()
-        .map(|admitted| admitted.steps.first().item_before),
-        None,
-        "an unknown item: {refused}"
-    );
+            .and_then(|admitted| admitted.steps.into_iter().next())
+    };
+    let unknown_key = first_step("kind='draw',unknown=1").map(|step| step.kind);
+    assert_eq!(unknown_key, None, "an unknown step key: {refused}");
+    let unknown_kind = first_step("kind='redraw'").map(|step| step.kind);
+    assert_eq!(unknown_kind, None, "an unknown kind: {refused}");
+    let item = "kind='outside_selection',item_before='Missile',item_after='None'";
+    let unknown_item = first_step(item).map(|step| step.item_before);
+    assert_eq!(unknown_item, None, "an unknown item: {refused}");
     assert_eq!(
         toml::from_str::<VectorFile>(&format!(
             "unknown=1\n{}",

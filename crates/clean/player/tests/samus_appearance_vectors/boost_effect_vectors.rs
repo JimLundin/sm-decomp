@@ -70,8 +70,10 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
 fn five_waiting_uses_stage_three_pace_and_joins_the_boost() {
     let AppearanceVectors { library, .. } = read_file();
     let rows = [4, 4, 3, 2, 4].map(|frames| AppearanceProgram::show(hold(frames), None));
-    let mut steps = Vec::from(rows);
-    steps.push(program::Step::Family(Control::Again(Step::FIRST)));
+    let steps: Vec<program::Step<AppearanceProgram>> = rows
+        .into_iter()
+        .chain([program::Step::Family(Control::Again(Step::FIRST))])
+        .collect();
     let clip = running_clip(NonEmpty::try_from(steps).unwrap(), Vec::new());
     let bank = effect_bank(SoundGroup::Contact);
     let mut before = SenderCheckpoint::new(OfferCurrent::ENABLED);
@@ -244,19 +246,7 @@ fn check_refusals(
         },
     ] {
         let sender = original_sender.state();
-        let original_rows = Vec::<EffectBankRow>::from(bank.clone());
-        let rows = original_rows
-            .into_iter()
-            .filter(|row| row.cue != CueId::Boosting);
-        let other_row = other_occasion.map(|occasion| {
-            EffectBankRow::new(
-                CueId::Boosting,
-                SoundGroup::Ambient,
-                occasion,
-                CueAllowance::Six,
-            )
-        });
-        let refusing_bank = EffectBank::new(rows.chain(other_row)).unwrap();
+        let refusing_bank = refusing_bank(bank, other_occasion);
         let saved_sender = sender.clone();
         let mut probe = EffectSender::restore(&refusing_bank, saved_sender.clone()).unwrap();
         assert_eq!(
@@ -274,6 +264,24 @@ fn check_refusals(
     }
 }
 
+fn refusing_bank(bank: &EffectBank, other_occasion: Option<EffectOccasion>) -> EffectBank {
+    let original_rows = Vec::<EffectBankRow>::from(bank.clone());
+    let rows = original_rows
+        .into_iter()
+        .filter(|row| row.cue != CueId::Boosting);
+    let other_row = other_occasion.map(boosting_row);
+    EffectBank::new(rows.chain(other_row)).unwrap()
+}
+
+const fn boosting_row(occasion: EffectOccasion) -> EffectBankRow {
+    EffectBankRow::new(
+        CueId::Boosting,
+        SoundGroup::Ambient,
+        occasion,
+        CueAllowance::Six,
+    )
+}
+
 fn check_staged(
     bank: &EffectBank,
     before: SenderCheckpoint,
@@ -281,7 +289,11 @@ fn check_staged(
     (after, reports): (&SenderCheckpoint, &[EffectOfferResult]),
 ) {
     let groups = EnumMap::from_fn(|group| GroupState {
-        history: vec![ReleaseMemory::Inactive; if group == SoundGroup::Contact { 2 } else { 1 }],
+        history: std::iter::repeat_n(
+            ReleaseMemory::Inactive,
+            if group == SoundGroup::Contact { 2 } else { 1 },
+        )
+        .collect(),
         handled: Request::Absent,
         staged: if group == SoundGroup::Ambient {
             Request::Cue(CueId::BackgroundSilence)
