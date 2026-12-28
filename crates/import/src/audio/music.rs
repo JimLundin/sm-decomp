@@ -27,7 +27,7 @@ const VOICES: [VoiceId; 8] = [
 pub(super) fn decode(
     area: &Upload<'_>,
     track: u8,
-    resources: &mut Resources<'_, '_>,
+    resources: &mut Resources<'_>,
 ) -> Result<DecodedMusic, Refused> {
     let song = area.block(AREA_TRACKS)?;
     let tables = area.slice(ARTICULATION..ARTICULATION.saturating_add(24))?;
@@ -110,7 +110,7 @@ impl Tracks<'_> {
     fn track(
         &mut self,
         root: usize,
-        resources: &mut Resources<'_, '_>,
+        resources: &mut Resources<'_>,
     ) -> Result<TrackContent, Refused> {
         let mut calls = PhraseCalls {
             start: root,
@@ -132,7 +132,7 @@ impl Tracks<'_> {
         &mut self,
         start: usize,
         mut calls: Option<&mut PhraseCalls>,
-        resources: &mut Resources<'_, '_>,
+        resources: &mut Resources<'_>,
     ) -> Result<Vec<MusicEvent>, Refused> {
         let mut reader = Reader {
             region: self.song,
@@ -170,7 +170,7 @@ impl Tracks<'_> {
         &mut self,
         reader: &mut Reader<'_>,
         calls: Option<&mut PhraseCalls>,
-        resources: &mut Resources<'_, '_>,
+        resources: &mut Resources<'_>,
     ) -> Result<MusicEvent, Refused> {
         let [opcode] = reader.take()?;
         match opcode {
@@ -211,7 +211,7 @@ impl Tracks<'_> {
         &mut self,
         opcode: u8,
         reader: &mut Reader<'_>,
-        resources: &mut Resources<'_, '_>,
+        resources: &mut Resources<'_>,
     ) -> Result<MusicEvent, Refused> {
         match opcode {
             0xe0 => {

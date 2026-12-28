@@ -120,9 +120,9 @@ impl<'rom> Upload<'rom> {
     }
 }
 
-pub(super) struct Resources<'rom, 'source> {
-    common: &'source Upload<'rom>,
-    area: &'source Upload<'rom>,
+pub(super) struct Resources<'a> {
+    common: &'a Upload<'a>,
+    area: &'a Upload<'a>,
     timbres: BTreeMap<u8, TimbreId>,
     sample_ids: BTreeMap<u8, SampleId>,
     pub(super) instruments: Vec<Instrument>,
@@ -137,8 +137,8 @@ const INSTRUMENT_ENTRY: usize = 6;
 const BLOCK_BYTES: usize = 9;
 const FRAMES_PER_BLOCK: u32 = 16;
 
-impl<'rom, 'source> Resources<'rom, 'source> {
-    pub(super) const fn new(common: &'source Upload<'rom>, area: &'source Upload<'rom>) -> Self {
+impl<'a> Resources<'a> {
+    pub(super) const fn new(common: &'a Upload<'a>, area: &'a Upload<'a>) -> Self {
         Self {
             common,
             area,
@@ -202,7 +202,7 @@ impl<'rom, 'source> Resources<'rom, 'source> {
             .map_err(|_| resource_fault())
     }
 
-    fn source(&self, range: Range<usize>) -> Result<Region<'rom>, Refused> {
+    fn source(&self, range: Range<usize>) -> Result<Region<'_>, Refused> {
         let at = range.start;
         if let Some(block) = self
             .area
@@ -258,7 +258,7 @@ impl SampleCursor {
 }
 
 fn sample_bounds(
-    resources: &Resources<'_, '_>,
+    resources: &Resources<'_>,
     start: usize,
     loop_at: usize,
 ) -> Result<SampleSource, Refused> {
