@@ -3,22 +3,33 @@ use super::{
     MAPPED_AREAS, MapCells, PAGE_BYTES, PAGE_COLUMNS, ROW_BYTES,
 };
 
-#[test]
-fn a_cell_set_round_trips_the_bitmap() {
-    let bitmap: [u8; MAP_BIT_BYTES] =
-        core::array::from_fn(|index| u8::try_from(index).unwrap().wrapping_mul(37));
-    let cells = MapCells::from_bitmap(&bitmap);
-    assert_eq!(cells.to_bitmap(), bitmap);
-    let sparse = core::array::from_fn(|byte| match byte {
+fn scrambled_byte(index: usize) -> u8 {
+    u8::try_from(index).unwrap().wrapping_mul(37)
+}
+
+const fn sparse_byte(byte: usize) -> u8 {
+    match byte {
         0x7F => 0x01,
         0x81 => 0x80,
         _ => 0,
-    });
-    let expected = MapCells(core::array::from_fn(|row| match row {
+    }
+}
+
+const fn sparse_row(row: usize) -> u64 {
+    match row {
         0 => 1 << 40,
         31 => 1 << 31,
         _ => 0,
-    }));
+    }
+}
+
+#[test]
+fn a_cell_set_round_trips_the_bitmap() {
+    let bitmap: [u8; MAP_BIT_BYTES] = core::array::from_fn(scrambled_byte);
+    let cells = MapCells::from_bitmap(&bitmap);
+    assert_eq!(cells.to_bitmap(), bitmap);
+    let sparse = core::array::from_fn(sparse_byte);
+    let expected = MapCells(core::array::from_fn(sparse_row));
     assert_eq!(MapCells::from_bitmap(&sparse), expected);
 }
 

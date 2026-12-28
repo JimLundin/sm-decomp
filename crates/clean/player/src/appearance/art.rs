@@ -59,6 +59,13 @@ pub struct StepPicture {
 )]
 pub struct TilesId(pub u16);
 
+impl TilesId {
+    #[must_use]
+    pub fn index(self) -> usize {
+        usize::from(self.0)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct FrameTiles {
     pub top: TilesId,

@@ -15,7 +15,7 @@ pub struct Art {
 
 #[must_use]
 pub fn picture(art: &[Spritemap], image: ClipImage) -> Option<&Spritemap> {
-    art.get(usize::from(image.0.checked_sub(1)?))
+    art.get(image.picture_index()?)
         .filter(|picture| !picture.entries.is_empty())
 }
 

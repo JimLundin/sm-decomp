@@ -267,7 +267,7 @@ impl SpriteSheet {
 
     #[must_use]
     pub fn upload(&self, id: TilesId) -> Option<&TileUpload> {
-        self.uploads.get(usize::from(id.0))
+        self.uploads.get(id.index())
     }
 }
 

@@ -48,10 +48,14 @@ impl MapPatch {
     }
 }
 
+fn is_incomplete(patches: &[MapPatch], count: usize) -> bool {
+    patches.len() != count || patches.iter().any(|patch| patch.span().is_none())
+}
+
 fn missing(looks: &[Vec<MapPatch>], count: usize) -> Option<usize> {
-    looks.iter().position(|patches| {
-        patches.len() != count || patches.iter().any(|patch| patch.span().is_none())
-    })
+    looks
+        .iter()
+        .position(|patches| is_incomplete(patches, count))
 }
 
 impl Art {
