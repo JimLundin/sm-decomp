@@ -158,18 +158,18 @@ impl FrameAwaitingReply<'_> {
     fn complete(self, saved: RoomTurnCheckpoint, replies: EncounterReplies) -> IntroReport {
         let Self {
             state,
-            script: ScriptContext { content, rules },
+            script,
             mut report,
         } = self;
         saved.hide.takes_effect(state);
         fight_signals(state, replies.fight, &mut report);
         discovery_signals(state, replies.discovery, &mut report);
-        baby_frame(state, content, rules, &mut report);
-        caret_frame(state, content, rules, &mut report);
-        page_frame(state, content, rules, &mut report);
-        eyes_frame(state, content, rules, &mut report);
+        state.baby_frame(script, &mut report);
+        state.caret_frame(script, &mut report);
+        state.page_frame(script, &mut report);
+        state.eyes_frame(script, &mut report);
         letters_glow(state, &mut report);
-        show_pictures(state, content, &mut report);
+        report.show_pictures(state, script.content);
         report
     }
 }
@@ -364,15 +364,12 @@ fn take_picture_events(
     let mut latest_letter = None;
     for event in events {
         match event {
-            program::Event::Signal(signal) => state.take_signal(*signal, rules, report),
+            program::Event::Signal(&signal) => state.take_signal(signal, rules, report),
             program::Event::Show {
                 step,
-                shows: Shows::Text(typed),
+                shows: &Shows::Text(letter),
             } => {
-                latest_letter = Some(TypedStep {
-                    step,
-                    letter: *typed,
-                });
+                latest_letter = Some(TypedStep { step, letter });
             }
             program::Event::Show { .. } | program::Event::Spawn(_) => {}
         }
@@ -396,89 +393,80 @@ impl<S> ScriptPlace<S> {
     }
 }
 
-fn baby_frame(
-    state: &mut IntroState,
-    content: &IntroContent,
-    rules: Rules,
-    report: &mut IntroReport,
-) {
-    state.move_baby();
-    if let Some(baby) = state.baby {
-        let ran = walk(baby.script.cursor, &content.baby[baby.script.script]);
-        let next = ran.after.map(|cursor| Baby {
-            place: baby.place,
-            script: baby.script.with_cursor(cursor),
+impl IntroState {
+    fn baby_frame(&mut self, context: ScriptContext<'_>, report: &mut IntroReport) {
+        self.move_baby();
+        if let Some(baby) = self.baby {
+            let ran = walk(
+                baby.script.cursor,
+                &context.content.baby[baby.script.script],
+            );
+            let next = ran.after.map(|cursor| Baby {
+                place: baby.place,
+                script: baby.script.with_cursor(cursor),
+            });
+            self.baby = next;
+            let _ = take_picture_events(self, ran.handed, context.rules, report);
+        }
+    }
+
+    fn caret_frame(&mut self, context: ScriptContext<'_>, report: &mut IntroReport) {
+        if let Some(caret) = self.caret {
+            let ran = walk(
+                caret.script.cursor,
+                &context.content.caret[caret.script.script],
+            );
+            let next = ran.after.map(|cursor| Caret {
+                place: caret.place,
+                script: caret.script.with_cursor(cursor),
+            });
+            self.caret = next;
+            let _ = take_picture_events(self, ran.handed, context.rules, report);
+        }
+    }
+
+    fn page_frame(&mut self, context: ScriptContext<'_>, report: &mut IntroReport) {
+        let Some(page) = self.page else {
+            return;
+        };
+        let script = &context.content.pages[page.script];
+        let ran = walk(page.cursor, script);
+        let next = ran.after.map(|cursor| page.with_cursor(cursor));
+        self.page = next;
+        if let Some(TypedStep { step, letter }) =
+            take_picture_events(self, ran.handed, context.rules, report)
+        {
+            self.letter_is_typed(letter, script.step(step.next()), report);
+        }
+    }
+
+    fn eyes_frame(&mut self, context: ScriptContext<'_>, report: &mut IntroReport) {
+        if let Some(eyes) = self.eyes {
+            let ran = walk(eyes.cursor, &context.content.eyes[eyes.script]);
+            let next = ran.after.map(|cursor| eyes.with_cursor(cursor));
+            self.eyes = next;
+            let _ = take_picture_events(self, ran.handed, context.rules, report);
+        }
+    }
+}
+
+impl IntroReport {
+    fn show_pictures(&mut self, state: &IntroState, content: &IntroContent) {
+        self.eyes = state
+            .eyes
+            .and_then(|eyes| content.eyes[eyes.script].showing(eyes.cursor))
+            .and_then(image)
+            .cloned();
+        self.baby = state.baby.and_then(|baby| {
+            baby.script
+                .shown_picture(&content.baby[baby.script.script], baby.place)
         });
-        state.baby = next;
-        let _ = take_picture_events(state, ran.handed, rules, report);
-    }
-}
-
-fn caret_frame(
-    state: &mut IntroState,
-    content: &IntroContent,
-    rules: Rules,
-    report: &mut IntroReport,
-) {
-    if let Some(caret) = state.caret {
-        let ran = walk(caret.script.cursor, &content.caret[caret.script.script]);
-        let next = ran.after.map(|cursor| Caret {
-            place: caret.place,
-            script: caret.script.with_cursor(cursor),
+        self.caret = state.caret.and_then(|caret| {
+            caret
+                .script
+                .shown_picture(&content.caret[caret.script.script], caret.place)
         });
-        state.caret = next;
-        let _ = take_picture_events(state, ran.handed, rules, report);
     }
-}
-
-fn page_frame(
-    state: &mut IntroState,
-    content: &IntroContent,
-    rules: Rules,
-    report: &mut IntroReport,
-) {
-    let Some(page) = state.page else {
-        return;
-    };
-    let script = &content.pages[page.script];
-    let ran = walk(page.cursor, script);
-    let next = ran.after.map(|cursor| page.with_cursor(cursor));
-    state.page = next;
-    if let Some(TypedStep { step, letter }) = take_picture_events(state, ran.handed, rules, report)
-    {
-        state.letter_is_typed(letter, script.step(step.next()), report);
-    }
-}
-
-fn eyes_frame(
-    state: &mut IntroState,
-    content: &IntroContent,
-    rules: Rules,
-    report: &mut IntroReport,
-) {
-    if let Some(eyes) = state.eyes {
-        let ran = walk(eyes.cursor, &content.eyes[eyes.script]);
-        let next = ran.after.map(|cursor| eyes.with_cursor(cursor));
-        state.eyes = next;
-        let _ = take_picture_events(state, ran.handed, rules, report);
-    }
-}
-
-fn show_pictures(state: &IntroState, content: &IntroContent, report: &mut IntroReport) {
-    report.eyes = state
-        .eyes
-        .and_then(|eyes| content.eyes[eyes.script].showing(eyes.cursor))
-        .and_then(image)
-        .cloned();
-    report.baby = state.baby.and_then(|baby| {
-        baby.script
-            .shown_picture(&content.baby[baby.script.script], baby.place)
-    });
-    report.caret = state.caret.and_then(|caret| {
-        caret
-            .script
-            .shown_picture(&content.caret[caret.script.script], caret.place)
-    });
 }
 
 const fn image(shows: &Shows) -> Option<&PictureName> {
