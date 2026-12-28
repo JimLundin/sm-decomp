@@ -255,34 +255,78 @@ fn vortex(read: Reader<'_>) -> Result<VortexProgram, Refused> {
     ])))
 }
 
-fn label(read: Reader<'_>) -> Result<LabelProgram, Refused> {
-    let mut at = Place::new(
-        LABEL,
-        read.word(read.advance(Place::new(CODE, LABEL_OBJECT), LIST_AT)?)?,
-    );
-    let mut steps = Vec::new();
-    while steps.len() < MAX_STEPS {
-        match read.word(at)? {
-            FINISH => {
-                steps.push(Step::End);
-                return Ok(Program(steps));
-            }
-            SKIP_IF_ENGLISH => at = read.advance(at, 2 + STEP)?,
-            hold if hold & 0x8000 == 0 => {
-                steps.push(Step::Show {
-                    shows: keystroke(
-                        read,
-                        read.word(read.advance(at, 2)?)?,
-                        read.word(read.advance(at, 4)?)?,
-                    )?,
-                    hold: Frames::new(hold).ok_or_else(|| read.refused(Why::Range))?,
-                });
-                at = read.advance(at, STEP)?;
-            }
-            _ => return Err(read.refused(Why::Unknown)),
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LabelEnd {
+    Reading,
+    Finished,
+}
+
+struct LabelWalk {
+    at: Place,
+    steps: Vec<Step<types::program::clip::Clip<Keystroke>>>,
+    end: LabelEnd,
+}
+
+impl LabelWalk {
+    fn turn(&mut self, read: Reader<'_>) -> Option<Result<(), Refused>> {
+        if self.end == LabelEnd::Reading && self.steps.len() < MAX_STEPS {
+            Some(self.take_turn(read))
+        } else {
+            None
         }
     }
-    Err(read.refused(Why::Layout))
+
+    fn take_turn(&mut self, read: Reader<'_>) -> Result<(), Refused> {
+        match read.word(self.at)? {
+            FINISH => {
+                self.steps.push(Step::End);
+                self.end = LabelEnd::Finished;
+                Ok(())
+            }
+            SKIP_IF_ENGLISH => {
+                self.at = read.advance(self.at, 2 + STEP)?;
+                Ok(())
+            }
+            hold @ 0..=0x7fff => self.show(read, hold),
+            _ => Err(read.refused(Why::Unknown)),
+        }
+    }
+
+    fn show(&mut self, read: Reader<'_>, hold: u16) -> Result<(), Refused> {
+        let at = self.at;
+        self.steps.push(Step::Show {
+            shows: keystroke(
+                read,
+                read.word(read.advance(at, 2)?)?,
+                read.word(read.advance(at, 4)?)?,
+            )?,
+            hold: Frames::new(hold).ok_or_else(|| read.refused(Why::Range))?,
+        });
+        self.at = read.advance(at, STEP)?;
+        Ok(())
+    }
+
+    fn finish(self, read: Reader<'_>) -> Result<LabelProgram, Refused> {
+        match self.end {
+            LabelEnd::Finished => Ok(Program(self.steps)),
+            LabelEnd::Reading => Err(read.refused(Why::Layout)),
+        }
+    }
+}
+
+fn label(read: Reader<'_>) -> Result<LabelProgram, Refused> {
+    let mut walk = LabelWalk {
+        at: Place::new(
+            LABEL,
+            read.word(read.advance(Place::new(CODE, LABEL_OBJECT), LIST_AT)?)?,
+        ),
+        steps: Vec::new(),
+        end: LabelEnd::Reading,
+    };
+    std::iter::repeat(())
+        .scan(&mut walk, |state, ()| state.turn(read))
+        .collect::<Result<(), Refused>>()?;
+    walk.finish(read)
 }
 
 fn keystroke(read: Reader<'_>, place: u16, drawing: u16) -> Result<Keystroke, Refused> {
