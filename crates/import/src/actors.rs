@@ -103,24 +103,29 @@ pub(crate) fn drawing_depths(
     })
 }
 
+fn species_palette(
+    rom: Lorom<'_>,
+    &SpeciesPlace { id, pointer }: &SpeciesPlace,
+) -> Result<Species, Refused> {
+    let name = format!("species {} palette", id.0);
+    let read = Reader::new(rom, &name);
+    let header = pointer.address();
+    let [bank, _] = read
+        .word(read.advance(header, PALETTE_BANK)?)?
+        .to_le_bytes();
+    let palette_pointer = read.word(read.advance(header, PALETTE_POINTER)?)?;
+    let palette = if palette_pointer >= ROM_HALF {
+        Some(read.palette(RomAddress::new(bank, palette_pointer))?)
+    } else {
+        None
+    };
+    Ok(Species { id, palette })
+}
+
 pub fn import(rom: Lorom<'_>) -> Result<Actors, Refused> {
     let species = PLACES
         .iter()
-        .map(|&SpeciesPlace { id, pointer }| {
-            let name = format!("species {} palette", id.0);
-            let read = Reader::new(rom, &name);
-            let header = pointer.address();
-            let [bank, _] = read
-                .word(read.advance(header, PALETTE_BANK)?)?
-                .to_le_bytes();
-            let palette_pointer = read.word(read.advance(header, PALETTE_POINTER)?)?;
-            let palette = if palette_pointer >= ROM_HALF {
-                Some(read.palette(RomAddress::new(bank, palette_pointer))?)
-            } else {
-                None
-            };
-            Ok(Species { id, palette })
-        })
+        .map(|place| species_palette(rom, place))
         .collect::<Result<Vec<Species>, Refused>>()?;
     Ok(Actors {
         species,
