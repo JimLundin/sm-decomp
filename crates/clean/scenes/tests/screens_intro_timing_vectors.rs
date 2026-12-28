@@ -1240,7 +1240,7 @@ fn every_timing_vector_passes() {
         "the file holds scene timing vectors"
     );
     let failures: Vec<String> = vectors.iter().flat_map(run).collect();
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(failures.len(), 0, "{}", failures.join("\n"));
 }
 
 fn bare_cut(offer: CutOffers) -> CutPart {
@@ -1292,7 +1292,7 @@ fn observe_fight_start(answer: Installation) -> FightStart {
 #[test]
 fn an_accepted_installation_precedes_the_turn_on_one_cut() {
     let FightStart { taken, failures } = observe_fight_start(Installation::Accepted);
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(failures.len(), 0, "{}", failures.join("\n"));
     assert_eq!(
         taken.calls,
         [
@@ -1332,7 +1332,7 @@ fn the_fight_starts_from_the_current_picture_height() {
 #[test]
 fn a_refused_installation_takes_no_turn_on_one_cut() {
     let FightStart { taken, failures } = observe_fight_start(Installation::Refused);
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(failures.len(), 0, "{}", failures.join("\n"));
     assert_eq!(
         taken.calls,
         [Call::Install(IntroInstallation::Fight { height: 0 })]

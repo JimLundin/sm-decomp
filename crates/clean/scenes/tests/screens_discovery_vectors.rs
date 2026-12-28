@@ -1045,7 +1045,7 @@ fn a_restored_pulse_age_stays_within_the_cycle() {
 fn every_vector_names_an_entry() {
     let DiscoveryVectors { file, .. } = load();
     for vector in &file.vector {
-        assert!(!vector.entries.is_empty(), "{} names no entry", vector.id);
+        assert_ne!(vector.entries.len(), 0, "{} names no entry", vector.id);
     }
 }
 

@@ -201,8 +201,9 @@ fn mismatches(vector: &Vector) -> Vec<String> {
             first_result.music, after.music,
             "the title set then opening theme"
         );
-        assert!(
-            second_result.music.is_empty(),
+        assert_eq!(
+            second_result.music.len(),
+            0,
             "the second work makes no offer"
         );
         assert_eq!(second_result.state, report.state);

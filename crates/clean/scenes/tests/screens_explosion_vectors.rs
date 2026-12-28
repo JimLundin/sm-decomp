@@ -2149,8 +2149,9 @@ fn the_station_admits_every_reachable_burst_sample_through_the_last_pass() {
                     .is_some()
             );
         }
-        assert!(
-            station.scene.bursts.is_empty(),
+        assert_eq!(
+            station.scene.bursts.len(),
+            0,
             "{group:?} after its final pass"
         );
     }

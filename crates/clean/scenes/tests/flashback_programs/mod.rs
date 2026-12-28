@@ -332,7 +332,7 @@ impl ProgramTrace {
         let (prefix, suffix) = cuts
             .split_at_checked(after)
             .expect("the restore cut exists");
-        assert!(!suffix.is_empty(), "{} needs cuts after restore", self.id);
+        assert_ne!(suffix.len(), 0, "{} needs cuts after restore", self.id);
         let checkpoint = &prefix.last().unwrap().state;
         let saved = toml::to_string(checkpoint).expect("the encounter state saves");
         let TomlCheckpoint(restored) =

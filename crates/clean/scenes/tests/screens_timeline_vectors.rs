@@ -237,7 +237,7 @@ struct BootObservation {
 impl Fixture {
     fn from_sample(vector: &Vector) -> Self {
         let sample = &vector.before;
-        assert!(sample.offered.is_empty(), "{}", vector.id);
+        assert_eq!(sample.offered.len(), 0, "{}", vector.id);
         assert_eq!(sample.hand_on, None, "{}", vector.id);
         Self {
             position: vector.position(sample),

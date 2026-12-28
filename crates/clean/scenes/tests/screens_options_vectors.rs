@@ -554,7 +554,7 @@ fn the_options_load_work_cuts_report_the_reached_end() {
                 .into_iter()
                 .flatten()
                 .collect();
-            assert!(differences.is_empty(), "{}: {differences:?}", vector.id);
+            assert_eq!(differences.len(), 0, "{}: {differences:?}", vector.id);
         }
     })
     .expect("the vector suite contains cases");
@@ -573,11 +573,7 @@ fn every_vector_passes() {
 #[test]
 fn every_vector_names_its_entries() {
     for vector in vectors().vector {
-        assert!(
-            !vector.entries.is_empty(),
-            "{}: names its entries",
-            vector.id
-        );
+        assert_ne!(vector.entries.len(), 0, "{}: names its entries", vector.id);
     }
 }
 
