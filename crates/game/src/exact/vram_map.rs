@@ -86,7 +86,8 @@ pub(crate) const fn place(layout: VideoLayout) -> VramWord {
 }
 
 pub(crate) fn index(layout: VideoLayout) -> usize {
-    usize::from(place(layout).0)
+    let VramWord(word) = place(layout);
+    usize::from(word)
 }
 
 #[derive(Clone, Copy)]

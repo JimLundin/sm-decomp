@@ -496,9 +496,9 @@ fn content(bytes: &[u8]) -> ContentFlags {
     )
 }
 
-fn write_content(bytes: &mut [u8], flags: &ContentFlags) {
+fn write_content(bytes: &mut [u8], ContentFlags(flags): &ContentFlags) {
     bytes.fill(0);
-    for &index in &flags.0 {
+    for &index in flags {
         if let Some(byte) = bytes.get_mut(usize::from(index / 8)) {
             *byte |= 1 << (index % 8);
         }

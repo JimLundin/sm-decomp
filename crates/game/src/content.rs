@@ -203,9 +203,9 @@ pub fn area_map(maps: &data::map::AreaMaps, area: Area) -> HerMap {
     }
 }
 
-pub(crate) fn map_cells(cells: &data::map::MapCells) -> MapCellSet {
+pub(crate) fn map_cells(&data::map::MapCells(rows): &data::map::MapCells) -> MapCellSet {
     let mut marked = MapCellSet::default();
-    for (y, row) in (0..).zip(cells.0) {
+    for (y, row) in (0..).zip(rows) {
         for x in (0..i32::from(data::map::MAP_COLUMNS)).filter(|x| row & (1_u64 << x) != 0) {
             marked.insert(Pair { x, y });
         }
@@ -219,7 +219,8 @@ fn opening(
     use hud::{ColourSet, HudGrid, OpeningFrame, PreviewCell, Tile};
 
     let tile = |cell: data::assets::art::Cell| {
-        let colours = ColourSet::try_from(cell.palette.0).ok()?;
+        let data::assets::art::PaletteRow(row) = cell.palette;
+        let colours = ColourSet::try_from(row).ok()?;
         cell.look().map(|look| Tile::new(look, colours))
     };
     let [upper, lower @ ..] = asset.frame;

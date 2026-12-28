@@ -29,9 +29,9 @@ const fn check(pair: CheckPair) -> Check {
     }
 }
 
-fn slot_record(file: &SaveFile, primary: Check, mirror: Check) -> SlotRecord {
+fn slot_record(SaveFile(bytes): &SaveFile, primary: Check, mirror: Check) -> SlotRecord {
     let mut payload = EncodedRun::zeroed();
-    payload.as_mut_slice().copy_from_slice(&file.0);
+    payload.as_mut_slice().copy_from_slice(bytes);
     SlotRecord {
         payload,
         primary: pair(primary),
@@ -228,7 +228,7 @@ impl Format {
                 Vec::new(),
                 Vec::new(),
                 Vec::new(),
-                vec![0; 323],
+                Vec::from([0; 323]),
             ],
         })
     }

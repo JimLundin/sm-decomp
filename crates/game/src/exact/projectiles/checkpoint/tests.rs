@@ -2,7 +2,7 @@ use super::{
     Deserialize, FiringDirection, Pair, SavedBody, Serialize, archived_clip_name, beam, clip_id,
 };
 
-#[derive(Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
 struct Body(#[serde(with = "SavedBody")] beam::ShotBody);
 
 fn shot() -> beam::ShotBody {
@@ -100,7 +100,10 @@ fn checkpoint_refuses_unknown_projectile_identifiers() {
             trail_appearance: Some("unknown-exhaust"),
         },
     ] {
-        assert!(canonical::from_bytes::<Body>(&archived(&body, &ids)).is_err());
+        assert_eq!(
+            canonical::from_bytes::<Body>(&archived(&body, &ids)).ok(),
+            None
+        );
     }
 }
 

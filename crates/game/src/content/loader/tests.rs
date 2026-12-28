@@ -94,7 +94,8 @@ fn packed_slopes_refuse_zero_width_and_indices_past_u16() {
     use types::{Cell, Flip};
 
     assert_eq!(packed_slopes(&[], 0), Err(ContentFault::Geometry));
-    let mut level = vec![Block::default(); usize::from(u16::MAX)];
+    let mut level: Vec<Block> =
+        std::iter::repeat_n(Block::default(), usize::from(u16::MAX)).collect();
     let slope = Slope::packed(1, Flip::Across, RoomMarkFlag::Set);
     level.push(Block {
         kind: BlockKind::Slope(slope),
@@ -131,7 +132,7 @@ fn checked_room_geometry_keeps_the_content_and_checkpoint_encoding() {
     };
     let saved = SavedRoomCells {
         width: 2,
-        cells: vec![cell; 4],
+        cells: std::iter::repeat_n(cell, 4).collect(),
     };
     let checked = RoomCells::new(saved.width, saved.cells.clone()).unwrap();
     let checkpoint = canonical::try_to_bytes(&saved).unwrap();
